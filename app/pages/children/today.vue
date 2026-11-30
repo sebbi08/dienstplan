@@ -4,6 +4,7 @@ import { formatTime } from '#shared/domain/time'
 import { nowInBerlin } from '#shared/domain/timeRecords'
 import type { ChildCountsDto, ChildCountsLineDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { countChipGroups } from '~/utils/countChips'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 
@@ -39,13 +40,24 @@ onBeforeUnmount(() => {
 const dayText = computed(() => (data.value ? s.day(`${de.weekdaysShort[weekday(data.value.date)]}, ${formatDate(data.value.date)}`) : ''))
 const updatedText = computed(() => (loadedAt.value === null ? '' : s.updatedAt(formatTime(nowInBerlin(new Date(loadedAt.value)).minutes))))
 
-/** The four numbers of the day, as on the attendance list's summary line. */
+/**
+ * The day's numbers as the attendance list's summary line shows them (ChildrenCountChips), here always with „Abgeholt“
+ * (as this page always had it) and with the meals' times.
+ */
+const chips = computed(() => {
+  const day = data.value
+  if (!day) return null
+  const meals = day.meals.map((meal, index) => ({ name: meal.name, time: meal.time, count: day.total.meals[index] ?? 0 }))
+  return countChipGroups(day.total, meals, { alwaysShowGone: true, withTimes: true })
+})
+
+/** The four numbers per group in the table below, in the chips' order. */
 const STATUS = [
-  { key: 'present', label: s.present, tone: 'bg-green-50 text-green-900 ring-green-300' },
-  { key: 'notYet', label: s.notYet, tone: 'bg-white text-gray-900 ring-gray-300' },
-  { key: 'absent', label: s.absent, tone: 'bg-amber-50 text-amber-900 ring-amber-300' },
-  { key: 'gone', label: s.gone, tone: 'bg-sky-50 text-sky-900 ring-sky-300' },
-] as const satisfies readonly { key: keyof Omit<ChildCountsLineDto, 'meals'>; label: string; tone: string }[]
+  { key: 'present', label: s.present },
+  { key: 'notYet', label: s.notYet },
+  { key: 'absent', label: s.absent },
+  { key: 'gone', label: s.gone },
+] as const satisfies readonly { key: keyof Omit<ChildCountsLineDto, 'meals'>; label: string }[]
 </script>
 
 <template>
@@ -65,22 +77,10 @@ const STATUS = [
     <template v-else-if="data">
       <p v-if="!data.isCareDay" class="rounded-md bg-gray-100 px-3 py-2 text-base text-gray-700">{{ s.noCareDay }}</p>
 
-      <ul class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <li v-for="item in STATUS" :key="item.key" class="rounded-xl px-3 py-4 text-center ring-1" :class="item.tone">
-          <div class="text-5xl font-bold tabular-nums">{{ data.total[item.key] }}</div>
-          <div class="mt-1 text-lg font-medium">{{ item.label }}</div>
-        </li>
-      </ul>
-
-      <section class="space-y-2 rounded-xl bg-white p-4 ring-1 ring-gray-200">
-        <h2 class="text-lg font-semibold">{{ s.meals }}</h2>
+      <!-- The same chips as the attendance list's summary line, larger, with the meals' times. -->
+      <section class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-gray-200">
+        <ChildrenCountChips v-if="chips" :groups="chips" size="lg" />
         <p v-if="!data.meals.length" class="text-base text-gray-600">{{ s.noMeals }}</p>
-        <ul v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          <li v-for="(meal, index) in data.meals" :key="`${meal.name}-${meal.time}`" class="rounded-lg border border-gray-300 bg-gray-50 px-3 py-3 text-center">
-            <div class="text-sm font-medium text-gray-600">{{ s.mealHead(meal.name, formatTime(meal.time)) }}</div>
-            <div class="text-2xl font-semibold tabular-nums text-gray-900">{{ s.children(data.total.meals[index] ?? 0) }}</div>
-          </li>
-        </ul>
       </section>
 
       <!-- Per group only in a facility with more than one group (the server sends none otherwise). -->

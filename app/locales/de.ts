@@ -449,9 +449,7 @@ export const de = {
       updatedAt: (time: string) => `Stand ${time} Uhr · aktualisiert sich jede Minute`,
       refresh: 'Aktualisieren',
       present: 'Da', notYet: 'Noch nicht da', absent: 'Abwesend', gone: 'Abgeholt',
-      meals: 'Essen heute', noMeals: 'Heute ist kein Essen eingetragen.',
-      mealHead: (name: string, time: string) => `${name} · ${time} Uhr`,
-      children: (count: number) => (count === 1 ? '1 Kind' : `${count} Kinder`),
+      noMeals: 'Heute ist kein Essen eingetragen.',
       groups: 'Nach Gruppen', group: 'Gruppe', noGroup: 'ohne Gruppe', total: 'Gesamt',
       noCareDay: 'Heute ist kein Betreuungstag (Wochenende, Feiertag oder Schließtag).',
     },
@@ -2675,10 +2673,11 @@ export const de = {
       meals: 'Essen', children: (n: number) => (n === 1 ? '1 Kind' : `${n} Kinder`),
       overdue: (n: number) => `${n} überfällig`,
     },
-    // The one line on top of the day list ("Da 12 · Noch nicht da 3 · …"); tapping it opens the counts and the meal box.
-    summaryLine: {
-      present: (n: number) => `Da ${n}`, gone: (n: number) => `Abgeholt ${n}`, notYet: (n: number) => `Noch nicht da ${n}`,
-      absent: (n: number) => `Abwesend ${n}`, meal: (name: string, n: number) => `${name} ${n}`,
+    // The chips of the line on top of the day list and of „Kinder heute“ (utils/countChips.ts): „Da: 12“ for screen readers.
+    countChips: {
+      attendance: 'Anwesenheit', meals: 'Essen', mealsToday: 'Essen heute',
+      present: 'Da', notYet: 'Noch nicht da', absent: 'Abwesend', gone: 'Abgeholt',
+      item: (label: string, n: number) => `${label}: ${n}`, time: (time: string) => `${time} Uhr`,
     },
     broughtByShort: (name: string) => `gebracht von ${name}`,
     plannedPickup: 'Abholung', plannedPickupLabel: 'Geplante Abholzeit',

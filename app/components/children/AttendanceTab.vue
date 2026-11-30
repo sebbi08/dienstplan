@@ -8,11 +8,12 @@ import type { AttendanceChildDto, AttendanceDayDto, AttendanceDayInput } from '#
 import { de } from '~/locales/de'
 import { attendanceStatusText, confirmedWithText, parseClock, stayText } from '~/utils/attendance'
 import {
-  ATTENDANCE_ROW_CLASS, ATTENDANCE_STATUS_CLASS, attendanceQuickAction, attendanceRowTone, attendanceSummaryParts, compactStatusText,
+  ATTENDANCE_ROW_CLASS, ATTENDANCE_STATUS_CLASS, attendanceQuickAction, attendanceRowTone, compactStatusText,
   countedMealNames, closedGroupWarnings, readAttendanceSummaryOpen, readClosedAttendanceGroups, visibleAttendanceRows,
   writeAttendanceSummaryOpen, writeClosedAttendanceGroups,
 } from '~/utils/attendanceRow'
 import { attendanceListSections, reloadAfterFailure } from '~/utils/attendanceMerge'
+import { countChipGroups } from '~/utils/countChips'
 import { attendanceSearchKey } from '~/utils/attendanceSearch'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
@@ -30,9 +31,9 @@ import { ifsgEarliestText } from '~/utils/ifsg'
  * red) with "Kommt" or "Geht" on its right; tapping the row opens everything else below it (several rows may be open,
  * for this page view only). The group headings close and open their children, remembered per device.
  *
- * On top only one compact bar (Tag/Monat, the day, the search field „Kind suchen“ and one summary line „Da 12 · Noch
- * nicht da 3 · … · Mittagessen 10“); tapping the line opens the full counts and the meal box, remembered per device. The
- * children follow at once. While a search is typed, only the hits are listed: every group with a hit open (its
+ * On top only one compact bar (Tag/Monat, the day, the search field „Kind suchen“ and one summary line of chips,
+ * „Anwesenheit“ and „Essen“, ChildrenCountChips); tapping the line opens the full counts and the meal box, remembered
+ * per device. The children follow at once. While a search is typed, only the hits are listed: every group with a hit open (its
  * remembered closed state stays as it is, its heading does not toggle meanwhile), groups without a hit hidden. The
  * search is kept for this page view only.
  *
@@ -96,7 +97,11 @@ function toggleSummary() {
   summaryOpen.value = !summaryOpen.value
   writeAttendanceSummaryOpen(summaryOpen.value)
 }
-const summaryParts = computed(() => (data.value ? attendanceSummaryParts(data.value.counts, data.value.meals) : []))
+const summaryChips = computed(() => {
+  const day = data.value
+  if (!day) return null
+  return countChipGroups(day.counts, day.meals.map(meal => ({ name: meal.name, time: meal.time, count: day.counts.meals[meal.mealId] ?? 0 })))
+})
 
 // The search field: filters as you type, for this page view only (never remembered).
 const search = ref('')
@@ -358,7 +363,7 @@ const mealButton = (on: boolean) => (on ? 'bg-green-50 text-green-900 ring-green
         :aria-expanded="summaryOpen" aria-controls="attendance-summary-details" @click="toggleSummary"
       >
         <UIcon :name="summaryOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-5 shrink-0 text-gray-500" aria-hidden="true" />
-        <span class="min-w-0 flex-1">{{ summaryParts.join(' · ') }}</span>
+        <ChildrenCountChips v-if="summaryChips" :groups="summaryChips" class="flex-1 py-1" />
       </button>
     </div>
 

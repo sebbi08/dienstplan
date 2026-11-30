@@ -618,10 +618,12 @@ Bundesland und Stichtag: siehe Abschnitt 10.
 
 Unter *Kinder → Heute* ist **„Anwesenheit“** der erste Reiter. Er öffnet die Tagesliste von heute. Oben steht nur
 eine schmale Leiste: mit **„Tag“**/**„Monat“** wechselst du zur Monatsübersicht, mit den Pfeilen, dem Datum und
-**„Heute“** den Tag. Darunter steht eine Zeile mit den Zahlen, z. B. „Da 12 · Noch nicht da 3 · Abwesend 2 ·
-Snack 8 · Mittagessen 10“ (die Essen nach Uhrzeit; „Abgeholt“, sobald ein Kind abgeholt ist). Ein Tipp auf die Zeile
-klappt die genauen Zahlen und den Kasten „Essen heute“ auf; das Gerät merkt sich, ob er auf- oder zugeklappt ist
-(anfangs zu). Direkt darunter beginnt die Liste der Kinder.
+**„Heute“** den Tag. Darunter steht eine Zeile mit den Zahlen als kleine Kästchen (große Zahl, kleines Wort) in zwei
+Gruppen: **Anwesenheit** mit „Da“ (grün), „Noch nicht da“ (grau), „Abwesend“ (orange) und „Abgeholt“ (blau, sobald ein
+Kind abgeholt ist), daneben – hinter dem Besteck-Zeichen – **Essen** mit jedem Essen des Tages nach Uhrzeit, z. B.
+„Snack 8“ und „Mittagessen 10“. Eine 0 ist blass grau. Am Handy und am hochkant gehaltenen Tablet stehen die zwei
+Gruppen untereinander. Ein Tipp auf die Zeile klappt die genauen Zahlen und den Kasten „Essen heute“ auf; das Gerät
+merkt sich, ob er auf- oder zugeklappt ist (anfangs zu). Direkt darunter beginnt die Liste der Kinder.
 
 ### Ein- und Ausstempeln am Tablet
 
@@ -779,9 +781,10 @@ es bei der Person die Einstellung **„Nur Kinderzahlen (keine Namen, keine Akte
   für Mitarbeitergespräche und Hospitationen). Braucht die Person eines davon, geht das nur ohne „Nur Kinderzahlen“.
 - **Am Tablet:** Unter **„Kinder“** tippt die Person wie alle ihren Namen an und gibt die PIN ein. Statt der Kinder öffnet
   sich dann die Seite **„Kinder heute“** mit Zahlen ohne Namen:
-  - **Da**, **Noch nicht da**, **Abwesend** und **Abgeholt** – dieselben Zahlen wie in der Zahlenzeile der Anwesenheit;
-  - **Essen heute:** je Essen, wie viele Kinder mitessen – gezählt wie in der Anwesenheit (zur Uhrzeit da oder von
-    Hand angehakt, siehe „Essen“);
+  - **Da**, **Noch nicht da**, **Abwesend** und **Abgeholt** – dieselben Zahlen und dieselben Kästchen wie in der
+    Zahlenzeile der Anwesenheit, nur größer („Abgeholt“ steht hier immer da, auch mit 0);
+  - **Essen heute:** je Essen mit Uhrzeit, wie viele Kinder mitessen – gezählt wie in der Anwesenheit (zur Uhrzeit da
+    oder von Hand angehakt, siehe „Essen“);
   - hat die Einrichtung mehr als eine Gruppe, darunter dieselben Zahlen **je Gruppe** (Kinder ohne Gruppe als „ohne
     Gruppe“) und **Gesamt**.
 
