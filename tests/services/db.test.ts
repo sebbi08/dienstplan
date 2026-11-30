@@ -189,11 +189,13 @@ describe('upgrading a filled database through migrateDb', () => {
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_FACILITY_COLUMNS.includes(column))))
   // Columns of `employees` that 0062_personnel_file adds; the older tests compare employee rows without them (and
   // without `balance_from` of 0072_employee_balance_from, the training columns of 0074_employee_training_until and
-  // `single_parent` of 0086_employee_children, `counts_only` of 0137_employee_counts_only).
+  // `single_parent` of 0086_employee_children, `counts_only` of 0137_employee_counts_only, `closure_only_leave` of
+  // 0142_closure_only_leave).
   const PERSONNEL_COLUMNS = ['birth_year', 'street', 'postal_code', 'city', 'phone', 'email', 'nationality', 'disability',
     'disability_degree', 'disability_equal', 'disability_until', 'fixed_term_until']
   const LATER_EMPLOYEE_COLUMNS = [
     ...PERSONNEL_COLUMNS, 'balance_from', 'training_until', 'recognition_year_counts', 'single_parent', 'probation_until', 'counts_only',
+    'closure_only_leave',
   ]
   const withoutPersonnel = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_EMPLOYEE_COLUMNS.includes(column))))
@@ -2962,6 +2964,16 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     sqlite.exec(`INSERT INTO calendar_events (id, facility_id, date, title, requirement_type_id) VALUES (8, 1, '2026-11-02', 'Hygiene', 50)`)
     sqlite.exec('DELETE FROM requirement_types WHERE id = 50')
     expect(sqlite.prepare('SELECT id, requirement_type_id FROM calendar_events').all()).toEqual([{ id: 8, requirement_type_id: null }])
+  })
+
+  it('0142 adds „Urlaub nur an Schließtagen“, off for every existing employee, and keeps the rest of the row', () => {
+    const { db, sqlite } = databaseAt('0141')
+    sqlite.exec(`INSERT INTO employees (id, name, short_name, facility_id) VALUES (1, 'Anna', 'An', 1), (2, 'Berta', 'Be', 1)`)
+    const before = sqlite.prepare('SELECT * FROM employees ORDER BY id').all()
+    migrateThrough(db, '0142')
+    const after = sqlite.prepare('SELECT * FROM employees ORDER BY id').all() as Record<string, unknown>[]
+    expect(after.map(row => row.closure_only_leave)).toEqual([0, 0])
+    expect(after.map(({ closure_only_leave: _, ...rest }) => rest)).toEqual(before)
   })
 
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {

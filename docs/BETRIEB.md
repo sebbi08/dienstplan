@@ -1745,6 +1745,55 @@ Person sieht, wofür), in der **Urlaubsplanung → „Alle Anträge und Urlaube�
 (Dank für Sommerfest) + Übertrag …“) sowie in der Vorschau „Schließzeiten als Urlaub“ („Bei 31 Urlaubstagen bleiben …“).
 Gelöscht werden sie mit den Urlaubsansprüchen (Löschfrist „Sonstige Überstunden- und Zeitdaten“).
 
+### Urlaub nur an Schließtagen
+
+Für Mitarbeitende, deren Urlaub ganz in den Schließzeiten liegt, gibt es unter **„Zeiten & Urlaub“ → Urlaubsanspruch**
+den Haken **„Urlaub nur an Schließtagen“** (auch schon beim **Anlegen** unter „Urlaub und Stunden zum Start“;
+dann werden Urlaubstage und Resturlaub dort nicht eingetragen). Setzen und entfernen darf ihn genau, wer den
+Urlaubsanspruch ändern darf (Recht „Mitarbeiter anlegen und pflegen“, nur in der eigenen Einrichtung; ein Mitarbeiter
+mit diesem Recht nicht für sich selbst). Der Haken gilt für **alle Jahre** der Person; im Dienstplan ändert das Setzen
+oder Entfernen nichts.
+
+Mit dem Haken gilt:
+
+- **Anspruch = Schließtage.** Der Anspruch eines Jahres wird nicht eingetragen, sondern gezählt: die Tage der
+  Schließzeiten im Modus „Urlaub“ in diesem Jahr, an denen die Person laut ihren Arbeitstagen arbeiten würde – genau
+  die Tage, die die Schließzeit als Urlaub bucht: keine Feiertage, keine freien Tage einer Teilzeitkraft, nur während
+  der Beschäftigung (bei Eintritt im Jahr nur die Schließtage ab Eintritt), nicht in einer vollen Elternzeit, nicht an
+  Tagen von **Langzeitkrank** oder **Kur/Reha** (dort wird kein Urlaub verbraucht, § 9 BUrlG) und bei Wechsel der
+  Einrichtung die neue erst ab dem Wechseltag. Der 24.12. und der 31.12. zählen wie in der Einrichtung eingestellt
+  (halber Tag oder bezahlt frei). Ändert sich eine Schließzeit, ändert sich der Anspruch sofort mit. Unter
+  „Urlaubsanspruch“ steht er nur zum Lesen („Anspruch 2026: 15 Tage aus den Schließzeiten“, daneben der gesetzliche
+  Mindesturlaub); eingetragene Ansprüche zählen nicht, solange der Haken gesetzt ist, und neue lassen sich nicht
+  speichern (sie bleiben gespeichert und gelten wieder, wenn der Haken entfernt wird).
+- **Schließzeiten** werden wie bei allen anderen als Urlaub gebucht.
+- **Gesetzlicher Mindesturlaub.** Ergeben die Schließtage weniger als den gesetzlichen Mindesturlaub (Bundesurlaubsgesetz:
+  24 Werktage bei einer 6-Tage-Woche, also 20 Tage bei 5 Arbeitstagen, entsprechend weniger bei weniger Arbeitstagen;
+  bei Eintritt oder Austritt im Jahr anteilig wie unter „Gesetzlicher Mindesturlaub“ beschrieben; nach einer erklärten
+  Kürzung wegen Elternzeit gekürzt), zählt der Rest zum Anspruch dazu. Leitung und Träger sehen dann einen gelben
+  Hinweis auf der Seite der Person und in der Mitarbeiterliste bei „Resturlaub“, zum Beispiel: „Nur 15 Schließtage –
+  Mindesturlaub 20 Tage. Bitte 5 Tage zusätzlich gewähren.“ Genau diese Tage können außerhalb der Schließzeiten
+  beantragt oder im Dienstplan eingetragen werden. Der **Zusatzurlaub bei Schwerbehinderung** und der höhere
+  **Mindesturlaub für Jugendliche** sind darin nicht enthalten (das sind Angaben der Personalakte): Wer diese Angaben
+  sehen darf, bekommt unter „Urlaubsanspruch“ einen eigenen Hinweis und trägt die fehlenden Tage als **Zusatztag** ein.
+  Das ist **keine Rechtsberatung**.
+- **Zusatztage** („Zusatztag nur für dieses Jahr“) bleiben möglich, auch ohne eingetragenen Anspruch: Sie kommen zum
+  gezählten Anspruch dazu und können ebenfalls außerhalb der Schließzeiten genommen werden.
+- **Kein weiterer Urlaub außerhalb der Schließzeiten.** Ein Urlaubsantrag außerhalb der Schließzeiten, „Urlaub
+  eintragen“ und Urlaub im Dienstplan werden abgelehnt, sobald der frei verfügbare Urlaub des Jahres dadurch unter 0
+  fiele (die Meldung nennt die Tage, die noch gehen); bei Anträgen zählen offene Anträge mit, beim Genehmigen wird
+  noch einmal geprüft. Möglich bleibt also, was der Anspruch noch hergibt: die Tage bis zum Mindesturlaub, die
+  Zusatztage und Schließtage, an denen die Person doch gearbeitet hat oder krank war. **Sonderurlaub** und
+  **Überstundenfrei** gehen wie immer. Wird eine Schließzeit nachträglich verlängert, kann das Konto ins Minus gehen;
+  dann bleibt der vorhandene Urlaub bearbeitbar, nur neuer kommt nicht dazu. „Freigabe zurücksetzen“ stellt den
+  freigegebenen Stand wieder her, ohne diese Prüfung.
+- **Kein Resturlaub.** Es wird nichts ins nächste Jahr übertragen (Übertrag 0), auch nicht nicht genommene Tage bis
+  zum Mindesturlaub oder Zusatztage; der **Hinweis auf Resturlaub (Verfall)** erscheint für diese Person nicht. Bitte
+  daher darauf achten, dass die Tage bis zum Mindesturlaub im Jahr genommen werden.
+
+Unter **„Mein Urlaub“** sieht die Person, dass ihr Urlaub in den Schließzeiten liegt und wie viele Tage außerhalb
+dazukommen; Warnungen an Leitung und Träger sieht sie dort nicht.
+
 ### Hinweis auf Resturlaub (Verfall)
 
 Der Arbeitgeber muss jeden Mitarbeiter rechtzeitig auf seinen Resturlaub hinweisen und darauf, dass er sonst verfällt

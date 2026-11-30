@@ -234,6 +234,12 @@ export const employees = sqliteTable('employees', {
   recognitionYearCounts: integer('recognition_year_counts', { mode: 'boolean' }).notNull().default(false),
   /** „alleinerziehend“ (personal data like the children, employeeChildren): the higher Kinderkrankentage apply. */
   singleParent: integer('single_parent', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * „Urlaub nur an Schließtagen“: the person takes leave only in the facility's closures (shared/domain/closureOnlyLeave.ts).
+   * The entitlement of each year is counted from the closure days (at least the statutory minimum), never entered;
+   * nothing carries over. Changed by whoever may change the entitlement (employees.edit, not the own record).
+   */
+  closureOnlyLeave: integer('closure_only_leave', { mode: 'boolean' }).notNull().default(false),
 })
 
 export const employeeHours = sqliteTable('employee_hours', {

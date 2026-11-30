@@ -107,7 +107,7 @@ export function getLeaveYearList(
         .sort((a, b) => a.from.localeCompare(b.from))
       return {
         employeeId: account.employeeId, name: account.name, account: account.account, hasEntitlement: account.hasEntitlement,
-        extraDays: account.extraDays, ranges,
+        extraDays: account.extraDays, closureOnly: account.closureOnly, ranges,
       }
     })
     .filter(person => (!filter.kind && !filter.status) || person.ranges.length > 0)

@@ -464,6 +464,24 @@ const canEditEntitlement = computed(() => can('employees.edit')
   && (user.value?.employeeId !== id || user.value?.role === 'admin' || user.value?.role === 'provider'))
 const extraDaysOpen = ref(false)
 
+/** „Urlaub nur an Schließtagen“: who may save the entitlement switches it (server: employees.edit, own_account). */
+async function saveClosureOnly(enabled: boolean) {
+  const ok = await run(() => $fetch<unknown>(`/api/employees/${id}/closure-only-leave`, { method: 'PUT', body: { enabled } }), de.common.saved)
+  // On failure the checkbox would still show the new state: reload what is saved.
+  if (!ok) await refresh()
+}
+/**
+ * The counted entitlement leaves out the additional leave of a severe disability and the youth minimum (personnel file
+ * data): whoever was sent that data sees here when it asks for more than the counted entitlement and its extra days.
+ */
+function higherMinimumOf(row: LeaveAccountDto): { minimum: number; missing: number } | null {
+  if (!row.closureOnly || !employee.value) return null
+  if (!hasSevereDisabilityIn(employee.value.sensitive, row.year) && youthLeaveIn(row.year) === null) return null
+  const minimum = Math.max(statutoryLeaveIn(row.year) ?? 0, youthLeaveIn(row.year) ?? 0)
+  const missing = Math.round((minimum - row.account.entitlement - row.account.extraDays) * 100) / 100
+  return minimum > row.closureOnly.statutoryMinimum && missing > 0 ? { minimum, missing } : null
+}
+
 async function deleteExtraDays(extra: EmployeeDetailDto['leaveExtraDays'][number]) {
   if (!employee.value || !await confirm(de.leaveExtraDays.deleteConfirm(extra.year, extra.days, employee.value.name), { confirmLabel: de.common.delete })) return
   run(() => $fetch<unknown>(`/api/employees/${id}/leave-extra-days/${extra.id}`, { method: 'DELETE' }), de.common.deleted)
@@ -747,6 +765,7 @@ async function onTabKey(event: KeyboardEvent) {
         <p v-if="block.row">
           {{ de.leave.entitlement }} {{ formatNumber(block.row.account.entitlement) }}
           <span v-if="block.row.inheritedFrom !== null" class="text-xs text-gray-500">{{ de.leave.inheritedFrom(block.row.inheritedFrom) }}</span>
+          <span v-if="block.row.closureOnly" class="text-xs text-gray-500">{{ de.closureOnlyLeave.breakdown(block.row.closureOnly.closureDays, block.row.closureOnly.shortfall) }}</span>
           <span v-if="block.row.account.extraDays">{{ de.leaveExtraDays.plus(block.row.account.extraDays) }}</span>
           <span class="mx-1.5 text-gray-300">|</span>{{ de.leave.carriedOver }} {{ formatNumber(block.row.account.carriedOver) }}
           <span class="mx-1.5 text-gray-300">|</span>{{ de.leave.taken }} {{ formatNumber(block.row.account.taken) }}
@@ -808,8 +827,35 @@ async function onTabKey(event: KeyboardEvent) {
     </section>
     <section class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
       <h2 class="font-semibold">{{ de.employees.entitlements }}</h2>
-      <p class="text-sm text-gray-500">{{ de.employees.entitlementsHint }}</p>
-      <table class="w-full text-sm">
+      <UCheckbox
+        :model-value="employee.closureOnlyLeave" :label="de.closureOnlyLeave.label" :description="de.closureOnlyLeave.hint"
+        :disabled="!canEditEntitlement" @update:model-value="saveClosureOnly($event === true)"
+      />
+      <!-- „Urlaub nur an Schließtagen“: the counted entitlement of the years shown above (read-only), with the warning
+           when the closures give less than the statutory minimum. -->
+      <div v-if="employee.closureOnlyLeave" class="space-y-2 text-sm">
+        <div v-for="block in leaveBlocks" :key="block.year" class="space-y-1">
+          <template v-if="block.row?.closureOnly">
+            <p>
+              {{ de.closureOnlyLeave.entitlement(block.year, block.row.closureOnly.closureDays) }}
+              <span class="text-xs text-gray-500">{{ de.closureOnlyLeave.minimum(block.row.closureOnly.statutoryMinimum) }}</span>
+            </p>
+            <div v-if="block.row.closureOnly.shortfall > 0" class="rounded-md bg-amber-50 px-3 py-2 text-amber-800">
+              <p class="font-medium">
+                {{ de.closureOnlyLeave.shortfall(block.row.closureOnly.closureDays, block.row.closureOnly.statutoryMinimum, block.row.closureOnly.shortfall) }}
+              </p>
+              <p class="text-xs">{{ de.closureOnlyLeave.shortfallHint }}</p>
+            </div>
+            <p v-if="higherMinimumOf(block.row)" class="rounded-md bg-amber-50 px-3 py-2 text-amber-800">
+              {{ de.closureOnlyLeave.higherMinimum(formatNumber(higherMinimumOf(block.row)!.minimum), higherMinimumOf(block.row)!.missing) }}
+            </p>
+          </template>
+          <p v-else class="text-gray-500">{{ block.year }}: {{ de.employees.noLeaveYear }}</p>
+        </div>
+        <p v-if="employee.entitlements.length" class="text-xs text-gray-500">{{ de.closureOnlyLeave.recordedIgnored }}</p>
+      </div>
+      <p v-if="!employee.closureOnlyLeave" class="text-sm text-gray-500">{{ de.employees.entitlementsHint }}</p>
+      <table v-if="!employee.closureOnlyLeave" class="w-full text-sm">
         <thead class="text-left text-xs text-gray-500"><tr><th>{{ de.employees.year }}</th><th>{{ de.employees.days }}</th><th>{{ de.employees.carriedOver }}</th><th /></tr></thead>
         <tbody>
           <tr v-for="entitlement in employee.entitlements" :key="entitlement.id" class="border-t border-gray-100">
@@ -846,7 +892,7 @@ async function onTabKey(event: KeyboardEvent) {
           <li v-for="extra in employee.leaveExtraDays" :key="extra.id" class="flex flex-wrap items-center gap-x-2">
             <span>{{ de.leaveExtraDays.line(extra.year, extra.days, extra.reason) }}</span>
             <span class="text-xs text-gray-500">{{ de.leaveExtraDays.by(extra.createdBy, formatDate(todayIso(new Date(extra.createdAt)))) }}</span>
-            <span v-if="!hasEntitlementIn(extra.year)" class="rounded-md bg-amber-50 px-1.5 text-xs text-amber-800">{{ de.leaveExtraDays.notCounted(extra.year) }}</span>
+            <span v-if="!employee.closureOnlyLeave && !hasEntitlementIn(extra.year)" class="rounded-md bg-amber-50 px-1.5 text-xs text-amber-800">{{ de.leaveExtraDays.notCounted(extra.year) }}</span>
             <UButton v-if="canEditEntitlement" size="xs" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="de.common.delete" @click="deleteExtraDays(extra)" />
           </li>
         </ul>
@@ -855,20 +901,22 @@ async function onTabKey(event: KeyboardEvent) {
         <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-gift" :label="de.leaveExtraDays.add" @click="extraDaysOpen = true" />
         <EmployeesLeaveExtraDaysDialog v-model:open="extraDaysOpen" :employee-id="id" :name="employee.name" @saved="refresh" />
       </div>
-      <form class="flex flex-wrap items-end gap-3" @submit.prevent="saveEntitlement">
-        <UFormField :label="de.employees.year"><UInput v-model.number="entitlementForm.year" type="number" min="2000" max="2100" /></UFormField>
-        <UFormField :label="de.employees.days"><UInput v-model.number="entitlementForm.days" type="number" step="0.5" min="0" /></UFormField>
-        <UFormField :label="de.employees.carriedOver"><UInput v-model.number="entitlementForm.carriedOverDays" type="number" step="0.5" min="0" /></UFormField>
-        <UButton type="submit" :label="de.employees.saveEntitlement" />
-      </form>
-      <p v-if="formTvoedLeave !== null" class="text-xs text-gray-500">{{ de.employees.tvoedLeave(formatNumber(formTvoedLeave), entitlementForm.year) }}</p>
-      <template v-if="formStatutoryLeave !== null">
-        <p class="text-xs text-gray-500">{{ de.employees.statutoryLeaveAtLeast(formatNumber(formStatutoryLeave)) }}</p>
-        <p v-if="entitlementForm.days < formStatutoryLeave && !(entitlementForm.days < (formYouthLeave ?? 0))" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ de.employees.statutoryLeaveBelow }}</p>
-      </template>
-      <template v-if="formYouthLeave !== null">
-        <p class="text-xs text-gray-500">{{ de.youth.leaveAtLeast(formatNumber(formYouthLeave)) }}</p>
-        <p v-if="entitlementForm.days < formYouthLeave" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ de.youth.leaveBelow(formatNumber(formYouthLeave)) }}</p>
+      <template v-if="!employee.closureOnlyLeave">
+        <form class="flex flex-wrap items-end gap-3" @submit.prevent="saveEntitlement">
+          <UFormField :label="de.employees.year"><UInput v-model.number="entitlementForm.year" type="number" min="2000" max="2100" /></UFormField>
+          <UFormField :label="de.employees.days"><UInput v-model.number="entitlementForm.days" type="number" step="0.5" min="0" /></UFormField>
+          <UFormField :label="de.employees.carriedOver"><UInput v-model.number="entitlementForm.carriedOverDays" type="number" step="0.5" min="0" /></UFormField>
+          <UButton type="submit" :label="de.employees.saveEntitlement" />
+        </form>
+        <p v-if="formTvoedLeave !== null" class="text-xs text-gray-500">{{ de.employees.tvoedLeave(formatNumber(formTvoedLeave), entitlementForm.year) }}</p>
+        <template v-if="formStatutoryLeave !== null">
+          <p class="text-xs text-gray-500">{{ de.employees.statutoryLeaveAtLeast(formatNumber(formStatutoryLeave)) }}</p>
+          <p v-if="entitlementForm.days < formStatutoryLeave && !(entitlementForm.days < (formYouthLeave ?? 0))" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ de.employees.statutoryLeaveBelow }}</p>
+        </template>
+        <template v-if="formYouthLeave !== null">
+          <p class="text-xs text-gray-500">{{ de.youth.leaveAtLeast(formatNumber(formYouthLeave)) }}</p>
+          <p v-if="entitlementForm.days < formYouthLeave" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ de.youth.leaveBelow(formatNumber(formYouthLeave)) }}</p>
+        </template>
       </template>
       <!-- From the stored hours and entitlement; reloaded with the page's data (after saving hours, entitlement, leave). -->
       <EmployeesClosurePreview v-if="can('employees.edit')" :name="employee.name" :employee-id="id" :stamp="employee" />

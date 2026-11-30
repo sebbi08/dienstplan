@@ -1,12 +1,14 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
+import { closureLeaveDates, closureOnlyEntitlementDays, closureOnlyLeave, type ClosureOnlyLeave } from '../../shared/domain/closureOnlyLeave'
 import { countLeaveDays, groupLeaveRanges, leaveAccount, type LeaveDayRule, type LeaveEntitlement } from '../../shared/domain/leave'
 import { forfeitDateOf } from '../../shared/domain/leaveForfeit'
 import { cutEntitlement, leaveCutMonths, leaveProtection, type LeaveProtection } from '../../shared/domain/parentalLeave'
+import { statutoryLeaveOf } from '../../shared/domain/statutoryLeave'
 import { isEmployedInRange, isLeaveWorkday } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
 import type { ClosureLeaveDto, LeaveAccountDto, LeaveEntryKind, LeaveEntryRange } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { absenceCodes, closures, entries, facilities } from '../db/schema'
+import { absenceCodes, closures, employees, entries, facilities } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { entitlementFor, firstEntitlementYear, leaveExtraDaysByYear, leaveExtraDaysOf } from './entitlements'
 import { closureColumns, loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
@@ -39,13 +41,51 @@ function leaveDayRule(employee: EmployeeRecord): LeaveDayRule {
 }
 
 /**
- * Entitlement and carry-over of an employee in a year. The days are the last ones recorded up to that year. The first
+ * „Urlaub nur an Schließtagen“ (shared/domain/closureOnlyLeave.ts): the counted entitlement of the year, or null for
+ * anyone else and for a year the person is not employed in. Counted are the days the closure booking books as leave
+ * (bookClosure): the home facility's closures in „Urlaub“ mode on the person's working days without Langzeitkrank or
+ * Kur/Reha (isLeaveWorkday) since moving into the facility; before the move-in the days of the former facility's
+ * closures still linked to the person's entries. Weighed like the booking (24/31 December maybe half). The statutory
+ * minimum is the BUrlG one of the year without the additional leave of a severe disability (personnel file data, never
+ * shown through the account), after a declared Elternzeit cut (§ 17 Abs. 1 BEEG); recomputed live, so a changed closure
+ * changes it.
+ */
+export function closureOnlyLeaveOf(db: Db, employee: EmployeeRecord, year: number): ClosureOnlyLeave | null {
+  if (!employee.closureOnlyLeave || !isEmployedInRange(employee.info, `${year}-01-01`, `${year}-12-31`)) return null
+  const since = db.select({ since: employees.facilitySince }).from(employees).where(eq(employees.id, employee.id)).get()?.since ?? null
+  const isLeaveDay = leaveDayRule(employee)
+  const home = closureLeaveDates(loadClosures(db, employee.facilityId), year, date => (since === null || date >= since) && isLeaveDay(date))
+  const before = since === null
+    ? []
+    : db.select({ date: entries.date }).from(entries).innerJoin(closures, eq(entries.closureId, closures.id))
+        .where(and(
+          eq(entries.employeeId, employee.id), eq(closures.mode, 'vacation'), gte(entries.date, `${year}-01-01`),
+          lte(entries.date, `${year}-12-31`),
+        )).all().map(row => row.date).filter(date => date < since && isLeaveDay(date))
+  const dates = [...new Set([...home, ...before])].sort()
+  const minimum = cutFor(employee, statutoryLeaveOf(employee.info, year, false).inYear, year).days
+  return closureOnlyLeave(countLeaveDays(dates, employee.halfLeaveOnEves), minimum)
+}
+
+/**
+ * Entitlement and carry-over of an employee in a year. „Urlaub nur an Schließtagen“: the counted days
+ * (closureOnlyLeaveOf, at least the statutory minimum) of each year the person is employed in, with that year's extra
+ * days and never a carry-over (null in a year without employment); recorded entitlements are not read. Otherwise the
+ * days are the last ones recorded up to that year. The first
  * recorded year keeps the carry-over entered for it; every later year carries over what was left of the year before,
  * a minus too. The one-off extra days of a year („Zusatztag nur für dieses Jahr“) count only in that year: they raise
  * what is available there, so what is left of them carries over like the rest. A declared Elternzeit cut lowers the
  * days of each year it falls in (cutFor). Null before the first recorded year.
  */
 export function yearEntitlement(db: Db, employee: EmployeeRecord, year: number): YearEntitlement | null {
+  if (employee.closureOnlyLeave) {
+    const counted = closureOnlyLeaveOf(db, employee, year)
+    if (!counted) return null
+    return {
+      days: closureOnlyEntitlementDays(counted), carriedOverDays: 0, extraDays: leaveExtraDaysByYear(db, employee.id).get(year) ?? 0,
+      fromYear: year, carriedAutomatically: false, parentalLeaveCut: 0,
+    }
+  }
   const first = firstEntitlementYear(db, employee.id)
   if (first === null || year < first) return null
   const isLeaveDay = leaveDayRule(employee)
@@ -92,8 +132,67 @@ export function getLeaveAccount(db: Db, employeeId: number, year: number, today:
     // Without an entitlement the account counts no extra days, so none are listed either.
     extraDays: entitlement ? leaveExtraDaysOf(db, employeeId, year).map(({ days, reason }) => ({ days, reason })) : [],
     parentalLeaveCut: entitlement?.parentalLeaveCut ?? 0,
-    parentalLeaveProtectedUntil: entitlement ? protectedUntil(db, employee, year) : null,
+    // Nothing of a closure-only account carries over, so nothing is kept from lapsing either.
+    parentalLeaveProtectedUntil: entitlement && !employee.closureOnlyLeave ? protectedUntil(db, employee, year) : null,
+    closureOnly: closureOnlyLeaveOf(db, employee, year),
   }
+}
+
+/** One person with „Urlaub nur an Schließtagen“ and one year about to get Urlaub, with the leave free before. */
+export interface ClosureOnlyCheck {
+  employee: EmployeeRecord
+  year: number
+  before: number
+}
+
+/**
+ * Before Urlaub is written outside a closure booking: the people with „Urlaub nur an Schließtagen“ among the cells, per
+ * year touched, with the leave free then (leaveAvailable; years without an entitlement are left out: nothing counts there).
+ */
+export function closureOnlyChecks(db: Db, cells: readonly { employeeId: number; date: IsoDate }[]): ClosureOnlyCheck[] {
+  const checks: ClosureOnlyCheck[] = []
+  const ids = [...new Set(cells.map(cell => cell.employeeId))]
+  const flagged = new Set(ids.length === 0
+    ? []
+    : db.select({ id: employees.id }).from(employees).where(and(inArray(employees.id, ids), eq(employees.closureOnlyLeave, true))).all()
+        .map(row => row.id))
+  for (const [employeeId, own] of Map.groupBy(cells, cell => cell.employeeId)) {
+    const employee = flagged.has(employeeId) ? loadEmployee(db, employeeId) : undefined
+    if (!employee) continue
+    for (const year of new Set(own.map(cell => Number(cell.date.slice(0, 4))))) {
+      const before = leaveAvailable(db, employee, year)
+      if (before !== null) checks.push({ employee, year, before })
+    }
+  }
+  return checks
+}
+
+/**
+ * „Urlaub nur an Schließtagen“: no Urlaub beyond the counted entitlement (closure days, the statutory shortfall, the extra
+ * days): after writing, a year whose free leave went below 0 – and below what it was before, so a year already in the minus
+ * after a changed closure can still be edited without adding leave – is refused with 400 closure_only_leave (details:
+ * the person's name, the year and the days that were still free). Called inside the writing transaction, so the refusal
+ * undoes the write. Sonderurlaub and Überstundenfrei never come here.
+ */
+export function assertClosureOnlyLeave(db: Db, checks: readonly ClosureOnlyCheck[]): void {
+  for (const { employee, year, before } of checks) {
+    const after = leaveAvailable(db, employee, year)
+    if (after !== null && after < 0 && after < before) {
+      throw new ServiceError(400, 'closure_only_leave', { name: employee.name, year, left: Math.max(0, before) })
+    }
+  }
+}
+
+/**
+ * The leave of the year still free (leaveAccount's available: entitlement, extra days and carry-over minus the leave of
+ * the year, taken or planned; it does not depend on the day it is looked at); null without an entitlement.
+ */
+export function leaveAvailable(db: Db, employee: EmployeeRecord, year: number): number | null {
+  const entitlement = yearEntitlement(db, employee, year)
+  if (!entitlement) return null
+  const vacationDates = loadEntries(db, { employeeId: employee.id, from: `${year}-01-01`, to: `${year}-12-31`, codeKey: 'vacation' })
+    .map(entry => entry.date)
+  return leaveAccount(entitlement, vacationDates, year, `${year}-01-01`, leaveDayRule(employee), employee.halfLeaveOnEves).available
 }
 
 /**

@@ -661,6 +661,14 @@ describe('API route permissions', () => {
     }
   })
 
+  it('keeps „Urlaub nur an Schließtagen“ to who may save the entitlement, in the facility of the request, not the own record', () => {
+    const touching = routes.filter(route => source(route).includes('setClosureOnlyLeave'))
+    expect(touching).toEqual(['employees/[id]/closure-only-leave.put.ts'])
+    expect(permissionCalls(touching[0]!)).toEqual(permissionCalls('employees/[id]/leave/[year].put.ts'))
+    // The session user goes along: a Mitarbeiter with the right is refused on the own record (own_account).
+    expect(source(touching[0]!)).toContain('setClosureOnlyLeave(useDb(), admin.facilityId, id, enabled, admin)')
+  })
+
   it('keeps the Pflichtdokumente to the facility of the request and the folder keys (checked in the service)', () => {
     const touching = routes.filter(route => source(route).includes('services/requiredDocuments\''))
     const settings = ['required-document-types.post.ts', 'required-document-types/[id].delete.ts', 'required-document-types/[id].put.ts',

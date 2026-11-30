@@ -118,6 +118,8 @@ export const employeeCreateSchema = z.object({
   groupId: groupIdSchema.optional(),
   /** MM-DD, checked by the service (employee_birthday_invalid); left out = none. */
   birthday: z.string().max(10).nullable().optional(),
+  /** „Urlaub nur an Schließtagen“ (left out = no). */
+  closureOnlyLeave: z.boolean().optional(),
 })
 /** The closure leave preview of the create form: the fields of employeeCreateSchema it reads (weekly hours optional). */
 export const closurePreviewSchema = employeeCreateSchema
@@ -157,6 +159,8 @@ export const adjustmentParams = z.object({
 /** Only the „ausgezahlt“ mark of a booked adjustment changes. */
 export const adjustmentPaidOutSchema = z.object({ paidOut: z.boolean() })
 export const entitlementSchema = z.object({ days: z.number().min(0).max(100), carriedOverDays: z.number().min(0).max(100) })
+/** „Urlaub nur an Schließtagen“ on or off. */
+export const closureOnlyLeaveSchema = z.object({ enabled: z.boolean() })
 /**
  * „Zusatztag nur für dieses Jahr“: days and reason are checked by the service (leave_extra_days_invalid, reason_required,
  * leave_extra_reason_too_long), so the dialog shows its German message.

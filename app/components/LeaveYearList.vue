@@ -133,6 +133,10 @@ const cell = 'py-1 pr-3 align-top'
             <h3 class="font-semibold">{{ person.name }}</h3>
             <span class="text-sm text-gray-700">{{ leaveAccountLine(person.account, person.hasEntitlement, person.extraDays) }}</span>
           </div>
+          <!-- „Urlaub nur an Schließtagen“ with fewer closure days than the statutory minimum. -->
+          <p v-if="person.closureOnly && person.closureOnly.shortfall > 0" class="text-sm font-medium text-amber-700">
+            {{ de.closureOnlyLeave.shortfall(person.closureOnly.closureDays, person.closureOnly.statutoryMinimum, person.closureOnly.shortfall) }}
+          </p>
           <p v-if="!person.ranges.length" class="text-sm text-gray-500">{{ t.noRanges }}</p>
           <table v-else class="w-full text-sm">
             <thead>

@@ -21,6 +21,7 @@ import { assertChildOf } from './employeeChildren'
 import { assertGroup, groupNames } from './groups'
 import { isHelperOn } from './helpOuts'
 import { assertHelpersAllowed, pairedFacilityIds } from './helpoutPairs'
+import { assertClosureOnlyLeave, closureOnlyChecks } from './leave'
 import { inPlanOf, loadEmployee, loadEntries } from './queries'
 import { withPlainMarkers } from './release'
 
@@ -234,7 +235,8 @@ export function dropStaleSickLeave(db: Db, cell: CellRef): void {
  * Modes: 'replace' empties the cell first (a shift or special shift keeps timed VZ/Büro), 'clear' only empties it, 'add'
  * keeps its entries, except that a working duty (shift, special shift, timed code) replaces a full-day absence
  * (daily_target code such as Urlaub or Krank) and a whole Büro/VZ day without times (isFullDayTimed). Working entries
- * may not overlap each other (VZ/Büro may overlap a shift).
+ * may not overlap each other (VZ/Büro may overlap a shift). Urlaub (not a closure booking) for someone with „Urlaub nur
+ * an Schließtagen“ only within the counted entitlement (400 closure_only_leave, see assertClosureOnlyLeave in leave.ts).
  * Returns whether days already „abwesend“ were left alone („Krank melden“ without the right, see privateCellsToSkip).
  */
 export function applyToCells(
@@ -284,6 +286,10 @@ export function applyToCells(
   const isFullDay = values !== null && isFullDayTimed({
     kind: values.kind, creditMode: codeCreditMode(db, values.absenceCodeId) ?? 'none', start: values.start ?? null, end: values.end ?? null,
   })
+  // „Urlaub nur an Schließtagen“: Urlaub written by hand (not a closure booking) only within the counted entitlement.
+  const closureOnly = values?.kind === 'code' && options.closureId == null && codeKeyOf(db, values.absenceCodeId) === 'vacation'
+    ? closureOnlyChecks(db, unique.filter(cell => !isHelperCell(cell) && !skipped.has(cellKey(cell.employeeId, cell.date))))
+    : []
 
   db.transaction((tx) => {
     for (const cell of unique) {
@@ -359,6 +365,7 @@ export function applyToCells(
       if (helper && owner === facilityId) rebookHomeClosure(tx, actor, cell.employeeId, cell.date, now)
       dropStaleSickLeave(tx, cell)
     }
+    assertClosureOnlyLeave(tx, closureOnly)
   })
   return { skippedAbsent: skipped.size > 0 }
 }

@@ -51,6 +51,8 @@ export interface EmployeeInput {
   groupId?: number | null
   /** Birthday as `MM-DD` without a year (null/left out = none), else 400 employee_birthday_invalid. */
   birthday?: string | null
+  /** „Urlaub nur an Schließtagen“ (default false); then no entitlement is recorded (vacationDays/carriedOverDays ignored). */
+  closureOnlyLeave?: boolean
 }
 
 /** Reason of the balance booking created together with a new employee. */
@@ -213,13 +215,17 @@ export function getEmployee(
       .map(({ id: hoursId, weeklyMinutes, validFrom, workdays }) => ({ id: hoursId, weeklyMinutes, validFrom, workdays })),
     adjustments: db.select().from(balanceAdjustments).where(eq(balanceAdjustments.employeeId, id)).orderBy(asc(balanceAdjustments.date)).all()
       .map(({ id: adjustmentId, date, minutes, reason, paidOut }) => ({ id: adjustmentId, date, minutes, reason, paidOut })),
-    // The carry-over shown is the one that counts: after the first year, what was left of the year before.
+    // The carry-over shown is the one that counts: after the first year, what was left of the year before. (With
+    // „Urlaub nur an Schließtagen“ the records do not count: 0, or nothing for a year without employment.)
     entitlements: db.select().from(leaveEntitlements).where(eq(leaveEntitlements.employeeId, id)).orderBy(asc(leaveEntitlements.year)).all()
       .map(({ id: entitlementId, year, days }) => {
-        const { carriedOverDays, carriedAutomatically } = yearEntitlement(db, employee, year)!
-        return { id: entitlementId, year, days, carriedOverDays, carriedAutomatically }
+        const counted = yearEntitlement(db, employee, year)
+        return {
+          id: entitlementId, year, days, carriedOverDays: counted?.carriedOverDays ?? 0, carriedAutomatically: counted?.carriedAutomatically ?? false,
+        }
       }),
     leaveExtraDays: leaveExtraDaysOf(db, id),
+    closureOnlyLeave: pin.closureOnlyLeave,
     balanceFrom: pin.balanceFrom,
     closuresFrom: closureBookingStart(db, id),
     ...pinLockState(pin, now), pinLockLevel: pin.pinLockLevel,
@@ -241,10 +247,11 @@ export function createEmployee(db: Db, actor: SessionUser, facilityId: number, i
       .where(eq(employees.facilityId, facilityId)).all().map(e => e.sortOrder)) + 1
     const employee = tx.insert(employees).values({
       facilityId, name, shortName: input.shortName.trim(), sortOrder, stampVia: input.stampVia ?? 'both', breakMode: input.breakMode ?? 'stamp',
-      groupId, birthday,
+      groupId, birthday, closureOnlyLeave: input.closureOnlyLeave ?? false,
     }).returning().get()
     tx.insert(employeeHours).values({ employeeId: employee.id, weeklyMinutes: input.weeklyMinutes, validFrom: input.validFrom, workdays }).run()
-    if (input.vacationDays != null || input.carriedOverDays != null) {
+    // „Urlaub nur an Schließtagen“ counts the entitlement from the closures: nothing to record.
+    if (!input.closureOnlyLeave && (input.vacationDays != null || input.carriedOverDays != null)) {
       tx.insert(leaveEntitlements).values({
         employeeId: employee.id, year: parseIsoDate(input.validFrom).year,
         days: input.vacationDays ?? 0, carriedOverDays: input.carriedOverDays ?? 0,
@@ -520,6 +527,7 @@ export function setEntitlement(
 ): void {
   assertEmployee(db, facilityId, employeeId)
   assertNotOwnBalance(actor, employeeId)
+  if (closureOnlyLeaveSet(db, employeeId)) throw new ServiceError(400, 'closure_only_entitlement')
   const existing = db.select().from(leaveEntitlements)
     .where(and(eq(leaveEntitlements.employeeId, employeeId), eq(leaveEntitlements.year, year))).get()
   if (existing) {
@@ -528,6 +536,22 @@ export function setEntitlement(
   else {
     db.insert(leaveEntitlements).values({ employeeId, year, ...value }).run()
   }
+}
+
+function closureOnlyLeaveSet(db: Db, employeeId: number): boolean {
+  return db.select({ closureOnly: employees.closureOnlyLeave }).from(employees).where(eq(employees.id, employeeId)).get()?.closureOnly ?? false
+}
+
+/**
+ * „Urlaub nur an Schließtagen“ on or off (404 employee_not_found): from then on the entitlement of every year is counted
+ * from the closures (shared/domain/closureOnlyLeave.ts), or again read from the recorded entitlements, which stay stored
+ * meanwhile. Nothing in the plan changes: closures stay booked as they are. Same rules as setEntitlement (the route
+ * checks employees.edit; a Mitarbeiter with that right not for the own record, 403 own_account).
+ */
+export function setClosureOnlyLeave(db: Db, facilityId: number, employeeId: number, enabled: boolean, actor?: BalanceActor): void {
+  assertEmployee(db, facilityId, employeeId)
+  assertNotOwnBalance(actor, employeeId)
+  db.update(employees).set({ closureOnlyLeave: enabled }).where(eq(employees.id, employeeId)).run()
 }
 
 /**

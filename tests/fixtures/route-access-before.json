@@ -220,6 +220,7 @@
   "employees/[id]/child-sick-days.get.ts": ["provider","admin"],
   "employees/[id]/children.get.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "employees/[id]/children.put.ts": ["provider","admin"],
+  "employees/[id]/closure-only-leave.put.ts": ["provider","admin"],
   "employees/[id]/closure-preview.get.ts": ["provider","admin"],
   "employees/[id]/contract.put.ts": ["provider"],
   "employees/[id]/counts-only.get.ts": ["provider","admin"],

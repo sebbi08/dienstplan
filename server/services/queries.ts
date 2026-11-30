@@ -68,6 +68,8 @@ export interface EmployeeRecord {
   staffingShare: number | null
   /** The home facility's rules for 24 and 31 December per year: half a leave day in a 'half' year (see leaveDayWeight). */
   halfLeaveOnEves: readonly EveRule[]
+  /** „Urlaub nur an Schließtagen“: the entitlement is counted from the closures (shared/domain/closureOnlyLeave.ts). */
+  closureOnlyLeave: boolean
 }
 
 /** Entries in the plan of facilityId (see `EntryFilter.planFacilityId`); needs `employees` joined on the entry's employee. */
@@ -144,6 +146,7 @@ const RECORD_COLUMNS = {
   fixedTermUntil: employees.fixedTermUntil, probationUntil: employees.probationUntil, trainingUntil: employees.trainingUntil,
   recognitionYearCounts: employees.recognitionYearCounts, stampVia: employees.stampVia, breakMode: employees.breakMode,
   birthday: employees.birthday, qualification: employees.qualification, staffingShare: employees.staffingShare,
+  closureOnlyLeave: employees.closureOnlyLeave,
 }
 
 /** Employees with their contract hours and the public-holiday rules of their home facility. */

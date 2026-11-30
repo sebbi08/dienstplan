@@ -64,10 +64,12 @@ export function setLeaveForfeitSettings(
  * The leave of `year` the employee has left on `on`: until 31 December what is free of the year („frei verfügbar“:
  * entitlement and carry-over minus leave taken and planned in the year); after it the carry-over into the next year
  * minus the leave of the next year up to the forfeiture date (taken or planned: that leave uses the carry-over before
- * it lapses). Never below 0; 0 without an entitlement. `forfeitDate` is the year's effective one (effectiveForfeit).
+ * it lapses). Never below 0; 0 without an entitlement, and 0 with „Urlaub nur an Schließtagen“ (that leave is taken in
+ * the closures, nothing carries over, so there is nothing to tell). `forfeitDate` is the year's effective one
+ * (effectiveForfeit).
  */
 function remainingDays(db: Db, employee: EmployeeRecord, year: number, on: IsoDate, forfeitDate: IsoDate): number {
-  if (yearEntitlement(db, employee, year) === null) return 0
+  if (employee.closureOnlyLeave || yearEntitlement(db, employee, year) === null) return 0
   // The carry-over into the next year is exactly what is free of the year (yearEntitlement, leaveAccount.available).
   const free = yearEntitlement(db, employee, year + 1)!.carriedOverDays
   if (on <= `${year}-12-31`) return Math.max(0, free)

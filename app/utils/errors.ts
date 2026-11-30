@@ -47,10 +47,20 @@ export function refusedFacility(error: unknown): string | null {
   return typeof details?.facility === 'string' ? details.facility : null
 }
 
+/** „Urlaub nur an Schließtagen“: the person, the year and the days still free a refusal names, if the details carry them. */
+function closureOnlyRefusal(error: unknown): { name: string; year: number; left: number } | null {
+  const details = (error as { data?: { data?: { details?: { name?: unknown; year?: unknown; left?: unknown } } } } | null)?.data?.data?.details
+  return typeof details?.name === 'string' && typeof details.year === 'number' && typeof details.left === 'number'
+    ? { name: details.name, year: details.year, left: details.left }
+    : null
+}
+
 export function errorMessage(error: unknown): string {
   const code = errorCode(error)
   const facility = code === 'help_out_not_paired' ? refusedFacility(error) : null
   if (facility) return de.errors.help_out_not_paired_from(facility)
+  const closureOnly = code === 'closure_only_leave' ? closureOnlyRefusal(error) : null
+  if (closureOnly) return de.errors.closure_only_leave_detail(closureOnly.name, closureOnly.year, closureOnly.left)
   const cellText = code ? CELL_TEXTS[code] : undefined
   const cell = cellText ? refusedCell(error) : null
   if (cellText && cell) return cellText(cell.name, formatDayShort(cell.date, weekday(cell.date)))

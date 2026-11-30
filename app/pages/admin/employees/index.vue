@@ -63,6 +63,13 @@ const { data: specialRights } = await useFetch<RightsExceptionsDto[]>('/api/empl
 const specialRightsOf = computed(() => new Map((specialRights.value ?? []).map(row => [row.employeeId, row.overrides])))
 const balanceOf = computed(() => new Map((balances.value ?? []).map(balance => [balance.employeeId, balance])))
 const leaveOf = computed(() => new Map((leave.value ?? []).map(row => [row.employeeId, row.account])))
+/** „Urlaub nur an Schließtagen“ with fewer closure days than the statutory minimum: the warning, short and in full (missing = none). */
+const shortfallOf = computed(() => new Map((leave.value ?? []).flatMap((row) => {
+  const counted = row.closureOnly
+  return counted && counted.shortfall > 0
+    ? [[row.employeeId, { short: de.closureOnlyLeave.listShortfall(counted.shortfall), full: de.closureOnlyLeave.shortfall(counted.closureDays, counted.statutoryMinimum, counted.shortfall) }] as const]
+    : []
+})))
 const linked = computed(() => new Set((users.value ?? []).map(account => account.employeeId).filter(id => id !== null)))
 const extrasOf = computed(() => new Map((extras.value ?? []).map(row => [row.employeeId, row])))
 /** „Pflichttermine“: the open kinds and the Pflichttermin appointments ahead („geplant am …“). */
@@ -112,6 +119,7 @@ const toast = useToast()
 const emptyForm = () => ({
   name: '', shortName: '', weeklyHours: 39, validFrom: todayIso(), workdays: MONDAY_TO_FRIDAY,
   vacationDays: null as number | null, carriedOverDays: null as number | null, openingBalance: '', groupId: 0, birthday: '',
+  closureOnlyLeave: false,
 })
 const form = reactive(emptyForm())
 const createOpen = ref(false)
@@ -147,8 +155,9 @@ const closurePreviewInput = computed(() => {
   return {
     weeklyMinutes: inRange(form.weeklyHours, 80) ? hoursToMinutes(form.weeklyHours) : undefined,
     workdays: form.workdays, validFrom: form.validFrom,
-    vacationDays: inRange(form.vacationDays, 100) ? form.vacationDays : null,
-    carriedOverDays: inRange(form.carriedOverDays, 100) ? form.carriedOverDays : null,
+    // „Urlaub nur an Schließtagen“ records no entitlement: as without one, every closure day is leave.
+    vacationDays: !form.closureOnlyLeave && inRange(form.vacationDays, 100) ? form.vacationDays : null,
+    carriedOverDays: !form.closureOnlyLeave && inRange(form.carriedOverDays, 100) ? form.carriedOverDays : null,
   }
 })
 
@@ -181,7 +190,8 @@ async function create() {
       method: 'POST',
       body: {
         name: form.name, shortName: form.shortName, weeklyMinutes: hoursToMinutes(form.weeklyHours), validFrom: form.validFrom,
-        workdays: form.workdays, vacationDays: form.vacationDays, carriedOverDays: form.carriedOverDays, openingBalanceMinutes,
+        workdays: form.workdays, openingBalanceMinutes, closureOnlyLeave: form.closureOnlyLeave,
+        ...(form.closureOnlyLeave ? {} : { vacationDays: form.vacationDays, carriedOverDays: form.carriedOverDays }),
         ...(hasGroups.value ? { groupId: form.groupId || null } : {}), birthday: birthday.birthday,
       },
     })
@@ -319,6 +329,9 @@ const td = 'px-3 py-2'
               {{ formatNumber(leaveOf.get(employee.id)!.available) }}
             </span>
             <span v-else class="text-gray-400">–</span>
+            <div v-if="shortfallOf.get(employee.id)" class="whitespace-normal text-xs font-medium text-amber-700" :title="shortfallOf.get(employee.id)!.full">
+              <span aria-hidden="true">{{ shortfallOf.get(employee.id)!.short }}</span><span class="sr-only">{{ shortfallOf.get(employee.id)!.full }}</span>
+            </div>
             <div v-if="forfeitText(extrasOf.get(employee.id)?.forfeit, year)" class="whitespace-normal text-xs font-normal text-gray-500">
               {{ forfeitText(extrasOf.get(employee.id)?.forfeit, year) }}
             </div>
@@ -414,6 +427,7 @@ const td = 'px-3 py-2'
           </span>
           <span v-if="employee.leftOn" class="text-xs">{{ de.employees.leftOn }} {{ formatDate(employee.leftOn) }}</span>
         </div>
+        <div v-if="shortfallOf.get(employee.id)" class="text-xs font-medium text-amber-700">{{ shortfallOf.get(employee.id)!.full }}</div>
         <div v-if="forfeitText(extrasOf.get(employee.id)?.forfeit, year)" class="text-xs text-gray-500">
           {{ de.employees.leaveLeftShort }}: {{ forfeitText(extrasOf.get(employee.id)?.forfeit, year) }}
         </div>
@@ -550,19 +564,22 @@ const td = 'px-3 py-2'
 
           <fieldset class="space-y-3 border-t border-gray-100 pt-4">
             <legend :class="groupTitle">{{ de.employees.groupCarryOver }}</legend>
+            <UCheckbox v-model="form.closureOnlyLeave" :label="de.closureOnlyLeave.label" :description="de.closureOnlyLeave.createHint" />
             <div class="grid gap-3 sm:grid-cols-3">
-              <UFormField :label="de.employees.vacationDays">
-                <UInput v-model.number="form.vacationDays" type="number" step="0.5" min="0" max="100" :placeholder="String(tvoedLeave.days)" class="w-full" />
-              </UFormField>
-              <UFormField :label="de.employees.carriedOverDays">
-                <UInput v-model.number="form.carriedOverDays" type="number" step="0.5" min="0" max="100" placeholder="0" class="w-full" />
-              </UFormField>
+              <template v-if="!form.closureOnlyLeave">
+                <UFormField :label="de.employees.vacationDays">
+                  <UInput v-model.number="form.vacationDays" type="number" step="0.5" min="0" max="100" :placeholder="String(tvoedLeave.days)" class="w-full" />
+                </UFormField>
+                <UFormField :label="de.employees.carriedOverDays">
+                  <UInput v-model.number="form.carriedOverDays" type="number" step="0.5" min="0" max="100" placeholder="0" class="w-full" />
+                </UFormField>
+              </template>
               <UFormField :label="de.employees.openingBalance">
                 <UInput v-model="form.openingBalance" placeholder="0:00" class="w-full" />
               </UFormField>
             </div>
             <p v-if="statutoryLeaveHint" class="text-sm text-gray-700">{{ statutoryLeaveHint }}</p>
-            <p class="text-sm text-gray-700">{{ de.employees.tvoedLeave(formatNumber(tvoedLeave.days), tvoedLeave.year) }}</p>
+            <p v-if="!form.closureOnlyLeave" class="text-sm text-gray-700">{{ de.employees.tvoedLeave(formatNumber(tvoedLeave.days), tvoedLeave.year) }}</p>
             <EmployeesClosurePreview :name="form.name" :input="closurePreviewInput" />
             <MoreHint :class="hint" :text="de.employees.carryOverHint" :more="de.employees.carryOverHintMore" />
           </fieldset>

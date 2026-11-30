@@ -20,9 +20,8 @@ import { activeTrackingFrom } from './appSettings'
 import { computeBalances } from './balances'
 import { seesProtectedCodes } from '../lib/protectedCodes'
 import { getYearCalendar } from './calendar'
-import { entitlementFor } from './entitlements'
 import { applyToCells } from './entries'
-import { getLeaveAccount } from './leave'
+import { getLeaveAccount, leaveAvailable, yearEntitlement } from './leave'
 import { accountPermissions, accountsRights } from './permissions'
 import { closureOn, loadClosures, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 
@@ -254,6 +253,28 @@ function otherOpenDays(db: Db, employee: EmployeeRecord, kind: LeaveRequestKind,
 }
 
 /**
+ * „Urlaub nur an Schließtagen“: an Urlaub request (its days lie outside closures, requestDays) only within the counted
+ * entitlement (shortfall up to the statutory minimum, extra days): per year of its days, the free leave minus its new days
+ * and those of the person's other open Urlaub requests (days already „Urlaub“ left out) must not go below 0, else 400
+ * closure_only_leave with the year and the days still free for it. Nothing for anyone else.
+ */
+function assertClosureOnlyRequest(db: Db, employee: EmployeeRecord, days: IsoDate[], closures: ReturnType<typeof loadClosures>): void {
+  if (!employee.closureOnlyLeave) return
+  const otherOpen = otherOpenDays(db, employee, 'vacation', closures)
+  for (const year of new Set(days.map(date => parseIsoDate(date).year))) {
+    const free = leaveAvailable(db, employee, year)
+    if (free === null) continue
+    const alreadyLeave = new Set(loadEntries(db, { employeeId: employee.id, from: `${year}-01-01`, to: `${year}-12-31`, codeKey: 'vacation' })
+      .map(entry => entry.date))
+    const fresh = (list: IsoDate[]) => [...new Set(list.filter(date => date.startsWith(`${year}-`) && !alreadyLeave.has(date)))]
+    const leftForThis = free - countLeaveDays(fresh(otherOpen), employee.halfLeaveOnEves)
+    if (free - countLeaveDays(fresh([...days, ...otherOpen]), employee.halfLeaveOnEves) < 0) {
+      throw new ServiceError(400, 'closure_only_leave', { name: employee.name, year, left: Math.max(0, leftForThis) })
+    }
+  }
+}
+
+/**
  * Überstundenfrei: the balance as of today ("Stand heute", as the balance overview shows it) minus what is already
  * planned as Überstundenfrei after it, the person's other open Überstundenfrei requests and this request. A requested
  * day costs its daily target (nothing while the code is set to credit the daily target, and nothing on a day that
@@ -302,10 +323,11 @@ export function previewLeaveRequest(
     const balance = overtimeOffPreview(db, facilityId, employee, days, closures, today)
     return { workdays: days.length, availableAfter: null, overLimitDates, ...balance }
   }
+  assertClosureOnlyRequest(db, employee, days, closures)
   // Remaining leave of the start year: what the leave account has left (planned leave already counted), minus this
   // request and the person's other open leave requests, each without days that are already "Urlaub".
   const year = parseIsoDate(from).year
-  const hasEntitlement = entitlementFor(db, employeeId, year) !== null
+  const hasEntitlement = yearEntitlement(db, employee, year) !== null
   const alreadyLeave = new Set(loadEntries(db, { employeeId, from: `${year}-01-01`, to: `${year}-12-31`, codeKey: 'vacation' })
     .map(entry => entry.date))
   const otherOpen = otherOpenDays(db, employee, 'vacation', closures)
@@ -325,7 +347,8 @@ export function createLeaveRequest(
 ): number {
   requireEnabled(db)
   const employeeId = requireEmployee(user)
-  validateRange(db, employeeId, input.from, input.to, today)
+  const { employee, days, closures } = validateRange(db, employeeId, input.from, input.to, today)
+  if ((input.kind ?? 'vacation') === 'vacation') assertClosureOnlyRequest(db, employee, days, closures)
   const overlapping = db.select().from(leaveRequests).where(and(
     eq(leaveRequests.employeeId, employeeId), inArray(leaveRequests.status, ['open', 'approved']),
     lte(leaveRequests.startDate, input.to), gte(leaveRequests.endDate, input.from),

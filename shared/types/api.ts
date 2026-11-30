@@ -3,6 +3,7 @@ import type { EventVisibility } from '../domain/calendarEvents'
 import type { CashKind, CashSheetRow, YearMonth } from '../domain/cash'
 import type { OverviewColumnRef } from '../domain/childConsents'
 import type { AdmissionStatus, ChildStatus } from '../domain/children'
+import type { ClosureOnlyLeave } from '../domain/closureOnlyLeave'
 import type { DocumentScope } from '../domain/documentTargets'
 import type { EveRule } from '../domain/eveRules'
 import type { TemplateChoice } from '../domain/formCategories'
@@ -1496,6 +1497,12 @@ export interface LeaveAccountDto {
    * last day it can still be taken; null = the forfeiture day applies as usual.
    */
   parentalLeaveProtectedUntil: IsoDate | null
+  /**
+   * „Urlaub nur an Schließtagen“: the counted entitlement of the year (closure days, the statutory minimum and what is
+   * missing up to it; account.entitlement is the closure days plus that shortfall); null for anyone else and for a year
+   * without employment.
+   */
+  closureOnly: ClosureOnlyLeave | null
 }
 
 /** One „Zusatztag nur für dieses Jahr“ entry as the leave account shows it: the days and the reason. */
@@ -1588,6 +1595,11 @@ export interface EmployeeDetailDto extends EmployeeListItemDto {
   entitlements: { id: number; year: number; days: number; carriedOverDays: number; carriedAutomatically: boolean }[]
   /** „Zusatztag nur für dieses Jahr“: the one-off extra leave days of every year, by year and then in the order added. */
   leaveExtraDays: LeaveExtraDayDto[]
+  /**
+   * „Urlaub nur an Schließtagen“: the entitlement is counted from the closures (LeaveAccountDto.closureOnly); recorded
+   * entitlements do not count meanwhile.
+   */
+  closureOnlyLeave: boolean
   /**
    * „Stundenkonto ab“ (ISO date): the hours account counts only from the later of this day and the first weekly hours
    * (null = from the first weekly hours).
@@ -2892,6 +2904,8 @@ export interface LeaveYearPersonDto {
   hasEntitlement: boolean
   /** The one-off extra days of the year with their reasons (see LeaveAccountDto.extraDays). */
   extraDays: LeaveExtraDaySummary[]
+  /** „Urlaub nur an Schließtagen“ (see LeaveAccountDto.closureOnly); null for anyone else. */
+  closureOnly: ClosureOnlyLeave | null
   ranges: LeaveYearRangeDto[]
 }
 
