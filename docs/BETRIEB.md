@@ -2213,40 +2213,61 @@ den Dienstplan schreiben.
 - **Eintragen**: Mit dem Häkchen „Pflichttermin“ erscheinen zwei weitere: **„Ist eine Fortbildung – im Dienstplan
   eintragen“** und **„Ganze Dauer als Arbeitszeit anrechnen“** (wird mit dem ersten gleich angehakt, lässt sich
   wegnehmen). Der Termin braucht dann eine **Uhrzeit von–bis** (Ende nach Beginn); sonst sagt das Fenster, was fehlt.
-  Bei mehreren Tagen gilt die Uhrzeit an jedem Tag, **Samstag und Sonntag bleiben frei** (liegt der Termin nur am
-  Wochenende, gelten diese Tage).
+  Bei mehreren Tagen gilt die Uhrzeit an jedem Tag, **auch am Samstag und Sonntag** (ein Kurs am Samstag ist
+  Arbeitszeit). Freiwillig lässt sich eine **Pause von–bis** angeben; sie muss in der Uhrzeit liegen und mindestens so
+  lang sein wie gesetzlich vorgeschrieben (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten). Mit „Ganze Dauer“
+  zeigt das Fenster, was je Tag angerechnet wird („Angerechnet je Tag: 7:30 Std. (30 Min. Pause)“).
 - **Was passiert beim Speichern**: Jede Person, für die der Termin gilt („Für wen gilt er?“), bekommt an jedem Tag einen
-  Eintrag **„Fortbildung“** mit der Uhrzeit und dem Titel des Termins als Notiz. Das ist eine ganz normale Änderung des
-  Dienstplans: im Entwurf als Änderung bis zur nächsten Freigabe, in einem freigegebenen Monat mit „geändert“ und im
-  Änderungsprotokoll mit der Person, die gespeichert hat. Die App merkt sich, welche Einträge aus dem Termin stammen.
+  Eintrag **„Fortbildung“** mit der Uhrzeit (und der Pause, falls angegeben). Der Titel des Termins steht **nicht** im
+  Dienstplan (den sehen alle; den Termin nur die, für die er gilt). Das ist eine ganz normale Änderung des Dienstplans:
+  im Entwurf als Änderung bis zur nächsten Freigabe, in einem freigegebenen Monat mit „geändert“ und im
+  Änderungsprotokoll mit der Person, die gespeichert hat. Die App merkt sich, welche Einträge aus dem Termin stammen und
+  an welchen Tagen sie welche Fortbildung eingetragen hat.
 - **Wer nichts bekommt**: wer an dem Tag noch nicht oder nicht mehr beschäftigt ist, in einer anderen Einrichtung
-  aushilft, Feiertag oder Schließzeit/Schließtag hat, Urlaub hat, abwesend ist (Krank, Mutterschutz, Elternzeit,
-  längere Abwesenheit, Schule … – die App sagt dazu nur „abwesend“) oder schon eine Fortbildung eingetragen hat. Steht an
-  dem Tag ein Eintrag **in der Zeit des Termins** (ein Dienst, VZ, Büro …), bleibt dieser stehen, und die Fortbildung
-  kommt **nicht** dazu (Überschneidung). Einträge außerhalb der Zeit (z. B. Frühdienst bis 9:00, Kurs ab 9:00) bleiben,
-  die Fortbildung kommt daneben. Nach dem Speichern listet ein Fenster alle Tage ohne Fortbildung mit dem Grund
-  (Überschneidungen zuerst); ohne solche Tage sagt nur eine kurze Meldung, wie viele Tage eingetragen wurden.
-  Überschneidungen stehen außerdem als Warnung im Dienstplan („Anna: Fortbildung „Erste Hilfe“ nicht eingetragen – ein
-  Eintrag liegt in ihrer Zeit …“), bis der Tag eine Fortbildung hat oder der Eintrag aus der Zeit ist. Dann den Termin
-  noch einmal speichern (oder die Fortbildung von Hand eintragen).
-- **Ändern**: Speichern mit anderer Uhrzeit, anderen Tagen oder anderen Teilnehmenden passt **nur die Einträge aus dem
-  Termin** an (neu, geändert, verschoben, entfernt); von Hand eingetragene bleiben immer. Ein Eintrag aus dem Termin, den
-  jemand im Dienstplan von Hand ändert (Uhrzeit, „volle Dauer“), gilt ab dann als von Hand eingetragen. Wird „Im
-  Dienstplan eintragen“ oder „Pflichttermin“ weggenommen, entfernt das Speichern die Einträge aus dem Termin (das Fenster
-  sagt es vorher).
-- **Löschen**: Die App fragt vorher und sagt, dass die Fortbildungen aus diesem Termin aus dem Dienstplan entfernt
-  werden; von Hand eingetragene bleiben.
-- **Teilnahme bestätigen**: Wer keinen Haken bekommt, verliert die Fortbildungen aus diesem Termin – in einem Schritt mit
-  der Bestätigung. Wer später wieder angehakt wird, bekommt sie zurück. Nach der Bestätigung gelten für spätere
-  Änderungen des Termins nur noch die, die teilgenommen haben.
+  aushilft, Feiertag hat, eine **eigene** Schließzeit/einen Schließtag gebucht hat (wer in einer Schließzeit arbeitet,
+  z. B. an einem pädagogischen Tag, bekommt die Fortbildung), Urlaub hat, abwesend ist (Krank, Mutterschutz, Elternzeit,
+  längere Abwesenheit, Schule …) oder schon eine Fortbildung eingetragen hat. Steht an dem Tag ein Eintrag **in der Zeit
+  des Termins** (ein Dienst, VZ, Büro …), bleibt dieser stehen, und die Fortbildung kommt **nicht** dazu
+  (Überschneidung). Einträge außerhalb der Zeit (z. B. Frühdienst bis 9:00, Kurs ab 9:00) bleiben, die Fortbildung kommt
+  daneben. Nach dem Speichern listet ein Fenster **jeden** Tag ohne Fortbildung mit dem Grund (Überschneidungen zuerst).
+  Krank, Mutterschutz und Elternzeit nennt es nur, wer Krankheitstage sehen darf; alle anderen lesen „abwesend“. Das
+  Fenster nennt außerdem die Tage, an denen die Person **kein Tagessoll** hat (freier Tag in Teilzeit, Wochenende): ohne
+  „Ganze Dauer als Arbeitszeit anrechnen“ gibt es dafür keine Stunden. Ohne solche Tage sagt nur eine kurze Meldung, wie
+  viele Tage eingetragen wurden. Überschneidungen ab heute stehen außerdem als Warnung im Dienstplan („Anna: Fortbildung
+  (Pflichttermin) 9:00–17:00 nicht eingetragen – ein Eintrag liegt in dieser Zeit …“; ohne den Titel, weil auch
+  Dienstplaner ihn sehen, für die der Termin nicht gilt), bis der Tag eine Fortbildung hat oder der Eintrag aus der Zeit
+  ist. Dann den Eintrag verschieben und den Termin noch einmal speichern, oder die Fortbildung von Hand eintragen.
+- **Ändern**: Speichern mit anderer Uhrzeit, Pause, anderen Tagen oder anderen Teilnehmenden passt **nur die Einträge
+  aus dem Termin** an (neu, geändert, verschoben, entfernt) – und **nur ab heute**. Tage vor heute bleiben, wie sie sind:
+  Was dort steht, ist der Nachweis, wer da war, auch wenn sich die Gruppen inzwischen geändert haben (das Fenster sagt es
+  bei einem Termin, der schon begonnen hat). Beim **Anlegen** eines Termins in der Vergangenheit trägt die App die
+  Fortbildung auch an den vergangenen Tagen ein. Von Hand eingetragene Einträge bleiben immer. Ein Eintrag aus dem
+  Termin, den jemand im Dienstplan von Hand ändert (Uhrzeit, „volle Dauer“), gilt ab dann als von Hand eingetragen. Wird
+  „Im Dienstplan eintragen“ oder „Pflichttermin“ weggenommen, entfernt das Speichern die Einträge aus dem Termin ab heute
+  (das Fenster sagt es vorher).
+- **Von Hand entfernt**: Löscht jemand eine Fortbildung aus dem Termin im Dienstplan, kommt sie beim nächsten Speichern
+  des Termins **nicht wieder**. Das Termin-Fenster listet solche Tage ab heute unter „Von Hand entfernt“; mit **„wieder
+  eintragen“** und Speichern kommt die Fortbildung dort zurück.
+- **Löschen**: Die App fragt vorher und sagt, dass die Fortbildungen aus diesem Termin ab heute aus dem Dienstplan
+  entfernt werden; Tage vor heute und von Hand eingetragene bleiben.
+- **Teilnahme bestätigen**: Aufgelistet sind auch alle, die die Fortbildung im Dienstplan haben. Wer keinen Haken bekommt,
+  verliert die Fortbildungen aus diesem Termin – auch an vergangenen Tagen und in einem freigegebenen Monat, in einem
+  Schritt mit der Bestätigung. Das Fenster sagt es vorher („Bei 2 Personen wird die Fortbildung im Dienstplan entfernt –
+  das ändert ihr Stundenkonto“, dazu welcher freigegebene Monat als „geändert“ markiert wird). Neu eingetragen wird
+  dabei keine Fortbildung, auch nicht für später Angehakte. Nach der Bestätigung gelten für spätere Änderungen des
+  Termins nur noch die, die teilgenommen haben.
 - **Wer darf das?** Zusätzlich zu den Rechten für Pflichttermine (Termine bearbeiten und Mitarbeiter „pflegen“) braucht
   es das Recht, den **Dienstplan zu bearbeiten**. Ohne dieses Recht ist das Häkchen ausgegraut (mit dem Grund), und einen
   Termin, dessen Fortbildung im Dienstplan steht, kann man dann weder ändern noch löschen; auch eine Bestätigung, die
-  Fortbildungen entfernen würde, geht nicht. Die App prüft das auf dem Server.
-- **Stundenkonto**: Mit „Ganze Dauer als Arbeitszeit anrechnen“ zählt die ganze Zeit der Fortbildung statt des
-  Tagessolls (siehe Abschnitt 21, „Fortbildung: volle Dauer anrechnen“); ohne das Häkchen wie bisher das Tagessoll.
+  Fortbildungen entfernen würde, geht nicht (das Fenster sagt es, „Teilnahme bestätigen“ ist dann ausgegraut). Die App
+  prüft das auf dem Server.
+- **Stundenkonto**: Mit „Ganze Dauer als Arbeitszeit anrechnen“ zählt die ganze Zeit der Fortbildung abzüglich der
+  Pause statt des Tagessolls (siehe Abschnitt 21, „Fortbildung: volle Dauer anrechnen“); ohne das Häkchen wie bisher das
+  Tagessoll.
 - **Wechsel in eine andere Einrichtung**: Die Fortbildungen bleiben im Dienstplan und gelten ab dann als von Hand
   eingetragen.
+- **Art gelöscht**: Wird die Art des Pflichttermins gelöscht, wird der Termin ein normaler Termin; seine Fortbildungen
+  bleiben im Dienstplan und gelten ab dann als von Hand eingetragen.
 
 ### Info-Spalten: zwei Zeilen, der ganze Text auf Klick
 
@@ -2945,10 +2966,13 @@ Der Träger kann Bezeichnung, Farbe und Anrechnung wie bei den anderen Codes än
 Eine **Fortbildung** zählt im Stundenkonto das **Tagessoll** – auch mit Uhrzeit. Bei einer **Fortbildung mit Uhrzeit**
 gibt es im Fenster (beim Eintragen und beim Anklicken des Eintrags) das Häkchen **„Volle Dauer anrechnen“**: Dann zählt
 die **ganze Zeit** der Fortbildung als Arbeitszeit statt des Tagessolls. Was über dem Tagessoll liegt, wird
-**Überstunden** (Beispiel: Teilzeit mit 4 Sollstunden am Tag, Kurs 9:00–17:00 → 8 Stunden angerechnet, 4 Stunden mehr im
-Stundenkonto). Pausen zählen wie bei jedem Eintrag nur, wenn sie eingetragen sind; mit **automatischer Pause** in der
-Zeiterfassung zieht die App die gesetzliche Pause ab (wie beim Homeoffice). Steht am selben Tag noch ein Dienst, zählen
-beide (was sich überschneidet, einmal). In der Zeiterfassung zählt die Fortbildung **wie gestempelt** (wie Arzt und
+**Überstunden** (Beispiel: Teilzeit mit 4 Sollstunden am Tag, Kurs 9:00–17:00 → 7:30 Stunden angerechnet, 3:30 Stunden
+mehr im Stundenkonto). Die **Pause** wird immer abgezogen, nach derselben Regel wie bei Stempelzeiten (Arbeitszeitgesetz
+§ 4): ohne eingetragene Pause die gesetzliche – über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten –, mit einer
+eingetragenen Pause diese, aber mindestens die gesetzliche. Das gilt gleich im Dienstplan, in der Vorschau und in der
+Zeiterfassung, ob mit gestempelter oder automatischer Pause: Ein Kurs 9:00–17:00 zählt immer 7:30. Steht am selben Tag
+noch ein Dienst, zählen beide (was sich überschneidet, einmal). In der Zeiterfassung zählt die Fortbildung **wie
+gestempelt** (wie Arzt und
 Homeoffice; Zeile „Fortbildung, volle Dauer (laut Plan) 9:00–17:00“), Stempel desselben Tages zählen dazu und gelten
 nicht als „gestempelt an einem Abwesenheitstag“. Die Hinweise zum Arbeitszeitgesetz ändern sich nicht (Fortbildung mit
 Uhrzeit zählt dort immer als Arbeit, Abschnitt 22). Im Dienstplan steht der Eintrag als „Fortbildung 9:00–17:00 (volle
@@ -3132,8 +3156,8 @@ Die App weist darauf hin, verhindert aber nichts: Speichern, Freigeben und Stemp
   Genau 10:00 Stunden sind erlaubt. Gezählt werden Dienste, Sonderdienste, VZ, Büro, Arzt und Homeoffice, ohne Pausen
   und ohne die Zeit von „Überstundenfrei“; was sich überschneidet, zählt einmal. **Fortbildung und Schule mit Uhrzeit**
   zählen hier auch als Arbeitszeit (nach dem Arbeitszeitgesetz sind sie es) – im Stundenkonto zählen sie weiter das
-  Tagessoll (eine Fortbildung mit „volle Dauer anrechnen“ ihre ganze Zeit, Abschnitt 21; die Hinweise hier bleiben
-  gleich). Urlaub, Krank, Feiertag, Schließtag und ganze Tage ohne Uhrzeit (z. B. „Büro (ganzer Tag)“, Fortbildung
+  Tagessoll (eine Fortbildung mit „volle Dauer anrechnen“ ihre ganze Zeit ohne Pause, Abschnitt 21; die Hinweise hier
+  bleiben gleich). Urlaub, Krank, Feiertag, Schließtag und ganze Tage ohne Uhrzeit (z. B. „Büro (ganzer Tag)“, Fortbildung
   ohne Uhrzeit) zählen hier keine Stunden. Ein Aushilfstag in einer anderen Einrichtung zählt mit.
 - **11 Stunden Ruhezeit (§ 5 ArbZG):** Zwischen dem Ende der letzten Arbeit eines Tages und dem Beginn der ersten
   Arbeit am nächsten Tag müssen mindestens 11 Stunden liegen. Sonst steht am späteren Tag z. B. „Anna: nur 9:00 Std.

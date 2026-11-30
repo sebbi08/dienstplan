@@ -58,8 +58,8 @@ export function warningSignature(warning: Warning): string {
       // The same for every viewer (only some see the numbers); a further day moves the warning to that day's key.
       return ''
     case 'training_conflict':
-      // Another appointment on the day shows the hint again.
-      return warning.title.slice(0, 100)
+      // Another appointment time on the day shows the hint again (never its title: the key is stored).
+      return `${warning.start}-${warning.end}`
     default:
       return ''
   }

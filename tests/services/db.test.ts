@@ -3014,6 +3014,32 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare('SELECT id, calendar_event_id FROM entries').all()).toEqual([{ id: 1, calendar_event_id: null }])
   })
 
+  it('0145 notes the days of the Fortbildung entries made so far and adds the appointment\'s break, none so far', () => {
+    const { db, sqlite } = databaseAt('0144')
+    sqlite.exec(`
+      INSERT INTO employees (id, name, short_name, facility_id) VALUES (1, 'Anna', 'An', 1), (2, 'Ben', 'Be', 1);
+      INSERT INTO calendar_events (id, facility_id, date, end_date, title, plan_training) VALUES (7, 1, '2026-12-01', '2026-12-02', 'Erste Hilfe', 1);
+      INSERT INTO entries (id, employee_id, date, kind, start, end, updated_at, calendar_event_id) VALUES
+        (1, 1, '2026-12-01', 'code', 540, 1020, 'now', 7), (2, 1, '2026-12-02', 'code', 540, 1020, 'now', 7),
+        (3, 2, '2026-12-01', 'special', 540, 600, 'now', NULL);
+    `)
+    const before = sqlite.prepare('SELECT * FROM calendar_events').all()
+    migrateThrough(db, '0145')
+    expect(sqlite.prepare('SELECT event_id, employee_id, date FROM event_training_days ORDER BY date').all()).toEqual([
+      { event_id: 7, employee_id: 1, date: '2026-12-01' }, { event_id: 7, employee_id: 1, date: '2026-12-02' },
+    ])
+    const events = sqlite.prepare('SELECT * FROM calendar_events').all() as Record<string, unknown>[]
+    expect(events.map(({ training_break_start: start, training_break_end: end, ...rest }) => [start, end, rest])).toEqual([[null, null, (before as object[])[0]]])
+    expect(() => sqlite.exec(`INSERT INTO event_training_days (event_id, employee_id, date) VALUES (7, 1, '2026-12-01')`)).toThrow(/UNIQUE|PRIMARY/)
+    // The notes go with the person and with the appointment.
+    sqlite.exec('DELETE FROM employees WHERE id = 1')
+    expect(count(sqlite, 'event_training_days')).toBe(0)
+    sqlite.exec(`INSERT INTO event_training_days (event_id, employee_id, date) VALUES (7, 2, '2026-12-01')`)
+    sqlite.exec('DELETE FROM calendar_events WHERE id = 7')
+    expect(count(sqlite, 'event_training_days')).toBe(0)
+    expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {
     const { db, sqlite } = databaseAt('0130')
     sqlite.exec(`INSERT INTO employees (id, name, short_name) VALUES (1, 'Anna', 'An')`)

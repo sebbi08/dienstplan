@@ -9,7 +9,8 @@ import type {
 import type { Db } from '../db/client'
 import { calendarEventEmployees, calendarEventGroups, calendarEvents, employeeRequirements, employees, requirementTypes } from '../db/schema'
 import { ServiceError } from '../lib/errors'
-import { syncEventTraining } from './eventTraining'
+import { isMonthReleased } from './changeLog'
+import { removeTrainingOf, trainingRecord } from './eventTraining'
 import { listGroups } from './groups'
 import { loadEmployees, type EmployeeRecord } from './queries'
 import { addRequirementRecord } from './requirements'
@@ -115,38 +116,46 @@ function pastRetention(employee: EmployeeRecord, settings: RetentionSettings, to
 }
 
 /**
- * The people of „Teilnahme bestätigen“: the intended ones now, and anyone an earlier confirmation recorded – without
- * those past the retention (pastRetention; counted in `skipped`, their entries are left as they are).
+ * The people of „Teilnahme bestätigen“: the intended ones now, anyone an earlier confirmation recorded, and anyone the
+ * appointment's Fortbildung went into the plan for (eventTraining.ts – who was meant on those days, even if the groups
+ * have changed since) – without those past the retention (pastRetention; counted in `skipped`, their entries are left as
+ * they are).
  */
 function attendanceRoster(db: Db, facilityId: number, event: RequirementEvent & { requirementTypeId: number }, today: IsoDate) {
   const staff = loadEmployees(db, facilityId)
   const linked = linkedEntries(db, facilityId, event.id)
   const linkedIds = new Set(linked.map(entry => entry.employeeId))
   const intended = new Set(intendedParticipants(staff, event).map(employee => employee.id))
+  const training = trainingRecord(db, event.id)
   const settings = getRetentionSettings(db, facilityId)
-  const meant = staff.filter(employee => intended.has(employee.id) || linkedIds.has(employee.id))
+  const meant = staff.filter(employee => intended.has(employee.id) || linkedIds.has(employee.id) || training.people.has(employee.id))
   const people = meant.filter(employee => !pastRetention(employee, settings, today))
   const recordDate = eventLastDay(event)
   const hand = handEnteredOn(db, people.map(employee => employee.id), event.requirementTypeId, recordDate)
-  return { people, linked, linkedIds, hand, recordDate, skipped: meant.length - people.length }
+  return { people, linked, linkedIds, hand, recordDate, skipped: meant.length - people.length, trainingDates: training.dates }
 }
 
 /** „Teilnahme bestätigen“: the appointment and its people, ticked as they would be saved now. */
 export function getEventAttendance(db: Db, facilityId: number, eventId: number, today: IsoDate): EventAttendanceDto {
   const event = requirementEvent(db, facilityId, eventId)
   const type = db.select({ name: requirementTypes.name }).from(requirementTypes).where(eq(requirementTypes.id, event.requirementTypeId)).get()!
-  const { people, linkedIds, hand, recordDate, skipped } = attendanceRoster(db, facilityId, event, today)
+  const { people, linkedIds, hand, recordDate, skipped, trainingDates } = attendanceRoster(db, facilityId, event, today)
   const groupNames = new Map(listGroups(db, facilityId).map(group => [group.id, group.name]))
   const confirmed = event.attendanceConfirmedAt !== null
+  const listed = people.flatMap(employee => trainingDates.get(employee.id) ?? [])
+  const months = [...new Set(listed.map(date => date.slice(0, 7)))].sort()
   return {
     eventId: event.id, title: event.title, date: event.date, endDate: event.endDate, typeName: type.name, recordDate,
     canConfirm: recordDate <= today, confirmedAt: event.attendanceConfirmedAt, retentionSkipped: skipped,
     people: people.map(employee => ({
       employeeId: employee.id, name: employee.name,
       groupName: employee.groupId === null ? null : groupNames.get(employee.groupId) ?? null,
-      attended: hand.has(employee.id) || (confirmed ? linkedIds.has(employee.id) : true),
+      // Still with a Fortbildung from it in the plan: not marked as absent so far (that would have removed it).
+      attended: hand.has(employee.id) || (confirmed ? linkedIds.has(employee.id) || trainingDates.has(employee.id) : true),
       handEntered: hand.has(employee.id),
+      trainingDates: trainingDates.get(employee.id) ?? [],
     })),
+    releasedTrainingMonths: months.filter(month => isMonthReleased(db, facilityId, `${month}-01`)),
   }
 }
 
@@ -158,9 +167,10 @@ export function getEventAttendance(db: Db, facilityId: number, eventId: number, 
  * stays unlinked). Only from the (last) day on (400 event_not_over); a person not on the roster (also one past the
  * retention): 400 attendance_person_invalid.
  * When the appointment's Fortbildung is in the plan (eventTraining.ts), the plan follows in the same transaction: those
- * who did not take part lose the Fortbildung entries made from it, those ticked again get them back – logged as plan
- * changes of `plan.actor`; a change of the plan needs `plan.mayPlan` (plan.edit, 403 otherwise). Returns what changed
- * in the plan (null when the appointment has nothing there).
+ * marked as not attended lose the Fortbildung entries made from it, on every day (also in a released month) – logged as
+ * plan changes of `plan.actor`; nobody gets one added (the plan's past is its record). Removing needs `plan.mayPlan`
+ * (plan.edit, 403 event_training_plan_right otherwise). Returns what changed in the plan (null when the appointment has
+ * nothing there).
  */
 export function confirmEventAttendance(
   db: Db, facilityId: number, eventId: number, attended: readonly number[], today: IsoDate, now: Date = new Date(),
@@ -191,9 +201,11 @@ export function confirmEventAttendance(
     }
     tx.update(calendarEvents).set({ attendanceConfirmedAt: now.toISOString() }).where(eq(calendarEvents.id, event.id)).run()
     if (!plan.actor) return null
-    const planEntries = syncEventTraining(tx, plan.actor, facilityId, event.id, { now })
-    const changed = planEntries !== null && planEntries.added + planEntries.changed + planEntries.removed > 0
-    if (changed && !plan.mayPlan) throw new ServiceError(403, 'forbidden')
+    // Only those marked as not attended lose their Fortbildung (a hand-entered Pflichttermin counts as attended); the
+    // plan's past is the record, so nobody gets one added.
+    const notAttended = people.filter(employee => !ticked.has(employee.id) && !hand.has(employee.id)).map(employee => employee.id)
+    const planEntries = removeTrainingOf(tx, plan.actor, facilityId, event.id, notAttended, now)
+    if (planEntries !== null && planEntries.removed > 0 && !plan.mayPlan) throw new ServiceError(403, 'event_training_plan_right')
     return planEntries
   })
 }

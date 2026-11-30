@@ -422,15 +422,32 @@ export const de = {
   // Pflichttermin as Fortbildung in the plan (EventDialog, EventTrainingResult, the delete question).
   eventTraining: {
     checkbox: 'Ist eine Fortbildung – im Dienstplan eintragen',
-    checkboxHint: 'Alle Teilnehmenden bekommen an jedem Tag des Termins „Fortbildung“ mit der Uhrzeit im Dienstplan – wie eine Änderung von Hand, bis zur nächsten Freigabe. Wer an dem Tag abwesend ist, bekommt nichts.',
+    checkboxHint: 'Alle Teilnehmenden bekommen an jedem Tag des Termins (auch am Wochenende) „Fortbildung“ mit der Uhrzeit im Dienstplan – wie eine Änderung von Hand, bis zur nächsten Freigabe. Wer an dem Tag abwesend ist, bekommt nichts.',
     fullCredit: 'Ganze Dauer als Arbeitszeit anrechnen',
-    fullCreditHint: 'Das Stundenkonto rechnet die ganze Zeit des Termins an statt des Tagessolls. Was über dem Tagessoll liegt, wird Überstunden.',
+    fullCreditHint: 'Das Stundenkonto rechnet die ganze Zeit des Termins abzüglich der Pause an statt des Tagessolls. Was über dem Tagessoll liegt, wird Überstunden.',
     noPlanRight: 'Geht nur mit dem Recht, den Dienstplan zu bearbeiten.',
     timesRequired: 'Für „Im Dienstplan eintragen“ bitte die Uhrzeit von–bis angeben. Sie gilt an jedem Tag des Termins.',
-    multiDayHint: 'Bei mehreren Tagen gilt die Uhrzeit an jedem Tag; Samstag und Sonntag bleiben frei.',
-    offHint: 'Beim Speichern werden die Fortbildungen aus diesem Termin aus dem Dienstplan entfernt. Von Hand eingetragene bleiben.',
+    breakFrom: 'Pause von', breakTo: 'Pause bis',
+    breakHint: 'Freiwillig. Ohne Pause zieht die App bei „Ganze Dauer“ die gesetzliche ab: über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten. Eine eingetragene Pause muss mindestens so lang sein.',
+    breakIncomplete: 'Bitte bei der Pause Beginn und Ende angeben – oder beide leer lassen.',
+    /** „Angerechnet je Tag: 7:30 Std. (30 Min. Pause)“ */
+    credited: (time: string, pause: number) => `Angerechnet je Tag: ${time} Std.${pause ? ` (${pause} Min. Pause)` : ''}`,
+    multiDayHint: 'Bei mehreren Tagen gilt die Uhrzeit an jedem Tag, auch am Samstag und Sonntag. Wer an einem Tag abwesend ist, bekommt dort keine.',
+    pastHint: 'Tage vor heute ändert das Speichern im Dienstplan nicht mehr – dort bitte von Hand anpassen.',
+    offHint: 'Beim Speichern werden die Fortbildungen aus diesem Termin ab heute aus dem Dienstplan entfernt. Tage vor heute und von Hand eingetragene bleiben.',
     lockedHint: 'Diese Fortbildung steht im Dienstplan. Ändern oder löschen kann den Termin nur, wer auch den Dienstplan bearbeiten darf.',
-    deleteConfirm: 'Diesen Pflichttermin löschen? Die Fortbildungen aus diesem Termin werden aus dem Dienstplan entfernt (von Hand eingetragene bleiben). Bestätigte Teilnahmen bleiben bei den Personen eingetragen.',
+    deleteConfirm: 'Diesen Pflichttermin löschen? Die Fortbildungen aus diesem Termin werden ab heute aus dem Dienstplan entfernt; Tage vor heute und von Hand eingetragene bleiben. Bestätigte Teilnahmen bleiben bei den Personen eingetragen.',
+    // Days whose Fortbildung was removed in the plan by hand (the appointment dialog).
+    removedTitle: 'Von Hand entfernt',
+    removedHint: 'Diese Fortbildungen wurden im Dienstplan von Hand entfernt. Beim Speichern kommen sie nicht wieder – außer mit „wieder eintragen“.',
+    restore: 'wieder eintragen',
+    removedLine: (name: string, date: string) => `${name} – ${date}`,
+    // „Teilnahme bestätigen“ of an appointment whose Fortbildung is in the plan.
+    attendanceInfo: 'Fortbildung im Dienstplan: Wer keinen Haken hat, verliert sie dort – auch an vergangenen Tagen. Neu eingetragen wird keine.',
+    attendanceRemoves: (people: number) => `Bei ${people === 1 ? '1 Person' : `${people} Personen`} wird die Fortbildung im Dienstplan entfernt – das ändert ihr Stundenkonto.`,
+    attendanceReleased: (months: string) => `Das betrifft den schon freigegebenen Dienstplan ${months}: Er wird als „geändert“ markiert.`,
+    attendanceNoPlanRight: 'Das darf nur, wer auch den Dienstplan bearbeiten darf. Bitte die Haken lassen oder jemanden mit diesem Recht bestätigen lassen.',
+    attendanceSaved: (removed: number) => `Teilnahme gespeichert · Fortbildung an ${removed === 1 ? '1 Tag' : `${removed} Tagen`} aus dem Dienstplan entfernt`,
     resultTitle: 'Fortbildung im Dienstplan',
     counts: (added: number, changed: number, removed: number) => [
       added ? `${added} ${added === 1 ? 'Tag' : 'Tage'} eingetragen` : '',
@@ -441,10 +458,14 @@ export const de = {
     skippedHint: 'An diesen Tagen steht keine Fortbildung im Dienstplan. Bei Überschneidungen bitte den Dienst anpassen und den Termin noch einmal speichern – oder die Fortbildung von Hand eintragen.',
     reasons: {
       not_employed: 'nicht beschäftigt', holiday: 'Feiertag', closure: 'Schließzeit / Schließtag', leave: 'Urlaub',
-      absent: 'abwesend', elsewhere: 'hilft in einer anderen Einrichtung aus', training: 'Fortbildung schon eingetragen',
-      conflict: 'Überschneidung mit einem Eintrag',
+      absent: 'abwesend', sick: 'krank', maternity: 'Mutterschutz / Beschäftigungsverbot', parental_leave: 'Elternzeit',
+      elsewhere: 'hilft in einer anderen Einrichtung aus', training: 'Fortbildung schon eingetragen',
+      conflict: 'Überschneidung mit einem Eintrag', removed: 'von Hand entfernt',
     },
     skippedLine: (name: string, reason: string, dates: string) => `${name}: ${dates} – ${reason}`,
+    daysOffTitle: 'An freien Tagen eingetragen',
+    daysOffHint: 'An diesen Tagen hat die Person kein Tagessoll (z. B. Teilzeit oder Wochenende). Ohne „Ganze Dauer als Arbeitszeit anrechnen“ bekommt sie dafür keine Stunden.',
+    daysOffLine: (name: string, dates: string) => `${name}: ${dates}`,
   },
   terminal: {
     title: 'Stempeln', choose: 'Bitte deinen Namen antippen.', pin: 'PIN', back: 'Zurück', empty: 'Für niemanden ist eine PIN hinterlegt.',
@@ -633,7 +654,7 @@ export const de = {
     homeOfficeHint: 'Die Zeit zählt im Stundenkonto, als wäre sie gestempelt. Hat es nicht stattgefunden: Eintrag löschen oder ändern.',
     /** „Volle Dauer anrechnen“: only on a Fortbildung with times. */
     fullCredit: 'Volle Dauer anrechnen',
-    fullCreditHint: 'Das Stundenkonto rechnet die ganze Zeit an statt des Tagessolls (z. B. eine lange Fortbildung an einem kurzen Tag). Ohne Haken zählt das Tagessoll.',
+    fullCreditHint: 'Das Stundenkonto rechnet die ganze Zeit an statt des Tagessolls (z. B. eine lange Fortbildung an einem kurzen Tag), abzüglich der Pause – mindestens der gesetzlichen (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten). Ohne Haken zählt das Tagessoll.',
     /** A timed code (Büro, VZ) may stay without times: the whole day. */
     fullDayHint: 'Ohne „Von“ und „Bis“ gilt der ganze Tag – er zählt das volle Tagessoll.',
     fullDayNoBreak: 'Eine Pause geht nur mit „Von“ und „Bis“.',
@@ -670,7 +691,8 @@ export const de = {
     missingEntry: (name: string) => `${name}: kein Eintrag`,
     // A duty still planned on a day of an entered long absence (Langzeitkrank, Kur/Reha, Sonstiges); no reason told.
     longAbsenceDuty: (name: string) => `${name}: Dienst eingetragen, obwohl längere Abwesenheit – zählt nicht mit, bitte entfernen`,
-    trainingConflict: (name: string, title: string) => `${name}: Fortbildung „${title}“ nicht eingetragen – ein Eintrag liegt in ihrer Zeit. Bitte anpassen und den Termin noch einmal speichern.`,
+    // Never the appointment's title: the plan's editors may be outside its audience.
+    trainingConflict: (name: string, time: string) => `${name}: Fortbildung (Pflichttermin) ${time} nicht eingetragen – ein Eintrag liegt in dieser Zeit. Bitte den Eintrag verschieben oder die Fortbildung von Hand eintragen.`,
     /** A group rule names its group first: „Mäuse – Frühdienst ab 7:00: 1× eingetragen (2 benötigt)“. */
     coverage: (label: string, found: number, required: number, group?: string) =>
       `${group ? `${group} – ` : ''}${label}: ${found}× eingetragen (${required} benötigt)`,
@@ -4050,6 +4072,9 @@ export const de = {
     attendance_person_invalid: 'Die Liste ist nicht mehr aktuell. Bitte neu laden (F5) und noch einmal bestätigen.',
     event_training_requirement: '„Im Dienstplan eintragen“ geht nur bei einem Pflichttermin.',
     event_training_times: 'Für „Im Dienstplan eintragen“ bitte die Uhrzeit von–bis angeben (Ende nach Beginn). Sie gilt an jedem Tag des Termins.',
+    event_training_break: 'Die Pause der Fortbildung braucht Beginn und Ende und muss innerhalb der Uhrzeit des Termins liegen.',
+    event_training_break_short: 'Die Pause ist kürzer als gesetzlich vorgeschrieben: über 6 Stunden mindestens 30 Minuten, über 9 Stunden mindestens 45 Minuten (Arbeitszeitgesetz § 4).',
+    event_training_plan_right: 'Bei Personen ohne Haken würde die Fortbildung aus dem Dienstplan entfernt. Das darf nur, wer auch den Dienstplan bearbeiten darf.',
     full_credit_not_allowed: '„Volle Dauer anrechnen“ geht nur bei einer Fortbildung mit Uhrzeit.',
     hours_not_found: 'Dieser Eintrag existiert nicht mehr.',
     adjustment_not_found: 'Dieser Ausgleich existiert nicht mehr.',

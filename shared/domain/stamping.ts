@@ -1,4 +1,4 @@
-import { creditedWithoutStamping, isFullCreditTraining, isTimeOff } from './balance'
+import { creditedWithoutStamping, isFullCreditTraining, isTimeOff, legalTrainingBreak } from './balance'
 import { breakMinutes, recordedMinutes, requiredBreakMinutes, type RecordSpan } from './timeRecords'
 import type { DomainEntry } from './types'
 
@@ -98,7 +98,13 @@ export function dayCreditedMinutes(records: RecordSpan[], entries: DayEntry[], m
   const plannedBreak = plannedBreakMinutes(entries.filter(entry => !isHomeOffice(entry) && !insideHome(entry)))
   const clocked = creditedMinutes(records, mode, plannedBreak)
   const homeMinutes = homeOfficeMinutes(entries, records)
-  if (mode === 'stamp' || homeMinutes === 0) return clocked + homeMinutes
+  if (mode === 'stamp' || homeMinutes === 0) {
+    // A full-credit Fortbildung deducts its legal break whatever the break mode (fullCreditBreakMinutes): with stamped
+    // breaks nobody clocks it, so it goes off the course's minutes here (those not clocked anyway).
+    const legal = legalTrainingBreak(entries)
+    const course = legal > 0 ? homeOfficeMinutes(entries.filter(isFullCreditTraining), records) : 0
+    return clocked + homeMinutes - Math.min(legal, course)
+  }
   const recorded = recordedMinutes(records)
   const taken = breakMinutes(workSpans(records, entries)) + (recorded - clocked)
   const missing = requiredBreakMinutes(recorded + homeMinutes) - taken

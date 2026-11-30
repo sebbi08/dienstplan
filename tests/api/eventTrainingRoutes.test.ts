@@ -75,8 +75,9 @@ describe('Fortbildung routes', () => {
     saveBundleOverride(db, noPlan.id, 'planEdit', 'revoke')
     saveBundleOverride(db, noPlan.id, 'planRelease', 'revoke')
     noPlan = refreshPermissions(db, noPlan)
+    // A Tuesday far ahead: the routes take today's date, and saving changes the plan only from today on.
     body = {
-      date: '2026-12-01', endDate: null, start: 540, end: 1020, title: 'Erste Hilfe', visibility: 'employees', groupIds: [],
+      date: '2036-12-02', endDate: null, start: 540, end: 1020, title: 'Erste Hilfe', visibility: 'employees', groupIds: [],
       employeeIds: [anna], requirementTypeId: requirementTypeId(db, 'first_aid'), planTraining: true, trainingFullCredit: true,
     }
   })
@@ -86,13 +87,13 @@ describe('Fortbildung routes', () => {
     expect(await status(() => call('post', noPlan, { body }))).toBe(403)
     expect(db.select().from(calendarEvents).all()).toEqual([])
     const saved = await call('post', leitung, { body }) as { ok: true; id: number; planEntries: unknown }
-    expect(saved).toEqual({ ok: true, id: saved.id, planEntries: { added: 1, changed: 0, removed: 0, skipped: [] } })
+    expect(saved).toEqual({ ok: true, id: saved.id, planEntries: { added: 1, changed: 0, removed: 0, skipped: [], daysOff: [] } })
     expect(db.select({ eventId: entries.calendarEventId, by: entries.updatedBy }).from(entries).all()).toEqual([{ eventId: saved.id, by: leitung.id }])
     // Changing or deleting it needs the right as well; with it the entry follows / goes.
     expect(await status(() => call('put', noPlan, { params: { id: saved.id }, body: { ...body, title: 'Neu' } }))).toBe(403)
     expect(await status(() => call('delete', noPlan, { params: { id: saved.id } }))).toBe(403)
     expect(await call('put', leitung, { params: { id: saved.id }, body: { ...body, start: 480 } }))
-      .toEqual({ ok: true, id: saved.id, planEntries: { added: 0, changed: 1, removed: 0, skipped: [] } })
+      .toEqual({ ok: true, id: saved.id, planEntries: { added: 0, changed: 1, removed: 0, skipped: [], daysOff: [] } })
     await call('delete', leitung, { params: { id: saved.id } })
     expect(db.select().from(entries).all()).toEqual([])
   })

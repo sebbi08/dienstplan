@@ -1,5 +1,6 @@
 import { dateRange } from './dates'
 import { balanceStart, dailyTarget, isEmployedOn, longSickOn, type EmploymentInfo } from './targets'
+import { requiredBreakMinutes } from './timeRecords'
 import type { CodeKey, DomainEntry, IsoDate } from './types'
 
 export interface DayResult {
@@ -80,9 +81,10 @@ type TrainingEntry = Pick<DomainEntry, 'kind' | 'creditMode' | 'start' | 'end'> 
 /**
  * „Volle Dauer anrechnen“: a Fortbildung with times (its code crediting the daily target) whose whole time the hours
  * account credits as working time instead – made from a Pflichttermin with „Ganze Dauer als Arbeitszeit anrechnen“
- * (server/services/eventTraining.ts) or ticked by hand. Like Arzt it counts as if stamped (creditedWithoutStamping);
- * breaks are deducted as on every planned entry (only those entered; with automatic breaks the time tracking deducts the
- * legal one, stamping.ts). The ArbZG hints do not change: they count a Fortbildung with times as working time anyway.
+ * (server/services/eventTraining.ts) or ticked by hand. Like Arzt it counts as if stamped (creditedWithoutStamping).
+ * Its break is the entered one, but at least the legal one (fullCreditBreakMinutes) – whatever the person's break mode,
+ * so a course 9:00–17:00 always credits 7:30. The ArbZG hints do not change: they count a Fortbildung with times as
+ * working time anyway.
  */
 export function isFullCreditTraining(entry: TrainingEntry): boolean {
   return entry.fullCredit === true && entry.kind === 'code' && entry.codeKey === TRAINING && entry.creditMode === 'daily_target'
@@ -104,9 +106,43 @@ export function creditsTargetOnly(entries: TrainingEntry[]): boolean {
   return creditsDailyTarget(entries) && !creditsFullDuration(entries)
 }
 
+type TrainingSpan = TrainingEntry & Pick<DomainEntry, 'breakStart' | 'breakEnd'>
+
+/** Minutes of the entered break of an entry (0 without one). */
+function enteredBreak(entry: Pick<DomainEntry, 'breakStart' | 'breakEnd'>): number {
+  return entry.breakStart !== null && entry.breakEnd !== null ? entry.breakEnd - entry.breakStart : 0
+}
+
+/**
+ * The break a full-credit Fortbildung deducts, by § 4 ArbZG as the app applies it to time entries (requiredBreakMinutes:
+ * 30 minutes over 6 hours, 45 over 9): without an entered break the legal one for its whole time (9:00–17:00 → 30), with
+ * one the entered break, but at least the legal one for the time without it. The same in the plan, the forecast and the
+ * time tracking, whatever the person's break mode.
+ */
+export function fullCreditBreakMinutes(entry: Pick<DomainEntry, 'start' | 'end' | 'breakStart' | 'breakEnd'>): number {
+  if (entry.start === null || entry.end === null) return 0
+  const entered = enteredBreak(entry)
+  const gross = entry.end - entry.start
+  return entered === 0 ? requiredBreakMinutes(gross) : Math.max(entered, requiredBreakMinutes(gross - entered))
+}
+
+/** What a full-credit Fortbildung credits of its time: the time without its break (fullCreditBreakMinutes). */
+export function fullCreditMinutes(entry: Pick<DomainEntry, 'start' | 'end' | 'breakStart' | 'breakEnd'>): number {
+  if (entry.start === null || entry.end === null) return 0
+  return Math.max(0, entry.end - entry.start - fullCreditBreakMinutes(entry))
+}
+
+/**
+ * The legal break of the day's full-credit Fortbildungen beyond what is entered as their breaks (the entered ones are
+ * left out of the worked minutes already): what dayCredit and the stamped time tracking deduct on top.
+ */
+export function legalTrainingBreak(entries: TrainingSpan[]): number {
+  return entries.filter(isFullCreditTraining).reduce((sum, entry) => sum + fullCreditBreakMinutes(entry) - enteredBreak(entry), 0)
+}
+
 export function dayCredit(entries: DomainEntry[], target: number): number {
   if (creditsTargetOnly(entries)) return target
-  return workedMinutes(entries)
+  return Math.max(0, workedMinutes(entries) - legalTrainingBreak(entries))
 }
 
 /** A timed entry that is working time: a shift, a special shift or a timed code (VZ, Büro); never a break or an absence. */

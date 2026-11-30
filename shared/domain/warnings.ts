@@ -86,10 +86,11 @@ export type Warning =
   | { type: 'long_absence_duty'; date: IsoDate; employeeId: number }
   /**
    * „Fortbildung nicht eingetragen“: a Pflichttermin with „im Dienstplan eintragen“ (server/services/eventTraining.ts)
-   * could not put its Fortbildung into the person's day, because an entry of the day lies in its time; `title` names
-   * the appointment. Gone once the day has a Fortbildung or nothing in its time any more.
+   * could not put its Fortbildung into the person's day, because an entry of the day lies in its time (`start`–`end`,
+   * the appointment's). Never its title: the plan's editors may be outside the appointment's audience. Gone once the day
+   * has a Fortbildung or nothing in its time any more.
    */
-  | { type: 'training_conflict'; date: IsoDate; employeeId: number; title: string }
+  | { type: 'training_conflict'; date: IsoDate; employeeId: number; start: Minutes; end: Minutes }
 
 /**
  * A long absence on the day (shared/domain/longAbsence.ts): `stored` = an entered one (Langzeitkrank, Kur/Reha,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EventAttendanceDto } from '#shared/types/api'
+import type { EventAttendanceDto, EventTrainingResultDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate, formatDateSpan, formatDateTime } from '~/utils/format'
 
@@ -8,6 +8,8 @@ import { formatDate, formatDateSpan, formatDateTime } from '~/utils/format'
  * opened from the calendar and the plan): everyone it is meant for, ticked – the first time all of them, later as saved.
  * Saving enters the Pflichttermin for the ticked people on the last day and takes it from the others where this
  * appointment entered it (hand-entered ones stay). People past the retention are not listed; a line says how many.
+ * When its Fortbildung is in the plan (eventTraining.ts), the dialog says beforehand at how many unticked people saving
+ * removes it (and which released months it changes); without the plan right such a confirmation is not offered.
  */
 const props = defineProps<{ eventId: number | null }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -41,13 +43,34 @@ function toggleAll() {
   ticked.value = allTicked.value ? data.value.people.filter(person => person.handEntered).map(person => person.employeeId) : data.value.people.map(person => person.employeeId)
 }
 
+const { can } = useCan()
+const toast = useToast()
+/** The appointment's Fortbildung is in the plan for someone listed: the dialog says what the confirmation does to it. */
+const hasTraining = computed(() => !!data.value?.people.some(person => person.trainingDates.length > 0))
+/** Unticked people with a Fortbildung from it in the plan: saving removes it (said before, with the released months). */
+const losingTraining = computed(() => (data.value?.people ?? [])
+  .filter(person => person.trainingDates.length > 0 && !person.handEntered && !ticked.value.includes(person.employeeId)))
+const releasedMonths = computed(() => {
+  const released = new Set(data.value?.releasedTrainingMonths ?? [])
+  const months = [...new Set(losingTraining.value.flatMap(person => person.trainingDates.map(date => date.slice(0, 7))))]
+    .filter(month => released.has(month)).sort()
+  return months.map(month => `${de.months[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`).join(', ')
+})
+/** Removing a Fortbildung from the plan needs the plan right (the server refuses it otherwise). */
+const blocked = computed(() => losingTraining.value.length > 0 && !can('plan.edit'))
+
 async function save() {
   const current = data.value
-  if (!current?.canConfirm) return
-  const ok = await run(() => $fetch<unknown>(`/api/calendar-events/${current.eventId}/attendance`, {
-    method: 'PUT', body: { employeeIds: ticked.value.filter(id => !current.people.find(person => person.employeeId === id)?.handEntered) },
-  }), de.eventRequirements.saved)
+  if (!current?.canConfirm || blocked.value) return
+  const result = { removed: 0 }
+  const ok = await run(async () => {
+    const answer = await $fetch<{ planEntries: EventTrainingResultDto | null }>(`/api/calendar-events/${current.eventId}/attendance`, {
+      method: 'PUT', body: { employeeIds: ticked.value.filter(id => !current.people.find(person => person.employeeId === id)?.handEntered) },
+    })
+    result.removed = answer.planEntries?.removed ?? 0
+  })
   if (ok) {
+    toast.add({ title: result.removed ? de.eventTraining.attendanceSaved(result.removed) : de.eventRequirements.saved, color: 'success' })
     open.value = false
     emit('saved')
   }
@@ -95,9 +118,15 @@ async function save() {
           </div>
         </fieldset>
         <p v-if="data.retentionSkipped" class="text-xs text-gray-500">{{ de.eventRequirements.retentionSkipped(data.retentionSkipped) }}</p>
+        <p v-if="data.canConfirm && hasTraining && !losingTraining.length" class="text-xs text-gray-600">{{ de.eventTraining.attendanceInfo }}</p>
+        <div v-if="data.canConfirm && losingTraining.length" class="rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">
+          <p class="font-medium">{{ de.eventTraining.attendanceRemoves(losingTraining.length) }}</p>
+          <p v-if="releasedMonths">{{ de.eventTraining.attendanceReleased(releasedMonths) }}</p>
+          <p v-if="blocked" class="mt-1 text-red-700">{{ de.eventTraining.attendanceNoPlanRight }}</p>
+        </div>
         <div class="flex gap-2">
           <UButton class="ml-auto" color="neutral" variant="ghost" :label="de.common.cancel" @click="open = false" />
-          <UButton v-if="data.canConfirm" icon="i-lucide-user-check" :label="de.eventRequirements.confirm" @click="save" />
+          <UButton v-if="data.canConfirm" icon="i-lucide-user-check" :label="de.eventRequirements.confirm" :disabled="blocked" @click="save" />
         </div>
       </div>
     </template>

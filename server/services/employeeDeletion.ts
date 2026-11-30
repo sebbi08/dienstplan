@@ -11,7 +11,7 @@ import type { SessionUser, SnapshotData } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
   balanceAdjustments, bemProcesses, calendarEventEmployees, changeLog, childAttendanceChanges, childDevelopmentDocs, childNotes, childParentMeetings, children,
-  earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees, employeeTrainings, entries,
+  earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays,
   formAttachments, formEditors, forms, knowledgeConfirmations, longAbsences, maternityCases, signRequestRecipients, signUnlocks, parentalLeaveBirths, parentalLeaves,
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
   formReads, releaseSnapshots, requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes,
@@ -313,6 +313,8 @@ export function deletePayrollData(tx: Db, employeeId: number): number {
 /** „Sonstige Überstunden-/Zeitdaten“ (deleteTimeData); the release snapshots and the warning acks come on top. */
 const TIME_ROWS: readonly EmployeeRows[] = [
   { table: entries, column: entries.employeeId },
+  // The days a Pflichttermin put a Fortbildung into the person's plan (eventTraining.ts): plan data like the entries.
+  { table: eventTrainingDays, column: eventTrainingDays.employeeId },
   { table: employeeHours, column: employeeHours.employeeId },
   { table: helpOuts, column: helpOuts.employeeId },
   { table: changeLog, column: changeLog.employeeId },

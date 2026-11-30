@@ -172,9 +172,9 @@ describe('„Teilnahme bestätigen“', () => {
     const attendance = getEventAttendance(db, 1, event.id, '2026-10-15')
     expect(attendance).toMatchObject({ canConfirm: true, confirmedAt: null, recordDate: '2026-10-15', typeName: 'Erste-Hilfe-Kurs' })
     expect(attendance.people).toEqual([
-      { employeeId: anna, name: 'Anna', groupName: 'Bären', attended: true, handEntered: false },
-      { employeeId: ben, name: 'Ben', groupName: 'Igel', attended: true, handEntered: false },
-      { employeeId: leitung.employeeId, name: 'Lea', groupName: 'Bären', attended: true, handEntered: false },
+      { employeeId: anna, name: 'Anna', groupName: 'Bären', attended: true, handEntered: false, trainingDates: [] },
+      { employeeId: ben, name: 'Ben', groupName: 'Igel', attended: true, handEntered: false, trainingDates: [] },
+      { employeeId: leitung.employeeId, name: 'Lea', groupName: 'Bären', attended: true, handEntered: false, trainingDates: [] },
     ])
     // An ordinary appointment has nothing to confirm; another facility's is unknown.
     const plain = createCalendarEvent(db, 1, input({ title: 'Elternabend' }))

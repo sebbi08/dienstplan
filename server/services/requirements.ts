@@ -11,7 +11,7 @@ import type {
   CriminalRecordNoteDto, DueRequirementDto, EmployeeRequirementsDto, MyRequirementsDto, RequirementTypeDto, SessionUser, TrainingDto,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { employeeRequirements, employeeTrainings, employees, requirementTypes } from '../db/schema'
+import { calendarEvents, employeeRequirements, employeeTrainings, employees, entries, eventTrainingDays, requirementTypes } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { loadEmployee, loadEmployees, type EmployeeRecord } from './queries'
 import { birthYearsOf, followupRecordedOf } from './youthProtection'
@@ -146,7 +146,20 @@ function kindState(
 /** Deletes one of the facility's own kinds; its records go with it (ON DELETE CASCADE). Built-in kinds stay: 409 requirement_builtin. */
 export function deleteRequirementType(db: Db, facilityId: number, id: number): void {
   if (ownType(db, facilityId, id).builtinKey !== null) throw new ServiceError(409, 'requirement_builtin')
-  db.delete(requirementTypes).where(eq(requirementTypes.id, id)).run()
+  db.transaction((tx) => {
+    // Its appointments become ordinary ones (requirement_type_id → null): one with its Fortbildung in the plan
+    // (server/services/eventTraining.ts) stops being one, and its entries stay in the plan as entered by hand – the next
+    // save of the appointment must not take them out.
+    const training = tx.select({ id: calendarEvents.id }).from(calendarEvents)
+      .where(and(eq(calendarEvents.requirementTypeId, id), eq(calendarEvents.planTraining, true))).all().map(row => row.id)
+    if (training.length) {
+      tx.update(entries).set({ calendarEventId: null }).where(inArray(entries.calendarEventId, training)).run()
+      tx.delete(eventTrainingDays).where(inArray(eventTrainingDays.eventId, training)).run()
+      tx.update(calendarEvents).set({ planTraining: false, trainingFullCredit: false, trainingBreakStart: null, trainingBreakEnd: null })
+        .where(inArray(calendarEvents.id, training)).run()
+    }
+    tx.delete(requirementTypes).where(eq(requirementTypes.id, id)).run()
+  })
 }
 
 /**

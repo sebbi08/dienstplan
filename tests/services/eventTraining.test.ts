@@ -1,22 +1,26 @@
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { calendarEvents, changeLog, employeeRequirements, entries, longAbsences } from '../../server/db/schema'
+import {
+  calendarEvents, changeLog, closures, employeeRequirements, employees, entries, eventTrainingDays, longAbsences, requirementTypes,
+} from '../../server/db/schema'
 import {
   createCalendarEvent, deleteCalendarEvent, listCalendarEvents, updateCalendarEvent, type CalendarEventInput, type CalendarEventOptions,
 } from '../../server/services/calendar'
 import { applyToCells, updateEntryTimes } from '../../server/services/entries'
-import { confirmEventAttendance } from '../../server/services/eventRequirements'
-import { trainingConflictWarnings } from '../../server/services/eventTraining'
+import { confirmEventAttendance, getEventAttendance } from '../../server/services/eventRequirements'
+import { removedTrainingDays, trainingConflictWarnings } from '../../server/services/eventTraining'
 import { getMonthPlan } from '../../server/services/plan'
 import { loadEmployees, loadEntries } from '../../server/services/queries'
 import { releaseMonth } from '../../server/services/release'
+import { deleteRequirementType } from '../../server/services/requirements'
 import { computeDay } from '../../shared/domain/balance'
 import { cellKey } from '../../shared/domain/cells'
 import type { SessionUser } from '../../shared/types/api'
 import { addEmployee, addGroup, addUser, codeId, createTestDb, errorCode, requirementTypeId } from '../helpers/fixtures'
 
 const DAY = '2026-12-01' // Tuesday
+const TODAY = '2026-11-20'
 const NOW = new Date('2026-11-20T09:00:00.000Z')
 
 let db: Db
@@ -42,11 +46,15 @@ const trainings = () => db.select({
 }).from(entries).where(eq(entries.absenceCodeId, codeId(db, 'training'))).orderBy(asc(entries.employeeId), asc(entries.date)).all()
 const cellsOf = () => trainings().map(row => [row.employeeId, row.date])
 
-/** Hand entries: a special shift / a code into one cell. */
+/** Hand entries: a special shift / a code into one cell, or the cell emptied. */
 const special = (employeeId: number, date: string, start: number, end: number) =>
   applyToCells(db, leitung, 1, [{ employeeId, date }], 'replace', { kind: 'special', start, end })
 const codeEntry = (employeeId: number, date: string, key: string, times: { start?: number; end?: number } = {}) =>
   applyToCells(db, leitung, 1, [{ employeeId, date }], 'replace', { kind: 'code', codeId: codeId(db, key), ...times })
+const clearCell = (employeeId: number, date: string) => applyToCells(db, leitung, 1, [{ employeeId, date }], 'clear', null)
+
+/** The result of a save with nothing in it. */
+const NOTHING = { added: 0, changed: 0, removed: 0, skipped: [], daysOff: [] }
 
 beforeEach(() => {
   db = createTestDb()
@@ -57,24 +65,26 @@ beforeEach(() => {
   lea = addEmployee(db, 'Lea', { groupId: baeren })
   firstAid = requirementTypeId(db, 'first_aid')
   leitung = addUser(db, 'leitung', 'admin', lea)
-  opts = { mayRecord: true, mayPlan: true, actor: leitung, now: NOW }
+  opts = { mayRecord: true, mayPlan: true, actor: leitung, now: NOW, today: TODAY }
 })
 
 describe('Pflichttermin as Fortbildung: entries for the participants', () => {
   it('puts „Fortbildung“ with the time into every participant\'s day, linked to the appointment, as a plan change of the actor', () => {
     const event = createCalendarEvent(db, 1, input(), opts)
-    expect(event.training).toEqual({ fullCredit: true })
-    expect(event.planEntries).toEqual({ added: 4, changed: 0, removed: 0, skipped: [] })
+    expect(event.training).toEqual({ fullCredit: true, breakStart: null, breakEnd: null })
+    expect(event.planEntries).toEqual({ ...NOTHING, added: 4 })
     expect(trainings()).toEqual([anna, ben, carla, lea].map(employeeId => ({
       // No note: the title stays with the appointment, whose audience may be narrower than the plan's.
       employeeId, date: DAY, start: 540, end: 1020, fullCredit: true, eventId: event.id, note: null,
     })))
     const row = db.select().from(entries).where(eq(entries.employeeId, anna)).get()!
     expect(row.updatedBy).toBe(leitung.id)
-    expect(listCalendarEvents(db, 1, 2026)[0]!.training).toEqual({ fullCredit: true })
+    expect(listCalendarEvents(db, 1, 2026)[0]!.training).toEqual({ fullCredit: true, breakStart: null, breakEnd: null })
+    // The days given are noted (what tells a day removed by hand later).
+    expect(db.select().from(eventTrainingDays).all()).toHaveLength(4)
   })
 
-  it('leaves out absent people and lists them; an entry in its time keeps the day (conflict, plan hint), others stay beside it', () => {
+  it('leaves out absent people and lists them; an entry in its time keeps the day (conflict, plan hint without the title)', () => {
     codeEntry(ben, DAY, 'vacation')
     special(carla, DAY, 480, 720) // 8:00–12:00 overlaps
     special(lea, DAY, 420, 540) // 7:00–9:00 touches only
@@ -88,18 +98,21 @@ describe('Pflichttermin as Fortbildung: entries for the participants', () => {
     // The hand entries are untouched.
     expect(loadEntries(db, { employeeId: carla, from: DAY, to: DAY }).map(entry => [entry.kind, entry.start, entry.end])).toEqual([['special', 480, 720]])
     expect(loadEntries(db, { employeeId: lea, from: DAY, to: DAY }).map(entry => entry.kind)).toEqual(['special', 'code'])
-    expect(trainingConflictWarnings(db, 1, '2026-12-01', '2026-12-31')).toEqual([
-      { type: 'training_conflict', date: DAY, employeeId: carla, title: 'Erste Hilfe' },
+    // The hint names the time, never the appointment's title (plan editors may be outside its audience).
+    expect(trainingConflictWarnings(db, 1, '2026-12-01', '2026-12-31', TODAY)).toEqual([
+      { type: 'training_conflict', date: DAY, employeeId: carla, start: 540, end: 1020 },
     ])
-    const plan = getMonthPlan(db, leitung, 1, 2026, 12, '2026-11-20')
-    expect(plan.admin!.warnings.filter(warning => warning.type === 'training_conflict').map(warning => warning.employeeId)).toEqual([carla])
+    const plan = getMonthPlan(db, leitung, 1, 2026, 12, TODAY)
+    expect(JSON.stringify(plan.admin!.warnings)).not.toContain('Erste Hilfe')
+    // Days before today give no hint any more (saving no longer changes them).
+    expect(trainingConflictWarnings(db, 1, '2026-12-01', '2026-12-31', '2026-12-02')).toEqual([])
     // Moving the duty away and saving again: the Fortbildung goes in, the hint is gone.
     special(carla, DAY, 1020, 1140)
     expect(updateCalendarEvent(db, 1, event.id, input(), opts)).toMatchObject({ added: 1, changed: 0, removed: 0 })
-    expect(trainingConflictWarnings(db, 1, '2026-12-01', '2026-12-31')).toEqual([])
+    expect(trainingConflictWarnings(db, 1, '2026-12-01', '2026-12-31', TODAY)).toEqual([])
   })
 
-  it('gives nobody one on a holiday, a closure, in a long absence, before starting or after leaving, or with a Fortbildung entered by hand', () => {
+  it('lists every day left out with its reason – weekends included; Krank etc. only for a viewer of sicknesses', () => {
     db.insert(longAbsences).values({
       employeeId: ben, start: '2026-11-01', end: null, reason: 'sick', createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(),
     }).run()
@@ -107,20 +120,61 @@ describe('Pflichttermin as Fortbildung: entries for the participants', () => {
     codeEntry(carla, DAY, 'training', { start: 600, end: 660 })
     const event = createCalendarEvent(db, 1, input({ endDate: '2026-12-25', visibility: 'employees', employeeIds: [ben, carla, dora] }), opts)
     const skipped = Object.fromEntries(event.planEntries!.skipped.map(item => [`${item.name}:${item.reason}`, item.dates.length]))
-    // 19 weekdays from 1. to 25.12.; the 24th (paid free in Baden-Württemberg's default eve rule) and the 25th are holidays.
+    // All 25 days from 1. to 25.12.; the 24th (paid free in Baden-Württemberg's default eve rule) and the 25th are holidays.
     expect(skipped).toEqual({
-      'Ben:absent': 17, 'Ben:holiday': 2, 'Carla:holiday': 2, 'Carla:training': 1, 'Dora:holiday': 2,
-      'Dora:not_employed': 10, // the weekdays 1.–14.12., before her first day
+      'Ben:sick': 23, 'Ben:holiday': 2, 'Carla:holiday': 2, 'Carla:training': 1, 'Dora:holiday': 2,
+      'Dora:not_employed': 14, // 1.–14.12., before her first day
     })
-    // Carla on the other 16 weekdays, Dora on the 7 from the 15th.
-    expect(trainings().filter(row => row.eventId === event.id).length).toBe(16 + 7)
+    // Carla on the other 22 days (Saturdays and Sundays too), Dora on the 9 from the 15th.
+    expect(trainings().filter(row => row.eventId === event.id).length).toBe(22 + 9)
+    expect(trainings().some(row => row.employeeId === carla && row.date === '2026-12-05')).toBe(true)
     // The hand Fortbildung stays as it was.
     expect(trainings().find(row => row.employeeId === carla && row.date === DAY)).toMatchObject({ start: 600, end: 660, eventId: null })
+    // A plan editor without the sickness right reads „abwesend“.
+    const noSickness = { ...leitung, permissions: new Set([...leitung.permissions].filter(key => key !== 'employees.sickness')) }
+    const masked = createCalendarEvent(db, 1, input({ date: '2026-12-28', visibility: 'employees', employeeIds: [ben] }), { ...opts, actor: noSickness })
+    expect(masked.planEntries!.skipped).toEqual([{ employeeId: ben, name: 'Ben', reason: 'absent', dates: ['2026-12-28'] }])
   })
 
-  it('goes on every weekday of a longer appointment, not on its weekend', () => {
+  it('goes on every day of a longer appointment, also on its weekend', () => {
     createCalendarEvent(db, 1, input({ date: '2026-12-04', endDate: '2026-12-07', visibility: 'employees', employeeIds: [anna] }), opts)
-    expect(cellsOf()).toEqual([[anna, '2026-12-04'], [anna, '2026-12-07']])
+    expect(cellsOf()).toEqual([[anna, '2026-12-04'], [anna, '2026-12-05'], [anna, '2026-12-06'], [anna, '2026-12-07']])
+  })
+
+  it('without „Ganze Dauer“ names the days off it went on (they credit nothing)', () => {
+    const event = createCalendarEvent(db, 1, input({
+      date: '2026-12-04', endDate: '2026-12-05', visibility: 'employees', employeeIds: [anna], trainingFullCredit: false,
+    }), opts)
+    expect(event.planEntries!.daysOff).toEqual([{ employeeId: anna, name: 'Anna', dates: ['2026-12-05'] }])
+    expect(createCalendarEvent(db, 1, input({ date: '2026-12-12', visibility: 'employees', employeeIds: [anna] }), opts).planEntries!.daysOff).toEqual([])
+  })
+
+  it('a closure is a reason only where the person has the closure booking (a pädagogischer Tag puts it in for those working)', () => {
+    const closure = db.insert(closures).values({ facilityId: 1, startDate: DAY, endDate: DAY, label: 'Päd. Tag', mode: 'closure_day' }).returning().get()
+    db.insert(entries).values({
+      employeeId: anna, date: DAY, kind: 'code', absenceCodeId: codeId(db, 'closure_day'), closureId: closure.id, countsAsStaff: true,
+      updatedAt: NOW.toISOString(),
+    }).run()
+    const event = createCalendarEvent(db, 1, input({ visibility: 'employees', employeeIds: [anna, ben] }), opts)
+    expect(event.planEntries!.skipped).toEqual([{ employeeId: anna, name: 'Anna', reason: 'closure', dates: [DAY] }])
+    expect(cellsOf()).toEqual([[ben, DAY]])
+  })
+
+  it('copies the appointment\'s break to its entries; a break shorter than the law asks is refused', () => {
+    const event = createCalendarEvent(db, 1, input({ visibility: 'employees', employeeIds: [anna], trainingBreakStart: 720, trainingBreakEnd: 750 }), opts)
+    expect(event.training).toEqual({ fullCredit: true, breakStart: 720, breakEnd: 750 })
+    const row = db.select().from(entries).where(eq(entries.calendarEventId, event.id)).get()!
+    expect([row.breakStart, row.breakEnd]).toEqual([720, 750])
+    const info = loadEmployees(db, 1).find(employee => employee.id === anna)!.info
+    expect(computeDay(info, DAY, loadEntries(db, { employeeId: anna, from: DAY, to: DAY })).credit).toBe(450)
+    // Left out on a change: kept; a later break moves the entries along.
+    const { trainingBreakStart: _s, trainingBreakEnd: _e, ...rest } = input({ visibility: 'employees', employeeIds: [anna] })
+    expect(updateCalendarEvent(db, 1, event.id, { ...rest, title: 'Kurs' }, opts)).toEqual(NOTHING)
+    expect(updateCalendarEvent(db, 1, event.id, { ...rest, trainingBreakStart: 750, trainingBreakEnd: 780 }, opts)).toMatchObject({ changed: 1 })
+    const pause = (start: number | null, end: number | null) => input({ trainingBreakStart: start, trainingBreakEnd: end })
+    expect(errorCode(() => createCalendarEvent(db, 1, pause(720, 740), opts))).toBe('event_training_break_short')
+    expect(errorCode(() => createCalendarEvent(db, 1, pause(720, null), opts))).toBe('event_training_break')
+    expect(errorCode(() => createCalendarEvent(db, 1, pause(1000, 1040), opts))).toBe('event_training_break')
   })
 })
 
@@ -157,18 +211,131 @@ describe('changing and deleting the appointment', () => {
     expect(updateCalendarEvent(db, 1, event.id, { ...rest, start: 600 }, opts)).toMatchObject({ changed: 1 })
     expect(trainings()).toMatchObject([{ employeeId: anna, fullCredit: true, start: 600 }])
     // Only the title changed: nothing to do in the plan.
-    expect(updateCalendarEvent(db, 1, event.id, { ...rest, start: 600, title: 'Kurs' }, opts)).toEqual({ added: 0, changed: 0, removed: 0, skipped: [] })
+    expect(updateCalendarEvent(db, 1, event.id, { ...rest, start: 600, title: 'Kurs' }, opts)).toEqual(NOTHING)
     expect(updateCalendarEvent(db, 1, event.id, { ...rest, requirementTypeId: null }, opts)).toMatchObject({ removed: 1 })
     expect(db.select().from(calendarEvents).get()).toMatchObject({ planTraining: false, trainingFullCredit: false })
   })
 
-  it('deleting removes only the entries made from it', () => {
+  it('deleting removes only the entries made from it, from today on', () => {
     codeEntry(ben, '2026-12-02', 'training', { start: 540, end: 1020 })
     const event = createCalendarEvent(db, 1, input({ endDate: '2026-12-02', visibility: 'employees', employeeIds: [anna, ben] }), opts)
     expect(cellsOf()).toEqual([[anna, DAY], [anna, '2026-12-02'], [ben, DAY], [ben, '2026-12-02']])
-    expect(deleteCalendarEvent(db, 1, event.id, opts)).toMatchObject({ removed: 3 })
-    expect(cellsOf()).toEqual([[ben, '2026-12-02']])
+    // Deleted on the 2nd: the 1st has passed and stays (as entered by hand).
+    expect(deleteCalendarEvent(db, 1, event.id, { ...opts, today: '2026-12-02' })).toMatchObject({ removed: 1 })
+    expect(trainings().map(row => [row.employeeId, row.date, row.eventId])).toEqual([[anna, DAY, null], [ben, DAY, null], [ben, '2026-12-02', null]])
     expect(db.select().from(calendarEvents).all()).toEqual([])
+    expect(db.select().from(eventTrainingDays).all()).toEqual([])
+  })
+})
+
+describe('the past stays as it was (I-1)', () => {
+  const COURSE = '2026-10-06' // Tuesday
+  const LATER = '2026-11-20'
+  let mause: number
+  let bernd: number
+  beforeEach(() => {
+    mause = addGroup(db, 1, 'Mäuse')
+    bernd = addEmployee(db, 'Bernd', { groupId: mause })
+  })
+  const bearsCourse = (changes: Partial<CalendarEventInput> = {}) => input({ date: COURSE, visibility: 'groups', groupIds: [baeren], ...changes })
+
+  it('saving the appointment again after a group change changes nothing on its past day, in a released month', () => {
+    const event = createCalendarEvent(db, 1, bearsCourse(), opts)
+    expect(cellsOf()).toEqual([[anna, COURSE], [lea, COURSE]])
+    releaseMonth(db, leitung, 1, 2026, 10, NOW)
+    // Anna moves to the Mäuse, Bernd to the Bären; the Leitung only corrects the title (also the time).
+    db.update(employees).set({ groupId: mause }).where(eq(employees.id, anna)).run()
+    db.update(employees).set({ groupId: baeren }).where(eq(employees.id, bernd)).run()
+    expect(updateCalendarEvent(db, 1, event.id, bearsCourse({ title: 'Erste-Hilfe-Kurs', start: 480 }), { ...opts, today: LATER })).toEqual(NOTHING)
+    expect(trainings().map(row => [row.employeeId, row.date, row.start, row.eventId])).toEqual([[anna, COURSE, 540, event.id], [lea, COURSE, 540, event.id]])
+    expect(db.select().from(changeLog).all()).toEqual([])
+    // Taking „im Dienstplan eintragen“ off leaves the past day too.
+    expect(updateCalendarEvent(db, 1, event.id, bearsCourse({ planTraining: false }), { ...opts, today: LATER })).toBeNull()
+    expect(cellsOf()).toEqual([[anna, COURSE], [lea, COURSE]])
+  })
+
+  it('a late confirmation adds nobody and removes only those marked as not attended (said before, with the released month)', () => {
+    const event = createCalendarEvent(db, 1, bearsCourse(), opts)
+    releaseMonth(db, leitung, 1, 2026, 10, NOW)
+    db.update(employees).set({ groupId: mause }).where(eq(employees.id, anna)).run()
+    db.update(employees).set({ groupId: baeren }).where(eq(employees.id, bernd)).run()
+    // Anna is listed because the plan has her Fortbildung, Bernd because the Bären are meant now.
+    const roster = getEventAttendance(db, 1, event.id, LATER)
+    expect(roster.people.map(person => [person.name, person.attended, person.trainingDates])).toEqual([
+      ['Anna', true, [COURSE]], ['Lea', true, [COURSE]], ['Bernd', true, []],
+    ])
+    expect(roster.releasedTrainingMonths).toEqual(['2026-10'])
+    // Everyone ticked: nothing changes in the plan; Bernd gets no Fortbildung.
+    expect(confirmEventAttendance(db, 1, event.id, [anna, lea, bernd], LATER, NOW, { actor: leitung, mayPlan: true })).toEqual(NOTHING)
+    expect(cellsOf()).toEqual([[anna, COURSE], [lea, COURSE]])
+    // Anna marked as not attended: only her Fortbildung goes, logged in the released month.
+    expect(confirmEventAttendance(db, 1, event.id, [lea, bernd], LATER, NOW, { actor: leitung, mayPlan: true })).toMatchObject({ added: 0, removed: 1 })
+    expect(cellsOf()).toEqual([[lea, COURSE]])
+    expect(db.select({ employeeId: changeLog.employeeId, before: changeLog.before, after: changeLog.after }).from(changeLog).all())
+      .toEqual([{ employeeId: anna, before: 'Fortbildung 9:00–17:00 (volle Dauer)', after: '—' }])
+  })
+
+  it('ticking someone again later gives no Fortbildung back', () => {
+    const event = createCalendarEvent(db, 1, bearsCourse(), opts)
+    confirmEventAttendance(db, 1, event.id, [anna], LATER, NOW, { actor: leitung, mayPlan: true })
+    expect(cellsOf()).toEqual([[anna, COURSE]])
+    expect(confirmEventAttendance(db, 1, event.id, [anna, lea], LATER, NOW, { actor: leitung, mayPlan: true })).toEqual(NOTHING)
+    expect(cellsOf()).toEqual([[anna, COURSE]])
+  })
+
+  it('removing from the plan at the confirmation needs the plan right (event_training_plan_right, nothing saved)', () => {
+    const PAST = '2026-11-10'
+    codeEntry(carla, PAST, 'training', { start: 600, end: 660 })
+    const event = createCalendarEvent(db, 1, input({ date: PAST }), opts)
+    expect(cellsOf().length).toBe(5) // Anna, Ben, Bernd, Lea from it, Carla's own
+    expect(errorCode(() => confirmEventAttendance(db, 1, event.id, [anna, lea, bernd], LATER, NOW, { actor: leitung, mayPlan: false })))
+      .toBe('event_training_plan_right')
+    expect(db.select().from(employeeRequirements).all()).toEqual([])
+    // Without the plan right, a confirmation that removes nothing goes through.
+    expect(confirmEventAttendance(db, 1, event.id, [anna, ben, lea, bernd], LATER, NOW, { actor: leitung, mayPlan: false })).toEqual(NOTHING)
+    // With it: Ben goes; Carla's own Fortbildung stays.
+    expect(confirmEventAttendance(db, 1, event.id, [anna, lea, bernd], LATER, NOW, { actor: leitung, mayPlan: true })).toMatchObject({ removed: 1 })
+    expect(cellsOf()).toEqual([[anna, PAST], [carla, PAST], [lea, PAST], [bernd, PAST]].sort((a, b) => Number(a[0]) - Number(b[0])))
+    // Saving the appointment afterwards changes nothing on its past day.
+    expect(updateCalendarEvent(db, 1, event.id, input({ date: PAST, start: 480 }), { ...opts, today: LATER })).toEqual(NOTHING)
+    expect(trainings().filter(row => row.eventId === event.id).every(row => row.start === 540)).toBe(true)
+  })
+})
+
+describe('a day removed by hand stays out (I-2)', () => {
+  it('saving again leaves it out and lists it; „wieder eintragen“ brings it back', () => {
+    const event = createCalendarEvent(db, 1, input({ endDate: '2026-12-02', visibility: 'employees', employeeIds: [anna, ben] }), opts)
+    clearCell(anna, DAY)
+    expect(cellsOf()).toEqual([[anna, '2026-12-02'], [ben, DAY], [ben, '2026-12-02']])
+    const again = updateCalendarEvent(db, 1, event.id, input({ endDate: '2026-12-02', visibility: 'employees', employeeIds: [anna, ben], title: 'Kurs' }), opts)!
+    expect(again).toEqual({ ...NOTHING, skipped: [{ employeeId: anna, name: 'Anna', reason: 'removed', dates: [DAY] }] })
+    expect(cellsOf()).toEqual([[anna, '2026-12-02'], [ben, DAY], [ben, '2026-12-02']])
+    // Also a change of the time leaves it out.
+    expect(updateCalendarEvent(db, 1, event.id, input({ endDate: '2026-12-02', visibility: 'employees', employeeIds: [anna, ben], start: 480 }), opts))
+      .toMatchObject({ added: 0, changed: 3 })
+    // The appointment dialog lists it (from today on) …
+    expect(removedTrainingDays(db, event.id, TODAY)).toEqual([{ employeeId: anna, name: 'Anna', date: DAY }])
+    expect(listCalendarEvents(db, 1, 2026)[0]!.training!.removed ?? removedTrainingDays(db, event.id, TODAY)).toHaveLength(1)
+    expect(removedTrainingDays(db, event.id, '2026-12-02')).toEqual([])
+    // … and gives it back.
+    const restored = updateCalendarEvent(db, 1, event.id, {
+      ...input({ endDate: '2026-12-02', visibility: 'employees', employeeIds: [anna, ben], start: 480 }), restoreTraining: [{ employeeId: anna, date: DAY }],
+    }, opts)
+    expect(restored).toMatchObject({ added: 1, skipped: [] })
+    expect(removedTrainingDays(db, event.id, TODAY)).toEqual([])
+    // A day whose Fortbildung was changed by hand is no „removed“ day: the hand Fortbildung counts.
+    const bens = db.select().from(entries).where(eq(entries.employeeId, ben)).all().find(row => row.date === DAY)!
+    updateEntryTimes(db, leitung, 1, bens.id, { start: 600, end: 900, breakStart: null, breakEnd: null })
+    expect(removedTrainingDays(db, event.id, TODAY)).toEqual([])
+    expect(updateCalendarEvent(db, 1, event.id, input({ endDate: '2026-12-02', visibility: 'employees', employeeIds: [anna, ben], start: 480 }), opts)!.skipped)
+      .toEqual([{ employeeId: ben, name: 'Ben', reason: 'training', dates: [DAY] }])
+  })
+
+  it('a day no longer meant is forgotten: coming back to the appointment, the person gets it again', () => {
+    const event = createCalendarEvent(db, 1, input({ visibility: 'employees', employeeIds: [anna, ben] }), opts)
+    clearCell(anna, DAY)
+    updateCalendarEvent(db, 1, event.id, input({ visibility: 'employees', employeeIds: [ben] }), opts)
+    expect(updateCalendarEvent(db, 1, event.id, input({ visibility: 'employees', employeeIds: [anna, ben] }), opts)).toMatchObject({ added: 1 })
   })
 })
 
@@ -193,6 +360,18 @@ describe('rights and validation', () => {
     expect(errorCode(() => createCalendarEvent(db, 1, input({ endDate: '2026-12-02', start: 1020, end: 540 }), opts))).toBe('event_training_times')
     expect(trainings()).toEqual([])
   })
+
+  it('deleting the kind of the Pflichttermin leaves its Fortbildungen in the plan, as entered by hand (M-6)', () => {
+    const own = db.insert(requirementTypes).values({ facilityId: 1, name: 'Teamtag', intervalMonths: null }).returning().get()
+    const event = createCalendarEvent(db, 1, input({ requirementTypeId: own.id, visibility: 'employees', employeeIds: [anna] }), opts)
+    deleteRequirementType(db, 1, own.id)
+    expect(trainings()).toMatchObject([{ employeeId: anna, eventId: null }])
+    expect(db.select().from(calendarEvents).get()).toMatchObject({ requirementTypeId: null, planTraining: false })
+    // Saving the appointment (now an ordinary one) leaves the entry be.
+    expect(updateCalendarEvent(db, 1, event.id, { ...input({ visibility: 'employees', employeeIds: [anna] }), requirementTypeId: null, planTraining: false }, opts))
+      .toBeNull()
+    expect(trainings()).toHaveLength(1)
+  })
 })
 
 describe('released month', () => {
@@ -201,39 +380,16 @@ describe('released month', () => {
     createCalendarEvent(db, 1, input({ visibility: 'employees', employeeIds: [anna] }), opts)
     expect(db.select({ employeeId: changeLog.employeeId, after: changeLog.after, by: changeLog.changedBy }).from(changeLog).all())
       .toEqual([{ employeeId: anna, after: 'Fortbildung 9:00–17:00 (volle Dauer)', by: leitung.id }])
-    const plan = getMonthPlan(db, leitung, 1, 2026, 12, '2026-11-20')
+    const plan = getMonthPlan(db, leitung, 1, 2026, 12, TODAY)
     expect(Object.keys(plan.admin!.pendingChanges)).toContain(cellKey(anna, DAY))
   })
 })
 
-describe('Teilnahme bestätigen', () => {
-  const PAST = '2026-11-10'
-  const LATER = '2026-11-20'
-  it('removes the Fortbildung of those who did not take part (only those made from it), in the same transaction', () => {
-    codeEntry(carla, PAST, 'training', { start: 600, end: 660 })
-    const event = createCalendarEvent(db, 1, input({ date: PAST }), opts)
-    expect(cellsOf().length).toBe(4)
-    // Without the plan right nothing changes at all.
-    expect(errorCode(() => confirmEventAttendance(db, 1, event.id, [anna], LATER, NOW, { actor: leitung, mayPlan: false }))).toBe('forbidden')
-    expect(db.select().from(employeeRequirements).all()).toEqual([])
-    expect(cellsOf().length).toBe(4)
-    const result = confirmEventAttendance(db, 1, event.id, [anna, lea], LATER, NOW, { actor: leitung, mayPlan: true })
-    expect(result).toMatchObject({ removed: 1 })
-    expect(cellsOf()).toEqual([[anna, PAST], [carla, PAST], [lea, PAST]])
-    expect(trainings().find(row => row.employeeId === carla)!.eventId).toBeNull()
-    // Ticked again: Ben gets it back; later changes keep to those who took part.
-    confirmEventAttendance(db, 1, event.id, [anna, ben, lea], LATER, NOW, { actor: leitung, mayPlan: true })
-    expect(cellsOf()).toEqual([[anna, PAST], [ben, PAST], [carla, PAST], [lea, PAST]])
-    updateCalendarEvent(db, 1, event.id, input({ date: PAST, start: 480 }), { ...opts, today: LATER })
-    expect(trainings().filter(row => row.eventId === event.id).map(row => [row.employeeId, row.start])).toEqual([[anna, 480], [ben, 480], [lea, 480]])
-  })
-})
-
 describe('crediting in the hours account', () => {
-  it('part-time 4-hour day + 8-hour course: +4 hours with „Ganze Dauer“, the daily target without', () => {
+  it('part-time 4-hour day + 9–17 course: +3:30 with „Ganze Dauer“ (the legal break off), the daily target without', () => {
     const info = loadEmployees(db, 1).find(employee => employee.id === anna)!.info
     const event = createCalendarEvent(db, 1, input({ visibility: 'employees', employeeIds: [anna] }), opts)
-    expect(computeDay(info, DAY, loadEntries(db, { employeeId: anna, from: DAY, to: DAY }))).toMatchObject({ target: 240, credit: 480, delta: 240 })
+    expect(computeDay(info, DAY, loadEntries(db, { employeeId: anna, from: DAY, to: DAY }))).toMatchObject({ target: 240, credit: 450, delta: 210 })
     updateCalendarEvent(db, 1, event.id, input({ visibility: 'employees', employeeIds: [anna], trainingFullCredit: false }), opts)
     expect(computeDay(info, DAY, loadEntries(db, { employeeId: anna, from: DAY, to: DAY }))).toMatchObject({ target: 240, credit: 240, delta: 0 })
   })
@@ -241,7 +397,7 @@ describe('crediting in the hours account', () => {
   it('works for a Fortbildung entered by hand with „volle Dauer anrechnen“ (only on a Fortbildung with times)', () => {
     applyToCells(db, leitung, 1, [{ employeeId: anna, date: DAY }], 'replace', { kind: 'code', codeId: codeId(db, 'training'), start: 540, end: 1020, fullCredit: true })
     const info = loadEmployees(db, 1).find(employee => employee.id === anna)!.info
-    expect(computeDay(info, DAY, loadEntries(db, { employeeId: anna, from: DAY, to: DAY })).delta).toBe(240)
+    expect(computeDay(info, DAY, loadEntries(db, { employeeId: anna, from: DAY, to: DAY })).delta).toBe(210)
     expect(errorCode(() => applyToCells(db, leitung, 1, [{ employeeId: ben, date: DAY }], 'replace', { kind: 'code', codeId: codeId(db, 'training'), fullCredit: true })))
       .toBe('full_credit_not_allowed')
     expect(errorCode(() => applyToCells(db, leitung, 1, [{ employeeId: ben, date: DAY }], 'replace', { kind: 'special', start: 540, end: 600, fullCredit: true })))

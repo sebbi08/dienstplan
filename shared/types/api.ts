@@ -2441,11 +2441,26 @@ export interface CalendarEventDto {
   employeeIds: number[]
   /** Only on a „Pflichttermin“: the kind its participants (the people „Wer sieht den Termin?“ names) keep by attending. */
   requirement?: CalendarEventRequirementDto
-  /**
-   * Only on a Pflichttermin with „Ist eine Fortbildung – im Dienstplan eintragen“: whether its entries credit their whole
-   * time („Ganze Dauer als Arbeitszeit anrechnen“).
-   */
-  training?: { fullCredit: boolean }
+  /** Only on a Pflichttermin with „Ist eine Fortbildung – im Dienstplan eintragen“. */
+  training?: CalendarEventTrainingDto
+}
+
+/** „Ist eine Fortbildung – im Dienstplan eintragen“ of a Pflichttermin (server/services/eventTraining.ts). */
+export interface CalendarEventTrainingDto {
+  /** „Ganze Dauer als Arbeitszeit anrechnen“: the entries credit their whole time less the break. */
+  fullCredit: boolean
+  /** The break of the entries (both or neither; none = the legal one is deducted on full credit). */
+  breakStart: Minutes | null
+  breakEnd: Minutes | null
+  /** Days from today on whose Fortbildung was removed by hand („von Hand entfernt“); only for whoever sees every appointment. */
+  removed?: EventTrainingRemovedDayDto[]
+}
+
+/** A day an appointment's Fortbildung was removed from by hand: saving the appointment leaves it out until restored. */
+export interface EventTrainingRemovedDayDto {
+  employeeId: number
+  name: string
+  date: IsoDate
 }
 
 export interface CalendarEventRequirementDto {
@@ -2467,17 +2482,25 @@ export type CalendarEventSaveDto = Omit<CalendarEventDto, 'id' | 'requirement' |
    */
   planTraining?: boolean
   trainingFullCredit?: boolean
+  /** The break of the Fortbildung entries, von–bis (both or neither; left out = unchanged, none when new). */
+  trainingBreakStart?: Minutes | null
+  trainingBreakEnd?: Minutes | null
+  /** Days removed by hand to give back („wieder eintragen“; only from today on). */
+  restoreTraining?: { employeeId: number; date: IsoDate }[]
 }
 
 /**
  * What saving a Pflichttermin with „im Dienstplan eintragen“ (or deleting it, or confirming its attendance) did to the
- * plan: Fortbildung entries added, changed and removed, and per person and reason the days that got none.
+ * plan: Fortbildung entries added, changed and removed, per person and reason the days that got none (Krank,
+ * Mutterschutz, Elternzeit only for whoever may see sicknesses, „abwesend“ for everybody else), and – without „Ganze
+ * Dauer als Arbeitszeit anrechnen“ – the days off (daily target 0) a Fortbildung went on, which credit nothing.
  */
 export interface EventTrainingResultDto {
   added: number
   changed: number
   removed: number
   skipped: { employeeId: number; name: string; reason: TrainingSkipReason; dates: IsoDate[] }[]
+  daysOff: { employeeId: number; name: string; dates: IsoDate[] }[]
 }
 
 /** The answer of POST /api/calendar-events and PUT /api/calendar-events/:id: the plan's Fortbildung entries when any changed or were meant. */
@@ -2509,16 +2532,26 @@ export interface EventAttendanceDto {
    */
   retentionSkipped: number
   people: EventAttendancePersonDto[]
+  /**
+   * The months (YYYY-MM) of the listed people's Fortbildung entries from this appointment that are released: removing one
+   * marks the month „geändert“ (empty when the appointment has none in the plan).
+   */
+  releasedTrainingMonths: string[]
 }
 
 export interface EventAttendancePersonDto {
   employeeId: number
   name: string
   groupName: string | null
-  /** Ticked: never confirmed → everyone; confirmed → those with an entry from this appointment. */
+  /** Ticked: never confirmed → everyone; confirmed → those with an entry (or a Fortbildung in the plan) from this appointment. */
   attended: boolean
   /** An entry of the kind on that day was entered by hand: it stays as it is, the confirmation adds none. */
   handEntered: boolean
+  /**
+   * The days the person has a Fortbildung from this appointment in the plan (eventTraining.ts): unticked, the
+   * confirmation removes them (empty when none).
+   */
+  trainingDates: IsoDate[]
 }
 
 /** What the appointment dialog offers for „Bestimmte Gruppen“ / „Bestimmte Personen“: the facility's groups and staff. */

@@ -602,7 +602,28 @@ export const calendarEvents = sqliteTable('calendar_events', {
   planTraining: integer('plan_training', { mode: 'boolean' }).notNull().default(false),
   /** „Ganze Dauer als Arbeitszeit anrechnen“: the entries made from it credit their whole time (entries.full_credit). */
   trainingFullCredit: integer('training_full_credit', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * The break of „im Dienstplan eintragen“ (minutes of the day, both or neither; at least the legal one, § 4 ArbZG):
+   * copied to every Fortbildung entry made from it. None: a full-credit entry deducts the legal break (balance.ts).
+   */
+  trainingBreakStart: integer('training_break_start'),
+  trainingBreakEnd: integer('training_break_end'),
 }, table => [index('calendar_events_date').on(table.date)])
+
+/**
+ * The days an appointment's Fortbildung went into a person's plan (server/services/eventTraining.ts): written when the
+ * entry is made, gone when the appointment itself takes it out again. A day kept here without an entry linked to the
+ * appointment was removed (or changed) by hand: saving the appointment again leaves it out until it is restored in the
+ * appointment dialog („von Hand entfernt“).
+ */
+export const eventTrainingDays = sqliteTable('event_training_days', {
+  eventId: integer('event_id').notNull().references(() => calendarEvents.id, { onDelete: 'cascade' }),
+  employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
+  date: text('date').notNull(),
+}, table => [
+  primaryKey({ columns: [table.eventId, table.employeeId, table.date] }),
+  index('event_training_days_employee').on(table.employeeId),
+])
 
 /** The groups an appointment „Bestimmte Gruppen“ is meant for (their members by home group see it). */
 export const calendarEventGroups = sqliteTable('calendar_event_groups', {

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
-  computeDay, creditedWithoutStamping, creditsFullDuration, creditsTargetOnly, dayCredit, isFullCreditTraining, type ActualTime,
+  computeDay, creditedWithoutStamping, creditsFullDuration, creditsTargetOnly, dayCredit, fullCreditBreakMinutes, fullCreditMinutes,
+  isFullCreditTraining, type ActualTime,
 } from '../../shared/domain/balance'
 import { cellIdentity } from '../../shared/domain/releaseDiff'
 import { describeCellDetailed } from '../../shared/domain/describe'
-import { mayChangeTrainingEvent, trainingDays, trainingSkipReason, type TrainingDay } from '../../shared/domain/eventTraining'
+import {
+  mayChangeTrainingEvent, trainingBreakError, trainingDays, trainingSkipReason, visibleSkipReason, type TrainingDay,
+} from '../../shared/domain/eventTraining'
 import { BW_RULES } from '../../shared/domain/holidays'
 import { dayCreditedMinutes, recordedDay } from '../../shared/domain/stamping'
 import type { EmploymentInfo } from '../../shared/domain/targets'
@@ -20,8 +23,8 @@ const day = '2026-12-01' // Tuesday
 const training = (fullCredit: boolean, start = 540, end = 1020): DomainEntry => ({ ...code(1, day, 'training', 'daily_target', start, end), fullCredit })
 
 describe('„volle Dauer anrechnen“ (balance)', () => {
-  it('credits the whole time of the Fortbildung: a 4-hour day with an 8-hour course gives 4 hours overtime', () => {
-    expect(computeDay(partTime, day, [training(true)])).toMatchObject({ target: 240, credit: 480, delta: 240 })
+  it('credits the whole time of the Fortbildung less the legal break: a 4-hour day with a 9–17 course gives 3:30 overtime', () => {
+    expect(computeDay(partTime, day, [training(true)])).toMatchObject({ target: 240, credit: 450, delta: 210 })
   })
   it('without the mark the daily target counts, as before', () => {
     expect(computeDay(partTime, day, [training(false)])).toMatchObject({ target: 240, credit: 240, delta: 0 })
@@ -44,14 +47,14 @@ describe('„volle Dauer anrechnen“ (balance)', () => {
   it('counts as stamped under the time tracking (like Arzt), its time once with stamps lying inside it', () => {
     expect(creditedWithoutStamping(training(true))).toBe(true)
     expect(creditedWithoutStamping(training(false))).toBe(false)
-    // Stamped 7:00–9:00 at the Kita, the course 9:00–17:00: 10 hours, minus nothing (stamped breaks).
-    expect(dayCreditedMinutes([{ start: 420, end: 540 }], [training(true)], 'stamp')).toBe(600)
-    // An in-house course stamped at the tablet as well counts once.
+    // Stamped 7:00–9:00 at the Kita, the course 9:00–17:00: 10 hours, minus the course's legal break (nobody stamps it).
+    expect(dayCreditedMinutes([{ start: 420, end: 540 }], [training(true)], 'stamp')).toBe(570)
+    // An in-house course stamped at the tablet as well counts once – as stamped (the records decide).
     expect(dayCreditedMinutes([{ start: 540, end: 1020 }], [training(true)], 'stamp')).toBe(480)
     // Automatic breaks: the legal 30 minutes of more than 6 hours come off.
     expect(dayCreditedMinutes([], [training(true)], 'auto')).toBe(450)
-    const actual: ActualTime = { from: '2026-11-01', today: '2026-12-10', minutesByDate: new Map([[day, 480]]) }
-    expect(computeDay(partTime, day, [training(true)], actual)).toMatchObject({ credit: 480, delta: 240 })
+    const actual: ActualTime = { from: '2026-11-01', today: '2026-12-10', minutesByDate: new Map([[day, 450]]) }
+    expect(computeDay(partTime, day, [training(true)], actual)).toMatchObject({ credit: 450, delta: 210 })
     expect(computeDay(partTime, day, [training(false)], actual)).toMatchObject({ credit: 240, delta: 0 })
     expect(recordedDay([], [training(true)], true).homeOffice).toEqual([{ start: 540, end: 1020, away: true, training: true }])
   })
@@ -64,6 +67,30 @@ describe('„volle Dauer anrechnen“ (balance)', () => {
     expect(timeWarnings(day, 1, [shift(1, day, 420, 540), training(true)], records)).toEqual([])
     expect(timeWarnings(day, 1, [shift(1, day, 420, 540), training(false)], records)).toEqual([{ type: 'record_on_absence', date: day, employeeId: 1 }])
   })
+  it('deducts the legal break (§ 4 ArbZG) the same in the plan, with stamped and with automatic breaks', () => {
+    /** What the day credits: plan / forecast, time tracking with stamped breaks, with automatic breaks (no stamps). */
+    const credits = (entry: DomainEntry) => [
+      computeDay(partTime, day, [entry]).credit,
+      dayCreditedMinutes([], [entry], 'stamp'),
+      dayCreditedMinutes([], [entry], 'auto'),
+    ]
+    // 9:00–17:00: 480 → 450, without a break and with the 30 minutes entered.
+    expect(credits(training(true))).toEqual([450, 450, 450])
+    expect(credits({ ...training(true), breakStart: 720, breakEnd: 750 })).toEqual([450, 450, 450])
+    // A shorter break entered by hand still deducts the legal 30 minutes.
+    expect(credits({ ...training(true), breakStart: 720, breakEnd: 735 })).toEqual([450, 450, 450])
+    // A longer entered break counts as entered.
+    expect(credits({ ...training(true), breakStart: 720, breakEnd: 780 })).toEqual([420, 420, 420])
+    // 8:00–18:00: over 9 hours, 45 minutes – with or without 30 minutes entered.
+    expect(credits(training(true, 480, 1080))).toEqual([555, 555, 555])
+    expect(credits({ ...training(true, 480, 1080), breakStart: 720, breakEnd: 750 })).toEqual([555, 555, 555])
+    // 9:00–15:00: exactly 6 hours, no break due.
+    expect(credits(training(true, 540, 900))).toEqual([360, 360, 360])
+    expect(fullCreditBreakMinutes(training(true))).toBe(30)
+    expect(fullCreditMinutes(training(true, 480, 1080))).toBe(555)
+    // Without the mark the daily target counts; no break is deducted from it.
+    expect(computeDay(partTime, day, [training(false)]).credit).toBe(240)
+  })
   it('is part of the plan cell and of what a release compares', () => {
     const entry = { ...training(true), label: 'Fortbildung 9:00–17:00', shortLabel: null, note: null, codeId: 7 }
     expect(describeCellDetailed([entry])).toBe('Fortbildung 9:00–17:00 (volle Dauer)')
@@ -74,16 +101,32 @@ describe('„volle Dauer anrechnen“ (balance)', () => {
 })
 
 describe('trainingDays', () => {
-  it('takes every day, a longer appointment over a weekend without Saturday and Sunday', () => {
+  it('takes every day of the appointment, the weekend included (a Saturday course is working time)', () => {
     expect(trainingDays({ date: day, endDate: null })).toEqual([day])
-    expect(trainingDays({ date: '2026-12-04', endDate: '2026-12-07' })).toEqual(['2026-12-04', '2026-12-07'])
+    expect(trainingDays({ date: '2026-12-04', endDate: '2026-12-07' })).toEqual(['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'])
     expect(trainingDays({ date: '2026-12-05', endDate: '2026-12-06' })).toEqual(['2026-12-05', '2026-12-06'])
+  })
+})
+
+describe('trainingBreakError', () => {
+  const span = { start: 540, end: 1020 }
+  it('takes no break, or one inside the time at least as long as the legal one', () => {
+    expect(trainingBreakError(span, { start: null, end: null })).toBeNull()
+    expect(trainingBreakError(span, { start: 720, end: 750 })).toBeNull()
+    expect(trainingBreakError({ start: 540, end: 900 }, { start: 720, end: 735 })).toBeNull() // 5:45 left: none due
+  })
+  it('refuses half a break, one outside the time, and one shorter than the law asks', () => {
+    expect(trainingBreakError(span, { start: 720, end: null })).toBe('event_training_break')
+    expect(trainingBreakError(span, { start: 750, end: 720 })).toBe('event_training_break')
+    expect(trainingBreakError(span, { start: 1000, end: 1040 })).toBe('event_training_break')
+    expect(trainingBreakError(span, { start: 720, end: 740 })).toBe('event_training_break_short')
+    expect(trainingBreakError({ start: 480, end: 1080 }, { start: 720, end: 750 })).toBe('event_training_break_short') // 9:30 → 45
   })
 })
 
 describe('trainingSkipReason', () => {
   const at = (changes: Partial<TrainingDay> = {}): TrainingDay => ({
-    date: day, info: partTime, closure: false, entries: [], span: { start: 540, end: 1020 }, ...changes,
+    date: day, info: partTime, entries: [], span: { start: 540, end: 1020 }, ...changes,
   })
   it('lets the Fortbildung in on a free day and beside entries outside its time', () => {
     expect(trainingSkipReason(at())).toBeNull()
@@ -95,7 +138,6 @@ describe('trainingSkipReason', () => {
     expect(trainingSkipReason(at({ info: { ...partTime, leftOn: '2026-11-30' } }))).toBe('not_employed')
     expect(trainingSkipReason(at({ info: { ...partTime, hours: [{ weeklyMinutes: 1200, validFrom: '2027-01-01' }] } }))).toBe('not_employed')
     expect(trainingSkipReason(at({ date: '2026-12-25' }))).toBe('holiday')
-    expect(trainingSkipReason(at({ closure: true }))).toBe('closure')
     expect(trainingSkipReason(at({ entries: [{ ...code(1, day, 'vacation', 'daily_target'), closureId: 3 }] }))).toBe('closure')
     expect(trainingSkipReason(at({ entries: [code(1, day, 'closure_day', 'daily_target')] }))).toBe('closure')
     expect(trainingSkipReason(at({ entries: [code(1, day, 'vacation', 'daily_target')] }))).toBe('leave')
@@ -104,15 +146,27 @@ describe('trainingSkipReason', () => {
     expect(trainingSkipReason(at({ entries: [code(1, day, 'training', 'daily_target')] }))).toBe('training')
     expect(trainingSkipReason(at({ entries: [code(1, day, 'training', 'daily_target', 600, 660)] }))).toBe('training')
   })
-  it('tells Krank, Mutterschutz, long absences and Elternzeit apart from nothing (all „abwesend“)', () => {
-    for (const key of ['sick', 'child_sick', 'maternity', 'employment_ban'] as const) {
-      expect(trainingSkipReason(at({ entries: [code(1, day, key, 'daily_target')] })), key).toBe('absent')
-      expect(trainingSkipReason(at({ entries: [code(1, day, key, 'daily_target', 600, 700)] })), key).toBe('absent')
+  it('a closure of the facility is no reason by itself: only the person\'s closure booking (e.g. a pädagogischer Tag)', () => {
+    // The closure booking replaced by a duty in the morning: the course in the afternoon goes in beside it.
+    expect(trainingSkipReason(at({ entries: [shift(1, day, 420, 540)] }))).toBeNull()
+    expect(trainingSkipReason(at({ entries: [{ ...code(1, day, 'closure_day', 'daily_target'), closureId: 3 }] }))).toBe('closure')
+  })
+  it('names Krank, Mutterschutz and Elternzeit only for a viewer of sicknesses, „abwesend“ for everybody else', () => {
+    const reasons = { sick: 'sick', child_sick: 'sick', maternity: 'maternity', employment_ban: 'maternity' } as const
+    for (const [key, reason] of Object.entries(reasons) as [keyof typeof reasons, string][]) {
+      expect(trainingSkipReason(at({ entries: [code(1, day, key, 'daily_target')] })), key).toBe(reason)
+      expect(trainingSkipReason(at({ entries: [code(1, day, key, 'daily_target', 600, 700)] })), key).toBe(reason)
     }
-    expect(trainingSkipReason(at({ info: { ...partTime, longAbsences: [{ start: '2026-11-01', end: null, reason: 'sick' }] } }))).toBe('absent')
+    expect(trainingSkipReason(at({ info: { ...partTime, longAbsences: [{ start: '2026-11-01', end: null, reason: 'sick' }] } }))).toBe('sick')
+    expect(trainingSkipReason(at({ info: { ...partTime, longAbsences: [{ start: '2026-11-01', end: null, reason: 'other' }] } }))).toBe('absent')
     expect(trainingSkipReason(at({
       info: { ...partTime, parentalLeaves: [{ start: '2026-11-01', end: '2027-06-30', partTimeWeeklyMinutes: null, partTimeWorkdays: null, reduceLeave: false }] },
-    }))).toBe('absent')
+    }))).toBe('parental_leave')
+    for (const reason of ['sick', 'maternity', 'parental_leave'] as const) {
+      expect(visibleSkipReason(reason, false)).toBe('absent')
+      expect(visibleSkipReason(reason, true)).toBe(reason)
+    }
+    expect(visibleSkipReason('leave', false)).toBe('leave')
   })
   it('reports an entry in its time or a whole Büro day as a conflict (the entry stays)', () => {
     expect(trainingSkipReason(at({ entries: [shift(1, day, 480, 720)] }))).toBe('conflict')

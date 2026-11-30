@@ -220,6 +220,11 @@ export const calendarEventSchema = z.object({
   /** „Ist eine Fortbildung – im Dienstplan eintragen“ / „Ganze Dauer als Arbeitszeit anrechnen“ (left out = unchanged / off when new). */
   planTraining: z.boolean().optional(),
   trainingFullCredit: z.boolean().optional(),
+  /** The break of its Fortbildung entries, von–bis (both or neither; the service checks it, left out = unchanged / none). */
+  trainingBreakStart: minutes.nullable().optional(),
+  trainingBreakEnd: minutes.nullable().optional(),
+  /** Days removed by hand to give back („wieder eintragen“). */
+  restoreTraining: z.array(z.object({ employeeId: z.number().int().positive(), date: isoDate })).max(2000).optional(),
 })
 /** „Teilnahme bestätigen“: the people ticked as having taken part. */
 export const eventAttendanceSchema = z.object({ employeeIds: z.array(z.number().int().positive()).max(1000) })

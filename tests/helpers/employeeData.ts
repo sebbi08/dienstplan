@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import type { Db } from '../../server/db/client'
 import {
-  balanceAdjustments, bemProcesses, bemSteps, childAttendanceChanges, childDevelopmentDocs, childNotes, childParentMeetings, earlySickLeaves, employeeChildren, employeeDocuments,
+  balanceAdjustments, bemProcesses, bemSteps, childAttendanceChanges, childDevelopmentDocs, childNotes, childParentMeetings, earlySickLeaves, employeeChildren, employeeDocuments, eventTrainingDays,
   employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
   employeeTrainings, formAttachments, formEditors, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, signRequestRecipients, signRequests, signUnlocks, teamMeetingParticipants, infoVisits, applicantVisits,
@@ -219,9 +219,11 @@ export function fillEmployeeData(
     db.insert(teamMeetingParticipants).values({ meetingId, employeeId, name: `Teilnehmer ${employeeId}`, sortOrder }).run()
   })
   // An appointment („Bestimmte Personen“) for each of them.
-  createCalendarEvent(db, 1, {
+  const course = createCalendarEvent(db, 1, {
     date: '2026-10-14', endDate: null, start: null, end: null, title: 'Fortbildung', visibility: 'employees', groupIds: [], employeeIds,
   })
+  // The day a Pflichttermin noted it put a Fortbildung into their plan (eventTraining.ts).
+  for (const employeeId of employeeIds) db.insert(eventTrainingDays).values({ eventId: course.id, employeeId, date: '2026-10-14' }).run()
   // October released, then a draft change of each (change log).
   releaseMonth(db, leitung, 1, 2026, 10, new Date('2026-09-25T10:00:00Z'))
   for (const id of employeeIds) shift(leitung, 1, id, '2026-10-07', 'S')

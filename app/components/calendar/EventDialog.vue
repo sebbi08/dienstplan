@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { fullCreditBreakMinutes, fullCreditMinutes } from '#shared/domain/balance'
 import { EVENT_VISIBILITIES, eventLastDay, mayChangeEvent, type EventVisibility } from '#shared/domain/calendarEvents'
-import { todayIso } from '#shared/domain/dates'
+import { todayIso, weekday } from '#shared/domain/dates'
 import { mayChangeTrainingEvent } from '#shared/domain/eventTraining'
 import { isEventRequirementKind } from '#shared/domain/requirements'
-import { formatTime, parseTime } from '#shared/domain/time'
+import { formatDuration, formatTime, parseTime } from '#shared/domain/time'
 import type { CalendarEventAudienceDto, CalendarEventDto, CalendarEventSaveDto, RequirementTypeDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { formatDayShort } from '~/utils/format'
 
 /**
  * New appointment for a clicked day, or the clicked existing appointment to change or delete; the same dialog in the
@@ -19,8 +21,10 @@ import { de } from '~/locales/de'
  * examinations (isEventRequirementKind: a proof of one person each; the server refuses them too).
  *
  * On a Pflichttermin: „Ist eine Fortbildung – im Dienstplan eintragen“ (needs von–bis; only with the plan right, else
- * disabled with the reason) and „Ganze Dauer als Arbeitszeit anrechnen“ (ticked as soon as the first is ticked). Such an
- * appointment is changed or deleted only with the plan right too (mayChangeTrainingEvent; the server refuses it as well).
+ * disabled with the reason), „Ganze Dauer als Arbeitszeit anrechnen“ (ticked as soon as the first is ticked) and an
+ * optional break (von–bis, at least the legal one; without one the legal break is deducted, shown as „Angerechnet je
+ * Tag“). Days removed by hand in the plan are listed („von Hand entfernt“) with „wieder eintragen“. Such an appointment
+ * is changed or deleted only with the plan right too (mayChangeTrainingEvent; the server refuses it as well).
  */
 const props = defineProps<{ event: CalendarEventDto | null; date: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -36,11 +40,13 @@ const locked = computed(() => !!props.event && (!mayChangeEvent(!!props.event.re
 interface Form {
   date: string; endDate: string; start: string; end: string; title: string; visibility: EventVisibility | null
   groupIds: number[]; employeeIds: number[]; requirement: boolean; requirementTypeId: number | null
-  training: boolean; trainingFullCredit: boolean
+  training: boolean; trainingFullCredit: boolean; breakStart: string; breakEnd: string
+  /** Days removed by hand to give back: `employeeId|date`. */
+  restore: string[]
 }
 const form = reactive<Form>({
   date: '', endDate: '', start: '', end: '', title: '', visibility: null, groupIds: [], employeeIds: [], requirement: false, requirementTypeId: null,
-  training: false, trainingFullCredit: false,
+  training: false, trainingFullCredit: false, breakStart: '', breakEnd: '', restore: [],
 })
 const error = ref('')
 const audience = ref<CalendarEventAudienceDto | null>(null)
@@ -56,10 +62,11 @@ watch(open, async (isOpen) => {
         visibility: event.visibility, groupIds: [...event.groupIds], employeeIds: [...event.employeeIds],
         requirement: !!event.requirement, requirementTypeId: event.requirement?.typeId ?? null,
         training: !!event.training, trainingFullCredit: event.training?.fullCredit ?? false,
+        breakStart: timeText(event.training?.breakStart ?? null), breakEnd: timeText(event.training?.breakEnd ?? null), restore: [],
       }
     : {
         date: props.date, endDate: '', start: '', end: '', title: '', visibility: null, groupIds: [], employeeIds: [],
-        requirement: false, requirementTypeId: null, training: false, trainingFullCredit: false,
+        requirement: false, requirementTypeId: null, training: false, trainingFullCredit: false, breakStart: '', breakEnd: '', restore: [],
       })
   // A Pflichttermin left with „Nur Leitung und Träger“ (its list emptied by deletions) asks for a new choice.
   if (form.requirement && form.visibility === 'leaders') form.visibility = null
@@ -97,6 +104,22 @@ function setTraining(on: boolean | 'indeterminate') {
 /** The appointment's Fortbildung is in the plan and saving takes it out (said in the dialog). */
 const trainingGoes = computed(() => !!props.event?.training && !(form.requirement && form.training))
 const multiDay = computed(() => !!form.endDate && form.endDate !== form.date)
+/** A saved Fortbildung reaching into the past: saving no longer changes those days (said in the dialog). */
+const pastDays = computed(() => !!props.event?.training && props.event.date < todayIso())
+/** Days whose Fortbildung was removed in the plan by hand, with „wieder eintragen“. */
+const removedDays = computed(() => (props.event?.training?.removed ?? []).map(day => ({
+  key: `${day.employeeId}|${day.date}`, text: de.eventTraining.removedLine(day.name, formatDayShort(day.date, weekday(day.date))),
+})))
+/** „Angerechnet je Tag: 7:30 Std.“ for „Ganze Dauer“ with valid times: the time less the break (at least the legal one). */
+const creditedText = computed(() => {
+  const start = parseTime(form.start)
+  const end = parseTime(form.end)
+  if (!form.training || !form.trainingFullCredit || start === null || end === null || end <= start) return ''
+  const breakStart = form.breakStart.trim() ? parseTime(form.breakStart) : null
+  const breakEnd = form.breakEnd.trim() ? parseTime(form.breakEnd) : null
+  const span = { start, end, breakStart: breakStart !== null && breakEnd !== null ? breakStart : null, breakEnd: breakStart !== null && breakEnd !== null ? breakEnd : null }
+  return de.eventTraining.credited(formatDuration(fullCreditMinutes(span)), fullCreditBreakMinutes(span))
+})
 
 const visibilityItems = computed(() => (form.requirement
   ? EVENT_VISIBILITIES.filter(value => value !== 'leaders').map(value => ({
@@ -128,6 +151,12 @@ function toggle(list: 'groupIds' | 'employeeIds', id: number, on: boolean | 'ind
   form[list] = on === true ? [...new Set([...form[list], id])] : form[list].filter(item => item !== id)
 }
 
+/** A ticked „wieder eintragen“ (`employeeId|date`) as the server takes it. */
+function restoredDay(key: string): { employeeId: number; date: string } {
+  const [id, date] = key.split('|')
+  return { employeeId: Number(id), date: date ?? '' }
+}
+
 /** Empty = no time; undefined = typed but not a valid time. */
 const optionalTime = (value: string) => (value.trim() ? parseTime(value) ?? undefined : null)
 
@@ -151,6 +180,16 @@ function submit() {
     error.value = de.eventTraining.timesRequired
     return
   }
+  const breakStart = optionalTime(form.breakStart)
+  const breakEnd = optionalTime(form.breakEnd)
+  if (form.requirement && form.training && (breakStart === undefined || breakEnd === undefined)) {
+    error.value = de.common.invalidTime
+    return
+  }
+  if (form.requirement && form.training && (breakStart === null) !== (breakEnd === null)) {
+    error.value = de.eventTraining.breakIncomplete
+    return
+  }
   if (form.visibility === null) {
     error.value = form.requirement ? de.eventRequirements.participantsRequired : de.calendar.visibilityRequired
     return
@@ -172,7 +211,12 @@ function submit() {
     ...(mayRecord.value ? { requirementTypeId: form.requirement ? form.requirementTypeId : null } : {}),
     // „Im Dienstplan eintragen“ only with the plan right as well (without it the appointment keeps what it has).
     ...(mayRecord.value && mayPlan.value
-      ? { planTraining: form.requirement && form.training, trainingFullCredit: form.requirement && form.training && form.trainingFullCredit }
+      ? {
+          planTraining: form.requirement && form.training, trainingFullCredit: form.requirement && form.training && form.trainingFullCredit,
+          trainingBreakStart: form.requirement && form.training ? breakStart ?? null : null,
+          trainingBreakEnd: form.requirement && form.training ? breakEnd ?? null : null,
+          ...(form.restore.length ? { restoreTraining: form.restore.map(restoredDay) } : {}),
+        }
       : {}),
   })
 }
@@ -211,7 +255,27 @@ function submit() {
               v-if="form.training" v-model="form.trainingFullCredit" class="ml-6" :disabled="!mayPlan" :label="de.eventTraining.fullCredit"
               :description="de.eventTraining.fullCreditHint"
             />
+            <div v-if="form.training" class="ml-6 grid grid-cols-2 gap-2">
+              <UFormField :label="de.eventTraining.breakFrom"><TimeInput v-model="form.breakStart" :disabled="!mayPlan" /></UFormField>
+              <UFormField :label="de.eventTraining.breakTo"><TimeInput v-model="form.breakEnd" :disabled="!mayPlan" /></UFormField>
+              <p class="col-span-2 text-xs text-gray-600">{{ de.eventTraining.breakHint }}</p>
+              <p v-if="creditedText" class="col-span-2 text-xs font-medium text-amber-900">{{ creditedText }}</p>
+            </div>
             <p v-if="form.training && multiDay" class="text-xs text-amber-900">{{ de.eventTraining.multiDayHint }}</p>
+            <p v-if="form.training && pastDays" class="text-xs text-amber-900">{{ de.eventTraining.pastHint }}</p>
+            <div v-if="form.training && removedDays.length" class="rounded-md bg-white/70 p-2 ring-1 ring-amber-200">
+              <p class="text-sm font-semibold text-amber-900">{{ de.eventTraining.removedTitle }}</p>
+              <p class="text-xs text-gray-600">{{ de.eventTraining.removedHint }}</p>
+              <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto">
+                <li v-for="day in removedDays" :key="day.key" class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>{{ day.text }}</span>
+                  <UCheckbox
+                    :label="de.eventTraining.restore" :disabled="!mayPlan" :model-value="form.restore.includes(day.key)"
+                    @update:model-value="form.restore = $event === true ? [...form.restore, day.key] : form.restore.filter(key => key !== day.key)"
+                  />
+                </li>
+              </ul>
+            </div>
           </template>
           <p v-if="trainingGoes" class="text-xs text-amber-900">{{ de.eventTraining.offHint }}</p>
         </div>
