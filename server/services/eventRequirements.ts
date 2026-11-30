@@ -132,14 +132,17 @@ function attendanceRoster(db: Db, facilityId: number, event: RequirementEvent & 
   const people = meant.filter(employee => !pastRetention(employee, settings, today))
   const recordDate = eventLastDay(event)
   const hand = handEnteredOn(db, people.map(employee => employee.id), event.requirementTypeId, recordDate)
-  return { people, linked, linkedIds, hand, recordDate, skipped: meant.length - people.length, trainingDates: training.dates }
+  return {
+    people, linked, linkedIds, hand, recordDate, skipped: meant.length - people.length, trainingDates: training.dates,
+    trainingRemoved: training.removed,
+  }
 }
 
 /** „Teilnahme bestätigen“: the appointment and its people, ticked as they would be saved now. */
 export function getEventAttendance(db: Db, facilityId: number, eventId: number, today: IsoDate): EventAttendanceDto {
   const event = requirementEvent(db, facilityId, eventId)
   const type = db.select({ name: requirementTypes.name }).from(requirementTypes).where(eq(requirementTypes.id, event.requirementTypeId)).get()!
-  const { people, linkedIds, hand, recordDate, skipped, trainingDates } = attendanceRoster(db, facilityId, event, today)
+  const { people, linkedIds, hand, recordDate, skipped, trainingDates, trainingRemoved } = attendanceRoster(db, facilityId, event, today)
   const groupNames = new Map(listGroups(db, facilityId).map(group => [group.id, group.name]))
   const confirmed = event.attendanceConfirmedAt !== null
   const listed = people.flatMap(employee => trainingDates.get(employee.id) ?? [])
@@ -150,10 +153,13 @@ export function getEventAttendance(db: Db, facilityId: number, eventId: number, 
     people: people.map(employee => ({
       employeeId: employee.id, name: employee.name,
       groupName: employee.groupId === null ? null : groupNames.get(employee.groupId) ?? null,
-      // Still with a Fortbildung from it in the plan: not marked as absent so far (that would have removed it).
-      attended: hand.has(employee.id) || (confirmed ? linkedIds.has(employee.id) || trainingDates.has(employee.id) : true),
+      // Still with a Fortbildung from it in the plan: not marked as absent so far (that would have removed it). Its
+      // Fortbildung removed in the plan by hand: the Leitung took the person out – unticked (said beside the name).
+      attended: hand.has(employee.id)
+        || (confirmed ? linkedIds.has(employee.id) || trainingDates.has(employee.id) : !trainingRemoved.has(employee.id)),
       handEntered: hand.has(employee.id),
       trainingDates: trainingDates.get(employee.id) ?? [],
+      trainingRemoved: trainingRemoved.has(employee.id),
     })),
     releasedTrainingMonths: months.filter(month => isMonthReleased(db, facilityId, `${month}-01`)),
   }

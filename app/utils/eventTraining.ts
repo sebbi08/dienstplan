@@ -1,7 +1,31 @@
 import { weekday } from '#shared/domain/dates'
-import type { EventTrainingResultDto } from '#shared/types/api'
+import type { CalendarEventSaveDto, CalendarEventSaveResultDto, EventTrainingResultDto } from '#shared/types/api'
 import { de } from '../locales/de'
 import { formatDayShort } from './format'
+
+type Ask = (message: string, options: { confirmLabel: string; danger: boolean }) => Promise<boolean>
+
+/**
+ * Saves the appointment (new: `eventId` null). When its Fortbildung would go into an already released month (a new one
+ * reaching into the past, or „im Dienstplan eintragen“ ticked for the first time), the server refuses it (409
+ * event_training_released with the months and the number of entries): asked with `ask`, then sent again with
+ * `confirmReleased`. Cancelled: null, nothing is saved.
+ */
+export async function saveCalendarEvent(eventId: number | null, value: CalendarEventSaveDto, ask: Ask): Promise<CalendarEventSaveResultDto | null> {
+  const send = (body: CalendarEventSaveDto) => (eventId
+    ? $fetch<CalendarEventSaveResultDto>(`/api/calendar-events/${eventId}`, { method: 'PUT', body })
+    : $fetch<CalendarEventSaveResultDto>('/api/calendar-events', { method: 'POST', body }))
+  try {
+    return await send(value)
+  }
+  catch (failure) {
+    const data = (failure as { data?: { data?: { code?: string; details?: { months?: string[]; entries?: number } } } } | null)?.data?.data
+    if (data?.code !== 'event_training_released') throw failure
+    const months = (data.details?.months ?? []).map(month => `${de.months[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`)
+    if (!await ask(de.eventTraining.releasedConfirm(months, data.details?.entries ?? 0), { confirmLabel: de.common.save, danger: false })) return null
+    return await send({ ...value, confirmReleased: true })
+  }
+}
 
 /** „3 Tage eingetragen · 1 entfernt“: what saving the appointment did to the plan. */
 export function trainingSummary(result: EventTrainingResultDto): string {

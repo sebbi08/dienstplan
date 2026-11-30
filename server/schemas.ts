@@ -232,6 +232,8 @@ export const calendarEventSchema = z.object({
   trainingBreakEnd: minutes.nullable().optional(),
   /** Days removed by hand to give back („wieder eintragen“). */
   restoreTraining: z.array(z.object({ employeeId: z.number().int().positive(), date: isoDate })).max(2000).optional(),
+  /** Writing its Fortbildung into an already released month was confirmed (409 event_training_released otherwise). */
+  confirmReleased: z.boolean().optional(),
 })
 /** „Teilnahme bestätigen“: the people ticked as having taken part. */
 export const eventAttendanceSchema = z.object({ employeeIds: z.array(z.number().int().positive()).max(1000) })

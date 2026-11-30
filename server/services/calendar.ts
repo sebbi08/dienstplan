@@ -24,8 +24,9 @@ import {
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { autoEventsFor } from './autoEvents'
+import { isMonthReleased } from './changeLog'
 import { followConfirmedEvent } from './eventRequirements'
-import { hasTrainingEntries, removedTrainingDays, syncEventTraining } from './eventTraining'
+import { hasTrainingEntries, neverPlannedTraining, removedTrainingDays, syncEventTraining } from './eventTraining'
 import { listGroups } from './groups'
 import { facilityHolidayRules } from './holidayRules'
 import { absenceSpansOf, contractWorkday, sickDatesWithLongAbsences } from './longAbsence'
@@ -407,6 +408,11 @@ export interface CalendarEventInput {
   trainingBreakEnd?: Minutes | null
   /** Days from today on whose Fortbildung was removed by hand, to give back („wieder eintragen“; a change only). */
   restoreTraining?: { employeeId: number; date: IsoDate }[]
+  /**
+   * Creating it (or switching „im Dienstplan eintragen“ on for the first time) writes Fortbildung entries into an already
+   * released month: confirmed (otherwise 409 event_training_released, see assertReleasedConfirmed).
+   */
+  confirmReleased?: boolean
 }
 
 /**
@@ -538,7 +544,8 @@ function requirementName(db: Db, typeId: number | null): string | null {
 /**
  * A new appointment; with „im Dienstplan eintragen“ its Fortbildung goes into the plan in the same transaction, on all
  * its days – also those before today, which later changes leave as they are (syncEventTraining; `planEntries` says what
- * was entered and which days were left out).
+ * was entered and which days were left out). Entries in an already released month only with `confirmReleased` (409
+ * event_training_released otherwise, assertReleasedConfirmed).
  */
 export function createCalendarEvent(
   db: Db, facilityId: number, input: CalendarEventInput, options: CalendarEventOptions = {},
@@ -558,11 +565,34 @@ export function createCalendarEvent(
       },
       true,
     )
+    const written: IsoDate[] = []
     const planEntries = event.planTraining
-      ? syncEventTraining(tx, actorOf(options), facilityId, row.id, { now: options.now, today: options.today, pastToo: true })
+      ? syncEventTraining(tx, actorOf(options), facilityId, row.id, {
+          now: options.now, today: options.today, pastToo: true, onWrite: cell => written.push(cell.date),
+        })
       : null
+    assertReleasedConfirmed(tx, facilityId, written, input.confirmReleased === true)
     return planEntries ? { ...dto, planEntries } : dto
   })
+}
+
+/**
+ * Creating a Pflichttermin with „im Dienstplan eintragen“ (or switching it on for the first time) that writes entries
+ * into an already released month asks first: 409 event_training_released with the months (`details.months`, YYYY-MM)
+ * and the number of entries there (`details.entries`) – the transaction is rolled back – until `confirmed`. The month
+ * then shows these cells as changes and has to be released again.
+ */
+function assertReleasedConfirmed(tx: Db, facilityId: number, written: readonly IsoDate[], confirmed: boolean): void {
+  if (confirmed || written.length === 0) return
+  const released = new Map<string, boolean>()
+  const inReleased = (date: IsoDate) => {
+    const month = date.slice(0, 7)
+    if (!released.has(month)) released.set(month, isMonthReleased(tx, facilityId, date))
+    return released.get(month)!
+  }
+  const hits = written.filter(inReleased)
+  if (hits.length === 0) return
+  throw new ServiceError(409, 'event_training_released', { months: [...new Set(hits.map(date => date.slice(0, 7)))].sort(), entries: hits.length })
 }
 
 /**
@@ -571,6 +601,8 @@ export function createCalendarEvent(
  * Its Fortbildung entries in the plan from today on follow it as well (syncEventTraining: added, changed, moved, removed
  * – also all of them when „im Dienstplan eintragen“ goes off; days before today stay as they are, days removed by hand
  * stay out unless `restoreTraining` gives them back); such an appointment, before or after, only with `mayPlan` (403).
+ * Switching „im Dienstplan eintragen“ on for one that never planned any (neverPlannedTraining) is like creating it: its
+ * days before today get their entries too, and entries in a released month need `confirmReleased` (409 otherwise).
  * Returns what changed in the plan (null when it plans nothing and had nothing there).
  */
 export function updateCalendarEvent(
@@ -596,6 +628,8 @@ export function updateCalendarEvent(
     trainingBreakStart: input.trainingBreakStart === undefined ? before.trainingBreakStart : input.trainingBreakStart,
     trainingBreakEnd: input.trainingBreakEnd === undefined ? before.trainingBreakEnd : input.trainingBreakEnd,
   })
+  // Switched on for the first time (it never put a Fortbildung into the plan): like creating it, its days before today too.
+  const firstOn = !before.planTraining && event.planTraining && neverPlannedTraining(db, id)
   return db.transaction((tx) => {
     const confirmation = followConfirmedEvent(tx, id, before, event, today)
     // The lists first: emptying one turns the appointment into „Nur Leitung und Träger“, the update then sets the choice.
@@ -603,9 +637,13 @@ export function updateCalendarEvent(
     tx.delete(calendarEventEmployees).where(eq(calendarEventEmployees.eventId, id)).run()
     tx.update(calendarEvents).set({ ...eventRow(event), ...confirmation }).where(eq(calendarEvents.id, id)).run()
     writeAudience(tx, id, event)
-    return touchesPlan
-      ? syncEventTraining(tx, actorOf(options), facilityId, id, { now: options.now, today, restore: input.restoreTraining })
-      : null
+    if (!touchesPlan) return null
+    const written: IsoDate[] = []
+    const result = syncEventTraining(tx, actorOf(options), facilityId, id, {
+      now: options.now, today, restore: input.restoreTraining, pastToo: firstOn, onWrite: cell => written.push(cell.date),
+    })
+    if (firstOn) assertReleasedConfirmed(tx, facilityId, written, input.confirmReleased === true)
+    return result
   })
 }
 

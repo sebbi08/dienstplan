@@ -106,6 +106,11 @@ const trainingGoes = computed(() => !!props.event?.training && !(form.requiremen
 const multiDay = computed(() => !!form.endDate && form.endDate !== form.date)
 /** A saved Fortbildung reaching into the past: saving no longer changes those days (said in the dialog). */
 const pastDays = computed(() => !!props.event?.training && props.event.date < todayIso())
+/**
+ * A new appointment, or „im Dienstplan eintragen“ ticked for the first time, reaching into the past: its days before
+ * today are entered too, like when creating it (said in the dialog; a released month is asked when saving).
+ */
+const pastEntered = computed(() => !props.event?.training && form.requirement && form.training && !!form.date && form.date < todayIso())
 /** Days whose Fortbildung was removed in the plan by hand, with „wieder eintragen“. */
 const removedDays = computed(() => (props.event?.training?.removed ?? []).map(day => ({
   key: `${day.employeeId}|${day.date}`, text: de.eventTraining.removedLine(day.name, formatDayShort(day.date, weekday(day.date))),
@@ -263,6 +268,7 @@ function submit() {
             </div>
             <p v-if="form.training && multiDay" class="text-xs text-amber-900">{{ de.eventTraining.multiDayHint }}</p>
             <p v-if="form.training && pastDays" class="text-xs text-amber-900">{{ de.eventTraining.pastHint }}</p>
+            <p v-if="pastEntered" class="text-xs text-amber-900">{{ de.eventTraining.pastCreateHint }}</p>
             <div v-if="form.training && removedDays.length" class="rounded-md bg-white/70 p-2 ring-1 ring-amber-200">
               <p class="text-sm font-semibold text-amber-900">{{ de.eventTraining.removedTitle }}</p>
               <p class="text-xs text-gray-600">{{ de.eventTraining.removedHint }}</p>

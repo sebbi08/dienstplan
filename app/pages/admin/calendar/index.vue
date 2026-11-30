@@ -6,7 +6,7 @@ import type {
   CalendarEventDto, CalendarEventSaveDto, CalendarEventSaveResultDto, EventTrainingResultDto, YearCalendarDto,
 } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { needsTrainingDialog, trainingSummary } from '~/utils/eventTraining'
+import { needsTrainingDialog, saveCalendarEvent, trainingSummary } from '~/utils/eventTraining'
 import { absenceDates } from '~/utils/calendarKinds'
 import { eventListDateText, eventListTimeText, eventVisibilityText } from '~/utils/calendarLanes'
 import { calendarPrintItems } from '~/utils/calendarPrint'
@@ -126,15 +126,15 @@ function openEvent(event: CalendarEventDto) {
 /** What saving a Pflichttermin with „im Dienstplan eintragen“ did to the plan: a dialog when days were left out. */
 const trainingResult = reactive<{ open: boolean; result: EventTrainingResultDto | null }>({ open: false, result: null })
 
+/** Saves; writing into a released month is asked first (saveCalendarEvent) – cancelled, the dialog stays open. */
 async function saveEvent(value: CalendarEventSaveDto) {
   const event = eventDialog.event
   const saved = { value: null as CalendarEventSaveResultDto | null }
   const ok = await run(async () => {
-    saved.value = await (event
-      ? $fetch<CalendarEventSaveResultDto>(`/api/calendar-events/${event.id}`, { method: 'PUT', body: value })
-      : $fetch<CalendarEventSaveResultDto>('/api/calendar-events', { method: 'POST', body: value }))
-  }, de.common.saved)
-  if (ok) {
+    saved.value = await saveCalendarEvent(event?.id ?? null, value, confirm)
+  })
+  if (ok && saved.value) {
+    toast.add({ title: de.common.saved, color: 'success' })
     eventDialog.open = false
     year.value = parseIsoDate(value.date).year
     const planEntries = saved.value?.planEntries ?? null

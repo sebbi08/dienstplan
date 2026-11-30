@@ -374,14 +374,113 @@ describe('rights and validation', () => {
   })
 })
 
+/** The ServiceError a call throws (code and details), or null. */
+function refusal(action: () => unknown): { code: string; details?: Record<string, unknown> } | null {
+  try {
+    action()
+    return null
+  }
+  catch (error) {
+    return { code: (error as { code: string }).code, details: (error as { details?: Record<string, unknown> }).details }
+  }
+}
+
 describe('released month', () => {
   it('records the entries as changes of the acting person, pending until the next release', () => {
     releaseMonth(db, leitung, 1, 2026, 12, NOW)
-    createCalendarEvent(db, 1, input({ visibility: 'employees', employeeIds: [anna] }), opts)
+    createCalendarEvent(db, 1, { ...input({ visibility: 'employees', employeeIds: [anna] }), confirmReleased: true }, opts)
     expect(db.select({ employeeId: changeLog.employeeId, after: changeLog.after, by: changeLog.changedBy }).from(changeLog).all())
       .toEqual([{ employeeId: anna, after: 'Fortbildung 9:00–17:00 (volle Dauer)', by: leitung.id }])
     const plan = getMonthPlan(db, leitung, 1, 2026, 12, TODAY)
     expect(Object.keys(plan.admin!.pendingChanges)).toContain(cellKey(anna, DAY))
+  })
+
+  it('asks before creating writes into a released month (N-2): 409 with the months and entries, nothing saved', () => {
+    const OCT = '2026-10-06' // Tuesday, before today
+    releaseMonth(db, leitung, 1, 2026, 10, NOW)
+    const course = input({ date: OCT, endDate: '2026-10-07', visibility: 'employees', employeeIds: [anna, ben] })
+    expect(refusal(() => createCalendarEvent(db, 1, course, opts)))
+      .toEqual({ code: 'event_training_released', details: { months: ['2026-10'], entries: 4 } })
+    expect(db.select().from(calendarEvents).all()).toEqual([])
+    expect(trainings()).toEqual([])
+    expect(db.select().from(eventTrainingDays).all()).toEqual([])
+    expect(db.select().from(changeLog).all()).toEqual([])
+    // Confirmed: entered, and the month shows the 4 cells as changes.
+    expect(createCalendarEvent(db, 1, { ...course, confirmReleased: true }, opts).planEntries).toMatchObject({ added: 4 })
+    expect(db.select().from(changeLog).all()).toHaveLength(4)
+    // A month not released asks nothing.
+    expect(createCalendarEvent(db, 1, input({ visibility: 'employees', employeeIds: [anna] }), opts).planEntries).toMatchObject({ added: 1 })
+  })
+})
+
+describe('switching „im Dienstplan eintragen“ on for the first time is like creating it (N-1)', () => {
+  const PAST = '2026-10-06' // Tuesday, last month
+  const LATER = '2026-11-20'
+  const plain = (changes: Partial<CalendarEventInput> = {}) => input({ date: PAST, endDate: '2026-10-07', planTraining: false, ...changes })
+
+  it('a past Pflichttermin ticked afterwards gets its past days – absences left out, overlaps listed (reverses probe P2)', () => {
+    const event = createCalendarEvent(db, 1, plain(), opts)
+    expect(event.planEntries).toBeUndefined()
+    expect(trainings()).toEqual([])
+    codeEntry(ben, PAST, 'vacation')
+    special(carla, '2026-10-07', 480, 720)
+    const result = updateCalendarEvent(db, 1, event.id, plain({ planTraining: true }), { ...opts, today: LATER })!
+    expect(result.added).toBe(6) // Anna, Lea both days, Ben the 7th, Carla the 6th
+    expect(result.skipped).toEqual([
+      { employeeId: ben, name: 'Ben', reason: 'leave', dates: [PAST] },
+      { employeeId: carla, name: 'Carla', reason: 'conflict', dates: ['2026-10-07'] },
+    ])
+    expect(trainings().every(row => row.eventId === event.id && row.start === 540 && row.fullCredit)).toBe(true)
+    // From now on it is no first time: saving again leaves the past days as they are, a day removed by hand stays out.
+    clearCell(anna, PAST)
+    expect(updateCalendarEvent(db, 1, event.id, plain({ planTraining: true, start: 480 }), { ...opts, today: LATER })).toEqual(NOTHING)
+    expect(trainings()).toHaveLength(5)
+    // Off and on again: the past days stay as they are (nothing added twice, Anna's day not back).
+    expect(updateCalendarEvent(db, 1, event.id, plain(), { ...opts, today: LATER })).toBeNull()
+    expect(updateCalendarEvent(db, 1, event.id, plain({ planTraining: true }), { ...opts, today: LATER })).toEqual(NOTHING)
+    expect(trainings()).toHaveLength(5)
+  })
+
+  it('asks before it writes into a released month (N-2); an ordinary re-save in a released month asks nothing', () => {
+    const event = createCalendarEvent(db, 1, plain({ visibility: 'employees', employeeIds: [anna] }), opts)
+    releaseMonth(db, leitung, 1, 2026, 10, NOW)
+    const on = plain({ visibility: 'employees', employeeIds: [anna], planTraining: true })
+    expect(refusal(() => updateCalendarEvent(db, 1, event.id, on, { ...opts, today: LATER })))
+      .toEqual({ code: 'event_training_released', details: { months: ['2026-10'], entries: 2 } })
+    expect(trainings()).toEqual([])
+    expect(db.select({ planTraining: calendarEvents.planTraining }).from(calendarEvents).get()).toEqual({ planTraining: false })
+    expect(updateCalendarEvent(db, 1, event.id, { ...on, confirmReleased: true }, { ...opts, today: LATER })).toMatchObject({ added: 2 })
+    expect(db.select().from(changeLog).all()).toHaveLength(2)
+    // A December course already on: changing its time in released December is no first switch-on.
+    const december = createCalendarEvent(db, 1, input({ visibility: 'employees', employeeIds: [anna] }), opts)
+    releaseMonth(db, leitung, 1, 2026, 12, NOW)
+    expect(updateCalendarEvent(db, 1, december.id, input({ visibility: 'employees', employeeIds: [anna], start: 480 }), opts)).toMatchObject({ changed: 1 })
+  })
+})
+
+describe('the attendance roster after a Fortbildung was removed by hand (N-4)', () => {
+  it('starts the person unticked, marked „im Dienstplan von Hand entfernt“', () => {
+    const PAST = '2026-11-10'
+    const event = createCalendarEvent(db, 1, input({ date: PAST, endDate: '2026-11-11', visibility: 'employees', employeeIds: [anna, ben, carla] }), opts)
+    clearCell(anna, PAST)
+    clearCell(anna, '2026-11-11')
+    clearCell(ben, PAST) // one of two days: still has the other
+    const people = getEventAttendance(db, 1, event.id, TODAY).people
+    expect(people.map(person => [person.name, person.attended, person.trainingRemoved])).toEqual([
+      ['Anna', false, true], ['Ben', true, false], ['Carla', true, false],
+    ])
+  })
+})
+
+describe('the plan\'s hint follows the plan\'s today (N-5)', () => {
+  it('getMonthPlan passes its today to the training conflict hint', () => {
+    const PAST = '2026-11-10' // before the real date
+    special(carla, PAST, 480, 720)
+    createCalendarEvent(db, 1, input({ date: PAST, visibility: 'employees', employeeIds: [carla] }), opts)
+    const warnings = getMonthPlan(db, leitung, 1, 2026, 11, '2026-11-05').admin!.warnings
+    expect(warnings.filter(warning => warning.type === 'training_conflict')).toMatchObject([
+      { type: 'training_conflict', date: PAST, employeeId: carla, start: 540, end: 1020 },
+    ])
   })
 })
 

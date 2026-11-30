@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { calendarEvents, entries } from '../../server/db/schema'
 import { saveBundleOverride } from '../../server/services/permissions'
+import { releaseMonth } from '../../server/services/release'
 import type { SessionUser } from '../../shared/types/api'
 import { addEmployee, addUser, createTestDb, refreshPermissions, requirementTypeId } from '../helpers/fixtures'
 
@@ -96,6 +97,15 @@ describe('Fortbildung routes', () => {
       .toEqual({ ok: true, id: saved.id, planEntries: { added: 0, changed: 1, removed: 0, skipped: [], daysOff: [] } })
     await call('delete', leitung, { params: { id: saved.id } })
     expect(db.select().from(entries).all()).toEqual([])
+  })
+
+  it('ask before writing into a released month: 409 event_training_released until confirmReleased', async () => {
+    releaseMonth(db, leitung, 1, 2036, 12, new Date())
+    const refused = await call('post', leitung, { body }).catch((error: unknown) => error) as { statusCode: number; code: string; details: unknown }
+    expect([refused.statusCode, refused.code, refused.details]).toEqual([409, 'event_training_released', { months: ['2036-12'], entries: 1 }])
+    expect(db.select().from(calendarEvents).all()).toEqual([])
+    const saved = await call('post', leitung, { body: { ...body, confirmReleased: true } }) as { planEntries: { added: number } }
+    expect(saved.planEntries.added).toBe(1)
   })
 
   it('keep an ordinary appointment possible without the plan right', async () => {

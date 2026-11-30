@@ -2509,6 +2509,12 @@ export type CalendarEventSaveDto = Omit<CalendarEventDto, 'id' | 'requirement' |
   trainingBreakEnd?: Minutes | null
   /** Days removed by hand to give back („wieder eintragen“; only from today on). */
   restoreTraining?: { employeeId: number; date: IsoDate }[]
+  /**
+   * Creating it (or switching „im Dienstplan eintragen“ on for the first time) writes into an already released month:
+   * confirmed. Without it the server answers 409 event_training_released with `details.months` (YYYY-MM) and
+   * `details.entries`, and saves nothing.
+   */
+  confirmReleased?: boolean
 }
 
 /**
@@ -2565,7 +2571,10 @@ export interface EventAttendancePersonDto {
   employeeId: number
   name: string
   groupName: string | null
-  /** Ticked: never confirmed → everyone; confirmed → those with an entry (or a Fortbildung in the plan) from this appointment. */
+  /**
+   * Ticked: never confirmed → everyone but those whose Fortbildung from it was removed in the plan by hand
+   * (`trainingRemoved`); confirmed → those with an entry (or a Fortbildung in the plan) from this appointment.
+   */
   attended: boolean
   /** An entry of the kind on that day was entered by hand: it stays as it is, the confirmation adds none. */
   handEntered: boolean
@@ -2574,6 +2583,8 @@ export interface EventAttendancePersonDto {
    * confirmation removes them (empty when none).
    */
   trainingDates: IsoDate[]
+  /** The appointment gave the person a Fortbildung in the plan, and every such day was removed there by hand since. */
+  trainingRemoved: boolean
 }
 
 /** What the appointment dialog offers for „Bestimmte Gruppen“ / „Bestimmte Personen“: the facility's groups and staff. */

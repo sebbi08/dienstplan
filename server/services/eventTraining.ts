@@ -29,7 +29,8 @@ import { loadEmployees, loadEntries, type EmployeeRecord } from './queries'
  * anrechnen“ the entries credit their whole time less the break (entries.full_credit, balance.ts).
  *
  * What stays as it is:
- * - Days before today: only creating the appointment writes them. Saving it again changes nothing there – a past day's
+ * - Days before today: only creating the appointment writes them (or switching „im Dienstplan eintragen“ on for one that
+ *   never planned any, which is like creating it). Saving it again changes nothing there – a past day's
  *   entries are the record of who was there, whatever the groups say now. Only „Teilnahme bestätigen“ takes the entries
  *   of the people marked as not attended (removeTrainingOf), on any day.
  * - Days removed by hand: event_training_days notes every day the appointment put a Fortbildung on; a noted day without
@@ -175,15 +176,20 @@ export interface TrainingSyncOptions {
   now?: Date
   /** The Berlin date (default: now's). */
   today?: IsoDate
-  /** Creating the appointment: its days before today get their entries too (saving again never touches them). */
+  /**
+   * Creating the appointment, or switching „im Dienstplan eintragen“ on for one that never planned any
+   * (neverPlannedTraining): its days before today get their entries too (saving again never touches them).
+   */
   pastToo?: boolean
   /** Days removed by hand to give back („wieder eintragen“; only from today on). */
   restore?: readonly { employeeId: number; date: IsoDate }[]
+  /** Told every cell written (added, changed or removed): to ask before a released month is changed. */
+  onWrite?: (cell: { employeeId: number; date: IsoDate }) => void
 }
 
 /**
  * Brings the appointment's Fortbildung entries from today on in line with it (call in the transaction that saved it;
- * `pastToo` when it was just created): adds the missing, changes those whose time, break or „volle Dauer“ differ,
+ * `pastToo` when it was just created or first switched on): adds the missing, changes those whose time, break or „volle Dauer“ differ,
  * removes those of days or people no longer meant (also all of them once „im Dienstplan eintragen“ or „Pflichttermin“ is
  * off, or with `removeAll` before deleting it), leaves out days removed by hand (unless `restore` gives them back). Each
  * written cell is logged like a plan edit by `actor`. Returns what changed, the skipped days (health reasons only for
@@ -244,6 +250,7 @@ export function syncEventTraining(
     const before = describeCellAt(tx, cell, names)
     change()
     logChange(tx, { facilityId, ...cell, field: 'entry', before, after: describeCellAt(tx, cell, names), actorId: actor.id, now })
+    options.onWrite?.(cell)
   }
   // No note: the plan cells are seen by the whole staff, the appointment itself only by its audience (its title stays there).
   const values = {
@@ -310,6 +317,15 @@ export function removeTrainingOf(
   return result
 }
 
+/**
+ * Whether the appointment never put a Fortbildung into the plan: no entry made from it and no day noted. Switching „im
+ * Dienstplan eintragen“ on for such an appointment is like creating it – its days before today get their entries too.
+ */
+export function neverPlannedTraining(db: Db, eventId: number): boolean {
+  return !hasTrainingEntries(db, eventId)
+    && db.select({ eventId: eventTrainingDays.eventId }).from(eventTrainingDays).where(eq(eventTrainingDays.eventId, eventId)).limit(1).get() === undefined
+}
+
 /** Whether the appointment has Fortbildung entries in the plan (from `from` on, when given). */
 export function hasTrainingEntries(db: Db, eventId: number, from?: IsoDate): boolean {
   return db.select({ id: entries.id }).from(entries)
@@ -319,14 +335,16 @@ export function hasTrainingEntries(db: Db, eventId: number, from?: IsoDate): boo
 /**
  * The days of each person with a Fortbildung entry made from the appointment, and everyone the appointment ever gave
  * one (also removed by hand): the people „Teilnahme bestätigen“ lists beside the intended ones, as the plan's record.
+ * `removed`: those whose every such day is gone from the plan again (removed by hand) – the roster leaves them unticked.
  */
-export function trainingRecord(db: Db, eventId: number): { dates: Map<number, IsoDate[]>; people: Set<number> } {
+export function trainingRecord(db: Db, eventId: number): { dates: Map<number, IsoDate[]>; people: Set<number>; removed: Set<number> } {
   const dates = new Map<number, IsoDate[]>()
   for (const row of db.select({ employeeId: entries.employeeId, date: entries.date }).from(entries).where(eq(entries.calendarEventId, eventId)).all()) {
     dates.set(row.employeeId, [...(dates.get(row.employeeId) ?? []), row.date].sort())
   }
-  const people = new Set([...dates.keys(), ...notedDays(db, eventId).map(row => row.employeeId)])
-  return { dates, people }
+  const noted = new Set(notedDays(db, eventId).map(row => row.employeeId))
+  const people = new Set([...dates.keys(), ...noted])
+  return { dates, people, removed: new Set([...noted].filter(employeeId => !dates.has(employeeId))) }
 }
 
 /**

@@ -2262,7 +2262,12 @@ den Dienstplan schreiben.
   aus dem Termin** an (neu, geändert, verschoben, entfernt) – und **nur ab heute**. Tage vor heute bleiben, wie sie sind:
   Was dort steht, ist der Nachweis, wer da war, auch wenn sich die Gruppen inzwischen geändert haben (das Fenster sagt es
   bei einem Termin, der schon begonnen hat). Beim **Anlegen** eines Termins in der Vergangenheit trägt die App die
-  Fortbildung auch an den vergangenen Tagen ein. Von Hand eingetragene Einträge bleiben immer. Ein Eintrag aus dem
+  Fortbildung auch an den vergangenen Tagen ein – ebenso, wenn bei einem schon gespeicherten Pflichttermin „Ist eine
+  Fortbildung – im Dienstplan eintragen“ **zum ersten Mal** angehakt wird (z. B. erst die Teilnahme erfasst, die
+  Stunden später gewünscht). Es gelten dieselben Regeln (wer abwesend war, bekommt keine; Überschneidungen stehen im
+  Fenster danach), das Termin-Fenster sagt es vorher. Liegen solche Tage in einem schon **freigegebenen** Monat, fragt
+  die App vor dem Speichern: „Im freigegebenen Monat Oktober 2026 werden 4 Einträge geändert – der Monat muss danach
+  erneut freigegeben werden“. Von Hand eingetragene Einträge bleiben immer. Ein Eintrag aus dem
   Termin, den jemand im Dienstplan von Hand ändert (Uhrzeit, „volle Dauer“), gilt ab dann als von Hand eingetragen. Wird
   „Im Dienstplan eintragen“ oder „Pflichttermin“ weggenommen, entfernt das Speichern die Einträge aus dem Termin ab heute
   (das Fenster sagt es vorher).
@@ -2271,7 +2276,9 @@ den Dienstplan schreiben.
   eintragen“** und Speichern kommt die Fortbildung dort zurück.
 - **Löschen**: Die App fragt vorher und sagt, dass die Fortbildungen aus diesem Termin ab heute aus dem Dienstplan
   entfernt werden; Tage vor heute und von Hand eingetragene bleiben.
-- **Teilnahme bestätigen**: Aufgelistet sind auch alle, die die Fortbildung im Dienstplan haben. Wer keinen Haken bekommt,
+- **Teilnahme bestätigen**: Aufgelistet sind auch alle, die die Fortbildung im Dienstplan haben. Wurde jemandem die
+  Fortbildung im Dienstplan von Hand entfernt (an allen Tagen), steht die Person ohne Haken da, mit dem Hinweis „im
+  Dienstplan von Hand entfernt“. Wer keinen Haken bekommt,
   verliert die Fortbildungen aus diesem Termin – auch an vergangenen Tagen und in einem freigegebenen Monat, in einem
   Schritt mit der Bestätigung. Das Fenster sagt es vorher („Bei 2 Personen wird die Fortbildung im Dienstplan entfernt –
   das ändert ihr Stundenkonto“, dazu welcher freigegebene Monat als „geändert“ markiert wird). Neu eingetragen wird

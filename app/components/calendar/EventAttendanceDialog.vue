@@ -5,7 +5,8 @@ import { formatDate, formatDateSpan, formatDateTime } from '~/utils/format'
 
 /**
  * „Teilnahme bestätigen“ of a Pflichttermin appointment (whoever may enter Pflichttermine, employees.edit; the dialog is
- * opened from the calendar and the plan): everyone it is meant for, ticked – the first time all of them, later as saved.
+ * opened from the calendar and the plan): everyone it is meant for, ticked – the first time all of them but those whose
+ * Fortbildung from it was removed in the plan by hand (unticked, „im Dienstplan von Hand entfernt“), later as saved.
  * Saving enters the Pflichttermin for the ticked people on the last day and takes it from the others where this
  * appointment entered it (hand-entered ones stay). People past the retention are not listed; a line says how many.
  * When its Fortbildung is in the plan (eventTraining.ts), the dialog says beforehand at how many unticked people saving
@@ -110,7 +111,10 @@ async function save() {
             <UCheckbox
               v-for="person in data.people" :key="person.employeeId" class="min-h-9 items-center"
               :label="person.name"
-              :description="[person.groupName, person.handEntered ? de.eventRequirements.handEntered : null].filter(Boolean).join(' · ') || undefined"
+              :description="[
+                person.groupName, person.handEntered ? de.eventRequirements.handEntered : null,
+                person.trainingRemoved ? de.eventTraining.attendanceRemovedByHand : null,
+              ].filter(Boolean).join(' · ') || undefined"
               :model-value="person.handEntered || ticked.includes(person.employeeId)"
               :disabled="person.handEntered || !data.canConfirm"
               @update:model-value="toggle(person.employeeId, $event)"

@@ -439,6 +439,10 @@ export const de = {
     credited: (time: string, pause: number) => `Angerechnet je Tag: ${time} Std.${pause ? ` (${pause} Min. Pause)` : ''}`,
     multiDayHint: 'Bei mehreren Tagen gilt die Uhrzeit an jedem Tag, auch am Samstag und Sonntag. Wer an einem Tag abwesend ist, bekommt dort keine.',
     pastHint: 'Tage vor heute ändert das Speichern im Dienstplan nicht mehr – dort bitte von Hand anpassen.',
+    // A new appointment (or „im Dienstplan eintragen“ ticked for the first time) reaching into the past.
+    pastCreateHint: 'Tage vor heute werden beim Speichern auch eingetragen (wer abwesend war oder einen Eintrag in der Zeit hat, bekommt keine). Danach ändert das Speichern sie nicht mehr – dort bitte von Hand anpassen.',
+    /** Asked before saving: the Fortbildung goes into an already released month. */
+    releasedConfirm: (months: string[], entries: number) => `${months.length === 1 ? `Im freigegebenen Monat ${months[0]}` : `In den freigegebenen Monaten ${months.slice(0, -1).join(', ')} und ${months.at(-1)}`} ${entries === 1 ? 'wird 1 Eintrag' : `werden ${entries} Einträge`} geändert – ${months.length === 1 ? 'der Monat muss' : 'die Monate müssen'} danach erneut freigegeben werden.`,
     offHint: 'Beim Speichern werden die Fortbildungen aus diesem Termin ab heute aus dem Dienstplan entfernt. Tage vor heute und von Hand eingetragene bleiben.',
     lockedHint: 'Diese Fortbildung steht im Dienstplan. Ändern oder löschen kann den Termin nur, wer auch den Dienstplan bearbeiten darf.',
     deleteConfirm: 'Diesen Pflichttermin löschen? Die Fortbildungen aus diesem Termin werden ab heute aus dem Dienstplan entfernt; Tage vor heute und von Hand eingetragene bleiben. Bestätigte Teilnahmen bleiben bei den Personen eingetragen.',
@@ -451,6 +455,8 @@ export const de = {
     attendanceInfo: 'Fortbildung im Dienstplan: Wer keinen Haken hat, verliert sie dort – auch an vergangenen Tagen. Neu eingetragen wird keine.',
     attendanceRemoves: (people: number) => `Bei ${people === 1 ? '1 Person' : `${people} Personen`} wird die Fortbildung im Dienstplan entfernt – das ändert ihr Stundenkonto.`,
     attendanceReleased: (months: string) => `Das betrifft den schon freigegebenen Dienstplan ${months}: Er wird als „geändert“ markiert.`,
+    // Beside a name: the Fortbildung from it was removed in the plan by hand, so the person starts unticked.
+    attendanceRemovedByHand: 'im Dienstplan von Hand entfernt',
     attendanceNoPlanRight: 'Das darf nur, wer auch den Dienstplan bearbeiten darf. Bitte die Haken lassen oder jemanden mit diesem Recht bestätigen lassen.',
     attendanceSaved: (removed: number) => `Teilnahme gespeichert · Fortbildung an ${removed === 1 ? '1 Tag' : `${removed} Tagen`} aus dem Dienstplan entfernt`,
     resultTitle: 'Fortbildung im Dienstplan',
@@ -4139,6 +4145,7 @@ export const de = {
     event_training_break: 'Die Pause der Fortbildung braucht Beginn und Ende und muss innerhalb der Uhrzeit des Termins liegen.',
     event_training_break_short: 'Die Pause ist kürzer als gesetzlich vorgeschrieben: über 6 Stunden mindestens 30 Minuten, über 9 Stunden mindestens 45 Minuten (Arbeitszeitgesetz § 4).',
     event_training_plan_right: 'Bei Personen ohne Haken würde die Fortbildung aus dem Dienstplan entfernt. Das darf nur, wer auch den Dienstplan bearbeiten darf.',
+    event_training_released: 'Der Termin würde Fortbildungen in einen schon freigegebenen Dienstplan eintragen. Bitte noch einmal speichern und das bestätigen.',
     full_credit_not_allowed: '„Volle Dauer anrechnen“ geht nur bei einer Fortbildung mit Uhrzeit.',
     hours_not_found: 'Dieser Eintrag existiert nicht mehr.',
     adjustment_not_found: 'Dieser Ausgleich existiert nicht mehr.',

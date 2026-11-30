@@ -168,7 +168,7 @@ function buildAdminData(
   // fehlt“ only for whoever can enter it (employees.personal).
   warnings.push(...youthPlanWarnings(db, staff, year, month, dayEntriesOf, showsBirthYearHint))
   // „Fortbildung nicht eingetragen“: a Pflichttermin's Fortbildung kept out of a day by an entry in its time (eventTraining.ts).
-  warnings.push(...trainingConflictWarnings(db, facilityId, monthStart, monthEnd))
+  warnings.push(...trainingConflictWarnings(db, facilityId, monthStart, monthEnd, today))
 
   const actuals: Record<string, ActualCellDto> = {}
   if (trackingFrom !== null) {
