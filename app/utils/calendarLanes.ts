@@ -61,7 +61,7 @@ export function calendarEventTitle(event: CalendarEventDto): string {
 }
 
 /**
- * The appointment on one of its days in the plan (Info 2, „Mein Dienstplan“): a one-day appointment „Elternabend
+ * The appointment on one of its days in the plan (Info 1, „Mein Dienstplan“): a one-day appointment „Elternabend
  * 19:00–21:00“; a longer one with its days „Fortbildungstage 10.–12.3.“, on the first day with „ab 9:00“, on the last
  * with „bis 16:00“ when those times are entered.
  */

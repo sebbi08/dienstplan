@@ -49,11 +49,38 @@ describe('„Info-Spalten ausblenden“', () => {
     expect(() => writeInfoHidden(false)).not.toThrow()
   })
 
-  it('leaves a marker with what the hidden columns hold: Info texts, appointments, automatic events', () => {
+  it('leaves a marker with what the hidden columns hold, in their order: Info 1, appointments, automatic events, Info 2', () => {
     const event: CalendarEventDto = { id: 1, date: '2026-11-05', endDate: null, start: 1140, end: 1260, title: 'Elternabend', visibility: 'all', groupIds: [], employeeIds: [] }
     expect(dayInfoLines({ date: '2026-11-05', info1: 'Ausflug', info2: '', events: [event], autoEvents: ['Geburtstag Anna'] }))
       .toEqual(['Info 1: Ausflug', 'Elternabend 19:00–21:00', 'Geburtstag Anna'])
+    expect(dayInfoLines({ date: '2026-11-05', info1: 'Ausflug', info2: 'Küche zu', events: [event], autoEvents: ['Geburtstag Anna'] }))
+      .toEqual(['Info 1: Ausflug', 'Elternabend 19:00–21:00', 'Geburtstag Anna', 'Info 2: Küche zu'])
     expect(dayInfoLines({ date: '2026-11-06', info1: '', info2: '', events: [], autoEvents: [] })).toEqual([])
+  })
+})
+
+describe('appointments and automatic events in Info 1 (decided 30.11.2026)', () => {
+  it('stand in the plan\'s Info 1 column, under its own text; Info 2 holds only its own text', () => {
+    const grid = source('components/plan/PlanGrid.vue')
+    expect(grid).toMatch(/<PlanDayEvents\s+v-if="note\.field === 'info1'"/)
+    expect(grid).toContain('<PlanAutoEvents v-if="note.field === \'info1\'"')
+    expect(grid).not.toMatch(/note\.field === 'info2'/)
+    // Own text first, then the appointments, then the automatic events.
+    expect(grid).toMatch(/<PlanInfoText[\s\S]*<PlanDayEvents[\s\S]*<PlanAutoEvents/)
+  })
+
+  it('stand under Info 1 in „Mein Dienstplan“ too: phone card and table column', () => {
+    const myPlan = source('pages/my/plan/[year]/[month].vue')
+    // Phone card: Info 1, the appointments, the automatic events, then Info 2.
+    expect(myPlan).toMatch(/\{\{ day\.info1 \}\}<\/div>\s*<PlanDayEvents[^>]*\/>\s*<PlanAutoEvents[^>]*\/>\s*<div v-if="day\.info2"/)
+    // Table: the Info 1 cell holds them, the Info 2 cell only its text.
+    expect(myPlan).toMatch(/\{\{ day\.info1 \}\}\s*<PlanDayEvents[^>]*\/>\s*<PlanAutoEvents[^>]*\/>\s*<\/td>/)
+    expect(myPlan).toContain('<td class="min-w-40 px-3 py-1.5 text-xs break-words">{{ day.info2 }}</td>')
+  })
+
+  it('come in the same order in the day overview when the Info columns are hidden', () => {
+    const overview = source('components/plan/PlanDayOverviewPanel.vue')
+    expect(overview).toMatch(/day\?\.info1[\s\S]*<PlanDayEvents[\s\S]*<PlanAutoEvents[\s\S]*day\.info2/)
   })
 })
 

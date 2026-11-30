@@ -5,7 +5,7 @@ import { de } from '~/locales/de'
 import { calendarEventTitle, eventDayText } from '~/utils/calendarLanes'
 
 /**
- * A day's appointments in the plan (Info 2, „Mein Dienstplan“): yellow like in the year calendar, the whole text
+ * A day's appointments in the plan (Info 1, „Mein Dienstplan“): yellow like in the year calendar, the whole text
  * wrapped. With `editable` (whoever manages the calendar) a click opens the appointment to change it.
  */
 defineProps<{ events: CalendarEventDto[]; date: IsoDate; editable?: boolean }>()

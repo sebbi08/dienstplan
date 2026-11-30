@@ -2,7 +2,7 @@ import { daysBetween, parseIsoDate } from './dates'
 import type { IsoDate } from './types'
 
 /**
- * The facility's own appointments (Jahreskalender → „Termine“, Dienstplan → Info 2): one appointment shows in both
+ * The facility's own appointments (Jahreskalender → „Termine“, Dienstplan → Info 1): one appointment shows in both
  * places, on every day from `date` to `endDate` (null = one day).
  *
  * „Wer sieht den Termin?“ (required): `all` – every employee of the facility, the tablet and the printouts; `groups` –

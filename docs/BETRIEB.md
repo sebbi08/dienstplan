@@ -1996,8 +1996,9 @@ erinnert (bei Kindern ebenso).
 
 Ein Termin (Elternabend, Teamtag, Fortbildungstage …) steht **an einer Stelle eingetragen und an beiden zu sehen**: im
 **Jahreskalender** (Zeile „Termine“ und Terminliste) und im **Dienstplan** an seinem Tag bzw. seinen Tagen (Spalte
-„Info 2“, unter dem eigenen Text, gelb mit Kalender-Symbol, z. B. „Elternabend 19:00–21:00“), ebenso in „Mein
-Dienstplan“, „Mein Kalender“, am Tablet und in den Ausdrucken von Dienstplan und Jahreskalender.
+„Info 1“, unter dem eigenen Text von Info 1 und vor den automatischen Ereignissen, gelb mit Kalender-Symbol, z. B.
+„Elternabend 19:00–21:00“), ebenso in „Mein Dienstplan“, „Mein Kalender“, am Tablet und in den Ausdrucken von
+Dienstplan und Jahreskalender. Die Spalte „Info 2“ enthält nur ihren eigenen Text (so entschieden am 30.11.2026).
 
 - **Eintragen und ändern** (wer den Kalender bearbeiten darf, also Leitung und Träger und wem das Recht „Termine und
   Schließzeiten bearbeiten“ gegeben wurde): im Jahreskalender auf die Tageszahl in der Kopfzeile klicken, im Dienstplan
@@ -2114,19 +2115,20 @@ mit dem Hinweis **„Nicht gespeichert“** – ins Feld klicken und Enter versu
 „Dienstplan“ am Tablet) gilt dasselbe: zwei Zeilen, ein Klick oder Antippen zeigt den ganzen Text, ein zweiter Klick
 macht ihn wieder kurz. **Ganz** stehen die Texte weiter im **Ausdruck** und im PDF und in **„Mein Dienstplan“** (dort
 steht nur ein Tag pro Zeile, die Zeilen werden nicht zu hoch). Die Termine und automatischen Ereignisse unter dem Text
-bleiben immer ganz sichtbar.
+von Info 1 bleiben immer ganz sichtbar; nur der eigene Text wird gekürzt.
 
 **„Info-Spalten ausblenden“** (Knopf oben rechts beim Dienstplan, auf schmaleren Bildschirmen nur das Symbol) blendet
 beide Info-Spalten aus und gibt den Diensten den Platz; die Wahl merkt sich das Gerät (der Browser), bis sie wieder
 zurückgestellt wird. Tage mit Info-Text, Termin oder automatischem Ereignis haben dann ein kleines **Sprechblasen-Symbol
-am Datum** (beim Zeigen mit der Maus steht der Inhalt als Tooltip da). Ein Klick darauf (wie auf das Datum) öffnet die
-**Tagesübersicht** des Tages; sie zeigt dann auch die Info-Texte und automatischen Ereignisse, und die Termine öffnen
-sich dort mit einem Klick (wer den Kalender bearbeiten darf). Im Ausdruck stehen die Info-Spalten immer.
+am Datum** (beim Zeigen mit der Maus steht der Inhalt als Tooltip da, in der Reihenfolge der Spalten: Info 1, Termine,
+automatische Ereignisse, Info 2). Ein Klick darauf (wie auf das Datum) öffnet die **Tagesübersicht** des Tages; sie
+zeigt dann auch die Info-Texte und automatischen Ereignisse in derselben Reihenfolge, und die Termine öffnen sich dort
+mit einem Klick (wer den Kalender bearbeiten darf). Im Ausdruck stehen die Info-Spalten immer.
 
 ### Automatische Ereignisse
 
-Der Dienstplan (Spalte „Info 2“, unter dem eigenen Text; in „Mein Dienstplan“ auf dem Handy unter dem Datum, weil
-die Info-Spalten dort rechts außerhalb des Bildschirms liegen) und der Jahreskalender (Zeile „Termine“, nach den eigenen
+Der Dienstplan (Spalte „Info 1“, unter dem eigenen Text und den Terminen; in „Mein Dienstplan“ auf dem Handy in der
+Karte des Tages unter Info 1 und den Terminen, vor Info 2) und der Jahreskalender (Zeile „Termine“, nach den eigenen
 Terminen) zeigen von selbst, was an einem Tag in der Einrichtung los ist:
 
 | Ereignis | Text | Wann |
@@ -2140,8 +2142,9 @@ Terminen) zeigen von selbst, was an einem Tag in der Einrichtung los ist:
   Gruppe ohne Klammer). Notizen der Elterngespräche erscheinen nie.
 - **Zusammengefasst**: mehrere gleiche Ereignisse am Tag und in derselben Gruppe stehen in einer Zeile,
   z. B. „2× Kindergeburtstag (Bären)“; Elterngespräche je Uhrzeit („2× Elterngespräch 14:00 (Bären)“).
-- **Reihenfolge**: zuerst eure eigenen Info-Texte bzw. Termine, dann Eingewöhnung, Elterngespräche (nach Uhrzeit),
-  Kindergeburtstage, Geburtstage der Mitarbeiter (nach Name).
+- **Reihenfolge**: im Dienstplan zuerst der eigene Text von Info 1, dann die Termine, im Jahreskalender zuerst die
+  eigenen Termine; danach Eingewöhnung, Elterngespräche (nach Uhrzeit), Kindergeburtstage, Geburtstage der
+  Mitarbeiter (nach Name). Info 2 steht für sich daneben und enthält nur ihren eigenen Text.
 - **Überall sichtbar**, wo Dienstplan und Jahreskalender zu sehen sind: bei Leitung und Träger, am Tablet und bei
   den Mitarbeitern auf dem Handy („Mein Dienstplan“, „Mein Kalender“) – auch die **Geburtstage der Kollegen mit
   Namen** (so mit dem Träger entschieden am 20.10.2026). Im Kasten „Erinnerungen“ (Abschnitt 16) bleibt es wie bisher.
@@ -3372,8 +3375,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - **Zeiterfassung:** oben in der Karte Datum, geplanter Dienst und rechts die Abweichung (orange bei größerer Abweichung).
   Darunter die gestempelten Zeiten zum Antippen und Ändern (zu spät rot, früher gegangen blau), „Zeitraum hinzufügen“ und
   der Mülleimer, dann Hinweise, Krankmeldung und Protokoll, ganz unten **Abwesenheit** und das Feld **Begründung**.
-- **Mein Dienstplan:** Datum (mit Feiertag/Schließtag), die Dienste, die gestempelten Zeiten mit „Erfasst“, Info 1/Info 2
-  und die Ereignisse; geänderte Tage behalten den orangen Rand.
+- **Mein Dienstplan:** Datum (mit Feiertag/Schließtag), die Dienste, die gestempelten Zeiten mit „Erfasst“, Info 1
+  mit den Terminen und Ereignissen darunter, dann Info 2; geänderte Tage behalten den orangen Rand.
 - **Freie Tage** (Wochenende, Urlaub, Tage ohne Dienst) ohne Stempelzeit, Hinweis oder Begründung sind nur eine schmale
   graue Zeile. In der Zeiterfassung kann man dort mit „+“ trotzdem eine Zeit eintragen und über den Pfeil eine Abwesenheit
   setzen.
@@ -4220,7 +4223,8 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
   ein Klick auf ein anderes Datum zeigt diesen Tag. **Esc** oder das Kreuz schließt sie (Esc in einem Info-Feld des
   Plans gehört dem Feld), danach steht der Fokus wieder auf dem Datum. Der Plan bleibt dabei bedienbar; auf einem
   Laptop-Bildschirm nimmt die Übersicht höchstens etwa 40 % der Breite ein (ihre Zeitleiste lässt sich seitlich
-  schieben, wenn sie mehr braucht). Bei ausgeblendeten Info-Spalten zeigt sie auch die Info-Texte des Tages.
+  schieben, wenn sie mehr braucht). Bei ausgeblendeten Info-Spalten zeigt sie auch die Info-Texte und Ereignisse des
+  Tages.
 - **Info-Spalten** zwei Zeilen hoch, ganz auf Klick, oder ganz ausgeblendet: siehe Abschnitt 17, „Info-Spalten“.
 
 Am Bearbeiten selbst (Auswählen, Eintragen, Warnungen, Freigeben) und an den Rechten ändert sich nichts.
@@ -4232,7 +4236,8 @@ um. Ist der Plan breiter als die Seite, wird er auf Seitenbreite **verkleinert**
 mit vielen Personen mehr, wird er **in Teile geteilt**: jeder Teil beginnt auf einer neuen Seite mit Monat, „Teil 1 von
 2“ bzw. „Teil 2 von 2“ und denselben Hinweisen wie oben auf der ersten Seite (Freigabe, „Entwurf – … noch nicht
 freigegeben“, „enthält interne Termine“) – wer nur die Seiten eines Teils aushängt, sieht das also auch. Die
-Datumsspalte und die Namenszeile stehen in jedem Teil, die Info-Spalten (mit den Terminen) im letzten. Alle Teile haben
+Datumsspalte und die Namenszeile stehen in jedem Teil, die Info-Spalten (Info 1 mit den Terminen und Ereignissen) im
+letzten. Alle Teile haben
 dieselbe Größe. Ein Plan mit 25 Personen passt so in zwei Teile. Mit **„Interne Termine mitdrucken“** heißt die PDF-Datei am Ende
 „-intern“ (z. B. „Dienstplan-2026-12-intern.pdf“), ebenso beim Jahreskalender („Jahreskalender-2027-intern.pdf“), damit
 man sie nicht mit dem Aushang verwechselt.

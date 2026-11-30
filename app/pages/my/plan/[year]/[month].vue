@@ -106,10 +106,11 @@ function rowClass(day: MyPlanDayDto): string {
             </span>
             <span class="font-semibold">{{ de.time.recorded }}: {{ formatDuration(recordedOf(day.date)!.recordedMinutes) }}</span>
           </div>
+          <!-- In the plan's order: Info 1 with the appointments and automatic events under it, then Info 2. -->
           <div v-if="day.info1" class="text-xs break-words">{{ day.info1 }}</div>
-          <div v-if="day.info2" class="text-xs break-words">{{ day.info2 }}</div>
           <PlanDayEvents :events="day.events" :date="day.date" />
           <PlanAutoEvents :events="day.autoEvents" />
+          <div v-if="day.info2" class="text-xs break-words">{{ day.info2 }}</div>
         </div>
       </template>
     </div>
@@ -149,12 +150,13 @@ function rowClass(day: MyPlanDayDto): string {
               {{ de.time.recorded }}: {{ formatDuration(recordedOf(day.date)!.recordedMinutes) }}
             </div>
           </td>
-          <td class="min-w-40 px-3 py-1.5 text-xs break-words">{{ day.info1 }}</td>
+          <!-- Like the plan: the appointments and automatic events under Info 1's own text; Info 2 only its own text. -->
           <td class="min-w-40 px-3 py-1.5 text-xs break-words">
-            {{ day.info2 }}
-            <PlanDayEvents :events="day.events" :date="day.date" :class="day.info2 ? 'mt-0.5' : ''" />
-            <PlanAutoEvents :events="day.autoEvents" :class="day.info2 || day.events.length ? 'mt-0.5' : ''" />
+            {{ day.info1 }}
+            <PlanDayEvents :events="day.events" :date="day.date" :class="day.info1 ? 'mt-0.5' : ''" />
+            <PlanAutoEvents :events="day.autoEvents" :class="day.info1 || day.events.length ? 'mt-0.5' : ''" />
           </td>
+          <td class="min-w-40 px-3 py-1.5 text-xs break-words">{{ day.info2 }}</td>
         </tr>
       </tbody>
     </table>

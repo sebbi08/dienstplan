@@ -29,7 +29,7 @@ const props = defineProps<{
   groupFilter?: number | null
   /** The recorded times as plain text, not as links to the time records (the plan editor at the tablet, which has none). */
   plainActuals?: boolean
-  /** The appointments in Info 2 open on click (whoever manages the calendar; never in print). */
+  /** The appointments in Info 1 open on click (whoever manages the calendar; never in print). */
   eventsEditable?: boolean
   /**
    * „Info-Spalten ausblenden“: no Info columns; a day with Info texts or appointments gets a small marker at its date that
@@ -59,7 +59,7 @@ const emit = defineEmits<{
   warningsChanged: []
   /** Double click, long press, Enter or F2 on an editable cell: the quick time entry opens at `cell`. */
   quickEntry: [employeeId: number, date: string, cell: HTMLElement, afterDoubleClick: boolean]
-  /** An appointment in Info 2 was clicked (eventsEditable). */
+  /** An appointment in Info 1 was clicked (eventsEditable). */
   eventClick: [event: CalendarEventDto]
 }>()
 
@@ -571,12 +571,13 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                   :save="(text: string) => saveNote!(row.day.date, note.field, text)"
                 />
                 <PlanInfoText v-else-if="note.value" :text="note.value" />
-                <!-- After the own Info texts, outside the field: the day's appointments, then its automatic events (read-only). -->
+                <!-- Info 1 only, after its own text and outside the field: the day's appointments, then its automatic events
+                     (read-only). Info 2 holds only its own text. -->
                 <PlanDayEvents
-                  v-if="note.field === 'info2'" :events="row.day.events" :date="row.day.date" :editable="eventsEditable && !print"
+                  v-if="note.field === 'info1'" :events="row.day.events" :date="row.day.date" :editable="eventsEditable && !print"
                   class="mt-0.5 px-1" @event-click="emit('eventClick', $event)"
                 />
-                <PlanAutoEvents v-if="note.field === 'info2'" :events="row.day.autoEvents" class="mt-0.5 px-1" />
+                <PlanAutoEvents v-if="note.field === 'info1'" :events="row.day.autoEvents" class="mt-0.5 px-1" />
               </div>
             </td>
             <td v-if="plan.admin" class="border border-gray-200 px-1 py-1 text-center align-top print:hidden">

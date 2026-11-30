@@ -15,7 +15,8 @@ import { parentalLeaveCells } from '~/utils/parentalLeave'
  * Springer and the helpers), plus anyone whose duty of this day counts for that group. `canEditEvents` (whoever manages
  * the calendar): the day's appointments open on click, and „Termin eintragen“ adds one for the day. `embedded`: inside
  * the plan's side panel, which has the title and the close button. `withInfo`: the plan's Info columns are hidden, so the
- * day's Info texts and automatic events stand here too (above its appointments).
+ * day's Info texts and automatic events stand here too, in the columns' order: Info 1, the appointments, the automatic
+ * events, Info 2 (without `withInfo` only the appointments).
  */
 const props = defineProps<{
   plan: MonthPlanDto; date: string; groupId?: number | null; canEditEvents?: boolean; embedded?: boolean; withInfo?: boolean
@@ -69,19 +70,21 @@ const gridStyle = computed(() => ({
         @click="emit('close')"
       />
     </div>
-    <template v-if="withInfo && day">
-      <dl v-if="day.info1 || day.info2" class="mb-2 space-y-1 text-sm">
-        <div v-for="field in (['info1', 'info2'] as const)" v-show="day[field]" :key="field" class="break-words">
-          <dt class="inline font-medium">{{ de.plan[field] }}:</dt>
-          <dd class="ml-1 inline">{{ day[field] }}</dd>
-        </div>
-      </dl>
-      <PlanAutoEvents :events="day.autoEvents" class="mb-2" />
-    </template>
+    <dl v-if="withInfo && day?.info1" class="mb-2 text-sm break-words">
+      <dt class="inline font-medium">{{ de.plan.info1 }}:</dt>
+      <dd class="ml-1 inline">{{ day.info1 }}</dd>
+    </dl>
     <PlanDayEvents
       v-if="day?.events.length" :events="day.events" :date="date" :editable="canEditEvents" class="mb-2"
       @event-click="emit('eventClick', $event)"
     />
+    <template v-if="withInfo && day">
+      <PlanAutoEvents :events="day.autoEvents" class="mb-2" />
+      <dl v-if="day.info2" class="mb-2 text-sm break-words">
+        <dt class="inline font-medium">{{ de.plan.info2 }}:</dt>
+        <dd class="ml-1 inline">{{ day.info2 }}</dd>
+      </dl>
+    </template>
     <div class="overflow-x-auto">
       <div class="grid gap-px text-xs" :style="gridStyle">
         <div />

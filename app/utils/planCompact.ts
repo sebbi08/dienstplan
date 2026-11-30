@@ -58,13 +58,16 @@ export function noticesSummary(input: {
   return parts
 }
 
-/** Info texts, appointments or automatic events on the day: with the Info columns hidden its date gets a small marker. */
+/**
+ * Info texts, appointments or automatic events on the day: with the Info columns hidden its date gets a small marker.
+ * In the columns' order: Info 1 with the appointments and then the automatic events under its text, then Info 2.
+ */
 export function dayInfoLines(day: Pick<DayRowDto, 'date' | 'info1' | 'info2' | 'events' | 'autoEvents'>): string[] {
   return [
     day.info1 ? `${de.plan.info1}: ${day.info1}` : '',
-    day.info2 ? `${de.plan.info2}: ${day.info2}` : '',
     ...day.events.map(event => eventDayText(event, day.date)),
     ...day.autoEvents,
+    day.info2 ? `${de.plan.info2}: ${day.info2}` : '',
   ].filter(Boolean)
 }
 
