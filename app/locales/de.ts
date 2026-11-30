@@ -893,7 +893,7 @@ export const de = {
     } satisfies Record<ClosureOnlyContract, string>,
     contractDays: 'Tage pro Jahr',
     contractHint: 'Bis zu diesem Anspruch kommen Tage außerhalb der Schließzeiten dazu (mindestens der gesetzliche Mindesturlaub). „Nach TVöD“ folgt dem Schalter „Wir arbeiten nach TVöD SuE“ der Einrichtung. Der eigene Wert gilt für ein ganzes Jahr, bei Eintritt oder Austritt anteilig.',
-    contractSave: 'Anspruch speichern',
+    contractSave: 'Vertraglichen Anspruch speichern',
     /** Next to the account's entitlement: how it is made up. */
     breakdown: (closureDays: number, shortfall: number) => (shortfall > 0
       ? `(${days(closureDays)} Schließzeit + ${days(shortfall)} außerhalb)`

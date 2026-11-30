@@ -877,8 +877,8 @@ async function onTabKey(event: KeyboardEvent) {
         <!-- „Vertraglicher Urlaubsanspruch“: what the closures are topped up to (only once the setting has a year). -->
         <div v-if="employee.closureOnlyFromYear !== null" class="space-y-1 pt-2">
           <form class="flex flex-wrap items-end gap-2" @submit.prevent="saveClosureOnlyContract">
-            <UFormField :label="de.closureOnlyLeave.contractLabel">
-              <USelect v-model="closureOnlyContract.contract" :items="closureOnlyContractItems" :disabled="!canEditEntitlement" class="w-full sm:w-80" />
+            <UFormField :label="de.closureOnlyLeave.contractLabel" class="w-full min-w-0 sm:w-80">
+              <USelect v-model="closureOnlyContract.contract" :items="closureOnlyContractItems" :disabled="!canEditEntitlement" class="w-full" />
             </UFormField>
             <UFormField v-if="closureOnlyContract.contract === 'own'" :label="de.closureOnlyLeave.contractDays">
               <UInput v-model.number="closureOnlyContract.days" type="number" min="0" max="60" step="0.5" required :disabled="!canEditEntitlement" class="w-24" />
