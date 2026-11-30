@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ClosureOnlyContract } from '#shared/domain/closureOnlyLeave'
 import type { ClosurePreviewYearDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { shortfallSentence } from '~/utils/closureOnlyLeave'
@@ -15,7 +16,7 @@ const props = defineProps<{
   employeeId?: number
   input?: {
     weeklyMinutes?: number; workdays: number; validFrom: string; vacationDays: number | null; carriedOverDays: number | null
-    closureOnlyLeave?: boolean
+    closureOnlyLeave?: boolean; closureOnlyContract?: ClosureOnlyContract; closureOnlyContractDays?: number | null
   } | null
   stamp?: unknown
 }>()

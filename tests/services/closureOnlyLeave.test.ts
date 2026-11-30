@@ -289,6 +289,28 @@ describe('„Urlaub nur an Schließtagen“', () => {
       expect(db.select().from(leaveEntitlements).where(eq(leaveEntitlements.employeeId, anna)).all()).toEqual([])
     })
 
+    it('takes the „Vertraglicher Urlaubsanspruch“ when creating, „nach TVöD“ by default, and shows it in the preview', () => {
+      db.update(facilities).set({ tvoedSue: true }).where(eq(facilities.id, 1)).run()
+      createClosure(db, leitung, 1, summer)
+      const base = { shortName: '', weeklyMinutes: 2340, validFrom: '2026-01-01', closureOnlyLeave: true }
+      const anna = createEmployee(db, leitung, 1, { ...base, name: 'Anna', closureOnlyContract: 'own', closureOnlyContractDays: 26 })
+      expect(getEmployee(db, 1, anna, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'own', closureOnlyContractDays: 26 })
+      expect(accountOf(anna).closureOnly).toMatchObject({ contractDays: 26, contractSource: 'own', shortfall: 11 })
+      const berta = createEmployee(db, leitung, 1, { ...base, name: 'Berta' })
+      expect(getEmployee(db, 1, berta, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'tvoed', closureOnlyContractDays: null })
+      const clara = createEmployee(db, leitung, 1, { ...base, name: 'Clara', closureOnlyContract: 'statutory', closureOnlyContractDays: 30 })
+      expect(getEmployee(db, 1, clara, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'statutory', closureOnlyContractDays: null })
+      // Without „Urlaub nur an Schließtagen“ the choice is not stored.
+      const dora = createEmployee(db, leitung, 1, { ...base, name: 'Dora', closureOnlyLeave: false, closureOnlyContract: 'statutory' })
+      expect(getEmployee(db, 1, dora, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'tvoed' })
+      expect(errorCode(() => createEmployee(db, leitung, 1, { ...base, name: 'Emil', closureOnlyContract: 'own', closureOnlyContractDays: 70 })))
+        .toBe('closure_only_contract_days')
+      const preview = (more: object) => previewClosuresForNew(db, 1, { validFrom: '2026-01-01', workdays: 31, closureOnlyLeave: true, ...more })[0]!.closureOnly
+      expect(preview({})).toMatchObject({ contractDays: 30, contractSource: 'tvoed', shortfall: 15 })
+      expect(preview({ closureOnlyContract: 'own', closureOnlyContractDays: 26 })).toMatchObject({ contractDays: 26, contractSource: 'own', shortfall: 11 })
+      expect(preview({ closureOnlyContract: 'statutory' })).toMatchObject({ contractDays: null, shortfall: 5 })
+    })
+
     it('shows the counted entitlement in the create form\'s preview', () => {
       createClosure(db, leitung, 1, summer)
       const [first, second] = previewClosuresForNew(db, 1, { validFrom: '2026-01-01', workdays: 31, closureOnlyLeave: true, vacationDays: 30 })
@@ -525,6 +547,28 @@ describe('„Urlaub nur an Schließtagen“', () => {
       expect(accountOf(anna).closureOnly?.contractSource).toBe('tvoed')
     })
 
+    it('cuts the TVöD entitlement by full calendar months of unpaid leave (§ 26 Abs. 2 c), the minimum and the own value by the day share', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      // „Sonstiges“ from 15 January to 14 April: February and March are full calendar months – 30 × 10 / 12 = 25.
+      db.insert(longAbsences).values({
+        employeeId: anna, reason: 'other', start: '2026-01-15', end: '2026-04-14', createdAt: 'now', updatedAt: 'now',
+      }).run()
+      const counted2026 = accountOf(anna).closureOnly!
+      expect(counted2026).toMatchObject({ contractDays: 25, contractSource: 'tvoed' })
+      // The statutory minimum stays by the day share of the unpaid time (about 3 of 12 months: 20 × 0,75 ≈ 15).
+      expect(counted2026.statutoryMinimum).toBeLessThan(16)
+      expect(counted2026.statutoryMinimum).toBeGreaterThan(14)
+      // The own value keeps the day share as well: 24 × (1 − 3,02 / 12) = 17,97 → 18 (§ 5 Abs. 2 BUrlG rounding).
+      setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'own', closureOnlyContractDays: 24 }, leitung)
+      expect(accountOf(anna).closureOnly!.contractDays).toBe(18)
+      // A month only partly unpaid cuts nothing from the TVöD entitlement: 1 to 20 March.
+      const berta = closureOnlyPerson(db, leitung, { name: 'Berta' })
+      db.insert(longAbsences).values({
+        employeeId: berta, reason: 'other', start: '2026-03-01', end: '2026-03-20', createdAt: 'now', updatedAt: 'now',
+      }).run()
+      expect(accountOf(berta).closureOnly).toMatchObject({ contractDays: 30, contractSource: 'tvoed' })
+    })
+
     it('needs a valid own value and the same right as the entitlement', () => {
       const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
       for (const days of [null, -1, 60.5, 20.3, Number.NaN]) {
@@ -651,6 +695,40 @@ describe('„Urlaub nur an Schließtagen“', () => {
       expect(accountOf(clara).closureOnly).toEqual(counted(26, 20, 0))
       expect(accountOf(clara).account).toMatchObject({ entitlement: 26, available: 16 })
       expect(accountOf(clara, 2027).account.carriedOver).toBe(16)
+    })
+
+    it('lets the leave of the next year use the carried-over days first – closure leave too, as for everyone', () => {
+      const berta = addEmployee(db, 'Berta')
+      const bertaUser = addUser(db, 'berta', 'observer', berta)
+      setEntitlement(db, 1, berta, 2026, { days: 20, carriedOverDays: 0 }, leitung)
+      createClosure(db, leitung, 1, summer)
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      const annaUser = addUser(db, 'anna', 'observer', anna)
+      // Both have 5 days of 2026 left (Berta took the summer closure as well).
+      expect(accountOf(anna).account.available).toBe(5)
+      expect(accountOf(berta).account.available).toBe(5)
+      // A closure in January 2027 (4 days, 6 January is a public holiday) is the older leave's first: 1 day is left to lapse.
+      createClosure(db, leitung, 1, { startDate: '2027-01-04', endDate: '2027-01-08', label: 'Neujahr', mode: 'vacation' })
+      expect(getMyLeaveForfeitNotice(db, annaUser, '2027-01-15')).toMatchObject({ year: 2026, days: 1 })
+      expect(getMyLeaveForfeitNotice(db, bertaUser, '2027-01-15')).toMatchObject({ year: 2026, days: 1 })
+      // The account itself is not changed by the order: 2027 counts its own entitlement (4 closure days + 16 up to the
+      // minimum) and the 5 carried over, minus the 4 planned.
+      expect(accountOf(anna, 2027).account).toMatchObject({ carriedOver: 5, entitlement: 20, planned: 4, available: 21 })
+    })
+
+    it('carries nothing across a year without employment (a person starting later inherits no old rest)', () => {
+      // Entitlement recorded for 2025 (30 days, nothing taken), but employed only from 2027 on with the setting.
+      const emil = addEmployee(db, 'Emil', { validFrom: '2027-01-01' })
+      setEntitlement(db, 1, emil, 2025, { days: 30, carriedOverDays: 0 }, leitung)
+      setClosureOnlyLeave(db, 1, emil, true, 2026, leitung)
+      createClosure(db, leitung, 1, summer2027)
+      // 2025 and 2026 have no employment: nothing reaches 2027 (it was 30 before); the recorded 30 days stay the contract.
+      expect(accountOf(emil, 2027).account).toMatchObject({ carriedOver: 0, entitlement: 30 })
+      // The same for a recorded year without the setting.
+      const fritz = addEmployee(db, 'Fritz', { validFrom: '2027-01-01' })
+      setEntitlement(db, 1, fritz, 2026, { days: 30, carriedOverDays: 4 }, leitung)
+      setEntitlement(db, 1, fritz, 2027, { days: 30, carriedOverDays: 0 }, leitung)
+      expect(accountOf(fritz, 2027).account).toMatchObject({ carriedOver: 0, entitlement: 30 })
     })
 
     it('keeps the Elternzeit protection of the remaining leave as for everyone', () => {

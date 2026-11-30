@@ -1,4 +1,4 @@
-import { dateRange } from './dates'
+import { dateRange, monthDates } from './dates'
 import { fullEmploymentMonths, roundPart, type YearLeaveBasis } from './statutoryLeave'
 import { tvoedLeaveDaysPerYear } from './tvoed'
 import type { IsoDate } from './types'
@@ -158,13 +158,13 @@ function employedMonths(year: number, basis: YearLeaveBasis, employedUntil: IsoD
 /**
  * The TVöD entitlement of the year (§ 26 TVöD: 30, from 2027 on 31 days per 5-day week, converted to the working days of
  * the year – every weekly-hours entry by its months, leaveBasisOverYear –; 1/12 per full month when the employment starts
- * or ends during the year, Abs. 2 b; reduced by the share of unpaid leave, Abs. 2 c), rounded as the TVöD rounds (at
- * least half a day up, less dropped); 0 when not employed in the year.
+ * or ends during the year, Abs. 2 b; reduced by 1/12 per full calendar month of unpaid leave, Abs. 2 c – `unpaidMonths`,
+ * unpaidCalendarMonths), rounded as the TVöD rounds (at least half a day up, less dropped); 0 when not employed in the year.
  */
-export function tvoedLeaveInYear(year: number, basis: YearLeaveBasis, employedUntil: IsoDate | null): number {
-  const months = employedMonths(year, basis, employedUntil)
+export function tvoedLeaveInYear(year: number, basis: YearLeaveBasis, employedUntil: IsoDate | null, unpaidMonths = 0): number {
+  const months = Math.max(0, employedMonths(year, basis, employedUntil) - unpaidMonths)
   if (months === 0) return 0
-  const exact = Math.round(tvoedLeaveDaysPerYear(year) * basis.workdaysPerWeek / 5 * months / 12 * (1 - basis.unpaidShare) * 1e6) / 1e6
+  const exact = Math.round(tvoedLeaveDaysPerYear(year) * basis.workdaysPerWeek / 5 * months / 12 * 1e6) / 1e6
   const whole = Math.floor(exact)
   return exact - whole >= 0.5 ? whole + 1 : whole
 }
@@ -179,6 +179,27 @@ export function closureLeaveDates(
   const dates = vacationClosuresIn(closures, year)
     .flatMap(closure => dateRange(closure.startDate > `${year}-01-01` ? closure.startDate : `${year}-01-01`, closure.endDate < `${year}-12-31` ? closure.endDate : `${year}-12-31`))
   return [...new Set(dates)].filter(counts).sort()
+}
+
+/**
+ * The full calendar months of the year spent entirely in an unpaid long absence („Sonstiges“, reason 'other'; an open
+ * end runs on): TVöD § 26 Abs. 2 c cuts 1/12 of the leave for each of them. A month only partly unpaid cuts nothing, nor
+ * one outside the employment (`employedFrom`–`employedUntil`: those months count for nothing anyway, tvoedLeaveInYear).
+ */
+export function unpaidCalendarMonths(
+  periods: readonly { start: IsoDate; end: IsoDate | null; reason: string }[] | undefined, year: number,
+  employedFrom: IsoDate | null = null, employedUntil: IsoDate | null = null,
+): number {
+  const unpaid = (periods ?? []).filter(period => period.reason === 'other')
+  if (unpaid.length === 0) return 0
+  let months = 0
+  for (let month = 1; month <= 12; month++) {
+    const dates = monthDates(year, month)
+    if (employedFrom !== null && dates[0]! < employedFrom) continue
+    if (employedUntil !== null && dates.at(-1)! > employedUntil) continue
+    if (dates.every(date => unpaid.some(period => period.start <= date && (period.end === null || period.end >= date)))) months++
+  }
+  return months
 }
 
 /**

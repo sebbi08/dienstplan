@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max, min, ne } from 'drizzle-orm'
 import { isValidIsoDate, parseIsoDate, todayIso } from '../../shared/domain/dates'
 import {
-  closureOnlyIn, isValidContractDays, switchClosureOnly, type ClosureOnlyContractSetting, type ClosureOnlyYears,
+  closureOnlyIn, isValidContractDays, switchClosureOnly, type ClosureOnlyContract, type ClosureOnlyContractSetting,
+  type ClosureOnlyYears,
 } from '../../shared/domain/closureOnlyLeave'
 import { pinLockState } from '../../shared/domain/pin'
 import { isValidMonthDay } from '../../shared/domain/reminders'
@@ -59,6 +60,12 @@ export interface EmployeeInput {
    * (vacationDays/carriedOverDays ignored).
    */
   closureOnlyLeave?: boolean
+  /**
+   * Its „Vertraglicher Urlaubsanspruch“ (default 'tvoed'; only stored with closureOnlyLeave), with the own value for 'own'
+   * (400 closure_only_contract_days without a valid one, as setClosureOnlyContract).
+   */
+  closureOnlyContract?: ClosureOnlyContract
+  closureOnlyContractDays?: number | null
 }
 
 /** Reason of the balance booking created together with a new employee. */
@@ -249,12 +256,13 @@ export function createEmployee(db: Db, actor: SessionUser, facilityId: number, i
   assertGroup(db, facilityId, groupId)
   const birthday = input.birthday ?? null
   if (birthday !== null && !isValidMonthDay(birthday)) throw new ServiceError(400, 'employee_birthday_invalid')
+  const contract = input.closureOnlyLeave ? closureOnlyContractOf(input) : { closureOnlyContract: 'tvoed' as const, closureOnlyContractDays: null }
   return db.transaction((tx) => {
     const sortOrder = Math.max(0, ...tx.select({ sortOrder: employees.sortOrder }).from(employees)
       .where(eq(employees.facilityId, facilityId)).all().map(e => e.sortOrder)) + 1
     const employee = tx.insert(employees).values({
       facilityId, name, shortName: input.shortName.trim(), sortOrder, stampVia: input.stampVia ?? 'both', breakMode: input.breakMode ?? 'stamp',
-      groupId, birthday, closureOnlyFromYear: input.closureOnlyLeave ? parseIsoDate(input.validFrom).year : null,
+      groupId, birthday, closureOnlyFromYear: input.closureOnlyLeave ? parseIsoDate(input.validFrom).year : null, ...contract,
     }).returning().get()
     tx.insert(employeeHours).values({ employeeId: employee.id, weeklyMinutes: input.weeklyMinutes, validFrom: input.validFrom, workdays }).run()
     // „Urlaub nur an Schließtagen“ counts the entitlement from the closures: nothing to record.
@@ -581,13 +589,19 @@ export function setClosureOnlyContract(
 ): ClosureOnlyContractSetting {
   assertEmployee(db, facilityId, employeeId)
   assertNotOwnBalance(actor, employeeId)
-  const days = value.closureOnlyContract === 'own' ? value.closureOnlyContractDays : null
-  if (value.closureOnlyContract === 'own' && (days === null || !isValidContractDays(days))) {
-    throw new ServiceError(400, 'closure_only_contract_days')
-  }
-  const next: ClosureOnlyContractSetting = { closureOnlyContract: value.closureOnlyContract, closureOnlyContractDays: days }
+  const next = closureOnlyContractOf({ closureOnlyContract: value.closureOnlyContract, closureOnlyContractDays: value.closureOnlyContractDays })
   db.update(employees).set(next).where(eq(employees.id, employeeId)).run()
   return next
+}
+
+/** The checked setting: the own value only with 'own' (400 closure_only_contract_days without a valid one: 0–60, half days). */
+export function closureOnlyContractOf(value: { closureOnlyContract?: ClosureOnlyContract; closureOnlyContractDays?: number | null }): ClosureOnlyContractSetting {
+  const closureOnlyContract = value.closureOnlyContract ?? 'tvoed'
+  const days = closureOnlyContract === 'own' ? value.closureOnlyContractDays ?? null : null
+  if (closureOnlyContract === 'own' && (days === null || !isValidContractDays(days))) {
+    throw new ServiceError(400, 'closure_only_contract_days')
+  }
+  return { closureOnlyContract, closureOnlyContractDays: days }
 }
 
 /**

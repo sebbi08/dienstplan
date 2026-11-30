@@ -124,10 +124,16 @@ export const employeeCreateSchema = z.object({
   birthday: z.string().max(10).nullable().optional(),
   /** „Urlaub nur an Schließtagen“ from the year of validFrom on (left out = no). */
   closureOnlyLeave: z.boolean().optional(),
+  /** Its „Vertraglicher Urlaubsanspruch“ (left out = „nach TVöD“), with the own value for 'own' (checked by the service). */
+  closureOnlyContract: z.enum(CLOSURE_ONLY_CONTRACTS).optional(),
+  closureOnlyContractDays: z.number().nullable().optional(),
 })
 /** The closure leave preview of the create form: the fields of employeeCreateSchema it reads (weekly hours optional). */
 export const closurePreviewSchema = employeeCreateSchema
-  .pick({ validFrom: true, workdays: true, vacationDays: true, carriedOverDays: true, closureOnlyLeave: true })
+  .pick({
+    validFrom: true, workdays: true, vacationDays: true, carriedOverDays: true, closureOnlyLeave: true, closureOnlyContract: true,
+    closureOnlyContractDays: true,
+  })
   .extend({ weeklyMinutes: weeklyMinutes.optional() })
 /** groupId and birthday left out keep them; the birthday (MM-DD) is checked by the service (employee_birthday_invalid). */
 export const employeeUpdateSchema = z.object({

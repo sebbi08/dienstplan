@@ -1767,7 +1767,8 @@ Gelöscht werden sie mit den Urlaubsansprüchen (Löschfrist „Sonstige Überst
 
 Für Mitarbeitende, deren Urlaub in den Schließzeiten liegt, gibt es unter **„Zeiten & Urlaub“ → Urlaubsanspruch** die
 Einstellung **„Urlaub nur an Schließtagen“** (auch schon beim **Anlegen** unter „Urlaub und Stunden zum Start“; dann
-gilt sie ab dem Jahr von „gültig ab“, und Urlaubstage und Resturlaub werden dort nicht eingetragen). Ändern darf sie
+gilt sie ab dem Jahr von „gültig ab“, Urlaubstage und Resturlaub werden dort nicht eingetragen, und es erscheint die
+Auswahl „Vertraglicher Urlaubsanspruch“, voreingestellt „nach TVöD“, siehe unten). Ändern darf sie
 genau, wer den Urlaubsanspruch ändern darf (Recht „Mitarbeiter anlegen und pflegen“, nur in der eigenen Einrichtung; ein
 Mitarbeiter mit diesem Recht nicht für sich selbst).
 
@@ -1806,7 +1807,9 @@ In einem Jahr mit dieser Einstellung gilt:
     - **„nach TVöD (Einstellung der Einrichtung)“** (voreingestellt, auch für alle, die die Einstellung schon hatten):
       solange die Einrichtung „Wir arbeiten nach TVöD SuE“ eingeschaltet hat, der Anspruch laut TVöD (30 Tage, ab 2027
       31 Tage bei 5 Arbeitstagen, umgerechnet auf die Arbeitstage; bei Eintritt oder Austritt im Jahr 1/12 je vollem
-      Monat), sonst bzw. wenn höher der für die Person **eingetragene Urlaubsanspruch** (der vor dem Einschalten
+      Monat; bei unbezahltem Sonderurlaub – längere Abwesenheit „Sonstiges“ – 1/12 weniger je **vollem Kalendermonat**,
+      § 26 Abs. 2 c TVöD, ein angebrochener Monat zählt nicht), sonst bzw. wenn höher der für die Person **eingetragene
+      Urlaubsanspruch** (der vor dem Einschalten
       eingetragene gilt weiter als vertraglicher Anspruch);
     - **„eigener Wert: … Tage“** (0 bis 60, halbe Tage möglich): der Urlaub laut Arbeitsvertrag für ein ganzes Jahr, in
       Arbeitstagen der Person; bei Eintritt oder Austritt im Jahr 1/12 je vollem Monat (ab einem halben Tag aufgerundet),
@@ -1862,8 +1865,12 @@ In einem Jahr mit dieser Einstellung gilt:
   anderen nicht als Urlaub gebucht („Krank“ geht vor Urlaub) und bleiben als Urlaub erhalten. Beispiel: 25 Schließtage,
   Mindesturlaub 20, an 8 Schließtagen krank – 17 genommen, alle **8 Tage werden übertragen** und stehen im Hinweis auf
   Resturlaub; im nächsten Jahr können sie außerhalb der Schließzeiten genommen werden, bis zum Verfallsdatum wie bei
-  allen anderen. Der Urlaub, den die Schließzeiten des nächsten Jahres buchen, gehört zu dessen eigenem Anspruch und
-  verbraucht den Übertrag nicht. Das ist **keine Rechtsberatung**.
+  allen anderen. Wie bei allen anderen wird **zuerst der übertragene Urlaub verbraucht**: Urlaub im nächsten Jahr bis
+  zum Verfallsdatum – auch der, den eine Schließzeit bucht (z. B. die Januartage einer Weihnachtsschließzeit) – zählt
+  zuerst gegen den Übertrag, erst danach gegen den Anspruch des neuen Jahres; so verfällt möglichst wenig. Über ein
+  Jahr **ohne Beschäftigung** wird nichts übertragen (z. B. ein Anspruch, der schon für ein Jahr vor dem Eintritt
+  eingetragen war; Resturlaub beim Ausscheiden wird abgegolten, § 7 Abs. 4 BUrlG) – das gilt für alle Mitarbeitenden.
+  Das ist **keine Rechtsberatung**.
 
 Unter **„Mein Urlaub“** sieht die Person, dass ihr Urlaub in den Schließzeiten liegt und wie viele Tage außerhalb
 dazukommen (oder dass die Schließzeiten noch nicht eingetragen sind); Warnungen an Leitung und Träger sieht sie dort

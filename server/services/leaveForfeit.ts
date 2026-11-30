@@ -1,5 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
-import { closureOnlyIn } from '../../shared/domain/closureOnlyLeave'
+import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm'
 import { countLeaveDays } from '../../shared/domain/leave'
 import {
   DEFAULT_LEAVE_FORFEIT_TEXT, fillLeaveForfeitText, forfeitDateOf, isValidForfeitDate, isValidForfeitText,
@@ -64,22 +63,22 @@ export function setLeaveForfeitSettings(
 /**
  * The leave of `year` the employee has left on `on`: until 31 December what is free of the year („frei verfügbar“:
  * entitlement and carry-over minus leave taken and planned in the year); after it the carry-over into the next year
- * minus the leave of the next year up to the forfeiture date (taken or planned: that leave uses the carry-over before
- * it lapses). Never below 0; 0 without an entitlement. With „Urlaub nur an Schließtagen“ the same (the days up to the
- * minimum or the contract, the closure days not taken, the extra and the carried-over days are leave like anybody's,
- * leaveCarriedOut); in a next year with it the leave its closures book belongs to that year's own count and does not use
- * the carry-over. `forfeitDate` is the year's effective one (effectiveForfeit).
+ * minus the leave of the next year up to the forfeiture date (taken or planned, closure leave included: the older leave
+ * is granted first, so that leave uses the carry-over before the year's own entitlement and before it lapses). Never
+ * below 0; 0 without an entitlement. With „Urlaub nur an Schließtagen“ exactly the same – in either year (the days up
+ * to the minimum or the contract, the closure days not taken, the extra and the carried-over days are leave like
+ * anybody's, leaveCarriedOut; Christmas closure days in January use the carry-over first, too). `forfeitDate` is the
+ * year's effective one (effectiveForfeit).
  */
 function remainingDays(db: Db, employee: EmployeeRecord, year: number, on: IsoDate, forfeitDate: IsoDate): number {
   // The carry-over into the next year is exactly what is free of the year (leaveChain, leaveAccount.available).
   const free = leaveCarriedOut(db, employee, year)
   if (free === null) return 0
   if (on <= `${year}-12-31`) return Math.max(0, free)
-  const ownClosures = closureOnlyIn(employee, year + 1)
   const dates = db.select({ date: entries.date }).from(entries).innerJoin(absenceCodes, eq(entries.absenceCodeId, absenceCodes.id))
     .where(and(
       eq(entries.employeeId, employee.id), eq(absenceCodes.key, 'vacation'), gte(entries.date, `${year + 1}-01-01`),
-      lte(entries.date, forfeitDate), ownClosures ? isNull(entries.closureId) : undefined,
+      lte(entries.date, forfeitDate),
     )).all()
     .map(entry => entry.date).filter(date => isLeaveWorkday(employee.info, date))
   return Math.max(0, free - countLeaveDays([...new Set(dates)], employee.halfLeaveOnEves))

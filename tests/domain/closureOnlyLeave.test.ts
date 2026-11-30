@@ -4,7 +4,7 @@ import { closureOnlyNotice, openShortfall, shortfallChange, shortfallSentence } 
 import { errorMessage } from '../../app/utils/errors'
 import {
   closureLeaveDates, closureOnlyEntitlementDays, closureOnlyIn, closureOnlyLeave, closuresEnteredIn, contractLeaveInYear,
-  contractShortfall, isValidContractDays, switchClosureOnly, tvoedLeaveInYear,
+  contractShortfall, isValidContractDays, switchClosureOnly, tvoedLeaveInYear, unpaidCalendarMonths,
 } from '../../shared/domain/closureOnlyLeave'
 import { leaveBasisOverYear, monthShare, statutoryLeaveOverYear } from '../../shared/domain/statutoryLeave'
 
@@ -63,6 +63,24 @@ describe('„Urlaub nur an Schließtagen“ (shared/domain/closureOnlyLeave.ts)'
     // A quarter unpaid: 20 × 9 / 12 = 15.
     expect(contractLeaveInYear(20, 2026, basis('2020-01-01', null, [['2026-01-01', '2026-03-31']]), null)).toBe(15)
     expect(contractLeaveInYear(26, 2026, basis('2027-01-01'), null)).toBe(0)
+  })
+
+  it('cuts the TVöD entitlement by full calendar months of unpaid leave (§ 26 Abs. 2 c)', () => {
+    const other = (start: string, end: string | null) => ({ start, end, reason: 'other' })
+    expect(unpaidCalendarMonths([other('2026-01-15', '2026-04-14')], 2026)).toBe(2)
+    expect(unpaidCalendarMonths([other('2026-03-01', '2026-03-31')], 2026)).toBe(1)
+    expect(unpaidCalendarMonths([other('2026-03-01', '2026-03-30')], 2026)).toBe(0)
+    expect(unpaidCalendarMonths([other('2026-11-01', null)], 2026)).toBe(2)
+    // Back to back periods add up; a sick long absence is no unpaid leave.
+    expect(unpaidCalendarMonths([other('2026-05-01', '2026-05-15'), other('2026-05-16', '2026-06-30')], 2026)).toBe(2)
+    expect(unpaidCalendarMonths([{ start: '2026-05-01', end: '2026-06-30', reason: 'sick' }], 2026)).toBe(0)
+    // Months outside the employment are not counted again.
+    expect(unpaidCalendarMonths([other('2026-01-01', '2026-03-31')], 2026, '2026-03-01')).toBe(1)
+    const basis = leaveBasisOverYear({ hours: [{ weeklyMinutes: 2340, validFrom: '2020-01-01' }], leftOn: null }, 2026)
+    expect(tvoedLeaveInYear(2026, basis, null, 2)).toBe(25)
+    // 30 × 11 / 12 = 27,5 → 28.
+    expect(tvoedLeaveInYear(2026, basis, null, 1)).toBe(28)
+    expect(tvoedLeaveInYear(2026, basis, null, 12)).toBe(0)
   })
 
   it('takes an own value of 0 to 60 days, whole or half', () => {

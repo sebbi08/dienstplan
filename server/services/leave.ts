@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne } from 'drizzle-orm'
 import {
   closureLeaveDates, closureOnlyEntitlementDays, closureOnlyIn, closureOnlyLeave, closuresEnteredIn, contractLeaveInYear,
-  tvoedLeaveInYear, type ClosureOnlyContractSource, type ClosureOnlyLeave,
+  tvoedLeaveInYear, unpaidCalendarMonths, type ClosureOnlyContractSource, type ClosureOnlyLeave,
 } from '../../shared/domain/closureOnlyLeave'
 import { countLeaveDays, groupLeaveRanges, leaveAccount, type LeaveDayRule, type LeaveEntitlement } from '../../shared/domain/leave'
 import { forfeitDateOf } from '../../shared/domain/leaveForfeit'
@@ -119,8 +119,8 @@ export function closureOnlyLeaveOf(
 /**
  * The contractual entitlement of the year by the person's „Vertraglicher Urlaubsanspruch“ (ClosureOnlyContract), after a
  * declared Elternzeit cut; null when there is none (only the statutory minimum then):
- * - „nach TVöD“: the higher of the TVöD one while the facility works under the TVöD (tvoedLeaveInYear) and the
- *   entitlement recorded for the year or carried into it (recorded before the switch was set);
+ * - „nach TVöD“: the higher of the TVöD one while the facility works under the TVöD (tvoedLeaveInYear, unpaid leave by
+ *   full calendar months) and the entitlement recorded for the year or carried into it (recorded before the switch was set);
  * - „eigener Wert“: the own value, pro rata in a year of joining or leaving (contractLeaveInYear);
  * - „nur gesetzlicher Mindesturlaub“: none; recorded entitlements are not read either.
  */
@@ -134,11 +134,15 @@ function contractOf(
     return { days: cutFor(employee, days, year).days, source: 'own' }
   }
   const recorded = entitlementFor(db, employee.id, year)
+  // TVöD § 26 Abs. 2 c: 1/12 off per full calendar month of unpaid leave (not the day share the minimum uses).
+  const tvoedDays = () => {
+    const basis = leaveBasisOverYear(employee.info, year)
+    const unpaid = unpaidCalendarMonths(employee.info.longAbsences, year, basis.employedFrom, employee.info.leftOn)
+    return tvoedLeaveInYear(year, basis, employee.info.leftOn, unpaid)
+  }
   const contracts: { days: number; source: ClosureOnlyContractSource }[] = [
     ...(recorded ? [{ days: cutFor(employee, recorded.days, year).days, source: 'recorded' as const }] : []),
-    ...(tvoed
-      ? [{ days: cutFor(employee, tvoedLeaveInYear(year, leaveBasisOverYear(employee.info, year), employee.info.leftOn), year).days, source: 'tvoed' as const }]
-      : []),
+    ...(tvoed ? [{ days: cutFor(employee, tvoedDays(), year).days, source: 'tvoed' as const }] : []),
   ]
   return contracts.reduce<(typeof contracts)[number] | null>((best, next) => (!best || next.days > best.days ? next : best), null)
 }
@@ -190,7 +194,9 @@ function leaveChain(db: Db, employee: EmployeeRecord, year: number): ChainYear {
     if (closureOnlyIn(employee, at)) {
       const counted = closureOnlyLeaveOf(db, employee, at, facts)
       if (!counted) {
+        // Not employed in the year: nothing carries across it (what was left is paid out on leaving, § 7 Abs. 4 BUrlG).
         current = { entitlement: null, counted: null, carriedOut: null }
+        carry = null
         continue
       }
       // The first year of the chain keeps the carry-over entered for it (entitlementFor gives it only for that year).
@@ -216,7 +222,10 @@ function leaveChain(db: Db, employee: EmployeeRecord, year: number): ChainYear {
       days: cut.days, parentalLeaveCut: cut.cut, extraDays: extra, carriedOverDays: carry ?? recorded.carriedOverDays,
       fromYear: recorded.fromYear, carriedAutomatically: carry !== null,
     }
-    current = { entitlement, counted: null, carriedOut: availableOf(entitlement) }
+    // A year without any employment (before the first or after the last day) carries nothing into the next one: a rehire
+    // starts with the carry-over entered for it, not with what was left before (§ 7 Abs. 4 BUrlG: paid out on leaving).
+    const employed = isEmployedInRange(employee.info, `${at}-01-01`, `${at}-12-31`)
+    current = { entitlement, counted: null, carriedOut: employed ? availableOf(entitlement) : null }
     carry = current.carriedOut
   }
   return current
