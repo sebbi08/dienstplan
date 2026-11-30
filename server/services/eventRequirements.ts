@@ -4,11 +4,12 @@ import { retentionDueDates, type RetentionSettings } from '../../shared/domain/r
 import { employmentStart } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
-  EmployeeRequirementsDto, EventAttendanceDto, PlannedRequirementDto,
+  EmployeeRequirementsDto, EventAttendanceDto, EventTrainingResultDto, PlannedRequirementDto, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { calendarEventEmployees, calendarEventGroups, calendarEvents, employeeRequirements, employees, requirementTypes } from '../db/schema'
 import { ServiceError } from '../lib/errors'
+import { syncEventTraining } from './eventTraining'
 import { listGroups } from './groups'
 import { loadEmployees, type EmployeeRecord } from './queries'
 import { addRequirementRecord } from './requirements'
@@ -156,17 +157,22 @@ export function getEventAttendance(db: Db, facilityId: number, eventId: number, 
  * the appointment: none is added, and one from this appointment goes (no two entries of a day; the hand-entered one
  * stays unlinked). Only from the (last) day on (400 event_not_over); a person not on the roster (also one past the
  * retention): 400 attendance_person_invalid.
+ * When the appointment's Fortbildung is in the plan (eventTraining.ts), the plan follows in the same transaction: those
+ * who did not take part lose the Fortbildung entries made from it, those ticked again get them back – logged as plan
+ * changes of `plan.actor`; a change of the plan needs `plan.mayPlan` (plan.edit, 403 otherwise). Returns what changed
+ * in the plan (null when the appointment has nothing there).
  */
 export function confirmEventAttendance(
   db: Db, facilityId: number, eventId: number, attended: readonly number[], today: IsoDate, now: Date = new Date(),
-): void {
+  plan: { actor?: SessionUser; mayPlan?: boolean } = {},
+): EventTrainingResultDto | null {
   const event = requirementEvent(db, facilityId, eventId)
   const { people, linked, hand, recordDate } = attendanceRoster(db, facilityId, event, today)
   if (recordDate > today) throw new ServiceError(400, 'event_not_over')
   const roster = new Set(people.map(employee => employee.id))
   const ticked = new Set(attended)
   if ([...ticked].some(id => !roster.has(id))) throw new ServiceError(400, 'attendance_person_invalid')
-  db.transaction((tx) => {
+  return db.transaction((tx) => {
     for (const employee of people) {
       const own = linked.filter(entry => entry.employeeId === employee.id)
       // Unticked, or the day entered by hand (that entry counts): the entries from this appointment go.
@@ -184,6 +190,11 @@ export function confirmEventAttendance(
       tx.update(employeeRequirements).set({ calendarEventId: event.id }).where(eq(employeeRequirements.id, id)).run()
     }
     tx.update(calendarEvents).set({ attendanceConfirmedAt: now.toISOString() }).where(eq(calendarEvents.id, event.id)).run()
+    if (!plan.actor) return null
+    const planEntries = syncEventTraining(tx, plan.actor, facilityId, event.id, { now })
+    const changed = planEntries !== null && planEntries.added + planEntries.changed + planEntries.removed > 0
+    if (changed && !plan.mayPlan) throw new ServiceError(403, 'forbidden')
+    return planEntries
   })
 }
 

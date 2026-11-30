@@ -7,9 +7,13 @@ export function homeOfficeLines(spans: RecordedDayDto['homeOffice'] | undefined)
   return (spans ?? []).map(plannedSpanLine)
 }
 
-/** One span counting as stamped: „Homeoffice (laut Plan) 8:00–12:00“ or „Arzt (laut Plan) 8:00–9:30“. */
+/**
+ * One span counting as stamped: „Homeoffice (laut Plan) 8:00–12:00“, „Arzt (laut Plan) 8:00–9:30“ or, for a
+ * Fortbildung with „volle Dauer anrechnen“, „Fortbildung, volle Dauer (laut Plan) 9:00–17:00“.
+ */
 export function plannedSpanLine(span: RecordedDayDto['homeOffice'][number]): string {
   const text = `${formatTime(span.start)}–${formatTime(span.end)}`
+  if (span.training) return de.time.training(text)
   return span.away ? de.time.doctor(text) : de.time.homeOffice(text)
 }
 

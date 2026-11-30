@@ -1,4 +1,4 @@
-import { creditedWithoutStamping, creditsDailyTarget, isTimeOff, isWorkEntry } from './balance'
+import { creditedWithoutStamping, creditsTargetOnly, isTimeOff, isWorkEntry } from './balance'
 import type { RecordSpan } from './timeRecords'
 import type { DomainEntry, Minutes } from './types'
 
@@ -47,7 +47,7 @@ export function dayMarks(
   entries: (Pick<DomainEntry, 'kind' | 'creditMode' | 'start' | 'end'> & Partial<Pick<DomainEntry, 'codeKey' | 'homeOffice'>>)[],
   records: RecordSpan[], options: MarkOptions,
 ): DayMarks {
-  if (records.length === 0 || creditsDailyTarget(entries)) return NONE
+  if (records.length === 0 || creditsTargetOnly(entries)) return NONE
   // Planned work without the time ranges of "Überstundenfrei": an ÜF at the end of the shift is where the duty ends.
   // Home-office entries are worked away from the facility: no arrival or departure is compared with them.
   const planned = new Uint8Array(24 * 60)

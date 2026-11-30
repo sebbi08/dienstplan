@@ -25,4 +25,9 @@ export interface DomainEntry {
   groupId?: number | null
   /** „Homeoffice – zählt ohne Stempeln“: the time counts as if stamped (missing = false). */
   homeOffice?: boolean
+  /**
+   * „Volle Dauer anrechnen“ on a Fortbildung with times: the hours account credits its whole time, not the daily target
+   * (missing = false; balance.ts, isFullCreditTraining).
+   */
+  fullCredit?: boolean
 }

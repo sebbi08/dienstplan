@@ -72,8 +72,40 @@ export function creditsDailyTarget(entries: Pick<DomainEntry, 'kind' | 'creditMo
   return entries.some(entry => entry.creditMode === 'daily_target' || isFullDayTimed(entry))
 }
 
+/** The code Fortbildung. */
+export const TRAINING = 'training'
+
+type TrainingEntry = Pick<DomainEntry, 'kind' | 'creditMode' | 'start' | 'end'> & Partial<Pick<DomainEntry, 'codeKey' | 'fullCredit'>>
+
+/**
+ * „Volle Dauer anrechnen“: a Fortbildung with times (its code crediting the daily target) whose whole time the hours
+ * account credits as working time instead – made from a Pflichttermin with „Ganze Dauer als Arbeitszeit anrechnen“
+ * (server/services/eventTraining.ts) or ticked by hand. Like Arzt it counts as if stamped (creditedWithoutStamping);
+ * breaks are deducted as on every planned entry (only those entered; with automatic breaks the time tracking deducts the
+ * legal one, stamping.ts). The ArbZG hints do not change: they count a Fortbildung with times as working time anyway.
+ */
+export function isFullCreditTraining(entry: TrainingEntry): boolean {
+  return entry.fullCredit === true && entry.kind === 'code' && entry.codeKey === TRAINING && entry.creditMode === 'daily_target'
+    && entry.start !== null && entry.end !== null
+}
+
+/**
+ * The day credits worked time although a Fortbildung crediting the daily target is planned: every such entry is a
+ * full-credit Fortbildung (no Urlaub, Krank, Fortbildung without the mark, whole Büro day …). Anything above the daily
+ * target becomes overtime.
+ */
+export function creditsFullDuration(entries: TrainingEntry[]): boolean {
+  return entries.some(isFullCreditTraining)
+    && !entries.some(entry => (entry.creditMode === 'daily_target' && !isFullCreditTraining(entry)) || isFullDayTimed(entry))
+}
+
+/** The day credits its daily target whatever was worked or stamped: creditsDailyTarget, unless creditsFullDuration. */
+export function creditsTargetOnly(entries: TrainingEntry[]): boolean {
+  return creditsDailyTarget(entries) && !creditsFullDuration(entries)
+}
+
 export function dayCredit(entries: DomainEntry[], target: number): number {
-  if (creditsDailyTarget(entries)) return target
+  if (creditsTargetOnly(entries)) return target
   return workedMinutes(entries)
 }
 
@@ -108,9 +140,10 @@ export function isOnSite(entry: Pick<DomainEntry, 'homeOffice'> & Partial<Pick<D
  * and away codes (Arzt). With time tracking these days are credited from the plan and need no record.
  */
 export function creditedWithoutStamping(
-  entry: Pick<DomainEntry, 'kind' | 'creditMode' | 'start' | 'end'> & Partial<Pick<DomainEntry, 'codeKey' | 'homeOffice'>>,
+  entry: Pick<DomainEntry, 'kind' | 'creditMode' | 'start' | 'end'> & Partial<Pick<DomainEntry, 'codeKey' | 'homeOffice' | 'fullCredit'>>,
 ): boolean {
-  return (entry.homeOffice === true || isAwayCode(entry.codeKey)) && isWorkEntry(entry) && entry.end !== null
+  // A full-credit Fortbildung is working time away from the house too (isFullCreditTraining).
+  return ((entry.homeOffice === true || isAwayCode(entry.codeKey)) && isWorkEntry(entry) && entry.end !== null) || isFullCreditTraining(entry)
 }
 
 /**
@@ -154,8 +187,9 @@ export function computeDay(info: EmploymentInfo, date: IsoDate, entries: DomainE
   if (isEmployedOn(info, date) && longSickOn(info, date)) credit = target
   else if (isEmployedOn(info, date)) {
     const planned = dayCredit(entries, target)
-    // A full-day absence or a whole Büro/home-office day counts its target, also on days of the records.
-    if (creditsDailyTarget(entries) || !usesRecords(actual, date)) {
+    // A full-day absence or a whole Büro/home-office day counts its target, also on days of the records. A full-credit
+    // Fortbildung counts as stamped: its minutes are part of the recorded ones (creditedWithoutStamping).
+    if (creditsTargetOnly(entries) || !usesRecords(actual, date)) {
       credit = planned
     }
     else {

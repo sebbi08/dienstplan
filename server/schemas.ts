@@ -93,6 +93,8 @@ export const entryInputSchema = z.object({
   // Sonderurlaub: key and text are checked by the service (special_leave_reason_invalid, special_leave_text_*).
   specialLeaveReason: z.string().max(40).nullable().optional(),
   specialLeaveText: z.string().max(1000).nullable().optional(),
+  /** „Volle Dauer anrechnen“: only on a Fortbildung with times (checked by the service: full_credit_not_allowed). */
+  fullCredit: z.boolean().optional(),
 })
 export const applyEntriesSchema = z.object({
   cells: z.array(z.object({ employeeId: z.number().int(), date: isoDate })).min(1).max(1000),
@@ -103,6 +105,7 @@ export const dayNoteSchema = z.object({ field: z.enum(['info1', 'info2']), value
 export const revertSchema = z.object({ keys: z.array(z.string().max(40)).min(1).max(2000) })
 export const entryTimesSchema = z.object({
   start: minutes, end: minutes, breakStart: minutes.nullable(), breakEnd: minutes.nullable(), homeOffice: z.boolean().optional(),
+  fullCredit: z.boolean().optional(),
 })
 export const entryGroupSchema = z.object({ groupId: z.number().int().positive().nullable() })
 
@@ -214,6 +217,9 @@ export const calendarEventSchema = z.object({
   employeeIds: z.array(z.number().int().positive()).max(500),
   /** „Pflichttermin“ of this kind (null = none; left out = unchanged on a change, none when new). */
   requirementTypeId: z.number().int().positive().nullable().optional(),
+  /** „Ist eine Fortbildung – im Dienstplan eintragen“ / „Ganze Dauer als Arbeitszeit anrechnen“ (left out = unchanged / off when new). */
+  planTraining: z.boolean().optional(),
+  trainingFullCredit: z.boolean().optional(),
 })
 /** „Teilnahme bestätigen“: the people ticked as having taken part. */
 export const eventAttendanceSchema = z.object({ employeeIds: z.array(z.number().int().positive()).max(1000) })
@@ -237,7 +243,7 @@ export const weekTemplateApplySchema = z.object({ weekStart: isoDate })
 export const weekTemplateInputSchema = z.object({
   name: label,
   groupId: groupIdSchema,
-  entries: z.array(entryInputSchema.omit({ groupId: true }).extend({
+  entries: z.array(entryInputSchema.omit({ groupId: true, fullCredit: true }).extend({
     employeeId: z.number().int(), weekday: z.number().int(), countsAsStaff: z.boolean().optional(),
   })).max(2000),
   /**

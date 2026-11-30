@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { EVENT_VISIBILITIES, eventLastDay, mayChangeEvent, type EventVisibility } from '#shared/domain/calendarEvents'
 import { todayIso } from '#shared/domain/dates'
+import { mayChangeTrainingEvent } from '#shared/domain/eventTraining'
 import { isEventRequirementKind } from '#shared/domain/requirements'
 import { formatTime, parseTime } from '#shared/domain/time'
 import type { CalendarEventAudienceDto, CalendarEventDto, CalendarEventSaveDto, RequirementTypeDto } from '#shared/types/api'
@@ -16,6 +17,10 @@ import { de } from '~/locales/de'
  * „Teilnahme bestätigen“ opens the attendance dialog (emit `attendance`). Without the right a Pflichttermin is shown,
  * not changed (the server refuses it too). The kinds offered leave out the Führungszeugnis and the JArbSchG
  * examinations (isEventRequirementKind: a proof of one person each; the server refuses them too).
+ *
+ * On a Pflichttermin: „Ist eine Fortbildung – im Dienstplan eintragen“ (needs von–bis; only with the plan right, else
+ * disabled with the reason) and „Ganze Dauer als Arbeitszeit anrechnen“ (ticked as soon as the first is ticked). Such an
+ * appointment is changed or deleted only with the plan right too (mayChangeTrainingEvent; the server refuses it as well).
  */
 const props = defineProps<{ event: CalendarEventDto | null; date: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -23,15 +28,19 @@ const emit = defineEmits<{ save: [value: CalendarEventSaveDto]; remove: []; atte
 
 const { can } = useCan()
 const mayRecord = computed(() => can('employees.edit'))
-/** A Pflichttermin someone without the right opened: shown, not changed. */
-const locked = computed(() => !!props.event && !mayChangeEvent(!!props.event.requirement, mayRecord.value))
+const mayPlan = computed(() => can('plan.edit'))
+/** A Pflichttermin someone without the right opened (or a Fortbildung in the plan without the plan right): shown, not changed. */
+const locked = computed(() => !!props.event && (!mayChangeEvent(!!props.event.requirement, mayRecord.value)
+  || !mayChangeTrainingEvent(!!props.event.training, mayPlan.value)))
 
 interface Form {
   date: string; endDate: string; start: string; end: string; title: string; visibility: EventVisibility | null
   groupIds: number[]; employeeIds: number[]; requirement: boolean; requirementTypeId: number | null
+  training: boolean; trainingFullCredit: boolean
 }
 const form = reactive<Form>({
   date: '', endDate: '', start: '', end: '', title: '', visibility: null, groupIds: [], employeeIds: [], requirement: false, requirementTypeId: null,
+  training: false, trainingFullCredit: false,
 })
 const error = ref('')
 const audience = ref<CalendarEventAudienceDto | null>(null)
@@ -46,10 +55,11 @@ watch(open, async (isOpen) => {
         date: event.date, endDate: event.endDate ?? '', start: timeText(event.start), end: timeText(event.end), title: event.title,
         visibility: event.visibility, groupIds: [...event.groupIds], employeeIds: [...event.employeeIds],
         requirement: !!event.requirement, requirementTypeId: event.requirement?.typeId ?? null,
+        training: !!event.training, trainingFullCredit: event.training?.fullCredit ?? false,
       }
     : {
         date: props.date, endDate: '', start: '', end: '', title: '', visibility: null, groupIds: [], employeeIds: [],
-        requirement: false, requirementTypeId: null,
+        requirement: false, requirementTypeId: null, training: false, trainingFullCredit: false,
       })
   // A Pflichttermin left with „Nur Leitung und Träger“ (its list emptied by deletions) asks for a new choice.
   if (form.requirement && form.visibility === 'leaders') form.visibility = null
@@ -74,8 +84,19 @@ watch(open, async (isOpen) => {
 
 // A message about the last „Speichern“ goes as soon as something is changed.
 watch(form, () => { error.value = '' }, { deep: true })
-// „Pflichttermin“ ticked: „Nur Leitung und Träger“ is no choice for participants.
-watch(() => form.requirement, (on) => { if (on && form.visibility === 'leaders') form.visibility = null })
+// „Pflichttermin“ ticked: „Nur Leitung und Träger“ is no choice for participants. Taken off: no Fortbildung in the plan.
+watch(() => form.requirement, (on) => {
+  if (on && form.visibility === 'leaders') form.visibility = null
+  if (!on) form.training = false
+})
+/** „Im Dienstplan eintragen“ ticked by hand: „Ganze Dauer als Arbeitszeit anrechnen“ is ticked with it (can be unticked). */
+function setTraining(on: boolean | 'indeterminate') {
+  form.training = on === true
+  if (form.training) form.trainingFullCredit = true
+}
+/** The appointment's Fortbildung is in the plan and saving takes it out (said in the dialog). */
+const trainingGoes = computed(() => !!props.event?.training && !(form.requirement && form.training))
+const multiDay = computed(() => !!form.endDate && form.endDate !== form.date)
 
 const visibilityItems = computed(() => (form.requirement
   ? EVENT_VISIBILITIES.filter(value => value !== 'leaders').map(value => ({
@@ -126,6 +147,10 @@ function submit() {
     error.value = de.eventRequirements.typeRequired
     return
   }
+  if (form.requirement && form.training && (start === null || end === null || end <= start)) {
+    error.value = de.eventTraining.timesRequired
+    return
+  }
   if (form.visibility === null) {
     error.value = form.requirement ? de.eventRequirements.participantsRequired : de.calendar.visibilityRequired
     return
@@ -145,6 +170,10 @@ function submit() {
     employeeIds: visibility === 'employees' ? form.employeeIds : [],
     // Only whoever may enter Pflichttermine sends the choice; for anybody else it stays as it is.
     ...(mayRecord.value ? { requirementTypeId: form.requirement ? form.requirementTypeId : null } : {}),
+    // „Im Dienstplan eintragen“ only with the plan right as well (without it the appointment keeps what it has).
+    ...(mayRecord.value && mayPlan.value
+      ? { planTraining: form.requirement && form.training, trainingFullCredit: form.requirement && form.training && form.trainingFullCredit }
+      : {}),
   })
 }
 </script>
@@ -173,9 +202,24 @@ function submit() {
             />
           </UFormField>
           <p v-if="confirmed" class="text-xs text-amber-900">{{ de.eventRequirements.confirmedChangeHint }}</p>
+          <template v-if="form.requirement">
+            <UCheckbox
+              :model-value="form.training" :disabled="!mayPlan" :label="de.eventTraining.checkbox"
+              :description="mayPlan ? de.eventTraining.checkboxHint : de.eventTraining.noPlanRight" @update:model-value="setTraining"
+            />
+            <UCheckbox
+              v-if="form.training" v-model="form.trainingFullCredit" class="ml-6" :disabled="!mayPlan" :label="de.eventTraining.fullCredit"
+              :description="de.eventTraining.fullCreditHint"
+            />
+            <p v-if="form.training && multiDay" class="text-xs text-amber-900">{{ de.eventTraining.multiDayHint }}</p>
+          </template>
+          <p v-if="trainingGoes" class="text-xs text-amber-900">{{ de.eventTraining.offHint }}</p>
         </div>
         <p v-else-if="event?.requirement" class="col-span-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">
           {{ de.eventRequirements.badge(event.requirement.typeName) }}. {{ de.eventRequirements.lockedHint }}
+        </p>
+        <p v-if="locked && event?.training && mayRecord" class="col-span-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">
+          {{ de.eventTraining.lockedHint }}
         </p>
         <UFormField
           :label="form.requirement ? de.eventRequirements.participants : de.calendar.visibility" class="col-span-2" required

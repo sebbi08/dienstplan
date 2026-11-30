@@ -115,6 +115,8 @@ export function warningText(warning: Warning, names: Map<number, string>): strin
       return de.warnings.recordOnAbsence(names.get(warning.employeeId) ?? '?')
     case 'long_absence_duty':
       return de.warnings.longAbsenceDuty(names.get(warning.employeeId) ?? '?')
+    case 'training_conflict':
+      return de.warnings.trainingConflict(names.get(warning.employeeId) ?? '?', warning.title)
     case 'record_without_plan':
       return de.warnings.recordWithoutPlan(names.get(warning.employeeId) ?? '?')
     case 'max_hours':

@@ -117,6 +117,7 @@ export function loadEntries(db: Db, filter: EntryFilter = {}): EntryDto[] {
     helpFacilityId: entry.helpFacilityId,
     groupId: entry.groupId,
     homeOffice: entry.homeOffice,
+    fullCredit: entry.fullCredit,
     label: describeEntry(entry, code?.label ?? null, code?.creditMode ?? null),
     shortLabel: template?.shortLabel || null,
     color: planEntryColor(entry, (code?.color ?? null) as ColorKey | null),

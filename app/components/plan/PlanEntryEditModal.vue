@@ -25,9 +25,11 @@ const emit = defineEmits<{
 }>()
 
 /** groupId 0 = the home group (the select needs a non-null value). */
-const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', groupId: 0, homeOffice: false })
+const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', groupId: 0, homeOffice: false, fullCredit: false })
 const error = ref('')
 const isBreak = computed(() => props.entry?.kind === 'break')
+/** „Volle Dauer anrechnen“: a Fortbildung (crediting the daily target) with times. */
+const fullCreditAllowed = computed(() => props.entry?.kind === 'code' && props.entry.codeKey === 'training' && props.entry.creditMode === 'daily_target')
 /** Shifts, special shifts and timed codes (Büro, VZ) can be home office; breaks cannot. */
 const homeOfficeAllowed = computed(() => props.entry !== null && isWorkEntry(props.entry) && canBeHomeOffice(props.entry.codeKey))
 /** Working time and legal break of the typed times (not for a break entry, which is no working time). */
@@ -75,7 +77,7 @@ watch(open, (isOpen) => {
   Object.assign(form, {
     start: timeText(entry.start), end: timeText(entry.end),
     breakStart: timeText(entry.breakStart), breakEnd: timeText(entry.breakEnd),
-    groupId: selectValue(entry.groupId), homeOffice: entry.homeOffice,
+    groupId: selectValue(entry.groupId), homeOffice: entry.homeOffice, fullCredit: entry.fullCredit === true,
   })
   error.value = ''
 })
@@ -104,11 +106,13 @@ function submit() {
     || (!isBreak.value && (breakStart !== entry.breakStart || breakEnd !== entry.breakEnd))
   const groupId = groupable.value && form.groupId !== selectValue(entry.groupId) ? form.groupId || null : undefined
   const homeOffice = homeOfficeAllowed.value && form.homeOffice !== entry.homeOffice ? form.homeOffice : undefined
-  const times: EntryTimesInput = homeOffice === undefined
-    ? { start, end, breakStart, breakEnd }
-    : { start, end, breakStart, breakEnd, homeOffice }
+  const fullCredit = fullCreditAllowed.value && form.fullCredit !== (entry.fullCredit === true) ? form.fullCredit : undefined
+  const times: EntryTimesInput = {
+    start, end, breakStart, breakEnd,
+    ...(homeOffice === undefined ? {} : { homeOffice }), ...(fullCredit === undefined ? {} : { fullCredit }),
+  }
   // Nothing changed: save the times as before (the dialog has always done so).
-  emit('submit', entry.id, timesChanged || homeOffice !== undefined || groupId === undefined ? times : null, groupId)
+  emit('submit', entry.id, timesChanged || homeOffice !== undefined || fullCredit !== undefined || groupId === undefined ? times : null, groupId)
   open.value = false
 }
 
@@ -142,6 +146,10 @@ function markSick() {
         <UCheckbox
           v-if="homeOfficeAllowed" v-model="form.homeOffice" class="col-span-2" :label="de.modal.homeOffice"
           :description="de.modal.homeOfficeHint"
+        />
+        <UCheckbox
+          v-if="fullCreditAllowed" v-model="form.fullCredit" class="col-span-2" :label="de.modal.fullCredit"
+          :description="de.modal.fullCreditHint"
         />
         <p v-if="becomesSpecial" class="col-span-2 text-sm text-amber-700">{{ de.modal.becomesSpecial }}</p>
         <p v-if="error" class="col-span-2 text-sm text-red-600">{{ error }}</p>

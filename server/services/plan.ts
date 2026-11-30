@@ -29,6 +29,7 @@ import { computeBalances } from './balances'
 import { eventAudienceOf, eventsByDay, loadCalendarEvents } from './calendar'
 import { loadSickLeaves, sickLeavesByCell } from './earlySickLeaves'
 import { childSickWarnings } from './employeeChildren'
+import { trainingConflictWarnings } from './eventTraining'
 import { groupNames, snapshotGroupNames } from './groups'
 import { listHelpers } from './helpOuts'
 import { facilityHolidayRules } from './holidayRules'
@@ -165,6 +166,8 @@ function buildAdminData(
   // Jugendarbeitsschutz (JArbSchG) on the days a person is under 18, from the planned entries of whole weeks; „Geburtsjahr
   // fehlt“ only for whoever can enter it (employees.personal).
   warnings.push(...youthPlanWarnings(db, staff, year, month, dayEntriesOf, showsBirthYearHint))
+  // „Fortbildung nicht eingetragen“: a Pflichttermin's Fortbildung kept out of a day by an entry in its time (eventTraining.ts).
+  warnings.push(...trainingConflictWarnings(db, facilityId, monthStart, monthEnd))
 
   const actuals: Record<string, ActualCellDto> = {}
   if (trackingFrom !== null) {

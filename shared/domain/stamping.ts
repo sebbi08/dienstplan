@@ -1,4 +1,4 @@
-import { creditedWithoutStamping, isTimeOff } from './balance'
+import { creditedWithoutStamping, isFullCreditTraining, isTimeOff } from './balance'
 import { breakMinutes, recordedMinutes, requiredBreakMinutes, type RecordSpan } from './timeRecords'
 import type { DomainEntry } from './types'
 
@@ -36,7 +36,7 @@ export function creditedMinutes(records: RecordSpan[], mode: BreakMode, plannedB
 }
 
 type DayEntry = Pick<DomainEntry, 'kind' | 'creditMode' | 'start' | 'end' | 'breakStart' | 'breakEnd'>
-  & Partial<Pick<DomainEntry, 'codeKey' | 'homeOffice'>>
+  & Partial<Pick<DomainEntry, 'codeKey' | 'homeOffice' | 'fullCredit'>>
 
 /** „Homeoffice – zählt ohne Stempeln“ and Arzt: an entry with working time whose time counts as if it had been stamped. */
 export function isHomeOffice(entry: DayEntry): boolean {
@@ -116,12 +116,14 @@ export function dayBreakRuleViolated(records: RecordSpan[], entries: DayEntry[])
  */
 export function recordedDay(
   records: RecordSpan[], entries: DayEntry[], inRange: boolean,
-): { homeOffice: { start: number; end: number; away?: true }[]; recordedMinutes: number } {
+): { homeOffice: { start: number; end: number; away?: true; training?: true }[]; recordedMinutes: number } {
   if (!inRange) return { homeOffice: [], recordedMinutes: recordedMinutes(records) }
   return {
-    // Home office and away codes (Arzt, marked `away`) counting as stamped: one line each.
+    // Home office and away codes (Arzt, marked `away`; a full-credit Fortbildung also `training`) counting as stamped:
+    // one line each.
     homeOffice: entries.filter(isHomeOffice).map(entry => ({
       start: entry.start!, end: entry.end!, ...(entry.homeOffice === true ? {} : { away: true as const }),
+      ...(isFullCreditTraining(entry) ? { training: true as const } : {}),
     })),
     recordedMinutes: recordedMinutes(records) + homeOfficeMinutes(entries, records),
   }

@@ -40,11 +40,13 @@ export interface DetailedEntryLike {
   groupId?: number | null
   /** „Homeoffice – zählt ohne Stempeln“ (missing = false): the text ends in „ (Homeoffice)“. */
   homeOffice?: boolean
+  /** „Volle Dauer anrechnen“ of a Fortbildung (missing = false): the text ends in „ (volle Dauer)“. */
+  fullCredit?: boolean
 }
 
 /**
  * Full cell text used to detect and show changes (includes short label, break, the group of a duty counting for another
- * group — "→ Mäuse", only when the plan passes its group names —, „ (Homeoffice)“ and note).
+ * group — "→ Mäuse", only when the plan passes its group names —, „ (Homeoffice)“, „ (volle Dauer)“ and note).
  */
 export function describeCellDetailed(entries: DetailedEntryLike[], groupNames: Record<number, string> = {}): string {
   if (entries.length === 0) return '—'
@@ -57,6 +59,7 @@ export function describeCellDetailed(entries: DetailedEntryLike[], groupNames: R
         : '')
       + (group ? ` → ${group}` : '')
       + (entry.homeOffice ? ' (Homeoffice)' : '')
+      + (entry.fullCredit ? ' (volle Dauer)' : '')
       + (entry.note ? ` · ${entry.note}` : '')
   }).join(' + ')
 }

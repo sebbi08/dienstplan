@@ -1,4 +1,7 @@
-import { creditedWithoutStamping, dayCredit, isAwayCode, isFullDayTimed, isOnSite, isWorkEntry, timeOffMinutes } from './balance'
+import {
+  creditedWithoutStamping, creditsFullDuration, dayCredit, isAwayCode, isFullCreditTraining, isFullDayTimed, isOnSite, isWorkEntry,
+  timeOffMinutes,
+} from './balance'
 import { isWeekend } from './dates'
 import { isPublicHolidayIn, type HolidayRules } from './holidays'
 import type { MaternityWarning } from './maternity'
@@ -81,6 +84,12 @@ export type Warning =
    * Kur/Reha, Sonstiges, shared/domain/longAbsence.ts); it does not count for the coverage. Tells no reason.
    */
   | { type: 'long_absence_duty'; date: IsoDate; employeeId: number }
+  /**
+   * „Fortbildung nicht eingetragen“: a Pflichttermin with „im Dienstplan eintragen“ (server/services/eventTraining.ts)
+   * could not put its Fortbildung into the person's day, because an entry of the day lies in its time; `title` names
+   * the appointment. Gone once the day has a Fortbildung or nothing in its time any more.
+   */
+  | { type: 'training_conflict'; date: IsoDate; employeeId: number; title: string }
 
 /**
  * A long absence on the day (shared/domain/longAbsence.ts): `stored` = an entered one (Langzeitkrank, Kur/Reha,
@@ -259,7 +268,8 @@ export function dayWarnings(
 export function timeWarnings(
   date: IsoDate, employeeId: number, entries: DomainEntry[], records: RecordSpan[], breakMode: BreakMode = 'stamp',
 ): Warning[] {
-  if (entries.some(entry => entry.creditMode === 'daily_target')) {
+  // A full-credit Fortbildung („volle Dauer anrechnen“) is no absence: the stamps of the day count beside it.
+  if (entries.some(entry => entry.creditMode === 'daily_target') && !creditsFullDuration(entries)) {
     return records.length > 0 ? [{ type: 'record_on_absence', date, employeeId }] : []
   }
   // A whole Büro or home-office day counts its target: it needs no stamp, and a stamp on it is no stamp on an absence.
@@ -271,6 +281,9 @@ export function timeWarnings(
   if (records.length === 0 && plannedWork) warnings.push({ type: 'missing_record', date, employeeId })
   if (records.length > 0 && entries.length === 0) warnings.push({ type: 'record_without_plan', date, employeeId })
   // With automatic breaks the break is deducted anyway, so there is nothing to clock. Home office counts as working time.
-  if (breakMode === 'stamp' && dayBreakRuleViolated(records, entries)) warnings.push({ type: 'break_rule', date, employeeId })
+  // The breaks of a Fortbildung are not the employer's to show (as for the planned ArbZG hints): only the stamped work counts.
+  if (breakMode === 'stamp' && dayBreakRuleViolated(records, entries.filter(entry => !isFullCreditTraining(entry)))) {
+    warnings.push({ type: 'break_rule', date, employeeId })
+  }
   return warnings
 }

@@ -11,6 +11,13 @@ export interface TimeEntryForm {
   breakEnd: string
   note: string
   homeOffice: boolean
+  /** „Volle Dauer anrechnen“ (only a Fortbildung with times sends it; missing = no). */
+  fullCredit?: boolean
+}
+
+/** „Volle Dauer anrechnen“ fits a Fortbildung (with times; the dialog asks for them anyway). */
+export function allowsFullCredit(code: CodeDto | null): boolean {
+  return code?.key === 'training' && code.creditMode === 'daily_target'
 }
 
 /** A timed code (Büro, VZ) may stay without times: the whole day („Büro (ganzer Tag)“). Never a special shift. */
@@ -44,9 +51,10 @@ export function timeEntryInput(form: TimeEntryForm, code: CodeDto | null): { ent
   const breakEnd = form.breakEnd.trim() ? parseTime(form.breakEnd) : null
   const spanError = validateSpan({ start, end, breakStart, breakEnd })
   if (spanError) return { error: de.spanErrors[spanError] }
+  const fullCredit = allowsFullCredit(code) && form.fullCredit === true
   return {
     entry: code
-      ? { kind: 'code', codeId: code.id, start, end, breakStart, breakEnd, note, homeOffice }
+      ? { kind: 'code', codeId: code.id, start, end, breakStart, breakEnd, note, homeOffice, ...(fullCredit ? { fullCredit } : {}) }
       : { kind: 'special', start, end, breakStart, breakEnd, note, homeOffice },
   }
 }

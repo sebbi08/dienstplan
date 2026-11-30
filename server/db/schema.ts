@@ -376,11 +376,23 @@ export const entries = sqliteTable('entries', {
    */
   specialLeaveReason: text('special_leave_reason'),
   specialLeaveText: text('special_leave_text'),
+  /**
+   * „Volle Dauer anrechnen“ (only on a Fortbildung with times): the hours account credits the entry's whole time instead
+   * of the daily target (shared/domain/balance.ts, isFullCreditTraining); the ArbZG hints do not change.
+   */
+  fullCredit: integer('full_credit', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * The appointment („Pflichttermin“ with „Ist eine Fortbildung – im Dienstplan eintragen“) this Fortbildung entry was
+   * made from (server/services/eventTraining.ts): changing the appointment changes, moves or removes only such entries.
+   * null = entered by hand; a hand change of the entry clears it. The appointment deleted otherwise: the entry stays.
+   */
+  calendarEventId: integer('calendar_event_id').references(() => calendarEvents.id, { onDelete: 'set null' }),
   updatedAt: text('updated_at').notNull(),
   updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
 }, table => [
   index('entries_date').on(table.date),
   index('entries_employee_date').on(table.employeeId, table.date),
+  index('entries_calendar_event').on(table.calendarEventId),
 ])
 
 /** An employee helps out in another facility (never their home) for a month: they get a helper column in its plan. */
@@ -558,7 +570,8 @@ export const earlyClosures = sqliteTable('early_closures', {
 
 /**
  * The facility's own appointments (Elternabend, Teamsitzung, Fortbildungstage …), shown in the year calendar and on
- * their days in the plan (Info 2); no effect on plan or hours. `endDate`: the last day of a longer appointment (null =
+ * their days in the plan (Info 2); no effect on plan or hours (except a Pflichttermin with „im Dienstplan eintragen“,
+ * whose Fortbildung entries go into the plan: plan_training below). `endDate`: the last day of a longer appointment (null =
  * one day; always after `date`), `start` then is the time on the first day and `end` the time on the last.
  * `visibility`: „Wer sieht den Termin?“ (shared/domain/calendarEvents.ts); 'groups' and 'employees' name theirs in
  * calendar_event_groups / calendar_event_employees. A list that loses its last row (group or employee deleted) turns
@@ -580,6 +593,13 @@ export const calendarEvents = sqliteTable('calendar_events', {
   requirementTypeId: integer('requirement_type_id').references(() => requirementTypes.id, { onDelete: 'set null' }),
   /** When the Leitung last confirmed who took part („Teilnahme bestätigen“; null = not yet). */
   attendanceConfirmedAt: text('attendance_confirmed_at'),
+  /**
+   * „Ist eine Fortbildung – im Dienstplan eintragen“ (only on a Pflichttermin with times): every participant gets a plan
+   * entry „Fortbildung“ on each day of it (entries.calendar_event_id; server/services/eventTraining.ts).
+   */
+  planTraining: integer('plan_training', { mode: 'boolean' }).notNull().default(false),
+  /** „Ganze Dauer als Arbeitszeit anrechnen“: the entries made from it credit their whole time (entries.full_credit). */
+  trainingFullCredit: integer('training_full_credit', { mode: 'boolean' }).notNull().default(false),
 }, table => [index('calendar_events_date').on(table.date)])
 
 /** The groups an appointment „Bestimmte Gruppen“ is meant for (their members by home group see it). */

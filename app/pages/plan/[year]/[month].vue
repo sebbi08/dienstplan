@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type {
-  ApplyEntriesResultDto, ApplyMode, CalendarEventDto, CalendarEventSaveDto, CodeDto, EntryDto, EntryInput, EntryTimesInput, MonthPlanDto, NoteField,
-  TemplateDto,
+  ApplyEntriesResultDto, ApplyMode, CalendarEventDto, CalendarEventSaveDto, CalendarEventSaveResultDto, CodeDto, EntryDto, EntryInput,
+  EntryTimesInput, EventTrainingResultDto, MonthPlanDto, NoteField, TemplateDto,
 } from '#shared/types/api'
+import { needsTrainingDialog, trainingSummary } from '~/utils/eventTraining'
 import { hasPlannedDuty } from '#shared/domain/balance'
 import { cellKey } from '#shared/domain/cells'
 import { todayIso } from '#shared/domain/dates'
@@ -86,15 +87,25 @@ function openNewEvent(date: string) {
 function openEvent(event: CalendarEventDto) {
   Object.assign(eventDialog, { open: true, event, date: event.date })
 }
+/** What saving a Pflichttermin with „im Dienstplan eintragen“ did to the plan: a dialog when days were left out. */
+const trainingResult = reactive<{ open: boolean; result: EventTrainingResultDto | null }>({ open: false, result: null })
 async function saveEvent(value: CalendarEventSaveDto) {
   const event = eventDialog.event
-  const ok = await run(() => event
-    ? $fetch<unknown>(`/api/calendar-events/${event.id}`, { method: 'PUT', body: value })
-    : $fetch<unknown>('/api/calendar-events', { method: 'POST', body: value }), de.common.saved)
-  if (ok) eventDialog.open = false
+  const saved = { value: null as CalendarEventSaveResultDto | null }
+  const ok = await run(async () => {
+    saved.value = await (event
+      ? $fetch<CalendarEventSaveResultDto>(`/api/calendar-events/${event.id}`, { method: 'PUT', body: value })
+      : $fetch<CalendarEventSaveResultDto>('/api/calendar-events', { method: 'POST', body: value }))
+  }, de.common.saved)
+  if (!ok) return
+  eventDialog.open = false
+  const planEntries = saved.value?.planEntries ?? null
+  if (needsTrainingDialog(planEntries)) Object.assign(trainingResult, { open: true, result: planEntries })
+  else if (planEntries) toast.add({ title: de.eventTraining.resultTitle, description: trainingSummary(planEntries), color: 'success' })
 }
 async function removeEvent(event: CalendarEventDto) {
-  if (!await confirm(event.requirement ? de.eventRequirements.deleteConfirm : de.calendar.confirmDelete)) return
+  const question = event.training ? de.eventTraining.deleteConfirm : event.requirement ? de.eventRequirements.deleteConfirm : de.calendar.confirmDelete
+  if (!await confirm(question)) return
   if (await run(() => $fetch<unknown>(`/api/calendar-events/${event.id}`, { method: 'DELETE' }), de.common.deleted)) eventDialog.open = false
 }
 /** „Teilnahme bestätigen“ of a Pflichttermin, from the appointment dialog. */
@@ -537,6 +548,7 @@ function navigate(nextYear: number, nextMonth: number) {
         @save="saveEvent" @remove="eventDialog.event && removeEvent(eventDialog.event)"
         @attendance="eventDialog.event && openAttendance(eventDialog.event.id)"
       />
+      <CalendarEventTrainingResult v-if="canEditEvents" v-model:open="trainingResult.open" :result="trainingResult.result" />
       <CalendarEventAttendanceDialog
         v-if="canEditEvents" v-model:open="attendance.open" :event-id="attendance.eventId" @saved="refresh"
       />

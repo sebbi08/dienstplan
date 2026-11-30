@@ -5,6 +5,7 @@ import {
 } from '../../shared/domain/calendarEvents'
 import { groupLeaveRanges } from '../../shared/domain/leave'
 import { dateRange, isWeekend, todayIso } from '../../shared/domain/dates'
+import { mayChangeTrainingEvent } from '../../shared/domain/eventTraining'
 import { isHolidayIn } from '../../shared/domain/holidays'
 import { countsAsSick, spanCovers } from '../../shared/domain/longAbsence'
 import { isPrivateCode } from '../../shared/domain/maternity'
@@ -13,13 +14,16 @@ import { isEventRequirementKind } from '../../shared/domain/requirements'
 import { isEmployedInRange, isEmployedOn, isWorkday } from '../../shared/domain/targets'
 import type { CodeKey, IsoDate, Minutes } from '../../shared/domain/types'
 import type {
-  CalendarEventAudienceDto, CalendarEventDto, CalendarKind, SessionUser, SickYearRowDto, YearCalendarDto,
+  CalendarEventAudienceDto, CalendarEventDto, CalendarKind, EventTrainingResultDto, SessionUser, SickYearRowDto, YearCalendarDto,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { calendarEventEmployees, calendarEventGroups, calendarEvents, employeeRequirements, employees, groups, requirementTypes } from '../db/schema'
+import {
+  calendarEventEmployees, calendarEventGroups, calendarEvents, employeeRequirements, employees, entries, groups, requirementTypes,
+} from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { autoEventsFor } from './autoEvents'
 import { followConfirmedEvent } from './eventRequirements'
+import { hasTrainingEntries, syncEventTraining } from './eventTraining'
 import { listGroups } from './groups'
 import { facilityHolidayRules } from './holidayRules'
 import { absenceSpansOf, contractWorkday, sickDatesWithLongAbsences } from './longAbsence'
@@ -200,20 +204,30 @@ const eventColumns = {
   end: calendarEvents.end, title: calendarEvents.title, visibility: calendarEvents.visibility,
 }
 
-/** The „Pflichttermin“ of an appointment row: its kind, the kind's name, the confirmation. */
+/** The „Pflichttermin“ of an appointment row: its kind, the kind's name, the confirmation, „im Dienstplan eintragen“. */
 const requirementColumns = {
   requirementTypeId: calendarEvents.requirementTypeId, requirementName: requirementTypes.name,
-  attendanceConfirmedAt: calendarEvents.attendanceConfirmedAt,
+  attendanceConfirmedAt: calendarEvents.attendanceConfirmedAt, planTraining: calendarEvents.planTraining,
+  trainingFullCredit: calendarEvents.trainingFullCredit,
 }
 
-interface RequirementColumns { requirementTypeId: number | null; requirementName: string | null; attendanceConfirmedAt: string | null }
+interface RequirementColumns {
+  requirementTypeId: number | null; requirementName: string | null; attendanceConfirmedAt: string | null
+  planTraining: boolean; trainingFullCredit: boolean
+}
 
-/** The DTO's `requirement`: only on a Pflichttermin; the confirmation only for an audience that sees all. */
-function withRequirement<T extends object>(event: T, row: RequirementColumns, seesAll: boolean): T & Pick<CalendarEventDto, 'requirement'> {
+/**
+ * The DTO's `requirement`: only on a Pflichttermin; the confirmation only for an audience that sees all. `training` only
+ * on a Pflichttermin whose Fortbildung goes into the plan.
+ */
+function withRequirement<T extends object>(
+  event: T, row: RequirementColumns, seesAll: boolean,
+): T & Pick<CalendarEventDto, 'requirement' | 'training'> {
   if (row.requirementTypeId === null || row.requirementName === null) return event
   return {
     ...event,
     requirement: { typeId: row.requirementTypeId, typeName: row.requirementName, confirmedAt: seesAll ? row.attendanceConfirmedAt : null },
+    ...(row.planTraining ? { training: { fullCredit: row.trainingFullCredit } } : {}),
   }
 }
 
@@ -280,9 +294,9 @@ export function loadCalendarEvents(db: Db, facilityId: number, from: IsoDate, to
     employeesOf.set(row.eventId, [...(employeesOf.get(row.eventId) ?? []), row.employeeId])
   }
   return rows
-    .map(({ requirementTypeId, requirementName, attendanceConfirmedAt, ...row }) => ({
+    .map(({ requirementTypeId, requirementName, attendanceConfirmedAt, planTraining, trainingFullCredit, ...row }) => ({
       event: { ...row, groupIds: groupsOf.get(row.id) ?? [], employeeIds: employeesOf.get(row.id) ?? [] },
-      requirement: { requirementTypeId, requirementName, attendanceConfirmedAt },
+      requirement: { requirementTypeId, requirementName, attendanceConfirmedAt, planTraining, trainingFullCredit },
     }))
     .filter(({ event }) => eventVisibleTo(event, audience))
     .map(({ event, requirement }) =>
@@ -344,6 +358,10 @@ export function dropEventLinksOnMove(tx: Db, employeeId: number, oldFacilityId: 
   tx.update(employeeRequirements).set({ calendarEventId: null }).where(and(
     eq(employeeRequirements.employeeId, employeeId), inArray(employeeRequirements.calendarEventId, oldEvents()),
   )).run()
+  // So do the plan's Fortbildung entries made from them (eventTraining.ts): saving such an appointment there leaves them be.
+  tx.update(entries).set({ calendarEventId: null }).where(and(
+    eq(entries.employeeId, employeeId), inArray(entries.calendarEventId, oldEvents()),
+  )).run()
 }
 
 export interface CalendarEventInput {
@@ -357,15 +375,33 @@ export interface CalendarEventInput {
   employeeIds: number[]
   /** „Pflichttermin“ of that kind of the facility (null = none; left out = unchanged on a change, none when new). */
   requirementTypeId?: number | null
+  /**
+   * „Ist eine Fortbildung – im Dienstplan eintragen“ (only on a Pflichttermin with times) and „Ganze Dauer als Arbeitszeit
+   * anrechnen“; left out = unchanged on a change, off when new (eventTraining.ts).
+   */
+  planTraining?: boolean
+  trainingFullCredit?: boolean
 }
 
 /**
  * Who changes the appointment: `mayRecord` – may enter Pflichttermine (employees.edit); only then may an appointment be
- * made a Pflichttermin, or a Pflichttermin be changed or deleted (403 forbidden otherwise). `today`: the Berlin date.
+ * made a Pflichttermin, or a Pflichttermin be changed or deleted (403 forbidden otherwise). `mayPlan` – may edit the
+ * plan (plan.edit); only then may an appointment put its Fortbildung into the plan, or such an appointment be changed or
+ * deleted (403). `actor`: who saves – the plan changes are recorded as theirs (needed once the plan is touched).
+ * `today`: the Berlin date.
  */
 export interface CalendarEventOptions {
   mayRecord?: boolean
+  mayPlan?: boolean
+  actor?: SessionUser
   today?: IsoDate
+  now?: Date
+}
+
+/** The acting person of a save that writes plan entries. */
+function actorOf(options: CalendarEventOptions): SessionUser {
+  if (!options.actor) throw new Error('calendar: plan entries need the acting user')
+  return options.actor
 }
 
 /**
@@ -410,10 +446,18 @@ function normalizeEvent(db: Db, facilityId: number, input: CalendarEventInput): 
     if (!isEventRequirementKind(own.builtinKey)) throw new ServiceError(400, 'event_requirement_kind')
     if (input.visibility === 'leaders') throw new ServiceError(400, 'event_requirement_audience')
   }
-  return { ...event, groupIds, employeeIds, requirementTypeId }
+  // „Im Dienstplan eintragen“ only on a Pflichttermin (400 event_training_requirement when asked without; taking
+  // „Pflichttermin“ off takes it off too) and only with a time from–to, which goes on each day (400 event_training_times).
+  if (input.planTraining === true && requirementTypeId === null) throw new ServiceError(400, 'event_training_requirement')
+  const planTraining = requirementTypeId !== null && input.planTraining === true
+  if (planTraining && (input.start === null || input.end === null || input.end <= input.start)) {
+    throw new ServiceError(400, 'event_training_times')
+  }
+  const trainingFullCredit = planTraining && input.trainingFullCredit === true
+  return { ...event, groupIds, employeeIds, requirementTypeId, planTraining, trainingFullCredit }
 }
 
-type NormalizedEvent = CalendarEventInput & { requirementTypeId: number | null }
+type NormalizedEvent = CalendarEventInput & { requirementTypeId: number | null; planTraining: boolean; trainingFullCredit: boolean }
 
 /**
  * A page still open from before „Wer sieht den Termin?“ sends the old yes/no (`visibleToStaff`) and no choice: 400
@@ -439,8 +483,8 @@ function writeAudience(tx: Db, id: number, event: CalendarEventInput): void {
 
 /** The columns of the appointment's own row. */
 function eventRow(event: NormalizedEvent) {
-  const { date, endDate, start, end, title, visibility, requirementTypeId } = event
-  return { date, endDate, start, end, title, visibility, requirementTypeId }
+  const { date, endDate, start, end, title, visibility, requirementTypeId, planTraining, trainingFullCredit } = event
+  return { date, endDate, start, end, title, visibility, requirementTypeId, planTraining, trainingFullCredit }
 }
 
 /** The name of the facility's kind (null for none). */
@@ -449,51 +493,85 @@ function requirementName(db: Db, typeId: number | null): string | null {
   return db.select({ name: requirementTypes.name }).from(requirementTypes).where(eq(requirementTypes.id, typeId)).get()?.name ?? null
 }
 
+/**
+ * A new appointment; with „im Dienstplan eintragen“ its Fortbildung goes into the plan in the same transaction
+ * (syncEventTraining; `planEntries` says what was entered and which days were left out).
+ */
 export function createCalendarEvent(
   db: Db, facilityId: number, input: CalendarEventInput, options: CalendarEventOptions = {},
-): CalendarEventDto {
+): CalendarEventDto & { planEntries?: EventTrainingResultDto } {
   if (!mayChangeEvent((input.requirementTypeId ?? null) !== null, !!options.mayRecord)) throw new ServiceError(403, 'forbidden')
+  if (!mayChangeTrainingEvent(input.planTraining === true, !!options.mayPlan)) throw new ServiceError(403, 'forbidden')
   const event = normalizeEvent(db, facilityId, input)
   return db.transaction((tx) => {
     const row = tx.insert(calendarEvents).values({ ...eventRow(event), facilityId }).returning(eventColumns).get()
     writeAudience(tx, row.id, event)
-    return withRequirement(
+    const dto = withRequirement(
       { ...row, groupIds: event.groupIds, employeeIds: event.employeeIds },
-      { requirementTypeId: event.requirementTypeId, requirementName: requirementName(tx, event.requirementTypeId), attendanceConfirmedAt: null },
+      {
+        requirementTypeId: event.requirementTypeId, requirementName: requirementName(tx, event.requirementTypeId), attendanceConfirmedAt: null,
+        planTraining: event.planTraining, trainingFullCredit: event.trainingFullCredit,
+      },
       true,
     )
+    const planEntries = event.planTraining ? syncEventTraining(tx, actorOf(options), facilityId, row.id, { now: options.now }) : null
+    return planEntries ? { ...dto, planEntries } : dto
   })
 }
 
 /**
  * Another facility's appointment gives event_not_found. A Pflichttermin whose attendance was confirmed takes the entries
  * along (followConfirmedEvent): to its new last day and kind, or – „Pflichttermin“ taken off – they stay as entered.
+ * Its Fortbildung entries in the plan follow it as well (syncEventTraining: added, changed, moved, removed – also all of
+ * them when „im Dienstplan eintragen“ goes off); such an appointment, before or after, only with `mayPlan` (403).
+ * Returns what changed in the plan (null when it plans nothing and had nothing there).
  */
 export function updateCalendarEvent(
   db: Db, facilityId: number, id: number, input: CalendarEventInput, options: CalendarEventOptions = {},
-): void {
-  const before = db.select({ requirementTypeId: calendarEvents.requirementTypeId, attendanceConfirmedAt: calendarEvents.attendanceConfirmedAt })
-    .from(calendarEvents).where(ownEvent(facilityId, id)).get()
+): EventTrainingResultDto | null {
+  const before = db.select({
+    requirementTypeId: calendarEvents.requirementTypeId, attendanceConfirmedAt: calendarEvents.attendanceConfirmedAt,
+    planTraining: calendarEvents.planTraining, trainingFullCredit: calendarEvents.trainingFullCredit,
+  }).from(calendarEvents).where(ownEvent(facilityId, id)).get()
   if (!before) throw new ServiceError(404, 'event_not_found')
   const requirementTypeId = input.requirementTypeId === undefined ? before.requirementTypeId : input.requirementTypeId
   if (!mayChangeEvent(before.requirementTypeId !== null || requirementTypeId !== null, !!options.mayRecord)) throw new ServiceError(403, 'forbidden')
-  const event = normalizeEvent(db, facilityId, { ...input, requirementTypeId })
-  db.transaction((tx) => {
+  const planTraining = input.planTraining ?? before.planTraining
+  const trainingFullCredit = input.trainingFullCredit ?? before.trainingFullCredit
+  const touchesPlan = before.planTraining || (planTraining && requirementTypeId !== null) || hasTrainingEntries(db, id)
+  if (!mayChangeTrainingEvent(touchesPlan, !!options.mayPlan)) throw new ServiceError(403, 'forbidden')
+  // Taking „Pflichttermin“ off takes „im Dienstplan eintragen“ off with it (left out = as before; asked for explicitly
+  // without a Pflichttermin: 400, see normalizeEvent).
+  const event = normalizeEvent(db, facilityId, {
+    ...input, requirementTypeId, planTraining: input.planTraining === true || (requirementTypeId !== null && planTraining), trainingFullCredit,
+  })
+  return db.transaction((tx) => {
     const confirmation = followConfirmedEvent(tx, id, before, event, options.today ?? todayIso())
     // The lists first: emptying one turns the appointment into „Nur Leitung und Träger“, the update then sets the choice.
     tx.delete(calendarEventGroups).where(eq(calendarEventGroups.eventId, id)).run()
     tx.delete(calendarEventEmployees).where(eq(calendarEventEmployees.eventId, id)).run()
     tx.update(calendarEvents).set({ ...eventRow(event), ...confirmation }).where(eq(calendarEvents.id, id)).run()
     writeAudience(tx, id, event)
+    return touchesPlan ? syncEventTraining(tx, actorOf(options), facilityId, id, { now: options.now }) : null
   })
 }
 
 /**
  * Deletes the facility's appointment (its lists go along); other ids are ignored. The entries a confirmation of a
  * Pflichttermin created stay with the people (their link becomes null). A Pflichttermin only with `mayRecord` (403).
+ * Its Fortbildung entries in the plan go first (only those made from it, logged as plan changes); such an appointment
+ * only with `mayPlan` (403). Returns what was removed from the plan (null when nothing was there).
  */
-export function deleteCalendarEvent(db: Db, facilityId: number, id: number, options: CalendarEventOptions = {}): void {
-  const row = db.select({ requirementTypeId: calendarEvents.requirementTypeId }).from(calendarEvents).where(ownEvent(facilityId, id)).get()
-  if (row && !mayChangeEvent(row.requirementTypeId !== null, !!options.mayRecord)) throw new ServiceError(403, 'forbidden')
-  db.delete(calendarEvents).where(ownEvent(facilityId, id)).run()
+export function deleteCalendarEvent(db: Db, facilityId: number, id: number, options: CalendarEventOptions = {}): EventTrainingResultDto | null {
+  const row = db.select({ requirementTypeId: calendarEvents.requirementTypeId, planTraining: calendarEvents.planTraining })
+    .from(calendarEvents).where(ownEvent(facilityId, id)).get()
+  if (!row) return null
+  if (!mayChangeEvent(row.requirementTypeId !== null, !!options.mayRecord)) throw new ServiceError(403, 'forbidden')
+  const touchesPlan = row.planTraining || hasTrainingEntries(db, id)
+  if (!mayChangeTrainingEvent(touchesPlan, !!options.mayPlan)) throw new ServiceError(403, 'forbidden')
+  return db.transaction((tx) => {
+    const removed = touchesPlan ? syncEventTraining(tx, actorOf(options), facilityId, id, { removeAll: true, now: options.now }) : null
+    tx.delete(calendarEvents).where(ownEvent(facilityId, id)).run()
+    return removed
+  })
 }

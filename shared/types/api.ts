@@ -6,6 +6,7 @@ import type { AdmissionStatus, ChildStatus } from '../domain/children'
 import type { ClosureOnlyLeave } from '../domain/closureOnlyLeave'
 import type { DocumentScope } from '../domain/documentTargets'
 import type { EveRule } from '../domain/eveRules'
+import type { TrainingSkipReason } from '../domain/eventTraining'
 import type { TemplateChoice } from '../domain/formCategories'
 import type { ItemChange } from '../domain/formHistory'
 import type { FormAnswers, FormContent, FormKind, FormSubject } from '../domain/forms'
@@ -1108,15 +1109,22 @@ export interface EntryInput {
   /** „Sonderurlaub“: a key of SPECIAL_LEAVE_REASONS and a free text (only with that code, else ignored). */
   specialLeaveReason?: string | null
   specialLeaveText?: string | null
+  /**
+   * „Volle Dauer anrechnen“ (missing = false): only on a Fortbildung with times (otherwise 400 full_credit_not_allowed);
+   * the hours account credits its whole time instead of the daily target.
+   */
+  fullCredit?: boolean
 }
 
-/** New times of one entry clicked in the plan; homeOffice only when it changes (missing = kept). */
+/** New times of one entry clicked in the plan; homeOffice and fullCredit only when they change (missing = kept). */
 export interface EntryTimesInput {
   start: Minutes
   end: Minutes
   breakStart: Minutes | null
   breakEnd: Minutes | null
   homeOffice?: boolean
+  /** „Volle Dauer anrechnen“ of a Fortbildung (400 full_credit_not_allowed on any other entry). */
+  fullCredit?: boolean
 }
 
 export interface EntryDto extends DomainEntry {
@@ -1133,6 +1141,8 @@ export interface EntryDto extends DomainEntry {
   groupId: number | null
   /** „Homeoffice – zählt ohne Stempeln“: the time counts in the time tracking as if stamped. */
   homeOffice: boolean
+  /** „Volle Dauer anrechnen“ of a Fortbildung with times (missing in old release snapshots = false). */
+  fullCredit?: boolean
 }
 
 /** An employee of another facility helping out in this facility's plan for a month (a helper column). */
@@ -2334,8 +2344,8 @@ export interface MyTimeDto {
 
 /** „Erfasst“ of one day: the home-office spans counting as stamped and the clocked minutes plus those. */
 export interface RecordedDayDto {
-  /** Home-office spans, and Arzt spans (`away`): both count as stamped. */
-  homeOffice: { start: Minutes; end: Minutes; away?: true }[]
+  /** Home-office spans, and Arzt spans (`away`; a full-credit Fortbildung also `training`): all count as stamped. */
+  homeOffice: { start: Minutes; end: Minutes; away?: true; training?: true }[]
   recordedMinutes: Minutes
 }
 
@@ -2427,6 +2437,11 @@ export interface CalendarEventDto {
   employeeIds: number[]
   /** Only on a „Pflichttermin“: the kind its participants (the people „Wer sieht den Termin?“ names) keep by attending. */
   requirement?: CalendarEventRequirementDto
+  /**
+   * Only on a Pflichttermin with „Ist eine Fortbildung – im Dienstplan eintragen“: whether its entries credit their whole
+   * time („Ganze Dauer als Arbeitszeit anrechnen“).
+   */
+  training?: { fullCredit: boolean }
 }
 
 export interface CalendarEventRequirementDto {
@@ -2440,7 +2455,33 @@ export interface CalendarEventRequirementDto {
  * An appointment as the dialog saves it (POST/PUT /api/calendar-events); the lists only count for their choice.
  * `requirementTypeId`: „Pflichttermin“ of that kind (null = none; left out = unchanged on a change, none when new).
  */
-export type CalendarEventSaveDto = Omit<CalendarEventDto, 'id' | 'requirement'> & { requirementTypeId?: number | null }
+export type CalendarEventSaveDto = Omit<CalendarEventDto, 'id' | 'requirement' | 'training'> & {
+  requirementTypeId?: number | null
+  /**
+   * „Ist eine Fortbildung – im Dienstplan eintragen“ (only on a Pflichttermin with times; left out = unchanged on a change,
+   * off when new) and „Ganze Dauer als Arbeitszeit anrechnen“ (left out = unchanged, off when new).
+   */
+  planTraining?: boolean
+  trainingFullCredit?: boolean
+}
+
+/**
+ * What saving a Pflichttermin with „im Dienstplan eintragen“ (or deleting it, or confirming its attendance) did to the
+ * plan: Fortbildung entries added, changed and removed, and per person and reason the days that got none.
+ */
+export interface EventTrainingResultDto {
+  added: number
+  changed: number
+  removed: number
+  skipped: { employeeId: number; name: string; reason: TrainingSkipReason; dates: IsoDate[] }[]
+}
+
+/** The answer of POST /api/calendar-events and PUT /api/calendar-events/:id: the plan's Fortbildung entries when any changed or were meant. */
+export interface CalendarEventSaveResultDto {
+  ok: true
+  id: number
+  planEntries: EventTrainingResultDto | null
+}
 
 /**
  * „Teilnahme bestätigen“ of a Pflichttermin appointment (whoever enters Pflichttermine, employees.edit): the

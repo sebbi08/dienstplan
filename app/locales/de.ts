@@ -279,6 +279,7 @@ export const de = {
     homeOffice: (span: string) => `Homeoffice (laut Plan) ${span}`,
     /** An Arzt entry of the day: counted as if stamped, changed only in the plan. */
     doctor: (span: string) => `Arzt (laut Plan) ${span}`,
+    training: (span: string) => `Fortbildung, volle Dauer (laut Plan) ${span}`,
     /** A whole Büro/VZ day without times with what it credits: „Büro (ganzer Tag): 7:48 (Tagessoll)“. */
     fullDay: (what: string, duration: string) => `${what}: ${duration} (Tagessoll)`,
     planCounted: 'zählt nach Plan',
@@ -414,6 +415,33 @@ export const de = {
     plannedSpan: (from: string, to: string) => `geplant vom ${from} bis ${to}`,
     plannedKind: (kind: string, planned: string) => `${kind} ${planned}`,
     openItem: (count: number) => (count === 1 ? '1 Pflichttermin: Teilnahme bestätigen' : `${count} Pflichttermine: Teilnahme bestätigen`),
+  },
+  // Pflichttermin as Fortbildung in the plan (EventDialog, EventTrainingResult, the delete question).
+  eventTraining: {
+    checkbox: 'Ist eine Fortbildung – im Dienstplan eintragen',
+    checkboxHint: 'Alle Teilnehmenden bekommen an jedem Tag des Termins „Fortbildung“ mit der Uhrzeit im Dienstplan – wie eine Änderung von Hand, bis zur nächsten Freigabe. Wer an dem Tag abwesend ist, bekommt nichts.',
+    fullCredit: 'Ganze Dauer als Arbeitszeit anrechnen',
+    fullCreditHint: 'Das Stundenkonto rechnet die ganze Zeit des Termins an statt des Tagessolls. Was über dem Tagessoll liegt, wird Überstunden.',
+    noPlanRight: 'Geht nur mit dem Recht, den Dienstplan zu bearbeiten.',
+    timesRequired: 'Für „Im Dienstplan eintragen“ bitte die Uhrzeit von–bis angeben. Sie gilt an jedem Tag des Termins.',
+    multiDayHint: 'Bei mehreren Tagen gilt die Uhrzeit an jedem Tag; Samstag und Sonntag bleiben frei.',
+    offHint: 'Beim Speichern werden die Fortbildungen aus diesem Termin aus dem Dienstplan entfernt. Von Hand eingetragene bleiben.',
+    lockedHint: 'Diese Fortbildung steht im Dienstplan. Ändern oder löschen kann den Termin nur, wer auch den Dienstplan bearbeiten darf.',
+    deleteConfirm: 'Diesen Pflichttermin löschen? Die Fortbildungen aus diesem Termin werden aus dem Dienstplan entfernt (von Hand eingetragene bleiben). Bestätigte Teilnahmen bleiben bei den Personen eingetragen.',
+    resultTitle: 'Fortbildung im Dienstplan',
+    counts: (added: number, changed: number, removed: number) => [
+      added ? `${added} ${added === 1 ? 'Tag' : 'Tage'} eingetragen` : '',
+      changed ? `${changed} geändert` : '',
+      removed ? `${removed} entfernt` : '',
+    ].filter(Boolean).join(' · ') || 'Im Dienstplan hat sich nichts geändert.',
+    skippedTitle: 'Nicht eingetragen',
+    skippedHint: 'An diesen Tagen steht keine Fortbildung im Dienstplan. Bei Überschneidungen bitte den Dienst anpassen und den Termin noch einmal speichern – oder die Fortbildung von Hand eintragen.',
+    reasons: {
+      not_employed: 'nicht beschäftigt', holiday: 'Feiertag', closure: 'Schließzeit / Schließtag', leave: 'Urlaub',
+      absent: 'abwesend', elsewhere: 'hilft in einer anderen Einrichtung aus', training: 'Fortbildung schon eingetragen',
+      conflict: 'Überschneidung mit einem Eintrag',
+    },
+    skippedLine: (name: string, reason: string, dates: string) => `${name}: ${dates} – ${reason}`,
   },
   terminal: {
     title: 'Stempeln', choose: 'Bitte deinen Namen antippen.', pin: 'PIN', back: 'Zurück', empty: 'Für niemanden ist eine PIN hinterlegt.',
@@ -600,6 +628,9 @@ export const de = {
     start: 'Von', end: 'Bis', breakStart: 'Pause von', breakEnd: 'Pause bis', note: 'Notiz (optional)', save: 'Eintragen',
     homeOffice: 'Homeoffice – zählt ohne Stempeln',
     homeOfficeHint: 'Die Zeit zählt im Stundenkonto, als wäre sie gestempelt. Hat es nicht stattgefunden: Eintrag löschen oder ändern.',
+    /** „Volle Dauer anrechnen“: only on a Fortbildung with times. */
+    fullCredit: 'Volle Dauer anrechnen',
+    fullCreditHint: 'Das Stundenkonto rechnet die ganze Zeit an statt des Tagessolls (z. B. eine lange Fortbildung an einem kurzen Tag). Ohne Haken zählt das Tagessoll.',
     /** A timed code (Büro, VZ) may stay without times: the whole day. */
     fullDayHint: 'Ohne „Von“ und „Bis“ gilt der ganze Tag – er zählt das volle Tagessoll.',
     fullDayNoBreak: 'Eine Pause geht nur mit „Von“ und „Bis“.',
@@ -636,6 +667,7 @@ export const de = {
     missingEntry: (name: string) => `${name}: kein Eintrag`,
     // A duty still planned on a day of an entered long absence (Langzeitkrank, Kur/Reha, Sonstiges); no reason told.
     longAbsenceDuty: (name: string) => `${name}: Dienst eingetragen, obwohl längere Abwesenheit – zählt nicht mit, bitte entfernen`,
+    trainingConflict: (name: string, title: string) => `${name}: Fortbildung „${title}“ nicht eingetragen – ein Eintrag liegt in ihrer Zeit. Bitte anpassen und den Termin noch einmal speichern.`,
     /** A group rule names its group first: „Mäuse – Frühdienst ab 7:00: 1× eingetragen (2 benötigt)“. */
     coverage: (label: string, found: number, required: number, group?: string) =>
       `${group ? `${group} – ` : ''}${label}: ${found}× eingetragen (${required} benötigt)`,
@@ -3989,6 +4021,9 @@ export const de = {
     event_not_over: 'Die Teilnahme kann erst ab dem letzten Tag des Termins bestätigt werden.',
     event_confirmed_future: 'Die Teilnahme ist schon bestätigt. Der Termin kann deshalb nicht in die Zukunft verlegt werden, sonst lägen die Einträge in der Zukunft.',
     attendance_person_invalid: 'Die Liste ist nicht mehr aktuell. Bitte neu laden (F5) und noch einmal bestätigen.',
+    event_training_requirement: '„Im Dienstplan eintragen“ geht nur bei einem Pflichttermin.',
+    event_training_times: 'Für „Im Dienstplan eintragen“ bitte die Uhrzeit von–bis angeben (Ende nach Beginn). Sie gilt an jedem Tag des Termins.',
+    full_credit_not_allowed: '„Volle Dauer anrechnen“ geht nur bei einer Fortbildung mit Uhrzeit.',
     hours_not_found: 'Dieser Eintrag existiert nicht mehr.',
     adjustment_not_found: 'Dieser Ausgleich existiert nicht mehr.',
     entitlement_not_found: 'Dieser Urlaubsanspruch existiert nicht mehr.',

@@ -2,7 +2,7 @@
 import { formatDuration } from '#shared/domain/time'
 import type { CodeDto, EntryInput } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { allowsFullDay, allowsHomeOffice, timeEntryInput } from '~/utils/timeEntry'
+import { allowsFullCredit, allowsFullDay, allowsHomeOffice, timeEntryInput } from '~/utils/timeEntry'
 import type { LawEntry } from '#shared/domain/workingTimeLaw'
 import { exceedsMaxDailyWith, workTime } from '~/utils/workTime'
 
@@ -11,7 +11,7 @@ const props = defineProps<{ code: CodeDto | null; dayEntries?: LawEntry[][] }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ submit: [entry: EntryInput] }>()
 
-const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', note: '', homeOffice: false })
+const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', note: '', homeOffice: false, fullCredit: false })
 const error = ref('')
 const hint = computed(() => workTime(form))
 /** More than 10 hours with the cell's other entries (one of several cells is enough). */
@@ -25,10 +25,12 @@ const title = computed(() => (props.code ? de.modal.codeTitle(props.code.label) 
 const homeOfficeAllowed = computed(() => allowsHomeOffice(props.code))
 /** A timed code (Büro, VZ) may stay without times: the whole day. */
 const fullDayAllowed = computed(() => allowsFullDay(props.code))
+/** „Volle Dauer anrechnen“: a Fortbildung with times. */
+const fullCreditAllowed = computed(() => allowsFullCredit(props.code))
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  Object.assign(form, { start: '', end: '', breakStart: '', breakEnd: '', note: '', homeOffice: false })
+  Object.assign(form, { start: '', end: '', breakStart: '', breakEnd: '', note: '', homeOffice: false, fullCredit: false })
   error.value = ''
 })
 
@@ -61,6 +63,10 @@ function submit() {
         <UCheckbox
           v-if="homeOfficeAllowed" v-model="form.homeOffice" class="col-span-2" :label="de.modal.homeOffice"
           :description="de.modal.homeOfficeHint"
+        />
+        <UCheckbox
+          v-if="fullCreditAllowed" v-model="form.fullCredit" class="col-span-2" :label="de.modal.fullCredit"
+          :description="de.modal.fullCreditHint"
         />
         <p v-if="error" class="col-span-2 text-sm text-red-600">{{ error }}</p>
         <div class="col-span-2 flex justify-end gap-2">

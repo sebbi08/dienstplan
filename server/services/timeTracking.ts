@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, isNull, lt, lte } from 'drizzle-orm'
 import type { ActualTime } from '../../shared/domain/balance'
-import { computeDay, creditsDailyTarget, hasPlannedDuty, isFullDayTimed, isWorkEntry, usesRecords } from '../../shared/domain/balance'
+import { computeDay, creditsTargetOnly, hasPlannedDuty, isFullDayTimed, isWorkEntry, usesRecords } from '../../shared/domain/balance'
 import { cellKey } from '../../shared/domain/cells'
 import { addDays, daysInMonth, isWeekend, monthDates, toIsoDate, weekday } from '../../shared/domain/dates'
 import { describeCellDetailed } from '../../shared/domain/describe'
@@ -289,7 +289,7 @@ export function getTimeMonth(
       // Only these days add up to the sheet's Soll and Differenz (the hours account starts at balanceStart).
       inBalance: countsForBalance(employee.info, date),
       usesRecords: usesRecords(actual, date), absence, otherEntries,
-      targetCredit: creditsDailyTarget(dayEntries),
+      targetCredit: creditsTargetOnly(dayEntries),
       fullDay: fullDayOf(dayEntries, counted.credit),
       warnings: inRange && !sickLeave
         ? [...timeWarnings(date, employeeId, dayEntries, records, employee.breakMode), ...lawWarnings(date, dayEntries, records)]

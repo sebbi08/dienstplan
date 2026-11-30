@@ -49,7 +49,19 @@ export function resolveEntry(db: Db, facilityId: number, input: EntryInput): Res
     const creditMode = values.kind === 'code' ? codeCreditMode(db, values.absenceCodeId) ?? 'none' : 'timed'
     assertHomeOffice({ kind: values.kind, creditMode, start: values.start ?? null, end: values.end ?? null }, codeKeyOf(db, values.absenceCodeId))
   }
-  return { ...values, homeOffice }
+  const fullCredit = input.fullCredit ?? false
+  if (fullCredit) assertFullCredit(db, { kind: values.kind, absenceCodeId: values.absenceCodeId ?? null, start: values.start ?? null, end: values.end ?? null })
+  return { ...values, homeOffice, fullCredit }
+}
+
+/**
+ * „Volle Dauer anrechnen“ only fits a Fortbildung with times (isFullCreditTraining); anything else gives
+ * full_credit_not_allowed.
+ */
+function assertFullCredit(db: Db, entry: { kind: EntryKind; absenceCodeId: number | null; start: Minutes | null; end: Minutes | null }): void {
+  if (entry.kind !== 'code' || codeKeyOf(db, entry.absenceCodeId) !== 'training' || entry.start === null || entry.end === null) {
+    throw new ServiceError(400, 'full_credit_not_allowed')
+  }
 }
 
 function resolveTimes(db: Db, facilityId: number, input: EntryInput): ResolvedEntry {
@@ -477,7 +489,8 @@ export function dayConflict(day: DomainEntry[], changed: DomainEntry): string | 
  * Changes the times of one timed entry (clicked in the plan). A fixed shift whose start or end changes
  * becomes a special shift; a fixed shift with only a changed break stays a fixed shift. The entry keeps its group.
  * `homeOffice` sets „Homeoffice – zählt ohne Stempeln“ (only on working time, else home_office_not_allowed); missing
- * keeps it.
+ * keeps it. `fullCredit` sets „volle Dauer anrechnen“ (only on a Fortbildung, else full_credit_not_allowed); missing
+ * keeps it. A Fortbildung made from a Pflichttermin counts as entered by hand once changed here (its link goes).
  */
 export function updateEntryTimes(
   db: Db, actor: SessionUser, facilityId: number, id: number, change: EntryTimesChange, now: Date = new Date(),
@@ -486,12 +499,13 @@ export function updateEntryTimes(
   if (entry.helpFacilityId !== null) assertHelpersAllowed(db, facilityId, [entry.employeeId])
   if (entry.start === null || entry.end === null) throw new ServiceError(400, 'not_a_timed_entry')
   const isBreak = entry.kind === 'break'
-  const { homeOffice, ...times } = change
+  const { homeOffice, fullCredit, ...times } = change
   const span = { ...times, breakStart: isBreak ? null : times.breakStart, breakEnd: isBreak ? null : times.breakEnd }
   if (homeOffice) {
     const creditMode = entry.kind === 'code' ? codeCreditMode(db, entry.absenceCodeId) ?? 'none' : 'timed'
     assertHomeOffice({ kind: entry.kind, creditMode, start: span.start, end: span.end }, codeKeyOf(db, entry.absenceCodeId))
   }
+  if (fullCredit) assertFullCredit(db, { kind: entry.kind, absenceCodeId: entry.absenceCodeId, start: span.start, end: span.end })
   const spanError = validateSpan(span)
   if (spanError) throw new ServiceError(400, `span_${spanError}`)
   const becomesSpecial = entry.kind === 'shift' && (span.start !== entry.start || span.end !== entry.end)
@@ -505,9 +519,15 @@ export function updateEntryTimes(
     const conflict = dayConflict(dayEntries.map(candidate => (candidate === self ? changed : candidate)), changed)
     if (conflict) throw new ServiceError(400, conflict)
 
+    // A Fortbildung made from a Pflichttermin and changed by hand is entered by hand from now on: the appointment leaves it be.
+    const changedByHand = span.start !== entry.start || span.end !== entry.end || span.breakStart !== entry.breakStart
+      || span.breakEnd !== entry.breakEnd || (homeOffice !== undefined && homeOffice !== entry.homeOffice)
+      || (fullCredit !== undefined && fullCredit !== entry.fullCredit)
     tx.update(entries).set({
       ...span, ...(becomesSpecial ? { kind: 'special' as const, shiftTemplateId: null } : {}),
       ...(homeOffice === undefined ? {} : { homeOffice }),
+      ...(fullCredit === undefined ? {} : { fullCredit }),
+      ...(changedByHand ? { calendarEventId: null } : {}),
       updatedAt: now.toISOString(), updatedBy: actor.id,
     }).where(eq(entries.id, id)).run()
     logChange(tx, {

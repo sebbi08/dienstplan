@@ -282,7 +282,8 @@ describe('upgrading a filled database through migrateDb', () => {
     const after = sqlite.prepare('SELECT * FROM entries ORDER BY id').all() as Record<string, unknown>[]
     // group_id comes with the later migration 0022.
     // (group_id comes with the later 0022_groups, home_office with 0069, employee_child_id with 0086, the Sonderurlaub reason with 0089.)
-    expect(after.map(({ help_facility_id: _, group_id: __, home_office: ___, employee_child_id: ____, special_leave_reason: _reason, special_leave_text: _text, ...rest }) => rest)).toEqual(before)
+    // (full_credit and calendar_event_id with 0143_event_training.)
+    expect(after.map(({ help_facility_id: _, group_id: __, home_office: ___, employee_child_id: ____, special_leave_reason: _reason, special_leave_text: _text, full_credit: _full, calendar_event_id: _event, ...rest }) => rest)).toEqual(before)
     expect(after.map(row => row.help_facility_id)).toEqual([null, null])
     expect(count(sqlite, 'help_outs')).toBe(0)
     sqlite.exec('INSERT INTO facilities (id, name) VALUES (2, \'Krippe\')')
@@ -317,7 +318,8 @@ describe('upgrading a filled database through migrateDb', () => {
       const after = sqlite.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all() as Record<string, unknown>[]
       // (weekdays of the coverage rules comes with the later 0038_opening_hours, the birthday of employees with 0044,
       // home_office of entries with 0069, of week template entries with 0070; employee_child_id of entries with 0086, the Sonderurlaub reason with 0089.)
-      expect(withoutPersonnel(withoutReminders(after.map(({ group_id: _, weekdays: __, home_office: ___, employee_child_id: ____, special_leave_reason: _reason, special_leave_text: _text, ...rest }) => rest))), table)
+      // full_credit and calendar_event_id of entries with 0143_event_training.
+      expect(withoutPersonnel(withoutReminders(after.map(({ group_id: _, weekdays: __, home_office: ___, employee_child_id: ____, special_leave_reason: _reason, special_leave_text: _text, full_credit: _full, calendar_event_id: _event, ...rest }) => rest))), table)
         .toEqual(before[table])
       expect(after.every(row => row.group_id === null), table).toBe(true)
     }
@@ -2974,6 +2976,29 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     const after = sqlite.prepare('SELECT * FROM employees ORDER BY id').all() as Record<string, unknown>[]
     expect(after.map(row => row.closure_only_leave)).toEqual([0, 0])
     expect(after.map(({ closure_only_leave: _, ...rest }) => rest)).toEqual(before)
+  })
+
+  it('0143 adds the Fortbildung marks off everywhere; an entry\'s appointment link goes with the appointment (SET NULL)', () => {
+    const { db, sqlite } = databaseAt('0142')
+    sqlite.exec(`
+      INSERT INTO employees (id, name, short_name, facility_id) VALUES (1, 'Anna', 'An', 1);
+      INSERT INTO calendar_events (id, facility_id, date, title) VALUES (7, 1, '2026-12-01', 'Erste Hilfe');
+      INSERT INTO entries (id, employee_id, date, kind, start, end, updated_at) VALUES (1, 1, '2026-12-01', 'special', 540, 600, 'now');
+    `)
+    const before = { entries: sqlite.prepare('SELECT * FROM entries').all(), events: sqlite.prepare('SELECT * FROM calendar_events').all() }
+    migrateThrough(db, '0143')
+    const entries = sqlite.prepare('SELECT * FROM entries').all() as Record<string, unknown>[]
+    const events = sqlite.prepare('SELECT * FROM calendar_events').all() as Record<string, unknown>[]
+    expect(entries.map(({ full_credit: full, calendar_event_id: event, ...rest }) => [full, event, rest])).toEqual([[0, null, (before.entries as object[])[0]]])
+    expect(events.map(({ plan_training: plan, training_full_credit: credit, ...rest }) => [plan, credit, rest])).toEqual([[0, 0, (before.events as object[])[0]]])
+    const foreignKey = (sqlite.prepare('PRAGMA foreign_key_list(entries)').all() as { from: string; table: string; on_delete: string }[])
+      .filter(key => key.from === 'calendar_event_id').map(key => [key.table, key.on_delete])
+    expect(foreignKey).toEqual([['calendar_events', 'SET NULL']])
+    expect((sqlite.prepare('PRAGMA index_list(entries)').all() as { name: string }[]).map(index => index.name)).toContain('entries_calendar_event')
+    sqlite.exec('UPDATE entries SET calendar_event_id = 7 WHERE id = 1')
+    expect(() => sqlite.exec('UPDATE entries SET calendar_event_id = 99 WHERE id = 1')).toThrow(/FOREIGN KEY/)
+    sqlite.exec('DELETE FROM calendar_events WHERE id = 7')
+    expect(sqlite.prepare('SELECT id, calendar_event_id FROM entries').all()).toEqual([{ id: 1, calendar_event_id: null }])
   })
 
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {
