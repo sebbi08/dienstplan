@@ -1,10 +1,14 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { employeeHours, employees, entries, facilities, leaveEntitlements, longAbsences, parentalLeaves } from '../../server/db/schema'
-import { previewClosuresForNew } from '../../server/services/closurePreview'
+import {
+  employeeHours, employees, entries, facilities, leaveEntitlements, longAbsences, parentalLeaves, weekTemplateEntries,
+} from '../../server/db/schema'
+import { previewClosuresForEmployee, previewClosuresForNew } from '../../server/services/closurePreview'
 import { createClosure, updateClosure } from '../../server/services/closures'
-import { createEmployee, getEmployee, moveEmployeeToFacility, setClosureOnlyLeave, setEntitlement } from '../../server/services/employees'
+import {
+  createEmployee, getEmployee, moveEmployeeToFacility, setClosureOnlyContract, setClosureOnlyLeave, setEntitlement,
+} from '../../server/services/employees'
 import { applyToCells } from '../../server/services/entries'
 import { getLeaveAccount } from '../../server/services/leave'
 import { enterLeave } from '../../server/services/leaveEntries'
@@ -14,12 +18,13 @@ import { createLeaveRequest, decideLeaveRequest, previewLeaveRequest, setLeaveMo
 import { loadEntries } from '../../server/services/queries'
 import { releaseMonth } from '../../server/services/release'
 import { revertToRelease } from '../../server/services/revert'
+import { applyWeekTemplate, createWeekTemplate } from '../../server/services/weekTemplates'
 import { ServiceError } from '../../server/lib/errors'
 import { cellKey } from '../../shared/domain/cells'
 import type { ClosureOnlyLeave } from '../../shared/domain/closureOnlyLeave'
 import { PERMISSION_KEYS } from '../../shared/domain/permissions'
 import type { SessionUser } from '../../shared/types/api'
-import { addEmployee, addFacility, addUser, codeId, createTestDb, errorCode, makePlanner } from '../helpers/fixtures'
+import { addEmployee, addFacility, addHelpOut, addUser, codeId, createTestDb, errorCode, makePlanner, templateId } from '../helpers/fixtures'
 
 // Facility 1 lies in Baden-Württemberg. The TVöD switch is turned off for the statutory cases (with it on the TVöD
 // entitlement is the contractual one, see „the contractual entitlement“). 2026-08-03 and 2026-11-02 are Mondays without
@@ -432,6 +437,168 @@ describe('„Urlaub nur an Schließtagen“', () => {
     })
   })
 
+  describe('a closure over the turn of the year (23.12.2026–08.01.2027)', () => {
+    const christmas = { startDate: '2026-12-23', endDate: '2027-01-08', label: 'Weihnachten', mode: 'vacation' as const }
+
+    it('counts as entered only for the year it starts in: no top-up for 2027 until a 2027 closure is entered', () => {
+      setLeaveModule(db, { enabled: true, plannerIds: [] })
+      createClosure(db, leitung, 1, summer)
+      createClosure(db, leitung, 1, autumn)
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      const annaUser = addUser(db, 'anna', 'observer', anna)
+      // 2026: 25 closure days, all taken – nothing is carried into 2027.
+      expect(accountOf(anna, 2027).closureOnly).toEqual(counted(0, 20, 0, { closuresEntered: false }))
+      createClosure(db, leitung, 1, christmas)
+      expect(accountOf(anna).closureOnly?.closuresEntered).toBe(true)
+      expect(accountOf(anna).account.available).toBe(0)
+      // 2027: 4., 5., 7. and 8. January (6 January is a public holiday in Baden-Württemberg) are counted and booked, but the
+      // year is not entered yet: no top-up, the neutral notice stays.
+      const next = accountOf(anna, 2027)
+      expect(next.closureOnly).toEqual(counted(4, 20, 0, { closuresEntered: false }))
+      expect(next.account).toMatchObject({ entitlement: 4, carriedOver: 0, available: 0 })
+      // Leave in March 2027 is refused (the reviewer's probe: 15 days 01.–19.03.2027), in the plan and as a request.
+      expect(errorCode(() => vacation(anna, '2027-03-01', '2027-03-19'))).toBe('closure_only_leave')
+      expect(loadEntries(db, { employeeId: anna, from: '2027-03-01', to: '2027-03-31' })).toEqual([])
+      expect(errorCode(() => createLeaveRequest(db, annaUser, { from: '2027-03-01', to: '2027-03-19', note: '' }, today))).toBe('closure_only_leave')
+      // The previews say the same: 2027 not entered.
+      expect(previewClosuresForEmployee(db, 1, anna, today)[1]!.closureOnly).toMatchObject({ closuresEntered: false, shortfall: 0 })
+      expect(previewClosuresForNew(db, 1, { validFrom: '2026-01-01', workdays: 31, closureOnlyLeave: true })[1]!.closureOnly)
+        .toMatchObject({ closuresEntered: false, shortfall: 0 })
+      // Once the summer closure 2027 is entered, the year is: 4 + 15 closure days, 1 day topped up to the minimum.
+      createClosure(db, leitung, 1, summer2027)
+      expect(accountOf(anna, 2027).closureOnly).toEqual(counted(19, 20, 1))
+      expect(accountOf(anna, 2027).account).toMatchObject({ entitlement: 20, available: 1 })
+      vacation(anna, '2027-03-01', '2027-03-01')
+      expect(errorCode(() => vacation(anna, '2027-03-02', '2027-03-02'))).toBe('closure_only_leave')
+    })
+
+    it('a closure starting in 2027 makes 2027 entered even when it is a short one', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      createClosure(db, leitung, 1, { startDate: '2027-01-04', endDate: '2027-01-08', label: 'Neujahr', mode: 'vacation' })
+      expect(accountOf(anna, 2027).closureOnly).toEqual(counted(4, 20, 16))
+    })
+  })
+
+  describe('the contractual entitlement per person („Vertraglicher Urlaubsanspruch“)', () => {
+    beforeEach(() => {
+      db.update(facilities).set({ tvoedSue: true }).where(eq(facilities.id, 1)).run()
+      createClosure(db, leitung, 1, summer)
+    })
+
+    it('is „nach TVöD“ by default: the facility\'s TVöD switch (the behaviour so far)', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      expect(getEmployee(db, 1, anna, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'tvoed', closureOnlyContractDays: null })
+      expect(accountOf(anna).closureOnly).toEqual(counted(15, 20, 15, { contractDays: 30, contractSource: 'tvoed' }))
+    })
+
+    it('„nur gesetzlicher Mindesturlaub“ tops up to the statutory minimum only, ignoring the TVöD switch and recorded entitlements', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      expect(setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'statutory', closureOnlyContractDays: 25 }, leitung))
+        .toEqual({ closureOnlyContract: 'statutory', closureOnlyContractDays: null })
+      expect(accountOf(anna).closureOnly).toEqual(counted(15, 20, 5))
+      expect(accountOf(anna).account).toMatchObject({ entitlement: 20, available: 5 })
+      vacation(anna, '2026-11-02', '2026-11-06')
+      expect(errorCode(() => vacation(anna, '2026-11-09', '2026-11-09'))).toBe('closure_only_leave')
+      // A recorded entitlement from before (28 days) no longer counts either.
+      const berta = addEmployee(db, 'Berta')
+      setEntitlement(db, 1, berta, 2026, { days: 28, carriedOverDays: 0 }, leitung)
+      setClosureOnlyLeave(db, 1, berta, true, 2026, leitung)
+      setClosureOnlyContract(db, 1, berta, { closureOnlyContract: 'statutory', closureOnlyContractDays: null }, leitung)
+      expect(accountOf(berta).closureOnly).toEqual(counted(15, 20, 5))
+    })
+
+    it('„eigener Wert“ tops up to the own value (at least the minimum), pro rata in a year of joining', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'own', closureOnlyContractDays: 26 }, leitung)
+      expect(accountOf(anna).closureOnly).toEqual(counted(15, 20, 11, { contractDays: 26, contractSource: 'own' }))
+      expect(getEmployee(db, 1, anna, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'own', closureOnlyContractDays: 26 })
+      // Below the minimum the minimum wins.
+      setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'own', closureOnlyContractDays: 17.5 }, leitung)
+      expect(accountOf(anna).closureOnly).toEqual(counted(15, 20, 5, { contractDays: 17.5, contractSource: 'own' }))
+      // Joining on 1 August: 5 full months, 24 × 5 / 12 = 10.
+      const dora = closureOnlyPerson(db, leitung, { name: 'Dora', validFrom: '2026-08-01' })
+      setClosureOnlyContract(db, 1, dora, { closureOnlyContract: 'own', closureOnlyContractDays: 24 }, leitung)
+      expect(accountOf(dora).closureOnly).toMatchObject({ contractDays: 10, contractSource: 'own', statutoryMinimum: 8.33 })
+      // Back to „nach TVöD“: the own value is dropped.
+      expect(setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'tvoed', closureOnlyContractDays: 26 }, leitung))
+        .toEqual({ closureOnlyContract: 'tvoed', closureOnlyContractDays: null })
+      expect(accountOf(anna).closureOnly?.contractSource).toBe('tvoed')
+    })
+
+    it('needs a valid own value and the same right as the entitlement', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      for (const days of [null, -1, 60.5, 20.3, Number.NaN]) {
+        expect(errorCode(() => setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'own', closureOnlyContractDays: days }, leitung)))
+          .toBe('closure_only_contract_days')
+      }
+      const own = addUser(db, 'anna', 'observer', anna)
+      expect(errorCode(() => setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'statutory', closureOnlyContractDays: null }, own))).toBe('own_account')
+      expect(errorCode(() => setClosureOnlyContract(db, 1, 999, { closureOnlyContract: 'statutory', closureOnlyContractDays: null }, leitung)))
+        .toBe('employee_not_found')
+      expect(getEmployee(db, 1, anna, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'tvoed' })
+    })
+  })
+
+  describe('old week templates holding Urlaub', () => {
+    it('are checked like Urlaub entered by hand: refused as a whole beyond the counted entitlement', () => {
+      createClosure(db, leitung, 1, summer)
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      const berta = addEmployee(db, 'Berta')
+      const template = createWeekTemplate(db, 1, {
+        name: 'Alt', groupId: null, entries: [{ employeeId: berta, weekday: 0, kind: 'shift', templateId: templateId(db, 'F1') }],
+      })
+      // An old database: Urlaub Monday to Friday for Anna (saving a template filters Urlaub out today).
+      for (let weekday = 0; weekday < 5; weekday++) {
+        db.insert(weekTemplateEntries).values({ weekTemplateId: template.id, employeeId: anna, weekday, kind: 'code', absenceCodeId: codeId(db, 'vacation') }).run()
+      }
+      // The 5 days up to the minimum fit …
+      expect(applyWeekTemplate(db, leitung, 1, template.id, '2026-11-02').filled).toBe(6)
+      expect(accountOf(anna).account.available).toBe(0)
+      // … another week does not: refused, nothing of it written (Berta's shift neither).
+      const refusal = catchError(() => applyWeekTemplate(db, leitung, 1, template.id, '2026-11-09'))
+      expect(refusal?.code).toBe('closure_only_template')
+      expect(refusal?.details).toEqual({ name: 'Anna', year: 2026, left: 0 })
+      for (const employeeId of [anna, berta]) expect(loadEntries(db, { employeeId, from: '2026-11-09', to: '2026-11-15' })).toEqual([])
+      // Over a closure the template writes nothing anyway (closure days are skipped).
+      expect(applyWeekTemplate(db, leitung, 1, template.id, '2026-08-03')).toMatchObject({ filled: 0 })
+    })
+  })
+
+  describe('a help-out day over a closure', () => {
+    it('gives the closure day back while helping out and books it again as Urlaub once the help-out goes', () => {
+      const krippe = addFacility(db, 'Krippe')
+      const leitungB = addUser(db, 'leitung-b', 'admin', null, krippe)
+      createClosure(db, leitung, 1, summer)
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      addHelpOut(db, anna, krippe, 2026, 8)
+      expect(accountOf(anna).account.available).toBe(5)
+      // Krippe plans Anna on 4 August: the closure booking there is replaced, the leave day is free again.
+      applyToCells(db, leitungB, krippe, [{ employeeId: anna, date: '2026-08-04' }], 'replace', { kind: 'shift', templateId: templateId(db, 'F1', krippe) })
+      expect(accountOf(anna).closureOnly).toEqual(counted(15, 20, 5))
+      expect(accountOf(anna).account.available).toBe(6)
+      // Krippe clears the day: the home closure books it again as Urlaub, the account is as before.
+      applyToCells(db, leitungB, krippe, [{ employeeId: anna, date: '2026-08-04' }], 'clear', null)
+      const day = loadEntries(db, { employeeId: anna, from: '2026-08-04', to: '2026-08-04' })
+      expect(day.map(entry => [entry.codeKey, entry.closureId !== null])).toEqual([['vacation', true]])
+      expect(accountOf(anna).account.available).toBe(5)
+    })
+
+    it('books the closure again even when the freed day was used outside meanwhile (closure bookings are never refused)', () => {
+      const krippe = addFacility(db, 'Krippe')
+      const leitungB = addUser(db, 'leitung-b', 'admin', null, krippe)
+      createClosure(db, leitung, 1, summer)
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      addHelpOut(db, anna, krippe, 2026, 8)
+      applyToCells(db, leitungB, krippe, [{ employeeId: anna, date: '2026-08-04' }], 'replace', { kind: 'shift', templateId: templateId(db, 'F1', krippe) })
+      vacation(anna, '2026-11-02', '2026-11-09')
+      applyToCells(db, leitungB, krippe, [{ employeeId: anna, date: '2026-08-04' }], 'clear', null)
+      // The account is 1 day in the minus; no new Urlaub outside can be added, the existing stays editable.
+      expect(accountOf(anna).account.available).toBe(-1)
+      expect(errorCode(() => vacation(anna, '2026-11-10', '2026-11-10'))).toBe('closure_only_leave')
+      vacation(anna, '2026-11-09', '2026-11-09')
+    })
+  })
+
   describe('the year boundary', () => {
     it('carries the days left up to the minimum over like anybody\'s leave, with the notice on remaining leave', () => {
       createClosure(db, leitung, 1, summer)
@@ -450,18 +617,40 @@ describe('„Urlaub nur an Schließtagen“', () => {
       expect(getMyLeaveForfeitNotice(db, annaUser, '2027-01-15')).toBeNull()
     })
 
-    it('lets unused closure days above the minimum lapse; the rest carries over', () => {
+    it('carries closure days spent sick over in full, also above the minimum (§ 9 BUrlG), with the notice on remaining leave', () => {
       createClosure(db, leitung, 1, summer)
       createClosure(db, leitung, 1, autumn)
       const clara = closureOnlyPerson(db, leitung, { name: 'Clara' })
-      // 3 closure days sick: 25 closure days for a minimum of 20, 22 taken – the 3 are above the minimum and lapse.
+      const claraUser = addUser(db, 'clara', 'observer', clara)
+      // 3 closure days sick: 25 closure days for a minimum of 20, 22 taken – the 3 are booked as not taken and carry over.
       write(clara, '2026-08-03', '2026-08-05', 'sick')
       expect(accountOf(clara).account.available).toBe(3)
-      expect(accountOf(clara, 2027).account.carriedOver).toBe(0)
-      // 8 sick: only 17 taken, 3 short of the minimum – those carry over.
+      expect(accountOf(clara, 2027).account.carriedOver).toBe(3)
+      // 8 sick: only 17 taken – all 8 carry over (nothing lapses silently on 31 December) …
       write(clara, '2026-08-06', '2026-08-12', 'sick')
       expect(accountOf(clara).account.available).toBe(8)
-      expect(accountOf(clara, 2027).account.carriedOver).toBe(3)
+      expect(accountOf(clara, 2027).account).toMatchObject({ carriedOver: 8, available: 8 })
+      // … and the notice on remaining leave and the forfeit list name all of them (the forfeiture rules then apply as for everyone).
+      expect(getMyLeaveForfeitNotice(db, claraUser, '2026-10-15')).toMatchObject({ year: 2026, days: 8 })
+      expect(getLeaveForfeitList(db, 1, 2026, '2026-10-15').rows.filter(row => row.employeeId === clara).map(row => row.days)).toEqual([8])
+      // They can be taken outside the closures in 2027.
+      vacation(clara, '2027-03-01', '2027-03-10')
+      expect(errorCode(() => vacation(clara, '2027-03-11', '2027-03-11'))).toBe('closure_only_leave')
+    })
+
+    it('carries closure days under Mutterschutz or Beschäftigungsverbot over (§ 24 MuSchG)', () => {
+      createClosure(db, leitung, 1, autumn)
+      const clara = closureOnlyPerson(db, leitung, { name: 'Clara' })
+      // Mutterschutz from 3 August: the closure skips those days (private absence), so they are not taken.
+      for (const date of datesBetween('2026-08-03', '2026-08-21')) {
+        db.insert(entries).values({ employeeId: clara, date, kind: 'code', absenceCodeId: codeId(db, 'maternity'), updatedAt: 'now' }).run()
+      }
+      db.insert(entries).values({ employeeId: clara, date: '2026-08-24', kind: 'code', absenceCodeId: codeId(db, 'employment_ban'), updatedAt: 'now' }).run()
+      createClosure(db, leitung, 1, { ...summer, endDate: '2026-08-24' })
+      // 26 closure days (25 + 24 August) for a minimum of 20; 10 taken in the autumn – 16 left, all carried over.
+      expect(accountOf(clara).closureOnly).toEqual(counted(26, 20, 0))
+      expect(accountOf(clara).account).toMatchObject({ entitlement: 26, available: 16 })
+      expect(accountOf(clara, 2027).account.carriedOver).toBe(16)
     })
 
     it('keeps the Elternzeit protection of the remaining leave as for everyone', () => {

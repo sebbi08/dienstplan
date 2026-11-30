@@ -66,10 +66,9 @@ export function setLeaveForfeitSettings(
  * entitlement and carry-over minus leave taken and planned in the year); after it the carry-over into the next year
  * minus the leave of the next year up to the forfeiture date (taken or planned: that leave uses the carry-over before
  * it lapses). Never below 0; 0 without an entitlement. With „Urlaub nur an Schließtagen“ the same (the days up to the
- * minimum or the contract, the extra and the carried-over days are leave like anybody's), only without the closure days
- * above minimum and contract, which lapse at the end of the year (leaveCarriedOut); in a next year with it the leave its
- * closures book belongs to that year's own count and does not use the carry-over. `forfeitDate` is the year's effective
- * one (effectiveForfeit).
+ * minimum or the contract, the closure days not taken, the extra and the carried-over days are leave like anybody's,
+ * leaveCarriedOut); in a next year with it the leave its closures book belongs to that year's own count and does not use
+ * the carry-over. `forfeitDate` is the year's effective one (effectiveForfeit).
  */
 function remainingDays(db: Db, employee: EmployeeRecord, year: number, on: IsoDate, forfeitDate: IsoDate): number {
   // The carry-over into the next year is exactly what is free of the year (leaveChain, leaveAccount.available).

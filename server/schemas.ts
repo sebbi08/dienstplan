@@ -5,6 +5,7 @@ import {
   CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, OVERVIEW_FIELD_KEYS, SHEET_COLUMNS_MAX, SHEET_NAME_MAX,
 } from '../shared/domain/childConsents'
 import { CHILD_SORTS } from '../shared/domain/childSort'
+import { CLOSURE_ONLY_CONTRACTS } from '../shared/domain/closureOnlyLeave'
 import { CONTACT_LIMITS } from '../shared/domain/contacts'
 import { isValidIsoDate } from '../shared/domain/dates'
 import { DOCUMENT_SCOPES } from '../shared/domain/documentTargets'
@@ -162,8 +163,14 @@ export const adjustmentParams = z.object({
 /** Only the „ausgezahlt“ mark of a booked adjustment changes. */
 export const adjustmentPaidOutSchema = z.object({ paidOut: z.boolean() })
 export const entitlementSchema = z.object({ days: z.number().min(0).max(100), carriedOverDays: z.number().min(0).max(100) })
-/** „Urlaub nur an Schließtagen“ on or off from a year on (left out: the current year). */
-export const closureOnlyLeaveSchema = z.object({ enabled: z.boolean(), fromYear: z.number().int().min(2000).max(2100).optional() })
+/**
+ * „Urlaub nur an Schließtagen“ on or off from a year on (left out: the current year), or its „Vertraglicher
+ * Urlaubsanspruch“ (contract, with the own value for 'own'; checked by the service).
+ */
+export const closureOnlyLeaveSchema = z.union([
+  z.object({ enabled: z.boolean(), fromYear: z.number().int().min(2000).max(2100).optional() }).strict(),
+  z.object({ contract: z.enum(CLOSURE_ONLY_CONTRACTS), contractDays: z.number().nullable().optional() }).strict(),
+])
 /**
  * „Zusatztag nur für dieses Jahr“: days and reason are checked by the service (leave_extra_days_invalid, reason_required,
  * leave_extra_reason_too_long), so the dialog shows its German message.

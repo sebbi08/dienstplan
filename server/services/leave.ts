@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne } from 'drizzle-orm'
 import {
-  closureExcess, closureLeaveDates, closureOnlyEntitlementDays, closureOnlyIn, closureOnlyLeave, tvoedLeaveInYear,
-  vacationClosuresIn, type ClosureOnlyContractSource, type ClosureOnlyLeave,
+  closureLeaveDates, closureOnlyEntitlementDays, closureOnlyIn, closureOnlyLeave, closuresEnteredIn, contractLeaveInYear,
+  tvoedLeaveInYear, type ClosureOnlyContractSource, type ClosureOnlyLeave,
 } from '../../shared/domain/closureOnlyLeave'
 import { countLeaveDays, groupLeaveRanges, leaveAccount, type LeaveDayRule, type LeaveEntitlement } from '../../shared/domain/leave'
 import { forfeitDateOf } from '../../shared/domain/leaveForfeit'
@@ -78,10 +78,9 @@ function closureOnlyFacts(db: Db, employee: EmployeeRecord): ClosureOnlyFacts {
  *
  * The statutory minimum is the BUrlG one over every weekly-hours entry of the year, reduced for unpaid long absences
  * (statutoryLeaveOverYear), without the additional leave of a severe disability (personnel file data, never shown through
- * the account), after a declared Elternzeit cut (§ 17 Abs. 1 BEEG). The contractual entitlement is the higher of the
- * TVöD one while the facility works under the TVöD (tvoedLeaveInYear) and the entitlement recorded for the year or
- * carried into it (recorded before the switch was set; after the same cut). Recomputed live, so a changed closure
- * changes it.
+ * the account), after a declared Elternzeit cut (§ 17 Abs. 1 BEEG). The contractual entitlement follows the person's
+ * „Vertraglicher Urlaubsanspruch“ (contractOf). The year counts as entered only once a closure in „Urlaub“ mode starts in
+ * it (closuresEnteredIn). Recomputed live, so a changed closure changes it.
  */
 export function closureOnlyLeaveOf(
   db: Db, employee: EmployeeRecord, year: number, facts: ClosureOnlyFacts | null = null,
@@ -91,19 +90,49 @@ export function closureOnlyLeaveOf(
   const isLeaveDay = leaveDayRule(employee)
   const home = closureLeaveDates(homeClosures, year, date => (since === null || date >= since) && isLeaveDay(date))
   let before: IsoDate[] = []
+  // Entered (closuresEnteredIn): a closure in „Urlaub“ mode starts in the year – at home, or before the move-in in the
+  // former facility. One that only runs into the year from the year before (23.12.–08.01.) does not count.
+  let enteredBefore = false
   if (since !== null && formerClosures) {
     before = closureLeaveDates(formerClosures, year, date => date < since && isLeaveDay(date))
+    enteredBefore = closuresEnteredIn(formerClosures.filter(closure => closure.startDate < since), year)
   }
   else if (since !== null) {
-    before = db.select({ date: entries.date }).from(entries).innerJoin(closures, eq(entries.closureId, closures.id))
+    const linked = db.select({ date: entries.date, startDate: closures.startDate }).from(entries).innerJoin(closures, eq(entries.closureId, closures.id))
       .where(and(
         eq(entries.employeeId, employee.id), eq(closures.mode, 'vacation'), gte(entries.date, `${year}-01-01`),
         lte(entries.date, `${year}-12-31`),
-      )).all().map(row => row.date).filter(date => date < since && isLeaveDay(date))
+      )).all().filter(row => row.date < since && isLeaveDay(row.date))
+    before = linked.map(row => row.date)
+    enteredBefore = linked.some(row => row.startDate.startsWith(`${year}-`))
   }
   const dates = [...new Set([...home, ...before])].sort()
-  const closuresEntered = vacationClosuresIn(homeClosures, year).length > 0 || before.length > 0
+  const closuresEntered = closuresEnteredIn(homeClosures, year) || enteredBefore
   const minimum = cutFor(employee, statutoryLeaveOverYear(employee.info, year, false).inYear, year).days
+  const contract = contractOf(db, employee, year, tvoed)
+  return closureOnlyLeave({
+    closureDays: countLeaveDays(dates, employee.halfLeaveOnEves), statutoryMinimum: minimum, closuresEntered,
+    contractDays: contract?.days ?? null, contractSource: contract?.source ?? null,
+  })
+}
+
+/**
+ * The contractual entitlement of the year by the person's „Vertraglicher Urlaubsanspruch“ (ClosureOnlyContract), after a
+ * declared Elternzeit cut; null when there is none (only the statutory minimum then):
+ * - „nach TVöD“: the higher of the TVöD one while the facility works under the TVöD (tvoedLeaveInYear) and the
+ *   entitlement recorded for the year or carried into it (recorded before the switch was set);
+ * - „eigener Wert“: the own value, pro rata in a year of joining or leaving (contractLeaveInYear);
+ * - „nur gesetzlicher Mindesturlaub“: none; recorded entitlements are not read either.
+ */
+function contractOf(
+  db: Db, employee: EmployeeRecord, year: number, tvoed: boolean,
+): { days: number; source: ClosureOnlyContractSource } | null {
+  if (employee.closureOnlyContract === 'statutory') return null
+  if (employee.closureOnlyContract === 'own') {
+    if (employee.closureOnlyContractDays === null) return null
+    const days = contractLeaveInYear(employee.closureOnlyContractDays, year, leaveBasisOverYear(employee.info, year), employee.info.leftOn)
+    return { days: cutFor(employee, days, year).days, source: 'own' }
+  }
   const recorded = entitlementFor(db, employee.id, year)
   const contracts: { days: number; source: ClosureOnlyContractSource }[] = [
     ...(recorded ? [{ days: cutFor(employee, recorded.days, year).days, source: 'recorded' as const }] : []),
@@ -111,11 +140,7 @@ export function closureOnlyLeaveOf(
       ? [{ days: cutFor(employee, tvoedLeaveInYear(year, leaveBasisOverYear(employee.info, year), employee.info.leftOn), year).days, source: 'tvoed' as const }]
       : []),
   ]
-  const contract = contracts.reduce<(typeof contracts)[number] | null>((best, next) => (!best || next.days > best.days ? next : best), null)
-  return closureOnlyLeave({
-    closureDays: countLeaveDays(dates, employee.halfLeaveOnEves), statutoryMinimum: minimum, closuresEntered,
-    contractDays: contract?.days ?? null, contractSource: contract?.source ?? null,
-  })
+  return contracts.reduce<(typeof contracts)[number] | null>((best, next) => (!best || next.days > best.days ? next : best), null)
 }
 
 /** One year of the leave chain (leaveChain). */
@@ -132,9 +157,10 @@ interface ChainYear {
  * of „Urlaub nur an Schließtagen“, whichever comes first:
  *
  * - A year with „Urlaub nur an Schließtagen“ (closureOnlyIn) has the counted days (closureOnlyLeaveOf) and its extra days;
- *   no entitlement in a year without employment. It carries over what is left like any other year, except the closure
- *   days above the statutory minimum and the contractual entitlement (closureExcess: they lapse), and never a minus.
- *   Recorded entitlements are read only as the contractual entitlement there.
+ *   no entitlement in a year without employment. It carries over what is left like any other year – also closure days
+ *   not taken because of sickness or Mutterschutz/Beschäftigungsverbot (§ 9 BUrlG, § 24 MuSchG): the forfeiture date and
+ *   the notice on remaining leave decide what lapses, as for everyone –, only never a minus. Recorded entitlements are
+ *   read only as the contractual entitlement there (contractOf).
  * - Any other year has the days last recorded up to it (none before the first record). The first year of the chain
  *   keeps the carry-over entered for it; every later year carries over what was left of the year before, a minus too.
  *
@@ -173,7 +199,7 @@ function leaveChain(db: Db, employee: EmployeeRecord, year: number): ChainYear {
         extraDays: extra, fromYear: at,
         carriedAutomatically: carry !== null, parentalLeaveCut: 0,
       }
-      const carriedOut = Math.max(0, Math.round((availableOf(entitlement) - closureExcess(counted)) * 100) / 100)
+      const carriedOut = Math.max(0, Math.round(availableOf(entitlement) * 100) / 100)
       current = { entitlement, counted, carriedOut }
       carry = carriedOut
       continue
@@ -202,8 +228,8 @@ export function yearEntitlement(db: Db, employee: EmployeeRecord, year: number):
 }
 
 /**
- * What the year carries into the next one: what is left of it (with „Urlaub nur an Schließtagen“ without the lapsing
- * closure days above the minimum and the contract, never a minus); null without an entitlement in the year.
+ * What the year carries into the next one: what is left of it (with „Urlaub nur an Schließtagen“ never a minus); null
+ * without an entitlement in the year.
  */
 export function leaveCarriedOut(db: Db, employee: EmployeeRecord, year: number): number | null {
   return leaveChain(db, employee, year).carriedOut

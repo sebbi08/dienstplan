@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import {
-  closureOnlyEntitlementDays, closureOnlyLeave, tvoedLeaveInYear, vacationClosuresIn, type ClosureOnlyLeave,
+  closureOnlyEntitlementDays, closureOnlyLeave, closuresEnteredIn, tvoedLeaveInYear, vacationClosuresIn, type ClosureOnlyLeave,
 } from '../../shared/domain/closureOnlyLeave'
 import { dateRange, parseIsoDate } from '../../shared/domain/dates'
 import { leaveBasisOverYear, statutoryLeaveOverYear } from '../../shared/domain/statutoryLeave'
@@ -50,7 +50,7 @@ interface YearFacts {
    * „Urlaub nur an Schließtagen“: the counted entitlement from the person's closure days and whether the year has closures
    * (a new person: counted here; an employee: leave.ts closureOnlyLeaveOf); without an entitlement entered it is the one.
    */
-  closureOnly?: (personDays: number, hasClosures: boolean) => ClosureOnlyLeave | null
+  closureOnly?: (personDays: number, closuresEntered: boolean) => ClosureOnlyLeave | null
 }
 
 const later = (a: IsoDate, b: IsoDate) => (a > b ? a : b)
@@ -78,7 +78,8 @@ function previewYears(db: Db, facilityId: number, person: PreviewPerson, years: 
     // Closures in closure-day mode take no leave: a year with only those counts as one without closures.
     const hasClosures = vacationClosuresIn(closures, year).length > 0
     const personDays = countLeaveDays(split.vacation, person.halfLeaveOnEves)
-    const counted = closureOnly?.(personDays, hasClosures) ?? null
+    // „Urlaub nur an Schließtagen“ tops up only once a closure starts in the year (not one running into it, closuresEnteredIn).
+    const counted = closureOnly?.(personDays, closuresEnteredIn(closures, year)) ?? null
     return {
       year, from, hasClosures,
       facilityDays: fiveDayWeekLeaveDays(dates, rules, halfOnEves),
@@ -118,10 +119,11 @@ export function previewClosuresForNew(db: Db, facilityId: number, input: Closure
   const tvoed = db.select({ tvoed: facilities.tvoedSue }).from(facilities).where(eq(facilities.id, facilityId)).get()?.tvoed ?? false
   // As leave.ts closureOnlyLeaveOf for a person without a recorded entitlement, long absence or Elternzeit yet.
   const countedOf = (asked: number) => (closureOnly
-    ? (personDays: number, hasClosures: boolean) => {
+    ? (personDays: number, closuresEntered: boolean) => {
+        // A new person starts with „Vertraglicher Urlaubsanspruch“ „nach TVöD“ (the default).
         const contract = tvoed ? tvoedLeaveInYear(asked, leaveBasisOverYear(info, asked), null) : null
         return closureOnlyLeave({
-          closureDays: personDays, statutoryMinimum: statutoryLeaveOverYear(info, asked, false).inYear, closuresEntered: hasClosures,
+          closureDays: personDays, statutoryMinimum: statutoryLeaveOverYear(info, asked, false).inYear, closuresEntered,
           contractDays: contract, contractSource: contract === null ? null : 'tvoed',
         })
       }

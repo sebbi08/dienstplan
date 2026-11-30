@@ -1,6 +1,8 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max, min, ne } from 'drizzle-orm'
 import { isValidIsoDate, parseIsoDate, todayIso } from '../../shared/domain/dates'
-import { closureOnlyIn, switchClosureOnly, type ClosureOnlyYears } from '../../shared/domain/closureOnlyLeave'
+import {
+  closureOnlyIn, isValidContractDays, switchClosureOnly, type ClosureOnlyContractSetting, type ClosureOnlyYears,
+} from '../../shared/domain/closureOnlyLeave'
 import { pinLockState } from '../../shared/domain/pin'
 import { isValidMonthDay } from '../../shared/domain/reminders'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
@@ -230,6 +232,7 @@ export function getEmployee(
       }),
     leaveExtraDays: leaveExtraDaysOf(db, id),
     closureOnlyFromYear: pin.closureOnlyFromYear, closureOnlyUntilYear: pin.closureOnlyUntilYear,
+    closureOnlyContract: pin.closureOnlyContract, closureOnlyContractDays: pin.closureOnlyContractDays,
     balanceFrom: pin.balanceFrom,
     closuresFrom: closureBookingStart(db, id),
     ...pinLockState(pin, now), pinLockLevel: pin.pinLockLevel,
@@ -563,6 +566,26 @@ export function setClosureOnlyLeave(
   const current = closureOnlyYearsOf(db, employeeId)
   const next = switchClosureOnly(current, enabled, year)
   if (!next) throw new ServiceError(400, 'closure_only_gap', { year: current.closureOnlyUntilYear })
+  db.update(employees).set(next).where(eq(employees.id, employeeId)).run()
+  return next
+}
+
+/**
+ * „Vertraglicher Urlaubsanspruch“ of „Urlaub nur an Schließtagen“ (shared/domain/closureOnlyLeave.ts ClosureOnlyContract):
+ * „nach TVöD“, an own value of days per year (400 closure_only_contract_days without a valid one: 0–60, whole or half
+ * days) or only the statutory minimum. Applies to every year of the setting (the closures are topped up to it); kept
+ * while the setting is off. Same rules as setClosureOnlyLeave (404 employee_not_found, own_account).
+ */
+export function setClosureOnlyContract(
+  db: Db, facilityId: number, employeeId: number, value: ClosureOnlyContractSetting, actor?: BalanceActor,
+): ClosureOnlyContractSetting {
+  assertEmployee(db, facilityId, employeeId)
+  assertNotOwnBalance(actor, employeeId)
+  const days = value.closureOnlyContract === 'own' ? value.closureOnlyContractDays : null
+  if (value.closureOnlyContract === 'own' && (days === null || !isValidContractDays(days))) {
+    throw new ServiceError(400, 'closure_only_contract_days')
+  }
+  const next: ClosureOnlyContractSetting = { closureOnlyContract: value.closureOnlyContract, closureOnlyContractDays: days }
   db.update(employees).set(next).where(eq(employees.id, employeeId)).run()
   return next
 }

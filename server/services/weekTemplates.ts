@@ -25,6 +25,7 @@ import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
 import { dayConflict, describeCellAt, resolveEntry, setDayNote } from './entries'
 import { assertGroup, groupNames } from './groups'
+import { assertClosureOnlyLeave, closureOnlyChecks } from './leave'
 import { loadHoursContext } from './openingHours'
 import { closureOn, loadClosures, loadCodes, loadCoverageRules, loadEmployees, loadEntries } from './queries'
 
@@ -370,7 +371,8 @@ export function deleteWeekTemplate(db: Db, facilityId: number, id: number): void
  * is overwritten. Saturday and Sunday hold entries only where the template has some (older templates have none): they
  * are filled on any day the employee is employed, outside public holidays and closures, also off the contract days
  * (weekend duties are planned extra) – except a whole Büro/VZ day, which needs a contract day (a daily target to credit,
- * as the plan refuses it otherwise).
+ * as the plan refuses it otherwise). Urlaub an old template still holds goes beyond the counted entitlement of someone
+ * with „Urlaub nur an Schließtagen“: the whole apply is refused (400 closure_only_template, like closure_only_leave).
  */
 export function applyWeekTemplate(
   db: Db, actor: SessionUser, facilityId: number, id: number, weekStart: IsoDate, now: Date = new Date(),
@@ -400,6 +402,12 @@ export function applyWeekTemplate(
   const timestamp = now.toISOString()
   const result: WeekTemplateApplyResult = { filled: 0, skipped: 0, infosKept: [] }
   const names = groupNames(db, facilityId)
+  // An old template may still hold Urlaub (saving filters it out since): for someone with „Urlaub nur an Schließtagen“
+  // it is checked like Urlaub entered by hand (closure days are skipped anyway, so it always lies outside a closure).
+  const vacationIds = new Set(db.select({ id: absenceCodes.id }).from(absenceCodes).where(eq(absenceCodes.key, 'vacation')).all().map(row => row.id))
+  const closureOnly = closureOnlyChecks(db, [...groups.values()]
+    .filter(group => group.some(row => row.absenceCodeId !== null && vacationIds.has(row.absenceCodeId)))
+    .map(group => ({ employeeId: group[0]!.employeeId, date: addDays(weekStart, group[0]!.weekday) })))
 
   db.transaction((tx) => {
     // Every entry of the staff counts, so a day helping out in another facility is occupied too.
@@ -422,6 +430,14 @@ export function applyWeekTemplate(
         facilityId, ...cell, field: 'entry', before, after: describeCellAt(tx, cell, names), actorId: actor.id, now: timestamp,
       })
       result.filled += 1
+    }
+    // Refused as a whole (nothing is written): 400 closure_only_template with the person, the year and the days still free.
+    try {
+      assertClosureOnlyLeave(tx, closureOnly)
+    }
+    catch (error) {
+      if (error instanceof ServiceError && error.code === 'closure_only_leave') throw new ServiceError(400, 'closure_only_template', error.details)
+      throw error
     }
     // Info 1 / Info 2: an empty field of the day gets the template's text; a field with another text keeps it and its
     // day is reported. Public holidays and closures get them too (they are notes, not duties). Written like a manual

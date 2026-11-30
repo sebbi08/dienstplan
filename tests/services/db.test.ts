@@ -190,12 +190,12 @@ describe('upgrading a filled database through migrateDb', () => {
   // Columns of `employees` that 0062_personnel_file adds; the older tests compare employee rows without them (and
   // without `balance_from` of 0072_employee_balance_from, the training columns of 0074_employee_training_until and
   // `single_parent` of 0086_employee_children, `counts_only` of 0137_employee_counts_only, `closure_only_leave` of
-  // 0142_closure_only_leave, the closure-only years of 0144_closure_only_years).
+  // 0142_closure_only_leave, the closure-only years of 0144_closure_only_years, the contract of 0147_closure_only_contract).
   const PERSONNEL_COLUMNS = ['birth_year', 'street', 'postal_code', 'city', 'phone', 'email', 'nationality', 'disability',
     'disability_degree', 'disability_equal', 'disability_until', 'fixed_term_until']
   const LATER_EMPLOYEE_COLUMNS = [
     ...PERSONNEL_COLUMNS, 'balance_from', 'training_until', 'recognition_year_counts', 'single_parent', 'probation_until', 'counts_only',
-    'closure_only_leave', 'closure_only_from_year', 'closure_only_until_year',
+    'closure_only_leave', 'closure_only_from_year', 'closure_only_until_year', 'closure_only_contract', 'closure_only_contract_days',
   ]
   const withoutPersonnel = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_EMPLOYEE_COLUMNS.includes(column))))
@@ -2979,6 +2979,19 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(after.map(row => [row.closure_only_from_year, row.closure_only_until_year])).toEqual([[year, null], [null, null]])
     expect(after.map(({ closure_only_from_year: _, closure_only_until_year: __, ...rest }) => rest))
       .toEqual(before.map(({ closure_only_leave: _, ...rest }) => rest))
+  })
+
+  it('0147 gives every existing employee „Vertraglicher Urlaubsanspruch: nach TVöD“ without an own value, keeping the rest of the row', () => {
+    const { db, sqlite } = databaseAt('0146')
+    sqlite.exec(`INSERT INTO employees (id, name, short_name, facility_id, closure_only_from_year) VALUES (1, 'Anna', 'An', 1, 2026), (2, 'Berta', 'Be', 1, NULL)`)
+    const before = sqlite.prepare('SELECT * FROM employees ORDER BY id').all()
+    migrateThrough(db, '0147')
+    const after = sqlite.prepare('SELECT * FROM employees ORDER BY id').all() as Record<string, unknown>[]
+    expect(after.map(row => [row.closure_only_contract, row.closure_only_contract_days])).toEqual([['tvoed', null], ['tvoed', null]])
+    expect(after.map(({ closure_only_contract: _, closure_only_contract_days: __, ...rest }) => rest)).toEqual(before)
+    // A new row gets the default as well.
+    sqlite.exec(`INSERT INTO employees (id, name, short_name, facility_id) VALUES (3, 'Clara', 'Cl', 1)`)
+    expect(sqlite.prepare('SELECT closure_only_contract FROM employees WHERE id = 3').get()).toEqual({ closure_only_contract: 'tvoed' })
   })
 
   it('0142 adds „Urlaub nur an Schließtagen“, off for every existing employee, and keeps the rest of the row', () => {

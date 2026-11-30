@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm'
+import type { ClosureOnlyContract } from '../../shared/domain/closureOnlyLeave'
 import type { EveRule } from '../../shared/domain/eveRules'
 import { describeEntry } from '../../shared/domain/describe'
 import type { Qualification } from '../../shared/domain/staffing/types'
@@ -74,6 +75,9 @@ export interface EmployeeRecord {
    */
   closureOnlyFromYear: number | null
   closureOnlyUntilYear: number | null
+  /** „Vertraglicher Urlaubsanspruch“ for those years, with the own value (ClosureOnlyContractSetting). */
+  closureOnlyContract: ClosureOnlyContract
+  closureOnlyContractDays: number | null
 }
 
 /** Entries in the plan of facilityId (see `EntryFilter.planFacilityId`); needs `employees` joined on the entry's employee. */
@@ -152,6 +156,7 @@ const RECORD_COLUMNS = {
   recognitionYearCounts: employees.recognitionYearCounts, stampVia: employees.stampVia, breakMode: employees.breakMode,
   birthday: employees.birthday, qualification: employees.qualification, staffingShare: employees.staffingShare,
   closureOnlyFromYear: employees.closureOnlyFromYear, closureOnlyUntilYear: employees.closureOnlyUntilYear,
+  closureOnlyContract: employees.closureOnlyContract, closureOnlyContractDays: employees.closureOnlyContractDays,
 }
 
 /** Employees with their contract hours and the public-holiday rules of their home facility. */

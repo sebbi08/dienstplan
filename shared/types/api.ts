@@ -3,7 +3,7 @@ import type { EventVisibility } from '../domain/calendarEvents'
 import type { CashKind, CashSheetRow, YearMonth } from '../domain/cash'
 import type { OverviewColumnRef } from '../domain/childConsents'
 import type { AdmissionStatus, ChildStatus } from '../domain/children'
-import type { ClosureOnlyLeave } from '../domain/closureOnlyLeave'
+import type { ClosureOnlyContract, ClosureOnlyLeave } from '../domain/closureOnlyLeave'
 import type { DocumentScope } from '../domain/documentTargets'
 import type { EveRule } from '../domain/eveRules'
 import type { TrainingSkipReason } from '../domain/eventTraining'
@@ -1633,6 +1633,9 @@ export interface EmployeeDetailDto extends EmployeeListItemDto {
    */
   closureOnlyFromYear: number | null
   closureOnlyUntilYear: number | null
+  /** „Vertraglicher Urlaubsanspruch“ of those years ('tvoed' by default) and the own value of 'own'. */
+  closureOnlyContract: ClosureOnlyContract
+  closureOnlyContractDays: number | null
   /**
    * „Stundenkonto ab“ (ISO date): the hours account counts only from the later of this day and the first weekly hours
    * (null = from the first weekly hours).

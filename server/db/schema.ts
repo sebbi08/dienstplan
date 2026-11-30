@@ -51,8 +51,9 @@ export const facilities = sqliteTable('facilities', {
   christmasEvePaidFree: integer('christmas_eve_paid_free', { mode: 'boolean' }).notNull().default(false),
   /**
    * „Wir arbeiten nach TVöD SuE“ (Träger only, default on): 24 and 31 December are paid free (TVöD § 6 Abs. 3), written
-   * to facilityEveRules as 'paid' from the effective year. It changes nothing else; pay groups, levels and the level
-   * steps stay usable either way.
+   * to facilityEveRules as 'paid' from the effective year. It is also the contractual entitlement of staff with „Urlaub
+   * nur an Schließtagen“ whose „Vertraglicher Urlaubsanspruch“ is „nach TVöD“ (employees.closureOnlyContract). Pay
+   * groups, levels and the level steps stay usable either way.
    */
   tvoedSue: integer('tvoed_sue', { mode: 'boolean' }).notNull().default(true),
   /**
@@ -242,6 +243,13 @@ export const employees = sqliteTable('employees', {
    */
   closureOnlyFromYear: integer('closure_only_from_year'),
   closureOnlyUntilYear: integer('closure_only_until_year'),
+  /**
+   * „Vertraglicher Urlaubsanspruch“ for those years (shared/domain/closureOnlyLeave.ts ClosureOnlyContract): 'tvoed' (the
+   * default: by the facility's TVöD switch, or the recorded entitlement when higher), 'own' (closureOnlyContractDays per
+   * year) or 'statutory' (only the statutory minimum). The closures are topped up to it.
+   */
+  closureOnlyContract: text('closure_only_contract', { enum: ['tvoed', 'own', 'statutory'] }).notNull().default('tvoed'),
+  closureOnlyContractDays: real('closure_only_contract_days'),
 })
 
 export const employeeHours = sqliteTable('employee_hours', {

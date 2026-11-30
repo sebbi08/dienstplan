@@ -59,7 +59,8 @@ export function errorMessage(error: unknown): string {
   const code = errorCode(error)
   const facility = code === 'help_out_not_paired' ? refusedFacility(error) : null
   if (facility) return de.errors.help_out_not_paired_from(facility)
-  const closureOnly = code === 'closure_only_leave' ? closureOnlyRefusal(error) : null
+  const closureOnly = code === 'closure_only_leave' || code === 'closure_only_template' ? closureOnlyRefusal(error) : null
+  if (closureOnly && code === 'closure_only_template') return de.errors.closure_only_template_detail(closureOnly.name, closureOnly.year, closureOnly.left)
   if (closureOnly) return de.errors.closure_only_leave_detail(closureOnly.name, closureOnly.year, closureOnly.left)
   const cellText = code ? CELL_TEXTS[code] : undefined
   const cell = cellText ? refusedCell(error) : null

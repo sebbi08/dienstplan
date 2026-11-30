@@ -14,11 +14,19 @@ export function openShortfall(counted: ClosureOnlyLeave, account: Pick<LeaveAcco
   return Math.min(counted.shortfall, Math.max(0, account.available))
 }
 
-/** The warning sentence: by the contract (TVöD or recorded entitlement) when that asks for more, else by the minimum. */
+/**
+ * The warning sentence, naming its source: the contract („laut TVöD-Schalter der Einrichtung“, „laut Vertrag“, „laut
+ * eingetragenem Urlaubsanspruch“) when that asks for more, else the statutory minimum („gesetzlich“).
+ */
 export function shortfallSentence(counted: ClosureOnlyLeave): string {
   return contractShortfall(counted)
     ? de.closureOnlyLeave.contractShortfall(counted.closureDays, counted.contractDays!, counted.contractSource, counted.shortfall)
     : de.closureOnlyLeave.shortfall(counted.closureDays, counted.statutoryMinimum, counted.shortfall)
+}
+
+/** Where the warning's source is changed: the facility's TVöD switch when it sets the target, else the person's setting. */
+export function shortfallChange(counted: ClosureOnlyLeave): string {
+  return de.closureOnlyLeave.shortfallChange(contractShortfall(counted) && counted.contractSource === 'tvoed')
 }
 
 /**
@@ -29,5 +37,7 @@ export function closureOnlyNotice(year: number, counted: ClosureOnlyLeave | null
   if (!counted) return null
   if (!counted.closuresEntered) return { short: de.closureOnlyLeave.listNotEntered(year), full: de.closureOnlyLeave.notEntered(year), warn: false }
   const open = openShortfall(counted, account)
-  return open > 0 ? { short: de.closureOnlyLeave.listShortfall(open), full: shortfallSentence(counted), warn: true } : null
+  return open > 0
+    ? { short: de.closureOnlyLeave.listShortfall(open), full: `${shortfallSentence(counted)} ${shortfallChange(counted)}`, warn: true }
+    : null
 }

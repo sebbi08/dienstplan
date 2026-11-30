@@ -4,7 +4,7 @@ import { PIN_LENGTH, isValidPin, mayManagePins } from '#shared/domain/pin'
 import { shareOf } from '#shared/domain/staffing/calc'
 import { QUALIFICATIONS } from '#shared/domain/staffing/types'
 import { BREAK_MODES, STAMP_CHANNELS, type BreakMode, type StampChannel } from '#shared/domain/stamping'
-import { closureOnlyIn } from '#shared/domain/closureOnlyLeave'
+import { CLOSURE_ONLY_CONTRACTS, closureOnlyIn, type ClosureOnlyContract } from '#shared/domain/closureOnlyLeave'
 import { hasSevereDisabilityIn, leaveBasis, statutoryLeaveOf, statutoryLeaveOverYear } from '#shared/domain/statutoryLeave'
 import { tvoedLeaveDays } from '#shared/domain/tvoed'
 import { formatSignedDuration, parseDuration } from '#shared/domain/time'
@@ -13,7 +13,7 @@ import type {
   BalanceDto, ChildSickYearDto, EmployeeDetailDto, EmployeeMoveResultDto, LeaveAccountDto, LeaveEntryRange, LeaveRemovalResultDto,
 } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { openShortfall, shortfallSentence } from '~/utils/closureOnlyLeave'
+import { openShortfall, shortfallChange, shortfallSentence } from '~/utils/closureOnlyLeave'
 import { balanceClass } from '~/utils/colors'
 import { showsComingYear } from '~/utils/comingYear'
 import { leaveRemovalQuestion } from '~/utils/leaveEntry'
@@ -484,6 +484,19 @@ async function switchClosureOnly() {
   if (!await confirm(question, { confirmLabel: label })) return
   run(() => $fetch<unknown>(`/api/employees/${id}/closure-only-leave`, { method: 'PUT', body: { enabled, fromYear: year } }), de.common.saved)
 }
+/** „Vertraglicher Urlaubsanspruch“ of those years: „nach TVöD“ (default), an own value, or only the statutory minimum. */
+const closureOnlyContract = reactive<{ contract: ClosureOnlyContract; days: number | null }>({ contract: 'tvoed', days: null })
+watch(() => [employee.value?.closureOnlyContract, employee.value?.closureOnlyContractDays] as const, ([contract, days]) => {
+  closureOnlyContract.contract = contract ?? 'tvoed'
+  closureOnlyContract.days = days ?? null
+}, { immediate: true })
+const closureOnlyContractItems = CLOSURE_ONLY_CONTRACTS.map(value => ({ label: de.closureOnlyLeave.contractOptions[value], value }))
+const closureOnlyContractChanged = computed(() => !!employee.value && (closureOnlyContract.contract !== employee.value.closureOnlyContract
+  || (closureOnlyContract.contract === 'own' && closureOnlyContract.days !== employee.value.closureOnlyContractDays)))
+function saveClosureOnlyContract() {
+  const body = { contract: closureOnlyContract.contract, contractDays: closureOnlyContract.contract === 'own' ? closureOnlyContract.days : null }
+  run(() => $fetch<unknown>(`/api/employees/${id}/closure-only-leave`, { method: 'PUT', body }), de.common.saved)
+}
 /**
  * The counted entitlement leaves out the additional leave of a severe disability and the youth minimum (personnel file
  * data): whoever was sent that data sees here when it asks for more than the counted entitlement and its extra days.
@@ -861,6 +874,19 @@ async function onTabKey(event: KeyboardEvent) {
             @click="switchClosureOnly"
           />
         </div>
+        <!-- „Vertraglicher Urlaubsanspruch“: what the closures are topped up to (only once the setting has a year). -->
+        <div v-if="employee.closureOnlyFromYear !== null" class="space-y-1 pt-2">
+          <form class="flex flex-wrap items-end gap-2" @submit.prevent="saveClosureOnlyContract">
+            <UFormField :label="de.closureOnlyLeave.contractLabel">
+              <USelect v-model="closureOnlyContract.contract" :items="closureOnlyContractItems" :disabled="!canEditEntitlement" class="w-full sm:w-80" />
+            </UFormField>
+            <UFormField v-if="closureOnlyContract.contract === 'own'" :label="de.closureOnlyLeave.contractDays">
+              <UInput v-model.number="closureOnlyContract.days" type="number" min="0" max="60" step="0.5" required :disabled="!canEditEntitlement" class="w-24" />
+            </UFormField>
+            <UButton v-if="canEditEntitlement" type="submit" size="sm" color="neutral" variant="outline" :label="de.closureOnlyLeave.contractSave" :disabled="!closureOnlyContractChanged" />
+          </form>
+          <p class="text-xs text-gray-500">{{ de.closureOnlyLeave.contractHint }}</p>
+        </div>
       </div>
       <!-- The counted entitlement of the years shown above that have it (read-only), with the warning while the closures
            give less than the minimum or the contract and some of those days are still free. -->
@@ -878,6 +904,7 @@ async function onTabKey(event: KeyboardEvent) {
               <div v-if="openShortfall(block.row.closureOnly, block.row.account) > 0" class="rounded-md bg-amber-50 px-3 py-2 text-amber-800">
                 <p class="font-medium">{{ shortfallSentence(block.row.closureOnly) }}</p>
                 <p class="text-xs">{{ de.closureOnlyLeave.shortfallHint }}</p>
+                <p class="text-xs">{{ shortfallChange(block.row.closureOnly) }}</p>
               </div>
               <p v-else-if="block.row.closureOnly.shortfall > 0" class="text-xs text-gray-500">{{ de.closureOnlyLeave.shortfallPlanned(block.row.closureOnly.shortfall) }}</p>
             </template>
@@ -888,7 +915,7 @@ async function onTabKey(event: KeyboardEvent) {
           </template>
           <p v-else class="text-gray-500">{{ block.year }}: {{ de.employees.noLeaveYear }}</p>
         </div>
-        <p v-if="employee.entitlements.length" class="text-xs text-gray-500">{{ de.closureOnlyLeave.recordedIgnored }}</p>
+        <p v-if="employee.entitlements.length && employee.closureOnlyContract === 'tvoed'" class="text-xs text-gray-500">{{ de.closureOnlyLeave.recordedIgnored }}</p>
       </div>
       <p v-if="!closureOnlyOnIn(leaveYear)" class="text-sm text-gray-500">{{ de.employees.entitlementsHint }}</p>
       <table v-if="employee.entitlements.length || !closureOnlyOnIn(leaveYear)" class="w-full text-sm">

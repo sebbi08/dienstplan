@@ -1,5 +1,5 @@
 import { dateRange } from './dates'
-import { fullEmploymentMonths, type YearLeaveBasis } from './statutoryLeave'
+import { fullEmploymentMonths, roundPart, type YearLeaveBasis } from './statutoryLeave'
 import { tvoedLeaveDaysPerYear } from './tvoed'
 import type { IsoDate } from './types'
 
@@ -13,31 +13,58 @@ import type { IsoDate } from './types'
  *   weighed as the booking weighs them (24/31 December maybe half a day);
  * - plus what is missing up to the higher of the statutory minimum (BUrlG § 3 over every weekly-hours entry of the year,
  *   pro rata § 5, reduced for unpaid long absences and a declared Elternzeit cut, statutoryLeave.ts) and the contractual
- *   entitlement (the TVöD one while the facility works under the TVöD, or the entitlement recorded for the person): those
- *   days may be planned outside closures (requests and plan), as may the „Zusatztage“ and the carried-over days.
+ *   entitlement (per person, „Vertraglicher Urlaubsanspruch“ – ClosureOnlyContract: by the TVöD while the facility works
+ *   under it, or the entitlement recorded for the person; an own value; or none, only the statutory minimum): those days
+ *   may be planned outside closures (requests and plan), as may the „Zusatztage“ and the carried-over days.
  *
- * As long as no closure in „Urlaub“ mode is entered for the year, nothing is topped up (the closures are not known yet:
- * days taken outside them first would later end up as a minus), so only Zusatztage and carried-over days are free.
+ * As long as no closure in „Urlaub“ mode starts in the year, nothing is topped up (the closures are not known yet: days
+ * taken outside them first would later end up as a minus), so only Zusatztage and carried-over days are free. A closure
+ * running over the turn of the year (23.12.–08.01.) counts as entered for the year it starts in only (closuresEnteredIn).
  *
  * What is left at the end of the year carries over like everybody's leave (carry-over, forfeiture, the notice on
- * remaining leave), except the closure days above that higher entitlement: they lapse (closureExcess).
+ * remaining leave, the Elternzeit protection) – also closure days not taken because of sickness (§ 9 BUrlG) or
+ * Mutterschutz/Beschäftigungsverbot (§ 24 MuSchG).
  */
 export interface ClosureOnlyLeave {
   /** Leave days the year's closures (in „Urlaub“ mode) take on the person's working days. */
   closureDays: number
-  /** Whether any closure in „Urlaub“ mode is entered for the year (without one nothing is topped up). */
+  /** Whether a closure in „Urlaub“ mode starting in the year is entered (without one nothing is topped up). */
   closuresEntered: boolean
   /** The statutory minimum of the year (BUrlG, pro rata in a year of joining or leaving); without severe disability. */
   statutoryMinimum: number
   /** The contractual entitlement of the year when known (contractSource), null otherwise. */
   contractDays: number | null
-  /** Where contractDays comes from: the TVöD (facility switch) or the entitlement recorded for the person. */
+  /**
+   * Where contractDays comes from: the TVöD (facility switch) or the entitlement recorded for the person (both with the
+   * setting „nach TVöD“), or the person's own value („eigener Wert“).
+   */
   contractSource: ClosureOnlyContractSource | null
   /** Days missing up to the higher of minimum and contract (0 while no closure is entered); plannable outside closures. */
   shortfall: number
 }
 
-export type ClosureOnlyContractSource = 'tvoed' | 'recorded'
+export type ClosureOnlyContractSource = 'tvoed' | 'recorded' | 'own'
+
+/**
+ * „Vertraglicher Urlaubsanspruch“ of a person with „Urlaub nur an Schließtagen“ (employees.closure_only_contract):
+ * - 'tvoed' (default): by the TVöD while the facility's switch „Wir arbeiten nach TVöD SuE“ is on, or the entitlement
+ *   recorded for the person when higher (the behaviour before the setting existed);
+ * - 'own': an own value of days per year (closure_only_contract_days), pro rata in a year of joining or leaving;
+ * - 'statutory': no tariff, only the statutory minimum (recorded entitlements are not read either).
+ */
+export const CLOSURE_ONLY_CONTRACTS = ['tvoed', 'own', 'statutory'] as const
+export type ClosureOnlyContract = (typeof CLOSURE_ONLY_CONTRACTS)[number]
+
+/** The setting with its own value (a number only with 'own'). */
+export interface ClosureOnlyContractSetting {
+  closureOnlyContract: ClosureOnlyContract
+  closureOnlyContractDays: number | null
+}
+
+/** An own value: 0 to 60 days per year, whole or half days. */
+export function isValidContractDays(days: number): boolean {
+  return Number.isFinite(days) && days >= 0 && days <= 60 && Number.isInteger(days * 2)
+}
 
 /** The years of the switch (EmployeeRecord / the employee detail). */
 export interface ClosureOnlyYears {
@@ -105,11 +132,27 @@ export function closureOnlyEntitlementDays(leave: ClosureOnlyLeave): number {
 }
 
 /**
- * The closure days above the statutory minimum and the contractual entitlement: when they stay unused (worked, sick or
- * helping out during the closure) they lapse at the end of the year; everything else left carries over.
+ * The own contractual value („eigener Wert“, days per year on the person's own working days) in the year: whole in a year
+ * of full employment; 1/12 per full month when the employment starts or ends during the year; reduced by the share of
+ * unpaid leave (as tvoedLeaveInYear); a part rounded as § 5 (2) BUrlG rounds (at least half a day up); 0 when not
+ * employed in the year.
  */
-export function closureExcess(leave: ClosureOnlyLeave): number {
-  return Math.max(0, hundredths(leave.closureDays - closureOnlyTarget(leave)))
+export function contractLeaveInYear(days: number, year: number, basis: YearLeaveBasis, employedUntil: IsoDate | null): number {
+  const months = employedMonths(year, basis, employedUntil)
+  if (months === 0) return 0
+  if (months === 12 && basis.unpaidShare === 0) return days
+  return hundredths(roundPart(days * months / 12 * (1 - basis.unpaidShare)))
+}
+
+/** Full months of employment in the year: 12 for the whole year, 0 when not employed in it. */
+function employedMonths(year: number, basis: YearLeaveBasis, employedUntil: IsoDate | null): number {
+  if (basis.employedFrom === null) return 0
+  const yearStart = `${year}-01-01`
+  const yearEnd = `${year}-12-31`
+  if (basis.employedFrom > yearEnd || (employedUntil !== null && employedUntil < yearStart)) return 0
+  const from = basis.employedFrom > yearStart ? basis.employedFrom : yearStart
+  const to = employedUntil !== null && employedUntil < yearEnd ? employedUntil : yearEnd
+  return from === yearStart && to === yearEnd ? 12 : fullEmploymentMonths(from, to)
 }
 
 /**
@@ -119,13 +162,8 @@ export function closureExcess(leave: ClosureOnlyLeave): number {
  * least half a day up, less dropped); 0 when not employed in the year.
  */
 export function tvoedLeaveInYear(year: number, basis: YearLeaveBasis, employedUntil: IsoDate | null): number {
-  if (basis.employedFrom === null) return 0
-  const yearStart = `${year}-01-01`
-  const yearEnd = `${year}-12-31`
-  if (basis.employedFrom > yearEnd || (employedUntil !== null && employedUntil < yearStart)) return 0
-  const from = basis.employedFrom > yearStart ? basis.employedFrom : yearStart
-  const to = employedUntil !== null && employedUntil < yearEnd ? employedUntil : yearEnd
-  const months = from === yearStart && to === yearEnd ? 12 : fullEmploymentMonths(from, to)
+  const months = employedMonths(year, basis, employedUntil)
+  if (months === 0) return 0
   const exact = Math.round(tvoedLeaveDaysPerYear(year) * basis.workdaysPerWeek / 5 * months / 12 * (1 - basis.unpaidShare) * 1e6) / 1e6
   const whole = Math.floor(exact)
   return exact - whole >= 0.5 ? whole + 1 : whole
@@ -141,6 +179,15 @@ export function closureLeaveDates(
   const dates = vacationClosuresIn(closures, year)
     .flatMap(closure => dateRange(closure.startDate > `${year}-01-01` ? closure.startDate : `${year}-01-01`, closure.endDate < `${year}-12-31` ? closure.endDate : `${year}-12-31`))
   return [...new Set(dates)].filter(counts).sort()
+}
+
+/**
+ * Whether the year's closures count as entered: a closure in „Urlaub“ mode starts in the year. One running over the turn
+ * of the year (23.12.2026–08.01.2027) does not make the next year entered: its few January days would otherwise unlock the
+ * whole top-up of that year before its closures are known.
+ */
+export function closuresEnteredIn(closures: readonly { startDate: IsoDate; mode: string }[], year: number): boolean {
+  return closures.some(closure => closure.mode === 'vacation' && closure.startDate.startsWith(`${year}-`))
 }
 
 /** The closures in „Urlaub“ mode touching the year (the same rule as the closure preview's hasClosures). */
