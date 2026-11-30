@@ -5,13 +5,14 @@ import { ownEntries } from '../../shared/domain/releaseDiff'
 import type { IsoDate } from '../../shared/domain/types'
 import type { NoteField, SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { employees, entries, facilities, shiftTemplates } from '../db/schema'
+import { absenceCodes, employees, entries, facilities, shiftTemplates } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
 import { rebookHomeClosure } from './closureBooking'
 import { cellOwner, describeCellAt, dropStaleSickLeave, logReplacedClosureDay, setDayNote, takeClosureDay } from './entries'
 import { groupNames } from './groups'
 import { helpOutAllowed } from './helpoutPairs'
+import { assertClosureOnlyLeave, closureOnlyChecks } from './leave'
 import { ownCellFilter } from './queries'
 import { loadReleases } from './release'
 
@@ -38,7 +39,8 @@ function parseKey(key: string, year: number, month: number): RevertTarget {
  * again. Entries get back their released group unless that group was deleted since. A cell reset to a day without
  * working time loses its "Im Dienst erkrankt" marker. Restoring a helper's duties is planning a help-out: a helper's cell
  * whose home facility is not paired with this one keeps its state, the home facility named in `notPaired` (the other
- * keys are reset). Returns the number of reverted keys.
+ * keys are reset). Restored Urlaub of someone with „Urlaub nur an Schließtagen“ is checked as written by hand (400
+ * closure_only_leave, nothing reset). Returns the number of reverted keys.
  */
 export function revertCells(
   db: Db, actor: SessionUser, facilityId: number, year: number, month: number, keys: string[], now: Date = new Date(),
@@ -59,6 +61,13 @@ export function revertCells(
   const notPaired = new Set<string>()
 
   db.transaction((tx) => {
+    // „Urlaub nur an Schließtagen“: restored Urlaub is checked as if written by hand (it comes back without its closure
+    // link), so a reset cannot bring back leave that was planned elsewhere since (assertClosureOnlyLeave below).
+    const vacationCode = tx.select({ id: absenceCodes.id }).from(absenceCodes).where(eq(absenceCodes.key, 'vacation')).get()?.id
+    const closureOnly = closureOnlyChecks(tx, targets.flatMap(target => (target.type === 'cell'
+      && released.some(e => e.employeeId === target.employeeId && e.date === target.date && e.codeId === vacationCode)
+      ? [{ employeeId: target.employeeId, date: target.date }]
+      : [])))
     for (const target of targets) {
       if (target.type === 'note') {
         const released = latest.data.days.find(day => day.date === target.date)?.[target.field] ?? ''
@@ -110,6 +119,7 @@ export function revertCells(
       if (helpFacilityId !== null && owner === facilityId) rebookHomeClosure(tx, actor, cell.employeeId, cell.date, timestamp)
       dropStaleSickLeave(tx, cell)
     }
+    assertClosureOnlyLeave(tx, closureOnly)
   })
   return { reverted, notPaired: [...notPaired].sort((a, b) => a.localeCompare(b, 'de')) }
 }

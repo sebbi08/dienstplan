@@ -42,11 +42,11 @@ describe('closure leave preview', () => {
     expect(previewClosuresForNew(db, 1, fullTime)).toEqual([
       {
         year: 2026, from: '2026-01-01', hasClosures: true, facilityDays: 15, personDays: 15, closureDaysWithoutLeave: 0,
-        entitlementDays: 30, carriedOverDays: 0,
+        entitlementDays: 30, carriedOverDays: 0, closureOnly: null,
       },
       {
         year: 2027, from: '2027-01-01', hasClosures: false, facilityDays: 0, personDays: 0, closureDaysWithoutLeave: 0,
-        entitlementDays: 30, carriedOverDays: 0,
+        entitlementDays: 30, carriedOverDays: 0, closureOnly: null,
       },
     ])
     expect(booked(fullTime, 2026)).toEqual({ personDays: 15, closureDaysWithoutLeave: 0 })

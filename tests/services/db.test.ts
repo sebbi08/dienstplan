@@ -190,12 +190,12 @@ describe('upgrading a filled database through migrateDb', () => {
   // Columns of `employees` that 0062_personnel_file adds; the older tests compare employee rows without them (and
   // without `balance_from` of 0072_employee_balance_from, the training columns of 0074_employee_training_until and
   // `single_parent` of 0086_employee_children, `counts_only` of 0137_employee_counts_only, `closure_only_leave` of
-  // 0142_closure_only_leave).
+  // 0142_closure_only_leave, the closure-only years of 0144_closure_only_years).
   const PERSONNEL_COLUMNS = ['birth_year', 'street', 'postal_code', 'city', 'phone', 'email', 'nationality', 'disability',
     'disability_degree', 'disability_equal', 'disability_until', 'fixed_term_until']
   const LATER_EMPLOYEE_COLUMNS = [
     ...PERSONNEL_COLUMNS, 'balance_from', 'training_until', 'recognition_year_counts', 'single_parent', 'probation_until', 'counts_only',
-    'closure_only_leave',
+    'closure_only_leave', 'closure_only_from_year', 'closure_only_until_year',
   ]
   const withoutPersonnel = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_EMPLOYEE_COLUMNS.includes(column))))
@@ -2966,6 +2966,19 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     sqlite.exec(`INSERT INTO calendar_events (id, facility_id, date, title, requirement_type_id) VALUES (8, 1, '2026-11-02', 'Hygiene', 50)`)
     sqlite.exec('DELETE FROM requirement_types WHERE id = 50')
     expect(sqlite.prepare('SELECT id, requirement_type_id FROM calendar_events').all()).toEqual([{ id: 8, requirement_type_id: null }])
+  })
+
+  it('0144 keeps „Urlaub nur an Schließtagen“ from the current year on for whoever had it, nobody else, and drops the old switch', () => {
+    const { db, sqlite } = databaseAt('0143')
+    sqlite.exec(`INSERT INTO employees (id, name, short_name, facility_id, closure_only_leave) VALUES (1, 'Anna', 'An', 1, 1), (2, 'Berta', 'Be', 1, 0)`)
+    const before = sqlite.prepare('SELECT * FROM employees ORDER BY id').all() as Record<string, unknown>[]
+    migrateThrough(db, '0144')
+    const after = sqlite.prepare('SELECT * FROM employees ORDER BY id').all() as Record<string, unknown>[]
+    // The year it was switched on is not stored: the current one (UTC, as SQLite counts it).
+    const year = new Date().getUTCFullYear()
+    expect(after.map(row => [row.closure_only_from_year, row.closure_only_until_year])).toEqual([[year, null], [null, null]])
+    expect(after.map(({ closure_only_from_year: _, closure_only_until_year: __, ...rest }) => rest))
+      .toEqual(before.map(({ closure_only_leave: _, ...rest }) => rest))
   })
 
   it('0142 adds „Urlaub nur an Schließtagen“, off for every existing employee, and keeps the rest of the row', () => {

@@ -1561,6 +1561,8 @@ export interface ClosurePreviewYearDto {
   entitlementDays: number | null
   /** Resturlaub of the year (the first block only; 0 otherwise). */
   carriedOverDays: number
+  /** „Urlaub nur an Schließtagen“ in the year: the counted entitlement (null for anyone else). */
+  closureOnly: ClosureOnlyLeave | null
 }
 
 export interface EmployeeListItemDto {
@@ -1606,10 +1608,12 @@ export interface EmployeeDetailDto extends EmployeeListItemDto {
   /** „Zusatztag nur für dieses Jahr“: the one-off extra leave days of every year, by year and then in the order added. */
   leaveExtraDays: LeaveExtraDayDto[]
   /**
-   * „Urlaub nur an Schließtagen“: the entitlement is counted from the closures (LeaveAccountDto.closureOnly); recorded
-   * entitlements do not count meanwhile.
+   * „Urlaub nur an Schließtagen“ from this year (null = never) up to closureOnlyUntilYear (null = open-ended): the
+   * entitlement of those years is counted from the closures (LeaveAccountDto.closureOnly); recorded entitlements count
+   * there only as the contractual entitlement.
    */
-  closureOnlyLeave: boolean
+  closureOnlyFromYear: number | null
+  closureOnlyUntilYear: number | null
   /**
    * „Stundenkonto ab“ (ISO date): the hours account counts only from the later of this day and the first weekly hours
    * (null = from the first weekly hours).

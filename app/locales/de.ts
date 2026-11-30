@@ -4,6 +4,9 @@ import type { Qualification, StaffingMethod } from '#shared/domain/staffing/type
 import type { GroupColor, MeetingKind, StaffingEstimateReason } from '#shared/types/api'
 
 const days = (count: number) => (count === 1 ? '1 Tag' : `${count.toLocaleString('de-DE')} Tage`)
+/** „1 Schließtag“ / „15 Schließtage“ (half days possible). */
+const closureCount = (count: number) => (count === 1 ? '1 Schließtag' : `${count.toLocaleString('de-DE')} Schließtage`)
+const notEnteredSentence = (year: number) => `Schließzeiten für ${year} sind noch nicht eingetragen – der Anspruch ergibt sich, sobald sie feststehen`
 /** „Zusatztag nur für dieses Jahr“: „1 Zusatztag“, „1,5 Zusatztage“. */
 const extraDayCount = (count: number) => (count === 1 ? '1 Zusatztag' : `${count.toLocaleString('de-DE')} Zusatztage`)
 /** Leave days of a request; 24 and 31 December may count half, so „7,5 Arbeitstage“. */
@@ -787,31 +790,55 @@ export const de = {
    */
   closureOnlyLeave: {
     label: 'Urlaub nur an Schließtagen',
-    hint: 'Der Anspruch jedes Jahres ergibt sich von selbst aus den Schließtagen („Urlaub“), an denen die Person laut ihren Arbeitstagen arbeiten würde (Feiertage zählen nicht). Kein Resturlaub-Übertrag. Außerhalb der Schließzeiten nur Urlaub bis zum gesetzlichen Mindesturlaub und für Zusatztage.',
-    /** „Anspruch 2026: 15 Tage aus den Schließzeiten“ */
-    entitlement: (year: number, closureDays: number) => `Anspruch ${year}: ${days(closureDays)} aus den Schließzeiten`,
+    hint: 'Der Anspruch des Jahres ergibt sich aus den Schließtagen („Urlaub“) an den Arbeitstagen der Person (ohne Feiertage) – mindestens der gesetzliche Mindesturlaub bzw. der Anspruch laut TVöD oder Vertrag. Außerhalb der Schließzeiten nur Urlaub bis dahin, Zusatztage und Resturlaub.',
+    /** „Gilt ab 2026.“ / „Gilt 2025 bis 2026.“ */
+    period: (from: number | null, until: number | null) => (from === null
+      ? 'Nicht eingeschaltet.'
+      : until === null ? `Gilt ab ${from}.` : from === until ? `Gilt nur ${from}.` : `Gilt ${from} bis ${until}.`),
+    fromYear: 'Ab Jahr',
+    switchOn: (year: number) => `Ab ${year} einschalten`,
+    switchOff: (year: number) => `Ab ${year} ausschalten`,
+    switchOnConfirm: (name: string, year: number) => `„Urlaub nur an Schließtagen“ für ${name} ab ${year} einschalten? Die Jahre davor bleiben, wie sie sind.`,
+    switchOffConfirm: (name: string, year: number) => `„Urlaub nur an Schließtagen“ für ${name} ab ${year} ausschalten? Ab ${year} gilt wieder der eingetragene Urlaubsanspruch – bitte prüfen bzw. für ${year} eintragen. Die Jahre davor bleiben, wie sie sind; was dort übrig ist, wird übertragen.`,
+    /** „Schließtage 2026: 15 Tage“ */
+    entitlement: (year: number, closureDays: number) => `Schließtage ${year}: ${days(closureDays)}`,
     /** „gesetzlich mindestens 20 Tage“ */
     minimum: (minimum: number) => `gesetzlich mindestens ${days(minimum)}`,
+    /** „laut TVöD 30 Tage“ / „laut eingetragenem Anspruch 28 Tage“ */
+    contract: (contractDays: number, source: 'tvoed' | 'recorded' | null) => `${source === 'tvoed' ? 'laut TVöD' : 'laut eingetragenem Anspruch'} ${days(contractDays)}`,
     /** Next to the account's entitlement: how it is made up. */
     breakdown: (closureDays: number, shortfall: number) => (shortfall > 0
-      ? `(${days(closureDays)} Schließzeit + ${days(shortfall)} bis zum Mindesturlaub)`
+      ? `(${days(closureDays)} Schließzeit + ${days(shortfall)} außerhalb)`
       : '(aus den Schließzeiten)'),
-    /** The warning for Leitung and Träger: „Nur 15 Schließtage – Mindesturlaub 20 Tage. Bitte 5 Tage zusätzlich gewähren.“ */
-    shortfall: (closureDays: number, minimum: number, missing: number) => `Nur ${closureDays === 1 ? '1 Schließtag' : `${closureDays.toLocaleString('de-DE')} Schließtage`}`
-      + ` – Mindesturlaub ${days(minimum)}. Bitte ${days(missing)} zusätzlich gewähren.`,
-    shortfallHint: 'Diese Tage können außerhalb der Schließzeiten beantragt oder im Dienstplan als Urlaub eingetragen werden; sie sind im Anspruch schon enthalten.',
-    /** Short form in the employees list, with the full sentence as tooltip. */
-    listShortfall: (missing: number) => `Mindesturlaub: + ${days(missing)} gewähren`,
+    /** The warning for Leitung and Träger: „Nur 15 Schließtage – Mindesturlaub 20 Tage. 5 Tage sind schon im Anspruch …“ */
+    shortfall: (closureDays: number, minimum: number, missing: number) => `Nur ${closureCount(closureDays)} – Mindesturlaub ${days(minimum)}.`
+      + ` ${days(missing)} ${missing === 1 ? 'ist' : 'sind'} schon im Anspruch enthalten und ${missing === 1 ? 'kann' : 'können'} außerhalb der Schließzeiten genommen werden.`,
+    /** The same when the TVöD or the recorded entitlement asks for more than the statutory minimum. */
+    contractShortfall: (closureDays: number, contractDays: number, source: 'tvoed' | 'recorded' | null, missing: number) =>
+      `Nur ${closureCount(closureDays)} – ${source === 'tvoed' ? 'laut TVöD' : 'laut eingetragenem Urlaubsanspruch'} stehen ${days(contractDays)} zu.`
+      + ` ${days(missing)} ${missing === 1 ? 'ist' : 'sind'} schon im Anspruch enthalten und ${missing === 1 ? 'kann' : 'können'} außerhalb der Schließzeiten genommen werden.`,
+    shortfallHint: 'Kein Zusatztag nötig: Diese Tage können beantragt oder im Dienstplan als Urlaub eingetragen werden.',
+    /** Once nothing of them is free any more. */
+    shortfallPlanned: (missing: number) => `Die ${days(missing)} außerhalb der Schließzeiten sind eingeplant.`,
+    /** Short form in the employees list (only while some of them are still free), with the full sentence as tooltip. */
+    listShortfall: (open: number) => `Außerhalb noch ${days(open)} einplanen (im Anspruch)`,
+    /** Instead of the warning while no closure („Urlaub“) is entered for the year. */
+    notEntered: notEnteredSentence,
+    listNotEntered: (year: number) => `Schließzeiten ${year} noch nicht eingetragen`,
     /** The minimum here leaves out the additional leave the personnel file decides (shown only to who may see it). */
     higherMinimum: (minimum: string, missing: number) => `Wegen Schwerbehinderung bzw. als Jugendliche:r gilt ein höherer Mindesturlaub (${minimum} Tage). Bitte ${days(missing)} als Zusatztag eintragen.`,
-    recordedIgnored: 'Eingetragene Urlaubsansprüche zählen nicht, solange der Haken gesetzt ist; sie bleiben gespeichert.',
-    /** „Mein Urlaub“ and the create form. */
-    mine: (closureDays: number, shortfall: number) => `Dein Urlaub liegt in den Schließzeiten (${days(closureDays)}).`
-      + (shortfall > 0
-        ? ` Bis zum gesetzlichen Mindesturlaub kommen ${days(shortfall)} außerhalb der Schließzeiten dazu, außerdem deine Zusatztage; was davon noch frei ist, steht bei „frei verfügbar“.`
-        : ' Weiteren Urlaub außerhalb der Schließzeiten gibt es nur über Zusatztage.')
-      + ' Sonderurlaub und Überstundenfrei gehen wie immer.',
-    createHint: 'Dann werden Urlaubstage und Resturlaub nicht eingetragen: Der Anspruch ergibt sich aus den Schließtagen.',
+    recordedIgnored: 'In Jahren mit „Urlaub nur an Schließtagen“ zählt ein eingetragener Urlaubsanspruch nur als vertraglicher Anspruch: Liegt er über den Schließtagen, kann der Rest außerhalb der Schließzeiten genommen werden.',
+    /** Under the entitlement form when its year has the switch. */
+    formYear: (year: number) => `${year} gilt „Urlaub nur an Schließtagen“: Der Anspruch ergibt sich aus den Schließtagen und wird nicht eingetragen.`,
+    /** „Mein Urlaub“. */
+    mine: (year: number, closureDays: number, shortfall: number, closuresEntered: boolean) => (closuresEntered
+      ? `Dein Urlaub liegt in den Schließzeiten (${days(closureDays)}).`
+        + (shortfall > 0
+          ? ` Außerhalb der Schließzeiten kommen ${days(shortfall)} dazu, außerdem deine Zusatztage und dein Resturlaub; was davon noch frei ist, steht bei „frei verfügbar“.`
+          : ' Weiteren Urlaub außerhalb der Schließzeiten gibt es nur über Zusatztage und Resturlaub.')
+      : `Dein Urlaub liegt in den Schließzeiten. ${notEnteredSentence(year)}.`)
+    + ' Sonderurlaub und Überstundenfrei gehen wie immer.',
+    createHint: 'Gilt ab dem Jahr von „gültig ab“. Urlaubstage und Resturlaub werden dann nicht eingetragen: Der Anspruch ergibt sich aus den Schließtagen.',
   },
   /**
    * „Zusatztag nur für dieses Jahr“: one-off extra leave days of a year with a reason (employee page under
@@ -4031,12 +4058,13 @@ export const de = {
     leave_extra_reason_too_long: 'Die Begründung darf höchstens 200 Zeichen lang sein.',
     leave_extra_no_entitlement: 'Für dieses Jahr ist noch kein Urlaubsanspruch eingetragen. Bitte zuerst den Anspruch speichern.',
     leave_extra_day_not_found: 'Dieser Zusatztag existiert nicht mehr.',
-    closure_only_leave: 'Urlaub nur an Schließtagen: Außerhalb der Schließzeiten geht nur noch Urlaub bis zum gesetzlichen Mindesturlaub und für Zusatztage. Sonderurlaub und Überstundenfrei gehen weiter.',
+    closure_only_leave: 'Urlaub nur an Schließtagen: Außerhalb der Schließzeiten geht nur noch Urlaub bis zum Mindesturlaub bzw. Anspruch laut TVöD oder Vertrag, für Zusatztage und Resturlaub. Sonderurlaub und Überstundenfrei gehen weiter.',
     /** The same with the person, the year and the days still free (details of the refusal). */
     closure_only_leave_detail: (name: string, year: number, left: number) => `${name} hat „Urlaub nur an Schließtagen“: `
       + (left > 0 ? `Außerhalb der Schließzeiten ${year} sind nur noch ${days(left)} möglich` : `Außerhalb der Schließzeiten ist ${year} kein weiterer Urlaub möglich`)
-      + ' (bis zum gesetzlichen Mindesturlaub und für Zusatztage). Sonderurlaub und Überstundenfrei gehen weiter.',
-    closure_only_entitlement: 'Bei „Urlaub nur an Schließtagen“ ergibt sich der Anspruch aus den Schließtagen und wird nicht eingetragen.',
+      + ' (bis zum Mindesturlaub bzw. Anspruch laut TVöD oder Vertrag, für Zusatztage und Resturlaub). Sonderurlaub und Überstundenfrei gehen weiter.',
+    closure_only_entitlement: 'Für dieses Jahr gilt „Urlaub nur an Schließtagen“: Der Anspruch ergibt sich aus den Schließtagen und wird nicht eingetragen.',
+    closure_only_gap: '„Urlaub nur an Schließtagen“ lässt sich nur im Anschluss an den bisherigen Zeitraum wieder einschalten. Bitte ein früheres Jahr wählen.',
     last_hours: 'Der letzte Wochenstunden-Eintrag kann nicht gelöscht werden.',
     balance_from_invalid: 'Bitte bei „Stundenkonto ab“ ein gültiges Datum eingeben.',
     balance_from_out_of_range: '„Stundenkonto ab“ muss zwischen dem 01.01.1970 und einem Jahr ab heute liegen.',

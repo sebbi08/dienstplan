@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ClosurePreviewYearDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { shortfallSentence } from '~/utils/closureOnlyLeave'
 import { formatDate } from '~/utils/format'
 
 /**
@@ -12,7 +13,10 @@ import { formatDate } from '~/utils/format'
 const props = defineProps<{
   name: string
   employeeId?: number
-  input?: { weeklyMinutes?: number; workdays: number; validFrom: string; vacationDays: number | null; carriedOverDays: number | null } | null
+  input?: {
+    weeklyMinutes?: number; workdays: number; validFrom: string; vacationDays: number | null; carriedOverDays: number | null
+    closureOnlyLeave?: boolean
+  } | null
   stamp?: unknown
 }>()
 
@@ -54,11 +58,13 @@ onBeforeUnmount(() => clearTimeout(timer))
         <p>{{ de.closurePreview.facility(block.year, block.facilityDays) }}</p>
         <p>{{ de.closurePreview.person(who, block.personDays, formatDate(block.from)) }}</p>
         <p v-if="block.closureDaysWithoutLeave > 0">{{ de.closurePreview.withoutLeave(block.closureDaysWithoutLeave) }}</p>
+        <!-- „Urlaub nur an Schließtagen“: the counted entitlement and, when it is topped up, why. -->
+        <p v-if="block.closureOnly && block.closureOnly.shortfall > 0" class="font-medium">{{ shortfallSentence(block.closureOnly) }}</p>
         <p v-if="block.entitlementDays !== null">
           {{ de.closurePreview.free(block.entitlementDays, block.entitlementDays - block.personDays, block.carriedOverDays, employeeId !== undefined) }}
         </p>
       </template>
-      <p v-else>{{ de.closurePreview.noClosures(block.year) }}</p>
+      <p v-else>{{ block.closureOnly ? de.closureOnlyLeave.notEntered(block.year) : de.closurePreview.noClosures(block.year) }}</p>
     </div>
   </div>
 </template>

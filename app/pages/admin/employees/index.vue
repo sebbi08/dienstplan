@@ -10,6 +10,7 @@ import type {
   BalanceDto, EmployeeDetailDto, EmployeeListExtrasDto, EmployeeListItemDto, LeaveAccountDto, RightsExceptionsDto, UserDto,
 } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { closureOnlyNotice } from '~/utils/closureOnlyLeave'
 import { parseBirthday } from '~/utils/birthday'
 import { birthYearOnlyUpdate } from '~/utils/employeeForms'
 import { balanceClass } from '~/utils/colors'
@@ -63,12 +64,13 @@ const { data: specialRights } = await useFetch<RightsExceptionsDto[]>('/api/empl
 const specialRightsOf = computed(() => new Map((specialRights.value ?? []).map(row => [row.employeeId, row.overrides])))
 const balanceOf = computed(() => new Map((balances.value ?? []).map(balance => [balance.employeeId, balance])))
 const leaveOf = computed(() => new Map((leave.value ?? []).map(row => [row.employeeId, row.account])))
-/** „Urlaub nur an Schließtagen“ with fewer closure days than the statutory minimum: the warning, short and in full (missing = none). */
+/**
+ * „Urlaub nur an Schließtagen“: the line under „Resturlaub“, short and in full – neutral while the year's closures are not
+ * entered, the warning while days up to the minimum or the contract are still free (missing = nothing to say).
+ */
 const shortfallOf = computed(() => new Map((leave.value ?? []).flatMap((row) => {
-  const counted = row.closureOnly
-  return counted && counted.shortfall > 0
-    ? [[row.employeeId, { short: de.closureOnlyLeave.listShortfall(counted.shortfall), full: de.closureOnlyLeave.shortfall(counted.closureDays, counted.statutoryMinimum, counted.shortfall) }] as const]
-    : []
+  const notice = closureOnlyNotice(row.year, row.closureOnly, row.account)
+  return notice ? [[row.employeeId, notice] as const] : []
 })))
 const linked = computed(() => new Set((users.value ?? []).map(account => account.employeeId).filter(id => id !== null)))
 const extrasOf = computed(() => new Map((extras.value ?? []).map(row => [row.employeeId, row])))
@@ -155,9 +157,10 @@ const closurePreviewInput = computed(() => {
   return {
     weeklyMinutes: inRange(form.weeklyHours, 80) ? hoursToMinutes(form.weeklyHours) : undefined,
     workdays: form.workdays, validFrom: form.validFrom,
-    // „Urlaub nur an Schließtagen“ records no entitlement: as without one, every closure day is leave.
+    // „Urlaub nur an Schließtagen“ records no entitlement: every closure day is leave, the entitlement is counted from them.
     vacationDays: !form.closureOnlyLeave && inRange(form.vacationDays, 100) ? form.vacationDays : null,
     carriedOverDays: !form.closureOnlyLeave && inRange(form.carriedOverDays, 100) ? form.carriedOverDays : null,
+    closureOnlyLeave: form.closureOnlyLeave,
   }
 })
 
@@ -329,7 +332,7 @@ const td = 'px-3 py-2'
               {{ formatNumber(leaveOf.get(employee.id)!.available) }}
             </span>
             <span v-else class="text-gray-400">–</span>
-            <div v-if="shortfallOf.get(employee.id)" class="whitespace-normal text-xs font-medium text-amber-700" :title="shortfallOf.get(employee.id)!.full">
+            <div v-if="shortfallOf.get(employee.id)" class="whitespace-normal text-xs" :class="shortfallOf.get(employee.id)!.warn ? 'font-medium text-amber-700' : 'text-gray-500'" :title="shortfallOf.get(employee.id)!.full">
               <span aria-hidden="true">{{ shortfallOf.get(employee.id)!.short }}</span><span class="sr-only">{{ shortfallOf.get(employee.id)!.full }}</span>
             </div>
             <div v-if="forfeitText(extrasOf.get(employee.id)?.forfeit, year)" class="whitespace-normal text-xs font-normal text-gray-500">
@@ -427,7 +430,7 @@ const td = 'px-3 py-2'
           </span>
           <span v-if="employee.leftOn" class="text-xs">{{ de.employees.leftOn }} {{ formatDate(employee.leftOn) }}</span>
         </div>
-        <div v-if="shortfallOf.get(employee.id)" class="text-xs font-medium text-amber-700">{{ shortfallOf.get(employee.id)!.full }}</div>
+        <div v-if="shortfallOf.get(employee.id)" class="text-xs" :class="shortfallOf.get(employee.id)!.warn ? 'font-medium text-amber-700' : 'text-gray-500'">{{ shortfallOf.get(employee.id)!.full }}</div>
         <div v-if="forfeitText(extrasOf.get(employee.id)?.forfeit, year)" class="text-xs text-gray-500">
           {{ de.employees.leaveLeftShort }}: {{ forfeitText(extrasOf.get(employee.id)?.forfeit, year) }}
         </div>

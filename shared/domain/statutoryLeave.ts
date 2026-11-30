@@ -1,4 +1,5 @@
 import { addDays, daysInMonth, parseIsoDate, toIsoDate } from './dates'
+import type { LongAbsencePeriod } from './longAbsence'
 import { MONDAY_TO_FRIDAY, workdayCount, type HoursPeriod } from './targets'
 import type { IsoDate } from './types'
 
@@ -172,4 +173,96 @@ export function leaveBasis(employee: { hours: HoursPeriod[] }, year: number): { 
     if (period.validFrom <= reference && (!valid || period.validFrom > valid.validFrom)) valid = period
   }
   return { workdaysPerWeek: workdayCount(valid?.workdays ?? MONDAY_TO_FRIDAY), employedFrom }
+}
+
+/** Calendar months from `from` to `to` (both inclusive); a month covered in part counts by its days (15.–31.03. = 17/31). */
+export function monthShare(from: IsoDate, to: IsoDate): number {
+  if (to < from) return 0
+  let { year, month } = parseIsoDate(from)
+  let total = 0
+  for (;;) {
+    const days = daysInMonth(year, month)
+    const first = toIsoDate(year, month, 1)
+    const last = toIsoDate(year, month, days)
+    const start = from > first ? from : first
+    const end = to < last ? to : last
+    if (start <= end) total += (parseIsoDate(end).day - parseIsoDate(start).day + 1) / days
+    if (last >= to) return total
+    if (month === 12) {
+      month = 1
+      year++
+    }
+    else {
+      month++
+    }
+  }
+}
+
+/** What the minimum over the whole year reads from the weekly-hours history (leaveBasisOverYear). */
+export interface YearLeaveBasis {
+  /** Working days per week over the employment in the year: each weekly-hours entry weighed by the months it is valid. */
+  workdaysPerWeek: number
+  employedFrom: IsoDate | null
+  /** Share (0–1) of the employment in the year spent in an unpaid long absence („Sonstiges“): no leave accrues there. */
+  unpaidShare: number
+}
+
+/** The employee fields the minimum over the year reads. */
+export interface YearLeaveEmployee {
+  hours: HoursPeriod[]
+  leftOn: IsoDate | null
+  longAbsences?: readonly LongAbsencePeriod[]
+}
+
+/**
+ * The basis of the minimum when it is more than a hint (shared/domain/closureOnlyLeave.ts: it decides how much leave may
+ * be planned). Unlike leaveBasis every weekly-hours entry of the year counts, pro rata by the months it is valid within
+ * the employment (BUrlG § 3 per period: 3 days a week until June and 5 from July give 6 + 10 = 16 days, as 4 days a week
+ * the whole year would), and the months of an unpaid long absence „Sonstiges“ are named, so the minimum can be reduced by
+ * them (no leave accrues during unpaid special leave, BAG 9 AZR 315/17). Not employed in the year: leaveBasis.
+ */
+export function leaveBasisOverYear(employee: YearLeaveEmployee, year: number): YearLeaveBasis {
+  const basis = leaveBasis(employee, year)
+  const yearStart = toIsoDate(year, 1, 1)
+  const yearEnd = toIsoDate(year, 12, 31)
+  if (basis.employedFrom === null) return { ...basis, unpaidShare: 0 }
+  const spanFrom = basis.employedFrom > yearStart ? basis.employedFrom : yearStart
+  const spanTo = employee.leftOn !== null && employee.leftOn < yearEnd ? employee.leftOn : yearEnd
+  if (spanTo < spanFrom) return { ...basis, unpaidShare: 0 }
+  // The first entry of a day wins, as the weekly-hours lookup reads them (targets.ts periodOn).
+  const periods = [...employee.hours].sort((a, b) => (a.validFrom < b.validFrom ? -1 : a.validFrom > b.validFrom ? 1 : 0))
+    .filter((period, index, list) => index === 0 || list[index - 1]!.validFrom !== period.validFrom)
+  let weighted = 0
+  let total = 0
+  periods.forEach((period, index) => {
+    const next = periods[index + 1]
+    const from = period.validFrom > spanFrom ? period.validFrom : spanFrom
+    const until = next ? addDays(next.validFrom, -1) : spanTo
+    const share = monthShare(from, until < spanTo ? until : spanTo)
+    weighted += workdayCount(period.workdays ?? MONDAY_TO_FRIDAY) * share
+    total += share
+  })
+  if (total === 0) return { ...basis, unpaidShare: 0 }
+  const unpaid = (employee.longAbsences ?? []).filter(absence => absence.reason === 'other')
+    .reduce((sum, absence) => {
+      const from = absence.start > spanFrom ? absence.start : spanFrom
+      const to = absence.end !== null && absence.end < spanTo ? absence.end : spanTo
+      return sum + monthShare(from, to)
+    }, 0)
+  return { workdaysPerWeek: weighted / total, employedFrom: basis.employedFrom, unpaidShare: Math.min(1, unpaid / total) }
+}
+
+/**
+ * The statutory minimum of the year over all its weekly-hours entries (leaveBasisOverYear), § 5 BUrlG for a year of
+ * joining or leaving as in statutoryMinimumLeave, then reduced by the share of an unpaid long absence („Sonstiges“).
+ */
+export function statutoryLeaveOverYear(
+  employee: YearLeaveEmployee, year: number, severeDisability: boolean, severeDisabilityUntil: IsoDate | null = null,
+): StatutoryLeave {
+  const basis = leaveBasisOverYear(employee, year)
+  const leave = statutoryMinimumLeave({
+    workdaysPerWeek: basis.workdaysPerWeek, employedFrom: basis.employedFrom, year, employedUntil: employee.leftOn,
+    severeDisability, severeDisabilityUntil,
+  })
+  return { perYear: leave.perYear, inYear: hundredths(leave.inYear * (1 - basis.unpaidShare)) }
 }

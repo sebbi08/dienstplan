@@ -666,7 +666,7 @@ describe('API route permissions', () => {
     expect(touching).toEqual(['employees/[id]/closure-only-leave.put.ts'])
     expect(permissionCalls(touching[0]!)).toEqual(permissionCalls('employees/[id]/leave/[year].put.ts'))
     // The session user goes along: a Mitarbeiter with the right is refused on the own record (own_account).
-    expect(source(touching[0]!)).toContain('setClosureOnlyLeave(useDb(), admin.facilityId, id, enabled, admin)')
+    expect(source(touching[0]!)).toContain('setClosureOnlyLeave(useDb(), admin.facilityId, id, enabled, year, admin)')
   })
 
   it('keeps the Pflichtdokumente to the facility of the request and the folder keys (checked in the service)', () => {

@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or } from 'drizzle-orm'
 import { isTimeOff, isWorkEntry, OVERTIME_OFF, timeOffMinutes } from '../../shared/domain/balance'
+import { closureOnlyIn } from '../../shared/domain/closureOnlyLeave'
 import { addDays, dateRange, parseIsoDate } from '../../shared/domain/dates'
 import { countLeaveDays } from '../../shared/domain/leave'
 import { daysOverLimit, leaveLoad, type LeaveDay } from '../../shared/domain/leaveLoad'
@@ -254,14 +255,16 @@ function otherOpenDays(db: Db, employee: EmployeeRecord, kind: LeaveRequestKind,
 
 /**
  * „Urlaub nur an Schließtagen“: an Urlaub request (its days lie outside closures, requestDays) only within the counted
- * entitlement (shortfall up to the statutory minimum, extra days): per year of its days, the free leave minus its new days
- * and those of the person's other open Urlaub requests (days already „Urlaub“ left out) must not go below 0, else 400
- * closure_only_leave with the year and the days still free for it. Nothing for anyone else.
+ * entitlement (shortfall up to the minimum or the contract, extra and carried-over days): per year of its days with the
+ * switch (closureOnlyIn), the free leave minus its new days and those of the person's other open Urlaub requests (days
+ * already „Urlaub“ left out) must not go below 0, else 400 closure_only_leave with the year and the days still free for
+ * it. Nothing for anyone else.
  */
 function assertClosureOnlyRequest(db: Db, employee: EmployeeRecord, days: IsoDate[], closures: ReturnType<typeof loadClosures>): void {
-  if (!employee.closureOnlyLeave) return
+  const years = [...new Set(days.map(date => parseIsoDate(date).year))].filter(year => closureOnlyIn(employee, year))
+  if (!years.length) return
   const otherOpen = otherOpenDays(db, employee, 'vacation', closures)
-  for (const year of new Set(days.map(date => parseIsoDate(date).year))) {
+  for (const year of years) {
     const free = leaveAvailable(db, employee, year)
     if (free === null) continue
     const alreadyLeave = new Set(loadEntries(db, { employeeId: employee.id, from: `${year}-01-01`, to: `${year}-12-31`, codeKey: 'vacation' })

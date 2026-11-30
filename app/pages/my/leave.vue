@@ -72,7 +72,7 @@ const blocks = computed(() => {
         <p v-if="block.coming && block.dto.carriedAutomatically" class="text-xs text-gray-500">{{ de.leave.carryForecast(block.dto.year - 1) }}</p>
         <!-- „Urlaub nur an Schließtagen“: where the leave lies and what is possible outside the closures. -->
         <p v-if="block.dto.closureOnly" class="text-sm text-gray-700">
-          {{ de.closureOnlyLeave.mine(block.dto.closureOnly.closureDays, block.dto.closureOnly.shortfall) }}
+          {{ de.closureOnlyLeave.mine(block.dto.year, block.dto.closureOnly.closureDays, block.dto.closureOnly.shortfall, block.dto.closureOnly.closuresEntered) }}
         </p>
         <p v-if="block.dto.parentalLeaveCut" class="text-sm text-gray-600">{{ de.parentalLeave.leaveCut(formatNumber(block.dto.parentalLeaveCut)) }}</p>
         <p v-if="block.dto.parentalLeaveProtectedUntil" class="text-sm text-gray-600">

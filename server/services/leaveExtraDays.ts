@@ -6,15 +6,14 @@ import type { Db } from '../db/client'
 import { leaveExtraDays } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { assertEmployee, assertNotOwnBalance } from './employees'
-import { entitlementFor } from './entitlements'
 import { yearEntitlement } from './leave'
 import { loadEmployee } from './queries'
 import { actorName } from './formTemplates'
 
 // „Zusatztag nur für dieses Jahr“: one-off extra leave days of an employee in one year with a reason (e.g. „Dank für
 // Sommerfest“). They raise only that year's available leave (yearEntitlement in leave.ts adds them), never the
-// entitlement of the following years; what is left at the end of the year carries over like the other Resturlaub (not
-// with „Urlaub nur an Schließtagen“: nothing carries over there, and the extra days may be planned outside closures).
+// entitlement of the following years; what is left at the end of the year carries over like the other Resturlaub (with
+// „Urlaub nur an Schließtagen“ too, and there the extra days may be planned outside closures).
 // Who may add and delete them: exactly who may change the entitlement (employees.edit, the facility's employees, not
 // the own record of a Mitarbeiter: assertNotOwnBalance).
 
@@ -44,12 +43,8 @@ export function addLeaveExtraDays(
   const reason = input.reason.trim()
   if (reason === '') throw new ServiceError(400, 'reason_required')
   if (reason.length > LEAVE_EXTRA_REASON_MAX) throw new ServiceError(400, 'leave_extra_reason_too_long')
-  // „Urlaub nur an Schließtagen“: every year of the employment has its counted entitlement (leave.ts yearEntitlement).
-  const employee = loadEmployee(db, employeeId)!
-  const hasEntitlement = employee.closureOnlyLeave
-    ? yearEntitlement(db, employee, input.year) !== null
-    : entitlementFor(db, employeeId, input.year) !== null
-  if (!hasEntitlement) throw new ServiceError(400, 'leave_extra_no_entitlement')
+  // „Urlaub nur an Schließtagen“: every year of the employment with it has its counted entitlement (leave.ts yearEntitlement).
+  if (yearEntitlement(db, loadEmployee(db, employeeId)!, input.year) === null) throw new ServiceError(400, 'leave_extra_no_entitlement')
   return db.insert(leaveExtraDays).values({
     employeeId, year: input.year, days: input.days, reason, createdBy: actorName(db, actor), createdAt: now.toISOString(),
   }).returning({ id: leaveExtraDays.id }).get().id

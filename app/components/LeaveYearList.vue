@@ -2,6 +2,7 @@
 import { weekday } from '#shared/domain/dates'
 import type { LeaveRequestStatus, LeaveYearListDto, LeaveYearRequestDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { closureOnlyNotice } from '~/utils/closureOnlyLeave'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDayShort, formatNumber } from '~/utils/format'
 import {
@@ -133,9 +134,13 @@ const cell = 'py-1 pr-3 align-top'
             <h3 class="font-semibold">{{ person.name }}</h3>
             <span class="text-sm text-gray-700">{{ leaveAccountLine(person.account, person.hasEntitlement, person.extraDays) }}</span>
           </div>
-          <!-- „Urlaub nur an Schließtagen“ with fewer closure days than the statutory minimum. -->
-          <p v-if="person.closureOnly && person.closureOnly.shortfall > 0" class="text-sm font-medium text-amber-700">
-            {{ de.closureOnlyLeave.shortfall(person.closureOnly.closureDays, person.closureOnly.statutoryMinimum, person.closureOnly.shortfall) }}
+          <!-- „Urlaub nur an Schließtagen“: neutral while the year's closures are missing, the warning while days up to the
+               minimum or the contract are still free. -->
+          <p
+            v-if="closureOnlyNotice(props.year, person.closureOnly, person.account)" class="text-sm"
+            :class="closureOnlyNotice(props.year, person.closureOnly, person.account)!.warn ? 'font-medium text-amber-700' : 'text-gray-600'"
+          >
+            {{ closureOnlyNotice(props.year, person.closureOnly, person.account)!.full }}
           </p>
           <p v-if="!person.ranges.length" class="text-sm text-gray-500">{{ t.noRanges }}</p>
           <table v-else class="w-full text-sm">
