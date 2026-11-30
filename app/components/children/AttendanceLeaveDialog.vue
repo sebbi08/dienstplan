@@ -75,7 +75,7 @@ async function save() {
               :icon="form.person === optionKey(option) ? 'i-lucide-circle-check' : 'i-lucide-circle'"
               @click="form.person = optionKey(option)"
             >
-              {{ option.name }}<span v-if="option.kind === 'announcement'" class="text-xs opacity-80">({{ s.leave.announced }})</span>
+              {{ option.name }}<span v-if="option.announced" class="text-xs opacity-80">({{ s.leave.announced }})</span>
             </UButton>
             <UButton
               type="button" size="xl" block role="radio" :aria-checked="form.person === OTHER"

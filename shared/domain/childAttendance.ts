@@ -1,4 +1,4 @@
-import type { AbsenceKind, AttendanceStatus, MonthCell } from '../types/api'
+import type { AbsenceKind, AttendancePickupOption, AttendanceStatus, MonthCell } from '../types/api'
 import type { IsoDate, Minutes } from './types'
 
 // Child attendance (Gruppenbuch): status of a day, meal counting, overdue pickup, month cells.
@@ -72,6 +72,36 @@ export function sameName(names: string[], typed: string): string | undefined {
   const key = personKey(typed)
   return key === '' ? undefined : names.find(name => personKey(name) === key)
 }
+
+/** A contact of the child as the pickup offer reads it. */
+export interface PickupContact { id: number; name: string; relation: string; mayPickUp: boolean; contactBan: boolean }
+
+/**
+ * The persons the "Geht" dialog offers (spec §3.4), and the contacts the "Abholer ankündigen" dialog lists: the contacts
+ * with "darf abholen" and no contact ban, then the persons announced for the day – never under the name of a contact
+ * with a contact ban. A contact who was also announced is offered once, as the contact marked `announced` (so a pick
+ * stores the contact itself). The relation only for a viewer who may read the child's record (`showRelation`).
+ */
+export function pickupOffer(
+  contacts: PickupContact[], announcements: { id: number; name: string }[], showRelation: boolean,
+): AttendancePickupOption[] {
+  const bannedKeys = new Set(contacts.filter(contact => contact.contactBan).map(contact => personKey(contact.name)))
+  const announcedKeys = new Set(announcements.map(announcement => personKey(announcement.name)))
+  const allowed = contacts.filter(contact => contact.mayPickUp && !contact.contactBan)
+  const allowedKeys = new Set(allowed.map(contact => personKey(contact.name)))
+  return [
+    ...allowed.map(contact => ({
+      kind: 'contact' as const, id: contact.id, name: contact.name, relation: showRelation ? contact.relation.trim() : '',
+      announced: announcedKeys.has(personKey(contact.name)),
+    })),
+    ...announcements.filter(announcement => !bannedKeys.has(personKey(announcement.name)) && !allowedKeys.has(personKey(announcement.name)))
+      .map(announcement => ({ kind: 'announcement' as const, id: announcement.id, name: announcement.name, relation: '', announced: true })),
+  ]
+}
+
+/** How a person on offer is shown in a list: "Oma Erika (Großmutter)", or the name alone without a relation. */
+export const pickupLabel = (option: Pick<AttendancePickupOption, 'name' | 'relation'>) =>
+  (option.relation === '' ? option.name : `${option.name} (${option.relation})`)
 
 /** The pickup person of a stay as the history knows it: `other` = typed by hand ("nicht hinterlegt"). */
 export interface LoggedPickup { name: string; other: boolean; confirmedWith: string }

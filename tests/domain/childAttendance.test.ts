@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  countsForMeal, dayStatus, monthCell, monthSums, OVERDUE_MINUTES, personKey, pickupLogValue, pickupOverdue, readPickupLogValue, sameName,
-  staysOverlap,
+  countsForMeal, dayStatus, monthCell, monthSums, OVERDUE_MINUTES, personKey, pickupLabel, pickupLogValue, pickupOffer, pickupOverdue,
+  readPickupLogValue, sameName, staysOverlap, type PickupContact,
 } from '../../shared/domain/childAttendance'
 import type { AttendanceStatus } from '../../shared/types/api'
 
@@ -150,5 +150,44 @@ describe('the pickup person in the history', () => {
       .toEqual({ name: 'Rosa', other: true, confirmedWith: '' })
     // A name that only looks like the mark stays a name.
     expect(readPickupLogValue('{"other": nicht')).toEqual({ name: '{"other": nicht', other: false, confirmedWith: '' })
+  })
+})
+
+describe('pickupOffer', () => {
+  const person = (id: number, name: string, over: Partial<PickupContact> = {}): PickupContact =>
+    ({ id, name, relation: '', mayPickUp: true, contactBan: false, ...over })
+  const contacts = [
+    person(1, 'Anna Meier', { relation: ' Mutter ' }),
+    person(2, 'Opa Karl', { relation: 'Großvater', mayPickUp: false }),
+    // A contact ban wins over "darf abholen".
+    person(3, 'Max Meier', { relation: 'Vater', contactBan: true }),
+    person(4, 'Oma Erika', { relation: 'Großmutter' }),
+  ]
+
+  it('offers the contacts allowed to pick up, then the announced persons, never one with a contact ban', () => {
+    expect(pickupOffer(contacts, [{ id: 7, name: 'Tante Uta' }, { id: 8, name: ' max  MEIER' }], true)).toEqual([
+      { kind: 'contact', id: 1, name: 'Anna Meier', relation: 'Mutter', announced: false },
+      { kind: 'contact', id: 4, name: 'Oma Erika', relation: 'Großmutter', announced: false },
+      { kind: 'announcement', id: 7, name: 'Tante Uta', relation: '', announced: true },
+    ])
+  })
+
+  it('offers an announced contact once, as the contact marked announced', () => {
+    expect(pickupOffer(contacts, [{ id: 9, name: 'oma erika' }, { id: 10, name: 'Opa Karl' }], true)).toEqual([
+      { kind: 'contact', id: 1, name: 'Anna Meier', relation: 'Mutter', announced: false },
+      { kind: 'contact', id: 4, name: 'Oma Erika', relation: 'Großmutter', announced: true },
+      // Announced by name without "darf abholen": still the announcement itself.
+      { kind: 'announcement', id: 10, name: 'Opa Karl', relation: '', announced: true },
+    ])
+  })
+
+  it('leaves out the relation for a viewer who may not read the record', () => {
+    expect(pickupOffer(contacts, [], false).map(option => option.relation)).toEqual(['', ''])
+    expect(pickupOffer([], [], true)).toEqual([])
+  })
+
+  it('labels a person with the relation in brackets, or by the name alone', () => {
+    expect(pickupLabel({ name: 'Oma Erika', relation: 'Großmutter' })).toBe('Oma Erika (Großmutter)')
+    expect(pickupLabel({ name: 'Tante Uta', relation: '' })).toBe('Tante Uta')
   })
 })

@@ -6,7 +6,7 @@ import {
   childPickupAnnouncements, children, closures,
 } from '../../server/db/schema'
 import type { ChildActor } from '../../server/lib/childViewer'
-import { attendanceArriveSchema, attendanceDaySchema, attendanceLeaveSchema } from '../../server/schemas'
+import { attendanceAnnouncementSchema, attendanceArriveSchema, attendanceDaySchema, attendanceLeaveSchema } from '../../server/schemas'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import {
   announcePickup, arrive, attendanceHistory, deleteStay, getAttendanceDay, getAttendanceMonth, getAttendanceSettings, leave,
@@ -222,8 +222,8 @@ describe('child attendance', () => {
       db.update(childContacts).set({ mayPickUp: true }).where(eq(childContacts.id, papa)).run()
       const row = rowOf()
       expect(row.pickupOptions).toEqual([
-        { kind: 'contact', id: mama, name: 'Anna Meier' },
-        { kind: 'announcement', id: oma, name: 'Oma Erika' },
+        { kind: 'contact', id: mama, name: 'Anna Meier', relation: 'Mutter', announced: false },
+        { kind: 'announcement', id: oma, name: 'Oma Erika', relation: '', announced: true },
       ])
       expect(row.hasContactBan).toBe(true)
       expect(row.contactBanNotes).toEqual(['Kein Umgang laut Gericht'])
@@ -241,8 +241,66 @@ describe('child attendance', () => {
       expect(errorCode(() => leaveAt('12:00', { kind: 'announcement', id: sneaked }))).toBe('pickup_person_invalid')
 
       removeAnnouncement(db, leitung, oma, NOW)
-      expect(rowOf().pickupOptions).toEqual([{ kind: 'contact', id: mama, name: 'Anna Meier' }])
+      expect(rowOf().pickupOptions).toEqual([{ kind: 'contact', id: mama, name: 'Anna Meier', relation: 'Mutter', announced: false }])
       expect(errorCode(() => removeAnnouncement(db, leitung, oma, NOW))).toBe('announcement_not_found')
+    })
+
+    it('announces a contact allowed to pick up from the list, under the contact\'s name, and offers them once in "Geht"', () => {
+      const oma = addContact(db, leitung, 1, lena, contact({ name: 'Oma Erika', relation: 'Großmutter', isGuardian: false }), TODAY, NOW)
+      // The list: the contacts with "darf abholen" with their relation – not Opa Karl (no right), never Max Meier (ban).
+      expect(rowOf().pickupOptions.filter(option => option.kind === 'contact')).toEqual([
+        { kind: 'contact', id: mama, name: 'Anna Meier', relation: 'Mutter', announced: false },
+        { kind: 'contact', id: oma, name: 'Oma Erika', relation: 'Großmutter', announced: false },
+      ])
+
+      const body = attendanceAnnouncementSchema.parse({ childId: lena, date: TODAY, contactId: oma, announcedBy: ' Mama ' })
+      const id = announcePickup(db, leitung, { ...body, name: 'wird ignoriert' }, NOW)
+      // The announcement keeps the name only; "Geht" offers Oma Erika once, as the contact, marked as announced.
+      expect(db.select().from(childPickupAnnouncements).where(eq(childPickupAnnouncements.id, id)).get())
+        .toMatchObject({ name: 'Oma Erika', announcedBy: 'Mama' })
+      const row = rowOf()
+      expect(row.announcements).toEqual([{ id, name: 'Oma Erika', announcedBy: 'Mama' }])
+      expect(row.pickupOptions).toEqual([
+        { kind: 'contact', id: mama, name: 'Anna Meier', relation: 'Mutter', announced: false },
+        { kind: 'contact', id: oma, name: 'Oma Erika', relation: 'Großmutter', announced: true },
+      ])
+      expect(attendanceHistory(db, leitung, lena, TODAY)[0]).toMatchObject({ field: 'announcement', before: '', after: 'Oma Erika (Mama)' })
+      // Picked in "Geht", the stay keeps the contact itself.
+      arriveAt('08:00')
+      leaveAt('14:00', { kind: 'contact', id: oma })
+      expect(db.select().from(childAttendanceStays).get()!).toMatchObject({ pickedUpBy: 'Oma Erika', pickedUpContactId: oma })
+    })
+
+    it('refuses to announce from the list anybody but a contact of this child allowed to pick up', () => {
+      const ben = addChild(db, 1, { lastName: 'Bauer', firstName: 'Ben' })
+      const benMama = addContact(db, leitung, 1, ben, contact({ name: 'Bea Bauer' }), TODAY, NOW)
+      const announce = (contactId: number) =>
+        announcePickup(db, leitung, { childId: lena, date: TODAY, name: 'Tante Uta', announcedBy: '', contactId }, NOW)
+      // Without "darf abholen", a contact of another child, an unknown id.
+      for (const id of [opa, benMama, 9999]) expect(errorCode(() => announce(id)), String(id)).toBe('pickup_person_invalid')
+      // A contact ban wins over "darf abholen", even with the flag set behind the service's back.
+      db.update(childContacts).set({ mayPickUp: true }).where(eq(childContacts.id, papa)).run()
+      expect(errorCode(() => announce(papa))).toBe('pickup_person_invalid')
+      expect(rowOf().pickupOptions.map(option => option.id)).toEqual([mama])
+      // Typed by hand the banned person is refused as well, in whatever spelling.
+      expect(errorCode(() => announcePickup(db, leitung, { childId: lena, date: TODAY, name: 'MAX meier ', announcedBy: '' }, NOW)))
+        .toBe('pickup_person_invalid')
+      // Nothing was stored or logged.
+      expect(db.select().from(childPickupAnnouncements).all()).toEqual([])
+      expect(db.select().from(childAttendanceChanges).all()).toEqual([])
+      // Neither a choice nor a name: the name is missing.
+      expect(errorCode(() => announcePickup(db, leitung, attendanceAnnouncementSchema.parse({ childId: lena, date: TODAY }), NOW)))
+        .toBe('name_required')
+    })
+
+    it('lets a contact without "darf abholen" be announced by name (the dialog shows the hint for the names listed)', () => {
+      // The hint's condition: the typed name is one of these (Max Meier with his ban is never among them).
+      expect(rowOf().noPickupContacts).toEqual(['Opa Karl'])
+      const id = announcePickup(db, leitung, { childId: lena, date: TODAY, name: ' Opa Karl', announcedBy: 'Mama' }, NOW)
+      expect(rowOf().pickupOptions).toEqual([
+        { kind: 'contact', id: mama, name: 'Anna Meier', relation: 'Mutter', announced: false },
+        { kind: 'announcement', id, name: 'Opa Karl', relation: '', announced: true },
+      ])
     })
 
     it('suggests the end of the care type and offers the contacts without a ban as brought-by', () => {
@@ -1033,6 +1091,20 @@ describe('child attendance by group rights', () => {
     arrive(db, viewer(), { childId: kidC, date: TODAY, time: hm('16:00'), plannedPickup: hm('17:00') }, NOW)
     leave(db, viewer(), { childId: kidC, date: TODAY, time: hm('16:30'), pickup: pickup(kidC) }, NOW)
     expect(rowOf(viewer(), kidC).stays.at(-1)).toMatchObject({ pickedUpBy: 'Anna Meier' })
+  })
+
+  it('offers the same persons to announce for every child, the relation only with a readable record', () => {
+    const offer = (id: number) => rowOf(viewer(), id).pickupOptions
+    for (const id of [kidA, kidB]) expect(offer(id)).toEqual([{ kind: 'contact', id: momOf[id], name: 'Anna Meier', relation: 'Mutter', announced: false }])
+    // Group C is neither own nor readable: the name as in "Geht", no relation from the record.
+    expect(offer(kidC)).toEqual([{ kind: 'contact', id: momOf[kidC], name: 'Anna Meier', relation: '', announced: false }])
+    // Announcing from the list is open for a foreign child, as announcing by name.
+    announcePickup(db, viewer(), { childId: kidC, date: TODAY, name: '', announcedBy: 'Anna', contactId: momOf[kidC] }, NOW)
+    expect(rowOf(viewer(), kidC).announcements).toEqual([expect.objectContaining({ name: 'Anna Meier', announcedBy: 'Anna' })])
+    expect(offer(kidC)).toEqual([expect.objectContaining({ kind: 'contact', id: momOf[kidC], announced: true })])
+    // A contact of another child does not reach this one through the list.
+    expect(errorCode(() => announcePickup(db, viewer(), { childId: kidC, date: TODAY, name: '', announcedBy: '', contactId: momOf[kidA] }, NOW)))
+      .toBe('pickup_person_invalid')
   })
 
   /** Every write that is closed to a foreign child (the stay is one of the child of the test). */

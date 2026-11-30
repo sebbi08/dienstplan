@@ -2719,6 +2719,7 @@ export const de = {
       title: (name: string) => `Abholer ankündigen: ${name}`, name: 'Name', announcedBy: 'Angekündigt von (freiwillig)',
       announcedByPlaceholder: 'z. B. Mama, telefonisch', hint: 'Gilt nur für diesen Tag.', current: 'Für diesen Tag angekündigt',
       by: (name: string) => `angekündigt von ${name}`, remove: 'Entfernen',
+      contacts: 'Abholberechtigte Personen', otherName: 'Oder andere Person: Name',
     },
     stay: {
       title: (name: string) => `Zeiten korrigieren: ${name}`, arrived: 'Ankunft', left: 'Abholzeit',

@@ -773,7 +773,8 @@ export const attendanceArriveSchema = z.object({
 })
 export const attendanceLeaveSchema = z.object({ ...attendanceChild, time: clockTime, pickup: pickupChoice.nullish() })
 export const attendanceAnnouncementSchema = z.object({
-  ...attendanceChild, name: z.string().max(100), announcedBy: z.string().max(100).default(''),
+  ...attendanceChild, name: z.string().max(100).default(''), announcedBy: z.string().max(100).default(''),
+  contactId: z.number().int().positive().nullish(),
 })
 export const groupMergeSchema = z.object({ date: isoDate, groupIds: z.array(z.number().int().positive()).max(50) })
 export const attendanceAbsenceSchema = z.object({

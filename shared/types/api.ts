@@ -3076,9 +3076,13 @@ export interface AttendanceOtherPickup {
 /** The person picking a child up. */
 export type AttendancePickupChoice = AttendanceRegisteredPickup | AttendanceOtherPickup
 
-/** A person the "Geht" dialog offers (never one with a contact ban). */
+/** A person the "Geht" dialog offers (never one with a contact ban; see `pickupOffer`). */
 export interface AttendancePickupOption extends AttendanceRegisteredPickup {
   name: string
+  /** The contact's relation (e.g. "Großmutter"); '' for an announced person or a viewer who may not read the record. */
+  relation: string
+  /** Announced for the day: every announced person, and a contact who was announced as well. */
+  announced: boolean
 }
 
 /**
@@ -3431,11 +3435,16 @@ export interface AttendanceLeaveInput {
   pickup?: AttendancePickupChoice | null
 }
 
+/**
+ * A person announced for one day: typed by `name`, or chosen from the child's contacts with "darf abholen"
+ * (`contactId`; the name is then the contact's and `name` is ignored – the announcement stores the name only).
+ */
 export interface AttendanceAnnouncementInput {
   childId: number
   date: IsoDate
   name: string
   announcedBy: string
+  contactId?: number | null
 }
 
 /** An absence for every care day from `from` to `to` without a stay; `kind: null` clears it. */

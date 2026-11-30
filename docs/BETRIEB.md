@@ -657,9 +657,22 @@ klappt die genauen Zahlen und den Kasten „Essen heute“ auf; das Gerät merkt
 
 ### Angekündigte Abholer
 
-Holt heute jemand anderes ab (z. B. die Oma), trägst du ihn mit **„Abholer ankündigen“** ein: Name und
-freiwillig „angekündigt von“ (z. B. „Mama, telefonisch“). Die Person gilt nur für diesen Tag, steht beim Kind
+Holt heute jemand anderes ab (z. B. die Oma), trägst du ihn mit **„Abholer ankündigen“** ein und freiwillig
+„angekündigt von“ (z. B. „Mama, telefonisch“). Die Person gilt nur für diesen Tag, steht beim Kind
 („Abholer heute: …“) und kann beim Gehen gewählt werden. Im selben Dialog kannst du sie wieder entfernen.
+
+- Oben stehen die **„Abholberechtigten Personen“**: alle Bezugspersonen des Kindes mit „darf abholen“ – dieselben,
+  die auch „Geht“ anbietet. Wer die Akte des Kindes sehen darf, sieht dazu die Beziehung, z. B. „Oma Erika
+  (Großmutter)“; am Tablet bei einem Kind einer Gruppe ohne Leserecht steht nur der Name. Eine Person antippen,
+  freiwillig „angekündigt von“ ausfüllen, speichern. Wer heute schon angekündigt ist, ist ausgegraut.
+- Darunter kannst du wie bisher **eine andere Person mit Namen** eintragen. Steht der Name in der Akte, aber ohne
+  „darf abholen“, zeigt der Dialog vor dem Speichern denselben gelben Hinweis wie bei „Geht“.
+- Personen mit Umgangsverbot stehen nie in der Liste; ihr Name wird auch eingetippt abgewiesen.
+- Gespeichert wird bei der Ankündigung nur der **Name** (wie bisher, ohne Verweis auf die Akte). Ist die
+  angekündigte Person eine Bezugsperson mit „darf abholen“, bietet „Geht“ sie nur einmal an, als Bezugsperson mit
+  dem Zusatz „angekündigt“; wird sie dort gewählt, merkt sich der Aufenthalt die Bezugsperson aus der Akte.
+- Wer ankündigen darf, ist unverändert: jede Person mit Anwesenheit, am Tablet auch bei Kindern fremder Gruppen;
+  „Nur Kinderzahlen“ sieht weder Liste noch Dialog.
 
 ### Abwesenheiten
 

@@ -122,7 +122,7 @@ async function remove() {
               :variant="form.person === optionKey(option) ? 'solid' : 'outline'" :color="form.person === optionKey(option) ? 'primary' : 'neutral'"
               @click="form.person = optionKey(option)"
             >
-              {{ option.name }}<span v-if="option.kind === 'announcement'" class="text-xs opacity-80">({{ s.leave.announced }})</span>
+              {{ option.name }}<span v-if="option.announced" class="text-xs opacity-80">({{ s.leave.announced }})</span>
             </UButton>
             <UButton
               type="button" size="xl" block role="radio" :aria-checked="form.person === OTHER"

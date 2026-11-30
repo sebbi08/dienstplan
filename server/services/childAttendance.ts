@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or } from 'drizzle-orm'
 import {
-  countsForMeal, dayStatus, monthCell, monthSums, personKey, pickupLogValue, pickupOverdue, staysOverlap, type StaySpan,
+  countsForMeal, dayStatus, monthCell, monthSums, personKey, pickupLogValue, pickupOffer, pickupOverdue, staysOverlap, type StaySpan,
 } from '../../shared/domain/childAttendance'
 import { childStatus } from '../../shared/domain/children'
 import { groupRight } from '../../shared/domain/groupAccess'
@@ -15,7 +15,7 @@ import type { IsoDate, Minutes } from '../../shared/domain/types'
 import type {
   AttendanceAbsenceInput, AttendanceAnnouncementInput, AttendanceArriveInput, AttendanceChangeDto, AttendanceChildDto,
   AttendanceDayDto, AttendanceDayInput, AttendanceLeaveInput, AttendanceMonthChildDto, AttendanceMonthDto,
-  AttendanceMonthRemarkInput, AttendancePickupChoice, AttendancePickupOption, AttendanceSettingsDto, AttendanceStayInput,
+  AttendanceMonthRemarkInput, AttendancePickupChoice, AttendanceSettingsDto, AttendanceStayInput,
   MonthCell,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
@@ -265,14 +265,11 @@ export function getAttendanceDay(db: Db, viewer: ChildViewer, date: IsoDate, now
     const plannedPickup = day?.plannedPickup ?? null
     const ownContacts = contacts.filter(contact => contact.childId === row.id)
     const banned = ownContacts.filter(contact => contact.contactBan)
-    const bannedKeys = new Set(banned.map(contact => personKey(contact.name)))
     const ownAnnouncements = day ? announcements.filter(announcement => announcement.dayId === day.id) : []
-    const pickupOptions: AttendancePickupOption[] = [
-      ...ownContacts.filter(contact => contact.mayPickUp && !contact.contactBan)
-        .map(contact => ({ kind: 'contact' as const, id: contact.id, name: contact.name })),
-      ...ownAnnouncements.filter(announcement => !bannedKeys.has(personKey(announcement.name)))
-        .map(announcement => ({ kind: 'announcement' as const, id: announcement.id, name: announcement.name })),
-    ]
+    // The record follows the child's current group, not the one of the day.
+    const recordReadable = groupRight(row.groupId, viewer.groups) !== 'none'
+    // The same persons as before for everybody; the relation only for whoever may read the record (as in the overview).
+    const pickupOptions = pickupOffer(ownContacts, ownAnnouncements, recordReadable)
     return {
       childId: row.id,
       name: nameOf(row),
@@ -280,8 +277,7 @@ export function getAttendanceDay(db: Db, viewer: ChildViewer, date: IsoDate, now
       lastName: row.lastName,
       groupId,
       own: ownDay,
-      // The record follows the child's current group, not the one of the day.
-      recordReadable: groupRight(row.groupId, viewer.groups) !== 'none',
+      recordReadable,
       status: dayStatus({
         stays: spans, absence: day?.absence ?? null, date, today: clock.date, isCareDay, recordedFrom: settings.attendanceSince,
       }),
@@ -444,11 +440,14 @@ export function leave(db: Db, viewer: ChildViewer, input: AttendanceLeaveInput, 
 
 /**
  * A person announced to pick the child up on this day only (spec §3.3); 400 name_required without a name. A person
- * named like one of the child's contacts with a contact ban cannot be announced (400 pickup_person_invalid). Returns the id.
+ * named like one of the child's contacts with a contact ban cannot be announced (400 pickup_person_invalid). Chosen
+ * from the list (`contactId`), the person must be a contact of this child with "darf abholen" and no contact ban
+ * (otherwise 400 pickup_person_invalid) and is announced under the contact's name: the announcement keeps the name
+ * only (no reference to the contact), and "Geht" offers that contact once, marked as announced. Returns the id.
  */
 export function announcePickup(db: Db, viewer: ChildViewer, input: AttendanceAnnouncementInput, now: Date = new Date()): number {
   attendanceChild(db, viewer, input.childId, input.date)
-  const name = input.name.trim()
+  const name = input.contactId ? announcedContact(db, input.childId, input.contactId) : input.name.trim()
   if (name === '') throw new ServiceError(400, 'name_required')
   if (bannedNames(db, input.childId).has(personKey(name))) throw new ServiceError(400, 'pickup_person_invalid')
   const announcedBy = input.announcedBy.trim()
@@ -462,6 +461,14 @@ export function announcePickup(db: Db, viewer: ChildViewer, input: AttendanceAnn
     ], now)
     return id
   })
+}
+
+/** The name of the child's contact with "darf abholen" and no contact ban; anybody else: 400 pickup_person_invalid. */
+function announcedContact(db: Db, childId: number, contactId: number): string {
+  const contact = db.select().from(childContacts)
+    .where(and(eq(childContacts.id, contactId), eq(childContacts.childId, childId))).get()
+  if (!contact || !contact.mayPickUp || contact.contactBan) throw new ServiceError(400, 'pickup_person_invalid')
+  return contact.name.trim()
 }
 
 /** Removes an announced person; 404 announcement_not_found for an unknown one or one of another facility. */
