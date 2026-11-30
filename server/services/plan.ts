@@ -45,6 +45,7 @@ import { buildSnapshot, loadReleases, type StoredRelease } from './release'
 import { staffingWarnings } from './staffingReport'
 import { actualTimeFor, loadTimeRecords } from './timeTracking'
 import { loadWarningAcks } from './warningAcks'
+import { loadWarningRules } from './warningRules'
 import { weekTemplateNames, weekTemplateUsesOf } from './weekTemplates'
 import { birthYearsOf, youthPlanWarnings } from './youthProtection'
 
@@ -230,6 +231,7 @@ function buildAdminData(
   return {
     warnings, weeks, balances: computeBalances(db, facilityId, staff, monthEnd, today), actuals, helpers, helperBusy, sickLeaves,
     warningAcks: loadWarningAcks(db, facilityId, monthStart, monthEnd),
+    warningRules: loadWarningRules(db, facilityId, monthStart),
   }
 }
 

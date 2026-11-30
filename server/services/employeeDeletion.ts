@@ -16,7 +16,7 @@ import {
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
   formReads, releaseSnapshots, requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes,
   staffTalkForms, staffTalks, terminalUnlocks, timeDayNotes, timeRecordChanges, timeRecords, users, warningAcks,
-  weekTemplateEntries, applicantVisits, infoVisits,
+  warningRules, weekTemplateEntries, applicantVisits, infoVisits,
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { dropOrphanSignRequests, dropSourceSnapshots } from './signRequestRecords'
@@ -337,6 +337,8 @@ const TIME_ROWS: readonly EmployeeRows[] = [
   // „Längere Abwesenheit“ (Langzeitkrank, Kur/Reha, Sonstiges): its days are Krankheitstage and decide the target hours,
   // so it stays as long as the plan entries with „Krank“ do.
   { table: longAbsences, column: longAbsences.employeeId },
+  // „Immer ausblenden…“ for the person: goes with the plan data like the acknowledgements of the person's warnings.
+  { table: warningRules, column: warningRules.employeeId },
 ]
 
 /**

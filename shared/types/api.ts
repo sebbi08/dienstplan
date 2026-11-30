@@ -40,6 +40,7 @@ import type { JobKey, StoredPayGroup } from '../domain/tvoed'
 import type { CodeKey, CreditMode, DomainEntry, EntryKind, IsoDate, Minutes } from '../domain/types'
 import type { ApplicantKind, ApplicantStatus, InfoVisitStatus } from '../domain/visits'
 import type { CoverageRule, DayHoursContext, Warning } from '../domain/warnings'
+import type { WarningRule } from '../domain/warningRules'
 
 export const COLOR_KEYS = ['neutral', 'gray', 'green', 'yellow', 'blue', 'red', 'violet', 'orange'] as const
 export type ColorKey = typeof COLOR_KEYS[number]
@@ -1371,6 +1372,8 @@ export interface MonthPlanAdminDto {
   sickLeaves: Record<string, SickLeaveMarkDto>
   /** Warnings of this month marked „Zur Kenntnis genommen“ (see shared/domain/warningList.ts). */
   warningAcks: WarningAckDto[]
+  /** The facility's rules „Immer ausblenden…“ that still hide warnings in this month (shared/domain/warningRules.ts). */
+  warningRules: WarningRuleDto[]
 }
 
 /** A warning marked „Zur Kenntnis genommen“: its key and its values then, by whom and when (ISO timestamp). */
@@ -1380,6 +1383,22 @@ export interface WarningAckDto {
   byName: string
   at: string
 }
+
+/**
+ * A rule „Immer ausblenden…“ of the facility with the names it shows: the person, the group (of a group's hours or
+ * Personalschlüssel) and the Pflichtdienst's label and group; who made it and when (ISO timestamp).
+ */
+export interface WarningRuleDto extends WarningRule {
+  id: number
+  employeeName: string | null
+  groupName: string | null
+  coverageLabel: string | null
+  createdByName: string
+  createdAt: string
+}
+
+/** „Immer ausblenden…“: the scope (one the warning offers, shared/domain/warningRules.ts ruleScopeFor) and its end. */
+export type WarningRuleInput = WarningRule
 
 export interface MonthPlanDto {
   year: number

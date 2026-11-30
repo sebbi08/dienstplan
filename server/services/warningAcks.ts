@@ -9,7 +9,7 @@ import { employees, warningAcks } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 
 /** The name kept with an acknowledgement: the linked employee's, else the username (stays when the account goes). */
-function actorName(db: Db, user: SessionUser): string {
+export function actorName(db: Db, user: SessionUser): string {
   if (user.employeeId === null) return user.username
   return db.select({ name: employees.name }).from(employees).where(eq(employees.id, user.employeeId)).get()?.name ?? user.username
 }

@@ -365,7 +365,7 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
   const actors = ACTORS as string[]
 
   it('covers every file under server/api, and nothing else', () => {
-    expect(routes).toHaveLength(570)
+    expect(routes).toHaveLength(573)
     expect(Object.keys(fixture).sort()).toEqual(routes)
   })
 
@@ -408,6 +408,10 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
     ]) {
       expect(fixture[route], route).toEqual(fixture['employees/[id]/leave/[year].put.ts'])
     }
+    // „Immer ausblenden…“: made where „Zur Kenntnis genommen“ is (also in the plan editor at the tablet); the list and
+    // deleting in Einstellungen → Dienstplan by whoever may edit the plan, never at the tablet.
+    expect(fixture['plan/warning-rules/index.post.ts']).toEqual(fixture['plan/warning-acks.post.ts'])
+    for (const route of ['plan/warning-rules/index.get.ts', 'plan/warning-rules/[id].delete.ts']) expect(fixture[route], route).toEqual(['provider', 'admin'])
     // The one approved change of Teil 2: the Leitung reopens closed cash months.
     expect(fixture['cash/boxes/[id]/reopen.post.ts']).toEqual(['provider', 'admin'])
     // The tablet's unlock is only named where a child guard reads it; elsewhere 'terminal' stands for the tablet.

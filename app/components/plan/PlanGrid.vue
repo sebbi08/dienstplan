@@ -2,11 +2,13 @@
 import { cellFillColor, cellKey, noteKey } from '#shared/domain/cells'
 import { formatDuration, formatSignedDuration, formatTime } from '#shared/domain/time'
 import { dayWarnings, type DayWarning } from '#shared/domain/warningList'
+import { applyWarningRules } from '#shared/domain/warningRules'
+import type { Warning } from '#shared/domain/warnings'
 import type { CalendarEventDto, DayRowDto, EmployeeColumnDto, EntryDto, MonthPlanDto, NoteField, WeekSummaryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { balanceClass, cellFillClasses } from '~/utils/colors'
 import { pendingChangeText, releasedChangeText } from '~/utils/changes'
-import { formatDateTime, formatDayLong, formatDayShort } from '~/utils/format'
+import { formatDate, formatDateTime, formatDayLong, formatDayShort } from '~/utils/format'
 import { planBlocks } from '~/utils/groups'
 import { busyCellKeys, isMarker } from '~/utils/helpOuts'
 import { dayHoursText } from '~/utils/openingHours'
@@ -17,6 +19,7 @@ import { PRINT_WIDTHS, type PrintPart } from '~/utils/planPrint'
 import { gridStep, quickEntryHandlers, rovingStop } from '~/utils/quickEntry'
 import { templateUseHint } from '~/utils/templateUses'
 import { indexWarnings, warningText } from '~/utils/warnings'
+import { ruleText } from '~/utils/warningRules'
 
 const props = defineProps<{
   plan: MonthPlanDto
@@ -55,7 +58,7 @@ const emit = defineEmits<{
   applyWeek: [weekStart: string]
   removeHelper: [helpOutId: number, name: string]
   sickLeave: [employeeId: number, date: string]
-  /** A warning was acknowledged or taken back: the plan reloads. */
+  /** A warning was acknowledged or taken back, or a rule „Immer ausblenden…“ made: the plan reloads. */
   warningsChanged: []
   /** Double click, long press, Enter or F2 on an editable cell: the quick time entry opens at `cell`. */
   quickEntry: [employeeId: number, date: string, cell: HTMLElement, afterDoubleClick: boolean]
@@ -124,8 +127,8 @@ const blockHeaders = computed(() => {
 })
 /** Info 1 and Info 2: not when hidden („Info-Spalten ausblenden“, on screen) and not in a printed part before the last. */
 const showInfo = computed(() => (props.print ? part.value?.withInfo ?? true : !props.infoHidden))
-/** The cell after the KW and total rows' columns: Info 1, Info 2 and the warnings column, as far as they are shown. */
-const trailingSpan = computed(() => (showInfo.value ? 2 : 0) + (props.plan.admin ? 1 : 0))
+/** The cell after the KW and total rows' columns: Info 1 and Info 2, as far as they are shown. */
+const trailingSpan = computed(() => (showInfo.value ? 2 : 0))
 /** Printed: fixed column widths (planPrint.ts); a part wider than the page keeps them and is scaled down (printZoom). */
 const printWidths = PRINT_WIDTHS
 const printStyle = computed(() => {
@@ -140,7 +143,26 @@ function groupTag(entry: EntryDto): string | null {
   if (entry.groupId === null || entry.groupId === homeGroups.value.get(entry.employeeId)) return null
   return groupNames.value.get(entry.groupId) ?? null
 }
-const warnings = computed(() => indexWarnings(props.plan.admin?.warnings ?? []))
+/**
+ * „Immer ausblenden…“: the facility's rules hide matching warnings from the cells and the day's icon; the day's popover
+ * names them under „n Warnungen durch Regeln ausgeblendet“ (and PlanHiddenWarnings below the plan all of the month's).
+ */
+const ruled = computed(() => applyWarningRules(props.plan.admin?.warnings ?? [], props.plan.admin?.warningRules ?? []))
+const warnings = computed(() => indexWarnings(ruled.value.shown))
+const hiddenByDate = computed(() => {
+  const map = new Map<string, { warning: Warning; key: string; text: string; rule: string }[]>()
+  ruled.value.hidden.forEach(({ warning, rule }, index) => map.set(warning.date, [...(map.get(warning.date) ?? []), {
+    warning, key: `hidden-${index}`, text:warningText(warning, employeeNames.value), rule: de.warningRules.hiddenBy(ruleText(rule, formatDate)),
+  }]))
+  return map
+})
+/** The day whose popover shows its hidden warnings. */
+const hiddenOpen = ref<string | null>(null)
+/** „Immer ausblenden…“ of a warning of a day's popover. */
+const ruleDialog = reactive<{ open: boolean; warning: Warning | null }>({ open: false, warning: null })
+function openRuleDialog(warning: Warning) {
+  Object.assign(ruleDialog, { open: true, warning })
+}
 
 /**
  * „Zur Kenntnis genommen“ in the popover of a day's warning icon (Leitung and Träger: plan.admin). An acknowledged warning
@@ -339,6 +361,7 @@ const rows = computed(() => props.plan.days.map((day) => {
     // With the Info columns hidden: what they hold, for the marker at the date.
     infoLines: props.infoHidden && !props.print ? dayInfoLines(day) : [],
     warnings: dayWarnings(dayWarningList, ackSignatures.value),
+    hidden: hiddenByDate.value.get(day.date) ?? [],
     warningTitle: joinLines(dayWarningList.map(warning => warningText(warning, employeeNames.value))),
     week: week
       ? {
@@ -379,7 +402,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
   >
     <table class="w-full border-collapse text-sm print:w-(--print-width) print:table-fixed">
       <!-- Printed: fixed widths, so the plan's width is known (planPrint.ts) and long texts wrap inside their column (the
-           warnings column is not printed). -->
+           warning icon at the date is not printed). -->
       <colgroup v-if="print">
         <col :style="{ width: `${printWidths.date}px` }">
         <col v-for="(column, index) in columns" :key="index" :style="{ width: `${column.kind === 'attendance' ? printWidths.attendance : printWidths.employee}px` }">
@@ -402,7 +425,6 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
             <th rowspan="2" class="border border-gray-200 bg-gray-100 px-2 py-1">{{ de.plan.info1 }}</th>
             <th rowspan="2" class="border border-gray-200 bg-gray-100 px-2 py-1">{{ de.plan.info2 }}</th>
           </template>
-          <th v-if="plan.admin" rowspan="2" class="w-8 border border-gray-200 bg-gray-100 px-1 py-1 print:hidden"><UIcon name="i-lucide-triangle-alert" /></th>
         </tr>
         <tr>
           <th v-if="!showBlocks" class="sticky left-0 z-30 w-28 border border-gray-200 bg-gray-100 px-2 py-1 text-left">{{ de.plan.date }}</th>
@@ -448,7 +470,6 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
               <th class="border border-gray-200 bg-gray-100 px-2 py-1">{{ de.plan.info1 }}</th>
               <th class="border border-gray-200 bg-gray-100 px-2 py-1">{{ de.plan.info2 }}</th>
             </template>
-            <th v-if="plan.admin" class="w-8 border border-gray-200 bg-gray-100 px-1 py-1 print:hidden"><UIcon name="i-lucide-triangle-alert" /></th>
           </template>
         </tr>
       </thead>
@@ -464,6 +485,76 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                 <button type="button" data-day-button class="text-left font-medium hover:underline" @click="emit('dateClick', row.day.date, $event.currentTarget as HTMLElement | null)">
                   {{ formatDayShort(row.day.date, row.day.weekday) }}
                 </button>
+                <!-- The day's warnings (Leitung and Träger) right beside the date, so they stay in view with the sticky date
+                     column: red while one is open, grey when all are acknowledged. The print view only shows the icon (not
+                     printed on paper); on the plan a click (or tap) opens the day's warnings. -->
+                <template v-if="plan.admin && row.warnings.state !== 'none'">
+                  <UIcon
+                    v-if="print" name="i-lucide-triangle-alert" :title="row.warningTitle" class="size-4 shrink-0 print:hidden"
+                    :class="row.warnings.state === 'open' ? 'text-red-600' : 'text-gray-400'"
+                  />
+                  <!-- Below the icon: beside it, the popover would not fit a phone's width (it only shifts along its side). -->
+                  <UPopover v-else :content="{ side: 'bottom', align: 'start', collisionPadding: 8 }">
+                    <button
+                      type="button" data-warning-button class="inline-flex rounded hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-sky-500 print:hidden"
+                      :class="row.warnings.state === 'open' ? 'text-red-600' : 'text-gray-400'"
+                      :title="row.warningTitle" :aria-label="de.warnings.dayButton(formatDayLong(row.day.date, row.day.weekday))"
+                    >
+                      <UIcon name="i-lucide-triangle-alert" class="size-4" />
+                    </button>
+                    <template #content>
+                      <div class="max-h-[70dvh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-3 text-left text-sm whitespace-normal">
+                        <h3 class="mb-2 font-semibold">{{ de.warnings.dayTitle(formatDayLong(row.day.date, row.day.weekday)) }}</h3>
+                        <ul class="space-y-2">
+                          <li
+                            v-for="item in row.warnings.items" :key="item.key"
+                            :class="item.acknowledged ? 'text-gray-400' : 'text-gray-800'" :title="acknowledgedTitle(item)"
+                          >
+                            <p>{{ warningText(item.warning, employeeNames) }}</p>
+                            <div class="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                              <UButton
+                                size="xs" color="neutral" variant="link" icon="i-lucide-eye-off" :disabled="ackBusy" :title="de.warningRules.hideHint"
+                                @click="openRuleDialog(item.warning)"
+                              >
+                                {{ de.warningRules.hide }}
+                              </UButton>
+                              <UButton
+                                v-if="item.acknowledged" size="xs" color="neutral" variant="link" :disabled="ackBusy"
+                                @click="changeAck(item)"
+                              >
+                                {{ de.warnings.undo }}
+                              </UButton>
+                              <UButton
+                                v-else size="xs" color="neutral" variant="outline" icon="i-lucide-check" :disabled="ackBusy"
+                                :title="de.warnings.acknowledgeHint" @click="changeAck(item)"
+                              >
+                                {{ de.warnings.acknowledge }}
+                              </UButton>
+                            </div>
+                          </li>
+                        </ul>
+                        <!-- Warnings hidden by a rule „Immer ausblenden…“: one line, opened on demand, grey with their rule. -->
+                        <div v-if="row.hidden.length" class="mt-3 border-t border-gray-200 pt-2 text-xs text-gray-500">
+                          <button
+                            type="button" class="inline-flex items-center gap-1 rounded hover:underline focus-visible:outline-2 focus-visible:outline-sky-500"
+                            :aria-expanded="hiddenOpen === row.day.date"
+                            :title="hiddenOpen === row.day.date ? de.warningRules.hiddenHide : de.warningRules.hiddenShow"
+                            @click="hiddenOpen = hiddenOpen === row.day.date ? null : row.day.date"
+                          >
+                            <UIcon :name="hiddenOpen === row.day.date ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-4" aria-hidden="true" />
+                            {{ de.warningRules.hiddenCount(row.hidden.length) }}
+                          </button>
+                          <ul v-if="hiddenOpen === row.day.date" class="mt-1 space-y-1 pl-5 text-gray-400">
+                            <li v-for="item in row.hidden" :key="item.key">
+                              <p>{{ item.text }}</p>
+                              <p class="italic">{{ item.rule }}</p>
+                            </li>
+                          </ul>
+                        </div>
+                      </div>
+                    </template>
+                  </UPopover>
+                </template>
                 <!-- Info columns hidden: a small marker beside the date of a day with Info texts or appointments; it opens the
                      day overview, which shows them (an appointment opens there on click). -->
                 <button
@@ -580,53 +671,29 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                 <PlanAutoEvents v-if="note.field === 'info1'" :events="row.day.autoEvents" class="mt-0.5 px-1" />
               </div>
             </td>
-            <td v-if="plan.admin" class="border border-gray-200 px-1 py-1 text-center align-top print:hidden">
-              <template v-if="row.warnings.state !== 'none'">
-                <!-- The print view only shows the icon; on the plan a click (or tap) opens the day's warnings. -->
-                <UIcon
-                  v-if="print" name="i-lucide-triangle-alert" :title="row.warningTitle"
-                  :class="row.warnings.state === 'open' ? 'text-red-600' : 'text-gray-400'"
-                />
-                <UPopover v-else :content="{ side: 'left', align: 'start' }">
-                  <button
-                    type="button" class="inline-flex rounded hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-sky-500"
-                    :class="row.warnings.state === 'open' ? 'text-red-600' : 'text-gray-400'"
-                    :title="row.warningTitle" :aria-label="de.warnings.dayButton(formatDayLong(row.day.date, row.day.weekday))"
-                  >
-                    <UIcon name="i-lucide-triangle-alert" />
-                  </button>
-                  <template #content>
-                    <div class="w-80 max-w-[calc(100vw-2rem)] p-3 text-left text-sm">
-                      <h3 class="mb-2 font-semibold">{{ de.warnings.dayTitle(formatDayLong(row.day.date, row.day.weekday)) }}</h3>
-                      <ul class="space-y-2">
-                        <li
-                          v-for="item in row.warnings.items" :key="item.key" class="flex items-start gap-2"
-                          :class="item.acknowledged ? 'text-gray-400' : 'text-gray-800'" :title="acknowledgedTitle(item)"
-                        >
-                          <span class="flex-1">{{ warningText(item.warning, employeeNames) }}</span>
-                          <UButton
-                            v-if="item.acknowledged" size="xs" color="neutral" variant="link" class="shrink-0" :disabled="ackBusy"
-                            @click="changeAck(item)"
-                          >
-                            {{ de.warnings.undo }}
-                          </UButton>
-                          <UButton
-                            v-else size="xs" color="neutral" variant="outline" icon="i-lucide-check" class="shrink-0" :disabled="ackBusy"
-                            :title="de.warnings.acknowledgeHint" @click="changeAck(item)"
-                          >
-                            {{ de.warnings.acknowledge }}
-                          </UButton>
-                        </li>
-                      </ul>
-                    </div>
-                  </template>
-                </UPopover>
-              </template>
-            </td>
           </tr>
           <tr v-if="row.week" class="break-inside-avoid bg-gray-50 text-xs">
             <td class="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1 font-medium print:overflow-hidden print:text-ellipsis print:whitespace-nowrap">
               {{ de.plan.week(row.week.number) }}
+              <!-- Info columns hidden: no cell is left after the totals, so the week's links become icons beside its number
+                   and the texts their tooltip. -->
+              <span
+                v-if="!showInfo && editable" class="ml-1 inline-flex items-center gap-1 align-middle print:hidden"
+                :title="[row.week.templateUse?.text, de.plan.weekHint].filter(Boolean).join('\n')"
+              >
+                <button
+                  type="button" class="inline-flex rounded text-sky-700 hover:bg-sky-50" :title="de.weekTemplates.saveWeek" :aria-label="de.weekTemplates.saveWeek"
+                  @click="emit('saveWeek', row.week.start)"
+                >
+                  <UIcon name="i-lucide-save" class="size-4" />
+                </button>
+                <button
+                  type="button" class="inline-flex rounded text-sky-700 hover:bg-sky-50" :title="de.weekTemplates.applyWeek" :aria-label="de.weekTemplates.applyWeek"
+                  @click="emit('applyWeek', row.week.start)"
+                >
+                  <UIcon name="i-lucide-calendar-plus" class="size-4" />
+                </button>
+              </span>
               <div
                 v-if="row.week.templateName" class="font-normal text-sky-700 print:ml-1 print:inline print:whitespace-nowrap"
                 :class="{ 'hidden': row.week.templateMarkPrintOnly }" :title="de.weekTemplates.markHint"
@@ -650,25 +717,8 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
               </td>
               <td v-else class="border border-gray-200" />
             </template>
-            <td :colspan="trailingSpan" class="border border-gray-200 px-2 py-1 text-gray-500" :class="showInfo ? '' : 'print:hidden'">
-              <!-- Info columns hidden: only the warnings column is left here, so the texts become tooltips and the links icons. -->
-              <div v-if="!showInfo" class="flex items-center justify-center gap-1" :title="[row.week.templateUse?.text, de.plan.weekHint].filter(Boolean).join('\n')">
-                <template v-if="editable">
-                  <button
-                    type="button" class="inline-flex rounded text-sky-700 hover:bg-sky-50" :title="de.weekTemplates.saveWeek" :aria-label="de.weekTemplates.saveWeek"
-                    @click="emit('saveWeek', row.week.start)"
-                  >
-                    <UIcon name="i-lucide-save" class="size-4" />
-                  </button>
-                  <button
-                    type="button" class="inline-flex rounded text-sky-700 hover:bg-sky-50" :title="de.weekTemplates.applyWeek" :aria-label="de.weekTemplates.applyWeek"
-                    @click="emit('applyWeek', row.week.start)"
-                  >
-                    <UIcon name="i-lucide-calendar-plus" class="size-4" />
-                  </button>
-                </template>
-              </div>
-              <div v-else class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <td v-if="showInfo" :colspan="trailingSpan" class="border border-gray-200 px-2 py-1 text-gray-500">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span v-if="row.week.templateUse" class="text-gray-500 print:hidden" :title="row.week.templateUse.title">{{ row.week.templateUse.text }}</span>
                 <span>{{ de.plan.weekHint }}</span>
                 <template v-if="editable">
@@ -700,9 +750,13 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
           >
             <template v-if="minutes !== null">{{ formatSignedDuration(minutes) }}</template>
           </td>
-          <td :colspan="trailingSpan" class="border border-gray-200" :class="showInfo ? '' : 'print:hidden'" />
+          <td v-if="showInfo" :colspan="trailingSpan" class="border border-gray-200" />
         </tr>
       </tfoot>
     </table>
+    <PlanWarningRuleModal
+      v-if="plan.admin && !print" v-model:open="ruleDialog.open" :warning="ruleDialog.warning" :names="employeeNames"
+      @saved="emit('warningsChanged')"
+    />
   </div>
 </template>

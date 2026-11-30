@@ -512,6 +512,7 @@ function navigate(nextYear: number, nextMonth: number) {
         @edit-entry="onEditEntry" @save-week="openWeekTemplate('save', $event)" @apply-week="openWeekTemplate('apply', $event)"
         @remove-helper="onRemoveHelper" @sick-leave="openSickLeave" @warnings-changed="refresh" @quick-entry="onQuickEntry"
       />
+      <PlanHiddenWarnings v-if="isAdmin" :plan="gridPlan ?? plan" />
       <PlanLongAbsences :plan="plan" :group-filter="activeGroup" :revealed="revealed" @toggle="toggleRevealed" />
       <!-- The day overview beside the plan (not below it); the plan stays usable, another date shows that day. At most
            about 40 % of a laptop screen wide (its time grid scrolls sideways when it needs more). -->

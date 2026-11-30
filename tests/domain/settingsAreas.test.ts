@@ -21,7 +21,7 @@ describe('visibleSettingsAreas', () => {
     expect(keysOf(provider)).toEqual([
       ['facility', ['facilities', 'facility-hours', 'tablet', 'privacy']],
       ['groups', ['group-list']],
-      ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules']],
+      ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules', 'warning-rules']],
       ['time', ['time-tracking']],
       ['children', ['care-types', 'document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
       ['staff', [
@@ -35,7 +35,7 @@ describe('visibleSettingsAreas', () => {
     expect(keysOf(leitung)).toEqual([
       ['facility', ['facilities', 'facility-hours', 'tablet']],
       ['groups', ['group-list']],
-      ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules']],
+      ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules', 'warning-rules']],
       ['time', ['time-tracking']],
       ['children', ['care-types', 'document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
       ['staff', ['staffing', 'required-documents', 'requirement-types', 'leave-counting', 'leave-forfeit', 'child-sick-days', 'bem-invitation', 'staff-retention']],

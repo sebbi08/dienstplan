@@ -148,6 +148,11 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
       key: 'coverage-rules', title: de.settings.rules, replaces: ['coverage-rules'],
       keywords: ['Mindestanzahl', 'Mindestbesetzung', 'Besetzung', 'Warnung', 'Pflichtdienst'],
     },
+    {
+      // The rules „Immer ausblenden…“ made in the plan (whoever may edit the plan, like its routes).
+      key: 'warning-rules', title: de.warningRules.title, permission: 'plan.edit', replaces: [],
+      keywords: ['Warnung', 'Warnungen', 'ausblenden', 'Immer ausblenden', 'Hinweis', 'Regel', 'Kein Eintrag', 'Personalschlüssel'],
+    },
   ],
   time: [
     {

@@ -5,7 +5,7 @@ import {
   employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
   employeeTrainings, formAttachments, formEditors, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, signRequestRecipients, signRequests, signUnlocks, teamMeetingParticipants, infoVisits, applicantVisits,
-  terminalUnlocks, timeDayNotes, timeRecordChanges, timeRecords, warningAcks, weekTemplateEntries, weekTemplates,
+  terminalUnlocks, timeDayNotes, timeRecordChanges, timeRecords, warningAcks, warningRules, weekTemplateEntries, weekTemplates,
 } from '../../server/db/schema'
 import { createCalendarEvent } from '../../server/services/calendar'
 import { applyToCells } from '../../server/services/entries'
@@ -118,6 +118,8 @@ export function fillEmployeeData(
     db.insert(warningAcks).values({
       facilityId: 1, key: `missing_entry|2026-10-09|${id}`, date: '2026-10-09', signature: '', acknowledgedAt: now.toISOString(),
     }).run()
+    // „Immer ausblenden…“: „Kein Eintrag“ of the person on Fridays.
+    db.insert(warningRules).values({ facilityId: 1, kind: 'missing_entry', employeeId: id, weekday: 4, createdAt: now.toISOString() }).run()
     setPin(db, 1, id, '135790')
     const templateIds = listTemplates(db, 1, 'staff').filter(template => template.starterKey !== null).map(template => template.id)
     createTalk(db, leitung, { facilityId: 1, ownEmployeeId: null }, {

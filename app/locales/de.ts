@@ -776,6 +776,54 @@ export const de = {
     acknowledgedBy: (name: string, when: string) => `Zur Kenntnis genommen von ${name}, ${when}`,
     undo: 'zurücknehmen',
   },
+  /**
+   * „Immer ausblenden…“: rules that hide recurring plan warnings for good (shared/domain/warningRules.ts), made at a
+   * warning in the plan, listed under Einstellungen → Dienstplan.
+   */
+  warningRules: {
+    hide: 'Immer ausblenden…',
+    hideHint: 'Diese Warnung dauerhaft ausblenden – für die Person oder an diesem Wochentag',
+    dialogTitle: 'Warnung immer ausblenden',
+    scopeLabel: 'Ausblenden',
+    /** The person kinds' two scopes: „für Anna, an allen Tagen“ / „für Anna, nur montags“. */
+    scopeAllDays: (name: string) => `für ${name}, an allen Tagen`,
+    scopeWeekday: (name: string, weekday: string) => `für ${name}, nur ${weekday}`,
+    /** A facility or group warning: always on its weekday, with its group and time. */
+    scopeFixed: 'Ausgeblendet wird diese Warnung an jedem gleichen Wochentag:',
+    untilLabel: 'Bis zum (freiwillig)',
+    untilHint: 'Leer lassen = ohne Ende. Gelöscht wird die Regel unter Einstellungen → Dienstplan → Ausgeblendete Warnungen.',
+    save: 'Ausblenden',
+    saved: 'Die Warnung wird ab jetzt ausgeblendet.',
+    legal: 'Gesetzliche Hinweise (Arbeitszeitgesetz, Mutterschutz, Jugendarbeitsschutz, Kinderkrankentage) lassen sich nicht dauerhaft ausblenden – nur einzeln mit „Zur Kenntnis genommen“.',
+    other: 'Dieser Hinweis verlangt eine Änderung im Dienstplan und lässt sich deshalb nicht dauerhaft ausblenden – nur einzeln mit „Zur Kenntnis genommen“.',
+    /** „3 Warnungen durch Regeln ausgeblendet“ (in the day's popover and below the plan). */
+    hiddenCount: (count: number) => (count === 1 ? '1 Warnung durch Regeln ausgeblendet' : `${count} Warnungen durch Regeln ausgeblendet`),
+    hiddenShow: 'Ausgeblendete Warnungen zeigen',
+    hiddenHide: 'Ausgeblendete Warnungen verbergen',
+    hiddenBy: (rule: string) => `Regel: ${rule}`,
+    weekdays: ['montags', 'dienstags', 'mittwochs', 'donnerstags', 'freitags', 'samstags', 'sonntags'],
+    /** What a rule hides, as one line: „Kein Eintrag – Anna, montags“, „Personalschlüssel Bären 7:00–8:00 (Fachkräfte), montags“. */
+    kinds: {
+      missing_entry: 'Kein Eintrag', target_gap: 'Tagessoll nicht erreicht', open_record: 'Ausstempeln vergessen',
+      missing_record: 'Keine Stempelzeit', record_without_plan: 'Gestempelt ohne Dienst',
+      record_on_absence: 'Gestempelt trotz ganztägiger Abwesenheit', coverage: 'Pflichtdienst', edge: 'Besetzung',
+      staffing: 'Personalschlüssel',
+    },
+    edge: { opening: 'zur Öffnung', closing: 'bis zur Schließung' },
+    staffing: { f: 'Fachkräfte', a: 'alle Kräfte' },
+    facilityHours: 'Einrichtung',
+    until: (date: string) => `bis ${date}`,
+    noEnd: 'ohne Ende',
+    ended: 'abgelaufen',
+    /** Einstellungen → Dienstplan. */
+    title: 'Ausgeblendete Warnungen',
+    intro: 'Regeln, die wiederkehrende Warnungen im Dienstplan dauerhaft ausblenden. Angelegt werden sie im Plan mit „Immer ausblenden…“ an einer Warnung. Gesetzliche Hinweise lassen sich nicht ausblenden.',
+    empty: 'Keine Regeln – im Dienstplan sind alle Warnungen zu sehen.',
+    createdBy: 'angelegt von',
+    remove: 'Löschen',
+    removeConfirm: (rule: string) => `Die Regel „${rule}“ löschen? Ihre Warnungen erscheinen dann wieder im Dienstplan.`,
+    removed: 'Regel gelöscht.',
+  },
   balances: {
     account: 'Stundenkonto', weekly: 'Wochenstunden',
     today: 'Stand heute', monthEnd: 'Voraussichtlich Monatsende',
@@ -4130,6 +4178,9 @@ export const de = {
     pin_locked_permanent: 'PIN gesperrt. Bitte die Leitung oder den Träger um Freischaltung.',
     warning_ack_not_found: 'Diese Warnung ist nicht (mehr) als zur Kenntnis genommen markiert. Bitte lade die Seite neu.',
     invalid_warning_key: 'Diese Warnung lässt sich so nicht als zur Kenntnis genommen markieren. Bitte lade die Seite neu.',
+    warning_rule_legal: 'Gesetzliche Hinweise (Arbeitszeitgesetz, Mutterschutz, Jugendarbeitsschutz, Kinderkrankentage) lassen sich nicht dauerhaft ausblenden – nur einzeln mit „Zur Kenntnis genommen“.',
+    invalid_warning_rule: 'Diese Warnung lässt sich so nicht ausblenden. Bitte lade die Seite neu.',
+    warning_rule_not_found: 'Diese Regel gibt es nicht (mehr). Bitte lade die Seite neu.',
     invalid_setup_item: 'Diesen Punkt von „Was noch fehlt“ gibt es nicht (mehr). Bitte lade die Seite neu.',
     pin_missing: 'Für diese Person ist keine PIN hinterlegt.',
     pin_format: 'Die PIN muss aus 6 Ziffern bestehen.',

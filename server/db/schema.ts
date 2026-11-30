@@ -1703,6 +1703,33 @@ export const warningAcks = sqliteTable('warning_acks', {
 ])
 
 /**
+ * „Immer ausblenden…“: a rule of the facility that hides a recurring plan warning for good (shared/domain/warningRules.ts):
+ * the warning kind and its scope – a person (`employeeId`, optionally a `weekday`), or a weekday with the Pflichtdienst
+ * (`coverageRuleId`), the group (`groupId`, null = the facility's hours), opening/closing or Fachkraft/all (`variant`)
+ * and the time window (`from`/`to`, minutes). `until` = the last day it hides (inclusive), null = no end. Goes with the
+ * facility, the person, the group and the Pflichtdienst it names; the legal hints have none (the service refuses them).
+ */
+export const warningRules = sqliteTable('warning_rules', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  employeeId: integer('employee_id').references(() => employees.id, { onDelete: 'cascade' }),
+  weekday: integer('weekday'),
+  groupId: integer('group_id').references(() => groups.id, { onDelete: 'cascade' }),
+  coverageRuleId: integer('coverage_rule_id').references(() => coverageRules.id, { onDelete: 'cascade' }),
+  variant: text('variant'),
+  from: integer('from'),
+  to: integer('to'),
+  until: text('until'),
+  createdAt: text('created_at').notNull(),
+  createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdByName: text('created_by_name').notNull().default(''),
+}, table => [
+  index('warning_rules_facility').on(table.facilityId),
+  index('warning_rules_employee').on(table.employeeId),
+])
+
+/**
  * „Brauchen wir nicht“: an item of „Was noch fehlt“ (see shared/domain/setupChecklist.ts) hidden for the facility, for
  * every Leitung and the Träger alike, until someone shows it again.
  */

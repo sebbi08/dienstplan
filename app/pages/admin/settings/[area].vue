@@ -81,6 +81,7 @@ watch(() => route.hash, scrollToTarget)
         <WeekTemplatesSection v-else-if="section.key === 'week-templates'" />
         <SettingsCodesSection v-else-if="section.key === 'codes'" />
         <SettingsCoverageRulesSection v-else-if="section.key === 'coverage-rules'" />
+        <SettingsWarningRulesSection v-else-if="section.key === 'warning-rules'" />
         <SettingsRequirementTypesSection v-else-if="section.key === 'requirement-types'" />
         <SettingsLeaveModuleSection v-else-if="section.key === 'leave-module'" />
         <SettingsLeaveCountingSection v-else-if="section.key === 'leave-counting'" />

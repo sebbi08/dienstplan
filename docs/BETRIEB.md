@@ -26,7 +26,7 @@ Du brauchst dafür einen Linux-Server mit installiertem **Docker** (inklusive �
 - [19. Dokumente: Vorlagen (Bögen und PDF-Formulare)](#19-dokumente-vorlagen-bögen-und-pdf-formulare)
 - [20. Personalschlüssel](#20-personalschlüssel)
 - [21. Codes (Urlaub, Krank …)](#21-codes-urlaub-krank-)
-- [22. Warnungen im Dienstplan (die Liste rechts)](#22-warnungen-im-dienstplan-die-liste-rechts)
+- [22. Warnungen im Dienstplan (am Datum)](#22-warnungen-im-dienstplan-am-datum)
 - [23. Menü](#23-menü)
 - [24. Zeiterfassung und Mein Dienstplan am Handy](#24-zeiterfassung-und-mein-dienstplan-am-handy)
 - [25. Was noch fehlt](#25-was-noch-fehlt)
@@ -3120,32 +3120,46 @@ Eine Datenbank, die 0088 vor 0086 bekommen hätte (nur aus einem unfertigen Zwis
 dann fehlen die Tabelle „employee_children“ und die Spalte „entries.employee_child_id“. Aus dem gespeicherten Stand der
 Versionsverwaltung kann das nicht passieren.
 
-## 22. Warnungen im Dienstplan (die Liste rechts)
+## 22. Warnungen im Dienstplan (am Datum)
 
-Leitung und Träger sehen rechts neben dem Dienstplan (am Handy darunter) die **Warnungen** des Monats. Mitarbeiter
-sehen keine Warnungen.
+Leitung und Träger sehen die **Warnungen** eines Tages an einem Dreieck **direkt neben dem Datum** (in der Datumsspalte,
+die beim Waagerecht-Scrollen stehen bleibt; früher stand es in einer eigenen Spalte ganz rechts). Rot: mindestens eine
+Warnung ist offen; grau: alle sind zur Kenntnis genommen; kein Dreieck: keine Warnung. Ein Klick (Tippen) öffnet die
+Warnungen des Tages. Auch im Plan-Bearbeiten am Tablet. In der Druckansicht steht nur das Dreieck ohne Klick; auf Papier
+wird es nicht gedruckt. Mitarbeiter sehen keine Warnungen. (Die frühere Liste rechts neben dem Plan gibt es nicht mehr.)
 
-- **Drei Gruppen**, oben gezählt („Besetzung 6 · Lücken 40 · Zeiterfassung 27“), jede auf- und zuklappbar:
-  **Besetzung** (Pflichtdienste, Öffnung/Schließung, Personalschlüssel nach Uhrzeit), **Dienstplan-Lücken** (kein
-  Eintrag, Sollstunden nicht erreicht) und **Zeiterfassung** (Ausstempeln vergessen, keine Stempelzeit, Pause, gestempelt
-  ohne Dienst).
-- **Zusammengefasst:** Dieselbe Warnung an aufeinanderfolgenden Tagen steht in einer Zeile, z. B.
-  „Mo 05.–Fr 09.10. · Bären 7:00–8:00: 1 Fachkraft, nötig 2“ oder „Anna · 12 Tage ohne Eintrag (01.–16.10.)“.
-  Wochenenden, Feiertage und Schließtage dazwischen unterbrechen das nicht; andere Zahlen (z. B. 0 statt 1 Fachkraft)
-  beginnen eine neue Zeile. Bei den Sollstunden wird die fehlende Zeit zusammengezählt („7 Tage, zusammen 9:30 h zu
-  wenig“).
-- **Vergangene Tage** stehen bei Besetzung und Lücken zugeklappt unter „vergangene Tage (n)“; zuerst kommt ab heute.
-  Bei der Zeiterfassung zählt gerade die Vergangenheit, sie steht dort ganz normal.
-- **Klick auf eine Zeile** springt zum Tag im Plan (bei mehreren Tagen zum ersten) und hebt ihn kurz hervor.
-- **Filter** nach Gruppe und Mitarbeiter gelten für alle drei Gruppen; das Gerät merkt sich die Auswahl. Mit einer
-  Gruppe gewählt bleiben die Warnungen der ganzen Einrichtung (Pflichtdienste und Öffnung/Schließung der Einrichtung)
-  sichtbar; dazu kommen die Warnungen der Gruppe und ihrer Mitarbeiter (Springer gehören zu keiner Gruppe).
-- Teilzeitkräfte: Ihre freien Wochentage unterbrechen eine zusammengefasste Zeile nicht.
-- **„Zur Kenntnis genommen“** (Haken rechts an der Zeile) blendet die Warnung für die ganze Einrichtung aus, bei einer
-  zusammengefassten Zeile für alle ihre Tage. Gespeichert wird, wer es wann gemacht hat. Ändert sich an der Warnung
-  etwas (z. B. andere Zahlen, andere fehlende Zeit, anderer Zeitraum), erscheint sie wieder. Die Zahl in der
-  Überschrift zählt nur die nicht zur Kenntnis genommenen. **„zur Kenntnis genommene anzeigen (n)“** zeigt sie grau, mit
-  **„Rückgängig“**. Welche Warnungen es gibt, ändert sich dadurch nicht (auch nicht die Markierungen im Plan).
+- **Markierungen im Plan:** Ein Tag ohne Eintrag ist rot hinterlegt, fehlende Sollzeit steht als „noch … bis zum
+  Tagessoll“ in der Zelle; der Tooltip einer Zelle nennt ihre Warnungen.
+- **„Zur Kenntnis genommen“** (Haken an der Warnung) gilt für die ganze Einrichtung. Gespeichert wird, wer es wann gemacht
+  hat. Die Warnung bleibt grau stehen, mit **„zurücknehmen“**. Ändert sich an der Warnung etwas (z. B. andere Zahlen,
+  andere fehlende Zeit, anderer Zeitraum), erscheint sie wieder. Die Markierungen in den Zellen bleiben.
+- **„Immer ausblenden…“** (an jeder Warnung neben dem Haken) blendet eine wiederkehrende Warnung **dauerhaft** aus. Im
+  Dialog wählt man:
+  - bei einer Warnung zu einer Person (Kein Eintrag, Tagessoll nicht erreicht, Ausstempeln vergessen, keine Stempelzeit,
+    gestempelt ohne Dienst, gestempelt trotz Abwesenheit): **für diese Person an allen Tagen** oder **nur an diesem
+    Wochentag** (z. B. „Kein Eintrag – Anna, freitags“);
+  - bei einer Warnung zur Einrichtung oder Gruppe (Pflichtdienst, Besetzung zur Öffnung/Schließung, Personalschlüssel):
+    immer **dieser Wochentag** mit der Gruppe und – beim Personalschlüssel – der Uhrzeit (z. B. „Personalschlüssel Bären
+    7:00–8:00 (Fachkräfte), montags“; eine kürzere Lücke in dieser Zeit ist mit ausgeblendet, eine längere nicht);
+  - freiwillig **„Bis zum …“** (der letzte Tag, an dem ausgeblendet wird); leer = ohne Ende.
+
+  Passende Warnungen verschwinden aus dem Dreieck und aus den Markierungen der Zellen. Im geöffneten Tag und unter dem
+  Plan steht klein **„n Warnungen durch Regeln ausgeblendet“**; ein Klick zeigt sie grau, jeweils mit ihrer Regel. Hat
+  ein Tag nur ausgeblendete Warnungen, hat er kein Dreieck – sie stehen dann nur in der Zeile unter dem Plan.
+- **Gesetzliche Hinweise lassen sich nicht ausblenden:** Arbeitszeitgesetz (10 Stunden, 6 Stunden am Stück, 11 Stunden
+  Ruhezeit, gesetzliche Pause, auch aus den Stempelzeiten), Mutterschutz (auch „Arbeitszeitgrenze überschritten“),
+  Jugendarbeitsschutz (auch „Geburtsjahr/Geburtstag fehlt“) und Kinderkrankentage (§ 45 SGB V). Ebenso Hinweise, die eine
+  Änderung im Plan verlangen (z. B. „Dienst während längerer Abwesenheit“). Der Dialog erklärt das; dort gibt es nur den
+  Haken für den einzelnen Tag. Der Server lehnt solche Regeln ab.
+- **Rechte:** Regeln anlegen darf, wer den Dienstplan bearbeiten darf (wie beim Haken), auch im Plan-Bearbeiten am Tablet.
+  Regeln gelten je Einrichtung.
+- **Einstellungen → Dienstplan → Ausgeblendete Warnungen** listet alle Regeln der Einrichtung (Regel, bis wann, wer sie
+  wann angelegt hat; abgelaufene grau) mit **„Löschen“** – danach erscheinen die Warnungen wieder. Wird die Person, die
+  Gruppe oder der Pflichtdienst gelöscht, gehen ihre Regeln mit. Eine Regel zu einer Person gehört zu deren
+  Zeitdaten (Löschfristen) wie die „Zur Kenntnis genommen“.
+- **Freigeben und Benachrichtigungen** ändern sich durch Regeln nicht – wie beim Haken: Warnungen halten keine Freigabe
+  auf und lösen keine Benachrichtigung aus. Die Zeiterfassungsseite und der Vorlagen-Editor zeigen ihre Hinweise weiter
+  ohne Regeln.
 
 ### Arbeitszeitgesetz: höchstens 10 Stunden am Tag, 6 Stunden am Stück, 11 Stunden Ruhezeit (nur Hinweise)
 
