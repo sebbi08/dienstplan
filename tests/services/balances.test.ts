@@ -52,6 +52,7 @@ describe('balances and leave', () => {
       closures: [],
       parentalLeaveCut: 0,
       parentalLeaveProtectedUntil: null,
+      closureOnly: null,
     })
     expect(getLeaveOverview(db, 1, 2026, '2026-10-07')).toHaveLength(1)
   })

@@ -757,7 +757,7 @@ export const de = {
    */
   closureOnlyLeave: {
     label: 'Urlaub nur an Schließtagen',
-    hint: 'Der Urlaub liegt in den Schließzeiten: Der Anspruch jedes Jahres ergibt sich von selbst aus den Schließtagen („Urlaub“), an denen die Person laut ihren Arbeitstagen arbeiten würde (Feiertage zählen nicht). Kein Resturlaub-Übertrag. Außerhalb der Schließzeiten kein Urlaub – nur bis zum gesetzlichen Mindesturlaub und für Zusatztage. Sonderurlaub und Überstundenfrei gehen weiter.',
+    hint: 'Der Anspruch jedes Jahres ergibt sich von selbst aus den Schließtagen („Urlaub“), an denen die Person laut ihren Arbeitstagen arbeiten würde (Feiertage zählen nicht). Kein Resturlaub-Übertrag. Außerhalb der Schließzeiten nur Urlaub bis zum gesetzlichen Mindesturlaub und für Zusatztage.',
     /** „Anspruch 2026: 15 Tage aus den Schließzeiten“ */
     entitlement: (year: number, closureDays: number) => `Anspruch ${year}: ${days(closureDays)} aus den Schließzeiten`,
     /** „gesetzlich mindestens 20 Tage“ */
