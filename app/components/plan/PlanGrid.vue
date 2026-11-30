@@ -493,7 +493,8 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                     v-if="print" name="i-lucide-triangle-alert" :title="row.warningTitle" class="size-4 shrink-0 print:hidden"
                     :class="row.warnings.state === 'open' ? 'text-red-600' : 'text-gray-400'"
                   />
-                  <!-- Below the icon: beside it, the popover would not fit a phone's width (it only shifts along its side). -->
+                  <!-- Below the icon (above when there is more room): beside it, the popover would not fit a phone's width; never
+                       taller than the room it has (it scrolls). -->
                   <UPopover v-else :content="{ side: 'bottom', align: 'start', collisionPadding: 8 }">
                     <button
                       type="button" data-warning-button class="inline-flex rounded hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-sky-500 print:hidden"
@@ -503,7 +504,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                       <UIcon name="i-lucide-triangle-alert" class="size-4" />
                     </button>
                     <template #content>
-                      <div class="max-h-[70dvh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-3 text-left text-sm whitespace-normal">
+                      <div class="max-h-[min(70dvh,var(--reka-popover-content-available-height,70dvh))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-3 text-left text-sm whitespace-normal">
                         <h3 class="mb-2 font-semibold">{{ de.warnings.dayTitle(formatDayLong(row.day.date, row.day.weekday)) }}</h3>
                         <ul class="space-y-2">
                           <li
