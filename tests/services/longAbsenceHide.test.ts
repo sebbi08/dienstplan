@@ -341,6 +341,62 @@ describe('review round 1: a Pflichttermin\'s Fortbildung made before the absence
   })
 })
 
+describe('an Elternzeit over New Year with a closure booked before it was entered', () => {
+  // Full Elternzeit 01.05.2025–29.02.2028; the Christmas closure (as Urlaub, into January) and a Schließtag in January
+  // were booked for her before the Elternzeit was entered, so their entries are still in her cells.
+  const WINTER = { startDate: '2026-12-21', endDate: '2027-01-08', label: 'Winter', mode: 'vacation' as const }
+  const TEAM = { startDate: '2027-01-11', endDate: '2027-01-11', label: 'Teamtag', mode: 'closure_day' as const }
+  function setUp() {
+    db.insert(leaveEntitlements).values({ employeeId: anna, year: 2027, days: 30 }).run()
+    createClosure(db, leitung, 1, WINTER)
+    createClosure(db, leitung, 1, TEAM)
+    db.insert(parentalLeaves).values({
+      employeeId: anna, childBirthDate: '2025-03-01', start: '2025-05-01', end: '2028-02-29', createdAt: 'x', updatedAt: 'x',
+    }).run()
+  }
+  const keysIn = (from: string, to: string) => codesOn(anna, from, to).map(([, key]) => key)
+
+  it.each(['daily_target', 'timed', 'none'] as const)(
+    'hidden in December and January for every viewer, whatever the Anrechnung of Urlaub and Schließtag (%s)', (creditMode) => {
+      setUp()
+      db.update(absenceCodes).set({ creditMode }).where(eq(absenceCodes.key, 'vacation')).run()
+      db.update(absenceCodes).set({ creditMode }).where(eq(absenceCodes.key, 'closure_day')).run()
+      // 06.01. is a public holiday of the facility: nothing was booked there.
+      expect(keysIn('2027-01-04', '2027-01-11')).toEqual(['vacation', 'vacation', 'vacation', 'vacation', 'closure_day'])
+      for (const [year, month] of [[2026, 12], [2027, 1]] as const) {
+        for (const viewer of [leitung, noHealth, traeger]) {
+          expect(getMonthPlan(db, viewer, 1, year, month, TODAY).longAbsence.hidden).toContain(anna)
+        }
+        releaseMonth(db, leitung, 1, year, month)
+        const staffPlan = getMonthPlan(db, mitarbeiter, 1, year, month, TODAY)
+        expect(staffPlan.employees.map(employee => employee.id)).not.toContain(anna)
+      }
+      // A real duty still keeps her in the plan.
+      shiftOn(anna, '2027-01-13')
+      expect(getMonthPlan(db, leitung, 1, 2027, 1, TODAY).longAbsence.hidden).not.toContain(anna)
+    },
+  )
+
+  it('the closure\'s Urlaub counts no leave days (account, closures, carry-over) and is listed as „bitte entfernen“', () => {
+    setUp()
+    expect(keysIn('2026-12-21', '2026-12-23')).toEqual(['vacation', 'vacation', 'vacation'])
+    for (const year of [2026, 2027]) {
+      const account = getLeaveAccount(db, anna, year, TODAY)
+      expect(account.account).toMatchObject({ taken: 0, planned: 0 })
+      // The list names the closures as Urlaub (the Teamtag books no leave).
+      expect(account.closures.map(closure => [closure.label, closure.days, closure.closureDays])).toEqual([['Winter', 0, 0]])
+    }
+    // Nothing of the 30 days of 2026 was used: all of it is carried into 2027.
+    expect(getLeaveAccount(db, anna, 2027, TODAY).account.carriedOver).toBe(30)
+    const item = itemOf('parental_leave')
+    expect(item.start).toBe('2025-05-01')
+    expect(item.conflicts.closureLeave.map(entry => entry.date)).toEqual([
+      '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-28', '2026-12-29', '2026-12-30',
+      '2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08',
+    ])
+  })
+})
+
 describe('review round 1: closures', () => {
   it('„entfernen“ of a closure\'s Urlaub is idempotent and leaves closure days („Schließtag“) alone', () => {
     closureIn('vacation')

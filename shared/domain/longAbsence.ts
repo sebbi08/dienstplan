@@ -1,6 +1,6 @@
-import { isFullDayTimed, isWorkEntry, TRAINING } from './balance'
+import { isFullDayTimed, isWorkEntry } from './balance'
 import { addDays, dateRange } from './dates'
-import type { DomainEntry, IsoDate } from './types'
+import type { CodeKey, DomainEntry, IsoDate } from './types'
 
 /**
  * „Längere Abwesenheit“: a person away for weeks or months is taken out of the roster for that time (only a line
@@ -128,11 +128,17 @@ export function spanCovers(span: { from: IsoDate; to: IsoDate | null }, date: Is
  * Real work planned in a cell – the only thing that keeps a person in the plan during a long absence (absentThroughout)
  * and the duties the period names and „Dienste entfernen“ removes: a shift, a special shift (also as a help-out), a code
  * with times that counts as work (Büro, VZ, Arzt) or a whole Büro/VZ day. Never a Fortbildung (from a Pflichttermin or
- * by hand, whatever its credit mode), leave, a closure booking or another absence code, never a break.
+ * by hand), leave, a closure booking (Urlaub, Schließtag) or another absence code, never a break – whatever „Anrechnung“
+ * their code was set to: a code counts only when it is one of the work codes (DUTY_CODES), so a closure booked before
+ * the absence was entered never keeps the person in the plan, even with its code set to „tatsächliche Zeit“.
  */
 export function isRealDuty(entry: Pick<DomainEntry, 'kind' | 'codeKey' | 'creditMode' | 'start' | 'end'>): boolean {
-  return entry.kind !== 'break' && entry.codeKey !== TRAINING && (isWorkEntry(entry) || isFullDayTimed(entry))
+  if (entry.kind === 'break' || (entry.kind === 'code' && (entry.codeKey === null || !DUTY_CODES.includes(entry.codeKey)))) return false
+  return isWorkEntry(entry) || isFullDayTimed(entry)
 }
+
+/** The codes that are work (Büro, VZ, Arzt): the only codes isRealDuty counts. */
+const DUTY_CODES: readonly CodeKey[] = ['office', 'prep_time', 'doctor']
 
 /**
  * Whether the person leaves the shown plan: every day that matters (`days`: the person's contract working days of the
