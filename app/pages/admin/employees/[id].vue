@@ -946,14 +946,17 @@ async function onTabKey(event: KeyboardEvent) {
         <UButton type="submit" :label="de.employees.saveEntitlement" :disabled="closureOnlyOnIn(entitlementForm.year)" />
       </form>
       <p v-if="closureOnlyOnIn(entitlementForm.year)" class="text-xs text-gray-600">{{ de.closureOnlyLeave.formYear(entitlementForm.year) }}</p>
-      <p v-if="formTvoedLeave !== null" class="text-xs text-gray-500">{{ de.employees.tvoedLeave(formatNumber(formTvoedLeave), entitlementForm.year) }}</p>
-      <template v-if="formStatutoryLeave !== null">
-        <p class="text-xs text-gray-500">{{ de.employees.statutoryLeaveAtLeast(formatNumber(formStatutoryLeave)) }}</p>
-        <p v-if="entitlementForm.days < formStatutoryLeave && !(entitlementForm.days < (formYouthLeave ?? 0))" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ de.employees.statutoryLeaveBelow }}</p>
-      </template>
-      <template v-if="formYouthLeave !== null">
-        <p class="text-xs text-gray-500">{{ de.youth.leaveAtLeast(formatNumber(formYouthLeave)) }}</p>
-        <p v-if="entitlementForm.days < formYouthLeave" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ de.youth.leaveBelow(formatNumber(formYouthLeave)) }}</p>
+      <!-- The hints for a recorded entitlement; none while „Urlaub nur an Schließtagen“ counts the year (no TVöD top-up). -->
+      <template v-else>
+        <p v-if="formTvoedLeave !== null" class="text-xs text-gray-500">{{ de.employees.tvoedLeave(formatNumber(formTvoedLeave), entitlementForm.year) }}</p>
+        <template v-if="formStatutoryLeave !== null">
+          <p class="text-xs text-gray-500">{{ de.employees.statutoryLeaveAtLeast(formatNumber(formStatutoryLeave)) }}</p>
+          <p v-if="entitlementForm.days < formStatutoryLeave && !(entitlementForm.days < (formYouthLeave ?? 0))" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ de.employees.statutoryLeaveBelow }}</p>
+        </template>
+        <template v-if="formYouthLeave !== null">
+          <p class="text-xs text-gray-500">{{ de.youth.leaveAtLeast(formatNumber(formYouthLeave)) }}</p>
+          <p v-if="entitlementForm.days < formYouthLeave" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ de.youth.leaveBelow(formatNumber(formYouthLeave)) }}</p>
+        </template>
       </template>
       <!-- From the stored hours and entitlement; reloaded with the page's data (after saving hours, entitlement, leave). -->
       <EmployeesClosurePreview v-if="can('employees.edit')" :name="employee.name" :employee-id="id" :stamp="employee" />

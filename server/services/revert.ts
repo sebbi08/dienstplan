@@ -1,9 +1,10 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { parseCellKey } from '../../shared/domain/cells'
+import { closureAppliesTo } from '../../shared/domain/closureOnlyLeave'
 import { isValidIsoDate, parseIsoDate } from '../../shared/domain/dates'
 import { ownEntries } from '../../shared/domain/releaseDiff'
 import type { IsoDate } from '../../shared/domain/types'
-import type { NoteField, SessionUser } from '../../shared/types/api'
+import type { NoteField, RevertResultDto, SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { absenceCodes, employees, entries, facilities, shiftTemplates } from '../db/schema'
 import { ServiceError } from '../lib/errors'
@@ -13,7 +14,7 @@ import { cellOwner, describeCellAt, dropStaleSickLeave, logReplacedClosureDay, s
 import { groupNames } from './groups'
 import { helpOutAllowed } from './helpoutPairs'
 import { assertClosureOnlyLeave, closureOnlyChecks } from './leave'
-import { ownCellFilter } from './queries'
+import { closureOn, loadClosures, loadEmployee, ownCellFilter } from './queries'
 import { loadReleases } from './release'
 
 type RevertTarget = { type: 'cell'; employeeId: number; date: IsoDate } | { type: 'note'; field: NoteField; date: IsoDate }
@@ -40,11 +41,13 @@ function parseKey(key: string, year: number, month: number): RevertTarget {
  * working time loses its "Im Dienst erkrankt" marker. Restoring a helper's duties is planning a help-out: a helper's cell
  * whose home facility is not paired with this one keeps its state, the home facility named in `notPaired` (the other
  * keys are reset). Restored Urlaub of someone with „Urlaub nur an Schließtagen“ is checked as written by hand (400
- * closure_only_leave, nothing reset). Returns the number of reverted keys.
+ * closure_only_leave, nothing reset). A released „Schließtag“ on a day that is an ordinary working day for the person now
+ * (a closure in „Schließtag“ mode in a year of „Urlaub nur an Schließtagen“, closureAppliesTo) does not come back: the
+ * rest of the cell is reset, and the day is named in `closureWorkdays`. Returns the number of reverted keys.
  */
 export function revertCells(
   db: Db, actor: SessionUser, facilityId: number, year: number, month: number, keys: string[], now: Date = new Date(),
-): { reverted: number; notPaired: string[] } {
+): RevertResultDto {
   const latest = loadReleases(db, facilityId, year, month).at(-1)
   if (!latest) throw new ServiceError(400, 'month_not_released')
   const targets = [...new Set(keys)].map(key => parseKey(key, year, month))
@@ -59,6 +62,7 @@ export function revertCells(
   const timestamp = now.toISOString()
   let reverted = 0
   const notPaired = new Set<string>()
+  const closureWorkdays: RevertResultDto['closureWorkdays'] = []
 
   db.transaction((tx) => {
     // „Urlaub nur an Schließtagen“: restored Urlaub is checked as if written by hand (it comes back without its closure
@@ -68,6 +72,14 @@ export function revertCells(
       && released.some(e => e.employeeId === target.employeeId && e.date === target.date && e.codeId === vacationCode)
       ? [{ employeeId: target.employeeId, date: target.date }]
       : [])))
+    // „Urlaub nur an Schließtagen“: a released „Schließtag“ of the facility's closure that no longer frees the person.
+    const closureDayCode = tx.select({ id: absenceCodes.id }).from(absenceCodes).where(eq(absenceCodes.key, 'closure_day')).get()?.id
+    const homeClosures = loadClosures(tx, facilityId)
+    const worksOnClosure = (cell: { employeeId: number; date: IsoDate }) => {
+      const closure = closureOn(homeClosures, cell.date)
+      const employee = closure ? loadEmployee(tx, cell.employeeId) : undefined
+      return closure !== null && employee !== undefined && !closureAppliesTo(employee, closure.mode, cell.date)
+    }
     for (const target of targets) {
       if (target.type === 'note') {
         const released = latest.data.days.find(day => day.date === target.date)?.[target.field] ?? ''
@@ -82,7 +94,11 @@ export function revertCells(
       const helpFacilityId = staffIds.has(cell.employeeId) ? null : facilityId
       const owner = cellOwner(tx, cell.employeeId, cell.date)
       const ownedHere = owner === null || (helpFacilityId === null ? owner === 'home' : owner === facilityId)
-      const restored = released.filter(e => e.employeeId === cell.employeeId && e.date === cell.date)
+      const releasedHere = released.filter(e => e.employeeId === cell.employeeId && e.date === cell.date)
+      // Staff cells only: a closure books home entries.
+      const skipClosureDay = helpFacilityId === null && closureDayCode !== undefined
+        && releasedHere.some(e => e.codeId === closureDayCode) && worksOnClosure(cell)
+      const restored = skipClosureDay ? releasedHere.filter(e => e.codeId !== closureDayCode) : releasedHere
       if (helpFacilityId !== null && restored.length > 0) {
         const home = tx.select({ facilityId: employees.facilityId, name: facilities.name }).from(employees)
           .innerJoin(facilities, eq(employees.facilityId, facilities.id)).where(eq(employees.id, cell.employeeId)).get()
@@ -98,6 +114,7 @@ export function revertCells(
         : null
       if (!ownedHere && !replacedHome) continue
       reverted++
+      if (skipClosureDay) closureWorkdays.push({ ...cell, name: loadEmployee(tx, cell.employeeId)?.name ?? '' })
       const before = replacedHome ? '—' : describeCellAt(tx, cell, names)
       tx.delete(entries).where(and(
         eq(entries.employeeId, cell.employeeId), eq(entries.date, cell.date),
@@ -121,7 +138,7 @@ export function revertCells(
     }
     assertClosureOnlyLeave(tx, closureOnly)
   })
-  return { reverted, notPaired: [...notPaired].sort((a, b) => a.localeCompare(b, 'de')) }
+  return { reverted, notPaired: [...notPaired].sort((a, b) => a.localeCompare(b, 'de')), closureWorkdays }
 }
 
 /** revertCells, the number of reverted keys only. */

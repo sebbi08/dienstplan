@@ -566,6 +566,7 @@ export const de = {
     reportSickConfirm: 'Für die ausgewählten Tage „Krank“ eintragen? Danach steht dort „abwesend“; ändern oder löschen kann den Tag nur, wer die Krankheitstage sehen darf (Leitung oder Träger).',
     reportSickSkipped: 'Einige Tage sind bereits als abwesend eingetragen und wurden nicht geändert.',
     discardNotPaired: (facilities: string[]) => `Nicht verworfen: Aushilfe aus ${facilities.join(', ')} ist nicht freigegeben (die Tage bleiben, wie sie sind).`,
+    discardClosureWorkdays: (days: string[]) => `Kein „Schließtag“ zurückgeholt (${days.join(', ')}): Wegen „Urlaub nur an Schließtagen“ ist das ein Arbeitstag.`,
     fillGap: 'Ergänzen:',
     stillMissing: (duration: string) => `noch ${duration} h`,
     empty: '(leer)', removeEntry: 'Eintrag entfernen', legend: 'Legende',
@@ -1626,6 +1627,8 @@ export const de = {
     leaveDaysHint: 'Urlaubstage: was die Schließzeit eine Vollzeitkraft mit 5-Tage-Woche kostet (ohne Wochenenden und Feiertage). Die Tage jeder einzelnen Person, auch bei Teilzeit, stehen bei der Person im Reiter „Zeiten & Urlaub“.',
     create: 'Schließzeit anlegen', edit: 'Schließzeit ändern',
     confirmReplan: 'Der Dienstplan wird für die geänderten Tage angepasst. Von Hand geänderte Tage bleiben. Bereits eingetragene Dienste bleiben.',
+    keptWorkDays: (days: string[]) => `${days.length === 1 ? '1 Tag mit Arbeit bleibt' : `${days.length} Tage mit Arbeit bleiben`}, bitte prüfen: ${days.join(', ')}. `
+      + 'Dort wurde gearbeitet, darum wurde kein Urlaub eingetragen („Urlaub nur an Schließtagen“).',
     hint: 'Beim Anlegen erhalten alle Mitarbeitenden an jedem ihrer Arbeitstage im Zeitraum einen Eintrag. Für einen einzelnen freien Tag (z. B. Brückentag) gib bei „Von“ und „Bis“ dasselbe Datum an.',
     hintMore: 'Wer später aus einer anderen Einrichtung gewechselt ist, bekommt die Einträge erst ab dem Wechseltag. Bereits vorhandene Einträge an diesen Tagen werden ersetzt und beim Löschen der Schließzeit nicht wiederhergestellt. Einzelne Tage kannst du danach im Dienstplan ändern.',
     confirmDelete: 'Schließzeit löschen? Die unveränderten Einträge werden aus dem Dienstplan entfernt.',
@@ -4244,6 +4247,7 @@ export const de = {
       + (left > 0 ? `Außerhalb der Schließzeiten ${year} sind nur noch ${days(left)} möglich.` : `Außerhalb der Schließzeiten ist ${year} kein weiterer Urlaub möglich.`)
       + ' Nichts wurde eingetragen. Bitte den Urlaub in der Vorlage entfernen (Bearbeiten).',
     closure_only_contract_days: 'Bitte beim eigenen Wert zwischen 0 und 60 Tage angeben (halbe Tage sind möglich).',
+    closure_only_contract_locked: 'Solange „Urlaub nur an Schließtagen“ eingeschaltet ist, gilt der vertragliche Urlaubsanspruch nicht und lässt sich nicht ändern. Der gespeicherte Wert bleibt erhalten.',
     closure_only_entitlement: 'Für dieses Jahr gilt „Urlaub nur an Schließtagen“: Der Anspruch ergibt sich aus den Schließtagen und wird nicht eingetragen.',
     closure_only_gap: '„Urlaub nur an Schließtagen“ lässt sich nur im Anschluss an den bisherigen Zeitraum wieder einschalten. Bitte ein früheres Jahr wählen.',
     last_hours: 'Der letzte Wochenstunden-Eintrag kann nicht gelöscht werden.',

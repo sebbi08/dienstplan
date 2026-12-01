@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import {
-  employeeHours, employees, entries, facilities, leaveEntitlements, longAbsences, parentalLeaves, weekTemplateEntries,
+  employeeHours, employees, entries, facilities, leaveEntitlements, longAbsences, parentalLeaves, timeRecords, weekTemplateEntries,
 } from '../../server/db/schema'
 import { getBalanceOverview } from '../../server/services/balances'
 import { previewClosuresForEmployee, previewClosuresForNew } from '../../server/services/closurePreview'
@@ -11,15 +11,19 @@ import {
   bookMissingClosures, createEmployee, getEmployee, moveEmployeeToFacility, setClosureOnlyContract, setClosureOnlyLeave, setEntitlement,
 } from '../../server/services/employees'
 import { applyToCells } from '../../server/services/entries'
+import { updateFacility } from '../../server/services/facilities'
 import { getLeaveAccount } from '../../server/services/leave'
 import { getMonthPlan, getMyPlan } from '../../server/services/plan'
 import { enterLeave } from '../../server/services/leaveEntries'
 import { addLeaveExtraDays } from '../../server/services/leaveExtraDays'
 import { getLeaveForfeitList, getMyLeaveForfeitNotice } from '../../server/services/leaveForfeit'
 import { createLeaveRequest, decideLeaveRequest, previewLeaveRequest, setLeaveModule } from '../../server/services/leaveRequests'
-import { loadEntries } from '../../server/services/queries'
+import { returnDayOf } from '../../server/services/longAbsence'
+import { bookMaternity, createMaternityCase } from '../../server/services/maternity'
+import { firstWorkingDayOf } from '../../server/services/parentalLeave'
+import { loadClosures, loadEmployee, loadEntries } from '../../server/services/queries'
 import { releaseMonth } from '../../server/services/release'
-import { revertToRelease } from '../../server/services/revert'
+import { revertCells, revertToRelease } from '../../server/services/revert'
 import { applyWeekTemplate, createWeekTemplate } from '../../server/services/weekTemplates'
 import { ServiceError } from '../../server/lib/errors'
 import { cellKey } from '../../shared/domain/cells'
@@ -204,8 +208,11 @@ describe('„Urlaub nur an Schließtagen“', () => {
       expect(accountOf(anna).closureOnly).toEqual(counted(25, 20, 0))
       expect(accountOf(anna).account).toMatchObject({ entitlement: 25, available: 0 })
       expect(errorCode(() => vacation(anna, '2026-11-09', '2026-11-09'))).toBe('closure_only_leave')
-      // A stored „Vertraglicher Urlaubsanspruch“ (kept, not shown any more) changes nothing either, also not in 2027.
-      setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'own', closureOnlyContractDays: 28 }, leitung)
+      // A stored „Vertraglicher Urlaubsanspruch“ (kept, not shown any more) changes nothing either, also not in 2027;
+      // while the setting is on it cannot be written at all.
+      db.update(employees).set({ closureOnlyContract: 'own', closureOnlyContractDays: 28 }).where(eq(employees.id, anna)).run()
+      expect(errorCode(() => setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'statutory', closureOnlyContractDays: null }, leitung)))
+        .toBe('closure_only_contract_locked')
       expect(getEmployee(db, 1, anna, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'own', closureOnlyContractDays: 28 })
       expect(accountOf(anna).account.entitlement).toBe(25)
       createClosure(db, leitung, 1, summer2027)
@@ -288,13 +295,129 @@ describe('„Urlaub nur an Schließtagen“', () => {
       updateClosure(db, leitung, 1, closure.id, { ...summer, mode: 'closure_day' })
       expect(codes(anna)).toEqual([])
       expect(codes(berta)).toEqual(Array(15).fill('closure_day'))
-      // Meanwhile she is planned on one of the days; back to „Urlaub“ books all 15 as creating the closure would.
+      // Meanwhile she is planned on one of the days; back to „Urlaub“ before the closure books all 15 as creating the
+      // closure would (the planned duty replaced).
       applyToCells(db, leitung, 1, [{ employeeId: anna, date: '2026-08-04' }], 'replace', { kind: 'shift', templateId: templateId(db, 'F1') })
-      updateClosure(db, leitung, 1, closure.id, summer)
+      expect(updateClosure(db, leitung, 1, closure.id, summer, new Date('2026-07-15T10:00:00Z')).keptWorkDays).toEqual([])
       expect(codes(anna)).toEqual(Array(15).fill('vacation'))
       expect(loadEntries(db, { employeeId: anna, closureId: closure.id })).toHaveLength(15)
       expect(codes(berta)).toEqual(Array(15).fill('vacation'))
       expect(accountOf(anna).account).toMatchObject({ entitlement: 20, taken: 15, available: 5 })
+    })
+
+    it('back to „Urlaub“ on past days: keeps the days she worked (duty or stamped time) and names them, books the rest', () => {
+      // Monday 5 to Friday 9 October 2026; today is Wednesday 7 October.
+      const week = { startDate: '2026-10-05', endDate: '2026-10-09', label: 'Fortbildungswoche', mode: 'closure_day' as const }
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      const berta = addEmployee(db, 'Berta')
+      const closure = createClosure(db, leitung, 1, week)
+      const shift = { kind: 'shift' as const, templateId: templateId(db, 'F1') }
+      applyToCells(db, leitung, 1, [{ employeeId: anna, date: '2026-10-05' }, { employeeId: anna, date: '2026-10-08' }], 'replace', shift)
+      // 6 October: no entry, but she stamped.
+      db.insert(timeRecords).values({ employeeId: anna, date: '2026-10-06', start: 480, end: 900, source: 'terminal', createdAt: '2026-10-06T06:00:00.000Z' }).run()
+      const result = updateClosure(db, leitung, 1, closure.id, { ...week, mode: 'vacation' }, new Date('2026-10-07T10:00:00Z'))
+      expect(result).toMatchObject({ id: closure.id, mode: 'vacation' })
+      expect(result.keptWorkDays).toEqual([
+        { employeeId: anna, name: 'Anna', date: '2026-10-05' }, { employeeId: anna, name: 'Anna', date: '2026-10-06' },
+      ])
+      const day = (employeeId: number, date: string) => loadEntries(db, { employeeId, from: date, to: date }).map(entry => entry.codeKey ?? entry.kind)
+      // The past days she worked stay as they are; today and later follow the creation (the duty on 8 October replaced).
+      expect(['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09'].map(date => day(anna, date)))
+        .toEqual([['shift'], [], ['vacation'], ['vacation'], ['vacation']])
+      expect(loadEntries(db, { employeeId: berta, from: week.startDate, to: week.endDate }).map(entry => entry.codeKey)).toEqual(Array(5).fill('vacation'))
+      expect(accountOf(anna).account.taken + accountOf(anna).account.planned).toBe(3)
+    })
+
+    it('back to „Urlaub“ on a past empty day books it; a past day holding only closure bookings is replaced', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      const closure = createClosure(db, leitung, 1, { ...konzeption, startDate: '2026-09-14', endDate: '2026-09-15' })
+      // 15 September holds a closure booking of another (since changed) closure: closure-generated, so replaced.
+      const other = createClosure(db, leitung, 1, { startDate: '2026-12-21', endDate: '2026-12-21', label: 'Alt', mode: 'vacation' })
+      db.insert(entries).values({
+        employeeId: anna, date: '2026-09-15', kind: 'code', absenceCodeId: codeId(db, 'closure_day'), closureId: other.id, updatedAt: '2026-09-01T00:00:00.000Z',
+      }).run()
+      const result = updateClosure(db, leitung, 1, closure.id, { ...konzeption, startDate: '2026-09-14', endDate: '2026-09-15', mode: 'vacation' }, new Date('2026-10-07T10:00:00Z'))
+      expect(result.keptWorkDays).toEqual([])
+      expect(loadEntries(db, { employeeId: anna, from: '2026-09-14', to: '2026-09-15' }).map(entry => entry.codeKey)).toEqual(['vacation', 'vacation'])
+      expect(loadEntries(db, { employeeId: anna, closureId: closure.id }).map(entry => entry.date)).toEqual(['2026-09-14', '2026-09-15'])
+    })
+
+    it('follows a changed range for her: extending or shrinking books nothing for her, her planned duty stays', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      const berta = addEmployee(db, 'Berta')
+      const closure = createClosure(db, leitung, 1, { ...konzeption, startDate: '2026-12-14', endDate: '2026-12-14' })
+      const codes = (employeeId: number) => loadEntries(db, { employeeId, from: '2026-12-14', to: '2026-12-16' }).map(entry => `${entry.date}:${entry.codeKey ?? entry.kind}`)
+      updateClosure(db, leitung, 1, closure.id, { ...konzeption, startDate: '2026-12-14', endDate: '2026-12-16' })
+      expect(codes(anna)).toEqual([])
+      expect(codes(berta)).toEqual(['2026-12-14:closure_day', '2026-12-15:closure_day', '2026-12-16:closure_day'])
+      applyToCells(db, leitung, 1, [{ employeeId: anna, date: '2026-12-15' }], 'replace', { kind: 'shift', templateId: templateId(db, 'F1') })
+      updateClosure(db, leitung, 1, closure.id, { ...konzeption, startDate: '2026-12-14', endDate: '2026-12-14' })
+      expect(codes(anna)).toEqual(['2026-12-15:shift'])
+      expect(codes(berta)).toEqual(['2026-12-14:closure_day'])
+    })
+
+    it('books nothing for her on a day that stopped being a public holiday (new state of the facility)', () => {
+      const traeger = addUser(db, 'traeger', 'provider')
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      const berta = addEmployee(db, 'Berta')
+      // 6 January 2027 is Heilige Drei Könige in Baden-Württemberg, not in Niedersachsen.
+      createClosure(db, leitung, 1, { ...konzeption, startDate: '2027-01-04', endDate: '2027-01-08' })
+      expect(loadEntries(db, { employeeId: berta, from: '2027-01-06', to: '2027-01-06' })).toEqual([])
+      updateFacility(db, traeger, 1, { name: 'Kindergarten', state: 'NI', assumptionDay: false })
+      expect(loadEntries(db, { employeeId: berta, from: '2027-01-06', to: '2027-01-06' }).map(entry => entry.codeKey)).toEqual(['closure_day'])
+      expect(loadEntries(db, { employeeId: anna, from: '2027-01-04', to: '2027-01-08' })).toEqual([])
+    })
+
+    it('counts as a working day for „erster Arbeitstag danach“ (long absence, Elternzeit)', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      const berta = addEmployee(db, 'Berta')
+      createClosure(db, leitung, 1, { ...konzeption, startDate: '2026-12-14', endDate: '2026-12-16' })
+      const closures = loadClosures(db, 1)
+      // After Friday 11 December: Monday 14 December for her, Thursday 17 December for Berta.
+      expect(returnDayOf(loadEmployee(db, anna)!, closures, [], '2026-12-11')).toBe('2026-12-14')
+      expect(returnDayOf(loadEmployee(db, berta)!, closures, [], '2026-12-11')).toBe('2026-12-17')
+      expect(firstWorkingDayOf(loadEmployee(db, anna)!, closures, '2026-12-11')).toBe('2026-12-14')
+      expect(firstWorkingDayOf(loadEmployee(db, berta)!, closures, '2026-12-11')).toBe('2026-12-17')
+    })
+
+    it('gets Mutterschutz booked on it like on any working day (Berta keeps her closure day)', () => {
+      const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      const berta = addEmployee(db, 'Berta')
+      // Monday 12 October 2026, inside the protection period 05.10.2026–11.01.2027 of a birth expected on 16.11.2026.
+      createClosure(db, leitung, 1, { ...konzeption, startDate: '2026-10-12', endDate: '2026-10-12' })
+      const scope = { facilityId: 1, ownEmployeeId: null }
+      for (const employeeId of [anna, berta]) {
+        const id = createMaternityCase(db, leitung, scope, employeeId, {
+          notifiedOn: '2026-05-04', expectedBirth: '2026-11-16', actualBirth: null, extendedAfter: false, breastfeedingUntil: null,
+          authorityNotifiedOn: null, riskAssessmentOn: null, employmentBan: 'none', banFrom: null, banTo: null, banNote: '', endedOn: null,
+        }, today)
+        bookMaternity(db, leitung, scope, id, 'protection', false)
+      }
+      const onDay = (employeeId: number) => loadEntries(db, { employeeId, from: '2026-10-12', to: '2026-10-12' }).map(entry => entry.codeKey)
+      expect(onDay(anna)).toEqual(['maternity'])
+      expect(onDay(berta)).toEqual(['closure_day'])
+    })
+
+    it('does not come back as „Schließtag“ when a month released before switching it on is reset (Freigabe zurücksetzen)', () => {
+      const berta = addEmployee(db, 'Berta')
+      const carla = addEmployee(db, 'Carla')
+      createClosure(db, leitung, 1, { ...konzeption, startDate: '2026-12-14', endDate: '2026-12-14' })
+      releaseMonth(db, leitung, 1, 2026, 12, new Date('2026-11-20T10:00:00Z'))
+      const now = new Date('2026-12-01T10:00:00Z')
+      setClosureOnlyLeave(db, 1, berta, true, 2026, leitung, now)
+      const day = (employeeId: number) => loadEntries(db, { employeeId, from: '2026-12-14', to: '2026-12-14' })
+      expect(day(berta)).toEqual([])
+      // Planned meanwhile, then reset: the duty goes, the old „Schließtag“ does not come back (named in the result);
+      // Carla gets hers back as before.
+      applyToCells(db, leitung, 1, [{ employeeId: berta, date: '2026-12-14' }], 'replace', { kind: 'shift', templateId: templateId(db, 'F1') })
+      applyToCells(db, leitung, 1, [{ employeeId: carla, date: '2026-12-14' }], 'clear', null)
+      const result = revertCells(db, leitung, 1, 2026, 12, [cellKey(berta, '2026-12-14'), cellKey(carla, '2026-12-14')], now)
+      expect(result).toEqual({ reverted: 2, notPaired: [], closureWorkdays: [{ employeeId: berta, name: 'Berta', date: '2026-12-14' }] })
+      expect(day(berta)).toEqual([])
+      expect(day(carla).map(entry => entry.codeKey)).toEqual(['closure_day'])
+      // Switched off again, the next switch books it into the empty cell as before.
+      setClosureOnlyLeave(db, 1, berta, false, 2026, leitung, now)
+      expect(day(berta).map(entry => entry.codeKey)).toEqual(['closure_day'])
     })
 
     it('follows switching the setting: its „Schließtag“ entries go from today on, and come back into empty cells', () => {
@@ -404,12 +527,15 @@ describe('„Urlaub nur an Schließtagen“', () => {
       expect(db.select().from(leaveEntitlements).where(eq(leaveEntitlements.employeeId, anna)).all()).toEqual([])
     })
 
-    it('keeps a „Vertraglicher Urlaubsanspruch“ sent on creating, but it counts nowhere (nor in the preview)', () => {
+    it('refuses a „Vertraglicher Urlaubsanspruch“ sent on creating with it; it counts nowhere (nor in the preview)', () => {
       db.update(facilities).set({ tvoedSue: true }).where(eq(facilities.id, 1)).run()
       createClosure(db, leitung, 1, summer)
       const base = { shortName: '', weeklyMinutes: 2340, validFrom: '2026-01-01', closureOnlyLeave: true }
-      const anna = createEmployee(db, leitung, 1, { ...base, name: 'Anna', closureOnlyContract: 'own', closureOnlyContractDays: 26 })
-      expect(getEmployee(db, 1, anna, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'own', closureOnlyContractDays: 26 })
+      expect(errorCode(() => createEmployee(db, leitung, 1, { ...base, name: 'Anna', closureOnlyContract: 'own', closureOnlyContractDays: 26 })))
+        .toBe('closure_only_contract_locked')
+      expect(db.select().from(employees).where(eq(employees.name, 'Anna')).all()).toEqual([])
+      const anna = createEmployee(db, leitung, 1, { ...base, name: 'Anna' })
+      expect(getEmployee(db, 1, anna, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'tvoed', closureOnlyContractDays: null })
       expect(accountOf(anna).closureOnly).toEqual(counted(15, 20, 5))
       const preview = (more: object) => previewClosuresForNew(db, 1, { validFrom: '2026-01-01', workdays: 31, closureOnlyLeave: true, ...more })[0]!.closureOnly
       expect(preview({})).toEqual(counted(15, 20, 5))
@@ -607,8 +733,20 @@ describe('„Urlaub nur an Schließtagen“', () => {
   })
 
   describe('the stored „Vertraglicher Urlaubsanspruch“', () => {
-    it('still needs a valid own value and the same right as the entitlement', () => {
+    it('is read-only while the setting is on in this year or a later one, the stored value kept', () => {
       const anna = closureOnlyPerson(db, leitung, { name: 'Anna' })
+      db.update(employees).set({ closureOnlyContract: 'own', closureOnlyContractDays: 26 }).where(eq(employees.id, anna)).run()
+      const write = (now: string) => setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'statutory', closureOnlyContractDays: null }, leitung, new Date(now))
+      expect(errorCode(() => write('2026-12-01T10:00:00Z'))).toBe('closure_only_contract_locked')
+      expect(getEmployee(db, 1, anna, today, new Set(PERMISSION_KEYS))).toMatchObject({ closureOnlyContract: 'own', closureOnlyContractDays: 26 })
+      // Switched off from 2027: still on in 2026, writable once 2026 is over.
+      setClosureOnlyLeave(db, 1, anna, false, 2027, leitung, new Date('2026-12-01T10:00:00Z'))
+      expect(errorCode(() => write('2026-12-31T10:00:00Z'))).toBe('closure_only_contract_locked')
+      expect(write('2027-01-04T10:00:00Z')).toEqual({ closureOnlyContract: 'statutory', closureOnlyContractDays: null })
+    })
+
+    it('still needs a valid own value and the same right as the entitlement', () => {
+      const anna = addEmployee(db, 'Anna')
       for (const days of [null, -1, 60.5, 20.3, Number.NaN]) {
         expect(errorCode(() => setClosureOnlyContract(db, 1, anna, { closureOnlyContract: 'own', closureOnlyContractDays: days }, leitung)))
           .toBe('closure_only_contract_days')

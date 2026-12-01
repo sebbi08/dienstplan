@@ -256,7 +256,11 @@ export function createEmployee(db: Db, actor: SessionUser, facilityId: number, i
   assertGroup(db, facilityId, groupId)
   const birthday = input.birthday ?? null
   if (birthday !== null && !isValidMonthDay(birthday)) throw new ServiceError(400, 'employee_birthday_invalid')
-  const contract = input.closureOnlyLeave ? closureOnlyContractOf(input) : { closureOnlyContract: 'tvoed' as const, closureOnlyContractDays: null }
+  // The stored „Vertraglicher Urlaubsanspruch“ is never written while „Urlaub nur an Schließtagen“ is on (it counts nowhere).
+  if (input.closureOnlyLeave && (input.closureOnlyContract !== undefined || input.closureOnlyContractDays != null)) {
+    throw new ServiceError(400, 'closure_only_contract_locked')
+  }
+  const contract = { closureOnlyContract: 'tvoed' as const, closureOnlyContractDays: null }
   return db.transaction((tx) => {
     const sortOrder = Math.max(0, ...tx.select({ sortOrder: employees.sortOrder }).from(employees)
       .where(eq(employees.facilityId, facilityId)).all().map(e => e.sortOrder)) + 1
@@ -587,16 +591,22 @@ export function setClosureOnlyLeave(
 }
 
 /**
- * The stored „Vertraglicher Urlaubsanspruch“ (shared/domain/closureOnlyLeave.ts ClosureOnlyContract): „nach TVöD“, an own
- * value of days per year (400 closure_only_contract_days without a valid one: 0–60, whole or half days) or only the
- * statutory minimum. It counts nowhere any more (the entitlement of „Urlaub nur an Schließtagen“ is the closure days, at
- * least the statutory minimum); the value is only kept. Same rules as setClosureOnlyLeave (404 employee_not_found, own_account).
+ * Deprecated: the stored „Vertraglicher Urlaubsanspruch“ (shared/domain/closureOnlyLeave.ts ClosureOnlyContract): „nach
+ * TVöD“, an own value of days per year (400 closure_only_contract_days without a valid one: 0–60, whole or half days) or
+ * only the statutory minimum. It counts nowhere any more (the entitlement of „Urlaub nur an Schließtagen“ is the closure
+ * days, at least the statutory minimum); the value is only kept, and it is read-only while the setting is on in the
+ * current year or a later one (400 closure_only_contract_locked, the stored value stays). Do not build on it; the columns
+ * can go with a later migration. Same rules as setClosureOnlyLeave (404 employee_not_found, own_account).
  */
 export function setClosureOnlyContract(
-  db: Db, facilityId: number, employeeId: number, value: ClosureOnlyContractSetting, actor?: BalanceActor,
+  db: Db, facilityId: number, employeeId: number, value: ClosureOnlyContractSetting, actor?: BalanceActor, now: Date = new Date(),
 ): ClosureOnlyContractSetting {
   assertEmployee(db, facilityId, employeeId)
   assertNotOwnBalance(actor, employeeId)
+  const years = closureOnlyYearsOf(db, employeeId)
+  if (years.closureOnlyFromYear !== null && (years.closureOnlyUntilYear === null || years.closureOnlyUntilYear >= parseIsoDate(todayIso(now)).year)) {
+    throw new ServiceError(400, 'closure_only_contract_locked')
+  }
   const next = closureOnlyContractOf({ closureOnlyContract: value.closureOnlyContract, closureOnlyContractDays: value.closureOnlyContractDays })
   db.update(employees).set(next).where(eq(employees.id, employeeId)).run()
   return next

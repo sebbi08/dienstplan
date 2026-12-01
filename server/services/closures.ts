@@ -1,14 +1,14 @@
 import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
 import { closureAppliesTo } from '../../shared/domain/closureOnlyLeave'
-import { dateRange, daysBetween } from '../../shared/domain/dates'
+import { dateRange, daysBetween, todayIso } from '../../shared/domain/dates'
 import { isHolidayIn, type HolidayRules } from '../../shared/domain/holidays'
 import { countLeaveDays, countsAsLeaveDay, type HalfOnEves } from '../../shared/domain/leave'
 import { PRIVATE_CODE_KEYS } from '../../shared/domain/maternity'
 import { isLeaveWorkday } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
-import type { ClosureDto, ClosureListItemDto, ClosureMode, SessionUser } from '../../shared/types/api'
+import type { ClosureDto, ClosureListItemDto, ClosureMode, ClosureUpdateDto, SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { absenceCodes, closures, employees, entries } from '../db/schema'
+import { absenceCodes, closures, employees, entries, timeRecords } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
 import { closureCodeId, splitLeave } from './closureBooking'
@@ -256,14 +256,16 @@ export function unbookClosuresFrom(db: Db, actor: SessionUser, employeeId: numbe
  *   joiner's leave limit), so whatever was added next to them stays; with the same mode they stay untouched;
  * - „Urlaub nur an Schließtagen“ (closureAppliesTo): a closure turned into „Schließtag“ mode removes its linked entries of
  *   such a person in such a year (the days become ordinary working days); one turned into „Urlaub“ mode books its days
- *   still covered for them as creating the closure would (they held no booking before);
+ *   still covered for them (they held no booking before): from today on as creating the closure would, on past days only
+ *   into empty cells or cells holding only closure bookings – a past day she worked (a duty, a timed entry or stamped
+ *   time) keeps its entries, gets no Urlaub and is named in `keptWorkDays` (to be checked by hand);
  * - newly covered days are booked as creating the closure would (working days from facilitySince on, help-out days
  *   skipped, a joiner's limit after the days already booked), but only into empty cells: entries there stay.
  * A day changed by hand is no longer linked and stays as it is, even a cleared one. Each changed cell is logged.
  */
 export function updateClosure(
   db: Db, actor: SessionUser, facilityId: number, id: number, input: ClosureInput, now: Date = new Date(),
-): ClosureDto {
+): ClosureUpdateDto {
   const current = loadClosures(db, facilityId).find(closure => closure.id === id)
   if (!current) throw new ServiceError(404, 'closure_not_found')
   const label = checkedLabel(input)
@@ -274,7 +276,7 @@ export function updateClosure(
     deleteExpiredUnlocks(tx, now)
     const closure = tx.update(closures).set({ startDate: input.startDate, endDate: input.endDate, label, mode: input.mode })
       .where(eq(closures.id, id)).returning(closureColumns).get()!
-    if (!replan) return closure
+    if (!replan) return { ...closure, keptWorkDays: [] }
     const names = groupNames(tx, facilityId)
     const stamp = now.toISOString()
     /** Writes the cell of one linked entry and logs the change. */
@@ -312,16 +314,39 @@ export function updateClosure(
       onlyEmpty: (_employeeId, date) => date < current.startDate || date > current.endDate,
     })
     // The days still covered that the closure in its former mode did not free (only „Urlaub nur an Schließtagen“ with a
-    // former „Schließtag“): booked now as creating the closure would.
+    // former „Schließtag“): booked now as creating the closure would – on past days only where she did not work.
+    const keptWorkDays: ClosureUpdateDto['keptWorkDays'] = []
     if (closure.mode !== current.mode) {
       const byId = new Map(staff.map(employee => [employee.id, employee]))
+      const today = todayIso(now)
       bookClosure(tx, actor, facilityId, closure, staff, now, {
-        only: (employeeId, date) => date >= current.startDate && date <= current.endDate
-          && !closureAppliesTo(byId.get(employeeId)!, current.mode, date),
+        only: (employeeId, date) => {
+          if (date < current.startDate || date > current.endDate || closureAppliesTo(byId.get(employeeId)!, current.mode, date)) return false
+          if (date >= today) return true
+          const past = pastCell(tx, employeeId, date)
+          // A help-out day is skipped by the booking anyway (another plan).
+          if (past.worked && typeof cellOwner(tx, employeeId, date) !== 'number') {
+            keptWorkDays.push({ employeeId, name: byId.get(employeeId)!.name, date })
+          }
+          return past.replaceable
+        },
       })
     }
-    return closure
+    return { ...closure, keptWorkDays }
   })
+}
+
+/**
+ * A past day of the person's own plan (help-outs left out) before a closure books it: replaceable when the cell is empty
+ * or holds only closure bookings and nothing was stamped; worked when it holds a duty or a timed entry, or stamped time.
+ */
+function pastCell(db: Db, employeeId: number, date: IsoDate): { replaceable: boolean; worked: boolean } {
+  const own = db.select({ kind: entries.kind, start: entries.start, closureId: entries.closureId }).from(entries)
+    .where(and(eq(entries.employeeId, employeeId), eq(entries.date, date), isNull(entries.helpFacilityId))).all()
+  const stamped = db.select({ id: timeRecords.id }).from(timeRecords)
+    .where(and(eq(timeRecords.employeeId, employeeId), eq(timeRecords.date, date))).get() !== undefined
+  const worked = stamped || own.some(entry => entry.kind === 'shift' || entry.kind === 'special' || (entry.kind === 'code' && entry.start !== null))
+  return { replaceable: !stamped && own.every(entry => entry.closureId !== null), worked }
 }
 
 export function deleteClosure(db: Db, actor: SessionUser, facilityId: number, id: number, now: Date = new Date()): void {

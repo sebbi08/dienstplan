@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type {
   ApplyEntriesResultDto, ApplyMode, CalendarEventDto, CalendarEventSaveDto, CalendarEventSaveResultDto, CodeDto, EntryDto, EntryInput,
-  EntryTimesInput, EventTrainingResultDto, MonthPlanDto, NoteField, TemplateDto,
+  EntryTimesInput, EventTrainingResultDto, MonthPlanDto, NoteField, RevertResultDto, TemplateDto,
 } from '#shared/types/api'
 import { needsTrainingDialog, saveCalendarEvent, trainingSummary } from '~/utils/eventTraining'
 import { hasPlannedDuty } from '#shared/domain/balance'
@@ -371,9 +371,13 @@ function onBreakSubmit(value: { start: number; end: number }) {
 
 function onDiscard(keys: string[]) {
   run(async () => {
-    const result = await $fetch<{ reverted: number; notPaired: string[] }>(`/api/plan/${year.value}/${month.value}/revert`, { method: 'POST', body: { keys } })
+    const result = await $fetch<RevertResultDto>(`/api/plan/${year.value}/${month.value}/revert`, { method: 'POST', body: { keys } })
     // Helper cells of a facility without the Träger's permission stay as they are.
     if (result.notPaired.length) toast.add({ title: de.plan.discardNotPaired(result.notPaired), color: 'warning' })
+    // „Urlaub nur an Schließtagen“: a released „Schließtag“ that is a working day for the person now does not come back.
+    if (result.closureWorkdays.length) {
+      toast.add({ title: de.plan.discardClosureWorkdays(result.closureWorkdays.map(day => `${day.name} ${formatDate(day.date)}`)), color: 'warning' })
+    }
   }, de.plan.discarded)
 }
 

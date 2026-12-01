@@ -2170,6 +2170,23 @@ export interface ClosureDto {
   mode: ClosureMode
 }
 
+/**
+ * A changed closure, with the past days on which a person with „Urlaub nur an Schließtagen“ worked and that a change to
+ * „Urlaub“ left as they were (no Urlaub booked there; to be checked by hand).
+ */
+/** „Verwerfen“ (reset cells of a released month to the release). */
+export interface RevertResultDto {
+  reverted: number
+  /** The home facilities of helpers whose cells stayed (help-out not allowed by the Träger). */
+  notPaired: string[]
+  /** Released „Schließtage“ left out: working days for the person now („Urlaub nur an Schließtagen“). */
+  closureWorkdays: { employeeId: number; name: string; date: IsoDate }[]
+}
+
+export interface ClosureUpdateDto extends ClosureDto {
+  keptWorkDays: { employeeId: number; name: string; date: IsoDate }[]
+}
+
 /** A closure in the closures list, with the leave days it uses for staff working Monday to Friday. */
 export interface ClosureListItemDto extends ClosureDto {
   /** Without weekends and public holidays, 24 and 31 December by the facility setting; null in closure-day mode. */

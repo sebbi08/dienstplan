@@ -41,7 +41,7 @@ describe('updateClosure', () => {
     const before = loadEntries(db)
     releaseMonth(db, admin, 1, 2026, 8, now)
     const closure = update({ label: 'Sommerferien' })
-    expect(closure).toEqual({ id: closureId, ...summer, label: 'Sommerferien' })
+    expect(closure).toEqual({ id: closureId, ...summer, label: 'Sommerferien', keptWorkDays: [] })
     expect(listClosures(db, 1).map(entry => entry.label)).toEqual(['Sommerferien'])
     expect(loadEntries(db)).toEqual(before)
     expect(loggedDates()).toEqual([])

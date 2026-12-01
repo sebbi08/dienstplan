@@ -116,7 +116,7 @@ describe('help-outs between facilities need the Träger\'s pair', () => {
     plan('clear')
     setHelpoutPair(db, traeger, 1, krippe, false)
     db.insert(dayNotes).values({ facilityId: krippe, date: TODAY, info1: 'geändert' }).run()
-    expect(revertCells(db, leitungKrippe, krippe, 2026, 11, [cellKey(anna, TODAY), `info1|${TODAY}`], NOW)).toEqual({ reverted: 1, notPaired: ['Kindergarten'] })
+    expect(revertCells(db, leitungKrippe, krippe, 2026, 11, [cellKey(anna, TODAY), `info1|${TODAY}`], NOW)).toEqual({ reverted: 1, notPaired: ['Kindergarten'], closureWorkdays: [] })
     expect(loadEntries(db, { employeeId: anna })).toEqual([])
     expect(db.select().from(dayNotes).where(eq(dayNotes.facilityId, krippe)).get()!.info1).toBe('')
     setHelpoutPair(db, traeger, 1, krippe, true)

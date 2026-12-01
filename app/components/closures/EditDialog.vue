@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import type { ClosureDto, ClosureMode } from '#shared/types/api'
+import type { ClosureDto, ClosureMode, ClosureUpdateDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { formatDate } from '~/utils/format'
 
 /**
  * Changes a closure (the create form's fields; the server checks them the same way, 366 days at most). New dates or a
- * new mode change the plan, so they are confirmed first; a new label alone is saved straight away.
+ * new mode change the plan, so they are confirmed first; a new label alone is saved straight away. Past days on which
+ * someone with „Urlaub nur an Schließtagen“ worked keep their entries when the closure turns into „Urlaub“: they are
+ * named in a warning to be checked.
  */
 const props = defineProps<{ closure: ClosureDto | null }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -12,6 +15,7 @@ const emit = defineEmits<{ saved: [closure: ClosureDto] }>()
 
 const run = useAction()
 const confirm = useConfirm()
+const toast = useToast()
 const form = reactive<{ startDate: string; endDate: string; label: string; mode: ClosureMode }>({
   startDate: '', endDate: '', label: '', mode: 'vacation',
 })
@@ -27,10 +31,14 @@ async function save() {
   if (!closure) return
   const replans = form.startDate !== closure.startDate || form.endDate !== closure.endDate || form.mode !== closure.mode
   if (replans && !await confirm(de.closures.confirmReplan, { confirmLabel: de.common.save, danger: false })) return
-  const result: { saved?: ClosureDto } = {}
+  const result: { saved?: ClosureUpdateDto } = {}
   await run(async () => {
-    result.saved = await $fetch<ClosureDto>(`/api/closures/${closure.id}`, { method: 'PUT', body: { ...form } })
+    result.saved = await $fetch<ClosureUpdateDto>(`/api/closures/${closure.id}`, { method: 'PUT', body: { ...form } })
   }, de.common.saved)
+  const kept = result.saved?.keptWorkDays ?? []
+  if (kept.length) {
+    toast.add({ title: de.closures.keptWorkDays(kept.map(day => `${day.name} ${formatDate(day.date)}`)), color: 'warning', icon: 'i-lucide-triangle-alert', duration: 20_000 })
+  }
   if (result.saved) {
     open.value = false
     emit('saved', result.saved)

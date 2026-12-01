@@ -1891,11 +1891,19 @@ In einem Jahr mit dieser Einstellung gilt:
   „Sollzeit nicht erreicht“ gelten für sie wie an einem normalen Tag (die Besetzungs-Warnungen gibt es an Schließtagen
   weiterhin nicht – die Kita ist zu). Wird eine Schließzeit nachträglich von „Urlaub“ auf „Schließtag“ umgestellt,
   werden ihre Urlaubstage darin entfernt; umgekehrt bucht die Umstellung auf „Urlaub“ diese Tage für sie als Urlaub
-  (wie beim Anlegen einer Schließzeit). Wird ein Aushilfe-Tag an einem solchen Schließtag wieder frei, kommt kein
-  „Schließtag“ zurück. Ein Urlaubsantrag oder „Urlaub eintragen“ zählt diese Tage als normale Arbeitstage mit,
-  Dienstplanvorlagen füllen sie, und für „erster Arbeitstag danach“ (Elternzeit, längere Abwesenheit) zählen sie als
+  (ab heute wie beim Anlegen einer Schließzeit). An **vergangenen** Tagen bucht sie Urlaub nur in leere Felder oder in
+  Felder mit nur Schließzeit-Einträgen: Hat sie an einem vergangenen Tag gearbeitet (Dienst, Eintrag mit Zeiten oder
+  gestempelte Zeit), bleibt der Tag, wie er ist, dort wird kein Urlaub gebucht, und nach dem Speichern steht zum Beispiel
+  „2 Tage mit Arbeit bleiben, bitte prüfen: …“ mit Namen und Datum. Wird ein Aushilfe-Tag an einem solchen Schließtag
+  wieder frei, kommt kein „Schließtag“ zurück, ebenso wenig bei **„Freigabe zurücksetzen“** (Verwerfen) eines Monats, der
+  noch vor dem Einschalten freigegeben wurde: Der Rest des Feldes wird zurückgesetzt, der alte „Schließtag“ nicht, und die
+  Meldung „Kein „Schließtag“ zurückgeholt (…)“ nennt Namen und Tag. Ein Urlaubsantrag oder „Urlaub eintragen“ zählt
+  diese Tage als normale Arbeitstage mit, Dienstplanvorlagen füllen sie, und für „erster Arbeitstag danach“ (Elternzeit, längere Abwesenheit) zählen sie als
   Arbeitstag. In **„Mein Dienstplan“** steht neben dem Namen der Schließzeit „für dich ein Arbeitstag“; im Jahreskalender
-  steht für sie an dem Tag nur, was eingetragen ist.
+  steht für sie an dem Tag nur, was eingetragen ist. Für die Einrichtung bleibt der Tag ein Schließtag: Die Zeile im
+  Dienstplan ist blau wie an jedem Schließtag, und auf dem **Tablet** gelten die Zeitfenster
+  „Keine automatische Sperre“ an dem Tag nicht. Stempeln mit der PIN (am Tablet oder, wenn erlaubt, am Handy) geht für
+  sie wie an jedem anderen Tag.
 - **Anspruch = genau die Schließtage „Urlaub“.** Der Anspruch des Jahres wird nicht eingetragen, sondern gezählt: die
   Tage der Schließzeiten im Modus „Urlaub“ in diesem Jahr, an denen die Person laut ihren Arbeitstagen arbeiten würde –
   genau die Tage, die die Schließzeit als Urlaub bucht: keine Feiertage, keine freien Tage einer Teilzeitkraft, nur
@@ -1910,10 +1918,12 @@ In einem Jahr mit dieser Einstellung gilt:
 - **Kein vertraglicher Anspruch, kein TVöD.** Ein vertraglicher Anspruch, der TVöD-Schalter der Einrichtung und ein für
   die Person eingetragener Urlaubsanspruch füllen den Anspruch **nicht** auf. Statt der früheren Auswahl „Vertraglicher
   Urlaubsanspruch“ steht dort „Vertraglicher Urlaubsanspruch: gilt nicht bei „Urlaub nur an Schließtagen““ und der
-  Hinweis „Gilt für die Person ein Tarifvertrag (z. B. TVöD), stehen ihr ggf. mehr Tage zu.“ (auch beim Anlegen). Ein
-  früher gewählter Wert und eingetragene Urlaubsansprüche bleiben gespeichert; eingetragene Ansprüche gelten wieder für
-  die Jahre ohne die Einstellung. Steht einer Person laut Tarif oder Vertrag mehr zu, passt die Einstellung nicht (oder
-  die fehlenden Tage als **Zusatztag** eintragen).
+  Hinweis „Gilt für die Person ein Tarifvertrag (z. B. TVöD), stehen ihr ggf. mehr Tage zu.“ (auch beim Anlegen); unter
+  dem Formular für den eingetragenen Anspruch stehen für ein solches Jahr kein „Vorschlag nach TVöD“ und kein
+  Mindesturlaub. Ein früher gewählter Wert und eingetragene Urlaubsansprüche bleiben gespeichert (der frühere Wert lässt
+  sich nicht ändern, solange die Einstellung gilt); eingetragene Ansprüche gelten wieder für die Jahre ohne die
+  Einstellung. Steht einer Person laut Tarif oder Vertrag mehr zu, passt die Einstellung nicht (oder die fehlenden Tage
+  als **Zusatztag** eintragen).
 - **Mindestens der gesetzliche Mindesturlaub.** Ergeben die Schließtage weniger als den **gesetzlichen Mindesturlaub**
   (Bundesurlaubsgesetz: 24 Werktage bei einer 6-Tage-Woche, also 20 Tage bei 5 Arbeitstagen, entsprechend weniger bei
   weniger Arbeitstagen; **wechseln die Arbeitstage im Jahr, anteilig** nach den Monaten jedes Wochenstunden-Eintrags,

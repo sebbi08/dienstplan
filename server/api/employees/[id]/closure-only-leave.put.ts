@@ -3,7 +3,8 @@ import { closureOnlyLeaveSchema, idParams } from '../../../schemas'
 import { setClosureOnlyContract, setClosureOnlyLeave } from '../../../services/employees'
 
 // „Urlaub nur an Schließtagen“ on or off from a year on (left out: the current one), or its „Vertraglicher
-// Urlaubsanspruch“: the same right and own-employee rule as saving the entitlement (leave/[year].put.ts).
+// Urlaubsanspruch“ (deprecated: counts nowhere, refused while the setting is on – closure_only_contract_locked): the same
+// right and own-employee rule as saving the entitlement (leave/[year].put.ts).
 export default defineServiceHandler(async (event) => {
   const admin = await requirePermission(event, 'employees.edit')
   const { id } = await getValidatedRouterParams(event, idParams.parse)
