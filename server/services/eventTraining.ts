@@ -16,6 +16,7 @@ import { logChange } from './changeLog'
 import { describeCellAt } from './entries'
 import { intendedParticipants } from './eventRequirements'
 import { groupNames } from './groups'
+import { bookedMaternityDates } from './maternity'
 import { loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 
 /**
@@ -146,12 +147,18 @@ function plannedDays(
     entry => cellKey(entry.employeeId, entry.date),
   )
   const generated = new Set(db.select({ id: entries.id }).from(entries).where(eq(entries.calendarEventId, event.id)).all().map(row => row.id))
+  // A booked Mutterschutz is a long absence on every day of it, also where its code is not in the cell (a Saturday).
+  const maternity = new Set([...bookedMaternityDates(db, people.map(employee => employee.id))]
+    .flatMap(([employeeId, dates]) => dates.map(date => cellKey(employeeId, date))))
   const result: PlannedDay[] = []
   for (const employee of people) {
     for (const date of days) {
       const day = byCell.get(cellKey(employee.id, date)) ?? []
       const others = day.filter(entry => !generated.has(entry.id))
-      const skip = trainingSkipReason({ date, info: employee.info, entries: others, span: { start: event.start, end: event.end } })
+      const skip = trainingSkipReason({
+        date, info: employee.info, entries: others, span: { start: event.start, end: event.end },
+        bookedMaternity: maternity.has(cellKey(employee.id, date)),
+      })
         ?? (removed.has(cellKey(employee.id, date)) ? 'removed' : null)
       result.push({ employee, date, skip, others, hasOwn: others.length < day.length })
     }

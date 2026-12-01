@@ -57,6 +57,11 @@ export interface TrainingDay {
   entries: TrainingDayEntry[]
   /** The appointment's time. */
   span: { start: Minutes; end: Minutes }
+  /**
+   * The day lies in a Mutterschutz/Beschäftigungsverbot booked in the plan (a long absence, server/services/longAbsence.ts),
+   * also where its code is not in the cell – e.g. a Saturday, which the booking leaves free (missing = no).
+   */
+  bookedMaternity?: boolean
 }
 
 /** A long absence or a full Elternzeit on the day (no plan entry is stored for them), with its reason. */
@@ -76,8 +81,8 @@ function privateReason(codeKey: CodeKey | null): TrainingSkipReason {
  * Why the participant gets no Fortbildung on the day, or null when it can go in: not employed (yet or any more), helping
  * out in another facility, a public holiday of the home facility, the person's closure booking (Schließzeit, Schließtag
  * – a facility closure the person works in, e.g. a pädagogischer Tag, is no reason), a long absence (Langzeitkrank,
- * Kur/Reha: `sick`, Sonstiges: `absent`), a full Elternzeit or a private code (Krank, Kind krank: `sick`; Mutterschutz,
- * Beschäftigungsverbot: `maternity`), a Fortbildung already entered, an absence without times (Urlaub, Schule …), and –
+ * Kur/Reha: `sick`, Sonstiges: `absent`), a full Elternzeit, a booked Mutterschutz (`maternity`, every day of it) or a
+ * private code (Krank, Kind krank: `sick`; Mutterschutz, Beschäftigungsverbot: `maternity`), a Fortbildung already entered, an absence without times (Urlaub, Schule …), and –
  * `conflict` – a whole Büro/VZ day or an entry whose time overlaps the appointment's. Other entries stay and the
  * Fortbildung goes in beside them. Weekends are days like any other.
  */
@@ -89,6 +94,7 @@ export function trainingSkipReason(day: TrainingDay): TrainingSkipReason | null 
   if (entries.some(entry => entry.closureId != null)) return 'closure'
   const away = longAbsence(info, date)
   if (away) return away
+  if (day.bookedMaternity) return 'maternity'
   const personal = entries.find(entry => isPrivateCode(entry.codeKey))
   if (personal) return privateReason(personal.codeKey)
   if (entries.some(entry => entry.codeKey === 'training')) return 'training'

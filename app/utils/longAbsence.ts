@@ -1,5 +1,4 @@
-import { isFullDayTimed, isWorkEntry } from '#shared/domain/balance'
-import type { LongAbsenceReason } from '#shared/domain/longAbsence'
+import { isRealDuty, type LongAbsenceReason } from '#shared/domain/longAbsence'
 import type { MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
@@ -46,15 +45,15 @@ export function longAbsencePeople(plan: Pick<MonthPlanDto, 'longAbsence'>, group
 }
 
 /**
- * Who the day overview lists and counts: everybody but a person in a long absence that day – unless work is planned for
- * them; work in an entered long absence (`dutyCells`) is listed apart as not counting (`kept`), as coverage, the
- * month's „anwesend“ and the Personalschlüssel do.
+ * Who the day overview lists and counts: everybody but a person in a long absence that day – unless real work is
+ * planned for them (isRealDuty); work in an entered long absence (`dutyCells`) is listed apart as not counting (`kept`),
+ * as coverage, the month's „anwesend“ and the Personalschlüssel do.
  */
 export function dayOverviewPeople<E extends { id: number }>(
   plan: Pick<MonthPlanDto, 'longAbsence' | 'entries'>, employees: readonly E[], date: string,
 ): { counted: E[]; kept: E[] } {
   const kept = new Set((plan.longAbsence?.dutyCells ?? []).filter(key => key.endsWith(`|${date}`)).map(key => Number(key.split('|')[0])))
-  const works = (id: number) => plan.entries.some(entry => entry.employeeId === id && entry.date === date && (isWorkEntry(entry) || isFullDayTimed(entry)))
+  const works = (id: number) => plan.entries.some(entry => entry.employeeId === id && entry.date === date && isRealDuty(entry))
   const present = employees.filter(employee => !longAbsentOn(plan, employee.id, date) || works(employee.id))
   return { counted: present.filter(employee => !kept.has(employee.id)), kept: present.filter(employee => kept.has(employee.id)) }
 }

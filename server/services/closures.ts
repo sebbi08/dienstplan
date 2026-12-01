@@ -15,6 +15,7 @@ import { applyToCells, cellOwner, describeCellAt } from './entries'
 import { groupNames } from './groups'
 import { facilityHolidayRules } from './holidayRules'
 import { halfLeaveOnEves } from './leaveCounting'
+import { bookedMaternityDates } from './maternity'
 import { closureColumns, loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 import { deleteExpiredUnlocks } from './tabletNoLock'
 
@@ -63,7 +64,9 @@ type Cell = { employeeId: number; date: IsoDate }
  * Mutterschutz, Beschäftigungsverbot) are skipped for everyone: no leave is used during sickness or the protection period
  * (§ 9 BUrlG, § 24 MuSchG), „abwesend“ stays the same for all four, and a closure manager without the right is neither
  * refused nor told about it. The days of a long absence Langzeitkrank or Kur/Reha are skipped the same way (sick days
- * without an entry, isLeaveWorkday); Sonstiges has no working days anyway. Returns the cells booked.
+ * without an entry, isLeaveWorkday); Sonstiges and a full Elternzeit have no working days anyway; every day of a
+ * Mutterschutz/Beschäftigungsverbot booked in the plan is skipped even where its code is missing (bookedMaternityDates,
+ * e.g. a day emptied by hand). So during a long absence of any kind no closure books anything. Returns the cells booked.
  */
 function bookClosure(
   db: Db, actor: SessionUser, facilityId: number, closure: ClosureDto, staff: EmployeeRecord[], now: Date,
@@ -81,6 +84,9 @@ function bookClosure(
           inArray(absenceCodes.key, [...PRIVATE_CODE_KEYS]), inArray(entries.employeeId, staff.map(employee => employee.id)),
           gte(entries.date, closure.startDate), lte(entries.date, closure.endDate),
         )).all().map(row => `${row.employeeId}|${row.date}`))
+  for (const [employeeId, dates] of staff.length === 0 ? [] : bookedMaternityDates(db, staff.map(employee => employee.id))) {
+    for (const date of dates) if (date >= closure.startDate && date <= closure.endDate) protectedCells.add(`${employeeId}|${date}`)
+  }
   for (const employee of staff) {
     const since = movedIn.get(employee.id) ?? null
     const free = (date: IsoDate) => onlyEmpty

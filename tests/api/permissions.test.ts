@@ -416,7 +416,8 @@ describe('API route permissions', () => {
   it('opens the long absences to whoever has the sick days right, in the active facility, never about themselves', () => {
     const touching = routes.filter(route => /long-absence/.test(route) || source(route).includes('services/longAbsence\''))
     expect(touching).toEqual([
-      'employees/[id]/long-absences/index.get.ts', 'employees/[id]/long-absences/index.post.ts', 'long-absences/[id].delete.ts',
+      'employees/[id]/long-absences/index.get.ts', 'employees/[id]/long-absences/index.post.ts',
+      'employees/[id]/long-absences/remove-closure-leave.post.ts', 'long-absences/[id].delete.ts',
       'long-absences/[id].put.ts', 'long-absences/[id]/remove-duties.post.ts',
     ])
     for (const route of touching) {

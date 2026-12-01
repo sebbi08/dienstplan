@@ -68,7 +68,8 @@ describe('entering a long absence', () => {
     const section = getEmployeeLongAbsences(db, leitung, scope, anna)
     expect(section.items).toEqual([{
       id, source: 'entry', reason: 'sick', start: '2026-11-16', end: null, returnDay: null, createdBy: 'Lea Leitung',
-      createdOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), conflicts: { duties: [], leave: [], openRequests: [], stampedDays: 0 },
+      createdOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      conflicts: { duties: [], leave: [], closureLeave: [], openRequests: [], stampedDays: 0 },
     }])
     expect(section.canRemoveDuties).toBe(true)
     // Ending it: the person works again from the next working day (Friday 11.12. → Monday 14.12.).
@@ -175,7 +176,7 @@ describe('leave during Langzeitkrank or Kur/Reha (§ 9 BUrlG), exactly as under 
     expect(loadEntries(db, { employeeId: anna, from: '2026-12-01', to: '2026-12-31' })).toEqual([])
   })
 
-  it('leave planned before the absence counts no more, is named at the period, keeps the person in the plan and shows the absence', () => {
+  it('leave planned before the absence counts no more, is named at the period, keeps nobody in the plan and shows the absence', () => {
     for (const date of ['2026-12-14', '2026-12-15', '2026-12-16']) codeOn(anna, date, 'vacation')
     expect(getLeaveAccount(db, anna, 2026, TODAY).account).toMatchObject({ planned: 3, available: 27 })
     db.insert(leaveRequests).values({ employeeId: anna, startDate: '2026-12-21', endDate: '2026-12-23', createdAt: 'x' }).run()
@@ -185,7 +186,8 @@ describe('leave during Langzeitkrank or Kur/Reha (§ 9 BUrlG), exactly as under 
     expect(saved.openRequests).toEqual([{ from: '2026-12-21', to: '2026-12-23', kind: 'vacation' }])
     expect(getLeaveAccount(db, anna, 2026, TODAY).account).toMatchObject({ taken: 0, planned: 0, available: 30 })
     const plan = getMonthPlan(db, leitung, 1, 2026, 12, TODAY)
-    expect(plan.longAbsence.hidden).toEqual([])
+    // Urlaub keeps nobody in the plan (it is named at the period); shown again („im Plan zeigen“) the absence stands beside it.
+    expect(plan.longAbsence.hidden).toEqual([anna])
     expect(plan.longAbsence.cells[`${anna}|2026-12-14`]).toBe('sick')
     expect(getYearCalendar(db, 1, 2026).days[anna]!['2026-12-14']).toBe('sick')
     // Ended before it: the leave counts again.
@@ -208,9 +210,10 @@ describe('leave during Langzeitkrank or Kur/Reha (§ 9 BUrlG), exactly as under 
     for (const employeeId of [anna, ben]) for (const date of ['2026-12-14', '2026-12-15', '2026-12-16']) codeOn(employeeId, date, 'vacation')
     create({ start: '2026-11-02', end: null })
     create({ start: '2026-11-02', end: null, reason: 'other' }, ben)
-    // The Leitung with the health data: Anna stays (Urlaub on sick days), with the mark beside it; Ben (no working days) not.
+    // The Leitung with the health data: both hidden as well (Urlaub keeps nobody); the mark beside Anna's Urlaub for
+    // „im Plan zeigen“; Ben (no working days) none.
     const full = getMonthPlan(db, leitung, 1, 2026, 12, TODAY).longAbsence
-    expect(full.hidden).toEqual([ben])
+    expect(full.hidden.sort()).toEqual([anna, ben].sort())
     expect(full.cells[`${anna}|2026-12-14`]).toBe('sick')
     const noHealth = { ...leitung, permissions: new Set([...leitung.permissions].filter(key => key !== 'employees.sickness')) }
     releaseMonth(db, leitung, 1, 2026, 12)

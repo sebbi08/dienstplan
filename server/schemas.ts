@@ -339,6 +339,9 @@ export const longAbsenceSchema = z.object({
   reason: z.enum(STORED_LONG_ABSENCE_REASONS), start: isoDate, end: isoDate.nullable(),
 })
 
+/** „entfernen“ at „Schließtag als Urlaub gebucht“: the long absence as the section lists it (its source and first day). */
+export const longAbsenceClosureLeaveSchema = z.object({ source: z.enum(['entry', 'maternity', 'parentalLeave']), start: isoDate })
+
 /** „Elternzeit eintragen“: the end comes computed from a duration in months when the dialog took one; the service checks. */
 export const parentalLeaveSchema = z.object({
   childId: z.number().int().positive().nullable(), childBirthDate: isoDate, start: isoDate, end: isoDate,

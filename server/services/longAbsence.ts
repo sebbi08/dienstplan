@@ -1,10 +1,9 @@
 import { and, asc, desc, eq, gte, isNull, lte } from 'drizzle-orm'
-import { isFullDayTimed, isWorkEntry } from '../../shared/domain/balance'
 import { cellKey } from '../../shared/domain/cells'
 import { addDays, dateRange, daysInMonth, toIsoDate } from '../../shared/domain/dates'
 import {
-  absentThroughout, checkLongAbsence, countsAsSick, joinSpans, longAbsenceReturnState, longSickDates, overlapsRange, spanCovers, spansOfDates,
-  type AbsenceSpan, type LongAbsenceReason,
+  absentThroughout, checkLongAbsence, countsAsSick, isRealDuty, joinSpans, longAbsenceReturnState, longSickDates, overlapsRange, spanCovers,
+  spansOfDates, type AbsenceSpan, type LongAbsenceReason,
 } from '../../shared/domain/longAbsence'
 import { firstWorkingDayAfter } from '../../shared/domain/parentalLeave'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
@@ -12,8 +11,8 @@ import { isEmployedOn, isWorkday, type EmploymentInfo } from '../../shared/domai
 import type { CodeKey, IsoDate } from '../../shared/domain/types'
 import type { LongAbsenceDay } from '../../shared/domain/warnings'
 import type {
-  ClosureDto, EmployeeLongAbsenceDto, EntryDto, LongAbsenceConflictsDto, LongAbsenceDto, LongAbsenceInput, LongAbsencePlanDto,
-  LongAbsenceSaveDto, ReminderDto, SessionUser,
+  ClosureDto, EmployeeLongAbsenceDto, EntryDto, LongAbsenceClosureLeaveInput, LongAbsenceConflictsDto, LongAbsenceDto, LongAbsenceInput,
+  LongAbsencePlanDto, LongAbsenceSaveDto, ReminderDto, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { employees, entries, leaveRequests, longAbsences, timeRecords } from '../db/schema'
@@ -21,16 +20,17 @@ import { ServiceError } from '../lib/errors'
 import { seesProtectedCodes } from '../lib/protectedCodes'
 import { deleteEntry } from './entries'
 import { actorName } from './formTemplates'
-import { bookedMaternityDates } from './maternity'
+import { bookedMaternityCodes, bookedMaternityDates, writeCodeDays } from './maternity'
 import { seesParentalLeave } from './parentalLeave'
 import { closureOn, loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 
 // „Längere Abwesenheit“ (shared/domain/longAbsence.ts). The reason is health data: entered, changed and seen with
 // employees.sickness (Leitung and Träger by default), for the employees of the active facility, never about oneself
 // (a Leitung's own is the Träger's), never at the tablet. The routes pass the scope
-// `{ facilityId: admin.facilityId, ownEmployeeId: admin.employeeId }`. Removing duties still planned in a period needs
-// plan.edit on top. Mutterschutz/Beschäftigungsverbot and Elternzeit are not stored here: their periods are read from the
-// Mutterschutz booked in the plan and from a full Elternzeit (absenceSpansOf), so each has one source.
+// `{ facilityId: admin.facilityId, ownEmployeeId: admin.employeeId }`. Removing duties still planned in a period, or the
+// Urlaub a closure booked in one, needs plan.edit on top. Mutterschutz/Beschäftigungsverbot and Elternzeit are not
+// stored here: their periods are read from the Mutterschutz booked in the plan and from a full Elternzeit
+// (absenceSpansOf), so each has one source.
 
 export interface LongAbsenceScope { facilityId: number; ownEmployeeId: number | null }
 
@@ -123,10 +123,15 @@ function toDto(row: Row, returnDay: IsoDate | null, conflicts: LongAbsenceConfli
   }
 }
 
+/** The periods taken over that the section shows the viewer: the booked Mutterschutz, a full Elternzeit only with the contract data. */
+function visibleTakenSpans(viewer: { permissions: ReadonlySet<PermissionKey> }, spans: readonly PersonSpan[]): PersonSpan[] {
+  return spans.filter(span => span.source === 'maternity' || (span.source === 'parentalLeave' && can(viewer.permissions, 'employees.contractView')))
+}
+
 /**
  * The section „Längere Abwesenheit“ (403 long_absence_own, 404 employee_not_found): the entered periods with the first
  * working day after a known end, the Mutterschutz booked in the plan, and – for viewers of the contract data – each full
- * Elternzeit (both changed where they are entered); newest first.
+ * Elternzeit (both changed where they are entered); newest first. Each with what the plan still holds in it.
  */
 export function getEmployeeLongAbsences(
   db: Db, viewer: { permissions: ReadonlySet<PermissionKey> }, scope: LongAbsenceScope, employeeId: number,
@@ -136,14 +141,16 @@ export function getEmployeeLongAbsences(
   const closures = loadClosures(db, employee.facilityId)
   const spans = absenceSpansOf(db, [employee]).get(employeeId) ?? []
   const returnOf = (end: IsoDate | null) => (end === null ? null : returnDayOf(employee, closures, spans, end))
-  const taken: LongAbsenceDto[] = spans
-    .filter(span => span.source === 'maternity' || (span.source === 'parentalLeave' && can(viewer.permissions, 'employees.contractView')))
-    .map(span => ({
-      id: null, source: span.source, reason: span.reason, start: span.from, end: span.to, returnDay: returnOf(span.to),
-      createdBy: null, createdOn: null, conflicts: null,
-    }))
+  const takenSpans = visibleTakenSpans(viewer, spans)
   const rows = rowsOf(db, employeeId)
-  const conflictsOf = rows.length === 0 ? null : conflictsLoader(db, employeeId, rows.map(row => row.start).sort()[0]!)
+  const starts = [...rows.map(row => row.start), ...takenSpans.map(span => span.from)].sort()
+  const conflictsOf = starts.length === 0 ? null : conflictsLoader(db, employeeId, starts[0]!)
+  // A period taken over names what concerns every kind alike: leave, a closure's Urlaub, open leave requests (a duty
+  // there is no conflict – work during Elternzeit or before the birth counts – and stamped days only matter for sick days).
+  const taken: LongAbsenceDto[] = takenSpans.map(span => ({
+    id: null, source: span.source, reason: span.reason, start: span.from, end: span.to, returnDay: returnOf(span.to),
+    createdBy: null, createdOn: null, conflicts: conflictsOf!(span.from, span.to, true),
+  }))
   const items = [...rows.map(row => toDto(row, returnOf(row.end), conflictsOf!(row.start, row.end))), ...taken]
     .sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0))
   return { items, canRemoveDuties: can(viewer.permissions, 'plan.edit') }
@@ -160,8 +167,6 @@ function checkedInput(db: Db, employeeId: number, input: LongAbsenceInput, excep
 /** Leave entries: Urlaub, Sonderurlaub, Überstundenfrei (on days of Langzeitkrank/Kur no leave is used, isLeaveWorkday). */
 const LEAVE_KEYS: readonly CodeKey[] = ['vacation', 'special_leave', 'overtime_off']
 const isLeaveEntry = (entry: Pick<EntryDto, 'codeKey'>) => entry.codeKey !== null && LEAVE_KEYS.includes(entry.codeKey)
-/** Work planned in the cell: a duty with times or a whole Büro/VZ day. */
-const isDuty = (entry: Pick<EntryDto, 'kind' | 'creditMode' | 'start' | 'end'>) => entry.kind !== 'break' && (isWorkEntry(entry) || isFullDayTimed(entry))
 
 /** The days of the person in the period that hold time records (stamped time; never deleted with a duty). */
 function stampedDaysIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | null): Set<IsoDate> {
@@ -171,26 +176,33 @@ function stampedDaysIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate 
 }
 
 /**
- * The entries of the person in the period that are work in this facility's plan (shifts, special shifts, VZ, Büro,
- * Arzt, whole Büro/VZ days; not help-outs elsewhere, not absences, no closure bookings), with the breaks of their days
- * and the person's leave entries there. They stay until the Leitung removes the duties (removeLongAbsenceDuties):
- * nothing is deleted without asking.
+ * The entries of the person in the period in this facility's plan (not help-outs elsewhere): the real duties
+ * (isRealDuty: shifts, special shifts, VZ, Büro, Arzt, whole Büro/VZ days – no Fortbildung, no absences, no closure
+ * bookings) with the breaks of their days, the leave entries entered (Urlaub, Sonderurlaub, Überstundenfrei) and the
+ * Urlaub a closure booked (Schließzeit in mode „Urlaub“). They stay until the Leitung removes them
+ * (removeLongAbsenceDuties, removeLongAbsenceClosureLeave): nothing is deleted without asking.
  */
-function entriesIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | null): { duties: EntryDto[]; breaks: EntryDto[]; leave: EntryDto[] } {
-  const homeIds = new Set(db.select({ id: entries.id }).from(entries)
-    .where(and(eq(entries.employeeId, employeeId), isNull(entries.helpFacilityId))).all().map(row => row.id))
-  const inPlan = loadEntries(db, { employeeId, from: start, ...(end === null ? {} : { to: end }) }).filter(entry => homeIds.has(entry.id))
-  const duties = inPlan.filter(isDuty)
+function entriesIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | null) {
+  const home = new Map(db.select({ id: entries.id, closureId: entries.closureId }).from(entries)
+    .where(and(eq(entries.employeeId, employeeId), isNull(entries.helpFacilityId))).all().map(row => [row.id, row.closureId]))
+  const inPlan = loadEntries(db, { employeeId, from: start, ...(end === null ? {} : { to: end }) }).filter(entry => home.has(entry.id))
+  const byClosure = (entry: EntryDto) => home.get(entry.id) != null
+  // The closures of the person's facility (a booking of a former facility, before moving in, is that plan's).
+  const facilityId = db.select({ id: employees.facilityId }).from(employees).where(eq(employees.id, employeeId)).get()?.id
+  const own = new Set(facilityId === undefined ? [] : loadClosures(db, facilityId).map(closure => closure.id))
+  const duties = inPlan.filter(isRealDuty)
   const days = new Set(duties.map(entry => entry.date))
   return {
-    duties, breaks: inPlan.filter(entry => entry.kind === 'break' && days.has(entry.date)), leave: inPlan.filter(isLeaveEntry),
+    duties, breaks: inPlan.filter(entry => entry.kind === 'break' && days.has(entry.date)),
+    leave: inPlan.filter(entry => isLeaveEntry(entry) && !byClosure(entry)),
+    closureLeave: inPlan.filter(entry => entry.codeKey === 'vacation' && own.has(home.get(entry.id) ?? -1)),
   }
 }
 
 /**
  * What the plan still holds in the period (LongAbsenceConflictsDto): the duties (stamped ones marked), the leave entries
- * (Urlaub, Sonderurlaub, Überstundenfrei; also a closure's Urlaub), the open leave requests overlapping it and the days
- * with time records. No private code is among them (only the code's name, never a Sonderurlaub reason).
+ * (Urlaub, Sonderurlaub, Überstundenfrei), a closure's Urlaub, the open leave requests overlapping it and the days with
+ * time records. No private code is among them (only the code's name, never a Sonderurlaub reason).
  */
 function conflictsIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | null): LongAbsenceConflictsDto {
   return conflictsLoader(db, employeeId, start)(start, end)
@@ -198,21 +210,25 @@ function conflictsIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | 
 
 /**
  * conflictsIn for several periods of the person: the entries, time records and open requests from `since` on are read
- * once, each period takes its part.
+ * once, each period takes its part. `takenOver` (a Mutterschutz or an Elternzeit): no duties and no stamped days – work
+ * there counts as it is (before the birth, part time) – only the leave, the closure's Urlaub and the open requests.
  */
-function conflictsLoader(db: Db, employeeId: number, since: IsoDate): (start: IsoDate, end: IsoDate | null) => LongAbsenceConflictsDto {
+function conflictsLoader(db: Db, employeeId: number, since: IsoDate): (start: IsoDate, end: IsoDate | null, takenOver?: boolean) => LongAbsenceConflictsDto {
   const all = entriesIn(db, employeeId, since, null)
   const stampedAll = [...stampedDaysIn(db, employeeId, since, null)]
   const requests = db.select({ from: leaveRequests.startDate, to: leaveRequests.endDate, kind: leaveRequests.kind }).from(leaveRequests)
     .where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.status, 'open'), gte(leaveRequests.endDate, since)))
     .orderBy(asc(leaveRequests.startDate)).all()
-  return (start, end) => {
+  return (start, end, takenOver = false) => {
     const within = (date: IsoDate) => date >= start && (end === null || date <= end)
-    const stamped = new Set(stampedAll.filter(within))
+    const stamped = new Set(takenOver ? [] : stampedAll.filter(within))
     return {
-      duties: all.duties.filter(entry => within(entry.date))
-        .map(entry => ({ id: entry.id, date: entry.date, label: entry.label, stamped: stamped.has(entry.date) })),
+      duties: takenOver
+        ? []
+        : all.duties.filter(entry => within(entry.date))
+            .map(entry => ({ id: entry.id, date: entry.date, label: entry.label, stamped: stamped.has(entry.date) })),
       leave: all.leave.filter(entry => within(entry.date)).map(entry => ({ date: entry.date, label: entry.label })),
+      closureLeave: all.closureLeave.filter(entry => within(entry.date)).map(entry => ({ date: entry.date, label: entry.label })),
       openRequests: requests.filter(request => request.to >= start && (end === null || request.from <= end)), stampedDays: stamped.size,
     }
   }
@@ -273,6 +289,38 @@ export function removeLongAbsenceDuties(
   }
 }
 
+/**
+ * „entfernen“ at „Schließtag als Urlaub gebucht“ (any kind of long absence the section shows the viewer; 404
+ * long_absence_not_found for any other): exactly the Urlaub closures booked on the period's days leaves the plan – during
+ * a long absence no closure books leave (closures.ts), so this brings an earlier booking in line. Each removal is logged
+ * like any plan edit. In a booked Mutterschutz the emptied day gets the booked code back (Mutterschutz or
+ * Beschäftigungsverbot), as if the closure had come after the booking – an empty day there would lack its credit. Other
+ * entries, leave entered by hand and closure days („Schließtag“) are not touched. Needs plan.edit (403 forbidden);
+ * answers the days changed.
+ */
+export function removeLongAbsenceClosureLeave(
+  db: Db, actor: SessionUser, scope: LongAbsenceScope, employeeId: number, ref: LongAbsenceClosureLeaveInput, now: Date = new Date(),
+): { removed: number } {
+  if (!can(actor.permissions, 'plan.edit')) throw new ServiceError(403, 'forbidden')
+  assertEmployeeInScope(db, scope, employeeId)
+  const employee = loadEmployee(db, employeeId)!
+  const spans = absenceSpansOf(db, [employee]).get(employeeId) ?? []
+  const shown = [...spans.filter(span => span.source === 'entry'), ...visibleTakenSpans(actor, spans)]
+  const span = shown.find(item => item.source === ref.source && item.from === ref.start)
+  if (!span) throw new ServiceError(404, 'long_absence_not_found')
+  const { closureLeave } = entriesIn(db, employeeId, span.from, span.to)
+  const codes = span.source === 'maternity' ? bookedMaternityCodes(db, employeeId) : new Map<IsoDate, CodeKey>()
+  db.transaction((tx) => {
+    for (const entry of closureLeave) deleteEntry(tx, actor, scope.facilityId, entry.id, now)
+    const emptied = closureLeave.map(entry => entry.date)
+      .filter(date => codes.has(date) && loadEntries(tx, { employeeId, from: date, to: date }).length === 0)
+    for (const code of new Set(emptied.map(date => codes.get(date)!))) {
+      writeCodeDays(tx, actor, scope.facilityId, employeeId, emptied.filter(date => codes.get(date) === code), code, now)
+    }
+  })
+  return { removed: new Set(closureLeave.map(entry => entry.date)).size }
+}
+
 // ---- the plan --------------------------------------------------------------------------
 
 /**
@@ -317,12 +365,13 @@ export function shownReasonFor(db: Db, viewer: Viewer, facilityId: number): (rea
 
 /**
  * The long absences of a month's plan (see LongAbsencePlanDto). The staff away on every one of their working days of the
- * month leave the plan, unless `shownEntries` hold work for them, or – for viewers of the health data – leave on a day
- * of Langzeitkrank/Kur (it uses no leave there, the Leitung should see it): nothing is hidden silently. The line below the plan names everybody with
- * a period reaching into the month. The working days in a period are marked where no entry stands, and – for viewers of
- * the health data – on a day of Langzeitkrank/Kur also beside leave entries (the absence wins over the Urlaub); not the days of a full Elternzeit (the
- * plan marks them already). `dutyCells`: duties in an entered period (they do not count). `known`: the spans when the
- * caller has them already.
+ * month leave the plan, unless `shownEntries` hold real work for them (isRealDuty) – the same rule for every kind and
+ * every viewer: leave, a closure's booking, a Fortbildung (also a Pflichttermin's) or another code keeps nobody, they
+ * are named at the period on the employee page instead („bitte prüfen“, „bitte entfernen“). The line below the plan
+ * names everybody with a period reaching into the month. The working days in a period are marked where no entry stands,
+ * and – for viewers of the health data – on a day of Langzeitkrank/Kur also beside leave entries (the absence wins over
+ * the Urlaub); not the days of a full Elternzeit (the plan marks them already). `dutyCells`: duties in an entered period
+ * (they do not count). `known`: the spans when the caller has them already.
  */
 export function longAbsencePlan(
   db: Db, viewer: Viewer, facilityId: number, staff: readonly EmployeeRecord[], shownEntries: readonly EntryDto[], year: number, month: number,
@@ -337,9 +386,9 @@ export function longAbsencePlan(
     const key = cellKey(entry.employeeId, entry.date)
     byCell.set(key, [...byCell.get(key) ?? [], entry])
   }
-  // Leave on a day of Langzeitkrank/Kur (it uses none there) keeps the person in the plan and gets the mark beside it only
-  // for viewers of the health data: only those periods have that rule, so for everybody else it would tell sickness
-  // apart from Sonstiges. They see the Urlaub as before and the same outcome for every kind (only duties keep a person).
+  // Leave on a day of Langzeitkrank/Kur (it uses none there) gets the mark beside it only for viewers of the health data:
+  // only those periods have that rule, so for everybody else it would tell sickness apart from Sonstiges. It keeps
+  // nobody in the plan, for any viewer (only real duties do).
   const health = seesProtectedCodes(viewer)
   const result: LongAbsencePlanDto = { people: [], hidden: [], cells: {}, dutyCells: [] }
   for (const employee of staff) {
@@ -348,7 +397,7 @@ export function longAbsencePlan(
     const sickOn = (date: IsoDate) => own.some(span => span.source === 'entry' && countsAsSick(span.reason) && spanCovers(span, date))
     const storedOn = (date: IsoDate) => own.some(span => span.source === 'entry' && spanCovers(span, date))
     const mine = shownEntries.filter(entry => entry.employeeId === employee.id)
-    const keeps = mine.some(entry => isDuty(entry) || (health && isLeaveEntry(entry) && sickOn(entry.date)))
+    const keeps = mine.some(isRealDuty)
     const days = dateRange(from, to).filter(date => isEmployedOn(employee.info, date) && contractWorkday(employee.info, date))
     if (absentThroughout(own, days, { from, to }, keeps)) result.hidden.push(employee.id)
     for (const span of joinSpans(own.map(item => ({ from: item.from, to: item.to, reason: shownReason(item.reason) })))) {
@@ -356,7 +405,7 @@ export function longAbsencePlan(
         employeeId: employee.id, name: employee.name, from: span.from, to: span.to, reason: span.reason, groupId: employee.groupId,
       })
     }
-    result.dutyCells.push(...mine.filter(entry => isDuty(entry) && storedOn(entry.date)).map(entry => cellKey(employee.id, entry.date)))
+    result.dutyCells.push(...mine.filter(entry => isRealDuty(entry) && storedOn(entry.date)).map(entry => cellKey(employee.id, entry.date)))
     for (const date of days) {
       const key = cellKey(employee.id, date)
       const span = own.find(item => item.reason !== 'parental_leave' && spanCovers(item, date))

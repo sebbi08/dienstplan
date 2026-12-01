@@ -96,6 +96,20 @@ export function bookedMaternityDates(db: Db, employeeIds: readonly number[]): Ma
   return result
 }
 
+/**
+ * The code each booked day carries in the plan, by date (Mutterschutz on both protection periods, Beschäftigungsverbot on
+ * a full ban's days, as last written): what „entfernen“ of a closure's Urlaub during the Mutterschutz puts in its place
+ * (server/services/longAbsence.ts), as if the closure had come after the booking.
+ */
+export function bookedMaternityCodes(db: Db, employeeId: number): Map<IsoDate, CodeKey> {
+  const codes = new Map<IsoDate, CodeKey>()
+  for (const row of casesOf(db, [employeeId])) {
+    const sync = readSync(row)
+    for (const kind of KINDS) for (const date of sync[kind] ? datesOf(sync[kind]!, kind) : []) codes.set(date, CODE_OF[kind])
+  }
+  return codes
+}
+
 /** The plan no longer matches the case: a booked kind whose facts changed since it was written (e.g. saved without plan.edit). */
 function planOutdated(row: CaseRow): boolean {
   const sync = readSync(row)
@@ -245,7 +259,7 @@ function removeCodeDays(db: Db, actor: SessionUser, facilityId: number, employee
 }
 
 /** Writes the code on the days (replacing what they hold; logged like any plan edit, see applyToCells). */
-function writeCodeDays(db: Db, actor: SessionUser, facilityId: number, employeeId: number, days: IsoDate[], codeKey: CodeKey, now: Date): void {
+export function writeCodeDays(db: Db, actor: SessionUser, facilityId: number, employeeId: number, days: IsoDate[], codeKey: CodeKey, now: Date): void {
   if (days.length === 0) return
   const code = db.select({ id: absenceCodes.id }).from(absenceCodes).where(eq(absenceCodes.key, codeKey)).get()
   if (!code) throw new ServiceError(500, 'code_not_found')

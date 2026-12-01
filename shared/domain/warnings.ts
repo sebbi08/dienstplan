@@ -4,6 +4,7 @@ import {
 } from './balance'
 import { isWeekend } from './dates'
 import { isPublicHolidayIn, type HolidayRules } from './holidays'
+import { isRealDuty } from './longAbsence'
 import type { MaternityWarning } from './maternity'
 import { ALL_WEEKDAYS, hoursOn, isEntered, ruleAppliesOn, type OpeningHours } from './openingHours'
 import { dailyTarget, isWorkday, type EmploymentInfo } from './targets'
@@ -242,8 +243,8 @@ export function dayWarnings(
     if (coverageOnly || busyElsewhere) continue
     // A long absence: nothing is missing; work still planned in an entered one is named (it does not count).
     if (longAbsence) {
-      // A duty with times or a whole Büro/VZ day.
-      if (longAbsence === 'stored' && entries.some(entry => isWorkEntry(entry) || isFullDayTimed(entry))) {
+      // Real work (isRealDuty: a duty with times or a whole Büro/VZ day, no Fortbildung).
+      if (longAbsence === 'stored' && entries.some(isRealDuty)) {
         warnings.push({ type: 'long_absence_duty', date, employeeId })
       }
       continue

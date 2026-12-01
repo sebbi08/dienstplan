@@ -10,6 +10,7 @@ import { absenceCodes, employees, entries } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
 import { yearEntitlement } from './leave'
+import { bookedMaternityDates } from './maternity'
 import { closureOn, loadClosures, loadEmployee, loadEntries, type EmployeeRecord } from './queries'
 
 // How a closure becomes entries of one person (shared by closures.ts and the help-out paths in entries.ts / revert.ts).
@@ -91,8 +92,10 @@ export function rebookHomeClosure(db: Db, actor: SessionUser, employeeId: number
   const employee = loadEmployee(db, employeeId)
   if (!employee) return
   const closure = closureOn(loadClosures(db, employee.facilityId), date)
-  // Not on a day of Langzeitkrank or Kur/Reha: like a day holding „Krank“, it gets no closure booking.
+  // Not on a day of Langzeitkrank or Kur/Reha: like a day holding „Krank“, it gets no closure booking; nor on a day of a
+  // Mutterschutz booked in the plan (as bookClosure: no long absence of any kind gets one).
   if (!closure || !isLeaveWorkday(employee.info, date)) return
+  if ((bookedMaternityDates(db, [employeeId]).get(employeeId) ?? []).includes(date)) return
   const since = db.select({ since: employees.facilitySince }).from(employees).where(eq(employees.id, employeeId)).get()?.since
   if (since != null && date < since) return
   const asLeave = closure.mode === 'vacation' && splitLeave(db, employee, [date]).vacation.length > 0

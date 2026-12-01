@@ -1456,9 +1456,9 @@ export interface LongAbsencePlanDto {
     groupId: number | null
   }[]
   /**
-   * The staff taken out of this plan: away on every working day of the month, nothing planned for them to work or as
-   * leave. A plan editor (plan.edit) still gets their columns, entries and hints, hidden until „im Plan zeigen“; for
-   * everybody else they are not sent.
+   * The staff taken out of this plan: away on every working day of the month and no real duty planned for them
+   * (isRealDuty – leave, closure bookings, Fortbildung and other codes keep nobody). A plan editor (plan.edit) still
+   * gets their columns, entries and hints, hidden until „im Plan zeigen“; for everybody else they are not sent.
    */
   hidden: number[]
   /**
@@ -2560,6 +2560,12 @@ export interface EventAttendanceDto {
    */
   retentionSkipped: number
   people: EventAttendancePersonDto[]
+  /**
+   * People it is meant for who are in a long absence (any kind) on every day of it: not offered and not changed by the
+   * confirmation, named as „abwesend“ without a reason. Not those an earlier confirmation, an entry by hand or the
+   * appointment's Fortbildung in the plan names: they stay in `people`.
+   */
+  absent: { employeeId: number; name: string; groupName: string | null }[]
   /**
    * The months (YYYY-MM) of the listed people's Fortbildung entries from this appointment that are released: removing one
    * marks the month „geändert“ (empty when the appointment has none in the plan).
@@ -4585,18 +4591,24 @@ export interface LongAbsenceDto {
   /** Who entered it and when (entries only). */
   createdBy: string | null
   createdOn: IsoDate | null
-  /** What the plan still holds in the period (entries only; null for a period taken over). */
-  conflicts: LongAbsenceConflictsDto | null
+  /**
+   * What the plan still holds in the period, for every kind; for a period taken over (Mutterschutz, Elternzeit) only the
+   * leave, the closure's Urlaub and the open requests (work there counts as it is).
+   */
+  conflicts: LongAbsenceConflictsDto
 }
 
 /**
- * What stands in the way of an entered long absence: duties still planned (removable unless stamped), leave entries
- * (Urlaub, Sonderurlaub, Überstundenfrei – on days of Langzeitkrank/Kur they use no leave, § 9 BUrlG), open leave
- * requests overlapping it, and the days of the period with time records (their stamped time does not count).
+ * What stands in the way of a long absence: duties still planned (removable unless stamped), leave entries (Urlaub,
+ * Sonderurlaub, Überstundenfrei – „bitte prüfen“; on days of Langzeitkrank/Kur they use no leave, § 9 BUrlG), the Urlaub
+ * closures booked on its days („Schließtag als Urlaub gebucht – bitte entfernen“, removable), open leave requests
+ * overlapping it, and the days of the period with time records (their stamped time does not count). None of it keeps
+ * the person in the plan but the duties.
  */
 export interface LongAbsenceConflictsDto {
   duties: LongAbsenceDutyDto[]
   leave: { date: IsoDate; label: string }[]
+  closureLeave: { date: IsoDate; label: string }[]
   openRequests: { from: IsoDate; to: IsoDate; kind: 'vacation' | 'overtime_off' }[]
   stampedDays: number
 }
@@ -4604,8 +4616,14 @@ export interface LongAbsenceConflictsDto {
 /** The section „Längere Abwesenheit“ (tab „Gesundheit“, employees.sickness). */
 export interface EmployeeLongAbsenceDto {
   items: LongAbsenceDto[]
-  /** Duties still planned in a period can be removed here (plan.edit). */
+  /** Duties still planned in a period, and the Urlaub closures booked in one, can be removed here (plan.edit). */
   canRemoveDuties: boolean
+}
+
+/** „entfernen“ at „Schließtag als Urlaub gebucht“: the period as the section lists it (its source and first day). */
+export interface LongAbsenceClosureLeaveInput {
+  source: 'entry' | 'maternity' | 'parentalLeave'
+  start: IsoDate
 }
 
 export interface LongAbsenceInput {

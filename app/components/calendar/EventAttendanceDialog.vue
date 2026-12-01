@@ -9,6 +9,7 @@ import { formatDate, formatDateSpan, formatDateTime } from '~/utils/format'
  * Fortbildung from it was removed in the plan by hand (unticked, „im Dienstplan von Hand entfernt“), later as saved.
  * Saving enters the Pflichttermin for the ticked people on the last day and takes it from the others where this
  * appointment entered it (hand-entered ones stay). People past the retention are not listed; a line says how many.
+ * People in a long absence on every day of it are not offered either; a line names them as „abwesend“ (no reason).
  * When its Fortbildung is in the plan (eventTraining.ts), the dialog says beforehand at how many unticked people saving
  * removes it (and which released months it changes); without the plan right such a confirmation is not offered.
  */
@@ -121,6 +122,9 @@ async function save() {
             />
           </div>
         </fieldset>
+        <p v-if="data.absent.length" class="text-xs text-gray-600">
+          {{ de.eventRequirements.absent(data.absent.map(person => person.name).join(', ')) }}
+        </p>
         <p v-if="data.retentionSkipped" class="text-xs text-gray-500">{{ de.eventRequirements.retentionSkipped(data.retentionSkipped) }}</p>
         <p v-if="data.canConfirm && hasTraining && !losingTraining.length" class="text-xs text-gray-600">{{ de.eventTraining.attendanceInfo }}</p>
         <div v-if="data.canConfirm && losingTraining.length" class="rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">

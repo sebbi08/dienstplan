@@ -1591,7 +1591,10 @@ Wer Wochen oder Monate fehlt, steht in dieser Zeit nicht im Dienstplan – statt
   sind („Schutzfristen eintragen“), jede volle Elternzeit (ohne Teilzeit) für alle, die die Vertragsangaben sehen.
   Geändert werden sie dort, wo sie eingetragen sind. Es gibt also nur eine Stelle für jede Angabe.
 - **Im Dienstplan:** Wer an allen eigenen Arbeitstagen des Monats abwesend ist, hat keine Spalte mehr (Monatsplan,
-  Tagesübersicht, Drucken und PDF). Unter dem Plan steht nur **„Längere Abwesenheit: N Personen“**; ein Klick zeigt
+  Tagesübersicht, Drucken und PDF) – gleich aus welchem Grund und für alle gleich, auch wenn im Monat noch Urlaub, eine
+  Schließzeit, eine Fortbildung (auch aus einem Pflichttermin) oder ein anderer Code steht. Nur ein **Dienst** hält die
+  Person im Plan: eine Schicht, ein Sonderdienst (auch als Aushilfe), Büro, VZ oder Arzt mit Uhrzeit, ein ganzer
+  Büro-/VZ-Tag; eine Fortbildung zählt dabei nie als Dienst. Unter dem Plan steht nur **„Längere Abwesenheit: N Personen“**; ein Klick zeigt
   Namen und Zeitraum. Den Grund sehen nur Leitung und Träger (Recht für die Krankheitstage), alle anderen – Mitarbeiter,
   Tablet, Kollegen – sehen nur die Namen und Zeiträume, bei der Elternzeit wie bisher im Plan („Elternzeit“ oder
   „abwesend“). Aufeinanderfolgende Zeiträume mit gleichem sichtbarem Grund stehen in einer Zeile (wer nur „abwesend“
@@ -1606,7 +1609,9 @@ Wer Wochen oder Monate fehlt, steht in dieser Zeit nicht im Dienstplan – statt
   anderen Monat), z. B. um einen Tag zu korrigieren, Arbeit vor der Geburt (§ 3 Abs. 1 MuSchG) oder eine
   Wiedereingliederung einzuplanen. Was dort steht, sieht man wie immer (private Codes als „abwesend“ ohne das Recht).
 - **Was im Zeitraum noch im Dienstplan steht**, nennt der Abschnitt bei der Abwesenheit, solange es dort steht (nicht nur
-  direkt nach dem Speichern) – nichts wird still geändert oder gelöscht:
+  direkt nach dem Speichern) – bei jeder Art, auch beim übernommenen Mutterschutz und bei der Elternzeit (dort nur
+  Urlaub, Schließzeit-Urlaub und offene Anträge; ein Dienst zählt dort ganz normal). Nichts wird still geändert oder
+  gelöscht:
   - **Dienste** („In diesem Zeitraum sind noch 3 Dienste eingetragen …“) mit **„Dienste entfernen“** (nur mit dem Recht,
     den Dienstplan zu bearbeiten; jede Entfernung ist eine Änderung im Plan bis zur nächsten Freigabe). Dienste an Tagen
     mit **Stempelzeiten** bleiben immer stehen („gestempelt – bleibt stehen“); dann bitte prüfen, ob „Von“ stimmt. Ein
@@ -1617,12 +1622,20 @@ Wer Wochen oder Monate fehlt, steht in dieser Zeit nicht im Dienstplan – statt
     während eines gebuchten Mutterschutzes oder einer vollen Elternzeit zählt nämlich mit, die Markierung würde also
     verraten, welche Art Abwesenheit es ist. Die Besetzungswarnungen rechnen trotzdem richtig. Dienste als Aushilfe in
     einer anderen Einrichtung entfernt diese selbst.
-  - **Urlaub** (auch Sonderurlaub, Überstundenfrei, auch der Urlaub einer Schließzeit, die vorher gebucht wurde) und
-    **offene Urlaubsanträge**: siehe „Urlaub“ unten. Bei Langzeitkrank und Kur/Reha lässt Urlaub im Zeitraum die Person
-    für Leitung und Träger mit dem Recht für die Krankheitstage im Plan stehen, und an diesen Tagen steht neben dem
-    Urlaub die Abwesenheit. Alle anderen (Mitarbeiter, Tablet, Leitung ohne das Recht) sehen den Urlaub wie bisher, und
-    für sie hält Urlaub niemanden im Plan, gleich aus welchem Grund – sonst wäre Krankheit von Sonstigem zu
-    unterscheiden. Wer den Dienstplan bearbeitet, erreicht die Person dann über „im Plan zeigen“.
+  - **„Schließtag als Urlaub gebucht – bitte entfernen“**: Urlaub, den eine Schließzeit gebucht hat, bevor die
+    Abwesenheit bekannt war (oder bevor der Mutterschutz eingetragen wurde – „Schutzfristen eintragen“ lässt Schließtage
+    aus). Mit dem Recht, den Dienstplan zu bearbeiten, entfernt **„entfernen“** genau diese Schließzeit-Buchungen dieses
+    Zeitraums (jede eine Änderung im Plan bis zur nächsten Freigabe); anderer Urlaub, Schließtage im Modus „Schließtag“
+    und alles andere bleiben. Im Mutterschutz steht danach an diesen Tagen der Mutterschutz bzw. das
+    Beschäftigungsverbot (sonst fehlte dort die Gutschrift) – genau so, als wäre die Schließzeit erst nach dem
+    Mutterschutz angelegt worden.
+  - **Urlaub** (auch Sonderurlaub, Überstundenfrei) und **offene Urlaubsanträge**: „bitte prüfen“, siehe „Urlaub“ unten.
+    Bei Langzeitkrank und Kur/Reha zählt er nicht als genommen, bei Sonstigem und in der Elternzeit auch nicht (keine
+    Arbeitstage); im Mutterschutz zählt er wie bisher – Urlaub, der wegen des Mutterschutzes nicht genommen werden kann,
+    bleibt aber erhalten (§ 24 MuSchG), „Schutzfristen eintragen“ gibt solchen Urlaub zurück. **Urlaub hält niemanden im
+    Plan**, für alle gleich und gleich aus welchem Grund. Wer den Dienstplan bearbeitet, erreicht die Person über „im
+    Plan zeigen“; Leitung und Träger mit dem Recht für die Krankheitstage sehen bei Langzeitkrank und Kur/Reha neben dem
+    Urlaub die Abwesenheit (in einem Monat, in dem die Person sichtbar ist).
   - **Stempelzeiten** im Zeitraum: Bei Langzeitkrank und Kur/Reha zählt dort – wie bei „Krank“ – das Tagessoll, nicht die
     gestempelte Zeit.
 - **Im Hintergrund (Stunden):**
@@ -1649,6 +1662,11 @@ Wer Wochen oder Monate fehlt, steht in dieser Zeit nicht im Dienstplan – statt
     Freistellung entsteht in der Regel kein Urlaubsanspruch (BAG, 19.03.2019 – 9 AZR 315/17); die App kürzt ihn nicht von
     selbst, der Abschnitt weist darauf hin (bei Bedarf beim Urlaubsanspruch des Jahres anpassen).
   - **Mutterschutz/Beschäftigungsverbot und Elternzeit:** alles bleibt, wie es ist (Stunden, Urlaub, „abwesend“).
+  - **Schließzeiten bei jeder Art:** Während einer längeren Abwesenheit bucht eine neue Schließzeit (Modus „Urlaub“ oder
+    „Schließtag“) für die Person nichts – bei Langzeitkrank und Kur/Reha wie über „Krank“, bei Sonstigem und voller
+    Elternzeit gibt es keine Arbeitstage, und an den Tagen eines im Dienstplan eingetragenen Mutterschutzes oder
+    Beschäftigungsverbots auch dort nicht, wo dessen Eintrag fehlt. Schon vorher gebuchter Schließzeit-Urlaub steht bei
+    der Abwesenheit („bitte entfernen“, siehe oben).
 - **Erinnerung:** 2 Wochen vor dem ersten Arbeitstag nach einem bekannten Ende erscheint im Kasten „Erinnerungen“
   **„‹Name› kommt am ‹TT.MM.JJJJ› zurück (längere Abwesenheit) – Rückkehr planen“** mit „zur Person“ – für Leitung und
   Träger (Recht für die Krankheitstage, nicht am Tablet, nie über sich selbst), bis zu diesem Tag; ohne Grund. Folgt
@@ -2200,7 +2218,11 @@ Haus …, die Arten aus *Einstellungen → Mitarbeitende → Pflichttermine*).
 - **Danach – „Teilnahme bestätigen“**: Ab dem (letzten) Tag des Termins steht im Termin-Fenster (Jahreskalender und
   Dienstplan) und in der Terminliste der Knopf **„Teilnahme bestätigen“**. Er zeigt alle, für die der Termin gilt, wie
   sie **heute** in der App stehen: bei Gruppen alle mit dieser Stammgruppe (die App merkt sich frühere Stammgruppen
-  nicht), ohne die, die vor dem ersten Tag ausgeschieden sind oder erst nach dem letzten Tag anfangen. Beim ersten Mal
+  nicht), ohne die, die vor dem ersten Tag ausgeschieden sind oder erst nach dem letzten Tag anfangen. Wer an **jedem**
+  Tag des Termins in einer längeren Abwesenheit ist (Langzeitkrank, Kur/Reha, Sonstiges, eingetragener Mutterschutz,
+  volle Elternzeit), steht nicht zur Auswahl: Eine Zeile unter der Liste nennt sie als „abwesend“ (ohne Grund), und für
+  sie wird nichts eingetragen oder entfernt – außer eine frühere Bestätigung, ein Eintrag von Hand oder die Fortbildung
+  aus dem Termin im Dienstplan nennt sie schon (dann stehen sie in der Liste). Beim ersten Mal
   haben alle einen Haken; wer nicht da war, bekommt den Haken weggenommen. Beim Speichern bekommt jede Person mit Haken
   den Pflichttermin mit dem **letzten Tag des Termins** eingetragen – genau wie von Hand, also mit denselben Regeln
   (z. B. kein Tag in der Zukunft), und die Fälligkeit rechnet sich neu. Wer keinen Haken hat, bleibt „fällig“ oder
@@ -2254,7 +2276,9 @@ den Dienstplan schreiben.
 - **Wer nichts bekommt**: wer an dem Tag noch nicht oder nicht mehr beschäftigt ist, in einer anderen Einrichtung
   aushilft, Feiertag hat, eine **eigene** Schließzeit/einen Schließtag gebucht hat (wer in einer Schließzeit arbeitet,
   z. B. an einem pädagogischen Tag, bekommt die Fortbildung), Urlaub hat, abwesend ist (Krank, Mutterschutz, Elternzeit,
-  längere Abwesenheit, Schule …) oder schon eine Fortbildung eingetragen hat. Steht an dem Tag ein Eintrag **in der Zeit
+  längere Abwesenheit, Schule …) oder schon eine Fortbildung eingetragen hat. Eine längere Abwesenheit gilt dabei an
+  **jedem** Tag ihres Zeitraums, auch am Wochenende – ein im Dienstplan eingetragener Mutterschutz auch an einem Samstag,
+  an dem der Mutterschutz selbst nicht im Plan steht. Steht an dem Tag ein Eintrag **in der Zeit
   des Termins** (ein Dienst, VZ, Büro …), bleibt dieser stehen, und die Fortbildung kommt **nicht** dazu
   (Überschneidung). Einträge außerhalb der Zeit (z. B. Frühdienst bis 9:00, Kurs ab 9:00) bleiben, die Fortbildung kommt
   daneben. Nach dem Speichern listet ein Fenster **jeden** Tag ohne Fortbildung mit dem Grund (Überschneidungen zuerst).

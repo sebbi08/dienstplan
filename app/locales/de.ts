@@ -414,6 +414,8 @@ export const de = {
       ? '1 Person steht nicht in der Liste: Sie ist ausgeschieden, und die Löschfrist für ihre Pflichttermine ist abgelaufen. Für sie wird nichts mehr eingetragen oder entfernt.'
       : `${count} Personen stehen nicht in der Liste: Sie sind ausgeschieden, und die Löschfrist für ihre Pflichttermine ist abgelaufen. Für sie wird nichts mehr eingetragen oder entfernt.`),
     nobody: 'Für diesen Termin ist niemand (mehr) vorgesehen. Speichern bestätigt ihn trotzdem.',
+    // People in a long absence on every day of the appointment (no reason): not offered.
+    absent: (names: string) => `Abwesend (längere Abwesenheit, nicht zur Auswahl): ${names}`,
     loading: 'Teilnehmende werden geladen …', loadError: 'Die Liste konnte nicht geladen werden. Bitte noch einmal öffnen.',
     tickAll: 'Alle anhaken', untickAll: 'Alle Haken entfernen',
     saved: 'Teilnahme gespeichert',
@@ -3849,7 +3851,7 @@ export const de = {
   longAbsence: {
     title: 'Längere Abwesenheit',
     intro: 'Wer länger fehlt, steht in dieser Zeit nicht im Dienstplan. Krankheitstage zählen von selbst. Gesundheitsdaten: nur für Leitung und Träger sichtbar.',
-    introMore: 'Langzeitkrank und Kur/Reha zählen an jedem Arbeitstag der Person genau wie ein ganztägiger Eintrag „Krank“ (ohne Feiertage, auch in Schließzeiten) – für das Stundenkonto, die Krankheitstage und das BEM. Ein einzelner Eintrag „Krank“ im Zeitraum zählt nicht doppelt. Urlaub wird an diesen Tagen nicht verbraucht (§ 9 BUrlG): Schließzeiten buchen dort keinen Urlaub, und schon eingetragener Urlaub zählt nicht als genommen. Sonstiges (z. B. Sabbatical) ist unbezahlt: keine Soll-Stunden.\nMutterschutz/Beschäftigungsverbot und Elternzeit werden hier nicht noch einmal eingetragen: Sie kommen aus „Mutterschutz“ (sobald die Schutzfristen im Dienstplan eingetragen sind) und „Elternzeit“ und werden dort geändert.\nIm Dienstplan steht unten nur „Längere Abwesenheit: N Personen“; den Grund sehen nur Leitung und Träger, alle anderen sehen „abwesend“. 2 Wochen vor einem bekannten Ende erinnert die App an die Rückkehr.',
+    introMore: 'Langzeitkrank und Kur/Reha zählen an jedem Arbeitstag der Person genau wie ein ganztägiger Eintrag „Krank“ (ohne Feiertage, auch in Schließzeiten) – für das Stundenkonto, die Krankheitstage und das BEM. Ein einzelner Eintrag „Krank“ im Zeitraum zählt nicht doppelt. Urlaub wird an diesen Tagen nicht verbraucht (§ 9 BUrlG): Schließzeiten buchen dort keinen Urlaub, und schon eingetragener Urlaub zählt nicht als genommen. Sonstiges (z. B. Sabbatical) ist unbezahlt: keine Soll-Stunden.\nWährend jeder längeren Abwesenheit (auch Mutterschutz und Elternzeit) bucht eine Schließzeit keinen Urlaub. Im Dienstplan hält nur ein eingetragener Dienst die Person im Monat – Urlaub, Schließtage oder eine Fortbildung nicht; sie stehen hier bei der Abwesenheit.\nMutterschutz/Beschäftigungsverbot und Elternzeit werden hier nicht noch einmal eingetragen: Sie kommen aus „Mutterschutz“ (sobald die Schutzfristen im Dienstplan eingetragen sind) und „Elternzeit“ und werden dort geändert.\nIm Dienstplan steht unten nur „Längere Abwesenheit: N Personen“; den Grund sehen nur Leitung und Träger, alle anderen sehen „abwesend“. 2 Wochen vor einem bekannten Ende erinnert die App an die Rückkehr.',
     loading: 'Lädt …',
     none: 'Keine längere Abwesenheit eingetragen.',
     add: 'Längere Abwesenheit eintragen',
@@ -3898,8 +3900,18 @@ export const de = {
     dutiesKeptStamped: (days: number) => (days === 1
       ? 'An 1 Tag wurde gestempelt: Dieser Dienst bleibt stehen. Bitte prüfen, ob „Von“ stimmt.'
       : `An ${days} Tagen wurde gestempelt: Diese Dienste bleiben stehen. Bitte prüfen, ob „Von“ stimmt.`),
-    leaveSick: (count: number) => `${count === 1 ? '1 Tag Urlaub (bzw. Sonderurlaub, Überstundenfrei) liegt' : `${count} Tage Urlaub (bzw. Sonderurlaub, Überstundenfrei) liegen`} in diesem Zeitraum. Urlaub zählt dort nicht als genommen, solange die Arbeitsunfähigkeit ärztlich nachgewiesen ist (§ 9 BUrlG); im Dienstplan steht dort die Abwesenheit. Bei Bedarf im Dienstplan entfernen.`,
-    leaveOther: (count: number) => `${count === 1 ? '1 Tag Urlaub liegt' : `${count} Tage Urlaub liegen`} in diesem Zeitraum. In der unbezahlten Freistellung gibt es keine Arbeitstage: Er zählt nicht als genommen. Bei Bedarf im Dienstplan entfernen.`,
+    leaveSick: (count: number) => `${count === 1 ? '1 Tag Urlaub (bzw. Sonderurlaub, Überstundenfrei) liegt' : `${count} Tage Urlaub (bzw. Sonderurlaub, Überstundenfrei) liegen`} in diesem Zeitraum – bitte prüfen. Urlaub zählt dort nicht als genommen, solange die Arbeitsunfähigkeit ärztlich nachgewiesen ist (§ 9 BUrlG); im Dienstplan steht dort die Abwesenheit. Bei Bedarf im Dienstplan entfernen.`,
+    leaveOther: (count: number) => `${count === 1 ? '1 Tag Urlaub liegt' : `${count} Tage Urlaub liegen`} in diesem Zeitraum – bitte prüfen. In der unbezahlten Freistellung gibt es keine Arbeitstage: Er zählt nicht als genommen. Bei Bedarf im Dienstplan entfernen.`,
+    leaveParental: (count: number) => `${count === 1 ? '1 Tag Urlaub liegt' : `${count} Tage Urlaub liegen`} in diesem Zeitraum – bitte prüfen. In der vollen Elternzeit gibt es keine Arbeitstage: Er zählt nicht als genommen. Bei Bedarf im Dienstplan entfernen.`,
+    leaveMaternity: (count: number) => `${count === 1 ? '1 Tag Urlaub liegt' : `${count} Tage Urlaub liegen`} in diesem Zeitraum – bitte prüfen. Er zählt als genommen; Urlaub, der wegen des Mutterschutzes nicht genommen werden kann, bleibt aber erhalten (§ 24 MuSchG). „Schutzfristen eintragen“ beim Mutterschutz gibt solchen Urlaub zurück.`,
+    // The Urlaub a closure booked before the absence was known: during a long absence no closure books leave.
+    closureLeave: (count: number) => (count === 1
+      ? 'Schließtag als Urlaub gebucht – bitte entfernen. Während einer längeren Abwesenheit bucht eine Schließzeit keinen Urlaub; diese Buchung stammt von vorher.'
+      : `${count} Schließtage als Urlaub gebucht – bitte entfernen. Während einer längeren Abwesenheit bucht eine Schließzeit keinen Urlaub; diese Buchungen stammen von vorher.`),
+    removeClosureLeave: 'entfernen',
+    removeClosureLeaveHint: 'Entfernt nur diese Schließzeit-Buchungen aus dem Dienstplan.',
+    removeClosureLeaveHintMaternity: 'Entfernt nur diese Schließzeit-Buchungen; an ihrer Stelle steht dann der Mutterschutz bzw. das Beschäftigungsverbot.',
+    closureLeaveRemoved: (days: number) => (days === 1 ? '1 Schließtag-Buchung entfernt.' : `${days} Schließtag-Buchungen entfernt.`),
     openRequests: (count: number) => (count === 1
       ? 'Ein offener Urlaubsantrag überschneidet sich mit diesem Zeitraum – bitte entscheiden:'
       : `${count} offene Urlaubsanträge überschneiden sich mit diesem Zeitraum – bitte entscheiden:`),
@@ -3908,7 +3920,7 @@ export const de = {
     dutyLine: (date: string, label: string) => `${date}: ${label}`,
     // The line below the plan.
     planLine: (count: number) => `Längere Abwesenheit: ${count === 1 ? '1 Person' : `${count} Personen`}`,
-    planLineHint: 'Diese Personen stehen in dieser Zeit nicht im Dienstplan (an Tagen mit Einträgen stehen sie weiter da).',
+    planLineHint: 'Diese Personen stehen in dieser Zeit nicht im Dienstplan (nur ein eingetragener Dienst hält sie im Plan).',
     planAbsent: 'abwesend',
     planCellHint: 'Längere Abwesenheit (bei der Person eingetragen, kein Eintrag im Dienstplan)',
     planLeaveHint: 'Längere Abwesenheit: Urlaub an diesem Tag zählt nicht als genommen (§ 9 BUrlG, mit ärztlichem Nachweis).',

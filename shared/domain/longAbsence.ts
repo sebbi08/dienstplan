@@ -1,5 +1,6 @@
+import { isFullDayTimed, isWorkEntry, TRAINING } from './balance'
 import { addDays, dateRange } from './dates'
-import type { IsoDate } from './types'
+import type { DomainEntry, IsoDate } from './types'
 
 /**
  * „Längere Abwesenheit“: a person away for weeks or months is taken out of the roster for that time (only a line
@@ -124,10 +125,20 @@ export function spanCovers(span: { from: IsoDate; to: IsoDate | null }, date: Is
 }
 
 /**
+ * Real work planned in a cell – the only thing that keeps a person in the plan during a long absence (absentThroughout)
+ * and the duties the period names and „Dienste entfernen“ removes: a shift, a special shift (also as a help-out), a code
+ * with times that counts as work (Büro, VZ, Arzt) or a whole Büro/VZ day. Never a Fortbildung (from a Pflichttermin or
+ * by hand, whatever its credit mode), leave, a closure booking or another absence code, never a break.
+ */
+export function isRealDuty(entry: Pick<DomainEntry, 'kind' | 'codeKey' | 'creditMode' | 'start' | 'end'>): boolean {
+  return entry.kind !== 'break' && entry.codeKey !== TRAINING && (isWorkEntry(entry) || isFullDayTimed(entry))
+}
+
+/**
  * Whether the person leaves the shown plan: every day that matters (`days`: the person's contract working days of the
- * range) lies in one of the spans – when there is no such day, at least one span reaches into the range – and nothing
- * is planned for the person to work (`hasDuties`). A duty planned in the period keeps the person in the plan, so it is
- * never hidden.
+ * range) lies in one of the spans – when there is no such day, at least one span reaches into the range – and no real
+ * duty is planned for the person (`hasDuties`, isRealDuty). A duty planned in the period keeps the person in the plan,
+ * so it is never hidden; leave, closure bookings, Fortbildung and other codes in the period do not.
  */
 export function absentThroughout(
   spans: readonly AbsenceSpan<unknown>[], days: readonly IsoDate[], range: { from: IsoDate; to: IsoDate }, hasDuties: boolean,

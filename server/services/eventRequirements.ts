@@ -1,5 +1,7 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { eventLastDay, type EventVisibility } from '../../shared/domain/calendarEvents'
+import { dateRange } from '../../shared/domain/dates'
+import { spanCovers } from '../../shared/domain/longAbsence'
 import { retentionDueDates, type RetentionSettings } from '../../shared/domain/retention'
 import { employmentStart } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
@@ -12,6 +14,7 @@ import { ServiceError } from '../lib/errors'
 import { isMonthReleased } from './changeLog'
 import { removeTrainingOf, trainingRecord } from './eventTraining'
 import { listGroups } from './groups'
+import { absenceSpansOf } from './longAbsence'
 import { loadEmployees, type EmployeeRecord } from './queries'
 import { addRequirementRecord } from './requirements'
 import { getRetentionSettings } from './retentionSettings'
@@ -119,7 +122,7 @@ function pastRetention(employee: EmployeeRecord, settings: RetentionSettings, to
  * The people of „Teilnahme bestätigen“: the intended ones now, anyone an earlier confirmation recorded, and anyone the
  * appointment's Fortbildung went into the plan for (eventTraining.ts – who was meant on those days, even if the groups
  * have changed since) – without those past the retention (pastRetention; counted in `skipped`, their entries are left as
- * they are).
+ * they are) and without those in a long absence on every day of it (`absent`, nothing is added or removed for them).
  */
 function attendanceRoster(db: Db, facilityId: number, event: RequirementEvent & { requirementTypeId: number }, today: IsoDate) {
   const staff = loadEmployees(db, facilityId)
@@ -129,11 +132,20 @@ function attendanceRoster(db: Db, facilityId: number, event: RequirementEvent & 
   const training = trainingRecord(db, event.id)
   const settings = getRetentionSettings(db, facilityId)
   const meant = staff.filter(employee => intended.has(employee.id) || linkedIds.has(employee.id) || training.people.has(employee.id))
-  const people = meant.filter(employee => !pastRetention(employee, settings, today))
+  const listed = meant.filter(employee => !pastRetention(employee, settings, today))
   const recordDate = eventLastDay(event)
-  const hand = handEnteredOn(db, people.map(employee => employee.id), event.requirementTypeId, recordDate)
+  const hand = handEnteredOn(db, listed.map(employee => employee.id), event.requirementTypeId, recordDate)
+  // Meant for it but away on every day of it – a long absence of any kind (Langzeitkrank, Kur/Reha, Sonstiges, a booked
+  // Mutterschutz, a full Elternzeit; absenceSpansOf): not offered, named as „abwesend“ (no reason). Unless something
+  // already names them for it: an earlier confirmation, an entry by hand or the appointment's Fortbildung in the plan.
+  const spans = absenceSpansOf(db, listed)
+  const days = dateRange(event.date, recordDate)
+  const away = (employee: EmployeeRecord) => !linkedIds.has(employee.id) && !training.people.has(employee.id) && !hand.has(employee.id)
+    && days.every(date => (spans.get(employee.id) ?? []).some(span => spanCovers(span, date)))
+  const absent = listed.filter(away)
+  const people = listed.filter(employee => !away(employee))
   return {
-    people, linked, linkedIds, hand, recordDate, skipped: meant.length - people.length, trainingDates: training.dates,
+    people, absent, linked, linkedIds, hand, recordDate, skipped: meant.length - listed.length, trainingDates: training.dates,
     trainingRemoved: training.removed,
   }
 }
@@ -142,17 +154,19 @@ function attendanceRoster(db: Db, facilityId: number, event: RequirementEvent & 
 export function getEventAttendance(db: Db, facilityId: number, eventId: number, today: IsoDate): EventAttendanceDto {
   const event = requirementEvent(db, facilityId, eventId)
   const type = db.select({ name: requirementTypes.name }).from(requirementTypes).where(eq(requirementTypes.id, event.requirementTypeId)).get()!
-  const { people, linkedIds, hand, recordDate, skipped, trainingDates, trainingRemoved } = attendanceRoster(db, facilityId, event, today)
+  const { people, absent, linkedIds, hand, recordDate, skipped, trainingDates, trainingRemoved } = attendanceRoster(db, facilityId, event, today)
   const groupNames = new Map(listGroups(db, facilityId).map(group => [group.id, group.name]))
+  const groupOf = (employee: EmployeeRecord) => (employee.groupId === null ? null : groupNames.get(employee.groupId) ?? null)
   const confirmed = event.attendanceConfirmedAt !== null
   const listed = people.flatMap(employee => trainingDates.get(employee.id) ?? [])
   const months = [...new Set(listed.map(date => date.slice(0, 7)))].sort()
   return {
     eventId: event.id, title: event.title, date: event.date, endDate: event.endDate, typeName: type.name, recordDate,
     canConfirm: recordDate <= today, confirmedAt: event.attendanceConfirmedAt, retentionSkipped: skipped,
+    absent: absent.map(employee => ({ employeeId: employee.id, name: employee.name, groupName: groupOf(employee) })),
     people: people.map(employee => ({
       employeeId: employee.id, name: employee.name,
-      groupName: employee.groupId === null ? null : groupNames.get(employee.groupId) ?? null,
+      groupName: groupOf(employee),
       // Still with a Fortbildung from it in the plan: not marked as absent so far (that would have removed it). Its
       // Fortbildung removed in the plan by hand: the Leitung took the person out – unticked (said beside the name).
       attended: hand.has(employee.id)

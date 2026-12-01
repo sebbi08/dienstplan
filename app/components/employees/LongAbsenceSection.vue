@@ -9,10 +9,11 @@ import { periodText } from '~/utils/longAbsence'
 /**
  * „Längere Abwesenheit“ in the tab „Gesundheit“ (only with employees.sickness, never on the own page): Langzeitkrank,
  * Kur/Reha and Sonstiges entered here (reason, from, to or „bis auf Weiteres“), the Mutterschutz booked in the plan and
- * the full Elternzeit shown as taken over (changed where they are entered). At each entered period: what the plan still
- * holds in it – duties (removed only on „Dienste entfernen“, with plan.edit, never on a stamped day), leave entries and
- * open leave requests (no leave is used on sick days, § 9 BUrlG), stamped days – as long as it holds them. Health data:
- * loaded once the tab is opened; the server checks every request.
+ * the full Elternzeit shown as taken over (changed where they are entered). At each period, of every kind: what the plan
+ * still holds in it – duties (entered periods; removed only on „Dienste entfernen“, with plan.edit, never on a stamped
+ * day), the Urlaub a closure booked („bitte entfernen“, removed on „entfernen“ with plan.edit), leave entries and open
+ * leave requests („bitte prüfen“; no leave is used on sick days, § 9 BUrlG), stamped days – as long as it holds them.
+ * Health data: loaded once the tab is opened; the server checks every request.
  */
 const props = defineProps<{ employeeId: number; active: boolean }>()
 const t = de.longAbsence
@@ -40,10 +41,20 @@ function sourceOf(item: LongAbsenceDto): { text: string; link: string; to: { que
 
 const MAX_LINES = 8
 /** Duties that „Dienste entfernen“ would remove (not on stamped days). */
-const removable = (item: LongAbsenceDto) => (item.conflicts?.duties ?? []).filter(duty => !duty.stamped)
+const removable = (item: LongAbsenceDto) => item.conflicts.duties.filter(duty => !duty.stamped)
 const hasConflicts = (item: LongAbsenceDto) => {
   const conflicts = item.conflicts
-  return conflicts !== null && (conflicts.duties.length > 0 || conflicts.leave.length > 0 || conflicts.openRequests.length > 0 || conflicts.stampedDays > 0)
+  return conflicts.duties.length > 0 || conflicts.leave.length > 0 || conflicts.closureLeave.length > 0
+    || conflicts.openRequests.length > 0 || conflicts.stampedDays > 0
+}
+
+/** „bitte prüfen“ for leave in the period, by kind (whether it counts as taken there). */
+function leaveText(item: LongAbsenceDto): string {
+  const count = item.conflicts.leave.length
+  if (countsAsSick(item.reason)) return t.leaveSick(count)
+  if (item.reason === 'maternity') return t.leaveMaternity(count)
+  if (item.reason === 'parental_leave') return t.leaveParental(count)
+  return t.leaveOther(count)
 }
 
 // ---- the form (new or changed) ----
@@ -76,7 +87,20 @@ async function save() {
   formOpen.value = false
   // What the plan still holds stands at the period from now on; a short note points at it.
   const saved = result as LongAbsenceSaveDto | null
-  if (saved && (saved.duties.length || saved.leave.length || saved.openRequests.length)) toast.add({ title: t.conflictsToast, color: 'warning' })
+  if (saved && (saved.duties.length || saved.leave.length || saved.closureLeave.length || saved.openRequests.length)) {
+    toast.add({ title: t.conflictsToast, color: 'warning' })
+  }
+}
+
+/** „entfernen“ at „Schließtag als Urlaub gebucht“: only those closure bookings of the period (plan.edit). */
+async function removeClosureLeave(item: LongAbsenceDto) {
+  let result = { removed: 0 }
+  const ok = await run(async () => {
+    result = await $fetch<{ removed: number }>(`/api/employees/${props.employeeId}/long-absences/remove-closure-leave`, {
+      method: 'POST', body: { source: item.source, start: item.start },
+    })
+  })
+  if (ok) toast.add({ title: t.closureLeaveRemoved(result.removed), color: 'success' })
 }
 
 async function removeDuties(item: LongAbsenceDto) {
@@ -132,7 +156,7 @@ async function remove(item: LongAbsenceDto) {
             </div>
           </div>
           <!-- What the plan still holds in the period: shown as long as it holds it, nothing changes by itself. -->
-          <div v-if="item.conflicts && hasConflicts(item)" class="space-y-2 rounded-md bg-amber-50 p-3 text-amber-900 ring-1 ring-amber-200">
+          <div v-if="hasConflicts(item)" class="space-y-2 rounded-md bg-amber-50 p-3 text-amber-900 ring-1 ring-amber-200">
             <template v-if="item.conflicts.duties.length">
               <p class="font-medium">{{ t.duties(item.conflicts.duties.length) }}</p>
               <ul class="space-y-0.5">
@@ -147,8 +171,20 @@ async function remove(item: LongAbsenceDto) {
               </div>
               <p v-else-if="!data.canRemoveDuties" class="text-xs">{{ t.dutiesNoRight }}</p>
             </template>
+            <template v-if="item.conflicts.closureLeave.length">
+              <p class="font-medium">{{ t.closureLeave(item.conflicts.closureLeave.length) }}</p>
+              <ul class="space-y-0.5">
+                <li v-for="(entry, index) in item.conflicts.closureLeave.slice(0, MAX_LINES)" :key="index">{{ t.dutyLine(formatDate(entry.date), entry.label) }}</li>
+                <li v-if="item.conflicts.closureLeave.length > MAX_LINES">…</li>
+              </ul>
+              <div v-if="data.canRemoveDuties" class="flex flex-wrap items-center gap-2">
+                <UButton size="sm" color="warning" icon="i-lucide-calendar-x" :label="t.removeClosureLeave" :disabled="busy" @click="removeClosureLeave(item)" />
+                <span class="text-xs">{{ item.reason === 'maternity' ? t.removeClosureLeaveHintMaternity : t.removeClosureLeaveHint }}</span>
+              </div>
+              <p v-else class="text-xs">{{ t.dutiesNoRight }}</p>
+            </template>
             <template v-if="item.conflicts.leave.length">
-              <p class="font-medium">{{ countsAsSick(item.reason) ? t.leaveSick(item.conflicts.leave.length) : t.leaveOther(item.conflicts.leave.length) }}</p>
+              <p class="font-medium">{{ leaveText(item) }}</p>
               <ul class="space-y-0.5">
                 <li v-for="(entry, index) in item.conflicts.leave.slice(0, MAX_LINES)" :key="index">{{ t.dutyLine(formatDate(entry.date), entry.label) }}</li>
                 <li v-if="item.conflicts.leave.length > MAX_LINES">…</li>
