@@ -815,7 +815,7 @@ export const de = {
     createdLine: (name: string, at: string) => `Angelegt von ${name}, ${at}`,
     changedLine: (name: string, at: string) => `zuletzt geändert von ${name}, ${at}`,
     existingWorse: 'Die Warnung ist schlechter als beim Ausblenden und wird deshalb wieder angezeigt. Speichern blendet sie auch so aus.',
-    existingEnded: 'Die Regel ist abgelaufen. Mit einem neuen „Bis zum“ (oder leer) blendet sie wieder aus.',
+    existingEnded: 'Die Regel ist abgelaufen. Bitte ein neues „Bis zum“ wählen – oder das Feld leeren, dann blendet sie ohne Ende aus.',
     saveEdit: 'Speichern',
     savedEdit: 'Regel geändert.',
     removeRule: 'Regel löschen',
@@ -839,8 +839,12 @@ export const de = {
       record_on_absence: 'Gestempelt trotz ganztägiger Abwesenheit', coverage: 'Pflichtdienst', edge: 'Besetzung',
     },
     edge: { opening: 'zur Öffnung', closing: 'bis zur Schließung' },
-    /** How bad a Pflichtdienst or opening/closing warning may be: „solange nicht schlechter als 1 von 2“. */
-    threshold: (found: number, required: number) => `solange nicht schlechter als ${found} von ${required}`,
+    /**
+     * How bad a Pflichtdienst or opening/closing warning may be (exactly what the rule checks): „solange höchstens 1 fehlt
+     * und mindestens 1 da ist“; with nobody needed there only the missing part.
+     */
+    threshold: (found: number, missing: number) => `solange höchstens ${missing} ${missing === 1 ? 'fehlt' : 'fehlen'}${found > 0
+      ? ` und mindestens ${found} da ${found === 1 ? 'ist' : 'sind'}` : ''}`,
     facilityHours: 'Einrichtung',
     until: (date: string) => `bis ${date}`,
     noEnd: 'ohne Ende',
@@ -4255,7 +4259,8 @@ export const de = {
     invalid_warning_rule: 'Diese Warnung lässt sich so nicht ausblenden. Bitte lade die Seite neu.',
     warning_rule_not_found: 'Diese Regel gibt es nicht (mehr). Bitte lade die Seite neu.',
     warning_rule_exists: 'Für diese Warnung gibt es inzwischen schon eine Regel. Bitte lade die Seite neu – „Immer ausblenden…“ öffnet dann diese Regel.',
-    warning_rule_until_past: '„Bis zum“ darf nicht vor heute liegen. Bitte wähle ein anderes Datum oder lass das Feld leer.',
+    warning_rule_not_current: 'Diese Warnung gibt es im Dienstplan so nicht mehr. Bitte lade die Seite neu.',
+    warning_rule_until_past:'„Bis zum“ darf nicht vor heute liegen. Bitte wähle ein anderes Datum oder lass das Feld leer.',
     invalid_setup_item: 'Diesen Punkt von „Was noch fehlt“ gibt es nicht (mehr). Bitte lade die Seite neu.',
     pin_missing: 'Für diese Person ist keine PIN hinterlegt.',
     pin_format: 'Die PIN muss aus 6 Ziffern bestehen.',

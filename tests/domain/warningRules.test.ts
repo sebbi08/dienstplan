@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyWarningRules, isValidRuleScope, isValidThreshold, LEGAL_WARNING_KINDS, looserThreshold, notHideableReason, ruleHides,
+  applyWarningRules, isValidRuleScope, LEGAL_WARNING_KINDS, looserThreshold, notHideableReason, ruleHides,
   ruleMatches, ruleScopeFor, ruleToEdit, sameScope, thresholdOf, worseThanRule, type WarningRule,
 } from '../../shared/domain/warningRules'
 import type { Warning } from '../../shared/domain/warnings'
@@ -84,17 +84,6 @@ describe('the scope of a rule „Immer ausblenden…“', () => {
     expect(isValidRuleScope({ ...ruleScopeFor(edge(MONDAY))!, variant: 'noon' })).toBe(false)
     // The Personalschlüssel has no scope any more (legal).
     expect(isValidRuleScope({ ...ruleScopeFor(edge(MONDAY))!, kind: 'staffing', variant: 'f', groupId: 3 } as never)).toBe(false)
-  })
-
-  it('wants numbers exactly for a facility or group rule, at least one missing', () => {
-    expect(isValidThreshold('coverage', { found: 1, missing: 1 })).toBe(true)
-    expect(isValidThreshold('edge', { found: 0, missing: 2 })).toBe(true)
-    expect(isValidThreshold('coverage', { found: null, missing: null })).toBe(false)
-    expect(isValidThreshold('coverage', { found: 1, missing: 0 })).toBe(false)
-    expect(isValidThreshold('edge', { found: -1, missing: 1 })).toBe(false)
-    expect(isValidThreshold('edge', { found: 1.5, missing: 1 })).toBe(false)
-    expect(isValidThreshold('missing_entry', { found: null, missing: null })).toBe(true)
-    expect(isValidThreshold('missing_entry', { found: 0, missing: 1 })).toBe(false)
   })
 
   it('tells the same scope', () => {
@@ -225,8 +214,12 @@ describe('the texts of a rule', () => {
     expect(ruleText({ ...scope, found: null, missing: null, until: '2026-12-31' }, date)).toBe('Kein Eintrag – Anna, montags, bis 31.12.2026')
     expect(ruleText({ ...scope, found: null, missing: null, until: null }, date)).toBe('Kein Eintrag – Anna, montags')
     const early = { ...namedScopeFor(coverage(MONDAY, 7, 1, 2), false, names)!, ...thresholdOf(coverage(MONDAY, 7, 1, 2)) }
-    expect(ruleLine(early)).toBe('Pflichtdienst Mäuse – Frühdienst, montags, solange nicht schlechter als 1 von 2')
+    expect(ruleLine(early)).toBe('Pflichtdienst Mäuse – Frühdienst, montags, solange höchstens 1 fehlt und mindestens 1 da ist')
     expect(ruleText({ ...early, until: '2026-12-31' }, date))
-      .toBe('Pflichtdienst Mäuse – Frühdienst, montags, solange nicht schlechter als 1 von 2, bis 31.12.2026')
+      .toBe('Pflichtdienst Mäuse – Frühdienst, montags, solange höchstens 1 fehlt und mindestens 1 da ist, bis 31.12.2026')
+    // Exactly what the rule checks, also after loosening (2 of 3, then edited from 0 of 1: at least 0 there, at most 1 missing).
+    const loosened = { ...early, ...looserThreshold(thresholdOf(coverage(MONDAY, 7, 2, 3)), thresholdOf(coverage(MONDAY, 7, 0, 1))) }
+    expect(ruleLine(loosened)).toBe('Pflichtdienst Mäuse – Frühdienst, montags, solange höchstens 1 fehlt')
+    expect(ruleLine({ ...early, found: 2, missing: 3 })).toBe('Pflichtdienst Mäuse – Frühdienst, montags, solange höchstens 3 fehlen und mindestens 2 da sind')
   })
 })

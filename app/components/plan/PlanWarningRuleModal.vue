@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { todayIso, weekday } from '#shared/domain/dates'
-import { isPersonRuleKind, notHideableReason, ruleHides, ruleMatches, ruleToEdit, thresholdOf } from '#shared/domain/warningRules'
+import { isPersonRuleKind, notHideableReason, ruleHides, ruleMatches, ruleToEdit } from '#shared/domain/warningRules'
 import type { Warning } from '#shared/domain/warnings'
 import type { WarningRuleDto, WarningRuleInput } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -41,8 +41,9 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   const rule = existing.value
   onWeekday.value = rule && rule.weekday !== null ? 'weekday' : 'all'
-  // An ended rule starts without an end: the old one would be refused (not before today).
-  until.value = rule?.until && rule.until >= today ? rule.until : ''
+  // Always the stored end, also of an ended rule (saving it unchanged is refused – not before today): „ohne Ende“ only
+  // when the field is cleared on purpose.
+  until.value = rule?.until ?? ''
 })
 
 const personKind = computed(() => props.warning !== null && isPersonRuleKind(props.warning.type))
@@ -64,7 +65,8 @@ async function submit() {
   const rule = existing.value
   // A given rule the warning is not about (should not happen): a new rule rather than a wrong edit.
   const id = rule && ruleMatches(rule, props.warning) ? rule.id : null
-  const body: WarningRuleInput = { ...rest, ...thresholdOf(props.warning), until: until.value || null, id }
+  // The warning's day: the server takes the numbers from that warning as the plan has it now.
+  const body: WarningRuleInput = { ...rest, date: props.warning.date, until: until.value || null, id }
   const done = await run(() => $fetch('/api/plan/warning-rules', { method: 'POST', body }), id === null ? t.saved : t.savedEdit)
   if (!done) return
   open.value = false

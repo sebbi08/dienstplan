@@ -135,12 +135,6 @@ export function isValidRuleScope(scope: WarningRuleScope): boolean {
   }
 }
 
-/** Whether a kind's threshold is there exactly when it needs one: whole numbers, at least one missing. */
-export function isValidThreshold(kind: WarningRuleKind, threshold: WarningRuleThreshold): boolean {
-  if (isPersonRuleKind(kind)) return threshold.found === null && threshold.missing === null
-  return Number.isInteger(threshold.found) && threshold.found! >= 0 && Number.isInteger(threshold.missing) && threshold.missing! >= 1
-}
-
 /** Whether two scopes are the same rule (there is only ever one rule of a scope; a second „Immer ausblenden“ edits it). */
 export function sameScope(a: WarningRuleScope, b: WarningRuleScope): boolean {
   return a.kind === b.kind && a.employeeId === b.employeeId && a.weekday === b.weekday && a.groupId === b.groupId

@@ -3217,7 +3217,9 @@ wird es nicht gedruckt. Mitarbeiter sehen keine Warnungen. (Die frühere Liste r
   **Nur solange es nicht schlechter wird:** Bei Pflichtdienst und Besetzung zur Öffnung/Schließung merkt sich die Regel
   die Zahlen beim Ausblenden (z. B. „1 von 2“). Sind später weniger Kräfte da oder fehlen mehr (z. B. „0 von 2“, oder der
   Pflichtdienst verlangt jetzt 3), erscheint die Warnung wieder – mit dem Hinweis **„trotz Regel angezeigt – schlechter
-  als beim Ausblenden“**. In der Regel steht das als „…, solange nicht schlechter als 1 von 2“.
+  als beim Ausblenden“**. In der Regel steht genau, was sie prüft, z. B. „…, solange höchstens 1 fehlt und mindestens 1
+  da ist“. Die Zahlen nimmt der Server immer aus der Warnung, wie sie gerade im Plan steht (nicht aus der Anfrage); gibt
+  es die Warnung inzwischen nicht mehr, wird die Regel nicht gespeichert (Hinweis: Seite neu laden).
 
   Passende Warnungen verschwinden aus dem Dreieck und aus den Markierungen der Zellen. Im geöffneten Tag und unter dem
   Plan steht klein **„n Warnungen durch Regeln ausgeblendet“**; ein Klick zeigt sie grau, jeweils mit ihrer Regel und
@@ -3227,7 +3229,9 @@ wird es nicht gedruckt. Mitarbeiter sehen keine Warnungen. (Die frühere Liste r
   Warnung schlechter geworden ist), legt keine zweite Regel an und überschreibt nichts unbemerkt: Der Dialog öffnet
   **„Regel bearbeiten“** mit der bestehenden Regel, wer sie wann angelegt (und zuletzt geändert) hat. Ändern lassen sich
   „Bis zum“ und bei einer Person „alle Tage / nur dieser Wochentag“; Speichern übernimmt bei schlechteren Zahlen diese
-  (eine Regel blendet danach nie weniger aus als vorher). Dort gibt es auch **„Regel löschen“**. Legen zwei Personen
+  (eine Regel blendet danach nie weniger aus als vorher). „Bis zum“ steht dabei immer auf dem gespeicherten Datum, auch
+  bei einer abgelaufenen Regel – dann ein neues Datum wählen; ohne Ende wird sie nur, wenn man das Feld bewusst leert.
+  Dort gibt es auch **„Regel löschen“**. Legen zwei Personen
   gleichzeitig dieselbe Regel an, bekommt die zweite den Hinweis, die Seite neu zu laden.
 - **Gesetzliche Hinweise lassen sich nicht ausblenden:** Arbeitszeitgesetz (10 Stunden, 6 Stunden am Stück, 11 Stunden
   Ruhezeit, gesetzliche Pause, auch aus den Stempelzeiten), Mutterschutz (auch „Arbeitszeitgrenze überschritten“),

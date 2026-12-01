@@ -40,7 +40,7 @@ import type { JobKey, StoredPayGroup } from '../domain/tvoed'
 import type { CodeKey, CreditMode, DomainEntry, EntryKind, IsoDate, Minutes } from '../domain/types'
 import type { ApplicantKind, ApplicantStatus, InfoVisitStatus } from '../domain/visits'
 import type { CoverageRule, DayHoursContext, Warning } from '../domain/warnings'
-import type { WarningRule } from '../domain/warningRules'
+import type { WarningRule, WarningRuleScope } from '../domain/warningRules'
 
 export const COLOR_KEYS = ['neutral', 'gray', 'green', 'yellow', 'blue', 'red', 'violet', 'orange'] as const
 export type ColorKey = typeof COLOR_KEYS[number]
@@ -1403,10 +1403,11 @@ export interface WarningRuleDto extends WarningRule {
 }
 
 /**
- * „Immer ausblenden…“: the scope (one the warning offers, shared/domain/warningRules.ts ruleScopeFor), the warning's
- * numbers (thresholdOf) and the end. `id`: the rule this edits (the one the warning is about, ruleToEdit); null = a new one.
+ * „Immer ausblenden…“: the scope (one the warning offers, shared/domain/warningRules.ts ruleScopeFor), the warning's day
+ * (`date` – the server takes the numbers from that warning as the plan has it now) and the end. `id`: the rule this edits
+ * (the one the warning is about, ruleToEdit); null = a new one.
  */
-export type WarningRuleInput = WarningRule & { id: number | null }
+export type WarningRuleInput = WarningRuleScope & Pick<WarningRule, 'until'> & { id: number | null; date: IsoDate }
 
 export interface MonthPlanDto {
   year: number

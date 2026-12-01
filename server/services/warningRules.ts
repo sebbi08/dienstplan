@@ -1,13 +1,17 @@
 import { aliasedTable, and, asc, eq } from 'drizzle-orm'
 import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
+import type { IsoDate } from '../../shared/domain/types'
 import {
-  isPersonRuleKind, isRuleKind, isValidRuleScope, isValidThreshold, looserThreshold, notHideableReason, sameScope,
+  isPersonRuleKind, isRuleKind, isValidRuleScope, looserThreshold, notHideableReason, ruleMatches, sameScope, thresholdOf,
   type WarningRuleScope,
 } from '../../shared/domain/warningRules'
+import type { Warning } from '../../shared/domain/warnings'
 import type { SessionUser, WarningRuleDto, WarningRuleInput } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { coverageRules, employees, groups, warningRules } from '../db/schema'
 import { ServiceError } from '../lib/errors'
+// plan.ts loads the rules from here (listWarningRules); only functions go both ways, called long after loading.
+import { getMonthPlan } from './plan'
 import { actorName } from './warningAcks'
 
 const coverageGroups = aliasedTable(groups, 'coverage_groups')
@@ -59,9 +63,23 @@ type Row = typeof warningRules.$inferSelect
 const scopeOf = (row: Row): WarningRuleScope => ({ ...row, kind: row.kind as WarningRuleScope['kind'] })
 
 /**
- * „Immer ausblenden…“ of the facility (whoever may edit the plan, also at the tablet): the scope must be one a hideable
- * kind has, a Pflichtdienst or opening/closing rule with the warning's numbers; a legal hint (ArbZG, MuSchG, JArbSchG,
- * Personalschlüssel, § 45 SGB V) is refused with warning_rule_legal, an end before today with warning_rule_until_past.
+ * The warning „Immer ausblenden…“ was pressed at, as the plan has it now (the editor's view of the month of `date`): the
+ * one of that day the scope is about. 409 warning_rule_not_current when there is none any more (fixed meanwhile, or a
+ * made-up request): the rule's numbers always come from a real warning, never from the request.
+ */
+function currentWarning(db: Db, facilityId: number, user: SessionUser, date: IsoDate, scope: WarningRuleScope, now: Date): Warning {
+  const admin = getMonthPlan(db, user, facilityId, Number(date.slice(0, 4)), Number(date.slice(5, 7)), todayIso(now)).admin
+  const warning = admin?.warnings.find(candidate => candidate.date === date && ruleMatches(scope, candidate))
+  if (!warning) throw new ServiceError(409, 'warning_rule_not_current')
+  return warning
+}
+
+/**
+ * „Immer ausblenden…“ of the facility (whoever may edit the plan, also at the tablet) at the warning of `date`: the scope
+ * must be one a hideable kind has and that warning must be in the plan now (409 warning_rule_not_current); a Pflichtdienst
+ * or opening/closing rule takes that warning's numbers (thresholdOf – never numbers from the request). A legal hint
+ * (ArbZG, MuSchG, JArbSchG, Personalschlüssel, § 45 SGB V) is refused with warning_rule_legal, an end before today with
+ * warning_rule_until_past.
  *
  * Without `id` a new rule; one of the same scope is never overwritten (409 warning_rule_exists – the dialog edits it).
  * With `id` that rule is edited, as the dialog showed it: its end, a person's rule also all days ↔ only the weekday;
@@ -72,14 +90,15 @@ export function saveWarningRule(
   db: Db, facilityId: number, user: SessionUser, input: Omit<WarningRuleInput, 'kind'> & { kind: string }, now: Date = new Date(),
 ): { id: number } {
   if (notHideableReason(input.kind) === 'legal') throw new ServiceError(400, 'warning_rule_legal')
-  const { id, until, found, missing, kind, ...rest } = input
+  const { id, until, date, kind, ...rest } = input
   if (!isRuleKind(kind)) throw new ServiceError(400, 'invalid_warning_rule')
   const scope: WarningRuleScope = { ...rest, kind }
-  if (!isValidRuleScope(scope) || !isValidThreshold(kind, { found, missing }) || (until !== null && !isValidIsoDate(until))) {
+  if (!isValidRuleScope(scope) || !isValidIsoDate(date) || (until !== null && !isValidIsoDate(until))) {
     throw new ServiceError(400, 'invalid_warning_rule')
   }
   if (until !== null && until < todayIso(now)) throw new ServiceError(400, 'warning_rule_until_past')
   checkOwnership(db, facilityId, scope)
+  const { found, missing } = thresholdOf(currentWarning(db, facilityId, user, date, scope, now))
   const rows = db.select().from(warningRules).where(and(eq(warningRules.facilityId, facilityId), eq(warningRules.kind, kind))).all()
   const clash = (except: number | null) => rows.some(row => row.id !== except && sameScope(scopeOf(row), scope))
 

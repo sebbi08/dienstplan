@@ -24,10 +24,13 @@ export function ruleScopeText(scope: NamedScope): string {
   }
 }
 
-/** The scope with how bad the warning may be: „…, montags, solange nicht schlechter als 1 von 2“ (person rules: the scope). */
+/**
+ * The scope with how bad the warning may be, worded as the rule checks it: „…, montags, solange höchstens 1 fehlt und
+ * mindestens 1 da ist“ (person rules: the scope).
+ */
 export function ruleLine(rule: NamedScope & WarningRuleThreshold): string {
   if (rule.found === null || rule.missing === null) return ruleScopeText(rule)
-  return `${ruleScopeText(rule)}, ${t.threshold(rule.found, rule.found + rule.missing)}`
+  return `${ruleScopeText(rule)}, ${t.threshold(rule.found, rule.missing)}`
 }
 
 /** The rule's line with its end: „…, bis 31.12.2026“ (nothing more without an end). */

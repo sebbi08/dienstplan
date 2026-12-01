@@ -5,18 +5,24 @@ import { coverageRules, employees, entries, groups, users, warningRules } from '
 import { getMonthPlan } from '../../server/services/plan'
 import { releaseMonth } from '../../server/services/release'
 import { deleteWarningRule, listWarningRules, saveWarningRule } from '../../server/services/warningRules'
-import { applyWarningRules, ruleScopeFor, ruleToEdit, thresholdOf } from '../../shared/domain/warningRules'
+import { applyWarningRules, ruleScopeFor, ruleToEdit } from '../../shared/domain/warningRules'
 import type { Warning } from '../../shared/domain/warnings'
 import type { SessionUser, WarningRuleInput } from '../../shared/types/api'
 import { addEmployee, addFacility, addGroup, addUser, createTestDb, errorCode } from '../helpers/fixtures'
 
 const at = new Date('2026-10-23T08:00:00.000Z')
 const later = new Date('2026-11-02T08:00:00.000Z')
-const EMPTY = {
-  id: null, employeeId: null, weekday: null, groupId: null, coverageRuleId: null, variant: null, found: null, missing: null, until: null,
-}
-const person = (employeeId: number, extra: Partial<WarningRuleInput> = {}): WarningRuleInput => ({ ...EMPTY, kind: 'missing_entry', employeeId, ...extra })
-const NONE = { employeeName: null, groupName: null, coverageLabel: null, changedByName: null, changedAt: null }
+const september = new Date('2026-09-01T08:00:00.000Z')
+// Monday 05.10.2026 … Friday 09.10.2026: the day of the warning „Immer ausblenden…“ is pressed at, by the rule's weekday.
+const WEEK = ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09']
+const MONDAY = WEEK[0]!
+const SCOPE = { id: null, employeeId: null, weekday: null, groupId: null, coverageRuleId: null, variant: null, until: null }
+/** A person's rule, pressed at the person's „Kein Eintrag“ of the rule's weekday (Monday without one). */
+const person = (employeeId: number, extra: Partial<WarningRuleInput> = {}): WarningRuleInput =>
+  ({ ...SCOPE, kind: 'missing_entry', employeeId, date: WEEK[extra.weekday ?? 0]!, ...extra })
+/** A Pflichtdienst rule of the weekday, pressed at its warning of that day. */
+const coverage = (coverageRuleId: number, weekday = 0, extra: Partial<WarningRuleInput> = {}): WarningRuleInput =>
+  ({ ...SCOPE, kind: 'coverage', coverageRuleId, weekday, date: WEEK[weekday]!, ...extra })
 
 describe('rules „Immer ausblenden…“', () => {
   let db: Db
@@ -25,6 +31,13 @@ describe('rules „Immer ausblenden…“', () => {
   let anna: number
   let ben: number
   let krippe: number
+  /** A rule stored as it is (the list, the names and the cascades; saving needs a current warning). */
+  const insertRule = (values: Partial<typeof warningRules.$inferInsert> & { kind: string }) =>
+    db.insert(warningRules).values({ facilityId: 1, createdAt: at.toISOString(), createdBy: leitung.id, createdByName: 'Anna', ...values })
+      .returning().get().id
+  const addCoverage = (values: { label?: string; start?: number; minCount?: number; groupId?: number; weekdays?: number } = {}) =>
+    db.insert(coverageRules).values({ facilityId: 1, label: 'Frühdienst', start: 420, ...values }).returning().get().id
+
   beforeEach(() => {
     db = createTestDb()
     anna = addEmployee(db, 'Anna')
@@ -37,21 +50,39 @@ describe('rules „Immer ausblenden…“', () => {
   it('stores a rule per facility with who made it when, with the names it shows', () => {
     const { id } = saveWarningRule(db, 1, leitung, person(ben, { weekday: 0, until: '2026-12-31' }), at)
     expect(listWarningRules(db, 1)).toEqual([{
-      ...EMPTY, ...NONE, id, kind: 'missing_entry', employeeId: ben, weekday: 0, until: '2026-12-31', employeeName: 'Ben',
-      createdByName: 'Anna', createdAt: at.toISOString(),
+      id, kind: 'missing_entry', employeeId: ben, weekday: 0, groupId: null, coverageRuleId: null, variant: null, found: null, missing: null,
+      until: '2026-12-31', employeeName: 'Ben', groupName: null, coverageLabel: null, createdByName: 'Anna', createdAt: at.toISOString(),
+      changedByName: null, changedAt: null,
     }])
     expect(listWarningRules(db, krippe)).toEqual([])
   })
 
-  it('names the group and the Pflichtdienst, and keeps the warning\'s numbers of a facility or group rule', () => {
+  it('names the group and the Pflichtdienst; a Pflichtdienst rule takes the numbers of the day\'s warning', () => {
     const bears = addGroup(db, 1, 'Bären')
-    const ruleId = db.insert(coverageRules).values({ facilityId: 1, label: 'Frühdienst', start: 420, groupId: bears }).returning().get().id
-    saveWarningRule(db, 1, leitung, { ...EMPTY, kind: 'coverage', coverageRuleId: ruleId, weekday: 0, found: 1, missing: 1 }, at)
-    saveWarningRule(db, 1, leitung, { ...EMPTY, kind: 'edge', variant: 'opening', groupId: bears, weekday: 1, found: 0, missing: 2 }, at)
-    saveWarningRule(db, 1, leitung, { ...EMPTY, kind: 'edge', variant: 'closing', weekday: 4, found: 1, missing: 1 }, at)
+    const ruleId = addCoverage({ groupId: bears, minCount: 2 })
+    saveWarningRule(db, 1, leitung, coverage(ruleId), at)
+    insertRule({ kind: 'edge', variant: 'opening', groupId: bears, weekday: 1, found: 0, missing: 2 })
+    insertRule({ kind: 'edge', variant: 'closing', weekday: 4, found: 1, missing: 1 })
     expect(listWarningRules(db, 1).map(rule => [rule.kind, rule.groupName, rule.coverageLabel, rule.found, rule.missing])).toEqual([
-      ['coverage', 'Bären', 'Frühdienst', 1, 1], ['edge', 'Bären', null, 0, 2], ['edge', null, null, 1, 1],
+      ['coverage', 'Bären', 'Frühdienst', 0, 2], ['edge', 'Bären', null, 0, 2], ['edge', null, null, 1, 1],
     ])
+  })
+
+  it('takes the numbers from the warning as the plan has it, never from the request; none there any more → 409', () => {
+    const ruleId = addCoverage({ minCount: 2 })
+    db.insert(entries).values({ employeeId: anna, date: MONDAY, kind: 'special', start: 420, end: 900, updatedAt: at.toISOString() }).run()
+    // Numbers sent along (a made-up request) are not part of the input; the service reads Monday's 1 of 2.
+    const crafted = { ...coverage(ruleId), found: 0, missing: 1000 } as WarningRuleInput
+    saveWarningRule(db, 1, leitung, crafted, at)
+    expect(listWarningRules(db, 1)).toMatchObject([{ found: 1, missing: 1 }])
+    // No such warning on that day: a Saturday, a fully staffed day, a weekday the rule is not about.
+    const another = addCoverage({ label: 'Spätdienst', start: 900 })
+    expect(errorCode(() => saveWarningRule(db, 1, leitung, { ...coverage(another), date: '2026-10-10' }, at))).toBe('warning_rule_not_current')
+    db.insert(entries).values({ employeeId: ben, date: WEEK[1]!, kind: 'special', start: 900, end: 1000, updatedAt: at.toISOString() }).run()
+    expect(errorCode(() => saveWarningRule(db, 1, leitung, coverage(another, 1), at))).toBe('warning_rule_not_current')
+    expect(errorCode(() => saveWarningRule(db, 1, leitung, { ...coverage(another, 2), date: WEEK[3]! }, at))).toBe('warning_rule_not_current')
+    expect(errorCode(() => saveWarningRule(db, 1, leitung, person(ben, { weekday: 0, date: WEEK[1]! }), at))).toBe('warning_rule_not_current')
+    expect(listWarningRules(db, 1)).toHaveLength(1)
   })
 
   it('never overwrites a rule of the same scope unseen: a new one is refused, the old stays as it was', () => {
@@ -71,26 +102,27 @@ describe('rules „Immer ausblenden…“', () => {
     expect(listWarningRules(db, 1)).toMatchObject([{
       id, weekday: null, until: null, createdByName: 'Anna', createdAt: at.toISOString(), changedByName: 'leitung2', changedAt: later.toISOString(),
     }])
-    // Not another person, not another facility's rule, not a rule of another kind.
+    // Not another person, not another facility's rule, not a rule of another kind, not a rule that is gone.
     expect(errorCode(() => saveWarningRule(db, 1, other, person(anna, { id }), later))).toBe('invalid_warning_rule')
     expect(errorCode(() => saveWarningRule(db, krippe, other, person(ben, { id }), later))).toBe('invalid_warning_rule')
-    const krippeAnna = addEmployee(db, 'Klara', { facilityId: krippe })
-    expect(errorCode(() => saveWarningRule(db, krippe, other, person(krippeAnna, { id }), later))).toBe('warning_rule_not_found')
-    expect(errorCode(() => saveWarningRule(db, 1, other, person(ben, { id, kind: 'target_gap' } as Partial<WarningRuleInput>), later)))
-      .toBe('invalid_warning_rule')
+    const coverageRule = saveWarningRule(db, 1, leitung, coverage(addCoverage()), at).id
+    expect(errorCode(() => saveWarningRule(db, 1, other, person(ben, { id: coverageRule }), later))).toBe('invalid_warning_rule')
+    expect(errorCode(() => saveWarningRule(db, 1, other, person(ben, { id: 9999 }), later))).toBe('warning_rule_not_found')
     // Editing into a scope another rule has: refused, not merged.
-    saveWarningRule(db, 1, leitung, person(ben, { weekday: 1 }), at)
-    const tuesdays = listWarningRules(db, 1).find(rule => rule.weekday === 1)!.id
-    expect(errorCode(() => saveWarningRule(db, 1, other, person(ben, { id: tuesdays, weekday: null }), later))).toBe('warning_rule_exists')
+    const tuesdays = saveWarningRule(db, 1, leitung, person(ben, { weekday: 1 }), at).id
+    expect(errorCode(() => saveWarningRule(db, 1, other, person(ben, { id: tuesdays, weekday: null, date: WEEK[1]! }), later)))
+      .toBe('warning_rule_exists')
   })
 
   it('loosens the numbers on an edit from a worse warning, never tightens them', () => {
-    const ruleId = db.insert(coverageRules).values({ facilityId: 1, label: 'Frühdienst', start: 420, minCount: 2 }).returning().get().id
-    const scope = { ...EMPTY, kind: 'coverage' as const, coverageRuleId: ruleId, weekday: 0 }
-    const { id } = saveWarningRule(db, 1, leitung, { ...scope, found: 1, missing: 1 }, at)
-    saveWarningRule(db, 1, leitung, { ...scope, id, found: 0, missing: 2 }, at)
+    const ruleId = addCoverage({ minCount: 2, weekdays: 1 })
+    db.insert(entries).values({ employeeId: anna, date: MONDAY, kind: 'special', start: 420, end: 900, updatedAt: at.toISOString() }).run()
+    const { id } = saveWarningRule(db, 1, leitung, coverage(ruleId), at)
+    expect(listWarningRules(db, 1)).toMatchObject([{ id, found: 1, missing: 1 }])
+    // From Monday 12.10. (nobody: 0 of 2), then from 05.10. again.
+    saveWarningRule(db, 1, leitung, { ...coverage(ruleId), id, date: '2026-10-12' }, at)
     expect(listWarningRules(db, 1)).toMatchObject([{ id, found: 0, missing: 2 }])
-    saveWarningRule(db, 1, leitung, { ...scope, id, found: 1, missing: 1 }, at)
+    saveWarningRule(db, 1, leitung, { ...coverage(ruleId), id }, at)
     expect(listWarningRules(db, 1)).toMatchObject([{ id, found: 0, missing: 2 }])
   })
 
@@ -102,31 +134,28 @@ describe('rules „Immer ausblenden…“', () => {
       expect(errorCode(() => saveWarningRule(db, 1, leitung, person(ben, { kind } as Partial<WarningRuleInput>), at)), kind).toBe('warning_rule_legal')
     }
     const bears = addGroup(db, 1, 'Bären')
-    expect(errorCode(() => saveWarningRule(db, 1, leitung, { ...EMPTY, kind: 'staffing', groupId: bears, weekday: 0, found: 1, missing: 1 } as never, at)))
+    expect(errorCode(() => saveWarningRule(db, 1, leitung, { ...SCOPE, kind: 'staffing', groupId: bears, weekday: 0, date: MONDAY } as never, at)))
       .toBe('warning_rule_legal')
     expect(listWarningRules(db, 1)).toEqual([])
   })
 
-  it('refuses other kinds, a scope or numbers its kind does not have, an end before today, and what belongs to another facility', () => {
+  it('refuses other kinds, a scope its kind does not have, a bad day, an end before today, and what belongs to another facility', () => {
     const invalid = (input: Partial<WarningRuleInput>, facilityId = 1) =>
       errorCode(() => saveWarningRule(db, facilityId, leitung, { ...person(ben), ...input } as WarningRuleInput, at))
     expect(invalid({ kind: 'long_absence_duty' } as Partial<WarningRuleInput>)).toBe('invalid_warning_rule')
     expect(invalid({ kind: 'training_conflict' } as Partial<WarningRuleInput>)).toBe('invalid_warning_rule')
     expect(invalid({ kind: 'made_up' } as Partial<WarningRuleInput>)).toBe('invalid_warning_rule')
     expect(invalid({ employeeId: null })).toBe('invalid_warning_rule')
-    expect(invalid({ found: 0, missing: 1 })).toBe('invalid_warning_rule')
-    const ruleId = db.insert(coverageRules).values({ facilityId: 1, label: 'Frühdienst', start: 420 }).returning().get().id
-    expect(invalid({ kind: 'coverage', employeeId: null, coverageRuleId: ruleId, weekday: 0 })).toBe('invalid_warning_rule')
-    expect(invalid({ kind: 'coverage', employeeId: null, coverageRuleId: ruleId, weekday: 0, found: 1, missing: 0 })).toBe('invalid_warning_rule')
     expect(invalid({ until: '2026-02-30' })).toBe('invalid_warning_rule')
+    expect(invalid({ date: '2026-02-30' })).toBe('invalid_warning_rule')
     // The day before today (23.10.) is refused; today is the earliest end.
     expect(invalid({ until: '2026-10-22' })).toBe('warning_rule_until_past')
     // Ben works in facility 1, not in the Krippe; the Krippe's group and Pflichtdienst are not facility 1's.
     expect(invalid({}, krippe)).toBe('invalid_warning_rule')
     const krippeGroup = addGroup(db, krippe, 'Füchse')
-    expect(invalid({ kind: 'edge', employeeId: null, groupId: krippeGroup, variant: 'opening', weekday: 0, found: 0, missing: 1 })).toBe('invalid_warning_rule')
+    expect(invalid({ kind: 'edge', employeeId: null, groupId: krippeGroup, variant: 'opening', weekday: 0 })).toBe('invalid_warning_rule')
     const krippeRule = db.select().from(coverageRules).where(eq(coverageRules.facilityId, krippe)).get()!.id
-    expect(invalid({ kind: 'coverage', employeeId: null, coverageRuleId: krippeRule, weekday: 0, found: 0, missing: 1 })).toBe('invalid_warning_rule')
+    expect(invalid({ kind: 'coverage', employeeId: null, coverageRuleId: krippeRule, weekday: 0 })).toBe('invalid_warning_rule')
     expect(listWarningRules(db, 1)).toEqual([])
     expect(saveWarningRule(db, 1, leitung, person(ben, { until: '2026-10-23' }), at).id).toBeGreaterThan(0)
   })
@@ -141,11 +170,11 @@ describe('rules „Immer ausblenden…“', () => {
 
   it('goes with the person, the group and the Pflichtdienst it names; the creator\'s account only loses the link', () => {
     const bears = addGroup(db, 1, 'Bären')
-    const ruleId = db.insert(coverageRules).values({ facilityId: 1, label: 'Spätdienst', start: 900 }).returning().get().id
+    const ruleId = addCoverage({ label: 'Spätdienst', start: 900 })
     const other = addUser(db, 'leitung2', 'admin')
     saveWarningRule(db, 1, leitung, person(ben), at)
-    saveWarningRule(db, 1, leitung, { ...EMPTY, kind: 'edge', groupId: bears, variant: 'closing', weekday: 0, found: 0, missing: 1 }, at)
-    saveWarningRule(db, 1, other, { ...EMPTY, kind: 'coverage', coverageRuleId: ruleId, weekday: 2, found: 0, missing: 1 }, at)
+    insertRule({ kind: 'edge', groupId: bears, variant: 'closing', weekday: 0, found: 0, missing: 1 })
+    saveWarningRule(db, 1, other, coverage(ruleId, 2), at)
     saveWarningRule(db, 1, leitung, person(anna), at)
     db.delete(employees).where(eq(employees.id, ben)).run()
     db.delete(groups).where(eq(groups.id, bears)).run()
@@ -158,7 +187,7 @@ describe('rules „Immer ausblenden…“', () => {
   })
 
   it('gives the plan of Leitung and Träger every rule of the facility, also those that ended; staff never', () => {
-    saveWarningRule(db, 1, leitung, person(ben, { until: '2026-09-30' }), new Date('2026-09-01T08:00:00.000Z'))
+    saveWarningRule(db, 1, leitung, person(ben, { until: '2026-09-30', date: '2026-09-07' }), september)
     saveWarningRule(db, 1, leitung, person(ben, { weekday: 0, until: '2026-10-31' }), at)
     saveWarningRule(db, 1, leitung, person(anna), at)
     const plan = getMonthPlan(db, leitung, 1, 2026, 10, '2026-10-23')
@@ -172,7 +201,7 @@ describe('rules „Immer ausblenden…“', () => {
   it('hides the matching warnings of the plan: a person\'s Mondays, and an ended rule hides nothing', () => {
     // Ben has no entries in October: „Kein Eintrag“ on every working day; the rule hides the Mondays.
     saveWarningRule(db, 1, leitung, person(ben, { weekday: 0 }), at)
-    saveWarningRule(db, 1, leitung, person(anna, { until: '2026-10-01' }), new Date('2026-09-01T08:00:00.000Z'))
+    saveWarningRule(db, 1, leitung, person(anna, { until: '2026-10-01', date: '2026-10-01' }), september)
     const admin = getMonthPlan(db, leitung, 1, 2026, 10, '2026-10-23').admin!
     const { shown, hidden } = applyWarningRules(admin.warnings, admin.warningRules)
     const dates = (list: Warning[], employeeId: number) => list
@@ -186,7 +215,7 @@ describe('rules „Immer ausblenden…“', () => {
 
   it('shows a Pflichtdienst warning of the plan again when it gets worse: 1 of 2 hidden, 0 of 2 shown „trotz Regel“', () => {
     // „Frühdienst ab 7:00, 2 benötigt“ on Mondays; Anna is on it on 05.10. and 19.10., nobody on 12.10.
-    const ruleId = db.insert(coverageRules).values({ facilityId: 1, label: 'Frühdienst', start: 420, minCount: 2, weekdays: 1 }).returning().get().id
+    const ruleId = addCoverage({ minCount: 2, weekdays: 1 })
     for (const date of ['2026-10-05', '2026-10-19']) {
       db.insert(entries).values({ employeeId: anna, date, kind: 'special', start: 420, end: 900, updatedAt: at.toISOString() }).run()
     }
@@ -195,8 +224,9 @@ describe('rules „Immer ausblenden…“', () => {
     const oneOfTwo = coverageOf(first.warnings).find(warning => warning.date === '2026-10-05')!
     expect(oneOfTwo).toMatchObject({ found: 1, required: 2 })
     // „Immer ausblenden…“ at it, as the dialog sends it.
-    saveWarningRule(db, 1, leitung, { ...ruleScopeFor(oneOfTwo)!, ...thresholdOf(oneOfTwo), until: null, id: null }, at)
+    saveWarningRule(db, 1, leitung, { ...ruleScopeFor(oneOfTwo)!, date: oneOfTwo.date, until: null, id: null }, at)
     const admin = getMonthPlan(db, leitung, 1, 2026, 10, '2026-10-23').admin!
+    expect(admin.warningRules).toMatchObject([{ found: 1, missing: 1 }])
     const { shown, hidden, worse } = applyWarningRules(admin.warnings, admin.warningRules)
     expect(coverageOf(hidden.map(({ warning }) => warning)).map(warning => warning.date)).toEqual(['2026-10-05', '2026-10-19'])
     expect(coverageOf(shown).map(warning => [warning.date, (warning as { found: number }).found])).toEqual([['2026-10-12', 0], ['2026-10-26', 0]])
@@ -204,7 +234,7 @@ describe('rules „Immer ausblenden…“', () => {
     // „Immer ausblenden…“ again at the worse one edits that rule (accepting 0 of 2); then all are hidden.
     const zero = coverageOf(shown)[0]!
     const rule = ruleToEdit(admin.warningRules, zero)!
-    saveWarningRule(db, 1, traeger, { ...ruleScopeFor(zero)!, ...thresholdOf(zero), until: null, id: rule.id }, later)
+    saveWarningRule(db, 1, traeger, { ...ruleScopeFor(zero)!, date: zero.date, until: null, id: rule.id }, later)
     const after = getMonthPlan(db, leitung, 1, 2026, 10, '2026-10-23').admin!
     expect(after.warningRules).toMatchObject([{ id: rule.id, found: 0, missing: 2, createdByName: 'Anna', changedByName: 'traeger' }])
     expect(coverageOf(applyWarningRules(after.warnings, after.warningRules).shown)).toEqual([])

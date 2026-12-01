@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { coverageRules } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
@@ -73,7 +74,8 @@ async function refusal(run: () => Promise<unknown>): Promise<[number, string | u
   }
 }
 
-const EMPTY = { id: null, employeeId: null, weekday: null, groupId: null, coverageRuleId: null, variant: null, found: null, missing: null, until: null }
+// Friday 04.12.2026: the day of the warning (Anna has no entry then).
+const EMPTY = { id: null, employeeId: null, weekday: null, groupId: null, coverageRuleId: null, variant: null, date: '2026-12-04', until: null }
 
 describe('„Immer ausblenden…“ routes', () => {
   let leitung: SessionUser
@@ -135,5 +137,20 @@ describe('„Immer ausblenden…“ routes', () => {
     expect((await refusal(() => call('list', tablet, { token })))?.[0]).toBe(403)
     expect(await call('remove', tablet, { token, params: { id } })).toEqual({ ok: true })
     expect(listWarningRules(db, 1)).toEqual([])
+  })
+
+  it('take the numbers from the day\'s warning, not from a hand-made request, and refuse a warning that is not there', async () => {
+    // „Frühdienst ab 7:00, 2 benötigt“: nobody on it on Monday 07.12. (0 of 2).
+    const ruleId = db.insert(coverageRules).values({ facilityId: 1, label: 'Frühdienst', start: 420, minCount: 2 }).returning().get().id
+    const body = { ...EMPTY, kind: 'coverage', coverageRuleId: ruleId, weekday: 0, date: '2026-12-07', found: 0, missing: 1000 }
+    const { id } = await call('create', leitung, { body }) as { id: number }
+    expect(listWarningRules(db, 1)).toMatchObject([{ id, found: 0, missing: 2 }])
+    // Saturday 05.12.: the Pflichtdienst has no warning then (and the weekday is not the rule's either).
+    expect(await refusal(() => call('create', leitung, { body: { ...body, weekday: 5, date: '2026-12-05' } })))
+      .toEqual([409, 'warning_rule_not_current'])
+    // A made-up day for a person without such a warning.
+    expect(await refusal(() => call('create', leitung, { body: { ...EMPTY, kind: 'open_record', employeeId: anna } })))
+      .toEqual([409, 'warning_rule_not_current'])
+    expect(listWarningRules(db, 1)).toHaveLength(1)
   })
 })
