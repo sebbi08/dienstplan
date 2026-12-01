@@ -115,6 +115,8 @@ const CHILD_VIEW_ROUTES = [
   'children/open.get.ts', 'children/staff.get.ts', 'children/school-cutoff.get.ts', 'children/[id].get.ts', 'child-documents/[id]/file.get.ts', 'child-documents/overview.get.ts',
   // The Excel-like overview: the tablet lock for staff like the records (spec Übersicht §3).
   'children/overview.get.ts',
+  // „Kinderakte drucken“: whoever reads the record, in the office only (the service refuses the tablet).
+  'children/[id]/print.get.ts',
   'attendance/day.get.ts', 'attendance/history.get.ts', 'attendance/month.get.ts',
   'group-book/week.get.ts', 'group-book/history.get.ts',
   'children/reminders.get.ts',
@@ -569,6 +571,18 @@ describe('API route permissions', () => {
       expect(code, route).not.toMatch(/require(User|Permission|Terminal)\(/)
       expect(code, route).toContain('(useDb(), viewer,')
     }
+  })
+
+  it('prints a child record („Kinderakte drucken“) through the child guard and the service that refuses the tablet', () => {
+    const route = 'children/[id]/print.get.ts'
+    const code = source(route)
+    expect(code).toContain("requireChildPermission(event, 'children.view')")
+    expect(code).not.toMatch(/require(User|Permission|Terminal)\(/)
+    expect(code).toContain('childPrintSheet(useDb(), viewer,')
+    const service = readFileSync(join(process.cwd(), 'server', 'services', 'childPrint.ts'), 'utf8')
+    expect(service).toContain("if (viewer.onTablet) throw new ServiceError(403, 'forbidden')")
+    // The record's own reading (facility, group rights, tablet switches, archive) decides what may be printed.
+    expect(service).toContain('getChild(db, viewer, id, today, now)')
   })
 
   it('opens the staff talks to managers of the active facility, and only the own released forms to the employee', () => {

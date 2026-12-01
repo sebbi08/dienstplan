@@ -1917,6 +1917,31 @@ export const de = {
       deleteWaitlist: 'Vormerkung löschen', confirmDeleteWaitlist: 'Vormerkung mit allen Angaben endgültig löschen?',
     },
   },
+  // „Kinderakte drucken“: the dialog in the record (office only) and the printout (docs/BETRIEB.md „Kinderakte drucken“).
+  childPrint: {
+    button: 'Drucken', dialogTitle: 'Kinderakte drucken',
+    dialogHint: 'Was soll auf den Ausdruck? Ein Kontaktverbot steht immer ganz oben. Vertrauliche Dokumente, Elterngespräche, '
+      + 'Notizen und Beobachtungsbögen kommen nie darauf.',
+    sections: {
+      master: 'Stammdaten', contacts: 'Bezugspersonen und Abholberechtigte', health: 'Gesundheit', consents: 'Einwilligungen',
+      notes: 'Wichtige Hinweise', school: 'Schule',
+    },
+    open: 'Druckansicht öffnen', noneChosen: 'Bitte mindestens einen Abschnitt auswählen.',
+    title: 'Kinderakte', fileName: (name: string) => `Kinderakte-${name}`,
+    contactBan: (name: string) => `Kontaktverbot: ${name}`,
+    careTimes: (start: string, end: string, days: number) => `${start}–${end} Uhr, ${days} ${days === 1 ? 'Tag' : 'Tage'} pro Woche`,
+    callPosition: (position: number) => `Notfall Nr. ${position}`,
+    phones: { home: 'privat', mobile: 'mobil', work: 'Arbeit' },
+    noContacts: 'Keine Bezugspersonen erfasst.', noQuestions: 'Keine Fragen.',
+    answers: { yes: 'ja', no: 'nein', none: 'keine Angabe' },
+    hiddenQuestion: 'wird nicht mehr gefragt',
+    consentsAsOf: (date: string) => `Stand der Antworten: ${date}`,
+    noNotes: 'Keine Hinweise erfasst.',
+    schoolStart: 'Einschulung (voraussichtlich)', schoolStartManual: 'von Hand eingetragen', schoolStartAutomatic: 'errechnet aus dem Stichtag',
+    futureSchool: 'Künftige Schule', noFutureSchool: 'keine ausgewählt', primarySchool: 'Grundschule (Notiz)',
+    schoolDistrict: 'Schulbezirk', districtByList: 'Schulbezirk laut Straßenliste',
+    footer: (date: string, name: string) => `Vertraulich – nicht aushängen · Gedruckt am ${date} von ${name}`,
+  },
   childDocuments: {
     upload: 'Dokument hochladen', file: 'Datei (PDF, JPG oder PNG, höchstens 30 MB)', type: 'Art', title: 'Bezeichnung', date: 'Datum',
     visibility: 'Sichtbarkeit', all: 'alle Mitarbeitenden', confidential: 'vertraulich', uploadedBy: (by: string, at: string) => `hochgeladen von ${by} am ${at}`,

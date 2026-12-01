@@ -1,0 +1,173 @@
+import { eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { Db } from '../../server/db/client'
+import { children } from '../../server/db/schema'
+import type { ChildActor } from '../../server/lib/childViewer'
+import { createCareType } from '../../server/services/careTypes'
+import { addContact } from '../../server/services/childContacts'
+import { childPrintSheet } from '../../server/services/childPrint'
+import { updateChildConsents, updateChildHealth } from '../../server/services/children'
+import { createContact, listContacts } from '../../server/services/contacts'
+import { CHILD_PRINT_SECTIONS, childPrintSearch, parseChildPrintSections } from '../../shared/domain/childPrint'
+import type { ChildContactInput, ContactInput } from '../../shared/types/api'
+import { answers, questionId } from '../helpers/consents'
+import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, errorCode } from '../helpers/fixtures'
+
+const TODAY = '2026-12-01'
+const NOW = new Date('2026-12-01T09:30:00.000Z')
+const ALL = [...CHILD_PRINT_SECTIONS]
+
+const person = (overrides: Partial<ChildContactInput> = {}): ChildContactInput => ({
+  name: 'Anna Meier', relation: 'Mutter', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', isGuardian: true,
+  mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '', ...overrides,
+})
+const school = (overrides: Partial<ContactInput> = {}): ContactInput => ({
+  organisation: 'Grundschule Süd', person: '', role: '', phone: '07141 1', mobile: '', email: 'gs@example.org', street: 'Schulweg 1',
+  postalCode: '71634', city: 'Ludwigsburg', website: '', note: '', visibility: 'all', ...overrides,
+})
+
+describe('parseChildPrintSections / childPrintSearch', () => {
+  it('reads the chosen sections in the sheet\'s order, all when left out, null for anything unknown', () => {
+    expect(parseChildPrintSections(undefined)).toEqual(ALL)
+    expect(parseChildPrintSections('')).toEqual(ALL)
+    expect(parseChildPrintSections('school,master')).toEqual(['master', 'school'])
+    expect(parseChildPrintSections('contacts,contacts')).toEqual(['contacts'])
+    expect(parseChildPrintSections('documents')).toBeNull()
+    expect(parseChildPrintSections('master,')).toBeNull()
+    expect(parseChildPrintSections('master;health')).toBeNull()
+  })
+
+  it('writes the plain address for all sections, else the chosen ones in order', () => {
+    expect(childPrintSearch(ALL)).toBe('')
+    expect(childPrintSearch(['school', 'master'])).toBe('?sections=master,school')
+  })
+})
+
+describe('childPrintSheet („Kinderakte drucken“)', () => {
+  let db: Db
+  let leitung: ChildActor
+  let traeger: ChildActor
+  let childId: number
+
+  beforeEach(() => {
+    db = createTestDb()
+    traeger = asChildViewer(addUser(db, 'traeger', 'provider'))
+    leitung = asChildViewer(addUser(db, 'leitung', 'admin'))
+    childId = addChild(db, 1, { firstName: 'Mia', lastName: 'Sonne', birthDate: '2021-05-10', allergies: '' })
+  })
+
+  it('assembles the chosen sections from the record, with footer data', () => {
+    const group = addGroup(db, 1, 'Bären')
+    const care = createCareType(db, 1, { name: 'Ganztags', start: 450, end: 990 })
+    const educator = addEmployee(db, 'Erika Muster')
+    db.update(children).set({
+      groupId: group, careTypeId: care.id, keyEducatorId: educator, address: 'Lindenweg 3', note: 'Braucht Mittagsschlaf.',
+      schoolDistrict: 'Nord', primarySchool: 'GS Nord (Notiz)',
+    }).where(eq(children.id, childId)).run()
+    updateChildHealth(db, leitung, 1, childId, { measlesProof: true, measlesProofDate: '2025-02-01', infectionBriefingDate: null, allergies: 'Erdnüsse' }, TODAY, NOW)
+    updateChildConsents(db, leitung, 1, childId, answers(db, 1, { photosDisplay: true, mayApplySunscreen: false }), TODAY, NOW)
+
+    const sheet = childPrintSheet(db, leitung, childId, ALL, TODAY, NOW)
+    expect(sheet).toMatchObject({
+      firstName: 'Mia', lastName: 'Sonne', status: 'active', sections: ALL, contactBans: [],
+      printedAt: NOW.toISOString(), printedBy: 'leitung',
+      master: {
+        birthDate: '2021-05-10', address: 'Lindenweg 3', groupName: 'Bären', admissionStatus: 'contract', entryDate: '2025-09-01',
+        careType: { name: 'Ganztags', start: 450, end: 990, daysPerWeek: 5 }, keyEducatorName: 'Erika Muster',
+      },
+      health: { measlesProof: true, measlesProofDate: '2025-02-01', infectionBriefingDate: null, allergies: 'Erdnüsse' },
+      notes: 'Braucht Mittagsschlaf.',
+      school: { primarySchool: 'GS Nord (Notiz)', schoolDistrict: 'Nord', schoolStartManual: false, futureSchool: null, districtMatch: null },
+    })
+    expect(sheet.facilityName).not.toBe('')
+    expect(sheet.school!.schoolStart).toMatch(/^\d{4}-09-01$/)
+    // Every question the record shows, with its answer (none = keine Angabe), and the section's stamp.
+    const photos = sheet.consents!.questions.find(question => question.answer === true)
+    expect(photos?.text).toBeTruthy()
+    expect(sheet.consents!.questions.filter(question => question.answer === false)).toHaveLength(1)
+    expect(sheet.consents!.questions.some(question => question.answer === null)).toBe(true)
+    expect(sheet.consents!.updatedAt).toBe(NOW.toISOString())
+    expect(questionId(db, 1, 'photosDisplay')).toBeGreaterThan(0)
+  })
+
+  it('sends only the chosen sections (the others null), the contact bans always', () => {
+    addContact(db, leitung, 1, childId, person({ name: 'Bernd Fremd', relation: 'Vater', isGuardian: false, mayPickUp: false, contactBan: true, contactBanNote: 'Gerichtsbeschluss', phoneMobile: '0160 999' }), TODAY, NOW)
+    const sheet = childPrintSheet(db, leitung, childId, ['health'], TODAY, NOW)
+    expect(sheet.sections).toEqual(['health'])
+    expect(sheet.contactBans).toEqual([{ name: 'Bernd Fremd', note: 'Gerichtsbeschluss' }])
+    expect(sheet.master).toBeNull()
+    expect(sheet.contacts).toBeNull()
+    expect(sheet.consents).toBeNull()
+    expect(sheet.notes).toBeNull()
+    expect(sheet.school).toBeNull()
+    expect(sheet.health).not.toBeNull()
+    // The banned person's numbers are nowhere on the sheet.
+    expect(JSON.stringify(sheet)).not.toContain('0160 999')
+  })
+
+  it('lists the contacts in call order, numbered like the box „Wichtig“, and never a person with a contact ban', () => {
+    addContact(db, leitung, 1, childId, person({ name: 'Oma Gerda', relation: 'Oma', isGuardian: false, emergencyRank: 1, phoneHome: '07141 2' }), TODAY, NOW)
+    addContact(db, leitung, 1, childId, person({ name: 'Nachbar Paul', relation: 'Nachbar', isGuardian: false, mayPickUp: true }), TODAY, NOW)
+    addContact(db, leitung, 1, childId, person({ name: 'Vater Tom', relation: 'Vater', emergencyRank: 2, phoneWork: '0711 3' }), TODAY, NOW)
+    addContact(db, leitung, 1, childId, person({ name: 'Mutter Anna', emergencyRank: 1 }), TODAY, NOW)
+    addContact(db, leitung, 1, childId, person({ name: 'Verboten', isGuardian: false, mayPickUp: false, contactBan: true, contactBanNote: 'kein Kontakt', phoneHome: '0999' }), TODAY, NOW)
+    const sheet = childPrintSheet(db, leitung, childId, ['contacts'], TODAY, NOW)
+    expect(sheet.contacts!.map(contact => [contact.name, contact.callPosition])).toEqual([
+      ['Mutter Anna', 1], ['Vater Tom', 2], ['Oma Gerda', 3], ['Nachbar Paul', null],
+    ])
+    expect(sheet.contacts![1]).toMatchObject({ relation: 'Vater', isGuardian: true, mayPickUp: true, phoneWork: '0711 3' })
+    expect(sheet.contactBans).toEqual([{ name: 'Verboten', note: 'kein Kontakt' }])
+    expect(JSON.stringify(sheet)).not.toContain('0999')
+  })
+
+  it('never carries documents, parent meetings, observation forms or the dated notes', () => {
+    const sheet = childPrintSheet(db, leitung, childId, ALL, TODAY, NOW) as unknown as Record<string, unknown>
+    for (const key of ['documents', 'meetings', 'developmentDoc', 'forms', 'stamps']) expect(sheet, key).not.toHaveProperty(key)
+    expect(Object.keys(sheet).sort()).toEqual([
+      'consents', 'contactBans', 'contacts', 'facilityName', 'firstName', 'health', 'lastName', 'master', 'notes', 'printedAt',
+      'printedBy', 'school', 'sections', 'status',
+    ])
+  })
+
+  it('prints the future school\'s address and numbers only to whoever sees that contact under „Kontakte“', () => {
+    const schools = listContacts(db, leitung).categories.find(category => category.name === 'Schulen')!.id
+    const open = createContact(db, leitung, school({ categoryId: schools }), NOW)
+    const forProvider = createContact(db, traeger, school({ organisation: 'Privatschule', scope: 'all', categoryName: 'Schulen', visibility: 'provider' }), NOW)
+
+    db.update(children).set({ futureSchoolContactId: open }).where(eq(children.id, childId)).run()
+    expect(childPrintSheet(db, leitung, childId, ['school'], TODAY, NOW).school!.futureSchool).toEqual({
+      name: 'Grundschule Süd, Ludwigsburg', outOfScope: false,
+      details: { street: 'Schulweg 1', postalCode: '71634', city: 'Ludwigsburg', phone: '07141 1', mobile: '', email: 'gs@example.org' },
+    })
+
+    db.update(children).set({ futureSchoolContactId: forProvider }).where(eq(children.id, childId)).run()
+    // The Leitung reads the name as in the record, never the details of a contact for the Träger alone.
+    expect(childPrintSheet(db, leitung, childId, ['school'], TODAY, NOW).school!.futureSchool).toMatchObject({ details: null })
+    expect(JSON.stringify(childPrintSheet(db, leitung, childId, ALL, TODAY, NOW))).not.toContain('Schulweg 1')
+    expect(childPrintSheet(db, traeger, childId, ['school'], TODAY, NOW).school!.futureSchool!.details).toMatchObject({ street: 'Schulweg 1' })
+  })
+
+  it('reads the record as the record page does: other facility and hidden children 404, the tablet 403', () => {
+    const other = addFacility(db, 'Krippe')
+    const foreign = addChild(db, other)
+    expect(errorCode(() => childPrintSheet(db, leitung, foreign, ALL, TODAY, NOW))).toBe('child_not_found')
+    expect(errorCode(() => childPrintSheet(db, leitung, 9999, ALL, TODAY, NOW))).toBe('child_not_found')
+    // At the tablet nothing is printed, also for a Leitung who unlocked it.
+    expect(errorCode(() => childPrintSheet(db, { ...leitung, onTablet: true }, childId, ALL, TODAY, NOW))).toBe('forbidden')
+    // An archived record only for children.manage, as in the record.
+    db.update(children).set({ leftOn: '2026-07-31' }).where(eq(children.id, childId)).run()
+    const lead = asChildViewer(addUser(db, 'gruppe', 'group_lead', addEmployee(db, 'Gina')), 1)
+    expect(errorCode(() => childPrintSheet(db, lead, childId, ALL, TODAY, NOW))).toBe('child_not_found')
+    expect(childPrintSheet(db, leitung, childId, ['master'], TODAY, NOW).status).toBe('archived')
+  })
+
+  it('keeps a group-scoped viewer to the groups they see', () => {
+    const bears = addGroup(db, 1, 'Bären')
+    const foxes = addGroup(db, 1, 'Füchse')
+    db.update(children).set({ groupId: foxes }).where(eq(children.id, childId)).run()
+    const lead = { ...asChildViewer(addUser(db, 'gruppe', 'group_lead', addEmployee(db, 'Gina', { groupId: bears })), 1), groups: { own: bears, readable: [] } }
+    expect(errorCode(() => childPrintSheet(db, lead, childId, ALL, TODAY, NOW))).not.toBeNull()
+    db.update(children).set({ groupId: bears }).where(eq(children.id, childId)).run()
+    expect(childPrintSheet(db, lead, childId, ['master'], TODAY, NOW).master!.groupName).toBe('Bären')
+  })
+})

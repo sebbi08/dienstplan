@@ -4,13 +4,15 @@ import { chromium, type Browser } from 'playwright-core'
  * Print views that may be turned into a PDF: every page under /print (the plan, the child printouts under
  * /print/children incl. the observation forms /print/children/forms/<id>, the employee's own forms under
  * /print/my-forms, the team meetings /print/team-meetings/<id>) and under /admin/print (calendar, cash book, early closures, sick days, time, staff talk forms, emergency contacts).
+ * „Kinderakte drucken“ (/print/children/record/<id>) may name its sections ("sections=master,contacts,…" in the sheet's
+ * order, see shared/domain/childPrint.ts); without them it prints all.
  * Who may see a page is still checked when it renders with the requester's cookies. The plan may name one group, the
  * year calendar also "none" (the people without a group); the list of accidents its filter (children or employees), the
  * § 34 IfSG list "open". The plan and the year calendar may add „Interne Termine mitdrucken“ ("internal=1", alone or
  * after the group; the server honours it only for whoever sees all appointments).
  */
 export const PDF_PATH =
-  /^\/(?:admin\/)?print\/[\w\-/]+(?:\?(?:group=(?:\d+|none)(?:&internal=1)?|internal=1|filter=(?:child|employee|open)))?$/
+  /^\/(?:admin\/)?print\/[\w\-/]+(?:\?(?:group=(?:\d+|none)(?:&internal=1)?|internal=1|filter=(?:child|employee|open)))?$|^\/print\/children\/record\/\d+\?sections=(?:master|contacts|health|consents|notes|school)(?:,(?:master|contacts|health|consents|notes|school)){0,5}$/
 
 /** The app as the headless browser reaches it from inside the server (no detour over the public domain). */
 function internalOrigin(): string {

@@ -4,6 +4,7 @@ import { EVENT_VISIBILITIES } from '../shared/domain/calendarEvents'
 import {
   CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, OVERVIEW_FIELD_KEYS, SHEET_COLUMNS_MAX, SHEET_NAME_MAX,
 } from '../shared/domain/childConsents'
+import { parseChildPrintSections } from '../shared/domain/childPrint'
 import { CHILD_SORTS } from '../shared/domain/childSort'
 import { CLOSURE_ONLY_CONTRACTS } from '../shared/domain/closureOnlyLeave'
 import { CONTACT_LIMITS } from '../shared/domain/contacts'
@@ -390,6 +391,15 @@ export const leaveEntrySchema = z.object({
 /** „Entfernen“ of a listed leave period. */
 export const leaveEntryRemovalQuery = z.object({ from: isoDate, to: isoDate, kind: leaveEntryKind })
 export const pdfQuery = z.object({ path: z.string().max(200), name: z.string().regex(/^[\w.-]{1,80}$/) })
+/** „Kinderakte drucken“: `?sections=master,contacts,…` (shared/domain/childPrint.ts); left out = every section. */
+export const childPrintQuery = z.object({ sections: z.string().max(200).optional() }).transform((query, context) => {
+  const sections = parseChildPrintSections(query.sections)
+  if (sections === null) {
+    context.addIssue({ code: 'custom', message: 'invalid_sections', path: ['sections'] })
+    return z.NEVER
+  }
+  return { sections }
+})
 /** The state code is checked only by the service, so every unknown value answers 400 state_invalid. */
 export const facilityCreateSchema = z.object({ name: z.string().max(80), state: z.string().optional() })
 export const facilityUpdateSchema = facilityCreateSchema.extend({ assumptionDay: z.boolean().optional() })

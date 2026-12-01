@@ -398,6 +398,31 @@ Beobachtungsbogen bleibt also offen.
   und ganz am Ende die Bezugspersonen mit **Kontaktverbot** – rot und mit „– Kontaktverbot“ hinter dem Namen. Im
   Kasten „Wichtig“ und in der Anruf-Reihenfolge stehen sie nie.
 
+### Kinderakte drucken
+
+- Oben in der Kinderakte, rechts neben dem Namen, steht **„Drucken“** – nur im Büro, nie am Tablet (das Tablet druckt
+  keine Kinderdaten). Es öffnet ein Fenster mit Häkchen für die Abschnitte, anfangs alle angehakt:
+  **Stammdaten** (Geburtsdatum mit Alter, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen, Bezugserzieher,
+  Adresse), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, „sorgeberechtigt“, „darf abholen“, Hinweis;
+  die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
+  **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz),
+  **Einwilligungen** (jede Frage der Akte mit „ja“, „nein“ oder „keine Angabe“, nach Bereichen; darunter, wann die
+  Antworten zuletzt geändert wurden – ein eigenes Datum je Antwort speichert die Akte nicht), **Wichtige Hinweise**
+  (die „Bemerkung“ der Stammdaten) und **Schule** (Einschulung – von Hand eingetragen oder errechnet –, künftige Schule,
+  Grundschule-Notiz, Schulbezirk und der Bezirk laut Straßenliste).
+- **„Druckansicht öffnen“** öffnet den Ausdruck in einem neuen Fenster: A4 hochformat, kompakt, ein Abschnitt wird nicht
+  über zwei Seiten geteilt. Dort **„Jetzt drucken“** oder **„PDF herunterladen“** wie bei den anderen Ausdrucken.
+- Ein **Kontaktverbot** steht immer ganz oben in Rot – auch wenn „Bezugspersonen“ nicht angehakt ist –, mit Name und
+  Hinweis, aber **ohne Telefonnummern**. Personen mit Kontaktverbot stehen nicht in der Liste der Bezugspersonen.
+- Unten auf jeder Seite steht **„Vertraulich – nicht aushängen“** mit Datum, Uhrzeit und wer gedruckt hat.
+- Nie auf dem Ausdruck: Dokumente (auch keine vertraulichen), Elterngespräche, Notizen, Entwicklung, Beobachtungsbögen
+  und Unfälle – die werden wie bisher einzeln gedruckt. Kinderarzt und Medikamente gibt es in der Akte nicht als eigene
+  Felder; was dazu unter „Allergien und Unverträglichkeiten“ oder in der „Bemerkung“ steht, kommt mit.
+- Drucken darf, wer die Akte mit dem eigenen Konto im Büro sieht (Träger, Leitung, Gruppenleitung in ihren Gruppen –
+  so wie die Akte selbst, abgemeldete Kinder also nur Leitung und Träger). Mitarbeiter-Konten und Personen mit „Nur
+  Kinderzahlen“ nie. Von der künftigen Schule stehen Adresse und Telefon nur dabei, wenn die Person diesen Kontakt unter
+  *Kontakte* sieht (einen Kontakt „Nur Träger“ also nur der Träger); sonst nur der Name wie in der Akte.
+
 ### Elterngespräche
 
 - In der Kinderakte steht der Abschnitt **„Elterngespräche“**: alle Gespräche, das neueste oben, je Eintrag Datum,

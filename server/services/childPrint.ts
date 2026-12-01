@@ -1,0 +1,112 @@
+import { eq } from 'drizzle-orm'
+import { callOrder } from '../../shared/domain/callOrder'
+import type { ChildPrintSection } from '../../shared/domain/childPrint'
+import type { IsoDate } from '../../shared/domain/types'
+import type { ChildPrintDto, ChildPrintSchoolDto, ChildRecordDto } from '../../shared/types/api'
+import type { Db } from '../db/client'
+import { careTypes, facilities, groups } from '../db/schema'
+import type { ChildViewer } from '../lib/childViewer'
+import { ServiceError } from '../lib/errors'
+import { getChild } from './children'
+import { visibleContact } from './contacts'
+import { homeGroupOf } from './documentTargets'
+
+/**
+ * „Kinderakte drucken“ (docs/BETRIEB.md): one child's important data for the printout, only the chosen `sections`.
+ * The record is read exactly as the record page reads it (`getChild`: the facility, the group rights, the tablet
+ * switches, the archive only for children.manage – 404 child_not_found otherwise), and only in the office: the tablet
+ * prints no child data (403 forbidden). Never on the sheet: documents, parent meetings, observation forms and the dated
+ * notes; of a person with a contact ban only the name and the note (always, whatever is chosen), never their numbers.
+ * The „künftige Schule“ comes with the name the record shows; its address and numbers only when the viewer sees that
+ * contact under „Kontakte“ (so never a contact for the Träger alone to the Leitung).
+ */
+export function childPrintSheet(
+  db: Db, viewer: ChildViewer, id: number, sections: readonly ChildPrintSection[], today: IsoDate, now: Date = new Date(),
+): ChildPrintDto {
+  if (viewer.onTablet) throw new ServiceError(403, 'forbidden')
+  const record = getChild(db, viewer, id, today, now)
+  const chosen = (section: ChildPrintSection) => sections.includes(section)
+  const facilityName = db.select({ name: facilities.name }).from(facilities).where(eq(facilities.id, viewer.facilityId)).get()?.name ?? ''
+  return {
+    facilityName,
+    firstName: record.master.firstName,
+    lastName: record.master.lastName,
+    status: record.status,
+    sections: [...sections],
+    contactBans: record.contacts.filter(contact => contact.contactBan).map(contact => ({ name: contact.name, note: contact.contactBanNote })),
+    printedAt: now.toISOString(),
+    printedBy: viewer.name,
+    master: chosen('master') ? masterOf(db, record) : null,
+    contacts: chosen('contacts') ? contactsOf(record) : null,
+    health: chosen('health') ? { ...record.health } : null,
+    consents: chosen('consents')
+      ? {
+          questions: record.consentQuestions.map(question => ({
+            text: question.text, area: question.area, hidden: question.hidden, answer: record.consents[question.id] ?? null,
+          })),
+          updatedAt: record.stamps.consents.updatedAt,
+        }
+      : null,
+    notes: chosen('notes') ? record.master.note : null,
+    school: chosen('school') ? schoolOf(db, viewer, record) : null,
+  }
+}
+
+function masterOf(db: Db, record: ChildRecordDto): ChildPrintDto['master'] {
+  const { master } = record
+  const groupName = master.groupId === null ? null
+    : db.select({ name: groups.name }).from(groups).where(eq(groups.id, master.groupId)).get()?.name ?? null
+  const careType = master.careTypeId === null ? undefined
+    : db.select({ name: careTypes.name, start: careTypes.start, end: careTypes.end, daysPerWeek: careTypes.daysPerWeek })
+      .from(careTypes).where(eq(careTypes.id, master.careTypeId)).get()
+  return {
+    birthDate: master.birthDate,
+    address: master.address,
+    groupName,
+    admissionStatus: master.admissionStatus,
+    entryDate: master.entryDate,
+    plannedEntryDate: master.plannedEntryDate,
+    careType: careType ?? null,
+    keyEducatorName: record.keyEducatorName,
+  }
+}
+
+/** Everyone without a contact ban: first the emergency call order (numbered as in the box „Wichtig“), then the others. */
+function contactsOf(record: ChildRecordDto): ChildPrintDto['contacts'] {
+  const emergency = callOrder(record.contacts, { withUnnumbered: false })
+  return callOrder(record.contacts, { withUnnumbered: true }).map((contact) => {
+    const position = emergency.indexOf(contact)
+    return {
+      name: contact.name, relation: contact.relation, isGuardian: contact.isGuardian, mayPickUp: contact.mayPickUp,
+      callPosition: position === -1 ? null : position + 1,
+      phoneHome: contact.phoneHome, phoneMobile: contact.phoneMobile, phoneWork: contact.phoneWork, note: contact.note,
+    }
+  })
+}
+
+function schoolOf(db: Db, viewer: ChildViewer, record: ChildRecordDto): ChildPrintSchoolDto {
+  const { master } = record
+  const schoolId = master.futureSchoolContactId ?? null
+  let futureSchool: ChildPrintSchoolDto['futureSchool'] = null
+  if (schoolId !== null && record.futureSchoolName !== null) {
+    const seen = visibleContact(db, { role: viewer.role, permissions: viewer.permissions, facilityId: viewer.facilityId, homeGroupId: homeGroupOf(db, viewer.employeeId) }, schoolId)
+    futureSchool = {
+      name: record.futureSchoolName,
+      outOfScope: record.futureSchoolOutOfScope,
+      details: seen
+        ? { street: seen.street, postalCode: seen.postalCode, city: seen.city, phone: seen.phone, mobile: seen.mobile, email: seen.email }
+        : null,
+    }
+  }
+  const match = record.districtMatch
+  return {
+    schoolStart: master.schoolStartDate ?? record.computedSchoolStart,
+    schoolStartManual: master.schoolStartDate !== null,
+    futureSchool,
+    primarySchool: master.primarySchool,
+    schoolDistrict: master.schoolDistrict,
+    districtMatch: match === null ? null
+      : match.status === 'match' ? { status: 'match', code: match.code, name: match.name }
+        : match.status === 'ambiguous' ? { status: 'ambiguous', codes: match.codes } : { status: 'none' },
+  }
+}

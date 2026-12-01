@@ -32,6 +32,11 @@ describe('PDF_PATH (print views that may be rendered as PDF)', () => {
     '/print/children/school-children',
     // The school children by school district.
     '/print/children/school-districts',
+    // „Kinderakte drucken“: all sections, or the chosen ones.
+    '/print/children/record/12',
+    '/print/children/record/12?sections=master',
+    '/print/children/record/12?sections=master,contacts,health,consents,notes,school',
+    '/print/children/record/12?sections=contacts,school',
   ])('accepts %s', (path) => {
     expect(PDF_PATH.test(path)).toBe(true)
   })
@@ -58,6 +63,16 @@ describe('PDF_PATH (print views that may be rendered as PDF)', () => {
     '/print/../x',
     '/print/2026/10/../../admin',
     '/plan/2026/10',
+    // „Kinderakte drucken“: only known section names, comma separated, nothing else and on no other page.
+    '/print/children/record/12?sections=',
+    '/print/children/record/12?sections=master,',
+    '/print/children/record/12?sections=documents',
+    '/print/children/record/12?sections=master;contacts',
+    '/print/children/record/12?sections=master&group=3',
+    '/print/children/record/12?sections=master,contacts,health,consents,notes,school,master',
+    '/print/children/record/x?sections=master',
+    '/print/children/forms/12?sections=master',
+    '/print/children/record/12?sections=master\n',
     '/api/print/2026/10',
     'print/2026/10',
   ])('rejects %j', (path) => {

@@ -289,6 +289,15 @@ export function listContacts(db: Db, viewer: ContactViewer): ContactsDto {
 }
 
 /**
+ * The contact as the viewer finds it under „Kontakte“ (contacts.view, its „Wer sieht ihn?“ and its category's, its
+ * „Gilt für“), else null – e.g. the address and numbers of a child's „künftige Schule“ on the record's printout.
+ */
+export function visibleContact(db: Db, viewer: ContactViewer, id: number): ContactRow | null {
+  if (!can(viewer.permissions, 'contacts.view')) return null
+  return visibleContacts(db, viewer, facilityContactCategories(db, viewer.facilityId)).find(({ row }) => row.id === id)?.row ?? null
+}
+
+/**
  * How many contacts the viewer sees (Mitarbeiter accounts get the menu entry only when there are any): for the staff
  * those for the staff whose groups allow them.
  */

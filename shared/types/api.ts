@@ -2,6 +2,7 @@ import type { BemMeasureStatus, BemStatus, BemStepKind } from '../domain/bem'
 import type { EventVisibility } from '../domain/calendarEvents'
 import type { CashKind, CashSheetRow, YearMonth } from '../domain/cash'
 import type { OverviewColumnRef } from '../domain/childConsents'
+import type { ChildPrintSection } from '../domain/childPrint'
 import type { AdmissionStatus, ChildStatus } from '../domain/children'
 import type { ClosureOnlyContract, ClosureOnlyLeave } from '../domain/closureOnlyLeave'
 import type { DocumentScope } from '../domain/documentTargets'
@@ -716,6 +717,87 @@ export interface ChildRecordDto {
   canAddNotes: boolean
   /** The educator a new note starts with: the acting person's employee when among the facility's staff, else null. */
   noteEducatorId: number | null
+}
+
+/**
+ * „Kinderakte drucken“ (GET /api/children/:id/print): one child's important data for the printout, only the chosen
+ * sections (the others null). Never on it: documents, parent meetings, observation forms, the dated notes – and of a
+ * person with a contact ban only the warning, never their numbers.
+ */
+export interface ChildPrintDto {
+  facilityName: string
+  firstName: string
+  lastName: string
+  status: ChildStatus
+  /** The chosen sections in the sheet's order. */
+  sections: ChildPrintSection[]
+  /** Always, whatever is chosen: whoever has a contact ban, with the note – shown in red at the top of the sheet. */
+  contactBans: { name: string; note: string }[]
+  /** For the footer: when (ISO time) and by whom (the employee's name, else the username). */
+  printedAt: string
+  printedBy: string
+  master: ChildPrintMasterDto | null
+  /** The contacts without a contact ban in call order (see `callOrder`), the others without a number after them. */
+  contacts: ChildPrintContactDto[] | null
+  health: ChildHealthInput | null
+  consents: ChildPrintConsentsDto | null
+  /** „Wichtige Hinweise“: the record's „Bemerkung“ ('' = none). */
+  notes: string | null
+  school: ChildPrintSchoolDto | null
+}
+
+export interface ChildPrintMasterDto {
+  birthDate: IsoDate
+  address: string
+  /** null = ohne Gruppe. */
+  groupName: string | null
+  admissionStatus: AdmissionStatus
+  entryDate: IsoDate | null
+  plannedEntryDate: IsoDate | null
+  /** The care type with its booking window and days per week; null = none chosen. */
+  careType: { name: string; start: Minutes; end: Minutes; daysPerWeek: number } | null
+  keyEducatorName: string | null
+}
+
+export interface ChildPrintContactDto {
+  name: string
+  relation: string
+  isGuardian: boolean
+  mayPickUp: boolean
+  /** Place in the emergency call order (1 = call first, as in the box „Wichtig“); null = not called in an emergency. */
+  callPosition: number | null
+  phoneHome: string
+  phoneMobile: string
+  phoneWork: string
+  note: string
+}
+
+export interface ChildPrintConsentsDto {
+  /** The record's questions (hidden ones only with an answer), in their order; `answer` null = keine Angabe. */
+  questions: { text: string; area: string; hidden: boolean; answer: boolean | null }[]
+  /** When the answers were last changed (the section's stamp; the answers have no date of their own). */
+  updatedAt: string | null
+}
+
+export interface ChildPrintSchoolDto {
+  /** The school start that counts: the one set by hand, else the one the facility's cutoff yields. */
+  schoolStart: IsoDate
+  schoolStartManual: boolean
+  /**
+   * The „künftige Schule“ (a contact of the address book): its name as the record shows it; `details` (address,
+   * phone, e-mail) only when the viewer sees the contact under „Kontakte“, else null.
+   */
+  futureSchool: {
+    name: string
+    outOfScope: boolean
+    details: { street: string; postalCode: string; city: string; phone: string; mobile: string; email: string } | null
+  } | null
+  /** „Grundschule (Notiz)“, the old free text ('' = none). */
+  primarySchool: string
+  /** The record's „Schulbezirk“ ('' = none). */
+  schoolDistrict: string
+  /** The district by the facility's street list: one (code and name), several (codes) or none found; null = no list or no address. */
+  districtMatch: { status: 'match'; code: string; name: string } | { status: 'ambiguous'; codes: string[] } | { status: 'none' } | null
 }
 
 /** A document in a child's record; the file itself is fetched separately. */

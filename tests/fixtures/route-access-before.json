@@ -131,6 +131,7 @@
   "children/[id]/master.put.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor"],
   "children/[id]/meetings.post.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor"],
   "children/[id]/notes.post.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],
+  "children/[id]/print.get.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],
   "children/[id]/unleave.post.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "children/age-limit-warnings.get.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "children/archive.get.ts": ["provider","admin","tablet:provider","tablet:admin"],
