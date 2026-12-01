@@ -46,7 +46,8 @@ const removable = (item: LongAbsenceDto) => item.conflicts.duties.filter(duty =>
 const hasConflicts = (item: LongAbsenceDto) => {
   const conflicts = item.conflicts
   return conflicts.duties.length > 0 || conflicts.leave.length > 0 || conflicts.closureLeave.length > 0
-    || conflicts.training.length > 0 || conflicts.openRequests.length > 0 || conflicts.stampedDays > 0
+    || conflicts.training.length > 0 || conflicts.otherEntries.length > 0 || conflicts.openRequests.length > 0
+    || conflicts.stampedDays > 0
 }
 
 /** „bitte prüfen“ for leave in the period, by kind (whether it counts as taken there). */
@@ -213,6 +214,13 @@ async function remove(item: LongAbsenceDto) {
               <ul class="space-y-0.5">
                 <li v-for="(entry, index) in item.conflicts.leave.slice(0, MAX_LINES)" :key="index">{{ t.dutyLine(formatDate(entry.date), entry.label) }}</li>
                 <li v-if="item.conflicts.leave.length > MAX_LINES">…</li>
+              </ul>
+            </template>
+            <template v-if="item.conflicts.otherEntries.length">
+              <p class="font-medium">{{ t.otherEntries(item.conflicts.otherEntries.length) }}</p>
+              <ul class="space-y-0.5">
+                <li v-for="(entry, index) in item.conflicts.otherEntries.slice(0, MAX_LINES)" :key="index">{{ t.dutyLine(formatDate(entry.date), entry.label) }}</li>
+                <li v-if="item.conflicts.otherEntries.length > MAX_LINES">…</li>
               </ul>
             </template>
             <template v-if="item.conflicts.openRequests.length">

@@ -181,9 +181,9 @@ function stampedDaysIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate 
  * bookings) with the breaks of their days, the leave entries (Urlaub, Sonderurlaub, Überstundenfrei – also a closure's
  * Urlaub from a former facility, which no button here removes), the Urlaub a closure of the person's facility booked
  * (Schließzeit in mode „Urlaub“) and the Fortbildung a Pflichttermin put into the plan (entries.calendar_event_id; made
- * before the absence was known – none is made on a day of it, eventTraining.ts). They stay until the Leitung removes
- * them (removeLongAbsenceDuties, removeLongAbsenceClosureLeave, removeLongAbsenceTraining): nothing is deleted without
- * asking.
+ * before the absence was known – none is made on a day of it, eventTraining.ts), and Schule/„sonstiges“ with times
+ * (`other`, CHECK_KEYS; only named, removed by hand in the plan). They stay until the Leitung removes them
+ * (removeLongAbsenceDuties, removeLongAbsenceClosureLeave, removeLongAbsenceTraining): nothing is deleted without asking.
  */
 function entriesIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | null) {
   const home = new Map(db.select({ id: entries.id, closureId: entries.closureId, eventId: entries.calendarEventId }).from(entries)
@@ -200,13 +200,20 @@ function entriesIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | nu
     leave: inPlan.filter(entry => isLeaveEntry(entry) && !ownClosureLeave(entry)),
     closureLeave: inPlan.filter(ownClosureLeave),
     training: inPlan.filter(entry => entry.codeKey === 'training' && home.get(entry.id)?.eventId != null),
+    other: inPlan.filter(entry => entry.kind === 'code' && entry.start !== null && entry.codeKey !== null && CHECK_KEYS.includes(entry.codeKey)),
   }
 }
 
 /**
+ * Schule and „sonstiges“ with times: no real duty (they keep nobody in the plan, isRealDuty), but with „tatsächliche
+ * Zeit“ they credit their time – so the period names them as „weitere Einträge – bitte prüfen“ (removed by hand in the plan).
+ */
+const CHECK_KEYS: readonly CodeKey[] = ['school', 'other']
+
+/**
  * What the plan still holds in the period (LongAbsenceConflictsDto): the duties (stamped ones marked), the leave entries
- * (Urlaub, Sonderurlaub, Überstundenfrei), a closure's Urlaub, a Pflichttermin's Fortbildung, the open leave requests
- * overlapping it and the days with time records. No private code is among them (only the code's name, never a Sonderurlaub reason).
+ * (Urlaub, Sonderurlaub, Überstundenfrei), a closure's Urlaub, a Pflichttermin's Fortbildung, Schule and „sonstiges“ with
+ * times (CHECK_KEYS), the open leave requests overlapping it and the days with time records. No private code is among them (only the code's name, never a Sonderurlaub reason).
  */
 function conflictsIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | null): LongAbsenceConflictsDto {
   return conflictsLoader(db, employeeId, start)(start, end)
@@ -216,7 +223,7 @@ function conflictsIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | 
  * conflictsIn for several periods of the person: the entries, time records and open requests from `since` on are read
  * once, each period takes its part. `takenOver` (a Mutterschutz or an Elternzeit): no duties and no stamped days – work
  * there counts as it is (before the birth, part time) – only the leave, the closure's Urlaub, the Pflichttermin's
- * Fortbildung and the open requests.
+ * Fortbildung, Schule/„sonstiges“ with times and the open requests.
  */
 function conflictsLoader(db: Db, employeeId: number, since: IsoDate): (start: IsoDate, end: IsoDate | null, takenOver?: boolean) => LongAbsenceConflictsDto {
   const all = entriesIn(db, employeeId, since, null)
@@ -235,6 +242,7 @@ function conflictsLoader(db: Db, employeeId: number, since: IsoDate): (start: Is
       leave: all.leave.filter(entry => within(entry.date)).map(entry => ({ date: entry.date, label: entry.label })),
       closureLeave: all.closureLeave.filter(entry => within(entry.date)).map(entry => ({ date: entry.date, label: entry.label })),
       training: all.training.filter(entry => within(entry.date)).map(entry => ({ date: entry.date, label: entry.label })),
+      otherEntries: all.other.filter(entry => within(entry.date)).map(entry => ({ date: entry.date, label: entry.label })),
       openRequests: requests.filter(request => request.to >= start && (end === null || request.from <= end)), stampedDays: stamped.size,
     }
   }

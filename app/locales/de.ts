@@ -3933,6 +3933,8 @@ export const de = {
     leaveOther: (count: number) => `${count === 1 ? '1 Tag Urlaub liegt' : `${count} Tage Urlaub liegen`} in diesem Zeitraum – bitte prüfen. In der unbezahlten Freistellung gibt es keine Arbeitstage: Er zählt nicht als genommen. Bei Bedarf im Dienstplan entfernen.`,
     leaveParental: (count: number) => `${count === 1 ? '1 Tag Urlaub liegt' : `${count} Tage Urlaub liegen`} in diesem Zeitraum – bitte prüfen. In der vollen Elternzeit gibt es keine Arbeitstage: Er zählt nicht als genommen. Bei Bedarf im Dienstplan entfernen.`,
     leaveMaternity: (count: number) => `${count === 1 ? '1 Tag Urlaub liegt' : `${count} Tage Urlaub liegen`} in diesem Zeitraum – bitte prüfen. Er zählt als genommen; Urlaub, der wegen des Mutterschutzes nicht genommen werden kann, bleibt aber erhalten (§ 24 MuSchG). „Schutzfristen eintragen“ beim Mutterschutz gibt solchen Urlaub zurück.`,
+    // Schule or „sonstiges“ with times in the period: no duty (it keeps nobody in the plan), but it may credit its time.
+    otherEntries: (count: number) => `${count === 1 ? '1 weiterer Eintrag liegt' : `${count} weitere Einträge liegen`} in diesem Zeitraum – bitte prüfen. Solche Einträge halten die Person nicht im Dienstplan, können aber Zeit im Stundenkonto anrechnen. Bei Bedarf im Dienstplan entfernen.`,
     // The Urlaub a closure booked before the absence was known: during a long absence no closure books leave.
     closureLeave: (count: number) => (count === 1
       ? 'Schließtag als Urlaub gebucht – bitte entfernen. Während einer längeren Abwesenheit bucht eine Schließzeit keinen Urlaub; diese Buchung stammt von vorher.'

@@ -4632,15 +4632,17 @@ export interface LongAbsenceDto {
  * Sonderurlaub, Überstundenfrei – „bitte prüfen“; on days of Langzeitkrank/Kur they use no leave, § 9 BUrlG), the Urlaub
  * closures of the person's facility booked on its days („Schließtag als Urlaub gebucht – bitte entfernen“, removable;
  * one of a former facility counts among the leave), the Fortbildung Pflichttermine put on its days before the absence
- * was known („Fortbildung im Dienstplan – bitte entfernen“, removable), open leave requests overlapping it, and the days
- * of the period with time records (their stamped time does not count). None of it keeps the person in the plan but the
- * duties.
+ * was known („Fortbildung im Dienstplan – bitte entfernen“, removable), Schule and „sonstiges“ with times („weitere
+ * Einträge – bitte prüfen“, removed by hand in the plan: with „tatsächliche Zeit“ they credit their time), open leave
+ * requests overlapping it, and the days of the period with time records (their stamped time does not count). None of it
+ * keeps the person in the plan but the duties.
  */
 export interface LongAbsenceConflictsDto {
   duties: LongAbsenceDutyDto[]
   leave: { date: IsoDate; label: string }[]
   closureLeave: { date: IsoDate; label: string }[]
   training: { date: IsoDate; label: string }[]
+  otherEntries: { date: IsoDate; label: string }[]
   openRequests: { from: IsoDate; to: IsoDate; kind: 'vacation' | 'overtime_off' }[]
   stampedDays: number
 }

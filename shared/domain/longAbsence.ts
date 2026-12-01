@@ -1,4 +1,4 @@
-import { isFullDayTimed, isWorkEntry } from './balance'
+import { isWorkEntry } from './balance'
 import { addDays, dateRange } from './dates'
 import type { CodeKey, DomainEntry, IsoDate } from './types'
 
@@ -126,18 +126,21 @@ export function spanCovers(span: { from: IsoDate; to: IsoDate | null }, date: Is
 
 /**
  * Real work planned in a cell – the only thing that keeps a person in the plan during a long absence (absentThroughout)
- * and the duties the period names and „Dienste entfernen“ removes: a shift, a special shift (also as a help-out), a code
- * with times that counts as work (Büro, VZ, Arzt) or a whole Büro/VZ day. Never a Fortbildung (from a Pflichttermin or
- * by hand), leave, a closure booking (Urlaub, Schließtag) or another absence code, never a break – whatever „Anrechnung“
- * their code was set to: a code counts only when it is one of the work codes (DUTY_CODES), so a closure booked before
- * the absence was entered never keeps the person in the plan, even with its code set to „tatsächliche Zeit“.
+ * and the duties the period names and „Dienste entfernen“ removes, the warning „Dienst während längerer Abwesenheit“:
+ * a shift or a special shift with times (also as a help-out or in home office), or a work code (Büro, VZ, Arzt) with
+ * times or as a whole day. Never a Fortbildung (from a Pflichttermin or by hand), Schule, „sonstiges“, leave, a closure
+ * booking (Urlaub, Schließtag) or another absence code, never a break. The code alone decides, never the „Anrechnung“ it
+ * was set to: a closure booked before the absence was entered never keeps the person in the plan, even with its code set
+ * to „tatsächliche Zeit“, and a Büro shift still does with Büro set to „Tagessoll“. (Schule and „sonstiges“ with times
+ * in a period are named at it as „weitere Einträge – bitte prüfen“, server/services/longAbsence.ts.)
  */
-export function isRealDuty(entry: Pick<DomainEntry, 'kind' | 'codeKey' | 'creditMode' | 'start' | 'end'>): boolean {
-  if (entry.kind === 'break' || (entry.kind === 'code' && (entry.codeKey === null || !DUTY_CODES.includes(entry.codeKey)))) return false
-  return isWorkEntry(entry) || isFullDayTimed(entry)
+export function isRealDuty(entry: Pick<DomainEntry, 'kind' | 'codeKey' | 'creditMode' | 'start'>): boolean {
+  if (entry.kind === 'break') return false
+  if (entry.kind === 'code') return entry.codeKey !== null && DUTY_CODES.includes(entry.codeKey)
+  return isWorkEntry(entry)
 }
 
-/** The codes that are work (Büro, VZ, Arzt): the only codes isRealDuty counts. */
+/** The codes that are work (Büro, VZ, Arzt): the only codes isRealDuty counts, with times or as a whole day. */
 const DUTY_CODES: readonly CodeKey[] = ['office', 'prep_time', 'doctor']
 
 /**

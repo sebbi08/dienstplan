@@ -69,7 +69,7 @@ describe('entering a long absence', () => {
     expect(section.items).toEqual([{
       id, source: 'entry', reason: 'sick', start: '2026-11-16', end: null, returnDay: null, createdBy: 'Lea Leitung',
       createdOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      conflicts: { duties: [], leave: [], closureLeave: [], training: [], openRequests: [], stampedDays: 0 },
+      conflicts: { duties: [], leave: [], closureLeave: [], training: [], otherEntries: [], openRequests: [], stampedDays: 0 },
     }])
     expect(section.canRemoveDuties).toBe(true)
     // Ending it: the person works again from the next working day (Friday 11.12. → Monday 14.12.).
