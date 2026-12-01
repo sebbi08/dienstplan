@@ -1054,7 +1054,7 @@ ist ab dem 1. Januar danach. Beispiel: ausgeschieden am 15.03.2026, Frist 2 Jahr
 
 | Löschbar ab | Was |
 |---|---|
-| am Tag nach „ausgeschieden am“ („Persönliche Daten“) | Geburtstag, PIN, Benutzerkonto (Leitung/Mitarbeiter gelöscht, ein Träger-Konto nur gelöst; gesperrt ist das Konto einer Leitung oder eines Mitarbeiters schon ab diesem Tag, siehe unten), Qualifikation, Vertragsdaten (mit „befristet bis“ und „Probezeit bis“), Notfallkontakte, Urlaubsanträge, Benachrichtigungen, Freischaltungen für Bögen; aus der Personalakte Geburtsjahr, Anschrift, Telefon, E-Mail, Staatsangehörigkeit, Schwerbehinderung und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt (voreingestellt) – alles aus „Lohn und Steuer“; die Kinder der Person mit „alleinerziehend“; die Begründungen für Sonderurlaub (die Sonderurlaubstage selbst bleiben bei den Zeitdaten); als Bezugserzieher wird die Person bei Kindern entfernt |
+| am Tag nach „ausgeschieden am“ („Persönliche Daten“) | Geburtstag, PIN, Benutzerkonto (Leitung/Mitarbeiter gelöscht, ein Träger-Konto nur gelöst; gesperrt ist das Konto einer Leitung oder eines Mitarbeiters schon ab diesem Tag, siehe unten), Qualifikation, Vertragsdaten (mit „befristet bis“ und „Probezeit bis“), Notfallkontakte (mit ihren „Änderungen“), Urlaubsanträge, Benachrichtigungen, Freischaltungen für Bögen; aus der Personalakte Geburtsjahr, Anschrift, Telefon, E-Mail, Staatsangehörigkeit, Schwerbehinderung und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt (voreingestellt) – alles aus „Lohn und Steuer“; die Kinder der Person mit „alleinerziehend“; die Begründungen für Sonderurlaub (die Sonderurlaubstage selbst bleiben bei den Zeitdaten); als Bezugserzieher wird die Person bei Kindern entfernt |
 | „Sonstige Überstunden- und Zeitdaten“ (voreingestellt 2 Jahre) | Dienstplan-Einträge mit Änderungsprotokoll, Wochenstunden-Verläufe, Aushilfen, Stempelzeiten, Notizen der Zeiterfassung, „Im Dienst erkrankt“, Stundenkonto-Buchungen ohne „ausgezahlt“, Krankheitstage, längere Abwesenheiten (Langzeitkrank, Kur/Reha, Sonstiges), Urlaubsansprüche mit den Zusatztagen nur für ein Jahr, Elternzeiten |
 | „Beurteilungen und Zeugnisse“ (3 Jahre) | Mitarbeitergespräche mit allen Bögen, Fortbildungsnachweise, Pflichttermine (Belehrung Infektionsschutz, Betriebsarzt, Erste Hilfe, Masernnachweis, Untersuchungen nach dem Jugendarbeitsschutzgesetz – nicht das Führungszeugnis, das geht mit den Einsicht-Vermerken) als Nachweis, dass die Pflichten erfüllt wurden, Vermerke (mit Verlauf) eines Pflichtdokuments „nur Einsicht vermerken“ **ohne** den Haken „§ 72a SGB VIII (Führungszeugnis)“, Lesebestätigungen aus „Wissen“, die Nachweise der Unterschriften in der App („Zum Unterschreiben senden“: Zeitpunkt, Prüfsumme, Grund einer Ablehnung); Dokumente der Personalakte in den Fächern Bewerbung, Pflichtdokumente, Qualifikationen und Fortbildungen, Korrespondenz, Arbeitsrechtliche Maßnahmen |
 | „Ausgezahlte Überstunden“ (voreingestellt und mindestens 8 Jahre) | Stundenkonto-Buchungen mit dem Häkchen **„ausgezahlt“** (setzt du beim Anlegen der Buchung oder später in der Liste der Buchungen); Dokumente der Personalakte in den Fächern Vertrag und Nachträge und Gehalt; die Unfallanzeigen über die Person. Unter „Jetzt löschbar“ heißt die Zeile „ausgezahlte Überstunden, Verträge, Gehalt“. 8 Jahre, weil Buchungsbelege seit 01.01.2025 so lange aufzubewahren sind (§ 147 Abs. 3 AO, § 257 Abs. 4 HGB, geändert durch das Bürokratieentlastungsgesetz IV; vorher 10 Jahre). Lohnkonto (§ 41 EStG), Geschäftsbriefe und sonstige Unterlagen: 6 Jahre; Bücher und Jahresabschlüsse: 10 Jahre (führt die App nicht). Bestehende Einrichtungen mit der alten Vorgabe 10 bekamen beim Update 8; eine selbst gewählte andere Zahl blieb. Weniger als 8 Jahre lassen sich nicht mehr speichern; war vorher weniger gespeichert, rechnet die App trotzdem mit 8 Jahren, und die Einstellungen weisen darauf hin. Die Unfallanzeigen (5 Jahre, DGUV Vorschrift 1 § 24 Abs. 6) sind damit ebenfalls abgedeckt. „Endgültig löschen“ im Archiv der Seite *Mitarbeitende* beachtet die Fristen nicht (siehe oben). Stand 19.11.2026 |
@@ -1235,14 +1235,23 @@ Quellen: ArbMedVV mit Anhang, AMR 2.1 (Fristen der Pflichtvorsorge); § 34 Abs. 
 Im Reiter **Stammdaten** steht unter den Stammdaten der Abschnitt **„Notfallkontakte“**: wen ihr anruft, wenn der
 Person im Dienst etwas passiert. Je Kontakt: **Name** und **Telefon** (beides Pflicht), **Beziehung** (z. B. „Ehemann“,
 „Mutter“), **Telefon 2** und ein **Hinweis** (z. B. „nur abends erreichbar“). Mit den Pfeilen ↑↓ legst du die
-Reihenfolge fest – **der erste Kontakt wird zuerst angerufen**. Sehen und ändern können die Notfallkontakte nur
-**Leitung und Träger**; Mitarbeiter sehen nur die eigenen (schreibgeschützt, unter „Meine Pflichttermine“), das Tablet
-zeigt sie nur mit Zustimmung (siehe unten). **„Notfallkontakte
+Reihenfolge fest – **der erste Kontakt wird zuerst angerufen**. Sehen und ändern können die Notfallkontakte
+**Leitung und Träger** und **die Person selbst**; das Tablet zeigt sie nur mit Zustimmung (siehe unten).
+
+- **Mitarbeiter mit eigenem Konto** pflegen ihre eigenen Notfallkontakte selbst: unter **„Meine Pflichttermine“ →
+  „Meine Notfallkontakte“** hinzufügen, ändern, mit ↑↓ sortieren und löschen – mit denselben Feldern und Pflichtangaben
+  wie hier. Nur die eigenen, nie die von jemand anderem. Am Kita-Tablet geht das nicht (auch nicht nach dem
+  Aufschließen), und wer kein Konto hat, kann sie nicht selbst ändern – dann trägt sie die Leitung ein.
+- Bei jedem Kontakt steht **„zuletzt geändert von ‹Name› am ‹Datum›“** (bei Kontakten von vor dieser Funktion fehlt die
+  Zeile). Unter der Liste klappt **„Änderungen“** auf: wer wann einen Kontakt hinzugefügt, geändert, gelöscht oder die
+  Reihenfolge geändert hat (die neuesten 50; ohne die alten Werte). Das sehen Leitung und Träger.
+
+**„Notfallkontakte
 drucken“** (oben auf der Seite *Mitarbeitende* und im Abschnitt selbst) öffnet die Liste **„Notfallkontakte aller
 Mitarbeitenden“** (A4 hochkant): alle, die nicht ausgeschieden sind, in der Reihenfolge der Liste *Mitarbeitende*, je mit
 ihren Kontakten in der Anruf-Reihenfolge – wer keinen hat, steht mit „keine Notfallkontakte erfasst“ darin. Nach dem
-Ausscheiden gehören die Notfallkontakte zu den **„Persönlichen Daten“** (löschbar ab dem Tag nach dem Ausscheiden,
-siehe „Löschfristen“).
+Ausscheiden gehören die Notfallkontakte mit ihren „Änderungen“ zu den **„Persönlichen Daten“** (löschbar ab dem Tag
+nach dem Ausscheiden, siehe „Löschfristen“).
 
 #### Notfallkontakte am Tablet nur mit Zustimmung
 
@@ -1251,10 +1260,12 @@ Am Kita-Tablet sehen die Kolleginnen und Kollegen die Notfallkontakte einer Pers
 die Kinderdaten, mit derselben Sperrzeit): als Kachel unter „Kinder“ und als Knopf in der Leiste oben auf jeder
 aufgeschlossenen Seite. Sie zeigt nur Mitarbeiter der Einrichtung, die nicht ausgeschieden sind und mindestens einen
 Kontakt haben: Name, Kontakt, Beziehung und Telefonnummern zum Antippen – **nie den Hinweis**, nichts anderes.
-Ein Widerruf gilt sofort. Es wird nicht festgehalten, wer die Liste geöffnet hat.
+Ein Widerruf gilt sofort. Ändert die Person ihre Kontakte selbst, zeigt das Tablet sofort den neuen Stand (die
+Zustimmung bleibt, wie sie ist); löscht sie alle, fällt sie aus der Liste. Es wird nicht festgehalten, wer die Liste
+geöffnet hat.
 
-- **Mitarbeiter mit Konto** schalten unter **„Meine Pflichttermine“ → „Notfallkontakte am Tablet“** den Schalter „Meine
-  Notfallkontakte am Kita-Tablet zeigen“ selbst ein und aus; darunter sehen sie, welche Kontakte dann angezeigt würden.
+- **Mitarbeiter mit Konto** schalten unter **„Meine Pflichttermine“ → „Meine Notfallkontakte“ → „Notfallkontakte am
+  Tablet“** den Schalter „Meine Notfallkontakte am Kita-Tablet zeigen“ selbst ein und aus; darüber stehen ihre Kontakte.
 - **Leitung und Träger** tragen im Abschnitt „Notfallkontakte“ der Person ein: **„Zustimmung liegt schriftlich vor am
   ‹Datum›“** (für Personen ohne Konto oder wenn die Zustimmung auf Papier gegeben wurde; das Datum darf nicht in der
   Zukunft liegen) und bei Bedarf **„Widerruf schriftlich eintragen“**. Hat die Person selbst in der App zugestimmt, steht

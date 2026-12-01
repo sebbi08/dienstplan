@@ -836,7 +836,11 @@ export const employeeTrainings = sqliteTable('employee_trainings', {
   note: text('note'),
 }, table => [index('employee_trainings_employee').on(table.employeeId)])
 
-/** An employee's emergency contact (Notfallkontakt), only for Leitung and Träger; the first in the order is called first. */
+/**
+ * An employee's emergency contact (Notfallkontakt), kept by Leitung and Träger and by the employee themselves (own
+ * account, „Meine Pflichttermine“); the first in the order is called first. Who changed it last and when (the name stays
+ * when the account goes): `updatedByName`, `updatedAt` (null for contacts entered before 0149).
+ */
 export const employeeEmergencyContacts = sqliteTable('employee_emergency_contacts', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
@@ -846,7 +850,22 @@ export const employeeEmergencyContacts = sqliteTable('employee_emergency_contact
   phone: text('phone').notNull(),
   phone2: text('phone2').notNull().default(''),
   note: text('note').notNull().default(''),
+  updatedAt: text('updated_at'),
+  updatedByName: text('updated_by_name'),
 }, table => [index('employee_emergency_contacts_employee').on(table.employeeId)])
+
+/**
+ * Every change to an employee's emergency contacts: who (the name as it was then) and when, and the kind of change – no
+ * old values. Shown to Leitung and Träger on the employee page; goes with the contacts (personal data).
+ */
+export const employeeEmergencyContactLog = sqliteTable('employee_emergency_contact_log', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
+  action: text('action', { enum: ['added', 'changed', 'deleted', 'reordered'] }).notNull(),
+  byName: text('by_name').notNull(),
+  /** ISO timestamp. */
+  at: text('at').notNull(),
+}, table => [index('employee_emergency_contact_log_employee').on(table.employeeId)])
 
 /**
  * Whether an employee agreed that colleagues see their emergency contacts at the facility tablet (after unlocking with

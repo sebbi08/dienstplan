@@ -3015,6 +3015,25 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     }])
   })
 
+  it('0149 keeps the existing emergency contacts without a stamp and adds the empty change log, going with the employee', () => {
+    const { db, sqlite } = databaseAt('0148')
+    sqlite.exec(`
+      INSERT INTO employees (id, name, short_name, facility_id) VALUES (1, 'Anna', 'An', 1), (2, 'Berta', 'Be', 1);
+      INSERT INTO employee_emergency_contacts (id, employee_id, name, phone, note) VALUES (1, 1, 'Max', '0171 1', 'abends'), (2, 2, 'Eva', '0171 2', '');
+    `)
+    const before = sqlite.prepare('SELECT * FROM employee_emergency_contacts ORDER BY id').all() as Record<string, unknown>[]
+    migrateThrough(db, '0149')
+    expect(sqlite.prepare('SELECT * FROM employee_emergency_contacts ORDER BY id').all())
+      .toEqual(before.map(row => ({ ...row, updated_at: null, updated_by_name: null })))
+    expect(count(sqlite, 'employee_emergency_contact_log')).toBe(0)
+    sqlite.exec(`INSERT INTO employee_emergency_contact_log (employee_id, action, by_name, at) VALUES (1, 'added', 'Leitung', 'x'), (2, 'deleted', 'Berta', 'y')`)
+    sqlite.exec('PRAGMA foreign_keys = ON')
+    sqlite.exec('DELETE FROM employees WHERE id = 1')
+    expect(sqlite.prepare('SELECT employee_id, action, by_name FROM employee_emergency_contact_log').all())
+      .toEqual([{ employee_id: 2, action: 'deleted', by_name: 'Berta' }])
+    expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
   it('0142 adds „Urlaub nur an Schließtagen“, off for every existing employee, and keeps the rest of the row', () => {
     const { db, sqlite } = databaseAt('0141')
     sqlite.exec(`INSERT INTO employees (id, name, short_name, facility_id) VALUES (1, 'Anna', 'An', 1), (2, 'Berta', 'Be', 1)`)

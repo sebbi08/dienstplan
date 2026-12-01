@@ -6,8 +6,8 @@ import { formatDate } from '~/utils/format'
 import { intervalText } from '~/utils/requirements'
 
 /**
- * The viewer's own mandatory appointments and trainings, read-only. Plain dates in plain text: the early warning (states,
- * colours) is for Leitung and Träger only.
+ * The viewer's own mandatory appointments and trainings, read-only, and the own emergency contacts, which the employee
+ * keeps here. Plain dates in plain text: the early warning (states, colours) is for Leitung and Träger only.
  */
 const { data, error } = await useFetch<MyRequirementsDto>('/api/my/requirements')
 </script>
@@ -16,8 +16,9 @@ const { data, error } = await useFetch<MyRequirementsDto>('/api/my/requirements'
   <div class="max-w-3xl space-y-4">
     <h1 class="text-2xl font-semibold">{{ de.requirements.myTitle }}</h1>
     <p class="text-sm text-gray-500">{{ de.requirements.myHint }}</p>
-    <!-- The own consent that colleagues see the emergency contacts at the tablet: above the lists, independent of their data. -->
-    <EmployeesMyEmergencyConsent />
+    <!-- The own emergency contacts (kept here by the employee) with the own switch for the tablet: above the lists,
+         independent of their data; hidden for an account without a linked employee. -->
+    <EmployeesEmergencyContactsSection own />
     <UAlert v-if="error" color="warning" variant="soft" :title="errorMessage(error)" />
     <template v-if="data">
       <section class="rounded-lg bg-white p-4 ring-1 ring-gray-200">

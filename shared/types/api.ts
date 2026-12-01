@@ -3075,7 +3075,10 @@ export interface TrainingDto {
   note: string | null
 }
 
-/** An employee's emergency contact as entered (Leitung and Träger only); name and phone are required. */
+/**
+ * An employee's emergency contact as entered (by Leitung and Träger, or by the employee themselves for their own); name
+ * and phone are required.
+ */
 export interface EmergencyContactInput {
   name: string
   relation: string
@@ -3084,7 +3087,17 @@ export interface EmergencyContactInput {
   note: string
 }
 
-export type EmergencyContactDto = EmergencyContactInput & { id: number }
+/** A stored contact with who changed it last and when (both null for contacts entered before this was recorded). */
+export type EmergencyContactDto = EmergencyContactInput & { id: number; updatedAt: string | null; updatedByName: string | null }
+
+export type EmergencyContactChangeAction = 'added' | 'changed' | 'deleted' | 'reordered'
+
+/** One change to an employee's emergency contacts (employee page): who, when, what kind; no old values. */
+export interface EmergencyContactChangeDto {
+  at: string
+  byName: string
+  action: EmergencyContactChangeAction
+}
 
 /** One active employee with their emergency contacts in call order (print list „Notfallkontakte aller Mitarbeiter“). */
 export interface EmergencyContactListRowDto {

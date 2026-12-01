@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import type { Db } from '../../server/db/client'
 import {
   balanceAdjustments, bemProcesses, bemSteps, childAttendanceChanges, childDevelopmentDocs, childNotes, childParentMeetings, earlySickLeaves, employeeChildren, employeeDocuments, eventTrainingDays,
-  employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
+  employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
   employeeTrainings, formAttachments, formEditors, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, signRequestRecipients, signRequests, signUnlocks, teamMeetingParticipants, infoVisits, applicantVisits,
   terminalUnlocks, timeDayNotes, timeRecordChanges, timeRecords, warningAcks, warningRules, weekTemplateEntries, weekTemplates,
@@ -87,6 +87,7 @@ export function fillEmployeeData(
     db.insert(employeeRequirements).values({ employeeId: id, typeId: requirementTypeId(db, 'first_aid'), date: '2026-03-01' }).run()
     db.insert(employeeTrainings).values({ employeeId: id, date: '2026-04-01', title: 'Sprachförderung' }).run()
     db.insert(employeeEmergencyContacts).values({ employeeId: id, name: 'Max Muster', relation: 'Ehemann', phone: '0171 1234567' }).run()
+    db.insert(employeeEmergencyContactLog).values({ employeeId: id, action: 'added', byName: 'Leitung', at: now.toISOString() }).run()
     db.insert(employeeEmergencyConsent).values({
       employeeId: id, consent: true, consentAt: now.toISOString(), consentDate: '2026-10-06', consentBy: 'self', source: 'self',
     }).run()

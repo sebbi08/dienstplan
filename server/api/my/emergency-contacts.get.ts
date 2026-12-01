@@ -1,7 +1,7 @@
-import { getMyEmergencyContacts } from '../../services/staffEmergencyConsent'
+import { listMyEmergencyContacts } from '../../services/emergencyContacts'
 
-/** The own emergency contacts as colleagues would see them at the tablet (no note); the employee follows from the session. */
+/** The own emergency contacts with all fields, to keep them oneself; the employee follows from the session alone. */
 export default defineServiceHandler(async (event) => {
   const user = await requireUser(event)
-  return getMyEmergencyContacts(useDb(), user)
+  return listMyEmergencyContacts(useDb(), user)
 })

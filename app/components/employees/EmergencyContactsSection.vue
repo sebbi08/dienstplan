@@ -1,20 +1,34 @@
 <script setup lang="ts">
-import type { EmergencyContactDto, EmergencyContactInput } from '#shared/types/api'
+import type { EmergencyContactChangeDto, EmergencyContactDto, EmergencyContactInput } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { telHref } from '~/utils/children'
+import { formatDateTime } from '~/utils/format'
 
 /**
- * The employee's emergency contacts (tab „Stammdaten“), for Leitung and Träger: add, change, delete and re-order; the
- * first contact is called first. The same pattern as the child contacts (ChildContactsSection).
+ * An employee's emergency contacts: add, change, delete and re-order; the first contact is called first. The same
+ * pattern as the child contacts (ChildContactsSection). Two places:
+ * - the employee page (tab „Stammdaten“, `employeeId`), for Leitung and Träger, with the consent record, the print
+ *   button and who changed what when;
+ * - „Meine Pflichttermine“ (`own`): the employee keeps their own (the API takes the employee from the session), with the
+ *   own switch for the tablet. Hidden for an account without a linked employee (403).
+ * Each contact shows who changed it last and when.
  */
-const props = defineProps<{ employeeId: number }>()
-const { data: contacts, error, refresh } = await useFetch<EmergencyContactDto[]>(`/api/employees/${props.employeeId}/emergency-contacts`)
+const props = defineProps<{ employeeId?: number; own?: boolean }>()
+const base = props.own ? '/api/my/emergency-contacts' : `/api/employees/${props.employeeId}/emergency-contacts`
+const contactUrl = (id: number) => (props.own ? `/api/my/emergency-contacts/${id}` : `/api/employee-emergency-contacts/${id}`)
+
+const { data: contacts, error, refresh } = await useFetch<EmergencyContactDto[]>(base)
+const historyFetch = props.own ? null : await useFetch<EmergencyContactChangeDto[]>(`${base}/history`)
+const history = computed(() => historyFetch?.data.value ?? [])
 // One request at a time: no double submit, and moves cannot race each other (the next one waits for the reloaded order).
-const { busy, run } = useBusyAction(() => refresh())
+const { busy, run } = useBusyAction(() => Promise.all([refresh(), historyFetch?.refresh()]))
 const confirm = useConfirm()
-// A 404 (employee not found) is the page's own business; any other failure is shown instead of hiding the section.
-const loadError = computed(() => (error.value && (error.value as { statusCode?: number }).statusCode !== 404 ? errorMessage(error.value) : null))
+const statusOf = (value: unknown) => (value as { statusCode?: number } | null)?.statusCode
+// Office: a 404 (employee not found) is the page's own business. Own: a 403 means no linked employee, so no section.
+// Any other failure is shown instead of hiding the section.
+const hidden = computed(() => statusOf(error.value) === (props.own ? 403 : 404))
+const loadError = computed(() => (error.value && !hidden.value ? errorMessage(error.value) : null))
 
 const open = ref(false)
 const editingId = ref<number | null>(null)
@@ -34,15 +48,16 @@ function openEdit(contact: EmergencyContactDto) {
 
 async function save() {
   const body = { ...form }
-  const request = editingId.value === null
-    ? () => $fetch<unknown>(`/api/employees/${props.employeeId}/emergency-contacts`, { method: 'POST', body })
-    : () => $fetch<unknown>(`/api/employee-emergency-contacts/${editingId.value}`, { method: 'PUT', body })
+  const id = editingId.value
+  const request = id === null
+    ? () => $fetch<unknown>(base, { method: 'POST', body })
+    : () => $fetch<unknown>(contactUrl(id), { method: 'PUT', body })
   if (await run(request, de.common.saved)) open.value = false
 }
 
 async function remove(contact: EmergencyContactDto) {
   if (await confirm(de.emergencyContacts.confirmDelete)) {
-    run(() => $fetch<unknown>(`/api/employee-emergency-contacts/${contact.id}`, { method: 'DELETE' }), de.common.deleted)
+    run(() => $fetch<unknown>(contactUrl(contact.id), { method: 'DELETE' }), de.common.deleted)
   }
 }
 
@@ -50,7 +65,7 @@ function move(index: number, delta: -1 | 1) {
   const ids = (contacts.value ?? []).map(contact => contact.id)
   const [id] = ids.splice(index, 1)
   ids.splice(index + delta, 0, id!)
-  run(() => $fetch<unknown>(`/api/employees/${props.employeeId}/emergency-contacts/order`, { method: 'POST', body: { ids } }))
+  run(() => $fetch<unknown>(`${base}/order`, { method: 'POST', body: { ids } }))
 }
 
 const t = de.emergencyContacts
@@ -62,18 +77,18 @@ const phones = (contact: EmergencyContactDto) => [
 
 <template>
   <UAlert v-if="loadError" color="error" variant="soft" :title="loadError" />
-  <section v-else class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+  <section v-else-if="!hidden" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
     <div class="flex flex-wrap items-center gap-2">
-      <h2 class="font-semibold">{{ t.title }}</h2>
+      <h2 class="font-semibold">{{ own ? t.myTitle : t.title }}</h2>
       <div class="ml-auto flex flex-wrap gap-2">
-        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" to="/admin/print/emergency-contacts" target="_blank" />
+        <UButton v-if="!own" size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" to="/admin/print/emergency-contacts" target="_blank" />
         <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-plus" :label="t.add" @click="openNew" />
       </div>
     </div>
-    <p class="text-sm text-gray-500">{{ t.hint }}</p>
-    <EmployeesEmergencyConsentBox :employee-id="employeeId" />
+    <p class="text-sm text-gray-500">{{ own ? t.myHint : t.hint }}</p>
+    <EmployeesEmergencyConsentBox v-if="!own && employeeId" :employee-id="employeeId" />
 
-    <p v-if="!contacts?.length" class="text-sm text-gray-500">{{ t.none }}</p>
+    <p v-if="!contacts?.length" class="text-sm" :class="own ? 'text-amber-800' : 'text-gray-500'">{{ own ? t.myNone : t.none }}</p>
     <ol v-else class="divide-y divide-gray-100">
       <li v-for="(contact, index) in contacts" :key="contact.id" class="flex flex-wrap items-start gap-3 py-3 text-sm">
         <span class="w-6 shrink-0 pt-0.5 font-semibold text-gray-500">{{ t.order(index + 1) }}</span>
@@ -89,6 +104,9 @@ const phones = (contact: EmergencyContactDto) => [
             </a>
           </div>
           <p v-if="contact.note" class="whitespace-pre-line text-gray-600">{{ contact.note }}</p>
+          <p v-if="contact.updatedAt && contact.updatedByName" class="text-xs text-gray-400">
+            {{ t.lastChanged(contact.updatedByName, formatDateTime(contact.updatedAt)) }}
+          </p>
         </div>
         <div class="flex items-center">
           <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-up" :aria-label="t.moveUp" :disabled="busy || index === 0" @click="move(index, -1)" />
@@ -98,6 +116,21 @@ const phones = (contact: EmergencyContactDto) => [
         </div>
       </li>
     </ol>
+
+    <!-- Office: who changed the contacts when (also deletions and the order), newest first. -->
+    <details v-if="!own && history.length" class="text-sm">
+      <summary class="cursor-pointer text-gray-600">{{ t.history }} ({{ history.length }})</summary>
+      <p class="mt-1 text-xs text-gray-500">{{ t.historyHint }}</p>
+      <ul class="mt-1 space-y-0.5">
+        <li v-for="(change, index) in history" :key="index" class="flex flex-wrap gap-x-2">
+          <span class="whitespace-nowrap text-gray-500">{{ formatDateTime(change.at) }}</span>
+          <span>{{ change.byName }}:</span>
+          <span>{{ t.historyActions[change.action] }}</span>
+        </li>
+      </ul>
+    </details>
+
+    <EmployeesMyEmergencyConsent v-if="own" />
 
     <UModal v-model:open="open" :title="editingId === null ? t.add : t.edit">
       <template #body>
@@ -109,7 +142,7 @@ const phones = (contact: EmergencyContactDto) => [
           </UFormField>
           <UFormField :label="t.fields.phone" required><UInput v-model="form.phone" type="tel" maxlength="50" class="w-full" required /></UFormField>
           <UFormField :label="t.fields.phone2"><UInput v-model="form.phone2" type="tel" maxlength="50" class="w-full" /></UFormField>
-          <UFormField :label="t.fields.note" class="sm:col-span-2">
+          <UFormField :label="t.fields.note" :help="own ? t.myNoteHint : undefined" class="sm:col-span-2">
             <UTextarea v-model="form.note" :rows="2" maxlength="500" :placeholder="t.notePlaceholder" class="w-full" />
           </UFormField>
           <div class="flex gap-2 sm:col-span-2">

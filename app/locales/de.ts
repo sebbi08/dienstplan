@@ -1198,8 +1198,17 @@ export const de = {
   /** Emergency contacts of an employee (tab „Stammdaten“) and the print list; only Leitung and Träger. */
   emergencyContacts: {
     title: 'Notfallkontakte',
-    hint: 'Wen ihr anruft, wenn im Dienst etwas passiert. Der erste Kontakt wird zuerst angerufen. Sehen und ändern können das nur Leitung und Träger.',
+    hint: 'Wen ihr anruft, wenn im Dienst etwas passiert. Der erste Kontakt wird zuerst angerufen. Sehen und ändern können das Leitung und Träger – und die Person selbst, wenn sie ein eigenes Konto hat (unter „Meine Pflichttermine“).',
     none: 'Noch keine Notfallkontakte erfasst.',
+    /** „Meine Pflichttermine“: the employee keeps their own. */
+    myTitle: 'Meine Notfallkontakte',
+    myHint: 'Wen die Kita anruft, wenn dir im Dienst etwas passiert. Der erste Kontakt wird zuerst angerufen. Du kannst sie hier selbst eintragen, ändern und sortieren. Leitung und Träger sehen sie und können sie ebenfalls ändern.',
+    myNone: 'Du hast noch keine Notfallkontakte eingetragen.',
+    myNoteHint: 'Den Hinweis sehen nur Leitung und Träger – am Kita-Tablet erscheint er nie.',
+    lastChanged: (by: string, at: string) => `zuletzt geändert von ${by} am ${at}`,
+    history: 'Änderungen',
+    historyHint: 'Wer die Notfallkontakte wann geändert hat (die neuesten 50).',
+    historyActions: { added: 'Kontakt hinzugefügt', changed: 'Kontakt geändert', deleted: 'Kontakt gelöscht', reordered: 'Reihenfolge geändert' },
     add: 'Notfallkontakt hinzufügen', edit: 'Notfallkontakt bearbeiten', confirmDelete: 'Diesen Notfallkontakt löschen?',
     moveUp: 'Nach oben', moveDown: 'Nach unten', callFirst: 'zuerst anrufen',
     fields: { name: 'Name', relation: 'Beziehung', phone: 'Telefon', phone2: 'Telefon 2', note: 'Hinweis' },
@@ -1217,10 +1226,8 @@ export const de = {
   staffEmergency: {
     /** „Meins“: the employee's own switch. */
     myTitle: 'Notfallkontakte am Tablet',
-    myContactsTitle: 'Diese Kontakte würden angezeigt (so, wie die Leitung sie eingetragen hat):',
-    myContactsNone: 'Es sind noch keine Notfallkontakte hinterlegt – bitte bei der Leitung melden.',
     myLabel: 'Meine Notfallkontakte am Kita-Tablet zeigen',
-    myHint: 'Dann können deine Kolleginnen und Kollegen im Notfall am Tablet deine Notfallkontakte sehen (nach Anmeldung mit Name und PIN). Du kannst das jederzeit wieder ausschalten.',
+    myHint: 'Dann können deine Kolleginnen und Kollegen im Notfall am Tablet deine Notfallkontakte sehen (nach Anmeldung mit Name und PIN): Name, Beziehung und Telefonnummern, so wie sie oben stehen – nie den Hinweis. Du kannst das jederzeit wieder ausschalten.',
     /** The employee page: the Leitung's record. */
     consentTitle: 'Notfallkontakte am Kita-Tablet',
     consentHint: 'Das Team sieht die Notfallkontakte einer Person am Tablet nur, wenn sie zugestimmt hat (nach Anmeldung mit Name und PIN). Ohne Zustimmung bleiben sie Leitung und Träger vorbehalten.',
@@ -1606,7 +1613,7 @@ export const de = {
     builtin: 'vorgegeben', addKind: 'Art hinzufügen', newKindPlaceholder: 'z. B. Hygienebelehrung',
     deleteKindConfirm: (name: string) => `Art „${name}“ löschen? Alle Einträge, die für die Mitarbeitenden dazu gespeichert sind, werden mit gelöscht.`,
     /** The employee's own page. */
-    myHint: 'Hier siehst du, was die Leitung für dich eingetragen hat. Stimmt etwas nicht, sprich bitte die Leitung an.',
+    myHint: 'Deine Pflichttermine und Fortbildungen trägt die Leitung für dich ein. Stimmt dort etwas nicht, sprich bitte die Leitung an. Deine Notfallkontakte pflegst du selbst.',
     myDueOn: 'Nächster Termin',
     /** The examinations of the JArbSchG in the settings: the law sets when they are due. */
     youthInterval: 'nach Gesetz – nur für Mitarbeitende unter 18',

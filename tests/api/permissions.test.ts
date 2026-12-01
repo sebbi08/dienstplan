@@ -52,6 +52,9 @@ const USER_ROUTES = [
   'my/requirements.get.ts',
   // The consent that colleagues see the own emergency contacts at the tablet: only the employee themselves, from the session.
   'my/emergency-consent.get.ts', 'my/emergency-consent.put.ts', 'my/emergency-contacts.get.ts',
+  // The own emergency contacts, kept by the employee themselves: the service checks every contact is the session's own.
+  'my/emergency-contacts.post.ts', 'my/emergency-contacts/[id].put.ts', 'my/emergency-contacts/[id].delete.ts',
+  'my/emergency-contacts/order.post.ts',
   // The employee's own staff talks (spec Bögen §3): only their own, only released forms.
   'my/talks/index.get.ts', 'my/talks/forms/[formId].get.ts', 'my/talks/forms/[formId].put.ts',
   'my/talks/forms/[formId]/submit.post.ts',
@@ -473,6 +476,15 @@ describe('API route permissions', () => {
       expect(source(route), route).toContain('requireUser(event)')
       expect(source(route), route).not.toMatch(/getRouterParam|getValidatedRouterParams|employeeId/)
     }
+    // The employee keeps their own contacts: the contact id comes from the request, the employee never (the service
+    // checks the contact is the session's own); never the tablet.
+    for (const route of ['my/emergency-contacts.post.ts', 'my/emergency-contacts/[id].put.ts', 'my/emergency-contacts/[id].delete.ts', 'my/emergency-contacts/order.post.ts']) {
+      expect(source(route), route).toContain('requireUser(event)')
+      expect(source(route), route).not.toMatch(/allowTerminal|employeeId|getRouterParam\(/)
+      expect(source(route), route).toMatch(/My\w+\(useDb\(\), user\b/)
+      expect(fixture[route], route).toEqual(['provider', 'admin', 'group_lead', 'observer'])
+    }
+    expect(permissionCalls('employees/[id]/emergency-contacts/history.get.ts')).toEqual([{ key: 'employees.view', options: '' }])
     expect(permissionCalls('employees/[id]/emergency-consent.get.ts')).toEqual([{ key: 'employees.view', options: '' }])
     expect(permissionCalls('employees/[id]/emergency-consent.put.ts')).toEqual([{ key: 'employees.edit', options: '' }])
     for (const route of ['employees/[id]/emergency-consent.get.ts', 'employees/[id]/emergency-consent.put.ts']) {

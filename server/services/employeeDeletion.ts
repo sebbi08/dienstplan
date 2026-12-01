@@ -11,7 +11,7 @@ import type { SessionUser, SnapshotData } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
   balanceAdjustments, bemProcesses, calendarEventEmployees, changeLog, childAttendanceChanges, childDevelopmentDocs, childNotes, childParentMeetings, children,
-  earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays,
+  earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays,
   formAttachments, formEditors, forms, knowledgeConfirmations, longAbsences, maternityCases, signRequestRecipients, signUnlocks, parentalLeaveBirths, parentalLeaves,
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
   formReads, releaseSnapshots, requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes,
@@ -199,6 +199,8 @@ const immediateFieldsSet = (employeeId: number) => and(eq(employees.id, employee
 ))
 const IMMEDIATE_ROWS: readonly EmployeeRows[] = [
   { table: employeeEmergencyContacts, column: employeeEmergencyContacts.employeeId },
+  // Who changed the emergency contacts when: goes with them.
+  { table: employeeEmergencyContactLog, column: employeeEmergencyContactLog.employeeId },
   // The children (Kinderkrankentage, Pflegeversicherung): personal data; „Kind krank“ entries only lose the link.
   { table: employeeChildren, column: employeeChildren.employeeId },
   // The consent to show them at the tablet, with its log: personal data of the same kind.

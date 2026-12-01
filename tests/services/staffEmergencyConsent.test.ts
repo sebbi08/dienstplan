@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { employeeEmergencyConsentLog } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
-import { addEmergencyContact } from '../../server/services/emergencyContacts'
 import {
-  getEmployeeEmergencyConsent, getMyEmergencyConsent, getMyEmergencyContacts, listTabletEmergencyContacts, setEmployeeEmergencyConsent,
+  addEmergencyContact, addMyEmergencyContact, deleteMyEmergencyContact, listMyEmergencyContacts, updateMyEmergencyContact,
+} from '../../server/services/emergencyContacts'
+import {
+  getEmployeeEmergencyConsent, getMyEmergencyConsent, listTabletEmergencyContacts, setEmployeeEmergencyConsent,
   setMyEmergencyConsent,
 } from '../../server/services/staffEmergencyConsent'
 import { setTabletSettings } from '../../server/services/tabletSettings'
@@ -40,9 +42,9 @@ describe('emergency contacts of the staff at the tablet, only with consent', () 
     annaUser = addUser(db, 'anna', 'observer', anna)
     leitung = addUser(db, 'leitung', 'admin')
     tablet = addUser(db, 'tablet', 'terminal')
-    addEmergencyContact(db, 1, anna, contact('Anton'))
-    addEmergencyContact(db, 1, anna, { ...contact('Antonia'), relation: 'Schwester', phone2: '' })
-    addEmergencyContact(db, 1, carla, contact('Claus'))
+    addEmergencyContact(db, leitung, 1, anna, contact('Anton'))
+    addEmergencyContact(db, leitung, 1, anna, { ...contact('Antonia'), relation: 'Schwester', phone2: '' })
+    addEmergencyContact(db, leitung, 1, carla, contact('Claus'))
   })
 
   it('shows nobody by default, whatever contacts are entered', () => {
@@ -117,13 +119,26 @@ describe('emergency contacts of the staff at the tablet, only with consent', () 
       .toEqual(['written:true', 'written:false', 'self:true'])
   })
 
-  it('the employee sees their own contacts as colleagues would, without the note', () => {
-    expect(getMyEmergencyContacts(db, annaUser)).toEqual([
-      { name: 'Anton', relation: 'Ehemann', phone: '0171 111', phone2: '0171 222' },
-      { name: 'Antonia', relation: 'Schwester', phone: '0171 111', phone2: '' },
-    ])
-    expect(getMyEmergencyContacts(db, addUser(db, 'berta', 'observer', berta))).toEqual([])
-    expect(errorCode(() => getMyEmergencyContacts(db, addUser(db, 'leitung2', 'admin')))).toBe('no_employee')
+  it('the employee sees their own contacts (with the note, which the tablet never shows)', () => {
+    expect(listMyEmergencyContacts(db, annaUser).map(({ name, note }) => [name, note])).toEqual([['Anton', 'geheim'], ['Antonia', 'geheim']])
+    expect(listMyEmergencyContacts(db, addUser(db, 'berta', 'observer', berta))).toEqual([])
+    expect(errorCode(() => listMyEmergencyContacts(db, addUser(db, 'leitung2', 'admin')))).toBe('no_employee')
+  })
+
+  it('the employee\'s own changes show at the tablet at once; without contacts left they drop out of the list', () => {
+    setMyEmergencyConsent(db, annaUser, true, NOW)
+    const token = unlock()
+    const [anton, antonia] = listMyEmergencyContacts(db, annaUser).map(row => row.id)
+    updateMyEmergencyContact(db, annaUser, anton!, { ...contact('Anton Neu'), phone: '0160 999' }, NOW)
+    addMyEmergencyContact(db, annaUser, contact('Agathe'), NOW)
+    expect(list(token)[0]!.contacts.map(row => [row.name, row.phone])).toEqual([['Anton Neu', '0160 999'], ['Antonia', '0171 111'], ['Agathe', '0171 111']])
+    expect(JSON.stringify(list(token))).not.toContain('geheim')
+    for (const row of listMyEmergencyContacts(db, annaUser)) deleteMyEmergencyContact(db, annaUser, row.id, NOW)
+    expect(antonia).toBeDefined()
+    expect(names(token)).toEqual([])
+    // The consent stays as it was: new contacts show again.
+    addMyEmergencyContact(db, annaUser, contact('Anton'), NOW)
+    expect(names(token)).toEqual(['Anna'])
   })
 
   it('needs an own account and an employee for the own switch', () => {
@@ -198,11 +213,11 @@ describe('emergency contacts of the staff at the tablet, only with consent', () 
   it('lists only consenting employees of the tablet\'s facility who have not left', () => {
     const hort = addFacility(db, 'Hort')
     const otherPerson = addEmployee(db, 'Fremde', { facilityId: hort })
-    addEmergencyContact(db, hort, otherPerson, contact('Fritz'))
+    addEmergencyContact(db, leitung, hort, otherPerson, contact('Fritz'))
     const left = addEmployee(db, 'Gone', { leftOn: '2026-09-01' })
-    addEmergencyContact(db, 1, left, contact('Gerd'))
+    addEmergencyContact(db, leitung, 1, left, contact('Gerd'))
     const leaving = addEmployee(db, 'Leaving', { leftOn: '2026-10-06' })
-    addEmergencyContact(db, 1, leaving, contact('Lars'))
+    addEmergencyContact(db, leitung, 1, leaving, contact('Lars'))
     for (const id of [anna, carla, otherPerson, left, leaving]) {
       setEmployeeEmergencyConsent(db, leitung, id === otherPerson ? hort : 1, id, { consent: true, date: '2026-10-01' }, NOW)
     }
