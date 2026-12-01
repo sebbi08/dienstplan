@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { employeeEmergencyContactLog, employeeEmergencyContacts, employees } from '../../server/db/schema'
 import {
-  addEmergencyContact, addMyEmergencyContact, deleteEmergencyContact, deleteMyEmergencyContact, listAllEmergencyContacts,
+  CONTACT_LOG_KEEP, MAX_EMERGENCY_CONTACTS, addEmergencyContact, addMyEmergencyContact, deleteEmergencyContact, deleteMyEmergencyContact, listAllEmergencyContacts,
   listEmergencyContactChanges, listEmergencyContacts, listMyEmergencyContacts, reorderEmergencyContacts, reorderMyEmergencyContacts,
   updateEmergencyContact, updateMyEmergencyContact,
 } from '../../server/services/emergencyContacts'
@@ -123,6 +123,19 @@ describe('who changed the emergency contacts and when', () => {
     expect(log().map(([action]) => action)).toEqual(['added', 'added'])
   })
 
+  it(`keeps only the newest ${CONTACT_LOG_KEEP} changes per person`, () => {
+    const id = addEmergencyContact(db, leitung, 1, anna, contact('Max'), T1)
+    addEmergencyContact(db, leitung, 1, ben, contact('Eva'), T1)
+    for (let index = 0; index < CONTACT_LOG_KEEP + 5; index++) {
+      updateEmergencyContact(db, leitung, 1, id, contact('Max', { phone: `0171 ${index}` }), T2)
+    }
+    const annaLog = db.select().from(employeeEmergencyContactLog).where(eq(employeeEmergencyContactLog.employeeId, anna)).all()
+    expect(annaLog).toHaveLength(CONTACT_LOG_KEEP)
+    expect(annaLog.every(row => row.action === 'changed')).toBe(true)
+    // Another person's log stays.
+    expect(listEmergencyContactChanges(db, 1, ben)).toHaveLength(1)
+  })
+
   it('shows contacts from before without a stamp, and only the facility\'s employees\' logs', () => {
     db.insert(employeeEmergencyContacts).values({ employeeId: anna, name: 'Alt', phone: '1' }).run()
     expect(listEmergencyContacts(db, 1, anna)[0]).toMatchObject({ updatedAt: null, updatedByName: null })
@@ -191,6 +204,20 @@ describe('the employee keeps their own emergency contacts', () => {
       expect(errorCode(() => reorderMyEmergencyContacts(db, user, [id]))).toBe('no_employee')
     }
     expect(names(anna)).toEqual(['Max'])
+  })
+
+  it(`allows at most ${MAX_EMERGENCY_CONTACTS} contacts per person, own or entered by the Leitung; a deleted one frees a place`, () => {
+    for (let index = 0; index < MAX_EMERGENCY_CONTACTS - 1; index++) addEmergencyContact(db, leitung, 1, anna, contact(`K${index}`))
+    const last = addMyEmergencyContact(db, annaUser, contact('Letzter'))
+    expect(errorCode(() => addMyEmergencyContact(db, annaUser, contact('Zu viel')))).toBe('emergency_contact_limit')
+    expect(errorCode(() => addEmergencyContact(db, leitung, 1, anna, contact('Zu viel')))).toBe('emergency_contact_limit')
+    expect(own(annaUser)).toHaveLength(MAX_EMERGENCY_CONTACTS)
+    // Nothing logged for the refused ones; others are not affected.
+    expect(listEmergencyContactChanges(db, 1, anna)).toHaveLength(MAX_EMERGENCY_CONTACTS)
+    addMyEmergencyContact(db, benUser, contact('Ben-Kontakt'))
+    deleteMyEmergencyContact(db, annaUser, last)
+    addMyEmergencyContact(db, annaUser, contact('Neu'))
+    expect(own(annaUser)).toHaveLength(MAX_EMERGENCY_CONTACTS)
   })
 
   it('Leitung still edits the contacts the employee entered', () => {
@@ -286,14 +313,9 @@ describe('who gets the emergency contacts', () => {
 
   const source = (route: string) => readFileSync(join(process.cwd(), 'server', 'api', ...route.split('/')), 'utf8')
 
-  it('the own contacts: every own account, never the tablet; only the session decides whose they are', () => {
-    for (const route of OWN_ROUTES) {
-      expect(fixture[route], route).toEqual(['provider', 'admin', 'group_lead', 'observer'])
-      const code = source(route)
-      expect(code, route).toContain('requireUser(event)')
-      expect(code, route).not.toMatch(/allowTerminal|employeeId|requirePermission/)
-      expect(code, route).toMatch(/My(EmergencyContact|EmergencyContacts)\(useDb\(\), user/)
-    }
+  // The tablet's refusal and the own-only rule are tested on the routes themselves (tests/api/emergencyContactRoutes.test.ts).
+  it('the own contacts: every own account, never the tablet', () => {
+    for (const route of OWN_ROUTES) expect(fixture[route], route).toEqual(['provider', 'admin', 'group_lead', 'observer'])
   })
 
   // The consenting colleagues at the unlocked tablet (terminal/staff-emergency-contacts, served by staffEmergencyConsent)

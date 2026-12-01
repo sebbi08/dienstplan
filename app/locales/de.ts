@@ -4416,6 +4416,7 @@ export const de = {
     emergency_contact_not_found: 'Dieser Notfallkontakt existiert nicht mehr.',
     emergency_contact_name_required: 'Bitte einen Namen für den Notfallkontakt angeben.',
     emergency_contact_phone_required: 'Bitte eine Telefonnummer für den Notfallkontakt angeben.',
+    emergency_contact_limit: 'Höchstens 10 Notfallkontakte je Person.',
     emergency_consent_date_invalid: 'Bitte das Datum der schriftlichen Zustimmung angeben. Es darf nicht in der Zukunft liegen.',
     emergency_consent_self_only: 'Die Person hat selbst zugestimmt. Nur sie kann die Zustimmung wieder ausschalten.',
     emergency_consent_withdrawn_by_self: 'Die Person hat die Zustimmung selbst zurückgenommen. Eine neue schriftliche Zustimmung gilt nur mit einem späteren Datum als dem Widerruf.',

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, max } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, lte, max } from 'drizzle-orm'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
   EmergencyContactChangeAction, EmergencyContactChangeDto, EmergencyContactDto, EmergencyContactInput, EmergencyContactListRowDto,
@@ -54,8 +54,21 @@ function checkedContact(input: EmergencyContactInput): EmergencyContactInput {
   return checked
 }
 
+/** At most this many contacts per person, for everybody (own account and office): 400 emergency_contact_limit. */
+export const MAX_EMERGENCY_CONTACTS = 10
+/** The log keeps the newest this many changes per person; older ones go on the next write. */
+export const CONTACT_LOG_KEEP = 200
+
 function log(db: Db, employeeId: number, action: EmergencyContactChangeAction, change: Change): void {
   db.insert(employeeEmergencyContactLog).values({ employeeId, action, byName: change.by, at: change.at }).run()
+  const oldest = db.select({ id: employeeEmergencyContactLog.id }).from(employeeEmergencyContactLog)
+    .where(eq(employeeEmergencyContactLog.employeeId, employeeId)).orderBy(desc(employeeEmergencyContactLog.id))
+    .limit(1).offset(CONTACT_LOG_KEEP).get()
+  if (oldest) {
+    db.delete(employeeEmergencyContactLog).where(and(
+      eq(employeeEmergencyContactLog.employeeId, employeeId), lte(employeeEmergencyContactLog.id, oldest.id),
+    )).run()
+  }
 }
 
 // The writes, once the employee (or the contact) has been checked by the caller.
@@ -63,6 +76,9 @@ function log(db: Db, employeeId: number, action: EmergencyContactChangeAction, c
 function insertContact(db: Db, employeeId: number, input: EmergencyContactInput, change: Change): number {
   const checked = checkedContact(input)
   return db.transaction((tx) => {
+    const existing = tx.select({ n: count() }).from(employeeEmergencyContacts)
+      .where(eq(employeeEmergencyContacts.employeeId, employeeId)).get()?.n ?? 0
+    if (existing >= MAX_EMERGENCY_CONTACTS) throw new ServiceError(400, 'emergency_contact_limit')
     const sortOrder = (tx.select({ value: max(employeeEmergencyContacts.sortOrder) }).from(employeeEmergencyContacts)
       .where(eq(employeeEmergencyContacts.employeeId, employeeId)).get()?.value ?? -1) + 1
     const id = tx.insert(employeeEmergencyContacts)

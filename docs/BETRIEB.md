@@ -1235,8 +1235,8 @@ Quellen: ArbMedVV mit Anhang, AMR 2.1 (Fristen der Pflichtvorsorge); § 34 Abs. 
 Im Reiter **Stammdaten** steht unter den Stammdaten der Abschnitt **„Notfallkontakte“**: wen ihr anruft, wenn der
 Person im Dienst etwas passiert. Je Kontakt: **Name** und **Telefon** (beides Pflicht), **Beziehung** (z. B. „Ehemann“,
 „Mutter“), **Telefon 2** und ein **Hinweis** (z. B. „nur abends erreichbar“). Mit den Pfeilen ↑↓ legst du die
-Reihenfolge fest – **der erste Kontakt wird zuerst angerufen**. Sehen und ändern können die Notfallkontakte
-**Leitung und Träger** und **die Person selbst**; das Tablet zeigt sie nur mit Zustimmung (siehe unten).
+Reihenfolge fest – **der erste Kontakt wird zuerst angerufen**; höchstens 10 Kontakte je Person. Sehen und ändern können die
+Notfallkontakte **Leitung und Träger** und **die Person selbst**; das Tablet zeigt sie nur mit Zustimmung (siehe unten).
 
 - **Mitarbeiter mit eigenem Konto** pflegen ihre eigenen Notfallkontakte selbst: unter **„Meine Pflichttermine“ →
   „Meine Notfallkontakte“** hinzufügen, ändern, mit ↑↓ sortieren und löschen – mit denselben Feldern und Pflichtangaben
@@ -1244,7 +1244,8 @@ Reihenfolge fest – **der erste Kontakt wird zuerst angerufen**. Sehen und änd
   Aufschließen), und wer kein Konto hat, kann sie nicht selbst ändern – dann trägt sie die Leitung ein.
 - Bei jedem Kontakt steht **„zuletzt geändert von ‹Name› am ‹Datum›“** (bei Kontakten von vor dieser Funktion fehlt die
   Zeile). Unter der Liste klappt **„Änderungen“** auf: wer wann einen Kontakt hinzugefügt, geändert, gelöscht oder die
-  Reihenfolge geändert hat (die neuesten 50; ohne die alten Werte). Das sehen Leitung und Träger.
+  Reihenfolge geändert hat (angezeigt die neuesten 50, aufbewahrt die neuesten 200; ohne die alten Werte). Das sehen
+  Leitung und Träger.
 
 **„Notfallkontakte
 drucken“** (oben auf der Seite *Mitarbeitende* und im Abschnitt selbst) öffnet die Liste **„Notfallkontakte aller
