@@ -336,7 +336,20 @@ export function getMonthPlan(
   eventAudience: EventAudience = eventAudienceOf(db, viewer), view: PlanView = SCREEN_VIEW,
 ): MonthPlanDto {
   const seesHours = can(viewer.permissions, 'plan.edit') && (!view.print || view.hours)
-  return planHoursFor(monthPlanOf(db, viewer, facilityId, year, month, today, eventAudience), seesHours)
+  return planHoursFor(withAwayDays(monthPlanOf(db, viewer, facilityId, year, month, today, eventAudience)), seesHours)
+}
+
+/**
+ * `longAbsence.away`: the shown persons' days of the month inside a long absence (from the periods, before planHoursFor
+ * takes them away from whoever may not see the line), without the reason – so the day overview leaves out a person on
+ * such a day alike for every viewer, also on a day with Urlaub, a Fortbildung or a (masked) Krank entry.
+ */
+function withAwayDays(plan: MonthPlanDto): MonthPlanDto {
+  const shown = new Set(plan.employees.map(employee => employee.id))
+  const away = new Set(plan.longAbsence.people.filter(item => shown.has(item.employeeId)).flatMap(item => plan.days
+    .filter(day => item.from <= day.date && (item.to === null || day.date <= item.to))
+    .map(day => cellKey(item.employeeId, day.date))))
+  return { ...plan, longAbsence: { ...plan.longAbsence, away: [...away] } }
 }
 
 /**

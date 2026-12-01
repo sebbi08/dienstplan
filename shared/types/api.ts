@@ -1572,6 +1572,12 @@ export interface LongAbsencePlanDto {
    * „abwesend“). Not the days of a full Elternzeit (`parentalLeave` marks them).
    */
   cells: Record<string, LongAbsenceReason | null>
+  /**
+   * The shown persons' days of the month inside a long absence (any day, with an entry or not), keyed by cellKey, without
+   * the reason: the day overview leaves them out alike for every viewer, also for whoever gets no periods (`people`);
+   * only real work planned keeps them there. Set by getMonthPlan (server/services/plan.ts, withAwayDays).
+   */
+  away?: string[]
 }
 
 /** An entry in "Mein Dienstplan"; a help-out duty carries the name of the facility it is in. */

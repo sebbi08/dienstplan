@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dayInfoLines, escapeClosesOverview, noticesSummary, notificationCounts, readInfoHidden, writeInfoHidden } from '../../app/utils/planCompact'
 import {
-  PRINT_MIN_ZOOM, PRINT_PAGE_WIDTH, PRINT_WIDTHS, planColumnKinds, printHeadingNotes, printLayout, type PrintColumnKind,
+  PRINT_MIN_ZOOM, PRINT_PAGE_WIDTH, PRINT_WIDTHS, planColumnKinds, printHeadingNotes, printLayout, printSearch, type PrintColumnKind,
 } from '../../app/utils/planPrint'
 import { printFileName } from '../../app/utils/printFileName'
+import { PDF_PATH } from '../../server/utils/pdf'
 import type { CalendarEventDto, ReleaseNotificationStatusDto } from '../../shared/types/api'
 
 const source = (path: string) => readFileSync(new URL(`../../app/${path}`, import.meta.url), 'utf8')
@@ -227,6 +228,29 @@ describe('the plan printout on A4 landscape', () => {
 
   it('prints each part from a new page', () => {
     expect(source('pages/print/[year]/[month].vue')).toContain('break-before-page')
+  })
+})
+
+describe('the PDF page of the plan printout', () => {
+  // Every combination of group, „Interne Termine mitdrucken“ and „Stunden mitdrucken“, in the one order PDF_PATH accepts.
+  it.each([
+    [null, false, false, ''],
+    [3, false, false, '?group=3'],
+    [null, true, false, '?internal=1'],
+    [null, false, true, '?hours=1'],
+    [3, true, false, '?group=3&internal=1'],
+    [3, false, true, '?group=3&hours=1'],
+    [null, true, true, '?internal=1&hours=1'],
+    [3, true, true, '?group=3&internal=1&hours=1'],
+  ] as const)('group %s, internal %s, hours %s → „%s“, accepted for the PDF', (group, internal, hours, expected) => {
+    const search = printSearch({ group, internal, hours })
+    expect(search).toBe(expected)
+    expect(PDF_PATH.test(`/print/2026/12${search}`)).toBe(true)
+  })
+
+  it('is what the print page passes to „PDF herunterladen“', () => {
+    expect(source('pages/print/[year]/[month].vue'))
+      .toContain('const search = computed(() => printSearch({ group: group.value, internal: internal.value, hours: hours.value }))')
   })
 })
 

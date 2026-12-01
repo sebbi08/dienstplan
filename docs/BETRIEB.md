@@ -4623,9 +4623,14 @@ Kontos).
 - **Das eigene Stundenkonto** bleibt sichtbar, wo es schon war: oben auf „Mein Dienstplan“ im Kasten der
   Zeiterfassung („Stand heute“, „Voraussichtlich Monatsende“ – nur die eigenen Stunden). Ebenso sieht jeder unter „Mein
   Dienstplan“ an den eigenen Tagen einer längeren Abwesenheit „Längere Abwesenheit“.
-- **Ausdruck und PDF zeigen die Stunden nie** – für niemanden, auch nicht für die Leitung. Ohne Stunden gibt es im
-  Ausdruck keine Wochenzeilen „KW …“ (zwischen den Wochen bleibt eine Leerzeile) und keine Zeile „Längere Abwesenheit“;
-  wer ganz abwesend ist, fehlt wie bisher im Plan.
+- **Ausdruck und PDF zeigen die Stunden standardmäßig nicht** – für niemanden, auch nicht für die Leitung; nur mit dem
+  Häkchen „Stunden mitdrucken“ (nächster Punkt, nur für die, die den Dienstplan bearbeiten dürfen) stehen sie
+  darin. Ohne Stunden gibt es im Ausdruck keine Wochenzeilen „KW …“ (zwischen den Wochen bleibt eine Leerzeile; damit
+  fehlt dort auch der Name der Wochenvorlage) und keine Zeile „Längere Abwesenheit“; wer ganz abwesend ist, fehlt wie
+  bisher im Plan.
+- **Tagesübersicht:** Wer an einem Tag in einer längeren Abwesenheit ist, steht in der Tagesübersicht für alle gleich
+  nicht – auch an einem Tag mit Urlaub, Fortbildung oder „abwesend“ –, außer es ist dort ein Dienst geplant. Der Server
+  schickt dafür nur die betroffenen Tage mit, ohne Grund und ohne Zeitraum.
 - **„Stunden mitdrucken (nur für die Leitung)“:** Wer den Dienstplan bearbeiten darf, sieht auf der Druckseite dieses
   Häkchen (aus, wenn die Seite geöffnet wird; es wird nicht gemerkt). Mit Häkchen stehen die Stunden und die Zeile
   „Längere Abwesenheit“ im Ausdruck wie am Bildschirm, die Überschrift jedes Teils sagt in Orange **„mit Stunden –

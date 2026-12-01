@@ -1,3 +1,4 @@
+import { INTERNAL_QUERY } from '#shared/domain/calendarEvents'
 import type { ReleaseDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDateTime } from '~/utils/format'
@@ -11,6 +12,18 @@ import { formatDateTime } from '~/utils/format'
 
 /** „Stunden mitdrucken“ in the print view's query (`&hours=1`; also passed on to the plan route and the PDF). */
 export const PRINT_HOURS_QUERY = 'hours'
+
+/**
+ * The print view's choices for the PDF page („PDF herunterladen“): `?group=…&internal=1&hours=1`, each only when chosen,
+ * always in this order – PDF_PATH (server/utils/pdf.ts) accepts no other.
+ */
+export function printSearch(choice: { group: number | null; internal: boolean; hours: boolean }): string {
+  const query = new URLSearchParams({
+    ...(choice.group ? { group: String(choice.group) } : {}), ...(choice.internal ? { [INTERNAL_QUERY]: '1' } : {}),
+    ...(choice.hours ? { [PRINT_HOURS_QUERY]: '1' } : {}),
+  })
+  return query.size ? `?${query}` : ''
+}
 
 /** The page's content width in CSS px: A4 landscape (297 mm) minus 2 × 8 mm margin (app/assets/css/main.css), 96 px per inch. */
 export const PRINT_PAGE_WIDTH = 1062

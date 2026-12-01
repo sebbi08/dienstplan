@@ -8,6 +8,7 @@ import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
 import { PLAN_EDITOR_QUERY } from '../../shared/domain/tablet'
 import type { MonthPlanDto, SessionUser } from '../../shared/types/api'
+import { dayOverviewPeople } from '../../app/utils/longAbsence'
 import { addEmployee, addUser, codeId, createTestDb } from '../helpers/fixtures'
 
 /**
@@ -162,6 +163,32 @@ describe('the plan\'s hours and the line „Längere Abwesenheit“', () => {
     expectHours(await plan(tablet, editorQuery, token))
     expect(hoursOf(await plan(tablet, { ...editorQuery, ...PRINT }, token))).toEqual(NONE)
     expectHours(await plan(tablet, { ...editorQuery, ...PRINT_HOURS }, token))
+  })
+
+  it('keeps the day overview the same for staff: a person in a long absence is left out also on Urlaub, Fortbildung and Krank', async () => {
+    // Cora away from 14.12. (the column stays); Urlaub, a Fortbildung and Krank inside the period, a duty before it.
+    const cora = addEmployee(db, 'Cora')
+    createLongAbsence(db, leitung, { facilityId: 1, ownEmployeeId: lena }, cora, { reason: 'sick', start: '2026-12-14', end: null })
+    const code = (date: string, key: string) => db.insert(entries).values({
+      employeeId: cora, date, kind: 'code', absenceCodeId: codeId(db, key), updatedAt: '2026-11-01T00:00:00.000Z',
+    }).run()
+    code('2026-12-15', 'vacation')
+    code('2026-12-16', 'training')
+    code('2026-12-17', 'sick')
+    db.insert(entries).values({ employeeId: cora, date: '2026-12-11', kind: 'special', start: 480, end: 900, updatedAt: '2026-11-01T00:00:00.000Z' }).run()
+    await call('release.post', leitung, { params: month })
+    const listed = (answer: MonthPlanDto, date: string) =>
+      dayOverviewPeople(answer, answer.employees.filter(employee => employee.id === cora), date).counted.length > 0
+    const dates = ['2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']
+    const editorPlan = await plan(leitung)
+    const staffPlan = await plan(mitarbeiterin)
+    expect(dates.map(date => listed(editorPlan, date))).toEqual([true, false, false, false, false])
+    expect(dates.map(date => listed(staffPlan, date))).toEqual([true, false, false, false, false])
+    // Without a period or a reason for staff: only the days.
+    expect(staffPlan.longAbsence.people).toEqual([])
+    expect(staffPlan.longAbsence.away).toContain(`${cora}|2026-12-17`)
+    expect(staffPlan.longAbsence.away).not.toContain(`${cora}|2026-12-11`)
+    expect(JSON.stringify(staffPlan.longAbsence)).not.toMatch(/sick|rehab|other|"from"|"to"/)
   })
 
   it('goes with the right to edit the plan, not the role: a staff member with it sees them, at the tablet too', async () => {

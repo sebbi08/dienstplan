@@ -64,4 +64,22 @@ describe('the day overview on a day of a long absence', () => {
     expect(result.kept.map(employee => employee.id)).toEqual([2])
     expect(dayOverviewPeople(overview, [column(1)], '2026-11-30').counted.map(employee => employee.id)).toEqual([1])
   })
+
+  it('leaves out the same people for a viewer without periods: the server\'s away days, with or without an entry', () => {
+    const day = '2026-12-03'
+    const code = (employeeId: number, codeKey: string) => ({ ...shift(employeeId, day), kind: 'code', codeKey, start: null, end: null }) as EntryDto
+    // Staff get no periods (`people`), only the away days without a reason: 1 has Urlaub, 2 a Fortbildung, 3 a masked
+    // Krank („abwesend“), 4 nothing, 5 a duty, 6 is not away.
+    const staffView = plan({
+      entries: [code(1, 'vacation'), code(2, 'training'), code(3, 'sick'), shift(5, day), shift(6, day)],
+      longAbsence: { people: [], hidden: [], cells: { [`4|${day}`]: null }, dutyCells: [], away: [1, 2, 3, 4, 5].map(id => `${id}|${day}`) },
+    })
+    const columns = [1, 2, 3, 4, 5, 6].map(id => column(id))
+    expect(dayOverviewPeople(staffView, columns, day).counted.map(employee => employee.id)).toEqual([5, 6])
+    // The editor's view with the periods: the same people.
+    const editorView = { ...staffView, longAbsence: { ...staffView.longAbsence, people: [1, 2, 3, 4, 5].map(id => person(id, '2026-12-01', null)) } }
+    expect(dayOverviewPeople(editorView, columns, day).counted.map(employee => employee.id)).toEqual([5, 6])
+    // On a day outside the absence everybody is listed.
+    expect(dayOverviewPeople(staffView, columns, '2026-12-04').counted).toHaveLength(6)
+  })
 })

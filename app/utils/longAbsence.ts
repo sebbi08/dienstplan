@@ -60,10 +60,11 @@ export function dayOverviewPeople<E extends { id: number }>(
 }
 
 /**
- * The person is in a long absence on the date: one of the plan's periods covers it, or – for whoever gets no periods
- * (only plan editors see the line, planHoursFor) – the day is marked as one in the plan (a working day without an entry).
+ * The person is in a long absence on the date: the server's away days (`away`, the same for every viewer and without the
+ * reason – also for whoever gets no periods, as only plan editors see the line), else one of the plan's periods.
  */
 export function longAbsentOn(plan: Pick<MonthPlanDto, 'longAbsence'>, employeeId: number, date: string): boolean {
-  if (plan.longAbsence?.cells && cellKey(employeeId, date) in plan.longAbsence.cells) return true
+  const away = plan.longAbsence?.away
+  if (away) return away.includes(cellKey(employeeId, date))
   return (plan.longAbsence?.people ?? []).some(item => item.employeeId === employeeId && item.from <= date && (item.to === null || date <= item.to))
 }

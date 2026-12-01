@@ -8,7 +8,7 @@ import { errorCode, errorMessage } from '~/utils/errors'
 import { monthTitle } from '~/utils/format'
 import { planBlocks, shownGroup } from '~/utils/groups'
 import { planWithoutHidden } from '~/utils/longAbsence'
-import { PRINT_HOURS_QUERY, planColumnKinds, printHeadingNotes, printLayout } from '~/utils/planPrint'
+import { PRINT_HOURS_QUERY, planColumnKinds, printHeadingNotes, printLayout, printSearch } from '~/utils/planPrint'
 import { printFileName } from '~/utils/printFileName'
 
 definePageMeta({ layout: false })
@@ -50,14 +50,8 @@ const group = computed(() => (plan.value ? shownGroup(plan.value, Number(route.q
 const groupName = computed(() => plan.value?.groups.find(candidate => candidate.id === group.value)?.name ?? null)
 // „-intern“ at the end with „Interne Termine mitdrucken“, „-mit-Stunden“ with „Stunden mitdrucken“ (printFileName).
 const fileName = computed(() => printFileName(['Dienstplan', year, String(month).padStart(2, '0'), groupName.value], internal.value, hours.value))
-/** What the PDF page needs too, in this order (PDF_PATH): the group, „Interne Termine mitdrucken“, „Stunden mitdrucken“. */
-const search = computed(() => {
-  const query = new URLSearchParams({
-    ...(group.value ? { group: String(group.value) } : {}), ...(internal.value ? { [INTERNAL_QUERY]: '1' } : {}),
-    ...(hours.value ? { [PRINT_HOURS_QUERY]: '1' } : {}),
-  })
-  return query.size ? `?${query}` : ''
-})
+/** What the PDF page needs too, in the order PDF_PATH accepts (printSearch): the group, „Interne Termine“, „Stunden“. */
+const search = computed(() => printSearch({ group: group.value, internal: internal.value, hours: hours.value }))
 
 /**
  * A4 landscape: the plan in its fixed print widths, scaled down to the page width; a plan too wide for that (many people)
