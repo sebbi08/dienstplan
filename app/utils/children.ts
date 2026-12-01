@@ -4,6 +4,7 @@ import { MAX_UPLOAD_BYTES } from '#shared/domain/uploads'
 import type { ChildContactDto, SectionStamp } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDateTime } from '~/utils/format'
+import { schoolStartToSave } from '~/utils/schoolStartForm'
 
 /** `tel:` link target (digits and plus only, so spaces and slashes do not matter); undefined for text without a digit. */
 export function telHref(phone: string): string | undefined {
@@ -48,3 +49,15 @@ export function ageAtStartText(birthDate: IsoDate, start: IsoDate | null): strin
   const { years, months } = ageOn(birthDate, start)
   return de.children.age(years, months)
 }
+
+/**
+ * The master data form's fields as they would be saved, for the check for unsaved edits: the school start as the save
+ * stores it, so an untouched prefill of „Ändern“ (still automatic) is no edit.
+ */
+export function masterFieldsJson(form: { schoolStartDate: string }, schoolStartPrefill: string): string {
+  return JSON.stringify({ ...form, schoolStartDate: schoolStartToSave({ value: form.schoolStartDate, prefill: schoolStartPrefill }) })
+}
+
+/** Whether the master data form has unsaved edits: it is open and its fields differ from what it was filled with. */
+export const masterFormDirty = (editing: boolean, fieldsJson: string, filledJson: string): boolean =>
+  editing && fieldsJson !== filledJson

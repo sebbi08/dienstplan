@@ -6,6 +6,9 @@ const { rights } = useChildRights()
 // back to the list.
 if (!rights.value?.canEdit) await navigateTo('/children')
 
+// Typed-in master data asks before the page is left (useDirty in the form).
+useUnsavedGuard()
+
 const lookups = useChildLookups()
 await lookups.ready
 // "Vormerkung anlegen" links here with ?status=waitlist, so the form starts as a waitlist entry.

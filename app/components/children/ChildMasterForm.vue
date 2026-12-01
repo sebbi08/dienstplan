@@ -4,7 +4,7 @@ import type { AdmissionStatus } from '#shared/domain/children'
 import { computedSchoolStart } from '#shared/domain/schoolStart'
 import type { AgeLimitWarningDto, CapacityWarningDto, ChildMasterInput, ChildMasterUpdateInput, ChildRecordDto, SchoolOptionDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { orNull } from '~/utils/children'
+import { masterFieldsJson, masterFormDirty, orNull } from '~/utils/children'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { automaticSchoolStart, openSchoolStart, resyncSchoolStart, schoolStartToSave, type SchoolStartInput } from '~/utils/schoolStartForm'
@@ -38,6 +38,17 @@ let loadedGroupId: number | null = null
 const schoolStartOpen = ref(false)
 /** The computed date "Ändern" put into the input ('' = none, see `SchoolStartInput`). */
 const schoolStartPrefill = ref('')
+/**
+ * The fields as the form was filled (or last saved): while the open form differs, leaving the page asks first
+ * (useUnsavedGuard on the record and on „Kind anlegen“; at the tablet also „Zurück“ and „Start“).
+ */
+const filledJson = ref('')
+const fieldsJson = () => masterFieldsJson(form, schoolStartPrefill.value)
+useDirty(() => masterFormDirty(editing.value, fieldsJson(), filledJson.value))
+/** Saved or discarded on purpose: the navigation that follows must not ask. */
+function markClean() {
+  filledJson.value = fieldsJson()
+}
 function reset() {
   const master = props.child?.master
   loadedGroupId = master?.groupId ?? null
@@ -51,6 +62,7 @@ function reset() {
         infoMeetingDate: master.infoMeetingDate ?? '', schoolStartDate: master.schoolStartDate ?? '',
       }
     : { ...empty, admissionStatus: props.initialStatus ?? 'contract', waitlistedOn: props.initialStatus === 'waitlist' ? today : '' })
+  markClean()
 }
 reset()
 // Another section's save refreshes the record; do not wipe what is being typed here.
@@ -221,6 +233,7 @@ async function create(): Promise<boolean> {
     const answer = await $fetch<{ id: number; capacityWarnings: CapacityWarningDto[]; ageLimitWarnings: AgeLimitWarningDto[] }>('/api/children', { method: 'POST', body: input })
     const { id } = answer
     showCapacityWarnings(answer)
+    markClean()
     // The guard in save() holds until the navigation is done, so the child cannot be created twice.
     const hidden = hiddenAtTablet(input)
     if (hidden) {
@@ -249,7 +262,10 @@ async function update(): Promise<boolean> {
   const hidden = hiddenAtTablet(input)
   if (!hidden) return run(request, de.common.saved)
   const ok = await runWithoutReload(request, HIDDEN_SAVED[hidden])
-  if (ok) await navigateTo('/children')
+  if (ok) {
+    markClean()
+    await navigateTo('/children')
+  }
   return ok
 }
 async function save() {
@@ -259,6 +275,7 @@ async function save() {
 
 function cancel() {
   if (creating) {
+    markClean()
     navigateTo('/children')
     return
   }
