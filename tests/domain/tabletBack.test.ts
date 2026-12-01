@@ -43,7 +43,8 @@ describe('„Zurück“ at the tablet', () => {
     const layout = source('layouts/default.vue')
     expect(layout).toContain('<TerminalTabletNav v-if="tabletNav" />')
     expect(layout).toContain('const tabletNav = computed(() => isTerminal.value && route.path !== TABLET_START_PATH)')
-    expect(source('components/terminal/TabletUnlockBar.vue')).toContain('<TerminalTabletNav />')
+    // The lock bar shows them too, except on the start page (where it shows while a person has unlocked the tablet).
+    expect(source('components/terminal/TabletUnlockBar.vue')).toContain('<TerminalTabletNav v-if="!onStartPage" />')
     // The buttons only navigate: no lock of their own.
     const nav = source('components/terminal/TabletNav.vue')
     expect(nav).not.toMatch(/\block\(/)

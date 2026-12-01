@@ -7,7 +7,7 @@ import { TABLET_START_PATH, tabletBackAction } from '~/utils/tabletBack'
  * without the browser's back button. „Zurück“ goes to the previous page of the app, or to the start page when there is
  * none (after opening the app or a reload of the first page, see tabletBackAction); „Start“ always to the start page.
  * Both only navigate: they never lock themselves, and the page guards ask about unsaved changes first as always. The
- * existing rules apply on the way: the start page ends an unlock, leaving the plan editor ends the editing.
+ * rules of the way apply: the unlock stays on the start page, leaving the plan editor ends the editing (navigationLocks).
  */
 const router = useRouter()
 const route = useRoute()

@@ -1,4 +1,5 @@
 import { accountRedirect, isChildPagePath, isPlanEditorView, tabletMayOpen, unlockedChildRedirect } from '~/utils/routeAccess'
+import { navigationLocks } from '~/utils/tabletLock'
 
 export default defineNuxtRouteMiddleware(async (to, from) => {
   const { loggedIn, user } = useUserSession()
@@ -18,12 +19,11 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     // then the page shows the editor and the lock bar. The „Dienstplan“ tile's view (no `?editor=1`) never asks, so a
     // reload of it never opens the editor.
     if (import.meta.server && isPlanEditorView(to.path, to.query)) await refreshUnlock()
-    // Leaving the child pages (e.g. for the plan) ends the unlock, so it does not stay alive behind the tablet's back;
-    // so does leaving the plan editor for anything but another month of it. Into the plan editor (started from the
-    // child pages) the unlock goes along. The start page locks by itself.
-    const editorStays = editingPlan.value && isPlanEditorView(to.path, to.query)
-    const leaving = isChildPagePath(from.path) || (editingPlan.value && isPlanEditorView(from.path, from.query))
-    if (import.meta.client && leaving && !editorStays && to.path !== '/terminal') lockOnLeave()
+    // Leaving the child pages or the unlocked start page for another page (e.g. the plan) ends the unlock, so it does not
+    // stay alive behind the tablet's back; so does leaving the plan editor for anything but another month of it (also
+    // for the start page). Back to the start page the unlock stays, with „Sperren (‹Name›)“ there (navigationLocks).
+    const locks = navigationLocks({ from, to, unlocked: unlock.value?.unlocked === true, editingPlan: editingPlan.value })
+    if (import.meta.client && locks) lockOnLeave()
     return tabletMayOpen(to.path) ? undefined : navigateTo('/terminal')
   }
   const { can } = useCan()

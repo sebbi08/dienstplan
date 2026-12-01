@@ -487,6 +487,9 @@ export const de = {
     backToStart: 'Zurück zum Start', printPlan: 'Dienstplan drucken', printPlanThisMonth: 'Dieser Monat', printPlanNextMonth: 'Nächster Monat',
     chooseChildren: 'Bitte deinen Namen antippen und deine PIN eingeben, um die Kinder aufzuschließen.',
     unlock: 'Aufschließen', unlockedAs: (name: string) => `Aufgeschlossen: ${name}`, lock: 'Sperren',
+    // The start page keeps the unlock: its bar names the person, and „Kinder“ goes on without the PIN.
+    lockAs: (name: string) => `Sperren (${name})`, continueAs: (name: string) => `Weiter als ${name}`,
+    continueHint: 'Jemand anderes? Namen antippen und PIN eingeben.',
     // „Dienstplan bearbeiten“: only for a person whose own account may edit this facility's plan (the lock bar's button).
     editPlan: 'Dienstplan bearbeiten',
     // „Sperren“ sent, but the server has not confirmed it yet (no network): it is sent again until it has.

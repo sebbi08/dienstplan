@@ -5,8 +5,9 @@ import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { pathAfterFacilitySwitch } from '~/utils/facilitySwitch'
 import { isEntryActive, isGroupActive, navMenu, navLabelWithCount, type NavEntry, type NavMenu } from '~/utils/navMenu'
-import { isChildPagePath, isPlanEditorView, isPlanPagePath } from '~/utils/routeAccess'
+import { isPlanEditorView } from '~/utils/routeAccess'
 import { TABLET_START_PATH } from '~/utils/tabletBack'
+import { unlockBarShown } from '~/utils/tabletLock'
 import type { DropdownMenuItem } from '@nuxt/ui'
 
 const { user, loggedIn, clear } = useUserSession()
@@ -116,14 +117,15 @@ const phoneGroups = computed(() => [
 // so "Sperren" stays in reach on a narrow tablet.
 // So does the plan editor at the tablet („Dienstplan bearbeiten“), which runs with the same unlock; the bar stays until
 // the tablet has left the plan pages after a lock (the bar takes it to the start page).
-const { editingPlan } = useChildRights()
+// And so does the start page while a person has unlocked it: going back there keeps the unlock, with „Sperren (‹Name›)“.
+const { editingPlan, unlock } = useChildRights()
 const planEditorOpen = ref(false)
 watch([() => isPlanEditorView(route.path, route.query), editingPlan], ([editorView, editing]) => {
   if (!editorView) planEditorOpen.value = false
   else if (editing) planEditorOpen.value = true
 }, { immediate: true })
 const tabletChildren = computed(() => user.value?.role === 'terminal'
-  && (isChildPagePath(route.path) || (planEditorOpen.value && isPlanPagePath(route.path))))
+  && unlockBarShown({ path: route.path, unlocked: unlock.value?.unlocked === true, planEditorOpen: planEditorOpen.value }))
 // „← Zurück“ and „Start“ at the top left of every tablet page but the start page (a home-screen app has no back button);
 // they take the place of the header's small „Start“. The lock bar shows them too.
 const tabletNav = computed(() => isTerminal.value && route.path !== TABLET_START_PATH)

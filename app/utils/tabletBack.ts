@@ -20,7 +20,7 @@ export function previousAppPath(historyState: unknown): string | null {
  * What „Zurück“ at the tablet does: `back` (the previous page of the app, like the browser's back button) or `start`
  * (the start page). The start page when there is no previous page of the app, when that is the login (the tablet is
  * signed in) and while the plan is edited, when the previous page is no page of the editor: leaving the plan editor
- * ends the editing and locks the tablet as before (the start page locks; another month of the editor keeps it).
+ * ends the editing and locks the tablet as before (navigationLocks; another month of the editor keeps it).
  */
 export function tabletBackAction(options: {
   historyState: unknown

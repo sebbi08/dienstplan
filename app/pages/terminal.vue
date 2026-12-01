@@ -16,7 +16,7 @@ type Mode = 'start' | 'stamp' | 'children' | 'sign'
 /** A person of the list; clockedIn null = not known (the list kept for stamping without network has names only). */
 type Person = Omit<TerminalPersonDto, 'clockedIn'> & { clockedIn: boolean | null }
 
-const { onTablet, unlock, lock, lockPending, lockConfirmed } = useChildRights()
+const { onTablet, unlock, lock, refreshUnlock, lockPending, lockConfirmed } = useChildRights()
 // The tablet starts with the choice between stamping and the child records; anybody else only stamps here.
 const mode = ref<Mode>(onTablet.value ? 'start' : 'stamp')
 // Loaded in the browser (not with the page), so the page the tablet keeps for use without network carries no team data.
@@ -97,8 +97,12 @@ let epoch = 0
 onMounted(() => {
   refresh()
   poll = setInterval(() => refresh(), 30_000)
-  // Coming (back) to the start page ends any unlock of the child records, and one for signing left from before a reload.
-  lock()
+  // Coming (back) to the start page keeps the unlock of the child records (its bar shows „Sperren (‹Name›)“ and runs the
+  // lock time); after a reload it is asked afresh. Only an editing of the plan left on the server ends here (editing ends
+  // when the plan pages are left), and one unlock for signing left from before a reload.
+  void refreshUnlock().then(() => {
+    if (unlock.value?.unlocked && unlock.value.planEdit?.active) void lock()
+  })
   lockSigning()
   if (onTablet.value) offlineStamps.registerShell()
 })
@@ -109,13 +113,23 @@ onBeforeUnmount(() => {
   clearTimeout(resetTimer)
 })
 
-/** Start page and stamping lock the child records, so the next person never inherits the previous unlock. */
+/**
+ * The start page's modes leave the unlock of the child records as it is: it ends with „Sperren (‹Name›)“, the lock
+ * time or another person unlocking.
+ */
 function setMode(next: Mode) {
   backToList()
   mode.value = next
   if (signer.value) lockSigning()
   signer.value = null
-  if (next !== 'children') lock()
+}
+
+/** „Weiter als ‹Name›“ under „Kinder“ while a person has unlocked the tablet: back to the children without the PIN. */
+const unlockedName = computed(() => (unlock.value?.unlocked ? unlock.value.name : null))
+async function continueChildren() {
+  const current = unlock.value
+  if (!current?.unlocked) return
+  await navigateTo(current.countsOnly ? CHILD_COUNTS_PATH : '/children')
 }
 
 /**
@@ -369,7 +383,12 @@ async function openChildren() {
       </section>
 
       <template v-else-if="!chosen">
-        <p class="text-gray-600">{{ mode === 'children' ? de.terminal.chooseChildren : mode === 'sign' ? de.signRequests.tabletChoose : de.terminal.choose }}</p>
+        <!-- Unlocked already (the start page keeps the unlock): on to the children without the PIN. -->
+        <template v-if="mode === 'children' && unlockedName">
+          <UButton size="xl" block icon="i-lucide-lock-open" :label="de.terminal.continueAs(unlockedName)" @click="continueChildren" />
+          <p class="text-gray-600">{{ de.terminal.continueHint }}</p>
+        </template>
+        <p v-else class="text-gray-600">{{ mode === 'children' ? de.terminal.chooseChildren : mode === 'sign' ? de.signRequests.tabletChoose : de.terminal.choose }}</p>
         <p v-if="people && !people.length" class="text-gray-500">{{ de.terminal.empty }}</p>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <button

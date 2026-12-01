@@ -5,10 +5,12 @@ import type { TabletUnlockStatusDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
 import { isChildPagePath, isPlanPagePath } from '~/utils/routeAccess'
+import { TABLET_START_PATH } from '~/utils/tabletBack'
 import { noAutoLockNote, toNoLockPeriods } from '~/utils/tabletWindows'
 
 /**
- * Shown at the tablet instead of the menu while a child page is open: who unlocked it and "Sperren". Tapping, typing
+ * Shown at the tablet instead of the menu while a child page is open, and on the start page while a person has unlocked
+ * it (there „Sperren (‹Name›)“; going back to the start page keeps the unlock): who unlocked it and "Sperren". Tapping, typing
  * and scrolling count as use; the tablet locks itself once the lock time has passed without use (and on waking up
  * after it), and tells the server about use at most every KEEP_ALIVE_MIN_SECONDS. After a page reload the lock time
  * starts afresh (the server keeps its own time and refuses with 403 tablet_locked when that has run out).
@@ -108,8 +110,13 @@ async function end(sendLock: boolean) {
   if (unlockedPage(router.currentRoute.value.path)) await navigateTo('/terminal')
 }
 
-/** The pages this bar is shown on: the child pages and, while the plan is edited, the plan editor. */
+/**
+ * The pages a lock takes back to the start page: the child pages and, while the plan is edited, the plan editor. On the
+ * start page (this bar shows there while a person has unlocked it, see unlockBarShown) the tablet stays where it is.
+ */
 const unlockedPage = (path: string) => isChildPagePath(path) || isPlanPagePath(path)
+/** The start page: no „Zurück“/„Start“ there, and „Sperren“ names the person („Sperren (‹Name›)“). */
+const onStartPage = computed(() => route.path === TABLET_START_PATH)
 
 /**
  * „Dienstplan bearbeiten“ (only for a person whose own account may edit this facility's plan): the plan of this month
@@ -239,8 +246,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mx-auto flex max-w-[1800px] flex-wrap items-center gap-3 px-4 py-2">
-    <!-- „← Zurück“ and „Start“ (they never lock themselves; the start page ends the unlock as always). -->
-    <TerminalTabletNav />
+    <!-- „← Zurück“ and „Start“ (they never lock; the unlock stays on the start page, where this bar shows too). -->
+    <TerminalTabletNav v-if="!onStartPage" />
     <span class="flex items-center gap-2 font-medium">
       <UIcon name="i-lucide-lock-open" class="size-5 text-amber-600" />
       {{ status ? de.terminal.unlockedAs(status.name) : '' }}
@@ -258,7 +265,8 @@ onBeforeUnmount(() => {
       :label="de.terminal.editPlan" :loading="startingPlanEdit" @click="editPlan"
     />
     <UButton
-      size="lg" color="warning" icon="i-lucide-lock" :loading="locking" :label="locking ? de.terminal.locking : de.terminal.lock"
+      size="lg" color="warning" icon="i-lucide-lock" class="min-h-11" :loading="locking"
+      :label="locking ? de.terminal.locking : onStartPage && status ? de.terminal.lockAs(status.name) : de.terminal.lock"
       @click="lockByHand"
     />
   </div>
