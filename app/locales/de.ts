@@ -4554,6 +4554,7 @@ export const de = {
     pickup_person_required: 'Bitte wähle aus, wer das Kind abholt.',
     stay_not_found: 'Dieser Aufenthalt existiert nicht mehr. Bitte lade die Seite neu.',
     announcement_not_found: 'Diese angekündigte Person existiert nicht mehr. Bitte lade die Seite neu.',
+    pickup_already_announced: 'Diese Person ist für diesen Tag schon angekündigt.',
     attendance_time_invalid: 'Bitte gib eine Uhrzeit von 0:00 bis 23:59 an.',
     meal_name_required: 'Bitte gib einen Namen für das Essen an.',
     meal_name_too_long: 'Der Name des Essens darf höchstens 40 Zeichen lang sein.',

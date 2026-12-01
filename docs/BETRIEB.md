@@ -640,8 +640,10 @@ merkt sich, ob er auf- oder zugeklappt ist (anfangs zu). Direkt darunter beginnt
   erfassen“ an, fragt der Dialog zusätzlich, wer das Kind gebracht hat. Ein Kind, das schon abgeholt wurde, kann
   am selben Tag noch einmal kommen (z. B. nach einem Arzttermin).
 - **„Geht“**: Uhrzeit (nicht vor der Ankunft) und **wer abholt**. Zur Auswahl stehen die Bezugspersonen mit
-  „darf abholen“ und die Personen, die für diesen Tag angekündigt sind. Personen mit Umgangsverbot stehen nie in
-  der Auswahl; hat das Kind ein Umgangsverbot, zeigt der Dialog den Hinweis aus der Akte in Rot.
+  „darf abholen“ und die Personen, die für diesen Tag angekündigt sind. Ist eine angekündigte Person zugleich
+  Bezugsperson mit „darf abholen“, steht sie nur einmal da, als Bezugsperson mit dem Zusatz „(angekündigt)“ (siehe
+  „Angekündigte Abholer“). Personen mit Umgangsverbot stehen nie in der Auswahl; hat das Kind ein Umgangsverbot,
+  zeigt der Dialog den Hinweis aus der Akte in Rot.
 - Holt jemand ab, der weder in der Akte steht noch angekündigt ist, tippst du auf **„Andere Person“**, gibst
   den Namen ein und – wenn es eine gab – mit wem das abgesprochen ist (**„Rücksprache mit“**, z. B. „Mama,
   telefonisch“). Der Name einer Person mit Umgangsverbot wird abgewiesen. Steht die Person in der Akte, aber ohne
@@ -666,7 +668,8 @@ Holt heute jemand anderes ab (z. B. die Oma), trägst du ihn mit **„Abholer an
 - Oben stehen die **„Abholberechtigten Personen“**: alle Bezugspersonen des Kindes mit „darf abholen“ – dieselben,
   die auch „Geht“ anbietet. Wer die Akte des Kindes sehen darf, sieht dazu die Beziehung, z. B. „Oma Erika
   (Großmutter)“; am Tablet bei einem Kind einer Gruppe ohne Leserecht steht nur der Name. Eine Person antippen,
-  freiwillig „angekündigt von“ ausfüllen, speichern. Wer heute schon angekündigt ist, ist ausgegraut.
+  freiwillig „angekündigt von“ ausfüllen, speichern. Wer heute schon angekündigt ist, ist ausgegraut; dieselbe
+  Person (gleicher Name, auch eingetippt) lässt sich für denselben Tag nicht ein zweites Mal ankündigen.
 - Darunter kannst du wie bisher **eine andere Person mit Namen** eintragen. Steht der Name in der Akte, aber ohne
   „darf abholen“, zeigt der Dialog vor dem Speichern denselben gelben Hinweis wie bei „Geht“.
 - Personen mit Umgangsverbot stehen nie in der Liste; ihr Name wird auch eingetippt abgewiesen.

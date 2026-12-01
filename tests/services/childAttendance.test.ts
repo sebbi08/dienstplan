@@ -303,6 +303,28 @@ describe('child attendance', () => {
       ])
     })
 
+    it('refuses to announce the same person twice for a day, chosen or typed, but not on another day or for another child', () => {
+      const first = announcePickup(db, leitung, { childId: lena, date: TODAY, name: '', announcedBy: 'Mama', contactId: mama }, NOW)
+      const logged = db.select().from(childAttendanceChanges).all().length
+      // Again from the list, or typed in another spelling.
+      expect(errorCode(() => announcePickup(db, leitung, { childId: lena, date: TODAY, name: '', announcedBy: '', contactId: mama }, NOW)))
+        .toBe('pickup_already_announced')
+      expect(errorCode(() => announcePickup(db, leitung, { childId: lena, date: TODAY, name: ' anna  MEIER', announcedBy: 'Papa' }, NOW)))
+        .toBe('pickup_already_announced')
+      const tante = announcePickup(db, leitung, { childId: lena, date: TODAY, name: 'Tante Uta', announcedBy: '' }, NOW)
+      expect(errorCode(() => announcePickup(db, leitung, { childId: lena, date: TODAY, name: 'tante uta ', announcedBy: '' }, NOW)))
+        .toBe('pickup_already_announced')
+      expect(rowOf().announcements.map(entry => entry.id)).toEqual([first, tante])
+      expect(db.select().from(childAttendanceChanges).all()).toHaveLength(logged + 1)
+      // Another day, another child, or after removing it: fine.
+      announcePickup(db, leitung, { childId: lena, date: YESTERDAY, name: 'Anna Meier', announcedBy: '' }, NOW)
+      const ben = addChild(db, 1, { lastName: 'Bauer', firstName: 'Ben' })
+      announcePickup(db, leitung, { childId: ben, date: TODAY, name: 'Tante Uta', announcedBy: '' }, NOW)
+      removeAnnouncement(db, leitung, tante, NOW)
+      announcePickup(db, leitung, { childId: lena, date: TODAY, name: 'Tante Uta', announcedBy: 'Oma' }, NOW)
+      expect(rowOf().announcements.map(entry => entry.name)).toEqual(['Anna Meier', 'Tante Uta'])
+    })
+
     it('suggests the end of the care type and offers the contacts without a ban as brought-by', () => {
       expect(rowOf().careEnd).toBeNull()
       const care = db.insert(careTypes).values({ facilityId: 1, name: 'Ganztag', start: hm('07:00'), end: hm('16:30') }).returning().get().id

@@ -178,7 +178,7 @@ function pickupPerson(
     const contact = db.select().from(childContacts)
       .where(and(eq(childContacts.id, pickup.id), eq(childContacts.childId, childId))).get()
     if (!contact || !contact.mayPickUp || contact.contactBan) throw new ServiceError(400, 'pickup_person_invalid')
-    return { name: contact.name, contactId: contact.id, other: false, confirmedWith: '' }
+    return { name: contact.name.trim(), contactId: contact.id, other: false, confirmedWith: '' }
   }
   const announcement = db.select().from(childPickupAnnouncements)
     .where(and(eq(childPickupAnnouncements.id, pickup.id), eq(childPickupAnnouncements.dayId, dayId))).get()
@@ -443,13 +443,20 @@ export function leave(db: Db, viewer: ChildViewer, input: AttendanceLeaveInput, 
  * named like one of the child's contacts with a contact ban cannot be announced (400 pickup_person_invalid). Chosen
  * from the list (`contactId`), the person must be a contact of this child with "darf abholen" and no contact ban
  * (otherwise 400 pickup_person_invalid) and is announced under the contact's name: the announcement keeps the name
- * only (no reference to the contact), and "Geht" offers that contact once, marked as announced. Returns the id.
+ * only (no reference to the contact), and "Geht" offers that contact once, marked as announced. A person already
+ * announced for the child's day under that name (chosen or typed, compared as `personKey`) cannot be announced again
+ * (409 pickup_already_announced). Returns the id.
  */
 export function announcePickup(db: Db, viewer: ChildViewer, input: AttendanceAnnouncementInput, now: Date = new Date()): number {
   attendanceChild(db, viewer, input.childId, input.date)
   const name = input.contactId ? announcedContact(db, input.childId, input.contactId) : input.name.trim()
   if (name === '') throw new ServiceError(400, 'name_required')
   if (bannedNames(db, input.childId).has(personKey(name))) throw new ServiceError(400, 'pickup_person_invalid')
+  const existing = findDay(db, input.childId, input.date)
+  if (existing && db.select({ name: childPickupAnnouncements.name }).from(childPickupAnnouncements)
+    .where(eq(childPickupAnnouncements.dayId, existing.id)).all().some(other => personKey(other.name) === personKey(name))) {
+    throw new ServiceError(409, 'pickup_already_announced')
+  }
   const announcedBy = input.announcedBy.trim()
   const history = historyOf(db, viewer.facilityId, input.childId)
   return db.transaction((tx) => {
