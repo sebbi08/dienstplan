@@ -1713,9 +1713,11 @@ export const warningAcks = sqliteTable('warning_acks', {
 /**
  * „Immer ausblenden…“: a rule of the facility that hides a recurring plan warning for good (shared/domain/warningRules.ts):
  * the warning kind and its scope – a person (`employeeId`, optionally a `weekday`), or a weekday with the Pflichtdienst
- * (`coverageRuleId`), the group (`groupId`, null = the facility's hours), opening/closing or Fachkraft/all (`variant`)
- * and the time window (`from`/`to`, minutes). `until` = the last day it hides (inclusive), null = no end. Goes with the
- * facility, the person, the group and the Pflichtdienst it names; the legal hints have none (the service refuses them).
+ * (`coverageRuleId`) or the group (`groupId`, null = the facility's hours) and opening/closing (`variant`). A Pflichtdienst
+ * or opening/closing rule keeps the warning's numbers when it was hidden (`found` there, `missing` short): a worse warning
+ * shows again. `until` = the last day it hides (inclusive), null = no end. A second „Immer ausblenden…“ edits the rule:
+ * who did it last and when (`changedByName`, `changedAt`). Goes with the facility, the person, the group and the
+ * Pflichtdienst it names; the legal hints have none (the service refuses them).
  */
 export const warningRules = sqliteTable('warning_rules', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -1726,12 +1728,14 @@ export const warningRules = sqliteTable('warning_rules', {
   groupId: integer('group_id').references(() => groups.id, { onDelete: 'cascade' }),
   coverageRuleId: integer('coverage_rule_id').references(() => coverageRules.id, { onDelete: 'cascade' }),
   variant: text('variant'),
-  from: integer('from'),
-  to: integer('to'),
+  found: integer('found'),
+  missing: integer('missing'),
   until: text('until'),
   createdAt: text('created_at').notNull(),
   createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
   createdByName: text('created_by_name').notNull().default(''),
+  changedAt: text('changed_at'),
+  changedByName: text('changed_by_name'),
 }, table => [
   index('warning_rules_facility').on(table.facilityId),
   index('warning_rules_employee').on(table.employeeId),

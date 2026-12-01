@@ -890,18 +890,22 @@ export const warningAcksSchema = z.object({
 })
 export const warningAckKeysSchema = z.object({ keys: z.array(warningAckKey).min(1).max(1000) })
 
-/** „Immer ausblenden…“: kind, scope and end of a rule; which fields a kind needs (and the legal kinds) the service checks. */
+/**
+ * „Immer ausblenden…“: the rule it edits (`id`, null = a new one), kind, scope, the warning's numbers and the end; which
+ * fields a kind needs (and the legal kinds) the service checks.
+ */
 const ruleId = z.number().int().positive().nullable()
-const ruleMinutes = z.number().int().min(0).max(24 * 60).nullable()
+const ruleCount = z.number().int().min(0).max(1000).nullable()
 export const warningRuleSchema = z.object({
+  id: ruleId,
   kind: z.string().min(1).max(40),
   employeeId: ruleId,
   weekday: z.number().int().min(0).max(6).nullable(),
   groupId: ruleId,
   coverageRuleId: ruleId,
   variant: z.string().max(10).nullable(),
-  from: ruleMinutes,
-  to: ruleMinutes,
+  found: ruleCount,
+  missing: ruleCount,
   until: isoDate.nullable(),
 })
 

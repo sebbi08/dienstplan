@@ -2994,6 +2994,27 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare('SELECT closure_only_contract FROM employees WHERE id = 3').get()).toEqual({ closure_only_contract: 'tvoed' })
   })
 
+  it('0146 adds the rules „Immer ausblenden…“ (going with their person); 0148 drops the Personalschlüssel and the rules without numbers', () => {
+    const { db, sqlite } = databaseAt('0145')
+    migrateThrough(db, '0146')
+    sqlite.exec(`
+      INSERT INTO employees (id, name, short_name, facility_id) VALUES (1, 'Anna', 'An', 1), (2, 'Berta', 'Be', 1);
+      INSERT INTO warning_rules (id, facility_id, kind, employee_id, weekday, created_at, created_by_name) VALUES
+        (1, 1, 'missing_entry', 1, 0, 'x', 'Leitung'), (2, 1, 'target_gap', 2, NULL, 'x', 'Leitung');
+      INSERT INTO warning_rules (id, facility_id, kind, weekday, variant, "from", "to", created_at) VALUES
+        (3, 1, 'staffing', 0, 'f', 420, 480, 'x'), (4, 1, 'edge', 1, 'opening', NULL, NULL, 'x');
+      INSERT INTO warning_rules (id, facility_id, kind, weekday, created_at) VALUES (5, 1, 'coverage', 2, 'x');
+    `)
+    sqlite.exec('PRAGMA foreign_keys = ON')
+    sqlite.exec('DELETE FROM employees WHERE id = 2')
+    expect(sqlite.prepare('SELECT id FROM warning_rules ORDER BY id').all()).toEqual([{ id: 1 }, { id: 3 }, { id: 4 }, { id: 5 }])
+    migrateThrough(db, '0148')
+    expect(sqlite.prepare('SELECT * FROM warning_rules').all()).toEqual([{
+      id: 1, facility_id: 1, kind: 'missing_entry', employee_id: 1, weekday: 0, group_id: null, coverage_rule_id: null, variant: null,
+      until: null, created_at: 'x', created_by: null, created_by_name: 'Leitung', found: null, missing: null, changed_at: null, changed_by_name: null,
+    }])
+  })
+
   it('0142 adds „Urlaub nur an Schließtagen“, off for every existing employee, and keeps the rest of the row', () => {
     const { db, sqlite } = databaseAt('0141')
     sqlite.exec(`INSERT INTO employees (id, name, short_name, facility_id) VALUES (1, 'Anna', 'An', 1), (2, 'Berta', 'Be', 1)`)

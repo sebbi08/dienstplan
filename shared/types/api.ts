@@ -1372,7 +1372,10 @@ export interface MonthPlanAdminDto {
   sickLeaves: Record<string, SickLeaveMarkDto>
   /** Warnings of this month marked „Zur Kenntnis genommen“ (see shared/domain/warningList.ts). */
   warningAcks: WarningAckDto[]
-  /** The facility's rules „Immer ausblenden…“ that still hide warnings in this month (shared/domain/warningRules.ts). */
+  /**
+   * The facility's rules „Immer ausblenden…“ (shared/domain/warningRules.ts), also those that ended: „Immer ausblenden…“
+   * at a warning a rule is about edits that rule.
+   */
   warningRules: WarningRuleDto[]
 }
 
@@ -1385,8 +1388,8 @@ export interface WarningAckDto {
 }
 
 /**
- * A rule „Immer ausblenden…“ of the facility with the names it shows: the person, the group (of a group's hours or
- * Personalschlüssel) and the Pflichtdienst's label and group; who made it and when (ISO timestamp).
+ * A rule „Immer ausblenden…“ of the facility with the names it shows: the person, the group (of a group's hours) and the
+ * Pflichtdienst's label and group; who made it and when, who changed it last and when (ISO timestamps; null = never).
  */
 export interface WarningRuleDto extends WarningRule {
   id: number
@@ -1395,10 +1398,15 @@ export interface WarningRuleDto extends WarningRule {
   coverageLabel: string | null
   createdByName: string
   createdAt: string
+  changedByName: string | null
+  changedAt: string | null
 }
 
-/** „Immer ausblenden…“: the scope (one the warning offers, shared/domain/warningRules.ts ruleScopeFor) and its end. */
-export type WarningRuleInput = WarningRule
+/**
+ * „Immer ausblenden…“: the scope (one the warning offers, shared/domain/warningRules.ts ruleScopeFor), the warning's
+ * numbers (thresholdOf) and the end. `id`: the rule this edits (the one the warning is about, ruleToEdit); null = a new one.
+ */
+export type WarningRuleInput = WarningRule & { id: number | null }
 
 export interface MonthPlanDto {
   year: number

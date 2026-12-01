@@ -3200,28 +3200,44 @@ wird es nicht gedruckt. Mitarbeiter sehen keine Warnungen. (Die frühere Liste r
   - bei einer Warnung zu einer Person (Kein Eintrag, Tagessoll nicht erreicht, Ausstempeln vergessen, keine Stempelzeit,
     gestempelt ohne Dienst, gestempelt trotz Abwesenheit): **für diese Person an allen Tagen** oder **nur an diesem
     Wochentag** (z. B. „Kein Eintrag – Anna, freitags“);
-  - bei einer Warnung zur Einrichtung oder Gruppe (Pflichtdienst, Besetzung zur Öffnung/Schließung, Personalschlüssel):
-    immer **dieser Wochentag** mit der Gruppe und – beim Personalschlüssel – der Uhrzeit (z. B. „Personalschlüssel Bären
-    7:00–8:00 (Fachkräfte), montags“; eine kürzere Lücke in dieser Zeit ist mit ausgeblendet, eine längere nicht);
-  - freiwillig **„Bis zum …“** (der letzte Tag, an dem ausgeblendet wird); leer = ohne Ende.
+  - bei einer Warnung zur Einrichtung oder Gruppe (Pflichtdienst, Besetzung zur Öffnung/Schließung): immer **dieser
+    Wochentag** mit der Gruppe bzw. dem Pflichtdienst (z. B. „Pflichtdienst Mäuse – Frühdienst, montags“);
+  - freiwillig **„Bis zum …“** (der letzte Tag, an dem ausgeblendet wird; frühestens heute); leer = ohne Ende.
+
+  **Nur solange es nicht schlechter wird:** Bei Pflichtdienst und Besetzung zur Öffnung/Schließung merkt sich die Regel
+  die Zahlen beim Ausblenden (z. B. „1 von 2“). Sind später weniger Kräfte da oder fehlen mehr (z. B. „0 von 2“, oder der
+  Pflichtdienst verlangt jetzt 3), erscheint die Warnung wieder – mit dem Hinweis **„trotz Regel angezeigt – schlechter
+  als beim Ausblenden“**. In der Regel steht das als „…, solange nicht schlechter als 1 von 2“.
 
   Passende Warnungen verschwinden aus dem Dreieck und aus den Markierungen der Zellen. Im geöffneten Tag und unter dem
-  Plan steht klein **„n Warnungen durch Regeln ausgeblendet“**; ein Klick zeigt sie grau, jeweils mit ihrer Regel. Hat
-  ein Tag nur ausgeblendete Warnungen, hat er kein Dreieck – sie stehen dann nur in der Zeile unter dem Plan.
+  Plan steht klein **„n Warnungen durch Regeln ausgeblendet“**; ein Klick zeigt sie grau, jeweils mit ihrer Regel und
+  **„Regel bearbeiten…“**. Hat ein Tag nur ausgeblendete Warnungen, steht neben dem Datum statt des Dreiecks ein kleines
+  graues Auge (für Screenreader „n ausgeblendete Warnungen“); es öffnet dieselbe Liste.
+- **Noch einmal „Immer ausblenden…“** an einer Warnung, zu der es schon eine Regel gibt (weil sie abgelaufen ist oder die
+  Warnung schlechter geworden ist), legt keine zweite Regel an und überschreibt nichts unbemerkt: Der Dialog öffnet
+  **„Regel bearbeiten“** mit der bestehenden Regel, wer sie wann angelegt (und zuletzt geändert) hat. Ändern lassen sich
+  „Bis zum“ und bei einer Person „alle Tage / nur dieser Wochentag“; Speichern übernimmt bei schlechteren Zahlen diese
+  (eine Regel blendet danach nie weniger aus als vorher). Dort gibt es auch **„Regel löschen“**. Legen zwei Personen
+  gleichzeitig dieselbe Regel an, bekommt die zweite den Hinweis, die Seite neu zu laden.
 - **Gesetzliche Hinweise lassen sich nicht ausblenden:** Arbeitszeitgesetz (10 Stunden, 6 Stunden am Stück, 11 Stunden
   Ruhezeit, gesetzliche Pause, auch aus den Stempelzeiten), Mutterschutz (auch „Arbeitszeitgrenze überschritten“),
-  Jugendarbeitsschutz (auch „Geburtsjahr/Geburtstag fehlt“) und Kinderkrankentage (§ 45 SGB V). Ebenso Hinweise, die eine
-  Änderung im Plan verlangen (z. B. „Dienst während längerer Abwesenheit“). Der Dialog erklärt das; dort gibt es nur den
-  Haken für den einzelnen Tag. Der Server lehnt solche Regeln ab.
-- **Rechte:** Regeln anlegen darf, wer den Dienstplan bearbeiten darf (wie beim Haken), auch im Plan-Bearbeiten am Tablet.
-  Regeln gelten je Einrichtung.
+  Jugendarbeitsschutz (auch „Geburtsjahr/Geburtstag fehlt“), der **Personalschlüssel** (die Mindestbesetzung nach
+  Landesrecht, z. B. Mindestpersonalschlüssel nach KiTaG/KiTaVO Baden-Württemberg – davon hängt die Betriebserlaubnis ab)
+  und Kinderkrankentage (§ 45 SGB V). Ebenso Hinweise, die eine Änderung im Plan verlangen (z. B. „Dienst während
+  längerer Abwesenheit“). Der Dialog erklärt das; dort gibt es nur den Haken für den einzelnen Tag. Der Server lehnt
+  solche Regeln ab. (Regeln zum Personalschlüssel und Pflichtdienst-/Besetzungsregeln ohne gemerkte Zahlen aus der
+  ersten Fassung wurden beim Update entfernt.)
+- **Rechte:** Regeln anlegen, bearbeiten und löschen darf, wer den Dienstplan bearbeiten darf (wie beim Haken), auch im
+  Plan-Bearbeiten am Tablet (über „Regel bearbeiten…“). Die Liste in den Einstellungen gibt es am Tablet nicht. Regeln
+  gelten je Einrichtung.
 - **Einstellungen → Dienstplan → Ausgeblendete Warnungen** listet alle Regeln der Einrichtung (Regel, bis wann, wer sie
-  wann angelegt hat; abgelaufene grau) mit **„Löschen“** – danach erscheinen die Warnungen wieder. Wird die Person, die
-  Gruppe oder der Pflichtdienst gelöscht, gehen ihre Regeln mit. Eine Regel zu einer Person gehört zu deren
-  Zeitdaten (Löschfristen) wie die „Zur Kenntnis genommen“.
+  wann angelegt und zuletzt geändert hat; abgelaufene grau) mit **„Löschen“** – danach erscheinen die Warnungen wieder.
+  Wird die Person, die Gruppe oder der Pflichtdienst gelöscht, gehen ihre Regeln mit. Eine Regel zu einer Person gehört
+  zu deren Zeitdaten (Löschfristen) wie die „Zur Kenntnis genommen“.
 - **Freigeben und Benachrichtigungen** ändern sich durch Regeln nicht – wie beim Haken: Warnungen halten keine Freigabe
   auf und lösen keine Benachrichtigung aus. Die Zeiterfassungsseite und der Vorlagen-Editor zeigen ihre Hinweise weiter
-  ohne Regeln.
+  ohne Regeln, und die Vorschläge zum Auffüllen des Tagessolls (beim Markieren einer Zelle) kommen auch bei einer
+  ausgeblendeten Warnung „Tagessoll nicht erreicht“.
 
 ### Arbeitszeitgesetz: höchstens 10 Stunden am Tag, 6 Stunden am Stück, 11 Stunden Ruhezeit (nur Hinweise)
 

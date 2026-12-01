@@ -1,7 +1,6 @@
 // „Immer ausblenden…“: the texts of rules that hide recurring plan warnings. The texts are imported relative so a test can
 // load this file.
-import { formatTime } from '#shared/domain/time'
-import { isPersonRuleKind, ruleScopeFor, type WarningRule, type WarningRuleScope } from '#shared/domain/warningRules'
+import { isPersonRuleKind, ruleScopeFor, type WarningRule, type WarningRuleScope, type WarningRuleThreshold } from '#shared/domain/warningRules'
 import type { Warning } from '#shared/domain/warnings'
 import { de } from '../locales/de'
 
@@ -12,7 +11,7 @@ const t = de.warningRules
 
 /**
  * What a rule hides, as one line: „Kein Eintrag – Anna“, „Kein Eintrag – Anna, montags“, „Pflichtdienst Mäuse – Frühdienst,
- * montags“, „Besetzung zur Öffnung (Einrichtung), montags“, „Personalschlüssel Bären 7:00–8:00 (Fachkräfte), montags“.
+ * montags“, „Besetzung zur Öffnung (Einrichtung), montags“.
  */
 export function ruleScopeText(scope: NamedScope): string {
   const day = scope.weekday === null ? '' : `, ${t.weekdays[scope.weekday] ?? '?'}`
@@ -22,14 +21,18 @@ export function ruleScopeText(scope: NamedScope): string {
       return `${t.kinds.coverage} ${scope.groupName ? `${scope.groupName} – ` : ''}${scope.coverageLabel ?? '?'}${day}`
     case 'edge':
       return `${t.kinds.edge} ${t.edge[scope.variant === 'closing' ? 'closing' : 'opening']} (${scope.groupName ?? t.facilityHours})${day}`
-    case 'staffing':
-      return `${t.kinds.staffing} ${scope.groupName ?? '?'} ${formatTime(scope.from ?? 0)}–${formatTime(scope.to ?? 0)} (${t.staffing[scope.variant === 'f' ? 'f' : 'a']})${day}`
   }
 }
 
+/** The scope with how bad the warning may be: „…, montags, solange nicht schlechter als 1 von 2“ (person rules: the scope). */
+export function ruleLine(rule: NamedScope & WarningRuleThreshold): string {
+  if (rule.found === null || rule.missing === null) return ruleScopeText(rule)
+  return `${ruleScopeText(rule)}, ${t.threshold(rule.found, rule.found + rule.missing)}`
+}
+
 /** The rule's line with its end: „…, bis 31.12.2026“ (nothing more without an end). */
-export function ruleText(rule: NamedScope & Pick<WarningRule, 'until'>, formatDate: (iso: string) => string): string {
-  return rule.until === null ? ruleScopeText(rule) : `${ruleScopeText(rule)}, ${t.until(formatDate(rule.until))}`
+export function ruleText(rule: NamedScope & Pick<WarningRule, 'until' | 'found' | 'missing'>, formatDate: (iso: string) => string): string {
+  return rule.until === null ? ruleLine(rule) : `${ruleLine(rule)}, ${t.until(formatDate(rule.until))}`
 }
 
 /** The scope a warning offers, named from the warning itself and the plan's names (null: the kind cannot be hidden). */

@@ -3,7 +3,7 @@ import { todayIso } from '#shared/domain/dates'
 import type { WarningRuleDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate, formatDateTime } from '~/utils/format'
-import { ruleScopeText, ruleText } from '~/utils/warningRules'
+import { ruleLine, ruleText } from '~/utils/warningRules'
 
 /**
  * Einstellungen → Dienstplan → Ausgeblendete Warnungen: the facility's rules „Immer ausblenden…“ (made at a warning in the
@@ -34,14 +34,15 @@ async function remove(rule: WarningRuleDto) {
     <ul v-else class="divide-y divide-gray-100">
       <li v-for="rule in rules" :key="rule.id" class="flex flex-wrap items-start justify-between gap-2 py-2">
         <div class="min-w-0 flex-1 text-sm" :class="rule.until !== null && rule.until < today ? 'text-gray-400' : ''">
-          <p class="font-medium break-words">{{ ruleScopeText(rule) }}</p>
+          <p class="font-medium break-words">{{ ruleLine(rule) }}</p>
           <p class="text-xs text-gray-500">
-            {{ untilText(rule) }} · {{ t.createdBy }} {{ rule.createdByName || '?' }}, {{ formatDateTime(rule.createdAt) }}
+            {{ untilText(rule) }} · {{ t.createdBy }} {{ rule.createdByName || '?' }}, {{ formatDateTime(rule.createdAt) }}<template v-if="rule.changedAt">
+              · {{ t.changedBy }} {{ rule.changedByName || '?' }}, {{ formatDateTime(rule.changedAt) }}</template>
           </p>
         </div>
         <UButton
           size="sm" color="error" variant="ghost" icon="i-lucide-trash-2" :label="t.remove" :disabled="busy"
-          :aria-label="`${t.remove}: ${ruleScopeText(rule)}`" @click="remove(rule)"
+          :aria-label="`${t.remove}: ${ruleLine(rule)}`" @click="remove(rule)"
         />
       </li>
     </ul>

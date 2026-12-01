@@ -431,7 +431,7 @@
   "plan/[year]/[month]/revert.post.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "plan/warning-acks.delete.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "plan/warning-acks.post.ts": ["provider","admin","tablet:provider","tablet:admin"],
-  "plan/warning-rules/[id].delete.ts": ["provider","admin"],
+  "plan/warning-rules/[id].delete.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "plan/warning-rules/index.get.ts": ["provider","admin"],
   "plan/warning-rules/index.post.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "print-templates/[id].delete.ts": ["provider","admin"],

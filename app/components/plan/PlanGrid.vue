@@ -4,7 +4,9 @@ import { formatDuration, formatSignedDuration, formatTime } from '#shared/domain
 import { dayWarnings, type DayWarning } from '#shared/domain/warningList'
 import { applyWarningRules } from '#shared/domain/warningRules'
 import type { Warning } from '#shared/domain/warnings'
-import type { CalendarEventDto, DayRowDto, EmployeeColumnDto, EntryDto, MonthPlanDto, NoteField, WeekSummaryDto } from '#shared/types/api'
+import type {
+  CalendarEventDto, DayRowDto, EmployeeColumnDto, EntryDto, MonthPlanDto, NoteField, WarningRuleDto, WeekSummaryDto,
+} from '#shared/types/api'
 import { de } from '~/locales/de'
 import { balanceClass, cellFillClasses } from '~/utils/colors'
 import { pendingChangeText, releasedChangeText } from '~/utils/changes'
@@ -145,23 +147,28 @@ function groupTag(entry: EntryDto): string | null {
 }
 /**
  * „Immer ausblenden…“: the facility's rules hide matching warnings from the cells and the day's icon; the day's popover
- * names them under „n Warnungen durch Regeln ausgeblendet“ (and PlanHiddenWarnings below the plan all of the month's).
+ * names them under „n Warnungen durch Regeln ausgeblendet“ (and PlanHiddenWarnings below the plan all of the month's). A
+ * day with only hidden warnings gets a small grey marker instead of the triangle. A warning worse than when its rule hid
+ * it shows again, marked „trotz Regel angezeigt“.
  */
-const ruled = computed(() => applyWarningRules(props.plan.admin?.warnings ?? [], props.plan.admin?.warningRules ?? []))
+const warningRuleList = computed(() => props.plan.admin?.warningRules ?? [])
+const ruled = computed(() => applyWarningRules(props.plan.admin?.warnings ?? [], warningRuleList.value))
 const warnings = computed(() => indexWarnings(ruled.value.shown))
+const worseWarnings = computed(() => new Set(ruled.value.worse.map(({ warning }) => warning)))
 const hiddenByDate = computed(() => {
-  const map = new Map<string, { warning: Warning; key: string; text: string; rule: string }[]>()
+  const map = new Map<string, { warning: Warning; rule: WarningRuleDto; key: string; text: string; ruleText: string }[]>()
   ruled.value.hidden.forEach(({ warning, rule }, index) => map.set(warning.date, [...(map.get(warning.date) ?? []), {
-    warning, key: `hidden-${index}`, text:warningText(warning, employeeNames.value), rule: de.warningRules.hiddenBy(ruleText(rule, formatDate)),
+    warning, rule, key: `hidden-${index}`, text: warningText(warning, employeeNames.value), ruleText: de.warningRules.hiddenBy(ruleText(rule, formatDate)),
   }]))
   return map
 })
-/** The day whose popover shows its hidden warnings. */
+/** The day whose popover shows its hidden warnings (a day with only hidden ones shows them anyway). */
 const hiddenOpen = ref<string | null>(null)
-/** „Immer ausblenden…“ of a warning of a day's popover. */
-const ruleDialog = reactive<{ open: boolean; warning: Warning | null }>({ open: false, warning: null })
-function openRuleDialog(warning: Warning) {
-  Object.assign(ruleDialog, { open: true, warning })
+const hiddenListId = useId()
+/** „Immer ausblenden…“ of a warning of a day's popover (`rule`: the rule of a hidden warning, to edit or delete). */
+const ruleDialog = reactive<{ open: boolean; warning: Warning | null; rule: WarningRuleDto | null }>({ open: false, warning: null, rule: null })
+function openRuleDialog(warning: Warning, rule: WarningRuleDto | null = null) {
+  Object.assign(ruleDialog, { open: true, warning, rule })
 }
 
 /**
@@ -487,8 +494,9 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                 </button>
                 <!-- The day's warnings (Leitung and Träger) right beside the date, so they stay in view with the sticky date
                      column: red while one is open, grey when all are acknowledged. The print view only shows the icon (not
-                     printed on paper); on the plan a click (or tap) opens the day's warnings. -->
-                <template v-if="plan.admin && row.warnings.state !== 'none'">
+                     printed on paper); on the plan a click (or tap) opens the day's warnings. A day with only warnings hidden by
+                     rules gets a small grey marker instead (not in the print view), which opens the same popover. -->
+                <template v-if="plan.admin && (row.warnings.state !== 'none' || (row.hidden.length && !print))">
                   <UIcon
                     v-if="print" name="i-lucide-triangle-alert" :title="row.warningTitle" class="size-4 shrink-0 print:hidden"
                     :class="row.warnings.state === 'open' ? 'text-red-600' : 'text-gray-400'"
@@ -497,21 +505,34 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                        taller than the room it has (it scrolls). -->
                   <UPopover v-else :content="{ side: 'bottom', align: 'start', collisionPadding: 8 }">
                     <button
+                      v-if="row.warnings.state !== 'none'"
                       type="button" data-warning-button class="inline-flex rounded hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-sky-500 print:hidden"
                       :class="row.warnings.state === 'open' ? 'text-red-600' : 'text-gray-400'"
                       :title="row.warningTitle" :aria-label="de.warnings.dayButton(formatDayLong(row.day.date, row.day.weekday))"
                     >
                       <UIcon name="i-lucide-triangle-alert" class="size-4" />
                     </button>
+                    <button
+                      v-else
+                      type="button" data-hidden-warnings-button class="inline-flex rounded text-gray-400 hover:bg-gray-100 hover:text-gray-600 focus-visible:outline-2 focus-visible:outline-sky-500 print:hidden"
+                      :title="de.warningRules.hiddenCount(row.hidden.length)"
+                      :aria-label="de.warningRules.hiddenMarker(row.hidden.length, formatDayLong(row.day.date, row.day.weekday))"
+                    >
+                      <UIcon name="i-lucide-eye-off" class="size-3.5" />
+                    </button>
                     <template #content>
                       <div class="max-h-[min(70dvh,var(--reka-popover-content-available-height,70dvh))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-3 text-left text-sm whitespace-normal">
                         <h3 class="mb-2 font-semibold">{{ de.warnings.dayTitle(formatDayLong(row.day.date, row.day.weekday)) }}</h3>
-                        <ul class="space-y-2">
+                        <ul v-if="row.warnings.items.length" class="space-y-2">
                           <li
                             v-for="item in row.warnings.items" :key="item.key"
                             :class="item.acknowledged ? 'text-gray-400' : 'text-gray-800'" :title="acknowledgedTitle(item)"
                           >
                             <p>{{ warningText(item.warning, employeeNames) }}</p>
+                            <p v-if="worseWarnings.has(item.warning)" class="mt-0.5 flex items-start gap-1 text-xs text-amber-700">
+                              <UIcon name="i-lucide-eye" class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                              {{ de.warningRules.worse }}
+                            </p>
                             <div class="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
                               <UButton
                                 size="xs" color="neutral" variant="link" icon="i-lucide-eye-off" :disabled="ackBusy" :title="de.warningRules.hideHint"
@@ -534,21 +555,39 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                             </div>
                           </li>
                         </ul>
-                        <!-- Warnings hidden by a rule „Immer ausblenden…“: one line, opened on demand, grey with their rule. -->
-                        <div v-if="row.hidden.length" class="mt-3 border-t border-gray-200 pt-2 text-xs text-gray-500">
+                        <!-- Warnings hidden by a rule „Immer ausblenden…“: one line, opened on demand (at once on a day with only
+                             hidden ones), grey with their rule, which „Regel bearbeiten…“ opens to change or delete. -->
+                        <div
+                          v-if="row.hidden.length" class="text-xs text-gray-500"
+                          :class="row.warnings.items.length ? 'mt-3 border-t border-gray-200 pt-2' : ''"
+                        >
                           <button
+                            v-if="row.warnings.items.length"
                             type="button" class="inline-flex items-center gap-1 rounded hover:underline focus-visible:outline-2 focus-visible:outline-sky-500"
-                            :aria-expanded="hiddenOpen === row.day.date"
+                            :aria-expanded="hiddenOpen === row.day.date" :aria-controls="`${hiddenListId}-${row.day.date}`"
                             :title="hiddenOpen === row.day.date ? de.warningRules.hiddenHide : de.warningRules.hiddenShow"
                             @click="hiddenOpen = hiddenOpen === row.day.date ? null : row.day.date"
                           >
                             <UIcon :name="hiddenOpen === row.day.date ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-4" aria-hidden="true" />
                             {{ de.warningRules.hiddenCount(row.hidden.length) }}
                           </button>
-                          <ul v-if="hiddenOpen === row.day.date" class="mt-1 space-y-1 pl-5 text-gray-400">
+                          <p v-else class="inline-flex items-center gap-1">
+                            <UIcon name="i-lucide-eye-off" class="size-3.5" aria-hidden="true" />
+                            {{ de.warningRules.hiddenCount(row.hidden.length) }}
+                          </p>
+                          <ul
+                            v-show="hiddenOpen === row.day.date || !row.warnings.items.length" :id="`${hiddenListId}-${row.day.date}`"
+                            class="mt-1 space-y-1 pl-5 text-gray-400"
+                          >
                             <li v-for="item in row.hidden" :key="item.key">
                               <p>{{ item.text }}</p>
-                              <p class="italic">{{ item.rule }}</p>
+                              <p class="italic">{{ item.ruleText }}</p>
+                              <UButton
+                                size="xs" color="neutral" variant="link" icon="i-lucide-pencil" class="px-0" :disabled="ackBusy"
+                                @click="openRuleDialog(item.warning, item.rule)"
+                              >
+                                {{ de.warningRules.edit }}
+                              </UButton>
                             </li>
                           </ul>
                         </div>
@@ -757,7 +796,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
     </table>
     <PlanWarningRuleModal
       v-if="plan.admin && !print" v-model:open="ruleDialog.open" :warning="ruleDialog.warning" :names="employeeNames"
-      @saved="emit('warningsChanged')"
+      :rules="warningRuleList" :rule="ruleDialog.rule" @saved="emit('warningsChanged')"
     />
   </div>
 </template>
