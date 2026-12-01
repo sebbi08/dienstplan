@@ -8,7 +8,7 @@ import { errorCode, errorMessage } from '~/utils/errors'
 import { monthTitle } from '~/utils/format'
 import { planBlocks, shownGroup } from '~/utils/groups'
 import { planWithoutHidden } from '~/utils/longAbsence'
-import { planColumnKinds, printHeadingNotes, printLayout } from '~/utils/planPrint'
+import { PRINT_HOURS_QUERY, planColumnKinds, printHeadingNotes, printLayout } from '~/utils/planPrint'
 import { printFileName } from '~/utils/printFileName'
 
 definePageMeta({ layout: false })
@@ -28,19 +28,34 @@ const internal = computed({
   get: () => mayPrintInternal.value && route.query[INTERNAL_QUERY] === '1',
   set: value => router.replace({ query: { ...route.query, [INTERNAL_QUERY]: value ? '1' : undefined } }),
 })
+/**
+ * The hours (balances, the weeks' Soll/Ist difference, the carry-over, recorded times, the line „Längere Abwesenheit“)
+ * are never printed unless a plan editor ticks „Stunden mitdrucken“ (`&hours=1`, not remembered; also for the PDF); the
+ * server sends them only then (planHoursFor), and the heading says „mit Stunden – nicht aushängen“.
+ */
+const mayPrintHours = computed(() => can('plan.edit'))
+const hours = computed({
+  get: () => mayPrintHours.value && route.query[PRINT_HOURS_QUERY] === '1',
+  set: value => router.replace({ query: { ...route.query, [PRINT_HOURS_QUERY]: value ? '1' : undefined } }),
+})
 const { data: plan, error } = await useFetch<MonthPlanDto>(`/api/plan/${year}/${month}`, {
-  query: computed(() => ({ [PRINT_QUERY]: '1', ...(internal.value ? { [INTERNAL_QUERY]: '1' } : {}) })),
+  query: computed(() => ({
+    [PRINT_QUERY]: '1', ...(internal.value ? { [INTERNAL_QUERY]: '1' } : {}), ...(hours.value ? { [PRINT_HOURS_QUERY]: '1' } : {}),
+  })),
 })
 
 // "?group=3": only that group's block, plus the Springer and helpers (as chosen above the plan; the PDF passes it on).
 const errorText = computed(() => (errorCode(error.value) === 'month_not_released' ? de.plan.notReleasedMonth(monthTitle(year, month)) : errorMessage(error.value)))
 const group = computed(() => (plan.value ? shownGroup(plan.value, Number(route.query.group) || null) : null))
 const groupName = computed(() => plan.value?.groups.find(candidate => candidate.id === group.value)?.name ?? null)
-// „-intern“ at the end with „Interne Termine mitdrucken“ (printFileName).
-const fileName = computed(() => printFileName(['Dienstplan', year, String(month).padStart(2, '0'), groupName.value], internal.value))
-/** What the PDF page needs too: the group and „Interne Termine mitdrucken“. */
+// „-intern“ at the end with „Interne Termine mitdrucken“, „-mit-Stunden“ with „Stunden mitdrucken“ (printFileName).
+const fileName = computed(() => printFileName(['Dienstplan', year, String(month).padStart(2, '0'), groupName.value], internal.value, hours.value))
+/** What the PDF page needs too, in this order (PDF_PATH): the group, „Interne Termine mitdrucken“, „Stunden mitdrucken“. */
 const search = computed(() => {
-  const query = new URLSearchParams({ ...(group.value ? { group: String(group.value) } : {}), ...(internal.value ? { [INTERNAL_QUERY]: '1' } : {}) })
+  const query = new URLSearchParams({
+    ...(group.value ? { group: String(group.value) } : {}), ...(internal.value ? { [INTERNAL_QUERY]: '1' } : {}),
+    ...(hours.value ? { [PRINT_HOURS_QUERY]: '1' } : {}),
+  })
   return query.size ? `?${query}` : ''
 })
 
@@ -55,7 +70,8 @@ const partNotes = computed(() => {
   const current = plan.value
   if (!current || !layout.value) return []
   return layout.value.parts.map((_, index) => printHeadingNotes({
-    release: current.release, admin: Boolean(current.admin), internal: internal.value, part: index + 1, parts: layout.value!.parts.length,
+    release: current.release, admin: Boolean(current.admin), internal: internal.value, hours: hours.value && Boolean(current.admin),
+    part: index + 1, parts: layout.value!.parts.length,
   }))
 })
 </script>
@@ -71,6 +87,10 @@ const partNotes = computed(() => {
       </span>
       <UCheckbox
         v-if="mayPrintInternal" v-model="internal" :label="de.calendar.printInternal" :description="de.calendar.printInternalHint"
+        class="print:hidden"
+      />
+      <UCheckbox
+        v-if="mayPrintHours" v-model="hours" :label="de.plan.printHours" :description="de.plan.printHoursHint"
         class="print:hidden"
       />
       <PrintActions :file-name="fileName" :search="search" />

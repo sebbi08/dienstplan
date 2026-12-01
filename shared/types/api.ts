@@ -1437,10 +1437,16 @@ export interface ActualCellDto {
 }
 
 export interface MonthPlanAdminDto {
+  /** In the print view without „Stunden mitdrucken“ without „noch … fehlt“ (target_gap). */
   warnings: Warning[]
+  /** The KW rows with each person's Soll/Ist difference; empty in the print view without „Stunden mitdrucken“. */
   weeks: WeekSummaryDto[]
+  /** Each person's balance (under the name, the month's footer); empty in the print view without „Stunden mitdrucken“. */
   balances: BalanceDto[]
-  /** Recorded time per cell (past days with time tracking), keyed by cellKey. */
+  /**
+   * Recorded time per cell (past days with time tracking), keyed by cellKey; empty in the print view without „Stunden
+   * mitdrucken“.
+   */
   actuals: Record<string, ActualCellDto>
   /** Draft changes not yet released, keyed by cellKey / noteKey. */
   pendingChanges: Record<string, PendingChangeDto>
@@ -1539,7 +1545,8 @@ export interface MonthPlanDto {
 export interface LongAbsencePlanDto {
   /**
    * The line „Längere Abwesenheit: N Personen“: each period reaching into the month, per person (staff order), periods
-   * with the same shown reason that follow each other joined. `to` null = „bis auf Weiteres“.
+   * with the same shown reason that follow each other joined. `to` null = „bis auf Weiteres“. Only for a plan editor
+   * (and in the print view only with „Stunden mitdrucken“); empty for everybody else.
    */
   people: {
     employeeId: number; name: string; from: IsoDate; to: IsoDate | null; reason: LongAbsenceReason | null
@@ -1549,7 +1556,8 @@ export interface LongAbsencePlanDto {
   /**
    * The staff taken out of this plan: away on every working day of the month and no real duty planned for them
    * (isRealDuty – leave, closure bookings, Fortbildung and other codes keep nobody). A plan editor (plan.edit) still
-   * gets their columns, entries and hints, hidden until „im Plan zeigen“; for everybody else they are not sent.
+   * gets their columns, entries and hints, hidden until „im Plan zeigen“; for everybody else they are not sent (and this
+   * list is empty).
    */
   hidden: number[]
   /**

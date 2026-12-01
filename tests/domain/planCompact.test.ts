@@ -201,6 +201,30 @@ describe('the plan printout on A4 landscape', () => {
       .toEqual([{ text: 'Entwurf', strong: true }])
   })
 
+  it('says „mit Stunden – nicht aushängen“ on every part of a printout with „Stunden mitdrucken“, never without', () => {
+    const release = { releasedAt: '2026-11-27T07:44:00Z', releasedBy: 'Leitung', pendingCount: 0 }
+    const notes = (hours: boolean | undefined, part = 1, parts = 2) => printHeadingNotes({ release, admin: true, internal: false, hours, part, parts })
+    expect(notes(true)).toContainEqual({ text: 'mit Stunden – nicht aushängen', strong: true })
+    expect(notes(true, 2)).toContainEqual({ text: 'mit Stunden – nicht aushängen', strong: true })
+    expect(notes(false).map(note => note.text)).not.toContain('mit Stunden – nicht aushängen')
+    expect(notes(undefined).map(note => note.text)).not.toContain('mit Stunden – nicht aushängen')
+  })
+
+  it('offers „Stunden mitdrucken“ only to plan editors, not remembered, and passes it on to the plan route and the PDF', () => {
+    const page = source('pages/print/[year]/[month].vue')
+    expect(page).toContain('const mayPrintHours = computed(() => can(\'plan.edit\'))')
+    expect(page).toContain('v-if="mayPrintHours" v-model="hours"')
+    expect(page).toContain('[PRINT_HOURS_QUERY]: \'1\'')
+    expect(page).not.toMatch(/localStorage|useCookie/)
+  })
+
+  it('keeps the group\'s hours inside the „anwesend“ column: they wrap, never run into Info 1', () => {
+    const grid = source('components/plan/PlanGrid.vue')
+    const hoursLine = grid.split('\n').find(line => line.includes('v-if="cell.hours"'))!
+    expect(hoursLine).not.toContain('whitespace-nowrap')
+    expect(hoursLine).toContain('[overflow-wrap:anywhere]')
+  })
+
   it('prints each part from a new page', () => {
     expect(source('pages/print/[year]/[month].vue')).toContain('break-before-page')
   })
@@ -215,8 +239,15 @@ describe('PDF file names', () => {
     expect(printFileName(['Jahreskalender', 2027, 'Füchse'], false)).toBe('Jahreskalender-2027-Fuechse')
   })
 
-  it('is used by the plan\'s and the year calendar\'s print pages with their „internal“ choice', () => {
-    expect(source('pages/print/[year]/[month].vue')).toContain('printFileName([\'Dienstplan\', year, String(month).padStart(2, \'0\'), groupName.value], internal.value)')
+  it('end in „-mit-Stunden“ with the plan\'s „Stunden mitdrucken“, after „-intern“', () => {
+    expect(printFileName(['Dienstplan', 2026, '12', null], false, true)).toBe('Dienstplan-2026-12-mit-Stunden')
+    expect(printFileName(['Dienstplan', 2026, '12', 'Bären'], true, true)).toBe('Dienstplan-2026-12-Baeren-intern-mit-Stunden')
+    expect(printFileName(['Dienstplan', 2026, '12', null], false, false)).toBe('Dienstplan-2026-12')
+  })
+
+  it('is used by the plan\'s and the year calendar\'s print pages with their „internal“ (and the plan\'s „hours“) choice', () => {
+    expect(source('pages/print/[year]/[month].vue'))
+      .toContain('printFileName([\'Dienstplan\', year, String(month).padStart(2, \'0\'), groupName.value], internal.value, hours.value)')
     expect(source('pages/admin/print/calendar/[year].vue')).toContain('printFileName([\'Jahreskalender\', year, name], internal.value)')
   })
 })

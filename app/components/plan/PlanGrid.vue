@@ -268,10 +268,13 @@ const headerBalances = computed(() => new Map((props.plan.admin?.balances ?? [])
   { label: de.plan.headerPlanned, hint: de.plan.balancePlannedHint, minutes: balance.monthEnd },
 ]])))
 
-/** Admin-only month footer: carry-over, this month's difference and the resulting total per employee. */
+/**
+ * Admin-only month footer: carry-over, this month's difference and the resulting total per employee (not in a printout
+ * without „Stunden mitdrucken“: the server sends no balances then).
+ */
 const totals = computed(() => {
   const balances = props.plan.admin?.balances
-  if (!balances) return []
+  if (!balances?.length) return []
   const byEmployee = new Map(balances.map(balance => [balance.employeeId, balance]))
   const column = (pick: (carry: number, total: number) => number) => columns.value.map((column) => {
     if (column.kind === 'attendance' || helperColumns.value.has(column.employee.id)) return null
@@ -287,10 +290,13 @@ const totals = computed(() => {
 
 const columnCount = computed(() => columns.value.length + 1 + trailingSpan.value)
 
-/** A blank separator row closes every week (after its KW row for admins, after Sunday for observers), except at month end. */
+/**
+ * A blank separator row closes every week (after its KW row for admins, after Sunday for observers and in a printout
+ * without „Stunden mitdrucken“, which has no KW rows), except at month end.
+ */
 function endsWeek(row: { day: DayRowDto; week: unknown }, index: number): boolean {
   if (index === rows.value.length - 1) return false
-  return props.plan.admin ? row.week !== null : row.day.weekday === 6
+  return props.plan.admin?.weeks.length ? row.week !== null : row.day.weekday === 6
 }
 
 function rowClass(day: DayRowDto): string {
@@ -611,12 +617,16 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
               <div v-if="dayHoursText(row.day.opening)" class="text-xs font-normal text-gray-500">{{ dayHoursText(row.day.opening) }}</div>
             </td>
             <template v-for="cell in row.cells" :key="cell.key">
+              <!-- The group's hours stay inside the column (on screen and printed): they wrap after the dash, never into Info 1. -->
               <td
-                v-if="cell.kind === 'attendance'" class="border border-gray-200 px-1 py-1 text-center align-top font-semibold"
+                v-if="cell.kind === 'attendance'" class="overflow-hidden border border-gray-200 px-1 py-1 text-center align-top font-semibold"
                 :title="de.groups.presentHint"
               >
                 {{ cell.count ?? '' }}
-                <div v-if="cell.hours" class="whitespace-nowrap text-[10px] font-normal text-gray-500" :title="de.openingHours.planHint(cell.groupName)">
+                <div
+                  v-if="cell.hours" class="text-[10px] leading-tight font-normal text-gray-500 [overflow-wrap:anywhere] print:text-[0.65rem]"
+                  :title="`${de.openingHours.planHint(cell.groupName)}: ${cell.hours}`"
+                >
                   {{ cell.hours }}
                 </div>
               </td>
@@ -735,7 +745,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                 </button>
               </span>
               <div
-                v-if="row.week.templateName" class="font-normal text-sky-700 print:ml-1 print:inline print:whitespace-nowrap"
+                v-if="row.week.templateName" class="font-normal text-sky-700 print:block print:truncate"
                 :class="{ 'hidden': row.week.templateMarkPrintOnly }" :title="de.weekTemplates.markHint"
               >
                 {{ de.weekTemplates.mark(row.week.templateName) }}
@@ -783,7 +793,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
           <td :colspan="columnCount" class="h-4 border-x-0 bg-white print:h-1" />
         </tr>
         <tr v-for="(row, index) in totals" :key="row.label" class="break-inside-avoid break-before-avoid" :class="index === totals.length - 1 ? 'font-semibold' : ''">
-          <td class="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1 print:overflow-hidden print:whitespace-nowrap">{{ row.label }}</td>
+          <td class="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1 print:break-words">{{ row.label }}</td>
           <td
             v-for="(minutes, column) in row.values" :key="column"
             class="border border-gray-200 px-2 py-1 text-center" :class="minutes === null ? '' : balanceClass(minutes)"

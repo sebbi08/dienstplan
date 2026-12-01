@@ -9,10 +9,18 @@ import { formatDateTime } from '~/utils/format'
  * repeated, the Info columns in the last part), and all parts get the same scale.
  */
 
+/** „Stunden mitdrucken“ in the print view's query (`&hours=1`; also passed on to the plan route and the PDF). */
+export const PRINT_HOURS_QUERY = 'hours'
+
 /** The page's content width in CSS px: A4 landscape (297 mm) minus 2 × 8 mm margin (app/assets/css/main.css), 96 px per inch. */
 export const PRINT_PAGE_WIDTH = 1062
-/** The printed columns' widths in CSS px (the print view's root font is 10 px). */
-export const PRINT_WIDTHS = { date: 84, employee: 76, attendance: 36, info: 110 } as const
+/**
+ * The printed columns' widths in CSS px (the print view's root font is 10 px). The date column (also the KW rows' and the
+ * totals' labels) only as wide as a date („Mo 01.12.“) or the day's hours („07:00–17:00“) need: longer texts there wrap or
+ * are cut with „…“. A group's „anwesend“ column fits its count and its hours („7:15–16:45“) on one line; longer hours wrap
+ * inside it, never into Info 1.
+ */
+export const PRINT_WIDTHS = { date: 60, employee: 76, attendance: 44, info: 110 } as const
 /** Smaller than this the text gets hard to read: such a plan is split instead. */
 export const PRINT_MIN_ZOOM = 0.8
 
@@ -78,19 +86,22 @@ function split(kinds: readonly PrintColumnKind[], count: number): PrintPart[] {
   return parts.filter(part => part.to > part.from || part.withInfo)
 }
 
-/** A note beside a printed part's heading; `strong` ones (draft, internal appointments) stand out in orange. */
+/** A note beside a printed part's heading; `strong` ones (draft, internal appointments, hours) stand out in orange. */
 export interface PrintHeadingNote { text: string; strong: boolean }
 
 /**
  * The notes every printed part carries (someone may take just one part's pages): „Teil 1 von 2“ when the plan is printed
  * in parts, who released the plan and when, „Entwurf …“ while it is not (wholly) released (only the Leitung's view knows),
- * and „enthält interne Termine“ with „Interne Termine mitdrucken“.
+ * „enthält interne Termine“ with „Interne Termine mitdrucken“, and „mit Stunden – nicht aushängen“ with „Stunden
+ * mitdrucken“.
  */
 export function printHeadingNotes(input: {
   release: Pick<ReleaseDto, 'releasedAt' | 'releasedBy' | 'pendingCount'>
   /** The Leitung's view of the plan (plan.admin): only then is the draft state known. */
   admin: boolean
   internal: boolean
+  /** „Stunden mitdrucken“ (a plan editor's printout with the hours). */
+  hours?: boolean
   /** 1-based. */
   part: number
   parts: number
@@ -103,5 +114,6 @@ export function printHeadingNotes(input: {
     notes.push({ text: release.releasedAt ? de.plan.printDraftNote(release.pendingCount) : de.plan.draft, strong: true })
   }
   if (input.internal) notes.push({ text: de.calendar.printInternalNote, strong: true })
+  if (input.hours) notes.push({ text: de.plan.printHoursNote, strong: true })
   return notes
 }

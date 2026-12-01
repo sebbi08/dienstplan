@@ -1,3 +1,4 @@
+import { cellKey } from '#shared/domain/cells'
 import { isRealDuty, type LongAbsenceReason } from '#shared/domain/longAbsence'
 import type { MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -58,7 +59,11 @@ export function dayOverviewPeople<E extends { id: number }>(
   return { counted: present.filter(employee => !kept.has(employee.id)), kept: present.filter(employee => kept.has(employee.id)) }
 }
 
-/** The person is in a long absence on the date (one of the plan's periods covers it). */
+/**
+ * The person is in a long absence on the date: one of the plan's periods covers it, or – for whoever gets no periods
+ * (only plan editors see the line, planHoursFor) – the day is marked as one in the plan (a working day without an entry).
+ */
 export function longAbsentOn(plan: Pick<MonthPlanDto, 'longAbsence'>, employeeId: number, date: string): boolean {
+  if (plan.longAbsence?.cells && cellKey(employeeId, date) in plan.longAbsence.cells) return true
   return (plan.longAbsence?.people ?? []).some(item => item.employeeId === employeeId && item.from <= date && (item.to === null || date <= item.to))
 }

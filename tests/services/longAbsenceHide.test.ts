@@ -120,12 +120,14 @@ describe('a month fully covered by the absence: only a real duty keeps the perso
     expect(hiddenFor(noHealth)).toBe(expected)
     releaseMonth(db, leitung, 1, 2026, 12)
     const staffPlan = getMonthPlan(db, mitarbeiter, 1, 2026, 12, TODAY)
-    expect(staffPlan.longAbsence.hidden.includes(anna)).toBe(expected)
-    // Nothing of her but the line when hidden; never a reason for staff or a plan editor without the health data.
+    // Nothing of her when hidden, not even the line (only plan editors get it); never a reason for staff or a plan
+    // editor without the health data.
     expect(staffPlan.employees.some(employee => employee.id === anna)).toBe(!expected)
+    expect(staffPlan.longAbsence.hidden).toEqual([])
+    expect(staffPlan.longAbsence.people).toEqual([])
     for (const viewer of [noHealth, mitarbeiter]) {
       const plan = getMonthPlan(db, viewer, 1, 2026, 12, TODAY)
-      if (kind !== 'parental_leave') expect(plan.longAbsence.people.map(item => item.reason)).toEqual([null])
+      if (kind !== 'parental_leave' && viewer === noHealth) expect(plan.longAbsence.people.map(item => item.reason)).toEqual([null])
       expect(JSON.stringify(plan)).not.toMatch(/BUrlG|Langzeit|Kur\/Reha|"sick"|"rehab"/)
     }
   })

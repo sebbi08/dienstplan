@@ -544,6 +544,10 @@ export const de = {
     print: 'Drucken', printNow: 'Jetzt drucken',
     // A plan too wide for one A4 page is printed in parts (app/utils/planPrint.ts).
     printPart: (part: number, parts: number) => `Teil ${part} von ${parts}`,
+    // „Stunden mitdrucken“: plan editors only, not remembered (the server sends the hours only then, `&hours=1`).
+    printHours: 'Stunden mitdrucken (nur für die Leitung)',
+    printHoursHint: 'Plus-/Minusstunden, Soll/Ist-Differenz der Wochen, Übertrag, erfasste Zeiten und die Zeile „Längere Abwesenheit“. Sonst stehen sie nicht im Ausdruck – Ausdrucke hängen oft aus.',
+    printHoursNote: 'mit Stunden – nicht aushängen',
     week: (number: number) => `KW ${number}`, weekHint: 'Soll/Ist-Differenz der Woche',
     headerToday: 'heute', headerPlanned: 'mit Plan',
     balanceTodayHint: 'Überstunden: Stand heute (nur bis heute geleistete bzw. geplante Tage)',
@@ -3907,7 +3911,7 @@ export const de = {
   longAbsence: {
     title: 'Längere Abwesenheit',
     intro: 'Wer länger fehlt, steht in dieser Zeit nicht im Dienstplan. Krankheitstage zählen von selbst. Gesundheitsdaten: nur für Leitung und Träger sichtbar.',
-    introMore: 'Langzeitkrank und Kur/Reha zählen an jedem Arbeitstag der Person genau wie ein ganztägiger Eintrag „Krank“ (ohne Feiertage, auch in Schließzeiten) – für das Stundenkonto, die Krankheitstage und das BEM. Ein einzelner Eintrag „Krank“ im Zeitraum zählt nicht doppelt. Urlaub wird an diesen Tagen nicht verbraucht (§ 9 BUrlG): Schließzeiten buchen dort keinen Urlaub, und schon eingetragener Urlaub zählt nicht als genommen. Sonstiges (z. B. Sabbatical) ist unbezahlt: keine Soll-Stunden.\nWährend jeder längeren Abwesenheit (auch Mutterschutz und Elternzeit) bucht eine Schließzeit keinen Urlaub. Im Dienstplan hält nur ein eingetragener Dienst die Person im Monat – Urlaub, Schließtage oder eine Fortbildung nicht; sie stehen hier bei der Abwesenheit.\nMutterschutz/Beschäftigungsverbot und Elternzeit werden hier nicht noch einmal eingetragen: Sie kommen aus „Mutterschutz“ (sobald die Schutzfristen im Dienstplan eingetragen sind) und „Elternzeit“ und werden dort geändert.\nIm Dienstplan steht unten nur „Längere Abwesenheit: N Personen“; den Grund sehen nur Leitung und Träger, alle anderen sehen „abwesend“. 2 Wochen vor einem bekannten Ende erinnert die App an die Rückkehr.',
+    introMore: 'Langzeitkrank und Kur/Reha zählen an jedem Arbeitstag der Person genau wie ein ganztägiger Eintrag „Krank“ (ohne Feiertage, auch in Schließzeiten) – für das Stundenkonto, die Krankheitstage und das BEM. Ein einzelner Eintrag „Krank“ im Zeitraum zählt nicht doppelt. Urlaub wird an diesen Tagen nicht verbraucht (§ 9 BUrlG): Schließzeiten buchen dort keinen Urlaub, und schon eingetragener Urlaub zählt nicht als genommen. Sonstiges (z. B. Sabbatical) ist unbezahlt: keine Soll-Stunden.\nWährend jeder längeren Abwesenheit (auch Mutterschutz und Elternzeit) bucht eine Schließzeit keinen Urlaub. Im Dienstplan hält nur ein eingetragener Dienst die Person im Monat – Urlaub, Schließtage oder eine Fortbildung nicht; sie stehen hier bei der Abwesenheit.\nMutterschutz/Beschäftigungsverbot und Elternzeit werden hier nicht noch einmal eingetragen: Sie kommen aus „Mutterschutz“ (sobald die Schutzfristen im Dienstplan eingetragen sind) und „Elternzeit“ und werden dort geändert.\nIm Dienstplan steht unten nur „Längere Abwesenheit: N Personen“ – sichtbar nur für die, die den Dienstplan bearbeiten; den Grund sehen nur Leitung und Träger, alle anderen sehen „abwesend“. 2 Wochen vor einem bekannten Ende erinnert die App an die Rückkehr.',
     loading: 'Lädt …',
     none: 'Keine längere Abwesenheit eingetragen.',
     add: 'Längere Abwesenheit eintragen',

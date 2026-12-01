@@ -319,10 +319,47 @@ function dayRows(
 const cellsOfShown = <T>(cells: Record<string, T>, isShown: (employeeId: number) => boolean): Record<string, T> =>
   Object.fromEntries(Object.entries(cells).filter(([key]) => !key.includes('|') || key.startsWith('info') || isShown(Number(key.split('|')[0]))))
 
-/** `eventAudience`: whose appointments the days carry (default the viewer's; the print view: eventAudienceForPrint). */
+/** How the plan is asked for: on screen, or as the print view (also the PDF) with „Stunden mitdrucken“ or without. */
+export interface PlanView { print: boolean; hours: boolean }
+const SCREEN_VIEW: PlanView = { print: false, hours: false }
+
+/**
+ * `eventAudience`: whose appointments the days carry (default the viewer's; the print view: eventAudienceForPrint).
+ * `view`: the hours only on screen or with „Stunden mitdrucken“, and only for a plan editor (planHoursFor).
+ */
 export function getMonthPlan(
   db: Db, viewer: SessionUser, facilityId: number, year: number, month: number, today: IsoDate,
-  eventAudience: EventAudience = eventAudienceOf(db, viewer),
+  eventAudience: EventAudience = eventAudienceOf(db, viewer), view: PlanView = SCREEN_VIEW,
+): MonthPlanDto {
+  const seesHours = can(viewer.permissions, 'plan.edit') && (!view.print || view.hours)
+  return planHoursFor(monthPlanOf(db, viewer, facilityId, year, month, today, eventAudience), seesHours)
+}
+
+/**
+ * The plan's hours – each person's balance (today, with the plan; the month's carry-over, difference and total), the
+ * weeks' Soll/Ist difference, the recorded times, „noch … fehlt“ – and the line „Längere Abwesenheit“ (names and
+ * periods): only for a plan editor (`seesHours`), in the print view only with „Stunden mitdrucken“. Everybody else gets
+ * only the duties: staff, the tablet's read-only view, the released plan (the persons taken out of the plan are not sent
+ * to them at all, so neither are their ids). A plan editor's printout without the hours keeps those ids: the grid leaves
+ * the persons out (planWithoutHidden).
+ */
+export function planHoursFor(plan: MonthPlanDto, seesHours: boolean): MonthPlanDto {
+  if (seesHours) return plan
+  return {
+    ...plan,
+    longAbsence: { ...plan.longAbsence, people: [], hidden: plan.admin ? plan.longAbsence.hidden : [] },
+    admin: plan.admin && {
+      ...plan.admin,
+      balances: [],
+      weeks: [],
+      actuals: {},
+      warnings: plan.admin.warnings.filter(warning => warning.type !== 'target_gap'),
+    },
+  }
+}
+
+function monthPlanOf(
+  db: Db, viewer: SessionUser, facilityId: number, year: number, month: number, today: IsoDate, eventAudience: EventAudience,
 ): MonthPlanDto {
   // The draft with its pending changes and warnings with plan.edit; everyone else the latest released plan.
   const isAdmin = can(viewer.permissions, 'plan.edit')
@@ -364,7 +401,7 @@ export function getMonthPlan(
   // „Längere Abwesenheit“, as it is now (also in a released month): who leaves the shown plan, the line below it; duties
   // left in an entered one do not count as present. A plan editor gets the hidden persons with their columns, entries
   // and hints (shown again with „im Plan zeigen“, e.g. to correct a cell or plan work); for everybody else nothing of
-  // them is sent but the line below the plan.
+  // them is sent, not even the line below the plan (planHoursFor).
   const spans = absenceSpansOf(db, staff)
   const planned = longAbsencePlan(db, viewer, facilityId, staff, shown.entries, year, month, spans)
   const hidden = new Set(isAdmin ? [] : planned.hidden)

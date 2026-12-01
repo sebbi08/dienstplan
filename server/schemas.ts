@@ -247,6 +247,13 @@ export const eventAttendanceSchema = z.object({ employeeIds: z.array(z.number().
 /** The print view of the plan and the year calendar: `?print=1`, `&internal=1` „Interne Termine mitdrucken“. */
 export const printViewQuery = z.object({ print: z.literal('1').optional(), internal: z.literal('1').optional() })
   .transform(query => ({ print: query.print === '1', internal: query.internal === '1' }))
+/**
+ * The plan's view: as printViewQuery, plus `&hours=1` „Stunden mitdrucken“ – only in the print view (the service honours
+ * it only for a plan editor).
+ */
+export const planViewQuery = z.object({
+  print: z.literal('1').optional(), internal: z.literal('1').optional(), hours: z.literal('1').optional(),
+}).transform(query => ({ print: query.print === '1', internal: query.internal === '1', hours: query.print === '1' && query.hours === '1' }))
 /** The appointment dialog's choices; `eventId`: the appointment being changed (its people who left, see „former“). */
 export const calendarEventAudienceQuery = z.object({ eventId: z.coerce.number().int().positive().optional() })
 /** leftAt is checked by the service (invalid_time), so a wrong time gets its own message. */

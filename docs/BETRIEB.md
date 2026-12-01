@@ -1649,15 +1649,17 @@ Wer Wochen oder Monate fehlt, steht in dieser Zeit nicht im Dienstplan – statt
   Schließzeit, eine Fortbildung (auch aus einem Pflichttermin) oder ein anderer Code steht. Nur ein **Dienst** hält die
   Person im Plan: eine Schicht, ein Sonderdienst (auch als Aushilfe), Büro, VZ oder Arzt mit Uhrzeit, ein ganzer
   Büro-/VZ-Tag; eine Fortbildung zählt dabei nie als Dienst. Unter dem Plan steht nur **„Längere Abwesenheit: N Personen“**; ein Klick zeigt
-  Namen und Zeitraum. Den Grund sehen nur Leitung und Träger (Recht für die Krankheitstage), alle anderen – Mitarbeiter,
-  Tablet, Kollegen – sehen nur die Namen und Zeiträume, bei der Elternzeit wie bisher im Plan („Elternzeit“ oder
-  „abwesend“). Aufeinanderfolgende Zeiträume mit gleichem sichtbarem Grund stehen in einer Zeile (wer nur „abwesend“
+  Namen und Zeitraum. Die Zeile sehen nur, wer den Dienstplan bearbeiten darf (Abschnitt 33, „Stunden nur für
+  Planbearbeiter“); Mitarbeiter, Tablet und Kollegen sehen sie nicht – die ganz Abwesenden fehlen für sie einfach im
+  Plan. Den Grund sehen nur Leitung und Träger (Recht für die Krankheitstage), die übrigen Planbearbeiter nur Namen und
+  Zeiträume, bei der Elternzeit wie im Plan („Elternzeit“ oder „abwesend“). Aufeinanderfolgende Zeiträume mit gleichem sichtbarem Grund stehen in einer Zeile (wer nur „abwesend“
   sieht, erkennt nicht, wo Mutterschutz in Elternzeit übergeht). Beginnt oder endet die Abwesenheit mitten im Monat,
   bleibt die Spalte; an den Arbeitstagen der Abwesenheit ohne Eintrag steht der Grund bzw. „abwesend“. Die Person fehlt
   nicht in „Eintrag fehlt“ und zählt nicht für Pflichtdienste, Öffnung/Schließung, „anwesend“ (auch nicht in der
   Tagesübersicht) und den Personalschlüssel. Die Person selbst sieht unter „Mein Dienstplan“ an diesen Tagen
-  **„Längere Abwesenheit“**. Die Zeile unter dem Plan folgt der oben gewählten Gruppe (deren Mitglieder und Springer),
-  auch im Druck; dort ist die Liste aufgeklappt, den Grund zeigt sie nur, wer ihn auch am Bildschirm sieht.
+  **„Längere Abwesenheit“**. Die Zeile unter dem Plan folgt der oben gewählten Gruppe (deren Mitglieder und Springer).
+  Gedruckt wird sie nur mit „Stunden mitdrucken“ (Abschnitt 33); dann ist die Liste aufgeklappt, den Grund zeigt sie
+  nur, wer ihn auch am Bildschirm sieht.
 - **„im Plan zeigen“** (wer den Dienstplan bearbeiten darf): In der aufgeklappten Zeile steht bei jeder ausgeblendeten
   Person „im Plan zeigen“. Ihre Spalte erscheint dann in diesem Monat wieder (bis „wieder ausblenden“ oder zu einem
   anderen Monat), z. B. um einen Tag zu korrigieren, Arbeit vor der Geburt (§ 3 Abs. 1 MuSchG) oder eine
@@ -4585,9 +4587,45 @@ Im Ausdruck (und im PDF, „PDF herunterladen“) haben die Spalten feste Breite
 um. Ist der Plan breiter als die Seite, wird er auf Seitenbreite **verkleinert**, höchstens auf 80 %. Braucht ein Plan
 mit vielen Personen mehr, wird er **in Teile geteilt**: jeder Teil beginnt auf einer neuen Seite mit Monat, „Teil 1 von
 2“ bzw. „Teil 2 von 2“ und denselben Hinweisen wie oben auf der ersten Seite (Freigabe, „Entwurf – … noch nicht
-freigegeben“, „enthält interne Termine“) – wer nur die Seiten eines Teils aushängt, sieht das also auch. Die
+freigegeben“, „enthält interne Termine“, „mit Stunden – nicht aushängen“) – wer nur die Seiten eines Teils aushängt,
+sieht das also auch. Die
 Datumsspalte und die Namenszeile stehen in jedem Teil, die Info-Spalten (Info 1 mit den Terminen und Ereignissen) im
 letzten. Alle Teile haben
 dieselbe Größe. Ein Plan mit 25 Personen passt so in zwei Teile. Mit **„Interne Termine mitdrucken“** heißt die PDF-Datei am Ende
 „-intern“ (z. B. „Dienstplan-2026-12-intern.pdf“), ebenso beim Jahreskalender („Jahreskalender-2027-intern.pdf“), damit
 man sie nicht mit dem Aushang verwechselt.
+
+- **Datumsspalte schmal:** Die Datumsspalte (mit „KW …“ in den Wochenzeilen eines Ausdrucks mit Stunden) ist im Ausdruck
+  nur so breit wie ein Datum („Mo 01.12.“) oder die Öffnungszeit des Tages; ein langer Feiertags- oder Schließzeitname
+  wird mit „…“ gekürzt, der Name einer Wochenvorlage ebenso, „Übertrag Vormonat“ und „Gesamt Monatsende“ brechen um. So
+  bleibt mehr Platz für die Personen, auch wenn der Plan in Teilen gedruckt wird (die Datumsspalte steht in jedem Teil).
+- **„anwesend“:** Die Öffnungszeit einer Gruppe in ihrer Spalte „anwesend“ bleibt in der Spalte – am Bildschirm und im
+  Ausdruck. Im Ausdruck ist die Spalte dafür etwas breiter und die Zeit etwas kleiner, sodass z. B. „7:15–16:45“ in eine
+  Zeile passt; ist sie doch zu breit, bricht sie nach dem Strich um und läuft nie in die Spalte Info 1 mit den
+  Terminen. Die ganze Zeit steht auch im Tooltip („Öffnungszeit ‹Gruppe›: 7:15–16:45“).
+
+### Stunden nur für Planbearbeiter, Ausdruck ohne Stunden
+
+Die **Stunden** im Dienstplan – unter jedem Namen „heute“ und „mit Plan“ (Plus-/Minusstunden), die Wochenzeile „KW …“
+mit der **Soll/Ist-Differenz** jeder Person, unten **„Übertrag Vormonat“**, „Dieser Monat“ und „Gesamt Monatsende“, die
+erfassten Zeiten („erfasst 7:30“) und „noch … fehlt“ – sowie die Zeile **„Längere Abwesenheit: N Personen“** unter dem
+Plan sieht nur, wer den **Dienstplan bearbeiten** darf (Recht „Dienstplan bearbeiten“, also Leitung, Träger und wem es
+gegeben wurde; am Tablet die Person, die nach dem PIN „Dienstplan bearbeiten“ gewählt hat, mit den Rechten ihres
+Kontos).
+
+- **Alle anderen** – Mitarbeiter im Büro und auf dem Handy („Mein Dienstplan“), das Tablet (Kachel „Dienstplan“ und
+  „Dienstplan drucken“), der freigegebene Plan – sehen **nur die Dienste**. Der Server schickt ihnen die Stunden und die
+  Zeile gar nicht erst mit (auch keine Namen oder Zeiträume längerer Abwesenheiten); an den Tagen einer längeren
+  Abwesenheit ohne Eintrag steht im Plan wie bisher „abwesend“.
+- **Das eigene Stundenkonto** bleibt sichtbar, wo es schon war: oben auf „Mein Dienstplan“ im Kasten der
+  Zeiterfassung („Stand heute“, „Voraussichtlich Monatsende“ – nur die eigenen Stunden). Ebenso sieht jeder unter „Mein
+  Dienstplan“ an den eigenen Tagen einer längeren Abwesenheit „Längere Abwesenheit“.
+- **Ausdruck und PDF zeigen die Stunden nie** – für niemanden, auch nicht für die Leitung. Ohne Stunden gibt es im
+  Ausdruck keine Wochenzeilen „KW …“ (zwischen den Wochen bleibt eine Leerzeile) und keine Zeile „Längere Abwesenheit“;
+  wer ganz abwesend ist, fehlt wie bisher im Plan.
+- **„Stunden mitdrucken (nur für die Leitung)“:** Wer den Dienstplan bearbeiten darf, sieht auf der Druckseite dieses
+  Häkchen (aus, wenn die Seite geöffnet wird; es wird nicht gemerkt). Mit Häkchen stehen die Stunden und die Zeile
+  „Längere Abwesenheit“ im Ausdruck wie am Bildschirm, die Überschrift jedes Teils sagt in Orange **„mit Stunden –
+  nicht aushängen“**, und die PDF-Datei heißt am Ende „-mit-Stunden“ (z. B. „Dienstplan-2026-12-mit-Stunden.pdf“, mit
+  internen Terminen „…-intern-mit-Stunden.pdf“). Auch das prüft der Server: Ohne das Recht kommt mit dem Häkchen in der
+  Adresse nichts dazu.

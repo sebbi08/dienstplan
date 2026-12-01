@@ -9,10 +9,12 @@ import { chromium, type Browser } from 'playwright-core'
  * Who may see a page is still checked when it renders with the requester's cookies. The plan may name one group, the
  * year calendar also "none" (the people without a group); the list of accidents its filter (children or employees), the
  * § 34 IfSG list "open". The plan and the year calendar may add „Interne Termine mitdrucken“ ("internal=1", alone or
- * after the group; the server honours it only for whoever sees all appointments).
+ * after the group; the server honours it only for whoever sees all appointments). Only the plan (/print/<year>/<month>)
+ * may add „Stunden mitdrucken“ ("hours=1", last, after the group and „internal=1“; the server honours it only for a plan
+ * editor).
  */
 export const PDF_PATH =
-  /^\/(?:admin\/)?print\/[\w\-/]+(?:\?(?:group=(?:\d+|none)(?:&internal=1)?|internal=1|filter=(?:child|employee|open)))?$|^\/print\/children\/record\/\d+\?sections=(?:master|contacts|health|consents|notes|school)(?:,(?:master|contacts|health|consents|notes|school)){0,5}$/
+  /^\/(?:admin\/)?print\/[\w\-/]+(?:\?(?:group=(?:\d+|none)(?:&internal=1)?|internal=1|filter=(?:child|employee|open)))?$|^\/print\/\d{4}\/\d{1,2}\?(?:group=\d+&)?(?:internal=1&)?hours=1$|^\/print\/children\/record\/\d+\?sections=(?:master|contacts|health|consents|notes|school)(?:,(?:master|contacts|health|consents|notes|school)){0,5}$/
 
 /** The app as the headless browser reaches it from inside the server (no detour over the public domain). */
 function internalOrigin(): string {

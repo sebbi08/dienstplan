@@ -220,10 +220,18 @@ describe('leave during Langzeitkrank or Kur/Reha (§ 9 BUrlG), exactly as under 
     const benAccount = addUser(db, 'clara', 'observer', addEmployee(db, 'Clara'))
     for (const viewer of [noHealth, benAccount]) {
       const plan = getMonthPlan(db, viewer, 1, 2026, 12, TODAY)
-      // Both hidden alike: Urlaub keeps nobody in the plan for them, whatever the reason.
-      expect(plan.longAbsence.hidden.sort()).toEqual([anna, ben].sort())
+      // Both hidden alike: Urlaub keeps nobody in the plan for them, whatever the reason (staff get neither them nor the
+      // line, only plan editors do).
+      if (viewer === noHealth) {
+        expect(plan.longAbsence.hidden.sort()).toEqual([anna, ben].sort())
+        expect(plan.longAbsence.people.map(item => item.reason)).toEqual([null, null])
+      }
+      else {
+        expect(plan.employees.map(employee => employee.id)).not.toContain(anna)
+        expect(plan.employees.map(employee => employee.id)).not.toContain(ben)
+        expect(plan.longAbsence.people).toEqual([])
+      }
       expect(Object.keys(plan.longAbsence.cells).filter(key => key.endsWith('2026-12-14'))).toEqual([])
-      expect(plan.longAbsence.people.map(item => item.reason)).toEqual([null, null])
       expect(JSON.stringify(plan)).not.toMatch(/BUrlG|Langzeit|Kur|"sick"|"rehab"/)
     }
   })
@@ -254,10 +262,11 @@ describe('the roster', () => {
     expect(grid.entries.filter(entry => entry.employeeId === anna)).toEqual([])
     expect(grid.admin!.warnings.filter(warning => 'employeeId' in warning && warning.employeeId === anna)).toEqual([])
     expect(planWithoutHidden(plan, new Set([anna])).employees.map(employee => employee.id)).toContain(anna)
-    // Everybody else gets nothing of her but the line (released plan of a Mitarbeiter).
+    // Everybody else gets nothing of her, not even the line (released plan of a Mitarbeiter; only plan editors get it).
     releaseMonth(db, leitung, 1, 2026, 12)
     const staffPlan = getMonthPlan(db, mitarbeiter, 1, 2026, 12, TODAY)
     expect(staffPlan.employees.map(employee => employee.id)).not.toContain(anna)
+    expect(staffPlan.longAbsence).toMatchObject({ people: [], hidden: [] })
     expect(Object.keys(staffPlan.longAbsence.cells).filter(key => key.startsWith(`${anna}|`))).toEqual([])
     expect(Object.keys(staffPlan.changes).filter(key => key.startsWith(`${anna}|`))).toEqual([])
     // Her hours account stands still: each working day counts as sick (credited like „Krank“).
@@ -311,12 +320,13 @@ describe('the roster', () => {
     releaseMonth(db, leitung, 1, 2026, 12)
     const staffPlan = getMonthPlan(db, mitarbeiter, 1, 2026, 12, TODAY)
     expect(staffPlan.employees.map(employee => employee.id)).not.toContain(anna)
-    expect(staffPlan.longAbsence.people).toEqual([
+    // Staff get no line at all (only plan editors do), so neither name nor reason.
+    expect(staffPlan.longAbsence.people).toEqual([])
+    expect(JSON.stringify(staffPlan)).not.toMatch(/rehab|"sick"|Anna/)
+    const noHealth = { ...leitung, permissions: new Set([...leitung.permissions].filter(key => key !== 'employees.sickness')) }
+    expect(getMonthPlan(db, noHealth, 1, 2026, 12, TODAY).longAbsence.people).toEqual([
       { employeeId: anna, name: 'Anna Muster', from: '2026-11-02', to: null, reason: null, groupId: null },
     ])
-    expect(JSON.stringify(staffPlan)).not.toMatch(/rehab|"sick"/)
-    const noHealth = { ...leitung, permissions: new Set([...leitung.permissions].filter(key => key !== 'employees.sickness')) }
-    expect(getMonthPlan(db, noHealth, 1, 2026, 12, TODAY).longAbsence.people[0]!.reason).toBeNull()
     expect(getMonthPlan(db, { ...leitung, role: 'terminal' }, 1, 2026, 12, TODAY).longAbsence.people[0]!.reason).toBeNull()
     expect(getMonthPlan(db, traeger, 1, 2026, 12, TODAY).longAbsence.people[0]!.reason).toBe('rehab')
   })
@@ -343,9 +353,12 @@ describe('the roster', () => {
     expect(january.longAbsence.hidden).toEqual([anna])
     expect(january.longAbsence.people.map(item => item.reason)).toEqual(['maternity', 'parental_leave'])
     releaseMonth(db, leitung, 1, 2027, 1)
-    // Elternzeit shows as „abwesend“ to staff (the facility's switch is off): one period, the change of reason not told.
-    expect(getMonthPlan(db, mitarbeiter, 1, 2027, 1, TODAY).longAbsence.people)
+    // Elternzeit shows as „abwesend“ to a plan editor without the health data or the staff data (the facility's switch is
+    // off): one period, the change of reason not told. Staff get no line at all.
+    const planOnly = { ...mitarbeiter, permissions: new Set([...mitarbeiter.permissions, 'plan.edit' as const]) }
+    expect(getMonthPlan(db, planOnly, 1, 2027, 1, TODAY).longAbsence.people)
       .toEqual([{ employeeId: anna, name: 'Anna Muster', from: '2026-10-05', to: '2028-01-11', reason: null, groupId: null }])
+    expect(getMonthPlan(db, mitarbeiter, 1, 2027, 1, TODAY).longAbsence.people).toEqual([])
   })
 
   it('is not filled by a week template', () => {
