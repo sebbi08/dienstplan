@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
 import { groupAttendance } from '../../shared/domain/attendance'
 import { computeDay, computeRange, isFullDayTimed, summarize } from '../../shared/domain/balance'
 import { cellKey, parseCellKey } from '../../shared/domain/cells'
+import { closureAppliesTo, closureFor } from '../../shared/domain/closureOnlyLeave'
 import { addDays, daysInMonth, isoWeekNumber, isWeekend, monthDates, toIsoDate, weekday, weekStart } from '../../shared/domain/dates'
 import { holidayIn, type HolidayRules } from '../../shared/domain/holidays'
 import {
@@ -126,6 +127,7 @@ function buildAdminData(
   // „Längere Abwesenheit“: such a day needs no entry; duties still planned in an entered one do not count for coverage.
   const absenceDays = longAbsenceDays(db, staff, rangeStart < dayBefore ? rangeStart : dayBefore, rangeEnd, spans)
   const warnings: Warning[] = monthDates(year, month).flatMap((date) => {
+    const closure = closureOn(closures, date)
     const staffDays: EmployeeDay[] = staff.map((employee) => {
       const dayEntries = (byEmployee.get(employee.id) ?? []).filter(entry => entry.date === date)
       // Staff entries planned elsewhere are help-elsewhere markers (one day, one plan).
@@ -133,6 +135,8 @@ function buildAdminData(
       return {
         employeeId: employee.id, groupId: employee.groupId, info: employee.info, entries: busyElsewhere ? [] : dayEntries, busyElsewhere,
         longAbsence: absenceDays.get(cellKey(employee.id, date)),
+        // „Urlaub nur an Schließtagen“: a „Schließtag“ is an ordinary working day for them, checked as such.
+        ...(closure && !closureAppliesTo(employee, closure.mode, date) ? { worksOnClosure: true } : {}),
       }
     })
     // Helpers have no home group here: their duties count for a group only with an entry group. They count for
@@ -153,7 +157,7 @@ function buildAdminData(
         date, employee.id, dayEntriesOf(employee.id, date), dayEntriesOf(employee.id, addDays(date, -1)),
         isMinorOn(employee.birthday, birthYears.get(employee.id) ?? null, date),
       ))
-    return [...dayWarnings(date, [...staffDays, ...helperDays], rules, closureOn(closures, date) !== null, holidays, hours), ...lawWarnings]
+    return [...dayWarnings(date, [...staffDays, ...helperDays], rules, closure !== null, holidays, hours), ...lawWarnings]
   })
   // The state's presence rules (Personalschlüssel) per group and time of day.
   warnings.push(...staffingWarnings(db, facilityId, year, month))
@@ -514,6 +518,9 @@ export function getMyPlan(db: Db, viewer: SessionUser, year: number, month: numb
   const ownLeave = new Set(fullParentalLeaveDates(record.info, monthStart, monthEnd))
   // The person's own long absence: „Längere Abwesenheit“ on its working days without an entry (no reason).
   const ownAbsence = ownLongAbsenceDates(db, record, monthStart, monthEnd)
+  // „Urlaub nur an Schließtagen“: a closure in „Schließtag“ mode does not free the person (closureFor), it is a working day.
+  const homeClosures = loadClosures(db, employee.facilityId)
+  const closureWorkday = (date: IsoDate) => closureOn(homeClosures, date) !== null && closureFor(record, homeClosures, date) === null
   const audience = eventAudienceOf(db, viewer)
   const days: MyPlanDayDto[] = dayRows(db, employee.facilityId, year, month, home?.data.days ?? [], homeHolidays, audience).map((day) => {
     const key = cellKey(employee.id, day.date)
@@ -529,6 +536,7 @@ export function getMyPlan(db: Db, viewer: SessionUser, year: number, month: numb
       // The day's changes from every plan it was in, e.g. a home duty given up before helping out that day.
       changes: sources.flatMap(source => source.changes[key] ?? []).sort((a, b) => a.changedAt.localeCompare(b.changedAt)),
       ...(ownLeave.has(day.date) ? { parentalLeave: true } : {}),
+      ...(day.closureLabel !== null && closureWorkday(day.date) ? { closureWorkday: true } : {}),
       // Also beside leave on such a day: it uses no leave there (§ 9 BUrlG).
       ...(ownAbsence.has(day.date) && (!newest || newest.entries.every(entry => entry.codeKey !== null && LEAVE_KEYS.includes(entry.codeKey)))
         ? { longAbsence: true }

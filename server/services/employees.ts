@@ -24,7 +24,7 @@ import {
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { dropEventLinksOnMove } from './calendar'
-import { bookClosuresBetween, bookClosuresFor, unbookClosuresFrom } from './closures'
+import { bookClosuresBetween, bookClosuresFor, rebookClosureDaysOf, unbookClosuresFrom } from './closures'
 import { employeesWithPaidOvertimeData } from './employeeDeletion'
 import { leaveExtraDaysOf } from './entitlements'
 import { assertGroup } from './groups'
@@ -563,26 +563,34 @@ function closureOnlyYearsOf(db: Db, employeeId: number): ClosureOnlyYears {
  * counted from the closures (shared/domain/closureOnlyLeave.ts), or again read from the recorded entitlements, which stay
  * stored meanwhile; the years before stay as they are (switchClosureOnly). Switching on again after a gap of a year or
  * more after an earlier period is refused (400 closure_only_gap with the last year of that period: only one period is
- * stored). Nothing in the plan changes: closures stay booked as they are. Same rules as setEntitlement (the route checks
- * employees.edit; a Mitarbeiter with that right not for the own record, 403 own_account).
+ * stored). Closures in „Urlaub“ mode stay booked as they are; those in „Schließtag“ mode follow the new years from today
+ * on (from 1 January of `year` when later; rebookClosureDaysOf): in a year of the setting such a day is an ordinary
+ * working day, so its „Schließtag“ entries are removed; switched off, it is booked again into the empty cells. Past days
+ * keep what they hold. Same rules as setEntitlement (the route checks employees.edit; a Mitarbeiter with that right not
+ * for the own record, 403 own_account).
  */
 export function setClosureOnlyLeave(
-  db: Db, facilityId: number, employeeId: number, enabled: boolean, year: number, actor?: BalanceActor,
+  db: Db, facilityId: number, employeeId: number, enabled: boolean, year: number, actor: SessionUser, now: Date = new Date(),
 ): ClosureOnlyYears {
   assertEmployee(db, facilityId, employeeId)
   assertNotOwnBalance(actor, employeeId)
   const current = closureOnlyYearsOf(db, employeeId)
   const next = switchClosureOnly(current, enabled, year)
   if (!next) throw new ServiceError(400, 'closure_only_gap', { year: current.closureOnlyUntilYear })
-  db.update(employees).set(next).where(eq(employees.id, employeeId)).run()
+  const today = todayIso(now)
+  const from = `${year}-01-01` > today ? `${year}-01-01` : today
+  db.transaction((tx) => {
+    tx.update(employees).set(next).where(eq(employees.id, employeeId)).run()
+    rebookClosureDaysOf(tx, actor, employeeId, from, now)
+  })
   return next
 }
 
 /**
- * „Vertraglicher Urlaubsanspruch“ of „Urlaub nur an Schließtagen“ (shared/domain/closureOnlyLeave.ts ClosureOnlyContract):
- * „nach TVöD“, an own value of days per year (400 closure_only_contract_days without a valid one: 0–60, whole or half
- * days) or only the statutory minimum. Applies to every year of the setting (the closures are topped up to it); kept
- * while the setting is off. Same rules as setClosureOnlyLeave (404 employee_not_found, own_account).
+ * The stored „Vertraglicher Urlaubsanspruch“ (shared/domain/closureOnlyLeave.ts ClosureOnlyContract): „nach TVöD“, an own
+ * value of days per year (400 closure_only_contract_days without a valid one: 0–60, whole or half days) or only the
+ * statutory minimum. It counts nowhere any more (the entitlement of „Urlaub nur an Schließtagen“ is the closure days, at
+ * least the statutory minimum); the value is only kept. Same rules as setClosureOnlyLeave (404 employee_not_found, own_account).
  */
 export function setClosureOnlyContract(
   db: Db, facilityId: number, employeeId: number, value: ClosureOnlyContractSetting, actor?: BalanceActor,

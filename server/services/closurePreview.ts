@@ -1,16 +1,15 @@
 import { eq } from 'drizzle-orm'
 import {
-  closureOnlyEntitlementDays, closureOnlyLeave, closuresEnteredIn, contractLeaveInYear, isValidContractDays, tvoedLeaveInYear,
-  vacationClosuresIn, type ClosureOnlyContract, type ClosureOnlyContractSource, type ClosureOnlyLeave,
+  closureOnlyEntitlementDays, closureOnlyLeave, closuresEnteredIn, vacationClosuresIn, type ClosureOnlyLeave,
 } from '../../shared/domain/closureOnlyLeave'
 import { dateRange, parseIsoDate } from '../../shared/domain/dates'
-import { leaveBasisOverYear, statutoryLeaveOverYear } from '../../shared/domain/statutoryLeave'
+import { statutoryLeaveOverYear } from '../../shared/domain/statutoryLeave'
 import { countLeaveDays, type HalfOnEves, type LeaveEntitlement } from '../../shared/domain/leave'
 import { employmentStart, isLeaveWorkday, MONDAY_TO_FRIDAY, type EmploymentInfo } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
 import type { ClosureDto, ClosurePreviewYearDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { employees, facilities } from '../db/schema'
+import { employees } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { splitLeave, splitLeaveOf } from './closureBooking'
 import { fiveDayWeekLeaveDays } from './closures'
@@ -33,9 +32,6 @@ export interface ClosurePreviewInput {
   carriedOverDays?: number | null
   /** „Urlaub nur an Schließtagen“ from the year of validFrom on: the entitlement is counted from the closures. */
   closureOnlyLeave?: boolean
-  /** Its „Vertraglicher Urlaubsanspruch“ (left out = „nach TVöD“) and the own value of 'own' (an invalid one counts as none). */
-  closureOnlyContract?: ClosureOnlyContract
-  closureOnlyContractDays?: number | null
 }
 
 interface PreviewPerson {
@@ -120,22 +116,11 @@ export function previewClosuresForNew(db: Db, facilityId: number, input: Closure
     info, halfLeaveOnEves: halfOnEves, entitlement: asked => (asked === year ? entitlement : null), otherLeave: () => [],
   }, dates)
   const days = closureOnly ? null : input.vacationDays ?? null
-  const tvoed = db.select({ tvoed: facilities.tvoedSue }).from(facilities).where(eq(facilities.id, facilityId)).get()?.tvoed ?? false
-  // As leave.ts closureOnlyLeaveOf for a person without a recorded entitlement, long absence or Elternzeit yet.
+  // As leave.ts closureOnlyLeaveOf for a person without a long absence or Elternzeit yet (no contract tops it up).
   const countedOf = (asked: number) => (closureOnly
-    ? (personDays: number, closuresEntered: boolean) => {
-        // As contractOf in leave.ts, by the chosen „Vertraglicher Urlaubsanspruch“ (default „nach TVöD“).
-        const basis = leaveBasisOverYear(info, asked)
-        const choice = input.closureOnlyContract ?? 'tvoed'
-        const own = input.closureOnlyContractDays
-        const contract: { days: number; source: ClosureOnlyContractSource } | null = choice === 'own'
-          ? (own != null && isValidContractDays(own) ? { days: contractLeaveInYear(own, asked, basis, null), source: 'own' } : null)
-          : choice === 'tvoed' && tvoed ? { days: tvoedLeaveInYear(asked, basis, null), source: 'tvoed' } : null
-        return closureOnlyLeave({
-          closureDays: personDays, statutoryMinimum: statutoryLeaveOverYear(info, asked, false).inYear, closuresEntered,
-          contractDays: contract?.days ?? null, contractSource: contract?.source ?? null,
-        })
-      }
+    ? (personDays: number, closuresEntered: boolean) => closureOnlyLeave({
+        closureDays: personDays, statutoryMinimum: statutoryLeaveOverYear(info, asked, false).inYear, closuresEntered,
+      })
     : undefined)
   return previewYears(db, facilityId, { info, halfLeaveOnEves: halfOnEves, split }, [
     {

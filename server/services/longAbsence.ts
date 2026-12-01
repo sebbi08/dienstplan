@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
 import { cellKey } from '../../shared/domain/cells'
+import { closureFor } from '../../shared/domain/closureOnlyLeave'
 import { addDays, dateRange, daysInMonth, toIsoDate } from '../../shared/domain/dates'
 import {
   absentThroughout, checkLongAbsence, countsAsSick, isRealDuty, joinSpans, longAbsenceReturnState, longSickDates, overlapsRange, spanCovers,
@@ -22,7 +23,7 @@ import { deleteEntry } from './entries'
 import { actorName } from './formTemplates'
 import { bookedMaternityCodes, bookedMaternityDates, writeCodeDays } from './maternity'
 import { seesParentalLeave } from './parentalLeave'
-import { closureOn, loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
+import { loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 
 // „Längere Abwesenheit“ (shared/domain/longAbsence.ts). The reason is health data: entered, changed and seen with
 // employees.sickness (Leitung and Träger by default), for the employees of the active facility, never about oneself
@@ -95,10 +96,11 @@ export function absenceSpansOf(db: Db, staff: readonly EmployeeRecord[]): Map<nu
 
 /**
  * The first day after `end` the person works again: a working day (no public holiday of the home facility), no closure
- * of the facility and in none of the person's long absences (null when none within two years).
+ * of the facility freeing the person (closureFor) and in none of the person's long absences (null when none within two
+ * years).
  */
 export function returnDayOf(employee: EmployeeRecord, closures: ClosureDto[], spans: readonly PersonSpan[], end: IsoDate): IsoDate | null {
-  return firstWorkingDayAfter(end, date => isWorkday(employee.info, date) && closureOn(closures, date) === null
+  return firstWorkingDayAfter(end, date => isWorkday(employee.info, date) && closureFor(employee, closures, date) === null
     && !spans.some(span => spanCovers(span, date)))
 }
 

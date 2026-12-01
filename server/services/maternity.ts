@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, isNull, like, lte } from 'drizzle-orm'
+import { closureFor } from '../../shared/domain/closureOnlyLeave'
 import { addDays, dateRange, daysBetween, daysInMonth, toIsoDate } from '../../shared/domain/dates'
 import {
   banDates, EMPLOYMENT_BAN_CODE, isUnder18On, MATERNITY_CODE, MISCARRIAGE_MAX_WEEK, MATERNITY_NOTE_MAX, maternityDayWarnings, maternityDoubleWeekWarnings,
@@ -20,7 +21,7 @@ import { absenceCodes, employees, entries, maternityCases, warningAcks } from '.
 import { ServiceError } from '../lib/errors'
 import { applyToCells, deleteEntry } from './entries'
 import { actorName } from './formTemplates'
-import { closureOn, loadClosures, loadEmployee, loadEntries, type EmployeeRecord } from './queries'
+import { loadClosures, loadEmployee, loadEntries, type EmployeeRecord } from './queries'
 
 // Mutterschutz (MuSchG). Pregnancy is health data: only for whoever has employees.sickness (Leitung and Träger by
 // default), in the employee's home facility, never about themselves (a Leitung's case is the Träger's), never at the
@@ -248,7 +249,7 @@ function planCodeBooking(
   db: Db, employee: EmployeeRecord, facilityId: number, dates: readonly IsoDate[], codeKey: CodeKey, replaces: CodeKey[],
 ): CodeBooking {
   const closures = loadClosures(db, facilityId)
-  const requested = [...new Set(dates)].sort().filter(date => isWorkday(employee.info, date) && !closureOn(closures, date))
+  const requested = [...new Set(dates)].sort().filter(date => isWorkday(employee.info, date) && !closureFor(employee, closures, date))
   if (requested.length === 0) return { days: [], keptAbsences: 0, occupied: [], occupiedByOtherEntries: false, leave: [] }
   const wanted = new Set(requested)
   const dayEntries = loadEntries(db, { employeeId: employee.id, from: requested[0]!, to: requested.at(-1)! })

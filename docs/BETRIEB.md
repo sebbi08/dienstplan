@@ -1783,11 +1783,9 @@ Unter **Einstellungen → Mitarbeitende → „TVöD, Heiligabend und Silvester�
   keinen Urlaub, Wochenvorlagen lassen sie aus. Die **Besetzungs-Warnungen bleiben** an diesen Tagen: Der TVöD stellt
   nur frei, „soweit die dienstlichen Verhältnisse es zulassen“ – hat die Kita geöffnet, muss der Dienstplan stimmen
   (wer dann arbeitet, bekommt die Stunden als Plus; ist die Kita zu, eine Schließzeit oder einen Schließtag
-  eintragen). Unter „Der 24.12. und der 31.12. zählen als“ steht dann fest „bezahlt frei (TVöD § 6 Abs. 3)“. Außerdem
-  gibt der Schalter den **vertraglichen Urlaubsanspruch** für Mitarbeitende mit **„Urlaub nur an Schließtagen“** vor,
-  bei denen „Vertraglicher Urlaubsanspruch: nach TVöD“ eingestellt ist (die Voreinstellung; bei der Person änderbar,
-  siehe „Urlaub nur an Schließtagen“). Entgeltgruppe, Stufe und Stufenaufstieg bleiben in beiden Fällen sichtbar und
-  nutzbar (viele arbeiten „in Anlehnung“ an den TVöD).
+  eintragen). Unter „Der 24.12. und der 31.12. zählen als“ steht dann fest „bezahlt frei (TVöD § 6 Abs. 3)“. Den
+  Urlaubsanspruch von Mitarbeitenden mit **„Urlaub nur an Schließtagen“** ändert der Schalter nicht. Entgeltgruppe,
+  Stufe und Stufenaufstieg bleiben in beiden Fällen sichtbar und nutzbar (viele arbeiten „in Anlehnung“ an den TVöD).
 - **Ohne den Schalter** wählt die Einrichtung selbst: **ganzer Urlaubstag** (wie früher voreingestellt), **halber
   Urlaubstag** oder **bezahlt frei** (wirkt wie der Schalter). Mit „halber Urlaubstag“ zählt so ein Tag überall 0,5: im
   Urlaubskonto (genommen, verplant, frei verfügbar, Übertrag ins nächste Jahr), beim Resturlaub in der
@@ -1847,10 +1845,9 @@ Gelöscht werden sie mit den Urlaubsansprüchen (Löschfrist „Sonstige Überst
 
 ### Urlaub nur an Schließtagen
 
-Für Mitarbeitende, deren Urlaub in den Schließzeiten liegt, gibt es unter **„Zeiten & Urlaub“ → Urlaubsanspruch** die
+Für Mitarbeitende, die nur an den Schließtagen frei haben, gibt es unter **„Zeiten & Urlaub“ → Urlaubsanspruch** die
 Einstellung **„Urlaub nur an Schließtagen“** (auch schon beim **Anlegen** unter „Urlaub und Stunden zum Start“; dann
-gilt sie ab dem Jahr von „gültig ab“, Urlaubstage und Resturlaub werden dort nicht eingetragen, und es erscheint die
-Auswahl „Vertraglicher Urlaubsanspruch“, voreingestellt „nach TVöD“, siehe unten). Ändern darf sie
+gilt sie ab dem Jahr von „gültig ab“, Urlaubstage und Resturlaub werden dort nicht eingetragen). Ändern darf sie
 genau, wer den Urlaubsanspruch ändern darf (Recht „Mitarbeiter anlegen und pflegen“, nur in der eigenen Einrichtung; ein
 Mitarbeiter mit diesem Recht nicht für sich selbst).
 
@@ -1860,63 +1857,62 @@ vorige und das nächste) und schaltet sie **ab diesem Jahr** ein oder aus; daneb
 übertragen wird. Beispiel: Ab 01.01.2027 gilt ein normaler Vertrag mit 30 Tagen. Dann „Ab 2027 ausschalten“ und für 2027
 den Anspruch eintragen; 2026 bleibt unverändert, was von 2026 übrig ist, wird übertragen. Wieder einschalten geht nur im
 Anschluss an den bisherigen Zeitraum (es wird nur ein Zeitraum gespeichert). Im Dienstplan ändert das Ein- oder
-Ausschalten nichts. (Wer die Einstellung vor diesem Stand gesetzt hatte, hat sie ab dem Jahr des Updates.)
+Ausschalten nur die **Schließtage ohne Urlaub** (Schließzeiten im Modus „Schließtag“, siehe unten), und zwar ab heute
+(bzw. ab dem 1. Januar des gewählten Jahres, wenn das später ist): Beim Einschalten werden ihre schon eingetragenen
+„Schließtag“-Einträge entfernt, beim Ausschalten werden sie wieder eingetragen, aber nur in leere Felder. Vergangene
+Tage und der Urlaub aus Schließzeiten bleiben, wie sie sind. Die Rückfrage vor dem Umschalten sagt das. (Wer die
+Einstellung vor diesem Stand gesetzt hatte, hat sie ab dem Jahr des Updates.)
 
 In einem Jahr mit dieser Einstellung gilt:
 
-- **Anspruch = Schließtage.** Der Anspruch des Jahres wird nicht eingetragen, sondern gezählt: die Tage der
-  Schließzeiten im Modus „Urlaub“ in diesem Jahr, an denen die Person laut ihren Arbeitstagen arbeiten würde – genau
-  die Tage, die die Schließzeit als Urlaub bucht: keine Feiertage, keine freien Tage einer Teilzeitkraft, nur während
-  der Beschäftigung (bei Eintritt im Jahr nur die Schließtage ab Eintritt), nicht in einer vollen Elternzeit, nicht an
-  Tagen von **Langzeitkrank** oder **Kur/Reha** (dort wird kein Urlaub verbraucht, § 9 BUrlG), nicht in einer längeren
-  Abwesenheit „Sonstiges“. Bei Wechsel der Einrichtung zählen die Schließzeiten der neuen ab dem Wechseltag, davor die
-  der bisherigen Einrichtung (so, wie sie dort eingetragen sind; kam die Person im Jahr aus mehr als einer anderen
-  Einrichtung, nur die Tage, die dort noch als Schließzeit-Urlaub gebucht sind). Der 24.12. und der 31.12. zählen wie in
-  der Einrichtung eingestellt (halber Tag oder bezahlt frei). Ändert sich eine Schließzeit, ändert sich der Anspruch
-  sofort mit. Unter „Urlaubsanspruch“ steht er nur zum Lesen („Schließtage 2026: 15 Tage“, daneben der gesetzliche
-  Mindesturlaub und ggf. der Anspruch laut TVöD oder Vertrag).
-- **Schließzeiten** werden wie bei allen anderen als Urlaub gebucht.
-- **Mindestens der gesetzliche bzw. vertragliche Anspruch.** Ergeben die Schließtage weniger als
-  - den **gesetzlichen Mindesturlaub** (Bundesurlaubsgesetz: 24 Werktage bei einer 6-Tage-Woche, also 20 Tage bei 5
-    Arbeitstagen, entsprechend weniger bei weniger Arbeitstagen; **wechseln die Arbeitstage im Jahr, anteilig** nach den
-    Monaten jedes Wochenstunden-Eintrags, z. B. 3 Tage bis Juni und 5 ab Juli: 6 + 10 = 16 Tage; bei Eintritt oder
-    Austritt im Jahr anteilig wie unter „Gesetzlicher Mindesturlaub“ beschrieben; nach einer erklärten Kürzung wegen
-    Elternzeit gekürzt; um den Anteil einer längeren Abwesenheit **„Sonstiges“** (unbezahlt) gekürzt, weil während
-    unbezahlten Sonderurlaubs kein Urlaub entsteht) oder
-  - den **vertraglichen Anspruch**. Welcher das ist, legt man bei der Person unter **„Vertraglicher
-    Urlaubsanspruch“** fest (erscheint, sobald die Einstellung für ein Jahr gilt; ändern darf es, wer die Einstellung
-    ändern darf; gilt für alle Jahre mit der Einstellung):
-    - **„nach TVöD (Einstellung der Einrichtung)“** (voreingestellt, auch für alle, die die Einstellung schon hatten):
-      solange die Einrichtung „Wir arbeiten nach TVöD SuE“ eingeschaltet hat, der Anspruch laut TVöD (30 Tage, ab 2027
-      31 Tage bei 5 Arbeitstagen, umgerechnet auf die Arbeitstage; bei Eintritt oder Austritt im Jahr 1/12 je vollem
-      Monat; bei unbezahltem Sonderurlaub – längere Abwesenheit „Sonstiges“ – 1/12 weniger je **vollem Kalendermonat**,
-      § 26 Abs. 2 c TVöD, ein angebrochener Monat zählt nicht), sonst bzw. wenn höher der für die Person **eingetragene
-      Urlaubsanspruch** (der vor dem Einschalten
-      eingetragene gilt weiter als vertraglicher Anspruch);
-    - **„eigener Wert: … Tage“** (0 bis 60, halbe Tage möglich): der Urlaub laut Arbeitsvertrag für ein ganzes Jahr, in
-      Arbeitstagen der Person; bei Eintritt oder Austritt im Jahr 1/12 je vollem Monat (ab einem halben Tag aufgerundet),
-      um eine erklärte Kürzung wegen Elternzeit und den Anteil einer längeren Abwesenheit „Sonstiges“ gekürzt;
-    - **„nur gesetzlicher Mindesturlaub (kein Tarif)“**: kein vertraglicher Anspruch über dem gesetzlichen – z. B.
-      Aushilfen oder Minijobs mit „Urlaub = Schließtage“. Ein eingetragener Urlaubsanspruch zählt dann nicht.
-
-    Gilt der TVöD für eine Person nicht (Arbeitsvertrag ohne Tarifbindung oder Bezugnahme), hier „eigener Wert“ oder
-    „nur gesetzlicher Mindesturlaub“ wählen – den Schalter der Einrichtung dafür nicht ausschalten (er ändert auch den
-    24.12. und 31.12. für alle),
-
-  zählt der Rest bis zum höheren der beiden zum Anspruch dazu. Leitung und Träger sehen dann einen gelben Hinweis auf
-  der Seite der Person, in der Mitarbeiterliste bei „Resturlaub“ und unter „Alle Anträge und Urlaube“. Er nennt die
-  Quelle und wo sie geändert wird, zum Beispiel „Nur 15 Schließtage – gesetzlich stehen 20 Tage zu (Mindesturlaub).
-  5 Tage sind schon im Anspruch enthalten und können außerhalb der Schließzeiten genommen werden.“, „Nur 25 Schließtage
-  – laut TVöD-Schalter der Einrichtung stehen 30 Tage zu. …“ oder „… laut Vertrag stehen 26 Tage zu. …“, dazu „Ändern:
-  bei der Person unter „Zeiten & Urlaub“ → „Vertraglicher Urlaubsanspruch““ (beim TVöD-Schalter auch der Weg in die
-  Einstellungen). Ein **Zusatztag ist dafür nicht nötig** (er käme sonst doppelt dazu). Der Hinweis steht nur, solange von diesen Tagen noch etwas frei ist;
-  danach steht auf der Seite der Person „… außerhalb der Schließzeiten sind eingeplant“. Genau diese Tage können
-  außerhalb der Schließzeiten beantragt oder im Dienstplan eingetragen werden. Die Einstellung ist also nur für
-  Verträge gedacht, deren vereinbarter Urlaub die Schließtage nicht übersteigt; mehr Urlaub laut Tarif oder Vertrag
-  geht nie verloren. Der **Zusatzurlaub bei Schwerbehinderung** und der höhere **Mindesturlaub für Jugendliche** sind
-  darin nicht enthalten (das sind Angaben der Personalakte): Wer diese Angaben sehen darf, bekommt unter
-  „Urlaubsanspruch“ einen eigenen Hinweis und trägt die fehlenden Tage als **Zusatztag** ein. Das ist **keine
-  Rechtsberatung**.
+- **Frei nur an den Schließtagen „Urlaub“.** Frei hat die Person nur an den Tagen der Schließzeiten im Modus „Urlaub“,
+  an denen sie laut ihren Arbeitstagen arbeiten würde. Sie werden wie bei allen anderen als Urlaub gebucht.
+- **An allen anderen Tagen arbeitet sie – auch an Schließtagen ohne Urlaub.** Eine Schließzeit im Modus „Schließtag“
+  (z. B. ein Konzeptionstag oder eine Schließung ohne Urlaub), die für alle anderen „Schließtag“ einträgt (gutgeschrieben
+  wie Urlaub, ohne Urlaub zu verbrauchen), trägt für sie **nichts** ein: Der Tag ist ein ganz normaler Arbeitstag mit
+  Sollstunden. Sie wird im Dienstplan wie an jedem anderen Tag eingeplant, und die Hinweise „Eintrag fehlt“ bzw.
+  „Sollzeit nicht erreicht“ gelten für sie wie an einem normalen Tag (die Besetzungs-Warnungen gibt es an Schließtagen
+  weiterhin nicht – die Kita ist zu). Wird eine Schließzeit nachträglich von „Urlaub“ auf „Schließtag“ umgestellt,
+  werden ihre Urlaubstage darin entfernt; umgekehrt bucht die Umstellung auf „Urlaub“ diese Tage für sie als Urlaub
+  (wie beim Anlegen einer Schließzeit). Wird ein Aushilfe-Tag an einem solchen Schließtag wieder frei, kommt kein
+  „Schließtag“ zurück. Ein Urlaubsantrag oder „Urlaub eintragen“ zählt diese Tage als normale Arbeitstage mit,
+  Dienstplanvorlagen füllen sie, und für „erster Arbeitstag danach“ (Elternzeit, längere Abwesenheit) zählen sie als
+  Arbeitstag. In **„Mein Dienstplan“** steht neben dem Namen der Schließzeit „für dich ein Arbeitstag“; im Jahreskalender
+  steht für sie an dem Tag nur, was eingetragen ist.
+- **Anspruch = genau die Schließtage „Urlaub“.** Der Anspruch des Jahres wird nicht eingetragen, sondern gezählt: die
+  Tage der Schließzeiten im Modus „Urlaub“ in diesem Jahr, an denen die Person laut ihren Arbeitstagen arbeiten würde –
+  genau die Tage, die die Schließzeit als Urlaub bucht: keine Feiertage, keine freien Tage einer Teilzeitkraft, nur
+  während der Beschäftigung (bei Eintritt im Jahr nur die Schließtage ab Eintritt), nicht in einer vollen Elternzeit,
+  nicht an Tagen von **Langzeitkrank** oder **Kur/Reha** (dort wird kein Urlaub verbraucht, § 9 BUrlG; auch Urlaub aus
+  einer Schließzeit zählt dort 0), nicht in einer längeren Abwesenheit „Sonstiges“. Bei Wechsel der Einrichtung zählen
+  die Schließzeiten der neuen ab dem Wechseltag, davor die der bisherigen Einrichtung (so, wie sie dort eingetragen
+  sind; kam die Person im Jahr aus mehr als einer anderen Einrichtung, nur die Tage, die dort noch als
+  Schließzeit-Urlaub gebucht sind). Der 24.12. und der 31.12. zählen wie in der Einrichtung eingestellt (halber Tag oder
+  bezahlt frei). Ändert sich eine Schließzeit, ändert sich der Anspruch sofort mit. Unter „Urlaubsanspruch“ steht er
+  nur zum Lesen („Schließtage 2026: 15 Tage“, daneben der gesetzliche Mindesturlaub).
+- **Kein vertraglicher Anspruch, kein TVöD.** Ein vertraglicher Anspruch, der TVöD-Schalter der Einrichtung und ein für
+  die Person eingetragener Urlaubsanspruch füllen den Anspruch **nicht** auf. Statt der früheren Auswahl „Vertraglicher
+  Urlaubsanspruch“ steht dort „Vertraglicher Urlaubsanspruch: gilt nicht bei „Urlaub nur an Schließtagen““ und der
+  Hinweis „Gilt für die Person ein Tarifvertrag (z. B. TVöD), stehen ihr ggf. mehr Tage zu.“ (auch beim Anlegen). Ein
+  früher gewählter Wert und eingetragene Urlaubsansprüche bleiben gespeichert; eingetragene Ansprüche gelten wieder für
+  die Jahre ohne die Einstellung. Steht einer Person laut Tarif oder Vertrag mehr zu, passt die Einstellung nicht (oder
+  die fehlenden Tage als **Zusatztag** eintragen).
+- **Mindestens der gesetzliche Mindesturlaub.** Ergeben die Schließtage weniger als den **gesetzlichen Mindesturlaub**
+  (Bundesurlaubsgesetz: 24 Werktage bei einer 6-Tage-Woche, also 20 Tage bei 5 Arbeitstagen, entsprechend weniger bei
+  weniger Arbeitstagen; **wechseln die Arbeitstage im Jahr, anteilig** nach den Monaten jedes Wochenstunden-Eintrags,
+  z. B. 3 Tage bis Juni und 5 ab Juli: 6 + 10 = 16 Tage; bei Eintritt oder Austritt im Jahr anteilig wie unter
+  „Gesetzlicher Mindesturlaub“ beschrieben; nach einer erklärten Kürzung wegen Elternzeit gekürzt; um den Anteil einer
+  längeren Abwesenheit **„Sonstiges“** (unbezahlt) gekürzt, weil während unbezahlten Sonderurlaubs kein Urlaub
+  entsteht), zählen genau die fehlenden Tage zum Anspruch dazu. Leitung und Träger sehen dann einen gelben Hinweis auf
+  der Seite der Person, in der Mitarbeiterliste bei „Resturlaub“ und unter „Alle Anträge und Urlaube“, zum Beispiel
+  „Nur 15 Schließtage – gesetzlich stehen 20 Tage zu (Mindesturlaub). Muss noch 5 Tage zusätzlich frei bekommen.“ (in
+  den Listen kurz „Muss noch 5 Tage zusätzlich frei bekommen“). Genau diese Tage können außerhalb der Schließzeiten
+  beantragt oder im Dienstplan als Urlaub eingetragen werden – ein **Zusatztag ist dafür nicht nötig** (er käme sonst
+  doppelt dazu). Der Hinweis nennt die Tage, die davon noch frei sind, und steht nur, solange noch etwas frei ist;
+  danach steht auf der Seite der Person „… außerhalb der Schließzeiten bis zum Mindesturlaub sind eingeplant“. Der
+  **Zusatzurlaub bei Schwerbehinderung** und der höhere **Mindesturlaub für Jugendliche** sind darin nicht enthalten
+  (das sind Angaben der Personalakte): Wer diese Angaben sehen darf, bekommt unter „Urlaubsanspruch“ einen eigenen
+  Hinweis und trägt die fehlenden Tage als **Zusatztag** ein. Das ist **keine Rechtsberatung**.
 - **Schließzeiten noch nicht eingetragen.** Solange für ein Jahr noch keine Schließzeit im Modus „Urlaub“ eingetragen
   ist, die in diesem Jahr **beginnt**, kommt nichts dazu: Der Anspruch ergibt sich erst, wenn die Schließzeiten
   feststehen (sonst würde Urlaub, der vorher außerhalb genommen wird, später zum Minus). Eine Schließzeit über den
@@ -1935,12 +1931,12 @@ In einem Jahr mit dieser Einstellung gilt:
   verlegt, wird das Zurücksetzen abgelehnt) und beim **Füllen einer Woche aus einer alten Dienstplanvorlage**, die noch
   Urlaub enthält (heute speichern Vorlagen keinen Urlaub mehr): Dann wird nichts eingetragen, und die Meldung bittet,
   den Urlaub in der Vorlage zu entfernen („Bearbeiten“). Möglich bleibt also, was der Anspruch noch hergibt: die Tage bis zum
-  Mindest- bzw. vertraglichen Anspruch, die Zusatztage, übertragener Resturlaub und Schließtage, an denen die Person
+  gesetzlichen Mindesturlaub, die Zusatztage, übertragener Resturlaub und Schließtage, an denen die Person
   doch gearbeitet hat oder krank war. **Sonderurlaub** und **Überstundenfrei** gehen wie immer. Wird eine Schließzeit
   nachträglich verlängert, kann das Konto ins Minus gehen; dann bleibt der vorhandene Urlaub bearbeitbar, nur neuer
   kommt nicht dazu (ein Minus wird nicht übertragen).
-- **Resturlaub wie bei allen anderen.** Was am Jahresende frei bleibt – nicht genommene Tage bis zum Mindest- bzw.
-  vertraglichen Anspruch, Schließtage, die nicht als Urlaub genommen wurden, Zusatztage, übertragener Resturlaub –,
+- **Resturlaub wie bei allen anderen.** Was am Jahresende frei bleibt – nicht genommene Tage bis zum gesetzlichen
+  Mindesturlaub, Schließtage, die nicht als Urlaub genommen wurden, Zusatztage, übertragener Resturlaub –,
   wird ins nächste Jahr übertragen; es gelten das Verfallsdatum, der **Hinweis auf Resturlaub (Verfall)** und der
   Schutz bei **Elternzeit** genau wie für alle anderen. Nichts verfällt still am 31.12. Schließtage, an denen die Person
   **krank** war (§ 9 BUrlG) oder im **Mutterschutz** bzw. **Beschäftigungsverbot** (§ 24 MuSchG), werden wie bei allen
@@ -1954,10 +1950,10 @@ In einem Jahr mit dieser Einstellung gilt:
   eingetragen war; Resturlaub beim Ausscheiden wird abgegolten, § 7 Abs. 4 BUrlG) – das gilt für alle Mitarbeitenden.
   Das ist **keine Rechtsberatung**.
 
-Unter **„Mein Urlaub“** sieht die Person, dass ihr Urlaub in den Schließzeiten liegt und wie viele Tage außerhalb
-dazukommen (oder dass die Schließzeiten noch nicht eingetragen sind); Warnungen an Leitung und Träger sieht sie dort
-nicht. Die Vorschau „Schließzeiten als Urlaub“ (Anlegen und Seite der Person) zeigt den gezählten Anspruch und, wenn
-etwas dazukommt, den Grund.
+Unter **„Mein Urlaub“** sieht die Person, dass sie an den Schließtagen frei hat und an Schließtagen ohne Urlaub arbeitet,
+und wie viele Tage bis zum Mindesturlaub außerhalb dazukommen (oder dass die Schließzeiten noch nicht eingetragen
+sind); Warnungen an Leitung und Träger sieht sie dort nicht. Die Vorschau „Schließzeiten als Urlaub“ (Anlegen und Seite
+der Person) zeigt den gezählten Anspruch und, wenn etwas dazukommt, den Grund.
 
 ### Hinweis auf Resturlaub (Verfall)
 

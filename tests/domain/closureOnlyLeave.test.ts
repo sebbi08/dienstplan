@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
-import { closureOnlyNotice, openShortfall, shortfallChange, shortfallSentence } from '../../app/utils/closureOnlyLeave'
+import { closureOnlyNotice, openShortfall, shortfallSentence } from '../../app/utils/closureOnlyLeave'
 import { errorMessage } from '../../app/utils/errors'
 import {
-  closureLeaveDates, closureOnlyEntitlementDays, closureOnlyIn, closureOnlyLeave, closuresEnteredIn, contractLeaveInYear,
-  contractShortfall, isValidContractDays, switchClosureOnly, tvoedLeaveInYear, unpaidCalendarMonths,
+  closureAppliesTo, closureFor, closureLeaveDates, closureOnlyEntitlementDays, closureOnlyIn, closureOnlyLeave, closuresEnteredIn,
+  isValidContractDays, switchClosureOnly,
 } from '../../shared/domain/closureOnlyLeave'
-import { leaveBasisOverYear, monthShare, statutoryLeaveOverYear } from '../../shared/domain/statutoryLeave'
+import { monthShare, statutoryLeaveOverYear } from '../../shared/domain/statutoryLeave'
 
 describe('„Urlaub nur an Schließtagen“ (shared/domain/closureOnlyLeave.ts)', () => {
   it('tops the closure days up to the statutory minimum', () => {
     expect(closureOnlyLeave({ closureDays: 15, statutoryMinimum: 20 })).toEqual({
-      closureDays: 15, closuresEntered: true, statutoryMinimum: 20, contractDays: null, contractSource: null, shortfall: 5,
+      closureDays: 15, closuresEntered: true, statutoryMinimum: 20, shortfall: 5,
     })
     expect(closureOnlyEntitlementDays(closureOnlyLeave({ closureDays: 15, statutoryMinimum: 20 }))).toBe(20)
     expect(closureOnlyLeave({ closureDays: 25, statutoryMinimum: 20 }).shortfall).toBe(0)
@@ -22,19 +22,14 @@ describe('„Urlaub nur an Schließtagen“ (shared/domain/closureOnlyLeave.ts)'
     expect(closureOnlyEntitlementDays(closureOnlyLeave({ closureDays: 5, statutoryMinimum: 8.33 }))).toBe(8.33)
   })
 
-  it('tops up to the contract when it asks for more than the minimum', () => {
-    const tvoed = closureOnlyLeave({ closureDays: 25, statutoryMinimum: 20, contractDays: 30, contractSource: 'tvoed' })
-    expect(tvoed.shortfall).toBe(5)
-    expect(contractShortfall(tvoed)).toBe(true)
-    expect(closureOnlyEntitlementDays(tvoed)).toBe(30)
-    // A lower contract changes nothing: the minimum stays the floor.
-    const low = closureOnlyLeave({ closureDays: 15, statutoryMinimum: 20, contractDays: 18, contractSource: 'recorded' })
-    expect(low.shortfall).toBe(5)
-    expect(contractShortfall(low)).toBe(false)
+  it('never tops up beyond the statutory minimum: more closure days than the minimum are the entitlement as they are', () => {
+    const many = closureOnlyLeave({ closureDays: 25, statutoryMinimum: 20 })
+    expect(many.shortfall).toBe(0)
+    expect(closureOnlyEntitlementDays(many)).toBe(25)
   })
 
   it('tops nothing up while no closure is entered for the year', () => {
-    const none = closureOnlyLeave({ closureDays: 0, statutoryMinimum: 20, closuresEntered: false, contractDays: 30, contractSource: 'tvoed' })
+    const none = closureOnlyLeave({ closureDays: 0, statutoryMinimum: 20, closuresEntered: false })
     expect(none.shortfall).toBe(0)
     expect(closureOnlyEntitlementDays(none)).toBe(0)
   })
@@ -48,39 +43,22 @@ describe('„Urlaub nur an Schließtagen“ (shared/domain/closureOnlyLeave.ts)'
     expect(closuresEnteredIn([{ startDate: '2027-08-02', endDate: '2027-08-20', mode: 'closure_day' }], 2027)).toBe(false)
   })
 
-  it('counts an own contractual value, pro rata for a year of joining or leaving', () => {
-    const basis = (validFrom: string, leftOn: string | null = null, other: [string, string][] = []) => leaveBasisOverYear({
-      hours: [{ weeklyMinutes: 2340, validFrom }], leftOn, longAbsences: other.map(([start, end]) => ({ start, end, reason: 'other' as const })),
-    }, 2026)
-    expect(contractLeaveInYear(26, 2026, basis('2020-01-01'), null)).toBe(26)
-    expect(contractLeaveInYear(22.5, 2026, basis('2020-01-01'), null)).toBe(22.5)
-    // Joining on 1 August: 5 full months, 26 × 5 / 12 = 10,83 → 11 (§ 5 Abs. 2 BUrlG).
-    expect(contractLeaveInYear(26, 2026, basis('2026-08-01'), null)).toBe(11)
-    // 24 × 5 / 12 = 10.
-    expect(contractLeaveInYear(24, 2026, basis('2026-08-01'), null)).toBe(10)
-    // Leaving at the end of May: 5 months, 20 × 5 / 12 = 8,33 (a part below half a day stays).
-    expect(contractLeaveInYear(20, 2026, basis('2020-01-01', '2026-05-31'), '2026-05-31')).toBe(8.33)
-    // A quarter unpaid: 20 × 9 / 12 = 15.
-    expect(contractLeaveInYear(20, 2026, basis('2020-01-01', null, [['2026-01-01', '2026-03-31']]), null)).toBe(15)
-    expect(contractLeaveInYear(26, 2026, basis('2027-01-01'), null)).toBe(0)
-  })
-
-  it('cuts the TVöD entitlement by full calendar months of unpaid leave (§ 26 Abs. 2 c)', () => {
-    const other = (start: string, end: string | null) => ({ start, end, reason: 'other' })
-    expect(unpaidCalendarMonths([other('2026-01-15', '2026-04-14')], 2026)).toBe(2)
-    expect(unpaidCalendarMonths([other('2026-03-01', '2026-03-31')], 2026)).toBe(1)
-    expect(unpaidCalendarMonths([other('2026-03-01', '2026-03-30')], 2026)).toBe(0)
-    expect(unpaidCalendarMonths([other('2026-11-01', null)], 2026)).toBe(2)
-    // Back to back periods add up; a sick long absence is no unpaid leave.
-    expect(unpaidCalendarMonths([other('2026-05-01', '2026-05-15'), other('2026-05-16', '2026-06-30')], 2026)).toBe(2)
-    expect(unpaidCalendarMonths([{ start: '2026-05-01', end: '2026-06-30', reason: 'sick' }], 2026)).toBe(0)
-    // Months outside the employment are not counted again.
-    expect(unpaidCalendarMonths([other('2026-01-01', '2026-03-31')], 2026, '2026-03-01')).toBe(1)
-    const basis = leaveBasisOverYear({ hours: [{ weeklyMinutes: 2340, validFrom: '2020-01-01' }], leftOn: null }, 2026)
-    expect(tvoedLeaveInYear(2026, basis, null, 2)).toBe(25)
-    // 30 × 11 / 12 = 27,5 → 28.
-    expect(tvoedLeaveInYear(2026, basis, null, 1)).toBe(28)
-    expect(tvoedLeaveInYear(2026, basis, null, 12)).toBe(0)
+  it('frees the person on a closure in „Urlaub“ mode always, on one in „Schließtag“ mode only outside its years', () => {
+    const anna = { closureOnlyFromYear: 2026, closureOnlyUntilYear: 2026 }
+    const berta = { closureOnlyFromYear: null, closureOnlyUntilYear: null }
+    expect(closureAppliesTo(anna, 'vacation', '2026-08-03')).toBe(true)
+    expect(closureAppliesTo(anna, 'closure_day', '2026-09-14')).toBe(false)
+    expect(closureAppliesTo(anna, 'closure_day', '2025-09-15')).toBe(true)
+    expect(closureAppliesTo(anna, 'closure_day', '2027-09-13')).toBe(true)
+    expect(closureAppliesTo(berta, 'closure_day', '2026-09-14')).toBe(true)
+    const closures = [
+      { startDate: '2026-08-03', endDate: '2026-08-21', mode: 'vacation' },
+      { startDate: '2026-09-14', endDate: '2026-09-14', mode: 'closure_day' },
+    ]
+    expect(closureFor(anna, closures, '2026-08-04')).toBe(closures[0])
+    expect(closureFor(anna, closures, '2026-09-14')).toBeNull()
+    expect(closureFor(berta, closures, '2026-09-14')).toBe(closures[1])
+    expect(closureFor(berta, closures, '2026-09-15')).toBeNull()
   })
 
   it('takes an own value of 0 to 60 days, whole or half', () => {
@@ -122,18 +100,6 @@ describe('„Urlaub nur an Schließtagen“ (shared/domain/closureOnlyLeave.ts)'
     expect(closureLeaveDates(closures, 2026, date => date !== '2026-01-03' && date !== '2026-01-04'))
       .toEqual(['2026-01-01', '2026-01-02', '2026-01-05', '2026-12-30', '2026-12-31'])
     expect(closureLeaveDates(closures, 2028, () => true)).toEqual([])
-  })
-
-  it('counts the TVöD entitlement over the year, pro rata for a year of joining', () => {
-    const basis = (hours: { validFrom: string; workdays?: number }[], leftOn: string | null = null) =>
-      leaveBasisOverYear({ hours: hours.map(period => ({ weeklyMinutes: 2340, ...period })), leftOn }, 2026)
-    expect(tvoedLeaveInYear(2026, basis([{ validFrom: '2020-01-01' }]), null)).toBe(30)
-    expect(tvoedLeaveInYear(2027, leaveBasisOverYear({ hours: [{ weeklyMinutes: 2340, validFrom: '2020-01-01' }], leftOn: null }, 2027), null)).toBe(31)
-    // Monday–Wednesday: 30 × 3 / 5 = 18.
-    expect(tvoedLeaveInYear(2026, basis([{ validFrom: '2020-01-01', workdays: 0b0000111 }]), null)).toBe(18)
-    // Joining on 1 August: 5 full months, 30 × 5 / 12 = 12,5 → 13 (at least half a day up).
-    expect(tvoedLeaveInYear(2026, basis([{ validFrom: '2026-08-01' }]), null)).toBe(13)
-    expect(tvoedLeaveInYear(2026, basis([{ validFrom: '2027-01-01' }]), null)).toBe(0)
   })
 })
 
@@ -178,30 +144,28 @@ describe('the statutory minimum over the year (statutoryLeaveOverYear)', () => {
 describe('the texts', () => {
   const counted = closureOnlyLeave({ closureDays: 15, statutoryMinimum: 20 })
 
-  it('word the warning so the days are not granted twice, naming its source and where to change it', () => {
+  it('word the warning with the days she still has to get off, and that they are already in the entitlement', () => {
     expect(de.closureOnlyLeave.shortfall(15, 20, 5))
-      .toBe('Nur 15 Schließtage – gesetzlich stehen 20 Tage zu (Mindesturlaub). 5 Tage sind schon im Anspruch enthalten und können außerhalb der Schließzeiten genommen werden.')
-    expect(de.closureOnlyLeave.shortfall(5, 8.33, 3.33)).toContain('gesetzlich stehen 8,33 Tage zu (Mindesturlaub). 3,33 Tage sind schon im Anspruch enthalten')
-    const tvoed = closureOnlyLeave({ closureDays: 25, statutoryMinimum: 20, contractDays: 30, contractSource: 'tvoed' })
-    expect(shortfallSentence(tvoed))
-      .toBe('Nur 25 Schließtage – laut TVöD-Schalter der Einrichtung stehen 30 Tage zu. 5 Tage sind schon im Anspruch enthalten und können außerhalb der Schließzeiten genommen werden.')
-    expect(shortfallChange(tvoed)).toBe('Ändern: unter Einstellungen → Mitarbeitende → „TVöD, Heiligabend und Silvester“ oder bei der Person unter „Zeiten & Urlaub“ → „Vertraglicher Urlaubsanspruch“.')
-    const own = closureOnlyLeave({ closureDays: 15, statutoryMinimum: 20, contractDays: 26, contractSource: 'own' })
-    expect(shortfallSentence(own)).toContain('Nur 15 Schließtage – laut Vertrag stehen 26 Tage zu. 11 Tage sind schon im Anspruch enthalten')
-    expect(shortfallChange(own)).toBe('Ändern: bei der Person unter „Zeiten & Urlaub“ → „Vertraglicher Urlaubsanspruch“.')
-    expect(shortfallSentence(closureOnlyLeave({ closureDays: 15, statutoryMinimum: 20, contractDays: 28, contractSource: 'recorded' })))
-      .toContain('laut eingetragenem Urlaubsanspruch stehen 28 Tage zu')
-    // The minimum sets the target (no contract, or a lower one): „gesetzlich“, changed at the person.
-    expect(shortfallChange(counted)).toBe(shortfallChange(own))
-    expect(de.closureOnlyLeave.contract(30, 'tvoed')).toBe('laut TVöD-Schalter der Einrichtung 30 Tage')
-    expect(de.closureOnlyLeave.contract(26, 'own')).toBe('laut Vertrag 26 Tage')
+      .toBe('Nur 15 Schließtage – gesetzlich stehen 20 Tage zu (Mindesturlaub). Muss noch 5 Tage zusätzlich frei bekommen.')
+    expect(de.closureOnlyLeave.shortfall(5, 8.33, 3.33)).toContain('gesetzlich stehen 8,33 Tage zu (Mindesturlaub). Muss noch 3,33 Tage zusätzlich frei bekommen.')
+    expect(shortfallSentence(counted)).toBe(de.closureOnlyLeave.shortfall(15, 20, 5))
+    // With some of them planned, the days still open.
+    expect(shortfallSentence(counted, 2)).toContain('Muss noch 2 Tage zusätzlich frei bekommen.')
+    expect(de.closureOnlyLeave.mustGet(1)).toBe('Muss noch 1 Tag zusätzlich frei bekommen')
+    expect(de.closureOnlyLeave.shortfallHint).toContain('kein Zusatztag nötig')
+    expect(de.closureOnlyLeave.hint).toMatch(/^Der Anspruch des Jahres ergibt sich aus den Schließtagen \(„Urlaub“\)/)
+    expect(de.closureOnlyLeave.hint).toContain('auch an Schließtagen ohne Urlaub')
+    expect(de.closureOnlyLeave.tariffHint).toBe('Gilt für die Person ein Tarifvertrag (z. B. TVöD), stehen ihr ggf. mehr Tage zu.')
+    expect(de.closureOnlyLeave.contractNotApplied).toBe('Vertraglicher Urlaubsanspruch: gilt nicht bei „Urlaub nur an Schließtagen“.')
   })
 
   it('show the list line only while days up to the minimum are free, and neutrally without closures', () => {
     expect(openShortfall(counted, { available: 3 })).toBe(3)
     expect(closureOnlyNotice(2026, counted, { available: 5 })).toEqual({
-      short: 'Außerhalb noch 5 Tage einplanen (im Anspruch)', full: `${shortfallSentence(counted)} ${shortfallChange(counted)}`, warn: true,
+      short: 'Muss noch 5 Tage zusätzlich frei bekommen', full: `${shortfallSentence(counted)} ${de.closureOnlyLeave.shortfallHint}`, warn: true,
     })
+    // 2 of the 5 still free: the line names those 2.
+    expect(closureOnlyNotice(2026, counted, { available: 2 })?.short).toBe('Muss noch 2 Tage zusätzlich frei bekommen')
     expect(closureOnlyNotice(2026, counted, { available: 0 })).toBeNull()
     expect(closureOnlyNotice(2027, closureOnlyLeave({ closureDays: 0, statutoryMinimum: 20, closuresEntered: false }), { available: 0 })).toEqual({
       short: 'Schließzeiten 2027 noch nicht eingetragen',
@@ -213,7 +177,7 @@ describe('the texts', () => {
   it('word the refusal with the days still free', () => {
     const refusal = (left: number) => ({ data: { data: { code: 'closure_only_leave', details: { name: 'Anna', year: 2026, left } } } })
     expect(errorMessage(refusal(2))).toBe('Anna hat „Urlaub nur an Schließtagen“: Außerhalb der Schließzeiten 2026 sind nur noch 2 Tage möglich '
-      + '(bis zum Mindesturlaub bzw. Anspruch laut TVöD oder Vertrag, für Zusatztage und Resturlaub). Sonderurlaub und Überstundenfrei gehen weiter.')
+      + '(bis zum gesetzlichen Mindesturlaub, für Zusatztage und Resturlaub). Sonderurlaub und Überstundenfrei gehen weiter.')
     expect(errorMessage(refusal(0))).toContain('Außerhalb der Schließzeiten ist 2026 kein weiterer Urlaub möglich')
     expect(errorMessage({ data: { data: { code: 'closure_only_leave' } } })).toBe(de.errors.closure_only_leave)
     // An old week template holding Urlaub.

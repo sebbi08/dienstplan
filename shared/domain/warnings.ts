@@ -113,6 +113,11 @@ export interface EmployeeDay {
   busyElsewhere?: boolean
   /** A long absence on the day: no „Eintrag fehlt“, no gap; see LongAbsenceDay. */
   longAbsence?: LongAbsenceDay
+  /**
+   * A closure day of the facility that does not free the person („Urlaub nur an Schließtagen“ with a closure in
+   * „Schließtag“ mode, closureAppliesTo): their own checks (Eintrag fehlt, Sollzeit nicht erreicht) still run there.
+   */
+  worksOnClosure?: boolean
 }
 
 /** Smaller remaining times (e.g. VZ + F2 = 7:45 h of 7:48 h) are not worth a hint; the balance still counts them. */
@@ -227,18 +232,24 @@ export function coverageWarnings(
 /**
  * Warnings of one day of a facility's plan; `holidays` are the plan facility's rules (a person's own days: their info).
  * `hours` are the opening hours: a closed weekday suppresses the coverage rules, entered ones add the edge warnings.
+ * On a closure day only the people the closure does not free (worksOnClosure) are checked, without coverage.
  */
 export function dayWarnings(
   date: IsoDate, employees: EmployeeDay[], rules: CoverageRule[], isClosureDay: boolean, holidays: HolidayRules,
   hours: DayHoursContext = NO_HOURS,
 ): Warning[] {
-  if (!isCheckedDay(date, isClosureDay, holidays)) return []
+  if (!isCheckedDay(date, false, holidays)) return []
+  if (isClosureDay) return personWarnings(date, employees.filter(employee => employee.worksOnClosure))
   // Effective group of a duty: its own group, otherwise the employee's home group (helpers have none here). Someone in an
   // entered long absence is not there: duties still planned for them do not count.
   const allEntries = employees.filter(employee => employee.longAbsence !== 'stored').flatMap(employee => employee.entries
     .map(entry => ({ entry, groupId: entry.groupId ?? employee.groupId })))
-  const warnings = coverageWarnings(date, allEntries, rules, hours)
+  return [...coverageWarnings(date, allEntries, rules, hours), ...personWarnings(date, employees)]
+}
 
+/** The checks of each person on a checked day: Eintrag fehlt, Sollzeit nicht erreicht, work in a long absence. */
+function personWarnings(date: IsoDate, employees: EmployeeDay[]): Warning[] {
+  const warnings: Warning[] = []
   for (const { employeeId, info, entries, coverageOnly, busyElsewhere, longAbsence } of employees) {
     if (coverageOnly || busyElsewhere) continue
     // A long absence: nothing is missing; work still planned in an entered one is named (it does not count).

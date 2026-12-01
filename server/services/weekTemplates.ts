@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { and, asc, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm'
+import { closureFor } from '../../shared/domain/closureOnlyLeave'
 import { addDays, isValidIsoDate, weekday } from '../../shared/domain/dates'
 import { describeEntry } from '../../shared/domain/describe'
 import { isHolidayIn } from '../../shared/domain/holidays'
@@ -27,7 +28,7 @@ import { dayConflict, describeCellAt, resolveEntry, setDayNote } from './entries
 import { assertGroup, groupNames } from './groups'
 import { assertClosureOnlyLeave, closureOnlyChecks } from './leave'
 import { loadHoursContext } from './openingHours'
-import { closureOn, loadClosures, loadCodes, loadCoverageRules, loadEmployees, loadEntries } from './queries'
+import { loadClosures, loadCodes, loadCoverageRules, loadEmployees, loadEntries } from './queries'
 
 /** A template covers Monday to Sunday. */
 const WEEKDAYS = TEMPLATE_WEEKDAYS
@@ -417,7 +418,7 @@ export function applyWeekTemplate(
       const { employeeId, weekday: day } = group[0]!
       const date = addDays(weekStart, day)
       const employee = staff.get(employeeId)
-      if (!employee || !fillsDay(employee.info, date, day, group) || closureOn(closures, date) || occupied.has(`${employeeId}:${date}`)) {
+      if (!employee || !fillsDay(employee.info, date, day, group) || closureFor(employee, closures, date) || occupied.has(`${employeeId}:${date}`)) {
         result.skipped += 1
         continue
       }

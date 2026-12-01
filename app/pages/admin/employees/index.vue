@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { CLOSURE_ONLY_CONTRACTS, type ClosureOnlyContract } from '#shared/domain/closureOnlyLeave'
 import { confirmsName } from '#shared/domain/confirmName'
 import { isValidIsoDate, parseIsoDate, todayIso } from '#shared/domain/dates'
 import { mayDeleteEmployeeByHand, type RetentionSettings } from '#shared/domain/retention'
@@ -122,17 +121,8 @@ const toast = useToast()
 const emptyForm = () => ({
   name: '', shortName: '', weeklyHours: 39, validFrom: todayIso(), workdays: MONDAY_TO_FRIDAY,
   vacationDays: null as number | null, carriedOverDays: null as number | null, openingBalance: '', groupId: 0, birthday: '',
-  closureOnlyLeave: false, closureOnlyContract: 'tvoed' as ClosureOnlyContract, closureOnlyContractDays: null as number | null,
+  closureOnlyLeave: false,
 })
-/** „Vertraglicher Urlaubsanspruch“ of „Urlaub nur an Schließtagen“ (default „nach TVöD“), as on the employee page. */
-const closureOnlyContractItems = CLOSURE_ONLY_CONTRACTS.map(value => ({ label: de.closureOnlyLeave.contractOptions[value], value }))
-/** What goes along with „Urlaub nur an Schließtagen“: the choice, and the own value only with „eigener Wert“. */
-const closureOnlyContractBody = () => (form.closureOnlyLeave
-  ? {
-      closureOnlyContract: form.closureOnlyContract,
-      closureOnlyContractDays: form.closureOnlyContract === 'own' && typeof form.closureOnlyContractDays === 'number' ? form.closureOnlyContractDays : null,
-    }
-  : {})
 const form = reactive(emptyForm())
 const createOpen = ref(false)
 /**
@@ -171,7 +161,6 @@ const closurePreviewInput = computed(() => {
     vacationDays: !form.closureOnlyLeave && inRange(form.vacationDays, 100) ? form.vacationDays : null,
     carriedOverDays: !form.closureOnlyLeave && inRange(form.carriedOverDays, 100) ? form.carriedOverDays : null,
     closureOnlyLeave: form.closureOnlyLeave,
-    ...closureOnlyContractBody(),
   }
 })
 
@@ -204,7 +193,7 @@ async function create() {
       method: 'POST',
       body: {
         name: form.name, shortName: form.shortName, weeklyMinutes: hoursToMinutes(form.weeklyHours), validFrom: form.validFrom,
-        workdays: form.workdays, openingBalanceMinutes, closureOnlyLeave: form.closureOnlyLeave, ...closureOnlyContractBody(),
+        workdays: form.workdays, openingBalanceMinutes, closureOnlyLeave: form.closureOnlyLeave,
         ...(form.closureOnlyLeave ? {} : { vacationDays: form.vacationDays, carriedOverDays: form.carriedOverDays }),
         ...(hasGroups.value ? { groupId: form.groupId || null } : {}), birthday: birthday.birthday,
       },
@@ -579,14 +568,7 @@ const td = 'px-3 py-2'
           <fieldset class="space-y-3 border-t border-gray-100 pt-4">
             <legend :class="groupTitle">{{ de.employees.groupCarryOver }}</legend>
             <UCheckbox v-model="form.closureOnlyLeave" :label="de.closureOnlyLeave.label" :description="de.closureOnlyLeave.createHint" />
-            <div v-if="form.closureOnlyLeave" class="grid gap-3 sm:grid-cols-3">
-              <UFormField :label="de.closureOnlyLeave.contractLabel" class="min-w-0 sm:col-span-2">
-                <USelect v-model="form.closureOnlyContract" :items="closureOnlyContractItems" class="w-full" />
-              </UFormField>
-              <UFormField v-if="form.closureOnlyContract === 'own'" :label="de.closureOnlyLeave.contractDays">
-                <UInput v-model.number="form.closureOnlyContractDays" type="number" min="0" max="60" step="0.5" required class="w-full" />
-              </UFormField>
-            </div>
+            <p v-if="form.closureOnlyLeave" class="text-sm text-gray-700">{{ de.closureOnlyLeave.tariffHint }}</p>
             <div class="grid gap-3 sm:grid-cols-3">
               <template v-if="!form.closureOnlyLeave">
                 <UFormField :label="de.employees.vacationDays">

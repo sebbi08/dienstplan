@@ -49,9 +49,19 @@ function fillClass(day: MyPlanDayDto): string {
   return fill ? cellFillClasses[fill] : ''
 }
 
+/** A public holiday, or a closure that frees the person (not one that is a working day for them, closureWorkday). */
+function isClosedDay(day: MyPlanDayDto): boolean {
+  return !!day.holidayKey || (!!day.closureLabel && !day.closureWorkday)
+}
+
+/** The closure's name, with „für dich ein Arbeitstag“ when it does not free the person. */
+function closureText(day: MyPlanDayDto): string {
+  return day.closureWorkday ? `${day.closureLabel} – ${de.closureOnlyLeave.myPlanWorkday}` : day.closureLabel ?? ''
+}
+
 function rowClass(day: MyPlanDayDto): string {
   if (day.changes.length > 0) return 'bg-orange-50'
-  if (day.holidayKey || day.closureLabel) return 'bg-blue-50'
+  if (isClosedDay(day)) return 'bg-blue-50'
   return day.isWeekend ? 'bg-gray-50 text-gray-500' : 'bg-white'
 }
 </script>
@@ -74,11 +84,11 @@ function rowClass(day: MyPlanDayDto): string {
         <div
           v-if="isCompactMyPlanDay(day, time?.enabled ? recordedLines(day.date) : 0)"
           class="flex items-center gap-2 rounded px-2 py-1 text-xs text-gray-500 ring-1 ring-gray-200"
-          :class="day.holidayKey || day.closureLabel ? 'bg-blue-50' : 'bg-gray-50'"
+          :class="isClosedDay(day) ? 'bg-blue-50' : 'bg-gray-50'"
         >
           <span class="whitespace-nowrap font-medium">{{ formatDayShort(day.date, day.weekday) }}</span>
           <span v-if="day.holidayKey" class="truncate text-blue-700">{{ de.holidays[day.holidayKey] }}</span>
-          <span v-else-if="day.closureLabel" class="truncate text-blue-700">{{ day.closureLabel }}</span>
+          <span v-else-if="day.closureLabel" class="truncate text-blue-700">{{ closureText(day) }}</span>
           <span v-if="day.parentalLeave" class="truncate text-gray-600">{{ de.parentalLeave.planLabel }}</span>
           <span v-if="day.longAbsence" class="truncate text-gray-600">{{ de.longAbsence.myPlanLabel }}</span>
         </div>
@@ -89,7 +99,7 @@ function rowClass(day: MyPlanDayDto): string {
           <div class="flex flex-wrap items-baseline gap-x-2">
             <span class="font-medium">{{ formatDayShort(day.date, day.weekday) }}</span>
             <span v-if="day.holidayKey" class="text-xs text-blue-700">{{ de.holidays[day.holidayKey] }}</span>
-            <span v-else-if="day.closureLabel" class="text-xs text-blue-700">{{ day.closureLabel }}</span>
+            <span v-else-if="day.closureLabel" class="text-xs text-blue-700">{{ closureText(day) }}</span>
             <span v-if="day.parentalLeave" class="text-xs text-gray-600">{{ de.parentalLeave.planLabel }}</span>
             <span v-if="day.longAbsence" class="text-xs text-gray-600">{{ de.longAbsence.myPlanLabel }}</span>
           </div>
@@ -129,7 +139,7 @@ function rowClass(day: MyPlanDayDto): string {
           <td class="px-3 py-1.5 font-medium" :class="day.changes.length ? 'border-l-4 border-orange-400' : ''">
             {{ formatDayShort(day.date, day.weekday) }}
             <div v-if="day.holidayKey" class="text-xs font-normal text-blue-700">{{ de.holidays[day.holidayKey] }}</div>
-            <div v-else-if="day.closureLabel" class="text-xs font-normal text-blue-700">{{ day.closureLabel }}</div>
+            <div v-else-if="day.closureLabel" class="text-xs font-normal text-blue-700">{{ closureText(day) }}</div>
             <div v-if="day.parentalLeave" class="text-xs font-normal text-gray-600">{{ de.parentalLeave.planLabel }}</div>
             <div v-if="day.longAbsence" class="text-xs font-normal text-gray-600">{{ de.longAbsence.myPlanLabel }}</div>
           </td>

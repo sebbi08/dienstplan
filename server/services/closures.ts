@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
+import { closureAppliesTo } from '../../shared/domain/closureOnlyLeave'
 import { dateRange, daysBetween } from '../../shared/domain/dates'
 import { isHolidayIn, type HolidayRules } from '../../shared/domain/holidays'
 import { countLeaveDays, countsAsLeaveDay, type HalfOnEves } from '../../shared/domain/leave'
@@ -51,6 +52,8 @@ interface BookingScope {
   from?: IsoDate
   /** Only the days this accepts, and only cells that are still empty (nothing is overwritten). */
   onlyEmpty?: (employeeId: number, date: IsoDate) => boolean
+  /** Only the days this accepts (their cells replaced as when creating the closure). */
+  only?: (employeeId: number, date: IsoDate) => boolean
 }
 
 type Cell = { employeeId: number; date: IsoDate }
@@ -66,11 +69,13 @@ type Cell = { employeeId: number; date: IsoDate }
  * refused nor told about it. The days of a long absence Langzeitkrank or Kur/Reha are skipped the same way (sick days
  * without an entry, isLeaveWorkday); Sonstiges and a full Elternzeit have no working days anyway; every day of a
  * Mutterschutz/Beschäftigungsverbot booked in the plan is skipped even where its code is missing (bookedMaternityDates,
- * e.g. a day emptied by hand). So during a long absence of any kind no closure books anything. Returns the cells booked.
+ * e.g. a day emptied by hand). So during a long absence of any kind no closure books anything. A closure in „Schließtag“
+ * mode books nothing for someone in a year of „Urlaub nur an Schließtagen“ (closureAppliesTo: an ordinary working day for
+ * them). Returns the cells booked.
  */
 function bookClosure(
   db: Db, actor: SessionUser, facilityId: number, closure: ClosureDto, staff: EmployeeRecord[], now: Date,
-  { from, onlyEmpty }: BookingScope = {},
+  { from, onlyEmpty, only }: BookingScope = {},
 ): Cell[] {
   const vacationCells: Cell[] = []
   const closureCells: Cell[] = []
@@ -93,7 +98,8 @@ function bookClosure(
       ? onlyEmpty(employee.id, date) && cellOwner(db, employee.id, date) === null
       : typeof cellOwner(db, employee.id, date) !== 'number'
     const dates = dateRange(closure.startDate, closure.endDate)
-      .filter(date => isLeaveWorkday(employee.info, date) && (from === undefined || date >= from) && (since === null || date >= since)
+      .filter(date => closureAppliesTo(employee, closure.mode, date) && isLeaveWorkday(employee.info, date)
+        && (from === undefined || date >= from) && (since === null || date >= since) && (only === undefined || only(employee.id, date))
         && !protectedCells.has(`${employee.id}|${date}`) && free(date))
     const split = closure.mode === 'vacation' ? splitLeave(db, employee, dates) : { vacation: [], closureDays: dates }
     vacationCells.push(...split.vacation.map(date => ({ employeeId: employee.id, date })))
@@ -191,6 +197,35 @@ export function bookFreedClosureDays(
 }
 
 /**
+ * After „Urlaub nur an Schließtagen“ was switched on or off: the person's bookings of the home facility's closures in
+ * „Schließtag“ mode from `from` on follow the new years (closureAppliesTo). Where such a closure no longer frees them, its
+ * linked entries are removed (the day becomes an ordinary working day); where it frees them again, it is booked into the
+ * cells that are still empty (a duty planned meanwhile stays). Closures in „Urlaub“ mode are booked alike either way and
+ * stay as they are; so do the days before `from`. Each changed cell is logged (applyToCells logs the bookings).
+ */
+export function rebookClosureDaysOf(db: Db, actor: SessionUser, employeeId: number, from: IsoDate, now: Date): void {
+  const employee = loadEmployee(db, employeeId)
+  if (!employee) throw new ServiceError(404, 'employee_not_found')
+  const names = groupNames(db, employee.facilityId)
+  for (const closure of loadClosures(db, employee.facilityId)) {
+    if (closure.mode === 'vacation' || closure.endDate < from) continue
+    // Closure days are home entries; a help-out is never touched with them.
+    const gone = loadEntries(db, { closureId: closure.id, employeeId }).filter(entry => entry.helpFacilityId === null
+      && entry.date >= from && !closureAppliesTo(employee, closure.mode, entry.date))
+    for (const entry of gone) {
+      const cell = { employeeId, date: entry.date }
+      const before = describeCellAt(db, cell, names)
+      db.delete(entries).where(eq(entries.id, entry.id)).run()
+      logChange(db, {
+        facilityId: employee.facilityId, ...cell, field: 'entry', before, after: describeCellAt(db, cell, names),
+        actorId: actor.id, now: now.toISOString(),
+      })
+    }
+    bookClosure(db, actor, employee.facilityId, closure, [employee], now, { onlyEmpty: (_employeeId, date) => date >= from })
+  }
+}
+
+/**
  * Removes the employee's closure days of the facility from `from` on (someone moving away no longer has its closures);
  * earlier closure days stay as they were.
  */
@@ -219,6 +254,9 @@ export function unbookClosuresFrom(db: Db, actor: SessionUser, employeeId: numbe
  * - linked entries on days the closure no longer covers are removed;
  * - with a new mode, the linked entries on days it still covers get the new code in place (in vacation mode within a
  *   joiner's leave limit), so whatever was added next to them stays; with the same mode they stay untouched;
+ * - „Urlaub nur an Schließtagen“ (closureAppliesTo): a closure turned into „Schließtag“ mode removes its linked entries of
+ *   such a person in such a year (the days become ordinary working days); one turned into „Urlaub“ mode books its days
+ *   still covered for them as creating the closure would (they held no booking before);
  * - newly covered days are booked as creating the closure would (working days from facilitySince on, help-out days
  *   skipped, a joiner's limit after the days already booked), but only into empty cells: entries there stay.
  * A day changed by hand is no longer linked and stays as it is, even a cleared one. Each changed cell is logged.
@@ -257,17 +295,31 @@ export function updateClosure(
       const kept = linked.filter(entry => covered(entry.date)).sort((a, b) => a.date.localeCompare(b.date))
       for (const [employeeId, list] of Map.groupBy(kept, entry => entry.employeeId)) {
         const employee = loadEmployee(tx, employeeId)
-        const leave = new Set(closure.mode === 'vacation' && employee ? splitLeave(tx, employee, list.map(entry => entry.date)).vacation : [])
-        for (const entry of list) {
+        // „Urlaub nur an Schließtagen“: a „Schließtag“ is no closure for them – the day becomes an ordinary working day.
+        const gone = list.filter(entry => employee && !closureAppliesTo(employee, closure.mode, entry.date))
+        for (const entry of gone) change(entry, () => tx.delete(entries).where(eq(entries.id, entry.id)).run())
+        const rest = list.filter(entry => !gone.includes(entry))
+        const leave = new Set(closure.mode === 'vacation' && employee ? splitLeave(tx, employee, rest.map(entry => entry.date)).vacation : [])
+        for (const entry of rest) {
           const absenceCodeId = leave.has(entry.date) ? codeIds.vacation : codeIds.closure_day
           change(entry, () => tx.update(entries).set({ absenceCodeId, updatedAt: stamp, updatedBy: actor.id }).where(eq(entries.id, entry.id)).run())
         }
       }
     }
+    const staff = loadEmployees(tx, facilityId)
     // Newly covered days (applyToCells logs them).
-    bookClosure(tx, actor, facilityId, closure, loadEmployees(tx, facilityId), now, {
+    bookClosure(tx, actor, facilityId, closure, staff, now, {
       onlyEmpty: (_employeeId, date) => date < current.startDate || date > current.endDate,
     })
+    // The days still covered that the closure in its former mode did not free (only „Urlaub nur an Schließtagen“ with a
+    // former „Schließtag“): booked now as creating the closure would.
+    if (closure.mode !== current.mode) {
+      const byId = new Map(staff.map(employee => [employee.id, employee]))
+      bookClosure(tx, actor, facilityId, closure, staff, now, {
+        only: (employeeId, date) => date >= current.startDate && date <= current.endDate
+          && !closureAppliesTo(byId.get(employeeId)!, current.mode, date),
+      })
+    }
     return closure
   })
 }

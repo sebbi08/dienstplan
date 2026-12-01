@@ -1584,6 +1584,11 @@ export interface MyPlanDayDto extends DayRowDto {
   parentalLeave?: boolean
   /** A working day of the person's own long absence without an entry („Längere Abwesenheit“; no reason). */
   longAbsence?: boolean
+  /**
+   * The day's closure (closureLabel) does not free the person: „Urlaub nur an Schließtagen“ with a closure in
+   * „Schließtag“ mode – an ordinary working day for them.
+   */
+  closureWorkday?: boolean
 }
 
 export interface MyPlanDto {
@@ -1727,12 +1732,12 @@ export interface EmployeeDetailDto extends EmployeeListItemDto {
   leaveExtraDays: LeaveExtraDayDto[]
   /**
    * „Urlaub nur an Schließtagen“ from this year (null = never) up to closureOnlyUntilYear (null = open-ended): the
-   * entitlement of those years is counted from the closures (LeaveAccountDto.closureOnly); recorded entitlements count
-   * there only as the contractual entitlement.
+   * entitlement of those years is counted from the closures (LeaveAccountDto.closureOnly); recorded entitlements do not
+   * count there.
    */
   closureOnlyFromYear: number | null
   closureOnlyUntilYear: number | null
-  /** „Vertraglicher Urlaubsanspruch“ of those years ('tvoed' by default) and the own value of 'own'. */
+  /** The stored „Vertraglicher Urlaubsanspruch“ ('tvoed' by default) and the own value of 'own'; it counts nowhere any more. */
   closureOnlyContract: ClosureOnlyContract
   closureOnlyContractDays: number | null
   /**

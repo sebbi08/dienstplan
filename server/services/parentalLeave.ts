@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
+import { closureFor } from '../../shared/domain/closureOnlyLeave'
 import { addDays, dateRange, daysBetween, daysInMonth, toIsoDate } from '../../shared/domain/dates'
 import { maskPrivateEntry, protectionPeriods } from '../../shared/domain/maternity'
 import {
@@ -19,7 +20,7 @@ import { employeeChildren, employees, facilities, maternityCases, parentalLeaveB
 import { ServiceError } from '../lib/errors'
 import { seesProtectedCodes } from '../lib/protectedCodes'
 import { actorName } from './formTemplates'
-import { closureOn, loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
+import { loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 
 // Elternzeit (BEEG) per employee: contract data. Seen with employees.contractView (routes), entered, changed and deleted
 // with employees.contractEdit (routes), for the employees of the active facility. Its days have no target (a full
@@ -61,10 +62,11 @@ const periodOf = (row: Pick<LeaveRow, 'start' | 'end' | 'partTimeWeeklyMinutes' 
 /**
  * „Erster Arbeitstag danach“: the first day after `end` the person is expected to work (their working days then, no
  * public holiday of the home facility, no further full Elternzeit) that is no closure day of the facility (on a closure
- * the staff do not work, whether it is booked as leave or as a closure day).
+ * the staff do not work, whether it is booked as leave or as a closure day – except a closure in „Schließtag“ mode for
+ * someone with „Urlaub nur an Schließtagen“, closureFor).
  */
 export function firstWorkingDayOf(employee: EmployeeRecord, closures: ClosureDto[], end: IsoDate): IsoDate | null {
-  return firstWorkingDayAfter(end, date => isWorkday(employee.info, date) && closureOn(closures, date) === null)
+  return firstWorkingDayAfter(end, date => isWorkday(employee.info, date) && closureFor(employee, closures, date) === null)
 }
 
 function toDto(row: LeaveRow, firstWorkingDay: IsoDate | null, childName: string | null): ParentalLeaveDto {

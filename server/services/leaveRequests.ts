@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or } from 'drizzle-orm'
 import { isTimeOff, isWorkEntry, OVERTIME_OFF, timeOffMinutes } from '../../shared/domain/balance'
-import { closureOnlyIn } from '../../shared/domain/closureOnlyLeave'
+import { closureFor, closureOnlyIn } from '../../shared/domain/closureOnlyLeave'
 import { addDays, dateRange, parseIsoDate } from '../../shared/domain/dates'
 import { countLeaveDays } from '../../shared/domain/leave'
 import { daysOverLimit, leaveLoad, type LeaveDay } from '../../shared/domain/leaveLoad'
@@ -24,7 +24,7 @@ import { getYearCalendar } from './calendar'
 import { applyToCells } from './entries'
 import { getLeaveAccount, leaveAvailable, yearEntitlement } from './leave'
 import { accountPermissions, accountsRights } from './permissions'
-import { closureOn, loadClosures, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
+import { loadClosures, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 
 /** The module switch is installation-wide; the limit and the planning are per facility. */
 const ENABLED = 'leave_requests_enabled'
@@ -77,11 +77,12 @@ export function requirePlanner(db: Db, user: SessionUser, facilityId: number): v
 // --- leave days and limits -------------------------------------------------------------------------------
 
 /**
- * Working days of the employee in the range that are not inside a closure (the days a request is about); not the days
- * of Langzeitkrank or Kur/Reha (sick days, no leave is used there).
+ * Working days of the employee in the range that are not inside a closure freeing them (the days a request is about; a
+ * closure in „Schließtag“ mode is an ordinary working day in a year of „Urlaub nur an Schließtagen“, closureFor); not
+ * the days of Langzeitkrank or Kur/Reha (sick days, no leave is used there).
  */
 function requestDays(employee: EmployeeRecord, from: IsoDate, to: IsoDate, closures: ReturnType<typeof loadClosures>): IsoDate[] {
-  return dateRange(from, to).filter(date => isLeaveWorkday(employee.info, date) && !closureOn(closures, date))
+  return dateRange(from, to).filter(date => isLeaveWorkday(employee.info, date) && !closureFor(employee, closures, date))
 }
 
 /**

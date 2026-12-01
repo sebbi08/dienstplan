@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm'
+import { closureAppliesTo } from '../../shared/domain/closureOnlyLeave'
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { parseIsoDate } from '../../shared/domain/dates'
 import { leaveAccount, leaveDaysThatFit, type HalfOnEves, type LeaveEntitlement } from '../../shared/domain/leave'
@@ -82,7 +83,8 @@ export function splitLeave(db: Db, employee: EmployeeRecord, dates: IsoDate[]): 
 /**
  * A help-out day that became empty again (the other plan cleared, deleted or discarded it) gets back the home
  * facility's closure covering it, booked as creating the closure would have: only on a working day since the person
- * belongs to the facility, as leave or (for a joiner without leave left) a closure day. Logged in the home facility.
+ * belongs to the facility, as leave or (for a joiner without leave left) a closure day; not a closure in „Schließtag“
+ * mode in a year of „Urlaub nur an Schließtagen“ (closureAppliesTo: an ordinary working day for the person). Logged in the home facility.
  * Does nothing when the day is not empty or no home closure covers it.
  */
 export function rebookHomeClosure(db: Db, actor: SessionUser, employeeId: number, date: IsoDate, now: string): void {
@@ -94,7 +96,7 @@ export function rebookHomeClosure(db: Db, actor: SessionUser, employeeId: number
   const closure = closureOn(loadClosures(db, employee.facilityId), date)
   // Not on a day of Langzeitkrank or Kur/Reha: like a day holding „Krank“, it gets no closure booking; nor on a day of a
   // Mutterschutz booked in the plan (as bookClosure: no long absence of any kind gets one).
-  if (!closure || !isLeaveWorkday(employee.info, date)) return
+  if (!closure || !closureAppliesTo(employee, closure.mode, date) || !isLeaveWorkday(employee.info, date)) return
   if ((bookedMaternityDates(db, [employeeId]).get(employeeId) ?? []).includes(date)) return
   const since = db.select({ since: employees.facilitySince }).from(employees).where(eq(employees.id, employeeId)).get()?.since
   if (since != null && date < since) return
