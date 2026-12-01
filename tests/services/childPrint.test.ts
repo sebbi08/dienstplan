@@ -69,7 +69,7 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
 
     const sheet = childPrintSheet(db, leitung, childId, ALL, TODAY, NOW)
     expect(sheet).toMatchObject({
-      firstName: 'Mia', lastName: 'Sonne', status: 'active', sections: ALL, contactBans: [],
+      firstName: 'Mia', lastName: 'Sonne', birthDate: '2021-05-10', status: 'active', sections: ALL, contactBans: [],
       printedAt: NOW.toISOString(), printedBy: 'leitung',
       master: {
         birthDate: '2021-05-10', address: 'Lindenweg 3', groupName: 'Bären', admissionStatus: 'contract', entryDate: '2025-09-01',
@@ -94,6 +94,8 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     addContact(db, leitung, 1, childId, person({ name: 'Bernd Fremd', relation: 'Vater', isGuardian: false, mayPickUp: false, contactBan: true, contactBanNote: 'Gerichtsbeschluss', phoneMobile: '0160 999' }), TODAY, NOW)
     const sheet = childPrintSheet(db, leitung, childId, ['health'], TODAY, NOW)
     expect(sheet.sections).toEqual(['health'])
+    // Name and birth date always, for the footer of every page.
+    expect(sheet).toMatchObject({ firstName: 'Mia', lastName: 'Sonne', birthDate: '2021-05-10' })
     expect(sheet.contactBans).toEqual([{ name: 'Bernd Fremd', note: 'Gerichtsbeschluss' }])
     expect(sheet.master).toBeNull()
     expect(sheet.contacts).toBeNull()
@@ -124,7 +126,7 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     const sheet = childPrintSheet(db, leitung, childId, ALL, TODAY, NOW) as unknown as Record<string, unknown>
     for (const key of ['documents', 'meetings', 'developmentDoc', 'forms', 'stamps']) expect(sheet, key).not.toHaveProperty(key)
     expect(Object.keys(sheet).sort()).toEqual([
-      'consents', 'contactBans', 'contacts', 'facilityName', 'firstName', 'health', 'lastName', 'master', 'notes', 'printedAt',
+      'birthDate', 'consents', 'contactBans', 'contacts', 'facilityName', 'firstName', 'health', 'lastName', 'master', 'notes', 'printedAt',
       'printedBy', 'school', 'sections', 'status',
     ])
   })
@@ -166,7 +168,9 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     const foxes = addGroup(db, 1, 'Füchse')
     db.update(children).set({ groupId: foxes }).where(eq(children.id, childId)).run()
     const lead = { ...asChildViewer(addUser(db, 'gruppe', 'group_lead', addEmployee(db, 'Gina', { groupId: bears })), 1), groups: { own: bears, readable: [] } }
-    expect(errorCode(() => childPrintSheet(db, lead, childId, ALL, TODAY, NOW))).not.toBeNull()
+    expect(errorCode(() => childPrintSheet(db, lead, childId, ALL, TODAY, NOW))).toBe('child_not_found')
+    // A group it may only read: printed, as the record is read.
+    expect(childPrintSheet(db, { ...lead, groups: { own: bears, readable: [foxes] } }, childId, ['master'], TODAY, NOW).master!.groupName).toBe('Füchse')
     db.update(children).set({ groupId: bears }).where(eq(children.id, childId)).run()
     expect(childPrintSheet(db, lead, childId, ['master'], TODAY, NOW).master!.groupName).toBe('Bären')
   })

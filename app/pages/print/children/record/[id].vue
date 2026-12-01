@@ -107,7 +107,7 @@ const dt = 'text-xs text-gray-600'
 <template>
   <div class="mx-auto max-w-3xl bg-white p-6 text-sm text-gray-900 print:max-w-none print:p-0">
     <div class="mb-4 flex flex-wrap items-baseline gap-3 print:hidden">
-      <PrintActions v-if="data" :file-name="p.fileName(fullName)" :search="search" />
+      <PrintActions v-if="data" :file-name="p.fileName(id)" :search="search" />
     </div>
     <p v-if="error || !data" class="text-red-700">{{ errorMessage(error) }}</p>
     <!-- A table, so the footer (tfoot) repeats at the bottom of every printed page. -->
@@ -239,7 +239,7 @@ const dt = 'text-xs text-gray-600'
       </tbody>
       <tfoot>
         <tr>
-          <td class="p-0 pt-3 text-xs text-gray-600">{{ p.footer(formatDateTime(data.printedAt), data.printedBy) }}</td>
+          <td class="p-0 pt-3 text-xs text-gray-600">{{ p.footer(fullName, formatDate(data.birthDate), formatDateTime(data.printedAt), data.printedBy) }}</td>
         </tr>
       </tfoot>
     </table>

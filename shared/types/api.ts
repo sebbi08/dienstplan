@@ -728,6 +728,8 @@ export interface ChildPrintDto {
   facilityName: string
   firstName: string
   lastName: string
+  /** Always (with the name in the footer of every page, so a loose page names its child). */
+  birthDate: IsoDate
   status: ChildStatus
   /** The chosen sections in the sheet's order. */
   sections: ChildPrintSection[]

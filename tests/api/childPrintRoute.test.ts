@@ -5,10 +5,11 @@ import type { Db } from '../../server/db/client'
 import { employees } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { addContact } from '../../server/services/childContacts'
+import { setReadAccess } from '../../server/services/groupReadAccess'
 import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
 import type { ChildPrintDto, SessionUser } from '../../shared/types/api'
-import { addChild, addEmployee, addFacility, addUser, asChildViewer, createTestDb } from '../helpers/fixtures'
+import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb } from '../helpers/fixtures'
 
 /**
  * „Kinderakte drucken“ (GET /api/children/:id/print), called as Nitro would (the auto-imported helpers stubbed, the
@@ -25,7 +26,15 @@ vi.stubGlobal('clearUserSession', async () => {})
 vi.stubGlobal('setUserSession', async () => {})
 vi.stubGlobal('getHeader', (event: FakeEvent, name: string) => event.headers[name.toLowerCase()])
 vi.stubGlobal('getValidatedRouterParams', async (event: FakeEvent, parse: (value: unknown) => unknown) => parse(event.params))
-vi.stubGlobal('getValidatedQuery', async (event: FakeEvent, parse: (value: unknown) => unknown) => parse(event.query))
+// As h3 does: a query the schema refuses is 400 „Validation Error“ with the schema's issues as data.
+vi.stubGlobal('getValidatedQuery', async (event: FakeEvent, parse: (value: unknown) => unknown) => {
+  try {
+    return parse(event.query)
+  }
+  catch (error) {
+    throw Object.assign(new Error('Validation Error'), { statusCode: 400, statusMessage: 'Validation Error', data: error })
+  }
+})
 vi.stubGlobal('getQuery', (event: FakeEvent) => event.query)
 vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string; data: { code: string } }) =>
   Object.assign(new Error(input.statusMessage), input))
@@ -40,20 +49,27 @@ interface FakeEvent {
 type Handler = (event: H3Event) => Promise<unknown>
 
 let handler: Handler
+/** The record itself (GET /api/children/:id): the printout must follow its read rights exactly. */
+let recordHandler: Handler
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
   for (const name of ['requireChildPermission', 'requireUser', 'childUnlockToken'] as const) vi.stubGlobal(name, auth[name])
   handler = (await import('../../server/api/children/[id]/print.get')).default as Handler
+  recordHandler = (await import('../../server/api/children/[id].get')).default as Handler
 }, 60_000)
 
-function call(user: SessionUser, id: number, options: { token?: string; sections?: string } = {}) {
+function eventOf(user: SessionUser, id: number, options: { token?: string; sections?: string } = {}): H3Event {
   const event: FakeEvent = {
     headers: {}, context: {},
     session: { user: { id: user.id }, loggedInAt: new Date().toISOString(), secure: options.token ? { childUnlock: options.token } : undefined },
     params: { id: String(id) }, query: options.sections === undefined ? {} : { sections: options.sections },
   }
-  return handler(event as unknown as H3Event) as Promise<ChildPrintDto>
+  return event as unknown as H3Event
 }
+function call(user: SessionUser, id: number, options: { token?: string; sections?: string } = {}) {
+  return handler(eventOf(user, id, options)) as Promise<ChildPrintDto>
+}
+const readRecord = (user: SessionUser, id: number) => recordHandler(eventOf(user, id))
 
 async function refusal(run: () => Promise<unknown>): Promise<{ status?: number; code: string } | null> {
   try {
@@ -92,8 +108,28 @@ describe('GET /api/children/:id/print', () => {
     expect((await call(leitung, childId)).sections).toEqual(['master', 'contacts', 'health', 'consents', 'notes', 'school'])
   })
 
-  it('refuses unknown sections', async () => {
-    expect(await refusal(() => call(leitung, childId, { sections: 'documents' }))).not.toBeNull()
+  it('refuses unknown or malformed sections with 400 (invalid_sections)', async () => {
+    for (const sections of ['documents', 'master,', 'master;health', 'meetings,master']) {
+      const refused = await call(leitung, childId, { sections }).then(() => null, (error: { statusCode?: number; data?: unknown }) => error)
+      expect(refused?.statusCode, sections).toBe(400)
+      expect(JSON.stringify(refused?.data), sections).toContain('invalid_sections')
+    }
+  })
+
+  it('prints a child of a group the Gruppenleitung may only read, and refuses a hidden group – exactly as the record', async () => {
+    const bears = addGroup(db, 1, 'Bären')
+    const foxes = addGroup(db, 1, 'Füchse')
+    const owls = addGroup(db, 1, 'Eulen')
+    setReadAccess(db, 1, bears, [foxes])
+    const lead = addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina', { groupId: bears }))
+    const readOnly = addChild(db, 1, { firstName: 'Ben', groupId: foxes })
+    const hidden = addChild(db, 1, { firstName: 'Ida', groupId: owls })
+    // Read-only group: the record opens (not editable), so the printout too.
+    expect(await refusal(() => readRecord(lead, readOnly))).toBeNull()
+    expect((await call(lead, readOnly, { sections: 'master' })).master!.groupName).toBe('Füchse')
+    // A group it does not see: 404 for the record and for the printout alike.
+    expect(await refusal(() => readRecord(lead, hidden))).toEqual({ status: 404, code: 'child_not_found' })
+    expect(await refusal(() => call(lead, hidden))).toEqual({ status: 404, code: 'child_not_found' })
   })
 
   it('refuses a Mitarbeiter account (no record rights with the own account)', async () => {

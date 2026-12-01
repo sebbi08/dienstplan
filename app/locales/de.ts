@@ -1916,10 +1916,11 @@ export const de = {
       + 'Notizen und Beobachtungsbögen kommen nie darauf.',
     sections: {
       master: 'Stammdaten', contacts: 'Bezugspersonen und Abholberechtigte', health: 'Gesundheit', consents: 'Einwilligungen',
-      notes: 'Wichtige Hinweise', school: 'Schule',
+      notes: 'Wichtige Hinweise (Bemerkung)', school: 'Schule',
     },
     open: 'Druckansicht öffnen', noneChosen: 'Bitte mindestens einen Abschnitt auswählen.',
-    title: 'Kinderakte', fileName: (name: string) => `Kinderakte-${name}`,
+    // The file name carries the record's id, never the child's name (it travels in the PDF route's address).
+    title: 'Kinderakte', fileName: (id: number) => `Kinderakte-${id}`,
     contactBan: (name: string) => `Kontaktverbot: ${name}`,
     careTimes: (start: string, end: string, days: number) => `${start}–${end} Uhr, ${days} ${days === 1 ? 'Tag' : 'Tage'} pro Woche`,
     callPosition: (position: number) => `Notfall Nr. ${position}`,
@@ -1932,7 +1933,9 @@ export const de = {
     schoolStart: 'Einschulung (voraussichtlich)', schoolStartManual: 'von Hand eingetragen', schoolStartAutomatic: 'errechnet aus dem Stichtag',
     futureSchool: 'Künftige Schule', noFutureSchool: 'keine ausgewählt', primarySchool: 'Grundschule (Notiz)',
     schoolDistrict: 'Schulbezirk', districtByList: 'Schulbezirk laut Straßenliste',
-    footer: (date: string, name: string) => `Vertraulich – nicht aushängen · Gedruckt am ${date} von ${name}`,
+    // On every page, so a loose page still names its child.
+    footer: (child: string, birthDate: string, date: string, name: string) =>
+      `Kinderakte ${child} (geb. ${birthDate}) · Vertraulich – nicht aushängen · Gedruckt am ${date} von ${name}`,
   },
   childDocuments: {
     upload: 'Dokument hochladen', file: 'Datei (PDF, JPG oder PNG, höchstens 30 MB)', type: 'Art', title: 'Bezeichnung', date: 'Datum',

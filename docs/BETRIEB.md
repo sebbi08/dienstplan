@@ -412,14 +412,16 @@ Beobachtungsbogen bleibt also offen.
   die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
   **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz),
   **Einwilligungen** (jede Frage der Akte mit „ja“, „nein“ oder „keine Angabe“, nach Bereichen; darunter, wann die
-  Antworten zuletzt geändert wurden – ein eigenes Datum je Antwort speichert die Akte nicht), **Wichtige Hinweise**
-  (die „Bemerkung“ der Stammdaten) und **Schule** (Einschulung – von Hand eingetragen oder errechnet –, künftige Schule,
-  Grundschule-Notiz, Schulbezirk und der Bezirk laut Straßenliste).
+  Antworten zuletzt geändert wurden – ein eigenes Datum je Antwort speichert die Akte nicht), **Wichtige Hinweise
+  (Bemerkung)** (die „Bemerkung“ der Stammdaten, wörtlich – auch interne Bemerkungen; ggf. abwählen) und **Schule**
+  (Einschulung – von Hand eingetragen oder errechnet –, künftige Schule, Grundschule-Notiz, Schulbezirk und der Bezirk laut Straßenliste).
 - **„Druckansicht öffnen“** öffnet den Ausdruck in einem neuen Fenster: A4 hochformat, kompakt, ein Abschnitt wird nicht
   über zwei Seiten geteilt. Dort **„Jetzt drucken“** oder **„PDF herunterladen“** wie bei den anderen Ausdrucken.
 - Ein **Kontaktverbot** steht immer ganz oben in Rot – auch wenn „Bezugspersonen“ nicht angehakt ist –, mit Name und
   Hinweis, aber **ohne Telefonnummern**. Personen mit Kontaktverbot stehen nicht in der Liste der Bezugspersonen.
-- Unten auf jeder Seite steht **„Vertraulich – nicht aushängen“** mit Datum, Uhrzeit und wer gedruckt hat.
+- Unten auf jeder Seite stehen **Name und Geburtsdatum des Kindes** und **„Vertraulich – nicht aushängen“** mit Datum,
+  Uhrzeit und wer gedruckt hat – so lässt sich auch ein loses Blatt dem Kind zuordnen. Das heruntergeladene PDF heißt
+  „Kinderakte-<Nummer>.pdf“ (ohne den Namen des Kindes).
 - Nie auf dem Ausdruck: Dokumente (auch keine vertraulichen), Elterngespräche, Notizen, Entwicklung, Beobachtungsbögen
   und Unfälle – die werden wie bisher einzeln gedruckt. Kinderarzt und Medikamente gibt es in der Akte nicht als eigene
   Felder; was dazu unter „Allergien und Unverträglichkeiten“ oder in der „Bemerkung“ steht, kommt mit.

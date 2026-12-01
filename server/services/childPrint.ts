@@ -31,6 +31,7 @@ export function childPrintSheet(
     facilityName,
     firstName: record.master.firstName,
     lastName: record.master.lastName,
+    birthDate: record.master.birthDate,
     status: record.status,
     sections: [...sections],
     contactBans: record.contacts.filter(contact => contact.contactBan).map(contact => ({ name: contact.name, note: contact.contactBanNote })),
