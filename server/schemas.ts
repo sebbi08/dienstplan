@@ -329,7 +329,7 @@ export const maternityCaseSchema = z.object({
 })
 /** „Schutzfristen eintragen“ / „Beschäftigungsverbot eintragen“; `overwrite` replaces planned duties and leave. */
 export const maternityBookingSchema = z.object({
-  kind: z.enum(['protection', 'ban']), overwrite: z.boolean(), afterBirthOnly: z.boolean().optional(),
+  kind: z.enum(['protection', 'ban']), overwrite: z.boolean(), afterBirthOnly: z.boolean().optional(), removeClosureLeave: z.boolean().optional(),
 })
 /** Deleting a case: also remove the days it booked in the plan. */
 export const maternityDeleteQuery = z.object({ removeEntries: z.enum(['0', '1']).optional() })

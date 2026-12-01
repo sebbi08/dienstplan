@@ -153,9 +153,10 @@ async function checkBan(item: MaternityCaseDto) {
  * „Schutzfristen eintragen“ / „Beschäftigungsverbot eintragen“: duties and leave on the days are replaced only after
  * asking (leave is given back). `afterBirthOnly`: only the period after the birth, the duties there replaced at once.
  */
-async function book(item: MaternityCaseDto, kind: 'protection' | 'ban', afterBirthOnly = false) {
-  const send = (overwrite: boolean) =>
-    $fetch<MaternityBookingDto>(`/api/maternity/${item.id}/book`, { method: 'POST', body: { kind, overwrite, afterBirthOnly } })
+async function book(item: MaternityCaseDto, kind: 'protection' | 'ban', afterBirthOnly = false, removeClosureLeave = false) {
+  const send = (overwrite: boolean) => $fetch<MaternityBookingDto>(`/api/maternity/${item.id}/book`, {
+    method: 'POST', body: { kind, overwrite, afterBirthOnly, removeClosureLeave },
+  })
   let result: MaternityBookingDto | null = null
   await run(async () => {
     try {
@@ -171,6 +172,33 @@ async function book(item: MaternityCaseDto, kind: 'protection' | 'ban', afterBir
   })
   const done = result as MaternityBookingDto | null
   if (done) toast.add({ title: t.bookResult(done.booked, done.keptAbsences, done.returnedLeave, done.removed), color: 'success' })
+  if (done?.removedClosureLeave) toast.add({ title: t.closureLeaveRemoved(done.removedClosureLeave), color: 'success' })
+}
+
+/**
+ * The buttons „… eintragen“: when a closure booked Urlaub in the period before, first the dialog with „Schließtage als
+ * Urlaub in der Schutzfrist entfernen“ (ticked; the same right as booking: plan.edit); otherwise booking at once.
+ */
+const bookDialog = ref<{ item: MaternityCaseDto; kind: 'protection' | 'ban' } | null>(null)
+const bookDialogOpen = computed({
+  get: () => bookDialog.value !== null,
+  set: (open: boolean) => {
+    if (!open) bookDialog.value = null
+  },
+})
+const removeClosureLeave = ref(true)
+
+function startBooking(item: MaternityCaseDto, kind: 'protection' | 'ban') {
+  if (item.closureLeave[kind] === 0) return book(item, kind)
+  removeClosureLeave.value = true
+  bookDialog.value = { item, kind }
+}
+
+async function bookFromDialog() {
+  const chosen = bookDialog.value
+  if (!chosen) return
+  bookDialog.value = null
+  await book(chosen.item, chosen.kind, false, removeClosureLeave.value)
 }
 
 const banKindLabel = (kind: EmploymentBanKind) => t.banKinds[kind]
@@ -219,11 +247,11 @@ const banKindLabel = (kind: EmploymentBanKind) => t.banKinds[kind]
         <div class="flex flex-wrap gap-2">
           <UButton
             v-if="data.canBook" size="sm" color="neutral" variant="outline" icon="i-lucide-calendar-plus" :label="t.bookProtection"
-            :trailing-icon="item.protectionBooked ? 'i-lucide-check' : undefined" :disabled="busy" @click="book(item, 'protection')"
+            :trailing-icon="item.protectionBooked ? 'i-lucide-check' : undefined" :disabled="busy" @click="startBooking(item, 'protection')"
           />
           <UButton
             v-if="data.canBook && item.employmentBan === 'full'" size="sm" color="neutral" variant="outline" icon="i-lucide-calendar-x"
-            :label="t.bookBan" :trailing-icon="item.banBooked ? 'i-lucide-check' : undefined" :disabled="busy" @click="book(item, 'ban')"
+            :label="t.bookBan" :trailing-icon="item.banBooked ? 'i-lucide-check' : undefined" :disabled="busy" @click="startBooking(item, 'ban')"
           />
           <UButton
             v-if="!item.banCheckedOn && item.employmentBan === 'none'" size="sm" color="neutral" variant="ghost" icon="i-lucide-check"
@@ -294,6 +322,19 @@ const banKindLabel = (kind: EmploymentBanKind) => t.banKinds[kind]
           <div class="flex gap-2">
             <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy || !form.notifiedOn || !form.expectedBirth" />
             <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="formOpen = false" />
+          </div>
+        </form>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="bookDialogOpen" :title="bookDialog ? (bookDialog.kind === 'protection' ? t.bookProtection : t.bookBan) : ''">
+      <template #body>
+        <form v-if="bookDialog" class="grid gap-3 text-sm" @submit.prevent="bookFromDialog">
+          <p>{{ t.closureLeaveQuestion(bookDialog.item.closureLeave[bookDialog.kind]) }}</p>
+          <UCheckbox v-model="removeClosureLeave" :label="t.removeClosureLeave[bookDialog.kind]" :description="t.removeClosureLeaveHelp" />
+          <div class="flex flex-wrap gap-2">
+            <UButton type="submit" :label="t.bookConfirm" :loading="busy" :disabled="busy" />
+            <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="bookDialog = null" />
           </div>
         </form>
       </template>

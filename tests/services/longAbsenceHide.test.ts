@@ -1,21 +1,23 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { absenceCodes, entries, leaveEntitlements, parentalLeaves } from '../../server/db/schema'
+import { absenceCodes, closures, entries, leaveEntitlements, parentalLeaves } from '../../server/db/schema'
 import { createCalendarEvent, type CalendarEventInput } from '../../server/services/calendar'
 import { createClosure } from '../../server/services/closures'
 import { confirmEventAttendance, getEventAttendance } from '../../server/services/eventRequirements'
+import { syncEventTraining } from '../../server/services/eventTraining'
 import { getLeaveAccount } from '../../server/services/leave'
 import {
-  createLongAbsence, getEmployeeLongAbsences, removeLongAbsenceClosureLeave, type LongAbsenceScope,
+  createLongAbsence, deleteLongAbsence, getEmployeeLongAbsences, removeLongAbsenceClosureLeave, removeLongAbsenceTraining,
+  type LongAbsenceScope,
 } from '../../server/services/longAbsence'
-import { bookMaternity, createMaternityCase } from '../../server/services/maternity'
+import { bookMaternity, createMaternityCase, getEmployeeMaternity } from '../../server/services/maternity'
 import { getMonthPlan } from '../../server/services/plan'
 import { loadEntries } from '../../server/services/queries'
 import { releaseMonth } from '../../server/services/release'
 import { addRequirementRecord } from '../../server/services/requirements'
 import type { LongAbsenceDto, SessionUser } from '../../shared/types/api'
-import { addEmployee, addUser, codeId, createTestDb, errorCode, requirementTypeId } from '../helpers/fixtures'
+import { addEmployee, addFacility, addUser, codeId, createTestDb, errorCode, requirementTypeId } from '../helpers/fixtures'
 
 // „Längere Abwesenheit“, round „entries during the absence never keep the person in the plan“: every kind (Langzeitkrank,
 // Kur/Reha, Sonstiges, booked Mutterschutz, full Elternzeit) × what else stands in a fully covered month.
@@ -256,5 +258,138 @@ describe('Pflichttermine', () => {
       expect(getMonthPlan(db, leitung, 1, year, month, TODAY).longAbsence.hidden).toContain(anna)
     }
     expect(loadEntries(db, { employeeId: anna, from: '2026-12-15', to: '2026-12-15' })).toEqual([])
+  })
+})
+
+describe('review round 1: a Pflichttermin\'s Fortbildung made before the absence', () => {
+  const event = (changes: Partial<CalendarEventInput>) => createCalendarEvent(db, 1, {
+    date: '2026-12-15', endDate: null, start: 540, end: 1020, title: 'Erste Hilfe', visibility: 'all', groupIds: [], employeeIds: [],
+    requirementTypeId: requirementTypeId(db, 'first_aid'), planTraining: true, ...changes,
+  }, { mayRecord: true, mayPlan: true, actor: leitung, now: NOW, today: TODAY })
+  const trainingOf = (employeeId: number, date = '2026-12-15') =>
+    loadEntries(db, { employeeId, from: date, to: date }).map(entry => entry.codeKey)
+  const viewerOf = (kind: Kind) => (kind === 'parental_leave'
+    ? { actor: traeger, viewerScope: { facilityId: 1, ownEmployeeId: null } }
+    : { actor: leitung, viewerScope: scope })
+
+  it.each(KINDS)('%s: named at the absence, not offered (never ticked) in „Teilnahme bestätigen“, removed on „entfernen“', (kind) => {
+    // The reviewer's order: the Pflichttermin with „im Dienstplan eintragen“ first, the absence later.
+    const { id } = event({})
+    expect(trainingOf(anna)).toEqual(['training'])
+    makeAbsent(kind)
+    expect(trainingOf(anna)).toEqual(['training'])
+    expect(itemOf(kind).conflicts.training.map(entry => entry.date)).toEqual(['2026-12-15'])
+    expect(getMonthPlan(db, leitung, 1, 2026, 12, TODAY).longAbsence.hidden).toContain(anna)
+
+    const attendance = getEventAttendance(db, 1, id, '2026-12-16')
+    expect(attendance.people.map(person => person.employeeId)).not.toContain(anna)
+    expect(attendance.absent.map(person => person.employeeId)).toEqual([anna])
+    expect(attendance.people.find(person => person.employeeId === ben)).toMatchObject({ attended: true })
+    expect(errorCode(() => confirmEventAttendance(db, 1, id, [anna, ben], '2026-12-16', NOW))).toBe('attendance_person_invalid')
+
+    const { actor, viewerScope } = viewerOf(kind)
+    const ref = refOf(itemOf(kind))
+    expect(removeLongAbsenceTraining(db, actor, viewerScope, anna, ref, NOW)).toEqual({ removed: 1 })
+    // In a booked Mutterschutz the day gets its code back; elsewhere it is empty.
+    expect(trainingOf(anna)).toEqual(kind === 'maternity' ? ['maternity'] : [])
+    expect(trainingOf(ben)).toEqual(['training'])
+    expect(itemOf(kind).conflicts.training).toEqual([])
+    expect(removeLongAbsenceTraining(db, actor, viewerScope, anna, ref, NOW)).toEqual({ removed: 0 })
+  })
+
+  it('„entfernen“ needs plan.edit and a period the viewer sees, counts as a plan change, and a new sync leaves the day out', () => {
+    const { id } = event({})
+    const { id: absenceId } = createLongAbsence(db, leitung, scope, anna, { reason: 'sick', start: '2026-11-02', end: null })
+    releaseMonth(db, leitung, 1, 2026, 12)
+    const ref = refOf(itemOf('sick'))
+    const noPlan = { ...leitung, permissions: new Set([...leitung.permissions].filter(key => key !== 'plan.edit')) }
+    expect(errorCode(() => removeLongAbsenceTraining(db, noPlan, scope, anna, ref))).toBe('forbidden')
+    expect(errorCode(() => removeLongAbsenceTraining(db, leitung, scope, anna, { ...ref, start: '2026-11-03' }))).toBe('long_absence_not_found')
+    expect(errorCode(() => removeLongAbsenceTraining(db, leitung, scope, lea, ref))).toBe('long_absence_own')
+    expect(removeLongAbsenceTraining(db, leitung, scope, anna, ref, NOW)).toEqual({ removed: 1 })
+    expect(getMonthPlan(db, leitung, 1, 2026, 12, TODAY).admin!.pendingChanges[`${anna}|2026-12-15`]).toBeDefined()
+    // Like a removal by hand: even with the absence gone, saving the appointment again does not bring it back.
+    deleteLongAbsence(db, scope, absenceId)
+    db.transaction(tx => syncEventTraining(tx, leitung, 1, id, { now: NOW, today: TODAY }))
+    expect(trainingOf(anna)).toEqual([])
+    expect(trainingOf(ben)).toEqual(['training'])
+  })
+
+  it('a Fortbildung entered by hand is no Pflichttermin\'s and is not named', () => {
+    codeOn(anna, '2026-12-15', 'training', { start: 540, end: 1020 })
+    makeAbsent('sick')
+    expect(itemOf('sick').conflicts.training).toEqual([])
+  })
+
+  it('keeps an explicit earlier confirmation: offered and ticked as confirmed', () => {
+    const { id } = event({ date: '2026-11-20' })
+    confirmEventAttendance(db, 1, id, [anna, ben], TODAY, NOW)
+    makeAbsent('sick') // from 02.11.: away on its only day
+    const attendance = getEventAttendance(db, 1, id, TODAY)
+    expect(attendance.absent).toEqual([])
+    expect(attendance.people.find(person => person.employeeId === anna)).toMatchObject({ attended: true, handEntered: false })
+  })
+
+  it('without a confirmation the Fortbildung alone ticks nobody, also once the appointment was confirmed without her', () => {
+    const { id } = event({ date: '2026-11-20' })
+    makeAbsent('sick')
+    expect(getEventAttendance(db, 1, id, TODAY).absent.map(person => person.employeeId)).toEqual([anna])
+    confirmEventAttendance(db, 1, id, [ben], TODAY, NOW)
+    const after = getEventAttendance(db, 1, id, TODAY)
+    expect(after.absent.map(person => person.employeeId)).toEqual([anna])
+    expect(after.people.map(person => person.employeeId)).not.toContain(anna)
+  })
+})
+
+describe('review round 1: closures', () => {
+  it('„entfernen“ of a closure\'s Urlaub is idempotent and leaves closure days („Schließtag“) alone', () => {
+    closureIn('vacation')
+    createClosure(db, leitung, 1, { startDate: '2026-12-28', endDate: '2026-12-30', label: 'Zwischen den Jahren', mode: 'closure_day' })
+    makeAbsent('sick')
+    const ref = refOf(itemOf('sick'))
+    expect(removeLongAbsenceClosureLeave(db, leitung, scope, anna, ref, NOW)).toEqual({ removed: 3 })
+    expect(removeLongAbsenceClosureLeave(db, leitung, scope, anna, ref, NOW)).toEqual({ removed: 0 })
+    expect(codesOn(anna, '2026-12-28', '2026-12-30').map(([, key]) => key)).toEqual(['closure_day', 'closure_day', 'closure_day'])
+  })
+
+  it('names a closure\'s Urlaub from a former facility among the leave („bitte prüfen“)', () => {
+    const other = addFacility(db, 'Kita Nord')
+    const closureId = db.insert(closures).values({ facilityId: other, startDate: '2026-12-14', endDate: '2026-12-14', label: 'Alt', mode: 'vacation' })
+      .returning({ id: closures.id }).get().id
+    addEntry(anna, '2026-12-14', { kind: 'code', absenceCodeId: codeId(db, 'vacation'), closureId })
+    makeAbsent('sick')
+    const conflicts = itemOf('sick').conflicts
+    expect(conflicts.leave.map(entry => entry.date)).toEqual(['2026-12-14'])
+    expect(conflicts.closureLeave).toEqual([])
+  })
+
+  it('„Schutzfristen eintragen“ offers to remove a closure\'s Urlaub in the protection period and does it when ticked', () => {
+    closureIn('vacation')
+    createClosure(db, leitung, 1, { startDate: '2026-12-28', endDate: '2026-12-30', label: 'Zwischen den Jahren', mode: 'closure_day' })
+    const maternityScope = { facilityId: 1, ownEmployeeId: lea }
+    const caseId = createMaternityCase(db, leitung, maternityScope, anna, {
+      notifiedOn: '2026-05-04', expectedBirth: '2026-11-16', actualBirth: null, extendedAfter: false, breastfeedingUntil: null,
+      authorityNotifiedOn: null, riskAssessmentOn: null, employmentBan: 'none', banFrom: null, banTo: null, banNote: '', endedOn: null,
+    }, TODAY)
+    expect(getEmployeeMaternity(db, leitung, maternityScope, anna).cases[0]!.closureLeave).toEqual({ protection: 3, ban: 0 })
+    const planned = getLeaveAccount(db, anna, 2026, TODAY).account.planned
+    const noPlan = { ...leitung, permissions: new Set([...leitung.permissions].filter(key => key !== 'plan.edit')) }
+    expect(errorCode(() => bookMaternity(db, noPlan, maternityScope, caseId, 'protection', true, { removeClosureLeave: true }))).toBe('forbidden')
+    expect(bookMaternity(db, leitung, maternityScope, caseId, 'protection', true, { removeClosureLeave: true, now: NOW }))
+      .toMatchObject({ removedClosureLeave: 3 })
+    expect(codesOn(anna, CLOSURE[0]!, CLOSURE.at(-1)!).map(([, key]) => key)).toEqual(['maternity', 'maternity', 'maternity'])
+    expect(codesOn(anna, '2026-12-28', '2026-12-30').map(([, key]) => key)).toEqual(['closure_day', 'closure_day', 'closure_day'])
+    expect(getLeaveAccount(db, anna, 2026, TODAY).account.planned).toBe(planned - 3)
+    expect(getEmployeeMaternity(db, leitung, maternityScope, anna).cases[0]!.closureLeave).toEqual({ protection: 0, ban: 0 })
+    expect(itemOf('maternity').conflicts.closureLeave).toEqual([])
+    // Ben's closure stays.
+    expect(codesOn(ben, CLOSURE[0]!, CLOSURE.at(-1)!).map(([, key]) => key)).toEqual(['vacation', 'vacation', 'vacation'])
+  })
+
+  it('unticked, the closure\'s Urlaub stays and is named at the absence', () => {
+    closureIn('vacation')
+    makeAbsent('maternity') // books without removeClosureLeave
+    expect(codesOn(anna, CLOSURE[0]!, CLOSURE.at(-1)!).map(([, key]) => key)).toEqual(['vacation', 'vacation', 'vacation'])
+    expect(itemOf('maternity').conflicts.closureLeave.map(entry => entry.date)).toEqual(CLOSURE)
   })
 })

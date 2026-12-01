@@ -11,7 +11,8 @@ import { periodText } from '~/utils/longAbsence'
  * Kur/Reha and Sonstiges entered here (reason, from, to or „bis auf Weiteres“), the Mutterschutz booked in the plan and
  * the full Elternzeit shown as taken over (changed where they are entered). At each period, of every kind: what the plan
  * still holds in it – duties (entered periods; removed only on „Dienste entfernen“, with plan.edit, never on a stamped
- * day), the Urlaub a closure booked („bitte entfernen“, removed on „entfernen“ with plan.edit), leave entries and open
+ * day), the Urlaub a closure booked and the Fortbildung a Pflichttermin put there before the absence was known
+ * („bitte entfernen“, removed on „entfernen“ with plan.edit), leave entries and open
  * leave requests („bitte prüfen“; no leave is used on sick days, § 9 BUrlG), stamped days – as long as it holds them.
  * Health data: loaded once the tab is opened; the server checks every request.
  */
@@ -45,7 +46,7 @@ const removable = (item: LongAbsenceDto) => item.conflicts.duties.filter(duty =>
 const hasConflicts = (item: LongAbsenceDto) => {
   const conflicts = item.conflicts
   return conflicts.duties.length > 0 || conflicts.leave.length > 0 || conflicts.closureLeave.length > 0
-    || conflicts.openRequests.length > 0 || conflicts.stampedDays > 0
+    || conflicts.training.length > 0 || conflicts.openRequests.length > 0 || conflicts.stampedDays > 0
 }
 
 /** „bitte prüfen“ for leave in the period, by kind (whether it counts as taken there). */
@@ -87,7 +88,8 @@ async function save() {
   formOpen.value = false
   // What the plan still holds stands at the period from now on; a short note points at it.
   const saved = result as LongAbsenceSaveDto | null
-  if (saved && (saved.duties.length || saved.leave.length || saved.closureLeave.length || saved.openRequests.length)) {
+  if (saved && (saved.duties.length || saved.leave.length || saved.closureLeave.length || saved.training.length
+    || saved.openRequests.length)) {
     toast.add({ title: t.conflictsToast, color: 'warning' })
   }
 }
@@ -101,6 +103,17 @@ async function removeClosureLeave(item: LongAbsenceDto) {
     })
   })
   if (ok) toast.add({ title: t.closureLeaveRemoved(result.removed), color: 'success' })
+}
+
+/** „entfernen“ at „Fortbildung im Dienstplan“: only the Fortbildung Pflichttermine put on the period's days (plan.edit). */
+async function removeTraining(item: LongAbsenceDto) {
+  let result = { removed: 0 }
+  const ok = await run(async () => {
+    result = await $fetch<{ removed: number }>(`/api/employees/${props.employeeId}/long-absences/remove-training`, {
+      method: 'POST', body: { source: item.source, start: item.start },
+    })
+  })
+  if (ok) toast.add({ title: t.trainingRemoved(result.removed), color: 'success' })
 }
 
 async function removeDuties(item: LongAbsenceDto) {
@@ -180,6 +193,18 @@ async function remove(item: LongAbsenceDto) {
               <div v-if="data.canRemoveDuties" class="flex flex-wrap items-center gap-2">
                 <UButton size="sm" color="warning" icon="i-lucide-calendar-x" :label="t.removeClosureLeave" :disabled="busy" @click="removeClosureLeave(item)" />
                 <span class="text-xs">{{ item.reason === 'maternity' ? t.removeClosureLeaveHintMaternity : t.removeClosureLeaveHint }}</span>
+              </div>
+              <p v-else class="text-xs">{{ t.dutiesNoRight }}</p>
+            </template>
+            <template v-if="item.conflicts.training.length">
+              <p class="font-medium">{{ t.training(item.conflicts.training.length) }}</p>
+              <ul class="space-y-0.5">
+                <li v-for="(entry, index) in item.conflicts.training.slice(0, MAX_LINES)" :key="index">{{ t.dutyLine(formatDate(entry.date), entry.label) }}</li>
+                <li v-if="item.conflicts.training.length > MAX_LINES">…</li>
+              </ul>
+              <div v-if="data.canRemoveDuties" class="flex flex-wrap items-center gap-2">
+                <UButton size="sm" color="warning" icon="i-lucide-calendar-x" :label="t.removeTraining" :disabled="busy" @click="removeTraining(item)" />
+                <span class="text-xs">{{ item.reason === 'maternity' ? t.removeTrainingHintMaternity : t.removeTrainingHint }}</span>
               </div>
               <p v-else class="text-xs">{{ t.dutiesNoRight }}</p>
             </template>

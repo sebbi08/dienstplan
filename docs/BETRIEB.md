@@ -1625,13 +1625,21 @@ Wer Wochen oder Monate fehlt, steht in dieser Zeit nicht im Dienstplan – statt
     während eines gebuchten Mutterschutzes oder einer vollen Elternzeit zählt nämlich mit, die Markierung würde also
     verraten, welche Art Abwesenheit es ist. Die Besetzungswarnungen rechnen trotzdem richtig. Dienste als Aushilfe in
     einer anderen Einrichtung entfernt diese selbst.
-  - **„Schließtag als Urlaub gebucht – bitte entfernen“**: Urlaub, den eine Schließzeit gebucht hat, bevor die
-    Abwesenheit bekannt war (oder bevor der Mutterschutz eingetragen wurde – „Schutzfristen eintragen“ lässt Schließtage
-    aus). Mit dem Recht, den Dienstplan zu bearbeiten, entfernt **„entfernen“** genau diese Schließzeit-Buchungen dieses
-    Zeitraums (jede eine Änderung im Plan bis zur nächsten Freigabe); anderer Urlaub, Schließtage im Modus „Schließtag“
-    und alles andere bleiben. Im Mutterschutz steht danach an diesen Tagen der Mutterschutz bzw. das
-    Beschäftigungsverbot (sonst fehlte dort die Gutschrift) – genau so, als wäre die Schließzeit erst nach dem
-    Mutterschutz angelegt worden.
+  - **„Schließtag als Urlaub gebucht – bitte entfernen“**: Urlaub, den eine Schließzeit der eigenen Einrichtung gebucht
+    hat, bevor die Abwesenheit bekannt war (oder bevor der Mutterschutz eingetragen wurde – „Schutzfristen eintragen“
+    bietet dafür das Häkchen „Schließtage als Urlaub in der Schutzfrist entfernen“ an, siehe „Mutterschutz“). Mit dem
+    Recht, den Dienstplan zu bearbeiten, entfernt **„entfernen“** genau diese Schließzeit-Buchungen dieses Zeitraums
+    (jede eine Änderung im Plan bis zur nächsten Freigabe); anderer Urlaub, Schließtage im Modus „Schließtag“ und alles
+    andere bleiben, ein zweiter Klick ändert nichts mehr. Im Mutterschutz steht danach an diesen Tagen der Mutterschutz
+    bzw. das Beschäftigungsverbot (sonst fehlte dort die Gutschrift) – genau so, als wäre die Schließzeit erst nach dem
+    Mutterschutz angelegt worden. Urlaub aus einer Schließzeit einer **früheren** Einrichtung (vor einem Wechsel) steht
+    unter „Urlaub – bitte prüfen“.
+  - **„Fortbildung im Dienstplan – bitte entfernen“**: die Fortbildung, die ein Pflichttermin mit „im Dienstplan
+    eintragen“ in den Zeitraum gesetzt hat, bevor die Abwesenheit bekannt war (während einer Abwesenheit setzt er keine).
+    **„entfernen“** (gleiches Recht wie oben) nimmt genau diese Fortbildungen heraus – wie von Hand im Dienstplan
+    gelöscht: Speichern des Termins bringt sie nicht wieder, auch wenn die Abwesenheit später kürzer wird oder gelöscht
+    ist („wieder eintragen“ im Termin-Fenster schon). Im Mutterschutz steht danach an Arbeitstagen wieder der
+    Mutterschutz bzw. das Beschäftigungsverbot. Eine von Hand eingetragene Fortbildung steht hier nicht.
   - **Urlaub** (auch Sonderurlaub, Überstundenfrei) und **offene Urlaubsanträge**: „bitte prüfen“, siehe „Urlaub“ unten.
     Bei Langzeitkrank und Kur/Reha zählt er nicht als genommen, bei Sonstigem und in der Elternzeit auch nicht (keine
     Arbeitstage); im Mutterschutz zählt er wie bisher – Urlaub, der wegen des Mutterschutzes nicht genommen werden kann,
@@ -2224,8 +2232,9 @@ Haus …, die Arten aus *Einstellungen → Mitarbeitende → Pflichttermine*).
   nicht), ohne die, die vor dem ersten Tag ausgeschieden sind oder erst nach dem letzten Tag anfangen. Wer an **jedem**
   Tag des Termins in einer längeren Abwesenheit ist (Langzeitkrank, Kur/Reha, Sonstiges, eingetragener Mutterschutz,
   volle Elternzeit), steht nicht zur Auswahl: Eine Zeile unter der Liste nennt sie als „abwesend“ (ohne Grund), und für
-  sie wird nichts eingetragen oder entfernt – außer eine frühere Bestätigung, ein Eintrag von Hand oder die Fortbildung
-  aus dem Termin im Dienstplan nennt sie schon (dann stehen sie in der Liste). Beim ersten Mal
+  sie wird nichts eingetragen oder entfernt – außer eine frühere Bestätigung oder ein Eintrag von Hand an dem Tag nennt
+  sie schon (dann stehen sie in der Liste, mit Haken). Die Fortbildung aus dem Termin im Dienstplan allein reicht dafür
+  nicht: Sie stammt dann von vor der Abwesenheit und steht bei der Abwesenheit als „bitte entfernen“. Beim ersten Mal
   haben alle einen Haken; wer nicht da war, bekommt den Haken weggenommen. Beim Speichern bekommt jede Person mit Haken
   den Pflichttermin mit dem **letzten Tag des Termins** eingetragen – genau wie von Hand, also mit denselben Regeln
   (z. B. kein Tag in der Zukunft), und die Fälligkeit rechnet sich neu. Wer keinen Haken hat, bleibt „fällig“ oder
@@ -2310,7 +2319,8 @@ den Dienstplan schreiben.
   eintragen“** und Speichern kommt die Fortbildung dort zurück.
 - **Löschen**: Die App fragt vorher und sagt, dass die Fortbildungen aus diesem Termin ab heute aus dem Dienstplan
   entfernt werden; Tage vor heute und von Hand eingetragene bleiben.
-- **Teilnahme bestätigen**: Aufgelistet sind auch alle, die die Fortbildung im Dienstplan haben. Wurde jemandem die
+- **Teilnahme bestätigen**: Aufgelistet sind auch alle, die die Fortbildung im Dienstplan haben – außer wer an jedem Tag
+  des Termins in einer längeren Abwesenheit ist (steht unter „abwesend“, ohne Haken, siehe oben). Wurde jemandem die
   Fortbildung im Dienstplan von Hand entfernt (an allen Tagen), steht die Person ohne Haken da, mit dem Hinweis „im
   Dienstplan von Hand entfernt“. Wer keinen Haken bekommt,
   verliert die Fortbildungen aus diesem Termin – auch an vergangenen Tagen und in einem freigegebenen Monat, in einem
@@ -3355,7 +3365,11 @@ Mitarbeiter kommen nicht heran.
   nach Rückfrage ersetzt; die Frage nennt die Urlaubstage, die **zurückgegeben** werden (Urlaub in der Schutzfrist bzw. im
   Beschäftigungsverbot geht nicht, § 24 MuSchG – Urlaub, Sonderurlaub und Überstundenfrei werden durch den Code ersetzt
   und zählen damit nicht mehr als genommen). Ein dazu genehmigter Urlaubsantrag bleibt als „genehmigt“ stehen – bitte
-  der Mitarbeiterin Bescheid geben.
+  der Mitarbeiterin Bescheid geben. Hat eine **Schließzeit** in den Fristen schon Urlaub gebucht (sie wurde vor dem
+  Mutterschutz angelegt), fragt der Knopf zuerst in einem Fenster nach: **„Schließtage als Urlaub in der Schutzfrist
+  entfernen“** ist angehakt – dann stehen an diesen Tagen statt des Urlaubs „Mutterschutz“ (bzw. beim
+  Beschäftigungsverbot dieses), der Urlaub wird zurückgegeben. Schließtage im Modus „Schließtag“ bleiben. Ohne Haken
+  bleibt der Urlaub und steht bei „Längere Abwesenheit“ als „bitte entfernen“.
 - **Ändern sich danach die Angaben** (Tag der Entbindung, 12 Wochen, Termin, Fehlgeburt, Verbot, „Beendet am“), trägt
   die App beim Speichern nach – auch wenn die Tage gleich bleiben, z. B. bei einer früheren Geburt:
   - Tage, die nicht mehr in den Fristen liegen, verlieren ihren Eintrag (nur diesen Code);

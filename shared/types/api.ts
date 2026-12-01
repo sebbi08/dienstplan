@@ -4533,6 +4533,11 @@ export interface MaternityCaseDto {
   miscarriageWaived: boolean
   createdOn: IsoDate
   createdBy: string
+  /**
+   * Days of each kind's period (as the case stands) holding the Urlaub a closure booked: „… eintragen“ offers to remove it
+   * („Schließtage als Urlaub in der Schutzfrist entfernen“), since no leave is taken there (§ 24 MuSchG).
+   */
+  closureLeave: { protection: number; ban: number }
 }
 
 /** The section „Mutterschutz“ of the employee page: the cases, newest first, and whether the viewer may book the plan. */
@@ -4580,6 +4585,8 @@ export interface MaternityBookingDto {
   returnedLeave: number
   /** Booking again: leave days on new days of the period, left as they were (give back with „… eintragen“). */
   keptLeave: number
+  /** „… eintragen“ with „Schließtage als Urlaub … entfernen“: days whose closure Urlaub was replaced by the code. */
+  removedClosureLeave: number
 }
 
 /**
@@ -4601,7 +4608,7 @@ export interface LongAbsenceDto {
   createdOn: IsoDate | null
   /**
    * What the plan still holds in the period, for every kind; for a period taken over (Mutterschutz, Elternzeit) only the
-   * leave, the closure's Urlaub and the open requests (work there counts as it is).
+   * leave, the closure's Urlaub, the Pflichttermin's Fortbildung and the open requests (work there counts as it is).
    */
   conflicts: LongAbsenceConflictsDto
 }
@@ -4609,14 +4616,17 @@ export interface LongAbsenceDto {
 /**
  * What stands in the way of a long absence: duties still planned (removable unless stamped), leave entries (Urlaub,
  * Sonderurlaub, Überstundenfrei – „bitte prüfen“; on days of Langzeitkrank/Kur they use no leave, § 9 BUrlG), the Urlaub
- * closures booked on its days („Schließtag als Urlaub gebucht – bitte entfernen“, removable), open leave requests
- * overlapping it, and the days of the period with time records (their stamped time does not count). None of it keeps
- * the person in the plan but the duties.
+ * closures of the person's facility booked on its days („Schließtag als Urlaub gebucht – bitte entfernen“, removable;
+ * one of a former facility counts among the leave), the Fortbildung Pflichttermine put on its days before the absence
+ * was known („Fortbildung im Dienstplan – bitte entfernen“, removable), open leave requests overlapping it, and the days
+ * of the period with time records (their stamped time does not count). None of it keeps the person in the plan but the
+ * duties.
  */
 export interface LongAbsenceConflictsDto {
   duties: LongAbsenceDutyDto[]
   leave: { date: IsoDate; label: string }[]
   closureLeave: { date: IsoDate; label: string }[]
+  training: { date: IsoDate; label: string }[]
   openRequests: { from: IsoDate; to: IsoDate; kind: 'vacation' | 'overtime_off' }[]
   stampedDays: number
 }
@@ -4624,11 +4634,11 @@ export interface LongAbsenceConflictsDto {
 /** The section „Längere Abwesenheit“ (tab „Gesundheit“, employees.sickness). */
 export interface EmployeeLongAbsenceDto {
   items: LongAbsenceDto[]
-  /** Duties still planned in a period, and the Urlaub closures booked in one, can be removed here (plan.edit). */
+  /** Duties still planned in a period, the Urlaub closures booked and the Pflichttermin Fortbildung in one can be removed here (plan.edit). */
   canRemoveDuties: boolean
 }
 
-/** „entfernen“ at „Schließtag als Urlaub gebucht“: the period as the section lists it (its source and first day). */
+/** „entfernen“ at „Schließtag als Urlaub gebucht“ and „Fortbildung im Dienstplan“: the period as the section lists it (its source and first day). */
 export interface LongAbsenceClosureLeaveInput {
   source: 'entry' | 'maternity' | 'parentalLeave'
   start: IsoDate

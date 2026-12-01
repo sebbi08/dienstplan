@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, lte } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
 import { cellKey } from '../../shared/domain/cells'
 import { addDays, dateRange, daysInMonth, toIsoDate } from '../../shared/domain/dates'
 import {
@@ -15,7 +15,7 @@ import type {
   LongAbsencePlanDto, LongAbsenceSaveDto, ReminderDto, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { employees, entries, leaveRequests, longAbsences, timeRecords } from '../db/schema'
+import { employees, entries, eventTrainingDays, leaveRequests, longAbsences, timeRecords } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { seesProtectedCodes } from '../lib/protectedCodes'
 import { deleteEntry } from './entries'
@@ -27,10 +27,10 @@ import { closureOn, loadClosures, loadEmployee, loadEmployees, loadEntries, type
 // „Längere Abwesenheit“ (shared/domain/longAbsence.ts). The reason is health data: entered, changed and seen with
 // employees.sickness (Leitung and Träger by default), for the employees of the active facility, never about oneself
 // (a Leitung's own is the Träger's), never at the tablet. The routes pass the scope
-// `{ facilityId: admin.facilityId, ownEmployeeId: admin.employeeId }`. Removing duties still planned in a period, or the
-// Urlaub a closure booked in one, needs plan.edit on top. Mutterschutz/Beschäftigungsverbot and Elternzeit are not
-// stored here: their periods are read from the Mutterschutz booked in the plan and from a full Elternzeit
-// (absenceSpansOf), so each has one source.
+// `{ facilityId: admin.facilityId, ownEmployeeId: admin.employeeId }`. Removing duties still planned in a period, the
+// Urlaub a closure booked in one or a Pflichttermin's Fortbildung in one needs plan.edit on top.
+// Mutterschutz/Beschäftigungsverbot and Elternzeit are not stored here: their periods are read from the Mutterschutz
+// booked in the plan and from a full Elternzeit (absenceSpansOf), so each has one source.
 
 export interface LongAbsenceScope { facilityId: number; ownEmployeeId: number | null }
 
@@ -145,8 +145,8 @@ export function getEmployeeLongAbsences(
   const rows = rowsOf(db, employeeId)
   const starts = [...rows.map(row => row.start), ...takenSpans.map(span => span.from)].sort()
   const conflictsOf = starts.length === 0 ? null : conflictsLoader(db, employeeId, starts[0]!)
-  // A period taken over names what concerns every kind alike: leave, a closure's Urlaub, open leave requests (a duty
-  // there is no conflict – work during Elternzeit or before the birth counts – and stamped days only matter for sick days).
+  // A period taken over names what concerns every kind alike: leave, a closure's Urlaub, a Pflichttermin's Fortbildung,
+  // open leave requests (a duty there is no conflict – work during Elternzeit or before the birth counts – and stamped days only matter for sick days).
   const taken: LongAbsenceDto[] = takenSpans.map(span => ({
     id: null, source: span.source, reason: span.reason, start: span.from, end: span.to, returnDay: returnOf(span.to),
     createdBy: null, createdOn: null, conflicts: conflictsOf!(span.from, span.to, true),
@@ -178,31 +178,35 @@ function stampedDaysIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate 
 /**
  * The entries of the person in the period in this facility's plan (not help-outs elsewhere): the real duties
  * (isRealDuty: shifts, special shifts, VZ, Büro, Arzt, whole Büro/VZ days – no Fortbildung, no absences, no closure
- * bookings) with the breaks of their days, the leave entries entered (Urlaub, Sonderurlaub, Überstundenfrei) and the
- * Urlaub a closure booked (Schließzeit in mode „Urlaub“). They stay until the Leitung removes them
- * (removeLongAbsenceDuties, removeLongAbsenceClosureLeave): nothing is deleted without asking.
+ * bookings) with the breaks of their days, the leave entries (Urlaub, Sonderurlaub, Überstundenfrei – also a closure's
+ * Urlaub from a former facility, which no button here removes), the Urlaub a closure of the person's facility booked
+ * (Schließzeit in mode „Urlaub“) and the Fortbildung a Pflichttermin put into the plan (entries.calendar_event_id; made
+ * before the absence was known – none is made on a day of it, eventTraining.ts). They stay until the Leitung removes
+ * them (removeLongAbsenceDuties, removeLongAbsenceClosureLeave, removeLongAbsenceTraining): nothing is deleted without
+ * asking.
  */
 function entriesIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | null) {
-  const home = new Map(db.select({ id: entries.id, closureId: entries.closureId }).from(entries)
-    .where(and(eq(entries.employeeId, employeeId), isNull(entries.helpFacilityId))).all().map(row => [row.id, row.closureId]))
+  const home = new Map(db.select({ id: entries.id, closureId: entries.closureId, eventId: entries.calendarEventId }).from(entries)
+    .where(and(eq(entries.employeeId, employeeId), isNull(entries.helpFacilityId))).all().map(row => [row.id, row]))
   const inPlan = loadEntries(db, { employeeId, from: start, ...(end === null ? {} : { to: end }) }).filter(entry => home.has(entry.id))
-  const byClosure = (entry: EntryDto) => home.get(entry.id) != null
   // The closures of the person's facility (a booking of a former facility, before moving in, is that plan's).
   const facilityId = db.select({ id: employees.facilityId }).from(employees).where(eq(employees.id, employeeId)).get()?.id
   const own = new Set(facilityId === undefined ? [] : loadClosures(db, facilityId).map(closure => closure.id))
+  const ownClosureLeave = (entry: EntryDto) => entry.codeKey === 'vacation' && own.has(home.get(entry.id)?.closureId ?? -1)
   const duties = inPlan.filter(isRealDuty)
   const days = new Set(duties.map(entry => entry.date))
   return {
     duties, breaks: inPlan.filter(entry => entry.kind === 'break' && days.has(entry.date)),
-    leave: inPlan.filter(entry => isLeaveEntry(entry) && !byClosure(entry)),
-    closureLeave: inPlan.filter(entry => entry.codeKey === 'vacation' && own.has(home.get(entry.id) ?? -1)),
+    leave: inPlan.filter(entry => isLeaveEntry(entry) && !ownClosureLeave(entry)),
+    closureLeave: inPlan.filter(ownClosureLeave),
+    training: inPlan.filter(entry => entry.codeKey === 'training' && home.get(entry.id)?.eventId != null),
   }
 }
 
 /**
  * What the plan still holds in the period (LongAbsenceConflictsDto): the duties (stamped ones marked), the leave entries
- * (Urlaub, Sonderurlaub, Überstundenfrei), a closure's Urlaub, the open leave requests overlapping it and the days with
- * time records. No private code is among them (only the code's name, never a Sonderurlaub reason).
+ * (Urlaub, Sonderurlaub, Überstundenfrei), a closure's Urlaub, a Pflichttermin's Fortbildung, the open leave requests
+ * overlapping it and the days with time records. No private code is among them (only the code's name, never a Sonderurlaub reason).
  */
 function conflictsIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | null): LongAbsenceConflictsDto {
   return conflictsLoader(db, employeeId, start)(start, end)
@@ -211,7 +215,8 @@ function conflictsIn(db: Db, employeeId: number, start: IsoDate, end: IsoDate | 
 /**
  * conflictsIn for several periods of the person: the entries, time records and open requests from `since` on are read
  * once, each period takes its part. `takenOver` (a Mutterschutz or an Elternzeit): no duties and no stamped days – work
- * there counts as it is (before the birth, part time) – only the leave, the closure's Urlaub and the open requests.
+ * there counts as it is (before the birth, part time) – only the leave, the closure's Urlaub, the Pflichttermin's
+ * Fortbildung and the open requests.
  */
 function conflictsLoader(db: Db, employeeId: number, since: IsoDate): (start: IsoDate, end: IsoDate | null, takenOver?: boolean) => LongAbsenceConflictsDto {
   const all = entriesIn(db, employeeId, since, null)
@@ -229,6 +234,7 @@ function conflictsLoader(db: Db, employeeId: number, since: IsoDate): (start: Is
             .map(entry => ({ id: entry.id, date: entry.date, label: entry.label, stamped: stamped.has(entry.date) })),
       leave: all.leave.filter(entry => within(entry.date)).map(entry => ({ date: entry.date, label: entry.label })),
       closureLeave: all.closureLeave.filter(entry => within(entry.date)).map(entry => ({ date: entry.date, label: entry.label })),
+      training: all.training.filter(entry => within(entry.date)).map(entry => ({ date: entry.date, label: entry.label })),
       openRequests: requests.filter(request => request.to >= start && (end === null || request.from <= end)), stampedDays: stamped.size,
     }
   }
@@ -301,6 +307,28 @@ export function removeLongAbsenceDuties(
 export function removeLongAbsenceClosureLeave(
   db: Db, actor: SessionUser, scope: LongAbsenceScope, employeeId: number, ref: LongAbsenceClosureLeaveInput, now: Date = new Date(),
 ): { removed: number } {
+  return removeFromPeriod(db, actor, scope, employeeId, ref, 'closureLeave', now)
+}
+
+/**
+ * „entfernen“ at „Fortbildung im Dienstplan – bitte entfernen“ (the same periods and rights as
+ * removeLongAbsenceClosureLeave): exactly the Fortbildung entries Pflichttermine put on the period's days leave the plan,
+ * each logged like any plan edit and noted as removed by hand (event_training_days stays), so saving the appointment
+ * again – also after the absence was shortened or deleted – does not bring them back (the appointment dialog's „wieder
+ * eintragen“ does). In a booked Mutterschutz the emptied working day gets the booked code. A Fortbildung entered by hand
+ * is not touched. Answers the days changed.
+ */
+export function removeLongAbsenceTraining(
+  db: Db, actor: SessionUser, scope: LongAbsenceScope, employeeId: number, ref: LongAbsenceClosureLeaveInput, now: Date = new Date(),
+): { removed: number } {
+  return removeFromPeriod(db, actor, scope, employeeId, ref, 'training', now)
+}
+
+/** The two „entfernen“ of a period: its closure's Urlaub or its Pflichttermin Fortbildung (see the callers). */
+function removeFromPeriod(
+  db: Db, actor: SessionUser, scope: LongAbsenceScope, employeeId: number, ref: LongAbsenceClosureLeaveInput,
+  what: 'closureLeave' | 'training', now: Date,
+): { removed: number } {
   if (!can(actor.permissions, 'plan.edit')) throw new ServiceError(403, 'forbidden')
   assertEmployeeInScope(db, scope, employeeId)
   const employee = loadEmployee(db, employeeId)!
@@ -308,17 +336,26 @@ export function removeLongAbsenceClosureLeave(
   const shown = [...spans.filter(span => span.source === 'entry'), ...visibleTakenSpans(actor, spans)]
   const span = shown.find(item => item.source === ref.source && item.from === ref.start)
   if (!span) throw new ServiceError(404, 'long_absence_not_found')
-  const { closureLeave } = entriesIn(db, employeeId, span.from, span.to)
+  const gone = entriesIn(db, employeeId, span.from, span.to)[what]
   const codes = span.source === 'maternity' ? bookedMaternityCodes(db, employeeId) : new Map<IsoDate, CodeKey>()
+  const events = what === 'training' && gone.length > 0
+    ? new Map(db.select({ id: entries.id, eventId: entries.calendarEventId }).from(entries)
+        .where(inArray(entries.id, gone.map(entry => entry.id))).all().map(row => [row.id, row.eventId]))
+    : new Map<number, number | null>()
   db.transaction((tx) => {
-    for (const entry of closureLeave) deleteEntry(tx, actor, scope.facilityId, entry.id, now)
-    const emptied = closureLeave.map(entry => entry.date)
-      .filter(date => codes.has(date) && loadEntries(tx, { employeeId, from: date, to: date }).length === 0)
+    for (const entry of gone) {
+      deleteEntry(tx, actor, scope.facilityId, entry.id, now)
+      // Removed by hand for the appointment: its day stays noted, so a new sync leaves it out (eventTraining.ts).
+      const eventId = events.get(entry.id)
+      if (eventId != null) tx.insert(eventTrainingDays).values({ eventId, employeeId, date: entry.date }).onConflictDoNothing().run()
+    }
+    const emptied = [...new Set(gone.map(entry => entry.date))]
+      .filter(date => codes.has(date) && contractWorkday(employee.info, date) && loadEntries(tx, { employeeId, from: date, to: date }).length === 0)
     for (const code of new Set(emptied.map(date => codes.get(date)!))) {
       writeCodeDays(tx, actor, scope.facilityId, employeeId, emptied.filter(date => codes.get(date) === code), code, now)
     }
   })
-  return { removed: new Set(closureLeave.map(entry => entry.date)).size }
+  return { removed: new Set(gone.map(entry => entry.date)).size }
 }
 
 // ---- the plan --------------------------------------------------------------------------

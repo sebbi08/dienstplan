@@ -3930,6 +3930,14 @@ export const de = {
     removeClosureLeaveHint: 'Entfernt nur diese Schließzeit-Buchungen aus dem Dienstplan.',
     removeClosureLeaveHintMaternity: 'Entfernt nur diese Schließzeit-Buchungen; an ihrer Stelle steht dann der Mutterschutz bzw. das Beschäftigungsverbot.',
     closureLeaveRemoved: (days: number) => (days === 1 ? '1 Schließtag-Buchung entfernt.' : `${days} Schließtag-Buchungen entfernt.`),
+    // The Fortbildung a Pflichttermin put into the plan before the absence was known (none is made during one).
+    training: (count: number) => (count === 1
+      ? 'Fortbildung im Dienstplan – bitte entfernen. Sie stammt von einem Pflichttermin, der vor der Abwesenheit eingetragen wurde; bei „Teilnahme bestätigen“ steht die Person unter „abwesend“.'
+      : `${count} Tage Fortbildung im Dienstplan – bitte entfernen. Sie stammen von einem Pflichttermin, der vor der Abwesenheit eingetragen wurde; bei „Teilnahme bestätigen“ steht die Person unter „abwesend“.`),
+    removeTraining: 'entfernen',
+    removeTrainingHint: 'Entfernt nur diese Fortbildungen aus dem Dienstplan; der Pflichttermin trägt sie nicht wieder ein.',
+    removeTrainingHintMaternity: 'Entfernt nur diese Fortbildungen; an ihrer Stelle steht dann der Mutterschutz bzw. das Beschäftigungsverbot.',
+    trainingRemoved: (days: number) => (days === 1 ? '1 Tag Fortbildung entfernt.' : `${days} Tage Fortbildung entfernt.`),
     openRequests: (count: number) => (count === 1
       ? 'Ein offener Urlaubsantrag überschneidet sich mit diesem Zeitraum – bitte entscheiden:'
       : `${count} offene Urlaubsanträge überschneiden sich mit diesem Zeitraum – bitte entscheiden:`),
@@ -4032,6 +4040,12 @@ export const de = {
       leave ? `${leave === 1 ? '1 Urlaubstag wird' : `${leave} Urlaubstage werden`} zurückgegeben (Urlaub in der Schutzfrist bzw. im Beschäftigungsverbot geht nicht, § 24 MuSchG).` : '',
       `Durch „${code}“ ersetzen? (Krank, Fortbildung u. Ä. bleiben erhalten.)`,
     ].filter(Boolean).join(' '),
+    // „… eintragen“ when a closure booked Urlaub in the period before (no leave can be taken there, § 24 MuSchG).
+    closureLeaveQuestion: (days: number) => `In diesem Zeitraum ${days === 1 ? 'ist 1 Schließtag' : `sind ${days} Schließtage`} als Urlaub gebucht (die Schließzeit wurde vorher eingetragen). Urlaub kann dort nicht genommen werden (§ 24 MuSchG).`,
+    removeClosureLeave: { protection: 'Schließtage als Urlaub in der Schutzfrist entfernen', ban: 'Schließtage als Urlaub im Beschäftigungsverbot entfernen' },
+    removeClosureLeaveHelp: 'An ihrer Stelle steht dann „Mutterschutz“ bzw. „Beschäftigungsverbot“; der Urlaub wird zurückgegeben.',
+    bookConfirm: 'Eintragen',
+    closureLeaveRemoved: (days: number) => `${days === 1 ? '1 Schließtag' : `${days} Schließtage`} als Urlaub entfernt (§ 24 MuSchG).`,
     rebookResult: (what: string, booked: number, removed: number) =>
       `${what} im Dienstplan angepasst: ${booked === 1 ? '1 Tag' : `${booked} Tage`} eingetragen, ${removed} entfernt.`,
     rebookSkipped: (count: number, button: string) =>

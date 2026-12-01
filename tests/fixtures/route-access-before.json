@@ -243,6 +243,7 @@
   "employees/[id]/long-absences/index.get.ts": ["provider","admin"],
   "employees/[id]/long-absences/index.post.ts": ["provider","admin"],
   "employees/[id]/long-absences/remove-closure-leave.post.ts": ["provider","admin"],
+  "employees/[id]/long-absences/remove-training.post.ts": ["provider","admin"],
   "employees/[id]/maternity.get.ts": ["provider","admin"],
   "employees/[id]/maternity.post.ts": ["provider","admin"],
   "employees/[id]/move.post.ts": ["provider","admin"],

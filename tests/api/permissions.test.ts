@@ -350,7 +350,9 @@ describe('API route permissions', () => {
   })
 
   it('opens the mandatory appointments to managers only, apart from the read-only own view', () => {
-    const touching = routes.filter(route => /requirement|training/i.test(route) || source(route).includes('services/requirements\''))
+    // A long absence's „Fortbildung … entfernen“ (long-absences/remove-training) is health data: pinned with the long absences.
+    const touching = routes.filter(route => (/requirement|training/i.test(route) && !route.includes('long-absences/'))
+      || source(route).includes('services/requirements\''))
     expect(touching).toHaveLength(13)
     for (const route of touching) {
       const code = source(route)
@@ -417,8 +419,8 @@ describe('API route permissions', () => {
     const touching = routes.filter(route => /long-absence/.test(route) || source(route).includes('services/longAbsence\''))
     expect(touching).toEqual([
       'employees/[id]/long-absences/index.get.ts', 'employees/[id]/long-absences/index.post.ts',
-      'employees/[id]/long-absences/remove-closure-leave.post.ts', 'long-absences/[id].delete.ts',
-      'long-absences/[id].put.ts', 'long-absences/[id]/remove-duties.post.ts',
+      'employees/[id]/long-absences/remove-closure-leave.post.ts', 'employees/[id]/long-absences/remove-training.post.ts',
+      'long-absences/[id].delete.ts', 'long-absences/[id].put.ts', 'long-absences/[id]/remove-duties.post.ts',
     ])
     for (const route of touching) {
       const code = source(route)

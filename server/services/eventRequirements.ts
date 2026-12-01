@@ -136,17 +136,21 @@ function attendanceRoster(db: Db, facilityId: number, event: RequirementEvent & 
   const recordDate = eventLastDay(event)
   const hand = handEnteredOn(db, listed.map(employee => employee.id), event.requirementTypeId, recordDate)
   // Meant for it but away on every day of it – a long absence of any kind (Langzeitkrank, Kur/Reha, Sonstiges, a booked
-  // Mutterschutz, a full Elternzeit; absenceSpansOf): not offered, named as „abwesend“ (no reason). Unless something
-  // already names them for it: an earlier confirmation, an entry by hand or the appointment's Fortbildung in the plan.
+  // Mutterschutz, a full Elternzeit; absenceSpansOf): not offered, named as „abwesend“ (no reason). Only an explicit
+  // record of their attendance keeps them on the list: an earlier confirmation or the entry of the kind made by hand on
+  // the day. The appointment's Fortbildung in the plan does not – it was made before the absence was known (none is
+  // made on a day of it) and is named at the absence („bitte entfernen“).
   const spans = absenceSpansOf(db, listed)
   const days = dateRange(event.date, recordDate)
-  const away = (employee: EmployeeRecord) => !linkedIds.has(employee.id) && !training.people.has(employee.id) && !hand.has(employee.id)
-    && days.every(date => (spans.get(employee.id) ?? []).some(span => spanCovers(span, date)))
+  const awayThroughout = new Set(listed.filter(employee => days.every(date => (spans.get(employee.id) ?? []).some(span => spanCovers(span, date))))
+    .map(employee => employee.id))
+  const recorded = (employee: EmployeeRecord) => linkedIds.has(employee.id) || hand.has(employee.id)
+  const away = (employee: EmployeeRecord) => awayThroughout.has(employee.id) && !recorded(employee)
   const absent = listed.filter(away)
   const people = listed.filter(employee => !away(employee))
   return {
     people, absent, linked, linkedIds, hand, recordDate, skipped: meant.length - listed.length, trainingDates: training.dates,
-    trainingRemoved: training.removed,
+    trainingRemoved: training.removed, awayThroughout,
   }
 }
 
@@ -154,7 +158,7 @@ function attendanceRoster(db: Db, facilityId: number, event: RequirementEvent & 
 export function getEventAttendance(db: Db, facilityId: number, eventId: number, today: IsoDate): EventAttendanceDto {
   const event = requirementEvent(db, facilityId, eventId)
   const type = db.select({ name: requirementTypes.name }).from(requirementTypes).where(eq(requirementTypes.id, event.requirementTypeId)).get()!
-  const { people, absent, linkedIds, hand, recordDate, skipped, trainingDates, trainingRemoved } = attendanceRoster(db, facilityId, event, today)
+  const { people, absent, linkedIds, hand, recordDate, skipped, trainingDates, trainingRemoved, awayThroughout } = attendanceRoster(db, facilityId, event, today)
   const groupNames = new Map(listGroups(db, facilityId).map(group => [group.id, group.name]))
   const groupOf = (employee: EmployeeRecord) => (employee.groupId === null ? null : groupNames.get(employee.groupId) ?? null)
   const confirmed = event.attendanceConfirmedAt !== null
@@ -168,9 +172,12 @@ export function getEventAttendance(db: Db, facilityId: number, eventId: number, 
       employeeId: employee.id, name: employee.name,
       groupName: groupOf(employee),
       // Still with a Fortbildung from it in the plan: not marked as absent so far (that would have removed it). Its
-      // Fortbildung removed in the plan by hand: the Leitung took the person out – unticked (said beside the name).
-      attended: hand.has(employee.id)
-        || (confirmed ? linkedIds.has(employee.id) || trainingDates.has(employee.id) : !trainingRemoved.has(employee.id)),
+      // Fortbildung removed in the plan by hand: the Leitung took the person out – unticked (said beside the name). Away
+      // on every day of it: ticked only by an explicit record (an earlier confirmation, an entry by hand), never by
+      // the Fortbildung alone.
+      attended: hand.has(employee.id) || (awayThroughout.has(employee.id)
+        ? linkedIds.has(employee.id)
+        : confirmed ? linkedIds.has(employee.id) || trainingDates.has(employee.id) : !trainingRemoved.has(employee.id)),
       handEntered: hand.has(employee.id),
       trainingDates: trainingDates.get(employee.id) ?? [],
       trainingRemoved: trainingRemoved.has(employee.id),

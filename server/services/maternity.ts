@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, like } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, like, lte } from 'drizzle-orm'
 import { addDays, dateRange, daysBetween, daysInMonth, toIsoDate } from '../../shared/domain/dates'
 import {
   banDates, EMPLOYMENT_BAN_CODE, isUnder18On, MATERNITY_CODE, MISCARRIAGE_MAX_WEEK, MATERNITY_NOTE_MAX, maternityDayWarnings, maternityDoubleWeekWarnings,
@@ -117,14 +117,33 @@ function planOutdated(row: CaseRow): boolean {
   return KINDS.some(kind => isBooked(row, kind) && !sameFacts(sync[kind]!, now))
 }
 
-function toDto(row: CaseRow): MaternityCaseDto {
+/**
+ * The Urlaub entries closures of the facility booked for the employee on these days (her own plan, not a help-out's):
+ * no leave is taken in the protection periods or during a ban (§ 24 MuSchG), so „… eintragen“ offers to replace them.
+ */
+function closureLeaveOn(db: Db, employeeId: number, facilityId: number, dates: readonly IsoDate[]): { id: number; date: IsoDate }[] {
+  if (dates.length === 0) return []
+  const own = loadClosures(db, facilityId).map(closure => closure.id)
+  if (own.length === 0) return []
+  const wanted = new Set(dates)
+  const sorted = [...wanted].sort()
+  return db.select({ id: entries.id, date: entries.date, closureId: entries.closureId })
+    .from(entries).innerJoin(absenceCodes, eq(entries.absenceCodeId, absenceCodes.id))
+    .where(and(
+      eq(entries.employeeId, employeeId), eq(absenceCodes.key, 'vacation'), isNull(entries.helpFacilityId), inArray(entries.closureId, own),
+      gte(entries.date, sorted[0]!), lte(entries.date, sorted.at(-1)!),
+    )).all()
+    .filter(row => wanted.has(row.date)).map(row => ({ id: row.id, date: row.date }))
+}
+
+function toDto(row: CaseRow, closureLeave: MaternityCaseDto['closureLeave']): MaternityCaseDto {
   return {
     id: row.id, notifiedOn: row.notifiedOn, expectedBirth: row.expectedBirth, actualBirth: row.actualBirth,
     extendedAfter: row.extendedAfter, breastfeedingUntil: row.breastfeedingUntil, authorityNotifiedOn: row.authorityNotifiedOn,
     riskAssessmentOn: row.riskAssessmentOn, employmentBan: row.employmentBan, banFrom: row.banFrom, banTo: row.banTo,
     banNote: row.banNote, banCheckedOn: row.banCheckedOn, protectionBooked: row.protectionBooked, banBooked: row.banBooked,
     planOutdated: planOutdated(row), endedOn: row.endedOn, miscarriageOn: row.miscarriageOn, miscarriageWeek: row.miscarriageWeek,
-    miscarriageWaived: row.miscarriageWaived, createdOn: row.createdAt.slice(0, 10), createdBy: row.createdBy,
+    miscarriageWaived: row.miscarriageWaived, createdOn: row.createdAt.slice(0, 10), createdBy: row.createdBy, closureLeave,
   }
 }
 
@@ -140,7 +159,12 @@ export function getEmployeeMaternity(
   db: Db, viewer: { permissions: ReadonlySet<PermissionKey> }, scope: MaternityScope, employeeId: number,
 ): EmployeeMaternityDto {
   assertEmployeeInScope(db, scope, employeeId)
-  return { cases: casesOf(db, [employeeId]).map(toDto), canBook: can(viewer.permissions, 'plan.edit') }
+  const daysOf = (row: CaseRow, kind: MaternityBookingKind) =>
+    new Set(closureLeaveOn(db, employeeId, scope.facilityId, datesOf(syncFactsOf(row), kind)).map(entry => entry.date)).size
+  return {
+    cases: casesOf(db, [employeeId]).map(row => toDto(row, { protection: daysOf(row, 'protection'), ban: daysOf(row, 'ban') })),
+    canBook: can(viewer.permissions, 'plan.edit'),
+  }
 }
 
 /**
@@ -268,7 +292,9 @@ export function writeCodeDays(db: Db, actor: SessionUser, facilityId: number, em
 
 const CODE_OF: Record<MaternityBookingKind, CodeKey> = { protection: MATERNITY_CODE, ban: EMPLOYMENT_BAN_CODE }
 const REPLACES: Record<MaternityBookingKind, CodeKey[]> = { protection: [EMPLOYMENT_BAN_CODE], ban: [] }
-const NOTHING: MaternityBookingDto = { booked: 0, removed: 0, keptAbsences: 0, skippedOccupied: 0, protectedDuties: 0, returnedLeave: 0, keptLeave: 0 }
+const NOTHING: MaternityBookingDto = {
+  booked: 0, removed: 0, keptAbsences: 0, skippedOccupied: 0, protectedDuties: 0, returnedLeave: 0, keptLeave: 0, removedClosureLeave: 0,
+}
 
 function requirePlanEdit(actor: SessionUser): void {
   if (!can(actor.permissions, 'plan.edit')) throw new ServiceError(403, 'forbidden')
@@ -287,12 +313,16 @@ function storeSync(db: Db, id: number, sync: PlanSync, now: Date): void {
  * periods); `afterBirthOnly` only the days of the period after the birth (or the miscarriage), e.g. to replace duties
  * left there. Days with another full-day absence are kept; duties and leave (given back, § 24 MuSchG) need `overwrite`
  * (409 cells_occupied with the number of days, whether other entries, and the leave days; nothing written). Days the
- * plan still holds from earlier dates of the case (saved without plan.edit) lose the code. Needs plan.edit (403
- * forbidden); 400 maternity_ban_period for a ban without a full ban period. Marks the case as booked with its facts.
+ * plan still holds from earlier dates of the case (saved without plan.edit) lose the code. `removeClosureLeave`
+ * („Schließtage als Urlaub in der Schutzfrist entfernen“, ticked in the dialog by default): the Urlaub closures booked on
+ * the days (closureLeaveOn; a closure booked before the case was known – no closure books leave during a booked
+ * Mutterschutz) leaves the plan, each logged, and its working days get the code, as „entfernen“ at the long absence
+ * does. Needs plan.edit (403 forbidden); 400 maternity_ban_period for a ban without a full ban period. Marks the case as
+ * booked with its facts.
  */
 export function bookMaternity(
   db: Db, actor: SessionUser, scope: MaternityScope, id: number, kind: MaternityBookingKind, overwrite: boolean,
-  options: { afterBirthOnly?: boolean; now?: Date } = {},
+  options: { afterBirthOnly?: boolean; removeClosureLeave?: boolean; now?: Date } = {},
 ): MaternityBookingDto {
   requirePlanEdit(actor)
   const now = options.now ?? new Date()
@@ -311,11 +341,19 @@ export function bookMaternity(
       days: booking.occupied.length, entries: booking.occupiedByOtherEntries, leaveDays: booking.leave.length,
     })
   }
+  const closureLeave = options.removeClosureLeave ? closureLeaveOn(db, row.employeeId, scope.facilityId, dates) : []
   return db.transaction((tx) => {
     const removed = removeCodeDays(tx, actor, scope.facilityId, row.employeeId, stale, CODE_OF[kind], now)
     writeCodeDays(tx, actor, scope.facilityId, row.employeeId, booking.days, CODE_OF[kind], now)
+    for (const entry of closureLeave) deleteEntry(tx, actor, scope.facilityId, entry.id, now)
+    const emptied = [...new Set(closureLeave.map(entry => entry.date))]
+      .filter(date => isWorkday(employee.info, date) && loadEntries(tx, { employeeId: row.employeeId, from: date, to: date }).length === 0)
+    writeCodeDays(tx, actor, scope.facilityId, row.employeeId, emptied, CODE_OF[kind], now)
     storeSync(tx, id, { ...sync, [kind]: facts }, now)
-    return { ...NOTHING, booked: booking.days.length, removed, keptAbsences: booking.keptAbsences, returnedLeave: booking.leave.length }
+    return {
+      ...NOTHING, booked: booking.days.length, removed, keptAbsences: booking.keptAbsences, returnedLeave: booking.leave.length,
+      removedClosureLeave: new Set(closureLeave.map(entry => entry.date)).size,
+    }
   })
 }
 
