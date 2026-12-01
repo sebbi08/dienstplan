@@ -16,9 +16,24 @@
 }
 
 @media print {
+  /* Every printout carries the app's own page number „Seite x von y“ bottom right (also the server's PDFs) and an empty
+     box at the top. With author margin boxes at the top and at the bottom, Chrome and Edge (from version 131) print
+     none of their own header and footer (date, title, web address) and stop offering „Kopf- und Fußzeilen“; tried in
+     the print preview of Chrome and Edge 158. Pages keep their own size and margins (useHead `@page` rules); these
+     boxes still apply there. Older browsers ignore the boxes and print as before. A print with `@page { margin: 0 }`
+     (filling a PDF form, app/components/pdf/FillDialog.vue) has no room for them and shows neither. */
   @page {
     size: A4 landscape;
     margin: 8mm;
+    @top-center {
+      content: "";
+    }
+    @bottom-right {
+      content: "Seite " counter(page) " von " counter(pages);
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 8pt;
+      color: #4b5563;
+    }
   }
   html {
     print-color-adjust: exact;

@@ -74,6 +74,11 @@ Danach ist der Dienstplan im lokalen Netz unter `http://<Server-Adresse>:3000` e
 Lege außerdem gleich nach der Einrichtung unter *Benutzer* einen zweiten Admin-Zugang an
 (z. B. für eine Stellvertretung). So kommst du auch dann wieder hinein, wenn ein Passwort verloren geht.
 
+Ausdrucke: Jeder Ausdruck der App hat unten rechts klein **„Seite x von y“** (auch im PDF). Datum, Seitentitel und
+Web-Adresse des Browsers stehen nicht mehr darauf; das Häkchen „Kopf- und Fußzeilen“ muss niemand mehr wegnehmen
+(Chrome und Edge bieten es dort gar nicht mehr an). Das gilt für Chrome und Edge ab Version 131; ein älterer Browser
+druckt wie früher seine eigene Kopf- und Fußzeile – dann den Browser aktualisieren.
+
 ## 4. Update auf eine neue Version
 
 ```bash
