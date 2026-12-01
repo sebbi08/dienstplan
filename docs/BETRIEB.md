@@ -264,6 +264,14 @@ freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
   Unter „Kinder“ tippt die Person ihren Namen an und gibt ihre PIN ein; danach ist das Tablet für sie **aufgeschlossen**. Oben steht
   „Aufgeschlossen: ‹Name›“ mit dem Knopf **Sperren**. Wer die Einstellung **„Nur Kinderzahlen“** hat, sieht danach nur
   die Seite „Kinder heute“ mit Zahlen ohne Namen (Abschnitt 11, „Nur Kinderzahlen“).
+- **Zurück und Start:** Das Tablet läuft als App vom Startbildschirm, ohne Zurück-Taste des Browsers. Deshalb steht
+  oben links auf jeder Seite außer der Startseite der große Knopf **„← Zurück“** und daneben **Start** (mit Haus).
+  „Zurück“ geht zur vorigen Seite in der App, z. B. von der Kinderakte zurück zur Liste der Kinder; gibt es keine (z. B.
+  nach dem Öffnen der App oder einem Link von außen), geht er zur Startseite. **Start** geht immer zur Startseite.
+  Beide sperren nicht von sich aus: Zwischen den Kinderseiten bleibt das Tablet aufgeschlossen, bis jemand
+  **Sperren** antippt oder die Sperrzeit abläuft. Wer die Kinderseiten verlässt – auch mit „Zurück“ oder „Start“ zur
+  Startseite –, sperrt das Tablet wie bisher. Ist etwas noch nicht gespeichert, fragt die App vorher nach, wie bei
+  jedem anderen Seitenwechsel. Im Büro und auf dem Handy gibt es die beiden Knöpfe nicht.
 - Für den Zugang braucht jeder Mitarbeiter eine **PIN**. Die vergibt die Leitung wie fürs Stempeln (unter
   *Mitarbeitende*). Auch wer kein eigenes Benutzerkonto hat, kann mit der PIN aufschließen (nur lesen). Die PIN hat
   6 Ziffern; nach falschen Eingaben wird sie gesperrt – beim Stempeln und beim Aufschließen gleich (siehe Abschnitt 15,
@@ -311,7 +319,8 @@ freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
   ein Konto, unter dem die Änderung steht. Ebenso wenig ein Konto, das erst ein neues Passwort vergeben muss (wie bei
   der Anmeldung), oder ein Konto, das zu einer anderen Einrichtung gehört.
 - Das Bearbeiten gehört zum Aufschließen: Es **endet sofort**, wenn jemand „Sperren“ antippt, die Sperrzeit ohne
-  Bedienung abläuft, eine andere Person aufschließt, man den Dienstplan verlässt (Startseite), dem Konto das Recht
+  Bedienung abläuft, eine andere Person aufschließt, man den Dienstplan verlässt (Startseite; auch mit „Start“ oder mit
+  „← Zurück“, wenn die vorige Seite kein Monat des Dienstplans ist), dem Konto das Recht
   genommen wird oder die Person eine **neue PIN** bekommt – dann sperrt sich das Tablet und zeigt wieder die
   Startseite. Der Server prüft das bei **jeder** Änderung neu (Aufschließen noch gültig, Person noch auf der
   Tablet-Liste, Recht noch da, richtige Einrichtung).
@@ -3673,7 +3682,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - **Auf dem Handy** ist die Kopfzeile nur eine Zeile: Name der App, Einrichtung und der Knopf **Menü** (mit der Zahl
   ungelesener Änderungen bzw. offener Anträge). Er öffnet eine Leiste mit allen Einträgen, gruppiert wie oben, dazu
   Benutzername, **Passwort ändern** und **Abmelden**. Ein Tipp auf einen Eintrag öffnet die Seite und schließt die Leiste.
-- **Am Tablet** ist die Startseite der einzige Weg zu allem; oben steht nur **Start**. Die Kacheln, nach Häufigkeit:
+- **Am Tablet** ist die Startseite der einzige Weg zu allem; auf jeder anderen Seite stehen oben links **„← Zurück“**
+  (vorige Seite, sonst Startseite) und **Start** (siehe Abschnitt 8, „Kinder am Tablet“). Die Kacheln, nach Häufigkeit:
   **Stempeln** und **Kinder** (groß), dann **Dokumente** (Vorlagen und Wissen), **Zu unterschreiben**, **Notizen**,
   **Dienstplan**, **Teamsitzungen**, **Kontakte** (nur wenn es Kontakte für Mitarbeitende gibt) und **Dienstplan drucken**.
   Alles passt auf ein 10-Zoll-Tablet ohne Blättern.

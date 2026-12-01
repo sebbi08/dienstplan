@@ -239,6 +239,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mx-auto flex max-w-[1800px] flex-wrap items-center gap-3 px-4 py-2">
+    <!-- „← Zurück“ and „Start“ (they never lock themselves; the start page ends the unlock as always). -->
+    <TerminalTabletNav />
     <span class="flex items-center gap-2 font-medium">
       <UIcon name="i-lucide-lock-open" class="size-5 text-amber-600" />
       {{ status ? de.terminal.unlockedAs(status.name) : '' }}

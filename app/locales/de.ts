@@ -487,6 +487,8 @@ export const de = {
     // The start page's tile for „Dokumente“ (the tabs „Vorlagen“ and „Wissen“ there).
     documentsTitle: 'Dokumente', documentsHint: 'Vorlagen und Wissen',
     toStart: 'Startseite',
+    // „← Zurück“ and „Start“ at the top left of every tablet page but the start page (no browser back button there).
+    tabletNav: 'Zurück und Startseite', backLabel: 'Zurück zur vorigen Seite',
     backToStart: 'Zurück zum Start', printPlan: 'Dienstplan drucken', printPlanThisMonth: 'Dieser Monat', printPlanNextMonth: 'Nächster Monat',
     chooseChildren: 'Bitte deinen Namen antippen und deine PIN eingeben, um die Kinder aufzuschließen.',
     unlock: 'Aufschließen', unlockedAs: (name: string) => `Aufgeschlossen: ${name}`, lock: 'Sperren',

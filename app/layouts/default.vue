@@ -6,6 +6,7 @@ import { errorMessage } from '~/utils/errors'
 import { pathAfterFacilitySwitch } from '~/utils/facilitySwitch'
 import { isEntryActive, isGroupActive, navMenu, navLabelWithCount, type NavEntry, type NavMenu } from '~/utils/navMenu'
 import { isChildPagePath, isPlanEditorView, isPlanPagePath } from '~/utils/routeAccess'
+import { TABLET_START_PATH } from '~/utils/tabletBack'
 import type { DropdownMenuItem } from '@nuxt/ui'
 
 const { user, loggedIn, clear } = useUserSession()
@@ -123,6 +124,9 @@ watch([() => isPlanEditorView(route.path, route.query), editingPlan], ([editorVi
 }, { immediate: true })
 const tabletChildren = computed(() => user.value?.role === 'terminal'
   && (isChildPagePath(route.path) || (planEditorOpen.value && isPlanPagePath(route.path))))
+// „← Zurück“ and „Start“ at the top left of every tablet page but the start page (a home-screen app has no back button);
+// they take the place of the header's small „Start“. The lock bar shows them too.
+const tabletNav = computed(() => isTerminal.value && route.path !== TABLET_START_PATH)
 
 const pageFacility = usePageFacility()
 async function logout() {
@@ -146,6 +150,7 @@ async function logout() {
         v-else class="mx-auto flex max-w-[1800px] items-center px-4 py-2"
         :class="isTerminal ? 'flex-wrap gap-3' : 'gap-x-3 gap-y-2 md:flex-wrap md:max-xl:gap-x-2'"
       >
+        <TerminalTabletNav v-if="tabletNav" />
         <NuxtLink to="/" class="font-semibold" :class="isTerminal ? '' : 'shrink-0'">{{ de.appName }}</NuxtLink>
         <USelect
           v-if="canSwitchFacility && facilityItems.length" :model-value="facilities?.activeId ?? undefined" :items="facilityItems"
@@ -157,7 +162,7 @@ async function logout() {
           :class="isTerminal ? '' : 'min-w-0 truncate'" :title="isTerminal ? de.facilities.active : `${de.facilities.active}: ${activeName}`"
         >{{ activeName }}</span>
         <!-- Wide screens (and always at the tablet): the entries in the header line. -->
-        <nav :aria-label="de.nav.mainMenu" class="flex-wrap" :class="isTerminal ? 'flex gap-1' : 'hidden items-center gap-0.5 md:flex'">
+        <nav v-if="!tabletNav" :aria-label="de.nav.mainMenu" class="flex-wrap" :class="isTerminal ? 'flex gap-1' : 'hidden items-center gap-0.5 md:flex'">
           <NuxtLink
             v-for="link in menu.main" :key="link.to" :to="link.to"
             class="rounded py-1 text-sm hover:bg-gray-100"
