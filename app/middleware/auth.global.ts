@@ -23,7 +23,8 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     // stay alive behind the tablet's back; so does leaving the plan editor for anything but another month of it (also
     // for the start page). Back to the start page the unlock stays, with „Sperren (‹Name›)“ there (navigationLocks).
     const locks = navigationLocks({ from, to, unlocked: unlock.value?.unlocked === true, editingPlan: editingPlan.value })
-    if (import.meta.client && locks) lockOnLeave()
+    // Awaited: the next page must not load with the unlock still valid on the server (lockOnLeave).
+    if (import.meta.client && locks) await lockOnLeave()
     return tabletMayOpen(to.path) ? undefined : navigateTo('/terminal')
   }
   const { can } = useCan()

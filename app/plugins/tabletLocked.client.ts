@@ -29,4 +29,10 @@ export default defineNuxtPlugin((nuxtApp) => {
     }
     return response
   }
+
+  // A lock the server had not confirmed before a reload or a restart of the app (its cookie, see useChildRights) is sent
+  // again right away, whatever page the tablet opens with.
+  nuxtApp.hook('app:mounted', () => {
+    if (user.value?.role === 'terminal') nuxtApp.runWithContext(() => resumePendingLock())
+  })
 })

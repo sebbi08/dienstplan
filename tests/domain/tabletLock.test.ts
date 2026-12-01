@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
-import { lockNeedsRetry, navigationLocks, unlockBarShown } from '../../app/utils/tabletLock'
+import {
+  adoptUnlockStatus, countsAsUnlockUse, LOCK_QUEUED_COOKIE, lockNeedsRetry, lockQueuedCookie, lockQueuedIn, navigationLocks,
+  noLockPeriodsOn, startPageUnlockAction, unlockBarShown,
+} from '../../app/utils/tabletLock'
 import { isPlanEditorView } from '../../app/utils/routeAccess'
 import {
-  PLAN_EDIT_MAX_LOCK_MINUTES, PLAN_EDIT_MAX_MINUTES, planEditEndsAt, unlockLockMinutes,
+  berlinInstant, PLAN_EDIT_MAX_LOCK_MINUTES, PLAN_EDIT_MAX_MINUTES, planEditEndsAt, unlockDeadline, unlockLockMinutes,
 } from '../../shared/domain/tablet'
+import type { TabletUnlockStatusDto } from '../../shared/types/api'
 
 describe('the tablet\'s lock until the server confirms it', () => {
   it('sends it again without an answer, after a server error or „too many requests“, not after a refusal', () => {
@@ -81,11 +85,77 @@ describe('the unlock on the tablet\'s start page', () => {
     // „Sperren“ locks (on every page the bar shows on); on the start page the tablet then stays where it is.
     expect(bar).toMatch(/async function lockByHand\(\) \{[\s\S]*?end\(true\)/)
     expect(bar).toMatch(/if \(sendLock\) \{[\s\S]*?await lock\(\)/)
-    // The start page no longer locks by itself; it only ends an editing of the plan left on the server.
-    const start = appSource('pages/terminal.vue')
-    expect(start).toContain('if (unlock.value?.unlocked && unlock.value.planEdit?.active) void lock()')
-    expect(start).not.toContain('if (next !== \'children\') lock()')
+    // The start page no longer locks by itself when it is opened (see startPageUnlockAction below).
+    expect(appSource('pages/terminal.vue')).not.toContain('if (next !== \'children\') lock()')
     expect(appSource('middleware/auth.global.ts'))
       .toContain('navigationLocks({ from, to, unlocked: unlock.value?.unlocked === true, editingPlan: editingPlan.value })')
+  })
+})
+
+const anna: TabletUnlockStatusDto = {
+  unlocked: true, employeeId: 7, name: 'Anna', lockMinutes: 2, countsOnly: false, noLockPeriods: [], planEdit: null,
+  rights: { canEdit: true, isManager: true, canMoveFacility: false, showWaitlist: true, showFutureContracts: true },
+}
+
+describe('a lock the server has not confirmed yet', () => {
+  it('wins over the server\'s answer: the tablet counts as locked while it is queued', () => {
+    expect(adoptUnlockStatus(anna, true)).toEqual({ unlocked: false })
+    expect(adoptUnlockStatus(anna, false)).toBe(anna)
+    expect(adoptUnlockStatus({ unlocked: false }, false)).toEqual({ unlocked: false })
+    // So the start page shows neither the bar with „Sperren (Anna)“ nor „Weiter als Anna“.
+    const shown = adoptUnlockStatus(anna, true)
+    expect(unlockBarShown({ path: '/terminal', unlocked: shown.unlocked, planEditorOpen: false })).toBe(false)
+  })
+
+  it('is sent first when the start page opens with it queued (also after a reload), before the unlock is shown', () => {
+    expect(startPageUnlockAction({ lockQueued: true, answer: anna })).toBe('resendLock')
+    expect(startPageUnlockAction({ lockQueued: true, answer: null })).toBe('resendLock')
+    expect(startPageUnlockAction({ lockQueued: false, answer: anna })).toBe('keep')
+    expect(startPageUnlockAction({ lockQueued: false, answer: { unlocked: false } })).toBe('keep')
+  })
+
+  it('opens the start page without an answer (offline reload) as locked and locks once the server is reachable', () => {
+    expect(startPageUnlockAction({ lockQueued: false, answer: null })).toBe('lockWhenOnline')
+  })
+
+  it('ends an editing of the plan the server still reports when the start page opens', () => {
+    const planEdit = { active: true, canRelease: false, seesPersonal: false, seesSickness: false, endsAt: null }
+    expect(startPageUnlockAction({ lockQueued: false, answer: { ...anna, planEdit } as TabletUnlockStatusDto })).toBe('endEditing')
+    const offered = { ...anna, planEdit: { ...planEdit, active: false } } as TabletUnlockStatusDto
+    expect(startPageUnlockAction({ lockQueued: false, answer: offered })).toBe('keep')
+  })
+
+  it('is remembered in a cookie without personal data that survives a reload or a restart of the app', () => {
+    const set = lockQueuedCookie(true)
+    expect(set).toMatch(new RegExp(`^${LOCK_QUEUED_COOKIE}=1; Path=/; Max-Age=86400; SameSite=Strict$`))
+    expect(lockQueuedCookie(false)).toMatch(new RegExp(`^${LOCK_QUEUED_COOKIE}=; Path=/; Max-Age=0;`))
+    expect(lockQueuedIn(`other=x; ${LOCK_QUEUED_COOKIE}=1`)).toBe(true)
+    expect(lockQueuedIn(`${LOCK_QUEUED_COOKIE}=`)).toBe(false)
+    expect(lockQueuedIn(`${LOCK_QUEUED_COOKIE}=10`)).toBe(false)
+    expect(lockQueuedIn(undefined)).toBe(false)
+    expect(lockQueuedIn('')).toBe(false)
+  })
+})
+
+describe('use on the start page', () => {
+  const lockMs = 2 * 60_000
+  // A window „Keine automatische Sperre“ 07:00–09:00 Berlin time.
+  const day = '2026-12-01'
+  const windows = [{ from: berlinInstant(day, 7 * 60), until: berlinInstant(day, 9 * 60) }]
+  const lastChildPageUse = berlinInstant(day, 7 * 60 + 30)
+
+  it('does not count: taps, keys and scrolls there never keep the unlock alive, on the unlocked pages they do', () => {
+    expect(countsAsUnlockUse('/terminal')).toBe(false)
+    expect(countsAsUnlockUse('/children')).toBe(true)
+    expect(countsAsUnlockUse('/children/7')).toBe(true)
+    expect(countsAsUnlockUse('/children/today')).toBe(true)
+    expect(countsAsUnlockUse('/plan/2026/12')).toBe(true)
+  })
+
+  it('runs the normal lock time from the last use on the unlocked pages, even inside a window without the lock', () => {
+    // On a child page the window holds the unlock until its end (and the lock time after it).
+    expect(unlockDeadline(lastChildPageUse, lockMs, noLockPeriodsOn('/children/7', windows))).toBe(windows[0]!.until + lockMs)
+    // On the start page the window does not apply.
+    expect(unlockDeadline(lastChildPageUse, lockMs, noLockPeriodsOn('/terminal', windows))).toBe(lastChildPageUse + lockMs)
   })
 })

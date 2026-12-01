@@ -10,13 +10,14 @@ import { shiftMonth } from '~/utils/format'
 import { isServerUnreachable, REQUEST_TIMEOUT_MS, tabletClockTime } from '~/utils/offlineQueue'
 import { pinFailureText } from '~/utils/pin'
 import { CHILD_COUNTS_PATH } from '~/utils/routeAccess'
+import { startPageUnlockAction } from '~/utils/tabletLock'
 import { tabletStartTiles } from '~/utils/tabletStart'
 
 type Mode = 'start' | 'stamp' | 'children' | 'sign'
 /** A person of the list; clockedIn null = not known (the list kept for stamping without network has names only). */
 type Person = Omit<TerminalPersonDto, 'clockedIn'> & { clockedIn: boolean | null }
 
-const { onTablet, unlock, lock, refreshUnlock, lockPending, lockConfirmed } = useChildRights()
+const { onTablet, unlock, lock, refreshUnlock, lockPending, lockQueued, lockConfirmed } = useChildRights()
 // The tablet starts with the choice between stamping and the child records; anybody else only stamps here.
 const mode = ref<Mode>(onTablet.value ? 'start' : 'stamp')
 // Loaded in the browser (not with the page), so the page the tablet keeps for use without network carries no team data.
@@ -98,11 +99,11 @@ onMounted(() => {
   refresh()
   poll = setInterval(() => refresh(), 30_000)
   // Coming (back) to the start page keeps the unlock of the child records (its bar shows „Sperren (‹Name›)“ and runs the
-  // lock time); after a reload it is asked afresh. Only an editing of the plan left on the server ends here (editing ends
-  // when the plan pages are left), and one unlock for signing left from before a reload.
-  void refreshUnlock().then(() => {
-    if (unlock.value?.unlocked && unlock.value.planEdit?.active) void lock()
-  })
+  // lock time); after a reload it is asked afresh. A lock still queued (also from before a reload or a restart of the
+  // app) is sent first and wins; without an answer the tablet counts as locked and sends a lock once the server is
+  // reachable; an editing of the plan left on the server ends here (startPageUnlockAction). So does an unlock for
+  // signing left from before a reload.
+  void checkUnlockOnStartPage()
   lockSigning()
   if (onTablet.value) offlineStamps.registerShell()
 })
@@ -124,8 +125,28 @@ function setMode(next: Mode) {
   signer.value = null
 }
 
-/** „Weiter als ‹Name›“ under „Kinder“ while a person has unlocked the tablet: back to the children without the PIN. */
-const unlockedName = computed(() => (unlock.value?.unlocked ? unlock.value.name : null))
+async function checkUnlockOnStartPage() {
+  if (!onTablet.value) return
+  if (lockQueued.value) {
+    void lock()
+    return
+  }
+  const answer = await refreshUnlock()
+  const action = startPageUnlockAction({ lockQueued: lockQueued.value, answer })
+  if (action === 'resendLock' || action === 'endEditing') void lock()
+  else if (action === 'lockWhenOnline') void lock({ quiet: true })
+}
+
+/** Another person stamped or unlocked for signing: the server ended someone else's unlock, the screen follows. */
+function endOthersUnlock(employeeId: number) {
+  if (unlock.value?.unlocked && unlock.value.employeeId !== employeeId) unlock.value = { unlocked: false }
+}
+
+/**
+ * „Weiter als ‹Name›“ under „Kinder“ while a person has unlocked the tablet: back to the children without the PIN. Never
+ * while a lock is queued (it wins; `unlock` then stays locked anyway).
+ */
+const unlockedName = computed(() => (unlock.value?.unlocked && !lockQueued.value ? unlock.value.name : null))
 async function continueChildren() {
   const current = unlock.value
   if (!current?.unlocked) return
@@ -236,6 +257,8 @@ async function submit(action: StampAction) {
       method: 'POST', body: { employeeId: person.employeeId, pin: pinValue, action }, timeout: onTablet.value ? REQUEST_TIMEOUT_MS : undefined,
     })
     if (onTablet.value) offlineStamps.noteReachable()
+    // The server ended an unlock of someone else (endUnlockOfOthers): the screen follows at once.
+    endOthersUnlock(person.employeeId)
     if (isStale()) return
     confirmed(de.time.stamped(action, formatTime(action === 'in' ? record.start : record.end ?? record.start)))
   }
@@ -270,6 +293,7 @@ async function openChildren() {
   try {
     if (forSigning) {
       await $fetch<unknown>('/api/terminal/sign-requests/unlock', { method: 'POST', body: { employeeId: person.employeeId, pin: pin.value } })
+      endOthersUnlock(person.employeeId)
       if (isStale()) return lockSigning()
       startSigning(person.name)
       return

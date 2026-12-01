@@ -6,12 +6,14 @@ import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
 import { isChildPagePath, isPlanPagePath } from '~/utils/routeAccess'
 import { TABLET_START_PATH } from '~/utils/tabletBack'
+import { countsAsUnlockUse, noLockPeriodsOn } from '~/utils/tabletLock'
 import { noAutoLockNote, toNoLockPeriods } from '~/utils/tabletWindows'
 
 /**
  * Shown at the tablet instead of the menu while a child page is open, and on the start page while a person has unlocked
  * it (there „Sperren (‹Name›)“; going back to the start page keeps the unlock): who unlocked it and "Sperren". Tapping, typing
- * and scrolling count as use; the tablet locks itself once the lock time has passed without use (and on waking up
+ * and scrolling count as use - not on the start page, where everybody stamps and signs and the windows without the
+ * automatic lock do not apply either; the tablet locks itself once the lock time has passed without use (and on waking up
  * after it), and tells the server about use at most every KEEP_ALIVE_MIN_SECONDS. After a page reload the lock time
  * starts afresh (the server keeps its own time and refuses with 403 tablet_locked when that has run out).
  * Every STATUS_POLL_SECONDS it asks the server whether the unlock still holds, so a lock from elsewhere (shorter lock
@@ -25,7 +27,7 @@ import { noAutoLockNote, toNoLockPeriods } from '~/utils/tabletWindows'
  * this unlock and shows this bar too (the windows do not apply then: the server sends none). Locking there goes back
  * to the start page as well.
  */
-const { unlock, lock, planEdit, startPlanEdit } = useChildRights()
+const { unlock, adopt, lock, planEdit, startPlanEdit } = useChildRights()
 const router = useRouter()
 const route = useRoute()
 const toast = useToast()
@@ -44,7 +46,7 @@ const locking = ref(false)
 
 const lockMs = () => (status.value?.lockMinutes ?? 0) * 60_000
 /** The facility's windows without the automatic lock (from the last status): the lock waits for their end. */
-const periods = computed(() => toNoLockPeriods(status.value?.noLockPeriods ?? []))
+const periods = computed(() => noLockPeriodsOn(route.path, toNoLockPeriods(status.value?.noLockPeriods ?? [])))
 /** While the plan is edited: the end of the editing session however much it is used (PLAN_EDIT_MAX_MINUTES). */
 const planEditEnd = () => {
   const endsAt = status.value?.planEdit?.endsAt
@@ -147,7 +149,7 @@ async function pollStatus() {
   try {
     const next = await $fetch<TabletUnlockStatusDto>('/api/terminal/children/status')
     if (ending) return
-    unlock.value = next
+    adopt(next)
     // A changed lock time applies at once; a lock from elsewhere needs no lock request from here.
     if (next.unlocked) check()
   }
@@ -178,7 +180,7 @@ async function keepAlive() {
     const next = await $fetch<TabletUnlockStatusDto>('/api/terminal/children/keep-alive', { method: 'POST' })
     // A changed lock time or changed rights apply at once.
     if (ending) return
-    unlock.value = next
+    adopt(next)
     check()
   }
   catch {
@@ -195,6 +197,8 @@ function onUse() {
     end(true)
     return
   }
+  // On the start page everybody stamps and signs: their taps do not keep this person's unlock alive (countsAsUnlockUse).
+  if (!countsAsUnlockUse(route.path)) return
   lastUse = now
   if (now - lastKeepAlive >= KEEP_ALIVE_MIN_SECONDS * 1000) {
     lastKeepAlive = now
@@ -213,6 +217,8 @@ function onVisibility() {
 watch(status, (current) => {
   if (!current) end(false)
 })
+// To or from the start page: the windows apply there no more (or again), so the deadline is looked at afresh.
+watch(onStartPage, () => check())
 
 onMounted(() => {
   if (!status.value) {

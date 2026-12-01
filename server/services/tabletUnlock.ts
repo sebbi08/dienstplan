@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { COUNTS_ONLY_OVERRIDES, countsOnlyApplies } from '../../shared/domain/countsOnly'
 import { effectiveRights, isRightsRole, type BundleScope } from '../../shared/domain/permissionBundles'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
@@ -235,6 +235,17 @@ export function unlockChildren(
 export function lockChildren(db: Db, terminalUserId: number, token: string | undefined): void {
   if (!token) return
   db.delete(terminalUnlocks).where(and(eq(terminalUnlocks.terminalUserId, terminalUserId), eq(terminalUnlocks.id, token))).run()
+}
+
+/**
+ * Another person completed a PIN action at this tablet (stamping, the unlock for signing): the tablet's unlock of the
+ * child records ends at once when it belongs to someone else, like when another person unlocks (unlockChildren). The
+ * start page keeps an unlock (it shows „Sperren (‹Name›)“), but whoever uses the tablet next must not inherit it. The
+ * person's own PIN action leaves it as it is.
+ */
+export function endUnlockOfOthers(db: Db, terminalUserId: number, employeeId: number): void {
+  db.delete(terminalUnlocks)
+    .where(and(eq(terminalUnlocks.terminalUserId, terminalUserId), ne(terminalUnlocks.employeeId, employeeId))).run()
 }
 
 /**

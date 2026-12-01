@@ -276,19 +276,23 @@ freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
   Beide sperren nicht: Auf den Kinderseiten und auf der Startseite bleibt das Tablet aufgeschlossen, bis jemand
   **Sperren** antippt oder die Sperrzeit abläuft (siehe nächster Punkt). Ist etwas noch nicht gespeichert, fragt die
   App vorher nach, wie bei jedem anderen Seitenwechsel. Im Büro und auf dem Handy gibt es die beiden Knöpfe nicht.
-- **Startseite, während jemand aufgeschlossen hat:** Oben steht der Knopf **„Sperren (‹Name›)“**. Die Sperrzeit läuft
-  dort weiter wie auf den Kinderseiten; Antippen, Tippen und Blättern zählen als Bedienung. Unter **Kinder** geht
-  **„Weiter als ‹Name›“** ohne PIN zurück zu den Kindern. Wer selbst aufschließen will, tippt seinen Namen an und gibt
-  seine PIN ein – das ersetzt das Aufschließen der anderen Person.
+- **Startseite, während jemand aufgeschlossen hat:** Oben steht der Knopf **„Sperren (‹Name›)“**, daneben
+  **Notfallkontakte Team** (nur die Kolleginnen und Kollegen, die zugestimmt haben, und nur solange aufgeschlossen ist).
+  Unter **Kinder** geht **„Weiter als ‹Name›“** ohne PIN zurück zu den Kindern.
+  - Die Startseite hält das Aufschließen **nicht** offen: Antippen, Tippen und Blättern dort zählen nicht als Bedienung
+    (dort stempeln und unterschreiben alle). Die Sperrzeit läuft ab der letzten Bedienung auf den Kinderseiten, und die
+    Zeitfenster „Keine automatische Sperre“ gelten auf der Startseite nicht.
+  - Stempelt oder unterschreibt **eine andere Person** mit ihrer PIN, endet das Aufschließen sofort (auf dem Server).
+    Ebenso, wenn eine andere Person selbst aufschließt (auch für „Kinder heute“).
 - Für den Zugang braucht jeder Mitarbeiter eine **PIN**. Die vergibt die Leitung wie fürs Stempeln (unter
   *Mitarbeitende*). Auch wer kein eigenes Benutzerkonto hat, kann mit der PIN aufschließen (nur lesen). Die PIN hat
   6 Ziffern; nach falschen Eingaben wird sie gesperrt – beim Stempeln und beim Aufschließen gleich (siehe Abschnitt 15,
   „Stempel-PIN“).
 - Das Tablet sperrt sich wieder, wenn die **Sperrzeit** ohne Bedienung abgelaufen ist, wenn jemand „Sperren“
   antippt, von den Kinderseiten oder der Startseite aus eine andere Seite öffnet (z. B. Dienstplan, Dokumente,
-  Notizen) oder eine andere Person aufschließt. Zurück zur Startseite (auch zum Stempeln dort) sperrt es nicht. Das
-  merkt das Tablet spätestens nach einer halben Minute auch von selbst, z. B. wenn die Sperrzeit verkürzt oder der
-  Person die PIN gelöscht oder eine neue PIN gegeben wurde.
+  Notizen), eine andere Person aufschließt oder mit ihrer PIN stempelt oder unterschreibt. Zurück zur Startseite sperrt
+  es nicht. Das merkt das Tablet spätestens nach einer halben Minute auch von selbst, z. B. wenn die Sperrzeit verkürzt
+  oder der Person die PIN gelöscht oder eine neue PIN gegeben wurde.
 - Unter *Einstellungen → Einrichtung → Tablet* stellen Leitung und Träger pro Einrichtung ein:
   - die **Sperrzeit ohne Bedienung** (1 bis 30 Minuten, voreingestellt 2 Minuten),
   - **Vormerkungen am Tablet zeigen** (voreingestellt aus),
@@ -338,10 +342,16 @@ freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
   (und auch nach dem Neuladen) nur den freigegebenen Plan – den Entwurf und die Bearbeitung gibt es nur über den Knopf
   „Dienstplan bearbeiten“. Die Kachel schickt die Sperre bei jedem Aufruf erneut, die Startseite immer dann, wenn der
   Server noch ein Bearbeiten meldet.
-  Was dann noch bleibt: Bestätigt der Server die Sperre nie, bevor das Tablet die Wiederholung verliert (z. B. beim
-  Neuladen), bleibt das Bearbeiten auf dem Server offen, bis die Sperrzeit abläuft. Wer in dieser Zeit die Adresse des
-  Bearbeitens von Hand aufruft, kann weiter bearbeiten (Ändern geht dann auch ohne diese Adresse), und jede Bedienung
-  verlängert die Sperrzeit – längstens aber bis 60 Minuten nach dem Start (siehe unten).
+  - Eine noch nicht bestätigte Sperre **gilt sofort**: Bis der Server sie bestätigt, zeigt jede Seite das Tablet als
+    gesperrt, die Startseite zeigt weder „Sperren (‹Name›)“ noch „Weiter als ‹Name›“, und die Kinderseiten öffnen sich
+    nicht. Das Tablet merkt sich die Sperre auch über ein Neuladen oder einen Neustart der App hinweg und schickt sie
+    dann als Erstes erneut.
+  - Lädt die Startseite ohne Netz neu, weiß das Tablet nicht, ob noch jemand aufgeschlossen hat. Es zeigt sich dann
+    gesperrt und schickt eine Sperre, sobald der Server wieder erreichbar ist (ohne „Sperren…“-Hinweis).
+  - Was dann noch bleibt: Werden die Daten der App im Browser gelöscht, bevor der Server die Sperre bestätigt hat,
+    bleibt das Aufschließen (und ein Bearbeiten des Dienstplans) auf dem Server offen, bis die Sperrzeit abläuft. Wer in
+    dieser Zeit die Adresse des Bearbeitens von Hand aufruft, kann weiter bearbeiten (Ändern geht dann auch ohne diese
+    Adresse), und jede Bedienung verlängert die Sperrzeit – längstens aber bis 60 Minuten nach dem Start (siehe unten).
 - Die Zeitfenster **„Keine automatische Sperre“** gelten beim Bearbeiten des Dienstplans **nicht**, und die Sperrzeit
   ist dabei **höchstens 5 Minuten** (auch wenn für das Tablet mehr eingestellt ist), damit ein liegen gelassenes Tablet
   nicht lange mit den Rechten der Leitung offen bleibt.
