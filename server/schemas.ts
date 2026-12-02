@@ -194,6 +194,7 @@ const closureRequirementSchema = z.object({
   breakStart: minutes.nullable(), breakEnd: minutes.nullable(), visibility: z.enum(['all', 'groups', 'employees']),
   groupIds: z.array(z.number().int().positive()).max(100), employeeIds: z.array(z.number().int().positive()).max(500),
   trainingFullCredit: z.boolean(),
+  restoreTraining: z.array(z.object({ employeeId: z.number().int().positive(), date: isoDate })).max(2000).optional(),
 })
 /** `requirement`: an object makes or changes the closure's Pflichttermin, null removes it, left out keeps it. */
 export const closureSchema = z.object({

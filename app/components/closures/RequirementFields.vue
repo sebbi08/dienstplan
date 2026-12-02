@@ -3,7 +3,9 @@ import { fullCreditBreakMinutes, fullCreditMinutes } from '#shared/domain/balanc
 import { EVENT_VISIBILITIES, type EventVisibility } from '#shared/domain/calendarEvents'
 import { isEventRequirementKind } from '#shared/domain/requirements'
 import { formatDuration, parseTime } from '#shared/domain/time'
-import type { CalendarEventAudienceDto, RequirementTypeDto } from '#shared/types/api'
+import { weekday } from '#shared/domain/dates'
+import type { CalendarEventAudienceDto, EventTrainingRemovedDayDto, RequirementTypeDto } from '#shared/types/api'
+import { formatDayShort } from '~/utils/format'
 import { de } from '~/locales/de'
 import type { ClosureRequirementForm } from '~/utils/closureRequirement'
 
@@ -14,7 +16,7 @@ import type { ClosureRequirementForm } from '~/utils/closureRequirement'
  * „Für wen gilt er?“ with the same lists (CalendarEventAudienceLists). Checked by closureRequirementInput and again on
  * the server with the Termin's rules. `eventId`: the linked Termin (its people who left show as „ausgeschieden“).
  */
-const props = defineProps<{ eventId?: number | null }>()
+const props = defineProps<{ eventId?: number | null; removed?: EventTrainingRemovedDayDto[] }>()
 const form = defineModel<ClosureRequirementForm>({ required: true })
 
 const kinds = ref<RequirementTypeDto[] | null>(null)
@@ -26,7 +28,13 @@ async function load() {
   }
   if (audience.value === null) {
     try {
-      audience.value = await $fetch<CalendarEventAudienceDto>('/api/calendar-events/audience', { query: props.eventId ? { eventId: props.eventId } : {} })
+      // The closures' own route: the closures, Pflichttermin and plan rights suffice (no calendar right needed).
+      audience.value = await $fetch<CalendarEventAudienceDto>('/api/closures/audience', { query: props.eventId ? { eventId: props.eventId } : {} })
+      // Only what can still be chosen, as the Termin dialog does: people who left show as „ausgeschieden“ and go on saving.
+      const groups = new Set(audience.value.groups.map(group => group.id))
+      const people = new Set(audience.value.employees.map(employee => employee.id))
+      form.value.groupIds = form.value.groupIds.filter(id => groups.has(id))
+      form.value.employeeIds = form.value.employeeIds.filter(id => people.has(id))
     }
     catch {
       audience.value = { groups: [], employees: [], former: [] }
@@ -35,6 +43,13 @@ async function load() {
 }
 watch(() => form.value.on, (on) => { if (on) void load() }, { immediate: true })
 
+/** Days whose Fortbildung was removed in the plan by hand, with „wieder eintragen“ (as in the Termin dialog). */
+const removedDays = computed(() => (props.removed ?? []).map(day => ({
+  key: `${day.employeeId}|${day.date}`, text: de.eventTraining.removedLine(day.name, formatDayShort(day.date, weekday(day.date))),
+})))
+function setRestore(key: string, on: boolean | 'indeterminate') {
+  form.value.restore = on === true ? [...form.value.restore, key] : form.value.restore.filter(item => item !== key)
+}
 const kindItems = computed(() => (kinds.value ?? []).filter(kind => isEventRequirementKind(kind.builtinKey)).map(kind => ({ label: kind.name, value: kind.id })))
 const requirementTypeId = computed({
   get: () => form.value.requirementTypeId ?? undefined,
@@ -85,6 +100,16 @@ const creditedText = computed(() => {
       <UFormField :label="de.eventRequirements.participants" class="col-span-2" required :help="de.eventRequirements.participantsHint">
         <URadioGroup v-model="visibility" :items="visibilityItems" />
       </UFormField>
+      <div v-if="removedDays.length" class="col-span-2 rounded-md bg-white/70 p-2 ring-1 ring-amber-200">
+        <p class="text-sm font-semibold text-amber-900">{{ de.eventTraining.removedTitle }}</p>
+        <p class="text-xs text-gray-600">{{ de.eventTraining.removedHint }}</p>
+        <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto">
+          <li v-for="day in removedDays" :key="day.key" class="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>{{ day.text }}</span>
+            <UCheckbox :label="de.eventTraining.restore" :model-value="form.restore.includes(day.key)" @update:model-value="setRestore(day.key, $event)" />
+          </li>
+        </ul>
+      </div>
       <CalendarEventAudienceLists v-model:group-ids="form.groupIds" v-model:employee-ids="form.employeeIds" :audience="audience" :visibility="form.visibility" />
     </div>
   </div>

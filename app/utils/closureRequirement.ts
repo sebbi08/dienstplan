@@ -21,6 +21,8 @@ export interface ClosureRequirementForm {
   groupIds: number[]
   employeeIds: number[]
   trainingFullCredit: boolean
+  /** Days removed by hand to give back („wieder eintragen“), each as employeeId|date. */
+  restore: string[]
 }
 
 const timeText = (minutes: number | null) => (minutes === null ? '' : formatTime(minutes))
@@ -30,14 +32,14 @@ export function closureRequirementForm(requirement: ClosureRequirementDto | null
   if (!requirement) {
     return {
       on: false, title: label, requirementTypeId: null, start: '', end: '', breakStart: '', breakEnd: '', visibility: null,
-      groupIds: [], employeeIds: [], trainingFullCredit: true,
+      groupIds: [], employeeIds: [], trainingFullCredit: true, restore: [],
     }
   }
   return {
     on: true, title: requirement.title, requirementTypeId: requirement.requirementTypeId, start: timeText(requirement.start),
     end: timeText(requirement.end), breakStart: timeText(requirement.breakStart), breakEnd: timeText(requirement.breakEnd),
     visibility: requirement.visibility, groupIds: [...requirement.groupIds], employeeIds: [...requirement.employeeIds],
-    trainingFullCredit: requirement.trainingFullCredit,
+    trainingFullCredit: requirement.trainingFullCredit, restore: [],
   }
 }
 
@@ -66,6 +68,12 @@ export function closureRequirementInput(form: ClosureRequirementForm): { input: 
       title: form.title.trim(), requirementTypeId: form.requirementTypeId, start, end, breakStart, breakEnd, visibility: form.visibility,
       groupIds: form.visibility === 'groups' ? form.groupIds : [], employeeIds: form.visibility === 'employees' ? form.employeeIds : [],
       trainingFullCredit: form.trainingFullCredit,
+      ...(form.restore.length
+        ? { restoreTraining: form.restore.map((key) => {
+            const [id, date] = key.split('|')
+            return { employeeId: Number(id), date: date ?? '' }
+          }) }
+        : {}),
     },
   }
 }

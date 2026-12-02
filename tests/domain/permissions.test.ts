@@ -365,7 +365,7 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
   const actors = ACTORS as string[]
 
   it('covers every file under server/api, and nothing else', () => {
-    expect(routes).toHaveLength(581)
+    expect(routes).toHaveLength(582)
     expect(Object.keys(fixture).sort()).toEqual(routes)
   })
 
@@ -414,6 +414,8 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
       expect(fixture[route], route).toEqual(fixture['plan/warning-acks.post.ts'])
     }
     expect(fixture['plan/warning-rules/index.get.ts']).toEqual(['provider', 'admin'])
+    // „Ist ein Pflichttermin“ of a Schließzeit: its people lists for whoever may set it (closures, Pflichttermine, plan).
+    expect(fixture['closures/audience.get.ts']).toEqual(['provider', 'admin'])
     // The one approved change of Teil 2: the Leitung reopens closed cash months.
     expect(fixture['cash/boxes/[id]/reopen.post.ts']).toEqual(['provider', 'admin'])
     // The tablet's unlock is only named where a child guard reads it; elsewhere 'terminal' stands for the tablet.

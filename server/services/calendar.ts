@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 import {
-  eventDayCount, eventLastDay, eventVisibleTo, MAX_EVENT_DAYS, mayChangeEvent, PUBLIC_AUDIENCE, seesAllEvents, type EventAudience,
+  closureLinkOf, eventDayCount, eventLastDay, eventVisibleTo, MAX_EVENT_DAYS, mayChangeEvent, PUBLIC_AUDIENCE, seesAllEvents, type EventAudience,
   type EventVisibility,
 } from '../../shared/domain/calendarEvents'
 import { groupLeaveRanges } from '../../shared/domain/leave'
@@ -311,7 +311,9 @@ export function loadCalendarEvents(db: Db, facilityId: number, from: IsoDate, to
       event: {
         ...row, groupIds: groupsOf.get(row.id) ?? [], employeeIds: employeesOf.get(row.id) ?? [],
         // The Pflichttermin of a Schließzeit: changed and deleted only there (closureRequirement.ts).
-        ...(closureId !== null && closureLabel !== null ? { closure: { id: closureId, label: closureLabel } } : {}),
+        ...(closureLabel !== null && closureLinkOf({ closureId, requirementTypeId, visibility: row.visibility }) !== null
+          ? { closure: { id: closureId!, label: closureLabel } }
+          : {}),
       },
       requirement: {
         requirementTypeId, requirementName, attendanceConfirmedAt, planTraining, trainingFullCredit, trainingBreakStart, trainingBreakEnd,
@@ -446,7 +448,9 @@ export interface CalendarEventOptions {
  * save („Teilnahme bestätigen“ is no save of the appointment and works as usual).
  */
 function assertNotLinked(db: Db, id: number, options: CalendarEventOptions): void {
-  const linked = db.select({ closureId: calendarEvents.closureId }).from(calendarEvents).where(eq(calendarEvents.id, id)).get()?.closureId ?? null
+  const row = db.select({ closureId: calendarEvents.closureId, requirementTypeId: calendarEvents.requirementTypeId, visibility: calendarEvents.visibility })
+    .from(calendarEvents).where(eq(calendarEvents.id, id)).get()
+  const linked = row ? closureLinkOf(row) : null
   if (linked !== null && linked !== options.closureId) throw new ServiceError(409, 'event_closure_linked')
 }
 
@@ -656,7 +660,9 @@ export function updateCalendarEvent(
     // The lists first: emptying one turns the appointment into „Nur Leitung und Träger“, the update then sets the choice.
     tx.delete(calendarEventGroups).where(eq(calendarEventGroups.eventId, id)).run()
     tx.delete(calendarEventEmployees).where(eq(calendarEventEmployees.eventId, id)).run()
-    tx.update(calendarEvents).set({ ...eventRow(event), ...confirmation }).where(eq(calendarEvents.id, id)).run()
+    // Saved in the calendar (only possible once the link no longer counts, assertNotLinked): no Schließzeit's any more.
+    tx.update(calendarEvents).set({ ...eventRow(event), ...confirmation, ...(options.closureId === undefined ? { closureId: null } : {}) })
+      .where(eq(calendarEvents.id, id)).run()
     writeAudience(tx, id, event)
     if (!touchesPlan) return null
     const written: IsoDate[] = []

@@ -2201,8 +2201,16 @@ export interface RevertResultDto {
   closureWorkdays: { employeeId: number; name: string; date: IsoDate }[]
 }
 
-export interface ClosureUpdateDto extends ClosureDto {
+export interface ClosureUpdateDto extends ClosureSaveDto {
   keptWorkDays: { employeeId: number; name: string; date: IsoDate }[]
+}
+
+/**
+ * A saved closure, with what its Pflichttermin („Ist ein Pflichttermin“) did to the plan – shown as after saving the
+ * Termin itself (left-out days, days off); null when it has none or nothing changed there.
+ */
+export interface ClosureSaveDto extends ClosureDto {
+  planEntries: EventTrainingResultDto | null
 }
 
 /** A closure in the closures list, with the leave days it uses for staff working Monday to Friday. */
@@ -2231,6 +2239,8 @@ export interface ClosureRequirementInput {
   employeeIds: number[]
   /** „Ganze Dauer als Arbeitszeit anrechnen“. */
   trainingFullCredit: boolean
+  /** Days removed by hand to give back („wieder eintragen“; a change only). */
+  restoreTraining?: { employeeId: number; date: IsoDate }[]
 }
 
 /** The linked Termin as the closures page shows it. */
@@ -2239,6 +2249,8 @@ export interface ClosureRequirementDto extends ClosureRequirementInput {
   typeName: string
   /** „Teilnahme bestätigen“ done (null = not yet). */
   confirmedAt: string | null
+  /** Days from today on whose Fortbildung was removed in the plan by hand („von Hand entfernt“, „wieder eintragen“). */
+  removed: EventTrainingRemovedDayDto[]
 }
 
 export interface SettingsDto {

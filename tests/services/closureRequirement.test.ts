@@ -1,11 +1,12 @@
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { calendarEvents, closures, employeeRequirements, entries } from '../../server/db/schema'
+import { calendarEventEmployees, calendarEvents, closures, employeeRequirements, entries } from '../../server/db/schema'
 import { deleteCalendarEvent, listCalendarEvents, updateCalendarEvent } from '../../server/services/calendar'
 import { createClosure, deleteClosure, listClosures, updateClosure } from '../../server/services/closures'
 import { confirmEventAttendance } from '../../server/services/eventRequirements'
 import { loadEntries } from '../../server/services/queries'
+import { createRequirementType, deleteRequirementType } from '../../server/services/requirements'
 import type { ClosureRequirementInput, SessionUser } from '../../shared/types/api'
 import { addEmployee, addUser, codeId, createTestDb, errorCode, requirementTypeId } from '../helpers/fixtures'
 
@@ -142,6 +143,72 @@ describe('Schließtag as Pflichttermin: changing and removing', () => {
       .toBe('closure_requirement_forbidden')
     expect(errorCode(() => deleteClosure(db, actor, 1, closure.id, NOW))).toBe('closure_requirement_forbidden')
     expect(events()).toHaveLength(1)
+  })
+})
+
+describe('Schließtag as Pflichttermin: a Termin the closure page no longer shows is an ordinary one', () => {
+  const opts = () => ({ mayRecord: true, mayPlan: true, actor: leitung, now: NOW })
+  const ordinary = (date: string) => ({
+    date, endDate: null, start: 540, end: 960, title: 'Kurs', visibility: 'all' as const, groupIds: [], employeeIds: [],
+  })
+
+  it('its kind deleted: unlinked – changed in the calendar, not moved or deleted with the closure', () => {
+    const own = createRequirementType(db, 1, { name: 'Teamfortbildung', intervalMonths: null })
+    const closure = createClosure(db, leitung, 1, teamtag({ requirement: requirement({ requirementTypeId: own.id }) }), NOW)
+    deleteRequirementType(db, 1, own.id)
+    const event = events()[0]!
+    expect(event).toMatchObject({ closureId: null, requirementTypeId: null })
+    expect(listClosures(db, 1)[0]!.requirement).toBeNull()
+    expect(listCalendarEvents(db, 1, 2026)[0]!.closure).toBeUndefined()
+    // A closure manager without the Pflichttermin right may move the closure again; the Termin stays where it is.
+    updateClosure(db, withoutRecord(), 1, closure.id, teamtag({ startDate: '2026-12-08', endDate: '2026-12-08', requirement: undefined }), NOW)
+    expect(events()[0]).toMatchObject({ date: '2026-12-07' })
+    updateCalendarEvent(db, 1, event.id, ordinary('2026-12-09'), opts())
+    deleteClosure(db, withoutRecord(), 1, closure.id, NOW)
+    expect(events()).toMatchObject([{ date: '2026-12-09', title: 'Kurs' }])
+  })
+
+  it('its participants all gone (lists emptied → „Nur Leitung und Träger“): no longer the closure\'s; ticking again makes a new one', () => {
+    const closure = createClosure(db, leitung, 1, teamtag({ requirement: requirement({ visibility: 'employees', employeeIds: [anna] }) }), NOW)
+    const event = events()[0]!
+    db.delete(calendarEventEmployees).where(eq(calendarEventEmployees.eventId, event.id)).run()
+    expect(events()[0]).toMatchObject({ visibility: 'leaders' })
+    expect(listClosures(db, 1)[0]!.requirement).toBeNull()
+    expect(listCalendarEvents(db, 1, 2026)[0]!.closure).toBeUndefined()
+    // The closure moves without its former Termin (no 400 from resending „Nur Leitung und Träger“); it is edited in the calendar.
+    updateClosure(db, withoutRecord(), 1, closure.id, teamtag({ startDate: '2026-12-08', endDate: '2026-12-08', requirement: undefined }), NOW)
+    expect(events()[0]).toMatchObject({ date: '2026-12-07' })
+    updateCalendarEvent(db, 1, event.id, ordinary('2026-12-07'), opts())
+    // Ticking „Ist ein Pflichttermin“ again makes a new linked Termin; the old one keeps no link.
+    updateClosure(db, leitung, 1, closure.id, teamtag({ startDate: '2026-12-08', endDate: '2026-12-08' }), NOW)
+    expect(events().map(row => [row.id === event.id, row.closureId])).toEqual([[true, null], [false, closure.id]])
+  })
+})
+
+describe('Schließtag as Pflichttermin: past days, „wieder eintragen“, the result', () => {
+  it('turning the closure into „Urlaub“ keeps the Fortbildung of days before today (as the Termin\'s delete rules)', () => {
+    const closure = createClosure(db, leitung, 1, teamtag(), NOW)
+    updateClosure(db, leitung, 1, closure.id, teamtag({ mode: 'vacation', requirement: undefined }), AFTER)
+    expect(events()).toEqual([])
+    expect(codesOf(anna, '2026-12-07')).toEqual(['vacation', 'training'])
+  })
+
+  it('a day removed by hand is listed and comes back with „wieder eintragen“', () => {
+    const closure = createClosure(db, leitung, 1, teamtag(), NOW)
+    const own = loadEntries(db, { employeeId: anna, from: '2026-12-07', to: '2026-12-07' }).find(entry => entry.codeKey === 'training')!
+    db.delete(entries).where(eq(entries.id, own.id)).run()
+    expect(listClosures(db, 1)[0]!.requirement!.removed).toMatchObject([{ employeeId: anna, date: '2026-12-07' }])
+    updateClosure(db, leitung, 1, closure.id, teamtag(), NOW)
+    expect(codesOf(anna, '2026-12-07')).toEqual(['closure_day'])
+    const result = updateClosure(db, leitung, 1, closure.id, teamtag({ requirement: requirement({ restoreTraining: [{ employeeId: anna, date: '2026-12-07' }] }) }), NOW)
+    expect(codesOf(anna, '2026-12-07')).toEqual(['closure_day', 'training'])
+    expect(result.planEntries).toMatchObject({ added: 1 })
+  })
+
+  it('answers what the Termin did to the plan, as the Termin dialog shows it', () => {
+    expect(createClosure(db, leitung, 1, teamtag(), NOW).planEntries).toMatchObject({ added: 2, skipped: [] })
+    expect(createClosure(db, leitung, 1, teamtag({ startDate: '2026-12-14', endDate: '2026-12-14', requirement: undefined }), NOW).planEntries)
+      .toBeNull()
   })
 })
 

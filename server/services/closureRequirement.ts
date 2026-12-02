@@ -1,10 +1,14 @@
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { closureLinkOf } from '../../shared/domain/calendarEvents'
 import { can } from '../../shared/domain/permissions'
-import type { ClosureDto, ClosureRequirementDto, ClosureRequirementInput, SessionUser } from '../../shared/types/api'
+import type {
+  ClosureDto, ClosureRequirementDto, ClosureRequirementInput, EventTrainingResultDto, SessionUser,
+} from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { calendarEventEmployees, calendarEventGroups, calendarEvents, closures, requirementTypes } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { createCalendarEvent, deleteCalendarEvent, updateCalendarEvent, type CalendarEventInput, type CalendarEventOptions } from './calendar'
+import { removedTrainingDays } from './eventTraining'
 
 /**
  * „Ist ein Pflichttermin“ of a Schließzeit in „Schließtag“ mode (user decision 2026-12-02): the closure form makes ONE
@@ -30,9 +34,20 @@ export function assertClosureRequirementRight(actor: Pick<SessionUser, 'permissi
   if (!mayChangeClosureRequirement(actor)) throw new ServiceError(403, 'closure_requirement_forbidden')
 }
 
-/** The id of the Termin linked to the closure (null = none). */
+/**
+ * The id of the Termin linked to the closure (null = none): only while it is still its Pflichttermin (closureLinkOf –
+ * one that lost its participants counts as an ordinary Termin, not shown, moved or deleted with the closure).
+ */
 export function linkedEventId(db: Db, closureId: number): number | null {
-  return db.select({ id: calendarEvents.id }).from(calendarEvents).where(eq(calendarEvents.closureId, closureId)).get()?.id ?? null
+  const row = db.select({
+    id: calendarEvents.id, closureId: calendarEvents.closureId, requirementTypeId: calendarEvents.requirementTypeId, visibility: calendarEvents.visibility,
+  }).from(calendarEvents).where(eq(calendarEvents.closureId, closureId)).get()
+  return row && closureLinkOf(row) !== null ? row.id : null
+}
+
+/** A link that no longer counts (closureLinkOf) is dropped before the closure gets a new Termin (one per closure). */
+function dropStaleLink(tx: Db, closureId: number): void {
+  tx.update(calendarEvents).set({ closureId: null }).where(eq(calendarEvents.closureId, closureId)).run()
 }
 
 /** The closure's save as the calendar takes it: the closure's days, the Termin's settings, the plan entries confirmed. */
@@ -43,6 +58,7 @@ function eventInput(closure: ClosureDto, requirement: ClosureRequirementInput): 
     groupIds: requirement.groupIds, employeeIds: requirement.employeeIds, requirementTypeId: requirement.requirementTypeId,
     planTraining: true, trainingFullCredit: requirement.trainingFullCredit,
     trainingBreakStart: requirement.breakStart, trainingBreakEnd: requirement.breakEnd,
+    ...(requirement.restoreTraining?.length ? { restoreTraining: requirement.restoreTraining } : {}),
     // The closure changes released months without asking (its bookings); its Termin goes along with it.
     confirmReleased: true,
   }
@@ -81,28 +97,29 @@ export function touchesRequirement(
  * - an object makes the Termin (linked to the closure) or changes it; null removes it;
  * - left out: a closure in „Urlaub“ mode now loses it (asked first in the form), new dates move it, otherwise it stays.
  * Removing uses the Termin's delete rules: its Fortbildung entries from today on go, confirmed participations stay with
- * the people (their link goes).
+ * the people (their link goes). Returns what the Termin did to the plan (the Termin dialog's after-save result), null
+ * when nothing.
  */
 export function syncClosureRequirement(
   tx: Db, actor: SessionUser, facilityId: number, closure: ClosureDto, requirement: ClosureRequirementInput | null | undefined, now: Date,
-): void {
+): EventTrainingResultDto | null {
   if (requirement && closure.mode !== 'closure_day') throw new ServiceError(400, 'closure_requirement_mode')
   const linked = linkedEventId(tx, closure.id)
   const options: CalendarEventOptions = { mayRecord: true, mayPlan: true, actor, now, closureId: closure.id }
   if (requirement) {
-    if (linked === null) createCalendarEvent(tx, facilityId, eventInput(closure, requirement), options)
-    else updateCalendarEvent(tx, facilityId, linked, eventInput(closure, requirement), options)
-    return
+    if (linked === null) {
+      dropStaleLink(tx, closure.id)
+      return createCalendarEvent(tx, facilityId, eventInput(closure, requirement), options).planEntries ?? null
+    }
+    return updateCalendarEvent(tx, facilityId, linked, eventInput(closure, requirement), options)
   }
-  if (linked === null) return
-  if (requirement === null || closure.mode !== 'closure_day') {
-    deleteCalendarEvent(tx, facilityId, linked, options)
-    return
-  }
+  if (linked === null) return null
+  if (requirement === null || closure.mode !== 'closure_day') return deleteCalendarEvent(tx, facilityId, linked, options)
   const row = tx.select({ date: calendarEvents.date, endDate: calendarEvents.endDate }).from(calendarEvents).where(eq(calendarEvents.id, linked)).get()!
   if (row.date !== closure.startDate || (row.endDate ?? row.date) !== closure.endDate) {
-    updateCalendarEvent(tx, facilityId, linked, movedInput(tx, linked, closure), options)
+    return updateCalendarEvent(tx, facilityId, linked, movedInput(tx, linked, closure), options)
   }
+  return null
 }
 
 /** Before the closure is deleted (in its transaction): its Termin goes with the Termin's delete rules. */
@@ -122,7 +139,7 @@ export function closureRequirements(db: Db, facilityId: number): Map<number, Clo
   const groupRows = db.select().from(calendarEventGroups).where(inArray(calendarEventGroups.eventId, ids)).orderBy(asc(calendarEventGroups.groupId)).all()
   const personRows = db.select().from(calendarEventEmployees).where(inArray(calendarEventEmployees.eventId, ids))
     .orderBy(asc(calendarEventEmployees.employeeId)).all()
-  return new Map(rows.filter(({ event }) => event.visibility !== 'leaders' && event.start !== null && event.end !== null).map(({ event, typeName }) => [
+  return new Map(rows.filter(({ event }) => closureLinkOf(event) !== null && event.start !== null && event.end !== null).map(({ event, typeName }) => [
     event.closureId!,
     {
       eventId: event.id, title: event.title, requirementTypeId: event.requirementTypeId!, typeName, start: event.start!, end: event.end!,
@@ -130,7 +147,7 @@ export function closureRequirements(db: Db, facilityId: number): Map<number, Clo
       visibility: event.visibility as ClosureRequirementDto['visibility'],
       groupIds: groupRows.filter(row => row.eventId === event.id).map(row => row.groupId),
       employeeIds: personRows.filter(row => row.eventId === event.id).map(row => row.employeeId),
-      trainingFullCredit: event.trainingFullCredit, confirmedAt: event.attendanceConfirmedAt,
+      trainingFullCredit: event.trainingFullCredit, confirmedAt: event.attendanceConfirmedAt, removed: removedTrainingDays(db, event.id),
     },
   ]))
 }

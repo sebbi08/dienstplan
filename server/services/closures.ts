@@ -7,7 +7,7 @@ import { PRIVATE_CODE_KEYS } from '../../shared/domain/maternity'
 import { isLeaveWorkday } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
-  ClosureDto, ClosureListItemDto, ClosureMode, ClosureRequirementInput, ClosureUpdateDto, SessionUser,
+  ClosureDto, ClosureListItemDto, ClosureMode, ClosureRequirementInput, ClosureSaveDto, ClosureUpdateDto, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { absenceCodes, closures, employees, entries, timeRecords } from '../db/schema'
@@ -155,7 +155,7 @@ function checkedLabel(input: ClosureInput): string {
 /** Creates a closure of the facility and books it for the facility's staff. */
 export function createClosure(
   db: Db, actor: SessionUser, facilityId: number, input: ClosureInput, now: Date = new Date(),
-): ClosureDto {
+): ClosureSaveDto {
   const label = checkedLabel(input)
   if (touchesRequirement(null, false, input)) assertClosureRequirementRight(actor)
   return db.transaction((tx) => {
@@ -164,8 +164,8 @@ export function createClosure(
       .values({ facilityId, startDate: input.startDate, endDate: input.endDate, label, mode: input.mode })
       .returning(closureColumns).get()
     bookClosure(tx, actor, facilityId, closure, loadEmployees(tx, facilityId), now)
-    syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
-    return closure
+    const planEntries = syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
+    return { ...closure, planEntries }
   })
 }
 
@@ -313,8 +313,8 @@ export function updateClosure(
     const closure = tx.update(closures).set({ startDate: input.startDate, endDate: input.endDate, label, mode: input.mode })
       .where(eq(closures.id, id)).returning(closureColumns).get()!
     if (!replan) {
-      syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
-      return { ...closure, keptWorkDays: [] }
+      const planEntries = syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
+      return { ...closure, keptWorkDays: [], planEntries }
     }
     const names = groupNames(tx, facilityId)
     const stamp = now.toISOString()
@@ -347,7 +347,8 @@ export function updateClosure(
             tx.update(entries).set({ absenceCodeId, updatedAt: stamp, updatedBy: actor.id }).where(eq(entries.id, entry.id)).run()
             // Now an „Urlaub“ closure: a Pflichttermin's Fortbildung booked beside the Schließtag goes, as an „Urlaub“
             // closure made over it would replace it (Urlaub keeps the day free of the Termin, eventTraining.ts).
-            if (closure.mode === 'vacation') {
+            // Days before today stay as they are (the record of who was there), as the Termin's own delete rules keep them.
+            if (closure.mode === 'vacation' && entry.date >= todayIso(now)) {
               tx.delete(entries).where(and(
                 eq(entries.employeeId, entry.employeeId), eq(entries.date, entry.date), isNotNull(entries.calendarEventId), isNull(entries.helpFacilityId),
               )).run()
@@ -381,8 +382,8 @@ export function updateClosure(
       })
     }
     // The linked Pflichttermin follows (closureRequirement.ts): moved, changed, or removed with „Urlaub“ mode.
-    syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
-    return { ...closure, keptWorkDays }
+    const planEntries = syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
+    return { ...closure, keptWorkDays, planEntries }
   })
 }
 

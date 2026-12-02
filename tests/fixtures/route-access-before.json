@@ -157,6 +157,7 @@
   "children/staff.get.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],
   "closures/[id].delete.ts": ["provider","admin"],
   "closures/[id].put.ts": ["provider","admin"],
+  "closures/audience.get.ts": ["provider","admin"],
   "closures/index.get.ts": ["provider","admin"],
   "closures/index.post.ts": ["provider","admin"],
   "contact-categories/[id].delete.ts": ["provider","admin"],

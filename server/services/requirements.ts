@@ -158,6 +158,10 @@ export function deleteRequirementType(db: Db, facilityId: number, id: number): v
       tx.update(calendarEvents).set({ planTraining: false, trainingFullCredit: false, trainingBreakStart: null, trainingBreakEnd: null })
         .where(inArray(calendarEvents.id, training)).run()
     }
+    // A Schließzeit's Pflichttermin of this kind is no longer the closure's (closureRequirement.ts): an ordinary Termin,
+    // changed in the calendar again and no longer moved or deleted with the closure.
+    tx.update(calendarEvents).set({ closureId: null })
+      .where(and(eq(calendarEvents.requirementTypeId, id), isNotNull(calendarEvents.closureId))).run()
     tx.delete(requirementTypes).where(eq(requirementTypes.id, id)).run()
   })
 }

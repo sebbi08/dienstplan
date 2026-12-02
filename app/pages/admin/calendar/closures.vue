@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
-import type { ClosureDto, ClosureListItemDto, ClosureMode } from '#shared/types/api'
+import type { ClosureListItemDto, ClosureMode, ClosureSaveDto, EventTrainingResultDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { closureDefaultDate, closureYearFromQuery, closuresInYear } from '~/utils/closures'
 import { formatDate, formatNumber } from '~/utils/format'
 import { calendarTabs } from '~/utils/areaTabs'
 import { closureRequirementForm, closureRequirementInput } from '~/utils/closureRequirement'
+import { needsTrainingDialog, trainingSummary } from '~/utils/eventTraining'
 
 /**
  * Kalender → Schließzeiten (former menu entry; /admin/closures sends here): one year switcher (kept in the address as ?year=) for the closures, the public holidays and the
@@ -38,6 +39,14 @@ watch(() => form.label, (label, before) => {
 })
 watch(requirement, () => { requirementError.value = '' }, { deep: true })
 
+/** What the closure's Pflichttermin did to the plan: the Termin dialog's result (a dialog when days were left out). */
+const toast = useToast()
+const trainingResult = reactive<{ open: boolean; result: EventTrainingResultDto | null }>({ open: false, result: null })
+function showPlanEntries(planEntries: EventTrainingResultDto | null) {
+  if (needsTrainingDialog(planEntries)) Object.assign(trainingResult, { open: true, result: planEntries })
+  else if (planEntries) toast.add({ title: de.eventTraining.resultTitle, description: trainingSummary(planEntries), color: 'success' })
+}
+
 async function create() {
   const created = { ...form }
   let body: Record<string, unknown> = created
@@ -49,8 +58,12 @@ async function create() {
     }
     body = { ...created, requirement: checked.input }
   }
-  const ok = await run(() => $fetch<unknown>('/api/closures', { method: 'POST', body }), de.common.saved)
+  const saved = { value: null as ClosureSaveDto | null }
+  const ok = await run(async () => {
+    saved.value = await $fetch<ClosureSaveDto>('/api/closures', { method: 'POST', body })
+  }, de.common.saved)
   if (!ok) return
+  showPlanEntries(saved.value?.planEntries ?? null)
   form.label = ''
   requirement.value = closureRequirementForm(null, '')
   // A closure entered for another year: show that year, so it does not seem to vanish.
@@ -64,7 +77,8 @@ function edit(closure: ClosureListItemDto) {
   editOpen.value = true
 }
 /** Reloads the list (with its leave days); a closure moved out of the shown year takes the page to its year. */
-async function edited(closure: ClosureDto) {
+async function edited(closure: ClosureSaveDto) {
+  showPlanEntries(closure.planEntries)
   await refresh()
   if (closuresInYear([closure], year.value).length === 0) year.value = parseIsoDate(closure.startDate).year
 }
@@ -112,6 +126,7 @@ const mayRequirement = computed(() => canTab('employees.edit') && canTab('plan.e
     </table>
     <p v-if="shown.length" class="text-xs text-gray-500">{{ de.closures.leaveDaysHint }}</p>
     <ClosuresEditDialog v-model:open="editOpen" :closure="editing" @saved="edited" />
+    <CalendarEventTrainingResult v-model:open="trainingResult.open" :result="trainingResult.result" />
     <form class="grid gap-3 rounded-lg bg-white p-4 ring-1 ring-gray-200 sm:grid-cols-4 sm:items-end" @submit.prevent="create">
       <h2 class="font-semibold sm:col-span-4">{{ de.closures.create }}</h2>
       <MoreHint class="text-xs text-gray-500 sm:col-span-4" :text="de.closures.hint" :more="de.closures.hintMore" />

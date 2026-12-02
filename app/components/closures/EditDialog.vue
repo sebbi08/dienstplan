@@ -95,7 +95,8 @@ async function save() {
         <UFormField :label="de.closures.label"><UInput v-model="form.label" maxlength="100" class="w-full" required /></UFormField>
         <UFormField :label="de.closures.mode"><USelect v-model="form.mode" :items="modeItems" class="w-full" /></UFormField>
         <ClosuresRequirementFields
-          v-if="mayRequirement && form.mode === 'closure_day'" v-model="requirement" :event-id="closure?.requirement?.eventId ?? null" class="sm:col-span-2"
+          v-if="mayRequirement && form.mode === 'closure_day'" v-model="requirement" :event-id="closure?.requirement?.eventId ?? null" :removed="closure?.requirement?.removed"
+          class="sm:col-span-2"
         />
         <div v-else-if="closure?.requirement && !mayRequirement" class="rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200 sm:col-span-2">
           <p class="font-medium">{{ readOnly }}</p>

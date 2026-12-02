@@ -51,6 +51,16 @@ export const eventLastDay = (event: EventSpan): IsoDate => event.endDate ?? even
  */
 export const mayChangeEvent = (isRequirement: boolean, mayRecord: boolean): boolean => !isRequirement || mayRecord
 
+/**
+ * The Schließzeit a Termin belongs to („Ist ein Pflichttermin“, server/services/closureRequirement.ts), or null. Only
+ * while it is still the Pflichttermin the closure page shows: one whose kind was deleted (the kind's deletion also
+ * clears the link) or whose participants are all gone (its lists emptied: „Nur Leitung und Träger“) counts as an
+ * ordinary Termin – changed in the calendar, no longer moved or deleted with the closure.
+ */
+export function closureLinkOf(event: { closureId: number | null; requirementTypeId: number | null; visibility: EventVisibility }): number | null {
+  return event.requirementTypeId !== null && event.visibility !== 'leaders' ? event.closureId : null
+}
+
 /** Whether the appointment is on that day. */
 export const eventCovers = (event: EventSpan, date: IsoDate): boolean => event.date <= date && date <= eventLastDay(event)
 

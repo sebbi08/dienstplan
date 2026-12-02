@@ -11,7 +11,7 @@ describe('„Ist ein Pflichttermin“ in the closure form', () => {
     expect(closureRequirementForm(null, 'Teamtag')).toMatchObject({ on: false, title: 'Teamtag', trainingFullCredit: true, visibility: null })
     expect(closureRequirementForm({
       eventId: 1, typeName: 'Erste Hilfe', confirmedAt: null, title: 'Kurs', requirementTypeId: 4, start: 540, end: 960, breakStart: 720,
-      breakEnd: 750, visibility: 'groups', groupIds: [2], employeeIds: [], trainingFullCredit: false,
+      breakEnd: 750, visibility: 'groups', groupIds: [2], employeeIds: [], trainingFullCredit: false, removed: [],
     }, 'Teamtag')).toMatchObject({ on: true, title: 'Kurs', start: '9:00', end: '16:00', breakStart: '12:00', breakEnd: '12:30', groupIds: [2] })
   })
   it('gives the input to send', () => {
@@ -20,6 +20,10 @@ describe('„Ist ein Pflichttermin“ in the closure form', () => {
         title: 'Teamtag', requirementTypeId: 4, start: 540, end: 960, breakStart: null, breakEnd: null, visibility: 'all',
         groupIds: [], employeeIds: [], trainingFullCredit: true,
       },
+    })
+    // „wieder eintragen“ ticked for a day removed by hand.
+    expect(closureRequirementInput({ ...filled(), restore: ['3|2026-12-07'] })).toMatchObject({
+      input: { restoreTraining: [{ employeeId: 3, date: '2026-12-07' }] },
     })
   })
   it('says what is missing, in the Termin dialog\'s words', () => {

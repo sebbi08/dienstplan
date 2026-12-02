@@ -160,9 +160,12 @@ function openAttendance(eventId: number) {
 }
 /** From its last day on (the button; the server checks it as well). */
 const confirmable = (event: CalendarEventDto) => !!event.requirement && mayConfirm.value && eventLastDay(event) <= todayIso()
-/** The Terminliste's delete button: a Pflichttermin only for whoever may enter Pflichttermine, as in the dialog (and the server). */
+/**
+ * The Terminliste's delete button: a Pflichttermin only for whoever may enter Pflichttermine, as in the dialog (and the
+ * server); never the Pflichttermin of a Schließzeit (deleted there).
+ */
 const deletable = (event: CalendarEventDto) => mayChangeEvent(!!event.requirement, canTab('employees.edit'))
-  && mayChangeTrainingEvent(!!event.training, canTab('plan.edit'))
+  && mayChangeTrainingEvent(!!event.training, canTab('plan.edit')) && !event.closure
 // On the client, at once and whenever the query changes (a link followed on this page reuses it).
 onMounted(() => {
   watch(() => route.query.attendance, (value) => {

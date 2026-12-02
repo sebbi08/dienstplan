@@ -228,38 +228,38 @@ function submit() {
   <UModal v-model:open="open" :title="event ? de.calendar.editEvent : de.calendar.addEvent">
     <template #body>
       <form class="grid grid-cols-2 gap-3" @submit.prevent="submit">
-        <UFormField :label="de.calendar.date"><DateTextInput v-model="form.date" :label="de.calendar.date" class="w-full" required /></UFormField>
+        <UFormField :label="de.calendar.date"><DateTextInput v-model="form.date" :label="de.calendar.date" class="w-full" required :disabled="locked" /></UFormField>
         <UFormField :label="de.calendar.endDate">
-          <DateTextInput v-model="form.endDate" :label="de.calendar.endDate" :min="form.date || undefined" class="w-full" />
+          <DateTextInput v-model="form.endDate" :label="de.calendar.endDate" :min="form.date || undefined" class="w-full" :disabled="locked" />
         </UFormField>
         <p class="col-span-2 -mt-1 text-xs text-gray-500">{{ de.calendar.endDateHint }}</p>
-        <UFormField :label="de.calendar.from"><TimeInput v-model="form.start" /></UFormField>
-        <UFormField :label="de.calendar.to"><TimeInput v-model="form.end" /></UFormField>
+        <UFormField :label="de.calendar.from"><TimeInput v-model="form.start" :disabled="locked" /></UFormField>
+        <UFormField :label="de.calendar.to"><TimeInput v-model="form.end" :disabled="locked" /></UFormField>
         <UFormField :label="de.calendar.title2" class="col-span-2">
-          <UInput v-model="form.title" maxlength="200" :placeholder="de.calendar.titlePlaceholder" class="w-full" required autofocus />
+          <UInput v-model="form.title" maxlength="200" :placeholder="de.calendar.titlePlaceholder" class="w-full" required :autofocus="!locked" :disabled="locked" />
         </UFormField>
         <div v-if="mayRecord" class="col-span-2 space-y-2 rounded-md bg-amber-50 p-2 ring-1 ring-amber-200">
-          <UCheckbox v-model="form.requirement" :label="de.eventRequirements.checkbox" :description="de.eventRequirements.checkboxHint" />
+          <UCheckbox v-model="form.requirement" :disabled="locked" :label="de.eventRequirements.checkbox" :description="de.eventRequirements.checkboxHint" />
           <UFormField v-if="form.requirement" :label="de.eventRequirements.type" required>
             <p v-if="!kinds" class="text-sm text-gray-500">{{ de.eventRequirements.typesLoading }}</p>
             <USelect
-              v-else v-model="requirementTypeId" :items="kindItems" :placeholder="de.eventRequirements.typePlaceholder" class="w-full"
+              v-else v-model="requirementTypeId" :items="kindItems" :disabled="locked" :placeholder="de.eventRequirements.typePlaceholder" class="w-full"
               :aria-label="de.eventRequirements.type"
             />
           </UFormField>
           <p v-if="confirmed" class="text-xs text-amber-900">{{ de.eventRequirements.confirmedChangeHint }}</p>
           <template v-if="form.requirement">
             <UCheckbox
-              :model-value="form.training" :disabled="!mayPlan" :label="de.eventTraining.checkbox"
+              :model-value="form.training" :disabled="!mayPlan || locked" :label="de.eventTraining.checkbox"
               :description="mayPlan ? de.eventTraining.checkboxHint : de.eventTraining.noPlanRight" @update:model-value="setTraining"
             />
             <UCheckbox
-              v-if="form.training" v-model="form.trainingFullCredit" class="ml-6" :disabled="!mayPlan" :label="de.eventTraining.fullCredit"
+              v-if="form.training" v-model="form.trainingFullCredit" class="ml-6" :disabled="!mayPlan || locked" :label="de.eventTraining.fullCredit"
               :description="de.eventTraining.fullCreditHint"
             />
             <div v-if="form.training" class="ml-6 grid grid-cols-2 gap-2">
-              <UFormField :label="de.eventTraining.breakFrom"><TimeInput v-model="form.breakStart" :disabled="!mayPlan" /></UFormField>
-              <UFormField :label="de.eventTraining.breakTo"><TimeInput v-model="form.breakEnd" :disabled="!mayPlan" /></UFormField>
+              <UFormField :label="de.eventTraining.breakFrom"><TimeInput v-model="form.breakStart" :disabled="!mayPlan || locked" /></UFormField>
+              <UFormField :label="de.eventTraining.breakTo"><TimeInput v-model="form.breakEnd" :disabled="!mayPlan || locked" /></UFormField>
               <p class="col-span-2 text-xs text-gray-600">{{ de.eventTraining.breakHint }}</p>
               <p v-if="creditedText" class="col-span-2 text-xs font-medium text-amber-900">{{ creditedText }}</p>
             </div>
@@ -273,7 +273,7 @@ function submit() {
                 <li v-for="day in removedDays" :key="day.key" class="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span>{{ day.text }}</span>
                   <UCheckbox
-                    :label="de.eventTraining.restore" :disabled="!mayPlan" :model-value="form.restore.includes(day.key)"
+                    :label="de.eventTraining.restore" :disabled="!mayPlan || locked" :model-value="form.restore.includes(day.key)"
                     @update:model-value="form.restore = $event === true ? [...form.restore, day.key] : form.restore.filter(key => key !== day.key)"
                   />
                 </li>
@@ -296,11 +296,11 @@ function submit() {
           :label="form.requirement ? de.eventRequirements.participants : de.calendar.visibility" class="col-span-2" required
           :help="form.requirement ? de.eventRequirements.participantsHint : de.calendar.visibilityAlways"
         >
-          <URadioGroup v-model="visibility" :items="visibilityItems" />
+          <URadioGroup v-model="visibility" :items="visibilityItems" :disabled="locked" />
         </UFormField>
         <CalendarEventAudienceLists
           v-model:group-ids="form.groupIds" v-model:employee-ids="form.employeeIds" :audience="audience" :visibility="form.visibility"
-          :former-only-note="onlyFormer && !form.requirement"
+          :former-only-note="onlyFormer && !form.requirement" :disabled="locked"
         />
         <p v-if="error" class="col-span-2 text-sm text-red-600">{{ error }}</p>
         <div class="col-span-2 flex flex-wrap gap-2">
