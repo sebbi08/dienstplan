@@ -188,7 +188,18 @@ export const leaveExtraDaysSchema = z.object({
 })
 export const leaveExtraDaysParams = idParams.extend({ extraId: z.coerce.number().int().positive() })
 
-export const closureSchema = z.object({ startDate: isoDate, endDate: isoDate, label, mode: z.enum(['vacation', 'closure_day']) })
+/** „Ist ein Pflichttermin“ of a closure in „Schließtag“ mode (closureRequirement.ts checks the rest like a Termin). */
+const closureRequirementSchema = z.object({
+  title: z.string().max(200), requirementTypeId: z.number().int().positive(), start: minutes, end: minutes,
+  breakStart: minutes.nullable(), breakEnd: minutes.nullable(), visibility: z.enum(['all', 'groups', 'employees']),
+  groupIds: z.array(z.number().int().positive()).max(100), employeeIds: z.array(z.number().int().positive()).max(500),
+  trainingFullCredit: z.boolean(),
+})
+/** `requirement`: an object makes or changes the closure's Pflichttermin, null removes it, left out keeps it. */
+export const closureSchema = z.object({
+  startDate: isoDate, endDate: isoDate, label, mode: z.enum(['vacation', 'closure_day']),
+  requirement: closureRequirementSchema.nullable().optional(),
+})
 
 export const templateSchema = z.object({
   shortLabel: z.string().max(10), label, start: minutes, end: minutes,

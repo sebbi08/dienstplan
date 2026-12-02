@@ -6,12 +6,17 @@ import { countLeaveDays, countsAsLeaveDay, type HalfOnEves } from '../../shared/
 import { PRIVATE_CODE_KEYS } from '../../shared/domain/maternity'
 import { isLeaveWorkday } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
-import type { ClosureDto, ClosureListItemDto, ClosureMode, ClosureUpdateDto, SessionUser } from '../../shared/types/api'
+import type {
+  ClosureDto, ClosureListItemDto, ClosureMode, ClosureRequirementInput, ClosureUpdateDto, SessionUser,
+} from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { absenceCodes, closures, employees, entries, timeRecords } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
 import { closureCodeId, splitLeave } from './closureBooking'
+import {
+  assertClosureRequirementRight, closureRequirements, linkedEventId, removeClosureRequirement, syncClosureRequirement, touchesRequirement,
+} from './closureRequirement'
 import { applyToCells, cellOwner, describeCellAt } from './entries'
 import { groupNames } from './groups'
 import { facilityHolidayRules } from './holidayRules'
@@ -25,6 +30,11 @@ export interface ClosureInput {
   endDate: IsoDate
   label: string
   mode: ClosureMode
+  /**
+   * „Ist ein Pflichttermin“ (only in „Schließtag“ mode, closureRequirement.ts): an object makes or changes the linked
+   * Termin, null removes it, left out keeps it (new dates move it, „Urlaub“ mode removes it).
+   */
+  requirement?: ClosureRequirementInput | null
 }
 
 /**
@@ -39,8 +49,10 @@ export function fiveDayWeekLeaveDays(dates: IsoDate[], rules: HolidayRules, half
 export function listClosures(db: Db, facilityId: number): ClosureListItemDto[] {
   const rules = facilityHolidayRules(db, facilityId)
   const halfOnEves = halfLeaveOnEves(db, facilityId)
+  const requirements = closureRequirements(db, facilityId)
   return loadClosures(db, facilityId).map(closure => ({
     ...closure,
+    requirement: requirements.get(closure.id) ?? null,
     leaveDays: closure.mode === 'vacation'
       ? fiveDayWeekLeaveDays(dateRange(closure.startDate, closure.endDate), rules, halfOnEves)
       : null,
@@ -145,12 +157,14 @@ export function createClosure(
   db: Db, actor: SessionUser, facilityId: number, input: ClosureInput, now: Date = new Date(),
 ): ClosureDto {
   const label = checkedLabel(input)
+  if (touchesRequirement(null, false, input)) assertClosureRequirementRight(actor)
   return db.transaction((tx) => {
     deleteExpiredUnlocks(tx, now)
     const closure = tx.insert(closures)
       .values({ facilityId, startDate: input.startDate, endDate: input.endDate, label, mode: input.mode })
       .returning(closureColumns).get()
     bookClosure(tx, actor, facilityId, closure, loadEmployees(tx, facilityId), now)
+    syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
     return closure
   })
 }
@@ -289,6 +303,8 @@ export function updateClosure(
   const current = loadClosures(db, facilityId).find(closure => closure.id === id)
   if (!current) throw new ServiceError(404, 'closure_not_found')
   const label = checkedLabel(input)
+  // A closure with a Pflichttermin: new dates, another mode or the Termin itself need its rights too (closureRequirement.ts).
+  if (touchesRequirement(current, linkedEventId(db, id) !== null, input)) assertClosureRequirementRight(actor)
   const replan = input.startDate !== current.startDate || input.endDate !== current.endDate || input.mode !== current.mode
 
   return db.transaction((tx) => {
@@ -296,7 +312,10 @@ export function updateClosure(
     deleteExpiredUnlocks(tx, now)
     const closure = tx.update(closures).set({ startDate: input.startDate, endDate: input.endDate, label, mode: input.mode })
       .where(eq(closures.id, id)).returning(closureColumns).get()!
-    if (!replan) return { ...closure, keptWorkDays: [] }
+    if (!replan) {
+      syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
+      return { ...closure, keptWorkDays: [] }
+    }
     const names = groupNames(tx, facilityId)
     const stamp = now.toISOString()
     /** Writes the cell of one linked entry and logs the change. */
@@ -361,6 +380,8 @@ export function updateClosure(
         },
       })
     }
+    // The linked Pflichttermin follows (closureRequirement.ts): moved, changed, or removed with „Urlaub“ mode.
+    syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
     return { ...closure, keptWorkDays }
   })
 }
@@ -381,8 +402,11 @@ function pastCell(db: Db, employeeId: number, date: IsoDate): { replaceable: boo
 export function deleteClosure(db: Db, actor: SessionUser, facilityId: number, id: number, now: Date = new Date()): void {
   const own = db.select({ id: closures.id }).from(closures).where(and(eq(closures.id, id), eq(closures.facilityId, facilityId))).get()
   if (!own) throw new ServiceError(404, 'closure_not_found')
+  if (linkedEventId(db, id) !== null) assertClosureRequirementRight(actor)
   db.transaction((tx) => {
     deleteExpiredUnlocks(tx, now)
+    // Its Pflichttermin first, with the Termin's delete rules (closureRequirement.ts).
+    removeClosureRequirement(tx, actor, facilityId, id, now)
     const cells = loadEntries(tx, { closureId: id }).filter(entry => entry.helpFacilityId === null)
       .map(entry => ({ employeeId: entry.employeeId, date: entry.date }))
     const names = groupNames(tx, facilityId)

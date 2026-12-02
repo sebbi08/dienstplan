@@ -2479,6 +2479,43 @@ den Dienstplan schreiben.
 - **Art gelöscht**: Wird die Art des Pflichttermins gelöscht, wird der Termin ein normaler Termin; seine Fortbildungen
   bleiben im Dienstplan und gelten ab dann als von Hand eingetragen.
 
+### Schließtag als Pflichttermin (Schließzeiten)
+
+Ist ein Schließtag zugleich ein Pflichttermin (z. B. ein Erste-Hilfe-Kurs am Teamtag), lässt sich das direkt bei der
+Schließzeit eintragen (so entschieden am 2.12.2026): **Kalender → Schließzeiten**, beim Anlegen oder Ändern.
+
+- **Nur bei „Schließtag“**: Steht „Eintragen als“ auf **„Schließtag“**, erscheint das Häkchen **„Ist ein
+  Pflichttermin“** (bei „Urlaub“ nicht; die App lehnt es dort auch ab). Angehakt kommen dieselben Felder wie beim
+  Pflichttermin im Termin-Fenster: **welcher Pflichttermin** (dieselbe Auswahl, ohne Führungszeugnis und
+  JArbSchG-Untersuchungen), **Titel** (zuerst der Name der Schließzeit, änderbar), **Uhrzeit von–bis** (Pflicht, Ende
+  nach Beginn), freiwillig eine **Pause** (in der Uhrzeit, mindestens die gesetzliche), **„Ganze Dauer als Arbeitszeit
+  anrechnen“** (angehakt, lässt sich wegnehmen) und **„Für wen gilt er?“** (Alle / Bestimmte Gruppen / Bestimmte
+  Personen). „Ist eine Fortbildung – im Dienstplan eintragen“ ist dabei immer an.
+- **Was passiert**: Beim Speichern legt die App **einen** Pflichttermin über die Tage der Schließzeit an, in einem
+  Schritt mit der Schließzeit (ist etwas am Pflichttermin falsch, wird auch die Schließzeit nicht gespeichert). Er
+  steht im Kalender, in der Terminliste und in Info 1 wie jeder andere Termin, mit „Teilnahme bestätigen“ und unter
+  „Offen für dich“; im Dienstplan bekommen die Teilnehmenden die Fortbildung mit der Uhrzeit, und der Schließtag bleibt
+  im Hintergrund (siehe „Am Schließtag“ oben: in der Zelle nur die Uhrzeit, Stunden nie doppelt). In der Liste der
+  Schließzeiten steht unter dem Namen „Pflichttermin: …“.
+- **Mehrere Tage**: Die Uhrzeit gilt an jedem Tag der Schließzeit. **Samstag und Sonntag** innerhalb der Schließzeit
+  bekommen keine Fortbildung (die Schließzeit bucht dort auch nichts); Feiertage wie bei jedem Pflichttermin nicht.
+- **Ändern**: Neue Tage der Schließzeit verschieben den Pflichttermin mit (es gelten die Regeln für Pflichttermine:
+  Einträge im Dienstplan werden ab heute angepasst, Tage vor heute bleiben als Nachweis). Uhrzeit, Pause, Titel, Art und
+  Teilnehmende ändert man im Fenster „Schließzeit ändern“. Im Kalender lässt sich der Termin nur ansehen („Gehört zur
+  Schließzeit ‚…‘ – bitte dort ändern“), **„Teilnahme bestätigen“ geht dort wie immer**. Die App lehnt Ändern und
+  Löschen des Termins außerhalb der Schließzeit auch auf dem Server ab.
+- **Entfernen**: Häkchen wegnehmen, „Eintragen als“ auf „Urlaub“ stellen oder die Schließzeit löschen – die App fragt
+  vorher: „Der Pflichttermin ‚…‘ wird entfernt. Bestätigte Teilnahmen bleiben bei den Personen eingetragen.“ Dann wird
+  der Termin gelöscht wie jeder Pflichttermin (Fortbildungen aus ihm ab heute aus dem Dienstplan, Tage vor heute
+  bleiben).
+- **Wer darf das?** Neben dem Recht für Schließzeiten braucht es das Recht, Pflichttermine einzutragen (Mitarbeiter
+  „pflegen“), und das Recht, den Dienstplan zu bearbeiten – wie beim Termin selbst. Ohne diese Rechte ist das Häkchen
+  nicht da; bei einer Schließzeit mit Pflichttermin steht er nur zum Lesen da, der **Name** lässt sich ändern, die
+  **Tage**, die **Art** („Urlaub“/„Schließtag“) und das **Löschen** lehnt die App mit einem Hinweis ab (sonst würde der
+  Termin ohne die Rechte verschoben oder entfernt).
+- **Nicht kopiert**: Eine Schließzeit wird nirgends automatisch ins nächste Jahr übernommen; eine neu angelegte
+  Schließzeit hat keinen Pflichttermin, bis man das Häkchen setzt.
+
 ### Info-Spalten: zwei Zeilen, der ganze Text auf Klick
 
 Die Info-Texte im Dienstplan (Info 1 und Info 2, bis 200 Zeichen) zeigen im Plan **höchstens zwei Zeilen**; geht der

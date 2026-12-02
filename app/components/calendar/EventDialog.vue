@@ -25,6 +25,8 @@ import { formatDayShort } from '~/utils/format'
  * optional break (von–bis, at least the legal one; without one the legal break is deducted, shown as „Angerechnet je
  * Tag“). Days removed by hand in the plan are listed („von Hand entfernt“) with „wieder eintragen“. Such an appointment
  * is changed or deleted only with the plan right too (mayChangeTrainingEvent; the server refuses it as well).
+ * The Pflichttermin of a Schließzeit (`event.closure`) is only shown here, with the hint to change it at the closure
+ * (the server refuses it too); „Teilnahme bestätigen“ works as usual.
  */
 const props = defineProps<{ event: CalendarEventDto | null; date: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -35,7 +37,7 @@ const mayRecord = computed(() => can('employees.edit'))
 const mayPlan = computed(() => can('plan.edit'))
 /** A Pflichttermin someone without the right opened (or a Fortbildung in the plan without the plan right): shown, not changed. */
 const locked = computed(() => !!props.event && (!mayChangeEvent(!!props.event.requirement, mayRecord.value)
-  || !mayChangeTrainingEvent(!!props.event.training, mayPlan.value)))
+  || !mayChangeTrainingEvent(!!props.event.training, mayPlan.value) || !!props.event.closure))
 
 interface Form {
   date: string; endDate: string; start: string; end: string; title: string; visibility: EventVisibility | null
@@ -142,7 +144,6 @@ const visibility = computed({
   get: () => form.visibility ?? undefined,
   set: (value: EventVisibility | undefined) => { form.visibility = value ?? null },
 })
-const groupNames = computed(() => new Map(audience.value?.groups.map(group => [group.id, group.name]) ?? []))
 /** People on the list who left: shown ticked and greyed, taken off the list on saving. */
 const former = computed(() => audience.value?.former ?? [])
 /** Only people who left were chosen: saving makes it „Nur Leitung und Träger“ (as deleting them would). */
@@ -151,10 +152,6 @@ const onlyFormer = computed(() => form.visibility === 'employees' && form.employ
 const confirmed = computed(() => !!props.event?.requirement?.confirmedAt)
 /** „Teilnahme bestätigen“: a saved Pflichttermin from its last day on. */
 const canConfirm = computed(() => !!props.event?.requirement && mayRecord.value && eventLastDay(props.event) <= todayIso())
-
-function toggle(list: 'groupIds' | 'employeeIds', id: number, on: boolean | 'indeterminate') {
-  form[list] = on === true ? [...new Set([...form[list], id])] : form[list].filter(item => item !== id)
-}
 
 /** A ticked „wieder eintragen“ (`employeeId|date`) as the server takes it. */
 function restoredDay(key: string): { employeeId: number; date: string } {
@@ -288,7 +285,11 @@ function submit() {
         <p v-else-if="event?.requirement" class="col-span-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">
           {{ de.eventRequirements.badge(event.requirement.typeName) }}. {{ de.eventRequirements.lockedHint }}
         </p>
-        <p v-if="locked && event?.training && mayRecord" class="col-span-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">
+        <!-- The Pflichttermin of a Schließzeit: changed and deleted only there; „Teilnahme bestätigen“ works here. -->
+        <p v-if="event?.closure" class="col-span-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">
+          {{ de.closures.requirementLinked(event.closure.label) }}
+        </p>
+        <p v-else-if="locked && event?.training && mayRecord" class="col-span-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">
           {{ de.eventTraining.lockedHint }}
         </p>
         <UFormField
@@ -297,36 +298,10 @@ function submit() {
         >
           <URadioGroup v-model="visibility" :items="visibilityItems" />
         </UFormField>
-        <fieldset v-if="form.visibility === 'groups'" class="col-span-2 rounded-md bg-gray-50 p-2">
-          <legend class="sr-only">{{ de.calendar.visibilityLabels.groups }}</legend>
-          <p v-if="!audience" class="text-sm text-gray-500">{{ de.calendar.audienceLoading }}</p>
-          <p v-else-if="!audience.groups.length" class="text-sm text-gray-500">{{ de.calendar.noGroups }}</p>
-          <div v-else class="grid gap-1 sm:grid-cols-2">
-            <UCheckbox
-              v-for="group in audience.groups" :key="group.id" :label="group.name" class="min-h-9 items-center"
-              :model-value="form.groupIds.includes(group.id)" @update:model-value="toggle('groupIds', group.id, $event)"
-            />
-          </div>
-        </fieldset>
-        <fieldset v-if="form.visibility === 'employees'" class="col-span-2 rounded-md bg-gray-50 p-2">
-          <legend class="sr-only">{{ de.calendar.visibilityLabels.employees }}</legend>
-          <p v-if="!audience" class="text-sm text-gray-500">{{ de.calendar.audienceLoading }}</p>
-          <div v-else class="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
-            <UCheckbox
-              v-for="employee in audience.employees" :key="employee.id" class="min-h-9 items-center"
-              :label="employee.name" :description="employee.groupId === null ? undefined : groupNames.get(employee.groupId)"
-              :model-value="form.employeeIds.includes(employee.id)" @update:model-value="toggle('employeeIds', employee.id, $event)"
-            />
-            <UCheckbox
-              v-for="person in former" :key="`former-${person.id}`" class="min-h-9 items-center opacity-70"
-              :label="de.calendar.formerEmployee(person.name)" :model-value="true" disabled
-            />
-          </div>
-          <p v-if="audience && former.length" class="mt-2 text-xs text-amber-800">
-            {{ de.calendar.formerNote(former.map(person => person.name).join(', ')) }}
-            <template v-if="onlyFormer && !form.requirement">{{ de.calendar.formerOnlyNote }}</template>
-          </p>
-        </fieldset>
+        <CalendarEventAudienceLists
+          v-model:group-ids="form.groupIds" v-model:employee-ids="form.employeeIds" :audience="audience" :visibility="form.visibility"
+          :former-only-note="onlyFormer && !form.requirement"
+        />
         <p v-if="error" class="col-span-2 text-sm text-red-600">{{ error }}</p>
         <div class="col-span-2 flex flex-wrap gap-2">
           <UButton v-if="event && !locked" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.common.delete" @click="emit('remove')" />

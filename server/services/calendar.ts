@@ -19,8 +19,8 @@ import type {
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
-  calendarEventEmployees, calendarEventGroups, calendarEvents, employeeRequirements, employees, entries, eventTrainingDays, groups,
-  requirementTypes,
+  calendarEventEmployees, calendarEventGroups, calendarEvents, closures, employeeRequirements, employees, entries, eventTrainingDays,
+  groups, requirementTypes,
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { autoEventsFor } from './autoEvents'
@@ -285,8 +285,9 @@ export function staffAudience(db: Db, employeeId: number | null): EventAudience 
  * all (the others get them empty: whom else an appointment is for is none of their business).
  */
 export function loadCalendarEvents(db: Db, facilityId: number, from: IsoDate, to: IsoDate, audience: EventAudience): CalendarEventDto[] {
-  const rows = db.select({ ...eventColumns, ...requirementColumns }).from(calendarEvents)
+  const rows = db.select({ ...eventColumns, ...requirementColumns, closureId: closures.id, closureLabel: closures.label }).from(calendarEvents)
     .leftJoin(requirementTypes, eq(requirementTypes.id, calendarEvents.requirementTypeId))
+    .leftJoin(closures, eq(closures.id, calendarEvents.closureId))
     .where(and(
       eq(calendarEvents.facilityId, facilityId), lte(calendarEvents.date, to),
       gte(sql`coalesce(${calendarEvents.endDate}, ${calendarEvents.date})`, from),
@@ -304,9 +305,14 @@ export function loadCalendarEvents(db: Db, facilityId: number, from: IsoDate, to
   }
   return rows
     .map(({
-      requirementTypeId, requirementName, attendanceConfirmedAt, planTraining, trainingFullCredit, trainingBreakStart, trainingBreakEnd, ...row
+      requirementTypeId, requirementName, attendanceConfirmedAt, planTraining, trainingFullCredit, trainingBreakStart, trainingBreakEnd,
+      closureId, closureLabel, ...row
     }) => ({
-      event: { ...row, groupIds: groupsOf.get(row.id) ?? [], employeeIds: employeesOf.get(row.id) ?? [] },
+      event: {
+        ...row, groupIds: groupsOf.get(row.id) ?? [], employeeIds: employeesOf.get(row.id) ?? [],
+        // The Pflichttermin of a Schließzeit: changed and deleted only there (closureRequirement.ts).
+        ...(closureId !== null && closureLabel !== null ? { closure: { id: closureId, label: closureLabel } } : {}),
+      },
       requirement: {
         requirementTypeId, requirementName, attendanceConfirmedAt, planTraining, trainingFullCredit, trainingBreakStart, trainingBreakEnd,
       },
@@ -428,6 +434,20 @@ export interface CalendarEventOptions {
   actor?: SessionUser
   today?: IsoDate
   now?: Date
+  /**
+   * The Schließzeit the save comes from (closureRequirement.ts): a new appointment is linked to it, and only so may an
+   * appointment linked to a closure be changed or deleted (409 event_closure_linked otherwise, assertNotLinked).
+   */
+  closureId?: number
+}
+
+/**
+ * The Pflichttermin of a Schließzeit is changed and deleted only at the closure: 409 event_closure_linked for any other
+ * save („Teilnahme bestätigen“ is no save of the appointment and works as usual).
+ */
+function assertNotLinked(db: Db, id: number, options: CalendarEventOptions): void {
+  const linked = db.select({ closureId: calendarEvents.closureId }).from(calendarEvents).where(eq(calendarEvents.id, id)).get()?.closureId ?? null
+  if (linked !== null && linked !== options.closureId) throw new ServiceError(409, 'event_closure_linked')
 }
 
 /** The acting person of a save that writes plan entries. */
@@ -554,7 +574,7 @@ export function createCalendarEvent(
   if (!mayChangeTrainingEvent(input.planTraining === true, !!options.mayPlan)) throw new ServiceError(403, 'forbidden')
   const event = normalizeEvent(db, facilityId, input)
   return db.transaction((tx) => {
-    const row = tx.insert(calendarEvents).values({ ...eventRow(event), facilityId }).returning(eventColumns).get()
+    const row = tx.insert(calendarEvents).values({ ...eventRow(event), facilityId, closureId: options.closureId ?? null }).returning(eventColumns).get()
     writeAudience(tx, row.id, event)
     const dto = withRequirement(
       { ...row, groupIds: event.groupIds, employeeIds: event.employeeIds },
@@ -614,6 +634,7 @@ export function updateCalendarEvent(
     trainingBreakStart: calendarEvents.trainingBreakStart, trainingBreakEnd: calendarEvents.trainingBreakEnd,
   }).from(calendarEvents).where(ownEvent(facilityId, id)).get()
   if (!before) throw new ServiceError(404, 'event_not_found')
+  assertNotLinked(db, id, options)
   const today = options.today ?? todayIso(options.now)
   const requirementTypeId = input.requirementTypeId === undefined ? before.requirementTypeId : input.requirementTypeId
   if (!mayChangeEvent(before.requirementTypeId !== null || requirementTypeId !== null, !!options.mayRecord)) throw new ServiceError(403, 'forbidden')
@@ -658,6 +679,7 @@ export function deleteCalendarEvent(db: Db, facilityId: number, id: number, opti
   const row = db.select({ requirementTypeId: calendarEvents.requirementTypeId, planTraining: calendarEvents.planTraining })
     .from(calendarEvents).where(ownEvent(facilityId, id)).get()
   if (!row) return null
+  assertNotLinked(db, id, options)
   if (!mayChangeEvent(row.requirementTypeId !== null, !!options.mayRecord)) throw new ServiceError(403, 'forbidden')
   const today = options.today ?? todayIso(options.now)
   const touchesPlan = row.planTraining || hasTrainingEntries(db, id, today)

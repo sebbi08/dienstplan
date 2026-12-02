@@ -2209,6 +2209,36 @@ export interface ClosureUpdateDto extends ClosureDto {
 export interface ClosureListItemDto extends ClosureDto {
   /** Without weekends and public holidays, 24 and 31 December by the facility setting; null in closure-day mode. */
   leaveDays: number | null
+  /** „Ist ein Pflichttermin“ (only a closure in „Schließtag“ mode): its linked Termin; null = none. */
+  requirement: ClosureRequirementDto | null
+}
+
+/**
+ * „Ist ein Pflichttermin“ of a Schließzeit in „Schließtag“ mode (server/services/closureRequirement.ts): the Termin's
+ * settings – its days are the closure's, „Ist eine Fortbildung – im Dienstplan eintragen“ is always on. Sent with a
+ * closure save: an object makes or changes the Termin, null removes it, left out keeps it (new dates still move it).
+ */
+export interface ClosureRequirementInput {
+  title: string
+  requirementTypeId: number
+  start: Minutes
+  end: Minutes
+  breakStart: Minutes | null
+  breakEnd: Minutes | null
+  /** „Für wen gilt er?“ – never „Nur Leitung und Träger“. */
+  visibility: Exclude<EventVisibility, 'leaders'>
+  groupIds: number[]
+  employeeIds: number[]
+  /** „Ganze Dauer als Arbeitszeit anrechnen“. */
+  trainingFullCredit: boolean
+}
+
+/** The linked Termin as the closures page shows it. */
+export interface ClosureRequirementDto extends ClosureRequirementInput {
+  eventId: number
+  typeName: string
+  /** „Teilnahme bestätigen“ done (null = not yet). */
+  confirmedAt: string | null
 }
 
 export interface SettingsDto {
@@ -2612,6 +2642,8 @@ export interface CalendarEventDto {
   requirement?: CalendarEventRequirementDto
   /** Only on a Pflichttermin with „Ist eine Fortbildung – im Dienstplan eintragen“. */
   training?: CalendarEventTrainingDto
+  /** Only on the Pflichttermin of a Schließzeit („Ist ein Pflichttermin“): changed and deleted only there. */
+  closure?: { id: number; label: string }
 }
 
 /** „Ist eine Fortbildung – im Dienstplan eintragen“ of a Pflichttermin (server/services/eventTraining.ts). */

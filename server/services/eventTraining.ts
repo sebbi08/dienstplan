@@ -1,7 +1,7 @@
 import { and, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { cellKey } from '../../shared/domain/cells'
 import { eventLastDay, type EventVisibility } from '../../shared/domain/calendarEvents'
-import { todayIso } from '../../shared/domain/dates'
+import { isWeekend, todayIso } from '../../shared/domain/dates'
 import { trainingDays, trainingSkipReason, visibleSkipReason, type TrainingSkipReason } from '../../shared/domain/eventTraining'
 import { can } from '../../shared/domain/permissions'
 import { dailyTarget } from '../../shared/domain/targets'
@@ -64,6 +64,8 @@ interface TrainingEvent {
   trainingFullCredit: boolean
   trainingBreakStart: Minutes | null
   trainingBreakEnd: Minutes | null
+  /** The Schließzeit it belongs to (closureRequirement.ts): its Fortbildung skips the weekend inside the closure. */
+  closureId: number | null
   groupIds: number[]
   employeeIds: number[]
 }
@@ -74,6 +76,7 @@ const columns = {
   requirementTypeId: calendarEvents.requirementTypeId, attendanceConfirmedAt: calendarEvents.attendanceConfirmedAt,
   planTraining: calendarEvents.planTraining, trainingFullCredit: calendarEvents.trainingFullCredit,
   trainingBreakStart: calendarEvents.trainingBreakStart, trainingBreakEnd: calendarEvents.trainingBreakEnd,
+  closureId: calendarEvents.closureId,
 }
 
 function withLists(db: Db, rows: Omit<TrainingEvent, 'groupIds' | 'employeeIds'>[]): TrainingEvent[] {
@@ -159,7 +162,10 @@ function plannedDays(
   range: { from?: IsoDate | null; to?: IsoDate } = {}, removed: ReadonlySet<string> = new Set(),
 ): PlannedDay[] {
   const people = participantsOf(db, event, staff)
-  const days = trainingDays(event).filter(day => (range.from == null || day >= range.from) && (range.to === undefined || day <= range.to))
+  // The Pflichttermin of a Schließzeit is held on its Schließtage: a Saturday or Sunday inside the closure gets none
+  // (the closure books no weekend either), and is not listed as left out.
+  const days = trainingDays(event).filter(day => (range.from == null || day >= range.from) && (range.to === undefined || day <= range.to)
+    && (event.closureId === null || !isWeekend(day)))
   if (people.length === 0 || days.length === 0) return []
   const byCell = Map.groupBy(
     loadEntries(db, { employeeIds: people.map(employee => employee.id), from: days[0]!, to: days.at(-1)! }),

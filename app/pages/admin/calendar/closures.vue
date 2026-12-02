@@ -5,6 +5,7 @@ import { de } from '~/locales/de'
 import { closureDefaultDate, closureYearFromQuery, closuresInYear } from '~/utils/closures'
 import { formatDate, formatNumber } from '~/utils/format'
 import { calendarTabs } from '~/utils/areaTabs'
+import { closureRequirementForm, closureRequirementInput } from '~/utils/closureRequirement'
 
 /**
  * Kalender → Schließzeiten (former menu entry; /admin/closures sends here): one year switcher (kept in the address as ?year=) for the closures, the public holidays and the
@@ -29,19 +30,36 @@ watch(year, (value) => {
   Object.assign(form, { startDate: date, endDate: date })
 }, { immediate: true })
 const modeItems = (['vacation', 'closure_day'] as const).map(mode => ({ label: de.closures.modes[mode], value: mode }))
+// „Ist ein Pflichttermin“ (only „Schließtag“, only with the Pflichttermin and the plan right): the title starts as the name.
+const requirement = ref(closureRequirementForm(null, ''))
+const requirementError = ref('')
+watch(() => form.label, (label, before) => {
+  if (requirement.value.title === (before ?? '')) requirement.value.title = label
+})
+watch(requirement, () => { requirementError.value = '' }, { deep: true })
 
 async function create() {
   const created = { ...form }
-  const ok = await run(() => $fetch<unknown>('/api/closures', { method: 'POST', body: created }), de.common.saved)
+  let body: Record<string, unknown> = created
+  if (created.mode === 'closure_day' && mayRequirement.value && requirement.value.on) {
+    const checked = closureRequirementInput(requirement.value)
+    if ('error' in checked) {
+      requirementError.value = checked.error
+      return
+    }
+    body = { ...created, requirement: checked.input }
+  }
+  const ok = await run(() => $fetch<unknown>('/api/closures', { method: 'POST', body }), de.common.saved)
   if (!ok) return
   form.label = ''
+  requirement.value = closureRequirementForm(null, '')
   // A closure entered for another year: show that year, so it does not seem to vanish.
   if (closuresInYear([created], year.value).length === 0) year.value = parseIsoDate(created.startDate).year
 }
 
-const editing = ref<ClosureDto | null>(null)
+const editing = ref<ClosureListItemDto | null>(null)
 const editOpen = ref(false)
-function edit(closure: ClosureDto) {
+function edit(closure: ClosureListItemDto) {
   editing.value = closure
   editOpen.value = true
 }
@@ -51,11 +69,14 @@ async function edited(closure: ClosureDto) {
   if (closuresInYear([closure], year.value).length === 0) year.value = parseIsoDate(closure.startDate).year
 }
 
-async function remove(closure: ClosureDto) {
-  if (await confirm(de.closures.confirmDelete)) run(() => $fetch<unknown>(`/api/closures/${closure.id}`, { method: 'DELETE' }), de.common.deleted)
+async function remove(closure: ClosureListItemDto) {
+  // A closure with a Pflichttermin says that the Termin goes too (confirmed participations stay).
+  const text = closure.requirement ? `${de.closures.confirmDelete} ${de.closures.requirementRemove(closure.requirement.title)}` : de.closures.confirmDelete
+  if (await confirm(text)) run(() => $fetch<unknown>(`/api/closures/${closure.id}`, { method: 'DELETE' }), de.common.deleted)
 }
 // The tabs of the page (a former menu entry each).
 const { can: canTab } = useCan()
+const mayRequirement = computed(() => canTab('employees.edit') && canTab('plan.edit'))
 </script>
 
 <template>
@@ -74,7 +95,10 @@ const { can: canTab } = useCan()
         <tr v-for="closure in shown" :key="closure.id" class="border-t border-gray-100">
           <td class="px-3 py-2">{{ formatDate(closure.startDate) }}</td>
           <td class="px-3 py-2">{{ formatDate(closure.endDate) }}</td>
-          <td class="px-3 py-2">{{ closure.label }}</td>
+          <td class="px-3 py-2">
+            {{ closure.label }}
+            <span v-if="closure.requirement" class="mt-0.5 block text-xs text-amber-800">{{ de.closures.requirementBadge(closure.requirement.title) }}</span>
+          </td>
           <td class="px-3 py-2">{{ de.closures.modes[closure.mode] }}</td>
           <td class="px-3 py-2 text-right" :class="{ 'text-gray-500': closure.leaveDays === null }">
             {{ closure.leaveDays === null ? de.closures.noLeave : formatNumber(closure.leaveDays) }}
@@ -95,6 +119,8 @@ const { can: canTab } = useCan()
       <UFormField :label="de.closures.to"><DateTextInput v-model="form.endDate" :label="de.closures.to" class="w-full" required /></UFormField>
       <UFormField :label="de.closures.label"><UInput v-model="form.label" maxlength="100" class="w-full" required /></UFormField>
       <UFormField :label="de.closures.mode"><USelect v-model="form.mode" :items="modeItems" class="w-full" /></UFormField>
+      <ClosuresRequirementFields v-if="form.mode === 'closure_day' && mayRequirement" v-model="requirement" class="sm:col-span-4" />
+      <p v-if="requirementError" class="text-sm text-red-600 sm:col-span-4">{{ requirementError }}</p>
       <div class="sm:col-span-4"><UButton type="submit" icon="i-lucide-plus" :label="de.common.add" /></div>
     </form>
 

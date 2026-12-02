@@ -619,7 +619,13 @@ export const calendarEvents = sqliteTable('calendar_events', {
    */
   trainingBreakStart: integer('training_break_start'),
   trainingBreakEnd: integer('training_break_end'),
-}, table => [index('calendar_events_date').on(table.date)])
+  /**
+   * The Schließzeit („Schließtag“ mode) this Pflichttermin belongs to („Ist ein Pflichttermin“ in the closure form,
+   * server/services/closureRequirement.ts): changed and deleted only there, at most one per closure. The service
+   * deletes the Termin before its closure; should a closure go otherwise, the Termin stays as an ordinary one (set null).
+   */
+  closureId: integer('closure_id').references(() => closures.id, { onDelete: 'set null' }),
+}, table => [index('calendar_events_date').on(table.date), uniqueIndex('calendar_events_closure').on(table.closureId)])
 
 /**
  * The days an appointment's Fortbildung went into a person's plan (server/services/eventTraining.ts): written when the
