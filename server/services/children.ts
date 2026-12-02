@@ -397,7 +397,7 @@ export function updateChildHealth(
 ): void {
   loadEditableChild(db, actor, facilityId, id, today, now)
   settleDue(db, id, today, now)
-  const health: Partial<ChildHealthInput> = {
+  const health: ChildHealthSaveInput = {
     measlesProof: input.measlesProof,
     measlesProofDate: checkedDate(input.measlesProofDate),
     infectionBriefingDate: checkedDate(input.infectionBriefingDate),

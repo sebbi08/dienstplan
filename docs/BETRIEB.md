@@ -233,8 +233,8 @@ Einrichtung, auch wenn sie dort anders heißt.
 unter *Einstellungen → Kinder → Reiter der Übersicht* fest: Reiter anlegen, umbenennen, ordnen, löschen; je Reiter
 Spalten aus den Fragen (nach Bereich) und den festen Feldern der Akte wählen und ordnen (Geburtsdatum, Gruppe,
 Adresse, künftige Schule, Masernnachweis, Belehrung, Allergien, Kinderarzt, Medikamente, Abholberechtigte,
-Sorgeberechtigte, Kontaktverbote, Anruf-Reihenfolge, Telefonnummern, Elterngespräche). Nach dem Update hat jede Einrichtung die bisherigen acht Reiter
-mit denselben Spalten – die Übersicht sieht aus wie vorher. Löscht eine Einrichtung alle Reiter, zeigt die Übersicht
+Sorgeberechtigte, Kontaktverbote, Anruf-Reihenfolge, Telefonnummern, Elterngespräche). Nach dem Update hat jede
+Einrichtung die bisherigen acht Reiter mit denselben Spalten – die Übersicht sieht aus wie vorher. Löscht eine Einrichtung alle Reiter, zeigt die Übersicht
 nur einen Hinweis.
 
 *Für den Betrieb:* Die alten Spalten der Einwilligungen in der Tabelle `children` (`consent_*`, `may_take_temperature`,
@@ -423,8 +423,9 @@ Beobachtungsbogen bleibt also offen.
   **Anwesenheit** (kleiner Hinweis „Medikamente“ in der Zeile, der Text in der Infospalte, auch auf dem Ausdruck der
   Anwesenheit) und als Tabletten-Zeichen in der **Liste** der Kinder.
 - Der **Kinderarzt** mit Telefon steht im Kasten „Wichtig“ unter der Anruf-Reihenfolge.
-- Sehen darf beides, wer die Akte bzw. die Anwesenheit sieht – genau wie die Allergien. Beim Löschen einer Akte
-  gehen die Angaben mit der Akte; in der Datensicherung sind sie wie alle Daten der Akte enthalten.
+- Die Medikamente sieht, wer die Akte oder die Anwesenheit sieht, den Kinderarzt, wer die Akte sieht (in der
+  Anwesenheit steht er nicht) – genau wie die Allergien. Beim Löschen einer Akte gehen die Angaben mit der Akte; in der
+  Datensicherung sind sie wie alle Daten der Akte enthalten.
 - Nach dem Update sind die Felder bei allen Kindern leer.
 
 ### Kinderakte drucken
@@ -797,10 +798,9 @@ steht (der erste Eintrag setzt ihn von selbst; Tage davor bleiben leer und zähl
 - **„Kommt“** und **„Geht“** stehen rechts in der Zeile; du brauchst die Zeile dafür nicht zu öffnen.
 - **Antippen** der Zeile öffnet alles zum Kind: Aufenthalte mit den Zeiten, **Abholzeit**, die **Essen**, die
   **Infospalte** (die **Allergien und Unverträglichkeiten** und die **Medikamente** aus der Akte, bei „nein“ zum
-  Insektenschutz **„kein
-  Insektenschutz“**, und das Feld **„Was ist heute passiert“** für kurze Notizen über den Tag, z. B. „hingefallen,
-  Knie gekühlt“, damit sie beim Abholen weitergegeben werden), den **Verlauf** sowie **„Abwesend“** und **„Abholer
-  ankündigen“**. Du kannst mehrere Zeilen gleichzeitig öffnen; beim Neuladen der Seite sind sie wieder zu. Andere
+  Insektenschutz **„kein Insektenschutz“**, und das Feld **„Was ist heute passiert“** für kurze Notizen über den Tag,
+  z. B. „hingefallen, Knie gekühlt“, damit sie beim Abholen weitergegeben werden), den **Verlauf** sowie
+  **„Abwesend“** und **„Abholer ankündigen“**. Du kannst mehrere Zeilen gleichzeitig öffnen; beim Neuladen der Seite sind sie wieder zu. Andere
   Inhalte der Akte und vertrauliche Dokumente erscheinen hier nie.
 - **Gruppen einklappen**: Ein Tipp auf die Gruppenüberschrift klappt die Gruppe ein oder aus. Das merkt sich das
   Gerät. Eine eingeklappte Gruppe zeigt ihre **überfälligen Kinder** (Abholzeit überschritten) weiter an, und die
