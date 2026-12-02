@@ -91,14 +91,18 @@ export function isFullCreditTraining(entry: TrainingEntry): boolean {
     && entry.start !== null && entry.end !== null
 }
 
+/** The code Schließtag (a closure day credited like leave, no leave used). */
+export const CLOSURE_DAY = 'closure_day'
+
 /**
  * The day credits worked time although a Fortbildung crediting the daily target is planned: every such entry is a
- * full-credit Fortbildung (no Urlaub, Krank, Fortbildung without the mark, whole Büro day …). Anything above the daily
- * target becomes overtime.
+ * full-credit Fortbildung (no Urlaub, Krank, Fortbildung without the mark, whole Büro day …) – or a Schließtag: a course
+ * on a Schließtag (a Pflichttermin as Fortbildung, server/services/eventTraining.ts) counts its whole time instead of the
+ * Schließtag's daily target, never both. Anything above the daily target becomes overtime.
  */
 export function creditsFullDuration(entries: TrainingEntry[]): boolean {
-  return entries.some(isFullCreditTraining)
-    && !entries.some(entry => (entry.creditMode === 'daily_target' && !isFullCreditTraining(entry)) || isFullDayTimed(entry))
+  return entries.some(isFullCreditTraining) && !entries.some(entry => (entry.creditMode === 'daily_target'
+    && !isFullCreditTraining(entry) && entry.codeKey !== CLOSURE_DAY) || isFullDayTimed(entry))
 }
 
 /** The day credits its daily target whatever was worked or stamped: creditsDailyTarget, unless creditsFullDuration. */

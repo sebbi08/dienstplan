@@ -7,6 +7,7 @@ import {
 import {
   createCalendarEvent, deleteCalendarEvent, listCalendarEvents, updateCalendarEvent, type CalendarEventInput, type CalendarEventOptions,
 } from '../../server/services/calendar'
+import { createClosure, deleteClosure, updateClosure } from '../../server/services/closures'
 import { applyToCells, updateEntryTimes } from '../../server/services/entries'
 import { confirmEventAttendance, getEventAttendance } from '../../server/services/eventRequirements'
 import { removedTrainingDays, trainingConflictWarnings } from '../../server/services/eventTraining'
@@ -15,7 +16,7 @@ import { loadEmployees, loadEntries } from '../../server/services/queries'
 import { releaseMonth } from '../../server/services/release'
 import { deleteRequirementType } from '../../server/services/requirements'
 import { computeDay } from '../../shared/domain/balance'
-import { cellKey } from '../../shared/domain/cells'
+import { cellFillColor, cellKey, shownCellEntries } from '../../shared/domain/cells'
 import type { SessionUser } from '../../shared/types/api'
 import { addEmployee, addGroup, addUser, codeId, createTestDb, errorCode, requirementTypeId } from '../helpers/fixtures'
 
@@ -149,14 +150,14 @@ describe('Pflichttermin as Fortbildung: entries for the participants', () => {
     expect(createCalendarEvent(db, 1, input({ date: '2026-12-12', visibility: 'employees', employeeIds: [anna] }), opts).planEntries!.daysOff).toEqual([])
   })
 
-  it('a closure is a reason only where the person has the closure booking (a pädagogischer Tag puts it in for those working)', () => {
-    const closure = db.insert(closures).values({ facilityId: 1, startDate: DAY, endDate: DAY, label: 'Päd. Tag', mode: 'closure_day' }).returning().get()
+  it('an „Urlaub“ closure is a reason only where the person has the closure booking (those working get it)', () => {
+    const closure = db.insert(closures).values({ facilityId: 1, startDate: DAY, endDate: DAY, label: 'Weihnachten', mode: 'vacation' }).returning().get()
     db.insert(entries).values({
-      employeeId: anna, date: DAY, kind: 'code', absenceCodeId: codeId(db, 'closure_day'), closureId: closure.id, countsAsStaff: true,
+      employeeId: anna, date: DAY, kind: 'code', absenceCodeId: codeId(db, 'vacation'), closureId: closure.id, countsAsStaff: true,
       updatedAt: NOW.toISOString(),
     }).run()
     const event = createCalendarEvent(db, 1, input({ visibility: 'employees', employeeIds: [anna, ben] }), opts)
-    expect(event.planEntries!.skipped).toEqual([{ employeeId: anna, name: 'Anna', reason: 'closure', dates: [DAY] }])
+    expect(event.planEntries!.skipped).toEqual([{ employeeId: anna, name: 'Anna', reason: 'leave', dates: [DAY] }])
     expect(cellsOf()).toEqual([[ben, DAY]])
   })
 
@@ -504,5 +505,103 @@ describe('crediting in the hours account', () => {
     const entry = loadEntries(db, { employeeId: anna, from: DAY, to: DAY })[0]!
     updateEntryTimes(db, leitung, 1, entry.id, { start: 540, end: 1020, breakStart: null, breakEnd: null, fullCredit: false })
     expect(computeDay(info, DAY, loadEntries(db, { employeeId: anna, from: DAY, to: DAY })).delta).toBe(0)
+  })
+})
+
+describe('Pflichttermin as Fortbildung on a Schließtag: the entry with its time, the Schließtag stays', () => {
+  const COURSE = { start: 540, end: 960 } // 9:00–16:00
+  const schliesstag = (startDate = DAY, endDate = DAY) => createClosure(db, leitung, 1, { startDate, endDate, label: 'Teamtag', mode: 'closure_day' }, NOW)
+  const dayOf = (employeeId: number, date = DAY) => loadEntries(db, { employeeId, from: date, to: date })
+  const codesOf = (employeeId: number, date = DAY) => dayOf(employeeId, date).map(entry => [entry.codeKey, entry.start, entry.end])
+  const infoOf = (employeeId: number) => loadEmployees(db, 1).find(employee => employee.id === employeeId)!.info
+
+  it('puts the Fortbildung beside the Schließtag booking; none of those days is listed as skipped', () => {
+    const closure = schliesstag()
+    const event = createCalendarEvent(db, 1, input({ ...COURSE, trainingFullCredit: false }), opts)
+    expect(event.planEntries).toMatchObject({ added: 4, skipped: [] })
+    for (const employeeId of [anna, ben, carla, lea]) {
+      expect(codesOf(employeeId)).toEqual([['closure_day', null, null], ['training', 540, 960]])
+    }
+    // The booking is still the closure's.
+    expect(loadEntries(db, { closureId: closure.id })).toHaveLength(4)
+  })
+
+  it('an „Urlaub“ closure (and its days booked as Schließtag for a joiner without leave) still keeps it out and is listed', () => {
+    createClosure(db, leitung, 1, { startDate: DAY, endDate: DAY, label: 'Weihnachten', mode: 'vacation' }, NOW)
+    const event = createCalendarEvent(db, 1, input({ ...COURSE, visibility: 'employees', employeeIds: [anna] }), opts)
+    expect(event.planEntries).toMatchObject({ added: 0, skipped: [{ employeeId: anna, reason: 'leave', dates: [DAY] }] })
+    const other = db.insert(closures).values({ facilityId: 1, startDate: '2026-12-02', endDate: '2026-12-02', label: 'Sommer', mode: 'vacation' }).returning().get()
+    db.insert(entries).values({
+      employeeId: ben, date: '2026-12-02', kind: 'code', absenceCodeId: codeId(db, 'closure_day'), closureId: other.id, countsAsStaff: true,
+      updatedAt: NOW.toISOString(),
+    }).run()
+    const second = createCalendarEvent(db, 1, input({ ...COURSE, date: '2026-12-02', visibility: 'employees', employeeIds: [ben] }), opts)
+    expect(second.planEntries).toMatchObject({ added: 0, skipped: [{ employeeId: ben, reason: 'closure', dates: ['2026-12-02'] }] })
+  })
+
+  it('„Urlaub nur an Schließtagen“: a Schließtag is a working day for her – the normal Fortbildung, as before', () => {
+    db.update(employees).set({ closureOnlyFromYear: 2026 }).where(eq(employees.id, anna)).run()
+    schliesstag()
+    createCalendarEvent(db, 1, input({ ...COURSE, visibility: 'employees', employeeIds: [anna] }), opts)
+    expect(codesOf(anna)).toEqual([['training', 540, 960]])
+  })
+
+  it('hours: the Schließtag counts by default, the course time instead of it with „Ganze Dauer“ – never both', () => {
+    schliesstag()
+    const event = createCalendarEvent(db, 1, input({ ...COURSE, visibility: 'employees', employeeIds: [anna], trainingFullCredit: false }), opts)
+    expect(computeDay(infoOf(anna), DAY, dayOf(anna))).toMatchObject({ target: 240, credit: 240, delta: 0 })
+    updateCalendarEvent(db, 1, event.id, input({ ...COURSE, visibility: 'employees', employeeIds: [anna], trainingFullCredit: true }), opts)
+    // 9:00–16:00 less the legal 30 minutes.
+    expect(computeDay(infoOf(anna), DAY, dayOf(anna))).toMatchObject({ target: 240, credit: 390, delta: 150 })
+  })
+
+  it('the plan: away at the course – no „Eintrag fehlt“, not counted as working in the group', () => {
+    schliesstag()
+    createCalendarEvent(db, 1, input({ ...COURSE, visibility: 'employees', employeeIds: [anna, lea] }), opts)
+    const plan = getMonthPlan(db, leitung, 1, 2026, 12, TODAY)
+    expect(plan.admin!.warnings.filter(warning => 'date' in warning && warning.date === DAY && 'employeeId' in warning)).toEqual([])
+    expect(plan.attendance[String(baeren)]?.[DAY] ?? 0).toBe(0)
+    // The cell shows the course time only; the Schließtag stays as its color.
+    const cell = plan.entries.filter(entry => entry.employeeId === anna && entry.date === DAY)
+    expect(shownCellEntries(cell).map(entry => entry.label)).toEqual(['9:00–16:00'])
+    expect(cellFillColor(cell)).toBe(cell.find(entry => entry.codeKey === 'closure_day')!.color)
+  })
+
+  it('changing or deleting the Termin touches only its own entries: the Schließtag always stays', () => {
+    schliesstag()
+    const event = createCalendarEvent(db, 1, input({ ...COURSE, visibility: 'employees', employeeIds: [anna, ben] }), opts)
+    expect(updateCalendarEvent(db, 1, event.id, input({ start: 600, end: 900, visibility: 'employees', employeeIds: [anna] }), opts))
+      .toMatchObject({ changed: 1, removed: 1 })
+    expect(codesOf(anna)).toEqual([['closure_day', null, null], ['training', 600, 900]])
+    expect(codesOf(ben)).toEqual([['closure_day', null, null]])
+    deleteCalendarEvent(db, 1, event.id, opts)
+    expect(codesOf(anna)).toEqual([['closure_day', null, null]])
+  })
+
+  it('a Schließtag closure made (or extended) over a day with such a Fortbildung is booked beside it; deleting it leaves the Fortbildung', () => {
+    createCalendarEvent(db, 1, input({ ...COURSE, endDate: '2026-12-02', visibility: 'employees', employeeIds: [anna] }), opts)
+    special(ben, DAY, 480, 720) // a duty: replaced as before
+    const closure = schliesstag()
+    expect(codesOf(anna)).toEqual([['closure_day', null, null], ['training', 540, 960]])
+    expect(codesOf(ben)).toEqual([['closure_day', null, null]])
+    updateClosure(db, leitung, 1, closure.id, { startDate: DAY, endDate: '2026-12-02', label: 'Teamtag', mode: 'closure_day' }, NOW)
+    expect(codesOf(anna, '2026-12-02')).toEqual([['closure_day', null, null], ['training', 540, 960]])
+    deleteClosure(db, leitung, 1, closure.id, NOW)
+    expect(codesOf(anna)).toEqual([['training', 540, 960]])
+  })
+
+  it('a closure turned into „Urlaub“ takes the Termin\'s Fortbildung (Urlaub keeps the day free); an „Urlaub“ closure replaces it as before', () => {
+    const closure = schliesstag()
+    createCalendarEvent(db, 1, input({ ...COURSE, endDate: '2026-12-02', visibility: 'employees', employeeIds: [anna] }), opts)
+    updateClosure(db, leitung, 1, closure.id, { startDate: DAY, endDate: DAY, label: 'Teamtag', mode: 'vacation' }, NOW)
+    expect(codesOf(anna)).toEqual([['vacation', null, null]])
+    createClosure(db, leitung, 1, { startDate: '2026-12-02', endDate: '2026-12-02', label: 'Brückentag', mode: 'vacation' }, NOW)
+    expect(codesOf(anna, '2026-12-02')).toEqual([['vacation', null, null]])
+  })
+
+  it('a Fortbildung entered by hand over a Schließtag replaces the cell, as before', () => {
+    schliesstag()
+    codeEntry(anna, DAY, 'training', COURSE)
+    expect(codesOf(anna)).toEqual([['training', 540, 960]])
   })
 })

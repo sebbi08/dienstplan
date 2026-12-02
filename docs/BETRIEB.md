@@ -2395,8 +2395,9 @@ den Dienstplan schreiben.
   Änderungsprotokoll mit der Person, die gespeichert hat. Die App merkt sich, welche Einträge aus dem Termin stammen und
   an welchen Tagen sie welche Fortbildung eingetragen hat.
 - **Wer nichts bekommt**: wer an dem Tag noch nicht oder nicht mehr beschäftigt ist, in einer anderen Einrichtung
-  aushilft, Feiertag hat, eine **eigene** Schließzeit/einen Schließtag gebucht hat (wer in einer Schließzeit arbeitet,
-  z. B. an einem pädagogischen Tag, bekommt die Fortbildung), Urlaub hat, abwesend ist (Krank, Mutterschutz, Elternzeit,
+  aushilft, Feiertag hat, eine **eigene** Schließzeit im Modus „Urlaub“ gebucht hat (wer in einer Schließzeit arbeitet,
+  z. B. an einem pädagogischen Tag, bekommt die Fortbildung; zu Schließzeiten im Modus „Schließtag“ siehe „Am
+  Schließtag“ unten), Urlaub hat, abwesend ist (Krank, Mutterschutz, Elternzeit,
   längere Abwesenheit, Schule …) oder schon eine Fortbildung eingetragen hat. Eine längere Abwesenheit gilt dabei an
   **jedem** Tag ihres Zeitraums, auch am Wochenende – ein im Dienstplan eingetragener Mutterschutz auch an einem Samstag,
   an dem der Mutterschutz selbst nicht im Plan steht. Steht an dem Tag ein Eintrag **in der Zeit
@@ -2410,6 +2411,34 @@ den Dienstplan schreiben.
   (Pflichttermin) 9:00–17:00 nicht eingetragen – ein Eintrag liegt in dieser Zeit …“; ohne den Titel, weil auch
   Dienstplaner ihn sehen, für die der Termin nicht gilt), bis der Tag eine Fortbildung hat oder der Eintrag aus der Zeit
   ist. Dann den Eintrag verschieben und den Termin noch einmal speichern, oder die Fortbildung von Hand eintragen.
+- **Am Schließtag** (so entschieden am 2.12.2026): Liegt der Termin auf einem Tag, an dem die Person eine
+  Schließzeit im Modus **„Schließtag“** gebucht hat (z. B. ein Teamtag oder Fortbildungstag, an dem die Kita zu ist),
+  bekommt sie die Fortbildung **trotzdem** – mit Uhrzeit und Pause aus dem Termin. Der Schließtag bleibt **im
+  Hintergrund** bestehen (er wird weder gelöscht noch ersetzt). Im Dienstplan steht in der Zelle **nur die Uhrzeit**,
+  z. B. „9:00–16:00“ – weder „Fortbildung“ noch „Schließtag“; die Zelle hat die Farbe des Schließtags, beim Zeigen mit
+  der Maus steht „Fortbildung an einem Schließtag“. Der **Titel** des Termins steht wie immer in der Spalte „Info 1“,
+  für alle, die den Termin sehen dürfen (siehe „Eingetragene Termine“). So auch im Ausdruck/PDF, am Tablet und in
+  „Mein Dienstplan“; im Jahreskalender steht der Tag als Fortbildung. Das Fenster nach dem Speichern listet diese
+  Tage nicht als „nicht eingetragen“.
+  - **Stunden** zählen nie doppelt: ohne „Ganze Dauer als Arbeitszeit anrechnen“ zählt der Tag wie ein Schließtag
+    (Tagessoll), die Fortbildung bringt nichts dazu; **mit** dem Häkchen zählt die ganze Zeit des Kurses (abzüglich
+    Pause) **statt** des Tagessolls des Schließtags. Das gilt überall gleich: Stundenkonto, Soll/Ist, Wochen- und
+    Monatssummen, Zeiterfassung.
+  - Die Person ist beim Kurs, nicht im Haus: Sie zählt nicht als anwesend (Gruppe, Tagesüberblick,
+    Personalschlüssel, Besetzungsregeln), und es gibt kein „Eintrag fehlt“.
+  - Eine Schließzeit im Modus **„Urlaub“** hält den Tag weiter frei (das Fenster nennt ihn wie bisher mit „Urlaub“),
+    ebenso Krank, Urlaub, längere Abwesenheit usw. Wer **„Urlaub nur an Schließtagen“** hat, arbeitet am Schließtag
+    ohnehin und bekommt die Fortbildung ganz normal.
+  - Ändern oder Löschen des Termins passt nur seine eigenen Einträge an; der Schließtag bleibt immer. Wird die
+    Schließzeit gelöscht (oder der Tag aus ihr herausgenommen), bleibt die Fortbildung als normale „Fortbildung 9:00–16:00“
+    stehen. Wird eine Schließzeit im Modus „Schließtag“ **nach** dem Termin angelegt oder über einen solchen Tag
+    verlängert, bucht die App den Schließtag **neben** die Fortbildung aus dem Termin – das Ergebnis ist dasselbe, wie
+    wenn der Termin danach gekommen wäre (andere Einträge des Tages ersetzt die Schließzeit wie bisher). Eine Schließzeit
+    im Modus „Urlaub“ ersetzt die Fortbildung wie bisher; wird eine Schließzeit von „Schließtag“ auf „Urlaub“
+    umgestellt, entfernt die App die Fortbildung aus dem Termin an diesen Tagen ebenso (Urlaub hält den Tag frei).
+  - Eine Fortbildung, die man **von Hand** über einen Schließtag einträgt, ersetzt den Schließtag wie bisher. Steht
+    eine Fortbildung mit Uhrzeit neben einem Schließtag (auch von Hand dazugefügt oder nach einer Änderung von Hand),
+    wird die Zelle genauso angezeigt und gezählt.
 - **Ändern**: Speichern mit anderer Uhrzeit, Pause, anderen Tagen oder anderen Teilnehmenden passt **nur die Einträge
   aus dem Termin** an (neu, geändert, verschoben, entfernt) – und **nur ab heute**. Tage vor heute bleiben, wie sie sind:
   Was dort steht, ist der Nachweis, wer da war, auch wenn sich die Gruppen inzwischen geändert haben (das Fenster sagt es
@@ -3159,7 +3188,9 @@ nicht als „gestempelt an einem Abwesenheitstag“. Die Hinweise zum Arbeitszei
 Uhrzeit zählt dort immer als Arbeit, Abschnitt 22). Im Dienstplan steht der Eintrag als „Fortbildung 9:00–17:00 (volle
 Dauer)“; das Häkchen ist Teil der Freigabe (ändert es sich, ist die Zelle „geändert“). Die Pflichttermine setzen das
 Häkchen mit „Ganze Dauer als Arbeitszeit anrechnen“ selbst (Abschnitt 17). Bei Schule und anderen Codes gibt es das
-Häkchen nicht.
+Häkchen nicht. Steht die Fortbildung neben einem **Schließtag** (ein Pflichttermin an einem Schließtag, Abschnitt 17
+„Am Schließtag“), zählt mit dem Häkchen die ganze Zeit statt des Tagessolls des Schließtags, ohne es das Tagessoll –
+nie beides.
 
 ### Kinder der Mitarbeitenden, „Kind krank“ und Kinderkrankentage
 

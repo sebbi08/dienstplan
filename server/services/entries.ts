@@ -253,7 +253,12 @@ export function dropStaleSickLeave(db: Db, cell: CellRef): void {
  */
 export function applyToCells(
   db: Db, actor: SessionUser, facilityId: number, cells: CellRef[], mode: ApplyMode, input: EntryInput | null,
-  options: { now?: Date; closureId?: number | null } = {},
+  options: {
+    now?: Date
+    closureId?: number | null
+    /** Entries 'replace' leaves in their cells (a Schließtag booked beside a Pflichttermin's Fortbildung, closures.ts). */
+    keep?: ReadonlySet<number>
+  } = {},
 ): ApplyEntriesResultDto {
   if (mode !== 'clear' && !input) throw new ServiceError(400, 'entry_required')
   const own = facilityEmployeeGroups(db, facilityId)
@@ -340,7 +345,7 @@ export function applyToCells(
         // Entering a shift into a cell with VZ/Büro adds it next to them instead of removing them.
         const keepTimedCodes = mode === 'replace' && (values?.kind === 'shift' || values?.kind === 'special')
         for (const existing of loadEntries(tx, cellFilter)) {
-          const kept = keepTimedCodes && existing.start !== null && isTargetGapCode(existing.codeKey)
+          const kept = (keepTimedCodes && existing.start !== null && isTargetGapCode(existing.codeKey)) || options.keep?.has(existing.id) === true
           if (!kept) tx.delete(entries).where(eq(entries.id, existing.id)).run()
         }
       }

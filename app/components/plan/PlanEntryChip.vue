@@ -8,7 +8,10 @@ import { chipClasses } from '~/utils/colors'
  * `editable`: a click on the chip opens the edit dialog (the parent handles the click). `groupName`: the duty counts for
  * this group instead of the person's home group (shown as a small tag).
  */
-const props = defineProps<{ entry: EntryDto; removable?: boolean; editable?: boolean; cellTitle?: string; groupName?: string | null }>()
+const props = defineProps<{
+  /** closureDayTraining: a Fortbildung on a Schließtag, shown with its time only (shownCellEntries). */
+  entry: EntryDto & { closureDayTraining?: true }; removable?: boolean; editable?: boolean; cellTitle?: string; groupName?: string | null
+}>()
 const emit = defineEmits<{ remove: [id: number] }>()
 
 /** Additional breaks carry "[h:mm–h:mm]" as label; show them as "Pause h:mm–h:mm". */
@@ -20,6 +23,7 @@ const breakText = computed(() => {
 })
 const title = computed(() => {
   const own = [
+    props.entry.closureDayTraining ? de.plan.closureDayTraining : '',
     props.entry.shortLabel, props.entry.homeOffice ? de.plan.homeOffice : '', props.entry.note,
     props.groupName ? de.groups.tagHint(props.groupName) : '',
   ].filter(Boolean).join(' · ')

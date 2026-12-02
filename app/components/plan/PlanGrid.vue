@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cellFillColor, cellKey, noteKey } from '#shared/domain/cells'
+import { cellFillColor, cellKey, noteKey, shownCellEntries } from '#shared/domain/cells'
 import { formatDuration, formatSignedDuration, formatTime } from '#shared/domain/time'
 import { dayWarnings, type DayWarning } from '#shared/domain/warningList'
 import { applyWarningRules } from '#shared/domain/warningRules'
@@ -91,7 +91,8 @@ function isEntryEditable(key: string, entry: EntryDto): boolean {
 function onEntryClick(key: string, entry: EntryDto, event: MouseEvent) {
   if (!isEntryEditable(key, entry) || event.shiftKey || event.ctrlKey || event.metaKey) return
   event.stopPropagation()
-  emit('editEntry', entry)
+  // The stored entry, not its shown form (a Fortbildung on a Schließtag shows only its time).
+  emit('editEntry', props.plan.entries.find(candidate => candidate.id === entry.id) ?? entry)
 }
 
 // Own scroll area sized to end at the window bottom, so the page does not scroll as well.
@@ -331,7 +332,8 @@ const rows = computed(() => props.plan.days.map((day) => {
       busy: busy.value.has(key),
       quick: quickEntryAllowed({ busy: busy.value.has(key), marker }),
       marker,
-      entries: marker ? [] : cellEntries,
+      // A Fortbildung on a Schließtag shows only its time, the Schließtag only as the cell color (shownCellEntries).
+      entries: marker ? [] : shownCellEntries(cellEntries),
       changed: Boolean(props.plan.changes[key]),
       pending: Boolean(pending),
       missing: cellWarnings.some(warning => warning.type === 'missing_entry'),

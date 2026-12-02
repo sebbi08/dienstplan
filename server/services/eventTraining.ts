@@ -10,7 +10,8 @@ import type { Warning } from '../../shared/domain/warnings'
 import type { EntryDto, EventTrainingRemovedDayDto, EventTrainingResultDto, SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
-  absenceCodes, calendarEventEmployees, calendarEventGroups, calendarEvents, employeeRequirements, employees, entries, eventTrainingDays,
+  absenceCodes, calendarEventEmployees, calendarEventGroups, calendarEvents, closures, employeeRequirements, employees, entries,
+  eventTrainingDays,
 } from '../db/schema'
 import { logChange } from './changeLog'
 import { describeCellAt } from './entries'
@@ -28,6 +29,11 @@ import { loadEmployees, loadEntries, type EmployeeRecord } from './queries'
  * these; entries made by hand are never touched (a generated entry changed by hand becomes one, entries.ts). Days a
  * participant is away or busy get none (trainingSkipReason) and are reported. With „Ganze Dauer als Arbeitszeit
  * anrechnen“ the entries credit their whole time less the break (entries.full_credit, balance.ts).
+ *
+ * On a Schließtag (the person's booking of a closure in „Schließtag“ mode, closureDayBookings) the Fortbildung goes in
+ * beside the booking, which stays: the cell shows only the time (shownCellEntries), the day credits the Schließtag – or,
+ * with „Ganze Dauer“, the course time instead (creditsFullDuration). A closure in „Schließtag“ mode booked later keeps
+ * these entries and goes in beside them (closures.ts); one turned into „Urlaub“ removes them.
  *
  * What stays as it is:
  * - Days before today: only creating the appointment writes them (or switching „im Dienstplan eintragen“ on for one that
@@ -120,6 +126,19 @@ function removedByHand(db: Db, eventId: number): Set<string> {
   return new Set(notedDays(db, eventId).map(row => cellKey(row.employeeId, row.date)).filter(key => !linked.has(key)))
 }
 
+/**
+ * The ids of the people's bookings of a closure in „Schließtag“ mode (closures.mode 'closure_day', home entries) from–to:
+ * no reason to leave the Fortbildung out – it goes in beside them, the Schließtag stays (trainingSkipReason, closureDay).
+ * A booking of an „Urlaub“ closure (also a joiner's day booked as Schließtag for want of leave) is none of them.
+ */
+export function closureDayBookings(db: Db, employeeIds: readonly number[], from: IsoDate, to: IsoDate): Set<number> {
+  if (employeeIds.length === 0) return new Set()
+  return new Set(db.select({ id: entries.id }).from(entries).innerJoin(closures, eq(closures.id, entries.closureId)).where(and(
+    eq(closures.mode, 'closure_day'), inArray(entries.employeeId, [...employeeIds]), gte(entries.date, from), lte(entries.date, to),
+    isNull(entries.helpFacilityId),
+  )).all().map(row => row.id))
+}
+
 interface PlannedDay {
   employee: EmployeeRecord
   date: IsoDate
@@ -147,6 +166,7 @@ function plannedDays(
     entry => cellKey(entry.employeeId, entry.date),
   )
   const generated = new Set(db.select({ id: entries.id }).from(entries).where(eq(entries.calendarEventId, event.id)).all().map(row => row.id))
+  const closureDays = closureDayBookings(db, people.map(employee => employee.id), days[0]!, days.at(-1)!)
   // A booked Mutterschutz is a long absence on every day of it, also where its code is not in the cell (a Saturday).
   const maternity = new Set([...bookedMaternityDates(db, people.map(employee => employee.id))]
     .flatMap(([employeeId, dates]) => dates.map(date => cellKey(employeeId, date))))
@@ -156,7 +176,8 @@ function plannedDays(
       const day = byCell.get(cellKey(employee.id, date)) ?? []
       const others = day.filter(entry => !generated.has(entry.id))
       const skip = trainingSkipReason({
-        date, info: employee.info, entries: others, span: { start: event.start, end: event.end },
+        date, info: employee.info, entries: others.map(entry => (closureDays.has(entry.id) ? { ...entry, closureDay: true } : entry)),
+        span: { start: event.start, end: event.end },
         bookedMaternity: maternity.has(cellKey(employee.id, date)),
       })
         ?? (removed.has(cellKey(employee.id, date)) ? 'removed' : null)

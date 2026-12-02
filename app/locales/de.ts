@@ -572,6 +572,8 @@ export const de = {
     stillMissing: (duration: string) => `noch ${duration} h`,
     empty: '(leer)', removeEntry: 'Eintrag entfernen', legend: 'Legende',
     editEntryHint: 'Klicken zum Bearbeiten',
+    // A Fortbildung on a Schließtag (e.g. a Pflichttermin): the cell shows only its time, the Schließtag stays as the color.
+    closureDayTraining: 'Fortbildung an einem Schließtag',
     homeOffice: 'Homeoffice',
     menuShifts: 'Dienste', menuCodes: 'Codes', menuMore: 'Weiteres',
     helperFrom: (facility: string) => `Aushilfe aus ${facility}`, helperPrint: '(Aushilfe)',

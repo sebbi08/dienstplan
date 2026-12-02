@@ -1,4 +1,6 @@
-import type { EntryKind, IsoDate, Minutes } from './types'
+import { CLOSURE_DAY, TRAINING } from './balance'
+import { formatTime } from './time'
+import type { CodeKey, EntryKind, IsoDate, Minutes } from './types'
 
 export function cellKey(employeeId: number, date: IsoDate): string {
   return `${employeeId}|${date}`
@@ -24,4 +26,22 @@ export function cellFillColor<C extends string>(
   if (fullDay) return fullDay.color
   if (entries.length > 0 && entries.every(entry => entry.kind === 'code')) return entries[0]!.color
   return null
+}
+
+type ShownEntry = { kind: EntryKind; codeKey: CodeKey | null; start: Minutes | null; end: Minutes | null; label: string }
+
+const isTimedTraining = (entry: ShownEntry) => entry.kind === 'code' && entry.codeKey === TRAINING && entry.start !== null && entry.end !== null
+
+/**
+ * The entries a plan cell shows as chips (the plan and its printout/PDF, the tablet's plan, „Mein Dienstplan“). A
+ * Fortbildung with times on a Schließtag – a Pflichttermin as Fortbildung over a closure day (server/services/eventTraining.ts) –
+ * shows only its time („9:00–16:00“, marked closureDayTraining for the hint); the Schließtag stays in the background:
+ * no chip, only the cell's color (cellFillColor of all entries). The Termin's title stands in the Info column for its
+ * audience. Any other cell is shown as it is. The data is unchanged: hours, warnings and the change log read every entry.
+ */
+export function shownCellEntries<T extends ShownEntry>(entries: T[]): (T & { closureDayTraining?: true })[] {
+  if (!entries.some(isTimedTraining) || !entries.some(entry => entry.kind === 'code' && entry.codeKey === CLOSURE_DAY)) return entries
+  return entries.filter(entry => entry.codeKey !== CLOSURE_DAY).map(entry => (isTimedTraining(entry)
+    ? { ...entry, label: `${formatTime(entry.start!)}–${formatTime(entry.end!)}`, closureDayTraining: true as const }
+    : entry))
 }

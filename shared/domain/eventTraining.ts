@@ -48,6 +48,12 @@ export type TrainingDayEntry = Pick<DomainEntry, 'kind' | 'codeKey' | 'creditMod
   helpFacilityId?: number | null
   /** Booked by a closure (Schließzeit). */
   closureId?: number | null
+  /**
+   * The person's booking of a closure in „Schließtag“ mode (closures.mode 'closure_day'): no reason – the Fortbildung
+   * goes in beside it and the Schließtag stays in the background (missing = no; the booking of an „Urlaub“ closure keeps
+   * the day free as before).
+   */
+  closureDay?: boolean
 }
 
 export interface TrainingDay {
@@ -80,14 +86,17 @@ function privateReason(codeKey: CodeKey | null): TrainingSkipReason {
 /**
  * Why the participant gets no Fortbildung on the day, or null when it can go in: not employed (yet or any more), helping
  * out in another facility, a public holiday of the home facility, the person's closure booking (Schließzeit, Schließtag
- * – a facility closure the person works in, e.g. a pädagogischer Tag, is no reason), a long absence (Langzeitkrank,
+ * – a facility closure the person works in, e.g. a pädagogischer Tag, is no reason; nor is the booking of a closure in
+ * „Schließtag“ mode, closureDay: the day is checked as if it were not there), a long absence (Langzeitkrank,
  * Kur/Reha: `sick`, Sonstiges: `absent`), a full Elternzeit, a booked Mutterschutz (`maternity`, every day of it) or a
  * private code (Krank, Kind krank: `sick`; Mutterschutz, Beschäftigungsverbot: `maternity`), a Fortbildung already entered, an absence without times (Urlaub, Schule …), and –
  * `conflict` – a whole Büro/VZ day or an entry whose time overlaps the appointment's. Other entries stay and the
  * Fortbildung goes in beside them. Weekends are days like any other.
  */
 export function trainingSkipReason(day: TrainingDay): TrainingSkipReason | null {
-  const { date, info, entries, span } = day
+  const { date, info, span } = day
+  // A Schließtag booking stays in the background: the Fortbildung goes in beside it.
+  const entries = day.entries.filter(entry => entry.closureDay !== true)
   if (!isEmployedOn(info, date)) return 'not_employed'
   if (entries.some(entry => entry.helpFacilityId != null)) return 'elsewhere'
   if (isHolidayIn(date, info.holidays)) return 'holiday'

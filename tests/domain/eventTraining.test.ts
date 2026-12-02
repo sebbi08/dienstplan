@@ -3,8 +3,9 @@ import {
   computeDay, creditedWithoutStamping, creditsFullDuration, creditsTargetOnly, dayCredit, fullCreditBreakMinutes, fullCreditMinutes,
   isFullCreditTraining, type ActualTime,
 } from '../../shared/domain/balance'
+import { shownCellEntries } from '../../shared/domain/cells'
 import { cellIdentity } from '../../shared/domain/releaseDiff'
-import { describeCellDetailed } from '../../shared/domain/describe'
+import { describeCell, describeCellDetailed } from '../../shared/domain/describe'
 import {
   mayChangeTrainingEvent, trainingBreakError, trainingDays, trainingSkipReason, visibleSkipReason, type TrainingDay,
 } from '../../shared/domain/eventTraining'
@@ -182,5 +183,56 @@ describe('mayChangeTrainingEvent', () => {
     expect(mayChangeTrainingEvent(false, false)).toBe(true)
     expect(mayChangeTrainingEvent(true, false)).toBe(false)
     expect(mayChangeTrainingEvent(true, true)).toBe(true)
+  })
+})
+
+describe('Fortbildung on a Schließtag: the Schließtag stays in the background', () => {
+  const at = (changes: Partial<TrainingDay> = {}): TrainingDay => ({
+    date: day, info: partTime, entries: [], span: { start: 540, end: 960 }, ...changes,
+  })
+  /** The person's booking of a closure in „Schließtag“ mode. */
+  const closureDay = () => ({ ...code(1, day, 'closure_day', 'daily_target'), closureId: 3, closureDay: true })
+
+  it('a Schließtag booking is no reason: the Fortbildung goes in beside it', () => {
+    expect(trainingSkipReason(at({ entries: [closureDay()] }))).toBeNull()
+  })
+  it('the other reasons stay: an entry in its time, a private absence, a Fortbildung already there', () => {
+    expect(trainingSkipReason(at({ entries: [closureDay(), shift(1, day, 480, 720)] }))).toBe('conflict')
+    expect(trainingSkipReason(at({ entries: [closureDay(), code(1, day, 'sick', 'daily_target')] }))).toBe('sick')
+    expect(trainingSkipReason(at({ entries: [closureDay(), code(1, day, 'training', 'daily_target', 600, 660)] }))).toBe('training')
+  })
+  it('a booking of an „Urlaub“ closure (or a Schließtag without the mark) still keeps it out', () => {
+    expect(trainingSkipReason(at({ entries: [{ ...code(1, day, 'vacation', 'daily_target'), closureId: 3 }] }))).toBe('closure')
+    expect(trainingSkipReason(at({ entries: [code(1, day, 'vacation', 'daily_target')] }))).toBe('leave')
+    expect(trainingSkipReason(at({ entries: [{ ...code(1, day, 'closure_day', 'daily_target'), closureId: 3 }] }))).toBe('closure')
+  })
+
+  const schliesstag = code(1, day, 'closure_day', 'daily_target')
+  it('hours: the day credits the Schließtag; the Fortbildung adds nothing (never twice)', () => {
+    expect(computeDay(partTime, day, [schliesstag, training(false, 540, 960)])).toMatchObject({ target: 240, credit: 240, delta: 0 })
+    expect(creditsTargetOnly([schliesstag, training(false, 540, 960)])).toBe(true)
+  })
+  it('hours: with „Ganze Dauer“ the course time counts instead of the Schließtag (9:00–16:00 → 6:30)', () => {
+    expect(creditsFullDuration([schliesstag, training(true, 540, 960)])).toBe(true)
+    expect(computeDay(partTime, day, [schliesstag, training(true, 540, 960)])).toMatchObject({ target: 240, credit: 390, delta: 150 })
+    // Urlaub or Krank still decide the day.
+    expect(computeDay(partTime, day, [code(1, day, 'vacation', 'daily_target'), training(true, 540, 960)]).credit).toBe(240)
+  })
+
+  const labelled = <T extends DomainEntry>(entry: T, label: string) => ({ ...entry, label })
+  it('the cell shows only the course time; the Schließtag shows as the cell color only', () => {
+    const cell = [labelled(schliesstag, 'Schließtag'), labelled(training(true, 540, 960), 'Fortbildung 9:00–16:00')]
+    const shown = shownCellEntries(cell)
+    expect(shown.map(entry => entry.label)).toEqual(['9:00–16:00'])
+    expect(shown[0]!.closureDayTraining).toBe(true)
+    expect(describeCell(shown)).toBe('9:00–16:00')
+  })
+  it('any other cell is shown as it is', () => {
+    const plain = [labelled(training(false), 'Fortbildung 9:00–17:00')]
+    expect(shownCellEntries(plain)).toEqual(plain)
+    const untimed = [labelled(schliesstag, 'Schließtag'), labelled(code(1, day, 'training', 'daily_target'), 'Fortbildung')]
+    expect(shownCellEntries(untimed)).toEqual(untimed)
+    const withDuty = [labelled(schliesstag, 'Schließtag'), labelled(shift(1, day, 420, 540), '7:00–9:00')]
+    expect(shownCellEntries(withDuty)).toEqual(withDuty)
   })
 })

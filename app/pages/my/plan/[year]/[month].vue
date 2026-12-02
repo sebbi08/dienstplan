@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cellFillColor } from '#shared/domain/cells'
+import { cellFillColor, shownCellEntries } from '#shared/domain/cells'
 import { weekday } from '#shared/domain/dates'
 import { formatDuration } from '#shared/domain/time'
 import type { MyPlanDayDto, MyPlanDto, MyTimeDto, RecordedDayDto, TimeRecordDto } from '#shared/types/api'
@@ -104,7 +104,7 @@ function rowClass(day: MyPlanDayDto): string {
             <span v-if="day.longAbsence" class="text-xs text-gray-600">{{ de.longAbsence.myPlanLabel }}</span>
           </div>
           <div v-if="day.entries.length || helpFacilityNames(day).length" class="flex flex-wrap items-center gap-1 rounded px-1 py-0.5" :class="fillClass(day)">
-            <PlanEntryChip v-for="entry in day.entries" :key="entry.id" :entry="entry" />
+            <PlanEntryChip v-for="entry in shownCellEntries(day.entries)" :key="entry.id" :entry="entry" />
             <span v-for="name in helpFacilityNames(day)" :key="name" class="text-xs text-gray-600">{{ de.myPlan.helpOutIn(name) }}</span>
           </div>
           <div v-if="time?.enabled && recordedOf(day.date)" class="text-xs">
@@ -145,7 +145,7 @@ function rowClass(day: MyPlanDayDto): string {
           </td>
           <td class="px-3 py-1.5" :class="fillClass(day)">
             <div class="flex flex-wrap items-center gap-1">
-              <PlanEntryChip v-for="entry in day.entries" :key="entry.id" :entry="entry" />
+              <PlanEntryChip v-for="entry in shownCellEntries(day.entries)" :key="entry.id" :entry="entry" />
               <span v-for="name in helpFacilityNames(day)" :key="name" class="text-xs text-gray-600">{{ de.myPlan.helpOutIn(name) }}</span>
             </div>
           </td>
