@@ -5,7 +5,7 @@ import { can, type PermissionKey } from '../../shared/domain/permissions'
 import { computedSchoolStart, type SchoolCutoff } from '../../shared/domain/schoolStart'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
-  ArchivedChildDto, BirthdayDto, ChildHealthInput, ChildListItemDto, ChildMasterInput, ChildMasterUpdateInput, ChildRecordDto,
+  ArchivedChildDto, BirthdayDto, ChildHealthInput, ChildHealthSaveInput, ChildListItemDto, ChildMasterInput, ChildMasterUpdateInput, ChildRecordDto,
   ChildrenOverviewDto, ConsentAnswerInput, GroupAccess, OpenChildDto, OverviewContactDto, PlannedChildDto, PlannedChildrenDto,
   ReviewSection, SectionStamp,
 } from '../../shared/types/api'
@@ -387,20 +387,24 @@ export function adoptDistrictSchool(
     .where(eq(children.id, id)).run()
 }
 
+/**
+ * Saves the health section. The Kinderarzt and the medications are only changed when given (a page from before they
+ * existed sends neither); the other fields always.
+ */
 export function updateChildHealth(
-  db: Db, actor: ChildActor, facilityId: number, id: number, input: ChildHealthInput, today: IsoDate,
+  db: Db, actor: ChildActor, facilityId: number, id: number, input: ChildHealthSaveInput, today: IsoDate,
   now: Date = new Date(),
 ): void {
   loadEditableChild(db, actor, facilityId, id, today, now)
   settleDue(db, id, today, now)
-  const health: ChildHealthInput = {
-    ...input,
+  const health: Partial<ChildHealthInput> = {
+    measlesProof: input.measlesProof,
     measlesProofDate: checkedDate(input.measlesProofDate),
     infectionBriefingDate: checkedDate(input.infectionBriefingDate),
     allergies: input.allergies.trim(),
-    pediatricianName: input.pediatricianName.trim(),
-    pediatricianPhone: input.pediatricianPhone.trim(),
-    medications: input.medications.trim(),
+    ...(input.pediatricianName !== undefined && { pediatricianName: input.pediatricianName.trim() }),
+    ...(input.pediatricianPhone !== undefined && { pediatricianPhone: input.pediatricianPhone.trim() }),
+    ...(input.medications !== undefined && { medications: input.medications.trim() }),
   }
   db.update(children).set({ ...health, ...clearedReviews('health'), ...sectionStamp('health', actor.id, now) })
     .where(eq(children.id, id)).run()

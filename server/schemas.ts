@@ -618,9 +618,10 @@ export const childHealthSchema = z.object({
   measlesProofDate: optionalDate,
   infectionBriefingDate: optionalDate,
   allergies: z.string().max(2000),
-  pediatricianName: z.string().max(200),
-  pediatricianPhone: z.string().max(50),
-  medications: z.string().max(2000),
+  // Optional: a page loaded before these fields existed leaves them out, and the stored values stay.
+  pediatricianName: z.string().max(200).optional(),
+  pediatricianPhone: z.string().max(50).optional(),
+  medications: z.string().max(2000).optional(),
 })
 /** The answers to the facility's consent questions as saved from the record (null = keine Angabe). */
 export const childConsentsSchema = z.object({

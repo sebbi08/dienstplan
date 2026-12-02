@@ -219,6 +219,13 @@ export interface ChildHealthInput {
 }
 
 /**
+ * Saving the health section: the Kinderarzt and the medications may be left out (a page loaded before they existed);
+ * a left-out field keeps its stored value.
+ */
+export type ChildHealthSaveInput = Omit<ChildHealthInput, 'pediatricianName' | 'pediatricianPhone' | 'medications'>
+  & Partial<Pick<ChildHealthInput, 'pediatricianName' | 'pediatricianPhone' | 'medications'>>
+
+/**
  * A consent question of the facility (Einwilligungen & Erlaubnisse, Einstellungen → Kinder): the full `text`, the
  * `short` column head of the overview and its free `area`. A hidden one is no longer asked; its answers stay.
  * `builtinKey`: one of the questions that were fixed fields before (shared/domain/childConsents.ts), else null.

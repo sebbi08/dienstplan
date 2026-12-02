@@ -187,14 +187,30 @@ describe('child records', () => {
       }, TODAY, NOW))).toBe('invalid_date')
     })
 
-    it('accepts the Kinderarzt and the medications up to their length, and requires them', () => {
+    it('accepts the Kinderarzt and the medications up to their length, and accepts a save without them', () => {
       const ok = (values: Partial<ChildHealthInput>) => childHealthSchema.safeParse({ ...EMPTY_HEALTH, ...values }).success
       expect(ok({ pediatricianName: 'x'.repeat(200), pediatricianPhone: '0'.repeat(50), medications: 'm'.repeat(2000) })).toBe(true)
       expect(ok({ pediatricianName: 'x'.repeat(201) })).toBe(false)
       expect(ok({ pediatricianPhone: '0'.repeat(51) })).toBe(false)
       expect(ok({ medications: 'm'.repeat(2001) })).toBe(false)
-      const { medications: _, ...withoutMedications } = EMPTY_HEALTH
-      expect(childHealthSchema.safeParse(withoutMedications).success).toBe(false)
+      // A page loaded before the update sends none of them: still valid.
+      const { pediatricianName: _n, pediatricianPhone: _p, medications: _m, ...oldForm } = EMPTY_HEALTH
+      expect(childHealthSchema.parse(oldForm)).toEqual(oldForm)
+    })
+
+    it('keeps the stored Kinderarzt and medications when a save leaves them out (a page from before the update)', () => {
+      const id = createChild(db, admin, 1, master(), NOW)
+      updateChildHealth(db, admin, 1, id, {
+        ...EMPTY_HEALTH, pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray',
+      }, TODAY, NOW)
+      const { pediatricianName: _n, pediatricianPhone: _p, medications: _m, ...oldForm } = EMPTY_HEALTH
+      updateChildHealth(db, admin, 1, id, { ...oldForm, allergies: ' Kiwi ' }, TODAY, NOW)
+      expect(getChild(db, admin, id, TODAY).health).toMatchObject({
+        allergies: 'Kiwi', pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray',
+      })
+      // Only the one given changes; an empty one clears.
+      updateChildHealth(db, admin, 1, id, { ...oldForm, medications: '' }, TODAY, NOW)
+      expect(getChild(db, admin, id, TODAY).health).toMatchObject({ pediatricianName: 'Dr. Sommer', medications: '' })
     })
 
     it('answers child_not_found for children of another facility and for unknown ids', () => {
