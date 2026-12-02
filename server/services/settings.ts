@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { ALL_WEEKDAYS } from '../../shared/domain/openingHours'
 import { validateSpan, type TimeSpan } from '../../shared/domain/time'
 import type { CreditMode, IsoDate, Minutes } from '../../shared/domain/types'
+import type { CoverageMode } from '../../shared/domain/warnings'
 import type { CodeDto, ColorKey, CoverageRuleDto, SessionUser, SettingsDto, ShiftChangeResult, TemplateDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { absenceCodes, coverageRules, shiftTemplates } from '../db/schema'
@@ -42,6 +43,8 @@ export interface CoverageRuleInput {
   groupId?: number | null
   /** Weekdays the rule is checked on (mask Mo = 1 … Fr = 16); left out: all on create, kept on update. */
   weekdays?: number
+  /** „Genau dieser Dienst“ (exact) or „Zeitraum besetzt“ (span, needs an end); left out: exact on create, kept on update. */
+  mode?: CoverageMode
 }
 
 function requireLabel(label: string): string {
@@ -58,13 +61,15 @@ function normalizeTemplate(input: TemplateInput) {
   return { ...rest, label, shortLabel: input.shortLabel.trim() }
 }
 
-function normalizeRule(db: Db, facilityId: number, input: CoverageRuleInput) {
+/** `storedMode`: the mode of the rule being updated, which a left-out mode keeps (a span then still needs its end). */
+function normalizeRule(db: Db, facilityId: number, input: CoverageRuleInput, storedMode: CoverageMode = 'exact') {
   const label = requireLabel(input.label)
   if (input.groupId !== undefined) assertGroup(db, facilityId, input.groupId)
   const invalid = input.start % 5 !== 0 || input.minCount < 1
     || (input.weekdays !== undefined && (!Number.isInteger(input.weekdays) || input.weekdays < 1 || input.weekdays > ALL_WEEKDAYS))
     || (input.end !== null && (input.end % 5 !== 0 || input.end <= input.start))
   if (invalid) throw new ServiceError(400, 'invalid_rule')
+  if ((input.mode ?? storedMode) === 'span' && input.end === null) throw new ServiceError(400, 'rule_span_end_required')
   return { ...input, label }
 }
 
@@ -105,7 +110,9 @@ export function createCoverageRule(db: Db, facilityId: number, input: CoverageRu
 }
 
 export function updateCoverageRule(db: Db, facilityId: number, id: number, input: CoverageRuleInput): CoverageRuleDto {
-  const row = db.update(coverageRules).set(normalizeRule(db, facilityId, input)).where(ownRule(facilityId, id)).returning().get()
+  const stored = db.select({ mode: coverageRules.mode }).from(coverageRules).where(ownRule(facilityId, id)).get()
+  if (!stored) throw new ServiceError(404, 'rule_not_found')
+  const row = db.update(coverageRules).set(normalizeRule(db, facilityId, input, stored.mode)).where(ownRule(facilityId, id)).returning().get()
   if (!row) throw new ServiceError(404, 'rule_not_found')
   return row
 }

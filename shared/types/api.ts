@@ -40,7 +40,7 @@ import type { MarkSummary } from '../domain/timeMarks'
 import type { JobKey, StoredPayGroup } from '../domain/tvoed'
 import type { CodeKey, CreditMode, DomainEntry, EntryKind, IsoDate, Minutes } from '../domain/types'
 import type { ApplicantKind, ApplicantStatus, InfoVisitStatus } from '../domain/visits'
-import type { CoverageRule, DayHoursContext, Warning } from '../domain/warnings'
+import type { CoverageMode, CoverageRule, DayHoursContext, Warning } from '../domain/warnings'
 import type { WarningRule, WarningRuleScope } from '../domain/warningRules'
 
 export const COLOR_KEYS = ['neutral', 'gray', 'green', 'yellow', 'blue', 'red', 'violet', 'orange'] as const
@@ -1311,6 +1311,8 @@ export interface CoverageRuleDto {
   groupId: number | null
   /** Weekdays the rule is checked on (mask Mo = 1 … Fr = 16; 31 = all). */
   weekdays: number
+  /** „Genau dieser Dienst“ (exact) or „Zeitraum besetzt“ (span, always with an end). */
+  mode: CoverageMode
 }
 
 export interface DayRowDto {

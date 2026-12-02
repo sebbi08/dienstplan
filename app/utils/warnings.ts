@@ -100,7 +100,10 @@ export function warningText(warning: Warning, names: Map<number, string>): strin
     case 'missing_entry':
       return de.warnings.missingEntry(names.get(warning.employeeId) ?? '?')
     case 'coverage':
-      return de.warnings.coverage(warning.label, warning.found, warning.required, warning.groupName)
+      // „Zeitraum besetzt“ names its weakest time; „Genau dieser Dienst“ counts the duties.
+      return warning.gap
+        ? de.warnings.coverageSpan(warning.label, warning.found, warning.required, formatTime(warning.gap.start), formatTime(warning.gap.end), warning.groupName)
+        : de.warnings.coverage(warning.label, warning.found, warning.required, warning.groupName)
     case 'edge':
       return de.warnings.edge(warning.edge, formatTime(warning.time), warning.found, warning.required, warning.groupName)
     case 'target_gap':

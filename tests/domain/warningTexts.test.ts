@@ -11,6 +11,14 @@ describe('warning texts', () => {
     }, names)).toBe('Bären 7:00–8:00: 1 Fachkraft, nötig 2')
   })
 
+  it('words a Pflichtdienst: exactly this duty, or a span with its weakest time („Zeitraum besetzt“)', () => {
+    const coverage = { type: 'coverage', date: '2026-10-05', ruleId: 3, label: 'Mittagsdienst', found: 1, required: 2 } as const
+    expect(warningText(coverage, names)).toBe('Mittagsdienst: 1× eingetragen (2 benötigt)')
+    expect(warningText({ ...coverage, gap: { start: 770, end: 795 } }, names)).toBe('Mittagsdienst: 1 von 2 (12:50–13:15)')
+    expect(warningText({ ...coverage, found: 0, groupName: 'Mäuse', gap: { start: 750, end: 795 } }, names))
+      .toBe('Mäuse – Mittagsdienst: 0 von 2 (12:30–13:15)')
+  })
+
   it('words a stamp on a day with a full-day absence', () => {
     expect(warningText({ type: 'record_on_absence', date: '2026-10-05', employeeId: 1 }, names)).toBe(
       'Anna: gestempelt trotz ganztägiger Abwesenheit (z. B. Urlaub, Schließtag) – die Zeit zählt erst, wenn der Tag im Dienstplan geändert wird',

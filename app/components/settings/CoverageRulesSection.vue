@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ALL_WEEKDAYS } from '#shared/domain/openingHours'
 import { parseTime } from '#shared/domain/time'
+import { COVERAGE_MODES, type CoverageMode } from '#shared/domain/warnings'
 import type { CoverageRuleDto, GroupColor, SettingsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { coverageRuleSections } from '~/utils/coverageRuleSections'
@@ -14,6 +15,8 @@ interface RuleForm {
   id: number | null; label: string; start: string; end: string; minCount: number; active: boolean; groupId: number
   /** Weekday mask Mo = 1 … Fr = 16. */
   weekdays: number
+  /** „Genau dieser Dienst“ or „Zeitraum besetzt“ (needs an end). */
+  mode: CoverageMode
 }
 
 const { data: settings, refresh } = await useFetch<SettingsDto>('/api/settings', { key: 'settings' })
@@ -28,7 +31,11 @@ const groupItems = computed(() => [
   ...(groups.value ?? []).map(group => ({ label: group.name, value: group.id })),
 ])
 
-const emptyRule = (): RuleForm => ({ id: null, label: '', start: '', end: '', minCount: 1, active: true, groupId: 0, weekdays: ALL_WEEKDAYS })
+const modeItems = COVERAGE_MODES.map(mode => ({ label: de.settings.ruleModes[mode], value: mode }))
+
+const emptyRule = (): RuleForm => ({
+  id: null, label: '', start: '', end: '', minCount: 1, active: true, groupId: 0, weekdays: ALL_WEEKDAYS, mode: 'exact',
+})
 const rules = ref<RuleForm[]>([])
 const newRule = ref(emptyRule())
 // Any save on the page reloads the shared settings: rows with unsaved edits keep them unless they were just saved.
@@ -37,7 +44,7 @@ const justSaved = new Set<number>()
 watch(settings, (value) => {
   const fresh = (value?.coverageRules ?? []).map((r: CoverageRuleDto): RuleForm => ({
     id: r.id, label: r.label, start: timeText(r.start), end: timeText(r.end), minCount: r.minCount, active: r.active,
-    groupId: r.groupId ?? 0, weekdays: r.weekdays,
+    groupId: r.groupId ?? 0, weekdays: r.weekdays, mode: r.mode,
   }))
   rules.value = mergeRows(rules.value, built, fresh, justSaved)
   built = builtRows(fresh)
@@ -49,8 +56,8 @@ function rowDirty(form: RuleForm): boolean {
   const saved = settings.value?.coverageRules.find(rule => rule.id === form.id)
   if (!saved) return false
   return !sameValue(
-    [form.label, timeKey(form.start), timeKey(form.end), Number(form.minCount), form.active, form.groupId, form.weekdays],
-    [saved.label, saved.start, saved.end, saved.minCount, saved.active, saved.groupId ?? 0, saved.weekdays],
+    [form.label, timeKey(form.start), timeKey(form.end), Number(form.minCount), form.active, form.groupId, form.weekdays, form.mode],
+    [saved.label, saved.start, saved.end, saved.minCount, saved.active, saved.groupId ?? 0, saved.weekdays, saved.mode],
   )
 }
 useDirty(() => [...rules.value, newRule.value].some(rowDirty))
@@ -84,8 +91,9 @@ async function saveRule(form: RuleForm) {
   const end = optionalTime(form.end)
   if (start === null || end === undefined) return void toast.add({ title: de.settings.invalidTime, color: 'error' })
   if (form.weekdays === 0) return void toast.add({ title: de.settings.ruleWeekdaysMissing, color: 'error' })
+  if (form.mode === 'span' && end === null) return void toast.add({ title: de.settings.ruleSpanEndMissing, color: 'error' })
   const body = {
-    label: form.label, start, end, minCount: form.minCount, active: form.active, weekdays: form.weekdays,
+    label: form.label, start, end, minCount: form.minCount, active: form.active, weekdays: form.weekdays, mode: form.mode,
     // Without groups the rule's group is left as it is (always the whole facility then).
     ...(hasGroups.value ? { groupId: form.groupId || null } : {}),
   }
@@ -111,13 +119,14 @@ const textInput = 'w-full min-w-24 rounded border border-gray-300 px-1 py-0.5'
 <template>
   <section class="space-y-2 rounded-lg bg-white p-4 ring-1 ring-gray-200">
     <h2 class="font-semibold">{{ de.settings.rules }}</h2>
-    <p class="text-xs text-gray-500">{{ de.settings.rulesHint }}</p>
+    <MoreHint class="text-xs text-gray-500" :text="de.settings.rulesHint" :more="de.settings.rulesHintMore" />
     <div class="overflow-x-auto">
       <table class="w-full text-sm">
         <thead class="text-left text-xs text-gray-500">
           <tr>
             <th :class="cell">{{ de.settings.label }}</th><th :class="cell">{{ de.settings.ruleStart }}</th>
-            <th :class="cell">{{ de.settings.ruleEnd }}</th><th :class="cell">{{ de.settings.minCount }}</th>
+            <th :class="cell">{{ de.settings.ruleEnd }}</th><th :class="cell">{{ de.settings.ruleMode }}</th>
+            <th :class="cell">{{ de.settings.minCount }}</th>
             <th :class="cell">{{ de.settings.ruleWeekdays }}</th>
             <th v-if="hasGroups" :class="cell">{{ de.settings.ruleGroup }}</th>
             <th :class="cell">{{ de.settings.active }}</th><th />
@@ -126,7 +135,7 @@ const textInput = 'w-full min-w-24 rounded border border-gray-300 px-1 py-0.5'
         <tbody>
           <template v-for="row in ruleRows" :key="row.key">
             <tr v-if="row.heading !== null">
-              <td :colspan="hasGroups ? 8 : 7" class="px-2 pt-3 pb-1">
+              <td :colspan="hasGroups ? 9 : 8" class="px-2 pt-3 pb-1">
                 <span
                   class="inline-block rounded px-2 py-0.5 text-xs font-semibold text-gray-800"
                   :class="row.color ? groupColorClasses[row.color] : 'bg-gray-100'"
@@ -137,6 +146,9 @@ const textInput = 'w-full min-w-24 rounded border border-gray-300 px-1 py-0.5'
               <td :class="cell"><input v-model="row.form.label" maxlength="100" :class="textInput" :aria-label="de.settings.label"></td>
               <td :class="cell"><TimeInput v-model="row.form.start" class="w-20" :aria-label="de.settings.ruleStart" @keydown.enter="saveRule(row.form)" /></td>
               <td :class="cell"><TimeInput v-model="row.form.end" class="w-20" :aria-label="de.settings.ruleEnd" @keydown.enter="saveRule(row.form)" /></td>
+              <td :class="cell">
+                <USelect v-model="row.form.mode" :items="modeItems" class="w-44" :aria-label="de.settings.ruleMode" />
+              </td>
               <td :class="cell"><input v-model.number="row.form.minCount" type="number" min="1" max="20" class="w-16 rounded border border-gray-300 px-1 py-0.5" :aria-label="de.settings.minCount"></td>
               <td :class="cell">
                 <WorkdayPicker v-model="row.form.weekdays" :aria-label="de.settings.ruleWeekdays" />

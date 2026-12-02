@@ -113,9 +113,17 @@ describe('facilities', () => {
     const krippe = createFacility(db, 'Krippe').id
     const copied = db.select().from(coverageRules).where(eq(coverageRules.facilityId, krippe)).all()
     expect(copied.find(candidate => candidate.label === rule.label)!.weekdays).toBe(1)
+    expect(copied.every(candidate => candidate.mode === 'exact')).toBe(true)
     expect(copied.filter(candidate => candidate.label !== rule.label).every(candidate => candidate.weekdays === 31)).toBe(true)
     expect(getOpeningHours(db, krippe).facility).toBeNull()
     expect(db.select().from(facilities).where(eq(facilities.id, krippe)).get()).toMatchObject({ minAtOpening: 1, minAtClosing: 1 })
+  })
+
+  it('copies the mode of the coverage rules („Zeitraum besetzt“)', () => {
+    createCoverageRule(db, 1, { label: 'Mittagsdienst', start: 750, end: 795, minCount: 2, active: true, mode: 'span' })
+    const krippe = createFacility(db, 'Krippe').id
+    const copied = db.select().from(coverageRules).where(eq(coverageRules.facilityId, krippe)).all()
+    expect(copied.find(candidate => candidate.label === 'Mittagsdienst')).toMatchObject({ start: 750, end: 795, mode: 'span' })
   })
 
   it('gives a new facility Snack 9:30 and Mittagessen 12:00 since always, not the first facility\'s meals', () => {

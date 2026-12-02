@@ -1051,6 +1051,13 @@
       "when": 1796113570965,
       "tag": "0149_employee_emergency_contact_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "6",
+      "when": 1796195085176,
+      "tag": "0150_coverage_rule_mode",
+      "breakpoints": true
     }
   ]
 }

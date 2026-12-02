@@ -1,6 +1,7 @@
 import type { SlotState } from '#shared/domain/dayOverview'
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '#shared/domain/longAbsence'
 import type { Qualification, StaffingMethod } from '#shared/domain/staffing/types'
+import type { CoverageMode } from '#shared/domain/warnings'
 import type { GroupColor, MeetingKind, StaffingEstimateReason } from '#shared/types/api'
 
 const days = (count: number) => (count === 1 ? '1 Tag' : `${count.toLocaleString('de-DE')} Tage`)
@@ -714,6 +715,9 @@ export const de = {
     /** A group rule names its group first: „Mäuse – Frühdienst ab 7:00: 1× eingetragen (2 benötigt)“. */
     coverage: (label: string, found: number, required: number, group?: string) =>
       `${group ? `${group} – ` : ''}${label}: ${found}× eingetragen (${required} benötigt)`,
+    /** „Zeitraum besetzt“ with its weakest time: „Mäuse – Mittagsdienst: 1 von 2 (12:50–13:15)“. */
+    coverageSpan: (label: string, found: number, required: number, from: string, to: string, group?: string) =>
+      `${group ? `${group} – ` : ''}${label}: ${found} von ${required} (${from}–${to})`,
     /** „Mäuse – 7:00 Öffnung: niemand eingeplant“ / „7:00 Öffnung: 1 von 2 eingeplant“. */
     edge: (edge: 'opening' | 'closing', time: string, found: number, required: number, group?: string) =>
       `${group ? `${group} – ` : ''}${time} ${edge === 'opening' ? 'Öffnung' : 'Schließung'}: ${found === 0 ? 'niemand' : `${found} von ${required}`} eingeplant`,
@@ -1668,10 +1672,14 @@ export const de = {
     addTemplate: 'Dienst hinzufügen', codes: 'Codes', color: 'Farbe', creditMode: 'Anrechnung',
     codesProviderOnly: 'Codes kann nur der Träger ändern.',
     creditModeConfirm: 'Die geänderte Anrechnung gilt auch für alle bereits eingetragenen Tage mit diesem Code. Dadurch ändern sich die Stundenkonten rückwirkend. Trotzdem speichern?',
-    rules: 'Pflichtdienste', rulesHint: 'Die App warnt an jedem gewählten Werktag, an dem weniger Dienste mit diesem Beginn (und optional Ende) eingetragen sind. An Tagen, die bei den Öffnungszeiten als „geschlossen“ eingetragen sind, wird nicht gewarnt.',
+    rules: 'Pflichtdienste', rulesHint: 'Die App warnt an jedem gewählten Werktag, an dem zu wenige eingeplant sind. An Tagen, die bei den Öffnungszeiten als „geschlossen“ eingetragen sind, wird nicht gewarnt.',
+    rulesHintMore: '„Genau dieser Dienst“ zählt die Dienste mit diesem Beginn (und optional Ende). „Zeitraum besetzt“ zählt alle Betreuungskräfte im Haus, egal mit welchem Dienst: Zu jeder Zeit von Beginn bis Ende müssen mindestens so viele da sein. Pausen, VZ, Büro, Arzt, Homeoffice und Haushaltskraft zählen nicht.',
     ruleWeekdays: 'Wochentage', ruleWeekdaysMissing: 'Wähle mindestens einen Wochentag.',
     ruleStart: 'Beginn', ruleEnd: 'Ende (optional)', minCount: 'Mindestanzahl', active: 'aktiv', addRule: 'Pflichtdienst hinzufügen',
     ruleGroup: 'Gilt für', ruleWholeFacility: 'ganze Einrichtung',
+    /** How a rule counts (CoverageMode). */
+    ruleMode: 'Art', ruleModes: { exact: 'Genau dieser Dienst', span: 'Zeitraum besetzt' } satisfies Record<CoverageMode, string>,
+    ruleSpanEndMissing: 'Für „Zeitraum besetzt“ bitte auch ein Ende angeben.',
     /** Block headings of the mandatory duties list. */
     ruleSectionFacility: 'Ganze Einrichtung', ruleSectionUnknown: 'ohne bekannte Gruppe', ruleSectionNew: 'Neuer Pflichtdienst',
     backup: 'Datensicherung', backupHint: 'Lädt eine vollständige Kopie der Datenbank herunter (nur für den Träger, weil sie auch Vertragsangaben enthält). Bewahre sie an einem sicheren Ort auf.',
@@ -4278,6 +4286,7 @@ export const de = {
     not_a_timed_entry: 'Dieser Eintrag hat keine Uhrzeiten.',
     home_office_not_allowed: 'Homeoffice geht nur bei Diensten mit Uhrzeit.',
     invalid_rule: 'Bitte gültige Uhrzeiten (5-Minuten-Raster, Ende nach Beginn) und eine Mindestanzahl ab 1 angeben.',
+    rule_span_end_required: 'Für „Zeitraum besetzt“ bitte auch ein Ende angeben.',
     opening_hours_invalid: 'Die Schließzeit muss nach der Öffnungszeit liegen.',
     opening_hours_incomplete: 'Bitte trag Öffnung und Schließung ein oder hake „geschlossen“ an.',
     opening_min_invalid: 'Die Mindestzahl muss zwischen 1 und 20 liegen.',

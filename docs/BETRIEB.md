@@ -960,6 +960,21 @@ Leitung und Träger stellen beides unter Einstellungen ein, jeweils für die Ein
   Bisherige Pflichtdienste gelten weiter an allen Werktagen. An einem als „geschlossen“ eingetragenen Tag wird kein
   Pflichtdienst geprüft (bei einer Gruppe: gilt „geschlossen“ der Gruppe, falls sie eigene Zeiten hat, sonst der
   Einrichtung).
+- **Art eines Pflichtdienstes:** In der Spalte **„Art“** wählst du, wie gezählt wird:
+  - **„Genau dieser Dienst“** (voreingestellt, alle bisherigen Pflichtdienste bleiben so): Es zählen die Dienste, die
+    genau zum Beginn anfangen (und, wenn eingetragen, genau zum Ende aufhören). Die Warnung lautet z. B.
+    „Frühdienst ab 7:00: 1× eingetragen (2 benötigt)“.
+  - **„Zeitraum besetzt“**: Beginn **und Ende** sind Pflicht. Es zählen alle Betreuungskräfte, die im Haus sind, egal
+    mit welchem Dienst – zu **jedem** Zeitpunkt von Beginn bis Ende müssen mindestens so viele da sein, wie die
+    Mindestanzahl sagt. Wer 7:45–16:00 arbeitet, zählt also für einen Mittagsdienst 12:30–13:15. Eine Übergabe zählt
+    durchgehend (A bis 13:00, B ab 13:00 = 1 Person). Nicht gezählt werden: Pausen (die Pause des Dienstes und
+    zusätzliche Pausen), Codes mit Uhrzeit im Dienst (VZ, Büro, Arzt, Überstundenfrei), Homeoffice, Dienste, die nicht
+    als Betreuungskraft zählen (z. B. „HK Haushaltskraft“), und Dienste während einer eingetragenen längeren
+    Abwesenheit. Aushilfen aus anderen Einrichtungen zählen mit. Wer zwei Einträge gleichzeitig hat, zählt einmal. Bei
+    einem Pflichtdienst einer Gruppe zählen nur die Dienste dieser Gruppe. Die Warnung nennt die geringste Zahl und die
+    erste Zeit, in der es so wenige sind, z. B. „Mittagsdienst: 1 von 2 (12:50–13:15)“. Ausblenden, „Zur Kenntnis
+    genommen“, Wochentage, „geschlossen“ und der Vorlagen-Editor funktionieren wie bei „Genau dieser Dienst“.
+  - Neue Einrichtungen übernehmen die Art mit den Pflichtdiensten der ersten Einrichtung.
 - **Rückwirkend:** Änderungen an Öffnungszeiten und Pflichtdiensten gelten für alle Tage, auch für vergangene Monate.
   Wer nichts einträgt, bekommt keine neuen Warnungen.
 

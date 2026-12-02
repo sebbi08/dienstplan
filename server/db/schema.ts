@@ -467,6 +467,8 @@ export const coverageRules = sqliteTable('coverage_rules', {
   groupId: groupId(),
   /** Weekdays the rule is checked on: bit 0 = Monday … bit 4 = Friday (31 = every weekday). */
   weekdays: integer('weekdays').notNull().default(31),
+  /** How the rule counts (shared/domain/warnings.ts, CoverageMode): exactly this duty, or the span staffed throughout. */
+  mode: text('mode', { enum: ['exact', 'span'] }).notNull().default('exact'),
 })
 
 /**

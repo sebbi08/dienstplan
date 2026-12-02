@@ -318,8 +318,8 @@ describe('upgrading a filled database through migrateDb', () => {
       const after = sqlite.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all() as Record<string, unknown>[]
       // (weekdays of the coverage rules comes with the later 0038_opening_hours, the birthday of employees with 0044,
       // home_office of entries with 0069, of week template entries with 0070; employee_child_id of entries with 0086, the Sonderurlaub reason with 0089.)
-      // full_credit and calendar_event_id of entries with 0143_event_training.
-      expect(withoutPersonnel(withoutReminders(after.map(({ group_id: _, weekdays: __, home_office: ___, employee_child_id: ____, special_leave_reason: _reason, special_leave_text: _text, full_credit: _full, calendar_event_id: _event, ...rest }) => rest))), table)
+      // full_credit and calendar_event_id of entries with 0143_event_training; mode of the coverage rules with 0150.
+      expect(withoutPersonnel(withoutReminders(after.map(({ group_id: _, weekdays: __, mode: _mode, home_office: ___, employee_child_id: ____, special_leave_reason: _reason, special_leave_text: _text, full_credit: _full, calendar_event_id: _event, ...rest }) => rest))), table)
         .toEqual(before[table])
       expect(after.every(row => row.group_id === null), table).toBe(true)
     }
@@ -3091,6 +3091,17 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     sqlite.exec('DELETE FROM calendar_events WHERE id = 7')
     expect(count(sqlite, 'event_training_days')).toBe(0)
     expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
+  it('0150 gives every existing Pflichtdienst the mode „Genau dieser Dienst“ and keeps its values', () => {
+    const { db, sqlite } = databaseAt('0149')
+    sqlite.exec(`INSERT INTO coverage_rules (label, start, end, min_count, active, facility_id) VALUES ('Früh', 420, NULL, 1, 1, 1), ('Spät', 525, 1020, 2, 0, 1)`)
+    const before = sqlite.prepare('SELECT * FROM coverage_rules ORDER BY id').all()
+    migrateThrough(db, '0150')
+    const after = sqlite.prepare('SELECT * FROM coverage_rules ORDER BY id').all() as Record<string, unknown>[]
+    expect(after.map(({ mode, ...rest }) => [mode, rest])).toEqual((before as object[]).map(row => ['exact', row]))
+    sqlite.exec(`INSERT INTO coverage_rules (label, start, min_count, facility_id) VALUES ('Neu', 480, 1, 1)`)
+    expect(sqlite.prepare("SELECT mode FROM coverage_rules WHERE label = 'Neu'").get()).toEqual({ mode: 'exact' })
   })
 
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {

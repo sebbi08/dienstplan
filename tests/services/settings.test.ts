@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { coverageRuleSchema } from '../../server/schemas'
 import { applyToCells, updateEntryTimes } from '../../server/services/entries'
 import { loadEntries } from '../../server/services/queries'
 import {
@@ -96,6 +97,28 @@ describe('settings service', () => {
       expect(errorCode(() => createCoverageRule(db, 1, { ...input, weekdays }))).toBe('invalid_rule')
       expect(errorCode(() => updateCoverageRule(db, 1, rule.id, { ...input, weekdays }))).toBe('invalid_rule')
     }
+  })
+  it('gives coverage rules a mode: „Genau dieser Dienst“ by default, „Zeitraum besetzt“ only with an end', () => {
+    const input = { label: 'Mittagsdienst', start: 750, end: 795, minCount: 2, active: true }
+    // The seeded rules and a rule without a mode count exactly this duty.
+    expect(getSettings(db, 1).coverageRules.map(rule => rule.mode)).toEqual(['exact', 'exact', 'exact'])
+    expect(createCoverageRule(db, 1, input).mode).toBe('exact')
+    const rule = createCoverageRule(db, 1, { ...input, mode: 'span' })
+    expect(rule).toMatchObject({ mode: 'span', start: 750, end: 795 })
+    // Left out on update keeps the mode; a given one replaces it.
+    expect(updateCoverageRule(db, 1, rule.id, { ...input, minCount: 1 })).toMatchObject({ minCount: 1, mode: 'span' })
+    // A span needs an end after its start, also when the stored mode is kept.
+    expect(errorCode(() => createCoverageRule(db, 1, { ...input, end: null, mode: 'span' }))).toBe('rule_span_end_required')
+    expect(errorCode(() => updateCoverageRule(db, 1, rule.id, { ...input, end: null }))).toBe('rule_span_end_required')
+    expect(errorCode(() => createCoverageRule(db, 1, { ...input, end: 700, mode: 'span' }))).toBe('invalid_rule')
+    expect(getSettings(db, 1).coverageRules.find(candidate => candidate.id === rule.id)).toMatchObject({ end: 795, mode: 'span' })
+    // The request body takes the two modes only (left out = unchanged / exact).
+    const body = { ...input, end: 795 }
+    expect(coverageRuleSchema.parse({ ...body, mode: 'span' }).mode).toBe('span')
+    expect(coverageRuleSchema.parse(body).mode).toBeUndefined()
+    expect(coverageRuleSchema.safeParse({ ...body, mode: 'other' }).success).toBe(false)
+    // Back to the exact mode an end is optional again.
+    expect(updateCoverageRule(db, 1, rule.id, { ...input, end: null, mode: 'exact' })).toMatchObject({ end: null, mode: 'exact' })
   })
   it('gives coverage rules a group of the facility, or none for the whole facility', () => {
     const kaefer = addGroup(db, 1, 'Käfer')

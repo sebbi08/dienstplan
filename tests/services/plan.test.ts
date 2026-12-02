@@ -247,6 +247,25 @@ describe('required duties per group in the month plan (Review Focus 2)', () => {
     expect(coverage()).toEqual([])
   })
 
+  it('checks a „Zeitraum besetzt“ rule over its span: breaks drop out, a Haushaltskraft never counts', () => {
+    const lunch = createCoverageRule(db, 1, { label: 'Mittagsdienst', start: 720, end: 780, minCount: 2, active: true, mode: 'span' }).id
+    const lunchMaeuse = createCoverageRule(db, 1, {
+      label: 'Mittag Mäuse', start: 720, end: 780, minCount: 1, active: true, mode: 'span', groupId: maeuse,
+    }).id
+    write(anna, 'F1') // 7:00–13:15, no break
+    write(ben, 'S') // 8:45–17:00, break 12:10–12:40
+    write(springer, 'HK') // does not count as staff
+    expect(coverage()).toEqual([
+      { type: 'coverage', date: tuesday, ruleId: lunch, label: 'Mittagsdienst', found: 1, required: 2, gap: { start: 730, end: 760 } },
+      {
+        type: 'coverage', date: tuesday, ruleId: lunchMaeuse, label: 'Mittag Mäuse', found: 0, required: 1, groupName: 'Mäuse',
+        gap: { start: 730, end: 760 },
+      },
+    ])
+    write(springer, 'M') // 7:45–16:00, break 11:40–12:10: fills Ben's break
+    expect(coverage().map(warning => warning.ruleId)).toEqual([lunchMaeuse])
+  })
+
   it('names no group in the warnings of a facility without groups', () => {
     const plain = createTestDb()
     const leitung = addUser(plain, 'leitung', 'admin')

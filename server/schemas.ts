@@ -27,6 +27,7 @@ import { BREAK_MODES, STAMP_CHANNELS } from '../shared/domain/stamping'
 import { TEMPLATE_VISIBILITIES } from '../shared/domain/templateCategories'
 import { TEMPLATE_ENTRY_TYPES } from '../shared/domain/templateEntries'
 import { JOB_KEYS } from '../shared/domain/tvoed'
+import { COVERAGE_MODES } from '../shared/domain/warnings'
 import { TEMPLATE_INFO_MAX } from '../shared/domain/weekTemplates'
 import { COLOR_KEYS, EVE_LEAVE_OPTIONS, REVIEW_SECTIONS, type MeetingKind } from '../shared/types/api'
 
@@ -201,6 +202,8 @@ export const coverageRuleSchema = z.object({
   groupId: z.number().int().positive().nullable().optional(),
   /** Weekday mask Mo = 1 … Fr = 16; left out on update keeps the rule's weekdays, on create means all. */
   weekdays: z.number().int().min(1).max(31).optional(),
+  /** „Genau dieser Dienst“ / „Zeitraum besetzt“; left out on update keeps the rule's mode, on create means exact. */
+  mode: z.enum(COVERAGE_MODES).optional(),
 })
 
 /** One weekday's opening hours; the service checks the times, the number of days and the minimum counts. */

@@ -13,12 +13,21 @@ import type { RecordSpan } from './timeRecords'
 import type { CodeKey, DomainEntry, IsoDate, Minutes } from './types'
 import type { YouthWarning } from './youthProtection'
 
+/**
+ * How a Pflichtdienst counts: `exact` = „Genau dieser Dienst“, the duties with exactly this start (and end, if set);
+ * `span` = „Zeitraum besetzt“, the staff in the house at every moment of [start, end), whatever their duty (end required).
+ */
+export const COVERAGE_MODES = ['exact', 'span'] as const
+export type CoverageMode = typeof COVERAGE_MODES[number]
+
 export interface CoverageRule {
   id: number
   label: string
   start: Minutes
   end: Minutes | null
   minCount: number
+  /** Missing = 'exact'. */
+  mode?: CoverageMode
   /** The group the rule applies to (null or missing = the whole facility). */
   groupId?: number | null
   /** That group's name, for the warning. */
@@ -29,8 +38,14 @@ export interface CoverageRule {
 
 export type Warning =
   | { type: 'missing_entry'; date: IsoDate; employeeId: number }
-  /** groupName only for a group rule (warnings of facility rules have no such key). */
-  | { type: 'coverage'; date: IsoDate; ruleId: number; label: string; found: number; required: number; groupName?: string }
+  /**
+   * groupName only for a group rule (warnings of facility rules have no such key). `gap` only for a „Zeitraum besetzt“
+   * rule: the first maximal interval of its span in which only `found` (the minimum over the span) are there.
+   */
+  | {
+    type: 'coverage'; date: IsoDate; ruleId: number; label: string; found: number; required: number; groupName?: string
+    gap?: { start: Minutes; end: Minutes }
+  }
   /** Too few staff at opening / until closing; groupName and groupId only for a group with its own hours. */
   | { type: 'edge'; date: IsoDate; edge: 'opening' | 'closing'; time: Minutes; found: number; required: number; groupName?: string; groupId?: number }
   | { type: 'target_gap'; date: IsoDate; employeeId: number; missingMinutes: number }
@@ -150,6 +165,47 @@ function matchesRule(entry: DomainEntry, rule: CoverageRule): boolean {
     && (rule.end === null || entry.end === rule.end)
 }
 
+/**
+ * „Zeitraum besetzt“: per minute of [start, end) the people in the house – a duty counting as staff (shift or special
+ * shift, on site, countsAsStaff; for a group rule of its effective group), never in a break (of the entry or a break
+ * entry) or a timed code (VZ, Büro, Arzt, Überstundenfrei …) of the same person; a person counts once at a moment.
+ * found = the minimum over the span, gap = the first maximal interval with that minimum.
+ */
+function spanCoverage(
+  start: Minutes, end: Minutes, allEntries: CoverageDuty[], groupId: number | null,
+): { found: number; gap: { start: Minutes; end: Minutes } } {
+  const byPerson = new Map<number, CoverageDuty[]>()
+  for (const item of allEntries) {
+    const list = byPerson.get(item.entry.employeeId)
+    if (list) list.push(item)
+    else byPerson.set(item.entry.employeeId, [item])
+  }
+  const counts = new Array<number>(end - start).fill(0)
+  for (const items of byPerson.values()) {
+    const there = new Uint8Array(end - start)
+    const mark = (from: Minutes, to: Minutes, value: 0 | 1) => {
+      if (to > start && from < end) there.fill(value, Math.max(from, start) - start, Math.min(to, end) - start)
+    }
+    for (const { entry, groupId: group } of items) {
+      if (isDuty(entry) && entry.countsAsStaff && (groupId === null || group === groupId) && entry.start !== null && entry.end !== null) {
+        mark(entry.start, entry.end, 1)
+      }
+    }
+    // Breaks, and timed codes (Fortbildung with times too) of the person, whatever their group.
+    for (const { entry } of items) {
+      const blank = entry.kind === 'break' || entry.kind === 'code'
+      if (blank && entry.start !== null && entry.end !== null) mark(entry.start, entry.end, 0)
+      if (entry.breakStart !== null && entry.breakEnd !== null) mark(entry.breakStart, entry.breakEnd, 0)
+    }
+    there.forEach((value, index) => { counts[index]! += value })
+  }
+  const found = Math.min(...counts)
+  const first = counts.indexOf(found)
+  let last = first
+  while (last < counts.length && counts[last] === found) last++
+  return { found, gap: { start: start + first, end: start + last } }
+}
+
 /** The opening hours of a plan's facility and of those of its groups that have their own. */
 export interface DayHoursContext {
   facility: OpeningHours | null
@@ -211,14 +267,20 @@ export function coverageWarnings(
     const groupDay = hoursOn(ruleHours ?? null, date)
     const hasOwnDay = groupDay !== null && (groupDay.closed || groupDay.open !== null || groupDay.close !== null)
     if ((hasOwnDay ? groupDay : facilityDay)?.closed) continue
+    const base = {
+      type: 'coverage' as const, date, ruleId: rule.id, label: rule.label, required: rule.minCount,
+      ...(groupId === null ? {} : { groupName: rule.groupName ?? '' }),
+    }
+    if (rule.mode === 'span') {
+      // A span needs its end (the settings refuse a span rule without one): such a rule is not checked.
+      if (rule.end === null || rule.end <= rule.start) continue
+      const { found, gap } = spanCoverage(rule.start, rule.end, allEntries, groupId)
+      if (found < rule.minCount) warnings.push({ ...base, found, gap })
+      continue
+    }
     const found = allEntries
       .filter(item => matchesRule(item.entry, rule) && (groupId === null || item.groupId === groupId)).length
-    if (found < rule.minCount) {
-      warnings.push({
-        type: 'coverage', date, ruleId: rule.id, label: rule.label, found, required: rule.minCount,
-        ...(groupId === null ? {} : { groupName: rule.groupName ?? '' }),
-      })
-    }
+    if (found < rule.minCount) warnings.push({ ...base, found })
   }
 
   // Facility: every duty of the plan (helpers included); a group with own hours: only its own duties.
