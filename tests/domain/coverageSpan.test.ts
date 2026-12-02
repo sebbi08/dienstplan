@@ -97,6 +97,39 @@ describe('coverage rule mode „Zeitraum besetzt“ (span)', () => {
     expect(check([{ entry: shift(1, date, 420, 1020), groupId: 10 }], rule)).toEqual([])
   })
 
+  it('treats the span as half-open: a duty ending at its start or starting at its end does not count', () => {
+    const rule = { ...lunch, minCount: 1 }
+    expect(check(duties(shift(1, date, 420, 750), shift(2, date, 795, 1020)), rule)).toEqual([
+      { type: 'coverage', date, ruleId: 7, label: 'Mittagsdienst', found: 0, required: 1, gap: { start: 750, end: 795 } },
+    ])
+    // A duty of exactly the span covers it.
+    expect(check(duties(shift(1, date, 750, 795)), rule)).toEqual([])
+  })
+
+  it('clips breaks and codes that cross an edge of the span', () => {
+    const rule = { ...lunch, minCount: 1 }
+    // Break 12:20–12:40 for the span 12:30–13:15: away 12:30–12:40.
+    expect(check(duties(shift(1, date, 420, 960, 740, 760)), rule)[0]).toMatchObject({ found: 0, gap: { start: 750, end: 760 } })
+    // Arzt 13:00–14:00: away 13:00–13:15.
+    expect(check(duties(shift(1, date, 420, 960), code(1, date, 'doctor', 'timed', 780, 840)), rule)[0])
+      .toMatchObject({ found: 0, gap: { start: 780, end: 795 } })
+    // A break wholly outside the span changes nothing.
+    expect(check(duties(shift(1, date, 420, 960, 690, 720)), rule)).toEqual([])
+  })
+
+  it('never counts a duty without times (a shift without times, a whole Büro day)', () => {
+    const rule = { ...lunch, minCount: 1 }
+    const untimed = { ...shift(1, date, 0, 0), start: null, end: null }
+    expect(check(duties(untimed, code(2, date, 'office', 'timed')), rule)).toEqual([
+      { type: 'coverage', date, ruleId: 7, label: 'Mittagsdienst', found: 0, required: 1, gap: { start: 750, end: 795 } },
+    ])
+  })
+
+  it('skips a span rule without an end (or with the end before the start): the settings refuse it', () => {
+    expect(check([], { ...lunch, end: null })).toEqual([])
+    expect(check([], { ...lunch, end: 700 })).toEqual([])
+  })
+
   it('leaves the exact mode unchanged: a full-day shift does not count, no gap key', () => {
     const exact: CoverageRule = { ...lunch, mode: 'exact' }
     const [warning] = check(duties(shift(1, date, 465, 960), shift(2, date, 750, 795)), exact)

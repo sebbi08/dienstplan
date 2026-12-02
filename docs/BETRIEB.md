@@ -968,7 +968,7 @@ Leitung und Träger stellen beides unter Einstellungen ein, jeweils für die Ein
     mit welchem Dienst – zu **jedem** Zeitpunkt von Beginn bis Ende müssen mindestens so viele da sein, wie die
     Mindestanzahl sagt. Wer 7:45–16:00 arbeitet, zählt also für einen Mittagsdienst 12:30–13:15. Eine Übergabe zählt
     durchgehend (A bis 13:00, B ab 13:00 = 1 Person). Nicht gezählt werden: Pausen (die Pause des Dienstes und
-    zusätzliche Pausen), Codes mit Uhrzeit im Dienst (VZ, Büro, Arzt, Überstundenfrei), Homeoffice, Dienste, die nicht
+    zusätzliche Pausen), Codes mit Uhrzeit im Dienst (VZ, Büro, Arzt, Überstundenfrei, Fortbildung mit Uhrzeit), Homeoffice, Dienste, die nicht
     als Betreuungskraft zählen (z. B. „HK Haushaltskraft“), und Dienste während einer eingetragenen längeren
     Abwesenheit. Aushilfen aus anderen Einrichtungen zählen mit. Wer zwei Einträge gleichzeitig hat, zählt einmal. Bei
     einem Pflichtdienst einer Gruppe zählen nur die Dienste dieser Gruppe. Die Warnung nennt die geringste Zahl und die

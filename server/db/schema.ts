@@ -9,6 +9,7 @@ import type { GermanState } from '../../shared/domain/states'
 import { QUALIFICATIONS } from '../../shared/domain/staffing/types'
 import { TEMPLATE_VISIBILITIES } from '../../shared/domain/templateCategories'
 import { APPLICANT_KINDS, APPLICANT_STATUSES, INFO_VISIT_STATUSES } from '../../shared/domain/visits'
+import { COVERAGE_MODES } from '../../shared/domain/warnings'
 import { MEETING_KINDS } from '../../shared/types/api'
 
 /** The kinds of form templates and forms (shared/domain/forms.ts FORM_KINDS, kept literal here). */
@@ -468,7 +469,7 @@ export const coverageRules = sqliteTable('coverage_rules', {
   /** Weekdays the rule is checked on: bit 0 = Monday … bit 4 = Friday (31 = every weekday). */
   weekdays: integer('weekdays').notNull().default(31),
   /** How the rule counts (shared/domain/warnings.ts, CoverageMode): exactly this duty, or the span staffed throughout. */
-  mode: text('mode', { enum: ['exact', 'span'] }).notNull().default('exact'),
+  mode: text('mode', { enum: COVERAGE_MODES }).notNull().default('exact'),
 })
 
 /**

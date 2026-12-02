@@ -1672,14 +1672,17 @@ export const de = {
     addTemplate: 'Dienst hinzufügen', codes: 'Codes', color: 'Farbe', creditMode: 'Anrechnung',
     codesProviderOnly: 'Codes kann nur der Träger ändern.',
     creditModeConfirm: 'Die geänderte Anrechnung gilt auch für alle bereits eingetragenen Tage mit diesem Code. Dadurch ändern sich die Stundenkonten rückwirkend. Trotzdem speichern?',
-    rules: 'Pflichtdienste', rulesHint: 'Die App warnt an jedem gewählten Werktag, an dem zu wenige eingeplant sind. An Tagen, die bei den Öffnungszeiten als „geschlossen“ eingetragen sind, wird nicht gewarnt.',
-    rulesHintMore: '„Genau dieser Dienst“ zählt die Dienste mit diesem Beginn (und optional Ende). „Zeitraum besetzt“ zählt alle Betreuungskräfte im Haus, egal mit welchem Dienst: Zu jeder Zeit von Beginn bis Ende müssen mindestens so viele da sein. Pausen, VZ, Büro, Arzt, Homeoffice und Haushaltskraft zählen nicht.',
+    rules: 'Pflichtdienste', rulesHint: 'Die App warnt an jedem gewählten Werktag, an dem zu wenige eingeplant sind. Das Ende ist nur bei „Genau dieser Dienst“ optional. An Tagen, die bei den Öffnungszeiten als „geschlossen“ eingetragen sind, wird nicht gewarnt.',
+    rulesHintMore: '„Genau dieser Dienst“ zählt die Dienste mit diesem Beginn (und optional Ende). „Zeitraum besetzt“ zählt alle Betreuungskräfte im Haus, egal mit welchem Dienst: Zu jeder Zeit von Beginn bis Ende müssen mindestens so viele da sein. Pausen, Codes mit Uhrzeit (VZ, Büro, Arzt, Überstundenfrei, Fortbildung), Homeoffice und Haushaltskraft zählen nicht.',
     ruleWeekdays: 'Wochentage', ruleWeekdaysMissing: 'Wähle mindestens einen Wochentag.',
-    ruleStart: 'Beginn', ruleEnd: 'Ende (optional)', minCount: 'Mindestanzahl', active: 'aktiv', addRule: 'Pflichtdienst hinzufügen',
+    ruleStart: 'Beginn', ruleEnd: 'Ende', minCount: 'Mindestanzahl', active: 'aktiv', addRule: 'Pflichtdienst hinzufügen',
     ruleGroup: 'Gilt für', ruleWholeFacility: 'ganze Einrichtung',
     /** How a rule counts (CoverageMode). */
     ruleMode: 'Art', ruleModes: { exact: 'Genau dieser Dienst', span: 'Zeitraum besetzt' } satisfies Record<CoverageMode, string>,
     ruleSpanEndMissing: 'Für „Zeitraum besetzt“ bitte auch ein Ende angeben.',
+    /** Under an empty end of a „Zeitraum besetzt“ row. */
+    ruleEndRequired: 'nötig',
+    ruleEndBeforeStart: 'Das Ende muss nach dem Beginn liegen.',
     /** Block headings of the mandatory duties list. */
     ruleSectionFacility: 'Ganze Einrichtung', ruleSectionUnknown: 'ohne bekannte Gruppe', ruleSectionNew: 'Neuer Pflichtdienst',
     backup: 'Datensicherung', backupHint: 'Lädt eine vollständige Kopie der Datenbank herunter (nur für den Träger, weil sie auch Vertragsangaben enthält). Bewahre sie an einem sicheren Ort auf.',

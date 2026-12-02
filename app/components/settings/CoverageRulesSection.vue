@@ -92,6 +92,7 @@ async function saveRule(form: RuleForm) {
   if (start === null || end === undefined) return void toast.add({ title: de.settings.invalidTime, color: 'error' })
   if (form.weekdays === 0) return void toast.add({ title: de.settings.ruleWeekdaysMissing, color: 'error' })
   if (form.mode === 'span' && end === null) return void toast.add({ title: de.settings.ruleSpanEndMissing, color: 'error' })
+  if (end !== null && end <= start) return void toast.add({ title: de.settings.ruleEndBeforeStart, color: 'error' })
   const body = {
     label: form.label, start, end, minCount: form.minCount, active: form.active, weekdays: form.weekdays, mode: form.mode,
     // Without groups the rule's group is left as it is (always the whole facility then).
@@ -145,7 +146,10 @@ const textInput = 'w-full min-w-24 rounded border border-gray-300 px-1 py-0.5'
             <tr v-else-if="row.form" class="border-t border-gray-100">
               <td :class="cell"><input v-model="row.form.label" maxlength="100" :class="textInput" :aria-label="de.settings.label"></td>
               <td :class="cell"><TimeInput v-model="row.form.start" class="w-20" :aria-label="de.settings.ruleStart" @keydown.enter="saveRule(row.form)" /></td>
-              <td :class="cell"><TimeInput v-model="row.form.end" class="w-20" :aria-label="de.settings.ruleEnd" @keydown.enter="saveRule(row.form)" /></td>
+              <td :class="cell">
+                <TimeInput v-model="row.form.end" class="w-20" :aria-label="de.settings.ruleEnd" @keydown.enter="saveRule(row.form)" />
+                <div v-if="row.form.mode === 'span' && !row.form.end.trim()" class="mt-0.5 text-xs text-amber-700">{{ de.settings.ruleEndRequired }}</div>
+              </td>
               <td :class="cell">
                 <USelect v-model="row.form.mode" :items="modeItems" class="w-44" :aria-label="de.settings.ruleMode" />
               </td>

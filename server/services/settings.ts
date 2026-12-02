@@ -112,9 +112,8 @@ export function createCoverageRule(db: Db, facilityId: number, input: CoverageRu
 export function updateCoverageRule(db: Db, facilityId: number, id: number, input: CoverageRuleInput): CoverageRuleDto {
   const stored = db.select({ mode: coverageRules.mode }).from(coverageRules).where(ownRule(facilityId, id)).get()
   if (!stored) throw new ServiceError(404, 'rule_not_found')
-  const row = db.update(coverageRules).set(normalizeRule(db, facilityId, input, stored.mode)).where(ownRule(facilityId, id)).returning().get()
-  if (!row) throw new ServiceError(404, 'rule_not_found')
-  return row
+  // Found above: the update returns the row (better-sqlite3 runs both synchronously, nothing in between).
+  return db.update(coverageRules).set(normalizeRule(db, facilityId, input, stored.mode)).where(ownRule(facilityId, id)).returning().get()!
 }
 
 export function deleteCoverageRule(db: Db, facilityId: number, id: number): void {
