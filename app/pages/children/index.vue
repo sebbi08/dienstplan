@@ -262,6 +262,9 @@ const td = 'px-3 py-2'
                           <UTooltip v-if="child.hasAllergies" :text="de.children.allergies">
                             <UIcon name="i-lucide-triangle-alert" class="size-5 text-amber-500" tabindex="0" :aria-label="de.children.allergies" />
                           </UTooltip>
+                          <UTooltip v-if="child.hasMedications" :text="de.children.medications">
+                            <UIcon name="i-lucide-pill" class="size-5 text-amber-500" tabindex="0" :aria-label="de.children.medications" />
+                          </UTooltip>
                           <UTooltip v-if="child.contactBans.length">
                             <UIcon name="i-lucide-ban" class="size-5 text-red-600" tabindex="0" :aria-label="de.children.contactBan" />
                             <template #content>

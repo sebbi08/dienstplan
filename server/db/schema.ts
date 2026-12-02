@@ -1118,6 +1118,10 @@ export const children = sqliteTable('children', {
   measlesProofDate: text('measles_proof_date'),
   infectionBriefingDate: text('infection_briefing_date'),
   allergies: text('allergies').notNull().default(''),
+  /** „Kinderarzt / Praxis“ and its phone, and the medications the staff may give (free text); '' = none recorded. */
+  pediatricianName: text('pediatrician_name').notNull().default(''),
+  pediatricianPhone: text('pediatrician_phone').notNull().default(''),
+  medications: text('medications').notNull().default(''),
   // Since 0111 these three and the consents below are questions of the facility (child_consent_answers): the columns
   // are no longer read or written and stay only for a rollback (docs/BETRIEB.md: drop them in a later release).
   mayTakeTemperature: integer('may_take_temperature', { mode: 'boolean' }),

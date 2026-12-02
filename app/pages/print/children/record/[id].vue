@@ -175,6 +175,18 @@ const dt = 'text-xs text-gray-600'
                   <dt :class="dt">{{ f.infectionBriefingDate }}</dt>
                   <dd>{{ date(data.health.infectionBriefingDate) }}</dd>
                 </div>
+                <div class="col-span-2">
+                  <dt :class="dt">{{ f.medications }}</dt>
+                  <dd class="whitespace-pre-line" :class="data.health.medications ? 'font-semibold' : ''">{{ data.health.medications || de.children.noValue }}</dd>
+                </div>
+                <div>
+                  <dt :class="dt">{{ f.pediatricianName }}</dt>
+                  <dd>{{ data.health.pediatricianName || de.children.noValue }}</dd>
+                </div>
+                <div>
+                  <dt :class="dt">{{ f.pediatricianPhone }}</dt>
+                  <dd class="whitespace-nowrap">{{ data.health.pediatricianPhone || de.children.noValue }}</dd>
+                </div>
               </dl>
             </section>
 

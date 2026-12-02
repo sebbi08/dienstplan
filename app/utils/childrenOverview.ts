@@ -82,6 +82,14 @@ const lines = (list: OverviewLine[]): OverviewCell => ({ kind: 'lines', lines: l
 const tri = (value: TriState, date = ''): OverviewCell => ({ kind: 'tri', value, date })
 const text = (value: string): OverviewCell => ({ kind: 'text', text: value })
 
+/** The Kinderarzt: the name with the phone below; only a phone is the line itself; nothing recorded is no line. */
+const pediatricianLines = (row: ChildrenOverviewRowDto): OverviewLine[] => {
+  const name = row.pediatricianName.trim()
+  const phone = row.pediatricianPhone.trim()
+  if (!name) return phone ? [{ text: phone, details: [], danger: false }] : []
+  return [{ text: name, details: phone ? [phone] : [], danger: false }]
+}
+
 /** A consent question: its short name on the head, the full question as hint, ja / nein / offen in the cells. */
 const consent = (question: ConsentQuestionDto): OverviewColumn => ({
   key: `q${question.id}`, label: question.short, title: question.text, cell: row => tri(row.consents[question.id] ?? null),
@@ -129,6 +137,10 @@ function fieldColumns(key: OverviewFieldKey, rows: ChildrenOverviewRowDto[], con
       return [{ key, label: t.short.infectionBriefingDate, title: t.infectionBriefingTitle, cell: row => text(dateText(row.infectionBriefingDate)) }]
     case 'allergies':
       return [{ key, label: t.short.allergies, title: de.children.fields.allergiesText, cell: row => text(row.allergies), wide: true }]
+    case 'pediatrician':
+      return [{ key, label: t.short.pediatrician, title: t.pediatricianTitle, cell: row => lines(pediatricianLines(row)), wide: true }]
+    case 'medications':
+      return [{ key, label: t.short.medications, title: de.children.fields.medications, cell: row => text(row.medications), wide: true }]
     case 'pickUp':
       return [{
         key, label: t.short.pickUp, title: t.pickUpTitle,

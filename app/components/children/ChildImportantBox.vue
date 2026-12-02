@@ -5,15 +5,19 @@ import { de } from '~/locales/de'
 import { phonesOf, telHref } from '~/utils/children'
 
 /**
- * "Wichtig" at the top of the record: contact bans (red), allergies and whom to call, in call order (parents first,
- * then the others with "Anrufen als Nr."; see `callOrder`), numbered by their place in that order.
+ * "Wichtig" at the top of the record: contact bans (red), allergies, medications, whom to call, in call order (parents
+ * first, then the others with "Anrufen als Nr."; see `callOrder`), numbered by their place in that order, and the
+ * Kinderarzt with the phone.
  */
 const props = defineProps<{ child: ChildRecordDto }>()
 
 const bans = computed(() => props.child.contacts.filter(contact => contact.contactBan))
 const allergies = computed(() => props.child.health.allergies.trim())
+const medications = computed(() => props.child.health.medications.trim())
+const pediatrician = computed(() => ({ name: props.child.health.pediatricianName.trim(), phone: props.child.health.pediatricianPhone.trim() }))
 const emergency = computed(() => callOrder(props.child.contacts, { withUnnumbered: false }))
-const empty = computed(() => !bans.value.length && !allergies.value && !emergency.value.length)
+const empty = computed(() => !bans.value.length && !allergies.value && !medications.value && !emergency.value.length
+  && !pediatrician.value.name && !pediatrician.value.phone)
 </script>
 
 <template>
@@ -33,6 +37,11 @@ const empty = computed(() => !bans.value.length && !allergies.value && !emergenc
       <p class="whitespace-pre-line">{{ allergies }}</p>
     </div>
 
+    <div v-if="medications" class="text-sm">
+      <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-600">{{ de.children.medications }}</h3>
+      <p class="whitespace-pre-line">{{ medications }}</p>
+    </div>
+
     <div v-if="emergency.length" class="text-sm">
       <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-600">{{ de.children.emergencyContacts }}</h3>
       <ol class="space-y-1">
@@ -41,6 +50,15 @@ const empty = computed(() => !bans.value.length && !allergies.value && !emergenc
           <a v-for="phone in phonesOf(contact)" :key="phone.label" :href="telHref(phone.number)" class="text-sky-700 hover:underline" :title="phone.label">{{ phone.number }}</a>
         </li>
       </ol>
+    </div>
+
+    <div v-if="pediatrician.name || pediatrician.phone" class="text-sm">
+      <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-600">{{ de.children.pediatrician }}</h3>
+      <p class="flex flex-wrap items-baseline gap-x-3">
+        <span v-if="pediatrician.name" class="font-medium">{{ pediatrician.name }}</span>
+        <a v-if="telHref(pediatrician.phone)" :href="telHref(pediatrician.phone)" class="text-sky-700 hover:underline" :title="de.children.fields.pediatricianPhone">{{ pediatrician.phone }}</a>
+        <span v-else-if="pediatrician.phone">{{ pediatrician.phone }}</span>
+      </p>
     </div>
   </section>
 </template>

@@ -152,6 +152,7 @@ describe('children overview', () => {
     }), TODAY, NOW)
     updateChildHealth(db, admin, 1, kidB, {
       measlesProof: true, measlesProofDate: '2025-08-01', infectionBriefingDate: '2025-09-02', allergies: 'Nüsse, Laktose',
+      pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray',
     }, TODAY, NOW)
     db.update(children).set({ address: 'Hauptstr. 1, 90402 Nürnberg' }).where(eq(children.id, kidB)).run()
     const row = childrenOverview(db, admin, TODAY).children.find(item => item.id === kidB)!
@@ -161,6 +162,7 @@ describe('children overview', () => {
       school: '',
       consents: { [q('artworkDisplay')]: true, [q('whatsappPhotos')]: false, [q('signalPhotos')]: true, [q('insectRepellent')]: false, [q('mayTakeTemperature')]: true },
       measlesProof: true, measlesProofDate: '2025-08-01', infectionBriefingDate: '2025-09-02', allergies: 'Nüsse, Laktose',
+      pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray',
       contacts: [], meetings: [],
     })
   })
@@ -169,7 +171,8 @@ describe('children overview', () => {
     const row = childrenOverview(db, admin, TODAY).children.find(item => item.id === kidNone)!
     expect(row).toEqual({
       id: kidNone, lastName: 'Dachs', firstName: 'Kind', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {},
-      measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '', contacts: [], meetings: [],
+      measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
+      pediatricianName: '', pediatricianPhone: '', medications: '', contacts: [], meetings: [],
     })
   })
 

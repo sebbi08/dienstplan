@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { orNull } from '~/utils/children'
+import { orNull, telHref } from '~/utils/children'
 import { formatDate } from '~/utils/format'
 
-/** Health (Gesundheit): measles proof, infection briefing and allergies (what the staff may do are consent questions now). */
+/**
+ * Health (Gesundheit): measles proof, infection briefing, allergies, the Kinderarzt with phone and the medications (what
+ * the staff may do are consent questions now).
+ */
 /** `reload` re-reads the record; the busy flag stays on until it is done, so the next action works on fresh data. */
 const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown> }>()
 const { busy, run } = useBusyAction(() => props.reload())
@@ -53,6 +56,21 @@ const f = de.children.fields
         <dt class="text-xs text-gray-500">{{ f.allergiesText }}</dt>
         <dd class="whitespace-pre-line">{{ child.health.allergies || de.children.noValue }}</dd>
       </div>
+      <div>
+        <dt class="text-xs text-gray-500">{{ f.pediatricianName }}</dt>
+        <dd>{{ child.health.pediatricianName || de.children.noValue }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs text-gray-500">{{ f.pediatricianPhone }}</dt>
+        <dd>
+          <a v-if="telHref(child.health.pediatricianPhone)" :href="telHref(child.health.pediatricianPhone)" class="text-sky-700 hover:underline">{{ child.health.pediatricianPhone }}</a>
+          <template v-else>{{ child.health.pediatricianPhone || de.children.noValue }}</template>
+        </dd>
+      </div>
+      <div class="sm:col-span-2">
+        <dt class="text-xs text-gray-500">{{ f.medications }}</dt>
+        <dd class="whitespace-pre-line">{{ child.health.medications || de.children.noValue }}</dd>
+      </div>
     </dl>
 
     <template #edit>
@@ -61,6 +79,11 @@ const f = de.children.fields
         <UFormField :label="f.measlesProofDate"><DateTextInput :label="f.measlesProofDate" v-model="form.measlesProofDate" class="w-full" /></UFormField>
         <UFormField :label="f.infectionBriefingDate"><DateTextInput :label="f.infectionBriefingDate" v-model="form.infectionBriefingDate" class="w-full" /></UFormField>
         <UFormField :label="f.allergiesText" class="sm:col-span-2"><UTextarea v-model="form.allergies" :rows="3" maxlength="2000" class="w-full" /></UFormField>
+        <UFormField :label="f.pediatricianName"><UInput v-model="form.pediatricianName" maxlength="200" class="w-full" /></UFormField>
+        <UFormField :label="f.pediatricianPhone"><UInput v-model="form.pediatricianPhone" type="tel" maxlength="50" class="w-full" /></UFormField>
+        <UFormField :label="f.medications" class="sm:col-span-2">
+          <UTextarea v-model="form.medications" :rows="3" maxlength="2000" :placeholder="f.medicationsPlaceholder" class="w-full" />
+        </UFormField>
         <div class="flex gap-2 sm:col-span-2">
           <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy" />
           <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="cancel" />

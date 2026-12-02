@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_CONSENT_QUESTIONS } from '../../shared/domain/childConsents'
-import type { ChildMasterInput, ChildContactInput } from '../../shared/types/api'
+import type { ChildMasterInput, ChildContactInput, ChildHealthInput } from '../../shared/types/api'
 import type { Db } from '../../server/db/client'
 import { createCareType } from '../../server/services/careTypes'
 import { addContact } from '../../server/services/childContacts'
@@ -10,6 +10,7 @@ import {
   childSchoolCutoff, createChild, getChild, listBirthdays, listChildren, updateChildConsents, updateChildHealth, updateChildMaster,
 } from '../../server/services/children'
 import type { ChildActor } from '../../server/lib/childViewer'
+import { childHealthSchema } from '../../server/schemas'
 import { answers, questionId } from '../helpers/consents'
 import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, errorCode } from '../helpers/fixtures'
 
@@ -26,6 +27,11 @@ const contact = (overrides: Partial<ChildContactInput> = {}): ChildContactInput 
   name: 'Anna Meier', relation: 'Mutter', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', isGuardian: true,
   mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '', ...overrides,
 })
+
+const EMPTY_HEALTH: ChildHealthInput = {
+  measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
+  pediatricianName: '', pediatricianPhone: '', medications: '',
+}
 
 describe('child records', () => {
   let db: Db
@@ -72,7 +78,7 @@ describe('child records', () => {
       expect(rest).toEqual([])
       expect(only).toMatchObject({
         lastName: 'Aktiv', age: { years: 4, months: 6 }, careTypeName: 'Ganztag', entryDate: '2025-09-01',
-        plannedEntryDate: null, groupId: null, hasAllergies: false, contactBans: [],
+        plannedEntryDate: null, groupId: null, hasAllergies: false, hasMedications: false, contactBans: [],
       })
     })
 
@@ -82,7 +88,18 @@ describe('child records', () => {
       addContact(db, admin, 1, id, contact({ name: 'Anna' }), TODAY, NOW)
       const [item] = listChildren(db, 1, 'active', TODAY, null)
       expect(item!.hasAllergies).toBe(true)
+      expect(item!.hasMedications).toBe(false)
       expect(item!.contactBans).toEqual([{ name: 'Karl', note: 'gerichtlich' }])
+    })
+
+    it('marks children with medications on the list item; blanks are nothing', () => {
+      const id = addChild(db, 1)
+      updateChildHealth(db, admin, 1, id, { ...EMPTY_HEALTH, medications: 'Asthmaspray bei Bedarf' }, TODAY, NOW)
+      addChild(db, 1, { lastName: 'Ohne', birthDate: '2022-01-01' })
+      expect(listChildren(db, 1, 'active', TODAY, null).map(item => [item.lastName, item.hasMedications, item.hasAllergies]))
+        .toEqual([['Ohne', false, false], ['Muster', true, false]])
+      updateChildHealth(db, admin, 1, id, { ...EMPTY_HEALTH, medications: '  \n ' }, TODAY, NOW)
+      expect(listChildren(db, 1, 'active', TODAY, null).every(item => !item.hasMedications)).toBe(true)
     })
 
     it('does not list children of another facility', () => {
@@ -103,7 +120,7 @@ describe('child records', () => {
       expect(record).toMatchObject({
         id, status: 'active', leftOn: null, purgeOn: null, canEdit: true, documents: [],
         master: { lastName: 'Meier', firstName: 'Lena', groupId: group, careTypeId: careType.id },
-        health: { measlesProof: null, allergies: '' },
+        health: { measlesProof: null, allergies: '', pediatricianName: '', pediatricianPhone: '', medications: '' },
         contacts: [],
       })
       expect(record.stamps.master).toEqual({ updatedAt: NOW.toISOString(), updatedBy: 'leitung' })
@@ -134,12 +151,14 @@ describe('child records', () => {
       updateChildMaster(db, editor, 1, id, master({ firstName: 'Lea', address: 'Weg 1' }), TODAY, later)
       updateChildHealth(db, editor, 1, id, {
         measlesProof: true, measlesProofDate: '2025-05-01', infectionBriefingDate: '2025-06-01', allergies: 'Nüsse',
+        pediatricianName: '  Dr. Sommer, Praxis am Park ', pediatricianPhone: ' 0621 12345 ', medications: ' Fiebersaft 5 ml ab 39 °C\n',
       }, TODAY, later)
       updateChildConsents(db, editor, 1, id, answers(db, 1, { artworkDisplay: true, photosDisplay: false, mayTakeTemperature: true, mayApplyPlaster: null }), TODAY, later)
       const record = getChild(db, admin, id, TODAY)
       expect(record.master).toMatchObject({ firstName: 'Lea', address: 'Weg 1' })
       expect(record.health).toEqual({
         measlesProof: true, measlesProofDate: '2025-05-01', infectionBriefingDate: '2025-06-01', allergies: 'Nüsse',
+        pediatricianName: 'Dr. Sommer, Praxis am Park', pediatricianPhone: '0621 12345', medications: 'Fiebersaft 5 ml ab 39 °C',
       })
       expect(record.consents).toEqual({
         [questionId(db, 1, 'artworkDisplay')]: true, [questionId(db, 1, 'photosDisplay')]: false, [questionId(db, 1, 'mayTakeTemperature')]: true,
@@ -164,8 +183,18 @@ describe('child records', () => {
       expect(errorCode(() => updateChildMaster(db, admin, 1, id, master({ birthDate: '2026-10-10' }), TODAY, NOW)))
         .toBe('birth_date_in_future')
       expect(errorCode(() => updateChildHealth(db, admin, 1, id, {
-        measlesProof: null, measlesProofDate: '31.12.2025', infectionBriefingDate: null, allergies: '',
+        measlesProof: null, measlesProofDate: '31.12.2025', infectionBriefingDate: null, allergies: '', pediatricianName: '', pediatricianPhone: '', medications: '',
       }, TODAY, NOW))).toBe('invalid_date')
+    })
+
+    it('accepts the Kinderarzt and the medications up to their length, and requires them', () => {
+      const ok = (values: Partial<ChildHealthInput>) => childHealthSchema.safeParse({ ...EMPTY_HEALTH, ...values }).success
+      expect(ok({ pediatricianName: 'x'.repeat(200), pediatricianPhone: '0'.repeat(50), medications: 'm'.repeat(2000) })).toBe(true)
+      expect(ok({ pediatricianName: 'x'.repeat(201) })).toBe(false)
+      expect(ok({ pediatricianPhone: '0'.repeat(51) })).toBe(false)
+      expect(ok({ medications: 'm'.repeat(2001) })).toBe(false)
+      const { medications: _, ...withoutMedications } = EMPTY_HEALTH
+      expect(childHealthSchema.safeParse(withoutMedications).success).toBe(false)
     })
 
     it('answers child_not_found for children of another facility and for unknown ids', () => {
@@ -175,7 +204,7 @@ describe('child records', () => {
       expect(errorCode(() => getChild(db, admin, 9999, TODAY))).toBe('child_not_found')
       expect(errorCode(() => updateChildMaster(db, admin, 1, foreign, master(), TODAY, NOW))).toBe('child_not_found')
       expect(errorCode(() => updateChildHealth(db, admin, 1, foreign, {
-        measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
+        measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '', pediatricianName: '', pediatricianPhone: '', medications: '',
       }, TODAY, NOW))).toBe('child_not_found')
     })
 
@@ -191,7 +220,7 @@ describe('child records', () => {
       const id = addChild(db, 1, { leftOn: '2026-09-30' })
       const editor = asChildViewer({ ...addUser(db, 'editor', 'observer', addEmployee(db, 'Editor')), canEditChildren: true })
       const health = {
-        measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
+        measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '', pediatricianName: '', pediatricianPhone: '', medications: '',
       }
       const consents = answers(db, 1, { artworkDisplay: true })
       expect(errorCode(() => updateChildMaster(db, admin, 1, id, master(), TODAY, NOW))).toBe('child_archived')

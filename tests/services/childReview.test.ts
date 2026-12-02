@@ -36,7 +36,7 @@ const contact = (overrides: Partial<ChildContactInput> = {}): ChildContactInput 
   mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '', ...overrides,
 })
 const HEALTH: ChildHealthInput = {
-  measlesProof: true, measlesProofDate: '2025-05-01', infectionBriefingDate: null, allergies: '',
+  measlesProof: true, measlesProofDate: '2025-05-01', infectionBriefingDate: null, allergies: '', pediatricianName: '', pediatricianPhone: '', medications: '',
 }
 /** Saving the consents without a change still confirms them. */
 const CONSENTS: ConsentAnswerInput[] = []

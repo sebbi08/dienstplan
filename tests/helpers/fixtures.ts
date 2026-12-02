@@ -123,7 +123,7 @@ export function addChild(
   db: Db, facilityId: number,
   overrides: Partial<{
     lastName: string; firstName: string; birthDate: string; entryDate: string | null; plannedEntryDate: string | null
-    leftOn: string | null; groupId: number | null; careTypeId: number | null; allergies: string
+    leftOn: string | null; groupId: number | null; careTypeId: number | null; allergies: string; medications: string
     keyEducatorId: number | null; schoolDistrict: string; schoolStartDate: string | null
     admissionStatus: 'waitlist' | 'contract'; waitlistedOn: string | null
   }> = {},

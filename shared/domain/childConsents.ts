@@ -58,7 +58,7 @@ export const DEFAULT_CONSENT_QUESTIONS: readonly DefaultConsentQuestion[] = [
  */
 export const OVERVIEW_FIELD_KEYS = [
   'birthday', 'group', 'address', 'school', 'measlesProof', 'infectionBriefingDate', 'allergies', 'pickUp', 'guardians',
-  'contactBan', 'emergency', 'phones', 'lastMeeting', 'nextMeeting', 'allMeetings', 'meetingCount',
+  'contactBan', 'emergency', 'phones', 'lastMeeting', 'nextMeeting', 'allMeetings', 'meetingCount', 'pediatrician', 'medications',
 ] as const
 export type OverviewFieldKey = typeof OVERVIEW_FIELD_KEYS[number]
 export const isOverviewFieldKey = (value: unknown): value is OverviewFieldKey =>

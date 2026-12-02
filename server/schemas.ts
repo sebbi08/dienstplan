@@ -618,6 +618,9 @@ export const childHealthSchema = z.object({
   measlesProofDate: optionalDate,
   infectionBriefingDate: optionalDate,
   allergies: z.string().max(2000),
+  pediatricianName: z.string().max(200),
+  pediatricianPhone: z.string().max(50),
+  medications: z.string().max(2000),
 })
 /** The answers to the facility's consent questions as saved from the record (null = keine Angabe). */
 export const childConsentsSchema = z.object({

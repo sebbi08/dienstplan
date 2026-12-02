@@ -93,6 +93,7 @@ export function listChildren(
     entryDate: row.entryDate,
     plannedEntryDate: row.plannedEntryDate,
     hasAllergies: row.allergies.trim() !== '',
+    hasMedications: row.medications.trim() !== '',
     contactBans: bans.filter(contact => contact.childId === row.id).map(contact => ({ name: contact.name, note: contact.contactBanNote })),
   }))
 }
@@ -159,6 +160,7 @@ function healthOf(row: ChildRow): ChildHealthInput {
   return {
     measlesProof: row.measlesProof, measlesProofDate: row.measlesProofDate,
     infectionBriefingDate: row.infectionBriefingDate, allergies: row.allergies,
+    pediatricianName: row.pediatricianName, pediatricianPhone: row.pediatricianPhone, medications: row.medications,
   }
 }
 
@@ -396,6 +398,9 @@ export function updateChildHealth(
     measlesProofDate: checkedDate(input.measlesProofDate),
     infectionBriefingDate: checkedDate(input.infectionBriefingDate),
     allergies: input.allergies.trim(),
+    pediatricianName: input.pediatricianName.trim(),
+    pediatricianPhone: input.pediatricianPhone.trim(),
+    medications: input.medications.trim(),
   }
   db.update(children).set({ ...health, ...clearedReviews('health'), ...sectionStamp('health', actor.id, now) })
     .where(eq(children.id, id)).run()

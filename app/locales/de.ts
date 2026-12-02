@@ -1838,7 +1838,7 @@ export const de = {
       },
     },
     age: (years: number, months: number) => `${years} J. ${months} M.`, important: 'Wichtig', contactBan: 'Kontaktverbot',
-    allergies: 'Allergien', emergencyContacts: 'Anruf-Reihenfolge',
+    allergies: 'Allergien', medications: 'Medikamente', pediatrician: 'Kinderarzt', emergencyContacts: 'Anruf-Reihenfolge',
     sections: { master: 'Stammdaten', contacts: 'Bezugspersonen', health: 'Gesundheit', consents: 'Einwilligungen', documents: 'Dokumente' },
     // The sticky bar on the record that jumps to its sections (only those shown); the current one is highlighted.
     jump: {
@@ -1859,6 +1859,8 @@ export const de = {
       isGuardian: 'sorgeberechtigt', mayPickUp: 'darf abholen', emergencyRank: 'Anrufen als Nr.', contactBanNote: 'Hinweis zum Kontaktverbot',
       measlesProof: 'Masernnachweis', measlesProofDate: 'Datum Masernnachweis', infectionBriefingDate: 'Belehrung Infektionsschutz',
       allergiesText: 'Allergien und Unverträglichkeiten',
+      pediatricianName: 'Kinderarzt / Praxis', pediatricianPhone: 'Telefon Kinderarzt', medications: 'Medikamente',
+      medicationsPlaceholder: 'z. B. Name, Dosis, wann – nur mit schriftlicher Erlaubnis der Eltern',
     },
     relations: ['Mutter', 'Vater', 'Oma', 'Opa', 'Tante', 'Onkel', 'Nachbar/in'],
     // The consent block of the record: the facility's own questions (Einstellungen → Kinder), grouped by area.
@@ -1885,7 +1887,7 @@ export const de = {
       noSheetsStaff: 'Noch keine Reiter. Die Leitung legt sie in den Einstellungen an.',
       toSettings: 'Zu den Einstellungen',
       short: {
-        measlesProof: 'Masern', infectionBriefingDate: 'Belehrung', allergies: 'Allergien',
+        measlesProof: 'Masern', infectionBriefingDate: 'Belehrung', allergies: 'Allergien', pediatrician: 'Kinderarzt', medications: 'Medikamente',
         pickUp: 'Abholberechtigte', guardians: 'Sorgeberechtigte', contactBan: 'Kontaktverbot', address: 'Adresse',
         birthday: 'Geburtstag', group: 'Gruppe', school: 'Schule',
         lastMeeting: 'Letztes Gespräch', nextMeeting: 'Nächstes geplant', allMeetings: 'Alle Gespräche', meetingCount: 'Anzahl',
@@ -1896,6 +1898,7 @@ export const de = {
       fields: {
         birthday: 'Geburtsdatum', group: 'Gruppe', address: 'Adresse', school: 'Künftige Schule',
         measlesProof: 'Masernnachweis (mit Datum)', infectionBriefingDate: 'Belehrung Infektionsschutz', allergies: 'Allergien',
+        pediatrician: 'Kinderarzt / Praxis mit Telefon', medications: 'Medikamente',
         pickUp: 'Abholberechtigte', guardians: 'Sorgeberechtigte', contactBan: 'Kontaktverbote',
         emergency: 'Anruf-Reihenfolge (eine Spalte je Kontakt)', phones: 'Telefonnummern (eine Spalte je Kontakt)',
         lastMeeting: 'Letztes Elterngespräch', nextMeeting: 'Nächstes geplantes Elterngespräch', allMeetings: 'Alle Elterngespräche',
@@ -1905,6 +1908,7 @@ export const de = {
       nextMeetingTitle: 'Nächstes geplantes Elterngespräch (Datum, Uhrzeit, Art)',
       allMeetingsTitle: 'Alle Elterngespräche, neueste zuerst', meetingCountTitle: 'Anzahl der Elterngespräche',
       measlesTitle: 'Masernnachweis (mit Datum)', infectionBriefingTitle: 'Belehrung Infektionsschutz (Datum)',
+      pediatricianTitle: 'Kinderarzt / Praxis mit Telefon',
       pickUpTitle: 'Alle Bezugspersonen, die das Kind abholen dürfen (ohne Kontaktverbot)',
       guardiansTitle: 'Sorgeberechtigte Bezugspersonen', contactBanTitle: 'Bezugspersonen mit Kontaktverbot und Hinweis',
       emergencyShort: (rank: number) => `${rank}.`, emergencyTitle: (rank: number) => `${rank}. in der Anruf-Reihenfolge (zuerst die Eltern, dann nach „Anrufen als Nr.“)`,
@@ -2843,7 +2847,7 @@ export const de = {
       left: 'Abholzeit', info: 'Info',
     },
     absence: { sick: 'krank', vacation: 'Urlaub', excused: 'entschuldigt', unexcused: 'unentschuldigt' },
-    allergies: 'Allergien',
+    allergies: 'Allergien', medications: 'Medikamente',
     monthLegend: '✓ da · K krank · U Urlaub · E entschuldigt · – unentschuldigt',
     monthSums: { present: '✓', sick: 'K', vacation: 'U', excused: 'E', unexcused: '–' }, remark: 'Bemerkung',
     // The "Anwesenheit" tab (tablet and office).
@@ -2887,7 +2891,7 @@ export const de = {
     // The compact row of the day list (tap it for everything else) and the collapsible group headings.
     row: {
       goneAt: (time: string) => (time ? `abgeholt um ${time}` : 'abgeholt'),
-      allergy: 'Allergie', note: 'Notiz vorhanden', changed: 'geändert', contactBan: 'Kontaktverbot',
+      allergy: 'Allergie', medications: 'Medikamente', note: 'Notiz vorhanden', changed: 'geändert', contactBan: 'Kontaktverbot',
       meals: 'Essen', children: (n: number) => (n === 1 ? '1 Kind' : `${n} Kinder`),
       overdue: (n: number) => `${n} überfällig`,
     },

@@ -37,7 +37,8 @@ const contact = (name: string, values: Partial<OverviewContactDto> = {}): Overvi
 
 const child = (values: Partial<ChildrenOverviewRowDto> = {}): ChildrenOverviewRowDto => ({
   id: 1, lastName: 'Muster', firstName: 'Mia', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {},
-  measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '', contacts: [], meetings: [], ...values,
+  measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
+  pediatricianName: '', pediatricianPhone: '', medications: '', contacts: [], meetings: [], ...values,
 })
 
 const keys = (sheet: Sheet, rows: ChildrenOverviewRowDto[] = [child()]) => columnsOf(sheet, rows).map(column => column.key)
@@ -131,6 +132,25 @@ describe('children overview columns', () => {
     expect(measles).toEqual({ kind: 'tri', value: null, date: '' })
     expect(briefing).toEqual({ kind: 'text', text: '' })
     expect(allergies).toEqual({ kind: 'text', text: '' })
+  })
+
+  it('offers the Kinderarzt (name with the phone below) and the medications as columns, in no default tab', () => {
+    expect(DEFAULT_OVERVIEW_SHEETS.flatMap(sheet => sheet.columns).some(column => column.type === 'field'
+      && (column.key === 'pediatrician' || column.key === 'medications'))).toBe(false)
+    const row = child({ pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray\nbei Atemnot' })
+    const columns = overviewColumns([{ type: 'field', key: 'pediatrician' }, { type: 'field', key: 'medications' }], [row], CONTEXT)
+    expect(columns.map(column => [column.key, column.label, column.title, column.wide])).toEqual([
+      ['pediatrician', 'Kinderarzt', 'Kinderarzt / Praxis mit Telefon', true],
+      ['medications', 'Medikamente', 'Medikamente', true],
+    ])
+    expect(columns.map(column => column.cell(row))).toEqual([
+      { kind: 'lines', lines: [{ text: 'Dr. Sommer', details: ['0621 12345'], danger: false }] },
+      { kind: 'text', text: 'Notfallspray\nbei Atemnot' },
+    ])
+    // Only a phone: the phone is the line; nothing: an empty cell.
+    expect(columns[0]!.cell(child({ pediatricianPhone: '0621 1' })))
+      .toEqual({ kind: 'lines', lines: [{ text: '0621 1', details: [], danger: false }] })
+    expect(columns.map(column => column.cell(child()))).toEqual([{ kind: 'lines', lines: [] }, { kind: 'text', text: '' }])
   })
 
   it('names a contact with the relation in parentheses, without them when the relation is empty', () => {

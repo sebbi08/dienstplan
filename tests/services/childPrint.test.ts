@@ -64,7 +64,10 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
       groupId: group, careTypeId: care.id, keyEducatorId: educator, address: 'Lindenweg 3', note: 'Braucht Mittagsschlaf.',
       schoolDistrict: 'Nord', primarySchool: 'GS Nord (Notiz)',
     }).where(eq(children.id, childId)).run()
-    updateChildHealth(db, leitung, 1, childId, { measlesProof: true, measlesProofDate: '2025-02-01', infectionBriefingDate: null, allergies: 'Erdnüsse' }, TODAY, NOW)
+    updateChildHealth(db, leitung, 1, childId, {
+      measlesProof: true, measlesProofDate: '2025-02-01', infectionBriefingDate: null, allergies: 'Erdnüsse',
+      pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray bei Atemnot',
+    }, TODAY, NOW)
     updateChildConsents(db, leitung, 1, childId, answers(db, 1, { photosDisplay: true, mayApplySunscreen: false }), TODAY, NOW)
 
     const sheet = childPrintSheet(db, leitung, childId, ALL, TODAY, NOW)
@@ -75,7 +78,10 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
         birthDate: '2021-05-10', address: 'Lindenweg 3', groupName: 'Bären', admissionStatus: 'contract', entryDate: '2025-09-01',
         careType: { name: 'Ganztags', start: 450, end: 990, daysPerWeek: 5 }, keyEducatorName: 'Erika Muster',
       },
-      health: { measlesProof: true, measlesProofDate: '2025-02-01', infectionBriefingDate: null, allergies: 'Erdnüsse' },
+      health: {
+        measlesProof: true, measlesProofDate: '2025-02-01', infectionBriefingDate: null, allergies: 'Erdnüsse',
+        pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray bei Atemnot',
+      },
       notes: 'Braucht Mittagsschlaf.',
       school: { primarySchool: 'GS Nord (Notiz)', schoolDistrict: 'Nord', schoolStartManual: false, futureSchool: null, districtMatch: null },
     })

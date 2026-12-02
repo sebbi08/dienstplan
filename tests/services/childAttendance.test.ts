@@ -56,7 +56,7 @@ describe('child attendance', () => {
   beforeEach(() => {
     db = createTestDb()
     leitung = asChildViewer(addUser(db, 'leitung', 'admin'))
-    lena = addChild(db, 1, { lastName: 'Meier', firstName: 'Lena', allergies: 'Nüsse' })
+    lena = addChild(db, 1, { lastName: 'Meier', firstName: 'Lena', allergies: 'Nüsse', medications: 'Notfallspray' })
     mama = addContact(db, leitung, 1, lena, contact(), TODAY, NOW)
     opa = addContact(db, leitung, 1, lena, contact({ name: 'Opa Karl', relation: 'Opa', isGuardian: false, mayPickUp: false }), TODAY, NOW)
     papa = addContact(db, leitung, 1, lena, contact({
@@ -229,6 +229,7 @@ describe('child attendance', () => {
       expect(row.contactBanNotes).toEqual(['Kein Umgang laut Gericht'])
       // The ban stays out of the info column.
       expect(row.allergies).toBe('Nüsse')
+      expect(row.medications).toBe('Notfallspray')
       expect(row.note).toBe('')
 
       // The banned person cannot come in as an announced person under their name either.

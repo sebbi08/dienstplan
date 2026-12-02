@@ -232,8 +232,8 @@ Einrichtung, auch wenn sie dort anders heißt.
 **Reiter der Übersicht.** Welche Reiter *Kinder → Übersicht* hat und welche Spalten jeder zeigt, legt die Leitung
 unter *Einstellungen → Kinder → Reiter der Übersicht* fest: Reiter anlegen, umbenennen, ordnen, löschen; je Reiter
 Spalten aus den Fragen (nach Bereich) und den festen Feldern der Akte wählen und ordnen (Geburtsdatum, Gruppe,
-Adresse, künftige Schule, Masernnachweis, Belehrung, Allergien, Abholberechtigte, Sorgeberechtigte, Kontaktverbote,
-Anruf-Reihenfolge, Telefonnummern, Elterngespräche). Nach dem Update hat jede Einrichtung die bisherigen acht Reiter
+Adresse, künftige Schule, Masernnachweis, Belehrung, Allergien, Kinderarzt, Medikamente, Abholberechtigte,
+Sorgeberechtigte, Kontaktverbote, Anruf-Reihenfolge, Telefonnummern, Elterngespräche). Nach dem Update hat jede Einrichtung die bisherigen acht Reiter
 mit denselben Spalten – die Übersicht sieht aus wie vorher. Löscht eine Einrichtung alle Reiter, zeigt die Übersicht
 nur einen Hinweis.
 
@@ -413,6 +413,20 @@ Beobachtungsbogen bleibt also offen.
   und ganz am Ende die Bezugspersonen mit **Kontaktverbot** – rot und mit „– Kontaktverbot“ hinter dem Namen. Im
   Kasten „Wichtig“ und in der Anruf-Reihenfolge stehen sie nie.
 
+### Gesundheit: Kinderarzt und Medikamente
+
+- Im Abschnitt **„Gesundheit“** der Akte stehen neben den Allergien **„Kinderarzt / Praxis“** (bis 200 Zeichen),
+  **„Telefon Kinderarzt“** (bis 50 Zeichen) und **„Medikamente“** (mehrzeilig, bis 2000 Zeichen, z. B. Name, Dosis,
+  wann – nur mit schriftlicher Erlaubnis der Eltern). Eingetragen und geändert wird mit „Bearbeiten“ im Abschnitt,
+  mit denselben Rechten wie die Allergien; die Telefonnummer lässt sich am Handy und Tablet antippen.
+- Sind **Medikamente** eingetragen, stehen sie wie die Allergien im Kasten **„Wichtig“** oben in der Akte, in der
+  **Anwesenheit** (kleiner Hinweis „Medikamente“ in der Zeile, der Text in der Infospalte, auch auf dem Ausdruck der
+  Anwesenheit) und als Tabletten-Zeichen in der **Liste** der Kinder.
+- Der **Kinderarzt** mit Telefon steht im Kasten „Wichtig“ unter der Anruf-Reihenfolge.
+- Sehen darf beides, wer die Akte bzw. die Anwesenheit sieht – genau wie die Allergien. Beim Löschen einer Akte
+  gehen die Angaben mit der Akte; in der Datensicherung sind sie wie alle Daten der Akte enthalten.
+- Nach dem Update sind die Felder bei allen Kindern leer.
+
 ### Kinderakte drucken
 
 - Oben in der Kinderakte, rechts neben dem Namen, steht **„Drucken“** – nur im Büro, nie am Tablet (das Tablet druckt
@@ -420,7 +434,8 @@ Beobachtungsbogen bleibt also offen.
   **Stammdaten** (Geburtsdatum mit Alter, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen, Bezugserzieher,
   Adresse), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, „sorgeberechtigt“, „darf abholen“, Hinweis;
   die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
-  **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz),
+  **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz,
+  Medikamente, Kinderarzt / Praxis mit Telefon),
   **Einwilligungen** (jede Frage der Akte mit „ja“, „nein“ oder „keine Angabe“, nach Bereichen; darunter, wann die
   Antworten zuletzt geändert wurden – ein eigenes Datum je Antwort speichert die Akte nicht), **Wichtige Hinweise
   (Bemerkung)** (die „Bemerkung“ der Stammdaten, wörtlich – auch interne Bemerkungen; ggf. abwählen) und **Schule**
@@ -433,8 +448,7 @@ Beobachtungsbogen bleibt also offen.
   Uhrzeit und wer gedruckt hat – so lässt sich auch ein loses Blatt dem Kind zuordnen. Das heruntergeladene PDF heißt
   „Kinderakte-<Nummer>.pdf“ (ohne den Namen des Kindes).
 - Nie auf dem Ausdruck: Dokumente (auch keine vertraulichen), Elterngespräche, Notizen, Entwicklung, Beobachtungsbögen
-  und Unfälle – die werden wie bisher einzeln gedruckt. Kinderarzt und Medikamente gibt es in der Akte nicht als eigene
-  Felder; was dazu unter „Allergien und Unverträglichkeiten“ oder in der „Bemerkung“ steht, kommt mit.
+  und Unfälle – die werden wie bisher einzeln gedruckt.
 - Drucken darf, wer die Akte mit dem eigenen Konto im Büro sieht (Träger, Leitung, Gruppenleitung in ihren Gruppen –
   so wie die Akte selbst, abgemeldete Kinder also nur Leitung und Träger). Mitarbeiter-Konten und Personen mit „Nur
   Kinderzahlen“ nie. Von der künftigen Schule stehen Adresse und Telefon nur dabei, wenn die Person diesen Kontakt unter
@@ -777,11 +791,13 @@ steht (der erste Eintrag setzt ihn von selbst; Tage davor bleiben leer und zähl
 
 - **Eine Zeile je Kind**, farbig nach dem Stand: **grün** da, **grau** abgeholt, **blau** abwesend, **gelb**
   unentschuldigt, **weiß** noch nicht da, **rot** Abholzeit überschritten. In der Zeile stehen Name, Stand, geplante
-  Abholzeit, die gezählten Essen und kleine Hinweise (Allergie, „kein Insektenschutz“, Notiz vorhanden, geändert).
+  Abholzeit, die gezählten Essen und kleine Hinweise (Allergie, Medikamente, „kein Insektenschutz“, Notiz vorhanden,
+  geändert).
   Hat ein Kind ein **Kontaktverbot**, steht das in seiner Zeile immer in Rot, in jeder Farbe der Zeile.
 - **„Kommt“** und **„Geht“** stehen rechts in der Zeile; du brauchst die Zeile dafür nicht zu öffnen.
 - **Antippen** der Zeile öffnet alles zum Kind: Aufenthalte mit den Zeiten, **Abholzeit**, die **Essen**, die
-  **Infospalte** (die **Allergien und Unverträglichkeiten** aus der Akte, bei „nein“ zum Insektenschutz **„kein
+  **Infospalte** (die **Allergien und Unverträglichkeiten** und die **Medikamente** aus der Akte, bei „nein“ zum
+  Insektenschutz **„kein
   Insektenschutz“**, und das Feld **„Was ist heute passiert“** für kurze Notizen über den Tag, z. B. „hingefallen,
   Knie gekühlt“, damit sie beim Abholen weitergegeben werden), den **Verlauf** sowie **„Abwesend“** und **„Abholer
   ankündigen“**. Du kannst mehrere Zeilen gleichzeitig öffnen; beim Neuladen der Seite sind sie wieder zu. Andere
@@ -921,7 +937,7 @@ dieser Reihenfolge. Die Leitung sieht die Reihenfolge, aber keine Pfeile.
 
 - Die Anwesenheitsliste zeigt weiter **alle** Kinder. Maßgeblich ist die Gruppe des Kindes **an dem Tag**.
 - Bei einem Kind einer fremden Gruppe (auch einer nur freigeschalteten) gibt es nur **„Kommt“**, **„Geht“** und
-  **„Abholer ankündigen“**. Allergien, die Notiz des Tages, die Zeiten, die geplante Abholzeit und die Häkchen
+  **„Abholer ankündigen“**. Allergien, Medikamente, die Notiz des Tages, die Zeiten, die geplante Abholzeit und die Häkchen
   der Essen sind zu sehen, aber nicht zu ändern; „Abwesend“ und „Zeiten korrigieren“ gibt es dort nicht.
 - War das Kind in einem Abwesenheits-Zeitraum an einzelnen Tagen in einer anderen Gruppe, wird nichts eingetragen
   und ein Hinweis erscheint: Trag die Abwesenheit dann nur für die Tage in deiner Gruppe ein.
@@ -1018,6 +1034,8 @@ am Ende („ohne Gruppe“). Mit der Gruppenauswahl zeigst du nur eine Gruppe. D
 
 - Einwilligungen und Ja/Nein-Angaben: **✓** ja (grün), **✗** nein (rot), **–** offen (grau). Leere Textfelder
   (z. B. keine Allergien) bleiben leer.
+- **Kinderarzt** (Name, darunter das Telefon) und **Medikamente** stehen in keinem der Reiter nach dem Update; die
+  Leitung kann sie unter *Einstellungen → Kinder → Reiter der Übersicht* als Spalten zu einem Reiter hinzufügen.
 - Die Spaltenköpfe sind kurz. Tippe auf einen Kopf (oder fahre mit der Maus darüber), um den vollen Text zu sehen.
 - Am Tablet im Hochformat lässt sich die Tabelle seitlich wischen; die Namensspalte bleibt dabei stehen.
 

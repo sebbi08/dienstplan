@@ -16,7 +16,7 @@ const TODAY = '2026-10-06'
 const NOW = new Date('2026-10-06T06:00:00Z')
 const pdf = () => Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.from('content')])
 const HEALTH: ChildHealthInput = {
-  measlesProof: true, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
+  measlesProof: true, measlesProofDate: null, infectionBriefingDate: null, allergies: '', pediatricianName: '', pediatricianPhone: '', medications: '',
 }
 
 describe('the child viewer', () => {

@@ -211,6 +211,11 @@ export interface ChildHealthInput {
   measlesProofDate: IsoDate | null
   infectionBriefingDate: IsoDate | null
   allergies: string
+  /** „Kinderarzt / Praxis“ and „Telefon Kinderarzt“ ('' = not recorded). */
+  pediatricianName: string
+  pediatricianPhone: string
+  /** „Medikamente“: what the staff may give (name, dose, when), free text. */
+  medications: string
 }
 
 /**
@@ -365,6 +370,7 @@ export interface ChildListItemDto {
   entryDate: IsoDate | null
   plannedEntryDate: IsoDate | null
   hasAllergies: boolean
+  hasMedications: boolean
   contactBans: { name: string; note: string }[]
 }
 
@@ -1066,6 +1072,9 @@ export interface ChildrenOverviewRowDto {
   measlesProofDate: IsoDate | null
   infectionBriefingDate: IsoDate | null
   allergies: string
+  pediatricianName: string
+  pediatricianPhone: string
+  medications: string
   /** In the record's order. */
   contacts: OverviewContactDto[]
   /** The child's parent meetings, newest first (as in the record), without the confidential note. */
@@ -3391,6 +3400,8 @@ export interface AttendanceChildDto {
   note: string
   /** From the record, for the info column. */
   allergies: string
+  /** From the record (Gesundheit → Medikamente), for the info column like the allergies. */
+  medications: string
   /**
    * Per meal of the day (`AttendanceDayDto.meals`, by `mealId`): counted for it (automatically or by hand); `manual` = set
    * by hand for the day.
