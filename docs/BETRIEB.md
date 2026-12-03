@@ -4220,6 +4220,12 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - Ganz unten stehen grau die Rechte, die **nur der Träger** hat (z. B. Rechte einstellen, Träger-Konten, Einrichtungen,
   Löschen nach Fristen, Datensicherung, Personalschlüssel-Werte, Schulkinder-Einstellungen). Sie lassen sich nicht
   vergeben.
+- Darunter zeigt der Kasten **„Kita-Tablet“**, was das Tablet der Einrichtung kann – fest eingestellt, gilt für alle am
+  Tablet, nicht änderbar (nur zur Information). Er hat drei Teile: **„Ohne Aufschließen“** (Stempeln, Zu unterschreiben,
+  Dienstplan ansehen und drucken ohne Stunden, Teamsitzungen, Notizen lesen, Dokumente, Kontakte fürs Team), **„Nach
+  Aufschließen mit der eigenen PIN“** (dann gelten die Rechte der Person: Kinder, Notfallkontakte, „Dienstplan
+  bearbeiten“ höchstens 60 Minuten; mit „Sperren“ oder nach der Sperrzeit ohne Nutzung ist es wieder zu) und **„Nie am
+  Tablet“** (Stunden und Konten, Gründe von Abwesenheiten, Daten der Mitarbeitenden, Verwaltung, Notizen schreiben).
 - Eine Änderung gilt für alle Konten der Rolle ab ihrer nächsten Aktion; das Menü passt sich nach dem nächsten Laden der
   Seite an.
 - Auf dem Handy (und auf einem schmalen Tablet im Hochformat) zeigt die Tabelle eine Rolle auf einmal; oben wählst du

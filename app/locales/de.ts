@@ -1771,12 +1771,18 @@ export const de = {
     providerOnlyTitle: 'Nur Träger',
     providerOnlyHint: 'Diese Rechte hat immer nur der Träger; sie können nicht vergeben werden.',
     providerOnlyBadge: 'nur Träger',
+    // The read-only box about the facility's tablet (shared/domain/tabletAbilities.ts has the list).
+    tablet: {
+      title: 'Kita-Tablet',
+      badge: 'nicht änderbar',
+      hint: 'Fest eingestellt, gilt für alle am Tablet, nicht änderbar.',
+    },
     ownData: 'Eigene Daten (eigener Dienstplan, eigene Gespräche, Passwort) hat jede Person mit Zugang, dafür gibt es keinen Schalter.',
     loadFailed: 'Die Rechte konnten nicht geladen werden.',
     // The overview on the users page.
     overviewHint: 'So sind die Rollen gerade eingestellt.',
     overviewProvider: 'Träger: alle Rechte.',
-    overviewTablet: 'Stempel-Tablet: stempeln, Dienstplan, Teamsitzungen und Formulare zum Ausdrucken; nach dem Aufschließen mit Name und PIN die Rechte der Person, die aufgeschlossen hat.',
+    overviewTablet: 'Stempel-Tablet: feste Rechte (stempeln, Dienstplan, Teamsitzungen, Notizen und Dokumente lesen …); nach dem Aufschließen mit Name und PIN die Rechte der Person, die aufgeschlossen hat. Die ganze Liste steht unter „Rechte und Rollen“ im Kasten „Kita-Tablet“.',
     // The rights of one person.
     personTitle: 'Rechte dieser Person',
     personHint: 'Grundlage sind die Rechte der Rolle. Hier kannst du für diese Person einzelne Schalter zusätzlich erlauben oder wegnehmen. Jede Änderung wird sofort gespeichert und gilt ab der nächsten Aktion der Person.',

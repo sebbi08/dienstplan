@@ -221,6 +221,9 @@ const cellClass = (role: RightsRole) => (role === phoneRole.value ? 'table-cell'
         </ul>
       </section>
 
+      <!-- What the facility's tablet can do: fixed, shown for information only. -->
+      <UsersTabletAbilities />
+
       <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-gray-200 bg-white/95 py-2">
         <span v-if="dirty" class="text-sm text-amber-700">{{ t.unsaved }}</span>
         <div class="ml-auto flex gap-2">
