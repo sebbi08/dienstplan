@@ -297,7 +297,7 @@ describe('facility isolation', () => {
     it('calendar events stay in their facility', () => {
       const input = { date, start: null, end: null, title: 'Elternabend', endDate: null, visibility: 'all', groupIds: [], employeeIds: [] }
       const other = createCalendarEvent(db, facility2, input)
-      expect(other).toEqual({ id: other.id, ...input })
+      expect(other).toEqual({ id: other.id, ...input, visibleToAll: false })
       expect(errorCode(() => updateCalendarEvent(db, 1, other.id, { ...input, title: 'Laternenfest' }))).toBe('event_not_found')
       deleteCalendarEvent(db, 1, other.id)
       expect(listCalendarEvents(db, 1, 2026)).toEqual([])
