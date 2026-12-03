@@ -1875,6 +1875,22 @@ export const de = {
     savedHiddenNoEntry: 'Gespeichert. Das Kind erscheint am Tablet, sobald ein Eintrittsdatum eingetragen ist.',
     search: 'Suchen', allGroups: 'Alle Gruppen', noGroup: 'ohne Gruppe',
     allKeyEducators: 'Alle Bezugserzieher', noKeyEducator: '– niemand –',
+    // The tab „Bezugserzieher“ (Kinder → Kinder) and its printout, read only.
+    keyEducators: {
+      tab: 'Bezugserzieher',
+      hint: 'Wer welche Kinder als Bezugserzieher hat – und welche noch dazukommen. Ändern in der Kinderakte (Stammdaten).',
+      heading: (name: string, group: string | null, current: number, upcoming: number) =>
+        `${name}${group ? ` (${group})` : ''} – ${current} ${current === 1 ? 'Kind' : 'Kinder'}`
+        + (upcoming ? `, ${upcoming} ${upcoming === 1 ? 'kommt' : 'kommen'} dazu` : ''),
+      current: 'Aktuell', upcoming: 'Kommen dazu',
+      without: 'Ohne Bezugserzieher', gone: 'Bezugserzieher nicht mehr da',
+      goneHint: 'Die Person ist ausgeschieden oder arbeitet in einer anderen Einrichtung – bitte in der Kinderakte neu wählen.',
+      count: (count: number) => (count === 1 ? '1 Kind' : `${count} Kinder`),
+      age: 'Alter', group: 'Gruppe', start: 'Beginn', noStart: 'noch offen', waitlist: 'Vormerkung',
+      empty: 'Keinem Kind ist ein Bezugserzieher zugeordnet.', none: 'keine',
+      print: 'Drucken', printTitle: 'Bezugserzieher', fileName: 'Bezugserzieher',
+      printFooter: (date: string) => `Bezugserzieher · Vertraulich – nicht aushängen · Gedruckt am ${date}`,
+    },
     // The facility's order of the children inside each group (Leitung and Träger only; shared/domain/childSort.ts).
     sort: {
       label: 'Sortierung',

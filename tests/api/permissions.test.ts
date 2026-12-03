@@ -117,6 +117,8 @@ const CHILD_VIEW_ROUTES = [
   'children/overview.get.ts',
   // „Kinderakte drucken“: whoever reads the record, in the office only (the service refuses the tablet).
   'children/[id]/print.get.ts',
+  // „Bezugserzieher“ (Kinder → Kinder) and its printout: as the children list, in the office only (the service refuses the tablet).
+  'children/key-educators.get.ts',
   'attendance/day.get.ts', 'attendance/history.get.ts', 'attendance/month.get.ts',
   'group-book/week.get.ts', 'group-book/history.get.ts',
   'children/reminders.get.ts',

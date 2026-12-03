@@ -38,6 +38,9 @@ describe('PDF_PATH (print views that may be rendered as PDF)', () => {
     '/print/children/school-children',
     // The school children by school district.
     '/print/children/school-districts',
+    // „Bezugserzieher“, all groups or the tab's group filter (no PDF_PATH change needed).
+    '/print/children/key-educators',
+    '/print/children/key-educators?group=3',
     // „Kinderakte drucken“: all sections, or the chosen ones.
     '/print/children/record/12',
     '/print/children/record/12?sections=master',

@@ -1,6 +1,6 @@
 /**
  * The areas of the children page and their sub-tabs: „Heute“ (attendance, weekly overview), „Kinder“ (list, overview,
- * birthdays, documents, open confirmations, the children's accidents of a year) and „Planung“ (planned children,
+ * „Bezugserzieher“, birthdays, documents, open confirmations, the children's accidents of a year) and „Planung“ (planned children,
  * „Infogespräche“ with families before a Vormerkung, occupancy, Personalschlüssel, § 34 IfSG, archive).
  * Without manager rights the planned children are the last sub-tab of „Kinder“ instead (shown only as the tablet's
  * switches allow), and „Planung“ is never there. Each sub-tab keeps its own visibility; an area without a visible
@@ -9,7 +9,7 @@
  */
 
 export const CHILDREN_TABS = [
-  'attendance', 'week', 'list', 'overview', 'planned', 'infoVisits', 'birthdays', 'documents', 'open', 'accidents', 'occupancy', 'staffing',
+  'attendance', 'week', 'list', 'overview', 'keyEducators', 'planned', 'infoVisits', 'birthdays', 'documents', 'open', 'accidents', 'occupancy', 'staffing',
   'ifsg', 'archive',
 ] as const
 export type ChildrenTab = typeof CHILDREN_TABS[number]
@@ -20,7 +20,7 @@ export type ChildrenArea = typeof CHILDREN_AREAS[number]
 /** The sub-tabs of each area for Leitung and Träger, in their order on the page. */
 export const AREA_TABS: Record<ChildrenArea, readonly ChildrenTab[]> = {
   today: ['attendance', 'week'],
-  children: ['list', 'overview', 'birthdays', 'documents', 'open', 'accidents'],
+  children: ['list', 'overview', 'keyEducators', 'birthdays', 'documents', 'open', 'accidents'],
   planning: ['planned', 'infoVisits', 'occupancy', 'staffing', 'ifsg', 'archive'],
 }
 
@@ -67,6 +67,8 @@ export function childrenTabVisible(tab: ChildrenTab, viewer: ChildrenViewer): bo
     case 'infoVisits': return !!viewer.infoVisits && !viewer.onTablet
     // „Unfälle“ (accidents.manage, formerly Mehr → „Unfälle“): never at the tablet (the overview is for signed-in accounts).
     case 'accidents': return !!viewer.accidents && !viewer.onTablet
+    // „Bezugserzieher“: whoever sees the list with the own account (its route refuses the tablet).
+    case 'keyEducators': return !viewer.onTablet
     default: return true
   }
 }

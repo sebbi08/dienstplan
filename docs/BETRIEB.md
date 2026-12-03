@@ -369,7 +369,7 @@ Oben stehen drei große Knöpfe, die **Bereiche**; darunter die kleinen Reiter d
 | Bereich | Reiter | Wer |
 |---|---|---|
 | **Heute** | Anwesenheit, Wochenübersicht – oben im Bereich der Kasten „Erinnerungen“ | alle |
-| **Kinder** | Liste, Übersicht, Geburtstage, Kinderakte-Dokumente, Offen, **Unfälle** (nur wer Unfälle verwalten darf, nicht am Tablet) – für Mitarbeiter am Tablet dahinter „Vormerkungen & Verträge“, wenn ein Schalter es erlaubt | alle |
+| **Kinder** | Liste, Übersicht, **Bezugserzieher** (nur mit eigenem Konto, nicht am Tablet), Geburtstage, Kinderakte-Dokumente, Offen, **Unfälle** (nur wer Unfälle verwalten darf, nicht am Tablet) – für Mitarbeiter am Tablet dahinter „Vormerkungen & Verträge“, wenn ein Schalter es erlaubt | alle |
 | **Planung** | Vormerkungen & Verträge, Belegung, Personalschlüssel, Archiv | nur Leitung und Träger, im Büro und am Tablet |
 
 - Die Reiter haben ihre bisherigen Regeln: „Personalschlüssel“ gibt es nicht am Tablet. Mitarbeiter sehen den
@@ -385,6 +385,30 @@ Oben stehen drei große Knöpfe, die **Bereiche**; darunter die kleinen Reiter d
   Geburtstag nach Nachname.
 - Daten in der Kinderakte tippst du als **TT.MM.JJJJ** (z. B. „03052021“ – die Punkte kommen von selbst); der
   Kalender-Knopf im Feld öffnet weiterhin den Kalender. Ein ungültiges Datum wird rot markiert und nicht gespeichert.
+
+### Bezugserzieher (Übersicht)
+
+Unter *Kinder → Kinder → Bezugserzieher* steht, wer welche Kinder als Bezugserzieher hat – nur zum Lesen; geändert wird
+der Bezugserzieher wie bisher in der Kinderakte (Stammdaten). Ein Klick auf ein Kind öffnet seine Akte.
+
+- **Ein Kasten je Bezugserzieher** – nur Mitarbeitende mit mindestens einem Kind, in der Reihenfolge der
+  Mitarbeiterliste. Oben z. B. „Anna Muster (Mäuse) – 5 Kinder, 2 kommen dazu“ (in Klammern die Stammgruppe der Person).
+  Darunter **„Aktuell“**: die Kinder, die schon da sind (eingetreten, nicht abgemeldet) mit Alter und Gruppe, das
+  älteste zuerst; und **„Kommen dazu“**: Kinder mit Vertrag, die noch nicht da sind, und Vormerkungen (markiert mit
+  „Vormerkung“) mit dem Beginn (Eintrittsdatum, sonst geplanter Eintritt), nach Datum – ohne Datum („noch offen“) am Ende.
+- Unten zwei gelbe Hinweise (nur wenn es solche Kinder gibt): **„Ohne Bezugserzieher“** (aktuelle und künftige Kinder,
+  bei denen niemand eingetragen ist) und **„Bezugserzieher nicht mehr da“** (die eingetragene Person ist ausgeschieden
+  oder arbeitet in einer anderen Einrichtung – dieselbe Regel wie in der Akte, die dann keinen Bezugserzieher zeigt).
+- **Filter** oben: „Alle Gruppen“ oder eine Gruppe – es zählt die Gruppe des Kindes, bei künftigen Kindern die
+  zugesagte bzw. gewünschte Gruppe aus der Akte. Ein künftiges Kind ohne Gruppe steht nur unter „Alle Gruppen“.
+- **„Drucken“** öffnet einen kompakten Ausdruck (A4 hochformat, mit dem gewählten Filter): je Bezugserzieher ein Block,
+  der nicht über zwei Seiten geteilt wird; unten auf jeder Seite „Vertraulich – nicht aushängen“ mit Datum und die
+  Seitenzahl. Dort „Jetzt drucken“ oder „PDF herunterladen“ wie bei den anderen Ausdrucken.
+- **Wer sieht den Reiter?** Wer die Liste der Kinder mit dem eigenen Konto sieht (Träger, Leitung, Gruppenleitung) –
+  mit denselben Einschränkungen wie die Liste: eine Gruppenleitung sieht nur die Kinder ihrer Gruppen (und der Gruppen,
+  die sie lesen darf). Künftige Kinder und Vormerkungen nur, soweit die Person sie auch unter „Vormerkungen & Verträge“
+  sieht (ohne das Recht „Vormerkungen und künftige Verträge immer sehen“ gelten die Tablet-Schalter). Nie am Tablet, nie für Mitarbeiter-Konten
+  oder Personen mit „Nur Kinderzahlen“. Gefiltert wird auf dem Server.
 
 ### Sprungleiste in der Kinderakte
 

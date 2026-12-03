@@ -98,6 +98,7 @@ watch(viewer, (current) => {
 
 const TAB_LABELS: Record<ChildrenTab, string> = {
   attendance: de.attendance.tab, week: de.groupBook.tab, list: de.children.tabs.list, overview: de.children.tabs.overview,
+  keyEducators: de.children.keyEducators.tab,
   planned: de.children.tabs.planned, infoVisits: de.visits.tabs.info, birthdays: de.children.tabs.birthdays, documents: de.children.tabs.documents,
   open: de.groupChange.openTab, accidents: de.nav.accidents, occupancy: de.occupancy.tab, staffing: de.staffing.tab, ifsg: de.ifsg.tab, archive: de.children.tabs.archive,
 }
@@ -283,6 +284,7 @@ const td = 'px-3 py-2'
           </template>
 
           <ChildrenOverviewTab v-else-if="tab === 'overview'" />
+          <ChildrenKeyEducatorsTab v-else-if="tab === 'keyEducators' && shown('keyEducators')" />
           <ChildrenPlannedTab v-else-if="tab === 'planned' && shown('planned')" />
           <VisitsInfoList v-else-if="tab === 'infoVisits' && shown('infoVisits')" />
 

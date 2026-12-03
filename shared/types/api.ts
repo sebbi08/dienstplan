@@ -405,6 +405,49 @@ export interface PlannedChildrenDto {
   contracted: PlannedChildDto[]
 }
 
+/** A child on the tab „Bezugserzieher“ (Kinder → Kinder). */
+export interface KeyEducatorChildDto {
+  id: number
+  lastName: string
+  firstName: string
+  birthDate: IsoDate
+  /** The child's group – for a child still to come the promised or wished-for one; null = none. */
+  groupId: number | null
+  groupName: string | null
+  /** „Aktuell“: today's age; null for a child still to come. */
+  age: { years: number; months: number } | null
+  /** „Kommen dazu“: the start (entry date, else planned entry date); null = no date yet (and for current children). */
+  start: IsoDate | null
+  /** A Vormerkung (waitlist child, no contract yet). */
+  waitlist: boolean
+}
+
+/** „Aktuell“ (entered, not left; oldest first) and „Kommen dazu“ (contract children still to come and Vormerkungen; by start, undated last). */
+export interface KeyEducatorChildrenDto {
+  current: KeyEducatorChildDto[]
+  upcoming: KeyEducatorChildDto[]
+}
+
+/** One Bezugserzieher with the assigned children the viewer sees. */
+export interface KeyEducatorBlockDto extends KeyEducatorChildrenDto {
+  employeeId: number
+  name: string
+  /** The person's home group; null = none. */
+  groupName: string | null
+}
+
+/**
+ * The tab „Bezugserzieher“: every Bezugserzieher of the facility with at least one child the viewer sees (in the order
+ * of the employee list), then the children without one and those whose Bezugserzieher left or changed facility.
+ * `groups`: the groups of the children listed (the group filter), in the facility's order.
+ */
+export interface KeyEducatorsDto {
+  educators: KeyEducatorBlockDto[]
+  without: KeyEducatorChildrenDto
+  gone: KeyEducatorChildrenDto
+  groups: { id: number; name: string }[]
+}
+
 /**
  * The school cutoff of a facility: the last birthday that still belongs to the school year. A child born on or before
  * `cutoffDay`.`cutoffMonth`, `ageYears` years before, starts school on the next 1 September (schoolStart.ts).
