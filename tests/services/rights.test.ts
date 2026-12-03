@@ -79,6 +79,29 @@ describe('rights API (Rechte und Rollen Teil 2)', () => {
       expect(roleBundleRows(db, 'observer')).toEqual([])
     })
 
+    it('„Notizen: lesen“ off takes writing with it; writing on brings reading back (since 2026-12-03)', () => {
+      const lead = addUser(db, 'gl', 'group_lead', addEmployee(db, 'Gerda'))
+      // An installation from before the switch: stored rows never mention it, so every role keeps reading.
+      db.insert(roleBundles).values({ role: 'observer', bundle: 'templatesView', enabled: false, scope: null }).run()
+      for (const user of [anna, lead, leitung]) expect(fresh(user).permissions.has('notes.view'), user.username).toBe(true)
+      expect(getRights(db).bundles.find(bundle => bundle.id === 'notesWrite')).toMatchObject({ requires: ['notesView'] })
+      const off = saveRoleRights(db, 'group_lead', [{ id: 'notesView', enabled: false }])
+      expect(off.dropped).toEqual(['notesWrite'])
+      expect(fresh(lead).permissions.has('notes.view')).toBe(false)
+      expect(fresh(lead).permissions.has('notes.write')).toBe(false)
+      saveRoleRights(db, 'observer', [{ id: 'notesView', enabled: false }])
+      expect(fresh(anna).permissions.has('notes.view')).toBe(false)
+      expect(fresh(leitung).permissions.has('notes.view')).toBe(true)
+      expect(fresh(traeger).permissions.has('notes.view')).toBe(true)
+      const on = saveRoleRights(db, 'group_lead', [{ id: 'notesWrite', enabled: true, scope: 'group' }])
+      expect(on.pulledIn).toEqual(['notesView'])
+      expect(fresh(lead).permissions.has('notes.write')).toBe(true)
+      resetRoleRights(db, 'observer')
+      expect(fresh(anna).permissions.has('notes.view')).toBe(true)
+      expect(errorCode(() => saveRoleRights(db, 'observer', [{ id: 'notesWrite', enabled: true }, { id: 'notesView', enabled: false }])))
+        .toBe('conflicting_bundles')
+    })
+
     it('pull in what a switched-on bundle needs or includes, and say so', () => {
       const saved = saveRoleRights(db, 'observer', [{ id: 'planRelease', enabled: true }])
       expect(saved.pulledIn).toEqual(['planEdit'])

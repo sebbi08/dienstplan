@@ -271,7 +271,7 @@ describe('catalog edges', () => {
 })
 
 describe('notes rights', () => {
-  it('has notes.view for every account and notes.write with a group scope, needing notes.view', () => {
+  it('has notes.view (switch „Notizen: lesen“, on for every role) and notes.write with a group scope, needing notes.view', () => {
     expect(byKey.get('notes.view')).toMatchObject({ area: 'notes', scoped: false, providerOnly: false })
     expect(byKey.get('notes.write')).toMatchObject({ area: 'notes', scoped: true, providerOnly: false, requires: ['notes.view'] })
   })

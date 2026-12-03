@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BASELINE_KEYS, BUNDLE_AREA_LABELS, BUNDLE_AREAS, BUNDLE_DEFAULTS, BUNDLE_IDS, BUNDLES, DEFAULT_SCOPE, RIGHTS_ROLES, bundleOfKey,
   bundlesDroppedWith, bundlesPulledBy, effectivePermissions, effectiveRights, expandBundles, isBundleId, roleBundleMap, type BundleId,
+  type RightsRole,
 } from '../../shared/domain/permissionBundles'
 import { PERMISSIONS, ROLE_DEFAULTS, resolvePermissions, type PermissionKey } from '../../shared/domain/permissions'
 import { flaggedPermissions, teil1Permissions } from '../helpers/rights'
@@ -45,6 +46,7 @@ const SPEC_TABLE: Record<BundleId, PermissionKey[]> = {
   visitsApplicantsView: ['visits.applicants.view'],
   teamMeetingsWrite: ['teamMeetings.write'],
   teamMeetingsRelease: ['teamMeetings.manage'],
+  notesView: ['notes.view'],
   notesWrite: ['notes.write'],
   contactsManage: ['contacts.manage'],
   knowledgeManage: ['knowledge.manage'],
@@ -105,7 +107,7 @@ describe('bundles', () => {
       const expected = permission.providerOnly || BASELINE_KEYS.includes(permission.key) ? 0 : 1
       expect(counts.get(permission.key) ?? 0, permission.key).toBe(expected)
     }
-    expect(BASELINE_KEYS).toEqual(['talks.own', 'notes.view', 'contacts.view', 'knowledge.view'])
+    expect(BASELINE_KEYS).toEqual(['talks.own', 'contacts.view', 'knowledge.view'])
     for (const key of BASELINE_KEYS) expect(catalog.get(key)!.providerOnly).toBe(false)
   })
 
@@ -117,7 +119,7 @@ describe('bundles', () => {
   it('know the bundle of a key', () => {
     expect(bundleOfKey('leave.overview')).toBe('employeesView')
     expect(bundleOfKey('talks.own')).toBeUndefined()
-    expect(bundleOfKey('notes.view')).toBeUndefined()
+    expect(bundleOfKey('notes.view')).toBe('notesView')
     expect(bundleOfKey('notes.write')).toBe('notesWrite')
     expect(bundleOfKey('rights.manage')).toBeUndefined()
     expect(isBundleId('childrenEdit')).toBe(true)
@@ -164,6 +166,8 @@ describe('bundle requirements', () => {
     expect(bundlesDroppedWith(['planEdit'])).toEqual(['planRelease'])
     expect(bundlesDroppedWith(['childrenEdit'])).toEqual(['childrenManage'])
     expect(bundlesDroppedWith(['cashBook'])).toEqual(['cashClose'])
+    expect(bundlesPulledBy(['notesWrite'])).toEqual(['notesView'])
+    expect(bundlesDroppedWith(['notesView'])).toEqual(['notesWrite'])
     for (const def of BUNDLES) {
       for (const pulled of bundlesPulledBy([def.id])) expect(bundlesDroppedWith([pulled]), `${def.id} <- ${pulled}`).toContain(def.id)
     }
@@ -237,6 +241,49 @@ describe('defaults (RF1, domain level)', () => {
       .has('childForms.group')).toBe(false)
     expect(effectivePermissions({ role: 'observer', roleBundles: [{ bundle: 'childrenView', enabled: false, scope: null }] })
       .has('childForms.group')).toBe(false)
+  })
+
+  it('make „Notizen: lesen“ a switch, on for every role, listed before writing, which needs it', () => {
+    expect(byId.get('notesView')).toMatchObject({ area: 'notes', label: 'lesen', keys: ['notes.view'], scoped: false, requires: [], includes: [] })
+    expect(byId.get('notesWrite')!.requires).toEqual(['notesView'])
+    expect(BUNDLE_IDS.indexOf('notesView')).toBe(BUNDLE_IDS.indexOf('notesWrite') - 1)
+    for (const role of RIGHTS_ROLES) expect(BUNDLE_DEFAULTS[role], role).toContain('notesView')
+  })
+
+  it('leave the rights of every role exactly as before the switch (pinned), also with settings stored before it', () => {
+    const before: Record<RightsRole, PermissionKey[]> = {
+      admin: [...ROLE_DEFAULTS.admin, 'cash.reopen'],
+      group_lead: [...ROLE_DEFAULTS.observer, 'children.edit', 'children.ownAccount', 'notes.write'],
+      observer: [...ROLE_DEFAULTS.observer],
+    }
+    for (const role of RIGHTS_ROLES) {
+      expect(before[role], role).toContain('notes.view')
+      expect(sorted(effectivePermissions({ role })), role).toEqual(sorted(before[role]))
+    }
+    // Stored before the switch existed: rows and exceptions never mention notesView, so its default („an“) holds.
+    const earlier = [{ bundle: 'notesWrite', enabled: false, scope: null }, { bundle: 'templatesView', enabled: false, scope: null }]
+    expect(sorted(effectivePermissions({ role: 'group_lead', roleBundles: earlier })))
+      .toEqual(sorted(before.group_lead.filter(key => key !== 'notes.write' && key !== 'printTemplates.view')))
+    const granted = effectiveRights({ role: 'observer', overrides: [{ bundle: 'notesWrite', effect: 'grant', scope: null }] })
+    expect(sorted(granted.permissions)).toEqual(sorted([...before.observer, 'notes.write']))
+    expect(granted.scopes.get('notes.write')).toBe('group')
+  })
+
+  it('without „Notizen: lesen“ (role or person) give neither notes.view nor notes.write', () => {
+    const off = [{ bundle: 'notesView', enabled: false, scope: null }]
+    for (const role of RIGHTS_ROLES) {
+      const rights = effectiveRights({ role, roleBundles: off })
+      expect(rights.permissions.has('notes.view'), role).toBe(false)
+      expect(rights.permissions.has('notes.write'), role).toBe(false)
+      expect(rights.bundles.has('notesWrite'), role).toBe(false)
+    }
+    const revoked = effectiveRights({ role: 'admin', overrides: [{ bundle: 'notesView', effect: 'revoke', scope: null }] })
+    expect(revoked.permissions.has('notes.view') || revoked.permissions.has('notes.write')).toBe(false)
+    // A person exception gives reading back to one Mitarbeiter of a role without it.
+    expect(effectivePermissions({ role: 'observer', roleBundles: off, overrides: [{ bundle: 'notesView', effect: 'grant', scope: null }] })
+      .has('notes.view')).toBe(true)
+    // The Träger keeps every right.
+    expect(effectivePermissions({ role: 'provider', roleBundles: off }).has('notes.view')).toBe(true)
   })
 
   it('give the Träger every key and the tablet role none, whatever is stored', () => {

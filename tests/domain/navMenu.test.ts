@@ -186,6 +186,10 @@ describe('navMenu', () => {
     }
     // Without the key (every role has it by default) there is no entry.
     expect(navMenu({ ...base, can: key => key !== 'notes.view' }).main.some(entry => entry.to === '/notes')).toBe(false)
+    // Since 2026-12-03 „Notizen: lesen“ is a switch: a Mitarbeiter whose role has it off sees no entry either.
+    const withoutNotes = effectivePermissions({ role: 'observer', roleBundles: [{ bundle: 'notesView', enabled: false, scope: null }] })
+    expect(navMenu({ ...base, role: 'observer', employeeId: 5, can: key => withoutNotes.has(key) })
+      .main.some(entry => entry.to === '/notes')).toBe(false)
   })
 
   it('gives the tablet only „Start“ (its start page is the one hub with every destination as a tile)', () => {

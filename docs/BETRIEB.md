@@ -3834,7 +3834,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
     breiten Bildschirmen rechts; auf kleineren Laptops ist **Abmelden** nur ein Symbol, der Name erscheint beim Zeigen
     darauf.
 - **Mitarbeitende** (Rolle Mitarbeiter) sehen oben **Mein Dienstplan** (mit der
-  Zahl ungelesener Änderungen), **Dienstplan**, **Kalender**, **Teamsitzungen** und **Notizen**; unter **Meins** liegen
+  Zahl ungelesener Änderungen), **Dienstplan**, **Kalender**, **Teamsitzungen** und **Notizen** (nur solange der Schalter
+  „Notizen: lesen“ für sie an ist, Abschnitt 28); unter **Meins** liegen
   „Zu unterschreiben“, „Mein Urlaub“, „Meine Pflichttermine“, „Meine Gespräche“, „Meine Unfälle“, „Dokumente“ (Zum
   Ausdrucken und Wissen, siehe Abschnitt 19) und „Kontakte“ (nur wenn es Kontakte für Mitarbeitende gibt), dazu
   „Bewerbungen & Hospitationen“, wenn der Träger das Recht dafür gegeben hat. „Zu unterschreiben“, „Meine Unfälle“,
@@ -4240,6 +4241,22 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - Wer **Urlaub plant und genehmigt**, ist der Schalter „Urlaub: planen und genehmigen“ (je Rolle oder als Ausnahme je
   Person). Bisherige Zuständige (Leitung) wurden als Ausnahme übernommen. In *Einstellungen → Urlaub* wählst du nur noch,
   welche Träger-Konten bei neuen Anträgen benachrichtigt werden.
+
+### Notizen lesen
+
+- **„Notizen: lesen“** ist jetzt ein Schalter im Bereich *Notizen* (vorher hatte jedes Konto die Notizen ohne Schalter).
+  Er ist bei **Leitung, Gruppenleitung und Mitarbeiter** an (Grundeinstellung); nach dem Update ändert sich also nichts,
+  bis du ihn ausschaltest. Bestehende Einstellungen und Ausnahmen bleiben, wie sie sind.
+- **Für Mitarbeitende ausschalten:** *Mehr → Rechte und Rollen*, im Bereich *Notizen* in der Spalte **Mitarbeiter** das
+  Häkchen bei „lesen“ wegnehmen und **Speichern**. Die Mitarbeiter-Konten sehen dann im Menü keine **Notizen** mehr und
+  können sie auch sonst nicht abrufen. Für die Gruppenleitung genauso in ihrer Spalte.
+- „Notizen: schreiben“ braucht „lesen“: Nimmst du „lesen“ weg, fragt die App „Dann entfällt auch: schreiben“; setzt du
+  „schreiben“, kommt „lesen“ mit.
+- Für **eine Person** geht es auch als Ausnahme („weggenommen“ bzw. „zusätzlich erlaubt“, siehe „Ausnahmen je Person“).
+  Der Träger sieht die Notizen immer.
+- **Das Tablet zeigt die Notizen weiter für alle** – auch wenn es jemand aufgeschlossen hat, dessen Rolle die Notizen
+  nicht lesen darf. Eine einzelne Notiz verbirgst du vor Mitarbeitenden und Tablet mit „Sichtbar für: Leitung und
+  Träger“.
 
 ### Ausnahmen je Person
 

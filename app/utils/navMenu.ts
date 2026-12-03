@@ -76,7 +76,8 @@ export function navMenu(viewer: NavViewer): NavMenu {
   const plan = entry(de.nav.plan, `/plan/${year}/${month}`, '/plan')
   // The team meetings (Teamsitzungen) are for every member of the facility, the tablet included (no child data).
   const teamMeetings = entry(de.nav.teamMeetings, '/team-meetings')
-  // The facility's notes (Notizen): read by every member of the facility and the tablet.
+  // The facility's notes (Notizen): read by the tablet and every member of the facility with „Notizen: lesen“ (a switch
+  // since 2026-12-03, on for every role by default).
   const notes = entry(de.nav.notes, '/notes')
   // The tablet: its start page is the one hub (stamping, children, documents, plan, team meetings, notes … as tiles), so
   // the header only leads back there.
