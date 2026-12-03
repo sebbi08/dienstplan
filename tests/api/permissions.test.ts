@@ -115,9 +115,9 @@ const CHILD_VIEW_ROUTES = [
   'children/open.get.ts', 'children/staff.get.ts', 'children/school-cutoff.get.ts', 'children/[id].get.ts', 'child-documents/[id]/file.get.ts', 'child-documents/overview.get.ts',
   // The Excel-like overview: the tablet lock for staff like the records (spec Übersicht §3).
   'children/overview.get.ts',
-  // „Kinderakte drucken“: whoever reads the record, in the office only (the service refuses the tablet).
+  // „Kinderakte drucken“: whoever reads the record, in the office only (guard option `office`; the service refuses the tablet too).
   'children/[id]/print.get.ts',
-  // „Bezugserzieher“ (Kinder → Kinder) and its printout: as the children list, in the office only (the service refuses the tablet).
+  // „Bezugserzieher“ (Kinder → Kinder) and its printout: as the children list, in the office only (guard option `office`).
   'children/key-educators.get.ts',
   'attendance/day.get.ts', 'attendance/history.get.ts', 'attendance/month.get.ts',
   'group-book/week.get.ts', 'group-book/history.get.ts',
@@ -210,7 +210,9 @@ const PROVIDER_ONLY = new Set(PERMISSIONS.filter(permission => permission.provid
 
 const OLD_GUARDS = /require(Admin|Provider|TemplateReader|ChildReader|ChildEditor|ChildManager)\(/
 const PERMISSION_CALL = /requirePermission\(event, '([^']+)'(?:, (\{[^}]*\}))?\)/g
-const CHILD_PERMISSION_CALL = /requireChildPermission\(event, '([^']+)'\)/g
+const CHILD_PERMISSION_CALL = /requireChildPermission\(event, '([^']+)'(, \{ office: true \})?\)/g
+/** Office-only child pages (guard option `office`): the own account only, never the tablet, unlocked or not. */
+const CHILD_OFFICE_ROUTES = ['children/[id]/print.get.ts', 'children/key-educators.get.ts']
 
 const routes = routeFiles() as string[]
 const fixture = JSON.parse(readFileSync(join(process.cwd(), 'tests', 'fixtures', 'route-access-before.json'), 'utf8')) as
@@ -240,10 +242,10 @@ function permissionActors(key: PermissionKey, options: string): string[] {
  * Who passes `requireChildPermission(event, key)` under the role defaults: an account with children.ownAccount and
  * the key, the tablet unlocked by a person with the key; the keys that change records also need an account.
  */
-function childPermissionActors(key: PermissionKey): string[] {
+function childPermissionActors(key: PermissionKey, officeOnly = false): string[] {
   const office = ['provider', ...RIGHTS_ROLES
     .filter(role => DEFAULTS[role].has('children.ownAccount') && DEFAULTS[role].has(key))]
-  return [...office, ...TABLET_PEOPLE.filter(actor => tabletPassesChild(actor, key))]
+  return [...office, ...officeOnly ? [] : TABLET_PEOPLE.filter(actor => tabletPassesChild(actor, key))]
 }
 
 /** Who passes the fixed guards. */
@@ -292,7 +294,9 @@ describe('API route permissions', () => {
       expect(code.match(/requireChildPermission\(/g), 'one child permission check, written in one call').toHaveLength(1)
       expect(code).not.toMatch(/require(User|Terminal|Permission)\(/)
       expect(calls).toHaveLength(0)
-      expect(expanded(childPermissionActors(CHILD_ROUTES[route]!)), route).toEqual(expanded(fixture[route]!))
+      const officeOnly = /requireChildPermission\(event, '[^']+', \{ office: true \}\)/.test(code)
+      expect(officeOnly, `${route}: office-only exactly when listed in CHILD_OFFICE_ROUTES`).toBe(CHILD_OFFICE_ROUTES.includes(route))
+      expect(expanded(childPermissionActors(CHILD_ROUTES[route]!, officeOnly)), route).toEqual(expanded(fixture[route]!))
       return
     }
     else {
@@ -578,9 +582,11 @@ describe('API route permissions', () => {
   it('prints a child record („Kinderakte drucken“) through the child guard and the service that refuses the tablet', () => {
     const route = 'children/[id]/print.get.ts'
     const code = source(route)
-    expect(code).toContain("requireChildPermission(event, 'children.view')")
+    expect(code).toContain("requireChildPermission(event, 'children.view', { office: true })")
     expect(code).not.toMatch(/require(User|Permission|Terminal)\(/)
     expect(code).toContain('childPrintSheet(useDb(), viewer,')
+    // The tablet is out at the guard (never in the fixture), the service's own refusal stays as defence.
+    expect(fixture[route]!.some(actor => actor === 'terminal' || actor.startsWith('tablet:'))).toBe(false)
     const service = readFileSync(join(process.cwd(), 'server', 'services', 'childPrint.ts'), 'utf8')
     expect(service).toContain("if (viewer.onTablet) throw new ServiceError(403, 'forbidden')")
     // The record's own reading (facility, group rights, tablet switches, archive) decides what may be printed.

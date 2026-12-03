@@ -178,11 +178,18 @@ export async function storeSignUnlockToken(event: H3Event, token: string): Promi
  * children.ownAccount (Träger and Leitung), or the person who unlocked the facility's tablet, with that person's
  * permissions. Any other account gets 403 children_tablet_only, a locked tablet 403 tablet_locked, a viewer without the
  * key 403 forbidden; children.edit and children.manage also need an account (403 forbidden for a person without one).
+ * `office`: a page for the own account only (the record's printout, the „Bezugserzieher“ overview): the tablet gets 403
+ * forbidden, locked or unlocked, before any unlock is looked at (scripts/route-access-snapshot.mjs models it).
  */
-export async function requireChildPermission(event: H3Event, key: ChildActorKey): Promise<ChildActor>
-export async function requireChildPermission(event: H3Event, key: PermissionKey): Promise<ChildViewer>
-export async function requireChildPermission(event: H3Event, key: PermissionKey): Promise<ChildViewer> {
-  const user = await requireUser(event, { allowTerminal: true })
+export interface ChildPermissionOptions {
+  office?: boolean
+}
+export async function requireChildPermission(event: H3Event, key: ChildActorKey, options?: ChildPermissionOptions): Promise<ChildActor>
+export async function requireChildPermission(event: H3Event, key: PermissionKey, options?: ChildPermissionOptions): Promise<ChildViewer>
+export async function requireChildPermission(
+  event: H3Event, key: PermissionKey, options: ChildPermissionOptions = {},
+): Promise<ChildViewer> {
+  const user = await requireUser(event, { allowTerminal: !options.office })
   const token = await childUnlockToken(event)
   // The tablet has one facility; only an office account's page can be stale, and only the Träger's settings pages (care
   // and document types) name another facility.

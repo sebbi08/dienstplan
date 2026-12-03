@@ -84,6 +84,17 @@ describe('the tablet abilities („Kita-Tablet“)', () => {
     expect(part('never').hint).not.toContain('Auch nicht nach dem Aufschließen')
   })
 
+  it('list the office-only child pages (printout, „Bezugserzieher“) under „Nie“: their guard refuses the tablet', () => {
+    for (const route of ['children/[id]/print.get.ts', 'children/key-educators.get.ts']) {
+      expect(access[route], route).toContain('admin')
+      expect(access[route]!.some(actor => actor === 'terminal' || actor.startsWith('tablet:')), route).toBe(false)
+      expect(abilities.some(entry => entry.routes.includes(route)), route).toBe(false)
+    }
+    const never = part('never').abilities.find(entry => entry.id === 'officeChildren')!
+    expect(never.title).toContain('Kinderakte drucken')
+    expect(never.title).toContain('Bezugserzieher')
+  })
+
   it('are what the rights page shows in its box „Kita-Tablet“ (one source, nothing typed into the page)', () => {
     const page = readFileSync(new URL('../../app/pages/admin/users/rights.vue', import.meta.url), 'utf8')
     const box = readFileSync(new URL('../../app/components/users/TabletAbilities.vue', import.meta.url), 'utf8')

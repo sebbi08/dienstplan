@@ -114,11 +114,14 @@ const GUARDS = {
   // Since Teil 1 Task 3: the own account needs children.ownAccount besides the key; the tablet only unlocked, with the
   // unlocking person's permissions (the Mitarbeiter defaults for a person without account, who never gets the keys
   // that change records, children.edit and children.manage: no account to record as "changed by").
+  // `{ office: true }`: a page for the own account only (printout, „Bezugserzieher“): the tablet never, unlocked or not.
   requireChildPermission: (args) => {
-    const key = /^\s*event,\s*'([^']+)'\s*$/.exec(args)?.[1]
-    if (!PERMISSION_KEYS.includes(key)) throw new Error(`unknown permission in requireChildPermission(${args})`)
+    const match = /^\s*event,\s*'([^']+)'\s*(?:,\s*\{\s*office:\s*true\s*\}\s*)?$/.exec(args)
+    const key = match?.[1]
+    if (!PERMISSION_KEYS.includes(key)) throw new Error(`unknown permission or option in requireChildPermission(${args})`)
     const office = actor => actor === 'provider' || (DEFAULTS[actor].has('children.ownAccount') && DEFAULTS[actor].has(key))
-    return [...['provider', ...RIGHTS_ACTORS].filter(office), ...TABLET_READERS.filter(actor => tabletPasses(actor, key))]
+    const tablet = /office:\s*true/.test(args) ? [] : TABLET_READERS.filter(actor => tabletPasses(actor, key))
+    return [...['provider', ...RIGHTS_ACTORS].filter(office), ...tablet]
   },
 }
 

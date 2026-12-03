@@ -4292,12 +4292,13 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - Darunter zeigt der Kasten **„Kita-Tablet“**, was das Tablet der Einrichtung kann – fest eingestellt, gilt für alle am
   Tablet, nicht änderbar (nur zur Information). Er hat drei Teile: **„Ohne Aufschließen“** (Stempeln, Zu unterschreiben,
   Dienstplan ansehen und drucken ohne Stunden, Teamsitzungen, Notizen lesen, Dokumente, Kontakte fürs Team), **„Nach
-  Aufschließen mit der eigenen PIN“** (dann gelten die Rechte der Person: Kinder, Kontakte und Wissen der eigenen
-  Gruppe, Notfallkontakte, „Dienstplan bearbeiten“ höchstens 60 Minuten – dabei wie im Büro mit den Rechten des eigenen
-  Zugangs, also auch Stunden, Stundenkonten und erfasste Zeiten und mit dem Recht für Krankheitstage die Gründe; mit
-  „Sperren“, nach der Sperrzeit ohne Nutzung oder wenn eine andere Person aufschließt oder stempelt, ist es wieder zu)
-  und **„Nie am Tablet“** (ohne Aufschließen und beim Aufschließen für die Kinder: Stunden und Konten, Gründe von
-  Abwesenheiten; immer: Daten der Mitarbeitenden, Verwaltung, Notizen schreiben).
+  Aufschließen mit der eigenen PIN“** (dann gelten die Rechte der Person: Kinder, Kontakte, Vorlagen und Wissen der
+  eigenen Gruppe, Notfallkontakte, „Dienstplan bearbeiten“ höchstens 60 Minuten – dabei wie im Büro mit den Rechten des
+  eigenen Zugangs, also auch Stunden, Stundenkonten und erfasste Zeiten und mit dem Recht für Krankheitstage die Gründe;
+  mit „Sperren“, nach der Sperrzeit ohne Nutzung, wenn eine andere Person aufschließt oder stempelt oder wenn die Person
+  eine neue PIN bekommt, ist es wieder zu) und **„Nie am Tablet“** (ohne Aufschließen und beim Aufschließen für die
+  Kinder: Stunden und Konten, Gründe von Abwesenheiten; immer: Kinderakte drucken und die Übersicht „Bezugserzieher“,
+  Daten der Mitarbeitenden, Verwaltung, Notizen schreiben).
 - Eine Änderung gilt für alle Konten der Rolle ab ihrer nächsten Aktion; das Menü passt sich nach dem nächsten Laden der
   Seite an.
 - Auf dem Handy (und auf einem schmalen Tablet im Hochformat) zeigt die Tabelle eine Rolle auf einmal; oben wählst du

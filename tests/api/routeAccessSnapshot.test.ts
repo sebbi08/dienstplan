@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { stripComments } from '../../scripts/route-access-snapshot.mjs'
+import { routeAccess, stripComments } from '../../scripts/route-access-snapshot.mjs'
 
 /**
  * scripts/route-access-snapshot.mjs runs in plain Node and imports shared/domain/permissions.ts through Node's type
@@ -15,6 +15,20 @@ describe('route access snapshot script', () => {
     expect(run.stderr, 'the script failed (see its error output)').not.toMatch(/Error|differs/)
     expect(run.status).toBe(0)
     expect(run.stdout).toContain('route-access-before.json matches the guards in server/api')
+  })
+})
+
+describe('the child guard in the snapshot', () => {
+  const guarded = (args: string) => routeAccess('children/x.get.ts', `export default defineServiceHandler(async (event) => {\n  await requireChildPermission(${args})\n})`)
+
+  it('lets the unlocked tablet in by the unlocking person, unless the route is office-only (`office: true`)', () => {
+    expect(guarded('event, \'children.view\'')).toEqual(['provider', 'admin', 'group_lead', 'tablet:provider', 'tablet:admin',
+      'tablet:group_lead', 'tablet:observerEditor', 'tablet:observer', 'tablet:noAccount'])
+    expect(guarded('event, \'children.view\', { office: true }')).toEqual(['provider', 'admin', 'group_lead'])
+  })
+
+  it('stops on an option it does not know', () => {
+    expect(() => guarded('event, \'children.view\', { tablet: false }')).toThrow(/requireChildPermission/)
   })
 })
 

@@ -149,7 +149,8 @@ describe('GET /api/children/:id/print', () => {
     const lea = addEmployee(db, 'Lea')
     addUser(db, 'lea', 'admin', lea)
     setPin(db, 1, lea, '111111')
-    expect(await refusal(() => call(tablet, childId))).toEqual({ status: 403, code: 'tablet_locked' })
+    // An office-only page (guard option `office`): the tablet is refused before any unlock is looked at.
+    expect(await refusal(() => call(tablet, childId))).toEqual({ status: 403, code: 'forbidden' })
     expect(await refusal(() => call(tablet, childId, { token: unlock(lea, '111111') }))).toEqual({ status: 403, code: 'forbidden' })
   })
 
