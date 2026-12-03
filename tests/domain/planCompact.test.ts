@@ -51,7 +51,7 @@ describe('„Info-Spalten ausblenden“', () => {
   })
 
   it('leaves a marker with what the hidden columns hold, in their order: Info 1, appointments, automatic events, Info 2', () => {
-    const event: CalendarEventDto = { id: 1, date: '2026-11-05', endDate: null, start: 1140, end: 1260, title: 'Elternabend', visibility: 'all', groupIds: [], employeeIds: [] }
+    const event: CalendarEventDto = { id: 1, date: '2026-11-05', endDate: null, start: 1140, end: 1260, title: 'Elternabend', visibility: 'all', groupIds: [], employeeIds: [], visibleToAll: false }
     expect(dayInfoLines({ date: '2026-11-05', info1: 'Ausflug', info2: '', events: [event], autoEvents: ['Geburtstag Anna'] }))
       .toEqual(['Info 1: Ausflug', 'Elternabend 19:00–21:00', 'Geburtstag Anna'])
     expect(dayInfoLines({ date: '2026-11-05', info1: 'Ausflug', info2: 'Küche zu', events: [event], autoEvents: ['Geburtstag Anna'] }))

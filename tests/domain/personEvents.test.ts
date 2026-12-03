@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEventDto } from '../../shared/types/api'
 import { eventVisibilityText } from '../../app/utils/calendarLanes'
-import { mayAddPersonEvent, newEventForm, personEventLines } from '../../app/utils/personEvents'
+import { de } from '../../app/locales/de'
+import { mayAddPersonEvent, newEventForm, personEventBlockedNote, personEventLines, showsPersonEventLegend } from '../../app/utils/personEvents'
 
 const event = (changes: Partial<CalendarEventDto> = {}): CalendarEventDto => ({
   id: 1, date: '2026-10-14', endDate: null, start: 540, end: 600, title: 'Gespräch', visibility: 'employees', groupIds: [], employeeIds: [5],
@@ -24,10 +25,30 @@ describe('„Termin eintragen“ from a person\'s day', () => {
   })
 })
 
+describe('„Termin eintragen“ for someone who left', () => {
+  const audience = { groups: [], employees: [{ id: 5, name: 'Anna', groupId: null }], former: [] }
+  it('is offered for people the Termin dialog can choose, with a hint for those who left (as the dialog takes them off)', () => {
+    expect(personEventBlockedNote(audience, 5)).toBe('')
+    expect(personEventBlockedNote(audience, 6)).toBe(de.calendar.addPersonEventLeft)
+    // Not loaded yet: offered (the dialog decides again).
+    expect(personEventBlockedNote(null, 6)).toBe('')
+  })
+})
+
 describe('the markers in a person\'s row', () => {
   it('name each Termin of the day with its time (tooltip)', () => {
     expect(personEventLines([event(), event({ id: 2, start: null, end: null, title: 'Fortbildung' })]))
       .toEqual(['Termin: 14.10. 9:00–10:00 Gespräch', 'Termin: 14.10. Fortbildung'])
+  })
+})
+
+describe('the legend „Termin einer Person“', () => {
+  it('is shown exactly when some row carries a strip', () => {
+    expect(showsPersonEventLegend([event()])).toBe(true)
+    expect(showsPersonEventLegend([event({ visibility: 'all', employeeIds: [] })])).toBe(false)
+    // A staff member gets no people of a Termin not meant for them, so no strip and no legend line.
+    expect(showsPersonEventLegend([event({ employeeIds: [] })])).toBe(false)
+    expect(showsPersonEventLegend(undefined)).toBe(false)
   })
 })
 

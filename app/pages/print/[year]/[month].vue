@@ -18,8 +18,9 @@ const router = useRouter()
 const year = Number(route.params.year)
 const month = Number(route.params.month)
 /**
- * Printouts get hung up: only appointments for „Alle“ (the server answers `?print=1` so). Leitung, Träger and whoever
- * manages the calendar may tick „Interne Termine mitdrucken“ (`&internal=1`, not remembered; also for the PDF).
+ * Printouts get hung up: only appointments for „Alle“ and „Für alle sichtbar“ (the server answers `?print=1` so).
+ * Leitung, Träger and whoever manages the calendar may tick „Interne Termine mitdrucken“ (`&internal=1`, not remembered;
+ * also for the PDF).
  */
 const { user } = useUserSession()
 const { can } = useCan()

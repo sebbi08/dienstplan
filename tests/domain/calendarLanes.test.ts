@@ -4,7 +4,7 @@ import { calendarEventText, calendarLanes, eventDayText, eventListTimeText, even
 
 const dates = Array.from({ length: 30 }, (_, index) => `2026-11-${String(index + 1).padStart(2, '0')}`)
 const event = (id: number, date: string, title: string): CalendarEventDto =>
-  ({ id, date, start: null, end: null, title, endDate: null, visibility: 'all', groupIds: [], employeeIds: [] })
+  ({ id, date, start: null, end: null, title, endDate: null, visibility: 'all', groupIds: [], employeeIds: [], visibleToAll: false })
 const eventText = (item: CalendarEventDto) => `${Number(item.date.slice(8))}. ${item.title}`
 
 describe('calendarLanes', () => {

@@ -10,7 +10,11 @@ import { REQUEST_CLASSES } from '~/utils/calendarRequests'
  * `days`: the calendar's days. „Mutterschutz / Beschäftigungsverbot“ and „abwesend“ are listed only when such a day
  * occurs (calendarKinds.ts), so a viewer without the right never sees the first line.
  */
-const props = defineProps<{ planning?: boolean; requests?: boolean; days?: YearCalendarDto['days'] | null }>()
+/**
+ * `personEvents`: some row carries the yellow strip of a Termin for persons (showsPersonEventLegend) – only then is
+ * „Termin einer Person“ listed (the leave planning never shows Termine, so it never lists it).
+ */
+const props = defineProps<{ planning?: boolean; requests?: boolean; days?: YearCalendarDto['days'] | null; personEvents?: boolean }>()
 const present = computed(() => presentKinds(props.days))
 
 const COMMON = [
@@ -44,7 +48,9 @@ const items = computed(() => (props.planning
         : []),
       { class: 'bg-yellow-300', label: de.calendar.events },
       // A Termin of a person: the yellow strip at the foot of the day in the person's row.
-      { class: 'bg-white ring-1 ring-gray-300 shadow-[inset_0_-4px_0_var(--color-yellow-400)]', label: de.calendar.personEventLegend },
+      ...(props.personEvents
+        ? [{ class: 'bg-white ring-1 ring-gray-300 shadow-[inset_0_-4px_0_var(--color-yellow-400)]', label: de.calendar.personEventLegend }]
+        : []),
     ]).filter(shown))
 </script>
 

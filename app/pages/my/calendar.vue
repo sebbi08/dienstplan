@@ -4,6 +4,7 @@ import type { CalendarEventDto, YearCalendarDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { eventListDateText, eventListTimeText } from '~/utils/calendarLanes'
+import { showsPersonEventLegend } from '~/utils/personEvents'
 
 /**
  * Read-only year calendar for employees: everyone's leave and training, own sick days, the appointments meant for them
@@ -25,7 +26,7 @@ function showEvent(event: CalendarEventDto) {
     </div>
     <p class="text-sm text-gray-500">{{ de.calendar.staffHint }}</p>
     <UAlert v-if="error" color="warning" variant="soft" :title="errorMessage(error)" />
-    <CalendarLegend :days="calendar?.days" />
+    <CalendarLegend :days="calendar?.days" :person-events="showsPersonEventLegend(calendar?.events)" />
     <CalendarGroupLegend v-if="calendar" :groups="calendar.groups" />
 
     <div v-if="calendar" class="space-y-3 overflow-x-auto">

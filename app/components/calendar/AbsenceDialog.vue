@@ -4,9 +4,10 @@ import { de } from '~/locales/de'
 
 /**
  * Clicked employee day in the year calendar: enter Urlaub/ÜF/Krank/Fortbildung/Schule up to a date, or remove it.
- * `canAddEvent` (whoever may edit the calendar): „Termin eintragen“ for this person (emit `addEvent`).
+ * `canAddEvent` (whoever may edit the calendar): „Termin eintragen“ for this person (emit `addEvent`); with
+ * `addEventNote` (the person left: personEventBlockedNote) disabled, the note in place of the hint.
  */
-const props = defineProps<{ title: string; date: string; codes: CodeDto[]; hasAbsence: boolean; canAddEvent?: boolean }>()
+const props = defineProps<{ title: string; date: string; codes: CodeDto[]; hasAbsence: boolean; canAddEvent?: boolean; addEventNote?: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ apply: [codeId: number | null, until: string]; addEvent: [] }>()
 
@@ -34,9 +35,10 @@ function choose(code: CodeDto | null) {
         </div>
         <div v-if="canAddEvent" class="space-y-1 border-t border-gray-200 pt-3">
           <UButton
-            color="warning" variant="soft" icon="i-lucide-calendar-plus" :label="de.calendar.addEvent" @click="emit('addEvent')"
+            color="warning" variant="soft" icon="i-lucide-calendar-plus" :label="de.calendar.addEvent" :disabled="!!addEventNote"
+            @click="emit('addEvent')"
           />
-          <p class="text-xs text-gray-500">{{ de.calendar.addPersonEventHint }}</p>
+          <p class="text-xs" :class="addEventNote ? 'text-amber-800' : 'text-gray-500'">{{ addEventNote || de.calendar.addPersonEventHint }}</p>
         </div>
         <div class="flex justify-between gap-2">
           <UButton v-if="hasAbsence" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.calendar.removeAbsence" @click="choose(null)" />

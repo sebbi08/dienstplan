@@ -98,11 +98,11 @@ describe('„Wer sieht den Termin?“', () => {
   })
 
   it('decides by the audience alone (shared rule)', () => {
-    const event = { visibility: 'groups' as const, groupIds: [1], employeeIds: [] }
+    const event = { visibility: 'groups' as const, groupIds: [1], employeeIds: [], visibleToAll: false }
     expect(eventVisibleTo(event, { seesAll: false, employeeId: 5, groupId: 1 })).toBe(true)
     expect(eventVisibleTo(event, { seesAll: false, employeeId: 5, groupId: null })).toBe(false)
     expect(eventVisibleTo({ ...event, groupIds: [] }, { seesAll: false, employeeId: 5, groupId: 1 })).toBe(false)
-    expect(eventVisibleTo({ visibility: 'leaders', groupIds: [], employeeIds: [] }, { seesAll: true, employeeId: null, groupId: null })).toBe(true)
+    expect(eventVisibleTo({ visibility: 'leaders', groupIds: [], employeeIds: [], visibleToAll: false }, { seesAll: true, employeeId: null, groupId: null })).toBe(true)
   })
 })
 

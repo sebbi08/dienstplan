@@ -2336,7 +2336,7 @@ Dienstplan und Jahreskalender. Die Spalte „Info 2“ enthält nur ihren eigene
   **Leitung, Träger und wer den Kalender bearbeiten darf, sehen immer alle Termine** ihrer Einrichtung. Alle anderen
   sehen nur, was für sie bestimmt ist – überall gleich: Kalender, Dienstplan, „Mein Dienstplan“, „Mein Kalender“ und
   Tablet. Gefiltert wird auf dem Server; von anderen Terminen kommt nichts beim Handy an, auch keine Anzahl. Wer außer
-  einem selbst noch eingeladen ist, sehen Mitarbeitende nicht.
+  einem selbst noch eingeladen ist, sehen Mitarbeitende nicht – außer bei „Für alle sichtbar“ (nächster Punkt).
 - **„Für alle sichtbar“** (Häkchen, nur bei *Bestimmte Personen*, aus, wenn der Termin neu angelegt wird): Mit Häkchen
   sehen **alle Mitarbeitenden der Einrichtung** den Termin genau wie einen Termin für „Alle“ – in den Zeilen der
   gewählten Personen, in der Zeile „Termine“, in der Terminliste, im Dienstplan (Info 1), in „Mein Dienstplan“ und „Mein
@@ -2351,11 +2351,11 @@ Dienstplan und Jahreskalender. Die Spalte „Info 2“ enthält nur ihren eigene
   gab, haben das Häkchen nicht – niemand sieht mehr als vorher. Beim Pflichttermin einer Schließzeit steht das Häkchen
   nicht im Schließzeit-Fenster; es bleibt, wie es ist.
 - **Ausdrucke** (Dienstplan und Jahreskalender, auch als PDF) hängen oft aus: Sie zeigen **für jeden nur Termine für
-  „Alle“** – im Plan, in der Zeile „Termine“ und in der Terminliste. Leitung, Träger und wer den Kalender bearbeiten
+  „Alle“** und solche mit **„Für alle sichtbar“** – im Plan, in der Zeile „Termine“ und in der Terminliste. Leitung, Träger und wer den Kalender bearbeiten
   darf, sehen auf der Druckseite das Häkchen **„Interne Termine mitdrucken“** (aus, wenn die Seite geöffnet wird; es
   wird nicht gemerkt). Mit Häkchen stehen alle Termine im Ausdruck, und die Überschrift sagt „enthält interne Termine“.
 - **Tablet**: Ohne Entsperren – auch in der Kachel „Dienstplan“ nach dem PIN – zeigt das Tablet nur Termine für
-  **Alle**. Nur während jemand nach dem PIN den Dienstplan am Tablet bearbeitet („Dienstplan bearbeiten“), sieht er die
+  **Alle** (und solche mit „Für alle sichtbar“). Nur während jemand nach dem PIN den Dienstplan am Tablet bearbeitet („Dienstplan bearbeiten“), sieht er die
   Termine so, wie er sie mit seinem eigenen Konto sieht.
 - **Gruppe oder Person gelöscht**: Sie fällt aus der Liste des Termins. Wird die Liste dadurch leer, gilt der Termin
   ab dann als **„Nur Leitung und Träger“** – er wird nie für mehr Leute sichtbar. Wer ausscheidet und endgültig
@@ -2376,12 +2376,17 @@ Dienstplan und Jahreskalender. Die Spalte „Info 2“ enthält nur ihren eigene
 - **Eintragen**: Im Jahreskalender den **Tag der Person anklicken** – im Fenster mit Urlaub, Krank, ÜF … steht für alle,
   die den Kalender bearbeiten dürfen, der Knopf **„Termin eintragen“**. Er öffnet das gewohnte Termin-Fenster mit diesem
   Tag, *Bestimmte Personen* ist gewählt und diese Person angehakt; weitere Personen können dazu, „Für alle sichtbar“ ist
-  aus. Wer den Kalender nicht bearbeiten darf, sieht den Knopf nicht (und die App lehnt es ab).
+  aus. Wer den Kalender nicht bearbeiten darf, sieht den Knopf nicht (und die App lehnt es ab). Bei jemandem, der
+  schon ausgeschieden ist (seine Zeile steht für das Jahr noch da), ist der Knopf ausgegraut mit dem Hinweis, dass sich
+  Termine nur für Mitarbeitende eintragen lassen, die noch da sind – wie das Termin-Fenster Ausgeschiedene beim
+  Speichern aus der Liste nimmt.
 - **Anzeige**: Ein Termin für *Bestimmte Personen* steht zusätzlich **in der Zeile jeder gewählten Person** als
   schmaler gelber Streifen am unteren Rand des Tages – über mehrere Tage an jedem Tag (auch über Urlaub oder Krank
   hinweg; die Farbe des Tages bleibt). Das gilt auch für Termine, die schon vorher so eingetragen waren. Der Tooltip
-  nennt Tag, Uhrzeit und Titel („Termin: 14.10. 9:00–10:00 Gespräch“), die Legende „Termin einer Person“.
-- **Klicken**: Wer den Kalender bearbeiten darf, öffnet den Termin mit einem Klick auf den Streifen zum Ändern; das
+  nennt Tag, Uhrzeit und Titel („Termin: 14.10. 9:00–10:00 Gespräch“). Die Legende nennt „Termin einer Person“, sobald
+  ein solcher Streifen zu sehen ist (in der Urlaubsplanung stehen keine Termine, dort also auch nicht).
+- **Klicken**: Wer den Kalender bearbeiten darf, öffnet den Termin mit einem Klick auf den Streifen zum Ändern (am
+  Handy oder Tablet ist der Streifen halb so hoch wie der Tag, damit er sich gut antippen lässt); das
   Fenster nach einem Klick auf den Tag der Person listet die Termine dieses Tages ebenfalls („Termine an diesem Tag“).
   In „Mein Kalender“ öffnet ein Tippen auf einen Tag mit Streifen (oder auf einen Termin in der Zeile „Termine“) den
   Termin nur zum Ansehen: Titel, Tag und Uhrzeit.

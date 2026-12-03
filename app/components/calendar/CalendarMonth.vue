@@ -181,11 +181,14 @@ function headerTitle(date: string): string | undefined {
         >
           <!-- Hatching plus text: screen readers read „beantragt: …“, not only a colour. -->
           <span v-if="requestOn(employee.id, date)" class="sr-only">{{ cellTitle(employee.id, employee.name, date) }}</span>
-          <!-- A Termin of the person: a yellow strip at the foot of the day (the managers open it with a click). -->
+          <!--
+            A Termin of the person: a yellow strip at the foot of the day (the managers open it with a click). On a touch
+            screen (pointer: coarse, no hover) it is half the day tall, so a finger hits it; the upper half opens the picker.
+          -->
           <template v-if="personEventsOn(employee.id, date)">
             <button
               v-if="editable" type="button"
-              class="absolute inset-x-0 bottom-0 h-1.5 cursor-pointer bg-yellow-400 ring-1 ring-yellow-600 ring-inset hover:h-2.5 hover:bg-yellow-500"
+              class="absolute inset-x-0 bottom-0 h-1.5 cursor-pointer bg-yellow-400 ring-1 ring-yellow-600 ring-inset hover:h-2.5 hover:bg-yellow-500 pointer-coarse:h-2.5"
               :title="`${personEventText(employee.id, date)}\n${de.calendar.editEventHint}`" :aria-label="personEventText(employee.id, date)"
               @click.stop="emit('eventClick', personEventsOn(employee.id, date)![0]!)"
             />

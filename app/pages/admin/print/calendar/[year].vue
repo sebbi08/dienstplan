@@ -8,6 +8,7 @@ import { errorMessage } from '~/utils/errors'
 import { eventListDateText, eventListTimeText } from '~/utils/calendarLanes'
 import { formatDate } from '~/utils/format'
 import { printFileName } from '~/utils/printFileName'
+import { showsPersonEventLegend } from '~/utils/personEvents'
 
 /**
  * Year calendar for printing, A4 landscape: per group (all groups one after another, or the one in "?group=3") its
@@ -21,8 +22,9 @@ const route = useRoute()
 const router = useRouter()
 const year = Number(route.params.year)
 /**
- * Printouts get hung up: only appointments for „Alle“ (`?print=1`), in the rows and in the list. Leitung, Träger and
- * whoever manages the calendar may tick „Interne Termine mitdrucken“ (`&internal=1`, not remembered; also for the PDF).
+ * Printouts get hung up: only appointments for „Alle“ and „Für alle sichtbar“ (`?print=1`), in the rows and in the list.
+ * Leitung, Träger and whoever manages the calendar may tick „Interne Termine mitdrucken“ (`&internal=1`, not remembered;
+ * also for the PDF).
  */
 const { user } = useUserSession()
 const { can } = useCan()
@@ -95,7 +97,7 @@ const fileName = computed(() => {
             <!-- Every page says what it shows; the legend explains the colours on each sheet. -->
             <div class="mb-1 flex flex-wrap items-baseline gap-x-4 gap-y-1" data-print-head>
               <h2 class="text-lg font-semibold">{{ pageTitle(section.label, months) }}</h2>
-              <CalendarLegend :days="calendar?.days" />
+              <CalendarLegend :days="calendar?.days" :person-events="showsPersonEventLegend(calendar?.events)" />
             </div>
             <div v-for="month in months" :key="month" class="mb-3 min-w-[1000px] break-inside-avoid print:mb-1">
               <CalendarMonth :calendar="section.calendar" :month="month" :row-height="section.rowHeight" />

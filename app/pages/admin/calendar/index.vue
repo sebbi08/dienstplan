@@ -3,13 +3,13 @@ import { eventLastDay, mayChangeEvent, personEventDays } from '#shared/domain/ca
 import { parseIsoDate, todayIso, weekday } from '#shared/domain/dates'
 import { mayChangeTrainingEvent } from '#shared/domain/eventTraining'
 import type {
-  CalendarEventDto, CalendarEventSaveDto, CalendarEventSaveResultDto, EventTrainingResultDto, YearCalendarDto,
+  CalendarEventAudienceDto, CalendarEventDto, CalendarEventSaveDto, CalendarEventSaveResultDto, EventTrainingResultDto, YearCalendarDto,
 } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { needsTrainingDialog, saveCalendarEvent, trainingSummary } from '~/utils/eventTraining'
 import { absenceDates } from '~/utils/calendarKinds'
 import { calendarEventTitle, eventListDateText, eventListTimeText, eventVisibilityText } from '~/utils/calendarLanes'
-import { mayAddPersonEvent } from '~/utils/personEvents'
+import { mayAddPersonEvent, personEventBlockedNote, showsPersonEventLegend } from '~/utils/personEvents'
 import { calendarPrintItems } from '~/utils/calendarPrint'
 import { attendanceIdOf } from '~/utils/eventRequirements'
 import { SHOW_REQUESTS_KEY, requestCells, requestText, showRequestsFrom } from '~/utils/calendarRequests'
@@ -134,6 +134,16 @@ function addPersonEvent() {
   absence.open = false
   openNewEvent(absence.date, absence.employeeId)
 }
+/**
+ * Who the Termin dialog can choose (same route and rule as the dialog): loaded once, when a person's day is first clicked.
+ * For someone who left „Termin eintragen“ is disabled with a hint (personEventBlockedNote).
+ */
+const eventAudience = ref<CalendarEventAudienceDto | null>(null)
+watch(() => absence.open, (isOpen) => {
+  if (!isOpen || !mayAddEvent.value || eventAudience.value) return
+  $fetch<CalendarEventAudienceDto>('/api/calendar-events/audience').then((audience) => { eventAudience.value = audience }).catch(() => {})
+})
+const addEventNote = computed(() => personEventBlockedNote(eventAudience.value, absence.employeeId))
 /** The person's Termine on the clicked day (listed in the picker, each opens the Termin). */
 const absenceEvents = computed(() => (calendar.value
   ? personEventDays(calendar.value.events, [absence.date]).get(absence.employeeId)?.get(absence.date) ?? []
@@ -218,7 +228,7 @@ async function attendanceSaved() {
       <NuxtLink v-if="calendar.requests.canPlan" :to="planningLink" class="text-sm text-sky-700 hover:underline">{{ de.calendar.toPlanning }}</NuxtLink>
       <span v-if="showRequests" class="text-xs text-gray-500">{{ de.calendar.requestsHint }}</span>
     </div>
-    <CalendarLegend :requests="!!shownRequests" :days="calendar?.days" />
+    <CalendarLegend :requests="!!shownRequests" :days="calendar?.days" :person-events="showsPersonEventLegend(calendar?.events)" />
     <CalendarGroupLegend v-if="calendar" :groups="calendar.groups" />
 
     <div v-if="calendar" class="space-y-3 overflow-x-auto">
@@ -276,7 +286,7 @@ async function attendanceSaved() {
 
     <CalendarAbsenceDialog
       v-model:open="absence.open" :title="absenceTitle" :date="absence.date" :codes="calendar?.absenceCodes ?? []"
-      :has-absence="hasAbsence" :can-add-event="mayAddEvent" @apply="applyAbsence" @add-event="addPersonEvent"
+      :has-absence="hasAbsence" :can-add-event="mayAddEvent" :add-event-note="addEventNote" @apply="applyAbsence" @add-event="addPersonEvent"
     >
       <div v-if="absenceRequest" class="space-y-1 rounded-md bg-green-50 p-2 text-sm ring-1 ring-green-200">
         <p>{{ requestText(absenceRequest) }}</p>

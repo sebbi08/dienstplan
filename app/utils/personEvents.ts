@@ -1,6 +1,6 @@
 import type { EventVisibility } from '#shared/domain/calendarEvents'
 import type { PermissionKey } from '#shared/domain/permissions'
-import type { CalendarEventDto } from '#shared/types/api'
+import type { CalendarEventAudienceDto, CalendarEventDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { calendarEventTitle } from './calendarLanes'
 
@@ -31,6 +31,20 @@ export function newEventForm(date: string, employeeId: number | null): EventForm
 
 /** „Termin eintragen“ in the picker of a person's day: only for whoever may edit the calendar (the server checks it too). */
 export const mayAddPersonEvent = (can: (key: PermissionKey) => boolean): boolean => can('calendar.edit')
+
+/**
+ * „Termin eintragen“ for a person the Termin dialog cannot choose (left before today – the calendar still shows their
+ * row for the year): the button is disabled with this hint, since the dialog would take them off the list anyway (as it
+ * does with people who left on an existing Termin). '' = offered; also while the choosable people are not loaded yet.
+ */
+export function personEventBlockedNote(audience: Pick<CalendarEventAudienceDto, 'employees'> | null, employeeId: number): string {
+  if (!audience || audience.employees.some(employee => employee.id === employeeId)) return ''
+  return de.calendar.addPersonEventLeft
+}
+
+/** Whether the legend lists „Termin einer Person“: exactly when some row of the calendar carries a yellow strip. */
+export const showsPersonEventLegend = (events: readonly Pick<CalendarEventDto, 'visibility' | 'employeeIds'>[] | null | undefined): boolean =>
+  !!events?.some(event => event.visibility === 'employees' && event.employeeIds.length > 0)
 
 /** The tooltip lines of the yellow marker in a person's row: each Termin of the day with its days and time. */
 export const personEventLines = (events: readonly CalendarEventDto[]): string[] =>

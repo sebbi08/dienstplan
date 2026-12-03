@@ -408,7 +408,8 @@ function monthPlanOf(
 
   // Opening hours: a closed weekday suppresses the rules, entered days add the edge warnings (none entered: nothing changes).
   const hours = loadHoursContext(db, facilityId)
-  // The appointments the viewer may see (the tablet: only „Alle“; the plan editor there: as their own account).
+  // The appointments the viewer may see (the tablet: only „Alle“ and „Für alle sichtbar“; the plan editor there: as
+  // their own account).
   const days = withOpeningHours(
     dayRows(db, facilityId, year, month, shown.days, facilityHolidayRules(db, facilityId), eventAudience), hours,
   )

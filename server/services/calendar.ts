@@ -129,7 +129,7 @@ function groupedRows(db: Db, facilityId: number, staff: EmployeeRecord[]) {
  * show alike as „abwesend“ and are not offered for entering. The working days of a full Elternzeit (no stored entry) show
  * as `parentalLeaveLabel` („Elternzeit“, default, or „abwesend“ as in the plan; the viewer's own – `sickOnlyOf` – always
  * „Elternzeit“) where no entry says otherwise, and are no free days. The appointments touching the year are those
- * `eventAudience` may see (by default only „Alle“).
+ * `eventAudience` may see (by default only „Alle“ and „Für alle sichtbar“).
  */
 export function getYearCalendar(
   db: Db, facilityId: number, year: number,
@@ -137,7 +137,7 @@ export function getYearCalendar(
     sickOnlyOf?: number | null; showsProtected?: boolean; parentalLeaveLabel?: ParentalLeaveLabel
     /** The viewer the label follows (parentalLeaveLabel), instead of a fixed `parentalLeaveLabel`. */
     parentalLeaveViewer?: Pick<SessionUser, 'role' | 'permissions'>
-    /** Whose appointments: eventAudienceOf the viewer (default: only those for „Alle“). */
+    /** Whose appointments: eventAudienceOf the viewer (default: only those for „Alle“ and „Für alle sichtbar“). */
     eventAudience?: EventAudience
   } = {},
 ): YearCalendarDto {
@@ -243,7 +243,8 @@ function withRequirement<T extends object>(
 /**
  * How the viewer sees the facility's appointments: Träger, Leitung and whoever manages the calendar (calendar.edit) every
  * one; anybody else as their employee in the employee's home group (eventVisibleTo). The tablet (also unlocked: it
- * reads the plan as the tablet, see planReader) and an account without employee see only „Alle“.
+ * reads the plan as the tablet, see planReader) and an account without employee see only „Alle“ (and „Für alle
+ * sichtbar“).
  */
 export function eventAudienceOf(db: Db, viewer: Pick<SessionUser, 'role' | 'permissions' | 'employeeId'>): EventAudience {
   if (viewer.role === 'terminal') return PUBLIC_AUDIENCE
@@ -254,8 +255,9 @@ export function eventAudienceOf(db: Db, viewer: Pick<SessionUser, 'role' | 'perm
 }
 
 /**
- * The appointments of a printout (plan, year calendar): printouts get hung up, so only „Alle“ – for every viewer – unless
- * the viewer sees all appointments and asks for the internal ones too (`internal`, „Interne Termine mitdrucken“).
+ * The appointments of a printout (plan, year calendar): printouts get hung up, so only „Alle“ (and „Für alle sichtbar“)
+ * – for every viewer – unless the viewer sees all appointments and asks for the internal ones too (`internal`, „Interne
+ * Termine mitdrucken“).
  */
 export function eventAudienceForPrint(
   db: Db, viewer: Pick<SessionUser, 'role' | 'permissions' | 'employeeId'>, internal: boolean,
@@ -271,7 +273,7 @@ export function eventAudienceFor(
   return view.print ? eventAudienceForPrint(db, viewer, view.internal) : eventAudienceOf(db, viewer)
 }
 
-/** An employee's view (null = none: only „Alle“): their own appointments and those of their home group. */
+/** An employee's view (null = none: only „Alle“ and „Für alle sichtbar“): their own appointments and those of their home group. */
 export function staffAudience(db: Db, employeeId: number | null): EventAudience {
   const employee = employeeId === null
     ? undefined
