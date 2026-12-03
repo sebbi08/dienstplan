@@ -12,6 +12,9 @@ import type {
 } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { closureOnlyNotice } from '~/utils/closureOnlyLeave'
+import {
+  entryYearDaysToSend, entryYearEditApplies, entryYearFieldShown, entryYearFieldValue, type EntryYearHandEdit,
+} from '~/utils/entryYearField'
 import { entryYearLeaveText } from '~/utils/entryYearLeave'
 import { parseBirthday } from '~/utils/birthday'
 import { birthYearOnlyUpdate } from '~/utils/employeeForms'
@@ -125,7 +128,7 @@ const emptyForm = () => ({
   vacationDays: null as number | null, carriedOverDays: null as number | null, openingBalance: '', groupId: 0, birthday: '',
   closureOnlyLeave: false,
   // „Davon im Eintrittsjahr“: follows the computed value until it is typed by hand („neu berechnen“ makes it follow again).
-  entryYearDays: null as number | null, entryYearEdited: false,
+  entryYearEdit: null as EntryYearHandEdit | null,
 })
 const form = reactive(emptyForm())
 const createOpen = ref(false)
@@ -164,23 +167,23 @@ const entryYear = computed(() => {
   return entryYearLeave(form.vacationDays, form.validFrom, workdayCount(form.workdays))
 })
 /** Only a partial entry year gets the second field (from 1 January there is just the yearly value). */
-const showEntryYear = computed(() => entryYear.value !== null && entryYear.value.basis !== 'full')
+const showEntryYear = computed(() => entryYearFieldShown(entryYear.value))
 const entryYearText = computed(() => (entryYear.value ? entryYearLeaveText(entryYear.value) : null))
-const entryYearField = computed<number | null>({
-  get: () => (form.entryYearEdited ? form.entryYearDays : entryYear.value?.days ?? null),
-  set: (value) => {
-    form.entryYearDays = value
-    form.entryYearEdited = true
+// The field follows the computed value until typed by hand; the hand value holds for its „gültig ab“ only (app/utils/entryYearField.ts).
+const entryYearEdited = computed(() => entryYearEditApplies(form.entryYearEdit, form.validFrom))
+const entryYearField = computed({
+  get: () => entryYearFieldValue(entryYear.value, form.entryYearEdit, form.validFrom) as number | null,
+  set: (value: unknown) => {
+    form.entryYearEdit = { days: value, entryDay: form.validFrom }
   },
 })
-/** What goes to the server for the entry year: the field, or the computed value when it was emptied; nothing for a full year. */
-const entryYearToSend = computed(() => {
-  if (!showEntryYear.value) return undefined
-  return daysInRange(entryYearField.value) ? entryYearField.value : entryYear.value!.days
+const entryYearToSend = computed(() => entryYearDaysToSend(entryYear.value, form.entryYearEdit, form.validFrom))
+// Another „gültig ab“ (or year) starts from the computed value again: the hand value was meant for the old date.
+watch(() => form.validFrom, () => {
+  form.entryYearEdit = null
 })
 function recalculateEntryYear() {
-  form.entryYearEdited = false
-  form.entryYearDays = null
+  form.entryYearEdit = null
 }
 
 /**
@@ -619,7 +622,7 @@ const td = 'px-3 py-2'
                     v-model.number="entryYearField" type="number" step="any" min="0" max="100" :placeholder="formatNumber(entryYear!.days)"
                     class="w-full"
                   />
-                  <template v-if="form.entryYearEdited" #help>
+                  <template v-if="entryYearEdited" #help>
                     <UButton variant="link" size="xs" class="p-0" :label="de.employees.entryYearRecalculate" @click="recalculateEntryYear" />
                   </template>
                 </UFormField>

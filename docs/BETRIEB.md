@@ -1832,13 +1832,15 @@ Jahresanspruch. Unter dem Feld steht, wie es zustande kommt, z. B. „Für 2026:
 „Für 2026: 20 Tage (gesetzlicher Mindesturlaub; anteilig wären es 15)“. Daneben steht das Feld **„Davon im
 Eintrittsjahr 2026“**, vorbelegt mit diesem Wert und änderbar (auch über den Jahresanspruch hinaus, bis 100 Tage);
 einmal von Hand geändert, folgt es dem Jahresanspruch nicht mehr, **„neu berechnen“** holt den gerechneten Wert zurück.
-Leer gelassen zählt der gerechnete Wert. Gespeichert werden dann **zwei Ansprüche**: das Eintrittsjahr mit diesem Wert
+Ändert sich „gültig ab“ (und damit vielleicht das Eintrittsjahr), gilt wieder der gerechnete Wert für das neue Datum –
+ein von Hand eingetragener Wert bleibt also nie für ein anderes Datum stehen. Leer gelassen zählt der gerechnete Wert. Gespeichert werden dann **zwei Ansprüche**: das Eintrittsjahr mit diesem Wert
 (und dem Resturlaub als Übertrag) und das Folgejahr mit dem vollen Jahresanspruch; die Jahre danach übernehmen ihn wie
 immer. Bei Eintritt am 1. Januar (oder wenn der gerechnete Wert der volle Jahresanspruch ist) gibt es nur das eine Feld
 und einen Anspruch. Mit **„Urlaub nur an Schließtagen“** wird wie bisher kein Anspruch gespeichert. Bestehende
 Mitarbeiter ändern sich nicht. Die Vorschau „Schließzeiten als Urlaub“ rechnet das Eintrittsjahr mit dem Wert des
 Eintrittsjahres, das Folgejahr mit dem Jahresanspruch. (Technisch: `POST /api/employees` nimmt dazu
-`entryYearVacationDays` neben `vacationDays`; ohne `vacationDays` wird es abgelehnt; wer nur `vacationDays` schickt,
+`entryYearVacationDays` neben `vacationDays`; ohne `vacationDays` wird es abgelehnt, außer mit „Urlaub nur an
+Schließtagen“: dann wird es wie `vacationDays` still übergangen (nichts gespeichert); wer nur `vacationDays` schickt,
 bekommt wie bisher einen Anspruch für das Eintrittsjahr.)
 
 ### TVöD SuE, Heiligabend und Silvester

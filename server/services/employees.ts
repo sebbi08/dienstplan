@@ -50,7 +50,8 @@ export interface EmployeeInput {
   /**
    * The entitlement of the year of validFrom when someone joins during it (the create form offers the pro rata share,
    * shared/domain/entryYearLeave.ts; any value of the days field is taken, also one above the yearly value). Needs
-   * vacationDays (else 400 entry_year_days_without_yearly); the same value as vacationDays records one row only.
+   * vacationDays (else 400 entry_year_days_without_yearly; with closureOnlyLeave both are ignored, nothing is checked or
+   * recorded); the same value as vacationDays records one row only.
    */
   entryYearVacationDays?: number | null
   /** Remaining leave carried over into that year. */
