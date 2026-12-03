@@ -119,7 +119,8 @@ const PAGE_PERMISSIONS: readonly [prefix: string, key: PermissionKey | readonly 
   ['/print/knowledge', 'knowledge.manage'],
   // The old address of the print templates (the page sends on to „Dokumente“ → „Vorlagen“).
   ['=/templates', 'printTemplates.view'],
-  // The facility's notes: every account has the key (the tablet reads them by tabletMayOpen).
+  // The facility's notes: the switch „Notizen: lesen“ (on for every role by default, since 2026-12-03; the tablet reads
+  // them by tabletMayOpen).
   ['=/notes', 'notes.view'],
   // „Kontakte“ and its printout: every account has the key (the page shows what the server gives: contacts.manage all,
   // everyone else the contacts marked for the staff); the tablet opens the page by tabletMayOpen, not the printout.

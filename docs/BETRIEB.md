@@ -3888,7 +3888,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   des Bereichs in einer Zeile **„Diese Einstellungen pflegt der Träger: …“**, die man zum Lesen aufklappen kann.
 - **Leitung und Träger** sehen oben immer: **Dienstplan**, **Urlaubsplanung** (nur wer dafür zuständig ist, mit der Zahl
   offener Anträge), **Zeiterfassung**, **Mitarbeitende** (mit der Zahl überfälliger Unterschriften), **Kinder**,
-  **Kalender** (Jahreskalender), **Teamsitzungen**, **Notizen** und **Dokumente** (Vorlagen und Wissen, mit
+  **Kalender** (Jahreskalender), **Teamsitzungen**, **Notizen** (die Leitung nur, solange „Notizen: lesen“ für sie an
+  ist, Abschnitt 28) und **Dokumente** (Vorlagen und Wissen, mit
   der Zahl der Einträge zum Bestätigen). Seltener Gebrauchtes liegt unter **Mehr**: **Kontakte**,
   **Kasse**, **Benutzer & Rechte**, **Einstellungen** und (nur der Träger) **Datenschutz & Löschen**; wer
   „Bewerbungen & Hospitationen“ sehen darf, aber nicht die Liste der Mitarbeitenden, findet sie ebenfalls dort.
@@ -4286,9 +4287,12 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - Darunter zeigt der Kasten **„Kita-Tablet“**, was das Tablet der Einrichtung kann – fest eingestellt, gilt für alle am
   Tablet, nicht änderbar (nur zur Information). Er hat drei Teile: **„Ohne Aufschließen“** (Stempeln, Zu unterschreiben,
   Dienstplan ansehen und drucken ohne Stunden, Teamsitzungen, Notizen lesen, Dokumente, Kontakte fürs Team), **„Nach
-  Aufschließen mit der eigenen PIN“** (dann gelten die Rechte der Person: Kinder, Notfallkontakte, „Dienstplan
-  bearbeiten“ höchstens 60 Minuten; mit „Sperren“ oder nach der Sperrzeit ohne Nutzung ist es wieder zu) und **„Nie am
-  Tablet“** (Stunden und Konten, Gründe von Abwesenheiten, Daten der Mitarbeitenden, Verwaltung, Notizen schreiben).
+  Aufschließen mit der eigenen PIN“** (dann gelten die Rechte der Person: Kinder, Kontakte und Wissen der eigenen
+  Gruppe, Notfallkontakte, „Dienstplan bearbeiten“ höchstens 60 Minuten – dabei wie im Büro mit den Rechten des eigenen
+  Zugangs, also auch Stunden, Stundenkonten und erfasste Zeiten und mit dem Recht für Krankheitstage die Gründe; mit
+  „Sperren“, nach der Sperrzeit ohne Nutzung oder wenn eine andere Person aufschließt oder stempelt, ist es wieder zu)
+  und **„Nie am Tablet“** (ohne Aufschließen und beim Aufschließen für die Kinder: Stunden und Konten, Gründe von
+  Abwesenheiten; immer: Daten der Mitarbeitenden, Verwaltung, Notizen schreiben).
 - Eine Änderung gilt für alle Konten der Rolle ab ihrer nächsten Aktion; das Menü passt sich nach dem nächsten Laden der
   Seite an.
 - Auf dem Handy (und auf einem schmalen Tablet im Hochformat) zeigt die Tabelle eine Rolle auf einmal; oben wählst du
@@ -4336,13 +4340,14 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - **„Notizen: lesen“** ist jetzt ein Schalter im Bereich *Notizen* (vorher hatte jedes Konto die Notizen ohne Schalter).
   Er ist bei **Leitung, Gruppenleitung und Mitarbeiter** an (Grundeinstellung); nach dem Update ändert sich also nichts,
   bis du ihn ausschaltest. Bestehende Einstellungen und Ausnahmen bleiben, wie sie sind.
-- **Für Mitarbeitende ausschalten:** *Mehr → Rechte und Rollen*, im Bereich *Notizen* in der Spalte **Mitarbeiter** das
+- **Für Mitarbeitende ausschalten:** *Mehr → Benutzer & Rechte*, Reiter **„Rechte“**, im Bereich *Notizen* in der Spalte **Mitarbeiter** das
   Häkchen bei „lesen“ wegnehmen und **Speichern**. Die Mitarbeiter-Konten sehen dann im Menü keine **Notizen** mehr und
   können sie auch sonst nicht abrufen. Für die Gruppenleitung genauso in ihrer Spalte.
 - „Notizen: schreiben“ braucht „lesen“: Nimmst du „lesen“ weg, fragt die App „Dann entfällt auch: schreiben“; setzt du
   „schreiben“, kommt „lesen“ mit.
 - Für **eine Person** geht es auch als Ausnahme („weggenommen“ bzw. „zusätzlich erlaubt“, siehe „Ausnahmen je Person“).
-  Der Träger sieht die Notizen immer.
+  Der Träger sieht die Notizen immer. Wer als Ausnahme „schreiben“ darf, braucht dann auch „lesen“ als Ausnahme:
+  Schaltest du „lesen“ für die ganze Rolle aus, entfällt das Schreiben dieser Person sonst ohne Rückfrage.
 - **Das Tablet zeigt die Notizen weiter für alle** – auch wenn es jemand aufgeschlossen hat, dessen Rolle die Notizen
   nicht lesen darf. Eine einzelne Notiz verbirgst du vor Mitarbeitenden und Tablet mit „Sichtbar für: Leitung und
   Träger“.
