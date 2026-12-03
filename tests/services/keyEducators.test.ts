@@ -8,7 +8,9 @@ import { setReadAccess } from '../../server/services/groupReadAccess'
 import { keyEducatorOverview } from '../../server/services/keyEducators'
 import { setTabletSettings } from '../../server/services/tabletSettings'
 import { resolveChildViewer } from '../../server/services/tabletUnlock'
+import { keyEducatorsInGroup } from '../../shared/domain/keyEducators'
 import type { KeyEducatorChildrenDto, KeyEducatorsDto } from '../../shared/types/api'
+import { de } from '../../app/locales/de'
 import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb } from '../helpers/fixtures'
 
 /**
@@ -118,6 +120,40 @@ describe('keyEducatorOverview', () => {
     expect(blocks(dto)).toEqual([{ name: 'Anna Muster', current: ['Baer', 'Eule'], upcoming: [] }])
     expect(names(dto.without.current)).toEqual(['Gruppenlos'])
     expect(dto.groups.map(group => group.name)).toEqual(['Bären', 'Eulen'])
+  })
+
+  it('hides from a Gruppenleitung the children still to come of a group she does not see, also with every switch on', () => {
+    setTabletSettings(db, 1, { lockMinutes: 10, showWaitlist: true, showFutureContracts: true })
+    const lead = addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina', { groupId: bears }))
+    addChild(db, 1, { lastName: 'BaerVertrag', entryDate: '2027-01-01', groupId: bears, keyEducatorId: anna })
+    addChild(db, 1, { lastName: 'MausVertrag', entryDate: '2027-01-01', groupId: mice, keyEducatorId: anna })
+    addChild(db, 1, { lastName: 'MausVorgemerkt', admissionStatus: 'waitlist', entryDate: null, groupId: mice, keyEducatorId: anna })
+    addChild(db, 1, { lastName: 'MausOhne', admissionStatus: 'waitlist', entryDate: null, groupId: mice })
+    addChild(db, 1, { lastName: 'MausWeg', entryDate: '2027-01-01', groupId: mice, keyEducatorId: addEmployee(db, 'Alt', { leftOn: '2026-01-31' }) })
+    const dto = keyEducatorOverview(db, resolveChildViewer(db, lead, undefined), TODAY)
+    expect(blocks(dto)).toEqual([{ name: 'Anna Muster', current: [], upcoming: ['BaerVertrag'] }])
+    expect(dto.without).toEqual({ current: [], upcoming: [] })
+    expect(dto.gone).toEqual({ current: [], upcoming: [] })
+    expect(dto.groups.map(group => group.name)).toEqual(['Bären'])
+  })
+
+  it('counts in the header only the children the viewer sees, also under the group filter', () => {
+    const owls = addGroup(db, 1, 'Eulen')
+    setReadAccess(db, 1, bears, [owls])
+    const lead = addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina', { groupId: bears }))
+    addChild(db, 1, { lastName: 'Baer', groupId: bears, keyEducatorId: anna })
+    addChild(db, 1, { lastName: 'Eule', groupId: owls, keyEducatorId: anna })
+    addChild(db, 1, { lastName: 'EuleNeu', entryDate: '2027-02-01', groupId: owls, keyEducatorId: anna })
+    addChild(db, 1, { lastName: 'Maus', groupId: mice, keyEducatorId: anna })
+    addChild(db, 1, { lastName: 'MausNeu', entryDate: '2027-02-01', groupId: mice, keyEducatorId: anna })
+    const dto = keyEducatorOverview(db, resolveChildViewer(db, lead, undefined), TODAY)
+    const heading = (overview: KeyEducatorsDto) => overview.educators
+      .map(block => de.children.keyEducators.heading(block.name, block.groupName, block.current.length, block.upcoming.length))
+    expect(heading(dto)).toEqual(['Anna Muster (Mäuse) – 2 Kinder, 1 kommt dazu'])
+    expect(heading(keyEducatorsInGroup(dto, owls))).toEqual(['Anna Muster (Mäuse) – 1 Kind, 1 kommt dazu'])
+    expect(heading(keyEducatorsInGroup(dto, bears))).toEqual(['Anna Muster (Mäuse) – 1 Kind'])
+    // A group she does not see brings nothing back, not even through the filter.
+    expect(keyEducatorsInGroup(dto, mice).educators).toEqual([])
   })
 
   it('shows the planned children only as far as the viewer sees them in the list (tablet switches without children.planned)', () => {

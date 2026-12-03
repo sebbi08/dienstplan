@@ -68,14 +68,27 @@ const printedOn = formatDate(todayIso())
                 <div v-for="section in sectionsOf(block.entry)" :key="section.key">
                   <h3 class="text-xs font-semibold text-gray-600">{{ section.title }}</h3>
                   <p v-if="!section.children.length" class="text-xs text-gray-500">{{ k.none }}</p>
-                  <table v-else class="w-full text-xs">
+                  <!-- Fixed column widths, so the columns line up in every block. -->
+                  <table v-else class="w-full table-fixed text-xs">
+                    <colgroup>
+                      <col class="w-[55%]">
+                      <col class="w-[22%]">
+                      <col class="w-[23%]">
+                    </colgroup>
+                    <thead class="text-left text-gray-600">
+                      <tr>
+                        <th class="py-0.5 pr-2 font-normal">{{ de.children.fields.name }}</th>
+                        <th class="py-0.5 pr-2 font-normal">{{ section.current ? k.age : k.start }}</th>
+                        <th class="py-0.5 font-normal">{{ k.group }}</th>
+                      </tr>
+                    </thead>
                     <tbody>
                       <tr v-for="child in section.children" :key="child.id" class="border-b border-gray-200 align-top">
-                        <td class="py-0.5 pr-2">{{ child.lastName }}, {{ child.firstName }}<template v-if="child.waitlist"> ({{ k.waitlist }})</template></td>
+                        <td class="break-words py-0.5 pr-2">{{ child.lastName }}, {{ child.firstName }}<template v-if="child.waitlist"> ({{ k.waitlist }})</template></td>
                         <td class="whitespace-nowrap py-0.5 pr-2">
                           {{ section.current && child.age ? de.children.age(child.age.years, child.age.months) : child.start ? formatDate(child.start) : k.noStart }}
                         </td>
-                        <td class="py-0.5">{{ child.groupName ?? '' }}</td>
+                        <td class="break-words py-0.5">{{ child.groupName ?? '' }}</td>
                       </tr>
                     </tbody>
                   </table>

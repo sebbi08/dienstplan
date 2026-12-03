@@ -1887,7 +1887,7 @@ export const de = {
       goneHint: 'Die Person ist ausgeschieden oder arbeitet in einer anderen Einrichtung – bitte in der Kinderakte neu wählen.',
       count: (count: number) => (count === 1 ? '1 Kind' : `${count} Kinder`),
       age: 'Alter', group: 'Gruppe', start: 'Beginn', noStart: 'noch offen', waitlist: 'Vormerkung',
-      empty: 'Keinem Kind ist ein Bezugserzieher zugeordnet.', none: 'keine',
+      empty: 'Keine Kinder.', none: 'keine',
       print: 'Drucken', printTitle: 'Bezugserzieher', fileName: 'Bezugserzieher',
       printFooter: (date: string) => `Bezugserzieher · Vertraulich – nicht aushängen · Gedruckt am ${date}`,
     },
