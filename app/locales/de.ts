@@ -1141,11 +1141,18 @@ export const de = {
     unlockPin: 'PIN freischalten', pinUnlocked: 'PIN freigeschaltet.',
     pinLockHint: 'Nach 5 falschen Eingaben ist die PIN gesperrt: beim 1. Mal 15 Minuten, beim 2. Mal 30 Minuten, beim 3. Mal bis zur Freischaltung hier (durch die Leitung oder den Träger). Eine richtige Eingabe setzt das zurück.',
     savePin: 'PIN speichern', removePin: 'PIN entfernen',
-    workdays: 'Arbeitstage', vacationDays: 'Urlaubstage', carriedOverDays: 'Resturlaub', openingBalance: 'Bestehende Überstunden',
+    workdays: 'Arbeitstage', vacationDays: 'Urlaubstage pro Jahr', carriedOverDays: 'Resturlaub', openingBalance: 'Bestehende Überstunden',
     workdaysRequired: 'Bitte mindestens einen Arbeitstag wählen.',
     groupPerson: 'Person', groupContract: 'Vertrag', groupCarryOver: 'Urlaub und Stunden zum Start',
     contractHint: 'Ab „gültig ab“ rechnet die App das Stundenkonto. Die Wochenstunden werden gleichmäßig auf die Arbeitstage verteilt.',
-    carryOverHint: 'Urlaubstage = Anspruch im Jahr von „gültig ab“ (bei Eintritt im Laufe des Jahres anteilig). Resturlaub = Übertrag. Überstunden im Format h:mm, Minusstunden mit Minus davor (z. B. -3:00).',
+    // The entry year of a new person (shared/domain/entryYearLeave.ts); the numbers come formatted („8,33“).
+    entryYearDays: (year: number) => `Davon im Eintrittsjahr ${year}`,
+    entryYearProRata: (year: number, days: string, months: number, perYear: string) => `Für ${year}: ${days} ${days === '1' ? 'Tag' : 'Tage'} `
+      + `(${months} ${months === 1 ? 'voller Monat' : 'volle Monate'} × ${perYear} ÷ 12)`,
+    entryYearStatutory: (year: number, days: string, proRata: string) => `Für ${year}: ${days} ${days === '1' ? 'Tag' : 'Tage'} `
+      + `(gesetzlicher Mindesturlaub; anteilig wären es ${proRata})`,
+    entryYearRecalculate: 'neu berechnen',
+    carryOverHint: 'Urlaubstage pro Jahr = voller Jahresanspruch. Bei Eintritt im Laufe des Jahres rechnet die App das Eintrittsjahr anteilig vor (änderbar), ab dem Folgejahr gilt der volle Wert. Resturlaub = Übertrag. Überstunden im Format h:mm, Minusstunden mit Minus davor (z. B. -3:00).',
     carryOverHintMore: 'Leer lassen, wenn nichts zu übernehmen ist. Vorhandene Schließzeiten werden automatisch als Urlaub eingetragen; reichen die Urlaubstage dafür nicht, werden die übrigen Tage Schließtage (kein Minus-Urlaub). Dafür müssen die Urlaubstage hier angegeben sein.',
     reorder: 'Reihenfolge ändern', reorderDone: 'Fertig',
     group: 'Gruppe', balanceToday: 'Stundenkonto heute', leaveLeft: (year: number) => `Resturlaub ${year}`,
@@ -4175,6 +4182,7 @@ export const de = {
     retention_key_invalid: 'Diese Zeile konnte nicht erkannt werden. Lade die Seite neu.',
     retention_delete_blocked: 'Löschen hat nicht geklappt: Es gibt noch Daten, die darauf verweisen. Es wurde nichts gelöscht.',
     employee_birthday_invalid: 'Bitte einen gültigen Geburtstag (Tag und Monat) angeben.',
+    entry_year_days_without_yearly: 'Bitte zu den Urlaubstagen im Eintrittsjahr auch die Urlaubstage pro Jahr angeben.',
     child_birth_date_invalid: 'Bitte für jedes Kind ein gültiges Geburtsdatum angeben (nicht in der Zukunft).',
     too_many_children: 'Es sind höchstens 20 Kinder möglich.',
     employee_child_not_found: 'Dieses Kind ist nicht (mehr) eingetragen. Bitte lade die Seite neu.',

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { employees } from '../../server/db/schema'
-import { contractSchema, employeeUpdateSchema } from '../../server/schemas'
+import { closurePreviewSchema, contractSchema, employeeCreateSchema, employeeUpdateSchema } from '../../server/schemas'
 import { rolePermissions } from '../../server/services/permissions'
 import type { Db } from '../../server/db/client'
 import { setRoleBundle } from '../../server/services/rights'
@@ -216,6 +216,51 @@ describe('creating an employee with working days, leave and opening balance', ()
     expect(employee.currentWorkdays).toBe(0b00111)
     expect(employee.entitlements).toEqual([{ id: expect.any(Number), year: 2026, days: 18, carriedOverDays: 2.5, carriedAutomatically: false }])
     expect(employee.adjustments).toEqual([{ id: expect.any(Number), date: '2026-10-01', minutes: -90, reason: 'Übertrag bei Anlage', paidOut: false }])
+  })
+  describe('the entitlement of a partial entry year', () => {
+    const rows = (id: number) => getEmployee(db, 1, id, '2026-12-03', rolePermissions(db, 'admin')).entitlements
+      .map(({ year, days, carriedOverDays, carriedAutomatically }) => ({ year, days, carriedOverDays, carriedAutomatically }))
+    const start = { shortName: '', weeklyMinutes: 2340 }
+
+    it('stores the entry year value and the yearly value from the next year on (Übertrag in the entry year)', () => {
+      const id = createEmployee(db, admin, 1, {
+        ...start, name: 'Frida', validFrom: '2026-12-01', vacationDays: 30, entryYearVacationDays: 3, carriedOverDays: 1,
+      })
+      expect(rows(id)).toEqual([
+        { year: 2026, days: 3, carriedOverDays: 1, carriedAutomatically: false },
+        { year: 2027, days: 30, carriedOverDays: 4, carriedAutomatically: true },
+      ])
+    })
+    it('stores one row when the entry year is a full one (same value) or without the entry year value (older clients)', () => {
+      const full = createEmployee(db, admin, 1, { ...start, name: 'Greta', validFrom: '2026-01-01', vacationDays: 30, entryYearVacationDays: 30 })
+      expect(rows(full).map(row => [row.year, row.days])).toEqual([[2026, 30]])
+      const older = createEmployee(db, admin, 1, { ...start, name: 'Hanna', validFrom: '2026-12-01', vacationDays: 30 })
+      expect(rows(older).map(row => [row.year, row.days])).toEqual([[2026, 30]])
+    })
+    it('takes a value raised by hand above the yearly one as it is', () => {
+      const id = createEmployee(db, admin, 1, { ...start, name: 'Ida', validFrom: '2026-12-01', vacationDays: 30, entryYearVacationDays: 32 })
+      expect(rows(id).map(row => [row.year, row.days])).toEqual([[2026, 32], [2027, 30]])
+    })
+    it('stores nothing with „Urlaub nur an Schließtagen“', () => {
+      const id = createEmployee(db, admin, 1, {
+        ...start, name: 'Jana', validFrom: '2026-12-01', vacationDays: 30, entryYearVacationDays: 3, closureOnlyLeave: true,
+      })
+      expect(rows(id)).toEqual([])
+    })
+    it('refuses an entry year value without the yearly one', () => {
+      expect(errorCode(() => createEmployee(db, admin, 1, { ...start, name: 'Kim', validFrom: '2026-12-01', entryYearVacationDays: 3 })))
+        .toBe('entry_year_days_without_yearly')
+      expect(listEmployees(db, 1, today, rolePermissions(db, 'admin'))).toEqual([])
+    })
+    it('accepts the entry year value in the create schema with the range of the days field', () => {
+      const body = { name: 'Lea', shortName: '', weeklyMinutes: 2340, validFrom: '2026-12-01', vacationDays: 30 }
+      expect(employeeCreateSchema.parse({ ...body, entryYearVacationDays: 3 }).entryYearVacationDays).toBe(3)
+      expect(employeeCreateSchema.safeParse({ ...body, entryYearVacationDays: 100 }).success).toBe(true)
+      expect(employeeCreateSchema.safeParse({ ...body, entryYearVacationDays: 101 }).success).toBe(false)
+      expect(employeeCreateSchema.safeParse({ ...body, entryYearVacationDays: -1 }).success).toBe(false)
+      expect(employeeCreateSchema.safeParse({ ...body, entryYearVacationDays: null }).success).toBe(true)
+      expect(closurePreviewSchema.parse({ validFrom: '2026-12-01', entryYearVacationDays: 3 }).entryYearVacationDays).toBe(3)
+    })
   })
   it('creates nothing extra when no leave or balance is given and defaults to Monday–Friday', () => {
     const id = createEmployee(db, admin, 1, { name: 'Dora', shortName: '', weeklyMinutes: 2340, validFrom: '2026-10-01' })

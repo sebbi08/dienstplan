@@ -82,6 +82,16 @@ describe('closure leave preview', () => {
     expect(booked(input, 2026)).toEqual({ personDays: 3, closureDaysWithoutLeave: 12 })
   })
 
+  it('takes the entry year value for the year of „gültig ab“ and the yearly value for the coming one', () => {
+    createClosure(db, admin, 1, christmas)
+    createClosure(db, admin, 1, { startDate: '2027-08-02', endDate: '2027-08-06', label: 'Sommer 2027', mode: 'vacation' })
+    const input = { ...fullTime, validFrom: '2026-12-01', vacationDays: 30, entryYearVacationDays: 3 }
+    const [year, coming] = previewClosuresForNew(db, 1, input)
+    expect(year).toMatchObject({ year: 2026, entitlementDays: 3, personDays: 3 })
+    expect(coming).toMatchObject({ year: 2027, entitlementDays: 30, personDays: 5 })
+    expect(booked(input, 2026)).toEqual({ personDays: 3, closureDaysWithoutLeave: year!.closureDaysWithoutLeave })
+  })
+
   it('does not limit the coming year, and a person without entitlement not at all', () => {
     createClosure(db, admin, 1, summer)
     createClosure(db, admin, 1, { startDate: '2027-08-02', endDate: '2027-08-06', label: 'Sommer 2027', mode: 'vacation' })

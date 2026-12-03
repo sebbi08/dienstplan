@@ -47,7 +47,12 @@ export function tvoedLeaveDaysPerYear(year: number): number {
  * the working days (§ 26 Abs. 1 TVöD); a remaining fraction of at least half a day is rounded up, a smaller one dropped.
  */
 export function tvoedLeaveDays(year: number, workdaysPerWeek: number): number {
-  const exact = Math.round(tvoedLeaveDaysPerYear(year) * workdaysPerWeek / 5 * 1e6) / 1e6
+  return roundTvoedLeave(tvoedLeaveDaysPerYear(year) * workdaysPerWeek / 5)
+}
+
+/** Leave days rounded as the TVöD suggestion: a remaining fraction of at least half a day up, a smaller one dropped. */
+export function roundTvoedLeave(days: number): number {
+  const exact = Math.round(days * 1e6) / 1e6
   const whole = Math.floor(exact)
   return exact - whole >= 0.5 ? whole + 1 : whole
 }

@@ -1813,13 +1813,33 @@ zum 30. Juni. Ein Rest von mindestens einem halben Tag wird auf einen ganzen Tag
 stehen (Eintritt 1. August: 8,33 Tage). Das ist **keine Rechtsberatung**; Tarifvertrag oder Arbeitsvertrag geben meist
 mehr (TVöD: 30 Tage bei einer 5-Tage-Woche, **ab 2027 31 Tage** nach der Tarifeinigung vom 06.04.2025).
 
-**Vorschlag nach TVöD:** Beim Anlegen steht im Feld „Urlaubstage“ der TVöD-Urlaub als Platzhalter, darunter der Satz
+**Vorschlag nach TVöD:** Beim Anlegen steht im Feld „Urlaubstage pro Jahr“ der TVöD-Urlaub als Platzhalter, darunter der Satz
 „Vorschlag nach TVöD für ‹Jahr›: … Tage pro Jahr“; unter „Urlaubsanspruch“ ist das Feld „Tage“ damit vorbelegt (beim
 Wechsel des Jahres wandert der Vorschlag mit, solange du ihn nicht geändert hast). Gerechnet wird mit 30 Tagen (bis
 2026) bzw. 31 Tagen (ab 2027) für 5 Arbeitstage pro Woche, umgerechnet auf die Arbeitstage der Person (§ 26 Abs. 1
 TVöD; ein Rest ab einem halben Tag wird aufgerundet, ein kleinerer fällt weg: 4 Tage → 24 bzw. 25, 3 Tage → 18 bzw.
 19). Das gilt mit und ohne den Schalter „Wir arbeiten nach TVöD SuE“. Gespeicherte Ansprüche ändern sich nicht von
 selbst: Für 2027 trägst du die 31 Tage selbst ein.
+
+**Eintrittsjahr anteilig (beim Anlegen, so entschieden am 03.12.2026):** „Urlaubstage pro Jahr“ ist der **volle
+Jahresanspruch**. Beginnt „gültig ab“ nicht am 1. Januar, rechnet die App den Anspruch fürs Eintrittsjahr selbst aus:
+**Jahresanspruch × volle Beschäftigungsmonate im Eintrittsjahr ÷ 12** (gezählt ab dem Eintrittstag wie beim
+Mindesturlaub: 1.12.–31.12. = 1 Monat, 15.7.–14.8. = 1 Monat; ab 1. Januar = 12), gerundet wie der TVöD-Vorschlag (ein
+Rest ab einem halben Tag wird aufgerundet, ein kleinerer fällt weg). Nie weniger als der **gesetzliche Mindesturlaub**
+des Eintrittsjahres (wie im Hinweis oben: Wartezeit, Arbeitstage aus dem Wochenstunden-Eintrag; ohne Schwerbehinderung,
+weil die Personalakte beim Anlegen noch leer ist; ein Bruchteil wie 8,33 bleibt stehen) und nie mehr als der
+Jahresanspruch. Unter dem Feld steht, wie es zustande kommt, z. B. „Für 2026: 3 Tage (1 voller Monat × 30 ÷ 12)“ oder
+„Für 2026: 20 Tage (gesetzlicher Mindesturlaub; anteilig wären es 15)“. Daneben steht das Feld **„Davon im
+Eintrittsjahr 2026“**, vorbelegt mit diesem Wert und änderbar (auch über den Jahresanspruch hinaus, bis 100 Tage);
+einmal von Hand geändert, folgt es dem Jahresanspruch nicht mehr, **„neu berechnen“** holt den gerechneten Wert zurück.
+Leer gelassen zählt der gerechnete Wert. Gespeichert werden dann **zwei Ansprüche**: das Eintrittsjahr mit diesem Wert
+(und dem Resturlaub als Übertrag) und das Folgejahr mit dem vollen Jahresanspruch; die Jahre danach übernehmen ihn wie
+immer. Bei Eintritt am 1. Januar (oder wenn der gerechnete Wert der volle Jahresanspruch ist) gibt es nur das eine Feld
+und einen Anspruch. Mit **„Urlaub nur an Schließtagen“** wird wie bisher kein Anspruch gespeichert. Bestehende
+Mitarbeiter ändern sich nicht. Die Vorschau „Schließzeiten als Urlaub“ rechnet das Eintrittsjahr mit dem Wert des
+Eintrittsjahres, das Folgejahr mit dem Jahresanspruch. (Technisch: `POST /api/employees` nimmt dazu
+`entryYearVacationDays` neben `vacationDays`; ohne `vacationDays` wird es abgelehnt; wer nur `vacationDays` schickt,
+bekommt wie bisher einen Anspruch für das Eintrittsjahr.)
 
 ### TVöD SuE, Heiligabend und Silvester
 

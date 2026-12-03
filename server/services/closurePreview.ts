@@ -29,6 +29,8 @@ export interface ClosurePreviewInput {
   workdays?: number
   validFrom: IsoDate
   vacationDays?: number | null
+  /** The entry year's own entitlement (createEmployee: only with vacationDays, which then counts from the coming year). */
+  entryYearVacationDays?: number | null
   carriedOverDays?: number | null
   /** „Urlaub nur an Schließtagen“ from the year of validFrom on: the entitlement is counted from the closures. */
   closureOnlyLeave?: boolean
@@ -106,16 +108,18 @@ export function previewClosuresForNew(db: Db, facilityId: number, input: Closure
   }
   const year = parseIsoDate(input.validFrom).year
   // createEmployee records an entitlement for the year of „gültig ab“ when either number is given (not with „Urlaub nur
-  // an Schließtagen“: then every closure day is leave and the entitlement is counted from them).
+  // an Schließtagen“: then every closure day is leave and the entitlement is counted from them): the entry year's own
+  // value when one is given with the yearly one, which then counts from the coming year.
   const closureOnly = input.closureOnlyLeave === true
-  const entitlement: LeaveEntitlement | null = !closureOnly && (input.vacationDays != null || input.carriedOverDays != null)
-    ? { days: input.vacationDays ?? 0, carriedOverDays: input.carriedOverDays ?? 0 }
+  const yearly = closureOnly ? null : input.vacationDays ?? null
+  const firstYear = yearly === null ? null : input.entryYearVacationDays ?? yearly
+  const entitlement: LeaveEntitlement | null = !closureOnly && (yearly != null || input.carriedOverDays != null)
+    ? { days: firstYear ?? 0, carriedOverDays: input.carriedOverDays ?? 0 }
     : null
   const halfOnEves = halfLeaveOnEves(db, facilityId)
   const split = (dates: IsoDate[]) => splitLeaveOf({
     info, halfLeaveOnEves: halfOnEves, entitlement: asked => (asked === year ? entitlement : null), otherLeave: () => [],
   }, dates)
-  const days = closureOnly ? null : input.vacationDays ?? null
   // As leave.ts closureOnlyLeaveOf for a person without a long absence or Elternzeit yet (no contract tops it up).
   const countedOf = (asked: number) => (closureOnly
     ? (personDays: number, closuresEntered: boolean) => closureOnlyLeave({
@@ -124,10 +128,10 @@ export function previewClosuresForNew(db: Db, facilityId: number, input: Closure
     : undefined)
   return previewYears(db, facilityId, { info, halfLeaveOnEves: halfOnEves, split }, [
     {
-      year, from: input.validFrom, entitlementDays: days, carriedOverDays: closureOnly ? 0 : input.carriedOverDays ?? 0,
+      year, from: input.validFrom, entitlementDays: firstYear, carriedOverDays: closureOnly ? 0 : input.carriedOverDays ?? 0,
       closureOnly: countedOf(year),
     },
-    { year: year + 1, from: `${year + 1}-01-01`, entitlementDays: days, carriedOverDays: 0, closureOnly: countedOf(year + 1) },
+    { year: year + 1, from: `${year + 1}-01-01`, entitlementDays: yearly, carriedOverDays: 0, closureOnly: countedOf(year + 1) },
   ])
 }
 

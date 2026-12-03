@@ -42,8 +42,17 @@ export interface EmployeeInput {
   validFrom: IsoDate
   /** Working days bitmask (bit 0 = Monday); default Monday–Friday. */
   workdays?: number
-  /** Leave entitlement for the year of validFrom. */
+  /**
+   * The yearly leave entitlement. Alone (older clients) it is recorded for the year of validFrom; with
+   * entryYearVacationDays it is recorded for the year after.
+   */
   vacationDays?: number | null
+  /**
+   * The entitlement of the year of validFrom when someone joins during it (the create form offers the pro rata share,
+   * shared/domain/entryYearLeave.ts; any value of the days field is taken, also one above the yearly value). Needs
+   * vacationDays (else 400 entry_year_days_without_yearly); the same value as vacationDays records one row only.
+   */
+  entryYearVacationDays?: number | null
   /** Remaining leave carried over into that year. */
   carriedOverDays?: number | null
   /** Where to clock in and out and how breaks count (default: both, breaks clocked). */
@@ -261,20 +270,27 @@ export function createEmployee(db: Db, actor: SessionUser, facilityId: number, i
     throw new ServiceError(400, 'closure_only_contract_locked')
   }
   const contract = { closureOnlyContract: 'tvoed' as const, closureOnlyContractDays: null }
+  const entryYearDays = input.entryYearVacationDays ?? null
+  if (!input.closureOnlyLeave && entryYearDays !== null && input.vacationDays == null) throw new ServiceError(400, 'entry_year_days_without_yearly')
+  const entryYear = parseIsoDate(input.validFrom).year
   return db.transaction((tx) => {
     const sortOrder = Math.max(0, ...tx.select({ sortOrder: employees.sortOrder }).from(employees)
       .where(eq(employees.facilityId, facilityId)).all().map(e => e.sortOrder)) + 1
     const employee = tx.insert(employees).values({
       facilityId, name, shortName: input.shortName.trim(), sortOrder, stampVia: input.stampVia ?? 'both', breakMode: input.breakMode ?? 'stamp',
-      groupId, birthday, closureOnlyFromYear: input.closureOnlyLeave ? parseIsoDate(input.validFrom).year : null, ...contract,
+      groupId, birthday, closureOnlyFromYear: input.closureOnlyLeave ? entryYear : null, ...contract,
     }).returning().get()
     tx.insert(employeeHours).values({ employeeId: employee.id, weeklyMinutes: input.weeklyMinutes, validFrom: input.validFrom, workdays }).run()
-    // „Urlaub nur an Schließtagen“ counts the entitlement from the closures: nothing to record.
+    // „Urlaub nur an Schließtagen“ counts the entitlement from the closures: nothing to record. A partial entry year gets
+    // its own value and the yearly value starts the year after (the Übertrag stays with the entry year); the years after
+    // that inherit it as always.
     if (!input.closureOnlyLeave && (input.vacationDays != null || input.carriedOverDays != null)) {
+      const split = entryYearDays !== null && entryYearDays !== input.vacationDays
       tx.insert(leaveEntitlements).values({
-        employeeId: employee.id, year: parseIsoDate(input.validFrom).year,
-        days: input.vacationDays ?? 0, carriedOverDays: input.carriedOverDays ?? 0,
+        employeeId: employee.id, year: entryYear,
+        days: split ? entryYearDays : input.vacationDays ?? 0, carriedOverDays: input.carriedOverDays ?? 0,
       }).run()
+      if (split) tx.insert(leaveEntitlements).values({ employeeId: employee.id, year: entryYear + 1, days: input.vacationDays!, carriedOverDays: 0 }).run()
     }
     if (input.openingBalanceMinutes) {
       tx.insert(balanceAdjustments).values({

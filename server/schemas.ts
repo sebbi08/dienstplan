@@ -120,6 +120,8 @@ export const groupIdSchema = z.number().int().positive().nullable()
 export const employeeCreateSchema = z.object({
   name: label, shortName: z.string().max(10), weeklyMinutes, validFrom: isoDate, workdays: workdays.optional(),
   vacationDays: z.number().min(0).max(100).nullable().optional(), carriedOverDays: z.number().min(0).max(100).nullable().optional(),
+  /** The entry year's own entitlement (needs vacationDays, checked by the service: entry_year_days_without_yearly). */
+  entryYearVacationDays: z.number().min(0).max(100).nullable().optional(),
   openingBalanceMinutes: z.number().int().min(-200_000).max(200_000).nullable().optional(),
   stampVia: z.enum(STAMP_CHANNELS).optional(), breakMode: z.enum(BREAK_MODES).optional(),
   groupId: groupIdSchema.optional(),
@@ -134,8 +136,8 @@ export const employeeCreateSchema = z.object({
 /** The closure leave preview of the create form: the fields of employeeCreateSchema it reads (weekly hours optional). */
 export const closurePreviewSchema = employeeCreateSchema
   .pick({
-    validFrom: true, workdays: true, vacationDays: true, carriedOverDays: true, closureOnlyLeave: true, closureOnlyContract: true,
-    closureOnlyContractDays: true,
+    validFrom: true, workdays: true, vacationDays: true, entryYearVacationDays: true, carriedOverDays: true, closureOnlyLeave: true,
+    closureOnlyContract: true, closureOnlyContractDays: true,
   })
   .extend({ weeklyMinutes: weeklyMinutes.optional() })
 /** groupId and birthday left out keep them; the birthday (MM-DD) is checked by the service (employee_birthday_invalid). */

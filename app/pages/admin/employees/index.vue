@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { confirmsName } from '#shared/domain/confirmName'
 import { isValidIsoDate, parseIsoDate, todayIso } from '#shared/domain/dates'
+import { entryYearLeave } from '#shared/domain/entryYearLeave'
 import { mayDeleteEmployeeByHand, type RetentionSettings } from '#shared/domain/retention'
 import { statutoryMinimumLeave } from '#shared/domain/statutoryLeave'
 import { MONDAY_TO_FRIDAY, workdayCount } from '#shared/domain/targets'
@@ -11,6 +12,7 @@ import type {
 } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { closureOnlyNotice } from '~/utils/closureOnlyLeave'
+import { entryYearLeaveText } from '~/utils/entryYearLeave'
 import { parseBirthday } from '~/utils/birthday'
 import { birthYearOnlyUpdate } from '~/utils/employeeForms'
 import { balanceClass } from '~/utils/colors'
@@ -122,6 +124,8 @@ const emptyForm = () => ({
   name: '', shortName: '', weeklyHours: 39, validFrom: todayIso(), workdays: MONDAY_TO_FRIDAY,
   vacationDays: null as number | null, carriedOverDays: null as number | null, openingBalance: '', groupId: 0, birthday: '',
   closureOnlyLeave: false,
+  // „Davon im Eintrittsjahr“: follows the computed value until it is typed by hand („neu berechnen“ makes it follow again).
+  entryYearDays: null as number | null, entryYearEdited: false,
 })
 const form = reactive(emptyForm())
 const createOpen = ref(false)
@@ -147,6 +151,38 @@ const tvoedLeave = computed(() => {
   return { year, days: tvoedLeaveDays(year, form.workdays === 0 ? 5 : workdayCount(form.workdays)) }
 })
 
+const daysInRange = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
+
+/**
+ * The entry year of someone joining during the year (shared/domain/entryYearLeave.ts): the pro rata share of the typed
+ * yearly value, at least the statutory minimum as the hint above counts it (working days of the form, no severe
+ * disability: the create form has no personnel file), at most the yearly value. Null until the yearly value, the working
+ * days and „gültig ab“ are valid, and with „Urlaub nur an Schließtagen“ (no entitlement is recorded then).
+ */
+const entryYear = computed(() => {
+  if (form.closureOnlyLeave || form.workdays === 0 || !isValidIsoDate(form.validFrom) || !daysInRange(form.vacationDays)) return null
+  return entryYearLeave(form.vacationDays, form.validFrom, workdayCount(form.workdays))
+})
+/** Only a partial entry year gets the second field (from 1 January there is just the yearly value). */
+const showEntryYear = computed(() => entryYear.value !== null && entryYear.value.basis !== 'full')
+const entryYearText = computed(() => (entryYear.value ? entryYearLeaveText(entryYear.value) : null))
+const entryYearField = computed<number | null>({
+  get: () => (form.entryYearEdited ? form.entryYearDays : entryYear.value?.days ?? null),
+  set: (value) => {
+    form.entryYearDays = value
+    form.entryYearEdited = true
+  },
+})
+/** What goes to the server for the entry year: the field, or the computed value when it was emptied; nothing for a full year. */
+const entryYearToSend = computed(() => {
+  if (!showEntryYear.value) return undefined
+  return daysInRange(entryYearField.value) ? entryYearField.value : entryYear.value!.days
+})
+function recalculateEntryYear() {
+  form.entryYearEdited = false
+  form.entryYearDays = null
+}
+
 /**
  * The typed values for „Schließzeiten als Urlaub“ (null until working days and „gültig ab“ are valid). A number field
  * left empty or out of range counts as not entered; the weekly hours only go along when valid (they change nothing).
@@ -159,6 +195,7 @@ const closurePreviewInput = computed(() => {
     workdays: form.workdays, validFrom: form.validFrom,
     // „Urlaub nur an Schließtagen“ records no entitlement: every closure day is leave, the entitlement is counted from them.
     vacationDays: !form.closureOnlyLeave && inRange(form.vacationDays, 100) ? form.vacationDays : null,
+    entryYearVacationDays: entryYearToSend.value ?? null,
     carriedOverDays: !form.closureOnlyLeave && inRange(form.carriedOverDays, 100) ? form.carriedOverDays : null,
     closureOnlyLeave: form.closureOnlyLeave,
   }
@@ -195,6 +232,8 @@ async function create() {
         name: form.name, shortName: form.shortName, weeklyMinutes: hoursToMinutes(form.weeklyHours), validFrom: form.validFrom,
         workdays: form.workdays, openingBalanceMinutes, closureOnlyLeave: form.closureOnlyLeave,
         ...(form.closureOnlyLeave ? {} : { vacationDays: form.vacationDays, carriedOverDays: form.carriedOverDays }),
+        // A partial entry year: its own value, the yearly one then counts from the year after.
+        ...(entryYearToSend.value === undefined ? {} : { entryYearVacationDays: entryYearToSend.value }),
         ...(hasGroups.value ? { groupId: form.groupId || null } : {}), birthday: birthday.birthday,
       },
     })
@@ -569,10 +608,20 @@ const td = 'px-3 py-2'
             <legend :class="groupTitle">{{ de.employees.groupCarryOver }}</legend>
             <UCheckbox v-model="form.closureOnlyLeave" :label="de.closureOnlyLeave.label" :description="de.closureOnlyLeave.createHint" />
             <p v-if="form.closureOnlyLeave" class="text-sm text-gray-700">{{ de.closureOnlyLeave.tariffHint }}</p>
-            <div class="grid gap-3 sm:grid-cols-3">
+            <div class="grid gap-3" :class="showEntryYear ? 'sm:grid-cols-2' : 'sm:grid-cols-3'">
               <template v-if="!form.closureOnlyLeave">
-                <UFormField :label="de.employees.vacationDays">
+                <UFormField :label="de.employees.vacationDays" :help="entryYearText ?? undefined">
                   <UInput v-model.number="form.vacationDays" type="number" step="0.5" min="0" max="100" :placeholder="String(tvoedLeave.days)" class="w-full" />
+                </UFormField>
+                <!-- A partial entry year: its own value (statutory fractions such as 8,33 allowed), the yearly one from the next year on. -->
+                <UFormField v-if="showEntryYear" :label="de.employees.entryYearDays(entryYear!.year)">
+                  <UInput
+                    v-model.number="entryYearField" type="number" step="any" min="0" max="100" :placeholder="formatNumber(entryYear!.days)"
+                    class="w-full"
+                  />
+                  <template v-if="form.entryYearEdited" #help>
+                    <UButton variant="link" size="xs" class="p-0" :label="de.employees.entryYearRecalculate" @click="recalculateEntryYear" />
+                  </template>
                 </UFormField>
                 <UFormField :label="de.employees.carriedOverDays">
                   <UInput v-model.number="form.carriedOverDays" type="number" step="0.5" min="0" max="100" placeholder="0" class="w-full" />

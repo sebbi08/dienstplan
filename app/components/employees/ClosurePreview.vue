@@ -15,6 +15,7 @@ const props = defineProps<{
   employeeId?: number
   input?: {
     weeklyMinutes?: number; workdays: number; validFrom: string; vacationDays: number | null; carriedOverDays: number | null
+    entryYearVacationDays?: number | null
     closureOnlyLeave?: boolean
   } | null
   stamp?: unknown
