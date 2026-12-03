@@ -9,7 +9,8 @@ import type { IsoDate } from './types'
  * the employees whose home group is one of the chosen groups; `employees` – the chosen employees; `leaders` – nobody but
  * the Leitung and the Träger. Leitung, Träger and whoever manages the calendar (calendar.edit) always see every
  * appointment of their facility (eventAudienceOf, server/services/calendar.ts); everyone else only what is meant for
- * them, filtered on the server.
+ * them, filtered on the server. „Für alle sichtbar“ (`visibleToAll`, only with `employees`) shows such an appointment
+ * to everybody like one for „Alle“ (shownToAll); it still belongs to the chosen employees only.
  */
 export const EVENT_VISIBILITIES = ['all', 'groups', 'employees', 'leaders'] as const
 export type EventVisibility = typeof EVENT_VISIBILITIES[number]
@@ -70,17 +71,67 @@ export const eventOverlaps = (event: EventSpan, from: IsoDate, to: IsoDate): boo
 /** Number of days of the appointment (1 for one day). */
 export const eventDayCount = (event: EventSpan): number => daysBetween(event.date, eventLastDay(event)) + 1
 
-/** Whether the appointment is meant for this audience (a list left empty shows to nobody but the managers). */
-export function eventVisibleTo(
-  event: { visibility: EventVisibility; groupIds: readonly number[]; employeeIds: readonly number[] }, audience: EventAudience,
-): boolean {
-  if (audience.seesAll) return true
+/** Who an appointment is for and who sees it (the fields eventVisibleTo decides by). */
+export interface EventAudienceFields {
+  visibility: EventVisibility
+  groupIds: readonly number[]
+  employeeIds: readonly number[]
+  /** „Für alle sichtbar“: counts only with 'employees' (see shownToAll). */
+  visibleToAll: boolean
+}
+
+/**
+ * „Für alle sichtbar“ (only offered with „Bestimmte Personen“, also on a Pflichttermin): everybody of the facility – the
+ * tablet and the printouts included – sees the appointment exactly like one for „Alle“; it still belongs to the chosen
+ * people (their rows in the year calendar, a Pflichttermin's participants). On any other choice the flag counts for
+ * nothing (the server stores it false), so an appointment never shows to more people than chosen.
+ */
+export const shownToAll = (event: Pick<EventAudienceFields, 'visibility' | 'visibleToAll'>): boolean =>
+  event.visibility === 'all' || (event.visibility === 'employees' && event.visibleToAll)
+
+/**
+ * Whether the appointment is meant for this audience (a list left empty shows to nobody but the managers). The one
+ * rule for every place that shows appointments: year calendar, Terminliste, plan, Mein Dienstplan, Mein Kalender, the
+ * tablet and the printouts (server/services/calendar.ts loadCalendarEvents).
+ */
+export function eventVisibleTo(event: EventAudienceFields, audience: EventAudience): boolean {
+  if (audience.seesAll || shownToAll(event)) return true
   switch (event.visibility) {
-    case 'all': return true
     case 'groups': return audience.groupId !== null && event.groupIds.includes(audience.groupId)
     case 'employees': return audience.employeeId !== null && event.employeeIds.includes(audience.employeeId)
     default: return false
   }
+}
+
+/**
+ * The chosen people of an appointment the viewer sees, for the markers in their rows of the year calendar: everybody
+ * for an audience that sees all and for „Für alle sichtbar“; otherwise only the viewer themselves (whom else it is for
+ * is none of their business). Groups are never passed on to such a viewer.
+ */
+export function shownEmployeeIds(event: EventAudienceFields, audience: EventAudience): number[] {
+  if (audience.seesAll || shownToAll(event)) return [...event.employeeIds]
+  return audience.employeeId !== null && event.employeeIds.includes(audience.employeeId) ? [audience.employeeId] : []
+}
+
+/**
+ * Per person and day of `dates`: the appointments for „Bestimmte Personen“ that name that person (the yellow markers in
+ * the person's row of the year calendar). Only what the viewer got from the server: it sends just the people the viewer
+ * may know of (shownEmployeeIds).
+ */
+export function personEventDays<E extends { date: IsoDate; endDate: IsoDate | null; visibility: EventVisibility; employeeIds: readonly number[] }>(
+  events: readonly E[], dates: readonly IsoDate[],
+): Map<number, Map<IsoDate, E[]>> {
+  const result = new Map<number, Map<IsoDate, E[]>>()
+  for (const event of events) {
+    if (event.visibility !== 'employees') continue
+    const days = dates.filter(date => eventCovers(event, date))
+    for (const employeeId of event.employeeIds) {
+      const row = result.get(employeeId) ?? new Map<IsoDate, E[]>()
+      for (const date of days) row.set(date, [...(row.get(date) ?? []), event])
+      if (row.size) result.set(employeeId, row)
+    }
+  }
+  return result
 }
 
 /** „10.–12.3.“, „30.3.–2.4.“, „30.12.2026–2.1.2027“; one day: „14.10.“. */

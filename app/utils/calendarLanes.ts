@@ -14,7 +14,7 @@ export function eventListDateText(event: CalendarEventDto): string {
 
 /**
  * „Wer sieht ihn?“ in the managers' list: the choice, for groups and people with the names the calendar knows
- * („Bestimmte Gruppen: Bären, Igel“).
+ * („Bestimmte Gruppen: Bären, Igel“); „Für alle sichtbar“ added („Bestimmte Personen: Anna · für alle sichtbar“).
  */
 export function eventVisibilityText(event: CalendarEventDto, calendar: Pick<YearCalendarDto, 'groups' | 'employees'> | null | undefined): string {
   const label = de.calendar.visibilityLabels[event.visibility]
@@ -22,7 +22,8 @@ export function eventVisibilityText(event: CalendarEventDto, calendar: Pick<Year
     return de.calendar.visibilityText(label, event.groupIds.map(id => calendar?.groups.find(group => group.id === id)?.name ?? '').filter(Boolean))
   }
   if (event.visibility === 'employees') {
-    return de.calendar.visibilityText(label, event.employeeIds.map(id => calendar?.employees.find(row => row.id === id)?.name ?? '').filter(Boolean))
+    const text = de.calendar.visibilityText(label, event.employeeIds.map(id => calendar?.employees.find(row => row.id === id)?.name ?? '').filter(Boolean))
+    return event.visibleToAll ? `${text} · ${de.calendar.visibleToAllSuffix}` : text
   }
   return label
 }

@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
-import type { YearCalendarDto } from '#shared/types/api'
+import type { CalendarEventDto, YearCalendarDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { eventListDateText, eventListTimeText } from '~/utils/calendarLanes'
 
-/** Read-only year calendar for employees: everyone's leave and training, own sick days, the appointments meant for them. */
+/**
+ * Read-only year calendar for employees: everyone's leave and training, own sick days, the appointments meant for them
+ * (also as yellow strips in the rows of the people they are for). A click on a Termin shows it, read-only.
+ */
 const year = ref(parseIsoDate(todayIso()).year)
 const { data: calendar, error } = await useFetch<YearCalendarDto>('/api/my/calendar', { query: { year } })
+const shown = reactive<{ open: boolean; event: CalendarEventDto | null }>({ open: false, event: null })
+function showEvent(event: CalendarEventDto) {
+  Object.assign(shown, { open: true, event })
+}
 </script>
 
 <template>
@@ -23,9 +30,23 @@ const { data: calendar, error } = await useFetch<YearCalendarDto>('/api/my/calen
 
     <div v-if="calendar" class="space-y-3 overflow-x-auto">
       <div v-for="month in 12" :key="month" class="min-w-[900px] rounded-lg bg-white">
-        <CalendarMonth :calendar="calendar" :month="month" />
+        <CalendarMonth :calendar="calendar" :month="month" open-events @event-click="showEvent" />
       </div>
     </div>
+    <UModal v-model:open="shown.open" :title="de.calendar.title2">
+      <template #body>
+        <dl v-if="shown.event" class="space-y-2 text-sm">
+          <div><dt class="text-xs text-gray-500">{{ de.calendar.title2 }}</dt><dd class="break-words font-medium">{{ shown.event.title }}</dd></div>
+          <div><dt class="text-xs text-gray-500">{{ de.calendar.date }}</dt><dd>{{ eventListDateText(shown.event) }}</dd></div>
+          <div v-if="eventListTimeText(shown.event)">
+            <dt class="text-xs text-gray-500">{{ de.calendar.time }}</dt><dd>{{ eventListTimeText(shown.event) }}</dd>
+          </div>
+        </dl>
+        <div class="mt-4 flex justify-end">
+          <UButton color="neutral" variant="ghost" :label="de.common.close" @click="shown.open = false" />
+        </div>
+      </template>
+    </UModal>
 
     <section v-if="calendar?.events.length" class="max-w-3xl space-y-2">
       <h2 class="text-lg font-semibold">{{ de.calendar.eventList }}</h2>

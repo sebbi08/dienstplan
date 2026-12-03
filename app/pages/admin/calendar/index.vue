@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { eventLastDay, mayChangeEvent } from '#shared/domain/calendarEvents'
+import { eventLastDay, mayChangeEvent, personEventDays } from '#shared/domain/calendarEvents'
 import { parseIsoDate, todayIso, weekday } from '#shared/domain/dates'
 import { mayChangeTrainingEvent } from '#shared/domain/eventTraining'
 import type {
@@ -8,7 +8,8 @@ import type {
 import { de } from '~/locales/de'
 import { needsTrainingDialog, saveCalendarEvent, trainingSummary } from '~/utils/eventTraining'
 import { absenceDates } from '~/utils/calendarKinds'
-import { eventListDateText, eventListTimeText, eventVisibilityText } from '~/utils/calendarLanes'
+import { calendarEventTitle, eventListDateText, eventListTimeText, eventVisibilityText } from '~/utils/calendarLanes'
+import { mayAddPersonEvent } from '~/utils/personEvents'
 import { calendarPrintItems } from '~/utils/calendarPrint'
 import { attendanceIdOf } from '~/utils/eventRequirements'
 import { SHOW_REQUESTS_KEY, requestCells, requestText, showRequestsFrom } from '~/utils/calendarRequests'
@@ -113,15 +114,30 @@ async function applyAbsence(codeId: number | null, until: string) {
 }
 
 // --- appointments ---------------------------------------------------------------------------------------
-const eventDialog = reactive<{ open: boolean; event: CalendarEventDto | null; date: string }>({ open: false, event: null, date: '' })
+/** `employeeId`: a new Termin from a person's day („Termin eintragen“ in its picker), for that person. */
+const eventDialog = reactive<{ open: boolean; event: CalendarEventDto | null; date: string; employeeId: number | null }>({
+  open: false, event: null, date: '', employeeId: null,
+})
 
-function openNewEvent(date: string) {
-  Object.assign(eventDialog, { open: true, event: null, date })
+function openNewEvent(date: string, employeeId: number | null = null) {
+  Object.assign(eventDialog, { open: true, event: null, date, employeeId })
 }
 
 function openEvent(event: CalendarEventDto) {
-  Object.assign(eventDialog, { open: true, event, date: event.date })
+  absence.open = false
+  Object.assign(eventDialog, { open: true, event, date: event.date, employeeId: null })
 }
+
+/** „Termin eintragen“ in the picker of a person's day: only for whoever may edit the calendar. */
+const mayAddEvent = computed(() => mayAddPersonEvent(canTab))
+function addPersonEvent() {
+  absence.open = false
+  openNewEvent(absence.date, absence.employeeId)
+}
+/** The person's Termine on the clicked day (listed in the picker, each opens the Termin). */
+const absenceEvents = computed(() => (calendar.value
+  ? personEventDays(calendar.value.events, [absence.date]).get(absence.employeeId)?.get(absence.date) ?? []
+  : []))
 
 /** What saving a Pflichttermin with „im Dienstplan eintragen“ did to the plan: a dialog when days were left out. */
 const trainingResult = reactive<{ open: boolean; result: EventTrainingResultDto | null }>({ open: false, result: null })
@@ -260,15 +276,22 @@ async function attendanceSaved() {
 
     <CalendarAbsenceDialog
       v-model:open="absence.open" :title="absenceTitle" :date="absence.date" :codes="calendar?.absenceCodes ?? []"
-      :has-absence="hasAbsence" @apply="applyAbsence"
+      :has-absence="hasAbsence" :can-add-event="mayAddEvent" @apply="applyAbsence" @add-event="addPersonEvent"
     >
       <div v-if="absenceRequest" class="space-y-1 rounded-md bg-green-50 p-2 text-sm ring-1 ring-green-200">
         <p>{{ requestText(absenceRequest) }}</p>
         <NuxtLink v-if="calendar?.requests?.canPlan" :to="planningLink" class="text-sky-700 hover:underline">{{ de.calendar.toPlanning }}</NuxtLink>
       </div>
+      <div v-if="absenceEvents.length" class="space-y-1 rounded-md bg-yellow-50 p-2 text-sm ring-1 ring-yellow-300">
+        <p class="font-medium">{{ de.calendar.personEventsOfDay }}</p>
+        <UButton
+          v-for="item in absenceEvents" :key="item.id" class="block w-full text-left" color="neutral" variant="link" size="sm"
+          icon="i-lucide-pencil" :label="calendarEventTitle(item)" @click="openEvent(item)"
+        />
+      </div>
     </CalendarAbsenceDialog>
     <CalendarEventDialog
-      v-model:open="eventDialog.open" :event="eventDialog.event" :date="eventDialog.date"
+      v-model:open="eventDialog.open" :event="eventDialog.event" :date="eventDialog.date" :employee-id="eventDialog.employeeId"
       @save="saveEvent" @remove="eventDialog.event && removeEvent(eventDialog.event)"
       @attendance="eventDialog.event && openAttendance(eventDialog.event.id)"
     />

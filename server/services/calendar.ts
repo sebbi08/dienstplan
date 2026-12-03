@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 import {
-  closureLinkOf, eventDayCount, eventLastDay, eventVisibleTo, MAX_EVENT_DAYS, mayChangeEvent, PUBLIC_AUDIENCE, seesAllEvents, type EventAudience,
-  type EventVisibility,
+  closureLinkOf, eventDayCount, eventLastDay, eventVisibleTo, MAX_EVENT_DAYS, mayChangeEvent, PUBLIC_AUDIENCE, seesAllEvents, shownEmployeeIds,
+  type EventAudience, type EventVisibility,
 } from '../../shared/domain/calendarEvents'
 import { groupLeaveRanges } from '../../shared/domain/leave'
 import { dateRange, isWeekend, todayIso } from '../../shared/domain/dates'
@@ -204,7 +204,7 @@ export function getYearCalendar(
 
 const eventColumns = {
   id: calendarEvents.id, date: calendarEvents.date, endDate: calendarEvents.endDate, start: calendarEvents.start,
-  end: calendarEvents.end, title: calendarEvents.title, visibility: calendarEvents.visibility,
+  end: calendarEvents.end, title: calendarEvents.title, visibility: calendarEvents.visibility, visibleToAll: calendarEvents.visibleToAll,
 }
 
 /** The „Pflichttermin“ of an appointment row: its kind, the kind's name, the confirmation, „im Dienstplan eintragen“. */
@@ -282,7 +282,8 @@ export function staffAudience(db: Db, employeeId: number | null): EventAudience 
 /**
  * The facility's appointments touching from–to (also those that start before or end after), by first day, time and
  * id, with their chosen groups and employees. Only what `audience` may see; the lists only for an audience that sees
- * all (the others get them empty: whom else an appointment is for is none of their business).
+ * all (the others get them empty: whom else an appointment is for is none of their business) – except the people of an
+ * appointment „Für alle sichtbar“ (everybody sees it in their rows) and the viewer themselves (shownEmployeeIds).
  */
 export function loadCalendarEvents(db: Db, facilityId: number, from: IsoDate, to: IsoDate, audience: EventAudience): CalendarEventDto[] {
   const rows = db.select({ ...eventColumns, ...requirementColumns, closureId: closures.id, closureLabel: closures.label }).from(calendarEvents)
@@ -321,7 +322,7 @@ export function loadCalendarEvents(db: Db, facilityId: number, from: IsoDate, to
     }))
     .filter(({ event }) => eventVisibleTo(event, audience))
     .map(({ event, requirement }) => withRequirement(
-      audience.seesAll ? event : { ...event, groupIds: [], employeeIds: [] }, requirement, audience.seesAll,
+      audience.seesAll ? event : { ...event, groupIds: [], employeeIds: shownEmployeeIds(event, audience) }, requirement, audience.seesAll,
       audience.seesAll && requirement.planTraining ? removedTrainingDays(db, event.id) : [],
     ))
 }
@@ -400,6 +401,8 @@ export interface CalendarEventInput {
   visibility: EventVisibility
   groupIds: number[]
   employeeIds: number[]
+  /** „Für alle sichtbar“ (kept only with „Bestimmte Personen“; left out = unchanged on a change, off when new). */
+  visibleToAll?: boolean
   /** „Pflichttermin“ of that kind of the facility (null = none; left out = unchanged on a change, none when new). */
   requirementTypeId?: number | null
   /**
@@ -465,7 +468,8 @@ function actorOf(options: CalendarEventOptions): SessionUser {
  * MAX_EVENT_DAYS days long. A time is optional; on a one-day appointment an end needs a start and must lie after it (on
  * a longer one the start is on the first day and the end on the last, so each stands alone). „Bestimmte Gruppen“ needs
  * at least one group of the facility, „Bestimmte Personen“ at least one employee of it (400 otherwise); the other
- * choices keep no list.
+ * choices keep no list. „Für alle sichtbar“ is kept only with „Bestimmte Personen“ (dropped – not refused – otherwise,
+ * like the list of another choice: the dialog may still carry it from an earlier choice).
  */
 function normalizeEvent(db: Db, facilityId: number, input: CalendarEventInput): NormalizedEvent {
   const title = input.title.trim()
@@ -517,13 +521,14 @@ function normalizeEvent(db: Db, facilityId: number, input: CalendarEventInput): 
   const breakError = planTraining ? trainingBreakError({ start: input.start!, end: input.end! }, trainingBreak) : null
   if (breakError) throw new ServiceError(400, breakError)
   return {
-    ...event, groupIds, employeeIds, requirementTypeId, planTraining, trainingFullCredit,
+    ...event, groupIds, employeeIds, visibleToAll: input.visibility === 'employees' && input.visibleToAll === true,
+    requirementTypeId, planTraining, trainingFullCredit,
     trainingBreakStart: trainingBreak.start, trainingBreakEnd: trainingBreak.end,
   }
 }
 
 type NormalizedEvent = CalendarEventInput & {
-  requirementTypeId: number | null; planTraining: boolean; trainingFullCredit: boolean
+  visibleToAll: boolean; requirementTypeId: number | null; planTraining: boolean; trainingFullCredit: boolean
   trainingBreakStart: Minutes | null; trainingBreakEnd: Minutes | null
 }
 
@@ -552,10 +557,12 @@ function writeAudience(tx: Db, id: number, event: CalendarEventInput): void {
 /** The columns of the appointment's own row. */
 function eventRow(event: NormalizedEvent) {
   const {
-    date, endDate, start, end, title, visibility, requirementTypeId, planTraining, trainingFullCredit, trainingBreakStart, trainingBreakEnd,
+    date, endDate, start, end, title, visibility, visibleToAll, requirementTypeId, planTraining, trainingFullCredit, trainingBreakStart,
+    trainingBreakEnd,
   } = event
   return {
-    date, endDate, start, end, title, visibility, requirementTypeId, planTraining, trainingFullCredit, trainingBreakStart, trainingBreakEnd,
+    date, endDate, start, end, title, visibility, visibleToAll, requirementTypeId, planTraining, trainingFullCredit, trainingBreakStart,
+    trainingBreakEnd,
   }
 }
 
@@ -636,6 +643,7 @@ export function updateCalendarEvent(
     requirementTypeId: calendarEvents.requirementTypeId, attendanceConfirmedAt: calendarEvents.attendanceConfirmedAt,
     planTraining: calendarEvents.planTraining, trainingFullCredit: calendarEvents.trainingFullCredit,
     trainingBreakStart: calendarEvents.trainingBreakStart, trainingBreakEnd: calendarEvents.trainingBreakEnd,
+    visibleToAll: calendarEvents.visibleToAll,
   }).from(calendarEvents).where(ownEvent(facilityId, id)).get()
   if (!before) throw new ServiceError(404, 'event_not_found')
   assertNotLinked(db, id, options)
@@ -649,7 +657,8 @@ export function updateCalendarEvent(
   // Taking „Pflichttermin“ off takes „im Dienstplan eintragen“ off with it (left out = as before; asked for explicitly
   // without a Pflichttermin: 400, see normalizeEvent).
   const event = normalizeEvent(db, facilityId, {
-    ...input, requirementTypeId, planTraining: input.planTraining === true || (requirementTypeId !== null && planTraining), trainingFullCredit,
+    ...input, visibleToAll: input.visibleToAll ?? before.visibleToAll,
+    requirementTypeId, planTraining: input.planTraining === true || (requirementTypeId !== null && planTraining), trainingFullCredit,
     trainingBreakStart: input.trainingBreakStart === undefined ? before.trainingBreakStart : input.trainingBreakStart,
     trainingBreakEnd: input.trainingBreakEnd === undefined ? before.trainingBreakEnd : input.trainingBreakEnd,
   })

@@ -2650,9 +2650,14 @@ export interface CalendarEventDto {
   title: string
   /** „Wer sieht den Termin?“ */
   visibility: EventVisibility
-  /** The chosen groups / employees: only for whoever manages the calendar (empty for everybody else). */
+  /**
+   * The chosen groups / employees: only for whoever manages the calendar. Everybody else gets no groups, and of the
+   * people only those of an appointment „Für alle sichtbar“ (for their rows) or else just themselves (shownEmployeeIds).
+   */
   groupIds: number[]
   employeeIds: number[]
+  /** „Für alle sichtbar“ (only with „Bestimmte Personen“): everybody sees it like an appointment for „Alle“. */
+  visibleToAll: boolean
   /** Only on a „Pflichttermin“: the kind its participants (the people „Wer sieht den Termin?“ names) keep by attending. */
   requirement?: CalendarEventRequirementDto
   /** Only on a Pflichttermin with „Ist eine Fortbildung – im Dienstplan eintragen“. */

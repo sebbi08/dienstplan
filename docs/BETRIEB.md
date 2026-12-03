@@ -2313,6 +2313,19 @@ Dienstplan und Jahreskalender. Die Spalte „Info 2“ enthält nur ihren eigene
   sehen nur, was für sie bestimmt ist – überall gleich: Kalender, Dienstplan, „Mein Dienstplan“, „Mein Kalender“ und
   Tablet. Gefiltert wird auf dem Server; von anderen Terminen kommt nichts beim Handy an, auch keine Anzahl. Wer außer
   einem selbst noch eingeladen ist, sehen Mitarbeitende nicht.
+- **„Für alle sichtbar“** (Häkchen, nur bei *Bestimmte Personen*, aus, wenn der Termin neu angelegt wird): Mit Häkchen
+  sehen **alle Mitarbeitenden der Einrichtung** den Termin genau wie einen Termin für „Alle“ – in den Zeilen der
+  gewählten Personen, in der Zeile „Termine“, in der Terminliste, im Dienstplan (Info 1), in „Mein Dienstplan“ und „Mein
+  Kalender“, am Tablet und in den Ausdrucken (auch ohne „Interne Termine mitdrucken“). Er **gehört aber weiter nur zu den
+  gewählten Personen**: Nur in deren Zeilen steht die gelbe Markierung, und bei einem Pflichttermin bleiben nur sie die
+  Teilnehmenden. Ohne Häkchen bleibt alles wie oben: Andere Mitarbeitende bekommen von dem Termin nichts mit – keine
+  Markierung, keine Anzahl. Das Häkchen gibt es auch beim Pflichttermin (*Für wen gilt er?* → *Bestimmte Personen*): Es
+  sagt nur, wer den Termin **sieht**; für wen er gilt, ändert es nicht. In der Terminliste steht dann z. B.
+  „Bestimmte Personen: Anna · für alle sichtbar“. Wählt man eine andere Antwort als *Bestimmte Personen*, fällt das
+  Häkchen weg (die App speichert es dann nicht). Fällt die letzte Person aus der Liste (gelöscht, Wechsel der
+  Einrichtung), wird der Termin wie immer „Nur Leitung und Träger“, und das Häkchen geht mit aus. Termine, die es schon
+  gab, haben das Häkchen nicht – niemand sieht mehr als vorher. Beim Pflichttermin einer Schließzeit steht das Häkchen
+  nicht im Schließzeit-Fenster; es bleibt, wie es ist.
 - **Ausdrucke** (Dienstplan und Jahreskalender, auch als PDF) hängen oft aus: Sie zeigen **für jeden nur Termine für
   „Alle“** – im Plan, in der Zeile „Termine“ und in der Terminliste. Leitung, Träger und wer den Kalender bearbeiten
   darf, sehen auf der Druckseite das Häkchen **„Interne Termine mitdrucken“** (aus, wenn die Seite geöffnet wird; es
@@ -2333,6 +2346,30 @@ Dienstplan und Jahreskalender. Die Spalte „Info 2“ enthält nur ihren eigene
   Plan gehören).
 - **Aus der früheren Ja/Nein-Frage**: Termine, die „auch für Mitarbeitende sichtbar“ waren, gelten als **Alle**, die
   übrigen als **Nur Leitung und Träger** – niemand sieht mehr als vorher.
+
+### Termine in der Zeile einer Person (Jahreskalender)
+
+- **Eintragen**: Im Jahreskalender den **Tag der Person anklicken** – im Fenster mit Urlaub, Krank, ÜF … steht für alle,
+  die den Kalender bearbeiten dürfen, der Knopf **„Termin eintragen“**. Er öffnet das gewohnte Termin-Fenster mit diesem
+  Tag, *Bestimmte Personen* ist gewählt und diese Person angehakt; weitere Personen können dazu, „Für alle sichtbar“ ist
+  aus. Wer den Kalender nicht bearbeiten darf, sieht den Knopf nicht (und die App lehnt es ab).
+- **Anzeige**: Ein Termin für *Bestimmte Personen* steht zusätzlich **in der Zeile jeder gewählten Person** als
+  schmaler gelber Streifen am unteren Rand des Tages – über mehrere Tage an jedem Tag (auch über Urlaub oder Krank
+  hinweg; die Farbe des Tages bleibt). Das gilt auch für Termine, die schon vorher so eingetragen waren. Der Tooltip
+  nennt Tag, Uhrzeit und Titel („Termin: 14.10. 9:00–10:00 Gespräch“), die Legende „Termin einer Person“.
+- **Klicken**: Wer den Kalender bearbeiten darf, öffnet den Termin mit einem Klick auf den Streifen zum Ändern; das
+  Fenster nach einem Klick auf den Tag der Person listet die Termine dieses Tages ebenfalls („Termine an diesem Tag“).
+  In „Mein Kalender“ öffnet ein Tippen auf einen Tag mit Streifen (oder auf einen Termin in der Zeile „Termine“) den
+  Termin nur zum Ansehen: Titel, Tag und Uhrzeit.
+- **Wer sieht die Streifen?** Leitung, Träger und wer den Kalender bearbeiten darf, sehen alle. Alle anderen sehen
+  einen Termin ohne „Für alle sichtbar“ nur in ihrer **eigenen** Zeile (wer außer ihnen noch dabei ist, bleibt
+  verborgen); einen Termin mit „Für alle sichtbar“ in den Zeilen aller gewählten Personen. Im Ausdruck des
+  Jahreskalenders stehen die Streifen der Termine, die der Ausdruck zeigt (also „Für alle sichtbar“, mit „Interne
+  Termine mitdrucken“ alle).
+- (Technisch: Spalte `calendar_events.visible_to_all`, die eine Regel für alle Anzeigen ist `eventVisibleTo` in
+  `shared/domain/calendarEvents.ts`; welche Personen eines Termins jemand gezeigt bekommt, entscheidet
+  `shownEmployeeIds`. `POST`/`PUT /api/calendar-events` nehmen `visibleToAll`; fehlt es beim Ändern, bleibt es, wie es
+  war; bei einer anderen Antwort als *Bestimmte Personen* wird es still übergangen, nicht abgelehnt.)
 
 ### Pflichttermine als Termine (Teilnahme bestätigen)
 

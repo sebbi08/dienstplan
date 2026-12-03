@@ -2,10 +2,13 @@
 import type { CodeDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 
-/** Clicked employee day in the year calendar: enter Urlaub/ÜF/Krank/Fortbildung/Schule up to a date, or remove it. */
-const props = defineProps<{ title: string; date: string; codes: CodeDto[]; hasAbsence: boolean }>()
+/**
+ * Clicked employee day in the year calendar: enter Urlaub/ÜF/Krank/Fortbildung/Schule up to a date, or remove it.
+ * `canAddEvent` (whoever may edit the calendar): „Termin eintragen“ for this person (emit `addEvent`).
+ */
+const props = defineProps<{ title: string; date: string; codes: CodeDto[]; hasAbsence: boolean; canAddEvent?: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ apply: [codeId: number | null, until: string] }>()
+const emit = defineEmits<{ apply: [codeId: number | null, until: string]; addEvent: [] }>()
 
 const until = ref('')
 watch(open, (isOpen) => {
@@ -28,6 +31,12 @@ function choose(code: CodeDto | null) {
         </UFormField>
         <div class="flex flex-wrap gap-2">
           <UButton v-for="code in codes" :key="code.id" color="neutral" variant="soft" :label="code.label" @click="choose(code)" />
+        </div>
+        <div v-if="canAddEvent" class="space-y-1 border-t border-gray-200 pt-3">
+          <UButton
+            color="warning" variant="soft" icon="i-lucide-calendar-plus" :label="de.calendar.addEvent" @click="emit('addEvent')"
+          />
+          <p class="text-xs text-gray-500">{{ de.calendar.addPersonEventHint }}</p>
         </div>
         <div class="flex justify-between gap-2">
           <UButton v-if="hasAbsence" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.calendar.removeAbsence" @click="choose(null)" />

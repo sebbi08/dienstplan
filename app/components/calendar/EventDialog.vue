@@ -8,6 +8,7 @@ import { formatDuration, formatTime, parseTime } from '#shared/domain/time'
 import type { CalendarEventAudienceDto, CalendarEventDto, CalendarEventSaveDto, RequirementTypeDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDayShort } from '~/utils/format'
+import { type EventForm, newEventForm } from '~/utils/personEvents'
 
 /**
  * New appointment for a clicked day, or the clicked existing appointment to change or delete; the same dialog in the
@@ -28,7 +29,12 @@ import { formatDayShort } from '~/utils/format'
  * The Pflichttermin of a Schließzeit (`event.closure`) is only shown here, with the hint to change it at the closure
  * (the server refuses it too); „Teilnahme bestätigen“ works as usual.
  */
-const props = defineProps<{ event: CalendarEventDto | null; date: string }>()
+/**
+ * `employeeId`: a new appointment from a person's day in the year calendar („Termin eintragen“): „Bestimmte Personen“ with
+ * that person ticked (newEventForm). „Für alle sichtbar“ (only with „Bestimmte Personen“, also on a Pflichttermin – it
+ * says who sees it, the participants stay the chosen people).
+ */
+const props = defineProps<{ event: CalendarEventDto | null; date: string; employeeId?: number | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ save: [value: CalendarEventSaveDto]; remove: []; attendance: [] }>()
 
@@ -39,17 +45,7 @@ const mayPlan = computed(() => can('plan.edit'))
 const locked = computed(() => !!props.event && (!mayChangeEvent(!!props.event.requirement, mayRecord.value)
   || !mayChangeTrainingEvent(!!props.event.training, mayPlan.value) || !!props.event.closure))
 
-interface Form {
-  date: string; endDate: string; start: string; end: string; title: string; visibility: EventVisibility | null
-  groupIds: number[]; employeeIds: number[]; requirement: boolean; requirementTypeId: number | null
-  training: boolean; trainingFullCredit: boolean; breakStart: string; breakEnd: string
-  /** Days removed by hand to give back: `employeeId|date`. */
-  restore: string[]
-}
-const form = reactive<Form>({
-  date: '', endDate: '', start: '', end: '', title: '', visibility: null, groupIds: [], employeeIds: [], requirement: false, requirementTypeId: null,
-  training: false, trainingFullCredit: false, breakStart: '', breakEnd: '', restore: [],
-})
+const form = reactive<EventForm>(newEventForm('', null))
 const error = ref('')
 const audience = ref<CalendarEventAudienceDto | null>(null)
 const kinds = ref<RequirementTypeDto[] | null>(null)
@@ -61,15 +57,12 @@ watch(open, async (isOpen) => {
   Object.assign(form, event
     ? {
         date: event.date, endDate: event.endDate ?? '', start: timeText(event.start), end: timeText(event.end), title: event.title,
-        visibility: event.visibility, groupIds: [...event.groupIds], employeeIds: [...event.employeeIds],
+        visibility: event.visibility, groupIds: [...event.groupIds], employeeIds: [...event.employeeIds], visibleToAll: event.visibleToAll,
         requirement: !!event.requirement, requirementTypeId: event.requirement?.typeId ?? null,
         training: !!event.training, trainingFullCredit: event.training?.fullCredit ?? false,
         breakStart: timeText(event.training?.breakStart ?? null), breakEnd: timeText(event.training?.breakEnd ?? null), restore: [],
       }
-    : {
-        date: props.date, endDate: '', start: '', end: '', title: '', visibility: null, groupIds: [], employeeIds: [],
-        requirement: false, requirementTypeId: null, training: false, trainingFullCredit: false, breakStart: '', breakEnd: '', restore: [],
-      })
+    : newEventForm(props.date, props.employeeId ?? null))
   // A Pflichttermin left with „Nur Leitung und Träger“ (its list emptied by deletions) asks for a new choice.
   if (form.requirement && form.visibility === 'leaders') form.visibility = null
   error.value = ''
@@ -209,6 +202,7 @@ function submit() {
     date: form.date, endDate: form.endDate && form.endDate !== form.date ? form.endDate : null, start, end, title: form.title,
     visibility, groupIds: visibility === 'groups' ? form.groupIds : [],
     employeeIds: visibility === 'employees' ? form.employeeIds : [],
+    visibleToAll: visibility === 'employees' && form.visibleToAll,
     // Only whoever may enter Pflichttermine sends the choice; for anybody else it stays as it is.
     ...(mayRecord.value ? { requirementTypeId: form.requirement ? form.requirementTypeId : null } : {}),
     // „Im Dienstplan eintragen“ only with the plan right as well (without it the appointment keeps what it has).
@@ -301,6 +295,10 @@ function submit() {
         <CalendarEventAudienceLists
           v-model:group-ids="form.groupIds" v-model:employee-ids="form.employeeIds" :audience="audience" :visibility="form.visibility"
           :former-only-note="onlyFormer && !form.requirement" :disabled="locked"
+        />
+        <UCheckbox
+          v-if="form.visibility === 'employees'" v-model="form.visibleToAll" class="col-span-2" :disabled="locked"
+          :label="de.calendar.visibleToAll" :description="de.calendar.visibleToAllHint"
         />
         <p v-if="error" class="col-span-2 text-sm text-red-600">{{ error }}</p>
         <div class="col-span-2 flex flex-wrap gap-2">

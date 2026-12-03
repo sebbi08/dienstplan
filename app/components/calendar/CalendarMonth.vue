@@ -8,6 +8,8 @@ import {
   type CalendarLabelItem, LANE_HEIGHT, PRINT_LANE_HEIGHT, calendarEventText, calendarEventTitle, calendarLanes, eventRowHeight, eventsInDays,
 } from '~/utils/calendarLanes'
 import { groupColorClasses } from '~/utils/groups'
+import { personEventLines } from '~/utils/personEvents'
+import { personEventDays } from '#shared/domain/calendarEvents'
 
 /** One month of the year calendar: rows = employees, columns = days, coloured by absence; a last row marks appointments. */
 /** `editable`: clicking emits dayClick (employee day), eventDayClick (day number in the header) or eventClick (appointment text). */
@@ -17,9 +19,15 @@ import { groupColorClasses } from '~/utils/groups'
  * `requests` (year calendar, „Anträge zeigen“): open leave requests hatched and lighter on their days (with the text as
  * tooltip and label), and a row marking the days above the limit with an icon and the number.
  */
+/**
+ * A Termin for „Bestimmte Personen“ shows as a yellow strip at the foot of its days in the row of each person it names
+ * (only the people the server passed on: shownEmployeeIds), the tooltip naming it with its time. `editable`: the strip
+ * opens it (eventClick). `openEvents` (Mein Kalender, read-only): a day with a strip and a Termin text emit eventClick
+ * for a read-only view.
+ */
 const props = defineProps<{
   calendar: YearCalendarDto; month: number; editable?: boolean; counts?: Record<string, number>; limit?: number | null
-  rowHeight?: number; requests?: CalendarRequestsDto | null
+  rowHeight?: number; requests?: CalendarRequestsDto | null; openEvents?: boolean
 }>()
 const emit = defineEmits<{
   dayClick: [employeeId: number, date: string]
@@ -64,7 +72,20 @@ function labelStyle(label: { start: number; width: number; lane: number; days: n
   return props.rowHeight ? { ...place, fontSize: '10px', lineHeight: `${PRINT_LANE_HEIGHT}px` } : place
 }
 function onLabelClick(item: CalendarLabelItem) {
-  if (props.editable && item.kind === 'event') emit('eventClick', item.event)
+  if ((props.editable || props.openEvents) && item.kind === 'event') emit('eventClick', item.event)
+}
+
+/** The Termine for persons per person and day of the month (the yellow strips). */
+const personDays = computed(() => personEventDays(events.value, dates.value))
+const personEventsOn = (employeeId: number, date: string) => personDays.value.get(employeeId)?.get(date)
+const personEventText = (employeeId: number, date: string) => personEventLines(personEventsOn(employeeId, date) ?? []).join('\n')
+/** A click on a person's day: the picker (editable), or the day's first Termin of the person (openEvents). */
+function onDayClick(employeeId: number, date: string) {
+  if (props.editable) emit('dayClick', employeeId, date)
+  else if (props.openEvents) {
+    const first = personEventsOn(employeeId, date)?.[0]
+    if (first) emit('eventClick', first)
+  }
 }
 const percent = (days: number) => `${(days / dates.value.length) * 100}%`
 const onHoliday = (date: string) => isHolidayIn(date, props.calendar.holidays)
@@ -99,9 +120,12 @@ function cellTitle(employeeId: number, name: string, date: string): string | und
   const kind = props.calendar.days[employeeId]?.[date]
   const request = requestOn(employeeId, date)
   const requested = request ? requestText(request) : undefined
-  if (kind) return [`${name}: ${de.calendar.kinds[kind]}`, requested].filter(Boolean).join('\n')
-  if (requested) return `${name}: ${requested}`
-  return holidayName(date)
+  const own = personEventText(employeeId, date)
+  const lines = kind
+    ? [`${name}: ${de.calendar.kinds[kind]}`, requested]
+    : requested ? [`${name}: ${requested}`] : [own ? name : undefined, holidayName(date)]
+  if (own) lines.push(own, props.openEvents ? de.calendar.personEventOpenHint : undefined)
+  return lines.filter(Boolean).join('\n') || undefined
 }
 
 function overLimitText(date: string): string {
@@ -147,13 +171,29 @@ function headerTitle(date: string): string | undefined {
           {{ employee.name }}
         </td>
         <td
-          v-for="date in dates" :key="date" class="border border-gray-300 p-0" :style="dayStyle"
-          :class="[cellClass(employee.id, date), rowHeight ? '' : 'h-5', editable ? 'cursor-pointer hover:outline-2 hover:-outline-offset-2 hover:outline-sky-500' : '']"
+          v-for="date in dates" :key="date" class="relative border border-gray-300 p-0" :style="dayStyle"
+          :class="[
+            cellClass(employee.id, date), rowHeight ? '' : 'h-5',
+            editable || (openEvents && personEventsOn(employee.id, date)) ? 'cursor-pointer hover:outline-2 hover:-outline-offset-2 hover:outline-sky-500' : '',
+          ]"
           :title="cellTitle(employee.id, employee.name, date)"
-          @click="editable && emit('dayClick', employee.id, date)"
+          @click="onDayClick(employee.id, date)"
         >
           <!-- Hatching plus text: screen readers read „beantragt: …“, not only a colour. -->
           <span v-if="requestOn(employee.id, date)" class="sr-only">{{ cellTitle(employee.id, employee.name, date) }}</span>
+          <!-- A Termin of the person: a yellow strip at the foot of the day (the managers open it with a click). -->
+          <template v-if="personEventsOn(employee.id, date)">
+            <button
+              v-if="editable" type="button"
+              class="absolute inset-x-0 bottom-0 h-1.5 cursor-pointer bg-yellow-400 ring-1 ring-yellow-600 ring-inset hover:h-2.5 hover:bg-yellow-500"
+              :title="`${personEventText(employee.id, date)}\n${de.calendar.editEventHint}`" :aria-label="personEventText(employee.id, date)"
+              @click.stop="emit('eventClick', personEventsOn(employee.id, date)![0]!)"
+            />
+            <span
+              v-else class="pointer-events-none absolute inset-x-0 bottom-0 bg-yellow-400 ring-1 ring-yellow-600 ring-inset"
+              :class="rowHeight ? 'h-[3px]' : 'h-1.5'"
+            ><span class="sr-only">{{ personEventText(employee.id, date) }}</span></span>
+          </template>
         </td>
         <td v-for="n in 31 - dates.length" :key="`pad-${n}`" class="border-0" />
       </tr>
@@ -193,7 +233,7 @@ function headerTitle(date: string): string | undefined {
           <template v-for="label in eventLayout.labels" :key="label.key">
             <div
               v-if="label.item.kind === 'event'"
-              class="absolute truncate rounded-sm bg-yellow-300 px-0.5 leading-[14px]" :class="editable ? 'cursor-pointer hover:bg-yellow-400' : ''"
+              class="absolute truncate rounded-sm bg-yellow-300 px-0.5 leading-[14px]" :class="editable || openEvents ? 'cursor-pointer hover:bg-yellow-400' : ''"
               :title="[calendarEventTitle(label.item.event), editable ? de.calendar.editEventHint : ''].filter(Boolean).join('\n')"
               :style="labelStyle(label)"
               @click="onLabelClick(label.item)"

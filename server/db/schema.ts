@@ -600,6 +600,12 @@ export const calendarEvents = sqliteTable('calendar_events', {
   title: text('title').notNull(),
   visibility: text('visibility', { enum: EVENT_VISIBILITIES }).notNull().default('leaders'),
   /**
+   * „Für alle sichtbar“ (only with 'employees', stored false otherwise): everybody of the facility sees the appointment as
+   * if it were for „Alle“, while it still belongs to the chosen people (their rows in the year calendar, a Pflichttermin's
+   * participants). Goes off with the list's last person (trigger of the migration calendar_event_visible_to_all).
+   */
+  visibleToAll: integer('visible_to_all', { mode: 'boolean' }).notNull().default(false),
+  /**
    * „Pflichttermin“: the kind of mandatory appointment the participants (the people `visibility` names, never 'leaders'
    * when saved) keep by attending; null = an ordinary appointment. The kind deleted: an ordinary appointment again.
    */

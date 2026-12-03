@@ -250,6 +250,8 @@ export const calendarEventSchema = z.object({
   date: isoDate, endDate: isoDate.nullable(), start: minutes.nullable(), end: minutes.nullable(), title: z.string().max(200),
   visibility: z.enum(EVENT_VISIBILITIES), groupIds: z.array(z.number().int().positive()).max(100),
   employeeIds: z.array(z.number().int().positive()).max(500),
+  /** „Für alle sichtbar“ (kept only with „Bestimmte Personen“; left out = unchanged on a change, off when new). */
+  visibleToAll: z.boolean().optional(),
   /** „Pflichttermin“ of this kind (null = none; left out = unchanged on a change, none when new). */
   requirementTypeId: z.number().int().positive().nullable().optional(),
   /** „Ist eine Fortbildung – im Dienstplan eintragen“ / „Ganze Dauer als Arbeitszeit anrechnen“ (left out = unchanged / off when new). */
