@@ -100,8 +100,9 @@ export const entryInputSchema = z.object({
   fullCredit: z.boolean().optional(),
 })
 export const applyEntriesSchema = z.object({
-  cells: z.array(z.object({ employeeId: z.number().int(), date: isoDate })).min(1).max(1000),
-  mode: z.enum(['replace', 'add', 'clear']),
+  // Up to 2000 cells: „Nur Dienste löschen“ for a whole month sends every cell with a duty.
+  cells: z.array(z.object({ employeeId: z.number().int(), date: isoDate })).min(1).max(2000),
+  mode: z.enum(['replace', 'add', 'clear', 'clear_duties']),
   entry: entryInputSchema.nullable(),
 })
 export const dayNoteSchema = z.object({ field: z.enum(['info1', 'info2']), value: z.string().max(200) })

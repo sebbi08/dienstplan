@@ -33,7 +33,7 @@ function templateTitle(template: TemplateDto) {
 }
 const withShifts = computed(() => props.scope === 'normal' || props.scope === 'helper')
 const emit = defineEmits<{
-  template: [template: TemplateDto]; code: [code: CodeDto]; special: []; clear: []; addHelper: []; reportSick: []
+  template: [template: TemplateDto]; code: [code: CodeDto]; special: []; clear: []; clearDuties: []; addHelper: []; reportSick: []
 }>()
 </script>
 
@@ -78,6 +78,11 @@ const emit = defineEmits<{
       <UButton
         size="xs" color="error" variant="ghost" icon="i-lucide-eraser" :disabled="!withShifts"
         :label="de.plan.clear" @click="emit('clear')"
+      />
+      <!-- Without a selection it offers the whole shown month (the page asks first, naming the range and the count). -->
+      <UButton
+        size="xs" color="error" variant="ghost" icon="i-lucide-calendar-x" :disabled="!withShifts"
+        :label="de.plan.clearDuties" :title="de.plan.clearDutiesHint" @click="emit('clearDuties')"
       />
       <UButton
         v-if="inline && severalFacilities" size="xs" color="neutral" variant="outline" icon="i-lucide-user-plus"

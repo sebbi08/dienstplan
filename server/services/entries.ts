@@ -2,6 +2,7 @@ import { and, eq, gte, inArray } from 'drizzle-orm'
 import { canBeHomeOffice, isAwayCode, hasPlannedDuty, isFullDayTimed, isWorkEntry } from '../../shared/domain/balance'
 import { breakConflict } from '../../shared/domain/breaks'
 import { cellKey } from '../../shared/domain/cells'
+import { isClearableDuty } from '../../shared/domain/clearDuties'
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import { PRIVATE_CODE_KEYS } from '../../shared/domain/maternity'
@@ -250,6 +251,7 @@ export function dropStaleSickLeave(db: Db, cell: CellRef): void {
  * may not overlap each other (VZ/Büro may overlap a shift). Urlaub (not a closure booking) for someone with „Urlaub nur
  * an Schließtagen“ only within the counted entitlement (400 closure_only_leave, see assertClosureOnlyLeave in leave.ts).
  * Returns whether days already „abwesend“ were left alone („Krank melden“ without the right, see privateCellsToSkip).
+ * 'clear_duties' („Nur Dienste löschen“) removes only the duties (see clearDuties).
  */
 export function applyToCells(
   db: Db, actor: SessionUser, facilityId: number, cells: CellRef[], mode: ApplyMode, input: EntryInput | null,
@@ -260,6 +262,7 @@ export function applyToCells(
     keep?: ReadonlySet<number>
   } = {},
 ): ApplyEntriesResultDto {
+  if (mode === 'clear_duties') return clearDuties(db, actor, facilityId, cells, (options.now ?? new Date()).toISOString())
   if (mode !== 'clear' && !input) throw new ServiceError(400, 'entry_required')
   const own = facilityEmployeeGroups(db, facilityId)
   const isHelperCell = (cell: CellRef) => !own.has(cell.employeeId)
@@ -385,6 +388,61 @@ export function applyToCells(
     assertClosureOnlyLeave(tx, closureOnly)
   })
   return { skippedAbsent: skipped.size > 0 }
+}
+
+/**
+ * „Nur Dienste löschen“ (user decision 2026-12-03): removes the duties (isClearableDuty: shifts, special shifts, breaks,
+ * VZ/Büro) from the cells and keeps everything else – absences, Arzt, closure bookings and what an appointment entered
+ * (calendar_event_id). Cells are accepted as for 'clear' (employee_not_found otherwise); a day of another plan (the own
+ * staff's help-out elsewhere, a helper's home day) is left alone without refusing, and so is a day with a private code
+ * for whoever may not see it (privateCells): it is neither touched nor counted, so the count tells nothing. Changes are
+ * logged like 'clear' (a released month shows them), a helper's emptied day gets its home closure back, a day without
+ * duty loses its „Im Dienst erkrankt“ marker. Returns how many entries went.
+ */
+function clearDuties(db: Db, actor: SessionUser, facilityId: number, cells: CellRef[], now: string): ApplyEntriesResultDto {
+  const own = facilityEmployeeGroups(db, facilityId)
+  const isHelperCell = (cell: CellRef) => !own.has(cell.employeeId)
+  if (cells.some(cell => isHelperCell(cell) && !isHelperOn(db, facilityId, cell.employeeId, cell.date))) {
+    throw new ServiceError(400, 'employee_not_found')
+  }
+  if (cells.some(cell => !isValidIsoDate(cell.date))) throw new ServiceError(400, 'invalid_date')
+  const unique = [...new Map(cells.map(cell => [cellKey(cell.employeeId, cell.date), cell])).values()]
+  const hidden = can(actor.permissions, 'employees.sickness') ? new Set<string>() : privateCells(db, unique.filter(cell => !isHelperCell(cell)))
+  const names = groupNames(db, facilityId)
+  let deleted = 0
+  db.transaction((tx) => {
+    for (const cell of unique) {
+      if (hidden.has(cellKey(cell.employeeId, cell.date))) continue
+      const helper = isHelperCell(cell)
+      const owner = cellOwner(tx, cell.employeeId, cell.date)
+      if (owner !== (helper ? facilityId : 'home')) continue
+      const duties = tx.select({ id: entries.id, kind: entries.kind, codeKey: absenceCodes.key, closureId: entries.closureId, calendarEventId: entries.calendarEventId })
+        .from(entries).leftJoin(absenceCodes, eq(entries.absenceCodeId, absenceCodes.id))
+        .where(and(eq(entries.employeeId, cell.employeeId), eq(entries.date, cell.date))).all()
+        .filter(row => row.closureId === null && row.calendarEventId === null && isClearableDuty({ kind: row.kind, codeKey: row.codeKey as CodeKey | null }))
+      if (duties.length === 0) continue
+      const before = describeCellIn(tx, facilityId, cell, helper, names)
+      tx.delete(entries).where(inArray(entries.id, duties.map(row => row.id))).run()
+      deleted += duties.length
+      logChange(tx, {
+        facilityId, date: cell.date, employeeId: cell.employeeId, field: 'entry',
+        before, after: describeCellIn(tx, facilityId, cell, helper, names), actorId: actor.id, now,
+      })
+      if (helper) rebookHomeClosure(tx, actor, cell.employeeId, cell.date, now)
+      dropStaleSickLeave(tx, cell)
+    }
+  })
+  return { skippedAbsent: false, deleted }
+}
+
+/** The keys of the cells that hold a private code (Krank, Kind krank, Mutterschutz, Beschäftigungsverbot). */
+function privateCells(db: Db, cells: CellRef[]): Set<string> {
+  if (cells.length === 0) return new Set()
+  const wanted = new Set(cells.map(cell => cellKey(cell.employeeId, cell.date)))
+  return new Set(db.select({ employeeId: entries.employeeId, date: entries.date }).from(entries)
+    .innerJoin(absenceCodes, eq(entries.absenceCodeId, absenceCodes.id))
+    .where(and(inArray(entries.employeeId, [...new Set(cells.map(cell => cell.employeeId))]), inArray(absenceCodes.key, [...PRIVATE_CODE_KEYS])))
+    .all().map(row => cellKey(row.employeeId, row.date)).filter(key => wanted.has(key)))
 }
 
 /**

@@ -4709,8 +4709,9 @@ Beim Bearbeiten (Leitung, Träger, wer den Dienstplan bearbeiten darf, auch am T
 möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch wenig:
 
 - **Eine Kopfzeile** für Monat (mit Pfeilen), Stand („Freigegeben“ bzw. „Entwurf“, die Zahl der Änderungen), die
-  Knöpfe zum Eintragen (Dienste, Codes, „Sonderdienst…“, „Leeren“, „Aushilfe hinzufügen“), die Gruppe („alle Gruppen“
-  oder eine Gruppe), **„Info-Spalten ausblenden“**, **„Offen (n)“**, „Änderungen verwerfen…“, „Freigeben“ und „Drucken“.
+  Knöpfe zum Eintragen (Dienste, Codes, „Sonderdienst…“, „Leeren“, „Nur Dienste löschen“, „Aushilfe hinzufügen“), die
+  Gruppe („alle Gruppen“ oder eine Gruppe), **„Info-Spalten ausblenden“**, **„Offen (n)“**, „Änderungen verwerfen…“,
+  „Freigeben“ und „Drucken“.
   Sie nimmt eine bis drei Zeilen ein, je nach Breite des Bildschirms (auf einem großen Bildschirm meist zwei, auf Tablet
   und kleinem Laptop drei – die dritte hält nur die Knöpfe rechts); kein Knopf fällt weg. Der
   Hinweis zum Auswählen („Zelle anklicken · Umschalt+Klick …“) steht als Symbol mit Tooltip da (auf sehr breiten
@@ -4732,6 +4733,27 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
 - **Info-Spalten** zwei Zeilen hoch, ganz auf Klick, oder ganz ausgeblendet: siehe Abschnitt 17, „Info-Spalten“.
 
 Am Bearbeiten selbst (Auswählen, Eintragen, Warnungen, Freigeben) und an den Rechten ändert sich nichts.
+
+### „Nur Dienste löschen“
+
+**„Leeren“** löscht alles in den ausgewählten Zellen, auch Urlaub, Krank, Fortbildung und Schließtage. Daneben steht
+**„Nur Dienste löschen“** (in der Kopfzeile und im Menü an der Zelle; wer „Leeren“ darf, darf auch das – auch am Tablet
+nach „Dienstplan bearbeiten“):
+
+- **Gelöscht** werden nur Dienste: Schichten, Sonderdienste, zusätzliche Pausen, VZ und Büro (auch als ganzer Tag und im
+  Homeoffice).
+- **Stehen bleiben** alle Abwesenheiten und anderen Codes (Urlaub, Krank, Kind krank, Sonderurlaub, Überstundenfrei,
+  Fortbildung, Schule, Schließtag, Feiertag, Mutterschutz, Beschäftigungsverbot, Sonstiges), **Arzt** (ein Termin, keine
+  Planung), was ein Pflichttermin eingetragen hat, die Buchungen der Schließzeiten und Tage, die eine andere Einrichtung
+  plant (Aushilfe dort). Tage, die als „abwesend“ erscheinen (wer die Krankheitstage nicht sehen darf), bleiben ganz
+  unberührt und werden nicht mitgezählt.
+- **Mit Auswahl** gilt der Knopf für die ausgewählten Zellen, **ohne Auswahl** für den ganzen angezeigten Monat – mit
+  gewählter Gruppe nur für deren Mitglieder (nicht für Springer und Aushilfen daneben), sonst für alle Spalten
+  einschließlich der hier geplanten Tage von Aushilfen. Vorher fragt die App mit Zeitraum und Zahl, z. B. „Im Dezember
+  2026 (Gruppe Mäuse) 84 Dienste löschen (davon 12 vor heute)? Urlaub, Krank, Fortbildung, Schließtage und andere
+  Abwesenheiten bleiben.“ Vergangene Tage werden wie bei „Leeren“ mit gelöscht.
+- In einem **freigegebenen Monat** sind die Änderungen wie bei „Leeren“ markiert und protokolliert; danach muss neu
+  freigegeben werden.
 
 ### Ausdruck und PDF auf A4 quer
 

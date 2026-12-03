@@ -14,6 +14,7 @@ import type { GapSuggestion } from '~/components/plan/PlanCellMenu.vue'
 import type { SickLeaveTarget } from '~/components/sick/SickLeaveModal.vue'
 import { de } from '~/locales/de'
 import { entryApplyMode } from '~/utils/applyMode'
+import { dutiesInCells, monthCells } from '~/utils/clearDuties'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { escapeClosesOverview, readInfoHidden, writeInfoHidden } from '~/utils/planCompact'
@@ -321,6 +322,30 @@ async function onClear() {
   if (hasSelection() && await confirm(de.plan.clearConfirm, { confirmLabel: de.plan.clear })) apply('clear', null)
 }
 
+/**
+ * „Nur Dienste löschen“: the duties of the selected cells, without a selection of the whole shown month (with a chosen
+ * group only its members, see monthCells). Asks first with the range, the number of duties and how many lie before
+ * today; the server removes only duties and leaves days planned elsewhere and private days alone.
+ */
+async function onClearDuties() {
+  const current = gridPlan.value
+  if (!current) return
+  const selected = selection.cells.value.length > 0
+  const groupName = current.groups.find(group => group.id === activeGroup.value)?.name ?? null
+  const range = selected ? de.plan.clearDutiesSelection : de.plan.clearDutiesMonth(de.months[month.value - 1]!, year.value, groupName)
+  const found = dutiesInCells(current, selected ? selection.cells.value : monthCells(current, activeGroup.value), todayIso())
+  if (found.count === 0) {
+    toast.add({ title: de.plan.clearDutiesNone(range), color: 'warning' })
+    return
+  }
+  if (!await confirm(de.plan.clearDutiesConfirm(range, found.count, found.past), { confirmLabel: de.plan.clearDuties })) return
+  const body = { cells: found.cells, mode: 'clear_duties' satisfies ApplyMode, entry: null }
+  await run(async () => {
+    const result = await $fetch<ApplyEntriesResultDto>('/api/entries', { method: 'POST', body })
+    toast.add({ title: de.plan.clearDutiesDone(result.deleted ?? 0), color: 'success' })
+  })
+}
+
 /** A duty is added to what the cells hold; a full-day code or a code without times replaces it (see entryApplyMode). */
 function onEntry(entry: EntryInput) {
   apply(entryApplyMode(entry, plan.value?.codes ?? []), entry)
@@ -414,7 +439,7 @@ function fromMenu<A extends unknown[]>(action: (...args: A) => unknown) {
 }
 const menuActions = {
   template: fromMenu(onTemplate), code: fromMenu(onCode), special: fromMenu(() => openModal(null)), clear: fromMenu(onClear),
-  fillGap: fromMenu(onFillGap), addBreak: fromMenu(onAddBreak), reportSick: fromMenu(onReportSick),
+  clearDuties: fromMenu(onClearDuties), fillGap: fromMenu(onFillGap), addBreak: fromMenu(onAddBreak), reportSick: fromMenu(onReportSick),
   sickLeave: fromMenu(() => {
     if (sickLeaveCell.value) openSickLeave(sickLeaveCell.value.employeeId, sickLeaveCell.value.date)
   }),
@@ -485,8 +510,8 @@ function navigate(nextYear: number, nextMonth: number) {
           :templates="plan.templates" :codes="plan.codes"
           :selected-count="selection.cells.value.length" :scope="scope" :several-facilities="plan.facilityName !== null"
           :report-sick="plan.reportSickCodeId !== null"
-          @template="onTemplate" @code="onCode" @special="openModal(null)" @clear="onClear" @add-helper="helperOpen = true"
-          @report-sick="onReportSick"
+          @template="onTemplate" @code="onCode" @special="openModal(null)" @clear="onClear" @clear-duties="onClearDuties"
+          @add-helper="helperOpen = true" @report-sick="onReportSick"
         />
         <USelect
           v-if="plan.groups.length" v-model="groupSelect" :items="groupItems" size="sm" class="w-36 print:hidden" :aria-label="de.groups.filter"
@@ -568,7 +593,7 @@ function navigate(nextYear: number, nextMonth: number) {
         :selected-count="selection.cells.value.length" :gap-suggestions="gapSuggestions" :scope="scope"
         :can-mark-sick="sickLeaveCell !== null" :report-sick="plan.reportSickCodeId !== null" @sick-leave="menuActions.sickLeave"
         @template="menuActions.template" @code="menuActions.code" @special="menuActions.special" @clear="menuActions.clear"
-        @fill-gap="menuActions.fillGap" @add-break="menuActions.addBreak" @report-sick="menuActions.reportSick"
+        @clear-duties="menuActions.clearDuties" @fill-gap="menuActions.fillGap" @add-break="menuActions.addBreak" @report-sick="menuActions.reportSick"
       />
     </template>
     <template v-else-if="!lockedOut">

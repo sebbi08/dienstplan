@@ -33,7 +33,7 @@ const props = withDefaults(defineProps<{
 }>(), { scope: 'normal', canMarkSick: false, reportSick: false })
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{
-  template: [template: TemplateDto]; code: [code: CodeDto]; special: []; clear: []
+  template: [template: TemplateDto]; code: [code: CodeDto]; special: []; clear: []; clearDuties: []
   fillGap: [suggestion: GapSuggestion]; addBreak: []; sickLeave: []; reportSick: []
 }>()
 
@@ -104,6 +104,10 @@ const heading = 'mb-1 text-[11px] font-semibold uppercase tracking-wide text-gra
             <UButton size="xs" color="neutral" variant="soft" :label="de.plan.special" @click="emit('special')" />
             <UButton size="xs" color="error" variant="soft" :label="de.plan.addBreak" @click="emit('addBreak')" />
             <UButton size="xs" color="error" variant="ghost" icon="i-lucide-eraser" :label="de.plan.clear" @click="emit('clear')" />
+            <UButton
+              size="xs" color="error" variant="ghost" icon="i-lucide-calendar-x" :label="de.plan.clearDuties" :title="de.plan.clearDutiesHint"
+              @click="emit('clearDuties')"
+            />
           </div>
         </section>
 

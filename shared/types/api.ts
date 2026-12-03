@@ -62,14 +62,17 @@ export type Role = 'provider' | 'admin' | 'group_lead' | 'observer' | 'terminal'
 export type ClosureMode = 'vacation' | 'closure_day'
 export type NoteField = 'info1' | 'info2'
 export type ChangeField = 'entry' | NoteField
-export type ApplyMode = 'replace' | 'add' | 'clear'
+/** 'clear_duties': „Nur Dienste löschen“ – only the duties go (isClearableDuty), absences and appointments stay. */
+export type ApplyMode = 'replace' | 'add' | 'clear' | 'clear_duties'
 
 /**
  * The answer to writing plan cells (POST /api/entries). `skippedAbsent`: „Krank melden“ without the sick days right left
  * days alone that were already „abwesend“ (which ones and why is not told; they look alike in the plan anyway).
+ * `deleted`: how many duties „Nur Dienste löschen“ removed (only with that mode).
  */
 export interface ApplyEntriesResultDto {
   skippedAbsent: boolean
+  deleted?: number
 }
 
 export interface SessionUser {

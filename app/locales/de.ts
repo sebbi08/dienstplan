@@ -561,6 +561,15 @@ export const de = {
     addBreak: 'Zusätzliche Pause…',
     breakEntry: (times: string) => `Pause ${times}`,
     special: 'Sonderdienst…', clear: 'Leeren', clearConfirm: 'Alle Einträge in den ausgewählten Zellen löschen?',
+    // „Nur Dienste löschen“: the duties of the selected cells, without a selection of the whole shown month.
+    clearDuties: 'Nur Dienste löschen',
+    clearDutiesHint: 'Löscht Dienste, Sonderdienste, Pausen, VZ und Büro in den ausgewählten Zellen – ohne Auswahl im ganzen angezeigten Monat. Urlaub, Krank, Fortbildung, Schließtage, Arzt und andere Abwesenheiten bleiben.',
+    clearDutiesSelection: 'In den ausgewählten Zellen',
+    clearDutiesMonth: (month: string, year: number, group: string | null) => `Im ${month} ${year}${group ? ` (Gruppe ${group})` : ''}`,
+    clearDutiesConfirm: (range: string, count: number, past: number) =>
+      `${range} ${count === 1 ? '1 Dienst' : `${count} Dienste`} löschen${past ? ` (davon ${past} vor heute)` : ''}? Urlaub, Krank, Fortbildung, Schließtage und andere Abwesenheiten bleiben.`,
+    clearDutiesNone: (range: string) => `${range} sind keine Dienste eingetragen.`,
+    clearDutiesDone: (count: number) => (count === 1 ? '1 Dienst gelöscht' : `${count} Dienste gelöscht`),
     // „Krank melden“: for a plan editor who may not see the sick days (only Krank; afterwards the day reads „abwesend“).
     reportSick: 'Krank melden',
     reportSickHint: 'Trägt „Krank“ ein. Danach steht dort „abwesend“; ändern oder löschen kann den Tag nur, wer die Krankheitstage sehen darf (Leitung oder Träger).',

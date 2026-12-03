@@ -10,7 +10,7 @@ import { lockChildren, unlockChildren } from '../../server/services/tabletUnlock
 import { setPin } from '../../server/services/terminal'
 import { PLAN_EDITOR_QUERY } from '../../shared/domain/tablet'
 import type { MonthPlanDto, SessionUser, YearCalendarDto } from '../../shared/types/api'
-import { addEmployee, addFacility, addUser, createTestDb, templateId } from '../helpers/fixtures'
+import { addEmployee, addFacility, addUser, codeId, createTestDb, templateId } from '../helpers/fixtures'
 
 /**
  * „Dienstplan bearbeiten“ at the tablet, called as Nitro would: the auto-imported helpers are stubbed, the guards are
@@ -181,6 +181,20 @@ describe('the plan editor\'s routes at the tablet', () => {
     // The right taken away: the tablet locks.
     saveBundleOverride(db, mitarbeiterin.id, 'planEdit', null)
     expect(await refusal(() => writeCell(tablet, token))).toBe('tablet_locked')
+  })
+
+  it('offers „Nur Dienste löschen“ to the editing person like „Leeren“; without plan editing it is refused', async () => {
+    const cells = [{ employeeId: mia, date: '2026-12-01' }, { employeeId: mia, date: '2026-12-02' }]
+    const clearDuties = (user: SessionUser, token?: string) => call('entries/index.post', user, { token, body: { cells, mode: 'clear_duties', entry: null } })
+    const token = unlock(lena, '111111')
+    await call('terminal/plan-edit.post', tablet, { token })
+    await writeCell(tablet, token)
+    await call('entries/index.post', tablet, {
+      token, body: { cells: [cells[1]], mode: 'replace', entry: { kind: 'code', codeId: codeId(db, 'vacation') } },
+    })
+    expect(await refusal(() => clearDuties(mitarbeiterin))).toBe('forbidden')
+    expect(await clearDuties(tablet, token)).toEqual({ ok: true, skippedAbsent: false, deleted: 1 })
+    expect(db.select().from(entries).all().map(entry => entry.date)).toEqual(['2026-12-02'])
   })
 
   it('refuses another facility\'s tablet with this unlock, and leaves the accounts as they were', async () => {
