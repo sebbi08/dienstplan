@@ -6,7 +6,7 @@ import { createClosure } from '../../server/services/closures'
 import { applyToCells } from '../../server/services/entries'
 import { releaseMonth } from '../../server/services/release'
 import type { CellRef, SessionUser } from '../../shared/types/api'
-import { addEmployee, addFacility, addHelpOut, addUser, codeId, createTestDb, errorCode, templateId } from '../helpers/fixtures'
+import { addEmployee, addFacility, addGroup, addHelpOut, addUser, codeId, createTestDb, errorCode, templateId } from '../helpers/fixtures'
 
 // „Nur Dienste löschen“ (user decision 2026-12-03): the plan's duties go, every absence and appointment stays.
 // 2026-10-05 is a Monday.
@@ -68,6 +68,17 @@ describe('„Nur Dienste löschen“', () => {
     const doctor = put(anna, monday, code('doctor', { start: 600, end: 660 }))
     expect(clearDuties(leitung, 1, [{ employeeId: anna, date: monday }]).deleted).toBe(1)
     expect(dayOf(anna, monday).map(entry => entry.id)).toEqual([doctor])
+  })
+
+  it('keeps a closure booking whatever it is', () => {
+    createClosure(db, leitung, 1, { startDate: monday, endDate: monday, label: 'Teamtag', mode: 'closure_day' })
+    const closureId = dayOf(anna, monday)[0]!.closureId!
+    // A booking that looks like a duty still stays: only the closure changes its bookings.
+    const booked = put(ben, monday, { kind: 'special', start: 540, end: 600, closureId })
+    const before = dayOf(ben, monday)
+    expect(before.map(entry => entry.id)).toContain(booked)
+    expect(clearDuties(leitung, 1, [{ employeeId: ben, date: monday }]).deleted).toBe(0)
+    expect(dayOf(ben, monday)).toEqual(before)
   })
 
   it('keeps closure bookings and whatever an appointment entered', () => {
@@ -139,6 +150,56 @@ describe('„Nur Dienste löschen“', () => {
     it('refuses a person who is neither staff nor helper', () => {
       const lea = addEmployee(db, 'Lea', { facilityId: krippe })
       expect(errorCode(() => clearDuties(leitung, 1, [{ employeeId: lea, date: monday }]))).toBe('employee_not_found')
+    })
+  })
+
+  describe('with a chosen group (the month of one group view)', () => {
+    const wednesday = '2026-10-07'
+    let maeuse: number
+    let baeren: number
+    let mia: number
+    let dora: number
+    let kim: number
+    beforeEach(() => {
+      maeuse = addGroup(db, 1, 'Mäuse')
+      baeren = addGroup(db, 1, 'Bären')
+      mia = addEmployee(db, 'Mia', { groupId: maeuse })
+      dora = addEmployee(db, 'Dora') // Springer
+      const krippe = addFacility(db, 'Krippe')
+      kim = addEmployee(db, 'Kim', { facilityId: krippe })
+      addHelpOut(db, kim, 1, 2026, 10)
+    })
+    const shift = (values: Row = {}): Row => ({ kind: 'shift', shiftTemplateId: templateId(db, 'F2'), start: 450, end: 945, ...values })
+    const clearGroup = (cells: CellRef[], groupId: number) => applyToCells(db, leitung, 1, cells, 'clear_duties', null, { dutiesOfGroup: groupId })
+
+    it('removes exactly the duties counting for the group: members\' own ones, Springer\'s and helpers\' for it', () => {
+      const keep = [
+        put(mia, tuesday, { kind: 'special', start: 540, end: 900, groupId: baeren }),
+        put(mia, wednesday, code('prep_time', { start: 960, end: 1020, groupId: baeren })),
+        put(dora, tuesday, shift({ groupId: baeren })),
+        put(kim, tuesday, shift({ helpFacilityId: 1 })),
+      ]
+      put(mia, monday, shift())
+      put(mia, wednesday, shift())
+      put(dora, monday, shift({ groupId: maeuse }))
+      put(dora, monday, { kind: 'break', start: 960, end: 975 })
+      put(kim, monday, shift({ groupId: maeuse, helpFacilityId: 1 }))
+      const cells = [mia, dora, kim].flatMap(employeeId => [monday, tuesday, wednesday].map(date => ({ employeeId, date })))
+      expect(clearGroup(cells, maeuse).deleted).toBe(5)
+      expect(db.select({ id: entries.id }).from(entries).all().map(row => row.id).sort()).toEqual(keep.sort())
+    })
+
+    it('keeps a break while work for another group is left in the cell', () => {
+      put(dora, monday, shift({ groupId: maeuse, end: 720, breakStart: null, breakEnd: null }))
+      const other = put(dora, monday, { kind: 'special', start: 750, end: 960, groupId: baeren })
+      const pause = put(dora, monday, { kind: 'break', start: 720, end: 750 })
+      expect(clearGroup([{ employeeId: dora, date: monday }], maeuse).deleted).toBe(1)
+      expect(dayOf(dora, monday).map(entry => entry.id)).toEqual([other, pause])
+    })
+
+    it('refuses a group of another facility', () => {
+      const krippeGroup = addGroup(db, addFacility(db, 'Hort'), 'Füchse')
+      expect(errorCode(() => clearGroup([{ employeeId: mia, date: monday }], krippeGroup))).toBe('group_not_found')
     })
   })
 

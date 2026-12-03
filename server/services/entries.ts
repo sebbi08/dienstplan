@@ -2,7 +2,7 @@ import { and, eq, gte, inArray } from 'drizzle-orm'
 import { canBeHomeOffice, isAwayCode, hasPlannedDuty, isFullDayTimed, isWorkEntry } from '../../shared/domain/balance'
 import { breakConflict } from '../../shared/domain/breaks'
 import { cellKey } from '../../shared/domain/cells'
-import { isClearableDuty } from '../../shared/domain/clearDuties'
+import { dutiesToClear } from '../../shared/domain/clearDuties'
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import { PRIVATE_CODE_KEYS } from '../../shared/domain/maternity'
@@ -260,9 +260,13 @@ export function applyToCells(
     closureId?: number | null
     /** Entries 'replace' leaves in their cells (a Schließtag booked beside a Pflichttermin's Fortbildung, closures.ts). */
     keep?: ReadonlySet<number>
+    /** 'clear_duties' only: the duties of this group of the facility (none = every duty, see clearDuties). */
+    dutiesOfGroup?: number | null
   } = {},
 ): ApplyEntriesResultDto {
-  if (mode === 'clear_duties') return clearDuties(db, actor, facilityId, cells, (options.now ?? new Date()).toISOString())
+  if (mode === 'clear_duties') {
+    return clearDuties(db, actor, facilityId, cells, options.dutiesOfGroup ?? null, (options.now ?? new Date()).toISOString())
+  }
   if (mode !== 'clear' && !input) throw new ServiceError(400, 'entry_required')
   const own = facilityEmployeeGroups(db, facilityId)
   const isHelperCell = (cell: CellRef) => !own.has(cell.employeeId)
@@ -398,8 +402,13 @@ export function applyToCells(
  * for whoever may not see it (privateCells): it is neither touched nor counted, so the count tells nothing. Changes are
  * logged like 'clear' (a released month shows them), a helper's emptied day gets its home closure back, a day without
  * duty loses its „Im Dienst erkrankt“ marker. Returns how many entries went.
+ * `groupId` (the month of one group view): only the duties counting for that group of the facility go (dutiesToClear;
+ * group_not_found for any other group).
  */
-function clearDuties(db: Db, actor: SessionUser, facilityId: number, cells: CellRef[], now: string): ApplyEntriesResultDto {
+function clearDuties(
+  db: Db, actor: SessionUser, facilityId: number, cells: CellRef[], groupId: number | null, now: string,
+): ApplyEntriesResultDto {
+  assertGroup(db, facilityId, groupId)
   const own = facilityEmployeeGroups(db, facilityId)
   const isHelperCell = (cell: CellRef) => !own.has(cell.employeeId)
   if (cells.some(cell => isHelperCell(cell) && !isHelperOn(db, facilityId, cell.employeeId, cell.date))) {
@@ -416,10 +425,14 @@ function clearDuties(db: Db, actor: SessionUser, facilityId: number, cells: Cell
       const helper = isHelperCell(cell)
       const owner = cellOwner(tx, cell.employeeId, cell.date)
       if (owner !== (helper ? facilityId : 'home')) continue
-      const duties = tx.select({ id: entries.id, kind: entries.kind, codeKey: absenceCodes.key, closureId: entries.closureId, calendarEventId: entries.calendarEventId })
-        .from(entries).leftJoin(absenceCodes, eq(entries.absenceCodeId, absenceCodes.id))
+      const rows = tx.select({
+        id: entries.id, kind: entries.kind, codeKey: absenceCodes.key, groupId: entries.groupId, closureId: entries.closureId,
+        calendarEventId: entries.calendarEventId,
+      }).from(entries).leftJoin(absenceCodes, eq(entries.absenceCodeId, absenceCodes.id))
         .where(and(eq(entries.employeeId, cell.employeeId), eq(entries.date, cell.date))).all()
-        .filter(row => row.closureId === null && row.calendarEventId === null && isClearableDuty({ kind: row.kind, codeKey: row.codeKey as CodeKey | null }))
+        .map(row => ({ ...row, codeKey: row.codeKey as CodeKey | null }))
+      const duties = dutiesToClear(rows, helper ? null : own.get(cell.employeeId) ?? null, groupId,
+        row => row.closureId !== null || row.calendarEventId !== null)
       if (duties.length === 0) continue
       const before = describeCellIn(tx, facilityId, cell, helper, names)
       tx.delete(entries).where(inArray(entries.id, duties.map(row => row.id))).run()

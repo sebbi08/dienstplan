@@ -6,5 +6,8 @@ import { applyToCells } from '../../services/entries'
 export default defineServiceHandler(async (event): Promise<ApplyEntriesResultDto & { ok: true }> => {
   const admin = await requirePermission(event, 'plan.edit', { tabletPlanEdit: true })
   const body = await readValidatedBody(event, applyEntriesSchema.parse)
-  return { ok: true, ...applyToCells(useDb(), admin, admin.facilityId, body.cells, body.mode, body.entry) }
+  return {
+    ok: true,
+    ...applyToCells(useDb(), admin, admin.facilityId, body.cells, body.mode, body.entry, { dutiesOfGroup: body.groupId ?? null }),
+  }
 })

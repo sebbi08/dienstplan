@@ -6,6 +6,7 @@ import type {
 import { needsTrainingDialog, saveCalendarEvent, trainingSummary } from '~/utils/eventTraining'
 import { hasPlannedDuty } from '#shared/domain/balance'
 import { cellKey } from '#shared/domain/cells'
+import { MAX_APPLY_CELLS } from '#shared/domain/clearDuties'
 import { todayIso } from '#shared/domain/dates'
 import { fullShiftOptions } from '#shared/domain/suggest'
 import { PLAN_EDITOR_QUERY } from '#shared/domain/tablet'
@@ -323,23 +324,29 @@ async function onClear() {
 }
 
 /**
- * „Nur Dienste löschen“: the duties of the selected cells, without a selection of the whole shown month (with a chosen
- * group only its members, see monthCells). Asks first with the range, the number of duties and how many lie before
- * today; the server removes only duties and leaves days planned elsewhere and private days alone.
+ * „Nur Dienste löschen“: every duty of the selected cells; without a selection the whole shown month – with a chosen
+ * group only the duties counting for it (also the Springer's and helpers', not the members' for another group; the
+ * server decides by `groupId`). Asks first with the range, the number of duties and how many lie before today; the
+ * server removes only duties and leaves days planned elsewhere and private days alone.
  */
 async function onClearDuties() {
   const current = gridPlan.value
   if (!current) return
   const selected = selection.cells.value.length > 0
-  const groupName = current.groups.find(group => group.id === activeGroup.value)?.name ?? null
+  const groupId = selected ? null : activeGroup.value
+  const groupName = current.groups.find(group => group.id === groupId)?.name ?? null
   const range = selected ? de.plan.clearDutiesSelection : de.plan.clearDutiesMonth(de.months[month.value - 1]!, year.value, groupName)
-  const found = dutiesInCells(current, selected ? selection.cells.value : monthCells(current, activeGroup.value), todayIso())
+  const found = dutiesInCells(current, selected ? selection.cells.value : monthCells(current, groupId), todayIso(), groupId)
   if (found.count === 0) {
     toast.add({ title: de.plan.clearDutiesNone(range), color: 'warning' })
     return
   }
+  if (found.cells.length > MAX_APPLY_CELLS) {
+    toast.add({ title: de.plan.clearDutiesTooMany(MAX_APPLY_CELLS), color: 'warning' })
+    return
+  }
   if (!await confirm(de.plan.clearDutiesConfirm(range, found.count, found.past), { confirmLabel: de.plan.clearDuties })) return
-  const body = { cells: found.cells, mode: 'clear_duties' satisfies ApplyMode, entry: null }
+  const body = { cells: found.cells, mode: 'clear_duties' satisfies ApplyMode, entry: null, groupId }
   await run(async () => {
     const result = await $fetch<ApplyEntriesResultDto>('/api/entries', { method: 'POST', body })
     toast.add({ title: de.plan.clearDutiesDone(result.deleted ?? 0), color: 'success' })

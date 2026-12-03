@@ -193,6 +193,9 @@ describe('the plan editor\'s routes at the tablet', () => {
       token, body: { cells: [cells[1]], mode: 'replace', entry: { kind: 'code', codeId: codeId(db, 'vacation') } },
     })
     expect(await refusal(() => clearDuties(mitarbeiterin))).toBe('forbidden')
+    // The group of a group view reaches the service, which checks it.
+    await expect(call('entries/index.post', tablet, { token, body: { cells, mode: 'clear_duties', entry: null, groupId: 999 } }))
+      .rejects.toMatchObject({ code: 'group_not_found' })
     expect(await clearDuties(tablet, token)).toEqual({ ok: true, skippedAbsent: false, deleted: 1 })
     expect(db.select().from(entries).all().map(entry => entry.date)).toEqual(['2026-12-02'])
   })

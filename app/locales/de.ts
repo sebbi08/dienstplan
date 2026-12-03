@@ -570,6 +570,7 @@ export const de = {
       `${range} ${count === 1 ? '1 Dienst' : `${count} Dienste`} löschen${past ? ` (davon ${past} vor heute)` : ''}? Urlaub, Krank, Fortbildung, Schließtage und andere Abwesenheiten bleiben.`,
     clearDutiesNone: (range: string) => `${range} sind keine Dienste eingetragen.`,
     clearDutiesDone: (count: number) => (count === 1 ? '1 Dienst gelöscht' : `${count} Dienste gelöscht`),
+    clearDutiesTooMany: (max: number) => `Zu viele Zellen auf einmal (mehr als ${max}) – bitte eine Gruppe wählen oder einen Bereich markieren.`,
     // „Krank melden“: for a plan editor who may not see the sick days (only Krank; afterwards the day reads „abwesend“).
     reportSick: 'Krank melden',
     reportSickHint: 'Trägt „Krank“ ein. Danach steht dort „abwesend“; ändern oder löschen kann den Tag nur, wer die Krankheitstage sehen darf (Leitung oder Träger).',

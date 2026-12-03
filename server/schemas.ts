@@ -6,6 +6,7 @@ import {
 } from '../shared/domain/childConsents'
 import { parseChildPrintSections } from '../shared/domain/childPrint'
 import { CHILD_SORTS } from '../shared/domain/childSort'
+import { MAX_APPLY_CELLS } from '../shared/domain/clearDuties'
 import { CLOSURE_ONLY_CONTRACTS } from '../shared/domain/closureOnlyLeave'
 import { CONTACT_LIMITS } from '../shared/domain/contacts'
 import { isValidIsoDate } from '../shared/domain/dates'
@@ -101,8 +102,10 @@ export const entryInputSchema = z.object({
 })
 export const applyEntriesSchema = z.object({
   // Up to 2000 cells: „Nur Dienste löschen“ for a whole month sends every cell with a duty.
-  cells: z.array(z.object({ employeeId: z.number().int(), date: isoDate })).min(1).max(2000),
+  cells: z.array(z.object({ employeeId: z.number().int(), date: isoDate })).min(1).max(MAX_APPLY_CELLS),
   mode: z.enum(['replace', 'add', 'clear', 'clear_duties']),
+  /** 'clear_duties' for the month of one group view: only the duties counting for this group. */
+  groupId: z.number().int().positive().nullable().optional(),
   entry: entryInputSchema.nullable(),
 })
 export const dayNoteSchema = z.object({ field: z.enum(['info1', 'info2']), value: z.string().max(200) })

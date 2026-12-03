@@ -4775,11 +4775,16 @@ nach „Dienstplan bearbeiten“):
   Planung), was ein Pflichttermin eingetragen hat, die Buchungen der Schließzeiten und Tage, die eine andere Einrichtung
   plant (Aushilfe dort). Tage, die als „abwesend“ erscheinen (wer die Krankheitstage nicht sehen darf), bleiben ganz
   unberührt und werden nicht mitgezählt.
-- **Mit Auswahl** gilt der Knopf für die ausgewählten Zellen, **ohne Auswahl** für den ganzen angezeigten Monat – mit
-  gewählter Gruppe nur für deren Mitglieder (nicht für Springer und Aushilfen daneben), sonst für alle Spalten
-  einschließlich der hier geplanten Tage von Aushilfen. Vorher fragt die App mit Zeitraum und Zahl, z. B. „Im Dezember
+- **Mit Auswahl** gilt der Knopf für alle Dienste der ausgewählten Zellen, **ohne Auswahl** für den ganzen angezeigten
+  Monat (alle Spalten einschließlich der hier geplanten Tage von Aushilfen). Ist oben eine **Gruppe gewählt**, gehen
+  genau die Dienste, die für diese Gruppe zählen – so wie die Spalte „anwesend“ der Gruppe sie zählt: die Dienste ihrer
+  Mitglieder und die Dienste von Springern und Aushilfen, die für die Gruppe eingetragen sind. Ein Dienst eines
+  Mitglieds, der für eine andere Gruppe zählt, bleibt. Eine Pause geht mit dem letzten Dienst der Zelle; bleibt dort ein
+  Dienst für eine andere Gruppe, bleibt auch die Pause. Vorher fragt die App mit Zeitraum und Zahl, z. B. „Im Dezember
   2026 (Gruppe Mäuse) 84 Dienste löschen (davon 12 vor heute)? Urlaub, Krank, Fortbildung, Schließtage und andere
-  Abwesenheiten bleiben.“ Vergangene Tage werden wie bei „Leeren“ mit gelöscht.
+  Abwesenheiten bleiben.“ Vergangene Tage werden wie bei „Leeren“ mit gelöscht. Bei mehr als 2000 Zellen auf einmal
+  (sehr große Einrichtung) sagt die App „Zu viele Zellen auf einmal …“; dann eine Gruppe wählen oder einen Bereich
+  markieren.
 - In einem **freigegebenen Monat** sind die Änderungen wie bei „Leeren“ markiert und protokolliert; danach muss neu
   freigegeben werden.
 
