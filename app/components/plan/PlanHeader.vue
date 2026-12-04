@@ -29,8 +29,9 @@ const emit = defineEmits<{ navigate: [year: number, month: number]; release: [];
   <!-- relative: the folded toolbar shows its buttons for a selection as an overlay right below this row. -->
   <div class="relative flex flex-wrap items-center" :class="compact ? 'gap-x-2 gap-y-1.5' : 'gap-3'">
     <MonthNav :year="plan.year" :month="plan.month" :compact="compact" @change="(year: number, month: number) => emit('navigate', year, month)" />
+    <!-- „Freigegeben am … von …“ is not shown on phones (the plan editor's short badge stays). -->
     <UBadge
-      v-if="plan.release.releasedAt" color="success" variant="soft"
+      v-if="plan.release.releasedAt" color="success" variant="soft" :class="compact ? '' : 'max-md:hidden'"
       :label="compact ? de.plan.released : releasedText" :title="compact ? releasedText : undefined"
     />
     <UBadge v-else color="neutral" variant="soft" :label="de.plan.draft" />
@@ -52,9 +53,10 @@ const emit = defineEmits<{ navigate: [year: number, month: number]; release: [];
         </UButton>
         <UButton :size="buttonSize" icon="i-lucide-check" :label="plan.release.releasedAt ? de.plan.rerelease : de.plan.release" @click="emit('release')" />
       </template>
+      <!-- Not on phones: nobody prints from there. -->
       <UButton
         v-if="printable" :size="buttonSize" color="neutral" variant="outline" icon="i-lucide-printer" :to="printLink" target="_blank"
-        :aria-label="de.plan.print" :title="compact ? de.plan.print : undefined"
+        :aria-label="de.plan.print" :title="compact ? de.plan.print : undefined" class="max-md:hidden"
       >
         <span :class="compact ? 'hidden 2xl:inline' : ''">{{ de.plan.print }}</span>
       </UButton>

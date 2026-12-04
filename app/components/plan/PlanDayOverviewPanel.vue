@@ -4,6 +4,7 @@ import { formatTime } from '#shared/domain/time'
 import type { CalendarEventDto, MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { slotClasses } from '~/utils/colors'
+import { overviewTick, usedLegend } from '~/utils/dayOverviewView'
 import { formatDate } from '~/utils/format'
 import { shownEmployees } from '~/utils/groups'
 import { isMarker } from '~/utils/helpOuts'
@@ -27,7 +28,6 @@ const emit = defineEmits<{
   close: []; addEvent: [date: string]; eventClick: [event: CalendarEventDto]; saveDay: [date: string]; applyDay: [date: string]
 }>()
 
-const LEGEND: SlotState[] = ['work', 'support', 'break', 'absent', 'prep_time', 'office', 'doctor', 'office_day', 'home_office', 'holiday', 'other']
 const names = computed(() => new Map(props.plan.employees.map(employee => [employee.id, employee.name])))
 const day = computed(() => props.plan.days.find(candidate => candidate.date === props.date))
 // Helpers count with their duties here; a help-out elsewhere counts in the other facility, not here. Someone in a long
@@ -51,14 +51,40 @@ const overview = computed(() => buildDayOverview(
   })),
   Boolean(day.value?.holidayKey),
 ))
+/** The legend names only the colours of this day. */
+const legend = computed((): SlotState[] => usedLegend(overview.value))
 /** A full Elternzeit on the day: „Elternzeit“ or „abwesend“ beside the name, as in the plan (no stored entry). */
 const parentalLeave = computed(() => parentalLeaveCells(props.plan))
-// In the side panel (about 500 px wide on a laptop) narrower names and slots, so a whole day fits without scrolling sideways.
+// In the side panel (about 500 px wide on a laptop) narrower names and slots, so a whole day fits without scrolling sideways;
+// on a phone narrower still (the hours as „7“, „8“ …), so 7:00–18:00 fits a phone's width.
+const narrow = useNarrow()
 const gridStyle = computed(() => ({
-  gridTemplateColumns: props.embedded
-    ? `6rem repeat(${overview.value.slotStarts.length}, minmax(0.5rem, 1fr))`
-    : `9rem repeat(${overview.value.slotStarts.length}, minmax(0.9rem, 1fr))`,
+  gridTemplateColumns: narrow.value
+    ? `4.5rem repeat(${overview.value.slotStarts.length}, minmax(4px, 1fr))`
+    : props.embedded
+      ? `6rem repeat(${overview.value.slotStarts.length}, minmax(0.5rem, 1fr))`
+      : `9rem repeat(${overview.value.slotStarts.length}, minmax(0.9rem, 1fr))`,
 }))
+/**
+ * A day longer than the room scrolls sideways: a line above the grid and a shadow at the cut edge say so, until the end is
+ * reached.
+ */
+const scroller = ref<HTMLElement | null>(null)
+const cutOff = ref(false)
+function measure() {
+  const element = scroller.value
+  cutOff.value = !!element && element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+}
+let observer: ResizeObserver | null = null
+onMounted(() => {
+  measure()
+  if (typeof ResizeObserver !== 'undefined' && scroller.value) {
+    observer = new ResizeObserver(measure)
+    observer.observe(scroller.value)
+  }
+})
+onBeforeUnmount(() => observer?.disconnect())
+watch(() => [props.date, overview.value.slotStarts.length, narrow.value], () => nextTick(measure))
 </script>
 
 <template>
@@ -102,11 +128,17 @@ const gridStyle = computed(() => ({
         <dd class="ml-1 inline">{{ day.info2 }}</dd>
       </dl>
     </template>
-    <div class="overflow-x-auto">
+    <p v-if="cutOff" class="mb-1 flex items-center justify-end gap-1 text-xs text-gray-500">
+      {{ de.overview.scrollHint }} <UIcon name="i-lucide-arrow-right" class="size-3.5" aria-hidden="true" />
+    </p>
+    <div
+      ref="scroller" class="overflow-x-auto" :class="cutOff ? 'shadow-[inset_-12px_0_10px_-10px_rgb(0_0_0_/_0.25)]' : ''"
+      @scroll.passive="measure"
+    >
       <div class="grid gap-px text-xs" :style="gridStyle">
         <div />
         <div v-for="start in overview.slotStarts" :key="start" class="whitespace-nowrap text-[10px] text-gray-500">
-          {{ start % 60 === 0 ? formatTime(start) : '' }}
+          {{ overviewTick(start, narrow === true) }}
         </div>
         <template v-for="row in overview.rows" :key="row.employeeId">
           <div class="truncate pr-2">
@@ -139,7 +171,7 @@ const gridStyle = computed(() => ({
       {{ de.longAbsence.overviewKept(split.kept.map(employee => employee.name).join(', ')) }}
     </p>
     <div class="mt-3 flex flex-wrap gap-3 text-xs text-gray-600">
-      <span v-for="state in LEGEND" :key="state" class="flex items-center gap-1">
+      <span v-for="state in legend" :key="state" class="flex items-center gap-1">
         <span class="inline-block h-3 w-3 rounded-sm" :class="slotClasses[state]" />
         {{ de.overview.legend[state] }}
       </span>

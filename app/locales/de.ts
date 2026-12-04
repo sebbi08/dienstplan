@@ -135,6 +135,25 @@ export const de = {
     infoSaveFailed: 'Nicht gespeichert. Noch einmal: ins Feld klicken und Enter drücken. Esc im Feld verwirft die Änderung.',
     overviewHint: 'Ein Klick auf ein anderes Datum im Plan zeigt diesen Tag.',
   },
+  // The team plan on phones as a list of one day (PlanDayList) and the toggle between list and table.
+  planDayList: {
+    view: 'Ansicht auf dem Handy', list: 'Tagesliste', table: 'Tabelle',
+    viewHint: 'Auf diesem Gerät gemerkt.',
+    prevDay: 'Vortag', nextDay: 'Nächster Tag', today: 'Heute',
+    swipeHint: 'Nach links oder rechts wischen: anderer Tag',
+    present: (count: number) => `${count} anwesend`,
+    free: 'frei', you: 'du', nobody: 'In dieser Gruppe ist niemand.',
+    overview: 'Tagesübersicht',
+  },
+  // „Mein Kalender“ on phones: the Terminliste first, the team's leave of the month, the year grid on demand.
+  calendarPhone: {
+    oclock: 'Uhr',
+    upcoming: 'Termine ab heute', noUpcoming: 'Keine Termine mehr eingetragen.',
+    more: (count: number) => (count === 1 ? '1 weiterer Termin' : `${count} weitere Termine`),
+    teamLeave: 'Urlaub im Team diesen Monat', noTeamLeave: 'Diesen Monat ist kein Urlaub eingetragen.',
+    earlier: (from: string, to: string) => (from === to ? `Früheren Monat zeigen (${from})` : `Frühere Monate zeigen (${from}–${to})`),
+    yearView: 'Jahresübersicht', listView: 'Terminliste', legend: 'Was bedeuten die Farben?',
+  },
   leavePlanning: {
     title: 'Urlaubsplanung', countRow: 'im Urlaub',
     overLimit: (count: number, limit: number) => `${count} Personen im Urlaub – erlaubt sind ${limit}`,
@@ -742,6 +761,8 @@ export const de = {
   overview: {
     title: (date: string) => `Tagesübersicht ${date}`,
     present: 'Anwesend',
+    scrollHint: 'Seitlich wischen oder scrollen für den ganzen Tag',
+    prevDay: 'Vortag', nextDay: 'Nächster Tag',
     legend: {
       off: 'frei', work: 'Dienst', support: 'Haushaltskraft', break: 'Pause',
       absent: 'Urlaub / Krank / Fortbildung / Schule', prep_time: 'VZ', office: 'Büro', doctor: 'Arzt (nicht im Haus)',

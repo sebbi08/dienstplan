@@ -4100,6 +4100,43 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   graue Zeile; in „Mein Dienstplan“ ist ein freies Wochenende eine Zeile „Sa/So 05.–06.12. frei“. In der Zeiterfassung
   kann man dort mit „+“ trotzdem eine Zeit eintragen und über den Pfeil eine Abwesenheit setzen.
 
+### Team-Dienstplan auf dem Handy
+
+- Auf dem Handy (schmaler als 768 Punkte) zeigt der **Dienstplan** statt der breiten Tabelle eine **Tagesliste**: oben
+  „‹ Fr 04.12. ›“, daneben **Heute**. Mit den Pfeilen oder durch **Wischen nach links/rechts** kommt der nächste bzw.
+  vorige Tag; am Monatsende geht es in den nächsten Monat (am Monatsanfang in den vorigen).
+- Darunter Feiertag/Schließtag, Öffnungszeit, Info 1, die Termine und Ereignisse und Info 2 des Tages, dann die Personen
+  **nach Gruppen** – die **eigene Gruppe zuerst**, mit „n anwesend“. Jede Zeile zeigt den Namen und den Dienst so, wie die
+  Tabelle ihn derselben Person zeigt („Anna 8:45–17:00“ mit Pause, Gruppe, Notiz; Krankheit u. Ä. nur als „abwesend“,
+  wenn man sie nicht sehen darf). Früheste Dienste stehen oben, Personen ohne Eintrag grau mit „frei“ unten.
+- Ein Tipp auf das Datum öffnet die **Tagesübersicht**. Die Gruppenauswahl gilt auch für die Liste.
+- Umschalter **Tagesliste / Tabelle** (nur auf dem Handy, je Gerät gemerkt): Mitarbeitende sehen zuerst die Liste,
+  wer den Plan bearbeitet zuerst die Tabelle.
+- Auf dem Handy entfallen **Drucken**, „Freigegeben am … von …“ und der Knopf „Info-Spalten ausblenden“ (den behält nur,
+  wer den Plan in der Tabelle bearbeitet; für alle anderen stehen die Info-Spalten dann immer da).
+- In der Tabelle schimmert beim seitlichen Wischen nichts mehr durch die Datumsspalte, und die letzte Spalte
+  („anwesend“) ist ganz zu sehen.
+
+### Tagesübersicht
+
+- Der Zeitstrahl zeigt den **ganzen Tag** (vom frühesten Dienstbeginn bis zum spätesten Ende, mindestens 7–17 Uhr); auf
+  dem Handy stehen die Stunden kurz als „7 8 9 …“, damit er auf den Bildschirm passt. Ist er doch breiter, steht darüber
+  „Seitlich wischen oder scrollen für den ganzen Tag“ und am Rand ein Schatten.
+- Die Farberklärung nennt nur die Farben, die an diesem Tag vorkommen.
+- Auf dem Handy ersetzen **‹ ›** oben den Satz „Ein Klick auf ein anderes Datum …“ (sie blättern innerhalb des Monats).
+
+### Kalender auf dem Handy
+
+- Der **Kalender** der Mitarbeitenden zeigt auf dem Handy zuerst die **Termine ab heute** („Do 10.12. 19–21 Uhr Elternabend“,
+  auch schon die des nächsten Jahres; antippen zeigt den Termin), darunter **Urlaub im Team diesen Monat** als kurze Liste
+  („Anna Beispiel: 28.–30.12. Überstundenfrei“, über Wochenenden und freie Tage zusammengefasst). Es steht nur darin,
+  was das Jahresraster derselben Person zeigt – fremde Krankheitstage also nie.
+- Das Jahresraster kommt erst über den Knopf **Jahresübersicht**; es beginnt beim aktuellen Monat (**Frühere Monate
+  zeigen** holt die anderen dazu), die Erklärung und die Farben sind eingeklappt („Was bedeuten die Farben? ›“).
+  **Terminliste** führt zurück. Am Computer bleibt der Kalender wie bisher.
+- Im Raster steht bei einem Termin der Titel vor der Uhrzeit („10. Elternabend 19:00–21:00“), damit auch ein
+  abgeschnittener Termin lesbar bleibt (auch im Ausdruck).
+
 ## 25. Was noch fehlt
 
 - Ganz oben auf **Einstellungen** zeigt die Karte **Was noch fehlt** (nur Leitung und Träger), was in der gewählten

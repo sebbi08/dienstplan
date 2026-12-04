@@ -300,6 +300,13 @@ function endsWeek(row: { day: DayRowDto; week: unknown }, index: number): boolea
   return props.plan.admin?.weeks.length ? row.week !== null : row.day.weekday === 6
 }
 
+/**
+ * The sticky date column covers what scrolls under it: in a table with collapsed borders a cell's background leaves out
+ * the borders, so red break times and orange change frames showed through its edges while scrolling sideways. A layer
+ * behind the cell's content, a little larger than the cell, with its background and border closes the gaps (on screen).
+ */
+const STICKY_COVER = 'before:pointer-events-none before:absolute before:-inset-y-px before:-right-px before:-left-1 before:-z-10 before:border before:border-gray-200 before:bg-inherit print:before:hidden'
+
 function rowClass(day: DayRowDto): string {
   if (day.holidayKey || day.closureLabel) return 'bg-blue-50'
   return day.isWeekend ? 'bg-gray-100 text-gray-500' : 'bg-white'
@@ -412,7 +419,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
 <template>
   <!-- Own scroll area so the name row (top) and the date column (left) stay visible while scrolling. -->
   <div
-    ref="scroller" class="max-h-(--grid-max-h) overflow-auto rounded-lg ring-1 ring-gray-200 print:max-h-none print:overflow-visible print:ring-0 print:[zoom:var(--print-zoom)]"
+    ref="scroller" class="max-h-(--grid-max-h) overflow-auto rounded-lg ring-1 ring-gray-200 max-md:pr-2 print:max-h-none print:pr-0 print:overflow-visible print:ring-0 print:[zoom:var(--print-zoom)]"
     :style="{ '--grid-max-h': gridMaxHeight ?? 'calc(100dvh - 10rem)', ...printStyle }"
   >
     <table class="w-full border-collapse text-sm print:w-(--print-width) print:table-fixed">
@@ -429,7 +436,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
       <thead class="sticky top-0 z-20 bg-gray-100 text-xs text-gray-600 shadow-[0_1px_0_var(--color-gray-300)] print:static print:table-header-group print:shadow-none">
         <!-- With groups: the block names above the names; date and info columns span both rows. -->
         <tr v-if="showBlocks">
-          <th rowspan="2" class="sticky left-0 z-30 w-28 border border-gray-200 bg-gray-100 px-2 py-1 text-left">{{ de.plan.date }}</th>
+          <th rowspan="2" :class="STICKY_COVER" class="sticky left-0 z-30 w-28 border border-gray-200 bg-gray-100 px-2 py-1 text-left">{{ de.plan.date }}</th>
           <th
             v-for="block in blockHeaders" :key="block.key" :colspan="block.span"
             class="border border-gray-300 bg-gray-200 px-2 py-1 text-center text-sm font-semibold text-gray-800"
@@ -442,10 +449,10 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
           </template>
         </tr>
         <tr>
-          <th v-if="!showBlocks" class="sticky left-0 z-30 w-28 border border-gray-200 bg-gray-100 px-2 py-1 text-left">{{ de.plan.date }}</th>
+          <th v-if="!showBlocks" :class="STICKY_COVER" class="sticky left-0 z-30 w-28 border border-gray-200 bg-gray-100 px-2 py-1 text-left">{{ de.plan.date }}</th>
           <template v-for="column in columns" :key="column.kind === 'employee' ? column.employee.id : `attendance-${column.groupId}`">
             <th
-              v-if="column.kind === 'attendance'" class="w-14 border border-gray-200 bg-gray-100 px-1 py-1 font-normal italic"
+              v-if="column.kind === 'attendance'" class="w-14 border border-gray-200 bg-gray-100 px-1 py-1 font-normal whitespace-nowrap italic"
               :title="de.groups.presentHint"
             >
               {{ de.groups.present }}
@@ -494,7 +501,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
           <tr :class="[rowClass(row.day), 'break-inside-avoid']" :data-date="row.day.date">
             <td
               class="sticky left-0 z-10 border border-gray-200 px-2 py-1 align-top print:overflow-hidden print:whitespace-nowrap"
-              :class="[rowClass(row.day), selectedDate === row.day.date ? 'ring-2 ring-inset ring-sky-500' : '']"
+              :class="[rowClass(row.day), STICKY_COVER, selectedDate === row.day.date ? 'outline-2 -outline-offset-2 outline-sky-500' : '']"
             >
               <span class="inline-flex items-center gap-1 whitespace-nowrap">
                 <button type="button" data-day-button class="text-left font-medium hover:underline" @click="emit('dateClick', row.day.date, $event.currentTarget as HTMLElement | null)">
@@ -725,7 +732,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
             </td>
           </tr>
           <tr v-if="row.week" class="break-inside-avoid bg-gray-50 text-xs">
-            <td class="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1 font-medium print:overflow-hidden print:text-ellipsis print:whitespace-nowrap">
+            <td :class="STICKY_COVER" class="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1 font-medium print:overflow-hidden print:text-ellipsis print:whitespace-nowrap">
               {{ de.plan.week(row.week.number) }}
               <!-- Info columns hidden: no cell is left after the totals, so the week's links become icons beside its number
                    and the texts their tooltip. -->
@@ -795,7 +802,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
           <td :colspan="columnCount" class="h-4 border-x-0 bg-white print:h-1" />
         </tr>
         <tr v-for="(row, index) in totals" :key="row.label" class="break-inside-avoid break-before-avoid" :class="index === totals.length - 1 ? 'font-semibold' : ''">
-          <td class="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1 print:break-words">{{ row.label }}</td>
+          <td :class="STICKY_COVER" class="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1 print:break-words">{{ row.label }}</td>
           <td
             v-for="(minutes, column) in row.values" :key="column"
             class="border border-gray-200 px-2 py-1 text-center" :class="minutes === null ? '' : balanceClass(minutes)"

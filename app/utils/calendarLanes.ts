@@ -47,13 +47,14 @@ export function eventListTimeText(event: CalendarEventDto): string {
 }
 
 /**
- * An appointment as written in the calendar's appointments row: „7. 15:00–16:00 Elternabend“; over several days with
- * its days, without times: „10.–12.3. Fortbildungstage“ (the times stand in the list and the tooltip).
+ * An appointment as written in the calendar's appointments row: „7. Elternabend 15:00–16:00“ – the title before the
+ * time, so a label cut by the next one (or by the edge of a phone's screen) still says what it is, not „7. 15“; over
+ * several days with its days, without times: „10.–12.3. Fortbildungstage“ (the times stand in the list and the tooltip).
  */
 export function calendarEventText(event: CalendarEventDto): string {
   if (eventDayCount(event) > 1) return `${eventRangeText(event)} ${event.title}`
   const time = eventTimeText(event)
-  return `${Number(event.date.slice(8))}.${time ? ` ${time}` : ''} ${event.title}`
+  return `${Number(event.date.slice(8))}. ${event.title}${time ? ` ${time}` : ''}`
 }
 
 /** The full text of an appointment (tooltips): its days, its time and its title. */

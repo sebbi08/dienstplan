@@ -14,10 +14,10 @@ function calendar(employees: YearCalendarDto['employees'], groups: YearCalendarD
 const person = (id: number, groupId: number | null) => ({ id, name: `P${id}`, groupId, color: null })
 
 describe('calendarEventText', () => {
-  it('writes the day, the time if any and the title', () => {
+  it('writes the day, the title and the time if any (the title first, so a cut label still names it)', () => {
     expect(calendarEventText(event(1, '2026-01-07', 'Elternabend'))).toBe('7. Elternabend')
-    expect(calendarEventText(event(1, '2026-01-16', 'Infogespräch', 900, 960))).toBe('16. 15:00–16:00 Infogespräch')
-    expect(calendarEventText(event(1, '2026-01-16', 'Team', 540))).toBe('16. 9:00 Team')
+    expect(calendarEventText(event(1, '2026-01-16', 'Infogespräch', 900, 960))).toBe('16. Infogespräch 15:00–16:00')
+    expect(calendarEventText(event(1, '2026-01-16', 'Team', 540))).toBe('16. Team 9:00')
   })
 })
 

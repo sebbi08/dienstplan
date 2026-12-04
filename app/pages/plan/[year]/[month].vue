@@ -23,6 +23,8 @@ import { isPlanEditorView } from '~/utils/routeAccess'
 import { readGroupFilter, shownGroup, writeGroupFilter } from '~/utils/groups'
 import { busyCellKeys, type CellScope, cellScope, isMarker } from '~/utils/helpOuts'
 import { planWithoutHidden } from '~/utils/longAbsence'
+import { monthDayStep } from '~/utils/dayOverviewView'
+import { type PlanView, planViewMode, readPlanView, writePlanView } from '~/utils/planDayList'
 
 const route = useRoute()
 const year = computed(() => Number(route.params.year))
@@ -176,6 +178,45 @@ function toggleInfo() {
 }
 
 /**
+ * Phones: the plan as a list of one day (PlanDayList) instead of the wide table – for whoever only reads the plan; a plan
+ * editor keeps the table. „Tagesliste / Tabelle“ switches, remembered per device. Before mounting both are rendered and
+ * CSS picks by the width (`narrow` is null), afterwards only the one shown.
+ */
+const narrow = useNarrow()
+const { user } = useUserSession()
+const storedView = ref<PlanView | null>(null)
+onMounted(() => {
+  storedView.value = readPlanView()
+})
+const listMode = computed(() => planViewMode(storedView.value, isAdmin.value) === 'list')
+function setView(view: PlanView) {
+  storedView.value = view
+  writePlanView(view)
+}
+/** The day the list shows: kept across months (a swipe past the month's end opens the next month at its first day). */
+const listDate = useState<string | null>('plan-day-list-date', () => null)
+const dayListDate = computed({
+  get: () => {
+    const days = plan.value?.days.map(day => day.date) ?? []
+    if (listDate.value && days.includes(listDate.value)) return listDate.value
+    return days.includes(todayIso()) ? todayIso() : days[0] ?? todayIso()
+  },
+  set: (date: string) => {
+    listDate.value = date
+  },
+})
+/**
+ * „Info-Spalten ausblenden“ on a phone: only a plan editor in the table has the button there; for everybody else the
+ * columns show (nothing stays hidden without a way back).
+ */
+const infoButtonOnPhone = computed(() => isAdmin.value && !listMode.value)
+const shownInfoHidden = computed(() => infoHidden.value && (narrow.value !== true || infoButtonOnPhone.value))
+function onListNavigate(nextYear: number, nextMonth: number, date: string) {
+  listDate.value = date
+  void navigate(nextYear, nextMonth)
+}
+
+/**
  * The day overview beside the plan (non-modal): the plan stays usable (a click on it does not close the overview, another
  * date shows that day); Escape and the X close it, except that Escape in a field of the plan belongs to the field. The date
  * (or Info marker) that opened it gets the focus back.
@@ -206,6 +247,15 @@ const overviewContent = {
 function closeOverview() {
   overviewClosedDate = selectedDate.value
   selectedDate.value = null
+}
+/** Phones (the plan is covered by the overview): ‹ › to the day before or after, within the month; the day list follows. */
+const overviewStep = (delta: 1 | -1) => (selectedDate.value ? monthDayStep(dates.value, selectedDate.value, delta) : null)
+function stepOverview(delta: 1 | -1) {
+  const next = overviewStep(delta)
+  if (!next) return
+  selectedDate.value = next
+  listDate.value = next
+  overviewTrigger = null
 }
 const groupItems = computed(() => [
   { label: de.groups.filterAll, value: 0 },
@@ -519,7 +569,7 @@ function navigate(nextYear: number, nextMonth: number) {
         :compact="isAdmin" @navigate="navigate" @release="release" @discard="discardOpen = true"
       >
         <PlanToolbar
-          v-if="isAdmin" inline clear-duties
+          v-if="isAdmin && !(narrow && listMode)" inline clear-duties
           :templates="plan.templates" :codes="plan.codes"
           :selected-count="selection.cells.value.length" :selection="selection.selected.value" :scope="scope"
           :several-facilities="plan.facilityName !== null" :report-sick="plan.reportSickCodeId !== null"
@@ -530,11 +580,22 @@ function navigate(nextYear: number, nextMonth: number) {
           v-if="plan.groups.length" v-model="groupSelect" :items="groupItems" size="sm" class="w-36 print:hidden" :aria-label="de.groups.filter"
           :title="de.groups.filter"
         />
+        <!-- Phones only: „Tagesliste / Tabelle“ (remembered per device). -->
+        <div class="flex rounded-md ring-1 ring-gray-300 md:hidden print:hidden" role="group" :aria-label="de.planDayList.view" :title="de.planDayList.viewHint">
+          <UButton
+            size="sm" icon="i-lucide-list" :color="listMode ? 'primary' : 'neutral'" :variant="listMode ? 'soft' : 'ghost'"
+            :aria-pressed="listMode" :label="de.planDayList.list" @click="setView('list')"
+          />
+          <UButton
+            size="sm" icon="i-lucide-table" :color="listMode ? 'neutral' : 'primary'" :variant="listMode ? 'ghost' : 'soft'"
+            :aria-pressed="!listMode" :label="de.planDayList.table" @click="setView('table')"
+          />
+        </div>
         <template #actions>
           <!-- The label only on wide screens; narrower ones show the icon (name and tooltip stay). -->
           <UButton
             size="sm" color="neutral" variant="ghost" :icon="infoHidden ? 'i-lucide-panel-right-open' : 'i-lucide-panel-right-close'"
-            :aria-label="de.planCompact.hideInfo" :aria-pressed="infoHidden" class="print:hidden"
+            :aria-label="de.planCompact.hideInfo" :aria-pressed="infoHidden" class="print:hidden" :class="infoButtonOnPhone ? '' : 'max-md:hidden'"
             :title="`${infoHidden ? de.planCompact.showInfo : de.planCompact.hideInfo} – ${de.planCompact.infoToggleHint}`" @click="toggleInfo"
           >
             <span class="hidden 2xl:inline">{{ infoHidden ? de.planCompact.showInfo : de.planCompact.hideInfo }}</span>
@@ -546,8 +607,14 @@ function navigate(nextYear: number, nextMonth: number) {
       <PlanNoticesLine v-if="isAdmin" :key="`${year}-${month}-${releaseStatusKey}`" :plan="plan" :setup="!onTablet" />
       <PlanDiscardModal v-if="isAdmin" v-model:open="discardOpen" :plan="plan" @submit="onDiscard" />
       <PlanHelperModal v-if="isAdmin && plan.facilityName !== null" v-model:open="helperOpen" :year="year" :month="month" @done="refresh" />
+      <PlanDayList
+        v-if="listMode && narrow !== false" v-model:date="dayListDate" class="md:hidden print:hidden" :plan="gridPlan ?? plan"
+        :group-id="activeGroup" :own-employee-id="user?.employeeId ?? null"
+        @navigate="onListNavigate" @overview="openOverview"
+      />
       <PlanGrid
-        :plan="gridPlan ?? plan" :group-filter="activeGroup" :plain-actuals="onTablet" :info-hidden="infoHidden"
+        v-if="!(listMode && narrow)" :class="listMode ? 'max-md:hidden print:block' : ''"
+        :plan="gridPlan ?? plan" :group-filter="activeGroup" :plain-actuals="onTablet" :info-hidden="shownInfoHidden"
         :selected="selection.selected.value" :editable="isAdmin" :selected-date="selectedDate" :events-editable="canEditEvents"
         :save-note="onNoteSave"
         @event-click="openEvent" @cell-click="onCellClick" @date-click="openOverview" @remove-entry="onRemoveEntry"
@@ -560,14 +627,27 @@ function navigate(nextYear: number, nextMonth: number) {
            about 40 % of a laptop screen wide (its time grid scrolls sideways when it needs more). -->
       <USlideover
         :open="selectedDate !== null" :modal="false" :overlay="false" :content="overviewContent"
-        :title="selectedDate ? de.overview.title(formatDate(selectedDate)) : ''" :description="de.planCompact.overviewHint"
+        :title="selectedDate ? de.overview.title(formatDate(selectedDate)) : ''" :description="narrow ? undefined : de.planCompact.overviewHint"
         :ui="{ content: 'w-full sm:max-w-md xl:max-w-lg 2xl:max-w-2xl', body: 'p-3 sm:p-4' }" class="print:hidden"
         @update:open="(open: boolean) => { if (!open) closeOverview() }"
       >
+        <!-- Phones: the overview covers the plan, so ‹ › change the day instead of a click on another date. -->
+        <template v-if="narrow" #actions>
+          <div class="flex gap-1">
+            <UButton
+              icon="i-lucide-chevron-left" color="neutral" variant="outline" :aria-label="de.overview.prevDay" :disabled="!overviewStep(-1)"
+              @click="stepOverview(-1)"
+            />
+            <UButton
+              icon="i-lucide-chevron-right" color="neutral" variant="outline" :aria-label="de.overview.nextDay" :disabled="!overviewStep(1)"
+              @click="stepOverview(1)"
+            />
+          </div>
+        </template>
         <template #body>
           <PlanDayOverviewPanel
             v-if="selectedDate" :plan="gridPlan ?? plan" :date="selectedDate" :group-id="activeGroup" :can-edit-events="canEditEvents"
-            :with-info="infoHidden" :can-edit-plan="isAdmin" embedded @close="closeOverview" @add-event="openNewEvent"
+            :with-info="shownInfoHidden" :can-edit-plan="isAdmin" embedded @close="closeOverview" @add-event="openNewEvent"
             @event-click="openEvent" @save-day="openDayTemplate('save', $event)" @apply-day="openDayTemplate('apply', $event)"
           />
         </template>
