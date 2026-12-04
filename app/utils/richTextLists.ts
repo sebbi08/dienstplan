@@ -3,13 +3,15 @@ import type { Node as PmNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import type { Transaction } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
+import { sanitizeRichText } from '#shared/domain/richText'
 
 /**
  * Numbered lists in the free-text editor (app/components/forms/RichTextInput.vue) continue their numbering: a numbered
  * list started with the button (or Strg+Umschalt+7, or made from a bullet list, or the second part of a list split by
  * an empty item) gets as first number the next number after the nearest numbered list above it at the same level —
- * also across empty lines, text or bullet lists in between. Its `start` is stored with the HTML (shared/domain/
- * richText.ts keeps 1–999), so views, prints and PDFs show the same numbers. A number typed at the start of a line
+ * also across empty lines, text or bullet lists in between. Only the items saving keeps count (empty ones are dropped
+ * on saving, see keptItemCount). Its `start` is stored with the HTML (shared/domain/richText.ts keeps 1–999), so the
+ * field after reloading, views, prints and PDFs show the same numbers. A number typed at the start of a line
  * („1. “, „4. “, the editor's input rule) is kept as typed: „1. “ restarts at 1 on purpose. Content set from outside
  * (loading an answer), pasted, dropped or restored by Rückgängig/Wiederholen is left as it is.
  */
@@ -35,6 +37,33 @@ export function continuedListStart(siblings: readonly ListSibling[], index: numb
 }
 
 const ORDERED_LIST = 'orderedList'
+
+const TAGS: Record<string, string> = { paragraph: 'p', listItem: 'li', bulletList: 'ul', orderedList: 'ol' }
+
+/** A node as the editor's HTML (only what decides whether saving keeps it: text, breaks, paragraphs, lists). */
+function htmlOf(node: PmNode): string {
+  if (node.isText) return node.text!.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  if (node.type.name === 'hardBreak') return '<br>'
+  let inner = ''
+  node.forEach((child) => {
+    inner += htmlOf(child)
+  })
+  const tag = TAGS[node.type.name]
+  return tag ? `<${tag}>${inner}</${tag}>` : inner
+}
+
+/**
+ * The items of a list that saving keeps — by the sanitizer itself (shared/domain/richText.ts drops empty items:
+ * nothing but spaces, empty paragraphs or empty lists; an item of only a line break stays), so the next list continues
+ * with the number that the field after reloading, the views and the prints show.
+ */
+export function keptItemCount(list: PmNode): number {
+  let count = 0
+  list.forEach((item) => {
+    if (sanitizeRichText(`<ul>${htmlOf(item)}</ul>`) !== '') count++
+  })
+  return count
+}
 
 /** Whether a change is one whose lists stay exactly as they come (see above). */
 const keepsNumbers = (tr: Transaction) =>
@@ -87,11 +116,16 @@ export function continueNumberingPlugin(): Plugin {
         const offset = $pos.start()
         const siblings: ListSibling[] = []
         parent.forEach((child, childOffset) => {
-          const childPos = offset + childOffset
+          // Only the lists before it count (and only what saving keeps of them; a list saving drops is none).
+          if (childOffset >= $pos.parentOffset || child.type.name !== ORDERED_LIST) {
+            siblings.push({ numbered: false, start: 1, items: 0 })
+            return
+          }
+          const items = keptItemCount(child)
           siblings.push({
-            numbered: child.type.name === ORDERED_LIST,
-            start: changed.get(childPos) ?? (child.attrs.start as number | undefined) ?? 1,
-            items: child.childCount,
+            numbered: items > 0,
+            start: changed.get(offset + childOffset) ?? (child.attrs.start as number | undefined) ?? 1,
+            items,
           })
         })
         const start = continuedListStart(siblings, $pos.index())

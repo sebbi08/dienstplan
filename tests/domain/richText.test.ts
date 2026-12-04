@@ -247,14 +247,22 @@ describe('line breaks (Umschalt+Enter) in paragraphs and list items', () => {
     expect(sanitizeRichText('<ul><li><p>a<br><br>b</p></li></ul>')).toBe('<ul><li><p>a<br><br>b</p></li></ul>')
   })
 
-  it('drops line breaks at the end of a paragraph or item (they show nothing), keeps them at the start', () => {
+  it('drops line breaks after the text at the end of a paragraph or item (they show nothing), keeps them at the start', () => {
     expect(sanitizeRichText('<ol><li><p>a<br></p></li></ol>')).toBe('<ol><li><p>a</p></li></ol>')
     expect(sanitizeRichText('<p>a <br> <br> </p><p>b</p>')).toBe('<p>a</p><p>b</p>')
     expect(sanitizeRichText('<p><strong>a<br></strong></p>')).toBe('<p><strong>a</strong></p>')
-    expect(sanitizeRichText('<p>a</p><p><br></p><p>b</p>')).toBe('<p>a</p><p></p><p>b</p>')
-    expect(sanitizeRichText('<ol><li><p><br></p></li></ol>')).toBe('')
+    expect(sanitizeRichText('<p><br>a<br></p>')).toBe('<p><br>a</p>')
     expect(sanitizeRichText('<p><br>a</p>')).toBe('<p><br>a</p>')
     expect(sameTextAnswer('<p>a<br></p>', '<p>a</p>')).toBe(true)
+  })
+
+  it('keeps a paragraph or list item that holds only line breaks, as before (old answers keep their items and numbers)', () => {
+    expect(sanitizeRichText('<p>a</p><p><br></p><p>b</p>')).toBe('<p>a</p><p><br></p><p>b</p>')
+    expect(sanitizeRichText('<ol><li><p><br></p></li></ol>')).toBe('<ol><li><p><br></p></li></ol>')
+    const old = '<ol start="3"><li><p>a</p></li><li><p><br></p></li><li><p>c</p></li></ol>'
+    expect(sanitizeRichText(old)).toBe(old)
+    expect(richTextToPlain(old)).toMatch(/^3\. a\n4\. [^\n]*(?:\n *)?\n5\. c$/)
+    expect(sanitizeRichText('<ul><li><p><br><br></p></li></ul>')).toBe('<ul><li><p><br><br></p></li></ul>')
   })
 
   it('counts a line break as one character and writes it as a new line in plain text and fixed boxes', () => {

@@ -14,9 +14,9 @@
  * keeps its text; block tags (div, h1, table cells …) end the paragraph. The result is rebuilt from a document model
  * (paragraphs of marked text runs, lists of items), so it is always well-formed and canonical: b/i become strong/em,
  * marks open in the order strong > em > u (an open mark stays open across runs), white space collapses (non-breaking
- * spaces stay), line breaks at the end of a paragraph (they show nothing), empty leading/trailing paragraphs and empty
- * list items are dropped, `start="1"` is left out. A line break (`<br>`, Umschalt+Enter) stays anywhere else, also
- * inside a list item (a new line without a new number).
+ * spaces stay), line breaks after the text at the end of a paragraph (they show nothing), empty leading/trailing
+ * paragraphs and empty list items are dropped, `start="1"` is left out. A line break (`<br>`, Umschalt+Enter) stays
+ * anywhere else, also inside a list item (a new line without a new number); a paragraph or item of only breaks stays.
  * Sanitizing is idempotent, so equal content gives equal strings.
  */
 
@@ -202,14 +202,17 @@ class Builder {
 }
 
 /**
- * Drops trailing spaces and line breaks at the end of a paragraph: a break there shows nothing in HTML (the editor
- * leaves one after Umschalt+Enter at the end of an item), but would count and make an extra line in plain text.
+ * Drops trailing spaces, and line breaks after its text, at the end of a paragraph: a break there shows nothing in HTML
+ * (the editor leaves one after Umschalt+Enter at the end of an item), but would count and make an extra line in plain
+ * text. A paragraph of nothing but breaks keeps them (an empty line, or an item of only a break, as stored before).
  */
 function trimEnd(para: Para): void {
-  for (;;) {
+  trimSpaces(para)
+  // Only breaks after text: a paragraph (list item) of nothing but breaks stays, as answers stored before keep it.
+  if (!para.runs.some(run => !('br' in run))) return
+  while (para.runs.at(-1) && 'br' in para.runs.at(-1)!) {
+    para.runs.pop()
     trimSpaces(para)
-    if (para.runs.at(-1) && 'br' in para.runs.at(-1)!) para.runs.pop()
-    else return
   }
 }
 

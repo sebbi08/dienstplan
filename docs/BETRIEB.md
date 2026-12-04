@@ -4165,7 +4165,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   dieselben Nummern wie das Feld. Bekommt eine Liste weiter oben später Punkte dazu, zählen die Listen darunter nicht von
   selbst um.
 - **Umschalt+Enter** macht eine neue Zeile im selben Listenpunkt (ohne neue Nummer, die Liste läuft weiter); außerhalb
-  von Listen eine neue Zeile im selben Absatz. Ein Zeilenwechsel am Ende eines Punkts fällt beim Speichern weg.
+  von Listen eine neue Zeile im selben Absatz. Zeilenwechsel nach dem Text am Ende eines Absatzes oder Punkts fallen
+  beim Speichern weg (sie zeigen nichts an); ein Absatz oder Punkt, in dem nur ein Zeilenwechsel steht, bleibt. Ganz
+  leere Listenpunkte fallen beim Speichern weg wie bisher und zählen beim Weiterzählen nicht mit.
 - **Einfügen** aus Word, E-Mails oder Webseiten behält nur diese Formatierungen; Überschriften, Farben, Schriftgrößen,
   Links und Bilder fallen weg (der Text bleibt).
 - **Höchstens 4000 Zeichen** je Freitext wie bisher (Zeilen- und Absatzwechsel zählen je ein Zeichen; mit sehr viel
