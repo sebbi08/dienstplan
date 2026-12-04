@@ -1693,6 +1693,10 @@ export const de = {
     /** The employee's own page. */
     myHint: 'Deine Pflichttermine und Fortbildungen trägt die Leitung für dich ein. Stimmt dort etwas nicht, sprich bitte die Leitung an. Deine Notfallkontakte pflegst du selbst.',
     myDueOn: 'Nächster Termin',
+    // The red box on top: overdue, or never entered after the first 4 weeks (what the start page counts).
+    myDueTitle: 'Fällig',
+    myDueHint: 'Sprich bitte mit der Leitung einen Termin ab, falls noch keiner geplant ist.',
+    myNever: 'noch nie', myDueSince: (date: string) => `seit ${date} fällig`, myDueNow: 'jetzt fällig',
     /** The examinations of the JArbSchG in the settings: the law sets when they are due. */
     youthInterval: 'nach Gesetz – nur für Mitarbeitende unter 18',
   },
@@ -1718,10 +1722,6 @@ export const de = {
     // „Ist ein Pflichttermin“ (only „Schließtag“): one Termin over the closure's days, its Fortbildung in the plan.
     requirementCheckbox: 'Ist ein Pflichttermin',
     requirementHint: 'Legt einen Pflichttermin über die Tage der Schließzeit an (z. B. Erste-Hilfe-Kurs am Teamtag). Die Teilnehmenden bekommen die Fortbildung mit Uhrzeit in den Dienstplan, der Schließtag bleibt. Samstag und Sonntag bekommen keine. Den Termin änderst du nur hier.',
-    // The red box on top: overdue, or never entered after the first 4 weeks (what the start page counts).
-    myDueTitle: 'Fällig',
-    myDueHint: 'Sprich bitte mit der Leitung einen Termin ab, falls noch keiner geplant ist.',
-    myNever: 'noch nie', myDueSince: (date: string) => `seit ${date} fällig`, myDueNow: 'jetzt fällig',
     requirementTitle: 'Titel des Termins',
     requirementTitleRequired: 'Bitte einen Titel für den Pflichttermin angeben.',
     requirementTimes: 'gilt an jedem Tag',
@@ -2112,6 +2112,8 @@ export const de = {
     noFields: 'Diese Datei hat keine Formularfelder. Mit „Text“, „Häkchen“, „Kreuz“ und „Unterschrift“ füllst du sie trotzdem aus.',
     // The tools above the page.
     tools: 'Werkzeuge',
+    // The sign view: the other tools under „Mehr“ (one row on a phone).
+    more: 'Mehr', moreTools: 'Weitere Werkzeuge: Auswählen, Text, Häkchen, Kreuz',
     tool: { fields: 'Felder', select: 'Auswählen', text: 'Text', check: 'Häkchen', cross: 'Kreuz', signature: 'Unterschrift' },
     toolHint: {
       fields: 'Tippe in ein Feld, um es auszufüllen.',
@@ -2137,8 +2139,6 @@ export const de = {
     signatureFailed: 'Die Unterschrift konnte nicht eingefügt werden. Bitte noch einmal.',
     page: (number: number, total: number) => `Seite ${number} von ${total}`, previousPage: 'Vorherige Seite', nextPage: 'Nächste Seite',
     zoomIn: 'Größer', zoomOut: 'Kleiner', zoomFit: 'An die Breite anpassen',
-    // The sign view: the other tools under „Mehr“ (one row on a phone).
-    more: 'Mehr', moreTools: 'Weitere Werkzeuge: Auswählen, Text, Häkchen, Kreuz',
     print: 'Drucken', save: 'Speichern', close: 'Schließen', printFailed: 'Das Formular konnte nicht gedruckt werden.',
     unsavedConfirm: 'Deine Eingaben sind noch nicht gespeichert. Trotzdem schließen?', unsavedLeave: 'Schließen ohne Speichern',
     // Saving a new copy.
@@ -3627,6 +3627,8 @@ export const de = {
     tabSwitch: 'Reiter wechseln',
     reload: 'Neu laden',
     reloadConfirm: 'Neu laden? Deine Änderungen, die noch nicht gespeichert sind, gehen dabei verloren.',
+    // A section folded up (e.g. the parts of Träger and Leitung in the Unfallanzeige for the person themself).
+    sectionShow: 'Anzeigen', sectionHide: 'Zuklappen',
     reloadHint: 'Beim Neuladen gehen deine noch nicht gespeicherten Änderungen verloren.',
     printedBy: (date: string, name: string) => `Gedruckt am ${date} von ${name}`,
     reached: 'erreicht', remark: 'Anmerkung', remarks: 'Anmerkungen', criterion: 'Kriterium', age: 'Alter',
@@ -3695,8 +3697,6 @@ export const de = {
       replyName: 'Name',
       yes: 'Ich nehme teil',
       no: 'Ich nehme nicht teil',
-    // A section folded up (e.g. the parts of Träger and Leitung in the Unfallanzeige for the person themself).
-    sectionShow: 'Anzeigen', sectionHide: 'Zuklappen',
       signature: 'Datum, Unterschrift',
       addressBlank: 'Anschrift',
       operator: (name: string) => `Träger: ${name}`,
@@ -3785,6 +3785,8 @@ export const de = {
     readOnly: 'Diesen Bogen kannst du nur lesen.',
     readOnlyArchived: 'Die Akte ist archiviert – der Bogen ist nur noch zum Lesen.',
     readOnlyBadge: 'nur lesen',
+    // The Unfallanzeige for the person themself: the parts of Träger and Leitung folded up (answers kept).
+    managerPartsHint: 'Diesen Teil füllen Träger oder Leitung aus – du musst hier nichts eintragen.',
     legalHint: 'Anzuzeigen bei mehr als 3 Kalendertagen Arbeitsunfähigkeit – innerhalb von 3 Tagen nach Kenntnis an den Unfallversicherungsträger; die versicherte Person kann eine Kopie verlangen.',
     attachments: 'Anhänge', attachmentsHint: 'Fotos oder PDF (JPG, PNG, PDF; höchstens 30 MB).', attachmentsNone: 'Noch keine Anhänge.',
     attach: 'Datei anhängen', takePhoto: 'Foto aufnehmen', attachmentSaved: 'Anhang gespeichert',
@@ -3853,8 +3855,6 @@ export const de = {
     header: { name: 'Name', birthDate: 'Geburtsdatum', group: 'Gruppe', date: 'Datum', start: 'Uhrzeit', participants: 'Teilnehmer' },
     signatureStaff: 'Unterschrift Fachkraft / Datum',
     signatureGuardian: 'Unterschrift Erziehungsberechtigte / Datum',
-    // The Unfallanzeige for the person themself: the parts of Träger and Leitung folded up (answers kept).
-    managerPartsHint: 'Diesen Teil füllen Träger oder Leitung aus – du musst hier nichts eintragen.',
   },
   /** „Verlauf“, per-item change info and „Vergleichen“ of the child forms (Beobachtungs- und Entwicklungsbögen). */
   formHistory: {

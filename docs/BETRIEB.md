@@ -1204,6 +1204,14 @@ Druck-Knöpfe.
 - Beide Reiter sieht nur, wer Unfälle verwalten darf (Recht „Unfallanzeigen“, voreingestellt Leitung und Träger), nicht
   am Tablet. Eintragen und Ändern geht wie bisher in der Kinderakte bzw. in der Personalakte (Reiter „Gesundheit“);
   **Meine Unfälle** bleibt unverändert. Der Link „zu den Unfällen“ in den Erinnerungen führt zum passenden Reiter.
+- **Meine Unfälle (Mitarbeitende):** In ihrer eigenen **Unfallanzeige (U 1000)** sehen Mitarbeitende nur ihre Teile
+  offen – was passiert ist, wann, wo, die Verletzung und Zeugen (dazu ihre Angaben zur Person und zur Arbeit danach).
+  Die Teile, die Träger oder Leitung ausfüllen – **Unternehmen** (Felder 1–3: Anschrift, Mitgliedsnummer, Empfänger),
+  **Tätigkeit** (23–26) und **Rückfragen** (29) –, sind zugeklappt mit „Diesen Teil füllen Träger oder Leitung aus“
+  und lassen sich mit **Anzeigen** öffnen. Was dort steht, bleibt beim Speichern unverändert erhalten. Erkannt werden
+  diese Teile an den amtlichen Feldnummern am Anfang der Fragen (so auch in geänderten Kopien der Vorlage); ein
+  Abschnitt mit einem Feld der Person bleibt offen. Leitung und Träger sehen alles offen. Auf dem Handy (unter 768
+  Punkten) stehen die Unfälle ohne Rahmen um Rahmen, nur die Teile des Bogens haben einen Kasten.
 - Früher stand die Übersicht unter **Mehr → Unfälle**. Alte Lesezeichen (`/admin/accidents`) führen zum Reiter der
   Kinder, mit „nur Mitarbeitende“ (`filter=employee`) zum Reiter der Mitarbeitenden; das Jahr bleibt.
 
@@ -1240,14 +1248,6 @@ Hand durch den **Träger** auf der Seite **Mehr → Datenschutz & Löschen** (si
 je nach Art ein anderer Tag. Jede Frist beginnt am **Ende des Jahres**, in dem die Person ausgeschieden ist; löschbar
 ist ab dem 1. Januar danach. Beispiel: ausgeschieden am 15.03.2026, Frist 2 Jahre → löschbar ab 01.01.2029.
 
-- **Meine Unfälle (Mitarbeitende):** In ihrer eigenen **Unfallanzeige (U 1000)** sehen Mitarbeitende nur ihre Teile
-  offen – was passiert ist, wann, wo, die Verletzung und Zeugen (dazu ihre Angaben zur Person und zur Arbeit danach).
-  Die Teile, die Träger oder Leitung ausfüllen – **Unternehmen** (Felder 1–3: Anschrift, Mitgliedsnummer, Empfänger),
-  **Tätigkeit** (23–26) und **Rückfragen** (29) –, sind zugeklappt mit „Diesen Teil füllen Träger oder Leitung aus“
-  und lassen sich mit **Anzeigen** öffnen. Was dort steht, bleibt beim Speichern unverändert erhalten. Erkannt werden
-  diese Teile an den amtlichen Feldnummern am Anfang der Fragen (so auch in geänderten Kopien der Vorlage); ein
-  Abschnitt mit einem Feld der Person bleibt offen. Leitung und Träger sehen alles offen. Auf dem Handy (unter 768
-  Punkten) stehen die Unfälle ohne Rahmen um Rahmen, nur die Teile des Bogens haben einen Kasten.
 | Löschbar ab | Was |
 |---|---|
 | am Tag nach „ausgeschieden am“ („Persönliche Daten“) | Geburtstag, PIN, Benutzerkonto (Leitung/Mitarbeiter gelöscht, ein Träger-Konto nur gelöst; gesperrt ist das Konto einer Leitung oder eines Mitarbeiters schon ab diesem Tag, siehe unten), Qualifikation, Vertragsdaten (mit „befristet bis“ und „Probezeit bis“), Notfallkontakte (mit ihren „Änderungen“), Urlaubsanträge, Benachrichtigungen, Freischaltungen für Bögen; aus der Personalakte Geburtsjahr, Anschrift, Telefon, E-Mail, Staatsangehörigkeit, Schwerbehinderung und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt (voreingestellt) – alles aus „Lohn und Steuer“; die Kinder der Person mit „alleinerziehend“; die Begründungen für Sonderurlaub (die Sonderurlaubstage selbst bleiben bei den Zeitdaten); als Bezugserzieher wird die Person bei Kindern entfernt |
@@ -4255,6 +4255,12 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Strg+I, Strg+U (Strg+Z / Strg+Y). „- “ bzw. „1. “ am Anfang einer Zeile beginnt eine Aufzählung bzw. eine nummerierte
   Liste; zweimal Enter beendet die Liste. „3. “ beginnt die Nummerierung bei 3 (bis 999). Auf Handy und Tablet bricht
   die Leiste um, die Knöpfe sind fingergroß.
+- **Leiste nur beim Schreiben (Handy und Tablet hochkant):** Auf Bildschirmen unter 1024 Punkten Breite erscheint die
+  Leiste nur an dem Feld, in dem du gerade schreibst – unter dem Text. So werden lange Bögen wie die Selbstbeurteilung
+  oder die Unfallanzeige deutlich kürzer, und beim Tippen verrutscht nichts (beim Antippen eines anderen Felds
+  verschwindet die Leiste am alten Feld einen Augenblick später). Ein Tipp auf die Leiste lässt die Tastatur offen. Am
+  Computer und am Tablet quer steht die Leiste wie bisher immer oben an jedem Feld. Der Knopf **Abhakliste** der
+  Teamsitzungen ist in der Leiste genauso dabei.
 - **Nummerierung zählt weiter:** Beginnt man mit dem Knopf **nummerierte Liste** (oder Strg+Umschalt+7) eine neue Liste
   und steht weiter oben im selben Feld schon eine nummerierte Liste, zählt die neue dort weiter – auch nach einer
   Leerzeile oder Text dazwischen (1., 2., 3., Leerzeile, dann 4.). Teilt zweimal Enter mitten in einer Liste diese, zählt
@@ -4324,12 +4330,6 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Teilnehmer, die Meilensteine als Tabelle nach Altersstufe (3;0 / 4;0 / 5;0 / 6;0 Jahre) und die Unterschriftszeilen
   „Unterschrift Fachkraft / Datum“ und „Unterschrift Erziehungsberechtigte / Datum“. Am Tablet wird nicht gedruckt.
 - **Wer hat was geändert:** Unter jeder Angabe steht klein und grau „geändert am … von …“ (der Name, wie er beim
-- **Leiste nur beim Schreiben (Handy und Tablet hochkant):** Auf Bildschirmen unter 1024 Punkten Breite erscheint die
-  Leiste nur an dem Feld, in dem du gerade schreibst – unter dem Text. So werden lange Bögen wie die Selbstbeurteilung
-  oder die Unfallanzeige deutlich kürzer, und beim Tippen verrutscht nichts (beim Antippen eines anderen Felds
-  verschwindet die Leiste am alten Feld einen Augenblick später). Ein Tipp auf die Leiste lässt die Tastatur offen. Am
-  Computer und am Tablet quer steht die Leiste wie bisher immer oben an jedem Feld. Der Knopf **Abhakliste** der
-  Teamsitzungen ist in der Leiste genauso dabei.
   Speichern hieß), sobald sie seit dem Update einmal geändert wurde. Angaben, die seit deinem letzten Öffnen des Bogens
   geändert wurden, haben links einen gelben Balken und „neu seit deinem letzten Öffnen“; darüber steht, wie viele es
   sind. „Zuletzt geöffnet“ merkt sich die App pro Konto (im Büro) bzw. pro Person, die das Tablet aufgeschlossen hat;
@@ -4774,6 +4774,13 @@ Leitung und Träger sehen, wer bestätigt hat und wer noch nicht.
 - **Mit dem eigenen Zugang** bestätigt die Person für sich – dafür muss der Zugang mit ihrem Mitarbeiter-Eintrag
   verknüpft sein. Danach steht dort **„Bestätigt am …“**. Unter **Dokumente** zeigt das Menü die Zahl der noch offenen
   Einträge („Dokumente (2)“), ebenso der Reiter **Wissen**.
+- **Noch zu bestätigen – ganz oben:** Hat die Person noch Einträge offen, stehen sie im Reiter **Wissen** ganz oben
+  unter **„Du hast noch 2 Einträge zu bestätigen.“** – aus allen Kategorien, jeweils mit der Kategorie, **Öffnen** bzw.
+  **Lesen** und **Gelesen und verstanden** direkt daneben. Ein Tipp auf den Satz holt die Liste wieder ins Bild. Der
+  Link „2 Einträge ‚Gelesen und verstanden‘“ unter **Offen für dich** auf der Startseite öffnet genau diese Liste. Die
+  Einträge stehen außerdem weiter in ihrer Kategorie.
+- **Leere Kategorien** sehen nur, die Wissen pflegen dürfen (zum Befüllen); alle anderen und das Tablet sehen nur
+  Kategorien mit Einträgen.
 - **Am Tablet** (Kachel **Dokumente** → **Wissen** auf der Startseite; lesen geht ohne PIN) tippt die Person nach **Gelesen und
   verstanden** auf ihren Namen und gibt ihre **PIN** ein (wie beim Stempeln; falsche Versuche zählen
   wie beim Stempeln). Die Bestätigung gilt für diese Person.
@@ -4862,13 +4869,6 @@ Bezirk ordnen und drucken.
   150–300 MB; der Leseprozess für eine PDF darf höchstens 320 MB belegen (JavaScript-Speicher 160 MB) und wird darüber
   sofort beendet – so bleibt auch mit einer großen Hochladung genug Luft, damit der Container nie den Server selbst
   beendet. Die echte Straßenliste (8 Seiten) braucht etwa 110 MB. Wer den Container kleiner macht, muss diese Werte
-- **Noch zu bestätigen – ganz oben:** Hat die Person noch Einträge offen, stehen sie im Reiter **Wissen** ganz oben
-  unter **„Du hast noch 2 Einträge zu bestätigen.“** – aus allen Kategorien, jeweils mit der Kategorie, **Öffnen** bzw.
-  **Lesen** und **Gelesen und verstanden** direkt daneben. Ein Tipp auf den Satz holt die Liste wieder ins Bild. Der
-  Link „2 Einträge ‚Gelesen und verstanden‘“ unter **Offen für dich** auf der Startseite öffnet genau diese Liste. Die
-  Einträge stehen außerdem weiter in ihrer Kategorie.
-- **Leere Kategorien** sehen nur, die Wissen pflegen dürfen (zum Befüllen); alle anderen und das Tablet sehen nur
-  Kategorien mit Einträgen.
   (server/lib/pdfText.ts, `PDF_TEXT_LIMITS`) mit verkleinern.
 - **Bezirk-Nummern** dürfen nur Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich und Schrägstrich enthalten (höchstens
   10 Zeichen); Zeilen mit anderen Bezirken gelten beim Hochladen als „nicht erkannt“.

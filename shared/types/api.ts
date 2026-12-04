@@ -3445,6 +3445,8 @@ export interface MyRequirementsDto {
     type: Pick<RequirementTypeDto, 'id' | 'name' | 'intervalMonths' | 'firstIntervalMonths'>
     lastDate: IsoDate | null
     dueOn: IsoDate | null
+    due: boolean
+    planned: Pick<PlannedRequirementDto, 'date' | 'endDate'> | null
   }[]
   trainings: Pick<TrainingDto, 'id' | 'date' | 'title'>[]
 }
@@ -3482,8 +3484,6 @@ export interface AttendanceOtherPickup {
 }
 
 /** The person picking a child up. */
-    due: boolean
-    planned: Pick<PlannedRequirementDto, 'date' | 'endDate'> | null
 export type AttendancePickupChoice = AttendanceRegisteredPickup | AttendanceOtherPickup
 
 /** A person the "Geht" dialog offers (never one with a contact ban; see `pickupOffer`). */
