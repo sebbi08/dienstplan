@@ -1716,7 +1716,7 @@ export const de = {
     builtin: 'vorgegeben', addKind: 'Art hinzufügen', newKindPlaceholder: 'z. B. Hygienebelehrung',
     deleteKindConfirm: (name: string) => `Art „${name}“ löschen? Alle Einträge, die für die Mitarbeitenden dazu gespeichert sind, werden mit gelöscht.`,
     /** The employee's own page. */
-    myHint: 'Deine Pflichttermine und Fortbildungen trägt die Leitung für dich ein. Stimmt dort etwas nicht, sprich bitte die Leitung an. Deine Notfallkontakte pflegst du selbst.',
+    myHint: 'Deine Pflichttermine und Fortbildungen trägt die Leitung für dich ein. Stimmt dort etwas nicht, sprich bitte die Leitung an.',
     myDueOn: 'Nächster Termin',
     // The red box on top: overdue, or never entered after the first 4 weeks (what the start page counts).
     myDueTitle: 'Fällig',
