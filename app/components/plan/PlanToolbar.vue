@@ -7,7 +7,8 @@ import { de } from '~/locales/de'
 import { buttonCodes, codeButtonLabel } from '~/utils/codes'
 import { type CellScope, codesForScope, takesAbsences } from '~/utils/helpOuts'
 import {
-  foldAfterSelection, foldExpanded, readToolbarCollapsed, splitToolbarCodes, toggleFold, writeToolbarCollapsed, type ToolbarFold,
+  TOOLBAR_FOLDED_ATTRIBUTE, deleteActions, foldAfterSelection, foldView, readToolbarCollapsed, splitToolbarCodes, toggleFold,
+  writeToolbarCollapsed, type ToolbarFold,
 } from '~/utils/planToolbar'
 
 /**
@@ -17,7 +18,8 @@ import {
  * buttons are a named group among the row's other buttons (a group, not an ARIA toolbar: no arrow-key navigation).
  * Inline it is also shorter: the frequent codes as buttons, the others and „Sonderdienst…“ in „Weitere ▾“, „Leeren“ and
  * „Nur Dienste löschen“ in „Löschen ▾“, and a chevron „Leiste einklappen“ (remembered per device) that leaves only the
- * selection info and „Aushilfe hinzufügen“; selecting cells opens it again for that selection (planToolbar.ts). The week
+ * selection info and „Aushilfe hinzufügen“; while cells are selected the buttons then float over the plan below the
+ * header (not on phones), so the plan never moves under the pointer (planToolbar.ts). The week
  * template editor keeps the full two rows, without „Nur Dienste löschen“ (it only applies to a plan month).
  */
 const props = withDefaults(defineProps<{
@@ -57,28 +59,54 @@ const extraItems = computed<DropdownMenuItem[][]>(() => [
   [{ label: de.plan.special, disabled: !withShifts.value, onSelect: () => emit('special') }],
 ].filter(group => group.length > 0))
 /** „Löschen ▾“: the same events (and so the same confirmations) as the two buttons before. */
-const deleteItems = computed<DropdownMenuItem[]>(() => [
-  { label: de.plan.clear, description: de.plan.clearShort, icon: 'i-lucide-eraser', color: 'error', onSelect: () => emit('clear') },
-  ...(props.clearDuties ? [{
-    label: de.plan.clearDuties, description: de.plan.clearDutiesShort, icon: 'i-lucide-calendar-x', color: 'error' as const,
+const DELETE_ITEMS: Record<'clear' | 'clearDuties', DropdownMenuItem> = {
+  clear: { label: de.plan.clear, description: de.plan.clearShort, icon: 'i-lucide-eraser', color: 'error', onSelect: () => emit('clear') },
+  clearDuties: {
+    label: de.plan.clearDuties, description: de.plan.clearDutiesShort, icon: 'i-lucide-calendar-x', color: 'error',
     onSelect: () => emit('clearDuties'),
-  }] : []),
-])
+  },
+}
+const deleteItems = computed(() => deleteActions(props.clearDuties).map(action => DELETE_ITEMS[action]))
 
-/** „Leiste einklappen“ (inline only): read after mounting, like the page's other per-device choices. */
+/**
+ * „Leiste einklappen“ (inline only). Read before the first render where that is safe (a client-side navigation), after
+ * hydration otherwise; on a full page load a script before hydration hides the buttons for a folded choice, so the
+ * header does not render two rows first and the plan does not jump (the attribute is dropped once mounted).
+ */
 const fold = ref<ToolbarFold>({ collapsed: false, held: false })
+const mounted = ref(false)
+if (props.inline && import.meta.client && !useNuxtApp().isHydrating) fold.value = { collapsed: readToolbarCollapsed(), held: false }
+if (props.inline) {
+  onPrehydrate(() => {
+    try {
+      if (localStorage.getItem('dienstplan.planToolbarCollapsed') === '1') document.documentElement.setAttribute('data-plan-toolbar-folded', '')
+    }
+    catch { /* storage blocked: expanded */ }
+  })
+}
+/** Phones (below 768 px): a selection does not show the buttons over the plan (they would cover several rows). */
+const auto = ref(true)
+let wide: MediaQueryList | null = null
+const onWide = () => { auto.value = wide?.matches ?? true }
 onMounted(() => {
-  if (props.inline) fold.value = { collapsed: readToolbarCollapsed(), held: false }
+  if (!props.inline) return
+  fold.value = { collapsed: readToolbarCollapsed(), held: false }
+  wide = window.matchMedia('(min-width: 768px)')
+  onWide()
+  wide.addEventListener('change', onWide)
+  mounted.value = true
+  document.documentElement.removeAttribute(TOOLBAR_FOLDED_ATTRIBUTE)
 })
+onBeforeUnmount(() => wide?.removeEventListener('change', onWide))
 watch(() => [props.selection, props.selectedCount], () => {
   fold.value = foldAfterSelection(fold.value)
 })
-const expanded = computed(() => !props.inline || foldExpanded(fold.value, props.selectedCount))
+const view = computed(() => (props.inline ? foldView(fold.value, props.selectedCount, auto.value) : 'expanded'))
 function toggleToolbar() {
-  fold.value = toggleFold(fold.value, props.selectedCount)
+  fold.value = toggleFold(fold.value, props.selectedCount, auto.value)
   writeToolbarCollapsed(fold.value.collapsed)
 }
-const foldLabel = computed(() => (expanded.value ? de.plan.toolbarCollapse : de.plan.toolbarExpand))
+const foldLabel = computed(() => (view.value !== 'collapsed' ? de.plan.toolbarCollapse : de.plan.toolbarExpand))
 </script>
 
 <template>
@@ -90,7 +118,16 @@ const foldLabel = computed(() => (expanded.value ? de.plan.toolbarCollapse : de.
       v-else name="i-lucide-mouse-pointer-click" class="size-4 shrink-0 text-gray-400" role="img"
       :aria-label="de.plan.selectHint" :title="de.plan.selectHint"
     />
-    <template v-if="expanded">
+    <!--
+      Expanded: the buttons flow in the header row. Overlay (folded, cells selected): the same buttons float over the plan
+      right below the header (PlanHeader is `relative`), so nothing moves under the pointer.
+    -->
+    <div
+      v-if="view !== 'collapsed'" data-toolbar-extra :data-ready="mounted || undefined"
+      :class="view === 'overlay'
+        ? 'absolute inset-x-0 top-full z-40 mt-1 flex flex-wrap items-center gap-1 rounded-lg bg-white p-1.5 shadow-lg ring-1 ring-gray-200'
+        : 'contents'"
+    >
       <UButton
         v-for="template in templates" :key="template.id" size="xs" color="neutral" variant="outline"
         :title="templateTitle(template)" :disabled="!withShifts"
@@ -117,17 +154,18 @@ const foldLabel = computed(() => (expanded.value ? de.plan.toolbarCollapse : de.
         <UButton
           size="xs" color="error" variant="ghost" icon="i-lucide-eraser" trailing-icon="i-lucide-chevron-down"
           :disabled="!withShifts" :label="de.plan.toolbarDelete"
-          :aria-label="clearDuties ? de.plan.toolbarDeleteLabel : de.plan.toolbarDelete" :title="clearDuties ? de.plan.clearDutiesHint : undefined"
+          :aria-label="clearDuties ? de.plan.toolbarDeleteLabel : de.plan.toolbarDelete"
+          :title="clearDuties ? de.plan.toolbarDeleteLabel : de.plan.toolbarDelete"
         />
       </UDropdownMenu>
-    </template>
+    </div>
     <UButton
       v-if="severalFacilities" size="xs" color="neutral" variant="outline" icon="i-lucide-user-plus"
       :label="de.plan.addHelper" @click="emit('addHelper')"
     />
     <UButton
-      size="xs" color="neutral" variant="ghost" :icon="expanded ? 'i-lucide-chevrons-left' : 'i-lucide-chevrons-right'"
-      :aria-label="foldLabel" :aria-expanded="expanded" :title="`${foldLabel} – ${de.plan.toolbarCollapseHint}`" @click="toggleToolbar"
+      size="xs" color="neutral" variant="ghost" :icon="view !== 'collapsed' ? 'i-lucide-chevrons-left' : 'i-lucide-chevrons-right'"
+      :aria-label="foldLabel" :aria-expanded="view !== 'collapsed'" :title="`${foldLabel} – ${de.plan.toolbarCollapseHint}`" @click="toggleToolbar"
     />
   </div>
   <div v-else class="block space-y-2 rounded-lg bg-white p-2 ring-1 ring-gray-200 print:hidden">
@@ -169,3 +207,10 @@ const foldLabel = computed(() => (expanded.value ? de.plan.toolbarCollapse : de.
     </div>
   </div>
 </template>
+
+<style>
+/* A folded choice before the toolbar is mounted (full page load): the buttons stay hidden, no two-row flash. */
+html[data-plan-toolbar-folded] [data-toolbar-extra]:not([data-ready]) {
+  display: none;
+}
+</style>

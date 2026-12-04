@@ -46,14 +46,31 @@ export function writeToolbarCollapsed(collapsed: boolean): void {
  */
 export interface ToolbarFold { collapsed: boolean; held: boolean }
 
-/** Expanded when not collapsed, or – collapsed – while cells are selected (unless folded again by hand). */
-export function foldExpanded(fold: ToolbarFold, selectedCount: number): boolean {
-  return !fold.collapsed || (selectedCount > 0 && !fold.held)
+/**
+ * How the toolbar shows: 'expanded' in the header row (chosen by hand), 'collapsed', or – folded, while cells are
+ * selected and not folded again by hand – 'overlay': the buttons float over the plan below the header row, so the plan
+ * never moves under the pointer (the second click of a double click must hit the same cell). `auto` is false on phones:
+ * there a selection leaves a folded toolbar folded (the overlay would cover several rows).
+ */
+export type ToolbarView = 'expanded' | 'overlay' | 'collapsed'
+export function foldView(fold: ToolbarFold, selectedCount: number, auto: boolean): ToolbarView {
+  if (!fold.collapsed) return 'expanded'
+  return selectedCount > 0 && !fold.held && auto ? 'overlay' : 'collapsed'
 }
 
-/** The chevron: folds what is shown expanded (held while cells are selected), unfolds for good what is folded. */
-export function toggleFold(fold: ToolbarFold, selectedCount: number): ToolbarFold {
-  return foldExpanded(fold, selectedCount) ? { collapsed: true, held: selectedCount > 0 } : { collapsed: false, held: false }
+/** The chevron: folds what is shown (held while cells are selected), unfolds for good what is folded. */
+export function toggleFold(fold: ToolbarFold, selectedCount: number, auto: boolean): ToolbarFold {
+  return foldView(fold, selectedCount, auto) !== 'collapsed'
+    ? { collapsed: true, held: selectedCount > 0 }
+    : { collapsed: false, held: false }
+}
+
+/** Set on <html> before hydration (onPrehydrate) for a folded choice: the buttons stay hidden until the toolbar mounts. */
+export const TOOLBAR_FOLDED_ATTRIBUTE = 'data-plan-toolbar-folded'
+
+/** „Löschen ▾“: „Leeren“, plus „Nur Dienste löschen“ only where the parent handles it (the plan, not the template editor). */
+export function deleteActions(clearDuties: boolean): ('clear' | 'clearDuties')[] {
+  return clearDuties ? ['clear', 'clearDuties'] : ['clear']
 }
 
 /** After the selection changed: a hand-folded toolbar opens again for the new selection (with none it stays folded). */

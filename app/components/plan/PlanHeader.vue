@@ -26,7 +26,8 @@ const emit = defineEmits<{ navigate: [year: number, month: number]; release: [];
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center" :class="compact ? 'gap-x-2 gap-y-1.5' : 'gap-3'">
+  <!-- relative: the folded toolbar shows its buttons for a selection as an overlay right below this row. -->
+  <div class="relative flex flex-wrap items-center" :class="compact ? 'gap-x-2 gap-y-1.5' : 'gap-3'">
     <MonthNav :year="plan.year" :month="plan.month" :compact="compact" @change="(year: number, month: number) => emit('navigate', year, month)" />
     <UBadge
       v-if="plan.release.releasedAt" color="success" variant="soft"

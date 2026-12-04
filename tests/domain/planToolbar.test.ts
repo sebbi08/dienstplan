@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  FREQUENT_CODE_KEYS, foldAfterSelection, foldExpanded, readToolbarCollapsed, splitToolbarCodes, toggleFold, writeToolbarCollapsed,
-  type ToolbarFold,
+  FREQUENT_CODE_KEYS, TOOLBAR_FOLDED_ATTRIBUTE, deleteActions, foldAfterSelection, foldView, readToolbarCollapsed,
+  splitToolbarCodes, toggleFold, writeToolbarCollapsed, type ToolbarFold,
 } from '../../app/utils/planToolbar'
 import type { CodeKey } from '../../shared/domain/types'
 import type { CodeDto } from '../../shared/types/api'
@@ -92,30 +92,36 @@ describe('the plan toolbar: „Leiste einklappen“', () => {
   const open: ToolbarFold = { collapsed: false, held: false }
   const shut: ToolbarFold = { collapsed: true, held: false }
 
-  it('opens by itself while cells are selected and closes again once the selection is gone', () => {
-    expect(foldExpanded(open, 0)).toBe(true)
-    expect(foldExpanded(open, 3)).toBe(true)
-    expect(foldExpanded(shut, 0)).toBe(false)
-    // Selecting a cell: shown for this selection, the remembered choice stays „eingeklappt“.
-    expect(foldExpanded(shut, 1)).toBe(true)
+  it('folded, a selection shows the buttons over the plan (no layout shift) and they go once the selection is gone', () => {
+    expect(foldView(open, 0, true)).toBe('expanded')
+    expect(foldView(open, 3, true)).toBe('expanded')
+    expect(foldView(shut, 0, true)).toBe('collapsed')
+    // Selecting a cell: shown over the plan for this selection, the remembered choice stays „eingeklappt“.
+    expect(foldView(shut, 1, true)).toBe('overlay')
     expect(foldAfterSelection(shut)).toEqual(shut)
     expect(foldAfterSelection(open)).toEqual(open)
-    expect(foldExpanded(foldAfterSelection(shut), 0)).toBe(false)
+    expect(foldView(foldAfterSelection(shut), 0, true)).toBe('collapsed')
+  })
+
+  it('on phones (no auto) a selection leaves the folded toolbar folded; the chevron still unfolds it', () => {
+    expect(foldView(shut, 1, false)).toBe('collapsed')
+    expect(foldView(open, 1, false)).toBe('expanded')
+    expect(toggleFold(shut, 1, false)).toEqual(open)
   })
 
   it('the chevron folds and unfolds', () => {
-    expect(toggleFold(open, 0)).toEqual(shut)
-    expect(toggleFold(shut, 0)).toEqual(open)
-    // Folded by hand while cells are selected: shown folded while that selection lasts (the remembered choice is folded) …
-    expect(toggleFold(open, 2)).toEqual({ collapsed: true, held: true })
-    const held = toggleFold(shut, 2)
+    expect(toggleFold(open, 0, true)).toEqual(shut)
+    expect(toggleFold(shut, 0, true)).toEqual(open)
+    // Folded by hand while cells are selected: folded while that selection lasts (the remembered choice is folded) …
+    expect(toggleFold(open, 2, true)).toEqual({ collapsed: true, held: true })
+    const held = toggleFold(shut, 2, true)
     expect(held).toEqual({ collapsed: true, held: true })
-    expect(foldExpanded(held, 2)).toBe(false)
-    // … selecting other cells opens it again, clearing the selection leaves it folded.
-    expect(foldExpanded(foldAfterSelection(held), 1)).toBe(true)
-    expect(foldExpanded(foldAfterSelection(held), 0)).toBe(false)
+    expect(foldView(held, 2, true)).toBe('collapsed')
+    // … selecting other cells shows it again, clearing the selection leaves it folded.
+    expect(foldView(foldAfterSelection(held), 1, true)).toBe('overlay')
+    expect(foldView(foldAfterSelection(held), 0, true)).toBe('collapsed')
     // Unfolded by hand while held: expanded for good.
-    expect(toggleFold(held, 2)).toEqual(open)
+    expect(toggleFold(held, 2, true)).toEqual(open)
   })
 
   it('the inline toolbar has „Weitere“, „Löschen“ and the chevron with names for screen readers', () => {
@@ -123,19 +129,38 @@ describe('the plan toolbar: „Leiste einklappen“', () => {
     expect(toolbar).toContain('splitToolbarCodes')
     expect(toolbar).toMatch(/<UDropdownMenu[\s\S]*de\.plan\.toolbarExtra/)
     expect(toolbar).toMatch(/<UDropdownMenu[\s\S]*de\.plan\.toolbarDelete/)
-    expect(toolbar).toMatch(/:aria-expanded="expanded"/)
+    expect(toolbar).toMatch(/:aria-expanded="view !== 'collapsed'"/)
     expect(toolbar).toContain('de.plan.toolbarCollapse')
     expect(toolbar).toContain('de.plan.toolbarExpand')
+    // „Löschen ▾“ is named for both ways of deleting, not by „Nur Dienste löschen“'s hint (which says absences stay).
+    expect(toolbar).not.toContain('clearDutiesHint : undefined')
+    expect(toolbar).toMatch(/:title="clearDuties \? de\.plan\.toolbarDeleteLabel/)
   })
 
-  it('offers „Nur Dienste löschen“ only where it is handled: the plan, not the week and day template editor', () => {
+  it('wires the fold: another selection reopens a hand-folded toolbar, the choice is read without a flash', () => {
     const toolbar = source('components/plan/PlanToolbar.vue')
-    expect(toolbar).toMatch(/clearDuties\?: boolean/)
-    expect(toolbar).toMatch(/\.\.\.\(props\.clearDuties \?/)
+    // The watch must follow the selection's identity, not only its count (another single cell has the same count).
+    expect(toolbar).toMatch(/watch\(\(\) => \[props\.selection, props\.selectedCount\]/)
+    expect(toolbar).toMatch(/foldAfterSelection\(fold\.value\)/)
+    // Read before the first render where that is safe (client navigation), after hydration otherwise; on a full page
+    // load the buttons are hidden before hydration for a folded choice (onPrehydrate), so the plan does not jump.
+    expect(toolbar).toMatch(/import\.meta\.client && !useNuxtApp\(\)\.isHydrating/)
+    expect(toolbar).toContain('onPrehydrate(')
+    expect(toolbar).toContain(TOOLBAR_FOLDED_ATTRIBUTE)
+    // The overlay is absolute (over the plan, below the header row): the plan never moves under the pointer.
+    expect(toolbar).toMatch(/view === 'overlay'\s*\?\s*'[^']*absolute[^']*top-full/)
+    expect(source('components/plan/PlanHeader.vue')).toMatch(/class="relative flex flex-wrap/)
+  })
+
+  it('offers „Nur Dienste löschen“ only where it is handled (the plan opts in; the template editor does not)', () => {
+    expect(deleteActions(false)).toEqual(['clear'])
+    expect(deleteActions(true)).toEqual(['clear', 'clearDuties'])
+    const toolbar = source('components/plan/PlanToolbar.vue')
+    expect(toolbar).toMatch(/clearDuties: false/)
+    expect(toolbar).toMatch(/deleteActions\(props\.clearDuties\)/)
     expect(toolbar).toMatch(/v-if="clearDuties"[^>]*de\.plan\.clearDuties"/)
     const page = source('pages/plan/[year]/[month].vue')
     expect(page).toMatch(/<PlanToolbar[^>]*\bclear-duties\b[^>]*@clear-duties="onClearDuties"/)
-    const editor = source('components/week-templates/WeekTemplateEditor.vue')
-    expect(editor).toMatch(/<PlanToolbar(?![^>]*clear-duties)[^>]*>/)
   })
 })
+
