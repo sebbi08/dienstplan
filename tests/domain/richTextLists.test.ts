@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { Editor, getSchema } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { TaskItem, TaskList } from '@tiptap/extension-list'
 import type { Node as PmNode } from '@tiptap/pm/model'
 import { EditorState, TextSelection } from '@tiptap/pm/state'
 import type { Transaction } from '@tiptap/pm/state'
 import { liftListItem, sinkListItem, wrapInList } from '@tiptap/pm/schema-list'
 import { richTextToPlain, sanitizeRichText } from '../../shared/domain/richText'
 import { ContinueNumbering, continuedListStart, continueNumberingPlugin } from '../../app/utils/richTextLists'
+import { TaskItem, TaskList } from '../../app/utils/richTextTaskList'
 
 describe('continuedListStart', () => {
   const ol = (start: number, items: number) => ({ numbered: true, start, items })
@@ -130,7 +130,7 @@ describe('continueNumberingPlugin', () => {
   })
 
   it('does not count a task list („Abhakliste“, team meetings) as a numbered list', () => {
-    const tasks = getSchema([StarterKit, TaskList, TaskItem.configure({ nested: false })])
+    const tasks = getSchema([StarterKit, TaskList, TaskItem])
     const taskList = { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: true }, content: [p('t1')] }, { type: 'taskItem', content: [p('t2')] }] }
     let state = EditorState.create({
       schema: tasks, plugins: [continueNumberingPlugin()],

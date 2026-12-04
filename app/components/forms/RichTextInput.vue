@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { EditorToolbarItem } from '@nuxt/ui'
-import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { FORM_LIMITS } from '#shared/domain/forms'
 import { isRichText, richTextFromAnswer, sameTextAnswer, sanitizeRichText, textAnswerLength } from '#shared/domain/richText'
 import { de } from '~/locales/de'
 import { ContinueNumbering } from '~/utils/richTextLists'
+import { TaskItem, TaskList } from '~/utils/richTextTaskList'
 
 /**
  * The field of a free-text answer: a small editor (Nuxt UI's UEditor, TipTap) with a toolbar for Fett, Kursiv,
@@ -67,7 +67,7 @@ const rules = ['bold', 'italic', 'underline', 'bulletList', 'orderedList', 'list
 const extensions = [
   ContinueNumbering,
   ...(props.taskList
-    ? [TaskList, TaskItem.configure({ nested: false, a11y: { checkboxLabel: (node, checked) => r.taskBox(checked, node.textContent) } })]
+    ? [TaskList, TaskItem.configure({ checkboxLabel: (node, checked) => r.taskBox(checked, node.textContent) })]
     : []),
 ]
 const editorProps = {
