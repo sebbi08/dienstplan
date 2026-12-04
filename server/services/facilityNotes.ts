@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import { can } from '../../shared/domain/permissions'
-import { audienceKeyOf, canonicalAudience, EVERYONE, lockedAudienceKeys, mayGiveAudience } from '../../shared/domain/audience'
+import { audienceKeyOf, canonicalAudience, EVERYONE, lockedAudienceKeys, mayChangeAudience } from '../../shared/domain/audience'
 import { nowInBerlin } from '../../shared/domain/timeRecords'
 import type { IsoDate } from '../../shared/domain/types'
 import {
@@ -141,7 +141,8 @@ type CheckedNote = Pick<NoteRow, 'groupId' | 'validUntil' | 'text' | 'audience'>
  * Text 1–1000 chars after trimming (400 note_text_invalid); „gilt bis“ empty or a valid date, on create not before
  * `today` (400 note_valid_until_invalid); the group one the writer may write for (403 forbidden) and of the facility
  * (404 group_not_found); „Sichtbar für“ (absent: everyone for a new note, the stored one of the changed note `current`)
- * as the writer may give it: only the Träger leaves out „Leitung“ or their own checkbox (403 forbidden).
+ * as the writer may give it: only the Träger leaves out „Leitung“ or their own checkbox (403 forbidden); an unchanged
+ * one is kept as it is.
  */
 function checkedNote(
   db: Db, actor: NotesActor, write: NonNullable<NotesDto['write']>, input: NoteInput, today: IsoDate,
@@ -159,7 +160,7 @@ function checkedNote(
     validUntil = input.validUntil
   }
   if (!mayWrite(write, input.groupId)) throw new ServiceError(403, 'forbidden')
-  if (!mayGiveAudience(actor.role, audience)) throw new ServiceError(403, 'forbidden')
+  if (!mayChangeAudience(actor.role, current?.audience ?? null, audience)) throw new ServiceError(403, 'forbidden')
   if (input.groupId !== null) assertFacilityGroup(db, actor.facilityId, input.groupId)
   return { groupId: input.groupId, validUntil, text, audience }
 }

@@ -245,8 +245,8 @@ function withRequirement<T extends object>(
 /**
  * How the viewer sees the facility's appointments: Träger, Leitung and whoever manages the calendar (calendar.edit) every
  * one; anybody else as their employee in the employee's home group (eventVisibleTo). The tablet (also unlocked: it
- * sichtbar“), the tablet only those with „Auch am Tablet“ on.
- * sichtbar“).
+ * reads the plan as the tablet, see planReader) and an account without employee see only „Alle“ (and „Für alle
+ * sichtbar“); the tablet only those with „Auch am Tablet“ on (TABLET_AUDIENCE).
  */
 export function eventAudienceOf(db: Db, viewer: Pick<SessionUser, 'role' | 'permissions' | 'employeeId'>): EventAudience {
   if (viewer.role === 'terminal') return TABLET_AUDIENCE

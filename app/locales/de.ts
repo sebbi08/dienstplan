@@ -372,7 +372,7 @@ export const de = {
     visibility: 'Wer sieht den Termin?',
     visibilityLabels: { all: 'Alle', groups: 'Bestimmte Gruppen', employees: 'Bestimmte Personen', leaders: 'Nur Leitung und Träger' },
     visibilityHints: {
-      all: 'Alle Mitarbeitenden der Einrichtung, am Tablet und im Ausdruck.',
+      all: 'Alle Mitarbeitenden der Einrichtung und der Ausdruck; das Tablet, solange „Auch am Tablet“ an ist.',
       groups: 'Nur Mitarbeitende, deren Stammgruppe eine der gewählten ist.',
       employees: 'Nur die gewählten Mitarbeitenden.',
       leaders: 'Sonst niemand – auch nicht am Tablet.',
@@ -384,7 +384,7 @@ export const de = {
     visibilityText: (label: string, names: string[]) => (names.length ? `${label}: ${names.join(', ')}` : label),
     // „Für alle sichtbar“ (only with „Bestimmte Personen“) and the Termine in the row of a person.
     visibleToAll: 'Für alle sichtbar',
-    visibleToAllHint: 'Alle Mitarbeitenden der Einrichtung sehen den Termin – im Kalender, im Dienstplan, am Tablet und im Ausdruck. Er gehört weiter nur zu den gewählten Personen.',
+    visibleToAllHint: 'Alle Mitarbeitenden der Einrichtung sehen den Termin – im Kalender, im Dienstplan und im Ausdruck, am Tablet mit „Auch am Tablet“. Er gehört weiter nur zu den gewählten Personen.',
     visibleToAllSuffix: 'für alle sichtbar',
     // „Auch am Tablet“ (only for Termine the tablet sees: „Alle“ or „Für alle sichtbar“).
     onTablet: 'Auch am Tablet',
@@ -2413,6 +2413,7 @@ export const de = {
     provider: 'Träger',
     providerAlways: 'Der Träger sieht immer alles.',
     locked: 'Bleibt angehakt: „Leitung“ (und dein eigenes Kästchen) abwählen kann nur der Träger.',
+    frozen: 'Das hat der Träger ohne „Leitung“ eingestellt – ändern kann es nur er. Beim Speichern bleibt es, wie es ist.',
   },
   // „Gilt für“ of Vorlagen and „Wissen“: facilities and groups (shared/domain/documentTargets.ts).
   documentTargets: {

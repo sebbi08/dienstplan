@@ -1702,8 +1702,9 @@ export const groupBookChanges = sqliteTable('group_book_changes', {
  * (form_templates.category_id; „Wer sieht sie?“ applies to both),
  * in `sortOrder` among its siblings. One level of subcategories (0115_subcategories): a subcategory names its category in
  * `parentId` (a category of the same facility without a parent of its own); a category is deleted only without
- * subcategories. The name is unique per facility and parent regardless of case; `visibility` says who sees the category
- * and its templates (shared/domain/templateCategories.ts), for a subcategory on top of its category's (the stricter wins).
+ * subcategories. The name is unique per facility and parent regardless of case; `audience` („Wer sieht sie?“,
+ * shared/domain/audience.ts) says who sees the category and its templates, for a subcategory on top of its category's
+ * (only those ticked in both).
  */
 export const templateCategories = sqliteTable('template_categories', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -1725,8 +1726,7 @@ export const templateCategories = sqliteTable('template_categories', {
  * Träger maintains those). A facility's template is filed in one of the facility's categories (`categoryId`; a category
  * is deleted only while empty). A template for all facilities has no category row (`categoryId` null) but a
  * `categoryName`: each facility shows it in its own category of that name (regardless of case), otherwise under „Vom
- * Träger“; its `visibility` applies on top of that category's (the stricter one wins; facility templates leave it
- * 'all'). `uploadedAt` is the first upload, `updatedAt` the last change of title, category or file. `category` is the
+ * Träger“; its `audience` applies on top of that category's (only those ticked in both; new templates: everyone). `uploadedAt` is the first upload, `updatedAt` the last change of title, category or file. `category` is the
  * free text from before 0063_template_categories, kept but no longer used (new rows leave it empty).
  */
 export const printTemplates = sqliteTable('print_templates', {
@@ -2322,9 +2322,9 @@ export const teamMeetingParticipants = sqliteTable('team_meeting_participants', 
  * A note of the facility (Notizen), optionally until `validUntil` (afterwards under „Abgelaufen“), for the whole
  * facility (`groupId` null) or one of its groups (null again once the group is deleted). `createdBy`/`updatedBy`: the
  * names at the time (`updatedAt`/`updatedBy` null until the first change). Deleted only by hand. (The former day notes
- * became general notes with their date in front of the text, migration 0067.) `visibility` („Sichtbar für“) says who
- * reads it, with the levels and viewer rule of the print-template categories (shared/domain/templateCategories.ts;
- * the notes before migration 0068 are visible to all).
+ * became general notes with their date in front of the text, migration 0067.) `audience` („Sichtbar für“, the checkboxes
+ * of shared/domain/audience.ts) says who reads it (the notes before migration 0068 are visible to all; 0158 mapped
+ * the three levels of `visibility` to the checkboxes).
  */
 export const facilityNotes = sqliteTable('facility_notes', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -2402,9 +2402,9 @@ export const facilityEveRules = sqliteTable('facility_eve_rules', {
 /**
  * A category of the facility's address book („Kontakte“), one list per facility (each facility names, orders and adds
  * its own; it starts with DEFAULT_CONTACT_CATEGORIES). The name is unique per facility regardless of case; a category is
- * deleted only while no contact of the facility is filed in it. `visibility` („Wer sieht sie?“, 0130_contact_category_visibility)
- * says who sees the category and its contacts, like the print template categories; on top of each contact's own
- * `visibility`, the stricter one wins (shared/domain/contacts.ts). Existing categories got 'all', so nothing changed.
+ * deleted only while no contact of the facility is filed in it. `audience` („Wer sieht sie?“, since 0158; the levels of
+ * 0130_contact_category_visibility before) says who sees the category and its contacts, like the print template
+ * categories; on top of each contact's own `audience`, only those ticked in both (shared/domain/contacts.ts).
  */
 export const contactCategories = sqliteTable('contact_categories', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -2421,10 +2421,10 @@ export const contactCategories = sqliteTable('contact_categories', {
  * An external business contact of the facility (school, Jugendamt, Fachberatung …), or for all facilities (`facilityId`
  * null, only the Träger maintains those). A facility's contact is filed in one of the facility's categories
  * (`categoryId`); a contact for all facilities has no category row but a `categoryName`: each facility shows it in its
- * own category of that name (regardless of case), otherwise under „Vom Träger“. `visibility` („Wer sieht ihn?“,
- * 0130_contact_category_visibility, before that the yes/no `visible_to_staff`): all (also Mitarbeiter accounts and the
- * facility's tablet), Leitung and Träger (whoever holds contacts.manage) or the Träger alone – on top of its category's
- * `visibility`, the stricter one wins; under „Vom Träger“ it alone counts. `sortOrder` orders before the
+ * own category of that name (regardless of case), otherwise under „Vom Träger“. `audience` („Wer sieht ihn?“,
+ * since 0158; before that the levels of 0130_contact_category_visibility and the yes/no `visible_to_staff`): the
+ * checkboxes Leitung (whoever holds contacts.manage), Gruppenleitung, Mitarbeitende, Tablet – on top of its category's
+ * `audience`, only those ticked in both; under „Vom Träger“ it alone counts. `sortOrder` orders before the
  * organisation (0 for all today). Business contacts, no retention period: they go with their facility.
  */
 export const contacts = sqliteTable('contacts', {
@@ -2492,7 +2492,7 @@ export const knowledgeCategories = sqliteTable('knowledge_categories', {
  * An entry of „Wissen“: a PDF (`fileData`, PDF only, at most 30 MB), a link (`url`, http/https only) or a short
  * formatted text (`body`, sanitized like the free-text answers), of one facility or for all facilities (`facilityId`
  * null, the Träger's: no category row but a `categoryName` – shown in each facility's category of that name, otherwise
- * under „Vom Träger“ – and its own `visibility`, the stricter one wins; a facility's entry leaves it 'all').
+ * under „Vom Träger“ – and its own `audience`, only those ticked in both with the category's count).
  * `needsConfirmation`: readers confirm „Gelesen und verstanden“; `version` counts up with every change of the content
  * (file, link, text), so older confirmations count as „frühere Fassung“; `versionAt` is when the current version came
  * (creation or the last change of the content; the „Nachweis“ prints it). `asOf` is „Stand vom“. `starterKey` marks a
@@ -2635,8 +2635,8 @@ export const schoolDistricts = sqliteTable('school_districts', {
  * or the Träger under Löschfristen one year after the last recipient finished) drops the file and hides the request;
  * the row stays as long as recipient rows with the record of a signature or a decline refer to it. A personnel
  * document's folder and employee are kept (`sourceFolder`, `sourceEmployeeId`): only who may use that folder sees the
- * request, and the file goes when that employee's data is deleted. A template's visibility where it showed for the
- * sender is kept (`sourceVisibility`): once the template is deleted, it still decides who sees the request. The signed
+ * request, and the file goes when that employee's data is deleted. A template's audience where it showed for the
+ * sender is kept (`sourceAudience`): once the template is deleted, it still decides who sees the request. The signed
  * copies are documents of the personnel file in `targetFolder`.
  */
 export const signRequests = sqliteTable('sign_requests', {

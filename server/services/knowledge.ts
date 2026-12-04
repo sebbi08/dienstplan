@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import {
-  canonicalAudience, EVERYONE, mayGiveAudience, type AudienceKey, type AudienceSet,
+  canonicalAudience, EVERYONE, mayChangeAudience, type AudienceKey, type AudienceSet,
 } from '../../shared/domain/audience'
 import { addDays, todayIso } from '../../shared/domain/dates'
 import { FORM_LIMITS } from '../../shared/domain/forms'
@@ -84,7 +84,7 @@ function checkedCategoryInput(
 ): { name: string; audience: AudienceKey[] } {
   const name = checkedCategoryName(input.name)
   const audience = canonicalAudience(input.audience)
-  if (!mayGiveAudience(actor.role, audience)) throw new ServiceError(403, 'forbidden')
+  if (!mayChangeAudience(actor.role, current?.audience ?? null, audience)) throw new ServiceError(403, 'forbidden')
   const clash = all.some(row => row.id !== current?.id && row.parentId === parentId
     && comparableKnowledgeName(row.name) === comparableKnowledgeName(name))
   if (clash) throw new ServiceError(409, 'knowledge_category_name_taken')
@@ -502,10 +502,10 @@ function filing(db: Db, actor: KnowledgeActor, own: boolean, input: KnowledgeEnt
   return { categoryId: null, categoryName: checkedCategoryName(input.categoryName ?? ''), subcategoryName }
 }
 
-/** „Wer sieht ihn?“ as the actor may give it (403 otherwise: only the Träger leaves out „Leitung“). */
-function checkedAudience(actor: KnowledgeActor, audience: AudienceSet): AudienceKey[] {
+/** „Wer sieht ihn?“ as the actor may give it (403 otherwise: only the Träger leaves out „Leitung“); unchanged (`current`) always. */
+function checkedAudience(actor: KnowledgeActor, audience: AudienceSet, current: AudienceSet | null = null): AudienceKey[] {
   const checked = canonicalAudience(audience)
-  if (!mayGiveAudience(actor.role, checked)) throw new ServiceError(403, 'forbidden')
+  if (!mayChangeAudience(actor.role, current, checked)) throw new ServiceError(403, 'forbidden')
   return checked
 }
 
@@ -593,7 +593,7 @@ export function updateKnowledgeEntry(
   if (own && facilityId !== actor.facilityId) throw new ServiceError(403, 'forbidden')
   const fields = checkedFields(input)
   const filed = filing(db, actor, own, input)
-  const audience = checkedAudience(actor, input.audience ?? row.audience)
+  const audience = checkedAudience(actor, input.audience ?? row.audience, row.audience)
   const targets = checkedTargets(db, scope, facilityId, input.scope === undefined ? { ...current, scope } : input)
   const keepsFile = input.kind === 'file' && row.kind === 'file' && file === null
   const files = keepsFile ? {} : fileColumns(input.kind, file)

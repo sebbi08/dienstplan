@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { BEM_ANSWERS, BEM_LIMITS, BEM_MEASURE_STATUSES, BEM_STEP_KINDS } from '../shared/domain/bem'
-import { AUDIENCE_KEYS } from '../shared/domain/audience'
+import { AUDIENCE_KEYS, audienceFromVisibility } from '../shared/domain/audience'
 import { EVENT_VISIBILITIES } from '../shared/domain/calendarEvents'
 import {
   CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, OVERVIEW_FIELD_KEYS, SHEET_COLUMNS_MAX, SHEET_NAME_MAX,
@@ -798,11 +798,28 @@ const jsonField = <T extends z.ZodType>(schema: T) => z.string().max(100_000).tr
  * (only the Träger without „Leitung“) is the service's.
  */
 const audienceSchema = z.array(z.enum(AUDIENCE_KEYS)).max(AUDIENCE_KEYS.length * 2)
+const LEGACY_LEVELS: readonly unknown[] = ['all', 'managers', 'provider']
+/**
+ * A page opened before 0158_audience still sends the old level `visibility` (all / managers / provider) instead of
+ * `audience`: it counts exactly as the migration mapped it (all → all four, managers → Leitung, provider → none), so an
+ * old tab never creates a restricted note, contact category, Vorlage or „Wissen“ entry for everyone. `audience`, when
+ * sent too, wins; an unknown old level is refused (400). `asJson`: a multipart form, where `audience` is a JSON field.
+ */
+function withLegacyAudience<T extends z.ZodType>(schema: T, asJson = false) {
+  return z.preprocess((value) => {
+    if (value === null || typeof value !== 'object' || !('visibility' in value)) return value
+    const { visibility, ...rest } = value as Record<string, unknown>
+    if ('audience' in rest) return rest
+    if (!LEGACY_LEVELS.includes(visibility)) return { ...rest, audience: visibility === undefined ? undefined : 'invalid' }
+    const audience = audienceFromVisibility(visibility as 'all' | 'managers' | 'provider')
+    return { ...rest, audience: asJson ? JSON.stringify(audience) : audience }
+  }, schema)
+}
 // Print templates: the change of title, category, „Wer sieht ihn?“ (`audience`) and „Gilt für“, and the form fields of the upload (multipart,
 // so all text; `facilityIds` and `groupTargets` as JSON). A facility's template names one of the facility's categories
 // or subcategories (`categoryId`), a template of the Träger the category name and optionally a subcategory name (the
 // service says which one is missing). A change without `scope` keeps „Gilt für“.
-export const printTemplateSchema = z.object({
+export const printTemplateSchema = withLegacyAudience(z.object({
   title: z.string().max(200),
   categoryId: z.number().int().positive().nullish(),
   categoryName: z.string().max(60).nullish(),
@@ -813,8 +830,8 @@ export const printTemplateSchema = z.object({
   groupTargets: targetGroups.optional(),
   // Also create the category where it is missing (the Träger, several or all facilities).
   createCategories: z.boolean().optional(),
-})
-export const printTemplateFields = z.object({
+}))
+export const printTemplateFields = withLegacyAudience(z.object({
   title: z.string().max(200),
   categoryId: z.coerce.number().int().positive().optional(),
   categoryName: z.string().max(60).optional(),
@@ -824,7 +841,7 @@ export const printTemplateFields = z.object({
   facilityIds: jsonField(targetFacilityIds).optional(),
   groupTargets: jsonField(targetGroups).optional(),
   createCategories: formFlag,
-})
+}), true)
 /**
  * The new order of one list of „Vorlagen“, both kinds together: a subcategory of the facility, the entries directly in a
  * category („Allgemein“: the category's id), or null for „Vom Träger“ (PDF templates) or the Bögen without a category.
@@ -836,10 +853,11 @@ export const templateOrderSchema = z.object({
 // The categories of a facility; `parentId` (only when creating) makes a subcategory of that category. A change keeps
 // where the category sits: a `parentId` there is refused (400), as moving to another category is not offered.
 // `confirmHidingForms`: the editor confirmed that Bögen in it would no longer be seen by some who fill them in.
-export const templateCategoryUpdateSchema = z.object({
+const templateCategoryFields = z.object({
   name: z.string().max(60), audience: audienceSchema, confirmHidingForms: z.boolean().optional(),
 }).strict()
-export const templateCategorySchema = templateCategoryUpdateSchema.extend({ parentId: z.number().int().positive().nullish() })
+export const templateCategoryUpdateSchema = withLegacyAudience(templateCategoryFields)
+export const templateCategorySchema = withLegacyAudience(templateCategoryFields.extend({ parentId: z.number().int().positive().nullish() }))
 /** Replacing the file sends the file alone. */
 export const noFields = z.object({})
 
@@ -1123,14 +1141,14 @@ export const teamMeetingQuery = z.object({
 /**
  * A note of the facility; text (1–1000 after trimming), „gilt bis“, the group and whether the writer may choose the
  * audience „Sichtbar für“ are checked by the service. No default for the audience: absent, a new note is for everyone
- * and a change keeps the stored one (a page from before the field must not widen a restricted note).
+ * and a change keeps the stored one; an old page's `visibility` is mapped (withLegacyAudience), so it never widens a note.
  */
-export const noteInputSchema = z.object({
+export const noteInputSchema = withLegacyAudience(z.object({
   groupId: z.number().int().nullable(),
   validUntil: z.string().max(20).nullable(),
   text: z.string().max(5000),
   audience: audienceSchema.optional(),
-})
+}))
 /**
  * The notes page: `group` (absent or empty = all, `facility` = only the whole facility, else a group id; that group's
  * notes and the facility's), `q` the search (trimmed, at most 100 chars; empty = no search).
@@ -1163,7 +1181,7 @@ export const bemSettingsSchema = z.object({ text: z.string().max(BEM_LIMITS.invi
 // The address book („Kontakte“): the lengths as in the form; e-mail, website and the category are checked by the service.
 const contactText = (limit: number) => z.string().max(limit)
 // A contact, with „Gilt für“ (left out on create: the facility's own; on a change: as it is).
-export const contactSchema = z.object({
+export const contactSchema = withLegacyAudience(z.object({
   scope: z.enum(DOCUMENT_SCOPES).optional(),
   facilityIds: targetFacilityIds.optional(),
   groupTargets: targetGroups.optional(),
@@ -1182,15 +1200,15 @@ export const contactSchema = z.object({
   website: contactText(CONTACT_LIMITS.website),
   note: contactText(CONTACT_LIMITS.note),
   audience: audienceSchema,
-})
-export const contactCategorySchema = z.object({
+}))
+export const contactCategorySchema = withLegacyAudience(z.object({
   name: z.string().max(CONTACT_LIMITS.categoryName), audience: audienceSchema.optional(),
-})
+}))
 
 // „Wissen“: an entry as multipart form fields (all strings; the PDF of a file entry as `file`). The service checks the
 // lengths (title, description, text), the link, „Stand vom“ and the category with its own German messages, so the
 // limits here only keep out what is far too big.
-export const knowledgeEntryFields = z.object({
+export const knowledgeEntryFields = withLegacyAudience(z.object({
   kind: z.enum(KNOWLEDGE_KINDS),
   title: z.string().max(KNOWLEDGE_LIMITS.title + 100),
   description: z.string().max(KNOWLEDGE_LIMITS.description + 100).default(''),
@@ -1207,12 +1225,13 @@ export const knowledgeEntryFields = z.object({
   facilityIds: jsonField(targetFacilityIds).optional(),
   groupTargets: jsonField(targetGroups).optional(),
   createCategories: formFlag,
-})
+}), true)
 // A change keeps where the category sits: a `parentId` there is refused (400).
-export const knowledgeCategoryUpdateSchema = z.object({
+const knowledgeCategoryFields = z.object({
   name: z.string().max(KNOWLEDGE_LIMITS.categoryName), audience: audienceSchema,
 }).strict()
-export const knowledgeCategorySchema = knowledgeCategoryUpdateSchema.extend({ parentId: z.number().int().positive().nullish() })
+export const knowledgeCategoryUpdateSchema = withLegacyAudience(knowledgeCategoryFields)
+export const knowledgeCategorySchema = withLegacyAudience(knowledgeCategoryFields.extend({ parentId: z.number().int().positive().nullish() }))
 /** ▲/▼ in „Wissen“: the new order of one list – a subcategory, a category's own entries (its id), or null for „Vom Träger“. */
 export const knowledgeOrderSchema = z.object({
   categoryId: z.number().int().positive().nullable(),

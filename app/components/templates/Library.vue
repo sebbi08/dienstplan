@@ -800,7 +800,7 @@ const entryIcon = (entry: LibraryEntry) => (entry.type === 'form' ? 'i-lucide-cl
             </template>
           </template>
           <AudiencePicker
-            v-model="form.audience" :label="de.printTemplates.visibility" :viewer="audienceViewer"
+            v-model="form.audience" :label="de.printTemplates.visibility" :viewer="audienceViewer" :original="editing?.audience ?? null"
             :description="forAll ? de.printTemplates.globalVisibilityHint : de.printTemplates.visibilityHint"
           />
           <div class="flex gap-2">

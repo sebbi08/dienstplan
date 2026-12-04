@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import {
-  canonicalAudience, EVERYONE as EVERYONE_AUDIENCE, intersectAudiences, mayGiveAudience, type AudienceKey, type AudienceSet,
+  canonicalAudience, EVERYONE as EVERYONE_AUDIENCE, intersectAudiences, mayChangeAudience, type AudienceKey, type AudienceSet,
 } from '../../shared/domain/audience'
 import {
   facilitiesLosing, groupsAllow, inFacilityScope, isOrphan, seesAllGroups, type Audience, type ItemTargets,
@@ -235,10 +235,10 @@ function globalFiling(input: PrintTemplateMeta): { categoryId: null; categoryNam
   return { categoryId: null, categoryName, subcategoryName }
 }
 
-/** „Wer sieht ihn?“ as the actor may give it (403 otherwise: only the Träger leaves out „Leitung“). */
-function checkedAudience(role: Role, audience: AudienceSet): AudienceKey[] {
+/** „Wer sieht ihn?“ as the actor may give it (403 otherwise: only the Träger leaves out „Leitung“); unchanged (`current`) always. */
+function checkedAudience(role: Role, audience: AudienceSet, current: AudienceSet | null = null): AudienceKey[] {
   const checked = canonicalAudience(audience)
-  if (!mayGiveAudience(role, checked)) throw new ServiceError(403, 'forbidden')
+  if (!mayChangeAudience(role, current, checked)) throw new ServiceError(403, 'forbidden')
   return checked
 }
 
@@ -401,7 +401,7 @@ export function updateTemplate(db: Db, actor: TemplateActor, id: number, meta: P
   const filing = own
     ? { categoryId: chosenCategory(db, actor.role, facilityId!, meta.categoryId).id, categoryName: null, subcategoryName: null }
     : globalFiling(meta)
-  const audience = checkedAudience(actor.role, meta.audience ?? row.audience)
+  const audience = checkedAudience(actor.role, meta.audience ?? row.audience, row.audience)
   const targets = checkedTargets(db, scope, facilityId, meta.scope === undefined ? { ...current, scope } : meta)
   const before = subTabsOf(db, row)
   db.transaction((tx) => {

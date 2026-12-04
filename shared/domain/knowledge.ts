@@ -6,8 +6,8 @@ import type { GermanState } from './states'
 
 /**
  * „Wissen“ (Dokumente → Wissen): the facility's knowledge library – PDFs, links to official pages and short formatted
- * texts – in categories of the facility's own with a visibility like the print template categories (all / Leitung and
- * Träger / Träger only). An entry may ask its readers for „Gelesen und verstanden“; a change of its content asks again.
+ * texts – in categories of the facility's own with „Wer sieht sie?“ like the print template categories (the checkboxes
+ * of shared/domain/audience.ts). An entry may ask its readers for „Gelesen und verstanden“; a change of its content asks again.
  */
 
 /** What an entry holds: a PDF file, a link (http/https) or a short formatted text. */

@@ -224,7 +224,7 @@ async function save() {
             </UFormField>
           </template>
         </template>
-        <AudiencePicker v-model="form.audience" :label="f.visibility" :viewer="viewer" :description="t.visibilityHint" />
+        <AudiencePicker v-model="form.audience" :label="f.visibility" :viewer="viewer" :description="t.visibilityHint" :original="entry?.audience ?? null" />
 
         <UFormField v-if="form.kind === 'file'" :label="entry?.kind === 'file' ? f.replaceFile : f.file" :required="entry?.kind !== 'file'"
           :description="entry?.kind === 'file' && entry.fileSize ? t.currentFile(formatSize(entry.fileSize)) : undefined"

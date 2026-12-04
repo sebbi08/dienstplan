@@ -4596,7 +4596,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - Bei **Kontakten** (Kategorie und Kontakt), **Vorlagen** (Kategorie, Unterkategorie und PDF – die Kategorien gelten
   auch für die Bögen), **Wissen** (Kategorie, Unterkategorie und Eintrag) und **Notizen** sagt „Wer sieht sie/ihn?“ bzw.
   „Sichtbar für“ mit Kästchen, wer etwas sieht: **Leitung**, **Gruppenleitung**, **Mitarbeitende** (mit eigenem Konto am
-  Handy oder Computer) und **Tablet** (das Kita-Tablet, auch wenn es jemand aufgeschlossen hat). Der **Träger** ist immer
+  Handy oder Computer) und **Tablet** (das Kita-Tablet, auch wenn es jemand aufgeschlossen hat – Ausnahme: Bögen in der
+  Kinderakte und bei Unfällen gehen am aufgeschlossenen Tablet nach der Rolle der Person, siehe Abschnitt 19). Der **Träger** ist immer
   dabei (angehakt und nicht abwählbar). In Listen steht kurz, wer es sieht: „alle“, z. B. „Leitung · Tablet“ oder „nur
   Träger“.
 - **Kategorie und Eintrag zusammen:** Sehen kann einen Eintrag nur, wer **bei beiden** angehakt ist (bei einer
@@ -4604,7 +4605,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Träger und das Tablet, aber keine Mitarbeitenden und keine Gruppenleitung.
 - **Wer darf was abwählen?** Nur der **Träger** darf „Leitung“ wegnehmen; ohne „Leitung“ sieht die Leitung den Eintrag gar
   nicht (sie kann ihn dann auch nicht ändern). Für alle anderen bleibt „Leitung“ angehakt (und das Kästchen der eigenen
-  Rolle, damit niemand etwas vor sich selbst versteckt); der Server lehnt das Abwählen ebenfalls ab. Gruppenleitung,
+  Rolle, damit niemand etwas vor sich selbst versteckt); der Server lehnt das Abwählen ebenfalls ab. Wer etwas ohne
+  „Leitung“ des Trägers bearbeiten darf (z. B. eine Gruppenleitung bei einer Notiz für die Gruppenleitungen), sieht die
+  Kästchen nur und speichert sie unverändert – „Leitung“ kommt dabei nie von selbst dazu. Gruppenleitung,
   Mitarbeitende und Tablet setzt frei, wer den Eintrag heute bearbeiten darf. Nimmt der Träger „Leitung“ bei einer Kategorie
   mit Einträgen weg, fragt die App vorher nach.
 - **Kontakte:** „Leitung“ heißt dort wie bisher: wer die Kontakte pflegt („Kontakte: pflegen“). Eine Leitung ohne dieses
@@ -4614,7 +4617,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   erwarteten Lesebestätigungen bei „Wissen“ zählen nur, was die Person sehen kann (mit dem eigenen Konto oder am Tablet).
 - **Beim Update (Migration 0158)** wurde aus den drei Stufen genau dieselbe Sichtbarkeit: „Alle (auch Mitarbeitende und
   Tablet)“ → alle vier Kästchen, „Nur Leitung und Träger“ → nur „Leitung“, „Nur Träger“ → kein Kästchen. Niemand sieht
-  danach mehr oder weniger als vorher. Die neuen Einstellungen stehen in der Spalte `audience`; die alte Spalte
+  danach mehr oder weniger als vorher. Eine Seite, die noch von vor dem Update offen ist, schickt die alte Stufe; sie
+  zählt genauso (z. B. „Nur Leitung und Träger“ → nur „Leitung“), nie als „alle“. Die neuen Einstellungen stehen in der Spalte `audience`; die alte Spalte
   `visibility` (bei den Unterschriften `source_visibility`) bleibt für ein Zurückgehen auf die alte Version erhalten,
   wird aber nicht mehr gelesen oder geschrieben und in einer späteren Version entfernt. **Achtung beim Zurückgehen:**
   Was nach dem Update angelegt oder geändert wurde, steht dort noch mit dem alten Wert bzw. „Alle“ – vor einem Zurückgehen

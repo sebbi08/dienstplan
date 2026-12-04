@@ -146,7 +146,10 @@ const deletable = (category: KnowledgeCategoryDto, subcategories: number) =>
           <UFormField :label="editingSub ? t.subName : t.name" required>
             <UInput ref="nameInput" v-model="form.name" :maxlength="KNOWLEDGE_LIMITS.categoryName" class="w-full" required />
           </UFormField>
-          <AudiencePicker v-model="form.audience" :label="t.visibility" :viewer="viewer" :description="editingSub ? t.subVisibilityHint : undefined" />
+          <AudiencePicker
+            v-model="form.audience" :label="t.visibility" :viewer="viewer" :description="editingSub ? t.subVisibilityHint : undefined"
+            :original="categories.find(category => category.id === editingId)?.audience ?? null"
+          />
           <div class="flex gap-2">
             <UButton type="submit" :label="editingId === null ? (parent ? t.addSub : t.add) : de.common.save" :loading="busy" :disabled="busy" />
             <UButton v-if="editingId !== null || parent" type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="startNew" />

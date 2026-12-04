@@ -165,6 +165,7 @@ async function save() {
         <!-- „Wer sieht ihn?“: on top of the category's „Wer sieht sie?“ (under „Vom Träger“ it alone counts). -->
         <AudiencePicker
           v-model="form.audience" :label="t.visibility" :viewer="viewer" :description="forAll ? t.globalVisibilityHint : t.visibilityHint"
+          :original="contact?.audience ?? null"
           class="sm:col-span-2"
         />
         <div class="flex gap-2 sm:col-span-2">

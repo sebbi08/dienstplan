@@ -106,6 +106,15 @@ export function mayGiveAudience(viewer: AudienceViewer, audience: AudienceSet): 
   return audience.includes('admin') && seesAudience(viewer, audience)
 }
 
+/**
+ * Whether the viewer may save `after` for an item that has `before` (null: a new item): an unchanged audience always
+ * (a Gruppenleitung fixing a typo in the Träger's note without „Leitung“ neither adds „Leitung“ nor is refused); a
+ * changed or new one only as `mayGiveAudience` allows.
+ */
+export function mayChangeAudience(viewer: AudienceViewer, before: AudienceSet | null, after: AudienceSet): boolean {
+  return (before !== null && storedAudience(before) === storedAudience(after)) || mayGiveAudience(viewer, after)
+}
+
 /** The checkboxes the viewer cannot untick (shown checked and disabled): none for the Träger, else the Leitung and their own. */
 export function lockedAudienceKeys(viewer: AudienceViewer): AudienceKey[] {
   const keys = viewerKeys(viewer)

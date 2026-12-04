@@ -88,7 +88,7 @@ async function save() {
           <USelect v-if="write.facility" v-model="form.group" :items="groupItems" class="w-full" :aria-label="t.for" />
           <p v-else class="text-sm">{{ fixedGroupName }}</p>
         </UFormField>
-        <AudiencePicker v-model="form.audience" :label="t.visibility" :viewer="viewer" />
+        <AudiencePicker v-model="form.audience" :label="t.visibility" :viewer="viewer" :original="note?.audience ?? null" />
         <UFormField :label="t.validUntil" :description="t.validUntilHint">
           <DateTextInput v-model="form.validUntil" :min="note ? undefined : today" :aria-label="t.validUntil" class="w-full sm:w-56" />
         </UFormField>

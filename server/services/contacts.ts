@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import {
-  canonicalAudience, contactAudienceViewer, EVERYONE, mayGiveAudience, seesAudience, type AudienceKey, type AudienceSet, type AudienceViewer,
+  canonicalAudience, contactAudienceViewer, EVERYONE, mayChangeAudience, seesAudience, type AudienceKey, type AudienceSet, type AudienceViewer,
 } from '../../shared/domain/audience'
 import {
   CONTACT_LIMITS, DEFAULT_CONTACT_CATEGORIES, comparableContactName, contactAudience, hiddenFromLeitung, isEmailAddress,
@@ -92,10 +92,14 @@ function loadCategory(db: Db, actor: ContactActor, id: number): CategoryRow {
   return row
 }
 
-/** „Wer sieht sie?“ as the actor may give it: the Träger any, everyone else only with „Leitung“ ticked (else 403). */
-function checkedAudience(actor: ContactActor, audience: AudienceSet): AudienceKey[] {
+/**
+ * „Wer sieht sie/ihn?“ as the actor may give it: the Träger any, everyone else only with „Leitung“ (and what they see
+ * themselves) ticked (else 403); an unchanged one (`current`, the stored audience) always – „Leitung“ is never added
+ * on anyone's behalf.
+ */
+function checkedAudience(actor: ContactActor, audience: AudienceSet, current: AudienceSet | null = null): AudienceKey[] {
   const checked = canonicalAudience(audience)
-  if (!mayGiveAudience(audienceViewer(actor), checked)) throw new ServiceError(403, 'forbidden')
+  if (!mayChangeAudience(audienceViewer(actor), current, checked)) throw new ServiceError(403, 'forbidden')
   return checked
 }
 
@@ -112,7 +116,7 @@ export function createContactCategory(db: Db, actor: ContactActor, input: Contac
 /** Renames the category and sets who sees it (without `audience` that stays as it is). */
 export function renameContactCategory(db: Db, actor: ContactActor, id: number, input: ContactCategoryInput): void {
   const current = loadCategory(db, actor, id)
-  const audience = checkedAudience(actor, input.audience ?? current.audience)
+  const audience = checkedAudience(actor, input.audience ?? current.audience, current.audience)
   db.update(contactCategories).set({ name: uniqueCategoryName(db, actor.facilityId, input.name, current), audience })
     .where(eq(contactCategories.id, id)).run()
 }
@@ -319,7 +323,7 @@ const field = (value: string, limit: number) => value.trim().slice(0, limit)
  * (400 contact_email_invalid) and a website with http or https (400 contact_website_invalid; without a scheme https://
  * is put in front); „Wer sieht ihn?“ only as the actor may give it (403: „Nur Träger“ is the Träger's).
  */
-function checkedFields(actor: ContactActor, input: ContactInput) {
+function checkedFields(actor: ContactActor, input: ContactInput, current: ContactRow | null = null) {
   const organisation = field(input.organisation, CONTACT_LIMITS.organisation)
   if (organisation === '') throw new ServiceError(400, 'contact_organisation_required')
   const email = field(input.email, CONTACT_LIMITS.email)
@@ -338,7 +342,7 @@ function checkedFields(actor: ContactActor, input: ContactInput) {
     city: field(input.city, CONTACT_LIMITS.city),
     website,
     note: field(input.note, CONTACT_LIMITS.note),
-    audience: checkedAudience(actor, input.audience),
+    audience: checkedAudience(actor, input.audience, current?.audience ?? null),
   }
 }
 
@@ -421,7 +425,7 @@ export function updateContact(db: Db, actor: ContactActor, id: number, input: Co
   // An own contact stays with its facility; the Träger's becomes the active facility's.
   const facilityId = own ? row.facilityId ?? actor.facilityId : null
   if (own && facilityId !== actor.facilityId) throw new ServiceError(403, 'forbidden')
-  const values = { ...checkedFields(actor, input), ...filing(db, actor, own, input) }
+  const values = { ...checkedFields(actor, input, row), ...filing(db, actor, own, input) }
   const targets = checkedTargets(db, scope, facilityId, input.scope === undefined ? { ...current, scope } : input)
   db.transaction((tx) => {
     tx.update(contacts).set({ ...values, facilityId, allFacilities: targets.allFacilities, updatedAt: now.toISOString(), updatedBy: actor.id })

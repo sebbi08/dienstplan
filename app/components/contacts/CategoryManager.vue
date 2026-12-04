@@ -107,7 +107,7 @@ async function remove(category: ContactCategoryDto) {
           <UFormField :label="t.name" required>
             <UInput ref="nameInput" v-model="form.name" :maxlength="CONTACT_LIMITS.categoryName" class="w-full" required />
           </UFormField>
-          <AudiencePicker v-model="form.audience" :label="t.visibility" :viewer="viewer" />
+          <AudiencePicker v-model="form.audience" :label="t.visibility" :viewer="viewer" :original="categories.find(category => category.id === editingId)?.audience ?? null" />
           <div class="flex gap-2">
             <UButton type="submit" :label="editingId === null ? t.add : de.common.save" :loading="busy" :disabled="busy" />
             <UButton v-if="editingId !== null" type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="startNew" />

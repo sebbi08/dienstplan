@@ -97,7 +97,7 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
         ['terminal/stamp.post.ts', 'terminal/offline-stamps.post.ts', 'terminal/status.get.ts']),
       ability('sign', 'Zu unterschreiben', 'Die eigenen Unterschrifts-Anfragen mit Name und PIN ansehen, unterschreiben oder ablehnen (eigenes kurzes Aufschließen nur dafür, ohne die Kinder).',
         SIGN_ROUTES),
-      ability('plan', 'Dienstplan ansehen und drucken', 'Nur der freigegebene Plan, ohne Stunden; Krank, Kind krank, Mutterschutz und Beschäftigungsverbot stehen nur als „abwesend“, Termine nur die für „Alle“ und die mit „Für alle sichtbar“, jeweils mit „Auch am Tablet“.',
+      ability('plan', 'Dienstplan ansehen und drucken', 'Nur der freigegebene Plan, ohne Stunden; Krank, Kind krank, Mutterschutz und Beschäftigungsverbot stehen nur als „abwesend“, Termine nur die für „Alle“ und die mit „Für alle sichtbar“, jeweils mit „Auch am Tablet“ (im Ausdruck alle für „Alle“).',
         ['plan/[year]/[month].get.ts']),
       ability('teamMeetings', 'Teamsitzungen', 'Anlegen und protokollieren; das freigegebene Protokoll mit Name und PIN „gelesen und unterzeichnen“.',
         ['team-meetings/index.get.ts', 'team-meetings/index.post.ts', 'team-meetings/[id].get.ts', 'team-meetings/[id].put.ts',

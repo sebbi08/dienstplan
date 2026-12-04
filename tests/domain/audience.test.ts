@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   AUDIENCE_KEYS, EVERYONE, audienceFromVisibility, audienceKeyOf, audienceLabel, canonicalAudience, contactAudienceViewer,
-  intersectAudiences, lockedAudienceKeys, losesAudience, mayGiveAudience, parseAudience, seesAudience, storedAudience,
+  intersectAudiences, lockedAudienceKeys, losesAudience, mayChangeAudience, mayGiveAudience, parseAudience, seesAudience, storedAudience,
 } from '../../shared/domain/audience'
 import type { Role } from '../../shared/types/api'
 
@@ -105,6 +105,18 @@ describe('audience: who may give it', () => {
     expect(mayGiveAudience('group_lead', ['admin'])).toBe(false)
     expect(mayGiveAudience('group_lead', ['admin', 'group_lead'])).toBe(true)
     expect(mayGiveAudience(['admin', 'group_lead'], ['admin'])).toBe(true)
+  })
+
+  it('keeps an unchanged audience for any editor; a change follows the rules', () => {
+    // The Träger's note for Gruppenleitung only: the Gruppenleitung may save it unchanged (a typo fix) …
+    expect(mayChangeAudience('group_lead', ['group_lead'], ['group_lead'])).toBe(true)
+    // … but not change it without „Leitung“, nor untick her own box.
+    expect(mayChangeAudience('group_lead', ['group_lead'], ['group_lead', 'staff'])).toBe(false)
+    expect(mayChangeAudience('group_lead', ['admin', 'group_lead'], ['admin'])).toBe(false)
+    expect(mayChangeAudience('group_lead', ['admin', 'group_lead'], ['admin', 'group_lead', 'tablet'])).toBe(true)
+    // A new item (no stored audience) follows the rules.
+    expect(mayChangeAudience('admin', null, ['tablet'])).toBe(false)
+    expect(mayChangeAudience('provider', ['admin'], [])).toBe(true)
   })
 
   it('locks the Leitung (and the own checkbox) for everyone but the Träger', () => {

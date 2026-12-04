@@ -5,7 +5,7 @@ import {
   categoriesInTreeOrder, categoryNameList, categoryPlacer, foldCategoryName, seesAll, seesCategoryNode, spotAudiences, swappedSiblings,
 } from '../../shared/domain/templateCategories'
 import {
-  canonicalAudience, intersectAudiences, losesAudience, mayGiveAudience, storedAudience, type AudienceKey, type AudienceSet,
+  canonicalAudience, intersectAudiences, losesAudience, mayChangeAudience, storedAudience, type AudienceKey, type AudienceSet,
 } from '../../shared/domain/audience'
 import type { CategoryNameDto, Role, SessionUser, TemplateCategoryDto, TemplateCategoryInput } from '../../shared/types/api'
 import type { Db } from '../db/client'
@@ -179,9 +179,10 @@ function checkedInput(
   actor: CategoryActor, all: readonly CategoryRow[], input: TemplateCategoryInput, parentId: number | null, current: CategoryRow | null,
 ): { name: string; audience: AudienceKey[] } {
   const name = checkedCategoryName(input.name)
-  // Only the Träger leaves out „Leitung“ (and nobody gives what they would no longer see themselves).
+  // Only the Träger leaves out „Leitung“ (and nobody gives what they would no longer see themselves); an unchanged
+  // audience is kept as it is.
   const audience = canonicalAudience(input.audience)
-  if (!mayGiveAudience(actor.role, audience)) throw new ServiceError(403, 'forbidden')
+  if (!mayChangeAudience(actor.role, current?.audience ?? null, audience)) throw new ServiceError(403, 'forbidden')
   if (name !== current?.name) {
     const clash = all.some(row => row.id !== current?.id && row.parentId === parentId && comparableCategoryName(row.name) === comparableCategoryName(name))
     if (clash) throw new ServiceError(409, 'template_category_name_taken')

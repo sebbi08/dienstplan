@@ -9,7 +9,10 @@ import { eventAudienceOf, loadCalendarEvents } from '../../server/services/calen
 import { listContacts } from '../../server/services/contacts'
 import { listNotes, type NotesActor } from '../../server/services/facilityNotes'
 import { listKnowledge } from '../../server/services/knowledge'
+import { listTemplates as listFormTemplates } from '../../server/services/formTemplates'
+import { listTemplates } from '../../server/services/printTemplates'
 import { listCategories } from '../../server/services/templateCategories'
+import type { PermissionKey } from '../../shared/domain/permissions'
 import type { Role } from '../../shared/types/api'
 import { addUser } from '../helpers/fixtures'
 
@@ -85,6 +88,15 @@ describe('0158_audience', () => {
         .run(facility, `W ${level}`, `Wissen ${level}`, NOW, NOW, NOW)
       sqlite.prepare('insert into template_categories (facility_id, name, sort_order, visibility) values (?, ?, 99, ?)').run(facility, `Vorlagen ${level}`, level)
     }
+    // A PDF of each level in a category for all, and a Bogen in the category of each level.
+    for (const level of LEVELS) {
+      sqlite.prepare(`insert into print_templates (facility_id, title, category_id, visibility, mime_type, size, data, uploaded_at, updated_at)
+        values (?, ?, (select id from template_categories where name = 'Vorlagen all'), ?, 'application/pdf', 1, x'00', ?, ?)`)
+        .run(facility, `PDF ${level}`, level, NOW, NOW)
+      sqlite.prepare(`insert into form_templates (facility_id, kind, name, content, created_at, updated_at, category_id)
+        values (?, 'staff', ?, '{"sections":[]}', ?, ?, (select id from template_categories where name = ?))`)
+        .run(facility, `Bogen ${level}`, NOW, NOW, `Vorlagen ${level}`)
+    }
     sqlite.prepare(`insert into calendar_events (facility_id, date, title, visibility) values (?, '2026-12-01', 'Elternabend', 'all')`).run(facility)
     // Who saw which level until now: the Träger all three, Leitung (who maintains the contacts) all but the Träger's, the rest „all“.
     const seenBefore: Record<Role, readonly string[]> = {
@@ -105,7 +117,20 @@ describe('0158_audience', () => {
         .toEqual(expected('Wissen').sort())
       expect(listCategories(db, viewer).map(row => row.name).filter(name => name.startsWith('Vorlagen ')).sort(), `${role} templates`)
         .toEqual(expected('Vorlagen').sort())
+      expect(listTemplates(db, viewer).map(row => row.title).filter(title => title.startsWith('PDF ')).sort(), `${role} PDFs`)
+        .toEqual(expected('PDF').sort())
+      expect(listFormTemplates(db, facility, undefined, viewer).map(row => row.name).filter(name => name.startsWith('Bogen ')).sort(), `${role} Bögen`)
+        .toEqual(expected('Bogen').sort())
     }
+    // Rights other than the defaults: contacts went by contacts.manage, not by role.
+    const without = (user: typeof users.admin, key: PermissionKey) => ({ ...user!, facilityId: facility, permissions: new Set([...user!.permissions].filter(other => other !== key)) })
+    const withKey = (user: typeof users.admin, key: PermissionKey) => ({ ...user!, facilityId: facility, permissions: new Set([...user!.permissions, key]) })
+    const contactsOf = (viewer: Parameters<typeof listContacts>[1]) => listContacts(db, viewer).contacts.map(entry => entry.organisation)
+      .filter(name => name.startsWith('Kontakt ')).sort()
+    // A Leitung without „Kontakte: pflegen“ saw only „all“; a Gruppenleitung or Mitarbeiter with it also „managers“.
+    expect(contactsOf(without(users.admin, 'contacts.manage'))).toEqual(['Kontakt all'])
+    expect(contactsOf(withKey(users.group_lead, 'contacts.manage'))).toEqual(['Kontakt all', 'Kontakt managers'])
+    expect(contactsOf(withKey(users.observer, 'contacts.manage'))).toEqual(['Kontakt all', 'Kontakt managers'])
     const tablet = eventAudienceOf(db, users.terminal!)
     expect(loadCalendarEvents(db, facility, '2026-12-01', '2026-12-31', tablet).map(entry => entry.title)).toEqual(['Elternabend'])
   })

@@ -8,7 +8,7 @@ import type { Role } from '../types/api'
  * - An item of the Träger (`facilityId` null) is for all facilities (also later ones) or for the facilities chosen.
  * - In each facility it is for all groups or only for the groups chosen there.
  *
- * Who sees an item in a facility: the facility is in its scope, its visibility (and its category's) allows the role,
+ * Who sees an item in a facility: the facility is in its scope, its „Wer sieht …?“ (and its category's) allows the role,
  * and it is for all groups there, or the viewer is Leitung or Träger, or the viewer's home group is one of the groups
  * chosen there. The tablet counts as the person who unlocked it (their home group); locked, it has none. Helpers of
  * other facilities and people without a home group therefore see only items for all groups. A facility limited to

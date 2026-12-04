@@ -187,6 +187,7 @@ const deletable = (category: TemplateCategoryDto, subcategories: number) =>
           </UFormField>
           <AudiencePicker
             v-model="form.audience" :label="t.visibility" :viewer="viewer" :disabled="visibilityLocked"
+            :original="categories.find(category => category.id === editingId)?.audience ?? null"
             :description="visibilityLocked ? de.templateLibrary.otherKindHint : editingSub ? t.subVisibilityHint : undefined"
           />
           <div class="flex gap-2">
