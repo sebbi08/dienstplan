@@ -31,3 +31,14 @@ export function openItemLinks(items: MyOpenItemsDto): OpenItemLink[] {
 export function openItemsCount(links: readonly OpenItemLink[]): number {
   return links.reduce((sum, link) => sum + link.count, 0)
 }
+
+/** The phone's one line for „Offen für dich“: „6 Dinge zu erledigen“ (a tap shows the lines). */
+export function openItemsLineText(links: readonly OpenItemLink[]): string {
+  return de.openItems.line(openItemsCount(links))
+}
+
+/** The phone's menu button: „Menü (6)“ with the same count as „Offen für dich“ (plain „Menü“ while nothing is open). */
+export function menuButtonLabel(links: readonly OpenItemLink[]): string {
+  const count = openItemsCount(links)
+  return count ? `${de.nav.menu} (${count})` : de.nav.menu
+}

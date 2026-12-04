@@ -2197,6 +2197,12 @@ Ist das Modul Urlaubsanträge aktiv, wählt man unter **„Mein Urlaub“** im A
   eingetragen ist – die Person ist an dem Tag ja da. Steht ÜF mit Uhrzeit allein in der Zelle, fehlt die Person den
   ganzen Tag und zählt mit. Anträge sind immer ganze Tage und zählen. Im Jahreskalender und in der Urlaubsplanung
   erscheint ÜF türkis als „Überstundenfrei“ (auch ÜF mit Uhrzeit).
+- **Oben auf „Mein Urlaub“** steht eine kurze Zeile statt der Zahlenkästen, z. B. „Noch frei: 32 Tage (davon 32 aus
+  2026, bis 31.03.2027 nehmen) · beantragt: 5 Tage“. „Noch frei“ ist „frei verfügbar“ des gewählten Jahres; der Teil
+  in Klammern erscheint, solange der Hinweis auf Resturlaub läuft (ab 1. Oktober bis zum Verfallsdatum); „beantragt“
+  zählt die Tage der offenen Urlaubsanträge. Die Kästen und Listen der Jahre liegen hinter **„Einzelheiten“**; beim
+  Folgejahr steht unter „Übertrag Vorjahr“ „voraussichtlich, verfällt am 31.03.“. **„Zurückziehen“** ist bei offenen
+  Anträgen ein richtiger Knopf.
 
 ### Urlaubsplanung: „Alle Anträge und Urlaube“ und offene Anträge im Jahreskalender
 
@@ -4006,10 +4012,13 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
     dem, was für die Person selbst wartet. Leitung und Träger haben auf der Seite **Dienstplan** dafür keinen Kasten,
     sondern in der Kopfzeile den Knopf **„Offen (n)“**, der dieselbe Liste seitlich öffnet (n zählt alles zusammen, was
     die Zeilen zählen). Die Liste nennt jeweils mit Zahl und Link: Dokumente zu unterschreiben (davon überfällige), Einträge „Gelesen und verstanden“, Selbstbeurteilungen zum Ausfüllen, der Hinweis
-    zum Resturlaub, Rückmeldungen zu eigenen Urlaubsanträgen (der letzten 14 Tage) und überfällige Pflichttermine (ein
+    zum Resturlaub, Rückmeldungen zu eigenen Urlaubsanträgen (der letzten 14 Tage; sobald die Person danach „Mein
+    Urlaub“ geöffnet hat, verschwindet die Rückmeldung sofort) und überfällige Pflichttermine (ein
     noch nie eingetragener zählt erst nach den ersten 4 Wochen der Beschäftigung). Ist nichts offen, fehlt der Kasten. Er
-    zeigt nur die eigenen Sachen der Person. Noch offen: Aufgaben aus Infogesprächen und Hospitationen erscheinen dort
-    (noch) nicht.
+    zeigt nur die eigenen Sachen der Person und steht nur im aktuellen Monat (blättert man in einen anderen Monat, fehlt
+    er). **Auf dem Handy** ist der Kasten nur eine Zeile, z. B. „Offen für dich: 6 Dinge zu erledigen ›“; Antippen klappt
+    die Liste auf. Die Zahl am Knopf **„Menü (n)“** auf dem Handy ist genau diese Zahl. Noch offen: Aufgaben aus
+    Infogesprächen und Hospitationen erscheinen dort (noch) nicht.
   - Wer nur das Recht für Schließzeiten hat (ohne den Jahreskalender zu bearbeiten), findet **Schließzeiten** weiter
     direkt unter **Mehr**.
   - Wer als Leitung oder Träger auch einen eigenen Mitarbeiter-Eintrag hat, findet unter **Meins** „Mein Dienstplan“,
@@ -4054,9 +4063,25 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   der Mülleimer, dann Hinweise, Krankmeldung und Protokoll, ganz unten **Abwesenheit** und das Feld **Begründung**.
 - **Mein Dienstplan:** Datum (mit Feiertag/Schließtag), die Dienste, die gestempelten Zeiten mit „Erfasst“, Info 1
   mit den Terminen und Ereignissen darunter, dann Info 2; geänderte Tage behalten den orangen Rand.
+- **„Heute“ ganz oben (Mein Dienstplan, aktueller Monat):** Auf dem Handy steht zuerst die blau umrandete Karte
+  **„Heute“** mit dem heutigen Dienst (Zeit, Pause, Gruppe), direkt darunter der große Knopf **Einstempeln/Ausstempeln**
+  und die heutigen Zeiten (nur einmal), dann eine Zeile **„Stundenkonto heute: …“** – Antippen zeigt „Voraussichtlich
+  Monatsende“. Darunter folgen „Offen für dich“ (eine Zeile), **„Morgen“** und die weiteren Tage. Die Tage vor heute
+  liegen hinter dem Knopf **„frühere Tage (n)“**. Blättert man in einen anderen Monat, stehen dort alle Tage der Reihe
+  nach, ohne Stempelknopf und ohne „Offen für dich“ (auch am Computer). Am Computer bleibt die Tabelle; die Zeile von
+  heute ist blau markiert.
+- **Urlaub im eigenen Plan:** An Tagen mit einem **offenen Antrag** steht in „Mein Dienstplan“ „Urlaub beantragt“ bzw.
+  „ÜF beantragt“. Ist der Antrag **genehmigt**, aber der Monat seitdem noch nicht wieder freigegeben, steht „Urlaub
+  genehmigt – wird noch eingetragen“ (bzw. „ÜF …“). Der Plan selbst ändert sich dadurch nicht; nach der nächsten
+  Freigabe steht dort wie gewohnt „Urlaub“. Das sieht nur die Person selbst.
+- **Stundenkonto noch nicht eingerichtet:** Ist bei einer Person „Stundenkonto ab“ leer und begannen ihre Wochenstunden
+  vor dem ersten Tag im Dienstplan der Einrichtung, würde das Stundenkonto alle Tage davor als Minus zählen. Die Person
+  sieht dann in ihren eigenen Ansichten (Mein Dienstplan, Vorschau beim Überstundenfrei-Antrag) statt der Zahl
+  „Stundenkonto noch nicht eingerichtet“. Abhilfe: auf der Seite der Person „Stundenkonto ab“ eintragen. Leitung und
+  Träger sehen die Zahl weiter.
 - **Freie Tage** (Wochenende, Urlaub, Tage ohne Dienst) ohne Stempelzeit, Hinweis oder Begründung sind nur eine schmale
-  graue Zeile. In der Zeiterfassung kann man dort mit „+“ trotzdem eine Zeit eintragen und über den Pfeil eine Abwesenheit
-  setzen.
+  graue Zeile; in „Mein Dienstplan“ ist ein freies Wochenende eine Zeile „Sa/So 05.–06.12. frei“. In der Zeiterfassung
+  kann man dort mit „+“ trotzdem eine Zeit eintragen und über den Pfeil eine Abwesenheit setzen.
 
 ## 25. Was noch fehlt
 
@@ -5109,7 +5134,8 @@ Kontos).
   Zeile gar nicht erst mit (auch keine Namen oder Zeiträume längerer Abwesenheiten); an den Tagen einer längeren
   Abwesenheit ohne Eintrag steht im Plan wie bisher „abwesend“.
 - **Das eigene Stundenkonto** bleibt sichtbar, wo es schon war: oben auf „Mein Dienstplan“ im Kasten der
-  Zeiterfassung („Stand heute“, „Voraussichtlich Monatsende“ – nur die eigenen Stunden). Ebenso sieht jeder unter „Mein
+  Zeiterfassung („Stand heute“, „Voraussichtlich Monatsende“ – nur die eigenen Stunden; auf dem Handy in der Karte
+  „Heute“, Abschnitt 24). Ebenso sieht jeder unter „Mein
   Dienstplan“ an den eigenen Tagen einer längeren Abwesenheit „Längere Abwesenheit“.
 - **Ausdruck und PDF zeigen die Stunden standardmäßig nicht** – für niemanden, auch nicht für die Leitung; nur mit dem
   Häkchen „Stunden mitdrucken“ (nächster Punkt, nur für die, die den Dienstplan bearbeiten dürfen) stehen sie

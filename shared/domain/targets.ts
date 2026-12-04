@@ -112,6 +112,20 @@ export function balanceStart(info: EmploymentInfo): IsoDate | null {
 }
 
 /**
+ * The hours account is not set up yet: „Stundenkonto ab“ is missing while the weekly hours started before the
+ * facility's plan (`firstPlanDay`: its earliest entry; today when that lies ahead or there is no plan yet), so the
+ * account counts the targets of every day before the app with nothing credited (huge values). The person's own views
+ * then say „Stundenkonto noch nicht eingerichtet“ instead of the number; the Leitung's views keep it. Without weekly
+ * hours there is nothing to count.
+ */
+export function balanceNotSetUp(info: EmploymentInfo, firstPlanDay: IsoDate | null, today: IsoDate): boolean {
+  if (info.balanceFrom != null) return false
+  const start = employmentStart(info)
+  const planFrom = firstPlanDay !== null && firstPlanDay < today ? firstPlanDay : today
+  return start !== null && start < planFrom
+}
+
+/**
  * The day counts in the hours account (from balanceStart on). The one rule for everything that adds up targets against
  * credited time: the balance, the plan's week differences and the time sheet's month totals.
  */

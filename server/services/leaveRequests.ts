@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm'
 import { isTimeOff, isWorkEntry, OVERTIME_OFF, timeOffMinutes } from '../../shared/domain/balance'
 import { closureFor, closureOnlyIn } from '../../shared/domain/closureOnlyLeave'
 import { addDays, dateRange, parseIsoDate } from '../../shared/domain/dates'
@@ -10,7 +10,8 @@ import { dailyTarget, isLeaveWorkday } from '../../shared/domain/targets'
 import { isTargetGapCode } from '../../shared/domain/warnings'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
-  CalendarRequestsDto, LeavePlanningDto, LeaveRequestDto, LeaveRequestKind, LeaveRequestPreviewDto, LeaveSettingsDto, SessionUser,
+  CalendarRequestsDto, LeavePlanningDto, LeaveRequestDto, LeaveRequestKind, LeaveRequestPreviewDto, LeaveSettingsDto, MyLeaveHint,
+  SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
@@ -18,7 +19,7 @@ import {
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { activeTrackingFrom } from './appSettings'
-import { computeBalances } from './balances'
+import { computeBalances, ownBalanceNotSetUp } from './balances'
 import { seesProtectedCodes } from '../lib/protectedCodes'
 import { getYearCalendar } from './calendar'
 import { applyToCells } from './entries'
@@ -287,7 +288,7 @@ function assertClosureOnlyRequest(db: Db, employee: EmployeeRecord, days: IsoDat
  */
 function overtimeOffPreview(
   db: Db, facilityId: number, employee: EmployeeRecord, days: IsoDate[], closures: ReturnType<typeof loadClosures>, today: IsoDate,
-): { minutesTaken: number; balanceAfter: number } {
+): { minutesTaken: number; balanceAfter?: number } {
   // "Stand heute" ends yesterday while the time tracking runs (today is not finished yet), see computeBalances.
   const until = activeTrackingFrom(db, facilityId, today) !== null ? addDays(today, -1) : today
   const later = loadEntries(db, { employeeId: employee.id, from: addDays(until, 1) })
@@ -309,7 +310,9 @@ function overtimeOffPreview(
   }
   const [balance] = computeBalances(db, facilityId, [employee], until, today)
   const taken = [...cost.values()].reduce((sum, minutes) => sum + minutes, 0)
-  return { minutesTaken: days.reduce((sum, date) => sum + dayCost(date), 0), balanceAfter: balance!.today - taken }
+  const minutesTaken = days.reduce((sum, date) => sum + dayCost(date), 0)
+  // No „Stundenkonto ab“ while the hours started before the plan: no (huge) balance in the own view (balances.ts).
+  return ownBalanceNotSetUp(db, employee, today) ? { minutesTaken } : { minutesTaken, balanceAfter: balance!.today - taken }
 }
 
 export function previewLeaveRequest(
@@ -384,6 +387,55 @@ export function withdrawLeaveRequest(db: Db, user: SessionUser, id: number, now:
   if (request.status !== 'open') throw new ServiceError(409, 'leave_request_decided')
   db.update(leaveRequests).set({ status: 'withdrawn', decidedAt: now.toISOString(), decidedBy: user.id })
     .where(eq(leaveRequests.id, id)).run()
+}
+
+/** A decision on the request the employee has not seen since it was made (no „Mein Urlaub“ opened after it). */
+export const unseenDecision = or(isNull(leaveRequests.decisionSeenAt), lt(leaveRequests.decisionSeenAt, leaveRequests.decidedAt))
+
+/**
+ * „Mein Urlaub“ opened by the employee: every decision on their own requests (approved, rejected) not seen since it
+ * was made counts as seen now, so „Rückmeldung zu deinem Urlaubsantrag“ leaves „Offen für dich“ (openItems.ts; the 14
+ * days stay as the fallback). Only the session's own employee (403 no_employee without one); also while the module is
+ * off (nothing to mark then). Answers how many decisions were newly seen.
+ */
+export function markLeaveDecisionsSeen(db: Db, user: SessionUser, now: Date = new Date()): { seen: number } {
+  const employeeId = requireEmployee(user)
+  const at = now.toISOString()
+  const result = db.update(leaveRequests).set({ decisionSeenAt: at }).where(and(
+    eq(leaveRequests.employeeId, employeeId), inArray(leaveRequests.status, ['approved', 'rejected']),
+    isNotNull(leaveRequests.decidedAt), lte(leaveRequests.decidedAt, at), unseenDecision,
+  )).run()
+  return { seen: result.changes }
+}
+
+/**
+ * The employee's own leave requests as hints per day between from and to („Mein Dienstplan“, never another person's):
+ * an open request on its request days (requestDays: working days outside a closure freeing the person); an approved one
+ * on the days the current plan holds its code (Urlaub, Überstundenfrei) while the released plan shown there does not yet
+ * (`shownCodes`: the codes of the day's shown entries) – „wird noch eingetragen“ until the month is released again.
+ * Approved leave the Leitung replaced again before releasing shows nothing.
+ */
+export function ownLeaveHints(
+  db: Db, employee: EmployeeRecord, closures: ReturnType<typeof loadClosures>, from: IsoDate, to: IsoDate,
+  shownCodes: (date: IsoDate) => (string | null)[],
+): Map<IsoDate, MyLeaveHint> {
+  const requests = db.select().from(leaveRequests).where(and(
+    eq(leaveRequests.employeeId, employee.id), inArray(leaveRequests.status, ['open', 'approved']),
+    lte(leaveRequests.startDate, to), gte(leaveRequests.endDate, from),
+  )).all()
+  const hints = new Map<IsoDate, MyLeaveHint>()
+  if (requests.length === 0) return hints
+  const planned = Map.groupBy(loadEntries(db, { employeeId: employee.id, from, to }), entry => entry.date)
+  for (const request of requests) {
+    const days = requestDays(employee, request.startDate < from ? from : request.startDate, request.endDate > to ? to : request.endDate, closures)
+    const code = codeKeyOf(request.kind)
+    for (const date of days) {
+      const pending = request.status === 'open'
+        || ((planned.get(date) ?? []).some(entry => entry.codeKey === code) && !shownCodes(date).includes(code))
+      if (pending) hints.set(date, { status: request.status === 'open' ? 'open' : 'approved', kind: request.kind })
+    }
+  }
+  return hints
 }
 
 // --- deciding ------------------------------------------------------------------------------------------------

@@ -760,6 +760,11 @@ export const leaveRequests = sqliteTable('leave_requests', {
   decidedAt: text('decided_at'),
   decidedBy: integer('decided_by').references(() => users.id, { onDelete: 'set null' }),
   decisionNote: text('decision_note').notNull().default(''),
+  /**
+   * When the employee opened „Mein Urlaub“ after the decision (null = not since): ends „Rückmeldung zu deinem
+   * Urlaubsantrag“ under „Offen für dich“ before its 14 days are over.
+   */
+  decisionSeenAt: text('decision_seen_at'),
 }, table => [index('leave_requests_employee').on(table.employeeId), index('leave_requests_status').on(table.status)])
 
 /**

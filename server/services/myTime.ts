@@ -9,7 +9,7 @@ import type { Db } from '../db/client'
 import { employees } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { activeTrackingFrom } from './appSettings'
-import { computeBalances } from './balances'
+import { computeBalances, ownBalanceNotSetUp } from './balances'
 import { loadEmployees, loadEntries } from './queries'
 import { actualTimeFor, loadTimeRecords } from './timeTracking'
 
@@ -40,6 +40,7 @@ export function getMyTime(db: Db, viewer: SessionUser, year: number, month: numb
     openEarlier: [...new Set(own.filter(record => record.end === null && record.date < today).map(record => record.date))],
     balanceToday: balance!.today,
     balanceMonthEnd: balance!.monthEnd,
+    balanceNotSetUp: ownBalanceNotSetUp(db, employee, today),
     records,
     recordedDays: recordedDays(db, employee.facilityId, employee.id, records, monthStart, monthEnd, today),
   }

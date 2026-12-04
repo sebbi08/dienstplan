@@ -131,7 +131,8 @@ describe('„Offen für dich“', () => {
   })
 
   it('sits on „Mein Dienstplan“ and, as „Offen (n)“ with a side panel, on the Leitung\'s plan', () => {
-    expect(page('my/plan/[year]/[month].vue')).toContain('<OpenItemsCard />')
+    // Only in the current month (another month shows its days without it).
+    expect(page('my/plan/[year]/[month].vue')).toContain('<OpenItemsCard v-if="isCurrentMonth" />')
     // Not in the plan editor at the tablet: the to-dos belong to the person's own account, not the shared screen.
     expect(page('plan/[year]/[month].vue')).toContain('<PlanOpenItemsButton v-if="isAdmin && !onTablet" />')
     expect(page('plan/[year]/[month].vue')).not.toContain('<OpenItemsCard')

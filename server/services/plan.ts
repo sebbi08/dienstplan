@@ -34,6 +34,7 @@ import { trainingConflictWarnings } from './eventTraining'
 import { groupNames, snapshotGroupNames } from './groups'
 import { listHelpers } from './helpOuts'
 import { facilityHolidayRules } from './holidayRules'
+import { ownLeaveHints } from './leaveRequests'
 import { absenceSpansOf, longAbsenceDays, longAbsencePlan, ownLongAbsenceDates, storedAbsenceCells, type PersonSpan } from './longAbsence'
 import { maternityPlanWarnings } from './maternity'
 import { loadHoursContext, withOpeningHours } from './openingHours'
@@ -497,10 +498,17 @@ export function getMyPlan(db: Db, viewer: SessionUser, year: number, month: numb
   const homeReleases = loadReleases(db, employee.facilityId, year, month)
   const home = homeReleases.at(-1) ?? null
   const sources: { releasedAt: string; entries: MyPlanEntryDto[]; changes: Record<string, ChangeDto[]> }[] = []
+  // A duty counting for another group than the home group names it (as the group was called in that release).
+  const withGroupName = (facilityId: number, data: StoredRelease['data']) => {
+    const names = snapshotGroupNames(db, facilityId)(data)
+    return (entry: MyPlanEntryDto): MyPlanEntryDto =>
+      (entry.groupId !== null && names[entry.groupId] ? { ...entry, groupName: names[entry.groupId] } : entry)
+  }
   if (home) {
     sources.push({
       releasedAt: home.releasedAt,
-      entries: ownEntries(employee.facilityId, home.data.entries.filter(entry => entry.employeeId === employee.id)),
+      entries: ownEntries(employee.facilityId, home.data.entries.filter(entry => entry.employeeId === employee.id))
+        .map(withGroupName(employee.facilityId, home.data)),
       changes: toChangeDtos(changeHistory(releasedStates(db, employee.facilityId, homeReleases))),
     })
   }
@@ -518,7 +526,8 @@ export function getMyPlan(db: Db, viewer: SessionUser, year: number, month: numb
       releasedAt: latest.releasedAt,
       entries: latest.data.entries
         .filter(entry => entry.employeeId === employee.id && entry.helpFacilityId === facility.id)
-        .map(entry => ({ ...entry, helpFacilityName: facility.name })),
+        .map(entry => ({ ...entry, helpFacilityName: facility.name }))
+        .map(withGroupName(facility.id, latest.data)),
       changes: toChangeDtos(changeHistory(releasedStates(db, facility.id, releases))),
     })
   }
@@ -536,14 +545,20 @@ export function getMyPlan(db: Db, viewer: SessionUser, year: number, month: numb
   const homeClosures = loadClosures(db, employee.facilityId)
   const closureWorkday = (date: IsoDate) => closureOn(homeClosures, date) !== null && closureFor(record, homeClosures, date) === null
   const audience = eventAudienceOf(db, viewer)
+  // One day, one plan: when two releases disagree (one is not re-released yet), the newer release wins.
+  const shownOn = (date: IsoDate) => {
+    const candidates = sources.map(source => ({ releasedAt: source.releasedAt, entries: source.entries.filter(entry => entry.date === date) }))
+      .filter(candidate => candidate.entries.length > 0)
+    return candidates.reduce<(typeof candidates)[number] | null>(
+      (best, candidate) => (best === null || candidate.releasedAt > best.releasedAt ? candidate : best), null)
+  }
+  // The own leave requests as hints (open ones; approved ones not yet released), against the codes shown per day.
+  const leaveHints = ownLeaveHints(db, record, homeClosures, monthStart, monthEnd,
+    date => (shownOn(date)?.entries ?? []).map(entry => entry.codeKey))
   const days: MyPlanDayDto[] = dayRows(db, employee.facilityId, year, month, home?.data.days ?? [], homeHolidays, audience).map((day) => {
     const key = cellKey(employee.id, day.date)
-    // One day, one plan: when two releases disagree (one is not re-released yet), the newer release wins.
-    const candidates = sources
-      .map(source => ({ releasedAt: source.releasedAt, entries: source.entries.filter(entry => entry.date === day.date) }))
-      .filter(candidate => candidate.entries.length > 0)
-    const newest = candidates.reduce<(typeof candidates)[number] | null>(
-      (best, candidate) => (best === null || candidate.releasedAt > best.releasedAt ? candidate : best), null)
+    const newest = shownOn(day.date)
+    const leaveHint = leaveHints.get(day.date)
     return {
       ...day,
       entries: newest?.entries ?? [],
@@ -555,12 +570,15 @@ export function getMyPlan(db: Db, viewer: SessionUser, year: number, month: numb
       ...(ownAbsence.has(day.date) && (!newest || newest.entries.every(entry => entry.codeKey !== null && LEAVE_KEYS.includes(entry.codeKey)))
         ? { longAbsence: true }
         : {}),
+      ...(leaveHint ? { leaveHint } : {}),
     }
   })
+  const homeGroup = employee.groupId === null ? undefined : groupNames(db, employee.facilityId)[employee.groupId]
   return {
     year,
     month,
     employee: { id: employee.id, name: employee.name, shortName: employee.shortName },
+    homeGroupName: homeGroup ?? null,
     // The home plan's release; a month only released where the person helps out has none.
     release: {
       releasedAt: home?.releasedAt ?? null,

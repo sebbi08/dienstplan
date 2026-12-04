@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cellFillColor, shownCellEntries } from '#shared/domain/cells'
-import { weekday } from '#shared/domain/dates'
+import { parseIsoDate, todayIso, weekday } from '#shared/domain/dates'
 import { formatDuration } from '#shared/domain/time'
 import type { MyPlanDayDto, MyPlanDto, MyTimeDto, RecordedDayDto, TimeRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -8,8 +8,9 @@ import { cellFillClasses } from '~/utils/colors'
 import { errorMessage } from '~/utils/errors'
 import { releasedChangeText } from '~/utils/changes'
 import { isCompactMyPlanDay } from '~/utils/dayCards'
-import { formatDayShort, formatSpan } from '~/utils/format'
+import { formatDayMonth, formatDayShort, formatSpan } from '~/utils/format'
 import { plannedSpanLine } from '~/utils/homeOffice'
+import { leaveHintText, myPlanLines, splitMyPlanDays } from '~/utils/myPlanDays'
 
 const route = useRoute()
 const year = computed(() => Number(route.params.year))
@@ -27,6 +28,25 @@ const recordedOf = (date: string): RecordedDayDto | undefined => time.value?.rec
 const recordedDates = computed(() => Object.keys(time.value?.recordedDays ?? {}).sort())
 /** How many lines the day's time tracking shows (records and home office). */
 const recordedLines = (date: string) => (recordsByDate.value.get(date)?.length ?? 0) + (recordedOf(date)?.homeOffice.length ?? 0)
+
+// Today and whether this page shows its month: only then „Heute“ with the stamping and „Offen für dich“ (another month
+// shows its days in order, without either).
+const today = todayIso()
+const isCurrentMonth = computed(() => {
+  const now = parseIsoDate(today)
+  return now.year === year.value && now.month === month.value
+})
+// Phones: „Heute“ first, then tomorrow and the days after it; the days before today behind „frühere Tage (n)“.
+const split = computed(() => splitMyPlanDays(data.value?.days ?? [], today))
+const showEarlier = ref(false)
+watch(() => route.fullPath, () => {
+  showEarlier.value = false
+})
+const compactDay = (day: MyPlanDayDto) => isCompactMyPlanDay(day, time.value?.enabled ? recordedLines(day.date) : 0)
+const earlierLines = computed(() => myPlanLines(split.value.past, compactDay))
+const upcomingLines = computed(() => myPlanLines(split.value.upcoming, compactDay))
+/** „Morgen“ on the first day after today (only while today is in this month). */
+const dayLabel = (day: MyPlanDayDto) => (split.value.today && day === split.value.upcoming[0] ? de.myPlan.tomorrow : undefined)
 
 /** admin-created records are "nachgetragen", other admin-changed ones "geändert". */
 const recordMarker = (record: TimeRecordDto) => (record.source === 'admin' ? de.time.edited : record.edited ? de.time.changed : null)
@@ -60,6 +80,7 @@ function closureText(day: MyPlanDayDto): string {
 }
 
 function rowClass(day: MyPlanDayDto): string {
+  if (day.date === today) return 'bg-sky-50'
   if (day.changes.length > 0) return 'bg-orange-50'
   if (isClosedDay(day)) return 'bg-blue-50'
   return day.isWeekend ? 'bg-gray-50 text-gray-500' : 'bg-white'
@@ -73,54 +94,46 @@ function rowClass(day: MyPlanDayDto): string {
       <span v-if="data" class="text-gray-600">{{ data.employee.name }}</span>
       <UBadge v-if="data?.release.changeCount" color="warning" variant="soft" :label="de.plan.changesCount(data.release.changeCount)" />
     </div>
-    <!-- What waits for the person (to sign, to confirm, to fill in …), with links; hidden while nothing is open. -->
-    <OpenItemsCard />
+    <!-- Phones, current month: „Heute“ on top – today's duties, the stamping right below, today's times once. -->
+    <MyPlanTodayCard
+      v-if="isCurrentMonth && (split.today || time?.enabled)" class="md:hidden" :date="today" :day="split.today" :time="time ?? null"
+      :records="recordsByDate.get(today) ?? []" :recorded="recordedOf(today)" :home-group-name="data?.homeGroupName ?? null" :refresh="refreshTime"
+    />
+    <!-- What waits for the person (to sign, to confirm, to fill in …), with links; hidden while nothing is open and in
+         other months. Phones: one line, a tap shows the list. -->
+    <OpenItemsCard v-if="isCurrentMonth" />
     <MyNotifications />
     <UAlert v-if="error" color="warning" variant="soft" :title="errorMessage(error)" />
-    <TimeMyTimeCard v-if="time?.enabled" :time="time" :refresh="refreshTime" />
-    <!-- Phones: one card per day instead of the table; days with nothing on them are one slim line. -->
+    <TimeMyTimeCard v-if="isCurrentMonth && time?.enabled" class="hidden md:block" :time="time" :refresh="refreshTime" />
+    <!-- Phones: one card per day instead of the table; days with nothing on them are one slim line, a free weekend one
+         line „Sa/So frei“. -->
     <div v-if="data" class="space-y-1.5 md:hidden">
-      <template v-for="day in data.days" :key="day.date">
-        <div
-          v-if="isCompactMyPlanDay(day, time?.enabled ? recordedLines(day.date) : 0)"
-          class="flex items-center gap-2 rounded px-2 py-1 text-xs text-gray-500 ring-1 ring-gray-200"
-          :class="isClosedDay(day) ? 'bg-blue-50' : 'bg-gray-50'"
-        >
-          <span class="whitespace-nowrap font-medium">{{ formatDayShort(day.date, day.weekday) }}</span>
-          <span v-if="day.holidayKey" class="truncate text-blue-700">{{ de.holidays[day.holidayKey] }}</span>
-          <span v-else-if="day.closureLabel" class="truncate text-blue-700">{{ closureText(day) }}</span>
-          <span v-if="day.parentalLeave" class="truncate text-gray-600">{{ de.parentalLeave.planLabel }}</span>
-          <span v-if="day.longAbsence" class="truncate text-gray-600">{{ de.longAbsence.myPlanLabel }}</span>
-        </div>
-        <div
-          v-else class="space-y-1 rounded-lg p-2 text-sm ring-1 ring-gray-200"
-          :class="[rowClass(day), day.changes.length ? 'border-l-4 border-orange-400' : '']" :title="changeTitle(day)"
-        >
-          <div class="flex flex-wrap items-baseline gap-x-2">
-            <span class="font-medium">{{ formatDayShort(day.date, day.weekday) }}</span>
-            <span v-if="day.holidayKey" class="text-xs text-blue-700">{{ de.holidays[day.holidayKey] }}</span>
-            <span v-else-if="day.closureLabel" class="text-xs text-blue-700">{{ closureText(day) }}</span>
-            <span v-if="day.parentalLeave" class="text-xs text-gray-600">{{ de.parentalLeave.planLabel }}</span>
-            <span v-if="day.longAbsence" class="text-xs text-gray-600">{{ de.longAbsence.myPlanLabel }}</span>
-          </div>
-          <div v-if="day.entries.length || helpFacilityNames(day).length" class="flex flex-wrap items-center gap-1 rounded px-1 py-0.5" :class="fillClass(day)">
-            <PlanEntryChip v-for="entry in shownCellEntries(day.entries)" :key="entry.id" :entry="entry" />
-            <span v-for="name in helpFacilityNames(day)" :key="name" class="text-xs text-gray-600">{{ de.myPlan.helpOutIn(name) }}</span>
-          </div>
-          <div v-if="time?.enabled && recordedOf(day.date)" class="text-xs">
-            <span v-for="span in recordedOf(day.date)?.homeOffice ?? []" :key="`${span.start}-${span.end}`" class="mr-2 inline-flex items-center gap-1 text-gray-600">
-              <UIcon v-if="!span.away" name="i-lucide-house" class="shrink-0" />{{ plannedSpanLine(span) }}
-            </span>
-            <span v-for="record in recordsByDate.get(day.date) ?? []" :key="record.id" class="mr-2 inline-block">
-              {{ formatSpan(record) }} <span v-if="recordMarker(record)" class="text-amber-700">({{ recordMarker(record) }})</span> <TimeOfflineMarks :record="record" />
-            </span>
-            <span class="font-semibold">{{ de.time.recorded }}: {{ formatDuration(recordedOf(day.date)!.recordedMinutes) }}</span>
-          </div>
-          <!-- In the plan's order: Info 1 with the appointments and automatic events under it, then Info 2. -->
-          <div v-if="day.info1" class="text-xs break-words">{{ day.info1 }}</div>
-          <PlanDayEvents :events="day.events" :date="day.date" />
-          <PlanAutoEvents :events="day.autoEvents" />
-          <div v-if="day.info2" class="text-xs break-words">{{ day.info2 }}</div>
+      <template v-if="split.past.length">
+        <UButton
+          color="neutral" variant="outline" size="md" class="min-h-10"
+          :icon="showEarlier ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" :aria-expanded="showEarlier"
+          :label="showEarlier ? de.myPlan.hideEarlierDays : de.myPlan.earlierDays(split.past.length)" @click="showEarlier = !showEarlier"
+        />
+        <template v-if="showEarlier">
+          <template v-for="line in earlierLines" :key="line.kind === 'day' ? line.day.date : line.days[0].date">
+            <MyPlanDayCard
+              v-if="line.kind === 'day'" :day="line.day" :records="recordsByDate.get(line.day.date) ?? []"
+              :recorded="recordedOf(line.day.date)" :time-enabled="!!time?.enabled"
+            />
+            <div v-else class="rounded bg-gray-50 px-2 py-1 text-xs font-medium text-gray-500 ring-1 ring-gray-200">
+              {{ de.myPlan.weekendFree(formatDayMonth(line.days[0].date).slice(0, 3), formatDayMonth(line.days[1].date)) }}
+            </div>
+          </template>
+        </template>
+      </template>
+      <template v-for="line in upcomingLines" :key="line.kind === 'day' ? line.day.date : line.days[0].date">
+        <MyPlanDayCard
+          v-if="line.kind === 'day'" :day="line.day" :records="recordsByDate.get(line.day.date) ?? []"
+          :recorded="recordedOf(line.day.date)" :time-enabled="!!time?.enabled" :label="dayLabel(line.day)"
+        />
+        <div v-else class="rounded bg-gray-50 px-2 py-1 text-xs font-medium text-gray-500 ring-1 ring-gray-200">
+          <span v-if="dayLabel(line.days[0])" class="font-semibold text-gray-700">{{ dayLabel(line.days[0]) }} · </span>
+          {{ de.myPlan.weekendFree(formatDayMonth(line.days[0].date).slice(0, 3), formatDayMonth(line.days[1].date)) }}
         </div>
       </template>
     </div>
@@ -135,9 +148,13 @@ function rowClass(day: MyPlanDayDto): string {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="day in data.days" :key="day.date" class="border-t border-gray-200" :class="rowClass(day)" :title="changeTitle(day)">
-          <td class="px-3 py-1.5 font-medium" :class="day.changes.length ? 'border-l-4 border-orange-400' : ''">
+        <tr
+          v-for="day in data.days" :key="day.date" class="border-t border-gray-200" :class="rowClass(day)" :title="changeTitle(day)"
+          :aria-current="day.date === today ? 'date' : undefined"
+        >
+          <td class="px-3 py-1.5 font-medium" :class="day.changes.length ? 'border-l-4 border-orange-400' : day.date === today ? 'border-l-4 border-sky-500' : ''">
             {{ formatDayShort(day.date, day.weekday) }}
+            <div v-if="day.date === today" class="text-xs font-semibold text-sky-800">{{ de.myPlan.today }}</div>
             <div v-if="day.holidayKey" class="text-xs font-normal text-blue-700">{{ de.holidays[day.holidayKey] }}</div>
             <div v-else-if="day.closureLabel" class="text-xs font-normal text-blue-700">{{ closureText(day) }}</div>
             <div v-if="day.parentalLeave" class="text-xs font-normal text-gray-600">{{ de.parentalLeave.planLabel }}</div>
@@ -145,9 +162,10 @@ function rowClass(day: MyPlanDayDto): string {
           </td>
           <td class="px-3 py-1.5" :class="fillClass(day)">
             <div class="flex flex-wrap items-center gap-1">
-              <PlanEntryChip v-for="entry in shownCellEntries(day.entries)" :key="entry.id" :entry="entry" />
+              <PlanEntryChip v-for="entry in shownCellEntries(day.entries)" :key="entry.id" :entry="entry" :group-name="entry.groupName" />
               <span v-for="name in helpFacilityNames(day)" :key="name" class="text-xs text-gray-600">{{ de.myPlan.helpOutIn(name) }}</span>
             </div>
+            <div v-if="day.leaveHint" class="mt-0.5 text-xs font-medium text-emerald-800">{{ leaveHintText(day.leaveHint) }}</div>
           </td>
           <td v-if="time?.enabled" class="px-3 py-1.5 text-xs">
             <div v-for="span in recordedOf(day.date)?.homeOffice ?? []" :key="`${span.start}-${span.end}`" class="flex items-center gap-1 text-gray-600">

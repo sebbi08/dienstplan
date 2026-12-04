@@ -11,12 +11,25 @@ import { formatDate, formatDayShort, formatNumber } from '~/utils/format'
  * the module is active).
  */
 const emit = defineEmits<{ changed: [] }>()
-const { data: requests, refresh } = await useFetch<LeaveRequestDto[]>('/api/my/leave-requests')
+// The same key as „Mein Urlaub“'s short line, which counts the open requests as „beantragt“.
+const { data: requests, refresh } = await useFetch<LeaveRequestDto[]>('/api/my/leave-requests', { key: 'my-leave-requests' })
 const run = useAction(async () => {
   await refresh()
   emit('changed')
 })
 const confirm = useConfirm()
+
+// Seen here: the decisions on the own requests leave „Offen für dich“ (and the menu button's count) right away.
+onMounted(async () => {
+  if (!requests.value?.some(request => request.status === 'approved' || request.status === 'rejected')) return
+  try {
+    const { seen } = await $fetch<{ seen: number }>('/api/my/leave-requests/seen', { method: 'POST' })
+    if (seen > 0) await refreshNuxtData('my-open-items')
+  }
+  catch {
+    // Not marked: the hint stays until the next visit or its 14 days are over.
+  }
+})
 
 const today = todayIso()
 const form = reactive<{ from: string; to: string; note: string; kind: LeaveRequestKind }>({ from: '', to: '', note: '', kind: 'vacation' })
@@ -89,8 +102,8 @@ const STATUS_COLOR = { open: 'warning', approved: 'success', rejected: 'error', 
           <span v-if="request.decidedBy && request.status !== 'withdrawn'" class="text-xs text-gray-500">{{ de.leaveRequests.decidedBy(request.decidedBy) }}</span>
           <span v-if="request.decisionNote" class="text-xs text-gray-600">„{{ request.decisionNote }}“</span>
           <UButton
-            v-if="request.status === 'open'" class="ml-auto" size="xs" color="neutral" variant="ghost"
-            :label="de.leaveRequests.withdraw" @click="withdraw(request)"
+            v-if="request.status === 'open'" class="ml-auto min-h-10" size="md" color="neutral" variant="outline"
+            icon="i-lucide-undo-2" :label="de.leaveRequests.withdraw" @click="withdraw(request)"
           />
         </li>
       </ul>

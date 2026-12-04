@@ -9,6 +9,7 @@ import { employees, leaveRequests } from '../db/schema'
 import { unconfirmedAttendance } from './eventRequirements'
 import { openKnowledgeCount } from './knowledge'
 import { getMyLeaveForfeitNotice } from './leaveForfeit'
+import { unseenDecision } from './leaveRequests'
 import { loadEmployee } from './queries'
 import { getEmployeeRequirements } from './requirements'
 import { mySignRequestCount } from './signRequests'
@@ -31,7 +32,8 @@ const NOTHING: MyOpenItemsDto = {
 /**
  * „Offen für dich“: what waits for the account's own linked employee, each counted by the service that owns it (the same
  * counts as the menu and the pages behind the links) – entries of „Wissen“ to confirm, requests to sign (and how many of
- * them are overdue), self-assessments to fill in, decisions on own leave requests of the last 14 days, the notice on
+ * them are overdue), self-assessments to fill in, decisions on own leave requests of the last 14 days not yet seen on
+ * „Mein Urlaub“ (decisionSeenAt, leaveRequests.ts markLeaveDecisionsSeen), the notice on
  * remaining leave still to read, and own mandatory appointments that are overdue – one never entered only after the
  * first 4 weeks of employment, so a new person is not greeted with every kind at once. Only the person's own items,
  * never anyone else's; nothing without a linked employee. Besides, for whoever enters Pflichttermine and edits the
@@ -63,6 +65,7 @@ function ownOpenItems(db: Db, viewer: OpenItemsViewer, today: IsoDate): MyOpenIt
   const leaveDecisions = can(viewer.permissions, 'leave.request')
     ? db.select({ id: leaveRequests.id }).from(leaveRequests).where(and(
         eq(leaveRequests.employeeId, employeeId), inArray(leaveRequests.status, ['approved', 'rejected']), gte(leaveRequests.decidedAt, since),
+        unseenDecision,
       )).all().length
     : 0
   const start = employmentStart(loadEmployee(db, employeeId)!.info)

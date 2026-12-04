@@ -1,11 +1,11 @@
-import { inArray } from 'drizzle-orm'
+import { eq, inArray, min } from 'drizzle-orm'
 import { balanceUntil } from '../../shared/domain/balance'
 import { addDays, daysInMonth, parseIsoDate, toIsoDate } from '../../shared/domain/dates'
-import { isEmployedInRange, weeklyMinutesOn } from '../../shared/domain/targets'
+import { balanceNotSetUp, isEmployedInRange, weeklyMinutesOn } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
 import type { BalanceDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { balanceAdjustments } from '../db/schema'
+import { balanceAdjustments, employees, entries } from '../db/schema'
 import { activeTrackingFrom } from './appSettings'
 import { groupByEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 import { actualTimeFor } from './timeTracking'
@@ -39,6 +39,18 @@ export function computeBalances(
       previousMonthEnd: balanceUntil(employee.info, own, ownAdjustments, previousMonthEnd, actual),
     }
   })
+}
+
+/**
+ * The person's own views say „Stundenkonto noch nicht eingerichtet“ instead of the balance (targets.ts balanceNotSetUp):
+ * no „Stundenkonto ab“ while the weekly hours started before the facility's plan – its earliest entry of any of its
+ * employees. The Leitung's views keep the number.
+ */
+export function ownBalanceNotSetUp(db: Db, employee: EmployeeRecord, today: IsoDate): boolean {
+  if (employee.info.balanceFrom != null) return false
+  const first = db.select({ first: min(entries.date) }).from(entries).innerJoin(employees, eq(entries.employeeId, employees.id))
+    .where(eq(employees.facilityId, employee.facilityId)).get()?.first ?? null
+  return balanceNotSetUp(employee.info, first, today)
 }
 
 export function getBalanceOverview(db: Db, facilityId: number, year: number, month: number, today: IsoDate): BalanceDto[] {

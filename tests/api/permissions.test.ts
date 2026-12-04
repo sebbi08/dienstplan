@@ -39,6 +39,8 @@ const USER_ROUTES = [
   'my/leave-requests.post.ts',
   'my/leave-requests/preview.get.ts',
   'my/leave-requests/[id]/withdraw.post.ts',
+  // „Mein Urlaub“ opened: the own decisions count as seen (the employee from the session alone).
+  'my/leave-requests/seen.post.ts',
   // The own notice on remaining leave and its „Gelesen“: the employee follows from the session alone.
   'my/leave-forfeit.get.ts',
   'my/leave-forfeit/read.post.ts',

@@ -9,7 +9,7 @@ import { protectedNoticeFrom } from '../../shared/domain/parentalLeave'
 import { isEmployedInRange, isLeaveWorkday } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
-  LeaveForfeitListDto, LeaveForfeitNoticeDto, LeaveForfeitRowDto, LeaveForfeitSettingsDto, SessionUser,
+  LeaveForfeitListDto, LeaveForfeitNoticeDto, LeaveForfeitRowDto, LeaveForfeitSettingsDto, MyLeaveForfeitInfo, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { absenceCodes, entries, facilities, leaveForfeitReceipts, users } from '../db/schema'
@@ -295,4 +295,19 @@ export function getLeaveForfeitList(db: Db, facilityId: number, year: number, to
     })
   }
   return { year, noticeFrom, forfeitDate, started: true, rows }
+}
+
+/**
+ * „Mein Urlaub“'s short line for `year`: while it is the current year, the first notice on remaining leave of today
+ * (noticesOf, read or not – „davon 32 aus 2026, bis 31.03.2027 nehmen“); and the day the carry-over into `year` lapses
+ * (the year before's effective forfeiture date, an Elternzeit moving it) for „voraussichtlich, verfällt am …“.
+ */
+export function myLeaveForfeitInfo(db: Db, employeeId: number, year: number, today: IsoDate): MyLeaveForfeitInfo {
+  const employee = loadEmployee(db, employeeId)
+  if (!employee) throw new ServiceError(403, 'no_employee')
+  const notice = year === Number(today.slice(0, 4)) ? noticesOf(db, employee, today)[0] : undefined
+  return {
+    remaining: notice ? { year: notice.year, days: notice.days, forfeitDate: notice.forfeitDate } : null,
+    carryForfeitDate: effectiveForfeit(db, employee, year - 1, forfeitSetting(db, employee.facilityId)).date,
+  }
 }

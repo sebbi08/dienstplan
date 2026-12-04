@@ -1644,9 +1644,13 @@ export interface LongAbsencePlanDto {
   away?: string[]
 }
 
-/** An entry in "Mein Dienstplan"; a help-out duty carries the name of the facility it is in. */
+/**
+ * An entry in "Mein Dienstplan"; a help-out duty carries the name of the facility it is in, a duty counting for another
+ * group than the home group (entry.groupId) that group's name.
+ */
 export interface MyPlanEntryDto extends EntryDto {
   helpFacilityName?: string
+  groupName?: string
 }
 
 export interface MyPlanDayDto extends DayRowDto {
@@ -1661,12 +1665,26 @@ export interface MyPlanDayDto extends DayRowDto {
    * „Schließtag“ mode – an ordinary working day for them.
    */
   closureWorkday?: boolean
+  /**
+   * The person's own leave request on this working day as a hint, not as a plan change: an open request („Urlaub
+   * beantragt“ / „ÜF beantragt“), or an approved one already written into the current plan but not yet into the
+   * released one („… genehmigt – wird noch eingetragen“, until the month is released again). Absent otherwise.
+   */
+  leaveHint?: MyLeaveHint
+}
+
+/** A leave request shown as a hint in „Mein Dienstplan“ (only the person's own). */
+export interface MyLeaveHint {
+  status: 'open' | 'approved'
+  kind: LeaveRequestKind
 }
 
 export interface MyPlanDto {
   year: number
   month: number
   employee: EmployeeColumnDto
+  /** The person's home group (shown on „Heute“), null without one. */
+  homeGroupName: string | null
   release: ReleaseDto
   days: MyPlanDayDto[]
 }
@@ -2594,6 +2612,11 @@ export interface MyTimeDto {
   openEarlier: IsoDate[]
   balanceToday: number
   balanceMonthEnd: number
+  /**
+   * „Stundenkonto ab“ is missing while the weekly hours started before the facility's plan (targets.ts balanceNotSetUp):
+   * the own views show „Stundenkonto noch nicht eingerichtet“ instead of the (huge) balances.
+   */
+  balanceNotSetUp: boolean
   /** All own records of the requested month. */
   records: TimeRecordDto[]
   /**
@@ -3187,6 +3210,20 @@ export interface LeaveForfeitNoticeDto {
   forfeitDate: IsoDate
   text: string
 }
+
+/** „Mein Urlaub“'s short line: what lapses when (server/services/leaveForfeit.ts myLeaveForfeitInfo). */
+export interface MyLeaveForfeitInfo {
+  /**
+   * While the year asked for is the current one: the first notice on remaining leave of today, read or not (the days
+   * of `year` still to take until `forfeitDate`); null outside its window or without days left.
+   */
+  remaining: { year: number; days: number; forfeitDate: IsoDate } | null
+  /** The day the carry-over into the year asked for lapses (the year before's forfeiture date, an Elternzeit moving it). */
+  carryForfeitDate: IsoDate
+}
+
+/** The own leave account of a year (GET /api/my/leave) with what lapses when. */
+export type MyLeaveAccountDto = LeaveAccountDto & MyLeaveForfeitInfo
 
 export interface MyLeaveForfeitDto {
   /** Null: nothing to show (outside the window, no days left, already read for the year, no employee). */

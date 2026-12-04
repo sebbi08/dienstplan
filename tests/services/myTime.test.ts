@@ -1,10 +1,12 @@
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { employees, entries } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { getMyTime } from '../../server/services/myTime'
 import { stamp } from '../../server/services/timeTracking'
 import type { SessionUser } from '../../shared/types/api'
-import { addEmployee, addUser, createTestDb, errorCode } from '../helpers/fixtures'
+import { addEmployee, addUser, codeId, createTestDb, errorCode } from '../helpers/fixtures'
 
 describe('my time', () => {
   let db: Db
@@ -40,6 +42,19 @@ describe('my time', () => {
     expect(mine.todayRecords.map(record => record.employeeId)).toEqual([anna])
     expect(mine.openEarlier).toEqual([])
     expect(mine.clockedInSince).toBe(480)
+  })
+  it('says the hours account is not set up while „Stundenkonto ab“ is missing and the hours started before the plan', () => {
+    const now = new Date('2026-10-06T08:00:00Z')
+    // No plan yet at all: nothing would count.
+    expect(getMyTime(db, viewer, 2026, 10, now).balanceNotSetUp).toBe(true)
+    db.insert(entries).values({ employeeId: anna, date: '2026-10-01', kind: 'code', absenceCodeId: codeId(db, 'vacation'), updatedAt: now.toISOString() }).run()
+    // Anna's hours start with the plan (01.10.).
+    expect(getMyTime(db, viewer, 2026, 10, now).balanceNotSetUp).toBe(false)
+    const old = addEmployee(db, 'Olga', { validFrom: '2015-08-01' })
+    const olga = addUser(db, 'olga', 'observer', old)
+    expect(getMyTime(db, olga, 2026, 10, now).balanceNotSetUp).toBe(true)
+    db.update(employees).set({ balanceFrom: '2026-10-01' }).where(eq(employees.id, old)).run()
+    expect(getMyTime(db, olga, 2026, 10, now).balanceNotSetUp).toBe(false)
   })
   it('requires a linked employee', () => {
     const admin = addUser(db, 'leitung', 'admin')

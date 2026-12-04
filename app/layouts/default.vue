@@ -5,6 +5,7 @@ import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { pathAfterFacilitySwitch } from '~/utils/facilitySwitch'
 import { isEntryActive, isGroupActive, navMenu, navLabelWithCount, type NavEntry, type NavMenu } from '~/utils/navMenu'
+import { menuButtonLabel } from '~/utils/openItems'
 import { isPlanEditorView } from '~/utils/routeAccess'
 import { TABLET_START_PATH } from '~/utils/tabletBack'
 import { unlockBarShown } from '~/utils/tabletLock'
@@ -17,6 +18,8 @@ const headerHidden = useHideOnScroll()
 
 // Unread messages about changed duties show as a count on "Mein Dienstplan"; checked again on every page change.
 const notifications = useMyNotifications()
+// The phone's menu button counts what „Offen für dich“ counts (one number for the person, loaded again on every page).
+const openItems = useOpenItems()
 // Leave requests: planners see "Urlaubsplanung" with the number of open requests (module switched on by the Träger).
 const signedIn = computed(() => !!user.value && user.value.role !== 'terminal')
 const { data: leave, refresh: refreshLeave } = useFetch<LeaveSettingsDto>('/api/leave-settings', {
@@ -202,7 +205,7 @@ async function logout() {
         <!-- Phones: one line, everything else in the panel behind "Menü". -->
         <UButton
           v-if="!isTerminal" color="neutral" variant="outline" size="sm" icon="i-lucide-menu"
-          :label="navLabelWithCount(de.nav.menu, menu.totalCount)" class="ml-auto shrink-0 md:hidden" @click="menuOpen = true"
+          :label="menuButtonLabel(openItems.links.value)" class="ml-auto shrink-0 md:hidden" @click="menuOpen = true"
         />
       </div>
     </header>

@@ -105,6 +105,8 @@ export const de = {
     leaveDecisions: (count: number) => (count === 1 ? 'Rückmeldung zu deinem Urlaubsantrag' : `${count} Rückmeldungen zu deinen Urlaubsanträgen`),
     leaveNotice: 'Hinweis zu deinem Resturlaub lesen',
     requirements: (count: number) => (count === 1 ? '1 Pflichttermin überfällig' : `${count} Pflichttermine überfällig`),
+    // Phones: the card as one line, a tap shows the list.
+    line: (count: number) => (count === 1 ? '1 Ding zu erledigen' : `${count} Dinge zu erledigen`),
     // On the plan page: a button in the header row, the list in a side panel.
     button: (count: number) => `Offen (${count})`,
     buttonLabel: (count: number) => `Offen für dich: ${count}`,
@@ -244,7 +246,9 @@ export const de = {
     autoBreakHint: 'Deine Pause wird automatisch abgezogen – du stempelst nur Kommen und Gehen.',
     todayRecords: 'Heute', none: 'Noch keine Zeiten.',
     openEarlier: (date: string) => `Am ${date} nicht ausgestempelt – die Leitung trägt die Zeit nach.`,
-    balanceToday: 'Stand heute', balanceMonthEnd: 'Voraussichtlich Monatsende',
+    balanceToday: 'Stand heute', balanceMonthEnd: 'Voraussichtlich Monatsende', balanceTodayShort: 'Stundenkonto heute',
+    // The person's own views while „Stundenkonto ab“ is missing and the hours started before the plan (huge values).
+    balanceNotSetUp: 'Stundenkonto noch nicht eingerichtet',
     recorded: 'Ist', planned: 'Plan', difference: 'Differenz', records: 'Stempelzeiten', hints: 'Hinweise',
     edited: 'nachgetragen', changed: 'geändert', addRecord: 'Zeitraum hinzufügen', openRecords: 'Offene Zeiträume',
     noOpenRecords: 'Keine offenen Zeiträume.', protocol: 'Protokoll', disabled: 'Die Zeiterfassung ist noch nicht aktiv (Einstellungen → Zeiterfassung → „Zeiterfassung ab“).',
@@ -916,7 +920,20 @@ export const de = {
     RP: 'Rheinland-Pfalz', SL: 'Saarland', SN: 'Sachsen', ST: 'Sachsen-Anhalt', SH: 'Schleswig-Holstein',
     TH: 'Thüringen',
   },
-  myPlan: { shift: 'Dienst', helpOutIn: (facility: string) => `Aushilfe in ${facility}` },
+  myPlan: {
+    shift: 'Dienst', helpOutIn: (facility: string) => `Aushilfe in ${facility}`,
+    // Phones, current month: „Heute“ on top with the stamping, then „Morgen“ and the days after it.
+    today: 'Heute', tomorrow: 'Morgen', noDutyToday: 'Heute kein Dienst eingetragen.', group: (name: string) => `Gruppe ${name}`,
+    earlierDays: (count: number) => `frühere Tage (${count})`, hideEarlierDays: 'frühere Tage ausblenden',
+    /** One slim line for a free weekend: „Sa/So 05.–06.12. frei“. */
+    weekendFree: (saturday: string, sunday: string) => `Sa/So ${saturday}–${sunday} frei`,
+    /** The own leave request on the day (a hint only, the plan stays as released). */
+    leaveHint: {
+      open: { vacation: 'Urlaub beantragt', overtime_off: 'ÜF beantragt' },
+      approved: { vacation: 'Urlaub genehmigt – wird noch eingetragen', overtime_off: 'ÜF genehmigt – wird noch eingetragen' },
+    },
+    balanceDetails: 'Mehr zum Stundenkonto', balanceDetailsHide: 'Weniger anzeigen',
+  },
   leave: {
     title: 'Urlaub', myTitle: 'Mein Urlaub', name: 'Mitarbeiter:in',
     entitlement: 'Anspruch', carriedOver: 'Übertrag Vorjahr', taken: 'genommen', planned: 'verplant', available: 'frei verfügbar',
@@ -926,6 +943,14 @@ export const de = {
     closureDays: (count: number) => `davon ${count === 1 ? '1 Schließtag' : `${count} Schließtage`} ohne Urlaub`,
     carryForecast: (year: number) => `Übertrag aus ${year} voraussichtlich – ändert sich noch, wenn ${year} Urlaub dazukommt`,
     noComingYear: (year: number) => `Für ${year} gibt es noch keinen Urlaubsanspruch.`,
+    /** „Mein Urlaub“: one short line instead of the number tiles (the tiles behind „Einzelheiten“). */
+    short: {
+      free: (count: number) => `Noch frei: ${days(count)}`,
+      lapses: (count: number, year: number, date: string) => `(davon ${count.toLocaleString('de-DE')} aus ${year}, bis ${date} nehmen)`,
+      requested: (count: number) => `beantragt: ${days(count)}`,
+      carryForecast: (date: string) => `voraussichtlich, verfällt am ${date}`,
+      details: 'Einzelheiten', hideDetails: 'Einzelheiten ausblenden',
+    },
   },
   /**
    * „Urlaub nur an Schließtagen“ (per employee, shared/domain/closureOnlyLeave.ts): free only on the closure days in

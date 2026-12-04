@@ -1,28 +1,16 @@
 <script setup lang="ts">
 import { formatSignedDuration, formatTime } from '#shared/domain/time'
-import type { MyTimeDto, StampAction } from '#shared/types/api'
+import type { MyTimeDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { balanceClass } from '~/utils/colors'
 import { formatDate, formatSpan } from '~/utils/format'
 
-/** Clock in/out for the signed-in employee, today's records and the own balance. */
+/**
+ * Clock in/out for the signed-in employee, today's records and the own balance (wider screens; phones show the same in
+ * the „Heute“ card, MyPlanStampBox). While „Stundenkonto ab“ is missing (balanceNotSetUp) a sentence replaces the numbers.
+ */
 const props = defineProps<{ time: MyTimeDto; refresh: () => Promise<unknown> }>()
-const run = useAction(props.refresh)
-const busy = ref(false)
-
-const action = computed<StampAction>(() => (props.time.clockedInSince === null ? 'in' : 'out'))
-
-async function stampNow() {
-  busy.value = true
-  try {
-    const ok = await run(() => $fetch<unknown>('/api/my/time/stamp', { method: 'POST', body: { action: action.value } }))
-    // E.g. stamped meanwhile on the tablet: reload so the button shows the real state.
-    if (!ok) await props.refresh().catch(() => undefined)
-  }
-  finally {
-    busy.value = false
-  }
-}
+const { busy, action, stampNow } = useStamp(() => props.time, props.refresh)
 </script>
 
 <template>
@@ -45,7 +33,8 @@ async function stampNow() {
       {{ time.todayRecords.length ? time.todayRecords.map(formatSpan).join(' · ') : de.time.none }}
     </p>
     <UAlert v-for="date in time.openEarlier" :key="date" color="warning" variant="soft" :title="de.time.openEarlier(formatDate(date))" />
-    <div class="flex flex-wrap gap-6 text-sm">
+    <p v-if="time.balanceNotSetUp" class="text-sm text-gray-600">{{ de.time.balanceNotSetUp }}</p>
+    <div v-else class="flex flex-wrap gap-6 text-sm">
       <div>{{ de.time.balanceToday }}: <span class="font-semibold" :class="balanceClass(time.balanceToday)">{{ formatSignedDuration(time.balanceToday) }}</span></div>
       <div>{{ de.time.balanceMonthEnd }}: <span class="font-semibold" :class="balanceClass(time.balanceMonthEnd)">{{ formatSignedDuration(time.balanceMonthEnd) }}</span></div>
     </div>
