@@ -1,13 +1,14 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import { childGroupChanges, childParentMeetings, children, formEditors, forms, formTemplates } from '../../server/db/schema'
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { ServiceError } from '../../server/lib/errors'
 import {
   createChildForm, deleteChildForm, getChildForm, listChildFormEditors, listChildForms, saveChildForm, setChildFormEditors,
 } from '../../server/services/childForms'
-import { deleteChild, moveChildToFacility } from '../../server/services/children'
+import { deleteChild } from '../../server/services/children'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { createTemplate, updateTemplate } from '../../server/services/formTemplates'
 import { setReadAccess } from '../../server/services/groupReadAccess'
@@ -433,15 +434,17 @@ describe('child observation forms', () => {
     expect(failure(() => listChildForms(db, annaTablet, kid, NOW))).toBe('404 child_not_found')
   })
 
-  it('a record moved to another facility takes its forms along, without template link or grants', () => {
+  it('a move gives the new record a copy of the form without template link or grants; the old record keeps its form', () => {
     const formId = createChildForm(db, leitung, kid, { templateId: template, ...header }, NOW)
     setChildFormEditors(db, leitung, formId, [berta], NOW)
     const target = addFacility(db, 'Krippe')
-    moveChildToFacility(db, kid, target, NOW)
+    const moved = moveChildToFacility(db, kid, target, NOW)
+    const copy = db.select({ id: forms.id, facilityId: forms.facilityId, templateId: forms.templateId }).from(forms).where(eq(forms.childId, moved)).get()!
+    expect(copy).toMatchObject({ facilityId: target, templateId: null })
     expect(db.select({ facilityId: forms.facilityId, templateId: forms.templateId }).from(forms).where(eq(forms.id, formId)).get())
-      .toEqual({ facilityId: target, templateId: null })
-    expect(db.select().from(formEditors).all()).toEqual([])
-    expect(failure(() => getChildForm(db, leitung, formId, NOW))).toBe('404 form_not_found')
-    expect(getChildForm(db, asChildViewer(addUser(db, 'leitung2', 'admin', null, target)), formId, NOW).id).toBe(formId)
+      .toEqual({ facilityId: 1, templateId: template })
+    expect(db.select({ formId: formEditors.formId }).from(formEditors).all()).toEqual([{ formId }])
+    expect(failure(() => getChildForm(db, leitung, copy.id, NOW))).toBe('404 form_not_found')
+    expect(getChildForm(db, asChildViewer(addUser(db, 'leitung2', 'admin', null, target)), copy.id, NOW).id).toBe(copy.id)
   })
 })

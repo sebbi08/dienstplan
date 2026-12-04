@@ -130,6 +130,8 @@
   "children/[id]/leave.post.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "children/[id]/master.put.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor"],
   "children/[id]/meetings.post.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor"],
+  "children/[id]/move-preview.get.ts": ["provider"],
+  "children/[id]/moves.get.ts": ["provider","admin","group_lead"],
   "children/[id]/notes.post.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],
   "children/[id]/print.get.ts": ["provider","admin","group_lead"],
   "children/[id]/unleave.post.ts": ["provider","admin","tablet:provider","tablet:admin"],

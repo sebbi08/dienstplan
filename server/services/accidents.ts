@@ -510,18 +510,6 @@ export function deleteChildAccidentAttachment(db: Db, viewer: ChildViewer, attac
   withAttachment(db, attachmentId, formId => childAccess(db, viewer, formId, now), (row, access) => removeAttachment(db, row, access))
 }
 
-/**
- * The child record moved to another facility (its forms go along, see `moveChildForms`): its accident reports keep no
- * author or uploader link to the old facility's accounts and employees (the names stay). Call it inside the move.
- */
-export function detachAccidentAuthors(db: Db, formIds: number[]): void {
-  if (formIds.length === 0) return
-  db.update(forms).set({ createdByUserId: null, createdByEmployeeId: null })
-    .where(and(inArray(forms.id, formIds), eq(forms.kind, 'accident'))).run()
-  db.update(formAttachments).set({ uploadedByUserId: null, uploadedByEmployeeId: null })
-    .where(inArray(formAttachments.formId, formIds)).run()
-}
-
 // ---- employee reports -----------------------------------------------------
 
 const isManagerOf = (actor: AccidentActor, facilityId: number) =>

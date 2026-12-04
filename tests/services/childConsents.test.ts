@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import type { ChildActor } from '../../server/lib/childViewer'
 import {
   createConsentQuestion, deleteConsentQuestion, listConsentQuestions, reorderConsentQuestions, updateConsentQuestion,
@@ -7,7 +8,7 @@ import {
 import {
   createOverviewSheet, deleteOverviewSheet, listOverviewSheets, reorderOverviewSheets, updateOverviewSheet,
 } from '../../server/services/childOverviewSheets'
-import { getChild, moveChildToFacility, updateChildConsents } from '../../server/services/children'
+import { getChild, updateChildConsents } from '../../server/services/children'
 import { DEFAULT_CONSENT_QUESTIONS, DEFAULT_OVERVIEW_SHEETS } from '../../shared/domain/childConsents'
 import type { OverviewColumnRef } from '../../shared/types/api'
 import { answers, questionId } from '../helpers/consents'
@@ -163,7 +164,7 @@ describe('answers in the child record', () => {
     expect(getChild(db, admin, child, TODAY).consents).toEqual({})
   })
 
-  it('takes the answers along to another facility: same key and text, same text, else a hidden copy of the question', () => {
+  it('copies the answers to the new record: same key and text, same text, else a hidden copy of the question', () => {
     const child = addChild(db, 1)
     const own = createConsentQuestion(db, 1, { text: 'Darf schwimmen gehen', short: 'Schwimmen', area: 'Ausflüge' })
     const krippe = addFacility(db, 'Krippe')
@@ -177,9 +178,9 @@ describe('answers in the child record', () => {
       ...answers(db, 1, { insectRepellent: false, artworkDisplay: true, whatsappContact: true }),
       { questionId: own.id, value: true }, { questionId: hiddenHere.id, value: false },
     ], TODAY, NOW)
-    moveChildToFacility(db, child, krippe, NOW)
+    const newId = moveChildToFacility(db, child, krippe, NOW)
     const provider = asChildViewer(addUser(db, 'traeger', 'provider', null, krippe))
-    const record = getChild(db, provider, child, TODAY)
+    const record = getChild(db, provider, newId, TODAY)
     const copy = listConsentQuestions(db, krippe).find(question => question.text === 'Darf auf den Hochstand')!
     expect(copy).toMatchObject({ hidden: true, area: 'Garten', short: 'Hochstand', answerCount: 1 })
     const whatsappCopy = listConsentQuestions(db, krippe).find(question => question.text === 'Kontaktaufnahme über WhatsApp')!
@@ -191,8 +192,8 @@ describe('answers in the child record', () => {
       [whatsappCopy.id]: true,
     })
     expect(record.consents[questionId(db, krippe, 'whatsappContact')]).toBeUndefined()
-    // Nothing of the child is left in the old facility's questions.
-    expect(listConsentQuestions(db, 1).every(question => question.answerCount === 0)).toBe(true)
+    // The old record keeps its answers under the old facility's questions (it stays there as a child who left).
+    expect(listConsentQuestions(db, 1).filter(question => question.answerCount > 0).map(question => question.answerCount)).toEqual([1, 1, 1, 1, 1])
   })
 })
 

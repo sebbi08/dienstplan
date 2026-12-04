@@ -503,6 +503,40 @@ Beobachtungsbogen bleibt also offen.
   Erinnerung weg, das Gespräch bleibt in der Akte (siehe Abschnitt 16). Das gilt auch für Kinder, die noch nicht
   angefangen haben (Vertragskinder vor dem Eintritt und Vormerkungen).
 
+### Kind in andere Einrichtung verschieben
+
+- Nur der **Träger**, nur im Büro: unten in der Kinderakte unter „Abmeldung“ **„In andere Einrichtung verschieben“**.
+  Nach der Wahl der Einrichtung zeigt das Fenster, was mitgehen kann – **anfangs alles angehakt**:
+  - einzeln: jedes **Dokument** (mit dem Hinweis „wird unter ‚Sonstiges‘ einsortiert“, wenn es dort keine Dokumentart
+    mit gleichem Namen gibt), jeder **Bogen** (Hinweis „keine passende Vorlage“, wenn es dort keine Vorlage mit
+    gleichem Namen gibt) und jedes **Elterngespräch**;
+  - als Block: **Einwilligungen** (Hinweis, wenn es Fragen dort nicht gibt – die Antworten werden dann ausgeblendet
+    aufbewahrt), **Notizen**, **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt,
+    Masern …) und **Bezugspersonen und Abholberechtigte**;
+  - **immer dabei** (nicht abwählbar): die Stammdaten und jedes **Kontaktverbot** (Kinderschutz);
+  - **wird geleert**: Gruppe, Betreuungsform, Bezugserzieher und ein geplanter Gruppenwechsel;
+  - **bleibt nur in der alten Akte**: Anwesenheit, Gruppenverlauf, Erledigt-Vermerke der Entwicklungsdokumentation,
+    Meldungen nach § 34 IfSG und ein übernommenes Infogespräch.
+- **„Verschieben“** legt in der neuen Einrichtung eine **neue Akte** an: Stammdaten, Kontaktverbote und **Kopien** des
+  Angehakten (Dateien als eigene Kopie, nichts wird geteilt). Ohne Gruppe, Betreuungsform und Bezugserzieher; sie zählt
+  ab dem Verschiebetag. Notizen, Elterngespräche und Unfallberichte verlieren die Verknüpfung zu Mitarbeitenden der alten
+  Einrichtung (die Namen bleiben). Eine künftige Schule geht nur mit, wenn sie ein Kontakt des Trägers für die neue
+  Einrichtung ist.
+- **Die alte Akte bleibt vollständig** in der alten Einrichtung, mit allem, auch dem Nicht-Angehakten. Sie gilt als
+  **abgemeldet am Tag vor dem Verschieben** (ein früherer Austritt bleibt) und bekommt in der „Bemerkung“ den Satz „In
+  ‹neue Einrichtung› gewechselt am …“. Ab dann ist sie wie bei jedem abgemeldeten Kind: im Archiv, nur für Leitung und
+  Träger, gelöscht nach der Löschfrist (Unfallanzeigen 5 Jahre). Eine Vormerkung wird dabei zur abgemeldeten Akte; die
+  neue Akte bleibt Vormerkung. „Abmeldung zurücknehmen“ geht nicht, solange die neue Akte besteht, und die alte Akte
+  lässt sich nicht noch einmal verschieben (verschoben wird dann die neue).
+- **Verschiebe-Protokoll:** Beide Akten zeigen oben den Abschnitt „Verschiebe-Protokoll“ – in der alten „Gewechselt nach
+  …“, in der neuen „Gekommen aus …“ – mit **Übernommen**, **Nicht übernommen**, **Geleert** und **Zum Nacharbeiten**
+  (z. B. „Gruppe wählen“, „Bezugserzieher zuordnen“, „Dokumentart prüfen“). **„Drucken“** öffnet es auf A4 hochformat
+  mit „Vertraulich – nicht aushängen“ und Seitenzahlen (auch als PDF). Sehen darf es, wer die jeweilige Akte im Büro
+  sieht, nie das Tablet.
+- Wird das Verschieben abgelehnt (z. B. Schulstart schon erreicht, siehe Abschnitt 9), wird nichts angelegt und nichts
+  geändert.
+- **Vor diesem Update verschobene Kinder** haben nur ihre eine Akte in der neuen Einrichtung und kein Protokoll.
+
 ### Löschen nach der Aufbewahrungsfrist
 
 - Wird ein Kind abgemeldet, kommt die Akte ins Archiv. Dort steht bei jedem Kind, ab wann seine Akte gelöscht
@@ -578,8 +612,10 @@ nur, wenn jede Gruppe Plätze hat. Der Ausdruck der Belegung zeigt dasselbe.
   Schulstart. Sie werden nie automatisch abgemeldet. Melde sie von Hand ab, wenn sie gehen, sonst bleiben sie
   in der Belegung stehen.
 - **Nach dem Verschieben in eine andere Einrichtung** zählt ein Kind in der neuen Einrichtung erst **ab dem Tag
-  des Verschiebens**, nicht ab seinem ursprünglichen Eintritt. In der alten Einrichtung erscheint es nicht mehr,
-  auch nicht in den zurückliegenden Monaten: Die Akte gehört jetzt zur neuen Einrichtung.
+  des Verschiebens** (die neue Akte), nicht ab seinem ursprünglichen Eintritt. In der alten Einrichtung zählt die
+  alte Akte bis zum Tag davor (sie gilt ab dem Verschiebetag als abgemeldet) – so wird das Kind nie doppelt gezählt.
+  Kinder, die vor diesem Update verschoben wurden, haben nur ihre eine Akte: Sie zählen wie bisher nur in der neuen
+  Einrichtung ab dem Verschiebetag.
 
 ### Höchstzahl Kinder (Gruppen und Einrichtung)
 

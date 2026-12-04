@@ -174,39 +174,61 @@ export function insectRepellentOf(db: Db, facilityId: number, childIds: number[]
 const folded = (value: string) => value.trim().toLocaleLowerCase('de')
 
 /**
- * A child moves to another facility (in its transaction): each answer goes to the target facility's question with the
- * same key while both still ask the same (same text regardless of case), else to its question of the same text; a
- * question the target does not have is created there hidden, in the same area, so the answer stays as proof and shows
- * read-only in the record. The question about insect repellent always goes by its key (the attendance list reads it
- * by key; the target may word it differently but it means the same).
+ * The target facility's question an answer goes to when the child moves there: the question with the same key while
+ * both still ask the same (same text regardless of case), else its question of the same text; undefined = the target
+ * does not have it. The question about insect repellent always goes by its key (the attendance list reads it by key;
+ * the target may word it differently but it means the same). `sameKey` is the target's question with the key, if any.
  */
-export function moveAnswers(db: Db, childId: number, targetFacilityId: number): void {
+function targetQuestionOf(
+  source: QuestionRow, targets: QuestionRow[], targetFacilityId: number,
+): { target: QuestionRow | undefined; sameKey: QuestionRow | undefined } {
+  if (source.facilityId === targetFacilityId) return { target: source, sameKey: undefined }
+  const sameKey = source.builtinKey === null ? undefined : targets.find(row => row.builtinKey === source.builtinKey)
+  const target = (sameKey && (source.builtinKey === INSECT_REPELLENT_KEY || folded(sameKey.text) === folded(source.text)) ? sameKey : undefined)
+    ?? targets.find(row => folded(row.text) === folded(source.text))
+  return { target, sameKey }
+}
+
+function answersWithSources(db: Db, childId: number) {
   const answers = db.select().from(childConsentAnswers).where(eq(childConsentAnswers.childId, childId)).all()
-  if (answers.length === 0) return
-  const sources = new Map(db.select().from(childConsentQuestions)
+  const sources = new Map(answers.length === 0 ? [] : db.select().from(childConsentQuestions)
     .where(inArray(childConsentQuestions.id, answers.map(answer => answer.questionId))).all().map(row => [row.id, row]))
+  return answers.map(answer => ({ answer, source: sources.get(answer.questionId)! }))
+}
+
+/** How many of the child's answers would need a hidden copy of their question in the target facility (the move's preview). */
+export function answersWithoutQuestion(db: Db, childId: number, targetFacilityId: number): number {
+  const targets = questionRows(db, targetFacilityId)
+  return answersWithSources(db, childId).filter(({ source }) => !targetQuestionOf(source, targets, targetFacilityId).target).length
+}
+
+/**
+ * A child moves to another facility (in its transaction): the new record (`toChildId`) gets a copy of each answer of
+ * the old one, under the target's question (see `targetQuestionOf`); a question the target does not have is created
+ * there hidden, in the same area, so the answer stays as proof and shows read-only in the record. The old record's
+ * answers stay as they are.
+ */
+export function copyAnswers(db: Db, fromChildId: number, toChildId: number, targetFacilityId: number): void {
+  const answers = answersWithSources(db, fromChildId)
+  if (answers.length === 0) return
   const targets = questionRows(db, targetFacilityId)
   let nextOrder = (targets.at(-1)?.sortOrder ?? -1) + 1
-  const moved = new Set<number>()
-  for (const answer of answers) {
-    const source = sources.get(answer.questionId)!
-    if (source.facilityId === targetFacilityId) continue
-    const sameKey = source.builtinKey === null ? undefined : targets.find(row => row.builtinKey === source.builtinKey)
-    let target = (sameKey && (source.builtinKey === INSECT_REPELLENT_KEY || folded(sameKey.text) === folded(source.text)) ? sameKey : undefined)
-      ?? targets.find(row => folded(row.text) === folded(source.text))
+  const copied = new Set<number>()
+  for (const { answer, source } of answers) {
+    const found = targetQuestionOf(source, targets, targetFacilityId)
+    let target = found.target
     if (!target) {
       target = db.insert(childConsentQuestions).values({
         facilityId: targetFacilityId, text: source.text, short: source.short, area: source.area, sortOrder: nextOrder++,
         // The key once per facility: the target's own question with it asks something else now, so the copy has none.
-        hidden: true, builtinKey: sameKey ? null : source.builtinKey,
+        hidden: true, builtinKey: found.sameKey ? null : source.builtinKey,
       }).returning().get()
       targets.push(target)
     }
-    const key = and(eq(childConsentAnswers.childId, childId), eq(childConsentAnswers.questionId, answer.questionId))
     // Two questions of the same text: the first answer counts.
-    if (moved.has(target.id)) db.delete(childConsentAnswers).where(key).run()
-    else db.update(childConsentAnswers).set({ questionId: target.id }).where(key).run()
-    moved.add(target.id)
+    if (copied.has(target.id)) continue
+    db.insert(childConsentAnswers).values({ childId: toChildId, questionId: target.id, value: answer.value }).run()
+    copied.add(target.id)
   }
 }
 

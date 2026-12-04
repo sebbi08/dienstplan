@@ -1532,6 +1532,34 @@ export const childAttendanceChanges = sqliteTable('child_attendance_changes', {
 }, table => [index('child_attendance_changes_child_date').on(table.childId, table.date)])
 
 /**
+ * A move of a child to another facility („Kind in andere Einrichtung verschieben“, server/services/childMoves.ts): the
+ * old record (`fromChildId`) stays in the old facility, left the day before `date`; the new record (`toChildId`) was
+ * made in the new facility on `date`. Either id becomes null when its record is deleted (the other record keeps the
+ * protocol). The facilities' and the Träger's names as they were; `protocol` is JSON ChildMoveProtocol
+ * (shared/domain/childMoves.ts). Moves from before this table (0155) left no row: their record moved as a whole.
+ */
+export const childMoves = sqliteTable('child_moves', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  fromChildId: integer('from_child_id').references(() => children.id, { onDelete: 'set null' }),
+  toChildId: integer('to_child_id').references(() => children.id, { onDelete: 'set null' }),
+  fromFacilityId: integer('from_facility_id').references(() => facilities.id, { onDelete: 'set null' }),
+  toFacilityId: integer('to_facility_id').references(() => facilities.id, { onDelete: 'set null' }),
+  fromFacilityName: text('from_facility_name').notNull(),
+  toFacilityName: text('to_facility_name').notNull(),
+  date: text('date').notNull(),
+  movedByUserId: integer('moved_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  movedByName: text('moved_by_name').notNull().default(''),
+  /** The child's name and birth date at the move, for the protocol's printout. */
+  childName: text('child_name').notNull(),
+  birthDate: text('birth_date').notNull(),
+  protocol: text('protocol').notNull(),
+  createdAt: text('created_at').notNull(),
+}, table => [
+  index('child_moves_from_child').on(table.fromChildId),
+  index('child_moves_to_child').on(table.toChildId),
+])
+
+/**
  * Groups merged at the edge times („Gruppen zusammenlegen“, Anwesenheit) for one day of the facility; `groupIds` is a
  * JSON array of two or more of its group ids. Ended by „Zusammenlegung beenden“ (`endedAt`) or by the end of the day
  * (a row of an earlier date is ignored). A group is in one active merge at a time (checked by the service). The log

@@ -128,7 +128,7 @@ function putAppliedEntry(
 }
 
 /** The start entry of a new child's history: its group from the beginning. */
-export function recordStartGroup(db: Db, childId: number, groupId: number | null, actorId: number, now: Date): void {
+export function recordStartGroup(db: Db, childId: number, groupId: number | null, actorId: number | null, now: Date): void {
   putAppliedEntry(db, childId, null, groupId, actorId, now)
 }
 

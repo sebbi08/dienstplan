@@ -41,6 +41,8 @@ const sectionClass = 'empty:hidden scroll-mt-32'
 
       <p v-if="child.status === 'archived'" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">{{ de.childLifecycle.archived }}</p>
       <ChildrenChildImportantBox :child="child" />
+      <!-- „Verschiebe-Protokoll“ of a record moved to or from another facility; never at the tablet. -->
+      <ChildrenChildMovesSection v-if="!onTablet" :child-id="child.id" />
       <!-- The jump bar to the sections below; each sits in an element `recordSectionId(key)` (empty ones are hidden). -->
       <ChildrenChildRecordJumpBar />
       <div :id="recordSectionId('master')" :class="sectionClass"><ChildrenChildMasterForm :child="child" :lookups="lookups" :reload="reload" /></div>

@@ -1,13 +1,14 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import { childContacts, childDocuments, children, documentTypes, forms } from '../../server/db/schema'
 import { DEFAULT_DOCUMENT_TYPES } from '../../server/db/seed'
 import { getChildRetentionYears, setChildRetentionYears } from '../../server/services/appSettings'
 import { createCareType } from '../../server/services/careTypes'
 import { addContact } from '../../server/services/childContacts'
 import {
-  deleteChild, deleteChildRecord, getChild, leaveChild, listArchive, moveChildToFacility, unleaveChild,
+  deleteChild, deleteChildRecord, getChild, leaveChild, listArchive, unleaveChild,
 } from '../../server/services/children'
 import { listDocumentTypes } from '../../server/services/documentTypes'
 import type { ChildActor } from '../../server/lib/childViewer'
@@ -181,35 +182,41 @@ describe('leaving, archive and automatic deletion of children', () => {
     const customType = (facilityId: number) =>
       db.insert(documentTypes).values({ facilityId, name: 'Fotoerlaubnis', sortOrder: 9 }).returning().get().id
     const typeOf = (docId: number) => db.select().from(childDocuments).where(eq(childDocuments.id, docId)).get()!.documentTypeId
+    /** The type of the new record's copy of the document with this title. */
+    const copiedTypeOf = (childId: number, title: string) => db.select().from(childDocuments).where(eq(childDocuments.childId, childId)).all()
+      .find(doc => doc.title === title)!.documentTypeId
 
-    it('moves the record, clears group and care type and remaps the document types', () => {
+    it('makes a new record without group and care type there, with the document types remapped; the old one keeps its own', () => {
       const krippe = addFacility(db, 'Krippe')
       const group = addGroup(db, 1, 'Mäuse')
       const careType = createCareType(db, 1, { name: 'Ganztag', start: 420, end: 960 }).id
       const id = addChild(db, 1, { groupId: group, careTypeId: careType })
-      const measles = addDocument(db, id, documentTypeId(db, 1, 'Masernnachweis'))
-      const unknown = addDocument(db, id, customType(1))
+      const measles = addDocument(db, id, documentTypeId(db, 1, 'Masernnachweis'), 'Masern')
+      addDocument(db, id, customType(1), 'Foto')
       addRawContact(db, id)
 
-      moveChildToFacility(db, id, krippe)
+      const newId = moveChildToFacility(db, id, krippe)
 
-      const row = db.select().from(children).where(eq(children.id, id)).get()!
+      const row = db.select().from(children).where(eq(children.id, newId)).get()!
       expect(row.facilityId).toBe(krippe)
       expect(row.groupId).toBeNull()
       expect(row.careTypeId).toBeNull()
-      expect(typeOf(measles)).toBe(documentTypeId(db, krippe, 'Masernnachweis'))
-      expect(typeOf(unknown)).toBe(documentTypeId(db, krippe, 'Sonstiges'))
-      expect(db.select().from(childContacts).all()).toHaveLength(1)
+      expect(copiedTypeOf(newId, 'Masern')).toBe(documentTypeId(db, krippe, 'Masernnachweis'))
+      expect(copiedTypeOf(newId, 'Foto')).toBe(documentTypeId(db, krippe, 'Sonstiges'))
+      expect(typeOf(measles)).toBe(documentTypeId(db, 1, 'Masernnachweis'))
+      expect(db.select().from(childContacts).all()).toHaveLength(2)
       expect(listDocumentTypes(db, krippe)).toHaveLength(DEFAULT_DOCUMENT_TYPES.length)
+      expect(db.select().from(children).where(eq(children.id, id)).get()).toMatchObject({ facilityId: 1, groupId: group, careTypeId: careType })
     })
 
     it('creates "Sonstiges" with the default flags in a facility that lacks it', () => {
       const krippe = addFacility(db, 'Krippe')
       db.delete(documentTypes).where(eq(documentTypes.id, documentTypeId(db, krippe, 'Sonstiges'))).run()
       const id = addChild(db, 1)
-      const doc = addDocument(db, id, customType(1))
+      addDocument(db, id, customType(1))
 
-      moveChildToFacility(db, id, krippe)
+      const newId = moveChildToFacility(db, id, krippe)
+      const doc = db.select().from(childDocuments).where(eq(childDocuments.childId, newId)).get()!.id
 
       const others = listDocumentTypes(db, krippe).filter(type => type.name !== 'Sonstiges')
       const created = listDocumentTypes(db, krippe).find(type => type.name === 'Sonstiges')!
@@ -233,7 +240,7 @@ describe('leaving, archive and automatic deletion of children', () => {
     it('does nothing when the child is already there and answers 404 for unknown ids', () => {
       const group = addGroup(db, 1, 'Mäuse')
       const id = addChild(db, 1, { groupId: group })
-      moveChildToFacility(db, id, 1)
+      expect(moveChildToFacility(db, id, 1)).toBe(id)
       expect(db.select().from(children).where(eq(children.id, id)).get()!.groupId).toBe(group)
       expect(errorCode(() => moveChildToFacility(db, 999, 1))).toBe('child_not_found')
       expect(errorCode(() => moveChildToFacility(db, id, 999))).toBe('facility_not_found')

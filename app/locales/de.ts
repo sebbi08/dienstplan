@@ -2411,8 +2411,51 @@ export const de = {
     // Small helper texts of the pages (beyond the agreed wording list above).
     title: 'Abmeldung', leavesOn: (date: string) => `Austritt am ${date}`, moveTarget: 'Einrichtung', moveAction: 'Verschieben', moved: 'Akte verschoben',
     confirmLeave: (name: string, date: string) => `${name} zum ${date} abmelden? Einen Tag nach dem Austritt wird die Akte archiviert und kann nicht mehr geändert werden.`,
-    confirmMove: (name: string) => `Die Akte nach „${name}“ verschieben? Gruppe und Betreuungsform werden zurückgesetzt, die Dokumentarten der Dokumente werden nach Namen zugeordnet (sonst „Sonstiges“). In der bisherigen Einrichtung ist die Akte danach nicht mehr zu sehen.`,
+    confirmMove: (name: string) => `Das Kind nach „${name}“ verschieben? Dort wird eine neue Akte mit den angehakten Teilen angelegt. Diese Akte bleibt vollständig hier und gilt ab heute als abgemeldet.`,
     archiveEmpty: 'Das Archiv ist leer.', archiveHint: 'Abgemeldete Kinder. Die Akte kann nur noch gelesen werden. Gelöscht wird sie vom Träger – nach der Löschfrist unter Mehr → Datenschutz & Löschen.',
+  },
+  /** „In andere Einrichtung verschieben“ (Träger): the dialog with the parts to take, and the „Verschiebe-Protokoll“. */
+  childMove: {
+    dialogTitle: 'In andere Einrichtung verschieben',
+    intro: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier und gilt ab heute als abgemeldet (Austritt gestern).',
+    loading: 'Wird geladen …', chooseTarget: 'Bitte zuerst die Einrichtung wählen.',
+    sections: {
+      documents: 'Dokumente', formsAndMeetings: 'Bögen und Elterngespräche', blocks: 'Weitere Teile',
+      fixed: 'Immer dabei', cleared: 'Wird geleert', stays: 'Bleibt nur in dieser Akte',
+    },
+    none: 'keine', count: (n: number) => (n === 1 ? '1 Eintrag' : `${n} Einträge`),
+    all: 'Alle anhaken', noneTicked: 'Keine anhaken', alwaysIncluded: 'immer dabei',
+    blocks: {
+      consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit (Allergien, Medikamente, Kinderarzt, Masern …)',
+      contacts: 'Bezugspersonen und Abholberechtigte',
+    },
+    hints: {
+      otherType: 'wird unter ‚Sonstiges‘ einsortiert', noTemplate: 'keine passende Vorlage',
+      hiddenQuestions: 'nicht alle Fragen gibt es dort – diese Antworten werden ausgeblendet aufbewahrt', staysOld: 'bleibt in der alten Akte',
+      deselected: 'nicht angehakt',
+    },
+    master: 'Stammdaten (Name, Geburtsdatum, Adresse, Aufnahme, Schule …)',
+    contactBan: (name: string) => `Kontaktverbot: ${name}`,
+    kinds: {
+      master: 'Stammdaten', contactBan: 'Kontaktverbot', document: 'Dokument', form: 'Bogen', meeting: 'Elterngespräch',
+      consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit', contacts: 'Bezugspersonen und Abholberechtigte',
+      attendance: 'Anwesenheit', groupHistory: 'Gruppenverlauf', developmentDocs: 'Entwicklungsdokumentation (erledigt-Vermerke)',
+      ifsg: 'Meldungen nach § 34 IfSG', infoVisit: 'Infogespräch',
+      group: 'Gruppe', careType: 'Betreuungsform', keyEducator: 'Bezugserzieher', plannedGroupChange: 'Geplanter Gruppenwechsel',
+      futureSchool: 'Künftige Schule',
+      chooseGroup: 'Gruppe wählen', chooseCareType: 'Betreuungsform wählen', chooseKeyEducator: 'Bezugserzieher zuordnen',
+      checkDocumentType: 'Dokumentart prüfen', checkConsents: 'Einwilligungen durchsehen', chooseFutureSchool: 'Künftige Schule wählen',
+    },
+    // The protocol in both records.
+    protocolTitle: 'Verschiebe-Protokoll',
+    wentTo: (facility: string, date: string) => `Gewechselt nach „${facility}“ am ${date}`,
+    cameFrom: (facility: string, date: string) => `Gekommen aus „${facility}“ am ${date}`,
+    movedBy: (name: string) => `verschoben von ${name}`,
+    taken: 'Übernommen', notTaken: 'Nicht übernommen', clearedTitle: 'Geleert', todo: 'Zum Nacharbeiten', nothing: '–',
+    print: 'Drucken', printTitle: 'Verschiebe-Protokoll',
+    fileName: (id: number) => `Verschiebe-Protokoll-${id}`,
+    footer: (child: string, birthDate: string, date: string, name: string) =>
+      `Verschiebe-Protokoll ${child} (geb. ${birthDate}) · Vertraulich – nicht aushängen · Gedruckt am ${date} von ${name}`,
   },
   groupChange: {
     plan: 'Gruppenwechsel planen', pending: (date: string, group: string) => `wechselt am ${date} in ${group}`, group: 'Neue Gruppe', date: 'Wechseltag',
@@ -4557,6 +4600,9 @@ export const de = {
     school_start_managers_only: 'Den Schulstart können nur Leitung und Träger ändern.',
     school_start_required: 'Der Schulstart dieses Kindes ist schon erreicht. Bitte gib einen neuen voraussichtlichen Schulstart an.',
     school_start_reached: 'Der Schulstart dieses Kindes ist schon erreicht. In der Ziel-Einrichtung würde es sofort abgemeldet. Passe zuerst den voraussichtlichen Schulstart an oder schalte dort die automatische Abmeldung aus.',
+    child_moved_away: 'Dieses Kind wurde in eine andere Einrichtung verschoben. Die Abmeldung lässt sich nicht zurücknehmen, solange dort die neue Akte besteht.',
+    same_facility: 'Das Kind ist schon in dieser Einrichtung.',
+    child_already_moved: 'Dieses Kind wurde schon in eine andere Einrichtung verschoben. Verschoben wird die neue Akte dort.',
     would_deregister: 'Mit dieser Änderung würde das Kind sofort automatisch abgemeldet, weil sein Schulstart schon erreicht ist. Leitung oder Träger können einen späteren voraussichtlichen Schulstart eintragen (bitte sie darum, falls du es nicht selbst kannst), der Träger kann auch die automatische Abmeldung der Schulkinder ausschalten.',
     auto_leave_preview_changed: 'Die Liste der betroffenen Kinder hat sich geändert. Bitte prüfe sie noch einmal.',
     birth_date_in_future: 'Das Geburtsdatum darf nicht in der Zukunft liegen.',

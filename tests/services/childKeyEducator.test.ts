@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import { children, employees } from '../../server/db/schema'
 import {
-  createChild, getChild, listChildStaff, listChildren, moveChildToFacility, updateChildMaster,
+  createChild, getChild, listChildStaff, listChildren, updateChildMaster,
 } from '../../server/services/children'
 import { moveEmployeeToFacility } from '../../server/services/employees'
 import type { ChildActor } from '../../server/lib/childViewer'
@@ -104,11 +105,12 @@ describe('Bezugserzieher and Schulbezirk of a child', () => {
   })
 
   describe('clearing', () => {
-    it('is cleared when the child moves to another facility', () => {
+    it('is empty in the new record when the child moves to another facility (the old record keeps it)', () => {
       const krippe = addFacility(db, 'Krippe')
       const id = addChild(db, 1, { keyEducatorId: anna })
-      moveChildToFacility(db, id, krippe)
-      expect(db.select().from(children).where(eq(children.id, id)).get()!.keyEducatorId).toBeNull()
+      const moved = moveChildToFacility(db, id, krippe)
+      expect(db.select().from(children).where(eq(children.id, moved)).get()!.keyEducatorId).toBeNull()
+      expect(db.select().from(children).where(eq(children.id, id)).get()!.keyEducatorId).toBe(anna)
     })
 
     it('is cleared for the children of an employee who moves to another facility, others keep theirs', () => {

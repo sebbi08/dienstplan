@@ -1,9 +1,10 @@
 import { eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import { children, contacts, contactTargets, facilities } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
-import { createChild, getChild, moveChildToFacility, updateChildMaster } from '../../server/services/children'
+import { createChild, getChild, updateChildMaster } from '../../server/services/children'
 import {
   contactForScope, createContact, createContactCategory, deleteContact, deleteContactCategory, globalContactCategoryNames, listContacts,
   moveContactCategory, renameContactCategory, schoolOptions, staffContactCount, updateContact,
@@ -480,12 +481,14 @@ describe('address book (Kontakte)', () => {
       updateChildMaster(db, actor, 1, child, { ...master, futureSchoolContactId: here }, '2027-04-01', NOW)
       expect(schoolOptions(db, 1).map(option => option.id)).toEqual([grouped])
       // A move keeps a school of the Träger only when it is for the new facility.
-      moveChildToFacility(db, child, krippe, NOW)
-      expect(db.select({ school: children.futureSchoolContactId }).from(children).where(eq(children.id, child)).get()!.school).toBe(here)
+      const moved = moveChildToFacility(db, child, krippe, NOW)
+      expect(db.select({ school: children.futureSchoolContactId }).from(children).where(eq(children.id, moved)).get()!.school).toBe(here)
       const other = addChild(db, krippe, { birthDate: '2023-01-01' })
       db.update(children).set({ futureSchoolContactId: there }).where(eq(children.id, other)).run()
-      moveChildToFacility(db, other, 1, NOW)
-      expect(db.select({ school: children.futureSchoolContactId }).from(children).where(eq(children.id, other)).get()!.school).toBeNull()
+      const back = moveChildToFacility(db, other, 1, NOW)
+      expect(db.select({ school: children.futureSchoolContactId }).from(children).where(eq(children.id, back)).get()!.school).toBeNull()
+      // The old record keeps its school (it stays in the Krippe as a child who left).
+      expect(db.select({ school: children.futureSchoolContactId }).from(children).where(eq(children.id, other)).get()!.school).toBe(there)
     })
   })
 
@@ -569,11 +572,11 @@ describe('address book (Kontakte)', () => {
       const second = addChild(db, 1, { birthDate: '2023-01-01' })
       db.update(children).set({ futureSchoolContactId: own }).where(eq(children.id, first)).run()
       db.update(children).set({ futureSchoolContactId: all }).where(eq(children.id, second)).run()
-      moveChildToFacility(db, first, krippe, NOW)
-      moveChildToFacility(db, second, krippe, NOW)
+      const firstMoved = moveChildToFacility(db, first, krippe, NOW)
+      const secondMoved = moveChildToFacility(db, second, krippe, NOW)
       const schoolOf = (id: number) => db.select({ school: children.futureSchoolContactId }).from(children).where(eq(children.id, id)).get()!.school
-      expect(schoolOf(first)).toBeNull()
-      expect(schoolOf(second)).toBe(all)
+      expect(schoolOf(firstMoved)).toBeNull()
+      expect(schoolOf(secondMoved)).toBe(all)
     })
   })
 })

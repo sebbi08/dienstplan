@@ -117,6 +117,8 @@ const CHILD_VIEW_ROUTES = [
   'children/overview.get.ts',
   // „Kinderakte drucken“: whoever reads the record, in the office only (guard option `office`; the service refuses the tablet too).
   'children/[id]/print.get.ts',
+  // „Verschiebe-Protokoll“ of a record and its printout: whoever reads the record, in the office only (as the printout).
+  'children/[id]/moves.get.ts',
   // „Bezugserzieher“ (Kinder → Kinder) and its printout: as the children list, in the office only (guard option `office`).
   'children/key-educators.get.ts',
   'attendance/day.get.ts', 'attendance/history.get.ts', 'attendance/month.get.ts',
@@ -212,7 +214,7 @@ const OLD_GUARDS = /require(Admin|Provider|TemplateReader|ChildReader|ChildEdito
 const PERMISSION_CALL = /requirePermission\(event, '([^']+)'(?:, (\{[^}]*\}))?\)/g
 const CHILD_PERMISSION_CALL = /requireChildPermission\(event, '([^']+)'(, \{ office: true \})?\)/g
 /** Office-only child pages (guard option `office`): the own account only, never the tablet, unlocked or not. */
-const CHILD_OFFICE_ROUTES = ['children/[id]/print.get.ts', 'children/key-educators.get.ts']
+const CHILD_OFFICE_ROUTES = ['children/[id]/print.get.ts', 'children/[id]/moves.get.ts', 'children/key-educators.get.ts']
 
 const routes = routeFiles() as string[]
 const fixture = JSON.parse(readFileSync(join(process.cwd(), 'tests', 'fixtures', 'route-access-before.json'), 'utf8')) as
@@ -895,7 +897,14 @@ describe('API route permissions', () => {
   })
 
   it('keeps the Träger move and the settings of child records away from the tablet', () => {
-    expect(source('children/[id]/facility.put.ts')).toContain("requirePermission(event, 'children.moveFacility', { facility: 'none' })")
+    // The move and its preview: the Träger only (the right children.moveFacility), never at the tablet.
+    for (const route of ['children/[id]/facility.put.ts', 'children/[id]/move-preview.get.ts']) {
+      expect(source(route), route).toContain("requirePermission(event, 'children.moveFacility', { facility: 'none' })")
+      expect(fixture[route], route).toEqual(['provider'])
+    }
+    // The protocol: whoever reads the record in the office; the service refuses the tablet as defence.
+    expect(fixture['children/[id]/moves.get.ts']).toEqual(fixture['children/[id]/print.get.ts'])
+    expect(readFileSync(join(process.cwd(), 'server', 'services', 'childMoves.ts'), 'utf8')).toContain("if (viewer.onTablet) throw new ServiceError(403, 'forbidden')")
     for (const route of ['care-types/index.post.ts', 'care-types/[id].put.ts', 'care-types/[id].delete.ts',
       'document-types/index.post.ts', 'document-types/[id].put.ts', 'document-types/[id].delete.ts',
       'attendance-settings.get.ts', 'attendance-settings.put.ts', 'children/sort.get.ts', 'children/sort.put.ts',

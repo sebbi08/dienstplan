@@ -1,14 +1,15 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { children, formReads, formRevisions, formTemplates } from '../../server/db/schema'
+import { moveChildToFacility } from '../../server/services/childMoves'
+import { children, formReads, formRevisions, forms, formTemplates } from '../../server/db/schema'
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { ServiceError } from '../../server/lib/errors'
 import {
   createChildForm, deleteChildForm, getChildForm, saveChildForm,
 } from '../../server/services/childForms'
 import { getChildFormRevision, listChildFormRevisions, markChildFormOpened } from '../../server/services/childFormHistory'
-import { deleteChild, moveChildToFacility } from '../../server/services/children'
+import { deleteChild } from '../../server/services/children'
 import { REVISION_PAGE_SIZE } from '../../server/services/formRevisions'
 import { createTemplate, listTemplates, updateTemplate } from '../../server/services/formTemplates'
 import { compareForms, formDiff } from '../../shared/domain/formHistory'
@@ -329,7 +330,7 @@ describe('history of child forms („Verlauf“)', () => {
     })
   })
 
-  it('revisions and openings go with the form, the child, and openings with a move to another facility', () => {
+  it('revisions and openings go with the form and the child; a move copies the revisions to the new record, not the openings', () => {
     const formId = createChildForm(db, leitung, kid, { templateId: template, ...header }, NOW)
     const text = itemOf(formId, 'text')
     save(leitung, formId, { [text.id]: 'a' }, at(9))
@@ -341,12 +342,18 @@ describe('history of child forms („Verlauf“)', () => {
     const second = createChildForm(db, leitung, kid, { templateId: template, ...header }, NOW)
     save(leitung, second, { [text.id]: 'b' }, at(9))
     markChildFormOpened(db, annaTablet, second, at(10).toISOString(), at(10))
-    moveChildToFacility(db, kid, addFacility(db, 'Krippe'), NOW)
-    expect(db.select().from(formReads).all()).toEqual([])
+    const krippe = addFacility(db, 'Krippe')
+    const moved = moveChildToFacility(db, kid, krippe, NOW)
+    // The old record keeps its form with history and openings; the copy has the history, no openings.
     expect(revisionRows(second)).toHaveLength(1)
+    const copy = db.select({ id: forms.id }).from(forms).where(eq(forms.childId, moved)).get()!.id
+    expect(revisionRows(copy)).toHaveLength(1)
+    expect(db.select().from(formReads).all().every(read => read.formId === second)).toBe(true)
 
-    db.update(children).set({ leftOn: '2010-01-01' }).where(eq(children.id, kid)).run()
-    deleteChild(db, (db.select({ facilityId: children.facilityId }).from(children).where(eq(children.id, kid)).get()!).facilityId, kid)
+    for (const [facilityId, id] of [[1, kid], [krippe, moved]] as const) {
+      db.update(children).set({ leftOn: '2010-01-01' }).where(eq(children.id, id)).run()
+      deleteChild(db, facilityId, id)
+    }
     expect(db.select().from(formRevisions).all()).toEqual([])
   })
 })

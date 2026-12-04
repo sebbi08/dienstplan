@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import { childGroupChanges } from '../../server/db/schema'
 import { applyDueGroupChanges, planGroupChange } from '../../server/services/childGroupChanges'
-import { leaveChild, moveChildToFacility } from '../../server/services/children'
+import { leaveChild } from '../../server/services/children'
 import { setFacilityCapacity } from '../../server/services/facilities'
 import { setGroupCapacity, setGroupForSchoolChildren } from '../../server/services/groups'
 import { occupancyTable, upcomingSchoolChildren } from '../../server/services/occupancy'
@@ -329,14 +330,14 @@ describe('occupancy table', () => {
       expect(result.find(child => child.id === other)!.groups).toEqual([{ from: null, groupId: mice }])
     })
 
-    it('counts the time in a group of another facility as without group', () => {
+    it('starts the new record of a moved child without group', () => {
       const krippe = addFacility(db, 'Krippe')
       const wichtel = addGroup(db, krippe, 'Wichtel')
       const id = addChild(db, krippe, { groupId: wichtel, entryDate: '2026-09-01', birthDate: '2024-01-01' })
-      moveChildToFacility(db, id, 1, NOW)
+      const moved = moveChildToFacility(db, id, 1, NOW)
 
-      const result = occupancyChildren(db, 1).children.find(child => child.id === id)!
-      expect(result.groups).toEqual([{ from: null, groupId: null }, { from: TODAY, groupId: null }])
+      const result = occupancyChildren(db, 1).children.find(child => child.id === moved)!
+      expect(result.groups).toEqual([{ from: null, groupId: null }])
     })
   })
 
@@ -348,50 +349,52 @@ describe('occupancy table', () => {
       wichtel = addGroup(db, krippe, 'Wichtel')
     })
 
-    it('counts here from the day of the move, not from its entry, and no longer in the old facility\'s past months', () => {
+    it('counts here from the day of the move, not from its entry, and in the old facility until the day before, never twice', () => {
       const id = addChild(db, krippe, { groupId: wichtel, entryDate: '2026-09-01', birthDate: '2024-01-01' })
       expect(ids(occupancyTable(db, krippe, 2026).total.cells[SEP]!.fresh)).toEqual([id])
 
-      moveChildToFacility(db, id, 1, NOW)
+      const moved = moveChildToFacility(db, id, 1, NOW)
 
       const table = occupancyTable(db, 1, 2026)
       expect(table.rows.map(row => row.groupId)).toEqual([bears, mice, null])
       // September, when it still was in the Krippe, is not counted here.
       expect(table.rows[2]!.cells[SEP]).toMatchObject({ present: [], fresh: [] })
       expect(table.total.cells[SEP]).toMatchObject({ present: [], fresh: [] })
-      expect(table.rows[2]!.cells[OCT]!.fresh).toEqual([{ id, name: 'Kind Muster', from: TODAY, to: '2030-08-31' }])
-      expect(table.total.cells[OCT]!.fresh).toEqual([{ id, name: 'Kind Muster', from: TODAY, to: '2030-08-31' }])
-      expect(ids(table.total.cells[NOV]!.present)).toEqual([id])
-      expect(occupancyChildren(db, 1).children.find(child => child.id === id)).toMatchObject({ start: TODAY, end: '2030-08-31' })
-      // The record is here now: the old facility's table no longer knows the child, also for the months it was there.
+      expect(table.rows[2]!.cells[OCT]!.fresh).toEqual([{ id: moved, name: 'Kind Muster', from: TODAY, to: '2030-08-31' }])
+      expect(table.total.cells[OCT]!.fresh).toEqual([{ id: moved, name: 'Kind Muster', from: TODAY, to: '2030-08-31' }])
+      expect(ids(table.total.cells[NOV]!.present)).toEqual([moved])
+      expect(occupancyChildren(db, 1).children.find(child => child.id === moved)).toMatchObject({ start: TODAY, end: '2030-08-31' })
+      // The old record stays in the Krippe, left the day before the move: counted there until then, not after.
       const old = occupancyTable(db, krippe, 2026)
-      expect(old.total.cells.every(cell => cell.present.length === 0 && cell.fresh.length === 0)).toBe(true)
+      expect(ids(old.total.cells[SEP]!.fresh)).toEqual([id])
+      expect(occupancyChildren(db, krippe).children.find(child => child.id === id)).toMatchObject({ start: '2026-09-01', end: '2026-10-12' })
+      expect(old.total.cells[NOV]).toMatchObject({ present: [], fresh: [] })
     })
 
     it('counts in the group it gets here from the day of that change', () => {
       const admin = asChildViewer(addUser(db, 'leitung', 'admin'))
       const id = addChild(db, krippe, { groupId: wichtel, entryDate: '2026-09-01', birthDate: '2024-01-01' })
-      moveChildToFacility(db, id, 1, NOW)
-      planGroupChange(db, admin, 1, id, { groupId: bears, date: '2026-11-01', keep: KEEP_ALL }, TODAY, NOW)
+      const moved = moveChildToFacility(db, id, 1, NOW)
+      planGroupChange(db, admin, 1, moved, { groupId: bears, date: '2026-11-01', keep: KEEP_ALL }, TODAY, NOW)
 
       const table = occupancyTable(db, 1, 2026)
-      expect(table.rows[2]!.cells[OCT]!.fresh).toEqual([{ id, name: 'Kind Muster', from: TODAY, to: '2026-10-31' }])
-      expect(table.rows[0]!.cells[NOV]!.fresh).toEqual([{ id, name: 'Kind Muster', from: '2026-11-01', to: '2030-08-31' }])
+      expect(table.rows[2]!.cells[OCT]!.fresh).toEqual([{ id: moved, name: 'Kind Muster', from: TODAY, to: '2026-10-31' }])
+      expect(table.rows[0]!.cells[NOV]!.fresh).toEqual([{ id: moved, name: 'Kind Muster', from: '2026-11-01', to: '2030-08-31' }])
       expect(ids(table.rows[0]!.cells[OCT]!.present.concat(table.rows[0]!.cells[OCT]!.fresh))).toEqual([])
     })
 
     it('counts a child that moved before it starts from its start', () => {
       const id = addChild(db, krippe, { groupId: wichtel, entryDate: '2027-01-15', birthDate: '2024-01-01' })
-      moveChildToFacility(db, id, 1, NOW)
-      expect(occupancyChildren(db, 1).children.find(child => child.id === id)).toMatchObject({ start: '2027-01-15' })
+      const moved = moveChildToFacility(db, id, 1, NOW)
+      expect(occupancyChildren(db, 1).children.find(child => child.id === moved)).toMatchObject({ start: '2027-01-15' })
     })
 
-    it('uses the last move for a child that moved more than once', () => {
+    it('counts a child that moved more than once in each facility for its own time', () => {
       const id = addChild(db, krippe, { groupId: wichtel, entryDate: '2026-09-01', birthDate: '2024-01-01' })
-      moveChildToFacility(db, id, 1, NOW)
-      moveChildToFacility(db, id, krippe, new Date('2026-12-01T08:30:00.000Z'))
-      expect(occupancyChildren(db, krippe).children.find(child => child.id === id)).toMatchObject({ start: '2026-12-01' })
-      expect(occupancyChildren(db, 1).children).toEqual([])
+      const here = moveChildToFacility(db, id, 1, NOW)
+      const back = moveChildToFacility(db, here, krippe, new Date('2026-12-01T08:30:00.000Z'))
+      expect(occupancyChildren(db, krippe).children.find(child => child.id === back)).toMatchObject({ start: '2026-12-01' })
+      expect(occupancyChildren(db, 1).children).toMatchObject([{ id: here, start: TODAY, end: '2026-11-30' }])
     })
 
     it('never counts a child here whose stay ended before it came, without calling its dates inconsistent', () => {

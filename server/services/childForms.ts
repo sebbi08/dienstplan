@@ -13,11 +13,10 @@ import type {
   ChildFormsDto,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { childGroupChanges, childParentMeetings, employees, facilities, formEditors, formReads, forms, groups } from '../db/schema'
+import { childGroupChanges, childParentMeetings, employees, facilities, formAttachments, formEditors, formRevisions, forms, groups } from '../db/schema'
 import { assertGroupRight, loadChild, type ChildRow } from '../lib/childRecord'
 import type { ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
-import { detachAccidentAuthors } from './accidents'
 import { settleDue } from './childGroupChanges'
 import { itemChangesOf, lastOpened, markOpened, recordRevision } from './formRevisions'
 import { loadTemplate, templateChoices, withFormErrors } from './formTemplates'
@@ -373,17 +372,27 @@ export function setChildFormEditors(
 }
 
 /**
- * A child record moved to another facility: its forms go along. The templates stay with the old facility (the forms
- * keep their own copy of the content, so the link is dropped) and so do its employees (their grants are removed). Call
- * it inside the move's transaction.
+ * A child moves to another facility (in its transaction): the new record (`toChildId`) gets copies of the chosen forms
+ * of the old one (`formIds`: Bögen and accident reports alike), each with its history („Verlauf“) and its attachments
+ * (with their own copy of the file). The templates stay with the old facility (the copies keep their own content, so
+ * they have no template) and so do its people: no editor grants, no „zuletzt geöffnet“, no author or uploader link of
+ * an accident report (the names stay). A form filled for a parent meeting keeps that link when the meeting is copied
+ * too (`meetings`: old id → new id). The old record's forms stay as they are.
  */
-export function moveChildForms(db: Db, childId: number, facilityId: number): void {
-  const formIds = db.select({ id: forms.id }).from(forms).where(eq(forms.childId, childId)).all().map(row => row.id)
+export function copyChildForms(db: Db, formIds: number[], toChildId: number, facilityId: number, meetings: Map<number, number>): void {
   if (formIds.length === 0) return
-  db.update(forms).set({ facilityId, templateId: null }).where(inArray(forms.id, formIds)).run()
-  db.delete(formEditors).where(inArray(formEditors.formId, formIds)).run()
-  // Who opened them when belongs to the old facility's people as well (the revisions go along with the forms).
-  db.delete(formReads).where(inArray(formReads.formId, formIds)).run()
-  // Accident reports keep no author or uploader link to the old facility's people (as the child notes).
-  detachAccidentAuthors(db, formIds)
+  const rows = db.select().from(forms).where(inArray(forms.id, formIds)).orderBy(asc(forms.id)).all()
+  for (const { id, ...form } of rows) {
+    const copy = db.insert(forms).values({
+      ...form, facilityId, childId: toChildId, templateId: null,
+      parentMeetingId: form.parentMeetingId === null ? null : meetings.get(form.parentMeetingId) ?? null,
+      createdByUserId: null, createdByEmployeeId: null, sourceFormId: null, sourceTalkDate: null, infoVisitId: null, applicantVisitId: null,
+    }).returning({ id: forms.id }).get().id
+    for (const { id: _, ...revision } of db.select().from(formRevisions).where(eq(formRevisions.formId, id)).orderBy(asc(formRevisions.id)).all()) {
+      db.insert(formRevisions).values({ ...revision, formId: copy }).run()
+    }
+    for (const { id: _, ...attachment } of db.select().from(formAttachments).where(eq(formAttachments.formId, id)).orderBy(asc(formAttachments.id)).all()) {
+      db.insert(formAttachments).values({ ...attachment, formId: copy, uploadedByUserId: null, uploadedByEmployeeId: null }).run()
+    }
+  }
 }

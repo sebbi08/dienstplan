@@ -3,13 +3,14 @@ import { join } from 'node:path'
 import { asc, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import { childGroupChanges, children, forms } from '../../server/db/schema'
 import { setChildRetentionYears } from '../../server/services/appSettings'
 import {
   applyDueGroupChanges, deleteGroupChange, planGroupChange, updateGroupChange,
 } from '../../server/services/childGroupChanges'
 import {
-  createChild, getChild, leaveChild, listArchive, moveChildToFacility, unleaveChild, updateChildMaster,
+  createChild, getChild, leaveChild, listArchive, unleaveChild, updateChildMaster,
 } from '../../server/services/children'
 import { deleteGroup, listGroups, setGroupForSchoolChildren } from '../../server/services/groups'
 import {
@@ -1235,8 +1236,7 @@ describe('automatic leaving of school children', () => {
       expect(leftOn(id)).toBe('2026-08-31')
       const other = reached()
       // Switching on took the first child; the second one came afterwards and moves before the next run.
-      move(other)
-      expect(row(other)).toMatchObject({ facilityId: krippe, groupId: null, leftOn: null })
+      expect(row(move(other))).toMatchObject({ facilityId: krippe, groupId: null, leftOn: null })
     })
 
     it('moves a child whose school start is still to come, until the day before it', () => {
@@ -1244,10 +1244,9 @@ describe('automatic leaving of school children', () => {
       const late = schoolChild()
       switchOn(krippe)
 
-      move(id, DAY_BEFORE)
-      expect(row(id).facilityId).toBe(krippe)
+      expect(row(move(id, DAY_BEFORE)).facilityId).toBe(krippe)
       expect(errorCode(() => move(late, SCHOOL_START))).toBe('school_start_reached')
-      expect(row(late).facilityId).toBe(1)
+      expect(row(late)).toMatchObject({ facilityId: 1, leftOn: null })
     })
 
     it('judges by the manual school start and by the cutoff of the target facility', () => {
@@ -1257,16 +1256,14 @@ describe('automatic leaving of school children', () => {
       setSchoolCutoff(db, krippe, { cutoffMonth: 7, cutoffDay: 1, ageYears: 6 })
       switchOn(krippe)
 
-      move(deferred)
-      expect(row(deferred).facilityId).toBe(krippe)
+      expect(row(move(deferred)).facilityId).toBe(krippe)
       expect(errorCode(() => move(byCutoff))).toBe('school_start_reached')
 
       // The other way round: reached by the cutoff of the facility it leaves, not by the target's.
       setSchoolCutoff(db, krippe, { cutoffMonth: 6, cutoffDay: 30, ageYears: 6 })
       setSchoolCutoff(db, 1, { cutoffMonth: 7, cutoffDay: 1, ageYears: 6 })
       switchOn(krippe)
-      move(byCutoff)
-      expect(row(byCutoff)).toMatchObject({ facilityId: krippe, leftOn: null })
+      expect(row(move(byCutoff))).toMatchObject({ facilityId: krippe, leftOn: null })
       expect(leaveSchoolChildren(db, TODAY)).toBe(0)
     })
 
@@ -1276,11 +1273,13 @@ describe('automatic leaving of school children', () => {
       const archived = reached({ leftOn: '2026-07-31' })
       switchOn(krippe)
 
-      for (const id of [waitlisted, leaving, archived]) move(id)
+      const moved = [waitlisted, leaving, archived].map(id => move(id))
 
-      expect([waitlisted, leaving, archived].map(id => row(id).facilityId)).toEqual([krippe, krippe, krippe])
+      expect(moved.map(id => row(id).facilityId)).toEqual([krippe, krippe, krippe])
       expect(leaveSchoolChildren(db, TODAY)).toBe(0)
-      expect([waitlisted, leaving, archived].map(leftOn)).toEqual([null, '2026-12-31', '2026-07-31'])
+      expect(moved.map(leftOn)).toEqual([null, '2026-12-31', '2026-07-31'])
+      // The old records left the day before the move, an earlier leaving day stays.
+      expect([waitlisted, leaving, archived].map(leftOn)).toEqual(['2026-10-12', '2026-10-12', '2026-07-31'])
     })
 
     it('moves a child the automatic leaving there would not take: not started yet, or passed over on purpose', () => {
@@ -1290,12 +1289,12 @@ describe('automatic leaving of school children', () => {
       const startedLate = reached({ entryDate: '2026-09-15' })
       switchOn(krippe)
 
-      for (const id of [notStarted, plannedOnly, startedLate]) move(id)
+      const moved = [notStarted, plannedOnly, startedLate].map(id => move(id))
 
-      expect([notStarted, plannedOnly, startedLate].map(id => row(id).facilityId)).toEqual([krippe, krippe, krippe])
+      expect(moved.map(id => row(id).facilityId)).toEqual([krippe, krippe, krippe])
       expect(schoolLeavers(db, krippe, TODAY)).toEqual([])
       expect(leaveSchoolChildren(db, TODAY)).toBe(0)
-      expect([notStarted, plannedOnly, startedLate].map(leftOn)).toEqual([null, null, null])
+      expect(moved.map(leftOn)).toEqual([null, null, null])
     })
 
     it('refuses exactly the children the next run there would deregister, and rolls the whole move back', () => {

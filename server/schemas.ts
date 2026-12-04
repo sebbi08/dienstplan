@@ -4,6 +4,7 @@ import { EVENT_VISIBILITIES } from '../shared/domain/calendarEvents'
 import {
   CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, OVERVIEW_FIELD_KEYS, SHEET_COLUMNS_MAX, SHEET_NAME_MAX,
 } from '../shared/domain/childConsents'
+import { CHILD_MOVE_BLOCKS } from '../shared/domain/childMoves'
 import { parseChildPrintSections } from '../shared/domain/childPrint'
 import { CHILD_SORTS } from '../shared/domain/childSort'
 import { MAX_APPLY_CELLS } from '../shared/domain/clearDuties'
@@ -445,7 +446,18 @@ export const facilityCreateSchema = z.object({ name: z.string().max(80), state: 
 export const facilityUpdateSchema = facilityCreateSchema.extend({ assumptionDay: z.boolean().optional() })
 export const activeFacilitySchema = z.object({ facilityId: z.number().int().positive() })
 export const employeeFacilitySchema = z.object({ facilityId: z.number().int().positive() })
-export const childFacilitySchema = z.object({ facilityId: z.number().int().positive() })
+const moveIds = z.array(z.number().int().positive()).max(5000)
+/**
+ * „Kind in andere Einrichtung verschieben“: the target and what is ticked (shared/domain/childMoves.ts); left out =
+ * everything, as the dialog ticks it by default. Ids of other records are ignored by the service.
+ */
+export const childFacilitySchema = z.object({
+  facilityId: z.number().int().positive(),
+  selection: z.object({
+    documentIds: moveIds, formIds: moveIds, meetingIds: moveIds, blocks: z.array(z.enum(CHILD_MOVE_BLOCKS)).max(CHILD_MOVE_BLOCKS.length),
+  }).optional(),
+})
+export const childMovePreviewQuery = z.object({ facilityId: z.coerce.number().int().positive() })
 export const childLeaveSchema = z.object({ leftOn: isoDate })
 /** The range (whole years 1-10) is checked by the service, which answers invalid_retention. */
 export const childRetentionSchema = z.object({ years: z.number() })

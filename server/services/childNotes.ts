@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, or } from 'drizzle-orm'
 import { childStatus } from '../../shared/domain/children'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import { can } from '../../shared/domain/permissions'
@@ -171,14 +171,18 @@ export function deleteNote(db: Db, viewer: ChildViewer, noteId: number, now: Dat
 }
 
 /**
- * The record moves to another facility: its notes keep no link to the old facility's employees. The educator's name is
- * saved as it is now and the educator link cleared; the author's employee link goes as well (the name stays), so
- * nobody of the old facility counts as author by their employee there.
+ * The child moves to another facility (in its transaction): the new record (`toChildId`) gets a copy of every note of
+ * the old one, keeping no link to the old facility's employees. The educator's name is saved as it is now and the
+ * educator link left out; the author's employee link as well (the name stays), so nobody of the old facility counts as
+ * author by their employee there. The old record's notes stay as they are.
  */
-export function detachNoteEmployees(tx: Db, childId: number): void {
-  tx.update(childNotes).set({
-    educatorName: sql`coalesce((select ${employees.name} from ${employees} where ${employees.id} = ${childNotes.educatorEmployeeId}), ${childNotes.educatorName})`,
-    educatorEmployeeId: null,
-    createdByEmployeeId: null,
-  }).where(eq(childNotes.childId, childId)).run()
+export function copyNotes(tx: Db, fromChildId: number, toChildId: number): void {
+  const rows = tx.select({ note: childNotes, educator: employees.name }).from(childNotes)
+    .leftJoin(employees, eq(employees.id, childNotes.educatorEmployeeId))
+    .where(eq(childNotes.childId, fromChildId)).orderBy(asc(childNotes.id)).all()
+  for (const { note: { id: _, ...note }, educator } of rows) {
+    tx.insert(childNotes).values({
+      ...note, childId: toChildId, educatorName: educator ?? note.educatorName, educatorEmployeeId: null, createdByEmployeeId: null,
+    }).run()
+  }
 }

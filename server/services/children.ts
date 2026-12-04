@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, max, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, purgeDate } from '../../shared/domain/children'
 import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
@@ -10,8 +10,7 @@ import type {
   ReviewSection, SectionStamp,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { careTypes, childContacts, childDocuments, children, documentTypes, employees, users } from '../db/schema'
-import { DEFAULT_DOCUMENT_TYPES } from '../db/seed'
+import { careTypes, childContacts, childMoves, children, employees, users } from '../db/schema'
 import {
   assertGroupRight, clearedReviews, loadChild, loadEditableChild, openReviews, REVIEW_COLUMN, REVIEW_STAMP_SECTION, seesGroup,
   sectionStamp, type ChildRow,
@@ -21,21 +20,19 @@ import { ServiceError } from '../lib/errors'
 import { getChildRetentionYears } from './appSettings'
 import { assertCareType } from './careTypes'
 import { accidentHoldOf, childAccidentDays, childRecordPurgeDate } from './childAccidentRetention'
-import { answersOf, consentQuestionsOf, moveAnswers, recordQuestions, saveAnswers } from './childConsents'
+import { answersOf, consentQuestionsOf, recordQuestions, saveAnswers } from './childConsents'
 import { listContacts } from './childContacts'
 import { listOverviewSheets } from './childOverviewSheets'
-import { checkedFutureSchool, contactForFacility, schoolNameOf, schoolNames, schoolStaysOnMove, withProviderSchools } from './contacts'
+import { checkedFutureSchool, contactForFacility, schoolNameOf, schoolNames, withProviderSchools } from './contacts'
 import { listDocuments } from './childDocuments'
 import {
-  changeGroupDirectly, dropPlannedChanges, endGroupHistory, pendingGroupChange, recordStartGroup, registerLeaving, settleDue,
+  changeGroupDirectly, dropPlannedChanges, pendingGroupChange, recordStartGroup, registerLeaving, settleDue,
 } from './childGroupChanges'
-import { defaultNoteEducator, detachNoteEmployees, mayWriteNotes, notesOf } from './childNotes'
+import { defaultNoteEducator, mayWriteNotes, notesOf } from './childNotes'
 import { staleRequiredTypes } from './documentReview'
-import { assertFacility } from './facilities'
 import { childOrder } from './childSort'
 import { assertGroup, listGroups } from './groups'
 import { meetingsOf, overviewMeetingsOf } from './parentMeetings'
-import { moveChildForms } from './childForms'
 import { developmentDocOf } from './reminders'
 import { guardAgainstLeaving, leavesAtNextRun, schoolCutoffOf } from './schoolChildren'
 import { schoolDistrictMatcher } from './schoolDistricts'
@@ -165,6 +162,18 @@ function healthOf(row: ChildRow): ChildHealthInput {
 }
 
 /**
+ * The record of the viewer's facility as the viewer may read it: an archived child only with children.manage, never a
+ * child the tablet hides from the viewer or of a group the viewer does not see (404 child_not_found).
+ */
+export function readableChild(db: Db, viewer: ChildViewer, id: number, today: IsoDate): ChildRow {
+  const row = loadChild(db, viewer.facilityId, id)
+  if (childStatus(row, today) === 'archived' && !can(viewer.permissions, 'children.manage')) throw new ServiceError(404, 'child_not_found')
+  if (hiddenFromViewer(row, viewer.visibility, today)) throw new ServiceError(404, 'child_not_found')
+  assertGroupRight(viewer, row.groupId, 'read')
+  return row
+}
+
+/**
  * The whole record; an archived child is only visible to Träger and Leitung, a child the tablet hides from the viewer
  * or whose group the viewer does not see not at all (others: 404 child_not_found). A child of a group the viewer may
  * only read cannot be edited, whatever the viewer's other rights. Whether a parent meeting is still planned is judged
@@ -173,11 +182,8 @@ function healthOf(row: ChildRow): ChildHealthInput {
 export function getChild(
   db: Db, viewer: ChildViewer, id: number, today: IsoDate, now: Date = new Date(),
 ): ChildRecordDto {
-  const row = loadChild(db, viewer.facilityId, id)
+  const row = readableChild(db, viewer, id, today)
   const status = childStatus(row, today)
-  if (status === 'archived' && !can(viewer.permissions, 'children.manage')) throw new ServiceError(404, 'child_not_found')
-  if (hiddenFromViewer(row, viewer.visibility, today)) throw new ServiceError(404, 'child_not_found')
-  assertGroupRight(viewer, row.groupId, 'read')
   const stampUsers = [row.masterUpdatedBy, row.contactsUpdatedBy, row.healthUpdatedBy, row.consentsUpdatedBy]
     .filter((userId): userId is number => userId !== null)
   const usernames = new Map(stampUsers.length === 0 ? [] : db.select({ id: users.id, username: users.username }).from(users)
@@ -567,12 +573,16 @@ export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDa
  * no group for school children makes it stay) needs a new school start after today, which is stored as its manual one
  * (400 school_start_required otherwise, and the leaving stays). With the switch off, and for every other child,
  * `newSchoolStart` is not needed and left unused: nothing deregisters the child again, and the Träger sees it in the
- * preview before switching on. A child that has not left stays as it is.
+ * preview before switching on. A child that has not left stays as it is. The old record of a child moved to another
+ * facility stays left while its new record exists (409 child_moved_away): the child would count twice otherwise.
  */
 export function unleaveChild(
   db: Db, facilityId: number, id: number, today: IsoDate, newSchoolStart?: IsoDate, now: Date = new Date(),
 ): void {
   if (loadChild(db, facilityId, id).leftOn === null) return
+  if (db.select({ id: childMoves.id }).from(childMoves).where(and(eq(childMoves.fromChildId, id), isNotNull(childMoves.toChildId))).get()) {
+    throw new ServiceError(409, 'child_moved_away')
+  }
   // The group history decides: a change whose day has come counts as applied first, as for every write that judges on it.
   settleDue(db, id, today, now)
   db.transaction((tx) => {
@@ -633,67 +643,5 @@ export function listArchive(db: Db, facilityId: number, today: IsoDate): Archive
       purgeOn: childPurgeDate(row.leftOn!, years, days.at(-1) ?? null),
       accidentHold: accidentHoldOf(days, today),
     }
-  })
-}
-
-const OTHER_DOCUMENT_TYPE = 'Sonstiges'
-const sameName = (a: string, b: string) => a.localeCompare(b, 'de', { sensitivity: 'accent' }) === 0
-
-/**
- * The Träger moves a record to another facility with its contacts, documents and consent answers (each to the new
- * facility's question of the same key or text, else to a hidden copy of the question there, see `moveAnswers`). Group and care type belong to the old
- * facility and are cleared, and so is the Bezugserzieher (an employee of the old facility), and the notes' educator and
- * author links to employees (their names stay, `detachNoteEmployees`); every document gets the
- * like-named document type of the new facility, otherwise its "Sonstiges" (created with the default flags when missing).
- * The group history ends with "no group from today"; a planned group change is deleted. The day of the move is stored
- * with the record (`facilitySince`): the occupancy of the new facility counts the child from that day on, and the old
- * facility's no longer knows it, also for the months it was there.
- *
- * A child is not moved into a facility that deregisters school children automatically when the next run there would
- * deregister it at once (409 school_start_reached, nothing is moved): it arrives without a group, and with a school
- * start by the target facility's cutoff. Whether it would is asked of the automatic leaving's own selection
- * (`schoolLeavers`) for the moved record, so a Vormerkung, a child that has not started, one with a leaving day and
- * those the selection passes over on purpose move as before.
- */
-export function moveChildToFacility(db: Db, childId: number, targetFacilityId: number, now: Date = new Date()): void {
-  const child = db.select({ facilityId: children.facilityId }).from(children).where(eq(children.id, childId)).get()
-  if (!child) throw new ServiceError(404, 'child_not_found')
-  assertFacility(db, targetFacilityId)
-  if (child.facilityId === targetFacilityId) return
-  const today = todayIso(now)
-  db.transaction((tx) => {
-    const typesOf = (facilityId: number) => tx.select({ id: documentTypes.id, name: documentTypes.name })
-      .from(documentTypes).where(eq(documentTypes.facilityId, facilityId)).all()
-    const sourceNames = new Map(typesOf(child.facilityId).map(type => [type.id, type.name]))
-    const targetTypes = typesOf(targetFacilityId)
-    let other = targetTypes.find(type => sameName(type.name, OTHER_DOCUMENT_TYPE))?.id ?? null
-    const otherType = (): number => {
-      if (other === null) {
-        const template = DEFAULT_DOCUMENT_TYPES.find(type => type.name === OTHER_DOCUMENT_TYPE)!
-        const sortOrder = (tx.select({ value: max(documentTypes.sortOrder) }).from(documentTypes)
-          .where(eq(documentTypes.facilityId, targetFacilityId)).get()?.value ?? -1) + 1
-        other = tx.insert(documentTypes).values({ ...template, facilityId: targetFacilityId, sortOrder })
-          .returning({ id: documentTypes.id }).get().id
-      }
-      return other
-    }
-    const documents = tx.select({ id: childDocuments.id, typeId: childDocuments.documentTypeId }).from(childDocuments)
-      .where(eq(childDocuments.childId, childId)).all()
-    for (const document of documents) {
-      const name = sourceNames.get(document.typeId)
-      const match = name === undefined ? undefined : targetTypes.find(type => sameName(type.name, name))
-      tx.update(childDocuments).set({ documentTypeId: match?.id ?? otherType() }).where(eq(childDocuments.id, document.id)).run()
-    }
-    endGroupHistory(tx, childId, today, now)
-    moveChildForms(tx, childId, targetFacilityId)
-    moveAnswers(tx, childId, targetFacilityId)
-    detachNoteEmployees(tx, childId)
-    // A school of the old facility's address book stays behind; one of the Träger goes along when it is for the new facility.
-    const school = schoolStaysOnMove(tx, childId, targetFacilityId) ? {} : { futureSchoolContactId: null }
-    tx.update(children)
-      .set({ facilityId: targetFacilityId, facilitySince: today, groupId: null, careTypeId: null, keyEducatorId: null, ...school })
-      .where(eq(children.id, childId)).run()
-    // Judged on the record as it is there now; refusing rolls the whole move back.
-    if (leavesAtNextRun(tx, targetFacilityId, childId, today)) throw new ServiceError(409, 'school_start_reached')
   })
 }

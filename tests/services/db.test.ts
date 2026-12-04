@@ -3134,6 +3134,23 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare("SELECT kind FROM week_templates WHERE name = 'Teamsitzung'").get()).toEqual({ kind: 'day' })
   })
 
+  it('0155 only adds the empty child moves; a deleted record leaves the protocol with the other one, and keeps every child', () => {
+    const { db, sqlite } = databaseAt('0154')
+    sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe')`)
+    // A child moved before the update: its single record, now in the Krippe (no protocol).
+    sqlite.exec(`INSERT INTO children (id, facility_id, facility_since, last_name, first_name, birth_date, created_at)
+      VALUES (1, 2, '2026-10-01', 'Meier', 'Lena', '2022-03-15', 'x'), (2, 1, NULL, 'Berg', 'Mia', '2021-05-10', 'x')`)
+    const before = sqlite.prepare('SELECT * FROM children ORDER BY id').all()
+    migrateThrough(db, '0155')
+    expect(sqlite.prepare('SELECT * FROM children ORDER BY id').all()).toEqual(before)
+    expect(count(sqlite, 'child_moves')).toBe(0)
+    sqlite.exec(`INSERT INTO child_moves (from_child_id, to_child_id, from_facility_id, to_facility_id, from_facility_name, to_facility_name,
+      date, child_name, birth_date, protocol, created_at) VALUES (2, 1, 1, 2, 'Kindergarten', 'Krippe', '2026-12-04', 'Mia Berg', '2021-05-10', '{}', 'x')`)
+    expect(sqlite.prepare('SELECT moved_by_name FROM child_moves').get()).toEqual({ moved_by_name: '' })
+    sqlite.exec('DELETE FROM children WHERE id = 1')
+    expect(sqlite.prepare('SELECT from_child_id, to_child_id FROM child_moves').get()).toEqual({ from_child_id: 2, to_child_id: null })
+  })
+
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {
     const { db, sqlite } = databaseAt('0130')
     sqlite.exec(`INSERT INTO employees (id, name, short_name) VALUES (1, 'Anna', 'An')`)

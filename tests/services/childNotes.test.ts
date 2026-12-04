@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import { childNotes, children, employees, users } from '../../server/db/schema'
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { ServiceError } from '../../server/lib/errors'
 import { addNote, deleteNote, notesOf, updateNote } from '../../server/services/childNotes'
-import { deleteChild, getChild, moveChildToFacility } from '../../server/services/children'
+import { deleteChild, getChild } from '../../server/services/children'
 import { setReadAccess } from '../../server/services/groupReadAccess'
 import type { ChildNoteInput } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, permissionsOf } from '../helpers/fixtures'
@@ -290,23 +291,25 @@ describe('child notes', () => {
     })
   })
 
-  it('keeps no link to the old facility\'s employees when the record moves; the names stay', () => {
+  it('copies the notes to the new record without links to the old facility\'s employees when the child moves; the names stay', () => {
     const id = addNote(db, staff, kidA, input({ educatorEmployeeId: berta }), NOW)
     const kept = addNote(db, staff, addChild(db, 1, { firstName: 'Mia', groupId: a }), input({ educatorEmployeeId: berta }), NOW)
     // Renamed after the note was saved: the move saves the name as it is now.
     db.update(employees).set({ name: 'Berta Weber' }).where(eq(employees.id, berta)).run()
     const krippe = addFacility(db, 'Krippe')
-    moveChildToFacility(db, kidA, krippe, NOW)
+    const moved = moveChildToFacility(db, kidA, krippe, NOW)
     expect(db.select({
       educatorId: childNotes.educatorEmployeeId, educatorName: childNotes.educatorName, userId: childNotes.createdByUserId,
       employeeId: childNotes.createdByEmployeeId, name: childNotes.createdByName,
-    }).from(childNotes).where(eq(childNotes.id, id)).get())
+    }).from(childNotes).where(eq(childNotes.childId, moved)).get())
       .toEqual({ educatorId: null, educatorName: 'Berta Weber', userId: annaUser, employeeId: null, name: 'Anna' })
     const krippeLeitung = asChildViewer(addUser(db, 'leitung-krippe', 'admin', null, krippe), krippe)
-    expect(notesOf(db, krippeLeitung, kidA, TODAY)[0]).toMatchObject({ educatorEmployeeId: null, educatorName: 'Berta Weber' })
-    // The other child's notes are untouched.
+    expect(notesOf(db, krippeLeitung, moved, TODAY)[0]).toMatchObject({ educatorEmployeeId: null, educatorName: 'Berta Weber' })
+    // The other child's notes and the old record's note are untouched.
     expect(db.select({ educatorId: childNotes.educatorEmployeeId, employeeId: childNotes.createdByEmployeeId })
       .from(childNotes).where(eq(childNotes.id, kept)).get()).toEqual({ educatorId: berta, employeeId: anna })
+    expect(db.select({ educatorId: childNotes.educatorEmployeeId, employeeId: childNotes.createdByEmployeeId })
+      .from(childNotes).where(eq(childNotes.id, id)).get()).toEqual({ educatorId: berta, employeeId: anna })
   })
 
   it('goes with the child when the record is deleted', () => {

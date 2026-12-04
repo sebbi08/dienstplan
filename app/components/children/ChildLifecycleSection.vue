@@ -45,19 +45,12 @@ async function deleteWaitlist() {
 // Moving: the Träger works in one facility at a time, so the others are the possible targets.
 const { data: facilities } = useFacilities()
 const targets = computed(() => (facilities.value?.facilities ?? []).filter(facility => facility.id !== facilities.value?.activeId))
-const targetItems = computed(() => targets.value.map(facility => ({ label: facility.name, value: facility.id })))
-// undefined (not 0) so the select shows its placeholder instead of „0“.
-const targetId = ref<number | undefined>(undefined)
-
-async function move() {
-  const target = targets.value.find(facility => facility.id === targetId.value)
-  if (!target || !await confirm(de.childLifecycle.confirmMove(target.name), { confirmLabel: de.childLifecycle.moveAction, danger: false })) return
-  const ok = await run(() => $fetch<unknown>(`/api/children/${props.child.id}/facility`, { method: 'PUT', body: { facilityId: target.id } }))
-  if (ok) {
-    // The record is gone from this facility, so the page would only answer "not found" now.
-    toast.add({ title: de.childLifecycle.moved, color: 'success' })
-    await navigateTo('/children')
-  }
+const moveOpen = ref(false)
+// The record stays here as a child who left, with its „Verschiebe-Protokoll“: reload it.
+async function moved() {
+  toast.add({ title: de.childLifecycle.moved, color: 'success' })
+  await props.reload()
+  await refreshNuxtData(`child-moves-${props.child.id}`)
 }
 </script>
 
@@ -77,11 +70,9 @@ async function move() {
       <UButton type="submit" color="error" variant="outline" :label="de.childLifecycle.leave" :disabled="busy || !leftOn" />
     </form>
 
-    <form v-if="isProvider && targets.length" class="flex flex-wrap items-end gap-3 border-t border-gray-100 pt-3" @submit.prevent="move">
-      <UFormField :label="de.childLifecycle.moveTarget">
-        <USelect v-model="targetId" :items="targetItems" class="w-56" :placeholder="de.childLifecycle.moveTarget" />
-      </UFormField>
-      <UButton type="submit" color="neutral" variant="outline" :label="de.childLifecycle.move" :disabled="busy || !targetId" />
-    </form>
+    <div v-if="isProvider && targets.length" class="border-t border-gray-100 pt-3">
+      <UButton color="neutral" variant="outline" icon="i-lucide-arrow-right-left" :label="de.childLifecycle.move" :disabled="busy" @click="moveOpen = true" />
+      <ChildrenChildMoveDialog v-model:open="moveOpen" :child-id="child.id" :targets="targets" @moved="moved" />
+    </div>
   </section>
 </template>

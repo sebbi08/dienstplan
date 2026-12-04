@@ -1,0 +1,341 @@
+import { and, asc, count, eq, inArray, isNotNull, isNull, max, or } from 'drizzle-orm'
+import {
+  CHILD_MOVE_BLOCKS, CHILD_MOVE_STAYS, fullSelection, type ChildMoveBlock, type ChildMoveDto, type ChildMoveItem,
+  type ChildMovePreviewDto, type ChildMoveProtocol, type ChildMoveSelection,
+} from '../../shared/domain/childMoves'
+import { addDays, todayIso } from '../../shared/domain/dates'
+import type { IsoDate } from '../../shared/domain/types'
+import type { SessionUser } from '../../shared/types/api'
+import type { Db } from '../db/client'
+import {
+  careTypes, childAttendanceDays, childConsentAnswers, childContacts, childDevelopmentDocs, childDocuments, childGroupChanges, childIfsgCases, childMoves,
+  childNotes, childParentMeetings, children, documentTypes, employees, facilities, forms, formTemplates, groups, infoVisits,
+} from '../db/schema'
+import { DEFAULT_DOCUMENT_TYPES } from '../db/seed'
+import type { ChildRow } from '../lib/childRecord'
+import type { ChildViewer } from '../lib/childViewer'
+import { ServiceError } from '../lib/errors'
+import { germanDate } from './cashLog'
+import { answersWithoutQuestion, copyAnswers } from './childConsents'
+import { copyChildForms } from './childForms'
+import { recordStartGroup, registerLeaving, settleDue } from './childGroupChanges'
+import { copyNotes } from './childNotes'
+import { readableChild } from './children'
+import { schoolNameOf, schoolStaysOnMove } from './contacts'
+import { assertFacility } from './facilities'
+import { leavesAtNextRun } from './schoolChildren'
+
+// „Kind in andere Einrichtung verschieben“ (docs/BETRIEB.md, Kinder): the Träger moves a child; the old record stays in
+// the old facility with everything (left the day before the move), the new facility gets a new record with the master
+// data, every contact ban and copies of what was ticked; one child_moves row links both and keeps the protocol.
+
+const OTHER_DOCUMENT_TYPE = 'Sonstiges'
+const sameName = (a: string, b: string) => a.localeCompare(b, 'de', { sensitivity: 'accent' }) === 0
+
+function facilityName(db: Db, id: number): string {
+  return db.select({ name: facilities.name }).from(facilities).where(eq(facilities.id, id)).get()!.name
+}
+
+/**
+ * The record and the target facility of a move; 404 child_not_found / facility_not_found. A record that was moved away
+ * already and whose new record still exists is not moved again (409 child_already_moved): the child would have two
+ * new records.
+ */
+function moveSource(db: Db, childId: number, targetFacilityId: number): ChildRow {
+  const row = db.select().from(children).where(eq(children.id, childId)).get()
+  if (!row) throw new ServiceError(404, 'child_not_found')
+  assertFacility(db, targetFacilityId)
+  if (row.facilityId !== targetFacilityId && db.select({ id: childMoves.id }).from(childMoves)
+    .where(and(eq(childMoves.fromChildId, childId), isNotNull(childMoves.toChildId))).get()) {
+    throw new ServiceError(409, 'child_already_moved')
+  }
+  return row
+}
+
+/**
+ * The document type each of the child's documents gets in the target facility: the like-named one, else „Sonstiges“
+ * (`otherType`; created with the default flags by `otherType()` when the target lacks it).
+ */
+function documentTypesFor(db: Db, sourceFacilityId: number, targetFacilityId: number) {
+  const typesOf = (facilityId: number) => db.select({ id: documentTypes.id, name: documentTypes.name })
+    .from(documentTypes).where(eq(documentTypes.facilityId, facilityId)).all()
+  const sourceNames = new Map(typesOf(sourceFacilityId).map(type => [type.id, type.name]))
+  const targetTypes = typesOf(targetFacilityId)
+  let other = targetTypes.find(type => sameName(type.name, OTHER_DOCUMENT_TYPE))?.id ?? null
+  return {
+    nameOf: (typeId: number) => sourceNames.get(typeId) ?? '',
+    match: (typeId: number): number | null => {
+      const name = sourceNames.get(typeId)
+      return (name === undefined ? undefined : targetTypes.find(type => sameName(type.name, name)))?.id ?? null
+    },
+    otherType: (): number => {
+      if (other === null) {
+        const template = DEFAULT_DOCUMENT_TYPES.find(type => type.name === OTHER_DOCUMENT_TYPE)!
+        const sortOrder = (db.select({ value: max(documentTypes.sortOrder) }).from(documentTypes)
+          .where(eq(documentTypes.facilityId, targetFacilityId)).get()?.value ?? -1) + 1
+        other = db.insert(documentTypes).values({ ...template, facilityId: targetFacilityId, sortOrder })
+          .returning({ id: documentTypes.id }).get().id
+      }
+      return other
+    },
+  }
+}
+
+const HEALTH_FIELDS = [
+  'measlesProof', 'measlesProofDate', 'infectionBriefingDate', 'allergies', 'pediatricianName', 'pediatricianPhone', 'medications',
+] as const
+
+function healthCount(row: ChildRow): number {
+  return HEALTH_FIELDS.filter(field => row[field] !== null && row[field] !== '').length
+}
+
+const countWhere = (db: Db, table: typeof childAttendanceDays | typeof childDevelopmentDocs | typeof childIfsgCases | typeof infoVisits
+  | typeof childNotes, childId: number) => db.select({ value: count() }).from(table).where(eq(table.childId, childId)).get()!.value
+
+/** Everything of the record a move looks at, read once for the preview and the move alike. */
+function gather(db: Db, row: ChildRow, targetFacilityId: number) {
+  const types = documentTypesFor(db, row.facilityId, targetFacilityId)
+  const documents = db.select({
+    id: childDocuments.id, title: childDocuments.title, typeId: childDocuments.documentTypeId, date: childDocuments.documentDate,
+  }).from(childDocuments).where(eq(childDocuments.childId, row.id)).orderBy(asc(childDocuments.id)).all()
+    .map(doc => ({ id: doc.id, title: doc.title, typeName: types.nameOf(doc.typeId), date: doc.date, otherType: types.match(doc.typeId) === null }))
+  const targetTemplates = db.select({ kind: formTemplates.kind, name: formTemplates.name }).from(formTemplates)
+    .where(and(eq(formTemplates.facilityId, targetFacilityId), eq(formTemplates.archived, false))).all()
+  const formRows = db.select({ id: forms.id, kind: forms.kind, title: forms.title, date: forms.formDate }).from(forms)
+    .where(eq(forms.childId, row.id)).orderBy(asc(forms.id)).all()
+  const formList = formRows.filter(form => form.kind !== 'accident').map(form => ({
+    id: form.id, title: form.title, date: form.date,
+    noTemplate: !targetTemplates.some(template => template.kind === form.kind && sameName(template.name, form.title)),
+  }))
+  const meetings = db.select({ id: childParentMeetings.id, date: childParentMeetings.date, kind: childParentMeetings.kind })
+    .from(childParentMeetings).where(eq(childParentMeetings.childId, row.id)).orderBy(asc(childParentMeetings.date), asc(childParentMeetings.id)).all()
+  const contacts = db.select({ name: childContacts.name, contactBan: childContacts.contactBan }).from(childContacts)
+    .where(eq(childContacts.childId, row.id)).orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all()
+  const hidden = answersWithoutQuestion(db, row.id, targetFacilityId)
+  const counts: Record<ChildMoveBlock, number> = {
+    consents: db.select({ value: count() }).from(childConsentAnswers).where(eq(childConsentAnswers.childId, row.id)).get()!.value,
+    notes: countWhere(db, childNotes, row.id),
+    accidents: formRows.filter(form => form.kind === 'accident').length,
+    health: healthCount(row),
+    contacts: contacts.filter(contact => !contact.contactBan).length,
+  }
+  const blocks: ChildMovePreviewDto['blocks'] = CHILD_MOVE_BLOCKS.map(key => ({
+    key, count: counts[key], hint: key === 'consents' && hidden > 0 ? 'hiddenQuestions' : null,
+  }))
+  const stays = CHILD_MOVE_STAYS.filter(kind => kind === 'groupHistory' || countWhere(db, {
+    attendance: childAttendanceDays, developmentDocs: childDevelopmentDocs, ifsg: childIfsgCases, infoVisit: infoVisits,
+  }[kind as 'attendance' | 'developmentDocs' | 'ifsg' | 'infoVisit'], row.id) > 0)
+  return {
+    types, documents, forms: formList, accidentIds: formRows.filter(form => form.kind === 'accident').map(form => form.id),
+    meetings, blocks, contactBans: contacts.filter(contact => contact.contactBan).map(contact => ({ name: contact.name })),
+    cleared: clearedOf(db, row, targetFacilityId), stays,
+  }
+}
+
+/** What the move clears: the group, care type and Bezugserzieher of the old facility, a planned group change, a school that stays behind. */
+function clearedOf(db: Db, row: ChildRow, targetFacilityId: number): ChildMoveItem[] {
+  const items: ChildMoveItem[] = []
+  const nameIn = (table: typeof groups | typeof careTypes | typeof employees, id: number | null) => (id === null ? null
+    : db.select({ name: table.name }).from(table).where(eq(table.id, id)).get()?.name ?? null)
+  const group = nameIn(groups, row.groupId)
+  if (group !== null) items.push({ kind: 'group', label: group })
+  const careType = nameIn(careTypes, row.careTypeId)
+  if (careType !== null) items.push({ kind: 'careType', label: careType })
+  const keyEducator = nameIn(employees, row.keyEducatorId)
+  if (keyEducator !== null) items.push({ kind: 'keyEducator', label: keyEducator })
+  const planned = db.select({ date: childGroupChanges.fromDate, groupId: childGroupChanges.groupId }).from(childGroupChanges)
+    .where(and(eq(childGroupChanges.childId, row.id), isNull(childGroupChanges.appliedAt), isNotNull(childGroupChanges.fromDate)))
+    .orderBy(asc(childGroupChanges.fromDate)).all()
+  for (const change of planned) items.push({ kind: 'plannedGroupChange', date: change.date, label: nameIn(groups, change.groupId) ?? '' })
+  if (row.futureSchoolContactId !== null && !schoolStaysOnMove(db, row.id, targetFacilityId)) {
+    items.push({ kind: 'futureSchool', label: schoolNameOf(db, row.futureSchoolContactId) ?? '' })
+  }
+  return items
+}
+
+/**
+ * The preview of the move dialog (Träger): the documents, Bögen and parent meetings to tick one by one with their hints,
+ * the blocks with their size, the contact bans that always go along, what is cleared and what stays behind anyway.
+ */
+export function childMovePreview(db: Db, childId: number, targetFacilityId: number): ChildMovePreviewDto {
+  const row = moveSource(db, childId, targetFacilityId)
+  if (row.facilityId === targetFacilityId) throw new ServiceError(400, 'same_facility')
+  const { types: _, accidentIds: __, ...preview } = gather(db, row, targetFacilityId)
+  return { targetName: facilityName(db, targetFacilityId), ...preview }
+}
+
+/** Who moves: the account (null in tests and scripts) and the name kept with the protocol. */
+export interface MoveActor { id: number | null; name: string }
+
+/** The account as the protocol keeps it: the linked employee's name, else the username (stays when the account goes). */
+export function moveActorOf(db: Db, user: Pick<SessionUser, 'id' | 'username' | 'employeeId'>): MoveActor {
+  const employee = user.employeeId === null ? undefined
+    : db.select({ name: employees.name }).from(employees).where(eq(employees.id, user.employeeId)).get()
+  return { id: user.id, name: employee?.name ?? user.username }
+}
+
+/**
+ * The Träger moves a child to another facility (one transaction; returns the new record's id, or the record's own id
+ * when it is in that facility already, which changes nothing).
+ *
+ * The new record gets the master data (the school start and a „künftige Schule“ of the Träger that applies to the new
+ * facility included), every contact ban (child protection: never optional) and copies of what `selection` ticks (left
+ * out = everything): each chosen document with its own copy of the file, under the like-named document type there or
+ * „Sonstiges“ (created with the default flags when missing); the chosen Bögen and parent meetings; and as blocks the
+ * consent answers (`copyAnswers`), the notes (`copyNotes`), the accident reports with their attachments, the health
+ * fields and the contacts. It has no group, care type or Bezugserzieher, starts its group history without group, and
+ * counts from the move day (`facilitySince`). Attendance, group history, development docs, § 34 IfSG cases and the
+ * info visit stay with the old record.
+ *
+ * The old record stays in the old facility with all its data and is marked as left the day before the move (an earlier
+ * leaving day stays), so the occupancy never counts the child twice; a Vormerkung becomes a left contract record. Its
+ * note gets „In ‹neue Einrichtung› gewechselt am …“. From then on it is a child who left: in the archive, deleted after
+ * the retention period.
+ *
+ * A child is not moved into a facility that deregisters school children automatically when the next run there would
+ * deregister the new record at once (409 school_start_reached, nothing is created or changed).
+ */
+export function moveChildToFacility(
+  db: Db, childId: number, targetFacilityId: number, now: Date = new Date(),
+  options: { selection?: ChildMoveSelection; movedBy?: MoveActor } = {},
+): number {
+  const row = moveSource(db, childId, targetFacilityId)
+  if (row.facilityId === targetFacilityId) return childId
+  const today = todayIso(now)
+  const movedBy = options.movedBy ?? { id: null, name: '' }
+  return db.transaction((tx) => {
+    const source = row
+    const found = gather(tx, source, targetFacilityId)
+    const selection = options.selection ?? fullSelection(found)
+    const ticked = {
+      documents: new Set(selection.documentIds), forms: new Set(selection.formIds), meetings: new Set(selection.meetingIds),
+      blocks: new Set(selection.blocks),
+    }
+    const takes = (block: ChildMoveBlock) => ticked.blocks.has(block)
+    const keepsSchool = source.futureSchoolContactId !== null && schoolStaysOnMove(tx, childId, targetFacilityId)
+    const at = now.toISOString()
+
+    const newId = tx.insert(children).values({
+      facilityId: targetFacilityId, facilitySince: today,
+      lastName: source.lastName, firstName: source.firstName, birthDate: source.birthDate, address: source.address,
+      entryDate: source.entryDate, plannedEntryDate: source.plannedEntryDate, admissionStatus: source.admissionStatus,
+      waitlistedOn: source.waitlistedOn, infoMeetingDate: source.infoMeetingDate, schoolStartDate: source.schoolStartDate,
+      primarySchool: source.primarySchool, schoolDistrict: source.schoolDistrict, note: source.note, leftOn: source.leftOn,
+      futureSchoolContactId: keepsSchool ? source.futureSchoolContactId : null,
+      masterUpdatedAt: source.masterUpdatedAt, masterUpdatedBy: source.masterUpdatedBy,
+      ...(takes('health') && {
+        ...Object.fromEntries(HEALTH_FIELDS.map(field => [field, source[field]])),
+        healthUpdatedAt: source.healthUpdatedAt, healthUpdatedBy: source.healthUpdatedBy,
+      }),
+      ...(takes('contacts') && { contactsUpdatedAt: source.contactsUpdatedAt, contactsUpdatedBy: source.contactsUpdatedBy }),
+      ...(takes('consents') && { consentsUpdatedAt: source.consentsUpdatedAt, consentsUpdatedBy: source.consentsUpdatedBy }),
+      createdAt: at,
+    }).returning({ id: children.id }).get().id
+    recordStartGroup(tx, newId, null, movedBy.id, now)
+
+    // Contacts: every contact ban always, the others with their block.
+    for (const { id: _, ...contact } of tx.select().from(childContacts).where(eq(childContacts.childId, childId))
+      .orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all()) {
+      if (contact.contactBan || takes('contacts')) tx.insert(childContacts).values({ ...contact, childId: newId }).run()
+    }
+    // Documents: a new row with its own copy of the file.
+    const documentIds = found.documents.filter(doc => ticked.documents.has(doc.id)).map(doc => doc.id)
+    if (documentIds.length > 0) {
+      for (const { id: _, ...doc } of tx.select().from(childDocuments).where(inArray(childDocuments.id, documentIds)).orderBy(asc(childDocuments.id)).all()) {
+        tx.insert(childDocuments).values({
+          ...doc, childId: newId, data: Buffer.from(doc.data), documentTypeId: found.types.match(doc.documentTypeId) ?? found.types.otherType(),
+        }).run()
+      }
+    }
+    // Parent meetings, then the forms (a form keeps the link to its meeting when that is copied too).
+    const meetingMap = new Map<number, number>()
+    const meetingIds = found.meetings.filter(meeting => ticked.meetings.has(meeting.id)).map(meeting => meeting.id)
+    if (meetingIds.length > 0) {
+      for (const { id, ...meeting } of tx.select().from(childParentMeetings).where(inArray(childParentMeetings.id, meetingIds)).orderBy(asc(childParentMeetings.id)).all()) {
+        meetingMap.set(id, tx.insert(childParentMeetings).values({ ...meeting, childId: newId, createdByEmployeeId: null })
+          .returning({ id: childParentMeetings.id }).get().id)
+      }
+    }
+    const formIds = [
+      ...found.forms.filter(form => ticked.forms.has(form.id)).map(form => form.id),
+      ...(takes('accidents') ? found.accidentIds : []),
+    ]
+    copyChildForms(tx, formIds, newId, targetFacilityId, meetingMap)
+    if (takes('notes')) copyNotes(tx, childId, newId)
+    if (takes('consents')) copyAnswers(tx, childId, newId, targetFacilityId)
+
+    // The old record: left the day before the move (an earlier leaving day stays), with a visible note.
+    const leftOn = source.leftOn !== null && source.leftOn < addDays(today, -1) ? source.leftOn : addDays(today, -1)
+    const targetName = facilityName(tx, targetFacilityId)
+    const moveNote = `In „${targetName}“ gewechselt am ${germanDate(today)}.`
+    tx.update(children).set({
+      // A Vormerkung cannot have left (the purge keys on the leaving day): the record that stays is a left contract record.
+      admissionStatus: 'contract',
+      note: source.note === '' ? moveNote : `${source.note}\n${moveNote}`,
+    }).where(eq(children.id, childId)).run()
+    registerLeaving(tx, childId, leftOn)
+    // A change up to the leaving day the daily run has not applied yet is applied now; later ones are gone with the leaving.
+    settleDue(tx, childId, today, now)
+
+    // Judged on the new record as it is there now; refusing rolls the whole move back.
+    if (leavesAtNextRun(tx, targetFacilityId, newId, today)) throw new ServiceError(409, 'school_start_reached')
+
+    const protocol = protocolOf(found, ticked, takes, found.cleared)
+    tx.insert(childMoves).values({
+      fromChildId: childId, toChildId: newId, fromFacilityId: source.facilityId, toFacilityId: targetFacilityId,
+      fromFacilityName: facilityName(tx, source.facilityId), toFacilityName: targetName, date: today,
+      movedByUserId: movedBy.id, movedByName: movedBy.name, childName: `${source.firstName} ${source.lastName}`,
+      birthDate: source.birthDate, protocol: JSON.stringify(protocol), createdAt: at,
+    }).run()
+    return newId
+  })
+}
+
+function protocolOf(
+  found: ReturnType<typeof gather>,
+  ticked: { documents: Set<number>; forms: Set<number>; meetings: Set<number> },
+  takes: (block: ChildMoveBlock) => boolean,
+  cleared: ChildMoveItem[],
+): ChildMoveProtocol {
+  const taken: ChildMoveItem[] = [{ kind: 'master' }, ...found.contactBans.map(ban => ({ kind: 'contactBan' as const, label: ban.name }))]
+  const notTaken: ChildMoveItem[] = []
+  const put = (isTaken: boolean, item: ChildMoveItem) => {
+    if (isTaken) taken.push(item)
+    else notTaken.push({ ...item, hint: 'deselected' })
+  }
+  for (const doc of found.documents) {
+    put(ticked.documents.has(doc.id), { kind: 'document', label: doc.title || doc.typeName, date: doc.date, ...(doc.otherType && { hint: 'otherType' as const }) })
+  }
+  for (const meeting of found.meetings) put(ticked.meetings.has(meeting.id), { kind: 'meeting', label: meeting.kind, date: meeting.date })
+  for (const form of found.forms) {
+    put(ticked.forms.has(form.id), { kind: 'form', label: form.title, date: form.date, ...(form.noTemplate && { hint: 'noTemplate' as const }) })
+  }
+  for (const block of found.blocks) {
+    if (block.count > 0) put(takes(block.key), { kind: block.key, count: block.count, ...(block.hint && { hint: block.hint }) })
+  }
+  for (const kind of found.stays) notTaken.push({ kind, hint: 'staysOld' })
+  const todo: ChildMoveItem[] = [{ kind: 'chooseGroup' }, { kind: 'chooseCareType' }, { kind: 'chooseKeyEducator' }]
+  for (const doc of found.documents) {
+    if (doc.otherType && ticked.documents.has(doc.id)) todo.push({ kind: 'checkDocumentType', label: doc.title || doc.typeName })
+  }
+  if (takes('consents') && found.blocks.some(block => block.key === 'consents' && block.hint === 'hiddenQuestions')) todo.push({ kind: 'checkConsents' })
+  if (cleared.some(item => item.kind === 'futureSchool')) todo.push({ kind: 'chooseFutureSchool' })
+  return { taken, notTaken, cleared, todo }
+}
+
+/**
+ * The moves of a record („Verschiebe-Protokoll“), oldest first: `out` where it is the old record, `in` where it is the
+ * new one. Only for who may see the record (as the record itself: an archived one only with children.manage, never
+ * one of another facility; 404 child_not_found). Never at the tablet (the route refuses it; 403 forbidden here too).
+ */
+export function childMovesOf(db: Db, viewer: ChildViewer, childId: number, today: IsoDate): ChildMoveDto[] {
+  if (viewer.onTablet) throw new ServiceError(403, 'forbidden')
+  readableChild(db, viewer, childId, today)
+  return db.select().from(childMoves).where(or(eq(childMoves.fromChildId, childId), eq(childMoves.toChildId, childId)))
+    .orderBy(asc(childMoves.date), asc(childMoves.id)).all()
+    .map(row => ({
+      id: row.id, direction: row.fromChildId === childId ? 'out' : 'in', date: row.date,
+      fromFacilityName: row.fromFacilityName, toFacilityName: row.toFacilityName, movedByName: row.movedByName,
+      childName: row.childName, birthDate: row.birthDate, protocol: JSON.parse(row.protocol) as ChildMoveProtocol,
+    }))
+}

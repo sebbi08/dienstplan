@@ -1,13 +1,14 @@
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import { childGroupChanges, children } from '../../server/db/schema'
 import {
   applyDueGroupChanges, deleteGroupChange, planGroupChange, updateGroupChange,
 } from '../../server/services/childGroupChanges'
 import { documentOverview, uploadDocument } from '../../server/services/childDocuments'
 import {
-  confirmSection, createChild, getChild, leaveChild, listOpenReviews, moveChildToFacility, updateChildMaster,
+  confirmSection, createChild, getChild, leaveChild, listOpenReviews, updateChildMaster,
 } from '../../server/services/children'
 import { listDocumentTypes, updateDocumentType } from '../../server/services/documentTypes'
 import { deleteGroup, setGroupForSchoolChildren } from '../../server/services/groups'
@@ -632,26 +633,29 @@ describe('group history and planned group changes', () => {
   })
 
   describe('moving to another facility', () => {
-    it('ends the history with no group from today and removes a planned change', () => {
+    it('keeps the old record\'s history up to its leaving day, removes a later planned change, starts the new one without group', () => {
       const krippe = addFacility(db, 'Krippe')
       const id = addChild(db, 1, { groupId: bears })
       planGroupChange(db, admin, 1, id, change(mice, '2026-10-01'), TODAY, NOW)
       planGroupChange(db, admin, 1, id, change(owls, '2027-03-15'), TODAY, NOW)
 
-      moveChildToFacility(db, id, krippe, NOW)
+      const moved = moveChildToFacility(db, id, krippe, NOW)
 
-      expect(history(id)).toEqual([[null, bears, true], ['2026-10-01', mice, true], [TODAY, null, true]])
-      expect(groupOf(id)).toBeNull()
+      expect(history(id)).toEqual([[null, bears, true], ['2026-10-01', mice, true]])
+      expect(groupOf(id)).toBe(mice)
+      expect(history(moved)).toEqual([[null, null, true]])
+      expect(groupOf(moved)).toBeNull()
       expect(applyDueGroupChanges(db, '2027-03-15')).toBe(0)
-      expect(groupOf(id)).toBeNull()
+      expect(groupOf(id)).toBe(mice)
     })
 
-    it('replaces the entry of a change applied on the day of the move', () => {
+    it('starts the new record without group after a change applied on the day of the move', () => {
       const krippe = addFacility(db, 'Krippe')
       const id = addChild(db, 1, { groupId: bears })
       planGroupChange(db, admin, 1, id, change(mice, TODAY), TODAY, NOW)
-      moveChildToFacility(db, id, krippe, NOW)
-      expect(history(id)).toEqual([[null, bears, true], [TODAY, null, true]])
+      const moved = moveChildToFacility(db, id, krippe, NOW)
+      expect(history(moved)).toEqual([[null, null, true]])
+      expect(groupOf(moved)).toBeNull()
     })
 
     it('leaves the history alone when the child is already there', () => {
@@ -841,16 +845,16 @@ describe('group history and planned group changes', () => {
           expect(newContracts(id)).toEqual([false, true, false])
         })
 
-        it('clears the marker as well when the record is moved to another facility that day', () => {
+        it('gives the new record no marker when the child is moved to another facility that day', () => {
           const krippe = addFacility(db, 'Krippe')
           const id = addChild(db, 1, { groupId: bears })
           plan(id, change(hort, TODAY, {}, true))
 
-          moveChildToFacility(db, id, krippe, NOW)
+          const moved = moveChildToFacility(db, id, krippe, NOW)
 
-          expect(history(id)).toEqual([[null, bears, true], [TODAY, null, true]])
-          expect(newContracts(id)).toEqual([false, false])
-          expect(contractMark(id)).toBeNull()
+          expect(history(moved)).toEqual([[null, null, true]])
+          expect(newContracts(moved)).toEqual([false])
+          expect(contractMark(moved)).toBeNull()
         })
       })
 
