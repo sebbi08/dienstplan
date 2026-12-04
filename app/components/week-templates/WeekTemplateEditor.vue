@@ -4,7 +4,7 @@ import { formatDuration } from '#shared/domain/time'
 import { isTargetGapCode } from '#shared/domain/warnings'
 import { TEMPLATE_INFO_MAX } from '#shared/domain/weekTemplates'
 import type {
-  CodeDto, EntryInput, GroupDto, TemplateDto, WeekTemplateCoverageDto, WeekTemplateDetailDto, WeekTemplateDto,
+  CodeDto, EntryInput, GroupDto, TemplateDto, TemplateKind, WeekTemplateCoverageDto, WeekTemplateDetailDto, WeekTemplateDto,
   WeekTemplateEntryDto, WeekTemplateStaffDto,
 } from '#shared/types/api'
 import WeekTemplateEntryModal from '~/components/week-templates/WeekTemplateEntryModal.vue'
@@ -22,10 +22,14 @@ import {
  * Creates or edits a week template directly: name, scope („Für“) and a grid Monday–Sunday × the employees in scope,
  * entered like the plan (select cells, then a service, VZ/Büro, Sonderdienst, Pause or „Leeren“). Everything stays on
  * the page until „Speichern“ sends the whole template; leaving with unsaved changes asks first (useDirty).
+ * A Tagesvorlage (kind 'day') is the same editor with one row „Tag“ (weekday 0): no day off, no weekly hours, no
+ * comparing with other templates; its coverage is checked like a Monday.
  */
 const props = defineProps<{
   /** The template to edit; null for a new one. */
   template: WeekTemplateDetailDto | null
+  /** A new template's kind (an existing one keeps its own); left out = a week. */
+  kind?: TemplateKind
   staff: WeekTemplateStaffDto[]
   templates: TemplateDto[]
   codes: CodeDto[]
@@ -38,11 +42,14 @@ const toast = useToast()
 const run = useAction()
 const t = de.weekTemplates
 const e = de.weekTemplates.editor
+const kind: TemplateKind = props.template?.kind ?? props.kind ?? 'week'
+const isDay = kind === 'day'
+const d = de.dayTemplates.editor
 
 const form = reactive({ name: props.template?.name ?? '', groupId: props.template?.groupId ?? null as number | null })
 const entries = ref<WeekTemplateEntryDto[]>(props.template?.entries ?? [])
 /** Info 1 / Info 2 per weekday, sent with „Speichern“ like the entries. */
-const infos = ref(templateInfoDraft(props.template?.infos ?? []))
+const infos = ref(templateInfoDraft(props.template?.infos ?? [], kind))
 const INFO_FIELDS = ['info1', 'info2'] as const
 /** Info 1 / Info 2 are the facility's day notes: only a template for the whole facility has them (none for a group). */
 const infoFields = computed(() => (form.groupId === null ? INFO_FIELDS : []))
@@ -80,7 +87,7 @@ const dirty = useDirty(() => !saved.value && !sameValue(payloadOf(), loaded))
 
 const byCell = computed(() => Map.groupBy(entries.value, templateCellOf))
 const cellEntries = (cell: TemplateCell) => byCell.value.get(templateCellOf(cell)) ?? []
-const weekdays = templateWeekdays()
+const weekdays = templateWeekdays(kind)
 const WEEKDAY_KEYS = weekdays.map((_, weekday) => String(weekday))
 
 const selectedCells = computed<TemplateCell[]>(() => selection.cells.value.map(cell => ({ employeeId: cell.employeeId, weekday: Number(cell.date) })))
@@ -95,13 +102,13 @@ function cellClass(person: WeekTemplateStaffDto, weekday: number): string {
   const cell = { employeeId: person.id, weekday }
   if (isSelected(cell)) return 'bg-sky-100'
   const fill = cellFillColor(cellEntries(cell))
-  const kind = templateDayKind(person, weekday)
-  if (kind === 'day_off' || (kind === 'weekend' && !fill)) return 'bg-gray-100'
+  const dayKind = templateDayKind(person, weekday, kind)
+  if (dayKind === 'day_off' || (dayKind === 'weekend' && !fill)) return 'bg-gray-100'
   return fill ? cellFillClasses[fill] : ''
 }
 /** Why a day off is grey: a weekday off is skipped, Saturday/Sunday take only what has times. */
 function dayOffTitle(person: WeekTemplateStaffDto, weekday: number): string | undefined {
-  return { workday: undefined, weekend: e.weekendOff, day_off: e.dayOff }[templateDayKind(person, weekday)]
+  return { workday: undefined, weekend: e.weekendOff, day_off: e.dayOff }[templateDayKind(person, weekday, kind)]
 }
 
 function hasSelection(): boolean {
@@ -112,7 +119,7 @@ function hasSelection(): boolean {
 
 function enter(input: EntryInput) {
   if (!hasSelection()) return
-  const result = enterIntoTemplateCells(entries.value, selectedCells.value, input, context.value, names.value)
+  const result = enterIntoTemplateCells(entries.value, selectedCells.value, input, context.value, names.value, kind)
   if ('error' in result) toast.add({ title: result.message, color: 'error' })
   else entries.value = result.entries
 }
@@ -156,7 +163,7 @@ function onClear() {
   if (hasSelection()) entries.value = clearTemplateCells(entries.value, selectedCells.value)
 }
 function onRemove(id: number) {
-  const result = removeTemplateEntry(entries.value, id, names.value)
+  const result = removeTemplateEntry(entries.value, id, names.value, kind)
   if ('error' in result) toast.add({ title: result.message, color: 'error' })
   else entries.value = result.entries
 }
@@ -171,13 +178,13 @@ function onEntryClick(entry: WeekTemplateEntryDto, event: MouseEvent) {
   Object.assign(editing, { open: true, entry })
 }
 function onEdit(id: number, times: TemplateEntryTimes) {
-  const result = editTemplateEntry(entries.value, id, times, context.value, names.value)
+  const result = editTemplateEntry(entries.value, id, times, context.value, names.value, kind)
   if ('error' in result) toast.add({ title: result.message, color: 'error' })
   else entries.value = result.entries
 }
 
 /** What the template leaves uncovered (Pflichtdienste, opening/closing), live from the draft; saving is never blocked. */
-const coverageWarnings = computed(() => templateCoverage(entries.value, columns.value, form.groupId, props.coverage ?? null))
+const coverageWarnings = computed(() => templateCoverage(entries.value, columns.value, form.groupId, props.coverage ?? null, kind))
 const coverageOf = (weekday: number) => coverageWarnings.value.filter(item => item.weekday === weekday).map(item => item.text)
 
 /**
@@ -195,7 +202,7 @@ const compareByCell = computed(() => Map.groupBy(compare.template?.entries ?? []
 const compareEntries = (cell: TemplateCell) => compareByCell.value.get(templateCellOf(cell)) ?? []
 const compareHidden = computed(() => hiddenTemplateEntries(compare.template?.entries ?? [], shown.value, compareNames.value))
 onMounted(() => {
-  if (readTemplateCompare()) void setCompare(true)
+  if (!isDay && readTemplateCompare()) void setCompare(true)
 })
 async function setCompare(on: boolean) {
   compare.on = on
@@ -231,8 +238,8 @@ async function takeDay(weekday: number) {
   toast.add({ title: e.takenDay(weekdays[weekday]!), color: 'success' })
 }
 
-/** The weekly hours each person shown gets from the template, with the contract hours when known. */
-const hours = computed(() => columns.value.map(person => ({
+/** The weekly hours each person shown gets from the template, with the contract hours when known (not for one day). */
+const hours = computed(() => (isDay ? [] : columns.value).map(person => ({
   id: person.id, name: person.name, planned: templateWeeklyMinutes(entries.value, person), contract: person.weeklyMinutes,
 })))
 
@@ -245,7 +252,7 @@ async function save() {
   const id = props.template?.id
   const ok = await run(() => (id
     ? $fetch<WeekTemplateDetailDto>(`/api/week-templates/${id}/entries`, { method: 'PUT', body })
-    : $fetch<WeekTemplateDetailDto>('/api/week-templates/entries', { method: 'POST', body })), t.saved)
+    : $fetch<WeekTemplateDetailDto>('/api/week-templates/entries', { method: 'POST', body: { ...body, kind } })), t.saved)
   if (!ok) return
   saved.value = true
   emit('done')
@@ -254,7 +261,9 @@ async function save() {
 
 <template>
   <div class="space-y-4">
-    <h2 class="text-xl font-semibold">{{ template ? e.editTitle(template.name) : e.newTitle }}</h2>
+    <h2 class="text-xl font-semibold">
+      {{ template ? (isDay ? d.editTitle : e.editTitle)(template.name) : isDay ? d.newTitle : e.newTitle }}
+    </h2>
     <form class="space-y-4" @submit.prevent="save">
       <div class="flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
         <UFormField :label="t.name" required class="w-full sm:w-72">
@@ -266,7 +275,7 @@ async function save() {
       </div>
 
       <div class="space-y-2">
-        <MoreHint class="text-xs text-gray-500" :text="e.hint" :more="e.hintMore" />
+        <MoreHint class="text-xs text-gray-500" :text="isDay ? d.hint : e.hint" :more="e.hintMore" />
         <PlanToolbar
           :templates="templates" :codes="templateCodes" :selected-count="selectedCells.length"
           @template="enter({ kind: 'shift', templateId: $event.id })" @code="onCode" @special="openTimeModal(null)" @clear="onClear"
@@ -346,10 +355,10 @@ async function save() {
         <ul class="space-y-0.5 text-sm text-amber-900">
           <li v-for="(item, index) in coverageWarnings" :key="index">{{ item.text }}</li>
         </ul>
-        <p class="text-xs text-amber-800">{{ e.coverageHint }}</p>
+        <p class="text-xs text-amber-800">{{ isDay ? d.coverageHint : e.coverageHint }}</p>
       </section>
 
-      <section v-if="columns.length" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+      <section v-if="columns.length && !isDay" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
         <USwitch :model-value="compare.on" :label="e.compareToggle" @update:model-value="setCompare($event)" />
         <template v-if="compare.on">
           <p v-if="compare.list && !compareItems.length" class="text-sm text-gray-500">{{ e.compareNone }}</p>

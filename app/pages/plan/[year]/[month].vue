@@ -131,6 +131,8 @@ const quickEntry = reactive<{ open: boolean; reference: HTMLElement | null }>({ 
 const breakOpen = ref(false)
 const releaseStatusKey = ref(0) // reloads the message status after a release
 const weekTemplate = reactive<{ open: boolean; mode: 'save' | 'apply'; weekStart: string }>({ open: false, mode: 'save', weekStart: '' })
+/** „Als Tagesvorlage speichern“ / „Tagesvorlage einsetzen“ from the day overview. */
+const dayTemplate = reactive<{ open: boolean; mode: 'save' | 'apply'; date: string }>({ open: false, mode: 'save', date: '' })
 
 /**
  * „im Plan zeigen“ in the line below the plan: persons taken out of the plan for a long absence whose columns are shown
@@ -485,6 +487,10 @@ function openWeekTemplate(mode: 'save' | 'apply', weekStart: string) {
   Object.assign(weekTemplate, { open: true, mode, weekStart })
 }
 
+function openDayTemplate(mode: 'save' | 'apply', date: string) {
+  Object.assign(dayTemplate, { open: true, mode, date })
+}
+
 async function release() {
   if (!await confirm(de.plan.releaseConfirm, { confirmLabel: de.plan.release, danger: false })) return
   let result: { notified: string[] } | undefined
@@ -561,7 +567,8 @@ function navigate(nextYear: number, nextMonth: number) {
         <template #body>
           <PlanDayOverviewPanel
             v-if="selectedDate" :plan="gridPlan ?? plan" :date="selectedDate" :group-id="activeGroup" :can-edit-events="canEditEvents"
-            :with-info="infoHidden" embedded @close="closeOverview" @add-event="openNewEvent" @event-click="openEvent"
+            :with-info="infoHidden" :can-edit-plan="isAdmin" embedded @close="closeOverview" @add-event="openNewEvent"
+            @event-click="openEvent" @save-day="openDayTemplate('save', $event)" @apply-day="openDayTemplate('apply', $event)"
           />
         </template>
       </USlideover>
@@ -593,6 +600,10 @@ function navigate(nextYear: number, nextMonth: number) {
       <PlanWeekTemplateModal
         v-if="isAdmin" v-model:open="weekTemplate.open" :mode="weekTemplate.mode" :week-start="weekTemplate.weekStart"
         :groups="plan.groups" @done="refresh"
+      />
+      <PlanDayTemplateModal
+        v-if="isAdmin" v-model:open="dayTemplate.open" :mode="dayTemplate.mode" :date="dayTemplate.date"
+        :groups="plan.groups" :group-id="activeGroup" @done="refresh"
       />
       <PlanCellMenu
         v-if="isAdmin" v-model:open="cellMenu.open" :reference="cellMenu.reference"

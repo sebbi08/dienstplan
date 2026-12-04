@@ -78,7 +78,7 @@ const CHILD_ROUTES = [
 
 const PLAN_EDIT_ROUTES = [
   'terminal/plan-edit.post.ts',
-  'day-notes/[date].put.ts', 'early-sick-leaves/[id].delete.ts', 'early-sick-leaves/index.put.ts',
+  'day-notes/[date].put.ts', 'day-templates/[id]/apply.post.ts', 'day-templates/index.post.ts', 'early-sick-leaves/[id].delete.ts', 'early-sick-leaves/index.put.ts',
   'employees/[id]/children.get.ts', 'entries/[id].delete.ts', 'entries/[id].put.ts',
   'entries/[id]/group.put.ts', 'entries/index.post.ts', 'help-outs/[id].delete.ts',
   'help-outs/candidates.get.ts', 'help-outs/index.post.ts', 'plan/[year]/[month]/notifications.get.ts',
@@ -121,7 +121,7 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
         ['terminal/children/counts.get.ts']),
       ability('staffEmergency', 'Notfallkontakte der Kolleginnen und Kollegen', 'Nur von denen, die zugestimmt haben.',
         ['terminal/staff-emergency-contacts.get.ts']),
-      ability('planEdit', 'Dienstplan bearbeiten', `Nur wer das mit dem eigenen Zugang darf – dann wie im Büro mit den Rechten dieses Zugangs: auch Stunden, Stundenkonten und erfasste Zeiten, mit dem Recht für Krankheitstage auch die Gründe; Freigeben, Warnungen, Aushilfen und Wochenvorlagen nur mit dem jeweiligen Recht. Endet spätestens ${PLAN_EDIT_MAX_MINUTES} Minuten nach dem Start, beim Verlassen des Plans oder wenn das Recht wegfällt; ohne Nutzung sperrt das Tablet dabei nach höchstens ${PLAN_EDIT_MAX_LOCK_MINUTES} Minuten.`,
+      ability('planEdit', 'Dienstplan bearbeiten', `Nur wer das mit dem eigenen Zugang darf – dann wie im Büro mit den Rechten dieses Zugangs: auch Stunden, Stundenkonten und erfasste Zeiten, mit dem Recht für Krankheitstage auch die Gründe; Freigeben, Warnungen, Aushilfen, Wochen- und Tagesvorlagen nur mit dem jeweiligen Recht. Endet spätestens ${PLAN_EDIT_MAX_MINUTES} Minuten nach dem Start, beim Verlassen des Plans oder wenn das Recht wegfällt; ohne Nutzung sperrt das Tablet dabei nach höchstens ${PLAN_EDIT_MAX_LOCK_MINUTES} Minuten.`,
         PLAN_EDIT_ROUTES),
       ability('lock', 'Wieder sperren', `Mit „Sperren“ oder von selbst nach der Sperrzeit der Einrichtung ohne Nutzung (${MIN_TABLET_LOCK_MINUTES}–${MAX_TABLET_LOCK_MINUTES} Minuten, voreingestellt ${DEFAULT_TABLET_LOCK_MINUTES}; außer in den Zeiten „Keine automatische Sperre“). Es endet auch, sobald eine andere Person aufschließt, stempelt oder zum Unterschreiben aufschließt, und wenn die Person eine neue PIN bekommt oder ihre PIN gelöscht wird.`,
         ['terminal/children/lock.post.ts']),

@@ -16,12 +16,16 @@ import { parentalLeaveCells } from '~/utils/parentalLeave'
  * the calendar): the day's appointments open on click, and „Termin eintragen“ adds one for the day. `embedded`: inside
  * the plan's side panel, which has the title and the close button. `withInfo`: the plan's Info columns are hidden, so the
  * day's Info texts and automatic events stand here too, in the columns' order: Info 1, the appointments, the automatic
- * events, Info 2 (without `withInfo` only the appointments).
+ * events, Info 2 (without `withInfo` only the appointments). `canEditPlan` (the plan editor, also at the tablet): „Als
+ * Tagesvorlage speichern“ and „Tagesvorlage einsetzen“ for the day.
  */
 const props = defineProps<{
   plan: MonthPlanDto; date: string; groupId?: number | null; canEditEvents?: boolean; embedded?: boolean; withInfo?: boolean
+  canEditPlan?: boolean
 }>()
-const emit = defineEmits<{ close: []; addEvent: [date: string]; eventClick: [event: CalendarEventDto] }>()
+const emit = defineEmits<{
+  close: []; addEvent: [date: string]; eventClick: [event: CalendarEventDto]; saveDay: [date: string]; applyDay: [date: string]
+}>()
 
 const LEGEND: SlotState[] = ['work', 'support', 'break', 'absent', 'prep_time', 'office', 'doctor', 'office_day', 'home_office', 'holiday', 'other']
 const names = computed(() => new Map(props.plan.employees.map(employee => [employee.id, employee.name])))
@@ -59,16 +63,29 @@ const gridStyle = computed(() => ({
 
 <template>
   <section :class="embedded ? '' : 'rounded-lg bg-white p-3 ring-1 ring-gray-200'">
-    <div v-if="!embedded || canEditEvents" class="mb-2 flex items-center">
+    <div v-if="!embedded || canEditEvents || canEditPlan" class="mb-2 flex flex-wrap items-center gap-1">
       <h2 v-if="!embedded" class="font-semibold">{{ de.overview.title(formatDate(date)) }}</h2>
-      <UButton
-        v-if="canEditEvents" class="ml-auto" size="xs" color="neutral" variant="outline" icon="i-lucide-calendar-plus"
-        :label="de.calendar.addEvent" @click="emit('addEvent', date)"
-      />
-      <UButton
-        v-if="!embedded" :class="canEditEvents ? 'ml-1' : 'ml-auto'" size="xs" color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="de.common.close"
-        @click="emit('close')"
-      />
+      <div class="ml-auto flex flex-wrap justify-end gap-1">
+        <UButton
+          v-if="canEditEvents" size="xs" color="neutral" variant="outline" icon="i-lucide-calendar-plus"
+          :label="de.calendar.addEvent" @click="emit('addEvent', date)"
+        />
+        <!-- Tagesvorlagen (e.g. the Teamsitzung day): save this day as one, or insert one into it. -->
+        <template v-if="canEditPlan">
+          <UButton
+            size="xs" color="neutral" variant="outline" icon="i-lucide-calendar-check" :label="de.dayTemplates.applyDay"
+            @click="emit('applyDay', date)"
+          />
+          <UButton
+            size="xs" color="neutral" variant="ghost" icon="i-lucide-save" :label="de.dayTemplates.saveDay"
+            @click="emit('saveDay', date)"
+          />
+        </template>
+        <UButton
+          v-if="!embedded" size="xs" color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="de.common.close"
+          @click="emit('close')"
+        />
+      </div>
     </div>
     <dl v-if="withInfo && day?.info1" class="mb-2 text-sm break-words">
       <dt class="inline font-medium">{{ de.plan.info1 }}:</dt>

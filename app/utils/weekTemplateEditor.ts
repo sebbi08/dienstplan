@@ -10,7 +10,7 @@ import {
   isTemplateWeekend, planEntryColor, TEMPLATE_WEEKDAYS, templateCellConflict, templateCoverageWarnings,
 } from '#shared/domain/weekTemplates'
 import type {
-  CodeDto, EntryInput, TemplateDto, WeekTemplateCoverageDto, WeekTemplateDto, WeekTemplateEntryDto, WeekTemplateEntryInput,
+  CodeDto, EntryInput, TemplateDto, TemplateKind, WeekTemplateCoverageDto, WeekTemplateDto, WeekTemplateEntryDto, WeekTemplateEntryInput,
   WeekTemplateInfo, WeekTemplateStaffDto,
 } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -101,10 +101,12 @@ export function draftTemplateEntry(
 }
 
 /** The first cell among `cells` that breaks the server's rules, as a refusal naming it; null when all are fine. */
-function refusalOf(entries: WeekTemplateEntryDto[], cells: TemplateCell[], names: Map<number, string>): TemplateRefusal | null {
+function refusalOf(
+  entries: WeekTemplateEntryDto[], cells: TemplateCell[], names: Map<number, string>, kind: TemplateKind = 'week',
+): TemplateRefusal | null {
   for (const cell of cells) {
     const error = templateCellConflict(entries.filter(inCell(cell)))
-    if (error) return { error, message: templateCellMessage(error, names.get(cell.employeeId) ?? '', cell.weekday) }
+    if (error) return { error, message: templateCellMessage(error, names.get(cell.employeeId) ?? '', cell.weekday, kind) }
   }
   return null
 }
@@ -117,21 +119,21 @@ function refusalOf(entries: WeekTemplateEntryDto[], cells: TemplateCell[], names
  */
 export function enterIntoTemplateCells(
   entries: WeekTemplateEntryDto[], cells: TemplateCell[], input: EntryInput, context: TemplateEditorContext,
-  names: Map<number, string>,
+  names: Map<number, string>, kind: TemplateKind = 'week',
 ): { entries: WeekTemplateEntryDto[] } | TemplateRefusal {
   const mode = entryApplyMode(input, context.codes)
   let next = entries
   let nextId = Math.min(0, ...entries.map(entry => entry.id)) - 1
   for (const cell of cells) {
     const entry = draftTemplateEntry(input, cell, context, nextId--)
-    if (!entry) return { error: 'template_not_found', message: templateCellMessage('template_not_found', names.get(cell.employeeId) ?? '', cell.weekday) }
+    if (!entry) return { error: 'template_not_found', message: templateCellMessage('template_not_found', names.get(cell.employeeId) ?? '', cell.weekday, kind) }
     const addsWork = entry.kind !== 'break' && entry.start !== null
     next = next.filter(other => !inCell(cell)(other) || (mode === 'add' && !(addsWork && isFullDayTimed(other))))
     // A shift or Sonderdienst replaces the overlapping ones of the cell, as in the plan (dutiesReplacedBy).
     const replaced = new Set(dutiesReplacedBy(next.filter(inCell(cell)), entry))
     next = [...next.filter(other => !replaced.has(other)), entry]
   }
-  const refusal = refusalOf(next, cells, names)
+  const refusal = refusalOf(next, cells, names, kind)
   return refusal ?? { entries: sorted(next) }
 }
 
@@ -163,11 +165,12 @@ export function detachesFromButton(entry: WeekTemplateEntryDto, times: TemplateE
  */
 export function editTemplateEntry(
   entries: WeekTemplateEntryDto[], id: number, times: TemplateEntryTimes, context: TemplateEditorContext, names: Map<number, string>,
+  templateKind: TemplateKind = 'week',
 ): { entries: WeekTemplateEntryDto[] } | TemplateRefusal {
   const entry = entries.find(candidate => candidate.id === id)
   if (!entry) return { entries }
   const refuse = (error: string): TemplateRefusal =>
-    ({ error, message: templateCellMessage(error, names.get(entry.employeeId) ?? '', entry.weekday) })
+    ({ error, message: templateCellMessage(error, names.get(entry.employeeId) ?? '', entry.weekday, templateKind) })
   if (entry.start === null || entry.end === null) return refuse('not_a_timed_entry')
   const isBreak = entry.kind === 'break'
   const span = {
@@ -184,7 +187,7 @@ export function editTemplateEntry(
     ...(kind === entry.kind ? {} : { templateId: null, shortLabel: null, color: planEntryColor({ kind, countsAsStaff: entry.countsAsStaff }, null) }),
   }
   const next = entries.map(candidate => (candidate.id === id ? changed : candidate))
-  return refusalOf(next, [entry], names) ?? { entries: sorted(next) }
+  return refusalOf(next, [entry], names, templateKind) ?? { entries: sorted(next) }
 }
 
 /** Whether the draft has entries on the weekday for the people shown („Tag übernehmen“ asks before replacing them). */
@@ -219,9 +222,12 @@ export function copyTemplateDay(
   return refusalOf(next, cells, names) ?? { entries: sorted(next) }
 }
 
-/** The editor's Info 1 / Info 2 per weekday, Monday to Sunday (empty where the template has none). */
-export function templateInfoDraft(infos: WeekTemplateInfo[]): { info1: string; info2: string }[] {
-  return Array.from({ length: TEMPLATE_WEEKDAYS }, (_, weekday) => {
+/** How many days (rows) a template of the kind has: Monday to Sunday, or the one day of a Tagesvorlage. */
+const dayCountOf = (kind: TemplateKind): number => (kind === 'day' ? 1 : TEMPLATE_WEEKDAYS)
+
+/** The editor's Info 1 / Info 2 per weekday, Monday to Sunday or the one day (empty where the template has none). */
+export function templateInfoDraft(infos: WeekTemplateInfo[], kind: TemplateKind = 'week'): { info1: string; info2: string }[] {
+  return Array.from({ length: dayCountOf(kind) }, (_, weekday) => {
     const info = infos.find(candidate => candidate.weekday === weekday)
     return { info1: info?.info1 ?? '', info2: info?.info2 ?? '' }
   })
@@ -278,12 +284,12 @@ export function clearTemplateCells(entries: WeekTemplateEntryDto[], cells: Templ
 
 /** Removes one entry (× on its chip), unless that leaves its cell against the rules (a break without its duty). */
 export function removeTemplateEntry(
-  entries: WeekTemplateEntryDto[], id: number, names: Map<number, string>,
+  entries: WeekTemplateEntryDto[], id: number, names: Map<number, string>, kind: TemplateKind = 'week',
 ): { entries: WeekTemplateEntryDto[] } | TemplateRefusal {
   const removed = entries.find(entry => entry.id === id)
   if (!removed) return { entries }
   const next = entries.filter(entry => entry.id !== id)
-  return refusalOf(next, [removed], names) ?? { entries: next }
+  return refusalOf(next, [removed], names, kind) ?? { entries: next }
 }
 
 /**
@@ -341,17 +347,18 @@ export function templateWeeklyMinutes(entries: WeekTemplateEntryDto[], person: W
   return total
 }
 
-/** The days of the editor's grid, Monday to Sunday. */
-export function templateWeekdays(): string[] {
-  return de.weekdaysLong.slice(0, TEMPLATE_WEEKDAYS)
+/** The days of the editor's grid: Monday to Sunday, or the one row „Tag“ of a Tagesvorlage. */
+export function templateWeekdays(kind: TemplateKind = 'week'): string[] {
+  return kind === 'day' ? [de.dayTemplates.editor.day] : de.weekdaysLong.slice(0, TEMPLATE_WEEKDAYS)
 }
 
 /**
  * How a cell of the grid looks: a working day of the contract; a weekend day off (filled only with what is entered
- * there, a whole Büro/VZ day not); a weekday off (filling a week skips it).
+ * there, a whole Büro/VZ day not); a weekday off (filling a week skips it). A Tagesvorlage's day has no weekday: it is
+ * a working day for everyone (inserting it skips whoever does not work on the date chosen).
  */
-export function templateDayKind(person: WeekTemplateStaffDto, weekday: number): 'workday' | 'weekend' | 'day_off' {
-  if (templateWeekdayTarget(person, weekday) > 0) return 'workday'
+export function templateDayKind(person: WeekTemplateStaffDto, weekday: number, kind: TemplateKind = 'week'): 'workday' | 'weekend' | 'day_off' {
+  if (kind === 'day' || templateWeekdayTarget(person, weekday) > 0) return 'workday'
   return isTemplateWeekend(weekday) ? 'weekend' : 'day_off'
 }
 
@@ -359,19 +366,27 @@ export function templateDayKind(person: WeekTemplateStaffDto, weekday: number): 
  * The coverage warnings of the template, live from the draft: the plan's checks (templateCoverageWarnings, the same
  * implementation as the plan's dayWarnings) over the entries of the people shown (what „Speichern“ keeps), each duty
  * for the person's home group; in the plan's words with the weekday first („Mo: Bären – 6:30 Öffnung: niemand
- * eingeplant“). None while the coverage data is not loaded.
+ * eingeplant“). None while the coverage data is not loaded. A Tagesvorlage (one day, weekday 0) is checked like a
+ * Monday and named „Tag“.
  */
 export function templateCoverage(
   entries: WeekTemplateEntryDto[], columns: WeekTemplateStaffDto[], groupId: number | null, coverage: WeekTemplateCoverageDto | null,
+  kind: TemplateKind = 'week',
 ): { weekday: number; text: string }[] {
   if (!coverage) return []
   const homeGroups = new Map(columns.map(person => [person.id, person.groupId]))
-  const shown = entries.filter(entry => homeGroups.has(entry.employeeId))
+  const shown = entries.filter(entry => homeGroups.has(entry.employeeId) && entry.weekday < dayCountOf(kind))
+  const dayName = (weekday: number) => (kind === 'day' ? de.dayTemplates.editor.day : de.weekdaysShort[weekday]!)
   return templateCoverageWarnings(shown, id => homeGroups.get(id) ?? null, coverage.rules, coverage.hours, groupId)
-    .map(({ weekday, warning }) => ({ weekday, text: de.weekTemplates.editor.coverageLine(de.weekdaysShort[weekday]!, warningText(warning, new Map())) }))
+    .filter(({ weekday }) => weekday < dayCountOf(kind))
+    .map(({ weekday, warning }) => ({ weekday, text: de.weekTemplates.editor.coverageLine(dayName(weekday), warningText(warning, new Map())) }))
 }
 
-/** The days a template's preview shows: Monday to Friday, Saturday and Sunday too when it has something there. */
-export function previewDayCount(template: WeekTemplateDto): number {
+/**
+ * The days a template's preview shows: Monday to Friday, Saturday and Sunday too when it has something there; the one
+ * day of a Tagesvorlage.
+ */
+export function previewDayCount(template: Pick<WeekTemplateDto, 'rows'> & { kind?: TemplateKind }): number {
+  if (template.kind === 'day') return 1
   return template.rows.some(row => row.days.slice(5).some(Boolean)) ? TEMPLATE_WEEKDAYS : 5
 }

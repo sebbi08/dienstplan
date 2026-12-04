@@ -1,4 +1,5 @@
 import { weekday } from '#shared/domain/dates'
+import type { TemplateKind } from '#shared/types/api'
 import { de } from '../locales/de'
 import { formatDayShort } from './format'
 
@@ -33,10 +34,10 @@ function refusedTemplateCell(error: unknown): { name: string; weekday: number } 
 
 /**
  * A refusal of a week template's cell, which has a weekday (0 = Monday) instead of a date: „Anna, Mittwoch: …“ (the
- * editor's own checks and the server's).
+ * editor's own checks and the server's). A Tagesvorlage's one day is named „Tag“ („Anna, Tag: …“).
  */
-export function templateCellMessage(code: string, name: string, weekdayIndex: number): string {
-  const day = de.weekdaysLong[weekdayIndex] ?? ''
+export function templateCellMessage(code: string, name: string, weekdayIndex: number, kind: TemplateKind = 'week'): string {
+  const day = kind === 'day' ? de.dayTemplates.editor.day : de.weekdaysLong[weekdayIndex] ?? ''
   const cellText = CELL_TEXTS[code]
   return cellText ? cellText(name, day) : `${name}, ${day}: ${errorTextOf(code)}`
 }

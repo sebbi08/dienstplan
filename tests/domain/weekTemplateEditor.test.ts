@@ -243,6 +243,24 @@ describe('Saturday and Sunday in the week template editor', () => {
     expect(previewDayCount(template(['F1', '', '', '', '', '', 'S']))).toBe(7)
     expect(previewDayCount({ ...template([]), rows: [] })).toBe(5)
   })
+
+  it('gives a Tagesvorlage one day: one row „Tag“, one info day, one preview column, no day off', () => {
+    expect(templateWeekdays('day')).toEqual(['Tag'])
+    expect(templateWeekdays('week')).toHaveLength(TEMPLATE_WEEKDAYS)
+    const draft = templateInfoDraft([{ weekday: 0, info1: 'Teamsitzung', info2: '' }], 'day')
+    expect(draft).toEqual([{ info1: 'Teamsitzung', info2: '' }])
+    expect(templateInfoInputs(draft)).toEqual([{ weekday: 0, info1: 'Teamsitzung', info2: '' }])
+    expect(previewDayCount({ id: 1, name: 'T', kind: 'day', groupId: null, updatedAt: '', rows: [{ employeeId: 1, name: 'Anna', days: ['F1'] }] }))
+      .toBe(1)
+    // Berta works Monday to Thursday: in a Tagesvorlage the one day is never shown as her day off.
+    expect(templateDayKind(berta, 0, 'day')).toBe('workday')
+    expect(templateDayKind(person(5, 'Null', null), 0, 'day')).toBe('workday')
+    // A refusal names the day „Tag“, not „Montag“.
+    const first = enter([], [{ employeeId: 1, weekday: 0 }], { kind: 'special', start: 480, end: 960 })
+    const refused = enterIntoTemplateCells(first, [{ employeeId: 1, weekday: 0 }], { kind: 'break', start: 1000, end: 1015 }, context, names, 'day')
+    expect('message' in refused && refused.message).toMatch(/^Anna, Tag: /)
+    expect(removeTemplateEntry(first, -999, names, 'day')).toEqual({ entries: first })
+  })
 })
 
 describe('„Tag übernehmen“ from a compared template', () => {
@@ -445,6 +463,13 @@ describe('the coverage warnings of the editor (as the plan warns)', () => {
       draftTemplateEntry({ kind: 'special', start: 960, end: 1020 }, { employeeId: 1, weekday: 2 }, context, -99)!]
     // Anna's whole days overlap the late duty, but the check counts what is entered (the cell rule is the editor's own).
     expect(templateCoverage(covered, [anna7, berta8], null, coverage)).toEqual([])
+  })
+
+  it('checks a Tagesvorlage like a Monday and names the day „Tag“', () => {
+    expect(templateCoverage([allDay(2, 0)], [anna7, berta8], null, coverage, 'day')).toEqual([
+      { weekday: 0, text: 'Tag: Bären – 6:30 Öffnung: niemand eingeplant' },
+      { weekday: 0, text: 'Tag: Bären – 17:00 Schließung: niemand eingeplant' },
+    ])
   })
 
   it('counts only the people shown, and nothing without the coverage data', () => {

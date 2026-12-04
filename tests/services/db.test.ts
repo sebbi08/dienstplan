@@ -316,7 +316,9 @@ describe('upgrading a filled database through migrateDb', () => {
     migrateDb(db, MIGRATIONS)
 
     for (const table of ['employees', 'entries', 'coverage_rules', 'week_templates']) {
-      const after = sqlite.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all() as Record<string, unknown>[]
+      // (the kind of the week templates comes with 0154_day_templates)
+      const after = (sqlite.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all() as Record<string, unknown>[])
+        .map(({ kind, ...rest }) => (table === 'week_templates' ? rest : { kind, ...rest }))
       // (weekdays of the coverage rules comes with the later 0038_opening_hours, the birthday of employees with 0044,
       // home_office of entries with 0069, of week template entries with 0070; employee_child_id of entries with 0086, the Sonderurlaub reason with 0089.)
       // full_credit and calendar_event_id of entries with 0143_event_training; mode of the coverage rules with 0150.
@@ -3117,6 +3119,19 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     sqlite.exec(`INSERT INTO children (facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 'Neu', 'Kind', '2023-01-01', 'x')`)
     expect(sqlite.prepare("SELECT pediatrician_name, pediatrician_phone, medications FROM children WHERE last_name = 'Neu'").get())
       .toEqual({ pediatrician_name: '', pediatrician_phone: '', medications: '' })
+  })
+
+  it('0154 keeps every existing template a week template („Tagesvorlagen“ are new) and keeps the rest of the row', () => {
+    const { db, sqlite } = databaseAt('0153')
+    sqlite.exec(`INSERT INTO week_templates (id, facility_id, name, updated_at, group_id) VALUES (1, 1, 'Woche A', 'x', NULL), (2, 1, 'Woche B', 'y', NULL)`)
+    const before = sqlite.prepare('SELECT * FROM week_templates ORDER BY id').all()
+    migrateThrough(db, '0154')
+    const after = sqlite.prepare('SELECT * FROM week_templates ORDER BY id').all() as Record<string, unknown>[]
+    expect(after.map(({ kind, ...rest }) => [kind, rest])).toEqual((before as object[]).map(row => ['week', row]))
+    sqlite.exec(`INSERT INTO week_templates (facility_id, name, updated_at, kind) VALUES (1, 'Teamsitzung', 'z', 'day')`)
+    // Names stay unique per facility across both kinds.
+    expect(() => sqlite.exec(`INSERT INTO week_templates (facility_id, name, updated_at, kind) VALUES (1, 'Woche A', 'z', 'day')`)).toThrow(/UNIQUE/)
+    expect(sqlite.prepare("SELECT kind FROM week_templates WHERE name = 'Teamsitzung'").get()).toEqual({ kind: 'day' })
   })
 
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {

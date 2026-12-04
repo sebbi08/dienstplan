@@ -137,7 +137,7 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
     },
     {
       key: 'week-templates', title: de.weekTemplates.title, replaces: ['week-templates'],
-      keywords: ['Vorlage', 'Woche', 'Wochenplan', 'Planwoche'],
+      keywords: ['Vorlage', 'Woche', 'Wochenplan', 'Planwoche', 'Tagesvorlage', 'Teamsitzung'],
     },
     {
       // One list for all facilities; the Träger changes it (settings.absenceCodes), the Leitung reads it.

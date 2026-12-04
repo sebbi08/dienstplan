@@ -73,7 +73,7 @@ describe('week templates written in the editor', () => {
     ])
     expect(template.entries.every(e => e.date === '' && e.groupId === null && e.helpFacilityId === null)).toBe(true)
     expect(listWeekTemplates(db, 1)).toEqual([{
-      id: template.id, name: 'Woche A', groupId: null, updatedAt: template.updatedAt,
+      id: template.id, name: 'Woche A', kind: 'week', groupId: null, updatedAt: template.updatedAt,
       rows: [
         { employeeId: anna, name: 'Anna', days: ['F1', 'M (Homeoffice) + [15:00–15:15]', 'Büro (ganzer Tag)', '', '', '', ''] },
         { employeeId: berta, name: 'Berta', days: ['8:00–12:00 + VZ 8:00–9:00', '', '', '', 'S', '', ''] },

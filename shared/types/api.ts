@@ -2897,10 +2897,17 @@ export interface CalendarRequestsDto {
   canPlan: boolean
 }
 
-/** A saved plan week; `rows` previews it per employee with one text per day Monday–Sunday ('' = empty). */
+/** A week template (Monday–Sunday) or a Tagesvorlage (one day, weekday 0). */
+export type TemplateKind = 'week' | 'day'
+
+/**
+ * A saved plan week or day; `rows` previews it per employee with one text per day ('' = empty): Monday–Sunday for a week,
+ * the one day for a Tagesvorlage.
+ */
 export interface WeekTemplateDto {
   id: number
   name: string
+  kind: TemplateKind
   /** The group the template is for (null = the whole facility). */
   groupId: number | null
   updatedAt: string
@@ -2921,9 +2928,11 @@ export type WeekTemplateEntryInput = Omit<EntryInput, 'groupId'> & {
   countsAsStaff?: boolean
 }
 
-/** A whole week template from its editor (create, or replace name, scope and entries). */
+/** A whole week template or Tagesvorlage from its editor (create, or replace name, scope and entries). */
 export interface WeekTemplateInput {
   name: string
+  /** Only when creating: 'day' for a Tagesvorlage (its entries and infos on weekday 0); left out = a week. Kept on replace. */
+  kind?: TemplateKind
   /** The group the template is for (null = the whole facility). */
   groupId: number | null
   entries: WeekTemplateEntryInput[]
@@ -2947,10 +2956,11 @@ export interface WeekTemplateEntryDto extends EntryDto {
   weekday: number
 }
 
-/** A week template with its entries, for its editor. */
+/** A week template or Tagesvorlage with its entries, for its editor. */
 export interface WeekTemplateDetailDto {
   id: number
   name: string
+  kind: TemplateKind
   groupId: number | null
   updatedAt: string
   entries: WeekTemplateEntryDto[]
@@ -2989,6 +2999,28 @@ export interface WeekTemplateApplyResult {
   skipped: number
   /** Days whose Info 1 or Info 2 already held another text, kept instead of the template's (by date). */
   infosKept: IsoDate[]
+}
+
+/**
+ * „Tagesvorlage einsetzen“: 'fill' = „Nur leere Felder füllen“ (as a week template), 'replace' = „Dienste ersetzen“ (the
+ * day's duties – as „Nur Dienste löschen“ removes them – give way to the template's).
+ */
+export type DayTemplateApplyMode = 'fill' | 'replace'
+
+/**
+ * Why a person of a Tagesvorlage was left out: absent (an absence code that day, a long absence), no working day (not
+ * employed, no contract day, public holiday, full Elternzeit), a closure, the cell already filled ('fill'), a day helping
+ * out in another facility, the template's duties clashing with what stays in the cell ('replace'), or no longer in the
+ * facility or the template's group.
+ */
+export type DayTemplateSkipReason = 'absent' | 'day_off' | 'closure' | 'occupied' | 'elsewhere' | 'conflict' | 'gone'
+
+export interface DayTemplateApplyResult {
+  /** People whose day was filled (or whose duties were replaced). */
+  filled: number
+  skipped: { employeeId: number; name: string; reason: DayTemplateSkipReason }[]
+  /** Info 1 or Info 2 of the day already held another text and kept it. */
+  infosKept: boolean
 }
 
 export interface ShiftChangeResult {

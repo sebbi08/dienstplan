@@ -178,6 +178,8 @@
   "coverage-rules/[id].put.ts": ["provider","admin"],
   "coverage-rules/index.post.ts": ["provider","admin"],
   "day-notes/[date].put.ts": ["provider","admin","tablet:provider","tablet:admin"],
+  "day-templates/[id]/apply.post.ts": ["provider","admin","tablet:provider","tablet:admin"],
+  "day-templates/index.post.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "document-types/[id].delete.ts": ["provider","admin"],
   "document-types/[id].put.ts": ["provider","admin"],
   "document-types/index.get.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],

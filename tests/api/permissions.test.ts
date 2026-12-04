@@ -86,8 +86,8 @@ const TERMINAL_ROUTES = [
  * (`tabletPlanEdit: true`; that account's permissions count): exactly what the month plan page calls.
  */
 const TABLET_PLAN_EDIT_ROUTES = [
-  'day-notes/[date].put.ts', 'early-sick-leaves/[id].delete.ts', 'early-sick-leaves/index.put.ts',
-  'employees/[id]/children.get.ts', 'entries/[id].delete.ts', 'entries/[id].put.ts', 'entries/[id]/group.put.ts',
+  'day-notes/[date].put.ts', 'day-templates/[id]/apply.post.ts', 'day-templates/index.post.ts', 'early-sick-leaves/[id].delete.ts',
+  'early-sick-leaves/index.put.ts', 'employees/[id]/children.get.ts', 'entries/[id].delete.ts', 'entries/[id].put.ts', 'entries/[id]/group.put.ts',
   'entries/index.post.ts', 'help-outs/[id].delete.ts', 'help-outs/candidates.get.ts', 'help-outs/index.post.ts',
   'plan/[year]/[month]/notifications.get.ts', 'plan/[year]/[month]/release.post.ts', 'plan/[year]/[month]/revert.post.ts',
   'plan/warning-acks.delete.ts', 'plan/warning-acks.post.ts', 'plan/warning-rules/[id].delete.ts', 'plan/warning-rules/index.post.ts',

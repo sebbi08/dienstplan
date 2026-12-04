@@ -1035,6 +1035,39 @@ Leitung und Träger stellen beides unter Einstellungen ein, jeweils für die Ein
   zurückgesetzt wird. Wird etwas geändert und wieder genau zurückgeändert, verschwindet der Hinweis. Er ist ein
   Hinweis, kein Änderungsprotokoll.
 
+### Tagesvorlagen (z. B. der Tag der Teamsitzung)
+
+Eine **Tagesvorlage** ist ein einzelner Tag statt einer Woche – etwa der monatliche Tag der Teamsitzung, an dem alle
+anders arbeiten.
+
+- **Anlegen:** unter *Einstellungen → Dienstplan → Dienstplanvorlagen* mit **„Tagesvorlage anlegen“** (derselbe Editor
+  wie für Wochen, mit genau einem Tag: je Person Dienst, Sonderdienst, Pause, VZ, Büro; Info 1 / Info 2 nur bei einer
+  Vorlage für die ganze Einrichtung) – oder im Dienstplan: auf das **Datum** klicken, in der Tagesübersicht **„Als
+  Tagesvorlage speichern“**. Gespeichert werden dieselben Einträge wie bei einer Woche (Dienste, Sonderdienste, Pausen,
+  VZ, Büro und die Info-Texte; kein Urlaub, Krank, Fortbildung, Schule, Schließtag). „Für“ steht dabei zuerst auf der
+  oben gewählten Gruppe. Die Tagesvorlagen stehen auf der Seite der Vorlagen in einem eigenen Block „Tagesvorlagen“;
+  Bearbeiten, Umbenennen und Löschen wie bei den Wochen. Ein Name gilt für Wochen- und Tagesvorlagen gemeinsam.
+- **Einsetzen:** Datum anklicken → **„Tagesvorlage einsetzen“** → Vorlage und Art wählen:
+  - **„Nur leere Felder füllen“** – wie bei einer Woche: nur wer an dem Tag noch nichts eingetragen hat, bekommt die
+    Einträge der Vorlage.
+  - **„Dienste ersetzen“** – bei den Personen der Vorlage werden die Dienste des Tages (wie bei „Nur Dienste löschen“:
+    Dienste, Sonderdienste, Pausen, VZ, Büro) durch die der Vorlage ersetzt. Bei einer Vorlage für eine Gruppe nur die
+    Dienste, die für diese Gruppe zählen; ein Dienst für eine andere Gruppe bleibt, und wenn er sich mit der Vorlage
+    überschneidet, bleibt die Person ganz unverändert („überschneidet sich mit einem anderen Dienst“).
+- **Immer übersprungen** (beide Arten): wer an dem Tag abwesend ist (Urlaub, Krank, Fortbildung, **Arzt**, Schule,
+  Sonderurlaub, ÜF, Mutterschutz …, auch was ein Termin eingetragen hat, und eine längere Abwesenheit), wer an dem Tag
+  nicht arbeitet (freier Wochentag laut Vertrag, Feiertag, Elternzeit, nicht oder nicht mehr beschäftigt), Schließtage
+  und Tage, an denen die Person in einer anderen Einrichtung aushilft. Abwesenheiten, Termine und Schließtage bleiben
+  dabei immer stehen. Die Meldung danach nennt, wer übersprungen wurde und warum.
+- **Info 1 / Info 2** der Vorlage kommen nur in leere Info-Felder (wie bei einer Woche).
+- **Freigegebener Monat:** Jede geänderte Zelle steht wie bei „Vorlage einsetzen“ oder „Leeren“ im Änderungsprotokoll,
+  ist im Plan als geändert markiert und gehört zu den Änderungen, über die beim nächsten Freigeben benachrichtigt wird.
+- **Rechte:** wie die Wochenvorlagen – wer den Dienstplan bearbeiten darf, auch am Tablet beim „Dienstplan bearbeiten“.
+  Die Tagesvorlage setzt keinen Namen in die Wochenzeile.
+- **Warnungen im Editor:** Der Tag wird wie ein Montag geprüft (Öffnung, Schließung, Pflichtdienste).
+- Technisch sind Tagesvorlagen Zeilen der Wochenvorlagen mit der Art „Tag“ (Update 0154; bestehende Vorlagen bleiben
+  Wochenvorlagen).
+
 ## 14. Übersicht der Kinder (wie die Excel-Liste)
 
 Unter *Kinder → Kinder* ist **„Übersicht“** der Reiter nach „Liste“. Er zeigt die Angaben der Kinder als Tabellen, aufgebaut
@@ -4885,7 +4918,8 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
   Plans gehört dem Feld), danach steht der Fokus wieder auf dem Datum. Der Plan bleibt dabei bedienbar; auf einem
   Laptop-Bildschirm nimmt die Übersicht höchstens etwa 40 % der Breite ein (ihre Zeitleiste lässt sich seitlich
   schieben, wenn sie mehr braucht). Bei ausgeblendeten Info-Spalten zeigt sie auch die Info-Texte und Ereignisse des
-  Tages.
+  Tages. Wer den Plan bearbeitet (auch am Tablet), findet oben in der Übersicht **„Tagesvorlage einsetzen“** und
+  **„Als Tagesvorlage speichern“** (siehe Abschnitt 13, „Tagesvorlagen“), wer den Kalender bearbeitet „Termin eintragen“.
 - **Info-Spalten** zwei Zeilen hoch, ganz auf Klick, oder ganz ausgeblendet: siehe Abschnitt 17, „Info-Spalten“.
 
 Am Bearbeiten selbst (Auswählen, Eintragen, Warnungen, Freigeben) und an den Rechten ändert sich nichts.

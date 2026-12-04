@@ -365,7 +365,7 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
   const actors = ACTORS as string[]
 
   it('covers every file under server/api, and nothing else', () => {
-    expect(routes).toHaveLength(583)
+    expect(routes).toHaveLength(585)
     expect(Object.keys(fixture).sort()).toEqual(routes)
   })
 
@@ -394,6 +394,9 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
     expect(fixture['employees/index.get.ts']).toEqual(['provider', 'admin'])
     // The week template editor's coverage check needs the right of the template editor itself (plan.edit).
     expect(fixture['week-templates/coverage.get.ts']).toEqual(fixture['week-templates/staff.get.ts'])
+    // Tagesvorlagen from the plan's day overview (save a day, insert one): exactly as a week template in the plan.
+    expect(fixture['day-templates/index.post.ts']).toEqual(fixture['week-templates/index.post.ts'])
+    expect(fixture['day-templates/[id]/apply.post.ts']).toEqual(fixture['week-templates/[id]/apply.post.ts'])
     // „Schließzeiten nachtragen“ and „Stundenkonto ab“ need the right of the weekly hours (time.manage), as those do.
     for (const route of ['employees/[id]/book-closures.post.ts', 'employees/[id]/balance-from.put.ts']) {
       expect(fixture[route], route).toEqual(fixture['employees/[id]/hours.post.ts'])

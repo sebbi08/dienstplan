@@ -660,7 +660,7 @@ export const calendarEventEmployees = sqliteTable('calendar_event_employees', {
   employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
 }, table => [primaryKey({ columns: [table.eventId, table.employeeId] }), index('calendar_event_employees_employee').on(table.employeeId)])
 
-/** Saved plan weeks (Mo–Fr for all employees) that the admin can insert into any week of the plan. */
+/** Saved plan weeks (Mo–So for all employees) and saved plan days (Tagesvorlagen) to insert into the plan. */
 export const weekTemplates = sqliteTable('week_templates', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   facilityId: facilityId(),
@@ -668,6 +668,11 @@ export const weekTemplates = sqliteTable('week_templates', {
   updatedAt: text('updated_at').notNull(),
   /** The group the template is for (null = the whole facility). */
   groupId: groupId(),
+  /**
+   * 'week': Monday–Sunday (weekday 0–6); 'day': a Tagesvorlage of one day, its entries and infos on weekday 0. Names are
+   * unique per facility across both kinds.
+   */
+  kind: text('kind', { enum: ['week', 'day'] }).notNull().default('week'),
 }, table => [uniqueIndex('week_templates_facility_name').on(table.facilityId, table.name)])
 
 /** One working entry of a week template (shift, special shift, break, VZ or Büro) on a weekday (0 = Monday). */

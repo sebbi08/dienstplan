@@ -5,11 +5,14 @@ import { de } from '~/locales/de'
 import { areaPath, sectionAnchor } from '~/utils/settingsAreas'
 
 /**
- * The editor of one week template (/admin/settings/roster/week-templates/<id>, „new“ for a new one), inside the
+ * The editor of one week template or Tagesvorlage (/admin/settings/roster/week-templates/<id>, „new“ for a new week
+ * template, „new?kind=day“ for a new Tagesvorlage), inside the
  * settings frame, whose guard asks before unsaved edits are left. An unknown id shows the error page.
  */
 const route = useRoute()
 const isNew = route.params.id === 'new'
+/** „Tagesvorlage anlegen“ opens „new?kind=day“; an existing template keeps its own kind. */
+const newKind = route.query.kind === 'day' ? 'day' as const : 'week' as const
 const id = Number(route.params.id)
 if (!isNew && !(Number.isInteger(id) && id > 0)) throw createError({ statusCode: 404, statusMessage: de.errors.week_template_not_found, fatal: true })
 const back = `${areaPath('roster')}#${sectionAnchor('week-templates')}`
@@ -33,7 +36,7 @@ const template = computed(() => templateFetch?.data.value ?? null)
     </NuxtLink>
     <WeekTemplateEditor
       v-if="staff && settings && (isNew || template)"
-      :template="template" :staff="staff" :templates="settings.templates" :codes="settings.codes" :groups="groups ?? []"
+      :template="template" :kind="newKind" :staff="staff" :templates="settings.templates" :codes="settings.codes" :groups="groups ?? []"
       :coverage="coverage ?? null" @done="navigateTo(back)"
     />
   </div>

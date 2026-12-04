@@ -290,9 +290,19 @@ export const timeMonthQuery = monthParams.extend({ employeeId: z.coerce.number()
 export const weekTemplateSaveSchema = z.object({ name: label, weekStart: isoDate, groupId: groupIdSchema.optional() })
 export const weekTemplateRenameSchema = z.object({ name: label })
 export const weekTemplateApplySchema = z.object({ weekStart: isoDate })
-/** A whole template from its editor; the weekday (0 = Monday … 6 = Sunday) is checked by the service (invalid_weekday). */
+/** The templates listed: the week templates (left out) or the Tagesvorlagen ('day'). */
+export const weekTemplateListQuery = z.object({ kind: z.enum(['week', 'day']).default('week') })
+/** „Als Tagesvorlage speichern“: one plan day; groupId as for a week. */
+export const dayTemplateSaveSchema = z.object({ name: label, date: isoDate, groupId: groupIdSchema.optional() })
+/** „Tagesvorlage einsetzen“: 'fill' = „Nur leere Felder füllen“, 'replace' = „Dienste ersetzen“. */
+export const dayTemplateApplySchema = z.object({ date: isoDate, mode: z.enum(['fill', 'replace']) })
+/**
+ * A whole template from its editor; the weekday (0 = Monday … 6 = Sunday, a Tagesvorlage only 0) is checked by the
+ * service (invalid_weekday). kind only counts when creating (left out = a week).
+ */
 export const weekTemplateInputSchema = z.object({
   name: label,
+  kind: z.enum(['week', 'day']).optional(),
   groupId: groupIdSchema,
   entries: z.array(entryInputSchema.omit({ groupId: true, fullCredit: true }).extend({
     employeeId: z.number().int(), weekday: z.number().int(), countsAsStaff: z.boolean().optional(),

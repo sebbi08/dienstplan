@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
-import { and, asc, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, ne, or } from 'drizzle-orm'
 import { closureFor } from '../../shared/domain/closureOnlyLeave'
+import { dutiesToClear } from '../../shared/domain/clearDuties'
 import { addDays, isValidIsoDate, weekday } from '../../shared/domain/dates'
 import { describeEntry } from '../../shared/domain/describe'
 import { isHolidayIn } from '../../shared/domain/holidays'
@@ -14,7 +15,8 @@ import {
   isTemplateWeekend, planEntryColor, TEMPLATE_INFO_MAX, TEMPLATE_WEEKDAYS, templateCellConflict,
 } from '../../shared/domain/weekTemplates'
 import type {
-  ColorKey, SessionUser, WeekTemplateApplyResult, WeekTemplateCoverageDto, WeekTemplateDetailDto, WeekTemplateDto,
+  ColorKey, DayTemplateApplyMode, DayTemplateApplyResult, DayTemplateSkipReason, SessionUser, TemplateKind, WeekTemplateApplyResult,
+  WeekTemplateCoverageDto, WeekTemplateDetailDto, WeekTemplateDto,
   WeekTemplateEntryDto, WeekTemplateInfo, WeekTemplateInput, WeekTemplateStaffDto, WeekTemplateUseDto,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
@@ -24,7 +26,7 @@ import {
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
-import { dayConflict, describeCellAt, resolveEntry, setDayNote } from './entries'
+import { dayConflict, describeCellAt, dropStaleSickLeave, resolveEntry, setDayNote } from './entries'
 import { assertGroup, groupNames } from './groups'
 import { assertClosureOnlyLeave, closureOnlyChecks } from './leave'
 import { loadHoursContext } from './openingHours'
@@ -43,11 +45,19 @@ function requireMonday(weekStart: IsoDate): void {
   if (!isValidIsoDate(weekStart) || weekday(weekStart) !== 0) throw new ServiceError(400, 'not_a_monday')
 }
 
-/** The facility's template; another facility's id gives week_template_not_found. */
-function requireTemplate(db: Db, facilityId: number, id: number) {
+/** The days a template of the kind holds: Monday–Sunday for a week, the one day (weekday 0) of a Tagesvorlage. */
+const daysOf = (kind: TemplateKind): number => (kind === 'day' ? 1 : WEEKDAYS)
+
+/**
+ * The facility's template (of the kind, when given); another facility's id gives week_template_not_found, and so does a
+ * Tagesvorlage where a week template is wanted; a week template where a Tagesvorlage is wanted gives day_template_not_found.
+ */
+function requireTemplate(db: Db, facilityId: number, id: number, kind?: TemplateKind) {
   const template = db.select().from(weekTemplates)
     .where(and(eq(weekTemplates.id, id), eq(weekTemplates.facilityId, facilityId))).get()
-  if (!template) throw new ServiceError(404, 'week_template_not_found')
+  if (!template || (kind !== undefined && template.kind !== kind)) {
+    throw new ServiceError(404, kind === 'day' ? 'day_template_not_found' : 'week_template_not_found')
+  }
   return template
 }
 
@@ -89,17 +99,20 @@ function toDto(db: Db, template: typeof weekTemplates.$inferSelect): WeekTemplat
   const preview = loadEmployees(db, template.facilityId).flatMap((employee) => {
     const own = rows.filter(row => row.entry.employeeId === employee.id)
     if (own.length === 0) return []
-    const days = Array.from({ length: WEEKDAYS }, (_, day) => own.filter(row => row.entry.weekday === day)
+    const days = Array.from({ length: daysOf(template.kind) }, (_, day) => own.filter(row => row.entry.weekday === day)
       .map(({ entry, code, shift }) => ((entry.kind === 'shift' && isCurrent(entry, shift) && shift?.shortLabel) || describeEntry(entry, code?.label ?? null, code?.creditMode ?? null))
         + (entry.homeOffice ? ' (Homeoffice)' : ''))
       .join(' + '))
     return [{ employeeId: employee.id, name: employee.name, days }]
   })
-  return { id: template.id, name: template.name, groupId: template.groupId, updatedAt: template.updatedAt, rows: preview }
+  return {
+    id: template.id, name: template.name, kind: template.kind, groupId: template.groupId, updatedAt: template.updatedAt, rows: preview,
+  }
 }
 
-export function listWeekTemplates(db: Db, facilityId: number): WeekTemplateDto[] {
-  return db.select().from(weekTemplates).where(eq(weekTemplates.facilityId, facilityId)).all()
+/** The facility's week templates, or (kind 'day') its Tagesvorlagen, by name. */
+export function listWeekTemplates(db: Db, facilityId: number, kind: TemplateKind = 'week'): WeekTemplateDto[] {
+  return db.select().from(weekTemplates).where(and(eq(weekTemplates.facilityId, facilityId), eq(weekTemplates.kind, kind))).all()
     .sort((a, b) => a.name.localeCompare(b.name, 'de'))
     .map(template => toDto(db, template))
 }
@@ -129,7 +142,7 @@ function detailOf(db: Db, template: typeof weekTemplates.$inferSelect): WeekTemp
   const people = ids.length === 0 ? [] : db.select({ id: employees.id, name: employees.name }).from(employees)
     .where(inArray(employees.id, ids)).orderBy(asc(employees.sortOrder), asc(employees.name)).all()
   return {
-    id: template.id, name: template.name, groupId: template.groupId, updatedAt: template.updatedAt, entries,
+    id: template.id, name: template.name, kind: template.kind, groupId: template.groupId, updatedAt: template.updatedAt, entries,
     infos: infosOf(db, template.id), people,
   }
 }
@@ -177,7 +190,9 @@ export function weekTemplateCoverage(db: Db, facilityId: number): WeekTemplateCo
  * keep the plan's rules (templateCellConflict); a refusal names it ({ employeeId, weekday, name }). A shift or special
  * shift keeps the countsAsStaff the editor sends (what it opened); missing, it is resolved like in the plan.
  */
-function resolveTemplate(db: Db, facilityId: number, input: WeekTemplateInput) {
+function resolveTemplate(db: Db, facilityId: number, input: WeekTemplateInput, kind: TemplateKind) {
+  // A Tagesvorlage has its one day on weekday 0: any other weekday gives invalid_weekday too.
+  const days = daysOf(kind)
   const name = requireName(input.name)
   const groupId = input.groupId ?? null
   assertGroup(db, facilityId, groupId)
@@ -187,7 +202,7 @@ function resolveTemplate(db: Db, facilityId: number, input: WeekTemplateInput) {
     .map(employee => [employee.id, employee]))
   const codes = new Map(loadCodes(db).map(code => [code.id, code]))
   const rows = input.entries.map(({ employeeId, weekday: day, countsAsStaff: givenCounts, ...entryInput }) => {
-    if (!Number.isInteger(day) || day < 0 || day >= WEEKDAYS) throw new ServiceError(400, 'invalid_weekday')
+    if (!Number.isInteger(day) || day < 0 || day >= days) throw new ServiceError(400, 'invalid_weekday')
     if (!staff.has(employeeId)) throw new ServiceError(400, 'employee_not_found')
     const values = resolveEntry(db, facilityId, entryInput)
     const code = values.absenceCodeId == null ? undefined : codes.get(values.absenceCodeId)
@@ -219,20 +234,20 @@ function resolveTemplate(db: Db, facilityId: number, input: WeekTemplateInput) {
   }
   // Info 1 / Info 2 are the facility's day notes: only a template for the whole facility keeps them (a group template
   // none, also when it becomes one).
-  const infos = groupId !== null ? [] : input.infos === undefined ? undefined : resolveInfos(input.infos)
+  const infos = groupId !== null ? [] : input.infos === undefined ? undefined : resolveInfos(input.infos, days)
   return { name, groupId, rows: rows.map(({ code: _code, ...row }) => row), infos }
 }
 
 /**
- * The editor's Info 1 / Info 2 texts as stored: trimmed, a weekday with both empty left out. A weekday outside
- * Monday–Sunday gives invalid_weekday, the same weekday twice invalid_input, a text longer than the plan's info field
- * info_too_long.
+ * The editor's Info 1 / Info 2 texts as stored: trimmed, a weekday with both empty left out. A weekday outside the
+ * template's days (Monday–Sunday, a Tagesvorlage only 0) gives invalid_weekday, the same weekday twice invalid_input, a
+ * text longer than the plan's info field info_too_long.
  */
-function resolveInfos(infos: WeekTemplateInfo[]): WeekTemplateInfo[] {
+function resolveInfos(infos: WeekTemplateInfo[], days: number = WEEKDAYS): WeekTemplateInfo[] {
   const seen = new Set<number>()
   const rows: WeekTemplateInfo[] = []
   for (const { weekday: day, info1: first, info2: second } of infos) {
-    if (!Number.isInteger(day) || day < 0 || day >= WEEKDAYS) throw new ServiceError(400, 'invalid_weekday')
+    if (!Number.isInteger(day) || day < 0 || day >= days) throw new ServiceError(400, 'invalid_weekday')
     if (seen.has(day)) throw new ServiceError(400, 'invalid_input')
     seen.add(day)
     const info1 = first.trim()
@@ -263,14 +278,15 @@ function assertNameFree(db: Db, facilityId: number, name: string, exceptId: numb
 }
 
 /**
- * Creates a template from the editor's entries (checked like resolveTemplate); unlike saving a week, an existing name
- * is never replaced (name_taken).
+ * Creates a template (input.kind 'day': a Tagesvorlage) from the editor's entries (checked like resolveTemplate); unlike
+ * saving a week, an existing name is never replaced (name_taken).
  */
 export function createWeekTemplate(db: Db, facilityId: number, input: WeekTemplateInput, now: Date = new Date()): WeekTemplateDetailDto {
-  const { name, groupId, rows, infos } = resolveTemplate(db, facilityId, input)
+  const kind = input.kind ?? 'week'
+  const { name, groupId, rows, infos } = resolveTemplate(db, facilityId, input, kind)
   return db.transaction((tx) => {
     assertNameFree(tx, facilityId, name, null)
-    const template = tx.insert(weekTemplates).values({ facilityId, name, groupId, updatedAt: now.toISOString() }).returning().get()
+    const template = tx.insert(weekTemplates).values({ facilityId, name, groupId, kind, updatedAt: now.toISOString() }).returning().get()
     tx.insert(weekTemplateEntries).values(rows.map(row => ({ ...row, weekTemplateId: template.id }))).run()
     writeInfos(tx, template.id, infos ?? [])
     return detailOf(tx, template)
@@ -285,8 +301,9 @@ export function createWeekTemplate(db: Db, facilityId: number, input: WeekTempla
 export function replaceWeekTemplate(
   db: Db, facilityId: number, id: number, input: WeekTemplateInput, now: Date = new Date(),
 ): WeekTemplateDetailDto {
+  // A Tagesvorlage stays one (input.kind is ignored).
   const before = requireTemplate(db, facilityId, id)
-  const { name, groupId, rows, infos } = resolveTemplate(db, facilityId, input)
+  const { name, groupId, rows, infos } = resolveTemplate(db, facilityId, input, before.kind)
   return db.transaction((tx) => {
     assertNameFree(tx, facilityId, name, id)
     const template = tx.update(weekTemplates).set({ name, groupId, updatedAt: now.toISOString() })
@@ -312,40 +329,63 @@ export function saveWeekTemplate(
   db: Db, facilityId: number, input: { name: string; weekStart: IsoDate; groupId?: number | null }, now: Date = new Date(),
 ): WeekTemplateDto {
   requireMonday(input.weekStart)
-  const name = requireName(input.name)
-  const groupId = input.groupId ?? null
+  return saveFromPlan(db, facilityId, 'week', input.name, input.groupId ?? null, input.weekStart, now)
+}
+
+/**
+ * Saves one plan day as a Tagesvorlage („Als Tagesvorlage speichern“ in the day overview): the same duties as saving a
+ * week (see saveWeekTemplate), with Info 1 / Info 2 of the day for a template of the whole facility, all on weekday 0.
+ * Nothing to save gives empty_day. An existing Tagesvorlage of the same name for the same group (or the whole facility)
+ * is replaced; a name another template of the facility (also a week template) uses gives name_taken.
+ */
+export function saveDayTemplate(
+  db: Db, facilityId: number, input: { name: string; date: IsoDate; groupId?: number | null }, now: Date = new Date(),
+): WeekTemplateDto {
+  if (!isValidIsoDate(input.date)) throw new ServiceError(400, 'invalid_date')
+  return saveFromPlan(db, facilityId, 'day', input.name, input.groupId ?? null, input.date, now)
+}
+
+/** Saving a plan week (from its Monday) or a plan day as a template of the kind (see saveWeekTemplate, saveDayTemplate). */
+function saveFromPlan(
+  db: Db, facilityId: number, kind: TemplateKind, rawName: string, groupId: number | null, from: IsoDate, now: Date,
+): WeekTemplateDto {
+  const name = requireName(rawName)
   assertGroup(db, facilityId, groupId)
+  const to = addDays(from, daysOf(kind) - 1)
+  /** The template weekday of a plan date: Monday = 0 … Sunday = 6 in a week, always 0 in a Tagesvorlage. */
+  const dayOf = (date: IsoDate) => (kind === 'day' ? 0 : weekday(date))
   const members = new Set(loadEmployees(db, facilityId).filter(employee => employee.groupId === groupId).map(employee => employee.id))
   // The facility's plan without its helpers (helpFacilityId set) and without its staff's help-outs elsewhere.
-  const working = loadEntries(db, { from: input.weekStart, to: addDays(input.weekStart, WEEKDAYS - 1), planFacilityId: facilityId })
+  const working = loadEntries(db, { from, to, planFacilityId: facilityId })
     .filter(entry => entry.helpFacilityId === null)
     // Only VZ and Büro of the codes: never one-off absences, never Mutterschutz or Beschäftigungsverbot.
     .filter(entry => entry.kind !== 'code' || (entry.codeKey !== null && TARGET_GAP_CODES.includes(entry.codeKey) && !isProtectedCode(entry.codeKey)))
     // A member's duty counts for the group unless it was moved to another one (the home group is stored as none).
     .filter(entry => groupId === null || (members.has(entry.employeeId) && (entry.groupId ?? groupId) === groupId))
-  if (working.length === 0) throw new ServiceError(400, 'empty_week')
+  if (working.length === 0) throw new ServiceError(400, kind === 'day' ? 'empty_day' : 'empty_week')
 
   return db.transaction((tx) => {
     const updatedAt = now.toISOString()
     const existing = tx.select().from(weekTemplates)
       .where(and(eq(weekTemplates.facilityId, facilityId), eq(weekTemplates.name, name))).get()
-    if (existing && existing.groupId !== groupId) throw new ServiceError(409, 'name_taken')
+    if (existing && (existing.groupId !== groupId || existing.kind !== kind)) throw new ServiceError(409, 'name_taken')
     const template = existing
       ? tx.update(weekTemplates).set({ updatedAt }).where(eq(weekTemplates.id, existing.id)).returning().get()
-      : tx.insert(weekTemplates).values({ facilityId, name, groupId, updatedAt }).returning().get()
+      : tx.insert(weekTemplates).values({ facilityId, name, groupId, kind, updatedAt }).returning().get()
     tx.delete(weekTemplateEntries).where(eq(weekTemplateEntries.weekTemplateId, template.id)).run()
     tx.insert(weekTemplateEntries).values(working.map(entry => ({
-      weekTemplateId: template.id, employeeId: entry.employeeId, weekday: weekday(entry.date), kind: entry.kind,
+      weekTemplateId: template.id, employeeId: entry.employeeId, weekday: dayOf(entry.date), kind: entry.kind,
       shiftTemplateId: entry.templateId, absenceCodeId: entry.codeId, start: entry.start, end: entry.end,
       breakStart: entry.breakStart, breakEnd: entry.breakEnd, countsAsStaff: entry.countsAsStaff, note: entry.note,
       homeOffice: entry.homeOffice,
     }))).run()
-    // The week's Info 1 / Info 2 per weekday: the facility's day notes, so only for a template of the whole facility.
+    // Info 1 / Info 2 per day: the facility's day notes, so only for a template of the whole facility.
     const notes = groupId !== null ? [] : tx.select().from(dayNotes).where(and(
-      eq(dayNotes.facilityId, facilityId), gte(dayNotes.date, input.weekStart), lte(dayNotes.date, addDays(input.weekStart, WEEKDAYS - 1)),
+      eq(dayNotes.facilityId, facilityId), gte(dayNotes.date, from), lte(dayNotes.date, to),
     )).all()
-    writeInfos(tx, template.id, resolveInfos(notes.map(note => ({ weekday: weekday(note.date), info1: note.info1, info2: note.info2 }))))
-    markWeek(tx, template, input.weekStart)
+    writeInfos(tx, template.id, resolveInfos(notes.map(note => ({ weekday: dayOf(note.date), info1: note.info1, info2: note.info2 }))))
+    // Only weeks carry a template's name in the plan (its week row).
+    if (kind === 'week') markWeek(tx, template, from)
     return toDto(tx, template)
   })
 }
@@ -379,7 +419,7 @@ export function applyWeekTemplate(
   db: Db, actor: SessionUser, facilityId: number, id: number, weekStart: IsoDate, now: Date = new Date(),
 ): WeekTemplateApplyResult {
   requireMonday(weekStart)
-  const template = requireTemplate(db, facilityId, id)
+  const template = requireTemplate(db, facilityId, id, 'week')
   // A protected code (Mutterschutz, Beschäftigungsverbot) in an old template is never written into the plan.
   const protectedIds = protectedCodeIds(db)
   const rows = db.select().from(weekTemplateEntries).where(eq(weekTemplateEntries.weekTemplateId, id))
@@ -391,15 +431,7 @@ export function applyWeekTemplate(
     .map(employee => [employee.id, employee]))
   const closures = loadClosures(db, facilityId)
   const groups = Map.groupBy(rows, row => `${row.employeeId}:${row.weekday}`)
-  const shifts = new Map(db.select().from(shiftTemplates).where(eq(shiftTemplates.facilityId, facilityId)).all()
-    .map(shift => [shift.id, shift]))
-  // A saved shift whose service (Dienst) was changed or deleted since keeps its saved times as a special shift,
-  // so the plan never shows e.g. "F1" with times that are no longer F1's.
-  const keepTimesOf = (row: SavedTimes & Pick<typeof weekTemplateEntries.$inferSelect, 'kind' | 'shiftTemplateId'>) => {
-    if (row.kind !== 'shift') return {}
-    const shift = row.shiftTemplateId === null ? undefined : shifts.get(row.shiftTemplateId)
-    return isCurrent(row, shift) ? {} : { kind: 'special' as const, shiftTemplateId: null }
-  }
+  const keepTimesOf = savedTimesKeeper(db, facilityId)
   const timestamp = now.toISOString()
   const result: WeekTemplateApplyResult = { filled: 0, skipped: 0, infosKept: [] }
   const names = groupNames(db, facilityId)
@@ -448,23 +480,168 @@ export function applyWeekTemplate(
     let infosWritten = 0
     for (const info of template.groupId === null ? infosOf(tx, id) : []) {
       const date = addDays(weekStart, info.weekday)
-      const current = tx.select().from(dayNotes).where(and(eq(dayNotes.facilityId, facilityId), eq(dayNotes.date, date))).get()
-      for (const field of ['info1', 'info2'] as const) {
-        const text = info[field]
-        const existing = current?.[field] ?? ''
-        if (!text || existing === text) continue
-        if (existing) {
-          kept.add(date)
-          continue
-        }
-        setDayNote(tx, actor, facilityId, date, field, text, now)
-        infosWritten += 1
-      }
+      const filled = fillDayNote(tx, actor, facilityId, date, info, now)
+      infosWritten += filled.written
+      if (filled.kept) kept.add(date)
     }
     result.infosKept = [...kept].sort()
     if (result.filled > 0 || infosWritten > 0) {
       markWeek(tx, template, weekStart)
       recordUse(tx, actor, template, weekStart, timestamp)
+    }
+  })
+  return result
+}
+
+/**
+ * A saved shift whose service (Dienst) was changed or deleted since keeps its saved times as a special shift, so the
+ * plan never shows e.g. "F1" with times that are no longer F1's: what to write over the saved row.
+ */
+function savedTimesKeeper(db: Db, facilityId: number) {
+  const shifts = new Map(db.select().from(shiftTemplates).where(eq(shiftTemplates.facilityId, facilityId)).all()
+    .map(shift => [shift.id, shift]))
+  return (row: SavedTimes & Pick<typeof weekTemplateEntries.$inferSelect, 'kind' | 'shiftTemplateId'>) => {
+    if (row.kind !== 'shift') return {}
+    const shift = row.shiftTemplateId === null ? undefined : shifts.get(row.shiftTemplateId)
+    return isCurrent(row, shift) ? {} : { kind: 'special' as const, shiftTemplateId: null }
+  }
+}
+
+/**
+ * Info 1 / Info 2 of a template day into the plan's day: an empty field gets the template's text, a field with another
+ * text keeps it (`kept`). Written like a manual edit (setDayNote: change log in a released month, a pending change until
+ * the next release). Public holidays and closures get them too (they are notes, not duties).
+ */
+function fillDayNote(
+  db: Db, actor: SessionUser, facilityId: number, date: IsoDate, info: WeekTemplateInfo, now: Date,
+): { written: number; kept: boolean } {
+  const current = db.select().from(dayNotes).where(and(eq(dayNotes.facilityId, facilityId), eq(dayNotes.date, date))).get()
+  const result = { written: 0, kept: false }
+  for (const field of ['info1', 'info2'] as const) {
+    const text = info[field]
+    const existing = current?.[field] ?? ''
+    if (!text || existing === text) continue
+    if (existing) {
+      result.kept = true
+      continue
+    }
+    setDayNote(db, actor, facilityId, date, field, text, now)
+    result.written += 1
+  }
+  return result
+}
+
+/**
+ * „Tagesvorlage einsetzen“ (day overview of the plan): writes the Tagesvorlage into the facility's plan on `date`, for
+ * the people in it who are still the facility's staff (a group template: still the group's members; 'gone' otherwise).
+ * Skipped, as filling a week skips: an entered long absence ('absent'), no working day ('day_off': not employed, no
+ * contract day, public holiday, full Elternzeit, isWorkday), a closure ('closure'), a day helping out in another facility
+ * ('elsewhere'), any absence code in the cell ('absent': Urlaub, Krank, Fortbildung, Arzt, Schule, Sonderurlaub, ÜF …,
+ * also what a Termin entered). Then by mode:
+ * - 'fill' („Nur leere Felder füllen“): only an empty cell is filled ('occupied' otherwise);
+ * - 'replace' („Dienste ersetzen“): the cell's duties as „Nur Dienste löschen“ removes them (dutiesToClear: shifts,
+ *   special shifts, breaks, VZ/Büro; for a group template only those counting for its group) give way to the template's.
+ *   Locked entries (closure bookings, what a Termin entered) stay; a person whose remaining entries would clash with the
+ *   template's (e.g. a duty for another group) is left alone ('conflict').
+ * Info 1 / Info 2 (only a template of the whole facility) go into empty fields only (fillDayNote). Every written cell is
+ * logged like the plan logs it (a released month shows it as changed); a cell without duty left loses its „Im Dienst
+ * erkrankt“ marker (dropStaleSickLeave). Week templates give day_template_not_found.
+ */
+export function applyDayTemplate(
+  db: Db, actor: SessionUser, facilityId: number, id: number, date: IsoDate, mode: DayTemplateApplyMode, now: Date = new Date(),
+): DayTemplateApplyResult {
+  if (!isValidIsoDate(date)) throw new ServiceError(400, 'invalid_date')
+  const template = requireTemplate(db, facilityId, id, 'day')
+  // A protected code (Mutterschutz, Beschäftigungsverbot) in a template row is never written into the plan.
+  const protectedIds = protectedCodeIds(db)
+  const rows = db.select().from(weekTemplateEntries).where(eq(weekTemplateEntries.weekTemplateId, id))
+    .orderBy(asc(weekTemplateEntries.start), asc(weekTemplateEntries.id)).all()
+    .filter(row => row.weekday === 0 && (row.absenceCodeId === null || !protectedIds.has(row.absenceCodeId)))
+  const employeesOfFacility = loadEmployees(db, facilityId)
+  const order = new Map(employeesOfFacility.map((employee, index) => [employee.id, index]))
+  const staff = new Map(employeesOfFacility
+    .filter(employee => template.groupId === null || employee.groupId === template.groupId)
+    .map(employee => [employee.id, employee]))
+  const people = [...Map.groupBy(rows, row => row.employeeId)]
+    .sort(([a], [b]) => (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity) || a - b)
+  const nameOf = new Map(people.length === 0 ? [] : db.select({ id: employees.id, name: employees.name }).from(employees)
+    .where(inArray(employees.id, people.map(([employeeId]) => employeeId))).all().map(row => [row.id, row.name]))
+  const closures = loadClosures(db, facilityId)
+  const codes = new Map(loadCodes(db).map(code => [code.id, code]))
+  const keepTimesOf = savedTimesKeeper(db, facilityId)
+  const names = groupNames(db, facilityId)
+  const timestamp = now.toISOString()
+  const result: DayTemplateApplyResult = { filled: 0, skipped: [], infosKept: false }
+
+  db.transaction((tx) => {
+    for (const [employeeId, group] of people) {
+      const skip = (reason: DayTemplateSkipReason) => result.skipped.push({ employeeId, name: nameOf.get(employeeId) ?? '', reason })
+      const employee = staff.get(employeeId)
+      if (!employee) {
+        skip('gone')
+        continue
+      }
+      if (longAbsenceOn(employee.info.longAbsences, date)) {
+        skip('absent')
+        continue
+      }
+      if (!isWorkday(employee.info, date)) {
+        skip('day_off')
+        continue
+      }
+      if (closureFor(employee, closures, date)) {
+        skip('closure')
+        continue
+      }
+      // Every entry of the person that day, also a help-out in another facility.
+      const current = loadEntries(tx, { employeeId, from: date, to: date })
+      if (current.some(entry => entry.helpFacilityId !== null)) {
+        skip('elsewhere')
+        continue
+      }
+      if (current.some(entry => entry.kind === 'code' && !isTargetGapCode(entry.codeKey))) {
+        skip('absent')
+        continue
+      }
+      if (mode === 'fill' && current.length > 0) {
+        skip('occupied')
+        continue
+      }
+      const locked = new Set(tx.select({ id: entries.id }).from(entries).where(and(
+        eq(entries.employeeId, employeeId), eq(entries.date, date), or(isNotNull(entries.closureId), isNotNull(entries.calendarEventId)),
+      )).all().map(row => row.id))
+      const duties = mode === 'replace' ? dutiesToClear(current, employee.groupId, template.groupId, entry => locked.has(entry.id)) : []
+      const written = group.map(({ id: _id, weekTemplateId: _template, weekday: _day, ...values }) => ({ ...values, ...keepTimesOf(values) }))
+      const day: DomainEntry[] = [
+        ...current.filter(entry => !duties.includes(entry)),
+        ...written.map((row): DomainEntry => {
+          const code = row.absenceCodeId === null ? undefined : codes.get(row.absenceCodeId)
+          return {
+            employeeId, date, kind: row.kind, codeKey: (code?.key ?? null) as CodeKey | null,
+            creditMode: row.kind === 'code' ? (code?.creditMode ?? 'none') : 'timed',
+            start: row.start, end: row.end, breakStart: row.breakStart, breakEnd: row.breakEnd, countsAsStaff: row.countsAsStaff,
+          }
+        }),
+      ]
+      if (templateCellConflict(day)) {
+        skip('conflict')
+        continue
+      }
+      const cell = { employeeId, date }
+      const before = describeCellAt(tx, cell, names)
+      if (duties.length > 0) tx.delete(entries).where(inArray(entries.id, duties.map(entry => entry.id))).run()
+      tx.insert(entries).values(written.map(values => ({
+        ...values, date, closureId: null, updatedAt: timestamp, updatedBy: actor.id,
+      }))).run()
+      logChange(tx, {
+        facilityId, ...cell, field: 'entry', before, after: describeCellAt(tx, cell, names), actorId: actor.id, now: timestamp,
+      })
+      dropStaleSickLeave(tx, cell)
+      result.filled += 1
+    }
+    // Info 1 / Info 2 are the facility's day notes: only a template of the whole facility has them.
+    for (const info of template.groupId === null ? infosOf(tx, id).filter(row => row.weekday === 0) : []) {
+      result.infosKept = fillDayNote(tx, actor, facilityId, date, info, now).kept
     }
   })
   return result
