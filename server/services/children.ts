@@ -596,10 +596,20 @@ export function unleaveChild(
   })
 }
 
-/** Deletes the record at once; contacts and documents go with it (ON DELETE CASCADE). */
+/**
+ * Deletes the record at once; contacts and documents go with it (ON DELETE CASCADE). A move to or from another facility
+ * whose other record is gone already goes too, so no name, birth date or title of the „Verschiebe-Protokoll“ outlives
+ * both records; while the other record exists it keeps the protocol (this side's id becomes null by its foreign key).
+ */
 export function deleteChild(db: Db, facilityId: number, id: number): void {
   loadChild(db, facilityId, id)
-  db.delete(children).where(eq(children.id, id)).run()
+  db.transaction((tx) => {
+    tx.delete(childMoves).where(or(
+      and(eq(childMoves.fromChildId, id), isNull(childMoves.toChildId)),
+      and(eq(childMoves.toChildId, id), isNull(childMoves.fromChildId)),
+    )).run()
+    tx.delete(children).where(eq(children.id, id)).run()
+  })
 }
 
 /**

@@ -106,6 +106,7 @@ const hint = 'text-xs text-amber-800'
         <p v-else-if="loadError" class="text-sm text-red-700" role="alert">{{ loadError }}</p>
 
         <template v-else-if="preview">
+          <p v-if="preview.presentToday" class="rounded bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">{{ m.presentToday }}</p>
           <div class="flex flex-wrap gap-2">
             <UButton size="xs" color="neutral" variant="outline" :label="m.all" @click="tickAll(true)" />
             <UButton size="xs" color="neutral" variant="outline" :label="m.noneTicked" @click="tickAll(false)" />
@@ -117,6 +118,10 @@ const hint = 'text-xs text-amber-800'
             <UCheckbox
               v-for="ban in preview.contactBans" :key="ban.name" :model-value="true" disabled class="min-h-11 items-center"
               :label="`${m.contactBan(ban.name)} – ${m.alwaysIncluded}`" :ui="{ label: 'font-semibold text-red-800' }"
+            />
+            <UCheckbox
+              v-if="preview.ifsgOpen" :model-value="true" disabled class="min-h-11 items-center"
+              :label="`${m.ifsgOpen(preview.ifsgOpen)} – ${m.alwaysIncluded}`" :ui="{ label: 'font-semibold text-red-800' }"
             />
           </section>
 
@@ -180,7 +185,7 @@ const hint = 'text-xs text-amber-800'
 
         <div class="flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" class="min-h-11" :label="de.common.cancel" @click="open = false" />
-          <UButton class="min-h-11" :label="de.childLifecycle.moveAction" :disabled="busy || !preview" @click="move" />
+          <UButton class="min-h-11" :label="de.childLifecycle.moveAction" :disabled="busy || !preview || preview.presentToday" @click="move" />
         </div>
       </div>
     </template>

@@ -108,10 +108,13 @@ export function ruleSnapshot(rule: IfsgDateRule | null) {
     : { ruleAnchor: rule.anchor, ruleDays: rule.days, ruleLabel: rule.label, ruleCondition: rule.condition }
 }
 
-/** The Leitung still has to notify the health office: a notifiable disease, neither notified nor reported by the physician, not closed. */
+/**
+ * The Leitung still has to notify the health office: a notifiable disease, neither notified nor reported by the physician,
+ * not closed, and not a case copied from the facility the child came from (that facility's duty, see childMoves.ts).
+ */
 function notifyDue(rules: IfsgDisease[], row: CaseRow): boolean {
   const disease = ifsgDisease(rules, row.disease)
-  return (disease?.notify ?? true) && row.healthOfficeNotifiedOn === null && !row.physicianReported && !row.ended
+  return (disease?.notify ?? true) && row.healthOfficeNotifiedOn === null && !row.physicianReported && !row.ended && row.movedFrom === null
 }
 
 /** The child's open cases entered on the date or before, the oldest first. */
@@ -408,7 +411,9 @@ function acknowledgedUpTo(db: Db, facilityId: number): Map<string, IsoDate> {
 function openClusters(db: Db, facilityId: number) {
   const cases = db.select({ disease: childIfsgCases.disease, childId: childIfsgCases.childId, reportedOn: childIfsgCases.reportedOn })
     .from(childIfsgCases).innerJoin(children, eq(children.id, childIfsgCases.childId))
-    .where(and(eq(childIfsgCases.facilityId, facilityId), eq(children.facilityId, facilityId), eq(childIfsgCases.kind, 'sick'))).all()
+    // A case copied on a move fell ill in the other facility: no cluster here.
+    .where(and(eq(childIfsgCases.facilityId, facilityId), eq(children.facilityId, facilityId), eq(childIfsgCases.kind, 'sick'),
+      isNull(childIfsgCases.movedFrom))).all()
   return ifsgClusters(cases, acknowledgedUpTo(db, facilityId))
 }
 

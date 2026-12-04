@@ -85,7 +85,7 @@ function loadVisibleChild(db: Db, viewer: ChildViewer, childId: number, now: Dat
 }
 
 /** Whether the viewer sees the forms of the info visit (kind `info`): childForms.manage with the own account, never the tablet. */
-const seesInfoForms = (viewer: ChildViewer) => canManageChildForms(viewer) && !viewer.onTablet
+export const seesInfoForms = (viewer: ChildViewer) => canManageChildForms(viewer) && !viewer.onTablet
 
 /**
  * A child form of the viewer's facility (404 form_not_found otherwise, also for a form of the info visit the viewer
@@ -376,10 +376,13 @@ export function setChildFormEditors(
  * of the old one (`formIds`: Bögen and accident reports alike), each with its history („Verlauf“) and its attachments
  * (with their own copy of the file). The templates stay with the old facility (the copies keep their own content, so
  * they have no template) and so do its people: no editor grants, no „zuletzt geöffnet“, no author or uploader link of
- * an accident report (the names stay). A form filled for a parent meeting keeps that link when the meeting is copied
- * too (`meetings`: old id → new id). The old record's forms stay as they are.
+ * an accident report (the names stay; a copied report names the facility it was filed in, `movedFrom`). A form filled
+ * for a parent meeting keeps that link when the meeting is copied too (`meetings`: old id → new id). The old record's
+ * forms stay as they are.
  */
-export function copyChildForms(db: Db, formIds: number[], toChildId: number, facilityId: number, meetings: Map<number, number>): void {
+export function copyChildForms(
+  db: Db, formIds: number[], toChildId: number, facilityId: number, meetings: Map<number, number>, fromFacilityName: string,
+): void {
   if (formIds.length === 0) return
   const rows = db.select().from(forms).where(inArray(forms.id, formIds)).orderBy(asc(forms.id)).all()
   for (const { id, ...form } of rows) {
@@ -387,6 +390,8 @@ export function copyChildForms(db: Db, formIds: number[], toChildId: number, fac
       ...form, facilityId, childId: toChildId, templateId: null,
       parentMeetingId: form.parentMeetingId === null ? null : meetings.get(form.parentMeetingId) ?? null,
       createdByUserId: null, createdByEmployeeId: null, sourceFormId: null, sourceTalkDate: null, infoVisitId: null, applicantVisitId: null,
+      // An accident report stays the old facility's (overview, reminders): the copy names where it was filed.
+      movedFrom: form.kind === 'accident' ? form.movedFrom ?? fromFacilityName : form.movedFrom,
     }).returning({ id: forms.id }).get().id
     for (const { id: _, ...revision } of db.select().from(formRevisions).where(eq(formRevisions.formId, id)).orderBy(asc(formRevisions.id)).all()) {
       db.insert(formRevisions).values({ ...revision, formId: copy }).run()

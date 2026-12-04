@@ -243,7 +243,7 @@ function toListItem(access: Access): AccidentListItemDto {
     templateId: form.templateId, title: form.title, date: form.formDate ?? '', start: form.formStart,
     doctor: form.accidentDoctor === true, unfit: form.accidentUnfit === true, reportedOn: form.accidentReportedOn,
     printLayout: form.printLayout, updatedAt: form.updatedAt, updatedBy: form.updatedBy, right: access.right,
-    canDelete: access.canDelete, canReport: access.canReport,
+    canDelete: access.canDelete, canReport: access.canReport, movedFrom: form.movedFrom,
   }
 }
 
@@ -648,7 +648,8 @@ function visibleReports(db: Db, facilityId: number, viewer: ChildViewer | null, 
     .from(forms)
     .leftJoin(children, eq(children.id, forms.childId))
     .leftJoin(employees, eq(employees.id, forms.employeeId))
-    .where(and(eq(forms.facilityId, facilityId), eq(forms.kind, 'accident'), where))
+    // A report copied on a move counts where the accident happened, not here.
+    .where(and(eq(forms.facilityId, facilityId), eq(forms.kind, 'accident'), isNull(forms.movedFrom), where))
     .orderBy(desc(forms.formDate), desc(forms.formStart), desc(forms.id)).all()
     .filter(({ form, child }) => (form.childId === null
       ? form.employeeId !== null

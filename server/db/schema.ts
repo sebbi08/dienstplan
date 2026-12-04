@@ -1349,6 +1349,12 @@ export const childIfsgCases = sqliteTable('child_ifsg_cases', {
   healthOfficeNotifiedOn: text('health_office_notified_on'),
   physicianReported: integer('physician_reported', { mode: 'boolean' }).notNull().default(false),
   ended: integer('ended', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * An open case copied on a move to another facility (server/services/childMoves.ts): the name of the facility the
+   * child came from (null = a case of this facility). It blocks „Kommt“ as any open case; notifying the health office is
+   * that facility's duty, so it brings no reminder here.
+   */
+  movedFrom: text('moved_from'),
 }, table => [index('child_ifsg_cases_child').on(table.childId), index('child_ifsg_cases_facility').on(table.facilityId)])
 
 /**
@@ -1997,6 +2003,12 @@ export const forms = sqliteTable('forms', {
    */
   infoVisitId: integer('info_visit_id').references((): AnySQLiteColumn => infoVisits.id, { onDelete: 'cascade' }),
   applicantVisitId: integer('applicant_visit_id').references((): AnySQLiteColumn => applicantVisits.id, { onDelete: 'cascade' }),
+  /**
+   * A child's accident report copied on a move to another facility: the name of the facility it was filed in (null =
+   * filed here). Shown with „aus ‹Einrichtung› übernommen“ in the record; not part of this facility's accident overview
+   * and reminders (it is counted where it happened).
+   */
+  movedFrom: text('moved_from'),
 }, table => [
   index('forms_facility').on(table.facilityId),
   index('forms_source').on(table.sourceFormId),

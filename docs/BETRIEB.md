@@ -513,10 +513,17 @@ Beobachtungsbogen bleibt also offen.
   - als Block: **Einwilligungen** (Hinweis, wenn es Fragen dort nicht gibt – die Antworten werden dann ausgeblendet
     aufbewahrt), **Notizen**, **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt,
     Masern …) und **Bezugspersonen und Abholberechtigte**;
-  - **immer dabei** (nicht abwählbar): die Stammdaten und jedes **Kontaktverbot** (Kinderschutz);
-  - **wird geleert**: Gruppe, Betreuungsform, Bezugserzieher und ein geplanter Gruppenwechsel;
+  - **immer dabei** (nicht abwählbar): die Stammdaten, jedes **Kontaktverbot** (Kinderschutz) und jede **offene Meldung
+    nach § 34 IfSG** (Wiederzulassung steht aus): Die neue Einrichtung sperrt „Kommt“ bis zur Wiederzulassung wie bei
+    eigenen Meldungen. Die Meldung ans Gesundheitsamt bleibt Sache der alten Einrichtung – in der neuen erscheint dafür
+    keine Erinnerung;
+  - **wird geleert**: Gruppe, Betreuungsform, Bezugserzieher und ein geplanter Gruppenwechsel ab dem Verschiebetag (ein
+    schon fälliger Wechsel wird vorher noch in der alten Akte vollzogen);
   - **bleibt nur in der alten Akte**: Anwesenheit, Gruppenverlauf, Erledigt-Vermerke der Entwicklungsdokumentation,
-    Meldungen nach § 34 IfSG und ein übernommenes Infogespräch.
+    abgeschlossene Meldungen nach § 34 IfSG und ein übernommenes Infogespräch.
+- Ist das Kind heute eingestempelt und noch nicht ausgestempelt, geht das Verschieben erst nach **„Geht“**.
+- Übernommene **Unfallberichte** tragen in der neuen Akte „aus ‹Einrichtung› übernommen“ und zählen nicht in der
+  Unfall-Übersicht und den Erinnerungen der neuen Einrichtung – sie bleiben ein Unfall der alten Einrichtung.
 - **„Verschieben“** legt in der neuen Einrichtung eine **neue Akte** an: Stammdaten, Kontaktverbote und **Kopien** des
   Angehakten (Dateien als eigene Kopie, nichts wird geteilt). Ohne Gruppe, Betreuungsform und Bezugserzieher; sie zählt
   ab dem Verschiebetag. Notizen, Elterngespräche und Unfallberichte verlieren die Verknüpfung zu Mitarbeitenden der alten
@@ -532,7 +539,9 @@ Beobachtungsbogen bleibt also offen.
   …“, in der neuen „Gekommen aus …“ – mit **Übernommen**, **Nicht übernommen**, **Geleert** und **Zum Nacharbeiten**
   (z. B. „Gruppe wählen“, „Bezugserzieher zuordnen“, „Dokumentart prüfen“). **„Drucken“** öffnet es auf A4 hochformat
   mit „Vertraulich – nicht aushängen“ und Seitenzahlen (auch als PDF). Sehen darf es, wer die jeweilige Akte im Büro
-  sieht, nie das Tablet.
+  sieht, nie das Tablet. Titel vertraulicher Dokumente und Bögen aus Infogesprächen stehen nur für die, die sie auch in
+  der Akte sehen; die anderen lesen „Dokument (vertraulich)“ bzw. „Bogen (Infogespräch)“. Eine offene IfSG-Meldung steht
+  dort ohne die Krankheit. Ist auch die zweite der beiden Akten gelöscht, wird das Protokoll mit ihr gelöscht.
 - Wird das Verschieben abgelehnt (z. B. Schulstart schon erreicht, siehe Abschnitt 9), wird nichts angelegt und nichts
   geändert.
 - **Vor diesem Update verschobene Kinder** haben nur ihre eine Akte in der neuen Einrichtung und kein Protokoll.

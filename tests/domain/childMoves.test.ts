@@ -14,6 +14,10 @@ describe('the lines of the „Verschiebe-Protokoll“', () => {
     expect(moveItemText({ kind: 'attendance', hint: 'staysOld' })).toBe('Anwesenheit – bleibt in der alten Akte')
     expect(moveItemText({ kind: 'plannedGroupChange', label: 'Bären', date: '2026-11-01' })).toBe('Geplanter Gruppenwechsel: Bären am 01.11.2026')
     expect(moveItemText({ kind: 'checkDocumentType', label: 'Bericht' })).toBe('Dokumentart prüfen: Bericht')
+    // A label the reader may not see arrives without it: only what it was.
+    expect(moveItemText({ kind: 'document', date: '2026-02-01', restricted: 'confidential' })).toBe('Dokument (vertraulich) (01.02.2026)')
+    expect(moveItemText({ kind: 'form', date: null, hint: 'deselected', restricted: 'infoForm' })).toBe('Bogen (Infogespräch) – nicht angehakt')
+    expect(moveItemText({ kind: 'ifsgOpen', count: 1 })).toBe('Offene Meldung nach § 34 IfSG (1 Eintrag)')
   })
 })
 

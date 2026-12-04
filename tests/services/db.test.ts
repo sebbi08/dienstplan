@@ -3151,6 +3151,17 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare('SELECT from_child_id, to_child_id FROM child_moves').get()).toEqual({ from_child_id: 2, to_child_id: null })
   })
 
+  it('0157 marks every existing IfSG case and form as this facility\'s own (moved_from null) and keeps the rest of the rows', () => {
+    const { db, sqlite } = databaseAt('0156')
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 1, 'Meier', 'Lena', '2022-03-15', 'x')`)
+    sqlite.exec(`INSERT INTO child_ifsg_cases (child_id, facility_id, disease, kind, reported_on, onset_date, created_at) VALUES (1, 1, 'masern', 'sick', '2026-10-10', '2026-10-09', 'x')`)
+    sqlite.exec(`INSERT INTO forms (facility_id, kind, title, content, child_id, created_at, updated_at) VALUES (1, 'accident', 'Unfall', '{}', 1, 'x', 'x')`)
+    const before = ['child_ifsg_cases', 'forms'].map(table => sqlite.prepare(`SELECT * FROM ${table}`).all())
+    migrateThrough(db, '0157')
+    const after = ['child_ifsg_cases', 'forms'].map(table => sqlite.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[])
+    expect(after.map(rows => rows.map(({ moved_from, ...rest }) => [moved_from, rest]))).toEqual(before.map(rows => (rows as object[]).map(row => [null, row])))
+  })
+
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {
     const { db, sqlite } = databaseAt('0130')
     sqlite.exec(`INSERT INTO employees (id, name, short_name) VALUES (1, 'Anna', 'An')`)

@@ -2,7 +2,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import {
-  childAttendanceDays, childConsentAnswers, childContacts, childDevelopmentDocs, childDocuments, childGroupChanges, childMoves,
+  childAttendanceDays, childAttendanceStays, childConsentAnswers, childContacts, childDevelopmentDocs, childDocuments, childGroupChanges, childIfsgCases, childMoves,
   childNotes, childParentMeetings, children, documentTypes, formAttachments, formRevisions, forms, formTemplates,
 } from '../../server/db/schema'
 import { childMovePreview, childMovesOf, moveChildToFacility } from '../../server/services/childMoves'
@@ -11,6 +11,9 @@ import { deleteChild, getChild, listArchive, unleaveChild } from '../../server/s
 import { createConsentQuestion, listConsentQuestions } from '../../server/services/childConsents'
 import { setChildRetentionYears } from '../../server/services/appSettings'
 import { occupancyTable } from '../../server/services/occupancy'
+import { blockingIfsgCase, listIfsgCases } from '../../server/services/ifsg'
+import { listAccidentOverview, listChildAccidents } from '../../server/services/accidents'
+import type { ChildViewer } from '../../server/lib/childViewer'
 import { CHILD_MOVE_BLOCKS, type ChildMoveSelection } from '../../shared/domain/childMoves'
 import { schoolLeavers, setAutoLeave } from '../../server/services/schoolChildren'
 import {
@@ -99,14 +102,14 @@ describe('the preview of the dialog', () => {
     planGroupChange(db, asChildViewer(addUser(db, 'leitung', 'admin')), 1, child.id, { groupId: bears, date: '2026-11-01', keep: KEEP_ALL }, TODAY, NOW)
     db.insert(formTemplates).values({ facilityId: krippe, kind: 'child', name: 'Entwicklungsbogen', content: '{}', createdAt: 'x', updatedAt: 'x' }).run()
 
-    const preview = childMovePreview(db, child.id, krippe)
+    const preview = childMovePreview(db, child.id, krippe, NOW)
 
     expect(preview.targetName).toBe('Krippe')
     expect(preview.documents).toEqual([
-      { id: child.measles, title: 'Impfpass', typeName: 'Masernnachweis', date: '2026-02-01', otherType: false },
-      { id: child.visit, title: 'Bericht Hausbesuch', typeName: 'Hausbesuch', date: '2026-02-01', otherType: true },
+      { id: child.measles, title: 'Impfpass', typeName: 'Masernnachweis', date: '2026-02-01', otherType: false, confidential: false },
+      { id: child.visit, title: 'Bericht Hausbesuch', typeName: 'Hausbesuch', date: '2026-02-01', otherType: true, confidential: false },
     ])
-    expect(preview.forms).toEqual([{ id: child.form, title: 'Entwicklungsbogen', date: '2026-03-01', noTemplate: false }])
+    expect(preview.forms).toEqual([{ id: child.form, title: 'Entwicklungsbogen', date: '2026-03-01', noTemplate: false, info: false }])
     expect(preview.meetings).toEqual([{ id: child.meeting, date: '2026-03-01', kind: 'development' }])
     expect(preview.blocks).toEqual([
       // The swimming question is not asked in the Krippe: its answer is kept under a hidden copy there.
@@ -123,14 +126,15 @@ describe('the preview of the dialog', () => {
       { kind: 'plannedGroupChange', date: '2026-11-01', label: 'Bären' },
     ])
     expect(preview.stays).toEqual(['attendance', 'groupHistory', 'developmentDocs'])
+    expect(preview).toMatchObject({ ifsgOpen: 0, presentToday: false })
   })
 
   it('hints „keine passende Vorlage“ for a form without a like-named template there and refuses the own facility', () => {
     const child = fullChild()
-    expect(childMovePreview(db, child.id, krippe).forms[0]!.noTemplate).toBe(true)
-    expect(errorCode(() => childMovePreview(db, child.id, 1))).toBe('same_facility')
-    expect(errorCode(() => childMovePreview(db, 9999, krippe))).toBe('child_not_found')
-    expect(errorCode(() => childMovePreview(db, child.id, 9999))).toBe('facility_not_found')
+    expect(childMovePreview(db, child.id, krippe, NOW).forms[0]!.noTemplate).toBe(true)
+    expect(errorCode(() => childMovePreview(db, child.id, 1, NOW))).toBe('same_facility')
+    expect(errorCode(() => childMovePreview(db, 9999, krippe, NOW))).toBe('child_not_found')
+    expect(errorCode(() => childMovePreview(db, child.id, 9999, NOW))).toBe('facility_not_found')
   })
 })
 
@@ -227,7 +231,7 @@ describe('moving a child with everything ticked', () => {
     ])
     expect(incoming!.protocol.cleared).toEqual([{ kind: 'group', label: 'Mäuse' }, { kind: 'keyEducator', label: 'Erzieherin Eva' }])
     expect(incoming!.protocol.todo).toEqual([
-      { kind: 'chooseGroup' }, { kind: 'chooseCareType' }, { kind: 'chooseKeyEducator' },
+      { kind: 'chooseGroup' }, { kind: 'chooseKeyEducator' },
       { kind: 'checkDocumentType', label: 'Bericht Hausbesuch' }, { kind: 'checkConsents' },
     ])
     // The old facility's Leitung sees it in the archived record, as „gewechselt nach“.
@@ -266,7 +270,7 @@ describe('moving a child with some parts not ticked', () => {
       { kind: 'contacts', count: 1, hint: 'deselected' },
       { kind: 'attendance', hint: 'staysOld' }, { kind: 'groupHistory', hint: 'staysOld' }, { kind: 'developmentDocs', hint: 'staysOld' },
     ])
-    expect(move!.protocol.todo).toEqual([{ kind: 'chooseGroup' }, { kind: 'chooseCareType' }, { kind: 'chooseKeyEducator' }])
+    expect(move!.protocol.todo).toEqual([{ kind: 'chooseGroup' }, { kind: 'chooseKeyEducator' }])
   })
 
   it('takes nothing but master data and contact bans with an empty selection, and ignores ids of other children', () => {
@@ -353,7 +357,7 @@ describe('refusals', () => {
     const newId = moveChildToFacility(db, id, krippe, NOW)
     const third = addFacility(db, 'Hort')
     expect(errorCode(() => moveChildToFacility(db, id, third, NOW))).toBe('child_already_moved')
-    expect(errorCode(() => childMovePreview(db, id, third))).toBe('child_already_moved')
+    expect(errorCode(() => childMovePreview(db, id, third, NOW))).toBe('child_already_moved')
     const again = moveChildToFacility(db, newId, third, NOW)
     expect(rowOf(again).facilityId).toBe(third)
     expect(childMovesOf(db, traegerOf(krippe), newId, TODAY).map(move => move.direction)).toEqual(['in', 'out'])
@@ -378,5 +382,114 @@ describe('refusals', () => {
     // A record that was never moved has none.
     expect(childMovesOf(db, traegerOf(1), addChild(db, 1), TODAY)).toEqual([])
     expect(db.select().from(childMoves).where(inArray(childMoves.toChildId, [newId])).all()).toHaveLength(1)
+  })
+})
+
+describe('fix round 1', () => {
+  const addCase = (childId: number, extra: Partial<typeof childIfsgCases.$inferInsert> = {}) =>
+    db.insert(childIfsgCases).values({
+      childId, facilityId: 1, disease: 'masern', kind: 'sick', reportedOn: '2026-10-10', onsetDate: '2026-10-09', createdAt: 'x',
+      createdByName: 'Leitung', ...extra,
+    }).returning({ id: childIfsgCases.id }).get().id
+
+  it('always takes an open § 34 IfSG case along: the new facility blocks „Kommt“, without a second health-office reminder', () => {
+    const id = addChild(db, 1)
+    addCase(id)
+    addCase(id, { disease: 'windpocken', reportedOn: '2026-09-01', readmittedOn: '2026-09-10' })
+    expect(childMovePreview(db, id, krippe, NOW)).toMatchObject({ ifsgOpen: 1, stays: ['groupHistory', 'ifsg'] })
+
+    const newId = moveChildToFacility(db, id, krippe, NOW, { selection: { documentIds: [], formIds: [], meetingIds: [], blocks: [] } })
+
+    const copies = db.select().from(childIfsgCases).where(eq(childIfsgCases.childId, newId)).all()
+    expect(copies).toMatchObject([{ disease: 'masern', facilityId: krippe, readmittedOn: null, movedFrom: 'Kindergarten' }])
+    expect(blockingIfsgCase(db, krippe, newId, '2026-10-14')?.id).toBe(copies[0]!.id)
+    // The duty to notify stays with the old facility: no reminder in the Krippe, still one in the Kindergarten.
+    expect(listIfsgCases(db, traegerOf(krippe), 2026).map(row => row.notifyDue)).toEqual([false])
+    expect(listIfsgCases(db, traegerOf(1), 2026).find(row => row.disease === 'masern')!.notifyDue).toBe(true)
+    // The protocol counts the case, never the disease.
+    const [move] = childMovesOf(db, traegerOf(krippe), newId, TODAY)
+    expect(move!.protocol.taken).toContainEqual({ kind: 'ifsgOpen', count: 1 })
+    expect(move!.protocol.todo).toContainEqual({ kind: 'checkIfsg' })
+    expect(JSON.stringify(move!.protocol)).not.toMatch(/masern|windpocken/i)
+  })
+
+  it('leaves out the labels of confidential documents and info-visit Bögen for readers who may not see them', () => {
+    const id = addChild(db, 1)
+    const secret = db.insert(childDocuments).values({
+      childId: id, documentTypeId: documentTypeId(db, 1, 'Sonstiges'), title: 'Gefährdungseinschätzung', confidential: true,
+      mimeType: 'application/pdf', size: 4, data: Buffer.from('%PDF'), uploadedAt: 'x',
+    }).returning({ id: childDocuments.id }).get().id
+    db.insert(forms).values({ facilityId: 1, kind: 'info', title: 'Infogespräch Notizen', content: '{}', childId: id, createdAt: 'x', updatedAt: 'x' }).run()
+    const newId = moveChildToFacility(db, id, krippe, NOW, { selection: { documentIds: [secret], formIds: [], meetingIds: [], blocks: [] } })
+
+    const reader = { ...traegerOf(krippe), permissions: new Set(['children.view', 'children.ownAccount']) } as unknown as ChildViewer
+    const [limited] = childMovesOf(db, reader, newId, TODAY)
+    expect(limited!.protocol.taken).toContainEqual({ kind: 'document', date: null, restricted: 'confidential' })
+    expect(limited!.protocol.notTaken).toContainEqual({ kind: 'form', date: null, hint: 'deselected', restricted: 'infoForm' })
+    expect(JSON.stringify(limited)).not.toMatch(/Gefährdung|Infogespräch Notizen/)
+    // The Träger sees both titles.
+    expect(JSON.stringify(childMovesOf(db, traegerOf(krippe), newId, TODAY))).toMatch(/Gefährdungseinschätzung.*Infogespräch Notizen/)
+  })
+
+  it('deletes the protocol with the second record, keeps it while one record exists', () => {
+    const id = addChild(db, 1)
+    const newId = moveChildToFacility(db, id, krippe, NOW)
+    deleteChild(db, 1, id)
+    expect(db.select().from(childMoves).all()).toMatchObject([{ fromChildId: null, toChildId: newId }])
+    deleteChild(db, krippe, newId)
+    expect(db.select().from(childMoves).all()).toEqual([])
+  })
+
+  it('refuses a child stamped „Kommt“ today without „Geht“ (409 child_present_today) and moves it after „Geht“', () => {
+    const id = addChild(db, 1)
+    const day = db.insert(childAttendanceDays).values({ childId: id, date: TODAY }).returning({ id: childAttendanceDays.id }).get().id
+    const stay = db.insert(childAttendanceStays).values({ dayId: day, arrived: 480 }).returning({ id: childAttendanceStays.id }).get().id
+    expect(childMovePreview(db, id, krippe, NOW).presentToday).toBe(true)
+    expect(errorCode(() => moveChildToFacility(db, id, krippe, NOW))).toBe('child_present_today')
+    expect(rowOf(id)).toMatchObject({ leftOn: null, facilityId: 1 })
+    db.update(childAttendanceStays).set({ left: 600 }).where(eq(childAttendanceStays.id, stay)).run()
+    expect(rowOf(moveChildToFacility(db, id, krippe, NOW)).facilityId).toBe(krippe)
+  })
+
+  it('applies a group change due before the move to the old record and clears only the later ones', () => {
+    const bears = addGroup(db, 1, 'Bären')
+    const owls = addGroup(db, 1, 'Eulen')
+    const id = addChild(db, 1, { groupId: mice })
+    db.insert(childGroupChanges).values({ childId: id, groupId: bears, fromDate: YESTERDAY, createdAt: 'x' }).run()
+    db.insert(childGroupChanges).values({ childId: id, groupId: owls, fromDate: '2026-11-01', createdAt: 'x' }).run()
+    const newId = moveChildToFacility(db, id, krippe, NOW)
+    expect(rowOf(id).groupId).toBe(bears)
+    const [move] = childMovesOf(db, traegerOf(krippe), newId, TODAY)
+    expect(move!.protocol.cleared).toEqual([{ kind: 'group', label: 'Bären' }, { kind: 'plannedGroupChange', date: '2026-11-01', label: 'Eulen' }])
+    expect(db.select().from(childGroupChanges).where(eq(childGroupChanges.childId, id)).all().map(row => row.fromDate)).toEqual([null, YESTERDAY])
+  })
+
+  it('keeps copied accident reports out of the new facility\'s overview and names where they were filed', () => {
+    const child = fullChild()
+    const newId = moveChildToFacility(db, child.id, krippe, NOW)
+    const copy = db.select().from(forms).where(eq(forms.childId, newId)).all().find(form => form.kind === 'accident')!
+    expect(copy.movedFrom).toBe('Kindergarten')
+    const krippeTraeger = addUser(db, 'traeger-krippe', 'provider', null, krippe)
+    expect(listAccidentOverview(db, krippeTraeger, krippe, traegerOf(krippe), 2026, NOW)).toEqual([])
+    expect(listChildAccidents(db, traegerOf(krippe), newId, NOW).forms.map(report => report.movedFrom)).toEqual(['Kindergarten'])
+    // The old facility still counts it.
+    expect(listAccidentOverview(db, addUser(db, 'traeger-kiga', 'provider'), 1, traegerOf(1), 2026, NOW)).toHaveLength(1)
+  })
+
+  it('rolls back a „Sonstiges“ type created by a refused move', () => {
+    db.delete(documentTypes).where(eq(documentTypes.id, documentTypeId(db, krippe, 'Sonstiges'))).run()
+    const own = db.insert(documentTypes).values({ facilityId: 1, name: 'Hausbesuch' }).returning({ id: documentTypes.id }).get().id
+    const id = addChild(db, 1, { birthDate: '2020-03-01', entryDate: '2024-09-01' })
+    addDocument(id, own, 'Bericht')
+    setAutoLeave(db, krippe, true, TODAY, schoolLeavers(db, krippe, TODAY))
+    expect(errorCode(() => moveChildToFacility(db, id, krippe, NOW))).toBe('school_start_reached')
+    expect(db.select().from(documentTypes).where(eq(documentTypes.facilityId, krippe)).all().map(type => type.name)).not.toContain('Sonstiges')
+  })
+
+  it('moves an archived child with its leaving day: the new record is archived as well, the old one keeps its day', () => {
+    const id = addChild(db, 1, { leftOn: '2026-07-31' })
+    const newId = moveChildToFacility(db, id, krippe, NOW)
+    expect(rowOf(id).leftOn).toBe('2026-07-31')
+    expect(rowOf(newId)).toMatchObject({ leftOn: '2026-07-31', facilitySince: TODAY })
   })
 })

@@ -120,6 +120,7 @@ const badge = 'rounded px-1.5 py-0.5 text-xs'
           <div class="min-w-0 flex-1 basis-56 space-y-1">
             <span class="font-medium break-words">{{ titleLine(report) }} · {{ report.title }}</span>
             <div class="flex flex-wrap gap-1">
+              <span v-if="report.movedFrom" :class="[badge, 'bg-gray-100 text-gray-700']">{{ de.childMove.movedFromBadge(report.movedFrom) }}</span>
               <span v-if="report.doctor" :class="[badge, 'bg-amber-100 text-amber-900']">{{ a.doctorBadge }}</span>
               <span v-if="report.unfit" :class="[badge, 'bg-amber-100 text-amber-900']">{{ a.unfitBadge }}</span>
               <span v-if="report.reportedOn" :class="[badge, 'bg-green-100 text-green-800']">{{ a.reported(formatDate(report.reportedOn)) }}</span>

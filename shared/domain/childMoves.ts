@@ -24,13 +24,14 @@ export interface ChildMoveSelection {
  */
 export type ChildMoveItemKind =
   // taken / not taken
-  | 'master' | 'contactBan' | 'document' | 'form' | 'meeting' | ChildMoveBlock
+  | 'master' | 'contactBan' | 'ifsgOpen' | 'document' | 'form' | 'meeting' | ChildMoveBlock
   // stays with the old record in any case (listed under „Nicht übernommen“)
   | 'attendance' | 'groupHistory' | 'developmentDocs' | 'ifsg' | 'infoVisit'
   // cleared
   | 'group' | 'careType' | 'keyEducator' | 'plannedGroupChange' | 'futureSchool'
   // to do in the new facility
   | 'chooseGroup' | 'chooseCareType' | 'chooseKeyEducator' | 'checkDocumentType' | 'checkConsents' | 'chooseFutureSchool'
+  | 'checkIfsg'
 
 /**
  * `otherType`: filed under „Sonstiges“ (no like-named document type there); `noTemplate`: the new facility has no
@@ -39,12 +40,18 @@ export type ChildMoveItemKind =
  */
 export type ChildMoveHint = 'otherType' | 'noTemplate' | 'hiddenQuestions' | 'staysOld' | 'deselected'
 
+/**
+ * `restricted`: the label is only for readers who may see the item in the record – a confidential document's title
+ * (children.edit) or a Bogen of an info visit (childForms.manage); everyone else gets the line without the label.
+ * An open § 34 IfSG case (`ifsgOpen`) is stored with its count only, never with the disease.
+ */
 export interface ChildMoveItem {
   kind: ChildMoveItemKind
   label?: string
   date?: IsoDate | null
   count?: number
   hint?: ChildMoveHint
+  restricted?: 'confidential' | 'infoForm'
 }
 
 /** The stored protocol of a move (child_moves.protocol), the same for both records. */
@@ -74,11 +81,15 @@ export interface ChildMovesResponse { moves: ChildMoveDto[]; viewerName: string 
 /** The preview of the dialog after choosing the target facility: what can be ticked and what happens anyway. */
 export interface ChildMovePreviewDto {
   targetName: string
-  documents: { id: number; title: string; typeName: string; date: IsoDate | null; otherType: boolean }[]
-  forms: { id: number; title: string; date: IsoDate | null; noTemplate: boolean }[]
+  documents: { id: number; title: string; typeName: string; date: IsoDate | null; otherType: boolean; confidential: boolean }[]
+  forms: { id: number; title: string; date: IsoDate | null; noTemplate: boolean; info: boolean }[]
   meetings: { id: number; date: IsoDate; kind: MeetingKind }[]
   blocks: { key: ChildMoveBlock; count: number; hint: ChildMoveHint | null }[]
   contactBans: { name: string }[]
+  /** Open § 34 IfSG cases (readmission pending): always copied, so the new facility blocks „Kommt“ too. */
+  ifsgOpen: number
+  /** Stamped „Kommt“ today without „Geht“: the move is refused (409 child_present_today) until „Geht“ is stamped. */
+  presentToday: boolean
   cleared: ChildMoveItem[]
   stays: ChildMoveItemKind[]
 }

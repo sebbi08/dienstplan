@@ -4519,6 +4519,8 @@ export interface AccidentListItemDto {
   canDelete: boolean
   /** Leitung/Träger (accidents.manage) set „an Unfallkasse gemeldet am“; for everybody else the field is read-only. */
   canReport: boolean
+  /** A child's report copied on a move: the facility it was filed in (null = filed here); not in this facility's overview. */
+  movedFrom: string | null
 }
 
 /** The accident reports of one person, newest first; whether the viewer may fill in a new one and from which templates. */
