@@ -67,7 +67,8 @@ describe('„Urlaub im Team diesen Monat“', () => {
 })
 
 describe('the Termin label in the year grid', () => {
-  it('starts with the title, so a cut label still says what it is', () => {
+  it('starts with the title, so a cut label still says what it is; only a start reads „ab …“', () => {
+    expect(calendarEventText(event(1, '2026-12-10', 'Team', 540))).toBe('10. Team ab 9:00')
     expect(calendarEventText(event(1, '2026-12-10', 'Elternabend', 1140, 1260))).toBe('10. Elternabend 19:00–21:00')
     expect(calendarEventText(event(1, '2026-01-07', 'Elternabend'))).toBe('7. Elternabend')
     expect(calendarEventText(event(1, '2026-03-10', 'Fortbildungstage', 540, 960, '2026-03-12'))).toBe('10.–12.3. Fortbildungstage')

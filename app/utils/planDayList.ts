@@ -1,19 +1,17 @@
-import { cellKey, shownCellEntries } from '#shared/domain/cells'
+import { noteKey } from '#shared/domain/cells'
 import { addDays, parseIsoDate } from '#shared/domain/dates'
 import type { EntryDto, MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { pendingChangeText, releasedChangeText } from './changes'
 import { planBlocks } from './groups'
-import { busyCellKeys, isMarker } from './helpOuts'
-import { longAbsenceCells } from './longAbsence'
 import { dayHoursText } from './openingHours'
-import { parentalLeaveCells } from './parentalLeave'
+import { type PlanCellContent, planCellReader } from './planCells'
 import { dayInfoLines } from './planCompact'
 
 /**
  * The team plan on phones as a list of one day („Tagesliste“): who works that day, by group (the viewer's own group
- * first), each person with the cell's contents exactly as the table (PlanGrid) shows them to the same viewer – the server
- * masks what the viewer may not see („abwesend“), the list uses the same helpers for Elternzeit, long absences, help-outs
- * elsewhere and „belegt“.
+ * first), each person with the cell's contents exactly as the table (PlanGrid) shows them to the same viewer – both read
+ * the cell through planCellReader (planCells.ts); the server masks what the viewer may not see („abwesend“).
  */
 
 /** What a person's line shows: an entry chip (as in the table), a plain text, or a help-out elsewhere. */
@@ -30,6 +28,11 @@ export interface DayListPerson {
   items: DayListItem[]
   /** Nothing in the cell: the line is greyed („frei“). */
   off: boolean
+  /** The table's orange frame: changed since an earlier release / (editors) changed in the draft. */
+  changed: boolean
+  pending: boolean
+  /** What changed („Freigabe … : vorher → jetzt“) – the table's tooltip, written out on phones. */
+  changeText: string | undefined
 }
 
 export interface DayListGroup {
@@ -38,7 +41,10 @@ export interface DayListGroup {
   label: string | null
   /** The viewer's home group (shown first). */
   own: boolean
-  /** The group's „anwesend“ count of the day (as the table's column); null for Springer, helpers and without groups. */
+  /**
+   * The group's „anwesend“ count of the day as the table's column shows it: null for Springer, helpers and without
+   * groups, and on a free day (weekend, holiday, Schließtag) nobody works – the table leaves that cell empty too.
+   */
   present: number | null
   people: DayListPerson[]
 }
@@ -52,12 +58,25 @@ export interface DayList {
   hours: string | null
   /** Info 1, the appointments, the automatic events, Info 2 (as the Info columns hold them). */
   info: string[]
+  /** Info 1 or Info 2 changed (the table frames the Info cell): the box gets the frame, the text says what changed. */
+  infoChange: { changed: boolean; pending: boolean; text: string | undefined }
   groups: DayListGroup[]
 }
 
+/** The items of a person's line, in a table cell's order: „belegt“, the help-out, Elternzeit, long absence, the entries. */
+export function dayListItems(cell: PlanCellContent): DayListItem[] {
+  return [
+    ...(cell.busy ? [{ kind: 'text' as const, text: de.plan.helperBusy }] : []),
+    ...(cell.marker ? [{ kind: 'marker' as const, ...cell.marker }] : []),
+    ...(cell.parentalLeave ? [{ kind: 'text' as const, text: cell.parentalLeave }] : []),
+    ...(cell.longAbsence ? [{ kind: 'text' as const, text: cell.longAbsence }] : []),
+    ...cell.entries.map(({ entry, groupName }) => ({ kind: 'entry' as const, entry, groupName })),
+  ]
+}
+
 /** The earliest start of a person's timed items (for the order within a group); null without one. */
-function firstStart(cellEntries: EntryDto[]): number | null {
-  const starts = cellEntries.filter(entry => entry.kind !== 'break' && entry.start !== null).map(entry => entry.start!)
+function firstStart(cell: PlanCellContent): number | null {
+  const starts = cell.marker ? [] : cell.cellEntries.filter(entry => entry.kind !== 'break' && entry.start !== null).map(entry => entry.start!)
   return starts.length ? Math.min(...starts) : null
 }
 
@@ -65,54 +84,44 @@ export function planDayList(
   plan: MonthPlanDto, date: string, options: { groupId?: number | null; ownEmployeeId: number | null },
 ): DayList {
   const day = plan.days.find(candidate => candidate.date === date)
-  if (!day) return { date, weekday: null, dayLabel: null, hours: null, info: [], groups: [] }
+  if (!day) return { date, weekday: null, dayLabel: null, hours: null, info: [], infoChange: { changed: false, pending: false, text: undefined }, groups: [] }
   const own = options.ownEmployeeId
   const ownGroup = plan.employees.find(employee => employee.id === own)?.groupId ?? null
-  const groupNames = new Map(plan.groups.map(group => [group.id, group.name]))
-  const homeGroups = new Map(plan.employees.map(employee => [employee.id, employee.groupId ?? null]))
-  const parental = parentalLeaveCells(plan)
-  const longAbsence = longAbsenceCells(plan)
-  const busy = busyCellKeys(plan)
-  const byEmployee = new Map<number, EntryDto[]>()
-  for (const entry of plan.entries) {
-    if (entry.date === date) byEmployee.set(entry.employeeId, [...(byEmployee.get(entry.employeeId) ?? []), entry])
-  }
+  const read = planCellReader(plan)
+  const freeDay = day.isWeekend || Boolean(day.holidayKey) || Boolean(day.closureLabel)
 
   const groups = planBlocks(plan, options.groupId ?? null).map((block): DayListGroup => {
     const people = block.employees.map((employee, index) => {
-      const key = cellKey(employee.id, date)
-      const cellEntries = byEmployee.get(employee.id) ?? []
-      const markers = cellEntries.filter(entry => isMarker(entry, plan.facilityId))
-      const items: DayListItem[] = []
-      // The same order as a table cell: „belegt“, the help-out, Elternzeit, long absence, then the entries.
-      if (busy.has(key)) items.push({ kind: 'text', text: de.plan.helperBusy })
-      if (markers.length) {
-        items.push({
-          kind: 'marker', facility: plan.facilityNames[markers[0]!.helpFacilityId!] ?? '?',
-          lines: markers.map(entry => (entry.kind === 'break' ? de.plan.breakEntry(entry.label.slice(1, -1)) : entry.label)),
-        })
+      const cell = read(employee.id, date)
+      const items = dayListItems(cell)
+      return {
+        person: {
+          employeeId: employee.id, name: employee.name, own: employee.id === own, items, off: items.length === 0,
+          changed: cell.changed, pending: cell.pending, changeText: cell.changeText,
+        },
+        start: firstStart(cell),
+        index,
       }
-      if (parental.has(key)) items.push({ kind: 'text', text: parental.get(key)! })
-      if (longAbsence.has(key)) items.push({ kind: 'text', text: longAbsence.get(key)! })
-      if (!markers.length) {
-        for (const entry of shownCellEntries(cellEntries)) {
-          const tagged = entry.groupId !== null && entry.groupId !== homeGroups.get(entry.employeeId)
-          items.push({ kind: 'entry', entry, groupName: tagged ? groupNames.get(entry.groupId!) ?? null : null })
-        }
-      }
-      const start = markers.length ? null : firstStart(cellEntries)
-      return { person: { employeeId: employee.id, name: employee.name, own: employee.id === own, items, off: items.length === 0 }, start, index }
     })
     // Timed duties by their start, then the rest of the cells with something, then the free ones (each in the plan's order).
     const rank = (row: (typeof people)[number]) => (row.start !== null ? 0 : row.person.off ? 2 : 1)
     people.sort((a, b) => rank(a) - rank(b) || (a.start ?? 0) - (b.start ?? 0) || a.index - b.index)
+    const count = block.groupId === null ? null : plan.attendance[block.groupId]?.[date] ?? 0
     return {
       key: block.key, label: block.label, own: block.groupId !== null && block.groupId === ownGroup,
-      present: block.groupId === null ? null : plan.attendance[block.groupId]?.[date] ?? 0,
+      present: count === 0 && freeDay ? null : count,
       people: people.map(row => row.person),
     }
   })
   groups.sort((a, b) => Number(b.own) - Number(a.own))
+
+  const noteKeys = [noteKey('info1', date), noteKey('info2', date)]
+  const infoChange = {
+    changed: noteKeys.some(key => Boolean(plan.changes[key])),
+    pending: noteKeys.some(key => Boolean(plan.admin?.pendingChanges[key])),
+    text: noteKeys.flatMap(key => [pendingChangeText(plan.admin?.pendingChanges[key]), releasedChangeText(plan.changes[key])])
+      .filter(Boolean).join('\n') || undefined,
+  }
 
   return {
     date,
@@ -120,6 +129,7 @@ export function planDayList(
     dayLabel: day.holidayKey ? de.holidays[day.holidayKey] : day.closureLabel,
     hours: dayHoursText(day.opening),
     info: dayInfoLines(day),
+    infoChange,
     groups,
   }
 }
@@ -135,6 +145,14 @@ export function dayStep(date: string, delta: 1 | -1): { year: number; month: num
 export function swipeStep(dx: number, dy: number): 1 | -1 | 0 {
   if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return 0
   return dx < 0 ? 1 : -1
+}
+
+/**
+ * A touch starting this close to the screen's left or right edge is the browser's back/forward gesture (iOS Safari), not a
+ * day change: it is ignored.
+ */
+export function startsAtScreenEdge(x: number, screenWidth: number, edge = 24): boolean {
+  return x < edge || x > screenWidth - edge
 }
 
 export type PlanView = 'list' | 'table'

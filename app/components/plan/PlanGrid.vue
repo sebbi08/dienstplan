@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cellFillColor, cellKey, noteKey, shownCellEntries } from '#shared/domain/cells'
+import { cellFillColor, cellKey, noteKey } from '#shared/domain/cells'
 import { formatDuration, formatSignedDuration, formatTime } from '#shared/domain/time'
 import { dayWarnings, type DayWarning } from '#shared/domain/warningList'
 import { applyWarningRules } from '#shared/domain/warningRules'
@@ -12,10 +12,8 @@ import { balanceClass, cellFillClasses } from '~/utils/colors'
 import { pendingChangeText, releasedChangeText } from '~/utils/changes'
 import { formatDate, formatDateTime, formatDayLong, formatDayShort } from '~/utils/format'
 import { planBlocks } from '~/utils/groups'
-import { busyCellKeys, isMarker } from '~/utils/helpOuts'
 import { dayHoursText } from '~/utils/openingHours'
-import { longAbsenceCells } from '~/utils/longAbsence'
-import { parentalLeaveCells } from '~/utils/parentalLeave'
+import { changeMarkClass, planCellReader } from '~/utils/planCells'
 import { dayInfoLines } from '~/utils/planCompact'
 import { PRINT_WIDTHS, type PrintPart } from '~/utils/planPrint'
 import { gridStep, quickEntryHandlers, rovingStop } from '~/utils/quickEntry'
@@ -140,12 +138,6 @@ const printStyle = computed(() => {
   return { '--print-zoom': String(zoom), '--print-width': zoom < 1 && part.value ? `${part.value.width}px` : '100%' }
 })
 const groupNames = computed(() => new Map(props.plan.groups.map(group => [group.id, group.name])))
-const homeGroups = computed(() => new Map(props.plan.employees.map(employee => [employee.id, employee.groupId ?? null])))
-/** The group a duty counts for when it is not the person's home group ("→ Mäuse"); null otherwise. */
-function groupTag(entry: EntryDto): string | null {
-  if (entry.groupId === null || entry.groupId === homeGroups.value.get(entry.employeeId)) return null
-  return groupNames.value.get(entry.groupId) ?? null
-}
 /**
  * „Immer ausblenden…“: the facility's rules hide matching warnings from the cells and the day's icon; the day's popover
  * names them under „n Warnungen durch Regeln ausgeblendet“ (and PlanHiddenWarnings below the plan all of the month's). A
@@ -202,12 +194,12 @@ function removableHelpOut(employeeId: number): number | null {
   if (!props.editable || withEntries.value.has(employeeId)) return null
   return helpOutIds.value.get(employeeId) ?? null
 }
-/** The working days of a full Elternzeit: „Elternzeit“ or „abwesend“ (no stored entry, see MonthPlanDto.parentalLeave). */
-const parentalLeave = computed(() => parentalLeaveCells(props.plan))
-/** The working days of a long absence without an entry: the reason or „abwesend“ (no stored entry, see MonthPlanDto.longAbsence). */
-const longAbsence = computed(() => longAbsenceCells(props.plan))
-/** Helper days that belong to another plan: "belegt", not selectable. */
-const busy = computed(() => busyCellKeys(props.plan))
+/**
+ * What each cell shows (planCells.ts, shared with the phone's day list): „belegt“ (a helper's day in another plan, not
+ * selectable), a help-out elsewhere as one read-only chip „Aushilfe in …“, Elternzeit / long absence without an entry,
+ * the entries with the group a duty counts for („→ Mäuse“), the change marks.
+ */
+const cellReader = computed(() => planCellReader(props.plan))
 
 function onCellClick(cell: { busy: boolean; employeeId: number }, date: string, event: MouseEvent) {
   // The click after a long press opened the quick time entry; it does not select again.
@@ -215,24 +207,6 @@ function onCellClick(cell: { busy: boolean; employeeId: number }, date: string, 
   if (!cell.busy) emit('cellClick', cell.employeeId, date, event)
 }
 
-/** A help-out elsewhere is one read-only chip: "Aushilfe in …" with the times of its entries. */
-function markerOf(cellEntries: EntryDto[]): { facility: string; lines: string[] } | null {
-  const markers = cellEntries.filter(entry => isMarker(entry, props.plan.facilityId))
-  if (markers.length === 0) return null
-  return {
-    facility: props.plan.facilityNames[markers[0]!.helpFacilityId!] ?? '?',
-    lines: markers.map(entry => (entry.kind === 'break' ? de.plan.breakEntry(entry.label.slice(1, -1)) : entry.label)),
-  }
-}
-
-const entriesByCell = computed(() => {
-  const map = new Map<string, EntryDto[]>()
-  for (const entry of props.plan.entries) {
-    const key = cellKey(entry.employeeId, entry.date)
-    map.set(key, [...(map.get(key) ?? []), entry])
-  }
-  return map
-})
 
 const weekByLastDay = computed(() => {
   const map = new Map<string, WeekSummaryDto>()
@@ -258,10 +232,7 @@ function joinLines(lines: (string | undefined)[]): string | undefined {
 }
 
 /** Orange frames mark changes on screen only; the printout shows the plan without them. */
-function markClass(item: { pending: boolean; changed: boolean }): string {
-  if (item.pending) return 'outline-2 -outline-offset-2 outline-dashed outline-orange-500 print:outline-none'
-  return item.changed ? 'outline-2 -outline-offset-2 outline-orange-400 print:outline-none' : ''
-}
+const markClass = changeMarkClass
 
 /** Admin-only, under each name: balance today and the balance at the end of the shown month with all its planned shifts. */
 const headerBalances = computed(() => new Map((props.plan.admin?.balances ?? []).map(balance => [balance.employeeId, [
@@ -328,36 +299,33 @@ const rows = computed(() => props.plan.days.map((day) => {
     const key = cellKey(employee.id, day.date)
     const cellWarnings = warnings.value.byCell.get(key) ?? []
     const gap = cellWarnings.find(warning => warning.type === 'target_gap')
-    const pending = props.plan.admin?.pendingChanges[key]
-    const cellEntries = entriesByCell.value.get(key) ?? []
-    const marker = markerOf(cellEntries)
+    const content = cellReader.value(employee.id, day.date)
+    const { cellEntries, marker } = content
     const sickLeave = sickLeaveText(key)
     return {
       kind: 'employee' as const,
       key,
       employeeId: employee.id,
-      busy: busy.value.has(key),
-      quick: quickEntryAllowed({ busy: busy.value.has(key), marker }),
+      busy: content.busy,
+      quick: quickEntryAllowed({ busy: content.busy, marker }),
       marker,
-      // A Fortbildung on a Schließtag shows only its time, the Schließtag only as the cell color (shownCellEntries).
-      entries: marker ? [] : shownCellEntries(cellEntries),
-      changed: Boolean(props.plan.changes[key]),
-      pending: Boolean(pending),
+      entries: content.entries,
+      changed: content.changed,
+      pending: content.pending,
       missing: cellWarnings.some(warning => warning.type === 'missing_entry'),
       fill: marker ? null : cellFillColor(cellEntries),
       gapMinutes: gap?.type === 'target_gap' ? gap.missingMinutes : null,
       actual: props.plan.admin?.actuals[key] ?? null,
       sickLeave,
-      parentalLeave: parentalLeave.value.get(key) ?? null,
-      longAbsence: longAbsence.value.get(key) ?? null,
+      parentalLeave: content.parentalLeave,
+      longAbsence: content.longAbsence,
       title: joinLines([
         sickLeave,
-        longAbsence.value.has(key) && !props.print ? (cellEntries.length ? de.longAbsence.planLeaveHint : de.longAbsence.planCellHint) : undefined,
-        parentalLeave.value.get(key) === de.parentalLeave.planLabel && !props.print ? de.parentalLeave.planHint : undefined,
-        busy.value.has(key) && !props.print ? de.plan.helperBusyHint : undefined,
+        content.longAbsence !== null && !props.print ? (cellEntries.length ? de.longAbsence.planLeaveHint : de.longAbsence.planCellHint) : undefined,
+        content.parentalLeave === de.parentalLeave.planLabel && !props.print ? de.parentalLeave.planHint : undefined,
+        content.busy && !props.print ? de.plan.helperBusyHint : undefined,
         marker && props.editable ? de.plan.markerHint : undefined,
-        pendingChangeText(pending),
-        releasedChangeText(props.plan.changes[key]),
+        content.changeText,
         ...cellWarnings.map(warning => warningText(warning, employeeNames.value)),
       ]),
     }
@@ -680,8 +648,8 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                   >{{ cell.longAbsence }}</span>
                   <!-- A double click on a chip that opens its edit dialog stays with the dialog (data-quick-skip). -->
                   <PlanEntryChip
-                    v-for="entry in cell.entries" :key="entry.id" :entry="entry" :removable="editable"
-                    :editable="isEntryEditable(cell.key, entry)" :cell-title="cell.title" :group-name="groupTag(entry)"
+                    v-for="{ entry, groupName } in cell.entries" :key="entry.id" :entry="entry" :removable="editable"
+                    :editable="isEntryEditable(cell.key, entry)" :cell-title="cell.title" :group-name="groupName"
                     :data-quick-skip="isEntryEditable(cell.key, entry) || undefined"
                     @remove="emit('removeEntry', $event)" @click="onEntryClick(cell.key, entry, $event)"
                   />

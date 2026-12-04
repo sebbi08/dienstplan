@@ -3,7 +3,8 @@ import { parseIsoDate, todayIso } from '#shared/domain/dates'
 import type { MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDayShort } from '~/utils/format'
-import { dayStep, planDayList, swipeStep } from '~/utils/planDayList'
+import { changeMarkClass } from '~/utils/planCells'
+import { dayStep, planDayList, startsAtScreenEdge, swipeStep } from '~/utils/planDayList'
 
 /**
  * The team plan on phones as a list of one day (planDayList): „‹ Fr 04.12. ›“ (and „Heute“) on top, a swipe to the left
@@ -34,7 +35,13 @@ function step(delta: 1 | -1) {
 let touch: { x: number; y: number } | null = null
 function onTouchStart(event: TouchEvent) {
   const point = event.touches[0]
-  touch = event.touches.length === 1 && point ? { x: point.clientX, y: point.clientY } : null
+  // Two fingers, or a start at the screen's edge (the browser's back gesture on an iPhone): no day change.
+  touch = event.touches.length === 1 && point && !startsAtScreenEdge(point.clientX, window.innerWidth)
+    ? { x: point.clientX, y: point.clientY }
+    : null
+}
+function onTouchCancel() {
+  touch = null
 }
 function onTouchEnd(event: TouchEvent) {
   const point = event.changedTouches[0]
@@ -46,7 +53,9 @@ function onTouchEnd(event: TouchEvent) {
 </script>
 
 <template>
-  <section class="space-y-3" :aria-label="de.planDayList.list" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
+  <section class="space-y-3" :aria-label="de.planDayList.list" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd"
+    @touchcancel.passive="onTouchCancel"
+  >
     <div class="flex items-center gap-1 rounded-lg bg-white p-1 ring-1 ring-gray-200">
       <UButton
         icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="lg" :aria-label="de.planDayList.prevDay"
@@ -67,7 +76,10 @@ function onTouchEnd(event: TouchEvent) {
     </div>
     <p class="sr-only">{{ de.planDayList.swipeHint }}</p>
 
-    <div v-if="list.dayLabel || list.hours || list.info.length" class="space-y-1 rounded-lg bg-sky-50 px-3 py-2 text-sm ring-1 ring-sky-100">
+    <div
+      v-if="list.dayLabel || list.hours || list.info.length || list.infoChange.text"
+      class="space-y-1 rounded-lg bg-sky-50 px-3 py-2 text-sm ring-1 ring-sky-100" :class="changeMarkClass(list.infoChange)"
+    >
       <p v-if="list.dayLabel || list.hours" class="flex flex-wrap gap-x-3">
         <span v-if="list.dayLabel" class="font-medium text-blue-700">{{ list.dayLabel }}</span>
         <span v-if="list.hours" class="text-gray-600">{{ list.hours }}</span>
@@ -75,6 +87,7 @@ function onTouchEnd(event: TouchEvent) {
       <ul v-if="list.info.length" class="space-y-0.5">
         <li v-for="(line, index) in list.info" :key="index" class="break-words">{{ line }}</li>
       </ul>
+      <p v-if="list.infoChange.text" class="text-xs whitespace-pre-line break-words text-orange-700">{{ list.infoChange.text }}</p>
     </div>
 
     <section v-for="group in list.groups" :key="group.key" class="space-y-1">
@@ -84,7 +97,9 @@ function onTouchEnd(event: TouchEvent) {
       </h3>
       <ul class="divide-y divide-gray-100 rounded-lg bg-white text-sm ring-1 ring-gray-200">
         <li v-if="!group.people.length" class="px-3 py-2 text-gray-500">{{ de.planDayList.nobody }}</li>
-        <li v-for="person in group.people" :key="person.employeeId" class="flex items-start gap-2 px-3 py-2" :class="person.own ? 'bg-sky-50/60' : ''">
+        <li v-for="person in group.people" :key="person.employeeId" class="flex items-start gap-2 px-3 py-2"
+          :class="[person.own ? 'bg-sky-50/60' : '', changeMarkClass(person)]"
+        >
           <span class="w-2/5 min-w-0 shrink-0 break-words font-medium" :class="person.off ? 'text-gray-400' : 'text-gray-900'">
             {{ person.name }}
             <span v-if="person.own" class="text-xs font-normal text-sky-700">({{ de.planDayList.you }})</span>
@@ -105,6 +120,8 @@ function onTouchEnd(event: TouchEvent) {
                 <span v-for="(line, lineIndex) in item.lines" :key="lineIndex">{{ line }}</span>
               </span>
             </template>
+            <!-- The table's orange frame and its tooltip „Freigabe … : vorher → jetzt“, written out (no tooltips on phones). -->
+            <span v-if="person.changeText" class="text-xs whitespace-pre-line break-words text-orange-700">{{ person.changeText }}</span>
           </span>
         </li>
       </ul>

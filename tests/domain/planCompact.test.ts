@@ -72,8 +72,8 @@ describe('appointments and automatic events in Info 1 (decided 30.11.2026)', () 
 
   it('stand under Info 1 in „Mein Dienstplan“ too: phone card and table column', () => {
     const myPlan = source('pages/my/plan/[year]/[month].vue')
-    // Phone card: Info 1, the appointments, the automatic events, then Info 2.
-    expect(myPlan).toMatch(/\{\{ day\.info1 \}\}<\/div>\s*<PlanDayEvents[^>]*\/>\s*<PlanAutoEvents[^>]*\/>\s*<div v-if="day\.info2"/)
+    // Phone card (DayCard): Info 1, the appointments, the automatic events, then Info 2.
+    expect(source('components/myPlan/DayCard.vue')).toMatch(/\{\{ day\.info1 \}\}<\/div>\s*<PlanDayEvents[^>]*\/>\s*<PlanAutoEvents[^>]*\/>\s*<div v-if="day\.info2"/)
     // Table: the Info 1 cell holds them, the Info 2 cell only its text.
     expect(myPlan).toMatch(/\{\{ day\.info1 \}\}\s*<PlanDayEvents[^>]*\/>\s*<PlanAutoEvents[^>]*\/>\s*<\/td>/)
     expect(myPlan).toContain('<td class="min-w-40 px-3 py-1.5 text-xs break-words">{{ day.info2 }}</td>')

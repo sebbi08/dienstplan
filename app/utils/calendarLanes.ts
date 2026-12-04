@@ -53,7 +53,8 @@ export function eventListTimeText(event: CalendarEventDto): string {
  */
 export function calendarEventText(event: CalendarEventDto): string {
   if (eventDayCount(event) > 1) return `${eventRangeText(event)} ${event.title}`
-  const time = eventTimeText(event)
+  // Only a start: „ab 9:00“, so it does not read like a time span cut off.
+  const time = event.start !== null && event.end === null ? de.calendar.eventFrom(formatTime(event.start)) : eventTimeText(event)
   return `${Number(event.date.slice(8))}. ${event.title}${time ? ` ${time}` : ''}`
 }
 

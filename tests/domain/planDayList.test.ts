@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { EmployeeColumnDto, EntryDto, MonthPlanDto, PlanDayDto } from '../../shared/types/api'
-import { dayStep, planDayList, planViewMode, readPlanView, swipeStep, writePlanView } from '../../app/utils/planDayList'
+import { dayListItems, dayStep, planDayList, planViewMode, readPlanView, startsAtScreenEdge, swipeStep, writePlanView } from '../../app/utils/planDayList'
+import { planCellReader } from '../../app/utils/planCells'
 
 const DATE = '2026-12-04'
 function day(date: string, values: Partial<PlanDayDto> = {}): PlanDayDto {
@@ -73,7 +75,7 @@ describe('the team plan as a day list (phones)', () => {
       ],
       parentalLeave: { cells: [`2|${DATE}`], label: 'absent' },
       longAbsence: { people: [], hidden: [], cells: {}, dutyCells: [] },
-      admin: { helperBusy: { 9: [DATE] } } as unknown as MonthPlanDto['admin'],
+      admin: { helperBusy: { 9: [DATE] }, pendingChanges: {} } as unknown as MonthPlanDto['admin'],
     }), DATE, { ownEmployeeId: null })
     const people = new Map(list.groups.flatMap(group => group.people).map(person => [person.name, person]))
     expect(people.get('Anna')!.items).toEqual([expect.objectContaining({ kind: 'entry', entry: expect.objectContaining({ label: 'abwesend' }) })])
@@ -117,6 +119,65 @@ describe('the team plan as a day list (phones)', () => {
   })
 })
 
+describe('the day list and the table read the same cells', () => {
+  it('builds every line from the cell the table shows (planCellReader, used by PlanGrid too), in a table cell\'s order', () => {
+    const shared = plan({
+      employees: [column(1, 'Anna', null), column(9, 'Hilde', null, 'Regenbogen')],
+      entries: [entry(1, { start: 450, end: 945, label: '7:30–15:45' })],
+      parentalLeave: { cells: [`9|${DATE}`], label: 'parental_leave' },
+      longAbsence: { people: [], hidden: [], cells: { [`9|${DATE}`]: null }, dutyCells: [] },
+      admin: { helperBusy: { 9: [DATE] }, pendingChanges: {} } as unknown as MonthPlanDto['admin'],
+    })
+    const read = planCellReader(shared)
+    const list = planDayList(shared, DATE, { ownEmployeeId: null })
+    for (const person of list.groups.flatMap(group => group.people)) {
+      expect(person.items).toEqual(dayListItems(read(person.employeeId, DATE)))
+    }
+    expect(dayListItems(read(9, DATE)).map(item => (item.kind === 'text' ? item.text : item.kind))).toEqual(['belegt', 'Elternzeit', 'abwesend'])
+    const grid = readFileSync(new URL('../../app/components/plan/PlanGrid.vue', import.meta.url), 'utf8')
+    expect(grid).toContain('planCellReader(props.plan)')
+  })
+})
+
+describe('change marks in the day list (as the table\'s orange frame and its tooltip)', () => {
+  const changes = {
+    [`1|${DATE}`]: [{ field: 'cell', employeeId: 1, date: DATE, before: '7:00–13:15', after: '11:00–16:00', changedAt: '2026-12-03T08:00:00Z', changedBy: 'Leitung' }],
+    [`info1|${DATE}`]: [{ field: 'info1', employeeId: null, date: DATE, before: '', after: 'Fotograf', changedAt: '2026-12-03T08:00:00Z', changedBy: 'Leitung' }],
+  } as unknown as MonthPlanDto['changes']
+
+  it('marks a released change for every viewer and says what was there before', () => {
+    const list = planDayList(plan({ employees: [column(1, 'Anna', null), column(2, 'Berta', null)], entries: [entry(1, { label: '11:00–16:00' })], changes }), DATE, { ownEmployeeId: 2 })
+    const [anna, berta] = list.groups[0]!.people
+    expect(anna).toMatchObject({ changed: true, pending: false })
+    expect(anna!.changeText).toBe('Freigabe 03.12.2026, 09:00 (Leitung): 7:00–13:15 → 11:00–16:00')
+    expect(berta).toMatchObject({ changed: false, pending: false, changeText: undefined })
+    expect(list.infoChange.changed).toBe(true)
+    expect(list.infoChange.text).toContain('Fotograf')
+  })
+
+  it('marks a change not yet released for a plan editor (dashed frame, „Noch nicht freigegeben“)', () => {
+    const list = planDayList(plan({
+      employees: [column(1, 'Anna', null)],
+      admin: { pendingChanges: { [`1|${DATE}`]: { before: '7:00–13:15', after: '8:00–14:00' } } } as unknown as MonthPlanDto['admin'],
+    }), DATE, { ownEmployeeId: null })
+    expect(list.groups[0]!.people[0]).toMatchObject({ pending: true, changeText: 'Noch nicht freigegeben: 7:00–13:15 → 8:00–14:00' })
+    expect(list.infoChange).toEqual({ changed: false, pending: false, text: undefined })
+  })
+})
+
+describe('„anwesend“ in the day list', () => {
+  it('stays empty on a free day nobody works (weekend, holiday, Schließtag), like the table', () => {
+    const saturday = '2026-12-05'
+    const weekend = plan({
+      groups, employees: [column(1, 'Anna', 7)], days: [day(saturday, { isWeekend: true }), day(DATE, { closureLabel: 'Teamtag' })],
+      attendance: { 7: { [DATE]: 1 } },
+    })
+    expect(planDayList(weekend, saturday, { ownEmployeeId: 1 }).groups[0]!.present).toBeNull()
+    expect(planDayList(weekend, DATE, { ownEmployeeId: 1 }).groups[0]!.present).toBe(1)
+    expect(planDayList(plan({ groups, employees: [column(1, 'Anna', 7)] }), DATE, { ownEmployeeId: 1 }).groups[0]!.present).toBe(0)
+  })
+})
+
 describe('changing the day in the day list', () => {
   it('stays in the month, and crosses into the next or previous month at its ends', () => {
     expect(dayStep('2026-12-04', 1)).toEqual({ year: 2026, month: 12, date: '2026-12-05' })
@@ -129,6 +190,12 @@ describe('changing the day in the day list', () => {
     expect(swipeStep(90, -5)).toBe(-1)
     expect(swipeStep(30, 0)).toBe(0)
     expect(swipeStep(-80, 70)).toBe(0)
+  })
+
+  it('ignores a touch starting at the screen\'s edge (the iPhone\'s back gesture)', () => {
+    expect(startsAtScreenEdge(10, 390)).toBe(true)
+    expect(startsAtScreenEdge(380, 390)).toBe(true)
+    expect(startsAtScreenEdge(200, 390)).toBe(false)
   })
 })
 
