@@ -1,0 +1,130 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  FREQUENT_CODE_KEYS, foldAfterSelection, foldExpanded, readToolbarCollapsed, splitToolbarCodes, toggleFold, writeToolbarCollapsed,
+  type ToolbarFold,
+} from '../../app/utils/planToolbar'
+import type { CodeKey } from '../../shared/domain/types'
+import type { CodeDto } from '../../shared/types/api'
+
+const source = (path: string) => readFileSync(new URL(`../../app/${path}`, import.meta.url), 'utf8')
+
+/** The default codes in their sortOrder (as the plan sends them), with a label that differs from the key. */
+const KEYS: CodeKey[] = [
+  'vacation', 'overtime_off', 'special_leave', 'sick', 'child_sick', 'maternity', 'employment_ban', 'office', 'prep_time',
+  'doctor', 'training', 'school', 'other',
+]
+const code = (key: CodeKey, index: number, label = `Label ${key}`): CodeDto => ({
+  id: index + 1, key, label, color: 'gray', creditMode: 'daily_target', requiresTimes: false, sortOrder: index + 1,
+})
+const codes = KEYS.map((key, index) => code(key, index))
+
+function stubStorage(fail = false) {
+  const store = new Map<string, string>()
+  const guard = <T>(run: () => T) => {
+    if (fail) throw new Error('blocked')
+    return run()
+  }
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => guard(() => store.get(key) ?? null),
+    setItem: (key: string, value: string) => guard(() => void store.set(key, value)),
+    removeItem: (key: string) => guard(() => void store.delete(key)),
+  })
+  return store
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('the plan toolbar: frequent codes and „Weitere“', () => {
+  it('shows Urlaub, Krank, Kind krank, ÜF, Büro, VZ, Arzt and Fortbildung by key, in their existing order', () => {
+    expect(FREQUENT_CODE_KEYS).toEqual(['vacation', 'sick', 'child_sick', 'overtime_off', 'office', 'prep_time', 'doctor', 'training'])
+    const { visible, more } = splitToolbarCodes(codes)
+    expect(visible.map(item => item.key)).toEqual(['vacation', 'overtime_off', 'sick', 'child_sick', 'office', 'prep_time', 'doctor', 'training'])
+    expect(more.map(item => item.key)).toEqual(['special_leave', 'maternity', 'employment_ban', 'school', 'other'])
+  })
+
+  it('goes by the key, not the label (a renamed code stays where its key belongs)', () => {
+    const renamed = [code('school', 0, 'Urlaub'), code('vacation', 1, 'Erholungsurlaub')]
+    const { visible, more } = splitToolbarCodes(renamed)
+    expect(visible.map(item => item.label)).toEqual(['Erholungsurlaub'])
+    expect(more.map(item => item.label)).toEqual(['Urlaub'])
+  })
+
+  it('keeps the order it is given and loses no code', () => {
+    const reversed = [...codes].reverse()
+    const { visible, more } = splitToolbarCodes(reversed)
+    expect(visible.map(item => item.key)).toEqual(['training', 'doctor', 'prep_time', 'office', 'child_sick', 'sick', 'overtime_off', 'vacation'])
+    expect([...visible, ...more].map(item => item.id).sort((a, b) => a - b)).toEqual(codes.map(item => item.id))
+    expect(splitToolbarCodes([])).toEqual({ visible: [], more: [] })
+  })
+
+  it('without the sick days right the private codes are missing and the rest still splits', () => {
+    const withoutPrivate = codes.filter(item => !['sick', 'child_sick', 'maternity', 'employment_ban'].includes(item.key))
+    const { visible, more } = splitToolbarCodes(withoutPrivate)
+    expect(visible.map(item => item.key)).toEqual(['vacation', 'overtime_off', 'office', 'prep_time', 'doctor', 'training'])
+    expect(more.map(item => item.key)).toEqual(['special_leave', 'school', 'other'])
+  })
+})
+
+describe('the plan toolbar: „Leiste einklappen“', () => {
+  it('is remembered per device and starts expanded', () => {
+    const store = stubStorage()
+    expect(readToolbarCollapsed()).toBe(false)
+    writeToolbarCollapsed(true)
+    expect(readToolbarCollapsed()).toBe(true)
+    expect([...store.keys()]).toEqual(['dienstplan.planToolbarCollapsed'])
+    writeToolbarCollapsed(false)
+    expect(readToolbarCollapsed()).toBe(false)
+    expect(store.size).toBe(0)
+  })
+
+  it('works without storage: expanded, and nothing throws', () => {
+    stubStorage(true)
+    expect(readToolbarCollapsed()).toBe(false)
+    expect(() => writeToolbarCollapsed(true)).not.toThrow()
+    vi.stubGlobal('localStorage', undefined)
+    expect(readToolbarCollapsed()).toBe(false)
+    expect(() => writeToolbarCollapsed(false)).not.toThrow()
+  })
+
+  const open: ToolbarFold = { collapsed: false, held: false }
+  const shut: ToolbarFold = { collapsed: true, held: false }
+
+  it('opens by itself while cells are selected and closes again once the selection is gone', () => {
+    expect(foldExpanded(open, 0)).toBe(true)
+    expect(foldExpanded(open, 3)).toBe(true)
+    expect(foldExpanded(shut, 0)).toBe(false)
+    // Selecting a cell: shown for this selection, the remembered choice stays „eingeklappt“.
+    expect(foldExpanded(shut, 1)).toBe(true)
+    expect(foldAfterSelection(shut)).toEqual(shut)
+    expect(foldAfterSelection(open)).toEqual(open)
+    expect(foldExpanded(foldAfterSelection(shut), 0)).toBe(false)
+  })
+
+  it('the chevron folds and unfolds', () => {
+    expect(toggleFold(open, 0)).toEqual(shut)
+    expect(toggleFold(shut, 0)).toEqual(open)
+    // Folded by hand while cells are selected: shown folded while that selection lasts (the remembered choice is folded) …
+    expect(toggleFold(open, 2)).toEqual({ collapsed: true, held: true })
+    const held = toggleFold(shut, 2)
+    expect(held).toEqual({ collapsed: true, held: true })
+    expect(foldExpanded(held, 2)).toBe(false)
+    // … selecting other cells opens it again, clearing the selection leaves it folded.
+    expect(foldExpanded(foldAfterSelection(held), 1)).toBe(true)
+    expect(foldExpanded(foldAfterSelection(held), 0)).toBe(false)
+    // Unfolded by hand while held: expanded for good.
+    expect(toggleFold(held, 2)).toEqual(open)
+  })
+
+  it('the inline toolbar has „Weitere“, „Löschen“ and the chevron with names for screen readers', () => {
+    const toolbar = source('components/plan/PlanToolbar.vue')
+    expect(toolbar).toContain('splitToolbarCodes')
+    expect(toolbar).toMatch(/<UDropdownMenu[\s\S]*de\.plan\.toolbarExtra/)
+    expect(toolbar).toMatch(/<UDropdownMenu[\s\S]*de\.plan\.toolbarDelete/)
+    expect(toolbar).toMatch(/:aria-expanded="expanded"/)
+    expect(toolbar).toContain('de.plan.toolbarCollapse')
+    expect(toolbar).toContain('de.plan.toolbarExpand')
+  })
+})

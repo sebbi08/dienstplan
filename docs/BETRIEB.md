@@ -4818,13 +4818,29 @@ Beim Bearbeiten (Leitung, Träger, wer den Dienstplan bearbeiten darf, auch am T
 möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch wenig:
 
 - **Eine Kopfzeile** für Monat (mit Pfeilen), Stand („Freigegeben“ bzw. „Entwurf“, die Zahl der Änderungen), die
-  Knöpfe zum Eintragen (Dienste, Codes, „Sonderdienst…“, „Leeren“, „Nur Dienste löschen“, „Aushilfe hinzufügen“), die
+  Knöpfe zum Eintragen (Dienste, die häufigen Codes, **„Weitere ▾“**, **„Löschen ▾“**, „Aushilfe hinzufügen“), die
   Gruppe („alle Gruppen“ oder eine Gruppe), **„Info-Spalten ausblenden“**, **„Offen (n)“**, „Änderungen verwerfen…“,
   „Freigeben“ und „Drucken“.
-  Sie nimmt eine bis drei Zeilen ein, je nach Breite des Bildschirms (auf einem großen Bildschirm meist zwei, auf Tablet
-  und kleinem Laptop drei – die dritte hält nur die Knöpfe rechts); kein Knopf fällt weg. Der
+  Sie nimmt eine bis drei Zeilen ein, je nach Breite des Bildschirms (auf einem großen Bildschirm meist eine oder zwei,
+  auf Tablet und kleinem Laptop mehr); kein Knopf fällt weg. Der
   Hinweis zum Auswählen („Zelle anklicken · Umschalt+Klick …“) steht als Symbol mit Tooltip da (auf sehr breiten
   Bildschirmen als Text); sind Zellen ausgewählt, steht dort „n Zellen ausgewählt“.
+- **Häufige Codes als Knopf, der Rest unter „Weitere ▾“**: Als Knopf stehen Urlaub, Krank, Kind krank, ÜF, Büro, VZ,
+  Arzt und Fortbildung (in ihrer gewohnten Reihenfolge; maßgeblich ist der Code, nicht seine Bezeichnung – ein
+  umbenannter Code bleibt, wo er hingehört). Alle anderen Codes (Sonderurlaub, Mutterschutz, Beschäftigungsverbot,
+  Schule, sonstiges und eigene Codes) und „Sonderdienst…“ stehen im Menü **„Weitere ▾“**; sie tun dort genau dasselbe
+  wie vorher als Knopf (Codes mit „…“ fragen nach der Zeit, was zur Auswahl nicht passt, ist ausgegraut). Wer die
+  Krankheitstage nicht sehen darf, hat wie bisher den Knopf „Krank melden“.
+- **„Löschen ▾“** fasst **„Leeren“** und **„Nur Dienste löschen“** in einem Menü zusammen; beide fragen wie bisher
+  nach, „Nur Dienste löschen“ gilt ohne Auswahl wie bisher für den ganzen angezeigten Monat (siehe unten).
+- **„Leiste einklappen“**: Der kleine Pfeil-Knopf am Ende der Knöpfe klappt die Leiste ein. Dann bleiben nur Monat,
+  Stand, die Auswahl („n Zellen ausgewählt“ bzw. das Symbol), die Gruppe und „Aushilfe hinzufügen“ – der Plan bekommt
+  mehr Platz. Derselbe Knopf („Leiste ausklappen“) holt alles zurück. Das Gerät merkt sich die Wahl (wie
+  „Info-Spalten ausblenden“); am Anfang ist die Leiste ausgeklappt. **Wählt man bei eingeklappter Leiste eine Zelle
+  aus, klappt sie von selbst auf**, solange Zellen ausgewählt sind (ist die Auswahl weg, z. B. nach einem
+  Monats- oder Gruppenwechsel, ist sie wieder zu); die gemerkte Wahl bleibt „eingeklappt“. Mit dem Pfeil-Knopf lässt
+  sie sich auch während einer Auswahl einklappen; die nächste Auswahl (eine andere Zelle) klappt sie wieder auf.
+  Doppelklick, F2 und Enter zum Zeit-Eintippen und das Menü an der Zelle funktionieren auch bei eingeklappter Leiste.
 - **„Offen (n)“** (nicht am Tablet): die eigenen offenen Sachen wie im Kasten „Offen für dich“ auf „Mein Dienstplan“
   (Abschnitt 23, mit den Pflichtterminen zum Bestätigen), seitlich geöffnet. Der Knopf fehlt, solange nichts offen ist.
 - **Eine schmale Hinweiszeile** (nur wenn es etwas zu sagen gibt), z. B. „Was noch fehlt: 2 Punkte · Freigegeben am

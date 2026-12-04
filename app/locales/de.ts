@@ -567,6 +567,13 @@ export const de = {
     selectHint: 'Zelle anklicken · Umschalt+Klick: Bereich · Strg+Klick: mehrere Zellen · Doppelklick (am Handy lange drücken): Zeit eintippen',
     selectFirst: 'Bitte zuerst eine oder mehrere Zellen auswählen.',
     toolbarLabel: 'Eintragen in die ausgewählten Zellen',
+    // The toolbar's menus (the rarer codes and „Sonderdienst…“; both ways of deleting) and its chevron.
+    toolbarExtra: 'Weitere', toolbarExtraLabel: 'Weitere Codes und Sonderdienst',
+    toolbarDelete: 'Löschen', toolbarDeleteLabel: 'Löschen: Leeren oder nur Dienste löschen',
+    toolbarCollapse: 'Leiste einklappen', toolbarExpand: 'Leiste ausklappen',
+    toolbarCollapseHint: 'Eingeklappt bleiben Monat, Stand, Auswahl, Gruppe und „Aushilfe hinzufügen“; sind Zellen ausgewählt, klappt die Leiste von selbst auf.',
+    clearShort: 'Alles in den ausgewählten Zellen',
+    clearDutiesShort: 'Abwesenheiten bleiben · ohne Auswahl im ganzen Monat',
     discard: 'Änderungen verwerfen…', discarded: 'Änderungen verworfen',
     addBreak: 'Zusätzliche Pause…',
     breakEntry: (times: string) => `Pause ${times}`,

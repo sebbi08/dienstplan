@@ -515,8 +515,8 @@ function navigate(nextYear: number, nextMonth: number) {
         <PlanToolbar
           v-if="isAdmin" inline
           :templates="plan.templates" :codes="plan.codes"
-          :selected-count="selection.cells.value.length" :scope="scope" :several-facilities="plan.facilityName !== null"
-          :report-sick="plan.reportSickCodeId !== null"
+          :selected-count="selection.cells.value.length" :selection="selection.selected.value" :scope="scope"
+          :several-facilities="plan.facilityName !== null" :report-sick="plan.reportSickCodeId !== null"
           @template="onTemplate" @code="onCode" @special="openModal(null)" @clear="onClear" @clear-duties="onClearDuties"
           @add-helper="helperOpen = true" @report-sick="onReportSick"
         />
