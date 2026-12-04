@@ -36,6 +36,8 @@ const props = defineProps<{
   marked?: readonly string[]
   carriedOver?: readonly string[]
   originLabel?: string
+  /** Free texts get the „Abhakliste“ (team meetings only). */
+  taskList?: boolean
 }>()
 const emit = defineEmits<{ dirty: [value: boolean]; reset: [] }>()
 const toast = useToast()
@@ -110,6 +112,7 @@ async function reload() {
     <FormsFormFiller
       v-model:answers="answers" :content="props.form.content" :readonly="!props.editable" :changes="props.changes"
       :marked="props.marked" :carried-over="props.carriedOver" :origin-label="props.originLabel"
+      :task-list="props.taskList"
     />
     <p class="text-xs text-gray-500">{{ de.forms.lastChanged(props.form.updatedBy, formatDateTime(props.form.updatedAt)) }}</p>
     <div

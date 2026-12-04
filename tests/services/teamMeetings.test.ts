@@ -132,6 +132,16 @@ describe('team meetings', () => {
     expect(getTeamMeeting(db, leitung, id).answers[firstItem(id)]).toBe(stored)
   })
 
+  it('keeps a task list („Abhakliste“) with its ticks, only its own attributes', () => {
+    const id = create(anna)
+    save(anna, id, '<ul data-type="taskList" class="x"><li data-checked="true" data-type="taskItem" onclick="x()"><label><input type="checkbox" checked><span></span></label><div><p>Fenster</p></div></li><li data-checked="false" data-type="taskItem"><div><p>Brief</p></div></li></ul>', getTeamMeeting(db, anna, id).updatedAt)
+    const stored = '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Fenster</p></li><li data-type="taskItem" data-checked="false"><p>Brief</p></li></ul>'
+    expect(getTeamMeeting(db, anna, id).answers[firstItem(id)]).toBe(stored)
+    // Ticking the second box is a change that is stored.
+    save(anna, id, stored.replace('data-checked="false"', 'data-checked="true"'), getTeamMeeting(db, anna, id).updatedAt, LATEST)
+    expect(getTeamMeeting(db, leitung, id).answers[firstItem(id)]).not.toContain('data-checked="false"')
+  })
+
   it('a reopening needs a reason of 1–200 characters', () => {
     const id = create(leitung)
     releaseTeamMeeting(db, leitung, id, LATER)

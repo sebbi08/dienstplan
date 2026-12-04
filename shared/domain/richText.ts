@@ -18,6 +18,11 @@
  * paragraphs and empty list items are dropped, `start="1"` is left out. A line break (`<br>`, Umschalt+Enter) stays
  * anywhere else, also inside a list item (a new line without a new number); a paragraph or item of only breaks stays.
  * Sanitizing is idempotent, so equal content gives equal strings.
+ *
+ * Task lists („Abhakliste“, team meetings only) are kept only with `{ taskList: true }` (the team meeting save and its
+ * editor): `<ul data-type="taskList"><li data-type="taskItem" data-checked="true|false">…</li></ul>`, flat (one nested
+ * in a list is a bullet list); without the option they become bullet lists (text kept). Showing, counting and comparing
+ * stored answers keeps them (they only got in where allowed); plain text writes „☐ “ / „☒ “ before each item.
  */
 
 const MARK_STRONG = 1
@@ -56,8 +61,9 @@ const NAMED_ENTITIES: Record<string, string> = {
 type Run = { text: string; marks: number } | { br: true; marks: number }
 interface Para { kind: 'p'; runs: Run[] }
 /** `start`: the first number of a numbered list (2–999; 1 is left out). */
-interface List { kind: 'ul' | 'ol'; items: Item[]; start?: number }
-interface Item { blocks: Block[] }
+interface List { kind: 'ul' | 'ol'; items: Item[]; start?: number; task?: true }
+/** `checked`: the tick of an item of a task list („Abhakliste“), only there. */
+interface Item { blocks: Block[]; checked?: boolean }
 type Block = Para | List
 
 type Container = { type: 'root' | 'item'; blocks: Block[] } | { type: 'list'; list: List }
@@ -106,7 +112,7 @@ class Builder {
   blockContainer(): { blocks: Block[] } {
     const top = this.ctx.at(-1)!
     if (top.type !== 'list') return top
-    const item: Item = { blocks: [] }
+    const item: Item = top.list.task ? { blocks: [], checked: false } : { blocks: [] }
     top.list.items.push(item)
     this.ctx.push({ type: 'item', blocks: item.blocks })
     return item
@@ -145,9 +151,11 @@ class Builder {
     para.runs.push({ br: true, marks: this.marks })
   }
 
-  startList(kind: 'ul' | 'ol', start = 1): boolean {
+  /** `task`: a task list (kept only at the top level — task lists are flat; a nested one is a bullet list). */
+  startList(kind: 'ul' | 'ol', start = 1, task = false): boolean {
     this.closePara()
-    if (this.listDepth >= MAX_LIST_DEPTH) return false
+    const depth = this.listDepth
+    if (depth >= MAX_LIST_DEPTH) return false
     const top = this.ctx.at(-1)!
     let container: { blocks: Block[] }
     if (top.type === 'list') {
@@ -165,6 +173,7 @@ class Builder {
       container = top
     }
     const list: List = kind === 'ol' && start !== 1 ? { kind, items: [], start } : { kind, items: [] }
+    if (task && kind === 'ul' && depth === 0) list.task = true
     container.blocks.push(list)
     this.ctx.push({ type: 'list', list })
     return true
@@ -174,7 +183,7 @@ class Builder {
    * Starts a list item (a loose one gets a list of its own); answers the context length its end goes back to: its
    * list, or, for a loose item, the container before the list made for it.
    */
-  startItem(): number {
+  startItem(checked = false): number {
     this.closePara()
     // An open item ends where the next one starts.
     if (this.ctx.at(-1)!.type === 'item') this.ctx.pop()
@@ -189,7 +198,7 @@ class Builder {
       top.blocks.push(list)
       this.ctx.push({ type: 'list', list })
     }
-    const item: Item = { blocks: [] }
+    const item: Item = list.task ? { blocks: [], checked } : { blocks: [] }
     list.items.push(item)
     this.ctx.push({ type: 'item', blocks: item.blocks })
     return back
@@ -245,13 +254,27 @@ const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))
  * in browsers.
  */
 function listStart(attributes: string): number {
+  const value = attributeValue(attributes, 'start')?.trim() ?? ''
+  return /^\d{1,3}$/.test(value) && Number(value) >= 1 ? Number(value) : 1
+}
+
+/** The value of the first attribute `name` in the attribute text of a tag ('' without a value), undefined without it. */
+function attributeValue(attributes: string, name: string): string | undefined {
   ATTRIBUTE.lastIndex = 0
   for (let match = ATTRIBUTE.exec(attributes); match; match = ATTRIBUTE.exec(attributes)) {
-    if (match[1]!.toLowerCase() !== 'start') continue
-    const value = (match[2] ?? match[3] ?? match[4] ?? '').trim()
-    return /^\d{1,3}$/.test(value) && Number(value) >= 1 ? Number(value) : 1
+    if (match[1]!.toLowerCase() === name) return match[2] ?? match[3] ?? match[4] ?? ''
   }
-  return 1
+  return undefined
+}
+
+/**
+ * Task lists („Abhakliste“, team meetings only): `<ul data-type="taskList">` (exactly that value) is one, `data-checked`
+ * on its item ticks it when it is "true" or empty (as in TipTap) — the only other attributes ever read.
+ */
+const isTaskList = (attributes: string) => attributeValue(attributes, 'data-type') === 'taskList'
+const isChecked = (attributes: string) => {
+  const value = attributeValue(attributes, 'data-checked')
+  return value === '' || value === 'true'
 }
 
 /** Index of the next `>` outside quoted attribute values, from `from` on; -1 when the tag never ends. */
@@ -275,7 +298,8 @@ function tagEnd(html: string, from: number): number {
   return -1
 }
 
-function parse(html: string): Block[] {
+/** `tasks`: keep task lists (else they become bullet lists). */
+function parse(html: string, tasks: boolean): Block[] {
   const b = new Builder()
   const open: OpenElement[] = []
 
@@ -287,7 +311,7 @@ function parse(html: string): Block[] {
     }
   }
 
-  const startTag = (name: string, selfClosing: boolean, start: number) => {
+  const startTag = (name: string, selfClosing: boolean, attributes: string) => {
     if (name === 'br') return b.addBreak()
     if (BOUNDARY.has(name)) b.closePara()
     if (VOID.has(name) || selfClosing) return
@@ -305,13 +329,14 @@ function parse(html: string): Block[] {
     }
     else if (name === 'ul' || name === 'ol') {
       const length = b.ctx.length
-      if (b.startList(name, start)) {
+      const start = name === 'ol' ? listStart(attributes) : 1
+      if (b.startList(name, start, tasks && name === 'ul' && isTaskList(attributes))) {
         entry.structural = true
         entry.ctxLength = length
       }
     }
     else if (name === 'li') {
-      entry.ctxLength = b.startItem()
+      entry.ctxLength = b.startItem(tasks && isChecked(attributes))
       entry.structural = true
     }
     else if (BOUNDARY.has(name)) {
@@ -390,7 +415,8 @@ function parse(html: string): Block[] {
         i = closeEnd < 0 ? length : closeEnd + 1
         continue
       }
-      startTag(name, selfClosing, name === 'ol' ? listStart(html.slice(attributesFrom, end)) : 1)
+      // Attributes are only ever read on lists and their items.
+      startTag(name, selfClosing, name === 'ol' || name === 'ul' || name === 'li' ? html.slice(attributesFrom, end) : '')
     }
     else {
       // A `<` that starts no tag is text.
@@ -414,7 +440,7 @@ function normalizeBlocks(blocks: Block[]): Block[] {
       continue
     }
     const items = block.items
-      .map(item => ({ blocks: normalizeBlocks(item.blocks) }))
+      .map(item => ({ ...item, blocks: normalizeBlocks(item.blocks) }))
       .filter(item => item.blocks.length > 0)
     if (items.length) result.push({ ...block, items })
   }
@@ -445,16 +471,31 @@ function serializeRuns(runs: Run[]): string {
   return html
 }
 
+/** The opening tag of a list item (a task list's with its tick). */
+const itemTag = (list: List, item: Item) =>
+  (list.task ? `<li data-type="taskItem" data-checked="${item.checked ? 'true' : 'false'}">` : '<li>')
+
 function serializeBlocks(blocks: Block[]): string {
-  return blocks.map(block => (block.kind === 'p'
-    ? `<p>${serializeRuns(block.runs)}</p>`
-    : `<${block.kind}${block.start ? ` start="${block.start}"` : ''}>${block.items.map(item => `<li>${serializeBlocks(item.blocks)}</li>`).join('')}</${block.kind}>`)).join('')
+  return blocks.map((block) => {
+    if (block.kind === 'p') return `<p>${serializeRuns(block.runs)}</p>`
+    const attributes = block.start ? ` start="${block.start}"` : block.task ? ' data-type="taskList"' : ''
+    return `<${block.kind}${attributes}>${block.items.map(item => `${itemTag(block, item)}${serializeBlocks(item.blocks)}</li>`).join('')}</${block.kind}>`
+  }).join('')
+}
+
+/** Options of sanitizeRichText. */
+export interface RichTextOptions {
+  /** Keep task lists („Abhakliste“, only team meeting answers); without, they become bullet lists (text kept). */
+  taskList?: boolean
 }
 
 /** The canonical, safe HTML of any input ('' when it holds no text). */
-export function sanitizeRichText(html: string): string {
-  return serializeBlocks(parse(html))
+export function sanitizeRichText(html: string, options: RichTextOptions = {}): string {
+  return serializeBlocks(parse(html, options.taskList === true))
 }
+
+/** Stored answers are shown, counted and compared as stored: task lists only got in where they are allowed. */
+const AS_STORED: RichTextOptions = { taskList: true }
 
 /** Whether a stored text answer is HTML (else it is plain text from before the formatting). */
 export const isRichText = (value: string): boolean => /^<(?:p|ul|ol)[\s>]/i.test(value)
@@ -466,7 +507,7 @@ export function plainTextToRichText(text: string): string {
 
 /** Any stored text answer (plain or HTML) as canonical HTML, e.g. to start the editor with. */
 export const richTextFromAnswer = (value: string): string =>
-  (isRichText(value) ? sanitizeRichText(value) : plainTextToRichText(value))
+  (isRichText(value) ? sanitizeRichText(value, AS_STORED) : plainTextToRichText(value))
 
 /** The safe HTML to show for a stored text answer (sanitized again on every output). */
 export const richTextHtml = richTextFromAnswer
@@ -487,7 +528,7 @@ function paragraphsOf(blocks: Block[], into: Para[] = []): Para[] {
  * paragraphs (list items included) — like the line breaks of a plain text.
  */
 export function richTextLength(html: string): number {
-  const paragraphs = paragraphsOf(parse(html))
+  const paragraphs = paragraphsOf(parse(html, true))
   let length = Math.max(0, paragraphs.length - 1)
   for (const para of paragraphs) for (const run of para.runs) length += 'br' in run ? 1 : run.text.length
   return length
@@ -516,7 +557,7 @@ function linesOf(blocks: Block[], indent = '', lines: Line[] = []): Line[] {
       continue
     }
     block.items.forEach((item, index) => {
-      const marker = block.kind === 'ul' ? '• ' : `${(block.start ?? 1) + index}. `
+      const marker = block.kind === 'ol' ? `${(block.start ?? 1) + index}. ` : !block.task ? '• ' : item.checked ? '☒ ' : '☐ '
       const first = lines.length
       linesOf(item.blocks, indent + ' '.repeat(marker.length), lines)
       if (lines[first]) lines[first] = { ...lines[first], prefix: indent + marker }
@@ -528,7 +569,7 @@ function linesOf(blocks: Block[], indent = '', lines: Line[] = []): Line[] {
 /** A stored text answer as plain text (lists as lines with bullets), e.g. for blank checks and single-line fields. */
 export function richTextToPlain(value: string): string {
   if (!isRichText(value)) return value
-  return linesOf(parse(value)).map(line => line.prefix + line.runs.map(run => ('br' in run ? '' : run.text)).join('')).join('\n')
+  return linesOf(parse(value, true)).map(line => line.prefix + line.runs.map(run => ('br' in run ? '' : run.text)).join('')).join('\n')
 }
 
 /**
@@ -537,7 +578,7 @@ export function richTextToPlain(value: string): string {
  */
 export function richTextInlineHtml(value: string): string {
   if (!isRichText(value)) return value.split(/\r\n|\r|\n/).map(escapeText).join('<br>')
-  return linesOf(parse(value))
+  return linesOf(parse(value, true))
     // Leading spaces (the indent of nested items and continued lines) as non-breaking ones, so HTML keeps them.
     .map(line => line.prefix.replace(/^ +/, spaces => ' '.repeat(spaces.length)) + serializeRuns(line.runs))
     .join('<br>')

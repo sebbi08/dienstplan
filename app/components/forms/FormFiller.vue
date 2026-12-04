@@ -22,6 +22,8 @@ const props = defineProps<{
   diff?: Record<string, AnswerDiff>
   carriedOver?: readonly string[]
   originLabel?: string
+  /** Free texts get the „Abhakliste“ (task list; team meetings only). */
+  taskList?: boolean
 }>()
 const answers = defineModel<Record<string, FormAnswer>>('answers', { required: true })
 const uid = useId()
@@ -108,7 +110,7 @@ const chip = (selected: boolean) => selected
               <p v-else :aria-labelledby="`${fieldId(block.item.id)}-q`" class="text-sm text-gray-800">{{ de.forms.noAnswer }}</p>
             </template>
             <FormsRichTextInput
-              v-else :model-value="textOf(block.item.id)" :labelledby="`${fieldId(block.item.id)}-q`"
+              v-else :model-value="textOf(block.item.id)" :labelledby="`${fieldId(block.item.id)}-q`" :task-list="props.taskList"
               @update:model-value="setAnswer(block.item.id, $event)"
             />
             <FormsItemHistory

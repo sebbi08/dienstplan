@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { EditorToolbarItem } from '@nuxt/ui'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { FORM_LIMITS } from '#shared/domain/forms'
 import { isRichText, richTextFromAnswer, sameTextAnswer, sanitizeRichText, textAnswerLength } from '#shared/domain/richText'
 import { de } from '~/locales/de'
@@ -14,8 +15,12 @@ import { ContinueNumbering } from '~/utils/richTextLists'
  * an old plain-text answer is shown as paragraphs and stays as it is until its content changes (then it is saved as
  * HTML). Pasted text keeps only what the editor knows (the formatting above); the toolbar wraps on small screens and
  * its buttons are 40 px.
+ *
+ * `taskList` (only the team meetings) adds the „Abhakliste“: a button (and „[ ] “ / „[x] “ at the start of a line) for
+ * a flat list of items with a box each, ticked by a click; it is stored as such only there (sanitizeRichText's
+ * `taskList`), any other field keeps such a list as a bullet list.
  */
-const props = defineProps<{ labelledby?: string }>()
+const props = defineProps<{ labelledby?: string; taskList?: boolean }>()
 const model = defineModel<string>({ required: true })
 const r = de.forms.richText
 
@@ -32,7 +37,7 @@ watch(model, (value) => {
 function onUpdate(value: unknown) {
   const html = typeof value === 'string' ? value : ''
   content.value = html
-  const clean = sanitizeRichText(html)
+  const clean = sanitizeRichText(html, { taskList: props.taskList })
   // The same content as before (e.g. bold on and off again, or an old plain text unchanged) keeps the stored string.
   const next = sameTextAnswer(clean, model.value) ? model.value : clean
   given = next
@@ -54,9 +59,17 @@ const starterKit = {
   heading: false, blockquote: false, codeBlock: false, code: false, horizontalRule: false, strike: false, link: false,
 } as const
 /** Typing shortcuts (input and paste rules) only of the allowed formatting (UEditor always adds code and a rule). */
-const rules = ['bold', 'italic', 'underline', 'bulletList', 'orderedList', 'listItem']
-/** Numbered lists continue the one above (the line break of Umschalt+Enter comes with the starter kit). */
-const extensions = [ContinueNumbering]
+const rules = ['bold', 'italic', 'underline', 'bulletList', 'orderedList', 'listItem', ...(props.taskList ? ['taskItem'] : [])]
+/**
+ * Numbered lists continue the one above (the line break of Umschalt+Enter comes with the starter kit); with `taskList`
+ * the flat Abhakliste, its boxes named for screen readers („Erledigt: …“ / „Offen: …“).
+ */
+const extensions = [
+  ContinueNumbering,
+  ...(props.taskList
+    ? [TaskList, TaskItem.configure({ nested: false, a11y: { checkboxLabel: (node, checked) => r.taskBox(checked, node.textContent) } })]
+    : []),
+]
 const editorProps = {
   attributes: {
     role: 'textbox', 'aria-multiline': 'true', ...(props.labelledby ? { 'aria-labelledby': props.labelledby } : {}),
@@ -82,6 +95,7 @@ const items: EditorToolbarItem[][] = [
   [
     button({ kind: 'bulletList', icon: 'i-lucide-list', 'aria-label': r.bulletList }),
     button({ kind: 'orderedList', icon: 'i-lucide-list-ordered', 'aria-label': r.orderedList }),
+    ...(props.taskList ? [button({ kind: 'taskList', icon: 'i-lucide-list-checks', 'aria-label': r.taskList })] : []),
   ],
   [
     button({ kind: 'undo', icon: 'i-lucide-undo-2', 'aria-label': r.undo }),

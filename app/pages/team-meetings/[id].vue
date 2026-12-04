@@ -195,7 +195,7 @@ async function remove(dirty: boolean) {
 
       <FormsFormPanel
         :key="`${data.id}-${panelKey}`" :form="data" :save="save" :editable="editable" :refresh="refresh"
-        :extra-dirty="headerDirty" :check="check" :handles-error="handlesError" @reset="resetHeader"
+        :extra-dirty="headerDirty" :check="check" :handles-error="handlesError" task-list @reset="resetHeader"
       >
         <template #before>
           <div v-if="editable" class="rounded-md bg-white p-3 ring-1 ring-gray-200">

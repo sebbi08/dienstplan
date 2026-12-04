@@ -1,5 +1,5 @@
 import { isValidIsoDate } from './dates'
-import { isRichText, richTextLength, sanitizeRichText } from './richText'
+import { isRichText, richTextLength, sanitizeRichText, type RichTextOptions } from './richText'
 import type { IsoDate } from './types'
 
 /**
@@ -292,16 +292,17 @@ function remark(value: unknown, max: number): string {
 /**
  * A text answer: formatted text (HTML, see isRichText) is sanitized to the allowed subset on every save — huge input is
  * refused before parsing, then the text (richTextLength) and the HTML are limited (400 form_answer_too_long). Plain
- * text (answers from before the formatting, never read as HTML) keeps its old limit (form_answer_invalid).
+ * text (answers from before the formatting, never read as HTML) keeps its old limit (form_answer_invalid). Task lists
+ * („Abhakliste“) stay only with `options.taskList` (team meetings); elsewhere they become bullet lists.
  */
-function checkTextAnswer(value: unknown): TextAnswer {
+function checkTextAnswer(value: unknown, options: RichTextOptions): TextAnswer {
   if (typeof value !== 'string') invalidAnswer()
   if (!isRichText(value)) {
     if (value.length > FORM_LIMITS.textAnswer) invalidAnswer()
     return value
   }
   if (value.length > FORM_LIMITS.textAnswerHtml) throw new FormError('form_answer_too_long')
-  const html = sanitizeRichText(value)
+  const html = sanitizeRichText(value, options)
   if (html.length > FORM_LIMITS.textAnswerHtml || richTextLength(html) > FORM_LIMITS.textAnswer) {
     throw new FormError('form_answer_too_long')
   }
@@ -396,10 +397,10 @@ export const isEmptyTableCell = (cell: TableCell): boolean =>
 /** Whether a row of a table says nothing (every cell empty). */
 export const isEmptyTableRow = (row: TableAnswerRow): boolean => Object.values(row.cells).every(isEmptyTableCell)
 
-function checkAnswer(item: FormItem, value: unknown): FormAnswer {
+function checkAnswer(item: FormItem, value: unknown, options: RichTextOptions): FormAnswer {
   switch (item.kind) {
     case 'note': return invalidAnswer()
-    case 'text': return checkTextAnswer(value)
+    case 'text': return checkTextAnswer(value, options)
     case 'choices': {
       if (!Array.isArray(value)) invalidAnswer()
       const allowed = new Set(item.options.map((option) => option.id))
@@ -436,8 +437,9 @@ function checkAnswer(item: FormItem, value: unknown): FormAnswer {
  * Validates answers against the form's own content (its snapshot). Keys must be ids of
  * answerable items; missing answers are fine. Anything invalid throws, nothing is dropped. Formatted text answers
  * together may hold at most FORM_LIMITS.answersHtml characters (form_answers_too_long, checked before any sanitizing).
+ * `options` go to the sanitizer of the text answers (task lists only for team meetings).
  */
-export function checkAnswers(content: FormContent, answers: unknown): FormAnswers {
+export function checkAnswers(content: FormContent, answers: unknown, options: RichTextOptions = {}): FormAnswers {
   if (!isObject(answers)) invalidAnswer()
   const items = new Map<string, FormItem>()
   for (const section of content.sections) for (const item of section.items) items.set(item.id, item)
@@ -449,7 +451,7 @@ export function checkAnswers(content: FormContent, answers: unknown): FormAnswer
   for (const [key, value] of Object.entries(answers)) {
     const item = items.get(key)
     if (!item) invalidAnswer()
-    result[key] = checkAnswer(item, value)
+    result[key] = checkAnswer(item, value, options)
   }
   return result
 }

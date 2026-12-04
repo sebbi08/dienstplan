@@ -14,7 +14,43 @@
 .rich-text p:empty::before {
   content: "\00a0";
 }
-
+/* „Abhakliste“ (task lists, team meetings only): read-only and in print a ☐ / ☒ before each item (no clickable box);
+   in the editor TipTap's own checkbox, finger-sized, next to the text. */
+.rich-text ul[data-type="taskList"],
+.ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+.rich-text li[data-type="taskItem"],
+.ProseMirror ul[data-type="taskList"] > li {
+  display: flex;
+  gap: 0.4em;
+  align-items: flex-start;
+}
+.rich-text li[data-type="taskItem"]::before {
+  content: "☐";
+  flex: none;
+}
+.rich-text li[data-type="taskItem"][data-checked="true"]::before {
+  content: "☒";
+}
+.rich-text li[data-type="taskItem"] > *,
+.ProseMirror ul[data-type="taskList"] > li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ProseMirror ul[data-type="taskList"] > li > label {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+}
+.ProseMirror ul[data-type="taskList"] > li > label > input {
+  width: 1.125rem;
+  height: 1.125rem;
+  cursor: pointer;
+  accent-color: var(--ui-primary);
+}
 @media print {
   /* Every printout carries the app's own page number „Seite x von y“ bottom right (also the server's PDFs) and an empty
      box at the top. With author margin boxes at the top and at the bottom, Chrome and Edge (from version 131) print

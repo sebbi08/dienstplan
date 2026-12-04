@@ -3585,6 +3585,8 @@ export const de = {
       bold: 'Fett (Strg+B)', italic: 'Kursiv (Strg+I)', underline: 'Unterstrichen (Strg+U)',
       bulletList: 'Aufzählung (oder „- “ am Zeilenanfang)', orderedList: 'Nummerierte Liste, zählt weiter (neu ab 1: „1. “ am Zeilenanfang)',
       undo: 'Rückgängig (Strg+Z)', redo: 'Wiederholen (Strg+Y)',
+      taskList: 'Abhakliste (oder „[ ] “ am Zeilenanfang)',
+      taskBox: (checked: boolean, text: string) => `${checked ? 'Erledigt' : 'Offen'}: ${text || 'leerer Punkt'}`,
       count: (count: number, max: number) => `${count} von ${max} Zeichen`,
       tooLong: (max: number) => `Der Text ist zu lang: höchstens ${max} Zeichen. Bitte kürze ihn, sonst lässt er sich nicht speichern.`,
       tooMuchFormatting: 'Zu viele Formatierungen und Listenpunkte für ein Feld. Bitte kürze den Text oder nimm Formatierungen heraus, sonst lässt er sich nicht speichern.',

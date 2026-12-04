@@ -11,6 +11,7 @@ const html = computed(() => (props.inline ? richTextInlineHtml(props.value) : ri
 </script>
 
 <template>
-  <!-- v-html only of the sanitizer's output (allowlist: p, br, strong, em, u, ul, ol, li; no attributes). -->
+  <!-- v-html only of the sanitizer's output (allowlist: p, br, strong, em, u, ul, ol, li; attributes only ol start and
+       the task list's data-type / data-checked with fixed values; its ☐ / ☒ come from main.css). -->
   <div class="rich-text break-words" v-html="html" />
 </template>

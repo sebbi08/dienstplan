@@ -325,7 +325,7 @@ export function saveTeamMeeting(
   if (meeting.state !== 'draft') throw new ServiceError(409, 'team_meeting_released')
   if (form.updatedAt !== input.expectedUpdatedAt) throw new ServiceError(409, 'form_changed')
   const header = checkedHeader(db, member, input, now, participantIdsOf(db, meeting.id))
-  const answers = withFormErrors(() => checkAnswers(JSON.parse(form.content) as FormContent, input.answers))
+  const answers = withFormErrors(() => checkAnswers(JSON.parse(form.content) as FormContent, input.answers, { taskList: true }))
   const updatedAt = now.toISOString()
   db.transaction((tx) => {
     // Only while still a draft: a release in between wins and nothing is written.

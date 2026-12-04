@@ -395,6 +395,13 @@ describe('child observation forms', () => {
     expect(getChildForm(db, annaTablet, formId, NOW).answers[text.id]).toBe(stored)
   })
 
+  it('stores a task list („Abhakliste“, team meetings only) as a bullet list: text kept, boxes dropped', () => {
+    const formId = createChildForm(db, leitung, kid, { templateId: template, ...header }, NOW)
+    const text = getChildForm(db, leitung, formId, NOW).content.sections.flatMap(section => section.items).find(item => item.kind === 'text')!
+    save(annaTablet, formId, { [text.id]: '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Bauecke</p></li></ul>' })
+    expect(getChildForm(db, leitung, formId, NOW).answers[text.id]).toBe('<ul><li><p>Bauecke</p></li></ul>')
+  })
+
   it('deleting the meeting keeps the form; deleting the child deletes its forms and grants (Review Focus 4)', () => {
     const meeting = addMeeting(db, leitung, kid, {
       date: '2026-10-05', start: 840, end: null, kind: 'development', participants: '',

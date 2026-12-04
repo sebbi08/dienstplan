@@ -4201,6 +4201,11 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   von Listen eine neue Zeile im selben Absatz. Zeilenwechsel nach dem Text am Ende eines Absatzes oder Punkts fallen
   beim Speichern weg (sie zeigen nichts an); ein Absatz oder Punkt, in dem nur ein Zeilenwechsel steht, bleibt. Ganz
   leere Listenpunkte fallen beim Speichern weg wie bisher und zählen beim Weiterzählen nicht mit.
+- **Abhakliste (nur Teamsitzungen):** In den Freitexten der Teamsitzungen gibt es zusätzlich den Knopf **Abhakliste**
+  (oder „[ ] “ am Zeilenanfang, „[x] “ für einen schon abgehakten Punkt): Punkte mit einem Kästchen davor, ein Klick hakt
+  ab oder wieder auf. Die Liste ist flach (keine Unterpunkte); Enter macht einen neuen Punkt, Enter in einem leeren Punkt
+  beendet die Liste. In allen anderen Bögen und im Wissen gibt es den Knopf nicht; wird eine Abhakliste dort eingefügt,
+  wird sie beim Speichern zur normalen Aufzählung (Text bleibt, Kästchen fallen weg).
 - **Einfügen** aus Word, E-Mails oder Webseiten behält nur diese Formatierungen; Überschriften, Farben, Schriftgrößen,
   Links und Bilder fallen weg (der Text bleibt).
 - **Höchstens 4000 Zeichen** je Freitext wie bisher (Zeilen- und Absatzwechsel zählen je ein Zeichen; mit sehr viel
@@ -4303,9 +4308,12 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - **Wieder öffnen:** nur Leitung und Träger, mit einer **Begründung** (1 bis 200 Zeichen). Die letzte Begründung steht
   danach am Protokoll („zuletzt wieder geöffnet am … von …“); alle können wieder mitschreiben.
 - **Löschen:** nur Leitung und Träger, mit Rückfrage.
+- **Abhakliste:** In jedem Freitext des Protokolls macht der Knopf **Abhakliste** Punkte mit Kästchen (z. B. Aufgaben);
+  abhaken geht, solange die Sitzung ein Entwurf ist (dann **Speichern**), auch am Tablet. Im freigegebenen Protokoll
+  stehen die Kästchen als ☐ / ☒ nur zum Lesen. Ein Haken setzen oder wegnehmen ist eine Änderung wie eine am Text.
 - **Drucken:** **Drucken** an der Sitzung (A4 hoch, mit PDF) zeigt Einrichtung, Gruppe, Datum, Uhrzeit, Teilnehmer,
-  Protokollführung, das Protokoll und am Ende „freigegeben am … von …“ bzw. „Entwurf – noch nicht freigegeben“. Am
-  Tablet wird nicht gedruckt.
+  Protokollführung, das Protokoll (Abhakliste mit ☐ / ☒) und am Ende „freigegeben am … von …“ bzw. „Entwurf – noch
+  nicht freigegeben“. Am Tablet wird nicht gedruckt.
 
 ## 28. Rechte und Rollen
 
