@@ -4,22 +4,25 @@ import {
   shownGroups, subcategoryChip, subcategoryItems, subcategoryNamesFor, subChips, withCollapsed, writeChipMemory, writeCollapsedMemory,
 } from '../../app/utils/subcategories'
 import {
-  categoriesInTreeOrder, categoryNameList, categoryPath, categoryPlacer, compareSpots, seesAll, seesCategoryNode, spotVisibilities,
-  stricterVisibility, swappedSiblings, type CategoryNode, type TemplateVisibility,
+  categoriesInTreeOrder, categoryNameList, categoryPath, categoryPlacer, compareSpots, nodeAudience, seesAll, seesCategoryNode, spotAudiences,
+  swappedSiblings, type CategoryNode,
 } from '../../shared/domain/templateCategories'
+import { aud, level, type Level } from '../helpers/audience'
 
-const node = (id: number, parentId: number | null, name: string, sortOrder = 0, visibility: TemplateVisibility = 'all'): CategoryNode =>
-  ({ id, parentId, name, sortOrder, visibility })
+const node = (id: number, parentId: number | null, name: string, sortOrder = 0, visibility: Level = 'all'): CategoryNode =>
+  ({ id, parentId, name, sortOrder, audience: aud(visibility) })
 
 describe('one level of subcategories (shared rules)', () => {
-  it('takes the stricter visibility where category, subcategory and item meet', () => {
-    expect(stricterVisibility('all', 'managers')).toBe('managers')
-    expect(stricterVisibility('provider', 'all', 'managers')).toBe('provider')
-    expect(stricterVisibility()).toBe('all')
-    expect(seesAll('observer', ['all', 'all'])).toBe(true)
-    expect(seesAll('observer', ['all', 'managers'])).toBe(false)
-    expect(seesAll('admin', ['managers', 'all'])).toBe(true)
+  it('lets only those ticked everywhere see it where category, subcategory and item meet', () => {
+    expect(level(nodeAudience(node(2, 1, 'Sub', 0, 'all'), [node(1, null, 'Top', 0, 'managers')]))).toBe('managers')
+    expect(seesAll('observer', [aud('all'), aud('all')])).toBe(true)
+    expect(seesAll('observer', [aud('all'), aud('managers')])).toBe(false)
+    expect(seesAll('admin', [aud('managers'), aud('all')])).toBe(true)
     expect(seesAll('terminal', [])).toBe(true)
+    // The intersection: Tablet in the one, Mitarbeitende in the other – neither sees it.
+    expect(seesAll('terminal', [['admin', 'tablet'], ['admin', 'staff']])).toBe(false)
+    expect(seesAll('admin', [['admin', 'tablet'], ['admin', 'staff']])).toBe(true)
+    expect(seesAll('group_lead', [['group_lead'], aud('all')])).toBe(true)
   })
 
   it('lists each category followed by its subcategories, both in their order', () => {
@@ -45,8 +48,8 @@ describe('one level of subcategories (shared rules)', () => {
     expect(place.byName('Gesetze', null)).toEqual({ category: rows[0], subcategory: null })
     // A subcategory's name does not count as a category's.
     expect(place.byName('Bund', null)).toEqual({ category: null, subcategory: null })
-    expect(spotVisibilities(place.byName('Gesetze', 'Bund'))).toEqual(['all', 'all'])
-    expect(spotVisibilities({ category: null, subcategory: null })).toEqual([])
+    expect(spotAudiences(place.byName('Gesetze', 'Bund'))).toEqual([aud('all'), aud('all')])
+    expect(spotAudiences({ category: null, subcategory: null })).toEqual([])
   })
 
   it('orders spots by category, the category\'s own items first, then by subcategory, „Vom Träger“ last', () => {

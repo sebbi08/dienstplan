@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import { bogenCategoryName, EXAMPLE_FORM_CATEGORIES, FORM_CATEGORY_SEED_KEY, foldFormCategoryName } from '../../shared/domain/formCategories'
 import type { FormKind } from '../../shared/domain/forms'
-import { seesCategoryNode, stricterVisibility, TEMPLATE_VISIBILITIES, type TemplateVisibility } from '../../shared/domain/templateCategories'
+import { EVERYONE, losesAudience, storedAudience, type AudienceSet } from '../../shared/domain/audience'
+import { nodeAudience, seesCategoryNode } from '../../shared/domain/templateCategories'
 import type { Role } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { formStarterSeeds, templateCategories } from '../db/schema'
@@ -11,7 +12,7 @@ import { facilityCategories } from './templateCategories'
 /**
  * The Bögen (form templates) in the facility's categories of „Dokumente“ → „Vorlagen“, which they share with the PDF
  * templates since 0133_one_template_library (template_categories, maintained in server/services/templateCategories.ts).
- * „Wer sieht sie?“ of a category (and of its subcategory, the stricter wins) applies to the Bögen in it as well: in the
+ * „Wer sieht sie?“ of a category (and of its subcategory: only those ticked in both) applies to the Bögen in it as well: in the
  * library, the pickers of new forms and when a form is made from one. A Bogen without a category is seen by everyone
  * who sees Bögen at all.
  */
@@ -26,24 +27,24 @@ export function seesFormCategory(categories: readonly CategoryRow[], categoryId:
 }
 
 /** Who sees a Bogen filed in the category row `categoryId` (null: none, everyone): the category's and its parent's „Wer sieht sie?“. */
-export function formCategoryVisibility(categories: readonly CategoryRow[], categoryId: number | null): TemplateVisibility {
+export function formCategoryAudience(categories: readonly CategoryRow[], categoryId: number | null): AudienceSet {
   const row = categoryId === null ? undefined : categories.find(category => category.id === categoryId)
-  if (!row) return 'all'
-  const parent = row.parentId === null ? undefined : categories.find(category => category.id === row.parentId)
-  return stricterVisibility(row.visibility, parent?.visibility ?? 'all')
+  return row ? nodeAudience(row, categories) : EVERYONE
 }
+
+/** Whether every checkbox is ticked (everyone sees it). */
+const isForEveryone = (audience: AudienceSet) => storedAudience(audience) === storedAudience(EVERYONE)
 
 /**
  * Whether filing a Bogen in `to` instead of `from` (null: none; a new Bogen: from none) hides it from some who saw it –
- * a category not everyone sees (Mitarbeitende, Gruppenleitungen and the tablet, for „nur Träger“ the Leitung as well). The
+ * someone ticked there before is not ticked any more (e.g. Mitarbeitende, Gruppenleitungen or the tablet). The
  * editor confirms that first (`confirmRestricted`, else 409 form_category_restricted), so a Bogen does not silently
  * vanish from the pickers of those who fill it in.
  */
 export function assertFilingConfirmed(db: Db, facilityId: number, from: number | null, to: number | null, confirmed: boolean | undefined): void {
   if (confirmed || to === null || to === from) return
   const categories = facilityCategories(db, facilityId)
-  const order = (visibility: TemplateVisibility) => TEMPLATE_VISIBILITIES.indexOf(visibility)
-  if (order(formCategoryVisibility(categories, to)) > order(formCategoryVisibility(categories, from))) {
+  if (losesAudience(formCategoryAudience(categories, from), formCategoryAudience(categories, to)).length > 0) {
     throw new ServiceError(409, 'form_category_restricted')
   }
 }
@@ -76,10 +77,10 @@ export function seedFormCategories(db: Db, facilityId: number, now: Date = new D
     const tops = openTops(db, facilityId)
     const named = (name: string) => tops.find(row => foldFormCategoryName(row.name) === foldFormCategoryName(name))
     const same = named(example.name)
-    if (same?.visibility === 'all' || named(bogenCategoryName(example.name))) continue
+    if ((same && isForEveryone(same.audience)) || named(bogenCategoryName(example.name))) continue
     const sortOrder = tops.reduce((last, row) => Math.max(last, row.sortOrder + 1), 0)
     db.insert(templateCategories).values({
-      facilityId, parentId: null, name: same ? bogenCategoryName(example.name) : example.name, sortOrder, visibility: 'all',
+      facilityId, parentId: null, name: same ? bogenCategoryName(example.name) : example.name, sortOrder,
     }).run()
   }
   db.insert(formStarterSeeds).values({ facilityId, starterKey: FORM_CATEGORY_SEED_KEY, seededAt: now.toISOString() }).run()
@@ -92,7 +93,7 @@ export function seedFormCategories(db: Db, facilityId: number, now: Date = new D
 export function exampleCategoryOf(db: Db, facilityId: number, kind: FormKind): number | null {
   const example = EXAMPLE_FORM_CATEGORIES.find(entry => entry.kind === kind)
   if (!example) return null
-  const tops = openTops(db, facilityId).filter(row => row.visibility === 'all')
+  const tops = openTops(db, facilityId).filter(row => isForEveryone(row.audience))
   const named = (name: string) => tops.find(row => foldFormCategoryName(row.name) === foldFormCategoryName(name))?.id
   return named(example.name) ?? named(bogenCategoryName(example.name)) ?? null
 }

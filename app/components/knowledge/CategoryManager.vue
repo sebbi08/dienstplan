@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { KNOWLEDGE_LIMITS } from '#shared/domain/knowledge'
-import { TEMPLATE_VISIBILITIES, visibleTemplateLevels, type TemplateVisibility } from '#shared/domain/templateCategories'
+import { audienceLabel, EVERYONE, type AudienceKey } from '#shared/domain/audience'
 import type { KnowledgeCategoryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { subcategoriesOf, topCategories } from '~/utils/subcategories'
@@ -10,8 +10,8 @@ import { subcategoriesOf, topCategories } from '~/utils/subcategories'
  * change who sees a category, delete an empty one (entries for all facilities filed by its name do not count; they move
  * to „Vom Träger“). Each category can have subcategories (one level), shown indented below it: „Unterkategorie anlegen“
  * at the category, then rename, reorder within the category, „Wer sieht sie?“ (on top of the category's) and delete
- * when empty. A category with subcategories cannot be deleted. The list holds only the categories the editor sees, and
- * only the visibilities the editor sees are offered (the Leitung not „nur Träger“; the server refuses it as well).
+ * when empty. A category with subcategories cannot be deleted. The list holds only the categories the editor sees;
+ * „Leitung“ (and the editor's own box) stays ticked for everyone but the Träger (AudiencePicker; the server refuses it as well).
  */
 const props = defineProps<{ categories: KnowledgeCategoryDto[]; refresh: () => Promise<unknown> }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -21,9 +21,7 @@ const { busy, run } = useBusyAction(props.refresh)
 const confirm = useConfirm()
 const t = de.knowledge.categories
 
-const levels = computed(() => (user.value ? visibleTemplateLevels(user.value.role) : []))
-const visibilityItems = computed(() => TEMPLATE_VISIBILITIES.filter(level => levels.value.includes(level))
-  .map(level => ({ label: t.visibilities[level], value: level })))
+const viewer = computed(() => user.value?.role ?? 'observer')
 
 /** Each category with its subcategories, in their order. */
 const tree = computed(() => topCategories(props.categories).map(category => ({ category, subcategories: subcategoriesOf(props.categories, category.id) })))
@@ -31,7 +29,7 @@ const tree = computed(() => topCategories(props.categories).map(category => ({ c
 /** null = a new (sub)category, otherwise the one being changed; `parent` = the category a new subcategory goes into. */
 const editingId = ref<number | null>(null)
 const parent = ref<KnowledgeCategoryDto | null>(null)
-const form = reactive<{ name: string; visibility: TemplateVisibility }>({ name: '', visibility: 'all' })
+const form = reactive<{ name: string; audience: AudienceKey[] }>({ name: '', audience: [...EVERYONE] })
 const editingSub = computed(() => parent.value !== null || props.categories.some(category => category.id === editingId.value && category.parentId !== null))
 const formTitle = computed(() => {
   if (editingId.value !== null) return editingSub.value ? t.editSub : t.edit
@@ -42,25 +40,25 @@ const nameInput = useTemplateRef<{ inputRef: HTMLInputElement | null }>('nameInp
 function startNew() {
   editingId.value = null
   parent.value = null
-  Object.assign(form, { name: '', visibility: 'all' })
+  Object.assign(form, { name: '', audience: [...EVERYONE] })
 }
 function startSub(category: KnowledgeCategoryDto) {
   editingId.value = null
   parent.value = category
-  Object.assign(form, { name: '', visibility: 'all' })
+  Object.assign(form, { name: '', audience: [...EVERYONE] })
   nextTick(() => nameInput.value?.inputRef?.focus())
 }
 function startEdit(category: KnowledgeCategoryDto) {
   editingId.value = category.id
   parent.value = null
-  Object.assign(form, { name: category.name, visibility: category.visibility })
+  Object.assign(form, { name: category.name, audience: [...category.audience] })
   nextTick(() => nameInput.value?.inputRef?.focus())
 }
 watch(open, (isOpen) => { if (isOpen) startNew() })
 
 async function save() {
   const id = editingId.value
-  const body = { name: form.name, visibility: form.visibility, ...(id === null && parent.value ? { parentId: parent.value.id } : {}) }
+  const body = { name: form.name, audience: form.audience, ...(id === null && parent.value ? { parentId: parent.value.id } : {}) }
   const saved = await run(() => (id === null
     ? $fetch<{ id: number }>('/api/knowledge-categories', { method: 'POST', body })
     : $fetch<{ ok: boolean }>(`/api/knowledge-categories/${id}`, { method: 'PUT', body })), de.common.saved)
@@ -104,7 +102,7 @@ const deletable = (category: KnowledgeCategoryDto, subcategories: number) =>
               <div class="min-w-40 flex-1">
                 <span class="font-medium">{{ category.name }}</span>
                 <span class="block text-xs text-gray-500">
-                  {{ t.visibilities[category.visibility] }}<template v-if="category.entryCount > 0"> · {{ t.entryCount(category.entryCount) }}</template><template v-if="subcategories.length > 0"> · {{ t.subcategoryCount(subcategories.length) }}</template><template v-if="category.hiddenSubcategories > 0"> · {{ t.hiddenSubcategoryNote }}</template>
+                  {{ audienceLabel(category.audience) }}<template v-if="category.entryCount > 0"> · {{ t.entryCount(category.entryCount) }}</template><template v-if="subcategories.length > 0"> · {{ t.subcategoryCount(subcategories.length) }}</template><template v-if="category.hiddenSubcategories > 0"> · {{ t.hiddenSubcategoryNote }}</template>
                 </span>
               </div>
               <div class="flex flex-wrap items-center gap-1">
@@ -126,7 +124,7 @@ const deletable = (category: KnowledgeCategoryDto, subcategories: number) =>
                 <div class="min-w-32 flex-1">
                   <span class="font-medium">{{ sub.name }}</span>
                   <span class="block text-xs text-gray-500">
-                    {{ t.visibilities[sub.visibility] }}<template v-if="sub.entryCount > 0"> · {{ t.entryCount(sub.entryCount) }}</template>
+                    {{ audienceLabel(sub.audience) }}<template v-if="sub.entryCount > 0"> · {{ t.entryCount(sub.entryCount) }}</template>
                   </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1">
@@ -148,9 +146,7 @@ const deletable = (category: KnowledgeCategoryDto, subcategories: number) =>
           <UFormField :label="editingSub ? t.subName : t.name" required>
             <UInput ref="nameInput" v-model="form.name" :maxlength="KNOWLEDGE_LIMITS.categoryName" class="w-full" required />
           </UFormField>
-          <UFormField :label="t.visibility" :description="editingSub ? t.subVisibilityHint : undefined">
-            <USelect v-model="form.visibility" :items="visibilityItems" class="w-full" />
-          </UFormField>
+          <AudiencePicker v-model="form.audience" :label="t.visibility" :viewer="viewer" :description="editingSub ? t.subVisibilityHint : undefined" />
           <div class="flex gap-2">
             <UButton type="submit" :label="editingId === null ? (parent ? t.addSub : t.add) : de.common.save" :loading="busy" :disabled="busy" />
             <UButton v-if="editingId !== null || parent" type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="startNew" />

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
-import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { blob, customType, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { parseAudience, storedAudience, type AudienceKey } from '../../shared/domain/audience'
 import { EVENT_VISIBILITIES } from '../../shared/domain/calendarEvents'
 import type { OverviewColumnRef } from '../../shared/domain/childConsents'
 import type { RightsRole } from '../../shared/domain/permissionBundles'
@@ -11,6 +12,20 @@ import { TEMPLATE_VISIBILITIES } from '../../shared/domain/templateCategories'
 import { APPLICANT_KINDS, APPLICANT_STATUSES, INFO_VISIT_STATUSES } from '../../shared/domain/visits'
 import { COVERAGE_MODES } from '../../shared/domain/warnings'
 import { MEETING_KINDS } from '../../shared/types/api'
+
+/**
+ * „Wer sieht …?“ (0158_audience) of contacts, print templates, Bögen categories, „Wissen“ and notes and their categories:
+ * the canonical comma list of the checked keys (shared/domain/audience.ts: admin, group_lead, staff, tablet; '' = nur
+ * Träger). One text column like the three levels before it (now `legacy…`), so a row keeps one value to read, compare
+ * and copy; the four checkboxes are always written together. New rows: everyone. Read and written as the key list
+ * (`audience` below turns it into the canonical text and back), so no service handles the stored form itself.
+ */
+const audience = customType<{ data: AudienceKey[]; driverData: string }>({
+  dataType: () => 'text',
+  toDriver: value => storedAudience(value),
+  fromDriver: value => parseAudience(value),
+})
+const audienceColumn = () => audience('audience').notNull().default(sql`'admin,group_lead,staff,tablet'`)
 
 /** The kinds of form templates and forms (shared/domain/forms.ts FORM_KINDS, kept literal here). */
 const FORM_KIND_VALUES = ['staff', 'child', 'team', 'accident', 'info', 'applicant'] as const
@@ -605,6 +620,11 @@ export const calendarEvents = sqliteTable('calendar_events', {
    * participants). Goes off with the list's last person (trigger of the migration calendar_event_visible_to_all).
    */
   visibleToAll: integer('visible_to_all', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * „Auch am Tablet“ (0158_audience; counts only where the tablet would see it: 'all' or „Für alle sichtbar“): off hides
+   * the appointment from the tablet (its plan and calendar), while everyone else still sees it; the printouts ignore it.
+   */
+  onTablet: integer('on_tablet', { mode: 'boolean' }).notNull().default(true),
   /**
    * „Pflichttermin“: the kind of mandatory appointment the participants (the people `visibility` names, never 'leaders'
    * when saved) keep by attending; null = an ordinary appointment. The kind deleted: an ordinary appointment again.
@@ -1691,7 +1711,10 @@ export const templateCategories = sqliteTable('template_categories', {
   parentId: integer('parent_id').references((): AnySQLiteColumn => templateCategories.id),
   name: text('name').notNull(),
   sortOrder: integer('sort_order').notNull().default(0),
-  visibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** Until 0158_audience; no longer read or written, kept for a rollback (see `audience`). */
+  legacyVisibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** „Wer sieht …?“: the canonical comma list of shared/domain/audience.ts ('' = nur Träger). */
+  audience: audienceColumn(),
 }, table => [
   uniqueIndex('template_categories_facility_parent_name').on(table.facilityId, sql`(case when ${table.parentId} is null then 0 else ${table.parentId} end)`, sql`lower(${table.name})`),
   index('template_categories_parent').on(table.parentId),
@@ -1715,7 +1738,10 @@ export const printTemplates = sqliteTable('print_templates', {
   categoryName: text('category_name'),
   /** A template for all facilities: the subcategory name within `categoryName` (null = directly in the category). */
   subcategoryName: text('subcategory_name'),
-  visibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** Until 0158_audience; no longer read or written, kept for a rollback (see `audience`). */
+  legacyVisibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** „Wer sieht …?“: the canonical comma list of shared/domain/audience.ts ('' = nur Träger). */
+  audience: audienceColumn(),
   mimeType: text('mime_type').notNull(),
   size: integer('size').notNull(),
   data: blob('data', { mode: 'buffer' }).notNull(),
@@ -2310,7 +2336,10 @@ export const facilityNotes = sqliteTable('facility_notes', {
   createdBy: text('created_by').notNull(),
   updatedAt: text('updated_at'),
   updatedBy: text('updated_by'),
-  visibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** Until 0158_audience; no longer read or written, kept for a rollback (see `audience`). */
+  legacyVisibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** „Wer sieht …?“: the canonical comma list of shared/domain/audience.ts ('' = nur Träger). */
+  audience: audienceColumn(),
 }, table => [index('facility_notes_facility').on(table.facilityId)])
 
 /**
@@ -2382,7 +2411,10 @@ export const contactCategories = sqliteTable('contact_categories', {
   facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   sortOrder: integer('sort_order').notNull().default(0),
-  visibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** Until 0158_audience; no longer read or written, kept for a rollback (see `audience`). */
+  legacyVisibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** „Wer sieht …?“: the canonical comma list of shared/domain/audience.ts ('' = nur Träger). */
+  audience: audienceColumn(),
 },table => [uniqueIndex('contact_categories_facility_name').on(table.facilityId, sql`lower(${table.name})`)])
 
 /**
@@ -2411,7 +2443,10 @@ export const contacts = sqliteTable('contacts', {
   city: text('city').notNull().default(''),
   website: text('website').notNull().default(''),
   note: text('note').notNull().default(''),
-  visibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** Until 0158_audience; no longer read or written, kept for a rollback (see `audience`). */
+  legacyVisibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** „Wer sieht …?“: the canonical comma list of shared/domain/audience.ts ('' = nur Träger). */
+  audience: audienceColumn(),
   sortOrder: integer('sort_order').notNull().default(0),
   updatedAt: text('updated_at').notNull(),
   updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
@@ -2444,7 +2479,10 @@ export const knowledgeCategories = sqliteTable('knowledge_categories', {
   parentId: integer('parent_id').references((): AnySQLiteColumn => knowledgeCategories.id),
   name: text('name').notNull(),
   sortOrder: integer('sort_order').notNull().default(0),
-  visibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** Until 0158_audience; no longer read or written, kept for a rollback (see `audience`). */
+  legacyVisibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** „Wer sieht …?“: the canonical comma list of shared/domain/audience.ts ('' = nur Träger). */
+  audience: audienceColumn(),
 }, table => [
   uniqueIndex('knowledge_categories_facility_parent_name').on(table.facilityId, sql`(case when ${table.parentId} is null then 0 else ${table.parentId} end)`, sql`lower(${table.name})`),
   index('knowledge_categories_parent').on(table.parentId),
@@ -2467,7 +2505,10 @@ export const knowledgeEntries = sqliteTable('knowledge_entries', {
   categoryName: text('category_name'),
   /** An entry for all facilities: the subcategory name within `categoryName` (null = directly in the category). */
   subcategoryName: text('subcategory_name'),
-  visibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** Until 0158_audience; no longer read or written, kept for a rollback (see `audience`). */
+  legacyVisibility: text('visibility', { enum: TEMPLATE_VISIBILITIES }).notNull().default('all'),
+  /** „Wer sieht …?“: the canonical comma list of shared/domain/audience.ts ('' = nur Träger). */
+  audience: audienceColumn(),
   kind: text('kind', { enum: ['file', 'link', 'text'] }).notNull(),
   title: text('title').notNull(),
   description: text('description').notNull().default(''),
@@ -2611,7 +2652,10 @@ export const signRequests = sqliteTable('sign_requests', {
   fileSize: integer('file_size').notNull(),
   fileSha256: text('file_sha256').notNull(),
   sourceFolder: text('source_folder', { enum: EMPLOYEE_DOCUMENT_FOLDERS }),
-  sourceVisibility: text('source_visibility', { enum: TEMPLATE_VISIBILITIES }),
+  /** Until 0158_audience; no longer read or written, kept for a rollback (see `sourceAudience`). */
+  legacySourceVisibility: text('source_visibility', { enum: TEMPLATE_VISIBILITIES }),
+  /** The template's audience where it showed for the sender when sent (canonical comma list); null for a document. */
+  sourceAudience: audience('source_audience'),
   sourceEmployeeId: integer('source_employee_id').references(() => employees.id, { onDelete: 'set null' }),
   deletedAt: text('deleted_at'),
   targetFolder: text('target_folder', { enum: EMPLOYEE_DOCUMENT_FOLDERS }).notNull(),

@@ -85,7 +85,7 @@ describe('the notes routes with „Notizen: lesen“ as a switch', () => {
     lead = addUser(db, 'gl', 'group_lead', addEmployee(db, 'Gerda'))
     leitung = addUser(db, 'leitung', 'admin')
     tablet = addUser(db, 'tablet', 'terminal')
-    createNote(db, leitung as SessionUser & { facilityId: number }, { groupId: null, validUntil: null, text: 'Elternabend', visibility: 'all' })
+    createNote(db, leitung as SessionUser & { facilityId: number }, { groupId: null, validUntil: null, text: 'Elternabend', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
   })
 
   it('let every role read by default', async () => {
@@ -98,7 +98,7 @@ describe('the notes routes with „Notizen: lesen“ as a switch', () => {
     saveRoleBundle(db, 'group_lead', 'notesWrite', false)
     expect(await refusal(() => call(list, annaUser))).toEqual([403, 'forbidden'])
     expect(await refusal(() => call(list, lead))).toEqual([403, 'forbidden'])
-    const body = { groupId: null, validUntil: null, text: 'Neu', visibility: 'all' }
+    const body = { groupId: null, validUntil: null, text: 'Neu', audience: ['admin', 'group_lead', 'staff', 'tablet'] }
     expect(await refusal(() => call(create, lead, { body }))).toEqual([403, 'forbidden'])
     expect(await texts(leitung)).toEqual(['Elternabend'])
     expect(await texts(tablet)).toEqual(['Elternabend'])

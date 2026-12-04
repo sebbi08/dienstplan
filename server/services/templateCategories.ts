@@ -2,9 +2,11 @@ import { and, asc, count, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { inFacilityScope, reachesAudience } from '../../shared/domain/documentTargets'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import {
-  categoriesInTreeOrder, categoryNameList, categoryPlacer, foldCategoryName, seesAll, seesCategoryNode, spotVisibilities,
-  stricterVisibility, swappedSiblings, TEMPLATE_VISIBILITIES, visibleTemplateLevels, type TemplateVisibility,
+  categoriesInTreeOrder, categoryNameList, categoryPlacer, foldCategoryName, seesAll, seesCategoryNode, spotAudiences, swappedSiblings,
 } from '../../shared/domain/templateCategories'
+import {
+  canonicalAudience, intersectAudiences, losesAudience, mayGiveAudience, storedAudience, type AudienceKey, type AudienceSet,
+} from '../../shared/domain/audience'
 import type { CategoryNameDto, Role, SessionUser, TemplateCategoryDto, TemplateCategoryInput } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { formTemplates, printTemplates, templateCategories } from '../db/schema'
@@ -18,10 +20,11 @@ import { loadTargets } from './documentTargets'
  * and „Wer sieht sie?“ applies to both (server/services/formTemplateCategories.ts for the Bögen).
  * Whoever maintains either kind – printTemplates.edit (the PDF templates) or formTemplates.manage (the Bögen) – maintains
  * the categories of the facility they work in: create, rename, order and delete an empty one, each only those they see
- * (by role; a subcategory only with its category): a category for the Träger alone is the Träger's to create, change and
- * delete, and a Leitung can neither see it (404) nor give a category that visibility (403); a Mitarbeiter only those
- * visible to all. Another facility's category is 404 as well. Changing who sees a category, or moving it, while it (or a
- * subcategory of it) holds entries of a kind the actor does not maintain is refused (403 template_category_other_kind):
+ * (by role, „Wer sieht sie?“ of shared/domain/audience.ts; a subcategory only with its category): a category without
+ * „Leitung“ is the Träger's to create, change and delete, a Leitung can neither see it (404) nor untick „Leitung“ (403);
+ * anyone else (a Mitarbeiter with the right) only those ticked for them. Another facility's category is 404 as well.
+ * Changing who sees a category, or moving it, while it (or a subcategory of it) holds entries of a kind the actor does
+ * not maintain is refused (403 template_category_other_kind):
  * nobody gains control over entries they could not change before. Making Bögen invisible to some who fill them in needs
  * the editor's confirmation (409 template_category_hides_forms without `confirmHidingForms`).
  */
@@ -69,7 +72,7 @@ export function listCategories(db: Db, viewer: CategoryViewer): TemplateCategory
   const globalCounts = new Map<number, number>()
   const globals = db.select({
     id: printTemplates.id, name: printTemplates.categoryName, subcategoryName: printTemplates.subcategoryName,
-    visibility: printTemplates.visibility, allFacilities: printTemplates.allFacilities,
+    audience: printTemplates.audience, allFacilities: printTemplates.allFacilities,
   }).from(printTemplates).where(isNull(printTemplates.facilityId)).all()
   // Only those for this facility („Gilt für“) whose groups allow the viewer.
   const targets = loadTargets(db, 'template', globals)
@@ -79,12 +82,12 @@ export function listCategories(db: Db, viewer: CategoryViewer): TemplateCategory
     const shownIn = spot.subcategory ?? spot.category
     const itemTargets = targets.get(global.id)
     if (!itemTargets || !reachesAudience(itemTargets, viewer.facilityId, audience)) continue
-    if (shownIn && seesAll(viewer.role, [global.visibility, ...spotVisibilities(spot)])) {
+    if (shownIn && seesAll(viewer.role, [global.audience, ...spotAudiences(spot)])) {
       globalCounts.set(shownIn.id, (globalCounts.get(shownIn.id) ?? 0) + 1)
     }
   }
   return rows.map(row => ({
-    id: row.id, parentId: row.parentId, name: row.name, visibility: row.visibility,
+    id: row.id, parentId: row.parentId, name: row.name, audience: row.audience,
     templateCount: counts.get(row.id) ?? 0, formCount: formCounts.get(row.id) ?? 0, globalCount: globalCounts.get(row.id) ?? 0,
     hiddenSubcategories: all.filter(child => child.parentId === row.id && !seesCategoryNode(viewer.role, child, all)).length,
   }))
@@ -109,7 +112,7 @@ function assertEditor(actor: Pick<CategoryActor, 'permissions'>): void {
   if (!maintainsCategories(actor.permissions)) throw new ServiceError(403, 'forbidden')
 }
 
-/** The category and, for a category, its subcategories (what its visibility and its place cover). */
+/** The category and, for a category, its subcategories (what its „Wer sieht sie?“ and its place cover). */
 const coveredBy = (row: CategoryRow, all: readonly CategoryRow[]) => [row, ...(row.parentId === null ? all.filter(child => child.parentId === row.id) : [])]
 
 /**
@@ -145,15 +148,11 @@ function assertMaintainsEntries(db: Db, actor: CategoryActor, row: CategoryRow, 
   return entries
 }
 
-/** The visibility that applies to an entry filed in the category row (with its category's for a subcategory). */
-function effectiveVisibility(row: CategoryRow, all: readonly CategoryRow[], own: TemplateVisibility = row.visibility, parentOverride?: TemplateVisibility): TemplateVisibility {
+/** The audience that applies to an entry filed in the category row (with its category's for a subcategory). */
+function effectiveAudience(row: CategoryRow, all: readonly CategoryRow[], own: AudienceSet = row.audience, parentOverride?: AudienceSet): AudienceKey[] {
   const parent = row.parentId === null ? undefined : all.find(other => other.id === row.parentId)
-  return stricterVisibility(own, parent ? parentOverride ?? parent.visibility : 'all')
+  return parent ? intersectAudiences(own, parentOverride ?? parent.audience) : intersectAudiences(own)
 }
-
-/** Whether `after` hides from someone who saw `before` (fewer people see it). */
-const narrower = (after: TemplateVisibility, before: TemplateVisibility) =>
-  TEMPLATE_VISIBILITIES.indexOf(after) > TEMPLATE_VISIBILITIES.indexOf(before)
 
 /** A category the actor maintains: one of their facility they see (else 404 template_category_not_found). */
 function loadEditable(db: Db, actor: CategoryActor, id: number): { row: CategoryRow; all: CategoryRow[] } {
@@ -178,14 +177,16 @@ export function checkedCategoryName(name: string): string {
  */
 function checkedInput(
   actor: CategoryActor, all: readonly CategoryRow[], input: TemplateCategoryInput, parentId: number | null, current: CategoryRow | null,
-): { name: string; visibility: TemplateVisibility } {
+): { name: string; audience: AudienceKey[] } {
   const name = checkedCategoryName(input.name)
-  if (!visibleTemplateLevels(actor.role).includes(input.visibility)) throw new ServiceError(403, 'forbidden')
+  // Only the Träger leaves out „Leitung“ (and nobody gives what they would no longer see themselves).
+  const audience = canonicalAudience(input.audience)
+  if (!mayGiveAudience(actor.role, audience)) throw new ServiceError(403, 'forbidden')
   if (name !== current?.name) {
     const clash = all.some(row => row.id !== current?.id && row.parentId === parentId && comparableCategoryName(row.name) === comparableCategoryName(name))
     if (clash) throw new ServiceError(409, 'template_category_name_taken')
   }
-  return { name, visibility: input.visibility }
+  return { name, audience }
 }
 
 /**
@@ -211,20 +212,20 @@ export function createCategory(db: Db, actor: CategoryActor, input: TemplateCate
 
 /**
  * Renames the category and changes who sees it (and its entries); where it sits (category or subcategory) stays. A new
- * visibility needs the right for every kind of entry in it (403 template_category_other_kind); when it hides Bögen from
+ * „Wer sieht sie?“ needs the right for every kind of entry in it (403 template_category_other_kind); when it hides Bögen from
  * some who saw them – also those of its subcategories – the editor confirms it (`confirmHidingForms`, else 409
  * template_category_hides_forms).
  */
 export function updateCategory(db: Db, actor: CategoryActor, id: number, input: TemplateCategoryInput): void {
   const { row, all } = loadEditable(db, actor, id)
   const values = checkedInput(actor, all, input, row.parentId, row)
-  if (values.visibility !== row.visibility) {
+  if (storedAudience(values.audience) !== storedAudience(row.audience)) {
     const { forms } = assertMaintainsEntries(db, actor, row, all)
     const hides = forms.some((form) => {
       const filed = all.find(category => category.id === form.categoryId)!
-      const before = effectiveVisibility(filed, all)
-      const after = filed.id === row.id ? effectiveVisibility(filed, all, values.visibility) : effectiveVisibility(filed, all, filed.visibility, values.visibility)
-      return narrower(after, before)
+      const before = effectiveAudience(filed, all)
+      const after = filed.id === row.id ? effectiveAudience(filed, all, values.audience) : effectiveAudience(filed, all, filed.audience, values.audience)
+      return losesAudience(before, after).length > 0
     })
     if (hides && !input.confirmHidingForms) throw new ServiceError(409, 'template_category_hides_forms')
   }

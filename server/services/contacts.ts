@@ -1,11 +1,14 @@
 import { and, asc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import {
-  CONTACT_LIMITS, DEFAULT_CONTACT_CATEGORIES, comparableContactName, contactLevels, contactViewLevel, contactVisibility, isEmailAddress,
-  isSchoolCategory, normalizedWebsite, seesAtLevel, seesProviderContacts,
+  canonicalAudience, contactAudienceViewer, EVERYONE, mayGiveAudience, seesAudience, type AudienceKey, type AudienceSet, type AudienceViewer,
+} from '../../shared/domain/audience'
+import {
+  CONTACT_LIMITS, DEFAULT_CONTACT_CATEGORIES, comparableContactName, contactAudience, hiddenFromLeitung, isEmailAddress,
+  isSchoolCategory, normalizedWebsite,
 } from '../../shared/domain/contacts'
 import { groupsAllow, inFacilityScope, isOrphan, type Audience, type DocumentScope, type ItemTargets } from '../../shared/domain/documentTargets'
 import { can } from '../../shared/domain/permissions'
-import { swappedSiblings, type TemplateVisibility } from '../../shared/domain/templateCategories'
+import { swappedSiblings } from '../../shared/domain/templateCategories'
 import type {
   ContactCategoryDto, ContactCategoryInput, ContactDto, ContactInput, ContactsDto, Role, SchoolOptionDto, SessionUser,
 } from '../../shared/types/api'
@@ -25,9 +28,9 @@ import {
  * („Gilt für“, shared/domain/documentTargets.ts: all groups, or their home group chosen; at the tablet the unlocking
  * person's). Contacts of the Träger (`facilityId` null, contacts.global) show in all facilities or in those chosen.
  * Another facility's contact or category is 404. On top, each category says who sees it and its contacts („Wer sieht
- * sie?“, like the print template categories; the stricter of category and contact wins, shared/domain/contacts.ts): a
- * category for Leitung and Träger hides its contacts from the staff and the tablet, one for the Träger alone also from
- * the Leitung, who can neither see it (404) nor give a category that visibility (403).
+ * sie?“, the checkboxes Leitung, Gruppenleitung, Mitarbeitende, Tablet of shared/domain/audience.ts; only those ticked in
+ * both category and contact see it, shared/domain/contacts.ts). „Leitung“ is whoever maintains the address book; a
+ * category or contact without „Leitung“ is the Träger's: the others can neither see it (404) nor untick „Leitung“ (403).
  */
 export type ContactViewer = Pick<SessionUser, 'role' | 'permissions'> & { facilityId: number; homeGroupId?: number | null }
 export type ContactActor = Pick<SessionUser, 'id' | 'role' | 'permissions'> & { facilityId: number }
@@ -42,12 +45,12 @@ function assertManager(actor: Pick<SessionUser, 'permissions'>): void {
   if (!manages(actor)) throw new ServiceError(403, 'forbidden')
 }
 
-/** The widest visibility the viewer sees: the staff and the tablet 'all', Leitung 'managers', the Träger 'provider'. */
-const levelOf = (viewer: Pick<SessionUser, 'role' | 'permissions'>): TemplateVisibility => contactViewLevel(viewer.role, manages(viewer))
+/** Who the viewer counts as for „Wer sieht …?“: the Träger all, whoever maintains the contacts Leitung, else their role. */
+const audienceViewer = (viewer: Pick<SessionUser, 'role' | 'permissions'>): AudienceViewer => contactAudienceViewer(viewer.role, manages(viewer))
 
 /** Whether the viewer sees the category (and so the contacts filed in it). */
-const seesCategory = (viewer: Pick<SessionUser, 'role' | 'permissions'>, row: Pick<CategoryRow, 'visibility'>) =>
-  seesAtLevel(levelOf(viewer), row.visibility)
+const seesCategory = (viewer: Pick<SessionUser, 'role' | 'permissions'>, row: Pick<CategoryRow, 'audience'>) =>
+  seesAudience(audienceViewer(viewer), row.audience)
 
 // ---- categories ------------------------------------------------------------
 
@@ -89,27 +92,28 @@ function loadCategory(db: Db, actor: ContactActor, id: number): CategoryRow {
   return row
 }
 
-/** „Wer sieht sie?“ as the actor may give it: one of the visibilities they see (else 403: a Leitung not „nur Träger“). */
-function checkedVisibility(actor: ContactActor, visibility: TemplateVisibility): TemplateVisibility {
-  if (!contactLevels(levelOf(actor)).includes(visibility)) throw new ServiceError(403, 'forbidden')
-  return visibility
+/** „Wer sieht sie?“ as the actor may give it: the Träger any, everyone else only with „Leitung“ ticked (else 403). */
+function checkedAudience(actor: ContactActor, audience: AudienceSet): AudienceKey[] {
+  const checked = canonicalAudience(audience)
+  if (!mayGiveAudience(audienceViewer(actor), checked)) throw new ServiceError(403, 'forbidden')
+  return checked
 }
 
 /** A new category at the end of the facility's list (for all unless said otherwise); returns its id. */
 export function createContactCategory(db: Db, actor: ContactActor, input: ContactCategoryInput): number {
   assertManager(actor)
-  const visibility = checkedVisibility(actor, input.visibility ?? 'all')
+  const audience = checkedAudience(actor, input.audience ?? EVERYONE)
   const name = uniqueCategoryName(db, actor.facilityId, input.name, null)
   const last = facilityContactCategories(db, actor.facilityId).at(-1)
-  return db.insert(contactCategories).values({ facilityId: actor.facilityId, name, visibility, sortOrder: last ? last.sortOrder + 1 : 0 })
+  return db.insert(contactCategories).values({ facilityId: actor.facilityId, name, audience, sortOrder: last ? last.sortOrder + 1 : 0 })
     .returning({ id: contactCategories.id }).get().id
 }
 
-/** Renames the category and sets who sees it (without `visibility` that stays as it is). */
+/** Renames the category and sets who sees it (without `audience` that stays as it is). */
 export function renameContactCategory(db: Db, actor: ContactActor, id: number, input: ContactCategoryInput): void {
   const current = loadCategory(db, actor, id)
-  const visibility = checkedVisibility(actor, input.visibility ?? current.visibility)
-  db.update(contactCategories).set({ name: uniqueCategoryName(db, actor.facilityId, input.name, current), visibility })
+  const audience = checkedAudience(actor, input.audience ?? current.audience)
+  db.update(contactCategories).set({ name: uniqueCategoryName(db, actor.facilityId, input.name, current), audience })
     .where(eq(contactCategories.id, id)).run()
 }
 
@@ -197,13 +201,13 @@ function placer(categories: readonly CategoryRow[], facilityId: number, targets:
 const audienceOf = (viewer: { role: Role; homeGroupId?: number | null }): Audience => ({ role: viewer.role, homeGroupId: viewer.homeGroupId ?? null })
 
 /**
- * Whether the viewer sees the contact placed so: as far as the category's and the contact's own visibility allow (the
+ * Whether the viewer sees the contact placed so: as far as the category's and the contact's own „Wer sieht …?“ allow (the
  * stricter wins); whoever maintains the contacts then every such contact for the facility, everyone else (Mitarbeiter,
  * Gruppenleitung, the tablet) only those for all whose groups allow them (all groups, or their home group chosen there;
  * at the tablet the unlocking person's).
  */
-function seesContact(viewer: ContactViewer, row: Pick<ContactRow, 'visibility'>, placement: Placement): boolean {
-  if (!seesAtLevel(levelOf(viewer), contactVisibility(placement.category?.visibility ?? null, row.visibility))) return false
+function seesContact(viewer: ContactViewer, row: Pick<ContactRow, 'audience'>, placement: Placement): boolean {
+  if (!seesAudience(audienceViewer(viewer), contactAudience(placement.category?.audience ?? null, row.audience))) return false
   if (manages(viewer)) return true
   return !placement.targets || groupsAllow(placement.targets, viewer.facilityId, audienceOf(viewer))
 }
@@ -254,7 +258,7 @@ export function listContacts(db: Db, viewer: ContactViewer): ContactsDto {
   return {
     // Only the categories the viewer sees: the names of the others never reach them.
     categories: categories.filter(category => seesCategory(viewer, category)).map((category): ContactCategoryDto => ({
-      id: category.id, name: category.name, visibility: category.visibility, contactCount: counts.get(category.id) ?? 0,
+      id: category.id, name: category.name, audience: category.audience, contactCount: counts.get(category.id) ?? 0,
       ownCount: managing ? owns.get(category.id) ?? 0 : 0,
     })),
     contacts: rows.map(({ row, category, targets }): ContactDto => {
@@ -276,7 +280,7 @@ export function listContacts(db: Db, viewer: ContactViewer): ContactsDto {
         city: row.city,
         website: row.website,
         note: row.note,
-        visibility: row.visibility,
+        audience: row.audience,
         updatedAt: managing ? row.updatedAt : '',
         updatedBy: row.updatedBy === null ? null : usernames.get(row.updatedBy) ?? null,
         canEdit,
@@ -334,7 +338,7 @@ function checkedFields(actor: ContactActor, input: ContactInput) {
     city: field(input.city, CONTACT_LIMITS.city),
     website,
     note: field(input.note, CONTACT_LIMITS.note),
-    visibility: checkedVisibility(actor, input.visibility),
+    audience: checkedAudience(actor, input.audience),
   }
 }
 
@@ -342,7 +346,7 @@ function checkedFields(actor: ContactActor, input: ContactInput) {
 function chosenCategory(db: Db, actor: ContactActor, id: number | null | undefined): number {
   const row = id == null
     ? undefined
-    : db.select({ id: contactCategories.id, visibility: contactCategories.visibility }).from(contactCategories)
+    : db.select({ id: contactCategories.id, audience: contactCategories.audience }).from(contactCategories)
       .where(and(eq(contactCategories.id, id), eq(contactCategories.facilityId, actor.facilityId))).get()
   if (!row || !seesCategory(actor, row)) throw new ServiceError(400, 'contact_category_invalid')
   return row.id
@@ -441,8 +445,8 @@ export function contactTargetOptions(db: Db, actor: ContactActor) {
 
 // ---- the future school of a child ------------------------------------------
 
-/** Whether the viewer is offered the schools for the Träger alone too (the Träger who maintains the address book). */
-export const withProviderSchools = (viewer: Pick<SessionUser, 'role' | 'permissions'>): boolean => seesProviderContacts(viewer.role, manages(viewer))
+/** Whether the viewer is offered the schools without „Leitung“ too (the Träger who maintains the address book). */
+export const withProviderSchools = (viewer: Pick<SessionUser, 'role' | 'permissions'>): boolean => viewer.role === 'provider' && manages(viewer)
 
 /** The shown name of a school: the organisation with the city („Grundschule Süd, Heidelberg“). */
 const schoolName = (row: Pick<ContactRow, 'organisation' | 'city'>) => (row.city ? `${row.organisation}, ${row.city}` : row.organisation)
@@ -452,8 +456,8 @@ const schoolName = (row: Pick<ContactRow, 'organisation' | 'city'>) => (row.city
  * „Gilt für“ includes the facility (the groups do not matter for this link), that show in a category whose name
  * contains „Schule“ (a contact of the Träger without such a category: when its own category name does), alphabetical.
  * Only their names, also for whoever does not see every contact (one for Leitung and Träger too): the child's record is
- * the place this is chosen. A contact for the Träger alone (its own „Wer sieht ihn?“ or its category's) is offered only
- * to the Träger (`withProviderOnly`, see `seesProviderContacts`); a school linked before stays readable (`schoolNameOf`).
+ * the place this is chosen. A contact without „Leitung“ where it shows (its own „Wer sieht ihn?“ or its category's) is offered only
+ * to the Träger (`withProviderOnly`, see `withProviderSchools`); a school linked before stays readable (`schoolNameOf`).
  */
 export function schoolOptions(db: Db, facilityId: number, withProviderOnly = false): SchoolOptionDto[] {
   const all = db.select().from(contacts).where(ofFacility(facilityId)).all()
@@ -462,7 +466,7 @@ export function schoolOptions(db: Db, facilityId: number, withProviderOnly = fal
     .filter((row) => {
       const placement = place(row)
       if (placement === null) return false
-      if (!withProviderOnly && contactVisibility(placement.category?.visibility ?? null, row.visibility) === 'provider') return false
+      if (!withProviderOnly && hiddenFromLeitung(contactAudience(placement.category?.audience ?? null, row.audience))) return false
       return isSchoolCategory(placement.category?.name ?? (row.facilityId === null ? row.categoryName ?? '' : ''))
     })
     .map(row => ({ id: row.id, name: schoolName(row) }))
@@ -494,7 +498,7 @@ export function contactForScope(db: Db, scope: number | null, contactId: number)
 
 /**
  * The checked „künftige Schule“ of a child of the facility: none, one of `schoolOptions`, or the stored one even when it
- * no longer is (its category was renamed, or its „Gilt für“ or visibility changed); else 400 future_school_invalid.
+ * no longer is (its category was renamed, or its „Gilt für“ or „Wer sieht ihn?“ changed); else 400 future_school_invalid.
  * `withProviderOnly`: the Träger may also choose a school for the Träger alone.
  */
 export function checkedFutureSchool(

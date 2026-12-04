@@ -1276,11 +1276,11 @@ describe('upgrading a filled database through migrateDb', () => {
       .map(column => { const { name, notnull } = column as Record<string, unknown>; return [name, notnull] }))
       // 0063_template_categories adds the category reference (and its index, see there); 0108 makes it optional (none
       // for the templates of all facilities) and adds their category name and visibility; 0112 whether it is a form; 0115 the subcategory name;
-      // 0117 „Gilt für“ alle Einrichtungen.
+      // 0117 „Gilt für“ alle Einrichtungen; 0158 „Wer sieht ihn?“ as checkboxes (`audience`, `visibility` kept for a rollback).
       .toEqual([
         ['id', 1], ['facility_id', 0], ['title', 1], ['category', 1], ['category_id', 0], ['category_name', 0], ['visibility', 1],
         ['mime_type', 1], ['size', 1], ['data', 1], ['uploaded_by', 0], ['uploaded_at', 1], ['updated_at', 1], ['fillable', 0], ['subcategory_name', 0],
-        ['all_facilities', 1],
+        ['all_facilities', 1], ['audience', 1],
       ])
     expect(sqlite.prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'print_templates' AND name = 'print_templates_facility'`).all())
       .toEqual([{ name: 'print_templates_facility' }])
@@ -1888,9 +1888,9 @@ describe('upgrading a filled database through migrateDb', () => {
 Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     `)
     migrateDb(db, MIGRATIONS)
-    // Without `visibility`, which 0068_note_visibility adds (its own test below).
+    // Without `visibility` and `audience`, which 0068_note_visibility and 0158_audience add (their own tests).
     const rows = (sqlite.prepare('SELECT * FROM facility_notes ORDER BY id').all() as Record<string, unknown>[])
-      .map(({ visibility: _, ...rest }) => rest)
+      .map(({ visibility: _, audience: _audience, ...rest }) => rest)
     expect(rows).toEqual([
       { id: 1, facility_id: 1, group_id: null, valid_until: '2026-12-31', text: 'Elternabend am Freitag',
         created_at: '2026-11-01T08:00:00.000Z', created_by: 'Lea', updated_at: null, updated_by: null },
@@ -1921,10 +1921,11 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     migrateDb(db, MIGRATIONS)
     expect(sqlite.prepare('SELECT * FROM facility_notes ORDER BY id').all()).toEqual([
       { id: 1, facility_id: 1, group_id: null, valid_until: '2026-12-31', text: 'Elternabend am Freitag',
-        created_at: '2026-11-01T08:00:00.000Z', created_by: 'Lea', updated_at: null, updated_by: null, visibility: 'all' },
+        created_at: '2026-11-01T08:00:00.000Z', created_by: 'Lea', updated_at: null, updated_by: null, visibility: 'all',
+        audience: 'admin,group_lead,staff,tablet' },
       { id: 2, facility_id: 1, group_id: 1, valid_until: null, text: 'Ausflug',
         created_at: '2026-11-02T08:00:00.000Z', created_by: 'Gina', updated_at: '2026-11-03T08:00:00.000Z', updated_by: 'Lea',
-        visibility: 'all' },
+        visibility: 'all', audience: 'admin,group_lead,staff,tablet' },
     ])
     sqlite.exec('INSERT INTO facility_notes (facility_id, text, created_at, created_by) VALUES (1, \'neu\', \'now\', \'Lea\')')
     expect(sqlite.prepare('SELECT id, visibility FROM facility_notes WHERE text = \'neu\'').get()).toEqual({ id: 3, visibility: 'all' })

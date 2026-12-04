@@ -10,7 +10,7 @@ import { uploadTemplate } from '../../server/services/printTemplates'
 import {
   createCategory, deleteCategory, globalCategoryNames, listCategories, moveCategory, updateCategory,
 } from '../../server/services/templateCategories'
-import type { TemplateVisibility } from '../../shared/domain/templateCategories'
+import { aud, level, type Level } from '../helpers/audience'
 import type { PermissionKey } from '../../shared/domain/permissions'
 import type { Role } from '../../shared/types/api'
 import { addFacility, addUser, createTestDb, errorCode, permissionsOf } from '../helpers/fixtures'
@@ -24,8 +24,8 @@ describe('template categories', () => {
   const provider = as('provider')
   const leitung = as('admin')
   const create = (
-    by: { role: Role; permissions: ReadonlySet<PermissionKey>; facilityId: number }, name: string, visibility: TemplateVisibility = 'all',
-  ) => createCategory(db, by, { name, visibility })
+    by: { role: Role; permissions: ReadonlySet<PermissionKey>; facilityId: number }, name: string, visibility: Level = 'all',
+  ) => createCategory(db, by, { name, audience: aud(visibility) })
   const names = (role: Role, facilityId = 1) => listCategories(db, { role, facilityId }).map(category => category.name)
 
   it('starts a new database and every new facility with the default categories, visible to all, as own copies', () => {
@@ -33,13 +33,13 @@ describe('template categories', () => {
     expect(DEFAULT_TEMPLATE_CATEGORIES).toEqual(['Eingewöhnungsmappe', 'Mitarbeitermappe', 'Eltern', 'Gesundheit', 'Personal'])
     // After them the example categories of the Bögen (0128, now in the same list since 0133), holding the starters.
     const examples = EXAMPLE_FORM_CATEGORIES.map(example => example.name)
-    expect(listCategories(fresh, leitung).map(category => [category.name, category.visibility, category.templateCount]))
+    expect(listCategories(fresh, leitung).map(category => [category.name, level(category.audience), category.templateCount]))
       .toEqual([...DEFAULT_TEMPLATE_CATEGORIES, ...examples].map(name => [name, 'all', 0]))
     const krippe = addFacility(fresh, 'Krippe')
     const copies = listCategories(fresh, as('admin', krippe))
-    expect(copies.map(category => [category.name, category.visibility])).toEqual([...DEFAULT_TEMPLATE_CATEGORIES, ...examples].map(name => [name, 'all']))
+    expect(copies.map(category => [category.name, level(category.audience)])).toEqual([...DEFAULT_TEMPLATE_CATEGORIES, ...examples].map(name => [name, 'all']))
     // Copies: renaming one in the new facility leaves the first facility's alone.
-    updateCategory(fresh, as('admin', krippe), copies[2]!.id, { name: 'Elternbriefe', visibility: 'all' })
+    updateCategory(fresh, as('admin', krippe), copies[2]!.id, { name: 'Elternbriefe', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     const namesIn = (facilityId: number) => listCategories(fresh, { role: 'admin', facilityId }).map(category => category.name)
     expect(namesIn(krippe)[2]).toBe('Elternbriefe')
     expect(namesIn(1)[2]).toBe('Eltern')
@@ -56,8 +56,8 @@ describe('template categories', () => {
       const eltern = create(leitung, '  Eltern ')
       create(provider, 'Personal', 'managers')
       expect(listCategories(db, provider)).toEqual([
-        { id: eltern, parentId: null, name: 'Eltern', visibility: 'all', templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0 },
-        { id: expect.any(Number), parentId: null, name: 'Personal', visibility: 'managers', templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0 },
+        { id: eltern, parentId: null, name: 'Eltern', audience: ['admin', 'group_lead', 'staff', 'tablet'], templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0 },
+        { id: expect.any(Number), parentId: null, name: 'Personal', audience: ['admin'], templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0 },
       ])
     })
 
@@ -82,12 +82,12 @@ describe('template categories', () => {
       const id = create(leitung, 'Übungen')
       // A twin the free-text categories could leave behind (the database index folds ASCII letters only).
       const twin = db.insert(templateCategories).values({ facilityId: 1, name: 'übungen', sortOrder: 9 }).returning().get().id
-      updateCategory(db, leitung, id, { name: 'Übungen', visibility: 'managers' })
-      updateCategory(db, leitung, twin, { name: 'übungen', visibility: 'all' })
-      expect(listCategories(db, leitung).map(category => [category.name, category.visibility]))
+      updateCategory(db, leitung, id, { name: 'Übungen', audience: ['admin'] })
+      updateCategory(db, leitung, twin, { name: 'übungen', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
+      expect(listCategories(db, leitung).map(category => [category.name, level(category.audience)]))
         .toEqual([['Übungen', 'managers'], ['übungen', 'all']])
       // Renaming one into the other's name is a clash.
-      expect(errorCode(() => updateCategory(db, leitung, twin, { name: 'ÜBUNGEN', visibility: 'all' }))).toBe('template_category_name_taken')
+      expect(errorCode(() => updateCategory(db, leitung, twin, { name: 'ÜBUNGEN', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('template_category_name_taken')
     })
 
     it('shows each viewer only the categories of their level', () => {
@@ -112,8 +112,8 @@ describe('template categories', () => {
       create(provider, 'Personal', 'managers')
       create(leitung, 'Eltern')
       const traeger = { ...addUser(db, 'traeger', 'provider'), facilityId: 1 }
-      const forAll = (title: string, categoryName: string, visibility: TemplateVisibility = 'all') =>
-        uploadTemplate(db, traeger, { title, categoryName, visibility, scope: 'all' }, { data: pdf, filename: 'x.pdf' })
+      const forAll = (title: string, categoryName: string, visibility: Level = 'all') =>
+        uploadTemplate(db, traeger, { title, categoryName, audience: aud(visibility), scope: 'all' }, { data: pdf, filename: 'x.pdf' })
       forAll('Urlaubsantrag', ' personal ')
       forAll('Dienstreise', 'Personal', 'managers')
       forAll('Nur Träger', 'Personal', 'provider')
@@ -146,10 +146,10 @@ describe('template categories', () => {
       const theirs = create(as('admin', krippe), 'Krippenbriefe')
       create(leitung, 'Eltern')
       expect(names('admin', 1)).toEqual(['Eltern'])
-      expect(errorCode(() => updateCategory(db, leitung, theirs, { name: 'X', visibility: 'all' }))).toBe('template_category_not_found')
+      expect(errorCode(() => updateCategory(db, leitung, theirs, { name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('template_category_not_found')
       expect(errorCode(() => moveCategory(db, leitung, theirs, 'up'))).toBe('template_category_not_found')
       expect(errorCode(() => deleteCategory(db, leitung, theirs))).toBe('template_category_not_found')
-      expect(errorCode(() => updateCategory(db, provider, theirs, { name: 'X', visibility: 'all' }))).toBe('template_category_not_found')
+      expect(errorCode(() => updateCategory(db, provider, theirs, { name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('template_category_not_found')
       expect(names('admin', krippe)).toEqual(['Krippenbriefe'])
     })
 
@@ -167,25 +167,25 @@ describe('template categories', () => {
     it('renames and changes the visibility, unique names again', () => {
       const id = create(leitung, 'Eltern')
       create(leitung, 'Personal')
-      updateCategory(db, leitung, id, { name: ' Elternbriefe ', visibility: 'managers' })
-      expect(listCategories(db, leitung)[0]).toMatchObject({ id, name: 'Elternbriefe', visibility: 'managers' })
+      updateCategory(db, leitung, id, { name: ' Elternbriefe ', audience: ['admin'] })
+      expect(listCategories(db, leitung)[0]).toMatchObject({ id, name: 'Elternbriefe', audience: ['admin'] })
       // The own name in another case is no clash.
-      updateCategory(db, leitung, id, { name: 'ELTERNBRIEFE', visibility: 'managers' })
-      expect(errorCode(() => updateCategory(db, leitung, id, { name: 'personal', visibility: 'all' }))).toBe('template_category_name_taken')
-      expect(errorCode(() => updateCategory(db, leitung, id, { name: '', visibility: 'all' }))).toBe('template_category_name_required')
-      expect(errorCode(() => updateCategory(db, leitung, 999, { name: 'X', visibility: 'all' }))).toBe('template_category_not_found')
+      updateCategory(db, leitung, id, { name: 'ELTERNBRIEFE', audience: ['admin'] })
+      expect(errorCode(() => updateCategory(db, leitung, id, { name: 'personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('template_category_name_taken')
+      expect(errorCode(() => updateCategory(db, leitung, id, { name: '', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('template_category_name_required')
+      expect(errorCode(() => updateCategory(db, leitung, 999, { name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('template_category_not_found')
     })
 
     it('keeps the Leitung away from the Träger\'s categories and from making one the Träger\'s', () => {
       const own = create(leitung, 'Eltern')
       const traeger = create(provider, 'Geheim', 'provider')
-      expect(errorCode(() => updateCategory(db, leitung, own, { name: 'Eltern', visibility: 'provider' }))).toBe('forbidden')
-      expect(errorCode(() => updateCategory(db, leitung, traeger, { name: 'Offen', visibility: 'all' }))).toBe('template_category_not_found')
+      expect(errorCode(() => updateCategory(db, leitung, own, { name: 'Eltern', audience: [] }))).toBe('forbidden')
+      expect(errorCode(() => updateCategory(db, leitung, traeger, { name: 'Offen', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('template_category_not_found')
       expect(errorCode(() => deleteCategory(db, leitung, traeger))).toBe('template_category_not_found')
       expect(errorCode(() => moveCategory(db, leitung, traeger, 'up'))).toBe('template_category_not_found')
-      updateCategory(db, provider, traeger, { name: 'Offen', visibility: 'all' })
-      updateCategory(db, provider, own, { name: 'Eltern', visibility: 'provider' })
-      expect(listCategories(db, provider).map(category => [category.name, category.visibility]))
+      updateCategory(db, provider, traeger, { name: 'Offen', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
+      updateCategory(db, provider, own, { name: 'Eltern', audience: [] })
+      expect(listCategories(db, provider).map(category => [category.name, level(category.audience)]))
         .toEqual([['Eltern', 'provider'], ['Offen', 'all']])
     })
   })
@@ -261,8 +261,8 @@ describe('template categories', () => {
   describe('subcategories (one level)', () => {
     const sub = (
       by: { role: Role; permissions: ReadonlySet<PermissionKey>; facilityId: number }, parentId: number, name: string,
-      visibility: TemplateVisibility = 'all',
-    ) => createCategory(db, by, { name, visibility, parentId })
+      visibility: Level = 'all',
+    ) => createCategory(db, by, { name, audience: aud(visibility), parentId })
     const tree = (role: Role, facilityId = 1) => listCategories(db, { role, facilityId })
       .map(category => (category.parentId === null ? category.name : `  ${category.name}`))
 
@@ -274,7 +274,7 @@ describe('template categories', () => {
       sub(leitung, eltern, 'Ausflüge')
       expect(tree('admin')).toEqual(['Eltern', '  Briefe', '  Ausflüge', 'Personal', '  Urlaub'])
       expect(listCategories(db, leitung).find(category => category.id === briefe))
-        .toEqual({ id: briefe, parentId: eltern, name: 'Briefe', visibility: 'all', templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0 })
+        .toEqual({ id: briefe, parentId: eltern, name: 'Briefe', audience: ['admin', 'group_lead', 'staff', 'tablet'], templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0 })
       // A new category still goes to the end of the categories.
       create(leitung, 'Gesundheit')
       expect(tree('admin').filter(name => !name.startsWith(' '))).toEqual(['Eltern', 'Personal', 'Gesundheit'])
@@ -301,9 +301,9 @@ describe('template categories', () => {
       create(leitung, 'Formulare')
       expect(errorCode(() => create(leitung, 'formulare'))).toBe('template_category_name_taken')
       const urlaub = sub(leitung, personal, 'Urlaub')
-      expect(errorCode(() => updateCategory(db, leitung, urlaub, { name: 'formulare', visibility: 'all' }))).toBe('template_category_name_taken')
+      expect(errorCode(() => updateCategory(db, leitung, urlaub, { name: 'formulare', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('template_category_name_taken')
       // Renaming keeps it where it is (a subcategory of its category).
-      updateCategory(db, leitung, urlaub, { name: 'Urlaubsanträge', visibility: 'managers' })
+      updateCategory(db, leitung, urlaub, { name: 'Urlaubsanträge', audience: ['admin'] })
       expect(listCategories(db, leitung).find(category => category.id === urlaub)).toMatchObject({ parentId: personal, name: 'Urlaubsanträge' })
     })
 
@@ -318,7 +318,7 @@ describe('template categories', () => {
       expect(tree('admin')).toEqual(['Eltern', '  Offen', 'Offen', '  Leitung'])
       expect(tree('provider')).toEqual(['Eltern', '  Offen', 'Offen', '  Leitung', 'Geheim', '  Drin'])
       // The Leitung cannot touch a subcategory of the Träger's category (404).
-      expect(errorCode(() => updateCategory(db, leitung, drin, { name: 'X', visibility: 'all' }))).toBe('template_category_not_found')
+      expect(errorCode(() => updateCategory(db, leitung, drin, { name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('template_category_not_found')
       expect(errorCode(() => moveCategory(db, leitung, drin, 'up'))).toBe('template_category_not_found')
       expect(errorCode(() => deleteCategory(db, leitung, drin))).toBe('template_category_not_found')
     })
@@ -335,11 +335,11 @@ describe('template categories', () => {
     })
 
     it('refuses a parent when a category is changed (the PUT body), takes it when one is created', () => {
-      expect(templateCategoryUpdateSchema.safeParse({ name: 'X', visibility: 'all', parentId: 3 }).success).toBe(false)
-      expect(templateCategoryUpdateSchema.safeParse({ name: 'X', visibility: 'all' }).success).toBe(true)
-      expect(templateCategorySchema.parse({ name: 'X', visibility: 'all', parentId: 3 })).toEqual({ name: 'X', visibility: 'all', parentId: 3 })
-      expect(knowledgeCategoryUpdateSchema.safeParse({ name: 'X', visibility: 'all', parentId: 3 }).success).toBe(false)
-      expect(knowledgeCategorySchema.parse({ name: 'X', visibility: 'all', parentId: null }).parentId).toBeNull()
+      expect(templateCategoryUpdateSchema.safeParse({ name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: 3 }).success).toBe(false)
+      expect(templateCategoryUpdateSchema.safeParse({ name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'] }).success).toBe(true)
+      expect(templateCategorySchema.parse({ name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: 3 })).toEqual({ name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: 3 })
+      expect(knowledgeCategoryUpdateSchema.safeParse({ name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: 3 }).success).toBe(false)
+      expect(knowledgeCategorySchema.parse({ name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: null }).parentId).toBeNull()
     })
 
     it('moves a subcategory among the subcategories of its category only', () => {

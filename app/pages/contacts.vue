@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { contactVisibility, telHref } from '#shared/domain/contacts'
+import { audienceBadge } from '#shared/domain/audience'
+import { contactAudience, telHref } from '#shared/domain/contacts'
 import { nowInBerlin } from '#shared/domain/timeRecords'
 import type { ContactDto, ContactsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -86,10 +87,10 @@ const actionsOf = (contact: ContactDto): RowAction[] => [
 ]
 /** The open sub-tab's category (none for „Alle“ and „Vom Träger“). */
 const currentCategory = computed(() => tabs.value.find(entry => entry.key === tab.value)?.category ?? null)
-/** The note at a contact not everyone sees: its own setting and its category's, the stricter wins ('' for all). */
+/** The note at a contact not everyone sees: those ticked in both its own setting and its category's ('' for all). */
 const badgeOf = (contact: ContactDto) => {
   const category = categories.value.find(entry => entry.id === contact.categoryId)
-  return t.visibilityBadge[contactVisibility(category?.visibility ?? null, contact.visibility)]
+  return audienceBadge(contactAudience(category?.audience ?? null, contact.audience))
 }
 </script>
 
@@ -129,8 +130,8 @@ const badgeOf = (contact: ContactDto) => {
       <section id="contacts-tab-panel" role="tabpanel" :aria-labelledby="`contacts-tab-${tab}`" class="space-y-2">
         <p v-if="tab === 'provider'" class="text-sm text-gray-600">{{ t.fromProviderHint }}</p>
         <!-- A category not everyone sees, as at „Vorlagen“ and „Wissen“. -->
-        <span v-else-if="currentCategory && currentCategory.visibility !== 'all'" class="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">
-          {{ t.visibilityBadge[currentCategory.visibility] }}
+        <span v-else-if="currentCategory && audienceBadge(currentCategory.audience)" class="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">
+          {{ audienceBadge(currentCategory.audience) }}
         </span>
         <p v-if="!contacts.length" class="rounded-lg bg-white p-4 text-sm text-gray-500 ring-1 ring-gray-200">{{ canManage ? t.none : t.noneStaff }}</p>
         <p v-else-if="!shown.length" class="rounded-lg bg-white p-4 text-sm text-gray-500 ring-1 ring-gray-200">

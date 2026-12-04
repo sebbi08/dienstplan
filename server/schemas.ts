@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { BEM_ANSWERS, BEM_LIMITS, BEM_MEASURE_STATUSES, BEM_STEP_KINDS } from '../shared/domain/bem'
+import { AUDIENCE_KEYS } from '../shared/domain/audience'
 import { EVENT_VISIBILITIES } from '../shared/domain/calendarEvents'
 import {
   CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, OVERVIEW_FIELD_KEYS, SHEET_COLUMNS_MAX, SHEET_NAME_MAX,
@@ -26,7 +27,6 @@ import { DECLINE_REASON_MAX, SIGN_REQUEST_NOTE_MAX, SIGN_REQUEST_TITLE_MAX, pars
 import { QUALIFICATIONS } from '../shared/domain/staffing/types'
 import { REQUIRED_DOCUMENT_MODES } from '../shared/domain/requiredDocuments'
 import { BREAK_MODES, STAMP_CHANNELS } from '../shared/domain/stamping'
-import { TEMPLATE_VISIBILITIES } from '../shared/domain/templateCategories'
 import { TEMPLATE_ENTRY_TYPES } from '../shared/domain/templateEntries'
 import { JOB_KEYS } from '../shared/domain/tvoed'
 import { COVERAGE_MODES } from '../shared/domain/warnings'
@@ -256,6 +256,8 @@ export const calendarEventSchema = z.object({
   employeeIds: z.array(z.number().int().positive()).max(500),
   /** „Für alle sichtbar“ (kept only with „Bestimmte Personen“; left out = unchanged on a change, off when new). */
   visibleToAll: z.boolean().optional(),
+  /** „Auch am Tablet“ (counts where the tablet would see it; left out = unchanged on a change, on when new). */
+  onTablet: z.boolean().optional(),
   /** „Pflichttermin“ of this kind (null = none; left out = unchanged on a change, none when new). */
   requirementTypeId: z.number().int().positive().nullable().optional(),
   /** „Ist eine Fortbildung – im Dienstplan eintragen“ / „Ganze Dauer als Arbeitszeit anrechnen“ (left out = unchanged / off when new). */
@@ -791,7 +793,12 @@ const jsonField = <T extends z.ZodType>(schema: T) => z.string().max(100_000).tr
     return z.NEVER
   }
 }).pipe(schema)
-// Print templates: the change of title, category, visibility and „Gilt für“, and the form fields of the upload (multipart,
+/**
+ * „Wer sieht …?“: the checked boxes (shared/domain/audience.ts; empty = nur Träger). Whether the person may give it
+ * (only the Träger without „Leitung“) is the service's.
+ */
+const audienceSchema = z.array(z.enum(AUDIENCE_KEYS)).max(AUDIENCE_KEYS.length * 2)
+// Print templates: the change of title, category, „Wer sieht ihn?“ (`audience`) and „Gilt für“, and the form fields of the upload (multipart,
 // so all text; `facilityIds` and `groupTargets` as JSON). A facility's template names one of the facility's categories
 // or subcategories (`categoryId`), a template of the Träger the category name and optionally a subcategory name (the
 // service says which one is missing). A change without `scope` keeps „Gilt für“.
@@ -800,7 +807,7 @@ export const printTemplateSchema = z.object({
   categoryId: z.number().int().positive().nullish(),
   categoryName: z.string().max(60).nullish(),
   subcategoryName: z.string().max(60).nullish(),
-  visibility: z.enum(TEMPLATE_VISIBILITIES).nullish(),
+  audience: audienceSchema.nullish(),
   scope: z.enum(DOCUMENT_SCOPES).optional(),
   facilityIds: targetFacilityIds.optional(),
   groupTargets: targetGroups.optional(),
@@ -812,7 +819,7 @@ export const printTemplateFields = z.object({
   categoryId: z.coerce.number().int().positive().optional(),
   categoryName: z.string().max(60).optional(),
   subcategoryName: z.string().max(60).optional(),
-  visibility: z.enum(TEMPLATE_VISIBILITIES).optional(),
+  audience: jsonField(audienceSchema).optional(),
   scope: z.enum(DOCUMENT_SCOPES).default('facility'),
   facilityIds: jsonField(targetFacilityIds).optional(),
   groupTargets: jsonField(targetGroups).optional(),
@@ -830,7 +837,7 @@ export const templateOrderSchema = z.object({
 // where the category sits: a `parentId` there is refused (400), as moving to another category is not offered.
 // `confirmHidingForms`: the editor confirmed that Bögen in it would no longer be seen by some who fill them in.
 export const templateCategoryUpdateSchema = z.object({
-  name: z.string().max(60), visibility: z.enum(TEMPLATE_VISIBILITIES), confirmHidingForms: z.boolean().optional(),
+  name: z.string().max(60), audience: audienceSchema, confirmHidingForms: z.boolean().optional(),
 }).strict()
 export const templateCategorySchema = templateCategoryUpdateSchema.extend({ parentId: z.number().int().positive().nullish() })
 /** Replacing the file sends the file alone. */
@@ -1115,14 +1122,14 @@ export const teamMeetingQuery = z.object({
 })
 /**
  * A note of the facility; text (1–1000 after trimming), „gilt bis“, the group and whether the writer may choose the
- * visibility „Sichtbar für“ are checked by the service. No default for the visibility: absent, a new note is for all
- * and a change keeps the stored level (a page from before the field must not widen a restricted note).
+ * audience „Sichtbar für“ are checked by the service. No default for the audience: absent, a new note is for everyone
+ * and a change keeps the stored one (a page from before the field must not widen a restricted note).
  */
 export const noteInputSchema = z.object({
   groupId: z.number().int().nullable(),
   validUntil: z.string().max(20).nullable(),
   text: z.string().max(5000),
-  visibility: z.enum(TEMPLATE_VISIBILITIES).optional(),
+  audience: audienceSchema.optional(),
 })
 /**
  * The notes page: `group` (absent or empty = all, `facility` = only the whole facility, else a group id; that group's
@@ -1174,10 +1181,10 @@ export const contactSchema = z.object({
   city: contactText(CONTACT_LIMITS.city),
   website: contactText(CONTACT_LIMITS.website),
   note: contactText(CONTACT_LIMITS.note),
-  visibility: z.enum(TEMPLATE_VISIBILITIES),
+  audience: audienceSchema,
 })
 export const contactCategorySchema = z.object({
-  name: z.string().max(CONTACT_LIMITS.categoryName), visibility: z.enum(TEMPLATE_VISIBILITIES).optional(),
+  name: z.string().max(CONTACT_LIMITS.categoryName), audience: audienceSchema.optional(),
 })
 
 // „Wissen“: an entry as multipart form fields (all strings; the PDF of a file entry as `file`). The service checks the
@@ -1194,7 +1201,7 @@ export const knowledgeEntryFields = z.object({
   categoryId: z.coerce.number().int().positive().optional(),
   categoryName: z.string().max(KNOWLEDGE_LIMITS.categoryName).optional(),
   subcategoryName: z.string().max(KNOWLEDGE_LIMITS.categoryName).optional(),
-  visibility: z.enum(TEMPLATE_VISIBILITIES).optional(),
+  audience: jsonField(audienceSchema).optional(),
   // Creating: the facility's own unless named; changing: without it „Gilt für“ stays as it is.
   scope: z.enum(DOCUMENT_SCOPES).optional(),
   facilityIds: jsonField(targetFacilityIds).optional(),
@@ -1203,7 +1210,7 @@ export const knowledgeEntryFields = z.object({
 })
 // A change keeps where the category sits: a `parentId` there is refused (400).
 export const knowledgeCategoryUpdateSchema = z.object({
-  name: z.string().max(KNOWLEDGE_LIMITS.categoryName), visibility: z.enum(TEMPLATE_VISIBILITIES),
+  name: z.string().max(KNOWLEDGE_LIMITS.categoryName), audience: audienceSchema,
 }).strict()
 export const knowledgeCategorySchema = knowledgeCategoryUpdateSchema.extend({ parentId: z.number().int().positive().nullish() })
 /** ▲/▼ in „Wissen“: the new order of one list – a subcategory, a category's own entries (its id), or null for „Vom Träger“. */

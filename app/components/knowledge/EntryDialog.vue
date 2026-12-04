@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { KNOWLEDGE_KINDS, KNOWLEDGE_LIMITS, type KnowledgeKind } from '#shared/domain/knowledge'
 import { sameTextAnswer } from '#shared/domain/richText'
-import { TEMPLATE_VISIBILITIES, visibleTemplateLevels, type TemplateVisibility } from '#shared/domain/templateCategories'
+import { EVERYONE, type AudienceKey } from '#shared/domain/audience'
 import type { CategoryNameDto, DocumentTargetOptionsDto, KnowledgeCategoryDto, KnowledgeEntryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { MAX_DOCUMENT_BYTES, formatSize } from '~/utils/children'
@@ -14,7 +14,7 @@ import { filedCategoryId, subcategoryItems, subcategoryNamesFor, topCategories }
 /**
  * Creating or changing an entry of „Wissen“ (knowledge.manage): a PDF, a link or a short formatted text in one of the
  * facility's categories (and maybe one of its subcategories), or, for the Träger (knowledge.global), for all facilities
- * under a category name (and maybe a subcategory name) with its own visibility. „Gelesen und verstanden erforderlich“
+ * under a category name (and maybe a subcategory name) with its own „Wer sieht ihn?“. „Gelesen und verstanden erforderlich“
  * asks the readers to confirm; a change of the file, the link or the text asks them again (the dialog says so before
  * saving). Where an entry is kept is chosen once, when it is created. Filed elsewhere, an entry goes to the end there.
  */
@@ -41,11 +41,11 @@ const toast = useToast()
 interface Form {
   kind: KnowledgeKind; title: string; description: string; asOf: string; url: string; body: string; needsConfirmation: boolean
   targets: TargetsForm; categoryId: number | undefined; subcategoryId: number; categoryName: string; subcategoryName: string
-  visibility: TemplateVisibility
+  audience: AudienceKey[]
 }
 const empty = (): Form => ({
   kind: 'link', title: '', description: '', asOf: '', url: '', body: '', needsConfirmation: false, targets: emptyTargets(),
-  categoryId: undefined, subcategoryId: 0, categoryName: '', subcategoryName: '', visibility: 'all',
+  categoryId: undefined, subcategoryId: 0, categoryName: '', subcategoryName: '', audience: [...EVERYONE],
 })
 const form = reactive<Form>(empty())
 const file = shallowRef<File | null>(null)
@@ -77,9 +77,8 @@ const subcategoryChoices = computed(() => subcategoryItems(props.categories, for
 watch(() => form.categoryId, () => {
   if (!subcategoryChoices.value.some(item => item.value === form.subcategoryId)) form.subcategoryId = 0
 })
-const levels = computed(() => (user.value ? visibleTemplateLevels(user.value.role) : []))
-const visibilityItems = computed(() => TEMPLATE_VISIBILITIES.filter(level => levels.value.includes(level))
-  .map(level => ({ label: t.categories.visibilities[level], value: level })))
+// „Wer sieht ihn?“: everyone but the Träger keeps „Leitung“ and their own box ticked (AudiencePicker).
+const viewer = computed(() => user.value?.role ?? 'observer')
 
 // The category names the facilities use, loaded when the Träger files an entry for all facilities.
 const categoryNames = ref<CategoryNameDto[]>([])
@@ -107,7 +106,7 @@ watch(open, (isOpen) => {
       // Turned into one for several facilities, it is filed by the name of its category now (preselected).
       categoryName: entry.globalCategoryName ?? props.categories.find(category => category.id === entry.categoryId)?.name ?? '',
       subcategoryName: entry.globalSubcategoryName ?? props.categories.find(category => category.id === entry.subcategoryId)?.name ?? '',
-      visibility: entry.visibility,
+      audience: [...entry.audience],
     })
     if (entry.global) loadCategoryNames()
   }
@@ -164,7 +163,7 @@ async function save() {
     kind: form.kind, title: form.title, description: form.description, asOf: form.asOf,
     url: form.kind === 'link' ? form.url : '', body: form.kind === 'text' ? form.body : '',
     needsConfirmation: String(form.needsConfirmation),
-    visibility: form.visibility,
+    audience: JSON.stringify(form.audience),
     ...(targetsTouched.value
       ? { scope: targets.scope, facilityIds: JSON.stringify(targets.facilityIds), groupTargets: JSON.stringify(targets.groupTargets) }
       : {}),
@@ -225,9 +224,7 @@ async function save() {
             </UFormField>
           </template>
         </template>
-        <UFormField :label="f.visibility" :description="t.visibilityHint">
-          <USelect v-model="form.visibility" :items="visibilityItems" class="w-full" />
-        </UFormField>
+        <AudiencePicker v-model="form.audience" :label="f.visibility" :viewer="viewer" :description="t.visibilityHint" />
 
         <UFormField v-if="form.kind === 'file'" :label="entry?.kind === 'file' ? f.replaceFile : f.file" :required="entry?.kind !== 'file'"
           :description="entry?.kind === 'file' && entry.fileSize ? t.currentFile(formatSize(entry.fileSize)) : undefined"

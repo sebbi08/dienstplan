@@ -11,7 +11,9 @@ import { getActiveUser } from '../../server/services/auth'
 import { deleteGroup } from '../../server/services/groups'
 import { saveBundleOverride } from '../../server/services/permissions'
 import type { NoteInput, SessionUser } from '../../shared/types/api'
+import type { AudienceKey } from '../../shared/domain/audience'
 import { addEmployee, addFacility, addGroup, addUser, createTestDb } from '../helpers/fixtures'
+import { aud, level } from '../helpers/audience'
 
 const TODAY = '2026-11-09'
 const NOW = new Date('2026-11-09T08:00:00Z')
@@ -34,7 +36,9 @@ const asActor = (user: SessionUser): NotesActor => {
   return user as NotesActor
 }
 
-const note = (more: Partial<NoteInput> = {}): NoteInput => ({ groupId: null, validUntil: null, text: 'Notiz', visibility: 'all', ...more })
+const note = (more: Partial<NoteInput> = {}): NoteInput => ({ groupId: null, validUntil: null, text: 'Notiz', audience: aud('all'), ...more })
+/** The old level of a note's „Sichtbar für“ (one of the three the tests write). */
+const lv = (row: { audience: readonly AudienceKey[] }) => level(row.audience)
 
 describe('facility notes', () => {
   let db: Db
@@ -82,11 +86,11 @@ describe('facility notes', () => {
       expect(list.current).toEqual([
         {
           id: groupNote.id, groupId: fuechse, groupName: 'Füchse', validUntil: null, text: 'Ausflug',
-          visibility: 'all', createdAt: LATER.toISOString(), createdBy: 'traeger', updatedAt: null, updatedBy: null, canEdit: true,
+          audience: ['admin', 'group_lead', 'staff', 'tablet'], createdAt: LATER.toISOString(), createdBy: 'traeger', updatedAt: null, updatedBy: null, canEdit: true,
         },
         {
           id: facilityNote.id, groupId: null, groupName: null, validUntil: null, text: 'Elternabend am Freitag',
-          visibility: 'all', createdAt: NOW.toISOString(), createdBy: 'Lea Leitung', updatedAt: null, updatedBy: null, canEdit: true,
+          audience: ['admin', 'group_lead', 'staff', 'tablet'], createdAt: NOW.toISOString(), createdBy: 'Lea Leitung', updatedAt: null, updatedBy: null, canEdit: true,
         },
       ])
       expect(createNote(db, leitung, note({ groupId: baeren }), NOW).groupId).toBe(baeren)
@@ -122,7 +126,7 @@ describe('facility notes', () => {
       expect(failure(() => createNote(db, springer, note(), NOW))).toBe('403 notes_no_group')
       expect(failure(() => updateNote(db, springer, id, note(), LATER))).toBe('403 notes_no_group')
       expect(failure(() => deleteNote(db, springer, id))).toBe('403 notes_no_group')
-      expect(listNotes(db, springer, { group: 'all' }, TODAY).write).toEqual({ facility: false, groupId: null, visibilities: ['all'] })
+      expect(listNotes(db, springer, { group: 'all' }, TODAY).write).toEqual({ facility: false, groupId: null, locked: ['admin', 'group_lead'] })
     })
 
     it('without notes.write (Mitarbeiter, tablet) the service refuses (403 forbidden)', () => {
@@ -138,7 +142,7 @@ describe('facility notes', () => {
       saveBundleOverride(db, mitarbeiter.id, 'notesWrite', 'grant', 'group')
       // The rights are read when the session user is loaded (the next request).
       const mia = asActor(getActiveUser(db, mitarbeiter.id, TODAY)!)
-      expect(listNotes(db, mia, { group: 'all' }, TODAY).write).toEqual({ facility: false, groupId: baeren, visibilities: ['all'] })
+      expect(listNotes(db, mia, { group: 'all' }, TODAY).write).toEqual({ facility: false, groupId: baeren, locked: ['admin', 'staff'] })
       expect(createNote(db, mia, note({ groupId: baeren }), NOW).createdBy).toBe('Mia')
       expect(failure(() => createNote(db, mia, note(), NOW))).toBe('403 forbidden')
     })
@@ -199,11 +203,11 @@ describe('facility notes', () => {
         expect(ids(listNotes(db, actor, { group: 'all' }, TODAY).current).sort()).toEqual([facilityNote, groupNote].sort())
       }
       expect(listNotes(db, leitung, { group: 'all' }, TODAY).write)
-        .toEqual({ facility: true, groupId: null, visibilities: ['all', 'managers'] })
+        .toEqual({ facility: true, groupId: null, locked: ['admin'] })
       expect(listNotes(db, traeger, { group: 'all' }, TODAY).write)
-        .toEqual({ facility: true, groupId: null, visibilities: ['all', 'managers', 'provider'] })
+        .toEqual({ facility: true, groupId: null, locked: [] })
       expect(listNotes(db, gruppenleitung, { group: 'all' }, TODAY).write)
-        .toEqual({ facility: false, groupId: baeren, visibilities: ['all'] })
+        .toEqual({ facility: false, groupId: baeren, locked: ['admin', 'group_lead'] })
       expect(listNotes(db, mitarbeiter, { group: 'all' }, TODAY).write).toBeNull()
       expect(listNotes(db, tablet, { group: 'all' }, TODAY).write).toBeNull()
     })
@@ -319,12 +323,12 @@ describe('facility notes', () => {
   describe('visibility „Sichtbar für“', () => {
     /** One note per level and one expired per level, all of the whole facility. */
     const levels = () => ({
-      all: insert({ text: 'Elternabend', visibility: 'all', createdAt: '2026-11-01T08:00:00.000Z' }),
-      managers: insert({ text: 'Personalgespräch', createdBy: 'Gina', visibility: 'managers', createdAt: '2026-11-02T08:00:00.000Z' }),
-      provider: insert({ text: 'Budget', visibility: 'provider', createdAt: '2026-11-03T08:00:00.000Z' }),
-      allExpired: insert({ text: 'alt', visibility: 'all', validUntil: '2026-11-01', createdAt: '2026-10-01T08:00:00.000Z' }),
-      managersExpired: insert({ text: 'alt Leitung', visibility: 'managers', validUntil: '2026-11-01', createdAt: '2026-10-02T08:00:00.000Z' }),
-      providerExpired: insert({ text: 'alt Budget', visibility: 'provider', validUntil: '2026-11-01', createdAt: '2026-10-03T08:00:00.000Z' }),
+      all: insert({ text: 'Elternabend', audience: ['admin', 'group_lead', 'staff', 'tablet'], createdAt: '2026-11-01T08:00:00.000Z' }),
+      managers: insert({ text: 'Personalgespräch', createdBy: 'Gina', audience: ['admin'], createdAt: '2026-11-02T08:00:00.000Z' }),
+      provider: insert({ text: 'Budget', audience: [], createdAt: '2026-11-03T08:00:00.000Z' }),
+      allExpired: insert({ text: 'alt', audience: ['admin', 'group_lead', 'staff', 'tablet'], validUntil: '2026-11-01', createdAt: '2026-10-01T08:00:00.000Z' }),
+      managersExpired: insert({ text: 'alt Leitung', audience: ['admin'], validUntil: '2026-11-01', createdAt: '2026-10-02T08:00:00.000Z' }),
+      providerExpired: insert({ text: 'alt Budget', audience: [], validUntil: '2026-11-01', createdAt: '2026-10-03T08:00:00.000Z' }),
     })
     const read = (actor: NotesActor, q = '') => {
       const list = listNotes(db, actor, { group: 'all', q }, TODAY)
@@ -333,8 +337,8 @@ describe('facility notes', () => {
 
     it('a new row without a level is visible to all (schema default)', () => {
       const id = insert()
-      expect(db.select({ visibility: facilityNotes.visibility }).from(facilityNotes).where(eq(facilityNotes.id, id)).get())
-        .toEqual({ visibility: 'all' })
+      expect(db.select({ audience: facilityNotes.audience }).from(facilityNotes).where(eq(facilityNotes.id, id)).get())
+        .toEqual({ audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     })
 
     it('the Träger reads all three levels, the Leitung all but the Träger\'s, everyone else and the tablet only \'all\'', () => {
@@ -349,12 +353,12 @@ describe('facility notes', () => {
       // The same with every group filter.
       expect(ids(listNotes(db, mitarbeiter, { group: 'facility' }, TODAY).current)).toEqual([n.all])
       expect(ids(listNotes(db, tablet, { group: baeren }, TODAY).current)).toEqual([n.all])
-      expect(listNotes(db, traeger, { group: 'all' }, TODAY).current.map(entry => entry.visibility))
+      expect(listNotes(db, traeger, { group: 'all' }, TODAY).current.map(entry => lv(entry)))
         .toEqual(['provider', 'managers', 'all'])
     })
 
     it('hides a group\'s note above the reader\'s level as well', () => {
-      const managersOfBaeren = insert({ groupId: baeren, visibility: 'managers', createdAt: '2026-11-02T08:00:00.000Z' })
+      const managersOfBaeren = insert({ groupId: baeren, audience: ['admin'], createdAt: '2026-11-02T08:00:00.000Z' })
       const allOfBaeren = insert({ groupId: baeren, createdAt: '2026-11-01T08:00:00.000Z' })
       expect(ids(listNotes(db, gruppenleitung, { group: baeren }, TODAY).current)).toEqual([allOfBaeren])
       expect(ids(listNotes(db, leitung, { group: baeren }, TODAY).current)).toEqual([managersOfBaeren, allOfBaeren])
@@ -372,43 +376,43 @@ describe('facility notes', () => {
 
     it('the Träger writes every level, the Leitung \'all\' and \'managers\' (403 forbidden for \'provider\')', () => {
       for (const visibility of ['all', 'managers', 'provider'] as const) {
-        expect(createNote(db, traeger, note({ visibility }), NOW).visibility).toBe(visibility)
+        expect(lv(createNote(db, traeger, note({ audience: aud(visibility) }), NOW))).toBe(visibility)
       }
-      expect(createNote(db, leitung, note({ visibility: 'all' }), NOW).visibility).toBe('all')
-      expect(createNote(db, leitung, note({ visibility: 'managers', groupId: baeren }), NOW).visibility).toBe('managers')
-      expect(failure(() => createNote(db, leitung, note({ visibility: 'provider' }), NOW))).toBe('403 forbidden')
+      expect(lv(createNote(db, leitung, note({ audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW))).toBe('all')
+      expect(lv(createNote(db, leitung, note({ audience: ['admin'], groupId: baeren }), NOW))).toBe('managers')
+      expect(failure(() => createNote(db, leitung, note({ audience: [] }), NOW))).toBe('403 forbidden')
       // Nor may she change a note to the Träger's level.
       const id = createNote(db, leitung, note(), NOW).id
-      expect(failure(() => updateNote(db, leitung, id, note({ visibility: 'provider' }), LATER))).toBe('403 forbidden')
-      expect(updateNote(db, leitung, id, note({ visibility: 'managers' }), LATER).visibility).toBe('managers')
-      expect(db.select().from(facilityNotes).where(eq(facilityNotes.id, id)).get()!.visibility).toBe('managers')
-      expect(db.select().from(facilityNotes).all().filter(row => row.visibility === 'provider')).toHaveLength(1)
+      expect(failure(() => updateNote(db, leitung, id, note({ audience: [] }), LATER))).toBe('403 forbidden')
+      expect(lv(updateNote(db, leitung, id, note({ audience: ['admin'] }), LATER))).toBe('managers')
+      expect(lv(db.select().from(facilityNotes).where(eq(facilityNotes.id, id)).get()!)).toBe('managers')
+      expect(db.select().from(facilityNotes).all().filter(row => lv(row) === 'provider')).toHaveLength(1)
     })
 
     it('a group writer (Gruppenleitung, Mitarbeiter with the exception) writes only \'all\' (403 forbidden)', () => {
       saveBundleOverride(db, mitarbeiter.id, 'notesWrite', 'grant', 'group')
       const mia = asActor(getActiveUser(db, mitarbeiter.id, TODAY)!)
       for (const actor of [gruppenleitung, mia]) {
-        expect(failure(() => createNote(db, actor, note({ groupId: baeren, visibility: 'managers' }), NOW))).toBe('403 forbidden')
-        expect(failure(() => createNote(db, actor, note({ groupId: baeren, visibility: 'provider' }), NOW))).toBe('403 forbidden')
+        expect(failure(() => createNote(db, actor, note({ groupId: baeren, audience: ['admin'] }), NOW))).toBe('403 forbidden')
+        expect(failure(() => createNote(db, actor, note({ groupId: baeren, audience: [] }), NOW))).toBe('403 forbidden')
         const id = createNote(db, actor, note({ groupId: baeren }), NOW).id
-        expect(failure(() => updateNote(db, actor, id, note({ groupId: baeren, visibility: 'managers' }), LATER))).toBe('403 forbidden')
+        expect(failure(() => updateNote(db, actor, id, note({ groupId: baeren, audience: ['admin'] }), LATER))).toBe('403 forbidden')
       }
-      expect(db.select().from(facilityNotes).all().map(row => row.visibility)).toEqual(['all', 'all'])
+      expect(db.select().from(facilityNotes).all().map(row => lv(row))).toEqual(['all', 'all'])
     })
 
     it('changing or deleting a note the actor cannot see is 404 note_not_found, and it stays as it was', () => {
-      const providerNote = createNote(db, traeger, note({ visibility: 'provider' }), NOW).id
-      const managersOfBaeren = createNote(db, leitung, note({ groupId: baeren, visibility: 'managers' }), NOW).id
+      const providerNote = createNote(db, traeger, note({ audience: [] }), NOW).id
+      const managersOfBaeren = createNote(db, leitung, note({ groupId: baeren, audience: ['admin'] }), NOW).id
       expect(failure(() => updateNote(db, leitung, providerNote, note(), LATER))).toBe('404 note_not_found')
       expect(failure(() => deleteNote(db, leitung, providerNote))).toBe('404 note_not_found')
       expect(failure(() => updateNote(db, gruppenleitung, managersOfBaeren, note({ groupId: baeren }), LATER))).toBe('404 note_not_found')
       expect(failure(() => deleteNote(db, gruppenleitung, managersOfBaeren))).toBe('404 note_not_found')
-      expect(db.select().from(facilityNotes).all().map(row => [row.id, row.visibility, row.text, row.updatedAt])).toEqual([
+      expect(db.select().from(facilityNotes).all().map(row => [row.id, lv(row), row.text, row.updatedAt])).toEqual([
         [providerNote, 'provider', 'Notiz', null], [managersOfBaeren, 'managers', 'Notiz', null],
       ])
       // Whoever sees them still changes and deletes them.
-      expect(updateNote(db, traeger, providerNote, note({ visibility: 'provider', text: 'neu' }), LATER).text).toBe('neu')
+      expect(updateNote(db, traeger, providerNote, note({ audience: [], text: 'neu' }), LATER).text).toBe('neu')
       deleteNote(db, leitung, managersOfBaeren)
       deleteNote(db, traeger, providerNote)
       expect(db.select().from(facilityNotes).all()).toEqual([])
@@ -417,41 +421,41 @@ describe('facility notes', () => {
     it('a Gruppenleitung with the exception „schreiben“ for the whole facility still writes only \'all\'', () => {
       saveBundleOverride(db, gruppenleitung.id, 'notesWrite', 'grant', 'facility')
       const gina = asActor(getActiveUser(db, gruppenleitung.id, TODAY)!)
-      expect(listNotes(db, gina, { group: 'all' }, TODAY).write).toEqual({ facility: true, groupId: null, visibilities: ['all'] })
-      expect(failure(() => createNote(db, gina, note({ visibility: 'managers' }), NOW))).toBe('403 forbidden')
-      expect(failure(() => createNote(db, gina, note({ groupId: fuechse, visibility: 'managers' }), NOW))).toBe('403 forbidden')
+      expect(listNotes(db, gina, { group: 'all' }, TODAY).write).toEqual({ facility: true, groupId: null, locked: ['admin', 'group_lead'] })
+      expect(failure(() => createNote(db, gina, note({ audience: ['admin'] }), NOW))).toBe('403 forbidden')
+      expect(failure(() => createNote(db, gina, note({ groupId: fuechse, audience: ['admin'] }), NOW))).toBe('403 forbidden')
       const id = createNote(db, gina, note(), NOW).id
-      expect(failure(() => updateNote(db, gina, id, note({ visibility: 'managers' }), LATER))).toBe('403 forbidden')
-      expect(db.select().from(facilityNotes).all().map(row => row.visibility)).toEqual(['all'])
+      expect(failure(() => updateNote(db, gina, id, note({ audience: ['admin'] }), LATER))).toBe('403 forbidden')
+      expect(db.select().from(facilityNotes).all().map(row => lv(row))).toEqual(['all'])
     })
 
     it('without the field a new note is for all and a change keeps the stored level (an older page sends none)', () => {
-      const { visibility: _, ...withoutVisibility } = note({ text: 'ohne Feld' })
-      expect(createNote(db, leitung, withoutVisibility, NOW).visibility).toBe('all')
-      expect(createNote(db, gruppenleitung, { ...withoutVisibility, groupId: baeren }, NOW).visibility).toBe('all')
-      const managersNote = createNote(db, leitung, note({ visibility: 'managers' }), NOW).id
-      const providerNote = createNote(db, traeger, note({ visibility: 'provider' }), NOW).id
+      const { audience: _, ...withoutVisibility } = note({ text: 'ohne Feld' })
+      expect(lv(createNote(db, leitung, withoutVisibility, NOW))).toBe('all')
+      expect(lv(createNote(db, gruppenleitung, { ...withoutVisibility, groupId: baeren }, NOW))).toBe('all')
+      const managersNote = createNote(db, leitung, note({ audience: ['admin'] }), NOW).id
+      const providerNote = createNote(db, traeger, note({ audience: [] }), NOW).id
       expect(updateNote(db, leitung, managersNote, { ...withoutVisibility, text: 'neu' }, LATER))
-        .toMatchObject({ text: 'neu', visibility: 'managers' })
+        .toMatchObject({ text: 'neu', audience: ['admin'] })
       expect(updateNote(db, traeger, providerNote, { ...withoutVisibility, text: 'neu' }, LATER))
-        .toMatchObject({ text: 'neu', visibility: 'provider' })
-      expect(db.select().from(facilityNotes).where(eq(facilityNotes.id, managersNote)).get()!.visibility).toBe('managers')
-      expect(db.select().from(facilityNotes).where(eq(facilityNotes.id, providerNote)).get()!.visibility).toBe('provider')
+        .toMatchObject({ text: 'neu', audience: [] })
+      expect(lv(db.select().from(facilityNotes).where(eq(facilityNotes.id, managersNote)).get()!)).toBe('managers')
+      expect(lv(db.select().from(facilityNotes).where(eq(facilityNotes.id, providerNote)).get()!)).toBe('provider')
       // The kept level is still checked: the Leitung cannot change the Träger's note (she does not see it).
       expect(failure(() => updateNote(db, leitung, providerNote, withoutVisibility, LATER))).toBe('404 note_not_found')
       expect(ids(listNotes(db, gruppenleitung, { group: 'all' }, TODAY).current)).not.toContain(managersNote)
     })
 
-    it('write.visibilities: the levels the writer may choose; null without notes.write', () => {
+    it('write.locked: the checkboxes the writer cannot untick (all but the Träger: Leitung and their own); null without notes.write', () => {
       saveBundleOverride(db, mitarbeiter.id, 'notesWrite', 'grant', 'group')
       const mia = asActor(getActiveUser(db, mitarbeiter.id, TODAY)!)
       const olaf = asActor(addUser(db, 'olaf', 'observer', addEmployee(db, 'Olaf', { groupId: baeren })))
-      const visibilities = (actor: NotesActor) => listNotes(db, actor, { group: 'all' }, TODAY).write?.visibilities ?? null
-      expect(visibilities(traeger)).toEqual(['all', 'managers', 'provider'])
-      expect(visibilities(leitung)).toEqual(['all', 'managers'])
-      expect(visibilities(gruppenleitung)).toEqual(['all'])
-      expect(visibilities(springer)).toEqual(['all'])
-      expect(visibilities(mia)).toEqual(['all'])
+      const visibilities = (actor: NotesActor) => listNotes(db, actor, { group: 'all' }, TODAY).write?.locked ?? null
+      expect(visibilities(traeger)).toEqual([])
+      expect(visibilities(leitung)).toEqual(['admin'])
+      expect(visibilities(gruppenleitung)).toEqual(['admin', 'group_lead'])
+      expect(visibilities(springer)).toEqual(['admin', 'group_lead'])
+      expect(visibilities(mia)).toEqual(['admin', 'staff'])
       expect(listNotes(db, olaf, { group: 'all' }, TODAY).write).toBeNull()
       expect(listNotes(db, tablet, { group: 'all' }, TODAY).write).toBeNull()
     })
@@ -475,11 +479,11 @@ describe('facility notes', () => {
     it('„Sichtbar für“ is one of the three levels, or absent (the service decides: new \'all\', a change keeps it)', () => {
       const parsed = noteInputSchema.parse({ groupId: null, validUntil: null, text: 'x' })
       expect(parsed).toEqual({ groupId: null, validUntil: null, text: 'x' })
-      expect('visibility' in parsed).toBe(false)
-      expect(noteInputSchema.parse(note({ visibility: 'managers' })).visibility).toBe('managers')
-      expect(noteInputSchema.parse(note({ visibility: 'provider' })).visibility).toBe('provider')
-      expect(() => noteInputSchema.parse({ ...note(), visibility: 'secret' })).toThrow()
-      expect(() => noteInputSchema.parse({ ...note(), visibility: null })).toThrow()
+      expect('audience' in parsed).toBe(false)
+      expect(lv(noteInputSchema.parse(note({ audience: ['admin'] })))).toBe('managers')
+      expect(lv(noteInputSchema.parse(note({ audience: [] })))).toBe('provider')
+      expect(() => noteInputSchema.parse({ ...note(), audience: ['secret'] })).toThrow()
+      expect(() => noteInputSchema.parse({ ...note(), audience: null })).toThrow()
     })
   })
 })

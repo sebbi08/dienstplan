@@ -59,7 +59,7 @@ describe('upload limit of 30 MB', () => {
     db.delete(templateCategories).run()
     const user = addUser(db, 'leitung', 'admin')
     const leitung: TemplateActor = { id: user.id, role: user.role, permissions: user.permissions, facilityId: 1 }
-    const categoryId = createCategory(db, leitung, { name: 'Eltern', visibility: 'all' })
+    const categoryId = createCategory(db, leitung, { name: 'Eltern', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     const id = uploadTemplate(db, leitung, { title: 'Bogen', categoryId, scope: 'facility' }, { data: PDF_HEAD, filename: 'a.pdf' }, NOW)
     expect(errorCode(() => replaceTemplateFile(db, leitung, id, { data: over, filename: 'a.pdf' }, NOW))).toBe('document_too_large')
     replaceTemplateFile(db, leitung, id, { data: exact, filename: 'a.pdf' }, NOW)

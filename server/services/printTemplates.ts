@@ -1,11 +1,13 @@
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import {
+  canonicalAudience, EVERYONE as EVERYONE_AUDIENCE, intersectAudiences, mayGiveAudience, type AudienceKey, type AudienceSet,
+} from '../../shared/domain/audience'
+import {
   facilitiesLosing, groupsAllow, inFacilityScope, isOrphan, seesAllGroups, type Audience, type ItemTargets,
 } from '../../shared/domain/documentTargets'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import {
-  categoryPlacer, compareSpots, seesAll, seesCategoryNode, spotVisibilities, stricterVisibility, visibleTemplateLevels, type CategorySpot,
-  type TemplateVisibility,
+  categoryPlacer, compareSpots, seesAll, seesCategoryNode, spotAudiences, type CategorySpot,
 } from '../../shared/domain/templateCategories'
 import { entryKey, mergeEntries, type PlacedEntry, type TemplateEntryType } from '../../shared/domain/templateEntries'
 import type { PrintTemplateDto, PrintTemplateMeta, PrintTemplateScope, Role, SessionUser } from '../../shared/types/api'
@@ -37,7 +39,7 @@ export type TemplateViewer = Pick<SessionUser, 'role' | 'permissions'> & { facil
 /**
  * Templates are blank forms, no child data: whoever may see them (printTemplates.view: Leitung, Träger and, read only,
  * Mitarbeiter accounts) and the facility's tablet (no unlock). The rule requirePermission applies on the print template
- * routes; which templates they see depends on the categories' visibility and „Gilt für“.
+ * routes; which templates they see depends on the categories' „Wer sieht sie?“ and „Gilt für“.
  */
 export function templateReaderFacility(user: SessionUser): number {
   if (user.role !== 'terminal' && !can(user.permissions, 'printTemplates.view')) throw new ServiceError(403, 'forbidden')
@@ -53,7 +55,7 @@ const mayEdit = (permissions: ReadonlySet<PermissionKey>, row: { facilityId: num
   can(permissions, 'printTemplates.global') || (can(permissions, 'printTemplates.edit') && row.facilityId !== null)
 
 type TemplateRow = Pick<typeof printTemplates.$inferSelect,
-  'id' | 'facilityId' | 'categoryId' | 'categoryName' | 'subcategoryName' | 'visibility' | 'allFacilities'>
+  'id' | 'facilityId' | 'categoryId' | 'categoryName' | 'subcategoryName' | 'audience' | 'allFacilities'>
 type CategoryRow = ReturnType<typeof facilityCategories>[number]
 
 /** The audience of a viewer: their role and home group. */
@@ -79,7 +81,7 @@ interface Placement {
  * template of the Träger in the facility's category of the same name (regardless of case) – there in its subcategory of
  * the subcategory name, else directly in the category –, otherwise under „Vom Träger“ (after all categories). A template
  * not for this facility is nowhere (null). The viewer sees a template when they see its category, subcategory and its
- * own visibility (the strictest one wins) and its groups allow them („Gilt für“). A template of the Träger whose chosen
+ * own „Wer sieht ihn?“ (only those ticked in all) and its groups allow them („Gilt für“). A template of the Träger whose chosen
  * facilities are all gone (`orphans`, for those with printTemplates.global) shows under „Vom Träger“, to be given
  * facilities again or deleted.
  */
@@ -95,7 +97,7 @@ function placer(
     if (!own && (!itemTargets || (orphan ? !orphans : !inFacilityScope(itemTargets, facilityId)))) return null
     const spot = own ? place.byId(row.categoryId) : orphan ? { category: null, subcategory: null } : place.byName(row.categoryName, row.subcategoryName)
     if (!spot) return null
-    const visible = seesAll(audience.role, [...spotVisibilities(spot), row.visibility])
+    const visible = seesAll(audience.role, [...spotAudiences(spot), row.audience])
       && (!itemTargets || groupsAllow(itemTargets, facilityId, audience))
     return {
       categoryId: spot.category?.id ?? null,
@@ -115,7 +117,7 @@ const ofFacility = (facilityId: number) => or(eq(printTemplates.facilityId, faci
 /** What the list shows of a template (never the file). */
 const LISTED = {
   id: printTemplates.id, facilityId: printTemplates.facilityId, title: printTemplates.title, categoryId: printTemplates.categoryId,
-  categoryName: printTemplates.categoryName, subcategoryName: printTemplates.subcategoryName, visibility: printTemplates.visibility, size: printTemplates.size,
+  categoryName: printTemplates.categoryName, subcategoryName: printTemplates.subcategoryName, audience: printTemplates.audience, size: printTemplates.size,
   uploadedAt: printTemplates.uploadedAt, updatedAt: printTemplates.updatedAt, fillable: printTemplates.fillable, allFacilities: printTemplates.allFacilities,
 }
 type ListedRow = { [K in keyof typeof LISTED]: (typeof printTemplates.$inferSelect)[K] }
@@ -233,10 +235,11 @@ function globalFiling(input: PrintTemplateMeta): { categoryId: null; categoryNam
   return { categoryId: null, categoryName, subcategoryName }
 }
 
-/** A visibility the actor sees (403 otherwise: a Leitung cannot make a template the Träger's alone). */
-function checkedVisibility(role: Role, visibility: TemplateVisibility): TemplateVisibility {
-  if (!visibleTemplateLevels(role).includes(visibility)) throw new ServiceError(403, 'forbidden')
-  return visibility
+/** „Wer sieht ihn?“ as the actor may give it (403 otherwise: only the Träger leaves out „Leitung“). */
+function checkedAudience(role: Role, audience: AudienceSet): AudienceKey[] {
+  const checked = canonicalAudience(audience)
+  if (!mayGiveAudience(role, checked)) throw new ServiceError(403, 'forbidden')
+  return checked
 }
 
 /** A scope beyond the own facility is the Träger's (printTemplates.global, else 403). */
@@ -261,7 +264,7 @@ export function uploadTemplate(
   const filing = own
     ? { categoryId: chosenCategory(db, actor.role, actor.facilityId, input.categoryId).id, categoryName: null, subcategoryName: null }
     : globalFiling(input)
-  const visibility = checkedVisibility(actor.role, input.visibility ?? 'all')
+  const audience = checkedAudience(actor.role, input.audience ?? EVERYONE_AUDIENCE)
   const targets = checkedTargets(db, input.scope, own ? actor.facilityId : null, input)
   const mimeType = checkedPdf(file.data)
   // Prefilled from the file name in the form; an empty title falls back to it here as well.
@@ -274,7 +277,7 @@ export function uploadTemplate(
       facilityId,
       title: title.slice(0, 200),
       ...filing,
-      visibility,
+      audience,
       allFacilities: targets.allFacilities,
       mimeType,
       fillable: fillableFile(file.data, mimeType),
@@ -317,9 +320,9 @@ export function listTemplates(db: Db, viewer: TemplateViewer): PrintTemplateDto[
       global: row.facilityId === null,
       globalCategoryName: row.facilityId === null ? row.categoryName ?? '' : null,
       globalSubcategoryName: row.facilityId === null ? row.subcategoryName ?? '' : null,
-      globalVisibility: row.facilityId === null ? row.visibility : null,
+      globalAudience: row.facilityId === null ? row.audience : null,
       allFacilities: row.allFacilities,
-      visibility: row.visibility,
+      audience: row.audience,
       size: row.size,
       uploadedAt: row.uploadedAt,
       updatedAt: row.updatedAt,
@@ -354,13 +357,13 @@ export function readTemplateFile(db: Db, viewer: TemplateViewer, id: number): { 
 }
 
 /**
- * Who sees the template where it shows for the viewer (404 print_template_not_found if they do not): the strictest of its
- * category's, its subcategory's and its own visibility. Kept with a request to sign (Zum Unterschreiben senden).
+ * Who sees the template where it shows for the viewer (404 print_template_not_found if they do not): those ticked in its
+ * category's, its subcategory's and its own „Wer sieht …?“. Kept with a request to sign (Zum Unterschreiben senden).
  */
-export function templateVisibility(db: Db, viewer: TemplateViewer, id: number): TemplateVisibility {
+export function templateAudience(db: Db, viewer: TemplateViewer, id: number): AudienceKey[] {
   const row = loadVisible(db, viewer, id)
   const placement = placer(db, viewer.facilityId, audienceOf(viewer), loadTargets(db, 'template', [row]), can(viewer.permissions, 'printTemplates.global'))(row)!
-  return stricterVisibility(...spotVisibilities(placement.spot), row.visibility)
+  return intersectAudiences(...spotAudiences(placement.spot), row.audience)
 }
 
 /**
@@ -376,8 +379,8 @@ function loadEditable(db: Db, actor: TemplateActor, id: number) {
 /**
  * Renames the template, files it elsewhere and changes who sees it and „Gilt für“; the file stays.
  * - A facility's template goes in another of the facility's categories or subcategories the actor sees; its groups and
- *   its visibility may change (Leitung too).
- * - A template of the Träger goes under another category name, subcategory name, visibility and „Gilt für“.
+ *   its „Wer sieht ihn?“ may change (Leitung too).
+ * - A template of the Träger goes under another category name, subcategory name, „Wer sieht ihn?“ and „Gilt für“.
  * - The Träger may also turn one into the other: the active facility's own template (a category of it), or a template
  *   for all or the chosen facilities (by name). Without `scope` the „Gilt für“ stays as it is.
  * Where it lands in another list (another subcategory or category), or newly shows in a facility, it goes to the end
@@ -398,11 +401,11 @@ export function updateTemplate(db: Db, actor: TemplateActor, id: number, meta: P
   const filing = own
     ? { categoryId: chosenCategory(db, actor.role, facilityId!, meta.categoryId).id, categoryName: null, subcategoryName: null }
     : globalFiling(meta)
-  const visibility = checkedVisibility(actor.role, meta.visibility ?? row.visibility)
+  const audience = checkedAudience(actor.role, meta.audience ?? row.audience)
   const targets = checkedTargets(db, scope, facilityId, meta.scope === undefined ? { ...current, scope } : meta)
   const before = subTabsOf(db, row)
   db.transaction((tx) => {
-    tx.update(printTemplates).set({ title, facilityId, ...filing, visibility, allFacilities: targets.allFacilities, updatedAt: now.toISOString() })
+    tx.update(printTemplates).set({ title, facilityId, ...filing, audience, allFacilities: targets.allFacilities, updatedAt: now.toISOString() })
       .where(eq(printTemplates.id, id)).run()
     writeTargets(tx, 'template', id, targets)
     if (meta.createCategories && !own) {

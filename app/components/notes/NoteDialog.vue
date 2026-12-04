@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { todayIso } from '#shared/domain/dates'
-import type { NoteDto, NoteInput, NotesDto, NoteVisibility } from '#shared/types/api'
+import { EVERYONE, type AudienceKey } from '#shared/domain/audience'
+import type { NoteDto, NoteInput, NotesDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { noteVisibilityItems } from '~/utils/notes'
 
 /**
  * Create a note (note = null) or change one. „Für“: whoever writes for the whole facility picks the facility or a
  * group; a group writer writes for the own group only, so it is shown, not picked. „Gilt bis“ is optional, from today
- * on for a new note; a stored one keeps any date. „Sichtbar für“ offers exactly the levels the writer may choose
- * (`write.visibilities`; hidden when that is only „Alle“), a new note is for all at first.
+ * on for a new note; a stored one keeps any date. „Sichtbar für“: the checkboxes of AudiencePicker – everyone but the
+ * Träger keeps „Leitung“ and their own box ticked (`write.locked`, the server refuses the rest); a new note is for everyone at first.
  */
 const props = defineProps<{
   note: NoteDto | null
@@ -25,9 +25,11 @@ const TEXT_MAX = 1000
 const FACILITY = 'facility'
 const { busy, run } = useBusyAction()
 
-const form = reactive<{ group: string; validUntil: string; text: string; visibility: NoteVisibility }>({
-  group: FACILITY, validUntil: '', text: '', visibility: 'all',
+const form = reactive<{ group: string; validUntil: string; text: string; audience: AudienceKey[] }>({
+  group: FACILITY, validUntil: '', text: '', audience: [...EVERYONE],
 })
+const { user } = useUserSession()
+const viewer = computed(() => user.value?.role ?? 'observer')
 const today = ref(todayIso())
 
 const groupValue = (groupId: number | null) => (groupId === null ? FACILITY : String(groupId))
@@ -37,16 +39,14 @@ watch(open, (isOpen) => {
   const note = props.note
   if (note) {
     Object.assign(form, {
-      group: groupValue(note.groupId), validUntil: note.validUntil ?? '', text: note.text, visibility: note.visibility,
+      group: groupValue(note.groupId), validUntil: note.validUntil ?? '', text: note.text, audience: [...note.audience],
     })
     return
   }
   const writable = props.initialGroupId !== null && props.groups.some(group => group.id === props.initialGroupId)
   const group = props.write.facility ? (writable ? groupValue(props.initialGroupId) : FACILITY) : groupValue(props.write.groupId)
-  Object.assign(form, { group, validUntil: '', text: '', visibility: 'all' })
+  Object.assign(form, { group, validUntil: '', text: '', audience: [...EVERYONE] })
 }, { immediate: true })
-
-const visibilityItems = computed(() => noteVisibilityItems(props.write.visibilities))
 
 const groupItems = computed(() => [
   { label: t.wholeFacility, value: FACILITY },
@@ -64,7 +64,7 @@ async function save() {
     groupId: form.group === FACILITY ? null : Number(form.group),
     validUntil: form.validUntil || null,
     text: form.text,
-    visibility: form.visibility,
+    audience: form.audience,
   }
   const note = props.note
   const ok = await run(
@@ -88,9 +88,7 @@ async function save() {
           <USelect v-if="write.facility" v-model="form.group" :items="groupItems" class="w-full" :aria-label="t.for" />
           <p v-else class="text-sm">{{ fixedGroupName }}</p>
         </UFormField>
-        <UFormField v-if="visibilityItems.length > 1" :label="t.visibility">
-          <USelect v-model="form.visibility" :items="visibilityItems" class="w-full sm:w-56" :aria-label="t.visibility" />
-        </UFormField>
+        <AudiencePicker v-model="form.audience" :label="t.visibility" :viewer="viewer" />
         <UFormField :label="t.validUntil" :description="t.validUntilHint">
           <DateTextInput v-model="form.validUntil" :min="note ? undefined : today" :aria-label="t.validUntil" class="w-full sm:w-56" />
         </UFormField>

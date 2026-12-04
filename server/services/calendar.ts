@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 import {
   closureLinkOf, eventDayCount, eventLastDay, eventVisibleTo, MAX_EVENT_DAYS, mayChangeEvent, PUBLIC_AUDIENCE, seesAllEvents, shownEmployeeIds,
+  TABLET_AUDIENCE,
   type EventAudience, type EventVisibility,
 } from '../../shared/domain/calendarEvents'
 import { groupLeaveRanges } from '../../shared/domain/leave'
@@ -205,6 +206,7 @@ export function getYearCalendar(
 const eventColumns = {
   id: calendarEvents.id, date: calendarEvents.date, endDate: calendarEvents.endDate, start: calendarEvents.start,
   end: calendarEvents.end, title: calendarEvents.title, visibility: calendarEvents.visibility, visibleToAll: calendarEvents.visibleToAll,
+  onTablet: calendarEvents.onTablet,
 }
 
 /** The „Pflichttermin“ of an appointment row: its kind, the kind's name, the confirmation, „im Dienstplan eintragen“. */
@@ -243,11 +245,11 @@ function withRequirement<T extends object>(
 /**
  * How the viewer sees the facility's appointments: Träger, Leitung and whoever manages the calendar (calendar.edit) every
  * one; anybody else as their employee in the employee's home group (eventVisibleTo). The tablet (also unlocked: it
- * reads the plan as the tablet, see planReader) and an account without employee see only „Alle“ (and „Für alle
+ * sichtbar“), the tablet only those with „Auch am Tablet“ on.
  * sichtbar“).
  */
 export function eventAudienceOf(db: Db, viewer: Pick<SessionUser, 'role' | 'permissions' | 'employeeId'>): EventAudience {
-  if (viewer.role === 'terminal') return PUBLIC_AUDIENCE
+  if (viewer.role === 'terminal') return TABLET_AUDIENCE
   if (seesAllEvents(viewer.role, can(viewer.permissions, 'calendar.edit'))) {
     return { seesAll: true, employeeId: viewer.employeeId, groupId: null }
   }
@@ -405,6 +407,8 @@ export interface CalendarEventInput {
   employeeIds: number[]
   /** „Für alle sichtbar“ (kept only with „Bestimmte Personen“; left out = unchanged on a change, off when new). */
   visibleToAll?: boolean
+  /** „Auch am Tablet“ (left out = unchanged on a change, on when new; counts where the tablet would see it). */
+  onTablet?: boolean
   /** „Pflichttermin“ of that kind of the facility (null = none; left out = unchanged on a change, none when new). */
   requirementTypeId?: number | null
   /**
@@ -524,13 +528,14 @@ function normalizeEvent(db: Db, facilityId: number, input: CalendarEventInput): 
   if (breakError) throw new ServiceError(400, breakError)
   return {
     ...event, groupIds, employeeIds, visibleToAll: input.visibility === 'employees' && input.visibleToAll === true,
+    onTablet: input.onTablet !== false,
     requirementTypeId, planTraining, trainingFullCredit,
     trainingBreakStart: trainingBreak.start, trainingBreakEnd: trainingBreak.end,
   }
 }
 
 type NormalizedEvent = CalendarEventInput & {
-  visibleToAll: boolean; requirementTypeId: number | null; planTraining: boolean; trainingFullCredit: boolean
+  visibleToAll: boolean; onTablet: boolean; requirementTypeId: number | null; planTraining: boolean; trainingFullCredit: boolean
   trainingBreakStart: Minutes | null; trainingBreakEnd: Minutes | null
 }
 
@@ -559,11 +564,11 @@ function writeAudience(tx: Db, id: number, event: CalendarEventInput): void {
 /** The columns of the appointment's own row. */
 function eventRow(event: NormalizedEvent) {
   const {
-    date, endDate, start, end, title, visibility, visibleToAll, requirementTypeId, planTraining, trainingFullCredit, trainingBreakStart,
+    date, endDate, start, end, title, visibility, visibleToAll, onTablet, requirementTypeId, planTraining, trainingFullCredit, trainingBreakStart,
     trainingBreakEnd,
   } = event
   return {
-    date, endDate, start, end, title, visibility, visibleToAll, requirementTypeId, planTraining, trainingFullCredit, trainingBreakStart,
+    date, endDate, start, end, title, visibility, visibleToAll, onTablet, requirementTypeId, planTraining, trainingFullCredit, trainingBreakStart,
     trainingBreakEnd,
   }
 }
@@ -645,7 +650,7 @@ export function updateCalendarEvent(
     requirementTypeId: calendarEvents.requirementTypeId, attendanceConfirmedAt: calendarEvents.attendanceConfirmedAt,
     planTraining: calendarEvents.planTraining, trainingFullCredit: calendarEvents.trainingFullCredit,
     trainingBreakStart: calendarEvents.trainingBreakStart, trainingBreakEnd: calendarEvents.trainingBreakEnd,
-    visibleToAll: calendarEvents.visibleToAll,
+    visibleToAll: calendarEvents.visibleToAll, onTablet: calendarEvents.onTablet,
   }).from(calendarEvents).where(ownEvent(facilityId, id)).get()
   if (!before) throw new ServiceError(404, 'event_not_found')
   assertNotLinked(db, id, options)
@@ -659,7 +664,7 @@ export function updateCalendarEvent(
   // Taking „Pflichttermin“ off takes „im Dienstplan eintragen“ off with it (left out = as before; asked for explicitly
   // without a Pflichttermin: 400, see normalizeEvent).
   const event = normalizeEvent(db, facilityId, {
-    ...input, visibleToAll: input.visibleToAll ?? before.visibleToAll,
+    ...input, visibleToAll: input.visibleToAll ?? before.visibleToAll, onTablet: input.onTablet ?? before.onTablet,
     requirementTypeId, planTraining: input.planTraining === true || (requirementTypeId !== null && planTraining), trainingFullCredit,
     trainingBreakStart: input.trainingBreakStart === undefined ? before.trainingBreakStart : input.trainingBreakStart,
     trainingBreakEnd: input.trainingBreakEnd === undefined ? before.trainingBreakEnd : input.trainingBreakEnd,

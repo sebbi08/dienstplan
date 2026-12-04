@@ -14,7 +14,7 @@ import { getMonthPlan, getMyPlan } from '../../server/services/plan'
 import { releaseMonth } from '../../server/services/release'
 import { saveBundleOverride } from '../../server/services/permissions'
 import { toSessionUser } from '../../server/services/auth'
-import { eventCovers, eventRangeText, eventVisibleTo, PUBLIC_AUDIENCE } from '../../shared/domain/calendarEvents'
+import { eventCovers, eventRangeText, eventVisibleTo, TABLET_AUDIENCE } from '../../shared/domain/calendarEvents'
 import type { SessionUser } from '../../shared/types/api'
 import { addEmployee, addFacility, addGroup, addUser, createTestDb, errorCode } from '../helpers/fixtures'
 import { users } from '../../server/db/schema'
@@ -86,7 +86,7 @@ describe('„Wer sieht den Termin?“', () => {
     for (const event of getMyYearCalendar(db, annaUser, 2026).events) expect([event.groupIds, event.employeeIds]).toEqual([[], []])
     // The staff calendar without a viewer (and the tablet) only „Alle“.
     expect(titles(getStaffYearCalendar(db, 1, 2026, null).events)).toEqual(['Für alle', 'Fortbildungstage'])
-    expect(eventAudienceOf(db, tablet)).toEqual(PUBLIC_AUDIENCE)
+    expect(eventAudienceOf(db, tablet)).toEqual(TABLET_AUDIENCE)
     // Nothing of the others' appointments reaches them: no title, no count.
     const forBen = JSON.stringify(getMyYearCalendar(db, benUser, 2026))
     expect(forBen).not.toMatch(/Für Bären|Für Carla|Nur Leitung/)

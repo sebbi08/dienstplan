@@ -58,6 +58,7 @@ watch(open, async (isOpen) => {
     ? {
         date: event.date, endDate: event.endDate ?? '', start: timeText(event.start), end: timeText(event.end), title: event.title,
         visibility: event.visibility, groupIds: [...event.groupIds], employeeIds: [...event.employeeIds], visibleToAll: event.visibleToAll,
+        onTablet: event.onTablet,
         requirement: !!event.requirement, requirementTypeId: event.requirement?.typeId ?? null,
         training: !!event.training, trainingFullCredit: event.training?.fullCredit ?? false,
         breakStart: timeText(event.training?.breakStart ?? null), breakEnd: timeText(event.training?.breakEnd ?? null), restore: [],
@@ -203,6 +204,7 @@ function submit() {
     visibility, groupIds: visibility === 'groups' ? form.groupIds : [],
     employeeIds: visibility === 'employees' ? form.employeeIds : [],
     visibleToAll: visibility === 'employees' && form.visibleToAll,
+    onTablet: form.onTablet,
     // Only whoever may enter Pflichttermine sends the choice; for anybody else it stays as it is.
     ...(mayRecord.value ? { requirementTypeId: form.requirement ? form.requirementTypeId : null } : {}),
     // „Im Dienstplan eintragen“ only with the plan right as well (without it the appointment keeps what it has).
@@ -299,6 +301,11 @@ function submit() {
         <UCheckbox
           v-if="form.visibility === 'employees'" v-model="form.visibleToAll" class="col-span-2" :disabled="locked"
           :label="de.calendar.visibleToAll" :description="de.calendar.visibleToAllHint"
+        />
+        <!-- „Auch am Tablet“: only where the tablet sees the Termin at all (for „Alle“ or „Für alle sichtbar“). -->
+        <UCheckbox
+          v-if="form.visibility === 'all' || (form.visibility === 'employees' && form.visibleToAll)" v-model="form.onTablet"
+          class="col-span-2" :disabled="locked" :label="de.calendar.onTablet" :description="de.calendar.onTabletHint"
         />
         <p v-if="error" class="col-span-2 text-sm text-red-600">{{ error }}</p>
         <div class="col-span-2 flex flex-wrap gap-2">

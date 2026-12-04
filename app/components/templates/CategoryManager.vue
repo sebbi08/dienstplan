@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { TemplateVisibility } from '#shared/domain/templateCategories'
+import { audienceLabel, EVERYONE, type AudienceKey, type AudienceViewer } from '#shared/domain/audience'
 import type { FormTemplateDto, TemplateCategoryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { hiddenByVisibility, movedToProvider } from '~/utils/printTemplates'
+import { hiddenFromLeitung, movedToProvider } from '~/utils/printTemplates'
 import { subcategoriesOf, topCategories } from '~/utils/subcategories'
 import { formsHiddenBy, holdsOtherKind } from '~/utils/templateEntries'
 
@@ -14,15 +14,15 @@ import { formsHiddenBy, holdsOtherKind } from '~/utils/templateEntries'
  * they move to „Vom Träger“. Each category can have subcategories (one
  * level), shown indented below it: „Unterkategorie anlegen“ at the category, then rename, reorder within the category,
  * „Wer sieht sie?“ (on top of the category's) and delete when empty. A category with subcategories cannot be deleted.
- * The list holds only the categories the editor sees, and only the visibilities the editor sees are offered (`levels`:
- * a Mitarbeiter only „alle“, the Leitung not „nur Träger“; the server refuses them as well).
+ * The list holds only the categories the editor sees; „Wer sieht sie?“ are the checkboxes of AudiencePicker (`viewer`:
+ * everyone but the Träger keeps „Leitung“ and their own box ticked; the server refuses the rest as well).
  * Either kind's right maintains the categories (`rights`; the requests go to the route of a right the editor holds):
  * a category holding entries of a kind the editor does not maintain can be renamed, but neither moved nor given another
- * „Wer sieht sie?“. A visibility that hides Bögen from some who fill them in names them and who loses them, and asks
+ * „Wer sieht sie?“. A „Wer sieht sie?“ that hides Bögen from some who fill them in names them and who loses them, and asks
  * first (`forms`: the Bögen the editor maintains; the server asks for the same confirmation).
  */
 const props = defineProps<{
-  categories: TemplateCategoryDto[]; levels: TemplateVisibility[]; refresh: () => Promise<unknown>
+  categories: TemplateCategoryDto[]; viewer: AudienceViewer; refresh: () => Promise<unknown>
   forms: FormTemplateDto[]; rights: { pdfs: boolean; forms: boolean }
 }>()
 const base = computed(() => (props.rights.pdfs ? '/api/template-categories' : '/api/form-template-categories'))
@@ -38,16 +38,13 @@ const { busy, run } = useBusyAction(props.refresh)
 const confirm = useConfirm()
 const t = de.printTemplates.categories
 
-const visibilityItems = computed(() => props.levels
-  .map(visibility => ({ label: t.visibilities[visibility], value: visibility })))
-
 /** Each category with its subcategories, in their order. */
 const tree = computed(() => topCategories(props.categories).map(category => ({ category, subcategories: subcategoriesOf(props.categories, category.id) })))
 
 /** null = a new (sub)category, otherwise the one being changed; `parent` = the category a new subcategory goes into. */
 const editingId = ref<number | null>(null)
 const parent = ref<TemplateCategoryDto | null>(null)
-const form = reactive<{ name: string; visibility: TemplateVisibility }>({ name: '', visibility: 'all' })
+const form = reactive<{ name: string; audience: AudienceKey[] }>({ name: '', audience: [...EVERYONE] })
 const editingSub = computed(() => parent.value !== null || props.categories.some(category => category.id === editingId.value && category.parentId !== null))
 const formTitle = computed(() => {
   if (editingId.value !== null) return editingSub.value ? t.editSub : t.edit
@@ -58,20 +55,20 @@ const nameInput = useTemplateRef<{ inputRef: HTMLInputElement | null }>('nameInp
 function startNew() {
   editingId.value = null
   parent.value = null
-  Object.assign(form, { name: '', visibility: 'all' })
+  Object.assign(form, { name: '', audience: [...EVERYONE] })
 }
 
 function startSub(category: TemplateCategoryDto) {
   editingId.value = null
   parent.value = category
-  Object.assign(form, { name: '', visibility: 'all' })
+  Object.assign(form, { name: '', audience: [...EVERYONE] })
   nextTick(() => nameInput.value?.inputRef?.focus())
 }
 
 function startEdit(category: TemplateCategoryDto) {
   editingId.value = category.id
   parent.value = null
-  Object.assign(form, { name: category.name, visibility: category.visibility })
+  Object.assign(form, { name: category.name, audience: [...category.audience] })
   nextTick(() => nameInput.value?.inputRef?.focus())
 }
 
@@ -81,16 +78,16 @@ watch(open, (isOpen) => {
 
 async function save() {
   const id = editingId.value
-  const body: Record<string, unknown> = { name: form.name, visibility: form.visibility, ...(id === null && parent.value ? { parentId: parent.value.id } : {}) }
-  // Making a category with templates the Träger's alone hides them from Leitung, Mitarbeiter and the tablet: ask first.
+  const body: Record<string, unknown> = { name: form.name, audience: form.audience, ...(id === null && parent.value ? { parentId: parent.value.id } : {}) }
+  // Unticking „Leitung“ (the Träger's) at a category with templates hides them from the Leitung: ask first.
   const current = props.categories.find(category => category.id === id)
   // Bögen that some who fill them in would no longer see (in the pickers too): name them and who loses them, ask first.
-  const hiddenForms = current ? formsHiddenBy(current, form.visibility, props.categories, props.forms) : { names: [], losers: null }
+  const hiddenForms = current ? formsHiddenBy(current, form.audience, props.categories, props.forms) : { names: [], losers: null }
   if (current && hiddenForms.losers) {
-    if (!(await confirm(de.templateLibrary.confirmHideForms(current.name, hiddenForms.names, de.templateLibrary.losers[hiddenForms.losers])))) return
+    if (!(await confirm(de.templateLibrary.confirmHideForms(current.name, hiddenForms.names, de.templateLibrary.losers(hiddenForms.losers))))) return
     body.confirmHidingForms = true
   }
-  const hidden = current ? hiddenByVisibility(current, form.visibility, props.categories) : { count: 0, global: 0 }
+  const hidden = current ? hiddenFromLeitung(current, form.audience, props.categories) : { count: 0, global: 0 }
   if (hidden.count > 0 && !(await confirm(t.confirmProviderOnly(current!.name, hidden.count, hidden.global)))) return
   // A new name: the Träger's templates shown in it by the old name move to „Vom Träger“ (from a subcategory: into its category).
   const moved = current ? movedToProvider(current, form.name, props.categories) : 0
@@ -143,7 +140,7 @@ const deletable = (category: TemplateCategoryDto, subcategories: number) =>
               <div class="min-w-40 flex-1">
                 <span class="font-medium">{{ category.name }}</span>
                 <span class="block text-xs text-gray-500">
-                  {{ t.visibilities[category.visibility] }}<template v-if="category.formCount > 0"> · {{ t.formCount(category.formCount) }}</template><template v-if="category.templateCount > 0"> · {{ t.templateCount(category.templateCount) }}</template><template v-if="category.globalCount > 0"> · {{ t.globalCount(category.globalCount) }}</template><template v-if="subcategories.length > 0"> · {{ t.subcategoryCount(subcategories.length) }}</template><template v-if="category.hiddenSubcategories > 0"> · {{ t.hiddenSubcategoryNote }}</template>
+                  {{ audienceLabel(category.audience) }}<template v-if="category.formCount > 0"> · {{ t.formCount(category.formCount) }}</template><template v-if="category.templateCount > 0"> · {{ t.templateCount(category.templateCount) }}</template><template v-if="category.globalCount > 0"> · {{ t.globalCount(category.globalCount) }}</template><template v-if="subcategories.length > 0"> · {{ t.subcategoryCount(subcategories.length) }}</template><template v-if="category.hiddenSubcategories > 0"> · {{ t.hiddenSubcategoryNote }}</template>
                 </span>
               </div>
               <div class="flex flex-wrap items-center gap-1">
@@ -166,7 +163,7 @@ const deletable = (category: TemplateCategoryDto, subcategories: number) =>
                 <div class="min-w-32 flex-1">
                   <span class="font-medium">{{ sub.name }}</span>
                   <span class="block text-xs text-gray-500">
-                    {{ t.visibilities[sub.visibility] }}<template v-if="sub.formCount > 0"> · {{ t.formCount(sub.formCount) }}</template><template v-if="sub.templateCount > 0"> · {{ t.templateCount(sub.templateCount) }}</template><template v-if="sub.globalCount > 0"> · {{ t.globalCount(sub.globalCount) }}</template>
+                    {{ audienceLabel(sub.audience) }}<template v-if="sub.formCount > 0"> · {{ t.formCount(sub.formCount) }}</template><template v-if="sub.templateCount > 0"> · {{ t.templateCount(sub.templateCount) }}</template><template v-if="sub.globalCount > 0"> · {{ t.globalCount(sub.globalCount) }}</template>
                   </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1">
@@ -188,9 +185,10 @@ const deletable = (category: TemplateCategoryDto, subcategories: number) =>
           <UFormField :label="t.name" required>
             <UInput ref="nameInput" v-model="form.name" maxlength="60" class="w-full" required />
           </UFormField>
-          <UFormField :label="t.visibility" :description="visibilityLocked ? de.templateLibrary.otherKindHint : editingSub ? t.subVisibilityHint : undefined">
-            <USelect v-model="form.visibility" :items="visibilityItems" class="w-full" :disabled="visibilityLocked" />
-          </UFormField>
+          <AudiencePicker
+            v-model="form.audience" :label="t.visibility" :viewer="viewer" :disabled="visibilityLocked"
+            :description="visibilityLocked ? de.templateLibrary.otherKindHint : editingSub ? t.subVisibilityHint : undefined"
+          />
           <div class="flex gap-2">
             <UButton type="submit" :label="editingId === null ? (parent ? t.addSub : t.add) : de.common.save" :loading="busy" :disabled="busy" />
             <UButton v-if="editingId !== null || parent" type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="startNew" />

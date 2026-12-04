@@ -3,7 +3,8 @@ import { CONTACT_LIMITS, comparableContactName } from '../../shared/domain/conta
 import { spansFacilities, type DocumentScope } from '../../shared/domain/documentTargets'
 import { KNOWLEDGE_LIMITS } from '../../shared/domain/knowledge'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
-import { categoriesInTreeOrder, categoryPlacer, type TemplateVisibility } from '../../shared/domain/templateCategories'
+import { EVERYONE, type AudienceSet } from '../../shared/domain/audience'
+import { categoriesInTreeOrder, categoryPlacer } from '../../shared/domain/templateCategories'
 import type { MissingCategoriesDto, MissingCategoriesInput } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { contactCategories, facilities, knowledgeCategories, templateCategories } from '../db/schema'
@@ -28,7 +29,7 @@ const GLOBAL_RIGHT: Record<AdoptKind, PermissionKey> = {
 const NAME_LIMIT: Record<AdoptKind, number> = { template: 60, knowledge: KNOWLEDGE_LIMITS.categoryName, contact: CONTACT_LIMITS.categoryName }
 
 /** A category row as far as matching and creating go (contact categories have no subcategories). */
-interface CategoryNode { id: number; parentId: number | null; name: string; sortOrder: number; visibility: TemplateVisibility }
+interface CategoryNode { id: number; parentId: number | null; name: string; sortOrder: number; audience: AudienceSet }
 
 /** The facility's categories of the kind, each category followed by its subcategories, in their order (ties by id). */
 function categoriesOf(db: Db, kind: AdoptKind, facilityId: number): CategoryNode[] {
@@ -98,7 +99,7 @@ export function assertMayCreateCategories(kind: AdoptKind, actor: { permissions:
 /**
  * Creates the item's category – and its subcategory under it – in each of the facilities (those of the item's „Gilt
  * für“) that lacks them, at the end of the facility's categories (of the category's subcategories). Who sees a new one
- * (Vorlagen, „Wissen“): as the category (subcategory) of that name in the acting facility, else everyone. A name there
+ * („Wer sieht sie?“, all four checkboxes as they are): as the category (subcategory) of that name in the acting facility, else everyone. A name there
  * that differs only by case counts as existing (no duplicate). Call it inside the save's transaction, before the item is
  * placed (so it lands there, at the end).
  */
@@ -110,27 +111,27 @@ export function createMissingCategories(
   if (name === '') return
   const subcategoryName = subName(kind, subcategoryNameInput)
   const source = spotIn(kind, categoriesOf(db, kind, actingFacilityId), name, subcategoryName)
-  const visibility = source.category?.visibility ?? 'all'
-  const subVisibility = source.subcategory?.visibility ?? 'all'
+  const audience = source.category?.audience ?? EVERYONE
+  const subAudience = source.subcategory?.audience ?? EVERYONE
   for (const facilityId of new Set(facilityIds)) {
     const rows = categoriesOf(db, kind, facilityId)
     if (!lacks(kind, rows, name, subcategoryName)) continue
     const endOf = (parentId: number | null) => rows.filter(row => row.parentId === parentId).reduce((max, row) => Math.max(max, row.sortOrder + 1), 0)
     const parentId = spotIn(kind, rows, name, subcategoryName).category?.id
-      ?? insertCategory(db, kind, { facilityId, parentId: null, name, sortOrder: endOf(null), visibility })
+      ?? insertCategory(db, kind, { facilityId, parentId: null, name, sortOrder: endOf(null), audience })
     if (subcategoryName === null) continue
-    insertCategory(db, kind, { facilityId, parentId, name: subcategoryName, sortOrder: endOf(parentId), visibility: subVisibility })
+    insertCategory(db, kind, { facilityId, parentId, name: subcategoryName, sortOrder: endOf(parentId), audience: subAudience })
   }
 }
 
 /** Inserts one category row of the kind; returns its id. */
 function insertCategory(
-  db: Db, kind: AdoptKind, row: { facilityId: number; parentId: number | null; name: string; sortOrder: number; visibility: TemplateVisibility },
+  db: Db, kind: AdoptKind, row: { facilityId: number; parentId: number | null; name: string; sortOrder: number; audience: AudienceSet },
 ): number {
   if (kind === 'contact') {
-    return db.insert(contactCategories).values({ facilityId: row.facilityId, name: row.name, sortOrder: row.sortOrder, visibility: row.visibility })
+    return db.insert(contactCategories).values({ facilityId: row.facilityId, name: row.name, sortOrder: row.sortOrder, audience: [...row.audience] })
       .returning({ id: contactCategories.id }).get().id
   }
-  if (kind === 'template') return db.insert(templateCategories).values(row).returning({ id: templateCategories.id }).get().id
-  return db.insert(knowledgeCategories).values(row).returning({ id: knowledgeCategories.id }).get().id
+  if (kind === 'template') return db.insert(templateCategories).values({ ...row, audience: [...row.audience] }).returning({ id: templateCategories.id }).get().id
+  return db.insert(knowledgeCategories).values({ ...row, audience: [...row.audience] }).returning({ id: knowledgeCategories.id }).get().id
 }

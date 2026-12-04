@@ -7,7 +7,8 @@ import {
   uploadTemplate, type TemplateActor,
 } from '../../server/services/printTemplates'
 import { createCategory, deleteCategory } from '../../server/services/templateCategories'
-import type { TemplateVisibility } from '../../shared/domain/templateCategories'
+import type { AudienceKey } from '../../shared/domain/audience'
+import { aud, type Level } from '../helpers/audience'
 import type { Role, SessionUser } from '../../shared/types/api'
 import { addEmployee, addFacility, addUser, createTestDb, errorCode, permissionsOf } from '../helpers/fixtures'
 
@@ -37,10 +38,10 @@ describe('print templates', () => {
   let otherCat: Record<string, number>
 
   /** A category of that name in facility 1, and (unless `onlyFirst`) one in the other facility as well. */
-  const category = (name: string, visibility: TemplateVisibility = 'all', onlyFirst = false) => {
+  const category = (name: string, visibility: Level = 'all', onlyFirst = false) => {
     const by = (facilityId: number) => ({ role: 'provider' as const, permissions: permissionsOf('provider'), facilityId })
-    cat[name] = createCategory(db, by(1), { name, visibility })
-    if (!onlyFirst) otherCat[name] = createCategory(db, by(other), { name, visibility })
+    cat[name] = createCategory(db, by(1), { name, audience: aud(visibility) })
+    if (!onlyFirst) otherCat[name] = createCategory(db, by(other), { name, audience: aud(visibility) })
     return cat[name]
   }
 
@@ -62,13 +63,13 @@ describe('print templates', () => {
   /** A facility's template in the uploader's facility category, or one for all facilities under the category name. */
   const upload = (
     by: TemplateActor,
-    fields: Partial<{ title: string; category: string; scope: 'facility' | 'all'; visibility: TemplateVisibility }> = {},
+    fields: Partial<{ title: string; category: string; scope: 'facility' | 'all'; audience: AudienceKey[] }> = {},
     data: Buffer = pdf(), filename = 'Elternbrief.pdf',
   ) => {
     const name = fields.category ?? 'Eltern'
     const scope = fields.scope ?? 'facility'
     const filing = scope === 'all'
-      ? { categoryName: name, visibility: fields.visibility }
+      ? { categoryName: name, audience: fields.audience }
       : { categoryId: (by.facilityId === other ? otherCat : cat)[name]! }
     return uploadTemplate(db, by, { title: fields.title ?? 'Elternbrief', scope, ...filing }, { data, filename }, NOW)
   }
@@ -80,7 +81,7 @@ describe('print templates', () => {
       const id = upload(leitung, { title: '  Elternbrief  ' })
       expect(listTemplates(db, seer('admin', 1))).toEqual([{
         id, title: 'Elternbrief', categoryId: cat.Eltern, category: 'Eltern', subcategoryId: null, subcategory: '', global: false, globalCategoryName: null,
-        globalSubcategoryName: null, globalVisibility: null, allFacilities: false, visibility: 'all', size: pdf().length, uploadedAt: NOW.toISOString(), updatedAt: NOW.toISOString(), canEdit: true,
+        globalSubcategoryName: null, globalAudience: null, allFacilities: false, audience: ['admin', 'group_lead', 'staff', 'tablet'], size: pdf().length, uploadedAt: NOW.toISOString(), updatedAt: NOW.toISOString(), canEdit: true,
         fillable: false, place: 0, targets: { scope: 'facility', facilityIds: [1], facilityNames: [], groupTargets: [], groupNames: null },
       }])
       const row = db.select().from(printTemplates).get()!
@@ -246,7 +247,7 @@ describe('print templates', () => {
 
     it('leaves a template the editor does not see where it is, and refuses to order it', () => {
       upload(provider, { title: 'A' })
-      upload(provider, { title: 'Nur Träger', scope: 'all', visibility: 'provider' })
+      upload(provider, { title: 'Nur Träger', scope: 'all', audience: [] })
       upload(provider, { title: 'C' })
       expect(tab(1, cat.Eltern!, 'provider')).toEqual(['A', 'Nur Träger', 'C'])
       expect(tab(1, cat.Eltern!)).toEqual(['A', 'C'])
@@ -292,7 +293,7 @@ describe('print templates', () => {
       expect(tab(other, otherCat.Gesundheit!)).toEqual(['Krippe gesund', 'Aaa für alle'])
       // Only another visibility or spelling of the name: the place stays.
       order(leitung, cat.Gesundheit!, ['Aaa für alle', 'Zahnarzt'])
-      updateTemplate(db, provider, id, { title: 'Aaa für alle', categoryName: 'Gesundheit', visibility: 'managers' }, LATER)
+      updateTemplate(db, provider, id, { title: 'Aaa für alle', categoryName: 'Gesundheit', audience: ['admin'] }, LATER)
       expect(tab(1, cat.Gesundheit!)).toEqual(['Aaa für alle', 'Zahnarzt'])
     })
 
@@ -426,10 +427,10 @@ describe('print templates', () => {
 
     it('stores the category by name and shows it in each facility\'s category of that name, regardless of case', () => {
       const id = upload(provider, { title: 'Urlaubsantrag', category: ' personal ', scope: 'all' })
-      expect(db.select().from(printTemplates).get()).toMatchObject({ facilityId: null, categoryId: null, categoryName: 'personal', visibility: 'all' })
+      expect(db.select().from(printTemplates).get()).toMatchObject({ facilityId: null, categoryId: null, categoryName: 'personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
       expect(placed(1)).toEqual([['Urlaubsantrag', cat.Personal, 'Personal']])
       expect(placed(other)).toEqual([['Urlaubsantrag', otherCat.Personal, 'Personal']])
-      expect(listTemplates(db, seer('provider', 1))[0]).toMatchObject({ id, global: true, globalCategoryName: 'personal', globalVisibility: 'all' })
+      expect(listTemplates(db, seer('provider', 1))[0]).toMatchObject({ id, global: true, globalCategoryName: 'personal', globalAudience: ['admin', 'group_lead', 'staff', 'tablet'] })
     })
 
     it('shows it under „Vom Träger“ (no category, last) where the facility has no category of that name', () => {
@@ -443,9 +444,9 @@ describe('print templates', () => {
     it('needs a category name; the visibility is the Träger\'s choice and the stricter of it and the category\'s applies', () => {
       expect(errorCode(() => upload(provider, { category: '  ', scope: 'all' }))).toBe('template_category_name_required')
       category('Intern', 'managers')
-      upload(provider, { title: 'Für Leitungen', category: 'Eltern', scope: 'all', visibility: 'managers' })
-      upload(provider, { title: 'In interner Kategorie', category: 'Intern', scope: 'all', visibility: 'all' })
-      upload(provider, { title: 'Nur Träger, Vom Träger', category: 'Nirgends', scope: 'all', visibility: 'provider' })
+      upload(provider, { title: 'Für Leitungen', category: 'Eltern', scope: 'all', audience: ['admin'] })
+      upload(provider, { title: 'In interner Kategorie', category: 'Intern', scope: 'all', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
+      upload(provider, { title: 'Nur Träger, Vom Träger', category: 'Nirgends', scope: 'all', audience: [] })
       upload(provider, { title: 'Alle, Vom Träger', category: 'Nirgends', scope: 'all' })
       expect(titles(1, 'observer')).toEqual(['Alle, Vom Träger'])
       expect(titles(1, 'terminal')).toEqual(['Alle, Vom Träger'])
@@ -458,11 +459,11 @@ describe('print templates', () => {
     })
 
     it('lets only the Träger file it elsewhere: another name or visibility (kept when not sent)', () => {
-      const id = upload(provider, { title: 'Urlaubsantrag', category: 'Personal', scope: 'all', visibility: 'managers' })
+      const id = upload(provider, { title: 'Urlaubsantrag', category: 'Personal', scope: 'all', audience: ['admin'] })
       expect(errorCode(() => updateTemplate(db, leitung, id, { title: 'X', categoryName: 'Eltern' }))).toBe('forbidden')
       updateTemplate(db, provider, id, { title: 'Urlaubsantrag', categoryName: 'Eltern' }, LATER)
-      expect(db.select().from(printTemplates).get()).toMatchObject({ categoryName: 'Eltern', visibility: 'managers', categoryId: null })
-      updateTemplate(db, provider, id, { title: 'Urlaubsantrag', categoryName: 'Eltern', visibility: 'all' }, LATER)
+      expect(db.select().from(printTemplates).get()).toMatchObject({ categoryName: 'Eltern', audience: ['admin'], categoryId: null })
+      updateTemplate(db, provider, id, { title: 'Urlaubsantrag', categoryName: 'Eltern', audience: ['admin', 'group_lead', 'staff', 'tablet'] }, LATER)
       expect(placed(1, 'observer')).toEqual([['Urlaubsantrag', cat.Eltern, 'Eltern']])
       expect(errorCode(() => updateTemplate(db, provider, id, { title: 'X', categoryName: ' ' }))).toBe('template_category_name_required')
     })
@@ -477,10 +478,10 @@ describe('print templates', () => {
 
   describe('subcategories', () => {
     /** A subcategory of that name under the named category, in facility 1 and (unless `onlyFirst`) in the other facility. */
-    const subcategory = (parent: string, name: string, visibility: TemplateVisibility = 'all', onlyFirst = false) => {
+    const subcategory = (parent: string, name: string, visibility: Level = 'all', onlyFirst = false) => {
       const by = (facilityId: number) => ({ role: 'provider' as const, permissions: permissionsOf('provider'), facilityId })
-      cat[`${parent}/${name}`] = createCategory(db, by(1), { name, visibility, parentId: cat[parent]! })
-      if (!onlyFirst) otherCat[`${parent}/${name}`] = createCategory(db, by(other), { name, visibility, parentId: otherCat[parent]! })
+      cat[`${parent}/${name}`] = createCategory(db, by(1), { name, audience: aud(visibility), parentId: cat[parent]! })
+      if (!onlyFirst) otherCat[`${parent}/${name}`] = createCategory(db, by(other), { name, audience: aud(visibility), parentId: otherCat[parent]! })
       return cat[`${parent}/${name}`]!
     }
     /** Where each template shows for the role: „Kategorie/Unterkategorie“ (or the category alone, „-“ for „Vom Träger“). */
@@ -492,8 +493,8 @@ describe('print templates', () => {
     const idOf = (title: string) => listTemplates(db, seer('provider', 1)).find(template => template.title === title)!.id
     const into = (by: TemplateActor, title: string, categoryId: number) =>
       uploadTemplate(db, by, { title, categoryId, scope: 'facility' }, { data: pdf(), filename: 'x.pdf' }, NOW)
-    const forAll = (title: string, categoryName: string, subcategoryName?: string, visibility?: TemplateVisibility) =>
-      uploadTemplate(db, provider, { title, categoryName, subcategoryName, visibility, scope: 'all' }, { data: pdf(), filename: 'x.pdf' }, NOW)
+    const forAll = (title: string, categoryName: string, subcategoryName?: string, visibility?: Level) =>
+      uploadTemplate(db, provider, { title, categoryName, subcategoryName, audience: visibility && aud(visibility), scope: 'all' }, { data: pdf(), filename: 'x.pdf' }, NOW)
 
     it('files a facility\'s template in a subcategory and lists the category\'s own templates first, then each subcategory in its order', () => {
       const ausfluege = subcategory('Eltern', 'Ausflüge')

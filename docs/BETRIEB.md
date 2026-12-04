@@ -477,7 +477,7 @@ Beobachtungsbogen bleibt also offen.
 - Drucken darf, wer die Akte mit dem eigenen Konto im Büro sieht (Träger, Leitung, Gruppenleitung in ihren Gruppen –
   so wie die Akte selbst, abgemeldete Kinder also nur Leitung und Träger). Mitarbeiter-Konten und Personen mit „Nur
   Kinderzahlen“ nie. Von der künftigen Schule stehen Adresse und Telefon nur dabei, wenn die Person diesen Kontakt unter
-  *Kontakte* sieht (einen Kontakt „Nur Träger“ also nur der Träger); sonst nur der Name wie in der Akte.
+  *Kontakte* sieht (einen Kontakt ohne „Leitung“ also nur der Träger); sonst nur der Name wie in der Akte.
 
 ### Elterngespräche
 
@@ -2455,12 +2455,18 @@ Dienstplan und Jahreskalender. Die Spalte „Info 2“ enthält nur ihren eigene
   Einrichtung), wird der Termin wie immer „Nur Leitung und Träger“, und das Häkchen geht mit aus. Termine, die es schon
   gab, haben das Häkchen nicht – niemand sieht mehr als vorher. Beim Pflichttermin einer Schließzeit steht das Häkchen
   nicht im Schließzeit-Fenster; es bleibt, wie es ist.
+- **„Auch am Tablet“** (Häkchen, an, wenn der Termin neu angelegt wird): Es steht nur bei Terminen, die das Tablet
+  überhaupt zeigt – für **„Alle“** oder mit **„Für alle sichtbar“**. Nimmst du es weg, zeigt das **Kita-Tablet** den
+  Termin nicht mehr (Dienstplan und Kalender am Tablet, auch nach dem PIN); alle anderen sehen ihn weiter wie gewählt –
+  Mitarbeitende mit eigenem Konto, Leitung und Träger. **Ausdrucke bleiben unverändert**: Sie zeigen den Termin weiter
+  (auch ein Ausdruck, der am Tablet gemacht wird). Beim Update (Migration 0158) bekamen alle bestehenden Termine das
+  Häkchen – das Tablet zeigt also genau das, was es vorher zeigte.
 - **Ausdrucke** (Dienstplan und Jahreskalender, auch als PDF) hängen oft aus: Sie zeigen **für jeden nur Termine für
   „Alle“** und solche mit **„Für alle sichtbar“** – im Plan, in der Zeile „Termine“ und in der Terminliste. Leitung, Träger und wer den Kalender bearbeiten
   darf, sehen auf der Druckseite das Häkchen **„Interne Termine mitdrucken“** (aus, wenn die Seite geöffnet wird; es
   wird nicht gemerkt). Mit Häkchen stehen alle Termine im Ausdruck, und die Überschrift sagt „enthält interne Termine“.
 - **Tablet**: Ohne Entsperren – auch in der Kachel „Dienstplan“ nach dem PIN – zeigt das Tablet nur Termine für
-  **Alle** (und solche mit „Für alle sichtbar“). Nur während jemand nach dem PIN den Dienstplan am Tablet bearbeitet („Dienstplan bearbeiten“), sieht er die
+  **Alle** (und solche mit „Für alle sichtbar“), und davon nur die mit **„Auch am Tablet“**. Nur während jemand nach dem PIN den Dienstplan am Tablet bearbeitet („Dienstplan bearbeiten“), sieht er die
   Termine so, wie er sie mit seinem eigenen Konto sieht.
 - **Gruppe oder Person gelöscht**: Sie fällt aus der Liste des Termins. Wird die Liste dadurch leer, gilt der Termin
   ab dann als **„Nur Leitung und Träger“** – er wird nie für mehr Leute sichtbar. Wer ausscheidet und endgültig
@@ -2922,19 +2928,20 @@ Kategorien und Unterkategorien an.
   Kategorie oder die einer Unterkategorie). Wer nur eine Art bearbeiten darf, sieht die Pfeile nur bei dieser Art; die
   anderen Vorlagen behalten beim Schieben ihren Platz (ebenso stillgelegte Bögen). Neue, kopierte und verschobene
   Vorlagen beider Arten kommen ans Ende ihrer Liste.
-- **„Wer sieht sie?“** einer Kategorie (und Unterkategorie) gilt für **beide Arten**: Einen Bogen in einer Kategorie „Nur
-  Leitung und Träger“ bieten auch die Auswahllisten (Kinderakte, Mitarbeitergespräch, Teamsitzung, Unfall,
-  Infogespräch, Hospitation) nur Leitung und Träger an. Am Tablet zählt dafür bei Bögen in der Kinderakte (Beobachtungen,
-  Unfälle) die Person, die es entsperrt hat; bei Teamsitzungen zählt das Tablet selbst, es sieht also nur Bögen aus
-  Kategorien für **Alle**. Die Einstellung „Wer sieht sie?“ an einem einzelnen PDF bleibt wie bisher (die engere
-  Einstellung gewinnt). Stellt der Träger eine Kategorie mit Vorlagen auf „Nur Träger“, nennt die Rückfrage Bögen und
-  PDFs zusammen.
+- **„Wer sieht sie?“** einer Kategorie (und Unterkategorie) gilt für **beide Arten** (die Kästchen Leitung,
+  Gruppenleitung, Mitarbeitende, Tablet, siehe Abschnitt 28 „Wer sieht das?“): Einen Bogen in einer Kategorie nur mit
+  „Leitung“ bieten auch die Auswahllisten (Kinderakte, Mitarbeitergespräch, Teamsitzung, Unfall, Infogespräch,
+  Hospitation) nur Leitung und Träger an. Am Tablet zählt dafür bei Bögen in der Kinderakte (Beobachtungen, Unfälle) die
+  Person, die es entsperrt hat; bei Teamsitzungen zählt das Tablet selbst, es sieht also nur Bögen aus Kategorien mit
+  „Tablet“. Die Einstellung „Wer sieht sie?“ an einem einzelnen PDF gilt zusätzlich (sehen kann es nur, wer in beiden
+  angehakt ist). Nimmt der Träger bei einer Kategorie mit Vorlagen „Leitung“ weg, nennt die Rückfrage Bögen und PDFs
+  zusammen.
 - **Rückfrage, bevor Bögen verschwinden:** Würden Bögen danach für Leute unsichtbar, die sie bisher ausfüllen konnten,
   fragt die App vorher und nennt die Bögen und wer sie verliert, z. B. „‚Unfälle‘: Mitarbeitende, Gruppenleitungen und das
   Tablet sehen den Bogen ‚Unfallbericht Kind‘ dann nicht mehr – auch nicht beim Anlegen (Kinderakte, Unfälle,
-  Teamsitzungen …). Trotzdem speichern?“. Das gilt, wenn eine Kategorie oder Unterkategorie mit Bögen auf „Nur Leitung
-  und Träger“ oder „Nur Träger“ gestellt wird, und wenn ein Bogen neu in eine solche Kategorie gelegt oder dorthin
-  verschoben wird. Im Fenster des Bogens steht bei solchen Kategorien dazu „(nur Leitung und Träger)“ bzw. „(nur
+  Teamsitzungen …). Trotzdem speichern?“. Das gilt, wenn bei einer Kategorie oder Unterkategorie mit Bögen ein Kästchen
+  wegfällt, und wenn ein Bogen neu in eine Kategorie gelegt oder dorthin verschoben wird, die weniger Kästchen hat. Im
+  Fenster des Bogens steht bei solchen Kategorien dazu, wer sie sieht, z. B. „(Leitung · Gruppenleitung)“ oder „(nur
   Träger)“. Ohne Bestätigung speichert die App nicht – auch nicht über einen anderen Weg.
 - **Kategorien verwalten** zeigt bei jeder Kategorie, wie viele Bögen und PDF-Vorlagen darin liegen. Löschen geht nur,
   solange weder ein Bogen (auch kein stillgelegter) noch eine PDF-Vorlage darin liegt.
@@ -2984,8 +2991,8 @@ Für die PDF-Formulare gilt im Einzelnen:
   Kategorie verschieben lässt sie sich nicht, und eine Unterkategorie hat keine eigenen Unterkategorien. Eine Kategorie
   mit Unterkategorien lässt sich erst löschen, wenn ihre Unterkategorien gelöscht sind. Unter einer Kategorie kommt jeder
   Name nur einmal vor; derselbe Name darf in einer anderen Kategorie stehen. **„Wer sieht sie?“** einer Unterkategorie
-  gilt zusätzlich zu dem ihrer Kategorie – die engere Einstellung zählt (eine Unterkategorie für **Alle** in einer
-  Kategorie „Nur Leitung und Träger“ sehen also auch nur Leitung und Träger). Neue Einrichtungen beginnen ohne
+  gilt zusätzlich zu dem ihrer Kategorie – sehen kann sie nur, wer in beiden angehakt ist (eine Unterkategorie für
+  **alle** in einer Kategorie nur mit „Leitung“ sehen also auch nur Leitung und Träger). Neue Einrichtungen beginnen ohne
   Unterkategorien; beim Update auf die Version mit Unterkategorien blieben alle Kategorien und Vorlagen, wie sie waren.
 - **Unterkategorien-Leiste**: Hat eine Kategorie Unterkategorien, steht direkt unter den Kategorien eine hellblau
   hinterlegte Leiste „Unterkategorien von ‹Kategorie›:“ mit kleinen Reitern samt Anzahl: **Alle (5)** (alle Vorlagen der
@@ -3002,16 +3009,15 @@ Für die PDF-Formulare gilt im Einzelnen:
   Hochladen ist die Unterkategorie des geöffneten kleinen Reiters vorausgewählt.
 - **Neue Einrichtungen** beginnen mit den Kategorien „Eingewöhnungsmappe“, „Mitarbeitermappe“, „Eltern“, „Gesundheit“
   und „Personal“ (für **Alle**), als eigene Kopien zum Ändern oder Löschen.
-- **Wer sieht sie?** Jede Kategorie hat eine von drei Stufen:
-  - **Alle (auch Mitarbeitende und Tablet)**: Leitung, Träger, das Tablet und die Mitarbeiter mit ihrem eigenen Konto.
-  - **Nur Leitung und Träger**: z. B. für Formulare der Verwaltung.
-  - **Nur Träger**: diese Kategorien sieht nur der Träger; nur er kann sie anlegen, ändern oder löschen. Die Leitung
-    sieht sie gar nicht und kann auch keine Kategorie auf „Nur Träger“ stellen. Stellt der Träger eine Kategorie mit
-    Vorlagen auf „Nur Träger“, fragt die App vorher nach und nennt, wie viele Vorlagen Leitung, Mitarbeiter und Tablet
-    dann nicht mehr sehen.
+- **Wer sieht sie?** Jede Kategorie hat die Kästchen **Leitung**, **Gruppenleitung**, **Mitarbeitende** (am Handy oder
+  eigenen Computer) und **Tablet**; der **Träger** sieht immer alles (Abschnitt 28 „Wer sieht das?“). Beispiele: alle
+  vier für Elternbriefe, nur „Leitung“ für Formulare der Verwaltung, „Leitung · Tablet“ für Aushänge am Kita-Tablet.
+  Ohne „Leitung“ (das kann nur der Träger) sieht nur der Träger die Kategorie; nur er kann sie dann ändern oder löschen,
+  die Leitung sieht sie gar nicht. Nimmt der Träger bei einer Kategorie mit Vorlagen „Leitung“ weg, fragt die App vorher
+  nach und nennt, wie viele Vorlagen die Leitung dann nicht mehr sieht.
 
   Die Vorlagen in einer Kategorie sieht nur, wer die Kategorie sieht; Unterreiter für Kategorien, die man nicht sieht,
-  erscheinen gar nicht. Kategorien, die nicht alle sehen, sind markiert („nur Leitung und Träger“ bzw. „nur Träger“).
+  erscheinen gar nicht. Kategorien, die nicht alle sehen, sind markiert (z. B. „Leitung · Tablet“ oder „nur Träger“).
 - **Hochladen**: Leitung und Träger öffnen **Dokumente** → **Vorlagen**, tippen auf **Neue Vorlage** und dann **PDF hochladen**. Erlaubt
   sind nur **PDF-Dateien bis 30 MB** (wie bei den Dokumenten der Kinder; die App prüft, ob es wirklich ein PDF ist). Der
   **Titel** wird aus dem Dateinamen vorgeschlagen und lässt sich ändern. Die **Kategorie** ist die des geöffneten
@@ -3044,7 +3050,7 @@ Für die PDF-Formulare gilt im Einzelnen:
     sehen, fragt die App vorher nach. Wo sie neu dazukommt, steht sie am Ende; Einrichtungen, die sie verlieren, vergessen
     ihren Platz.
   - **Wer sieht sie?** lässt sich jetzt bei jeder Vorlage einstellen, auch bei den eigenen der Einrichtung; es gilt
-    zusätzlich das der Kategorie (die engere Einstellung zählt).
+    zusätzlich das der Kategorie (sehen kann sie nur, wer in beiden angehakt ist).
   - **Beim Update** auf diese Version blieb alles, wie es war: eigene Vorlagen gelten für ihre Einrichtung, die des
     Trägers für alle Einrichtungen, jeweils für alle Gruppen.
 - **Suchen**: Über den Unterreitern sucht ein Suchfeld in Titel, Kategorie und Unterkategorie aller Vorlagen, die du
@@ -3057,9 +3063,9 @@ Für die PDF-Formulare gilt im Einzelnen:
   sieht**. Jede Einrichtung zeigt die Vorlage in ihrer Kategorie mit diesem Namen (Groß- und Kleinschreibung zählt
   nicht). Hat eine Einrichtung keine solche Kategorie (oder löscht sie sie), steht die Vorlage dort im Unterreiter
   **„Vom Träger“**; den gibt es nur, wenn es solche Vorlagen gibt. Sieht die Kategorie der Einrichtung weniger Leute als
-  die Vorlage, gilt die Kategorie (die engere Einstellung gewinnt). Freiwillig gibt der Träger auch den Namen einer
+  die Vorlage, gilt die Kategorie (sehen kann sie nur, wer in beiden angehakt ist). Freiwillig gibt der Träger auch den Namen einer
   **Unterkategorie** an: Hat die Kategorie der Einrichtung eine Unterkategorie mit diesem Namen, steht die Vorlage dort
-  (es gilt dann die engste Einstellung von Vorlage, Kategorie und Unterkategorie), sonst direkt in der Kategorie unter
+  (sehen kann sie dann nur, wer bei Vorlage, Kategorie und Unterkategorie angehakt ist), sonst direkt in der Kategorie unter
   „Allgemein“, sonst unter „Vom Träger“ (dort mit „Kategorie › Unterkategorie“ beschriftet).
 - **Kategorie in den anderen Einrichtungen anlegen**: Speichert der Träger eine Vorlage für mehrere oder alle
   Einrichtungen (beim Hochladen und beim Bearbeiten) und fehlt die Kategorie – oder die Unterkategorie – in einigen
@@ -3097,10 +3103,10 @@ Für die PDF-Formulare gilt im Einzelnen:
 - **Drucken**: **Öffnen** zeigt das PDF in einem neuen Tab; dort druckst du es mit der Druckfunktion des Browsers.
 - **Am Tablet**: Auf der Startseite des Tablets gibt es die Kachel **Dokumente**; sie öffnet **Dokumente** mit den Reitern
   **Vorlagen** (dort nur die PDF-Formulare) und **Wissen**.
-  Dort lassen sich die Vorlagen der Kategorien für **Alle** öffnen und drucken – **ohne PIN**, weil darin keine Daten
+  Dort lassen sich die Vorlagen der Kategorien mit **„Tablet“** öffnen und drucken – **ohne PIN**, weil darin keine Daten
   von Kindern stehen. Hochladen und ändern geht am Tablet nicht.
 - **Mitarbeiter** finden die Vorlagen mit ihrem eigenen Konto (Handy, privater PC) unter **Meins** → **Dokumente**: nur
-  die Kategorien für **Alle**, nur zum Öffnen und Drucken – hochladen, ändern und die Kategorien verwalten können sie
+  die Kategorien mit **„Mitarbeitende“**, nur zum Öffnen und Drucken – hochladen, ändern und die Kategorien verwalten können sie
   nicht.
 - **Beim Update** auf die Version mit den Kategorien je Einrichtung bekommt jede Einrichtung eine eigene Kopie jeder
   bisherigen Kategorie (gleicher Name, gleiche Reihenfolge, gleiches „Wer sieht sie?“), und ihre Vorlagen liegen danach
@@ -4562,8 +4568,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Der Träger sieht die Notizen immer. Wer als Ausnahme „schreiben“ darf, braucht dann auch „lesen“ als Ausnahme:
   Schaltest du „lesen“ für die ganze Rolle aus, entfällt das Schreiben dieser Person sonst ohne Rückfrage.
 - **Das Tablet zeigt die Notizen weiter für alle** – auch wenn es jemand aufgeschlossen hat, dessen Rolle die Notizen
-  nicht lesen darf. Eine einzelne Notiz verbirgst du vor Mitarbeitenden und Tablet mit „Sichtbar für: Leitung und
-  Träger“.
+  nicht lesen darf – sofern bei der Notiz unter „Sichtbar für“ **Tablet** angehakt ist. Eine einzelne Notiz verbirgst
+  du vor dem Tablet, indem du dort „Tablet“ wegnimmst (vor Mitarbeitenden ebenso mit „Mitarbeitende“).
 
 ### Kontakte ansehen
 
@@ -4582,7 +4588,37 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Schaltest du „ansehen“ für die ganze Rolle aus, entfällt das Pflegen dieser Person sonst ohne Rückfrage.
 - **Das Tablet zeigt die Kontakte fürs Team weiter** (Kachel **Kontakte**) – auch wenn es jemand aufgeschlossen hat,
   dessen Rolle die Kontakte nicht sehen darf; dann kommen wie sonst die für die Stammgruppe dieser Person dazu. Einen
-  einzelnen Kontakt verbirgst du vor Mitarbeitenden und Tablet mit „Wer sieht ihn?: Nur Leitung und Träger“.
+  einzelnen Kontakt verbirgst du vor dem Tablet, indem du unter „Wer sieht ihn?“ „Tablet“ wegnimmst (vor Mitarbeitenden
+  ebenso mit „Mitarbeitende“).
+
+### Wer sieht das? (Kästchen bei Kontakten, Vorlagen, Wissen und Notizen)
+
+- Bei **Kontakten** (Kategorie und Kontakt), **Vorlagen** (Kategorie, Unterkategorie und PDF – die Kategorien gelten
+  auch für die Bögen), **Wissen** (Kategorie, Unterkategorie und Eintrag) und **Notizen** sagt „Wer sieht sie/ihn?“ bzw.
+  „Sichtbar für“ mit Kästchen, wer etwas sieht: **Leitung**, **Gruppenleitung**, **Mitarbeitende** (mit eigenem Konto am
+  Handy oder Computer) und **Tablet** (das Kita-Tablet, auch wenn es jemand aufgeschlossen hat). Der **Träger** ist immer
+  dabei (angehakt und nicht abwählbar). In Listen steht kurz, wer es sieht: „alle“, z. B. „Leitung · Tablet“ oder „nur
+  Träger“.
+- **Kategorie und Eintrag zusammen:** Sehen kann einen Eintrag nur, wer **bei beiden** angehakt ist (bei einer
+  Unterkategorie auch bei ihrer Kategorie). Ein Kontakt „Leitung · Tablet“ in einer Kategorie für alle sehen also Leitung,
+  Träger und das Tablet, aber keine Mitarbeitenden und keine Gruppenleitung.
+- **Wer darf was abwählen?** Nur der **Träger** darf „Leitung“ wegnehmen; ohne „Leitung“ sieht die Leitung den Eintrag gar
+  nicht (sie kann ihn dann auch nicht ändern). Für alle anderen bleibt „Leitung“ angehakt (und das Kästchen der eigenen
+  Rolle, damit niemand etwas vor sich selbst versteckt); der Server lehnt das Abwählen ebenfalls ab. Gruppenleitung,
+  Mitarbeitende und Tablet setzt frei, wer den Eintrag heute bearbeiten darf. Nimmt der Träger „Leitung“ bei einer Kategorie
+  mit Einträgen weg, fragt die App vorher nach.
+- **Kontakte:** „Leitung“ heißt dort wie bisher: wer die Kontakte pflegt („Kontakte: pflegen“). Eine Leitung ohne dieses
+  Recht sieht die Kontakte wie Mitarbeitende.
+- **Zusätzlich gelten wie bisher** die Schalter „Kontakte: ansehen“ und „Notizen: lesen“ und **„Gilt für“** (Einrichtungen
+  und Gruppen): Sehen kann etwas nur, wem alles zusammen es erlaubt. Mitarbeiterzahlen im Menü (Kontakte) und die
+  erwarteten Lesebestätigungen bei „Wissen“ zählen nur, was die Person sehen kann (mit dem eigenen Konto oder am Tablet).
+- **Beim Update (Migration 0158)** wurde aus den drei Stufen genau dieselbe Sichtbarkeit: „Alle (auch Mitarbeitende und
+  Tablet)“ → alle vier Kästchen, „Nur Leitung und Träger“ → nur „Leitung“, „Nur Träger“ → kein Kästchen. Niemand sieht
+  danach mehr oder weniger als vorher. Die neuen Einstellungen stehen in der Spalte `audience`; die alte Spalte
+  `visibility` (bei den Unterschriften `source_visibility`) bleibt für ein Zurückgehen auf die alte Version erhalten,
+  wird aber nicht mehr gelesen oder geschrieben und in einer späteren Version entfernt. **Achtung beim Zurückgehen:**
+  Was nach dem Update angelegt oder geändert wurde, steht dort noch mit dem alten Wert bzw. „Alle“ – vor einem Zurückgehen
+  also die Sicherung von vor dem Update einspielen. „Auch am Tablet“ bei den Termine siehe Abschnitt 17.
 - **Nicht betroffen:** die **künftige Schule** in der Kinderakte (Name und Auswahl hängen an den Rechten für die Kinder)
   und die **Notfallkontakte** der Kolleginnen und Kollegen am Tablet (nur von denen, die zugestimmt haben). Auf dem
   Ausdruck der Kinderakte stehen Adresse und Telefon der Schule nur bei „Kontakte: ansehen“ (siehe Abschnitt 8,
@@ -4642,22 +4678,23 @@ Gesundheitsamt, Fachberatung, Ärztinnen und Ärzte, Handwerk und Notdienst usw.
 - **Kategorien verwalten** (sieht aus wie bei „Vorlagen“ und „Wissen“): hinzufügen, umbenennen, mit den Pfeilen
   **nach oben / nach unten** schieben, **„Wer sieht sie?“** ändern. Löschen geht nur, solange keine Kontakte der
   Einrichtung darin liegen. Ein Name kommt in einer Einrichtung nur einmal vor (Groß-/Kleinschreibung zählt nicht).
-- **Wer sieht sie?** – dieselben drei Stufen wie bei „Vorlagen“ und „Wissen“:
-  - **Alle (auch Mitarbeitende und Tablet)** – so stehen alle Kategorien nach dem Update (es ändert sich also nichts,
-    was jemand sieht);
-  - **Nur Leitung und Träger** – z. B. „Intern“ oder „Verwaltung“: die Kontakte darin sehen Mitarbeitende und das Tablet
-    nicht, auch wenn beim Kontakt „Alle“ steht;
-  - **Nur Träger** – nur der Träger sieht, ändert und löscht diese Kategorie und ihre Kontakte; die Leitung sieht sie gar
-    nicht und kann keine Kategorie auf „Nur Träger“ stellen. Stellt der Träger eine Kategorie mit Kontakten darauf, fragt
-    die App vorher nach.
+- **Wer sieht sie?** – dieselben Kästchen wie bei „Vorlagen“ und „Wissen“ (**Leitung**, **Gruppenleitung**,
+  **Mitarbeitende**, **Tablet**; der Träger immer, siehe Abschnitt 28 „Wer sieht das?“). Beispiele:
+  - alle vier – so stehen alle Kategorien für alle nach dem Update;
+  - nur **Leitung** – z. B. „Intern“ oder „Verwaltung“: die Kontakte darin sehen Mitarbeitende, Gruppenleitung und das
+    Tablet nicht, auch wenn beim Kontakt alles angehakt ist;
+  - **Leitung · Tablet** – die Kontakte stehen am Kita-Tablet, aber nicht auf den Handys der Mitarbeitenden;
+  - kein Kästchen (nur der Träger kann „Leitung“ wegnehmen) – nur der Träger sieht, ändert und löscht diese Kategorie und
+    ihre Kontakte; die Leitung sieht sie gar nicht. Nimmt der Träger bei einer Kategorie mit Kontakten „Leitung“ weg,
+    fragt die App vorher nach.
 
-  Kategorien, die nicht alle sehen, sind im Reiter markiert („nur Leitung und Träger“ bzw. „nur Träger“). Legt der Träger
-  für einen Kontakt für mehrere Einrichtungen die fehlende Kategorie dort an, bekommt sie das „Wer sieht sie?“ der
-  gleichnamigen Kategorie der oben gewählten Einrichtung.
+  Kategorien, die nicht alle sehen, sind im Reiter markiert (z. B. „Leitung · Tablet“ oder „nur Träger“). Legt der Träger
+  für einen Kontakt für mehrere Einrichtungen die fehlende Kategorie dort an, bekommt sie das „Wer sieht sie?“ (alle vier
+  Kästchen) der gleichnamigen Kategorie der oben gewählten Einrichtung.
 - **Achtung bei Kontakten des Trägers für mehrere Einrichtungen**: Eine Kategorie schützt sie nur in den Einrichtungen,
   die eine Kategorie mit diesem Namen haben. Wo es keine gibt (auch in später angelegten Einrichtungen), stehen sie unter
   „Vom Träger“, und dort zählt nur ihr eigenes **„Wer sieht ihn?“**. Soll ein solcher Kontakt überall nur für den Träger
-  sein, stellt der Träger ihn selbst auf **Nur Träger**. Benennt man eine Kategorie um oder löscht sie, während Kontakte des
+  sein, nimmt der Träger bei ihm selbst alle Kästchen weg. Benennt man eine Kategorie um oder löscht sie, während Kontakte des
   Trägers darin stehen, fragt die App vorher nach und nennt, wie viele danach unter „Vom Träger“ stehen.
 - Die Kategorien erscheinen auf der Seite als Reiter („Alle“, dann die Kategorien, ggf. „Vom Träger“). Das Suchfeld sucht
   in Einrichtung/Firma, Ansprechperson, Funktion, Notiz und Ort.
@@ -4668,16 +4705,16 @@ Gesundheitsamt, Fachberatung, Ärztinnen und Ärzte, Handwerk und Notdienst usw.
   E-Mail, Website, Anschrift und eine Notiz (bis 1000 Zeichen). E-Mail und Website werden geprüft; eine Website ohne
   „https://“ bekommt es vorangestellt, andere Adressarten als http/https sind nicht erlaubt.
 - Telefon, Mobil, E-Mail und Website sind anklickbar (Anruf, E-Mail-Programm, neue Seite).
-- **„Wer sieht ihn?“** (früher der Haken „auch für Mitarbeitende und am Tablet sichtbar“): **Alle (auch Mitarbeitende
-  und Tablet)**, **Nur Leitung und Träger** oder – nur der Träger kann das wählen – **Nur Träger**. Es gilt **zusätzlich**
-  zu „Wer sieht sie?“ der Kategorie – **die engere Einstellung zählt** (wie bei „Vorlagen“); unter „Vom Träger“
-  zählt es allein. Macht eine Änderung einen Kontakt zu einem „Nur Träger“-Kontakt (eigene Einstellung oder Kategorie),
-  fragt die App vorher nach. Einen Kontakt mit „Alle“ sehen also Mitarbeiter-Konten (unter **Meins →
-  Kontakte**, der Eintrag erscheint erst, wenn es mindestens einen solchen Kontakt gibt) und das Tablet (Kachel
-  **Kontakte** auf der Startseite, ohne PIN) nur, wenn auch seine Kategorie für **Alle** ist. Kontakte, die nicht alle
-  sehen, sind für Leitung und Träger markiert („nur Leitung und Träger“ bzw. „nur Träger“). Beim Update (Migration 0130)
-  wurde aus dem Haken „Alle“ und aus keinem Haken „Nur Leitung und Träger“ – es ändert sich nichts; die alte Ja/Nein-Spalte
-  gibt es danach nicht mehr. Zur Ausnahme bei Schulen siehe
+- **„Wer sieht ihn?“** (früher der Haken „auch für Mitarbeitende und am Tablet sichtbar“, bis Migration 0158 drei
+  Stufen): die Kästchen **Leitung**, **Gruppenleitung**, **Mitarbeitende** und **Tablet** (neue Kontakte: nur „Leitung“;
+  „Leitung“ wegnehmen kann nur der Träger). Es gilt **zusätzlich** zu „Wer sieht sie?“ der Kategorie – sehen kann ihn nur,
+  wer **in beiden** angehakt ist (wie bei „Vorlagen“); unter „Vom Träger“ zählt es allein. Sähe die Leitung einen Kontakt
+  nach einer Änderung nicht mehr (eigene Einstellung oder Kategorie), fragt die App vorher nach. Einen Kontakt mit
+  „Mitarbeitende“ sehen also Mitarbeiter-Konten (unter **Meins → Kontakte**, der Eintrag erscheint erst, wenn es mindestens
+  einen solchen Kontakt gibt) nur, wenn auch seine Kategorie „Mitarbeitende“ hat; ebenso das Tablet (Kachel **Kontakte**
+  auf der Startseite, ohne PIN) mit „Tablet“. Kontakte, die nicht alle sehen, sind für Leitung und Träger markiert (z. B.
+  „Leitung · Tablet“). Beim Update (Migration 0130) wurde aus dem Haken „Alle“ und aus keinem Haken „Nur Leitung und
+  Träger“; beim Update 0158 daraus genau dieselben Kästchen (Abschnitt 28 „Wer sieht das?“) – es ändert sich nichts. Zur Ausnahme bei Schulen siehe
   „Künftige Schule eines Kindes“. Zusätzlich zählt **„Gilt für“** (siehe unten): Mitarbeitende sehen einen Kontakt nur,
   wenn er für alle Gruppen gilt oder ihre Stammgruppe gewählt ist.
 - **Drucken**: alle Kontakte oder die geöffnete Kategorie, jeweils so, wie die Person sie sieht (nicht am Tablet).
@@ -4743,15 +4780,15 @@ Beim Anlegen und später mit **Bearbeiten** gibt es **„Gilt für“** – gena
   wenn die Schule nicht mehr für sie gilt, in der Liste des Trägers, wenn sie für keine Einrichtung mehr gilt (eine
   umbenannte Kategorie allein zählt nicht).
 - Name und Ort einer Schule sieht in der Kinderakte (und in der Liste der Schulkinder) jede Person, die die Akte sehen
-  bzw. ändern darf – auch wenn der Kontakt nur für Leitung und Träger ist; Ansprechperson, Telefon,
-  E-Mail und Notiz nicht. **Ausnahme „Nur Träger“**: Eine Schule, die nur der Träger sieht (eigene Einstellung oder
-  Kategorie), steht nur beim Träger zur Auswahl – als „künftige Schule“ in der Kinderakte und in den Schulbezirken. Ist sie
+  bzw. ändern darf – auch wenn der Kontakt nur für die Leitung angehakt ist; Ansprechperson, Telefon,
+  E-Mail und Notiz nicht. **Ausnahme ohne „Leitung“**: Eine Schule, die die Leitung nicht sieht (eigene Einstellung oder
+  Kategorie ohne „Leitung“, früher „Nur Träger“), steht nur beim Träger zur Auswahl – als „künftige Schule“ in der Kinderakte und in den Schulbezirken. Ist sie
   bei einem Kind schon eingetragen, bleibt sie dort mit Namen stehen, auch wenn die Leitung die Akte speichert.
   Ebenso bewusst: Ordnet der Träger in **seiner** Straßenliste (der Liste für alle Einrichtungen ohne eigene) einem Bezirk
-  eine „Nur Träger“-Schule zu, sieht die Leitung deren **Namen** in *Einstellungen → Kinder → Schulbezirke* (Liste des
+  eine Schule ohne „Leitung“ zu, sieht die Leitung deren **Namen** in *Einstellungen → Kinder → Schulbezirke* (Liste des
   Trägers), und jede Person, die eine passende Kinderakte sieht, liest ihn im Hinweis zum Schulbezirk – „Übernehmen“ gibt
   es dort nicht. Ansprechperson, Telefon, E-Mail und Notiz bleiben verborgen. Soll auch der Name nicht sichtbar sein, ordne
-  dem Bezirk keine „Nur Träger“-Schule zu.
+  dem Bezirk keine solche Schule zu.
 - Das frühere Freitextfeld heißt jetzt **„Grundschule (Notiz)“**. Es erscheint nur noch, wenn darin schon etwas steht oder
   unter Kontakte noch keine Schule eingetragen ist; für die Liste der Schulkinder zählt nur „künftige Schule“.
 - Die Liste **Kinder → Belegung → „Schulkinder zum 1.9.“** zeigt die künftige Schule, lässt sich **nach Schule
@@ -4777,9 +4814,10 @@ Leitung und Träger sehen, wer bestätigt hat und wer noch nicht.
 
 ### Kategorien
 
-- Jede Einrichtung hat **eigene Kategorien**, mit **„Wer sieht sie?“** wie bei den Vorlagen: **Alle** (auch Mitarbeiter
-  und Tablet), **nur Leitung und Träger** oder **nur Träger**. Mitarbeiter und das Tablet sehen nur die Kategorien für
-  **Alle**.
+- Jede Einrichtung hat **eigene Kategorien**, mit **„Wer sieht sie?“** wie bei den Vorlagen: die Kästchen **Leitung**,
+  **Gruppenleitung**, **Mitarbeitende** und **Tablet** (der Träger immer, Abschnitt 28 „Wer sieht das?“). Mitarbeiter-Konten
+  sehen nur Kategorien mit „Mitarbeitende“, das Tablet nur die mit „Tablet“, die Gruppenleitung nur die mit
+  „Gruppenleitung“.
 - Zum Start bekommt jede Einrichtung (bestehende beim ersten Start nach dem Update, neue beim Anlegen) die Kategorien
   **Orientierungsplan, Aufsichtspflicht, Kinderschutz, Hygiene & Gesundheit, Gesetze & Vorgaben** mit Links zu
   offiziellen Seiten: Orientierungsplan Baden-Württemberg (Kultusministerium), § 832 BGB (Aufsichtspflicht), § 8a SGB VIII
@@ -4797,8 +4835,8 @@ Leitung und Träger sehen, wer bestätigt hat und wer noch nicht.
   einmal vor.
 - **Unterkategorien** (eine Ebene, wie bei den Vorlagen in Abschnitt 19): Bei jeder Kategorie legt **Unterkategorie
   anlegen** eine Unterkategorie an; sie steht eingerückt unter ihrer Kategorie und lässt sich umbenennen, innerhalb der
-  Kategorie verschieben, mit eigenem „Wer sieht sie?“ einstellen (es gilt zusätzlich das der Kategorie – die engere
-  Einstellung zählt) und löschen, solange sie leer ist. Unter einer Kategorie kommt jeder Name nur einmal vor; derselbe
+  Kategorie verschieben, mit eigenem „Wer sieht sie?“ einstellen (es gilt zusätzlich das der Kategorie – sehen kann sie
+  nur, wer in beiden angehakt ist) und löschen, solange sie leer ist. Unter einer Kategorie kommt jeder Name nur einmal vor; derselbe
   Name darf in einer anderen Kategorie stehen. Unter einer Kategorie mit Unterkategorien steht wie bei den Vorlagen die
   Leiste „Unterkategorien von ‹Kategorie›:“ mit kleinen Reitern samt Anzahl: **Alle**, **Allgemein** (die Einträge direkt
   in der Kategorie, nur wenn es welche gibt) und die Unterkategorien; auf dem Handy wischt man sie zur Seite. Unter
@@ -4871,7 +4909,8 @@ Leitung und Träger sehen, wer bestätigt hat und wer noch nicht.
   die Bestätigung nicht an („Der Eintrag wurde inzwischen geändert …“) und zeigt die neue Fassung – so bestätigt niemand
   eine Fassung, die er nicht gesehen hat (am Tablet, bevor die PIN geprüft wird).
 - **Wer hat bestätigt?** (Leitung und Träger): je Eintrag die Mitarbeitenden der Einrichtung, die heute angestellt sind
-  und den Eintrag sehen (bei „nur Leitung und Träger“ nur diese), aufgeteilt in **noch nicht bestätigt**, **nur frühere
+  und den Eintrag sehen können – mit dem eigenen Konto (nach dessen Rolle) oder am Tablet (bei „Wer sieht …?“ ohne
+  „Tablet“ also nur, wessen Rolle angehakt ist), aufgeteilt in **noch nicht bestätigt**, **nur frühere
   Fassung** und **bestätigt** (mit Datum und ob am Tablet oder mit eigenem Zugang). Wer bestätigt hat und inzwischen
   ausgeschieden ist, steht mit Hinweis dabei, ebenso Aushilfen aus anderen Einrichtungen, die einen eigenen Eintrag der
   Einrichtung am Tablet bestätigt haben. Bei Einträgen des Trägers für alle Einrichtungen stehen nur die eigenen

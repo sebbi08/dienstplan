@@ -160,10 +160,10 @@ describe('„Gilt für“: facilities and groups of Vorlagen and „Wissen“', 
 
     it('applies the item\'s own visibility to a facility\'s own item as well (the stricter of item and category)', () => {
       const id = template(leitung(), 'Leitung intern')
-      updateTemplate(db, actor(leitung()), id, { title: 'Leitung intern', categoryId: templateCategory, visibility: 'managers' }, NOW)
+      updateTemplate(db, actor(leitung()), id, { title: 'Leitung intern', categoryId: templateCategory, audience: ['admin'] }, NOW)
       expect(templateTitles(as('observer', baeren))).toEqual([])
       expect(templateTitles(leitung())).toEqual(['Leitung intern'])
-      expect(errorCode(() => updateTemplate(db, actor(leitung()), id, { title: 'X', categoryId: templateCategory, visibility: 'provider' }, NOW))).toBe('forbidden')
+      expect(errorCode(() => updateTemplate(db, actor(leitung()), id, { title: 'X', categoryId: templateCategory, audience: [] }, NOW))).toBe('forbidden')
     })
   })
 
@@ -298,7 +298,7 @@ describe('„Gilt für“: facilities and groups of Vorlagen and „Wissen“', 
       const knowledge = entry(leitung(), 'Eulen-Wissen', { groupTargets: [{ facilityId: 1, groupIds: [eulen] }] })
       deleteGroup(db, 1, eulen, TODAY)
       expect(listTemplates(db, leitung()).find(item => item.id === id)!.targets!.groupTargets).toEqual([{ facilityId: 1, groupIds: [] }])
-      expect(errorCode(() => updateTemplate(db, actor(leitung()), id, { title: 'Brief', categoryId: templateCategory, visibility: 'all' }, NOW)))
+      expect(errorCode(() => updateTemplate(db, actor(leitung()), id, { title: 'Brief', categoryId: templateCategory, audience: ['admin', 'group_lead', 'staff', 'tablet'] }, NOW)))
         .toBe('document_targets_no_group')
       const body = {
         kind: 'text' as const, title: 'Wissen', description: '', asOf: '', url: '', body: '<p>Text</p>', needsConfirmation: false, categoryId: knowledgeCategory,
@@ -306,7 +306,7 @@ describe('„Gilt für“: facilities and groups of Vorlagen and „Wissen“', 
       expect(errorCode(() => updateKnowledgeEntry(db, { ...leitung(), id: 1 }, knowledge, body, null, NOW))).toBe('document_targets_no_group')
       expect(templateTitles(as('observer', baeren))).toEqual([])
       // With a group again (or „alle Gruppen“) it saves.
-      updateTemplate(db, actor(leitung()), id, { title: 'Brief', categoryId: templateCategory, visibility: 'all', scope: 'facility', groupTargets: [{ facilityId: 1, groupIds: [baeren] }] }, NOW)
+      updateTemplate(db, actor(leitung()), id, { title: 'Brief', categoryId: templateCategory, audience: ['admin', 'group_lead', 'staff', 'tablet'], scope: 'facility', groupTargets: [{ facilityId: 1, groupIds: [baeren] }] }, NOW)
       updateKnowledgeEntry(db, { ...leitung(), id: 1 }, knowledge, { ...body, scope: 'facility', groupTargets: [] }, null, NOW)
       expect(templateTitles(as('observer', baeren))).toEqual(['Brief'])
       expect(entryTitles(as('observer', baeren))).toEqual(['Wissen'])

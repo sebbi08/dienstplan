@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { audienceBadge } from '#shared/domain/audience'
 import type { KnowledgeCategoryDto, KnowledgeConfirmResultDto, KnowledgeDto, KnowledgeEntryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatSize } from '~/utils/children'
@@ -17,7 +18,7 @@ import { itemGroups, searchGroups, subcategoryChip, type ItemGroup } from '~/uti
 
 /**
  * „Dokumente“ → „Wissen“: PDFs, links to official pages and short formatted texts, one sub-tab per category of the
- * facility the viewer sees (the server filters by visibility) and „Vom Träger“ for entries for all facilities whose
+ * facility the viewer sees (the server filters by „Wer sieht …?“) and „Vom Träger“ for entries for all facilities whose
  * category name the facility has no category of. A search looks into every category (title, description, text). An entry
  * with „Gelesen und verstanden erforderlich“ asks the reader to confirm: with an own account for its linked employee, at
  * the tablet with name and PIN. Whoever holds knowledge.manage adds and maintains entries and categories, orders the
@@ -95,7 +96,7 @@ const sectionsShown = computed((): EntrySection[] => (searching.value
       key: `search-${group.key}`, title: group.heading, badge: '', collapsible: false, group: null, items: group.items,
     }))
   : shown.value.map(group => ({
-      key: group.key, title: inSections.value ? groupName(group) : null, badge: t.visibilityBadge[group.subcategory?.visibility ?? 'all'],
+      key: group.key, title: inSections.value ? groupName(group) : null, badge: group.subcategory ? audienceBadge(group.subcategory.audience) : '',
       collapsible: inSections.value, group, items: group.items,
     }))))
 const shownCount = computed(() => sectionsShown.value.reduce((sum, section) => sum + section.items.length, 0))
@@ -244,8 +245,8 @@ const presetSubcategoryId = computed(() => current.value?.subcategories.find(sub
             controls="knowledge-tab-panel" :label="t.subTabsLabel(current.category.name)" :all-label="t.allChip" :general-label="t.generalChip"
             @update:model-value="selectChip"
           />
-          <span v-if="current.category && current.category.visibility !== 'all'" class="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">
-            {{ t.visibilityBadge[current.category.visibility] }}
+          <span v-if="current.category && audienceBadge(current.category.audience)" class="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">
+            {{ audienceBadge(current.category.audience) }}
           </span>
           <p v-else-if="!current.category" class="text-sm text-gray-600">{{ t.fromProviderHint }}</p>
         </template>

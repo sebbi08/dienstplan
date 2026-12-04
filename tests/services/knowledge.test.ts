@@ -117,8 +117,8 @@ describe('„Wissen“ (knowledge library)', () => {
     beforeEach(clearStarters)
 
     it('shows Mitarbeiter and the tablet only categories visible to all, the Leitung also hers, the Träger everything', () => {
-      const team = createKnowledgeCategory(db, leitung, { name: 'Leitungsordner', visibility: 'managers' })
-      const own = createKnowledgeCategory(db, provider, { name: 'Trägerordner', visibility: 'provider' })
+      const team = createKnowledgeCategory(db, leitung, { name: 'Leitungsordner', audience: ['admin'] })
+      const own = createKnowledgeCategory(db, provider, { name: 'Trägerordner', audience: [] })
       createKnowledgeEntry(db, leitung, link(categoryId('Kinderschutz'), { title: 'Für alle' }), null, NOW)
       createKnowledgeEntry(db, leitung, link(team, { title: 'Für die Leitung' }), null, NOW)
       createKnowledgeEntry(db, provider, link(own, { title: 'Für den Träger' }), null, NOW)
@@ -129,8 +129,8 @@ describe('„Wissen“ (knowledge library)', () => {
       expect(categoryNames(staff)).not.toContain('Leitungsordner')
       expect(categoryNames(leitung)).not.toContain('Trägerordner')
       // A Leitung cannot give a category the Träger's visibility, nor see the Träger's category.
-      expect(errorCode(() => createKnowledgeCategory(db, leitung, { name: 'Geheim', visibility: 'provider' }))).toBe('forbidden')
-      expect(errorCode(() => updateKnowledgeCategory(db, leitung, own, { name: 'X', visibility: 'all' }))).toBe('knowledge_category_not_found')
+      expect(errorCode(() => createKnowledgeCategory(db, leitung, { name: 'Geheim', audience: [] }))).toBe('forbidden')
+      expect(errorCode(() => updateKnowledgeCategory(db, leitung, own, { name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('knowledge_category_not_found')
     })
 
     it('files entries for all facilities by category name or under „Vom Träger“, with the stricter visibility', () => {
@@ -139,7 +139,7 @@ describe('„Wissen“ (knowledge library)', () => {
       const global = { scope: 'all' as const, categoryId: undefined }
       createKnowledgeEntry(db, provider, link(undefined, { ...global, title: 'Kinderschutzkonzept', categoryName: 'kinderschutz' }), null, NOW)
       createKnowledgeEntry(db, provider, link(undefined, { ...global, title: 'Leitfaden Träger', categoryName: 'Qualität' }), null, NOW)
-      createKnowledgeEntry(db, provider, link(undefined, { ...global, title: 'Nur Leitung', categoryName: 'Kinderschutz', visibility: 'managers' }), null, NOW)
+      createKnowledgeEntry(db, provider, link(undefined, { ...global, title: 'Nur Leitung', categoryName: 'Kinderschutz', audience: ['admin'] }), null, NOW)
       const listed = listKnowledge(db, as('admin', krippe)).entries
       expect(listed.map(entry => [entry.title, entry.categoryId])).toEqual([
         ['Kinderschutzkonzept', categoryId('Kinderschutz', krippe)], ['Nur Leitung', categoryId('Kinderschutz', krippe)],
@@ -148,7 +148,7 @@ describe('„Wissen“ (knowledge library)', () => {
       expect(listed.every(entry => entry.global && !entry.canEdit)).toBe(true)
       expect(titles(as('observer', krippe))).toEqual(['Kinderschutzkonzept', 'Leitfaden Träger'])
       // A category for the managers holds back an entry for all facilities filed under its name.
-      updateKnowledgeCategory(db, as('admin', krippe), categoryId('Kinderschutz', krippe), { name: 'Kinderschutz', visibility: 'managers' })
+      updateKnowledgeCategory(db, as('admin', krippe), categoryId('Kinderschutz', krippe), { name: 'Kinderschutz', audience: ['admin'] })
       expect(titles(as('observer', krippe))).toEqual(['Leitfaden Träger'])
       expect(globalKnowledgeCategoryNames(db, provider).map(entry => entry.name)).toContain('Qualität')
       expect(errorCode(() => globalKnowledgeCategoryNames(db, leitung))).toBe('forbidden')
@@ -173,7 +173,7 @@ describe('„Wissen“ (knowledge library)', () => {
     it('leaves maintaining to knowledge.manage and entries for all facilities to the Träger', () => {
       const hygiene = categoryId('Hygiene & Gesundheit')
       expect(errorCode(() => createKnowledgeEntry(db, staff, link(hygiene), null, NOW))).toBe('forbidden')
-      expect(errorCode(() => createKnowledgeCategory(db, staff, { name: 'X', visibility: 'all' }))).toBe('forbidden')
+      expect(errorCode(() => createKnowledgeCategory(db, staff, { name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('forbidden')
       expect(errorCode(() => createKnowledgeEntry(db, leitung, link(undefined, { scope: 'all', categoryName: 'X' }), null, NOW))).toBe('forbidden')
       const global = createKnowledgeEntry(db, provider, link(undefined, { scope: 'all', categoryName: 'Hygiene & Gesundheit' }), null, NOW)
       expect(errorCode(() => deleteKnowledgeEntry(db, leitung, global))).toBe('forbidden')
@@ -271,7 +271,7 @@ describe('„Wissen“ (knowledge library)', () => {
       db.delete(knowledgeEntries).run()
       const hygiene = categoryId('Hygiene & Gesundheit')
       const a = createKnowledgeEntry(db, leitung, link(hygiene, { title: 'A' }), null, NOW)
-      const hidden = createKnowledgeEntry(db, provider, link(undefined, { scope: 'all', categoryName: 'Hygiene & Gesundheit', title: 'Nur Träger', visibility: 'provider' }), null, NOW)
+      const hidden = createKnowledgeEntry(db, provider, link(undefined, { scope: 'all', categoryName: 'Hygiene & Gesundheit', title: 'Nur Träger', audience: [] }), null, NOW)
       const b = createKnowledgeEntry(db, leitung, link(hygiene, { title: 'B' }), null, NOW)
       expect(listKnowledge(db, provider).entries.map(entry => entry.id)).toEqual([a, hidden, b])
       // The Leitung does not see the Träger's own entry: ordering her two leaves it on its place.
@@ -294,7 +294,7 @@ describe('„Wissen“ (knowledge library)', () => {
       deleteKnowledgeCategory(db, leitung, hygiene)
       expect(listKnowledge(db, staff).entries.map(entry => [entry.title, entry.categoryId])).toEqual([['Global', null]])
       // Names stay unique regardless of case; the order changes with ▲/▼.
-      expect(errorCode(() => createKnowledgeCategory(db, leitung, { name: 'KINDERSCHUTZ', visibility: 'all' }))).toBe('knowledge_category_name_taken')
+      expect(errorCode(() => createKnowledgeCategory(db, leitung, { name: 'KINDERSCHUTZ', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('knowledge_category_name_taken')
       moveKnowledgeCategory(db, leitung, categoryId('Kinderschutz'), 'up')
       expect(categoryNames(leitung).slice(0, 3)).toEqual(['Orientierungsplan', 'Kinderschutz', 'Aufsichtspflicht'])
     })
@@ -347,7 +347,7 @@ describe('„Wissen“ (knowledge library)', () => {
         { entryId: entry, employeeId: ben, entryVersion: 1, confirmedAt: NOW.toISOString(), via: 'tablet' },
       ])
       // The tablet only shows entries visible to all.
-      const managers = createKnowledgeCategory(db, leitung, { name: 'Leitung', visibility: 'managers' })
+      const managers = createKnowledgeCategory(db, leitung, { name: 'Leitung', audience: ['admin'] })
       const hidden = createKnowledgeEntry(db, leitung, link(managers, { needsConfirmation: true }), null, NOW)
       expect(errorCode(() => confirmAtTablet(db, { facilityId: 1 }, hidden, 1, ben, '135790', NOW))).toBe('knowledge_entry_not_found')
     })
@@ -405,7 +405,7 @@ describe('„Wissen“ (knowledge library)', () => {
         ['Tina Test', 'confirmed', 'account', true],
       ])
       // A category for Leitung and Träger counts only those who see it (by the role of their account).
-      updateKnowledgeCategory(db, leitung, categoryId('Kinderschutz'), { name: 'Kinderschutz', visibility: 'managers' })
+      updateKnowledgeCategory(db, leitung, categoryId('Kinderschutz'), { name: 'Kinderschutz', audience: ['admin'] })
       expect(overview(db, leitung, entry, TODAY).people.filter(person => person.expected).map(person => person.name)).toEqual(['Lea Leitung'])
       // Only for knowledge.manage.
       expect(errorCode(() => overview(db, tinaAccount(), entry, TODAY))).toBe('forbidden')
@@ -531,16 +531,16 @@ describe('„Wissen“ (knowledge library)', () => {
     it('keeps one level only, names unique per category, and deletes a category only without subcategories', () => {
       clearStarters()
       const hygiene = categoryId('Hygiene & Gesundheit')
-      const plaene = createKnowledgeCategory(db, leitung, { name: 'Pläne', visibility: 'all', parentId: hygiene })
-      expect(errorCode(() => createKnowledgeCategory(db, leitung, { name: 'Enkel', visibility: 'all', parentId: plaene }))).toBe('knowledge_category_parent_invalid')
+      const plaene = createKnowledgeCategory(db, leitung, { name: 'Pläne', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: hygiene })
+      expect(errorCode(() => createKnowledgeCategory(db, leitung, { name: 'Enkel', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: plaene }))).toBe('knowledge_category_parent_invalid')
       const krippe = addFacility(db, 'Krippe')
-      expect(errorCode(() => createKnowledgeCategory(db, as('admin', krippe), { name: 'X', visibility: 'all', parentId: hygiene })))
+      expect(errorCode(() => createKnowledgeCategory(db, as('admin', krippe), { name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: hygiene })))
         .toBe('knowledge_category_parent_invalid')
-      expect(errorCode(() => createKnowledgeCategory(db, leitung, { name: ' PLÄNE ', visibility: 'all', parentId: hygiene }))).toBe('knowledge_category_name_taken')
+      expect(errorCode(() => createKnowledgeCategory(db, leitung, { name: ' PLÄNE ', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: hygiene }))).toBe('knowledge_category_name_taken')
       // The same name under another category (or at the top) is fine.
-      createKnowledgeCategory(db, leitung, { name: 'Pläne', visibility: 'all', parentId: categoryId('Kinderschutz') })
-      createKnowledgeCategory(db, leitung, { name: 'Bund', visibility: 'all' })
-      expect(errorCode(() => createKnowledgeCategory(db, staff, { name: 'Y', visibility: 'all', parentId: hygiene }))).toBe('forbidden')
+      createKnowledgeCategory(db, leitung, { name: 'Pläne', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: categoryId('Kinderschutz') })
+      createKnowledgeCategory(db, leitung, { name: 'Bund', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
+      expect(errorCode(() => createKnowledgeCategory(db, staff, { name: 'Y', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: hygiene }))).toBe('forbidden')
       createKnowledgeEntry(db, leitung, link(plaene, { title: 'Hygieneplan' }), null, NOW)
       expect(errorCode(() => deleteKnowledgeCategory(db, leitung, hygiene))).toBe('knowledge_category_has_subcategories')
       expect(errorCode(() => deleteKnowledgeCategory(db, leitung, plaene))).toBe('knowledge_category_not_empty')
@@ -555,7 +555,7 @@ describe('„Wissen“ (knowledge library)', () => {
       expect(tree(leitung).slice(-3)).toEqual(['Gesetze & Vorgaben', '  Baden-Württemberg', '  Bund'])
       moveKnowledgeCategory(db, leitung, bw, 'up')
       expect(tree(leitung).slice(-3)).toEqual(['Gesetze & Vorgaben', '  Baden-Württemberg', '  Bund'])
-      updateKnowledgeCategory(db, leitung, bw, { name: 'Land', visibility: 'managers' })
+      updateKnowledgeCategory(db, leitung, bw, { name: 'Land', audience: ['admin'] })
       expect(tree(leitung).slice(-3)).toEqual(['Gesetze & Vorgaben', '  Land', '  Bund'])
     })
 
@@ -563,7 +563,7 @@ describe('„Wissen“ (knowledge library)', () => {
       clearStarters()
       const bund = subId('Gesetze & Vorgaben', 'Bund')
       const bw = subId('Gesetze & Vorgaben', 'Baden-Württemberg')
-      updateKnowledgeCategory(db, leitung, bw, { name: 'Baden-Württemberg', visibility: 'managers' })
+      updateKnowledgeCategory(db, leitung, bw, { name: 'Baden-Württemberg', audience: ['admin'] })
       // Mitarbeiter see that „Gesetze & Vorgaben“ holds a subcategory they do not see, without its name.
       expect(listKnowledge(db, staff).categories.find(category => category.id === categoryId('Gesetze & Vorgaben'))!.hiddenSubcategories).toBe(1)
       expect(listKnowledge(db, leitung).categories.find(category => category.id === categoryId('Gesetze & Vorgaben'))!.hiddenSubcategories).toBe(0)
@@ -574,7 +574,7 @@ describe('„Wissen“ (knowledge library)', () => {
       expect(tree(staff)).not.toContain('  Baden-Württemberg')
       expect(titles(leitung)).toEqual(['Im Bund', 'Im Land'])
       // The category for the managers hides its subcategories too, even one visible to all.
-      updateKnowledgeCategory(db, leitung, categoryId('Gesetze & Vorgaben'), { name: 'Gesetze & Vorgaben', visibility: 'managers' })
+      updateKnowledgeCategory(db, leitung, categoryId('Gesetze & Vorgaben'), { name: 'Gesetze & Vorgaben', audience: ['admin'] })
       expect(titles(staff)).toEqual([])
       expect(tree(staff)).not.toContain('  Bund')
       expect(errorCode(() => confirmWithAccount(db, { ...staff, employeeId: 1 }, listKnowledge(db, leitung).entries[0]!.id, 1, NOW)))
@@ -589,7 +589,7 @@ describe('„Wissen“ (knowledge library)', () => {
       createKnowledgeEntry(db, provider, link(undefined, { ...global, title: 'Unbekannt', categoryName: 'Gesetze & Vorgaben', subcategoryName: 'EU' }), null, NOW)
       createKnowledgeEntry(db, provider, link(undefined, { ...global, title: 'Fremd', categoryName: 'Qualität', subcategoryName: 'Bund' }), null, NOW)
       createKnowledgeEntry(db, provider, link(undefined, {
-        ...global, title: 'Streng', categoryName: 'Gesetze & Vorgaben', subcategoryName: 'Bund', visibility: 'managers',
+        ...global, title: 'Streng', categoryName: 'Gesetze & Vorgaben', subcategoryName: 'Bund', audience: ['admin'],
       }), null, NOW)
       expect(spots(leitung)).toEqual([
         ['Ohne', 'Gesetze & Vorgaben'], ['Unbekannt', 'Gesetze & Vorgaben'], ['Pfad', 'Gesetze & Vorgaben/Bund'],

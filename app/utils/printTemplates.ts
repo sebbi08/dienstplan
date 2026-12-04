@@ -1,5 +1,8 @@
 import { nowInBerlin } from '#shared/domain/timeRecords'
-import { categoryPath, stricterVisibility, type TemplateVisibility } from '#shared/domain/templateCategories'
+import {
+  canonicalAudience, EVERYONE, intersectAudiences, lockedAudienceKeys, mayGiveAudience, type AudienceKey, type AudienceSet, type AudienceViewer,
+} from '#shared/domain/audience'
+import { categoryPath } from '#shared/domain/templateCategories'
 import type { IsoDate } from '#shared/domain/types'
 import type { PrintTemplateDto, TemplateCategoryDto } from '#shared/types/api'
 import { subcategoriesOf, topCategories } from './subcategories'
@@ -40,20 +43,20 @@ export function writeTemplateTabMemory(key: string): void {
   }
 }
 
-/** The category and, for a category, its subcategories (whose templates its visibility covers as well). */
+/** The category and, for a category, its subcategories (whose templates its „Wer sieht sie?“ covers as well). */
 const withSubcategories = (category: TemplateCategoryDto, categories: readonly TemplateCategoryDto[]) =>
   [category, ...(category.parentId === null ? subcategoriesOf(categories, category.id) : [])]
 
 /**
- * How many templates of the category (a category's subcategories included) Leitung, Mitarbeiter and the tablet would no
- * longer see with the new visibility: all of them (the facility's own PDF templates and Bögen, and the Träger's PDF
- * templates shown in it by name) when it becomes the Träger's alone, else none (to ask before saving). `global`: how
- * many of them are the Träger's.
+ * How many templates of the category (a category's subcategories included) the Leitung would no longer see with the new
+ * audience: all of them (the facility's own PDF templates and Bögen, and the Träger's PDF templates shown in it by name)
+ * when „Leitung“ is unticked (only the Träger can), else none (to ask before saving). `global`: how many of them are
+ * the Träger's.
  */
-export function hiddenByVisibility(
-  category: TemplateCategoryDto, visibility: TemplateVisibility, categories: readonly TemplateCategoryDto[] = [],
+export function hiddenFromLeitung(
+  category: TemplateCategoryDto, audience: AudienceSet, categories: readonly TemplateCategoryDto[] = [],
 ): { count: number; global: number } {
-  if (visibility !== 'provider' || category.visibility === 'provider') return { count: 0, global: 0 }
+  if (audience.includes('admin') || !category.audience.includes('admin')) return { count: 0, global: 0 }
   const covered = withSubcategories(category, categories)
   const global = covered.reduce((sum, row) => sum + row.globalCount, 0)
   return { count: covered.reduce((sum, row) => sum + row.templateCount + row.formCount, 0) + global, global }
@@ -76,17 +79,17 @@ export function movedToProvider(category: TemplateCategoryDto, newName: string |
 }
 
 /**
- * Who sees a new template for all facilities, to start with: the visibility that applies where it is filed (the open
- * sub-tab's category and small tab's subcategory, or the facility's category and subcategory of the typed names; the
- * stricter of both), so a template for a restricted place stays restricted where a facility has no category of that
- * name; 'all' without one. Clamped to what the editor may give.
+ * Who sees a new template for all facilities, to start with: the audience that applies where it is filed (the open
+ * sub-tab's category and small tab's subcategory, or the facility's category and subcategory of the typed names; those
+ * ticked in both), so a template for a restricted place stays restricted where a facility has no category of that
+ * name; everyone without one. What the editor may not give is ticked again (`lockedAudienceKeys`).
  */
-export function defaultGlobalVisibility(
-  category: TemplateCategoryDto | null | undefined, levels: readonly TemplateVisibility[], subcategory?: TemplateCategoryDto | null,
-): TemplateVisibility {
-  if (!category) return 'all'
-  const visibility = stricterVisibility(category.visibility, subcategory?.visibility ?? 'all')
-  return levels.includes(visibility) ? visibility : levels.at(-1) ?? 'all'
+export function defaultGlobalAudience(
+  category: TemplateCategoryDto | null | undefined, viewer: AudienceViewer, subcategory?: TemplateCategoryDto | null,
+): AudienceKey[] {
+  if (!category) return [...EVERYONE]
+  const audience = intersectAudiences(category.audience, subcategory?.audience ?? EVERYONE)
+  return mayGiveAudience(viewer, audience) ? audience : canonicalAudience([...audience, ...lockedAudienceKeys(viewer)])
 }
 
 /**

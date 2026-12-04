@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { CONTACT_LIMITS, comparableContactName, contactLevels, contactViewLevel } from '#shared/domain/contacts'
-import { TEMPLATE_VISIBILITIES, type TemplateVisibility } from '#shared/domain/templateCategories'
+import { audienceLabel, contactAudienceViewer, EVERYONE, type AudienceKey } from '#shared/domain/audience'
+import { CONTACT_LIMITS, comparableContactName } from '#shared/domain/contacts'
 import type { ContactCategoryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 
@@ -9,8 +9,8 @@ import { de } from '~/locales/de'
  * Ausdrucken“ and „Wissen“: create, rename, reorder, change who sees a category („Wer sieht sie?“), delete an empty one
  * (contacts for all facilities filed by its name do not count, they move to „Vom Träger“ – renaming or deleting asks
  * first while there are any, as there they count with their own „Wer sieht ihn?“). The list holds only the
- * categories the editor sees, and only the visibilities the editor sees are offered (the Leitung not „Nur Träger“; the
- * server refuses it as well).
+ * categories the editor sees; „Leitung“ stays ticked for everyone but the Träger (AudiencePicker; the server refuses it
+ * as well).
  */
 const props = defineProps<{ categories: ContactCategoryDto[]; refresh: () => Promise<unknown> }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -20,24 +20,22 @@ const { busy, run } = useBusyAction(props.refresh)
 const confirm = useConfirm()
 const t = de.contacts.categories
 
-// Whoever opens this maintains the address book (contacts.manage).
-const levels = computed(() => (user.value ? contactLevels(contactViewLevel(user.value.role, true)) : []))
-const visibilityItems = computed(() => TEMPLATE_VISIBILITIES.filter(level => levels.value.includes(level))
-  .map(level => ({ label: t.visibilities[level], value: level })))
+// Whoever opens this maintains the address book (contacts.manage): counts as Leitung.
+const viewer = computed(() => contactAudienceViewer(user.value?.role ?? 'admin', true))
 
 /** null = a new category, otherwise the one being changed. */
 const editingId = ref<number | null>(null)
-const form = reactive<{ name: string; visibility: TemplateVisibility }>({ name: '', visibility: 'all' })
+const form = reactive<{ name: string; audience: AudienceKey[] }>({ name: '', audience: [...EVERYONE] })
 const nameInput = useTemplateRef<{ inputRef: HTMLInputElement | null }>('nameInput')
 
 function startNew() {
   editingId.value = null
-  Object.assign(form, { name: '', visibility: 'all' })
+  Object.assign(form, { name: '', audience: [...EVERYONE] })
 }
 
 function startEdit(category: ContactCategoryDto) {
   editingId.value = category.id
-  Object.assign(form, { name: category.name, visibility: category.visibility })
+  Object.assign(form, { name: category.name, audience: [...category.audience] })
   nextTick(() => nameInput.value?.inputRef?.focus())
 }
 
@@ -51,14 +49,14 @@ const globalCount = (category: ContactCategoryDto) => Math.max(0, category.conta
 async function save() {
   const id = editingId.value
   const current = props.categories.find(category => category.id === id)
-  // Its contacts then vanish for Leitung, staff and tablet: ask first.
-  if (current && current.visibility !== 'provider' && form.visibility === 'provider' && current.contactCount > 0
+  // Its contacts then vanish for the Leitung: ask first.
+  if (current && current.audience.includes('admin') && !form.audience.includes('admin') && current.contactCount > 0
     && !(await confirm(t.confirmProviderOnly(current.name, current.contactCount)))) return
   // The Träger's contacts filed by the old name then show under „Vom Träger“, with their own „Wer sieht ihn?“: ask first.
   const moved = current ? globalCount(current) : 0
   if (current && moved > 0 && comparableContactName(form.name) !== comparableContactName(current.name)
     && !(await confirm(t.confirmRename(current.name, moved)))) return
-  const body = { name: form.name, visibility: form.visibility }
+  const body = { name: form.name, audience: form.audience }
   const saved = await run(() => (id === null
     ? $fetch<{ id: number }>('/api/contact-categories', { method: 'POST', body })
     : $fetch<{ ok: boolean }>(`/api/contact-categories/${id}`, { method: 'PUT', body })), de.common.saved)
@@ -88,7 +86,7 @@ async function remove(category: ContactCategoryDto) {
             <div class="min-w-40 flex-1">
               <span class="font-medium">{{ category.name }}</span>
               <span class="block text-xs text-gray-500">
-                {{ t.visibilities[category.visibility] }}<template v-if="category.contactCount > 0"> · {{ t.contactCount(category.contactCount) }}</template>
+                {{ audienceLabel(category.audience) }}<template v-if="category.contactCount > 0"> · {{ t.contactCount(category.contactCount) }}</template>
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-1">
@@ -109,9 +107,7 @@ async function remove(category: ContactCategoryDto) {
           <UFormField :label="t.name" required>
             <UInput ref="nameInput" v-model="form.name" :maxlength="CONTACT_LIMITS.categoryName" class="w-full" required />
           </UFormField>
-          <UFormField :label="t.visibility">
-            <USelect v-model="form.visibility" :items="visibilityItems" class="w-full" />
-          </UFormField>
+          <AudiencePicker v-model="form.audience" :label="t.visibility" :viewer="viewer" />
           <div class="flex gap-2">
             <UButton type="submit" :label="editingId === null ? t.add : de.common.save" :loading="busy" :disabled="busy" />
             <UButton v-if="editingId !== null" type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="startNew" />

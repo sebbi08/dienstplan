@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import { can } from '../../shared/domain/permissions'
-import { visibleTemplateLevels } from '../../shared/domain/templateCategories'
+import { audienceKeyOf, canonicalAudience, EVERYONE, lockedAudienceKeys, mayGiveAudience } from '../../shared/domain/audience'
 import { nowInBerlin } from '../../shared/domain/timeRecords'
 import type { IsoDate } from '../../shared/domain/types'
 import {
-  isGroupColor, type NoteDto, type NoteInput, type NotesDto, type NoteVisibility, type SessionUser,
+  isGroupColor, type NoteDto, type NoteInput, type NotesDto, type SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { employees, facilityNotes, groups } from '../db/schema'
@@ -25,29 +25,30 @@ export type NoteGroupFilter = 'all' | 'facility' | number
 type NoteRow = typeof facilityNotes.$inferSelect
 
 /**
- * The visibilities „Sichtbar für“ the actor reads, and so also may choose when writing — the rule of the print-template
- * categories: the Träger all three, the Leitung 'all' and 'managers', everyone else (Gruppenleitung, Mitarbeiter, also
- * with a write exception) and the tablet only 'all'.
+ * „Sichtbar für“ (the checkboxes of shared/domain/audience.ts) by the actor's role: the Träger reads every note, the
+ * Leitung those with „Leitung“, a Gruppenleitung those with „Gruppenleitung“, a Mitarbeiter account (also with a write
+ * exception) those with „Mitarbeitende“, the tablet those with „Tablet“. The query condition, applied before any search
+ * or count: the stored comma list names the actor's key (none for the Träger: every note).
  */
-const noteLevels = (actor: NotesActor): NoteVisibility[] => visibleTemplateLevels(actor.role)
-
-/** The query condition: only notes of a level the actor reads (applied before any search or count). */
-const readable = (actor: NotesActor) => inArray(facilityNotes.visibility, noteLevels(actor))
+function readable(actor: NotesActor) {
+  const key = audienceKeyOf(actor.role)
+  return key === null ? undefined : sql`instr(',' || ${facilityNotes.audience} || ',', ${`,${key},`}) > 0`
+}
 
 /**
  * What the actor may write: null without notes.write (the tablet never); `facility` with the scope „ganze
  * Einrichtung“, else only for the own group `groupId` (the group of the linked employee, if it is one of the facility;
- * null: none); `visibilities` the levels the actor may choose (noteLevels).
+ * null: none); `locked` the checkboxes the actor cannot untick (all but the Träger: „Leitung“ and their own).
  */
 function writeAccess(db: Db, actor: NotesActor): NotesDto['write'] {
   if (actor.role === 'terminal' || !can(actor.permissions, 'notes.write')) return null
-  const visibilities = noteLevels(actor)
-  if (actor.scopes.get('notes.write') === 'facility') return { facility: true, groupId: null, visibilities }
-  if (actor.employeeId === null) return { facility: false, groupId: null, visibilities }
+  const locked = lockedAudienceKeys(actor.role)
+  if (actor.scopes.get('notes.write') === 'facility') return { facility: true, groupId: null, locked }
+  if (actor.employeeId === null) return { facility: false, groupId: null, locked }
   const own = db.select({ id: groups.id }).from(employees)
     .innerJoin(groups, eq(groups.id, employees.groupId))
     .where(and(eq(employees.id, actor.employeeId), eq(groups.facilityId, actor.facilityId))).get()
-  return { facility: false, groupId: own?.id ?? null, visibilities }
+  return { facility: false, groupId: own?.id ?? null, locked }
 }
 
 /** Whether `write` covers a note of the group (null = the whole facility). */
@@ -80,7 +81,7 @@ function facilityGroups(db: Db, facilityId: number): NotesDto['groups'] {
 function toDto(row: NoteRow, names: ReadonlyMap<number, string>, write: NotesDto['write']): NoteDto {
   return {
     id: row.id, groupId: row.groupId, groupName: row.groupId === null ? null : names.get(row.groupId) ?? null,
-    validUntil: row.validUntil, text: row.text, visibility: row.visibility, createdAt: row.createdAt, createdBy: row.createdBy,
+    validUntil: row.validUntil, text: row.text, audience: row.audience, createdAt: row.createdAt, createdBy: row.createdBy,
     updatedAt: row.updatedAt, updatedBy: row.updatedBy, canEdit: mayWrite(write, row.groupId),
   }
 }
@@ -105,7 +106,7 @@ function matches(row: NoteRow, words: readonly string[]): boolean {
  * The notes of the actor's facility for the page „Notizen“ (every person of the facility and the tablet), split into
  * those that apply (no „gilt bis“ or from `today` on) and the expired ones, each newest first; with the groups and what
  * the actor may write. `q`: only the notes whose text or names hold every word of it (case-insensitive, the expired
- * ones too); the group filter applies as well. Only notes of a level the actor reads (noteLevels), filtered in the
+ * ones too); the group filter applies as well. Only notes whose „Sichtbar für“ names the actor (readable), filtered in the
  * query, so the search never finds the others. A group of another facility as filter is 404 group_not_found.
  */
 export function listNotes(
@@ -134,20 +135,20 @@ export function listNotes(
 }
 
 /** A checked note: the trimmed text, „gilt bis“ (null for none), the group and „Sichtbar für“. */
-type CheckedNote = Pick<NoteRow, 'groupId' | 'validUntil' | 'text' | 'visibility'>
+type CheckedNote = Pick<NoteRow, 'groupId' | 'validUntil' | 'text' | 'audience'>
 
 /**
  * Text 1–1000 chars after trimming (400 note_text_invalid); „gilt bis“ empty or a valid date, on create not before
  * `today` (400 note_valid_until_invalid); the group one the writer may write for (403 forbidden) and of the facility
- * (404 group_not_found); „Sichtbar für“ (absent: 'all' for a new note, the stored level of the changed note `current`)
- * one of `write.visibilities` (403 forbidden).
+ * (404 group_not_found); „Sichtbar für“ (absent: everyone for a new note, the stored one of the changed note `current`)
+ * as the writer may give it: only the Träger leaves out „Leitung“ or their own checkbox (403 forbidden).
  */
 function checkedNote(
   db: Db, actor: NotesActor, write: NonNullable<NotesDto['write']>, input: NoteInput, today: IsoDate,
   current: NoteRow | null,
 ): CheckedNote {
   const creating = current === null
-  const visibility = input.visibility ?? current?.visibility ?? 'all'
+  const audience = canonicalAudience(input.audience ?? current?.audience ?? EVERYONE)
   const text = input.text.trim()
   if (text.length < 1 || text.length > NOTE_TEXT_MAX) throw new ServiceError(400, 'note_text_invalid')
   let validUntil: string | null = null
@@ -158,13 +159,13 @@ function checkedNote(
     validUntil = input.validUntil
   }
   if (!mayWrite(write, input.groupId)) throw new ServiceError(403, 'forbidden')
-  if (!write.visibilities.includes(visibility)) throw new ServiceError(403, 'forbidden')
+  if (!mayGiveAudience(actor.role, audience)) throw new ServiceError(403, 'forbidden')
   if (input.groupId !== null) assertFacilityGroup(db, actor.facilityId, input.groupId)
-  return { groupId: input.groupId, validUntil, text, visibility }
+  return { groupId: input.groupId, validUntil, text, audience }
 }
 
 /**
- * A note of the actor's facility of a level the actor reads; another facility's note and one the actor does not see
+ * A note of the actor's facility whose „Sichtbar für“ names the actor; another facility's note and one the actor does not see
  * are 404 note_not_found (no existence leak).
  */
 function loadNote(db: Db, actor: NotesActor, id: number): NoteRow {

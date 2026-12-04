@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
-  chosenLibraryTab, filedVisibility, formsHiddenBy, FROM_PROVIDER_TAB, holdsOtherKind, libraryGroups, librarySearch, libraryTabs, losersOf,
+  chosenLibraryTab, filedAudience, formsHiddenBy, FROM_PROVIDER_TAB, holdsOtherKind, libraryGroups, librarySearch, libraryTabs, losersOf,
   movedEntries, NO_CATEGORY_TAB, type LibraryEntry,
 } from '../../app/utils/templateEntries'
 import { compareEntryPlaces, MERGED_BOGEN_PLACE, mergeEntries } from '../../shared/domain/templateEntries'
+import { de } from '../../app/locales/de'
+import { aud, level, type Level } from '../helpers/audience'
 import type { FormTemplateDto, PrintTemplateDto, TemplateCategoryDto } from '../../shared/types/api'
 
 const category = (id: number, name: string, parentId: number | null = null): TemplateCategoryDto =>
-  ({ id, parentId, name, visibility: 'all', templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0 })
+  ({ id, parentId, name, audience: ['admin', 'group_lead', 'staff', 'tablet'], templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0 })
 const pdf = (id: number, title: string, categoryId: number | null, place: number | null, subcategoryId: number | null = null): PrintTemplateDto => ({
   id, title, categoryId, category: '', subcategoryId, subcategory: '', global: categoryId === null, globalCategoryName: null,
-  globalSubcategoryName: null, globalVisibility: null, allFacilities: false, visibility: 'all', size: 1, uploadedAt: '', updatedAt: '',
+  globalSubcategoryName: null, globalAudience: null, allFacilities: false, audience: ['admin', 'group_lead', 'staff', 'tablet'], size: 1, uploadedAt: '', updatedAt: '',
   canEdit: true, fillable: false, place, targets: null,
 })
 const bogen = (id: number, name: string, categoryId: number | null, sortOrder: number, extra: Partial<FormTemplateDto> = {}): FormTemplateDto => ({
@@ -72,24 +74,31 @@ describe('the tabs of „Vorlagen“', () => {
 })
 
 describe('„Wer sieht sie?“ and the Bögen', () => {
-  const cat = (id: number, name: string, visibility: TemplateCategoryDto['visibility'] = 'all', parentId: number | null = null, counts: Partial<TemplateCategoryDto> = {}): TemplateCategoryDto =>
-    ({ id, parentId, name, visibility, templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0, ...counts })
+  const cat = (id: number, name: string, visibility: Level = 'all', parentId: number | null = null, counts: Partial<TemplateCategoryDto> = {}): TemplateCategoryDto =>
+    ({ id, parentId, name, audience: aud(visibility), templateCount: 0, formCount: 0, globalCount: 0, hiddenSubcategories: 0, ...counts })
   const categories = [cat(1, 'Unfälle'), cat(11, 'Intern', 'managers', 1), cat(2, 'Team')]
 
   it('tells who sees a filed entry and who loses it', () => {
-    expect(filedVisibility(categories, null)).toBe('all')
-    expect(filedVisibility(categories, 11)).toBe('managers')
-    expect(losersOf('all', 'managers')).toBe('staff')
-    expect(losersOf('all', 'provider')).toBe('staffAndLeitung')
-    expect(losersOf('managers', 'provider')).toBe('leitung')
-    expect(losersOf('managers', 'all')).toBeNull()
+    expect(level(filedAudience(categories, null))).toBe('all')
+    expect(level(filedAudience(categories, 11))).toBe('managers')
+    expect(losersOf(aud('all'), aud('managers'))).toEqual(['group_lead', 'staff', 'tablet'])
+    expect(losersOf(aud('all'), aud('provider'))).toEqual(['admin', 'group_lead', 'staff', 'tablet'])
+    expect(losersOf(aud('managers'), aud('provider'))).toEqual(['admin'])
+    expect(losersOf(aud('managers'), aud('all'))).toBeNull()
+    expect(losersOf(aud('all'), ['admin', 'staff'])).toEqual(['group_lead', 'tablet'])
+    // Said as a sentence start (de.templateLibrary.losers).
+    expect(de.templateLibrary.losers(['admin'])).toBe('Die Leitung sieht')
+    expect(de.templateLibrary.losers(['tablet'])).toBe('Das Tablet sieht')
+    expect(de.templateLibrary.losers(['group_lead', 'staff', 'tablet'])).toBe('Gruppenleitungen, Mitarbeitende und das Tablet sehen')
   })
 
   it('names the Bögen a stricter category would hide, its subcategories\' too, not those already hidden', () => {
     const forms = [bogen(1, 'Unfallbericht', 1, 0), bogen(2, 'Intern', 1, 0, { subcategoryId: 11 }), bogen(3, 'Sitzung', 2, 0)]
-    expect(formsHiddenBy(categories[0]!, 'managers', categories, forms)).toEqual({ names: ['Unfallbericht'], losers: 'staff' })
-    expect(formsHiddenBy(categories[0]!, 'provider', categories, forms)).toEqual({ names: ['Unfallbericht', 'Intern'], losers: 'staffAndLeitung' })
-    expect(formsHiddenBy(categories[0]!, 'all', categories, forms)).toEqual({ names: [], losers: null })
+    expect(formsHiddenBy(categories[0]!, aud('managers'), categories, forms)).toEqual({ names: ['Unfallbericht'], losers: ['group_lead', 'staff', 'tablet'] })
+    expect(formsHiddenBy(categories[0]!, aud('provider'), categories, forms))
+      .toEqual({ names: ['Unfallbericht', 'Intern'], losers: ['admin', 'group_lead', 'staff', 'tablet'] })
+    expect(formsHiddenBy(categories[0]!, aud('all'), categories, forms)).toEqual({ names: [], losers: null })
+    expect(formsHiddenBy(categories[0]!, ['admin', 'group_lead', 'staff'], categories, forms)).toEqual({ names: ['Unfallbericht'], losers: ['tablet'] })
   })
 
   it('locks a category holding entries of a kind the editor does not maintain', () => {

@@ -25,7 +25,7 @@ const NOW = new Date('2026-11-20T09:00:00.000Z')
 /** A contact with only the organisation and the category filled in. */
 const contact = (overrides: Partial<ContactInput> = {}): ContactInput => ({
   organisation: 'Grundschule Süd', person: '', role: '', phone: '', mobile: '', email: '', street: '', postalCode: '', city: '',
-  website: '', note: '', visibility: 'managers', ...overrides,
+  website: '', note: '', audience: ['admin'], ...overrides,
 })
 
 describe('address book (Kontakte)', () => {
@@ -65,7 +65,7 @@ describe('address book (Kontakte)', () => {
 
     it('adds, renames, reorders and deletes empty categories, names unique per facility regardless of case', () => {
       const kita = createContactCategory(db, leitung, { name: '  Kitas im Ort ' })
-      expect(listContacts(db, leitung).categories.at(-1)).toEqual({ id: kita, name: 'Kitas im Ort', visibility: 'all', contactCount: 0, ownCount: 0 })
+      expect(listContacts(db, leitung).categories.at(-1)).toEqual({ id: kita, name: 'Kitas im Ort', audience: ['admin', 'group_lead', 'staff', 'tablet'], contactCount: 0, ownCount: 0 })
       expect(errorCode(() => createContactCategory(db, leitung, { name: 'JUGENDAMT' }))).toBe('contact_category_name_taken')
       expect(errorCode(() => createContactCategory(db, leitung, { name: 'sonstiges ' }))).toBe('contact_category_name_taken')
       expect(errorCode(() => createContactCategory(db, leitung, { name: '   ' }))).toBe('contact_category_name_required')
@@ -101,9 +101,9 @@ describe('address book (Kontakte)', () => {
 
   describe('„Wer sieht sie?“ at the category (as for „Vorlagen“ and „Wissen“)', () => {
     it('hides a category for Leitung and Träger with its contacts from the staff and the tablet, whatever the contact says', () => {
-      const office = createContactCategory(db, leitung, { name: 'Intern', visibility: 'managers' })
-      createContact(db, leitung, contact({ categoryId: office, organisation: 'Steuerbüro', visibility: 'all' }), NOW)
-      createContact(db, leitung, contact({ categoryId: categoryId('Schulen'), organisation: 'Grundschule Süd', visibility: 'all' }), NOW)
+      const office = createContactCategory(db, leitung, { name: 'Intern', audience: ['admin'] })
+      createContact(db, leitung, contact({ categoryId: office, organisation: 'Steuerbüro', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
+      createContact(db, leitung, contact({ categoryId: categoryId('Schulen'), organisation: 'Grundschule Süd', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
       expect(organisations(leitung)).toEqual(['Grundschule Süd', 'Steuerbüro'])
       for (const viewer of [staff, tablet]) {
         expect(organisations(viewer)).toEqual(['Grundschule Süd'])
@@ -111,23 +111,23 @@ describe('address book (Kontakte)', () => {
         expect(listContacts(db, viewer).categories.map(category => category.name)).not.toContain('Intern')
       }
       expect(staffContactCount(db, staff)).toBe(1)
-      expect(listContacts(db, leitung).categories.find(category => category.id === office)).toMatchObject({ visibility: 'managers', contactCount: 1 })
+      expect(listContacts(db, leitung).categories.find(category => category.id === office)).toMatchObject({ audience: ['admin'], contactCount: 1 })
       // Back to all: the contact's own mark decides again.
-      renameContactCategory(db, leitung, office, { name: 'Intern', visibility: 'all' })
+      renameContactCategory(db, leitung, office, { name: 'Intern', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
       expect(organisations(staff)).toEqual(['Grundschule Süd', 'Steuerbüro'])
       // Without `visibility` a rename keeps it.
-      renameContactCategory(db, leitung, office, { name: 'Büro', visibility: 'managers' })
+      renameContactCategory(db, leitung, office, { name: 'Büro', audience: ['admin'] })
       renameContactCategory(db, leitung, office, { name: 'Büro intern' })
-      expect(listContacts(db, leitung).categories.find(category => category.id === office)).toMatchObject({ name: 'Büro intern', visibility: 'managers' })
+      expect(listContacts(db, leitung).categories.find(category => category.id === office)).toMatchObject({ name: 'Büro intern', audience: ['admin'] })
     })
 
     it('keeps a category for the Träger alone from the Leitung: not listed, not usable, 404 to change; the Leitung cannot set it', () => {
-      expect(errorCode(() => createContactCategory(db, leitung, { name: 'Geheim', visibility: 'provider' }))).toBe('forbidden')
-      expect(errorCode(() => renameContactCategory(db, leitung, categoryId('Schulen'), { name: 'Schulen', visibility: 'provider' }))).toBe('forbidden')
-      const secret = createContactCategory(db, provider, { name: 'Geheim', visibility: 'provider' })
-      createContact(db, provider, contact({ categoryId: secret, organisation: 'Anwaltskanzlei', visibility: 'all' }), NOW)
+      expect(errorCode(() => createContactCategory(db, leitung, { name: 'Geheim', audience: [] }))).toBe('forbidden')
+      expect(errorCode(() => renameContactCategory(db, leitung, categoryId('Schulen'), { name: 'Schulen', audience: [] }))).toBe('forbidden')
+      const secret = createContactCategory(db, provider, { name: 'Geheim', audience: [] })
+      createContact(db, provider, contact({ categoryId: secret, organisation: 'Anwaltskanzlei', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
       // A contact for all facilities filed by that name is hidden from the Leitung there, too (the stricter wins).
-      createContact(db, provider, contact({ scope: 'all', categoryName: 'geheim', organisation: 'Gutachter', visibility: 'all' }), NOW)
+      createContact(db, provider, contact({ scope: 'all', categoryName: 'geheim', organisation: 'Gutachter', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
       expect(organisations(provider)).toEqual(['Anwaltskanzlei', 'Gutachter'])
       expect(organisations(leitung)).toEqual([])
       expect(organisations(staff)).toEqual([])
@@ -142,7 +142,7 @@ describe('address book (Kontakte)', () => {
     })
 
     it('moves a category past ones the Leitung does not see without changing their place', () => {
-      createContactCategory(db, provider, { name: 'Geheim', visibility: 'provider' })
+      createContactCategory(db, provider, { name: 'Geheim', audience: [] })
       const last = createContactCategory(db, leitung, { name: 'Vereine' })
       moveContactCategory(db, leitung, last, 'up')
       const names = (viewer: typeof leitung) => listContacts(db, viewer).categories.map(category => category.name)
@@ -152,33 +152,33 @@ describe('address book (Kontakte)', () => {
 
     it('gives a category created for a contact of the Träger the visibility of the acting facility\'s category of that name', () => {
       const krippe = addFacility(db, 'Krippe')
-      createContactCategory(db, provider, { name: 'Verbände', visibility: 'managers' })
+      createContactCategory(db, provider, { name: 'Verbände', audience: ['admin'] })
       createContact(db, provider, contact({ scope: 'all', categoryName: 'Verbände', organisation: 'Paritätischer', createCategories: true }), NOW)
-      expect(listContacts(db, as('admin', krippe)).categories.find(category => category.name === 'Verbände')).toMatchObject({ visibility: 'managers' })
+      expect(listContacts(db, as('admin', krippe)).categories.find(category => category.name === 'Verbände')).toMatchObject({ audience: ['admin'] })
     })
 
     it('keeps a contact of the Träger set to „Nur Träger“ hidden also where a facility has no category of its name', () => {
       // Kita 1 has „Geheim“ for the Träger alone, the Krippe (and any later facility) none: there it shows under „Vom Träger“.
       const krippe = addFacility(db, 'Krippe')
-      createContactCategory(db, provider, { name: 'Geheim', visibility: 'provider' })
-      const open = createContact(db, provider, contact({ scope: 'all', categoryName: 'Geheim', organisation: 'Gutachter', visibility: 'all' }), NOW)
+      createContactCategory(db, provider, { name: 'Geheim', audience: [] })
+      const open = createContact(db, provider, contact({ scope: 'all', categoryName: 'Geheim', organisation: 'Gutachter', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
       expect(organisations(as('admin', krippe))).toEqual(['Gutachter'])
       expect(organisations(as('observer', krippe))).toEqual(['Gutachter'])
       // Set to „Nur Träger“ itself, it is the Träger's everywhere, whatever the facility's categories.
-      updateContact(db, provider, open, contact({ categoryName: 'Geheim', organisation: 'Gutachter', visibility: 'provider' }), NOW)
+      updateContact(db, provider, open, contact({ categoryName: 'Geheim', organisation: 'Gutachter', audience: [] }), NOW)
       for (const viewer of [leitung, staff, tablet, as('admin', krippe), as('observer', krippe)]) expect(organisations(viewer)).toEqual([])
       expect(organisations(as('provider', krippe))).toEqual(['Gutachter'])
-      expect(listContacts(db, as('provider', krippe)).contacts[0]).toMatchObject({ categoryId: null, visibility: 'provider' })
+      expect(listContacts(db, as('provider', krippe)).contacts[0]).toMatchObject({ categoryId: null, audience: [] })
       expect(staffContactCount(db, as('observer', krippe))).toBe(0)
     })
 
     it('lets only the Träger set „Nur Träger“ on a contact', () => {
       const schools = categoryId('Schulen')
-      expect(errorCode(() => createContact(db, leitung, contact({ categoryId: schools, visibility: 'provider' })))).toBe('forbidden')
-      const id = createContact(db, leitung, contact({ categoryId: schools, organisation: 'Grundschule Süd', visibility: 'managers' }), NOW)
-      expect(errorCode(() => updateContact(db, leitung, id, contact({ categoryId: schools, visibility: 'provider' })))).toBe('forbidden')
+      expect(errorCode(() => createContact(db, leitung, contact({ categoryId: schools, audience: [] })))).toBe('forbidden')
+      const id = createContact(db, leitung, contact({ categoryId: schools, organisation: 'Grundschule Süd', audience: ['admin'] }), NOW)
+      expect(errorCode(() => updateContact(db, leitung, id, contact({ categoryId: schools, audience: [] })))).toBe('forbidden')
       // The Träger may; then the Leitung no longer sees (nor changes) the facility's own contact.
-      updateContact(db, provider, id, contact({ categoryId: schools, organisation: 'Grundschule Süd', visibility: 'provider' }), NOW)
+      updateContact(db, provider, id, contact({ categoryId: schools, organisation: 'Grundschule Süd', audience: [] }), NOW)
       expect(organisations(leitung)).toEqual([])
       expect(errorCode(() => deleteContact(db, leitung, id))).toBe('address_contact_not_found')
       expect(organisations(provider)).toEqual(['Grundschule Süd'])
@@ -195,7 +195,7 @@ describe('address book (Kontakte)', () => {
       expect(stored).toMatchObject({
         id, categoryId: categoryId('Schulen'), global: false, globalCategoryName: null, organisation: 'Grundschule Süd',
         person: 'Frau Kern', role: 'Kooperationslehrerin', email: 'sekretariat@gs-sued.de', website: 'https://www.gs-sued.de',
-        visibility: 'managers', updatedAt: NOW.toISOString(), updatedBy: 'leitung', canEdit: true,
+        audience: ['admin'], updatedAt: NOW.toISOString(), updatedBy: 'leitung', canEdit: true,
       })
       updateContact(db, provider, id, contact({ categoryId: categoryId('Sonstiges'), organisation: 'GS Süd', website: 'http://gs.de' }), NOW)
       expect(listContacts(db, leitung).contacts[0]).toMatchObject({
@@ -221,7 +221,7 @@ describe('address book (Kontakte)', () => {
 
     it('shows Mitarbeiter accounts and the tablet only the contacts marked for the staff', () => {
       const schools = categoryId('Schulen')
-      createContact(db, leitung, contact({ categoryId: schools, organisation: 'Grundschule Süd', visibility: 'all' }), NOW)
+      createContact(db, leitung, contact({ categoryId: schools, organisation: 'Grundschule Süd', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
       createContact(db, leitung, contact({ categoryId: categoryId('Jugendamt'), organisation: 'Jugendamt Heidelberg' }), NOW)
       expect(organisations(leitung)).toEqual(['Grundschule Süd', 'Jugendamt Heidelberg'])
       expect(organisations(staff)).toEqual(['Grundschule Süd'])
@@ -254,7 +254,7 @@ describe('address book (Kontakte)', () => {
 
     it('keeps each facility to its own contacts', () => {
       const krippe = addFacility(db, 'Krippe')
-      const foreign = createContact(db, as('admin', krippe), contact({ categoryId: categoryId('Schulen', krippe), visibility: 'all' }), NOW)
+      const foreign = createContact(db, as('admin', krippe), contact({ categoryId: categoryId('Schulen', krippe), audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
       expect(organisations(leitung)).toEqual([])
       expect(organisations(staff)).toEqual([])
       expect(staffContactCount(db, staff)).toBe(0)
@@ -267,7 +267,7 @@ describe('address book (Kontakte)', () => {
       const krippe = addFacility(db, 'Krippe')
       renameContactCategory(db, as('admin', krippe), categoryId('Fachberatung', krippe), { name: 'Beratung' })
       expect(errorCode(() => createContact(db, leitung, contact({ scope: 'all', categoryName: 'Fachberatung' })))).toBe('forbidden')
-      const id = createContact(db, provider, contact({ scope: 'all', categoryName: ' FACHBERATUNG ', organisation: 'Fachberatung Träger', visibility: 'all' }), NOW)
+      const id = createContact(db, provider, contact({ scope: 'all', categoryName: ' FACHBERATUNG ', organisation: 'Fachberatung Träger', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
       expect(errorCode(() => createContact(db, provider, contact({ scope: 'all', categoryName: '  ' })))).toBe('contact_category_name_required')
       // Facility 1 has „Fachberatung“: it shows there; the Krippe renamed it: „Vom Träger“.
       expect(listContacts(db, leitung).contacts[0]).toMatchObject({
@@ -310,8 +310,8 @@ describe('address book (Kontakte)', () => {
       const fuechse = addGroup(db, 1, 'Füchse')
       const maeuse = addGroup(db, addFacility(db, 'Krippe'), 'Mäuse')
       const schools = categoryId('Schulen')
-      createContact(db, leitung, contact({ categoryId: schools, organisation: 'Alle Gruppen', visibility: 'all' }), NOW)
-      createContact(db, leitung, contact({ categoryId: schools, organisation: 'Nur Bären', visibility: 'all', groupTargets: [{ facilityId: 1, groupIds: [baeren] }] }), NOW)
+      createContact(db, leitung, contact({ categoryId: schools, organisation: 'Alle Gruppen', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
+      createContact(db, leitung, contact({ categoryId: schools, organisation: 'Nur Bären', audience: ['admin', 'group_lead', 'staff', 'tablet'], groupTargets: [{ facilityId: 1, groupIds: [baeren] }] }), NOW)
       createContact(db, leitung, contact({ categoryId: schools, organisation: 'Bären intern', groupTargets: [{ facilityId: 1, groupIds: [baeren] }] }), NOW)
       createContact(db, leitung, contact({ categoryId: schools, organisation: 'Intern' }), NOW)
       const matrix: [string, ReturnType<typeof reader> | typeof tablet & { homeGroupId: number | null }, string[]][] = [
@@ -344,9 +344,9 @@ describe('address book (Kontakte)', () => {
       const bea = addEmployee(db, 'Bea Bär', { groupId: baeren })
       setPin(db, 1, bea, '123456')
       const device = addUser(db, 'tablet', 'terminal')
-      createContact(db, leitung, contact({ categoryId: categoryId('Schulen'), organisation: 'Alle', visibility: 'all' }), NOW)
+      createContact(db, leitung, contact({ categoryId: categoryId('Schulen'), organisation: 'Alle', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
       createContact(db, leitung, contact({
-        categoryId: categoryId('Schulen'), organisation: 'Nur Bären', visibility: 'all', groupTargets: [{ facilityId: 1, groupIds: [baeren] }],
+        categoryId: categoryId('Schulen'), organisation: 'Nur Bären', audience: ['admin', 'group_lead', 'staff', 'tablet'], groupTargets: [{ facilityId: 1, groupIds: [baeren] }],
       }), NOW)
       const atTablet = (token?: string) => organisations({ ...tablet, id: device.id, homeGroupId: readerHomeGroup(db, device, token, NOW) })
       expect(atTablet()).toEqual(['Alle'])
@@ -358,13 +358,13 @@ describe('address book (Kontakte)', () => {
     it('asks for a group when a contact whose chosen groups are all gone is saved as it is; never widens it to all groups', () => {
       const eulen = addGroup(db, 1, 'Eulen')
       const schools = categoryId('Schulen')
-      const id = createContact(db, leitung, contact({ categoryId: schools, organisation: 'Eulenschule', visibility: 'all', groupTargets: [{ facilityId: 1, groupIds: [eulen] }] }), NOW)
+      const id = createContact(db, leitung, contact({ categoryId: schools, organisation: 'Eulenschule', audience: ['admin', 'group_lead', 'staff', 'tablet'], groupTargets: [{ facilityId: 1, groupIds: [eulen] }] }), NOW)
       deleteGroup(db, 1, eulen, '2026-11-20')
       expect(listContacts(db, leitung).contacts[0]!.targets).toMatchObject({ groupNames: [], groupTargets: [{ facilityId: 1, groupIds: [] }] })
       expect(organisations(reader('observer', null))).toEqual([])
-      expect(errorCode(() => updateContact(db, leitung, id, contact({ categoryId: schools, organisation: 'Eulenschule', visibility: 'all' }), NOW)))
+      expect(errorCode(() => updateContact(db, leitung, id, contact({ categoryId: schools, organisation: 'Eulenschule', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)))
         .toBe('document_targets_no_group')
-      updateContact(db, leitung, id, contact({ categoryId: schools, organisation: 'Eulenschule', visibility: 'all', scope: 'facility', groupTargets: [] }), NOW)
+      updateContact(db, leitung, id, contact({ categoryId: schools, organisation: 'Eulenschule', audience: ['admin', 'group_lead', 'staff', 'tablet'], scope: 'facility', groupTargets: [] }), NOW)
       expect(organisations(reader('observer', null))).toEqual(['Eulenschule'])
     })
 
@@ -375,7 +375,7 @@ describe('address book (Kontakte)', () => {
       const igel = addGroup(db, krippe, 'Igel')
       const id = createContact(db, provider, contact({
         scope: 'selected', facilityIds: [1, krippe], groupTargets: [{ facilityId: krippe, groupIds: [maeuse] }],
-        categoryName: 'Jugendamt', organisation: 'Kreisjugendamt', visibility: 'all',
+        categoryName: 'Jugendamt', organisation: 'Kreisjugendamt', audience: ['admin', 'group_lead', 'staff', 'tablet'],
       }), NOW)
       expect(organisations(leitung)).toEqual(['Kreisjugendamt'])
       expect(organisations(reader('observer', null))).toEqual(['Kreisjugendamt'])
@@ -392,7 +392,7 @@ describe('address book (Kontakte)', () => {
       })
       expect(listContacts(db, reader('observer', maeuse, krippe)).contacts[0]!.targets).toBeNull()
       // The scope changes: now the Hort only; the Krippe loses it.
-      updateContact(db, provider, id, contact({ scope: 'selected', facilityIds: [hort], categoryName: 'Jugendamt', organisation: 'Kreisjugendamt', visibility: 'all' }), NOW)
+      updateContact(db, provider, id, contact({ scope: 'selected', facilityIds: [hort], categoryName: 'Jugendamt', organisation: 'Kreisjugendamt', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), NOW)
       expect(organisations(as('admin', krippe))).toEqual([])
       expect(organisations(as('admin', hort))).toEqual(['Kreisjugendamt'])
       // Saved without „Gilt für“ (from a facility it is for): kept as it is.
@@ -522,11 +522,11 @@ describe('address book (Kontakte)', () => {
     })
 
     it('offers schools for the Träger alone only to the Träger; one linked before stays readable', () => {
-      const secret = createContactCategory(db, provider, { name: 'Schulen intern', visibility: 'provider' })
+      const secret = createContactCategory(db, provider, { name: 'Schulen intern', audience: [] })
       const hidden = createContact(db, provider, contact({ categoryId: secret, organisation: 'Geheime Privatschule' }), NOW)
-      const own = createContact(db, provider, contact({ scope: 'all', categoryName: 'Schulen', organisation: 'Träger-Schule', visibility: 'provider' }), NOW)
+      const own = createContact(db, provider, contact({ scope: 'all', categoryName: 'Schulen', organisation: 'Träger-Schule', audience: [] }), NOW)
       // „Nur Leitung und Träger“ stays a name everyone editing the record may choose (as before).
-      const internal = createContact(db, leitung, contact({ categoryId: categoryId('Schulen'), organisation: 'Realschule', visibility: 'managers' }), NOW)
+      const internal = createContact(db, leitung, contact({ categoryId: categoryId('Schulen'), organisation: 'Realschule', audience: ['admin'] }), NOW)
       expect(schoolOptions(db, 1).map(option => option.id)).toEqual([internal])
       expect(schoolOptions(db, 1, true).map(option => option.id)).toEqual([hidden, internal, own])
       expect(globalSchoolOptions(db)).toEqual([])

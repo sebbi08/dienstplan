@@ -52,16 +52,16 @@ describe('Bögen in the categories of „Vorlagen“', () => {
     // As if the facility had a category „Unfälle“ only for Leitung and Träger before the examples arrived.
     db.delete(formStarterSeeds).where(eq(formStarterSeeds.facilityId, facility)).run()
     db.delete(templateCategories).where(eq(templateCategories.facilityId, facility)).run()
-    createCategory(db, asEditor(traeger, facility), { name: 'Unfälle', visibility: 'managers' })
+    createCategory(db, asEditor(traeger, facility), { name: 'Unfälle', audience: ['admin'] })
     seedFormCategories(db, facility, now)
     expect(tops(facility)).toEqual(['Unfälle', 'Kinder', 'Fachkräfte', 'Team', 'Unfälle (Bögen)', 'Infogespräche', 'Hospitationen'])
     const bogen = exampleCategoryOf(db, facility, 'accident')!
-    expect(listCategories(db, { role: 'provider', facilityId: facility }).find(row => row.id === bogen)).toMatchObject({ name: 'Unfälle (Bögen)', visibility: 'all' })
+    expect(listCategories(db, { role: 'provider', facilityId: facility }).find(row => row.id === bogen)).toMatchObject({ name: 'Unfälle (Bögen)', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
   })
 
   it('shows a Bogen only to those who see its category: library, pickers and making a form', () => {
-    const intern = createCategory(db, asEditor(leitung), { name: 'Intern', visibility: 'managers' })
-    const geheim = createCategory(db, asEditor(traeger), { name: 'Geheim', visibility: 'provider' })
+    const intern = createCategory(db, asEditor(leitung), { name: 'Intern', audience: ['admin'] })
+    const geheim = createCategory(db, asEditor(traeger), { name: 'Geheim', audience: [] })
     const make = (name: string, categoryId: number | null) =>
       createTemplate(db, traeger, 1, { kind: 'child', name, selfAssessment: false, categoryId, confirmRestricted: true }, now)
     const offen = make('Offen', null)
@@ -92,7 +92,7 @@ describe('Bögen in the categories of „Vorlagen“', () => {
   it('deletes only a category without PDF templates and Bögen (also stopped ones)', () => {
     const editor = asEditor(leitung)
     const kinder = exampleCategoryOf(db, 1, 'child')!
-    const sub = createCategory(db, editor, { name: 'Krippe', visibility: 'all', parentId: kinder })
+    const sub = createCategory(db, editor, { name: 'Krippe', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: kinder })
     const template = createTemplate(db, leitung, 1, { kind: 'child', name: 'Eingewöhnung', selfAssessment: false, categoryId: sub }, now)
     updateTemplate(db, leitung, 1, template, { archived: true }, now)
     expect(errorCode(() => deleteCategory(db, editor, sub))).toBe('template_category_not_empty')
@@ -105,7 +105,7 @@ describe('Bögen in the categories of „Vorlagen“', () => {
 
   it('orders PDF templates and Bögen of a list together; a new entry of either kind goes to the end', () => {
     const editor = asEditor(leitung)
-    const eltern = createCategory(db, editor, { name: 'Briefe', visibility: 'all' })
+    const eltern = createCategory(db, editor, { name: 'Briefe', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     const upload = (title: string) => uploadTemplate(db, editor, { title, scope: 'facility', categoryId: eltern }, { data: pdf(), filename: `${title}.pdf` }, now)
     const bogen = (name: string) => createTemplate(db, leitung, 1, { kind: 'child', name, selfAssessment: false, categoryId: eltern }, now)
     const a = upload('PDF A')
@@ -143,7 +143,7 @@ describe('Bögen in the categories of „Vorlagen“', () => {
     const editor = asEditor(leitung)
     const kinder = exampleCategoryOf(db, 1, 'child')!
     const team = exampleCategoryOf(db, 1, 'team')!
-    const krippe = createCategory(db, editor, { name: 'Krippe', visibility: 'all', parentId: kinder })
+    const krippe = createCategory(db, editor, { name: 'Krippe', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: kinder })
     const make = (name: string, kind: 'child' | 'team', categoryId: number | null) =>
       createTemplate(db, leitung, 1, { kind, name, selfAssessment: false, categoryId }, now)
     make('Spät', 'child', null)
@@ -153,7 +153,7 @@ describe('Bögen in the categories of „Vorlagen“', () => {
     const stopped = make('Alt', 'child', kinder)
     updateTemplate(db, leitung, 1, stopped, { archived: true }, now)
     // The pickers follow the categories' order (renaming changes nothing there).
-    updateCategory(db, editor, team, { name: 'Team', visibility: 'all' })
+    updateCategory(db, editor, team, { name: 'Team', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     const order = listCategories(db, editor).filter(row => row.parentId === null).map(row => row.id)
     expect(order.indexOf(kinder)).toBeLessThan(order.indexOf(team))
     const choices = templateChoices(db, 1, 'child', leitung)
@@ -167,19 +167,19 @@ describe('Bögen in the categories of „Vorlagen“', () => {
   it('asks before Bögen vanish from those who fill them in: a stricter category, filing or moving a Bogen into one', () => {
     const editor = asEditor(leitung)
     const unfaelle = exampleCategoryOf(db, 1, 'accident')!
-    const sub = createCategory(db, editor, { name: 'Intern', visibility: 'all', parentId: unfaelle })
+    const sub = createCategory(db, editor, { name: 'Intern', audience: ['admin', 'group_lead', 'staff', 'tablet'], parentId: unfaelle })
     const inSub = createTemplate(db, leitung, 1, { kind: 'accident', subject: 'child', name: 'Unfall Krippe', selfAssessment: false, categoryId: sub }, now)
     // „Unfälle“ holds the accident starters: „nur Leitung und Träger“ hides them (and the subcategory's) from the staff.
-    expect(errorCode(() => updateCategory(db, editor, unfaelle, { name: 'Unfälle', visibility: 'managers' }))).toBe('template_category_hides_forms')
-    expect(errorCode(() => updateCategory(db, editor, sub, { name: 'Intern', visibility: 'managers' }))).toBe('template_category_hides_forms')
+    expect(errorCode(() => updateCategory(db, editor, unfaelle, { name: 'Unfälle', audience: ['admin'] }))).toBe('template_category_hides_forms')
+    expect(errorCode(() => updateCategory(db, editor, sub, { name: 'Intern', audience: ['admin'] }))).toBe('template_category_hides_forms')
     // Renaming alone asks nothing; a confirmed change goes through, and widening it again asks nothing either.
-    updateCategory(db, editor, unfaelle, { name: 'Unfallberichte', visibility: 'all' })
-    updateCategory(db, editor, sub, { name: 'Intern', visibility: 'managers', confirmHidingForms: true })
+    updateCategory(db, editor, unfaelle, { name: 'Unfallberichte', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
+    updateCategory(db, editor, sub, { name: 'Intern', audience: ['admin'], confirmHidingForms: true })
     expect(templateChoices(db, 1, 'accident', { role: 'observer' }).map(choice => choice.id)).not.toContain(inSub)
-    updateCategory(db, editor, sub, { name: 'Intern', visibility: 'all' })
+    updateCategory(db, editor, sub, { name: 'Intern', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     // A category without Bögen: no question.
-    const leer = createCategory(db, editor, { name: 'Leer', visibility: 'all' })
-    updateCategory(db, editor, leer, { name: 'Leer', visibility: 'managers' })
+    const leer = createCategory(db, editor, { name: 'Leer', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
+    updateCategory(db, editor, leer, { name: 'Leer', audience: ['admin'] })
     // Filing a new Bogen into a stricter category, or moving one there, asks as well; within the same visibility not.
     const bogen = (categoryId: number | null, confirmRestricted?: boolean) =>
       createTemplate(db, leitung, 1, { kind: 'child', name: `Bogen ${categoryId}-${confirmRestricted}`, selfAssessment: false, categoryId, confirmRestricted }, now)
@@ -187,7 +187,7 @@ describe('Bögen in the categories of „Vorlagen“', () => {
     const loose = bogen(null)
     expect(errorCode(() => updateTemplate(db, leitung, 1, loose, { categoryId: leer }, now))).toBe('form_category_restricted')
     updateTemplate(db, leitung, 1, loose, { categoryId: leer, confirmRestricted: true }, now)
-    const leer2 = createCategory(db, editor, { name: 'Leer 2', visibility: 'managers' })
+    const leer2 = createCategory(db, editor, { name: 'Leer 2', audience: ['admin'] })
     updateTemplate(db, leitung, 1, loose, { categoryId: leer2 }, now)
     updateTemplate(db, leitung, 1, loose, { categoryId: null }, now)
   })
@@ -200,29 +200,29 @@ describe('Bögen in the categories of „Vorlagen“', () => {
     const upload = (categoryId: number) => uploadTemplate(db, asEditor(leitung), { title: 'Brief', scope: 'facility', categoryId }, { data: pdf(), filename: 'b.pdf' }, now)
     for (const actor of [formsOnly, pdfOnly]) {
       // Create, rename, order and delete an empty one: either right.
-      const id = createCategory(db, actor, { name: `Neu ${actor.role}`, visibility: 'all' })
-      updateCategory(db, actor, id, { name: `Umbenannt ${actor.role}`, visibility: 'all' })
+      const id = createCategory(db, actor, { name: `Neu ${actor.role}`, audience: ['admin', 'group_lead', 'staff', 'tablet'] })
+      updateCategory(db, actor, id, { name: `Umbenannt ${actor.role}`, audience: ['admin', 'group_lead', 'staff', 'tablet'] })
       moveCategory(db, actor, id, 'up')
       deleteCategory(db, actor, id)
     }
     // A category with Bögen: the PDF-only account renames it, but neither restricts nor moves it.
     const kinder = exampleCategoryOf(db, 1, 'child')!
     createTemplate(db, leitung, 1, { kind: 'child', name: 'Beobachtung neu', selfAssessment: false, categoryId: kinder }, now)
-    updateCategory(db, pdfOnly, kinder, { name: 'Kinder', visibility: 'all' })
-    expect(errorCode(() => updateCategory(db, pdfOnly, kinder, { name: 'Kinder', visibility: 'managers', confirmHidingForms: true }))).toBe('template_category_other_kind')
+    updateCategory(db, pdfOnly, kinder, { name: 'Kinder', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
+    expect(errorCode(() => updateCategory(db, pdfOnly, kinder, { name: 'Kinder', audience: ['admin'], confirmHidingForms: true }))).toBe('template_category_other_kind')
     expect(errorCode(() => moveCategory(db, pdfOnly, kinder, 'up'))).toBe('template_category_other_kind')
     // A category with a PDF template: likewise for the Bögen-only account (which as Mitarbeiter sees „Alle“ only anyway).
-    const briefe = createCategory(db, asEditor(leitung), { name: 'Briefe', visibility: 'all' })
+    const briefe = createCategory(db, asEditor(leitung), { name: 'Briefe', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     upload(briefe)
     expect(errorCode(() => moveCategory(db, formsOnly, briefe, 'up'))).toBe('template_category_other_kind')
     const formsLeitung = { ...leitung, facilityId: 1, permissions: new Set(['formTemplates.manage', 'printTemplates.view'] as const) }
-    expect(errorCode(() => updateCategory(db, formsLeitung, briefe, { name: 'Briefe', visibility: 'managers' }))).toBe('template_category_other_kind')
+    expect(errorCode(() => updateCategory(db, formsLeitung, briefe, { name: 'Briefe', audience: ['admin'] }))).toBe('template_category_other_kind')
     // The Bögen are counted for both.
     expect(listCategories(db, { ...pdfOnly }).find(row => row.id === kinder)!.formCount).toBeGreaterThan(0)
     expect(listCategories(db, { ...formsOnly }).find(row => row.id === kinder)!.formCount).toBeGreaterThan(0)
     // Without either right: no category work at all.
     const neither = { ...formsOnly, permissions: new Set(['printTemplates.view'] as const) }
-    expect(errorCode(() => createCategory(db, neither, { name: 'X', visibility: 'all' }))).toBe('forbidden')
+    expect(errorCode(() => createCategory(db, neither, { name: 'X', audience: ['admin', 'group_lead', 'staff', 'tablet'] }))).toBe('forbidden')
   })
 
   it('offers the person who unlocked the tablet only the Bögen of categories everyone sees', () => {
@@ -231,7 +231,7 @@ describe('Bögen in the categories of „Vorlagen“', () => {
     setPin(db, 1, kim, '123456')
     const tablet = addUser(db, 'tablet', 'terminal')
     const child = addChild(db, 1, { groupId: baeren })
-    const intern = createCategory(db, asEditor(leitung), { name: 'Intern', visibility: 'managers' })
+    const intern = createCategory(db, asEditor(leitung), { name: 'Intern', audience: ['admin'] })
     const kinder = exampleCategoryOf(db, 1, 'child')!
     const open = createTemplate(db, leitung, 1, { kind: 'child', name: 'Für alle', selfAssessment: false, categoryId: kinder }, now)
     const restricted = createTemplate(db, leitung, 1, { kind: 'child', name: 'Nur Leitung', selfAssessment: false, categoryId: intern, confirmRestricted: true }, now)

@@ -52,7 +52,7 @@ describe('requests to sign', () => {
     ben = addEmployee(db, 'Ben Beispiel')
     db.delete(templateCategories).run()
     const templateActor: TemplateActor = { ...leitung }
-    const categoryId = createCategory(db, templateActor, { name: 'Personal', visibility: 'all' })
+    const categoryId = createCategory(db, templateActor, { name: 'Personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     templateId = uploadTemplate(db, templateActor, { title: 'Belehrung', categoryId, scope: 'facility' },
       { data: fillablePdf(), filename: 'Belehrung.pdf' }, NOW)
   })
@@ -215,7 +215,7 @@ describe('requests to sign', () => {
       { data: plainPdf(), filename: 'g.pdf' }, NOW)
     const fromSalary = createSignRequest(db, traeger, input({ sourceKind: 'document', sourceId: payslip, recipientIds: [anna], folder: 'correspondence' }), null, NOW)
     // From a template only the Träger sees.
-    const providerCategory = createCategory(db, { ...traeger }, { name: 'Träger intern', visibility: 'provider' })
+    const providerCategory = createCategory(db, { ...traeger }, { name: 'Träger intern', audience: [] })
     const internal = uploadTemplate(db, { ...traeger }, { title: 'Intern', categoryId: providerCategory, scope: 'facility' },
       { data: fillablePdf(), filename: 'Intern.pdf' }, NOW)
     const fromInternal = createSignRequest(db, traeger, input({ sourceId: internal, recipientIds: [ben] }), null, NOW)
@@ -228,9 +228,9 @@ describe('requests to sign', () => {
         expect(errorCode(action), String(id)).toBe('sign_request_not_found')
       }
     }
-    // The template's visibility where it showed is kept; once the template is deleted, that still decides.
-    expect(db.select({ v: signRequests.sourceVisibility }).from(signRequests).where(eq(signRequests.id, fromInternal)).get()).toEqual({ v: 'provider' })
-    expect(db.select({ v: signRequests.sourceVisibility }).from(signRequests).where(eq(signRequests.id, visible)).get()).toEqual({ v: 'all' })
+    // The template's „Wer sieht ihn?“ where it showed is kept; once the template is deleted, that still decides.
+    expect(db.select({ v: signRequests.sourceAudience }).from(signRequests).where(eq(signRequests.id, fromInternal)).get()).toEqual({ v: [] })
+    expect(db.select({ v: signRequests.sourceAudience }).from(signRequests).where(eq(signRequests.id, visible)).get()).toEqual({ v: ['admin', 'group_lead', 'staff', 'tablet'] })
     deleteTemplate(db, { ...traeger }, internal)
     expect(db.select({ t: signRequests.sourceTemplateId }).from(signRequests).where(eq(signRequests.id, fromInternal)).get()).toEqual({ t: null })
     expect(listSignRequests(db, leitung, TODAY).map(request => request.id)).toEqual([visible])

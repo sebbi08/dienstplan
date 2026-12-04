@@ -4,7 +4,7 @@ import {
   parseDistrictLinesInSlices, pdfLines, streetKey, validDistrictCode,
   SCHOOL_DISTRICT_LIMITS, type DistrictFlag, type DistrictLookup, type DistrictParseResult, type DistrictRow, type IndexRow,
 } from '../../shared/domain/schoolDistricts'
-import { isSchoolCategory } from '../../shared/domain/contacts'
+import { hiddenFromLeitung, isSchoolCategory } from '../../shared/domain/contacts'
 import type {
   SchoolDistrictDto, SchoolDistrictListDto, SchoolDistrictListInput, SchoolDistrictMatchDto, SchoolDistrictParseDto,
   SchoolDistrictSettingsDto, SchoolOptionDto, SessionUser,
@@ -74,11 +74,11 @@ export async function parseSchoolDistrictFile(file: { data: Buffer; filename: st
 /**
  * The schools the Träger's list may name: the Träger's school contacts for at least one facility (all or chosen ones);
  * whether one applies to a child is checked by the child's facility when it is taken over. A contact for the Träger
- * alone („Wer sieht ihn?“) only with `withProviderOnly` (the Träger).
+ * alone (no „Leitung“ in „Wer sieht ihn?“) only with `withProviderOnly` (the Träger).
  */
 export function globalSchoolOptions(db: Db, withProviderOnly = false): SchoolOptionDto[] {
   const rows = db.select().from(contacts).where(isNull(contacts.facilityId)).all()
-    .filter(row => isSchoolCategory(row.categoryName ?? '') && (withProviderOnly || row.visibility !== 'provider'))
+    .filter(row => isSchoolCategory(row.categoryName ?? '') && (withProviderOnly || !hiddenFromLeitung(row.audience)))
   const targets = loadTargets(db, 'contact', rows)
   return rows
     .filter(row => !isOrphan(targets.get(row.id)!))

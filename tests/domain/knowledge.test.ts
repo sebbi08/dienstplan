@@ -9,12 +9,12 @@ import {
 import type { KnowledgeCategoryDto, KnowledgeConfirmationRowDto, KnowledgeEntryDto } from '../../shared/types/api'
 
 const category = (id: number, name: string, parentId: number | null = null): KnowledgeCategoryDto =>
-  ({ id, parentId, name, visibility: 'all', entryCount: 0, ownCount: 0, hiddenSubcategories: 0 })
+  ({ id, parentId, name, audience: ['admin', 'group_lead', 'staff', 'tablet'], entryCount: 0, ownCount: 0, hiddenSubcategories: 0 })
 const entry = (id: number, categoryId: number | null, overrides: Partial<KnowledgeEntryDto> = {}): KnowledgeEntryDto => ({
-  id, categoryId, subcategoryId: null, global: categoryId === null, globalCategoryName: null, globalSubcategoryName: null, globalVisibility: null,
+  id, categoryId, subcategoryId: null, global: categoryId === null, globalCategoryName: null, globalSubcategoryName: null, globalAudience: null,
   kind: 'link', title: `Eintrag ${id}`,
   description: '', asOf: null, url: 'https://example.de', body: '', fileSize: null, needsConfirmation: false, version: 1, versionAt: '2026-11-23T09:00:00.000Z',
-  updatedAt: '2026-11-23T09:00:00.000Z', myConfirmation: null, canEdit: false, visibility: 'all', targets: null, allFacilities: false, ...overrides,
+  updatedAt: '2026-11-23T09:00:00.000Z', myConfirmation: null, canEdit: false, audience: ['admin', 'group_lead', 'staff', 'tablet'], targets: null, allFacilities: false, ...overrides,
 })
 
 describe('knowledge fields', () => {

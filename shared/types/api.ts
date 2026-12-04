@@ -35,7 +35,7 @@ import type {
 } from '../domain/staffing/types'
 import type { GermanState } from '../domain/states'
 import type { TimeWindow } from '../domain/tablet'
-import type { TemplateVisibility } from '../domain/templateCategories'
+import type { AudienceKey } from '../domain/audience'
 import type { BreakSpan } from '../domain/time'
 import type { MarkSummary } from '../domain/timeMarks'
 import type { JobKey, StoredPayGroup } from '../domain/tvoed'
@@ -968,26 +968,26 @@ export interface DocumentTargetOptionsDto {
  * What the user enters about a print template (the file comes with the upload). A facility's template: one of the
  * facility's categories or subcategories they see (`categoryId`). A template for all or the chosen facilities (Träger):
  * the name of the category it shows in (each facility's own of that name, else „Vom Träger“), optionally the name of a
- * subcategory there (else directly in the category). Both: who sees it at least (`visibility`) and „Gilt für“.
+ * subcategory there (else directly in the category). Both: who sees it at most (`audience`) and „Gilt für“.
  */
 export interface PrintTemplateMeta extends DocumentTargetsInput, CategoryAdoptInput {
   title: string
   categoryId?: number | null
   categoryName?: string | null
   subcategoryName?: string | null
-  visibility?: TemplateVisibility | null
+  audience?: AudienceKey[] | null
 }
 
 /**
- * A category or subcategory of print templates of the facility as the viewer sees it (only those of their visibility
- * level, a subcategory only with its category), each category followed by its subcategories, in their order.
+ * A category or subcategory of print templates of the facility as the viewer sees it (only those whose „Wer sieht sie?“ names
+ * them, a subcategory only with its category), each category followed by its subcategories, in their order.
  */
 export interface TemplateCategoryDto {
   id: number
   /** The category of a subcategory; null for a category. */
   parentId: number | null
   name: string
-  visibility: TemplateVisibility
+  audience: AudienceKey[]
   /** The facility's own PDF templates filed directly in it; while there are any it cannot be deleted. */
   templateCount: number
   /**
@@ -1010,7 +1010,7 @@ export interface TemplateCategoryDto {
 /** What Leitung or Träger enter about a category; `parentId` (only when creating) makes it a subcategory of that category. */
 export interface TemplateCategoryInput {
   name: string
-  visibility: TemplateVisibility
+  audience: AudienceKey[]
   parentId?: number | null
   /** The editor confirmed that Bögen in it would no longer be seen by some who fill them in (else 409 template_category_hides_forms). */
   confirmHidingForms?: boolean
@@ -1042,14 +1042,14 @@ export interface PrintTemplateDto {
   /** For all facilities, also later ones (the Träger's; otherwise for its own facility or the facilities chosen). */
   allFacilities: boolean
   /**
-   * A template for all facilities: the category name, the subcategory name ('' for none) and the visibility the Träger
+   * A template for all facilities: the category name, the subcategory name ('' for none) and the audience the Träger
    * chose (null for a facility's own).
    */
   globalCategoryName: string | null
   globalSubcategoryName: string | null
-  globalVisibility: TemplateVisibility | null
-  /** Who sees it at least (its own setting; its category's applies on top, the stricter one wins). */
-  visibility: TemplateVisibility
+  globalAudience: AudienceKey[] | null
+  /** Who sees it at most (its own checkboxes; its category's apply on top, only those in both see it). */
+  audience: AudienceKey[]
   size: number
   uploadedAt: string
   updatedAt: string
@@ -2738,6 +2738,8 @@ export interface CalendarEventDto {
   employeeIds: number[]
   /** „Für alle sichtbar“ (only with „Bestimmte Personen“): everybody sees it like an appointment for „Alle“. */
   visibleToAll: boolean
+  /** „Auch am Tablet“: off hides it from the tablet (counts where the tablet would see it; the printouts ignore it). */
+  onTablet: boolean
   /** Only on a „Pflichttermin“: the kind its participants (the people „Wer sieht den Termin?“ names) keep by attending. */
   requirement?: CalendarEventRequirementDto
   /** Only on a Pflichttermin with „Ist eine Fortbildung – im Dienstplan eintragen“. */
@@ -4653,17 +4655,11 @@ export interface TeamMeetingsDto {
   canManage: boolean
 }
 
-/**
- * Who reads a note („Sichtbar für“): the levels and viewer rule of the print-template categories
- * (shared/domain/templateCategories.ts) — everyone of the facility and the tablet, only Leitung and Träger, or only the
- * Träger. A writer chooses only a level they see.
- */
-export type NoteVisibility = TemplateVisibility
 
 /**
  * A note of the facility (Notizen), optionally until `validUntil`, for the whole facility (`groupId` null) or a group;
  * `canEdit`: the reader may change and delete it (notes.write for the facility, or for the note's group as the own
- * group). `visibility` („Sichtbar für“): who reads it (NoteVisibility).
+ * group). `audience` („Sichtbar für“): who reads it (shared/domain/audience.ts).
  */
 export interface NoteDto {
   id: number
@@ -4671,7 +4667,7 @@ export interface NoteDto {
   groupName: string | null
   validUntil: IsoDate | null
   text: string
-  visibility: NoteVisibility
+  audience: AudienceKey[]
   createdAt: string
   createdBy: string
   updatedAt: string | null
@@ -4683,24 +4679,24 @@ export interface NoteDto {
  * The page „Notizen“ (filtered by group and search): `current` the notes that apply (no „gilt bis“ or from today on),
  * `expired` those with „gilt bis“ before today, each newest first. `groups`: the facility's groups for the filter and
  * the form. `write`: null without notes.write (and at the tablet); `facility` for every note of the facility, else
- * only for the own group `groupId` (null: none); `visibilities` the levels „Sichtbar für“ the writer may choose.
+ * only for the own group `groupId` (null: none); `locked` the checkboxes of „Sichtbar für“ the writer cannot untick.
  */
 export interface NotesDto {
   current: NoteDto[]
   expired: NoteDto[]
   groups: { id: number; name: string; color: GroupColor | null }[]
-  write: { facility: boolean; groupId: number | null; visibilities: NoteVisibility[] } | null
+  write: { facility: boolean; groupId: number | null; locked: AudienceKey[] } | null
 }
 
 /**
- * A new or changed note; checked by the service (text, „gilt bis“, group, „Sichtbar für“). Without `visibility` a new
- * note is for all and a change keeps the stored level.
+ * A new or changed note; checked by the service (text, „gilt bis“, group, „Sichtbar für“). Without `audience` a new
+ * note is for everyone and a change keeps the stored one.
  */
 export interface NoteInput {
   groupId: number | null
   validUntil: string | null
   text: string
-  visibility?: NoteVisibility
+  audience?: AudienceKey[]
 }
 
 /**
@@ -5025,20 +5021,20 @@ export interface MaternitySaveDto {
  * A category of the facility's address book („Kontakte“), in the facility's order. `contactCount`: the contacts the
  * viewer sees in it (the facility's own and those for all facilities filed under its name); `ownCount`: the facility's
  * own contacts in it, while there are any it cannot be deleted (only for whoever maintains the contacts, else 0).
- * `visibility`: „Wer sieht sie?“ (only categories the viewer sees are listed).
+ * `audience`: „Wer sieht sie?“ (shared/domain/audience.ts; only categories the viewer sees are listed).
  */
 export interface ContactCategoryDto {
   id: number
   name: string
-  visibility: TemplateVisibility
+  audience: AudienceKey[]
   contactCount: number
   ownCount: number
 }
 
-/** A category's name and „Wer sieht sie?“ (left out: 'all' for a new one, unchanged for an existing one). */
+/** A category's name and „Wer sieht sie?“ (left out: everyone for a new one, unchanged for an existing one). */
 export interface ContactCategoryInput {
   name: string
-  visibility?: TemplateVisibility
+  audience?: AudienceKey[]
 }
 
 /**
@@ -5061,8 +5057,8 @@ export interface ContactInput extends DocumentTargetsInput, CategoryAdoptInput {
   city: string
   website: string
   note: string
-  /** „Wer sieht ihn?“ on top of the category's „Wer sieht sie?“ (the stricter wins); 'provider' only for the Träger. */
-  visibility: TemplateVisibility
+  /** „Wer sieht ihn?“ on top of the category's „Wer sieht sie?“ (only those in both); without „Leitung“ only for the Träger. */
+  audience: AudienceKey[]
 }
 
 /** A contact as the viewer sees it, placed in the facility's categories. */
@@ -5106,7 +5102,7 @@ export interface SchoolOptionDto {
 // ---- „Wissen“ (Dokumente → Wissen) -------------------------------------------
 
 /**
- * A category or subcategory of „Wissen“ in the viewer's facility (only those the viewer sees, by visibility; a
+ * A category or subcategory of „Wissen“ in the viewer's facility (only those the viewer sees, by „Wer sieht sie?“; a
  * subcategory only with its category), each category followed by its subcategories.
  */
 export interface KnowledgeCategoryDto {
@@ -5114,7 +5110,7 @@ export interface KnowledgeCategoryDto {
   /** The category of a subcategory; null for a category. */
   parentId: number | null
   name: string
-  visibility: TemplateVisibility
+  audience: AudienceKey[]
   /** The entries the viewer sees directly in it (the facility's own and the Träger's shown in it by name). */
   entryCount: number
   /** The facility's own entries filed directly in it; while there are any it cannot be deleted. */
@@ -5142,12 +5138,12 @@ export interface KnowledgeEntryDto {
   /** For all facilities, also later ones (the Träger's; otherwise for its own facility or the facilities chosen). */
   allFacilities: boolean
   /**
-   * An entry for all facilities: the category name, the subcategory name ('' for none) and the visibility the Träger
+   * An entry for all facilities: the category name, the subcategory name ('' for none) and the audience the Träger
    * chose (null for a facility's own).
    */
   globalCategoryName: string | null
   globalSubcategoryName: string | null
-  globalVisibility: TemplateVisibility | null
+  globalAudience: AudienceKey[] | null
   kind: KnowledgeKind
   title: string
   description: string
@@ -5170,8 +5166,8 @@ export interface KnowledgeEntryDto {
   myConfirmation: KnowledgeMyConfirmationDto | null
   /** Whether the viewer may change, move and delete it. */
   canEdit: boolean
-  /** Who sees it at least (its own setting; its category's applies on top, the stricter one wins). */
-  visibility: TemplateVisibility
+  /** Who sees it at most (its own checkboxes; its category's apply on top, only those in both see it). */
+  audience: AudienceKey[]
   /** „Gilt für“, for Leitung, Träger and whoever may change it (null for everyone else). */
   targets: DocumentTargetsDto | null
 }
@@ -5209,13 +5205,13 @@ export interface KnowledgeEntryInput extends DocumentTargetsInput, CategoryAdopt
   categoryName?: string
   subcategoryName?: string
   /** Who sees it at least (not sent: as it was, 'all' for a new entry). */
-  visibility?: TemplateVisibility
+  audience?: AudienceKey[]
 }
 
 /** What the editor enters about a category; `parentId` (only when creating) makes it a subcategory of that category. */
 export interface KnowledgeCategoryInput {
   name: string
-  visibility: TemplateVisibility
+  audience: AudienceKey[]
   parentId?: number | null
 }
 

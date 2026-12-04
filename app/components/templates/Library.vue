@@ -2,7 +2,7 @@
 import { exampleKindOf } from '#shared/domain/formCategories'
 import { FORM_KINDS, FORM_LIMITS, type FormKind, type FormSubject } from '#shared/domain/forms'
 import { matchesSearch } from '#shared/domain/search'
-import { TEMPLATE_VISIBILITIES, visibleTemplateLevels, type TemplateVisibility } from '#shared/domain/templateCategories'
+import { audienceBadge, EVERYONE, type AudienceKey, type AudienceSet } from '#shared/domain/audience'
 import type { CategoryNameDto, DocumentTargetOptionsDto, FormTemplateDto, PrintTemplateDto, TemplateCategoryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { MAX_DOCUMENT_BYTES, formatSize } from '~/utils/children'
@@ -16,12 +16,12 @@ import { formatDate } from '~/utils/format'
 import { focusOrderArrow, orderArrowId } from '~/utils/orderArrows'
 import { fillKinds } from '~/utils/pdfFill'
 import {
-  berlinDay, categoryOfNames, defaultGlobalVisibility, readTemplateTabMemory, templateFileUrl, templatePath, titleFromFileName,
+  berlinDay, categoryOfNames, defaultGlobalAudience, readTemplateTabMemory, templateFileUrl, templatePath, titleFromFileName,
   writeTemplateTabMemory,
 } from '~/utils/printTemplates'
 import { filedCategoryId, subcategoryChip, subcategoryItems, subcategoryNamesFor, topCategories, type ItemGroup } from '~/utils/subcategories'
 import {
-  chosenLibraryTab, filedVisibility, libraryGroups, librarySearch, libraryTabs, losersOf, movedEntries, type LibraryEntry,
+  chosenLibraryTab, filedAudience, libraryGroups, librarySearch, libraryTabs, losersOf, movedEntries, type LibraryEntry,
 } from '~/utils/templateEntries'
 
 /**
@@ -50,8 +50,8 @@ const managesForms = computed(() => !onTabletRole.value && can('formTemplates.ma
 const canOrder = computed(() => canEditPdfs.value || managesForms.value)
 // The shared categories: whoever maintains either kind (each request by the route of a right the editor holds).
 const canManageCategories = canOrder
-// The visibilities the editor may give a category (or a template for all facilities): those of the own role.
-const categoryLevels = computed(() => (user.value ? visibleTemplateLevels(user.value.role) : []))
+// Who gives „Wer sieht sie?“ (AudiencePicker): everyone but the Träger keeps „Leitung“ and their own box ticked.
+const audienceViewer = computed(() => user.value?.role ?? 'observer')
 const { activeName } = useFacilities()
 // „Ausfüllen“ of a PDF: for a child or a person of the team, where the viewer may add documents (the tablet only while
 // unlocked by such a person). Unsaved input in the fill view asks before the page is left.
@@ -175,8 +175,8 @@ const fileInput = ref<HTMLInputElement | null>(null)
 /** `subcategoryId` 0 = directly in the category („Allgemein“); `subcategoryName` '' = none (a template for all facilities). */
 const form = reactive<{
   title: string; categoryId: number | undefined; subcategoryId: number; targets: TargetsForm; categoryName: string
-  subcategoryName: string; visibility: TemplateVisibility
-}>({ title: '', categoryId: undefined, subcategoryId: 0, targets: emptyTargets(), categoryName: '', subcategoryName: '', visibility: 'all' })
+  subcategoryName: string; audience: AudienceKey[]
+}>({ title: '', categoryId: undefined, subcategoryId: 0, targets: emptyTargets(), categoryName: '', subcategoryName: '', audience: [...EVERYONE] })
 const subcategoryChoices = computed(() => subcategoryItems(categories.value, form.categoryId, de.printTemplates.noSubcategory))
 // Another category: a subcategory of the one before no longer fits.
 watch(() => form.categoryId, () => {
@@ -201,8 +201,6 @@ async function loadTargetOptions() {
     targetsFailed.value = true
   }
 }
-const visibilityItems = computed(() => TEMPLATE_VISIBILITIES.filter(level => categoryLevels.value.includes(level))
-  .map(level => ({ label: de.printTemplates.categories.visibilities[level], value: level })))
 // The category names the facilities use, loaded afresh each time the Träger files a template for all facilities (so a
 // name typed for the last upload is offered too).
 const categoryNames = ref<CategoryNameDto[]>([])
@@ -215,13 +213,13 @@ const subcategoryNames = computed(() => subcategoryNamesFor(categoryNames.value,
 watch(forAll, (value) => {
   if (value && open.value) loadCategoryNames()
 })
-// A new template for all facilities starts with the visibility that applies at the facility's category (and subcategory)
-// of the typed (or chosen) names – the stricter of both –, so one meant for a restricted place is not shown to everyone
+// A new template for all facilities starts with the audience that applies at the facility's category (and subcategory)
+// of the typed (or chosen) names – those ticked in both –, so one meant for a restricted place is not shown to everyone
 // where a facility lacks that category. Can be changed.
 watch(() => [form.categoryName, form.subcategoryName] as const, ([name, subName]) => {
   if (editing.value !== null || !open.value) return
   const { category, subcategory } = categoryOfNames(categories.value, name, subName)
-  if (category) form.visibility = defaultGlobalVisibility(category, categoryLevels.value, subcategory)
+  if (category) form.audience = defaultGlobalAudience(category, audienceViewer.value, subcategory)
 })
 
 function resetFile() {
@@ -246,12 +244,12 @@ function openNewPdf() {
   const { category, subcategory } = placeOfTab()
   const preset = category?.id ?? (tops.length === 1 ? tops[0]!.id : undefined)
   const presetName = category?.name ?? current.value?.entries.find(entry => entry.type === 'pdf')?.pdf?.category ?? ''
-  // For all facilities: as restricted as the open sub-tab's category and small tab's subcategory, the stricter of both
-  // (none for „Vom Träger“).
-  const visibility = defaultGlobalVisibility(category, categoryLevels.value, subcategory)
+  // For all facilities: as restricted as the open sub-tab's category and small tab's subcategory, those ticked in both
+  // (everyone for „Vom Träger“).
+  const audience = defaultGlobalAudience(category, audienceViewer.value, subcategory)
   Object.assign(form, {
     title: '', categoryId: preset, subcategoryId: subcategory?.id ?? 0, targets: emptyTargets(), categoryName: presetName,
-    subcategoryName: subcategory?.name ?? '', visibility,
+    subcategoryName: subcategory?.name ?? '', audience,
   })
   targetsTouched.value = false
   open.value = true
@@ -264,7 +262,7 @@ function openEditPdf(template: PrintTemplateDto) {
   Object.assign(form, {
     title: template.title, categoryId: template.categoryId ?? undefined, subcategoryId: template.subcategoryId ?? 0,
     targets: targetsFormOf(template.targets), categoryName: template.globalCategoryName ?? template.category,
-    subcategoryName: template.globalSubcategoryName ?? template.subcategory, visibility: template.visibility,
+    subcategoryName: template.globalSubcategoryName ?? template.subcategory, audience: [...template.audience],
   })
   // Without a facility or a group left the section must be filled in: checked like a change.
   targetsTouched.value = targetsNeedChoice(template.targets)
@@ -312,7 +310,7 @@ function filing(): { categoryId: number } | { categoryName: string; subcategoryN
 }
 
 /** The note at a category that not everyone sees. */
-const badgeOf = (visibility: TemplateVisibility) => (visibility === 'all' ? '' : de.printTemplates.visibilityBadge[visibility])
+const badgeOf = (audience: AudienceSet) => audienceBadge(audience)
 
 /** „Gilt für“ as it will be sent, after checking what is missing; null (with a message) when something is. */
 function checkedTargets() {
@@ -341,7 +339,7 @@ async function savePdf() {
     if (createCategories === null) return
     const body = fileBody(chosen)
     body.append('title', form.title)
-    body.append('visibility', form.visibility)
+    body.append('audience', JSON.stringify(form.audience))
     if (targets) {
       body.append('scope', targets.scope)
       body.append('facilityIds', JSON.stringify(targets.facilityIds))
@@ -364,7 +362,7 @@ async function savePdf() {
   if (createCategories === null) return
   const saved = await run(async () => {
     await $fetch<unknown>(`/api/print-templates/${id}`, {
-      method: 'PUT', body: { title: form.title, visibility: form.visibility, ...targets ?? {}, ...fields, ...(createCategories ? { createCategories: true } : {}) },
+      method: 'PUT', body: { title: form.title, audience: form.audience, ...targets ?? {}, ...fields, ...(createCategories ? { createCategories: true } : {}) },
     })
     if (chosen) await $fetch<unknown>(`/api/print-templates/${id}/file`, { method: 'PUT', body: fileBody(chosen) })
   }, de.common.saved)
@@ -387,9 +385,9 @@ const formDialogOpen = ref(false)
 const moving = ref<FormTemplateDto | null>(null)
 const subjectItems = (['child', 'employee'] as const).map(value => ({ label: t.subjects[value], value }))
 const kindItems = FORM_KINDS.map(value => ({ label: t.forKinds[value], value }))
-/** A category's name with who sees it when not everyone does („Intern (nur Leitung und Träger)“). */
+/** A category's name with who sees it when not everyone does („Intern (Leitung · Gruppenleitung)“). */
 const labelWithVisibility = (category: TemplateCategoryDto) =>
-  (category.visibility === 'all' ? category.name : `${category.name} (${de.printTemplates.visibilityBadge[category.visibility]})`)
+  (audienceBadge(category.audience) ? `${category.name} (${audienceBadge(category.audience)})` : category.name)
 const formCategoryItems = computed(() => [
   { label: c.categoryNone, value: 0 },
   ...topCategories(categories.value).map(category => ({ label: labelWithVisibility(category), value: category.id })),
@@ -427,9 +425,9 @@ async function saveFormDialog() {
   const categoryId = filedCategoryId(draft.categoryId || undefined, draft.subcategoryId) ?? null
   // A category not everyone sees: name the Bogen and who no longer gets it offered, and ask first (the server asks too).
   const from = moving.value ? (moving.value.subcategoryId ?? moving.value.categoryId) : null
-  const losers = losersOf(filedVisibility(categories.value, from), filedVisibility(categories.value, categoryId))
+  const losers = losersOf(filedAudience(categories.value, from), filedAudience(categories.value, categoryId))
   const target = categories.value.find(row => row.id === categoryId)
-  if (losers && target && !(await confirm(de.templateLibrary.confirmRestricted(moving.value?.name ?? draft.name.trim(), target.name, de.templateLibrary.losers[losers])))) return
+  if (losers && target && !(await confirm(de.templateLibrary.confirmRestricted(moving.value?.name ?? draft.name.trim(), target.name, de.templateLibrary.losers(losers))))) return
   const confirmRestricted = losers ? true : undefined
   savingForm.value = true
   try {
@@ -619,9 +617,9 @@ const entryIcon = (entry: LibraryEntry) => (entry.type === 'form' ? 'i-lucide-cl
             :label="de.printTemplates.subTabsLabel(current.category.name)" :all-label="de.printTemplates.allChip"
             :general-label="de.printTemplates.generalChip" @update:model-value="selectChip"
           />
-          <p v-if="!current.category || current.category.visibility !== 'all'" class="flex flex-wrap items-center gap-2 text-sm">
+          <p v-if="!current.category || badgeOf(current.category.audience)" class="flex flex-wrap items-center gap-2 text-sm">
             <span v-if="current.category" class="whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">
-              {{ badgeOf(current.category.visibility) }}
+              {{ badgeOf(current.category.audience) }}
             </span>
             <span v-else class="text-gray-600">{{ current.kind === 'provider' ? de.printTemplates.fromProviderHint : de.templateLibrary.noCategoryHint }}</span>
           </p>
@@ -630,7 +628,7 @@ const entryIcon = (entry: LibraryEntry) => (entry.type === 'form' ? 'i-lucide-cl
           <div v-else class="space-y-5">
             <SubcategorySection
               v-for="group in shown" :key="group.key" :section-id="`templates-section-${group.key}`" :title="sections ? groupName(group) : null"
-              :count="de.templateLibrary.entryCount(group.items.length)" :badge="group.subcategory ? badgeOf(group.subcategory.visibility) : ''"
+              :count="de.templateLibrary.entryCount(group.items.length)" :badge="group.subcategory ? badgeOf(group.subcategory.audience) : ''"
               :collapsible="sections" :open="isOpen(group.key)" @update:open="setOpen(group.key, $event)"
             >
               <ul class="divide-y divide-gray-100" :class="sections ? '' : 'rounded-lg bg-white ring-1 ring-gray-200'">
@@ -801,12 +799,10 @@ const entryIcon = (entry: LibraryEntry) => (entry.type === 'form' ? 'i-lucide-cl
               </UFormField>
             </template>
           </template>
-          <UFormField
-            :label="de.printTemplates.visibility"
+          <AudiencePicker
+            v-model="form.audience" :label="de.printTemplates.visibility" :viewer="audienceViewer"
             :description="forAll ? de.printTemplates.globalVisibilityHint : de.printTemplates.visibilityHint"
-          >
-            <USelect v-model="form.visibility" :items="visibilityItems" class="w-full" />
-          </UFormField>
+          />
           <div class="flex gap-2">
             <UButton type="submit" :label="editing === null ? de.printTemplates.upload : de.common.save" :loading="busy" :disabled="busy || !targetOptions" />
             <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="open = false" />
@@ -816,7 +812,7 @@ const entryIcon = (entry: LibraryEntry) => (entry.type === 'form' ? 'i-lucide-cl
     </UModal>
 
     <TemplatesCategoryManager
-      v-if="canManageCategories" v-model:open="managing" :categories="categories" :levels="categoryLevels" :refresh="refresh"
+      v-if="canManageCategories" v-model:open="managing" :categories="categories" :viewer="audienceViewer" :refresh="refresh"
       :forms="forms" :rights="{ pdfs: canEditPdfs, forms: managesForms }"
     />
     <PdfFillStart v-if="filling" v-model:open="fillOpen" :template="filling" />

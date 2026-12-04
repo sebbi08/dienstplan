@@ -1,4 +1,7 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import {
+  canonicalAudience, EVERYONE, mayGiveAudience, type AudienceKey, type AudienceSet,
+} from '../../shared/domain/audience'
 import { addDays, todayIso } from '../../shared/domain/dates'
 import { FORM_LIMITS } from '../../shared/domain/forms'
 import {
@@ -10,8 +13,8 @@ import { can } from '../../shared/domain/permissions'
 import { isRichText, plainTextToRichText, richTextLength, sanitizeRichText } from '../../shared/domain/richText'
 import { isEmployedOn } from '../../shared/domain/targets'
 import {
-  categoriesInTreeOrder, categoryNameList, categoryPath, categoryPlacer, compareSpots, seesAll, seesCategoryNode, spotVisibilities,
-  swappedSiblings, visibleTemplateLevels, type CategorySpot, type TemplateVisibility,
+  categoriesInTreeOrder, categoryNameList, categoryPath, categoryPlacer, compareSpots, seesAll, seesCategoryNode, spotAudiences,
+  swappedSiblings, type CategorySpot,
 } from '../../shared/domain/templateCategories'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
@@ -35,8 +38,8 @@ import { terminalStatus, verifyEmployeePin } from './terminal'
 
 /**
  * „Wissen“ (Dokumente → Wissen): PDFs, links and short formatted texts in categories of the facility's own, each with a
- * visibility like the print template categories (all / Leitung and Träger / Träger only; the tablet and Mitarbeiter
- * accounts see only „alle“). Every account reads (knowledge.view, a baseline key) and so does the facility's tablet;
+ * „Wer sieht sie?“ like the print template categories (the checkboxes of shared/domain/audience.ts: Leitung, Gruppenleitung,
+ * Mitarbeitende, Tablet; the Träger always). Every account reads (knowledge.view, a baseline key) and so does the facility's tablet;
  * knowledge.manage (Leitung and Träger by default) maintains the facility's entries and categories and sees who
  * confirmed; knowledge.global (Träger) also entries for all facilities (`facilityId` null, filed by category name, shown
  * in each facility's category of that name or under „Vom Träger“). Another facility's entry or category is 404.
@@ -48,7 +51,7 @@ export type KnowledgeViewer = Pick<SessionUser, 'role' | 'permissions' | 'employ
 export type KnowledgeActor = Pick<SessionUser, 'id' | 'role' | 'permissions' | 'employeeId'> & { facilityId: number; homeGroupId?: number | null }
 
 type CategoryRow = typeof knowledgeCategories.$inferSelect
-type EntryRow = Omit<typeof knowledgeEntries.$inferSelect, 'fileData'>
+type EntryRow = Omit<typeof knowledgeEntries.$inferSelect, 'fileData' | 'legacyVisibility'>
 
 /** Maintains the facility's entries and categories (and sees the confirmations). */
 const manages = (viewer: Pick<SessionUser, 'permissions'>) => can(viewer.permissions, 'knowledge.manage')
@@ -73,18 +76,19 @@ function checkedCategoryName(name: string): string {
 
 /**
  * The checked name (unique regardless of case among its siblings – the facility's categories, or the subcategories of
- * the same category –, 409 knowledge_category_name_taken) and a visibility the actor sees (403 otherwise: a Leitung
- * cannot make a category the Träger's alone).
+ * the same category –, 409 knowledge_category_name_taken) and an audience the actor may give (403 otherwise: only
+ * the Träger leaves out „Leitung“).
  */
 function checkedCategoryInput(
   actor: KnowledgeActor, all: readonly CategoryRow[], input: KnowledgeCategoryInput, parentId: number | null, current: CategoryRow | null,
-): { name: string; visibility: TemplateVisibility } {
+): { name: string; audience: AudienceKey[] } {
   const name = checkedCategoryName(input.name)
-  if (!visibleTemplateLevels(actor.role).includes(input.visibility)) throw new ServiceError(403, 'forbidden')
+  const audience = canonicalAudience(input.audience)
+  if (!mayGiveAudience(actor.role, audience)) throw new ServiceError(403, 'forbidden')
   const clash = all.some(row => row.id !== current?.id && row.parentId === parentId
     && comparableKnowledgeName(row.name) === comparableKnowledgeName(name))
   if (clash) throw new ServiceError(409, 'knowledge_category_name_taken')
-  return { name, visibility: input.visibility }
+  return { name, audience }
 }
 
 /**
@@ -176,7 +180,7 @@ export function globalKnowledgeCategoryNames(db: Db, actor: Pick<SessionUser, 'p
 /** Every column but the file itself (lists never read the PDFs). */
 const ENTRY_COLUMNS = {
   id: knowledgeEntries.id, facilityId: knowledgeEntries.facilityId, categoryId: knowledgeEntries.categoryId,
-  categoryName: knowledgeEntries.categoryName, subcategoryName: knowledgeEntries.subcategoryName, visibility: knowledgeEntries.visibility,
+  categoryName: knowledgeEntries.categoryName, subcategoryName: knowledgeEntries.subcategoryName, audience: knowledgeEntries.audience,
   kind: knowledgeEntries.kind, title: knowledgeEntries.title, description: knowledgeEntries.description, asOf: knowledgeEntries.asOf,
   fileMime: knowledgeEntries.fileMime, fileSize: knowledgeEntries.fileSize, url: knowledgeEntries.url, body: knowledgeEntries.body,
   needsConfirmation: knowledgeEntries.needsConfirmation, version: knowledgeEntries.version, versionAt: knowledgeEntries.versionAt, sortOrder: knowledgeEntries.sortOrder,
@@ -189,7 +193,7 @@ const ofFacility = (facilityId: number) => or(eq(knowledgeEntries.facilityId, fa
 
 /**
  * Where an entry shows in the facility: its category and subcategory there (category null = „Vom Träger“), the name to
- * show („Kategorie › Unterkategorie“; for „Vom Träger“ the names the Träger chose), the visibilities that apply, its
+ * show („Kategorie › Unterkategorie“; for „Vom Träger“ the names the Träger chose), the audiences that apply, its
  * „Gilt für“ (for the groups) and the list it is ordered in (`groupId`: the subcategory, else the category, null for „Vom
  * Träger“).
  */
@@ -199,18 +203,18 @@ interface Placement {
   groupId: number | null
   name: string
   subName: string
-  visibility: TemplateVisibility[]
+  audiences: AudienceSet[]
   targets: ItemTargets | undefined
 }
 
-type PlacedRow = Pick<EntryRow, 'id' | 'facilityId' | 'categoryId' | 'categoryName' | 'subcategoryName' | 'visibility'>
+type PlacedRow = Pick<EntryRow, 'id' | 'facilityId' | 'categoryId' | 'categoryName' | 'subcategoryName' | 'audience'>
 
 /**
  * Places the entries in the facility's categories: a facility's own entry in its category or subcategory; an entry of
  * the Träger in the facility's category of the same name (regardless of case) – there in its subcategory of the
  * subcategory name, else directly in the category –, otherwise under „Vom Träger“; an entry not for this facility is
- * nowhere (null). The visibilities that apply: the category's, the subcategory's and the entry's own (the strictest one
- * wins). An entry of the Träger whose chosen facilities are all gone (`orphans`, for those with knowledge.global) shows
+ * nowhere (null). The audiences that apply: the category's, the subcategory's and the entry's own (only those ticked in
+ * all see it). An entry of the Träger whose chosen facilities are all gone (`orphans`, for those with knowledge.global) shows
  * under „Vom Träger“, to be given facilities again or deleted.
  */
 function placer(
@@ -229,14 +233,14 @@ function placer(
     const subName = spot.subcategory?.name ?? (spot.category ? '' : row.subcategoryName ?? '')
     return {
       facilityId, spot, groupId: spot.subcategory?.id ?? spot.category?.id ?? null, name, subName,
-      visibility: [...spotVisibilities(spot), row.visibility], targets: itemTargets,
+      audiences: [...spotAudiences(spot), row.audience], targets: itemTargets,
     }
   }
 }
 
-/** Whether someone (role and home group) sees an entry placed so: its visibilities and its groups allow them. */
+/** Whether someone (role and home group) sees an entry placed so: its „Wer sieht …?“ and its groups allow them. */
 const seesPlacement = (audience: Audience, placement: Placement | null) => placement !== null
-  && seesAll(audience.role, placement.visibility) && (!placement.targets || groupsAllow(placement.targets, placement.facilityId, audience))
+  && seesAll(audience.role, placement.audiences) && (!placement.targets || groupsAllow(placement.targets, placement.facilityId, audience))
 
 /** The audience of a viewer: their role and home group (none given: none). */
 const audienceOf = (viewer: { role: Role; homeGroupId?: number | null }): Audience => ({ role: viewer.role, homeGroupId: viewer.homeGroupId ?? null })
@@ -365,7 +369,7 @@ export function listKnowledge(db: Db, viewer: KnowledgeViewer): KnowledgeDto {
       global: row.facilityId === null,
       globalCategoryName: row.facilityId === null ? row.categoryName ?? '' : null,
       globalSubcategoryName: row.facilityId === null ? row.subcategoryName ?? '' : null,
-      globalVisibility: row.facilityId === null ? row.visibility : null,
+      globalAudience: row.facilityId === null ? row.audience : null,
       allFacilities: row.allFacilities,
       kind: row.kind,
       title: row.title,
@@ -383,7 +387,7 @@ export function listKnowledge(db: Db, viewer: KnowledgeViewer): KnowledgeDto {
         confirmedAt: confirmation?.confirmedAt ?? null,
       },
       canEdit,
-      visibility: row.visibility,
+      audience: row.audience,
       targets: (canEdit || seesAllGroups(viewer.role)) && placement.targets && names
         ? targetsDto(row, placement.targets, viewer.facilityId, names, canEdit)
         : null,
@@ -391,7 +395,7 @@ export function listKnowledge(db: Db, viewer: KnowledgeViewer): KnowledgeDto {
   })
   return {
     categories: categories.map((category): KnowledgeCategoryDto => ({
-      id: category.id, parentId: category.parentId, name: category.name, visibility: category.visibility,
+      id: category.id, parentId: category.parentId, name: category.name, audience: category.audience,
       entryCount: counts.get(category.id) ?? 0, ownCount: owns.get(category.id) ?? 0,
       hiddenSubcategories: all.filter(child => child.parentId === category.id && !seesCategoryNode(viewer.role, child, all)).length,
     })),
@@ -498,10 +502,11 @@ function filing(db: Db, actor: KnowledgeActor, own: boolean, input: KnowledgeEnt
   return { categoryId: null, categoryName: checkedCategoryName(input.categoryName ?? ''), subcategoryName }
 }
 
-/** A visibility the actor sees (403 otherwise: a Leitung cannot make an entry the Träger's alone). */
-function checkedVisibility(actor: KnowledgeActor, visibility: TemplateVisibility): TemplateVisibility {
-  if (!visibleTemplateLevels(actor.role).includes(visibility)) throw new ServiceError(403, 'forbidden')
-  return visibility
+/** „Wer sieht ihn?“ as the actor may give it (403 otherwise: only the Träger leaves out „Leitung“). */
+function checkedAudience(actor: KnowledgeActor, audience: AudienceSet): AudienceKey[] {
+  const checked = canonicalAudience(audience)
+  if (!mayGiveAudience(actor.role, checked)) throw new ServiceError(403, 'forbidden')
+  return checked
 }
 
 /** A scope beyond the own facility is the Träger's (knowledge.global, else 403). */
@@ -540,19 +545,19 @@ export function createKnowledgeEntry(
   const own = scope === 'facility'
   const fields = checkedFields(input)
   const filed = filing(db, actor, own, input)
-  const visibility = checkedVisibility(actor, input.visibility ?? 'all')
+  const audience = checkedAudience(actor, input.audience ?? EVERYONE)
   const targets = checkedTargets(db, scope, own ? actor.facilityId : null, input)
   const files = fileColumns(input.kind, file)
   const at = now.toISOString()
   return db.transaction((tx) => {
     const id = tx.insert(knowledgeEntries).values({
-      ...fields, ...filed, ...files, visibility, allFacilities: targets.allFacilities, facilityId: own ? actor.facilityId : null,
+      ...fields, ...filed, ...files, audience, allFacilities: targets.allFacilities, facilityId: own ? actor.facilityId : null,
       version: 1, versionAt: at, createdAt: at, createdBy: actor.id, updatedAt: at,
       updatedBy: actor.id,
     }).returning({ id: knowledgeEntries.id }).get().id
     writeTargets(tx, 'knowledge', id, targets)
     if (input.createCategories && !own) adoptCategories(tx, actor, { id, facilityId: null, allFacilities: targets.allFacilities }, filed)
-    reorderAfterFiling(tx, new Map(), { id, facilityId: own ? actor.facilityId : null, ...filed, visibility, allFacilities: targets.allFacilities })
+    reorderAfterFiling(tx, new Map(), { id, facilityId: own ? actor.facilityId : null, ...filed, audience, allFacilities: targets.allFacilities })
     return id
   })
 }
@@ -588,7 +593,7 @@ export function updateKnowledgeEntry(
   if (own && facilityId !== actor.facilityId) throw new ServiceError(403, 'forbidden')
   const fields = checkedFields(input)
   const filed = filing(db, actor, own, input)
-  const visibility = checkedVisibility(actor, input.visibility ?? row.visibility)
+  const audience = checkedAudience(actor, input.audience ?? row.audience)
   const targets = checkedTargets(db, scope, facilityId, input.scope === undefined ? { ...current, scope } : input)
   const keepsFile = input.kind === 'file' && row.kind === 'file' && file === null
   const files = keepsFile ? {} : fileColumns(input.kind, file)
@@ -596,13 +601,13 @@ export function updateKnowledgeEntry(
   const before = listsOf(db, row)
   db.transaction((tx) => {
     tx.update(knowledgeEntries).set({
-      ...fields, ...filed, ...files, facilityId, visibility, allFacilities: targets.allFacilities,
+      ...fields, ...filed, ...files, facilityId, audience, allFacilities: targets.allFacilities,
       ...(changed ? { version: row.version + 1, versionAt: now.toISOString() } : {}),
       updatedAt: now.toISOString(), updatedBy: actor.id,
     }).where(eq(knowledgeEntries.id, id)).run()
     writeTargets(tx, 'knowledge', id, targets)
     if (input.createCategories && !own) adoptCategories(tx, actor, { id, facilityId: null, allFacilities: targets.allFacilities }, filed)
-    reorderAfterFiling(tx, before, { id, facilityId, ...filed, visibility, allFacilities: targets.allFacilities })
+    reorderAfterFiling(tx, before, { id, facilityId, ...filed, audience, allFacilities: targets.allFacilities })
   })
 }
 
@@ -686,7 +691,7 @@ export function confirmAtTablet(
   db: Db, terminal: { facilityId: number }, id: number, shownVersion: number, employeeId: number, pin: string, now: Date = new Date(),
 ): KnowledgeConfirmResultDto {
   const placed = placedEntry(db, terminal.facilityId, id)
-  if (!placed || !seesAll('terminal', placed.placement.visibility)) throw new ServiceError(404, 'knowledge_entry_not_found')
+  if (!placed || !seesAll('terminal', placed.placement.audiences)) throw new ServiceError(404, 'knowledge_entry_not_found')
   const { row, placement } = placed
   if (!seesPlacement({ role: 'terminal', homeGroupId: homeGroupOf(db, employeeId) }, placement)) throw new ServiceError(403, 'knowledge_not_for_person')
   assertConfirmable(row, shownVersion)
@@ -714,8 +719,8 @@ const STATE_ORDER: Record<KnowledgeConfirmState, number> = { open: 0, outdated: 
 
 /**
  * Who of the facility confirmed the entry and who not yet (knowledge.manage; an entry the actor sees in the facility,
- * else 404): every employee of the facility employed today who sees it (by the role of their active account, the
- * Mitarbeiter's without one: a category for Leitung and Träger counts only them; an entry limited to groups counts only
+ * else 404): every employee of the facility employed today who sees it (with their active account by its role, or at
+ * the facility's tablet: „Wer sieht …?“ without „Tablet“ counts only those whose account it names; an entry limited to groups counts only
  * those of these groups, and Leitung and Träger), plus anyone who confirmed but left, no longer sees it (also after a
  * change of „Gilt für“: „nicht mehr erwartet“) or is not on the staff – but only the facility's own employees and the
  * helpers of other facilities it plans (a help-out entry here from HELPER_CONFIRMATION_DAYS ago on, their home facility
@@ -741,8 +746,12 @@ export function confirmationOverview(db: Db, actor: KnowledgeActor, id: number, 
   const byEmployee = new Map(confirmations.map(confirmation => [confirmation.employeeId, confirmation]))
   const homeGroups = new Map(ids.length === 0 ? [] : db.select({ id: employees.id, groupId: employees.groupId }).from(employees)
     .where(inArray(employees.id, ids)).all().map(employee => [employee.id, employee.groupId]))
-  const expected = staff.filter(employee =>
-    seesPlacement({ role: roles.get(employee.id) ?? 'observer', homeGroupId: homeGroups.get(employee.id) ?? null }, placement))
+  // Expected of whoever can see it: with their account (by its role) or at the facility's tablet.
+  const expected = staff.filter((employee) => {
+    const homeGroupId = homeGroups.get(employee.id) ?? null
+    const role = roles.get(employee.id)
+    return (role !== undefined && seesPlacement({ role, homeGroupId }, placement)) || seesPlacement({ role: 'terminal', homeGroupId }, placement)
+  })
   const expectedIds = new Set(expected.map(employee => employee.id))
   const people: KnowledgeConfirmationRowDto[] = [
     ...expected.map(employee => ({ employeeId: employee.id, name: employee.name })),
@@ -826,7 +835,7 @@ export function seedKnowledgeStarters(db: Db, facilityId: number, now: Date = ne
     if (seeded.has(starter.key)) continue
     if (!starterSpot(db, facilityId, starter.name).category) {
       const last = facilityKnowledgeCategories(db, facilityId).filter(row => row.parentId === null).at(-1)
-      db.insert(knowledgeCategories).values({ facilityId, name: starter.name, sortOrder: last ? last.sortOrder + 1 : 0, visibility: 'all' }).run()
+      db.insert(knowledgeCategories).values({ facilityId, name: starter.name, sortOrder: last ? last.sortOrder + 1 : 0 }).run()
     }
     record(starter.key)
   }
@@ -836,7 +845,7 @@ export function seedKnowledgeStarters(db: Db, facilityId: number, now: Date = ne
     if (category && !subcategory && inState(starter.states)) {
       const last = facilityKnowledgeCategories(db, facilityId).filter(row => row.parentId === category.id).at(-1)
       db.insert(knowledgeCategories).values({
-        facilityId, parentId: category.id, name: starter.name, sortOrder: last ? last.sortOrder + 1 : 0, visibility: 'all',
+        facilityId, parentId: category.id, name: starter.name, sortOrder: last ? last.sortOrder + 1 : 0,
       }).run()
     }
     record(starter.key)

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
-  berlinDay, categoryOfNames, defaultGlobalVisibility, hiddenByVisibility, movedToProvider,
+  berlinDay, categoryOfNames, defaultGlobalAudience, hiddenFromLeitung, movedToProvider,
   readTemplateTabMemory, sameCategoryName, templatePath, titleFromFileName, writeTemplateTabMemory,
 } from '../../app/utils/printTemplates'
-import type { TemplateVisibility } from '../../shared/domain/templateCategories'
+import { aud, level, type Level } from '../helpers/audience'
 import type { TemplateCategoryDto } from '../../shared/types/api'
 
-const category = (id: number, name: string, visibility: TemplateVisibility = 'all', templateCount = 2, globalCount = 0): TemplateCategoryDto =>
-  ({ id, parentId: null, name, visibility, templateCount, formCount: 0, globalCount, hiddenSubcategories: 0 })
+const category = (id: number, name: string, visibility: Level = 'all', templateCount = 2, globalCount = 0): TemplateCategoryDto =>
+  ({ id, parentId: null, name, audience: aud(visibility), templateCount, formCount: 0, globalCount, hiddenSubcategories: 0 })
 
 // (The sub-tabs of „Vorlagen“ are tested in tests/domain/templateEntries.test.ts.)
 describe('print template page helpers', () => {
@@ -26,14 +26,17 @@ describe('print template page helpers', () => {
     }
   })
 
-  it('counts the templates hidden from Leitung, Mitarbeiter and tablet when a category becomes the Träger\'s alone', () => {
-    expect(hiddenByVisibility(category(1, 'Eltern', 'all', 3), 'provider').count).toBe(3)
-    expect(hiddenByVisibility(category(1, 'Eltern', 'managers', 2), 'provider').count).toBe(2)
-    expect(hiddenByVisibility(category(1, 'Eltern', 'all', 0), 'provider').count).toBe(0)
-    expect(hiddenByVisibility(category(1, 'Eltern', 'provider', 3), 'provider').count).toBe(0)
-    expect(hiddenByVisibility(category(1, 'Eltern', 'all', 3), 'managers').count).toBe(0)
+  it('counts the templates hidden from the Leitung when the Träger unticks „Leitung“ at a category', () => {
+    expect(hiddenFromLeitung(category(1, 'Eltern', 'all', 3), aud('provider')).count).toBe(3)
+    expect(hiddenFromLeitung(category(1, 'Eltern', 'managers', 2), aud('provider')).count).toBe(2)
+    expect(hiddenFromLeitung(category(1, 'Eltern', 'all', 0), aud('provider')).count).toBe(0)
+    expect(hiddenFromLeitung(category(1, 'Eltern', 'provider', 3), aud('provider')).count).toBe(0)
+    expect(hiddenFromLeitung(category(1, 'Eltern', 'all', 3), aud('managers')).count).toBe(0)
+    // Only the Leitung counts: unticking the tablet alone asks nothing here.
+    expect(hiddenFromLeitung(category(1, 'Eltern', 'all', 3), ['admin', 'staff']).count).toBe(0)
+    expect(hiddenFromLeitung(category(1, 'Eltern', 'all', 3), ['tablet']).count).toBe(3)
     // The Träger's templates shown in it by name count too (the confirmation names them).
-    expect(hiddenByVisibility(category(1, 'Eltern', 'all', 1, 2), 'provider').count).toBe(3)
+    expect(hiddenFromLeitung(category(1, 'Eltern', 'all', 1, 2), aud('provider')).count).toBe(3)
   })
 
   it('names the Träger\'s templates that move to „Vom Träger“ when the category is deleted or renamed', () => {
@@ -49,15 +52,15 @@ describe('print template page helpers', () => {
   })
 
   it('starts a template for all facilities as restricted as the category it is filed under', () => {
-    const all = ['all', 'managers', 'provider'] as const
-    expect(defaultGlobalVisibility(category(1, 'Leitung intern', 'managers'), all)).toBe('managers')
-    expect(defaultGlobalVisibility(category(1, 'Geheim', 'provider'), all)).toBe('provider')
-    expect(defaultGlobalVisibility(category(1, 'Eltern'), all)).toBe('all')
+    const all = 'provider'
+    expect(level(defaultGlobalAudience(category(1, 'Leitung intern', 'managers'), all))).toBe('managers')
+    expect(level(defaultGlobalAudience(category(1, 'Geheim', 'provider'), all))).toBe('provider')
+    expect(level(defaultGlobalAudience(category(1, 'Eltern'), all))).toBe('all')
     // „Vom Träger“ (no category) or none open: visible to all.
-    expect(defaultGlobalVisibility(null, all)).toBe('all')
-    expect(defaultGlobalVisibility(undefined, all)).toBe('all')
-    // Never wider than the editor may give, never wider than the category: the strictest level the editor has.
-    expect(defaultGlobalVisibility(category(1, 'Geheim', 'provider'), ['all', 'managers'])).toBe('managers')
+    expect(level(defaultGlobalAudience(null, all))).toBe('all')
+    expect(level(defaultGlobalAudience(undefined, all))).toBe('all')
+    // What the editor may not leave out is ticked again (the Leitung keeps „Leitung“).
+    expect(level(defaultGlobalAudience(category(1, 'Geheim', 'provider'), 'admin'))).toBe('managers')
   })
 
   it('shows the Berlin day of a timestamp', () => {
@@ -72,8 +75,8 @@ describe('print template page helpers', () => {
   })
 
   describe('subcategories', () => {
-    const sub = (id: number, parentId: number, name: string, visibility: TemplateVisibility = 'all', templateCount = 0, globalCount = 0): TemplateCategoryDto =>
-      ({ id, parentId, name, visibility, templateCount, formCount: 0, globalCount, hiddenSubcategories: 0 })
+    const sub = (id: number, parentId: number, name: string, visibility: Level = 'all', templateCount = 0, globalCount = 0): TemplateCategoryDto =>
+      ({ id, parentId, name, audience: aud(visibility), templateCount, formCount: 0, globalCount, hiddenSubcategories: 0 })
 
     it('names where a template of the Träger shows under „Vom Träger“', () => {
       expect(templatePath({ category: 'Küche', subcategory: 'Pläne' })).toBe('Küche › Pläne')
@@ -82,26 +85,27 @@ describe('print template page helpers', () => {
 
     it('counts a category\'s subcategories too when it becomes the Träger\'s alone, or is renamed', () => {
       const categories = [category(1, 'Eltern', 'all', 1, 1), sub(11, 1, 'Briefe', 'all', 2, 3), sub(12, 1, 'Leer'), category(2, 'Personal', 'all', 5)]
-      expect(hiddenByVisibility(categories[0]!, 'provider', categories)).toEqual({ count: 7, global: 4 })
+      expect(hiddenFromLeitung(categories[0]!, aud('provider'), categories)).toEqual({ count: 7, global: 4 })
       // The Bögen in it are hidden as well (the visibility applies to both kinds).
-      expect(hiddenByVisibility({ ...categories[0]!, formCount: 2 }, 'provider', categories)).toEqual({ count: 9, global: 4 })
-      expect(hiddenByVisibility(categories[1]!, 'provider', categories)).toEqual({ count: 5, global: 3 })
+      expect(hiddenFromLeitung({ ...categories[0]!, formCount: 2 }, aud('provider'), categories)).toEqual({ count: 9, global: 4 })
+      expect(hiddenFromLeitung(categories[1]!, aud('provider'), categories)).toEqual({ count: 5, global: 3 })
       expect(movedToProvider(categories[0]!, 'Elternbriefe', categories)).toBe(4)
       // A subcategory's own: they move into its category.
       expect(movedToProvider(categories[1]!, null, categories)).toBe(3)
       expect(movedToProvider(categories[1]!, 'BRIEFE', categories)).toBe(0)
     })
 
-    it('starts a template for all facilities with the stricter of category and subcategory, found by the typed names', () => {
-      const all = ['all', 'managers', 'provider'] as const
+    it('starts a template for all facilities with those ticked in both category and subcategory, found by the typed names', () => {
+      const all = 'provider'
       const intern = category(1, 'Intern', 'managers')
       const offen = sub(11, 1, 'Offen', 'all')
       const eltern = category(2, 'Eltern', 'all')
       const leitung = sub(21, 2, 'Leitung', 'managers')
-      expect(defaultGlobalVisibility(intern, all, offen)).toBe('managers')
-      expect(defaultGlobalVisibility(eltern, all, leitung)).toBe('managers')
-      expect(defaultGlobalVisibility(eltern, all, null)).toBe('all')
-      expect(defaultGlobalVisibility(eltern, ['all'], leitung)).toBe('all')
+      expect(level(defaultGlobalAudience(intern, all, offen))).toBe('managers')
+      expect(level(defaultGlobalAudience(eltern, all, leitung))).toBe('managers')
+      expect(level(defaultGlobalAudience(eltern, all, null))).toBe('all')
+      // Someone who may not leave out „Leitung“ and their own box gets both ticked again.
+      expect(defaultGlobalAudience(eltern, 'observer', leitung)).toEqual(['admin', 'staff'])
       const categories = [intern, offen, eltern, leitung]
       expect(categoryOfNames(categories, ' eltern ', 'LEITUNG')).toEqual({ category: eltern, subcategory: leitung })
       expect(categoryOfNames(categories, 'Eltern', 'Offen')).toEqual({ category: eltern, subcategory: undefined })

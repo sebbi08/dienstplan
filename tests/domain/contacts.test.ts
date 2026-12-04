@@ -3,16 +3,16 @@ import {
   contactAddress, contactPrintPath, contactsOfTab, contactTabFromQuery, contactTabs, futureSchoolLabel, groupBySchool, printedTab, printSections,
   tabCategoryName, websiteLabel,
 } from '../../app/utils/contacts'
+import { contactAudienceViewer, seesAudience } from '../../shared/domain/audience'
 import {
-  contactLevels, contactMatches, contactViewLevel, contactVisibility, isEmailAddress, isSchoolCategory, normalizedWebsite, seesAtLevel,
-  seesProviderContacts, telHref,
+  contactAudience, contactMatches, hiddenFromLeitung, isEmailAddress, isSchoolCategory, normalizedWebsite, telHref,
 } from '../../shared/domain/contacts'
 import type { ContactCategoryDto, ContactDto } from '../../shared/types/api'
 
-const category = (id: number, name: string, contactCount = 0): ContactCategoryDto => ({ id, name, visibility: 'all', contactCount, ownCount: contactCount })
+const category = (id: number, name: string, contactCount = 0): ContactCategoryDto => ({ id, name, audience: ['admin', 'group_lead', 'staff', 'tablet'], contactCount, ownCount: contactCount })
 const contact = (id: number, categoryId: number | null, overrides: Partial<ContactDto> = {}): ContactDto => ({
   id, categoryId, global: categoryId === null, globalCategoryName: null, organisation: `Kontakt ${id}`, person: '', role: '',
-  phone: '', mobile: '', email: '', street: '', postalCode: '', city: '', website: '', note: '', visibility: 'all',
+  phone: '', mobile: '', email: '', street: '', postalCode: '', city: '', website: '', note: '', audience: ['admin', 'group_lead', 'staff', 'tablet'],
   updatedAt: '2026-11-20T09:00:00.000Z', updatedBy: null, canEdit: false, ...overrides,
 })
 
@@ -132,38 +132,30 @@ describe('the page „Kontakte“', () => {
   })
 })
 
-describe('who sees a contact (category and contact, the stricter wins)', () => {
-  it('gives the staff and the tablet „all“, other maintainers „managers“, the Träger „provider“', () => {
-    expect(contactViewLevel('observer', false)).toBe('all')
-    expect(contactViewLevel('terminal', false)).toBe('all')
-    expect(contactViewLevel('admin', true)).toBe('managers')
-    // A Mitarbeiter account with contacts.manage counts as a maintainer; a Träger without it as staff.
-    expect(contactViewLevel('observer', true)).toBe('managers')
-    expect(contactViewLevel('provider', true)).toBe('provider')
-    expect(contactViewLevel('provider', false)).toBe('all')
-    expect(contactLevels('managers')).toEqual(['all', 'managers'])
-    expect(contactLevels('provider')).toEqual(['all', 'managers', 'provider'])
+describe('who sees a contact (category and contact: only those ticked in both)', () => {
+  it('counts whoever maintains the address book as Leitung, a Leitung who does not as Mitarbeitende', () => {
+    expect(seesAudience(contactAudienceViewer('observer', false), ['staff'])).toBe(true)
+    expect(seesAudience(contactAudienceViewer('terminal', false), ['staff'])).toBe(false)
+    expect(seesAudience(contactAudienceViewer('terminal', false), ['tablet'])).toBe(true)
+    // A Mitarbeiter account with contacts.manage counts as a maintainer, i.e. as Leitung.
+    expect(seesAudience(contactAudienceViewer('observer', true), ['admin'])).toBe(true)
+    expect(seesAudience(contactAudienceViewer('admin', false), ['admin'])).toBe(false)
+    expect(seesAudience(contactAudienceViewer('provider', true), [])).toBe(true)
   })
 
   it('combines the category\'s „Wer sieht sie?“ with the contact\'s own setting', () => {
-    expect(contactVisibility(null, 'all')).toBe('all')
-    // Under „Vom Träger“ (no category) the contact's own setting alone counts, „Nur Träger“ included.
-    expect(contactVisibility(null, 'provider')).toBe('provider')
-    expect(contactVisibility('all', 'managers')).toBe('managers')
-    expect(contactVisibility('managers', 'all')).toBe('managers')
-    expect(contactVisibility('provider', 'all')).toBe('provider')
-    expect(contactVisibility('all', 'provider')).toBe('provider')
-    expect(seesAtLevel('all', contactVisibility('all', 'all'))).toBe(true)
-    expect(seesAtLevel('all', contactVisibility('managers', 'all'))).toBe(false)
-    expect(seesAtLevel('managers', contactVisibility('all', 'managers'))).toBe(true)
-    expect(seesAtLevel('managers', contactVisibility('provider', 'all'))).toBe(false)
-    expect(seesAtLevel('provider', 'provider')).toBe(true)
+    expect(contactAudience(null, ['admin', 'group_lead', 'staff', 'tablet'])).toEqual(['admin', 'group_lead', 'staff', 'tablet'])
+    // Under „Vom Träger“ (no category) the contact's own setting alone counts, none ticked included.
+    expect(contactAudience(null, [])).toEqual([])
+    expect(contactAudience(['admin', 'group_lead', 'staff', 'tablet'], ['admin', 'tablet'])).toEqual(['admin', 'tablet'])
+    expect(contactAudience(['admin', 'staff'], ['admin', 'tablet'])).toEqual(['admin'])
+    expect(contactAudience([], ['admin', 'group_lead', 'staff', 'tablet'])).toEqual([])
   })
 
-  it('offers the schools for the Träger alone only to the Träger who maintains the address book', () => {
-    expect(seesProviderContacts('provider', true)).toBe(true)
-    expect(seesProviderContacts('provider', false)).toBe(false)
-    expect(seesProviderContacts('admin', true)).toBe(false)
-    expect(seesProviderContacts('terminal', false)).toBe(false)
+  it('offers the schools without „Leitung“ only to the Träger', () => {
+    expect(hiddenFromLeitung([])).toBe(true)
+    expect(hiddenFromLeitung(['tablet'])).toBe(true)
+    expect(hiddenFromLeitung(['admin'])).toBe(false)
   })
 })
+

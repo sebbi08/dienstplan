@@ -82,7 +82,7 @@ describe('Pflichtdokumente „nur Einsicht vermerken“ (Führungszeugnis)', () 
     // The settings choose the mode; a type „nur Einsicht“ keeps no template.
     const sender = { id: traeger.id, role: traeger.role, permissions: traeger.permissions, facilityId: 1 }
     db.delete(templateCategories).run()
-    const template = uploadTemplate(db, sender, { title: 'Bogen', categoryId: createCategory(db, sender, { name: 'Personal', visibility: 'all' }), scope: 'facility' },
+    const template = uploadTemplate(db, sender, { title: 'Bogen', categoryId: createCategory(db, sender, { name: 'Personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), scope: 'facility' },
       { data: fillablePdf(), filename: 'b.pdf' }, NOW)
     const own = createRequiredType(db, actor(traeger), 1, input({ name: 'Eigene Einsicht', templateId: template }))
     expect(listRequiredTypes(db, actor(traeger), 1).find(type => type.id === own)).toMatchObject({ mode: 'inspection', templateId: null })
@@ -173,7 +173,7 @@ describe('Pflichtdokumente „nur Einsicht vermerken“ (Führungszeugnis)', () 
     expect(errorCode(() => linkRequiredDocument(db, actor(traeger), 1, scan, efz))).toBe('required_type_inspection_only')
     db.delete(templateCategories).run()
     const sender = { id: traeger.id, role: traeger.role, permissions: traeger.permissions, facilityId: 1 }
-    const template = uploadTemplate(db, sender, { title: 'Bogen', categoryId: createCategory(db, sender, { name: 'Personal', visibility: 'all' }), scope: 'facility' },
+    const template = uploadTemplate(db, sender, { title: 'Bogen', categoryId: createCategory(db, sender, { name: 'Personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), scope: 'facility' },
       { data: fillablePdf(), filename: 'b.pdf' }, NOW)
     expect(errorCode(() => createSignRequest(db, sender, {
       title: 'Führungszeugnis', sourceKind: 'template', sourceId: template, recipientIds: [anna], folder: 'required', dueDate: null, note: '', requiredTypeId: efz,
@@ -183,7 +183,7 @@ describe('Pflichtdokumente „nur Einsicht vermerken“ (Führungszeugnis)', () 
   it('files a copy signed after the switch unlinked and marked, and tells the sender', () => {
     db.delete(templateCategories).run()
     const sender = { id: traeger.id, role: traeger.role, permissions: traeger.permissions, facilityId: 1 }
-    const template = uploadTemplate(db, sender, { title: 'Bogen', categoryId: createCategory(db, sender, { name: 'Personal', visibility: 'all' }), scope: 'facility' },
+    const template = uploadTemplate(db, sender, { title: 'Bogen', categoryId: createCategory(db, sender, { name: 'Personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] }), scope: 'facility' },
       { data: fillablePdf(), filename: 'b.pdf' }, NOW)
     // Sent while the type still kept a file …
     updateRequiredType(db, actor(traeger), 1, efz, input({ mode: 'file' }))

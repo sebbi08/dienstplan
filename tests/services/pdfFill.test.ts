@@ -48,7 +48,7 @@ describe('PDF forms to fill in the app', () => {
     beforeEach(() => {
       db.delete(templateCategories).run()
       leitung = actor(addUser(db, 'leitung', 'admin'))
-      categoryId = createCategory(db, leitung, { name: 'Eltern', visibility: 'all' })
+      categoryId = createCategory(db, leitung, { name: 'Eltern', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     })
     const upload = (data: Buffer, title: string) =>
       uploadTemplate(db, leitung, { title, categoryId, scope: 'facility' }, { data, filename: `${title}.pdf` }, NOW)

@@ -1,4 +1,4 @@
-import { stricterVisibility, TEMPLATE_VISIBILITIES, type TemplateVisibility } from '#shared/domain/templateCategories'
+import { EVERYONE, intersectAudiences, losesAudience, type AudienceKey, type AudienceSet } from '#shared/domain/audience'
 import { entryKey, mergeEntries } from '#shared/domain/templateEntries'
 import type { FormTemplateDto, PrintTemplateDto, TemplateCategoryDto } from '#shared/types/api'
 import { subcategoriesOf, subcategoryChip, topCategories, GENERAL_CHIP, type ItemGroup } from './subcategories'
@@ -137,48 +137,42 @@ export function librarySearch(
 
 // ---- „Wer sieht sie?“ and the Bögen ---------------------------------------------------------------------------
 
-/** Who sees an entry filed in the category row `id` (null: none – everyone): the category's and its parent's setting. */
-export function filedVisibility(categories: readonly TemplateCategoryDto[], id: number | null): TemplateVisibility {
+/** Who sees an entry filed in the category row `id` (null: none – everyone): those ticked in the category and its parent. */
+export function filedAudience(categories: readonly TemplateCategoryDto[], id: number | null): AudienceSet {
   const row = id === null ? undefined : categories.find(category => category.id === id)
-  if (!row) return 'all'
+  if (!row) return EVERYONE
   const parent = row.parentId === null ? undefined : categories.find(category => category.id === row.parentId)
-  return stricterVisibility(row.visibility, parent?.visibility ?? 'all')
+  return parent ? intersectAudiences(row.audience, parent.audience) : row.audience
 }
 
-/** Whether `after` hides from some who saw `before`. */
-export const narrows = (after: TemplateVisibility, before: TemplateVisibility): boolean =>
-  TEMPLATE_VISIBILITIES.indexOf(after) > TEMPLATE_VISIBILITIES.indexOf(before)
-
-/** Who no longer sees an entry when `before` becomes `after` (the key of de.templateLibrary.losers); null: nobody. */
-export function losersOf(before: TemplateVisibility, after: TemplateVisibility): 'staff' | 'staffAndLeitung' | 'leitung' | null {
-  if (!narrows(after, before)) return null
-  if (after === 'managers') return 'staff'
-  return before === 'managers' ? 'leitung' : 'staffAndLeitung'
+/** Who no longer sees an entry when `before` becomes `after` (for de.templateLibrary.losers); null: nobody. */
+export function losersOf(before: AudienceSet, after: AudienceSet): AudienceKey[] | null {
+  const lost = losesAudience(before, after)
+  return lost.length > 0 ? lost : null
 }
 
 /**
- * The Bögen that some who saw them would no longer see when the category (with its subcategories) gets the visibility
- * `next` (the server asks for the same confirmation), and who loses them (the widest loss among them).
+ * The Bögen that some who saw them would no longer see when the category (with its subcategories) gets the audience
+ * `next` (the server asks for the same confirmation), and who loses them (all who lose any of them).
  */
 export function formsHiddenBy(
-  category: TemplateCategoryDto, next: TemplateVisibility, categories: readonly TemplateCategoryDto[], forms: readonly FormTemplateDto[],
-): { names: string[]; losers: ReturnType<typeof losersOf> } {
+  category: TemplateCategoryDto, next: AudienceSet, categories: readonly TemplateCategoryDto[], forms: readonly FormTemplateDto[],
+): { names: string[]; losers: AudienceKey[] | null } {
   const names: string[] = []
-  let losers: ReturnType<typeof losersOf> = null
-  const rank = { leitung: 0, staff: 1, staffAndLeitung: 2 } as const
+  const losers = new Set<AudienceKey>()
   for (const form of forms) {
     const filedIn = form.subcategoryId ?? form.categoryId
     if (filedIn === null) continue
     const row = categories.find(other => other.id === filedIn)
     if (!row || (row.id !== category.id && row.parentId !== category.id)) continue
-    const before = filedVisibility(categories, row.id)
-    const changed = categories.map(other => (other.id === category.id ? { ...other, visibility: next } : other))
-    const lost = losersOf(before, filedVisibility(changed, row.id))
+    const before = filedAudience(categories, row.id)
+    const changed = categories.map(other => (other.id === category.id ? { ...other, audience: [...next] } : other))
+    const lost = losersOf(before, filedAudience(changed, row.id))
     if (!lost) continue
     names.push(form.name)
-    if (losers === null || rank[lost] > rank[losers]) losers = lost
+    for (const key of lost) losers.add(key)
   }
-  return { names, losers }
+  return { names, losers: losers.size > 0 ? EVERYONE.filter(key => losers.has(key)) : null }
 }
 
 /**

@@ -10,6 +10,8 @@ export interface EventForm {
   groupIds: number[]; employeeIds: number[]
   /** „Für alle sichtbar“ (only with „Bestimmte Personen“). */
   visibleToAll: boolean
+  /** „Auch am Tablet“ (on by default; offered where the tablet sees the Termin: „Alle“ or „Für alle sichtbar“). */
+  onTablet: boolean
   requirement: boolean; requirementTypeId: number | null
   training: boolean; trainingFullCredit: boolean; breakStart: string; breakEnd: string
   /** Days removed by hand to give back: `employeeId|date`. */
@@ -24,7 +26,7 @@ export interface EventForm {
 export function newEventForm(date: string, employeeId: number | null): EventForm {
   return {
     date, endDate: '', start: '', end: '', title: '', visibility: employeeId === null ? null : 'employees', groupIds: [],
-    employeeIds: employeeId === null ? [] : [employeeId], visibleToAll: false, requirement: false, requirementTypeId: null,
+    employeeIds: employeeId === null ? [] : [employeeId], visibleToAll: false, onTablet: true, requirement: false, requirementTypeId: null,
     training: false, trainingFullCredit: false, breakStart: '', breakEnd: '', restore: [],
   }
 }

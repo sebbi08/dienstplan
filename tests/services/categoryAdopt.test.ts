@@ -43,7 +43,7 @@ describe('creating the category in the other facilities', () => {
     const upload = (title: string, extra: { scope?: DocumentScope; facilityIds?: number[]; subcategoryName?: string; categoryName?: string; createCategories?: boolean } = {}) =>
       uploadTemplate(db, provider(), {
         title, scope: extra.scope ?? 'all', categoryName: extra.categoryName ?? 'elternbriefe', subcategoryName: extra.subcategoryName ?? 'Herbst',
-        facilityIds: extra.facilityIds, visibility: 'all', createCategories: extra.createCategories,
+        facilityIds: extra.facilityIds, audience: ['admin', 'group_lead', 'staff', 'tablet'], createCategories: extra.createCategories,
       }, { data: PDF, filename: 'x.pdf' }, NOW)
     const placed = (facilityId: number, id: number) => listTemplates(db, provider(facilityId)).find(item => item.id === id)!
 
@@ -51,8 +51,8 @@ describe('creating the category in the other facilities', () => {
     beforeEach(() => {
       // Facility 1 has „Elternbriefe › Herbst“ (for Leitung and Träger / the Träger alone); the Krippe „ELTERNBRIEFE“ without
       // the subcategory; the Hort neither.
-      source = db.insert(templateCategories).values({ facilityId: 1, name: 'Elternbriefe', sortOrder: 50, visibility: 'managers' }).returning().get().id
-      db.insert(templateCategories).values({ facilityId: 1, parentId: source, name: 'Herbst', sortOrder: 0, visibility: 'provider' }).run()
+      source = db.insert(templateCategories).values({ facilityId: 1, name: 'Elternbriefe', sortOrder: 50, audience: ['admin'] }).returning().get().id
+      db.insert(templateCategories).values({ facilityId: 1, parentId: source, name: 'Herbst', sortOrder: 0, audience: [] }).run()
       db.insert(templateCategories).values({ facilityId: krippe, name: 'ELTERNBRIEFE', sortOrder: 50 }).run()
     })
 
@@ -81,10 +81,10 @@ describe('creating the category in the other facilities', () => {
       // The Krippe keeps its „ELTERNBRIEFE“ and gets „Herbst“ under it; the Hort gets both at the end.
       expect(categories(krippe).filter(row => row.name.toLowerCase() === 'elternbriefe')).toHaveLength(1)
       const krippeTop = named(krippe, 'Elternbriefe')!
-      expect(named(krippe, 'Herbst', krippeTop.id)).toMatchObject({ visibility: 'provider', sortOrder: 0 })
+      expect(named(krippe, 'Herbst', krippeTop.id)).toMatchObject({ audience: [], sortOrder: 0 })
       const hortTop = named(hort, 'Elternbriefe')!
-      expect(hortTop).toMatchObject({ name: 'elternbriefe', visibility: 'managers', sortOrder: lastTop + 1 })
-      expect(named(hort, 'Herbst', hortTop.id)).toMatchObject({ visibility: 'provider', sortOrder: 0 })
+      expect(hortTop).toMatchObject({ name: 'elternbriefe', audience: ['admin'], sortOrder: lastTop + 1 })
+      expect(named(hort, 'Herbst', hortTop.id)).toMatchObject({ audience: [], sortOrder: 0 })
       expect(placed(hort, id)).toMatchObject({ categoryId: hortTop.id, subcategory: 'Herbst' })
       expect(placed(krippe, id)).toMatchObject({ categoryId: krippeTop.id, subcategory: 'Herbst' })
       // The one of before moved from „Vom Träger“ into the new category of the Hort.
@@ -103,7 +103,7 @@ describe('creating the category in the other facilities', () => {
       const id = upload('Brief')
       expect(db.select().from(templateCategories).all()).toHaveLength(count)
       expect(placed(hort, id)).toMatchObject({ categoryId: null, category: 'elternbriefe', subcategory: 'Herbst' })
-      updateTemplate(db, provider(), id, { title: 'Brief', categoryName: 'elternbriefe', subcategoryName: 'Herbst', visibility: 'all', createCategories: true }, NOW)
+      updateTemplate(db, provider(), id, { title: 'Brief', categoryName: 'elternbriefe', subcategoryName: 'Herbst', audience: ['admin', 'group_lead', 'staff', 'tablet'], createCategories: true }, NOW)
       expect(placed(hort, id)).toMatchObject({ categoryId: named(hort, 'Elternbriefe')!.id, subcategory: 'Herbst' })
       // Only in the facilities of its „Gilt für“: a template for the Hort alone adds nothing to the Krippe.
       const single = upload('Nur Hort', { scope: 'selected', facilityIds: [hort], categoryName: 'Hortbriefe', subcategoryName: '', createCategories: true })
@@ -138,7 +138,7 @@ describe('creating the category in the other facilities', () => {
     const placed = (facilityId: number, id: number) => listKnowledge(db, provider(facilityId)).entries.find(entry => entry.id === id)!
 
     it('lists, creates (with the source\'s visibility, at the end, no duplicates) and leaves „Nein“ as before', () => {
-      const source = db.insert(knowledgeCategories).values({ facilityId: 1, name: 'Hygiene', sortOrder: 90, visibility: 'managers' }).returning().get().id
+      const source = db.insert(knowledgeCategories).values({ facilityId: 1, name: 'Hygiene', sortOrder: 90, audience: ['admin'] }).returning().get().id
       db.insert(knowledgeCategories).values({ facilityId: krippe, name: 'hygiene', sortOrder: 90 }).run()
       db.insert(knowledgeCategories).values({ facilityId: krippe, parentId: db.select().from(knowledgeCategories)
         .where(and(eq(knowledgeCategories.facilityId, krippe), eq(knowledgeCategories.name, 'hygiene'))).get()!.id, name: 'KÜCHE', sortOrder: 0 }).run()
@@ -153,9 +153,9 @@ describe('creating the category in the other facilities', () => {
       // „Ja“: the subcategory in facility 1, both in the Hort (visibility of facility 1's „Hygiene“), nothing new in the Krippe.
       const lastTop = Math.max(...categories(hort).filter(row => row.parentId === null).map(row => row.sortOrder))
       const id = createKnowledgeEntry(db, provider(), input({ createCategories: true }), null, NOW)
-      expect(named(1, 'Küche', source)).toMatchObject({ visibility: 'all' })
+      expect(named(1, 'Küche', source)).toMatchObject({ audience: ['admin', 'group_lead', 'staff', 'tablet'] })
       const hortTop = named(hort, 'Hygiene')!
-      expect(hortTop).toMatchObject({ visibility: 'managers', sortOrder: lastTop + 1 })
+      expect(hortTop).toMatchObject({ audience: ['admin'], sortOrder: lastTop + 1 })
       expect(placed(hort, id)).toMatchObject({ categoryId: hortTop.id, subcategoryId: named(hort, 'Küche', hortTop.id)!.id })
       expect(categories(krippe).filter(row => row.name.toLowerCase() === 'küche')).toHaveLength(1)
       // A change asks for them too; the entry of before now shows there.
@@ -183,7 +183,7 @@ describe('creating the category in the other facilities', () => {
       .orderBy(asc(contactCategories.sortOrder), asc(contactCategories.id)).all()
     const contact = (extra: Partial<ContactInput> = {}): ContactInput => ({
       organisation: 'Kreisjugendamt', person: '', role: '', phone: '', mobile: '', email: '', street: '', postalCode: '', city: '',
-      website: '', note: '', visibility: 'managers', scope: 'all', categoryName: 'Ämter', ...extra,
+      website: '', note: '', audience: ['admin'], scope: 'all', categoryName: 'Ämter', ...extra,
     })
     const placed = (facilityId: number, id: number) => listContacts(db, provider(facilityId)).contacts.find(entry => entry.id === id)!
 

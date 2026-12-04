@@ -23,7 +23,7 @@ const person = (overrides: Partial<ChildContactInput> = {}): ChildContactInput =
 })
 const school = (overrides: Partial<ContactInput> = {}): ContactInput => ({
   organisation: 'Grundschule Süd', person: '', role: '', phone: '07141 1', mobile: '', email: 'gs@example.org', street: 'Schulweg 1',
-  postalCode: '71634', city: 'Ludwigsburg', website: '', note: '', visibility: 'all', ...overrides,
+  postalCode: '71634', city: 'Ludwigsburg', website: '', note: '', audience: ['admin', 'group_lead', 'staff', 'tablet'], ...overrides,
 })
 
 describe('parseChildPrintSections / childPrintSearch', () => {
@@ -140,7 +140,7 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
   it('prints the future school\'s address and numbers only to whoever sees that contact under „Kontakte“', () => {
     const schools = listContacts(db, leitung).categories.find(category => category.name === 'Schulen')!.id
     const open = createContact(db, leitung, school({ categoryId: schools }), NOW)
-    const forProvider = createContact(db, traeger, school({ organisation: 'Privatschule', scope: 'all', categoryName: 'Schulen', visibility: 'provider' }), NOW)
+    const forProvider = createContact(db, traeger, school({ organisation: 'Privatschule', scope: 'all', categoryName: 'Schulen', audience: [] }), NOW)
 
     db.update(children).set({ futureSchoolContactId: open }).where(eq(children.id, childId)).run()
     expect(childPrintSheet(db, leitung, childId, ['school'], TODAY, NOW).school!.futureSchool).toEqual({

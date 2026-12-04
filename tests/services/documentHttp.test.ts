@@ -225,11 +225,11 @@ describe('parseUploadParts for print templates', () => {
     expect(errorCode(() => parse([file, text('title', 'Brief'), text('createCategories', 'ja')]))).toBe('invalid_input')
   })
 
-  it('reads the category name and visibility of a template for all facilities', () => {
-    expect(parse([file, text('title', 'Brief'), text('categoryName', 'Personal'), text('visibility', 'managers'), text('scope', 'all')]).fields)
-      .toEqual({ title: 'Brief', categoryName: 'Personal', visibility: 'managers', scope: 'all', createCategories: false })
+  it('reads the category name and „Wer sieht ihn?“ of a template for all facilities', () => {
+    expect(parse([file, text('title', 'Brief'), text('categoryName', 'Personal'), text('audience', '["admin","tablet"]'), text('scope', 'all')]).fields)
+      .toEqual({ title: 'Brief', categoryName: 'Personal', audience: ['admin', 'tablet'], scope: 'all', createCategories: false })
     expect(errorCode(() => parse([file, text('title', 'Brief'), text('categoryName', 'x'.repeat(61))]))).toBe('invalid_input')
-    expect(errorCode(() => parse([file, text('title', 'Brief'), text('visibility', 'everyone')]))).toBe('invalid_input')
+    expect(errorCode(() => parse([file, text('title', 'Brief'), text('audience', '["everyone"]')]))).toBe('invalid_input')
   })
 
   it('needs the file and well-formed fields (which category is missing, the service says)', () => {

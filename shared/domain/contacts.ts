@@ -1,14 +1,13 @@
-import type { Role } from '../types/api'
-import { TEMPLATE_VISIBILITIES, stricterVisibility, type TemplateVisibility } from './templateCategories'
+import { intersectAudiences, type AudienceKey, type AudienceSet } from './audience'
 
 /**
  * The facility's address book („Kontakte“): external business contacts such as schools, the Jugendamt or the
  * Fachberatung, filed in categories of the facility's own (like the print template categories).
  *
- * Who sees a contact follows the same model as „Vorlagen“ and „Wissen“: each category says „Wer sieht sie?“ (all /
- * Leitung and Träger / Träger only), and each contact has the same three levels on top („Wer sieht ihn?“); the stricter
- * of both counts, and under „Vom Träger“ (no category of that name) the contact's own alone. „Leitung und Träger“ means
- * whoever maintains the address book (contacts.manage); „nur Träger“ only such a person with the role Träger.
+ * Who sees a contact follows the same model as „Vorlagen“ and „Wissen“: each category says „Wer sieht sie?“ (the
+ * checkboxes of shared/domain/audience.ts), and each contact has the same checkboxes on top („Wer sieht ihn?“); only
+ * those ticked in both see it, and under „Vom Träger“ (no category of that name) the contact's own alone. „Leitung“
+ * means whoever maintains the address book (contacts.manage, see `contactAudienceViewer`); none ticked: only the Träger.
  */
 
 /**
@@ -93,29 +92,15 @@ export function telHref(phone: string): string {
 
 // ---- who sees a contact ------------------------------------------------------
 
-/** The widest visibility a viewer of the address book sees: the Träger everything, other maintainers all but the Träger's. */
-export function contactViewLevel(role: Role, manages: boolean): TemplateVisibility {
-  if (!manages) return 'all'
-  return role === 'provider' ? 'provider' : 'managers'
-}
-
-/** The visibilities a viewer at that level sees (and may give a category), in catalog order. */
-export const contactLevels = (level: TemplateVisibility): TemplateVisibility[] =>
-  TEMPLATE_VISIBILITIES.slice(0, TEMPLATE_VISIBILITIES.indexOf(level) + 1)
-
-/** Whether a viewer at that level sees something of that visibility. */
-export const seesAtLevel = (level: TemplateVisibility, visibility: TemplateVisibility): boolean =>
-  TEMPLATE_VISIBILITIES.indexOf(visibility) <= TEMPLATE_VISIBILITIES.indexOf(level)
+/**
+ * Who sees a contact where it shows: those ticked both in its category's „Wer sieht sie?“ (none under „Vom Träger“: no
+ * limit) and in its own „Wer sieht ihn?“.
+ */
+export const contactAudience = (category: AudienceSet | null, own: AudienceSet): AudienceKey[] =>
+  (category ? intersectAudiences(category, own) : intersectAudiences(own))
 
 /**
- * Who sees a contact where it shows: its category's visibility (none under „Vom Träger“) and its own „Wer sieht ihn?“,
- * the stricter one wins.
+ * Whether the contact is hidden from the Leitung (where it shows, „Leitung“ is not ticked): only the Träger then gets
+ * it, also as a name among the „künftige Schule“ choices (until 0158_audience: „nur Träger“).
  */
-export const contactVisibility = (category: TemplateVisibility | null, own: TemplateVisibility): TemplateVisibility =>
-  stricterVisibility(category ?? 'all', own)
-
-/**
- * Whether the Träger-only contacts count for the viewer (also as names among the „künftige Schule“ choices): only for
- * the Träger who maintains the address book.
- */
-export const seesProviderContacts = (role: Role, manages: boolean): boolean => contactViewLevel(role, manages) === 'provider'
+export const hiddenFromLeitung = (audience: AudienceSet): boolean => !audience.includes('admin')

@@ -1,36 +1,11 @@
-import type { Role } from '../types/api'
+import { intersectAudiences, seesAudience, type AudienceSet, type AudienceViewer } from './audience'
 
 /**
- * Who sees a category of print templates and the templates in it: everyone who opens the templates (Leitung, Träger,
- * the tablet and Mitarbeiter accounts), only Leitung and Träger, or only the Träger.
+ * The three levels of „Wer sieht sie?“ until 0158_audience (everyone / Leitung und Träger / nur Träger). Only the old
+ * columns kept for a rollback still name them; who sees what is the audience of shared/domain/audience.ts now.
  */
 export const TEMPLATE_VISIBILITIES = ['all', 'managers', 'provider'] as const
 export type TemplateVisibility = typeof TEMPLATE_VISIBILITIES[number]
-
-/** The widest visibility a role sees: the Träger everything, the Leitung all but the Träger's, everyone else 'all'. */
-export function templateViewLevel(role: Role): TemplateVisibility {
-  if (role === 'provider') return 'provider'
-  if (role === 'admin') return 'managers'
-  return 'all'
-}
-
-/** The visibilities a viewer of the role sees, in catalog order. */
-export function visibleTemplateLevels(role: Role): TemplateVisibility[] {
-  return TEMPLATE_VISIBILITIES.slice(0, TEMPLATE_VISIBILITIES.indexOf(templateViewLevel(role)) + 1)
-}
-
-/** Whether a viewer of the role sees a category of that visibility. */
-export function seesTemplateCategory(role: Role, visibility: TemplateVisibility): boolean {
-  return visibleTemplateLevels(role).includes(visibility)
-}
-
-/** The stricter of the visibilities (the fewest people see it): what applies where several settings meet. */
-export function stricterVisibility(...visibilities: TemplateVisibility[]): TemplateVisibility {
-  return visibilities.reduce<TemplateVisibility>(
-    (strictest, visibility) => (TEMPLATE_VISIBILITIES.indexOf(visibility) > TEMPLATE_VISIBILITIES.indexOf(strictest) ? visibility : strictest),
-    'all',
-  )
-}
 
 // ---- one level of subcategories (print templates and „Wissen“) ---------------
 
@@ -43,7 +18,8 @@ export interface CategoryNode {
   parentId: number | null
   name: string
   sortOrder: number
-  visibility: TemplateVisibility
+  /** „Wer sieht sie?“ (shared/domain/audience.ts). */
+  audience: AudienceSet
 }
 
 /** Names that differ only in case (umlauts included), surrounding spaces or ß/ss count as the same. */
@@ -66,18 +42,23 @@ export interface CategorySpot<C extends CategoryNode> {
   subcategory: C | null
 }
 
-/** The visibilities that apply at the spot: the category's and the subcategory's (the stricter wins). */
-export const spotVisibilities = <C extends CategoryNode>(spot: CategorySpot<C>): TemplateVisibility[] =>
-  [spot.category?.visibility, spot.subcategory?.visibility].filter((value): value is TemplateVisibility => value !== undefined)
+/** The audiences that apply at the spot: the category's and the subcategory's (only those in both see it). */
+export const spotAudiences = <C extends CategoryNode>(spot: CategorySpot<C>): AudienceSet[] =>
+  [spot.category?.audience, spot.subcategory?.audience].filter((value): value is AudienceSet => value !== undefined)
 
-/** Whether someone of the role sees all of the visibilities. */
-export const seesAll = (role: Role, visibilities: readonly TemplateVisibility[]): boolean =>
-  visibilities.every(visibility => seesTemplateCategory(role, visibility))
+/** Whether the viewer is among those every one of the audiences names (their intersection). */
+export const seesAll = (viewer: AudienceViewer, audiences: readonly AudienceSet[]): boolean =>
+  seesAudience(viewer, intersectAudiences(...audiences))
 
-/** Whether someone of the role sees the category: for a subcategory also its category (the stricter wins). */
-export function seesCategoryNode<C extends CategoryNode>(role: Role, row: C, rows: readonly C[]): boolean {
+/** The audience of a category row: its own, for a subcategory together with its category's (the intersection). */
+export function nodeAudience<C extends CategoryNode>(row: C, rows: readonly C[]): AudienceSet {
   const parent = row.parentId === null ? undefined : rows.find(other => other.id === row.parentId)
-  return seesTemplateCategory(role, row.visibility) && (!parent || seesTemplateCategory(role, parent.visibility))
+  return parent ? intersectAudiences(row.audience, parent.audience) : row.audience
+}
+
+/** Whether the viewer sees the category: for a subcategory also its category (the intersection of both). */
+export function seesCategoryNode<C extends CategoryNode>(viewer: AudienceViewer, row: C, rows: readonly C[]): boolean {
+  return seesAudience(viewer, nodeAudience(row, rows))
 }
 
 /**

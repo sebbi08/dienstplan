@@ -142,7 +142,7 @@ export function createFacility(db: Db, name: string, state: GermanState = 'BW', 
     tx.insert(documentTypes).values(DEFAULT_DOCUMENT_TYPES.map(type => ({ ...type, facilityId: facility.id }))).run()
     // The print template categories as the facility's own copies (to rename, reorder or delete).
     tx.insert(templateCategories).values(DEFAULT_TEMPLATE_CATEGORIES.map((name, sortOrder) => ({
-      facilityId: facility.id, name, sortOrder, visibility: 'all' as const,
+      facilityId: facility.id, name, sortOrder,
     }))).run()
     // The address book's example categories as the facility's own copies.
     seedContactCategories(tx, facility.id)

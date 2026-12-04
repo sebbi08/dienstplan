@@ -45,7 +45,7 @@ describe('the tablet unlocked for signing', () => {
     const sender: SignSender = { id: admin.id, role: admin.role, permissions: admin.permissions, facilityId: 1 }
     db.delete(templateCategories).run()
     const actor: TemplateActor = { ...sender }
-    const categoryId = createCategory(db, actor, { name: 'Personal', visibility: 'all' })
+    const categoryId = createCategory(db, actor, { name: 'Personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     const templateId = uploadTemplate(db, actor, { title: 'Belehrung', categoryId, scope: 'facility' }, { data: fillablePdf(), filename: 'b.pdf' }, NOW)
     createSignRequest(db, sender, {
       title: 'Belehrung', sourceKind: 'template', sourceId: templateId, recipientIds: [anna, ben], folder: 'qualifications', dueDate: null, note: '',

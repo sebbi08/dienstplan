@@ -224,7 +224,7 @@ describe('Pflichtdokumente', () => {
     // A template the viewer does not see: no „Ausfüllen“ for them.
     db.delete(templateCategories).run()
     const sender = { id: traeger.id, role: traeger.role, permissions: traeger.permissions, facilityId: 1 }
-    const managers = createCategory(db, sender, { name: 'Leitung', visibility: 'managers' })
+    const managers = createCategory(db, sender, { name: 'Leitung', audience: ['admin'] })
     const template = uploadTemplate(db, sender, { title: 'Belehrung', categoryId: managers, scope: 'facility' }, { data: fillablePdf(), filename: 'b.pdf' }, NOW)
     const belehrung = typeId('Belehrung Infektionsschutz')
     updateRequiredType(db, actor(traeger), 1, belehrung, input({ name: 'Belehrung Infektionsschutz', templateId: template }))
@@ -256,7 +256,7 @@ describe('Pflichtdokumente', () => {
   it('files the signed copy of a request sent „als Pflichtdokument“ as that type', () => {
     db.delete(templateCategories).run()
     const sender = { id: traeger.id, role: traeger.role, permissions: traeger.permissions, facilityId: 1 }
-    const categoryId = createCategory(db, sender, { name: 'Personal', visibility: 'all' })
+    const categoryId = createCategory(db, sender, { name: 'Personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     const template = uploadTemplate(db, sender, { title: 'Datenschutz', categoryId, scope: 'facility' }, { data: fillablePdf(), filename: 'd.pdf' }, NOW)
     const privacy = typeId('Verpflichtung auf den Datenschutz')
     const request = (folder: 'required' | 'salary', requiredTypeId: number | null) => createSignRequest(db, sender, {
@@ -276,7 +276,7 @@ describe('Pflichtdokumente', () => {
   it('files the signed copy without the link when the type moved to another folder or was deleted before signing', () => {
     db.delete(templateCategories).run()
     const sender = { id: traeger.id, role: traeger.role, permissions: traeger.permissions, facilityId: 1 }
-    const categoryId = createCategory(db, sender, { name: 'Personal', visibility: 'all' })
+    const categoryId = createCategory(db, sender, { name: 'Personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
     const template = uploadTemplate(db, sender, { title: 'Datenschutz', categoryId, scope: 'facility' }, { data: fillablePdf(), filename: 'd.pdf' }, NOW)
     const privacy = typeId('Verpflichtung auf den Datenschutz')
     const silence = typeId('Schweigepflichterklärung')

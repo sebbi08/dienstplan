@@ -72,7 +72,7 @@ async function refusal(run: () => Promise<unknown>): Promise<[number, string] | 
 const NOW = new Date('2026-12-04T09:00:00.000Z')
 const contact = (overrides: Partial<ContactInput>): ContactInput => ({
   organisation: '', person: '', role: '', phone: '', mobile: '', email: '', street: '', postalCode: '', city: '',
-  website: '', note: '', visibility: 'all', ...overrides,
+  website: '', note: '', audience: ['admin', 'group_lead', 'staff', 'tablet'], ...overrides,
 })
 const organisations = async (user: SessionUser, token?: string) =>
   ((await call(list, user, token)) as ContactsDto).contacts.map(entry => entry.organisation).sort()
@@ -95,7 +95,7 @@ describe('the contacts routes with „Kontakte: ansehen“ as a switch', () => {
     const actor = { ...leitung, facilityId: 1 }
     const schools = listContacts(db, actor).categories.find(category => category.name === 'Schulen')!.id
     createContact(db, actor, contact({ categoryId: schools, organisation: 'Grundschule Süd' }), NOW)
-    createContact(db, actor, contact({ categoryId: schools, organisation: 'Steuerbüro', visibility: 'managers' }), NOW)
+    createContact(db, actor, contact({ categoryId: schools, organisation: 'Steuerbüro', audience: ['admin'] }), NOW)
     createContact(db, actor, contact({ categoryId: schools, organisation: 'Kita Bären', groupTargets: [{ facilityId: 1, groupIds: [baeren] }] }), NOW)
   })
 

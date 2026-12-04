@@ -16,7 +16,7 @@ const t = de.notes
 // A group without a colour (or deleted meanwhile, then the note is the facility's) gets a neutral badge.
 const badgeClass = computed(() => (props.groupColor ? groupColorClasses[props.groupColor] : 'bg-gray-100 text-gray-700'))
 // „Leitung und Träger“ / „Nur Träger“ for a restricted note; nothing for one visible to all.
-const visibilityLabel = computed(() => noteVisibilityBadge(props.note.visibility))
+const visibilityLabel = computed(() => noteVisibilityBadge(props.note.audience))
 </script>
 
 <template>

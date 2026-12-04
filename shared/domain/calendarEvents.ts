@@ -23,10 +23,15 @@ export interface EventAudience {
   seesAll: boolean
   employeeId: number | null
   groupId: number | null
+  /** The facility's tablet: an appointment with „Auch am Tablet“ off is not for it. */
+  tablet?: boolean
 }
 
-/** The tablet without an unlock, or an account without an employee: only „Alle“ and „Für alle sichtbar“. */
+/** An account without an employee, and the printouts: only „Alle“ and „Für alle sichtbar“. */
 export const PUBLIC_AUDIENCE: EventAudience = { seesAll: false, employeeId: null, groupId: null }
+
+/** The facility's tablet (also unlocked: it reads the plan as the tablet): like PUBLIC_AUDIENCE, without „Auch am Tablet“ off. */
+export const TABLET_AUDIENCE: EventAudience = { ...PUBLIC_AUDIENCE, tablet: true }
 
 /** Whether the viewer sees every appointment of the facility: Träger, Leitung and whoever manages the calendar. */
 export const seesAllEvents = (role: string, canEditCalendar: boolean): boolean =>
@@ -78,6 +83,11 @@ export interface EventAudienceFields {
   employeeIds: readonly number[]
   /** „Für alle sichtbar“: counts only with 'employees' (see shownToAll). */
   visibleToAll: boolean
+  /**
+   * „Auch am Tablet“ (default on; a row without it counts as on): off hides an appointment the tablet would see (shownToAll)
+   * from the tablet alone – everyone else, the printouts included, still sees it.
+   */
+  onTablet?: boolean
 }
 
 /**
@@ -95,7 +105,8 @@ export const shownToAll = (event: Pick<EventAudienceFields, 'visibility' | 'visi
  * tablet and the printouts (server/services/calendar.ts loadCalendarEvents).
  */
 export function eventVisibleTo(event: EventAudienceFields, audience: EventAudience): boolean {
-  if (audience.seesAll || shownToAll(event)) return true
+  if (audience.seesAll) return true
+  if (shownToAll(event)) return !audience.tablet || event.onTablet !== false
   switch (event.visibility) {
     case 'groups': return audience.groupId !== null && event.groupIds.includes(audience.groupId)
     case 'employees': return audience.employeeId !== null && event.employeeIds.includes(audience.employeeId)

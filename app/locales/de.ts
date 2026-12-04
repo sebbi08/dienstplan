@@ -1,3 +1,4 @@
+import type { AudienceKey } from '#shared/domain/audience'
 import type { SlotState } from '#shared/domain/dayOverview'
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '#shared/domain/longAbsence'
 import type { Qualification, StaffingMethod } from '#shared/domain/staffing/types'
@@ -33,12 +34,18 @@ const generalMoves = (count: number) => (count === 1
 const providerContactMoves = (count: number) => (count === 1
   ? 'Der 1 Kontakt des Trägers darin steht danach unter „Vom Träger“ – sichtbar für alle, für die der Träger ihn freigegeben hat.'
   : `Die ${count} Kontakte des Trägers darin stehen danach unter „Vom Träger“ – sichtbar für alle, für die der Träger sie freigegeben hat.`)
-/** „Wer sieht sie?“ of a category, the same words for „Vorlagen“, „Wissen“ and „Kontakte“. */
-const CATEGORY_VISIBILITIES = { all: 'Alle (auch Mitarbeitende und Tablet)', managers: 'Nur Leitung und Träger', provider: 'Nur Träger' } as const
-/** The note at a category (or an item) not everyone sees, in all three places. */
-const VISIBILITY_BADGES = { all: '', managers: 'nur Leitung und Träger', provider: 'nur Träger' } as const
-/** The hint at an item's own „Wer sieht …?“ in all three places. */
-const ITEM_VISIBILITY_HINT = 'Gilt zusätzlich zur Kategorie: Es zählt die engere Einstellung.'
+/** The hint at an item's own „Wer sieht …?“ in all three places (the checkboxes, AudiencePicker). */
+const ITEM_VISIBILITY_HINT = 'Gilt zusätzlich zur Kategorie: Sehen kann es nur, wer in beiden angehakt ist.'
+/** The hint at a subcategory's „Wer sieht sie?“ („Vorlagen“ and „Wissen“). */
+const SUB_VISIBILITY_HINT = 'Es gilt zusätzlich „Wer sieht sie?“ der Kategorie – sehen kann sie nur, wer in beiden angehakt ist.'
+/** Who no longer sees something, by checkbox (in sentences: „… sehen den Bogen dann nicht mehr“). */
+const AUDIENCE_WHO: Record<AudienceKey, string> = { admin: 'die Leitung', group_lead: 'Gruppenleitungen', staff: 'Mitarbeitende', tablet: 'das Tablet' }
+/** „die Leitung und das Tablet sehen“ / „das Tablet sieht“, capitalised for the start of a sentence. */
+const audienceLosers = (keys: readonly AudienceKey[]) => {
+  const names = keys.map(key => AUDIENCE_WHO[key])
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : names[0] ?? ''
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${names.length > 1 || keys[0] === 'group_lead' || keys[0] === 'staff' ? 'sehen' : 'sieht'}`
+}
 /** Jugendarbeitsschutz without a birth year: in the plan's hints (with the name) and on the employee page. */
 const YOUTH_BIRTH_YEAR_MISSING = 'Geburtsjahr fehlt – Jugendarbeitsschutz kann nicht geprüft werden'
 /** A birth year without a birthday in the year of the 18th birthday (the same places). */
@@ -379,6 +386,9 @@ export const de = {
     visibleToAll: 'Für alle sichtbar',
     visibleToAllHint: 'Alle Mitarbeitenden der Einrichtung sehen den Termin – im Kalender, im Dienstplan, am Tablet und im Ausdruck. Er gehört weiter nur zu den gewählten Personen.',
     visibleToAllSuffix: 'für alle sichtbar',
+    // „Auch am Tablet“ (only for Termine the tablet sees: „Alle“ or „Für alle sichtbar“).
+    onTablet: 'Auch am Tablet',
+    onTabletHint: 'Aus: Das Kita-Tablet zeigt den Termin nicht (Dienstplan und Kalender dort). Alle anderen sehen ihn wie gewählt; Ausdrucke bleiben unverändert.',
     personEvent: (text: string) => `Termin: ${text}`,
     personEventLegend: 'Termin einer Person',
     personEventsOfDay: 'Termine an diesem Tag',
@@ -2307,11 +2317,8 @@ export const de = {
   templateLibrary: {
     intro: 'Bögen füllst du im Programm aus (Änderungen gelten nur für neue Bögen). PDF-Formulare öffnest du zum Drucken '
       + 'oder füllst sie mit „Ausfüllen“ aus.',
-    // Who no longer sees a Bogen when its category gets a stricter „Wer sieht sie?“ (app/utils/templateEntries.ts losersOf).
-    losers: {
-      staff: 'Mitarbeitende, Gruppenleitungen und das Tablet sehen', staffAndLeitung: 'Leitung, Mitarbeitende, Gruppenleitungen und das Tablet sehen',
-      leitung: 'Die Leitung sieht',
-    },
+    // Who no longer sees a Bogen when its category gets fewer boxes in „Wer sieht sie?“ (app/utils/templateEntries.ts losersOf).
+    losers: audienceLosers,
     confirmHideForms: (category: string, names: string[], losers: string) => `„${category}“: ${losers} `
       + `${names.length === 1 ? `den Bogen „${names[0]}“` : `die Bögen ${names.map(name => `„${name}“`).join(', ')}`} dann nicht mehr – `
       + 'auch nicht beim Anlegen (Kinderakte, Unfälle, Teamsitzungen …). Trotzdem speichern?',
@@ -2344,8 +2351,6 @@ export const de = {
     manageCategories: 'Kategorien verwalten',
     // ▲/▼ at each template (whoever may edit templates): the order of this facility, also for the Träger's templates.
     order: 'Reihenfolge', moveUp: 'Nach oben', moveDown: 'Nach unten',
-    // Shown at a category that not everyone sees.
-    visibilityBadge: VISIBILITY_BADGES,
     // The sub-tabs: one per category, „Vom Träger“ for templates for all facilities without a category of their name here.
     tabsLabel: 'Kategorien', emptyCategory: 'In dieser Kategorie gibt es noch keine Vorlagen.',
     fromProvider: 'Vom Träger',
@@ -2355,7 +2360,7 @@ export const de = {
     categoryNameHint: 'Jede Einrichtung zeigt die Vorlage in ihrer Kategorie mit diesem Namen. Hat sie keine, steht die Vorlage dort unter „Vom Träger“.',
     globalVisibility: 'Wer sieht sie?',
     globalVisibilityHint: 'Gilt überall, wo eine Einrichtung keine Kategorie mit diesem Namen hat (dort unter „Vom Träger“). '
-      + 'Ist die Kategorie oder Unterkategorie einer Einrichtung enger eingestellt, gilt dort die engere Einstellung.',
+      + 'Hat die Kategorie oder Unterkategorie einer Einrichtung weniger angehakt, sehen sie dort nur die in beiden Angehakten.',
     // Subcategories (one level): the second row of small tabs on a category, and the choice in the upload form.
     subTabsLabel: (category: string) => `Unterkategorien von ${category}:`,
     allChip: 'Alle', generalChip: 'Allgemein',
@@ -2370,24 +2375,23 @@ export const de = {
       add: 'Kategorie anlegen', edit: 'Kategorie ändern', name: 'Name', visibility: 'Wer sieht sie?',
       addSub: 'Unterkategorie anlegen', addSubIn: (name: string) => `Unterkategorie in „${name}“ anlegen`,
       editSub: 'Unterkategorie ändern',
-      subVisibilityHint: 'Es gilt zusätzlich „Wer sieht sie?“ der Kategorie – die engere Einstellung zählt.',
+      subVisibilityHint: SUB_VISIBILITY_HINT,
       subcategoryCount: (n: number) => (n === 1 ? '1 Unterkategorie' : `${n} Unterkategorien`),
       // A category with subcategories the editor does not see (e.g. the Träger's alone): said without naming them.
       hiddenSubcategoryNote: 'weitere Unterkategorien, die du nicht siehst',
       hiddenSubcategories: 'Diese Kategorie hat Unterkategorien, die du nicht siehst. Löschen kann sie nur, wer alle Unterkategorien sieht.',
       confirmDeleteSub: (name: string, moved = 0) => `Die Unterkategorie „${name}“ löschen?${moved > 0 ? ` ${generalMoves(moved)}` : ''}`,
       confirmRenameSub: (name: string, moved: number) => `Die Unterkategorie „${name}“ umbenennen? ${generalMoves(moved)}`,
-      visibilities: CATEGORY_VISIBILITIES,
       moveUp: 'Nach oben', moveDown: 'Nach unten',
       templateCount: (n: number) => (n === 1 ? '1 PDF-Vorlage' : `${n} PDF-Vorlagen`),
       // The Bögen filed in it (for whoever manages them), also stopped ones.
       formCount: (n: number) => (n === 1 ? '1 Bogen' : `${n} Bögen`),
       // The Träger's templates for all facilities shown in the category by its name.
       globalCount: (n: number) => (n === 1 ? '1 Vorlage vom Träger' : `${n} Vorlagen vom Träger`),
-      /** `global`: how many of the `n` are the Träger's templates for all facilities. */
+      /** Unticking „Leitung“ (the Träger's); `global`: how many of the `n` are the Träger's templates for all facilities. */
       confirmProviderOnly: (name: string, n: number, global = 0) => `${n === 1 ? 'Die 1 Vorlage' : `Die ${n} Vorlagen`} (Bögen und PDFs) in „${name}“ `
         + `${global > 0 ? `(davon ${global} vom Träger für alle Einrichtungen) ` : ''}`
-        + 'sehen Leitung, Mitarbeitende und Tablet dann nicht mehr. Trotzdem auf „Nur Träger“ stellen?',
+        + 'sieht die Leitung dann nicht mehr. Trotzdem „Leitung“ abwählen?',
       /** `moved`: the Träger's templates for all facilities that then show under „Vom Träger“. */
       confirmDelete: (name: string, moved = 0) => `Die Kategorie „${name}“ löschen?${moved > 0 ? ` ${providerMoves(moved)}` : ''}`,
       confirmRename: (name: string, moved: number) => `Die Kategorie „${name}“ umbenennen? ${providerMoves(moved)}`,
@@ -2403,6 +2407,12 @@ export const de = {
     noMatch: 'Keine Vorlage passt zur Suche.',
     visibility: 'Wer sieht sie?',
     visibilityHint: ITEM_VISIBILITY_HINT,
+  },
+  // „Wer sieht …?“ as checkboxes (AudiencePicker; the box labels are shared/domain/audience.ts AUDIENCE_LABELS).
+  audience: {
+    provider: 'Träger',
+    providerAlways: 'Der Träger sieht immer alles.',
+    locked: 'Bleibt angehakt: „Leitung“ (und dein eigenes Kästchen) abwählen kann nur der Träger.',
   },
   // „Gilt für“ of Vorlagen and „Wissen“: facilities and groups (shared/domain/documentTargets.ts).
   documentTargets: {
@@ -4048,7 +4058,6 @@ export const de = {
     for: 'Für',
     validUntil: 'Gilt bis', validUntilHint: 'freiwillig – danach steht die Notiz unter „Abgelaufen“',
     visibility: 'Sichtbar für',
-    visibilities: { all: 'Alle', managers: 'Leitung und Träger', provider: 'Nur Träger' },
     text: 'Text',
     by: (name: string, at: string) => `von ${name} am ${at}`,
     changedBy: (name: string, at: string) => `geändert von ${name} am ${at}`,
@@ -4982,7 +4991,7 @@ export const de = {
   contacts: {
     title: 'Kontakte',
     intro: 'Wichtige Kontakte der Einrichtung: Schulen, Jugendamt, Fachberatung und mehr.',
-    introStaff: 'Die Kontakte, die die Leitung für alle freigegeben hat.',
+    introStaff: 'Die Kontakte, die die Leitung hier freigegeben hat.',
     search: 'Suchen', searchPlaceholder: 'Name, Ansprechperson, Funktion, Ort oder Notiz',
     tabsLabel: 'Kategorien', all: 'Alle', fromProvider: 'Vom Träger',
     fromProviderHint: 'Kontakte des Trägers für alle Einrichtungen, für deren Kategorie es hier keine mit gleichem Namen gibt.',
@@ -4998,16 +5007,13 @@ export const de = {
     organisationPlaceholder: 'z. B. Grundschule Süd', rolePlaceholder: 'z. B. Kooperationslehrkraft',
     categoryPlaceholder: 'Kategorie wählen',
     categoryNameHint: 'Erscheint in jeder Einrichtung in der Kategorie mit diesem Namen, sonst unter „Vom Träger“.',
-    // „Wer sieht ihn?“ at the contact: on top of the category's „Wer sieht sie?“ (the stricter wins); „Nur Träger“ is the Träger's.
+    // „Wer sieht ihn?“ at the contact: on top of the category's „Wer sieht sie?“ (only those ticked in both); unticking „Leitung“ is the Träger's.
     visibility: 'Wer sieht ihn?',
-    visibilities: CATEGORY_VISIBILITIES,
-    visibilityHint: `${ITEM_VISIBILITY_HINT} Mitarbeitende und das Tablet sehen ihn außerdem nur, wenn er unter „Gilt für“ `
-      + 'für alle Gruppen oder für ihre Stammgruppe gilt.',
+    visibilityHint: `${ITEM_VISIBILITY_HINT} Wer nicht Kontakte pflegt, sieht ihn außerdem nur, wenn er unter „Gilt für“ `
+      + 'für alle Gruppen oder für die eigene Stammgruppe gilt.',
     globalVisibilityHint: 'Gilt überall, wo eine Einrichtung keine Kategorie mit diesem Namen hat (dort unter „Vom Träger“). '
-      + 'Ist die Kategorie einer Einrichtung enger eingestellt, gilt dort die engere Einstellung.',
-    confirmProviderOnly: 'Diesen Kontakt sehen Leitung, Mitarbeitende und Tablet dann nicht mehr. Trotzdem speichern?',
-    // A contact or category that not everyone sees.
-    visibilityBadge: VISIBILITY_BADGES,
+      + 'Hat die Kategorie einer Einrichtung weniger angehakt, sehen ihn dort nur die in beiden Angehakten.',
+    confirmProviderOnly: 'Diesen Kontakt sieht die Leitung dann nicht mehr (nur noch der Träger und wer sonst angehakt ist). Trotzdem speichern?',
     // A contact of the Träger: „alle Einrichtungen“ when it is for all, else „vom Träger“ (for the facilities chosen).
     global: 'alle Einrichtungen', ownerBadge: 'vom Träger', globalHint: 'Vom Träger – nur der Träger kann ihn ändern.',
     // A linked school (künftige Schule, Schulbezirk) whose „Gilt für“ no longer includes the facility: it stays, with this.
@@ -5017,17 +5023,17 @@ export const de = {
     call: (number: string) => `${number} anrufen`, mail: (address: string) => `E-Mail an ${address}`, openWebsite: 'Website öffnen',
     categories: {
       intro: 'Die Kategorien gelten nur für diese Einrichtung. „Wer sieht sie?“ gilt für alle Kontakte darin; ein Kontakt '
-        + 'kann zusätzlich enger eingestellt sein. Löschen geht nur, solange keine eigenen Kontakte darin liegen.',
+        + 'kann zusätzlich weniger angehakt haben. Löschen geht nur, solange keine eigenen Kontakte darin liegen.',
       none: 'Noch keine Kategorien.', name: 'Name der Kategorie', visibility: 'Wer sieht sie?', add: 'Kategorie hinzufügen',
-      edit: 'Kategorie ändern', visibilities: CATEGORY_VISIBILITIES,
+      edit: 'Kategorie ändern',
       contactCount: (count: number) => (count === 1 ? '1 Kontakt' : `${count} Kontakte`),
       /** `moved`: the Träger's contacts filed by its name that then show under „Vom Träger“ (with their own „Wer sieht ihn?“). */
       confirmDelete: (name: string, moved = 0) => `Kategorie „${name}“ löschen?${moved > 0 ? ` ${providerContactMoves(moved)}` : ''}`,
       confirmRename: (name: string, moved: number) => `Die Kategorie „${name}“ umbenennen? ${providerContactMoves(moved)}`,
       moveUp: 'Nach oben', moveDown: 'Nach unten',
-      /** Setting a category with contacts to „Nur Träger“. */
+      /** Unticking „Leitung“ at a category with contacts (the Träger's). */
       confirmProviderOnly: (name: string, count: number) => `${count === 1 ? 'Den 1 Kontakt' : `Die ${count} Kontakte`} in „${name}“ `
-        + 'sehen Leitung, Mitarbeitende und Tablet dann nicht mehr. Trotzdem auf „Nur Träger“ stellen?',
+        + 'sieht die Leitung dann nicht mehr. Trotzdem „Leitung“ abwählen?',
     },
     printTitleCategory: (name: string) => `Kontakte – ${name}`,
     futureSchool: 'künftige Schule', noFutureSchool: 'keine Auswahl',
@@ -5056,7 +5062,6 @@ export const de = {
     noSubcategory: 'Allgemein (keine Unterkategorie)',
     subcategoryNameHint: 'Hat die Kategorie einer Einrichtung eine Unterkategorie mit diesem Namen, steht der Eintrag dort, sonst direkt in der Kategorie („Allgemein“).',
     none: 'Es gibt noch keine Einträge.', emptyCategory: 'In dieser Kategorie gibt es noch keine Einträge.',
-    visibilityBadge: VISIBILITY_BADGES,
     kinds: { file: 'PDF', link: 'Link', text: 'Text' },
     open: 'Öffnen', openLink: (host: string) => `Öffnen (${host})`, read: 'Lesen', collapse: 'Zuklappen',
     asOf: (date: string) => `Stand vom ${date}`,
@@ -5096,13 +5101,12 @@ export const de = {
       edit: 'Kategorie ändern', rename: 'Umbenennen',
       addSub: 'Unterkategorie anlegen', addSubIn: (name: string) => `Unterkategorie in „${name}“ anlegen`, editSub: 'Unterkategorie ändern',
       subName: 'Name der Unterkategorie',
-      subVisibilityHint: 'Es gilt zusätzlich „Wer sieht sie?“ der Kategorie – die engere Einstellung zählt.',
+      subVisibilityHint: SUB_VISIBILITY_HINT,
       subcategoryCount: (count: number) => (count === 1 ? '1 Unterkategorie' : `${count} Unterkategorien`),
       // A category with subcategories the editor does not see (e.g. the Träger's alone): said without naming them.
       hiddenSubcategoryNote: 'weitere Unterkategorien, die du nicht siehst',
       hiddenSubcategories: 'Diese Kategorie hat Unterkategorien, die du nicht siehst. Löschen kann sie nur, wer alle Unterkategorien sieht.',
       confirmDeleteSub: (name: string) => `Unterkategorie „${name}“ löschen?`,
-      visibilities: CATEGORY_VISIBILITIES,
       entryCount: (count: number) => (count === 1 ? '1 Eintrag' : `${count} Einträge`),
       confirmDelete: (name: string) => `Kategorie „${name}“ löschen?`, moveUp: 'Nach oben', moveDown: 'Nach unten',
     },
