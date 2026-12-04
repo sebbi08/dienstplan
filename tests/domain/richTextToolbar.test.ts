@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  focusLeaves, RICH_TEXT_TOOLBAR_HIDE_MS, RICH_TEXT_TOOLBAR_PHONE_CLASS, RICH_TEXT_TOOLBAR_TOP_CLASS, showsPhoneToolbar,
+  focusLeaves, RICH_TEXT_TOOLBAR_HIDE_MS, RICH_TEXT_TOOLBAR_PHONE_CLASS, RICH_TEXT_TOOLBAR_TOP_CLASS, richTextScrollBottom, showsPhoneToolbar,
 } from '../../app/utils/richTextToolbar'
 
 const field = readFileSync(join(process.cwd(), 'app', 'components', 'forms', 'RichTextInput.vue'), 'utf8')
@@ -21,6 +21,15 @@ describe('the formatting bar of a free text („Freitext-Formatierung“)', () =
     // FormPanel tells the height of its sticky bar.
     const panel = readFileSync(join(process.cwd(), 'app', 'components', 'forms', 'FormPanel.vue'), 'utf8')
     expect(panel).toContain('--form-actions-height')
+  })
+
+  it('scrolls the line being typed above the sticky bar and the „Speichern“ bar, never behind them', () => {
+    // Below 1024 px: the phone bar (about 48 px) plus the form's bar plus a little air.
+    expect(richTextScrollBottom(390, 57)).toBe(57 + 48 + 16)
+    expect(richTextScrollBottom(1023, 0)).toBe(48 + 16)
+    // From 1024 px the bar is on top: ProseMirror's own small margin.
+    expect(richTextScrollBottom(1024, 57)).toBe(5)
+    expect(richTextScrollBottom(390, Number.NaN)).toBe(48 + 16)
   })
 
   it('stays while the focus moves within the field (to a button of the bar), goes when it leaves', () => {

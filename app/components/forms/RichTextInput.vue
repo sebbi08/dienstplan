@@ -4,7 +4,9 @@ import { FORM_LIMITS } from '#shared/domain/forms'
 import { isRichText, richTextFromAnswer, sameTextAnswer, sanitizeRichText, textAnswerLength } from '#shared/domain/richText'
 import { de } from '~/locales/de'
 import { ContinueNumbering } from '~/utils/richTextLists'
-import { focusLeaves, RICH_TEXT_TOOLBAR_HIDE_MS, RICH_TEXT_TOOLBAR_PHONE_CLASS, RICH_TEXT_TOOLBAR_TOP_CLASS, showsPhoneToolbar } from '~/utils/richTextToolbar'
+import {
+  focusLeaves, RICH_TEXT_TOOLBAR_HIDE_MS, RICH_TEXT_TOOLBAR_PHONE_CLASS, RICH_TEXT_TOOLBAR_TOP_CLASS, richTextScrollBottom, showsPhoneToolbar,
+} from '~/utils/richTextToolbar'
 import { TaskItem, TaskList } from '~/utils/richTextTaskList'
 
 /**
@@ -93,7 +95,26 @@ const extensions = [
     ? [TaskList, TaskItem.configure({ checkboxLabel: (node, checked) => r.taskBox(checked, node.textContent) })]
     : []),
 ]
+/** The field's wrapper: where the form's --form-actions-height is read (see scrollMargin). */
+const rootEl = useTemplateRef<HTMLElement>('rootEl')
+/** The height of the form's sticky „Speichern“ bar (FormPanel's --form-actions-height), 0 outside a form. */
+function actionsHeight(): number {
+  const element = rootEl.value
+  return element ? Number.parseFloat(getComputedStyle(element).getPropertyValue('--form-actions-height')) || 0 : 0
+}
+/**
+ * How far from the screen's edges ProseMirror keeps the caret when it scrolls it into view: at the bottom above the
+ * phone's sticky bar and the „Speichern“ bar (richTextScrollBottom), read each time, as the bars change their height.
+ */
+const scrollEdges = {
+  top: 5, left: 5, right: 5,
+  get bottom() {
+    return import.meta.client ? richTextScrollBottom(window.innerWidth, actionsHeight()) : 5
+  },
+}
 const editorProps = {
+  scrollMargin: scrollEdges,
+  scrollThreshold: scrollEdges,
   attributes: {
     role: 'textbox', 'aria-multiline': 'true', ...(props.labelledby ? { 'aria-labelledby': props.labelledby } : {}),
     // Free texts are prose: spell checking and capitals as in any text field (UEditor turns them off).
@@ -128,7 +149,7 @@ const items: EditorToolbarItem[][] = [
 </script>
 
 <template>
-  <div class="space-y-1" @focusin="onFocusIn" @focusout="onFocusOut">
+  <div ref="rootEl" class="space-y-1" @focusin="onFocusIn" @focusout="onFocusOut">
     <UEditor
       ref="editorRef" v-slot="{ editor }" :model-value="content" content-type="html" :starter-kit="starterKit" :image="false"
       :mention="false" :extensions="extensions" :enable-input-rules="rules" :enable-paste-rules="rules" :editor-props="editorProps"

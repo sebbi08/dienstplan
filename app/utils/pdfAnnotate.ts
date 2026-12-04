@@ -131,6 +131,14 @@ export function signatureFieldRect(annotations: readonly Record<string, unknown>
 }
 
 /**
+ * The page (0-based) to try when the target page cannot take the signature (its layer did not come in time on a slow
+ * phone): the page that was in view before jumping there, whose layer is drawn already; null when that was the target.
+ */
+export function signatureFallbackPage(target: number, inView: number): number | null {
+  return inView >= 0 && inView !== target ? inView : null
+}
+
+/**
  * The tool „Mehr“ names on its button: the current one only when the person chose it there (`chosen`), not one the view
  * switched to by itself (the automatic „Auswählen“ after placing the signature, pdf.js's own switches).
  */

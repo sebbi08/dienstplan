@@ -9,7 +9,8 @@ import { MAX_DOCUMENT_BYTES } from '~/utils/children'
 import { errorMessage } from '~/utils/errors'
 import {
   annotateToolGroups, createPdfjsL10n, createTapTracker, editorModeFor, FOOTER_STORAGE_KEY, footerAnnotation, isEditorLayer, isEditorManager, isTypingTarget, FONT_SIZES,
-  fillViewLayout, fontSizeName, MARK_LINES, MARK_POINTS, nextEditorState, nextZoom, shouldRefit, shownMoreTool, signatureFieldRect, signatureFields, signaturePlacement,
+  fillViewLayout, fontSizeName, MARK_LINES, MARK_POINTS, nextEditorState, nextZoom, shouldRefit, shownMoreTool, signatureFallbackPage, signatureFieldRect, signatureFields,
+  signaturePlacement,
   signatureTargetPage, SIGNATURE_POINTS,
   stampSize, ZOOMS, type AnnotateTool, type EditorState, type FontSizeName, type MarkKind,
 } from '~/utils/pdfAnnotate'
@@ -654,8 +655,8 @@ async function visibleSignatureField(doc: PDFDocumentProxy): Promise<{ pageIndex
 }
 
 /** Filling any PDF: the signature on the page in view, in its middle, to be moved to its place. */
-async function placeInView(picture: { file: File; width: number; height: number }): Promise<string | null> {
-  const layer = editors ? await pageLayer(pageNumber.value - 1) : undefined
+async function placeInView(picture: { file: File; width: number; height: number }, index = pageNumber.value - 1): Promise<string | null> {
+  const layer = editors ? await pageLayer(index) : undefined
   return layer ? placePicture(layer, visibleMiddle(layer), picture, SIGNATURE_POINTS) : null
 }
 
@@ -663,14 +664,16 @@ async function placeInView(picture: { file: File; width: number; height: number 
  * The sign view: the signature where it belongs (signaturePlacement) – in the PDF's first visible signature field, else
  * at the bottom right of the last page; that page is shown first (its layer exists only once drawn) and the signature
  * scrolled into view. A turned page gets it in the middle of what is visible of it. When that page's layer does not come
- * in time (a long PDF on a slow phone) or placing fails, the signature goes onto the page in view instead (placeInView)
- * – the drawing is never lost.
+ * in time (a long PDF on a slow phone) or placing fails, the signature goes onto the page that was in view before
+ * (signatureFallbackPage: its layer is drawn already). If even that fails, placeSignature keeps the drawing and offers
+ * „Erneut einfügen“.
  */
 async function placeIntended(picture: { file: File; width: number; height: number }): Promise<string | null> {
   const doc = pdf
   if (!doc) return null
   const field = await visibleSignatureField(doc)
   const index = signatureTargetPage(doc.numPages, field)
+  const inView = pageNumber.value - 1
   let id: string | null = null
   try {
     const page = await doc.getPage(index + 1)
@@ -684,13 +687,21 @@ async function placeIntended(picture: { file: File; width: number; height: numbe
     }
   }
   catch {}
-  if (!id) return placeInView(picture)
+  if (!id) {
+    const fallback = signatureFallbackPage(index, inView)
+    if (fallback === null) return null
+    goTo(fallback + 1)
+    return placeInView(picture, fallback)
+  }
   const placed = id
   nextTick(() => document.getElementById(placed)?.scrollIntoView({ block: 'center', inline: 'nearest' }))
   return id
 }
 
-/** The signature from the pad: placed (see placeInView and placeIntended), to be moved if need be (or a message). */
+/**
+ * The signature from the pad: placed (see placeInView and placeIntended), to be moved if need be. When it cannot be
+ * placed, the drawing stays in memory and the message offers „Erneut einfügen“ (no drawing again).
+ */
 async function placeSignature(picture: { file: File; width: number; height: number }) {
   const lib = pdfjs
   let placed: string | null = null
@@ -701,7 +712,12 @@ async function placeSignature(picture: { file: File; width: number; height: numb
     placed = signing.value ? await placeIntended(picture) : await placeInView(picture)
   }
   if (placed) signatureIds.add(placed)
-  else toast.add({ title: t.signatureFailed, color: 'error' })
+  else {
+    toast.add({
+      title: t.signatureFailed, color: 'error',
+      actions: [{ label: t.signatureRetry, icon: 'i-lucide-rotate-ccw', color: 'neutral', variant: 'outline', onClick: () => void placeSignature(picture) }],
+    })
+  }
   signedCount.value = signaturesOnPage()
 }
 

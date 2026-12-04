@@ -3219,7 +3219,8 @@ Tablet; die unterschriebene Kopie kommt in ihre Personalakte.
   sichtbare Unterschriftsfeld des PDFs, wenn es eines hat – unsichtbare digitale Signaturfelder zählen nicht –, sonst unten
   rechts auf die letzte Seite, über die Zeile „Elektronisch unterschrieben von …“) und zeigt sie dort; ziehen verschiebt
   sie, an den Ecken änderst du die Größe. Lässt sich diese Seite nicht rechtzeitig anzeigen (sehr langes PDF, langsames
-  Handy), kommt die Unterschrift auf die gerade sichtbare Seite – gezeichnet werden muss nicht noch einmal. (2) **Absenden**
+  Handy), kommt die Unterschrift auf die Seite, die vorher zu sehen war; klappt auch das nicht, bietet die Meldung
+  **Erneut einfügen** an – die gezeichnete Unterschrift bleibt erhalten, neu zeichnen muss man nicht. (2) **Absenden**
   fragt noch einmal: „Ich unterschreibe dieses Dokument mit meiner gezeichneten Unterschrift.“ Ohne gesetzte Unterschrift
   geht es nicht (eine gelöschte oder rückgängig gemachte Unterschrift zählt nicht). **Felder** füllst du direkt aus;
   **Text** (z. B. Ort und Datum), **Häkchen**, **Kreuz** und **Auswählen** liegen unter **Mehr**. Auf dem Handy passt die
@@ -4298,7 +4299,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   die Leiste um, die Knöpfe sind fingergroß.
 - **Leiste nur beim Schreiben (Handy und Tablet hochkant):** Auf Bildschirmen unter 1024 Punkten Breite erscheint die
   Leiste nur an dem Feld, in dem du gerade schreibst – nach dem Text; reicht ein langer Text über den Bildschirm hinaus,
-  bleibt sie unten am Bildschirm über „Speichern“ stehen und ist so immer greifbar. So werden lange Bögen wie die Selbstbeurteilung
+  bleibt sie unten am Bildschirm über „Speichern“ stehen und ist so immer greifbar; die Zeile, in der du tippst, rückt
+  dabei immer über die Leiste. So werden lange Bögen wie die Selbstbeurteilung
   oder die Unfallanzeige deutlich kürzer, und beim Tippen verrutscht nichts (beim Antippen eines anderen Felds
   verschwindet die Leiste am alten Feld einen Augenblick später). Ein Tipp auf die Leiste lässt die Tastatur offen. Am
   Computer und am Tablet quer steht die Leiste wie bisher immer oben an jedem Feld. Der Knopf **Abhakliste** der

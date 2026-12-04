@@ -2171,7 +2171,8 @@ export const de = {
     tooLarge: 'Das ausgefüllte PDF ist größer als 30 MB und kann deshalb nicht gespeichert werden.',
     // pdf.js's editors did not start (e.g. after an update of pdf.js): the fields still work.
     toolsUnavailable: 'Zusatzwerkzeuge nicht verfügbar – Felder ausfüllen geht weiter. Drucken und Speichern auch.',
-    signatureFailed: 'Die Unterschrift konnte nicht eingefügt werden. Bitte noch einmal.',
+    signatureFailed: 'Die Unterschrift konnte nicht eingefügt werden. Sie ist nicht verloren – tippe auf „Erneut einfügen“.',
+    signatureRetry: 'Erneut einfügen',
     page: (number: number, total: number) => `Seite ${number} von ${total}`, previousPage: 'Vorherige Seite', nextPage: 'Nächste Seite',
     zoomIn: 'Größer', zoomOut: 'Kleiner', zoomFit: 'An die Breite anpassen',
     print: 'Drucken', save: 'Speichern', close: 'Schließen', printFailed: 'Das Formular konnte nicht gedruckt werden.',

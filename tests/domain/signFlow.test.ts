@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
 import {
-  annotateToolGroups, fillViewLayout, shownMoreTool, signatureFieldRect, signatureFields, signaturePlacement, signatureTargetPage, SIGNATURE_POINTS,
+  annotateToolGroups, fillViewLayout, shownMoreTool, signatureFallbackPage, signatureFieldRect, signatureFields, signaturePlacement, signatureTargetPage, SIGNATURE_POINTS,
 } from '../../app/utils/pdfAnnotate'
 
 const A4 = [0, 0, 595, 842] as const
@@ -71,6 +71,16 @@ describe('signing in 2 steps („Unterschreiben“, then „Absenden“)', () =>
     expect(annotateToolGroups(false, true)).toEqual({ main: [], more: ['select', 'text', 'check', 'cross'] })
     // Filling any other PDF: every tool on the bar as before.
     expect(annotateToolGroups(true, false)).toEqual({ main: ['fields', 'select', 'text', 'check', 'cross', 'signature'], more: [] })
+  })
+
+  it('falls back to the page that was in view before when the target page cannot take the signature (its layer is drawn)', () => {
+    expect(signatureFallbackPage(39, 0)).toBe(0)
+    expect(signatureFallbackPage(39, 12)).toBe(12)
+    // Already on the target page: no other page to try – the message offers „Erneut einfügen“ with the drawing kept.
+    expect(signatureFallbackPage(39, 39)).toBeNull()
+    expect(signatureFallbackPage(3, -1)).toBeNull()
+    expect(de.pdfFill.signatureRetry).toBe('Erneut einfügen')
+    expect(de.pdfFill.signatureFailed).not.toContain('noch einmal')
   })
 
   it('shows on „Mehr“ only a tool the person chose there, never the automatic „Auswählen“ after placing the signature', () => {

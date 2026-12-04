@@ -21,6 +21,23 @@ export const RICH_TEXT_TOOLBAR_TOP_CLASS = 'max-lg:hidden'
 export const RICH_TEXT_TOOLBAR_PHONE_CLASS
   = 'lg:hidden sticky bottom-[var(--form-actions-height,0px)] z-10 rounded-md bg-default shadow-sm ring ring-accented'
 
+/** About the height of the phone's bar (40 px buttons and its padding and frame). */
+const PHONE_TOOLBAR_PX = 48
+/** A little air between the line being typed and the bars below it. */
+const SCROLL_AIR_PX = 16
+/** ProseMirror's own margin when scrolling the caret into view. */
+const DEFAULT_SCROLL_MARGIN_PX = 5
+
+/**
+ * How far above the bottom of the screen the editor keeps the line being typed (ProseMirror's scrollMargin bottom):
+ * below 1024 px above the sticky bar and the form's „Speichern“ bar (`actionsHeight`, --form-actions-height), so typing
+ * at the end of a long text never disappears behind them; from 1024 px ProseMirror's own small margin.
+ */
+export function richTextScrollBottom(viewportWidth: number, actionsHeight: number): number {
+  if (viewportWidth >= 1024) return DEFAULT_SCROLL_MARGIN_PX
+  return (Number.isFinite(actionsHeight) ? actionsHeight : 0) + PHONE_TOOLBAR_PX + SCROLL_AIR_PX
+}
+
 /** Whether the bar after the text is there (below 1024 px CSS hides it from 1024 px on): only while the field has the focus. */
 export const showsPhoneToolbar = (focused: boolean): boolean => focused
 
