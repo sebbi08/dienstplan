@@ -120,7 +120,8 @@ describe('„Offen für dich“', () => {
     const links = openItemLinks({ knowledge: 2, sign: 3, signOverdue: 1, selfAssessments: 1, leaveDecisions: 1, leaveNotice: true, requirements: 2 })
     expect(links.map(link => [link.label, link.to])).toEqual([
       ['3 Dokumente zu unterschreiben (1 überfällig)', '/my/sign'],
-      ['2 Einträge „Gelesen und verstanden“', '/documents?tab=knowledge'],
+      // Straight to the list of the entries still to confirm, at the top of „Wissen“.
+      ['2 Einträge „Gelesen und verstanden“', '/documents?tab=knowledge#knowledge-open'],
       ['1 Selbstbeurteilung ausfüllen', '/my/talks'],
       ['Hinweis zu deinem Resturlaub lesen', '/my/leave'],
       ['Rückmeldung zu deinem Urlaubsantrag', '/my/leave'],

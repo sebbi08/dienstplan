@@ -16,7 +16,7 @@ export function openItemLinks(items: MyOpenItemsDto): OpenItemLink[] {
   const t = de.openItems
   const lines: (OpenItemLink | false)[] = [
     items.sign > 0 && { key: 'sign', label: t.sign(items.sign, items.signOverdue), to: '/my/sign', icon: 'i-lucide-signature', count: items.sign },
-    items.knowledge > 0 && { key: 'knowledge', label: t.knowledge(items.knowledge), to: '/documents?tab=knowledge', icon: 'i-lucide-book-check', count: items.knowledge },
+    items.knowledge > 0 && { key: 'knowledge', label: t.knowledge(items.knowledge), to: '/documents?tab=knowledge#knowledge-open', icon: 'i-lucide-book-check', count: items.knowledge },
     items.selfAssessments > 0 && { key: 'self', label: t.selfAssessments(items.selfAssessments), to: '/my/talks', icon: 'i-lucide-clipboard-pen', count: items.selfAssessments },
     items.leaveNotice && { key: 'leaveNotice', label: t.leaveNotice, to: '/my/leave', icon: 'i-lucide-info', count: 1 },
     items.leaveDecisions > 0 && { key: 'leave', label: t.leaveDecisions(items.leaveDecisions), to: '/my/leave', icon: 'i-lucide-plane', count: items.leaveDecisions },

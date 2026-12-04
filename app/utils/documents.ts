@@ -32,10 +32,24 @@ export function documentTabs(viewer: DocumentsViewer): DocumentTab[] {
   return DOCUMENT_TABS.filter(tab => mayUse(viewer, tab))
 }
 
-/** The tab `?tab=` asks for (a former key: the tab that replaced it) when the viewer may use it, else the first one they may. */
-export function chosenDocumentTab(requested: unknown, tabs: readonly DocumentTab[]): DocumentTab | null {
+/**
+ * The tab opened without `?tab=`: „Wissen“ for whoever keeps no Bögen (Mitarbeitende and Gruppenleitung: their
+ * „Gelesen und verstanden“ is there, „Vorlagen“ holds only PDFs to print for them), else the first tab („Vorlagen“ for
+ * Leitung, Träger and the tablet, which prints the PDFs).
+ */
+export function preferredDocumentTab(viewer: DocumentsViewer, tabs: readonly DocumentTab[]): DocumentTab | null {
+  const reader = viewer.role !== 'terminal' && !viewer.can('formTemplates.manage')
+  if (reader && tabs.includes('knowledge')) return 'knowledge'
+  return tabs[0] ?? null
+}
+
+/**
+ * The tab `?tab=` asks for (a former key: the tab that replaced it) when the viewer may use it, else `fallback` (the
+ * preferred one, see preferredDocumentTab) when they may, else the first one they may.
+ */
+export function chosenDocumentTab(requested: unknown, tabs: readonly DocumentTab[], fallback?: DocumentTab | null): DocumentTab | null {
   const wanted = typeof requested === 'string' ? FORMER_TABS[requested] ?? requested : requested
-  return tabs.find(tab => tab === wanted) ?? tabs[0] ?? null
+  return tabs.find(tab => tab === wanted) ?? tabs.find(tab => tab === fallback) ?? tabs[0] ?? null
 }
 
 /**

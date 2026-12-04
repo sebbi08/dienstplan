@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { de } from '~/locales/de'
 import { signaturesLocation } from '~/utils/areaTabs'
-import { chosenDocumentTab, documentTabs, type DocumentTab } from '~/utils/documents'
+import { chosenDocumentTab, documentTabs, preferredDocumentTab, type DocumentTab } from '~/utils/documents'
 
 /**
  * „Dokumente“ (under „Mehr“ for the managers, under „Meins“ for Mitarbeiter, from the start page at the tablet): the tab
@@ -11,6 +11,7 @@ import { chosenDocumentTab, documentTabs, type DocumentTab } from '~/utils/docum
  * tablet; with „Gelesen und verstanden“, the open ones counted in the tab). Only the tabs the viewer may use show;
  * `?tab=` opens one (the former tabs „Bögen“ and „Zum Ausdrucken“ and the old addresses /templates and /admin/forms
  * open „Vorlagen“). The former tab „Unterschriften“ is a tab of Mitarbeitende now: `?tab=signatures` sends there.
+ * Without `?tab=` Mitarbeitende and Gruppenleitung start on „Wissen“ (preferredDocumentTab), the others on „Vorlagen“.
  */
 definePageMeta({
   middleware: [to => (to.query.tab === 'signatures' ? navigateTo(signaturesLocation(to), { replace: true }) : undefined)],
@@ -20,12 +21,13 @@ const { user } = useUserSession()
 const { can } = useCan()
 const onTablet = computed(() => user.value?.role === 'terminal')
 const tabs = computed(() => (user.value ? documentTabs({ role: user.value.role, can }) : []))
+const preferred = computed(() => (user.value ? preferredDocumentTab({ role: user.value.role, can }, tabs.value) : null))
 
 const route = useRoute()
-const tab = ref<DocumentTab | null>(chosenDocumentTab(route.query.tab, tabs.value))
+const tab = ref<DocumentTab | null>(chosenDocumentTab(route.query.tab, tabs.value, preferred.value))
 // A link to the other tab (or a change of the rights) opens it without a reload.
 watch([() => route.query.tab, tabs], () => {
-  tab.value = chosenDocumentTab(route.query.tab, tabs.value)
+  tab.value = chosenDocumentTab(route.query.tab, tabs.value, preferred.value)
 })
 function selectTab(next: DocumentTab) {
   tab.value = next

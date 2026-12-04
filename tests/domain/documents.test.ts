@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
 import { signaturesLocation } from '../../app/utils/areaTabs'
-import { chosenDocumentTab, documentsLocation, documentTabs } from '../../app/utils/documents'
+import { chosenDocumentTab, documentsLocation, documentTabs, preferredDocumentTab } from '../../app/utils/documents'
 import { tabletStartTiles } from '../../app/utils/tabletStart'
 import { effectivePermissions } from '../../shared/domain/permissionBundles'
 import type { PermissionKey } from '../../shared/domain/permissions'
@@ -43,6 +43,22 @@ describe('„Dokumente“', () => {
     expect(chosenDocumentTab('forms', ['knowledge'])).toBe('knowledge')
     expect(chosenDocumentTab('unknown', ['knowledge'])).toBe('knowledge')
     expect(chosenDocumentTab('forms', [])).toBeNull()
+  })
+
+  it('opens „Wissen“ first for Mitarbeitende (no Bögen to keep), „Vorlagen“ first for Leitung, Träger and the tablet', () => {
+    const preferred = (viewer: ReturnType<typeof as>) => preferredDocumentTab(viewer, documentTabs(viewer))
+    expect(preferred(as('observer'))).toBe('knowledge')
+    expect(preferred(as('group_lead'))).toBe('knowledge')
+    expect(preferred(as('admin'))).toBe('templates')
+    expect(preferred(as('provider'))).toBe('templates')
+    expect(preferred(as('terminal'))).toBe('templates')
+    expect(preferred({ role: 'observer', can: key => key === 'printTemplates.view' })).toBe('templates')
+    expect(preferredDocumentTab(as('observer'), [])).toBeNull()
+    // Without ?tab= the preferred tab opens; an address naming a tab the viewer may use still wins.
+    expect(chosenDocumentTab(undefined, ['templates', 'knowledge'], 'knowledge')).toBe('knowledge')
+    expect(chosenDocumentTab('templates', ['templates', 'knowledge'], 'knowledge')).toBe('templates')
+    expect(chosenDocumentTab('unknown', ['templates', 'knowledge'], 'knowledge')).toBe('knowledge')
+    expect(chosenDocumentTab(undefined, ['templates'], 'knowledge')).toBe('templates')
   })
 
   it('sends the old addresses to their tab, keeping the other query values and the anchor', () => {

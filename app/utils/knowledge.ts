@@ -20,16 +20,20 @@ export interface KnowledgeTab {
 
 /**
  * The sub-tabs: every category the viewer sees (the server lists only those; subcategories go with their category), in
- * the facility's order, also an empty one; then „Vom Träger“ when entries for all facilities fit no category of the
- * facility. The entries in the server's order (by subcategory, the facility's own by ▲/▼, then the Träger's by title).
+ * the facility's order – an empty one only for an editor (`hideEmpty` off), a reader sees only categories with
+ * entries; then „Vom Träger“ when entries for all facilities fit no category of the facility. The entries in the
+ * server's order (by subcategory, the facility's own by ▲/▼, then the Träger's by title).
  */
-export function knowledgeTabs(categories: readonly KnowledgeCategoryDto[], entries: readonly KnowledgeEntryDto[]): KnowledgeTab[] {
-  const tabs: KnowledgeTab[] = topCategories(categories).map(category => ({
+export function knowledgeTabs(
+  categories: readonly KnowledgeCategoryDto[], entries: readonly KnowledgeEntryDto[], options: { hideEmpty?: boolean } = {},
+): KnowledgeTab[] {
+  const all: KnowledgeTab[] = topCategories(categories).map(category => ({
     key: `category-${category.id}`,
     category,
     subcategories: subcategoriesOf(categories, category.id),
     entries: entries.filter(entry => entry.categoryId === category.id),
   }))
+  const tabs = options.hideEmpty ? all.filter(tab => tab.entries.length > 0) : all
   const fromProvider = entries.filter(entry => entry.categoryId === null)
   if (fromProvider.length > 0) tabs.push({ key: KNOWLEDGE_PROVIDER_TAB, category: null, subcategories: [], entries: fromProvider })
   return tabs
@@ -74,6 +78,17 @@ export function linkHost(url: string): string {
 /** Whether the person still has to confirm the entry (never, or only an earlier version). */
 export const needsMyConfirmation = (entry: Pick<KnowledgeEntryDto, 'myConfirmation'>): boolean =>
   entry.myConfirmation?.state === 'open' || entry.myConfirmation?.state === 'outdated'
+
+/**
+ * The id of the list at the top of „Wissen“ with the entries the person still has to confirm; the start page's
+ * „Offen für dich“ links to it (/documents?tab=knowledge#knowledge-open), the hint above it jumps there.
+ */
+export const KNOWLEDGE_OPEN_ANCHOR = 'knowledge-open'
+
+/** The entries the person still has to confirm, from every category, in the server's order (the list at the top). */
+export function openKnowledgeEntries(entries: readonly KnowledgeEntryDto[]): KnowledgeEntryDto[] {
+  return entries.filter(entry => entry.needsConfirmation && needsMyConfirmation(entry))
+}
 
 /** The people of the overview by state: not yet, only an earlier version, confirmed. */
 export function peopleByState(people: readonly KnowledgeConfirmationRowDto[]) {

@@ -6,8 +6,8 @@ import { targetHints } from '~/utils/documentTargets'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import {
-  chosenKnowledgeTab, knowledgeFileUrl, knowledgePlace, knowledgeTabs, linkHost, readKnowledgeTabMemory, searchKnowledge,
-  writeKnowledgeTabMemory,
+  chosenKnowledgeTab, knowledgeFileUrl, knowledgePlace, knowledgeTabs, linkHost, openKnowledgeEntries, readKnowledgeTabMemory,
+  searchKnowledge, writeKnowledgeTabMemory,
 } from '~/utils/knowledge'
 import { moveInList } from '~/utils/consentSettings'
 import { focusOrderArrow, orderArrowId } from '~/utils/orderArrows'
@@ -27,6 +27,9 @@ import { itemGroups, searchGroups, subcategoryChip, type ItemGroup } from '~/uti
  * category): „Alle“ lists the entries in sections, „Allgemein“ first, then one per subcategory (empty ones left out),
  * each folding up (remembered per category on the device), and ▲/▼ order within each section – the same list as the
  * subcategory's own small tab. The search results are grouped the same way, by „Kategorie › Unterkategorie“.
+ * At the very top the entries the person still has to confirm, from every category, with „Gelesen und verstanden“ right
+ * there (KnowledgeOpenList, #knowledge-open: the start page links there). A reader sees only categories with entries;
+ * whoever holds knowledge.manage sees the empty ones as well, to fill them.
  */
 const t = de.knowledge
 const { data, error, refresh: refreshKnowledge } = await useFetch<KnowledgeDto>('/api/knowledge', { key: 'knowledge' })
@@ -40,7 +43,9 @@ const categories = computed(() => data.value?.categories ?? [])
 const canManage = computed(() => !!data.value?.canManage)
 const confirmVia = computed(() => data.value?.confirmVia ?? null)
 const openCount = computed(() => data.value?.openCount ?? 0)
-const tabs = computed(() => knowledgeTabs(categories.value, entries.value))
+const tabs = computed(() => knowledgeTabs(categories.value, entries.value, { hideEmpty: !canManage.value }))
+/** The entries still to confirm with the own account (at the tablet each person confirms with name and PIN instead). */
+const openEntries = computed(() => (confirmVia.value === 'account' ? openKnowledgeEntries(entries.value) : []))
 
 // ---- sub-tabs and search ---------------------------------------------------
 const wantedTab = ref<string | null>(null)
@@ -192,6 +197,10 @@ const presetSubcategoryId = computed(() => current.value?.subcategories.find(sub
 
 <template>
   <div class="space-y-4">
+    <KnowledgeOpenList
+      v-if="!error && openEntries.length" :entries="openEntries" :categories="categories" :count="openEntries.length"
+      :busy="busy" @confirm="confirmRead"
+    />
     <div class="flex flex-wrap items-center gap-3">
       <p class="min-w-60 flex-1 text-sm text-gray-600">{{ confirmVia === 'tablet' ? t.introTablet : canManage ? t.introManage : t.intro }}</p>
       <div v-if="canManage" class="flex flex-wrap gap-2">
@@ -206,7 +215,8 @@ const presetSubcategoryId = computed(() => current.value?.subcategories.find(sub
     <UAlert v-if="error" color="warning" variant="soft" :title="errorMessage(error)" />
 
     <template v-else>
-      <UAlert v-if="openCount > 0" color="info" variant="soft" icon="i-lucide-book-check" :title="t.openCount(openCount)" />
+      <!-- The count without the list (e.g. an entry of a group the list no longer shows): the hint alone. -->
+      <UAlert v-if="openCount > 0 && !openEntries.length" color="info" variant="soft" icon="i-lucide-book-check" :title="t.openCount(openCount)" />
       <UInput v-model="search" icon="i-lucide-search" :placeholder="t.searchPlaceholder" :aria-label="t.search" class="w-full max-w-md" maxlength="100" />
 
       <p v-if="!tabs.length" class="text-sm text-gray-500">{{ t.none }}</p>

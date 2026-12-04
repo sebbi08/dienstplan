@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  chosenKnowledgeTab, knowledgePlace, knowledgeTabs, linkHost, needsMyConfirmation, peopleByState, searchKnowledge,
+  chosenKnowledgeTab, KNOWLEDGE_OPEN_ANCHOR, knowledgePlace, knowledgeTabs, linkHost, needsMyConfirmation, openKnowledgeEntries, peopleByState,
+  searchKnowledge,
 } from '../../app/utils/knowledge'
 import {
   KNOWLEDGE_STARTER_CATEGORIES, KNOWLEDGE_STARTER_LINKS, KNOWLEDGE_STARTER_SUBCATEGORIES, checkedAsOf, checkedKnowledgeUrl, confirmState, knowledgeMatches,
@@ -98,6 +99,30 @@ describe('the page „Wissen“', () => {
     expect(knowledgePlace(categories, entries[1]!, 'Vom Träger')).toBe('Gesetze › Bund')
     expect(knowledgePlace(categories, entries[0]!, 'Vom Träger')).toBe('Gesetze')
     expect(knowledgePlace(categories, entries[3]!, 'Vom Träger')).toBe('Vom Träger')
+  })
+
+  it('hides the empty categories from readers (an editor still sees them, to fill them)', () => {
+    const categories = [category(1, 'Leer'), category(2, 'Hygiene'), category(3, 'Gesetze'), category(31, 'Bund', 3), category(4, 'Auch leer'), category(41, 'Land', 4)]
+    // An entry only in a subcategory keeps its category.
+    const entries = [entry(1, 2), entry(2, 3, { subcategoryId: 31 })]
+    expect(knowledgeTabs(categories, entries, { hideEmpty: true }).map(tab => tab.key)).toEqual(['category-2', 'category-3'])
+    expect(knowledgeTabs(categories, entries).map(tab => tab.key)).toEqual(['category-1', 'category-2', 'category-3', 'category-4'])
+    expect(knowledgeTabs(categories, [], { hideEmpty: true })).toEqual([])
+  })
+
+  it('lists the entries the reader still has to confirm (never, or an earlier version) at the top, in the server\'s order', () => {
+    const open = { state: 'open', confirmedAt: null } as const
+    const entries = [
+      entry(1, 1, { needsConfirmation: true, myConfirmation: { state: 'confirmed', confirmedAt: 'x' } }),
+      entry(2, 2, { needsConfirmation: true, myConfirmation: open }),
+      entry(3, 1),
+      entry(4, null, { needsConfirmation: true, myConfirmation: { state: 'outdated', confirmedAt: 'x' } }),
+      entry(5, 1, { needsConfirmation: true, myConfirmation: open }),
+    ]
+    expect(openKnowledgeEntries(entries).map(item => item.id)).toEqual([2, 4, 5])
+    expect(openKnowledgeEntries([entry(1, 1)])).toEqual([])
+    // The anchor of that list: the start page's „Offen für dich“ and the hint above the list jump there.
+    expect(KNOWLEDGE_OPEN_ANCHOR).toBe('knowledge-open')
   })
 
   it('searches across all categories', () => {

@@ -2814,7 +2814,9 @@ Fällt das Internet oder der Server aus, kann am **Kita-Tablet** (Konto „Table
 Im Menü gibt es **Dokumente** (Leitung und Träger in der oberen Zeile, Mitarbeiter unter **Meins**). Die Seite hat zwei
 Reiter: **Vorlagen** – „Bögen zum Ausfüllen im Programm und PDF-Formulare“ – und **Wissen** (siehe Abschnitt 30);
 **Unterschriften** ist ein Reiter von **Mitarbeitende** (siehe Abschnitt 15). Die kurze Zeile steht auf Computer und
-Tablet im Reiter selbst, auf dem Handy unter den Reitern. Jeder sieht nur die Reiter, die er nutzen darf. Alte
+Tablet im Reiter selbst, auf dem Handy unter den Reitern. Jeder sieht nur die Reiter, die er nutzen darf.
+**Mitarbeiter und Gruppenleitung** (wer keine Bögen pflegt) landen beim Öffnen von **Dokumente** gleich im Reiter
+**Wissen**, Leitung, Träger und das Tablet im Reiter **Vorlagen**. Alte
 Lesezeichen und Links (auf die früheren Reiter **Bögen** und **Zum Ausdrucken**, die frühere Seite „Vorlagen“ oder den
 früheren Reiter „Unterschriften“) führen automatisch zum passenden Reiter.
 
@@ -4797,6 +4799,13 @@ Bezirk ordnen und drucken.
   150–300 MB; der Leseprozess für eine PDF darf höchstens 320 MB belegen (JavaScript-Speicher 160 MB) und wird darüber
   sofort beendet – so bleibt auch mit einer großen Hochladung genug Luft, damit der Container nie den Server selbst
   beendet. Die echte Straßenliste (8 Seiten) braucht etwa 110 MB. Wer den Container kleiner macht, muss diese Werte
+- **Noch zu bestätigen – ganz oben:** Hat die Person noch Einträge offen, stehen sie im Reiter **Wissen** ganz oben
+  unter **„Du hast noch 2 Einträge zu bestätigen.“** – aus allen Kategorien, jeweils mit der Kategorie, **Öffnen** bzw.
+  **Lesen** und **Gelesen und verstanden** direkt daneben. Ein Tipp auf den Satz holt die Liste wieder ins Bild. Der
+  Link „2 Einträge ‚Gelesen und verstanden‘“ unter **Offen für dich** auf der Startseite öffnet genau diese Liste. Die
+  Einträge stehen außerdem weiter in ihrer Kategorie.
+- **Leere Kategorien** sehen nur, die Wissen pflegen dürfen (zum Befüllen); alle anderen und das Tablet sehen nur
+  Kategorien mit Einträgen.
   (server/lib/pdfText.ts, `PDF_TEXT_LIMITS`) mit verkleinern.
 - **Bezirk-Nummern** dürfen nur Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich und Schrägstrich enthalten (höchstens
   10 Zeichen); Zeilen mit anderen Bezirken gelten beim Hochladen als „nicht erkannt“.
