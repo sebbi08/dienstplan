@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Editor, getSchema } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
 import type { Node as PmNode } from '@tiptap/pm/model'
 import { EditorState, TextSelection } from '@tiptap/pm/state'
 import type { Transaction } from '@tiptap/pm/state'
@@ -128,6 +129,21 @@ describe('continueNumberingPlugin', () => {
     expect(lists(run(state, sinkListItem(schema.nodes.listItem!)))).toEqual([[1, 2], [3, 1], [1, 1]])
   })
 
+  it('does not count a task list („Abhakliste“, team meetings) as a numbered list', () => {
+    const tasks = getSchema([StarterKit, TaskList, TaskItem.configure({ nested: false })])
+    const taskList = { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: true }, content: [p('t1')] }, { type: 'taskItem', content: [p('t2')] }] }
+    let state = EditorState.create({
+      schema: tasks, plugins: [continueNumberingPlugin()],
+      doc: tasks.nodeFromJSON({ type: 'doc', content: [ol(1, 'a', 'b'), p(), taskList, p(), p('x')] }),
+    })
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, state.doc.content.size - 2)))
+    const next = run(state, wrapInList(tasks.nodes.orderedList!))
+    expect(lists(next)).toEqual([[1, 2], [3, 1]])
+    // Saved with its task list and shown again: 1, 2, the boxes, then 3.
+    expect(richTextToPlain(sanitizeRichText(htmlOf(next.doc), { taskList: true })).split('\n').filter(line => !line.startsWith('☐') && !line.startsWith('☒') && line))
+      .toEqual(['1. a', '2. b', '3. x'])
+  })
+
   it('continues when a bullet list becomes a numbered one', () => {
     const state = stateOf(ol(1, 'a', 'b'), p(), ul('c', 'd'))
     const pos = state.doc.child(0).nodeSize + state.doc.child(1).nodeSize
@@ -146,6 +162,8 @@ describe('continueNumberingPlugin', () => {
       case 'hardBreak': return '<br>'
       case 'listItem': return `<li>${html}</li>`
       case 'bulletList': return `<ul>${html}</ul>`
+      case 'taskList': return `<ul data-type="taskList">${html}</ul>`
+      case 'taskItem': return `<li data-type="taskItem" data-checked="${node.attrs.checked}">${html}</li>`
       case 'orderedList': return node.attrs.start === 1 ? `<ol>${html}</ol>` : `<ol start="${node.attrs.start}">${html}</ol>`
       default: return html
     }

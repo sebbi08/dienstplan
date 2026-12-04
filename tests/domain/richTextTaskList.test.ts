@@ -35,9 +35,19 @@ describe('task lists in the sanitizer', () => {
       .toBe('<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>a</p></li></ul>')
   })
 
-  it('is flat: a task list inside a list is a bullet list; empty items go', () => {
-    expect(sanitizeRichText('<ul><li><p>a</p><ul data-type="taskList"><li data-checked="true"><p>b</p></li></ul></li></ul>', { taskList: true }))
-      .toBe('<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul>')
+  it('keeps a task list under a bullet item (the editor can make one), not inside a task item; empty items go', () => {
+    // „[ ] “ in the second paragraph of a bullet item: what the editor shows is what is stored, ticks included.
+    const nested = '<ul><li><p>a</p><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>b</p></li></ul></li></ul>'
+    expect(sanitizeRichText(nested, { taskList: true })).toBe(nested)
+    expect(sanitizeRichText(nested)).toBe('<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul>')
+    expect(richTextToPlain(nested)).toBe('• a\n  ☒ b')
+    // A task item holds only paragraphs (as in the editor): a task list in it is a bullet list.
+    expect(sanitizeRichText('<ul data-type="taskList"><li data-checked="true"><p>a</p><ul data-type="taskList"><li data-checked="true"><p>b</p></li></ul></li></ul>', { taskList: true }))
+      .toBe('<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>a</p><ul><li><p>b</p></li></ul></li></ul>')
+    // Several paragraphs in one task item stay together (shown stacked next to the box).
+    const twoBlocks = '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Punkt eins</p><p>zwei</p></li></ul>'
+    expect(sanitizeRichText(twoBlocks, { taskList: true })).toBe(twoBlocks)
+    expect(richTextToPlain(twoBlocks)).toBe('☐ Punkt eins\n  zwei')
     expect(sanitizeRichText('<ul data-type="taskList"><li data-checked="true"><p></p></li><li data-checked="false"><p>b</p></li></ul>', { taskList: true }))
       .toBe('<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>b</p></li></ul>')
     expect(sanitizeRichText('<ul data-type="taskList">lose<li data-checked="true">x</li></ul>', { taskList: true }))

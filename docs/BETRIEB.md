@@ -4209,8 +4209,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   leere Listenpunkte fallen beim Speichern weg wie bisher und zählen beim Weiterzählen nicht mit.
 - **Abhakliste (nur Teamsitzungen):** In den Freitexten der Teamsitzungen gibt es zusätzlich den Knopf **Abhakliste**
   (oder „[ ] “ am Zeilenanfang, „[x] “ für einen schon abgehakten Punkt): Punkte mit einem Kästchen davor, ein Klick hakt
-  ab oder wieder auf. Die Liste ist flach (keine Unterpunkte); Enter macht einen neuen Punkt, Enter in einem leeren Punkt
-  beendet die Liste. In allen anderen Bögen und im Wissen gibt es den Knopf nicht; wird eine Abhakliste dort eingefügt,
+  ab oder wieder auf (am Tablet ist die Tippfläche fingergroß). Abhakpunkte haben keine Unterpunkte, eine Abhakliste kann
+  aber unter einem Aufzählungspunkt stehen; Enter macht einen neuen Punkt, Enter in einem leeren Punkt beendet die Liste. In allen anderen Bögen und im Wissen gibt es den Knopf nicht; wird eine Abhakliste dort eingefügt,
   wird sie beim Speichern zur normalen Aufzählung (Text bleibt, Kästchen fallen weg).
 - **Einfügen** aus Word, E-Mails oder Webseiten behält nur diese Formatierungen; Überschriften, Farben, Schriftgrößen,
   Links und Bilder fallen weg (der Text bleibt).

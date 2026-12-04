@@ -226,6 +226,9 @@ describe('„Wissen“ (knowledge library)', () => {
       expect(listKnowledge(db, staff).entries[0]).toMatchObject({ id, body: '<p>Hände <strong>waschen</strong></p><p>Link</p>', url: '' })
       updateKnowledgeEntry(db, leitung, id, text('Zeile 1\nZeile <2>'), null, NOW)
       expect(listKnowledge(db, staff).entries[0]!.body).toBe('<p>Zeile 1</p><p>Zeile &lt;2&gt;</p>')
+      // A task list („Abhakliste“, team meetings only) becomes a bullet list: text kept, boxes dropped.
+      updateKnowledgeEntry(db, leitung, id, text('<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Hände waschen</p></li></ul>'), null, NOW)
+      expect(listKnowledge(db, staff).entries[0]!.body).toBe('<ul><li><p>Hände waschen</p></li></ul>')
       // Line breaks inside a list item and the first number of a continued list stay.
       updateKnowledgeEntry(db, leitung, id, text('<ol><li><p>a<br>b<br></p></li></ol><p></p><ol start="2"><li><p>c</p></li></ol>'), null, NOW)
       expect(listKnowledge(db, staff).entries[0]!.body).toBe('<ol><li><p>a<br>b</p></li></ol><p></p><ol start="2"><li><p>c</p></li></ol>')

@@ -20,8 +20,8 @@
  * Sanitizing is idempotent, so equal content gives equal strings.
  *
  * Task lists („Abhakliste“, team meetings only) are kept only with `{ taskList: true }` (the team meeting save and its
- * editor): `<ul data-type="taskList"><li data-type="taskItem" data-checked="true|false">…</li></ul>`, flat (one nested
- * in a list is a bullet list); without the option they become bullet lists (text kept). Showing, counting and comparing
+ * editor): `<ul data-type="taskList"><li data-type="taskItem" data-checked="true|false">…</li></ul>`, also under a
+ * bullet item (but not inside a task item, which holds only paragraphs: there it is a bullet list); without the option they become bullet lists (text kept). Showing, counting and comparing
  * stored answers keeps them (they only got in where allowed); plain text writes „☐ “ / „☒ “ before each item.
  */
 
@@ -151,11 +151,20 @@ class Builder {
     para.runs.push({ br: true, marks: this.marks })
   }
 
-  /** `task`: a task list (kept only at the top level — task lists are flat; a nested one is a bullet list). */
+  /**
+   * `task`: a task list — kept at any depth (the editor may put one under a bullet item), except right inside a task
+   * item, whose items hold only paragraphs (there it is a bullet list).
+   */
   startList(kind: 'ul' | 'ol', start = 1, task = false): boolean {
     this.closePara()
-    const depth = this.listDepth
-    if (depth >= MAX_LIST_DEPTH) return false
+    if (this.listDepth >= MAX_LIST_DEPTH) return false
+    let inTaskItem = false
+    for (let i = this.ctx.length - 1; i >= 0; i--) {
+      const entry = this.ctx[i]!
+      if (entry.type !== 'list') continue
+      inTaskItem = entry.list.task === true
+      break
+    }
     const top = this.ctx.at(-1)!
     let container: { blocks: Block[] }
     if (top.type === 'list') {
@@ -173,7 +182,7 @@ class Builder {
       container = top
     }
     const list: List = kind === 'ol' && start !== 1 ? { kind, items: [], start } : { kind, items: [] }
-    if (task && kind === 'ul' && depth === 0) list.task = true
+    if (task && kind === 'ul' && !inTaskItem) list.task = true
     container.blocks.push(list)
     this.ctx.push({ type: 'list', list })
     return true
