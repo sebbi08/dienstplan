@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { changeLog, dayNotes, employees, longAbsences, weekTemplateEntries, weekTemplateInfos } from '../../server/db/schema'
+import {
+  calendarEvents, changeLog, dayNotes, employees, entries, longAbsences, weekTemplateEntries, weekTemplateInfos,
+} from '../../server/db/schema'
+import type { ServiceError } from '../../server/lib/errors'
 import { createClosure } from '../../server/services/closures'
 import { addHours } from '../../server/services/employees'
 import { applyToCells, setDayNote } from '../../server/services/entries'
@@ -72,6 +75,16 @@ describe('Tagesvorlagen (day templates)', () => {
       name: 'X', kind: 'day', groupId: null, entries: [{ employeeId: anna, weekday: 0, kind: 'code', codeId: codeId(db, 'vacation') }],
     }))).toBe('template_entry_not_allowed')
     expect(errorCode(() => createWeekTemplate(db, 1, { name: 'Woche A', kind: 'day', groupId: null, entries: [meeting(anna)] }))).toBe('name_taken')
+    // A refused cell says it is a Tagesvorlage's, so the message names „Tag“ instead of „Montag“.
+    const refused = (() => {
+      try {
+        createWeekTemplate(db, 1, { name: 'X', kind: 'day', groupId: null, entries: [meeting(anna), { ...meeting(anna), start: 600, end: 700, breakStart: null, breakEnd: null }] })
+      }
+      catch (error) {
+        return error as ServiceError
+      }
+    })()
+    expect(refused).toMatchObject({ code: 'entries_overlap', details: { employeeId: anna, weekday: 0, name: 'Anna', kind: 'day' } })
   })
 
   it('edits, renames and deletes a day template like a week template; it stays a day template', () => {
@@ -141,7 +154,7 @@ describe('Tagesvorlagen (day templates)', () => {
     expect(note(day)).toMatchObject({ info1: 'Teamsitzung 8–16 Uhr', info2: '' })
   })
 
-  it('„Dienste ersetzen“ replaces the duties and keeps absences, Arzt, Termine and closures', () => {
+  it('„Dienste ersetzen“ replaces the duties, keeps whole-day absences and skips an Arzt inside the new duty', () => {
     const template = teamsitzung()
     shift(anna, day, 'F1')
     code(anna, day, 'office', 840, 900) // Büro: a duty, replaced too
@@ -149,7 +162,7 @@ describe('Tagesvorlagen (day templates)', () => {
     shift(carl, day, 'S')
     addBreak(carl, day, 780, 800)
     shift(dora, day, 'F1')
-    code(dora, day, 'doctor', 900, 960) // Arzt: an absence code, Dora is skipped and keeps her day
+    code(dora, day, 'doctor', 900, 960) // Arzt 15:00–16:00 lies inside the Teamsitzung 8:00–16:00: no cutting, Dora stays
     const result = applyDayTemplate(db, admin, 1, template.id, day, 'replace')
     expect(cell(anna, day)).toEqual(['8:00–16:00'])
     expect(cell(berta, day)).toEqual(['Urlaub'])
@@ -157,8 +170,57 @@ describe('Tagesvorlagen (day templates)', () => {
     expect(cell(dora, day)).toEqual(['F1', 'Arzt 15:00–16:00'])
     expect(result).toEqual({
       filled: 2, infosKept: false,
-      skipped: [{ employeeId: berta, name: 'Berta', reason: 'absent' }, { employeeId: dora, name: 'Dora', reason: 'absent' }],
+      skipped: [{ employeeId: berta, name: 'Berta', reason: 'absent' }, { employeeId: dora, name: 'Dora', reason: 'doctor_overlap' }],
     })
+  })
+
+  it('„Dienste ersetzen“ keeps a timed Arzt or Termin outside the new duty and replaces the duties around it', () => {
+    const short = (employeeId: number): WeekTemplateEntryInput => ({ employeeId, weekday: 0, kind: 'special', start: 480, end: 720 })
+    const template = teamsitzung([short(anna), short(berta), short(carl), short(dora)])
+    shift(anna, day, 'F1')
+    code(anna, day, 'doctor', 840, 900) // Arzt 14:00–15:00 after the Teamsitzung 8:00–12:00: stays, F1 goes
+    code(berta, day, 'training') // a whole day Fortbildung: absent
+    code(carl, day, 'sick') // Krank: always absent, never touched
+    // What a Termin entered (a Fortbildung 13:00–14:00, locked like in „Nur Dienste löschen“) stays beside the Teamsitzung.
+    const event = db.insert(calendarEvents).values({ date: day, title: 'Erste Hilfe' }).returning().get()
+    shift(dora, day, 'S')
+    db.insert(entries).values({
+      employeeId: dora, date: day, kind: 'code', absenceCodeId: codeId(db, 'training'), start: 780, end: 840,
+      calendarEventId: event.id, updatedAt: 'x',
+    }).run()
+    const result = applyDayTemplate(db, admin, 1, template.id, day, 'replace')
+    expect(cell(anna, day)).toEqual(['8:00–12:00', 'Arzt 14:00–15:00'])
+    expect(cell(berta, day)).toEqual(['Fortbildung'])
+    expect(cell(carl, day)).toEqual(['Krank'])
+    expect(cell(dora, day)).toEqual(['8:00–12:00', 'Fortbildung 13:00–14:00'])
+    expect(result).toEqual({
+      filled: 2, infosKept: false,
+      skipped: [{ employeeId: berta, name: 'Berta', reason: 'absent' }, { employeeId: carl, name: 'Carl', reason: 'absent' }],
+    })
+    // A Termin inside the new duty: the person is left alone with a reason, nothing is cut.
+    const later = '2026-10-21'
+    shift(dora, later, 'S')
+    db.insert(entries).values({
+      employeeId: dora, date: later, kind: 'code', absenceCodeId: codeId(db, 'training'), start: 600, end: 660,
+      calendarEventId: event.id, updatedAt: 'x',
+    }).run()
+    expect(applyDayTemplate(db, admin, 1, template.id, later, 'replace').skipped)
+      .toEqual([{ employeeId: dora, name: 'Dora', reason: 'entry_overlap' }])
+    expect(cell(dora, later)).toEqual(['S', 'Fortbildung 10:00–11:00'])
+    // „Nur leere Felder füllen“ still leaves a day with an Arzt alone.
+    expect(applyDayTemplate(db, admin, 1, template.id, day, 'fill').skipped.find(item => item.employeeId === anna)?.reason).toBe('occupied')
+  })
+
+  it('fills Saturday and Sunday like a week template: anyone employed, a whole Büro/VZ day only on a contract day', () => {
+    const saturday = '2026-10-10'
+    const template = createWeekTemplate(db, 1, {
+      name: 'Sommerfest', kind: 'day', groupId: null,
+      entries: [meeting(anna), { employeeId: berta, weekday: 0, kind: 'code', codeId: codeId(db, 'office') }],
+    })
+    expect(applyDayTemplate(db, admin, 1, template.id, saturday, 'fill')).toEqual({
+      filled: 1, infosKept: false, skipped: [{ employeeId: berta, name: 'Berta', reason: 'day_off' }],
+    })
+    expect(cell(anna, saturday)).toEqual(['8:00–16:00'])
   })
 
   it('skips public holidays, closures, long absences and people who left – in both modes', () => {

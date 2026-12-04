@@ -3008,12 +3008,14 @@ export interface WeekTemplateApplyResult {
 export type DayTemplateApplyMode = 'fill' | 'replace'
 
 /**
- * Why a person of a Tagesvorlage was left out: absent (an absence code that day, a long absence), no working day (not
- * employed, no contract day, public holiday, full Elternzeit), a closure, the cell already filled ('fill'), a day helping
- * out in another facility, the template's duties clashing with what stays in the cell ('replace'), or no longer in the
- * facility or the template's group.
+ * Why a person of a Tagesvorlage was left out: absent (Krank and the other private codes, a whole-day absence, a long
+ * absence), no day to fill (not employed, no contract day, public holiday, full Elternzeit), a closure, the cell already
+ * filled ('fill'), a day helping out in another facility, an Arzt ('doctor_overlap') or another timed entry
+ * ('entry_overlap') inside the template's working time ('replace'), any other clash with what stays in the cell
+ * ('conflict'), or no longer in the facility or the template's group.
  */
-export type DayTemplateSkipReason = 'absent' | 'day_off' | 'closure' | 'occupied' | 'elsewhere' | 'conflict' | 'gone'
+export type DayTemplateSkipReason =
+  | 'absent' | 'day_off' | 'closure' | 'occupied' | 'elsewhere' | 'doctor_overlap' | 'entry_overlap' | 'conflict' | 'gone'
 
 export interface DayTemplateApplyResult {
   /** People whose day was filled (or whose duties were replaced). */

@@ -1054,11 +1054,17 @@ anders arbeiten.
     Dienste, Sonderdienste, Pausen, VZ, Büro) durch die der Vorlage ersetzt. Bei einer Vorlage für eine Gruppe nur die
     Dienste, die für diese Gruppe zählen; ein Dienst für eine andere Gruppe bleibt, und wenn er sich mit der Vorlage
     überschneidet, bleibt die Person ganz unverändert („überschneidet sich mit einem anderen Dienst“).
-- **Immer übersprungen** (beide Arten): wer an dem Tag abwesend ist (Urlaub, Krank, Fortbildung, **Arzt**, Schule,
-  Sonderurlaub, ÜF, Mutterschutz …, auch was ein Termin eingetragen hat, und eine längere Abwesenheit), wer an dem Tag
-  nicht arbeitet (freier Wochentag laut Vertrag, Feiertag, Elternzeit, nicht oder nicht mehr beschäftigt), Schließtage
-  und Tage, an denen die Person in einer anderen Einrichtung aushilft. Abwesenheiten, Termine und Schließtage bleiben
-  dabei immer stehen. Die Meldung danach nennt, wer übersprungen wurde und warum.
+    **Arzt und andere Einträge mit Uhrzeit** (auch was ein Termin mit Uhrzeit eingetragen hat) bleiben stehen, die
+    Dienste daneben werden ersetzt. Liegt so ein Eintrag in der Zeit der Vorlage, wird nichts gekürzt: die Person bleibt
+    unverändert („Arzttermin in der Zeit“ bzw. „Eintrag in der Zeit“).
+- **Immer übersprungen** (beide Arten): wer an dem Tag ganztägig abwesend ist (Urlaub, Fortbildung, Schule,
+  Sonderurlaub, ÜF … ohne Uhrzeit, auch was ein Termin ganztägig eingetragen hat, und eine längere Abwesenheit), wer
+  **Krank, Kind krank, Mutterschutz oder Beschäftigungsverbot** hat (immer, auch mit Uhrzeit; die Meldung sagt nur
+  „abwesend“), wer an dem Tag nicht arbeitet (freier Wochentag laut Vertrag, Feiertag, Elternzeit, nicht oder nicht mehr
+  beschäftigt; **Samstag und Sonntag** wie bei Wochenvorlagen: dort für alle Beschäftigten, Büro oder VZ als ganzer Tag
+  nur an einem Vertragstag), Schließtage und Tage, an denen die Person in einer anderen Einrichtung aushilft.
+  Abwesenheiten, Termine und Schließtage bleiben dabei immer stehen. Die Meldung danach nennt, wer übersprungen wurde
+  und warum.
 - **Info 1 / Info 2** der Vorlage kommen nur in leere Info-Felder (wie bei einer Woche).
 - **Freigegebener Monat:** Jede geänderte Zelle steht wie bei „Vorlage einsetzen“ oder „Leeren“ im Änderungsprotokoll,
   ist im Plan als geändert markiert und gehört zu den Änderungen, über die beim nächsten Freigeben benachrichtigt wird.
@@ -4909,10 +4915,13 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
   Stand, die Auswahl („n Zellen ausgewählt“ bzw. das Symbol), die Gruppe und „Aushilfe hinzufügen“ – der Plan bekommt
   mehr Platz. Derselbe Knopf („Leiste ausklappen“) holt alles zurück. Das Gerät merkt sich die Wahl (wie
   „Info-Spalten ausblenden“); am Anfang ist die Leiste ausgeklappt. **Wählt man bei eingeklappter Leiste eine Zelle
-  aus, klappt sie von selbst auf**, solange Zellen ausgewählt sind (ist die Auswahl weg, z. B. nach einem
-  Monats- oder Gruppenwechsel, ist sie wieder zu); die gemerkte Wahl bleibt „eingeklappt“. Mit dem Pfeil-Knopf lässt
-  sie sich auch während einer Auswahl einklappen; die nächste Auswahl (eine andere Zelle) klappt sie wieder auf.
-  Doppelklick, F2 und Enter zum Zeit-Eintippen und das Menü an der Zelle funktionieren auch bei eingeklappter Leiste.
+  aus, erscheinen die Knöpfe als schwebende Leiste direkt unter der Kopfzeile über dem Plan**, solange Zellen
+  ausgewählt sind (ist die Auswahl weg, z. B. nach einem Monats- oder Gruppenwechsel, verschwindet sie wieder); der
+  Plan selbst rutscht dabei nicht nach unten, ein Doppelklick trifft also die angeklickte Zelle. Die gemerkte Wahl
+  bleibt „eingeklappt“. Mit dem Pfeil-Knopf lässt sich die schwebende Leiste während einer Auswahl wegklappen; die
+  nächste Auswahl (eine andere Zelle) zeigt sie wieder. **Am Handy** (schmaler als 768 px) erscheint sie nicht von
+  selbst – sie würde mehrere Zeilen des Plans verdecken; dort klappt der Pfeil-Knopf die Leiste aus. Doppelklick, F2
+  und Enter zum Zeit-Eintippen und das Menü an der Zelle funktionieren auch bei eingeklappter Leiste.
 - **„Offen (n)“** (nicht am Tablet): die eigenen offenen Sachen wie im Kasten „Offen für dich“ auf „Mein Dienstplan“
   (Abschnitt 23, mit den Pflichtterminen zum Bestätigen), seitlich geöffnet. Der Knopf fehlt, solange nichts offen ist.
 - **Eine schmale Hinweiszeile** (nur wenn es etwas zu sagen gibt), z. B. „Was noch fehlt: 2 Punkte · Freigegeben am

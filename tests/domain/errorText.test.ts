@@ -30,6 +30,9 @@ describe('the text of a failed API call', () => {
       .toBe(`Berta, Freitag: ${de.errors.break_overlap}`)
     expect(errorMessage(failed('break_overlap'))).toBe(de.errors.break_overlap)
     expect(errorMessage(failed('template_entry_not_allowed'))).toBe(de.errors.template_entry_not_allowed)
+    // A Tagesvorlage's cell (weekday 0, kind 'day') is named „Tag“, never „Montag“.
+    expect(errorMessage(failed('break_outside_work', { employeeId: 3, weekday: 0, name: 'Anna', kind: 'day' })))
+      .toBe(`Anna, Tag: ${de.errors.break_outside_work}`)
   })
   it('keeps the plain texts and the generic one', () => {
     expect(errorMessage(failed('login_invalid'))).toBe(de.errors.login_invalid)

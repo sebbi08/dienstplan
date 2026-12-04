@@ -5,7 +5,7 @@ import { dutiesToClear } from '../../shared/domain/clearDuties'
 import { addDays, isValidIsoDate, weekday } from '../../shared/domain/dates'
 import { describeEntry } from '../../shared/domain/describe'
 import { isHolidayIn } from '../../shared/domain/holidays'
-import { isProtectedCode, PROTECTED_CODE_KEYS } from '../../shared/domain/maternity'
+import { isProtectedCode, PRIVATE_CODE_KEYS, PROTECTED_CODE_KEYS } from '../../shared/domain/maternity'
 import { longAbsenceOn } from '../../shared/domain/longAbsence'
 import { type EmploymentInfo, isEmployedOn, isWorkday, MONDAY_TO_FRIDAY } from '../../shared/domain/targets'
 import type { TimeSpan } from '../../shared/domain/time'
@@ -229,7 +229,10 @@ function resolveTemplate(db: Db, facilityId: number, input: WeekTemplateInput, k
     const conflict = templateCellConflict(day)
     if (conflict) {
       const { employeeId, weekday: refusedDay } = cell[0]!
-      throw new ServiceError(400, conflict, { employeeId, weekday: refusedDay, name: staff.get(employeeId)!.name })
+      // A Tagesvorlage's refusal says so (kind), so the message names its one day „Tag“, not „Montag“.
+      throw new ServiceError(400, conflict, {
+        employeeId, weekday: refusedDay, name: staff.get(employeeId)!.name, ...(kind === 'day' ? { kind } : {}),
+      })
     }
   }
   // Info 1 / Info 2 are the facility's day notes: only a template for the whole facility keeps them (a group template
@@ -534,15 +537,17 @@ function fillDayNote(
 /**
  * „Tagesvorlage einsetzen“ (day overview of the plan): writes the Tagesvorlage into the facility's plan on `date`, for
  * the people in it who are still the facility's staff (a group template: still the group's members; 'gone' otherwise).
- * Skipped, as filling a week skips: an entered long absence ('absent'), no working day ('day_off': not employed, no
- * contract day, public holiday, full Elternzeit, isWorkday), a closure ('closure'), a day helping out in another facility
- * ('elsewhere'), any absence code in the cell ('absent': Urlaub, Krank, Fortbildung, Arzt, Schule, Sonderurlaub, ÜF …,
- * also what a Termin entered). Then by mode:
+ * Skipped, as filling a week skips: an entered long absence ('absent'), no day to fill ('day_off', fillsDay: not
+ * employed, no contract day on Monday–Friday, public holiday, full Elternzeit; Saturday/Sunday for anyone employed, a
+ * whole Büro/VZ day only on a contract day), a closure ('closure'), a day helping out in another facility ('elsewhere'),
+ * a private code (Krank, Kind krank, Mutterschutz, Beschäftigungsverbot) or any whole-day code but VZ/Büro in the cell
+ * ('absent': Urlaub, Fortbildung, Schule, Sonderurlaub …). Then by mode:
  * - 'fill' („Nur leere Felder füllen“): only an empty cell is filled ('occupied' otherwise);
  * - 'replace' („Dienste ersetzen“): the cell's duties as „Nur Dienste löschen“ removes them (dutiesToClear: shifts,
  *   special shifts, breaks, VZ/Büro; for a group template only those counting for its group) give way to the template's.
- *   Locked entries (closure bookings, what a Termin entered) stay; a person whose remaining entries would clash with the
- *   template's (e.g. a duty for another group) is left alone ('conflict').
+ *   Timed codes (Arzt, what a Termin entered …) and locked entries stay; one of them inside the template's working time
+ *   leaves the person alone ('doctor_overlap' for Arzt, 'entry_overlap' otherwise; nothing is cut), and so does any
+ *   other clash with what stays (e.g. a duty for another group: 'conflict').
  * Info 1 / Info 2 (only a template of the whole facility) go into empty fields only (fillDayNote). Every written cell is
  * logged like the plan logs it (a released month shows it as changed); a cell without duty left loses its „Im Dienst
  * erkrankt“ marker (dropStaleSickLeave). Week templates give day_template_not_found.
@@ -585,7 +590,8 @@ export function applyDayTemplate(
         skip('absent')
         continue
       }
-      if (!isWorkday(employee.info, date)) {
+      // As filling a week: Saturday/Sunday for anyone employed (a whole Büro/VZ day only on a contract day).
+      if (!fillsDay(employee.info, date, weekday(date), group)) {
         skip('day_off')
         continue
       }
@@ -599,7 +605,11 @@ export function applyDayTemplate(
         skip('elsewhere')
         continue
       }
-      if (current.some(entry => entry.kind === 'code' && !isTargetGapCode(entry.codeKey))) {
+      // Absent: Krank, Kind krank, Mutterschutz, Beschäftigungsverbot always (whoever may not see them learns nothing more
+      // than „abwesend“), any other code but VZ/Büro when it is a whole day (Urlaub, Fortbildung, Schule …). A timed one
+      // (Arzt, a Termin's Fortbildung 13–14 …) stays in the cell.
+      if (current.some(entry => PRIVATE_CODE_KEYS.includes(entry.codeKey as CodeKey)
+        || (entry.kind === 'code' && !isTargetGapCode(entry.codeKey) && (entry.start === null || entry.end === null)))) {
         skip('absent')
         continue
       }
@@ -612,8 +622,18 @@ export function applyDayTemplate(
       )).all().map(row => row.id))
       const duties = mode === 'replace' ? dutiesToClear(current, employee.groupId, template.groupId, entry => locked.has(entry.id)) : []
       const written = group.map(({ id: _id, weekTemplateId: _template, weekday: _day, ...values }) => ({ ...values, ...keepTimesOf(values) }))
+      const kept = current.filter(entry => !duties.includes(entry))
+      // A timed code that stays (Arzt, a Termin's entry …) inside the template's working time: never cut, the person is
+      // left alone and told why (the plan refuses such an overlap too).
+      const inTheWay = kept.find(entry => entry.kind === 'code' && !isTargetGapCode(entry.codeKey) && entry.start !== null
+        && entry.end !== null && written.some(row => row.kind !== 'break' && row.start !== null && row.end !== null
+          && row.start < entry.end! && entry.start! < row.end))
+      if (inTheWay) {
+        skip(inTheWay.codeKey === 'doctor' ? 'doctor_overlap' : 'entry_overlap')
+        continue
+      }
       const day: DomainEntry[] = [
-        ...current.filter(entry => !duties.includes(entry)),
+        ...kept,
         ...written.map((row): DomainEntry => {
           const code = row.absenceCodeId === null ? undefined : codes.get(row.absenceCodeId)
           return {

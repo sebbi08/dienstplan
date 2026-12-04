@@ -26,10 +26,16 @@ function refusedCell(error: unknown): { name: string; date: string } | null {
   return typeof details?.name === 'string' && typeof details.date === 'string' ? { name: details.name, date: details.date } : null
 }
 
-/** The cell of a week template a refusal names (employee name and weekday, 0 = Monday), if the details carry it. */
-function refusedTemplateCell(error: unknown): { name: string; weekday: number } | null {
-  const details = (error as { data?: { data?: { details?: { name?: unknown; weekday?: unknown } } } } | null)?.data?.data?.details
-  return typeof details?.name === 'string' && typeof details.weekday === 'number' ? { name: details.name, weekday: details.weekday } : null
+/**
+ * The cell of a template a refusal names (employee name and weekday, 0 = Monday; kind 'day' for a Tagesvorlage), if the
+ * details carry it.
+ */
+function refusedTemplateCell(error: unknown): { name: string; weekday: number; kind: TemplateKind } | null {
+  const details = (error as { data?: { data?: { details?: { name?: unknown; weekday?: unknown; kind?: unknown } } } } | null)
+    ?.data?.data?.details
+  return typeof details?.name === 'string' && typeof details.weekday === 'number'
+    ? { name: details.name, weekday: details.weekday, kind: details.kind === 'day' ? 'day' : 'week' }
+    : null
 }
 
 /**
@@ -67,6 +73,6 @@ export function errorMessage(error: unknown): string {
   const cell = cellText ? refusedCell(error) : null
   if (cellText && cell) return cellText(cell.name, formatDayShort(cell.date, weekday(cell.date)))
   const templateCell = refusedTemplateCell(error)
-  if (code && templateCell && de.weekdaysLong[templateCell.weekday]) return templateCellMessage(code, templateCell.name, templateCell.weekday)
+  if (code && templateCell && de.weekdaysLong[templateCell.weekday]) return templateCellMessage(code, templateCell.name, templateCell.weekday, templateCell.kind)
   return errorTextOf(code)
 }
