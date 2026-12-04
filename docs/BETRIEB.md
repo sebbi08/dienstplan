@@ -4957,7 +4957,14 @@ wählen (einen Dienst-Knopf, „Sonderdienst…“ oder die Zeit direkt eintippe
   einem vorhandenen Eintrag – erst diesen Eintrag ändern oder entfernen“); es wird nichts heimlich gelöscht. VZ und
   Büro dürfen weiter im Dienst liegen. Urlaub, Krank und andere ganztägige Abwesenheiten ersetzt ein Dienst wie bisher.
 - **Nur Dienste und Sonderdienste ersetzen**: Eine zusätzliche Pause oder ein Code mit Uhrzeit (Büro, VZ, Arzt …)
-  kommt wie bisher dazu und wird bei einer Überschneidung abgelehnt.
+  kommt wie bisher dazu und wird abgelehnt, wenn die Überschneidung nicht erlaubt ist (z. B. Arzt im Dienst, zwei VZ
+  übereinander, zwei Pausen übereinander); VZ oder Büro im Dienst bleibt erlaubt.
+- **Derselbe Dienst noch einmal** (gleiche Art, gleiche Zeiten, gleiche Pause) ändert nichts: Der Eintrag bleibt mit
+  Notiz, Homeoffice und „→ Gruppe“, im freigegebenen Monat wird nichts protokolliert.
+- **Notiz, Homeoffice und „→ Gruppe“** des ersetzten Dienstes übernimmt der neue, wenn man dafür nichts Eigenes
+  angibt; ob er als Personal zählt, richtet sich nach dem neuen Dienst.
+- Die **Pause des neuen Dienstes** darf sich nicht mit einer zusätzlichen Pause überschneiden, die stehen bleibt
+  (z. B. in einer VZ) – sonst wird abgelehnt („Die Pause überschneidet sich mit einer anderen Pause.“).
 - **Mehrere Zellen** werden jede für sich entschieden (in der einen ersetzt, in der anderen dazu). Wird eine Zelle
   abgelehnt, bleibt wie bisher die ganze Auswahl unverändert.
 - In einem **freigegebenen Monat** steht jede geänderte Zelle einmal im Änderungsprotokoll (vorher/nachher, „geändert“).

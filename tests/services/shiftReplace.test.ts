@@ -6,7 +6,7 @@ import { applyToCells } from '../../server/services/entries'
 import { loadEntries } from '../../server/services/queries'
 import { releaseMonth } from '../../server/services/release'
 import type { EntryInput, SessionUser } from '../../shared/types/api'
-import { addEmployee, addFacility, addHelpOut, addUser, codeId, createTestDb, errorCode, templateId } from '../helpers/fixtures'
+import { addEmployee, addFacility, addGroup, addHelpOut, addUser, codeId, createTestDb, errorCode, templateId } from '../helpers/fixtures'
 
 const date = '2026-10-06'
 
@@ -137,6 +137,46 @@ describe('a new duty replaces an overlapping one', () => {
     db.insert(earlySickLeaves).values({ employeeId: anna, date, leftAt: 600, createdAt: '2026-10-06T10:00:00.000Z', createdBy: admin.id }).run()
     add(shift('M'))
     expect(db.select().from(earlySickLeaves).all()).toHaveLength(1)
+  })
+
+  it('leaves the cell untouched when the same duty is chosen again: no change, nothing logged', () => {
+    const mice = addGroup(db, 1, 'Mäuse')
+    add({ ...shift('F1'), note: 'Elterngespräch 10 Uhr', homeOffice: true, groupId: mice })
+    const [before] = loadEntries(db, { employeeId: anna, from: date, to: date })
+    releaseMonth(db, admin, 1, 2026, 10)
+    add(shift('F1'), [{ employeeId: anna, date }, { employeeId: ben, date }])
+    expect(loadEntries(db, { employeeId: anna, from: date, to: date })).toEqual([before])
+    // Ben's empty cell got the shift (logged); Anna's stayed as it was (nothing logged for her).
+    expect(db.select().from(changeLog).all().map(row => row.employeeId)).toEqual([ben])
+  })
+
+  it('carries the note, home office and „→ Gruppe“ of the replaced duty over unless the input sets its own', () => {
+    const mice = addGroup(db, 1, 'Mäuse')
+    const bears = addGroup(db, 1, 'Bären')
+    add({ ...shift('F1'), note: 'Elterngespräch 10 Uhr', homeOffice: true, groupId: mice })
+    add(shift('M'))
+    expect(loadEntries(db, { employeeId: anna, from: date, to: date })).toEqual([expect.objectContaining({
+      shortLabel: 'M', note: 'Elterngespräch 10 Uhr', homeOffice: true, groupId: mice, countsAsStaff: true,
+    })])
+    add({ kind: 'special', start: 480, end: 900, note: 'Neu', homeOffice: false, groupId: bears })
+    expect(loadEntries(db, { employeeId: anna, from: date, to: date })).toEqual([expect.objectContaining({
+      kind: 'special', note: 'Neu', homeOffice: false, groupId: bears,
+    })])
+    // Whether it counts as staff follows the new service (HK does not).
+    add(shift('HK'))
+    expect(loadEntries(db, { employeeId: anna, from: date, to: date })).toEqual([expect.objectContaining({
+      shortLabel: 'HK', note: 'Neu', countsAsStaff: false, groupId: bears,
+    })])
+  })
+
+  it('refuses a new duty whose own break overlaps a separate break that stays', () => {
+    add(shift('F1'))
+    add(timed('prep_time', 720, 840))
+    add({ kind: 'break', start: 800, end: 820 })
+    expect(errorCode(() => add({ kind: 'special', start: 540, end: 1020, breakStart: 795, breakEnd: 825 }))).toBe('break_overlap')
+    expect(dayOf(anna)).toEqual([['F1', 420, 795], ['prep_time', 720, 840], ['break', 800, 820]])
+    add({ kind: 'special', start: 540, end: 1020, breakStart: 840, breakEnd: 870 })
+    expect(dayOf(anna)).toEqual([['special', 540, 1020], ['prep_time', 720, 840], ['break', 800, 820]])
   })
 
   it('works the same in a helper\'s cell of the plan', () => {

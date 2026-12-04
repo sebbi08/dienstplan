@@ -83,6 +83,15 @@ describe('entering into template cells (the plan\'s always-add rule)', () => {
     expect(labels(entries, 1, 0)).toEqual(['VZ 7:30–8:30', 'M', '[14:00–14:15]'])
   })
 
+  it('keeps the entry when the same duty is chosen again, and carries note and home office over to a new one', () => {
+    const first = enter([], [monday], { kind: 'shift', templateId: 1, note: 'Elterngespräch', homeOffice: true })
+    expect(enter(first, [monday], { kind: 'shift', templateId: 1 })).toEqual(first)
+    const changed = enter(first, [monday], { kind: 'shift', templateId: 2 })
+    expect(changed).toEqual([expect.objectContaining({ shortLabel: 'M', note: 'Elterngespräch', homeOffice: true })])
+    const own = enter(changed, [monday], { kind: 'shift', templateId: 3, note: 'Neu', homeOffice: false })
+    expect(own).toEqual([expect.objectContaining({ shortLabel: 'HK', note: 'Neu', homeOffice: false, countsAsStaff: false })])
+  })
+
   it('keeps both of two duties that do not overlap, and VZ inside a duty', () => {
     let entries = enter([], [monday], { kind: 'shift', templateId: 1 })
     entries = enter(entries, [monday], { kind: 'special', start: 840, end: 960 })

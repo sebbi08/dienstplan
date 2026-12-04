@@ -3,7 +3,7 @@ import { weekday as weekdayOf } from '#shared/domain/dates'
 import type { IsoDate } from '#shared/domain/types'
 import { validateSpan } from '#shared/domain/time'
 import { describeEntry } from '#shared/domain/describe'
-import { dutiesReplacedBy } from '#shared/domain/replaceDuty'
+import { dutiesReplacedBy, sameDuty } from '#shared/domain/replaceDuty'
 import { isTargetGapCode } from '#shared/domain/warnings'
 import { workdayCount, worksOnWeekday } from '#shared/domain/targets'
 import {
@@ -114,8 +114,8 @@ function refusalOf(
 /**
  * Enters the input into every cell like the plan does (entryApplyMode): 'replace' (a whole Büro/VZ day) empties the
  * cell first; 'add' keeps it, except that a duty with times replaces a whole day and a shift or Sonderdienst replaces
- * the overlapping ones (dutiesReplacedBy, breaks left without a duty too). If any cell would break the rules,
- * nothing changes and the refusal names the first such cell.
+ * the overlapping ones (dutiesReplacedBy, breaks left without a duty too; the same duty chosen again changes nothing).
+ * If any cell would break the rules, nothing changes and the refusal names the first such cell.
  */
 export function enterIntoTemplateCells(
   entries: WeekTemplateEntryDto[], cells: TemplateCell[], input: EntryInput, context: TemplateEditorContext,
@@ -128,10 +128,18 @@ export function enterIntoTemplateCells(
     const entry = draftTemplateEntry(input, cell, context, nextId--)
     if (!entry) return { error: 'template_not_found', message: templateCellMessage('template_not_found', names.get(cell.employeeId) ?? '', cell.weekday, kind) }
     const addsWork = entry.kind !== 'break' && entry.start !== null
+    const isDuty = entry.kind === 'shift' || entry.kind === 'special'
+    // The same shift or Sonderdienst chosen again leaves the cell as it is, as in the plan.
+    if (isDuty && next.some(other => inCell(cell)(other) && sameDuty(other, entry))) continue
     next = next.filter(other => !inCell(cell)(other) || (mode === 'add' && !(addsWork && isFullDayTimed(other))))
-    // A shift or Sonderdienst replaces the overlapping ones of the cell, as in the plan (dutiesReplacedBy).
-    const replaced = new Set(dutiesReplacedBy(next.filter(inCell(cell)), entry))
-    next = [...next.filter(other => !replaced.has(other)), entry]
+    // A shift or Sonderdienst replaces the overlapping ones of the cell, as in the plan (dutiesReplacedBy), taking over
+    // the first replaced one's note and home office unless the input sets its own.
+    const replaced = dutiesReplacedBy(next.filter(inCell(cell)), entry)
+    const carried = replaced.find(other => other.kind !== 'break')
+    const written = carried
+      ? { ...entry, note: entry.note ?? carried.note, homeOffice: input.homeOffice ?? (entry.homeOffice || carried.homeOffice) }
+      : entry
+    next = [...next.filter(other => !replaced.includes(other)), written]
   }
   const refusal = refusalOf(next, cells, names, kind)
   return refusal ?? { entries: sorted(next) }

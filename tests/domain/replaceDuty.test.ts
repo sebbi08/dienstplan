@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dutiesReplacedBy } from '../../shared/domain/replaceDuty'
+import { dutiesReplacedBy, sameDuty } from '../../shared/domain/replaceDuty'
 import type { CodeKey, DomainEntry, EntryKind } from '../../shared/domain/types'
 
 const entry = (kind: EntryKind, start: number | null, end: number | null, extra: Partial<DomainEntry> = {}): DomainEntry => ({
@@ -58,6 +58,13 @@ describe('the entries a new duty replaces', () => {
   it('takes a separate break along that would overlap the new duty\'s own break', () => {
     const lunch = entry('break', 700, 720)
     expect(dutiesReplacedBy([early, lunch], middle)).toEqual([early, lunch])
+  })
+
+  it('knows the same duty chosen again: same kind, times and break', () => {
+    expect(sameDuty(middle, entry('shift', 465, 960, { breakStart: 700, breakEnd: 730, note: 'x' } as Partial<DomainEntry>))).toBe(true)
+    expect(sameDuty(middle, entry('special', 465, 960, { breakStart: 700, breakEnd: 730 }))).toBe(false)
+    expect(sameDuty(middle, entry('shift', 465, 960))).toBe(false)
+    expect(sameDuty(early, entry('shift', 420, 780))).toBe(false)
   })
 
   it('leaves breaks of other duties alone', () => {

@@ -6,6 +6,15 @@ const overlaps = (entry: DomainEntry, start: number, end: number): boolean =>
   entry.start !== null && entry.end !== null && entry.start < end && start < entry.end
 
 /**
+ * Whether `added` is the same duty as `existing` chosen again (same kind, times and break): the cell is then left
+ * untouched, keeping the entry's note, home office and group (review ruling 2026-12-04).
+ */
+export function sameDuty(existing: DomainEntry, added: DomainEntry): boolean {
+  return existing.kind === added.kind && existing.start === added.start && existing.end === added.end
+    && existing.breakStart === added.breakStart && existing.breakEnd === added.breakEnd
+}
+
+/**
  * „Dienst ändern: einfach den neuen Dienst wählen“ (decision 2026-12-04): which entries of a cell a newly added shift
  * or Sonderdienst replaces. Those are the cell's shifts and Sonderdienste that overlap its time (their own break goes
  * with them), and the separate breaks that lay inside one of them and no longer fit the day (breakConflict: outside

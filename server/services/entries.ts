@@ -6,7 +6,7 @@ import { dutiesToClear } from '../../shared/domain/clearDuties'
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import { PRIVATE_CODE_KEYS } from '../../shared/domain/maternity'
-import { dutiesReplacedBy } from '../../shared/domain/replaceDuty'
+import { dutiesReplacedBy, sameDuty } from '../../shared/domain/replaceDuty'
 import { can } from '../../shared/domain/permissions'
 import { checkedSpecialLeaveReason } from '../../shared/domain/specialLeave'
 import { dailyTarget } from '../../shared/domain/targets'
@@ -250,9 +250,12 @@ export function dropStaleSickLeave(db: Db, cell: CellRef): void {
  * keeps its entries, except that a working duty (shift, special shift, timed code) replaces a full-day absence
  * (daily_target code such as Urlaub or Krank) and a whole Büro/VZ day without times (isFullDayTimed), and a shift or
  * special shift replaces the shifts and special shifts it overlaps (dutiesReplacedBy: „Dienst ändern: einfach den neuen
- * Dienst wählen“, breaks left without a duty go too). Working entries may not overlap each other (VZ/Büro may overlap a
- * shift): a kept entry such as Arzt still refuses the cell (entries_overlap). Urlaub (not a closure booking) for someone with „Urlaub nur
- * an Schließtagen“ only within the counted entitlement (400 closure_only_leave, see assertClosureOnlyLeave in leave.ts).
+ * Dienst wählen“, breaks left without a duty go too; the new duty takes over the replaced one's note, home office and
+ * „→ Gruppe“ unless the input sets its own, and the same duty chosen again leaves the cell untouched). Working entries
+ * may not overlap each other (VZ/Büro may overlap a shift): a kept entry such as Arzt still refuses the cell
+ * (entries_overlap), and the new entry's own break may not overlap a break that stays (break_overlap). Urlaub (not a
+ * closure booking) for someone with „Urlaub nur an Schließtagen“ only within the counted entitlement (400
+ * closure_only_leave, see assertClosureOnlyLeave in leave.ts).
  * Returns whether days already „abwesend“ were left alone („Krank melden“ without the right, see privateCellsToSkip).
  * 'clear_duties' („Nur Dienste löschen“) removes only the duties (see clearDuties).
  */
@@ -301,6 +304,8 @@ export function applyToCells(
   const addsWork = mode === 'add' && values !== null && values.start != null && (values.kind === 'shift'
     || values.kind === 'special' || (values.kind === 'code' && codeCreditMode(db, values.absenceCodeId) === 'timed'))
   const isTimedCode = values?.kind === 'code' && codeCreditMode(db, values.absenceCodeId) === 'timed'
+  const addedCodeKey = codeKeyOf(db, values?.absenceCodeId)
+  const addedCreditMode: CreditMode = values?.kind === 'code' ? codeCreditMode(db, values.absenceCodeId) ?? 'none' : 'timed'
   if (isAbsence && cells.some(isHelperCell)) throw new ServiceError(400, 'help_code_not_allowed')
   const unique = [...new Map(cells.map(cell => [cellKey(cell.employeeId, cell.date), cell])).values()]
   // „Kind krank“ may name one of the employee's children (the cells must all be that employee's); other entries none.
@@ -333,6 +338,14 @@ export function applyToCells(
       const wholeDay = and(eq(entries.employeeId, cell.employeeId), eq(entries.date, cell.date))
       /** The home facility's closure booking replaced by this help-out (logged there after the write). */
       let replacedHome: ReplacedClosureDay | null = null
+      /** The duty an added shift or Sonderdienst replaced (its note, home office and group carry over). */
+      let carried: EntryDto | null = null
+      /** The entry to write, as the day's rules see it. */
+      const added: DomainEntry | null = values && {
+        employeeId: cell.employeeId, date: cell.date, kind: values.kind, codeKey: addedCodeKey, creditMode: addedCreditMode,
+        start: values.start ?? null, end: values.end ?? null, breakStart: values.breakStart ?? null,
+        breakEnd: values.breakEnd ?? null, countsAsStaff: values.countsAsStaff ?? true,
+      }
       // Clearing a helper's day that belongs to another plan (e.g. a home closure day in a cleared range) leaves it alone.
       if (helper && !values && owner !== null && owner !== facilityId) continue
       if (helper && owner === 'home') {
@@ -360,18 +373,18 @@ export function applyToCells(
         }
       }
       else if (addsWork) {
-        for (const existing of loadEntries(tx, cellFilter)) {
+        const day = loadEntries(tx, cellFilter)
+        // The same shift or Sonderdienst chosen again leaves the cell as it is (its note, home office and group stay).
+        if ((added!.kind === 'shift' || added!.kind === 'special') && day.some(existing => sameDuty(existing, added!))) continue
+        for (const existing of day) {
           if (existing.creditMode === 'daily_target' || isFullDayTimed(existing)) tx.delete(entries).where(eq(entries.id, existing.id)).run()
         }
         // „Dienst ändern: einfach den neuen Dienst wählen“: a shift or Sonderdienst replaces the overlapping ones (and
-        // breaks left without a duty); what stays is checked below as before.
-        const { kind, start, end, breakStart, breakEnd, countsAsStaff } = values!
-        const added: DomainEntry = {
-          employeeId: cell.employeeId, date: cell.date, kind, codeKey: null, creditMode: 'timed', start: start ?? null,
-          end: end ?? null, breakStart: breakStart ?? null, breakEnd: breakEnd ?? null, countsAsStaff: countsAsStaff ?? true,
-        }
-        const replaced = dutiesReplacedBy(loadEntries(tx, cellFilter), added)
+        // breaks left without a duty); what stays is checked below as before. The new duty takes over the first
+        // replaced one's note, home office and „→ Gruppe“ unless the input sets its own.
+        const replaced = dutiesReplacedBy(loadEntries(tx, cellFilter), added!)
         if (replaced.length > 0) tx.delete(entries).where(inArray(entries.id, replaced.map(entry => entry.id))).run()
+        carried = replaced.find(entry => entry.kind !== 'break') ?? null
       }
       if (values?.kind === 'break') {
         const conflict = breakConflict(loadEntries(tx, cellFilter), values.start!, values.end!)
@@ -384,11 +397,22 @@ export function applyToCells(
           && other.start !== null && other.end !== null && start < other.end && other.start < end
           && (isTargetGapCode(other.codeKey) === isGapCode || isAwayCode(other.codeKey) || isAwayCode(codeKeyOf(tx, values.absenceCodeId))))
         if (overlapping) throw new ServiceError(400, 'entries_overlap', refusedCell(tx, cell))
+        // Its own break may not overlap a separate break that stays (as the template editor checks).
+        if (added && added.breakStart !== null && added.breakEnd !== null) {
+          const conflict = breakConflict([...loadEntries(tx, cellFilter), added], added.breakStart, added.breakEnd, { ignoreBreakOf: added })
+          if (conflict) throw new ServiceError(400, conflict)
+        }
       }
       if (values) {
         tx.insert(entries).values({
           ...values, employeeId: cell.employeeId, date: cell.date, helpFacilityId: helper ? facilityId : null,
-          groupId: helper ? groupId : storedGroup(groupId, own.get(cell.employeeId)),
+          ...(carried && {
+            note: values.note ?? carried.note,
+            homeOffice: input?.homeOffice ?? (values.homeOffice || carried.homeOffice),
+          }),
+          groupId: carried && inputGroupId === null
+            ? carried.groupId
+            : helper ? groupId : storedGroup(groupId, own.get(cell.employeeId)),
           closureId: options.closureId ?? null, updatedAt: now, updatedBy: actor.id, employeeChildId,
           specialLeaveReason: specialLeave.reason, specialLeaveText: specialLeave.text,
         }).run()
