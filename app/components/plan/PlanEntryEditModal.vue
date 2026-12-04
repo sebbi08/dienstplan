@@ -5,7 +5,7 @@ import { canBeHomeOffice, isWorkEntry } from '#shared/domain/balance'
 import type { EntryDto, EntryTimesInput, MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { cellSecondBreak, secondBreakChange, secondBreakInput } from '~/utils/timeEntry'
-import { exceedsMaxDailyWith, workTime } from '~/utils/workTime'
+import { exceedsMaxDailyWith, secondBreakProblem, workTime } from '~/utils/workTime'
 
 /**
  * Changes the times of one clicked entry; a fixed shift with other start/end becomes a special shift. With groups, a
@@ -41,6 +41,11 @@ const others = computed(() => {
 /** „2. Pause“: the day's separate break inside the duty, as the server finds it (secondBreakOf); others stay chips. */
 const loadedSecond = computed(() => (props.entry ? cellSecondBreak(others.value, props.entry) : null))
 const secondShown = ref(false)
+/** What is wrong with the typed „2. Pause“ (outside the times, overlapping the first break), live. */
+const secondProblem = computed(() => {
+  const problem = secondBreakProblem(form)
+  return problem ? de.spanErrors[problem] : null
+})
 /** „Volle Dauer anrechnen“: a Fortbildung (crediting the daily target) with times. */
 const fullCreditAllowed = computed(() => props.entry?.kind === 'code' && props.entry.codeKey === 'training' && props.entry.creditMode === 'daily_target')
 /** Shifts, special shifts and timed codes (Büro, VZ) can be home office; breaks cannot. */
@@ -159,7 +164,7 @@ function markSick() {
           <UFormField :label="de.modal.breakStart"><TimeInput v-model="form.breakStart" /></UFormField>
           <UFormField :label="de.modal.breakEnd"><TimeInput v-model="form.breakEnd" /></UFormField>
           <p class="col-span-2 text-xs text-gray-500">{{ de.modal.editBreakHint }}</p>
-          <PlanSecondBreakFields v-model:start="form.break2Start" v-model:end="form.break2End" v-model:shown="secondShown" />
+          <PlanSecondBreakFields v-model:start="form.break2Start" v-model:end="form.break2End" v-model:shown="secondShown" :problem="secondProblem" />
         </template>
         <p v-if="hint" class="col-span-2 text-sm text-gray-700" aria-live="polite">
           {{ de.modal.workTime(formatDuration(hint.present), formatDuration(hint.worked)) }} ·

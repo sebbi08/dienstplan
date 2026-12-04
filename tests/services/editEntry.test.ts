@@ -184,10 +184,42 @@ describe('the „2. Pause“ of the entry dialog', () => {
     expect(errorCode(() => add({ kind: 'break', start: 735, end: 780, secondBreak: { start: 740, end: 760 } }))).toBe('second_break_not_allowed')
     expect(errorCode(() => add({ kind: 'code', codeId: codeId(db, 'office'), secondBreak: { start: 740, end: 760 } }))).toBe('second_break_not_allowed')
     expect(cellEntries()).toEqual([])
-    // A separate break already in the cell (kept by the new duty) may not overlap it either.
+    // A further separate break the cell keeps (not the replaced duty's „2. Pause“) may not overlap it either.
     add({ kind: 'special', start: 480, end: 1140 })
+    add({ kind: 'break', start: 700, end: 715 })
+    add({ kind: 'break', start: 760, end: 775 })
+    expect(errorCode(() => add({ kind: 'special', ...duty, secondBreak: { start: 770, end: 790 } }))).toBe('break_overlap')
+    expect(cellEntries()).toMatchObject([{ kind: 'special', start: 480 }, { kind: 'break', start: 700 }, { kind: 'break', start: 760 }])
+  })
+  it('applies a „2. Pause“ typed with the duty the cell already holds: added, changed, or nothing when identical', () => {
+    addDuty()
+    releaseMonth(db, admin, 1, 2026, 10)
+    add({ kind: 'special', ...duty, secondBreak: { start: 735, end: 780 } })
+    expect(cellEntries()).toMatchObject([{ kind: 'special', start: 585, end: 1140 }, { kind: 'break', start: 735, end: 780 }])
+    expect(log()).toEqual([expect.objectContaining({ before: '9:45–19:00 [10:30–10:45]', after: '9:45–19:00 [10:30–10:45] + [12:15–13:00]' })])
+    add({ kind: 'special', ...duty, secondBreak: { start: 750, end: 795 } })
+    expect(breaks()).toEqual([[750, 795]])
+    expect(log()).toHaveLength(2)
+    // The same duty and the same „2. Pause“ again: nothing changes, nothing is logged.
+    add({ kind: 'special', ...duty, secondBreak: { start: 750, end: 795 } })
+    add({ kind: 'special', ...duty })
+    expect(breaks()).toEqual([[750, 795]])
+    expect(log()).toHaveLength(2)
+    // The same duty with a „2. Pause“ overlapping another break of the cell is refused, writing nothing.
+    add({ kind: 'break', start: 900, end: 915 })
+    expect(errorCode(() => add({ kind: 'special', ...duty, secondBreak: { start: 890, end: 905 } }))).toBe('break_overlap')
+    expect(breaks()).toEqual([[750, 795], [900, 915]])
+  })
+  it('lets the typed „2. Pause“ of a changed duty take the place of the replaced duty\'s one', () => {
+    addDuty()
     add({ kind: 'break', start: 735, end: 780 })
-    expect(errorCode(() => add({ kind: 'special', ...duty, secondBreak: { start: 760, end: 790 } }))).toBe('break_overlap')
-    expect(cellEntries()).toMatchObject([{ kind: 'special', start: 480 }, { kind: 'break', start: 735 }])
+    add({ kind: 'break', start: 1000, end: 1015 })
+    // 9:45–19:15 with 12:30–13:00: the old 12:15–13:00 is replaced (no overlap refusal), 16:40 stays.
+    add({ kind: 'special', ...duty, end: 1155, secondBreak: { start: 750, end: 780 } })
+    expect(cellEntries()).toMatchObject([{ kind: 'special', start: 585, end: 1155 }, { kind: 'break' }, { kind: 'break' }])
+    expect(breaks()).toEqual([[750, 780], [1000, 1015]])
+    // A new „2. Pause“ elsewhere also replaces it instead of adding a third break.
+    add({ kind: 'special', ...duty, secondBreak: { start: 900, end: 930 } })
+    expect(breaks()).toEqual([[900, 930], [1000, 1015]])
   })
 })

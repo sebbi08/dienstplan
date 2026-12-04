@@ -112,10 +112,21 @@ function refusalOf(
   return null
 }
 
+/** The draft with the cell's „2. Pause“ at these times: the shown break changed (and relabelled), or a new break draft. */
+function withSecondBreak(
+  entries: WeekTemplateEntryDto[], shown: WeekTemplateEntryDto | null, second: BreakSpan, cell: TemplateCell,
+  context: TemplateEditorContext, id: number,
+): WeekTemplateEntryDto[] {
+  if (!shown) return [...entries, draftTemplateEntry({ kind: 'break', start: second.start, end: second.end }, cell, context, id)!]
+  const label = describeEntry({ kind: 'break', start: second.start, end: second.end }, null, null)
+  return entries.map(entry => (entry === shown ? { ...shown, ...second, label } : entry))
+}
+
 /**
  * Enters the input into every cell like the plan does (entryApplyMode): 'replace' (a whole Büro/VZ day) empties the
  * cell first; 'add' keeps it, except that a duty with times replaces a whole day and a shift or Sonderdienst replaces
- * the overlapping ones (dutiesReplacedBy, breaks left without a duty too; the same duty chosen again changes nothing).
+ * the overlapping ones (dutiesReplacedBy, breaks left without a duty too; the same duty chosen again changes nothing
+ * but a differing „2. Pause“). A typed „2. Pause“ takes the place of the replaced duty's one, as on the server.
  * If any cell would break the rules, nothing changes and the refusal names the first such cell.
  */
 export function enterIntoTemplateCells(
@@ -130,21 +141,32 @@ export function enterIntoTemplateCells(
     if (!entry) return { error: 'template_not_found', message: templateCellMessage('template_not_found', names.get(cell.employeeId) ?? '', cell.weekday, kind) }
     const addsWork = entry.kind !== 'break' && entry.start !== null
     const isDuty = entry.kind === 'shift' || entry.kind === 'special'
-    // The same shift or Sonderdienst chosen again leaves the cell as it is, as in the plan.
-    if (isDuty && next.some(other => inCell(cell)(other) && sameDuty(other, entry))) continue
+    // The same shift or Sonderdienst chosen again leaves the duty as it is, as in the plan; only a typed „2. Pause“
+    // that differs from the duty's shown one is applied (its times changed, or added).
+    const held = isDuty ? next.find(other => inCell(cell)(other) && sameDuty(other, entry)) : undefined
+    if (held) {
+      const shown = secondBreakOf(next.filter(inCell(cell)), held)
+      const second = input.secondBreak
+      if (second && !(shown && shown.start === second.start && shown.end === second.end)) {
+        next = withSecondBreak(next, shown, second, cell, context, nextId--)
+      }
+      continue
+    }
     next = next.filter(other => !inCell(cell)(other) || (mode === 'add' && !(addsWork && isFullDayTimed(other))))
     // A shift or Sonderdienst replaces the overlapping ones of the cell, as in the plan (dutiesReplacedBy), taking over
     // the first replaced one's note and home office unless the input sets its own.
-    const replaced = dutiesReplacedBy(next.filter(inCell(cell)), entry)
+    const current = next.filter(inCell(cell))
+    const replaced = dutiesReplacedBy(current, entry)
     const carried = replaced.find(other => other.kind !== 'break')
+    // A typed „2. Pause“ takes the place of the replaced duty's one (secondBreakOf), as the server does.
+    const oldSecond = input.secondBreak && carried ? secondBreakOf(current, carried) : null
+    const gone = oldSecond ? [...replaced, oldSecond] : replaced
     const written = carried
       ? { ...entry, note: entry.note ?? carried.note, homeOffice: input.homeOffice ?? (entry.homeOffice || carried.homeOffice) }
       : entry
-    next = [...next.filter(other => !replaced.includes(other)), written]
+    next = [...next.filter(other => !gone.includes(other)), written]
     // „2. Pause“ of the dialog: a separate break of the cell beside the entry, as the server writes it.
-    if (input.secondBreak && addsWork) {
-      next = [...next, draftTemplateEntry({ kind: 'break', start: input.secondBreak.start, end: input.secondBreak.end }, cell, context, nextId--)!]
-    }
+    if (input.secondBreak && addsWork) next = withSecondBreak(next, null, input.secondBreak, cell, context, nextId--)
   }
   const refusal = refusalOf(next, cells, names, kind)
   return refusal ?? { entries: sorted(next) }
@@ -213,14 +235,7 @@ export function editTemplateEntry(
   if (secondBreak !== undefined) {
     const shown = secondBreakOf(entries.filter(candidate => inCell(entry)(candidate)), entry)
     if (secondBreak === null) next = next.filter(candidate => candidate !== shown)
-    else if (shown) {
-      const label = describeEntry({ kind: 'break', start: secondBreak.start, end: secondBreak.end }, null, null)
-      next = next.map(candidate => (candidate === shown ? { ...shown, ...secondBreak, label } : candidate))
-    }
-    else {
-      const nextId = Math.min(0, ...entries.map(candidate => candidate.id)) - 1
-      next = [...next, draftTemplateEntry({ kind: 'break', start: secondBreak.start, end: secondBreak.end }, entry, context, nextId)!]
-    }
+    else next = withSecondBreak(next, shown, secondBreak, entry, context, Math.min(0, ...entries.map(candidate => candidate.id)) - 1)
   }
   return refusalOf(next, [entry], names, templateKind) ?? { entries: sorted(next) }
 }

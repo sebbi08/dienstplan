@@ -406,10 +406,33 @@ describe('the „2. Pause“ in the template editor (a separate break of the cel
       { employeeId: 1, weekday: 0, kind: 'break', start: 735, end: 780 },
     ])
   })
-  it('refuses a second break overlapping a break the cell keeps, changing nothing', () => {
-    const entries = enter(enter([], [monday], { kind: 'special', start: 480, end: 1140 }), [monday], { kind: 'break', start: 735, end: 780 })
-    expect(enterIntoTemplateCells(entries, [monday], { kind: 'special', ...duty, secondBreak: { start: 760, end: 790 } }, context, names))
+  it('refuses a second break overlapping a further break the cell keeps, changing nothing', () => {
+    let entries = enter(enter([], [monday], { kind: 'special', start: 480, end: 1140 }), [monday], { kind: 'break', start: 700, end: 715 })
+    entries = enter(entries, [monday], { kind: 'break', start: 760, end: 775 })
+    expect(enterIntoTemplateCells(entries, [monday], { kind: 'special', ...duty, secondBreak: { start: 770, end: 790 } }, context, names))
       .toEqual({ error: 'break_overlap', message: expect.stringContaining('Anna, Montag') })
+  })
+  it('applies a „2. Pause“ typed with the duty the cell already holds: added, changed, or nothing when identical', () => {
+    let entries = enter([], [monday], { kind: 'special', ...duty })
+    const id = entries[0]!.id
+    entries = enter(entries, [monday], { kind: 'special', ...duty, secondBreak: { start: 735, end: 780 } })
+    expect(entries.find(e => e.kind === 'special')!.id).toBe(id)
+    expect(labels(entries, 1, 0)).toEqual(['9:45–19:00', '[12:15–13:00]'])
+    entries = enter(entries, [monday], { kind: 'special', ...duty, secondBreak: { start: 750, end: 795 } })
+    expect(breaksOf(entries)).toEqual([[750, 795]])
+    expect(labels(entries, 1, 0)).toEqual(['9:45–19:00', '[12:30–13:15]'])
+    const same = enter(entries, [monday], { kind: 'special', ...duty, secondBreak: { start: 750, end: 795 } })
+    expect(same).toEqual(entries)
+    entries = enter(entries, [monday], { kind: 'break', start: 900, end: 915 })
+    expect(enterIntoTemplateCells(entries, [monday], { kind: 'special', ...duty, secondBreak: { start: 890, end: 905 } }, context, names))
+      .toMatchObject({ error: 'break_overlap' })
+  })
+  it('lets the typed „2. Pause“ of a changed duty take the place of the replaced duty\'s one', () => {
+    let entries = enter(enter([], [monday], { kind: 'special', ...duty }), [monday], { kind: 'break', start: 735, end: 780 })
+    entries = enter(entries, [monday], { kind: 'break', start: 1000, end: 1015 })
+    entries = enter(entries, [monday], { kind: 'special', ...duty, end: 1155, secondBreak: { start: 750, end: 780 } })
+    expect(entries.filter(e => e.kind === 'special').map(e => e.end)).toEqual([1155])
+    expect(breaksOf(entries)).toEqual([[750, 780], [1000, 1015]])
   })
   it('changes, adds and deletes the shown second break with the entry\'s times', () => {
     let entries = enter(enter([], [monday], { kind: 'special', ...duty }), [monday], { kind: 'break', start: 900, end: 915 })

@@ -5109,6 +5109,12 @@ Seit 04.12.2026 lässt sich eine zweite Pause direkt im Dialog eintragen – bei
 - **Beim Bearbeiten** zeigt der Dialog eine zusätzliche Pause, die im Eintrag liegt, als „2. Pause“ (gibt es mehrere,
   die früheste; die anderen bleiben eigene Einträge und lassen sich wie bisher anklicken). Felder leeren löscht diese
   Pause, geänderte Zeiten ändern sie.
+- **Neu eintragen mit 2. Pause** (Sonderdienst…, Code mit Uhrzeit, Zeit eintippen): Hat die Zelle genau diesen Dienst
+  schon, bleibt der Dienst und nur die 2. Pause wird eingetragen oder geändert (dieselbe 2. Pause noch einmal ändert
+  nichts). Ersetzt der neue Dienst einen alten, tritt die neue 2. Pause an die Stelle von dessen 2. Pause – es entsteht
+  keine dritte Pause, und eine Überschneidung mit der alten wird nicht abgelehnt.
+- Die Zeile mit Anwesend/Arbeitszeit zeigt statt der Zahlen, was an der 2. Pause nicht stimmt („Die 2. Pause muss
+  innerhalb der Arbeitszeit liegen.“ bzw. „Die beiden Pausen dürfen sich nicht überschneiden.“).
 - **Zeit eintippen** (Doppelklick, F2 oder Enter an der Zelle): ein zweites „P“ ist die zweite Pause, z. B.
   „9:45-19 P 10:30-10:45 P 12:15-13“. Mehr als zwei Pausen gehen dort nicht; eine weitere bleibt über „Zusätzliche
   Pause…“ möglich.

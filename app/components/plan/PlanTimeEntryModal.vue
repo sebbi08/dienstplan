@@ -4,7 +4,7 @@ import type { CodeDto, EntryInput } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { allowsFullCredit, allowsFullDay, allowsHomeOffice, timeEntryInput } from '~/utils/timeEntry'
 import type { LawEntry } from '#shared/domain/workingTimeLaw'
-import { exceedsMaxDailyWith, workTime } from '~/utils/workTime'
+import { exceedsMaxDailyWith, secondBreakProblem, workTime } from '~/utils/workTime'
 
 /** `dayEntries`: per selected cell the entries it already holds (for the § 3 ArbZG hint); missing = no such hint. */
 const props = defineProps<{ code: CodeDto | null; dayEntries?: LawEntry[][] }>()
@@ -14,6 +14,11 @@ const emit = defineEmits<{ submit: [entry: EntryInput] }>()
 const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', break2Start: '', break2End: '', note: '', homeOffice: false, fullCredit: false })
 /** „+ zweite Pause“ pressed: the „2. Pause“ fields show. */
 const secondShown = ref(false)
+/** What is wrong with the typed „2. Pause“ (outside the times, overlapping the first break), live. */
+const secondProblem = computed(() => {
+  const problem = secondBreakProblem(form)
+  return problem ? de.spanErrors[problem] : null
+})
 const error = ref('')
 const hint = computed(() => workTime(form))
 /** More than 10 hours with the cell's other entries (one of several cells is enough). */
@@ -57,7 +62,7 @@ function submit() {
         <p v-if="fullDayAllowed" class="col-span-2 text-sm text-gray-600">{{ de.modal.fullDayHint }}</p>
         <UFormField :label="de.modal.breakStart"><TimeInput v-model="form.breakStart" /></UFormField>
         <UFormField :label="de.modal.breakEnd"><TimeInput v-model="form.breakEnd" /></UFormField>
-        <PlanSecondBreakFields v-model:start="form.break2Start" v-model:end="form.break2End" v-model:shown="secondShown" />
+        <PlanSecondBreakFields v-model:start="form.break2Start" v-model:end="form.break2End" v-model:shown="secondShown" :problem="secondProblem" />
         <p v-if="hint" class="col-span-2 text-sm text-gray-700" aria-live="polite">
           {{ de.modal.workTime(formatDuration(hint.present), formatDuration(hint.worked)) }} ·
           <span :class="hint.ok ? 'text-green-700' : 'text-amber-700'">{{ de.modal.legalBreak(hint.required, hint.ok) }}</span>

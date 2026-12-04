@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exceedsMaxDailyWith, workTime } from '../../app/utils/workTime'
+import { exceedsMaxDailyWith, secondBreakProblem, workTime } from '../../app/utils/workTime'
 import { shift } from '../helpers/entries'
 
 const times = (start: string, end: string, breakStart = '', breakEnd = '') => ({ start, end, breakStart, breakEnd })
@@ -46,6 +46,20 @@ describe('workTime', () => {
   it('is null while the second break is half filled or unreadable', () => {
     expect(workTime({ ...times('7:00', '15:30'), break2Start: '12:00', break2End: '' })).toBeNull()
     expect(workTime({ ...times('7:00', '15:30'), break2Start: '12:00', break2End: 'xx' })).toBeNull()
+  })
+
+  it('is null while the second break lies outside the times, and names that problem', () => {
+    const outside = { ...times('7:00', '15:00'), break2Start: '15:00', break2End: '15:30' }
+    expect(workTime(outside)).toBeNull()
+    expect(secondBreakProblem(outside)).toBe('second_break_outside')
+    expect(secondBreakProblem({ ...times('7:00', '15:00'), break2Start: '12:30', break2End: '12:00' })).toBe('second_break_outside')
+    expect(secondBreakProblem({ ...times('9:45', '19:00', '10:30', '10:45'), break2Start: '10:40', break2End: '13:00' })).toBe('breaks_overlap')
+    expect(exceedsMaxDailyWith({ ...times('6:00', '17:00'), break2Start: '17:00', break2End: '18:00' }, { kind: 'special', creditMode: 'timed', codeKey: null }, [[]])).toBe(false)
+    // Nothing to say while it fits, is empty or the times are not complete yet.
+    expect(secondBreakProblem({ ...times('7:00', '15:00'), break2Start: '12:00', break2End: '12:30' })).toBeNull()
+    expect(secondBreakProblem(times('7:00', '15:00'))).toBeNull()
+    expect(secondBreakProblem({ ...times('7:00', ''), break2Start: '15:00', break2End: '15:30' })).toBeNull()
+    expect(secondBreakProblem({ ...times('7:00', '15:00'), break2Start: '15:00', break2End: '' })).toBeNull()
   })
 
   it('is null while the two breaks overlap (they would count twice)', () => {

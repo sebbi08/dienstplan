@@ -6,7 +6,7 @@ import type { WeekTemplateEntryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { secondBreakChange, secondBreakInput } from '~/utils/timeEntry'
 import { detachesFromButton, type TemplateEntryTimes } from '~/utils/weekTemplateEditor'
-import { exceedsMaxDailyWith, workTime } from '~/utils/workTime'
+import { exceedsMaxDailyWith, secondBreakProblem, workTime } from '~/utils/workTime'
 
 /**
  * Changes the times of one clicked template entry, like the plan's entry dialog (PlanEntryEditModal): start, end, the
@@ -28,6 +28,11 @@ const isBreak = computed(() => props.entry?.kind === 'break')
 /** „2. Pause“: the cell's separate break inside the entry (secondBreakOf, as editTemplateEntry finds it). */
 const loadedSecond = computed(() => (props.entry ? secondBreakOf(props.others, props.entry) : null))
 const secondShown = ref(false)
+/** What is wrong with the typed „2. Pause“ (outside the times, overlapping the first break), live. */
+const secondProblem = computed(() => {
+  const problem = secondBreakProblem(form)
+  return problem ? de.spanErrors[problem] : null
+})
 const homeOfficeAllowed = computed(() => props.entry !== null && isWorkEntry(props.entry) && canBeHomeOffice(props.entry.codeKey))
 const hint = computed(() => (isBreak.value ? null : workTime(form)))
 const overMaxDaily = computed(() => {
@@ -111,7 +116,7 @@ function submit() {
           <UFormField :label="de.modal.breakStart"><TimeInput v-model="form.breakStart" /></UFormField>
           <UFormField :label="de.modal.breakEnd"><TimeInput v-model="form.breakEnd" /></UFormField>
           <p class="col-span-2 text-xs text-gray-500">{{ de.modal.editBreakHint }}</p>
-          <PlanSecondBreakFields v-model:start="form.break2Start" v-model:end="form.break2End" v-model:shown="secondShown" />
+          <PlanSecondBreakFields v-model:start="form.break2Start" v-model:end="form.break2End" v-model:shown="secondShown" :problem="secondProblem" />
         </template>
         <p v-if="hint" class="col-span-2 text-sm text-gray-700" aria-live="polite">
           {{ de.modal.workTime(formatDuration(hint.present), formatDuration(hint.worked)) }} ·

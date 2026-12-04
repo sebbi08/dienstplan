@@ -134,6 +134,24 @@ function insertBreak(
   }).run()
 }
 
+/**
+ * Gives a duty the cell already holds the typed „2. Pause“: its shown separate break (secondBreakOf) gets the times, or
+ * one is added when there is none. It may not overlap another break of the day (break_overlap). False when the shown
+ * break has these times already (nothing to write).
+ */
+function applySecondBreak(
+  tx: Db, cell: CellRef, day: EntryDto[], duty: EntryDto, secondBreak: BreakSpan, helpFacilityId: number | null,
+  actor: SessionUser, now: string, closureId: number | null,
+): boolean {
+  const shown = secondBreakOf(day, duty)
+  if (shown && shown.start === secondBreak.start && shown.end === secondBreak.end) return false
+  const conflict = breakConflict(day.filter(entry => entry !== shown), secondBreak.start, secondBreak.end)
+  if (conflict) throw new ServiceError(400, conflict)
+  if (shown) tx.update(entries).set({ ...secondBreak, updatedAt: now, updatedBy: actor.id }).where(eq(entries.id, shown.id)).run()
+  else insertBreak(tx, cell, secondBreak, helpFacilityId, actor, now, closureId)
+  return true
+}
+
 /** The reason of a „Sonderurlaub“ input as stored (none without an input); a bad one gives 400 with its code. */
 function specialLeaveOf(input: EntryInput | null): { reason: string | null; text: string | null } {
   if (!input) return { reason: null, text: null }
@@ -284,7 +302,8 @@ export function dropStaleSickLeave(db: Db, cell: CellRef): void {
  * closure booking) for someone with „Urlaub nur an Schließtagen“ only within the counted entitlement (400
  * closure_only_leave, see assertClosureOnlyLeave in leave.ts).
  * An input's `secondBreak` („2. Pause“) is written as a separate break entry beside the new entry in each cell
- * (checkedSecondBreak; break_overlap against a break the cell keeps).
+ * (checkedSecondBreak; break_overlap against a break the cell keeps). It takes the place of a replaced duty's shown
+ * break (secondBreakOf); for the same duty chosen again only the 2. Pause is applied (applySecondBreak).
  * Returns whether days already „abwesend“ were left alone („Krank melden“ without the right, see privateCellsToSkip).
  * 'clear_duties' („Nur Dienste löschen“) removes only the duties (see clearDuties).
  */
@@ -371,6 +390,8 @@ export function applyToCells(
       let replacedHome: ReplacedClosureDay | null = null
       /** The duty an added shift or Sonderdienst replaced (its note, home office and group carry over). */
       let carried: EntryDto | null = null
+      /** The same shift or Sonderdienst the cell already holds (it stays; only a typed „2. Pause“ is applied to it). */
+      let held: EntryDto | null = null
       /** The entry to write, as the day's rules see it. */
       const added: DomainEntry | null = values && {
         employeeId: cell.employeeId, date: cell.date, kind: values.kind, codeKey: addedCodeKey, creditMode: addedCreditMode,
@@ -405,23 +426,35 @@ export function applyToCells(
       }
       else if (addsWork) {
         const day = loadEntries(tx, cellFilter)
-        // The same shift or Sonderdienst chosen again leaves the cell as it is (its note, home office and group stay).
-        if ((added!.kind === 'shift' || added!.kind === 'special') && day.some(existing => sameDuty(existing, added!))) continue
-        for (const existing of day) {
-          if (existing.creditMode === 'daily_target' || isFullDayTimed(existing)) tx.delete(entries).where(eq(entries.id, existing.id)).run()
+        // The same shift or Sonderdienst chosen again leaves the duty as it is (its note, home office and group stay);
+        // only a typed „2. Pause“ that differs from the duty's is applied (nothing changed: the cell is skipped).
+        const same = added!.kind === 'shift' || added!.kind === 'special' ? day.find(existing => sameDuty(existing, added!)) : undefined
+        if (same) {
+          if (!secondBreak || !applySecondBreak(tx, cell, day, same, secondBreak, helper ? facilityId : null, actor, now, options.closureId ?? null)) continue
+          held = same
         }
-        // „Dienst ändern: einfach den neuen Dienst wählen“: a shift or Sonderdienst replaces the overlapping ones (and
-        // breaks left without a duty); what stays is checked below as before. The new duty takes over the first
-        // replaced one's note, home office and „→ Gruppe“ unless the input sets its own.
-        const replaced = dutiesReplacedBy(loadEntries(tx, cellFilter), added!)
-        if (replaced.length > 0) tx.delete(entries).where(inArray(entries.id, replaced.map(entry => entry.id))).run()
-        carried = replaced.find(entry => entry.kind !== 'break') ?? null
+        else {
+          for (const existing of day) {
+            if (existing.creditMode === 'daily_target' || isFullDayTimed(existing)) tx.delete(entries).where(eq(entries.id, existing.id)).run()
+          }
+          // „Dienst ändern: einfach den neuen Dienst wählen“: a shift or Sonderdienst replaces the overlapping ones (and
+          // breaks left without a duty); what stays is checked below as before. The new duty takes over the first
+          // replaced one's note, home office and „→ Gruppe“ unless the input sets its own.
+          const current = loadEntries(tx, cellFilter)
+          const replaced = dutiesReplacedBy(current, added!)
+          carried = replaced.find(entry => entry.kind !== 'break') ?? null
+          // A typed „2. Pause“ takes the place of the replaced duty's one (secondBreakOf), also where that would still fit.
+          const oldSecond = secondBreak && carried ? secondBreakOf(current, carried) : null
+          const gone = oldSecond && !replaced.includes(oldSecond) ? [...replaced, oldSecond] : replaced
+          if (gone.length > 0) tx.delete(entries).where(inArray(entries.id, gone.map(entry => entry.id))).run()
+        }
       }
-      if (values?.kind === 'break') {
+      // A duty the cell already holds stays as it is (its „2. Pause“ was applied above): no checks, no new entry.
+      if (!held && values?.kind === 'break') {
         const conflict = breakConflict(loadEntries(tx, cellFilter), values.start!, values.end!)
         if (conflict) throw new ServiceError(400, conflict)
       }
-      else if (values && values.start != null && values.end != null) {
+      else if (!held && values && values.start != null && values.end != null) {
         // Only VZ/Büro may overlap a working entry (e.g. VZ inside a full shift); working times counted once.
         const { start, end } = values
         const overlapping = loadEntries(tx, cellFilter).some(other => other.kind !== 'break'
@@ -434,7 +467,7 @@ export function applyToCells(
           if (conflict) throw new ServiceError(400, conflict)
         }
       }
-      if (values) {
+      if (values && !held) {
         tx.insert(entries).values({
           ...values, employeeId: cell.employeeId, date: cell.date, helpFacilityId: helper ? facilityId : null,
           ...(carried && {
