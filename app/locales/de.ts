@@ -1389,7 +1389,7 @@ export const de = {
       editTitle: (name: string) => `Vorlage „${name}“ bearbeiten`,
       back: 'Zurück zu den Dienstplanvorlagen',
       hint: 'Felder anklicken (Umschalt+Klick: mehrere Tage, Strg+Klick oder am Handy antippen: einzelne Felder dazu), dann oben einen Dienst, VZ, Büro, Sonderdienst oder eine Pause wählen.',
-      hintMore: 'Ein weiterer Dienst kommt dazu; Überschneidungen werden abgelehnt. Büro oder VZ ohne Uhrzeit gilt als ganzer Tag. Urlaub, Krank und Schließtage gehören nicht in eine Vorlage. Doppelklick (am Handy lange drücken) auf ein Feld: Zeit direkt eintippen, z. B. 7:30-14 P 11:30-12.',
+      hintMore: 'Ein weiterer Dienst kommt dazu; überschneidet er sich mit einem vorhandenen Dienst, ersetzt er ihn (Dienst ändern: einfach den neuen Dienst wählen). Büro oder VZ ohne Uhrzeit gilt als ganzer Tag. Urlaub, Krank und Schließtage gehören nicht in eine Vorlage. Doppelklick (am Handy lange drücken) auf ein Feld: Zeit direkt eintippen, z. B. 7:30-14 P 11:30-12.',
       weekday: 'Tag',
       addBreak: 'Pause…',
       hours: 'Wochenstunden laut Vorlage',
@@ -4357,7 +4357,7 @@ export const de = {
     invalid_key: 'Diese Änderung gehört nicht zu diesem Monat.',
     entries_overlap: 'Dieser Dienst überschneidet sich mit einem anderen Dienst des Tages. Nur VZ oder Büro dürfen innerhalb eines Dienstes liegen.',
     /** entries_overlap of a range: the refused cell, e.g. „Anna, Do 03.12.: …“. */
-    entries_overlap_cell: (name: string, date: string) => `${name}, ${date}: überschneidet sich mit einem vorhandenen Dienst – erst „Leeren“ oder den vorhandenen Eintrag ändern.`,
+    entries_overlap_cell: (name: string, date: string) => `${name}, ${date}: überschneidet sich mit einem vorhandenen Eintrag – erst diesen Eintrag ändern oder entfernen.`,
     full_day_needs_target: 'An einem freien Tag bitte Büro bzw. VZ mit Uhrzeit eintragen.',
     /** full_day_needs_target of a range: the refused cell, e.g. „Anna, Sa 10.10.: …“. */
     full_day_needs_target_cell: (name: string, date: string) => `${name}, ${date}: An einem freien Tag bitte Büro bzw. VZ mit Uhrzeit eintragen.`,

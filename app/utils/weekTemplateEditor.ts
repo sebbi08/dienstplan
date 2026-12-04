@@ -3,6 +3,7 @@ import { weekday as weekdayOf } from '#shared/domain/dates'
 import type { IsoDate } from '#shared/domain/types'
 import { validateSpan } from '#shared/domain/time'
 import { describeEntry } from '#shared/domain/describe'
+import { dutiesReplacedBy } from '#shared/domain/replaceDuty'
 import { isTargetGapCode } from '#shared/domain/warnings'
 import { workdayCount, worksOnWeekday } from '#shared/domain/targets'
 import {
@@ -110,7 +111,8 @@ function refusalOf(entries: WeekTemplateEntryDto[], cells: TemplateCell[], names
 
 /**
  * Enters the input into every cell like the plan does (entryApplyMode): 'replace' (a whole Büro/VZ day) empties the
- * cell first; 'add' keeps it, except that a duty with times replaces a whole day. If any cell would break the rules,
+ * cell first; 'add' keeps it, except that a duty with times replaces a whole day and a shift or Sonderdienst replaces
+ * the overlapping ones (dutiesReplacedBy, breaks left without a duty too). If any cell would break the rules,
  * nothing changes and the refusal names the first such cell.
  */
 export function enterIntoTemplateCells(
@@ -125,7 +127,9 @@ export function enterIntoTemplateCells(
     if (!entry) return { error: 'template_not_found', message: templateCellMessage('template_not_found', names.get(cell.employeeId) ?? '', cell.weekday) }
     const addsWork = entry.kind !== 'break' && entry.start !== null
     next = next.filter(other => !inCell(cell)(other) || (mode === 'add' && !(addsWork && isFullDayTimed(other))))
-    next = [...next, entry]
+    // A shift or Sonderdienst replaces the overlapping ones of the cell, as in the plan (dutiesReplacedBy).
+    const replaced = new Set(dutiesReplacedBy(next.filter(inCell(cell)), entry))
+    next = [...next.filter(other => !replaced.has(other)), entry]
   }
   const refusal = refusalOf(next, cells, names)
   return refusal ?? { entries: sorted(next) }

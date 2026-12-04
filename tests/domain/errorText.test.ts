@@ -8,7 +8,7 @@ describe('the text of a failed API call', () => {
   it('names the cell of an overlap: employee, weekday and day', () => {
     // 2026-12-03 is a Thursday.
     expect(errorMessage(failed('entries_overlap', { employeeId: 3, date: '2026-12-03', name: 'Anna' })))
-      .toBe('Anna, Do 03.12.: überschneidet sich mit einem vorhandenen Dienst – erst „Leeren“ oder den vorhandenen Eintrag ändern.')
+      .toBe('Anna, Do 03.12.: überschneidet sich mit einem vorhandenen Eintrag – erst diesen Eintrag ändern oder entfernen.')
   })
   it('falls back to the general overlap text without the cell (single-entry edit)', () => {
     expect(errorMessage(failed('entries_overlap'))).toBe(de.errors.entries_overlap)
@@ -23,7 +23,7 @@ describe('the text of a failed API call', () => {
   })
   it('names the cell of a week template refused on the server: employee and weekday', () => {
     expect(errorMessage(failed('entries_overlap', { employeeId: 3, weekday: 2, name: 'Anna' })))
-      .toBe('Anna, Mittwoch: überschneidet sich mit einem vorhandenen Dienst – erst „Leeren“ oder den vorhandenen Eintrag ändern.')
+      .toBe('Anna, Mittwoch: überschneidet sich mit einem vorhandenen Eintrag – erst diesen Eintrag ändern oder entfernen.')
     expect(errorMessage(failed('break_outside_work', { employeeId: 3, weekday: 0, name: 'Anna' })))
       .toBe(`Anna, Montag: ${de.errors.break_outside_work}`)
     expect(errorMessage(failed('break_overlap', { employeeId: 3, weekday: 4, name: 'Berta' })))

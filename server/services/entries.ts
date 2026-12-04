@@ -6,6 +6,7 @@ import { dutiesToClear } from '../../shared/domain/clearDuties'
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import { PRIVATE_CODE_KEYS } from '../../shared/domain/maternity'
+import { dutiesReplacedBy } from '../../shared/domain/replaceDuty'
 import { can } from '../../shared/domain/permissions'
 import { checkedSpecialLeaveReason } from '../../shared/domain/specialLeave'
 import { dailyTarget } from '../../shared/domain/targets'
@@ -247,8 +248,10 @@ export function dropStaleSickLeave(db: Db, cell: CellRef): void {
  * (full_day_needs_target otherwise, naming the cell).
  * Modes: 'replace' empties the cell first (a shift or special shift keeps timed VZ/Büro), 'clear' only empties it, 'add'
  * keeps its entries, except that a working duty (shift, special shift, timed code) replaces a full-day absence
- * (daily_target code such as Urlaub or Krank) and a whole Büro/VZ day without times (isFullDayTimed). Working entries
- * may not overlap each other (VZ/Büro may overlap a shift). Urlaub (not a closure booking) for someone with „Urlaub nur
+ * (daily_target code such as Urlaub or Krank) and a whole Büro/VZ day without times (isFullDayTimed), and a shift or
+ * special shift replaces the shifts and special shifts it overlaps (dutiesReplacedBy: „Dienst ändern: einfach den neuen
+ * Dienst wählen“, breaks left without a duty go too). Working entries may not overlap each other (VZ/Büro may overlap a
+ * shift): a kept entry such as Arzt still refuses the cell (entries_overlap). Urlaub (not a closure booking) for someone with „Urlaub nur
  * an Schließtagen“ only within the counted entitlement (400 closure_only_leave, see assertClosureOnlyLeave in leave.ts).
  * Returns whether days already „abwesend“ were left alone („Krank melden“ without the right, see privateCellsToSkip).
  * 'clear_duties' („Nur Dienste löschen“) removes only the duties (see clearDuties).
@@ -360,6 +363,15 @@ export function applyToCells(
         for (const existing of loadEntries(tx, cellFilter)) {
           if (existing.creditMode === 'daily_target' || isFullDayTimed(existing)) tx.delete(entries).where(eq(entries.id, existing.id)).run()
         }
+        // „Dienst ändern: einfach den neuen Dienst wählen“: a shift or Sonderdienst replaces the overlapping ones (and
+        // breaks left without a duty); what stays is checked below as before.
+        const { kind, start, end, breakStart, breakEnd, countsAsStaff } = values!
+        const added: DomainEntry = {
+          employeeId: cell.employeeId, date: cell.date, kind, codeKey: null, creditMode: 'timed', start: start ?? null,
+          end: end ?? null, breakStart: breakStart ?? null, breakEnd: breakEnd ?? null, countsAsStaff: countsAsStaff ?? true,
+        }
+        const replaced = dutiesReplacedBy(loadEntries(tx, cellFilter), added)
+        if (replaced.length > 0) tx.delete(entries).where(inArray(entries.id, replaced.map(entry => entry.id))).run()
       }
       if (values?.kind === 'break') {
         const conflict = breakConflict(loadEntries(tx, cellFilter), values.start!, values.end!)

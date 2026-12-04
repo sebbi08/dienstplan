@@ -8,7 +8,7 @@ import { addEmployee, addUser, codeId, createTestDb, templateId } from '../helpe
 
 const date = '2026-10-06'
 
-/** A second duty is always added to the cell; only a full-day absence gives way to it. */
+/** A second duty is added to the cell; a full-day absence and an overlapping shift give way to it. */
 describe('adding a duty to a cell', () => {
   let db: Db
   let admin: SessionUser
@@ -39,11 +39,16 @@ describe('adding a duty to a cell', () => {
     expect(day()).toEqual([['F1', 420, 795], ['special', 840, 1000]])
   })
 
-  it('refuses an overlapping second shift and changes nothing', () => {
+  it('replaces an overlapping shift with the new one (decision 2026-12-04, see shiftReplace.test.ts)', () => {
     apply('add', { kind: 'shift', templateId: templateId(db, 'F1') })
-    expect(failure(() => apply('add', { kind: 'shift', templateId: templateId(db, 'S') })))
-      .toEqual({ status: 400, code: 'entries_overlap' })
-    expect(day()).toEqual([['F1', 420, 795]])
+    apply('add', { kind: 'shift', templateId: templateId(db, 'S') })
+    expect(day()).toEqual([['S', 525, 1020]])
+  })
+
+  it('refuses an overlapping Büro and changes nothing', () => {
+    apply('add', office(480, 600))
+    expect(failure(() => apply('add', office(540, 660)))).toEqual({ status: 400, code: 'entries_overlap' })
+    expect(day()).toEqual([['office', 480, 600]])
   })
 
   it('replaces Urlaub with the shift added to the cell', () => {
@@ -83,7 +88,7 @@ describe('adding a duty to a cell', () => {
   it('names the refused cell and rolls back the whole range', () => {
     const next = '2026-10-07'
     applyToCells(db, admin, 1, [{ employeeId: anna, date }], 'replace', { kind: 'code', codeId: codeId(db, 'vacation') })
-    applyToCells(db, admin, 1, [{ employeeId: anna, date: next }], 'add', { kind: 'shift', templateId: templateId(db, 'F1') })
+    applyToCells(db, admin, 1, [{ employeeId: anna, date: next }], 'add', { kind: 'code', codeId: codeId(db, 'doctor'), start: 1000, end: 1060 })
     let caught: unknown = null
     try {
       applyToCells(db, admin, 1, [{ employeeId: anna, date }, { employeeId: anna, date: next }], 'add',
@@ -97,7 +102,7 @@ describe('adding a duty to a cell', () => {
     expect([error.statusCode, error.code, error.details]).toEqual([400, 'entries_overlap', { employeeId: anna, date: next, name: 'Anna' }])
     // Cell 1 would have taken the shift instead of its Urlaub: rolled back with the range.
     expect(day()).toEqual([['vacation', null, null]])
-    expect(loadEntries(db, { employeeId: anna, from: next, to: next }).map(entry => entry.shortLabel)).toEqual(['F1'])
+    expect(loadEntries(db, { employeeId: anna, from: next, to: next }).map(entry => entry.codeKey)).toEqual(['doctor'])
   })
 
   it('adds Büro inside a shift and keeps the shift', () => {

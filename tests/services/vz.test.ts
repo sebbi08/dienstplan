@@ -50,10 +50,14 @@ describe('full shifts around VZ / Büro', () => {
     apply('replace', { kind: 'code', codeId: codeId(db, 'sick') })
     expect(labels()).toEqual(['Krank'])
   })
-  it('rejects two working shifts that overlap each other', () => {
+  it('never keeps two working shifts that overlap: the added one replaces the other, the VZ stays', () => {
     apply('replace', { kind: 'shift', templateId: templateId(db, 'M') })
-    expect(errorCode(() => apply('add', { kind: 'special', start: 900, end: 1000 }))).toBe('entries_overlap')
-    expect(errorCode(() => apply('add', { kind: 'shift', templateId: templateId(db, 'S') }))).toBe('entries_overlap')
+    apply('add', { kind: 'special', start: 900, end: 1000 })
+    expect(loadEntries(db, { employeeId: anna, from: date, to: date }).map(e => [e.kind, e.start, e.end]))
+      .toEqual([['code', 840, 960], ['special', 900, 1000]])
+    apply('add', { kind: 'shift', templateId: templateId(db, 'S') })
+    expect(loadEntries(db, { employeeId: anna, from: date, to: date }).map(e => [e.kind, e.start, e.end]))
+      .toEqual([['shift', 525, 1020], ['code', 840, 960]])
   })
   it('rejects two overlapping VZ / Büro entries', () => {
     expect(errorCode(() => apply('add', { kind: 'code', codeId: codeId(db, 'office'), start: 900, end: 1000 }))).toBe('entries_overlap')

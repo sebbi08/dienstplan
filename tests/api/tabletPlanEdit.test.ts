@@ -170,6 +170,17 @@ describe('the plan editor\'s routes at the tablet', () => {
     expect(await call('plan/[year]/[month].get', tablet, { token, params: month, query: editorQuery })).toMatchObject({ admin: null })
   })
 
+  it('changes a duty by choosing the new one: the shift added at the tablet replaces the overlapping one', async () => {
+    const token = unlock(lena, '111111')
+    await call('terminal/plan-edit.post', tablet, { token })
+    const addShift = (label: string) => call('entries/index.post', tablet, {
+      token, body: { cells: [{ employeeId: mia, date: '2026-12-01' }], mode: 'add', entry: { kind: 'shift', templateId: templateId(db, label) } },
+    })
+    await addShift('F1')
+    expect(await addShift('M')).toMatchObject({ ok: true })
+    expect(db.select().from(entries).all()).toEqual([expect.objectContaining({ employeeId: mia, start: 465, end: 960, updatedBy: leitung.id })])
+  })
+
   it('gives the person exactly their account\'s rights: plan.edit without plan.release or the personal data', async () => {
     saveBundleOverride(db, mitarbeiterin.id, 'planEdit', 'grant')
     const token = unlock(mia, '222222')

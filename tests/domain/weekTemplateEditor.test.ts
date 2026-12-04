@@ -61,9 +61,26 @@ describe('entering into template cells (the plan\'s always-add rule)', () => {
   it('adds a second duty next to the first and refuses an overlap naming the cell, changing nothing', () => {
     const entries = enter([], [monday, { employeeId: 2, weekday: 0 }], { kind: 'shift', templateId: 1 })
     expect(labels(enter(entries, [monday], { kind: 'special', start: 840, end: 900 }), 1, 0)).toEqual(['F1', '14:00–15:00'])
-    // 13:00–15:00 overlaps F1 (until 13:15) on Monday: refused as a whole, Berta's Tuesday stays empty too.
-    const refused = enterIntoTemplateCells(entries, [{ employeeId: 2, weekday: 1 }, monday], { kind: 'special', start: 780, end: 900 }, context, names)
+    // A VZ 8:00–9:00 overlaps the VZ 7:30–8:30 on Monday: refused as a whole, Berta's Tuesday stays empty too.
+    const withVz = enter(entries, [monday], { kind: 'code', codeId: 12, start: 450, end: 510 })
+    const refused = enterIntoTemplateCells(withVz, [{ employeeId: 2, weekday: 1 }, monday], { kind: 'code', codeId: 12, start: 480, end: 540 }, context, names)
     expect(refused).toEqual({ error: 'entries_overlap', message: expect.stringContaining('Anna, Montag: überschneidet sich') })
+  })
+
+  it('lets a new duty replace an overlapping one, like the plan (decision 2026-12-04), per cell', () => {
+    const tuesday = { employeeId: 1, weekday: 1 }
+    let entries = enter([], [monday], { kind: 'shift', templateId: 1 })
+    entries = enter(entries, [monday], { kind: 'code', codeId: 12, start: 450, end: 510 })
+    entries = enter(entries, [monday], { kind: 'break', start: 600, end: 615 })
+    entries = enter(entries, [tuesday], { kind: 'special', start: 960, end: 1080 })
+    // 13:00–15:00 overlaps F1 (until 13:15): F1 goes with its break 10:00–10:15, the VZ stays; Tuesday gets it beside.
+    entries = enter(entries, [monday, tuesday], { kind: 'special', start: 780, end: 900 })
+    expect(labels(entries, 1, 0)).toEqual(['VZ 7:30–8:30', '13:00–15:00'])
+    expect(labels(entries, 1, 1)).toEqual(['13:00–15:00', '16:00–18:00'])
+    // A shift replaces a Sonderdienst; a break still inside the new duty stays.
+    entries = enter(entries, [monday], { kind: 'break', start: 840, end: 855 })
+    entries = enter(entries, [monday], { kind: 'shift', templateId: 2 })
+    expect(labels(entries, 1, 0)).toEqual(['VZ 7:30–8:30', 'M', '[14:00–14:15]'])
   })
 
   it('keeps both of two duties that do not overlap, and VZ inside a duty', () => {

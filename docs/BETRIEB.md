@@ -4890,6 +4890,29 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
 
 Am Bearbeiten selbst (Auswählen, Eintragen, Warnungen, Freigeben) und an den Rechten ändert sich nichts.
 
+### Dienst ändern: einfach den neuen Dienst wählen
+
+Seit 04.12.2026 muss ein Dienst zum Ändern nicht mehr erst gelöscht werden: Zelle(n) auswählen und den neuen Dienst
+wählen (einen Dienst-Knopf, „Sonderdienst…“ oder die Zeit direkt eintippen), z. B. aus 7:00–13:15 wird 7:45–16:00.
+
+- **Überschneidet sich** der neue Dienst oder Sonderdienst mit einem Dienst oder Sonderdienst der Zelle, **ersetzt** er
+  ihn (auch mehrere, z. B. beide Teile eines geteilten Dienstes). Die Pause des alten Dienstes geht mit. Eine
+  **zusätzliche Pause**, die im alten Dienst lag, bleibt nur, wenn sie auch im neuen (oder einem verbleibenden) Dienst
+  liegt und sich nicht mit dessen Pause überschneidet – sonst geht sie mit; eine Pause ohne Dienst bleibt nie stehen.
+- **Ohne Überschneidung** kommt der Dienst wie bisher dazu, ein geteilter Dienst (z. B. 7–11 und 15–17) geht also
+  weiterhin.
+- **Stehen bleiben** VZ, Büro, Arzt und die anderen Codes mit Uhrzeit. Überschneidet sich der neue Dienst mit einem
+  davon so, dass es nicht erlaubt ist (z. B. mit Arzt), wird die Zelle wie bisher abgelehnt („überschneidet sich mit
+  einem vorhandenen Eintrag – erst diesen Eintrag ändern oder entfernen“); es wird nichts heimlich gelöscht. VZ und
+  Büro dürfen weiter im Dienst liegen. Urlaub, Krank und andere ganztägige Abwesenheiten ersetzt ein Dienst wie bisher.
+- **Nur Dienste und Sonderdienste ersetzen**: Eine zusätzliche Pause oder ein Code mit Uhrzeit (Büro, VZ, Arzt …)
+  kommt wie bisher dazu und wird bei einer Überschneidung abgelehnt.
+- **Mehrere Zellen** werden jede für sich entschieden (in der einen ersetzt, in der anderen dazu). Wird eine Zelle
+  abgelehnt, bleibt wie bisher die ganze Auswahl unverändert.
+- In einem **freigegebenen Monat** steht jede geänderte Zelle einmal im Änderungsprotokoll (vorher/nachher, „geändert“).
+- Genauso im **Vorlagen-Editor** (Dienstplanvorlagen und Tagesvorlagen bearbeiten) und am **Tablet** nach „Dienstplan
+  bearbeiten“. Wie „Tagesvorlage einsetzen“ einen Tag füllt, ändert sich dadurch nicht.
+
 ### „Nur Dienste löschen“
 
 **„Leeren“** löscht alles in den ausgewählten Zellen, auch Urlaub, Krank, Fortbildung und Schließtage. Daneben steht

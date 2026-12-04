@@ -32,7 +32,7 @@ describe('the quick time entry of a cell', () => {
     expect(result.entry.homeOffice).toBe(false)
   })
 
-  it('goes into the week template editor exactly like the dialog\'s entry, naming a refused cell', () => {
+  it('goes into the week template editor exactly like the dialog\'s entry, replacing an overlapping duty', () => {
     const names = new Map([[1, 'Anna']])
     const cells = [{ employeeId: 1, weekday: 5 }]
     const context = { templates, codes }
@@ -44,8 +44,9 @@ describe('the quick time entry of a cell', () => {
     if (!('entries' in first)) throw new Error('refused')
     const overlap = quickEntryInput('12-15')
     if (!('entry' in overlap)) throw new Error('refused')
-    expect(enterIntoTemplateCells(first.entries, cells, overlap.entry, context, names)).toMatchObject({ error: 'entries_overlap' })
-    expect((enterIntoTemplateCells(first.entries, cells, overlap.entry, context, names) as { message: string }).message).toContain('Anna, Samstag')
+    // 12:00–15:00 overlaps 9:00–13:00: it replaces it, as in the plan (decision 2026-12-04).
+    expect(enterIntoTemplateCells(first.entries, cells, overlap.entry, context, names))
+      .toEqual({ entries: [expect.objectContaining({ kind: 'special', start: 720, end: 900, breakStart: null, weekday: 5 })] })
   })
 
   it('says in German what is wrong', () => {
