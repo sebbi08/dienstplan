@@ -4,7 +4,7 @@ import { FORM_LIMITS } from '#shared/domain/forms'
 import { isRichText, richTextFromAnswer, sameTextAnswer, sanitizeRichText, textAnswerLength } from '#shared/domain/richText'
 import { de } from '~/locales/de'
 import { ContinueNumbering } from '~/utils/richTextLists'
-import { focusLeaves, RICH_TEXT_TOOLBAR_HIDE_MS, richTextToolbarClass } from '~/utils/richTextToolbar'
+import { focusLeaves, RICH_TEXT_TOOLBAR_HIDE_MS, RICH_TEXT_TOOLBAR_PHONE_CLASS, RICH_TEXT_TOOLBAR_TOP_CLASS, showsPhoneToolbar } from '~/utils/richTextToolbar'
 import { TaskItem, TaskList } from '~/utils/richTextTaskList'
 
 /**
@@ -15,9 +15,10 @@ import { TaskItem, TaskList } from '~/utils/richTextTaskList'
  * The model is the sanitized HTML (shared/domain/richText.ts), so it equals what the server stores;
  * an old plain-text answer is shown as paragraphs and stays as it is until its content changes (then it is saved as
  * HTML). Pasted text keeps only what the editor knows (the formatting above); the toolbar wraps on small screens and
- * its buttons are 40 px. Below 1024 px the toolbar shows only while the field has the focus, under its text
- * (app/utils/richTextToolbar.ts: a form with many free texts stays short, and nothing above the caret moves); a tap on
- * it keeps the focus in the text.
+ * its buttons are 40 px. Below 1024 px the toolbar shows only while the field has the focus, after the text (also in
+ * the order of the page) and sticky at the bottom of the visible part of the field, above a form's „Speichern“ bar
+ * (app/utils/richTextToolbar.ts: a form with many free texts stays short, nothing above the caret moves, and in a long
+ * text the bar stays in reach); a tap on it keeps the focus in the text.
  *
  * `taskList` (only the team meetings) adds the „Abhakliste“: a button (and „[ ] “ / „[x] “ at the start of a line) for
  * a flat list of items with a box each, ticked by a click; it is stored as such only there (sanitizeRichText's
@@ -49,6 +50,9 @@ function onUpdate(value: unknown) {
 
 /** The focus is in the field (its text or a button of its bar): below 1024 px only then the bar shows. */
 const focused = ref(false)
+/** The editor (UEditor exposes it), for the phone's bar after the text. */
+const editorRef = useTemplateRef<{ editor?: unknown }>('editorRef')
+const phoneEditor = computed(() => (editorRef.value?.editor ?? undefined) as never)
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 function onFocusIn() {
   clearTimeout(hideTimer)
@@ -126,7 +130,7 @@ const items: EditorToolbarItem[][] = [
 <template>
   <div class="space-y-1" @focusin="onFocusIn" @focusout="onFocusOut">
     <UEditor
-      v-slot="{ editor }" :model-value="content" content-type="html" :starter-kit="starterKit" :image="false"
+      ref="editorRef" v-slot="{ editor }" :model-value="content" content-type="html" :starter-kit="starterKit" :image="false"
       :mention="false" :extensions="extensions" :enable-input-rules="rules" :enable-paste-rules="rules" :editor-props="editorProps"
       :ui="{
         root: ['flex flex-col rounded-md bg-default ring ring-inset focus-within:ring-2', tooLong ? 'ring-error focus-within:ring-error' : 'ring-accented focus-within:ring-primary'],
@@ -135,13 +139,19 @@ const items: EditorToolbarItem[][] = [
       }"
       @update:model-value="onUpdate"
     >
-      <!-- A tap on the bar keeps the focus in the text (the bar would go with it on a phone). -->
+      <!-- From 1024 px: the bar on top of the field, as always. A tap on it keeps the focus in the text. -->
       <UEditorToolbar
         :editor="editor" :items="items" size="md" role="toolbar" :aria-label="r.toolbar"
-        :ui="{ base: ['flex-wrap gap-y-0.5 border-b border-default px-1 py-0.5', richTextToolbarClass(focused)] }"
+        :ui="{ base: ['flex-wrap gap-y-0.5 border-b border-default px-1 py-0.5', RICH_TEXT_TOOLBAR_TOP_CLASS] }"
         @mousedown.prevent
       />
     </UEditor>
+    <!-- Below 1024 px: only while typing, after the text and sticky in reach (see richTextToolbar.ts). -->
+    <UEditorToolbar
+      v-if="showsPhoneToolbar(focused) && phoneEditor" :editor="phoneEditor" :items="items" size="md" role="toolbar" :aria-label="r.toolbar"
+      :ui="{ base: ['flex-wrap gap-y-0.5 px-1 py-0.5', RICH_TEXT_TOOLBAR_PHONE_CLASS] }"
+      @mousedown.prevent
+    />
     <p v-if="showCount" class="text-xs" :class="tooLong ? 'text-error' : 'text-muted'" aria-live="polite">
       {{ limitText }}
     </p>

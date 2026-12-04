@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { foldsManagerParts, JOB_TITLES, managerSectionIds, QUALIFICATION_TITLES, reportDue, reportState } from '../../shared/domain/accidents'
 import { ACCIDENT_STARTERS, starterContent } from '../../shared/domain/forms/starters'
 import type { FormContent } from '../../shared/domain/forms'
+import { filledAnswers, sectionFolded, toggledFold } from '../../app/utils/forms'
 
 describe('accident domain', () => {
   it('keeps the prefill words of job titles and qualifications equal to the app\'s texts', () => {
@@ -55,9 +56,24 @@ describe('the Unfallanzeige for Mitarbeitende: only their parts open', () => {
     expect(de.accidents.managerPartsHint).toContain('Träger oder Leitung')
   })
 
-  it('keeps the folded answers (the filler only hides them) and flattens the frames on phones', () => {
-    const filler = readFileSync(join(process.cwd(), 'app', 'components', 'forms', 'FormFiller.vue'), 'utf8')
-    expect(filler).toContain('foldedSections')
+  it('opens and closes a folded part with „Anzeigen“, and keeps its answers in what is saved', () => {
+    const folded = managerSectionIds(u1000)
+    const company = folded[0]!
+    expect(sectionFolded(folded, new Set(), company)).toBe(true)
+    const opened = toggledFold(new Set(), company)
+    expect(sectionFolded(folded, opened, company)).toBe(false)
+    expect(sectionFolded(folded, toggledFold(opened, company), company)).toBe(true)
+    // A part of the person is never folded.
+    expect(sectionFolded(folded, new Set(), u1000.sections[2]!.id)).toBe(false)
+    expect(sectionFolded(undefined, new Set(), company)).toBe(false)
+    // The answers sent on saving hold every item, the folded ones with what the Leitung entered unchanged.
+    const companyItem = u1000.sections[0]!.items[1]!
+    const answers = filledAnswers(u1000, { [companyItem.id]: 'Mitgliedsnummer 4711' })
+    expect(answers[companyItem.id]).toBe('Mitgliedsnummer 4711')
+    expect(Object.keys(answers)).toEqual(expect.arrayContaining(u1000.sections.flatMap(section => section.items).filter(item => item.kind !== 'note').map(item => item.id)))
+  })
+
+  it('wires the folding into the panel and flattens the frames on phones (smoke checks)', () => {
     const panel = readFileSync(join(process.cwd(), 'app', 'components', 'accidents', 'AccidentPanel.vue'), 'utf8')
     expect(panel).toContain(':folded-sections="foldedSections"')
     const list = readFileSync(join(process.cwd(), 'app', 'components', 'accidents', 'AccidentList.vue'), 'utf8')

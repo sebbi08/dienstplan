@@ -3,7 +3,7 @@ import type { AnswerDiff, ItemChange } from '#shared/domain/formHistory'
 import { FORM_LIMITS, RATING_LEGEND, type FormAnswer, type FormContent, type MilestoneAnswer, type RatingAnswer, type RatingValue } from '#shared/domain/forms'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
-import { isBlank, radioMove, radioTabStop, sectionBlocks, sectionHasRating, toggledChoice } from '~/utils/forms'
+import { isBlank, radioMove, radioTabStop, sectionBlocks, sectionFolded, sectionHasRating, toggledChoice, toggledFold } from '~/utils/forms'
 
 /**
  * A form's own content (its copy of the template) with the answers, to fill in (`readonly` false) or to read. The
@@ -55,12 +55,9 @@ const sectionTitleId = (sectionId: string) => `${uid}-section-${sectionId}`
 /** The folded sections opened with „Anzeigen“. */
 const unfolded = ref(new Set<string>())
 const foldable = (sectionId: string) => props.foldedSections?.includes(sectionId) ?? false
-const isFolded = (sectionId: string) => foldable(sectionId) && !unfolded.value.has(sectionId)
+const isFolded = (sectionId: string) => sectionFolded(props.foldedSections, unfolded.value, sectionId)
 function toggleFolded(sectionId: string) {
-  const next = new Set(unfolded.value)
-  if (next.has(sectionId)) next.delete(sectionId)
-  else next.add(sectionId)
-  unfolded.value = next
+  unfolded.value = toggledFold(unfolded.value, sectionId)
 }
 /** A single-choice list is one tab stop: the ticked option, else the first. */
 const radioTabIndex = (id: string, optionIds: string[], optionId: string) => (radioTabStop(optionIds, choicesOf(id)) === optionId ? 0 : -1)
@@ -111,7 +108,8 @@ const chip = (selected: boolean) => selected
         />
       </div>
       <p v-if="isFolded(section.id)" class="text-sm text-gray-600">{{ props.foldedHint }}</p>
-      <div v-else :id="`${sectionTitleId(section.id)}-body`" class="space-y-3">
+      <!-- Folded only out of sight (v-show): its answers stay as they are, and „Anzeigen“ always controls an element. -->
+      <div v-show="!isFolded(section.id)" :id="`${sectionTitleId(section.id)}-body`" class="space-y-3">
       <p v-if="section.hint" class="text-sm whitespace-pre-line text-gray-600">{{ section.hint }}</p>
       <div v-if="sectionHasRating(section)" class="rounded-md bg-gray-50 p-2 text-xs text-gray-700">
         <p>{{ RATING_LEGEND.intro }}</p>

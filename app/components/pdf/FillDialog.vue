@@ -9,7 +9,8 @@ import { MAX_DOCUMENT_BYTES } from '~/utils/children'
 import { errorMessage } from '~/utils/errors'
 import {
   annotateToolGroups, createPdfjsL10n, createTapTracker, editorModeFor, FOOTER_STORAGE_KEY, footerAnnotation, isEditorLayer, isEditorManager, isTypingTarget, FONT_SIZES,
-  fontSizeName, MARK_LINES, MARK_POINTS, nextEditorState, nextZoom, shouldRefit, signatureFieldRect, signaturePlacement, signatureTargetPage, SIGNATURE_POINTS,
+  fillViewLayout, fontSizeName, MARK_LINES, MARK_POINTS, nextEditorState, nextZoom, shouldRefit, shownMoreTool, signatureFieldRect, signatureFields, signaturePlacement,
+  signatureTargetPage, SIGNATURE_POINTS,
   stampSize, ZOOMS, type AnnotateTool, type EditorState, type FontSizeName, type MarkKind,
 } from '~/utils/pdfAnnotate'
 import { pdfjsFileOptions } from '~/utils/pdfjsFiles'
@@ -107,13 +108,21 @@ const signing = computed(() => !!props.submit?.needsSignature)
 const toolGroups = computed(() => annotateToolGroups(hasFields.value, signing.value))
 /** The signatures placed here that are still on the page (signaturesOnPage, kept for the bar and the note). */
 const signedCount = ref(0)
-/** The PDF's own signature field (the first one): where the sign view puts the signature. */
-let signatureField: { id: string; pageIndex: number } | null = null
-/** „Mehr“: the tools under it, as menu items; the button shows the one chosen from it. */
+/** The PDF's own signature fields (in order): the first visible one is where the sign view puts the signature. */
+let sigFields: { id: string; pageIndex: number }[] = []
+/** The tool the person chose under „Mehr“ (only that one is named on its button, shownMoreTool). */
+const moreChoice = ref<AnnotateTool | null>(null)
+/** „Mehr“: the tools under it, as menu items. */
 const moreItems = computed(() => toolGroups.value.more.map(entry => ({
-  label: t.tool[entry], icon: TOOL_ICONS[entry], disabled: !editorsReady.value, onSelect: () => void useTool(entry),
+  label: t.tool[entry], icon: TOOL_ICONS[entry], disabled: !editorsReady.value,
+  onSelect: () => {
+    moreChoice.value = entry
+    void useTool(entry)
+  },
 })))
-const moreChosen = computed(() => (toolGroups.value.more.includes(tool.value) ? tool.value : null))
+const moreChosen = computed(() => shownMoreTool(tool.value, moreChoice.value, toolGroups.value.more))
+/** The header's classes (title readable on a phone, no „Drucken“ there while signing). */
+const layout = computed(() => fillViewLayout(signing.value))
 const TOOL_ICONS: Record<AnnotateTool, string> = {
   fields: 'i-lucide-text-cursor-input', select: 'i-lucide-mouse-pointer-2', text: 'i-lucide-type', check: 'i-lucide-check',
   cross: 'i-lucide-x', signature: 'i-lucide-signature',
@@ -236,7 +245,8 @@ async function load() {
   touched.value = false
   signatureIds = new Set()
   signedCount.value = 0
-  signatureField = null
+  sigFields = []
+  moreChoice.value = null
   pageNumber.value = 1
   zoom.value = 1
   editorState.value = { canUndo: false, hasSelection: false }
@@ -261,7 +271,7 @@ async function load() {
     const fields = await doc.getFieldObjects()
     if (current !== generation) return
     hasFields.value = !!fields && fields.size > 0
-    signatureField = firstSignatureField(fields)
+    sigFields = signatureFields(fields)
     // pdf.js's own mode without editors first (for a PDF without fields no tool is chosen yet): switching right while
     // the first pages are drawn and fitted would leave additions saved before in the file unusable.
     tool.value = 'fields'
@@ -626,12 +636,19 @@ async function pageLayer(index: number): Promise<EditorLayer | undefined> {
   return safely(() => editors?.getLayer(index))
 }
 
-/** The first signature field of the PDF (pdf.js's field objects: a Map by name), with its id and page; null without one. */
-function firstSignatureField(fields: Map<string, unknown[]> | null): { id: string; pageIndex: number } | null {
-  for (const widgets of fields?.values() ?? []) {
-    for (const widget of (Array.isArray(widgets) ? widgets : []) as (Record<string, unknown> | null)[]) {
-      if (widget?.type === 'signature' && typeof widget.id === 'string' && typeof widget.page === 'number') return { id: widget.id, pageIndex: widget.page }
+/** The first signature field of the PDF that can be seen (signatureFieldRect), with its page and rectangle; null without. */
+async function visibleSignatureField(doc: PDFDocumentProxy): Promise<{ pageIndex: number; rect: number[] } | null> {
+  const annotationsOf = new Map<number, Record<string, unknown>[]>()
+  for (const field of sigFields) {
+    if (field.pageIndex < 0 || field.pageIndex >= doc.numPages) continue
+    try {
+      if (!annotationsOf.has(field.pageIndex)) {
+        annotationsOf.set(field.pageIndex, await (await doc.getPage(field.pageIndex + 1)).getAnnotations() as Record<string, unknown>[])
+      }
+      const rect = signatureFieldRect(annotationsOf.get(field.pageIndex)!, field.id)
+      if (rect) return { pageIndex: field.pageIndex, rect }
     }
+    catch {}
   }
   return null
 }
@@ -643,30 +660,33 @@ async function placeInView(picture: { file: File; width: number; height: number 
 }
 
 /**
- * The sign view: the signature where it belongs (signaturePlacement) – in the PDF's signature field, else at the bottom
- * right of the last page; that page is shown first (its layer exists only once drawn) and the signature scrolled into
- * view. A turned page gets it in the middle of what is visible of it.
+ * The sign view: the signature where it belongs (signaturePlacement) – in the PDF's first visible signature field, else
+ * at the bottom right of the last page; that page is shown first (its layer exists only once drawn) and the signature
+ * scrolled into view. A turned page gets it in the middle of what is visible of it. When that page's layer does not come
+ * in time (a long PDF on a slow phone) or placing fails, the signature goes onto the page in view instead (placeInView)
+ * – the drawing is never lost.
  */
 async function placeIntended(picture: { file: File; width: number; height: number }): Promise<string | null> {
   const doc = pdf
   if (!doc) return null
-  const index = signatureTargetPage(doc.numPages, signatureField)
-  const page = await doc.getPage(index + 1)
-  let rect: number[] | null = null
-  if (signatureField?.pageIndex === index) {
-    try {
-      rect = signatureFieldRect(await page.getAnnotations() as Record<string, unknown>[], signatureField.id)
+  const field = await visibleSignatureField(doc)
+  const index = signatureTargetPage(doc.numPages, field)
+  let id: string | null = null
+  try {
+    const page = await doc.getPage(index + 1)
+    const spot = signaturePlacement(page.view, field?.rect ?? null)
+    goTo(index + 1)
+    const layer = editors ? await pageLayer(index) : undefined
+    if (layer) {
+      const box = layer.div.getBoundingClientRect()
+      const point = layer.viewport.rotation % 360 === 0 ? { offsetX: spot.x * box.width, offsetY: spot.y * box.height } : visibleMiddle(layer)
+      id = placePicture(layer, point, picture, spot.box)
     }
-    catch {}
   }
-  const spot = signaturePlacement(page.view, rect)
-  goTo(index + 1)
-  const layer = editors ? await pageLayer(index) : undefined
-  if (!layer) return null
-  const box = layer.div.getBoundingClientRect()
-  const point = layer.viewport.rotation % 360 === 0 ? { offsetX: spot.x * box.width, offsetY: spot.y * box.height } : visibleMiddle(layer)
-  const id = placePicture(layer, point, picture, spot.box)
-  if (id) nextTick(() => document.getElementById(id)?.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  catch {}
+  if (!id) return placeInView(picture)
+  const placed = id
+  nextTick(() => document.getElementById(placed)?.scrollIntoView({ block: 'center', inline: 'nearest' }))
   return id
 }
 
@@ -676,6 +696,7 @@ async function placeSignature(picture: { file: File; width: number; height: numb
   let placed: string | null = null
   if (lib && editors) {
     tool.value = 'select'
+    moreChoice.value = null
     await editorMode(lib.AnnotationEditorType.STAMP)
     placed = signing.value ? await placeIntended(picture) : await placeInView(picture)
   }
@@ -1021,14 +1042,14 @@ const hintShown = computed(() => (signing.value && signedCount.value > 0 && prop
         @keydown="onViewKeydown"
       >
         <header class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-3 py-2">
-          <div class="min-w-0 flex-1">
-            <h2 class="truncate font-semibold">{{ source.title }}</h2>
+          <div :class="layout.titleBlock">
+            <h2 :class="layout.title">{{ source.title }}</h2>
             <p v-if="subtitle" class="truncate text-sm text-gray-600">{{ subtitle }}</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <UButton
               color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" :disabled="busy || status !== 'ready'"
-              :class="signing ? 'max-sm:hidden' : ''" @click="print"
+              :class="layout.print" @click="print"
             />
             <UButton
               v-if="secondary" color="neutral" variant="outline" :icon="secondary.icon" :label="secondary.label" :disabled="busy"

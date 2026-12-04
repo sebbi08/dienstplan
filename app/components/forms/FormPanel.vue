@@ -66,6 +66,26 @@ watch(() => props.form.updatedAt, () => {
   if (!dirty.value && !saving.value) reset()
 })
 
+/**
+ * The height of the sticky bar with „Speichern“ (it wraps on a phone), as --form-actions-height: a free text's
+ * formatting bar sticks right above it while typing (app/utils/richTextToolbar.ts).
+ */
+const actionsEl = ref<HTMLElement | null>(null)
+const actionsHeight = ref(0)
+let actionsObserver: ResizeObserver | null = null
+onMounted(() => {
+  if (typeof ResizeObserver === 'undefined') return
+  actionsObserver = new ResizeObserver(() => {
+    actionsHeight.value = actionsEl.value?.offsetHeight ?? 0
+  })
+  watch(actionsEl, (element, before) => {
+    if (before) actionsObserver?.unobserve(before)
+    if (element) actionsObserver?.observe(element)
+    actionsHeight.value = element?.offsetHeight ?? 0
+  }, { immediate: true })
+})
+onBeforeUnmount(() => actionsObserver?.disconnect())
+
 const saveHandler = (): FormPanelSave => props.save ?? putAnswersTo(props.saveUrl!, $fetch as FormFetch)
 
 /** Saves the answers; true on success. */
@@ -105,7 +125,7 @@ async function reload() {
 </script>
 
 <template>
-  <div class="space-y-3">
+  <div class="space-y-3" :style="{ '--form-actions-height': `${actionsHeight}px` }">
     <UAlert v-if="conflict" color="warning" variant="soft" :title="de.errors.form_changed" :description="de.forms.reloadHint">
       <template #actions>
         <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="de.forms.reload" @click="reload" />
@@ -119,7 +139,7 @@ async function reload() {
     />
     <p class="text-xs text-gray-500">{{ de.forms.lastChanged(props.form.updatedBy, formatDateTime(props.form.updatedAt)) }}</p>
     <div
-      v-if="props.editable || $slots.actions"
+      v-if="props.editable || $slots.actions" ref="actionsEl"
       class="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-t border-gray-200 bg-white/95 px-1 py-2 print:hidden"
     >
       <UButton

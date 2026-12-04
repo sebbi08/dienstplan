@@ -111,6 +111,22 @@ export async function saveAnswers(save: FormPanelSave, answers: FormAnswers, bas
 export const isBlank = (value: unknown) => typeof value !== 'string' || richTextToPlain(value).trim() === ''
 
 /**
+ * Whether a section of a form shows folded up: it is one of `folded` (e.g. the parts of Träger and Leitung in the
+ * Unfallanzeige for the person themself) and was not opened with „Anzeigen“ (`unfolded`).
+ */
+export function sectionFolded(folded: readonly string[] | undefined, unfolded: ReadonlySet<string>, sectionId: string): boolean {
+  return (folded?.includes(sectionId) ?? false) && !unfolded.has(sectionId)
+}
+
+/** The opened sections after „Anzeigen“ / „Zuklappen“ of one. */
+export function toggledFold(unfolded: ReadonlySet<string>, sectionId: string): Set<string> {
+  const next = new Set(unfolded)
+  if (next.has(sectionId)) next.delete(sectionId)
+  else next.add(sectionId)
+  return next
+}
+
+/**
  * The ticked options after tapping one: a ticked option is unticked; otherwise it is ticked, in a list with „nur eine
  * Antwort“ instead of the one ticked before (so the answer is cleared by tapping the ticked option again).
  */

@@ -102,15 +102,53 @@ export function signaturePlacement(
   return { ...middle, box: { ...SIGNATURE_POINTS } }
 }
 
+/** The PDF's signature fields (id and page) from pdf.js's field objects (getFieldObjects: a Map by name), in order. */
+export function signatureFields(fields: ReadonlyMap<string, readonly unknown[]> | null): { id: string; pageIndex: number }[] {
+  const found: { id: string; pageIndex: number }[] = []
+  for (const widgets of fields?.values() ?? []) {
+    for (const widget of (Array.isArray(widgets) ? widgets : []) as (Record<string, unknown> | null)[]) {
+      if (widget?.type === 'signature' && typeof widget.id === 'string' && typeof widget.page === 'number') {
+        found.push({ id: widget.id, pageIndex: widget.page })
+      }
+    }
+  }
+  return found
+}
+
+/** Below this width or height (points) a signature field counts as invisible (a digital signature often has 0 × 0). */
+const VISIBLE_FIELD_POINTS = 4
+
 /**
- * The rectangle of the PDF's signature field from pdf.js's annotations of its page (page.getAnnotations()): the one with
- * the field's id (from getFieldObjects), else the first signature field; null without one.
+ * The rectangle of the signature field `id` from pdf.js's annotations of its page (page.getAnnotations()), only when it
+ * can be seen: not hidden and not (nearly) without size; null otherwise, then the next field or the last page is used.
  */
-export function signatureFieldRect(annotations: readonly Record<string, unknown>[], id: string | null): number[] | null {
-  const signatures = annotations.filter(annotation => annotation.subtype === 'Widget' && annotation.fieldType === 'Sig')
-  const found = signatures.find(annotation => annotation.id === id) ?? signatures[0]
+export function signatureFieldRect(annotations: readonly Record<string, unknown>[], id: string): number[] | null {
+  const found = annotations.find(annotation => annotation.subtype === 'Widget' && annotation.fieldType === 'Sig' && annotation.id === id)
   const rect = found?.rect
-  return Array.isArray(rect) && rect.length === 4 && rect.every(value => typeof value === 'number') ? [...rect] as number[] : null
+  if (!found || found.hidden === true || !Array.isArray(rect) || rect.length !== 4 || !rect.every(value => typeof value === 'number')) return null
+  const [ax, ay, bx, by] = rect as number[]
+  return Math.abs(bx! - ax!) >= VISIBLE_FIELD_POINTS && Math.abs(by! - ay!) >= VISIBLE_FIELD_POINTS ? [...rect] as number[] : null
+}
+
+/**
+ * The tool „Mehr“ names on its button: the current one only when the person chose it there (`chosen`), not one the view
+ * switched to by itself (the automatic „Auswählen“ after placing the signature, pdf.js's own switches).
+ */
+export function shownMoreTool(tool: AnnotateTool, chosen: AnnotateTool | null, more: readonly AnnotateTool[]): AnnotateTool | null {
+  return chosen === tool && more.includes(tool) ? tool : null
+}
+
+/**
+ * Classes of the fill view's header: the title block takes its own row on a phone (the buttons wrap below it), the
+ * title up to two lines there, so the document and the person stay readable; the sign view offers no „Drucken“ on a
+ * phone.
+ */
+export function fillViewLayout(signing: boolean): { titleBlock: string; title: string; print: string } {
+  return {
+    titleBlock: 'min-w-0 flex-1 basis-full sm:basis-0',
+    title: 'line-clamp-2 break-words font-semibold sm:truncate',
+    print: signing ? 'max-sm:hidden' : '',
+  }
 }
 
 /**
