@@ -3,12 +3,12 @@ import { de } from '~/locales/de'
 import { openItemsLineText } from '~/utils/openItems'
 
 /**
- * „Offen für dich“: what waits for the signed-in person (their linked employee), one line per kind with its count and a
- * link to the page where it is done – „Gelesen und verstanden“, Zu unterschreiben, Selbstbeurteilung, Rückmeldungen zu
- * Urlaubsanträgen, Hinweis zum Resturlaub, fällige Pflichttermine; for Leitung and Träger the Pflichttermine whose
- * attendance is to be confirmed. Hidden while nothing is open, at the tablet and for accounts with neither a linked
- * employee nor that right (useOpenItems; the plan page shows the same as „Offen (n)“). Phones show one line
- * „6 Dinge zu erledigen ›“ (the same count as the menu button), a tap shows the lines; wider screens show them directly.
+ * „Offen für dich“: everything waiting for the signed-in person, one line per kind with its count and a link to the page
+ * where it is done – changed duties, Zu unterschreiben, „Gelesen und verstanden“, Selbstbeurteilung, Rückmeldungen zu
+ * Urlaubsanträgen, Hinweis zum Resturlaub, fällige Pflichttermine; for the people in charge leave requests to decide,
+ * overdue signatures and Pflichttermine whose attendance is to be confirmed. Hidden while nothing is open and at the
+ * tablet (useOpenItems; the plan page shows the same as „Offen (n)“). Phones show one line „6 Dinge zu erledigen ›“ (the
+ * same count as the menu button), a tap shows the lines; wider screens show them directly.
  */
 const { links } = useOpenItems()
 const open = ref(false)

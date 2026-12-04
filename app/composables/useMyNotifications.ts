@@ -15,7 +15,8 @@ export function useMyNotifications() {
   async function markRead(ids: number[]) {
     if (ids.length === 0) return
     await $fetch<unknown>('/api/my/notifications/read', { method: 'POST', body: { ids } })
-    await refresh()
+    // „Offen für dich“ (and the phone's menu button) count the unread messages too.
+    await Promise.all([refresh(), refreshNuxtData(OPEN_ITEMS_KEY)])
   }
   return { messages: data, unread, refresh, markRead, enabled }
 }

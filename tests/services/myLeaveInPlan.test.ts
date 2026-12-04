@@ -4,7 +4,7 @@ import type { Db } from '../../server/db/client'
 import { employees, leaveRequests } from '../../server/db/schema'
 import { applyToCells, setEntryGroup } from '../../server/services/entries'
 import {
-  createLeaveRequest, decideLeaveRequest, markLeaveDecisionsSeen, previewLeaveRequest, setLeaveModule,
+  createLeaveRequest, decideLeaveRequest, listMyLeaveRequests, markLeaveDecisionsSeen, previewLeaveRequest, setLeaveModule,
 } from '../../server/services/leaveRequests'
 import { myOpenItems } from '../../server/services/openItems'
 import { getMyPlan } from '../../server/services/plan'
@@ -128,6 +128,18 @@ describe('own leave in „Mein Dienstplan“ and the decision as seen', () => {
     expect(preview).not.toHaveProperty('balanceAfter')
     db.update(employees).set({ balanceFrom: '2026-10-01' }).where(eq(employees.id, olga)).run()
     expect(previewLeaveRequest(db, olgaUser, '2026-11-03', '2026-11-03', today, 'overtime_off')).toHaveProperty('balanceAfter')
+  })
+
+  it('marks a fresh unseen decision in the own list (shown on top of „Mein Urlaub“) until it is seen', () => {
+    const id = request(annaUser, '2026-11-02', '2026-11-03')
+    const open = request(annaUser, '2026-11-09', '2026-11-10')
+    decideLeaveRequest(db, leitung, 1, id, { approve: false, note: 'Teamfahrt', overwrite: false }, new Date('2026-10-05T10:00:00.000Z'))
+    const fresh = (on: string) => Object.fromEntries(listMyLeaveRequests(db, annaUser, on).map(row => [row.id, !!row.newDecision]))
+    expect(fresh(today)).toEqual({ [id]: true, [open]: false })
+    // After 14 days it is no news any more.
+    expect(fresh('2026-10-30')).toEqual({ [id]: false, [open]: false })
+    markLeaveDecisionsSeen(db, annaUser, new Date('2026-10-07T10:00:00.000Z'))
+    expect(fresh(today)).toEqual({ [id]: false, [open]: false })
   })
 
   it('needs a linked employee to mark decisions as seen', () => {

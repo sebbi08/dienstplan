@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { openItemLinks } from '../../app/utils/openItems'
 import type { MyOpenItemsDto } from '../../shared/types/api'
 
-const NOTHING: MyOpenItemsDto = { knowledge: 0, sign: 0, signOverdue: 0, selfAssessments: 0, leaveDecisions: 0, leaveNotice: false, requirements: 0 }
+const NOTHING: MyOpenItemsDto = { knowledge: 0, sign: 0, signOverdue: 0, selfAssessments: 0, leaveDecisions: 0, leaveNotice: false, requirements: 0, changes: 0, leaveToDecide: 0, signOverdueAll: 0 }
 
 describe('„Offen für dich“: Pflichttermine to confirm', () => {
   it('links to the year calendar opening the first appointment, last in the list', () => {

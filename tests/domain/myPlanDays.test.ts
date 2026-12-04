@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MyPlanDayDto } from '../../shared/types/api'
-import { leaveHintText, myPlanLines, splitMyPlanDays } from '../../app/utils/myPlanDays'
+import { balanceDisplay, isMonthOf, leaveHintText, myPlanLines, splitMyPlanDays, todayGroupLine } from '../../app/utils/myPlanDays'
 import { isCompactMyPlanDay } from '../../app/utils/dayCards'
 import { weekday } from '../../shared/domain/dates'
 
@@ -75,5 +75,37 @@ describe('leaveHintText (own leave in „Mein Dienstplan“)', () => {
 
   it('keeps a free weekday with a leave hint as a card, not as a slim line', () => {
     expect(isCompactMyPlanDay(day('2026-12-04', { leaveHint: { status: 'approved', kind: 'vacation' } }), 0)).toBe(false)
+  })
+})
+
+describe('„Heute“ card logic', () => {
+  const entry = (patch: Partial<MyPlanDayDto['entries'][number]>) => ({
+    kind: 'shift', codeKey: null, creditMode: 'timed', start: 525, end: 1020, groupId: null, ...patch,
+  }) as MyPlanDayDto['entries'][number]
+
+  it('shows „Heute“ with the stamping only in the month of today', () => {
+    expect(isMonthOf('2026-12-04', 2026, 12)).toBe(true)
+    expect(isMonthOf('2026-12-04', 2027, 1)).toBe(false)
+    expect(isMonthOf('2026-12-04', 2025, 12)).toBe(false)
+  })
+
+  it('names the home group only under real work there', () => {
+    expect(todayGroupLine([entry({})], 'Krippe')).toBe('Krippe')
+    expect(todayGroupLine([entry({ kind: 'code', codeKey: 'office', creditMode: 'timed' })], 'Krippe')).toBe('Krippe')
+    // Urlaub, Krank or Fortbildung alone: no group line.
+    for (const codeKey of ['vacation', 'sick', 'training'] as const) {
+      expect(todayGroupLine([entry({ kind: 'code', codeKey, creditMode: 'daily_target', start: null, end: null })], 'Krippe'), codeKey).toBeNull()
+    }
+    // Every duty counts for another group (its chip names it), or it is a help-out elsewhere.
+    expect(todayGroupLine([entry({ groupId: 3, groupName: 'Bären' })], 'Krippe')).toBeNull()
+    expect(todayGroupLine([entry({ helpFacilityName: 'Kita Mond' })], 'Krippe')).toBeNull()
+    expect(todayGroupLine([entry({ groupId: 3, groupName: 'Bären' }), entry({})], 'Krippe')).toBe('Krippe')
+    expect(todayGroupLine([entry({})], null)).toBeNull()
+    expect(todayGroupLine([], 'Krippe')).toBeNull()
+  })
+
+  it('replaces the balance numbers by „Stundenkonto noch nicht eingerichtet“ while not set up', () => {
+    expect(balanceDisplay({ balanceNotSetUp: true, balanceToday: -107674, balanceMonthEnd: -108000 })).toEqual({ notSetUp: true })
+    expect(balanceDisplay({ balanceNotSetUp: false, balanceToday: -34, balanceMonthEnd: -850 })).toEqual({ notSetUp: false, today: -34, monthEnd: -850 })
   })
 })

@@ -32,6 +32,8 @@ const shortLine = computed(() => (data.value
   ? leaveShortLine({ available: data.value.account.available, remaining: data.value.remaining, requested: openLeaveDays(requests.value) })
   : ''))
 const showDetails = ref(false)
+// Decisions not seen yet, as loaded on arrival (they stay listed on top for this visit, though marked seen right away).
+const newDecisions = computed(() => (requests.value ?? []).filter(request => request.newDecision))
 
 function cardsOf(dto: MyLeaveAccountDto | null | undefined, coming = false) {
   const account = dto?.account
@@ -67,6 +69,19 @@ const blocks = computed(() => {
     </div>
     <UAlert v-if="error" color="warning" variant="soft" :title="errorMessage(error)" />
     <UAlert v-if="showComing && comingError" color="warning" variant="soft" :title="errorMessage(comingError)" />
+    <!-- „Rückmeldung zu deinem Urlaubsantrag“ first: opening the page marks it seen, so it is shown right here. -->
+    <section v-if="newDecisions.length" class="space-y-1 rounded-lg bg-sky-50 p-4 ring-1 ring-sky-200" aria-labelledby="leave-news-title">
+      <h2 id="leave-news-title" class="text-sm font-semibold text-sky-900">{{ de.openItems.leaveDecisions(newDecisions.length) }}</h2>
+      <ul class="space-y-1 text-sm">
+        <li v-for="request in newDecisions" :key="request.id" class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{{ formatDate(request.startDate) }} – {{ formatDate(request.endDate) }}</span>
+          <UBadge v-if="request.kind === 'overtime_off'" color="secondary" variant="soft" :label="de.leaveRequests.kinds.overtime_off" />
+          <UBadge :color="request.status === 'approved' ? 'success' : 'error'" variant="soft" :label="de.leaveRequests.status[request.status]" />
+          <span v-if="request.decidedBy" class="text-xs text-gray-600">{{ de.leaveRequests.decidedBy(request.decidedBy) }}</span>
+          <span v-if="request.decisionNote" class="text-xs text-gray-700">„{{ request.decisionNote }}“</span>
+        </li>
+      </ul>
+    </section>
     <LeaveForfeitNotice />
     <!-- The one number people want first; the tiles and lists of the year(s) behind „Einzelheiten“. -->
     <section v-if="data" class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-white p-4 ring-1 ring-gray-200">

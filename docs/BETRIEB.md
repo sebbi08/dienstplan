@@ -4023,14 +4023,17 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   - **Offen für dich**: Wer einen eigenen Mitarbeiter-Eintrag hat, sieht oben auf **Mein Dienstplan** einen Kasten mit
     dem, was für die Person selbst wartet. Leitung und Träger haben auf der Seite **Dienstplan** dafür keinen Kasten,
     sondern in der Kopfzeile den Knopf **„Offen (n)“**, der dieselbe Liste seitlich öffnet (n zählt alles zusammen, was
-    die Zeilen zählen). Die Liste nennt jeweils mit Zahl und Link: Dokumente zu unterschreiben (davon überfällige), Einträge „Gelesen und verstanden“, Selbstbeurteilungen zum Ausfüllen, der Hinweis
-    zum Resturlaub, Rückmeldungen zu eigenen Urlaubsanträgen (der letzten 14 Tage; sobald die Person danach „Mein
-    Urlaub“ geöffnet hat, verschwindet die Rückmeldung sofort) und überfällige Pflichttermine (ein
-    noch nie eingetragener zählt erst nach den ersten 4 Wochen der Beschäftigung). Ist nichts offen, fehlt der Kasten. Er
-    zeigt nur die eigenen Sachen der Person und steht nur im aktuellen Monat (blättert man in einen anderen Monat, fehlt
-    er). **Auf dem Handy** ist der Kasten nur eine Zeile, z. B. „Offen für dich: 6 Dinge zu erledigen ›“; Antippen klappt
-    die Liste auf. Die Zahl am Knopf **„Menü (n)“** auf dem Handy ist genau diese Zahl. Noch offen: Aufgaben aus
-    Infogesprächen und Hospitationen erscheinen dort (noch) nicht.
+    die Zeilen zählen). Die Liste nennt jeweils mit Zahl und Link: ungelesene Änderungen am eigenen Dienstplan, Dokumente
+    zu unterschreiben (davon überfällige), Einträge „Gelesen und verstanden“, Selbstbeurteilungen zum Ausfüllen, der
+    Hinweis zum Resturlaub, Rückmeldungen zu eigenen Urlaubsanträgen (der letzten 14 Tage; sobald die Person danach „Mein
+    Urlaub“ geöffnet hat, verschwindet die Rückmeldung – sie steht dort dann ganz oben) und überfällige Pflichttermine
+    (ein noch nie eingetragener zählt erst nach den ersten 4 Wochen der Beschäftigung). Dazu für die Zuständigen der
+    Einrichtung: **Urlaubsanträge zu entscheiden** (wer Urlaub plant und genehmigt), **überfällige Unterschriften** bei
+    Mitarbeitenden (wer Unterschriften anfordert) und Pflichttermine mit noch nicht bestätigter Teilnahme (Leitung,
+    Träger). Ist nichts offen, fehlt der Kasten. Er steht nur im aktuellen Monat (blättert man in einen anderen Monat,
+    fehlt er). **Auf dem Handy** ist der Kasten nur eine Zeile, z. B. „Offen für dich: 6 Dinge zu erledigen ›“;
+    Antippen klappt die Liste auf. Die Zahl am Knopf **„Menü (n)“** auf dem Handy ist genau diese Zahl – sie zählt also
+    alles, was wartet. Noch offen: Aufgaben aus Infogesprächen und Hospitationen erscheinen dort (noch) nicht.
   - Wer nur das Recht für Schließzeiten hat (ohne den Jahreskalender zu bearbeiten), findet **Schließzeiten** weiter
     direkt unter **Mehr**.
   - Wer als Leitung oder Träger auch einen eigenen Mitarbeiter-Eintrag hat, findet unter **Meins** „Mein Dienstplan“,
@@ -4058,7 +4061,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   **„Mehr erfahren“** darunter, **„Weniger anzeigen“** klappt ihn wieder zu. Kurze Erklärungen stehen hinter dem
   kleinen **ⓘ** (am Computer beim Zeigen darauf, auf Handy und Tablet beim Antippen).
 - **Auf dem Handy** ist die Kopfzeile nur eine Zeile: Name der App, Einrichtung und der Knopf **Menü** (mit der Zahl
-  ungelesener Änderungen bzw. offener Anträge). Er öffnet eine Leiste mit allen Einträgen, gruppiert wie oben, dazu
+  aus „Offen für dich“: ungelesene Änderungen, zu entscheidende Urlaubsanträge, überfällige Unterschriften und die
+  eigenen offenen Sachen – siehe oben). Er öffnet eine Leiste mit allen Einträgen, gruppiert wie oben, dazu
   Benutzername, **Passwort ändern** und **Abmelden**. Ein Tipp auf einen Eintrag öffnet die Seite und schließt die Leiste.
 - **Am Tablet** ist die Startseite der einzige Weg zu allem; auf jeder anderen Seite stehen oben links **„← Zurück“**
   (vorige Seite, sonst Startseite) und **Start** (siehe Abschnitt 8, „Kinder am Tablet“). Die Kacheln, nach Häufigkeit:

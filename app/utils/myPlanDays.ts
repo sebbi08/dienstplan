@@ -1,7 +1,10 @@
 // The label texts are imported relative so a test can load this file.
 import { de } from '../locales/de'
+// Value imports of shared/ go through the alias: a relative one breaks the server build (see navMenu.ts).
+import { parseIsoDate } from '#shared/domain/dates'
+import { isRealDuty } from '#shared/domain/longAbsence'
 import type { IsoDate } from '../../shared/domain/types'
-import type { MyLeaveHint, MyPlanDayDto } from '../../shared/types/api'
+import type { MyLeaveHint, MyPlanDayDto, MyPlanEntryDto, MyTimeDto } from '../../shared/types/api'
 
 /**
  * „Mein Dienstplan“ on phones: in the current month „Heute“ comes first (with the stamping), then tomorrow and the days
@@ -53,4 +56,27 @@ export function myPlanLines<T extends MyPlanDayDto>(days: T[], isCompact: (day: 
 /** „Urlaub beantragt“, „ÜF genehmigt – wird noch eingetragen“ … */
 export function leaveHintText(hint: MyLeaveHint): string {
   return de.myPlan.leaveHint[hint.status][hint.kind]
+}
+
+/** „Heute“ with the stamping exists only in the month of today (another month shows its days in order, without it). */
+export function isMonthOf(today: IsoDate, year: number, month: number): boolean {
+  const { year: todayYear, month: todayMonth } = parseIsoDate(today)
+  return todayYear === year && todayMonth === month
+}
+
+/**
+ * „Gruppe ‹home group›“ under today's duties: only with real work in the home facility (a shift, Büro, VZ …) that does not
+ * count for another group – never on a day of Urlaub, Krank or Fortbildung alone, nor when helping out elsewhere.
+ */
+export function todayGroupLine(entries: readonly MyPlanEntryDto[], homeGroupName: string | null): string | null {
+  if (!homeGroupName) return null
+  const duties = entries.filter(entry => isRealDuty(entry) && !entry.helpFacilityName)
+  return duties.some(entry => !entry.groupName) ? homeGroupName : null
+}
+
+/** What the own balance line shows: the numbers, or „Stundenkonto noch nicht eingerichtet“ (balanceNotSetUp). */
+export type BalanceDisplay = { notSetUp: true } | { notSetUp: false; today: number; monthEnd: number }
+
+export function balanceDisplay(time: Pick<MyTimeDto, 'balanceNotSetUp' | 'balanceToday' | 'balanceMonthEnd'>): BalanceDisplay {
+  return time.balanceNotSetUp ? { notSetUp: true } : { notSetUp: false, today: time.balanceToday, monthEnd: time.balanceMonthEnd }
 }

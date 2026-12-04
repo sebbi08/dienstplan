@@ -24,7 +24,7 @@ onMounted(async () => {
   if (!requests.value?.some(request => request.status === 'approved' || request.status === 'rejected')) return
   try {
     const { seen } = await $fetch<{ seen: number }>('/api/my/leave-requests/seen', { method: 'POST' })
-    if (seen > 0) await refreshNuxtData('my-open-items')
+    if (seen > 0) await refreshNuxtData(OPEN_ITEMS_KEY)
   }
   catch {
     // Not marked: the hint stays until the next visit or its 14 days are over.

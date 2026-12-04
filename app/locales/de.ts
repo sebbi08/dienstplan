@@ -105,6 +105,9 @@ export const de = {
     leaveDecisions: (count: number) => (count === 1 ? 'Rückmeldung zu deinem Urlaubsantrag' : `${count} Rückmeldungen zu deinen Urlaubsanträgen`),
     leaveNotice: 'Hinweis zu deinem Resturlaub lesen',
     requirements: (count: number) => (count === 1 ? '1 Pflichttermin überfällig' : `${count} Pflichttermine überfällig`),
+    changes: (count: number) => (count === 1 ? '1 Änderung an deinem Dienstplan' : `${count} Änderungen an deinem Dienstplan`),
+    leaveToDecide: (count: number) => (count === 1 ? '1 Urlaubsantrag entscheiden' : `${count} Urlaubsanträge entscheiden`),
+    signOverdueAll: (count: number) => (count === 1 ? '1 Unterschrift überfällig (Mitarbeitende)' : `${count} Unterschriften überfällig (Mitarbeitende)`),
     // Phones: the card as one line, a tap shows the list.
     line: (count: number) => (count === 1 ? '1 Ding zu erledigen' : `${count} Dinge zu erledigen`),
     // On the plan page: a button in the header row, the list in a side panel.

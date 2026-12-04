@@ -25,14 +25,13 @@ export interface NavMenu {
   mine: NavEntry[]
   more: NavEntry[]
   /**
-   * What waits under "Meins", shown there and on the phone menu button: unread messages about changed duties (managers),
-   * open requests to sign and, for Mitarbeiter (whose „Dokumente“ sits there), the entries of „Wissen“ to confirm.
+   * What waits under "Meins", shown there: unread messages about changed duties (managers), open requests to sign and,
+   * for Mitarbeiter (whose „Dokumente“ sits there), the entries of „Wissen“ to confirm. (The phone's menu button counts
+   * „Offen für dich“ instead, which holds all of these and more: app/utils/openItems.ts menuButtonLabel.)
    */
   mineCount: number
   /** What waits under "Mehr" (nothing counted sits there any more since „Dokumente“ moved into the row). */
   moreCount: number
-  /** Everything that is waiting: unread messages, open leave requests (planners only) and the count of "Mehr". */
-  totalCount: number
 }
 
 export interface NavViewer {
@@ -82,7 +81,7 @@ export function navMenu(viewer: NavViewer): NavMenu {
   // The tablet: its start page is the one hub (stamping, children, documents, plan, team meetings, notes … as tiles), so
   // the header only leads back there.
   if (viewer.role === 'terminal') {
-    return { main: [entry(de.nav.tabletStart, '/terminal')], mine: [], more: [], mineCount: 0, moreCount: 0, totalCount: 0 }
+    return { main: [entry(de.nav.tabletStart, '/terminal')], mine: [], more: [], mineCount: 0, moreCount: 0 }
   }
 
   const myPlan = entry(navLabelWithCount(de.nav.myPlan, viewer.unread), `/my/plan/${year}/${month}`, '/my/plan')
@@ -159,14 +158,12 @@ export function navMenu(viewer: NavViewer): NavMenu {
       : []
     const mine = viewer.employeeId !== null ? [myPlan, ...mySign, myLeave, myRequirements, ...myEmergency, myTalks, ...myAccidents] : []
     const mineCount = mine.length ? viewer.unread + signOpen : 0
-    const documentsShown = documents.length ? documentsCount : 0
     return {
       main: [...plans, ...planning, ...office, calendar, ...teamPages, ...documents],
       mine,
       more,
       mineCount,
       moreCount: 0,
-      totalCount: mineCount + open + documentsShown + employeesCount,
     }
   }
 
@@ -180,7 +177,6 @@ export function navMenu(viewer: NavViewer): NavMenu {
     // „Dokumente“ sits under "Meins" here, so its count (entries of „Wissen“ to confirm) counts there too.
     mineCount: signOpen + (viewer.employeeId !== null && documents.length ? documentsCount : 0),
     moreCount: 0,
-    totalCount: viewer.unread + signOpen + (viewer.employeeId !== null && documents.length ? documentsCount : 0),
   }
 }
 

@@ -1,5 +1,8 @@
+import { parseIsoDate, todayIso } from '#shared/domain/dates'
+import type { IsoDate } from '#shared/domain/types'
 import type { MyOpenItemsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { SIGNATURES_PATH } from '~/utils/areaTabs'
 import { attendanceLink } from '~/utils/eventRequirements'
 
 /** One line of „Offen für dich“: what is open (how many things), where it is done. */
@@ -11,16 +14,25 @@ export interface OpenItemLink {
   count: number
 }
 
-/** The lines of „Offen für dich“ in a fixed order (signatures and confirmations first); none for kinds with nothing open. */
-export function openItemLinks(items: MyOpenItemsDto): OpenItemLink[] {
+/**
+ * The lines of „Offen für dich“ in a fixed order (changed duties, then signatures and confirmations, the planners' and
+ * senders' lines last); none for kinds with nothing open. Together they are everything the phone's one number counts.
+ */
+export function openItemLinks(items: MyOpenItemsDto, today: IsoDate = todayIso()): OpenItemLink[] {
   const t = de.openItems
+  const { year, month } = parseIsoDate(today)
   const lines: (OpenItemLink | false)[] = [
+    // Unread messages about changed duties: shown (with „Gelesen“) on „Mein Dienstplan“.
+    items.changes > 0 && { key: 'changes', label: t.changes(items.changes), to: `/my/plan/${year}/${month}`, icon: 'i-lucide-bell', count: items.changes },
     items.sign > 0 && { key: 'sign', label: t.sign(items.sign, items.signOverdue), to: '/my/sign', icon: 'i-lucide-signature', count: items.sign },
     items.knowledge > 0 && { key: 'knowledge', label: t.knowledge(items.knowledge), to: '/documents?tab=knowledge#knowledge-open', icon: 'i-lucide-book-check', count: items.knowledge },
     items.selfAssessments > 0 && { key: 'self', label: t.selfAssessments(items.selfAssessments), to: '/my/talks', icon: 'i-lucide-clipboard-pen', count: items.selfAssessments },
     items.leaveNotice && { key: 'leaveNotice', label: t.leaveNotice, to: '/my/leave', icon: 'i-lucide-info', count: 1 },
     items.leaveDecisions > 0 && { key: 'leave', label: t.leaveDecisions(items.leaveDecisions), to: '/my/leave', icon: 'i-lucide-plane', count: items.leaveDecisions },
     items.requirements > 0 && { key: 'requirements', label: t.requirements(items.requirements), to: '/my/requirements', icon: 'i-lucide-calendar-check', count: items.requirements },
+    // Planners: the open leave requests to decide; senders: the facility's overdue requests to sign.
+    items.leaveToDecide > 0 && { key: 'leaveToDecide', label: t.leaveToDecide(items.leaveToDecide), to: '/admin/leave-planning', icon: 'i-lucide-calendar-range', count: items.leaveToDecide },
+    items.signOverdueAll > 0 && { key: 'signOverdueAll', label: t.signOverdueAll(items.signOverdueAll), to: SIGNATURES_PATH, icon: 'i-lucide-file-clock', count: items.signOverdueAll },
     // Leitung and Träger: Pflichttermin appointments whose attendance is still to be confirmed (opens the first one).
     !!items.attendance && { key: 'attendance', label: de.eventRequirements.openItem(items.attendance.count), to: attendanceLink(items.attendance), icon: 'i-lucide-user-check', count: items.attendance.count },
   ]

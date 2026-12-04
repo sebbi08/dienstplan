@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cellFillColor, shownCellEntries } from '#shared/domain/cells'
-import { parseIsoDate, todayIso, weekday } from '#shared/domain/dates'
+import { todayIso, weekday } from '#shared/domain/dates'
 import { formatDuration } from '#shared/domain/time'
 import type { MyPlanDayDto, MyPlanDto, MyTimeDto, RecordedDayDto, TimeRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -10,7 +10,7 @@ import { releasedChangeText } from '~/utils/changes'
 import { isCompactMyPlanDay } from '~/utils/dayCards'
 import { formatDayMonth, formatDayShort, formatSpan } from '~/utils/format'
 import { plannedSpanLine } from '~/utils/homeOffice'
-import { leaveHintText, myPlanLines, splitMyPlanDays } from '~/utils/myPlanDays'
+import { isMonthOf, leaveHintText, myPlanLines, splitMyPlanDays } from '~/utils/myPlanDays'
 
 const route = useRoute()
 const year = computed(() => Number(route.params.year))
@@ -32,10 +32,7 @@ const recordedLines = (date: string) => (recordsByDate.value.get(date)?.length ?
 // Today and whether this page shows its month: only then „Heute“ with the stamping and „Offen für dich“ (another month
 // shows its days in order, without either).
 const today = todayIso()
-const isCurrentMonth = computed(() => {
-  const now = parseIsoDate(today)
-  return now.year === year.value && now.month === month.value
-})
+const isCurrentMonth = computed(() => isMonthOf(today, year.value, month.value))
 // Phones: „Heute“ first, then tomorrow and the days after it; the days before today behind „frühere Tage (n)“.
 const split = computed(() => splitMyPlanDays(data.value?.days ?? [], today))
 const showEarlier = ref(false)

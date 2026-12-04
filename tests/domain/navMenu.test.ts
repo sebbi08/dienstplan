@@ -26,7 +26,6 @@ describe('navMenu', () => {
     expect(menu.more.map(entry => entry.to)).toEqual(['/contacts', '/cash', '/admin/users', '/admin/settings'])
     expect(menu.mine).toEqual([])
     expect(menu.mineCount).toBe(0)
-    expect(menu.totalCount).toBe(0)
   })
 
   it('gives a manager linked to an employee "Meins" with the unread count', () => {
@@ -34,7 +33,6 @@ describe('navMenu', () => {
     expect(labels(menu.mine)).toEqual(['Mein Dienstplan (2)', 'Zu unterschreiben', 'Mein Urlaub', 'Meine Pflichttermine', 'Meine Notfallkontakte', 'Meine Gespräche', 'Meine Unfälle'])
     expect(menu.mine.map(entry => entry.to)).toEqual(['/my/plan/2026/10', '/my/sign', '/my/leave', '/my/requirements', '/my/emergency-contacts', '/my/talks', '/my/accidents'])
     expect(menu.mineCount).toBe(2)
-    expect(menu.totalCount).toBe(2)
     expect(labels(menu.main)).not.toContain('Mein Dienstplan (2)')
   })
 
@@ -59,14 +57,12 @@ describe('navMenu', () => {
   it('puts "Urlaubsplanung" with the open requests second for a planner and counts them in the total', () => {
     const menu = navMenu({ ...base, employeeId: 3, isPlanner: true, openCount: 4, unread: 1 })
     expect(labels(menu.main)).toEqual(['Dienstplan', 'Urlaubsplanung (4)', 'Zeiterfassung', 'Mitarbeitende', 'Kinder', 'Kalender', 'Teamsitzungen', 'Notizen', 'Dokumente'])
-    expect(menu.totalCount).toBe(5)
     expect(navMenu({ ...base, isPlanner: true }).main[1]!.label).toBe('Urlaubsplanung')
   })
 
   it('ignores open requests for someone who is no planner', () => {
     const menu = navMenu({ ...base, openCount: 4 })
     expect(labels(menu.main)).not.toContain('Urlaubsplanung (4)')
-    expect(menu.totalCount).toBe(0)
   })
 
   it('shows "Urlaubsplanung" without the count to whoever sees the leave overview (the notice on remaining leave)', () => {
@@ -83,7 +79,6 @@ describe('navMenu', () => {
     expect(menu.more).toEqual([])
     // The unread count stands on „Mein Dienstplan“ in the row, not on „Meins“.
     expect(menu.mineCount).toBe(0)
-    expect(menu.totalCount).toBe(3)
     // Without an employee the account belongs to no facility: no team meetings, no notes, no templates.
     const loose = navMenu({ ...base, ...as('observer'), employeeId: null })
     expect(labels(loose.main)).toEqual(['Mein Dienstplan', 'Dienstplan', 'Kalender'])
@@ -102,7 +97,6 @@ describe('navMenu', () => {
     const staff = navMenu({ ...base, ...as('observer'), employeeId: 9, unread: 3, signOpen: 2 })
     expect(labels(staff.mine)[0]).toBe('Zu unterschreiben (2)')
     expect(staff.mineCount).toBe(2)
-    expect(staff.totalCount).toBe(5)
     const manager = navMenu({ ...base, ...as('admin'), employeeId: 3, unread: 1, signOpen: 2 })
     expect(labels(manager.mine).slice(0, 2)).toEqual(['Mein Dienstplan (1)', 'Zu unterschreiben (2)'])
     expect(manager.mineCount).toBe(3)
@@ -126,8 +120,6 @@ describe('navMenu', () => {
     const manager = navMenu({ ...base, ...as('admin'), employeeId: null, knowledgeOpen: 1 })
     expect(manager.main.find(entry => entry.to === '/documents')!.label).toBe('Dokumente (1)')
     expect(manager.moreCount).toBe(0)
-    expect(manager.totalCount).toBe(1)
-    expect(navMenu({ ...base, ...as('admin'), employeeId: null }).totalCount).toBe(0)
   })
 
   it('counts the overdue requests to sign at „Mitarbeitende“ (its tab „Unterschriften“), no longer at „Dokumente“', () => {
@@ -137,16 +129,13 @@ describe('navMenu', () => {
       expect(manager.main.find(entry => entry.to === '/documents')!.label, role).toBe('Dokumente (1)')
       expect(manager.moreCount, role).toBe(0)
       // The phone menu button counts both.
-      expect(manager.totalCount, role).toBe(3)
     }
     // Without the right to send, a count handed over is not shown (the layout does not load it then anyway).
     const noSender = navMenu({ ...base, can: key => key !== 'signRequests.manage' && base.can(key), signOverdue: 2 })
     expect(noSender.main.find(entry => entry.to === '/admin/employees')!.label).toBe('Mitarbeitende')
-    expect(noSender.totalCount).toBe(0)
     // A Mitarbeiter never sees it: no sender, no staff list.
     const staff = navMenu({ ...base, ...as('observer'), employeeId: 9, signOverdue: 2 })
     expect(staff.mine.find(entry => entry.to === '/documents')!.label).toBe('Dokumente')
-    expect(staff.totalCount).toBe(0)
   })
 
   it('has no entry „Unfälle“ any more: they are tabs of „Kinder“ and „Mitarbeitende“ (the own ones stay under „Meins“)', () => {
@@ -161,12 +150,10 @@ describe('navMenu', () => {
     const staff = navMenu({ ...base, ...as('observer'), employeeId: 9, unread: 1, signOpen: 2, knowledgeOpen: 3 })
     expect(staff.mine.find(entry => entry.to === '/documents')!.label).toBe('Dokumente (3)')
     expect(staff.mineCount).toBe(5)
-    expect(staff.totalCount).toBe(6)
     expect(staff.moreCount).toBe(0)
     // Without an employee there is no „Dokumente“ under „Meins“, so nothing is counted.
     const loose = navMenu({ ...base, ...as('observer'), employeeId: null, knowledgeOpen: 3 })
     expect(loose.mineCount).toBe(0)
-    expect(loose.totalCount).toBe(0)
   })
 
   it('puts „Dokumente“ into the row for an account that maintains the form templates only (tab „Bögen“)', () => {
@@ -198,7 +185,6 @@ describe('navMenu', () => {
     expect(navMenu({ ...base, ...as('terminal'), employeeId: 4 }).main.some(entry => entry.to === '/my/talks')).toBe(false)
     expect(menu.mine).toEqual([])
     expect(menu.more).toEqual([])
-    expect(menu.totalCount).toBe(0)
   })
 })
 
@@ -311,39 +297,39 @@ describe('navMenu per role (unchanged by the permissions)', () => {
     ['Meine Notfallkontakte', '/my/emergency-contacts'], ['Meine Gespräche', '/my/talks'], ['Meine Unfälle', '/my/accidents'], ['Dokumente', '/documents'],
   ]
 
-  const cases: { name: string, viewer: NavViewer, main: Pair[], mine: Pair[], more: Pair[], mineCount: number, totalCount: number }[] = [
-    { name: 'Träger', viewer: viewerOf('provider'), main: withOverview, mine: [], more: providerMore, mineCount: 0, totalCount: 0 },
+  const cases: { name: string, viewer: NavViewer, main: Pair[], mine: Pair[], more: Pair[], mineCount: number }[] = [
+    { name: 'Träger', viewer: viewerOf('provider'), main: withOverview, mine: [], more: providerMore, mineCount: 0 },
     {
       name: 'Träger with employee, planner', viewer: viewerOf('provider', { employeeId: 7, isPlanner: true }),
-      main: withPlanning, mine: officeMine, more: providerMore, mineCount: 2, totalCount: 6,
+      main: withPlanning, mine: officeMine, more: providerMore, mineCount: 2,
     },
-    { name: 'Leitung', viewer: viewerOf('admin'), main: withOverview, mine: [], more: leitungMore, mineCount: 0, totalCount: 0 },
+    { name: 'Leitung', viewer: viewerOf('admin'), main: withOverview, mine: [], more: leitungMore, mineCount: 0 },
     {
       name: 'Leitung with employee', viewer: viewerOf('admin', { employeeId: 3 }),
-      main: withOverview, mine: officeMine, more: leitungMore, mineCount: 2, totalCount: 2,
+      main: withOverview, mine: officeMine, more: leitungMore, mineCount: 2,
     },
     {
       name: 'Leitung as leave planner', viewer: viewerOf('admin', { isPlanner: true }),
-      main: withPlanning, mine: [], more: leitungMore, mineCount: 0, totalCount: 4,
+      main: withPlanning, mine: [], more: leitungMore, mineCount: 0,
     },
     {
       name: 'Leitung as leave planner with employee', viewer: viewerOf('admin', { employeeId: 3, isPlanner: true }),
-      main: withPlanning, mine: officeMine, more: leitungMore, mineCount: 2, totalCount: 6,
+      main: withPlanning, mine: officeMine, more: leitungMore, mineCount: 2,
     },
-    { name: 'Mitarbeiter', viewer: viewerOf('observer'), main: staffMain, mine: staffMine, more: [], mineCount: 0, totalCount: 2 },
+    { name: 'Mitarbeiter', viewer: viewerOf('observer'), main: staffMain, mine: staffMine, more: [], mineCount: 0 },
     {
       name: 'Mitarbeiter with employee', viewer: viewerOf('observer', { employeeId: 9 }),
-      main: staffMainWithMeetings, mine: staffMineWithTemplates, more: [], mineCount: 0, totalCount: 2,
+      main: staffMainWithMeetings, mine: staffMineWithTemplates, more: [], mineCount: 0,
     },
     {
       name: 'Mitarbeiter with employee who maintains child records',
       viewer: viewerOf('observer', { employeeId: 9, canEditChildren: true }),
-      main: staffMainWithMeetings, mine: staffMineWithTemplates, more: [], mineCount: 0, totalCount: 2,
+      main: staffMainWithMeetings, mine: staffMineWithTemplates, more: [], mineCount: 0,
     },
     {
       // The leave settings never name a Mitarbeiter as planner; the menu does not show the planning to one anyway.
       name: 'Mitarbeiter reported as planner', viewer: viewerOf('observer', { employeeId: 9, isPlanner: true }),
-      main: staffMainWithMeetings, mine: staffMineWithTemplates, more: [], mineCount: 0, totalCount: 2,
+      main: staffMainWithMeetings, mine: staffMineWithTemplates, more: [], mineCount: 0,
     },
     {
       // Rechte Teil 3: „Kinder“ with the own account is an office key, so the office layout (own pages under „Meins“,
@@ -353,21 +339,20 @@ describe('navMenu per role (unchanged by the permissions)', () => {
         ['Dienstplan', '/plan/2026/10'], ['Kinder', '/children'], ['Kalender', '/my/calendar'], ['Teamsitzungen', '/team-meetings'],
         ['Notizen', '/notes'], ['Dokumente', '/documents'],
       ],
-      mine: officeMine, more: [], mineCount: 2, totalCount: 2,
+      mine: officeMine, more: [], mineCount: 2,
     },
     {
       name: 'tablet', viewer: viewerOf('terminal', { employeeId: 4, isPlanner: true }),
       main: [['Start', '/terminal']],
-      mine: [], more: [], mineCount: 0, totalCount: 0,
+      mine: [], more: [], mineCount: 0,
     },
   ]
 
-  it.each(cases)('$name', ({ viewer, main, mine, more, mineCount, totalCount }) => {
+  it.each(cases)('$name', ({ viewer, main, mine, more, mineCount }) => {
     const menu = navMenu(viewer)
     expect(pairs(menu.main)).toEqual(main)
     expect(pairs(menu.mine)).toEqual(mine)
     expect(pairs(menu.more)).toEqual(more)
     expect(menu.mineCount).toBe(mineCount)
-    expect(menu.totalCount).toBe(totalCount)
   })
 })

@@ -4,6 +4,7 @@ import type { MyTimeDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { balanceClass } from '~/utils/colors'
 import { formatDate } from '~/utils/format'
+import { balanceDisplay } from '~/utils/myPlanDays'
 
 /**
  * The stamping inside the phone's „Heute“ card: the big stamp button, since when clocked in, forgotten clock-outs and one
@@ -13,6 +14,7 @@ import { formatDate } from '~/utils/format'
 const props = defineProps<{ time: MyTimeDto; refresh: () => Promise<unknown> }>()
 const { busy, action, stampNow } = useStamp(() => props.time, props.refresh)
 const details = ref(false)
+const balance = computed(() => balanceDisplay(props.time))
 </script>
 
 <template>
@@ -31,18 +33,18 @@ const details = ref(false)
     </div>
     <p v-if="time.breakMode === 'auto'" class="text-xs text-gray-500">{{ de.time.autoBreakHint }}</p>
     <UAlert v-for="date in time.openEarlier" :key="date" color="warning" variant="soft" :title="de.time.openEarlier(formatDate(date))" />
-    <p v-if="time.balanceNotSetUp" class="text-sm text-gray-600">{{ de.time.balanceNotSetUp }}</p>
+    <p v-if="balance.notSetUp" class="text-sm text-gray-600">{{ de.time.balanceNotSetUp }}</p>
     <div v-else class="text-sm">
       <button
         type="button" class="inline-flex min-h-10 items-center gap-1 rounded text-left focus-visible:outline-2 focus-visible:outline-primary"
         :aria-expanded="details" :title="details ? de.myPlan.balanceDetailsHide : de.myPlan.balanceDetails" @click="details = !details"
       >
         <span>{{ de.time.balanceTodayShort }}:</span>
-        <span class="font-semibold" :class="balanceClass(time.balanceToday)">{{ formatSignedDuration(time.balanceToday) }}</span>
+        <span class="font-semibold" :class="balanceClass(balance.today)">{{ formatSignedDuration(balance.today) }}</span>
         <UIcon :name="details ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-4 shrink-0 text-gray-500" aria-hidden="true" />
       </button>
       <p v-if="details">
-        {{ de.time.balanceMonthEnd }}: <span class="font-semibold" :class="balanceClass(time.balanceMonthEnd)">{{ formatSignedDuration(time.balanceMonthEnd) }}</span>
+        {{ de.time.balanceMonthEnd }}: <span class="font-semibold" :class="balanceClass(balance.monthEnd)">{{ formatSignedDuration(balance.monthEnd) }}</span>
       </p>
     </div>
   </div>

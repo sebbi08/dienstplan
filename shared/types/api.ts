@@ -3185,6 +3185,11 @@ export interface LeaveRequestDto {
   workdays: number
   /** Days of the range on which more people than allowed would be on leave (open requests only). */
   overLimitDates: IsoDate[]
+  /**
+   * Own list only („Mein Urlaub“): decided in the last 14 days and not seen there since – shown on top as „Rückmeldung zu
+   * deinem Urlaubsantrag“ (opening the page marks it seen).
+   */
+  newDecision?: true
 }
 
 /** 24 and 31 December: a whole leave day, half a leave day, or paid free (no leave, like a public holiday for the staff). */
@@ -5520,12 +5525,18 @@ export interface MyOpenItemsDto {
   signOverdue: number
   /** Own self-assessments released to fill in. */
   selfAssessments: number
-  /** Own leave requests decided (approved or rejected) in the last 14 days. */
+  /** Own leave requests decided (approved or rejected) in the last 14 days and not seen on „Mein Urlaub“ since. */
   leaveDecisions: number
   /** The notice on remaining leave is still to be read. */
   leaveNotice: boolean
   /** Own mandatory appointments overdue (one never entered only after the first 4 weeks of employment). */
   requirements: number
+  /** Unread messages about changed own duties (the notice on „Mein Dienstplan“). */
+  changes: number
+  /** Open leave requests the account decides as a planner (the „Urlaubsplanung“ count; 0 for anybody else). */
+  leaveToDecide: number
+  /** Overdue requests to sign of the active facility, for whoever sends them (signRequests.manage; the „Mitarbeitende“ count). */
+  signOverdueAll: number
   /**
    * Pflichttermin appointments of the active facility from their (last) day on whose attendance is not confirmed yet
    * (only with employees.edit and calendar.edit; absent when there are none): how many, and the first to open.

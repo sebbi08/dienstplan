@@ -4,6 +4,7 @@ import type { IsoDate } from '#shared/domain/types'
 import type { MyPlanDayDto, MyTimeDto, RecordedDayDto, TimeRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDayShort, formatSpan } from '~/utils/format'
+import { todayGroupLine } from '~/utils/myPlanDays'
 
 /**
  * „Heute“ on top of „Mein Dienstplan“ (phones, current month): today's duties with their break and group, the stamping
@@ -19,12 +20,8 @@ const props = defineProps<{
   refresh: () => Promise<unknown>
 }>()
 const timeEnabled = computed(() => !!props.time?.enabled)
-/** The home group, unless every duty of today counts for another group (named on its chip). */
-const groupLine = computed(() => {
-  const entries = props.day?.entries ?? []
-  if (!props.homeGroupName || entries.length === 0 || entries.every(entry => entry.groupName)) return null
-  return props.homeGroupName
-})
+/** The home group under real work there (not on an absence day, not when every duty counts for another group). */
+const groupLine = computed(() => todayGroupLine(props.day?.entries ?? [], props.homeGroupName))
 </script>
 
 <template>

@@ -66,6 +66,7 @@ describe('„Offen für dich“ (myOpenItems)', () => {
     const requirements = getEmployeeRequirements(db, 1, tina, TODAY).kinds.filter(kind => kind.state === 'overdue' || kind.state === 'missing').length
     expect(items).toEqual({
       knowledge: before.knowledge + 1, sign: 2, signOverdue: 1, selfAssessments: 1, leaveDecisions: 2, leaveNotice: false, requirements,
+      changes: 0, leaveToDecide: 0, signOverdueAll: 0,
     })
     expect(requirements).toBeGreaterThan(0)
   })
@@ -87,6 +88,7 @@ describe('„Offen für dich“ (myOpenItems)', () => {
     const traeger = addUser(db, 'traeger', 'provider')
     expect(myOpenItems(db, traeger, TODAY)).toEqual({
       knowledge: 0, sign: 0, signOverdue: 0, selfAssessments: 0, leaveDecisions: 0, leaveNotice: false, requirements: 0,
+      changes: 0, leaveToDecide: 0, signOverdueAll: 0,
     })
   })
 })

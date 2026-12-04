@@ -18,7 +18,9 @@ const headerHidden = useHideOnScroll()
 
 // Unread messages about changed duties show as a count on "Mein Dienstplan"; checked again on every page change.
 const notifications = useMyNotifications()
-// The phone's menu button counts what „Offen für dich“ counts (one number for the person, loaded again on every page).
+// The phone's menu button counts what „Offen für dich“ counts – everything waiting, one number (the layout loads it once
+// per page, only where it is shown).
+useOpenItemsLoader()
 const openItems = useOpenItems()
 // Leave requests: planners see "Urlaubsplanung" with the number of open requests (module switched on by the Träger).
 const signedIn = computed(() => !!user.value && user.value.role !== 'terminal')

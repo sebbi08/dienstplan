@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm'
 import { isTimeOff, isWorkEntry, OVERTIME_OFF, timeOffMinutes } from '../../shared/domain/balance'
 import { closureFor, closureOnlyIn } from '../../shared/domain/closureOnlyLeave'
-import { addDays, dateRange, parseIsoDate } from '../../shared/domain/dates'
+import { addDays, dateRange, parseIsoDate, todayIso } from '../../shared/domain/dates'
 import { countLeaveDays } from '../../shared/domain/leave'
 import { daysOverLimit, leaveLoad, type LeaveDay } from '../../shared/domain/leaveLoad'
 import { can } from '../../shared/domain/permissions'
@@ -368,15 +368,22 @@ export function createLeaveRequest(
 }
 
 /** The signed-in employee's requests, newest first. */
-export function listMyLeaveRequests(db: Db, user: SessionUser): LeaveRequestDto[] {
+export function listMyLeaveRequests(db: Db, user: SessionUser, today: IsoDate = todayIso()): LeaveRequestDto[] {
   requireEnabled(db)
   const employeeId = requireEmployee(user)
   const { facilityId, staff, closures } = homeOf(db, employeeId)
   const limit = maxConcurrent(db, facilityId)
   const names = userNames(db)
+  const since = addDays(today, -LEAVE_DECISION_DAYS)
   return db.select().from(leaveRequests).where(eq(leaveRequests.employeeId, employeeId))
     .orderBy(desc(leaveRequests.startDate), desc(leaveRequests.id)).all()
-    .map(request => toDto(db, request, staff, closures, limit, names))
+    .map((request) => {
+      const dto = toDto(db, request, staff, closures, limit, names)
+      // „Rückmeldung zu deinem Urlaubsantrag“: decided in the last 14 days and not seen on „Mein Urlaub“ since.
+      const fresh = (request.status === 'approved' || request.status === 'rejected') && request.decidedAt !== null
+        && request.decidedAt >= since && (request.decisionSeenAt === null || request.decisionSeenAt < request.decidedAt)
+      return fresh ? { ...dto, newDecision: true } : dto
+    })
 }
 
 export function withdrawLeaveRequest(db: Db, user: SessionUser, id: number, now: Date = new Date()): void {
@@ -388,6 +395,9 @@ export function withdrawLeaveRequest(db: Db, user: SessionUser, id: number, now:
   db.update(leaveRequests).set({ status: 'withdrawn', decidedAt: now.toISOString(), decidedBy: user.id })
     .where(eq(leaveRequests.id, id)).run()
 }
+
+/** How long a decision on an own leave request shows as news („Rückmeldung zu deinem Urlaubsantrag“) unless seen earlier. */
+export const LEAVE_DECISION_DAYS = 14
 
 /** A decision on the request the employee has not seen since it was made (no „Mein Urlaub“ opened after it). */
 export const unseenDecision = or(isNull(leaveRequests.decisionSeenAt), lt(leaveRequests.decisionSeenAt, leaveRequests.decidedAt))

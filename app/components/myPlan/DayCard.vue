@@ -56,6 +56,7 @@ const recordMarker = (record: TimeRecordDto) => (record.source === 'admin' ? de.
     class="flex items-center gap-2 rounded px-2 py-1 text-xs text-gray-500 ring-1 ring-gray-200"
     :class="closedDay ? 'bg-blue-50' : 'bg-gray-50'"
   >
+    <span v-if="label" class="whitespace-nowrap font-semibold text-gray-700">{{ label }}</span>
     <span class="whitespace-nowrap font-medium">{{ formatDayShort(day.date, day.weekday) }}</span>
     <span v-if="day.holidayKey" class="truncate text-blue-700">{{ de.holidays[day.holidayKey] }}</span>
     <span v-else-if="day.closureLabel" class="truncate text-blue-700">{{ closureText }}</span>

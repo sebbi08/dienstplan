@@ -4,6 +4,7 @@ import type { MyTimeDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { balanceClass } from '~/utils/colors'
 import { formatDate, formatSpan } from '~/utils/format'
+import { balanceDisplay } from '~/utils/myPlanDays'
 
 /**
  * Clock in/out for the signed-in employee, today's records and the own balance (wider screens; phones show the same in
@@ -11,6 +12,7 @@ import { formatDate, formatSpan } from '~/utils/format'
  */
 const props = defineProps<{ time: MyTimeDto; refresh: () => Promise<unknown> }>()
 const { busy, action, stampNow } = useStamp(() => props.time, props.refresh)
+const balance = computed(() => balanceDisplay(props.time))
 </script>
 
 <template>
@@ -33,10 +35,10 @@ const { busy, action, stampNow } = useStamp(() => props.time, props.refresh)
       {{ time.todayRecords.length ? time.todayRecords.map(formatSpan).join(' · ') : de.time.none }}
     </p>
     <UAlert v-for="date in time.openEarlier" :key="date" color="warning" variant="soft" :title="de.time.openEarlier(formatDate(date))" />
-    <p v-if="time.balanceNotSetUp" class="text-sm text-gray-600">{{ de.time.balanceNotSetUp }}</p>
+    <p v-if="balance.notSetUp" class="text-sm text-gray-600">{{ de.time.balanceNotSetUp }}</p>
     <div v-else class="flex flex-wrap gap-6 text-sm">
-      <div>{{ de.time.balanceToday }}: <span class="font-semibold" :class="balanceClass(time.balanceToday)">{{ formatSignedDuration(time.balanceToday) }}</span></div>
-      <div>{{ de.time.balanceMonthEnd }}: <span class="font-semibold" :class="balanceClass(time.balanceMonthEnd)">{{ formatSignedDuration(time.balanceMonthEnd) }}</span></div>
+      <div>{{ de.time.balanceToday }}: <span class="font-semibold" :class="balanceClass(balance.today)">{{ formatSignedDuration(balance.today) }}</span></div>
+      <div>{{ de.time.balanceMonthEnd }}: <span class="font-semibold" :class="balanceClass(balance.monthEnd)">{{ formatSignedDuration(balance.monthEnd) }}</span></div>
     </div>
   </section>
 </template>
