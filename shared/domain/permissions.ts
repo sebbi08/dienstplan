@@ -193,8 +193,9 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   def('notes.view', 'notes', 'Notizen lesen'),
   def('notes.write', 'notes', 'Notizen anlegen, ändern, löschen', { requires: ['notes.view'], scoped: true }),
 
-  // The facility's address book (Kontakte): every account reads the contacts marked for the staff (the tablet too, by
-  // its own rule); contacts.manage shows all of them and maintains them.
+  // The facility's address book (Kontakte): every account with the switch „Kontakte: ansehen“ (since 2026-12-04, on for
+  // every role by default) reads the contacts marked for the staff (the tablet too, by its own rule); contacts.manage
+  // shows all of them and maintains them.
   def('contacts.view', 'contacts', 'Kontakte lesen (die für Mitarbeitende freigegebenen)'),
   def('contacts.manage', 'contacts', 'Kontakte der Einrichtung: alle sehen, anlegen, ändern, löschen, Kategorien',
     { requires: ['contacts.view'] }),

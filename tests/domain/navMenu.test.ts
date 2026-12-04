@@ -219,6 +219,21 @@ describe('„Kontakte“ in the menu', () => {
     expect(labels(navMenu(base).more)).toContain('Kontakte')
     expect(labels(navMenu({ ...base, ...as('terminal'), staffContacts: true }).main)).not.toContain('Kontakte')
   })
+
+  it('shows no „Kontakte“ to an account whose „Kontakte: ansehen“ is off (a switch since 2026-12-04)', () => {
+    const off = [{ bundle: 'contactsView', enabled: false, scope: null }]
+    const withoutContacts = (role: 'admin' | 'group_lead' | 'observer') => {
+      const keys = effectivePermissions({ role, roleBundles: off })
+      return { ...base, role, employeeId: 9, can: (key: Parameters<NavViewer['can']>[0]) => keys.has(key), staffContacts: true }
+    }
+    expect(labels(navMenu(withoutContacts('observer')).mine)).not.toContain('Kontakte')
+    expect(labels(navMenu(withoutContacts('group_lead')).more)).not.toContain('Kontakte')
+    const leitung = navMenu(withoutContacts('admin'))
+    expect([...leitung.main, ...leitung.mine, ...leitung.more].map(entry => entry.label)).not.toContain('Kontakte')
+    // A Leitung whose „pflegen“ alone was taken away keeps reading what is marked for the staff.
+    const manageOff = effectivePermissions({ role: 'admin', roleBundles: [{ bundle: 'contactsManage', enabled: false, scope: null }] })
+    expect(labels(navMenu({ ...base, can: key => manageOff.has(key), staffContacts: true }).more)).toContain('Kontakte')
+  })
 })
 
 describe('isEntryActive / isGroupActive', () => {

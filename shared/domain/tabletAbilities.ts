@@ -116,7 +116,7 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
     abilities: [
       ability('children', 'Kinder', 'Anwesenheit, Abholer, Gruppenbuch, Kinderakten, Bögen, Unfälle, Dokumente und Infektionsschutz – so weit die Person das darf (z. B. nur die eigene Gruppe).',
         CHILD_ROUTES),
-      ability('homeGroup', 'Kontakte, Vorlagen und Wissen der eigenen Gruppe', '„Kontakte“, die Vorlagen und „Wissen“ zeigen dann auch die Einträge und Kategorien, die nur für die Stammgruppe der Person freigegeben sind.'),
+      ability('homeGroup', 'Kontakte, Vorlagen und Wissen der eigenen Gruppe', '„Kontakte“, die Vorlagen und „Wissen“ zeigen dann auch die Einträge und Kategorien, die nur für die Stammgruppe der Person freigegeben sind; die Kontakte auch dann, wenn die Person „Kontakte: ansehen“ selbst nicht hat (das Tablet zeigt sie mit seinem eigenen Zugang).'),
       ability('childCounts', 'Nur Kinderzahlen', 'Wer „Nur Kinderzahlen“ hat, sieht nach dem Aufschließen nur die Zahlen von heute, ohne Namen.',
         ['terminal/children/counts.get.ts']),
       ability('staffEmergency', 'Notfallkontakte der Kolleginnen und Kollegen', 'Nur von denen, die zugestimmt haben.',

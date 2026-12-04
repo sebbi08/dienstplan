@@ -3895,7 +3895,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   offener Anträge), **Zeiterfassung**, **Mitarbeitende** (mit der Zahl überfälliger Unterschriften), **Kinder**,
   **Kalender** (Jahreskalender), **Teamsitzungen**, **Notizen** (die Leitung nur, solange „Notizen: lesen“ für sie an
   ist, Abschnitt 28) und **Dokumente** (Vorlagen und Wissen, mit
-  der Zahl der Einträge zum Bestätigen). Seltener Gebrauchtes liegt unter **Mehr**: **Kontakte**,
+  der Zahl der Einträge zum Bestätigen). Seltener Gebrauchtes liegt unter **Mehr**: **Kontakte** (die Leitung nur,
+  solange „Kontakte: ansehen“ für sie an ist, Abschnitt 28),
   **Kasse**, **Benutzer & Rechte**, **Einstellungen** und (nur der Träger) **Datenschutz & Löschen**; wer
   „Bewerbungen & Hospitationen“ sehen darf, aber nicht die Liste der Mitarbeitenden, findet sie ebenfalls dort.
   **Passwort ändern** und **Abmelden** stehen bei jedem am Ende des Menüs.
@@ -3926,7 +3927,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Zahl ungelesener Änderungen), **Dienstplan**, **Kalender**, **Teamsitzungen** und **Notizen** (nur solange der Schalter
   „Notizen: lesen“ für sie an ist, Abschnitt 28); unter **Meins** liegen
   „Zu unterschreiben“, „Mein Urlaub“, „Meine Pflichttermine“, „Meine Gespräche“, „Meine Unfälle“, „Dokumente“ (Zum
-  Ausdrucken und Wissen, siehe Abschnitt 19) und „Kontakte“ (nur wenn es Kontakte für Mitarbeitende gibt), dazu
+  Ausdrucken und Wissen, siehe Abschnitt 19) und „Kontakte“ (nur wenn es Kontakte für Mitarbeitende gibt und der
+  Schalter „Kontakte: ansehen“ für sie an ist, Abschnitt 28), dazu
   „Bewerbungen & Hospitationen“, wenn der Träger das Recht dafür gegeben hat. „Zu unterschreiben“, „Meine Unfälle“,
   „Dokumente“ und „Kontakte“ gibt es nur mit einem Konto, das mit einem Mitarbeiter-Eintrag verknüpft ist. Die Zahlen
   von „Zu unterschreiben“ und „Dokumente“ (Einträge „Gelesen und verstanden“) stehen auch an **Meins** und am Knopf
@@ -4367,6 +4369,29 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   nicht lesen darf. Eine einzelne Notiz verbirgst du vor Mitarbeitenden und Tablet mit „Sichtbar für: Leitung und
   Träger“.
 
+### Kontakte ansehen
+
+- **„Kontakte: ansehen“** ist jetzt ein Schalter im Bereich *Kontakte* (vorher hatte jedes Konto die für Mitarbeitende
+  freigegebenen Kontakte ohne Schalter). Er ist bei **Leitung, Gruppenleitung und Mitarbeiter** an (Grundeinstellung);
+  nach dem Update ändert sich also nichts, bis du ihn ausschaltest. Bestehende Einstellungen und Ausnahmen bleiben, wie
+  sie sind.
+- **Für Mitarbeitende ausschalten:** *Mehr → Benutzer & Rechte*, Reiter **„Rechte“**, im Bereich *Kontakte* in der Spalte
+  **Mitarbeiter** das Häkchen bei „ansehen“ wegnehmen und **Speichern**. Die Mitarbeiter-Konten sehen dann im Menü keine
+  **Kontakte** mehr und können sie auch sonst nicht abrufen (auch nicht als Ausdruck). Für Gruppenleitung und Leitung
+  genauso in ihrer Spalte.
+- „Kontakte: pflegen“ braucht „ansehen“: Nimmst du „ansehen“ weg, fragt die App „Dann entfällt auch: pflegen“; setzt du
+  „pflegen“, kommt „ansehen“ mit.
+- Für **eine Person** geht es auch als Ausnahme („weggenommen“ bzw. „zusätzlich erlaubt“, siehe „Ausnahmen je Person“).
+  Der Träger sieht die Kontakte immer. Wer als Ausnahme „pflegen“ darf, braucht dann auch „ansehen“ als Ausnahme:
+  Schaltest du „ansehen“ für die ganze Rolle aus, entfällt das Pflegen dieser Person sonst ohne Rückfrage.
+- **Das Tablet zeigt die Kontakte fürs Team weiter** (Kachel **Kontakte**) – auch wenn es jemand aufgeschlossen hat,
+  dessen Rolle die Kontakte nicht sehen darf; dann kommen wie sonst die für die Stammgruppe dieser Person dazu. Einen
+  einzelnen Kontakt verbirgst du vor Mitarbeitenden und Tablet mit „Wer sieht ihn?: Nur Leitung und Träger“.
+- **Nicht betroffen:** die **künftige Schule** in der Kinderakte (Name und Auswahl hängen an den Rechten für die Kinder)
+  und die **Notfallkontakte** der Kolleginnen und Kollegen am Tablet (nur von denen, die zugestimmt haben). Auf dem
+  Ausdruck der Kinderakte stehen Adresse und Telefon der Schule nur bei „Kontakte: ansehen“ (siehe Abschnitt 8,
+  „Kinderakte drucken“), sonst nur der Name.
+
 ### Ausnahmen je Person
 
 - Bei der Person (*Mitarbeitende → Name → Reiter „Zugang“*, aufklappbar **„Rechte dieser Person“**, oder *Benutzer* →
@@ -4467,11 +4492,14 @@ Gesundheitsamt, Fachberatung, Ärztinnen und Ärzte, Handwerk und Notdienst usw.
 |---|---|
 | Träger | alles, in der gewählten Einrichtung; zusätzlich Kontakte **für alle oder ausgewählte Einrichtungen** |
 | Leitung (Recht „Kontakte: pflegen“, voreingestellt an) | alle Kontakte für die Einrichtung sehen; eigene anlegen, ändern, löschen und auf Gruppen beschränken; Kategorien verwalten |
-| Mitarbeiter, Gruppenleitung, Tablet | nur die freigegebenen Kontakte für ihre Gruppe lesen (Recht „Kontakte lesen“ hat jedes Konto) |
+| Mitarbeiter, Gruppenleitung (Recht „Kontakte: ansehen“, voreingestellt an) | nur die freigegebenen Kontakte für ihre Gruppe lesen |
+| Tablet | die freigegebenen Kontakte (gesperrt für alle Gruppen, aufgeschlossen auch die der Stammgruppe), fest eingestellt |
 
-Das Recht „Kontakte: pflegen“ steht auf der Seite **Rechte und Rollen** (Bereich „Kontakte“) und ist für die Leitung
-voreingestellt; der Träger kann es auch einer Gruppenleitung oder einzelnen Personen geben. Jede Einrichtung sieht nur ihre
-eigenen Kontakte und die des Trägers, die für sie gelten.
+Die Rechte „Kontakte: ansehen“ und „Kontakte: pflegen“ stehen auf der Seite **Rechte und Rollen** (Bereich „Kontakte“).
+„ansehen“ ist für Leitung, Gruppenleitung und Mitarbeiter voreingestellt und lässt sich je Rolle oder Person ausschalten
+(siehe Abschnitt 28, „Kontakte ansehen“); „pflegen“ braucht „ansehen“, ist für die Leitung voreingestellt, und der Träger
+kann es auch einer Gruppenleitung oder einzelnen Personen geben. Jede Einrichtung sieht nur ihre eigenen Kontakte und die
+des Trägers, die für sie gelten.
 
 ### Gilt für (Einrichtungen und Gruppen)
 

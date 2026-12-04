@@ -102,6 +102,30 @@ describe('rights API (Rechte und Rollen Teil 2)', () => {
         .toBe('conflicting_bundles')
     })
 
+    it('„Kontakte: ansehen“ off takes maintaining with it; maintaining on brings reading back (since 2026-12-04)', () => {
+      const lead = addUser(db, 'gl', 'group_lead', addEmployee(db, 'Gerda'))
+      // An installation from before the switch: stored rows never mention it, so every role keeps reading.
+      db.insert(roleBundles).values({ role: 'admin', bundle: 'templatesView', enabled: false, scope: null }).run()
+      for (const user of [anna, lead, leitung]) expect(fresh(user).permissions.has('contacts.view'), user.username).toBe(true)
+      expect(getRights(db).bundles.find(bundle => bundle.id === 'contactsManage')).toMatchObject({ requires: ['contactsView'] })
+      expect(getRights(db).bundles.find(bundle => bundle.id === 'contactsView')).toMatchObject({ area: 'contacts', label: 'ansehen' })
+      const off = saveRoleRights(db, 'admin', [{ id: 'contactsView', enabled: false }])
+      expect(off.dropped).toEqual(['contactsManage'])
+      expect(fresh(leitung).permissions.has('contacts.view')).toBe(false)
+      expect(fresh(leitung).permissions.has('contacts.manage')).toBe(false)
+      saveRoleRights(db, 'observer', [{ id: 'contactsView', enabled: false }])
+      expect(fresh(anna).permissions.has('contacts.view')).toBe(false)
+      expect(fresh(lead).permissions.has('contacts.view')).toBe(true)
+      expect(fresh(traeger).permissions.has('contacts.view')).toBe(true)
+      const on = saveRoleRights(db, 'admin', [{ id: 'contactsManage', enabled: true }])
+      expect(on.pulledIn).toEqual(['contactsView'])
+      expect(fresh(leitung).permissions.has('contacts.manage')).toBe(true)
+      resetRoleRights(db, 'observer')
+      expect(fresh(anna).permissions.has('contacts.view')).toBe(true)
+      expect(errorCode(() => saveRoleRights(db, 'observer', [{ id: 'contactsManage', enabled: true }, { id: 'contactsView', enabled: false }])))
+        .toBe('conflicting_bundles')
+    })
+
     it('pull in what a switched-on bundle needs or includes, and say so', () => {
       const saved = saveRoleRights(db, 'observer', [{ id: 'planRelease', enabled: true }])
       expect(saved.pulledIn).toEqual(['planEdit'])

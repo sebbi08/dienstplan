@@ -153,6 +153,12 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     expect(childPrintSheet(db, leitung, childId, ['school'], TODAY, NOW).school!.futureSchool).toMatchObject({ details: null })
     expect(JSON.stringify(childPrintSheet(db, leitung, childId, ALL, TODAY, NOW))).not.toContain('Schulweg 1')
     expect(childPrintSheet(db, traeger, childId, ['school'], TODAY, NOW).school!.futureSchool!.details).toMatchObject({ street: 'Schulweg 1' })
+
+    // Without „Kontakte: ansehen“ (a switch since 2026-12-04) the name stays as in the record, the details do not come.
+    db.update(children).set({ futureSchoolContactId: open }).where(eq(children.id, childId)).run()
+    const withoutContacts = { ...leitung, permissions: new Set([...leitung.permissions].filter(key => !key.startsWith('contacts.'))) }
+    expect(childPrintSheet(db, withoutContacts, childId, ['school'], TODAY, NOW).school!.futureSchool)
+      .toEqual({ name: 'Grundschule Süd, Ludwigsburg', outOfScope: false, details: null })
   })
 
   it('reads the record as the record page does: other facility and hidden children 404, the tablet 403', () => {

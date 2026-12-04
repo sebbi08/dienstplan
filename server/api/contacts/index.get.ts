@@ -1,7 +1,8 @@
 import { listContacts } from '../../services/contacts'
 
 /**
- * The address book of the active facility: every account (contacts.view) and the facility's tablet; whoever holds
+ * The address book of the active facility: every account with contacts.view (the switch „Kontakte: ansehen“, on for
+ * every role by default) and the facility's tablet (its own access, whoever has unlocked it); whoever holds
  * contacts.manage sees every contact for the facility, everyone else only those marked for the staff whose „Gilt für“
  * allows their home group (at the tablet the unlocking person's; locked: only those for all groups).
  */

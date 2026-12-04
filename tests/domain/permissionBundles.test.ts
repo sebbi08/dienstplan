@@ -48,6 +48,7 @@ const SPEC_TABLE: Record<BundleId, PermissionKey[]> = {
   teamMeetingsRelease: ['teamMeetings.manage'],
   notesView: ['notes.view'],
   notesWrite: ['notes.write'],
+  contactsView: ['contacts.view'],
   contactsManage: ['contacts.manage'],
   knowledgeManage: ['knowledge.manage'],
   cashBook: ['cash.view', 'cash.book'],
@@ -107,7 +108,7 @@ describe('bundles', () => {
       const expected = permission.providerOnly || BASELINE_KEYS.includes(permission.key) ? 0 : 1
       expect(counts.get(permission.key) ?? 0, permission.key).toBe(expected)
     }
-    expect(BASELINE_KEYS).toEqual(['talks.own', 'contacts.view', 'knowledge.view'])
+    expect(BASELINE_KEYS).toEqual(['talks.own', 'knowledge.view'])
     for (const key of BASELINE_KEYS) expect(catalog.get(key)!.providerOnly).toBe(false)
   })
 
@@ -121,6 +122,7 @@ describe('bundles', () => {
     expect(bundleOfKey('talks.own')).toBeUndefined()
     expect(bundleOfKey('notes.view')).toBe('notesView')
     expect(bundleOfKey('notes.write')).toBe('notesWrite')
+    expect(bundleOfKey('contacts.view')).toBe('contactsView')
     expect(bundleOfKey('rights.manage')).toBeUndefined()
     expect(isBundleId('childrenEdit')).toBe(true)
     expect(isBundleId('children.edit')).toBe(false)
@@ -168,6 +170,8 @@ describe('bundle requirements', () => {
     expect(bundlesDroppedWith(['cashBook'])).toEqual(['cashClose'])
     expect(bundlesPulledBy(['notesWrite'])).toEqual(['notesView'])
     expect(bundlesDroppedWith(['notesView'])).toEqual(['notesWrite'])
+    expect(bundlesPulledBy(['contactsManage'])).toEqual(['contactsView'])
+    expect(bundlesDroppedWith(['contactsView'])).toEqual(['contactsManage'])
     for (const def of BUNDLES) {
       for (const pulled of bundlesPulledBy([def.id])) expect(bundlesDroppedWith([pulled]), `${def.id} <- ${pulled}`).toContain(def.id)
     }
@@ -284,6 +288,55 @@ describe('defaults (RF1, domain level)', () => {
       .has('notes.view')).toBe(true)
     // The Träger keeps every right.
     expect(effectivePermissions({ role: 'provider', roleBundles: off }).has('notes.view')).toBe(true)
+  })
+
+  it('make „Kontakte: ansehen“ a switch, on for every role, listed before maintaining, which needs it', () => {
+    expect(byId.get('contactsView')).toMatchObject({ area: 'contacts', label: 'ansehen', keys: ['contacts.view'], scoped: false, requires: [], includes: [] })
+    expect(byId.get('contactsManage')!.requires).toEqual(['contactsView'])
+    expect(BUNDLE_IDS.indexOf('contactsView')).toBe(BUNDLE_IDS.indexOf('contactsManage') - 1)
+    for (const role of RIGHTS_ROLES) expect(BUNDLE_DEFAULTS[role], role).toContain('contactsView')
+  })
+
+  it('leave the rights of every role exactly as before the contacts switch (pinned), also with settings stored before it', () => {
+    const before: Record<RightsRole, PermissionKey[]> = {
+      admin: [...ROLE_DEFAULTS.admin, 'cash.reopen'],
+      group_lead: [...ROLE_DEFAULTS.observer, 'children.edit', 'children.ownAccount', 'notes.write'],
+      observer: [...ROLE_DEFAULTS.observer],
+    }
+    for (const role of RIGHTS_ROLES) {
+      expect(before[role], role).toContain('contacts.view')
+      expect(sorted(effectivePermissions({ role })), role).toEqual(sorted(before[role]))
+    }
+    // Stored before the switch existed: rows and exceptions never mention contactsView, so its default („an“) holds –
+    // also for a Leitung whose „pflegen“ was taken away.
+    const earlier = [{ bundle: 'contactsManage', enabled: false, scope: null }, { bundle: 'knowledgeManage', enabled: false, scope: null }]
+    expect(sorted(effectivePermissions({ role: 'admin', roleBundles: earlier })))
+      .toEqual(sorted(before.admin.filter(key => key !== 'contacts.manage' && key !== 'knowledge.manage')))
+    const revokedManage = effectivePermissions({ role: 'admin', overrides: [{ bundle: 'contactsManage', effect: 'revoke', scope: null }] })
+    expect(revokedManage.has('contacts.view')).toBe(true)
+    expect(revokedManage.has('contacts.manage')).toBe(false)
+    const granted = effectivePermissions({ role: 'observer', overrides: [{ bundle: 'contactsManage', effect: 'grant', scope: null }] })
+    expect(sorted(granted)).toEqual(sorted([...before.observer, 'contacts.manage']))
+  })
+
+  it('without „Kontakte: ansehen“ (role or person) give neither contacts.view nor contacts.manage', () => {
+    const off = [{ bundle: 'contactsView', enabled: false, scope: null }]
+    for (const role of RIGHTS_ROLES) {
+      const rights = effectiveRights({ role, roleBundles: off })
+      expect(rights.permissions.has('contacts.view'), role).toBe(false)
+      expect(rights.permissions.has('contacts.manage'), role).toBe(false)
+      expect(rights.bundles.has('contactsManage'), role).toBe(false)
+    }
+    const revoked = effectiveRights({ role: 'admin', overrides: [{ bundle: 'contactsView', effect: 'revoke', scope: null }] })
+    expect(revoked.permissions.has('contacts.view') || revoked.permissions.has('contacts.manage')).toBe(false)
+    // „pflegen“ granted to a person whose role has „ansehen“ off does not hold without it.
+    expect(effectivePermissions({ role: 'observer', roleBundles: off, overrides: [{ bundle: 'contactsManage', effect: 'grant', scope: null }] })
+      .has('contacts.manage')).toBe(false)
+    // A person exception gives reading back to one Mitarbeiter of a role without it.
+    expect(effectivePermissions({ role: 'observer', roleBundles: off, overrides: [{ bundle: 'contactsView', effect: 'grant', scope: null }] })
+      .has('contacts.view')).toBe(true)
+    // The Träger keeps every right.
+    expect(effectivePermissions({ role: 'provider', roleBundles: off }).has('contacts.view')).toBe(true)
   })
 
   it('give the Träger every key and the tablet role none, whatever is stored', () => {

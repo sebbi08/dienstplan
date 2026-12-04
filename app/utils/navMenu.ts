@@ -124,9 +124,10 @@ export function navMenu(viewer: NavViewer): NavMenu {
   const formsManager = can('formTemplates.manage')
   const documentsCount = viewer.knowledgeOpen ?? 0
   const documents = shown([[formsManager || can('printTemplates.view') || can('knowledge.view'), entry(navLabelWithCount(de.nav.documents, documentsCount), '/documents')]])
-  // „Kontakte“, the facility's address book: whoever maintains it, everyone else once there are contacts for the staff.
+  // „Kontakte“, the facility's address book: whoever maintains it, everyone else once there are contacts for the staff –
+  // only with „Kontakte: ansehen“ (a switch since 2026-12-04, on for every role by default; „pflegen“ needs it).
   const contactsEntry = entry(de.contacts.title, '/contacts')
-  const contacts = shown([[can('contacts.manage') || !!viewer.staffContacts, contactsEntry]])
+  const contacts = shown([[can('contacts.view') && (can('contacts.manage') || !!viewer.staffContacts), contactsEntry]])
   // „Bewerbungen & Hospitationen“ without the staff list (e.g. a Gruppenleitung with the applicants' view); with it they
   // are a tab of „Mitarbeiter“, and the info visits a tab of Kinder → Planung.
   const applicants = shown([[!can('employees.view') && can('visits.applicants.view'), entry(de.visits.tabs.applicants, '/admin/employees/applicants')]])

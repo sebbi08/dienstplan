@@ -48,7 +48,7 @@ export const BUNDLE_IDS = [
   'visitsManage', 'visitsApplicantsView',
   'teamMeetingsWrite', 'teamMeetingsRelease',
   'notesView', 'notesWrite',
-  'contactsManage',
+  'contactsView', 'contactsManage',
   'knowledgeManage',
   'cashBook', 'cashClose',
   'calendarView', 'calendarEdit',
@@ -147,6 +147,9 @@ const SPECS: readonly Spec[] = [
   bundle('notesView', 'notes', 'lesen', ['notes.view']),
   bundle('notesWrite', 'notes', 'schreiben', ['notes.write'], true),
 
+  // Since 2026-12-04 a switch (before: the baseline of every account), so the Träger can take the address book from a
+  // role or a person. The tablet shows the contacts marked for the team with its own access, whoever has unlocked it.
+  bundle('contactsView', 'contacts', 'ansehen', ['contacts.view']),
   bundle('contactsManage', 'contacts', 'pflegen (alle Kontakte sehen, anlegen, ändern, löschen)', ['contacts.manage']),
 
   bundle('knowledgeManage', 'knowledge', 'pflegen (Einträge und Kategorien, Lesebestätigungen sehen)', ['knowledge.manage']),
@@ -166,10 +169,10 @@ const SPECS: readonly Spec[] = [
 
 /**
  * Keys every Leitung and Mitarbeiter account has, without a switch (spec §2 „Eigene Daten … kein Schalter“): the own
- * staff talk forms, the contacts marked for the staff and „Wissen“ (with its read confirmations). (The own plan and the
- * password need no key; reading the notes is the switch `notesView` since 2026-12-03.)
+ * staff talk forms and „Wissen“ (with its read confirmations). (The own plan and the password need no key; reading the
+ * notes is the switch `notesView` since 2026-12-03, the contacts the switch `contactsView` since 2026-12-04.)
  */
-export const BASELINE_KEYS: readonly PermissionKey[] = ['talks.own', 'contacts.view', 'knowledge.view']
+export const BASELINE_KEYS: readonly PermissionKey[] = ['talks.own', 'knowledge.view']
 
 const CATALOG = new Map(PERMISSIONS.map(permission => [permission.key, permission]))
 const BUNDLE_OF_KEY = new Map<PermissionKey, BundleId>(SPECS.flatMap(spec => spec.keys.map(key => [key, spec.id] as const)))
@@ -270,7 +273,9 @@ export const BUNDLE_DEFAULTS: Record<RightsRole, readonly BundleId[]> = {
     // Since 2026-12-03 „Notizen: lesen“ is a switch, on for every role (before: every account without a switch). A role
     // or person whose settings were stored before has no row for it, so it takes this default (no migration).
     'notesView', 'notesWrite',
-    'contactsManage',
+    // Since 2026-12-04 „Kontakte: ansehen“ is a switch, on for every role (before: every account without a switch). A
+    // role or person whose settings were stored before has no row for it, so it takes this default (no migration).
+    'contactsView', 'contactsManage',
     'knowledgeManage',
     'cashBook', 'cashClose',
     'calendarView', 'calendarEdit',
@@ -285,12 +290,15 @@ export const BUNDLE_DEFAULTS: Record<RightsRole, readonly BundleId[]> = {
     'formsGroup',
     // Since 2026-12-03: reading the notes (see admin).
     'notesView',
+    // Since 2026-12-04: seeing the contacts marked for the staff (see admin).
+    'contactsView',
   ],
   // Teil 3: the Mitarbeiter's switches plus „eintragen und Akten ändern“ (own group, `DEFAULT_SCOPE`) and „auch mit
   // eigenem Zugang“, so the Gruppenleitung works with the own group's records at the office too („Kinder“ in the menu).
   group_lead: [
     'planView', 'leaveRequest', 'timeOwn', 'teamMeetingsWrite', 'calendarView', 'childrenView', 'childrenAttendance',
     'childrenEdit', 'childrenOwnAccount', 'templatesView', 'notesView', 'notesWrite', 'formsGroup',
+    'contactsView',
   ],
 }
 

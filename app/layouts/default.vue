@@ -26,10 +26,10 @@ const { data: leave, refresh: refreshLeave } = useFetch<LeaveSettingsDto>('/api/
 const { data: facilities, refresh: refreshFacilities, activeName } = useFacilities()
 const { can } = useCan()
 // „Kontakte“ for accounts that do not maintain the address book: only once the facility has contacts for the staff (a
-// staff account belongs to a facility through its employee).
+// staff account belongs to a facility through its employee), and never without „Kontakte: ansehen“ (the route refuses).
 const { data: staffContacts } = useFetch<{ count: number }>('/api/contacts/staff-count', {
   key: 'contacts-staff-count', watch: false,
-  immediate: signedIn.value && !can('contacts.manage') && (user.value?.employeeId != null || user.value?.role === 'admin'),
+  immediate: signedIn.value && can('contacts.view') && !can('contacts.manage') && (user.value?.employeeId != null || user.value?.role === 'admin'),
 })
 // „Dokumente (2)“: the entries of „Wissen“ the account's employee still has to confirm.
 const { data: knowledgeOpen } = useFetch<{ count: number }>('/api/knowledge/open-count', {
