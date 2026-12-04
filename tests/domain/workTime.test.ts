@@ -30,6 +30,29 @@ describe('workTime', () => {
   it('does not count a break under 15 minutes', () => {
     expect(workTime(times('7:00', '14:00', '11:00', '11:10')).ok).toBe(false)
   })
+
+  it('takes the second break off the working time and counts both for the legal break', () => {
+    // The dialog the user showed: 9:45–19:00 with 10:30–10:45, plus 12:15–13:00 as the second break.
+    const second = { ...times('9:45', '19:00', '10:30', '10:45'), break2Start: '12:15', break2End: '13:00' }
+    expect(workTime(second)).toEqual({ present: 555, worked: 495, required: 30, ok: true })
+    // 20 + 10 minutes: the 10 minutes do not count (§ 4 ArbZG), so the 30 minutes are missing.
+    const short = { ...times('7:00', '15:00', '10:00', '10:20'), break2Start: '12:00', break2End: '12:10' }
+    expect(workTime(short)).toEqual({ present: 480, worked: 450, required: 30, ok: false })
+    // Empty second break fields = none.
+    expect(workTime({ ...times('7:00', '15:30', '12:00', '12:30'), break2Start: '', break2End: '' }))
+      .toEqual({ present: 510, worked: 480, required: 30, ok: true })
+  })
+
+  it('is null while the second break is half filled or unreadable', () => {
+    expect(workTime({ ...times('7:00', '15:30'), break2Start: '12:00', break2End: '' })).toBeNull()
+    expect(workTime({ ...times('7:00', '15:30'), break2Start: '12:00', break2End: 'xx' })).toBeNull()
+  })
+
+  it('is null while the two breaks overlap (they would count twice)', () => {
+    expect(workTime({ ...times('9:45', '19:00', '10:30', '10:45'), break2Start: '10:40', break2End: '13:00' })).toBeNull()
+    // Touching is fine.
+    expect(workTime({ ...times('9:45', '19:00', '10:30', '10:45'), break2Start: '10:45', break2End: '11:00' })?.worked).toBe(525)
+  })
 })
 
 describe('exceedsMaxDailyWith (§ 3 ArbZG in the entry dialogs)', () => {
@@ -54,5 +77,10 @@ describe('exceedsMaxDailyWith (§ 3 ArbZG in the entry dialogs)', () => {
     const noBreak = [shift(1, D, 420, 1050)] // 7:00–17:30
     expect(exceedsMaxDailyWith(times('12:00', '12:45'), { kind: 'break', creditMode: 'none', codeKey: null }, [noBreak])).toBe(false)
     expect(exceedsMaxDailyWith(times('12:00', '12:15'), { kind: 'break', creditMode: 'none', codeKey: null }, [noBreak])).toBe(true)
+  })
+  it('takes a typed second break off the day', () => {
+    // 7:00–17:45 with 12:00–12:30: 10:15 h; a second break of 15 minutes makes it 10:00 h.
+    expect(exceedsMaxDailyWith(times('7:00', '17:45', '12:00', '12:30'), special, [[]])).toBe(true)
+    expect(exceedsMaxDailyWith({ ...times('7:00', '17:45', '12:00', '12:30'), break2Start: '15:00', break2End: '15:15' }, special, [[]])).toBe(false)
   })
 })

@@ -710,6 +710,10 @@ export const de = {
     /** A timed code (Büro, VZ) may stay without times: the whole day. */
     fullDayHint: 'Ohne „Von“ und „Bis“ gilt der ganze Tag – er zählt das volle Tagessoll.',
     fullDayNoBreak: 'Eine Pause geht nur mit „Von“ und „Bis“.',
+    /** „2. Pause“: a second break of the duty, stored as the day's separate break (like „Zusätzliche Pause“). */
+    addSecondBreak: '+ zweite Pause',
+    break2Start: '2. Pause von', break2End: '2. Pause bis',
+    secondBreakHint: '2. Pause leer lassen = keine zweite Pause. Sie zählt wie eine „Zusätzliche Pause“ des Tages.',
   },
   spanErrors: {
     not_on_grid: 'Bitte Uhrzeiten im 5-Minuten-Raster angeben.',
@@ -717,16 +721,19 @@ export const de = {
     incomplete_break: 'Bitte „Pause von“ und „Pause bis“ angeben oder beide leer lassen.',
     break_outside: 'Die Pause muss innerhalb der Arbeitszeit liegen.',
     missing_times: 'Bitte „Von“ und „Bis“ angeben.',
+    incomplete_second_break: 'Bitte „2. Pause von“ und „2. Pause bis“ angeben oder beide leer lassen.',
+    second_break_outside: 'Die 2. Pause muss innerhalb der Arbeitszeit liegen.',
+    breaks_overlap: 'Die beiden Pausen dürfen sich nicht überschneiden.',
   },
   /** The small field at a plan or template cell (double click, long press, Enter or F2): a special shift by typing. */
   quickEntry: {
     hint: 'Doppelklick: Zeit eintippen',
     label: 'Sonderdienst – Zeit eintippen',
     placeholder: '7:30-14:00',
-    help: 'z. B. 7:30-14 oder 7:30-14 P 11:30-12 · Enter speichert, Esc bricht ab',
+    help: 'z. B. 7:30-14 oder 7:30-14 P 11:30-12, zwei Pausen: 9:45-19 P 10:30-10:45 P 12:15-13 · Enter speichert, Esc bricht ab',
     errors: {
       empty: 'Bitte eine Zeit eintippen, z. B. 7:30-14:00.',
-      format: 'Bitte so eintippen: 7:30-14:00, mit Pause z. B. 7:30-14 P 11:30-12.',
+      format: 'Bitte so eintippen: 7:30-14:00, mit Pause z. B. 7:30-14 P 11:30-12 (höchstens zwei Pausen).',
     },
   },
   overview: {
@@ -4415,6 +4422,9 @@ export const de = {
     span_end_before_start: 'Das Ende muss nach dem Beginn liegen.',
     span_incomplete_break: 'Bitte „Pause von“ und „Pause bis“ angeben oder beide leer lassen.',
     span_break_outside: 'Die Pause muss innerhalb der Arbeitszeit liegen.',
+    span_second_break_outside: 'Die 2. Pause muss innerhalb der Arbeitszeit liegen.',
+    span_breaks_overlap: 'Die beiden Pausen dürfen sich nicht überschneiden.',
+    second_break_not_allowed: 'Eine 2. Pause geht nur bei einem Eintrag mit „Von“ und „Bis“.',
     entry_required: 'Bitte einen Dienst oder Code auswählen.',
     invalid_date: 'Ungültiges Datum.',
     invalid_month: 'Ungültiger Monat.',

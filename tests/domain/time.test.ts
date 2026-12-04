@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatDuration, formatSignedDuration, formatTime, isValidTimeInput, netMinutes,
-  parseDuration, parseTime, validateSpan,
+  parseDuration, parseTime, validateSecondBreak, validateSpan,
 } from '../../shared/domain/time'
 
 describe('parseTime', () => {
@@ -97,5 +97,27 @@ describe('validateSpan', () => {
     expect(validateSpan({ start: 465, end: 960, breakStart: 450, breakEnd: 480 })).toBe('break_outside')
     expect(validateSpan({ start: 465, end: 960, breakStart: 950, breakEnd: 970 })).toBe('break_outside')
     expect(validateSpan({ start: 465, end: 960, breakStart: 730, breakEnd: 700 })).toBe('break_outside')
+  })
+})
+
+describe('validateSecondBreak', () => {
+  const span = { start: 585, end: 1140, breakStart: 630, breakEnd: 645 }
+  it('accepts a second break inside the duty that does not touch the first', () => {
+    expect(validateSecondBreak(span, { start: 735, end: 780 })).toBeNull()
+    expect(validateSecondBreak(span, { start: 645, end: 660 })).toBeNull()
+    expect(validateSecondBreak({ ...span, breakStart: null, breakEnd: null }, { start: 630, end: 645 })).toBeNull()
+  })
+  it('refuses times off the 5-minute grid', () => {
+    expect(validateSecondBreak(span, { start: 736, end: 780 })).toBe('not_on_grid')
+  })
+  it('refuses a second break outside the duty or ending before it starts', () => {
+    expect(validateSecondBreak(span, { start: 570, end: 600 })).toBe('second_break_outside')
+    expect(validateSecondBreak(span, { start: 1130, end: 1150 })).toBe('second_break_outside')
+    expect(validateSecondBreak(span, { start: 780, end: 735 })).toBe('second_break_outside')
+    expect(validateSecondBreak(span, { start: 780, end: 780 })).toBe('second_break_outside')
+  })
+  it('refuses a second break overlapping the first', () => {
+    expect(validateSecondBreak(span, { start: 640, end: 700 })).toBe('breaks_overlap')
+    expect(validateSecondBreak(span, { start: 600, end: 700 })).toBe('breaks_overlap')
   })
 })

@@ -1,11 +1,32 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { changeLog } from '../../server/db/schema'
 import { applyToCells, updateEntryTimes } from '../../server/services/entries'
 import { loadEntries } from '../../server/services/queries'
+import { releaseMonth } from '../../server/services/release'
+import { entryInputSchema, entryTimesSchema, weekTemplateInputSchema } from '../../server/schemas'
 import type { EntryInput, SessionUser } from '../../shared/types/api'
 import { addEmployee, addUser, codeId, createTestDb, errorCode, templateId } from '../helpers/fixtures'
 
 const date = '2026-10-06'
+
+describe('the request shapes of the „2. Pause“', () => {
+  const times = { start: 585, end: 1140, breakStart: 630, breakEnd: 645 }
+  it('takes a second break or null on PUT /api/entries/:id and on an entry of POST /api/entries', () => {
+    expect(entryTimesSchema.parse({ ...times, secondBreak: { start: 735, end: 780 } }).secondBreak).toEqual({ start: 735, end: 780 })
+    expect(entryTimesSchema.parse({ ...times, secondBreak: null }).secondBreak).toBeNull()
+    expect(entryTimesSchema.parse(times)).not.toHaveProperty('secondBreak')
+    expect(entryInputSchema.parse({ kind: 'special', ...times, secondBreak: { start: 735, end: 780 } }).secondBreak).toEqual({ start: 735, end: 780 })
+    expect(() => entryTimesSchema.parse({ ...times, secondBreak: { start: 735 } })).toThrow()
+    expect(() => entryTimesSchema.parse({ ...times, secondBreak: { start: 735, end: 1500 } })).toThrow()
+  })
+  it('leaves it out of a week/day template entry (the editor sends breaks as entries)', () => {
+    const parsed = weekTemplateInputSchema.parse({
+      name: 'Woche', groupId: null, entries: [{ kind: 'special', ...times, secondBreak: { start: 735, end: 780 }, employeeId: 1, weekday: 0 }],
+    })
+    expect(parsed.entries[0]).not.toHaveProperty('secondBreak')
+  })
+})
 
 describe('editing the times of a clicked entry', () => {
   let db: Db
@@ -63,5 +84,110 @@ describe('editing the times of a clicked entry', () => {
   it('rejects full-day codes', () => {
     add({ kind: 'code', codeId: codeId(db, 'sick') })
     expect(errorCode(() => updateEntryTimes(db, admin, 1, find('code').id, { start: 465, end: 960, breakStart: null, breakEnd: null }))).toBe('not_a_timed_entry')
+  })
+})
+
+describe('the „2. Pause“ of the entry dialog', () => {
+  let db: Db
+  let admin: SessionUser
+  let anna: number
+  beforeEach(() => {
+    db = createTestDb()
+    admin = addUser(db, 'leitung', 'admin')
+    anna = addEmployee(db, 'Anna')
+  })
+  const add = (input: EntryInput) => applyToCells(db, admin, 1, [{ employeeId: anna, date }], 'add', input)
+  const cellEntries = () => loadEntries(db, { employeeId: anna, from: date, to: date })
+  const find = (kind: string) => cellEntries().find(entry => entry.kind === kind)!
+  const breaks = () => cellEntries().filter(entry => entry.kind === 'break').map(entry => [entry.start, entry.end])
+  // 9:45–19:00 with 10:30–10:45 (the dialog the user showed).
+  const duty = { start: 585, end: 1140, breakStart: 630, breakEnd: 645 }
+  const addDuty = () => add({ kind: 'special', ...duty })
+  const log = () => db.select().from(changeLog).all()
+
+  it('adds the second break as the cell\'s separate break, with one change-log entry', () => {
+    addDuty()
+    releaseMonth(db, admin, 1, 2026, 10)
+    updateEntryTimes(db, admin, 1, find('special').id, { ...duty, secondBreak: { start: 735, end: 780 } })
+    expect(cellEntries()).toMatchObject([
+      { kind: 'special', start: 585, end: 1140, breakStart: 630, breakEnd: 645 },
+      { kind: 'break', start: 735, end: 780, breakStart: null, breakEnd: null, countsAsStaff: false, groupId: null },
+    ])
+    expect(log()).toEqual([expect.objectContaining({ field: 'entry', before: '9:45–19:00 [10:30–10:45]', after: '9:45–19:00 [10:30–10:45] + [12:15–13:00]' })])
+  })
+  it('changes the first separate break inside the duty and keeps the others', () => {
+    addDuty()
+    add({ kind: 'break', start: 900, end: 915 })
+    add({ kind: 'break', start: 735, end: 780 })
+    const later = cellEntries().find(entry => entry.kind === 'break' && entry.start === 900)!.id
+    updateEntryTimes(db, admin, 1, find('special').id, { ...duty, secondBreak: { start: 720, end: 765 } })
+    expect(breaks()).toEqual([[720, 765], [900, 915]])
+    expect(cellEntries().some(entry => entry.id === later)).toBe(true)
+  })
+  it('deletes it with null and leaves the breaks alone without secondBreak', () => {
+    addDuty()
+    add({ kind: 'break', start: 735, end: 780 })
+    updateEntryTimes(db, admin, 1, find('special').id, { ...duty, end: 1110 })
+    expect(breaks()).toEqual([[735, 780]])
+    updateEntryTimes(db, admin, 1, find('special').id, { ...duty, end: 1110, secondBreak: null })
+    expect(breaks()).toEqual([])
+    expect(find('special')).toMatchObject({ end: 1110 })
+    // null without a separate break changes nothing more.
+    updateEntryTimes(db, admin, 1, find('special').id, { ...duty, secondBreak: null })
+    expect(cellEntries()).toHaveLength(1)
+  })
+  it('finds the break inside the old times when the duty moves with it', () => {
+    addDuty()
+    add({ kind: 'break', start: 1110, end: 1125 })
+    updateEntryTimes(db, admin, 1, find('special').id, { ...duty, end: 1080, secondBreak: { start: 1020, end: 1035 } })
+    expect(breaks()).toEqual([[1020, 1035]])
+  })
+  it('checks the second break and writes nothing on a refusal', () => {
+    addDuty()
+    add({ kind: 'break', start: 900, end: 915 })
+    const id = find('special').id
+    const refusal = (secondBreak: { start: number; end: number }, change: Partial<typeof duty> = {}) =>
+      errorCode(() => updateEntryTimes(db, admin, 1, id, { ...duty, ...change, secondBreak }))
+    expect(refusal({ start: 1130, end: 1150 })).toBe('span_second_break_outside')
+    expect(refusal({ start: 640, end: 700 })).toBe('span_breaks_overlap')
+    expect(refusal({ start: 737, end: 780 })).toBe('span_not_on_grid')
+    // The second break of the dialog is the 15:00 break here; moving it onto… itself is fine, the duty shrinking past it is not.
+    expect(refusal({ start: 900, end: 930 }, { end: 960 })).toBeNull()
+    expect(cellEntries()).toMatchObject([{ kind: 'special', end: 960 }, { kind: 'break', start: 900, end: 930 }])
+    expect(refusal({ start: 900, end: 930 }, { end: 920 })).toBe('span_second_break_outside')
+    expect(cellEntries()).toMatchObject([{ kind: 'special', end: 960 }, { kind: 'break', start: 900, end: 930 }])
+  })
+  it('refuses a second break overlapping another separate break of the day, atomically', () => {
+    addDuty()
+    add({ kind: 'break', start: 735, end: 780 })
+    add({ kind: 'break', start: 900, end: 915 })
+    const id = find('special').id
+    expect(errorCode(() => updateEntryTimes(db, admin, 1, id, { ...duty, end: 1110, secondBreak: { start: 890, end: 905 } }))).toBe('break_overlap')
+    expect(find('special')).toMatchObject({ end: 1140 })
+    expect(breaks()).toEqual([[735, 780], [900, 915]])
+  })
+  it('gives a break entry no second break', () => {
+    addDuty()
+    add({ kind: 'break', start: 735, end: 780 })
+    expect(errorCode(() => updateEntryTimes(db, admin, 1, find('break').id, { start: 735, end: 780, breakStart: null, breakEnd: null, secondBreak: { start: 740, end: 760 } })))
+      .toBe('second_break_not_allowed')
+  })
+  it('enters a new duty with its second break into every cell', () => {
+    const bert = addEmployee(db, 'Bert')
+    applyToCells(db, admin, 1, [{ employeeId: anna, date }, { employeeId: bert, date }], 'add', { kind: 'special', ...duty, secondBreak: { start: 735, end: 780 } })
+    expect(breaks()).toEqual([[735, 780]])
+    expect(loadEntries(db, { employeeId: bert, from: date, to: date })).toMatchObject([{ kind: 'special' }, { kind: 'break', start: 735, end: 780 }])
+  })
+  it('refuses a new entry\'s second break that does not fit, writing nothing', () => {
+    expect(errorCode(() => add({ kind: 'special', ...duty, secondBreak: { start: 1130, end: 1150 } }))).toBe('span_second_break_outside')
+    expect(errorCode(() => add({ kind: 'special', ...duty, secondBreak: { start: 640, end: 700 } }))).toBe('span_breaks_overlap')
+    expect(errorCode(() => add({ kind: 'break', start: 735, end: 780, secondBreak: { start: 740, end: 760 } }))).toBe('second_break_not_allowed')
+    expect(errorCode(() => add({ kind: 'code', codeId: codeId(db, 'office'), secondBreak: { start: 740, end: 760 } }))).toBe('second_break_not_allowed')
+    expect(cellEntries()).toEqual([])
+    // A separate break already in the cell (kept by the new duty) may not overlap it either.
+    add({ kind: 'special', start: 480, end: 1140 })
+    add({ kind: 'break', start: 735, end: 780 })
+    expect(errorCode(() => add({ kind: 'special', ...duty, secondBreak: { start: 760, end: 790 } }))).toBe('break_overlap')
+    expect(cellEntries()).toMatchObject([{ kind: 'special', start: 480 }, { kind: 'break', start: 735 }])
   })
 })

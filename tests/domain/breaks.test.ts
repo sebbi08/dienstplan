@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dayCredit } from '../../shared/domain/balance'
-import { breakConflict } from '../../shared/domain/breaks'
+import { breakConflict, secondBreakOf } from '../../shared/domain/breaks'
 import { buildDayOverview } from '../../shared/domain/dayOverview'
 import { describeEntry } from '../../shared/domain/describe'
 import type { DomainEntry } from '../../shared/domain/types'
@@ -45,5 +45,25 @@ describe('breakConflict', () => {
   it('ignores the old break of the entry whose break is being changed', () => {
     expect(breakConflict(day, 710, 740, { ignoreBreakOf: day[0] })).toBeNull()
     expect(breakConflict([...day, extraBreak(900, 915)], 900, 930, { ignoreBreakOf: day[0] })).toBe('break_overlap')
+  })
+})
+
+describe('secondBreakOf (the „2. Pause“ of the entry dialog)', () => {
+  const duty = shift(1, date, 585, 1140, 630, 645)
+  it('is the first separate break of the day inside the duty', () => {
+    const later = extraBreak(900, 915)
+    const first = extraBreak(735, 780)
+    expect(secondBreakOf([duty, later, first], duty)).toBe(first)
+  })
+  it('ignores breaks outside the duty and is null without one', () => {
+    const morning = shift(1, date, 360, 540)
+    const early = extraBreak(420, 435)
+    expect(secondBreakOf([morning, early, duty], duty)).toBeNull()
+    expect(secondBreakOf([duty], duty)).toBeNull()
+  })
+  it('is null for a break itself and for an entry without times', () => {
+    const pause = extraBreak(735, 780)
+    expect(secondBreakOf([duty, pause], pause)).toBeNull()
+    expect(secondBreakOf([duty, pause], { ...duty, start: null, end: null })).toBeNull()
   })
 })

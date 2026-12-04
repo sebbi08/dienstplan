@@ -56,6 +56,19 @@ describe('the quick time entry of a cell', () => {
     expect(quickEntryInput('7:32-14')).toEqual({ error: de.spanErrors.not_on_grid })
     expect(quickEntryInput('14-7')).toEqual({ error: de.spanErrors.end_before_start })
     expect(quickEntryInput('7-14 P 13:30-14:30')).toEqual({ error: de.spanErrors.break_outside })
+    expect(quickEntryInput('7-14 P 10-10:15 P 13:30-14:30')).toEqual({ error: de.spanErrors.second_break_outside })
+    expect(quickEntryInput('7-14 P 10-10:30 P 10:15-10:45')).toEqual({ error: de.spanErrors.breaks_overlap })
+  })
+
+  it('makes a second break the dialog\'s „2. Pause“', () => {
+    const quick = quickEntryInput('9:45-19 P 10:30-10:45 P 12:15-13')
+    const dialog = timeEntryInput({
+      start: '9:45', end: '19:00', breakStart: '10:30', breakEnd: '10:45', break2Start: '12:15', break2End: '13:00', note: '', homeOffice: false,
+    }, null)
+    expect(quick).toEqual(dialog)
+    expect(quick).toEqual({
+      entry: { kind: 'special', start: 585, end: 1140, breakStart: 630, breakEnd: 645, secondBreak: { start: 735, end: 780 }, note: null, homeOffice: false },
+    })
   })
 })
 
@@ -68,6 +81,8 @@ describe('the § 3 ArbZG hint of the quick time entry', () => {
     expect(quickEntryMaxDaily('13:15-18', [[], morning])).toBe(true) // one of several cells is enough
     expect(quickEntryMaxDaily('6-17 P 12-12:30', [[]])).toBe(true)
     expect(quickEntryMaxDaily('6-16:30 P 12-12:30', [[]])).toBe(false)
+    // 6:00–17:00 with two breaks of 30 minutes: exactly 10 h.
+    expect(quickEntryMaxDaily('6-17 P 12-12:30 P 14-14:30', [[]])).toBe(false)
   })
   it('stays quiet while the text is incomplete or wrong, and without day entries (the template editor)', () => {
     expect(quickEntryMaxDaily('13:15-', [morning])).toBe(false)

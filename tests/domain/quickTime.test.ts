@@ -52,4 +52,20 @@ describe('a time typed into a cell', () => {
     expect(parseQuickTime('7:30-14 P 7-8')).toEqual({ error: 'break_outside' })
     expect(parseQuickTime('7:30-14 P 12-11:30')).toEqual({ error: 'break_outside' })
   })
+
+  it('reads a second break after the first', () => {
+    expect(parseQuickTime('9:45-19 P 10:30-10:45 P 12:15-13')).toEqual({ ...span(585, 1140, 630, 645), secondBreak: { start: 735, end: 780 } })
+    expect(parseQuickTime('9:45-19 P 10:30-10:45, Pause 12:15–13:00')).toEqual({ ...span(585, 1140, 630, 645), secondBreak: { start: 735, end: 780 } })
+    expect(parseQuickTime('9:45-19P1030-1045P1215-13')).toEqual({ ...span(585, 1140, 630, 645), secondBreak: { start: 735, end: 780 } })
+    expect(parseQuickTime('9:45-19 P 10:30-10:45')).not.toHaveProperty('secondBreak')
+  })
+
+  it('checks the second break like the dialog: grid, inside the shift, not overlapping the first', () => {
+    expect(parseQuickTime('9:45-19 P 10:30-10:45 P 12:17-13')).toEqual({ error: 'not_on_grid' })
+    expect(parseQuickTime('9:45-19 P 10:30-10:45 P 18:30-19:30')).toEqual({ error: 'second_break_outside' })
+    expect(parseQuickTime('9:45-19 P 10:30-10:45 P 13-12:15')).toEqual({ error: 'second_break_outside' })
+    expect(parseQuickTime('9:45-19 P 10:30-11 P 10:45-11:15')).toEqual({ error: 'breaks_overlap' })
+    expect(parseQuickTime('9:45-19 P 10:30-10:45 P 12:15-13 P 15-15:15')).toEqual({ error: 'format' })
+    expect(parseQuickTime('9:45-19 P 10:30-10:45 P 12:15')).toEqual({ error: 'format' })
+  })
 })

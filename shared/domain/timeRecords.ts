@@ -51,10 +51,18 @@ export function nowInBerlin(now: Date): { date: IsoDate; minutes: Minutes } {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) }
 }
 
-/** Working time of a planned shift and whether its break meets § 4 ArbZG (a break under 15 minutes does not count). */
-export function shiftBreakCheck(span: TimeSpan): { worked: number; required: number; ok: boolean } {
-  const worked = netMinutes(span)
-  const length = span.breakStart !== null && span.breakEnd !== null ? span.breakEnd - span.breakStart : 0
+/**
+ * Working time of a planned shift and whether its breaks meet § 4 ArbZG: its own break and `extraBreaks` (the „2. Pause“
+ * of the entry dialog, inside the shift, not overlapping) are taken off the working time and count together for the
+ * legal minimum, each only when it is at least 15 minutes long.
+ */
+export function shiftBreakCheck(
+  span: TimeSpan, extraBreaks: { start: Minutes; end: Minutes }[] = [],
+): { worked: number; required: number; ok: boolean } {
+  const own = span.breakStart !== null && span.breakEnd !== null ? [span.breakEnd - span.breakStart] : []
+  const lengths = [...own, ...extraBreaks.map(pause => pause.end - pause.start)]
+  const worked = netMinutes(span) - extraBreaks.reduce((sum, pause) => sum + pause.end - pause.start, 0)
   const required = requiredBreakMinutes(worked)
-  return { worked, required, ok: (length >= BREAK_MIN_GAP ? length : 0) >= required }
+  const counted = lengths.reduce((sum, length) => sum + (length >= BREAK_MIN_GAP ? length : 0), 0)
+  return { worked, required, ok: counted >= required }
 }

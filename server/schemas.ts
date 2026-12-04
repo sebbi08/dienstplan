@@ -83,6 +83,8 @@ export const leaveYearListQuery = yearQuery.extend({
 })
 export const employeeYearParams = idParams.extend({ year: z.coerce.number().int().min(2000).max(2100) })
 
+/** „2. Pause“ of the entry dialog (checked by the service: inside the entry, not overlapping its break or another break). */
+const secondBreakSchema = z.object({ start: minutes, end: minutes }).nullable().optional()
 export const entryInputSchema = z.object({
   kind: z.enum(['shift', 'special', 'code', 'break']),
   templateId: z.number().int().nullable().optional(),
@@ -100,6 +102,7 @@ export const entryInputSchema = z.object({
   specialLeaveText: z.string().max(1000).nullable().optional(),
   /** „Volle Dauer anrechnen“: only on a Fortbildung with times (checked by the service: full_credit_not_allowed). */
   fullCredit: z.boolean().optional(),
+  secondBreak: secondBreakSchema,
 })
 export const applyEntriesSchema = z.object({
   // Up to 2000 cells: „Nur Dienste löschen“ for a whole month sends every cell with a duty.
@@ -113,7 +116,7 @@ export const dayNoteSchema = z.object({ field: z.enum(['info1', 'info2']), value
 export const revertSchema = z.object({ keys: z.array(z.string().max(40)).min(1).max(2000) })
 export const entryTimesSchema = z.object({
   start: minutes, end: minutes, breakStart: minutes.nullable(), breakEnd: minutes.nullable(), homeOffice: z.boolean().optional(),
-  fullCredit: z.boolean().optional(),
+  fullCredit: z.boolean().optional(), secondBreak: secondBreakSchema,
 })
 export const entryGroupSchema = z.object({ groupId: z.number().int().positive().nullable() })
 
@@ -305,7 +308,7 @@ export const weekTemplateInputSchema = z.object({
   name: label,
   kind: z.enum(['week', 'day']).optional(),
   groupId: groupIdSchema,
-  entries: z.array(entryInputSchema.omit({ groupId: true, fullCredit: true }).extend({
+  entries: z.array(entryInputSchema.omit({ groupId: true, fullCredit: true, secondBreak: true }).extend({
     employeeId: z.number().int(), weekday: z.number().int(), countsAsStaff: z.boolean().optional(),
   })).max(2000),
   /**

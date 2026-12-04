@@ -4,13 +4,15 @@ import { isTargetGapCode } from '#shared/domain/warnings'
 import { canBeHomeOffice, isWorkEntry } from '#shared/domain/balance'
 import type { EntryDto, EntryTimesInput, MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { cellSecondBreak, secondBreakChange, secondBreakInput } from '~/utils/timeEntry'
 import { exceedsMaxDailyWith, workTime } from '~/utils/workTime'
 
 /**
  * Changes the times of one clicked entry; a fixed shift with other start/end becomes a special shift. With groups, a
  * working duty (shift, special shift, VZ, Büro) can also count for another group than the person's home group.
  * Emits the new times only when they changed and the group only when it changed (null = the home group again). An
- * entry with working time can be marked „Homeoffice – zählt ohne Stempeln“; a changed mark goes with the times.
+ * entry with working time can be marked „Homeoffice – zählt ohne Stempeln“; a changed mark goes with the times. The
+ * „2. Pause“ is the cell's separate break inside the entry (cellSecondBreak); a changed one goes with the times.
  */
 const props = defineProps<{
   entry: EntryDto | null
@@ -25,9 +27,20 @@ const emit = defineEmits<{
 }>()
 
 /** groupId 0 = the home group (the select needs a non-null value). */
-const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', groupId: 0, homeOffice: false, fullCredit: false })
+const form = reactive({
+  start: '', end: '', breakStart: '', breakEnd: '', break2Start: '', break2End: '', groupId: 0, homeOffice: false, fullCredit: false,
+})
 const error = ref('')
 const isBreak = computed(() => props.entry?.kind === 'break')
+/** The person's other entries of the entry's day in the plan. */
+const others = computed(() => {
+  const entry = props.entry
+  if (!entry) return []
+  return (props.plan?.entries ?? []).filter(other => other.employeeId === entry.employeeId && other.date === entry.date && other.id !== entry.id)
+})
+/** „2. Pause“: the day's separate break inside the duty, as the server finds it (secondBreakOf); others stay chips. */
+const loadedSecond = computed(() => (props.entry ? cellSecondBreak(others.value, props.entry) : null))
+const secondShown = ref(false)
 /** „Volle Dauer anrechnen“: a Fortbildung (crediting the daily target) with times. */
 const fullCreditAllowed = computed(() => props.entry?.kind === 'code' && props.entry.codeKey === 'training' && props.entry.creditMode === 'daily_target')
 /** Shifts, special shifts and timed codes (Büro, VZ) can be home office; breaks cannot. */
@@ -38,9 +51,10 @@ const hint = computed(() => (isBreak.value ? null : workTime(form)))
 const overMaxDaily = computed(() => {
   const entry = props.entry
   if (!entry) return false
-  const others = (props.plan?.entries ?? []).filter(other => other.employeeId === entry.employeeId && other.date === entry.date && other.id !== entry.id)
-  const times = isBreak.value ? { ...form, breakStart: '', breakEnd: '' } : form
-  return exceedsMaxDailyWith(times, { kind: entry.kind, creditMode: entry.creditMode, codeKey: entry.codeKey, homeOffice: form.homeOffice }, [others])
+  // The shown second break counts as typed, not as the stored one.
+  const day = others.value.filter(other => other.id !== loadedSecond.value?.id)
+  const times = isBreak.value ? { ...form, breakStart: '', breakEnd: '', break2Start: '', break2End: '' } : form
+  return exceedsMaxDailyWith(times, { kind: entry.kind, creditMode: entry.creditMode, codeKey: entry.codeKey, homeOffice: form.homeOffice }, [day])
 })
 const title = computed(() => {
   const entry = props.entry
@@ -74,11 +88,14 @@ const becomesSpecial = computed(() => props.entry?.kind === 'shift'
 watch(open, (isOpen) => {
   const entry = props.entry
   if (!isOpen || !entry) return
+  const second = loadedSecond.value
   Object.assign(form, {
     start: timeText(entry.start), end: timeText(entry.end),
     breakStart: timeText(entry.breakStart), breakEnd: timeText(entry.breakEnd),
+    break2Start: timeText(second?.start ?? null), break2End: timeText(second?.end ?? null),
     groupId: selectValue(entry.groupId), homeOffice: entry.homeOffice, fullCredit: entry.fullCredit === true,
   })
+  secondShown.value = second !== null
   error.value = ''
 })
 
@@ -101,18 +118,26 @@ function submit() {
     error.value = de.spanErrors[spanError]
     return
   }
+  const typedSecond = isBreak.value ? { value: null } : secondBreakInput(form.break2Start, form.break2End, { start, end, breakStart, breakEnd })
+  if ('error' in typedSecond) {
+    error.value = typedSecond.error
+    return
+  }
   const entry = props.entry
   const timesChanged = start !== entry.start || end !== entry.end
     || (!isBreak.value && (breakStart !== entry.breakStart || breakEnd !== entry.breakEnd))
+  const secondBreak = secondBreakChange(typedSecond.value, loadedSecond.value)
   const groupId = groupable.value && form.groupId !== selectValue(entry.groupId) ? form.groupId || null : undefined
   const homeOffice = homeOfficeAllowed.value && form.homeOffice !== entry.homeOffice ? form.homeOffice : undefined
   const fullCredit = fullCreditAllowed.value && form.fullCredit !== (entry.fullCredit === true) ? form.fullCredit : undefined
   const times: EntryTimesInput = {
     start, end, breakStart, breakEnd,
     ...(homeOffice === undefined ? {} : { homeOffice }), ...(fullCredit === undefined ? {} : { fullCredit }),
+    ...(secondBreak === undefined ? {} : { secondBreak }),
   }
   // Nothing changed: save the times as before (the dialog has always done so).
-  emit('submit', entry.id, timesChanged || homeOffice !== undefined || fullCredit !== undefined || groupId === undefined ? times : null, groupId)
+  const changed = timesChanged || homeOffice !== undefined || fullCredit !== undefined || secondBreak !== undefined
+  emit('submit', entry.id, changed || groupId === undefined ? times : null, groupId)
   open.value = false
 }
 
@@ -134,6 +159,7 @@ function markSick() {
           <UFormField :label="de.modal.breakStart"><TimeInput v-model="form.breakStart" /></UFormField>
           <UFormField :label="de.modal.breakEnd"><TimeInput v-model="form.breakEnd" /></UFormField>
           <p class="col-span-2 text-xs text-gray-500">{{ de.modal.editBreakHint }}</p>
+          <PlanSecondBreakFields v-model:start="form.break2Start" v-model:end="form.break2End" v-model:shown="secondShown" />
         </template>
         <p v-if="hint" class="col-span-2 text-sm text-gray-700" aria-live="polite">
           {{ de.modal.workTime(formatDuration(hint.present), formatDuration(hint.worked)) }} ·

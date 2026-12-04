@@ -11,7 +11,9 @@ const props = defineProps<{ code: CodeDto | null; dayEntries?: LawEntry[][] }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ submit: [entry: EntryInput] }>()
 
-const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', note: '', homeOffice: false, fullCredit: false })
+const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', break2Start: '', break2End: '', note: '', homeOffice: false, fullCredit: false })
+/** „+ zweite Pause“ pressed: the „2. Pause“ fields show. */
+const secondShown = ref(false)
 const error = ref('')
 const hint = computed(() => workTime(form))
 /** More than 10 hours with the cell's other entries (one of several cells is enough). */
@@ -30,7 +32,8 @@ const fullCreditAllowed = computed(() => allowsFullCredit(props.code))
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  Object.assign(form, { start: '', end: '', breakStart: '', breakEnd: '', note: '', homeOffice: false, fullCredit: false })
+  Object.assign(form, { start: '', end: '', breakStart: '', breakEnd: '', break2Start: '', break2End: '', note: '', homeOffice: false, fullCredit: false })
+  secondShown.value = false
   error.value = ''
 })
 
@@ -54,6 +57,7 @@ function submit() {
         <p v-if="fullDayAllowed" class="col-span-2 text-sm text-gray-600">{{ de.modal.fullDayHint }}</p>
         <UFormField :label="de.modal.breakStart"><TimeInput v-model="form.breakStart" /></UFormField>
         <UFormField :label="de.modal.breakEnd"><TimeInput v-model="form.breakEnd" /></UFormField>
+        <PlanSecondBreakFields v-model:start="form.break2Start" v-model:end="form.break2End" v-model:shown="secondShown" />
         <p v-if="hint" class="col-span-2 text-sm text-gray-700" aria-live="polite">
           {{ de.modal.workTime(formatDuration(hint.present), formatDuration(hint.worked)) }} ·
           <span :class="hint.ok ? 'text-green-700' : 'text-amber-700'">{{ de.modal.legalBreak(hint.required, hint.ok) }}</span>

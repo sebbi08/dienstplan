@@ -36,6 +36,7 @@ import type {
 import type { GermanState } from '../domain/states'
 import type { TimeWindow } from '../domain/tablet'
 import type { TemplateVisibility } from '../domain/templateCategories'
+import type { BreakSpan } from '../domain/time'
 import type { MarkSummary } from '../domain/timeMarks'
 import type { JobKey, StoredPayGroup } from '../domain/tvoed'
 import type { CodeKey, CreditMode, DomainEntry, EntryKind, IsoDate, Minutes } from '../domain/types'
@@ -1261,6 +1262,13 @@ export interface EntryInput {
    * the hours account credits its whole time instead of the daily target.
    */
   fullCredit?: boolean
+  /**
+   * „2. Pause“ of the entry dialog (missing or null = none): written as a separate break entry of each cell beside the
+   * entry, in the same request. Only on an entry with times that is no break itself (400 second_break_not_allowed); it
+   * lies inside the times and does not overlap the entry's own break (400 span_second_break_outside, span_breaks_overlap)
+   * nor another break of the day (400 break_overlap). Not part of a week/day template entry (the editor adds a break entry).
+   */
+  secondBreak?: BreakSpan | null
 }
 
 /** New times of one entry clicked in the plan; homeOffice and fullCredit only when they change (missing = kept). */
@@ -1272,6 +1280,12 @@ export interface EntryTimesInput {
   homeOffice?: boolean
   /** „Volle Dauer anrechnen“ of a Fortbildung (400 full_credit_not_allowed on any other entry). */
   fullCredit?: boolean
+  /**
+   * „2. Pause“ (missing = the separate breaks stay as they are): the times of the cell's separate break that the dialog
+   * shows as „2. Pause“ (secondBreakOf: the first one inside the entry's old times) – changed, or added when there is
+   * none; null deletes it. Checked like EntryInput.secondBreak; one change-log entry for the cell.
+   */
+  secondBreak?: BreakSpan | null
 }
 
 export interface EntryDto extends DomainEntry {

@@ -50,4 +50,15 @@ describe('break rule for planned shifts (§ 4 ArbZG)', () => {
     expect(shiftBreakCheck(span(420, 1020, 700, 730))).toEqual({ worked: 570, required: 45, ok: false })
     expect(shiftBreakCheck(span(420, 820, 600, 610)).ok).toBe(false) // 10 minutes do not count as a break
   })
+  it('counts a second break together with the first, only parts of 15 minutes or more', () => {
+    // 9:45–19:00 with 10:30–10:45 and 12:15–13:00: 8:15 h work, 60 minutes of break.
+    expect(shiftBreakCheck(span(585, 1140, 630, 645), [{ start: 735, end: 780 }])).toEqual({ worked: 495, required: 30, ok: true })
+    // 15 + 15 minutes make the 30 minutes; 20 + 10 do not (the 10 minutes do not count).
+    expect(shiftBreakCheck(span(420, 900, 600, 615), [{ start: 720, end: 735 }])).toEqual({ worked: 450, required: 30, ok: true })
+    expect(shiftBreakCheck(span(420, 900, 600, 620), [{ start: 720, end: 730 }])).toEqual({ worked: 450, required: 30, ok: false })
+    // Over 9 hours of work: 45 minutes, both breaks together.
+    expect(shiftBreakCheck(span(420, 1020, 600, 615), [{ start: 720, end: 750 }])).toEqual({ worked: 555, required: 45, ok: true })
+    // A second break alone counts too.
+    expect(shiftBreakCheck(span(420, 900), [{ start: 720, end: 750 }])).toEqual({ worked: 450, required: 30, ok: true })
+  })
 })

@@ -1,14 +1,14 @@
 import { parseQuickTime, type QuickTimeError } from '#shared/domain/quickTime'
-import { formatTime } from '#shared/domain/time'
+import { formatTime, type BreakSpan, type TimeSpan } from '#shared/domain/time'
 import type { EntryInput } from '#shared/types/api'
 import type { LawEntry } from '#shared/domain/workingTimeLaw'
 import { de } from '~/locales/de'
 import { timeEntryInput } from './timeEntry'
-import { exceedsMaxDailyWith } from './workTime'
+import { exceedsMaxDailyWith, type WorkTimeInput } from './workTime'
 
 /**
  * Quick time entry in the plan and the week template editor: a double click (desktop), a long press (touch), Enter or
- * F2 on a focused cell opens a small field at the cell; „7:30-14 P 11:30-12“ becomes the special shift the
+ * F2 on a focused cell opens a small field at the cell; „7:30-14 P 11:30-12“ (a second „P …“ = the „2. Pause“) becomes the special shift the
  * „Sonderdienst“ dialog makes, and goes the dialog's way (the plan's onEntry, the editor's enter).
  */
 
@@ -24,11 +24,17 @@ function quickTimeErrorText(error: QuickTimeError): string {
 export function quickEntryInput(text: string): { entry: EntryInput } | { error: string } {
   const parsed = parseQuickTime(text)
   if ('error' in parsed) return { error: quickTimeErrorText(parsed.error) }
+  return timeEntryInput({ ...typedTimes(parsed), note: '', homeOffice: false }, null)
+}
+
+/** The parsed times as the dialog's fields would hold them (with the „2. Pause“). */
+function typedTimes(parsed: { span: TimeSpan; secondBreak?: BreakSpan }): WorkTimeInput {
+  const asTyped = (minutes: number | null | undefined) => (minutes == null ? '' : formatTime(minutes))
   const { start, end, breakStart, breakEnd } = parsed.span
-  const asTyped = (minutes: number | null) => (minutes === null ? '' : formatTime(minutes))
-  return timeEntryInput({
-    start: asTyped(start), end: asTyped(end), breakStart: asTyped(breakStart), breakEnd: asTyped(breakEnd), note: '', homeOffice: false,
-  }, null)
+  return {
+    start: asTyped(start), end: asTyped(end), breakStart: asTyped(breakStart), breakEnd: asTyped(breakEnd),
+    break2Start: asTyped(parsed.secondBreak?.start), break2End: asTyped(parsed.secondBreak?.end),
+  }
 }
 
 /**
@@ -39,12 +45,7 @@ export function quickEntryInput(text: string): { entry: EntryInput } | { error: 
 export function quickEntryMaxDaily(text: string, days: LawEntry[][]): boolean {
   const parsed = parseQuickTime(text)
   if ('error' in parsed) return false
-  const asTyped = (minutes: number | null) => (minutes === null ? '' : formatTime(minutes))
-  const { start, end, breakStart, breakEnd } = parsed.span
-  return exceedsMaxDailyWith(
-    { start: asTyped(start), end: asTyped(end), breakStart: asTyped(breakStart), breakEnd: asTyped(breakEnd) },
-    { kind: 'special', creditMode: 'timed' }, days,
-  )
+  return exceedsMaxDailyWith(typedTimes(parsed), { kind: 'special', creditMode: 'timed' }, days)
 }
 
 /**

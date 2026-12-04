@@ -2,6 +2,20 @@ import type { DomainEntry, Minutes } from './types'
 
 export type BreakConflict = 'break_outside_work' | 'break_overlap'
 
+/**
+ * The „2. Pause“ the entry dialog shows for a duty: the first (by start) separate break entry of its day that lies
+ * completely inside the duty. Further breaks inside it stay separate entries (their chips, „Zusätzliche Pause“). Null
+ * for a break itself, an entry without times, or when there is none.
+ */
+export function secondBreakOf<T extends Pick<DomainEntry, 'kind' | 'start' | 'end'>>(
+  dayEntries: T[], duty: Pick<DomainEntry, 'kind' | 'start' | 'end'>,
+): T | null {
+  if (duty.kind === 'break' || duty.start === null || duty.end === null) return null
+  const inside = dayEntries.filter(entry => entry.kind === 'break' && entry.start !== null && entry.end !== null
+    && duty.start! <= entry.start && entry.end <= duty.end!)
+  return inside.sort((a, b) => a.start! - b.start!)[0] ?? null
+}
+
 function overlaps(start: Minutes, end: Minutes, otherStart: Minutes, otherEnd: Minutes): boolean {
   return start < otherEnd && otherStart < end
 }

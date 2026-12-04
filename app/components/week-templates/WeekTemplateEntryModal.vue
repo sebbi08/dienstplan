@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { canBeHomeOffice, isWorkEntry } from '#shared/domain/balance'
+import { secondBreakOf } from '#shared/domain/breaks'
 import { formatDuration, formatTime, parseTime, validateSpan } from '#shared/domain/time'
 import type { WeekTemplateEntryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { secondBreakChange, secondBreakInput } from '~/utils/timeEntry'
 import { detachesFromButton, type TemplateEntryTimes } from '~/utils/weekTemplateEditor'
 import { exceedsMaxDailyWith, workTime } from '~/utils/workTime'
 
 /**
  * Changes the times of one clicked template entry, like the plan's entry dialog (PlanEntryEditModal): start, end, the
- * break, home office where allowed, with the live working time, legal break and § 3 ArbZG hints. A shift-button entry
+ * break (and a „2. Pause“, the cell's separate break), home office where allowed, with the live working time, legal break and § 3 ArbZG hints. A shift-button entry
  * with other times becomes a special shift of that day (detachesFromButton). Emits the times; the editor checks the
  * cell (editTemplateEntry) and keeps them in the draft until „Speichern“.
  */
@@ -20,16 +22,21 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ submit: [id: number, times: TemplateEntryTimes] }>()
 
-const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', homeOffice: false })
+const form = reactive({ start: '', end: '', breakStart: '', breakEnd: '', break2Start: '', break2End: '', homeOffice: false })
 const error = ref('')
 const isBreak = computed(() => props.entry?.kind === 'break')
+/** „2. Pause“: the cell's separate break inside the entry (secondBreakOf, as editTemplateEntry finds it). */
+const loadedSecond = computed(() => (props.entry ? secondBreakOf(props.others, props.entry) : null))
+const secondShown = ref(false)
 const homeOfficeAllowed = computed(() => props.entry !== null && isWorkEntry(props.entry) && canBeHomeOffice(props.entry.codeKey))
 const hint = computed(() => (isBreak.value ? null : workTime(form)))
 const overMaxDaily = computed(() => {
   const entry = props.entry
   if (!entry) return false
-  const times = isBreak.value ? { ...form, breakStart: '', breakEnd: '' } : form
-  return exceedsMaxDailyWith(times, { kind: entry.kind, creditMode: entry.creditMode, codeKey: entry.codeKey, homeOffice: form.homeOffice }, [props.others])
+  // The shown second break counts as typed, not as the stored one.
+  const day = props.others.filter(other => other.id !== loadedSecond.value?.id)
+  const times = isBreak.value ? { ...form, breakStart: '', breakEnd: '', break2Start: '', break2End: '' } : form
+  return exceedsMaxDailyWith(times, { kind: entry.kind, creditMode: entry.creditMode, codeKey: entry.codeKey, homeOffice: form.homeOffice }, [day])
 })
 const title = computed(() => {
   const entry = props.entry
@@ -50,10 +57,12 @@ const detaches = computed(() => {
 watch(open, (isOpen) => {
   const entry = props.entry
   if (!isOpen || !entry) return
+  const second = loadedSecond.value
   Object.assign(form, {
     start: timeText(entry.start), end: timeText(entry.end), breakStart: timeText(entry.breakStart), breakEnd: timeText(entry.breakEnd),
-    homeOffice: entry.homeOffice,
+    break2Start: timeText(second?.start ?? null), break2End: timeText(second?.end ?? null), homeOffice: entry.homeOffice,
   })
+  secondShown.value = second !== null
   error.value = ''
 })
 
@@ -77,8 +86,17 @@ function submit() {
     error.value = de.spanErrors[spanError]
     return
   }
+  const typedSecond = isBreak.value ? { value: null } : secondBreakInput(form.break2Start, form.break2End, { start, end, breakStart, breakEnd })
+  if ('error' in typedSecond) {
+    error.value = typedSecond.error
+    return
+  }
+  const secondBreak = secondBreakChange(typedSecond.value, loadedSecond.value)
   const homeOffice = homeOfficeAllowed.value && form.homeOffice !== entry.homeOffice ? form.homeOffice : undefined
-  emit('submit', entry.id, homeOffice === undefined ? { start, end, breakStart, breakEnd } : { start, end, breakStart, breakEnd, homeOffice })
+  emit('submit', entry.id, {
+    start, end, breakStart, breakEnd,
+    ...(homeOffice === undefined ? {} : { homeOffice }), ...(secondBreak === undefined ? {} : { secondBreak }),
+  })
   open.value = false
 }
 </script>
@@ -93,6 +111,7 @@ function submit() {
           <UFormField :label="de.modal.breakStart"><TimeInput v-model="form.breakStart" /></UFormField>
           <UFormField :label="de.modal.breakEnd"><TimeInput v-model="form.breakEnd" /></UFormField>
           <p class="col-span-2 text-xs text-gray-500">{{ de.modal.editBreakHint }}</p>
+          <PlanSecondBreakFields v-model:start="form.break2Start" v-model:end="form.break2End" v-model:shown="secondShown" />
         </template>
         <p v-if="hint" class="col-span-2 text-sm text-gray-700" aria-live="polite">
           {{ de.modal.workTime(formatDuration(hint.present), formatDuration(hint.worked)) }} ·

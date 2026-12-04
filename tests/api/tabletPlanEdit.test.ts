@@ -181,6 +181,18 @@ describe('the plan editor\'s routes at the tablet', () => {
     expect(db.select().from(entries).all()).toEqual([expect.objectContaining({ employeeId: mia, start: 465, end: 960, updatedBy: leitung.id })])
   })
 
+  it('enters a Sonderdienst with its „2. Pause“ as the duty and a separate break in one request', async () => {
+    const token = unlock(lena, '111111')
+    await call('terminal/plan-edit.post', tablet, { token })
+    const entry = { kind: 'special', start: 585, end: 1140, breakStart: 630, breakEnd: 645, secondBreak: { start: 735, end: 780 } }
+    const body = { cells: [{ employeeId: mia, date: '2026-12-01' }], mode: 'add', entry }
+    expect(await call('entries/index.post', tablet, { token, body })).toMatchObject({ ok: true })
+    expect(db.select().from(entries).all()).toEqual([
+      expect.objectContaining({ kind: 'special', start: 585, end: 1140, breakStart: 630, breakEnd: 645 }),
+      expect.objectContaining({ kind: 'break', start: 735, end: 780, countsAsStaff: false }),
+    ])
+  })
+
   it('gives the person exactly their account\'s rights: plan.edit without plan.release or the personal data', async () => {
     saveBundleOverride(db, mitarbeiterin.id, 'planEdit', 'grant')
     const token = unlock(mia, '222222')

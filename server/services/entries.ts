@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray } from 'drizzle-orm'
 import { canBeHomeOffice, isAwayCode, hasPlannedDuty, isFullDayTimed, isWorkEntry } from '../../shared/domain/balance'
-import { breakConflict } from '../../shared/domain/breaks'
+import { breakConflict, secondBreakOf } from '../../shared/domain/breaks'
 import { cellKey } from '../../shared/domain/cells'
 import { dutiesToClear } from '../../shared/domain/clearDuties'
 import { describeCellDetailed } from '../../shared/domain/describe'
@@ -10,7 +10,7 @@ import { dutiesReplacedBy, sameDuty } from '../../shared/domain/replaceDuty'
 import { can } from '../../shared/domain/permissions'
 import { checkedSpecialLeaveReason } from '../../shared/domain/specialLeave'
 import { dailyTarget } from '../../shared/domain/targets'
-import { validateSpan, type TimeSpan } from '../../shared/domain/time'
+import { validateSecondBreak, validateSpan, type BreakSpan, type TimeSpan } from '../../shared/domain/time'
 import { isTargetGapCode, TARGET_GAP_CODES } from '../../shared/domain/warnings'
 import type { CodeKey, CreditMode, DomainEntry, EntryKind, IsoDate, Minutes } from '../../shared/domain/types'
 import type { ApplyEntriesResultDto, ApplyMode, CellRef, EntryDto, EntryInput, EntryTimesInput, NoteField, SessionUser } from '../../shared/types/api'
@@ -105,6 +105,33 @@ function resolveTimes(db: Db, facilityId: number, input: EntryInput): ResolvedEn
     kind: 'code', shiftTemplateId: null, absenceCodeId: code.id,
     ...(hasTimes ? span : NO_TIMES), countsAsStaff: true, note,
   }
+}
+
+/**
+ * The „2. Pause“ for an entry with these times (null when none is asked for): never on a break or an entry without
+ * times (second_break_not_allowed), inside the times and not overlapping the entry's own break (span_*).
+ */
+function checkedSecondBreak(
+  entry: { kind: EntryKind; start?: Minutes | null; end?: Minutes | null; breakStart?: Minutes | null; breakEnd?: Minutes | null } | null,
+  secondBreak: BreakSpan | null | undefined,
+): BreakSpan | null {
+  if (!secondBreak) return null
+  if (!entry || entry.kind === 'break' || entry.start == null || entry.end == null) throw new ServiceError(400, 'second_break_not_allowed')
+  const span = { start: entry.start, end: entry.end, breakStart: entry.breakStart ?? null, breakEnd: entry.breakEnd ?? null }
+  const error = validateSecondBreak(span, secondBreak)
+  if (error) throw new ServiceError(400, `span_${error}`)
+  return secondBreak
+}
+
+/** Writes a separate break entry („Zusätzliche Pause“, the dialog's „2. Pause“) into a cell; no group, never staff. */
+function insertBreak(
+  tx: Db, cell: CellRef, span: BreakSpan, helpFacilityId: number | null, actor: SessionUser, now: string, closureId: number | null = null,
+): void {
+  tx.insert(entries).values({
+    kind: 'break', shiftTemplateId: null, absenceCodeId: null, start: span.start, end: span.end, breakStart: null, breakEnd: null,
+    countsAsStaff: false, note: null, homeOffice: false, employeeId: cell.employeeId, date: cell.date, helpFacilityId,
+    groupId: null, closureId, updatedAt: now, updatedBy: actor.id,
+  }).run()
 }
 
 /** The reason of a „Sonderurlaub“ input as stored (none without an input); a bad one gives 400 with its code. */
@@ -256,6 +283,8 @@ export function dropStaleSickLeave(db: Db, cell: CellRef): void {
  * (entries_overlap), and the new entry's own break may not overlap a break that stays (break_overlap). Urlaub (not a
  * closure booking) for someone with „Urlaub nur an Schließtagen“ only within the counted entitlement (400
  * closure_only_leave, see assertClosureOnlyLeave in leave.ts).
+ * An input's `secondBreak` („2. Pause“) is written as a separate break entry beside the new entry in each cell
+ * (checkedSecondBreak; break_overlap against a break the cell keeps).
  * Returns whether days already „abwesend“ were left alone („Krank melden“ without the right, see privateCellsToSkip).
  * 'clear_duties' („Nur Dienste löschen“) removes only the duties (see clearDuties).
  */
@@ -282,6 +311,8 @@ export function applyToCells(
   // Duties of helpers only between paired facilities (403 help_out_not_paired); emptying their cells always works.
   if (mode !== 'clear') assertHelpersAllowed(db, facilityId, cells.filter(isHelperCell).map(cell => cell.employeeId))
   const values = mode === 'clear' ? null : resolveEntry(db, facilityId, input!)
+  // „2. Pause“ of the entry dialog: a separate break written beside the new entry in each cell.
+  const secondBreak = checkedSecondBreak(values, input?.secondBreak)
   // A closure books for everybody (it skips private absences itself, closures.ts) and never tells what it replaces.
   // „Krank melden“ without the right leaves the days already „abwesend“ alone (privateCellsToSkip).
   const skipped = options.closureId == null
@@ -416,6 +447,12 @@ export function applyToCells(
           closureId: options.closureId ?? null, updatedAt: now, updatedBy: actor.id, employeeChildId,
           specialLeaveReason: specialLeave.reason, specialLeaveText: specialLeave.text,
         }).run()
+        // The „2. Pause“ may not overlap a separate break that stays in the cell (the duty's own break is checked already).
+        if (secondBreak) {
+          const conflict = breakConflict(loadEntries(tx, cellFilter), secondBreak.start, secondBreak.end)
+          if (conflict) throw new ServiceError(400, conflict)
+          insertBreak(tx, cell, secondBreak, helper ? facilityId : null, actor, now, options.closureId ?? null)
+        }
       }
       logChange(tx, {
         facilityId, date: cell.date, employeeId: cell.employeeId, field: 'entry',
@@ -603,6 +640,9 @@ export function dayConflict(day: DomainEntry[], changed: DomainEntry): string | 
  * `homeOffice` sets „Homeoffice – zählt ohne Stempeln“ (only on working time, else home_office_not_allowed); missing
  * keeps it. `fullCredit` sets „volle Dauer anrechnen“ (only on a Fortbildung, else full_credit_not_allowed); missing
  * keeps it. A Fortbildung made from a Pflichttermin counts as entered by hand once changed here (its link goes).
+ * `secondBreak` („2. Pause“ of the dialog; missing = the separate breaks stay): the cell's separate break inside the
+ * entry's old times (secondBreakOf) gets the new times, is added when there is none, or is deleted with null – in the
+ * same transaction and change-log entry; the whole day is checked as changed (dayConflict).
  */
 export function updateEntryTimes(
   db: Db, actor: SessionUser, facilityId: number, id: number, change: EntryTimesChange, now: Date = new Date(),
@@ -611,8 +651,9 @@ export function updateEntryTimes(
   if (entry.helpFacilityId !== null) assertHelpersAllowed(db, facilityId, [entry.employeeId])
   if (entry.start === null || entry.end === null) throw new ServiceError(400, 'not_a_timed_entry')
   const isBreak = entry.kind === 'break'
-  const { homeOffice, fullCredit, ...times } = change
+  const { homeOffice, fullCredit, secondBreak, ...times } = change
   const span = { ...times, breakStart: isBreak ? null : times.breakStart, breakEnd: isBreak ? null : times.breakEnd }
+  if (isBreak && secondBreak !== undefined) throw new ServiceError(400, 'second_break_not_allowed')
   if (homeOffice) {
     const creditMode = entry.kind === 'code' ? codeCreditMode(db, entry.absenceCodeId) ?? 'none' : 'timed'
     assertHomeOffice({ kind: entry.kind, creditMode, start: span.start, end: span.end }, codeKeyOf(db, entry.absenceCodeId))
@@ -620,6 +661,7 @@ export function updateEntryTimes(
   if (fullCredit) assertFullCredit(db, { kind: entry.kind, absenceCodeId: entry.absenceCodeId, start: span.start, end: span.end })
   const spanError = validateSpan(span)
   if (spanError) throw new ServiceError(400, `span_${spanError}`)
+  checkedSecondBreak({ kind: entry.kind, ...span }, secondBreak)
   const becomesSpecial = entry.kind === 'shift' && (span.start !== entry.start || span.end !== entry.end)
 
   const cell = { employeeId: entry.employeeId, date: entry.date }
@@ -628,20 +670,34 @@ export function updateEntryTimes(
     const dayEntries = loadEntries(tx, { employeeId: cell.employeeId, from: cell.date, to: cell.date })
     const self = dayEntries.find(candidate => candidate.id === id)!
     const changed: EntryDto = { ...self, ...span, kind: becomesSpecial ? 'special' : self.kind, homeOffice: homeOffice ?? self.homeOffice }
-    const conflict = dayConflict(dayEntries.map(candidate => (candidate === self ? changed : candidate)), changed)
+    // „2. Pause“: the separate break the dialog showed (the first one inside the old times) is changed, added or deleted.
+    const shown = secondBreak === undefined ? null : secondBreakOf(dayEntries, self)
+    const added: DomainEntry | null = secondBreak && !shown
+      ? { ...changed, kind: 'break', codeKey: null, ...secondBreak, breakStart: null, breakEnd: null, countsAsStaff: false }
+      : null
+    const day: DomainEntry[] = dayEntries
+      .filter(candidate => !(secondBreak === null && candidate === shown))
+      .map(candidate => (candidate === self ? changed : candidate === shown && secondBreak ? { ...shown, ...secondBreak } : candidate))
+    const conflict = dayConflict(added ? [...day, added] : day, changed)
     if (conflict) throw new ServiceError(400, conflict)
 
     // A Fortbildung made from a Pflichttermin and changed by hand is entered by hand from now on: the appointment leaves it be.
     const changedByHand = span.start !== entry.start || span.end !== entry.end || span.breakStart !== entry.breakStart
       || span.breakEnd !== entry.breakEnd || (homeOffice !== undefined && homeOffice !== entry.homeOffice)
       || (fullCredit !== undefined && fullCredit !== entry.fullCredit)
+    const timestamp = now.toISOString()
     tx.update(entries).set({
       ...span, ...(becomesSpecial ? { kind: 'special' as const, shiftTemplateId: null } : {}),
       ...(homeOffice === undefined ? {} : { homeOffice }),
       ...(fullCredit === undefined ? {} : { fullCredit }),
       ...(changedByHand ? { calendarEventId: null } : {}),
-      updatedAt: now.toISOString(), updatedBy: actor.id,
+      updatedAt: timestamp, updatedBy: actor.id,
     }).where(eq(entries.id, id)).run()
+    if (secondBreak === null && shown) tx.delete(entries).where(eq(entries.id, shown.id)).run()
+    else if (secondBreak && shown && (shown.start !== secondBreak.start || shown.end !== secondBreak.end)) {
+      tx.update(entries).set({ ...secondBreak, updatedAt: timestamp, updatedBy: actor.id }).where(eq(entries.id, shown.id)).run()
+    }
+    else if (secondBreak && !shown) insertBreak(tx, cell, secondBreak, entry.helpFacilityId, actor, timestamp)
     logChange(tx, {
       facilityId, ...cell, field: 'entry', before: describeCellDetailed(dayEntries, names), after: describeCellAt(tx, cell, names),
       actorId: actor.id, now: now.toISOString(),

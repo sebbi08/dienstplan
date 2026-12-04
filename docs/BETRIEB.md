@@ -5071,6 +5071,31 @@ wählen (einen Dienst-Knopf, „Sonderdienst…“ oder die Zeit direkt eintippe
 - Genauso im **Vorlagen-Editor** (Dienstplanvorlagen und Tagesvorlagen bearbeiten) und am **Tablet** nach „Dienstplan
   bearbeiten“. Wie „Tagesvorlage einsetzen“ einen Tag füllt, ändert sich dadurch nicht.
 
+### Zweite Pause direkt im Dialog
+
+Seit 04.12.2026 lässt sich eine zweite Pause direkt im Dialog eintragen – beim Bearbeiten eines Eintrags („Bearbeiten:
+9:45–19:00“), bei „Sonderdienst…“ und bei Codes mit Uhrzeit (Büro, VZ, Fortbildung …), auch im Vorlagen-Editor
+(Dienstplan- und Tagesvorlagen) und am Tablet:
+
+- Unter „Pause von / Pause bis“ steht der Link **„+ zweite Pause“**; er zeigt die Felder **„2. Pause von / 2. Pause
+  bis“**. Leer lassen = keine zweite Pause.
+- Die Zeile darunter rechnet mit beiden Pausen, z. B. 9:45–19:00 mit 10:30–10:45 und 12:15–13:00: „Anwesend 9:15 h ·
+  Arbeitszeit 8:15 h · Pause laut Gesetz: mind. 30 Min. ✓“. Für das Gesetz (§ 4 ArbZG) zählen beide Pausen zusammen, aber jede nur, wenn sie mindestens 15 Minuten
+  lang ist (20 + 10 Minuten ergeben also nur 20 Minuten). Auch der Hinweis „Mehr als 10 Std.“ zieht sie ab.
+- Beide Pausen müssen in der Zeit des Eintrags liegen und dürfen sich nicht überschneiden („Die 2. Pause muss
+  innerhalb der Arbeitszeit liegen.“, „Die beiden Pausen dürfen sich nicht überschneiden.“); auch mit einer anderen
+  Pause des Tages darf sie sich nicht überschneiden.
+- **Gespeichert** wird die zweite Pause als **zusätzliche Pause** des Tages (wie über das Menü „Zusätzliche Pause…“) –
+  im Plan steht sie wie bisher als eigener Eintrag in eckigen Klammern. Stundenkonto, Anwesenheit/Besetzung, Ausdruck,
+  Tooltips und die ArbZG-Hinweise zählen sie darum wie bisher. Eintrag und Pause werden zusammen gespeichert (geht
+  etwas nicht, bleibt beides unverändert), im freigegebenen Monat mit einem Eintrag im Änderungsprotokoll.
+- **Beim Bearbeiten** zeigt der Dialog eine zusätzliche Pause, die im Eintrag liegt, als „2. Pause“ (gibt es mehrere,
+  die früheste; die anderen bleiben eigene Einträge und lassen sich wie bisher anklicken). Felder leeren löscht diese
+  Pause, geänderte Zeiten ändern sie.
+- **Zeit eintippen** (Doppelklick, F2 oder Enter an der Zelle): ein zweites „P“ ist die zweite Pause, z. B.
+  „9:45-19 P 10:30-10:45 P 12:15-13“. Mehr als zwei Pausen gehen dort nicht; eine weitere bleibt über „Zusätzliche
+  Pause…“ möglich.
+
 ### „Nur Dienste löschen“
 
 **„Leeren“** löscht alles in den ausgewählten Zellen, auch Urlaub, Krank, Fortbildung und Schließtage. Daneben steht

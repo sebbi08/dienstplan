@@ -388,6 +388,61 @@ describe('changing the times of an entry (its chip clicked), as in the plan', ()
   })
 })
 
+describe('the „2. Pause“ in the template editor (a separate break of the cell, as in the plan)', () => {
+  const monday = { employeeId: 1, weekday: 0 }
+  const tuesday = { employeeId: 1, weekday: 1 }
+  const duty = { start: 585, end: 1140, breakStart: 630, breakEnd: 645 }
+  const breaksOf = (entries: WeekTemplateEntryDto[], weekday = 0) =>
+    entries.filter(e => e.weekday === weekday && e.kind === 'break').map(e => [e.start, e.end])
+  const edit = (entries: WeekTemplateEntryDto[], id: number, times: Parameters<typeof editTemplateEntry>[2]) =>
+    editTemplateEntry(entries, id, times, context, names)
+
+  it('enters a duty with its second break into every cell, and saves the break as an entry', () => {
+    const entries = enter([], [monday, tuesday], { kind: 'special', ...duty, secondBreak: { start: 735, end: 780 } })
+    expect(labels(entries, 1, 0)).toEqual(['9:45–19:00', '[12:15–13:00]'])
+    expect(breaksOf(entries, 1)).toEqual([[735, 780]])
+    expect(templateEntryInputs(entries, new Set([1])).filter(e => e.weekday === 0)).toEqual([
+      expect.objectContaining({ kind: 'special', ...duty }),
+      { employeeId: 1, weekday: 0, kind: 'break', start: 735, end: 780 },
+    ])
+  })
+  it('refuses a second break overlapping a break the cell keeps, changing nothing', () => {
+    const entries = enter(enter([], [monday], { kind: 'special', start: 480, end: 1140 }), [monday], { kind: 'break', start: 735, end: 780 })
+    expect(enterIntoTemplateCells(entries, [monday], { kind: 'special', ...duty, secondBreak: { start: 760, end: 790 } }, context, names))
+      .toEqual({ error: 'break_overlap', message: expect.stringContaining('Anna, Montag') })
+  })
+  it('changes, adds and deletes the shown second break with the entry\'s times', () => {
+    let entries = enter(enter([], [monday], { kind: 'special', ...duty }), [monday], { kind: 'break', start: 900, end: 915 })
+    entries = enter(entries, [monday], { kind: 'break', start: 735, end: 780 })
+    const id = entries.find(e => e.kind === 'special')!.id
+    const changed = edit(entries, id, { ...duty, secondBreak: { start: 720, end: 765 } })
+    if ('error' in changed) throw new Error(changed.error)
+    expect(breaksOf(changed.entries)).toEqual([[720, 765], [900, 915]])
+    const deleted = edit(changed.entries, id, { ...duty, end: 1110, secondBreak: null })
+    if ('error' in deleted) throw new Error(deleted.error)
+    expect(breaksOf(deleted.entries)).toEqual([[900, 915]])
+    const plain = enter([], [monday], { kind: 'special', ...duty })
+    const added = edit(plain, plain[0]!.id, { ...duty, secondBreak: { start: 735, end: 780 } })
+    if ('error' in added) throw new Error(added.error)
+    expect(breaksOf(added.entries)).toEqual([[735, 780]])
+  })
+  it('keeps a shift the button\'s shift when only the second break changes', () => {
+    const entries = enter([], [monday], { kind: 'shift', templateId: 2 })
+    const result = edit(entries, entries[0]!.id, { start: 465, end: 960, breakStart: 700, breakEnd: 730, secondBreak: { start: 840, end: 855 } })
+    if ('error' in result) throw new Error(result.error)
+    expect(result.entries).toMatchObject([{ kind: 'shift', templateId: 2 }, { kind: 'break', start: 840, end: 855 }])
+  })
+  it('refuses a second break outside the times, overlapping the first, or on a break', () => {
+    const entries = enter(enter([], [monday], { kind: 'special', ...duty }), [monday], { kind: 'break', start: 900, end: 915 })
+    const id = entries.find(e => e.kind === 'special')!.id
+    expect(edit(entries, id, { ...duty, secondBreak: { start: 1130, end: 1150 } })).toMatchObject({ error: 'span_second_break_outside' })
+    expect(edit(entries, id, { ...duty, secondBreak: { start: 640, end: 700 } })).toMatchObject({ error: 'span_breaks_overlap' })
+    const pause = entries.find(e => e.kind === 'break')!
+    expect(edit(entries, pause.id, { start: 900, end: 915, breakStart: null, breakEnd: null, secondBreak: { start: 905, end: 910 } }))
+      .toMatchObject({ error: 'second_break_not_allowed' })
+  })
+})
+
 describe('Info 1 / Info 2 per weekday in the editor', () => {
   it('holds a text pair for each day Monday to Sunday and sends the days with any text, trimmed', () => {
     const draft = templateInfoDraft([{ weekday: 1, info1: 'Ausflug', info2: '' }, { weekday: 6, info1: '', info2: 'So' }])

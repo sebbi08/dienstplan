@@ -1,7 +1,8 @@
 import { canBeHomeOffice, dayCredit, isFullDayTimed, isWorkEntry } from '#shared/domain/balance'
 import { weekday as weekdayOf } from '#shared/domain/dates'
+import { secondBreakOf } from '#shared/domain/breaks'
 import type { IsoDate } from '#shared/domain/types'
-import { validateSpan } from '#shared/domain/time'
+import { validateSecondBreak, validateSpan, type BreakSpan } from '#shared/domain/time'
 import { describeEntry } from '#shared/domain/describe'
 import { dutiesReplacedBy, sameDuty } from '#shared/domain/replaceDuty'
 import { isTargetGapCode } from '#shared/domain/warnings'
@@ -140,18 +141,26 @@ export function enterIntoTemplateCells(
       ? { ...entry, note: entry.note ?? carried.note, homeOffice: input.homeOffice ?? (entry.homeOffice || carried.homeOffice) }
       : entry
     next = [...next.filter(other => !replaced.includes(other)), written]
+    // „2. Pause“ of the dialog: a separate break of the cell beside the entry, as the server writes it.
+    if (input.secondBreak && addsWork) {
+      next = [...next, draftTemplateEntry({ kind: 'break', start: input.secondBreak.start, end: input.secondBreak.end }, cell, context, nextId--)!]
+    }
   }
   const refusal = refusalOf(next, cells, names, kind)
   return refusal ?? { entries: sorted(next) }
 }
 
-/** The times the entry dialog gives; `homeOffice` only when its mark changed. */
+/**
+ * The times the entry dialog gives; `homeOffice` only when its mark changed; `secondBreak` only when the „2. Pause“
+ * changed (null = delete the shown one, see EntryTimesInput).
+ */
 export interface TemplateEntryTimes {
   start: number
   end: number
   breakStart: number | null
   breakEnd: number | null
   homeOffice?: boolean
+  secondBreak?: BreakSpan | null
 }
 
 /**
@@ -169,7 +178,8 @@ export function detachesFromButton(entry: WeekTemplateEntryDto, times: TemplateE
  * (span_* as the server), a break keeps no break of its own, home office only on working time
  * (home_office_not_allowed), a shift-button entry with other times becomes a special shift of that day
  * (detachesFromButton) keeping whether it counts as staff, and the cell must keep the rules (an overlap or a break
- * without its duty is refused naming the cell). Nothing changes on a refusal.
+ * without its duty is refused naming the cell). A `secondBreak` changes, adds or deletes the cell's separate break the
+ * dialog showed (secondBreakOf, as updateEntryTimes on the server). Nothing changes on a refusal.
  */
 export function editTemplateEntry(
   entries: WeekTemplateEntryDto[], id: number, times: TemplateEntryTimes, context: TemplateEditorContext, names: Map<number, string>,
@@ -186,6 +196,10 @@ export function editTemplateEntry(
   }
   const spanError = validateSpan(span)
   if (spanError) return refuse(`span_${spanError}`)
+  const { secondBreak } = times
+  if (isBreak && secondBreak !== undefined) return refuse('second_break_not_allowed')
+  const secondError = secondBreak ? validateSecondBreak(span, secondBreak) : null
+  if (secondError) return refuse(`span_${secondError}`)
   if (times.homeOffice && !(isWorkEntry(entry) && canBeHomeOffice(entry.codeKey))) return refuse('home_office_not_allowed')
   const kind = detachesFromButton(entry, span) ? 'special' : entry.kind
   const code = entry.kind === 'code' ? context.codes.find(candidate => candidate.id === entry.codeId) : undefined
@@ -194,7 +208,20 @@ export function editTemplateEntry(
     label: describeEntry({ kind, start: span.start, end: span.end }, code?.label ?? null, entry.creditMode),
     ...(kind === entry.kind ? {} : { templateId: null, shortLabel: null, color: planEntryColor({ kind, countsAsStaff: entry.countsAsStaff }, null) }),
   }
-  const next = entries.map(candidate => (candidate.id === id ? changed : candidate))
+  let next = entries.map(candidate => (candidate.id === id ? changed : candidate))
+  // „2. Pause“: the cell's separate break the dialog showed (the first inside the old times) is changed, added or deleted.
+  if (secondBreak !== undefined) {
+    const shown = secondBreakOf(entries.filter(candidate => inCell(entry)(candidate)), entry)
+    if (secondBreak === null) next = next.filter(candidate => candidate !== shown)
+    else if (shown) {
+      const label = describeEntry({ kind: 'break', start: secondBreak.start, end: secondBreak.end }, null, null)
+      next = next.map(candidate => (candidate === shown ? { ...shown, ...secondBreak, label } : candidate))
+    }
+    else {
+      const nextId = Math.min(0, ...entries.map(candidate => candidate.id)) - 1
+      next = [...next, draftTemplateEntry({ kind: 'break', start: secondBreak.start, end: secondBreak.end }, entry, context, nextId)!]
+    }
+  }
   return refusalOf(next, [entry], names, templateKind) ?? { entries: sorted(next) }
 }
 

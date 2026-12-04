@@ -9,6 +9,14 @@ export interface TimeSpan {
 
 export type SpanError = 'not_on_grid' | 'end_before_start' | 'incomplete_break' | 'break_outside'
 
+/** A second break of a duty („2. Pause“ in the entry dialog; stored as the cell's separate break entry). */
+export interface BreakSpan {
+  start: Minutes
+  end: Minutes
+}
+
+export type SecondBreakError = 'not_on_grid' | 'second_break_outside' | 'breaks_overlap'
+
 const pad = (value: number) => String(value).padStart(2, '0')
 
 /** Typed clock time: "8:45", "8.45", "8,45", "845", "0845"; a bare hour ("14") means full hour. */
@@ -63,6 +71,19 @@ export function validateSpan(span: TimeSpan): SpanError | null {
     if (span.breakEnd <= span.breakStart || span.breakStart < span.start || span.breakEnd > span.end) {
       return 'break_outside'
     }
+  }
+  return null
+}
+
+/**
+ * The second break of a valid span (validateSpan first): on the 5-minute grid, inside the duty with its end after its
+ * start, and not overlapping the duty's own break (touching it is fine).
+ */
+export function validateSecondBreak(span: TimeSpan, second: BreakSpan): SecondBreakError | null {
+  if (second.start % 5 !== 0 || second.end % 5 !== 0) return 'not_on_grid'
+  if (second.end <= second.start || second.start < span.start || second.end > span.end) return 'second_break_outside'
+  if (span.breakStart !== null && span.breakEnd !== null && second.start < span.breakEnd && span.breakStart < second.end) {
+    return 'breaks_overlap'
   }
   return null
 }
