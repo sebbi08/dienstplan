@@ -13,7 +13,7 @@ import {
 /**
  * Buttons for the selected cells (those that do not fit the selection's scope are disabled) and "Aushilfe hinzufügen".
  * `inline`: the plan's editing view – no box of its own, the buttons flow in the header row (PlanHeader) and the long
- * selection hint becomes an info icon with the hint as tooltip and name (on very wide screens the text itself); there the
+ * selection hint becomes an info icon with the hint as tooltip and name; there the
  * buttons are a named group among the row's other buttons (a group, not an ARIA toolbar: no arrow-key navigation).
  * Inline it is also shorter: the frequent codes as buttons, the others and „Sonderdienst…“ in „Weitere ▾“, „Leeren“ and
  * „Nur Dienste löschen“ in „Löschen ▾“, and a chevron „Leiste einklappen“ (remembered per device) that leaves only the
@@ -83,13 +83,11 @@ const foldLabel = computed(() => (expanded.value ? de.plan.toolbarCollapse : de.
   <!-- The plan's editing view: flows in the header row (see above). -->
   <div v-if="inline" class="contents print:hidden" role="group" :aria-label="de.plan.toolbarLabel">
     <span v-if="selectedCount" class="mr-2 text-xs font-medium text-sky-800">{{ de.plan.selected(selectedCount) }}</span>
-    <template v-else>
-      <span class="hidden max-w-md text-xs text-gray-500 min-[1800px]:inline">{{ de.plan.selectHint }}</span>
-      <UIcon
-        name="i-lucide-mouse-pointer-click" class="size-4 shrink-0 text-gray-400 min-[1800px]:hidden" role="img"
-        :aria-label="de.plan.selectHint" :title="de.plan.selectHint"
-      />
-    </template>
+    <!-- Only the icon, also on wide screens: the page is at most 1800 px wide, the text would cost the row. -->
+    <UIcon
+      v-else name="i-lucide-mouse-pointer-click" class="size-4 shrink-0 text-gray-400" role="img"
+      :aria-label="de.plan.selectHint" :title="de.plan.selectHint"
+    />
     <template v-if="expanded">
       <UButton
         v-for="template in templates" :key="template.id" size="xs" color="neutral" variant="outline"

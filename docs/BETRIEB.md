@@ -4851,8 +4851,8 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
   „Freigeben“ und „Drucken“.
   Sie nimmt eine bis drei Zeilen ein, je nach Breite des Bildschirms (auf einem großen Bildschirm meist eine oder zwei,
   auf Tablet und kleinem Laptop mehr); kein Knopf fällt weg. Der
-  Hinweis zum Auswählen („Zelle anklicken · Umschalt+Klick …“) steht als Symbol mit Tooltip da (auf sehr breiten
-  Bildschirmen als Text); sind Zellen ausgewählt, steht dort „n Zellen ausgewählt“.
+  Hinweis zum Auswählen („Zelle anklicken · Umschalt+Klick …“) steht als Symbol mit Tooltip da; sind Zellen
+  ausgewählt, steht dort „n Zellen ausgewählt“.
 - **Häufige Codes als Knopf, der Rest unter „Weitere ▾“**: Als Knopf stehen Urlaub, Krank, Kind krank, ÜF, Büro, VZ,
   Arzt und Fortbildung (in ihrer gewohnten Reihenfolge; maßgeblich ist der Code, nicht seine Bezeichnung – ein
   umbenannter Code bleibt, wo er hingehört). Alle anderen Codes (Sonderurlaub, Mutterschutz, Beschäftigungsverbot,
