@@ -3154,11 +3154,15 @@ Tablet; die unterschriebene Kopie kommt in ihre Personalakte.
 - **Unterschreiben** (Mitarbeitende): unter **Meins → Zu unterschreiben** (im Menü mit der Zahl der offenen, z. B.
   „Zu unterschreiben (2)“) oder **am Tablet**: auf der Startseite **Zu unterschreiben**, Namen antippen, PIN eingeben –
   das Tablet zeigt dann nur die eigenen Dokumente, und zwar nur die aus der Einrichtung dieses Tablets (wer die
-  Einrichtung gewechselt hat, findet ältere Anfragen über das eigene Konto). **Öffnen und unterschreiben** zeigt das PDF; mit **Unterschrift**
-  unterschreibst du im weißen Feld und schiebst die Unterschrift an ihren Platz, mit **Text** (z. B. Ort und Datum) und
-  **Felder** kannst du ausfüllen. **Unterschreiben** fragt noch einmal: „Ich unterschreibe dieses Dokument mit meiner
-  gezeichneten Unterschrift.“ Ohne gesetzte Unterschrift geht es nicht (eine gelöschte oder rückgängig gemachte
-  Unterschrift zählt nicht).
+  Einrichtung gewechselt hat, findet ältere Anfragen über das eigene Konto). **Öffnen und unterschreiben** zeigt das PDF.
+  Unterschrieben wird **in 2 Schritten**: (1) der große Knopf **Unterschreiben** öffnet das weiße Feld, du unterschreibst
+  mit dem Finger und tippst auf **Einfügen** – die App setzt die Unterschrift an die vorgesehene Stelle (das
+  Unterschriftsfeld des PDFs, wenn es eines hat, sonst unten rechts auf die letzte Seite, über die Zeile „Elektronisch
+  unterschrieben von …“) und zeigt sie dort; ziehen verschiebt sie, an den Ecken änderst du die Größe. (2) **Absenden**
+  fragt noch einmal: „Ich unterschreibe dieses Dokument mit meiner gezeichneten Unterschrift.“ Ohne gesetzte Unterschrift
+  geht es nicht (eine gelöschte oder rückgängig gemachte Unterschrift zählt nicht). **Felder** füllst du direkt aus;
+  **Text** (z. B. Ort und Datum), **Häkchen**, **Kreuz** und **Auswählen** liegen unter **Mehr**. Auf dem Handy passt die
+  Leiste ohne seitliches Wischen auf den Bildschirm, und **Drucken** fehlt dort.
   - Die App schreibt unten auf die letzte Seite „**Elektronisch unterschrieben von ‹Name› am ‹Datum Uhrzeit›**“ und legt
     die Kopie in der Personalakte im gewählten Fach ab, mit der Bezeichnung „‹Titel› – unterschrieben am ‹Datum›“,
     „hochgeladen von“ der Person selbst. Zu jeder Unterschrift merkt sich die App den Zeitpunkt und eine **Prüfsumme**

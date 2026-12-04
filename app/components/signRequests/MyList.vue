@@ -9,10 +9,11 @@ import { formatDate, formatDateTime } from '~/utils/format'
 /**
  * The open requests to sign of one person: with the own account (Meins → Zu unterschreiben, `base` /api/my/sign-requests)
  * or at the tablet unlocked with their PIN (/api/terminal/sign-requests, only that person's). Overdue ones are marked, a
- * reminder of the Leitung shows. „Öffnen und unterschreiben“ opens the PDF in the fill view with the signature tool (form
- * fields and text for place and date allowed); „Unterschreiben“ asks for the confirmation, writes the line
- * „Elektronisch unterschrieben von …“ onto the last page and stores the signed copy in the personnel file. „Nicht
- * unterschreiben“ asks for a reason. The drawn signature exists only in the signed PDF.
+ * reminder of the Leitung shows. „Öffnen und unterschreiben“ opens the PDF in the fill view, signing in 2 steps: the big
+ * „Unterschreiben“ opens the pad and puts the signature into the PDF's signature field (else at the bottom right of the
+ * last page); „Absenden“ asks for the confirmation, writes the line „Elektronisch unterschrieben von …“ onto the last
+ * page and stores the signed copy in the personnel file (form fields and, under „Mehr“, text for place and date
+ * allowed). „Nicht unterschreiben“ asks for a reason. The drawn signature exists only in the signed PDF.
  */
 const props = defineProps<{ base: string }>()
 /** `locked`: at the tablet the sign unlock ran out (or ended elsewhere): the tablet goes back to its start page. */
@@ -71,12 +72,12 @@ async function finished(text: string) {
   if (!unmounted) await load()
 }
 
-/** The fill view's „Unterschreiben“: the confirmation, a placed signature, the footer line, then the signed copy is sent. */
+/** The fill view's „Absenden“: the confirmation, a placed signature, the footer line, then the signed copy is sent. */
 const submit = computed(() => {
   const request = signing.value
   const name = data.value?.employeeName ?? ''
   return {
-    label: t.sign, icon: 'i-lucide-signature', confirm: t.signConfirm, needsSignature: true,
+    label: t.submitSigned, icon: 'i-lucide-send', confirm: t.signConfirm, needsSignature: true, startLabel: t.signStart, placedHint: t.signPlacedHint,
     footer: (at: Date) => signatureFooter(name, at),
     handler: async (pdf: Blob) => {
       if (!request) return

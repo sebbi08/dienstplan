@@ -2137,6 +2137,8 @@ export const de = {
     signatureFailed: 'Die Unterschrift konnte nicht eingefügt werden. Bitte noch einmal.',
     page: (number: number, total: number) => `Seite ${number} von ${total}`, previousPage: 'Vorherige Seite', nextPage: 'Nächste Seite',
     zoomIn: 'Größer', zoomOut: 'Kleiner', zoomFit: 'An die Breite anpassen',
+    // The sign view: the other tools under „Mehr“ (one row on a phone).
+    more: 'Mehr', moreTools: 'Weitere Werkzeuge: Auswählen, Text, Häkchen, Kreuz',
     print: 'Drucken', save: 'Speichern', close: 'Schließen', printFailed: 'Das Formular konnte nicht gedruckt werden.',
     unsavedConfirm: 'Deine Eingaben sind noch nicht gespeichert. Trotzdem schließen?', unsavedLeave: 'Schließen ohne Speichern',
     // Saving a new copy.
@@ -2228,8 +2230,11 @@ export const de = {
     from: (by: string | null, date: string) => (by ? `von ${by}, gesendet am ${date}` : `gesendet am ${date}`),
     reminder: 'Erinnerung', open: 'Öffnen und unterschreiben',
     sign: 'Unterschreiben', signConfirm: 'Ich unterschreibe dieses Dokument mit meiner gezeichneten Unterschrift.',
-    signHint: 'Setz mit „Unterschrift“ deine Unterschrift an die richtige Stelle. Felder und Text (z. B. Ort und Datum) kannst du ausfüllen.',
-    signatureMissing: 'Bitte zuerst mit „Unterschrift“ unterschreiben.',
+    // Signing in 2 steps: „Unterschreiben“ opens the pad and puts the signature in its place, „Absenden“ sends.
+    signStart: 'Unterschreiben', submitSigned: 'Absenden',
+    signHint: 'Tippe auf „Unterschreiben“ und unterschreib mit dem Finger. Danach tippst du auf „Absenden“.',
+    signPlacedHint: 'Deine Unterschrift steht jetzt an ihrer Stelle – ziehen verschiebt sie. Stimmt alles, tippe auf „Absenden“.',
+    signatureMissing: 'Bitte zuerst auf „Unterschreiben“ tippen und mit dem Finger unterschreiben.',
     signed: 'Unterschrieben. Die Kopie liegt jetzt in deiner Personalakte.',
     decline: 'Nicht unterschreiben', declineTitle: (title: string) => `„${title}“ nicht unterschreiben`,
     declineReason: 'Warum nicht? (höchstens 300 Zeichen, die Leitung sieht den Grund)', declined: 'Erledigt: nicht unterschrieben.',

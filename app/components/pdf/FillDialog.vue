@@ -8,8 +8,9 @@ import { de } from '~/locales/de'
 import { MAX_DOCUMENT_BYTES } from '~/utils/children'
 import { errorMessage } from '~/utils/errors'
 import {
-  annotateTools, createPdfjsL10n, createTapTracker, editorModeFor, FOOTER_STORAGE_KEY, footerAnnotation, isEditorLayer, isEditorManager, isTypingTarget, FONT_SIZES, fontSizeName, MARK_LINES, MARK_POINTS,
-  nextEditorState, nextZoom, shouldRefit, SIGNATURE_POINTS, stampSize, ZOOMS, type AnnotateTool, type EditorState, type FontSizeName, type MarkKind,
+  annotateToolGroups, createPdfjsL10n, createTapTracker, editorModeFor, FOOTER_STORAGE_KEY, footerAnnotation, isEditorLayer, isEditorManager, isTypingTarget, FONT_SIZES,
+  fontSizeName, MARK_LINES, MARK_POINTS, nextEditorState, nextZoom, shouldRefit, signatureFieldRect, signaturePlacement, signatureTargetPage, SIGNATURE_POINTS,
+  stampSize, ZOOMS, type AnnotateTool, type EditorState, type FontSizeName, type MarkKind,
 } from '~/utils/pdfAnnotate'
 import { pdfjsFileOptions } from '~/utils/pdfjsFiles'
 import { defaultDocumentType, fillSaveRequest, fillTitle, usableFolders, type FillKind, type FillSave, type FillSource, type FillTarget } from '~/utils/pdfFill'
@@ -23,6 +24,11 @@ import { defaultDocumentType, fillSaveRequest, fillTitle, usableFolders, type Fi
  * record or the personnel file — as a new document (`target`: type or folder, title, date chosen in a small form) or in
  * place of the document it was opened from (`replace`, „Bearbeiten“), which then opens with its additions editable
  * again. „Drucken“ prints the pages with everything on them without saving. The template on the server never changes.
+ * The sign view (`submit.needsSignature`, „Zu unterschreiben“, also at the tablet) signs in 2 steps: one big button
+ * (`submit.startLabel`, „Unterschreiben“) opens the pad, and „Einfügen“ puts the signature into the PDF's own signature
+ * field, else at the bottom right of the last page (signaturePlacement), shown there to be moved if need be; then the
+ * submit button („Absenden“) sends. There the other tools sit under „Mehr“, the bar wraps instead of hiding a tool
+ * off-screen, and „Drucken“ is not offered on a phone.
  * Closing (or leaving the page) with unsaved changes asks first. The file lives in memory only; pdf.js's scripting stays
  * off.
  */
@@ -44,6 +50,10 @@ const props = defineProps<{
     needsSignature?: boolean
     footer?: (at: Date) => string
     handler: (pdf: Blob) => Promise<void>
+    /** The sign view: the big button that opens the pad („Unterschreiben“). */
+    startLabel?: string
+    /** The sign view: the note once a signature is placed (instead of `hint`). */
+    placedHint?: string
   }
   /** One more action in the header (Zu unterschreiben: „Nicht unterschreiben“); the view closes for it. */
   secondary?: { label: string; icon: string; handler: () => void }
@@ -92,7 +102,18 @@ const editorsUnavailable = ref(false)
 const editorState = ref<EditorState>({ canUndo: false, hasSelection: false })
 const fontSize = ref<FontSizeName>('normal')
 const padOpen = ref(false)
-const tools = computed(() => annotateTools(hasFields.value))
+/** The sign view: a placed signature is wanted, the tools are grouped (annotateToolGroups). */
+const signing = computed(() => !!props.submit?.needsSignature)
+const toolGroups = computed(() => annotateToolGroups(hasFields.value, signing.value))
+/** The signatures placed here that are still on the page (signaturesOnPage, kept for the bar and the note). */
+const signedCount = ref(0)
+/** The PDF's own signature field (the first one): where the sign view puts the signature. */
+let signatureField: { id: string; pageIndex: number } | null = null
+/** „Mehr“: the tools under it, as menu items; the button shows the one chosen from it. */
+const moreItems = computed(() => toolGroups.value.more.map(entry => ({
+  label: t.tool[entry], icon: TOOL_ICONS[entry], disabled: !editorsReady.value, onSelect: () => void useTool(entry),
+})))
+const moreChosen = computed(() => (toolGroups.value.more.includes(tool.value) ? tool.value : null))
 const TOOL_ICONS: Record<AnnotateTool, string> = {
   fields: 'i-lucide-text-cursor-input', select: 'i-lucide-mouse-pointer-2', text: 'i-lucide-type', check: 'i-lucide-check',
   cross: 'i-lucide-x', signature: 'i-lucide-signature',
@@ -214,6 +235,8 @@ async function load() {
   status.value = 'loading'
   touched.value = false
   signatureIds = new Set()
+  signedCount.value = 0
+  signatureField = null
   pageNumber.value = 1
   zoom.value = 1
   editorState.value = { canUndo: false, hasSelection: false }
@@ -238,6 +261,7 @@ async function load() {
     const fields = await doc.getFieldObjects()
     if (current !== generation) return
     hasFields.value = !!fields && fields.size > 0
+    signatureField = firstSignatureField(fields)
     // pdf.js's own mode without editors first (for a PDF without fields no tool is chosen yet): switching right while
     // the first pages are drawn and fitted would leave additions saved before in the file unusable.
     tool.value = 'fields'
@@ -336,6 +360,8 @@ function start(lib: PdfJs, viewerLib: ViewerLib, doc: PDFDocumentProxy) {
   // What can be undone or deleted (the event's name differs between pdf.js versions).
   const onStates = ({ details }: { details: { hasSomethingToUndo?: boolean; hasSelectedEditor?: boolean } }) => {
     editorState.value = nextEditorState(editorState.value, details)
+    // Undoing or deleting a signature takes it off the page.
+    signedCount.value = signaturesOnPage()
   }
   bus.on('editingstateschanged', onStates)
   bus.on('annotationeditorstateschanged', onStates)
@@ -600,18 +626,62 @@ async function pageLayer(index: number): Promise<EditorLayer | undefined> {
   return safely(() => editors?.getLayer(index))
 }
 
-/** The signature from the pad: on the page in view, in its middle, to be moved to its place (or a message). */
+/** The first signature field of the PDF (pdf.js's field objects: a Map by name), with its id and page; null without one. */
+function firstSignatureField(fields: Map<string, unknown[]> | null): { id: string; pageIndex: number } | null {
+  for (const widgets of fields?.values() ?? []) {
+    for (const widget of (Array.isArray(widgets) ? widgets : []) as (Record<string, unknown> | null)[]) {
+      if (widget?.type === 'signature' && typeof widget.id === 'string' && typeof widget.page === 'number') return { id: widget.id, pageIndex: widget.page }
+    }
+  }
+  return null
+}
+
+/** Filling any PDF: the signature on the page in view, in its middle, to be moved to its place. */
+async function placeInView(picture: { file: File; width: number; height: number }): Promise<string | null> {
+  const layer = editors ? await pageLayer(pageNumber.value - 1) : undefined
+  return layer ? placePicture(layer, visibleMiddle(layer), picture, SIGNATURE_POINTS) : null
+}
+
+/**
+ * The sign view: the signature where it belongs (signaturePlacement) – in the PDF's signature field, else at the bottom
+ * right of the last page; that page is shown first (its layer exists only once drawn) and the signature scrolled into
+ * view. A turned page gets it in the middle of what is visible of it.
+ */
+async function placeIntended(picture: { file: File; width: number; height: number }): Promise<string | null> {
+  const doc = pdf
+  if (!doc) return null
+  const index = signatureTargetPage(doc.numPages, signatureField)
+  const page = await doc.getPage(index + 1)
+  let rect: number[] | null = null
+  if (signatureField?.pageIndex === index) {
+    try {
+      rect = signatureFieldRect(await page.getAnnotations() as Record<string, unknown>[], signatureField.id)
+    }
+    catch {}
+  }
+  const spot = signaturePlacement(page.view, rect)
+  goTo(index + 1)
+  const layer = editors ? await pageLayer(index) : undefined
+  if (!layer) return null
+  const box = layer.div.getBoundingClientRect()
+  const point = layer.viewport.rotation % 360 === 0 ? { offsetX: spot.x * box.width, offsetY: spot.y * box.height } : visibleMiddle(layer)
+  const id = placePicture(layer, point, picture, spot.box)
+  if (id) nextTick(() => document.getElementById(id)?.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  return id
+}
+
+/** The signature from the pad: placed (see placeInView and placeIntended), to be moved if need be (or a message). */
 async function placeSignature(picture: { file: File; width: number; height: number }) {
   const lib = pdfjs
   let placed: string | null = null
   if (lib && editors) {
     tool.value = 'select'
     await editorMode(lib.AnnotationEditorType.STAMP)
-    const layer = editors ? await pageLayer(pageNumber.value - 1) : undefined
-    if (layer) placed = placePicture(layer, visibleMiddle(layer), picture, SIGNATURE_POINTS)
+    placed = signing.value ? await placeIntended(picture) : await placeInView(picture)
   }
   if (placed) signatureIds.add(placed)
   else toast.add({ title: t.signatureFailed, color: 'error' })
+  signedCount.value = signaturesOnPage()
 }
 
 /** The signatures placed here that are still on the page (deleted or undone ones are gone from the annotationStorage). */
@@ -926,7 +996,14 @@ onBeforeUnmount(() => {
 })
 
 const subtitle = computed(() => props.subtitle ?? (props.target ? t.forTarget(props.target.name) : props.replace ? t.editing : ''))
-const toolHint = computed(() => (tool.value === 'fields' && !hasFields.value ? '' : t.toolHint[tool.value]))
+const toolHint = computed(() => {
+  // The sign view says what to do in its note (also while moving the signature); text, tick and cross from „Mehr“ still
+  // explain themselves.
+  if (signing.value && !['text', 'check', 'cross'].includes(tool.value)) return ''
+  return tool.value === 'fields' && !hasFields.value ? '' : t.toolHint[tool.value]
+})
+/** The note above the page: in the sign view after placing the signature the next step („Absenden“). */
+const hintShown = computed(() => (signing.value && signedCount.value > 0 && props.submit?.placedHint ? props.submit.placedHint : props.hint))
 </script>
 
 <template>
@@ -949,34 +1026,56 @@ const toolHint = computed(() => (tool.value === 'fields' && !hasFields.value ? '
             <p v-if="subtitle" class="truncate text-sm text-gray-600">{{ subtitle }}</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <UButton color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" :disabled="busy || status !== 'ready'" @click="print" />
+            <UButton
+              color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" :disabled="busy || status !== 'ready'"
+              :class="signing ? 'max-sm:hidden' : ''" @click="print"
+            />
             <UButton
               v-if="secondary" color="neutral" variant="outline" :icon="secondary.icon" :label="secondary.label" :disabled="busy"
               @click="runSecondary"
             />
+            <!-- In the sign view the second step: outlined until a signature is placed. -->
             <UButton
               :icon="submit?.icon ?? 'i-lucide-save'" :label="submit?.label ?? t.save" :loading="busy && !sheetOpen" :disabled="busy || status !== 'ready'"
-              @click="startSave"
+              :variant="signing && !signedCount ? 'outline' : 'solid'" @click="startSave"
             />
             <UButton color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="t.close" :title="t.close" :disabled="busy" @click="requestClose" />
           </div>
         </header>
 
         <div v-if="status === 'ready'" class="border-b border-gray-200 bg-white px-2 py-1.5">
-          <!-- The tools: one row that scrolls sideways on a phone. -->
-          <div role="toolbar" :aria-label="t.tools" class="flex items-center gap-1 overflow-x-auto">
+          <!--
+            The tools: they wrap onto a second row rather than hide off-screen. The sign view starts with the big
+            „Unterschreiben“ (opens the pad) and has the rest under „Mehr“; on a phone „Löschen“ and „Rückgängig“ are
+            icons there (named for screen readers and as tooltip).
+          -->
+          <div role="toolbar" :aria-label="t.tools" class="flex flex-wrap items-center gap-1">
             <UButton
-              v-for="entry in tools" :key="entry" size="sm" :icon="TOOL_ICONS[entry]" :label="t.tool[entry]"
+              v-if="signing && submit?.startLabel" size="lg" icon="i-lucide-signature" :label="submit.startLabel" class="shrink-0"
+              :variant="signedCount ? 'outline' : 'solid'" :disabled="!editorsReady" @click="useTool('signature')"
+            />
+            <UButton
+              v-for="entry in toolGroups.main" :key="entry" size="sm" :icon="TOOL_ICONS[entry]" :label="t.tool[entry]"
               :color="tool === entry ? 'primary' : 'neutral'" :variant="tool === entry ? 'soft' : 'ghost'" class="shrink-0"
               :aria-pressed="entry === 'signature' ? undefined : tool === entry" :disabled="!editorsReady && entry !== 'fields'"
               @click="useTool(entry)"
             />
+            <UDropdownMenu v-if="moreItems.length" :items="moreItems" :content="{ align: 'start' }">
+              <UButton
+                size="sm" :icon="moreChosen ? TOOL_ICONS[moreChosen] : 'i-lucide-ellipsis'" :label="moreChosen ? t.tool[moreChosen] : t.more"
+                trailing-icon="i-lucide-chevron-down" :color="moreChosen ? 'primary' : 'neutral'" :variant="moreChosen ? 'soft' : 'ghost'"
+                class="shrink-0" :title="t.moreTools" :aria-label="moreChosen ? `${t.more}: ${t.tool[moreChosen]}` : t.moreTools" :disabled="!editorsReady"
+              />
+            </UDropdownMenu>
             <span class="mx-1 h-6 w-px shrink-0 bg-gray-200" aria-hidden="true" />
             <UButton
               size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :label="t.deleteItem" :title="t.deleteItemHint" class="shrink-0"
-              :disabled="!editorState.hasSelection" @click="deleteSelected"
+              :aria-label="t.deleteItem" :ui="signing ? { label: 'max-sm:sr-only' } : undefined" :disabled="!editorState.hasSelection" @click="deleteSelected"
             />
-            <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-undo-2" :label="t.undo" class="shrink-0" :disabled="!editorState.canUndo" @click="undo" />
+            <UButton
+              size="sm" color="neutral" variant="ghost" icon="i-lucide-undo-2" :label="t.undo" :title="t.undo" :aria-label="t.undo" class="shrink-0"
+              :ui="signing ? { label: 'max-sm:sr-only' } : undefined" :disabled="!editorState.canUndo" @click="undo"
+            />
           </div>
           <div v-if="tool === 'text'" role="group" :aria-label="t.fontSize" class="mt-1 flex items-center gap-1 text-sm">
             <span class="px-1 text-gray-600">{{ t.fontSize }}:</span>
@@ -1000,9 +1099,9 @@ const toolHint = computed(() => (tool.value === 'fields' && !hasFields.value ? '
         </div>
 
         <UAlert v-if="replace && status === 'ready'" class="rounded-none" color="info" variant="soft" :title="replace.kind === 'child' || replace.kind === 'employee' ? t.replaceHint[replace.kind] : t.replaceHint.visit" />
-        <UAlert v-if="hint && status === 'ready'" class="rounded-none" color="info" variant="soft" :title="hint" />
+        <UAlert v-if="hintShown && status === 'ready'" class="rounded-none" color="info" variant="soft" :title="hintShown" />
         <UAlert v-if="status === 'ready' && editorsUnavailable" class="rounded-none" color="warning" variant="soft" :title="t.toolsUnavailable" />
-        <UAlert v-else-if="status === 'ready' && !hasFields && !hint" class="rounded-none" color="info" variant="soft" :title="t.noFields" />
+        <UAlert v-else-if="status === 'ready' && !hasFields && !hintShown" class="rounded-none" color="info" variant="soft" :title="t.noFields" />
 
         <div class="relative min-h-0 flex-1">
           <p v-if="status === 'loading'" class="p-4 text-sm text-gray-600">{{ t.opening }}</p>

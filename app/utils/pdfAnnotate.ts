@@ -30,6 +30,15 @@ export function annotateTools(hasFields: boolean): AnnotateTool[] {
   return hasFields ? ['fields', ...tools] : tools
 }
 
+/**
+ * The bar's tools: filling any PDF shows them all; the sign view („Zu unterschreiben“) has one big button
+ * „Unterschreiben“ for the signature instead, keeps „Felder“ on the bar and puts the rest under „Mehr“.
+ */
+export function annotateToolGroups(hasFields: boolean, signing: boolean): { main: AnnotateTool[]; more: AnnotateTool[] } {
+  if (!signing) return { main: annotateTools(hasFields), more: [] }
+  return { main: hasFields ? ['fields'] : [], more: ['select', 'text', 'check', 'cross'] }
+}
+
 /** Font sizes of a text box in points. */
 export const FONT_SIZES = { small: 8, normal: 11, large: 15 } as const
 export type FontSizeName = keyof typeof FONT_SIZES
@@ -54,6 +63,55 @@ export function nextZoom(current: number, step: 1 | -1): number {
 export const MARK_POINTS = 14
 /** Largest size of a placed signature in points (about 6 × 2.1 cm); it can be resized afterwards. */
 export const SIGNATURE_POINTS = { width: 170, height: 60 } as const
+
+/** The smallest size of a signature placed into a signature field of the PDF (a tiny field would make it unreadable). */
+const SIGNATURE_MIN_POINTS = { width: 60, height: 20 } as const
+/** How far the signature placed without a field stays from the right edge and above the bottom of the page (points). */
+const SIGNATURE_MARGIN = { right: 24, bottom: 32 } as const
+
+/** The page (0-based) the signature goes on: the one of the PDF's own signature field, else the last page. */
+export function signatureTargetPage(pageCount: number, field: { pageIndex: number } | null): number {
+  const last = Math.max(0, pageCount - 1)
+  return field && field.pageIndex >= 0 && field.pageIndex <= last ? field.pageIndex : last
+}
+
+/**
+ * Where the sign view puts the drawn signature on its page (`view`: the page box [x0, y0, x1, y1] in PDF points): in the
+ * middle of the PDF's own signature field (`fieldRect`, PDF points, corners in any order), sized to the field within
+ * SIGNATURE_MIN_POINTS and SIGNATURE_POINTS; without one at the bottom right, its bottom above the line „Elektronisch
+ * unterschrieben von …“ (12–24 pt, footerAnnotation). `x`/`y`: the middle as shares of the page's width and height
+ * from its top left (as pdf.js's editor layer counts on an unturned page); `box`: the largest size in points.
+ */
+export function signaturePlacement(
+  view: readonly number[], fieldRect: readonly number[] | null,
+): { x: number; y: number; box: { width: number; height: number } } {
+  const [x0 = 0, y0 = 0, x1 = 595, y1 = 842] = view
+  const width = x1 - x0
+  const height = y1 - y0
+  const share = (pointX: number, pointY: number) => ({ x: (pointX - x0) / width, y: (y1 - pointY) / height })
+  if (fieldRect && fieldRect.length === 4) {
+    const [ax = 0, ay = 0, bx = 0, by = 0] = fieldRect
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+    const box = {
+      width: clamp(Math.abs(bx - ax), SIGNATURE_MIN_POINTS.width, SIGNATURE_POINTS.width),
+      height: clamp(Math.abs(by - ay), SIGNATURE_MIN_POINTS.height, SIGNATURE_POINTS.height),
+    }
+    return { ...share((ax + bx) / 2, (ay + by) / 2), box }
+  }
+  const middle = share(x1 - SIGNATURE_MARGIN.right - SIGNATURE_POINTS.width / 2, y0 + SIGNATURE_MARGIN.bottom + SIGNATURE_POINTS.height / 2)
+  return { ...middle, box: { ...SIGNATURE_POINTS } }
+}
+
+/**
+ * The rectangle of the PDF's signature field from pdf.js's annotations of its page (page.getAnnotations()): the one with
+ * the field's id (from getFieldObjects), else the first signature field; null without one.
+ */
+export function signatureFieldRect(annotations: readonly Record<string, unknown>[], id: string | null): number[] | null {
+  const signatures = annotations.filter(annotation => annotation.subtype === 'Widget' && annotation.fieldType === 'Sig')
+  const found = signatures.find(annotation => annotation.id === id) ?? signatures[0]
+  const rect = found?.rect
+  return Array.isArray(rect) && rect.length === 4 && rect.every(value => typeof value === 'number') ? [...rect] as number[] : null
+}
 
 /**
  * The size of a picture on the page, as pdf.js's stamp editor keeps it (shares of the page width and height): as large
