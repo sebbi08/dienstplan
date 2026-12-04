@@ -3,11 +3,14 @@ import type { EditorToolbarItem } from '@nuxt/ui'
 import { FORM_LIMITS } from '#shared/domain/forms'
 import { isRichText, richTextFromAnswer, sameTextAnswer, sanitizeRichText, textAnswerLength } from '#shared/domain/richText'
 import { de } from '~/locales/de'
+import { ContinueNumbering } from '~/utils/richTextLists'
 
 /**
  * The field of a free-text answer: a small editor (Nuxt UI's UEditor, TipTap) with a toolbar for Fett, Kursiv,
  * Unterstrichen, Aufzählung, nummerierte Liste, Rückgängig and Wiederholen; Strg+B/I/U, „- “ and „1. “ at the start of a
- * line start a list. The model is the sanitized HTML (shared/domain/richText.ts), so it equals what the server stores;
+ * line start a list. A numbered list started with the button continues the numbering of the one above it (also after an
+ * empty line; „1. “ typed restarts at 1 — app/utils/richTextLists.ts); Umschalt+Enter is a new line in the same item.
+ * The model is the sanitized HTML (shared/domain/richText.ts), so it equals what the server stores;
  * an old plain-text answer is shown as paragraphs and stays as it is until its content changes (then it is saved as
  * HTML). Pasted text keeps only what the editor knows (the formatting above); the toolbar wraps on small screens and
  * its buttons are 40 px.
@@ -52,6 +55,8 @@ const starterKit = {
 } as const
 /** Typing shortcuts (input and paste rules) only of the allowed formatting (UEditor always adds code and a rule). */
 const rules = ['bold', 'italic', 'underline', 'bulletList', 'orderedList', 'listItem']
+/** Numbered lists continue the one above (the line break of Umschalt+Enter comes with the starter kit). */
+const extensions = [ContinueNumbering]
 const editorProps = {
   attributes: {
     role: 'textbox', 'aria-multiline': 'true', ...(props.labelledby ? { 'aria-labelledby': props.labelledby } : {}),
@@ -89,7 +94,7 @@ const items: EditorToolbarItem[][] = [
   <div class="space-y-1">
     <UEditor
       v-slot="{ editor }" :model-value="content" content-type="html" :starter-kit="starterKit" :image="false"
-      :mention="false" :enable-input-rules="rules" :enable-paste-rules="rules" :editor-props="editorProps"
+      :mention="false" :extensions="extensions" :enable-input-rules="rules" :enable-paste-rules="rules" :editor-props="editorProps"
       :ui="{
         root: ['rounded-md bg-default ring ring-inset focus-within:ring-2', tooLong ? 'ring-error focus-within:ring-error' : 'ring-accented focus-within:ring-primary'],
         content: 'min-h-16',

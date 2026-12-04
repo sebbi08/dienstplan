@@ -3534,7 +3534,7 @@ export const de = {
     richText: {
       toolbar: 'Formatierung',
       bold: 'Fett (Strg+B)', italic: 'Kursiv (Strg+I)', underline: 'Unterstrichen (Strg+U)',
-      bulletList: 'Aufzählung (oder „- “ am Zeilenanfang)', orderedList: 'Nummerierte Liste (oder „1. “ am Zeilenanfang)',
+      bulletList: 'Aufzählung (oder „- “ am Zeilenanfang)', orderedList: 'Nummerierte Liste, zählt weiter (neu ab 1: „1. “ am Zeilenanfang)',
       undo: 'Rückgängig (Strg+Z)', redo: 'Wiederholen (Strg+Y)',
       count: (count: number, max: number) => `${count} von ${max} Zeichen`,
       tooLong: (max: number) => `Der Text ist zu lang: höchstens ${max} Zeichen. Bitte kürze ihn, sonst lässt er sich nicht speichern.`,

@@ -237,6 +237,36 @@ describe('sanitizeRichText details', () => {
   })
 })
 
+describe('line breaks (Umschalt+Enter) in paragraphs and list items', () => {
+  it('keeps a line break inside a list item without attributes', () => {
+    const html = '<ol start="4"><li><p>eins<br>weiter</p></li><li><p>zwei</p></li></ol>'
+    expect(sanitizeRichText(html)).toBe(html)
+    expect(sanitizeRichText('<ol><li>a<br class="x" data-y="1" onclick="z">b</li></ol>')).toBe('<ol><li><p>a<br>b</p></li></ol>')
+    expect(sanitizeRichText('<p>a<BR/>b<br />c</p>')).toBe('<p>a<br>b<br>c</p>')
+    // An empty line inside an item stays.
+    expect(sanitizeRichText('<ul><li><p>a<br><br>b</p></li></ul>')).toBe('<ul><li><p>a<br><br>b</p></li></ul>')
+  })
+
+  it('drops line breaks at the end of a paragraph or item (they show nothing), keeps them at the start', () => {
+    expect(sanitizeRichText('<ol><li><p>a<br></p></li></ol>')).toBe('<ol><li><p>a</p></li></ol>')
+    expect(sanitizeRichText('<p>a <br> <br> </p><p>b</p>')).toBe('<p>a</p><p>b</p>')
+    expect(sanitizeRichText('<p><strong>a<br></strong></p>')).toBe('<p><strong>a</strong></p>')
+    expect(sanitizeRichText('<p>a</p><p><br></p><p>b</p>')).toBe('<p>a</p><p></p><p>b</p>')
+    expect(sanitizeRichText('<ol><li><p><br></p></li></ol>')).toBe('')
+    expect(sanitizeRichText('<p><br>a</p>')).toBe('<p><br>a</p>')
+    expect(sameTextAnswer('<p>a<br></p>', '<p>a</p>')).toBe(true)
+  })
+
+  it('counts a line break as one character and writes it as a new line in plain text and fixed boxes', () => {
+    const html = '<ol start="4"><li><p>eins<br>weiter</p></li><li><p>zwei</p></li></ol>'
+    expect(textAnswerLength(html)).toBe('eins\nweiter\nzwei'.length)
+    expect(textAnswerLength('<p>a<br></p>')).toBe(1)
+    expect(richTextToPlain(html)).toBe('4. eins\n   weiter\n5. zwei')
+    expect(richTextInlineHtml(html)).toBe('4. eins<br>   weiter<br>5. zwei')
+    expect(richTextHtml(html)).toBe(html)
+  })
+})
+
 describe('sanitizeRichText on random input', () => {
   it('only ever answers allowed tags, never a raw < in text, and is idempotent', () => {
     const pieces = [

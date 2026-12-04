@@ -201,6 +201,17 @@ describe('answers', () => {
     expect(errorCode(() => saveTalkFormAnswers(db, leitung, F1, self.id, { [item.id]: `<p>${'x'.repeat(4001)}</p>` }, at(self.id))))
       .toBe('form_answer_too_long')
   })
+
+  it('keeps line breaks inside list items and continued numbers (start) of a formatted answer', () => {
+    const id = talkFor(annaId)
+    const self = formsOf(id)[0]!
+    const item = firstText(self.content)
+    const stored = '<ol><li><p>eins<br>mehr dazu</p></li></ol><p></p><ol start="2"><li><p>zwei</p></li></ol>'
+    saveTalkFormAnswers(db, leitung, F1, self.id, { [item.id]: '<ol><li><p>eins<br class="x">mehr dazu<br></p></li></ol><p></p><ol start="2"><li><p>zwei</p></li></ol>' }, at(self.id), now)
+    expect(formsOf(id)[0]!.answers).toEqual({ [item.id]: stored })
+    saveTalkFormAnswers(db, leitung, F1, self.id, { [item.id]: stored }, at(self.id), new Date('2026-10-26T10:00:00.000Z'))
+    expect(formsOf(id)[0]!.answers).toEqual({ [item.id]: stored })
+  })
 })
 
 describe('state machine', () => {

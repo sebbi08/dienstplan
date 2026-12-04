@@ -4155,6 +4155,15 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Strg+I, Strg+U (Strg+Z / Strg+Y). „- “ bzw. „1. “ am Anfang einer Zeile beginnt eine Aufzählung bzw. eine nummerierte
   Liste; zweimal Enter beendet die Liste. „3. “ beginnt die Nummerierung bei 3 (bis 999). Auf Handy und Tablet bricht
   die Leiste um, die Knöpfe sind fingergroß.
+- **Nummerierung zählt weiter:** Beginnt man mit dem Knopf **nummerierte Liste** (oder Strg+Umschalt+7) eine neue Liste
+  und steht weiter oben im selben Feld schon eine nummerierte Liste, zählt die neue dort weiter – auch nach einer
+  Leerzeile oder Text dazwischen (1., 2., 3., Leerzeile, dann 4.). Teilt zweimal Enter mitten in einer Liste diese, zählt
+  der zweite Teil ebenso weiter. **Neu ab 1** beginnt eine Liste, wenn man „1. “ am Zeilenanfang tippt (eine andere
+  getippte Zahl gilt genauso, z. B. „4. “). Die Nummern werden mit dem Text gespeichert, Anzeige, Ausdruck und PDF zeigen
+  dieselben Nummern wie das Feld. Bekommt eine Liste weiter oben später Punkte dazu, zählen die Listen darunter nicht von
+  selbst um.
+- **Umschalt+Enter** macht eine neue Zeile im selben Listenpunkt (ohne neue Nummer, die Liste läuft weiter); außerhalb
+  von Listen eine neue Zeile im selben Absatz. Ein Zeilenwechsel am Ende eines Punkts fällt beim Speichern weg.
 - **Einfügen** aus Word, E-Mails oder Webseiten behält nur diese Formatierungen; Überschriften, Farben, Schriftgrößen,
   Links und Bilder fallen weg (der Text bleibt).
 - **Höchstens 4000 Zeichen** je Freitext wie bisher (Zeilen- und Absatzwechsel zählen je ein Zeichen; mit sehr viel
