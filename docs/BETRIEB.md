@@ -4280,6 +4280,12 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Teilnehmer, die Meilensteine als Tabelle nach Altersstufe (3;0 / 4;0 / 5;0 / 6;0 Jahre) und die Unterschriftszeilen
   „Unterschrift Fachkraft / Datum“ und „Unterschrift Erziehungsberechtigte / Datum“. Am Tablet wird nicht gedruckt.
 - **Wer hat was geändert:** Unter jeder Angabe steht klein und grau „geändert am … von …“ (der Name, wie er beim
+- **Leiste nur beim Schreiben (Handy und Tablet hochkant):** Auf Bildschirmen unter 1024 Punkten Breite erscheint die
+  Leiste nur an dem Feld, in dem du gerade schreibst – unter dem Text. So werden lange Bögen wie die Selbstbeurteilung
+  oder die Unfallanzeige deutlich kürzer, und beim Tippen verrutscht nichts (beim Antippen eines anderen Felds
+  verschwindet die Leiste am alten Feld einen Augenblick später). Ein Tipp auf die Leiste lässt die Tastatur offen. Am
+  Computer und am Tablet quer steht die Leiste wie bisher immer oben an jedem Feld. Der Knopf **Abhakliste** der
+  Teamsitzungen ist in der Leiste genauso dabei.
   Speichern hieß), sobald sie seit dem Update einmal geändert wurde. Angaben, die seit deinem letzten Öffnen des Bogens
   geändert wurden, haben links einen gelben Balken und „neu seit deinem letzten Öffnen“; darüber steht, wie viele es
   sind. „Zuletzt geöffnet“ merkt sich die App pro Konto (im Büro) bzw. pro Person, die das Tablet aufgeschlossen hat;

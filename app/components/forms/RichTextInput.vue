@@ -4,6 +4,7 @@ import { FORM_LIMITS } from '#shared/domain/forms'
 import { isRichText, richTextFromAnswer, sameTextAnswer, sanitizeRichText, textAnswerLength } from '#shared/domain/richText'
 import { de } from '~/locales/de'
 import { ContinueNumbering } from '~/utils/richTextLists'
+import { focusLeaves, RICH_TEXT_TOOLBAR_HIDE_MS, richTextToolbarClass } from '~/utils/richTextToolbar'
 import { TaskItem, TaskList } from '~/utils/richTextTaskList'
 
 /**
@@ -14,7 +15,9 @@ import { TaskItem, TaskList } from '~/utils/richTextTaskList'
  * The model is the sanitized HTML (shared/domain/richText.ts), so it equals what the server stores;
  * an old plain-text answer is shown as paragraphs and stays as it is until its content changes (then it is saved as
  * HTML). Pasted text keeps only what the editor knows (the formatting above); the toolbar wraps on small screens and
- * its buttons are 40 px.
+ * its buttons are 40 px. Below 1024 px the toolbar shows only while the field has the focus, under its text
+ * (app/utils/richTextToolbar.ts: a form with many free texts stays short, and nothing above the caret moves); a tap on
+ * it keeps the focus in the text.
  *
  * `taskList` (only the team meetings) adds the „Abhakliste“: a button (and „[ ] “ / „[x] “ at the start of a line) for
  * a flat list of items with a box each, ticked by a click; it is stored as such only there (sanitizeRichText's
@@ -43,6 +46,22 @@ function onUpdate(value: unknown) {
   given = next
   if (next !== model.value) model.value = next
 }
+
+/** The focus is in the field (its text or a button of its bar): below 1024 px only then the bar shows. */
+const focused = ref(false)
+let hideTimer: ReturnType<typeof setTimeout> | undefined
+function onFocusIn() {
+  clearTimeout(hideTimer)
+  focused.value = true
+}
+function onFocusOut(event: FocusEvent) {
+  if (!focusLeaves(event.currentTarget as HTMLElement | null, event.relatedTarget)) return
+  clearTimeout(hideTimer)
+  hideTimer = setTimeout(() => {
+    focused.value = false
+  }, RICH_TEXT_TOOLBAR_HIDE_MS)
+}
+onBeforeUnmount(() => clearTimeout(hideTimer))
 
 const length = computed(() => textAnswerLength(model.value))
 /** Too many characters, or (rarely, with very much formatting) too big as HTML: the server refuses both. */
@@ -105,20 +124,22 @@ const items: EditorToolbarItem[][] = [
 </script>
 
 <template>
-  <div class="space-y-1">
+  <div class="space-y-1" @focusin="onFocusIn" @focusout="onFocusOut">
     <UEditor
       v-slot="{ editor }" :model-value="content" content-type="html" :starter-kit="starterKit" :image="false"
       :mention="false" :extensions="extensions" :enable-input-rules="rules" :enable-paste-rules="rules" :editor-props="editorProps"
       :ui="{
-        root: ['rounded-md bg-default ring ring-inset focus-within:ring-2', tooLong ? 'ring-error focus-within:ring-error' : 'ring-accented focus-within:ring-primary'],
+        root: ['flex flex-col rounded-md bg-default ring ring-inset focus-within:ring-2', tooLong ? 'ring-error focus-within:ring-error' : 'ring-accented focus-within:ring-primary'],
         content: 'min-h-16',
         base: 'min-h-16 px-3 py-2 text-sm sm:px-3 *:my-0 *:first:mt-0 *:last:mb-0 [&_p]:leading-6 [&_li]:my-0.5 [&_li]:ps-1',
       }"
       @update:model-value="onUpdate"
     >
+      <!-- A tap on the bar keeps the focus in the text (the bar would go with it on a phone). -->
       <UEditorToolbar
         :editor="editor" :items="items" size="md" role="toolbar" :aria-label="r.toolbar"
-        :ui="{ base: 'flex-wrap gap-y-0.5 border-b border-default px-1 py-0.5' }"
+        :ui="{ base: ['flex-wrap gap-y-0.5 border-b border-default px-1 py-0.5', richTextToolbarClass(focused)] }"
+        @mousedown.prevent
       />
     </UEditor>
     <p v-if="showCount" class="text-xs" :class="tooLong ? 'text-error' : 'text-muted'" aria-live="polite">
