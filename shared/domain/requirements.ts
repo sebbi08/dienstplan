@@ -1,4 +1,4 @@
-import { daysInMonth, parseIsoDate, toIsoDate } from './dates'
+import { addDays, daysInMonth, parseIsoDate, toIsoDate } from './dates'
 import type { IsoDate } from './types'
 
 /**
@@ -132,6 +132,24 @@ export function requirementState(
 ): { state: RequirementState; dueOn: IsoDate | null } {
   if (lastDate === null) return { state: 'missing', dueOn: null }
   return dueState(intervalMonths === null ? null : addMonths(lastDate, intervalMonths), today)
+}
+
+/**
+ * Days from the start of employment before a kind never entered counts as open for the person themself (the start
+ * page's „Offen für dich“ and the box „Fällig“ on „Meine Pflichttermine“); overdue ones count at once. The same number
+ * as NEW_STAFF_GRACE_DAYS of server/services/openItems.ts (a test keeps them equal).
+ */
+export const OWN_MISSING_GRACE_DAYS = 28
+
+/**
+ * Whether a kind counts as „fällig“ for the person themself: overdue, or never entered once the first
+ * OWN_MISSING_GRACE_DAYS of the employment (from `start`, null = none: never) are over. „Due soon“ stays the early
+ * warning of Leitung and Träger.
+ */
+export function dueForMe(state: RequirementState, start: IsoDate | null, today: IsoDate): boolean {
+  if (state === 'overdue') return true
+  if (state !== 'missing' || start === null) return false
+  return addDays(start, OWN_MISSING_GRACE_DAYS) <= today
 }
 
 /** The state of a kind with a record whose next one is due on `dueOn` (null = needed once: ok for good). */

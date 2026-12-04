@@ -29,7 +29,8 @@ const pagePaths = (readdirSync(PAGES_DIR, { recursive: true }) as string[])
 
 /** Pages every signed-in account opens (the login page is handled before the account rules). */
 const OPEN = [
-  '/', '/account/password', '/login', '/my/accidents', '/my/calendar', '/my/leave', '/my/plan/2026/10', '/my/requirements', '/my/sign', '/my/talks',
+  '/', '/account/password', '/login', '/my/accidents', '/my/calendar', '/my/emergency-contacts', '/my/leave', '/my/plan/2026/10', '/my/requirements', '/my/sign',
+  '/my/talks',
   '/my/talks/1', '/plan/2026/10', '/print/2026/10', '/print/accidents/1', '/print/my-forms/1', '/print/team-meetings/1', '/team-meetings',
   '/team-meetings/1',
 ]

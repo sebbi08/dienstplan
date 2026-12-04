@@ -84,7 +84,7 @@ export const de = {
     fileTooLarge: (size: string, max: number) => `Die Datei ist zu groß (${size} MB). Erlaubt sind höchstens ${max} MB.`,
   },
   nav: {
-    plan: 'Dienstplan', myPlan: 'Mein Dienstplan', myLeave: 'Mein Urlaub', myRequirements: 'Meine Pflichttermine', myTalks: 'Meine Gespräche', myAccidents: 'Meine Unfälle', mySign: 'Zu unterschreiben', employees: 'Mitarbeitende',
+    plan: 'Dienstplan', myPlan: 'Mein Dienstplan', myLeave: 'Mein Urlaub', myRequirements: 'Meine Pflichttermine', myTalks: 'Meine Gespräche', myAccidents: 'Meine Unfälle', myEmergencyContacts: 'Meine Notfallkontakte', mySign: 'Zu unterschreiben', employees: 'Mitarbeitende',
     closures: 'Schließzeiten', users: 'Benutzer', rights: 'Rechte und Rollen',
     settings: 'Einstellungen', retention: 'Datenschutz & Löschen', password: 'Passwort ändern', logout: 'Abmelden',
     time: 'Zeiterfassung', stamp: 'Stempeln',
@@ -1233,9 +1233,9 @@ export const de = {
   /** Emergency contacts of an employee (tab „Stammdaten“) and the print list; only Leitung and Träger. */
   emergencyContacts: {
     title: 'Notfallkontakte',
-    hint: 'Wen ihr anruft, wenn im Dienst etwas passiert. Der erste Kontakt wird zuerst angerufen. Sehen und ändern können das Leitung und Träger – und die Person selbst, wenn sie ein eigenes Konto hat (unter „Meine Pflichttermine“).',
+    hint: 'Wen ihr anruft, wenn im Dienst etwas passiert. Der erste Kontakt wird zuerst angerufen. Sehen und ändern können das Leitung und Träger – und die Person selbst, wenn sie ein eigenes Konto hat (unter „Meine Notfallkontakte“).',
     none: 'Noch keine Notfallkontakte erfasst.',
-    /** „Meine Pflichttermine“: the employee keeps their own. */
+    /** „Meins“ → „Meine Notfallkontakte“ (/my/emergency-contacts): the employee keeps their own. */
     myTitle: 'Meine Notfallkontakte',
     myHint: 'Wen die Kita anruft, wenn dir im Dienst etwas passiert. Der erste Kontakt wird zuerst angerufen. Du kannst sie hier selbst eintragen, ändern und sortieren. Leitung und Träger sehen sie und können sie ebenfalls ändern.',
     myNone: 'Du hast noch keine Notfallkontakte eingetragen.',
@@ -1268,7 +1268,7 @@ export const de = {
     consentHint: 'Das Team sieht die Notfallkontakte einer Person am Tablet nur, wenn sie zugestimmt hat (nach Anmeldung mit Name und PIN). Ohne Zustimmung bleiben sie Leitung und Träger vorbehalten.',
     noConsent: 'Keine Zustimmung: Die Notfallkontakte erscheinen nicht am Tablet.',
     givenSelf: (date: string) => `Zugestimmt am ${date} (selbst)`,
-    givenSelfHint: 'Die Person hat selbst zugestimmt. Nur sie kann das auch wieder ausschalten (unter „Meine Pflichttermine“).',
+    givenSelfHint: 'Die Person hat selbst zugestimmt. Nur sie kann das auch wieder ausschalten (unter „Meine Notfallkontakte“).',
     givenWritten: (date: string) => `Zugestimmt (schriftlich, am ${date})`,
     writtenLabel: 'Zustimmung liegt schriftlich vor am',
     writtenDate: 'Datum der Zustimmung',
@@ -1718,6 +1718,10 @@ export const de = {
     // „Ist ein Pflichttermin“ (only „Schließtag“): one Termin over the closure's days, its Fortbildung in the plan.
     requirementCheckbox: 'Ist ein Pflichttermin',
     requirementHint: 'Legt einen Pflichttermin über die Tage der Schließzeit an (z. B. Erste-Hilfe-Kurs am Teamtag). Die Teilnehmenden bekommen die Fortbildung mit Uhrzeit in den Dienstplan, der Schließtag bleibt. Samstag und Sonntag bekommen keine. Den Termin änderst du nur hier.',
+    // The red box on top: overdue, or never entered after the first 4 weeks (what the start page counts).
+    myDueTitle: 'Fällig',
+    myDueHint: 'Sprich bitte mit der Leitung einen Termin ab, falls noch keiner geplant ist.',
+    myNever: 'noch nie', myDueSince: (date: string) => `seit ${date} fällig`, myDueNow: 'jetzt fällig',
     requirementTitle: 'Titel des Termins',
     requirementTitleRequired: 'Bitte einen Titel für den Pflichttermin angeben.',
     requirementTimes: 'gilt an jedem Tag',

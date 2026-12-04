@@ -6,7 +6,7 @@ import { retentionDueDates, type RetentionSettings } from '../../shared/domain/r
 import { employmentStart } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
-  EmployeeRequirementsDto, EventAttendanceDto, EventTrainingResultDto, PlannedRequirementDto, SessionUser,
+  EmployeeRequirementsDto, EventAttendanceDto, EventTrainingResultDto, MyRequirementsDto, PlannedRequirementDto, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { calendarEventEmployees, calendarEventGroups, calendarEvents, employeeRequirements, employees, requirementTypes } from '../db/schema'
@@ -321,6 +321,25 @@ export function withPlannedRequirements(
     kinds: dto.kinds.map((kind) => {
       const next = planned.get(`${employeeId}:${kind.type.id}`)
       return next ? { ...kind, planned: next } : kind
+    }),
+  }
+}
+
+/**
+ * „Meine Pflichttermine“ with the same „geplant am …“ as the employee list: at each kind the next Pflichttermin
+ * appointment the viewer's employee is meant for, in their home facility – only its days (no event id).
+ */
+export function withMyPlannedRequirements(db: Db, viewer: SessionUser, dto: MyRequirementsDto, today: IsoDate): MyRequirementsDto {
+  const employee = viewer.employeeId === null
+    ? undefined
+    : db.select({ id: employees.id, facilityId: employees.facilityId }).from(employees).where(eq(employees.id, viewer.employeeId)).get()
+  if (!employee) return dto
+  const planned = plannedRequirements(db, employee.facilityId, today)
+  return {
+    ...dto,
+    kinds: dto.kinds.map((kind) => {
+      const next = planned.get(`${employee.id}:${kind.type.id}`)
+      return next ? { ...kind, planned: { date: next.date, endDate: next.endDate } } : kind
     }),
   }
 }

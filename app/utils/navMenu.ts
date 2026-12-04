@@ -88,6 +88,8 @@ export function navMenu(viewer: NavViewer): NavMenu {
   const myPlan = entry(navLabelWithCount(de.nav.myPlan, viewer.unread), `/my/plan/${year}/${month}`, '/my/plan')
   const myLeave = entry(de.nav.myLeave, '/my/leave')
   const myRequirements = entry(de.nav.myRequirements, '/my/requirements')
+  // The own emergency contacts and the switch for the tablet (before on „Meine Pflichttermine“): only with a linked employee.
+  const myEmergency = viewer.employeeId !== null ? [entry(de.nav.myEmergencyContacts, '/my/emergency-contacts')] : []
   // The own staff talks: self-assessments to fill in and assessments released to read.
   const myTalks = entry(de.nav.myTalks, '/my/talks')
   // The accident reports about oneself (and filling one in): only with a linked employee.
@@ -155,7 +157,7 @@ export function navMenu(viewer: NavViewer): NavMenu {
     const planning = viewer.isPlanner || can('leave.overview')
       ? [entry(navLabelWithCount(de.nav.leavePlanning, open), '/admin/leave-planning')]
       : []
-    const mine = viewer.employeeId !== null ? [myPlan, ...mySign, myLeave, myRequirements, myTalks, ...myAccidents] : []
+    const mine = viewer.employeeId !== null ? [myPlan, ...mySign, myLeave, myRequirements, ...myEmergency, myTalks, ...myAccidents] : []
     const mineCount = mine.length ? viewer.unread + signOpen : 0
     const documentsShown = documents.length ? documentsCount : 0
     return {
@@ -173,7 +175,7 @@ export function navMenu(viewer: NavViewer): NavMenu {
     // managers' ones; "Mein Dienstplan" (with the unread count) stays in the row.
     main: [myPlan, ...plans, calendar, ...teamPages],
     // The templates are the facility's: a staff account without an employee belongs to none.
-    mine: [...mySign, myLeave, myRequirements, myTalks, ...myAccidents, ...(viewer.employeeId !== null ? [...documents, ...contacts] : []), ...applicants],
+    mine: [...mySign, myLeave, myRequirements, ...myEmergency, myTalks, ...myAccidents, ...(viewer.employeeId !== null ? [...documents, ...contacts] : []), ...applicants],
     more: [],
     // „Dokumente“ sits under "Meins" here, so its count (entries of „Wissen“ to confirm) counts there too.
     mineCount: signOpen + (viewer.employeeId !== null && documents.length ? documentsCount : 0),

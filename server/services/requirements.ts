@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, inArray, isNotNull, max, ne } from 'drizzle-orm'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import {
-  BEFORE_START_NOTICE_MONTHS, BUILTIN_REQUIREMENTS, CRIMINAL_RECORD_KEY, EARLIEST_REQUIREMENT_DATE, LATEST_TRAINING_DATE, addMonths, dueState,
-  firstCheckupTooEarly, isBeforeStartKey, isYouthExamKey, nextDueOn, requirementState, type RequirementState,
+  BEFORE_START_NOTICE_MONTHS, BUILTIN_REQUIREMENTS, CRIMINAL_RECORD_KEY, EARLIEST_REQUIREMENT_DATE, LATEST_TRAINING_DATE, addMonths, dueForMe,
+  dueState, firstCheckupTooEarly, isBeforeStartKey, isYouthExamKey, nextDueOn, requirementState, type RequirementState,
 } from '../../shared/domain/requirements'
 import { employmentStart, isEmployedOn } from '../../shared/domain/targets'
 import { youthExamStatus, youthFollowupBanFrom, youthFollowupBanOn } from '../../shared/domain/youthProtection'
@@ -363,8 +363,9 @@ export function listDueRequirements(db: Db, facilityId: number, today: IsoDate):
 
 /**
  * The viewer's own mandatory appointments and trainings, in their employee's home facility (403 no_employee without one).
- * Only the plain dates: every field is picked by name, so the state, the history and the notes of the Leitung (and
- * whatever the manager's view gains later) never reach the employee.
+ * Only the plain dates and whether a kind is „fällig“ (dueForMe: what the start page counts): every field is picked by
+ * name, so the finer state, the history and the notes of the Leitung (and whatever the manager's view gains later) never
+ * reach the employee. `planned` is filled in by withMyPlannedRequirements (eventRequirements.ts).
  */
 export function getMyRequirements(db: Db, viewer: SessionUser, today: IsoDate): MyRequirementsDto {
   const employee = viewer.employeeId === null
@@ -372,9 +373,11 @@ export function getMyRequirements(db: Db, viewer: SessionUser, today: IsoDate): 
     : db.select({ id: employees.id, facilityId: employees.facilityId }).from(employees).where(eq(employees.id, viewer.employeeId)).get()
   if (!employee) throw new ServiceError(403, 'no_employee')
   const { kinds, trainings } = getEmployeeRequirements(db, employee.facilityId, employee.id, today)
+  const start = employmentStart(loadEmployee(db, employee.id)!.info)
   return {
-    kinds: kinds.map(({ type, lastDate, dueOn }) => ({
+    kinds: kinds.map(({ type, state, lastDate, dueOn }) => ({
       type: { id: type.id, name: type.name, intervalMonths: type.intervalMonths, firstIntervalMonths: type.firstIntervalMonths }, lastDate, dueOn,
+      due: dueForMe(state, start, today), planned: null,
     })),
     trainings: trainings.map(({ id, date, title }) => ({ id, date, title })),
   }

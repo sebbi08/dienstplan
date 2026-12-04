@@ -3434,9 +3434,11 @@ export interface EmployeeRequirementsDto {
 }
 
 /**
- * An employee's own view (read-only): per kind of their facility the newest date and when the next is due, and their
- * trainings, newest first. Deliberately no state (the warning is for Leitung and Träger only), no history and none of
- * the notes the Leitung typed.
+ * An employee's own view (read-only): per kind of their facility the newest date, when the next is due, whether it is
+ * „fällig“ (`due`: overdue, or never entered after the first 4 weeks – exactly what the start page counts,
+ * shared/domain/requirements.ts dueForMe) and the next Pflichttermin appointment planned for them in the calendar
+ * (`planned`, only its days; null without one), and their trainings, newest first. No finer state (the early warning
+ * „bald fällig“ is for Leitung and Träger only), no history and none of the notes the Leitung typed.
  */
 export interface MyRequirementsDto {
   kinds: {
@@ -3480,6 +3482,8 @@ export interface AttendanceOtherPickup {
 }
 
 /** The person picking a child up. */
+    due: boolean
+    planned: Pick<PlannedRequirementDto, 'date' | 'endDate'> | null
 export type AttendancePickupChoice = AttendanceRegisteredPickup | AttendanceOtherPickup
 
 /** A person the "Geht" dialog offers (never one with a contact ban; see `pickupOffer`). */

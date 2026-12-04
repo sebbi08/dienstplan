@@ -1376,9 +1376,16 @@ jeweiligen Art; über der Liste steht nur noch ein kurzer Hinweis mit „Mehr er
 - **Als Termin im Jahreskalender** (seit 27.11.2026): Ein Erste-Hilfe-Kurs im Haus, eine Belehrung für alle … lässt
   sich als Termin mit dem Häkchen **„Pflichttermin“** eintragen (nicht das Führungszeugnis und die Untersuchungen nach
   dem JArbSchG). Vorher steht bei den Teilnehmenden „geplant am …“ (in
-  der Liste *Mitarbeitende*, Spalte „Pflichttermine“, und bei der Person), danach bestätigst du die Teilnahme, und die
-  App trägt den Pflichttermin für alle mit Haken ein – genau wie von Hand. Einzelheiten in Abschnitt 17,
-  „Pflichttermine als Termine“.
+  der Liste *Mitarbeitende*, Spalte „Pflichttermine“, bei der Person und auf ihrer Seite „Meine Pflichttermine“),
+  danach bestätigst du die Teilnahme, und die App trägt den Pflichttermin für alle mit Haken ein – genau wie von Hand.
+  Einzelheiten in Abschnitt 17, „Pflichttermine als Termine“.
+- **Meine Pflichttermine** (Mitarbeitende mit eigenem Konto, unter **Meins**, nur lesen): Oben steht ein roter Kasten
+  **„Fällig“** mit genau dem, was die Startseite als „Pflichttermine überfällig“ zählt – überfällige Termine („Betriebsarzt
+  – seit 01.01.2026 fällig“) und noch nie eingetragene nach den ersten 4 Wochen der Beschäftigung („Erste-Hilfe-Kurs –
+  noch nie“), jeweils mit einem schon geplanten Termin („…, geplant am 15.12.2026“). Darunter alle Arten mit „Zuletzt“
+  und **„Nächster Termin“**: der im Kalender für die Person geplante Pflichttermin („geplant am …“), sonst das
+  Fälligkeitsdatum. „Bald fällig“ und die Bemerkungen sehen weiter nur Leitung und Träger. Die eigenen Notfallkontakte
+  stehen auf einer eigenen Seite (siehe *Notfallkontakte*).
 
 Quellen: ArbMedVV mit Anhang, AMR 2.1 (Fristen der Pflichtvorsorge); § 34 Abs. 5a IfSG. Stand 19.11.2026.
 
@@ -1390,8 +1397,8 @@ Person im Dienst etwas passiert. Je Kontakt: **Name** und **Telefon** (beides Pf
 Reihenfolge fest – **der erste Kontakt wird zuerst angerufen**; höchstens 10 Kontakte je Person. Sehen und ändern können die
 Notfallkontakte **Leitung und Träger** und **die Person selbst**; das Tablet zeigt sie nur mit Zustimmung (siehe unten).
 
-- **Mitarbeiter mit eigenem Konto** pflegen ihre eigenen Notfallkontakte selbst: unter **„Meine Pflichttermine“ →
-  „Meine Notfallkontakte“** hinzufügen, ändern, mit ↑↓ sortieren und löschen – mit denselben Feldern und Pflichtangaben
+- **Mitarbeiter mit eigenem Konto** pflegen ihre eigenen Notfallkontakte selbst: unter **Meins → „Meine
+  Notfallkontakte“** (eine eigene Seite; früher stand das auf „Meine Pflichttermine“) hinzufügen, ändern, mit ↑↓ sortieren und löschen – mit denselben Feldern und Pflichtangaben
   wie hier. Nur die eigenen, nie die von jemand anderem. Am Kita-Tablet geht das nicht (auch nicht nach dem
   Aufschließen), und wer kein Konto hat, kann sie nicht selbst ändern – dann trägt sie die Leitung ein.
 - Bei jedem Kontakt steht **„zuletzt geändert von ‹Name› am ‹Datum›“** (bei Kontakten von vor dieser Funktion fehlt die
@@ -1417,7 +1424,7 @@ Ein Widerruf gilt sofort. Ändert die Person ihre Kontakte selbst, zeigt das Tab
 Zustimmung bleibt, wie sie ist); löscht sie alle, fällt sie aus der Liste. Es wird nicht festgehalten, wer die Liste
 geöffnet hat.
 
-- **Mitarbeiter mit Konto** schalten unter **„Meine Pflichttermine“ → „Meine Notfallkontakte“ → „Notfallkontakte am
+- **Mitarbeiter mit Konto** schalten unter **Meins → „Meine Notfallkontakte“ → „Notfallkontakte am
   Tablet“** den Schalter „Meine Notfallkontakte am Kita-Tablet zeigen“ selbst ein und aus; darüber stehen ihre Kontakte.
 - **Leitung und Träger** tragen im Abschnitt „Notfallkontakte“ der Person ein: **„Zustimmung liegt schriftlich vor am
   ‹Datum›“** (für Personen ohne Konto oder wenn die Zustimmung auf Papier gegeben wurde; das Datum darf nicht in der
@@ -3958,7 +3965,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   - Wer nur das Recht für Schließzeiten hat (ohne den Jahreskalender zu bearbeiten), findet **Schließzeiten** weiter
     direkt unter **Mehr**.
   - Wer als Leitung oder Träger auch einen eigenen Mitarbeiter-Eintrag hat, findet unter **Meins** „Mein Dienstplan“,
-    „Zu unterschreiben“, „Mein Urlaub“, „Meine Pflichttermine“, „Meine Gespräche“ und „Meine Unfälle“; die Zahl
+    „Zu unterschreiben“, „Mein Urlaub“, „Meine Pflichttermine“, „Meine Notfallkontakte“, „Meine Gespräche“ und
+    „Meine Unfälle“; die Zahl
     ungelesener Änderungen und offener Unterschriften steht an **Meins**, die ungelesenen Änderungen auch an
     „Mein Dienstplan“.
   - „Mehr“ und „Meins“ sind hervorgehoben, wenn man gerade auf einer ihrer Seiten ist. Der eigene Benutzername steht auf
@@ -3967,7 +3975,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - **Mitarbeitende** (Rolle Mitarbeiter) sehen oben **Mein Dienstplan** (mit der
   Zahl ungelesener Änderungen), **Dienstplan**, **Kalender**, **Teamsitzungen** und **Notizen** (nur solange der Schalter
   „Notizen: lesen“ für sie an ist, Abschnitt 28); unter **Meins** liegen
-  „Zu unterschreiben“, „Mein Urlaub“, „Meine Pflichttermine“, „Meine Gespräche“, „Meine Unfälle“, „Dokumente“ (Zum
+  „Zu unterschreiben“, „Mein Urlaub“, „Meine Pflichttermine“, „Meine Notfallkontakte“ (nur mit eigenem
+  Mitarbeiter-Eintrag), „Meine Gespräche“, „Meine Unfälle“, „Dokumente“ (Zum
   Ausdrucken und Wissen, siehe Abschnitt 19) und „Kontakte“ (nur wenn es Kontakte für Mitarbeitende gibt und der
   Schalter „Kontakte: ansehen“ für sie an ist, Abschnitt 28), dazu
   „Bewerbungen & Hospitationen“, wenn der Träger das Recht dafür gegeben hat. „Zu unterschreiben“, „Meine Unfälle“,

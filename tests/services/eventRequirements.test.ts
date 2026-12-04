@@ -10,12 +10,13 @@ import { listEmployeeListExtras } from '../../server/services/employeeListExtras
 import { moveEmployeeToFacility } from '../../server/services/employees'
 import { deleteAssessmentData } from '../../server/services/employeeDeletion'
 import {
-  confirmEventAttendance, dropLinkedRepeats, getEventAttendance, intendedParticipants, plannedRequirements, withPlannedRequirements,
+  confirmEventAttendance, dropLinkedRepeats, getEventAttendance, intendedParticipants, plannedRequirements, withMyPlannedRequirements,
+  withPlannedRequirements,
 } from '../../server/services/eventRequirements'
 import { myOpenItems } from '../../server/services/openItems'
 import { loadEmployees } from '../../server/services/queries'
 import {
-  addRequirementRecord, createRequirementType, deleteRequirementType, getEmployeeRequirements,
+  addRequirementRecord, createRequirementType, deleteRequirementType, getEmployeeRequirements, getMyRequirements,
 } from '../../server/services/requirements'
 import { setRetentionSettings } from '../../server/services/retentionSettings'
 import { RETENTION_DEFAULTS } from '../../shared/domain/retention'
@@ -153,6 +154,20 @@ describe('before the appointment: „geplant am …“', () => {
     // On the last day still, the day after no more.
     expect(plannedRequirements(db, 1, '2026-10-15').has(`${anna}:${firstAid}`)).toBe(true)
     expect(plannedRequirements(db, 1, '2026-10-16').size).toBe(0)
+  })
+
+  it('shows the person themself the same „geplant am …“ under „Meine Pflichttermine“ (only the dates)', () => {
+    createCalendarEvent(db, 1, input({ requirementTypeId: firstAid, visibility: 'groups', groupIds: [baeren], endDate: '2026-10-15' }), MAY)
+    const mine = (user: SessionUser, today = BEFORE) =>
+      withMyPlannedRequirements(db, user, getMyRequirements(db, user, today), today).kinds.find(kind => kind.type.id === firstAid)!
+    // Never entered and long employed: „fällig“, with the appointment ahead („noch nie, Termin am 14.10. geplant“).
+    expect(mine(annaUser)).toMatchObject({ lastDate: null, due: true, planned: { date: '2026-10-14', endDate: '2026-10-15' } })
+    expect(Object.keys(mine(annaUser).planned!).sort()).toEqual(['date', 'endDate'])
+    expect(mine(benUser).planned).toBeNull()
+    // The day after the last day no more.
+    expect(mine(annaUser, '2026-10-16').planned).toBeNull()
+    // The employee list of the Leitung names the same appointment.
+    expect(kindOf(anna, BEFORE).planned).toMatchObject({ date: '2026-10-14', endDate: '2026-10-15' })
   })
 
   it('names the earliest appointment of a kind, and none once confirmed', () => {

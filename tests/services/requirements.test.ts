@@ -7,7 +7,8 @@ import {
   addRequirementRecord, addTraining, createRequirementType, deleteRequirementRecord, deleteRequirementType, deleteTraining,
   getEmployeeRequirements, getMyRequirements, listDueRequirements, listRequirementTypes, updateRequirementType, updateTraining,
 } from '../../server/services/requirements'
-import { isYouthExamKey } from '../../shared/domain/requirements'
+import { NEW_STAFF_GRACE_DAYS, myOpenItems } from '../../server/services/openItems'
+import { OWN_MISSING_GRACE_DAYS, isYouthExamKey } from '../../shared/domain/requirements'
 import {
   addEmployee, addFacility, addHelpOut, addUser, createTestDb, errorCode, requirementTypeId,
 } from '../helpers/fixtures'
@@ -696,13 +697,14 @@ describe('the employee\'s own view', () => {
     expect(mine).toEqual({
       kinds: [
         // Due soon and overdue for the Leitung; here only the plain dates.
-        { type: { id: doctor!.id, name: 'Betriebsarzt', intervalMonths: 24, firstIntervalMonths: null }, lastDate: '2024-11-02', dueOn: '2026-11-02' },
-        { type: { id: firstAid!.id, name: 'Erste-Hilfe-Kurs', intervalMonths: 24, firstIntervalMonths: null }, lastDate: '2023-05-05', dueOn: '2025-05-05' },
-        { type: { id: record!.id, name: 'Erweitertes Führungszeugnis', intervalMonths: 60, firstIntervalMonths: null }, lastDate: null, dueOn: null },
-        { type: { id: measles!.id, name: 'Masernimpfung (Nachweis)', intervalMonths: null, firstIntervalMonths: null }, lastDate: null, dueOn: null },
+        // Due soon: not yet „fällig“ (that early warning stays the Leitung's); overdue and never entered: „fällig“.
+        { type: { id: doctor!.id, name: 'Betriebsarzt', intervalMonths: 24, firstIntervalMonths: null }, lastDate: '2024-11-02', dueOn: '2026-11-02', due: false, planned: null },
+        { type: { id: firstAid!.id, name: 'Erste-Hilfe-Kurs', intervalMonths: 24, firstIntervalMonths: null }, lastDate: '2023-05-05', dueOn: '2025-05-05', due: true, planned: null },
+        { type: { id: record!.id, name: 'Erweitertes Führungszeugnis', intervalMonths: 60, firstIntervalMonths: null }, lastDate: null, dueOn: null, due: true, planned: null },
+        { type: { id: measles!.id, name: 'Masernimpfung (Nachweis)', intervalMonths: null, firstIntervalMonths: null }, lastDate: null, dueOn: null, due: true, planned: null },
         {
           type: { id: briefing, name: 'Belehrung Infektionsschutz (§ 34 Abs. 5a IfSG)', intervalMonths: 24, firstIntervalMonths: null },
-          lastDate: null, dueOn: null,
+          lastDate: null, dueOn: null, due: true, planned: null,
         },
       ],
       trainings: [
@@ -728,12 +730,28 @@ describe('the employee\'s own view', () => {
       expect(sent, internal).not.toContain(internal)
     }
     for (const kind of mine.kinds) {
-      expect(Object.keys(kind).sort()).toEqual(['dueOn', 'lastDate', 'type'])
+      expect(Object.keys(kind).sort()).toEqual(['due', 'dueOn', 'lastDate', 'planned', 'type'])
       expect(Object.keys(kind.type).sort()).toEqual(['firstIntervalMonths', 'id', 'intervalMonths', 'name'])
     }
     for (const training of mine.trainings) expect(Object.keys(training).sort()).toEqual(['date', 'id', 'title'])
     // Nothing of anybody else either.
     for (const foreign of ['Ben', 'Elterngespräche führen', '2020-03-01']) expect(sent, foreign).not.toContain(foreign)
+  })
+
+  it('marks as „fällig“ exactly what the start page counts: overdue, and never entered after the first 4 weeks', () => {
+    expect(OWN_MISSING_GRACE_DAYS).toBe(NEW_STAFF_GRACE_DAYS)
+    // New since 2026-09-20 (22 days): what was never entered is not counted yet, overdue would be.
+    const neu = addEmployee(db, 'Nele', { validFrom: '2026-09-20' })
+    const viewer = addUser(db, 'nele', 'observer', neu)
+    addRequirementRecord(db, 1, neu, { typeId: requirementTypeId(db, 'first_aid'), date: '2024-01-10' }, today)
+    const dueNames = (at: string) => getMyRequirements(db, viewer, at).kinds.filter(kind => kind.due).map(kind => kind.type.name)
+    expect(dueNames(today)).toEqual(['Erste-Hilfe-Kurs'])
+    expect(myOpenItems(db, viewer, today).requirements).toBe(1)
+    // From the 29th day on the kinds never entered count too, on both.
+    expect(dueNames('2026-10-18').length).toBe(myOpenItems(db, viewer, '2026-10-18').requirements)
+    expect(dueNames('2026-10-18')).toContain('Erweitertes Führungszeugnis')
+    const annaUser = addUser(db, 'anna', 'observer', anna)
+    expect(getMyRequirements(db, annaUser, today).kinds.filter(kind => kind.due)).toHaveLength(myOpenItems(db, annaUser, today).requirements)
   })
 
   it('shows a manager with an employee their own, in the employee\'s home facility', () => {

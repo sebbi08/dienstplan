@@ -3,7 +3,7 @@ import type { EmergencyConsentDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 
 /**
- * „Meine Pflichttermine“ → „Meine Notfallkontakte“: the employee's own switch for showing their emergency contacts to
+ * „Meins“ → „Meine Notfallkontakte“ (/my/emergency-contacts): the employee's own switch for showing their emergency contacts to
  * colleagues at the facility tablet (the contacts themselves are listed right above it, as the tablet would show them
  * except for the note). Only the employee themselves set it here (the API takes the employee from the session). The
  * switch takes effect at once.

@@ -31,8 +31,8 @@ describe('navMenu', () => {
 
   it('gives a manager linked to an employee "Meins" with the unread count', () => {
     const menu = navMenu({ ...base, ...as('provider'), employeeId: 7, unread: 2 })
-    expect(labels(menu.mine)).toEqual(['Mein Dienstplan (2)', 'Zu unterschreiben', 'Mein Urlaub', 'Meine Pflichttermine', 'Meine Gespräche', 'Meine Unfälle'])
-    expect(menu.mine.map(entry => entry.to)).toEqual(['/my/plan/2026/10', '/my/sign', '/my/leave', '/my/requirements', '/my/talks', '/my/accidents'])
+    expect(labels(menu.mine)).toEqual(['Mein Dienstplan (2)', 'Zu unterschreiben', 'Mein Urlaub', 'Meine Pflichttermine', 'Meine Notfallkontakte', 'Meine Gespräche', 'Meine Unfälle'])
+    expect(menu.mine.map(entry => entry.to)).toEqual(['/my/plan/2026/10', '/my/sign', '/my/leave', '/my/requirements', '/my/emergency-contacts', '/my/talks', '/my/accidents'])
     expect(menu.mineCount).toBe(2)
     expect(menu.totalCount).toBe(2)
     expect(labels(menu.main)).not.toContain('Mein Dienstplan (2)')
@@ -78,8 +78,8 @@ describe('navMenu', () => {
     const menu = navMenu({ ...base, ...as('observer'), employeeId: 9, unread: 3 })
     expect(labels(menu.main)).toEqual(['Mein Dienstplan (3)', 'Dienstplan', 'Kalender', 'Teamsitzungen', 'Notizen'])
     expect(menu.main.map(entry => entry.to)).toEqual(['/my/plan/2026/10', '/plan/2026/10', '/my/calendar', '/team-meetings', '/notes'])
-    expect(labels(menu.mine)).toEqual(['Zu unterschreiben', 'Mein Urlaub', 'Meine Pflichttermine', 'Meine Gespräche', 'Meine Unfälle', 'Dokumente'])
-    expect(menu.mine.map(entry => entry.to)).toEqual(['/my/sign', '/my/leave', '/my/requirements', '/my/talks', '/my/accidents', '/documents'])
+    expect(labels(menu.mine)).toEqual(['Zu unterschreiben', 'Mein Urlaub', 'Meine Pflichttermine', 'Meine Notfallkontakte', 'Meine Gespräche', 'Meine Unfälle', 'Dokumente'])
+    expect(menu.mine.map(entry => entry.to)).toEqual(['/my/sign', '/my/leave', '/my/requirements', '/my/emergency-contacts', '/my/talks', '/my/accidents', '/documents'])
     expect(menu.more).toEqual([])
     // The unread count stands on „Mein Dienstplan“ in the row, not on „Meins“.
     expect(menu.mineCount).toBe(0)
@@ -94,7 +94,7 @@ describe('navMenu', () => {
     const menu = navMenu({ ...base, role: 'observer', can: key => key === 'printTemplates.view', employeeId: 9 })
     expect(menu.more).toEqual([])
     expect(labels(menu.main)).toEqual(['Mein Dienstplan', 'Kalender'])
-    expect(labels(menu.mine)).toEqual(['Zu unterschreiben', 'Mein Urlaub', 'Meine Pflichttermine', 'Meine Gespräche', 'Meine Unfälle', 'Dokumente'])
+    expect(labels(menu.mine)).toEqual(['Zu unterschreiben', 'Mein Urlaub', 'Meine Pflichttermine', 'Meine Notfallkontakte', 'Meine Gespräche', 'Meine Unfälle', 'Dokumente'])
     expect(menu.mine.at(-1)!.to).toBe('/documents')
   })
 
@@ -299,13 +299,17 @@ describe('navMenu per role (unchanged by the permissions)', () => {
   const providerMore: Pair[] = [...leitungMore, ['Datenschutz & Löschen', '/admin/retention']]
   const officeMine: Pair[] = [
     ['Mein Dienstplan (2)', '/my/plan/2026/10'], ['Zu unterschreiben', '/my/sign'], ['Mein Urlaub', '/my/leave'], ['Meine Pflichttermine', '/my/requirements'],
-    ['Meine Gespräche', '/my/talks'], ['Meine Unfälle', '/my/accidents'],
+    ['Meine Notfallkontakte', '/my/emergency-contacts'], ['Meine Gespräche', '/my/talks'], ['Meine Unfälle', '/my/accidents'],
   ]
   const staffMain: Pair[] = [['Mein Dienstplan (2)', '/my/plan/2026/10'], ['Dienstplan', '/plan/2026/10'], ['Kalender', '/my/calendar']]
   const staffMainWithMeetings: Pair[] = [...staffMain, ['Teamsitzungen', '/team-meetings'], ['Notizen', '/notes']]
   const staffMine: Pair[] = [['Mein Urlaub', '/my/leave'], ['Meine Pflichttermine', '/my/requirements'], ['Meine Gespräche', '/my/talks']]
   // The print templates need a facility, which a staff account only has through its employee.
-  const staffMineWithTemplates: Pair[] = [['Zu unterschreiben', '/my/sign'], ...staffMine, ['Meine Unfälle', '/my/accidents'], ['Dokumente', '/documents']]
+  // With a linked employee also the own emergency contacts (after „Meine Pflichttermine“).
+  const staffMineWithTemplates: Pair[] = [
+    ['Zu unterschreiben', '/my/sign'], ['Mein Urlaub', '/my/leave'], ['Meine Pflichttermine', '/my/requirements'],
+    ['Meine Notfallkontakte', '/my/emergency-contacts'], ['Meine Gespräche', '/my/talks'], ['Meine Unfälle', '/my/accidents'], ['Dokumente', '/documents'],
+  ]
 
   const cases: { name: string, viewer: NavViewer, main: Pair[], mine: Pair[], more: Pair[], mineCount: number, totalCount: number }[] = [
     { name: 'Träger', viewer: viewerOf('provider'), main: withOverview, mine: [], more: providerMore, mineCount: 0, totalCount: 0 },

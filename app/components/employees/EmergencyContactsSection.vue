@@ -10,8 +10,9 @@ import { formatDateTime } from '~/utils/format'
  * pattern as the child contacts (ChildContactsSection). Two places:
  * - the employee page (tab „Stammdaten“, `employeeId`), for Leitung and Träger, with the consent record, the print
  *   button and who changed what when;
- * - „Meine Pflichttermine“ (`own`): the employee keeps their own (the API takes the employee from the session), with the
- *   own switch for the tablet. Hidden for an account without a linked employee (403).
+ * - „Meine Notfallkontakte“ (`own`, /my/emergency-contacts): the employee keeps their own (the API takes the employee
+ *   from the session), with the own switch for the tablet; the page's own heading names it (the section's stays for
+ *   screen readers). Hidden for an account without a linked employee (403).
  * Each contact shows who changed it last and when.
  */
 const props = defineProps<{ employeeId?: number; own?: boolean }>()
@@ -79,7 +80,7 @@ const phones = (contact: EmergencyContactDto) => [
   <UAlert v-if="loadError" color="error" variant="soft" :title="loadError" />
   <section v-else-if="!hidden" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
     <div class="flex flex-wrap items-center gap-2">
-      <h2 class="font-semibold">{{ own ? t.myTitle : t.title }}</h2>
+      <h2 class="font-semibold" :class="{ 'sr-only': own }">{{ own ? t.myTitle : t.title }}</h2>
       <div class="ml-auto flex flex-wrap gap-2">
         <UButton v-if="!own" size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" to="/admin/print/emergency-contacts" target="_blank" />
         <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-plus" :label="t.add" @click="openNew" />
