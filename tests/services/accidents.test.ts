@@ -12,7 +12,7 @@ import {
   moveEmployeeAccidents, readChildAccidentAttachment, readEmployeeAccidentAttachment, saveChildAccident,
   saveEmployeeAccident, type AccidentActor,
 } from '../../server/services/accidents'
-import { moveChildForms } from '../../server/services/childForms'
+import { moveChildToFacility } from '../../server/services/childMoves'
 import { copyTemplate } from '../../server/services/formTemplates'
 import { listReminders } from '../../server/services/reminders'
 import { u1000Fields } from '../../shared/domain/accidents'
@@ -426,14 +426,18 @@ describe('overview and reminder', () => {
 })
 
 describe('child record moved to another facility', () => {
-  it('its accident reports keep no author or uploader link to the old facility', () => {
+  it('the copies of its accident reports in the new record keep no author or uploader link to the old facility', () => {
     const id = createChildAccident(db, annaTablet, kid, { templateId: childTemplate, ...header }, NOW)
     addChildAccidentAttachment(db, annaTablet, id, { data: PNG, filename: 'knie.png' }, NOW)
-    moveChildForms(db, kid, addFacility(db, 'Zweite'))
-    expect(db.select({ user: forms.createdByUserId, employee: forms.createdByEmployeeId }).from(forms).where(eq(forms.id, id)).get())
-      .toEqual({ user: null, employee: null })
-    expect(db.select({ user: formAttachments.uploadedByUserId, employee: formAttachments.uploadedByEmployeeId }).from(formAttachments).all())
-      .toEqual([{ user: null, employee: null }])
+    const moved = moveChildToFacility(db, kid, addFacility(db, 'Zweite'), NOW)
+    const copy = db.select({ id: forms.id, user: forms.createdByUserId, employee: forms.createdByEmployeeId }).from(forms)
+      .where(eq(forms.childId, moved)).get()!
+    expect(copy).toMatchObject({ user: null, employee: null })
+    expect(db.select({ user: formAttachments.uploadedByUserId, employee: formAttachments.uploadedByEmployeeId, data: formAttachments.data })
+      .from(formAttachments).where(eq(formAttachments.formId, copy.id)).all())
+      .toEqual([{ user: null, employee: null, data: PNG }])
+    // The old record's report keeps its author (the old facility may still change it).
+    expect(db.select({ employee: forms.createdByEmployeeId }).from(forms).where(eq(forms.id, id)).get()!.employee).not.toBeNull()
   })
 })
 
