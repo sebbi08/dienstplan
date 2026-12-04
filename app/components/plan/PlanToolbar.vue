@@ -7,7 +7,7 @@ import { de } from '~/locales/de'
 import { buttonCodes, codeButtonLabel } from '~/utils/codes'
 import { type CellScope, codesForScope, takesAbsences } from '~/utils/helpOuts'
 import {
-  TOOLBAR_FOLDED_ATTRIBUTE, deleteActions, foldAfterSelection, foldView, readToolbarCollapsed, splitToolbarCodes, toggleFold,
+  OVERLAY_ARM_MS, TOOLBAR_FOLDED_ATTRIBUTE, deleteActions, prefoldScript, selectionBadge, foldAfterSelection, foldView, readToolbarCollapsed, splitToolbarCodes, toggleFold,
   writeToolbarCollapsed, type ToolbarFold,
 } from '~/utils/planToolbar'
 
@@ -70,20 +70,14 @@ const deleteItems = computed(() => deleteActions(props.clearDuties).map(action =
 
 /**
  * „Leiste einklappen“ (inline only). Read before the first render where that is safe (a client-side navigation), after
- * hydration otherwise; on a full page load a script before hydration hides the buttons for a folded choice, so the
- * header does not render two rows first and the plan does not jump (the attribute is dropped once mounted).
+ * hydration otherwise; on a full page load a head script (prefoldScript, same key and attribute as here) marks <html>
+ * for a folded choice before the body paints, so the header does not render two rows first and the plan does not jump
+ * (the attribute is dropped once mounted).
  */
 const fold = ref<ToolbarFold>({ collapsed: false, held: false })
 const mounted = ref(false)
 if (props.inline && import.meta.client && !useNuxtApp().isHydrating) fold.value = { collapsed: readToolbarCollapsed(), held: false }
-if (props.inline) {
-  onPrehydrate(() => {
-    try {
-      if (localStorage.getItem('dienstplan.planToolbarCollapsed') === '1') document.documentElement.setAttribute('data-plan-toolbar-folded', '')
-    }
-    catch { /* storage blocked: expanded */ }
-  })
-}
+if (props.inline && import.meta.server) useHead({ script: [{ innerHTML: prefoldScript(), key: 'plan-toolbar-prefold' }] })
 /** Phones (below 768 px): a selection does not show the buttons over the plan (they would cover several rows). */
 const auto = ref(true)
 let wide: MediaQueryList | null = null
@@ -102,6 +96,16 @@ watch(() => [props.selection, props.selectedCount], () => {
   fold.value = foldAfterSelection(fold.value)
 })
 const view = computed(() => (props.inline ? foldView(fold.value, props.selectedCount, auto.value) : 'expanded'))
+/** The overlay takes clicks only OVERLAY_ARM_MS after it appears (a double click's second click goes to the cell). */
+const armed = ref(true)
+let armTimer: ReturnType<typeof setTimeout> | undefined
+watch(view, (next, previous) => {
+  if (next !== 'overlay' || previous === 'overlay') return
+  armed.value = false
+  clearTimeout(armTimer)
+  armTimer = setTimeout(() => { armed.value = true }, OVERLAY_ARM_MS)
+})
+onBeforeUnmount(() => clearTimeout(armTimer))
 function toggleToolbar() {
   fold.value = toggleFold(fold.value, props.selectedCount, auto.value)
   writeToolbarCollapsed(fold.value.collapsed)
@@ -112,12 +116,23 @@ const foldLabel = computed(() => (view.value !== 'collapsed' ? de.plan.toolbarCo
 <template>
   <!-- The plan's editing view: flows in the header row (see above). -->
   <div v-if="inline" class="contents print:hidden" role="group" :aria-label="de.plan.toolbarLabel">
-    <span v-if="selectedCount" class="mr-2 text-xs font-medium text-sky-800">{{ de.plan.selected(selectedCount) }}</span>
-    <!-- Only the icon, also on wide screens: the page is at most 1800 px wide, the text would cost the row. -->
-    <UIcon
-      v-else name="i-lucide-mouse-pointer-click" class="size-4 shrink-0 text-gray-400" role="img"
-      :aria-label="de.plan.selectHint" :title="de.plan.selectHint"
-    />
+    <!--
+      One slot of a fixed width for the hint icon or the number of selected cells (full text as tooltip and name): the
+      first click must not change the row's width, or the header could wrap and move the plan under a double click.
+    -->
+    <span class="inline-flex w-10 shrink-0 items-center" data-selection-slot aria-live="polite">
+      <template v-if="selectedCount">
+        <span
+          class="rounded-full bg-sky-100 px-1.5 text-xs font-medium tabular-nums text-sky-800" :title="de.plan.selected(selectedCount)"
+          aria-hidden="true"
+        >{{ selectionBadge(selectedCount) }}</span>
+        <span class="sr-only">{{ de.plan.selected(selectedCount) }}</span>
+      </template>
+      <UIcon
+        v-else name="i-lucide-mouse-pointer-click" class="size-4 text-gray-400" role="img"
+        :aria-label="de.plan.selectHint" :title="de.plan.selectHint"
+      />
+    </span>
     <!--
       Expanded: the buttons flow in the header row. Overlay (folded, cells selected): the same buttons float over the plan
       right below the header (PlanHeader is `relative`), so nothing moves under the pointer.
@@ -125,7 +140,7 @@ const foldLabel = computed(() => (view.value !== 'collapsed' ? de.plan.toolbarCo
     <div
       v-if="view !== 'collapsed'" data-toolbar-extra :data-ready="mounted || undefined"
       :class="view === 'overlay'
-        ? 'absolute inset-x-0 top-full z-40 mt-1 flex flex-wrap items-center gap-1 rounded-lg bg-white p-1.5 shadow-lg ring-1 ring-gray-200'
+        ? ['absolute inset-x-0 top-full z-40 mt-1 flex flex-nowrap overflow-x-auto items-center gap-1 rounded-lg bg-white p-1.5 shadow-lg ring-1 ring-gray-200 *:shrink-0', armed ? '' : 'pointer-events-none']
         : 'contents'"
     >
       <UButton

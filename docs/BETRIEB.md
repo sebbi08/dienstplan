@@ -4902,7 +4902,8 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
   Sie nimmt eine bis drei Zeilen ein, je nach Breite des Bildschirms (auf einem großen Bildschirm meist eine oder zwei,
   auf Tablet und kleinem Laptop mehr); kein Knopf fällt weg. Der
   Hinweis zum Auswählen („Zelle anklicken · Umschalt+Klick …“) steht als Symbol mit Tooltip da; sind Zellen
-  ausgewählt, steht dort „n Zellen ausgewählt“.
+  ausgewählt, steht an derselben Stelle die Zahl der ausgewählten Zellen (Tooltip „n Zellen ausgewählt“) – gleich breit
+  wie das Symbol, damit sich die Kopfzeile beim ersten Klick nicht verschiebt.
 - **Häufige Codes als Knopf, der Rest unter „Weitere ▾“**: Als Knopf stehen Urlaub, Krank, Kind krank, ÜF, Büro, VZ,
   Arzt und Fortbildung (in ihrer gewohnten Reihenfolge; maßgeblich ist der Code, nicht seine Bezeichnung – ein
   umbenannter Code bleibt, wo er hingehört). Alle anderen Codes (Sonderurlaub, Mutterschutz, Beschäftigungsverbot,
@@ -4915,7 +4916,9 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
   Stand, die Auswahl („n Zellen ausgewählt“ bzw. das Symbol), die Gruppe und „Aushilfe hinzufügen“ – der Plan bekommt
   mehr Platz. Derselbe Knopf („Leiste ausklappen“) holt alles zurück. Das Gerät merkt sich die Wahl (wie
   „Info-Spalten ausblenden“); am Anfang ist die Leiste ausgeklappt. **Wählt man bei eingeklappter Leiste eine Zelle
-  aus, erscheinen die Knöpfe als schwebende Leiste direkt unter der Kopfzeile über dem Plan**, solange Zellen
+  aus, erscheinen die Knöpfe als schwebende Leiste direkt unter der Kopfzeile über dem Plan** (eine Zeile, auf
+  schmaleren Bildschirmen seitlich verschiebbar; sie verdeckt nur die Kopfzeile des Plans, nie die erste Tageszeile, und
+  nimmt erst kurz nach dem Erscheinen Klicks an, damit ein Doppelklick die Zelle trifft), solange Zellen
   ausgewählt sind (ist die Auswahl weg, z. B. nach einem Monats- oder Gruppenwechsel, verschwindet sie wieder); der
   Plan selbst rutscht dabei nicht nach unten, ein Doppelklick trifft also die angeklickte Zelle. Die gemerkte Wahl
   bleibt „eingeklappt“. Mit dem Pfeil-Knopf lässt sich die schwebende Leiste während einer Auswahl wegklappen; die

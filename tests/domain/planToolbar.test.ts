@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  FREQUENT_CODE_KEYS, TOOLBAR_FOLDED_ATTRIBUTE, deleteActions, foldAfterSelection, foldView, readToolbarCollapsed,
+  FREQUENT_CODE_KEYS, OVERLAY_ARM_MS, TOOLBAR_COLLAPSED_KEY, TOOLBAR_FOLDED_ATTRIBUTE, deleteActions, prefoldScript, selectionBadge, foldAfterSelection, foldView, readToolbarCollapsed,
   splitToolbarCodes, toggleFold, writeToolbarCollapsed, type ToolbarFold,
 } from '../../app/utils/planToolbar'
 import type { CodeKey } from '../../shared/domain/types'
@@ -143,13 +143,56 @@ describe('the plan toolbar: „Leiste einklappen“', () => {
     expect(toolbar).toMatch(/watch\(\(\) => \[props\.selection, props\.selectedCount\]/)
     expect(toolbar).toMatch(/foldAfterSelection\(fold\.value\)/)
     // Read before the first render where that is safe (client navigation), after hydration otherwise; on a full page
-    // load the buttons are hidden before hydration for a folded choice (onPrehydrate), so the plan does not jump.
+    // load a script in the head marks a folded choice before the body paints (see the prefoldScript test), so the plan
+    // does not jump; the attribute is dropped once mounted.
     expect(toolbar).toMatch(/import\.meta\.client && !useNuxtApp\(\)\.isHydrating/)
-    expect(toolbar).toContain('onPrehydrate(')
-    expect(toolbar).toContain(TOOLBAR_FOLDED_ATTRIBUTE)
+    expect(toolbar).toContain('removeAttribute(TOOLBAR_FOLDED_ATTRIBUTE)')
     // The overlay is absolute (over the plan, below the header row): the plan never moves under the pointer.
-    expect(toolbar).toMatch(/view === 'overlay'\s*\?\s*'[^']*absolute[^']*top-full/)
+    expect(toolbar).toMatch(/view === 'overlay'\s*\?\s*\['[^']*absolute[^']*top-full/)
     expect(source('components/plan/PlanHeader.vue')).toMatch(/class="relative flex flex-wrap/)
+  })
+
+  it('the script before hydration reads the same key the toolbar writes and marks <html> for a folded choice', () => {
+    const store = stubStorage()
+    const attributes = new Map<string, string>()
+    vi.stubGlobal('document', { documentElement: { setAttribute: (name: string, value: string) => attributes.set(name, value) } })
+    const run = () => new Function(prefoldScript())()
+    run()
+    expect(attributes.size).toBe(0)
+    writeToolbarCollapsed(true)
+    expect([...store.keys()]).toEqual([TOOLBAR_COLLAPSED_KEY])
+    run()
+    expect([...attributes.keys()]).toEqual([TOOLBAR_FOLDED_ATTRIBUTE])
+    // Blocked storage: nothing marked, nothing thrown.
+    attributes.clear()
+    stubStorage(true)
+    expect(run).not.toThrow()
+    expect(attributes.size).toBe(0)
+    // The component puts exactly this script in the page head (server render only), built from the shared constants.
+    const toolbar = source('components/plan/PlanToolbar.vue')
+    expect(toolbar).toMatch(/import\.meta\.server[\s\S]*useHead\(\{ script: \[\{ innerHTML: prefoldScript\(\)/)
+    expect(toolbar).not.toContain('dienstplan.planToolbarCollapsed')
+  })
+
+  it('the overlay ignores the pointer right after it appears, so a double click\'s second click reaches the cell', () => {
+    expect(OVERLAY_ARM_MS).toBeGreaterThanOrEqual(500)
+    const toolbar = source('components/plan/PlanToolbar.vue')
+    expect(toolbar).toMatch(/setTimeout\([\s\S]{0,80}OVERLAY_ARM_MS\)/)
+    expect(toolbar).toMatch(/armed \? '' : 'pointer-events-none'/)
+    // One row that scrolls sideways (never wraps), so it ends above the first plan row whatever the width.
+    expect(toolbar).toMatch(/view === 'overlay'\s*\?\s*\['[^']*flex-nowrap[^']*overflow-x-auto/)
+    expect(toolbar).not.toMatch(/view === 'overlay'\s*\?\s*\['[^']*flex-wrap/)
+  })
+
+  it('shows the selection in a slot of a fixed width, so the first click never changes the header row', () => {
+    expect(selectionBadge(1)).toBe('1')
+    expect(selectionBadge(999)).toBe('999')
+    expect(selectionBadge(2000)).toBe('999+')
+    const toolbar = source('components/plan/PlanToolbar.vue')
+    expect(toolbar).toMatch(/class="inline-flex w-10 shrink-0[^"]*" data-selection-slot/)
+    // The full text stays the tooltip and what screen readers hear.
+    expect(toolbar).toMatch(/:title="de\.plan\.selected\(selectedCount\)"/)
+    expect(toolbar).toMatch(/class="sr-only">\{\{ de\.plan\.selected\(selectedCount\) \}\}/)
   })
 
   it('offers „Nur Dienste löschen“ only where it is handled (the plan opts in; the template editor does not)', () => {

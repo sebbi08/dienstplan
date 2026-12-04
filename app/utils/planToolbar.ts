@@ -17,7 +17,9 @@ export function splitToolbarCodes(codes: readonly CodeDto[]): { visible: CodeDto
   return { visible, more }
 }
 
-const COLLAPSED_KEY = 'dienstplan.planToolbarCollapsed'
+/** The one storage key: read and written here and by the head script before hydration (prefoldScript). */
+export const TOOLBAR_COLLAPSED_KEY = 'dienstplan.planToolbarCollapsed'
+const COLLAPSED_KEY = TOOLBAR_COLLAPSED_KEY
 
 /** „Leiste einklappen“, remembered per browser (storage may be unavailable or throw: then the toolbar is expanded). */
 export function readToolbarCollapsed(): boolean {
@@ -65,8 +67,29 @@ export function toggleFold(fold: ToolbarFold, selectedCount: number, auto: boole
     : { collapsed: false, held: false }
 }
 
-/** Set on <html> before hydration (onPrehydrate) for a folded choice: the buttons stay hidden until the toolbar mounts. */
+/** Set on <html> before the body paints for a folded choice: the buttons stay hidden until the toolbar mounts. */
 export const TOOLBAR_FOLDED_ATTRIBUTE = 'data-plan-toolbar-folded'
+
+/**
+ * The inline head script of a server-rendered plan page (a full page load): marks <html> with TOOLBAR_FOLDED_ATTRIBUTE
+ * when the stored choice is folded, before the body paints. Built from the shared constants; storage may throw.
+ */
+export function prefoldScript(): string {
+  return `try{if(localStorage.getItem(${JSON.stringify(TOOLBAR_COLLAPSED_KEY)})==='1')`
+    + `document.documentElement.setAttribute(${JSON.stringify(TOOLBAR_FOLDED_ATTRIBUTE)},'')}catch(e){}`
+}
+
+/** The number of selected cells in the toolbar's fixed slot (four characters at most, so the slot never grows). */
+export function selectionBadge(count: number): string {
+  return count > 999 ? '999+' : String(count)
+}
+
+/**
+ * The overlay ignores the pointer this long after it appears: the second click of a double click (that selected the cell
+ * and so brought the overlay) must reach the cell, never a toolbar button. A bit above Windows' default double-click
+ * time (500 ms).
+ */
+export const OVERLAY_ARM_MS = 600
 
 /** „Löschen ▾“: „Leeren“, plus „Nur Dienste löschen“ only where the parent handles it (the plan, not the template editor). */
 export function deleteActions(clearDuties: boolean): ('clear' | 'clearDuties')[] {
