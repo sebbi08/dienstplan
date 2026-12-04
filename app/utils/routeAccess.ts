@@ -122,8 +122,9 @@ const PAGE_PERMISSIONS: readonly [prefix: string, key: PermissionKey | readonly 
   // The facility's notes: the switch „Notizen: lesen“ (on for every role by default, since 2026-12-03; the tablet reads
   // them by tabletMayOpen).
   ['=/notes', 'notes.view'],
-  // „Kontakte“ and its printout: every account has the key (the page shows what the server gives: contacts.manage all,
-  // everyone else the contacts marked for the staff); the tablet opens the page by tabletMayOpen, not the printout.
+  // „Kontakte“ and its printout: the switch „Kontakte: ansehen“ (on for every role by default, since 2026-12-04; the page
+  // shows what the server gives: contacts.manage all, everyone else the contacts marked for the staff); the tablet opens
+  // the page by tabletMayOpen, not the printout.
   ['=/contacts', 'contacts.view'],
   ['/print/contacts', 'contacts.view'],
 ]

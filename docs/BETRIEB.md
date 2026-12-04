@@ -4306,7 +4306,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Tablet, nicht änderbar (nur zur Information). Er hat drei Teile: **„Ohne Aufschließen“** (Stempeln, Zu unterschreiben,
   Dienstplan ansehen und drucken ohne Stunden, Teamsitzungen, Notizen lesen, Dokumente, Kontakte fürs Team), **„Nach
   Aufschließen mit der eigenen PIN“** (dann gelten die Rechte der Person: Kinder, Kontakte, Vorlagen und Wissen der
-  eigenen Gruppe, Notfallkontakte, „Dienstplan bearbeiten“ höchstens 60 Minuten – dabei wie im Büro mit den Rechten des
+  eigenen Gruppe – die Kontakte der Stammgruppe zeigt das Tablet fest, auch ohne „Kontakte: ansehen“ –,
+  Notfallkontakte, „Dienstplan bearbeiten“ höchstens 60 Minuten – dabei wie im Büro mit den Rechten des
   eigenen Zugangs, also auch Stunden, Stundenkonten und erfasste Zeiten und mit dem Recht für Krankheitstage die Gründe;
   mit „Sperren“, nach der Sperrzeit ohne Nutzung, wenn eine andere Person aufschließt oder stempelt oder wenn die Person
   eine neue PIN bekommt, ist es wieder zu) und **„Nie am Tablet“** (ohne Aufschließen und beim Aufschließen für die

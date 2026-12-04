@@ -7,7 +7,7 @@ import { saveBundleOverride, saveRoleBundle } from '../../server/services/permis
 import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
 import type { ContactInput, ContactsDto, SessionUser } from '../../shared/types/api'
-import { addEmployee, addUser, createTestDb } from '../helpers/fixtures'
+import { addEmployee, addGroup, addUser, createTestDb } from '../helpers/fixtures'
 
 /**
  * The contacts routes called as Nitro would (the auto-imported helpers stubbed, the guards the real ones of
@@ -86,7 +86,8 @@ describe('the contacts routes with „Kontakte: ansehen“ as a switch', () => {
 
   beforeEach(() => {
     db = createTestDb()
-    anna = addEmployee(db, 'Anna')
+    const baeren = addGroup(db, 1, 'Bären')
+    anna = addEmployee(db, 'Anna', { groupId: baeren })
     annaUser = addUser(db, 'anna', 'observer', anna)
     lead = addUser(db, 'gl', 'group_lead', addEmployee(db, 'Gerda'))
     leitung = addUser(db, 'leitung', 'admin')
@@ -95,12 +96,15 @@ describe('the contacts routes with „Kontakte: ansehen“ as a switch', () => {
     const schools = listContacts(db, actor).categories.find(category => category.name === 'Schulen')!.id
     createContact(db, actor, contact({ categoryId: schools, organisation: 'Grundschule Süd' }), NOW)
     createContact(db, actor, contact({ categoryId: schools, organisation: 'Steuerbüro', visibility: 'managers' }), NOW)
+    createContact(db, actor, contact({ categoryId: schools, organisation: 'Kita Bären', groupTargets: [{ facilityId: 1, groupIds: [baeren] }] }), NOW)
   })
 
-  it('let every role read by default (the Leitung all of them, the others those for the staff)', async () => {
-    expect(await organisations(leitung)).toEqual(['Grundschule Süd', 'Steuerbüro'])
-    for (const user of [annaUser, lead, tablet]) expect(await organisations(user), user.username).toEqual(['Grundschule Süd'])
-    for (const user of [annaUser, lead]) expect(await call(staffCount, user), user.username).toEqual({ count: 1 })
+  it('let every role read by default (the Leitung all of them, the others those for the staff and their group)', async () => {
+    expect(await organisations(leitung)).toEqual(['Grundschule Süd', 'Kita Bären', 'Steuerbüro'])
+    expect(await organisations(annaUser)).toEqual(['Grundschule Süd', 'Kita Bären'])
+    for (const user of [lead, tablet]) expect(await organisations(user), user.username).toEqual(['Grundschule Süd'])
+    expect(await call(staffCount, annaUser)).toEqual({ count: 2 })
+    expect(await call(staffCount, lead)).toEqual({ count: 1 })
   })
 
   it('refuse the address book and the count (403) when the role has it switched off; the others and the tablet keep it', async () => {
@@ -113,17 +117,18 @@ describe('the contacts routes with „Kontakte: ansehen“ as a switch', () => {
     }
     expect(await organisations(lead)).toEqual(['Grundschule Süd'])
     expect(await organisations(tablet)).toEqual(['Grundschule Süd'])
-    // Unlocked by Anna (whose role cannot see the contacts), the tablet still shows them: it reads with its own access.
+    // Unlocked by Anna (whose role cannot see the contacts), the tablet still shows them: it reads with its own access,
+    // and adds those for Anna's home group as with every unlock (ruled 2026-12-04, BETRIEB §28, tabletAbilities homeGroup).
     setTimeTrackingFrom(db, 1, '2026-01-01')
     setPin(db, 1, anna, '111111')
     const token = unlockChildren(db, { id: tablet.id, facilityId: 1 }, anna, '111111').token
-    expect(await organisations(tablet, token)).toEqual(['Grundschule Süd'])
+    expect(await organisations(tablet, token)).toEqual(['Grundschule Süd', 'Kita Bären'])
   })
 
   it('refuse one person whose reading was taken away as an exception', async () => {
     saveBundleOverride(db, lead.id, 'contactsView', 'revoke')
     expect(await refusal(() => call(list, lead))).toEqual([403, 'forbidden'])
     expect(await refusal(() => call(staffCount, lead))).toEqual([403, 'forbidden'])
-    expect(await organisations(annaUser)).toEqual(['Grundschule Süd'])
+    expect(await organisations(annaUser)).toEqual(['Grundschule Süd', 'Kita Bären'])
   })
 })
