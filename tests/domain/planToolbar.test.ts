@@ -127,4 +127,15 @@ describe('the plan toolbar: „Leiste einklappen“', () => {
     expect(toolbar).toContain('de.plan.toolbarCollapse')
     expect(toolbar).toContain('de.plan.toolbarExpand')
   })
+
+  it('offers „Nur Dienste löschen“ only where it is handled: the plan, not the week and day template editor', () => {
+    const toolbar = source('components/plan/PlanToolbar.vue')
+    expect(toolbar).toMatch(/clearDuties\?: boolean/)
+    expect(toolbar).toMatch(/\.\.\.\(props\.clearDuties \?/)
+    expect(toolbar).toMatch(/v-if="clearDuties"[^>]*de\.plan\.clearDuties"/)
+    const page = source('pages/plan/[year]/[month].vue')
+    expect(page).toMatch(/<PlanToolbar[^>]*\bclear-duties\b[^>]*@clear-duties="onClearDuties"/)
+    const editor = source('components/week-templates/WeekTemplateEditor.vue')
+    expect(editor).toMatch(/<PlanToolbar(?![^>]*clear-duties)[^>]*>/)
+  })
 })

@@ -18,7 +18,7 @@ import {
  * Inline it is also shorter: the frequent codes as buttons, the others and „Sonderdienst…“ in „Weitere ▾“, „Leeren“ and
  * „Nur Dienste löschen“ in „Löschen ▾“, and a chevron „Leiste einklappen“ (remembered per device) that leaves only the
  * selection info and „Aushilfe hinzufügen“; selecting cells opens it again for that selection (planToolbar.ts). The week
- * template editor keeps the full two rows.
+ * template editor keeps the full two rows, without „Nur Dienste löschen“ (it only applies to a plan month).
  */
 const props = withDefaults(defineProps<{
   templates: TemplateDto[]
@@ -30,9 +30,11 @@ const props = withDefaults(defineProps<{
   /** „Krank melden“ for an editor without the sick days right (the private codes are not among `codes`). */
   reportSick?: boolean
   inline?: boolean
+  /** „Nur Dienste löschen“: only where the parent handles it (the plan; the week and day template editor does not). */
+  clearDuties?: boolean
   /** The selected cells (a new set on every change): another selection opens a hand-folded toolbar again. */
   selection?: ReadonlySet<string>
-}>(), { scope: 'normal', severalFacilities: false, reportSick: false, inline: false, selection: undefined })
+}>(), { scope: 'normal', severalFacilities: false, reportSick: false, inline: false, clearDuties: false, selection: undefined })
 const codeButtons = computed(() => buttonCodes(props.codes))
 const allowedCodes = computed(() => new Set(codesForScope(codeButtons.value, props.scope).map(code => code.id)))
 /** Tooltip of a shift button: its name plus the working time of its fixed times and whether its break meets the law. */
@@ -57,10 +59,10 @@ const extraItems = computed<DropdownMenuItem[][]>(() => [
 /** „Löschen ▾“: the same events (and so the same confirmations) as the two buttons before. */
 const deleteItems = computed<DropdownMenuItem[]>(() => [
   { label: de.plan.clear, description: de.plan.clearShort, icon: 'i-lucide-eraser', color: 'error', onSelect: () => emit('clear') },
-  {
-    label: de.plan.clearDuties, description: de.plan.clearDutiesShort, icon: 'i-lucide-calendar-x', color: 'error',
+  ...(props.clearDuties ? [{
+    label: de.plan.clearDuties, description: de.plan.clearDutiesShort, icon: 'i-lucide-calendar-x', color: 'error' as const,
     onSelect: () => emit('clearDuties'),
-  },
+  }] : []),
 ])
 
 /** „Leiste einklappen“ (inline only): read after mounting, like the page's other per-device choices. */
@@ -114,7 +116,8 @@ const foldLabel = computed(() => (expanded.value ? de.plan.toolbarCollapse : de.
       <UDropdownMenu :items="deleteItems" :disabled="!withShifts">
         <UButton
           size="xs" color="error" variant="ghost" icon="i-lucide-eraser" trailing-icon="i-lucide-chevron-down"
-          :disabled="!withShifts" :label="de.plan.toolbarDelete" :aria-label="de.plan.toolbarDeleteLabel" :title="de.plan.clearDutiesHint"
+          :disabled="!withShifts" :label="de.plan.toolbarDelete"
+          :aria-label="clearDuties ? de.plan.toolbarDeleteLabel : de.plan.toolbarDelete" :title="clearDuties ? de.plan.clearDutiesHint : undefined"
         />
       </UDropdownMenu>
     </template>
@@ -160,7 +163,7 @@ const foldLabel = computed(() => (expanded.value ? de.plan.toolbarCollapse : de.
       />
       <!-- Without a selection it offers the whole shown month (the page asks first, naming the range and the count). -->
       <UButton
-        size="xs" color="error" variant="ghost" icon="i-lucide-calendar-x" :disabled="!withShifts"
+        v-if="clearDuties" size="xs" color="error" variant="ghost" icon="i-lucide-calendar-x" :disabled="!withShifts"
         :label="de.plan.clearDuties" :title="de.plan.clearDutiesHint" @click="emit('clearDuties')"
       />
     </div>

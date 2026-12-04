@@ -519,7 +519,7 @@ function navigate(nextYear: number, nextMonth: number) {
         :compact="isAdmin" @navigate="navigate" @release="release" @discard="discardOpen = true"
       >
         <PlanToolbar
-          v-if="isAdmin" inline
+          v-if="isAdmin" inline clear-duties
           :templates="plan.templates" :codes="plan.codes"
           :selected-count="selection.cells.value.length" :selection="selection.selected.value" :scope="scope"
           :several-facilities="plan.facilityName !== null" :report-sick="plan.reportSickCodeId !== null"
