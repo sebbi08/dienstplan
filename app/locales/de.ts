@@ -3652,6 +3652,8 @@ export const de = {
       replyName: 'Name',
       yes: 'Ich nehme teil',
       no: 'Ich nehme nicht teil',
+    // A section folded up (e.g. the parts of Träger and Leitung in the Unfallanzeige for the person themself).
+    sectionShow: 'Anzeigen', sectionHide: 'Zuklappen',
       signature: 'Datum, Unterschrift',
       addressBlank: 'Anschrift',
       operator: (name: string) => `Träger: ${name}`,
@@ -3808,6 +3810,8 @@ export const de = {
     header: { name: 'Name', birthDate: 'Geburtsdatum', group: 'Gruppe', date: 'Datum', start: 'Uhrzeit', participants: 'Teilnehmer' },
     signatureStaff: 'Unterschrift Fachkraft / Datum',
     signatureGuardian: 'Unterschrift Erziehungsberechtigte / Datum',
+    // The Unfallanzeige for the person themself: the parts of Träger and Leitung folded up (answers kept).
+    managerPartsHint: 'Diesen Teil füllen Träger oder Leitung aus – du musst hier nichts eintragen.',
   },
   /** „Verlauf“, per-item change info and „Vergleichen“ of the child forms (Beobachtungs- und Entwicklungsbögen). */
   formHistory: {

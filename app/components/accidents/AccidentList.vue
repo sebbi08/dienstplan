@@ -114,7 +114,7 @@ const badge = 'rounded px-1.5 py-0.5 text-xs'
     <ul v-else class="space-y-2">
       <li
         v-for="report in reports" :id="`accident-${report.id}`" :key="report.id"
-        class="min-w-0 scroll-mt-20 space-y-2 rounded-md bg-gray-50 p-2 ring-1 ring-gray-200 sm:p-3"
+        class="min-w-0 scroll-mt-20 space-y-2 rounded-md bg-gray-50 p-2 ring-1 ring-gray-200 sm:p-3 max-md:rounded-none max-md:border-t max-md:border-gray-200 max-md:bg-transparent max-md:px-0 max-md:pt-3 max-md:pb-0 max-md:ring-0"
       >
         <div class="flex flex-wrap items-start gap-2">
           <div class="min-w-0 flex-1 basis-56 space-y-1">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { foldsManagerParts, managerSectionIds } from '#shared/domain/accidents'
 import { isValidIsoDate, todayIso } from '#shared/domain/dates'
 import { formatTime, parseTime } from '#shared/domain/time'
 import type { AccidentFormDto, AccidentSavedDto } from '#shared/types/api'
@@ -30,6 +31,11 @@ const { data: form, error, status, refresh } = useFetch<AccidentFormDto>(`${prop
   key: `accident-${props.formBase}-${props.formId}`,
 })
 const editable = computed(() => form.value?.right === 'edit')
+/**
+ * The Unfallanzeige for the person themself: the parts of Träger and Leitung (company, activity, questions) start folded
+ * up, so only what happened, when, where, the injury and the witnesses are open; the answers stay and are saved as they are.
+ */
+const foldedSections = computed(() => (form.value && foldsManagerParts(form.value) ? managerSectionIds(form.value.content) : []))
 const employee = computed(() => form.value?.subject === 'employee')
 
 const header = reactive({ date: '', start: '', doctor: false, unfit: false, reportedOn: '' })
@@ -102,7 +108,7 @@ const headerLine = computed(() => {
       </p>
       <FormsFormPanel
         :key="form.id" :form="form" :save="save" :editable="editable" :refresh="refreshBoth" :extra-dirty="headerDirty"
-        :check="check" @reset="resetHeader" @dirty="emit('dirty', $event)"
+        :check="check" :folded-sections="foldedSections" :folded-hint="a.managerPartsHint" @reset="resetHeader" @dirty="emit('dirty', $event)"
       >
         <template #before>
           <div v-if="editable" class="grid gap-3 rounded-md bg-white p-3 ring-1 ring-gray-200 sm:grid-cols-2 lg:grid-cols-3">

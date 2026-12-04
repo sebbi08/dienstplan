@@ -67,6 +67,33 @@ export function fieldNumber(item: FormItem): number | null {
 }
 
 /**
+ * The official fields of the U 1000 that Träger and Leitung fill in, not the injured person: the company (1 name and
+ * address, 2 membership number, 3 recipient), the activity from the contract (23–26) and the contact for questions (29).
+ */
+export const U1000_MANAGER_FIELDS: readonly number[] = [1, 2, 3, 23, 24, 25, 26, 29]
+
+/**
+ * The sections of a U 1000 form that are the part of Träger and Leitung: every numbered item in them is one of
+ * U1000_MANAGER_FIELDS (by the number its label starts with, so a renamed copy keeps them); a section with a field of
+ * the person or without numbered items stays the person's. The ids in the form's order.
+ */
+export function managerSectionIds(content: FormContent): string[] {
+  return content.sections.filter((section) => {
+    const numbers = section.items.map(fieldNumber).filter((number): number is number => number !== null)
+    return numbers.length > 0 && numbers.every(number => U1000_MANAGER_FIELDS.includes(number))
+  }).map(section => section.id)
+}
+
+/**
+ * Whether the parts of Träger and Leitung are folded up: in the U 1000 about an employee, for whoever cannot report it
+ * (the person themself on „Meine Unfälle“) – they fill in what happened, when, where, the injury and the witnesses. The
+ * folded answers stay in the form (only not shown) and are saved unchanged.
+ */
+export function foldsManagerParts(form: { subject: 'child' | 'employee'; printLayout: 'u1000' | null; canReport: boolean }): boolean {
+  return form.subject === 'employee' && form.printLayout === 'u1000' && !form.canReport
+}
+
+/**
  * The items of a U 1000 form by official field (1–29): an item whose label starts with the field's number opens it, the
  * items after it without a number of their own belong to it (e.g. „Die Angaben beruhen auf der Schilderung“ to 18).
  * Items before the first numbered one, or after a number that came already, land in `other`, so a changed copy still

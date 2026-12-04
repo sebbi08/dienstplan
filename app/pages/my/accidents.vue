@@ -17,7 +17,8 @@ useUnsavedGuard()
     <h1 class="text-2xl font-semibold">{{ de.accidents.my.title }}</h1>
     <MoreHint class="text-sm text-gray-500" :text="de.accidents.my.intro" :more="de.accidents.my.introMore" />
     <p v-if="user?.employeeId === null" class="text-sm text-gray-500">{{ de.accidents.my.noEmployee }}</p>
-    <section v-else class="rounded-lg bg-white p-4 ring-1 ring-gray-200">
+    <!-- On a phone without its frame: the open report and its parts are the only boxes (no box in a box). -->
+    <section v-else class="rounded-lg bg-white p-4 ring-1 ring-gray-200 max-md:bg-transparent max-md:p-0 max-md:ring-0">
       <AccidentsAccidentList
         subject="employee" list-url="/api/my/accidents" form-base="/api/employee-accidents"
         attachment-base="/api/employee-accident-attachments" print-base="/print/accidents"

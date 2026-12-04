@@ -13,6 +13,8 @@ import { isBlank, radioMove, radioTabStop, sectionBlocks, sectionHasRating, togg
  * Child forms also show per item its last change (`changes`), mark the items changed since the viewer last opened the
  * form (`marked`), and in a stored state how each item differs from today (`diff`), see FormsItemHistory. A copied staff
  * talk form names the answers still as copied (`carriedOver`) with `originLabel` („übernommen aus dem Gespräch vom …“).
+ * `foldedSections` start folded up with `foldedHint` under their title and „Anzeigen“ (the Unfallanzeige for the person
+ * themself: the parts of Träger and Leitung); their answers stay in `answers` and are saved unchanged.
  */
 const props = defineProps<{
   content: FormContent
@@ -24,6 +26,9 @@ const props = defineProps<{
   originLabel?: string
   /** Free texts get the „Abhakliste“ (task list; team meetings only). */
   taskList?: boolean
+  /** Sections folded up at first (ids), with the line shown instead of their items. */
+  foldedSections?: readonly string[]
+  foldedHint?: string
 }>()
 const answers = defineModel<Record<string, FormAnswer>>('answers', { required: true })
 const uid = useId()
@@ -47,6 +52,16 @@ function toggleChoice(id: string, optionId: string, single: boolean) {
   setAnswer(id, toggledChoice(choicesOf(id), optionId, single))
 }
 const sectionTitleId = (sectionId: string) => `${uid}-section-${sectionId}`
+/** The folded sections opened with „Anzeigen“. */
+const unfolded = ref(new Set<string>())
+const foldable = (sectionId: string) => props.foldedSections?.includes(sectionId) ?? false
+const isFolded = (sectionId: string) => foldable(sectionId) && !unfolded.value.has(sectionId)
+function toggleFolded(sectionId: string) {
+  const next = new Set(unfolded.value)
+  if (next.has(sectionId)) next.delete(sectionId)
+  else next.add(sectionId)
+  unfolded.value = next
+}
 /** A single-choice list is one tab stop: the ticked option, else the first. */
 const radioTabIndex = (id: string, optionIds: string[], optionId: string) => (radioTabStop(optionIds, choicesOf(id)) === optionId ? 0 : -1)
 /** Arrow keys move to the next / previous option (wrapping) and choose it, like radio buttons. */
@@ -86,7 +101,17 @@ const chip = (selected: boolean) => selected
       v-for="section in props.content.sections" :key="section.id"
       class="min-w-0 space-y-3 rounded-lg bg-white p-3 ring-1 ring-gray-200 sm:p-4"
     >
-      <h3 :id="sectionTitleId(section.id)" class="font-semibold break-words">{{ section.title }}</h3>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 :id="sectionTitleId(section.id)" class="min-w-0 flex-1 font-semibold break-words">{{ section.title }}</h3>
+        <UButton
+          v-if="foldable(section.id)" size="sm" color="neutral" variant="outline" class="min-h-10"
+          :icon="isFolded(section.id) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
+          :label="isFolded(section.id) ? de.forms.sectionShow : de.forms.sectionHide" :aria-expanded="!isFolded(section.id)"
+          :aria-controls="`${sectionTitleId(section.id)}-body`" @click="toggleFolded(section.id)"
+        />
+      </div>
+      <p v-if="isFolded(section.id)" class="text-sm text-gray-600">{{ props.foldedHint }}</p>
+      <div v-else :id="`${sectionTitleId(section.id)}-body`" class="space-y-3">
       <p v-if="section.hint" class="text-sm whitespace-pre-line text-gray-600">{{ section.hint }}</p>
       <div v-if="sectionHasRating(section)" class="rounded-md bg-gray-50 p-2 text-xs text-gray-700">
         <p>{{ RATING_LEGEND.intro }}</p>
@@ -254,6 +279,7 @@ const chip = (selected: boolean) => selected
           </div>
         </div>
       </template>
+      </div>
     </section>
   </div>
 </template>

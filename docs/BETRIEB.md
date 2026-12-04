@@ -1204,6 +1204,14 @@ Hand durch den **Träger** auf der Seite **Mehr → Datenschutz & Löschen** (si
 je nach Art ein anderer Tag. Jede Frist beginnt am **Ende des Jahres**, in dem die Person ausgeschieden ist; löschbar
 ist ab dem 1. Januar danach. Beispiel: ausgeschieden am 15.03.2026, Frist 2 Jahre → löschbar ab 01.01.2029.
 
+- **Meine Unfälle (Mitarbeitende):** In ihrer eigenen **Unfallanzeige (U 1000)** sehen Mitarbeitende nur ihre Teile
+  offen – was passiert ist, wann, wo, die Verletzung und Zeugen (dazu ihre Angaben zur Person und zur Arbeit danach).
+  Die Teile, die Träger oder Leitung ausfüllen – **Unternehmen** (Felder 1–3: Anschrift, Mitgliedsnummer, Empfänger),
+  **Tätigkeit** (23–26) und **Rückfragen** (29) –, sind zugeklappt mit „Diesen Teil füllen Träger oder Leitung aus“
+  und lassen sich mit **Anzeigen** öffnen. Was dort steht, bleibt beim Speichern unverändert erhalten. Erkannt werden
+  diese Teile an den amtlichen Feldnummern am Anfang der Fragen (so auch in geänderten Kopien der Vorlage); ein
+  Abschnitt mit einem Feld der Person bleibt offen. Leitung und Träger sehen alles offen. Auf dem Handy (unter 768
+  Punkten) stehen die Unfälle ohne Rahmen um Rahmen, nur die Teile des Bogens haben einen Kasten.
 | Löschbar ab | Was |
 |---|---|
 | am Tag nach „ausgeschieden am“ („Persönliche Daten“) | Geburtstag, PIN, Benutzerkonto (Leitung/Mitarbeiter gelöscht, ein Träger-Konto nur gelöst; gesperrt ist das Konto einer Leitung oder eines Mitarbeiters schon ab diesem Tag, siehe unten), Qualifikation, Vertragsdaten (mit „befristet bis“ und „Probezeit bis“), Notfallkontakte (mit ihren „Änderungen“), Urlaubsanträge, Benachrichtigungen, Freischaltungen für Bögen; aus der Personalakte Geburtsjahr, Anschrift, Telefon, E-Mail, Staatsangehörigkeit, Schwerbehinderung und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt (voreingestellt) – alles aus „Lohn und Steuer“; die Kinder der Person mit „alleinerziehend“; die Begründungen für Sonderurlaub (die Sonderurlaubstage selbst bleiben bei den Zeitdaten); als Bezugserzieher wird die Person bei Kindern entfernt |
