@@ -365,7 +365,7 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
   const actors = ACTORS as string[]
 
   it('covers every file under server/api, and nothing else', () => {
-    expect(routes).toHaveLength(588)
+    expect(routes).toHaveLength(591)
     expect(Object.keys(fixture).sort()).toEqual(routes)
   })
 
@@ -382,6 +382,10 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
     // At the tablet only while a person with an own account and plan.edit edits the plan there („Dienstplan bearbeiten“).
     expect(fixture['entries/index.post.ts']).toEqual(['provider', 'admin', 'tablet:provider', 'tablet:admin'])
     expect(fixture['my/time.get.ts']).toEqual(['provider', 'admin', 'group_lead', 'observer'])
+    // „Meine Tablet-PIN“ (status, „PIN speichern“, „PIN zurücksetzen“): the own account only, never the tablet.
+    for (const route of ['my/pin.get.ts', 'my/pin.put.ts', 'my/pin.delete.ts']) {
+      expect(fixture[route], route).toEqual(['provider', 'admin', 'group_lead', 'observer'])
+    }
     expect(fixture['plan/[year]/[month].get.ts']).toEqual(['provider', 'admin', 'group_lead', 'observer', 'terminal'])
     expect(fixture['terminal/stamp.post.ts']).toEqual(['terminal'])
     expect(fixture['print-templates/index.get.ts']).toEqual(['provider', 'admin', 'group_lead', 'observer', 'terminal'])

@@ -2371,6 +2371,9 @@ export interface AppSettingsDto {
 
 export interface TerminalPersonDto { employeeId: number; name: string; clockedIn: boolean }
 
+/** „Meine Tablet-PIN“ (GET /api/my/pin): only whether the own employee record has a PIN, nothing else about it. */
+export interface OwnPinStatusDto { hasPin: boolean }
+
 /** Which children beyond the current ones a viewer without manager rights sees (the facility's tablet switches). */
 export interface ChildVisibility { waitlist: boolean; futureContracts: boolean }
 

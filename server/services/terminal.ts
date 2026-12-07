@@ -46,6 +46,19 @@ export function clearPin(db: Db, facilityId: number, employeeId: number): void {
   db.update(employees).set({ pinHash: null, ...PIN_RESET }).where(eq(employees.id, employeeId)).run()
 }
 
+/**
+ * „PIN zurücksetzen“ of the own account (server/services/ownPin.ts): clears the PIN like clearPin and, like a new PIN,
+ * ends the person's running unlocks at every tablet – nothing opened with the deleted PIN stays open.
+ */
+export function clearPinEndingUnlocks(db: Db, facilityId: number, employeeId: number): void {
+  findEmployee(db, facilityId, employeeId)
+  db.transaction((tx) => {
+    tx.update(employees).set({ pinHash: null, ...PIN_RESET }).where(eq(employees.id, employeeId)).run()
+    tx.delete(terminalUnlocks).where(eq(terminalUnlocks.employeeId, employeeId)).run()
+    tx.delete(signUnlocks).where(eq(signUnlocks.employeeId, employeeId)).run()
+  })
+}
+
 /** The managers' „PIN freischalten“: ends a lock (also the lasting one) and starts the escalation again at 15 minutes. */
 export function unlockPin(db: Db, facilityId: number, employeeId: number): void {
   findEmployee(db, facilityId, employeeId)
