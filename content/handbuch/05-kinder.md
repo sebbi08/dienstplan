@@ -1,0 +1,107 @@
+# Kinder
+
+Unter **Kinder** im Menü findest du die Kinderakten, die Anwesenheit und die Platzplanung. Oben stehen drei große
+Knöpfe, die **Bereiche**, darunter die Reiter des gewählten Bereichs:
+
+- **Heute**: Anwesenheit und Wochenübersicht, dazu oben der Kasten „Erinnerungen“.
+- **Kinder**: Liste, Übersicht, Bezugserzieher, Geburtstage, Kinderakte-Dokumente, Offen und Unfälle.
+- **Planung** (nur Leitung und Träger): Vormerkungen & Verträge, Infogespräche, Belegung, Personalschlüssel, § 34 IfSG
+  und Archiv.
+
+Ein neues Kind legst du mit **„Kind anlegen“** oben rechts neben der Überschrift an.
+
+## Die Kinderakte
+
+Ein Klick auf ein Kind öffnet seine Akte. Unter dem Namen steht der Kasten **„Wichtig“** (Allergien, Medikamente,
+Anruf-Reihenfolge, Kinderarzt) und darunter eine Leiste mit den Abschnitten der Akte: Stammdaten, Bezugspersonen,
+Gesundheit, Notizen, Einwilligungen, Dokumente, Entwicklung, Elterngespräche, Beobachtungen, Unfälle und Abmeldung. Ein
+Tipp springt zum Abschnitt.
+
+- **Bezugspersonen:** Mit **„Anrufen als Nr.“** legst du fest, wen ihr im Notfall zuerst anruft. Mit **„Reihenfolge
+  ändern“** sortierst du die Bezugspersonen. Wer ein Kontaktverbot hat, steht rot und nie in der Anruf-Reihenfolge.
+- **Gesundheit:** Hier stehen Allergien, **„Kinderarzt / Praxis“**, **„Telefon Kinderarzt“** und **„Medikamente“**
+  (nur mit schriftlicher Erlaubnis der Eltern). Eingetragene Medikamente erscheinen auch im Kasten „Wichtig“ und in der
+  Anwesenheit.
+- **Bezugserzieher** wählst du in den Stammdaten. Die Übersicht, wer welche Kinder betreut, steht unter **Kinder →
+  Kinder → Bezugserzieher** – mit „Kommen dazu“ für künftige Kinder und Hinweisen auf Kinder ohne Bezugserzieher.
+
+Daten tippst du als TT.MM.JJJJ – die Punkte kommen von selbst.
+
+## Kinderakte drucken
+
+1. Klicke oben in der Akte rechts neben dem Namen auf **„Drucken“**.
+2. Wähle mit den Häkchen die Abschnitte: Stammdaten, Bezugspersonen und Abholberechtigte, Gesundheit, Einwilligungen,
+   Wichtige Hinweise und Schule.
+3. Klicke auf **„Druckansicht öffnen“** und dann auf **„Jetzt drucken“** oder **„PDF herunterladen“**.
+
+Ein Kontaktverbot steht immer ganz oben in Rot. Unten auf jeder Seite steht „Vertraulich – nicht aushängen“. Dokumente,
+Notizen, Elterngespräche und Beobachtungen werden einzeln gedruckt. Am Kita-Tablet gibt es diesen Knopf nicht.
+
+## Anwesenheit
+
+Die Anwesenheit führt ihr am Kita-Tablet: Unter **Kinder** tippt die Person ihren Namen an und gibt ihre PIN ein. Danach
+ist das Tablet für sie **aufgeschlossen**; oben steht „Aufgeschlossen: ‹Name›“ mit dem Knopf **„Sperren“**. Leitung und
+Träger können die Anwesenheit auf jedem Gerät führen.
+
+1. Öffne **Kinder → Heute → Anwesenheit**.
+2. Kommt ein Kind, tippe auf **„Kommt“** und gib die geplante Abholzeit an.
+3. Geht ein Kind, tippe auf **„Geht“** und wähle, wer abholt. Holt jemand ab, der nicht in der Akte steht, wähle
+   **„Andere Person“**. Holt heute jemand anderes ab (zum Beispiel die Oma), trag sie vorher mit **„Abholer
+   ankündigen“** ein.
+
+Ist ein Kind 15 Minuten nach seiner geplanten Abholzeit noch da, wird seine Zeile rot. Mit **„Monat“** oben wechselst du
+zur Monatsübersicht.
+
+## Gruppenwechsel planen
+
+1. Öffne die Akte und klicke in den Stammdaten auf **„Gruppenwechsel planen“**.
+2. Wähle die **neue Gruppe** und den **Wechseltag**.
+3. Wähle unter **„Was wird übernommen?“** die Bereiche. Die Dokumente stehen nach Dokumentart (zum Beispiel
+   „Betreuungsvertrag (2)“): Das Kästchen einer Dokumentart hakt alle ihre Dokumente an oder ab, mit dem Pfeil wählst du
+   einzelne.
+
+Am Wechseltag stellt die App das Kind von selbst in die neue Gruppe. Jedes **nicht angehakte** Dokument ist danach
+**„neu einzureichen“**: Die Akte nennt es bei „Dokumente“, und das Kind steht im Reiter **Kinder → Kinder → Offen**.
+Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – oder mit **„Angaben bestätigen“**.
+
+## Kind in andere Einrichtung verschieben
+
+> **Nur Träger:** Verschieben darf nur der Träger, und nur im Büro.
+
+1. Öffne die Akte und klicke unten unter „Abmeldung“ auf **„In andere Einrichtung verschieben“**.
+2. Wähle die Einrichtung. Das Fenster zeigt, was mitgehen kann – anfangs ist alles angehakt.
+3. Wähle **pro Kategorie**, was mitgeht: die Dokumente nach Dokumentart, die Bögen nach Kategorie und die
+   Elterngespräche. Der Pfeil klappt eine Kategorie auf, dort wählst du einzeln. Dazu kommen Einwilligungen, Notizen,
+   Unfallberichte, Gesundheit und Bezugspersonen als Block.
+4. Klicke auf **„Verschieben“**.
+
+Die neue Einrichtung bekommt eine **neue Akte** mit den Stammdaten und Kopien des Angehakten. Stammdaten, Kontaktverbote
+und offene Meldungen nach § 34 IfSG gehen immer mit. Gruppe, Betreuungsform und Bezugserzieher sind in der neuen Akte
+leer. Die alte Akte bleibt vollständig in der alten Einrichtung und gilt als abgemeldet.
+
+Beide Akten zeigen oben das **Verschiebe-Protokoll**: was übernommen wurde, was nicht, was geleert wurde und was noch
+zu tun ist (zum Beispiel „Gruppe wählen“). Es lässt sich drucken.
+
+## Meldepflichtige Krankheit (§ 34 IfSG)
+
+Hat ein Kind eine Krankheit, bei der es nach dem Infektionsschutzgesetz die Kita nicht besuchen darf:
+
+1. Öffne **Kinder → Heute → Anwesenheit** und tippe beim Kind auf **„Meldepflichtige Krankheit (§ 34 IfSG)“** (auch
+   aus dem Fenster einer Abwesenheit wegen Krankheit erreichbar).
+2. Wähle die Krankheit und die Art und trag den Beginn ein.
+
+Die App zeigt nach den Empfehlungen des RKI, ab wann das Kind frühestens wiederkommen darf und welcher Nachweis nötig
+ist. Bis zur Wiederzulassung ist „Kommt“ gesperrt, und alle sehen den roten Hinweis „Betretungsverbot“. Alle offenen
+Meldungen siehst du unter **Kinder → Planung → § 34 IfSG**.
+
+## Unfälle
+
+- **Unfallbericht ausfüllen:** in der Akte im Abschnitt „Unfälle“. Das geht auch am Tablet.
+- **Übersicht:** **Kinder → Kinder → Unfälle** zeigt alle Unfallberichte eines Jahres; **„Liste drucken“** druckt sie.
+- Unfallanzeigen bleiben 5 Jahre ab dem Unfall erhalten, auch wenn die Akte sonst schon gelöscht werden dürfte.
+
+## Abmelden und Archiv
+
+Wird ein Kind abgemeldet (Abschnitt **Abmeldung** in der Akte), kommt die Akte ins **Archiv** (**Kinder → Planung →
+Archiv**). Dort steht, ab wann sie gelöscht werden darf. Gelöscht wird nur von Hand durch den Träger (siehe Kapitel
+[Datensicherung, Datenschutz und Löschfristen](#datenschutz)).

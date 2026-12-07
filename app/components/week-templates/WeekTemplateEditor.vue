@@ -271,9 +271,12 @@ async function save() {
 
 <template>
   <div class="space-y-4">
-    <h2 class="text-xl font-semibold">
-      {{ template ? (isDay ? d.editTitle : e.editTitle)(template.name) : isDay ? d.newTitle : e.newTitle }}
-    </h2>
+    <div class="flex items-center gap-2">
+      <h2 class="text-xl font-semibold">
+        {{ template ? (isDay ? d.editTitle : e.editTitle)(template.name) : isDay ? d.newTitle : e.newTitle }}
+      </h2>
+      <HelpLink topic="templates" />
+    </div>
     <form class="space-y-4" @submit.prevent="save">
       <div class="flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
         <UFormField :label="t.name" required class="w-full sm:w-72">

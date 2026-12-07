@@ -136,7 +136,10 @@ const cellClass = (role: RightsRole) => (role === phoneRole.value ? 'table-cell'
 <template>
   <div class="max-w-5xl space-y-4">
     <AreaTabs :tabs="userTabs(can)" />
-    <h1 class="text-2xl font-semibold">{{ t.title }}</h1>
+    <div class="flex items-center gap-2">
+      <h1 class="text-2xl font-semibold">{{ t.title }}</h1>
+      <HelpLink topic="rights" />
+    </div>
     <!-- The roles' rights are the same in every facility. -->
     <SettingsGlobalBadge />
     <p class="text-sm text-gray-600">{{ t.intro }}</p>

@@ -1,0 +1,104 @@
+# Urlaub und Abwesenheiten
+
+Hier geht es um Urlaubsanträge, Schließzeiten, Elternzeit, längere Abwesenheiten, Krankheit und den Urlaubsanspruch
+der Mitarbeitenden.
+
+## Urlaubsanträge einschalten
+
+> **Nur Träger:** Ob es Urlaubsanträge gibt, stellt der Träger unter **Einstellungen → Mitarbeitende →
+> Urlaubsanträge** ein (gilt für alle Einrichtungen).
+
+Ist das eingeschaltet, beantragen Mitarbeitende ihren Urlaub selbst unter **„Mein Urlaub“** – als **Urlaub** oder als
+**Überstundenfrei**. Beantragt werden immer ganze Tage. Wer die Anträge entscheidet, legt der Träger auf der Seite
+**Rechte und Rollen** mit dem Schalter „Urlaub: planen und genehmigen“ fest.
+
+## Urlaubsanträge entscheiden
+
+Offene Anträge siehst du oben im Menü an der Zahl bei **Urlaubsplanung**, zum Beispiel „Urlaubsplanung (2)“.
+
+1. Öffne **Urlaubsplanung**.
+2. Unter **„Offene Anträge“** steht jeder Antrag mit Zeitraum und Tagen. Liegen an diesen Tagen schon zu viele im
+   Urlaub, steht dort „Über der Höchstzahl am: …“.
+3. Klicke auf **„Genehmigen“** – der Urlaub (bzw. „ÜF“) wird gleich in den Dienstplan eingetragen. Oder klicke auf
+   **„Ablehnen“** und gib freiwillig einen Grund an.
+
+Die Person sieht die Antwort unter „Mein Urlaub“ und in „Offen für dich“. Den eigenen Antrag entscheidet immer jemand
+anderes. Im Reiter **„Alle Anträge und Urlaube“** findest du alle Anträge und Urlaubstage eines Jahres mit Filtern und
+einer Druckansicht.
+
+Bei **„Höchstzahl gleichzeitig im Urlaub“** legst du fest, wie viele höchstens gleichzeitig Urlaub haben sollen. Leer
+heißt: keine Grenze. Im Jahreskalender (**Kalender**) siehst du offene Anträge schraffiert.
+
+## Schließzeiten
+
+Schließzeiten (Sommerferien, Brückentage, Konzeptionstage …) trägst du einmal ein, und die App trägt sie bei allen
+Mitarbeitenden in den Dienstplan ein.
+
+1. Öffne **Kalender** und wähle den Reiter **„Schließzeiten“**.
+2. Gib im Kasten **„Schließzeit anlegen“** **Von**, **Bis** und eine **Bezeichnung** ein. Für einen einzelnen Tag gibst
+   du bei „Von“ und „Bis“ dasselbe Datum an.
+3. Wähle bei **„Eintragen als“** entweder **„Urlaub“** (die Tage kosten Urlaub) oder **„Schließtag“** (die Tage werden
+   gutgeschrieben, ohne Urlaub zu verbrauchen).
+4. Klicke auf **„Hinzufügen“**.
+
+**Schließtag mit Pflichttermin:** Ist ein Schließtag zugleich ein Pflichttermin (zum Beispiel ein Erste-Hilfe-Kurs am
+Teamtag), hake bei „Schließtag“ **„Ist ein Pflichttermin“** an und wähle den Pflichttermin. Die App legt dazu einen
+Termin an, und du kannst danach wie bei jedem Pflichttermin die Teilnahme bestätigen (siehe Kapitel
+[Termine und Pflichttermine](#pflichttermine)).
+
+## Urlaub nur an Schließtagen
+
+Manche Mitarbeitende haben nur an den Schließtagen frei. Dafür gibt es bei der Person im Reiter **„Zeiten & Urlaub“**
+unter **Urlaubsanspruch** die Einstellung **„Urlaub nur an Schließtagen“** (auch schon beim Anlegen).
+
+- Frei hat die Person dann nur an den Schließzeiten mit „Urlaub“.
+- An allen anderen Tagen arbeitet sie – auch an Schließzeiten mit „Schließtag“. Diese Tage sind für sie ganz normale
+  Arbeitstage.
+- Die Einstellung gilt **ab einem Jahr**: Unter „Ab Jahr“ wählst du, ab wann sie gilt, und kannst sie später für ein
+  neues Jahr wieder ausschalten (zum Beispiel bei einem neuen Vertrag).
+
+## Urlaubsanspruch und Zusatztage
+
+Den Urlaubsanspruch siehst und änderst du bei der Person im Reiter **„Zeiten & Urlaub“** im Abschnitt
+**Urlaubsanspruch**. Dort steht auch das Urlaubskonto eines Jahres: Anspruch, Übertrag, genommen, verplant und frei
+verfügbar.
+
+- **„Zusatztag nur für dieses Jahr“**: zum Beispiel ein Tag als Dank für das Sommerfest. Gib Jahr, Tage und eine
+  Begründung an. Die Begründung sieht auch die Person selbst – schreib darum nichts Persönliches hinein.
+- Die App zeigt einen Hinweis, wenn ein Anspruch unter dem gesetzlichen Mindesturlaub liegt.
+- **Hinweis auf Resturlaub:** Ab dem 1. Oktober sehen Mitarbeitende einen Hinweis auf ihren Resturlaub und wann er
+  verfällt. Text und Verfallsdatum stellst du unter **Einstellungen → Mitarbeitende → Hinweis auf Resturlaub** ein. Wer
+  den Hinweis gelesen hat, steht auf der Seite **Urlaubsplanung**; wer kein Konto hat, muss auf Papier hingewiesen
+  werden.
+
+## Krankheit
+
+- **Krank eintragen:** Im Dienstplan die Tage auswählen und **„Krank“** klicken. Wer die Krankheitstage nicht sehen
+  darf, hat stattdessen den Knopf **„Krank melden“**; danach steht dort für alle anderen nur „abwesend“.
+- **Übersicht:** **Mitarbeitende**, Reiter **„Krankheitstage“**, zeigt die Krankheitstage aller.
+- Bei der Person stehen im Reiter **„Gesundheit“** die Krankheitstage eines Jahres.
+
+Krankheitstage sehen nur Leitung und Träger (oder wem das Recht dafür gegeben wurde). Mitarbeitende sehen bei Kollegen
+nur „abwesend“.
+
+## Längere Abwesenheit
+
+Fehlt jemand Wochen oder Monate (Langzeitkrank, Kur/Reha, Sabbatical), musst du nicht jeden Tag einzeln eintragen.
+
+1. Öffne **Mitarbeitende**, tippe auf den Namen und wähle den Reiter **„Gesundheit“**.
+2. Klicke im Abschnitt **„Längere Abwesenheit“** auf **„Längere Abwesenheit eintragen“**.
+3. Wähle den Grund und gib **Von** und **Bis** an. Ist das Ende noch nicht bekannt, lass **Bis** leer.
+
+Wer im ganzen Monat abwesend ist, hat dann keine Spalte mehr im Dienstplan. Unter dem Plan steht „Längere Abwesenheit:
+N Personen“; ein Klick zeigt Namen und Zeitraum. Ab dem Tag nach „Bis“ steht die Person von selbst wieder im Plan.
+
+## Elternzeit
+
+> **Nur Träger:** Die Elternzeit trägt in der Grundeinstellung der Träger ein (wer die Vertragsangaben bearbeiten darf).
+
+1. Öffne die Person und wähle den Reiter **„Vertrag & Lohn“**.
+2. Klicke im Abschnitt **„Elternzeit“** auf **„Elternzeit eintragen“**.
+3. Wähle das Kind, den Beginn und die Dauer in Monaten oder das Enddatum.
+
+Die App prüft die Angaben und zeigt Hinweise, zum Beispiel wenn mehr als drei Abschnitte für ein Kind eingetragen sind.
+Eine volle Elternzeit gilt im Dienstplan wie eine längere Abwesenheit.

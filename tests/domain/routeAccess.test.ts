@@ -33,6 +33,9 @@ const OPEN = [
   '/my/talks',
   '/my/talks/1', '/plan/2026/10', '/print/2026/10', '/print/accidents/1', '/print/my-forms/1', '/print/team-meetings/1', '/team-meetings',
   '/team-meetings/1',
+  // The handbook (the menu shows it to Träger and Leitung), the staff guide and their printout: texts of the app, no data
+  // of the facility; never at the tablet (tabletMayOpen).
+  '/handbook', '/my/guide', '/print/handbook/1',
 ]
 /** The child pages and their printouts: Leitung and Träger with their own account, a Mitarbeiter only at the tablet. */
 const CHILDREN = [

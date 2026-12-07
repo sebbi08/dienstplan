@@ -3,6 +3,7 @@ import { parseIsoDate, todayIso } from '#shared/domain/dates'
 import type { LeaveSettingsDto, MySignRequestCountDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
+import { HANDBOOK_PATH, helpMenu, STAFF_GUIDE_PATH } from '~/utils/handbook'
 import { pathAfterFacilitySwitch } from '~/utils/facilitySwitch'
 import { isEntryActive, isGroupActive, navMenu, navLabelWithCount, type NavEntry, type NavMenu } from '~/utils/navMenu'
 import { menuButtonLabel } from '~/utils/openItems'
@@ -100,12 +101,24 @@ const toItems = (entries: NavEntry[]): DropdownMenuItem[] =>
   entries.map(entry => ({ label: entry.label, to: entry.to, active: isEntryActive(route.path, entry) }))
 // Passwort ändern sits under "Mehr" for Leitung/Träger, set apart from the pages ("Mehr" is active on it, too).
 const passwordEntry: NavEntry = { label: de.nav.password, to: '/account/password', match: '/account/password' }
+// „Handbuch“ (Träger, Leitung) beside it under "Mehr", „Anleitung“ (with a linked employee) set apart under "Meins";
+// on phones both sit in the panel's footer with „Passwort ändern“ (app/utils/handbook.ts helpMenu).
+const help = computed(() => helpMenu({ role: user.value?.role ?? 'observer', employeeId: user.value?.employeeId ?? null }))
+const handbookEntry: NavEntry = { label: de.nav.handbook, to: HANDBOOK_PATH, match: HANDBOOK_PATH }
+const guideEntry: NavEntry = { label: de.nav.guide, to: STAFF_GUIDE_PATH, match: STAFF_GUIDE_PATH }
 const moreItems = computed<DropdownMenuItem[][]>(() => [
   toItems(menu.value.more),
-  toItems([passwordEntry]).map(item => ({ ...item, icon: 'i-lucide-key-round' })),
+  [
+    ...(help.value.handbook ? toItems([handbookEntry]).map(item => ({ ...item, icon: 'i-lucide-book-open' })) : []),
+    ...toItems([passwordEntry]).map(item => ({ ...item, icon: 'i-lucide-key-round' })),
+  ],
+].filter(group => group.length))
+const moreEntries = computed(() => [...menu.value.more, ...(help.value.handbook ? [handbookEntry] : []), passwordEntry])
+const mineItems = computed<DropdownMenuItem[][]>(() => [
+  toItems(menu.value.mine),
+  ...(help.value.guide ? [toItems([guideEntry]).map(item => ({ ...item, icon: 'i-lucide-life-buoy' }))] : []),
 ])
-const moreEntries = computed(() => [...menu.value.more, passwordEntry])
-const mineItems = computed(() => toItems(menu.value.mine))
+const mineEntries = computed(() => [...menu.value.mine, ...(help.value.guide ? [guideEntry] : [])])
 const linkClass = (entry: NavEntry) => (isEntryActive(route.path, entry) ? 'bg-gray-100 font-medium' : '')
 const groupClass = (entries: NavEntry[]) => (isGroupActive(route.path, entries) ? 'bg-gray-100 font-medium' : '')
 
@@ -178,7 +191,7 @@ async function logout() {
           >
             {{ link.label }}
           </NuxtLink>
-          <UDropdownMenu v-if="menu.more.length" :items="moreItems" :content="{ align: 'start' }">
+          <UDropdownMenu v-if="menu.more.length || help.handbook" :items="moreItems" :content="{ align: 'start' }">
             <UButton
               color="neutral" variant="ghost" size="sm" :label="navLabelWithCount(de.nav.more, menu.moreCount)" trailing-icon="i-lucide-chevron-down"
               class="px-1.5 py-1 text-sm font-normal text-gray-900 xl:px-2" :class="groupClass(moreEntries)"
@@ -187,7 +200,7 @@ async function logout() {
           <UDropdownMenu v-if="menu.mine.length" :items="mineItems" :content="{ align: 'start' }">
             <UButton
               color="neutral" variant="ghost" size="sm" :label="navLabelWithCount(de.nav.mine, menu.mineCount)" trailing-icon="i-lucide-chevron-down"
-              class="whitespace-nowrap px-1.5 py-1 text-sm font-normal text-gray-900 xl:px-2" :class="groupClass(menu.mine)"
+              class="whitespace-nowrap px-1.5 py-1 text-sm font-normal text-gray-900 xl:px-2" :class="groupClass(mineEntries)"
             />
           </UDropdownMenu>
         </nav>
@@ -233,6 +246,8 @@ async function logout() {
       </template>
       <template #footer>
         <div class="flex w-full flex-col gap-2">
+          <UButton v-if="help.handbook" color="neutral" variant="ghost" icon="i-lucide-book-open" :to="HANDBOOK_PATH" :label="de.nav.handbook" @click="menuOpen = false" />
+          <UButton v-if="help.guide" color="neutral" variant="ghost" icon="i-lucide-life-buoy" :to="STAFF_GUIDE_PATH" :label="de.nav.guide" @click="menuOpen = false" />
           <UButton color="neutral" variant="ghost" icon="i-lucide-key-round" to="/account/password" :label="de.nav.password" @click="menuOpen = false" />
           <UButton color="neutral" variant="outline" icon="i-lucide-log-out" :label="de.nav.logout" @click="logout" />
         </div>

@@ -602,6 +602,8 @@ function navigate(nextYear: number, nextMonth: number) {
           </UButton>
           <!-- The Leitung's own to-dos (with a linked employee), as on „Mein Dienstplan“; hidden while nothing is open. -->
           <PlanOpenItemsButton v-if="isAdmin && !onTablet" />
+          <!-- „?“: the handbook's chapter (Träger, Leitung) or the staff guide; never at the tablet. -->
+          <HelpLink topic="plan" />
         </template>
       </PlanHeader>
       <PlanNoticesLine v-if="isAdmin" :key="`${year}-${month}-${releaseStatusKey}`" :plan="plan" :setup="!onTablet" />

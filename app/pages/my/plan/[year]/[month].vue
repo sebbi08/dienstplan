@@ -90,6 +90,7 @@ function rowClass(day: MyPlanDayDto): string {
       <MonthNav :year="year" :month="month" @change="navigate" />
       <span v-if="data" class="text-gray-600">{{ data.employee.name }}</span>
       <UBadge v-if="data?.release.changeCount" color="warning" variant="soft" :label="de.plan.changesCount(data.release.changeCount)" />
+      <HelpLink topic="myPlan" class="ml-auto" />
     </div>
     <!-- Phones, current month: „Heute“ on top – today's duties, the stamping right below, today's times once. -->
     <MyPlanTodayCard

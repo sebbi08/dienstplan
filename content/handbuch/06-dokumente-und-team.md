@@ -1,0 +1,79 @@
+# Dokumente, Teamsitzungen, Notizen und Kontakte
+
+In diesem Kapitel geht es um alles, was das Team gemeinsam liest, ausfüllt und unterschreibt.
+
+## Dokumente: Vorlagen
+
+Oben im Menü findest du **Dokumente** mit zwei Reitern: **Vorlagen** und **Wissen**. Unter **Vorlagen** liegen zwei
+Arten nebeneinander in denselben Kategorien:
+
+- **Bögen** – werden in der App ausgefüllt: Mitarbeitergespräche, Beobachtungsbögen, Teamsitzungen, Unfallberichte,
+  Infogespräche und Hospitationen. Knöpfe: **Bearbeiten**, **Leer drucken**, **Kopieren**, **Verschieben**,
+  **Stilllegen** und **Löschen**.
+- **PDF-Formulare** – leere Formulare, die ihr immer wieder ausdruckt oder in der App ausfüllt.
+
+Mitarbeitende finden **Dokumente** unter **Meins** und können die Vorlagen dort nur lesen.
+
+## Zum Unterschreiben senden
+
+Du kannst Mitarbeitenden ein PDF zum Unterschreiben in der App schicken, zum Beispiel eine Belehrung oder eine
+Schweigepflichterklärung.
+
+1. Öffne **Dokumente → Vorlagen** und klicke beim PDF-Formular auf **„Zum Unterschreiben senden“** (oder in der
+   Personalakte, Reiter „Nachweise“, bei einem PDF).
+2. Wähle die Bezeichnung, an wen es geht, das Fach der Personalakte für die unterschriebene Kopie und freiwillig ein
+   Datum „bis wann“ und eine Nachricht.
+3. Klicke auf **Senden** (oder **„Vorher ausfüllen“**, wenn du das PDF zuerst ausfüllen willst).
+
+Die Mitarbeitenden unterschreiben unter **Meins → Zu unterschreiben** oder am Kita-Tablet mit ihrer PIN. Die
+unterschriebene Kopie kommt in ihre Personalakte. Wer was noch nicht unterschrieben hat, siehst du unter
+**Mitarbeitende**, Reiter **„Unterschriften“**. Ein Klick auf den Namen führt zu den Nachweisen der Person; dort kannst du **erinnern** oder die Anfrage **zurückziehen**.
+
+## Wissen mit „Gelesen und verstanden“
+
+Unter **Dokumente → Wissen** sammelst du, was das Team nachlesen soll: Konzepte und Pläne als PDF, Links zu
+offiziellen Seiten und kurze Texte – geordnet in Kategorien und Unterkategorien.
+
+1. Klicke auf **„Eintrag anlegen“**.
+2. Wähle Kategorie, Titel und Inhalt.
+3. Hake **„Gelesen und verstanden“ erforderlich** an, wenn jede Person bestätigen soll, dass sie den Eintrag gelesen
+   hat.
+
+Mitarbeitende sehen dann den Knopf **„Gelesen und verstanden“**; die Zahl der offenen Einträge steht im Menü an
+„Dokumente“. Unter **„Wer hat bestätigt?“** siehst du, wer schon bestätigt hat, und kannst den Nachweis drucken.
+
+## Teamsitzungen
+
+Die Protokolle eurer Teamsitzungen schreibt ihr unter **Teamsitzungen** im Menü – auch am Kita-Tablet.
+
+1. Klicke auf **„Sitzung anlegen“** und wähle Vorlage, Datum, Gruppe oder ganze Einrichtung, die Teilnehmer und die
+   Protokollführung.
+2. Solange die Sitzung ein **Entwurf** ist, können alle mitschreiben. **Speichern** nicht vergessen.
+3. Mit dem Knopf **„Abhakliste“** machst du in jedem Freitext Punkte mit Kästchen, zum Beispiel für Aufgaben. Abhaken
+   geht, solange die Sitzung ein Entwurf ist.
+4. Ist das Protokoll fertig, klicke auf **„Freigeben“**. Danach ist es für alle nur noch zu lesen.
+
+**Unterzeichnen:** Die Teilnehmer aus dem Team unterzeichnen das freigegebene Protokoll mit **„Gelesen und
+unterzeichnen“** (am Tablet mit Name und PIN). Am Protokoll steht, wie viele schon unterzeichnet haben, zum Beispiel
+„3 von 5 unterzeichnet“. Musst du etwas ändern, öffnest du die Sitzung mit **„Wieder öffnen“** und einer Begründung –
+die bisherigen Unterzeichnungen verfallen dann, und nach der neuen Freigabe unterzeichnen alle neu.
+
+**Drucken** an der Sitzung druckt das Protokoll mit den Unterzeichnungen (auch als PDF).
+
+## Notizen
+
+Unter **Notizen** stehen Mitteilungen für das Team – für die ganze Einrichtung oder eine Gruppe.
+
+1. Klicke auf **„Notiz anlegen“**.
+2. Wähle, für wen sie gilt, und freiwillig **„Gilt bis“** (danach steht sie unter „Abgelaufen“).
+3. Leg bei **„Sichtbar für“** fest, wer sie sieht (siehe [„Wer sieht das?“](#wer-sieht-das)).
+
+## Kontakte
+
+Unter **Mehr → Kontakte** steht das Adressbuch der Einrichtung: Behörden, Schulen, Firmen und ihre Ansprechpersonen.
+
+1. Leg zuerst Kategorien an (zum Beispiel „Schulen“).
+2. Klicke auf **„Kontakt anlegen“** und trag die Angaben ein.
+3. Leg bei **„Wer sieht ihn?“** fest, ob auch Mitarbeitende und das Tablet den Kontakt sehen.
+
+Kontakte sind Geschäftskontakte – trag hier keine Daten von Kindern, Eltern oder Mitarbeitenden ein.

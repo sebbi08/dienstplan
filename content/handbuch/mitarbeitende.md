@@ -1,0 +1,118 @@
+# Anleitung für Mitarbeitende
+
+## Anmelden und Passwort
+
+1. Öffne die App im Browser deines Handys oder Computers.
+2. Gib deinen **Benutzernamen** und dein **Passwort** ein. Beides bekommst du von der Leitung.
+3. Beim ersten Anmelden wählst du ein eigenes Passwort (mindestens 8 Zeichen).
+
+Dein Passwort änderst du jederzeit unter **Passwort ändern** (am Ende des Menüs). Nach 5 falschen Versuchen ist dein
+Konto 15 Minuten gesperrt.
+
+**Meine Tablet-PIN:** Mit deiner PIN (6 Ziffern) stempelst du am Kita-Tablet, schließt dort die Kinder auf und
+unterschreibst Dokumente. Unter **Passwort ändern** im Abschnitt **„Meine Tablet-PIN“** kannst du sie mit deinem
+Passwort selbst setzen, ändern oder zurücksetzen. Leicht zu erratende PINs wie 111111 oder 123456 gehen nicht. Die
+Leitung kann deine PIN ebenfalls setzen oder löschen.
+
+## Das Menü am Handy
+
+Auf dem Handy steht oben nur der Knopf **Menü**. Die Zahl daran zeigt, wie viele Dinge auf dich warten. Ein Tipp öffnet
+die Leiste mit allen Seiten:
+
+- oben **Mein Dienstplan**, **Dienstplan**, **Kalender** und – falls für dich freigeschaltet – **Teamsitzungen** und
+  **Notizen**,
+- unter **Meins** deine eigenen Seiten: Zu unterschreiben, Mein Urlaub, Meine Pflichttermine, Meine Notfallkontakte,
+  Meine Gespräche, Meine Unfälle, Dokumente und – falls es welche für dich gibt – Kontakte,
+- ganz unten diese **Anleitung**, **Passwort ändern** und **Abmelden**.
+
+## Mein Dienstplan: „Heute“ und Stempeln
+
+Unter **Mein Dienstplan** steht dein eigener Plan. Auf dem Handy steht im aktuellen Monat ganz oben die Karte **„Heute“**
+mit deinem Dienst (Zeit, Pause, Gruppe), darunter **„Morgen“** und die weiteren Tage. Frühere Tage liegen hinter
+**„frühere Tage“**.
+
+- **Stempeln mit dem Handy:** Hat die Leitung es für dich erlaubt, steht unter „Heute“ der große Knopf
+  **„Einstempeln“** bzw. **„Ausstempeln“**. Sonst steht dort „Stempeln bitte am Kita-Tablet.“
+- **Stundenkonto:** Die Zeile „Stundenkonto heute“ zeigt deinen Stand; ein Tipp zeigt „Voraussichtlich Monatsende“.
+- **Änderungen:** Ändert die Leitung deinen Dienst und gibt den Plan frei, bekommst du eine Mitteilung. Geänderte Tage
+  haben einen orangen Rand. Tippe auf **„Gelesen“**, wenn du sie gesehen hast.
+
+**Stempeln am Kita-Tablet:** Tippe auf der Startseite des Tablets auf **Stempeln**, dann auf deinen Namen, gib deine
+PIN ein und tippe auf **Einstempeln** oder **Ausstempeln**. Hast du vergessen auszustempeln, trägt die Leitung die Zeit
+nach.
+
+## Offen für dich
+
+Oben auf **Mein Dienstplan** steht der Kasten **„Offen für dich“** mit allem, was auf dich wartet: geänderte Dienste,
+Dokumente zum Unterschreiben, Einträge zum Bestätigen, Antworten auf deine Urlaubsanträge und fällige Pflichttermine.
+Jede Zeile führt mit einem Tipp direkt zur passenden Seite. Ist nichts offen, fehlt der Kasten.
+
+## Urlaub beantragen
+
+1. Öffne **Meins → Mein Urlaub**.
+2. Wähle, was du beantragen möchtest: **Urlaub** oder **Überstundenfrei**.
+3. Gib **Von** und **Bis** an. Die Vorschau zeigt, wie viele Tage es sind und wie viel Urlaub danach übrig bleibt (bei
+   Überstundenfrei: wie viele Stunden vom Stundenkonto abgehen).
+4. Tippe auf **„Antrag stellen“**.
+
+Unter **„Meine Anträge“** siehst du, ob dein Antrag offen, genehmigt oder abgelehnt ist. Die Antwort steht auch in
+„Offen für dich“. Einen offenen Antrag kannst du mit **„Zurückziehen“** zurücknehmen. Oben auf der Seite steht, wie
+viele Urlaubstage du noch frei hast.
+
+> **Tipp:** Urlaubsanträge gibt es nur, wenn eure Einrichtung sie eingeschaltet hat. Sonst sprich deinen Urlaub mit der
+> Leitung ab.
+
+## Pflichttermine und Notfallkontakte
+
+- **Meins → Meine Pflichttermine** zeigt deine Pflichttermine (zum Beispiel Erste-Hilfe-Kurs, Belehrung
+  Infektionsschutz) und wann sie wieder fällig sind. Ist etwas fällig, steht es oben rot.
+- **Meins → Meine Notfallkontakte**: Hier trägst du ein, wen wir anrufen, wenn dir im Dienst etwas passiert. Der erste
+  Kontakt wird zuerst angerufen. Mit dem Schalter **„Meine Notfallkontakte am Kita-Tablet zeigen“** entscheidest du
+  selbst, ob deine Kolleginnen und Kollegen sie am Tablet sehen.
+
+## Zu unterschreiben
+
+Schickt dir die Leitung ein Dokument zum Unterschreiben, steht es unter **Meins → Zu unterschreiben** (mit der Zahl der
+offenen Dokumente).
+
+1. Tippe auf **„Öffnen und unterschreiben“**.
+2. Tippe auf **„Unterschreiben“**, unterschreib mit dem Finger im weißen Feld und tippe auf **„Einfügen“**.
+3. Tippe auf **„Absenden“** und bestätige.
+
+Das geht auch am Kita-Tablet: auf der Startseite **Zu unterschreiben**, Namen antippen, PIN eingeben.
+
+## Wissen: „Gelesen und verstanden“
+
+Unter **Meins → Dokumente**, Reiter **Wissen**, findest du Konzepte, Pläne und Texte zum Nachlesen. Bei manchen Einträgen
+sollst du bestätigen, dass du sie gelesen hast: Lies den Eintrag und tippe auf **„Gelesen und verstanden“**. Danach
+steht dort „Bestätigt am …“. Die Zahl an „Dokumente“ zeigt, wie viele noch offen sind.
+
+## Team-Dienstplan und Kalender
+
+- **Dienstplan:** Auf dem Handy zeigt er eine **Tagesliste** – mit den Pfeilen oder durch Wischen kommst du zum nächsten
+  Tag, **„Heute“** springt zurück. Deine Gruppe steht zuerst. Über den Umschalter **„Tagesliste / Tabelle“** siehst du
+  die ganze Tabelle.
+- **Kalender:** Hier stehen die **Termine ab heute** und wer diesen Monat Urlaub hat. Mit **„Jahresübersicht“** siehst du
+  das ganze Jahr.
+
+Du siehst nur die Termine, die für dich bestimmt sind, und nie die Krankheitstage anderer.
+
+## Teamsitzungen, Notizen und Kontakte
+
+Falls für dich freigeschaltet:
+
+- **Teamsitzungen:** Solange eine Sitzung ein Entwurf ist, kannst du mitschreiben. Nach der Freigabe unterzeichnest du
+  das Protokoll mit **„Gelesen und unterzeichnen“**.
+- **Notizen:** Mitteilungen für das Team oder deine Gruppe.
+- **Kontakte** (unter **Meins**): wichtige Adressen und Telefonnummern der Einrichtung.
+
+## Unfall melden
+
+Hattest du einen Arbeits- oder Wegeunfall?
+
+1. Öffne **Meins → Meine Unfälle**.
+2. Tippe auf **„Unfallanzeige ausfüllen“** und füll deine Teile aus: was passiert ist, wann, wo, die Verletzung und
+   Zeugen.
+3. Speichere. Den Rest (zum Beispiel die Meldung an die Unfallkasse) erledigt die Leitung.
+
+Einen Unfall eines Kindes tragt ihr in der Kinderakte am Kita-Tablet ein („Unfallbericht ausfüllen“).

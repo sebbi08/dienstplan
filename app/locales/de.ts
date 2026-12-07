@@ -102,6 +102,27 @@ export const de = {
     usersRights: 'Benutzer & Rechte', tabletStart: 'Start',
     // The tabs of a page that holds a former menu entry (Kalender | Schließzeiten, Mitarbeitende | Krankheitstage …).
     areaTabs: 'Bereiche',
+    // Added by the layout like „Passwort ändern“: „Handbuch“ under „Mehr“ (Träger, Leitung), „Anleitung“ under „Meins“.
+    handbook: 'Handbuch', guide: 'Anleitung',
+  },
+  /** Mehr → Handbuch (Träger, Leitung) and Meins → Anleitung (the short guide for the staff); the texts in content/handbuch. */
+  handbook: {
+    title: 'Handbuch',
+    intro: 'Hier steht Schritt für Schritt, wie du mit dem Dienstplan arbeitest – nach Aufgaben geordnet. Such nach einem Wort oder spring über den Inhalt zum passenden Kapitel.',
+    search: 'Im Handbuch suchen', searchPlaceholder: 'Suchen, z. B. Schließtag, PIN, Vorlage …',
+    noResults: 'Nichts gefunden. Versuche ein anderes Wort.',
+    results: (count: number) => (count === 1 ? '1 Treffer' : `${count} Treffer`),
+    contents: 'Inhalt',
+    printAll: 'Ganzes Handbuch drucken / als PDF',
+    printChapter: 'Kapitel drucken',
+    staffGuideLink: 'So sieht es für Mitarbeitende aus',
+    staffGuideLinkHint: 'Die kurze Anleitung, die deine Mitarbeitenden unter Meins → Anleitung finden.',
+    helpLink: 'Hilfe zu dieser Seite (öffnet in einem neuen Tab)',
+    notes: { tip: 'Tipp', warning: 'Achtung', provider: 'Nur Träger' },
+    backToTop: 'Nach oben',
+    guideTitle: 'Anleitung für Mitarbeitende',
+    guideIntro: 'Das Wichtigste für deinen Alltag mit der App, kurz erklärt. Manche Teile siehst du nur, wenn die Leitung sie für dich freigeschaltet hat.',
+    guidePrint: 'Drucken / als PDF',
   },
   /** „Offen für dich“ on „Mein Dienstplan“ (and the Leitung's plan): what waits for the person, each with a link. */
   openItems: {

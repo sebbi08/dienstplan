@@ -119,7 +119,10 @@ const textInput = 'w-full min-w-24 rounded border border-gray-300 px-1 py-0.5'
 
 <template>
   <section class="space-y-2 rounded-lg bg-white p-4 ring-1 ring-gray-200">
-    <h2 class="font-semibold">{{ de.settings.rules }}</h2>
+    <div class="flex items-center gap-2">
+      <h2 class="font-semibold">{{ de.settings.rules }}</h2>
+      <HelpLink topic="coverage" />
+    </div>
     <MoreHint class="text-xs text-gray-500" :text="de.settings.rulesHint" :more="de.settings.rulesHintMore" />
     <div class="overflow-x-auto">
       <table class="w-full text-sm">

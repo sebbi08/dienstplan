@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { de } from '../../app/locales/de'
 import { navMenu, type NavViewer } from '../../app/utils/navMenu'
 import { effectivePermissions } from '../../shared/domain/permissionBundles'
 import type { Role } from '../../shared/types/api'
@@ -41,6 +42,8 @@ describe('docs/BETRIEB.md', () => {
       })
       .map(entry => entry.label)
     for (const label of new Set(entries)) expect(menu, label).toContain(label)
+    // „Handbuch“ and „Anleitung“: added by the layout like „Passwort ändern“ (app/utils/handbook.ts helpMenu).
+    for (const label of [de.nav.handbook, de.nav.guide]) expect(menu, label).toContain(`**${label}**`)
     expect(menu).toContain('**Mehr**')
     expect(menu).toContain('**Meins**')
   })

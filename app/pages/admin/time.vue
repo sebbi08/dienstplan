@@ -157,6 +157,7 @@ function change(nextYear: number, nextMonth: number) {
   <div class="max-w-5xl space-y-4">
     <div class="flex flex-wrap items-center gap-3">
       <span class="text-2xl font-semibold">{{ de.time.title }}</span>
+      <HelpLink topic="time" />
       <MonthNav :year="year" :month="month" @change="change" />
       <select v-model="employeeId" class="h-8 min-w-0 max-w-full rounded-md border border-gray-300 bg-white px-2 text-sm" :aria-label="de.time.employee">
         <option v-for="employee in employees ?? []" :key="employee.id" :value="employee.id">{{ employee.name }}</option>

@@ -59,6 +59,7 @@ async function remove(template: WeekTemplateDto) {
   <section class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
     <div class="flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">{{ de.weekTemplates.title }}</h2>
+      <HelpLink topic="templates" />
       <div class="ml-auto flex flex-wrap gap-2">
         <UButton size="sm" icon="i-lucide-plus" :label="de.weekTemplates.create" :to="editorPath('new')" />
         <UButton size="sm" icon="i-lucide-calendar-plus" color="neutral" variant="outline" :label="de.dayTemplates.create" :to="editorPath('new', 'day')" />

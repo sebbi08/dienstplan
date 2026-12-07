@@ -65,6 +65,7 @@ const entryName = computed(() => entryEmployees.value.find(employee => employee.
   <div class="space-y-4">
     <div class="flex flex-wrap items-center gap-3">
       <h1 class="text-2xl font-semibold">{{ de.leavePlanning.title }}</h1>
+      <HelpLink topic="leavePlanning" />
       <YearNav v-model="year" />
     </div>
     <UAlert v-if="isPlanner && error" color="warning" variant="soft" :title="errorMessage(error)" />

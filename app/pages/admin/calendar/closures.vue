@@ -98,6 +98,7 @@ const mayRequirement = computed(() => canTab('employees.edit') && canTab('plan.e
     <AreaTabs :tabs="calendarTabs(canTab)" />
     <div class="flex flex-wrap items-center gap-3">
       <h1 class="text-2xl font-semibold">{{ de.closures.title }}</h1>
+      <HelpLink topic="closures" />
       <YearNav v-model="year" />
     </div>
     <p v-if="!shown.length" class="text-sm text-gray-500">{{ de.closures.emptyYear(year) }}</p>

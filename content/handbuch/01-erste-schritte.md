@@ -1,0 +1,113 @@
+# Erste Schritte
+
+In diesem Kapitel richtest du die App so ein, dass du mit dem Dienstplan anfangen kannst: Einrichtung, Gruppen,
+Öffnungszeiten, Dienste, Mitarbeitende, Zugänge und PINs. Mach die Schritte am besten in dieser Reihenfolge.
+
+> **Tipp:** Ganz oben unter **Einstellungen** steht die Karte **„Was noch fehlt“**. Sie zeigt dir, was in deiner
+> Einrichtung noch nicht eingetragen ist – zum Beispiel fehlende Öffnungszeiten, kein Tablet-Konto oder Mitarbeitende
+> ohne PIN. Ein Klick auf einen Punkt führt direkt an die richtige Stelle.
+
+## Einrichtung anlegen
+
+> **Nur Träger:** Einrichtungen legt nur der Träger an. Die Leitung sieht die Karte ihrer eigenen Einrichtung.
+
+1. Öffne **Einstellungen → Einrichtung**.
+2. Klicke unter **Einrichtungen** auf **„Einrichtung anlegen“**, gib den Namen ein und wähle das **Bundesland**.
+3. Danach öffnet sich die Karte der neuen Einrichtung beim **Kontakt**: Trag gleich Anschrift, Telefon und E-Mail ein
+   und klicke auf **Speichern**.
+
+Das Bundesland bestimmt die Feiertage im Dienstplan, im Kalender, bei den Sollstunden und beim Urlaub. Örtliche
+Feiertage (zum Beispiel in einzelnen Gemeinden) kennt die App nicht – trag sie als Schließzeit ein.
+
+Arbeitest du als Träger mit mehreren Einrichtungen, wählst du oben in der Kopfzeile, in welcher Einrichtung du gerade
+arbeitest. In den Einstellungen kannst du außerdem bei **„Einstellungen für“** eine andere Einrichtung wählen, ohne
+oben zu wechseln.
+
+## Gruppen anlegen
+
+1. Öffne **Einstellungen → Gruppen**.
+2. Klicke unter der Liste auf **„Gruppe anlegen“** und gib den Namen ein.
+3. Tippe danach auf die Gruppe. Auf ihrer Seite stellst du alles für diese Gruppe ein: Farbe, Plätze, Altersgrenzen,
+   Gruppenart, eigene Öffnungszeiten und mehr.
+
+> **Nur Träger:** Gruppen anlegen, umbenennen und löschen darf nur der Träger.
+
+## Öffnungszeiten eintragen
+
+1. Öffne **Einstellungen → Einrichtung → Öffnungszeiten der Einrichtung**.
+2. Trag für Montag bis Freitag Öffnung und Schließung ein oder hake **„geschlossen“** an.
+3. Leg fest, wie viele Mitarbeitende **mindestens zur Öffnung** und **mindestens bis zur Schließung** da sein sollen.
+
+Der Dienstplan warnt dann, wenn zur Öffnung oder bis zur Schließung zu wenige eingeplant sind. Ein leerer Tag gilt als
+„nicht eingetragen“ – dafür gibt es keine Warnung. Hat eine Gruppe andere Zeiten, trägst du sie auf der Seite der Gruppe
+unter **„Eigene Öffnungszeiten“** ein.
+
+## Dienste anlegen
+
+Die Dienste (zum Beispiel Frühdienst 7:00–13:15) sind die Knöpfe, mit denen du später den Dienstplan füllst.
+
+1. Öffne **Einstellungen → Dienstplan**.
+2. Leg im Abschnitt **„Dienst-Buttons“** deine Dienste mit Beginn, Ende und Pause an.
+
+Im gleichen Bereich findest du auch die **Codes** (Urlaub, Krank, Fortbildung …), die **Dienstplanvorlagen** und die
+**Pflichtdienste**.
+
+## Mitarbeitende anlegen
+
+1. Öffne **Mitarbeitende** und klicke oben auf **„Mitarbeiter:in anlegen“**.
+2. Trag Name, Kürzel und Gruppe ein.
+3. Unter **Vertrag** gibst du **gültig ab**, die **Wochenstunden** und die **Arbeitstage** an. Die Wochenstunden werden
+   gleichmäßig auf die Arbeitstage verteilt; ab „gültig ab“ rechnet die App das Stundenkonto.
+4. Unter **„Urlaub und Stunden zum Start“** trägst du die **Urlaubstage pro Jahr** ein (den vollen Jahresanspruch),
+   dazu einen **Resturlaub** und **bestehende Überstunden**, falls die Person sie mitbringt.
+5. Klicke auf **Speichern**.
+
+**Anteiliger Urlaub im Eintrittsjahr:** Beginnt jemand nicht am 1. Januar, rechnet die App den Urlaub für das
+Eintrittsjahr selbst aus: Jahresanspruch × volle Monate ÷ 12, aber nie weniger als der gesetzliche Mindesturlaub.
+Unter dem Feld steht, wie es zustande kommt, zum Beispiel „Für 2026: 3 Tage (1 voller Monat × 30 ÷ 12)“. Im Feld
+**„Davon im Eintrittsjahr …“** kannst du den Wert ändern; **„neu berechnen“** holt den gerechneten Wert zurück. Ab dem
+Folgejahr gilt der volle Jahresanspruch.
+
+> **Tipp:** Hat jemand nur an den Schließtagen frei, wähle beim Anlegen **„Urlaub nur an Schließtagen“**. Mehr dazu
+> im Kapitel [Urlaub und Abwesenheiten](#urlaub-nur-an-schliesstagen).
+
+Ein Tipp auf den Namen öffnet die Seite der Person. Sie hat Reiter wie **Stammdaten**, **Zeiten & Urlaub**,
+**Nachweise**, **Gesundheit** und **Zugang**. Jeder Abschnitt hat sein eigenes **Speichern**.
+
+## Zugänge (Benutzerkonten) einrichten
+
+Damit jemand die App am eigenen Handy oder Computer nutzen kann, braucht die Person einen Zugang.
+
+1. Öffne **Mitarbeitende**, tippe auf den Namen und wähle den Reiter **„Zugang“**.
+2. Klicke auf **„Zugang einrichten“**. Der Benutzername ist schon vorgeschlagen.
+3. Vergib ein **Startpasswort** (mindestens 8 Zeichen) und wähle die Rolle: **Mitarbeiter**, **Gruppenleitung** oder
+   **Leitung**.
+4. Gib der Person Benutzername und Startpasswort. Bei der ersten Anmeldung muss sie ein eigenes Passwort wählen.
+
+Für das **Kita-Tablet** legst du ein eigenes Konto an: **Mehr → Benutzer & Rechte**, Reiter **„Benutzer“**, dann
+**„Benutzer anlegen“** mit der Rolle **Stempel-Tablet**. Melde das Tablet mit diesem Konto an.
+
+## PINs für das Kita-Tablet
+
+Mit der PIN stempeln Mitarbeitende am Kita-Tablet, schließen dort die Kinder auf und unterschreiben Dokumente. Die PIN
+hat genau 6 Ziffern. Wer keine PIN hat, steht nicht auf dem Tablet; in der Liste der Mitarbeitenden steht dann
+**„PIN fehlt“**.
+
+1. Öffne **Mitarbeitende**, tippe auf den Namen und wähle den Reiter **„Zeiten & Urlaub“**.
+2. Trag bei **Stempel-PIN** die 6 Ziffern ein und klicke auf **„PIN speichern“**.
+
+Mitarbeitende mit eigenem Zugang können ihre PIN auch selbst setzen, ändern oder zurücksetzen: unter **Passwort
+ändern** im Abschnitt **„Meine Tablet-PIN“** (mit ihrem Passwort, nie am Tablet). Du kannst als Leitung oder Träger
+trotzdem jederzeit eine PIN setzen oder mit **„PIN entfernen“** löschen.
+
+**Gesperrte PIN:** Nach 5 falschen Eingaben ist die PIN 15 Minuten gesperrt, danach 30 Minuten und beim dritten Mal,
+bis du sie freischaltest. Auf der Seite der Person steht dann **„PIN freischalten“**. Eine neue PIN schaltet ebenfalls
+frei.
+
+## Zeiterfassung einschalten
+
+1. Öffne **Einstellungen → Zeiterfassung**.
+2. Trag bei **„Zeiterfassung ab“** das Datum ein, ab dem gestempelt wird.
+
+Bei jeder Person legst du im Reiter **„Zeiten & Urlaub“** unter **„Stempeln und Pausen“** fest, ob sie nur am
+Kita-Tablet oder auch mit dem eigenen Handy stempeln darf und ob Pausen gestempelt oder automatisch abgezogen werden.

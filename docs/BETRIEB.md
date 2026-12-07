@@ -4115,6 +4115,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   „Bewerbungen & Hospitationen“ sehen darf, aber nicht die Liste der Mitarbeitenden, findet sie ebenfalls dort.
   **Passwort ändern** und **Abmelden** stehen bei jedem am Ende des Menüs. Unter **Passwort ändern** setzt oder
   löscht, wer mit einem Mitarbeiter verknüpft ist, auch die eigene Tablet-PIN („Meine Tablet-PIN“, Abschnitt 15).
+  Unter **Mehr** steht über „Passwort ändern“ außerdem das **Handbuch** (nur Leitung und Träger, siehe unten
+  „Handbuch und Anleitung“); wer mit einem Mitarbeiter verknüpft ist, findet unter **Meins** zuletzt die **Anleitung**.
   - **Schließzeiten** sind ein Reiter von **Kalender**; **Krankheitstage**, **Bewerbungen & Hospitationen**,
     **Unterschriften** (früher unter „Dokumente“) und **Unfälle** der Mitarbeitenden Reiter von **Mitarbeitende**; die
     **Unfälle** der Kinder ein Reiter von **Kinder** (Bereich „Kinder“) – beide Unfall-Reiter ersetzen den früheren
@@ -4164,12 +4166,42 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - **Auf dem Handy** ist die Kopfzeile nur eine Zeile: Name der App, Einrichtung und der Knopf **Menü** (mit der Zahl
   aus „Offen für dich“: ungelesene Änderungen, zu entscheidende Urlaubsanträge, überfällige Unterschriften und die
   eigenen offenen Sachen – siehe oben). Er öffnet eine Leiste mit allen Einträgen, gruppiert wie oben, dazu
-  Benutzername, **Passwort ändern** und **Abmelden**. Ein Tipp auf einen Eintrag öffnet die Seite und schließt die Leiste.
+  Benutzername, **Handbuch** bzw. **Anleitung**, **Passwort ändern** und **Abmelden**. Ein Tipp auf einen Eintrag öffnet
+  die Seite und schließt die Leiste.
 - **Am Tablet** ist die Startseite der einzige Weg zu allem; auf jeder anderen Seite stehen oben links **„← Zurück“**
   (vorige Seite, sonst Startseite) und **Start** (siehe Abschnitt 8, „Kinder am Tablet“). Die Kacheln, nach Häufigkeit:
   **Stempeln** und **Kinder** (groß), dann **Dokumente** (Vorlagen und Wissen), **Zu unterschreiben**, **Notizen**,
   **Dienstplan**, **Teamsitzungen**, **Kontakte** (nur wenn es Kontakte für Mitarbeitende gibt) und **Dienstplan drucken**.
   Alles passt auf ein 10-Zoll-Tablet ohne Blättern.
+
+### Handbuch und Anleitung
+
+- **Handbuch** (*Mehr → Handbuch*, nur Leitung und Träger, nicht am Tablet): eine Anleitung Schritt für Schritt, nach
+  Aufgaben geordnet (Erste Schritte, Dienstplan, Urlaub und Abwesenheiten, Zeiterfassung, Kinder, Dokumente und Team,
+  Termine, Rechte und Tablet, Datenschutz). Links das Inhaltsverzeichnis mit Sprungmarken (auf dem Handy zum Aufklappen
+  oben), oben eine Suche über den ganzen Text (findet „ß“ auch als „ss“, Umlaute auch ohne Punkte), **„Ganzes Handbuch
+  drucken / als PDF“** und je Kapitel **„Kapitel drucken“** (Druckseite `/print/handbook/<Kapitel>` bzw. `alle`, mit
+  „Jetzt drucken“ und „PDF herunterladen“ wie die anderen Ausdrucke). Am Ende führt **„So sieht es für Mitarbeitende
+  aus“** zur Anleitung.
+- **Anleitung** (*Meins → Anleitung*, für jedes Konto mit verknüpftem Mitarbeiter, nicht am Tablet): die kurze
+  Anleitung für Mitarbeitende – Anmelden und Passwort mit „Meine Tablet-PIN“, Menü am Handy, „Mein Dienstplan“ mit
+  „Heute“ und Stempeln, „Offen für dich“, Urlaub beantragen, Pflichttermine und Notfallkontakte, Zu unterschreiben,
+  „Gelesen und verstanden“, Team-Dienstplan und Kalender, Teamsitzungen/Notizen/Kontakte (falls freigeschaltet) und
+  Unfall melden.
+- **„?“ an wichtigen Seiten:** Dienstplan, Dienstplanvorlagen (Liste und Editor), Pflichtdienste, Urlaubsplanung,
+  Schließzeiten, Zeiterfassung, Kinderakte und Rechte und Rollen haben neben dem Titel ein kleines **?**. Es öffnet in
+  einem neuen Tab das passende Kapitel des Handbuchs (Leitung und Träger); auf „Dienstplan“, „Mein Dienstplan“ und „Mein
+  Urlaub“ führt es Mitarbeitende zum passenden Teil der Anleitung. Am Tablet gibt es das „?“ nicht.
+- Die Seiten zeigen nur Texte der App, keine Daten der Einrichtung; die Adressen öffnet darum jedes Konto, das Menü
+  zeigt sie nur wie oben beschrieben.
+- **Pflege (für die Betreuung der App):** Die Texte stehen als Markdown in `content/handbuch/` (eine Datei je Kapitel,
+  `mitarbeitende.md` für die Anleitung), die Reihenfolge in `app/utils/handbookContent.ts`. Erlaubt sind nur Überschriften
+  (`#`, `##`, `###`), Absätze, Listen, **fett**, Links auf Sprungmarken (`#…`) oder Seiten der App (`/…`) und Hinweise
+  (`>`, mit „**Tipp:**“, „**Achtung:**“ oder „**Nur Träger:**“); HTML erscheint als Text. **Neue oder geänderte
+  Funktionen müssen auch im Handbuch (und, wenn sie Mitarbeitende betreffen, in der Anleitung) nachgetragen werden.** Der
+  Test `tests/domain/handbook.test.ts` prüft, dass jede Datei im Inhaltsverzeichnis steht, jedes „?“ und jeder Link auf
+  eine vorhandene Sprungmarke zeigt und die zitierten Menüwege („Einstellungen → Dienstplan → Pflichtdienste“) in der
+  App existieren.
 
 ## 24. Zeiterfassung und Mein Dienstplan am Handy
 

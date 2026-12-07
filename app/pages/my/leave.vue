@@ -65,6 +65,7 @@ const blocks = computed(() => {
   <div class="max-w-3xl space-y-4">
     <div class="flex items-center gap-3">
       <h1 class="text-2xl font-semibold">{{ de.leave.myTitle }}</h1>
+      <HelpLink topic="myLeave" />
       <YearNav v-model="year" />
     </div>
     <UAlert v-if="error" color="warning" variant="soft" :title="errorMessage(error)" />
