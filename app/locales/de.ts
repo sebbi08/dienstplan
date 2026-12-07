@@ -1500,11 +1500,13 @@ export const de = {
       workTime: (planned: string) => `Arbeitszeit ${planned} h`,
       workDifference: (difference: string) => `(${difference})`,
       noContract: 'Keine Vertragsstunden – zählt nicht.',
+      /** A Tagesvorlage: someone without any entry in it (inserting it never touches them). */
+      notPlanned: '–',
       free: 'frei',
       /** The row below the grid: everyone shown. */
       total: (sum: string) => `Gesamt ${sum} h`,
       hoursHint: 'Arbeitszeit wie im Stundenkonto (ohne Pausen, VZ im Dienst einmal), verglichen mit den Wochenstunden laut Vertrag (Stand heute). Grün: mehr, rot: weniger, fett: über 1 Std.',
-      dayHoursHint: 'Arbeitszeit wie im Stundenkonto (ohne Pausen, VZ im Dienst einmal), verglichen mit dem Tagessoll eines Arbeitstags laut Vertrag (Stand heute). Grün: mehr, rot: weniger, fett: über 1 Std.',
+      dayHoursHint: 'Arbeitszeit wie im Stundenkonto (ohne Pausen, VZ im Dienst einmal), verglichen mit dem Tagessoll eines Arbeitstags laut Vertrag (Stand heute), nur bei Personen mit Eintrag. Grün: mehr, rot: weniger, fett: über 1 Std.',
       dayOff: 'Laut Vertrag kein Arbeitstag – beim Einsetzen wird dieser Tag übersprungen.',
       weekendOff: 'Laut Vertrag kein Arbeitstag – beim Einsetzen wird hier nur Eingetragenes mit Uhrzeit übernommen (Büro oder VZ als ganzer Tag nicht).',
       noStaff: 'Für diese Auswahl gibt es keine Mitarbeitenden.',

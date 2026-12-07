@@ -14,7 +14,7 @@ import { gridStep, quickEntryHandlers, rovingStop, touchTapAsToggle } from '~/ut
 import {
   clearTemplateCells, copyTemplateDay, dayHasEntries, editTemplateEntry, enterIntoTemplateCells, hiddenTemplateEntries, readTemplateCompare,
   removeTemplateEntry, staffInScope, templateCellOf, templateCoverage, templateDayKind, templateEntryInputs, templateInfoDraft,
-  takeFieldOnEnter, templateDayHours, templateDayTitle, templateHoursLine, templateInfoInputs, templatePersonHours, templateTotalMinutes,
+  takeFieldOnEnter, templateCellHours, templateHoursView, templateInfoInputs,
   templateWeekdays, writeTemplateCompare, type TemplateCell, type TemplateEntryTimes,
 } from '~/utils/weekTemplateEditor'
 
@@ -146,15 +146,14 @@ const grid = ref<HTMLElement | null>(null)
 const cellGrid = computed(() => weekdays.map((_, weekday) => columns.value.map(person => templateCellOf({ employeeId: person.id, weekday }))))
 const focusedCell = ref<string | null>(null)
 const tabStop = computed(() => rovingStop(cellGrid.value, focusedCell.value))
-const dayHours = (person: WeekTemplateStaffDto, weekday: number) => templateDayHours(entries.value, person, weekday, kind)
+/** Each cell's „frei“ and working-time line (templateCellHours), live from the draft. */
+const cellHours = computed(() => new Map(columns.value.flatMap(person => weekdays.map((_, weekday) =>
+  [templateCellOf({ employeeId: person.id, weekday }), templateCellHours(entries.value, person, weekday, kind)] as const))))
+const cellHoursOf = (person: WeekTemplateStaffDto, weekday: number) => cellHours.value.get(templateCellOf({ employeeId: person.id, weekday }))
 /** A cell's tooltip: its working time (as the hours account counts it), why a day off is grey, the quick entry. */
 function cellTitle(person: WeekTemplateStaffDto, weekday: number): string {
-  const work = templateDayTitle(dayHours(person, weekday), cellEntries({ employeeId: person.id, weekday }).length > 0, person.weeklyMinutes !== null)
-  return [work, dayOffTitle(person, weekday), de.quickEntry.hint].filter(Boolean).join('\n')
+  return [cellHoursOf(person, weekday)?.title, dayOffTitle(person, weekday), de.quickEntry.hint].filter(Boolean).join('\n')
 }
-/** „frei“ in an empty cell of a weekday the contract has free (a week template only). */
-const showsFree = (person: WeekTemplateStaffDto, weekday: number) =>
-  dayHours(person, weekday).free && cellEntries({ employeeId: person.id, weekday }).length === 0
 
 const timeModal = reactive<{ open: boolean; code: CodeDto | null }>({ open: false, code: null })
 const breakOpen = ref(false)
@@ -251,8 +250,7 @@ async function takeDay(weekday: number) {
  * Working time per person against the contract (a week: the weekly hours; a Tagesvorlage: a working day's target), live
  * from the draft with unsaved changes; and the row „Gesamt“ over everyone shown.
  */
-const hoursLines = computed(() => new Map(columns.value.map(person => [person.id, templateHoursLine(templatePersonHours(entries.value, person, kind))])))
-const total = computed(() => templateTotalMinutes(entries.value, columns.value, kind))
+const hoursView = computed(() => templateHoursView(entries.value, columns.value, kind))
 const TONE_CLASSES = { plus: 'text-green-700', minus: 'text-red-600', even: 'text-gray-500' } as const
 
 async function save() {
@@ -301,15 +299,15 @@ async function save() {
           <thead class="bg-gray-100 text-gray-600">
             <tr>
               <th class="sticky left-0 z-10 w-24 border border-gray-200 bg-gray-100 px-2 py-1 text-left">{{ e.weekday }}</th>
-              <th v-for="person in columns" :key="person.id" class="min-w-28 border border-gray-200 px-2 py-1 align-top">
+              <th v-for="{ person, line } in hoursView.rows" :key="person.id" class="min-w-28 border border-gray-200 px-2 py-1 align-top">
                 {{ person.name }}
                 <!-- Live from the draft: „Arbeitszeit 38:30 h von 39:00 h (−0:30)“, the difference in its colour. -->
                 <span class="block text-[11px] font-normal" data-hours-line>
-                  {{ hoursLines.get(person.id)!.text }}
+                  {{ line.text }}
                   <span
-                    v-if="hoursLines.get(person.id)!.difference" class="whitespace-nowrap"
-                    :class="[TONE_CLASSES[hoursLines.get(person.id)!.tone], hoursLines.get(person.id)!.strong ? 'font-bold' : 'font-medium']"
-                  >{{ hoursLines.get(person.id)!.difference }}</span>
+                    v-if="line.difference" class="whitespace-nowrap"
+                    :class="[TONE_CLASSES[line.tone], line.strong ? 'font-bold' : 'font-medium']"
+                  >{{ line.difference }}</span>
                 </span>
               </th>
               <th v-for="field in infoFields" :key="field" class="border border-gray-200 px-2 py-1">{{ de.plan[field] }}</th>
@@ -355,7 +353,7 @@ async function save() {
                     :editable="isEntryEditable(entry)" :data-quick-skip="isEntryEditable(entry) || undefined"
                     @remove="onRemove" @click="onEntryClick(entry, $event)"
                   />
-                  <span v-if="showsFree(person, weekday)" class="text-gray-400">{{ e.free }}</span>
+                  <span v-if="cellHoursOf(person, weekday)?.showsFree" class="text-gray-400">{{ e.free }}</span>
                 </div>
               </td>
               <!-- Info 1 / Info 2 of the weekday: taken like the plan's info fields (on leaving the field or Enter). -->
@@ -371,7 +369,7 @@ async function save() {
           <tfoot>
             <tr class="bg-gray-50">
               <td class="sticky left-0 z-10 whitespace-nowrap border border-gray-200 bg-gray-50 px-2 py-1 font-semibold" data-hours-total>
-                {{ e.total(formatDuration(total)) }}
+                {{ e.total(formatDuration(hoursView.total)) }}
               </td>
               <td :colspan="columns.length + infoFields.length" class="border border-gray-200" />
             </tr>

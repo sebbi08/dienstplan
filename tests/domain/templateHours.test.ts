@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { CodeDto, TemplateDto, WeekTemplateEntryDto, WeekTemplateStaffDto } from '../../shared/types/api'
 import { formatDuration } from '../../shared/domain/time'
@@ -6,8 +5,8 @@ import { BW_RULES } from '../../shared/domain/holidays'
 import { dailyTarget, type EmploymentInfo } from '../../shared/domain/targets'
 import { de } from '../../app/locales/de'
 import {
-  enterIntoTemplateCells, hoursDifferenceTone, templateDayHours, templateDayTitle, templateHoursLine, templatePersonHours,
-  templateTotalMinutes, templateTypicalDayTarget, templateWeekdayTarget, templateWeeklyMinutes, type TemplateCell,
+  enterIntoTemplateCells, hoursDifferenceTone, templateCellHours, templateDayHours, templateDayTitle, templateHoursLine, templatePersonHours,
+  templateHoursView, templateTotalMinutes, templateTypicalDayTarget, templateWeekdayTarget, templateWeeklyMinutes, type TemplateCell,
 } from '../../app/utils/weekTemplateEditor'
 
 const code = (id: number, key: CodeDto['key'], label: string, color: CodeDto['color']): CodeDto =>
@@ -58,9 +57,9 @@ describe('the working time of a template day (as the hours account counts it)', 
     expect(templateDayHours([], berta, 4)).toEqual({ minutes: 0, target: 0, free: true, skipped: false })
     const entries = enter([], [{ employeeId: 2, weekday: 4 }], { kind: 'shift', templateId: 1 })
     expect(templateDayHours(entries, berta, 4)).toEqual({ minutes: 0, target: 0, free: true, skipped: true })
-    // Saturday off by contract: free too, but a duty there counts with its time (filling a week writes it).
+    // Saturday off by contract: never „frei“ (Saturday/Sunday are filled with their times), a duty there counts.
     const saturday = enter([], [{ employeeId: 1, weekday: 5 }], { kind: 'shift', templateId: 1 })
-    expect(templateDayHours(saturday, anna, 5)).toEqual({ minutes: 375, target: 0, free: true, skipped: false })
+    expect(templateDayHours(saturday, anna, 5)).toEqual({ minutes: 375, target: 0, free: false, skipped: false })
     // Without any contract nothing is filled and no day is called free.
     expect(templateDayHours(entries, person(2, 'Berta', null), 0)).toEqual({ minutes: 0, target: 0, free: false, skipped: false })
     expect(templateDayHours(entries, person(2, 'Berta', null), 4)).toEqual({ minutes: 0, target: 0, free: false, skipped: true })
@@ -95,7 +94,7 @@ describe('the daily target in the template editor (the hours account\'s dailyTar
 describe('the line per person: „Arbeitszeit … von …“', () => {
   it('compares a week template with the contract\'s weekly hours', () => {
     const hours = templatePersonHours(annasWeek(), anna)
-    expect(hours).toEqual({ planned: 38 * 60 + 30, target: 39 * 60 })
+    expect(hours).toEqual({ planned: 38 * 60 + 30, target: 39 * 60, unplanned: false })
     expect(templateHoursLine(hours)).toEqual({ text: 'Arbeitszeit 38:30 h von 39:00 h', difference: '(−0:30)', tone: 'minus', strong: false })
   })
 
@@ -103,15 +102,34 @@ describe('the line per person: „Arbeitszeit … von …“', () => {
     // Sonderdienst 7:45–16:30 with break 12:00–12:30: 8:15 h against Anna's 7:48 h.
     const entries = enter([], [{ employeeId: 1, weekday: 0 }], { kind: 'special', start: 465, end: 990, breakStart: 720, breakEnd: 750 }, 'day')
     const hours = templatePersonHours(entries, anna, 'day')
-    expect(hours).toEqual({ planned: 495, target: 468 })
+    expect(hours).toEqual({ planned: 495, target: 468, unplanned: false })
     expect(templateHoursLine(hours)).toEqual({ text: 'Arbeitszeit 8:15 h von 7:48 h', difference: '(+0:27)', tone: 'plus', strong: false })
+  })
+
+  it('compares a Tagesvorlage only for the people planned in it: the others get „–“, no red line', () => {
+    // Teamtag: only Anna is planned; Berta is not touched when it is inserted, so no shortfall is shown for her.
+    const entries = enter([], [{ employeeId: 1, weekday: 0 }], { kind: 'special', start: 465, end: 990, breakStart: 720, breakEnd: 750 }, 'day')
+    expect(templatePersonHours(entries, berta, 'day')).toEqual({ planned: 0, target: null, unplanned: true })
+    expect(templateHoursLine(templatePersonHours(entries, berta, 'day'))).toEqual({ text: '–', difference: null, tone: 'even', strong: false })
+    expect(templatePersonHours(entries, anna, 'day').unplanned).toBe(false)
+    // In a week template everyone shown is compared, also without entries (the week is filled for them).
+    expect(templateHoursLine(templatePersonHours(entries, berta))).toMatchObject({ text: 'Arbeitszeit 0:00 h von 30:00 h', difference: '(−30:00)', strong: true })
+  })
+
+  it('compares a week with the sum of the rounded daily targets, like the hours account', () => {
+    // 19:30 h on 4 days: 293 min a day (rounded), 1172 a week in the hours account – four whole Büro days are even.
+    const dora = person(4, 'Dora', 19 * 60 + 30, 0b0001111)
+    const office = enter([], week(4, [0, 1, 2, 3]), { kind: 'code', codeId: 11 })
+    expect(templatePersonHours(office, dora)).toEqual({ planned: 4 * 293, target: 4 * 293, unplanned: false })
+    expect(templateHoursLine(templatePersonHours(office, dora)).difference).toBe('(±0:00)')
+    expect(templatePersonHours([], anna).target).toBe(5 * 468)
   })
 
   it('names no target without contract hours', () => {
     const hours = templatePersonHours([], person(3, 'Ohne', null))
-    expect(hours).toEqual({ planned: 0, target: null })
+    expect(hours).toEqual({ planned: 0, target: null, unplanned: false })
     expect(templateHoursLine(hours)).toEqual({ text: 'Arbeitszeit 0:00 h', difference: null, tone: 'even', strong: false })
-    expect(templatePersonHours([], person(3, 'Ohne', null), 'day')).toEqual({ planned: 0, target: null })
+    expect(templatePersonHours([], person(3, 'Ohne', null), 'day')).toEqual({ planned: 0, target: null, unplanned: true })
   })
 
   it('colours the difference: plus green, minus red, more than one hour also bold', () => {
@@ -122,7 +140,7 @@ describe('the line per person: „Arbeitszeit … von …“', () => {
     expect(hoursDifferenceTone(-60)).toEqual({ tone: 'minus', strong: false })
     expect(hoursDifferenceTone(61)).toEqual({ tone: 'plus', strong: true })
     expect(hoursDifferenceTone(-61)).toEqual({ tone: 'minus', strong: true })
-    expect(templateHoursLine({ planned: 2340, target: 2340 })).toEqual({ text: 'Arbeitszeit 39:00 h von 39:00 h', difference: '(±0:00)', tone: 'even', strong: false })
+    expect(templateHoursLine({ planned: 2340, target: 2340, unplanned: false })).toEqual({ text: 'Arbeitszeit 39:00 h von 39:00 h', difference: '(±0:00)', tone: 'even', strong: false })
   })
 })
 
@@ -149,16 +167,46 @@ describe('the row „Gesamt“', () => {
   })
 })
 
-describe('the editor shows the hours live from the draft', () => {
-  const editor = readFileSync(new URL('../../app/components/week-templates/WeekTemplateEditor.vue', import.meta.url), 'utf8')
+describe('a cell of the grid: „frei“ and its tooltip', () => {
+  it('shows „frei“ only in an empty cell of a weekday (Mo–Fr) the contract has free', () => {
+    expect(templateCellHours([], berta, 4)).toEqual({ showsFree: true, title: null })
+    // A skipped entry on the weekday off: no „frei“ label (the cell is grey, its hint explains it).
+    const skipped = enter([], [{ employeeId: 2, weekday: 4 }], { kind: 'shift', templateId: 1 })
+    expect(templateCellHours(skipped, berta, 4)).toEqual({ showsFree: false, title: null })
+    // Saturday/Sunday: never „frei“; a duty there names its time without target.
+    expect(templateCellHours([], anna, 5).showsFree).toBe(false)
+    expect(templateCellHours([], anna, 6).showsFree).toBe(false)
+    const saturday = enter([], [{ employeeId: 1, weekday: 5 }], { kind: 'shift', templateId: 1 })
+    expect(templateCellHours(saturday, anna, 5)).toEqual({ showsFree: false, title: 'Arbeitszeit 6:15 h' })
+    // A working day: the time against the daily target; a Tagesvorlage's day is never „frei“.
+    expect(templateCellHours(annasWeek(), anna, 1)).toEqual({ showsFree: false, title: 'Arbeitszeit 7:45 h von 7:48 h' })
+    expect(templateCellHours([], berta, 0, 'day').showsFree).toBe(false)
+    expect(templateCellHours(skipped, person(2, 'Berta', null), 4)).toEqual({ showsFree: false, title: de.weekTemplates.editor.noContract })
+  })
+})
 
-  it('computes the lines and the total from the entries being edited, for both kinds', () => {
-    expect(editor).toContain('templateHoursLine(templatePersonHours(entries.value, person, kind))')
-    expect(editor).toContain('templateTotalMinutes(entries.value, columns.value, kind)')
-    expect(editor).toContain('templateDayHours(entries.value, person, weekday, kind)')
-    expect(editor).toContain(':title="cellTitle(person, weekday)"')
-    expect(editor).toContain('e.total(formatDuration(total))')
-    // The former list below the grid (weekly hours only, red on any difference) is gone.
-    expect(editor).not.toContain('e.hoursLine')
+describe('the hours of the editor follow the draft (live, unsaved changes included)', () => {
+  it('gives each person shown a line and the total, recomputed from whatever entries it gets', () => {
+    let draft = annasWeek()
+    const before = templateHoursView(draft, [anna, berta])
+    expect(before.rows.map(row => [row.person.name, row.line.text, row.line.difference])).toEqual([
+      ['Anna', 'Arbeitszeit 38:30 h von 39:00 h', '(−0:30)'],
+      ['Berta', 'Arbeitszeit 0:00 h von 30:00 h', '(−30:00)'],
+    ])
+    expect(before.total).toBe(2310)
+    // An unsaved edit: a further 2. Pause on Anna's Tuesday changes her line and the total at once.
+    draft = enter(draft, [{ employeeId: 1, weekday: 1 }], { kind: 'break', start: 900, end: 930 })
+    const after = templateHoursView(draft, [anna, berta])
+    expect(after.rows[0]!.line).toMatchObject({ text: 'Arbeitszeit 38:00 h von 39:00 h', difference: '(−1:00)', tone: 'minus', strong: false })
+    expect(after.total).toBe(2280)
+    // Another scope („Für“) shows other people: only they count.
+    expect(templateHoursView(draft, [berta])).toMatchObject({ rows: [{ person: berta }], total: 0 })
+  })
+
+  it('counts a Tagesvorlage per person, the unplanned ones with „–“', () => {
+    const entries = enter([], [{ employeeId: 1, weekday: 0 }], { kind: 'special', start: 465, end: 990, breakStart: 720, breakEnd: 750 }, 'day')
+    const view = templateHoursView(entries, [anna, berta], 'day')
+    expect(view.rows.map(row => row.line.text)).toEqual(['Arbeitszeit 8:15 h von 7:48 h', '–'])
+    expect(view.total).toBe(495)
   })
 })

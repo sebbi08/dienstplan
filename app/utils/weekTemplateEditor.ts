@@ -394,7 +394,10 @@ export interface TemplateDayHours {
   minutes: number
   /** The daily target by the contract (0 on a day off). */
   target: number
-  /** The contract has this weekday free (a week template only): shown „frei“. */
+  /**
+   * The contract has this weekday (Monday–Friday) free, in a week template: target 0, „frei“ in an empty cell.
+   * Saturday and Sunday are never „frei“: they are filled with their times (templateDayKind 'weekend').
+   */
   free: boolean
   /** It has entries, but filling never writes them (a weekday off, or no contract hours): they do not count. */
   skipped: boolean
@@ -414,7 +417,7 @@ export function templateDayHours(
   const hasContract = person.weeklyMinutes !== null
   const isDay = kind === 'day'
   const target = isDay ? templateTypicalDayTarget(person) : templateWeekdayTarget(person, weekday)
-  const free = !isDay && hasContract && !worksOnWeekday(person.workdays, weekday)
+  const free = !isDay && hasContract && !isTemplateWeekend(weekday) && !worksOnWeekday(person.workdays, weekday)
   const filled = hasContract && (isDay || target > 0 || isTemplateWeekend(weekday))
   return { minutes: filled && day.length > 0 ? dayCredit(day, target) : 0, target, free, skipped: !filled && day.length > 0 }
 }
@@ -426,22 +429,65 @@ export function templateWeeklyMinutes(entries: WeekTemplateEntryDto[], person: W
   return total
 }
 
+/**
+ * The weekly target as the hours account adds it up: the sum of the rounded daily targets of the week (19:30 h on 4
+ * days = 4 × 293 = 19:32), so a template the account sees as even shows „±0:00“; null without contract hours.
+ */
+export function templateWeeklyTarget(person: WeekTemplateStaffDto): number | null {
+  if (person.weeklyMinutes === null) return null
+  let total = 0
+  for (let weekday = 0; weekday < TEMPLATE_WEEKDAYS; weekday++) total += templateWeekdayTarget(person, weekday)
+  return total
+}
+
 /** What the template plans for a person against the contract: a week's hours, or a Tagesvorlage's daily target. */
 export interface TemplatePersonHours {
   planned: number
-  /** Null without contract hours (nothing to compare with). */
+  /** Null without contract hours, or when not planned in a Tagesvorlage (nothing to compare with). */
   target: number | null
+  /** A Tagesvorlage without any entry of the person: inserting it never touches them, so no comparison („–“). */
+  unplanned: boolean
 }
 
 export function templatePersonHours(entries: WeekTemplateEntryDto[], person: WeekTemplateStaffDto, kind: TemplateKind = 'week'): TemplatePersonHours {
-  const target = person.weeklyMinutes === null ? null : kind === 'day' ? templateTypicalDayTarget(person) : person.weeklyMinutes
-  const planned = kind === 'day' ? templateDayHours(entries, person, 0, 'day').minutes : templateWeeklyMinutes(entries, person)
-  return { planned, target }
+  if (kind === 'week') return { planned: templateWeeklyMinutes(entries, person), target: templateWeeklyTarget(person), unplanned: false }
+  if (!entries.some(entry => entry.employeeId === person.id && entry.weekday === 0)) return { planned: 0, target: null, unplanned: true }
+  const target = person.weeklyMinutes === null ? null : templateTypicalDayTarget(person)
+  return { planned: templateDayHours(entries, person, 0, 'day').minutes, target, unplanned: false }
 }
 
 /** The row „Gesamt“: the working time of everyone shown. */
 export function templateTotalMinutes(entries: WeekTemplateEntryDto[], people: WeekTemplateStaffDto[], kind: TemplateKind = 'week'): number {
   return people.reduce((sum, person) => sum + templatePersonHours(entries, person, kind).planned, 0)
+}
+
+/** The line under a person's name, see templateHoursLine. */
+export type TemplateHoursLine = ReturnType<typeof templateHoursLine>
+
+/**
+ * Everything the editor shows of the hours, from the draft it is given (the page passes its unsaved entries, so every
+ * change shows at once): one line per person shown, in their order, and the row „Gesamt“.
+ */
+export function templateHoursView(
+  entries: WeekTemplateEntryDto[], people: WeekTemplateStaffDto[], kind: TemplateKind = 'week',
+): { rows: { person: WeekTemplateStaffDto; line: TemplateHoursLine }[]; total: number } {
+  const hours = people.map(person => ({ person, hours: templatePersonHours(entries, person, kind) }))
+  return {
+    rows: hours.map(({ person, hours }) => ({ person, line: templateHoursLine(hours) })),
+    total: hours.reduce((sum, row) => sum + row.hours.planned, 0),
+  }
+}
+
+/**
+ * A cell of the grid: „frei“ only in an empty cell of a free weekday (Mon–Fri; a skipped entry there keeps the cell
+ * grey without the label), and the working-time line of its tooltip (templateDayTitle).
+ */
+export function templateCellHours(
+  entries: WeekTemplateEntryDto[], person: WeekTemplateStaffDto, weekday: number, kind: TemplateKind = 'week',
+): { showsFree: boolean; title: string | null } {
+  const day = templateDayHours(entries, person, weekday, kind)
+  const hasEntries = entries.some(inCell({ employeeId: person.id, weekday }))
+  return { showsFree: day.free && !hasEntries, title: templateDayTitle(day, hasEntries, person.weeklyMinutes !== null) }
 }
 
 /** More than this off the target is shown bold. */
@@ -455,6 +501,7 @@ export function hoursDifferenceTone(difference: number): { tone: 'plus' | 'minus
 /** The line under a person's name: „Arbeitszeit 38:30 h von 39:00 h“ and the difference „(−0:30)“ shown in its colour. */
 export function templateHoursLine(hours: TemplatePersonHours): { text: string; difference: string | null; tone: 'plus' | 'minus' | 'even'; strong: boolean } {
   const e = de.weekTemplates.editor
+  if (hours.unplanned) return { text: e.notPlanned, difference: null, tone: 'even', strong: false }
   if (hours.target === null) return { text: e.workTime(formatDuration(hours.planned)), difference: null, tone: 'even', strong: false }
   const difference = hours.planned - hours.target
   return {
