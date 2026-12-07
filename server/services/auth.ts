@@ -45,23 +45,35 @@ function hasLeft(db: Db, row: typeof users.$inferSelect, today: IsoDate): boolea
   return employee?.leftOn != null && employee.leftOn < today
 }
 
-export function login(db: Db, username: string, password: string, now: Date = new Date()): LoginResult {
-  const user = db.select().from(users).where(eq(users.username, normalizeUsername(username))).get()
-  if (!user || !user.active) return { ok: false, reason: 'invalid' }
-  if (user.lockedUntil && user.lockedUntil > now.toISOString()) return { ok: false, reason: 'locked' }
+/**
+ * The account's password check with the sign-in's protection: a running lock refuses, a wrong password counts and the
+ * MAX_FAILED_LOGINS-th in a row locks the account for LOCK_MINUTES, the right one starts the count anew. The sign-in and
+ * the re-authentication of „Meine Tablet-PIN ändern“ (verifyOwnPassword) share it, so neither can be used to guess the
+ * password past the other's lock.
+ */
+function checkPassword(db: Db, user: typeof users.$inferSelect, password: string, now: Date): 'ok' | 'invalid' | 'locked' {
+  if (user.lockedUntil && user.lockedUntil > now.toISOString()) return 'locked'
 
   if (!verifyPassword(password, user.passwordHash)) {
     const failed = user.failedLogins + 1
     if (failed >= MAX_FAILED_LOGINS) {
       const lockedUntil = new Date(now.getTime() + LOCK_MINUTES * 60_000).toISOString()
       db.update(users).set({ failedLogins: 0, lockedUntil }).where(eq(users.id, user.id)).run()
-      return { ok: false, reason: 'locked' }
+      return 'locked'
     }
     db.update(users).set({ failedLogins: failed }).where(eq(users.id, user.id)).run()
-    return { ok: false, reason: 'invalid' }
+    return 'invalid'
   }
 
   db.update(users).set({ failedLogins: 0, lockedUntil: null }).where(eq(users.id, user.id)).run()
+  return 'ok'
+}
+
+export function login(db: Db, username: string, password: string, now: Date = new Date()): LoginResult {
+  const user = db.select().from(users).where(eq(users.username, normalizeUsername(username))).get()
+  if (!user || !user.active) return { ok: false, reason: 'invalid' }
+  const checked = checkPassword(db, user, password, now)
+  if (checked !== 'ok') return { ok: false, reason: checked }
   // Only after the right password, so the answer tells nothing to someone who does not know it.
   if (hasLeft(db, user, todayIso(now))) return { ok: false, reason: 'left' }
   return { ok: true, user: toSessionUser(db, user) }
@@ -71,6 +83,18 @@ export function login(db: Db, username: string, password: string, now: Date = ne
 export function getActiveUser(db: Db, id: number, today: IsoDate = todayIso()): SessionUser | null {
   const row = db.select().from(users).where(eq(users.id, id)).get()
   return row && row.active && !hasLeft(db, row, today) ? toSessionUser(db, row) : null
+}
+
+/**
+ * Re-authentication of the signed-in account with its password, counted like a sign-in (checkPassword): 429
+ * login_locked while (or as soon as) the account is locked, 400 wrong_password otherwise.
+ */
+export function verifyOwnPassword(db: Db, userId: number, password: string, now: Date = new Date()): void {
+  const user = db.select().from(users).where(eq(users.id, userId)).get()
+  if (!user) throw new ServiceError(404, 'user_not_found')
+  const checked = checkPassword(db, user, password, now)
+  if (checked === 'locked') throw new ServiceError(429, 'login_locked')
+  if (checked === 'invalid') throw new ServiceError(400, 'wrong_password')
 }
 
 export function assertPasswordStrength(password: string): void {

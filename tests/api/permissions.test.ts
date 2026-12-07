@@ -46,6 +46,8 @@ const USER_ROUTES = [
   'my/leave-forfeit/read.post.ts',
   // „Offen für dich“: the own employee's open items, from the session alone.
   'my/open-items.get.ts',
+  // „Meine Tablet-PIN ändern“: the own employee's PIN, from the session alone, after the own password (403 no_employee without one).
+  'my/pin.put.ts',
   // Renders a print page with the caller's cookie; that page's API calls check the permissions.
   'pdf.get.ts',
   // The facility name in the header (the own facility; the Träger's switcher lists all of them).

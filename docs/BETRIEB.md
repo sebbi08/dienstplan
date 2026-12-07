@@ -2289,6 +2289,22 @@ sie auf. Auf dem Handy lässt sich die Tabelle der Konten seitlich wischen.
 - **Freischalten:** Auf der Seite des Mitarbeiters steht bei einer gesperrten PIN „PIN gesperrt bis 14:35.“ bzw.
   „PIN dauerhaft gesperrt – Freischaltung durch die Leitung oder den Träger nötig.“. Auch wenn eine Sperre schon
   abgelaufen ist, steht dort, wie viele Sperren es seit der letzten richtigen Eingabe gab und was die nächste bedeutet
+- **Die eigene PIN selbst ändern:** Wer ein eigenes Konto hat, das mit einem Mitarbeiter verknüpft ist (Mitarbeiter,
+  Gruppenleitung, Leitung, auch der Träger mit eigenem Mitarbeiter-Eintrag), ändert seine PIN unter **Passwort ändern**
+  im Abschnitt **„Meine Tablet-PIN ändern“**: eigenes Passwort, dann die neue PIN zweimal. Nur mit dem eigenen Konto,
+  **nie am Tablet**, und erst nach dem ersten eigenen Passwort.
+  - Dabei gehen **keine leicht zu erratenden PINs**: nicht 6 gleiche Ziffern (111111) und keine Reihe auf- oder
+    abwärts (123456, 654321, 012345) – „Diese PIN ist zu leicht zu erraten …“. Leitung und Träger können im Büro
+    weiterhin jede 6-stellige PIN setzen (für sie ändert sich nichts).
+  - Ein **falsches Passwort** zählt wie eine falsche Anmeldung: Nach 5 falschen Versuchen (Anmeldung und PIN-Formular
+    zusammen) ist das Konto 15 Minuten gesperrt – auch für die Anmeldung.
+  - Ob jemand anderes dieselbe PIN hat, wird **nicht** geprüft und nie gemeldet – sonst würde die App verraten, dass
+    eine andere Person diese PIN benutzt. Am Tablet wählt jede Person zuerst ihren Namen, gleiche PINs stören also nicht.
+  - Die neue PIN wirkt wie eine neue PIN aus dem Büro: Eine Sperre der PIN ist aufgehoben, und was am Tablet noch mit
+    der alten PIN offen ist (Kinder, „Dienstplan bearbeiten“, Unterschreiben), endet sofort. Die PIN selbst wird nirgends
+    angezeigt oder protokolliert (ein Protokoll für PIN-Änderungen gibt es auch im Büro nicht).
+  - Wer kein eigenes Konto hat, bekommt die PIN weiter von Leitung oder Träger; die können jede PIN auch weiterhin
+    setzen, löschen und freischalten.
   (z. B. „2 Sperren seit der letzten richtigen Eingabe – die nächste ist dauerhaft.“). Solange es mindestens eine
   Sperre gab, haben Leitung und Träger den Knopf **„PIN freischalten“**: Danach geht die PIN sofort wieder und die
   nächste Sperre dauert wieder 15 Minuten. Eine neue PIN setzen schaltet ebenfalls frei.
@@ -4020,7 +4036,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   solange „Kontakte: ansehen“ für sie an ist, Abschnitt 28),
   **Kasse**, **Benutzer & Rechte**, **Einstellungen** und (nur der Träger) **Datenschutz & Löschen**; wer
   „Bewerbungen & Hospitationen“ sehen darf, aber nicht die Liste der Mitarbeitenden, findet sie ebenfalls dort.
-  **Passwort ändern** und **Abmelden** stehen bei jedem am Ende des Menüs.
+  **Passwort ändern** und **Abmelden** stehen bei jedem am Ende des Menüs. Unter **Passwort ändern** ändert, wer mit
+  einem Mitarbeiter verknüpft ist, auch die eigene Tablet-PIN („Meine Tablet-PIN ändern“, Abschnitt 15).
   - **Schließzeiten** sind ein Reiter von **Kalender**; **Krankheitstage**, **Bewerbungen & Hospitationen**,
     **Unterschriften** (früher unter „Dokumente“) und **Unfälle** der Mitarbeitenden Reiter von **Mitarbeitende**; die
     **Unfälle** der Kinder ein Reiter von **Kinder** (Bereich „Kinder“) – beide Unfall-Reiter ersetzen den früheren
@@ -4660,7 +4677,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   („Stempeln über“, Pausen) ändert nur der Träger. Neu: Auch die Leitung kann ihre eigenen Stempel-Einstellungen nicht
   mehr ändern.
 - **PINs** setzen, löschen und entsperren nur **Leitung** und **Träger** – auch wer „Mitarbeiter pflegen“ hat, nicht.
-  Eine PIN für eine Person mit Träger-Konto setzt nur der Träger.
+  Eine PIN für eine Person mit Träger-Konto setzt nur der Träger. Die **eigene** PIN ändert jede Person mit eigenem,
+  verknüpftem Konto selbst (**Passwort ändern → „Meine Tablet-PIN ändern“**, mit dem eigenen Passwort, nie am Tablet;
+  Abschnitt 15, „Stempel-PIN“) – dafür braucht es kein Recht.
 - **Zugänge verwalten:** Der Träger verwaltet alle Konten. Die Leitung verwaltet Leitungs-, Gruppenleitungs-,
   Mitarbeiter- und Tablet-Konten ihrer Einrichtung (die Rechte einer Gruppenleitung aber nicht). Wer sonst „Zugänge
   verwalten“ bekommt (z. B. eine Gruppenleitung oder ein Mitarbeiter), verwaltet nur Tablet-Konten.

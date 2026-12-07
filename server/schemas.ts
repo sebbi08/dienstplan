@@ -52,6 +52,12 @@ const label = z.string().max(100)
 export const idParams = z.object({ id: z.coerce.number().int().positive() })
 /** The format (exactly six digits) is checked by setPin, so the form shows „Die PIN muss aus 6 Ziffern bestehen.“. */
 export const pinSchema = z.object({ pin: z.string().max(20) })
+/** „Meine Tablet-PIN ändern“: the own password and the new PIN twice; changeOwnPin checks the rest (server/services/ownPin.ts). */
+export const ownPinSchema = z.object({
+  currentPassword: z.string().max(200),
+  pin: z.string().max(20),
+  pinRepeat: z.string().max(20),
+})
 export const terminalStampSchema = z.object({ employeeId: z.number().int(), pin: z.string().max(10), action: z.enum(['in', 'out']) })
 /**
  * The tablet's offline queue (docs/BETRIEB.md „Stempeln ohne Netz am Tablet“): its clock now, and per stamp the random
