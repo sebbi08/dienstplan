@@ -140,6 +140,18 @@ describe('route access per role (unchanged by the permissions)', () => {
         expect(accountRedirect(path, withEmployee(role, null)), `${role} ${path} without employee`).toBe('/')
       }
     }
+    // Every spelling the router opens as the same page (case, trailing or repeated slashes, escapes) counts the same.
+    const spellings = ['/Handbook', '/handbook/', '/HANDBOOK//', '/print/handbook/alle/', '/print/Handbook/alle', '/print//handbook/ALLE',
+      '/%68andbook', '/handbook?x=1', '/handbook#dienstplan']
+    for (const path of spellings) {
+      expect(accountRedirect(path, withEmployee('observer', 4)), path).toBe('/')
+      expect(accountRedirect(path, withEmployee('group_lead', 4)), path).toBe('/')
+      expect(accountRedirect(path, withEmployee('admin', null)), path).toBeUndefined()
+    }
+    for (const path of ['/my/guide/', '/MY/Guide', '/print/handbook/Mitarbeitende/']) {
+      expect(accountRedirect(path, withEmployee('observer', null)), path).toBe('/')
+      expect(accountRedirect(path, withEmployee('observer', 4)), path).toBeUndefined()
+    }
     // Without role and employee (an old caller) nothing of it opens; the tablet never (its own rule).
     expect(accountRedirect('/handbook', { mustChangePassword: false, can: () => true })).toBe('/')
     for (const path of [...chapters, ...guide]) expect(tabletMayOpen(path), path).toBe(false)

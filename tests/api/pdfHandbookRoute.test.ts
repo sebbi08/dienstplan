@@ -60,6 +60,16 @@ describe('GET /api/pdf for the handbook', () => {
     expect(await status('observer', null, path)).toBe(403)
   })
 
+  it('judges every spelling the router accepts like the plain address', async () => {
+    for (const path of ['/print/handbook/alle/', '/print/Handbook/alle', '/print/handbook/ALLE', '/print/handbook/Kinder/']) {
+      expect(PDF_PATH.test(path), path).toBe(true)
+      expect(await status('observer', 4, path), path).toBe(403)
+      expect(await status('admin', null, path), path).toBe(200)
+    }
+    expect(await status('observer', null, '/print/handbook/Mitarbeitende/')).toBe(403)
+    expect(await status('observer', 4, '/print/handbook/Mitarbeitende/')).toBe(200)
+  })
+
   it('leaves the other print paths to the renderer and the page (as before)', async () => {
     expect(await status('observer', 4, '/print/2026/12')).toBe(200)
   })

@@ -8,6 +8,8 @@ import { STAFF_GUIDE } from '~/utils/handbookContent'
  * chips to its parts. Accounts with a linked employee open it, Träger and Leitung too (they reach it from
  * the handbook, „So sieht es für Mitarbeitende aus“). Never at the tablet.
  */
+// The page guard (app/middleware/handbook.ts): a linked employee, Träger and Leitung, in any spelling of the address.
+definePageMeta({ handbook: 'guide', middleware: 'handbook' })
 const t = de.handbook
 useHead({ title: t.guideTitle })
 const guide = buildChapter(STAFF_GUIDE)

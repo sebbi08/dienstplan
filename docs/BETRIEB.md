@@ -4194,7 +4194,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Urlaub“ führt es Mitarbeitende zum passenden Teil der Anleitung. Am Tablet gibt es das „?“ nicht.
 - **Wer die Seiten öffnet** (auch über die Adresse und als PDF): das Handbuch mit seinen Ausdrucken nur Leitung und
   Träger, die Anleitung (auch ihr Ausdruck) jedes Konto mit verknüpftem Mitarbeiter sowie Leitung und Träger. Alle
-  anderen landen auf der Startseite, das PDF lehnt der Server ab; das Tablet öffnet keine der Seiten.
+  anderen landen auf der Startseite (egal wie die Adresse geschrieben ist, z. B. „/Handbook/“), das PDF lehnt der
+  Server ab; das Tablet öffnet keine der Seiten. Die drei Seiten prüfen das zusätzlich selbst.
 - **Pflege (für die Betreuung der App):** Die Texte stehen als Markdown in `content/handbuch/` (eine Datei je Kapitel,
   `mitarbeitende.md` für die Anleitung), die Reihenfolge in `app/utils/handbookContent.ts`. Erlaubt sind nur Überschriften
   (`#`, `##`, `###`), Absätze, Listen, **fett**, Links auf Sprungmarken (`#…`) oder Seiten der App (`/…`) und Hinweise

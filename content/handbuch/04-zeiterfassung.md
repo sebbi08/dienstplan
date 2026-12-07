@@ -36,8 +36,9 @@ Tag; trag dort die richtige Zeit ein. Die Person selbst sieht in „Mein Dienstp
 Leitung trägt die Zeit nach.“
 
 **Offline-Stempel – bitte prüfen:** Hatte das Kita-Tablet kein Internet, speichert es die Stempel und überträgt sie
-später. Stempel, die dabei nicht übernommen werden konnten (zum Beispiel mit falscher PIN), stehen oben in dieser Liste.
-Trag die Zeit bei Bedarf selbst ein und tippe auf **„Geprüft“**.
+später. Stempel, die dabei nicht übernommen werden konnten (zum Beispiel mit falscher PIN), stehen unter „Offene
+Zeiträume“ im gelben Kasten **„Offline-Stempel – bitte prüfen“** (nur, solange es welche gibt). Ein Tipp öffnet Person
+und Tag; trag die Zeit bei Bedarf ein und tippe auf **„Geprüft“**.
 
 ## Zu spät und früher gegangen
 

@@ -10,6 +10,8 @@ import { HANDBOOK_CHAPTERS } from '~/utils/handbookContent'
  * chapters of content/handbuch one below the other, the table of contents with jump links (beside the text on wide
  * screens, folded above it on phones), a search over the whole text and „Drucken / als PDF“ for all or one chapter.
  */
+// The page guard (app/middleware/handbook.ts): Träger and Leitung only, in any spelling of the address.
+definePageMeta({ handbook: 'handbook', middleware: 'handbook' })
 const t = de.handbook
 useHead({ title: t.title })
 const chapters = HANDBOOK_CHAPTERS.map(buildChapter)

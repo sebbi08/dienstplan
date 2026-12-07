@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { handbookPageAccess, handbookPagePath, normalizeHandbookPath } from '../../shared/domain/handbookAccess'
 import { de } from '../../app/locales/de'
 import {
   buildChapter, chapterToc, handbookAnchors, handbookSections, helpLinkTarget, helpMenu, HELP_TOPICS, originalIndexOf, searchFold, searchHandbook,
@@ -148,6 +149,32 @@ describe('the handbook\'s files', () => {
       // The reader knows no nested lists: an indented item would run into the line above it.
       expect(entry.source, entry.file).not.toMatch(/^ +(?:[-*]|\d+\.) /m)
     }
+  })
+})
+
+describe('the pages\' own guard (defence in depth)', () => {
+  it('is declared by the handbook, the staff guide and the print page, each with its kind', () => {
+    const pages: [string, string][] = [['app/pages/handbook.vue', 'handbook'], ['app/pages/my/guide.vue', 'guide'],
+      ['app/pages/print/handbook/[chapter].vue', 'print']]
+    for (const [file, kind] of pages) {
+      expect(readFileSync(join(process.cwd(), file), 'utf8'), file).toMatch(new RegExp(`definePageMeta\\(\\{[^}]*handbook: '${kind}', middleware: 'handbook'`))
+    }
+    expect(readFileSync(join(process.cwd(), 'app/middleware/handbook.ts'), 'utf8')).toContain('handbookPageAccess(handbookPagePath(')
+  })
+
+  it('judges the matched page by its canonical address, the print page by its chapter in lower case', () => {
+    expect(handbookPagePath('handbook')).toBe('/handbook')
+    expect(handbookPagePath('guide')).toBe('/my/guide')
+    expect(handbookPagePath('print', 'Mitarbeitende')).toBe('/print/handbook/mitarbeitende')
+    expect(handbookPagePath('print', ['KINDER'])).toBe('/print/handbook/kinder')
+    expect(handbookPagePath('print', undefined)).toBe('/print/handbook/alle')
+    const observer = { role: 'observer', employeeId: 4 }
+    expect(handbookPageAccess(handbookPagePath('print', 'Mitarbeitende'), observer)).toBe(true)
+    expect(handbookPageAccess(handbookPagePath('print', 'Alle'), observer)).toBe(false)
+    expect(handbookPageAccess(handbookPagePath('handbook'), { role: 'terminal', employeeId: null })).toBe(false)
+    expect(normalizeHandbookPath('/Print//Handbook/ALLE/?x=1#y')).toBe('/print/handbook/alle')
+    expect(normalizeHandbookPath('/%zz')).toBe('/%zz')
+    expect(normalizeHandbookPath('/')).toBe('/')
   })
 })
 

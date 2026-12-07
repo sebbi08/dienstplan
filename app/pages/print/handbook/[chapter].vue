@@ -11,12 +11,13 @@ import { formatDate } from '~/utils/format'
  * (/print/handbook/mitarbeitende). An unknown name prints the whole handbook. The handbook only for Träger and
  * Leitung, the guide also for a linked employee (shared/domain/handbookAccess.ts; the PDF route asks there too).
  */
-definePageMeta({ layout: false })
+// The page guard (app/middleware/handbook.ts) judges the chapter in lower case, like `name` below.
+definePageMeta({ layout: false, handbook: 'print', middleware: 'handbook' })
 useHead({ style: [{ innerHTML: '@page { size: A4 portrait !important; margin: 14mm !important; }' }] })
 
 const t = de.handbook
 const route = useRoute()
-const name = computed(() => String(route.params.chapter ?? HANDBOOK_PRINT_ALL))
+const name = computed(() => String(route.params.chapter ?? HANDBOOK_PRINT_ALL).toLowerCase())
 const staff = computed(() => name.value === STAFF_GUIDE.id)
 const chapters = computed(() => {
   if (staff.value) return [buildChapter(STAFF_GUIDE)]

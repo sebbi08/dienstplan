@@ -22,12 +22,41 @@ export interface HandbookViewer {
 const isManager = (viewer: HandbookViewer) => viewer.role === 'admin' || viewer.role === 'provider'
 
 /**
- * Whether the viewer may open the page at `path` (without query), or null when the page is none of the handbook's.
+ * The address as the router matches it: without query and anchor, decoded, lower case, without repeated and trailing
+ * slashes – the router opens „/Handbook“, „/handbook/“ or „/print/handbook/ALLE/“ as the same page, so the rule must
+ * judge them alike.
  */
-export function handbookPageAccess(path: string, viewer: HandbookViewer): boolean | null {
+export function normalizeHandbookPath(path: string): string {
+  let plain = path.split(/[?#]/)[0] ?? ''
+  try {
+    plain = decodeURIComponent(plain)
+  }
+  catch { /* a broken escape stays as it is */ }
+  return plain.toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/'
+}
+
+/**
+ * Whether the viewer may open the page at `path` (any spelling the router accepts), or null when the page is none of
+ * the handbook's.
+ */
+export function handbookPageAccess(rawPath: string, viewer: HandbookViewer): boolean | null {
+  const path = normalizeHandbookPath(rawPath)
   const print = PRINT.exec(path)
   const guide = path === STAFF_GUIDE_PATH || (print !== null && print[1] === STAFF_GUIDE_ID)
   if (!guide && path !== HANDBOOK_PATH && print === null) return null
   if (viewer.role === 'terminal') return false
   return guide ? isManager(viewer) || viewer.employeeId !== null : isManager(viewer)
+}
+
+/** The kinds of handbook page, as the pages name themselves in their page meta (`handbook`, for app/middleware/handbook.ts). */
+export type HandbookPageKind = 'handbook' | 'guide' | 'print'
+
+/**
+ * The canonical address of a handbook page from the matched route (whatever spelling was typed): the page guard asks
+ * handbookPageAccess with it. The print page by its chapter (lower case, like the page reads it).
+ */
+export function handbookPagePath(kind: HandbookPageKind, chapter?: unknown): string {
+  if (kind === 'handbook') return HANDBOOK_PATH
+  if (kind === 'guide') return STAFF_GUIDE_PATH
+  return `/print/handbook/${String(Array.isArray(chapter) ? chapter[0] : chapter ?? '').toLowerCase() || 'alle'}`
 }
