@@ -198,8 +198,10 @@ function openSend(row: EmployeeRequiredDocumentDto) {
     <p v-if="!rows?.length" class="text-sm text-gray-500">{{ t.boxNone }}</p>
     <ul v-else class="divide-y divide-gray-100">
       <li v-for="row in rows" :key="row.typeId" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
-        <div class="min-w-0 flex-1">
-          <div class="font-medium">{{ row.name }}</div>
+        <!-- Never narrower than its name: with the action buttons beside it the block would shrink to nothing and the
+             name would run under the state badge. -->
+        <div class="min-w-48 flex-1">
+          <div class="font-medium break-words">{{ row.name }}</div>
           <div class="text-xs text-gray-500">
             {{ de.personnel.folders[row.folder] }}<template v-if="row.mode === 'inspection'"> · {{ t.inspectionOnly }}</template>
           </div>
@@ -211,7 +213,7 @@ function openSend(row: EmployeeRequiredDocumentDto) {
           <div v-else-if="row.mode === 'file' && row.inspection" class="text-xs text-amber-800">{{ t.readOnlyRecord }}</div>
           <div v-if="row.history.length" class="text-xs text-gray-500">{{ t.historyTitle }}: {{ historyText(row) }}</div>
         </div>
-        <UBadge size="sm" variant="soft" :color="tone[row.state]" :label="stateText(row)" />
+        <UBadge size="sm" variant="soft" :color="tone[row.state]" :label="stateText(row)" class="shrink-0" />
         <div v-if="row.mode === 'inspection' || row.inspection" class="flex flex-wrap gap-1">
           <UButton
             v-if="row.mode === 'inspection' && !row.retired" size="xs" color="neutral" variant="outline" icon="i-lucide-eye" :label="row.inspection ? t.recordAgain : t.record"
