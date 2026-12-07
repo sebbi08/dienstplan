@@ -63,19 +63,36 @@ export function documentGroups(documents: ChildMovePreviewDto['documents']): Mov
   }))
 }
 
-/** The parent meetings first (one group), then the Bögen by the category of their template, those without one last. */
+const sameHeading = (a: string, b: string) => a.localeCompare(b, 'de', { sensitivity: 'accent' }) === 0
+
+/**
+ * The parent meetings first (one group), then the Bögen by the category of their template, those without one last. A
+ * real category named like one of the fixed headings („Elterngespräche“, „Ohne Kategorie“) keeps its name; the fixed
+ * group then gets a heading of its own, so no two boxes read alike (as `groupTemplateChoices` does for the pickers).
+ */
 export function formGroups(preview: Pick<ChildMovePreviewDto, 'forms' | 'meetings'>): MoveGroup[] {
   const m = de.childMove
+  const categories = preview.forms.flatMap(form => (form.category === null ? [] : [form.category]))
+  const clashes = (heading: string) => categories.some(category => sameHeading(category, heading))
   const meetings: MoveGroup[] = preview.meetings.length === 0 ? [] : [{
-    key: 'meetings', label: m.meetingsGroup, hint: null,
+    key: 'meetings', label: clashes(m.meetingsGroup) ? m.meetingsGroupClash : m.meetingsGroup, hint: null,
     entries: preview.meetings.map(meeting => ({
       key: `meeting:${meeting.id}` as const, label: withDate(de.parentMeetings.kinds[meeting.kind] ?? meeting.kind, meeting.date), hint: null,
     })),
   }]
+  const none = clashes(de.forms.categories.none) ? de.forms.categories.noneClash : de.forms.categories.none
   return [...meetings, ...grouped(preview.forms, form => ({
-    key: `category:${form.category ?? ''}`, label: form.category ?? m.noCategory, rank: form.categoryRank,
+    key: `category:${form.category ?? ''}`, label: form.category ?? none, rank: form.categoryRank,
     entry: { key: `form:${form.id}`, label: withDate(form.title, form.date), hint: form.noTemplate ? 'noTemplate' : null },
   }))]
+}
+
+/**
+ * The hints only some items of a group have (a hint of all of them is the group's own): named under the closed group
+ * as „teils: …“, so opening it is never needed to see one.
+ */
+export function partlyHints(group: MoveGroup): ChildMoveHint[] {
+  return [...new Set(group.entries.flatMap(entry => (entry.hint ? [entry.hint] : [])))]
 }
 
 /** The box of a group: ticked, partly ticked („–“) or not ticked. */
@@ -90,11 +107,14 @@ export function groupCount(group: MoveGroup, selected: ReadonlySet<string>): str
   return ticked === 0 || ticked === group.entries.length ? String(group.entries.length) : de.childMove.someOf(ticked, group.entries.length)
 }
 
-/** A copy of the ticked keys with a whole group (or a single item, as a group of one) ticked or not. */
-export function withEntries(selected: ReadonlySet<string>, group: Pick<MoveGroup, 'entries'>, on: boolean): Set<string> {
+/**
+ * A copy of the ticked keys with a whole group (or a single item, as a group of one) ticked or not. `on` is what the
+ * box reports: only `true` ticks (a click on a partly ticked box reports `true`, so it ticks all).
+ */
+export function withEntries(selected: ReadonlySet<string>, group: Pick<MoveGroup, 'entries'>, on: boolean | 'indeterminate'): Set<string> {
   const next = new Set(selected)
   for (const entry of group.entries) {
-    if (on) next.add(entry.key)
+    if (on === true) next.add(entry.key)
     else next.delete(entry.key)
   }
   return next

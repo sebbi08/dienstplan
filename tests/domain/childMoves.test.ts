@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { allEntryKeys, documentGroups, formGroups, groupCount, groupState, moveItemText, selectionOf, withEntries } from '../../app/utils/childMoves'
+import {
+  allEntryKeys, documentGroups, formGroups, groupCount, groupState, moveItemText, partlyHints, selectionOf, withEntries,
+} from '../../app/utils/childMoves'
 import { CHILD_MOVE_BLOCKS, fullSelection } from '../../shared/domain/childMoves'
 
 describe('the lines of the „Verschiebe-Protokoll“', () => {
@@ -69,10 +71,23 @@ describe('the groups of the dialog (per category)', () => {
     expect(groups[1]!.entries[0]!.label).toBe('Portfolio (01.03.2026)')
   })
 
-  it('keeps a hint at the item when not every item of the group has it', () => {
-    const [group] = formGroups({ meetings: [], forms: [form(1, 'A', 'K', 0, true), form(2, 'B', 'K', 0, false)] })
+  it('keeps a hint at the item when not every item of the group has it, and names it under the closed group', () => {
+    const [group] = formGroups({ meetings: [], forms: [form(1, 'A', 'K', 0, true), form(2, 'B', 'K', 0, false), form(3, 'C', 'K', 0, true)] })
     expect(group!.hint).toBeNull()
-    expect(group!.entries.map(entry => entry.hint)).toEqual(['noTemplate', null])
+    expect(group!.entries.map(entry => entry.hint)).toEqual(['noTemplate', null, 'noTemplate'])
+    expect(partlyHints(group!)).toEqual(['noTemplate'])
+    // A hint of all items is the group's own: nothing „teils“.
+    const [all] = documentGroups(documents.filter(entry => entry.typeName === 'Hausbesuch'))
+    expect([all!.hint, partlyHints(all!)]).toEqual(['otherType', []])
+  })
+
+  it('gives the fixed groups a heading of their own when a real category is named like them', () => {
+    const groups = formGroups({
+      meetings: [{ id: 7, date: '2026-03-01', kind: 'development' }],
+      forms: [form(1, 'Gesprächsbogen', 'Elterngespräche', 0), form(2, 'Lose', 'ohne kategorie', 1), form(3, 'Alt', null, Number.MAX_SAFE_INTEGER)],
+    })
+    expect(groups.map(group => group.label)).toEqual(['Elterngespräche (Termine)', 'Elterngespräche', 'ohne kategorie', 'Ohne Kategorie (keiner zugeordnet)'])
+    expect(new Set(groups.map(group => group.key)).size).toBe(4)
   })
 
   it('shows a group as ticked, partly ticked („–“) or not ticked, with the count', () => {
@@ -93,6 +108,9 @@ describe('the groups of the dialog (per category)', () => {
     // A single item is ticked the same way, as a group of one.
     expect([...withEntries(start, { entries: [groups[1]!.entries[1]!] }, true)]).toEqual(['document:1', 'document:4', 'form:9', 'document:5'])
     expect(start).toEqual(new Set(['document:1', 'document:4', 'form:9']))
+    // The box reports `true` for a click on a partly ticked group (ticks all); anything else unticks.
+    expect([...withEntries(new Set(['document:2']), groups[1]!, true)].sort()).toEqual(['document:2', 'document:5'])
+    expect([...withEntries(new Set(['document:2']), groups[1]!, 'indeterminate')]).toEqual([])
     const all = allEntryKeys([...groups, ...formGroups({ meetings: [{ id: 7, date: '2026-03-01', kind: 'final' }], forms: [] })])
     expect(all.sort()).toEqual(['document:1', 'document:2', 'document:3', 'document:4', 'document:5', 'meeting:7'])
   })

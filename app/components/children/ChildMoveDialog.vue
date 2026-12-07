@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { CHILD_MOVE_BLOCKS, type ChildMoveBlock, type ChildMovePreviewDto } from '#shared/domain/childMoves'
 import { de } from '~/locales/de'
-import {
-  allEntryKeys, documentGroups, formGroups, groupCount, groupState, moveItemText, selectionOf, withEntries, type MoveEntry,
-  type MoveGroup,
-} from '~/utils/childMoves'
+import { allEntryKeys, documentGroups, formGroups, moveItemText, selectionOf } from '~/utils/childMoves'
 import { errorMessage } from '~/utils/errors'
 
 /**
@@ -31,20 +28,10 @@ const formAndMeetingGroups = computed(() => (preview.value ? formGroups(preview.
 /** The ticked documents, Bögen and meetings („document:12“ …); a new set on each change, so the boxes follow. */
 const selected = ref(new Set<string>())
 const blocks = ref(new Set<ChildMoveBlock>())
-/** The categories opened with the arrow (closed to begin with). */
-const opened = ref(new Set<string>())
 
 function tickAll(value: boolean) {
   selected.value = new Set(value ? allEntryKeys([...docGroups.value, ...formAndMeetingGroups.value]) : [])
   blocks.value = new Set(value ? CHILD_MOVE_BLOCKS : [])
-}
-const tickGroup = (group: Pick<MoveGroup, 'entries'>, value: boolean | 'indeterminate') => {
-  selected.value = withEntries(selected.value, group, value === true)
-}
-const partlyHints = (group: MoveGroup) => [...new Set(group.entries.flatMap(entry => (entry.hint ? [entry.hint] : [])))]
-const tickEntry = (entry: MoveEntry, value: boolean | 'indeterminate') => tickGroup({ entries: [entry] }, value)
-const toggleOpen = (key: string) => {
-  opened.value = toggled(opened.value, key, !opened.value.has(key))
 }
 /** A copy of the set with the item ticked or not (a new set, so the checkboxes follow). */
 function toggled<T>(set: Set<T>, id: T, on: boolean | 'indeterminate'): Set<T> {
@@ -57,7 +44,6 @@ function toggled<T>(set: Set<T>, id: T, on: boolean | 'indeterminate'): Set<T> {
 async function loadPreview() {
   preview.value = null
   loadError.value = null
-  opened.value = new Set()
   if (targetId.value === undefined) return
   loading.value = true
   try {
@@ -142,34 +128,7 @@ const hint = 'text-xs text-amber-800'
           <section v-for="section in sections" :key="section.key" class="space-y-1">
             <h3 :class="h3">{{ section.title }}</h3>
             <p v-if="!section.groups.length" class="text-sm text-gray-500">{{ m.none }}</p>
-            <div v-for="group in section.groups" :key="group.key" :data-testid="`move-group-${group.key}`">
-              <div class="flex items-center gap-1">
-                <UCheckbox
-                  :model-value="groupState(group, selected)" class="min-h-11 items-center" :label="`${group.label} (${groupCount(group, selected)})`"
-                  :ui="{ label: 'font-medium' }" @update:model-value="value => tickGroup(group, value)"
-                />
-                <UButton
-                  color="neutral" variant="ghost" size="sm" class="min-h-11 min-w-11 justify-center"
-                  :icon="opened.has(group.key) ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-                  :aria-label="opened.has(group.key) ? m.collapse(group.label) : m.expand(group.label)" :aria-expanded="opened.has(group.key)"
-                  @click="toggleOpen(group.key)"
-                />
-              </div>
-              <p v-if="group.hint" :class="hint" class="ml-7">{{ m.hints[group.hint] }}</p>
-              <!-- A hint of only some items: named at the closed group, at the items once it is open. -->
-              <template v-if="!opened.has(group.key)">
-                <p v-for="itemHint in partlyHints(group)" :key="itemHint" :class="hint" class="ml-7">{{ m.partly(m.hints[itemHint]) }}</p>
-              </template>
-              <div v-if="opened.has(group.key)" class="ml-7">
-                <div v-for="entry in group.entries" :key="entry.key">
-                  <UCheckbox
-                    :model-value="selected.has(entry.key)" class="min-h-11 items-center" :label="entry.label"
-                    @update:model-value="value => tickEntry(entry, value)"
-                  />
-                  <p v-if="entry.hint" :class="hint" class="ml-7">{{ m.hints[entry.hint] }}</p>
-                </div>
-              </div>
-            </div>
+            <ChildrenCategoryPicker v-model:selected="selected" :groups="section.groups" />
           </section>
 
           <section class="space-y-1">

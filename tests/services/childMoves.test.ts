@@ -302,7 +302,7 @@ describe('moving a child with some parts not ticked', () => {
     const child = fullChild()
     const measlesType = documentTypeId(db, 1, 'Masernnachweis')
     const second = addDocument(child.id, measlesType, 'Impfpass Seite 2')
-    const third = addDocument(child.id, measlesType, 'Impfpass Seite 3')
+    addDocument(child.id, measlesType, 'Impfpass Seite 3')
     const secondForm = addForm(child.id, 'Entwicklungsbogen 2')
     const selection: ChildMoveSelection = { documentIds: [second, child.visit], formIds: [secondForm], meetingIds: [], blocks: [] }
 
@@ -314,7 +314,8 @@ describe('moving a child with some parts not ticked', () => {
     const [move] = childMovesOf(db, traegerOf(krippe), newId, TODAY)
     expect(move!.protocol.notTaken.filter(item => item.kind === 'document' || item.kind === 'form').map(item => item.label))
       .toEqual(['Impfpass', 'Impfpass Seite 3', 'Entwicklungsbogen'])
-    expect(third).toBeGreaterThan(second)
+    // The old record keeps all of them.
+    expect(countOf(childDocuments, child.id)).toBe(4)
   })
 
   it('takes nothing but master data and contact bans with an empty selection, and ignores ids of other children', () => {
