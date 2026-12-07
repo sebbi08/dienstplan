@@ -304,7 +304,11 @@ export const de = {
       takenIn: (month: string) => `Im ${month} genommen`,
       plannedLater: (count: number) => `+ ${count.toLocaleString('de-DE')} verplant`,
       available: 'Noch verfügbar',
-      hint: '„Dieser Monat“: Ist minus Soll wie im Stundenkonto (mit Zeiterfassung bis gestern), ohne Buchungen wie Auszahlungen. Die Spalte „Differenz“ vergleicht nur die Stempelzeiten mit dem Plan; der Rest kommt daher, dass der Plan selbst vom Soll abweicht.',
+      /** Under the tiles: the month tile's label, its end in the running month, and the column only while it shows values. */
+      hint: (current: boolean, untilYesterday: boolean, withColumn: boolean) =>
+        `${current ? '„Dieser Monat“' : 'Monat'}: Ist minus Soll wie im Stundenkonto`
+        + `${current ? (untilYesterday ? ' bis gestern (heute ist noch nicht fertig gestempelt)' : ' bis heute') : ''}, ohne Buchungen wie Auszahlungen.`
+        + (withColumn ? ' Die Spalte „Differenz“ vergleicht nur die Stempelzeiten mit dem Plan; der Rest kommt daher, dass der Plan selbst vom Soll abweicht.' : ''),
     },
     noOpenRecords: 'Keine offenen Zeiträume.', protocol: 'Protokoll', disabled: 'Die Zeiterfassung ist noch nicht aktiv (Einstellungen → Zeiterfassung → „Zeiterfassung ab“).',
     beforeStart: 'vor „Zeiterfassung ab“ – zählt nach Plan', removeAbsence: 'Abwesenheit entfernen', removeAbsenceConfirm: 'Abwesenheit entfernen? Alle Einträge dieses Tages im Dienstplan werden gelöscht.', open: 'offen',

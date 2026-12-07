@@ -32,7 +32,9 @@ const monthSpan = computed(() => {
     ? de.time.summary.wholeMonth
     : de.time.summary.monthUntil(formatDayMonth(until))
 })
-const columnSum = computed(() => differenceSum(props.days, props.summary.monthUntil))
+// Exactly the values the column „Differenz“ shows; null (line hidden) while it shows none.
+const columnSum = computed(() => differenceSum(props.days))
+const hint = computed(() => de.time.summary.hint(isCurrentMonth.value, props.summary.balanceUntil < props.today, columnSum.value !== null))
 const leave = computed(() => props.summary.leave)
 const closureOnlyNote = computed(() => {
   const closureOnly = leave.value?.closureOnly
@@ -79,6 +81,6 @@ const closureOnlyNote = computed(() => {
         </div>
       </template>
     </div>
-    <p class="mt-2 text-xs text-gray-500">{{ de.time.summary.hint }}</p>
+    <p class="mt-2 text-xs text-gray-500">{{ hint }}</p>
   </section>
 </template>

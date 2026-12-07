@@ -7,7 +7,7 @@ import { addAdjustment, createEmployee, setEntitlement } from '../../server/serv
 import { applyToCells } from '../../server/services/entries'
 import { getLeaveAccount } from '../../server/services/leave'
 import { addLeaveExtraDays } from '../../server/services/leaveExtraDays'
-import { stamp } from '../../server/services/timeTracking'
+import { getTimeMonth, stamp } from '../../server/services/timeTracking'
 import { getTimePage, seesLeaveOf } from '../../server/services/timeSummary'
 import { dateRange } from '../../shared/domain/dates'
 import { PERMISSION_KEYS, type PermissionKey } from '../../shared/domain/permissions'
@@ -37,6 +37,8 @@ describe('the month change of the summary (pure)', () => {
     ]
     expect(monthDelta(days, '2026-10-03')).toBe(32 - 68)
     expect(monthDelta(days, null)).toBeNull()
+    // Only days before „Stundenkonto ab“ so far: nothing counted yet, not „±0:00“.
+    expect(monthDelta(days, '2026-10-01')).toBeNull()
   })
 })
 
@@ -103,6 +105,21 @@ describe('the summary above the time sheet', () => {
     const { summary } = page(2026, 12, '2026-10-07')
     expect(summary.monthDelta).toBeNull()
     expect(summary.monthUntil).toBeNull()
+  })
+
+  it('a month before the hours account starts has no times either (not „±0:00“)', () => {
+    // Anna's weekly hours start on 2026-10-05: September is not in the account.
+    const { summary } = page(2026, 9, '2026-10-07')
+    expect(summary.monthDelta).toBeNull()
+    expect(summary.monthUntil).toBeNull()
+  })
+
+  it('without the summary flag the sheet is the plain time month (the printed sheet)', () => {
+    shifts(week)
+    const sheet = getTimeMonth(db, 1, anna, 2026, 10, '2026-10-07', 600, true)
+    const { summary, ...rest } = page(2026, 10, '2026-10-07')
+    expect(summary).toBeDefined()
+    expect(rest).toEqual(sheet)
   })
 
   it('shows the leave of the month’s year: entitlement, carry-over, extra days, taken and planned in the month, free', () => {

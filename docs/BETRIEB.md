@@ -22,7 +22,7 @@ Du brauchst dafür einen Linux-Server mit installiertem **Docker** (inklusive �
 - [15. Mitarbeitende](#15-mitarbeitende)
 - [16. Erinnerungen](#16-erinnerungen)
 - [17. Termine und automatische Ereignisse im Dienstplan und Jahreskalender](#17-termine-und-automatische-ereignisse-im-dienstplan-und-jahreskalender)
-- [18. Zeiterfassung: zu spät und früher gegangen](#18-zeiterfassung-zu-spät-und-früher-gegangen)
+- [18. Zeiterfassung: Übersicht, zu spät und früher gegangen](#18-zeiterfassung-übersicht-zu-spät-und-früher-gegangen)
 - [19. Dokumente: Vorlagen (Bögen und PDF-Formulare)](#19-dokumente-vorlagen-bögen-und-pdf-formulare)
 - [20. Personalschlüssel](#20-personalschlüssel)
 - [21. Codes (Urlaub, Krank …)](#21-codes-urlaub-krank-)
@@ -2821,7 +2821,7 @@ Terminen) zeigen von selbst, was an einem Tag in der Einrichtung los ist:
 - **Nicht Teil der Freigabe**: Die Ereignisse werden jedes Mal neu berechnet, auch für einen schon freigegebenen
   Monat. Sie zählen nicht als Änderung, lösen keine Benachrichtigung aus und machen kein erneutes Freigeben nötig.
 
-## 18. Zeiterfassung: zu spät und früher gegangen
+## 18. Zeiterfassung: Übersicht, zu spät und früher gegangen
 
 In der **Zeiterfassung** (und auf dem gedruckten Stundenzettel) markiert die App, wer später gekommen oder früher
 gegangen ist, als es im Dienstplan steht:
@@ -2862,15 +2862,17 @@ brechen die Kacheln um):
   gestern, sonst nach Plan bis heute; Buchungen wie Auszahlungen zählen mit. Er hängt nicht vom gewählten Monat ab.
 - **Dieser Monat** (bei einem anderen Monat dessen Name): Ist minus Soll vom 1. bis zum selben Tag wie das
   Stundenkonto (laufender Monat) bzw. bis Monatsende (vergangener Monat), z. B. „+1:19 h aufgebaut“ oder „−2:10 h
-  abgebaut“; ein Monat in der Zukunft zeigt „noch keine Zeiten“. Es zählen die Tage ab „Stundenkonto ab“, ohne
-  Buchungen. Für einen ganzen Monat ist das genau die „Differenz“ auf dem gedruckten Stundenzettel. Darunter steht die
-  Summe der Spalte „Differenz“: Die Spalte vergleicht nur die Stempelzeiten mit dem Plan des Tages, der Rest kommt
-  daher, dass der Plan selbst vom Soll abweicht (z. B. ein 9-Stunden-Dienst bei 7:48 Soll).
+  abgebaut“. Es zählen die Tage ab „Stundenkonto ab“, ohne Buchungen; ein Monat in der Zukunft oder vor „Stundenkonto
+  ab“ zeigt „noch keine Zeiten“. Für einen ganzen Monat ist das genau die „Differenz“ auf dem gedruckten
+  Stundenzettel. Zeigt die Spalte „Differenz“ Werte, steht darunter ihre Summe (genau die Werte der Spalte): Die
+  Spalte vergleicht nur die Stempelzeiten mit dem Plan des Tages, der Rest kommt daher, dass der Plan selbst vom Soll
+  abweicht (z. B. ein 9-Stunden-Dienst bei 7:48 Soll). Der Hinweistext unter den Kacheln passt sich dem Monat an.
 - **Urlaub** für das Jahr des Monats, wie im Urlaubskonto: **Urlaub gesamt** („30 Tage + 2 Übertrag“, dazu Zusatztage;
   bei „Urlaub nur an Schließtagen“ mit der Aufteilung Schließzeit/außerhalb), **Im ‹Monat› genommen** (klein
   „+ 2 verplant“ für spätere Tage des Monats) und **Noch verfügbar** (= „frei verfügbar“).
-- Plus ist grün, Minus rot. Die Urlaubszahlen sieht nur, wer auch die Urlaubsübersicht sehen darf (die eigenen
-  immer); der Server schickt sie anderen gar nicht erst mit.
+- Plus ist grün, Minus rot. Die Seite öffnet nur, wer „Alle Stempelzeiten ansehen …“ darf; die Urlaubszahlen sieht
+  davon nur, wer auch die Urlaubsübersicht sehen darf – sonst nur bei sich selbst. Der Server schickt sie anderen gar
+  nicht erst mit.
 
 ### Stempeln ohne Netz am Tablet
 

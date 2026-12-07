@@ -28,7 +28,7 @@ if (employeeId.value === null) employeeId.value = employees.value?.[0]?.id ?? nu
 const { data: openRecords, refresh: refreshOpen } = await useFetch<OpenRecordDto[]>('/api/time-records/open')
 const { data: offlineHints, refresh: refreshHints } = await useFetch<OfflineStampHintDto[]>('/api/time-records/offline-stamps')
 const { data, refresh } = await useFetch<TimePageDto>('/api/time-records', {
-  query: { employeeId, year, month }, immediate: employeeId.value !== null, watch: [employeeId, year, month],
+  query: { employeeId, year, month, summary: 1 }, immediate: employeeId.value !== null, watch: [employeeId, year, month],
 })
 const run = useAction(async () => {
   await refresh()

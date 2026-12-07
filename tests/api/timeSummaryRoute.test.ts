@@ -57,11 +57,17 @@ describe('GET /api/time-records with the box „Übersicht“', () => {
   })
 
   it('gives the Leitung the sheet with the hours and the leave of the month’s year', async () => {
-    const page = await call(leitung, { employeeId: String(anna), year: String(year), month }) as TimePageDto
+    const page = await call(leitung, { employeeId: String(anna), year: String(year), month, summary: '1' }) as TimePageDto
     expect(page.days.length).toBeGreaterThan(27)
     expect(typeof page.summary.balance).toBe('number')
     expect(page.summary.monthDelta).not.toBeNull()
     expect(page.summary.leave).toMatchObject({ year, hasEntitlement: true, entitlement: 30, carriedOver: 2, available: 32 })
+  })
+
+  it('leaves the box out unless asked for (the printed sheet does not show it)', async () => {
+    const sheet = await call(leitung, { employeeId: String(anna), year: String(year), month }) as Partial<TimePageDto>
+    expect(sheet.days?.length).toBeGreaterThan(27)
+    expect(sheet).not.toHaveProperty('summary')
   })
 
   it('refuses whoever may not manage times', async () => {

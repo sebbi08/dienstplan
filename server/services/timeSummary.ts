@@ -7,8 +7,8 @@ import type { Db } from '../db/client'
 import { ServiceError } from '../lib/errors'
 import { balanceTodayUntil, computeBalances } from './balances'
 import { getLeaveAccount, monthLeave } from './leave'
-import { loadEmployees } from './queries'
-import { getTimeMonth } from './timeTracking'
+import { loadEmployee } from './queries'
+import { actualTimeFor, getTimeMonth, type ActualTimeOf } from './timeTracking'
 
 /**
  * The leave numbers of the box „Übersicht“ follow the leave pages: whoever may see the leave overview (leave.overview),
@@ -34,33 +34,35 @@ function summaryLeave(db: Db, employeeId: number, year: number, month: number, t
 }
 
 /**
- * „Übersicht“ of one person and month: the hours account „Stand heute“ (as the employee list), the month's Ist − Soll
- * from the sheet's own days up to the same day (so the sheet adds up to it) and – only `withLeave` – the leave.
+ * „Übersicht“ of one person and month (callers have checked the person belongs to the facility): the hours account
+ * „Stand heute“ (as the employee list), the month's Ist − Soll from the sheet's own days up to the same day (null
+ * without a counted day) and – only `withLeave` – the leave. `actualOf` is the sheet's, so the time records load once.
  */
 export function getTimeSummary(
   db: Db, facilityId: number, employeeId: number, year: number, month: number, today: IsoDate,
-  days: readonly TimeDayDto[], withLeave: boolean,
+  days: readonly TimeDayDto[], withLeave: boolean, actualOf: ActualTimeOf = actualTimeFor(db, facilityId, today),
 ): TimeSummaryDto {
-  const employee = loadEmployees(db, facilityId).find(candidate => candidate.id === employeeId)
-  if (!employee) throw new ServiceError(404, 'employee_not_found')
+  const employee = loadEmployee(db, employeeId)
+  if (!employee || employee.facilityId !== facilityId) throw new ServiceError(404, 'employee_not_found')
   const monthEnd = toIsoDate(year, month, daysInMonth(year, month))
-  const [balance] = computeBalances(db, facilityId, [employee], monthEnd, today)
+  const [balance] = computeBalances(db, facilityId, [employee], monthEnd, today, actualOf)
   const balanceUntil = balanceTodayUntil(db, facilityId, today)
-  const monthUntil = monthSpanUntil(year, month, balanceUntil)
+  const delta = monthDelta(days, monthSpanUntil(year, month, balanceUntil))
   return {
     balance: balance!.today,
     balanceUntil,
-    monthDelta: monthDelta(days, monthUntil),
-    monthUntil,
+    monthDelta: delta,
+    monthUntil: delta === null ? null : monthSpanUntil(year, month, balanceUntil),
     leave: withLeave ? summaryLeave(db, employeeId, year, month, today) : null,
   }
 }
 
-/** The time page's answer: the sheet (getTimeMonth) and its box „Übersicht“. */
+/** The time page's answer: the sheet (getTimeMonth) and its box „Übersicht“, the facility's time records loaded once. */
 export function getTimePage(
   db: Db, facilityId: number, employeeId: number, year: number, month: number, today: IsoDate,
   nowMinutes: Minutes | undefined, showsProtected: boolean, withLeave: boolean,
 ): TimePageDto {
-  const sheet = getTimeMonth(db, facilityId, employeeId, year, month, today, nowMinutes, showsProtected)
-  return { ...sheet, summary: getTimeSummary(db, facilityId, employeeId, year, month, today, sheet.days, withLeave) }
+  const actualOf = actualTimeFor(db, facilityId, today)
+  const sheet = getTimeMonth(db, facilityId, employeeId, year, month, today, nowMinutes, showsProtected, actualOf)
+  return { ...sheet, summary: getTimeSummary(db, facilityId, employeeId, year, month, today, sheet.days, withLeave, actualOf) }
 }

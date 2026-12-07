@@ -12,12 +12,12 @@ export function recordedDifference(day: TimeDayDto): number | null {
 }
 
 /**
- * The box „Übersicht“: the column „Differenz“ (against the plan) added up over the days the hours account counts, up
- * to its last counted day (null: none yet) – the part of „Dieser Monat“ that comes from the stamped times.
+ * The box „Übersicht“: the column „Differenz“ (against the plan) added up – exactly the values it shows; null while it
+ * shows none (before „Zeiterfassung ab“, only absences, a future month).
  */
-export function differenceSum(days: readonly TimeDayDto[], until: string | null): number | null {
-  if (until === null) return null
-  return days.filter(day => day.inBalance && day.date <= until).reduce((sum, day) => sum + (recordedDifference(day) ?? 0), 0)
+export function differenceSum(days: readonly TimeDayDto[]): number | null {
+  const shown = days.map(recordedDifference).filter((difference): difference is number => difference !== null)
+  return shown.length === 0 ? null : shown.reduce((sum, difference) => sum + difference, 0)
 }
 
 /**

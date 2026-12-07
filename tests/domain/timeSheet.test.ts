@@ -22,16 +22,19 @@ describe('the sum of the column „Differenz“ for the box „Übersicht“', (
     date, inBalance: true, usesRecords: true, targetCredit: false, sickLeave: null, recordedMinutes: 480, plannedMinutes: 465, ...more,
   }) as TimeDayDto
 
-  it('adds up the shown differences of the counted days up to the last counted day', () => {
+  it('adds up exactly what the column shows, also before „Stundenkonto ab“', () => {
     const days = [
       sheetDay('2026-10-01'), // +15
       sheetDay('2026-10-02', { recordedMinutes: 400 }), // −65
       sheetDay('2026-10-03', { targetCredit: true }), // Urlaub: no difference shown
-      sheetDay('2026-10-04', { inBalance: false }), // before „Stundenkonto ab“
-      sheetDay('2026-10-05', { usesRecords: false }), // today
-      sheetDay('2026-10-06'), // after the last counted day
+      sheetDay('2026-10-04', { inBalance: false, recordedMinutes: 475 }), // before „Stundenkonto ab“: still shown, +10
+      sheetDay('2026-10-05', { usesRecords: false }), // today: nothing shown
     ]
-    expect(differenceSum(days, '2026-10-05')).toBe(15 - 65)
-    expect(differenceSum(days, null)).toBeNull()
+    expect(differenceSum(days)).toBe(15 - 65 + 10)
+  })
+
+  it('is null while the column shows nothing (before „Zeiterfassung ab“, absences only)', () => {
+    expect(differenceSum([sheetDay('2026-10-01', { usesRecords: false }), sheetDay('2026-10-02', { targetCredit: true })])).toBeNull()
+    expect(differenceSum([])).toBeNull()
   })
 })

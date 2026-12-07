@@ -58,13 +58,16 @@ export function loadTimeRecords(db: Db, filter: TimeRecordFilter = {}): TimeReco
     }))
 }
 
+/** The time records of a facility as the hours account counts them, per employee (load once, reuse for sheet and balance). */
+export type ActualTimeOf = (employeeId: number) => ActualTime | undefined
+
 /**
  * Per employee of the facility: recorded minutes for the balance, or undefined while time tracking is not active. The
  * minutes of home-office entries („Homeoffice – zählt ohne Stempeln“) count as recorded, minutes also clocked once. Days
  * marked "Im Dienst erkrankt" are credited from the plan instead (plannedDates), so balances, week totals and the
  * time page all count the planned working time of such a day.
  */
-export function actualTimeFor(db: Db, facilityId: number, today: IsoDate): (employeeId: number) => ActualTime | undefined {
+export function actualTimeFor(db: Db, facilityId: number, today: IsoDate): ActualTimeOf {
   const from = activeTrackingFrom(db, facilityId, today)
   if (from === null) return () => undefined
   const byEmployee = new Map<number, Map<IsoDate, TimeRecordDto[]>>()
@@ -215,6 +218,7 @@ function fullDayOf(dayEntries: EntryDto[], credited: Minutes): FullDayDto | null
 export function getTimeMonth(
   db: Db, facilityId: number, employeeId: number, year: number, month: number, today: IsoDate,
   nowMinutes: Minutes = nowInBerlin(new Date()).minutes, showsProtected = true,
+  actualOf: ActualTimeOf = actualTimeFor(db, facilityId, today),
 ): TimeMonthDto {
   const employee = loadEmployees(db, facilityId).find(candidate => candidate.id === employeeId)
   if (!employee) throw new ServiceError(404, 'employee_not_found')
@@ -228,7 +232,7 @@ export function getTimeMonth(
     .from(timeRecordChanges).leftJoin(users, eq(timeRecordChanges.actorId, users.id))
     .where(and(eq(timeRecordChanges.employeeId, employeeId), gte(timeRecordChanges.date, monthStart), lte(timeRecordChanges.date, monthEnd)))
     .orderBy(asc(timeRecordChanges.id)).all()
-  const actual = actualTimeFor(db, facilityId, today)(employeeId)
+  const actual = actualOf(employeeId)
   const trackingFrom = getTimeTrackingFrom(db, facilityId)
   const isAbsence = (key: CodeKey | null) => key !== null && ABSENCE_KEYS.includes(key)
   const notes = new Map(db.select().from(timeDayNotes)

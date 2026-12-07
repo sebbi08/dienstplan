@@ -8,7 +8,7 @@ import type { Db } from '../db/client'
 import { balanceAdjustments, employees, entries } from '../db/schema'
 import { activeTrackingFrom } from './appSettings'
 import { groupByEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
-import { actualTimeFor } from './timeTracking'
+import { actualTimeFor, type ActualTimeOf } from './timeTracking'
 
 /** The last day whose delta „Stand heute“ counts: with time tracking today is not finished yet, so yesterday. */
 export function balanceTodayUntil(db: Db, facilityId: number, today: IsoDate): IsoDate {
@@ -17,6 +17,7 @@ export function balanceTodayUntil(db: Db, facilityId: number, today: IsoDate): I
 
 export function computeBalances(
   db: Db, facilityId: number, staff: EmployeeRecord[], monthEnd: IsoDate, today: IsoDate,
+  actualOf: ActualTimeOf = actualTimeFor(db, facilityId, today),
 ): BalanceDto[] {
   const { year, month } = parseIsoDate(monthEnd)
   const previousMonthEnd = addDays(toIsoDate(year, month, 1), -1)
@@ -24,7 +25,6 @@ export function computeBalances(
   const employeeIds = staff.map(employee => employee.id)
   const byEmployee = groupByEmployee(loadEntries(db, { employeeIds }))
   const adjustments = db.select().from(balanceAdjustments).where(inArray(balanceAdjustments.employeeId, employeeIds)).all()
-  const actualOf = actualTimeFor(db, facilityId, today)
   const todayUntil = balanceTodayUntil(db, facilityId, today)
   return staff.map((employee) => {
     const own = byEmployee.get(employee.id) ?? []
