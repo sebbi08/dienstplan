@@ -507,9 +507,13 @@ Beobachtungsbogen bleibt also offen.
 
 - Nur der **Träger**, nur im Büro: unten in der Kinderakte unter „Abmeldung“ **„In andere Einrichtung verschieben“**.
   Nach der Wahl der Einrichtung zeigt das Fenster, was mitgehen kann – **anfangs alles angehakt**:
-  - einzeln: jedes **Dokument** (mit dem Hinweis „wird unter ‚Sonstiges‘ einsortiert“, wenn es dort keine Dokumentart
-    mit gleichem Namen gibt), jeder **Bogen** (Hinweis „keine passende Vorlage“, wenn es dort keine Vorlage mit
-    gleichem Namen gibt) und jedes **Elterngespräch**;
+  - **pro Kategorie**: die **Dokumente** nach Dokumentart (z. B. „Betreuungsvertrag (2)“, Hinweis „wird unter
+    ‚Sonstiges‘ einsortiert“, wenn es dort keine Dokumentart mit gleichem Namen gibt), die **Bögen** nach der
+    Kategorie ihrer Vorlage („Ohne Kategorie“ für Bögen ohne; Hinweis „keine passende Vorlage“, wenn es dort keine
+    Vorlage mit gleichem Namen gibt) und die **Elterngespräche**. Das Kästchen einer Kategorie hakt alle ihre
+    Einträge an oder ab; „–“ heißt: nur einige (dann steht z. B. „1 von 3“ dabei). Der **Pfeil** klappt die
+    Kategorie auf – dort lässt sich jedes Dokument, jeder Bogen und jedes Gespräch **einzeln** wählen. „Alle anhaken“
+    und „Keine anhaken“ oben gelten für alles;
   - als Block: **Einwilligungen** (Hinweis, wenn es Fragen dort nicht gibt – die Antworten werden dann ausgeblendet
     aufbewahrt), **Notizen**, **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt,
     Masern …) und **Bezugspersonen und Abholberechtigte**;

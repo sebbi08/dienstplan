@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveItemText } from '../../app/utils/childMoves'
+import { allEntryKeys, documentGroups, formGroups, groupCount, groupState, moveItemText, selectionOf, withEntries } from '../../app/utils/childMoves'
 import { CHILD_MOVE_BLOCKS, fullSelection } from '../../shared/domain/childMoves'
 
 describe('the lines of the „Verschiebe-Protokoll“', () => {
@@ -25,5 +25,80 @@ describe('the selection of the dialog', () => {
   it('starts with everything ticked', () => {
     expect(fullSelection({ documents: [{ id: 3 } as never], forms: [{ id: 4 } as never], meetings: [] }))
       .toEqual({ documentIds: [3], formIds: [4], meetingIds: [], blocks: [...CHILD_MOVE_BLOCKS] })
+  })
+})
+
+describe('the groups of the dialog (per category)', () => {
+  const doc = (id: number, typeName: string, title = '', otherType = false) =>
+    ({ id, title, typeName, date: id === 2 ? '2025-07-01' : null, otherType, confidential: false })
+  const documents = [
+    doc(1, 'Masernnachweis', 'Impfpass'), doc(2, 'Betreuungsvertrag', 'Vertrag'),
+    doc(3, 'Hausbesuch', 'Bericht', true), doc(4, 'Ärztliches Attest', 'Attest B'), doc(5, 'Betreuungsvertrag', ''),
+  ]
+  const form = (id: number, title: string, category: string | null, categoryRank: number, noTemplate = false) =>
+    ({ id, title, date: '2026-03-01', noTemplate, info: false, category, categoryRank })
+
+  it('groups the documents by their document type, alphabetically as the types are listed, the hint of a type at the group', () => {
+    const groups = documentGroups(documents)
+    expect(groups.map(group => [group.label, group.entries.map(entry => entry.key), group.hint])).toEqual([
+      ['Ärztliches Attest', ['document:4'], null],
+      ['Betreuungsvertrag', ['document:2', 'document:5'], null],
+      ['Hausbesuch', ['document:3'], 'otherType'],
+      ['Masernnachweis', ['document:1'], null],
+    ])
+    // Within a type the title names the document (the type's name when it has none); the hint is not repeated.
+    expect(groups[1]!.entries.map(entry => entry.label)).toEqual(['Vertrag (01.07.2025)', 'Betreuungsvertrag'])
+    expect(groups[2]!.entries[0]!.hint).toBeNull()
+  })
+
+  it('groups the Bögen by the category of their template, the parent meetings first as their own group', () => {
+    const groups = formGroups({
+      meetings: [{ id: 7, date: '2026-03-01', kind: 'development' }],
+      forms: [
+        form(1, 'Beobachtung', 'Entwicklung › Sprache', 1), form(2, 'Altbogen', null, Number.MAX_SAFE_INTEGER, true),
+        form(3, 'Portfolio', 'Entwicklung', 0), form(4, 'Beobachtung 2', 'Entwicklung › Sprache', 1),
+      ],
+    })
+    expect(groups.map(group => [group.label, group.entries.map(entry => entry.key), group.hint])).toEqual([
+      ['Elterngespräche', ['meeting:7'], null],
+      ['Entwicklung', ['form:3'], null],
+      ['Entwicklung › Sprache', ['form:1', 'form:4'], null],
+      ['Ohne Kategorie', ['form:2'], 'noTemplate'],
+    ])
+    expect(groups[0]!.entries[0]!.label).toBe('Entwicklungsgespräch (01.03.2026)')
+    expect(groups[1]!.entries[0]!.label).toBe('Portfolio (01.03.2026)')
+  })
+
+  it('keeps a hint at the item when not every item of the group has it', () => {
+    const [group] = formGroups({ meetings: [], forms: [form(1, 'A', 'K', 0, true), form(2, 'B', 'K', 0, false)] })
+    expect(group!.hint).toBeNull()
+    expect(group!.entries.map(entry => entry.hint)).toEqual(['noTemplate', null])
+  })
+
+  it('shows a group as ticked, partly ticked („–“) or not ticked, with the count', () => {
+    const [, contracts] = documentGroups(documents)
+    expect(groupState(contracts!, new Set(['document:2', 'document:5']))).toBe(true)
+    expect(groupState(contracts!, new Set(['document:5', 'form:2']))).toBe('indeterminate')
+    expect(groupState(contracts!, new Set(['document:1']))).toBe(false)
+    expect(groupCount(contracts!, new Set(['document:2', 'document:5']))).toBe('2')
+    expect(groupCount(contracts!, new Set(['document:5']))).toBe('1 von 2')
+    expect(groupCount(contracts!, new Set())).toBe('2')
+  })
+
+  it('ticks or unticks a whole group and leaves the others as they are; „Alle“ and „Keine“ cover every group', () => {
+    const groups = documentGroups(documents)
+    const start = new Set(['document:1', 'document:4', 'form:9'])
+    expect([...withEntries(start, groups[1]!, true)].sort()).toEqual(['document:1', 'document:2', 'document:4', 'document:5', 'form:9'])
+    expect([...withEntries(start, groups[0]!, false)]).toEqual(['document:1', 'form:9'])
+    // A single item is ticked the same way, as a group of one.
+    expect([...withEntries(start, { entries: [groups[1]!.entries[1]!] }, true)]).toEqual(['document:1', 'document:4', 'form:9', 'document:5'])
+    expect(start).toEqual(new Set(['document:1', 'document:4', 'form:9']))
+    const all = allEntryKeys([...groups, ...formGroups({ meetings: [{ id: 7, date: '2026-03-01', kind: 'final' }], forms: [] })])
+    expect(all.sort()).toEqual(['document:1', 'document:2', 'document:3', 'document:4', 'document:5', 'meeting:7'])
+  })
+
+  it('sends exactly the ticked ids of each part (a single document of a group too)', () => {
+    expect(selectionOf(new Set(['document:4', 'form:3', 'meeting:7', 'document:2']), new Set(['health', 'notes'])))
+      .toEqual({ documentIds: [4, 2], formIds: [3], meetingIds: [7], blocks: ['notes', 'health'] })
   })
 })

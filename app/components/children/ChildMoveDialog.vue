@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { CHILD_MOVE_BLOCKS, fullSelection, type ChildMoveBlock, type ChildMovePreviewDto } from '#shared/domain/childMoves'
+import { CHILD_MOVE_BLOCKS, type ChildMoveBlock, type ChildMovePreviewDto } from '#shared/domain/childMoves'
 import { de } from '~/locales/de'
-import { moveItemText } from '~/utils/childMoves'
+import {
+  allEntryKeys, documentGroups, formGroups, groupCount, groupState, moveItemText, selectionOf, withEntries, type MoveEntry,
+  type MoveGroup,
+} from '~/utils/childMoves'
 import { errorMessage } from '~/utils/errors'
-import { formatDate } from '~/utils/format'
 
 /**
  * „In andere Einrichtung verschieben“ (Träger, office only): after choosing the target facility the preview lists what
- * can be taken – every document, Bogen and parent meeting one by one, the other parts as blocks – all ticked to begin
- * with; master data and contact bans always go along, group, care type, Bezugserzieher and a planned group change are
- * cleared. The server does the move in one step (and refuses it as a whole, e.g. 409 school_start_reached).
+ * can be taken – the documents by document type, the Bögen by category and the parent meetings, each category with
+ * its own box (all / some „–“ / none) and opened with the arrow to tick single items, the other parts as blocks – all
+ * ticked to begin with; master data and contact bans always go along, group, care type, Bezugserzieher and a planned
+ * group change are cleared. The server does the move in one step (and refuses it as a whole, e.g. 409
+ * school_start_reached).
  */
 const props = defineProps<{ childId: number; targets: { id: number; name: string }[] }>()
 const emit = defineEmits<{ moved: [] }>()
@@ -22,17 +26,25 @@ const preview = ref<ChildMovePreviewDto | null>(null)
 const loadError = ref<string | null>(null)
 const loading = ref(false)
 
-const documents = ref(new Set<number>())
-const forms = ref(new Set<number>())
-const meetings = ref(new Set<number>())
+const docGroups = computed(() => (preview.value ? documentGroups(preview.value.documents) : []))
+const formAndMeetingGroups = computed(() => (preview.value ? formGroups(preview.value) : []))
+/** The ticked documents, Bögen and meetings („document:12“ …); a new set on each change, so the boxes follow. */
+const selected = ref(new Set<string>())
 const blocks = ref(new Set<ChildMoveBlock>())
+/** The categories opened with the arrow (closed to begin with). */
+const opened = ref(new Set<string>())
 
 function tickAll(value: boolean) {
-  const all = preview.value ? fullSelection(preview.value) : { documentIds: [], formIds: [], meetingIds: [], blocks: [] }
-  documents.value = new Set(value ? all.documentIds : [])
-  forms.value = new Set(value ? all.formIds : [])
-  meetings.value = new Set(value ? all.meetingIds : [])
-  blocks.value = new Set(value ? all.blocks : [])
+  selected.value = new Set(value ? allEntryKeys([...docGroups.value, ...formAndMeetingGroups.value]) : [])
+  blocks.value = new Set(value ? CHILD_MOVE_BLOCKS : [])
+}
+const tickGroup = (group: Pick<MoveGroup, 'entries'>, value: boolean | 'indeterminate') => {
+  selected.value = withEntries(selected.value, group, value === true)
+}
+const partlyHints = (group: MoveGroup) => [...new Set(group.entries.flatMap(entry => (entry.hint ? [entry.hint] : [])))]
+const tickEntry = (entry: MoveEntry, value: boolean | 'indeterminate') => tickGroup({ entries: [entry] }, value)
+const toggleOpen = (key: string) => {
+  opened.value = toggled(opened.value, key, !opened.value.has(key))
 }
 /** A copy of the set with the item ticked or not (a new set, so the checkboxes follow). */
 function toggled<T>(set: Set<T>, id: T, on: boolean | 'indeterminate'): Set<T> {
@@ -45,6 +57,7 @@ function toggled<T>(set: Set<T>, id: T, on: boolean | 'indeterminate'): Set<T> {
 async function loadPreview() {
   preview.value = null
   loadError.value = null
+  opened.value = new Set()
   if (targetId.value === undefined) return
   loading.value = true
   try {
@@ -69,7 +82,10 @@ watch(open, (value) => {
 })
 
 const blockCount = (key: ChildMoveBlock) => preview.value?.blocks.find(block => block.key === key)
-const formsAndMeetings = computed(() => (preview.value?.forms.length ?? 0) + (preview.value?.meetings.length ?? 0))
+const sections = computed(() => [
+  { key: 'documents', title: m.sections.documents, groups: docGroups.value },
+  { key: 'formsAndMeetings', title: m.sections.formsAndMeetings, groups: formAndMeetingGroups.value },
+])
 
 const { busy, run } = useBusyAction()
 const confirm = useConfirm()
@@ -77,10 +93,7 @@ async function move() {
   const target = props.targets.find(facility => facility.id === targetId.value)
   if (!target || !preview.value) return
   if (!await confirm(de.childLifecycle.confirmMove(target.name), { confirmLabel: de.childLifecycle.moveAction, danger: false })) return
-  const selection = {
-    documentIds: [...documents.value], formIds: [...forms.value], meetingIds: [...meetings.value],
-    blocks: CHILD_MOVE_BLOCKS.filter(block => blocks.value.has(block)),
-  }
+  const selection = selectionOf(selected.value, blocks.value)
   const ok = await run(() => $fetch<{ ok: boolean; childId: number }>(`/api/children/${props.childId}/facility`, {
     method: 'PUT', body: { facilityId: target.id, selection },
   }))
@@ -125,34 +138,37 @@ const hint = 'text-xs text-amber-800'
             />
           </section>
 
-          <section class="space-y-1">
-            <h3 :class="h3">{{ m.sections.documents }}</h3>
-            <p v-if="!preview.documents.length" class="text-sm text-gray-500">{{ m.none }}</p>
-            <div v-for="doc in preview.documents" :key="doc.id">
-              <UCheckbox
-                :model-value="documents.has(doc.id)" class="min-h-11 items-center"
-                :label="`${doc.title || doc.typeName}${doc.date ? ` (${formatDate(doc.date)})` : ''} · ${doc.typeName}`"
-                @update:model-value="value => documents = toggled(documents, doc.id, value)"
-              />
-              <p v-if="doc.otherType" :class="hint" class="ml-7">{{ m.hints.otherType }}</p>
-            </div>
-          </section>
-
-          <section class="space-y-1">
-            <h3 :class="h3">{{ m.sections.formsAndMeetings }}</h3>
-            <p v-if="!formsAndMeetings" class="text-sm text-gray-500">{{ m.none }}</p>
-            <UCheckbox
-              v-for="meeting in preview.meetings" :key="`m${meeting.id}`" :model-value="meetings.has(meeting.id)" class="min-h-11 items-center"
-              :label="moveItemText({ kind: 'meeting', label: meeting.kind, date: meeting.date })"
-              @update:model-value="value => meetings = toggled(meetings, meeting.id, value)"
-            />
-            <div v-for="form in preview.forms" :key="`f${form.id}`">
-              <UCheckbox
-                :model-value="forms.has(form.id)" class="min-h-11 items-center"
-                :label="moveItemText({ kind: 'form', label: form.title, date: form.date })"
-                @update:model-value="value => forms = toggled(forms, form.id, value)"
-              />
-              <p v-if="form.noTemplate" :class="hint" class="ml-7">{{ m.hints.noTemplate }}</p>
+          <p v-if="preview.documents.length || preview.forms.length || preview.meetings.length" class="text-xs text-gray-600">{{ m.groupsHelp }}</p>
+          <section v-for="section in sections" :key="section.key" class="space-y-1">
+            <h3 :class="h3">{{ section.title }}</h3>
+            <p v-if="!section.groups.length" class="text-sm text-gray-500">{{ m.none }}</p>
+            <div v-for="group in section.groups" :key="group.key" :data-testid="`move-group-${group.key}`">
+              <div class="flex items-center gap-1">
+                <UCheckbox
+                  :model-value="groupState(group, selected)" class="min-h-11 items-center" :label="`${group.label} (${groupCount(group, selected)})`"
+                  :ui="{ label: 'font-medium' }" @update:model-value="value => tickGroup(group, value)"
+                />
+                <UButton
+                  color="neutral" variant="ghost" size="sm" class="min-h-11 min-w-11 justify-center"
+                  :icon="opened.has(group.key) ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                  :aria-label="opened.has(group.key) ? m.collapse(group.label) : m.expand(group.label)" :aria-expanded="opened.has(group.key)"
+                  @click="toggleOpen(group.key)"
+                />
+              </div>
+              <p v-if="group.hint" :class="hint" class="ml-7">{{ m.hints[group.hint] }}</p>
+              <!-- A hint of only some items: named at the closed group, at the items once it is open. -->
+              <template v-if="!opened.has(group.key)">
+                <p v-for="itemHint in partlyHints(group)" :key="itemHint" :class="hint" class="ml-7">{{ m.partly(m.hints[itemHint]) }}</p>
+              </template>
+              <div v-if="opened.has(group.key)" class="ml-7">
+                <div v-for="entry in group.entries" :key="entry.key">
+                  <UCheckbox
+                    :model-value="selected.has(entry.key)" class="min-h-11 items-center" :label="entry.label"
+                    @update:model-value="value => tickEntry(entry, value)"
+                  />
+                  <p v-if="entry.hint" :class="hint" class="ml-7">{{ m.hints[entry.hint] }}</p>
+                </div>
+              </div>
             </div>
           </section>
 

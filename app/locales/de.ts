@@ -2493,6 +2493,12 @@ export const de = {
     },
     none: 'keine', count: (n: number) => (n === 1 ? '1 Eintrag' : `${n} Einträge`),
     all: 'Alle anhaken', noneTicked: 'Keine anhaken', alwaysIncluded: 'immer dabei',
+    // Documents by document type, Bögen by category: the box ticks a whole category, the arrow opens it.
+    groupsHelp: 'Das Häkchen bei einer Kategorie nimmt alle ihre Einträge mit, „–“ heißt: nur einige. Mit dem Pfeil klappst du die Kategorie auf und wählst einzeln.',
+    someOf: (ticked: number, total: number) => `${ticked} von ${total}`,
+    expand: (name: string) => `${name} aufklappen`, collapse: (name: string) => `${name} zuklappen`,
+    partly: (hint: string) => `teils: ${hint}`,
+    meetingsGroup: 'Elterngespräche', noCategory: 'Ohne Kategorie', noType: 'Ohne Dokumentart',
     blocks: {
       consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit (Allergien, Medikamente, Kinderarzt, Masern …)',
       contacts: 'Bezugspersonen und Abholberechtigte',

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import {
   childAttendanceDays, childAttendanceStays, childConsentAnswers, childContacts, childDevelopmentDocs, childDocuments, childGroupChanges, childIfsgCases, childMoves,
-  childNotes, childParentMeetings, children, documentTypes, formAttachments, formRevisions, forms, formTemplates,
+  childNotes, childParentMeetings, children, documentTypes, formAttachments, formRevisions, forms, formTemplates, templateCategories,
 } from '../../server/db/schema'
 import { childMovePreview, childMovesOf, moveChildToFacility } from '../../server/services/childMoves'
 import { planGroupChange } from '../../server/services/childGroupChanges'
@@ -109,7 +109,9 @@ describe('the preview of the dialog', () => {
       { id: child.measles, title: 'Impfpass', typeName: 'Masernnachweis', date: '2026-02-01', otherType: false, confidential: false },
       { id: child.visit, title: 'Bericht Hausbesuch', typeName: 'Hausbesuch', date: '2026-02-01', otherType: true, confidential: false },
     ])
-    expect(preview.forms).toEqual([{ id: child.form, title: 'Entwicklungsbogen', date: '2026-03-01', noTemplate: false, info: false }])
+    expect(preview.forms).toEqual([{
+      id: child.form, title: 'Entwicklungsbogen', date: '2026-03-01', noTemplate: false, info: false, category: null, categoryRank: Number.MAX_SAFE_INTEGER,
+    }])
     expect(preview.meetings).toEqual([{ id: child.meeting, date: '2026-03-01', kind: 'development' }])
     expect(preview.blocks).toEqual([
       // The swimming question is not asked in the Krippe: its answer is kept under a hidden copy there.
@@ -135,6 +137,29 @@ describe('the preview of the dialog', () => {
     expect(errorCode(() => childMovePreview(db, child.id, 1, NOW))).toBe('same_facility')
     expect(errorCode(() => childMovePreview(db, 9999, krippe, NOW))).toBe('child_not_found')
     expect(errorCode(() => childMovePreview(db, child.id, 9999, NOW))).toBe('facility_not_found')
+  })
+
+  it('names the category of each Bogen\'s template („Kategorie › Unterkategorie“) with its place in the tree, for the groups', () => {
+    const child = fullChild()
+    const category = (name: string, sortOrder: number, parentId: number | null = null) => db.insert(templateCategories)
+      .values({ facilityId: 1, name, sortOrder: sortOrder - 100, parentId }).returning({ id: templateCategories.id }).get().id
+    const development = category('Entwicklung', 0)
+    const language = category('Sprache', 0, development)
+    const watching = category('Beobachten', 1)
+    const template = (name: string, categoryId: number | null) => db.insert(formTemplates)
+      .values({ facilityId: 1, kind: 'child', name, categoryId, content: '{}', createdAt: 'x', updatedAt: 'x' }).returning({ id: formTemplates.id }).get().id
+    const setTemplate = (formId: number, templateId: number) => db.update(forms).set({ templateId }).where(eq(forms.id, formId)).run()
+    setTemplate(child.form, template('Sprachbogen', language))
+    const watch = addForm(child.id, 'Beobachtungsbogen')
+    setTemplate(watch, template('Beobachtungsbogen', watching))
+    const loose = addForm(child.id, 'Ohne Kategorie')
+    setTemplate(loose, template('Lose', null))
+
+    const byId = new Map(childMovePreview(db, child.id, krippe, NOW).forms.map(form => [form.id, form]))
+    expect(byId.get(child.form)!.category).toBe('Entwicklung › Sprache')
+    expect(byId.get(watch)!.category).toBe('Beobachten')
+    expect(byId.get(loose)).toMatchObject({ category: null, categoryRank: Number.MAX_SAFE_INTEGER })
+    expect(byId.get(child.form)!.categoryRank).toBeLessThan(byId.get(watch)!.categoryRank)
   })
 })
 
@@ -271,6 +296,25 @@ describe('moving a child with some parts not ticked', () => {
       { kind: 'attendance', hint: 'staysOld' }, { kind: 'groupHistory', hint: 'staysOld' }, { kind: 'developmentDocs', hint: 'staysOld' },
     ])
     expect(move!.protocol.todo).toEqual([{ kind: 'chooseGroup' }, { kind: 'chooseKeyEducator' }])
+  })
+
+  it('copies single documents and Bögen out of one category: exactly the ticked ids, not the whole category', () => {
+    const child = fullChild()
+    const measlesType = documentTypeId(db, 1, 'Masernnachweis')
+    const second = addDocument(child.id, measlesType, 'Impfpass Seite 2')
+    const third = addDocument(child.id, measlesType, 'Impfpass Seite 3')
+    const secondForm = addForm(child.id, 'Entwicklungsbogen 2')
+    const selection: ChildMoveSelection = { documentIds: [second, child.visit], formIds: [secondForm], meetingIds: [], blocks: [] }
+
+    const newId = moveChildToFacility(db, child.id, krippe, NOW, { selection, movedBy: TRAEGER })
+
+    expect(db.select().from(childDocuments).where(eq(childDocuments.childId, newId)).all().map(doc => doc.title).sort())
+      .toEqual(['Bericht Hausbesuch', 'Impfpass Seite 2'])
+    expect(db.select().from(forms).where(eq(forms.childId, newId)).all().map(form => form.title)).toEqual(['Entwicklungsbogen 2'])
+    const [move] = childMovesOf(db, traegerOf(krippe), newId, TODAY)
+    expect(move!.protocol.notTaken.filter(item => item.kind === 'document' || item.kind === 'form').map(item => item.label))
+      .toEqual(['Impfpass', 'Impfpass Seite 3', 'Entwicklungsbogen'])
+    expect(third).toBeGreaterThan(second)
   })
 
   it('takes nothing but master data and contact bans with an empty selection, and ignores ids of other children', () => {

@@ -4,6 +4,7 @@ import {
   type ChildMovePreviewDto, type ChildMoveProtocol, type ChildMoveSelection,
 } from '../../shared/domain/childMoves'
 import { addDays, todayIso } from '../../shared/domain/dates'
+import { formCategoryRanks, formCategorySpot } from '../../shared/domain/formCategories'
 import { can } from '../../shared/domain/permissions'
 import type { IsoDate } from '../../shared/domain/types'
 import type { SessionUser } from '../../shared/types/api'
@@ -24,6 +25,7 @@ import { readableChild } from './children'
 import { schoolNameOf, schoolStaysOnMove } from './contacts'
 import { assertFacility } from './facilities'
 import { leavesAtNextRun } from './schoolChildren'
+import { facilityCategories } from './templateCategories'
 
 // „Kind in andere Einrichtung verschieben“ (docs/BETRIEB.md, Kinder): the Träger moves a child; the old record stays in
 // the old facility with everything (left the day before the move), the new facility gets a new record with the master
@@ -117,13 +119,20 @@ function gather(db: Db, row: ChildRow, targetFacilityId: number, today: IsoDate)
     }))
   const targetTemplates = db.select({ kind: formTemplates.kind, name: formTemplates.name }).from(formTemplates)
     .where(and(eq(formTemplates.facilityId, targetFacilityId), eq(formTemplates.archived, false))).all()
-  const formRows = db.select({ id: forms.id, kind: forms.kind, title: forms.title, date: forms.formDate }).from(forms)
+  const formRows = db.select({ id: forms.id, kind: forms.kind, title: forms.title, date: forms.formDate, categoryId: formTemplates.categoryId })
+    .from(forms).leftJoin(formTemplates, eq(formTemplates.id, forms.templateId))
     .where(eq(forms.childId, row.id)).orderBy(asc(forms.id)).all()
-  const formList = formRows.filter(form => form.kind !== 'accident').map(form => ({
-    id: form.id, title: form.title, date: form.date,
-    noTemplate: !targetTemplates.some(template => template.kind === form.kind && sameName(template.name, form.title)),
-    info: form.kind === 'info',
-  }))
+  // The dialog groups the Bögen by where their template is filed in the old facility (the Träger sees every category).
+  const categories = facilityCategories(db, row.facilityId)
+  const categoryRank = formCategoryRanks(categories)
+  const formList = formRows.filter(form => form.kind !== 'accident').map((form) => {
+    const category = formCategorySpot(categories, form.categoryId).path
+    return {
+      id: form.id, title: form.title, date: form.date,
+      noTemplate: !targetTemplates.some(template => template.kind === form.kind && sameName(template.name, form.title)),
+      info: form.kind === 'info', category, categoryRank: categoryRank(category === null ? null : form.categoryId),
+    }
+  })
   const ifsgOpen = db.select({ value: count() }).from(childIfsgCases).where(openIfsg(row.id)).get()!.value
   const meetings = db.select({ id: childParentMeetings.id, date: childParentMeetings.date, kind: childParentMeetings.kind })
     .from(childParentMeetings).where(eq(childParentMeetings.childId, row.id)).orderBy(asc(childParentMeetings.date), asc(childParentMeetings.id)).all()

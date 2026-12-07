@@ -82,7 +82,11 @@ export interface ChildMovesResponse { moves: ChildMoveDto[]; viewerName: string 
 export interface ChildMovePreviewDto {
   targetName: string
   documents: { id: number; title: string; typeName: string; date: IsoDate | null; otherType: boolean; confidential: boolean }[]
-  forms: { id: number; title: string; date: IsoDate | null; noTemplate: boolean; info: boolean }[]
+  /**
+   * `category`: „Kategorie › Unterkategorie“ of the Bogen's template in the old facility (null without template or
+   * category), `categoryRank` its place in the tree order (those without one last); the dialog groups by it.
+   */
+  forms: { id: number; title: string; date: IsoDate | null; noTemplate: boolean; info: boolean; category: string | null; categoryRank: number }[]
   meetings: { id: number; date: IsoDate; kind: MeetingKind }[]
   blocks: { key: ChildMoveBlock; count: number; hint: ChildMoveHint | null }[]
   contactBans: { name: string }[]
