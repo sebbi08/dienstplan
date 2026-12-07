@@ -6,7 +6,7 @@ import {
   KEEP_SECTIONS, type GroupChangeDto, type GroupChangeInput, type KeepSection, type ReviewSection,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { childGroupChanges, children, groups } from '../db/schema'
+import { childDocuments, childGroupChanges, children, groups } from '../db/schema'
 import { assertGroupRight, loadEditableChild, REVIEW_COLUMN, type ChildRow } from '../lib/childRecord'
 import type { ChildActor } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
@@ -73,8 +73,22 @@ export function pendingGroupChange(db: Db, childId: number): GroupChangeDto | nu
   const { change, groupName } = row
   return {
     id: change.id, groupId: change.groupId!, groupName, date: change.fromDate!, keep: keepOf(change),
+    reviewDocumentIds: change.reviewDocumentIds === null ? null : JSON.parse(change.reviewDocumentIds) as number[],
     newContract: change.newContract,
   }
+}
+
+/**
+ * The stored form of what a change keeps of the documents: with `keep.documents` false and a document list, the
+ * child's documents of that list (other ids dropped, each once); none of them left means everything is taken over.
+ * Without a list (or with the section kept) no list: the whole section as before.
+ */
+function documentChoice(db: Db, childId: number, input: GroupChangeInput): { keep: Keep; reviewDocumentIds: string | null } {
+  if (input.keep.documents || input.reviewDocumentIds === undefined) return { keep: input.keep, reviewDocumentIds: null }
+  const own = new Set(db.select({ id: childDocuments.id }).from(childDocuments).where(eq(childDocuments.childId, childId)).all().map(doc => doc.id))
+  const ids = [...new Set(input.reviewDocumentIds)].filter(id => own.has(id))
+  if (ids.length === 0) return { keep: { ...input.keep, documents: true }, reviewDocumentIds: null }
+  return { keep: input.keep, reviewDocumentIds: JSON.stringify(ids) }
 }
 
 /**
@@ -115,7 +129,7 @@ function putAppliedEntry(
   const existing = db.select().from(childGroupChanges).where(and(eq(childGroupChanges.childId, childId), sameDay)).get()
   if (existing) {
     db.update(childGroupChanges)
-      .set({ groupId, appliedAt: existing.appliedAt ?? at, ...keepColumns(KEEP_ALL), newContract: false })
+      .set({ groupId, appliedAt: existing.appliedAt ?? at, ...keepColumns(KEEP_ALL), reviewDocumentIds: null, newContract: false })
       .where(eq(childGroupChanges.id, existing.id)).run()
     if (fromDate !== null && !isForSchoolChildren(db, groupId)) {
       db.update(children).set({ contractReviewSince: null })
@@ -134,7 +148,8 @@ export function recordStartGroup(db: Db, childId: number, groupId: number | null
 
 /**
  * Applies the planned changes whose day has come (`childId`: only this child's), oldest first: the child gets the
- * group and, for every section that is not kept, the mark "not confirmed since the change day"; a change into a group
+ * group and, for every section that is not kept, the mark "not confirmed since the change day" (the documents marker
+ * with the documents chosen per category, if any); a change into a group
  * that is for school children on that day marks the further care contract likewise. Children who left before the
  * change day are skipped. Must run inside a transaction.
  */
@@ -155,7 +170,9 @@ function applyDue(db: Db, today: IsoDate, now: Date, childId?: number): number {
     const intoSchoolGroup = isForSchoolChildren(db, change.groupId)
     if (intoSchoolGroup) marked.push('contract')
     const marks = Object.fromEntries(marked.map(section => [REVIEW_COLUMN[section], change.fromDate]))
-    db.update(children).set({ groupId: change.groupId, ...marks }).where(eq(children.id, change.childId)).run()
+    // The documents marker names the documents chosen per category, or none (the whole section).
+    const documentList = keep.documents ? {} : { documentsReviewIds: change.reviewDocumentIds }
+    db.update(children).set({ groupId: change.groupId, ...marks, ...documentList }).where(eq(children.id, change.childId)).run()
     db.update(childGroupChanges).set({ appliedAt: now.toISOString() }).where(eq(childGroupChanges.id, change.id)).run()
     // A documents marker nobody could act on (nothing required, or everything uploaded since) is not set at all, and
     // neither is a contract marker when the care contract was already uploaded since the change day.
@@ -222,7 +239,8 @@ function assertChange(db: Db, facilityId: number, child: ChildRow, input: GroupC
  * Plans a group change of a contract child that has not left (409 child_archived, 400 waitlist_no_group_change); the
  * rules are those of `assertChange`, and a child has at most one change that is not applied yet
  * (409 group_change_pending). A change dated today or earlier is applied at once. The target group must be one the
- * actor may write in (403 group_read_only / 404 group_not_found; managers may every group).
+ * actor may write in (403 group_read_only / 404 group_not_found; managers may every group). The documents not taken
+ * over can be named one by one (`reviewDocumentIds`, see `documentChoice`).
  *
  * Planning, changing and deleting a planned change are all refused when the automatic leaving would deregister the
  * child at its next run because of it (409 would_deregister, see `guardAgainstLeaving`): a backdated change out of
@@ -239,8 +257,9 @@ export function planGroupChange(
     const history = historyOf(tx, childId)
     const newContract = assertChange(tx, facilityId, child, input, history)
     if (history.some(entry => entry.appliedAt === null)) throw new ServiceError(409, 'group_change_pending')
+    const { keep, reviewDocumentIds } = documentChoice(tx, childId, input)
     tx.insert(childGroupChanges).values({
-      childId, groupId: input.groupId, fromDate: input.date, ...keepColumns(input.keep), newContract, createdBy: actor.id,
+      childId, groupId: input.groupId, fromDate: input.date, ...keepColumns(keep), reviewDocumentIds, newContract, createdBy: actor.id,
       createdAt: now.toISOString(),
     }).run()
     if (input.date <= today) applyDue(tx, today, now, childId)
@@ -286,8 +305,9 @@ export function updateGroupChange(
     assertGroupRight(actor, input.groupId, 'write', 'group_not_found')
     const assertStays = guardAgainstLeaving(tx, facilityId, today, child.id)
     const newContract = assertChange(tx, facilityId, child, input, historyOf(tx, child.id).filter(entry => entry.id !== changeId))
+    const { keep, reviewDocumentIds } = documentChoice(tx, child.id, input)
     tx.update(childGroupChanges)
-      .set({ groupId: input.groupId, fromDate: input.date, ...keepColumns(input.keep), newContract })
+      .set({ groupId: input.groupId, fromDate: input.date, ...keepColumns(keep), reviewDocumentIds, newContract })
       .where(eq(childGroupChanges.id, changeId)).run()
     if (input.date <= today) applyDue(tx, today, now, child.id)
     assertStays(child.id)

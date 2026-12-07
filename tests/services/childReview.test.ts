@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { children } from '../../server/db/schema'
 import { addContact, deleteContact, reorderContacts, updateContact } from '../../server/services/childContacts'
-import { documentOverview, updateDocument, uploadDocument } from '../../server/services/childDocuments'
+import {
+  deleteDocument, documentOverview, replaceDocumentFile, updateDocument, uploadDocument,
+} from '../../server/services/childDocuments'
 import { listDocumentTypes, updateDocumentType } from '../../server/services/documentTypes'
 import { applyDueGroupChanges, planGroupChange } from '../../server/services/childGroupChanges'
 import {
@@ -299,6 +301,97 @@ describe('review markers after group changes', () => {
       expect(after.cells[typeNamed('Masernnachweis')]).toBeNull()
       expect(after.missingRequired).toBe(true)
       expect(reviews()).toEqual({ documents: CHANGE_DAY })
+    })
+  })
+
+  describe('single documents not taken over (per category in the dialog)', () => {
+    const typeNamed = (name: string) => documentTypeId(db, 1, name)
+    const upload = (name: string, now: Date, title = name) => uploadDocument(
+      db, admin, 1, childId, { typeId: typeNamed(name), title, documentDate: '2026-09-01', confidential: false },
+      { data: pdf(), filename: 'scan.pdf' }, TODAY, now,
+    )
+    const row = () => documentOverview(db, admin, 1, TODAY).rows.find(item => item.childId === childId)!
+    const record = () => getChild(db, admin, childId, TODAY)
+    const planWith = (reviewDocumentIds: number[], date = CHANGE_DAY) =>
+      planGroupChange(db, admin, 1, childId, { ...change(mice, date, { documents: false }), reviewDocumentIds }, TODAY, NOW)
+    let contract: number
+    let contract2: number
+    let attest: number
+
+    beforeEach(() => {
+      contract = upload('Betreuungsvertrag', EARLIER, 'Vertrag')
+      contract2 = upload('Betreuungsvertrag', EARLIER, 'Änderung')
+      upload('Masernnachweis', EARLIER)
+      attest = upload('Ärztliches Attest', EARLIER, 'Attest Sport')
+      for (const name of ['Belehrung Infektionsschutz', 'Datenschutz-Einwilligung']) upload(name, EARLIER)
+    })
+
+    it('marks only the unticked documents as „neu einzureichen“, whatever their type, and lists them in the record', () => {
+      planWith([contract2, attest])
+      expect(reviews()).toEqual({ documents: CHANGE_DAY })
+      expect(record().resubmitDocumentIds).toEqual([contract2, attest])
+      // The overview flags the type of an unticked document; the ticked Masernnachweis stays as it is.
+      expect(row().cells[typeNamed('Betreuungsvertrag')]).toMatchObject({ stale: true })
+      expect(row().cells[typeNamed('Masernnachweis')]).toMatchObject({ stale: false })
+      expect(listOpenReviews(db, 1, TODAY, null).map(item => item.sections)).toEqual([['documents']])
+    })
+
+    it('stores the selection on a planned change, shows it for editing and applies it on the change day', () => {
+      planWith([attest], '2026-11-02')
+      expect(record().pendingGroupChange).toMatchObject({ keep: { documents: false }, reviewDocumentIds: [attest] })
+      expect(reviews()).toEqual({})
+      applyDueGroupChanges(db, '2026-11-02', new Date('2026-11-02T00:10:00.000Z'))
+      expect(reviews()).toEqual({ documents: '2026-11-02' })
+      expect(record().resubmitDocumentIds).toEqual([attest])
+    })
+
+    it('settles a document by a new upload of its type; the marker goes with the last one', () => {
+      planWith([contract, attest])
+      upload('Betreuungsvertrag', NOW, 'Vertrag neu')
+      expect(record().resubmitDocumentIds).toEqual([attest])
+      expect(reviews()).toEqual({ documents: CHANGE_DAY })
+      upload('Ärztliches Attest', NOW)
+      expect(record().resubmitDocumentIds).toEqual([])
+      expect(reviews()).toEqual({})
+      expect(db.select().from(children).where(eq(children.id, childId)).get()).toMatchObject({ documentsReviewSince: null, documentsReviewIds: null })
+    })
+
+    it('settles a document that is deleted, refilled (new file) or re-typed', () => {
+      planWith([contract, contract2, attest])
+      deleteDocument(db, admin, 1, contract, TODAY, NOW)
+      expect(record().resubmitDocumentIds).toEqual([contract2, attest])
+      replaceDocumentFile(db, admin, 1, attest, { data: pdf(), filename: 'neu.pdf' }, TODAY, NOW)
+      expect(record().resubmitDocumentIds).toEqual([contract2])
+      updateDocument(db, admin, 1, contract2, { typeId: typeNamed('Sonstiges'), title: 'Änderung', documentDate: '2026-09-01', confidential: false }, TODAY)
+      // Re-typed into a type without a new upload: still to be submitted again, now as „Sonstiges“.
+      expect(record().resubmitDocumentIds).toEqual([contract2])
+      deleteDocument(db, admin, 1, contract2, TODAY, NOW)
+      expect(reviews()).toEqual({})
+    })
+
+    it('is cleared as a whole by „Angaben bestätigen“', () => {
+      planWith([contract, attest])
+      confirmSection(db, admin, 1, childId, 'documents', TODAY, NOW)
+      expect(reviews()).toEqual({})
+      expect(record().resubmitDocumentIds).toEqual([])
+      expect(row().cells[typeNamed('Betreuungsvertrag')]).toMatchObject({ stale: false })
+    })
+
+    it('ignores ids of other children and takes everything over when none of the unticked ones is the child\'s', () => {
+      const other = addChild(db, 1, { groupId: bears })
+      const foreign = uploadDocument(db, admin, 1, other, { typeId: typeNamed('Sonstiges'), title: 'x', documentDate: '2026-09-01', confidential: false },
+        { data: pdf(), filename: 'scan.pdf' }, TODAY, EARLIER)
+      planWith([foreign])
+      expect(reviews()).toEqual({})
+      expect(record().resubmitDocumentIds).toEqual([])
+    })
+
+    it('keeps the whole-section rule for a change without a document list (planned before)', () => {
+      moveWith({ documents: false })
+      expect(record().resubmitDocumentIds).toEqual([])
+      expect(row().cells[typeNamed('Masernnachweis')]).toMatchObject({ stale: true })
+      expect(row().cells[typeNamed('Ärztliches Attest')] ?? null).toBeNull()
+      expect(record().pendingGroupChange).toBeNull()
     })
   })
 

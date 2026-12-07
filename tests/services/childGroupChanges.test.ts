@@ -76,7 +76,7 @@ describe('group history and planned group changes', () => {
       expect(groupOf(id)).toBe(bears)
       const planned = pending(id)!
       expect(planned).toEqual({
-        id: planned.id, groupId: mice, groupName: 'Mäuse', date: '2027-03-15', keep: { ...KEEP_ALL, health: false }, newContract: false,
+        id: planned.id, groupId: mice, groupName: 'Mäuse', date: '2027-03-15', keep: { ...KEEP_ALL, health: false }, reviewDocumentIds: null, newContract: false,
       })
       expect(history(id)).toEqual([[null, bears, true], ['2027-03-15', mice, false]])
       const stored = db.select().from(childGroupChanges).where(eq(childGroupChanges.id, planned.id)).get()!
@@ -232,7 +232,7 @@ describe('group history and planned group changes', () => {
       updateGroupChange(db, admin, 1, changeId, change(owls, '2027-04-01', { documents: false }), TODAY)
 
       expect(pending(id)).toEqual({
-        id: changeId, groupId: owls, groupName: 'Eulen', date: '2027-04-01', keep: { ...KEEP_ALL, documents: false }, newContract: false,
+        id: changeId, groupId: owls, groupName: 'Eulen', date: '2027-04-01', keep: { ...KEEP_ALL, documents: false }, reviewDocumentIds: null, newContract: false,
       })
       expect(groupOf(id)).toBe(bears)
       expect(applyDueGroupChanges(db, '2027-03-15')).toBe(0)

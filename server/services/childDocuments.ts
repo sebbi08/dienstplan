@@ -13,7 +13,7 @@ import { safeFileNamePart } from '../lib/fileName'
 import { DOCUMENT_EXTENSIONS, checkedDocumentFile, type DocumentMime } from '../lib/fileSignature'
 import { fillableFile } from '../lib/pdfForm'
 import { settleDue, settleDueInFacility } from './childGroupChanges'
-import { settleDocumentReview, staleContractTypes, staleRequiredTypes } from './documentReview'
+import { settleDocumentReview, staleContractTypes, staleDocumentTypes } from './documentReview'
 import { assertDocumentType, listDocumentTypes } from './documentTypes'
 import { listGroups } from './groups'
 
@@ -232,8 +232,12 @@ export function replaceDocumentFile(
 export function deleteDocument(
   db: Db, actor: ChildActor, facilityId: number, id: number, today: IsoDate, now: Date = new Date(),
 ): void {
-  loadEditableDocument(db, actor, facilityId, id, today, now)
-  db.delete(childDocuments).where(eq(childDocuments.id, id)).run()
+  const row = loadEditableDocument(db, actor, facilityId, id, today, now)
+  db.transaction((tx) => {
+    tx.delete(childDocuments).where(eq(childDocuments.id, id)).run()
+    // A document a group change asked for again is no longer asked for once it is gone.
+    settleDocumentReview(tx, row.childId)
+  })
 }
 
 /**
@@ -256,9 +260,10 @@ export function documentOverview(db: Db, viewer: ChildViewer, facilityId: number
       newest.set(key, document)
     }
   }
-  // Per child with a documents marker: the required types without a document uploaded since (also those without any);
-  // per child with a contract marker: the care contract type, likewise.
-  const staleRequired = staleRequiredTypes(db, facilityId, kids)
+  // Per child with a documents marker: the required types without a document uploaded since (also those without any),
+  // or the types of the documents a group change did not take over; per child with a contract marker: the care
+  // contract type, likewise.
+  const staleRequired = staleDocumentTypes(db, facilityId, kids)
   const staleContract = staleContractTypes(db, facilityId, kids)
   const isStale = (childId: number, typeId: number) =>
     (staleRequired.get(childId)?.includes(typeId) ?? false) || (staleContract.get(childId)?.includes(typeId) ?? false)

@@ -1195,6 +1195,11 @@ export const children = sqliteTable('children', {
   healthReviewSince: text('health_review_since'),
   consentsReviewSince: text('consents_review_since'),
   documentsReviewSince: text('documents_review_since'),
+  /**
+   * With the documents marker: the JSON list of the documents not taken over (each to be submitted again until a
+   * document of its type is uploaded since the marker's day); null = the whole section (every required type).
+   */
+  documentsReviewIds: text('documents_review_ids'),
   careTypeReviewSince: text('care_type_review_since'),
   keyEducatorReviewSince: text('key_educator_review_since'),
   /** The further care contract of a change into a group for school children is not confirmed since this day. */
@@ -1266,6 +1271,11 @@ export const childGroupChanges = sqliteTable('child_group_changes', {
   keepDocuments: integer('keep_documents', { mode: 'boolean' }).notNull().default(true),
   keepCareType: integer('keep_care_type', { mode: 'boolean' }).notNull().default(true),
   keepKeyEducator: integer('keep_key_educator', { mode: 'boolean' }).notNull().default(true),
+  /**
+   * With `keepDocuments` false: the JSON list of the child's documents not taken over (chosen per category); null =
+   * the whole section, as every change planned before 0159_review_documents.
+   */
+  reviewDocumentIds: text('review_document_ids'),
   /** A change into a group for school children: the further care contract it needs was confirmed when planning it. */
   newContract: integer('new_contract', { mode: 'boolean' }).notNull().default(false),
   /** ISO timestamp of applying the change to the child; null = planned. */

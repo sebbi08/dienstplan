@@ -3,10 +3,14 @@ import { todayIso } from '#shared/domain/dates'
 import { KEEP_SECTIONS } from '#shared/types/api'
 import type { ChildRecordDto, GroupChangeInput, KeepSection } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { allEntryKeys, documentGroups } from '~/utils/childMoves'
+import { documentsChoice, keptDocumentKeys } from '~/utils/groupChangeDocuments'
 
 /**
  * Plans a group change of a child (new group, day, and per section whether it is kept) or, with `child.pendingGroupChange`
- * set, changes that planned one. Stays open when saving fails; closes once the record is reloaded.
+ * set, changes that planned one. Stays open when saving fails; closes once the record is reloaded. The documents are
+ * chosen per document type (as in „In andere Einrichtung verschieben“): the unticked ones are to be submitted again;
+ * a child without documents has the one box „Dokumente“ (the whole section: every required type).
  */
 /** `reload` re-reads the record; the busy flag stays on until it is done. */
 const props = defineProps<{ child: ChildRecordDto; groups: { id: number; name: string; forSchoolChildren: boolean }[]; reload: () => Promise<unknown> }>()
@@ -18,6 +22,22 @@ const allKept = (): Record<KeepSection, boolean> => Object.fromEntries(KEEP_SECT
 const form = reactive({ groupId: 0, date: todayIso(), keep: allKept(), newContract: false })
 const pending = computed(() => props.child.pendingGroupChange)
 
+// The child's documents by document type; `keptDocuments` holds the ticked ones („document:12“), i.e. those taken over.
+const docGroups = computed(() => documentGroups(props.child.documents.map(document => ({
+  id: document.id, title: document.title, typeName: document.typeName, date: document.documentDate, otherType: false, confidential: document.confidential,
+}))))
+const allDocumentKeys = computed(() => allEntryKeys(docGroups.value))
+const keptDocuments = ref(new Set<string>())
+/** A planned change from before the choice per document (whole section) stays one until the documents are changed. */
+const documentsTouched = ref(false)
+const keptModel = computed({
+  get: () => keptDocuments.value,
+  set: (value: Set<string>) => {
+    keptDocuments.value = value
+    documentsTouched.value = true
+  },
+})
+
 // Every time the dialog opens it starts from the planned change (edit) or from scratch (new).
 watch(open, (value) => {
   if (!value) return
@@ -25,7 +45,12 @@ watch(open, (value) => {
   Object.assign(form, change
     ? { groupId: change.groupId, date: change.date, keep: { ...change.keep }, newContract: change.newContract }
     : { groupId: 0, date: todayIso(), keep: allKept(), newContract: false })
+  keptDocuments.value = new Set(keptDocumentKeys(change, allDocumentKeys.value))
+  documentsTouched.value = false
 })
+const documentsPart = () => (docGroups.value.length
+  ? documentsChoice(allDocumentKeys.value, keptDocuments.value, pending.value, documentsTouched.value)
+  : { documents: form.keep.documents })
 
 // The new group must differ from the current one (the server answers `same_group` otherwise); the target of the planned
 // change stays selectable so that the pre-filled value has an item.
@@ -38,7 +63,10 @@ const valid = computed(() => form.groupId > 0 && form.date !== '' && (!forSchool
 
 async function save() {
   if (!valid.value) return
-  const body: GroupChangeInput = { groupId: form.groupId, date: form.date, keep: { ...form.keep }, newContract: forSchoolChildren.value && form.newContract }
+  const { documents, ...documentList } = documentsPart()
+  const body: GroupChangeInput = {
+    groupId: form.groupId, date: form.date, keep: { ...form.keep, documents }, ...documentList, newContract: forSchoolChildren.value && form.newContract,
+  }
   const change = pending.value
   const request = change
     ? () => $fetch<unknown>(`/api/child-group-changes/${change.id}`, { method: 'PUT', body }).then(showCapacityWarnings)
@@ -62,8 +90,19 @@ async function save() {
           <legend class="text-sm font-medium">{{ de.groupChange.keepTitle }}</legend>
           <p class="text-xs text-gray-500">{{ de.groupChange.keepHint }}</p>
           <div class="grid gap-2 sm:grid-cols-2">
-            <UCheckbox v-for="section in KEEP_SECTIONS" :key="section" v-model="form.keep[section]" :label="de.groupChange.sections[section]" />
+            <template v-for="section in KEEP_SECTIONS" :key="section">
+              <UCheckbox v-if="section !== 'documents' || !docGroups.length" v-model="form.keep[section]" :label="de.groupChange.sections[section]" />
+            </template>
           </div>
+        </fieldset>
+        <fieldset v-if="docGroups.length" class="space-y-1">
+          <legend class="text-sm font-medium">{{ de.groupChange.sections.documents }}</legend>
+          <p class="text-xs text-gray-500">{{ de.groupChange.documentsHint }}</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <UButton type="button" size="xs" color="neutral" variant="outline" :label="de.childMove.all" @click="keptModel = new Set(allDocumentKeys)" />
+            <UButton type="button" size="xs" color="neutral" variant="outline" :label="de.childMove.noneTicked" @click="keptModel = new Set()" />
+          </div>
+          <ChildrenCategoryPicker v-model:selected="keptModel" :groups="docGroups" />
         </fieldset>
         <div class="flex gap-2">
           <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy || !valid" />

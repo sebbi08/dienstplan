@@ -18,6 +18,13 @@ const { data: typeList } = useFetch<DocumentTypeDto[]>('/api/document-types', { 
 const types = computed(() => typeList.value ?? [])
 const typeItems = computed(() => types.value.map(type => ({ label: type.name, value: type.id })))
 
+// The documents a group change did not take over: named in the banner and marked „neu einzureichen“ in the list.
+const resubmit = computed(() => new Set(props.child.resubmitDocumentIds))
+const resubmitDetail = computed(() => {
+  const names = props.child.documents.filter(document => resubmit.value.has(document.id)).map(document => document.title || document.typeName)
+  return names.length ? de.groupChange.resubmitList(names.join(', ')) : undefined
+})
+
 // At the tablet documents open in the app (no download, no link to the file) and photos can be taken with the camera.
 const { onTablet } = useChildRights()
 const viewing = ref<{ id: number; title: string; mimeType: string } | null>(null)
@@ -122,7 +129,7 @@ const iconLink = 'inline-flex size-7 items-center justify-center rounded-md text
     </template>
 
     <template #banner>
-      <ChildrenReviewBanner :child="child" section="documents" :reload="reload" named />
+      <ChildrenReviewBanner :child="child" section="documents" :reload="reload" named :detail="resubmitDetail" />
       <ChildrenReviewBanner :child="child" section="contract" :reload="reload" named />
     </template>
 
@@ -138,6 +145,7 @@ const iconLink = 'inline-flex size-7 items-center justify-center rounded-md text
             <span v-else class="font-medium text-gray-700">{{ document.title || document.typeName }}</span>
             <span class="rounded bg-gray-100 px-1.5 py-0.5 text-xs">{{ document.typeName }}</span>
             <span v-if="document.confidential" class="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">{{ de.childDocuments.confidential }}</span>
+            <span v-if="resubmit.has(document.id)" class="rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700">{{ de.groupChange.resubmit }}</span>
           </div>
           <p class="text-gray-600">{{ formatDate(document.documentDate) }} · {{ formatSize(document.size) }}</p>
           <p class="text-xs text-gray-500">{{ de.childDocuments.uploadedBy(document.uploadedBy ?? de.childDocuments.unknownUploader, formatDateTime(document.uploadedAt)) }}</p>

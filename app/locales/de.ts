@@ -2587,6 +2587,9 @@ export const de = {
     keepTitle: 'Was wird übernommen?', keepHint: 'Nicht übernommene Bereiche bleiben sichtbar und werden als „nicht bestätigt“ markiert, bis sie durchgesehen sind.',
     sections: { contacts: 'Bezugspersonen', health: 'Gesundheit', consents: 'Einwilligungen', documents: 'Dokumente', careType: 'Betreuungsform', keyEducator: 'Bezugserzieher', contract: 'Betreuungsvertrag' },
     unconfirmed: (date: string) => `Seit dem Gruppenwechsel am ${date} nicht bestätigt`, confirm: 'Angaben bestätigen', resubmit: 'neu einzureichen',
+    // The documents per document type in the dialog, and the ones not taken over in the record's banner.
+    documentsHint: 'Angehakte Dokumente werden übernommen. Nicht angehakte sind nach dem Wechsel „neu einzureichen“, bis ein neues Dokument derselben Art hochgeladen oder „Angaben bestätigen“ gedrückt ist. Das Häkchen einer Dokumentart gilt für alle ihre Dokumente, der Pfeil klappt sie auf.',
+    resubmitList: (names: string) => `Neu einzureichen: ${names}`,
     openTab: 'Offen', openEmpty: 'Keine offenen Bestätigungen.', confirmDelete: 'Geplanten Gruppenwechsel löschen?',
     // Small helper texts of the pages (beyond the agreed wording list above).
     editTitle: 'Gruppenwechsel ändern', choose: 'Gruppe wählen', openHint: 'Aktive Kinder, bei denen nach einem Gruppenwechsel noch Angaben durchzusehen sind.',

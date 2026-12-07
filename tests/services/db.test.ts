@@ -155,8 +155,9 @@ describe('upgrading a filled database through migrateDb', () => {
   // Columns of `children` that 0042_consents adds / drops; the older tests compare the rows before and after without them.
   const NEW_CONSENT_COLUMNS = ['consent_signal_photos', 'consent_insect_repellent']
   // Columns of `children` that later migrations add (0109_contacts: the future school); the older tests leave them out.
-  // (0151_child_pediatrician_medications: the Kinderarzt and the medications.)
-  const LATER_CHILD_COLUMNS = ['future_school_contact_id', 'pediatrician_name', 'pediatrician_phone', 'medications']
+  // (0151_child_pediatrician_medications: the Kinderarzt and the medications; 0159_review_documents: the documents list
+  // of the documents marker.)
+  const LATER_CHILD_COLUMNS = ['future_school_contact_id', 'pediatrician_name', 'pediatrician_phone', 'medications', 'documents_review_ids']
   const withoutLaterChildColumns = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_CHILD_COLUMNS.includes(column))))
   const withoutOldConsent = (rows: unknown[]) =>
@@ -708,7 +709,8 @@ describe('upgrading a filled database through migrateDb', () => {
       (rows as Record<string, unknown>[]).map(row => Object.fromEntries(Object.entries(row).filter(([name]) => !columns.includes(name))))
     // (facility_since comes with the later 0031_child_facility_since.)
     expect(without(sqlite.prepare('SELECT * FROM children ORDER BY id').all(), 'contract_review_since', 'facility_since', ...NEW_CONSENT_COLUMNS, ...LATER_CHILD_COLUMNS)).toEqual(before.children)
-    expect(without(sqlite.prepare('SELECT * FROM child_group_changes ORDER BY id').all(), 'new_contract')).toEqual(before.changes)
+    // (review_document_ids comes with the later 0159_review_documents.)
+    expect(without(sqlite.prepare('SELECT * FROM child_group_changes ORDER BY id').all(), 'new_contract', 'review_document_ids')).toEqual(before.changes)
     // (the minimum counts come with the later 0038_opening_hours, the colour with 0039_group_colors.)
     expect(without(sqlite.prepare('SELECT * FROM groups ORDER BY id').all(), 'for_school_children', 'min_at_opening', 'min_at_closing', 'color',
       ...REMINDER_COLUMNS)).toEqual(before.groups)
@@ -3163,6 +3165,19 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(after.map(rows => rows.map(({ moved_from, ...rest }) => [moved_from, rest]))).toEqual(before.map(rows => (rows as object[]).map(row => [null, row])))
   })
 
+  it('0159 keeps every planned change and documents marker as the whole section (no document list) and the rest of the rows', () => {
+    const { db, sqlite } = databaseAt('0158')
+    sqlite.exec(`INSERT INTO groups (id, facility_id, name) VALUES (1, 1, 'Bären')`)
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, documents_review_since, created_at)
+      VALUES (1, 1, 'Meier', 'Lena', '2022-03-15', '2026-10-01', 'x')`)
+    sqlite.exec(`INSERT INTO child_group_changes (child_id, group_id, from_date, keep_documents, created_at) VALUES (1, 1, '2026-12-01', 0, 'x')`)
+    const before = ['children', 'child_group_changes'].map(table => sqlite.prepare(`SELECT * FROM ${table}`).all())
+    migrateThrough(db, '0159')
+    const after = ['children', 'child_group_changes'].map(table => sqlite.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[])
+    expect(after[0]!.map(({ documents_review_ids, ...rest }) => [documents_review_ids, rest])).toEqual((before[0] as object[]).map(row => [null, row]))
+    expect(after[1]!.map(({ review_document_ids, ...rest }) => [review_document_ids, rest])).toEqual((before[1] as object[]).map(row => [null, row]))
+  })
+
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {
     const { db, sqlite } = databaseAt('0130')
     sqlite.exec(`INSERT INTO employees (id, name, short_name) VALUES (1, 'Anna', 'An')`)
@@ -3230,9 +3245,9 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
       .toEqual([1, 2].flatMap(facility => DEFAULT_CONTACT_CATEGORIES.map(name => [facility, name])))
     expect(count(sqlite, 'contacts')).toBe(0)
     // The children keep everything and have no future school.
-    // (The Kinderarzt and the medications of 0151 start empty.)
+    // (The Kinderarzt and the medications of 0151 start empty, the documents list of 0159 too.)
     expect(sqlite.prepare('SELECT * FROM children').all()).toEqual(before.map(row => ({
-      ...row, future_school_contact_id: null, pediatrician_name: '', pediatrician_phone: '', medications: '',
+      ...row, future_school_contact_id: null, pediatrician_name: '', pediatrician_phone: '', medications: '', documents_review_ids: null,
     })))
     // Names unique per facility regardless of (ASCII) case.
     expect(() => sqlite.exec(`INSERT INTO contact_categories (facility_id, name) VALUES (1, 'JUGENDAMT')`)).toThrow(/UNIQUE/)

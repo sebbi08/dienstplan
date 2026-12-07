@@ -656,6 +656,20 @@ Einen Wechsel planst du mit Datum. Am Wechseltag stellt die App das Kind automat
 Bereiche, die du nicht übernommen hast (z. B. Gesundheit), bleiben sichtbar und sind als „nicht bestätigt“
 markiert, bis jemand sie durchsieht und bestätigt. Alle offenen Fälle stehen im Reiter „Offen“ (*Kinder → Kinder*).
 
+- **Dokumente pro Dokumentart:** Hat das Kind Dokumente, stehen sie im Fenster „Gruppenwechsel planen“ wie beim
+  Verschieben in eine andere Einrichtung nach Dokumentart (z. B. „Betreuungsvertrag (2)“) – mit einem Kästchen je
+  Dokumentart (alle / einige „–“ mit „1 von 3“ / keine), dem Pfeil zum Einzeln-Wählen und „Alle anhaken“ /
+  „Keine anhaken“. Angehakte Dokumente werden übernommen. Jedes **nicht angehakte** Dokument ist nach dem Wechsel
+  **„neu einzureichen“**, gleich welcher Art: Die Kinderakte nennt es im Hinweis bei „Dokumente“ („Neu einzureichen:
+  Vertrag, Attest Sport“) und markiert es in der Liste, die Übersicht „Kinderakte-Dokumente“ zeigt seine
+  Dokumentart (wenn sie dort als „wichtig“ steht) als „neu einzureichen“, und das Kind steht im Reiter „Offen“. Erledigt ist ein Dokument, sobald ein Dokument **derselben
+  Art** seit dem Wechseltag hochgeladen ist (auch „Bearbeiten“ im PDF zählt als neues Hochladen) oder es gelöscht
+  wird; „Angaben bestätigen“ erledigt alle auf einmal. Sind alle erledigt, verschwindet der Hinweis von selbst.
+- Ein Kind **ohne Dokumente** hat weiter das eine Kästchen „Dokumente“: Nicht angehakt sind dann alle Pflicht-
+  Dokumentarten („für jedes Kind nötig“) neu einzureichen. So bleiben auch Wechsel, die vor dieser Auswahl geplant
+  wurden; beim Ändern zeigt das Fenster sie mit allen Dokumenten nicht angehakt, und sie bleiben so, solange du die
+  Dokumente nicht anfasst.
+
 ### Schulkinder
 
 - **Stichtag prüfen:** Der Träger stellt pro Einrichtung den Stichtag ein (beim Anlegen einer Einrichtung aus dem Bundesland vorausgefüllt, z. B. 30. Juni bei Baden-Württemberg, 6 Jahre).

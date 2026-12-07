@@ -83,9 +83,12 @@ export const REVIEW_STAMP_SECTION: Record<ReviewSection, ChildSection | null> = 
   contract: null,
 }
 
-/** The columns that clear the markers of these sections (to set on the child). */
+/** The columns that clear the markers of these sections (to set on the child); the documents marker with its list. */
 export function clearedReviews(...sections: ReviewSection[]): Partial<ChildRow> {
-  return Object.fromEntries(sections.map(section => [REVIEW_COLUMN[section], null]))
+  return {
+    ...Object.fromEntries(sections.map(section => [REVIEW_COLUMN[section], null])),
+    ...(sections.includes('documents') && { documentsReviewIds: null }),
+  }
 }
 
 /** The sections of the record that are still to be confirmed, with the day since which they are. */

@@ -29,7 +29,7 @@ import {
   changeGroupDirectly, dropPlannedChanges, pendingGroupChange, recordStartGroup, registerLeaving, settleDue,
 } from './childGroupChanges'
 import { defaultNoteEducator, mayWriteNotes, notesOf } from './childNotes'
-import { staleRequiredTypes } from './documentReview'
+import { staleDocumentReview, staleDocumentTypes } from './documentReview'
 import { childOrder } from './childSort'
 import { assertGroup, listGroups } from './groups'
 import { meetingsOf, overviewMeetingsOf } from './parentMeetings'
@@ -200,6 +200,7 @@ export function getChild(
     master: masterOf(row, keyEducatorName === null ? null : row.keyEducatorId),
     pendingGroupChange: pendingGroupChange(db, row.id),
     reviews: effectiveReviews(db, viewer.facilityId, [row]).get(row.id)!,
+    resubmitDocumentIds: staleDocumentReview(db, viewer.facilityId, [row]).get(row.id)?.documentIds ?? [],
     computedSchoolStart: computedSchoolStart(row.birthDate, schoolCutoffOf(db, viewer.facilityId)),
     keyEducatorName,
     futureSchoolName: schoolNameOf(db, row.futureSchoolContactId),
@@ -451,11 +452,12 @@ export function confirmSection(
 }
 
 /**
- * The open markers of the rows. The documents marker only counts while a required document type is still stale (see
- * `staleRequiredTypes`): without one there is nothing to upload and nothing to confirm.
+ * The open markers of the rows. The documents marker only counts while something is still stale – a required document
+ * type, or one of the documents chosen in the group change (see `staleDocumentTypes`): without one there is nothing to
+ * upload and nothing to confirm.
  */
 function effectiveReviews(db: Db, facilityId: number, rows: ChildRow[]): Map<number, Partial<Record<ReviewSection, IsoDate>>> {
-  const stale = staleRequiredTypes(db, facilityId, rows)
+  const stale = staleDocumentTypes(db, facilityId, rows)
   return new Map(rows.map((row) => {
     const reviews = openReviews(row)
     if (stale.get(row.id)?.length === 0) delete reviews.documents

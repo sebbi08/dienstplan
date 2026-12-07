@@ -657,6 +657,8 @@ export const groupChangeSchema = z.object({
     contacts: z.boolean(), health: z.boolean(), consents: z.boolean(), documents: z.boolean(), careType: z.boolean(),
     keyEducator: z.boolean(),
   }),
+  // With keep.documents false: the documents not taken over (left out = the whole section); the service drops other ids.
+  reviewDocumentIds: z.array(z.number().int().positive()).max(2000).optional(),
   // "A further care contract has been concluded": the service requires it for a group for school children.
   newContract: z.boolean().optional(),
 })

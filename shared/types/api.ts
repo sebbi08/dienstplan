@@ -706,6 +706,12 @@ export interface GroupChangeInput {
   date: IsoDate
   keep: Record<KeepSection, boolean>
   /**
+   * With `keep.documents` false: the child's documents not taken over, chosen per category (each is to be submitted
+   * again); left out = the whole section (every required type). Ids of other children are ignored; none of the child's
+   * = everything taken over.
+   */
+  reviewDocumentIds?: number[]
+  /**
    * "A further care contract has been concluded": required (true) for a change into a group for school children, whose
    * day is the start of that contract; without a meaning for every other group.
    */
@@ -719,6 +725,8 @@ export interface GroupChangeDto {
   groupName: string
   date: IsoDate
   keep: Record<KeepSection, boolean>
+  /** With `keep.documents` false: the documents not taken over; null = the whole section (or everything kept). */
+  reviewDocumentIds: number[] | null
   /** The change was planned into a group for school children, with the further care contract confirmed. */
   newContract: boolean
 }
@@ -739,6 +747,11 @@ export interface ChildRecordDto {
   pendingGroupChange: GroupChangeDto | null
   /** The sections to confirm again after a group change, with the day since which they are (only the open ones). */
   reviews: Partial<Record<ReviewSection, IsoDate>>
+  /**
+   * The documents a group change did not take over that are still to be submitted again („neu einzureichen“: no
+   * document of their type uploaded since); empty without such a choice (the whole-section marker names no documents).
+   */
+  resubmitDocumentIds: number[]
   /** The school start the facility's cutoff yields from the birth date (the manual master.schoolStartDate wins over it). */
   computedSchoolStart: IsoDate
   /** Name of master.keyEducatorId (null together with it). */
