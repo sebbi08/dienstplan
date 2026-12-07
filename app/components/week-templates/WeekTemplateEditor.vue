@@ -14,16 +14,18 @@ import { gridStep, quickEntryHandlers, rovingStop, touchTapAsToggle } from '~/ut
 import {
   clearTemplateCells, copyTemplateDay, dayHasEntries, editTemplateEntry, enterIntoTemplateCells, hiddenTemplateEntries, readTemplateCompare,
   removeTemplateEntry, staffInScope, templateCellOf, templateCoverage, templateDayKind, templateEntryInputs, templateInfoDraft,
-  takeFieldOnEnter, templateInfoInputs, templateWeekdays,
-  templateWeeklyMinutes, writeTemplateCompare, type TemplateCell, type TemplateEntryTimes,
+  takeFieldOnEnter, templateDayHours, templateDayTitle, templateHoursLine, templateInfoInputs, templatePersonHours, templateTotalMinutes,
+  templateWeekdays, writeTemplateCompare, type TemplateCell, type TemplateEntryTimes,
 } from '~/utils/weekTemplateEditor'
 
 /**
  * Creates or edits a week template directly: name, scope („Für“) and a grid Monday–Sunday × the employees in scope,
  * entered like the plan (select cells, then a service, VZ/Büro, Sonderdienst, Pause or „Leeren“). Everything stays on
  * the page until „Speichern“ sends the whole template; leaving with unsaved changes asks first (useDirty).
- * A Tagesvorlage (kind 'day') is the same editor with one row „Tag“ (weekday 0): no day off, no weekly hours, no
- * comparing with other templates; its coverage is checked like a Monday.
+ * Under each name the working time against the contract, in the footer „Gesamt“ (live, unsaved changes included).
+ * A Tagesvorlage (kind 'day') is the same editor with one row „Tag“ (weekday 0): no day off, the working time against a
+ * working day's target instead of the weekly hours, no comparing with other templates; its coverage is checked like a
+ * Monday.
  */
 const props = defineProps<{
   /** The template to edit; null for a new one. */
@@ -144,8 +146,15 @@ const grid = ref<HTMLElement | null>(null)
 const cellGrid = computed(() => weekdays.map((_, weekday) => columns.value.map(person => templateCellOf({ employeeId: person.id, weekday }))))
 const focusedCell = ref<string | null>(null)
 const tabStop = computed(() => rovingStop(cellGrid.value, focusedCell.value))
-const quickTitle = (person: WeekTemplateStaffDto, weekday: number) =>
-  [dayOffTitle(person, weekday), de.quickEntry.hint].filter(Boolean).join('\n')
+const dayHours = (person: WeekTemplateStaffDto, weekday: number) => templateDayHours(entries.value, person, weekday, kind)
+/** A cell's tooltip: its working time (as the hours account counts it), why a day off is grey, the quick entry. */
+function cellTitle(person: WeekTemplateStaffDto, weekday: number): string {
+  const work = templateDayTitle(dayHours(person, weekday), cellEntries({ employeeId: person.id, weekday }).length > 0, person.weeklyMinutes !== null)
+  return [work, dayOffTitle(person, weekday), de.quickEntry.hint].filter(Boolean).join('\n')
+}
+/** „frei“ in an empty cell of a weekday the contract has free (a week template only). */
+const showsFree = (person: WeekTemplateStaffDto, weekday: number) =>
+  dayHours(person, weekday).free && cellEntries({ employeeId: person.id, weekday }).length === 0
 
 const timeModal = reactive<{ open: boolean; code: CodeDto | null }>({ open: false, code: null })
 const breakOpen = ref(false)
@@ -238,10 +247,13 @@ async function takeDay(weekday: number) {
   toast.add({ title: e.takenDay(weekdays[weekday]!), color: 'success' })
 }
 
-/** The weekly hours each person shown gets from the template, with the contract hours when known (not for one day). */
-const hours = computed(() => (isDay ? [] : columns.value).map(person => ({
-  id: person.id, name: person.name, planned: templateWeeklyMinutes(entries.value, person), contract: person.weeklyMinutes,
-})))
+/**
+ * Working time per person against the contract (a week: the weekly hours; a Tagesvorlage: a working day's target), live
+ * from the draft with unsaved changes; and the row „Gesamt“ over everyone shown.
+ */
+const hoursLines = computed(() => new Map(columns.value.map(person => [person.id, templateHoursLine(templatePersonHours(entries.value, person, kind))])))
+const total = computed(() => templateTotalMinutes(entries.value, columns.value, kind))
+const TONE_CLASSES = { plus: 'text-green-700', minus: 'text-red-600', even: 'text-gray-500' } as const
 
 async function save() {
   if (!form.name.trim()) {
@@ -289,7 +301,17 @@ async function save() {
           <thead class="bg-gray-100 text-gray-600">
             <tr>
               <th class="sticky left-0 z-10 w-24 border border-gray-200 bg-gray-100 px-2 py-1 text-left">{{ e.weekday }}</th>
-              <th v-for="person in columns" :key="person.id" class="min-w-28 border border-gray-200 px-2 py-1">{{ person.name }}</th>
+              <th v-for="person in columns" :key="person.id" class="min-w-28 border border-gray-200 px-2 py-1 align-top">
+                {{ person.name }}
+                <!-- Live from the draft: „Arbeitszeit 38:30 h von 39:00 h (−0:30)“, the difference in its colour. -->
+                <span class="block text-[11px] font-normal" data-hours-line>
+                  {{ hoursLines.get(person.id)!.text }}
+                  <span
+                    v-if="hoursLines.get(person.id)!.difference" class="whitespace-nowrap"
+                    :class="[TONE_CLASSES[hoursLines.get(person.id)!.tone], hoursLines.get(person.id)!.strong ? 'font-bold' : 'font-medium']"
+                  >{{ hoursLines.get(person.id)!.difference }}</span>
+                </span>
+              </th>
               <th v-for="field in infoFields" :key="field" class="border border-gray-200 px-2 py-1">{{ de.plan[field] }}</th>
             </tr>
           </thead>
@@ -315,7 +337,7 @@ async function save() {
               <td
                 v-for="person in columns" :key="person.id"
                 class="cursor-pointer border border-gray-200 px-1 py-1 align-top [-webkit-touch-callout:none] hover:bg-sky-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600"
-                :class="cellClass(person, weekday)" :title="quickTitle(person, weekday)"
+                :class="cellClass(person, weekday)" :title="cellTitle(person, weekday)"
                 :data-cell="templateCellOf({ employeeId: person.id, weekday })"
                 :tabindex="templateCellOf({ employeeId: person.id, weekday }) === tabStop ? 0 : -1"
                 @focus="focusedCell = templateCellOf({ employeeId: person.id, weekday })"
@@ -333,6 +355,7 @@ async function save() {
                     :editable="isEntryEditable(entry)" :data-quick-skip="isEntryEditable(entry) || undefined"
                     @remove="onRemove" @click="onEntryClick(entry, $event)"
                   />
+                  <span v-if="showsFree(person, weekday)" class="text-gray-400">{{ e.free }}</span>
                 </div>
               </td>
               <!-- Info 1 / Info 2 of the weekday: taken like the plan's info fields (on leaving the field or Enter). -->
@@ -345,8 +368,18 @@ async function save() {
               </td>
             </tr>
           </tbody>
+          <tfoot>
+            <tr class="bg-gray-50">
+              <td class="sticky left-0 z-10 whitespace-nowrap border border-gray-200 bg-gray-50 px-2 py-1 font-semibold" data-hours-total>
+                {{ e.total(formatDuration(total)) }}
+              </td>
+              <td :colspan="columns.length + infoFields.length" class="border border-gray-200" />
+            </tr>
+          </tfoot>
         </table>
       </div>
+      <!-- Below the grid, not in it: on a phone the grid scrolls sideways and would cut the text. -->
+      <p v-if="columns.length" class="text-xs text-gray-500">{{ isDay ? e.dayHoursHint : e.hoursHint }}</p>
 
       <section v-if="coverageWarnings.length" class="space-y-2 rounded-lg bg-amber-50 p-4 ring-1 ring-amber-200" aria-live="polite">
         <h3 class="flex items-center gap-1 text-sm font-semibold text-amber-800">
@@ -402,19 +435,6 @@ async function save() {
             />
           </template>
         </template>
-      </section>
-
-      <section v-if="hours.length" class="space-y-2 rounded-lg bg-white p-4 ring-1 ring-gray-200">
-        <h3 class="text-sm font-semibold">{{ e.hours }}</h3>
-        <ul class="grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <li v-for="row in hours" :key="row.id">
-            {{ e.hoursLine(row.name, formatDuration(row.planned)) }}
-            <span v-if="row.contract !== null" :class="row.planned === row.contract ? 'text-gray-500' : 'font-medium text-red-600'">
-              {{ e.contract(formatDuration(row.contract)) }}
-            </span>
-          </li>
-        </ul>
-        <p class="text-xs text-gray-500">{{ e.contractHint }}</p>
       </section>
 
       <!-- Right above „Speichern“, so it is seen before saving, also on a phone below the wide grid. -->

@@ -170,6 +170,14 @@ export function isLeaveWorkday(info: EmploymentInfo, date: IsoDate): boolean {
  */
 export function dailyTarget(info: EmploymentInfo, date: IsoDate): number {
   if (!isWorkday(info, date)) return 0
-  const weekly = weeklyTargetMinutesOn(info, date)!
-  return Math.round(weekly / workdayCount(workdaysOn(info, date)))
+  return workdayShare(weeklyTargetMinutesOn(info, date)!, workdaysOn(info, date))
+}
+
+/**
+ * The target of one working day: the weekly hours spread evenly over the working days (bitmask); 0 without any. The one
+ * rule of dailyTarget, also used by the week template editor for a contract's weekday.
+ */
+export function workdayShare(weeklyMinutes: number, workdays: number): number {
+  const count = workdayCount(workdays)
+  return count === 0 ? 0 : Math.round(weeklyMinutes / count)
 }

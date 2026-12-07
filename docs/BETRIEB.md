@@ -1069,6 +1069,16 @@ Leitung und Träger stellen beides unter Einstellungen ein, jeweils für die Ein
 
 ### Dienstplanvorlagen
 
+- **Arbeitszeit je Person im Vorlagen-Editor:** Unter jedem Namen steht z. B. „Arbeitszeit 38:30 h von 39:00 h
+  (−0:30)“: die Summe aller Tage der Vorlage gegen die Wochenstunden laut Vertrag (der heute gültige Stundeneintrag).
+  Gezählt wird wie im Stundenkonto: beide Pausen (die des Dienstes und die zusätzliche „2. Pause“) gehen ab, VZ oder
+  Büro im Dienst zählt nur einmal, Büro/VZ als ganzer Tag zählt das Tagessoll. Ein Wochentag, der laut Vertrag frei ist,
+  zeigt „frei“ (Soll 0); was dort eingetragen ist, zählt nicht, weil es beim Einsetzen übersprungen wird. Samstag und
+  Sonntag zählen mit ihren Uhrzeiten. Plus ist grün, minus rot, mehr als 1 Std. Abweichung zusätzlich fett. Der
+  Tooltip eines Feldes zeigt die Arbeitszeit dieses Tages, die Zeile „Gesamt“ unter dem Raster die Summe aller
+  gezeigten Personen. Alles rechnet sofort mit, auch vor dem Speichern. Sichtbar ist das für alle, die Vorlagen
+  bearbeiten dürfen („Dienstplan: bearbeiten“) – sie sehen die Stunden auch im Dienstplan. Am Kita-Tablet gibt es den
+  Editor nicht.
 - **Warnungen im Vorlagen-Editor:** Der Editor prüft jeden Wochentag der Vorlage mit denselben Regeln wie der
   Dienstplan (Öffnung, Schließung, Pflichtdienste; ohne Feiertage und Schließzeiten). Eine Vorlage für eine Gruppe
   bekommt nur die Warnungen ihrer Gruppe. Speichern geht immer.
@@ -1096,6 +1106,10 @@ anders arbeiten.
   VZ, Büro und die Info-Texte; kein Urlaub, Krank, Fortbildung, Schule, Schließtag). „Für“ steht dabei zuerst auf der
   oben gewählten Gruppe. Die Tagesvorlagen stehen auf der Seite der Vorlagen in einem eigenen Block „Tagesvorlagen“;
   Bearbeiten, Umbenennen und Löschen wie bei den Wochen. Ein Name gilt für Wochen- und Tagesvorlagen gemeinsam.
+- **Arbeitszeit je Person:** wie bei den Wochen, aber gegen das Tagessoll, z. B. „Arbeitszeit 8:15 h von 7:48 h
+  (+0:27)“. Eine Tagesvorlage hat keinen festen Wochentag; da das Tagessoll auf alle Arbeitstage gleich verteilt ist
+  (Wochenstunden ÷ Arbeitstage laut Vertrag), gilt das Soll eines Arbeitstags. „frei“ gibt es hier nicht – wer am
+  gewählten Datum nicht arbeitet, wird beim Einsetzen übersprungen.
 - **Einsetzen:** Datum anklicken → **„Tagesvorlage einsetzen“** → Vorlage und Art wählen:
   - **„Nur leere Felder füllen“** – wie bei einer Woche: nur wer an dem Tag noch nichts eingetragen hat, bekommt die
     Einträge der Vorlage.
