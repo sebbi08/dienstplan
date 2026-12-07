@@ -369,6 +369,26 @@ describe('review markers after group changes', () => {
       expect(reviews()).toEqual({})
     })
 
+    it('flags a document uploaded on or after the change day too; only a newer upload of its type settles it', () => {
+      const recent = upload('Ärztliches Attest', NOW, 'Attest neu')
+      // Backdated to CHANGE_DAY and applied at once: the Attest of today is unticked and must still be asked for.
+      planWith([recent])
+      expect(reviews()).toEqual({ documents: CHANGE_DAY })
+      expect(record().resubmitDocumentIds).toEqual([recent])
+      // The older Attest (uploaded before) changes nothing; a newer one settles it.
+      replaceDocumentFile(db, admin, 1, attest, { data: pdf(), filename: 'alt.pdf' }, TODAY, new Date(NOW.getTime() - 60_000))
+      expect(record().resubmitDocumentIds).toEqual([recent])
+      upload('Ärztliches Attest', new Date(NOW.getTime() + 60_000))
+      expect(reviews()).toEqual({})
+    })
+
+    it('settles a recent document by refilling it later („Bearbeiten“ is a new upload)', () => {
+      const recent = upload('Ärztliches Attest', NOW, 'Attest neu')
+      planWith([recent])
+      replaceDocumentFile(db, admin, 1, recent, { data: pdf(), filename: 'neu.pdf' }, TODAY, new Date(NOW.getTime() + 60_000))
+      expect(reviews()).toEqual({})
+    })
+
     it('is cleared as a whole by „Angaben bestätigen“', () => {
       planWith([contract, attest])
       confirmSection(db, admin, 1, childId, 'documents', TODAY, NOW)

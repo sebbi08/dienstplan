@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { todayIso } from '#shared/domain/dates'
 import { KEEP_SECTIONS } from '#shared/types/api'
-import type { ChildRecordDto, GroupChangeInput, KeepSection } from '#shared/types/api'
+import type { ChildRecordDto, DocumentTypeDto, GroupChangeInput, KeepSection } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { allEntryKeys, documentGroups } from '~/utils/childMoves'
-import { documentsChoice, keptDocumentKeys } from '~/utils/groupChangeDocuments'
+import { documentsBoxKept, documentsChoice, isWholeSection, keptDocumentKeys } from '~/utils/groupChangeDocuments'
 
 /**
  * Plans a group change of a child (new group, day, and per section whether it is kept) or, with `child.pendingGroupChange`
@@ -38,15 +38,28 @@ const keptModel = computed({
   },
 })
 
+// The documents of a required type: what a whole-section change asks for, shown unticked when it is edited.
+const { data: typeList } = useFetch<DocumentTypeDto[]>('/api/document-types', { key: 'document-types', default: () => [] })
+const requiredDocumentKeys = computed(() => {
+  const required = new Set((typeList.value ?? []).filter(type => type.required).map(type => type.id))
+  return new Set(props.child.documents.filter(document => required.has(document.typeId)).map(document => `document:${document.id}`))
+})
+/** An old change for the whole section, not touched yet: the dialog says what it asks for. */
+const wholeSection = computed(() => isWholeSection(pending.value) && !documentsTouched.value)
+
 // Every time the dialog opens it starts from the planned change (edit) or from scratch (new).
 watch(open, (value) => {
   if (!value) return
   const change = pending.value
   Object.assign(form, change
-    ? { groupId: change.groupId, date: change.date, keep: { ...change.keep }, newContract: change.newContract }
+    ? { groupId: change.groupId, date: change.date, keep: { ...change.keep, documents: documentsBoxKept(change) }, newContract: change.newContract }
     : { groupId: 0, date: todayIso(), keep: allKept(), newContract: false })
-  keptDocuments.value = new Set(keptDocumentKeys(change, allDocumentKeys.value))
+  keptDocuments.value = new Set(keptDocumentKeys(change, allDocumentKeys.value, requiredDocumentKeys.value))
   documentsTouched.value = false
+})
+// The document types may arrive after opening: an untouched whole-section change follows them.
+watch(requiredDocumentKeys, (keys) => {
+  if (open.value && wholeSection.value) keptDocuments.value = new Set(keptDocumentKeys(pending.value, allDocumentKeys.value, keys))
 })
 const documentsPart = () => (docGroups.value.length
   ? documentsChoice(allDocumentKeys.value, keptDocuments.value, pending.value, documentsTouched.value)
@@ -98,6 +111,7 @@ async function save() {
         <fieldset v-if="docGroups.length" class="space-y-1">
           <legend class="text-sm font-medium">{{ de.groupChange.sections.documents }}</legend>
           <p class="text-xs text-gray-500">{{ de.groupChange.documentsHint }}</p>
+          <p v-if="wholeSection" class="rounded bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200" role="note">{{ de.groupChange.wholeSectionHint }}</p>
           <div class="flex flex-wrap gap-2 pt-1">
             <UButton type="button" size="xs" color="neutral" variant="outline" :label="de.childMove.all" @click="keptModel = new Set(allDocumentKeys)" />
             <UButton type="button" size="xs" color="neutral" variant="outline" :label="de.childMove.noneTicked" @click="keptModel = new Set()" />

@@ -35,9 +35,28 @@ function markedSince<Row extends { id: number }>(rows: Row[], day: (row: Row) =>
   }))
 }
 
+/** A document a documents marker names, with its upload time when the marker was set (null: not known). */
+interface ReviewEntry { id: number; uploadedAt: string | null }
+
 /** The documents a documents marker names (`documents_review_ids`); null = the whole section. */
-export function reviewDocumentIdsOf(row: Pick<ChildRow, 'documentsReviewIds'>): number[] | null {
-  return row.documentsReviewIds === null ? null : JSON.parse(row.documentsReviewIds) as number[]
+function reviewEntriesOf(row: Pick<ChildRow, 'documentsReviewIds'>): ReviewEntry[] | null {
+  if (row.documentsReviewIds === null) return null
+  return (JSON.parse(row.documentsReviewIds) as (number | ReviewEntry)[])
+    .map(entry => (typeof entry === 'number' ? { id: entry, uploadedAt: null } : entry))
+}
+
+/**
+ * The stored list of a documents marker set by a change that names documents (`reviewDocumentIds`, JSON ids; null =
+ * the whole section, stays null): each of the child's listed documents with its upload time now, so only a newer
+ * upload settles it – also a document uploaded on or after the change day itself.
+ */
+export function reviewListAtApply(db: Db, childId: number, reviewDocumentIds: string | null): string | null {
+  if (reviewDocumentIds === null) return null
+  const ids = JSON.parse(reviewDocumentIds) as number[]
+  const rows = ids.length === 0 ? [] : db.select({ id: childDocuments.id, childId: childDocuments.childId, uploadedAt: childDocuments.uploadedAt })
+    .from(childDocuments).where(inArray(childDocuments.id, ids)).all()
+  return JSON.stringify(ids.flatMap(id => rows.filter(row => row.id === id && row.childId === childId)
+    .map((row): ReviewEntry => ({ id: row.id, uploadedAt: row.uploadedAt }))))
 }
 
 type MarkedRow = Pick<ChildRow, 'id' | 'documentsReviewSince' | 'documentsReviewIds'>
@@ -46,7 +65,8 @@ type MarkedRow = Pick<ChildRow, 'id' | 'documentsReviewSince' | 'documentsReview
  * The "documents" marker of the rows, per child with the marker (others are not in the result): `typeIds` the stale
  * document types, `documentIds` the stale documents. A marker for the whole section (no document list) asks for every
  * required type of the facility (`documentIds` empty); one for documents chosen in the group change (any type) asks for
- * each of them that still exists while no document of its type was uploaded since the marker's day. Empty `typeIds`
+ * each of them that still exists while no document of its type was uploaded since the marker's day and after the
+ * document itself was (its upload time when the marker was set; refilling it counts as a newer upload). Empty `typeIds`
  * means nothing is left to upload, so the marker is no longer of any use.
  */
 export function staleDocumentReview(
@@ -63,15 +83,20 @@ export function staleDocumentReview(
     }
   }
   if (chosen.length > 0) {
-    const since = markedSince(chosen, row => row.documentsReviewSince)
-    const uploaded = typesUploadedSince(db, since)
-    const listed = chosen.flatMap(row => reviewDocumentIdsOf(row)!)
-    const existing = listed.length === 0 ? [] : db.select({ id: childDocuments.id, childId: childDocuments.childId, typeId: childDocuments.documentTypeId })
-      .from(childDocuments).where(inArray(childDocuments.id, listed)).all()
+    const documents = db.select({ id: childDocuments.id, childId: childDocuments.childId, typeId: childDocuments.documentTypeId, uploadedAt: childDocuments.uploadedAt })
+      .from(childDocuments).where(inArray(childDocuments.childId, chosen.map(row => row.id))).all()
     for (const row of chosen) {
-      // In the order of the list (the order of the dialog); a document of another child never counts.
-      const stale = reviewDocumentIdsOf(row)!.flatMap(id => existing.filter(doc => doc.id === id && doc.childId === row.id))
-        .filter(doc => !uploaded.get(row.id)!.has(doc.typeId))
+      const day = row.documentsReviewSince!
+      const own = documents.filter(doc => doc.childId === row.id)
+      // In the order of the list (the order of the dialog); a document of another child never counts. Settled by an
+      // upload of its type on or after the marker's day that is newer than the document was when the marker was set.
+      const stale = reviewEntriesOf(row)!.flatMap((entry) => {
+        const doc = own.find(item => item.id === entry.id)
+        if (!doc) return []
+        const settled = own.some(other => other.typeId === doc.typeId && other.uploadedAt.slice(0, 10) >= day
+          && (entry.uploadedAt === null || other.uploadedAt > entry.uploadedAt))
+        return settled ? [] : [doc]
+      })
       result.set(row.id, { typeIds: [...new Set(stale.map(doc => doc.typeId))], documentIds: stale.map(doc => doc.id) })
     }
   }

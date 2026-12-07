@@ -10,7 +10,7 @@ import { childDocuments, childGroupChanges, children, groups } from '../db/schem
 import { assertGroupRight, loadEditableChild, REVIEW_COLUMN, type ChildRow } from '../lib/childRecord'
 import type { ChildActor } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
-import { settleDocumentReview } from './documentReview'
+import { reviewListAtApply, settleDocumentReview } from './documentReview'
 import { assertGroup, isForSchoolChildren } from './groups'
 // The two services call each other's functions (the school rules read the histories); neither does so while loading.
 import { guardAgainstLeaving } from './schoolChildren'
@@ -171,7 +171,7 @@ function applyDue(db: Db, today: IsoDate, now: Date, childId?: number): number {
     if (intoSchoolGroup) marked.push('contract')
     const marks = Object.fromEntries(marked.map(section => [REVIEW_COLUMN[section], change.fromDate]))
     // The documents marker names the documents chosen per category, or none (the whole section).
-    const documentList = keep.documents ? {} : { documentsReviewIds: change.reviewDocumentIds }
+    const documentList = keep.documents ? {} : { documentsReviewIds: reviewListAtApply(db, change.childId, change.reviewDocumentIds) }
     db.update(children).set({ groupId: change.groupId, ...marks, ...documentList }).where(eq(children.id, change.childId)).run()
     db.update(childGroupChanges).set({ appliedAt: now.toISOString() }).where(eq(childGroupChanges.id, change.id)).run()
     // A documents marker nobody could act on (nothing required, or everything uploaded since) is not set at all, and

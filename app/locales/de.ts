@@ -2590,6 +2590,7 @@ export const de = {
     // The documents per document type in the dialog, and the ones not taken over in the record's banner.
     documentsHint: 'Angehakte Dokumente werden übernommen. Nicht angehakte sind nach dem Wechsel „neu einzureichen“, bis ein neues Dokument derselben Art hochgeladen oder „Angaben bestätigen“ gedrückt ist. Das Häkchen einer Dokumentart gilt für alle ihre Dokumente, der Pfeil klappt sie auf.',
     resubmitList: (names: string) => `Neu einzureichen: ${names}`,
+    wholeSectionHint: 'Bisher geplant: der ganze Bereich – alle Pflicht-Dokumentarten („für jedes Kind nötig“) neu einzureichen, auch fehlende. Änderst du hier ein Häkchen, gelten nur noch die nicht angehakten Dokumente.',
     openTab: 'Offen', openEmpty: 'Keine offenen Bestätigungen.', confirmDelete: 'Geplanten Gruppenwechsel löschen?',
     // Small helper texts of the pages (beyond the agreed wording list above).
     editTitle: 'Gruppenwechsel ändern', choose: 'Gruppe wählen', openHint: 'Aktive Kinder, bei denen nach einem Gruppenwechsel noch Angaben durchzusehen sind.',

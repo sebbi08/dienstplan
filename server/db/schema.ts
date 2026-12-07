@@ -1196,8 +1196,9 @@ export const children = sqliteTable('children', {
   consentsReviewSince: text('consents_review_since'),
   documentsReviewSince: text('documents_review_since'),
   /**
-   * With the documents marker: the JSON list of the documents not taken over (each to be submitted again until a
-   * document of its type is uploaded since the marker's day); null = the whole section (every required type).
+   * With the documents marker: the JSON list of the documents not taken over with their upload time then
+   * (`[{ id, uploadedAt }]`; each to be submitted again until a newer document of its type is uploaded since the
+   * marker's day); null = the whole section (every required type).
    */
   documentsReviewIds: text('documents_review_ids'),
   careTypeReviewSince: text('care_type_review_since'),

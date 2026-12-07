@@ -661,14 +661,18 @@ markiert, bis jemand sie durchsieht und bestätigt. Alle offenen Fälle stehen i
   Dokumentart (alle / einige „–“ mit „1 von 3“ / keine), dem Pfeil zum Einzeln-Wählen und „Alle anhaken“ /
   „Keine anhaken“. Angehakte Dokumente werden übernommen. Jedes **nicht angehakte** Dokument ist nach dem Wechsel
   **„neu einzureichen“**, gleich welcher Art: Die Kinderakte nennt es im Hinweis bei „Dokumente“ („Neu einzureichen:
-  Vertrag, Attest Sport“) und markiert es in der Liste, die Übersicht „Kinderakte-Dokumente“ zeigt seine
-  Dokumentart (wenn sie dort als „wichtig“ steht) als „neu einzureichen“, und das Kind steht im Reiter „Offen“. Erledigt ist ein Dokument, sobald ein Dokument **derselben
-  Art** seit dem Wechseltag hochgeladen ist (auch „Bearbeiten“ im PDF zählt als neues Hochladen) oder es gelöscht
-  wird; „Angaben bestätigen“ erledigt alle auf einmal. Sind alle erledigt, verschwindet der Hinweis von selbst.
+  Vertrag, Ärztliches Attest (2)“) und markiert es in der Liste, die Übersicht „Kinderakte-Dokumente“ zeigt seine
+  Dokumentart (wenn sie dort als „wichtig“ steht) als „neu einzureichen“, und das Kind steht im Reiter „Offen“.
+  Erledigt ist ein Dokument, sobald seit dem Wechseltag ein **neueres** Dokument **derselben Art** hochgeladen ist
+  (auch „Bearbeiten“ im PDF zählt als neues Hochladen) oder es gelöscht wird – das gilt auch für ein Dokument, das
+  erst am oder nach dem Wechseltag hochgeladen wurde; „Angaben bestätigen“ erledigt alle auf einmal. Sind alle
+  erledigt, verschwindet der Hinweis von selbst.
 - Ein Kind **ohne Dokumente** hat weiter das eine Kästchen „Dokumente“: Nicht angehakt sind dann alle Pflicht-
   Dokumentarten („für jedes Kind nötig“) neu einzureichen. So bleiben auch Wechsel, die vor dieser Auswahl geplant
-  wurden; beim Ändern zeigt das Fenster sie mit allen Dokumenten nicht angehakt, und sie bleiben so, solange du die
-  Dokumente nicht anfasst.
+  wurden („ganzer Bereich“): Beim Ändern zeigt das Fenster die Dokumente der Pflicht-Dokumentarten nicht angehakt,
+  mit dem Hinweis „Bisher geplant: der ganze Bereich …“, und der Wechsel bleibt so, solange du kein Häkchen
+  änderst. Wurden für einen Wechsel einzelne Dokumente gewählt, die inzwischen alle gelöscht sind, steht das
+  Kästchen „Dokumente“ beim Ändern angehakt (es ist nichts mehr neu einzureichen).
 
 ### Schulkinder
 

@@ -5,6 +5,7 @@ import { de } from '~/locales/de'
 import { MAX_DOCUMENT_BYTES, documentFileUrl, formatSize } from '~/utils/children'
 import { pickedFile, uploadSizeError } from '~/utils/uploads'
 import { formatDate, formatDateTime } from '~/utils/format'
+import { resubmitNames } from '~/utils/groupChangeDocuments'
 import type { FillTarget } from '~/utils/pdfFill'
 
 /** Documents of a child: upload (PDF, JPG, PNG), open, download, change and delete. Confidential ones are locked for some viewers. */
@@ -22,7 +23,8 @@ const typeItems = computed(() => types.value.map(type => ({ label: type.name, va
 const resubmit = computed(() => new Set(props.child.resubmitDocumentIds))
 const resubmitDetail = computed(() => {
   const names = props.child.documents.filter(document => resubmit.value.has(document.id)).map(document => document.title || document.typeName)
-  return names.length ? de.groupChange.resubmitList(names.join(', ')) : undefined
+  // A locked confidential document shows its type only: „Ärztliches Attest (2)“ instead of the name twice.
+  return names.length ? de.groupChange.resubmitList(resubmitNames(names)) : undefined
 })
 
 // At the tablet documents open in the app (no download, no link to the file) and photos can be taken with the camera.
