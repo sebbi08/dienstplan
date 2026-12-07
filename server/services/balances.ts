@@ -10,6 +10,11 @@ import { activeTrackingFrom } from './appSettings'
 import { groupByEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 import { actualTimeFor } from './timeTracking'
 
+/** The last day whose delta „Stand heute“ counts: with time tracking today is not finished yet, so yesterday. */
+export function balanceTodayUntil(db: Db, facilityId: number, today: IsoDate): IsoDate {
+  return activeTrackingFrom(db, facilityId, today) !== null ? addDays(today, -1) : today
+}
+
 export function computeBalances(
   db: Db, facilityId: number, staff: EmployeeRecord[], monthEnd: IsoDate, today: IsoDate,
 ): BalanceDto[] {
@@ -20,8 +25,7 @@ export function computeBalances(
   const byEmployee = groupByEmployee(loadEntries(db, { employeeIds }))
   const adjustments = db.select().from(balanceAdjustments).where(inArray(balanceAdjustments.employeeId, employeeIds)).all()
   const actualOf = actualTimeFor(db, facilityId, today)
-  // With time tracking, today is not finished yet: "Stand heute" ends yesterday.
-  const todayUntil = activeTrackingFrom(db, facilityId, today) !== null ? addDays(today, -1) : today
+  const todayUntil = balanceTodayUntil(db, facilityId, today)
   return staff.map((employee) => {
     const own = byEmployee.get(employee.id) ?? []
     const ownAdjustments = adjustments.filter(a => a.employeeId === employee.id)

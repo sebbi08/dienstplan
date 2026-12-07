@@ -3,7 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
 import { formatDuration, formatSignedDuration, formatTime } from '#shared/domain/time'
 import type {
-  CodeDto, EmployeeListItemDto, OfflineStampHintDto, OpenRecordDto, TimeDayDto, TimeMonthDto, TimeRecordDto,
+  CodeDto, EmployeeListItemDto, OfflineStampHintDto, OpenRecordDto, TimeDayDto, TimePageDto, TimeRecordDto,
 } from '#shared/types/api'
 import type { SickLeaveTarget } from '~/components/sick/SickLeaveModal.vue'
 import { de } from '~/locales/de'
@@ -27,7 +27,7 @@ const { data: employees } = await useFetch<EmployeeListItemDto[]>('/api/employee
 if (employeeId.value === null) employeeId.value = employees.value?.[0]?.id ?? null
 const { data: openRecords, refresh: refreshOpen } = await useFetch<OpenRecordDto[]>('/api/time-records/open')
 const { data: offlineHints, refresh: refreshHints } = await useFetch<OfflineStampHintDto[]>('/api/time-records/offline-stamps')
-const { data, refresh } = await useFetch<TimeMonthDto>('/api/time-records', {
+const { data, refresh } = await useFetch<TimePageDto>('/api/time-records', {
   query: { employeeId, year, month }, immediate: employeeId.value !== null, watch: [employeeId, year, month],
 })
 const run = useAction(async () => {
@@ -168,6 +168,9 @@ function change(nextYear: number, nextMonth: number) {
     </div>
 
     <UAlert v-if="data && !data.trackingFrom" color="neutral" variant="soft" :title="de.time.disabled" />
+
+    <!-- Hours and leave of the chosen person and month (the leave only for whoever may see the person's leave account). -->
+    <TimeMonthSummary v-if="data" :summary="data.summary" :days="data.days" :today="todayDate" />
 
     <section class="rounded-lg bg-white p-3 ring-1 ring-gray-200">
       <h2 class="mb-2 font-semibold">{{ de.time.openRecords }}</h2>

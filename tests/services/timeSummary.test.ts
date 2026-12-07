@@ -1,0 +1,171 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { Db } from '../../server/db/client'
+import { setTimeTrackingFrom } from '../../server/services/appSettings'
+import { getBalanceOverview } from '../../server/services/balances'
+import { createClosure } from '../../server/services/closures'
+import { addAdjustment, createEmployee, setEntitlement } from '../../server/services/employees'
+import { applyToCells } from '../../server/services/entries'
+import { getLeaveAccount } from '../../server/services/leave'
+import { addLeaveExtraDays } from '../../server/services/leaveExtraDays'
+import { stamp } from '../../server/services/timeTracking'
+import { getTimePage, seesLeaveOf } from '../../server/services/timeSummary'
+import { dateRange } from '../../shared/domain/dates'
+import { PERMISSION_KEYS, type PermissionKey } from '../../shared/domain/permissions'
+import { monthDelta, monthSpanUntil } from '../../shared/domain/timeSummary'
+import type { SessionUser } from '../../shared/types/api'
+import { addEmployee, addUser, codeId, createTestDb, permissionsOf, templateId } from '../helpers/fixtures'
+
+// 2026-10-05 … 2026-10-09 is a Monday-to-Friday week without public holidays; Anna (39 h) has a daily target of 7:48 (468).
+const week = ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09']
+const TARGET = 468
+
+describe('the month change of the summary (pure)', () => {
+  it('counts from the 1st to the last counted day: none for a future month or before the 1st, the month end for a past one', () => {
+    expect(monthSpanUntil(2026, 10, '2026-10-07')).toBe('2026-10-07')
+    expect(monthSpanUntil(2026, 10, '2026-11-15')).toBe('2026-10-31')
+    expect(monthSpanUntil(2026, 12, '2026-10-07')).toBeNull()
+    // With time tracking on the 1st: the balance ends yesterday, in the month before.
+    expect(monthSpanUntil(2026, 10, '2026-09-30')).toBeNull()
+  })
+
+  it('sums Ist − Soll of the days the hours account counts, up to the last counted day', () => {
+    const days = [
+      { date: '2026-10-01', inBalance: false, counted: 0, target: TARGET },
+      { date: '2026-10-02', inBalance: true, counted: 500, target: TARGET },
+      { date: '2026-10-03', inBalance: true, counted: 400, target: TARGET },
+      { date: '2026-10-04', inBalance: true, counted: 0, target: TARGET },
+    ]
+    expect(monthDelta(days, '2026-10-03')).toBe(32 - 68)
+    expect(monthDelta(days, null)).toBeNull()
+  })
+})
+
+describe('the summary above the time sheet', () => {
+  let db: Db
+  let leitung: SessionUser
+  let anna: number
+  const shifts = (dates: string[]) =>
+    applyToCells(db, leitung, 1, dates.map(date => ({ employeeId: anna, date })), 'replace', { kind: 'shift', templateId: templateId(db, 'M') })
+  const vacation = (dates: string[]) =>
+    applyToCells(db, leitung, 1, dates.map(date => ({ employeeId: anna, date })), 'replace', { kind: 'code', codeId: codeId(db, 'vacation') })
+  const page = (year: number, month: number, today: string, withLeave = true) => getTimePage(db, 1, anna, year, month, today, 600, true, withLeave)
+
+  beforeEach(() => {
+    db = createTestDb()
+    leitung = addUser(db, 'leitung', 'admin')
+    anna = addEmployee(db, 'Anna', { validFrom: '2026-10-05' })
+  })
+
+  it('without time tracking: the balance and the month change count until today, from the plan', () => {
+    shifts(week)
+    const { summary } = page(2026, 10, '2026-10-07')
+    const [balance] = getBalanceOverview(db, 1, 2026, 10, '2026-10-07')
+    // M credits 7:45 (465): 05.–07.10. each −3.
+    expect(summary.balance).toBe(balance!.today)
+    expect(summary.balanceUntil).toBe('2026-10-07')
+    expect(summary.monthDelta).toBe(3 * (465 - TARGET))
+    expect(summary.monthUntil).toBe('2026-10-07')
+  })
+
+  it('with time tracking: both end yesterday, the month change leaves out bookings and matches the sheet', () => {
+    shifts(week)
+    setTimeTrackingFrom(db, 1, '2026-10-05')
+    stamp(db, anna, 'in', 'self', new Date('2026-10-05T05:00:00Z')) // 7:00
+    stamp(db, anna, 'out', 'self', new Date('2026-10-05T14:30:00Z')) // 16:30 → 570 min
+    addAdjustment(db, 1, anna, { date: '2026-10-06', minutes: 120, reason: 'Korrektur' })
+    const result = page(2026, 10, '2026-10-07')
+    const [balance] = getBalanceOverview(db, 1, 2026, 10, '2026-10-07')
+    expect(result.summary.balance).toBe(balance!.today)
+    expect(result.summary.balanceUntil).toBe('2026-10-06')
+    // 05.10.: 570 − 468; 06.10.: nothing stamped → −468; today not yet.
+    expect(result.summary.monthDelta).toBe((570 - TARGET) - TARGET)
+    expect(result.summary.monthDelta).toBe(balance!.today - balance!.previousMonthEnd - 120)
+    expect(result.summary.monthUntil).toBe('2026-10-06')
+    // The sheet's own days add up to it (Ist − Soll of the days the account counts).
+    const sheet = result.days.filter(day => day.inBalance && day.date <= '2026-10-06').reduce((sum, day) => sum + day.counted - day.target, 0)
+    expect(result.summary.monthDelta).toBe(sheet)
+  })
+
+  it('a past month counts until its end, exactly the totals of the printed sheet and the account’s month change', () => {
+    shifts(week)
+    addAdjustment(db, 1, anna, { date: '2026-10-20', minutes: -60, reason: 'Auszahlung' })
+    const result = page(2026, 10, '2026-11-10')
+    const printed = result.days.filter(day => day.inBalance).reduce((sum, day) => sum + day.counted - day.target, 0)
+    expect(result.summary.monthUntil).toBe('2026-10-31')
+    expect(result.summary.monthDelta).toBe(printed)
+    const [october] = getBalanceOverview(db, 1, 2026, 10, '2026-11-10')
+    expect(result.summary.monthDelta).toBe(october!.monthEnd - october!.previousMonthEnd + 60)
+    // The current balance stays „Stand heute“ whatever month is shown.
+    expect(result.summary.balance).toBe(october!.today)
+  })
+
+  it('a future month has no times yet', () => {
+    const { summary } = page(2026, 12, '2026-10-07')
+    expect(summary.monthDelta).toBeNull()
+    expect(summary.monthUntil).toBeNull()
+  })
+
+  it('shows the leave of the month’s year: entitlement, carry-over, extra days, taken and planned in the month, free', () => {
+    setEntitlement(db, 1, anna, 2026, { days: 30, carriedOverDays: 2 })
+    addLeaveExtraDays(db, leitung, 1, anna, { year: 2026, days: 1, reason: 'Dank' })
+    vacation(week)
+    vacation(['2026-11-02'])
+    const { summary } = page(2026, 10, '2026-10-07')
+    const account = getLeaveAccount(db, anna, 2026, '2026-10-07').account
+    expect(summary.leave).toEqual({
+      year: 2026, hasEntitlement: true, entitlement: 30, carriedOver: 2, extraDays: 1,
+      takenInMonth: 2, plannedInMonth: 3, available: account.available, closureOnly: null,
+    })
+    expect(summary.leave!.available).toBe(30 + 2 + 1 - 6)
+    // November: nothing taken yet, one day planned; December: nothing.
+    expect(page(2026, 11, '2026-10-07').summary.leave).toMatchObject({ takenInMonth: 0, plannedInMonth: 1 })
+    expect(page(2026, 12, '2026-10-07').summary.leave).toMatchObject({ takenInMonth: 0, plannedInMonth: 0 })
+    // Looked at later, the October days are all taken.
+    expect(page(2026, 10, '2026-11-10').summary.leave).toMatchObject({ takenInMonth: 5, plannedInMonth: 0 })
+  })
+
+  it('says when the year has no entitlement', () => {
+    const { summary } = page(2026, 10, '2026-10-07')
+    expect(summary.leave).toMatchObject({ year: 2026, hasEntitlement: false })
+  })
+
+  it('„Urlaub nur an Schließtagen“: the counted entitlement as the leave account presents it', () => {
+    createClosure(db, leitung, 1, { startDate: '2026-08-03', endDate: '2026-08-21', label: 'Sommer', mode: 'vacation' })
+    const berta = createEmployee(db, leitung, 1, {
+      name: 'Berta', shortName: '', weeklyMinutes: 2340, validFrom: '2026-01-01', closureOnlyLeave: true,
+    })
+    const { summary } = getTimePage(db, 1, berta, 2026, 8, '2026-10-07', 600, true, true)
+    const account = getLeaveAccount(db, berta, 2026, '2026-10-07')
+    expect(summary.leave).toMatchObject({
+      entitlement: 20, takenInMonth: 15, plannedInMonth: 0, available: 5, closureOnly: account.closureOnly,
+    })
+    expect(summary.leave!.closureOnly).toMatchObject({ closureDays: 15, shortfall: 5 })
+  })
+
+  it('leaves the leave out for viewers who may not see the person’s leave account', () => {
+    setEntitlement(db, 1, anna, 2026, { days: 30, carriedOverDays: 0 })
+    expect(page(2026, 10, '2026-10-07', false).summary.leave).toBeNull()
+  })
+
+  it('counts half a leave day on 24 December where the facility counts it so, as the account does', () => {
+    setEntitlement(db, 1, anna, 2026, { days: 30, carriedOverDays: 0 })
+    vacation(dateRange('2026-12-21', '2026-12-24'))
+    const { summary } = page(2026, 12, '2026-12-28')
+    const account = getLeaveAccount(db, anna, 2026, '2026-12-28').account
+    expect(summary.leave!.takenInMonth).toBe(account.taken)
+    expect(summary.leave!.available).toBe(account.available)
+  })
+})
+
+describe('who sees the leave numbers', () => {
+  const viewer = (permissions: Iterable<PermissionKey>, employeeId: number | null = null, role: SessionUser['role'] = 'admin') =>
+    ({ role, employeeId, permissions: new Set(permissions) })
+
+  it('whoever may see the leave overview, and everybody their own; never the tablet', () => {
+    expect(seesLeaveOf(viewer(permissionsOf('admin')), 7)).toBe(true)
+    const withoutOverview = PERMISSION_KEYS.filter(key => key !== 'leave.overview')
+    expect(seesLeaveOf(viewer(withoutOverview), 7)).toBe(false)
+    expect(seesLeaveOf(viewer(withoutOverview, 7), 7)).toBe(true)
+    expect(seesLeaveOf(viewer(PERMISSION_KEYS, null, 'terminal'), 7)).toBe(false)
+  })
+})

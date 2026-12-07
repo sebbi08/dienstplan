@@ -2817,6 +2817,25 @@ Die Einstellungen gelten sofort für alle angezeigten Monate, auch für frühere
 Markierungen. Mitarbeiter sehen sie in der App nirgends, auch nicht unter „Meine Zeit“ – nur auf einem Stundenzettel,
 den die Leitung ausdruckt und ihnen gibt, stehen sie mit drauf.
 
+### Übersicht oben in der Zeiterfassung
+
+Über „Offene Zeiträume“ steht für die gewählte Person und den gewählten Monat ein Kasten **„Übersicht“** (am Handy
+brechen die Kacheln um):
+
+- **Stundenkonto aktuell**: derselbe Stand wie „Stundenkonto heute“ in der Mitarbeiterliste – mit Zeiterfassung bis
+  gestern, sonst nach Plan bis heute; Buchungen wie Auszahlungen zählen mit. Er hängt nicht vom gewählten Monat ab.
+- **Dieser Monat** (bei einem anderen Monat dessen Name): Ist minus Soll vom 1. bis zum selben Tag wie das
+  Stundenkonto (laufender Monat) bzw. bis Monatsende (vergangener Monat), z. B. „+1:19 h aufgebaut“ oder „−2:10 h
+  abgebaut“; ein Monat in der Zukunft zeigt „noch keine Zeiten“. Es zählen die Tage ab „Stundenkonto ab“, ohne
+  Buchungen. Für einen ganzen Monat ist das genau die „Differenz“ auf dem gedruckten Stundenzettel. Darunter steht die
+  Summe der Spalte „Differenz“: Die Spalte vergleicht nur die Stempelzeiten mit dem Plan des Tages, der Rest kommt
+  daher, dass der Plan selbst vom Soll abweicht (z. B. ein 9-Stunden-Dienst bei 7:48 Soll).
+- **Urlaub** für das Jahr des Monats, wie im Urlaubskonto: **Urlaub gesamt** („30 Tage + 2 Übertrag“, dazu Zusatztage;
+  bei „Urlaub nur an Schließtagen“ mit der Aufteilung Schließzeit/außerhalb), **Im ‹Monat› genommen** (klein
+  „+ 2 verplant“ für spätere Tage des Monats) und **Noch verfügbar** (= „frei verfügbar“).
+- Plus ist grün, Minus rot. Die Urlaubszahlen sieht nur, wer auch die Urlaubsübersicht sehen darf (die eigenen
+  immer); der Server schickt sie anderen gar nicht erst mit.
+
 ### Stempeln ohne Netz am Tablet
 
 Fällt das Internet oder der Server aus, kann am **Kita-Tablet** (Konto „Tablet“) trotzdem gestempelt werden:

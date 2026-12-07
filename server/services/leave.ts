@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne } from 'driz
 import {
   closureLeaveDates, closureOnlyEntitlementDays, closureOnlyIn, closureOnlyLeave, closuresEnteredIn, type ClosureOnlyLeave,
 } from '../../shared/domain/closureOnlyLeave'
+import { daysInMonth, toIsoDate } from '../../shared/domain/dates'
 import { countLeaveDays, groupLeaveRanges, leaveAccount, type LeaveDayRule, type LeaveEntitlement } from '../../shared/domain/leave'
 import { forfeitDateOf } from '../../shared/domain/leaveForfeit'
 import { cutEntitlement, leaveCutMonths, leaveProtection, type LeaveProtection } from '../../shared/domain/parentalLeave'
@@ -233,6 +234,20 @@ export function getLeaveAccount(db: Db, employeeId: number, year: number, today:
     parentalLeaveProtectedUntil: entitlement ? protectedUntil(db, employee, year) : null,
     closureOnly: counted,
   }
+}
+
+/**
+ * The Urlaub of one month as the leave account counts it (the person's leave days, 24/31 December by the facility's
+ * rule): taken = before `today`, planned = from `today` on – so a month's figures add up to the year's.
+ */
+export function monthLeave(db: Db, employeeId: number, year: number, month: number, today: IsoDate): { taken: number; planned: number } {
+  const employee = loadEmployee(db, employeeId)
+  if (!employee) throw new ServiceError(404, 'employee_not_found')
+  const monthStart = toIsoDate(year, month, 1)
+  const dates = loadEntries(db, { employeeId, from: monthStart, to: toIsoDate(year, month, daysInMonth(year, month)), codeKey: 'vacation' })
+    .map(entry => entry.date)
+  const { taken, planned } = leaveAccount(null, dates, year, today, leaveDayRule(employee), employee.halfLeaveOnEves)
+  return { taken, planned }
 }
 
 /** One person with „Urlaub nur an Schließtagen“ and one year about to get Urlaub, with the leave free before. */

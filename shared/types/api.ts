@@ -2657,6 +2657,45 @@ export interface TimeMonthDto {
   marks: MarkSummary & TimeMarkSettingsDto
 }
 
+/** The time page's answer: the sheet with the box „Übersicht“ above it (the printed sheet ignores the box). */
+export interface TimePageDto extends TimeMonthDto {
+  summary: TimeSummaryDto
+}
+
+/** „Übersicht“ of one person and month on the time page. */
+export interface TimeSummaryDto {
+  /** The hours account „Stand heute“, the employee list's „Stundenkonto heute“ (BalanceDto.today). */
+  balance: number
+  /** The last day it counts: yesterday with time tracking, else today. */
+  balanceUntil: IsoDate
+  /**
+   * „Dieser Monat“: Ist − Soll of the month's days the hours account counts, from the 1st to `monthUntil` (no bookings);
+   * null while none is counted yet (a future month, the 1st with time tracking).
+   */
+  monthDelta: number | null
+  /** The last day of the month counted: `balanceUntil`, at most the month end; null with monthDelta. */
+  monthUntil: IsoDate | null
+  /** Urlaub of the month's year; null for a viewer who may not see the person's leave account. */
+  leave: TimeSummaryLeaveDto | null
+}
+
+/** The leave account of the month's year as the box shows it (LeaveAccountDto) and the Urlaub of the month. */
+export interface TimeSummaryLeaveDto {
+  year: number
+  /** Whether an entitlement counts for the year (false: the numbers are all zero). */
+  hasEntitlement: boolean
+  entitlement: number
+  carriedOver: number
+  extraDays: number
+  /** „frei verfügbar“ of the leave account. */
+  available: number
+  /** Leave days of the month before today, and from today on. */
+  takenInMonth: number
+  plannedInMonth: number
+  /** „Urlaub nur an Schließtagen“: how the entitlement is made up (LeaveAccountDto.closureOnly). */
+  closureOnly: ClosureOnlyLeave | null
+}
+
 /** A day the facility closed earlier (admin-only record). */
 export interface EarlyClosureDto {
   id: number
