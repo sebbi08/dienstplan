@@ -71,7 +71,7 @@ Mit einer **Vorlage** füllst du eine ganze Woche (oder einen Tag) auf einmal.
 
 **Wochenvorlage anlegen:**
 
-1. Öffne **Einstellungen → Dienstplan → Dienstplanvorlagen** und klicke auf **„Vorlage anlegen“** – oder speichere im
+1. Öffne **Mehr → Einstellungen → Dienstplan → Dienstplanvorlagen** und klicke auf **„Vorlage anlegen“** – oder speichere im
    Dienstplan eine fertige Woche: In der Wochenzeile „KW …“ steht **„Als Vorlage speichern“**.
 2. Wähle bei **„Für“** die ganze Einrichtung oder eine Gruppe.
 3. Klicke Felder an und wähle oben einen Dienst, VZ, Büro, Sonderdienst oder eine Pause. Urlaub und Krank gehören nicht
@@ -80,8 +80,9 @@ Mit einer **Vorlage** füllst du eine ganze Woche (oder einen Tag) auf einmal.
 
 **Arbeitszeit je Person im Vorlagen-Editor:** Unter jedem Namen steht zum Beispiel „Arbeitszeit 38:30 h von 39:00 h
 (−0:30)“ – die Stunden der Vorlage im Vergleich zu den Wochenstunden laut Vertrag, gezählt wie im Stundenkonto (ohne
-Pausen). Plus ist grün, minus rot, mehr als eine Stunde Abweichung zusätzlich fett. Ein Wochentag, an dem die Person laut
-Vertrag frei hat, zeigt **„frei“**. Die Zeile **„Gesamt“** unter dem Raster zählt alle Personen zusammen. Alles rechnet
+Pausen). Plus ist grün, minus rot, mehr als eine Stunde Abweichung zusätzlich fett. Ein Tag von Montag bis Freitag, an dem die
+Person laut Vertrag frei hat, zeigt **„frei“** (was dort steht, zählt nicht). Samstag und Sonntag zeigen nie „frei“ und
+zählen mit ihren Uhrzeiten. Die Zeile **„Gesamt“** unter dem Raster zählt alle Personen zusammen. Alles rechnet
 sofort mit, schon vor dem Speichern. Fährst du mit der Maus über ein Feld, siehst du die Arbeitszeit dieses Tages.
 
 Der Editor prüft außerdem jeden Wochentag mit denselben Regeln wie der Dienstplan (Öffnung, Schließung, Pflichtdienste)
@@ -94,7 +95,7 @@ Vorlage wählen. Es werden **nur leere Felder** gefüllt; Feiertage, Schließzei
 
 **Tagesvorlagen** sind ein einzelner Tag, zum Beispiel der Tag der Teamsitzung, an dem alle anders arbeiten:
 
-- **Anlegen:** unter **Einstellungen → Dienstplan → Dienstplanvorlagen** mit **„Tagesvorlage anlegen“** – oder im
+- **Anlegen:** unter **Mehr → Einstellungen → Dienstplan → Dienstplanvorlagen** mit **„Tagesvorlage anlegen“** – oder im
   Dienstplan auf das **Datum** klicken und in der Tagesübersicht **„Als Tagesvorlage speichern“** wählen.
 - **Einsetzen:** auf das Datum klicken → **„Tagesvorlage einsetzen“** → Vorlage und Art wählen: **„Nur leere Felder
   füllen“** oder **„Dienste ersetzen“** (die Dienste des Tages werden durch die der Vorlage ersetzt).
@@ -109,7 +110,7 @@ Wer an dem Tag abwesend ist (Urlaub, Krank, Fortbildung …) oder nicht arbeitet
 Pflichtdienste sagen, welche Dienste an welchen Tagen mindestens besetzt sein müssen. Der Dienstplan warnt, wenn zu
 wenige eingeplant sind.
 
-1. Öffne **Einstellungen → Dienstplan → Pflichtdienste** und klicke auf **„Pflichtdienst hinzufügen“**.
+1. Öffne **Mehr → Einstellungen → Dienstplan → Pflichtdienste** und klicke auf **„Pflichtdienst hinzufügen“**.
 2. Wähle Gruppe (oder ganze Einrichtung), Beginn, Ende und die **Mindestanzahl**.
 3. Wähle die Wochentage (**Mo Di Mi Do Fr**).
 4. Wähle die **Art** (siehe unten) und speichere.

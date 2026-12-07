@@ -1,5 +1,7 @@
 // The permission type imported relative; shared values through `#shared` (the tests resolve it as Nuxt does).
 import type { PermissionKey } from '../../shared/domain/permissions'
+import type { Role } from '../../shared/types/api'
+import { handbookPageAccess } from '#shared/domain/handbookAccess'
 import { PLAN_EDITOR_QUERY } from '#shared/domain/tablet'
 
 /** The child pages (list, record, new child …); the tablet shows them only while a person has unlocked it. */
@@ -158,12 +160,19 @@ export function tabletOnlyPage(path: string): boolean {
 export interface AccountViewer {
   mustChangePassword: boolean
   can: (key: PermissionKey) => boolean
+  /** For the handbook and the staff guide, which hang on the role and the linked employee (handbookPageAccess). */
+  role?: Role
+  employeeId?: number | null
 }
 
 /** Where a signed-in account (not the tablet) goes instead of `path`; undefined when it may open the page. */
 export function accountRedirect(path: string, viewer: AccountViewer): string | undefined {
   if (viewer.mustChangePassword && path !== '/account/password') return '/account/password'
   if (tabletOnlyPage(path)) return '/'
+  // The handbook (Träger, Leitung) and the staff guide (a linked employee, Träger, Leitung) with their printouts – also
+  // when the PDF route renders them with the requester's cookie.
+  const handbook = handbookPageAccess(path, { role: viewer.role ?? 'observer', employeeId: viewer.employeeId ?? null })
+  if (handbook !== null) return handbook ? undefined : '/'
   const keys = pageKeys(path)
   return keys.length === 0 || keys.some(key => viewer.can(key)) ? undefined : '/'
 }

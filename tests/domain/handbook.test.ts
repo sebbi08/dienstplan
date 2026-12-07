@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
 import {
-  buildChapter, chapterToc, handbookAnchors, handbookSections, helpLinkTarget, helpMenu, HELP_TOPICS, searchFold, searchHandbook,
+  buildChapter, chapterToc, handbookAnchors, handbookSections, helpLinkTarget, helpMenu, HELP_TOPICS, originalIndexOf, searchFold, searchHandbook,
   type HandbookChapter, type HelpTopic,
 } from '../../app/utils/handbook'
 import { HANDBOOK_CHAPTERS, STAFF_GUIDE } from '../../app/utils/handbookContent'
@@ -11,6 +11,7 @@ import {
   handbookSlug, inlineText, parseHandbookMarkdown, parseInlines, safeHandbookHref, type HandbookBlock, type HandbookInline,
 } from '../../app/utils/handbookMarkdown'
 import { navMenu, type NavViewer } from '../../app/utils/navMenu'
+import { CHILDREN_TABS } from '../../app/utils/childrenAreas'
 import { AREA_SECTIONS, SETTINGS_AREAS } from '../../app/utils/settingsAreas'
 import { effectivePermissions } from '../../shared/domain/permissionBundles'
 import type { Role } from '../../shared/types/api'
@@ -210,6 +211,16 @@ describe('the handbook\'s search', () => {
     expect(hit!.snippet).toContain('Zielwort')
     expect(hit!.snippet.length).toBeLessThan(180)
   })
+
+  it('finds the match in the original text, also after many „ß“ and quotes (no drift)', () => {
+    const before = '„Straße“ „Maß“ „Fuß“ '.repeat(30)
+    const text = `${before}Zielwort danach ${'mehr '.repeat(30)}`
+    expect(originalIndexOf(text, 'zielwort')).toBe(before.length)
+    expect(originalIndexOf('Größe', 'grosse')).toBe(0)
+    expect(originalIndexOf('Größe', 'nichts')).toBe(-1)
+    const [hit] = searchHandbook(handbookSections([buildChapter({ id: 'k', source: `# K\n\n## Teil\n\n${text}` })]), 'zielwort')
+    expect(hit!.snippet).toContain('Zielwort')
+  })
 })
 
 /** The labels of the menu for the roles the handbook speaks to (without counts). */
@@ -223,21 +234,38 @@ const MAIN = labels(menu => [...menu.main, ...menu.more, ...menu.mine])
 const MORE = labels(menu => menu.more)
 const MINE = labels(menu => menu.mine)
 const CHILD_AREAS = new Set([de.children.areas.today, de.children.areas.children, de.children.areas.planning])
-// The tabs of the page Kinder (app/pages/children/index.vue TAB_LABELS), curated.
-const CHILD_TABS = new Set(['Anwesenheit', 'Wochenübersicht', 'Liste', 'Übersicht', 'Bezugserzieher', 'Geburtstage', 'Kinderakte-Dokumente', 'Offen',
-  'Unfälle', 'Vormerkungen & Verträge', 'Infogespräche', 'Belegung', 'Personalschlüssel', '§ 34 IfSG', 'Archiv'])
+/**
+ * The tabs of the page Kinder, read from its TAB_LABELS (app/pages/children/index.vue: `key: de.a.b`, resolved here), so
+ * a renamed or new tab cannot drift from what the test accepts.
+ */
+const TAB_LABEL_REFS: [key: string, label: string][] = (() => {
+  const page = readFileSync(join(process.cwd(), 'app', 'pages', 'children', 'index.vue'), 'utf8')
+  const start = page.indexOf('const TAB_LABELS')
+  const block = page.slice(start, page.indexOf('}', start))
+  return [...block.matchAll(/\b(\w+): de\.([\w.]+)/g)].map(([, key, ref]) => [key!, ref!.split('.').reduce<unknown>(
+    (node, part) => (node as Record<string, unknown>)[part], de) as string])
+})()
+const CHILD_TABS = new Set(TAB_LABEL_REFS.map(([, label]) => label))
 
-/** What is wrong with a quoted menu path („A → B → C“), or null when it exists in the app. */
+/**
+ * What is wrong with a quoted menu path („A → B → C“), or null when it exists in the app. The settings sit under „Mehr“
+ * for Träger and Leitung, so the texts write „Mehr → Einstellungen → …“.
+ */
 function pathProblem(path: string): string | null {
-  const [first, second, third] = path.split('→').map(part => part.trim())
-  if (first === 'Mehr') return MORE.has(second!) || second === de.nav.handbook ? null : `„${second}“ not under Mehr`
-  if (first === 'Meins') return MINE.has(second!) || second === de.nav.guide ? null : `„${second}“ not under Meins`
-  if (first === 'Einstellungen') {
+  const parts = path.split('→').map(part => part.trim())
+  if (parts[0] === 'Einstellungen') return 'write „Mehr → Einstellungen …“'
+  const settings = parts[0] === 'Mehr' && parts[1] === de.nav.settings
+  const [first, second, third] = settings ? parts.slice(1) : parts
+  if (settings) {
+    if (!MORE.has(de.nav.settings)) return '„Einstellungen“ not under Mehr'
+    if (!second) return null
     const area = SETTINGS_AREAS.find(key => de.settingsAreas.areas[key] === second)
     if (!area) return `no settings area „${second}“`
     if (third && !AREA_SECTIONS[area].some(section => section.title === third)) return `no section „${third}“ in ${second}`
     return null
   }
+  if (first === 'Mehr') return MORE.has(second!) || second === de.nav.handbook ? null : `„${second}“ not under Mehr`
+  if (first === 'Meins') return MINE.has(second!) || second === de.nav.guide ? null : `„${second}“ not under Meins`
   if (first === 'Kinder' && second) {
     if (!CHILD_AREAS.has(second)) return `no children area „${second}“`
     return !third || CHILD_TABS.has(third) ? null : `no children tab „${third}“`
@@ -248,16 +276,23 @@ function pathProblem(path: string): string | null {
 
 describe('the menu paths the texts quote', () => {
   it('check against the app (injected wrong paths are caught)', () => {
-    expect(pathProblem('Einstellungen → Dienstplan → Pflichtdienste')).toBeNull()
+    expect(pathProblem('Mehr → Einstellungen → Dienstplan → Pflichtdienste')).toBeNull()
+    expect(pathProblem('Mehr → Einstellungen')).toBeNull()
     expect(pathProblem('Mehr → Datenschutz & Löschen')).toBeNull()
     expect(pathProblem('Meins → Anleitung')).toBeNull()
     expect(pathProblem('Kinder → Planung → § 34 IfSG')).toBeNull()
-    expect(pathProblem('Einstellungen → Dienstplan → Gibtsnicht')).not.toBeNull()
+    expect(pathProblem('Einstellungen → Dienstplan → Pflichtdienste')).not.toBeNull()
+    expect(pathProblem('Mehr → Einstellungen → Dienstplan → Gibtsnicht')).not.toBeNull()
     expect(pathProblem('Mehr → Kinder')).not.toBeNull()
-    expect(pathProblem('Einstellungen → Personal')).not.toBeNull()
+    expect(pathProblem('Mehr → Einstellungen → Personal')).not.toBeNull()
     expect(pathProblem('Kinder → Heute → Archivx')).not.toBeNull()
     expect(pathProblem('Verwaltung → Benutzer')).not.toBeNull()
-    for (const tab of CHILD_TABS) expect(readFileSync(join(process.cwd(), 'app', 'locales', 'de.ts'), 'utf8'), tab).toContain(`'${tab}'`)
+  })
+
+  it('know every tab of the page Kinder from the page itself', () => {
+    expect(TAB_LABEL_REFS.map(([key]) => key).sort()).toEqual([...CHILDREN_TABS].sort())
+    for (const [key, label] of TAB_LABEL_REFS) expect(typeof label === 'string' && label.length > 0, key).toBe(true)
+    for (const tab of ['Anwesenheit', 'Bezugserzieher', 'Offen', 'Unfälle', '§ 34 IfSG', 'Archiv']) expect(CHILD_TABS, tab).toContain(tab)
   })
 
   it('exist in the menu, the settings and the tabs of the app', () => {

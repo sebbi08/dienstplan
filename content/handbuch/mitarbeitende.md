@@ -25,6 +25,9 @@ die Leiste mit allen Seiten:
   Meine Gespräche, Meine Unfälle, Dokumente und – falls es welche für dich gibt – Kontakte,
 - ganz unten diese **Anleitung**, **Passwort ändern** und **Abmelden**.
 
+Als **Gruppenleitung** sieht dein Menü etwas anders aus: Oben stehen zusätzlich **Kinder** und **Dokumente**, und
+**Mein Dienstplan** liegt mit deinen anderen eigenen Seiten unter **Meins**.
+
 ## Mein Dienstplan: „Heute“ und Stempeln
 
 Unter **Mein Dienstplan** steht dein eigener Plan. Auf dem Handy steht im aktuellen Monat ganz oben die Karte **„Heute“**
@@ -43,9 +46,11 @@ nach.
 
 ## Offen für dich
 
-Oben auf **Mein Dienstplan** steht der Kasten **„Offen für dich“** mit allem, was auf dich wartet: geänderte Dienste,
-Dokumente zum Unterschreiben, Einträge zum Bestätigen, Antworten auf deine Urlaubsanträge und fällige Pflichttermine.
-Jede Zeile führt mit einem Tipp direkt zur passenden Seite. Ist nichts offen, fehlt der Kasten.
+Oben auf **Mein Dienstplan** steht im aktuellen Monat der Kasten **„Offen für dich“** mit allem, was auf dich wartet:
+geänderte Dienste, Dokumente zum Unterschreiben, Einträge zum Bestätigen, Antworten auf deine Urlaubsanträge und
+fällige Pflichttermine. Auf dem Handy ist es nur eine Zeile unter „Heute“, zum Beispiel „Offen für dich: 3 Dinge zu
+erledigen ›“ – antippen klappt die Liste auf. Jede Zeile führt mit einem Tipp direkt zur passenden Seite. Ist nichts
+offen, fehlt der Kasten.
 
 ## Urlaub beantragen
 
@@ -92,8 +97,8 @@ steht dort „Bestätigt am …“. Die Zahl an „Dokumente“ zeigt, wie viele
 - **Dienstplan:** Auf dem Handy zeigt er eine **Tagesliste** – mit den Pfeilen oder durch Wischen kommst du zum nächsten
   Tag, **„Heute“** springt zurück. Deine Gruppe steht zuerst. Über den Umschalter **„Tagesliste / Tabelle“** siehst du
   die ganze Tabelle.
-- **Kalender:** Hier stehen die **Termine ab heute** und wer diesen Monat Urlaub hat. Mit **„Jahresübersicht“** siehst du
-  das ganze Jahr.
+- **Kalender:** Auf dem Handy stehen hier zuerst die **Termine ab heute** und wer diesen Monat Urlaub hat; mit
+  **„Jahresübersicht“** siehst du das ganze Jahr. Am Computer zeigt der Kalender gleich das Jahr.
 
 Du siehst nur die Termine, die für dich bestimmt sind, und nie die Krankheitstage anderer.
 

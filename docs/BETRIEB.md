@@ -4192,8 +4192,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Schließzeiten, Zeiterfassung, Kinderakte und Rechte und Rollen haben neben dem Titel ein kleines **?**. Es öffnet in
   einem neuen Tab das passende Kapitel des Handbuchs (Leitung und Träger); auf „Dienstplan“, „Mein Dienstplan“ und „Mein
   Urlaub“ führt es Mitarbeitende zum passenden Teil der Anleitung. Am Tablet gibt es das „?“ nicht.
-- Die Seiten zeigen nur Texte der App, keine Daten der Einrichtung; die Adressen öffnet darum jedes Konto, das Menü
-  zeigt sie nur wie oben beschrieben.
+- **Wer die Seiten öffnet** (auch über die Adresse und als PDF): das Handbuch mit seinen Ausdrucken nur Leitung und
+  Träger, die Anleitung (auch ihr Ausdruck) jedes Konto mit verknüpftem Mitarbeiter sowie Leitung und Träger. Alle
+  anderen landen auf der Startseite, das PDF lehnt der Server ab; das Tablet öffnet keine der Seiten.
 - **Pflege (für die Betreuung der App):** Die Texte stehen als Markdown in `content/handbuch/` (eine Datei je Kapitel,
   `mitarbeitende.md` für die Anleitung), die Reihenfolge in `app/utils/handbookContent.ts`. Erlaubt sind nur Überschriften
   (`#`, `##`, `###`), Absätze, Listen, **fett**, Links auf Sprungmarken (`#…`) oder Seiten der App (`/…`) und Hinweise

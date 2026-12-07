@@ -5,7 +5,7 @@ import { STAFF_GUIDE } from '~/utils/handbookContent'
 
 /**
  * Meins → Anleitung: the short guide for the staff (content/handbuch/mitarbeitende.md), a few screens long, with jump
- * chips to its parts. Every account opens it (the menu shows it with a linked employee; Träger and Leitung reach it from
+ * chips to its parts. Accounts with a linked employee open it, Träger and Leitung too (they reach it from
  * the handbook, „So sieht es für Mitarbeitende aus“). Never at the tablet.
  */
 const t = de.handbook

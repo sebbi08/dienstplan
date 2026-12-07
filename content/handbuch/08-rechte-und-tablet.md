@@ -68,7 +68,7 @@ Was das Tablet kann, steht auf der Seite **Rechte und Rollen** im Kasten **„Ki
 **Aufschließen und Sperren:** Unter **Kinder** tippt die Person ihren Namen an und gibt ihre PIN ein. Das Tablet sperrt
 sich wieder mit **„Sperren“**, nach der **Sperrzeit** ohne Bedienung, wenn jemand anderes aufschließt oder stempelt.
 
-**Einstellungen:** Unter **Einstellungen → Einrichtung → Tablet** stellst du die Sperrzeit ein (1 bis 30 Minuten) und ob
+**Einstellungen:** Unter **Mehr → Einstellungen → Einrichtung → Tablet** stellst du die Sperrzeit ein (1 bis 30 Minuten) und ob
 Vormerkungen und künftige Kinder mit Vertrag am Tablet erscheinen.
 
 > **Achtung:** Lass das Tablet nicht unbeaufsichtigt aufgeschlossen liegen. Außer bei „Dienstplan bearbeiten“ zeigt das

@@ -45,7 +45,7 @@ Klick auf den Streifen öffnet den Termin. Mitarbeitende sehen ihn nur in ihrer 
 ## Pflichttermine
 
 Ein Termin kann zugleich ein **Pflichttermin** sein – zum Beispiel ein Erste-Hilfe-Kurs, eine Belehrung
-Infektionsschutz oder der Betriebsarzt im Haus. Die Arten der Pflichttermine stehen unter **Einstellungen →
+Infektionsschutz oder der Betriebsarzt im Haus. Die Arten der Pflichttermine stehen unter **Mehr → Einstellungen →
 Mitarbeitende → Pflichttermine**.
 
 1. Hake im Termin-Fenster **„Pflichttermin“** an und wähle die Art.

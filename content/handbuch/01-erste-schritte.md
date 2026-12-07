@@ -1,9 +1,10 @@
 # Erste Schritte
 
 In diesem Kapitel richtest du die App so ein, dass du mit dem Dienstplan anfangen kannst: Einrichtung, Gruppen,
-Öffnungszeiten, Dienste, Mitarbeitende, Zugänge und PINs. Mach die Schritte am besten in dieser Reihenfolge.
+Öffnungszeiten, Dienste, Mitarbeitende, Zugänge und PINs. Mach die Schritte am besten in dieser Reihenfolge. Die
+Einstellungen findest du oben im Menü unter **Mehr → Einstellungen**.
 
-> **Tipp:** Ganz oben unter **Einstellungen** steht die Karte **„Was noch fehlt“**. Sie zeigt dir, was in deiner
+> **Tipp:** Ganz oben unter **Mehr → Einstellungen** steht die Karte **„Was noch fehlt“**. Sie zeigt dir, was in deiner
 > Einrichtung noch nicht eingetragen ist – zum Beispiel fehlende Öffnungszeiten, kein Tablet-Konto oder Mitarbeitende
 > ohne PIN. Ein Klick auf einen Punkt führt direkt an die richtige Stelle.
 
@@ -11,7 +12,7 @@ In diesem Kapitel richtest du die App so ein, dass du mit dem Dienstplan anfange
 
 > **Nur Träger:** Einrichtungen legt nur der Träger an. Die Leitung sieht die Karte ihrer eigenen Einrichtung.
 
-1. Öffne **Einstellungen → Einrichtung**.
+1. Öffne **Mehr → Einstellungen → Einrichtung**.
 2. Klicke unter **Einrichtungen** auf **„Einrichtung anlegen“**, gib den Namen ein und wähle das **Bundesland**.
 3. Danach öffnet sich die Karte der neuen Einrichtung beim **Kontakt**: Trag gleich Anschrift, Telefon und E-Mail ein
    und klicke auf **Speichern**.
@@ -25,7 +26,7 @@ oben zu wechseln.
 
 ## Gruppen anlegen
 
-1. Öffne **Einstellungen → Gruppen**.
+1. Öffne **Mehr → Einstellungen → Gruppen**.
 2. Klicke unter der Liste auf **„Gruppe anlegen“** und gib den Namen ein.
 3. Tippe danach auf die Gruppe. Auf ihrer Seite stellst du alles für diese Gruppe ein: Farbe, Plätze, Altersgrenzen,
    Gruppenart, eigene Öffnungszeiten und mehr.
@@ -34,7 +35,7 @@ oben zu wechseln.
 
 ## Öffnungszeiten eintragen
 
-1. Öffne **Einstellungen → Einrichtung → Öffnungszeiten der Einrichtung**.
+1. Öffne **Mehr → Einstellungen → Einrichtung → Öffnungszeiten der Einrichtung**.
 2. Trag für Montag bis Freitag Öffnung und Schließung ein oder hake **„geschlossen“** an.
 3. Leg fest, wie viele Mitarbeitende **mindestens zur Öffnung** und **mindestens bis zur Schließung** da sein sollen.
 
@@ -46,7 +47,7 @@ unter **„Eigene Öffnungszeiten“** ein.
 
 Die Dienste (zum Beispiel Frühdienst 7:00–13:15) sind die Knöpfe, mit denen du später den Dienstplan füllst.
 
-1. Öffne **Einstellungen → Dienstplan**.
+1. Öffne **Mehr → Einstellungen → Dienstplan**.
 2. Leg im Abschnitt **„Dienst-Buttons“** deine Dienste mit Beginn, Ende und Pause an.
 
 Im gleichen Bereich findest du auch die **Codes** (Urlaub, Krank, Fortbildung …), die **Dienstplanvorlagen** und die
@@ -106,7 +107,7 @@ frei.
 
 ## Zeiterfassung einschalten
 
-1. Öffne **Einstellungen → Zeiterfassung**.
+1. Öffne **Mehr → Einstellungen → Zeiterfassung**.
 2. Trag bei **„Zeiterfassung ab“** das Datum ein, ab dem gestempelt wird.
 
 Bei jeder Person legst du im Reiter **„Zeiten & Urlaub“** unter **„Stempeln und Pausen“** fest, ob sie nur am

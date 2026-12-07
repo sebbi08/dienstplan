@@ -33,10 +33,13 @@ const OPEN = [
   '/my/talks',
   '/my/talks/1', '/plan/2026/10', '/print/2026/10', '/print/accidents/1', '/print/my-forms/1', '/print/team-meetings/1', '/team-meetings',
   '/team-meetings/1',
-  // The handbook (the menu shows it to Träger and Leitung), the staff guide and their printout: texts of the app, no data
-  // of the facility; never at the tablet (tabletMayOpen).
-  '/handbook', '/my/guide', '/print/handbook/1',
 ]
+/**
+ * The handbook and its printouts (Träger and Leitung) and the staff guide (a linked employee, Träger and Leitung): by
+ * role, not by a right (shared/domain/handbookAccess.ts); never at the tablet. /print/handbook/1 stands for a chapter.
+ */
+const HANDBOOK = ['/handbook', '/print/handbook/1']
+const GUIDE = '/my/guide'
 /** The child pages and their printouts: Leitung and Träger with their own account, a Mitarbeiter only at the tablet. */
 const CHILDREN = [
   '/children', '/children/1', '/children/new', '/print/children/accidents/1', '/print/children/attendance-month/2026/10',
@@ -84,7 +87,7 @@ function viewerOf(role: Role, options: { canEditChildren?: boolean, mustChangePa
 
 describe('route access per role (unchanged by the permissions)', () => {
   it('lists every page', () => {
-    expect(pagePaths).toEqual([...OPEN, ...CHILDREN, ...OFFICE, TEMPLATES, DOCUMENTS, NOTES, ...CONTACTS, RETENTION, ...RIGHTS, TABLET_ONLY, COUNTS_TODAY].sort())
+    expect(pagePaths).toEqual([...OPEN, ...CHILDREN, ...OFFICE, TEMPLATES, DOCUMENTS, NOTES, ...CONTACTS, RETENTION, ...RIGHTS, ...HANDBOOK, GUIDE, TABLET_ONLY, COUNTS_TODAY].sort())
   })
 
   it('lets the Träger open every page but the tablet\'s start page', () => {
@@ -102,7 +105,7 @@ describe('route access per role (unchanged by the permissions)', () => {
 
   it('lets the Leitung open every page but Rechte und Rollen („Datenschutz & Löschen“ read-only: her staff Löschfristen)', () => {
     const leitung = viewerOf('admin')
-    for (const path of [...OPEN, ...CHILDREN, ...OFFICE, TEMPLATES, DOCUMENTS, NOTES, ...CONTACTS]) expect(accountRedirect(path, leitung), path).toBeUndefined()
+    for (const path of [...OPEN, ...CHILDREN, ...OFFICE, TEMPLATES, DOCUMENTS, NOTES, ...CONTACTS, ...HANDBOOK, GUIDE]) expect(accountRedirect(path, leitung), path).toBeUndefined()
     // „Datenschutz & Löschen“: only the tab „Fristen“ for her (each tab checks its own right, the server every request).
     expect(accountRedirect(RETENTION, leitung)).toBeUndefined()
     expect(accountRedirect(RETENTION, viewerOf('observer'))).toBe('/')
@@ -113,14 +116,34 @@ describe('route access per role (unchanged by the permissions)', () => {
   it('sends a Mitarbeiter from the child and office pages to the start page, with or without the child flag', () => {
     for (const viewer of [viewerOf('observer'), viewerOf('observer', { canEditChildren: true })]) {
       for (const path of [...OPEN, NOTES, ...CONTACTS]) expect(accountRedirect(path, viewer), path).toBeUndefined()
-      for (const path of [...CHILDREN, ...OFFICE, RETENTION, ...RIGHTS, TABLET_ONLY, COUNTS_TODAY]) expect(accountRedirect(path, viewer), path).toBe('/')
+      for (const path of [...CHILDREN, ...OFFICE, RETENTION, ...RIGHTS, ...HANDBOOK, TABLET_ONLY, COUNTS_TODAY]) expect(accountRedirect(path, viewer), path).toBe('/')
     }
   })
 
   it('lets a Gruppenleitung open the child pages with its own account, but no office page', () => {
     const lead = viewerOf('group_lead')
     for (const path of [...OPEN, ...CHILDREN, TEMPLATES, DOCUMENTS, NOTES, ...CONTACTS]) expect(accountRedirect(path, lead), path).toBeUndefined()
-    for (const path of [...OFFICE, RETENTION, ...RIGHTS, TABLET_ONLY, COUNTS_TODAY]) expect(accountRedirect(path, lead), path).toBe('/')
+    for (const path of [...OFFICE, RETENTION, ...RIGHTS, ...HANDBOOK, TABLET_ONLY, COUNTS_TODAY]) expect(accountRedirect(path, lead), path).toBe('/')
+  })
+
+  it('opens the handbook to Träger and Leitung only, the staff guide to a linked employee too, neither to the tablet', () => {
+    const withEmployee = (role: Role, employeeId: number | null) => ({ ...viewerOf(role), employeeId })
+    const chapters = ['/handbook', '/print/handbook/alle', '/print/handbook/kinder', '/print/handbook/erste-schritte']
+    const guide = ['/my/guide', '/print/handbook/mitarbeitende']
+    for (const role of ['provider', 'admin'] as const) {
+      for (const path of [...chapters, ...guide]) expect(accountRedirect(path, withEmployee(role, null)), `${role} ${path}`).toBeUndefined()
+    }
+    for (const role of ['group_lead', 'observer'] as const) {
+      for (const path of chapters) expect(accountRedirect(path, withEmployee(role, 4)), `${role} ${path}`).toBe('/')
+      for (const path of guide) {
+        expect(accountRedirect(path, withEmployee(role, 4)), `${role} ${path}`).toBeUndefined()
+        expect(accountRedirect(path, withEmployee(role, null)), `${role} ${path} without employee`).toBe('/')
+      }
+    }
+    // Without role and employee (an old caller) nothing of it opens; the tablet never (its own rule).
+    expect(accountRedirect('/handbook', { mustChangePassword: false, can: () => true })).toBe('/')
+    for (const path of [...chapters, ...guide]) expect(tabletMayOpen(path), path).toBe(false)
+    expect(pageKeys('/handbook')).toEqual([])
   })
 
   it('lets a Mitarbeiter open the print templates (read only) and the notes, but no account without the key', () => {

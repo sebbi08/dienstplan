@@ -8,7 +8,8 @@ import { formatDate } from '~/utils/format'
 /**
  * The handbook to print or as a PDF (the PDF route renders this very page; its address /print/handbook/<id> is a plain
  * print path): the whole handbook (/print/handbook/alle), one chapter (/print/handbook/<chapter>) or the staff guide
- * (/print/handbook/mitarbeitende). An unknown name prints the whole handbook. No data of the facility.
+ * (/print/handbook/mitarbeitende). An unknown name prints the whole handbook. The handbook only for Träger and
+ * Leitung, the guide also for a linked employee (shared/domain/handbookAccess.ts; the PDF route asks there too).
  */
 definePageMeta({ layout: false })
 useHead({ style: [{ innerHTML: '@page { size: A4 portrait !important; margin: 14mm !important; }' }] })

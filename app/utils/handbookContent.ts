@@ -1,4 +1,4 @@
-import type { HandbookSource } from './handbook'
+import { STAFF_GUIDE_ID, type HandbookSource } from './handbook'
 import ersteSchritte from '../../content/handbuch/01-erste-schritte.md?raw'
 import dienstplan from '../../content/handbuch/02-dienstplan.md?raw'
 import urlaub from '../../content/handbuch/03-urlaub-und-abwesenheiten.md?raw'
@@ -28,4 +28,4 @@ export const HANDBOOK_CHAPTERS: readonly HandbookSource[] = [
 ]
 
 /** Meins → Anleitung: the short guide for the staff (also printable as /print/handbook/mitarbeitende). */
-export const STAFF_GUIDE: HandbookSource = { id: 'mitarbeitende', file: 'mitarbeitende.md', source: mitarbeitende }
+export const STAFF_GUIDE: HandbookSource = { id: STAFF_GUIDE_ID, file: 'mitarbeitende.md', source: mitarbeitende }

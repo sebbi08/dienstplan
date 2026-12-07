@@ -5,7 +5,7 @@ wie du sie sicherst und wann sie gelöscht werden dürfen. Alles dazu steht auf 
 Löschen** mit den Reitern **„Jetzt löschbar“**, **„Fristen“** und **„Datensicherung“**.
 
 > **Nur Träger:** Die Seite mit allen drei Reitern sieht nur der Träger. Die Leitung sieht nur die Fristen ihrer
-> Einrichtung zum Lesen – sie kommt über **Einstellungen → Mitarbeitende** hin.
+> Einrichtung zum Lesen – sie kommt über **Mehr → Einstellungen → Mitarbeitende** hin.
 
 ## Datensicherung
 
@@ -47,8 +47,8 @@ löschbar“** siehst du, was als Nächstes fällig wird.
 ## Ausgeschiedene Mitarbeitende
 
 Wer ausgeschieden ist (Datum „ausgeschieden am“ bei der Person), steht nicht mehr in der Liste der Mitarbeitenden,
-sondern unten im zugeklappten Abschnitt **„Ausgeschiedene Mitarbeitende“**. Gelöscht wird dabei nichts. Das Konto ist ab
-dem Tag nach dem Ausscheiden gesperrt; die Daten erscheinen nach ihren Fristen unter „Jetzt löschbar“.
+sondern unten im zugeklappten Abschnitt **„Ausgeschiedene Mitarbeitende“**. Gelöscht wird dabei nichts. Das Konto einer
+Leitung oder eines Mitarbeiters ist ab dem Tag nach dem Ausscheiden gesperrt (ein Träger-Konto nie); die Daten erscheinen nach ihren Fristen unter „Jetzt löschbar“.
 
 ## Datenschutz im Alltag
 

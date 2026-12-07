@@ -6,7 +6,7 @@ import {
 import { HANDBOOK_CHAPTERS } from '~/utils/handbookContent'
 
 /**
- * Mehr → Handbuch (Träger and Leitung; the menu shows it only to them, the page holds no data of the facility): the
+ * Mehr → Handbuch (Träger and Leitung only: route middleware and PDF route ask shared/domain/handbookAccess.ts): the
  * chapters of content/handbuch one below the other, the table of contents with jump links (beside the text on wide
  * screens, folded above it on phones), a search over the whole text and „Drucken / als PDF“ for all or one chapter.
  */

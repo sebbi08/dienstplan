@@ -44,7 +44,7 @@ Trag die Zeit bei Bedarf selbst ein und tippe auf **„Geprüft“**.
 Die Zeiterfassung markiert, wer später gekommen ist (**rot**, zum Beispiel „10 Min. zu spät“) oder früher gegangen ist
 (**blau**), als es im Dienstplan steht. Unter der Tabelle steht die Summe des Monats.
 
-Unter **Einstellungen → Zeiterfassung** legst du fest, ab wie vielen Minuten markiert wird (**Kulanz**, voreingestellt
+Unter **Mehr → Einstellungen → Zeiterfassung** legst du fest, ab wie vielen Minuten markiert wird (**Kulanz**, voreingestellt
 5 Minuten) und ob „früher gegangen“ überhaupt markiert wird. Mitarbeitende sehen diese Markierungen in der App nicht.
 
 ## Stundenkonto ab

@@ -1,4 +1,5 @@
 import { inlineText, parseHandbookMarkdown, type HandbookBlock } from './handbookMarkdown'
+import { HANDBOOK_PATH, STAFF_GUIDE_ID, STAFF_GUIDE_PATH } from '#shared/domain/handbookAccess'
 
 /**
  * The handbook (Mehr → Handbuch, for Träger and Leitung) and the short guide for the staff (Meins → Anleitung): Markdown
@@ -97,8 +98,24 @@ export interface HandbookHit {
 
 const SNIPPET = 160
 
+/**
+ * Where `word` (folded) first stands in the original `text`: folded character by character, so „ß“ (two letters folded)
+ * and the dropped quotes do not shift the position. -1 when it is not there.
+ */
+export function originalIndexOf(text: string, word: string): number {
+  let folded = ''
+  const origin: number[] = []
+  for (let index = 0; index < text.length; index++) {
+    const part = searchFold(text[index]!)
+    folded += part
+    for (let count = 0; count < part.length; count++) origin.push(index)
+  }
+  const at = folded.indexOf(word)
+  return at === -1 ? -1 : origin[at]!
+}
+
 function snippetOf(text: string, word: string): string {
-  const at = searchFold(text).indexOf(word)
+  const at = originalIndexOf(text, word)
   if (at === -1 || text.length <= SNIPPET) return text.length <= SNIPPET ? text : `${text.slice(0, SNIPPET).trimEnd()} …`
   const start = Math.max(0, at - 50)
   const end = Math.min(text.length, start + SNIPPET)
@@ -124,9 +141,11 @@ export function searchHandbook(sections: readonly HandbookSection[], query: stri
   return [...hits.filter(entry => entry.inTitle), ...hits.filter(entry => !entry.inTitle)].slice(0, limit).map(entry => entry.hit)
 }
 
-/** The page of the handbook, the staff guide, and the print page (/print/handbook/<chapter>, „alle“ for the whole handbook). */
-export const HANDBOOK_PATH = '/handbook'
-export const STAFF_GUIDE_PATH = '/my/guide'
+/**
+ * The page of the handbook, the staff guide, and the print page (/print/handbook/<chapter>, „alle“ for the whole
+ * handbook); who opens them: shared/domain/handbookAccess.ts.
+ */
+export { HANDBOOK_PATH, STAFF_GUIDE_ID, STAFF_GUIDE_PATH }
 export const HANDBOOK_PRINT_ALL = 'alle'
 export const handbookPrintPath = (chapterId: string) => `/print/handbook/${chapterId}`
 

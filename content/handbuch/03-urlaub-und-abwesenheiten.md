@@ -5,7 +5,7 @@ der Mitarbeitenden.
 
 ## Urlaubsanträge einschalten
 
-> **Nur Träger:** Ob es Urlaubsanträge gibt, stellt der Träger unter **Einstellungen → Mitarbeitende →
+> **Nur Träger:** Ob es Urlaubsanträge gibt, stellt der Träger unter **Mehr → Einstellungen → Mitarbeitende →
 > Urlaubsanträge** ein (gilt für alle Einrichtungen).
 
 Ist das eingeschaltet, beantragen Mitarbeitende ihren Urlaub selbst unter **„Mein Urlaub“** – als **Urlaub** oder als
@@ -22,8 +22,8 @@ Offene Anträge siehst du oben im Menü an der Zahl bei **Urlaubsplanung**, zum 
 3. Klicke auf **„Genehmigen“** – der Urlaub (bzw. „ÜF“) wird gleich in den Dienstplan eingetragen. Oder klicke auf
    **„Ablehnen“** und gib freiwillig einen Grund an.
 
-Die Person sieht die Antwort unter „Mein Urlaub“ und in „Offen für dich“. Den eigenen Antrag entscheidet immer jemand
-anderes. Im Reiter **„Alle Anträge und Urlaube“** findest du alle Anträge und Urlaubstage eines Jahres mit Filtern und
+Die Person sieht die Antwort unter „Mein Urlaub“ und in „Offen für dich“. Den eigenen Antrag entscheidet jemand anderes –
+nur der Träger entscheidet auch seinen eigenen. Im Reiter **„Alle Anträge und Urlaube“** findest du alle Anträge und Urlaubstage eines Jahres mit Filtern und
 einer Druckansicht.
 
 Bei **„Höchstzahl gleichzeitig im Urlaub“** legst du fest, wie viele höchstens gleichzeitig Urlaub haben sollen. Leer
@@ -42,9 +42,11 @@ Mitarbeitenden in den Dienstplan ein.
 4. Klicke auf **„Hinzufügen“**.
 
 **Schließtag mit Pflichttermin:** Ist ein Schließtag zugleich ein Pflichttermin (zum Beispiel ein Erste-Hilfe-Kurs am
-Teamtag), hake bei „Schließtag“ **„Ist ein Pflichttermin“** an und wähle den Pflichttermin. Die App legt dazu einen
-Termin an, und du kannst danach wie bei jedem Pflichttermin die Teilnahme bestätigen (siehe Kapitel
-[Termine und Pflichttermine](#pflichttermine)).
+Teamtag), hake bei „Schließtag“ **„Ist ein Pflichttermin“** an. Dann wählst du den Pflichttermin, gibst die **Uhrzeit
+von–bis** an (Pflicht) und beantwortest **„Für wen gilt er?“** (Alle, Bestimmte Gruppen oder Bestimmte Personen). Die
+App legt dazu einen Termin an und trägt den Teilnehmenden die Fortbildung mit dieser Uhrzeit in den Dienstplan ein.
+Danach bestätigst du wie bei jedem Pflichttermin die Teilnahme (siehe Kapitel
+[Termine und Pflichttermine](#pflichttermine)). Ändern lässt sich der Termin nur im Fenster „Schließzeit ändern“.
 
 ## Urlaub nur an Schließtagen
 
@@ -67,14 +69,16 @@ verfügbar.
   Begründung an. Die Begründung sieht auch die Person selbst – schreib darum nichts Persönliches hinein.
 - Die App zeigt einen Hinweis, wenn ein Anspruch unter dem gesetzlichen Mindesturlaub liegt.
 - **Hinweis auf Resturlaub:** Ab dem 1. Oktober sehen Mitarbeitende einen Hinweis auf ihren Resturlaub und wann er
-  verfällt. Text und Verfallsdatum stellst du unter **Einstellungen → Mitarbeitende → Hinweis auf Resturlaub** ein. Wer
+  verfällt. Text und Verfallsdatum stellst du unter **Mehr → Einstellungen → Mitarbeitende → Hinweis auf Resturlaub** ein. Wer
   den Hinweis gelesen hat, steht auf der Seite **Urlaubsplanung**; wer kein Konto hat, muss auf Papier hingewiesen
   werden.
 
 ## Krankheit
 
 - **Krank eintragen:** Im Dienstplan die Tage auswählen und **„Krank“** klicken. Wer die Krankheitstage nicht sehen
-  darf, hat stattdessen den Knopf **„Krank melden“**; danach steht dort für alle anderen nur „abwesend“.
+  darf, aber den Dienstplan bearbeitet (zum Beispiel eine Gruppenleitung), hat stattdessen den Knopf **„Krank
+  melden“**. Danach sehen alle ohne das Recht für Krankheitstage – auch wer gemeldet hat – dort nur „abwesend“; Leitung
+  und Träger sehen „Krank“. Ändern kann den Tag dann nur, wer das Recht hat.
 - **Übersicht:** **Mitarbeitende**, Reiter **„Krankheitstage“**, zeigt die Krankheitstage aller.
 - Bei der Person stehen im Reiter **„Gesundheit“** die Krankheitstage eines Jahres.
 
