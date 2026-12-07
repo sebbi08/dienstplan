@@ -101,10 +101,15 @@ export function assertPasswordStrength(password: string): void {
   if (password.length < MIN_PASSWORD_LENGTH) throw new ServiceError(400, 'password_too_short')
 }
 
-export function changePassword(db: Db, userId: number, currentPassword: string, newPassword: string): void {
-  const user = db.select().from(users).where(eq(users.id, userId)).get()
-  if (!user) throw new ServiceError(404, 'user_not_found')
-  if (!verifyPassword(currentPassword, user.passwordHash)) throw new ServiceError(400, 'wrong_password')
+/**
+ * „Passwort ändern“: the current password is checked first and counted like a sign-in (verifyOwnPassword – 400
+ * wrong_password, 429 login_locked while the account is locked), so the form can neither be used to guess the password
+ * past the lock nor tell through the new password's check (password_too_short) whether a guess was right.
+ */
+export function changePassword(
+  db: Db, userId: number, currentPassword: string, newPassword: string, now: Date = new Date(),
+): void {
+  verifyOwnPassword(db, userId, currentPassword, now)
   assertPasswordStrength(newPassword)
   db.update(users)
     .set({ passwordHash: hashPassword(newPassword), mustChangePassword: false })

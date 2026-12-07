@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { employees } from '../../server/db/schema'
+import { employees, users } from '../../server/db/schema'
 import { changePassword, getActiveUser, login } from '../../server/services/auth'
+import { resetOwnPin } from '../../server/services/ownPin'
 import { updateUser } from '../../server/services/users'
 import { addEmployee, addUser, createTestDb, errorCode, TEST_PASSWORD } from '../helpers/fixtures'
 
@@ -92,5 +93,45 @@ describe('auth service', () => {
     expect(errorCode(() => changePassword(db, user.id, TEST_PASSWORD, 'short'))).toBe('password_too_short')
     changePassword(db, user.id, TEST_PASSWORD, 'new-password')
     expect(login(db, 'leitung', 'new-password')).toMatchObject({ ok: true, user: { mustChangePassword: false } })
+  })
+
+  describe('„Passwort ändern“ counts wrong current passwords like the sign-in', () => {
+    const now = new Date('2026-10-05T08:00:00Z')
+    const failedLogins = (id: number) => db.select().from(users).where(eq(users.id, id)).get()!.failedLogins
+
+    it('locks the account after 5 wrong current passwords, also for the sign-in, and refuses while locked', () => {
+      const user = addUser(db, 'leitung', 'admin')
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        expect(errorCode(() => changePassword(db, user.id, 'nope', 'new-password', now))).toBe('wrong_password')
+        expect(failedLogins(user.id)).toBe(attempt)
+      }
+      expect(errorCode(() => changePassword(db, user.id, 'nope', 'new-password', now))).toBe('login_locked')
+      const during = new Date('2026-10-05T08:14:00Z')
+      expect(errorCode(() => changePassword(db, user.id, TEST_PASSWORD, 'new-password', during))).toBe('login_locked')
+      expect(login(db, 'leitung', TEST_PASSWORD, during)).toEqual({ ok: false, reason: 'locked' })
+      changePassword(db, user.id, TEST_PASSWORD, 'new-password', new Date('2026-10-05T08:16:00Z'))
+      expect(login(db, 'leitung', 'new-password', new Date('2026-10-05T08:17:00Z')).ok).toBe(true)
+    })
+
+    it('counts together with the sign-in and the PIN section', () => {
+      const anna = addEmployee(db, 'Anna')
+      const user = addUser(db, 'anna', 'observer', anna)
+      expect(login(db, 'anna', 'nope', now).ok).toBe(false)
+      expect(login(db, 'anna', 'nope', now).ok).toBe(false)
+      expect(errorCode(() => resetOwnPin(db, user, { currentPassword: 'nope' }, now))).toBe('wrong_password')
+      expect(errorCode(() => changePassword(db, user.id, 'nope', 'new-password', now))).toBe('wrong_password')
+      expect(errorCode(() => changePassword(db, user.id, 'nope', 'new-password', now))).toBe('login_locked')
+    })
+
+    it('tells nothing about the current password through the new one: wrong comes first and counts', () => {
+      const user = addUser(db, 'leitung', 'admin')
+      // A too short new password with a wrong current one answers wrong_password (not password_too_short) …
+      expect(errorCode(() => changePassword(db, user.id, 'nope', 'x', now))).toBe('wrong_password')
+      expect(failedLogins(user.id)).toBe(1)
+      // … only the right current password gets as far as the new password's check.
+      expect(errorCode(() => changePassword(db, user.id, TEST_PASSWORD, 'x', now))).toBe('password_too_short')
+      expect(failedLogins(user.id)).toBe(0)
+      expect(login(db, 'leitung', TEST_PASSWORD, now).ok).toBe(true)
+    })
   })
 })

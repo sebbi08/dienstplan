@@ -278,7 +278,8 @@ describe('unlocking the tablet for child records', () => {
 
   it('does not delete the row when only the status is asked for', () => {
     const { token } = unlock()
-    clearPin(db, 1, anna)
+    // Off the tablet list by leaving (clearing the PIN would delete the unlock itself, see clearPin).
+    db.update(employees).set({ leftOn: '2026-10-05' }).where(eq(employees.id, anna)).run()
     expect(tabletUnlockStatus(db, tablet, token, NOW)).toEqual({ unlocked: false })
     expect(rows()).toHaveLength(1)
   })

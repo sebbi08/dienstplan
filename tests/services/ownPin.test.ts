@@ -141,9 +141,17 @@ describe('changing the own tablet PIN („Meine Tablet-PIN“ → „PIN speiche
     expect(employee(anna)).toMatchObject({ pinFailed: 0, pinLockLevel: 0, pinLockedUntil: null })
   })
 
-  it('leaves the office path as it is: the Leitung still sets any six digits, also 111111', () => {
-    setPin(db, 1, anna, '111111')
-    expect(pinWorks(anna, '111111')).toBe(true)
+  it('keeps the old PIN and its lock when the new one is refused after the right password (not counted either)', () => {
+    const user = addUser(db, 'anna', 'observer', anna)
+    setPin(db, 1, anna, '135790')
+    db.update(employees).set({ pinFailed: 2, pinLockLevel: 1 }).where(eq(employees.id, anna)).run()
+    const before = employee(anna)
+    for (const refused of [input('123456'), input('12345'), input(NEW_PIN, { pinRepeat: '284710' })]) {
+      expect(errorCode(() => changeOwnPin(db, user, refused, now))).not.toBeNull()
+    }
+    expect(employee(anna)).toEqual(before)
+    expect(account(user.id).failedLogins).toBe(0)
+    expect(pinWorks(anna, '135790')).toBe(true)
   })
 })
 

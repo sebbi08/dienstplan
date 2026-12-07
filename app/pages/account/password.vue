@@ -32,6 +32,18 @@ async function submit() {
 // (the server refuses then as well). The server checks everything again (server/services/ownPin.ts).
 const showPin = computed(() => user.value?.employeeId != null && user.value.role !== 'terminal' && !user.value.mustChangePassword)
 const { data: pinStatus, refresh: refreshPinStatus } = await useFetch<OwnPinStatusDto>('/api/my/pin', { immediate: showPin.value })
+/**
+ * The two PIN fields are no password fields for the browser: with type="password" next to the „Dein Passwort“ field
+ * the section looks like a password change, and Chrome, Edge, Safari or a password manager would offer to replace the
+ * saved login password with the PIN (the next sign-in would then fail and count). autocomplete="off" does not stop that
+ * on password fields, so they are text fields, masked with -webkit-text-security, opted out of the common password
+ * managers, with a name that has nothing to do with a password and the numeric keyboard on phones.
+ */
+const PIN_INPUT = {
+  type: 'text', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', spellcheck: false, autocapitalize: 'off',
+  autocorrect: 'off', 'data-1p-ignore': '', 'data-lpignore': 'true', 'data-bwignore': '', 'data-form-type': 'other',
+  style: '-webkit-text-security: disc',
+} as const
 const pinForm = reactive({ currentPassword: '', pin: '', pinRepeat: '' })
 const pinError = ref('')
 const pinSaving = ref(false)
@@ -108,15 +120,11 @@ async function resetPin() {
         <UInput v-model="pinForm.currentPassword" type="password" autocomplete="current-password" class="w-full" required />
       </UFormField>
       <UFormField :label="de.password.pinNext">
-        <UInput
-          v-model="pinForm.pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"
-          class="w-full" required
-        />
+        <UInput v-model="pinForm.pin" v-bind="PIN_INPUT" name="tablet-pin" class="w-full" required />
       </UFormField>
       <UFormField :label="de.password.pinRepeat">
         <UInput
-          v-model="pinForm.pinRepeat" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"
-          class="w-full" required
+          v-model="pinForm.pinRepeat" v-bind="PIN_INPUT" name="tablet-pin-repeat" class="w-full" required
         />
       </UFormField>
       <p v-if="pinError" class="text-sm text-red-600">{{ pinError }}</p>

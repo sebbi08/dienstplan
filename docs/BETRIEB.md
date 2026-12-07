@@ -2286,6 +2286,11 @@ Mitarbeiter sehen in ihrem Kalender keine Anträge anderer.
   ändern. Dazu ein Startpasswort (mindestens 8 Zeichen) und die Rolle **Mitarbeiter**, **Gruppenleitung** oder
   **Leitung**. Das Konto ist
   gleich mit der Person verknüpft; sie muss das Passwort bei der ersten Anmeldung ändern.
+- **Passwort ändern** (am Ende des Menüs, für jedes eigene Konto): aktuelles Passwort, dann das neue zweimal. Ein
+  **falsches aktuelles Passwort** zählt wie eine falsche Anmeldung: Nach 5 falschen Versuchen (Anmeldung, „Passwort
+  ändern“ und „Meine Tablet-PIN“ zusammen) ist das Konto 15 Minuten gesperrt – auch für die Anmeldung („Zu viele
+  Fehlversuche. Das Konto ist für 15 Minuten gesperrt.“). Erst wenn das aktuelle Passwort stimmt, prüft die App das neue
+  (mindestens 8 Zeichen) – so verrät die Antwort nie, ob ein geratenes Passwort richtig war.
 - Hat die Person schon ein Konto, siehst du dort Benutzername, Rolle und „aktiv“ und kannst das **Passwort
   zurücksetzen**. Es gelten dieselben Rechte wie unter *Benutzer*: Ein Träger-Konto kann nur ein Träger ändern.
 - Darunter stehen die **Rechte der Person** (Abschnitt 28): beim Träger alle Schalter mit Ausnahmen, bei der Leitung für
@@ -2330,6 +2335,10 @@ sie auf. Auf dem Handy lässt sich die Tabelle der Konten seitlich wischen.
   (z. B. „2 Sperren seit der letzten richtigen Eingabe – die nächste ist dauerhaft.“). Solange es mindestens eine
   Sperre gab, haben Leitung und Träger den Knopf **„PIN freischalten“**: Danach geht die PIN sofort wieder und die
   nächste Sperre dauert wieder 15 Minuten. Eine neue PIN setzen schaltet ebenfalls frei.
+- **PIN entfernen:** Leitung und Träger löschen eine PIN auf derselben Seite mit **„PIN entfernen“**. Die Person steht
+  dann nicht mehr auf dem Tablet, in der Mitarbeiterliste steht „PIN fehlt“, eine Sperre ist aufgehoben, und was am
+  Tablet noch mit dieser PIN offen ist (Kinder, „Dienstplan bearbeiten“, Unterschreiben), endet sofort – wie bei einer
+  neuen PIN.
 - **Die eigene PIN selbst setzen oder zurücksetzen:** Wer ein eigenes Konto hat, das mit einem Mitarbeiter verknüpft
   ist (Mitarbeiter, Gruppenleitung, Leitung, auch der Träger mit eigenem Mitarbeiter-Eintrag), findet unter **Passwort
   ändern** den Abschnitt **„Meine Tablet-PIN“**. Oben steht nur, ob eine PIN gesetzt ist („PIN ist gesetzt“ bzw. „Noch
@@ -2340,11 +2349,14 @@ sie auf. Auf dem Handy lässt sich die Tabelle der Konten seitlich wischen.
     abwärts (123456, 654321, 012345) – „Diese PIN ist zu leicht zu erraten …“. Leitung und Träger können im Büro
     weiterhin jede 6-stellige PIN setzen (für sie ändert sich nichts).
   - **„PIN zurücksetzen“** (nur solange eine PIN gesetzt ist): eigenes Passwort eingeben, Knopf drücken und die Frage
-    „Danach kannst du am Tablet nicht stempeln, bis du eine neue PIN setzt.“ bestätigen. Das wirkt wie „PIN entfernen“
-    im Büro: Die Person steht nicht mehr auf dem Tablet, in der Mitarbeiterliste steht „PIN fehlt“, eine Sperre der PIN
-    ist aufgehoben. Zusätzlich endet sofort, was am Tablet noch mit der alten PIN offen ist (wie bei einer neuen PIN).
+    „Danach kannst du am Tablet nicht stempeln, bis du eine neue PIN setzt.“ bestätigen. Das wirkt genau wie „PIN
+    entfernen“ im Büro (siehe oben): nicht mehr auf dem Tablet, „PIN fehlt“ in der Liste, Sperre aufgehoben, und was am
+    Tablet noch mit der alten PIN offen ist, endet sofort.
   - Ein **falsches Passwort** zählt bei beiden Knöpfen wie eine falsche Anmeldung: Nach 5 falschen Versuchen
-    (Anmeldung und PIN-Abschnitt zusammen) ist das Konto 15 Minuten gesperrt – auch für die Anmeldung.
+    (Anmeldung, „Passwort ändern“ und PIN-Abschnitt zusammen) ist das Konto 15 Minuten gesperrt – auch für die
+    Anmeldung.
+  - Die beiden PIN-Felder sind für den Browser **keine Passwort-Felder** (die Ziffern erscheinen trotzdem als Punkte):
+    So bietet der Browser oder ein Passwort-Manager nicht an, die PIN als neues Anmelde-Passwort zu speichern.
   - Ob jemand anderes dieselbe PIN hat, wird **nicht** geprüft und nie gemeldet – sonst würde die App verraten, dass
     eine andere Person diese PIN benutzt. Am Tablet wählt jede Person zuerst ihren Namen, gleiche PINs stören also nicht.
   - Die neue PIN wirkt wie eine neue PIN aus dem Büro: Eine Sperre der PIN ist aufgehoben, und was am Tablet noch mit

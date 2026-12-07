@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { employees, users } from '../../server/db/schema'
+import { employees, signUnlocks, terminalUnlocks, users } from '../../server/db/schema'
 import { verifyPassword } from '../../server/lib/password'
 import { setPin } from '../../server/services/terminal'
 import type { SessionUser } from '../../shared/types/api'
@@ -189,10 +189,22 @@ describe('GET and DELETE /api/my/pin („Meine Tablet-PIN“: status and „PIN 
     expect(pinHash(berta)).not.toBeNull()
   })
 
-  it('leaves the office route as it was: the Leitung deletes a PIN without a password', async () => {
+  it('the office „PIN entfernen“ works the same way, without a password: PIN, lock and the person’s unlocks gone', async () => {
+    const lea = addEmployee(db, 'Lea')
+    const leitung = addUser(db, 'leitung', 'admin', lea)
     setPin(db, 1, anna, '135790')
-    const leitung = addUser(db, 'leitung', 'admin', addEmployee(db, 'Lea'))
+    setPin(db, 1, lea, '284719')
+    const tablet = addUser(db, 'tablet', 'terminal')
+    const tablet2 = addUser(db, 'tablet2', 'terminal')
+    const at = new Date().toISOString()
+    db.insert(terminalUnlocks).values({ id: 'a', terminalUserId: tablet.id, facilityId: 1, employeeId: anna, createdAt: at, lastActiveAt: at }).run()
+    db.insert(terminalUnlocks).values({ id: 'l', terminalUserId: tablet2.id, facilityId: 1, employeeId: lea, createdAt: at, lastActiveAt: at }).run()
+    db.insert(signUnlocks).values({ id: 's', terminalUserId: tablet.id, facilityId: 1, employeeId: anna, createdAt: at, lastActiveAt: at }).run()
+    db.update(employees).set({ pinFailed: 3, pinLockLevel: 2 }).where(eq(employees.id, anna)).run()
     expect(await call(officePinDelete, leitung, undefined, { id: String(anna) })).toEqual({ ok: true })
-    expect(pinHash(anna)).toBeNull()
+    expect(db.select().from(employees).where(eq(employees.id, anna)).get()).toMatchObject({ pinHash: null, pinFailed: 0, pinLockLevel: 0 })
+    expect(db.select().from(terminalUnlocks).all().map(row => row.employeeId)).toEqual([lea])
+    expect(db.select().from(signUnlocks).all()).toEqual([])
+    expect(failedLogins(leitung.id)).toBe(0)
   })
 })

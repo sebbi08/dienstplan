@@ -34,26 +34,23 @@ function findEmployee(db: Db, facilityId: number, employeeId: number) {
 export function setPin(db: Db, facilityId: number, employeeId: number, pin: string): void {
   findEmployee(db, facilityId, employeeId)
   if (!isValidPin(pin)) throw new ServiceError(400, 'pin_format')
-  db.transaction((tx) => {
-    tx.update(employees).set({ pinHash: hashPassword(pin), ...PIN_RESET }).where(eq(employees.id, employeeId)).run()
-    tx.delete(terminalUnlocks).where(eq(terminalUnlocks.employeeId, employeeId)).run()
-    tx.delete(signUnlocks).where(eq(signUnlocks.employeeId, employeeId)).run()
-  })
-}
-
-export function clearPin(db: Db, facilityId: number, employeeId: number): void {
-  findEmployee(db, facilityId, employeeId)
-  db.update(employees).set({ pinHash: null, ...PIN_RESET }).where(eq(employees.id, employeeId)).run()
+  replacePin(db, employeeId, hashPassword(pin))
 }
 
 /**
- * „PIN zurücksetzen“ of the own account (server/services/ownPin.ts): clears the PIN like clearPin and, like a new PIN,
- * ends the person's running unlocks at every tablet – nothing opened with the deleted PIN stays open.
+ * Deletes the PIN – the office's „PIN entfernen“ and the own „PIN zurücksetzen“ (server/services/ownPin.ts) alike: the
+ * lock ends and, as with a new PIN, so do the person's running unlocks at every tablet; nothing opened with the deleted
+ * PIN stays open (the tablet would otherwise only drop them on its next check of the tablet list).
  */
-export function clearPinEndingUnlocks(db: Db, facilityId: number, employeeId: number): void {
+export function clearPin(db: Db, facilityId: number, employeeId: number): void {
   findEmployee(db, facilityId, employeeId)
+  replacePin(db, employeeId, null)
+}
+
+/** The new PIN hash (null = none) with the lock reset, and the person's tablet unlocks ended, in one transaction. */
+function replacePin(db: Db, employeeId: number, pinHash: string | null): void {
   db.transaction((tx) => {
-    tx.update(employees).set({ pinHash: null, ...PIN_RESET }).where(eq(employees.id, employeeId)).run()
+    tx.update(employees).set({ pinHash, ...PIN_RESET }).where(eq(employees.id, employeeId)).run()
     tx.delete(terminalUnlocks).where(eq(terminalUnlocks.employeeId, employeeId)).run()
     tx.delete(signUnlocks).where(eq(signUnlocks.employeeId, employeeId)).run()
   })

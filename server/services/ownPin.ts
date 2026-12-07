@@ -5,7 +5,7 @@ import type { Db } from '../db/client'
 import { employees } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { verifyOwnPassword } from './auth'
-import { clearPinEndingUnlocks, setPin } from './terminal'
+import { clearPin, setPin } from './terminal'
 
 export interface OwnPinInput {
   currentPassword: string
@@ -60,12 +60,12 @@ export function changeOwnPin(db: Db, user: SessionUser, input: OwnPinInput, now:
 
 /**
  * „Meine Tablet-PIN“ → „PIN zurücksetzen“: deletes the PIN of the own employee record after the own password (counted
- * like a sign-in, the same protection as for setting it). Like deleting the PIN in the office the person then is no
- * longer on the tablet list and the office list shows „PIN fehlt“; the PIN lock is cleared and, as with a new PIN, the
- * person's running tablet unlocks end. Without a PIN there is nothing to delete, which is fine.
+ * like a sign-in, the same protection as for setting it), with the office's clearPin: the person is no longer on the
+ * tablet list, the office list shows „PIN fehlt“, the PIN lock is cleared and the person's running tablet unlocks end.
+ * Without a PIN there is nothing to delete, which is fine.
  */
 export function resetOwnPin(db: Db, user: SessionUser, input: OwnPinResetInput, now: Date = new Date()): void {
   const employeeId = ownEmployeeId(user)
   verifyOwnPassword(db, user.id, input.currentPassword, now)
-  clearPinEndingUnlocks(db, ownEmployee(db, employeeId).facilityId, employeeId)
+  clearPin(db, ownEmployee(db, employeeId).facilityId, employeeId)
 }
