@@ -155,9 +155,9 @@ async function continueChildren() {
 
 /**
  * „Zu unterschreiben“: the person enters their PIN for a sign-only unlock (never the child records; short on the server,
- * server/services/signUnlock.ts) and sees only their own requests to sign. After signing or declining, with „Fertig“,
- * after SIGN_UNLOCK_IDLE_MS without a touch, and when the server says it is over, the tablet locks and returns to the
- * start page.
+ * server/services/signUnlock.ts) and sees only their own requests to sign. After signing or declining the list stays
+ * (it reloads itself), so the next request is signed without a new PIN. With „Fertig“, after SIGN_UNLOCK_IDLE_MS
+ * without a touch, and when the server says it is over, the tablet locks and returns to the start page.
  */
 const signer = ref<{ name: string } | null>(null)
 const toast = useToast()
@@ -403,7 +403,7 @@ async function openChildren() {
           <h2 class="text-xl font-semibold">{{ signer.name }}</h2>
           <UButton class="ml-auto" size="lg" color="neutral" variant="outline" icon="i-lucide-lock" :label="de.signRequests.tabletDone" @click="finishSigning" />
         </div>
-        <SignRequestsMyList base="/api/terminal/sign-requests" @changed="finishSigning" @locked="finishSigning" />
+        <SignRequestsMyList base="/api/terminal/sign-requests" @locked="finishSigning" />
       </section>
 
       <template v-else-if="!chosen">

@@ -58,8 +58,8 @@ function onSignOpen(value: boolean) {
 }
 
 /**
- * After signing or declining: at the tablet the parent goes back to its start page (the server already ended the sign
- * unlock), so the list reloads only while it is still shown (the own account).
+ * After signing or declining the list reloads (the done request is gone), also at the tablet: its sign unlock stays for
+ * the next request until „Fertig“ or the idle time. Not once the list is gone (the parent left meanwhile).
  */
 let unmounted = false
 onBeforeUnmount(() => {

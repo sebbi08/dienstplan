@@ -3364,11 +3364,14 @@ Tablet; die unterschriebene Kopie kommt in ihre Personalakte.
     auch, wenn die Anfrage gelöscht wird).
   - **Nicht unterschreiben**: mit einem kurzen Grund (höchstens 300 Zeichen); die Leitung sieht ihn.
   - **Am Tablet** gilt eine eigene, kurze Entsperrung nur zum Unterschreiben: Sie öffnet **keine Kinderakten** (und eine
-    Entsperrung für die Kinderakten erlaubt kein Unterschreiben). Das Tablet sperrt sich nach dem Unterschreiben oder
-    Ablehnen, mit **Fertig**, nach **3 Minuten ohne Berührung** und spätestens **10 Minuten** nach der PIN – auch in den
-    Zeiten, in denen sich das Tablet für die Kinderakten nicht sperrt – und sobald die Person nicht mehr in der Liste
-    des Tablets steht (PIN gelöscht, ausgeschieden, Aushilfstag vorbei). Danach steht wieder die Startseite da („Das Tablet
-    ist wieder gesperrt. Bitte Namen und PIN neu eingeben.“).
+    Entsperrung für die Kinderakten erlaubt kein Unterschreiben). Nach dem Unterschreiben oder Ablehnen bleibt die Liste
+    der Person offen: Das erledigte Dokument verschwindet, das nächste lässt sich gleich ohne neue PIN unterschreiben;
+    ist nichts mehr offen, steht dort „Du hast gerade nichts zu unterschreiben.“ Das Tablet sperrt sich erst mit
+    **Fertig**, nach **3 Minuten ohne Berührung** (Unterschreiben und Ablehnen zählen als Bedienung) und spätestens
+    **10 Minuten** nach der PIN – auch in den Zeiten, in denen sich das Tablet für die Kinderakten nicht sperrt –, sobald
+    an diesem Tablet jemand anderes zum Unterschreiben die PIN eingibt und sobald die Person nicht mehr in der Liste
+    des Tablets steht (PIN gelöscht, ausgeschieden, Aushilfstag vorbei). Danach steht wieder die Startseite da (nach
+    Ablauf mit dem Hinweis „Das Tablet ist wieder gesperrt. Bitte Namen und PIN neu eingeben.“).
 - **Übersicht**: **Mitarbeitende → Unterschriften** (wer senden darf; früher unter „Dokumente“) zeigt oben „Wer muss noch
   unterschreiben?“ je Person (siehe Abschnitt 15) und darunter jede Anfrage mit dem Stand je Person – offen,
   unterschrieben am …, abgelehnt mit Grund, zurückgezogen –, den Link zur unterschriebenen Kopie (wenn du das Fach sehen

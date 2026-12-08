@@ -84,7 +84,9 @@ offenen Dokumente).
 2. Tippe auf **„Unterschreiben“**, unterschreib mit dem Finger im weißen Feld und tippe auf **„Einfügen“**.
 3. Tippe auf **„Absenden“** und bestätige.
 
-Das geht auch am Kita-Tablet: auf der Startseite **Zu unterschreiben**, Namen antippen, PIN eingeben.
+Das geht auch am Kita-Tablet: auf der Startseite **Zu unterschreiben**, Namen antippen, PIN eingeben. Danach kannst du
+ein Dokument nach dem anderen unterschreiben, ohne die PIN neu einzugeben. Bist du fertig, tippe auf **„Fertig“** – dann
+ist das Tablet wieder gesperrt. Nach 3 Minuten ohne Berührung sperrt es sich von selbst.
 
 ## Wissen: „Gelesen und verstanden“
 
