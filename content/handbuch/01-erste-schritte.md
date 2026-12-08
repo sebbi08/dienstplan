@@ -76,9 +76,11 @@ Ein Tipp auf den Namen öffnet die Seite der Person. Sie hat Reiter wie **Stammd
 **Nachweise**, **Gesundheit** und **Zugang**. Jeder Abschnitt hat sein eigenes **Speichern**.
 
 Im Reiter **Nachweise** zeigt der Kasten **Pflichtdokumente** je Pflichtdokument den Stand (vorhanden, fehlt, läuft ab)
-und direkt darunter seine Dateien mit **Öffnen**, **Ändern** und **Löschen**. Dateien im Fach „Pflichtdokumente“, die
-keinem Pflichtdokument zugeordnet sind, stehen ganz unten im Kasten unter **„Weitere Dateien im Fach“** – mit **„Einem
-Pflichtdokument zuordnen“**. Die anderen Fächer der Personalakte folgen weiter unten im Abschnitt „Personalakte“.
+und direkt darunter seine Dateien mit **Öffnen** und **⋯** (Herunterladen, Im PDF bearbeiten, Zum Unterschreiben
+senden, Ändern, Löschen). Dateien im Fach „Pflichtdokumente“, die keinem Pflichtdokument zugeordnet sind, stehen ganz
+unten im Kasten unter **„Weitere Dateien im Fach“** – mit **„Einem Pflichtdokument zuordnen“**; dort lädst du mit
+**„Datei hochladen“** auch eine Datei ohne Zuordnung hoch. Ein Pflichtdokument aus einem anderen Fach (zum Beispiel der
+Arbeitsvertrag) hat nur **Öffnen**; seine Datei steht in diesem Fach im Abschnitt „Personalakte“ weiter unten.
 
 ## Zugänge (Benutzerkonten) einrichten
 

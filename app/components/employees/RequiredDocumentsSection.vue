@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { todayIso } from '#shared/domain/dates'
 import { EMPLOYEE_DOCUMENT_FOLDERS } from '#shared/domain/personnel'
+import { REQUIRED_DOCUMENT_FOLDER } from '#shared/domain/requiredDocuments'
 import type { EmployeeDocumentDto, EmployeeDocumentMeta, EmployeeRequiredDocumentDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { MAX_DOCUMENT_BYTES } from '~/utils/children'
@@ -26,11 +27,13 @@ import { pickedFile, uploadSizeError } from '~/utils/uploads'
  * „§ 72a SGB VIII (Führungszeugnis)“, neutral ones otherwise. Loaded once the tab is opened.
  *
  * The box also shows the files of the folder „Pflichtdokumente“ (the section „Personalakte“ below leaves it out), from
- * the same documents route, so exactly the files the viewer saw there before (requiredBoxFiles): under each row with a
- * file its linked documents – the one that counts, earlier ones collapsed – with „Öffnen“, „Ändern“ (title, date, note,
- * folder – the date decides the validity) and „Löschen“ (asking first, like in the folder list); at the bottom „Weitere
- * Dateien im Fach“, every other file of the folder, also with „Einem Pflichtdokument zuordnen“ (the type chosen in the
- * link dialog). Every action needs the folder's key on the server, as before.
+ * the same documents route, so exactly the files the viewer saw there before (requiredBoxFiles): under each row of a type
+ * filed in that folder its linked documents – the one that counts, earlier ones collapsed – with „Öffnen“ and „⋯“ for
+ * every other action of the folder list (Herunterladen, „Im PDF bearbeiten“, „Zum Unterschreiben senden“, Ändern,
+ * Löschen – same dialogs and questions); a type filed in another folder keeps its „Öffnen“ and says „Datei im Fach …“
+ * (the file is listed there). At the bottom „Weitere Dateien im Fach“, every other file of the folder, also with „Einem
+ * Pflichtdokument zuordnen“ (the type chosen in the link dialog), and „Datei hochladen“ (unlinked) whenever the viewer
+ * may use the folder. Every action needs the folder's key on the server, as before.
  */
 const props = defineProps<{ employeeId: number; employeeName: string; active: boolean }>()
 const t = de.requiredDocuments
@@ -115,12 +118,14 @@ const historyText = (row: EmployeeRequiredDocumentDto) =>
   row.history.map(line => t.historyLine(line.action, line.by, formatDateTime(line.at))).join(' · ')
 const templateUrl = (templateId: number) => `/api/print-templates/${templateId}/file`
 
-// „Hochladen“: the date, an optional title (else the type's name), a note and the file.
+// „Hochladen“ of a row: the date, an optional title (else the type's name), a note and the file, linked to the type.
+// „Datei hochladen“ under „Weitere Dateien im Fach“ (uploading null): the same into the folder „Pflichtdokumente“ without
+// a link – the route and title rule of the folder list (a title is required there).
 const uploading = ref<EmployeeRequiredDocumentDto | null>(null)
 const uploadOpen = ref(false)
 const upload = reactive({ title: '', documentDate: todayIso(), note: '' })
 const file = ref<File | null>(null)
-function openUpload(row: EmployeeRequiredDocumentDto) {
+function openUpload(row: EmployeeRequiredDocumentDto | null) {
   uploading.value = row
   Object.assign(upload, { title: '', documentDate: todayIso(), note: '' })
   file.value = null
@@ -132,15 +137,37 @@ function pick(event: Event) {
 async function saveUpload() {
   const row = uploading.value
   const chosen = file.value
-  if (!row || !chosen) return void toast.add({ title: de.errors.file_required, color: 'error' })
+  if (!chosen) return void toast.add({ title: de.errors.file_required, color: 'error' })
   if (chosen.size > MAX_DOCUMENT_BYTES) return void toast.add({ title: uploadSizeError(chosen.size)!, color: 'error' })
   const body = new FormData()
   body.append('file', chosen)
+  if (!row) body.append('folder', REQUIRED_DOCUMENT_FOLDER)
   body.append('title', upload.title)
   body.append('documentDate', upload.documentDate)
   body.append('note', upload.note)
-  const ok = await run(() => $fetch<{ id: number }>(`/api/employees/${props.employeeId}/required-documents/${row.typeId}`, { method: 'POST', body }), t.uploaded)
+  const url = row ? `/api/employees/${props.employeeId}/required-documents/${row.typeId}` : `/api/employees/${props.employeeId}/documents`
+  const ok = await run(() => $fetch<unknown>(url, { method: 'POST', body }), t.uploaded)
   if (ok) uploadOpen.value = false
+}
+/** „Datei hochladen“ shows whenever the viewer may use the folder (the server sent it) – also with no file there yet. */
+const mayUseFolder = computed(() => documents.value?.[REQUIRED_DOCUMENT_FOLDER] !== undefined)
+
+// „Im PDF bearbeiten“ (replaces the PDF, like „Bearbeiten“ in the folder list) and „Zum Unterschreiben senden“ of a file.
+const canSend = computed(() => can('signRequests.manage'))
+const refilling = ref<EmployeeDocumentDto | null>(null)
+const refillOpen = ref(false)
+function refill(document: EmployeeDocumentDto) {
+  refilling.value = document
+  refillOpen.value = true
+}
+function onRefillOpen(value: boolean) {
+  if (!value) refilling.value = null
+}
+const sendingFile = ref<{ kind: 'document'; id: number; title: string; url: string } | null>(null)
+const sendFileOpen = ref(false)
+function sendFile(document: EmployeeDocumentDto) {
+  sendingFile.value = { kind: 'document', id: document.id, title: titleOf(document), url: employeeDocumentUrl(document.id) }
+  sendFileOpen.value = true
 }
 
 // „Vorhandenes Dokument zuordnen“ (a row: choose one of the person's documents in the type's folder) or „Einem
@@ -298,6 +325,10 @@ function openSend(row: EmployeeRequiredDocumentDto) {
           </template>
           <div v-else-if="row.mode === 'file' && row.inspection" class="text-xs text-amber-800">{{ t.readOnlyRecord }}</div>
           <div v-if="row.history.length" class="text-xs text-gray-500">{{ t.historyTitle }}: {{ historyText(row) }}</div>
+          <!-- A type filed in another folder: its file is listed there (section „Personalakte“), not a second time here. -->
+          <div v-if="row.mode === 'file' && !row.retired && row.documentId !== null && row.folder !== REQUIRED_DOCUMENT_FOLDER" class="text-xs text-gray-500">
+            {{ t.fileInFolder(de.personnel.folders[row.folder]) }}
+          </div>
         </div>
         <UBadge size="sm" variant="soft" :color="tone[row.state]" :label="stateText(row)" class="shrink-0" />
         <div v-if="row.mode === 'inspection' || row.inspection" class="flex flex-wrap gap-1">
@@ -333,14 +364,14 @@ function openSend(row: EmployeeRequiredDocumentDto) {
         <div v-if="filesOf(row).current || filesOf(row).earlier.length" class="w-full space-y-1 pl-3">
           <EmployeesRequiredFileLine
             v-for="document in currentOf(row)" :key="document.id" :document="document" :label="fileLine(document)"
-            :busy="busy" @edit="openEdit" @remove="removeDocument"
+            :busy="busy" :can-send="canSend" @edit="openEdit" @remove="removeDocument" @refill="refill" @send="sendFile"
           />
           <details v-if="filesOf(row).earlier.length" class="text-xs">
             <summary class="cursor-pointer text-gray-600">{{ t.earlierFiles(filesOf(row).earlier.length) }}</summary>
             <div class="mt-1 space-y-1">
               <EmployeesRequiredFileLine
                 v-for="document in filesOf(row).earlier" :key="document.id" :document="document" :label="fileLine(document)"
-                :busy="busy" @edit="openEdit" @remove="removeDocument"
+                :busy="busy" :can-send="canSend" @edit="openEdit" @remove="removeDocument" @refill="refill" @send="sendFile"
               />
             </div>
           </details>
@@ -348,17 +379,27 @@ function openSend(row: EmployeeRequiredDocumentDto) {
       </li>
     </ul>
 
-    <!-- The other files of the folder „Pflichtdokumente“ (not counting for a row here); hidden when there are none. -->
-    <div v-if="files?.others.length" class="space-y-1 border-t border-gray-100 pt-3">
-      <h3 class="text-sm font-semibold">{{ t.othersTitle }}</h3>
-      <p class="text-xs text-gray-500">{{ t.othersHint }}</p>
-      <EmployeesRequiredFileLine
-        v-for="document in files.others" :key="document.id" :document="document" :label="otherLine(document)"
-        :busy="busy" :linkable="mayLinkFile(document)" @edit="openEdit" @remove="removeDocument" @link="openLinkFile"
-      />
+    <!-- The other files of the folder „Pflichtdokumente“ (not counting for a row here) and „Datei hochladen“ (unlinked):
+         whenever the viewer may use the folder, without files just the button. -->
+    <div v-if="files && mayUseFolder" class="space-y-1 border-t border-gray-100 pt-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="text-sm font-semibold">{{ t.othersTitle }}</h3>
+        <UButton
+          class="ml-auto" size="xs" color="neutral" variant="outline" icon="i-lucide-upload" :label="t.uploadFile"
+          :aria-label="t.uploadFileTitle" :title="t.uploadFileTitle" :disabled="busy" @click="openUpload(null)"
+        />
+      </div>
+      <template v-if="files.others.length">
+        <p class="text-xs text-gray-500">{{ t.othersHint }}</p>
+        <EmployeesRequiredFileLine
+          v-for="document in files.others" :key="document.id" :document="document" :label="otherLine(document)"
+          :busy="busy" :can-send="canSend" :linkable="mayLinkFile(document)"
+          @edit="openEdit" @remove="removeDocument" @link="openLinkFile" @refill="refill" @send="sendFile"
+        />
+      </template>
     </div>
 
-    <UModal v-model:open="uploadOpen" :title="uploading ? t.uploadTitle(uploading.name) : t.upload">
+    <UModal v-model:open="uploadOpen" :title="uploading ? t.uploadTitle(uploading.name) : t.uploadFileTitle">
       <template #body>
         <form class="space-y-3" @submit.prevent="saveUpload">
           <UFormField :label="t.file" required>
@@ -367,8 +408,8 @@ function openSend(row: EmployeeRequiredDocumentDto) {
           <UFormField :label="t.documentDate" required>
             <DateTextInput v-model="upload.documentDate" :label="t.documentDate" class="w-full" />
           </UFormField>
-          <UFormField :label="de.personnel.documents.title">
-            <UInput v-model="upload.title" maxlength="200" :placeholder="uploading?.name" class="w-full" />
+          <UFormField :label="de.personnel.documents.title" :required="!uploading">
+            <UInput v-model="upload.title" maxlength="200" :placeholder="uploading?.name" :required="!uploading" class="w-full" />
           </UFormField>
           <UFormField :label="t.note">
             <UTextarea v-model="upload.note" :rows="2" maxlength="1000" class="w-full" />
@@ -463,5 +504,11 @@ function openSend(row: EmployeeRequiredDocumentDto) {
       :recipient="{ id: employeeId, name: employeeName }" :required-type="{ id: sending.typeId, folder: sending.folder }"
       @sent="refresh()"
     />
+    <!-- A file of the box: „Im PDF bearbeiten“ and „Zum Unterschreiben senden“, as in the folder list. -->
+    <PdfFillDialog
+      v-if="refilling" v-model:open="refillOpen" :source="{ url: employeeDocumentUrl(refilling.id), title: titleOf(refilling) }"
+      :replace="{ kind: 'employee', documentId: refilling.id }" @saved="refresh()" @update:open="onRefillOpen"
+    />
+    <SignRequestsSendDialog v-if="sendingFile" v-model:open="sendFileOpen" :source="sendingFile" :recipient="{ id: employeeId, name: employeeName }" />
   </section>
 </template>

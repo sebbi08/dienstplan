@@ -1679,13 +1679,16 @@ export const de = {
     moveUp: 'Nach oben', moveDown: 'Nach unten',
     noFolders: 'Du darfst in kein Fach der Personalakte ablegen. Dafür braucht es das passende Recht.',
     // The box under Nachweise.
-    boxHint: 'Nur die Pflichtdokumente in Fächern, die du sehen darfst. Unter jedem stehen seine Dateien, ganz unten die übrigen Dateien '
-      + 'im Fach „Pflichtdokumente“.',
+    boxHint: 'Nur die Pflichtdokumente in Fächern, die du sehen darfst. Unter jedem im Fach „Pflichtdokumente“ stehen seine Dateien, '
+      + 'ganz unten die übrigen Dateien dieses Fachs.',
     // The files of the folder „Pflichtdokumente“, shown in the box (the section „Personalakte“ leaves the folder out).
     earlierFiles: (count: number) => `frühere Dateien (${count})`,
-    changeFile: 'Ändern',
+    changeFile: 'Ändern', refillFile: 'Im PDF bearbeiten',
+    moreActions: (title: string) => `Weitere Aktionen für „${title}“`,
+    fileInFolder: (folder: string) => `Datei im Fach „${folder}“`,
     othersTitle: 'Weitere Dateien im Fach',
     othersHint: 'Liegen im Fach „Pflichtdokumente“, zählen aber für kein Pflichtdokument dieser Person.',
+    uploadFile: 'Datei hochladen', uploadFileTitle: 'Datei ins Fach „Pflichtdokumente“ hochladen (ohne Zuordnung)',
     linkFile: 'Einem Pflichtdokument zuordnen',
     linkFileTitle: (title: string) => `„${title}“ einem Pflichtdokument zuordnen`,
     linkFileChoose: 'Pflichtdokument',

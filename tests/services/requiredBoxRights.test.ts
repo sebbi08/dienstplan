@@ -103,12 +103,27 @@ describe('Nachweise: the folder „Pflichtdokumente“ inside the box – no fil
     const title = (id: number | undefined) => Object.values(documents).flat().find(document => document.id === id)?.title
     const measles = box.rows.get(typeId('Masernnachweis'))!
     expect([measles.current?.documentDate, ...measles.earlier.map(document => document.documentDate)]).toEqual(['2026-01-10', '2025-01-10'])
-    expect(title(box.rows.get(typeId('Arbeitsvertrag'))!.current?.id)).toBe('Arbeitsvertrag')
-    expect(title(box.rows.get(typeId('Fortbildung Kinderschutz'))!.current?.id)).toBe('Kinderschutz-Kurs')
+    // Types filed in another folder: no file lines in the box (the row keeps „Öffnen“, the file stays in its folder).
+    expect(box.rows.has(typeId('Arbeitsvertrag'))).toBe(false)
+    expect(box.rows.has(typeId('Fortbildung Kinderschutz'))).toBe(false)
+    expect(title(rows.find(row => row.name === 'Arbeitsvertrag')!.documentId!)).toBe('Arbeitsvertrag')
+    expect(documents.qualifications!.map(document => document.title)).toContain('Kinderschutz-Kurs')
     expect(box.others.map(document => document.title)).toEqual(['Scan ohne Zuordnung', 'Hygiene alt'])
     // The kept file stays in its row's yellow box only.
     expect(rows.find(row => row.name === 'Gesundheitszeugnis')!.storedFiles.map(stored => stored.title)).toEqual(['Gesundheitszeugnis Scan'])
     expect(personnelFileFolders(documents)).toEqual(['contract', 'application', 'qualifications', 'correspondence', 'measures', 'salary'])
+  })
+
+  it('„Datei hochladen“ in „Weitere Dateien im Fach“ files into the folder without a link (the folder key, as the folder list did)', () => {
+    const viewer: RequiredDocsActor = { id: traeger.id, role: 'admin', permissions: new Set<PermissionKey>(['employees.view', 'employees.docs.required']) }
+    const id = uploadEmployeeDocument(db, viewer, 1, anna, { folder: 'required', title: 'Neuer Scan', documentDate: '2026-12-01', note: '' }, file, NOW)
+    const documents = listEmployeeDocuments(db, viewer, 1, anna)
+    const box = requiredBoxFiles(employeeRequiredDocuments(db, viewer, 1, anna, TODAY), documents)
+    expect(box.others[0]).toMatchObject({ id, title: 'Neuer Scan', requiredTypeId: null })
+    // Without the folder's key the route refuses (the area is not shown then either).
+    const other: RequiredDocsActor = { ...viewer, permissions: new Set<PermissionKey>(['employees.view', 'employees.docs.qualifications']) }
+    expect(() => uploadEmployeeDocument(db, other, 1, anna, { folder: 'required', title: 'x', documentDate: '2026-12-01', note: '' }, file, NOW)).toThrow()
+    expect(listEmployeeDocuments(db, other, 1, anna).required).toBeUndefined()
   })
 
   it('links a file of „Weitere Dateien im Fach“ to a Pflichtdokument: it moves under that row and counts', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EmployeeDocumentDto, EmployeeDocumentsDto, EmployeeRequiredDocumentDto } from '../../shared/types/api'
 import { personnelFileFolders } from '../../app/utils/personnel'
-import { linkableTypes, requiredBoxFiles } from '../../app/utils/requiredDocuments'
+import { fileMenuActions, linkableTypes, requiredBoxFiles } from '../../app/utils/requiredDocuments'
 
 /**
  * Nachweise: the box „Pflichtdokumente“ shows the files of the folder „Pflichtdokumente“ itself – under each row the
@@ -65,13 +65,13 @@ describe('the box „Pflichtdokumente“ with the files of its folder', () => {
     expect(ids(files.others)).toEqual([1, 2])
   })
 
-  it('puts the files of a type in another folder under its row too, but „Weitere Dateien“ only takes the folder „Pflichtdokumente“', () => {
+  it('lists no files under a type filed in another folder (they stay in that folder, the row keeps „Öffnen“), nor among the others', () => {
     const documents: EmployeeDocumentsDto = {
       contract: [doc(1, 'contract', 5, '2026-01-01'), doc(2, 'contract', null, '2026-01-01')],
       required: [],
     }
     const files = requiredBoxFiles([row(5, 'contract', { documentId: 1 })], documents)
-    expect(files.rows.get(5)?.current?.id).toBe(1)
+    expect(files.rows.has(5)).toBe(false)
     expect(files.others).toEqual([])
   })
 
@@ -93,14 +93,23 @@ describe('the box „Pflichtdokumente“ with the files of its folder', () => {
       ...rows.flatMap(entry => entry.storedFiles.map(stored => stored.id)), ...ids(files.others),
     ]
     expect([...shown].sort()).toEqual([1, 2, 3, 4, 5, 6])
-    expect(files.rows.get(10)).toEqual({ current: null, earlier: [] })
+    expect(files.rows.has(10)).toBe(false)
   })
 
   it('shows no file of the folder without its key (the route sends no „required“)', () => {
-    const files = requiredBoxFiles([row(7, 'qualifications')], { qualifications: [doc(1, 'qualifications', 7, '2026-01-01')] })
+    const files = requiredBoxFiles([row(7, 'qualifications', { documentId: 1 })], { qualifications: [doc(1, 'qualifications', 7, '2026-01-01')] })
     expect(files.others).toEqual([])
-    expect(files.rows.get(7)?.current).toBeNull()
-    expect(ids(files.rows.get(7)!.earlier)).toEqual([1])
+    expect(files.rows.size).toBe(0)
+  })
+
+  it('offers in the „⋯“ menu every action of the folder list: no „Bearbeiten“ / „Senden“ for an image or a file „nicht aufbewahren“', () => {
+    const pdf = doc(1, 'required', null, '2026-01-01')
+    expect(fileMenuActions(pdf, { canSend: true, linkable: true })).toEqual(['download', 'refill', 'send', 'edit', 'remove', 'link'])
+    expect(fileMenuActions(pdf, { canSend: false, linkable: false })).toEqual(['download', 'refill', 'edit', 'remove'])
+    const image = doc(2, 'required', null, '2026-01-01', { mimeType: 'image/png' })
+    expect(fileMenuActions(image, { canSend: true, linkable: false })).toEqual(['download', 'edit', 'remove'])
+    const kept = doc(3, 'required', null, '2026-01-01', { inspectionFile: true })
+    expect(fileMenuActions(kept, { canSend: true, linkable: true })).toEqual(['download', 'edit', 'remove'])
   })
 
   it('offers a file of „Weitere Dateien“ to the active file types of its folder only', () => {

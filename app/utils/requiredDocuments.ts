@@ -15,11 +15,13 @@ const newestFirst = (a: EmployeeDocumentDto, b: EmployeeDocumentDto) => b.docume
 
 /**
  * The files the box „Pflichtdokumente“ (tab „Nachweise“) shows, taken only from what the documents route sent (the
- * folders the viewer may use): per row of a type with a file (not retired) the documents of its folder linked to it –
- * except those marked „nicht aufbewahren“, which never count – the one that counts (`row.documentId`) and the earlier
- * ones; `others` („Weitere Dateien im Fach“): every other file of the folder „Pflichtdokumente“, in the route's order,
- * except those a row already lists as kept for a type „nur Einsicht vermerken“ (`storedFiles`). So each file of that
- * folder is shown exactly once, which is why the section „Personalakte“ leaves the folder out (personnelFileFolders).
+ * folders the viewer may use): per row of a type with a file (not retired) filed in the folder „Pflichtdokumente“ the
+ * documents linked to it – except those marked „nicht aufbewahren“, which never count – the one that counts
+ * (`row.documentId`) and the earlier ones; a type filed in another folder gets none here (its files stay listed in that
+ * folder of the section „Personalakte“, the row keeps its „Öffnen“). `others` („Weitere Dateien im Fach“): every other
+ * file of the folder „Pflichtdokumente“, in the route's order, except those a row already lists as kept for a type „nur
+ * Einsicht vermerken“ (`storedFiles`). So each file of that folder is shown exactly once, which is why the section
+ * „Personalakte“ leaves the folder out (personnelFileFolders).
  */
 export function requiredBoxFiles(
   rows: readonly EmployeeRequiredDocumentDto[], documents: EmployeeDocumentsDto,
@@ -28,7 +30,7 @@ export function requiredBoxFiles(
   const byType = new Map<number, RequiredRowFiles>()
   for (const row of rows) {
     for (const stored of row.storedFiles) shown.add(stored.id)
-    if (row.mode !== 'file' || row.retired) continue
+    if (row.mode !== 'file' || row.retired || row.folder !== REQUIRED_DOCUMENT_FOLDER) continue
     const linked = (documents[row.folder] ?? []).filter(document => document.requiredTypeId === row.typeId && !document.inspectionFile).sort(newestFirst)
     for (const document of linked) shown.add(document.id)
     const current = linked.find(document => document.id === row.documentId) ?? null
@@ -41,6 +43,23 @@ export function requiredBoxFiles(
  * „Einem Pflichtdokument zuordnen“ for a file of „Weitere Dateien im Fach“: the rows it can be linked to – a type with a
  * file (never „nur Einsicht vermerken“), asked for (not retired), in the file's folder (the server checks it all again).
  */
+/** What the „⋯“ menu of a file in the box offers – every action the folder list offers besides „Öffnen“. */
+export type FileMenuAction = 'download' | 'refill' | 'send' | 'edit' | 'remove' | 'link'
+
+/**
+ * The „⋯“ menu of a file line in the box, as in the folder list of the section „Personalakte“: Herunterladen, „Bearbeiten“
+ * (a PDF filled further) and „Zum Unterschreiben senden“ (with signRequests.manage) – neither for a file marked „nicht
+ * aufbewahren“ (the server refuses both) –, Ändern, Löschen, and „Einem Pflichtdokument zuordnen“ where it is offered
+ * (never for a file „nicht aufbewahren“ either).
+ */
+export function fileMenuActions(document: EmployeeDocumentDto, options: { canSend: boolean; linkable: boolean }): FileMenuAction[] {
+  const pdf = document.mimeType === 'application/pdf' && !document.inspectionFile
+  return [
+    'download', ...(pdf ? ['refill' as const] : []), ...(pdf && options.canSend ? ['send' as const] : []), 'edit', 'remove',
+    ...(options.linkable && !document.inspectionFile ? ['link' as const] : []),
+  ]
+}
+
 export const linkableTypes = (rows: readonly EmployeeRequiredDocumentDto[], folder: EmployeeDocumentFolder): EmployeeRequiredDocumentDto[] =>
   rows.filter(row => row.mode === 'file' && !row.retired && row.folder === folder)
 
