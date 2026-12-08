@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest'
+import type { EmployeeDocumentDto, EmployeeDocumentsDto, EmployeeRequiredDocumentDto } from '../../shared/types/api'
+import { personnelFileFolders } from '../../app/utils/personnel'
+import { linkableTypes, requiredBoxFiles } from '../../app/utils/requiredDocuments'
+
+/**
+ * Nachweise: the box „Pflichtdokumente“ shows the files of the folder „Pflichtdokumente“ itself – under each row the
+ * linked files (the one that counts, the earlier ones collapsed), below „Weitere Dateien im Fach“ – and the section
+ * „Personalakte“ lists every other folder. Every file of the folder shows exactly once, and nothing that the documents
+ * route did not send.
+ */
+const doc = (id: number, folder: EmployeeDocumentDto['folder'], requiredTypeId: number | null, documentDate: string, extra: Partial<EmployeeDocumentDto> = {}): EmployeeDocumentDto => ({
+  id, folder, title: `D${id}`, documentDate, note: '', mimeType: 'application/pdf', size: 1, uploadedBy: null, uploadedAt: `${documentDate}T08:00:00.000Z`,
+  fillable: false, requiredTypeId, ...extra,
+})
+const row = (typeId: number, folder: EmployeeRequiredDocumentDto['folder'], extra: Partial<EmployeeRequiredDocumentDto> = {}): EmployeeRequiredDocumentDto => ({
+  typeId, name: `T${typeId}`, folder, validityMonths: null, templateId: null, state: 'missing', date: null, expiresOn: null, documentId: null,
+  mode: 'file', certificate: false, inspection: null, storedFiles: [], history: [], retired: null, ...extra,
+})
+const ids = (documents: readonly EmployeeDocumentDto[]) => documents.map(document => document.id)
+
+describe('the box „Pflichtdokumente“ with the files of its folder', () => {
+  it('puts the linked files under their row: the one that counts first, the earlier ones newest first', () => {
+    const documents: EmployeeDocumentsDto = {
+      required: [doc(3, 'required', 7, '2026-10-01'), doc(1, 'required', 7, '2024-10-01'), doc(2, 'required', 7, '2025-10-01')],
+    }
+    const files = requiredBoxFiles([row(7, 'required', { documentId: 3, state: 'present' })], documents)
+    expect(files.rows.get(7)?.current?.id).toBe(3)
+    expect(ids(files.rows.get(7)!.earlier)).toEqual([2, 1])
+    expect(files.others).toEqual([])
+  })
+
+  it('orders earlier files of the same day by id (newest first) and keeps the counting one even if it is not the first', () => {
+    const documents: EmployeeDocumentsDto = { required: [doc(4, 'required', 7, '2026-01-01'), doc(5, 'required', 7, '2026-01-01'), doc(6, 'required', 7, '2026-01-01')] }
+    const files = requiredBoxFiles([row(7, 'required', { documentId: 6 })], documents)
+    expect(files.rows.get(7)?.current?.id).toBe(6)
+    expect(ids(files.rows.get(7)!.earlier)).toEqual([5, 4])
+  })
+
+  it('lists the files linked to nothing (or to a type the box does not ask for) under „Weitere Dateien im Fach“', () => {
+    const documents: EmployeeDocumentsDto = {
+      required: [doc(1, 'required', null, '2026-03-01'), doc(2, 'required', 99, '2026-02-01'), doc(3, 'required', 7, '2026-01-01')],
+    }
+    const files = requiredBoxFiles([row(7, 'required', { documentId: 3 })], documents)
+    expect(ids(files.others)).toEqual([1, 2])
+  })
+
+  it('shows a file kept for a type „nur Einsicht vermerken“ only in its row (yellow box), one without such a row among the others', () => {
+    const documents: EmployeeDocumentsDto = {
+      required: [doc(1, 'required', 8, '2026-01-01', { inspectionFile: true }), doc(2, 'required', null, '2026-01-02', { inspectionFile: true })],
+    }
+    const inspection = row(8, 'required', { mode: 'inspection', storedFiles: [{ id: 1, title: 'D1', documentDate: '2026-01-01' }] })
+    const files = requiredBoxFiles([inspection], documents)
+    expect(files.rows.has(8)).toBe(false)
+    expect(ids(files.others)).toEqual([2])
+  })
+
+  it('never counts a file marked „nicht aufbewahren“ under a file row, and leaves a retired row without files', () => {
+    const documents: EmployeeDocumentsDto = {
+      required: [doc(1, 'required', 7, '2026-01-01', { inspectionFile: true }), doc(2, 'required', 9, '2026-01-01')],
+    }
+    const files = requiredBoxFiles([row(7, 'required'), row(9, 'required', { retired: 'inactive' })], documents)
+    expect(files.rows.get(7)).toEqual({ current: null, earlier: [] })
+    expect(files.rows.has(9)).toBe(false)
+    expect(ids(files.others)).toEqual([1, 2])
+  })
+
+  it('puts the files of a type in another folder under its row too, but „Weitere Dateien“ only takes the folder „Pflichtdokumente“', () => {
+    const documents: EmployeeDocumentsDto = {
+      contract: [doc(1, 'contract', 5, '2026-01-01'), doc(2, 'contract', null, '2026-01-01')],
+      required: [],
+    }
+    const files = requiredBoxFiles([row(5, 'contract', { documentId: 1 })], documents)
+    expect(files.rows.get(5)?.current?.id).toBe(1)
+    expect(files.others).toEqual([])
+  })
+
+  it('shows each file of the folder exactly once and nothing the documents route did not send', () => {
+    const documents: EmployeeDocumentsDto = {
+      required: [
+        doc(1, 'required', 7, '2026-05-01'), doc(2, 'required', 7, '2025-05-01'), doc(3, 'required', null, '2026-04-01'),
+        doc(4, 'required', 8, '2026-03-01', { inspectionFile: true }), doc(5, 'required', 12, '2026-02-01'), doc(6, 'required', 7, '2024-01-01', { inspectionFile: true }),
+      ],
+    }
+    const rows = [
+      row(7, 'required', { documentId: 1 }), row(8, 'required', { mode: 'inspection', storedFiles: [{ id: 4, title: 'D4', documentDate: '2026-03-01' }] }),
+      // A type of a folder the documents route did not send: no files from anywhere.
+      row(10, 'salary', { documentId: 77 }),
+    ]
+    const files = requiredBoxFiles(rows, documents)
+    const shown = [
+      ...[...files.rows.values()].flatMap(entry => [...(entry.current ? [entry.current.id] : []), ...ids(entry.earlier)]),
+      ...rows.flatMap(entry => entry.storedFiles.map(stored => stored.id)), ...ids(files.others),
+    ]
+    expect([...shown].sort()).toEqual([1, 2, 3, 4, 5, 6])
+    expect(files.rows.get(10)).toEqual({ current: null, earlier: [] })
+  })
+
+  it('shows no file of the folder without its key (the route sends no „required“)', () => {
+    const files = requiredBoxFiles([row(7, 'qualifications')], { qualifications: [doc(1, 'qualifications', 7, '2026-01-01')] })
+    expect(files.others).toEqual([])
+    expect(files.rows.get(7)?.current).toBeNull()
+    expect(ids(files.rows.get(7)!.earlier)).toEqual([1])
+  })
+
+  it('offers a file of „Weitere Dateien“ to the active file types of its folder only', () => {
+    const rows = [
+      row(1, 'required'), row(2, 'required', { mode: 'inspection' }), row(3, 'contract'), row(4, 'required', { retired: 'notApplicable' }), row(5, 'required'),
+    ]
+    expect(linkableTypes(rows, 'required').map(entry => entry.typeId)).toEqual([1, 5])
+    expect(linkableTypes(rows, 'salary')).toEqual([])
+  })
+})
+
+describe('the section „Personalakte“ on the tab „Nachweise“', () => {
+  it('lists every folder the route sent except „Pflichtdokumente“, in the usual order', () => {
+    expect(personnelFileFolders({ salary: [], required: [], contract: [], qualifications: [] })).toEqual(['contract', 'qualifications', 'salary'])
+    expect(personnelFileFolders({ required: [] })).toEqual([])
+    expect(personnelFileFolders({})).toEqual([])
+  })
+})

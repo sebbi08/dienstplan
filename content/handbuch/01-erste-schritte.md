@@ -75,6 +75,11 @@ Folgejahr gilt der volle Jahresanspruch.
 Ein Tipp auf den Namen öffnet die Seite der Person. Sie hat Reiter wie **Stammdaten**, **Zeiten & Urlaub**,
 **Nachweise**, **Gesundheit** und **Zugang**. Jeder Abschnitt hat sein eigenes **Speichern**.
 
+Im Reiter **Nachweise** zeigt der Kasten **Pflichtdokumente** je Pflichtdokument den Stand (vorhanden, fehlt, läuft ab)
+und direkt darunter seine Dateien mit **Öffnen**, **Ändern** und **Löschen**. Dateien im Fach „Pflichtdokumente“, die
+keinem Pflichtdokument zugeordnet sind, stehen ganz unten im Kasten unter **„Weitere Dateien im Fach“** – mit **„Einem
+Pflichtdokument zuordnen“**. Die anderen Fächer der Personalakte folgen weiter unten im Abschnitt „Personalakte“.
+
 ## Zugänge (Benutzerkonten) einrichten
 
 Damit jemand die App am eigenen Handy oder Computer nutzen kann, braucht die Person einen Zugang.

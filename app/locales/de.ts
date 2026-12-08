@@ -1445,6 +1445,7 @@ export const de = {
       upload: 'Hochladen', uploadTo: (folder: string) => `Dokument hochladen: ${folder}`, edit: 'Dokument bearbeiten',
       file: 'Datei (PDF, JPG oder PNG, höchstens 30 MB)', folder: 'Fach', title: 'Titel', date: 'Datum', note: 'Notiz (freiwillig)',
       none: 'Noch keine Dokumente in diesem Fach.', untitled: 'Dokument',
+      requiredInBox: 'Die Dateien im Fach „Pflichtdokumente“ stehen oben im Kasten „Pflichtdokumente“.',
       inspectionFile: 'nicht aufbewahren',
       inspectionFileTitle: 'Datei eines Pflichtdokuments „nur Einsicht vermerken“ (z. B. Führungszeugnis): nicht aufbewahren – Einsicht vermerken, dann löschen.',
       open: 'Ansehen', download: 'Herunterladen', confirmDelete: (title: string) => `Dokument „${title}“ wirklich löschen?`,
@@ -1678,7 +1679,16 @@ export const de = {
     moveUp: 'Nach oben', moveDown: 'Nach unten',
     noFolders: 'Du darfst in kein Fach der Personalakte ablegen. Dafür braucht es das passende Recht.',
     // The box under Nachweise.
-    boxHint: 'Nur die Pflichtdokumente in Fächern, die du sehen darfst.',
+    boxHint: 'Nur die Pflichtdokumente in Fächern, die du sehen darfst. Unter jedem stehen seine Dateien, ganz unten die übrigen Dateien '
+      + 'im Fach „Pflichtdokumente“.',
+    // The files of the folder „Pflichtdokumente“, shown in the box (the section „Personalakte“ leaves the folder out).
+    earlierFiles: (count: number) => `frühere Dateien (${count})`,
+    changeFile: 'Ändern',
+    othersTitle: 'Weitere Dateien im Fach',
+    othersHint: 'Liegen im Fach „Pflichtdokumente“, zählen aber für kein Pflichtdokument dieser Person.',
+    linkFile: 'Einem Pflichtdokument zuordnen',
+    linkFileTitle: (title: string) => `„${title}“ einem Pflichtdokument zuordnen`,
+    linkFileChoose: 'Pflichtdokument',
     boxNone: 'Für diese Person gibt es keine Pflichtdokumente (oder keine in Fächern, die du sehen darfst).',
     states: { missing: 'fehlt' },
     presentOn: (date: string) => `vorhanden (${date})`,

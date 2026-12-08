@@ -1,36 +1,40 @@
 <script setup lang="ts">
 import { todayIso } from '#shared/domain/dates'
 import { EMPLOYEE_DOCUMENT_FOLDERS, type EmployeeDocumentFolder } from '#shared/domain/personnel'
-import type { ApplicationFormDto, EmployeeDocumentDto, EmployeeDocumentMeta, EmployeeDocumentsDto, PrintTemplateDto } from '#shared/types/api'
+import { REQUIRED_DOCUMENT_FOLDER } from '#shared/domain/requiredDocuments'
+import type { ApplicationFormDto, EmployeeDocumentDto, EmployeeDocumentMeta, PrintTemplateDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { MAX_DOCUMENT_BYTES, formatSize } from '~/utils/children'
 import { pickedFile, uploadSizeError } from '~/utils/uploads'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
 import type { FillTarget } from '~/utils/pdfFill'
-import { employeeDocumentUrl } from '~/utils/personnel'
+import { employeeDocumentUrl, personnelFileFolders } from '~/utils/personnel'
 
 /**
  * „Dokumente“ of the personnel file (tab „Nachweise“): one section per folder the viewer may use (the server answers with exactly
- * those), each with its documents (open in a new tab, download, change, delete) and „Hochladen“. Like the child
- * documents: PDF, JPG or PNG up to 30 MB. Loaded in the browser once the tab is opened.
+ * those), each with its documents (open in a new tab, download, change, delete) and „Hochladen“ – except the folder
+ * „Pflichtdokumente“, whose files the box „Pflichtdokumente“ above shows (a note here says so); it stays a folder to
+ * choose when uploading, changing or filling. Like the child documents: PDF, JPG or PNG up to 30 MB. Loaded in the
+ * browser once the tab is opened, shared with the box (useEmployeeDocuments).
  */
 const props = defineProps<{ employeeId: number; employeeName: string; active: boolean }>()
 const t = de.personnel.documents
-const { data: documents, status, error, execute, refresh } = useFetch<EmployeeDocumentsDto>(
-  `/api/employees/${props.employeeId}/documents`, { server: false, immediate: false },
-)
+const { data: documents, error, refresh, load } = useEmployeeDocuments(props.employeeId)
 const { busy, run } = useBusyAction(() => refresh())
 const confirm = useConfirm()
 const toast = useToast()
 
 onMounted(() => {
   watch(() => props.active, (active) => {
-    if (active && status.value === 'idle') void execute()
+    if (active) load()
   }, { immediate: true })
 })
 
 const folders = computed(() => EMPLOYEE_DOCUMENT_FOLDERS.filter(folder => documents.value?.[folder] !== undefined))
+/** The folders listed here: all but „Pflichtdokumente“ (shown once, in the box above). */
+const listed = computed(() => (documents.value ? personnelFileFolders(documents.value) : []))
+const requiredInBox = computed(() => documents.value?.[REQUIRED_DOCUMENT_FOLDER] !== undefined)
 const folderItems = computed(() => folders.value.map(folder => ({ label: de.personnel.folders[folder], value: folder })))
 const titleOf = (document: EmployeeDocumentDto) => document.title || t.untitled
 
@@ -143,7 +147,8 @@ const iconLink = 'inline-flex size-7 items-center justify-center rounded-md text
   <UAlert v-if="loadError" color="error" variant="soft" :title="loadError" />
   <p v-else-if="!documents" class="text-sm text-gray-500">{{ t.loading }}</p>
   <template v-else>
-    <section v-for="folder in folders" :key="folder" class="space-y-2 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+    <p v-if="requiredInBox" class="text-xs text-gray-500">{{ t.requiredInBox }}</p>
+    <section v-for="folder in listed" :key="folder" class="space-y-2 rounded-lg bg-white p-4 ring-1 ring-gray-200">
       <div class="flex flex-wrap items-center gap-2">
         <div class="min-w-0">
           <h3 class="font-semibold">{{ de.personnel.folders[folder] }}</h3>

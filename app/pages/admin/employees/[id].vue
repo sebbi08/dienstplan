@@ -1003,7 +1003,8 @@ async function onTabKey(event: KeyboardEvent) {
       <!-- „Noch zu unterschreiben“: the open requests to sign of the person (signRequests.manage), shown only while one is
            open; not without a folder of the personnel file (every request files into one, so none could be seen). -->
       <EmployeesSignRequestsSection v-if="can('signRequests.manage') && shows('documents')" :employee-id="id" :active="tab === 'records'" />
-      <!-- Pflichtdokumente: only with a folder of the personnel file (the rows follow the folder keys), loaded once the tab is opened. -->
+      <!-- Pflichtdokumente: only with a folder of the personnel file (the rows follow the folder keys), loaded once the tab is opened;
+           it also shows the files of the folder „Pflichtdokumente“, which the Personalakte below leaves out (same condition). -->
       <div v-if="shows('requiredDocuments')" id="employee-section-requiredDocuments" class="scroll-mt-32">
         <EmployeesRequiredDocumentsSection :employee-id="id" :employee-name="employee.name" :active="tab === 'records'" />
       </div>

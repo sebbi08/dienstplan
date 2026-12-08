@@ -3,7 +3,8 @@ import {
   EMPLOYEE_DOCUMENT_FOLDERS, FOLDER_PERMISSION, ibanError, normalizeIban, svNumberError, taxClassError, taxIdError,
   type EmployeeDocumentFolder, type PersonnelError,
 } from '#shared/domain/personnel'
-import type { EmployeePayrollDto, EmployeePersonalDto, EmployeePersonalInput, EmployeeSensitiveDto } from '#shared/types/api'
+import { REQUIRED_DOCUMENT_FOLDER } from '#shared/domain/requiredDocuments'
+import type { EmployeeDocumentsDto, EmployeePayrollDto, EmployeePersonalDto, EmployeePersonalInput, EmployeeSensitiveDto } from '#shared/types/api'
 
 /**
  * The personnel file pages (spec Personalakte): masking and grouping of the payroll values, the form fields of the
@@ -198,6 +199,13 @@ export function payrollInput(fields: PayrollFields): { value: EmployeePayrollDto
 export function visibleFolders(can: (key: PermissionKey) => boolean): EmployeeDocumentFolder[] {
   return EMPLOYEE_DOCUMENT_FOLDERS.filter(folder => can(FOLDER_PERMISSION[folder]))
 }
+
+/**
+ * The folders of the section „Personalakte“ on the tab „Nachweise“: those the server sent (the viewer's), in the page's
+ * order, without „Pflichtdokumente“ – its files are shown in the box „Pflichtdokumente“ above (requiredBoxFiles).
+ */
+export const personnelFileFolders = (documents: EmployeeDocumentsDto): EmployeeDocumentFolder[] =>
+  EMPLOYEE_DOCUMENT_FOLDERS.filter(folder => folder !== REQUIRED_DOCUMENT_FOLDER && documents[folder] !== undefined)
 
 /** Where a personnel file document is served; `download` asks for an attachment instead of showing it. */
 export const employeeDocumentUrl = (id: number, download = false): string => `/api/employee-documents/${id}${download ? '?download=1' : ''}`

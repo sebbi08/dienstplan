@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { todayIso } from '#shared/domain/dates'
-import type { EmployeeDocumentsDto, EmployeeRequiredDocumentDto } from '#shared/types/api'
+import { EMPLOYEE_DOCUMENT_FOLDERS } from '#shared/domain/personnel'
+import type { EmployeeDocumentDto, EmployeeDocumentMeta, EmployeeRequiredDocumentDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { MAX_DOCUMENT_BYTES } from '~/utils/children'
 import { formatDate, formatDateTime } from '~/utils/format'
 import { employeeDocumentUrl } from '~/utils/personnel'
-import { inspectionForm, inspectionInput } from '~/utils/requiredDocuments'
+import { inspectionForm, inspectionInput, linkableTypes, requiredBoxFiles, type RequiredRowFiles } from '~/utils/requiredDocuments'
 import { pickedFile, uploadSizeError } from '~/utils/uploads'
 
 /**
@@ -23,6 +24,13 @@ import { pickedFile, uploadSizeError } from '~/utils/uploads'
  * the type was switched back to „Datei“ stays read only with „Vermerk löschen“; so does one whose type no longer asks for
  * it („Art nicht mehr aktiv“ / „gilt nicht mehr für diese Person“, listed last, with its result). The § 72a texts only for a type flagged
  * „§ 72a SGB VIII (Führungszeugnis)“, neutral ones otherwise. Loaded once the tab is opened.
+ *
+ * The box also shows the files of the folder „Pflichtdokumente“ (the section „Personalakte“ below leaves it out), from
+ * the same documents route, so exactly the files the viewer saw there before (requiredBoxFiles): under each row with a
+ * file its linked documents – the one that counts, earlier ones collapsed – with „Öffnen“, „Ändern“ (title, date, note,
+ * folder – the date decides the validity) and „Löschen“ (asking first, like in the folder list); at the bottom „Weitere
+ * Dateien im Fach“, every other file of the folder, also with „Einem Pflichtdokument zuordnen“ (the type chosen in the
+ * link dialog). Every action needs the folder's key on the server, as before.
  */
 const props = defineProps<{ employeeId: number; employeeName: string; active: boolean }>()
 const t = de.requiredDocuments
@@ -30,11 +38,46 @@ const { can } = useCan()
 const toast = useToast()
 const confirm = useConfirm()
 
-const { data: rows, refresh, execute } = useFetch<EmployeeRequiredDocumentDto[]>(() => `/api/employees/${props.employeeId}/required-documents`, {
+const { data: rows, refresh: refreshRows, execute, status: rowsStatus } = useFetch<EmployeeRequiredDocumentDto[]>(() => `/api/employees/${props.employeeId}/required-documents`, {
   immediate: false, watch: false, default: () => [],
 })
-watch(() => props.active, (active) => { if (active) void execute() }, { immediate: true })
+const { data: documents, refresh: refreshDocuments, load: loadDocuments } = useEmployeeDocuments(props.employeeId)
+watch(() => props.active, (active) => {
+  if (!active) return
+  void execute()
+  // The documents only in the browser, as the section „Personalakte“ always loaded them.
+  if (import.meta.client) loadDocuments()
+}, { immediate: true })
+// Both lists after an action here; a change in the section „Personalakte“ (it refreshes the shared documents) reloads
+// the rows too, as a file moved into or out of the folder changes their status.
+let refreshing = false
+async function refresh() {
+  refreshing = true
+  try {
+    await Promise.all([refreshRows(), refreshDocuments()])
+  } finally {
+    refreshing = false
+  }
+}
+watch(documents, (_now, before) => { if (before && !refreshing) void refreshRows() }, { flush: 'sync' })
 const { busy, run } = useBusyAction(() => refresh())
+
+/**
+ * The files of the box: per row and „Weitere Dateien im Fach“ – only once both lists are there (the rows' default [] is
+ * not loaded yet: every file would show under „Weitere Dateien“ for a moment). A refresh keeps the loaded lists.
+ */
+const rowsLoaded = ref(false)
+watch(rowsStatus, (status) => { if (status === 'success') rowsLoaded.value = true }, { immediate: true })
+const files = computed(() => (rowsLoaded.value && rows.value && documents.value ? requiredBoxFiles(rows.value, documents.value) : null))
+const NO_FILES: RequiredRowFiles = { current: null, earlier: [] }
+const filesOf = (row: EmployeeRequiredDocumentDto): RequiredRowFiles => files.value?.rows.get(row.typeId) ?? NO_FILES
+/** The file that counts, as a list of none or one (a v-for keeps the template free of non-null assertions). */
+const currentOf = (row: EmployeeRequiredDocumentDto) => {
+  const current = filesOf(row).current
+  return current ? [current] : []
+}
+const titleOf = (document: Pick<EmployeeDocumentDto, 'title'>) => document.title || de.personnel.documents.untitled
+const fileLine = (document: EmployeeDocumentDto) => `${titleOf(document)} · ${formatDate(document.documentDate)}`
 
 const tone: Record<EmployeeRequiredDocumentDto['state'], 'success' | 'warning' | 'error'> = {
   present: 'success', expiring: 'warning', expired: 'error', missing: 'error', entry: 'error',
@@ -100,36 +143,79 @@ async function saveUpload() {
   if (ok) uploadOpen.value = false
 }
 
-// „Vorhandenes Dokument zuordnen“: the person's documents in the type's folder.
+// „Vorhandenes Dokument zuordnen“ (a row: choose one of the person's documents in the type's folder) or „Einem
+// Pflichtdokument zuordnen“ (a file of „Weitere Dateien im Fach“: choose the type) – one dialog, one request.
 const linking = ref<EmployeeRequiredDocumentDto | null>(null)
+const linkingFile = ref<EmployeeDocumentDto | null>(null)
 const linkOpen = ref(false)
-const candidates = ref<EmployeeDocumentsDto[keyof EmployeeDocumentsDto]>([])
+const candidates = ref<EmployeeDocumentDto[]>([])
 const chosenDocument = ref(0)
-async function openLink(row: EmployeeRequiredDocumentDto) {
+const chosenType = ref(0)
+function openLink(row: EmployeeRequiredDocumentDto) {
   linking.value = row
-  chosenDocument.value = 0
+  linkingFile.value = null
   linkOpen.value = true
-  const documents = await $fetch<EmployeeDocumentsDto>(`/api/employees/${props.employeeId}/documents`).catch(() => ({} as EmployeeDocumentsDto))
-  candidates.value = documents[row.folder] ?? []
+  // The shared list, current after every change here or in the section „Personalakte“.
+  candidates.value = documents.value?.[row.folder] ?? []
   chosenDocument.value = candidates.value.find(document => document.requiredTypeId === null)?.id ?? candidates.value[0]?.id ?? 0
+}
+function openLinkFile(document: EmployeeDocumentDto) {
+  linking.value = null
+  linkingFile.value = document
+  chosenType.value = 0
+  linkOpen.value = true
 }
 /** The Pflichtdokument a document is linked to: its name if it is one of the box, else „einem anderen“. */
 const typeName = (typeId: number) => rows.value?.find(other => other.typeId === typeId)?.name ?? t.otherType
-const linkItems = computed(() => (candidates.value ?? []).map(document => ({
+const linkItems = computed(() => candidates.value.map(document => ({
   value: document.id,
   label: [
-    document.title || de.personnel.documents.untitled, formatDate(document.documentDate),
+    titleOf(document), formatDate(document.documentDate),
     document.requiredTypeId === null ? '' : t.linkedTo(typeName(document.requiredTypeId)),
   ].filter(Boolean).join(' · '),
 })))
+/** The types a file of „Weitere Dateien im Fach“ can count for, with their status. */
+const typeItems = computed(() => (linkingFile.value ? linkableTypes(rows.value ?? [], linkingFile.value.folder) : [])
+  .map(row => ({ value: row.typeId, label: `${row.name} · ${stateText(row)}` })))
+/** A file of „Weitere Dateien im Fach“: with the type it is still linked to (one the box does not ask for). */
+const otherLine = (document: EmployeeDocumentDto) =>
+  [fileLine(document), document.requiredTypeId === null ? '' : t.linkedTo(typeName(document.requiredTypeId))].filter(Boolean).join(' · ')
+/** Never a file marked „nicht aufbewahren“ (the server refuses it), and only with a type it could count for. */
+const mayLinkFile = (document: EmployeeDocumentDto) => !document.inspectionFile && linkableTypes(rows.value ?? [], document.folder).length > 0
+const linkTitle = computed(() => (linkingFile.value ? t.linkFileTitle(titleOf(linkingFile.value)) : linking.value ? t.linkTitle(linking.value.name) : t.link))
+const linkReady = computed(() => (linkingFile.value ? chosenType.value > 0 : chosenDocument.value > 0))
 async function saveLink() {
-  const row = linking.value
-  if (!row || !chosenDocument.value) return
+  const file = linkingFile.value
+  const row = file ? rows.value?.find(entry => entry.typeId === chosenType.value) : linking.value
+  const document = file ?? candidates.value.find(entry => entry.id === chosenDocument.value)
+  if (!row || !document) return
   // One document counts for one Pflichtdokument: taking it from another type asks first.
-  const other = candidates.value?.find(document => document.id === chosenDocument.value)?.requiredTypeId ?? null
+  const other = document.requiredTypeId
   if (other !== null && other !== row.typeId && !await confirm(t.relinkConfirm(typeName(other), row.name))) return
-  const ok = await run(() => $fetch<{ ok: boolean }>(`/api/employee-documents/${chosenDocument.value}/required-type`, { method: 'PUT', body: { typeId: row.typeId } }), t.linked)
+  const ok = await run(() => $fetch<{ ok: boolean }>(`/api/employee-documents/${document.id}/required-type`, { method: 'PUT', body: { typeId: row.typeId } }), t.linked)
   if (ok) linkOpen.value = false
+}
+
+// The files of the box: „Ändern“ (as the pencil in the folder list: title, date, note, folder – only folders the viewer
+// may use) and „Löschen“ (the same question as there). Both with the folder's key on the server.
+const editing = ref<EmployeeDocumentDto | null>(null)
+const editOpen = ref(false)
+const editForm = reactive<EmployeeDocumentMeta>({ folder: 'required', title: '', documentDate: todayIso(), note: '' })
+const folderItems = computed(() => EMPLOYEE_DOCUMENT_FOLDERS.filter(folder => documents.value?.[folder] !== undefined)
+  .map(folder => ({ label: de.personnel.folders[folder], value: folder })))
+function openEdit(document: EmployeeDocumentDto) {
+  editing.value = document
+  Object.assign(editForm, { folder: document.folder, title: document.title, documentDate: document.documentDate, note: document.note })
+  editOpen.value = true
+}
+async function saveEdit() {
+  const document = editing.value
+  if (!document) return
+  if (await run(() => $fetch<unknown>(`/api/employee-documents/${document.id}`, { method: 'PUT', body: { ...editForm } }), de.common.saved)) editOpen.value = false
+}
+async function removeDocument(document: EmployeeDocumentDto) {
+  if (!await confirm(de.personnel.documents.confirmDelete(titleOf(document)))) return
+  await run(() => $fetch<unknown>(`/api/employee-documents/${document.id}`, { method: 'DELETE' }), de.common.deleted)
 }
 
 // „Ausfüllen“: the template in the fill view, saved into the type's folder (preset) and linked in the same request;
@@ -230,8 +316,9 @@ function openSend(row: EmployeeRequiredDocumentDto) {
           </div>
         </div>
         <div v-if="row.mode === 'file' && !row.retired" class="flex flex-wrap gap-1">
+          <!-- Only while its file line below is not there (the documents not loaded): that line has „Öffnen“ itself. -->
           <UButton
-            v-if="row.documentId !== null" size="xs" color="neutral" variant="outline" icon="i-lucide-external-link" :label="t.open"
+            v-if="row.documentId !== null && !filesOf(row).current" size="xs" color="neutral" variant="outline" icon="i-lucide-external-link" :label="t.open"
             :to="employeeDocumentUrl(row.documentId)" target="_blank"
           />
           <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-upload" :label="t.upload" :disabled="busy" @click="openUpload(row)" />
@@ -242,8 +329,34 @@ function openSend(row: EmployeeRequiredDocumentDto) {
           />
           <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-link" :label="t.link" :disabled="busy" @click="openLink(row)" />
         </div>
+        <!-- Its files: the one that counts, the earlier ones collapsed. -->
+        <div v-if="filesOf(row).current || filesOf(row).earlier.length" class="w-full space-y-1 pl-3">
+          <EmployeesRequiredFileLine
+            v-for="document in currentOf(row)" :key="document.id" :document="document" :label="fileLine(document)"
+            :busy="busy" @edit="openEdit" @remove="removeDocument"
+          />
+          <details v-if="filesOf(row).earlier.length" class="text-xs">
+            <summary class="cursor-pointer text-gray-600">{{ t.earlierFiles(filesOf(row).earlier.length) }}</summary>
+            <div class="mt-1 space-y-1">
+              <EmployeesRequiredFileLine
+                v-for="document in filesOf(row).earlier" :key="document.id" :document="document" :label="fileLine(document)"
+                :busy="busy" @edit="openEdit" @remove="removeDocument"
+              />
+            </div>
+          </details>
+        </div>
       </li>
     </ul>
+
+    <!-- The other files of the folder „Pflichtdokumente“ (not counting for a row here); hidden when there are none. -->
+    <div v-if="files?.others.length" class="space-y-1 border-t border-gray-100 pt-3">
+      <h3 class="text-sm font-semibold">{{ t.othersTitle }}</h3>
+      <p class="text-xs text-gray-500">{{ t.othersHint }}</p>
+      <EmployeesRequiredFileLine
+        v-for="document in files.others" :key="document.id" :document="document" :label="otherLine(document)"
+        :busy="busy" :linkable="mayLinkFile(document)" @edit="openEdit" @remove="removeDocument" @link="openLinkFile"
+      />
+    </div>
 
     <UModal v-model:open="uploadOpen" :title="uploading ? t.uploadTitle(uploading.name) : t.upload">
       <template #body>
@@ -268,14 +381,42 @@ function openSend(row: EmployeeRequiredDocumentDto) {
       </template>
     </UModal>
 
-    <UModal v-model:open="linkOpen" :title="linking ? t.linkTitle(linking.name) : t.link">
+    <UModal v-model:open="linkOpen" :title="linkTitle">
       <template #body>
         <form class="space-y-3" @submit.prevent="saveLink">
-          <p v-if="!linkItems.length" class="text-sm text-gray-500">{{ t.linkNone }}</p>
-          <URadioGroup v-else v-model="chosenDocument" :items="linkItems" />
+          <UFormField v-if="linkingFile" :label="t.linkFileChoose" required>
+            <URadioGroup v-model="chosenType" :items="typeItems" />
+          </UFormField>
+          <template v-else>
+            <p v-if="!linkItems.length" class="text-sm text-gray-500">{{ t.linkNone }}</p>
+            <URadioGroup v-else v-model="chosenDocument" :items="linkItems" />
+          </template>
           <div class="flex gap-2">
-            <UButton type="submit" :label="t.link" :loading="busy" :disabled="busy || !chosenDocument" />
+            <UButton type="submit" :label="linkingFile ? t.linkFile : t.link" :loading="busy" :disabled="busy || !linkReady" />
             <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="linkOpen = false" />
+          </div>
+        </form>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="editOpen" :title="de.personnel.documents.edit">
+      <template #body>
+        <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="saveEdit">
+          <UFormField :label="de.personnel.documents.folder" required>
+            <USelect v-model="editForm.folder" :items="folderItems" class="w-full" />
+          </UFormField>
+          <UFormField :label="de.personnel.documents.date" required>
+            <DateTextInput v-model="editForm.documentDate" :label="de.personnel.documents.date" class="w-full" required />
+          </UFormField>
+          <UFormField :label="de.personnel.documents.title" class="sm:col-span-2" required>
+            <UInput v-model="editForm.title" maxlength="200" class="w-full" required />
+          </UFormField>
+          <UFormField :label="de.personnel.documents.note" class="sm:col-span-2">
+            <UTextarea v-model="editForm.note" :rows="3" maxlength="1000" class="w-full" />
+          </UFormField>
+          <div class="flex gap-2 sm:col-span-2">
+            <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy" />
+            <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="editOpen = false" />
           </div>
         </form>
       </template>

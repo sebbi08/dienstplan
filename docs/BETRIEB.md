@@ -1539,7 +1539,7 @@ Voreingestellt gilt:
 | Staatsangehörigkeit, Schwerbehinderung (ja/nein, Grad der Behinderung 20–100, „gleichgestellt“, gültig bis) | Reiter **Stammdaten**, Abschnitt „Staatsangehörigkeit und Schwerbehinderung“ | ja | nein | nein |
 | „befristet bis“, „Probezeit bis“ | Reiter **Vertrag & Lohn**, Vertragsangaben | bearbeiten | wie unter *Rechte und Rollen* eingestellt (Grundeinstellung: nein; „Vertragsangaben ansehen“ = nur lesen, „Vertragsangaben bearbeiten“ = auch ändern) | nein |
 | Steuer-ID, Steuerklasse, Sozialversicherungsnummer, Krankenkasse, IBAN, Kontoinhaber, Konfession (Kirchensteuer) | Reiter **Vertrag & Lohn**, Abschnitt „Lohn und Steuer“ | ja | nein | nein |
-| Dokumente in den Fächern „Pflichtdokumente“ und „Qualifikationen und Fortbildungen“ | Reiter **Nachweise**, Abschnitt „Personalakte“ | ja | ja | nein |
+| Dokumente in den Fächern „Pflichtdokumente“ und „Qualifikationen und Fortbildungen“ | Reiter **Nachweise**: „Pflichtdokumente“ im Kasten „Pflichtdokumente“, „Qualifikationen“ im Abschnitt „Personalakte“ | ja | ja | nein |
 | Dokumente in den Fächern „Vertrag und Nachträge, Stellenbeschreibung“, „Bewerbung“, „Korrespondenz“, „Arbeitsrechtliche Maßnahmen“, „Gehalt“ | Reiter **Nachweise**, Abschnitt „Personalakte“ | ja | nein | nein |
 
 Mitarbeiter sehen nichts davon – auch nicht ihre eigene Akte; am Tablet und auf den „Mein …“-Seiten steht nichts davon.
@@ -1556,7 +1556,8 @@ Am Tablet bleibt der Geburtstag **ohne Jahr** als Erinnerung.
   Sozialversicherungsnummer (12 Zeichen mit Prüfziffer) und die Steuerklasse (1–6); ein falscher Wert lässt sich nicht
   speichern, der Hinweis steht am Feld. Ein leeres Feld ist immer erlaubt. Die Werte werden erst geladen, wenn du den
   Reiter **Vertrag & Lohn** öffnest.
-- **Dokumente:** Je Fach ein Abschnitt mit **„Hochladen“**: PDF, JPG oder PNG bis 30 MB, dazu Titel, Datum und eine
+- **Dokumente:** Je Fach ein Abschnitt mit **„Hochladen“** (das Fach „Pflichtdokumente“ steht seit 08.12.2026 im Kasten
+  *Pflichtdokumente*, siehe dort): PDF, JPG oder PNG bis 30 MB, dazu Titel, Datum und eine
   freiwillige Notiz. Je Dokument: Titel antippen oder ↗ öffnet es in einem neuen Tab, ⤓ lädt es herunter, der Stift
   ändert Titel, Datum, Notiz oder das Fach (zur Auswahl stehen nur Fächer, für die du das Recht hast), der Papierkorb
   löscht es nach einer Rückfrage. Gelöschte Dateien sind sofort aus der Datenbank entfernt (ältere Sicherungen enthalten
@@ -1708,7 +1709,7 @@ und was bald abläuft.
   gewünscht; vorher lagen sie in den Fächern Bewerbung und Vertrag, die nur der Träger sieht). Die Dokumente zu Datenschutz und Schweigepflicht gehen nach dem Ausscheiden jetzt mit den
   „Beurteilungen“ (3 Jahre) statt mit den „ausgezahlten Überstunden“.
 - **Bei der Person:** Reiter **Nachweise**, Kasten **Pflichtdokumente**: je Pflichtdokument, das für sie gilt, der Stand –
-  **vorhanden** (mit Datum und **Öffnen**), **fehlt**, **läuft ab am …** (in den letzten zwei Monaten der Gültigkeit) oder
+  **vorhanden** (mit Datum), **fehlt**, **läuft ab am …** (in den letzten zwei Monaten der Gültigkeit) oder
   **abgelaufen am …**. Es zählt das neueste zugeordnete Dokument im Fach des Pflichtdokuments (sein Datum, sonst der
   Tag des Hochladens). Wird ein Dokument in ein anderes Fach verschoben, ist es danach keinem Pflichtdokument mehr
   zugeordnet. Ein Dokument zählt nur für **ein** Pflichtdokument.
@@ -1721,6 +1722,24 @@ und was bald abläuft.
     wird sie nicht zugeordnet (die App sagt es).
   - **Zum Unterschreiben senden** (nur mit Vorlage und dem Recht dazu) schickt die Vorlage an die Person; die
     unterschriebene Kopie wird von selbst zugeordnet (siehe *Zum Unterschreiben senden*).
+  - **Dateien im Kasten** (seit 08.12.2026): Das Fach „Pflichtdokumente“ steht nicht mehr zusätzlich unten im Abschnitt
+    „Personalakte“ (dort steht nur ein Hinweis; alle anderen Fächer bleiben, wie sie sind), sondern im Kasten selbst.
+    Direkt unter jedem Pflichtdokument stehen seine zugeordneten Dateien – die zählende zuerst, frühere (z. B. nach einer
+    Erneuerung) eingeklappt unter **frühere Dateien (n)** – je mit **Öffnen**, **Ändern** (Titel, Datum, Notiz, Fach –
+    das Datum bestimmt die Gültigkeit) und **Löschen** (mit Rückfrage, wie bisher im Fach). Das gilt auch für ein
+    Pflichtdokument in einem anderen Fach (z. B. der Arbeitsvertrag; dort steht die Datei zusätzlich im Fach Vertrag).
+    Ganz unten im Kasten stehen unter **Weitere Dateien im Fach** alle übrigen Dateien des Fachs „Pflichtdokumente“
+    (keinem Pflichtdokument zugeordnet, oder einem, das bei der Person nicht mehr abgefragt wird), dazu **Einem
+    Pflichtdokument zuordnen**: Datei steht fest, du wählst das Pflichtdokument (eines mit Datei, im selben Fach; bei
+    einer schon zugeordneten fragt die App wie oben nach). Ohne solche Dateien fehlt der Teil. Eine Datei, die nicht
+    aufbewahrt werden darf, steht wie bisher gelb beim Pflichtdokument „nur Einsicht vermerken“, sonst mit dem Hinweis
+    „nicht aufbewahren“ unter „Weitere Dateien“ (nur Öffnen, Ändern, Löschen). Hochladen ins Fach ohne Zuordnung geht
+    über **Hochladen** eines anderen Fachs mit Auswahl „Pflichtdokumente“ oder über „Aus Vorlage ausfüllen“.
+    Verschoben oder gelöscht wurde dabei nichts; die Suche, Löschfristen und Exporte bleiben gleich. **Rechte wie
+    bisher:** Die Dateien des Fachs sieht nur, wer das Recht „Dokumente: Pflichtdokumente“ hat; Kasten und Abschnitt
+    erscheinen unter derselben Bedingung (Recht auf mindestens ein Fach), daher sieht niemand eine Datei mehr oder
+    weniger als vorher. Herunterladen, „Bearbeiten“ (PDF weiter ausfüllen) und „Zum Unterschreiben senden“ einer
+    einzelnen Datei gibt es im Kasten nicht (zum Herunterladen die Datei öffnen).
 - **Mitarbeiterliste:** Spalte **Pflichtdokumente** mit der Zahl der fehlenden oder abgelaufenen (die Namen beim
   Darüberfahren, am Handy darunter) und der Filter **Nur mit fehlenden Pflichtdokumenten**. Es zählen nur Mitarbeitende,
   die noch nicht ausgeschieden sind.

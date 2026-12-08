@@ -1,6 +1,48 @@
 import type { EmployeeDocumentFolder } from '#shared/domain/personnel'
+import { REQUIRED_DOCUMENT_FOLDER } from '#shared/domain/requiredDocuments'
 import type { IsoDate } from '#shared/domain/types'
-import type { RequiredDocumentTypeDto, RequiredInspectionInput } from '#shared/types/api'
+import type {
+  EmployeeDocumentDto, EmployeeDocumentsDto, EmployeeRequiredDocumentDto, RequiredDocumentTypeDto, RequiredInspectionInput,
+} from '#shared/types/api'
+
+/** The files under a row of the box: the one that counts now (row.documentId) and the earlier ones, newest first. */
+export interface RequiredRowFiles {
+  current: EmployeeDocumentDto | null
+  earlier: EmployeeDocumentDto[]
+}
+
+const newestFirst = (a: EmployeeDocumentDto, b: EmployeeDocumentDto) => b.documentDate.localeCompare(a.documentDate) || b.id - a.id
+
+/**
+ * The files the box „Pflichtdokumente“ (tab „Nachweise“) shows, taken only from what the documents route sent (the
+ * folders the viewer may use): per row of a type with a file (not retired) the documents of its folder linked to it –
+ * except those marked „nicht aufbewahren“, which never count – the one that counts (`row.documentId`) and the earlier
+ * ones; `others` („Weitere Dateien im Fach“): every other file of the folder „Pflichtdokumente“, in the route's order,
+ * except those a row already lists as kept for a type „nur Einsicht vermerken“ (`storedFiles`). So each file of that
+ * folder is shown exactly once, which is why the section „Personalakte“ leaves the folder out (personnelFileFolders).
+ */
+export function requiredBoxFiles(
+  rows: readonly EmployeeRequiredDocumentDto[], documents: EmployeeDocumentsDto,
+): { rows: Map<number, RequiredRowFiles>; others: EmployeeDocumentDto[] } {
+  const shown = new Set<number>()
+  const byType = new Map<number, RequiredRowFiles>()
+  for (const row of rows) {
+    for (const stored of row.storedFiles) shown.add(stored.id)
+    if (row.mode !== 'file' || row.retired) continue
+    const linked = (documents[row.folder] ?? []).filter(document => document.requiredTypeId === row.typeId && !document.inspectionFile).sort(newestFirst)
+    for (const document of linked) shown.add(document.id)
+    const current = linked.find(document => document.id === row.documentId) ?? null
+    byType.set(row.typeId, { current, earlier: linked.filter(document => document !== current) })
+  }
+  return { rows: byType, others: (documents[REQUIRED_DOCUMENT_FOLDER] ?? []).filter(document => !shown.has(document.id)) }
+}
+
+/**
+ * „Einem Pflichtdokument zuordnen“ for a file of „Weitere Dateien im Fach“: the rows it can be linked to – a type with a
+ * file (never „nur Einsicht vermerken“), asked for (not retired), in the file's folder (the server checks it all again).
+ */
+export const linkableTypes = (rows: readonly EmployeeRequiredDocumentDto[], folder: EmployeeDocumentFolder): EmployeeRequiredDocumentDto[] =>
+  rows.filter(row => row.mode === 'file' && !row.retired && row.folder === folder)
 
 /**
  * „Einsicht vermerken“ as typed: the certificate's date, the optional day of inspection ('' = none) and the result –
