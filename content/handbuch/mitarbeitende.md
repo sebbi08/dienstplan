@@ -86,7 +86,8 @@ offenen Dokumente).
 
 Das geht auch am Kita-Tablet: auf der Startseite **Zu unterschreiben**, Namen antippen, PIN eingeben. Danach kannst du
 ein Dokument nach dem anderen unterschreiben, ohne die PIN neu einzugeben. Bist du fertig, tippe auf **„Fertig“** – dann
-ist das Tablet wieder gesperrt. Nach 3 Minuten ohne Berührung sperrt es sich von selbst.
+ist das Tablet wieder gesperrt. Nach 3 Minuten ohne Berührung sperrt es sich von selbst; spätestens nach 10 Minuten
+musst du die PIN neu eingeben.
 
 ## Wissen: „Gelesen und verstanden“
 

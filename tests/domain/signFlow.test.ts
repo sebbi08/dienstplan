@@ -112,4 +112,17 @@ describe('signing in 2 steps („Unterschreiben“, then „Absenden“)', () =>
     expect(view).toContain('fillViewLayout(signing.value)')
     expect(component('signRequests/MyList.vue')).toContain('label: t.submitSigned')
   })
+
+  it('keeps the tablet\'s list open after signing or declining: it reloads, only „Fertig“, idle or the server lock', () => {
+    // Smoke check of the wiring (the server side: tests/api/tabletSignStay.test.ts).
+    const page = readFileSync(join(process.cwd(), 'app', 'pages', 'terminal.vue'), 'utf8')
+    expect(page).toContain('<SignRequestsMyList base="/api/terminal/sign-requests" @locked="finishSigning" />')
+    expect(page).not.toContain('@changed="finishSigning"')
+    const list = component('signRequests/MyList.vue')
+    const start = list.indexOf('async function finished(text: string)')
+    const finished = list.slice(start, list.indexOf('\n}', start))
+    expect(start).toBeGreaterThan(-1)
+    expect(finished.indexOf('emit(\'changed\')')).toBeGreaterThan(-1)
+    expect(finished.indexOf('if (!unmounted) await load()')).toBeGreaterThan(finished.indexOf('emit(\'changed\')'))
+  })
 })

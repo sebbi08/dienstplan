@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { H3Event } from 'h3'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { signRequestRecipients, signUnlocks, templateCategories } from '../../server/db/schema'
+import { employeeDocuments, signRequestRecipients, signUnlocks, templateCategories } from '../../server/db/schema'
 import type { UploadPart } from '../../server/lib/documentHttp'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { uploadTemplate, type TemplateActor } from '../../server/services/printTemplates'
@@ -111,7 +111,7 @@ describe('the tablet stays unlocked for signing after each request until „Fert
     for (const title of ['Belehrung', 'Datenschutz', 'Hygiene']) {
       const templateId = uploadTemplate(db, actor, { title, categoryId, scope: 'facility' }, { data: fillablePdf(), filename: 'b.pdf' }, NOW)
       createSignRequest(db, sender, {
-        title, sourceKind: 'template', sourceId: templateId, recipientIds: [anna], folder: 'qualifications', dueDate: null, note: '',
+        title, sourceKind: 'template', sourceId: templateId, recipientIds: title === 'Belehrung' ? [anna, ben] : [anna], folder: 'qualifications', dueDate: null, note: '',
       }, null, NOW)
     }
     requests = db.select().from(signRequestRecipients).where(eq(signRequestRecipients.employeeId, anna)).all().map(row => row.id)
@@ -133,6 +133,10 @@ describe('the tablet stays unlocked for signing after each request until „Fert
     await call('decline', { id: requests[2], body: { reason: 'Falsche Fassung' } })
     expect(await open()).toEqual([])
     expect(db.select().from(signUnlocks).all()).toHaveLength(1)
+    // Both signed copies went into Anna's personnel file; Ben's request of the same title is untouched.
+    expect(db.select({ employeeId: employeeDocuments.employeeId }).from(employeeDocuments).all()).toEqual([{ employeeId: anna }, { employeeId: anna }])
+    expect(db.select({ status: signRequestRecipients.status }).from(signRequestRecipients).where(eq(signRequestRecipients.employeeId, ben)).all())
+      .toEqual([{ status: 'open' }])
     // „Fertig“: locked.
     await call('lock')
     expect(db.select().from(signUnlocks).all()).toEqual([])
@@ -150,7 +154,7 @@ describe('the tablet stays unlocked for signing after each request until „Fert
     await call('unlock', { body: { employeeId: anna, pin: '123456' } })
     at(170)
     await call('sign', { id: requests[0], parts: signedParts() })
-    // 3 minutes after the PIN, but only 70 seconds after signing: still open.
+    // 4 minutes after the PIN (past the idle time), but only 70 seconds after signing: still open.
     at(240)
     expect(await open()).toEqual(requests.slice(1))
     // 3 minutes and more without use: over.
