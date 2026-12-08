@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { requiredDocumentTypes } from '../../server/db/schema'
-import { listEmployeeDocuments, uploadEmployeeDocument } from '../../server/services/employeeDocuments'
+import { listEmployeeDocuments, updateEmployeeDocument, uploadEmployeeDocument } from '../../server/services/employeeDocuments'
 import {
   createRequiredType, employeeRequiredDocuments, linkRequiredDocument, updateRequiredType, uploadRequiredDocument, type RequiredDocsActor,
 } from '../../server/services/requiredDocuments'
@@ -10,7 +10,7 @@ import { EMPLOYEE_DOCUMENT_FOLDERS, FOLDER_PERMISSION, type EmployeeDocumentFold
 import type { PermissionKey } from '../../shared/domain/permissions'
 import type { EmployeeDocumentsDto, EmployeeRequiredDocumentDto, RequiredDocumentTypeInput, SessionUser } from '../../shared/types/api'
 import { personnelFileFolders } from '../../app/utils/personnel'
-import { requiredBoxFiles } from '../../app/utils/requiredDocuments'
+import { requiredBoxFiles, storedFileDocuments } from '../../app/utils/requiredDocuments'
 import { addEmployee, addUser, createTestDb } from '../helpers/fixtures'
 
 const TODAY = '2026-12-08'
@@ -57,6 +57,12 @@ describe('Nachweise: the folder „Pflichtdokumente“ inside the box – no fil
     updateRequiredType(db, all(), 1, check, input({ name: 'Gesundheitszeugnis', mode: 'inspection' }))
     const course = createRequiredType(db, all(), 1, input({ name: 'Fortbildung Kinderschutz', folder: 'qualifications' }))
     linkRequiredDocument(db, all(), 1, put('qualifications', 'Kinderschutz-Kurs', '2026-04-04'), course)
+    // A kept file whose type „nur Einsicht“ lies in „Qualifikationen“, moved into „Pflichtdokumente“ afterwards.
+    const elsewhere = createRequiredType(db, all(), 1, input({ name: 'Hygiene-Nachweis Qualifikation', folder: 'qualifications' }))
+    const moved = put('qualifications', 'Erste-Hilfe-Scan (verschoben)', '2025-06-06')
+    linkRequiredDocument(db, all(), 1, moved, elsewhere)
+    updateRequiredType(db, all(), 1, elsewhere, input({ name: 'Hygiene-Nachweis Qualifikation', folder: 'qualifications', mode: 'inspection' }))
+    updateEmployeeDocument(db, all(), 1, moved, { folder: 'required', title: 'Erste-Hilfe-Scan (verschoben)', documentDate: '2025-06-06', note: '' })
   })
 
   /** The ids shown before: every folder the route sent, plus the files the box lists as kept for a type „nur Einsicht“. */
@@ -74,27 +80,38 @@ describe('Nachweise: the folder „Pflichtdokumente“ inside the box – no fil
     return { ids: new Set([...inBox, ...section]), inBox }
   }
 
-  const keySets: PermissionKey[][] = [
-    EMPLOYEE_DOCUMENT_FOLDERS.map(folder => FOLDER_PERMISSION[folder]),
-    ['employees.docs.required'],
-    ['employees.docs.qualifications'],
-    ['employees.docs.required', 'employees.docs.qualifications'],
-    ['employees.docs.contract', 'employees.docs.salary'],
-    ['employees.docs.contract', 'employees.docs.required'],
-  ]
-  for (const keys of keySets) {
-    it(`keeps the same files in sight with ${keys.length === 7 ? 'every folder key' : keys.join(' + ')}`, () => {
-      const viewer: RequiredDocsActor = { id: traeger.id, role: 'admin', permissions: new Set<PermissionKey>(['employees.view', ...keys]) }
+  it('keeps the same files in sight for every combination of folder keys (all 128), also when the rows request fails', () => {
+    const keys = EMPLOYEE_DOCUMENT_FOLDERS.map(folder => FOLDER_PERMISSION[folder])
+    for (let mask = 0; mask < 2 ** keys.length; mask++) {
+      const held = keys.filter((_, index) => mask & (1 << index))
+      const viewer: RequiredDocsActor = { id: traeger.id, role: 'admin', permissions: new Set<PermissionKey>(['employees.view', ...held]) }
       const documents = listEmployeeDocuments(db, viewer, 1, anna)
       const rows = employeeRequiredDocuments(db, viewer, 1, anna, TODAY)
-      const now = after(documents, rows)
-      expect([...now.ids].sort()).toEqual([...before(documents, rows)].sort())
-      // Each file of the folder „Pflichtdokumente“ exactly once in the box, and only with its key.
+      const label = held.join(' + ') || 'no folder key'
       const folderIds = (documents.required ?? []).map(document => document.id)
-      expect(folderIds.length > 0).toBe(keys.includes('employees.docs.required'))
-      for (const id of folderIds) expect(now.inBox.filter(shown => shown === id)).toHaveLength(1)
-    })
-  }
+      // The folder „Pflichtdokumente“ only with its key.
+      expect(folderIds.length > 0, label).toBe(held.includes('employees.docs.required'))
+      // With the rows, and with the documents alone (the rows request failed: boxView 'documents').
+      for (const shownRows of [rows, []]) {
+        const now = after(documents, shownRows)
+        expect([...now.ids].sort(), label).toEqual([...before(documents, shownRows)].sort())
+        for (const id of folderIds) expect(now.inBox.filter(shown => shown === id), `${label}: ${id}`).toHaveLength(1)
+      }
+    }
+  })
+
+  it('lists a kept file of the folder whose type lies in a folder the viewer may not use under „Weitere Dateien“', () => {
+    const viewer: RequiredDocsActor = { id: traeger.id, role: 'admin', permissions: new Set<PermissionKey>(['employees.view', 'employees.docs.required']) }
+    const box = requiredBoxFiles(employeeRequiredDocuments(db, viewer, 1, anna, TODAY), listEmployeeDocuments(db, viewer, 1, anna))
+    expect(box.others.find(document => document.title === 'Erste-Hilfe-Scan (verschoben)')).toMatchObject({ inspectionFile: true })
+    // With the type's folder too, it is in that type's yellow box (with its document for the „⋯“ actions), not among the others.
+    const both: RequiredDocsActor = { ...viewer, permissions: new Set<PermissionKey>([...viewer.permissions, 'employees.docs.qualifications']) }
+    const rows = employeeRequiredDocuments(db, both, 1, anna, TODAY)
+    const documents = listEmployeeDocuments(db, both, 1, anna)
+    const typeRow = rows.find(row => row.name === 'Hygiene-Nachweis Qualifikation')!
+    expect(storedFileDocuments(typeRow, documents).map(entry => entry.document?.title)).toEqual(['Erste-Hilfe-Scan (verschoben)'])
+    expect(requiredBoxFiles(rows, documents).others.map(document => document.title)).not.toContain('Erste-Hilfe-Scan (verschoben)')
+  })
 
   it('lays out the folder for the Träger: linked files under their rows, the rest under „Weitere Dateien im Fach“', () => {
     const documents = listEmployeeDocuments(db, all(), 1, anna)

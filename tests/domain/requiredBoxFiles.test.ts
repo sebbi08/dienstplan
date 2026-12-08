@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EmployeeDocumentDto, EmployeeDocumentsDto, EmployeeRequiredDocumentDto } from '../../shared/types/api'
 import { personnelFileFolders } from '../../app/utils/personnel'
-import { fileMenuActions, linkableTypes, requiredBoxFiles } from '../../app/utils/requiredDocuments'
+import { boxView, fileMenuActions, linkableTypes, requiredBoxFiles, storedFileDocuments } from '../../app/utils/requiredDocuments'
 
 /**
  * Nachweise: the box „Pflichtdokumente“ shows the files of the folder „Pflichtdokumente“ itself – under each row the
@@ -112,6 +112,56 @@ describe('the box „Pflichtdokumente“ with the files of its folder', () => {
     expect(fileMenuActions(kept, { canSend: true, linkable: true })).toEqual(['download', 'edit', 'remove'])
   })
 
+  it('leaves „Löschen“ out of the menu where the line has its own delete button (the yellow box)', () => {
+    const kept = doc(3, 'required', 8, '2026-01-01', { inspectionFile: true })
+    expect(fileMenuActions(kept, { canSend: true, linkable: false, removable: false })).toEqual(['download', 'edit'])
+  })
+
+  it('gives each kept file of the yellow box its document from the documents list, in any folder sent (null if missing)', () => {
+    const inspection = row(8, 'required', {
+      mode: 'inspection',
+      storedFiles: [{ id: 1, title: 'D1', documentDate: '2026-01-01' }, { id: 2, title: 'D2', documentDate: '2026-01-02' }, { id: 9, title: 'D9', documentDate: '2026-01-03' }],
+    })
+    const documents: EmployeeDocumentsDto = {
+      required: [doc(1, 'required', 8, '2026-01-01', { inspectionFile: true })],
+      correspondence: [doc(2, 'correspondence', null, '2026-01-02', { inspectionFile: true })],
+    }
+    expect(storedFileDocuments(inspection, documents).map(entry => [entry.stored.id, entry.document?.id ?? null])).toEqual([[1, 1], [2, 2], [9, null]])
+    expect(storedFileDocuments(inspection, undefined).every(entry => entry.document === null)).toBe(true)
+  })
+
+  it('lists every file of the folder under „Weitere Dateien“ when the rows request failed (none goes out of sight)', () => {
+    const documents: EmployeeDocumentsDto = {
+      required: [doc(1, 'required', 7, '2026-01-01'), doc(2, 'required', null, '2026-01-02'), doc(3, 'required', 8, '2026-01-03', { inspectionFile: true })],
+    }
+    expect(ids(requiredBoxFiles([], documents).others)).toEqual([1, 2, 3])
+  })
+})
+
+describe('what the box shows, decided from its two requests (boxView, used by the component)', () => {
+  const view = (rowsStatus: 'idle' | 'pending' | 'success' | 'error', rowsLoaded: boolean, documentsLoaded: boolean, mayUseFolder = true) =>
+    boxView({ rowsStatus, rowsLoaded, documentsLoaded, mayUseFolder })
+
+  it('waits for the documents and the first rows; a refresh keeps the loaded rows', () => {
+    expect(view('pending', false, true)).toEqual({ source: 'wait', rowsError: false, showOthers: false })
+    expect(view('success', true, false)).toEqual({ source: 'wait', rowsError: false, showOthers: false })
+    expect(view('success', true, true)).toEqual({ source: 'rows', rowsError: false, showOthers: true })
+    expect(view('pending', true, true)).toEqual({ source: 'rows', rowsError: false, showOthers: true })
+  })
+
+  it('falls back to the documents alone with an error when the rows request failed – also after an earlier success', () => {
+    expect(view('error', false, true)).toEqual({ source: 'documents', rowsError: true, showOthers: true })
+    expect(view('error', true, true)).toEqual({ source: 'documents', rowsError: true, showOthers: true })
+    expect(view('error', false, false)).toEqual({ source: 'wait', rowsError: true, showOthers: false })
+  })
+
+  it('shows „Weitere Dateien im Fach“ (with „Datei hochladen“) only to a viewer who may use the folder', () => {
+    expect(view('success', true, true, false).showOthers).toBe(false)
+    expect(view('error', true, true, false).showOthers).toBe(false)
+  })
+})
+
+describe('linking a file of „Weitere Dateien“', () => {
   it('offers a file of „Weitere Dateien“ to the active file types of its folder only', () => {
     const rows = [
       row(1, 'required'), row(2, 'required', { mode: 'inspection' }), row(3, 'contract'), row(4, 'required', { retired: 'notApplicable' }), row(5, 'required'),

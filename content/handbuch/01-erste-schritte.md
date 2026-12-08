@@ -80,7 +80,8 @@ und direkt darunter seine Dateien mit **Öffnen** und **⋯** (Herunterladen, Im
 senden, Ändern, Löschen). Dateien im Fach „Pflichtdokumente“, die keinem Pflichtdokument zugeordnet sind, stehen ganz
 unten im Kasten unter **„Weitere Dateien im Fach“** – mit **„Einem Pflichtdokument zuordnen“**; dort lädst du mit
 **„Datei hochladen“** auch eine Datei ohne Zuordnung hoch. Ein Pflichtdokument aus einem anderen Fach (zum Beispiel der
-Arbeitsvertrag) hat nur **Öffnen**; seine Datei steht in diesem Fach im Abschnitt „Personalakte“ weiter unten.
+Arbeitsvertrag) behält seine Knöpfe und **Öffnen** an der Zeile, hat aber keine Dateizeilen im Kasten; seine Datei steht
+in seinem Fach im Abschnitt „Personalakte“ weiter unten.
 
 ## Zugänge (Benutzerkonten) einrichten
 

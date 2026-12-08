@@ -40,27 +40,59 @@ export function requiredBoxFiles(
 }
 
 /**
- * „Einem Pflichtdokument zuordnen“ for a file of „Weitere Dateien im Fach“: the rows it can be linked to – a type with a
- * file (never „nur Einsicht vermerken“), asked for (not retired), in the file's folder (the server checks it all again).
+ * The files kept for a row of a type „nur Einsicht vermerken“ (the yellow box), each with its document from the documents
+ * route when it is there (it always is: both routes list only folders the viewer may use) – so the yellow box offers the
+ * folder list's actions for it (Herunterladen, Ändern incl. moving it) besides „Datei jetzt löschen“. `document` null:
+ * not in the documents list (not loaded, or failed) – then only „Datei ansehen“ and „Datei jetzt löschen“, as before.
  */
+export function storedFileDocuments(
+  row: EmployeeRequiredDocumentDto, documents: EmployeeDocumentsDto | null | undefined,
+): { stored: EmployeeRequiredDocumentDto['storedFiles'][number]; document: EmployeeDocumentDto | null }[] {
+  const all = documents ? Object.values(documents).flat() : []
+  return row.storedFiles.map(stored => ({ stored, document: all.find(document => document.id === stored.id) ?? null }))
+}
+
+/**
+ * What the box shows of the files, decided from the two requests: `source` 'rows' – the rows and the documents are
+ * there (requiredBoxFiles with the rows); 'documents' – the rows request failed, so every file of the folder is listed
+ * under „Weitere Dateien im Fach“ from the documents alone (none goes out of sight) and `rowsError` shows the error with
+ * „Erneut versuchen“; 'wait' – the documents (or the first rows) are not there yet. `showOthers`: „Weitere Dateien im
+ * Fach“ with „Datei hochladen“, whenever files are shown and the viewer may use the folder.
+ */
+export function boxView(input: {
+  rowsStatus: 'idle' | 'pending' | 'success' | 'error'; rowsLoaded: boolean; documentsLoaded: boolean; mayUseFolder: boolean
+}): { source: 'wait' | 'rows' | 'documents'; rowsError: boolean; showOthers: boolean } {
+  const rowsError = input.rowsStatus === 'error'
+  const source = !input.documentsLoaded ? 'wait' : rowsError ? 'documents' : input.rowsLoaded ? 'rows' : 'wait'
+  return { source, rowsError, showOthers: source !== 'wait' && input.mayUseFolder }
+}
+
 /** What the „⋯“ menu of a file in the box offers – every action the folder list offers besides „Öffnen“. */
 export type FileMenuAction = 'download' | 'refill' | 'send' | 'edit' | 'remove' | 'link'
 
 /**
  * The „⋯“ menu of a file line in the box, as in the folder list of the section „Personalakte“: Herunterladen, „Bearbeiten“
  * (a PDF filled further) and „Zum Unterschreiben senden“ (with signRequests.manage) – neither for a file marked „nicht
- * aufbewahren“ (the server refuses both) –, Ändern, Löschen, and „Einem Pflichtdokument zuordnen“ where it is offered
- * (never for a file „nicht aufbewahren“ either).
+ * aufbewahren“ (the server refuses both) –, Ändern, Löschen (left out where the line has its own delete button: the yellow
+ * box's „Datei jetzt löschen“), and „Einem Pflichtdokument zuordnen“ where it is offered (never for a file „nicht
+ * aufbewahren“ either).
  */
-export function fileMenuActions(document: EmployeeDocumentDto, options: { canSend: boolean; linkable: boolean }): FileMenuAction[] {
+export function fileMenuActions(
+  document: EmployeeDocumentDto, options: { canSend: boolean; linkable: boolean; removable?: boolean },
+): FileMenuAction[] {
   const pdf = document.mimeType === 'application/pdf' && !document.inspectionFile
   return [
-    'download', ...(pdf ? ['refill' as const] : []), ...(pdf && options.canSend ? ['send' as const] : []), 'edit', 'remove',
+    'download', ...(pdf ? ['refill' as const] : []), ...(pdf && options.canSend ? ['send' as const] : []), 'edit',
+    ...(options.removable === false ? [] : ['remove' as const]),
     ...(options.linkable && !document.inspectionFile ? ['link' as const] : []),
   ]
 }
 
-export const linkableTypes = (rows: readonly EmployeeRequiredDocumentDto[], folder: EmployeeDocumentFolder): EmployeeRequiredDocumentDto[] =>
+/**
+ * „Einem Pflichtdokument zuordnen“ for a file of „Weitere Dateien im Fach“: the rows it can be linked to – a type with a
+ * file (never „nur Einsicht vermerken“), asked for (not retired), in the file's folder (the server checks it all again).
+ */
+export const linkableTypes =(rows: readonly EmployeeRequiredDocumentDto[], folder: EmployeeDocumentFolder): EmployeeRequiredDocumentDto[] =>
   rows.filter(row => row.mode === 'file' && !row.retired && row.folder === folder)
 
 /**

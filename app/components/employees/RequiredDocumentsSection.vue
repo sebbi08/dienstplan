@@ -7,7 +7,9 @@ import { de } from '~/locales/de'
 import { MAX_DOCUMENT_BYTES } from '~/utils/children'
 import { formatDate, formatDateTime } from '~/utils/format'
 import { employeeDocumentUrl } from '~/utils/personnel'
-import { inspectionForm, inspectionInput, linkableTypes, requiredBoxFiles, type RequiredRowFiles } from '~/utils/requiredDocuments'
+import {
+  boxView, inspectionForm, inspectionInput, linkableTypes, requiredBoxFiles, storedFileDocuments, type RequiredRowFiles,
+} from '~/utils/requiredDocuments'
 import { pickedFile, uploadSizeError } from '~/utils/uploads'
 
 /**
@@ -66,12 +68,23 @@ watch(documents, (_now, before) => { if (before && !refreshing) void refreshRows
 const { busy, run } = useBusyAction(() => refresh())
 
 /**
- * The files of the box: per row and „Weitere Dateien im Fach“ – only once both lists are there (the rows' default [] is
- * not loaded yet: every file would show under „Weitere Dateien“ for a moment). A refresh keeps the loaded lists.
+ * The files of the box (boxView): per row and „Weitere Dateien im Fach“ once both lists are there (the rows' default []
+ * is not loaded yet: every file would show under „Weitere Dateien“ for a moment; a refresh keeps the loaded lists). If
+ * the rows request failed, every file of the folder is listed under „Weitere Dateien“ from the documents alone, with the
+ * error and „Erneut versuchen“ – no file of the folder goes out of sight.
  */
 const rowsLoaded = ref(false)
 watch(rowsStatus, (status) => { if (status === 'success') rowsLoaded.value = true }, { immediate: true })
-const files = computed(() => (rowsLoaded.value && rows.value && documents.value ? requiredBoxFiles(rows.value, documents.value) : null))
+/** „Datei hochladen“ and „Weitere Dateien“ whenever the viewer may use the folder (the server sent it). */
+const mayUseFolder = computed(() => documents.value?.[REQUIRED_DOCUMENT_FOLDER] !== undefined)
+const view = computed(() => boxView({
+  rowsStatus: rowsStatus.value, rowsLoaded: rowsLoaded.value, documentsLoaded: !!documents.value, mayUseFolder: mayUseFolder.value,
+}))
+const files = computed(() => {
+  if (!documents.value || view.value.source === 'wait') return null
+  return requiredBoxFiles(view.value.source === 'rows' ? rows.value ?? [] : [], documents.value)
+})
+const retryRows = () => void refreshRows()
 const NO_FILES: RequiredRowFiles = { current: null, earlier: [] }
 const filesOf = (row: EmployeeRequiredDocumentDto): RequiredRowFiles => files.value?.rows.get(row.typeId) ?? NO_FILES
 /** The file that counts, as a list of none or one (a v-for keeps the template free of non-null assertions). */
@@ -149,8 +162,6 @@ async function saveUpload() {
   const ok = await run(() => $fetch<unknown>(url, { method: 'POST', body }), t.uploaded)
   if (ok) uploadOpen.value = false
 }
-/** „Datei hochladen“ shows whenever the viewer may use the folder (the server sent it) – also with no file there yet. */
-const mayUseFolder = computed(() => documents.value?.[REQUIRED_DOCUMENT_FOLDER] !== undefined)
 
 // „Im PDF bearbeiten“ (replaces the PDF, like „Bearbeiten“ in the folder list) and „Zum Unterschreiben senden“ of a file.
 const canSend = computed(() => can('signRequests.manage'))
@@ -178,11 +189,23 @@ const linkOpen = ref(false)
 const candidates = ref<EmployeeDocumentDto[]>([])
 const chosenDocument = ref(0)
 const chosenType = ref(0)
-function openLink(row: EmployeeRequiredDocumentDto) {
+const linkLoading = ref(false)
+async function openLink(row: EmployeeRequiredDocumentDto) {
   linking.value = row
   linkingFile.value = null
+  candidates.value = []
+  chosenDocument.value = 0
   linkOpen.value = true
-  // The shared list, current after every change here or in the section „Personalakte“.
+  // The shared list, current after every change here or in the section „Personalakte“; loaded first if it is not there
+  // yet (or a refresh failed), so the dialog never says „kein Dokument“ before it knows.
+  if (!documents.value) {
+    linkLoading.value = true
+    try {
+      await refreshDocuments()
+    } finally {
+      linkLoading.value = false
+    }
+  }
   candidates.value = documents.value?.[row.folder] ?? []
   chosenDocument.value = candidates.value.find(document => document.requiredTypeId === null)?.id ?? candidates.value[0]?.id ?? 0
 }
@@ -204,9 +227,13 @@ const linkItems = computed(() => candidates.value.map(document => ({
 /** The types a file of „Weitere Dateien im Fach“ can count for, with their status. */
 const typeItems = computed(() => (linkingFile.value ? linkableTypes(rows.value ?? [], linkingFile.value.folder) : [])
   .map(row => ({ value: row.typeId, label: `${row.name} · ${stateText(row)}` })))
-/** A file of „Weitere Dateien im Fach“: with the type it is still linked to (one the box does not ask for). */
+/**
+ * A file of „Weitere Dateien im Fach“: with the type it is still linked to (one the box does not ask for) – not while the
+ * rows failed to load (every linked file would read „anderes Pflichtdokument“).
+ */
 const otherLine = (document: EmployeeDocumentDto) =>
-  [fileLine(document), document.requiredTypeId === null ? '' : t.linkedTo(typeName(document.requiredTypeId))].filter(Boolean).join(' · ')
+  [fileLine(document), document.requiredTypeId === null || view.value.source !== 'rows' ? '' : t.linkedTo(typeName(document.requiredTypeId))]
+    .filter(Boolean).join(' · ')
 /** Never a file marked „nicht aufbewahren“ (the server refuses it), and only with a type it could count for. */
 const mayLinkFile = (document: EmployeeDocumentDto) => !document.inspectionFile && linkableTypes(rows.value ?? [], document.folder).length > 0
 const linkTitle = computed(() => (linkingFile.value ? t.linkFileTitle(titleOf(linkingFile.value)) : linking.value ? t.linkTitle(linking.value.name) : t.link))
@@ -308,8 +335,13 @@ function openSend(row: EmployeeRequiredDocumentDto) {
   <section id="employee-section-required-documents" class="scroll-mt-32 space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
     <h2 class="font-semibold">{{ t.title }}</h2>
     <p class="text-xs text-gray-500">{{ t.boxHint }}</p>
-    <p v-if="!rows?.length" class="text-sm text-gray-500">{{ t.boxNone }}</p>
-    <ul v-else class="divide-y divide-gray-100">
+    <!-- The rows could not be loaded: say so, offer a retry; the folder's files still show below („Weitere Dateien“). -->
+    <div v-if="view.rowsError" role="alert" class="flex flex-wrap items-center gap-2 rounded-md bg-red-50 p-2 text-sm text-red-800 ring-1 ring-red-200">
+      <span class="min-w-0 flex-1 basis-48">{{ view.showOthers ? `${t.rowsError} ${t.rowsErrorFiles}` : t.rowsError }}</span>
+      <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t.rowsRetry" @click="retryRows" />
+    </div>
+    <p v-else-if="!rows?.length" class="text-sm text-gray-500">{{ t.boxNone }}</p>
+    <ul v-if="!view.rowsError && rows?.length" class="divide-y divide-gray-100">
       <li v-for="row in rows" :key="row.typeId" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
         <!-- Never narrower than its name: with the action buttons beside it the block would shrink to nothing and the
              name would run under the state badge. -->
@@ -340,11 +372,20 @@ function openSend(row: EmployeeRequiredDocumentDto) {
         </div>
         <div v-if="row.storedFiles.length" class="w-full space-y-1 rounded-md bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">
           <p>{{ certificate(row) ? t.storedFile : t.storedFileGeneric }}</p>
-          <div v-for="file in row.storedFiles" :key="file.id" class="flex flex-wrap items-center gap-2">
-            <span class="min-w-0 break-words">{{ file.title || de.personnel.documents.untitled }} · {{ formatDate(file.documentDate) }}</span>
-            <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-external-link" :label="t.openFile" :to="employeeDocumentUrl(file.id)" target="_blank" />
-            <UButton size="xs" color="error" variant="outline" icon="i-lucide-trash-2" :label="t.deleteFile" :disabled="busy" @click="deleteFile(file)" />
-          </div>
+          <!-- With its document: the folder list's actions in „⋯“ (Herunterladen, Ändern – also moving it), besides „Datei jetzt löschen“. -->
+          <template v-for="entry in storedFileDocuments(row, documents)" :key="entry.stored.id">
+            <EmployeesRequiredFileLine
+              v-if="entry.document" :document="entry.document" :label="fileLine(entry.document)" :busy="busy" :can-send="canSend" :removable="false"
+              @edit="openEdit"
+            >
+              <UButton size="xs" color="error" variant="outline" icon="i-lucide-trash-2" :label="t.deleteFile" :disabled="busy" @click="deleteFile(entry.stored)" />
+            </EmployeesRequiredFileLine>
+            <div v-else class="flex flex-wrap items-center gap-2">
+              <span class="min-w-0 break-words">{{ entry.stored.title || de.personnel.documents.untitled }} · {{ formatDate(entry.stored.documentDate) }}</span>
+              <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-external-link" :label="t.openFile" :to="employeeDocumentUrl(entry.stored.id)" target="_blank" />
+              <UButton size="xs" color="error" variant="outline" icon="i-lucide-trash-2" :label="t.deleteFile" :disabled="busy" @click="deleteFile(entry.stored)" />
+            </div>
+          </template>
         </div>
         <div v-if="row.mode === 'file' && !row.retired" class="flex flex-wrap gap-1">
           <!-- Only while its file line below is not there (the documents not loaded): that line has „Öffnen“ itself. -->
@@ -381,12 +422,12 @@ function openSend(row: EmployeeRequiredDocumentDto) {
 
     <!-- The other files of the folder „Pflichtdokumente“ (not counting for a row here) and „Datei hochladen“ (unlinked):
          whenever the viewer may use the folder, without files just the button. -->
-    <div v-if="files && mayUseFolder" class="space-y-1 border-t border-gray-100 pt-3">
+    <div v-if="files && view.showOthers" class="space-y-1 border-t border-gray-100 pt-3">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="text-sm font-semibold">{{ t.othersTitle }}</h3>
         <UButton
           class="ml-auto" size="xs" color="neutral" variant="outline" icon="i-lucide-upload" :label="t.uploadFile"
-          :aria-label="t.uploadFileTitle" :title="t.uploadFileTitle" :disabled="busy" @click="openUpload(null)"
+          :title="t.uploadFileTitle" :disabled="busy" @click="openUpload(null)"
         />
       </div>
       <template v-if="files.others.length">
@@ -429,7 +470,8 @@ function openSend(row: EmployeeRequiredDocumentDto) {
             <URadioGroup v-model="chosenType" :items="typeItems" />
           </UFormField>
           <template v-else>
-            <p v-if="!linkItems.length" class="text-sm text-gray-500">{{ t.linkNone }}</p>
+            <p v-if="linkLoading" class="text-sm text-gray-500">{{ de.personnel.documents.loading }}</p>
+            <p v-else-if="!linkItems.length" class="text-sm text-gray-500">{{ t.linkNone }}</p>
             <URadioGroup v-else v-model="chosenDocument" :items="linkItems" />
           </template>
           <div class="flex gap-2">

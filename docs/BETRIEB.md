@@ -1725,20 +1725,25 @@ und was bald abläuft.
   - **Dateien im Kasten** (seit 08.12.2026): Das Fach „Pflichtdokumente“ steht nicht mehr zusätzlich unten im Abschnitt
     „Personalakte“ (dort steht nur ein Hinweis; alle anderen Fächer bleiben, wie sie sind), sondern im Kasten selbst.
     Direkt unter jedem Pflichtdokument dieses Fachs stehen seine zugeordneten Dateien – die zählende zuerst, frühere
-    (z. B. nach einer Erneuerung) eingeklappt unter **frühere Dateien (n)** – je mit **Öffnen** und **⋯** für alles, was
-    das Fach bisher bot: **Herunterladen**, **Im PDF bearbeiten** (PDF weiter ausfüllen, ersetzt die Datei),
+    (z. B. nach einer Erneuerung) eingeklappt unter **frühere Dateien (n)** – je mit Größe, „hochgeladen von … am …“ und
+    Notiz wie bisher im Fach, mit **Öffnen** und **⋯** für alles, was das Fach bisher bot: **Herunterladen**, **Im PDF
+    bearbeiten** (PDF weiter ausfüllen, ersetzt die Datei),
     **Zum Unterschreiben senden** (mit dem Recht dazu), **Ändern** (Titel, Datum, Notiz, Fach – das Datum bestimmt die
     Gültigkeit) und **Löschen** (mit derselben Rückfrage). Ein Pflichtdokument in einem **anderen** Fach (z. B. der
-    Arbeitsvertrag im Fach Vertrag) bleibt wie bisher: **Öffnen** an der Zeile und der Hinweis „Datei im Fach ‹Fach›“ –
-    die Datei steht nur dort im Abschnitt „Personalakte“, nicht ein zweites Mal im Kasten.
+    Arbeitsvertrag im Fach Vertrag) behält alle Knöpfe an der Zeile (auch **Öffnen**) und zeigt den Hinweis „Datei im
+    Fach ‹Fach›“ – die Dateizeile steht nur dort im Abschnitt „Personalakte“, nicht ein zweites Mal im Kasten.
     Ganz unten im Kasten steht **Weitere Dateien im Fach**: alle übrigen Dateien des Fachs „Pflichtdokumente“ (keinem
     Pflichtdokument zugeordnet, oder einem, das bei der Person nicht mehr abgefragt wird), mit denselben Knöpfen und dazu
     **Einem Pflichtdokument zuordnen**: Datei steht fest, du wählst das Pflichtdokument (eines mit Datei, im selben Fach;
     bei einer schon zugeordneten fragt die App wie oben nach). Mit **Datei hochladen** legst du dort eine Datei ins Fach,
     ohne sie zuzuordnen (Titel, Datum, Notiz). Der Teil steht da, sobald du das Fach sehen darfst – ohne solche Dateien
     nur mit dem Knopf. Eine Datei, die nicht aufbewahrt werden darf, steht wie bisher gelb beim Pflichtdokument „nur
-    Einsicht vermerken“, sonst mit dem Hinweis „nicht aufbewahren“ unter „Weitere Dateien“ (nur Öffnen, Herunterladen,
-    Ändern, Löschen). Verschoben oder gelöscht wurde dabei nichts; die Suche, Löschfristen und Exporte bleiben gleich.
+    Einsicht vermerken“ – mit **Öffnen**, **⋯** (Herunterladen, Ändern, also auch in ein anderes Fach verschieben) und
+    **Datei jetzt löschen** –, sonst mit dem Hinweis „nicht aufbewahren“ unter „Weitere Dateien“ (Öffnen, Herunterladen,
+    Ändern, Löschen); bearbeiten, zuordnen und versenden geht für sie wie bisher nicht. Können die Pflichtdokumente
+    einmal nicht geladen werden, sagt der Kasten das (mit **Erneut versuchen**) und zeigt alle Dateien des Fachs unter
+    „Weitere Dateien im Fach“ – keine verschwindet. Verschoben oder gelöscht wurde dabei nichts; die Suche, Löschfristen
+    und Exporte bleiben gleich.
     **Rechte wie bisher:** Die Dateien des Fachs sieht nur, wer das Recht „Dokumente: Pflichtdokumente“ hat; Kasten und
     Abschnitt erscheinen unter derselben Bedingung (Recht auf mindestens ein Fach), daher sieht niemand eine Datei mehr
     oder weniger als vorher.
