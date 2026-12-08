@@ -1,5 +1,5 @@
 import { asc, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { calendarEventEmployees, calendarEvents, closures, employeeRequirements, entries } from '../../server/db/schema'
 import { deleteCalendarEvent, listCalendarEvents, updateCalendarEvent } from '../../server/services/calendar'
@@ -194,6 +194,9 @@ describe('Schließtag as Pflichttermin: past days, „wieder eintragen“, the r
   })
 
   it('a day removed by hand is listed and comes back with „wieder eintragen“', () => {
+    // listClosures lists removed days from today on: pin today to NOW so the fixed December dates stay in the future.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
     const closure = createClosure(db, leitung, 1, teamtag(), NOW)
     const own = loadEntries(db, { employeeId: anna, from: '2026-12-07', to: '2026-12-07' }).find(entry => entry.codeKey === 'training')!
     db.delete(entries).where(eq(entries.id, own.id)).run()
@@ -204,6 +207,8 @@ describe('Schließtag as Pflichttermin: past days, „wieder eintragen“, the r
     expect(codesOf(anna, '2026-12-07')).toEqual(['closure_day', 'training'])
     expect(result.planEntries).toMatchObject({ added: 1 })
   })
+
+  afterEach(() => { vi.useRealTimers() })
 
   it('answers what the Termin did to the plan, as the Termin dialog shows it', () => {
     expect(createClosure(db, leitung, 1, teamtag(), NOW).planEntries).toMatchObject({ added: 2, skipped: [] })
