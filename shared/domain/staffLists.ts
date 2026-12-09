@@ -43,6 +43,42 @@ export function splitName(name: string): { firstName: string; lastName: string }
   return space === -1 ? { firstName: '', lastName: clean } : { firstName: clean.slice(0, space), lastName: clean.slice(space + 1) }
 }
 
+/** splitName as stored: empty parts are null. */
+export function namePartsOf(name: string): { firstName: string | null; lastName: string | null } {
+  const { firstName, lastName } = splitName(name)
+  return { firstName: firstName || null, lastName: lastName || null }
+}
+
+type NameParts = { firstName: string | null; lastName: string | null }
+const sameParts = (a: NameParts, b: NameParts) => a.firstName === b.firstName && a.lastName === b.lastName
+
+/**
+ * Vorname and Nachname after the display name changed from `before.name` to `name`: split from the new name when the
+ * stored parts are still the ones split from the old name (never changed by hand) and the update does not bring other
+ * parts (`given`, the personal block's parts; left out or the stored ones = none); undefined = leave them. So „Anna
+ * Müller“ → „Anna Schmidt“ also makes the Nachname „Schmidt“, while parts corrected by hand („von Berg“) stay.
+ */
+export function followedNameParts(
+  before: NameParts & { name: string }, name: string, given: { firstName?: string | null; lastName?: string | null } = {},
+): NameParts | undefined {
+  const next = namePartsOf(name)
+  const old = namePartsOf(before.name)
+  if (sameParts(next, old) || !sameParts(before, old)) return undefined
+  const brings = (value: string | null | undefined, stored: string | null) => value !== undefined && value !== stored
+  if (brings(given.firstName, before.firstName) || brings(given.lastName, before.lastName)) return undefined
+  return next
+}
+
+/**
+ * Whether Vorname and Nachname still fit the display name: each one given is a part of it (spaces normalised, case
+ * ignored). The personnel file shows a hint otherwise (e.g. after a change of name with parts corrected by hand).
+ */
+export function namePartsFit(name: string, firstName: string | null | undefined, lastName: string | null | undefined): boolean {
+  const normal = (value: string) => ` ${value.replace(/[ \t\r\n]+/g, ' ').trim().toLocaleLowerCase('de')} `
+  const whole = normal(name)
+  return [firstName, lastName].every(part => !part?.trim() || whole.includes(normal(part)))
+}
+
 // --- Spalten --------------------------------------------------------------------------------------------------------
 
 /** The personnel file categories a column can belong to, with the key that shows them there. */
@@ -185,7 +221,7 @@ export interface StaffListSource {
   phone: string | null
   email: string | null
   groupId: number | null
-  /** The group's name; null = Springer (or the facility has no groups). */
+  /** The group's name; null = Springer, '' = the facility has no groups (the column stays empty). */
   groupName: string | null
   facilityName: string
   qualification: string | null

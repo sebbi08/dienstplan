@@ -1,6 +1,6 @@
 import type { PermissionKey } from '#shared/domain/permissions'
 import {
-  allowedColumns, columnDef, mayViewColumn, STAFF_LIST_CATEGORIES, type StaffListCategory, type StaffListColumnDef,
+  allowedColumns, columnDef, mayViewColumn, STAFF_LIST_CATEGORIES, STAFF_LIST_LIMITS, type StaffListCategory, type StaffListColumnDef,
   type StaffListColumnKey, type StaffListDefinition,
 } from '#shared/domain/staffLists'
 import type { StaffListDto } from '#shared/types/api'
@@ -26,7 +26,8 @@ export const emptyStaffListForm = (): StaffListForm => ({
  */
 export function staffListFormOf(list: StaffListDto, can: Can, copyName?: string): StaffListForm {
   return {
-    name: copyName ?? list.name,
+    // „Kopie von …“ of a long name is cut to what a name may hold.
+    name: (copyName ?? list.name).slice(0, STAFF_LIST_LIMITS.name),
     columns: copyName === undefined ? [...list.columns] : list.columns.filter(key => mayViewColumn(key, can)),
     audience: list.audience, groupIds: [...list.groupIds], employeeIds: [...list.employeeIds], withLeft: list.withLeft, sort: list.sort,
   }

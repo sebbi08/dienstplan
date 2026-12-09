@@ -48,9 +48,10 @@ export const userTabs = (can: Can): AreaTab[] => only([
   [can('rights.manage'), { label: de.nav.rights, to: '/admin/users/rights' }],
 ])
 
-/** Whether the tab is the one shown: its page and its `?tab=` (none for the page's main tab). */
+/** Whether the tab is the one shown: its page and its `?tab=` (none for the page's main tab); „Listen“ also on an open list. */
 export const isAreaTabActive = (tab: AreaTab, route: { path: string; query: LocationQuery }): boolean =>
-  route.path === tab.to && (typeof route.query.tab === 'string' ? route.query.tab : undefined) === tab.tab
+  (tab.to === STAFF_LISTS_PATH && route.path.startsWith(`${STAFF_LISTS_PATH}/`))
+  || (route.path === tab.to && (typeof route.query.tab === 'string' ? route.query.tab : undefined) === tab.tab)
 
 /** The old addresses of the former menu entries and the tab each one is now. */
 export const MOVED_PAGES = {

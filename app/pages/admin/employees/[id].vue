@@ -4,6 +4,7 @@ import { PIN_LENGTH, isValidPin, mayManagePins } from '#shared/domain/pin'
 import { shareOf } from '#shared/domain/staffing/calc'
 import { QUALIFICATIONS } from '#shared/domain/staffing/types'
 import { BREAK_MODES, STAMP_CHANNELS, type BreakMode, type StampChannel } from '#shared/domain/stamping'
+import { namePartsFit } from '#shared/domain/staffLists'
 import { closureOnlyIn } from '#shared/domain/closureOnlyLeave'
 import { hasSevereDisabilityIn, leaveBasis, statutoryLeaveOf, statutoryLeaveOverYear } from '#shared/domain/statutoryLeave'
 import { tvoedLeaveDays } from '#shared/domain/tvoed'
@@ -614,6 +615,9 @@ async function onTabKey(event: KeyboardEvent) {
           <USelect v-model="personal.gender" :items="genderItems()" class="w-full" />
         </UFormField>
         <p class="text-xs text-gray-500 sm:col-span-4">{{ de.personnel.namePartsHint }}</p>
+        <p v-if="!namePartsFit(employee.name, personal.firstName, personal.lastName)" class="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800 sm:col-span-4">
+          {{ de.personnel.namePartsMismatch }}
+        </p>
         <UFormField :label="de.personnel.street" class="sm:col-span-2">
           <UInput v-model="personal.street" maxlength="200" autocomplete="off" class="w-full" />
         </UFormField>

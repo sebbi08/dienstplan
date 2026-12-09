@@ -10,6 +10,9 @@ import { formatDateTime } from '~/utils/format'
 useHead({ title: de.staffLists.title })
 const t = de.staffLists
 const tabs = useStaffAreaTabs()
+// Saving, changing and deleting lists: „Mitarbeiter bearbeiten“; „ansehen“ alone opens, prints and downloads them.
+const { can } = useCan()
+const mayEdit = computed(() => can('employees.edit'))
 const { data: lists, refresh } = await useFetch<StaffListSummaryDto[]>('/api/staff-lists', { default: () => [] })
 const run = useAction(refresh)
 const confirm = useConfirm()
@@ -40,7 +43,7 @@ async function saved(id: number) {
     <AreaTabs :tabs="tabs" />
     <div class="flex flex-wrap items-center gap-3">
       <h1 class="text-2xl font-semibold">{{ t.title }}</h1>
-      <UButton class="ml-auto" icon="i-lucide-plus" :label="t.newList" @click="newList" />
+      <UButton v-if="mayEdit" class="ml-auto" icon="i-lucide-plus" :label="t.newList" @click="newList" />
     </div>
     <p class="text-sm text-gray-500">{{ t.hint }}</p>
     <p v-if="!lists.length" class="rounded-lg bg-white p-4 text-sm text-gray-500 ring-1 ring-gray-200">{{ t.none }}</p>
@@ -54,9 +57,11 @@ async function saved(id: number) {
           </p>
         </div>
         <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-table" :label="t.open" :to="`/admin/employees/lists/${list.id}`" />
-        <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="t.edit" @click="openEditor(list.id, 'edit')" />
-        <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-copy" :label="t.copy" @click="openEditor(list.id, 'copy')" />
-        <UButton size="sm" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.common.delete" @click="remove(list)" />
+        <template v-if="mayEdit">
+          <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="t.edit" @click="openEditor(list.id, 'edit')" />
+          <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-copy" :label="t.copy" @click="openEditor(list.id, 'copy')" />
+          <UButton size="sm" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.common.delete" @click="remove(list)" />
+        </template>
       </li>
     </ul>
     <StaffListsEditorDialog v-model:open="editor.open" :list="editor.list" :mode="editor.mode" @saved="saved" />

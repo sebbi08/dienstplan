@@ -9,7 +9,7 @@ import { isValidMonthDay } from '../../shared/domain/reminders'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import { birthYearError, disabilityDegreeError, emailError, postalCodeError } from '../../shared/domain/personnel'
 import { QUALIFICATIONS, type Qualification } from '../../shared/domain/staffing/types'
-import { genderError, splitName } from '../../shared/domain/staffLists'
+import { followedNameParts, genderError, namePartsOf } from '../../shared/domain/staffLists'
 import type { BreakMode, StampChannel } from '../../shared/domain/stamping'
 import { MONDAY_TO_FRIDAY, weeklyMinutesOn, workdaysOn } from '../../shared/domain/targets'
 import { isAllowedPayGroup, isPlausibleTrainingUntil, type JobKey, type StoredPayGroup } from '../../shared/domain/tvoed'
@@ -337,6 +337,11 @@ export function updateEmployee(
   if (update.sensitive !== undefined && !can(permissions, 'employees.sensitive')) throw new ServiceError(403, 'forbidden')
   const personal = update.personal === undefined ? undefined : checkedPersonal(db, id, update.personal, update.birthday, today)
   const sensitive = update.sensitive === undefined ? undefined : checkedSensitive(update.sensitive)
+  // A new name takes Vorname and Nachname along while they are still the ones split from the old name (never changed
+  // by hand, and not deleted with the personal data); the parts it writes come from the name the editor typed.
+  const before = db.select({ name: employees.name, firstName: employees.firstName, lastName: employees.lastName })
+    .from(employees).where(eq(employees.id, id)).get()!
+  const followed = followedNameParts(before, name, personal ?? {})
   db.update(employees)
     .set({
       name, shortName: update.shortName.trim(), leftOn: update.leftOn,
@@ -344,7 +349,7 @@ export function updateEmployee(
       ...(update.birthday !== undefined ? { birthday: update.birthday } : {}),
       ...(qualification !== undefined ? { qualification: qualification as Qualification | null } : {}),
       ...(staffingShare !== undefined ? { staffingShare } : {}),
-      ...personal, ...sensitive,
+      ...personal, ...sensitive, ...followed,
     })
     .where(eq(employees.id, id)).run()
 }
@@ -354,15 +359,6 @@ const textOrNull = (value: string | null): string | null => value?.trim() || nul
 
 function fail(code: string | null): void {
   if (code !== null) throw new ServiceError(400, code)
-}
-
-/**
- * „Vorname“ and „Nachname“ of a new employee: the display name split at the last space (as migration 0164 prefilled
- * them for everyone before; empty parts are null). The personnel file shows them to check and correct.
- */
-function namePartsOf(name: string): { firstName: string | null; lastName: string | null } {
-  const { firstName, lastName } = splitName(name)
-  return { firstName: firstName || null, lastName: lastName || null }
 }
 
 /**

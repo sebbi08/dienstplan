@@ -33,6 +33,10 @@ describe('former menu entries as tabs', () => {
     expect(isAreaTabActive(staffTabs[0]!, { path: '/admin/employees', query: { tab: 'applicants' } })).toBe(false)
     expect(isAreaTabActive(staffTabs[1]!, { path: '/admin/employees', query: { tab: 'applicants' } })).toBe(true)
     expect(isAreaTabActive(staffTabs[2]!, { path: '/admin/employees/sick-days', query: { year: '2026' } })).toBe(true)
+    // „Listen“ stays marked on an open list (and only there, not on the staff list).
+    expect(isAreaTabActive(staffTabs[3]!, { path: '/admin/employees/lists/5', query: {} })).toBe(true)
+    expect(isAreaTabActive(staffTabs[3]!, { path: '/admin/employees', query: {} })).toBe(false)
+    expect(isAreaTabActive(staffTabs[0]!, { path: '/admin/employees/lists/5', query: {} })).toBe(false)
     // The Leitung manages accounts, only the Träger the rights of the roles.
     expect(userTabs(canOf('admin')).map(tab => tab.to)).toEqual(['/admin/users'])
     expect(userTabs(canOf('provider')).map(tab => tab.to)).toEqual(['/admin/users', '/admin/users/rights'])

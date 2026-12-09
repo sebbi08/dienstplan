@@ -95,7 +95,8 @@ in seinem Fach im Abschnitt „Personalakte“ weiter unten.
 
 Im Reiter **Stammdaten** stehen unter „Persönliche Daten“ auch **Vorname**, **Nachname** und **Geschlecht**. Vorname und
 Nachname sind aus dem Namen vorbelegt (getrennt am letzten Leerzeichen) – prüf sie einmal, zum Beispiel bei
-Doppelnamen. Der Name oben bleibt der, der überall angezeigt wird.
+Doppelnamen. Der Name oben bleibt der, der überall angezeigt wird. Änderst du den Namen, ziehen Vorname und Nachname
+mit, solange du sie nicht von Hand geändert hast.
 
 ## Listen (zum Beispiel für den Betriebsarzt)
 
@@ -109,10 +110,12 @@ Unter **Mitarbeitende**, Reiter **„Listen“**, stellst du dir eigene Listen z
 4. Klicke auf **Speichern**.
 
 Gespeichert wird nur, welche Spalten und wer draufsteht: **Öffnen**, **Drucken** und **Excel-Datei** zeigen immer die
-Daten von jetzt. Mit **Bearbeiten**, **Kopieren** und **Löschen** pflegst du die Listen; alle mit dem Recht für die
-Mitarbeitenden in der Einrichtung sehen dieselben Listen. Du kannst nur Spalten wählen, die du auch in der Personalakte
-siehst. Steht in einer Liste eine Spalte, für die dir das Recht fehlt (zum Beispiel die Vertragsangaben), steht dort
-**„—“**.
+Daten von jetzt. Mit **Bearbeiten**, **Kopieren** und **Löschen** pflegst du die Listen (dafür brauchst du das Recht,
+Mitarbeitende zu pflegen); alle mit dem Recht für die Mitarbeitenden in der Einrichtung sehen dieselben Listen. Du
+kannst nur Spalten wählen, die du auch in der Personalakte siehst. Steht in einer Liste eine Spalte, für die dir das
+Recht fehlt (zum Beispiel die Vertragsangaben), steht dort **„—“**. Name und Auswahl einer Liste sehen alle – drück
+darüber nichts besonders Schützenswertes aus. In der Excel-Datei steht vor Werten, die mit + = - oder @ beginnen (zum
+Beispiel „+49 …“), ein **'**: So führt Excel sie nicht als Formel aus.
 
 ## Zugänge (Benutzerkonten) einrichten
 

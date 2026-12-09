@@ -526,8 +526,11 @@ describe('API route permissions', () => {
       'staff-lists/index.get.ts', 'staff-lists/index.post.ts', 'staff-lists/[id].get.ts', 'staff-lists/[id].put.ts',
       'staff-lists/[id].delete.ts', 'staff-lists/[id]/excel.get.ts',
     ]
+    // Opening, printing and the Excel file with „Mitarbeiter ansehen“; saving, changing and deleting a list with
+    // „Mitarbeiter bearbeiten“ (a view right never changes anything).
+    const writes = ['staff-lists/index.post.ts', 'staff-lists/[id].put.ts', 'staff-lists/[id].delete.ts']
     for (const route of routes) {
-      expect(permissionCalls(route), route).toEqual([{ key: 'employees.view', options: '' }])
+      expect(permissionCalls(route), route).toEqual([{ key: writes.includes(route) ? 'employees.edit' : 'employees.view', options: '' }])
       expect(fixture[route], route).toEqual(['provider', 'admin'])
       expect(source(route), route).toContain('viewer.facilityId')
     }

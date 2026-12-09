@@ -6,7 +6,7 @@ import {
 } from '../../app/utils/staffLists'
 import type { PermissionKey } from '../../shared/domain/permissions'
 import {
-  allowedColumns, genderError, HIDDEN_CELL, splitName, staffListCsv, staffListFileName, staffListMembers, staffListTable,
+  allowedColumns, followedNameParts, genderError, HIDDEN_CELL, namePartsFit, splitName, staffListCsv, staffListFileName, staffListMembers, staffListTable,
   STAFF_LIST_COLUMNS, STAFF_LIST_JOB_LABELS, STAFF_LIST_QUALIFICATION_LABELS, type StaffListDefinition, type StaffListSource,
 } from '../../shared/domain/staffLists'
 import type { StaffListDto } from '../../shared/types/api'
@@ -55,6 +55,33 @@ describe('Vorname and Nachname from the display name', () => {
     expect(splitName('  Anna   Maria  Müller  ')).toEqual({ firstName: 'Anna Maria', lastName: 'Müller' })
     expect(splitName('Anna\tMüller\n')).toEqual({ firstName: 'Anna', lastName: 'Müller' })
     expect(splitName('   Müller ')).toEqual({ firstName: '', lastName: 'Müller' })
+  })
+})
+
+describe('Vorname and Nachname after a change of name', () => {
+  const stored = { name: 'Anna Müller', firstName: 'Anna', lastName: 'Müller' }
+
+  it('follows the new name while the parts are still the ones split from the old name', () => {
+    expect(followedNameParts(stored, 'Anna Schmidt')).toEqual({ firstName: 'Anna', lastName: 'Schmidt' })
+    // The personal block sent along with the stored parts (the Stammdaten form) does not stop it.
+    expect(followedNameParts(stored, 'Anna Schmidt', { firstName: 'Anna', lastName: 'Müller' })).toEqual({ firstName: 'Anna', lastName: 'Schmidt' })
+    expect(followedNameParts({ name: 'Müller', firstName: null, lastName: 'Müller' }, 'Anna Müller')).toEqual({ firstName: 'Anna', lastName: 'Müller' })
+  })
+
+  it('leaves parts changed by hand, parts typed with the change, deleted parts and an unchanged name', () => {
+    expect(followedNameParts({ name: 'Hans von Berg', firstName: 'Hans', lastName: 'von Berg' }, 'Hans von Burg')).toBeUndefined()
+    expect(followedNameParts(stored, 'Anna Schmidt', { lastName: 'Schmidt-Müller' })).toBeUndefined()
+    // Deleted with the personal data after leaving: nothing comes back.
+    expect(followedNameParts({ name: 'Anna Müller', firstName: null, lastName: null }, 'Anna Schmidt')).toBeUndefined()
+    expect(followedNameParts(stored, ' Anna  Müller ')).toBeUndefined()
+  })
+
+  it('tells when the parts no longer fit the name', () => {
+    expect(namePartsFit('Hans von Berg', 'Hans', 'von Berg')).toBe(true)
+    expect(namePartsFit('Anna  Maria Müller', 'anna maria', 'Müller')).toBe(true)
+    expect(namePartsFit('Anna Schmidt', 'Anna', 'Müller')).toBe(false)
+    expect(namePartsFit('Annabell Müller', 'Anna', '')).toBe(false)
+    expect(namePartsFit('Anna Müller', null, null)).toBe(true)
   })
 })
 
@@ -167,6 +194,21 @@ describe('the table of a list', () => {
     ])
     expect(staffListFileName('Betriebsarzt 2027', TODAY)).toBe('Liste-Betriebsarzt_2027-2026-12-09.csv')
   })
+
+  it('defuses formulas in every cell, the list name and the name of who made it', () => {
+    const evil = source({ id: 9, name: '=HYPERLINK("http://x")', street: '=HYPERLINK("http://x")', jobKey: 'other', jobOther: '@SUM(1)' })
+    const table = staffListTable([evil], definition({ columns: ['name', 'street', 'job'] }), TRAEGER, TODAY)
+    const lines = staffListCsv({ name: '-2+3', table, today: TODAY, by: '+Träger' }).slice(1).split('\r\n')
+    expect(lines[0]).toBe('Liste;\'-2+3')
+    expect(lines[2]).toBe('Erstellt von;\'+Träger')
+    expect(lines[5]).toBe('"\'=HYPERLINK(""http://x"")";"\'=HYPERLINK(""http://x"")";\'@SUM(1)')
+  })
+
+  it('leaves the Gruppe empty in a facility without groups, „Springer“ only where groups exist', () => {
+    const table = (groupName: string | null) => staffListTable([source({ id: 1, name: 'A B', groupName })], definition({ columns: ['group'] }), VIEW_ONLY, TODAY)
+    expect(table('').rows[0]!.cells).toEqual([''])
+    expect(table(null).rows[0]!.cells).toEqual(['Springer'])
+  })
 })
 
 describe('the list editor', () => {
@@ -179,6 +221,8 @@ describe('the list editor', () => {
     expect(staffListFormOf(saved, LEITUNG, 'Kopie von Betriebsarzt')).toMatchObject({
       name: 'Kopie von Betriebsarzt', columns: ['name', 'phone'], audience: 'groups', groupIds: [10],
     })
+    // A copy of a long name is cut to the 100 characters a name may have.
+    expect(staffListFormOf({ ...saved, name: 'x'.repeat(100) }, LEITUNG, `Kopie von ${'x'.repeat(100)}`).name).toHaveLength(100)
   })
 
   it('ticks, moves and removes columns', () => {

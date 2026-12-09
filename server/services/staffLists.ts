@@ -1,7 +1,8 @@
 import { and, asc, eq } from 'drizzle-orm'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import {
-  mayViewColumn, SPRINGER_GROUP, staffListCsv, staffListFileName, staffListTable, type StaffListDefinition, type StaffListSource,
+  isStaffListColumnKey, mayViewColumn, SPRINGER_GROUP, staffListCsv, staffListFileName, staffListTable, type StaffListColumnKey,
+  type StaffListDefinition, type StaffListSource,
 } from '../../shared/domain/staffLists'
 import type { IsoDate } from '../../shared/domain/types'
 import type { SessionUser, StaffListDto, StaffListSummaryDto, StaffListViewDto } from '../../shared/types/api'
@@ -30,18 +31,20 @@ const toDto = (row: Row): StaffListDto => ({
 function loadList(db: Db, facilityId: number, id: number): Row {
   const row = db.select().from(staffLists).where(and(eq(staffLists.id, id), eq(staffLists.facilityId, facilityId))).get()
   if (!row) throw new ServiceError(404, 'staff_list_not_found')
-  return row
+  // A column key the catalogue no longer knows is left out (as staffListTable does).
+  return { ...row, columns: knownColumns(row.columns) }
 }
 
 const canOf = (permissions: ReadonlySet<PermissionKey>) => (key: PermissionKey) => can(permissions, key)
+const knownColumns = (columns: readonly string[]): StaffListColumnKey[] => columns.filter(isStaffListColumnKey)
 
 /** The facility's lists by name, with how many of their columns the viewer may not see. */
 export function listStaffLists(db: Db, facilityId: number, permissions: ReadonlySet<PermissionKey>): StaffListSummaryDto[] {
   return db.select().from(staffLists).where(eq(staffLists.facilityId, facilityId)).all()
     .sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }) || a.id - b.id)
     .map(row => ({
-      id: row.id, name: row.name, columnCount: row.columns.length,
-      hiddenCount: row.columns.filter(key => !mayViewColumn(key, canOf(permissions))).length,
+      id: row.id, name: row.name, columnCount: knownColumns(row.columns).length,
+      hiddenCount: knownColumns(row.columns).filter(key => !mayViewColumn(key, canOf(permissions))).length,
       audience: row.audience, updatedAt: row.updatedAt, updatedBy: row.updatedBy,
     }))
 }
@@ -115,7 +118,9 @@ export function staffListSources(db: Db, facilityId: number, today: IsoDate): St
     .map(row => ({
       id: row.id, name: row.name, shortName: row.shortName, firstName: row.firstName, lastName: row.lastName, gender: row.gender,
       birthday: row.birthday, birthYear: row.birthYear, street: row.street, postalCode: row.postalCode, city: row.city,
-      phone: row.phone, email: row.email, groupId: row.groupId, groupName: row.groupId === null ? null : groupNames.get(row.groupId) ?? null,
+      phone: row.phone, email: row.email, groupId: row.groupId,
+      // Without groups in the facility the column stays empty (the staff page does not speak of „Springer“ then).
+      groupName: groupNames.size === 0 ? '' : row.groupId === null ? null : groupNames.get(row.groupId) ?? null,
       facilityName, qualification: row.qualification, weeklyMinutes: weeklyMinutesOf(row.id), leftOn: row.leftOn,
       jobKey: row.jobKey, jobOther: row.jobOther, employedSince: row.employedSince, personnelNumber: row.personnelNumber,
       payGroup: row.payGroup, payLevel: row.payLevel, fixedTermUntil: row.fixedTermUntil, probationUntil: row.probationUntil,

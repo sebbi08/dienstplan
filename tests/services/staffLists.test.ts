@@ -135,6 +135,18 @@ describe('Mitarbeitende → „Listen“', () => {
     expect(viewStaffList(db, 1, traeger, id, TODAY).list.updatedBy).toBe('leitung')
   })
 
+  it('skips a stored column key the catalogue no longer knows, and leaves the Gruppe empty without groups', () => {
+    const id = createStaffList(db, 1, traeger, definition({ columns: ['name', 'group'] }))
+    db.update(staffLists).set({ columns: ['name', 'retired' as never, 'group'] }).where(eq(staffLists.id, id)).run()
+    expect(listStaffLists(db, 1, leitung.permissions)[0]).toMatchObject({ columnCount: 2, hiddenCount: 0 })
+    expect(viewStaffList(db, 1, leitung, id, TODAY).list.columns).toEqual(['name', 'group'])
+    updateStaffList(db, 1, leitung, id, definition({ columns: ['name', 'group'] }))
+    const other = addFacility(db, 'Kita ohne Gruppen')
+    addEmployee(db, 'Olga Ohne', { facilityId: other })
+    const list = createStaffList(db, other, traeger, definition({ columns: ['name', 'group'] }))
+    expect(viewStaffList(db, other, traeger, list, TODAY).table.rows.map(row => row.cells)).toEqual([['Olga Ohne', '']])
+  })
+
   it('names the Excel file after the list and says who made it', () => {
     const id = createStaffList(db, 1, traeger, definition({ name: 'Betriebsarzt', columns: ['lastName', 'firstName', 'phone'] }))
     const file = staffListExcel(db, 1, traeger, id, TODAY)
@@ -179,6 +191,25 @@ describe('the personnel file fields Vorname, Nachname and Geschlecht', () => {
     const leitungOhne = new Set<PermissionKey>(['employees.view', 'employees.edit'])
     expect(getEmployee(db, 1, anna, TODAY, leitungOhne)).not.toHaveProperty('personal')
     expect(errorCode(() => updateEmployee(db, 1, anna, { ...base, personal: { ...personal, gender: 'male' } }, leitungOhne, TODAY))).toBe('forbidden')
+  })
+
+  it('takes Vorname and Nachname along when the name changes, unless they were changed by hand', () => {
+    const admin = addUser(db, 'leitung', 'admin')
+    const anna = createEmployee(db, admin, 1, { name: 'Anna Müller', shortName: 'AM', weeklyMinutes: 2340, validFrom: '2026-12-01' })
+    const rename = (name: string, permissions: ReadonlySet<PermissionKey>, personal?: object) =>
+      updateEmployee(db, 1, anna, { name, shortName: 'AM', leftOn: null, ...(personal ? { personal: personal as never } : {}) }, permissions, TODAY)
+    const parts = () => db.select({ firstName: employees.firstName, lastName: employees.lastName }).from(employees).where(eq(employees.id, anna)).get()
+    // Also for an editor without the personal data right (the parts come from the name they typed).
+    rename('Anna Schmidt', new Set<PermissionKey>(['employees.view', 'employees.edit']))
+    expect(parts()).toEqual({ firstName: 'Anna', lastName: 'Schmidt' })
+    // The Stammdaten form sends the stored parts along: they still follow.
+    const block = { birthYear: null, street: null, postalCode: null, city: null, phone: null, email: null }
+    rename('Anna Maria Schmidt', ALL, { ...block, firstName: 'Anna', lastName: 'Schmidt' })
+    expect(parts()).toEqual({ firstName: 'Anna Maria', lastName: 'Schmidt' })
+    // Changed by hand: they stay with the next change of name.
+    rename('Anna Maria Schmidt', ALL, { ...block, firstName: 'Anna Maria', lastName: 'von Schmidt' })
+    rename('Anna Maria Schulz', ALL)
+    expect(parts()).toEqual({ firstName: 'Anna Maria', lastName: 'von Schmidt' })
   })
 
   it('clears them with the other personal data after leaving („sofort“)', () => {

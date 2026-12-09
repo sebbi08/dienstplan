@@ -1362,9 +1362,11 @@ Druck-Knöpfe.
 Eigene Listen der Mitarbeitenden mit frei gewählten Spalten, z. B. für den **Betriebsarzt** (Vorname, Nachname,
 Geburtsdatum, Geschlecht, Gruppe, Beruf, Eintrittsdatum, Telefon).
 
-- **Wer:** alle, die die Liste der Mitarbeitenden sehen (Recht „Mitarbeiter ansehen“, voreingestellt Leitung und
-  Träger), nie am Tablet. Die Listen gehören zur **Einrichtung**: Jede Liste sehen und ändern alle mit diesem Recht in
-  dieser Einrichtung.
+- **Wer:** Öffnen, Drucken und die Excel-Datei alle, die die Liste der Mitarbeitenden sehen (Recht „Mitarbeiter
+  ansehen“, voreingestellt Leitung und Träger); **Neue Liste**, Bearbeiten, Kopieren und Löschen nur, wer zusätzlich
+  Mitarbeitende pflegen darf („Mitarbeiter anlegen und pflegen“, voreingestellt ebenso Leitung und Träger) – mit dem
+  Ansehen-Recht allein fehlen diese Knöpfe. Nie am Tablet. Die Listen gehören zur **Einrichtung**: Jede Liste sehen alle
+  mit dem Recht in dieser Einrichtung, ändern alle mit dem Pflege-Recht.
 - **Neue Liste:** Name (z. B. „Betriebsarzt“), dann die **Spalten** anhaken; die Reihenfolge ändern **„Nach oben“** /
   **„Nach unten“**, das Kreuz nimmt eine Spalte wieder heraus. Zur Wahl stehen die Felder der Personalakte: Name,
   Vorname, Nachname, Kürzel, Geschlecht, Geburtsdatum, Geburtstag (ohne Jahr), Straße und Hausnummer, PLZ, Ort, Telefon,
@@ -1384,8 +1386,9 @@ Geburtsdatum, Geschlecht, Gruppe, Beruf, Eintrittsdatum, Telefon).
   vorher (gelöscht wird nur die Liste).
 - **Drucken** öffnet die Druckansicht (A4, ab 6 Spalten quer) mit „Gedruckt am … von …“ und „PDF herunterladen“;
   **Excel-Datei** lädt die Tabelle als CSV-Datei für Excel herunter (wie die Excel-Datei der Kasse; mit Name der Liste,
-  Stand und wer sie erstellt hat). Ein eigenes Protokoll über Ausdrucke und Downloads gibt es – wie bei den anderen
-  Listen – nicht.
+  Stand und wer sie erstellt hat). Werte, die mit + = - oder @ beginnen (z. B. eine Telefonnummer „+49 …“), stehen dort
+  mit einem **'** davor – das verhindert, dass Excel sie als Formel ausführt (genauso in der Excel-Datei der Kasse). Ein
+  eigenes Protokoll über Ausdrucke und Downloads gibt es – wie bei den anderen Listen – nicht.
 - **Rechte je Spalte:** Jede Spalte gehört zu dem Teil der Personalakte, in dem sie steht: Vorname, Nachname,
   Geschlecht, Geburtsdatum, Anschrift, Telefon und E-Mail zu „Anschrift, Kontakt und Geburtsdatum“, Beruf,
   Eintrittsdatum, Personalnummer, Entgeltgruppe, „befristet bis“ und „Probezeit bis“ zu „Vertragsangaben ansehen“,
@@ -1394,6 +1397,9 @@ Geburtsdatum, Geschlecht, Gruppe, Beruf, Eintrittsdatum, Telefon).
   eine Spalte, die man nicht sehen darf, steht dort **„—“** mit einem Hinweis darüber – der Server schickt die Werte gar
   nicht erst, auch nicht in Ausdruck und Excel-Datei. Beim Bearbeiten bleibt so eine Spalte („kein Recht“) erhalten; man
   kann sie verschieben oder herausnehmen, aber keine solche hinzufügen. Beim Kopieren wird sie nicht mitkopiert.
+  Den **Namen** einer Liste und ihre **Auswahl** (Gruppen, angekreuzte Personen) sehen alle mit dem Recht – also keine
+  besonders schützenswerten Angaben darüber ausdrücken (z. B. keine Liste „Schwerbehinderung“ mit von Hand angekreuzten
+  Personen und nur der Spalte Name).
 
 ### Ausgeschiedene Mitarbeitende endgültig löschen
 
@@ -1684,9 +1690,13 @@ Am Tablet bleibt der Geburtstag **ohne Jahr** als Erinnerung.
 - **Vorname, Nachname, Geschlecht** (seit 09.12.2026, z. B. für die Listen): eigene Felder neben dem **Namen**, der
   weiter überall angezeigt wird und unverändert bleibt. Beim Update wurden Vorname und Nachname einmal aus dem Namen
   vorbelegt, getrennt am **letzten Leerzeichen** („Anna Maria Müller“ → Vorname „Anna Maria“, Nachname „Müller“; ein
-  Name ohne Leerzeichen wird ganz zum Nachnamen) – bitte einmal prüfen, z. B. bei Doppelnamen oder „von …“. Eine neue
-  Person bekommt sie beim Anlegen genauso aus dem Namen vorbelegt (das Formular „Mitarbeiter:in anlegen“ bleibt, wie es
-  ist); ändert man später den Namen, bleiben Vorname und Nachname, wie sie sind. Geschlecht ist voreingestellt „keine
+  Name ohne Leerzeichen wird ganz zum Nachnamen) – bitte einmal prüfen, z. B. bei Doppelnamen oder „von …“. Vorbelegt
+  wurden alle aktuellen Mitarbeitenden und Ausgeschiedene, deren persönliche Daten noch da sind; wessen „Persönliche
+  Daten“ schon gelöscht wurden, bekommt keine Namen zurück (unter *Datenschutz & Löschen* taucht dadurch nichts wieder
+  auf). Eine neue Person bekommt sie beim Anlegen genauso aus dem Namen vorbelegt (das Formular „Mitarbeiter:in anlegen“
+  bleibt, wie es ist). Ändert man später den **Namen**, ziehen Vorname und Nachname mit, solange sie noch so sind, wie sie
+  aus dem alten Namen vorbelegt waren („Anna Müller“ → „Anna Schmidt“); von Hand geänderte bleiben, und passen sie dann
+  nicht mehr zum Namen, steht ein Hinweis an den Feldern. Geschlecht ist voreingestellt „keine
   Angabe“.
 - **Lohn und Steuer:** Steuer-ID und Sozialversicherungsnummer zeigen nur die letzten 3 Zeichen, die IBAN nur Länderkennung
   und die letzten 4 (z. B. „DE•• •••• •••• •••• •• 3000“), Steuerklasse und Konfession sind ganz verdeckt.
