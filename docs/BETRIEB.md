@@ -2950,13 +2950,25 @@ brechen die Kacheln um):
 
 - **Stundenkonto aktuell**: derselbe Stand wie „Stundenkonto heute“ in der Mitarbeiterliste – mit Zeiterfassung bis
   gestern, sonst nach Plan bis heute; Buchungen wie Auszahlungen zählen mit. Er hängt nicht vom gewählten Monat ab.
+  Darunter steht **„mit heute: ‹±h:mm› h“** = dieser Stand plus Ist minus Soll von heute (die heutigen Stempelzeiten und
+  Homeoffice wie ein fertiger Tag gezählt, Pause nach der Pausenregel der Person; Urlaub, Krank usw. zählen wie immer das
+  Soll). Die Zeile erscheint nur mit aktiver Zeiterfassung, wenn die Person heute beschäftigt ist, heute schon etwas
+  erfasst ist und **kein Zeitraum mehr offen** ist – egal welcher Monat gewählt ist. Das Stundenkonto selbst zählt
+  heute erst ab morgen.
 - **Dieser Monat** (bei einem anderen Monat dessen Name): Ist minus Soll vom 1. bis zum selben Tag wie das
   Stundenkonto (laufender Monat) bzw. bis Monatsende (vergangener Monat), z. B. „+1:19 h aufgebaut“ oder „−2:10 h
   abgebaut“. Es zählen die Tage ab „Stundenkonto ab“, ohne Buchungen; ein Monat in der Zukunft oder vor „Stundenkonto
   ab“ zeigt „noch keine Zeiten“. Für einen ganzen Monat ist das genau die „Differenz“ auf dem gedruckten
-  Stundenzettel. Zeigt die Spalte „Differenz“ Werte, steht darunter ihre Summe (genau die Werte der Spalte): Die
+  Stundenzettel. Zeigt die Spalte „Differenz“ Werte, steht darunter ihre Summe (genau die Werte der Spalte bis
+  gestern; der Wert von heute zählt dort nicht mit, wie bei der Kachel): Die
   Spalte vergleicht nur die Stempelzeiten mit dem Plan des Tages, der Rest kommt daher, dass der Plan selbst vom Soll
   abweicht (z. B. ein 9-Stunden-Dienst bei 7:48 Soll). Der Hinweistext unter den Kacheln passt sich dem Monat an.
+- **Die Zeile von heute** in der Tabelle: In der Spalte **„Ist“** steht die heute schon gearbeitete Zeit (Stempelzeiten
+  und Homeoffice wie an den anderen Tagen, Pause nach der Pausenregel der Person abgezogen). Ist die Person noch
+  eingestempelt, zählt der offene Zeitraum bis jetzt, darunter steht klein „läuft noch“, und die Spalte „Differenz“
+  bleibt leer; erst nach dem Ausstempeln steht dort die Abweichung vom Plan. Summen, Stundenkonto, „Dieser Monat“ und
+  der gedruckte Stundenzettel zählen heute weiter nicht mit (bis gestern). Tage in der Zukunft und vor „Zeiterfassung
+  ab“ bleiben wie bisher.
 - **Urlaub** für das Jahr des Monats, wie im Urlaubskonto: **Urlaub gesamt** („30 Tage + 2 Übertrag“, dazu Zusatztage;
   bei „Urlaub nur an Schließtagen“ mit der Aufteilung Schließzeit/außerhalb), **Im ‹Monat› genommen** (klein
   „+ 2 verplant“ für spätere Tage des Monats) und **Noch verfügbar** (= „frei verfügbar“).
@@ -4290,8 +4302,11 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   mit den Terminen und Ereignissen darunter, dann Info 2; geänderte Tage behalten den orangen Rand.
 - **„Heute“ ganz oben (Mein Dienstplan, aktueller Monat):** Auf dem Handy steht zuerst die blau umrandete Karte
   **„Heute“** mit dem heutigen Dienst (Zeit, Pause, Gruppe), direkt darunter der große Knopf **Einstempeln/Ausstempeln**
-  und die heutigen Zeiten (nur einmal), dann eine Zeile **„Stundenkonto heute: …“** – Antippen zeigt „Voraussichtlich
-  Monatsende“. Darunter folgen „Offen für dich“ (eine Zeile), **„Morgen“** und die weiteren Tage. Die Tage vor heute
+  und die heutigen Zeiten (nur einmal), dann **„Heute gearbeitet: 5:30 h“** (solange noch eingestempelt „Heute
+  gearbeitet bisher: …“, gezählt bis zum Laden der Seite; nur mit aktiver Zeiterfassung und wenn heute schon etwas
+  erfasst ist, Pause nach der eigenen Pausenregel abgezogen) und eine Zeile **„Stundenkonto heute: …“** (bis gestern,
+  heute zählt erst ab morgen) – Antippen zeigt „Voraussichtlich Monatsende“. Am Computer steht „Heute gearbeitet“ im
+  Kasten der Zeiterfassung über „Stand heute“. Darunter folgen „Offen für dich“ (eine Zeile), **„Morgen“** und die weiteren Tage. Die Tage vor heute
   liegen hinter dem Knopf **„frühere Tage (n)“**. Blättert man in einen anderen Monat, stehen dort alle Tage der Reihe
   nach, ohne Stempelknopf und ohne „Offen für dich“ (auch am Computer). Am Computer bleibt die Tabelle; die Zeile von
   heute ist blau markiert.

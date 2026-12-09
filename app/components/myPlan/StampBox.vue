@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatSignedDuration, formatTime } from '#shared/domain/time'
+import { formatDuration, formatSignedDuration, formatTime } from '#shared/domain/time'
 import type { MyTimeDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { balanceClass } from '~/utils/colors'
@@ -7,8 +7,9 @@ import { formatDate } from '~/utils/format'
 import { balanceDisplay } from '~/utils/myPlanDays'
 
 /**
- * The stamping inside the phone's „Heute“ card: the big stamp button, since when clocked in, forgotten clock-outs and one
- * line „Stundenkonto heute“; a tap on it shows „Voraussichtlich Monatsende“. Today's times stand once, in the card's
+ * The stamping inside the phone's „Heute“ card: the big stamp button, since when clocked in, forgotten clock-outs,
+ * „Heute gearbeitet (bisher)“ (today is not in the account yet) and one line „Stundenkonto heute“; a tap on it shows
+ * „Voraussichtlich Monatsende“. Today's times stand once, in the card's
  * own line below (not here again). While „Stundenkonto ab“ is missing a sentence replaces the numbers.
  */
 const props = defineProps<{ time: MyTimeDto; refresh: () => Promise<unknown> }>()
@@ -33,6 +34,9 @@ const balance = computed(() => balanceDisplay(props.time))
     </div>
     <p v-if="time.breakMode === 'auto'" class="text-xs text-gray-500">{{ de.time.autoBreakHint }}</p>
     <UAlert v-for="date in time.openEarlier" :key="date" color="warning" variant="soft" :title="de.time.openEarlier(formatDate(date))" />
+    <p v-if="time.todayWorked" class="text-sm">
+      {{ de.time.todayWorked(formatDuration(time.todayWorked.minutes), time.todayWorked.open) }}
+    </p>
     <p v-if="balance.notSetUp" class="text-sm text-gray-600">{{ de.time.balanceNotSetUp }}</p>
     <div v-else class="text-sm">
       <button

@@ -1,5 +1,7 @@
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { employees } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { getBalanceOverview } from '../../server/services/balances'
 import { createClosure } from '../../server/services/closures'
@@ -171,6 +173,81 @@ describe('the summary above the time sheet', () => {
     const account = getLeaveAccount(db, anna, 2026, '2026-12-28').account
     expect(summary.leave!.takenInMonth).toBe(account.taken)
     expect(summary.leave!.available).toBe(account.available)
+  })
+})
+
+describe('today’s worked time on the time page (row „Ist“ and „mit heute“)', () => {
+  // Wednesday 2026-12-09, 14:30 in Berlin (CET = UTC+1); tracking from Monday 07.12.
+  const TODAY = '2026-12-09'
+  const NOW = 14 * 60 + 30
+  const at = (time: string) => new Date(`${TODAY}T${time}:00+01:00`)
+  let db: Db
+  let leitung: SessionUser
+  let anna: number
+  const page = (month = 12) => getTimePage(db, 1, anna, 2026, month, TODAY, NOW, true, false)
+  const todayRow = (month = 12) => page(month).days.find(day => day.date === TODAY)!
+
+  beforeEach(() => {
+    db = createTestDb()
+    leitung = addUser(db, 'leitung', 'admin')
+    anna = addEmployee(db, 'Anna', { validFrom: '2026-12-07' })
+    applyToCells(db, leitung, 1, ['2026-12-07', '2026-12-08', TODAY].map(date => ({ employeeId: anna, date })), 'replace', { kind: 'shift', templateId: templateId(db, 'M') })
+    setTimeTrackingFrom(db, 1, '2026-12-07')
+  })
+
+  it('shows nothing extra while nothing is recorded today', () => {
+    const result = page()
+    expect(result.days.find(day => day.date === TODAY)!.todayWorked).toBeNull()
+    expect(result.summary.balanceWithToday).toBeNull()
+    // Other days never carry it.
+    expect(result.days.filter(day => day.todayWorked !== null)).toEqual([])
+  })
+
+  it('counts an open record until now and marks it, without „mit heute“ and without changing the account', () => {
+    const before = page()
+    stamp(db, anna, 'in', 'self', at('07:00'))
+    const result = page()
+    const row = result.days.find(day => day.date === TODAY)!
+    expect(row.todayWorked).toEqual({ minutes: NOW - 420, open: true })
+    // The sheet's own figures for today stay as before: Ist of closed records only, credited from the plan.
+    expect(row).toMatchObject({ usesRecords: false, recordedMinutes: 0, counted: 465 })
+    expect(result.summary.balanceWithToday).toBeNull()
+    expect(result.summary).toMatchObject({ balance: before.summary.balance, monthDelta: before.summary.monthDelta, balanceUntil: '2026-12-08' })
+  })
+
+  it('adds today’s Ist − Soll as „mit heute“ once nothing is open; the balance tiles stay until yesterday', () => {
+    stamp(db, anna, 'in', 'self', at('07:00'))
+    stamp(db, anna, 'out', 'self', at('14:00'))
+    const result = page()
+    expect(result.days.find(day => day.date === TODAY)!.todayWorked).toEqual({ minutes: 420, open: false })
+    const [balance] = getBalanceOverview(db, 1, 2026, 12, TODAY)
+    expect(result.summary.balance).toBe(balance!.today)
+    // 07. and 08.12. nothing stamped: −2 × 468 until yesterday; today 7:00 worked against 7:48.
+    expect(result.summary.balance).toBe(-2 * TARGET)
+    expect(result.summary.balanceWithToday).toBe(-2 * TARGET + (420 - TARGET))
+    expect(result.summary.monthDelta).toBe(-2 * TARGET)
+    // The balance tile is month-independent: also on another month.
+    expect(page(11).summary.balanceWithToday).toBe(result.summary.balanceWithToday)
+    expect(page(11).days.every(day => day.todayWorked === null)).toBe(true)
+  })
+
+  it('counts the planned break with automatic breaks, and a whole-day absence credits only the target', () => {
+    db.update(employees).set({ breakMode: 'auto' }).where(eq(employees.id, anna)).run()
+    stamp(db, anna, 'in', 'self', at('07:00'))
+    stamp(db, anna, 'out', 'self', at('14:00'))
+    // 7 h present, the planned 30 min of M deducted.
+    expect(todayRow().todayWorked).toEqual({ minutes: 390, open: false })
+    expect(page().summary.balanceWithToday).toBe(-2 * TARGET + (390 - TARGET))
+    applyToCells(db, leitung, 1, [{ employeeId: anna, date: TODAY }], 'replace', { kind: 'code', codeId: codeId(db, 'vacation') })
+    expect(page().summary.balanceWithToday).toBe(-2 * TARGET)
+  })
+
+  it('is null without active time tracking or before „Zeiterfassung ab“', () => {
+    stamp(db, anna, 'in', 'self', at('07:00'))
+    stamp(db, anna, 'out', 'self', at('14:00'))
+    setTimeTrackingFrom(db, 1, '2026-12-10')
+    expect(todayRow().todayWorked).toBeNull()
+    expect(page().summary.balanceWithToday).toBeNull()
   })
 })
 

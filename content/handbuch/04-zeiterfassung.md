@@ -9,7 +9,8 @@ Die Mitarbeitenden stempeln am Kita-Tablet mit ihrer PIN (oder, wenn du es erlau
 2. Wähle mit den Pfeilen den Monat und daneben die Person.
 
 Darunter steht je Tag: geplanter Dienst, gestempelte Zeiten, die Differenz und Hinweise. Am Handy steht statt der
-Tabelle eine Karte je Tag.
+Tabelle eine Karte je Tag. Bei **heute** zeigt „Ist“ die bisher gearbeitete Zeit; ist die Person noch eingestempelt,
+steht darunter „läuft noch“ und die Differenz kommt erst nach dem Ausstempeln.
 
 - **Zeit ändern:** Tippe auf eine gestempelte Zeit und ändere sie. Mit **„Zeitraum hinzufügen“** trägst du eine
   fehlende Zeit nach.
@@ -23,6 +24,8 @@ Tabelle eine Karte je Tag.
 Über den offenen Zeiträumen steht der Kasten **„Übersicht“** für die gewählte Person und den Monat:
 
 - **Stundenkonto aktuell**: der Stand von heute – derselbe wie „Stundenkonto heute“ in der Liste der Mitarbeitenden.
+  Mit Zeiterfassung zählt er bis gestern. Ist die Person heute schon ausgestempelt, steht darunter **„mit heute: …“** –
+  der Stand samt dem heutigen Tag.
 - **Dieser Monat** (bei einem anderen Monat dessen Name): wie viele Stunden im Monat aufgebaut oder abgebaut wurden, zum
   Beispiel „+1:19 h aufgebaut“. Ein Monat vor „Stundenkonto ab“ oder in der Zukunft zeigt „noch keine Zeiten“.
 - **Urlaub** für das Jahr des Monats: **Urlaub gesamt**, **Im ‹Monat› genommen** und **Noch verfügbar**.
@@ -63,5 +66,5 @@ selben Reiter unter **„Stundenkonto-Buchungen“** ein.
 
 ## Was die Mitarbeitenden sehen
 
-Mitarbeitende sehen ihre eigenen Zeiten und ihr Stundenkonto unter **„Mein Dienstplan“** („Stand heute“ und
-„Voraussichtlich Monatsende“). Die Stunden der anderen sehen sie nicht.
+Mitarbeitende sehen ihre eigenen Zeiten und ihr Stundenkonto unter **„Mein Dienstplan“** („Heute gearbeitet“, „Stand
+heute“ und „Voraussichtlich Monatsende“). Die Stunden der anderen sehen sie nicht.

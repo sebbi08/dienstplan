@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TimeDayDto } from '../../shared/types/api'
-import { differenceSum, markedRecords } from '../../app/utils/timeSheet'
+import { differenceSum, markedRecords, shownDifference, todayDifference } from '../../app/utils/timeSheet'
+import { de } from '../../app/locales/de'
 
 const day = (records: { id: number; start: number; end: number | null }[], lateMinutes: number | null, earlyMinutes: number | null) =>
   ({ records, lateMinutes, earlyMinutes })
@@ -19,7 +20,8 @@ describe('the records whose times carry the late / early mark', () => {
 
 describe('the sum of the column „Differenz“ for the box „Übersicht“', () => {
   const sheetDay = (date: string, more: Partial<TimeDayDto> = {}) => ({
-    date, inBalance: true, usesRecords: true, targetCredit: false, sickLeave: null, recordedMinutes: 480, plannedMinutes: 465, ...more,
+    date, inBalance: true, usesRecords: true, targetCredit: false, sickLeave: null, recordedMinutes: 480, plannedMinutes: 465,
+    todayWorked: null, ...more,
   }) as TimeDayDto
 
   it('adds up exactly what the column shows, also before „Stundenkonto ab“', () => {
@@ -31,6 +33,31 @@ describe('the sum of the column „Differenz“ for the box „Übersicht“', (
       sheetDay('2026-10-05', { usesRecords: false }), // today: nothing shown
     ]
     expect(differenceSum(days)).toBe(15 - 65 + 10)
+  })
+
+  it('shows today’s difference once nothing is open, but leaves it out of the sum (the month tile ends yesterday)', () => {
+    const today = (todayWorked: TimeDayDto['todayWorked'], more: Partial<TimeDayDto> = {}) =>
+      sheetDay('2026-10-05', { usesRecords: false, recordedMinutes: 0, todayWorked, ...more })
+    expect(shownDifference(today({ minutes: 500, open: false }))).toBe(35)
+    expect(shownDifference(today({ minutes: 500, open: true }))).toBeNull()
+    expect(shownDifference(today(null))).toBeNull()
+    expect(shownDifference(today({ minutes: 500, open: false }, { targetCredit: true }))).toBeNull()
+    expect(todayDifference(sheetDay('2026-10-01', { todayWorked: null }))).toBeNull()
+    expect(shownDifference(sheetDay('2026-10-01'))).toBe(15)
+    expect(differenceSum([sheetDay('2026-10-01'), today({ minutes: 500, open: false })])).toBe(15)
+  })
+
+  it('words „Heute gearbeitet“, „läuft noch“ and „mit heute“; the hint under the tiles stays within 300 characters', () => {
+    expect(de.time.todayWorked('5:30', false)).toBe('Heute gearbeitet: 5:30 h')
+    expect(de.time.todayWorked('5:30', true)).toBe('Heute gearbeitet bisher: 5:30 h')
+    expect(de.time.stillRunning).toBe('läuft noch')
+    expect(de.time.summary.withToday('+1:15')).toBe('mit heute: +1:15 h')
+    const withToday = de.time.summary.hint(true, true, true, true)
+    expect(withToday).toContain('„mit heute“')
+    expect(withToday).not.toContain('noch nicht fertig gestempelt')
+    for (const flags of [[true, true, true, true], [true, true, true, false], [false, false, true, true]] as const) {
+      expect(de.time.summary.hint(...flags).length).toBeLessThanOrEqual(300)
+    }
   })
 
   it('is null while the column shows nothing (before „Zeiterfassung ab“, absences only)', () => {

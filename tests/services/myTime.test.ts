@@ -43,6 +43,29 @@ describe('my time', () => {
     expect(mine.openEarlier).toEqual([])
     expect(mine.clockedInSince).toBe(480)
   })
+  it('shows „Heute gearbeitet“ from the own records of today only, an open record counted until now', () => {
+    // Wednesday 2026-12-09, 14:30 in Berlin.
+    const now = new Date('2026-12-09T14:30:00+01:00')
+    expect(getMyTime(db, viewer, 2026, 12, now).todayWorked).toBeNull() // tracking off
+    setTimeTrackingFrom(db, 1, '2026-10-01')
+    expect(getMyTime(db, viewer, 2026, 12, now).todayWorked).toBeNull() // nothing recorded today
+    const berta = addEmployee(db, 'Berta', { validFrom: '2026-10-01' })
+    stamp(db, berta, 'in', 'self', new Date('2026-12-09T06:00:00+01:00'))
+    stamp(db, anna, 'in', 'self', new Date('2026-12-08T07:00:00+01:00'))
+    stamp(db, anna, 'out', 'self', new Date('2026-12-08T15:00:00+01:00'))
+    expect(getMyTime(db, viewer, 2026, 12, now).todayWorked).toBeNull() // yesterday's and Berta's records do not count
+    stamp(db, anna, 'in', 'self', new Date('2026-12-09T07:00:00+01:00'))
+    stamp(db, anna, 'out', 'self', new Date('2026-12-09T11:00:00+01:00'))
+    stamp(db, anna, 'in', 'self', new Date('2026-12-09T11:30:00+01:00'))
+    const mine = getMyTime(db, viewer, 2026, 12, now)
+    expect(mine.todayWorked).toEqual({ minutes: 240 + 180, open: true })
+    // Not part of the account: that stops yesterday.
+    expect(mine.balanceToday).toBe(getMyTime(db, viewer, 2026, 12, new Date('2026-12-09T07:30:00+01:00')).balanceToday)
+    stamp(db, anna, 'out', 'self', new Date('2026-12-09T14:00:00+01:00'))
+    expect(getMyTime(db, viewer, 2026, 12, now).todayWorked).toEqual({ minutes: 240 + 150, open: false })
+    // Berta's own view shows her own day.
+    expect(getMyTime(db, addUser(db, 'berta', 'observer', berta), 2026, 12, now).todayWorked).toEqual({ minutes: 510, open: true })
+  })
   it('says the hours account is not set up while „Stundenkonto ab“ is missing and the hours started before the plan', () => {
     const now = new Date('2026-10-06T08:00:00Z')
     // No plan yet at all: nothing would count.

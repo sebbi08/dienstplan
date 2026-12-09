@@ -301,6 +301,10 @@ export const de = {
     balanceToday: 'Stand heute', balanceMonthEnd: 'Voraussichtlich Monatsende', balanceTodayShort: 'Stundenkonto heute',
     // The person's own views while „Stundenkonto ab“ is missing and the hours started before the plan (huge values).
     balanceNotSetUp: 'Stundenkonto noch nicht eingerichtet',
+    // Today's worked time so far (not yet in the hours account, which stops yesterday); while clocked in „bisher“.
+    todayWorked: (hours: string, open: boolean) => `Heute gearbeitet${open ? ' bisher' : ''}: ${hours} h`,
+    // Under today's „Ist“ on the time page while a record is open (counted until now).
+    stillRunning: 'läuft noch',
     recorded: 'Ist', planned: 'Plan', difference: 'Differenz', records: 'Stempelzeiten', hints: 'Hinweise',
     edited: 'nachgetragen', changed: 'geändert', addRecord: 'Zeitraum hinzufügen', openRecords: 'Offene Zeiträume',
     /** The box „Übersicht“ above „Offene Zeiträume“: hours and leave of the chosen person and month. */
@@ -327,10 +331,16 @@ export const de = {
       takenIn: (month: string) => `Im ${month} genommen`,
       plannedLater: (count: number) => `+ ${count.toLocaleString('de-DE')} verplant`,
       available: 'Noch verfügbar',
-      /** Under the tiles: the month tile's label, its end in the running month, and the column only while it shows values. */
-      hint: (current: boolean, untilYesterday: boolean, withColumn: boolean) =>
+      /** Under „Stundenkonto aktuell“ once today is stamped to the end: the account with today's Ist − Soll. */
+      withToday: (hours: string) => `mit heute: ${hours} h`,
+      /**
+       * Under the tiles: the month tile's label, its end in the running month, „mit heute“ while the balance tile shows it
+       * (then instead of the bracket about today) and the column only while it shows values.
+       */
+      hint: (current: boolean, untilYesterday: boolean, withColumn: boolean, withToday = false) =>
         `${current ? '„Dieser Monat“' : 'Monat'}: Ist minus Soll wie im Stundenkonto`
-        + `${current ? (untilYesterday ? ' bis gestern (heute ist noch nicht fertig gestempelt)' : ' bis heute') : ''}, ohne Buchungen wie Auszahlungen.`
+        + `${current ? (untilYesterday ? ` bis gestern${withToday ? '' : ' (heute ist noch nicht fertig gestempelt)'}` : ' bis heute') : ''}, ohne Buchungen wie Auszahlungen.`
+        + (withToday ? ' „mit heute“: dazu Ist minus Soll von heute.' : '')
         + (withColumn ? ' Die Spalte „Differenz“ vergleicht nur die Stempelzeiten mit dem Plan; der Rest kommt daher, dass der Plan selbst vom Soll abweicht.' : ''),
     },
     noOpenRecords: 'Keine offenen Zeiträume.', protocol: 'Protokoll', disabled: 'Die Zeiterfassung ist noch nicht aktiv (Einstellungen → Zeiterfassung → „Zeiterfassung ab“).',

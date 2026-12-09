@@ -36,7 +36,10 @@ mit deinem Dienst (Zeit, Pause, Gruppe), darunter **„Morgen“** und die weite
 
 - **Stempeln mit dem Handy:** Hat die Leitung es für dich erlaubt, steht unter „Heute“ der große Knopf
   **„Einstempeln“** bzw. **„Ausstempeln“**. Sonst steht dort „Stempeln bitte am Kita-Tablet.“
-- **Stundenkonto:** Die Zeile „Stundenkonto heute“ zeigt deinen Stand; ein Tipp zeigt „Voraussichtlich Monatsende“.
+- **Heute gearbeitet:** Hast du heute schon gestempelt, steht dort zum Beispiel „Heute gearbeitet: 5:30 h“ (die Pause
+  ist schon abgezogen). Bist du noch eingestempelt, heißt es „Heute gearbeitet bisher: …“.
+- **Stundenkonto:** Die Zeile „Stundenkonto heute“ zeigt deinen Stand bis gestern – der heutige Tag kommt erst morgen
+  dazu. Ein Tipp zeigt „Voraussichtlich Monatsende“.
 - **Änderungen:** Ändert die Leitung deinen Dienst und gibt den Plan frei, bekommst du eine Mitteilung. Geänderte Tage
   haben einen orangen Rand. Tippe auf **„Gelesen“**, wenn du sie gesehen hast.
 

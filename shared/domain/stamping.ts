@@ -134,3 +134,22 @@ export function recordedDay(
     recordedMinutes: recordedMinutes(records) + homeOfficeMinutes(entries, records),
   }
 }
+
+/** Today's worked time so far („Heute gearbeitet“): credited minutes and whether a record is still open (counted until now). */
+export interface TodayWorked {
+  minutes: number
+  open: boolean
+}
+
+/**
+ * Today's worked time so far, credited as a finished day would be (dayCreditedMinutes: records plus home office, breaks
+ * by the person's break mode); a record still open counts until `nowMinutes` (Berlin time) and sets `open`. null without
+ * any record and without home-office minutes. Today does not count in the hours account yet (that stops yesterday);
+ * this only shows it.
+ */
+export function todayWorked(records: RecordSpan[], entries: DayEntry[], mode: BreakMode, nowMinutes: number): TodayWorked | null {
+  const open = records.some(record => record.end === null)
+  const untilNow = records.map(record => (record.end === null ? { start: record.start, end: Math.max(record.start, nowMinutes) } : record))
+  if (records.length === 0 && homeOfficeMinutes(entries, []) === 0) return null
+  return { minutes: dayCreditedMinutes(untilNow, entries, mode), open }
+}

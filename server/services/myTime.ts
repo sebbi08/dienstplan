@@ -11,7 +11,7 @@ import { ServiceError } from '../lib/errors'
 import { activeTrackingFrom } from './appSettings'
 import { computeBalances, ownBalanceNotSetUp } from './balances'
 import { loadEmployees, loadEntries } from './queries'
-import { actualTimeFor, loadTimeRecords } from './timeTracking'
+import { actualTimeFor, loadTimeRecords, todayWorkedOf } from './timeTracking'
 
 /** Own clocked times and balance of the logged-in employee. */
 export function getMyTime(db: Db, viewer: SessionUser, year: number, month: number, now: Date = new Date()): MyTimeDto {
@@ -22,7 +22,7 @@ export function getMyTime(db: Db, viewer: SessionUser, year: number, month: numb
     ? undefined
     : loadEmployees(db, facilityId).find(candidate => candidate.id === viewer.employeeId)
   if (!employee) throw new ServiceError(403, 'no_employee')
-  const { date: today } = nowInBerlin(now)
+  const { date: today, minutes: nowMinutes } = nowInBerlin(now)
   const monthStart = toIsoDate(year, month, 1)
   const monthEnd = toIsoDate(year, month, daysInMonth(year, month))
   const [balance] = computeBalances(db, employee.facilityId, [employee], monthEnd, today)
@@ -41,6 +41,8 @@ export function getMyTime(db: Db, viewer: SessionUser, year: number, month: numb
     balanceToday: balance!.today,
     balanceMonthEnd: balance!.monthEnd,
     balanceNotSetUp: ownBalanceNotSetUp(db, employee, today),
+    // Only ever the requesting person's own day (viewer.employeeId).
+    todayWorked: todayWorkedOf(db, employee, today, nowMinutes),
     records,
     recordedDays: recordedDays(db, employee.facilityId, employee.id, records, monthStart, monthEnd, today),
   }

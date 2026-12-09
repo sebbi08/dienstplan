@@ -6,7 +6,7 @@ import { addDays, daysInMonth, isWeekend, monthDates, toIsoDate, weekday } from 
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { holidayIn } from '../../shared/domain/holidays'
 import { isPrivateCode, maskPrivateEntry } from '../../shared/domain/maternity'
-import { dayCreditedMinutes, isHomeOffice, mayStampVia, recordedDay } from '../../shared/domain/stamping'
+import { dayCreditedMinutes, isHomeOffice, mayStampVia, recordedDay, todayWorked, type TodayWorked } from '../../shared/domain/stamping'
 import { countsForBalance, isEmployedOn } from '../../shared/domain/targets'
 import { dayMarks, summarizeMarks } from '../../shared/domain/timeMarks'
 import { formatTime } from '../../shared/domain/time'
@@ -21,7 +21,7 @@ import { ServiceError } from '../lib/errors'
 import { activeTrackingFrom, getTimeTrackingFrom } from './appSettings'
 import { loadSickLeaves, sickLeaveDates, sickLeavesByCell } from './earlySickLeaves'
 import { assertEmployee } from './employees'
-import { loadCodes, loadEmployees, loadEntries } from './queries'
+import { loadCodes, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
 import { getTimeMarkSettings } from './timeMarkSettings'
 
 /** Codes the admin enters per day on the time page (written to the plan). */
@@ -97,6 +97,16 @@ export function actualTimeFor(db: Db, facilityId: number, today: IsoDate): Actua
     }
     return { from, today, minutesByDate, plannedDates: sickDates.get(employeeId) ?? new Set() }
   }
+}
+
+/**
+ * „Heute gearbeitet“ of one employee (shared todayWorked on today's records and plan entries, the employee's break mode):
+ * null while the time tracking of the home facility is not active, when not employed today or with nothing recorded.
+ */
+export function todayWorkedOf(db: Db, employee: EmployeeRecord, today: IsoDate, nowMinutes: Minutes): TodayWorked | null {
+  if (activeTrackingFrom(db, employee.facilityId, today) === null || !isEmployedOn(employee.info, today)) return null
+  const records = loadTimeRecords(db, { employeeId: employee.id, from: today, to: today })
+  return todayWorked(records, loadEntries(db, { employeeId: employee.id, from: today, to: today }), employee.breakMode, nowMinutes)
 }
 
 /** Clocks the employee in or out now. Only today's open record can be closed; older ones are fixed by the admin. */
@@ -306,6 +316,10 @@ export function getTimeMonth(
       // Stamped, but the plan counts: „Im Dienst erkrankt“ or a whole Büro/home-office day – one neutral note for both.
       planCounted: records.length > 0 && (sickLeave !== null || dayEntries.some(isFullDayTimed)),
       ...marks,
+      // Today's row: the time worked so far for „Ist“ (an open record until now); it stays out of every sum.
+      todayWorked: date === today && actual !== undefined && actual.from <= today && isEmployedOn(employee.info, date)
+        ? todayWorked(records, dayEntries, employee.breakMode, nowMinutes)
+        : null,
     }
   })
 

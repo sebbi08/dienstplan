@@ -12,8 +12,23 @@ export function recordedDifference(day: TimeDayDto): number | null {
 }
 
 /**
- * The box „Übersicht“: the column „Differenz“ (against the plan) added up – exactly the values it shows; null while it
- * shows none (before „Zeiterfassung ab“, only absences, a future month).
+ * Today's row: the time worked so far minus the plan's credit, once nothing is open any more (while clocked in the cell
+ * stays empty); null on other days and where recordedDifference shows none (absences, „Im Dienst erkrankt“).
+ */
+export function todayDifference(day: TimeDayDto): number | null {
+  if (day.todayWorked === null || day.todayWorked.open || day.targetCredit || day.sickLeave) return null
+  return day.todayWorked.minutes - day.plannedMinutes
+}
+
+/** The column „Differenz“: the finished days (recordedDifference) and today's row (todayDifference). */
+export function shownDifference(day: TimeDayDto): number | null {
+  return recordedDifference(day) ?? todayDifference(day)
+}
+
+/**
+ * The box „Übersicht“: the column „Differenz“ (against the plan) added up – exactly the values it shows for finished
+ * days; today's value stays out, as the month tile above it ends yesterday. null while it shows none (before
+ * „Zeiterfassung ab“, only absences, a future month).
  */
 export function differenceSum(days: readonly TimeDayDto[]): number | null {
   const shown = days.map(recordedDifference).filter((difference): difference is number => difference !== null)

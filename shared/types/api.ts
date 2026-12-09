@@ -29,7 +29,7 @@ import type { DocSettings, ReminderKind } from '../domain/reminders'
 import type { InspectionLogAction, RequiredAppliesTo, RequiredDocumentMode, RequiredDocumentState } from '../domain/requiredDocuments'
 import type { RequirementState } from '../domain/requirements'
 import type { DistrictLegendEntry, DistrictRow } from '../domain/schoolDistricts'
-import type { BreakMode, StampChannel } from '../domain/stamping'
+import type { BreakMode, StampChannel, TodayWorked } from '../domain/stamping'
 import type {
   Confidence, Qualification, QuotaLine, RequirementLine, StaffingMethod, StaffingRuleSet,
 } from '../domain/staffing/types'
@@ -2624,7 +2624,15 @@ export interface TimeDayDto {
   lateMinutes: number | null
   /** Minutes the last departure lay before the last planned work end, when more than the tolerance and switched on. */
   earlyMinutes: number | null
+  /**
+   * Today's row only (tracking active, employed today, at least one record or home-office minute): the worked time so far
+   * for „Ist“, an open record counted until now (`open`: „läuft noch“). It never counts in sums or the hours account.
+   */
+  todayWorked: TodayWorkedDto | null
 }
+
+/** „Heute gearbeitet“: today's credited minutes so far (shared/domain/stamping.ts todayWorked); `open` = still clocked in. */
+export type TodayWorkedDto = TodayWorked
 
 /** A whole working day without times on the time page: „Büro (ganzer Tag): 7:48 (Tagessoll)“. */
 export interface FullDayDto {
@@ -2654,6 +2662,11 @@ export interface MyTimeDto {
    * the own views show „Stundenkonto noch nicht eingerichtet“ instead of the (huge) balances.
    */
   balanceNotSetUp: boolean
+  /**
+   * „Heute gearbeitet“ of the requesting person only: null without active tracking or without any record or home-office
+   * minute today. Not part of balanceToday (that stops yesterday).
+   */
+  todayWorked: TodayWorkedDto | null
   /** All own records of the requested month. */
   records: TimeRecordDto[]
   /**
@@ -2691,6 +2704,11 @@ export interface TimeSummaryDto {
   balance: number
   /** The last day it counts: yesterday with time tracking, else today. */
   balanceUntil: IsoDate
+  /**
+   * „mit heute“: `balance` plus today's Ist − Soll (today's records as a finished day would count them). Only with active
+   * tracking, employed today, at least one record or home-office minute today and no record open; else null.
+   */
+  balanceWithToday: number | null
   /**
    * „Dieser Monat“: Ist − Soll of the month's days the hours account counts, from the 1st to `monthUntil` (no bookings);
    * null while none is counted yet (a future month, the 1st with time tracking).

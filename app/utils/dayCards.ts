@@ -7,7 +7,7 @@ import type { MyPlanDayDto, TimeDayDto } from '#shared/types/api'
  */
 export function isCompactTimeDay(day: TimeDayDto): boolean {
   return !day.plannedDuty && day.records.length === 0 && day.warnings.length === 0 && day.sickLeave === null
-    && day.note === '' && day.changes.length === 0 && day.fullDay === null
+    && day.note === '' && day.changes.length === 0 && day.fullDay === null && day.todayWorked === null
 }
 
 /** "Mein Dienstplan" on phones: a day without entries, stamped times, info texts, events, changes or leave hint is one slim line. */

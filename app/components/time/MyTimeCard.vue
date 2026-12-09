@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatSignedDuration, formatTime } from '#shared/domain/time'
+import { formatDuration, formatSignedDuration, formatTime } from '#shared/domain/time'
 import type { MyTimeDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { balanceClass } from '~/utils/colors'
@@ -7,8 +7,9 @@ import { formatDate, formatSpan } from '~/utils/format'
 import { balanceDisplay } from '~/utils/myPlanDays'
 
 /**
- * Clock in/out for the signed-in employee, today's records and the own balance (wider screens; phones show the same in
- * the „Heute“ card, MyPlanStampBox). While „Stundenkonto ab“ is missing (balanceNotSetUp) a sentence replaces the numbers.
+ * Clock in/out for the signed-in employee, today's records with „Heute gearbeitet (bisher)“ and the own balance (wider
+ * screens; phones show the same in the „Heute“ card, MyPlanStampBox). While „Stundenkonto ab“ is missing
+ * (balanceNotSetUp) a sentence replaces the numbers.
  */
 const props = defineProps<{ time: MyTimeDto; refresh: () => Promise<unknown> }>()
 const { busy, action, stampNow } = useStamp(() => props.time, props.refresh)
@@ -33,6 +34,9 @@ const balance = computed(() => balanceDisplay(props.time))
     <p class="text-sm">
       <span class="text-gray-500">{{ de.time.todayRecords }}:</span>
       {{ time.todayRecords.length ? time.todayRecords.map(formatSpan).join(' · ') : de.time.none }}
+    </p>
+    <p v-if="time.todayWorked" class="text-sm">
+      {{ de.time.todayWorked(formatDuration(time.todayWorked.minutes), time.todayWorked.open) }}
     </p>
     <UAlert v-for="date in time.openEarlier" :key="date" color="warning" variant="soft" :title="de.time.openEarlier(formatDate(date))" />
     <p v-if="balance.notSetUp" class="text-sm text-gray-600">{{ de.time.balanceNotSetUp }}</p>

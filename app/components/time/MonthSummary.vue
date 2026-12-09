@@ -8,7 +8,8 @@ import { formatDayMonth, monthTitle } from '~/utils/format'
 import { differenceSum } from '~/utils/timeSheet'
 
 /**
- * The box „Übersicht“ of the time page: the hours account „Stand heute“, the month's Ist − Soll (with the column
+ * The box „Übersicht“ of the time page: the hours account „Stand heute“ (and „mit heute“ once today is stamped to the
+ * end), the month's Ist − Soll (with the column
  * „Differenz“ added up below it) and – when the server sends it – the leave of the month's year. Tiles wrap on phones.
  */
 const props = defineProps<{ summary: TimeSummaryDto; days: TimeDayDto[]; today: string }>()
@@ -34,7 +35,9 @@ const monthSpan = computed(() => {
 })
 // Exactly the values the column „Differenz“ shows; null (line hidden) while it shows none.
 const columnSum = computed(() => differenceSum(props.days))
-const hint = computed(() => de.time.summary.hint(isCurrentMonth.value, props.summary.balanceUntil < props.today, columnSum.value !== null))
+const hint = computed(() => de.time.summary.hint(
+  isCurrentMonth.value, props.summary.balanceUntil < props.today, columnSum.value !== null, props.summary.balanceWithToday !== null,
+))
 const leave = computed(() => props.summary.leave)
 const closureOnlyNote = computed(() => {
   const closureOnly = leave.value?.closureOnly
@@ -53,6 +56,10 @@ const closureOnlyNote = computed(() => {
         <div class="text-xs text-gray-600">{{ de.time.summary.balance }}</div>
         <div class="font-semibold" :class="balanceClass(summary.balance)">{{ formatSignedDuration(summary.balance) }} h</div>
         <div class="text-xs text-gray-500">{{ de.time.summary.until(formatDayMonth(summary.balanceUntil)) }}</div>
+        <!-- Today stamped to the end (nothing open): the account with today's Ist − Soll; whatever month is shown. -->
+        <div v-if="summary.balanceWithToday !== null" class="text-xs font-medium" :class="balanceClass(summary.balanceWithToday)">
+          {{ de.time.summary.withToday(formatSignedDuration(summary.balanceWithToday)) }}
+        </div>
       </div>
       <div class="rounded-md bg-gray-50 px-2.5 py-2">
         <div class="text-xs text-gray-600">{{ monthLabel }}</div>
