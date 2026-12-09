@@ -567,7 +567,7 @@ describe('automatic leaving of school children', () => {
       expect(leftOn(id)).toBe(DAY_BEFORE)
       expect(getChild(db, admin, id, SCHOOL_START).status).toBe('archived')
       // The retention period runs from the leaving day.
-      expect(listArchive(db, 1, SCHOOL_START)).toEqual([{ id, name: 'Lena Meier', leftOn: DAY_BEFORE, purgeOn: '2030-08-31', accidentHold: null }])
+      expect(listArchive(db, 1, SCHOOL_START)).toEqual([{ id, name: 'Lena Meier', leftOn: DAY_BEFORE, purgeOn: '2030-08-31', accidentHold: null, movedTo: null, canUnleave: true }])
     })
 
     it('changes nothing in a second run', () => {
@@ -1273,13 +1273,17 @@ describe('automatic leaving of school children', () => {
       const archived = reached({ leftOn: '2026-07-31' })
       switchOn(krippe)
 
-      const moved = [waitlisted, leaving, archived].map(id => move(id))
+      const moved = [waitlisted, leaving].map(id => move(id))
 
-      expect(moved.map(id => row(id).facilityId)).toEqual([krippe, krippe, krippe])
+      expect(moved.map(id => row(id).facilityId)).toEqual([krippe, krippe])
       expect(leaveSchoolChildren(db, TODAY)).toBe(0)
-      expect(moved.map(leftOn)).toEqual([null, '2026-12-31', '2026-07-31'])
-      // The old records left the day before the move, an earlier leaving day stays.
-      expect([waitlisted, leaving, archived].map(leftOn)).toEqual(['2026-10-12', '2026-10-12', '2026-07-31'])
+      expect(moved.map(leftOn)).toEqual([null, '2026-12-31'])
+      // The old records left the day before the move.
+      expect([waitlisted, leaving].map(leftOn)).toEqual(['2026-10-12', '2026-10-12'])
+      // A child that left already starts there without its old leaving day, so the automatic leaving would take it at
+      // once: refused, its record keeps its earlier leaving day.
+      expect(errorCode(() => move(archived))).toBe('school_start_reached')
+      expect(leftOn(archived)).toBe('2026-07-31')
     })
 
     it('moves a child the automatic leaving there would not take: not started yet, or passed over on purpose', () => {

@@ -8,7 +8,9 @@ Knöpfe, die **Bereiche**, darunter die Reiter des gewählten Bereichs:
 - **Planung** (nur Leitung und Träger): Vormerkungen & Verträge, Infogespräche, Belegung, Personalschlüssel, § 34 IfSG
   und Archiv.
 
-Ein neues Kind legst du mit **„Kind anlegen“** oben rechts neben der Überschrift an.
+Ein neues Kind legst du mit **„Kind anlegen“** oben rechts neben der Überschrift an. Es wird in der gewählten
+Einrichtung angelegt; oben auf der Seite steht „Wird angelegt in: ‹Einrichtung›“. Als Träger prüfst du das, bevor du
+speicherst.
 
 ## Die Kinderakte
 
@@ -77,7 +79,8 @@ Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – o
 
 Die neue Einrichtung bekommt eine **neue Akte** mit den Stammdaten und Kopien des Angehakten. Stammdaten, Kontaktverbote
 und offene Meldungen nach § 34 IfSG gehen immer mit. Gruppe, Betreuungsform und Bezugserzieher sind in der neuen Akte
-leer. Die alte Akte bleibt vollständig in der alten Einrichtung und gilt als abgemeldet.
+leer. Die alte Akte bleibt vollständig in der alten Einrichtung und gilt als abgemeldet. War das Kind schon
+abgemeldet, ist die neue Akte trotzdem aktiv und lässt sich bearbeiten; ein Austritt in der Zukunft geht mit.
 
 Beide Akten zeigen oben das **Verschiebe-Protokoll**: was übernommen wurde, was nicht, was geleert wurde und was noch
 zu tun ist (zum Beispiel „Gruppe wählen“). Es lässt sich drucken.
@@ -105,3 +108,10 @@ Meldungen siehst du unter **Kinder → Planung → § 34 IfSG**.
 Wird ein Kind abgemeldet (Abschnitt **Abmeldung** in der Akte), kommt die Akte ins **Archiv** (**Kinder → Planung →
 Archiv**). Dort steht, ab wann sie gelöscht werden darf. Gelöscht wird nur von Hand durch den Träger (siehe Kapitel
 [Datensicherung, Datenschutz und Löschfristen](#datenschutz)).
+
+- Das **Austrittsdatum** darf nicht vor dem Eintritt liegen.
+- **Ein Kind, das noch nicht angefangen hat** (Eintritt in der Zukunft oder noch keiner), meldest du nicht ab: Unter
+  „Abmeldung“ steht dann **„Kind löschen“**. Die Akte wird nach einer Rückfrage vollständig gelöscht – zum Beispiel,
+  wenn das Kind falsch angelegt wurde oder doch nicht kommt.
+- Ein **verschobenes Kind** steht im Archiv der alten Einrichtung mit „verschoben in: ‹Einrichtung› am ‹Datum›“. Die
+  Abmeldung lässt sich dort nicht zurücknehmen, solange die neue Akte besteht.

@@ -63,7 +63,7 @@ describe('leaving, archive and automatic deletion of children', () => {
       expect(listArchive(db, 1, TODAY)).toEqual([])
       expect(getChild(db, admin, id, '2026-10-10').status).toBe('archived')
       expect(listArchive(db, 1, '2026-10-10')).toEqual([
-        { id, name: 'Lena Meier', leftOn: TODAY, purgeOn: '2029-10-09', accidentHold: null },
+        { id, name: 'Lena Meier', leftOn: TODAY, purgeOn: '2029-10-09', accidentHold: null, movedTo: null, canUnleave: true },
       ])
     })
 
@@ -95,6 +95,55 @@ describe('leaving, archive and automatic deletion of children', () => {
       expect(leftOnOf(id)).toBe('2025-10-09')
       leaveChild(db, 1, id, '2027-03-31', TODAY)
       expect(leftOnOf(id)).toBe('2027-03-31')
+    })
+
+    it('refuses a leaving date before the entry (also before the move day of a record moved in), accepts the entry day', () => {
+      const planned = addChild(db, 1, { entryDate: '2027-01-01' })
+      const refused = () => {
+        try {
+          leaveChild(db, 1, planned, '2026-10-20', TODAY)
+        } catch (error) {
+          return error as { statusCode: number; code: string; details?: unknown }
+        }
+        return null
+      }
+      expect(refused()).toMatchObject({ statusCode: 400, code: 'left_on_before_entry', details: { entryDate: '2027-01-01' } })
+      expect(errorCode(() => leaveChild(db, 1, planned, '2026-12-31', TODAY))).toBe('left_on_before_entry')
+      expect(leftOnOf(planned)).toBeNull()
+      leaveChild(db, 1, planned, '2027-01-01', TODAY)
+      expect(leftOnOf(planned)).toBe('2027-01-01')
+      // A started child: the entry day is the earliest; the year-back rule stays.
+      const started = addChild(db, 1, { entryDate: '2026-09-01' })
+      expect(errorCode(() => leaveChild(db, 1, started, '2026-08-31', TODAY))).toBe('left_on_before_entry')
+      leaveChild(db, 1, started, '2026-09-01', TODAY)
+      expect(leftOnOf(started)).toBe('2026-09-01')
+      // Moved in on 1 October: not before that day, although the entry was earlier.
+      const movedIn = addChild(db, 1, { entryDate: '2025-09-01' })
+      db.update(children).set({ facilitySince: '2026-10-01' }).where(eq(children.id, movedIn)).run()
+      expect(errorCode(() => leaveChild(db, 1, movedIn, '2026-09-30', TODAY))).toBe('left_on_before_entry')
+      leaveChild(db, 1, movedIn, '2026-10-01', TODAY)
+      // Without entry day only the year-back rule applies.
+      const noEntry = addChild(db, 1, { entryDate: null })
+      leaveChild(db, 1, noEntry, '2026-01-01', TODAY)
+      expect(leftOnOf(noEntry)).toBe('2026-01-01')
+    })
+
+    it('deletes a child that has not started („Kind löschen“) with everything „Sofort löschen“ removes; a started one is refused', () => {
+      const planned = addChild(db, 1, { entryDate: '2027-01-01' })
+      const started = addChild(db, 1, { entryDate: '2026-09-01' })
+      for (const id of [planned, started]) {
+        addRawContact(db, id)
+        addDocument(db, id, documentTypeId(db, 1, 'Sonstiges'))
+        db.insert(forms).values({
+          facilityId: 1, kind: 'child', title: 'Bogen', content: '{"sections":[]}', childId: id, formDate: '2026-10-01', createdAt: 'x', updatedAt: 'x',
+        }).run()
+      }
+      expect(errorCode(() => deleteChildRecord(db, admin, 1, started, TODAY))).toBe('child_delete_use_archive')
+      deleteChildRecord(db, admin, 1, planned, TODAY)
+      expect(db.select().from(children).all().map(row => row.id)).toEqual([started])
+      for (const table of [childContacts, childDocuments, forms]) {
+        expect(db.select().from(table).all().map(row => row.childId)).toEqual([started])
+      }
     })
 
     it('takes a leaving date back', () => {

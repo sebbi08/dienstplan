@@ -248,7 +248,7 @@ einer späteren Version entfernt.
 
 | Rolle | Kinderakten |
 |---|---|
-| Träger und Leitung | sehen alles in ihrer (gewählten) Einrichtung: alle Kinder, auch vertrauliche Dokumente. Nur sie dürfen ein Kind abmelden, das Archiv sehen und eine Vormerkung löschen. Eine **archivierte** Akte löscht nur der Träger (siehe „Löschen nach der Aufbewahrungsfrist“). Das gilt im Büro und am Tablet. |
+| Träger und Leitung | sehen alles in ihrer (gewählten) Einrichtung: alle Kinder, auch vertrauliche Dokumente. Nur sie dürfen ein Kind abmelden, das Archiv sehen und eine Vormerkung oder ein Kind, das noch nicht angefangen hat, löschen. Eine **archivierte** Akte löscht nur der Träger (siehe „Löschen nach der Aufbewahrungsfrist“). Das gilt im Büro und am Tablet. |
 | Mitarbeiter | sehen die Kinder **nur am Tablet der eigenen Einrichtung**, und dort nur lesend: alle aktiven Kinder, Vormerkungen und künftige Vertragskinder nur, wenn die Schalter (siehe unten) an sind. Vertrauliche Dokumente öffnen sie nicht (Art und Datum sehen sie, den Titel nicht), und abgemeldete Kinder (Archiv) sehen sie nicht. Mit dem eigenen Konto (Handy, privater PC) sehen sie keine Kinder. Beobachtungsbögen und Entwicklungsgespräche der Kinder ihrer Gruppe legen sie am Tablet an und füllen sie aus (Abschnitt 27). |
 | Mitarbeiter mit dem Recht „eintragen und Akten ändern“ (früher „darf Kinderakten pflegen“) | dürfen am Tablet zusätzlich Kinder anlegen und bearbeiten, Dokumente hochladen und vertrauliche Dokumente öffnen. Abmelden, Archiv und Löschen bleiben der Leitung und dem Träger vorbehalten. |
 | Gruppenleitung | darf in der Grundeinstellung dasselbe wie ein Mitarbeiter mit „eintragen und Akten ändern“ (eigene Gruppe) – und das auch **mit dem eigenen Konto** im Büro, nicht nur am Tablet. Vormerkungen und künftige Vertragskinder sieht sie wie am Tablet nur, wenn die Tablet-Schalter an sind (außer der Träger gibt ihr „Kinder: verwalten“). Siehe Abschnitt 28. |
@@ -379,7 +379,10 @@ Oben stehen drei große Knöpfe, die **Bereiche**; darunter die kleinen Reiter d
   immer unter „Planung“.
 - Die Seite öffnet mit **Heute → Anwesenheit**. Das Gerät merkt sich den zuletzt benutzten Reiter (auch je Bereich)
   und öffnet beim nächsten Mal wieder dort – wenn die Person ihn sehen darf, sonst wieder mit „Anwesenheit“.
-- **„Kind anlegen“** steht oben rechts neben der Überschrift (für alle, die Kinder anlegen dürfen).
+- **„Kind anlegen“** steht oben rechts neben der Überschrift (für alle, die Kinder anlegen dürfen). Das Kind wird in
+  der **gewählten Einrichtung** angelegt; die Anlegeseite zeigt sie oben an: **„Wird angelegt in: ‹Einrichtung›“**
+  (im Büro für alle Konten – wichtig für den Träger, der zwischen Einrichtungen wechselt; am Tablet nicht, es gehört zu
+  einer Einrichtung).
 - Mit der Tastatur wechselst du mit den Pfeiltasten zwischen den Bereichen bzw. Reitern.
 - Die **Liste** und die **Übersicht** stehen nach Gruppen und darin nach Alter: das älteste Kind zuerst, bei gleichem
   Geburtstag nach Nachname.
@@ -530,15 +533,24 @@ Beobachtungsbogen bleibt also offen.
   Unfall-Übersicht und den Erinnerungen der neuen Einrichtung – sie bleiben ein Unfall der alten Einrichtung.
 - **„Verschieben“** legt in der neuen Einrichtung eine **neue Akte** an: Stammdaten, Kontaktverbote und **Kopien** des
   Angehakten (Dateien als eigene Kopie, nichts wird geteilt). Ohne Gruppe, Betreuungsform und Bezugserzieher; sie zählt
-  ab dem Verschiebetag. Notizen, Elterngespräche und Unfallberichte verlieren die Verknüpfung zu Mitarbeitenden der alten
+  ab dem Verschiebetag. Ein **Austrittsdatum** der alten Akte geht nur mit, wenn es nicht vor dem Beginn der neuen
+  Akte liegt (Verschiebetag bzw. ein späterer Eintritt) – z. B. „wechselt jetzt, geht im Sommer“. Ein früheres
+  Austrittsdatum (das Kind war schon abgemeldet) geht nicht mit: Sonst wäre die neue Akte sofort archiviert und
+  schreibgeschützt. Die neue Akte ist dann aktiv (bzw. geplant) und lässt sich bearbeiten. Meldet die Ziel-Einrichtung
+  Schulkinder automatisch ab und ist der Schulstart erreicht, wird ein solches Verschieben abgelehnt (siehe unten).
+  Notizen, Elterngespräche und Unfallberichte verlieren die Verknüpfung zu Mitarbeitenden der alten
   Einrichtung (die Namen bleiben). Eine künftige Schule geht nur mit, wenn sie ein Kontakt des Trägers für die neue
   Einrichtung ist.
 - **Die alte Akte bleibt vollständig** in der alten Einrichtung, mit allem, auch dem Nicht-Angehakten. Sie gilt als
   **abgemeldet am Tag vor dem Verschieben** (ein früherer Austritt bleibt) und bekommt in der „Bemerkung“ den Satz „In
-  ‹neue Einrichtung› gewechselt am …“. Ab dann ist sie wie bei jedem abgemeldeten Kind: im Archiv, nur für Leitung und
-  Träger, gelöscht nach der Löschfrist (Unfallanzeigen 5 Jahre). Eine Vormerkung wird dabei zur abgemeldeten Akte; die
-  neue Akte bleibt Vormerkung. „Abmeldung zurücknehmen“ geht nicht, solange die neue Akte besteht, und die alte Akte
-  lässt sich nicht noch einmal verschieben (verschoben wird dann die neue).
+  ‹neue Einrichtung› gewechselt am …“. Das gilt auch für ein Kind, das noch gar nicht angefangen hatte: Die alte Akte
+  bekommt dann einen Austritt vor ihrem Eintritt und ist sofort im Archiv – so steht das Kind nie in beiden
+  Einrichtungen in der Planung. Ab dann ist sie wie bei jedem abgemeldeten Kind: im Archiv, nur für Leitung und
+  Träger, gelöscht nach der Löschfrist (Unfallanzeigen 5 Jahre). Im **Archiv** steht unter dem Namen **„verschoben in:
+  ‹Einrichtung› am ‹Datum›“** (der Name der Ziel-Einrichtung wie beim Verschieben gespeichert; er steht auch in der
+  „Bemerkung“ und im Verschiebe-Protokoll). Eine Vormerkung wird dabei zur abgemeldeten Akte; die
+  neue Akte bleibt Vormerkung. „Abmeldung zurücknehmen“ geht nicht, solange die neue Akte besteht (das Archiv zeigt den
+  Knopf dann nicht), und die alte Akte lässt sich nicht noch einmal verschieben (verschoben wird dann die neue).
 - **Verschiebe-Protokoll:** Beide Akten zeigen oben den Abschnitt „Verschiebe-Protokoll“ – in der alten „Gewechselt nach
   …“, in der neuen „Gekommen aus …“ – mit **Übernommen**, **Nicht übernommen**, **Geleert** und **Zum Nacharbeiten**
   (z. B. „Gruppe wählen“, „Bezugserzieher zuordnen“, „Dokumentart prüfen“). **„Drucken“** öffnet es auf A4 hochformat
@@ -552,6 +564,15 @@ Beobachtungsbogen bleibt also offen.
 
 ### Löschen nach der Aufbewahrungsfrist
 
+- **Abmelden** (Leitung und Träger, in der Akte unter „Abmeldung“ bzw. bei den Schulkindern): Das Austrittsdatum darf
+  höchstens ein Jahr zurückliegen und **nicht vor dem Eintritt** liegen (bei einer verschobenen Akte nicht vor dem
+  Verschiebetag) – sonst „Das Austrittsdatum darf nicht vor dem Eintritt (‹Datum›) liegen.“ Ohne Eintrittsdatum gilt
+  nur die Jahresgrenze.
+- **Ein Kind, das noch nicht angefangen hat** (Vertrag ohne oder mit künftigem Eintrittsdatum), wird nicht abgemeldet,
+  sondern **gelöscht**: In der Akte steht unter „Abmeldung“ statt „Kind abmelden“ der Knopf **„Kind löschen“** (mit
+  Rückfrage). Die Akte wird mit allem gelöscht wie bei „Sofort löschen“ im Archiv – das Kind war ja nie da. Das dürfen
+  Leitung und Träger; gibt es zum Kind eine Unfallanzeige, wird das Löschen abgelehnt (siehe unten). Ab dem Eintrittstag
+  steht wieder „Kind abmelden“ da.
 - Wird ein Kind abgemeldet, kommt die Akte ins Archiv. Dort steht bei jedem Kind, ab wann seine Akte gelöscht
   werden darf („löschbar ab …“).
 - Die App löscht **nichts von selbst**. Ist die Frist abgelaufen, löscht der **Träger** die Akte samt Dokumenten

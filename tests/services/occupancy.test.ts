@@ -398,15 +398,20 @@ describe('occupancy table', () => {
     })
 
     it('never counts a child here whose stay ended before it came, without calling its dates inconsistent', () => {
-      const left = addChild(db, krippe, { entryDate: '2025-09-01', birthDate: '2024-01-01', leftOn: '2026-09-30' })
       // School start 1 September 2026, not deregistered: its stay ended on 31 August.
       const schoolAge = addChild(db, krippe, { entryDate: '2025-09-01', birthDate: '2020-03-01' })
-      for (const id of [left, schoolAge]) moveChildToFacility(db, id, 1, NOW)
+      moveChildToFacility(db, schoolAge, 1, NOW)
 
       const table = occupancyTable(db, 1, 2026)
       expect(table.inconsistent).toEqual([])
       expect(table.undated).toEqual([])
       expect(table.total.cells.every(cell => cell.present.length === 0 && cell.fresh.length === 0)).toBe(true)
+    })
+
+    it('counts a child that had left there from the move day: the new record does not take the old leaving day', () => {
+      const left = addChild(db, krippe, { entryDate: '2025-09-01', birthDate: '2024-01-01', leftOn: '2026-09-30' })
+      const moved = moveChildToFacility(db, left, 1, NOW)
+      expect(occupancyChildren(db, 1).children.find(child => child.id === moved)).toMatchObject({ start: TODAY })
     })
   })
 

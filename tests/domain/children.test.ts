@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, purgeDate } from '../../shared/domain/children'
+import { ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, purgeDate, recordStart } from '../../shared/domain/children'
 
 describe('hiddenFromViewer', () => {
   const today = '2026-10-08'
@@ -113,5 +113,14 @@ describe('nextBirthday', () => {
   it('moves a 29 February birthday to 28 February in non-leap years', () => {
     expect(nextBirthday('2020-02-29', '2027-01-10')).toEqual({ date: '2027-02-28', turns: 7 })
     expect(nextBirthday('2020-02-29', '2027-12-01')).toEqual({ date: '2028-02-29', turns: 8 })
+  })
+})
+
+describe('recordStart', () => {
+  it('is the entry day, the later move day of a record moved in, or null without an entry day', () => {
+    expect(recordStart({ entryDate: '2026-09-01', facilitySince: null })).toBe('2026-09-01')
+    expect(recordStart({ entryDate: '2025-09-01', facilitySince: '2026-10-13' })).toBe('2026-10-13')
+    expect(recordStart({ entryDate: '2027-01-01', facilitySince: '2026-10-13' })).toBe('2027-01-01')
+    expect(recordStart({ entryDate: null, facilitySince: '2026-10-13' })).toBeNull()
   })
 })

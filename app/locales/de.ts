@@ -2072,6 +2072,8 @@ export const de = {
     // The areas of the page, each with its sub-tabs (app/utils/childrenAreas.ts).
     areas: { label: 'Bereiche', today: 'Heute', children: 'Kinder', planning: 'Planung' },
     create: 'Kind anlegen',
+    // The create page names the facility the child is created in (the active one; the Träger may work in several).
+    createIn: (name: string) => `Wird angelegt in: ${name}`,
     createdHiddenFuture: 'Kind angelegt. Es erscheint am Tablet ab dem Eintrittstag.',
     createdHiddenWaitlist: 'Kind angelegt. Vormerkungen sind am Tablet ausgeblendet.',
     createdHiddenNoEntry: 'Kind angelegt. Es erscheint am Tablet, sobald ein Eintrittsdatum eingetragen ist.',
@@ -2572,6 +2574,12 @@ export const de = {
     title: 'Abmeldung', leavesOn: (date: string) => `Austritt am ${date}`, moveTarget: 'Einrichtung', moveAction: 'Verschieben', moved: 'Akte verschoben',
     confirmLeave: (name: string, date: string) => `${name} zum ${date} abmelden? Einen Tag nach dem Austritt wird die Akte archiviert und kann nicht mehr geändert werden.`,
     confirmMove: (name: string) => `Das Kind nach „${name}“ verschieben? Dort wird eine neue Akte mit den angehakten Teilen angelegt. Diese Akte bleibt vollständig hier und gilt ab heute als abgemeldet.`,
+    // A child that has not started yet (contract, no or a future entry day) never attended: deleted, not deregistered.
+    deletePlanned: 'Kind löschen',
+    deletePlannedHint: 'Das Kind hat noch nicht angefangen. Abmelden geht erst ab dem Eintritt. Wurde es falsch angelegt oder kommt es nicht, löschst du die Akte.',
+    confirmDeletePlanned: (name: string) => `${name} löschen? Das Kind hat die Einrichtung noch nie besucht. Die Akte wird deshalb vollständig gelöscht – mit allen Bezugspersonen, Dokumenten und Bögen. Das lässt sich nicht rückgängig machen.`,
+    // Archive row of a record moved to another facility (its leaving cannot be taken back while the new record exists).
+    movedTo: (facility: string, date: string) => `verschoben in: ${facility} am ${date}`,
     archiveEmpty: 'Das Archiv ist leer.', archiveHint: 'Abgemeldete Kinder. Die Akte kann nur noch gelesen werden. Gelöscht wird sie vom Träger – nach der Löschfrist unter Mehr → Datenschutz & Löschen.',
   },
   /** „In andere Einrichtung verschieben“ (Träger): the dialog with the parts to take, and the „Verschiebe-Protokoll“. */
@@ -4760,6 +4768,8 @@ export const de = {
     children_tablet_only: 'Kinderakten siehst du nur am Tablet deiner Einrichtung.',
     invalid_year: 'Dieses Kita-Jahr kann nicht angezeigt werden.',
     left_on_too_early: 'Das Austrittsdatum darf höchstens ein Jahr zurückliegen.',
+    left_on_before_entry: 'Das Austrittsdatum darf nicht vor dem Eintritt liegen. Ein Kind, das noch nicht angefangen hat, wird gelöscht statt abgemeldet.',
+    left_on_before_entry_date: (date: string) => `Das Austrittsdatum darf nicht vor dem Eintritt (${date}) liegen. Ein Kind, das noch nicht angefangen hat, wird gelöscht statt abgemeldet.`,
     child_not_found: 'Dieses Kind existiert nicht mehr.',
     child_archived: 'Die Akte dieses Kindes ist archiviert und kann nicht mehr geändert werden.',
     archived_child_provider_only: 'Archivierte Akten löscht der Träger unter Mehr → Datenschutz & Löschen.',

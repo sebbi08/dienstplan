@@ -1,7 +1,7 @@
 import { weekday } from '#shared/domain/dates'
 import type { TemplateKind } from '#shared/types/api'
 import { de } from '../locales/de'
-import { formatDayShort } from './format'
+import { formatDate, formatDayShort } from './format'
 
 /** The `code` of a failed API call ($fetch error), if any. */
 export function errorCode(error: unknown): string | undefined {
@@ -54,6 +54,12 @@ export function refusedFacility(error: unknown): string | null {
   return typeof details?.facility === 'string' ? details.facility : null
 }
 
+/** A leaving day before the entry (left_on_before_entry): the record's first day, if the details carry it. */
+function refusedEntryDate(error: unknown): string | null {
+  const details = (error as { data?: { data?: { details?: { entryDate?: unknown } } } } | null)?.data?.data?.details
+  return typeof details?.entryDate === 'string' ? details.entryDate : null
+}
+
 /** „Urlaub nur an Schließtagen“: the person, the year and the days still free a refusal names, if the details carry them. */
 function closureOnlyRefusal(error: unknown): { name: string; year: number; left: number } | null {
   const details = (error as { data?: { data?: { details?: { name?: unknown; year?: unknown; left?: unknown } } } } | null)?.data?.data?.details
@@ -69,6 +75,8 @@ export function errorMessage(error: unknown): string {
   const closureOnly = code === 'closure_only_leave' || code === 'closure_only_template' ? closureOnlyRefusal(error) : null
   if (closureOnly && code === 'closure_only_template') return de.errors.closure_only_template_detail(closureOnly.name, closureOnly.year, closureOnly.left)
   if (closureOnly) return de.errors.closure_only_leave_detail(closureOnly.name, closureOnly.year, closureOnly.left)
+  const entryDate = code === 'left_on_before_entry' ? refusedEntryDate(error) : null
+  if (entryDate) return de.errors.left_on_before_entry_date(formatDate(entryDate))
   const cellText = code ? CELL_TEXTS[code] : undefined
   const cell = cellText ? refusedCell(error) : null
   if (cellText && cell) return cellText(cell.name, formatDayShort(cell.date, weekday(cell.date)))

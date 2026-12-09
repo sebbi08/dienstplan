@@ -21,6 +21,15 @@ export function childStatus(
 }
 
 /**
+ * The first day of a child's record in its facility: the entry day, or the move day of a record moved in later
+ * (`facilitySince`, when that is after the entry day); null without an entry day. A leaving day before it is refused.
+ */
+export function recordStart(child: { entryDate: IsoDate | null; facilitySince: IsoDate | null }): IsoDate | null {
+  if (child.entryDate === null) return null
+  return child.facilitySince !== null && child.facilitySince > child.entryDate ? child.facilitySince : child.entryDate
+}
+
+/**
  * Whether the facility's tablet switches hide the child from this viewer (spec §5.1): a planned waitlist child while
  * the waitlist is off, a planned contract child (no entry date or a future one) while future contracts are off.
  * Active and archived children are never hidden; `null` (managers) sees every child.

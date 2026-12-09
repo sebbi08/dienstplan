@@ -1179,6 +1179,13 @@ export interface ArchivedChildDto {
    * until when the newest; null without one. „Sofort löschen“ warns about them.
    */
   accidentHold: { reports: number; until: IsoDate } | null
+  /**
+   * The record was moved to another facility: the target's name (as stored with the move) and the move day of the
+   * latest move; null otherwise. The archive shows „verschoben in: ‹Einrichtung› am ‹Datum›“.
+   */
+  movedTo: { facilityName: string; date: IsoDate } | null
+  /** Whether „Abmeldung zurücknehmen“ is offered: not while the new record of a move exists (409 child_moved_away). */
+  canUnleave: boolean
 }
 
 /** What an item of the Träger's retention overview deletes of a left employee: a category, or the employee row itself. */

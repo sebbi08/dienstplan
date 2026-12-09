@@ -5,7 +5,8 @@ import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 
 /**
- * Managers only: the archived children with their deletion date; take the leaving back, and for the Träger delete the
+ * Managers only: the archived children with their deletion date and, for a record moved to another facility, where to
+ * and when; take the leaving back (not for such a move while the new record exists), and for the Träger delete the
  * record right away (the server refuses the Leitung, spec Löschübersicht §1).
  */
 const { can } = useCan()
@@ -50,11 +51,15 @@ const td = 'px-3 py-2'
         </thead>
         <tbody>
           <tr v-for="child in data" :key="child.id" class="border-t border-gray-100">
-            <td :class="td"><NuxtLink :to="`/children/${child.id}`" class="font-medium text-sky-700 hover:underline">{{ child.name }}</NuxtLink></td>
+            <td :class="td">
+              <NuxtLink :to="`/children/${child.id}`" class="font-medium text-sky-700 hover:underline">{{ child.name }}</NuxtLink>
+              <p v-if="child.movedTo" class="text-xs text-gray-600">{{ de.childLifecycle.movedTo(child.movedTo.facilityName, formatDate(child.movedTo.date)) }}</p>
+            </td>
             <td :class="td">{{ formatDate(child.leftOn) }}</td>
             <td :class="[td, 'text-gray-600']">{{ de.childLifecycle.purgeOn(formatDate(child.purgeOn)) }}</td>
             <td :class="[td, 'whitespace-nowrap text-right']">
-              <ChildrenUnleaveButton :child-id="child.id" :aria-label="`${de.childLifecycle.unleave}: ${child.name}`" :disabled="busy" :refresh="reloadAll" />
+              <!-- Not for a record moved away while its new record exists (the server refuses: child_moved_away). -->
+              <ChildrenUnleaveButton v-if="child.canUnleave" :child-id="child.id" :aria-label="`${de.childLifecycle.unleave}: ${child.name}`" :disabled="busy" :refresh="reloadAll" />
               <UButton v-if="canDeleteNow" size="xs" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.childLifecycle.deleteNow" :aria-label="`${de.childLifecycle.deleteNow}: ${child.name}`" :disabled="busy" @click="deleteNow(child)" />
             </td>
           </tr>

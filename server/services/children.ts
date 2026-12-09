@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm'
-import { ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, purgeDate } from '../../shared/domain/children'
+import { ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, purgeDate, recordStart } from '../../shared/domain/children'
 import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import { computedSchoolStart, type SchoolCutoff } from '../../shared/domain/schoolStart'
@@ -557,15 +557,20 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
 }
 
 /**
- * Registers the leaving day: today, in the future or up to a year back (400 left_on_too_early otherwise). A waitlist
+ * Registers the leaving day: today, in the future or up to a year back (400 left_on_too_early otherwise), and never
+ * before the record's start (recordStart; 400 left_on_before_entry with `details.entryDate`): a child that never
+ * attended is deleted instead (deleteChildRecord). A child without entry day keeps the year-back rule only. A waitlist
  * child cannot leave, only be deleted (400 waitlist_cannot_leave). A planned group change after the leaving day is
- * deleted with it.
+ * deleted with it. The move and the automatic leaving of school children set their leaving day themselves.
  */
 export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDate, today: IsoDate): void {
-  if (loadChild(db, facilityId, id).admissionStatus === 'waitlist') throw new ServiceError(400, 'waitlist_cannot_leave')
+  const row = loadChild(db, facilityId, id)
+  if (row.admissionStatus === 'waitlist') throw new ServiceError(400, 'waitlist_cannot_leave')
   if (!isValidIsoDate(leftOn)) throw new ServiceError(400, 'invalid_date')
   // A year back from today (29 February falls on 28 February).
   if (leftOn < purgeDate(today, -1)) throw new ServiceError(400, 'left_on_too_early')
+  const start = recordStart(row)
+  if (start !== null && leftOn < start) throw new ServiceError(400, 'left_on_before_entry', { entryDate: start })
   db.transaction(tx => registerLeaving(tx, id, leftOn))
 }
 
@@ -638,22 +643,38 @@ export function deleteChildRecord(
 /**
  * The facility's archived children, the latest leaving first, with the day from which their record may be deleted
  * (later while an accident report is younger than 5 years, childPurgeDate) and the accident reports still to be kept
- * today (accidentHoldOf; „Sofort löschen“ warns about them).
+ * today (accidentHoldOf; „Sofort löschen“ warns about them). A record moved to another facility names the latest move
+ * (`movedTo`: the target's name as the move stored it, as in the record's note and „Verschiebe-Protokoll“, which the
+ * same managers read, and the move day); while the new record exists its leaving cannot be taken back (`canUnleave`
+ * false, unleaveChild answers 409 child_moved_away).
  */
 export function listArchive(db: Db, facilityId: number, today: IsoDate): ArchivedChildDto[] {
   const years = getChildRetentionYears(db)
   const rows = db.select().from(children).where(eq(children.facilityId, facilityId)).all()
     .filter(row => childStatus(row, today) === 'archived')
     .sort((a, b) => b.leftOn!.localeCompare(a.leftOn!) || byName(a, b))
-  const accidents = childAccidentDays(db, rows.map(row => row.id))
+  const ids = rows.map(row => row.id)
+  const accidents = childAccidentDays(db, ids)
+  const moves = new Map<number, { facilityName: string; date: IsoDate; newRecordExists: boolean }>()
+  if (ids.length > 0) {
+    // Oldest first, so the latest move of a record wins.
+    for (const move of db.select({
+      fromChildId: childMoves.fromChildId, toChildId: childMoves.toChildId, name: childMoves.toFacilityName, date: childMoves.date,
+    }).from(childMoves).where(inArray(childMoves.fromChildId, ids)).orderBy(asc(childMoves.date), asc(childMoves.id)).all()) {
+      moves.set(move.fromChildId!, { facilityName: move.name, date: move.date, newRecordExists: move.toChildId !== null })
+    }
+  }
   return rows.map((row) => {
     const days = accidents.get(row.id) ?? []
+    const move = moves.get(row.id)
     return {
       id: row.id,
       name: `${row.firstName} ${row.lastName}`,
       leftOn: row.leftOn!,
       purgeOn: childPurgeDate(row.leftOn!, years, days.at(-1) ?? null),
       accidentHold: accidentHoldOf(days, today),
+      movedTo: move ? { facilityName: move.facilityName, date: move.date } : null,
+      canUnleave: !move?.newRecordExists,
     }
   })
 }

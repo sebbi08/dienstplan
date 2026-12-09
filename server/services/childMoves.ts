@@ -3,6 +3,7 @@ import {
   CHILD_MOVE_BLOCKS, CHILD_MOVE_STAYS, fullSelection, type ChildMoveBlock, type ChildMoveDto, type ChildMoveItem,
   type ChildMovePreviewDto, type ChildMoveProtocol, type ChildMoveSelection,
 } from '../../shared/domain/childMoves'
+import { recordStart } from '../../shared/domain/children'
 import { addDays, todayIso } from '../../shared/domain/dates'
 import { formCategoryRanks, formCategorySpot } from '../../shared/domain/formCategories'
 import { can } from '../../shared/domain/permissions'
@@ -216,14 +217,16 @@ export function moveActorOf(db: Db, user: Pick<SessionUser, 'id' | 'username' | 
  * „Sonstiges“ (created with the default flags when missing); the chosen Bögen and parent meetings; and as blocks the
  * consent answers (`copyAnswers`), the notes (`copyNotes`), the accident reports with their attachments, the health
  * fields and the contacts. It has no group, care type or Bezugserzieher, starts its group history without group, and
- * counts from the move day (`facilitySince`). Open § 34 IfSG cases (readmission pending) always go along, like the
+ * counts from the move day (`facilitySince`). It keeps a leaving day of the old record only from its own start on (the
+ * move day, or a later entry day): an earlier one would archive it at once, so it starts without. Open § 34 IfSG cases (readmission pending) always go along, like the
  * contact bans: the new facility blocks „Kommt“ until the readmission; the copies name the old facility (`movedFrom`) and
  * bring no health-office reminder (that facility's duty). Copied accident reports name it too and stay out of the new
  * facility's overview. Attendance, group history, development docs, closed IfSG cases and the info visit stay with the
  * old record. A child stamped „Kommt“ today and not „Geht“ yet is not moved (409 child_present_today): „Geht“ first.
  *
  * The old record stays in the old facility with all its data and is marked as left the day before the move (an earlier
- * leaving day stays), so the occupancy never counts the child twice; a Vormerkung becomes a left contract record. Its
+ * leaving day stays), so the occupancy never counts the child twice – also when that is before its entry day (a child
+ * moved before it started: archived at once, never planned in both facilities); a Vormerkung becomes a left contract record. Its
  * note gets „In ‹neue Einrichtung› gewechselt am …“. From then on it is a child who left: in the archive, deleted after
  * the retention period.
  *
@@ -255,13 +258,17 @@ export function moveChildToFacility(
     const takes = (block: ChildMoveBlock) => ticked.blocks.has(block)
     const keepsSchool = source.futureSchoolContactId !== null && schoolStaysOnMove(tx, childId, targetFacilityId)
     const at = now.toISOString()
+    // A leaving day from the new record's start on (a child moving now and leaving in summer) goes along; an earlier one
+    // (e.g. a child that had left already) would archive the new record at once, so it starts without one.
+    const start = recordStart({ entryDate: source.entryDate, facilitySince: today }) ?? today
+    const newLeftOn = source.leftOn !== null && source.leftOn >= start ? source.leftOn : null
 
     const newId = tx.insert(children).values({
       facilityId: targetFacilityId, facilitySince: today,
       lastName: source.lastName, firstName: source.firstName, birthDate: source.birthDate, address: source.address,
       entryDate: source.entryDate, plannedEntryDate: source.plannedEntryDate, admissionStatus: source.admissionStatus,
       waitlistedOn: source.waitlistedOn, infoMeetingDate: source.infoMeetingDate, schoolStartDate: source.schoolStartDate,
-      primarySchool: source.primarySchool, schoolDistrict: source.schoolDistrict, note: source.note, leftOn: source.leftOn,
+      primarySchool: source.primarySchool, schoolDistrict: source.schoolDistrict, note: source.note, leftOn: newLeftOn,
       futureSchoolContactId: keepsSchool ? source.futureSchoolContactId : null,
       masterUpdatedAt: source.masterUpdatedAt, masterUpdatedBy: source.masterUpdatedBy,
       ...(takes('health') && {

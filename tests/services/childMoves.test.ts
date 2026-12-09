@@ -7,7 +7,7 @@ import {
 } from '../../server/db/schema'
 import { childMovePreview, childMovesOf, moveChildToFacility } from '../../server/services/childMoves'
 import { planGroupChange } from '../../server/services/childGroupChanges'
-import { deleteChild, getChild, listArchive, unleaveChild } from '../../server/services/children'
+import { deleteChild, getChild, leaveChild, listArchive, unleaveChild, updateChildMaster } from '../../server/services/children'
 import { createConsentQuestion, listConsentQuestions } from '../../server/services/childConsents'
 import { setChildRetentionYears } from '../../server/services/appSettings'
 import { occupancyTable } from '../../server/services/occupancy'
@@ -531,10 +531,63 @@ describe('fix round 1', () => {
     expect(db.select().from(documentTypes).where(eq(documentTypes.facilityId, krippe)).all().map(type => type.name)).not.toContain('Sonstiges')
   })
 
-  it('moves an archived child with its leaving day: the new record is archived as well, the old one keeps its day', () => {
+  it('moves an archived child without its old leaving day: the new record is active, the old one keeps its day', () => {
     const id = addChild(db, 1, { leftOn: '2026-07-31' })
     const newId = moveChildToFacility(db, id, krippe, NOW)
     expect(rowOf(id).leftOn).toBe('2026-07-31')
-    expect(rowOf(newId)).toMatchObject({ leftOn: '2026-07-31', facilitySince: TODAY })
+    expect(rowOf(newId)).toMatchObject({ leftOn: null, facilitySince: TODAY })
+  })
+})
+
+describe('moving a child that left or has not started', () => {
+  it('makes a deregistered child\'s new record active and editable; the old one stays archived and moved (scenario C)', () => {
+    const id = addChild(db, 1, { firstName: 'Anna', lastName: 'Berta', entryDate: '2026-09-01' })
+    leaveChild(db, 1, id, '2026-10-01', TODAY)
+    const newId = moveChildToFacility(db, id, krippe, NOW)
+    expect(rowOf(newId)).toMatchObject({ leftOn: null, facilityId: krippe, facilitySince: TODAY })
+    expect(rowOf(id).leftOn).toBe('2026-10-01')
+    const traeger = traegerOf(krippe)
+    expect(getChild(db, traeger, newId, TODAY)).toMatchObject({ status: 'active', canEdit: true })
+    const master = getChild(db, traeger, newId, TODAY).master
+    updateChildMaster(db, traeger, krippe, newId, { ...master, note: 'neu' }, TODAY, NOW)
+    expect(rowOf(newId).note).toBe('neu')
+    expect(listArchive(db, krippe, TODAY)).toEqual([])
+    expect(listArchive(db, 1, TODAY)).toMatchObject([
+      { id, leftOn: '2026-10-01', movedTo: { facilityName: 'Krippe', date: TODAY }, canUnleave: false },
+    ])
+  })
+
+  it('carries a leaving day from the new record\'s start on over (moves now, leaves in summer), drops an earlier one', () => {
+    const summer = addChild(db, 1, { entryDate: '2026-09-01', leftOn: '2027-07-31' })
+    const summerNew = moveChildToFacility(db, summer, krippe, NOW)
+    expect(rowOf(summerNew).leftOn).toBe('2027-07-31')
+    expect(rowOf(summer).leftOn).toBe(YESTERDAY)
+    // Leaving on the move day itself: the new record has that one day.
+    const today = addChild(db, 1, { entryDate: '2026-09-01', leftOn: TODAY })
+    expect(rowOf(moveChildToFacility(db, today, krippe, NOW)).leftOn).toBe(TODAY)
+    // A future entry: a leaving day before it (old data) is dropped, one from the entry on goes along.
+    const early = addChild(db, 1, { entryDate: '2027-01-01', leftOn: '2026-12-01' })
+    expect(rowOf(moveChildToFacility(db, early, krippe, NOW)).leftOn).toBeNull()
+    const later = addChild(db, 1, { entryDate: '2027-01-01', leftOn: '2027-01-01' })
+    expect(rowOf(moveChildToFacility(db, later, krippe, NOW)).leftOn).toBe('2027-01-01')
+  })
+
+  it('archives the old record of a child moved before it started from yesterday, before its entry: never planned twice', () => {
+    const id = addChild(db, 1, { entryDate: '2027-01-01' })
+    const newId = moveChildToFacility(db, id, krippe, NOW)
+    expect(rowOf(id)).toMatchObject({ entryDate: '2027-01-01', leftOn: YESTERDAY })
+    const traeger = traegerOf(1)
+    expect(getChild(db, traeger, id, TODAY).status).toBe('archived')
+    expect(getChild(db, traegerOf(krippe), newId, TODAY)).toMatchObject({ status: 'planned', leftOn: null })
+  })
+
+  it('offers „Abmeldung zurücknehmen“ in the archive again once the new record is deleted, still naming the move', () => {
+    const id = addChild(db, 1)
+    const newId = moveChildToFacility(db, id, krippe, NOW)
+    expect(listArchive(db, 1, TODAY)).toMatchObject([{ id, movedTo: { facilityName: 'Krippe', date: TODAY }, canUnleave: false }])
+    deleteChild(db, krippe, newId)
+    expect(listArchive(db, 1, TODAY)).toMatchObject([{ id, movedTo: { facilityName: 'Krippe', date: TODAY }, canUnleave: true }])
+    const plain = addChild(db, 1, { leftOn: '2026-09-30' })
+    expect(listArchive(db, 1, TODAY).find(row => row.id === plain)).toMatchObject({ movedTo: null, canUnleave: true })
   })
 })

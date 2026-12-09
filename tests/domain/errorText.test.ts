@@ -34,6 +34,11 @@ describe('the text of a failed API call', () => {
     expect(errorMessage(failed('break_outside_work', { employeeId: 3, weekday: 0, name: 'Anna', kind: 'day' })))
       .toBe(`Anna, Tag: ${de.errors.break_outside_work}`)
   })
+  it('names the entry day of a leaving day before it, and has a plain text without it', () => {
+    expect(errorMessage(failed('left_on_before_entry', { entryDate: '2027-01-01' })))
+      .toBe('Das Austrittsdatum darf nicht vor dem Eintritt (01.01.2027) liegen. Ein Kind, das noch nicht angefangen hat, wird gelöscht statt abgemeldet.')
+    expect(errorMessage(failed('left_on_before_entry'))).toBe(de.errors.left_on_before_entry)
+  })
   it('keeps the plain texts and the generic one', () => {
     expect(errorMessage(failed('login_invalid'))).toBe(de.errors.login_invalid)
     expect(errorMessage(failed('no_such_code'))).toBe(de.errors.generic)
