@@ -39,14 +39,16 @@ function summaryLeave(db: Db, employeeId: number, year: number, month: number, t
 /**
  * „mit heute“ under „Stundenkonto aktuell“: the balance until yesterday plus today's Ist − Soll, today's records counted
  * as a finished day (computeDay with today inside the records' range; a full-day absence or „Im Dienst erkrankt“ count
- * as usual). null while tracking is off, the person is not employed today, nothing is recorded today or a record is open.
+ * as usual). null while tracking is off, the person is not employed today, today lies before „Stundenkonto ab“, nothing
+ * is recorded today or a record is open.
  */
 function balanceWithToday(
   db: Db, employee: EmployeeRecord, today: IsoDate, nowMinutes: Minutes, balance: number, actual: ActualTime | undefined,
 ): number | null {
   const worked = todayWorkedOf(db, employee, today, nowMinutes)
   if (worked === null || worked.open) return null
-  if (!countsForBalance(employee.info, today)) return balance
+  // Before „Stundenkonto ab“ today adds nothing: the line would only repeat the balance.
+  if (!countsForBalance(employee.info, today)) return null
   const withToday: ActualTime = {
     from: actual?.from ?? today, today: addDays(today, 1),
     minutesByDate: new Map([[today, worked.minutes]]), plannedDates: actual?.plannedDates,

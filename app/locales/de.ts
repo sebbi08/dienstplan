@@ -305,6 +305,8 @@ export const de = {
     todayWorked: (hours: string, open: boolean) => `Heute gearbeitet${open ? ' bisher' : ''}: ${hours} h`,
     // Under today's „Ist“ on the time page while a record is open (counted until now).
     stillRunning: 'läuft noch',
+    // Today's row on the time page with recorded time (instead of „heute und später – zählt nach Plan“).
+    todayNotInBalance: 'heute – kommt erst morgen ins Stundenkonto',
     recorded: 'Ist', planned: 'Plan', difference: 'Differenz', records: 'Stempelzeiten', hints: 'Hinweise',
     edited: 'nachgetragen', changed: 'geändert', addRecord: 'Zeitraum hinzufügen', openRecords: 'Offene Zeiträume',
     /** The box „Übersicht“ above „Offene Zeiträume“: hours and leave of the chosen person and month. */

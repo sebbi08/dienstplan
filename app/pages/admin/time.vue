@@ -248,11 +248,11 @@ function change(nextYear: number, nextMonth: number) {
             <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-plus" :label="de.time.addRecord" @click="addRecord(day)" />
             <span v-if="day.usesRecords" class="ml-auto text-xs text-gray-500">{{ de.time.recorded }} {{ formatDuration(day.recordedMinutes) }}</span>
             <!-- Today: the time worked so far (not yet in the hours account); an open record counts until now. -->
-            <span v-else-if="day.todayWorked" class="ml-auto text-xs text-gray-500">
-              {{ de.time.recorded }} {{ formatDuration(day.todayWorked.minutes) }}<template v-if="day.todayWorked.open"> ({{ de.time.stillRunning }})</template>
+            <span v-else-if="day.todayRecorded" class="ml-auto text-xs text-gray-500">
+              {{ de.time.recorded }} {{ formatDuration(day.todayRecorded.minutes) }}<template v-if="day.todayRecorded.open"> ({{ de.time.stillRunning }})</template>
             </span>
           </div>
-          <div v-if="!day.usesRecords" class="text-xs text-gray-400">{{ day.date >= todayDate ? de.time.todayPlanned : de.time.beforeStart }}</div>
+          <div v-if="!day.usesRecords" class="text-xs text-gray-400">{{ day.todayRecorded ? de.time.todayNotInBalance : day.date >= todayDate ? de.time.todayPlanned : de.time.beforeStart }}</div>
           <div v-if="day.lateMinutes !== null" class="text-xs text-red-600">{{ de.time.lateBy(day.lateMinutes) }}</div>
           <div v-if="day.earlyMinutes !== null" class="text-xs text-blue-600">{{ de.time.earlyBy(day.earlyMinutes) }}</div>
           <div v-if="day.warnings.length" class="text-xs text-amber-700">
@@ -331,9 +331,9 @@ function change(nextYear: number, nextMonth: number) {
             </td>
             <td class="px-2 py-1.5 text-right">
               <span v-if="day.usesRecords">{{ formatDuration(day.recordedMinutes) }}</span>
-              <template v-else-if="day.todayWorked">
-                <span>{{ formatDuration(day.todayWorked.minutes) }}</span>
-                <div v-if="day.todayWorked.open" class="text-xs text-gray-500">{{ de.time.stillRunning }}</div>
+              <template v-else-if="day.todayRecorded">
+                <span :title="de.time.todayNotInBalance">{{ formatDuration(day.todayRecorded.minutes) }}</span>
+                <div v-if="day.todayRecorded.open" class="text-xs text-gray-500">{{ de.time.stillRunning }}</div>
               </template>
               <span v-else class="text-xs text-gray-400" :title="day.date >= todayDate ? de.time.todayPlanned : de.time.beforeStart">–</span>
             </td>

@@ -6,7 +6,7 @@ import { addDays, daysInMonth, isWeekend, monthDates, toIsoDate, weekday } from 
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { holidayIn } from '../../shared/domain/holidays'
 import { isPrivateCode, maskPrivateEntry } from '../../shared/domain/maternity'
-import { dayCreditedMinutes, isHomeOffice, mayStampVia, recordedDay, todayWorked, type TodayWorked } from '../../shared/domain/stamping'
+import { dayCreditedMinutes, isHomeOffice, mayStampVia, recordedDay, todayRecorded, todayWorked, type TodayWorked } from '../../shared/domain/stamping'
 import { countsForBalance, isEmployedOn } from '../../shared/domain/targets'
 import { dayMarks, summarizeMarks } from '../../shared/domain/timeMarks'
 import { formatTime } from '../../shared/domain/time'
@@ -316,9 +316,9 @@ export function getTimeMonth(
       // Stamped, but the plan counts: „Im Dienst erkrankt“ or a whole Büro/home-office day – one neutral note for both.
       planCounted: records.length > 0 && (sickLeave !== null || dayEntries.some(isFullDayTimed)),
       ...marks,
-      // Today's row: the time worked so far for „Ist“ (an open record until now); it stays out of every sum.
-      todayWorked: date === today && actual !== undefined && actual.from <= today && isEmployedOn(employee.info, date)
-        ? todayWorked(records, dayEntries, employee.breakMode, nowMinutes)
+      // Today's row: „Ist“ so far, gross like the other days (an open record until now); it stays out of every sum.
+      todayRecorded: date === today && actual !== undefined && actual.from <= today && isEmployedOn(employee.info, date)
+        ? todayRecorded(records, dayEntries, nowMinutes)
         : null,
     }
   })

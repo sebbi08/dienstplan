@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { employees } from '../../server/db/schema'
+import { employees, longAbsences } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { getBalanceOverview } from '../../server/services/balances'
 import { createClosure } from '../../server/services/closures'
+import { saveEarlySickLeave } from '../../server/services/earlySickLeaves'
 import { addAdjustment, createEmployee, setEntitlement } from '../../server/services/employees'
 import { applyToCells } from '../../server/services/entries'
 import { getLeaveAccount } from '../../server/services/leave'
@@ -197,10 +198,10 @@ describe('today’s worked time on the time page (row „Ist“ and „mit heute
 
   it('shows nothing extra while nothing is recorded today', () => {
     const result = page()
-    expect(result.days.find(day => day.date === TODAY)!.todayWorked).toBeNull()
+    expect(result.days.find(day => day.date === TODAY)!.todayRecorded).toBeNull()
     expect(result.summary.balanceWithToday).toBeNull()
     // Other days never carry it.
-    expect(result.days.filter(day => day.todayWorked !== null)).toEqual([])
+    expect(result.days.filter(day => day.todayRecorded !== null)).toEqual([])
   })
 
   it('counts an open record until now and marks it, without „mit heute“ and without changing the account', () => {
@@ -208,7 +209,7 @@ describe('today’s worked time on the time page (row „Ist“ and „mit heute
     stamp(db, anna, 'in', 'self', at('07:00'))
     const result = page()
     const row = result.days.find(day => day.date === TODAY)!
-    expect(row.todayWorked).toEqual({ minutes: NOW - 420, open: true })
+    expect(row.todayRecorded).toEqual({ minutes: NOW - 420, open: true })
     // The sheet's own figures for today stay as before: Ist of closed records only, credited from the plan.
     expect(row).toMatchObject({ usesRecords: false, recordedMinutes: 0, counted: 465 })
     expect(result.summary.balanceWithToday).toBeNull()
@@ -219,7 +220,7 @@ describe('today’s worked time on the time page (row „Ist“ and „mit heute
     stamp(db, anna, 'in', 'self', at('07:00'))
     stamp(db, anna, 'out', 'self', at('14:00'))
     const result = page()
-    expect(result.days.find(day => day.date === TODAY)!.todayWorked).toEqual({ minutes: 420, open: false })
+    expect(result.days.find(day => day.date === TODAY)!.todayRecorded).toEqual({ minutes: 420, open: false })
     const [balance] = getBalanceOverview(db, 1, 2026, 12, TODAY)
     expect(result.summary.balance).toBe(balance!.today)
     // 07. and 08.12. nothing stamped: −2 × 468 until yesterday; today 7:00 worked against 7:48.
@@ -228,15 +229,15 @@ describe('today’s worked time on the time page (row „Ist“ and „mit heute
     expect(result.summary.monthDelta).toBe(-2 * TARGET)
     // The balance tile is month-independent: also on another month.
     expect(page(11).summary.balanceWithToday).toBe(result.summary.balanceWithToday)
-    expect(page(11).days.every(day => day.todayWorked === null)).toBe(true)
+    expect(page(11).days.every(day => day.todayRecorded === null)).toBe(true)
   })
 
   it('counts the planned break with automatic breaks, and a whole-day absence credits only the target', () => {
     db.update(employees).set({ breakMode: 'auto' }).where(eq(employees.id, anna)).run()
     stamp(db, anna, 'in', 'self', at('07:00'))
     stamp(db, anna, 'out', 'self', at('14:00'))
-    // 7 h present, the planned 30 min of M deducted.
-    expect(todayRow().todayWorked).toEqual({ minutes: 390, open: false })
+    // „Ist“ stays gross like on the other days; „mit heute“ credits 7 h present minus the planned 30 min of M.
+    expect(todayRow().todayRecorded).toEqual({ minutes: 420, open: false })
     expect(page().summary.balanceWithToday).toBe(-2 * TARGET + (390 - TARGET))
     applyToCells(db, leitung, 1, [{ employeeId: anna, date: TODAY }], 'replace', { kind: 'code', codeId: codeId(db, 'vacation') })
     expect(page().summary.balanceWithToday).toBe(-2 * TARGET)
@@ -246,8 +247,51 @@ describe('today’s worked time on the time page (row „Ist“ and „mit heute
     stamp(db, anna, 'in', 'self', at('07:00'))
     stamp(db, anna, 'out', 'self', at('14:00'))
     setTimeTrackingFrom(db, 1, '2026-12-10')
-    expect(todayRow().todayWorked).toBeNull()
+    expect(todayRow().todayRecorded).toBeNull()
     expect(page().summary.balanceWithToday).toBeNull()
+  })
+
+  it('„Im Dienst erkrankt“ today: the plan counts in full, the stamped time stays the row’s „Ist“ without a difference', () => {
+    stamp(db, anna, 'in', 'self', at('07:00'))
+    stamp(db, anna, 'out', 'self', at('10:00'))
+    saveEarlySickLeave(db, leitung, 1, { employeeId: anna, date: TODAY, leftAt: 600 }, at('14:30'))
+    const result = page()
+    expect(result.days.find(day => day.date === TODAY)!.todayRecorded).toEqual({ minutes: 180, open: false })
+    // M credits 7:45 (465) whatever was stamped.
+    expect(result.summary.balanceWithToday).toBe(-2 * TARGET + (465 - TARGET))
+  })
+
+  it('Langzeitkrank from today credits the target: „mit heute“ equals the balance', () => {
+    stamp(db, anna, 'in', 'self', at('07:00'))
+    stamp(db, anna, 'out', 'self', at('14:00'))
+    db.insert(longAbsences).values({ employeeId: anna, reason: 'sick', start: TODAY, end: null, createdAt: 'x', updatedAt: 'x' }).run()
+    expect(page().summary.balanceWithToday).toBe(-2 * TARGET)
+  })
+
+  it('home office only today counts as recorded, in the row and in „mit heute“', () => {
+    applyToCells(db, leitung, 1, [{ employeeId: anna, date: TODAY }], 'replace', { kind: 'shift', templateId: templateId(db, 'M'), homeOffice: true })
+    const result = page()
+    // 7:45–16:00 without the planned break 11:40–12:10.
+    expect(result.days.find(day => day.date === TODAY)!.todayRecorded).toEqual({ minutes: 465, open: false })
+    expect(result.summary.balanceWithToday).toBe(-2 * TARGET + (465 - TARGET))
+  })
+
+  it('is null before „Stundenkonto ab“ (it would only repeat the balance); the row still shows „Ist“', () => {
+    stamp(db, anna, 'in', 'self', at('07:00'))
+    stamp(db, anna, 'out', 'self', at('14:00'))
+    db.update(employees).set({ balanceFrom: '2026-12-10' }).where(eq(employees.id, anna)).run()
+    const result = page()
+    expect(result.summary.balanceWithToday).toBeNull()
+    expect(result.days.find(day => day.date === TODAY)!.todayRecorded).toEqual({ minutes: 420, open: false })
+  })
+
+  it('is null for a person no longer employed today', () => {
+    const bea = addEmployee(db, 'Bea', { validFrom: '2026-12-07', leftOn: '2026-12-08' })
+    stamp(db, bea, 'in', 'self', at('07:00'))
+    stamp(db, bea, 'out', 'self', at('14:00'))
+    const result = getTimePage(db, 1, bea, 2026, 12, TODAY, NOW, true, false)
+    expect(result.days.find(day => day.date === TODAY)!.todayRecorded).toBeNull()
+    expect(result.summary.balanceWithToday).toBeNull()
   })
 })
 

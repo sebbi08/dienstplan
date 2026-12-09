@@ -2645,13 +2645,17 @@ export interface TimeDayDto {
   /** Minutes the last departure lay before the last planned work end, when more than the tolerance and switched on. */
   earlyMinutes: number | null
   /**
-   * Today's row only (tracking active, employed today, at least one record or home-office minute): the worked time so far
-   * for „Ist“, an open record counted until now (`open`: „läuft noch“). It never counts in sums or the hours account.
+   * Today's row only (tracking active, employed today, at least one record or home-office minute): „Ist“ so far, the
+   * same kind of value as `recordedMinutes` on the other days (todayRecorded: nothing deducted), an open record counted
+   * until now (`open`: „läuft noch“). It never counts in sums or the hours account.
    */
-  todayWorked: TodayWorkedDto | null
+  todayRecorded: TodayWorkedDto | null
 }
 
-/** „Heute gearbeitet“: today's credited minutes so far (shared/domain/stamping.ts todayWorked); `open` = still clocked in. */
+/**
+ * Minutes of today so far and whether a record is still open: „Heute gearbeitet“ / „mit heute“ credited
+ * (shared/domain/stamping.ts todayWorked), the time page's „Ist“ of today as recorded (todayRecorded).
+ */
 export type TodayWorkedDto = TodayWorked
 
 /** A whole working day without times on the time page: „Büro (ganzer Tag): 7:48 (Tagessoll)“. */
@@ -2726,7 +2730,8 @@ export interface TimeSummaryDto {
   balanceUntil: IsoDate
   /**
    * „mit heute“: `balance` plus today's Ist − Soll (today's records as a finished day would count them). Only with active
-   * tracking, employed today, at least one record or home-office minute today and no record open; else null.
+   * tracking, employed today, today counting in the account (from „Stundenkonto ab“), at least one record or home-office
+   * minute today and no record open; else null.
    */
   balanceWithToday: number | null
   /**

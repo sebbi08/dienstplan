@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditedMinutes, mayStampVia, plannedBreakMinutes, todayWorked } from '../../shared/domain/stamping'
+import { creditedMinutes, mayStampVia, plannedBreakMinutes, todayRecorded, todayWorked } from '../../shared/domain/stamping'
 
 const day = (...spans: [number, number][]) => spans.map(([start, end]) => ({ start, end }))
 
@@ -51,8 +51,34 @@ describe('todayWorked („Heute gearbeitet“)', () => {
     expect(todayWorked([{ start: 420, end: null }], [shift], 'auto', now)).toEqual({ minutes: 420, open: true })
     expect(todayWorked(day([420, 870]), [shift], 'auto', now)).toEqual({ minutes: 420, open: false })
   })
+  it('while clocked in, deducts only the part of the planned break before now', () => {
+    const open = [{ start: 420, end: null }]
+    // 08:00: one hour, the break at 12:00 is still ahead.
+    expect(todayWorked(open, [shift], 'auto', 480)).toEqual({ minutes: 60, open: true })
+    // 12:15: 5:15 present, 15 minutes of the break so far.
+    expect(todayWorked(open, [shift], 'auto', 735)).toEqual({ minutes: 300, open: true })
+    // An additional break entry later in the day is not deducted in advance either.
+    const extra = { kind: 'break' as const, creditMode: null, start: 840, end: 855, breakStart: null, breakEnd: null }
+    expect(todayWorked(open, [shift, extra], 'auto', 780)).toEqual({ minutes: 360 - 30, open: true })
+    // Once clocked out, the whole planned break counts as for a finished day.
+    expect(todayWorked(day([420, 780]), [shift, extra], 'auto', 780)).toEqual({ minutes: 360 - 45, open: false })
+  })
   it('counts home office as stamped, also without any record', () => {
     expect(todayWorked([], [homeOffice], 'stamp', now)).toEqual({ minutes: 120, open: false })
     expect(todayWorked(day([420, 720]), [homeOffice], 'stamp', now)).toEqual({ minutes: 300 + 120, open: false })
+  })
+})
+
+describe('todayRecorded („Ist“ of today on the time page)', () => {
+  const now = 14 * 60 + 30
+  const shift = { kind: 'shift' as const, creditMode: null, start: 420, end: 930, breakStart: 720, breakEnd: 750 }
+  const homeOffice = { kind: 'shift' as const, creditMode: null, start: 840, end: 960, breakStart: null, breakEnd: null, homeOffice: true }
+
+  it('is gross like the other days: nothing deducted, also with an open record counted until now', () => {
+    expect(todayRecorded([], [shift], now)).toBeNull()
+    expect(todayRecorded(day([420, 840]), [shift], now)).toEqual({ minutes: 420, open: false })
+    expect(todayRecorded([{ start: 420, end: null }], [shift], now)).toEqual({ minutes: 450, open: true })
+    expect(todayRecorded(day([420, 720]), [homeOffice], now)).toEqual({ minutes: 300 + 120, open: false })
+    expect(todayRecorded([], [homeOffice], now)).toEqual({ minutes: 120, open: false })
   })
 })

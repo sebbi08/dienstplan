@@ -10,7 +10,7 @@ Die Mitarbeitenden stempeln am Kita-Tablet mit ihrer PIN (oder, wenn du es erlau
 
 Darunter steht je Tag: geplanter Dienst, gestempelte Zeiten, die Differenz und Hinweise. Am Handy steht statt der
 Tabelle eine Karte je Tag. Bei **heute** zeigt „Ist“ die bisher gearbeitete Zeit; ist die Person noch eingestempelt,
-steht darunter „läuft noch“ und die Differenz kommt erst nach dem Ausstempeln.
+steht dabei „läuft noch“ und die Differenz kommt erst nach dem Ausstempeln. Ins Stundenkonto kommt der Tag erst morgen.
 
 - **Zeit ändern:** Tippe auf eine gestempelte Zeit und ändere sie. Mit **„Zeitraum hinzufügen“** trägst du eine
   fehlende Zeit nach.

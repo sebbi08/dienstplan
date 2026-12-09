@@ -12,12 +12,13 @@ export function recordedDifference(day: TimeDayDto): number | null {
 }
 
 /**
- * Today's row: the time worked so far minus the plan's credit, once nothing is open any more (while clocked in the cell
- * stays empty); null on other days and where recordedDifference shows none (absences, „Im Dienst erkrankt“).
+ * Today's row: „Ist“ so far minus the plan's credit, as recordedDifference on the other days, once nothing is open any
+ * more (while clocked in the cell stays empty); null on other days and where recordedDifference shows none (absences,
+ * „Im Dienst erkrankt“).
  */
 export function todayDifference(day: TimeDayDto): number | null {
-  if (day.todayWorked === null || day.todayWorked.open || day.targetCredit || day.sickLeave) return null
-  return day.todayWorked.minutes - day.plannedMinutes
+  if (day.todayRecorded === null || day.todayRecorded.open || day.targetCredit || day.sickLeave) return null
+  return day.todayRecorded.minutes - day.plannedMinutes
 }
 
 /** The column „Differenz“: the finished days (recordedDifference) and today's row (todayDifference). */

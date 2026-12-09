@@ -21,7 +21,7 @@ describe('the records whose times carry the late / early mark', () => {
 describe('the sum of the column „Differenz“ for the box „Übersicht“', () => {
   const sheetDay = (date: string, more: Partial<TimeDayDto> = {}) => ({
     date, inBalance: true, usesRecords: true, targetCredit: false, sickLeave: null, recordedMinutes: 480, plannedMinutes: 465,
-    todayWorked: null, ...more,
+    todayRecorded: null, ...more,
   }) as TimeDayDto
 
   it('adds up exactly what the column shows, also before „Stundenkonto ab“', () => {
@@ -36,13 +36,13 @@ describe('the sum of the column „Differenz“ for the box „Übersicht“', (
   })
 
   it('shows today’s difference once nothing is open, but leaves it out of the sum (the month tile ends yesterday)', () => {
-    const today = (todayWorked: TimeDayDto['todayWorked'], more: Partial<TimeDayDto> = {}) =>
-      sheetDay('2026-10-05', { usesRecords: false, recordedMinutes: 0, todayWorked, ...more })
+    const today = (todayRecorded: TimeDayDto['todayRecorded'], more: Partial<TimeDayDto> = {}) =>
+      sheetDay('2026-10-05', { usesRecords: false, recordedMinutes: 0, todayRecorded, ...more })
     expect(shownDifference(today({ minutes: 500, open: false }))).toBe(35)
     expect(shownDifference(today({ minutes: 500, open: true }))).toBeNull()
     expect(shownDifference(today(null))).toBeNull()
     expect(shownDifference(today({ minutes: 500, open: false }, { targetCredit: true }))).toBeNull()
-    expect(todayDifference(sheetDay('2026-10-01', { todayWorked: null }))).toBeNull()
+    expect(todayDifference(sheetDay('2026-10-01', { todayRecorded: null }))).toBeNull()
     expect(shownDifference(sheetDay('2026-10-01'))).toBe(15)
     expect(differenceSum([sheetDay('2026-10-01'), today({ minutes: 500, open: false })])).toBe(15)
   })
