@@ -8,7 +8,7 @@ import { listEmployeeDocuments, uploadEmployeeDocument } from '../../server/serv
 import { deleteTemplate, uploadTemplate, type TemplateActor } from '../../server/services/printTemplates'
 import {
   createSignRequest, declineMyRequest, deleteSignRequest, listMySignRequests, listSignRequests, mySignRequestCount,
-  overdueSignRequestCount, readMySignRequestFile, readSignRequestFile, remindSignRequest, signMyRequest, withdrawSignRequest,
+  readMySignRequestFile, readSignRequestFile, remindSignRequest, signMyRequest, signRequestCounts, withdrawSignRequest,
   type SignRequestInput, type SignSender,
 } from '../../server/services/signRequests'
 import { finishedSignRequests } from '../../server/services/signRequestRecords'
@@ -132,7 +132,7 @@ describe('requests to sign', () => {
     expect(list.requests.map(request => [request.title, request.overdue, request.sentBy])).toEqual([['Zweite', true, 'leitung'], ['Erste', false, 'leitung']])
     expect(mySignRequestCount(db, anna, TODAY)).toEqual({ count: 2, overdue: 1 })
     expect(mySignRequestCount(db, ben, TODAY)).toEqual({ count: 1, overdue: 0 })
-    expect(overdueSignRequestCount(db, leitung, TODAY)).toBe(1)
+    expect(signRequestCounts(db, leitung, TODAY).overdue).toBe(1)
     // Another person's request is not found.
     const bensRecipient = recipientOf(ben).id
     expect(errorCode(() => readMySignRequestFile(db, mine(anna), bensRecipient))).toBe('sign_request_not_found')
@@ -237,8 +237,8 @@ describe('requests to sign', () => {
     expect(errorCode(() => readSignRequestFile(db, leitung, fromInternal))).toBe('sign_request_not_found')
     expect(listSignRequests(db, traeger, TODAY).map(request => request.id)).toContain(fromInternal)
     // Overdue ones count only where they are seen.
-    expect(overdueSignRequestCount(db, traeger, '2026-12-01')).toBe(4)
-    expect(overdueSignRequestCount(db, leitung, '2026-12-01')).toBe(1)
+    expect(signRequestCounts(db, traeger, '2026-12-01').overdue).toBe(4)
+    expect(signRequestCounts(db, leitung, '2026-12-01').overdue).toBe(1)
     // Another facility sees none of them.
     const krippe = addFacility(db, 'Krippe')
     const otherLeitung = sender(addUser(db, 'leitung-krippe', 'admin', null, krippe))

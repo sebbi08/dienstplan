@@ -22,6 +22,11 @@ export const SIGN_REQUEST_MAX_RECIPIENTS = 200
  * finished (signed, declined, withdrawn); the app deletes nothing by itself.
  */
 export const SIGN_REQUEST_RETENTION_YEARS = 1
+/**
+ * „Zurückgekommen“ for the senders: a recipient who signed or declined counts as new (Mitarbeitende, its tab, „Offen für
+ * dich“, „neu“ in the list) only within this many days, besides only since the account last opened the tab.
+ */
+export const SIGN_RETURN_DAYS = 14
 
 /** The sign-only unlock of the tablet ends after this long without use … */
 export const SIGN_UNLOCK_IDLE_MS = 3 * 60 * 1000

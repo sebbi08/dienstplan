@@ -1295,6 +1295,8 @@ export const signRequestFields = z.object({
 export const signRequestRecipientSchema = z.object({ recipientId: z.number().int().positive().nullable().default(null) })
 /** „Nicht unterschreiben“ with a reason (the service checks 1 to DECLINE_REASON_MAX characters after trimming). */
 export const signDeclineSchema = z.object({ reason: z.string().max(DECLINE_REASON_MAX + 100) })
+/** Mitarbeitende → Unterschriften opened: the returns are seen up to `seenAt`, the `listedAt` of the list shown (ISO). */
+export const signReturnsSeenSchema = z.object({ seenAt: z.iso.datetime({ offset: true }) })
 
 // „Infogespräche & Hospitationen“: the shapes; lengths, dates and e-mail are checked by the service (shared/domain/visits.ts,
 // German messages), so the limits here only keep oversized bodies out.

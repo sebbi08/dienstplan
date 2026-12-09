@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
-import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
+import { addDays, isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can } from '../../shared/domain/permissions'
 import { FOLDER_PERMISSION, type EmployeeDocumentFolder } from '../../shared/domain/personnel'
 import { seesAudience, type AudienceKey } from '../../shared/domain/audience'
 import {
-  DECLINE_REASON_MAX, SIGN_REQUEST_MAX_RECIPIENTS, SIGN_REQUEST_NOTE_MAX, SIGN_REQUEST_TITLE_MAX, isOverdue, signedDocumentTitle,
+  DECLINE_REASON_MAX, SIGN_REQUEST_MAX_RECIPIENTS, SIGN_REQUEST_NOTE_MAX, SIGN_REQUEST_TITLE_MAX, SIGN_RETURN_DAYS, isOverdue,
+  signedDocumentTitle,
 } from '../../shared/domain/signRequests'
 import type { IsoDate } from '../../shared/domain/types'
 import type { MySignRequestsDto, SignRequestCountsDto, SignRequestDto, SignRequestRecipientDto } from '../../shared/types/api'
@@ -194,7 +195,7 @@ function visibleRequests(db: Db, sender: SignSender) {
 export function listSignRequests(db: Db, sender: SignSender, today: IsoDate): SignRequestDto[] {
   const requests = visibleRequests(db, sender)
   if (requests.length === 0) return []
-  const isNew = newReturnTest(db, sender.id)
+  const isNew = newReturnTest(db, sender.id, today)
   const recipients = db.select({
     id: signRequestRecipients.id, requestId: signRequestRecipients.requestId, employeeId: signRequestRecipients.employeeId,
     name: employees.name, status: signRequestRecipients.status, signedAt: signRequestRecipients.signedAt,
@@ -238,27 +239,30 @@ type ReturnState = { status: SignRequestRecipientDto['status']; signedAt: string
 
 /**
  * Whether a recipient came back (signed or declined) after the account last opened Mitarbeitende → Unterschriften
- * (users.sign_returns_seen_at, the same ISO format as signedAt/declinedAt, so the strings compare). Without a value
- * (an account not created through the app) nothing is new until the tab is opened once.
+ * (users.sign_returns_seen_at, the same ISO format as signedAt/declinedAt, so the strings compare) and within the last
+ * SIGN_RETURN_DAYS days (from the start of that day) – so an account that only later gets signRequests.manage is not
+ * greeted with every return since it was created. Without a value (an account not created through the app) nothing is
+ * new until the tab is opened once.
  */
-function newReturnTest(db: Db, userId: number): (recipient: ReturnState) => boolean {
+function newReturnTest(db: Db, userId: number, today: IsoDate): (recipient: ReturnState) => boolean {
   const seenAt = db.select({ seenAt: users.signReturnsSeenAt }).from(users).where(eq(users.id, userId)).get()?.seenAt ?? null
+  const since = addDays(today, -SIGN_RETURN_DAYS)
+  const fresh = (at: string | null) => at !== null && seenAt !== null && at > seenAt && at >= since
   return (recipient) => {
-    if (seenAt === null) return false
-    if (recipient.status === 'signed') return recipient.signedAt !== null && recipient.signedAt > seenAt
-    if (recipient.status === 'declined') return recipient.declinedAt !== null && recipient.declinedAt > seenAt
+    if (recipient.status === 'signed') return fresh(recipient.signedAt)
+    if (recipient.status === 'declined') return fresh(recipient.declinedAt)
     return false
   }
 }
 
 /**
  * „Zurückgekommen“: of the requests the sender may see (exactly those of the list, listSignRequests), the recipients who
- * signed and who declined since the account last opened the tab – per account, so the Leitung looking does not clear it
- * for the Träger.
+ * signed and who declined since the account last opened the tab (newReturnTest) – per account, so the Leitung looking
+ * does not clear it for the Träger.
  */
-function signReturnCounts(db: Db, sender: SignSender, requestIds: number[]): { signReturned: number; signDeclined: number } {
+function signReturnCounts(db: Db, sender: SignSender, requestIds: number[], today: IsoDate): { signReturned: number; signDeclined: number } {
   if (requestIds.length === 0) return { signReturned: 0, signDeclined: 0 }
-  const isNew = newReturnTest(db, sender.id)
+  const isNew = newReturnTest(db, sender.id, today)
   const returned = db.select({ status: signRequestRecipients.status, signedAt: signRequestRecipients.signedAt, declinedAt: signRequestRecipients.declinedAt })
     .from(signRequestRecipients)
     .where(and(inArray(signRequestRecipients.requestId, requestIds), inArray(signRequestRecipients.status, ['signed', 'declined']))).all()
@@ -270,26 +274,25 @@ function signReturnCounts(db: Db, sender: SignSender, requestIds: number[]): { s
 }
 
 /**
- * The senders' counts at „Mitarbeitende“ and its tab „Unterschriften“ (and in „Offen für dich“): the overdue requests
- * (overdueSignRequestCount) and what came back since the account last opened the tab.
+ * The senders' counts at „Mitarbeitende“ and its tab „Unterschriften“ (and in „Offen für dich“): the requests they see
+ * with someone still open after the due date, and what came back since the account last opened the tab.
  */
 export function signRequestCounts(db: Db, sender: SignSender, today: IsoDate): SignRequestCountsDto {
   const requests = visibleRequests(db, sender)
-  return { count: overdueOf(db, requests, today), ...signReturnCounts(db, sender, requests.map(request => request.id)) }
+  return { overdue: overdueOf(db, requests, today), ...signReturnCounts(db, sender, requests.map(request => request.id), today) }
 }
 
 /**
- * The sender opened Mitarbeitende → Unterschriften: what came back until now is seen – for the own account only (the
- * value is per account, across the facilities of a Träger).
+ * The sender opened Mitarbeitende → Unterschriften: what came back until `seenAt` – the moment the list shown was read
+ * (SignRequestListDto.listedAt) – is seen, for the own account only (the value is per account, across the facilities of
+ * a Träger). Never later than now and never backwards, so a return after the list was read stays new.
  */
-export function markSignReturnsSeen(db: Db, sender: SignSender, now: Date = new Date()): void {
+export function markSignReturnsSeen(db: Db, sender: SignSender, seenAt: Date, now: Date = new Date()): void {
   assertSender(sender)
-  db.update(users).set({ signReturnsSeenAt: now.toISOString() }).where(eq(users.id, sender.id)).run()
-}
-
-/** How many of the requests the sender may see are overdue (the count at „Mitarbeitende“ and its tab „Unterschriften“). */
-export function overdueSignRequestCount(db: Db, sender: SignSender, today: IsoDate): number {
-  return overdueOf(db, visibleRequests(db, sender), today)
+  const value = new Date(Math.min(seenAt.getTime(), now.getTime())).toISOString()
+  const stored = db.select({ seenAt: users.signReturnsSeenAt }).from(users).where(eq(users.id, sender.id)).get()?.seenAt ?? null
+  if (stored !== null && stored >= value) return
+  db.update(users).set({ signReturnsSeenAt: value }).where(eq(users.id, sender.id)).run()
 }
 
 function overdueOf(db: Db, visible: { id: number; dueDate: string | null }[], today: IsoDate): number {

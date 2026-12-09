@@ -2325,7 +2325,8 @@ export const de = {
     folder: 'Ablage der unterschriebenen Kopie', folderHint: 'Ein Fach der Personalakte. Wer das Fach sehen darf, sieht später auch die unterschriebene Kopie.',
     requiredType: 'Als Pflichtdokument ablegen', requiredTypeNone: 'keins',
     requiredTypeHint: 'Die unterschriebene Kopie zählt dann von selbst als dieses Pflichtdokument und kommt in dessen Fach. '
-      + 'Heißt das Dokument wie ein Pflichtdokument, ist es schon ausgewählt.',
+      + 'Heißt das Dokument genau wie ein Pflichtdokument oder beginnt mit dessen Namen als eigenem Wort, ist es schon ausgewählt – '
+      + 'nur wenn genau eines passt und du nichts selbst gewählt hast.',
     noFolders: 'Du darfst in kein Fach der Personalakte ablegen. Dafür braucht es das passende Recht.',
     due: 'Zu unterschreiben bis (freiwillig)', note: 'Nachricht an die Empfänger (freiwillig)',
     writtenForm: 'Eine in der App gezeichnete Unterschrift ist eine einfache elektronische Signatur. Für Kündigung, '

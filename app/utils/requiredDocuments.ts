@@ -181,3 +181,73 @@ export function titleChoice(
   const requiredTypeId = titleRequiredType(title, types)
   return { requiredTypeId, folder: requiredTypeId ? folderOfType(types, requiredTypeId, openedFolder) : openedFolder }
 }
+
+/**
+ * The folder and „Als Pflichtdokument ablegen“ of „Zum Unterschreiben senden“ during one opening of the dialog (changed
+ * only through requiredChoice). `openedFolder`: the folder it opened with. `chosenByHand`: the sender chose a type or a
+ * folder by hand – the title no longer preselects. `folderFromType`: the folder was moved by a type (preselected or chosen),
+ * not chosen by hand – „keins“ then puts the copy back into `openedFolder`. `preset`: the type came from the box
+ * Pflichtdokumente and always wins over the title.
+ */
+export interface RequiredChoice {
+  requiredTypeId: number
+  folder: EmployeeDocumentFolder
+  openedFolder: EmployeeDocumentFolder
+  chosenByHand: boolean
+  folderFromType: boolean
+  preset: boolean
+}
+
+/**
+ * The dialog opens: the box's type with its folder when the sender may use that folder, else „Schriftverkehr“ (or the
+ * first folder the sender may use) and the box's type, if any, until the types are loaded (keptRequiredType drops it then).
+ */
+export function openedChoice(
+  folders: readonly EmployeeDocumentFolder[], preset: { id: number; folder: EmployeeDocumentFolder } | undefined,
+): RequiredChoice {
+  const folder = preset && folders.includes(preset.folder)
+    ? preset.folder
+    : folders.includes('correspondence') ? 'correspondence' : folders[0] ?? 'correspondence'
+  return { requiredTypeId: preset?.id ?? 0, folder, openedFolder: folder, chosenByHand: false, folderFromType: false, preset: preset !== undefined }
+}
+
+/**
+ * What happens in the dialog. `types`: the types offered (signedCopyTypes), null while they are still loading.
+ * - 'typesLoaded': a preset type the folder cannot take is dropped, then the title may preselect.
+ * - 'title': the title names exactly one type (titleChoice) – only while nothing was chosen by hand, no type came from the
+ *   box and the types are loaded.
+ * - 'typeByHand': a type moves the copy into its folder; „keins“ (0) puts it back into the folder the dialog opened with
+ *   when a type had moved it there, and leaves a folder chosen by hand.
+ * - 'folderByHand': the type stays only when it can take the copy in that folder, else „keins“.
+ */
+export type RequiredChoiceEvent =
+  | { kind: 'typesLoaded'; types: readonly RequiredDocumentTypeDto[]; title: string }
+  | { kind: 'title'; types: readonly RequiredDocumentTypeDto[] | null; title: string }
+  | { kind: 'typeByHand'; types: readonly RequiredDocumentTypeDto[] | null; typeId: number }
+  | { kind: 'folderByHand'; types: readonly RequiredDocumentTypeDto[] | null; folder: EmployeeDocumentFolder }
+
+export function requiredChoice(state: RequiredChoice, event: RequiredChoiceEvent): RequiredChoice {
+  switch (event.kind) {
+    case 'typesLoaded': {
+      const kept = { ...state, requiredTypeId: keptRequiredType(event.types, state.folder, state.requiredTypeId) }
+      return requiredChoice(kept, { kind: 'title', types: event.types, title: event.title })
+    }
+    case 'title': {
+      if (state.chosenByHand || state.preset || event.types === null) return state
+      const choice = titleChoice(event.title, event.types, state.openedFolder)
+      return { ...state, ...choice, folderFromType: choice.requiredTypeId !== 0 && choice.folder !== state.openedFolder }
+    }
+    case 'typeByHand': {
+      if (event.typeId === 0) {
+        return { ...state, requiredTypeId: 0, chosenByHand: true, folder: state.folderFromType ? state.openedFolder : state.folder, folderFromType: false }
+      }
+      const folder = folderOfType(event.types ?? [], event.typeId, state.folder)
+      return { ...state, requiredTypeId: event.typeId, chosenByHand: true, folder, folderFromType: state.folderFromType || folder !== state.folder }
+    }
+    case 'folderByHand':
+      return {
+        ...state, folder: event.folder, chosenByHand: true, folderFromType: false,
+        requiredTypeId: keptRequiredType(event.types, event.folder, state.requiredTypeId),
+      }
+  }
+}

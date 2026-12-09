@@ -1238,14 +1238,16 @@ Druck-Knöpfe.
   zählt einmal); der Hinweis „‹n› offen“ in der Liste zählt dagegen je Person alle offenen, auch die noch nicht
   überfälligen.
 - **Zurückgekommen**: Dazu zählt der Reiter, was seit dem letzten Öffnen des Reiters **zurückgekommen** ist – je Person,
-  die unterschrieben oder abgelehnt hat –, z. B. „Unterschriften (1 überfällig, 2 neu)“ und „Mitarbeitende (3)“; unter
+  die unterschrieben oder abgelehnt hat, und nur aus den letzten 14 Tagen –, z. B. „Unterschriften (1 überfällig, 2 neu)“ und „Mitarbeitende (3)“; unter
   „Offen für dich“ steht es als „2 Dokumente unterschrieben zurück“ bzw. „1 Dokument abgelehnt“ (Link zu diesem Reiter).
   In der Liste der gesendeten Anfragen tragen diese Personen ein blaues **„neu“**. Das Öffnen des Reiters gilt als
-  gesehen: Die Zahlen gehen weg, die „neu“-Marken bleiben bis zum Verlassen der Seite. Das gilt **je Konto** – schaut die
+  gesehen: Die Zahlen gehen weg, die „neu“-Marken bleiben bis zum Verlassen der Seite. Gesehen ist genau das, was die
+  geladene Liste zeigt – unterschreibt jemand, während die Seite lädt, bleibt das neu. Das gilt **je Konto** – schaut die
   Leitung nach, bleibt es für den Träger stehen – und für alle Einrichtungen zusammen (wer die Einrichtung wechselt und
   den Reiter öffnet, hat auch die Rückmeldungen der anderen Einrichtung gesehen). Gezählt wird nur, was man in der Liste
   auch sieht. Beim Update auf diese Version gilt alles bis dahin Zurückgekommene als gesehen; ein neues Konto beginnt bei
-  seiner Anlage. E-Mails oder Push-Nachrichten verschickt die App dafür nicht.
+  seiner Anlage. Wer erst später Unterschriften anfordern darf (z. B. ein Konto, das Leitung wird), sieht wegen der 14
+  Tage nicht alles seit der Anlage des Kontos. E-Mails oder Push-Nachrichten verschickt die App dafür nicht.
 - Der Reiter war früher unter **Dokumente**; alte Lesezeichen (`/documents?tab=signatures`) führen hierher.
 - Wer sieht was: genau wie bisher – nur wer zum Unterschreiben senden darf, und nur die Anfragen, deren Fächer (und
   Vorlage) er sehen darf, aus der eigenen Einrichtung. Das gilt auch für den Hinweis in der Liste und den Kasten auf der
@@ -3337,10 +3339,13 @@ Tablet; die unterschriebene Kopie kommt in ihre Personalakte.
   ablegen** stehen alle aktiven Pflichtdokumente mit Datei, deren Fach du nutzen darfst (nicht die „nur Einsicht
   vermerken“); wählst du eines, springt die Ablage auf dessen Fach, und jede unterschriebene Kopie ist nach dem
   Unterschreiben **von selbst** diesem Pflichtdokument zugeordnet (siehe *Pflichtdokumente*) – von Hand zuordnen musst du
-  sie dann nicht mehr. Stellst du danach die Ablage auf ein anderes Fach, steht dort wieder „keins“. Heißt die
-  Bezeichnung wie ein Pflichtdokument oder beginnt mit dessen Namen (z. B. „Belehrung Datenschutz 2026“ bei
-  „Belehrung Datenschutz“), ist es schon vorgewählt – nur wenn genau eines passt und solange du weder Pflichtdokument
-  noch Ablage selbst gewählt hast. Aus dem Kasten Pflichtdokumente ist es immer vorgewählt.
+  sie dann nicht mehr. Stellst du danach die Ablage auf ein anderes Fach, steht dort wieder „keins“. Stellst du
+  „keins“ selbst ein, nachdem ein Pflichtdokument die Ablage umgestellt hatte, springt die Ablage zurück auf das Fach,
+  mit dem das Fenster geöffnet wurde (ein selbst gewähltes Fach bleibt). Heißt die Bezeichnung genau wie ein
+  Pflichtdokument oder beginnt mit dessen Namen als eigenem Wort (danach ein Leerzeichen oder Zeichen, z. B. „Belehrung
+  Datenschutz 2026“ bei „Belehrung Datenschutz“, aber nicht „Hygieneplan“ bei „Hygiene“; Groß-/Kleinschreibung egal),
+  ist es schon vorgewählt – nur wenn genau eines passt und solange du weder Pflichtdokument noch Ablage selbst gewählt
+  hast. Aus dem Kasten Pflichtdokumente ist es immer vorgewählt.
   - **Senden** schickt das PDF, wie es ist. **Vorher ausfüllen** öffnet es zuerst in der Ausfüll-Ansicht (Felder, Text
     usw.); genau dieses ausgefüllte PDF geht dann an alle. Die App merkt sich das PDF so, wie es gesendet wurde: Alle
     unterschreiben dieselbe Fassung, auch wenn die Vorlage später geändert wird.
@@ -4180,7 +4185,7 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
     (ein noch nie eingetragener zählt erst nach den ersten 4 Wochen der Beschäftigung). Dazu für die Zuständigen der
     Einrichtung: **Urlaubsanträge zu entscheiden** (wer Urlaub plant und genehmigt), **überfällige Unterschriften** bei
     Mitarbeitenden und was seit dem letzten Öffnen von Mitarbeitende → Unterschriften **unterschrieben zurück** bzw.
-    **abgelehnt** ist (wer Unterschriften anfordert) und Pflichttermine mit noch nicht bestätigter Teilnahme (Leitung,
+    **abgelehnt** ist (der letzten 14 Tage; wer Unterschriften anfordert) und Pflichttermine mit noch nicht bestätigter Teilnahme (Leitung,
     Träger). Ist nichts offen, fehlt der Kasten. Er steht nur im aktuellen Monat (blättert man in einen anderen Monat,
     fehlt er). **Auf dem Handy** ist der Kasten nur eine Zeile, z. B. „Offen für dich: 6 Dinge zu erledigen ›“;
     Antippen klappt die Liste auf. Die Zahl am Knopf **„Menü (n)“** auf dem Handy ist genau diese Zahl – sie zählt also

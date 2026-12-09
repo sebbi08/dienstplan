@@ -92,7 +92,7 @@ const menu = computed<NavMenu>(() => navMenu({
   staffContacts: (staffContacts.value?.count ?? 0) > 0,
   knowledgeOpen: knowledgeOpen.value?.count ?? 0,
   signOpen: signOpen.value?.count ?? 0,
-  signOverdue: signOverdue.value?.count ?? 0,
+  signOverdue: signOverdue.value?.overdue ?? 0,
   signReturns: (signOverdue.value?.signReturned ?? 0) + (signOverdue.value?.signDeclined ?? 0),
 }))
 const isTerminal = computed(() => user.value?.role === 'terminal')

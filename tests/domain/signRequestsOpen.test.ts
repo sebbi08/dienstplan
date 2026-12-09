@@ -67,7 +67,7 @@ describe('who still has to sign', () => {
   it('shows them only to senders, from the same request as the list of sent requests (no other data)', () => {
     // One fetch for all of them, only with the right to send.
     const composable = page('composables/useSignRequests.ts')
-    expect(composable).toContain("useFetch<SignRequestDto[]>('/api/sign-requests'")
+    expect(composable).toContain("useFetch<SignRequestListDto>('/api/sign-requests'")
     expect(composable).toContain("can('signRequests.manage')")
     for (const path of ['pages/admin/employees/index.vue', 'components/signRequests/OpenByPerson.vue', 'components/signRequests/Overview.vue', 'components/employees/SignRequestsSection.vue']) {
       expect(page(path), path).toContain('useSignRequests(')
@@ -83,8 +83,10 @@ describe('who still has to sign', () => {
     expect(de.signRequests.tabLabel(0, 1)).toBe('Unterschriften (1 neu)')
     expect(staffAreaTabs(key => key === 'employees.view' || key === 'signRequests.manage', { signOverdue: 1, signReturns: 2 }).map(tab => tab.label))
       .toEqual(['Mitarbeitende', 'Unterschriften (1 überfällig, 2 neu)'])
-    // Opening the tab marks the returns seen (own account) and reloads the counts; the layout counts them at „Mitarbeitende“.
-    expect(page('components/signRequests/Overview.vue')).toContain("$fetch<{ ok: true }>('/api/sign-requests/returns-seen', { method: 'POST' })")
+    // Opening the tab marks the returns seen (own account) up to the moment the list shown was read, and reloads the
+    // counts; the layout counts them at „Mitarbeitende“.
+    expect(page('components/signRequests/Overview.vue')).toContain("$fetch<{ ok: true }>('/api/sign-requests/returns-seen', { method: 'POST', body: { seenAt } })")
+    expect(page('components/signRequests/Overview.vue')).toContain('void markSeen(listedAt.value)')
     expect(page('components/signRequests/Overview.vue')).toContain("refreshNuxtData(openItems.value ? ['sign-overdue-count', OPEN_ITEMS_KEY] : ['sign-overdue-count'])")
     expect(page('layouts/default.vue')).toContain('signReturns: (signOverdue.value?.signReturned ?? 0) + (signOverdue.value?.signDeclined ?? 0)')
     // The children page shows „Unfälle“ with the right to the accident reports.

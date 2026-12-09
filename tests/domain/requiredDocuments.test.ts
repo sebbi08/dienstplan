@@ -5,7 +5,8 @@ import {
 } from '../../shared/domain/requiredDocuments'
 import type { RequiredDocumentTypeDto } from '../../shared/types/api'
 import {
-  filesSignedCopy, folderOfType, inspectionForm, inspectionInput, keptRequiredType, signedCopyTypes, titleChoice, titleRequiredType,
+  filesSignedCopy, folderOfType, inspectionForm, inspectionInput, keptRequiredType, openedChoice, requiredChoice, signedCopyTypes, titleChoice,
+  titleRequiredType, type RequiredChoice, type RequiredChoiceEvent,
 } from '../../app/utils/requiredDocuments'
 
 describe('Pflichtdokumente (shared rules)', () => {
@@ -65,6 +66,79 @@ describe('Pflichtdokumente (shared rules)', () => {
     // With its folder; without a match the folder the dialog opened with.
     expect(titleChoice('Arbeitsvertrag 2027', types, 'correspondence')).toEqual({ requiredTypeId: 2, folder: 'contract' })
     expect(titleChoice('Rundschreiben', types, 'correspondence')).toEqual({ requiredTypeId: 0, folder: 'correspondence' })
+  })
+
+  describe('the dialog „Zum Unterschreiben senden“ (requiredChoice)', () => {
+    const type = (id: number, name: string, folder: RequiredDocumentTypeDto['folder']): RequiredDocumentTypeDto => ({
+      id, name, folder, appliesTo: 'all', validityMonths: null, templateId: null, templateTitle: null, active: true, mode: 'file', certificate: false,
+    })
+    const types = [type(1, 'Belehrung Datenschutz', 'required'), type(2, 'Arbeitsvertrag', 'contract'), type(3, 'Fortbildung', 'qualifications')]
+    const folders: RequiredDocumentTypeDto['folder'][] = ['correspondence', 'required', 'contract', 'qualifications']
+    const pick = (state: RequiredChoice) => [state.requiredTypeId, state.folder]
+    const run = (state: RequiredChoice, ...events: RequiredChoiceEvent[]) => events.reduce(requiredChoice, state)
+
+    it('opens in „Schriftverkehr“ (or the box\'s type and folder) and preselects the title only once the types are there', () => {
+      const opened = openedChoice(folders, undefined)
+      expect(pick(opened)).toEqual([0, 'correspondence'])
+      expect(pick(openedChoice(['required', 'contract'], undefined))).toEqual([0, 'required'])
+      // Still loading: the title changes nothing.
+      expect(run(opened, { kind: 'title', types: null, title: 'Arbeitsvertrag' })).toBe(opened)
+      expect(pick(run(opened, { kind: 'typesLoaded', types, title: 'Arbeitsvertrag 2027' }))).toEqual([2, 'contract'])
+      // The title edited afterwards: the new match, or none back in the folder the dialog opened with.
+      const loaded = run(opened, { kind: 'typesLoaded', types, title: 'Rundschreiben' })
+      expect(pick(loaded)).toEqual([0, 'correspondence'])
+      const named = run(loaded, { kind: 'title', types, title: 'Belehrung Datenschutz' })
+      expect(pick(named)).toEqual([1, 'required'])
+      expect(pick(run(named, { kind: 'title', types, title: 'Belehrung' }))).toEqual([0, 'correspondence'])
+    })
+
+    it('lets the box\'s type win over the title; drops it once loaded when the folder cannot take it', () => {
+      const boxed = openedChoice(folders, { id: 3, folder: 'qualifications' })
+      expect(pick(boxed)).toEqual([3, 'qualifications'])
+      expect(pick(run(boxed, { kind: 'typesLoaded', types, title: 'Arbeitsvertrag' }, { kind: 'title', types, title: 'Belehrung Datenschutz' })))
+        .toEqual([3, 'qualifications'])
+      // A box type in a folder the sender may not use: the dialog opens in „Schriftverkehr“, the type goes once loaded.
+      const notUsable = openedChoice(['correspondence', 'required'], { id: 2, folder: 'contract' })
+      expect(pick(notUsable)).toEqual([2, 'correspondence'])
+      expect(pick(run(notUsable, { kind: 'typesLoaded', types: [types[0]!], title: 'x' }))).toEqual([0, 'correspondence'])
+    })
+
+    it('moves the folder with a type chosen by hand and drops the type when the folder is changed to another one', () => {
+      const loaded = run(openedChoice(folders, undefined), { kind: 'typesLoaded', types, title: 'Rundschreiben' })
+      const chosen = run(loaded, { kind: 'typeByHand', types, typeId: 2 })
+      expect(pick(chosen)).toEqual([2, 'contract'])
+      expect(pick(run(chosen, { kind: 'folderByHand', types, folder: 'correspondence' }))).toEqual([0, 'correspondence'])
+      // The type's own folder chosen again keeps it.
+      expect(pick(run(chosen, { kind: 'folderByHand', types, folder: 'contract' }))).toEqual([2, 'contract'])
+    })
+
+    it('does not fight the sender: after a type or folder by hand the title no longer preselects', () => {
+      const loaded = run(openedChoice(folders, undefined), { kind: 'typesLoaded', types, title: 'Rundschreiben' })
+      const byType = run(loaded, { kind: 'typeByHand', types, typeId: 3 }, { kind: 'title', types, title: 'Arbeitsvertrag' })
+      expect(pick(byType)).toEqual([3, 'qualifications'])
+      const byFolder = run(loaded, { kind: 'folderByHand', types, folder: 'required' }, { kind: 'title', types, title: 'Arbeitsvertrag' })
+      expect(pick(byFolder)).toEqual([0, 'required'])
+      // „keins“ by hand stops it too.
+      expect(pick(run(loaded, { kind: 'typeByHand', types, typeId: 0 }, { kind: 'title', types, title: 'Arbeitsvertrag' })))
+        .toEqual([0, 'correspondence'])
+    })
+
+    it('puts the copy back into the folder the dialog opened with on „keins“ – only when a type had moved it', () => {
+      const loaded = run(openedChoice(folders, undefined), { kind: 'typesLoaded', types, title: 'Arbeitsvertrag 2027' })
+      expect(pick(loaded)).toEqual([2, 'contract'])
+      // Preselected by the title, then „keins“: back in „Schriftverkehr“, not left in „Vertrag“.
+      expect(pick(run(loaded, { kind: 'typeByHand', types, typeId: 0 }))).toEqual([0, 'correspondence'])
+      // Chosen by hand (also one type after another), then „keins“: back as well.
+      const fresh = run(openedChoice(folders, undefined), { kind: 'typesLoaded', types, title: 'Rundschreiben' })
+      expect(pick(run(fresh, { kind: 'typeByHand', types, typeId: 1 }, { kind: 'typeByHand', types, typeId: 2 }, { kind: 'typeByHand', types, typeId: 0 })))
+        .toEqual([0, 'correspondence'])
+      // The folder chosen by hand stays: by hand to „Pflichtdokumente“, a type of it, then „keins“.
+      expect(pick(run(fresh, { kind: 'folderByHand', types, folder: 'required' }, { kind: 'typeByHand', types, typeId: 1 }, { kind: 'typeByHand', types, typeId: 0 })))
+        .toEqual([0, 'required'])
+      // A type moved it, then the folder by hand, then „keins“: the hand's folder stays.
+      expect(pick(run(loaded, { kind: 'folderByHand', types, folder: 'qualifications' }, { kind: 'typeByHand', types, typeId: 3 }, { kind: 'typeByHand', types, typeId: 0 })))
+        .toEqual([0, 'qualifications'])
+    })
   })
 
   it('flags only the example Führungszeugnis „§ 72a“', () => {

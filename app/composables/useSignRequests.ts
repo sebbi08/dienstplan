@@ -1,17 +1,22 @@
-import type { SignRequestDto, SignRequestRecipientDto } from '#shared/types/api'
+import type { SignRequestDto, SignRequestListDto, SignRequestRecipientDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 
 /**
  * The requests to sign the viewer sees (GET /api/sign-requests, signRequests.manage; one copy per page under the key
  * `sign-requests`): Mitarbeitende → Unterschriften, the hints in the list of Mitarbeitende and the box on a person's tab
- * „Nachweise“. Not loaded without the right; `immediate: false` waits for `execute()` (a tab opened later).
+ * „Nachweise“. Not loaded without the right; `immediate: false` waits for `execute()` (a tab opened later). `data`: the
+ * requests; `listedAt`: the server's time they were read (null before), which the tab sends when it marks the returns seen.
  */
 export function useSignRequests(options: { immediate?: boolean } = {}) {
   const { can } = useCan()
-  return useFetch<SignRequestDto[]>('/api/sign-requests', {
-    key: 'sign-requests', default: () => [], immediate: (options.immediate ?? true) && can('signRequests.manage'),
+  const { data: list, ...rest } = useFetch<SignRequestListDto>('/api/sign-requests', {
+    key: 'sign-requests', default: () => ({ requests: [], listedAt: '' }),
+    immediate: (options.immediate ?? true) && can('signRequests.manage'),
   })
+  const data = computed<SignRequestDto[]>(() => list.value?.requests ?? [])
+  const listedAt = computed(() => list.value?.listedAt || null)
+  return { ...rest, data, listedAt }
 }
 
 /**

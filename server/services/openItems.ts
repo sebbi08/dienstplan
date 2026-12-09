@@ -54,9 +54,9 @@ export function myOpenItems(db: Db, viewer: OpenItemsViewer, today: IsoDate): My
   const leaveToDecide = getLeaveSettings(db, viewer).openCount
   const sender = facilityId !== null && can(viewer.permissions, 'signRequests.manage')
     ? signRequestCounts(db, { ...viewer, facilityId }, today)
-    : { count: 0, signReturned: 0, signDeclined: 0 }
+    : { overdue: 0, signReturned: 0, signDeclined: 0 }
   const items: MyOpenItemsDto = {
-    ...own, leaveToDecide, signOverdueAll: sender.count, signReturned: sender.signReturned, signDeclined: sender.signDeclined,
+    ...own, leaveToDecide, signOverdueAll: sender.overdue, signReturned: sender.signReturned, signDeclined: sender.signDeclined,
   }
   const first = unconfirmed[0]
   return first ? { ...items, attendance: { count: unconfirmed.length, eventId: first.id, year: Number(first.date.slice(0, 4)) } } : items

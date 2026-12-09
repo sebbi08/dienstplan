@@ -11,19 +11,21 @@ import { employeeDocumentUrl } from '~/utils/personnel'
  * with its recipients (offen, unterschrieben am …, abgelehnt mit Grund, zurückgezogen), the signed copy when the viewer may
  * use its folder, „Erinnern“ and „Zurückziehen“ (one or all open ones), the sent PDF and deleting the request. Overdue
  * requests are marked and counted at the top. Whoever signed or declined since the account last opened this tab is marked
- * „neu“; opening it marks that as seen (for the own account only) once the list is there – the marks stay during the
+ * „neu“; opening it marks that as seen up to the moment the list was read (for the own account only) once the list is
+ * there – the marks stay during the
  * visit – and the counts of the menu and „Offen für dich“ are loaded again.
  */
 const t = de.signRequests
-const { data, error, status } = useSignRequests()
+const { data, error, status, listedAt } = useSignRequests()
 const requests = computed(() => data.value ?? [])
 const newIds = ref<number[]>([])
 const isNew = (recipient: SignRequestRecipientDto) => recipient.newReturn === true || newIds.value.includes(recipient.id)
 const { data: openItems } = useNuxtData<MyOpenItemsDto>(OPEN_ITEMS_KEY)
 let marked = false
-async function markSeen() {
+// Seen up to the moment the list shown was read (listedAt), so what comes back meanwhile stays new.
+async function markSeen(seenAt: string) {
   try {
-    await $fetch<{ ok: true }>('/api/sign-requests/returns-seen', { method: 'POST' })
+    await $fetch<{ ok: true }>('/api/sign-requests/returns-seen', { method: 'POST', body: { seenAt } })
     await refreshNuxtData(openItems.value ? ['sign-overdue-count', OPEN_ITEMS_KEY] : ['sign-overdue-count'])
   }
   catch {
@@ -35,9 +37,9 @@ onMounted(() => watch([data, status], () => {
   if (status.value !== 'success') return
   const ids = requests.value.flatMap(request => request.recipients.filter(recipient => recipient.newReturn).map(recipient => recipient.id))
   newIds.value = [...new Set([...newIds.value, ...ids])]
-  if (marked) return
+  if (marked || !listedAt.value) return
   marked = true
-  void markSeen()
+  void markSeen(listedAt.value)
 }, { immediate: true }))
 const overdueCount = computed(() => requests.value.filter(request => request.overdue).length)
 const { busy, openOf, remind, withdraw, remove } = useSignRequestActions()

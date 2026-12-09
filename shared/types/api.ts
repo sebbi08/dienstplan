@@ -5527,8 +5527,8 @@ export interface SignRequestRecipientDto {
    */
   copyInspectionOnly?: true
   /**
-   * Signed or declined after the viewing account last opened Mitarbeitende → Unterschriften (users.sign_returns_seen_at):
-   * the list marks it „neu“.
+   * Signed or declined after the viewing account last opened Mitarbeitende → Unterschriften (users.sign_returns_seen_at)
+   * and within SIGN_RETURN_DAYS: the list marks it „neu“.
    */
   newReturn?: true
 }
@@ -5539,11 +5539,21 @@ export interface SignRequestRecipientDto {
  */
 export interface SignRequestCountsDto {
   /** Requests with someone still open after the due date. */
-  count: number
-  /** Recipients who signed since the account last opened the tab. */
+  overdue: number
+  /** Recipients who signed since the account last opened the tab (within SIGN_RETURN_DAYS). */
   signReturned: number
-  /** Recipients who declined since then. */
+  /** Recipients who declined since then (within SIGN_RETURN_DAYS). */
   signDeclined: number
+}
+
+/**
+ * GET /api/sign-requests: the requests the sender sees, and `listedAt` – the server's time just before they were read,
+ * sent back as `seenAt` when the tab marks the returns seen (POST /api/sign-requests/returns-seen), so a return after
+ * that stays new.
+ */
+export interface SignRequestListDto {
+  requests: SignRequestDto[]
+  listedAt: string
 }
 
 /** A request to sign, as the senders see it (Mitarbeitende → Unterschriften). */

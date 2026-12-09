@@ -10,7 +10,7 @@ export function useStaffAreaTabs() {
   const { can } = useCan()
   const { data: counts } = useNuxtData<SignRequestCountsDto>('sign-overdue-count')
   return computed(() => staffAreaTabs(can, {
-    signOverdue: counts.value?.count ?? 0,
+    signOverdue: counts.value?.overdue ?? 0,
     signReturns: (counts.value?.signReturned ?? 0) + (counts.value?.signDeclined ?? 0),
   }))
 }

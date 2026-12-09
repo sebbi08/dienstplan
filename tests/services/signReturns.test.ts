@@ -14,6 +14,7 @@ import {
   type SignRequestInput, type SignSender,
 } from '../../server/services/signRequests'
 import { createCategory } from '../../server/services/templateCategories'
+import { SIGN_RETURN_DAYS } from '../../shared/domain/signRequests'
 import type { SessionUser } from '../../shared/types/api'
 import { fillablePdf } from '../helpers/fillablePdf'
 import { addEmployee, addFacility, addUser, createTestDb, errorCode } from '../helpers/fixtures'
@@ -79,12 +80,12 @@ describe('returned requests to sign („unterschrieben zurück“, „abgelehnt�
     const old = createSignRequest(db, leitung, input({ title: 'Alt', recipientIds: [anna] }), null, EARLY)
     sign(old, anna, BEFORE_SEEN)
     const request = createSignRequest(db, leitung, input(), null, NOW)
-    expect(signRequestCounts(db, leitung, TODAY)).toEqual({ count: 0, signReturned: 0, signDeclined: 0 })
+    expect(signRequestCounts(db, leitung, TODAY)).toEqual({ overdue: 0, signReturned: 0, signDeclined: 0 })
     sign(request, anna, LATER)
     declineMyRequest(db, { employeeId: ben, userId: null }, recipientOf(request, ben), 'Bitte erst besprechen', LATER)
     // Cora is still open: overdue only after the due date, never „zurück“.
-    expect(signRequestCounts(db, leitung, TODAY)).toEqual({ count: 0, signReturned: 1, signDeclined: 1 })
-    expect(signRequestCounts(db, leitung, '2026-12-01')).toEqual({ count: 1, signReturned: 1, signDeclined: 1 })
+    expect(signRequestCounts(db, leitung, TODAY)).toEqual({ overdue: 0, signReturned: 1, signDeclined: 1 })
+    expect(signRequestCounts(db, leitung, '2026-12-01')).toEqual({ overdue: 1, signReturned: 1, signDeclined: 1 })
     const list = listSignRequests(db, leitung, TODAY)
     const marks = list.flatMap(row => row.recipients.map(recipient => [row.title, recipient.name, recipient.newReturn ?? false]))
     expect(marks).toEqual([
@@ -112,6 +113,42 @@ describe('returned requests to sign („unterschrieben zurück“, „abgelehnt�
     expect(errorCode(() => signRequestCounts(db, sender({ ...mitarbeiter, facilityId: 1 }), TODAY))).toBe('forbidden')
   })
 
+  it('marks seen up to the moment the list was read: a return after it stays new; never later than now, never backwards', () => {
+    const LISTED = new Date('2026-11-24T10:30:00.000Z')
+    const request = createSignRequest(db, leitung, input(), null, NOW)
+    sign(request, anna, LATER)
+    // The list is read (listedAt), then Ben signs, then the tab's POST arrives with the list's time.
+    sign(request, ben, new Date('2026-11-24T10:45:00.000Z'))
+    markSignReturnsSeen(db, leitung, LISTED, MARK)
+    expect(seenOf(leitungUser.id)).toBe(LISTED.toISOString())
+    expect(signRequestCounts(db, leitung, TODAY)).toMatchObject({ signReturned: 1, signDeclined: 0 })
+    expect(listSignRequests(db, leitung, TODAY)[0]!.recipients.map(recipient => [recipient.name, recipient.newReturn ?? false]))
+      .toEqual([['Anna Probe', false], ['Ben Beispiel', true], ['Cora Clever', false]])
+    // A time in the future counts as now …
+    markSignReturnsSeen(db, leitung, new Date('2027-01-01T00:00:00.000Z'), MARK)
+    expect(seenOf(leitungUser.id)).toBe(MARK.toISOString())
+    // … and an older list (another tab) never moves it back.
+    markSignReturnsSeen(db, leitung, LISTED, AFTER_MARK)
+    expect(seenOf(leitungUser.id)).toBe(MARK.toISOString())
+    expect(signRequestCounts(db, leitung, TODAY)).toMatchObject({ signReturned: 0 })
+  })
+
+  it('counts only the returns of the last 14 days – an account that gets the right later is not flooded', () => {
+    // Seen long ago (e.g. a Mitarbeiter account made Leitung only now).
+    setSeen(leitungUser.id, '2026-01-01T00:00:00.000Z')
+    const request = createSignRequest(db, leitung, input(), null, new Date('2026-11-01T08:00:00.000Z'))
+    sign(request, anna, new Date('2026-11-09T22:00:00.000Z'))
+    declineMyRequest(db, { employeeId: ben, userId: null }, recipientOf(request, ben), 'Nein', new Date('2026-11-10T06:00:00.000Z'))
+    sign(request, cora, LATER)
+    // 14 days before 24 November: from 10 November on.
+    expect(SIGN_RETURN_DAYS).toBe(14)
+    expect(signRequestCounts(db, leitung, TODAY)).toMatchObject({ signReturned: 1, signDeclined: 1 })
+    expect(listSignRequests(db, leitung, TODAY)[0]!.recipients.map(recipient => [recipient.name, recipient.newReturn ?? false]))
+      .toEqual([['Anna Probe', false], ['Ben Beispiel', true], ['Cora Clever', true]])
+    // A day later Ben's refusal is older than 14 days as well.
+    expect(signRequestCounts(db, leitung, '2026-11-25')).toMatchObject({ signReturned: 1, signDeclined: 0 })
+  })
+
   it('counts only what the account sees in the list: its facility, its folders', () => {
     // Into „Vertrag“: the Leitung does not see it (nor its return), the Träger does.
     const contract = createSignRequest(db, traeger, input({ recipientIds: [anna], folder: 'contract' }), null, NOW)
@@ -124,7 +161,7 @@ describe('returned requests to sign („unterschrieben zurück“, „abgelehnt�
     setSeen(otherUser.id, SEEN)
     const request = createSignRequest(db, leitung, input(), null, NOW)
     sign(request, ben, LATER)
-    expect(signRequestCounts(db, sender(otherUser), TODAY)).toEqual({ count: 0, signReturned: 0, signDeclined: 0 })
+    expect(signRequestCounts(db, sender(otherUser), TODAY)).toEqual({ overdue: 0, signReturned: 0, signDeclined: 0 })
     expect(signRequestCounts(db, leitung, TODAY)).toMatchObject({ signReturned: 1 })
   })
 
