@@ -5054,6 +5054,7 @@ export const de = {
     form_not_found: 'Diesen Bogen gibt es nicht (mehr).',
     form_pdf_not_found: 'Dieses PDF gibt es nicht (mehr).',
     form_pdf_type_invalid: 'Hier sind nur PDF-Dateien erlaubt.',
+    form_pdf_changed: 'Das PDF wurde inzwischen von jemand anderem gespeichert. Speicherst du noch einmal, ersetzt deine Fassung diese.',
     form_revision_not_found: 'Diesen Stand gibt es im Verlauf des Bogens nicht.',
     accident_date_invalid: 'Bitte das Datum des Unfalls angeben – ein gültiges Datum, das nicht in der Zukunft liegt.',
     accident_start_invalid: 'Bitte eine gültige Uhrzeit angeben oder das Feld leer lassen.',

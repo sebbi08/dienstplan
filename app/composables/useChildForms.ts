@@ -28,7 +28,9 @@ export function useObservationTemplates(childId: number) {
   const { can } = useCan()
   const { user } = useUserSession()
   const { onTablet, unlock } = useChildRights()
-  const wanted = computed(() => !!forms.value?.canCreate && (onTablet.value || can('printTemplates.view')))
+  // At the tablet only while someone has unlocked it (the list depends on that person's home group).
+  const wanted = computed(() => !!forms.value?.canCreate
+    && (onTablet.value ? !!unlock.value?.unlocked : can('printTemplates.view')))
   const key = computed(() => observationTemplatesKey(
     user.value?.facilityId ?? null, onTablet.value, unlock.value?.unlocked ? unlock.value.employeeId : null,
   ))
@@ -47,6 +49,7 @@ export function useObservationTemplates(childId: number) {
     await refresh()
   }
   watch([wanted, key], () => void ensure(), { immediate: true })
-  const templates = computed(() => (wanted.value ? data.value ?? [] : []))
+  // Only a finished load counts: after a person change Nuxt starts the new key with the previous person's list.
+  const templates = computed(() => (wanted.value && status.value === 'success' ? data.value ?? [] : []))
   return { templates, ensure }
 }

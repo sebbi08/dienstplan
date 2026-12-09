@@ -169,25 +169,35 @@ function view(pdf: ChildFormPdfDto) {
 }
 const refilling = ref<ChildFormPdfDto | null>(null)
 const refillOpen = ref(false)
+/** The last change of the PDF the save builds on (`expectedUpdatedAt`). */
+const refillStamp = ref('')
 function refill(pdf: ChildFormPdfDto) {
   refilling.value = pdf
+  refillStamp.value = pdf.updatedAt
   refillOpen.value = true
 }
 function onRefillOpen(value: boolean) {
   if (!value) refilling.value = null
 }
+/**
+ * Saves the PDF filled further. Someone who saved in between is not overwritten (409 form_pdf_changed): the fill view
+ * says so and stays open with the input; the list is read again and the save builds on that newer state, so saving
+ * once more replaces it on purpose.
+ */
 async function saveRefill(file: Blob) {
   const pdf = refilling.value
   if (!pdf) return
   const body = new FormData()
   body.append('file', file, 'Beobachtung.pdf')
-  // Someone who saved in between is not overwritten (409 form_changed, shown by the fill view; the list is read again).
-  body.append('expectedUpdatedAt', pdf.updatedAt)
+  body.append('expectedUpdatedAt', refillStamp.value)
   try {
     await $fetch<unknown>(`/api/child-form-pdfs/${pdf.id}/file`, { method: 'PUT', body })
   }
   catch (error) {
-    if (errorCode(error) === 'form_changed') await refresh()
+    if (errorCode(error) === 'form_pdf_changed' && await refreshed()) {
+      const fresh = pdfs.value.find(entry => entry.id === pdf.id)
+      if (fresh) refillStamp.value = fresh.updatedAt
+    }
     throw error
   }
   toast.add({ title: de.common.saved, color: 'success' })

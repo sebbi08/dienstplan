@@ -4848,14 +4848,14 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
     und ohne Drucken.
   - **Bearbeiten:** weiter ausfüllen; Speichern ersetzt die gespeicherte Datei (Vorlage und Datum bleiben, „zuletzt
     geändert“ wird die speichernde Person). Hat inzwischen jemand anderes gespeichert, wird nichts überschrieben: die
-    App sagt das, und du öffnest das PDF neu.
+    App sagt das, die Ansicht bleibt offen, und erst ein zweites **Speichern** ersetzt die neuere Fassung durch deine.
   - **Löschen:** wie bei den Bögen nur Leitung und Träger, mit Rückfrage.
   - **Rechte:** genau wie bei den Bögen – anlegen und bearbeiten Leitung und Träger, die Mitarbeitenden der Gruppe des
     Kindes (Schalter „Bögen: eigene Gruppe …“) und am Tablet der Bezugserzieher; lesen jeder, der die Akte sieht.
     Mitarbeitende anderer Gruppen (z. B. Springer) können ein PDF erst bearbeiten, wenn Leitung oder Träger sie über
-    **Mitarbeiter freischalten** für genau dieses PDF freischalten (zurücknehmbar, gilt am Tablet; nur Leitung und
-    Träger schalten frei). Im Archiv wird nichts mehr geändert. Die Freischaltungen werden mit dem PDF, beim Ausscheiden
-    der Person (Löschfristen, „Persönliche Daten“) und beim Verschieben des Kindes (die Kopie hat keine) gelöscht;
+    **Mitarbeitende freischalten** für genau dieses PDF freischalten (zurücknehmbar, gilt am Tablet; nur Leitung und
+    Träger schalten frei). Im Archiv wird nichts mehr geändert. Die Freischaltungen werden mit dem PDF und beim Ausscheiden
+    der Person (Löschfristen, „Persönliche Daten“) gelöscht; beim Verschieben des Kindes übernimmt die Kopie sie nicht.
     Datenbank-Migration 0165 (Tabelle `child_form_pdf_editors`).
   - **Beim Elterngespräch:** neben „Bogen ausfüllen“ steht **„PDF ausfüllen“** (für dieselben Personen, wenn es
     passende PDF-Vorlagen gibt); das Datum kommt aus dem Gespräch, das PDF ist mit dem Gespräch verknüpft und steht

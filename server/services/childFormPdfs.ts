@@ -118,7 +118,7 @@ export function createChildFormPdf(
  * „Bearbeiten“: the PDF filled further replaces the stored file, for whoever edits the child's Bögen (403 forbidden
  * otherwise; 409 child_archived on an archived record). Template, title, day and meeting stay; the save counts as the
  * last change (time and name). `expectedUpdatedAt` is the last change the saver had loaded: when someone saved in
- * between, nothing is written (409 form_changed), as for a Bogen.
+ * between, nothing is written (409 form_pdf_changed), as for a Bogen.
  */
 export function replaceChildFormPdfFile(
   db: Db, viewer: ChildViewer, id: number, file: { data: Buffer }, expectedUpdatedAt: string, now: Date = new Date(),
@@ -126,11 +126,11 @@ export function replaceChildFormPdfFile(
   const { row, child } = loadPdf(db, viewer, id, now, true)
   assertNotArchived(child)
   if (rightOn(db, viewer, child, row) !== 'edit') throw new ServiceError(403, 'forbidden')
-  if (row.updatedAt !== expectedUpdatedAt) throw new ServiceError(409, 'form_changed')
+  if (row.updatedAt !== expectedUpdatedAt) throw new ServiceError(409, 'form_pdf_changed')
   checkedPdf(file.data)
   const result = db.update(childFormPdfs).set({ data: file.data, size: file.data.length, updatedAt: now.toISOString(), updatedBy: viewer.name })
     .where(and(eq(childFormPdfs.id, row.id), eq(childFormPdfs.updatedAt, expectedUpdatedAt))).run()
-  if (result.changes !== 1) throw new ServiceError(409, 'form_changed')
+  if (result.changes !== 1) throw new ServiceError(409, 'form_pdf_changed')
 }
 
 /** The PDF for unlocking (Leitung and Träger only, 403 otherwise), never on an archived record when changing. */

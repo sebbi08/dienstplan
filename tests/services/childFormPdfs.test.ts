@@ -208,18 +208,26 @@ describe('PDF observations (PDF templates filled in „Beobachtungen“)', () =>
     expect(failure(() => setChildFormPdfEditors(db, leitung, id, [foreign], NOW))).toBe('404 employee_not_found')
     const left = addEmployee(db, 'Carla', { groupId: groupA, leftOn: '2026-10-19' })
     expect(failure(() => setChildFormPdfEditors(db, leitung, id, [left], NOW))).toBe('409 employee_inactive')
-    // The grants go with the PDF.
+    // The unlock counts at the tablet only: Berta's own account (Füchse, reading the Bären) stays at read.
     setChildFormPdfEditors(db, leitung, id, [berta], NOW)
+    setReadAccess(db, 1, groupB, [groupA])
+    const bertaAccount = resolveChildViewer(db, addOnce('berta', berta), undefined, NOW)
+    expect(listChildForms(db, bertaAccount, kid, NOW).pdfs.find(entry => entry.id === id)!.right).toBe('read')
+    expect(failure(() => replace(bertaAccount, id, pdf()))).toBe('403 forbidden')
+    // The grants go with the PDF.
     deleteChildFormPdf(db, leitung, id, NOW)
     expect(db.select().from(childFormPdfEditors).all()).toEqual([])
   })
 
-  it('„Bearbeiten“ does not overwrite a save made in between (409 form_changed)', () => {
+  it('„Bearbeiten“ does not overwrite a save made in between (409 form_pdf_changed)', () => {
     const id = create(leitung)
     const loaded = stamp(id)
     replaceChildFormPdfFile(db, annaTablet, id, pdf('first'), loaded, LATER)
-    expect(failure(() => replaceChildFormPdfFile(db, emilTablet, id, pdf('second'), loaded, LATER))).toBe('409 form_changed')
+    expect(failure(() => replaceChildFormPdfFile(db, emilTablet, id, pdf('second'), loaded, LATER))).toBe('409 form_pdf_changed')
     expect(readChildFormPdfFile(db, leitung, id, NOW).data.toString()).toContain('first')
+    // Saving again on the newer state (as the fill view does after re-reading the list) replaces it on purpose.
+    replaceChildFormPdfFile(db, emilTablet, id, pdf('second'), stamp(id), LATER)
+    expect(readChildFormPdfFile(db, leitung, id, NOW).data.toString()).toContain('second')
   })
 
   it('checks the day and the file', () => {
@@ -269,14 +277,17 @@ describe('PDF observations (PDF templates filled in „Beobachtungen“)', () =>
     expect(listChildForms(db, leitung, kid, NOW).pdfs).toMatchObject([{ id: again, parentMeetingId: null, date: '2026-10-05' }])
   })
 
-  it('an archived record is only read: no new PDF, no „Bearbeiten“, no deleting', () => {
+  it('an archived record is only read: no new PDF, no „Bearbeiten“, no deleting, no new unlocks (the list stays)', () => {
     const id = create(leitung)
+    setChildFormPdfEditors(db, leitung, id, [berta], NOW)
     db.update(children).set({ leftOn: '2026-07-31' }).where(eq(children.id, kid)).run()
     expect(listChildForms(db, leitung, kid, NOW)).toMatchObject({ canCreate: false, pdfs: [{ id, right: 'read', canManage: false }] })
     expect(failure(() => create(leitung))).toBe('409 child_archived')
     expect(failure(() => replace(leitung, id, pdf(), NOW))).toBe('409 child_archived')
     expect(failure(() => deleteChildFormPdf(db, leitung, id, NOW))).toBe('409 child_archived')
     expect(readChildFormPdfFile(db, leitung, id, NOW).data).toEqual(pdf().data)
+    expect(failure(() => setChildFormPdfEditors(db, leitung, id, [], NOW))).toBe('409 child_archived')
+    expect(listChildFormPdfEditors(db, leitung, id, NOW).map(editor => editor.employeeId)).toEqual([berta])
   })
 
   it('goes with the child\'s record when it is deleted', () => {
