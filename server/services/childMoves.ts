@@ -3,7 +3,7 @@ import {
   CHILD_MOVE_BLOCKS, CHILD_MOVE_STAYS, fullSelection, type ChildMoveBlock, type ChildMoveDto, type ChildMoveItem,
   type ChildMovePreviewDto, type ChildMoveProtocol, type ChildMoveSelection,
 } from '../../shared/domain/childMoves'
-import { recordStart } from '../../shared/domain/children'
+import { childStatus, recordStart } from '../../shared/domain/children'
 import { addDays, todayIso } from '../../shared/domain/dates'
 import { formCategoryRanks, formCategorySpot } from '../../shared/domain/formCategories'
 import { can } from '../../shared/domain/permissions'
@@ -231,7 +231,8 @@ export function moveActorOf(db: Db, user: Pick<SessionUser, 'id' | 'username' | 
  * the retention period.
  *
  * A child is not moved into a facility that deregisters school children automatically when the next run there would
- * deregister the new record at once (409 school_start_reached, nothing is created or changed).
+ * deregister the new record at once (409 school_start_reached, nothing is created or changed; `details.archived` for a
+ * child that left already, whose school start cannot be changed any more).
  */
 export function moveChildToFacility(
   db: Db, childId: number, targetFacilityId: number, now: Date = new Date(),
@@ -332,7 +333,10 @@ export function moveChildToFacility(
     registerLeaving(tx, childId, leftOn)
 
     // Judged on the new record as it is there now; refusing rolls the whole move back.
-    if (leavesAtNextRun(tx, targetFacilityId, newId, today)) throw new ServiceError(409, 'school_start_reached')
+    // An archived source cannot get a new school start (its record is read-only): the refusal says so (`details.archived`).
+    if (leavesAtNextRun(tx, targetFacilityId, newId, today)) {
+      throw new ServiceError(409, 'school_start_reached', childStatus(source, today) === 'archived' ? { archived: true } : undefined)
+    }
 
     const protocol = protocolOf(found, ticked, takes, found.cleared)
     tx.insert(childMoves).values({

@@ -591,6 +591,11 @@ export interface UpcomingSchoolChildDto {
   groupId: number | null
   schoolStart: IsoDate
   /**
+   * The leaving day „abmelden“ enters: the day before the school start, or the record's first day (entry day, or the
+   * move day of a record moved in) when that is later – leaving never comes before it (400 left_on_before_entry).
+   */
+  leaveOn: IsoDate
+  /**
    * The group for school children that makes the child stay: the one it is in on its school start, else the first one
    * it changes into afterwards (planned or applied); null = none, so its stay ends the day before the school start.
    */
@@ -774,6 +779,20 @@ export interface ChildRecordDto {
   leftOn: IsoDate | null
   /** Day the archived record is deleted automatically; null while the child has not left. */
   purgeOn: IsoDate | null
+  /**
+   * The record's first day in its facility (recordStart: the entry day, or the move day of a record moved in later); null
+   * without an entry day. The leaving day may not lie before it (400 left_on_before_entry).
+   */
+  recordStart: IsoDate | null
+  /** As in the archive (ArchivedChildDto): the move away that set the leaving day, if any. */
+  movedTo: ArchivedChildDto['movedTo']
+  /** Whether „Abmeldung zurücknehmen“ is offered: not while the new record of a move exists (409 child_moved_away). */
+  canUnleave: boolean
+  /**
+   * Whether the child has accident reports: a planned child with one cannot be deleted (409 child_has_accident_reports,
+   * kept 5 years), it is deregistered instead.
+   */
+  hasAccidentReports: boolean
   canEdit: boolean
   documents: ChildDocumentDto[]
   developmentDoc: DevelopmentDocDto
@@ -1181,7 +1200,8 @@ export interface ArchivedChildDto {
   accidentHold: { reports: number; until: IsoDate } | null
   /**
    * The record was moved to another facility: the target's name (as stored with the move) and the move day of the
-   * latest move; null otherwise. The archive shows „verschoben in: ‹Einrichtung› am ‹Datum›“.
+   * latest move, while the leaving day lies before the move day (the one the move set or an earlier one; not after the
+   * move was undone and the child left again later); null otherwise. Shown as „verschoben in: ‹Einrichtung› am ‹Datum›“.
    */
   movedTo: { facilityName: string; date: IsoDate } | null
   /** Whether „Abmeldung zurücknehmen“ is offered: not while the new record of a move exists (409 child_moved_away). */

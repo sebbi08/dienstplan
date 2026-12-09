@@ -139,13 +139,14 @@ describe('children for the occupancy table', () => {
     expect(result.children.find(child => child.id === nameless)?.start).toBeNull()
   })
 
-  it('reports children whose stay ends before it starts as inconsistent, not as undated', () => {
+  it('reports children whose school start lies before their start as inconsistent, not as undated; one that left before it started not at all', () => {
     const tooOld = addChild(db, 1, { firstName: 'Max', lastName: 'Zander', birthDate: '2015-01-01', entryDate: '2026-09-01' })
     const leftEarly = addChild(db, 1, { firstName: 'Ida', lastName: 'Adler', entryDate: '2026-10-01', leftOn: '2026-09-15' })
     addChild(db, 1, { firstName: 'Eva', lastName: 'Klein', birthDate: '2024-01-01', entryDate: '2026-10-01', leftOn: '2026-10-01' })
     const result = occupancyChildren(db, 1)
-    expect(result.inconsistent).toEqual([{ id: leftEarly, name: 'Ida Adler' }, { id: tooOld, name: 'Max Zander' }])
+    expect(result.inconsistent).toEqual([{ id: tooOld, name: 'Max Zander' }])
     expect(result.undated).toEqual([])
+    expect(result.children.map(child => child.id)).not.toContain(leftEarly)
   })
 
   it('uses the facility\'s own cutoff', () => {

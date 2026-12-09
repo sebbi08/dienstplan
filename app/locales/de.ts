@@ -2587,6 +2587,8 @@ export const de = {
     // A child that has not started yet (contract, no or a future entry day) never attended: deleted, not deregistered.
     deletePlanned: 'Kind löschen',
     deletePlannedHint: 'Das Kind hat noch nicht angefangen. Abmelden geht erst ab dem Eintritt. Wurde es falsch angelegt oder kommt es nicht, löschst du die Akte.',
+    // A planned child with accident reports is not deleted (kept 5 years): it leaves from its entry day on.
+    leavePlannedHint: 'Das Kind hat noch nicht angefangen, aber es gibt Unfallanzeigen. Die sind 5 Jahre aufzubewahren – deshalb wird die Akte nicht gelöscht, sondern das Kind abgemeldet (frühestens zum Eintritt).',
     confirmDeletePlanned: (name: string) => `${name} löschen? Das Kind hat die Einrichtung noch nie besucht. Die Akte wird deshalb vollständig gelöscht – mit allen Bezugspersonen, Dokumenten und Bögen. Das lässt sich nicht rückgängig machen.`,
     // Archive row of a record moved to another facility (its leaving cannot be taken back while the new record exists).
     movedTo: (facility: string, date: string) => `verschoben in: ${facility} am ${date}`,
@@ -3069,7 +3071,9 @@ export const de = {
       ? 'Beim Einschalten wird dieses Kind sofort abgemeldet (sein Schulstart ist schon erreicht):'
       : `Beim Einschalten werden diese ${n} Kinder sofort abgemeldet (ihr Schulstart ist schon erreicht):`),
     purgeOn: (date: string) => `Akte löschbar ab ${date}`,
-    leaveNow: 'zum 31.8. abmelden', forSchoolChildren: 'für Schulkinder', careContract: 'ist der Betreuungsvertrag',
+    leaveNow: 'zum 31.8. abmelden',
+    // The child's record starts after the day before its school start (it started late, or was moved in): leaving from then.
+    leaveOn: (date: string) => `zum ${date} abmelden`, forSchoolChildren: 'für Schulkinder', careContract: 'ist der Betreuungsvertrag',
     newContract: 'Weiterer Betreuungsvertrag abgeschlossen', newSchoolStart: 'Neuer voraussichtlicher Schulstart',
     switchedOff: 'Die automatische Abmeldung der Schulkinder wurde ausgeschaltet. Bitte unter Einstellungen → Kinder → Schulkinder prüfen und neu einschalten.',
     // Small helper texts of the pages (beyond the agreed wording list above).
@@ -4780,6 +4784,11 @@ export const de = {
     left_on_too_early: 'Das Austrittsdatum darf höchstens ein Jahr zurückliegen.',
     left_on_before_entry: 'Das Austrittsdatum darf nicht vor dem Eintritt liegen. Ein Kind, das noch nicht angefangen hat, wird gelöscht statt abgemeldet.',
     left_on_before_entry_date: (date: string) => `Das Austrittsdatum darf nicht vor dem Eintritt (${date}) liegen. Ein Kind, das noch nicht angefangen hat, wird gelöscht statt abgemeldet.`,
+    // The child has started already: deleting is no option.
+    left_on_before_entry_started: (date: string) => `Das Austrittsdatum darf nicht vor dem Eintritt (${date}) liegen.`,
+    // A record moved in here later: its first day is the move day.
+    left_on_before_move: (date: string) => `Das Austrittsdatum darf nicht vor dem Beginn in dieser Einrichtung (${date}) liegen.`,
+    child_has_attendance: 'Für dieses Kind gibt es schon Anwesenheiten – prüfe das Eintrittsdatum.',
     child_not_found: 'Dieses Kind existiert nicht mehr.',
     child_archived: 'Die Akte dieses Kindes ist archiviert und kann nicht mehr geändert werden.',
     archived_child_provider_only: 'Archivierte Akten löscht der Träger unter Mehr → Datenschutz & Löschen.',
@@ -4800,6 +4809,8 @@ export const de = {
     school_start_managers_only: 'Den Schulstart können nur Leitung und Träger ändern.',
     school_start_required: 'Der Schulstart dieses Kindes ist schon erreicht. Bitte gib einen neuen voraussichtlichen Schulstart an.',
     school_start_reached: 'Der Schulstart dieses Kindes ist schon erreicht. In der Ziel-Einrichtung würde es sofort abgemeldet. Passe zuerst den voraussichtlichen Schulstart an oder schalte dort die automatische Abmeldung aus.',
+    // The same for a child that left already (its record is read-only, the school start cannot be changed).
+    school_start_reached_archived: 'Das Kind ist abgemeldet und sein Schulstart erreicht – in der Ziel-Einrichtung würde es sofort wieder abgemeldet.',
     child_moved_away: 'Dieses Kind wurde in eine andere Einrichtung verschoben. Die Abmeldung lässt sich nicht zurücknehmen, solange dort die neue Akte besteht.',
     same_facility: 'Das Kind ist schon in dieser Einrichtung.',
     child_already_moved: 'Dieses Kind wurde schon in eine andere Einrichtung verschoben. Verschoben wird die neue Akte dort.',

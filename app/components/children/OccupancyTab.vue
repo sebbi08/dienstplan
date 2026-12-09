@@ -6,7 +6,7 @@ import { de } from '~/locales/de'
 import { ageLimitCountText } from '~/utils/ageLimits'
 import { futureSchoolLabel, groupBySchool } from '~/utils/contacts'
 import { errorMessage } from '~/utils/errors'
-import { formatDate, monthTitle } from '~/utils/format'
+import { formatDate, formatDayMonth, monthTitle } from '~/utils/format'
 import { occupancyCellLabel, occupancyMonthShort, occupancyRowName } from '~/utils/occupancy'
 import { districtKey, districtLabel, groupByDistrict, hasDistricts } from '~/utils/schoolDistricts'
 import { groupPath } from '~/utils/settingsAreas'
@@ -118,8 +118,12 @@ const schoolSections = computed(() => {
   return [{ key: 'all', title: null as string | null, rows }]
 })
 const schoolColumns = computed(() => 5 + (manualLeave.value ? 1 : 0) + (showDistricts.value ? 1 : 0))
+// The day before the school start, or the record's first day when that is later (the server computes it: leaving never
+// comes before the entry or the move day); then the button names that day.
+const leaveLabel = (child: UpcomingSchoolChildDto) =>
+  child.leaveOn === addDays(child.schoolStart, -1) ? de.schoolChildren.leaveNow : de.schoolChildren.leaveOn(formatDayMonth(child.leaveOn))
 async function leaveAtSchoolStart(child: UpcomingSchoolChildDto) {
-  const leftOn = addDays(child.schoolStart, -1)
+  const leftOn = child.leaveOn
   if (!await confirm(de.childLifecycle.confirmLeave(child.name, formatDate(leftOn)), { confirmLabel: de.childLifecycle.leave })) return
   runLeave(() => $fetch<unknown>(`/api/children/${child.id}/leave`, { method: 'POST', body: { leftOn } }), de.common.saved)
 }
@@ -272,8 +276,8 @@ const stay = (from: string, to: string | null) => de.occupancy.stay(formatDate(f
                 <td v-if="showDistricts" class="px-2 py-1.5">{{ districtLabel(child.schoolDistrict) || de.children.noValue }}</td>
                 <td v-if="manualLeave" class="whitespace-nowrap px-2 py-1.5 text-right">
                   <UButton
-                    v-if="child.pendingSchoolGroup === null" size="xs" color="neutral" variant="outline" :label="de.schoolChildren.leaveNow"
-                    :aria-label="`${de.schoolChildren.leaveNow}: ${child.name}`" :loading="leaving" :disabled="leaving" @click="leaveAtSchoolStart(child)"
+                    v-if="child.pendingSchoolGroup === null" size="xs" color="neutral" variant="outline" :label="leaveLabel(child)"
+                    :aria-label="`${leaveLabel(child)}: ${child.name}`" :loading="leaving" :disabled="leaving" @click="leaveAtSchoolStart(child)"
                   />
                 </td>
               </tr>

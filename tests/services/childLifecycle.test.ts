@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { moveChildToFacility } from '../../server/services/childMoves'
-import { childContacts, childDocuments, children, documentTypes, forms } from '../../server/db/schema'
+import { childAttendanceDays, childAttendanceStays, childContacts, childDocuments, children, documentTypes, forms } from '../../server/db/schema'
 import { DEFAULT_DOCUMENT_TYPES } from '../../server/db/seed'
 import { getChildRetentionYears, setChildRetentionYears } from '../../server/services/appSettings'
 import { createCareType } from '../../server/services/careTypes'
@@ -107,7 +107,7 @@ describe('leaving, archive and automatic deletion of children', () => {
         }
         return null
       }
-      expect(refused()).toMatchObject({ statusCode: 400, code: 'left_on_before_entry', details: { entryDate: '2027-01-01' } })
+      expect(refused()).toMatchObject({ statusCode: 400, code: 'left_on_before_entry', details: { entryDate: '2027-01-01', movedIn: false, started: false } })
       expect(errorCode(() => leaveChild(db, 1, planned, '2026-12-31', TODAY))).toBe('left_on_before_entry')
       expect(leftOnOf(planned)).toBeNull()
       leaveChild(db, 1, planned, '2027-01-01', TODAY)
@@ -121,9 +121,24 @@ describe('leaving, archive and automatic deletion of children', () => {
       const movedIn = addChild(db, 1, { entryDate: '2025-09-01' })
       db.update(children).set({ facilitySince: '2026-10-01' }).where(eq(children.id, movedIn)).run()
       expect(errorCode(() => leaveChild(db, 1, movedIn, '2026-09-30', TODAY))).toBe('left_on_before_entry')
+      // The details tell the page which text fits: the move day, and for a started child no word about deleting.
+      const detailsOf = (id: number, day: string) => {
+        try {
+          leaveChild(db, 1, id, day, TODAY)
+        } catch (error) {
+          return (error as { details?: unknown }).details
+        }
+        return null
+      }
+      expect(detailsOf(movedIn, '2026-09-30')).toEqual({ entryDate: '2026-10-01', movedIn: true, started: true })
+      expect(detailsOf(started, '2026-08-31')).toEqual({ entryDate: '2026-09-01', movedIn: false, started: true })
+      // The record names that first day for the form's earliest date.
+      expect(getChild(db, admin, movedIn, TODAY).recordStart).toBe('2026-10-01')
+      expect(getChild(db, admin, planned, TODAY).recordStart).toBe('2027-01-01')
       leaveChild(db, 1, movedIn, '2026-10-01', TODAY)
       // Without entry day only the year-back rule applies.
       const noEntry = addChild(db, 1, { entryDate: null })
+      expect(getChild(db, admin, noEntry, TODAY).recordStart).toBeNull()
       leaveChild(db, 1, noEntry, '2026-01-01', TODAY)
       expect(leftOnOf(noEntry)).toBe('2026-01-01')
     })
@@ -144,6 +159,27 @@ describe('leaving, archive and automatic deletion of children', () => {
       for (const table of [childContacts, childDocuments, forms]) {
         expect(db.select().from(table).all().map(row => row.childId)).toEqual([started])
       }
+    })
+
+    it('refuses to delete a planned child with attendance: its entry day was moved into the future by mistake', () => {
+      const attended = addChild(db, 1, { entryDate: '2027-09-01' })
+      const day = db.insert(childAttendanceDays).values({ childId: attended, date: '2026-09-15' }).returning({ id: childAttendanceDays.id }).get().id
+      db.insert(childAttendanceStays).values({ dayId: day, arrived: 480, left: 720 }).run()
+      expect(getChild(db, admin, attended, TODAY).status).toBe('planned')
+      const refused = (() => {
+        try {
+          deleteChildRecord(db, admin, 1, attended, TODAY)
+        } catch (error) {
+          return error
+        }
+        return null
+      })()
+      expect(refused).toMatchObject({ statusCode: 409, code: 'child_has_attendance' })
+      expect(db.select().from(children).all().map(row => row.id)).toEqual([attended])
+      // An absence day counts as well (it is a day of the attendance list).
+      const absent = addChild(db, 1, { entryDate: '2027-09-01' })
+      db.insert(childAttendanceDays).values({ childId: absent, date: '2026-09-16', absence: 'sick' }).run()
+      expect(errorCode(() => deleteChildRecord(db, admin, 1, absent, TODAY))).toBe('child_has_attendance')
     })
 
     it('takes a leaving date back', () => {
@@ -208,8 +244,14 @@ describe('leaving, archive and automatic deletion of children', () => {
         createdAt: `${formDate}T10:00:00.000Z`, updatedAt: `${formDate}T10:00:00.000Z`,
       }).run()
       const planned = addChild(db, 1, { entryDate: '2026-12-01' })
+      const noReport = addChild(db, 1, { firstName: 'Ida', entryDate: '2026-12-01' })
       accident(planned, '2026-10-01')
       expect(errorCode(() => deleteChildRecord(db, admin, 1, planned, TODAY))).toBe('child_has_accident_reports')
+      // The record says so up front: the page offers leaving from the entry day on instead of „Kind löschen“.
+      expect(getChild(db, admin, planned, TODAY)).toMatchObject({ status: 'planned', hasAccidentReports: true, recordStart: '2026-12-01' })
+      expect(getChild(db, admin, noReport, TODAY).hasAccidentReports).toBe(false)
+      leaveChild(db, 1, planned, '2026-12-01', TODAY)
+      expect(leftOnOf(planned)).toBe('2026-12-01')
       const archived = addChild(db, 1, { firstName: 'Mia', leftOn: '2026-09-30' })
       accident(archived, '2020-05-01') // older than 5 years: not named
       accident(archived, '2025-03-01')

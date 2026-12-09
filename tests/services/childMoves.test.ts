@@ -531,6 +531,22 @@ describe('fix round 1', () => {
     expect(db.select().from(documentTypes).where(eq(documentTypes.facilityId, krippe)).all().map(type => type.name)).not.toContain('Sonstiges')
   })
 
+  it('says when the refused child left already (its school start cannot be changed any more)', () => {
+    const active = addChild(db, 1, { birthDate: '2020-03-01', entryDate: '2024-09-01' })
+    const archived = addChild(db, 1, { birthDate: '2020-03-01', entryDate: '2024-09-01', leftOn: '2026-07-31' })
+    setAutoLeave(db, krippe, true, TODAY, schoolLeavers(db, krippe, TODAY))
+    const refusal = (id: number) => {
+      try {
+        moveChildToFacility(db, id, krippe, NOW)
+      } catch (error) {
+        return error as { code: string; details?: unknown }
+      }
+      return null
+    }
+    expect(refusal(active)).toMatchObject({ code: 'school_start_reached', details: undefined })
+    expect(refusal(archived)).toMatchObject({ code: 'school_start_reached', details: { archived: true } })
+  })
+
   it('moves an archived child without its old leaving day: the new record is active, the old one keeps its day', () => {
     const id = addChild(db, 1, { leftOn: '2026-07-31' })
     const newId = moveChildToFacility(db, id, krippe, NOW)
@@ -579,6 +595,18 @@ describe('moving a child that left or has not started', () => {
     const traeger = traegerOf(1)
     expect(getChild(db, traeger, id, TODAY).status).toBe('archived')
     expect(getChild(db, traegerOf(krippe), newId, TODAY)).toMatchObject({ status: 'planned', leftOn: null })
+    // Moved before start: the old facility's occupancy neither counts it nor asks to check its dates.
+    const old = occupancyTable(db, 1, 2026)
+    expect(old.inconsistent).toEqual([])
+    expect(old.undated).toEqual([])
+    expect(old.total.cells.every(cell => cell.present.length === 0 && cell.fresh.length === 0)).toBe(true)
+    // Neither for a child without entry day (only a planned one): it has a leaving day and never came.
+    const noEntry = addChild(db, 1, { entryDate: null, plannedEntryDate: '2027-03-01' })
+    const undatedOnly = addChild(db, 1, { firstName: 'Ohne', entryDate: null, plannedEntryDate: null })
+    expect(occupancyTable(db, 1, 2026).undated.map(child => child.id)).toEqual([undatedOnly])
+    moveChildToFacility(db, noEntry, krippe, NOW)
+    moveChildToFacility(db, undatedOnly, krippe, NOW)
+    expect(occupancyTable(db, 1, 2026)).toMatchObject({ inconsistent: [], undated: [] })
   })
 
   it('offers „Abmeldung zurücknehmen“ in the archive again once the new record is deleted, still naming the move', () => {
@@ -589,5 +617,29 @@ describe('moving a child that left or has not started', () => {
     expect(listArchive(db, 1, TODAY)).toMatchObject([{ id, movedTo: { facilityName: 'Krippe', date: TODAY }, canUnleave: true }])
     const plain = addChild(db, 1, { leftOn: '2026-09-30' })
     expect(listArchive(db, 1, TODAY).find(row => row.id === plain)).toMatchObject({ movedTo: null, canUnleave: true })
+  })
+
+  it('names the move on the old record too, without „Abmeldung zurücknehmen“ while the new record exists', () => {
+    const id = addChild(db, 1)
+    const newId = moveChildToFacility(db, id, krippe, NOW)
+    const traeger = traegerOf(1)
+    expect(getChild(db, traeger, id, TODAY)).toMatchObject({ movedTo: { facilityName: 'Krippe', date: TODAY }, canUnleave: false })
+    expect(getChild(db, traegerOf(krippe), newId, TODAY)).toMatchObject({ movedTo: null, canUnleave: true })
+    deleteChild(db, krippe, newId)
+    expect(getChild(db, traeger, id, TODAY)).toMatchObject({ movedTo: { facilityName: 'Krippe', date: TODAY }, canUnleave: true })
+  })
+
+  it('drops the „verschoben in“ hint once the move was undone and the child left again later', () => {
+    const id = addChild(db, 1)
+    const newId = moveChildToFacility(db, id, krippe, NOW)
+    deleteChild(db, krippe, newId)
+    unleaveChild(db, 1, id, TODAY, undefined, NOW)
+    leaveChild(db, 1, id, '2027-03-31', TODAY)
+    expect(listArchive(db, 1, '2027-04-01')).toMatchObject([{ id, leftOn: '2027-03-31', movedTo: null, canUnleave: true }])
+    expect(getChild(db, traegerOf(1), id, TODAY).movedTo).toBeNull()
+    // Taking the leaving back and leaving on a day before the move names the move again (that is what ended the stay).
+    unleaveChild(db, 1, id, TODAY, undefined, NOW)
+    leaveChild(db, 1, id, YESTERDAY, TODAY)
+    expect(getChild(db, traegerOf(1), id, TODAY).movedTo).toEqual({ facilityName: 'Krippe', date: TODAY })
   })
 })

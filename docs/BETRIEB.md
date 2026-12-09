@@ -545,12 +545,15 @@ Beobachtungsbogen bleibt also offen.
   **abgemeldet am Tag vor dem Verschieben** (ein früherer Austritt bleibt) und bekommt in der „Bemerkung“ den Satz „In
   ‹neue Einrichtung› gewechselt am …“. Das gilt auch für ein Kind, das noch gar nicht angefangen hatte: Die alte Akte
   bekommt dann einen Austritt vor ihrem Eintritt und ist sofort im Archiv – so steht das Kind nie in beiden
-  Einrichtungen in der Planung. Ab dann ist sie wie bei jedem abgemeldeten Kind: im Archiv, nur für Leitung und
-  Träger, gelöscht nach der Löschfrist (Unfallanzeigen 5 Jahre). Im **Archiv** steht unter dem Namen **„verschoben in:
-  ‹Einrichtung› am ‹Datum›“** (der Name der Ziel-Einrichtung wie beim Verschieben gespeichert; er steht auch in der
-  „Bemerkung“ und im Verschiebe-Protokoll). Eine Vormerkung wird dabei zur abgemeldeten Akte; die
-  neue Akte bleibt Vormerkung. „Abmeldung zurücknehmen“ geht nicht, solange die neue Akte besteht (das Archiv zeigt den
-  Knopf dann nicht), und die alte Akte lässt sich nicht noch einmal verschieben (verschoben wird dann die neue).
+  Einrichtungen in der Planung (in der Belegung der alten Einrichtung steht sie dann weder als gezählt noch als „bitte
+  prüfen“). Ab dann ist sie wie bei jedem abgemeldeten Kind: im Archiv, nur für Leitung und
+  Träger, gelöscht nach der Löschfrist (Unfallanzeigen 5 Jahre). Im **Archiv** und in der Akte unter „Abmeldung“ steht
+  **„verschoben in: ‹Einrichtung› am ‹Datum›“** (der Name der Ziel-Einrichtung wie beim Verschieben gespeichert; er
+  steht auch in der „Bemerkung“ und im Verschiebe-Protokoll) – solange der Austritt der vom Verschieben ist (wurde das
+  Verschieben rückgängig gemacht und das Kind später regulär abgemeldet, entfällt der Hinweis). Eine Vormerkung wird
+  dabei zur abgemeldeten Akte; die neue Akte bleibt Vormerkung. „Abmeldung zurücknehmen“ geht nicht, solange die neue
+  Akte besteht (Archiv und Akte zeigen den Knopf dann nicht), und die alte Akte lässt sich nicht noch einmal
+  verschieben (verschoben wird dann die neue).
 - **Verschiebe-Protokoll:** Beide Akten zeigen oben den Abschnitt „Verschiebe-Protokoll“ – in der alten „Gewechselt nach
   …“, in der neuen „Gekommen aus …“ – mit **Übernommen**, **Nicht übernommen**, **Geleert** und **Zum Nacharbeiten**
   (z. B. „Gruppe wählen“, „Bezugserzieher zuordnen“, „Dokumentart prüfen“). **„Drucken“** öffnet es auf A4 hochformat
@@ -565,14 +568,21 @@ Beobachtungsbogen bleibt also offen.
 ### Löschen nach der Aufbewahrungsfrist
 
 - **Abmelden** (Leitung und Träger, in der Akte unter „Abmeldung“ bzw. bei den Schulkindern): Das Austrittsdatum darf
-  höchstens ein Jahr zurückliegen und **nicht vor dem Eintritt** liegen (bei einer verschobenen Akte nicht vor dem
-  Verschiebetag) – sonst „Das Austrittsdatum darf nicht vor dem Eintritt (‹Datum›) liegen.“ Ohne Eintrittsdatum gilt
-  nur die Jahresgrenze.
+  höchstens ein Jahr zurückliegen und **nicht vor dem Eintritt** liegen – sonst „Das Austrittsdatum darf nicht vor dem
+  Eintritt (‹Datum›) liegen.“ Bei einer hierher verschobenen Akte zählt der Verschiebetag: „… nicht vor dem Beginn in
+  dieser Einrichtung (‹Datum›) liegen.“ Das Datumsfeld lässt frühere Tage gar nicht erst zu. Ein Vertragskind ohne
+  Eintrittsdatum hat noch nicht angefangen und wird gelöscht statt abgemeldet (nächster Punkt).
 - **Ein Kind, das noch nicht angefangen hat** (Vertrag ohne oder mit künftigem Eintrittsdatum), wird nicht abgemeldet,
   sondern **gelöscht**: In der Akte steht unter „Abmeldung“ statt „Kind abmelden“ der Knopf **„Kind löschen“** (mit
   Rückfrage). Die Akte wird mit allem gelöscht wie bei „Sofort löschen“ im Archiv – das Kind war ja nie da. Das dürfen
-  Leitung und Träger; gibt es zum Kind eine Unfallanzeige, wird das Löschen abgelehnt (siehe unten). Ab dem Eintrittstag
-  steht wieder „Kind abmelden“ da.
+  Leitung und Träger. Ab dem Eintrittstag steht wieder „Kind abmelden“ da. Zwei Ausnahmen:
+  - Gibt es zum Kind eine **Unfallanzeige** (z. B. ein Unfall beim Schnuppertag), steht statt „Kind löschen“ das
+    Abmeldeformular mit einem Hinweis: Die Unfallanzeige ist 5 Jahre aufzubewahren, also wird das Kind abgemeldet,
+    frühestens zum Eintrittstag, und die Akte geht den Weg über das Archiv.
+  - Gibt es zum Kind schon **Anwesenheiten** (Einträge in der Anwesenheitsliste), war es offensichtlich schon da –
+    meist ist dann das Eintrittsdatum versehentlich in die Zukunft geändert worden. Das Löschen wird abgelehnt: „Für
+    dieses Kind gibt es schon Anwesenheiten – prüfe das Eintrittsdatum.“ Der Gruppenverlauf allein gilt nicht als
+    Beweis (ein geplanter Gruppenwechsel wird an seinem Tag auch bei einem Kind übernommen, das noch nicht da ist).
 - Wird ein Kind abgemeldet, kommt die Akte ins Archiv. Dort steht bei jedem Kind, ab wann seine Akte gelöscht
   werden darf („löschbar ab …“).
 - Die App löscht **nichts von selbst**. Ist die Frist abgelaufen, löscht der **Träger** die Akte samt Dokumenten
@@ -634,8 +644,10 @@ Monat. Ein Beispiel: **„17 (+2)“** heißt, 17 Kinder waren schon vor diesem 
 diesem Monat neu dazu (Eingewöhnung oder Wechsel aus einer anderen Gruppe). Ein Kind zählt in jedem Monat, in
 dem es mindestens an einem Tag in der Gruppe ist, also auch im Monat seines letzten Tages. Eine Zelle wird
 rot, sobald die **Plätze** der Gruppe erreicht sind. Unter der Tabelle stehen Hinweise auf Kinder, die nicht
-gezählt werden: Verträge ohne Eintrittsdatum und Kinder, deren Schulstart oder Austritt am oder vor dem
-Eintritt liegt.
+gezählt werden: Verträge ohne Eintrittsdatum und Kinder, deren Schulstart am oder vor dem Eintritt liegt. Eine
+Akte mit einem Austritt vor dem Eintritt (oder mit Austritt, aber ohne Eintrittsdatum) – etwa die alte Akte eines
+Kindes, das vor seinem Start in eine andere Einrichtung verschoben wurde – steht in keinem dieser Hinweise: Das Kind
+war nie da, gezählt wird es nicht.
 
 Die Zeile **„Summe“** zählt jedes Kind der Einrichtung einmal. Hat der Träger eine **Höchstzahl Kinder in der
 Einrichtung** eingetragen, wird die Summe damit verglichen (rot ab Erreichen, „+n über Plätze“ darüber), auch wenn
@@ -743,7 +755,9 @@ markiert, bis jemand sie durchsieht und bestätigt. Alle offenen Fälle stehen i
   Ab dann läuft die Löschfrist (siehe Abschnitt 8).
 - **Nicht abgemeldet** werden Kinder mit späterem, von Hand eingetragenem Schulstart, Kinder, die erst am oder
   nach ihrem Schulstart aufgenommen wurden, und Kinder, die in einer Gruppe „für Schulkinder“ sind oder dorthin
-  wechseln. Diese meldest du bei Bedarf von Hand ab.
+  wechseln. Diese meldest du bei Bedarf von Hand ab. Der Knopf in der Liste „Schulkinder zum 1.9.“ meldet zum Tag
+  vor dem Schulstart ab („zum 31.8. abmelden“) – oder, wenn die Akte erst danach beginnt (Kind später aufgenommen oder
+  hierher verschoben), zu ihrem ersten Tag; der Knopf nennt dann dieses Datum („zum ‹TT.MM.› abmelden“).
 - **Schulkinder-Gruppen (z. B. Hort):** Der Träger kennzeichnet sie in der Gruppenverwaltung. Beim Wechsel in
   eine solche Gruppe musst du bestätigen, dass ein weiterer Betreuungsvertrag abgeschlossen wurde. Der
   Betreuungsvertrag ist danach „nicht bestätigt“, bis der neue Vertrag hochgeladen ist.

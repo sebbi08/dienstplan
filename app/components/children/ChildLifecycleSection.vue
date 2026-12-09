@@ -21,7 +21,10 @@ const toast = useToast()
 const showCapacityWarnings = useCapacityWarnings()
 
 const name = computed(() => `${props.child.master.firstName} ${props.child.master.lastName}`)
-const leftOn = ref(todayIso())
+// Leaving never comes before the record's first day (the entry, or the move day of a record moved in): the form starts
+// on that day when it is later than today (a planned child with accident reports, below).
+const today = todayIso()
+const leftOn = ref(props.child.recordStart !== null && props.child.recordStart > today ? props.child.recordStart : today)
 
 async function leave() {
   if (!leftOn.value) return
@@ -34,8 +37,11 @@ async function leave() {
 const waitlisted = computed(() => props.child.master.admissionStatus === 'waitlist')
 // A contract child that has not started yet (no or a future entry day) never attended: it is deleted instead of leaving
 // (the server refuses a leaving day before the entry, 400 left_on_before_entry), with the same deletion as „Sofort
-// löschen“ in the archive (DELETE /api/children/:id, Leitung and Träger; refused while accident reports exist).
+// löschen“ in the archive (DELETE /api/children/:id, Leitung and Träger). With accident reports it cannot be deleted
+// (kept 5 years, 409 child_has_accident_reports): it leaves from its entry day on and goes through the archive. The
+// server also refuses a child with attendance (409 child_has_attendance, its entry day is wrong): the toast says so.
 const notStarted = computed(() => !waitlisted.value && props.child.status === 'planned')
+const deletable = computed(() => notStarted.value && !props.child.hasAccidentReports)
 async function deleteWaitlist() {
   if (!await confirm(de.children.admission.confirmDeleteWaitlist, { confirmLabel: de.children.admission.deleteWaitlist })) return
   await deleteRecord()
@@ -74,17 +80,22 @@ async function moved() {
     </div>
     <div v-else-if="child.leftOn" class="flex flex-wrap items-center gap-3 text-sm">
       <span>{{ de.childLifecycle.leavesOn(formatDate(child.leftOn)) }}<template v-if="child.purgeOn"> · {{ de.childLifecycle.purgeOn(formatDate(child.purgeOn)) }}</template></span>
-      <ChildrenUnleaveButton :child-id="child.id" :disabled="busy" :refresh="reload" />
+      <span v-if="child.movedTo" class="text-gray-600">{{ de.childLifecycle.movedTo(child.movedTo.facilityName, formatDate(child.movedTo.date)) }}</span>
+      <!-- Not for a record moved away while its new record exists (the server refuses: child_moved_away). -->
+      <ChildrenUnleaveButton v-if="child.canUnleave" :child-id="child.id" :disabled="busy" :refresh="reload" />
     </div>
-    <div v-else-if="notStarted" class="space-y-2">
+    <div v-else-if="deletable" class="space-y-2">
       <p class="text-sm text-gray-600">{{ de.childLifecycle.deletePlannedHint }}</p>
       <UButton color="error" variant="outline" icon="i-lucide-trash-2" :label="de.childLifecycle.deletePlanned" :disabled="busy" @click="deletePlanned" />
     </div>
-    <form v-else class="flex flex-wrap items-end gap-3" @submit.prevent="leave">
-      <!-- Never before the entry (the server also checks the move day of a record moved in). -->
-      <UFormField :label="de.childLifecycle.leftOn"><DateTextInput :label="de.childLifecycle.leftOn" v-model="leftOn" :min="child.master.entryDate ?? undefined" required /></UFormField>
-      <UButton type="submit" color="error" variant="outline" :label="de.childLifecycle.leave" :disabled="busy || !leftOn" />
-    </form>
+    <div v-else class="space-y-2">
+      <p v-if="notStarted" class="text-sm text-gray-600">{{ de.childLifecycle.leavePlannedHint }}</p>
+      <form class="flex flex-wrap items-end gap-3" @submit.prevent="leave">
+        <!-- Never before the record's first day: the entry, or the move day of a record moved in. -->
+        <UFormField :label="de.childLifecycle.leftOn"><DateTextInput :label="de.childLifecycle.leftOn" v-model="leftOn" :min="child.recordStart ?? undefined" required /></UFormField>
+        <UButton type="submit" color="error" variant="outline" :label="de.childLifecycle.leave" :disabled="busy || !leftOn" />
+      </form>
+    </div>
 
     <div v-if="isProvider && targets.length" class="border-t border-gray-100 pt-3">
       <UButton color="neutral" variant="outline" icon="i-lucide-arrow-right-left" :label="de.childLifecycle.move" :disabled="busy" @click="moveOpen = true" />

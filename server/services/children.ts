@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, or } from 'drizzle-orm'
 import { ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, purgeDate, recordStart } from '../../shared/domain/children'
 import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
@@ -10,7 +10,7 @@ import type {
   ReviewSection, SectionStamp,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { careTypes, childContacts, childMoves, children, employees, users } from '../db/schema'
+import { careTypes, childAttendanceDays, childContacts, childMoves, children, employees, users } from '../db/schema'
 import {
   assertGroupRight, clearedReviews, loadChild, loadEditableChild, openReviews, REVIEW_COLUMN, REVIEW_STAMP_SECTION, seesGroup,
   sectionStamp, type ChildRow,
@@ -220,6 +220,9 @@ export function getChild(
     purgeOn: row.leftOn !== null && can(viewer.permissions, 'children.manage')
       ? childRecordPurgeDate(db, row.id, row.leftOn, getChildRetentionYears(db))
       : null,
+    recordStart: recordStart(row),
+    ...movesAway(db, [row]).get(row.id)!,
+    hasAccidentReports: childAccidentDays(db, [row.id]).has(row.id),
     canEdit,
     documents: listDocuments(db, viewer, viewer.facilityId, row.id, today),
     developmentDoc: developmentDocOf(db, viewer, row, status, today),
@@ -558,7 +561,8 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
 
 /**
  * Registers the leaving day: today, in the future or up to a year back (400 left_on_too_early otherwise), and never
- * before the record's start (recordStart; 400 left_on_before_entry with `details.entryDate`): a child that never
+ * before the record's start (recordStart; 400 left_on_before_entry with `details.entryDate`, `movedIn` when that is the
+ * move day of a record moved in, `started` when the child has started): a child that never
  * attended is deleted instead (deleteChildRecord). A child without entry day keeps the year-back rule only. A waitlist
  * child cannot leave, only be deleted (400 waitlist_cannot_leave). A planned group change after the leaving day is
  * deleted with it. The move and the automatic leaving of school children set their leaving day themselves.
@@ -570,7 +574,9 @@ export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDa
   // A year back from today (29 February falls on 28 February).
   if (leftOn < purgeDate(today, -1)) throw new ServiceError(400, 'left_on_too_early')
   const start = recordStart(row)
-  if (start !== null && leftOn < start) throw new ServiceError(400, 'left_on_before_entry', { entryDate: start })
+  if (start !== null && leftOn < start) {
+    throw new ServiceError(400, 'left_on_before_entry', { entryDate: start, movedIn: start !== row.entryDate, started: row.entryDate! <= today })
+  }
   db.transaction(tx => registerLeaving(tx, id, leftOn))
 }
 
@@ -586,10 +592,9 @@ export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDa
 export function unleaveChild(
   db: Db, facilityId: number, id: number, today: IsoDate, newSchoolStart?: IsoDate, now: Date = new Date(),
 ): void {
-  if (loadChild(db, facilityId, id).leftOn === null) return
-  if (db.select({ id: childMoves.id }).from(childMoves).where(and(eq(childMoves.fromChildId, id), isNotNull(childMoves.toChildId))).get()) {
-    throw new ServiceError(409, 'child_moved_away')
-  }
+  const row = loadChild(db, facilityId, id)
+  if (row.leftOn === null) return
+  if (!movesAway(db, [row]).get(id)!.canUnleave) throw new ServiceError(409, 'child_moved_away')
   // The group history decides: a change whose day has come counts as applied first, as for every write that judges on it.
   settleDue(db, id, today, now)
   db.transaction((tx) => {
@@ -625,7 +630,9 @@ export function deleteChild(db: Db, facilityId: number, id: number): void {
  * accident reports (kept 5 years, DGUV Vorschrift 1 § 24 Abs. 6), is refused with 409 child_delete_use_archive / 409
  * child_has_accident_reports: it leaves first and goes through the archive. An archived record only the Träger deletes
  * (403 archived_child_provider_only), after the retention period under Mehr → Löschfristen or at once („Sofort
- * löschen“, for wrong entries; the archive warns about accident reports still to be kept).
+ * löschen“, for wrong entries; the archive warns about accident reports still to be kept). A planned child with
+ * attendance is refused too (409 child_has_attendance): it did attend, its entry day is wrong. The group history is no
+ * such proof (a planned change is applied on its day whether or not the child has started) and is not checked.
  */
 export function deleteChildRecord(
   db: Db, actor: { permissions: ReadonlySet<PermissionKey> }, facilityId: number, id: number, today: IsoDate,
@@ -637,7 +644,15 @@ export function deleteChildRecord(
   }
   if (status === 'active') throw new ServiceError(409, 'child_delete_use_archive')
   if (status === 'planned' && childAccidentDays(db, [id]).has(id)) throw new ServiceError(409, 'child_has_accident_reports')
+  // „Planned“ is no proof the child never came: an entry day moved into the future by mistake makes an attending child
+  // planned again. Attendance (a day of the attendance list: stays, absences, notes) proves it did.
+  if (status === 'planned' && hasAttendance(db, id)) throw new ServiceError(409, 'child_has_attendance')
   deleteChild(db, facilityId, id)
+}
+
+/** Whether the child has a day in the attendance list (its stays and absences hang on such a day). */
+function hasAttendance(db: Db, id: number): boolean {
+  return db.select({ id: childAttendanceDays.id }).from(childAttendanceDays).where(eq(childAttendanceDays.childId, id)).get() !== undefined
 }
 
 /**
@@ -653,28 +668,47 @@ export function listArchive(db: Db, facilityId: number, today: IsoDate): Archive
   const rows = db.select().from(children).where(eq(children.facilityId, facilityId)).all()
     .filter(row => childStatus(row, today) === 'archived')
     .sort((a, b) => b.leftOn!.localeCompare(a.leftOn!) || byName(a, b))
-  const ids = rows.map(row => row.id)
-  const accidents = childAccidentDays(db, ids)
-  const moves = new Map<number, { facilityName: string; date: IsoDate; newRecordExists: boolean }>()
-  if (ids.length > 0) {
-    // Oldest first, so the latest move of a record wins.
-    for (const move of db.select({
-      fromChildId: childMoves.fromChildId, toChildId: childMoves.toChildId, name: childMoves.toFacilityName, date: childMoves.date,
-    }).from(childMoves).where(inArray(childMoves.fromChildId, ids)).orderBy(asc(childMoves.date), asc(childMoves.id)).all()) {
-      moves.set(move.fromChildId!, { facilityName: move.name, date: move.date, newRecordExists: move.toChildId !== null })
-    }
-  }
+  const accidents = childAccidentDays(db, rows.map(row => row.id))
+  const moves = movesAway(db, rows)
   return rows.map((row) => {
     const days = accidents.get(row.id) ?? []
-    const move = moves.get(row.id)
     return {
       id: row.id,
       name: `${row.firstName} ${row.lastName}`,
       leftOn: row.leftOn!,
       purgeOn: childPurgeDate(row.leftOn!, years, days.at(-1) ?? null),
       accidentHold: accidentHoldOf(days, today),
-      movedTo: move ? { facilityName: move.facilityName, date: move.date } : null,
-      canUnleave: !move?.newRecordExists,
+      ...moves.get(row.id)!,
     }
   })
+}
+
+/**
+ * For each record, its move away (archive row and record page, see ArchivedChildDto): `movedTo` names the latest move
+ * (the target's name as stored with it, and the move day) while the record's leaving day is the one the move set or an
+ * earlier one (before the move day) – not after the move was undone and the child left again later; `canUnleave` is
+ * false while the new record of a move exists (unleaveChild answers 409 child_moved_away).
+ */
+function movesAway(
+  db: Db, rows: { id: number; leftOn: IsoDate | null }[],
+): Map<number, Pick<ArchivedChildDto, 'movedTo' | 'canUnleave'>> {
+  const ids = rows.map(row => row.id)
+  const latest = new Map<number, { facilityName: string; date: IsoDate }>()
+  const blocked = new Set<number>()
+  if (ids.length > 0) {
+    // Oldest first, so the latest move of a record wins.
+    for (const move of db.select({
+      fromChildId: childMoves.fromChildId, toChildId: childMoves.toChildId, name: childMoves.toFacilityName, date: childMoves.date,
+    }).from(childMoves).where(inArray(childMoves.fromChildId, ids)).orderBy(asc(childMoves.date), asc(childMoves.id)).all()) {
+      latest.set(move.fromChildId!, { facilityName: move.name, date: move.date })
+      if (move.toChildId !== null) blocked.add(move.fromChildId!)
+    }
+  }
+  return new Map(rows.map((row) => {
+    const move = latest.get(row.id)
+    return [row.id, {
+      movedTo: move && row.leftOn !== null && row.leftOn < move.date ? move : null,
+      canUnleave: !blocked.has(row.id),
+    }]
+  }))
 }

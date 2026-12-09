@@ -1,5 +1,6 @@
 import { ageLimitViolations } from '../../shared/domain/ageLimits'
-import { toIsoDate } from '../../shared/domain/dates'
+import { recordStart } from '../../shared/domain/children'
+import { addDays, toIsoDate } from '../../shared/domain/dates'
 import { kitaYearLabel, kitaYearMonths, kitaYearOf } from '../../shared/domain/kitaYear'
 import { cellState, facilityCell, groupCell, type OccupancyCell } from '../../shared/domain/occupancy'
 import type { IsoDate } from '../../shared/domain/types'
@@ -79,14 +80,19 @@ export function occupancyTable(db: Db, facilityId: number, startYear: number): O
   }
 }
 
+/** The later of two days (`other` null: `day`). */
+const laterDay = (day: IsoDate, other: IsoDate | null): IsoDate => (other !== null && other > day ? other : day)
+
 /**
- * The list "Schulkinder zum 1.9.", by school start and name, whether or not the facility deregisters automatically.
+ * The list "Schulkinder zum 1.9.",by school start and name, whether or not the facility deregisters automatically.
  * Of the facility's active contract children without a leaving day it holds
  * - from 1 March on those whose school start comes up to the coming 1 September, each with the group for school
  *   children it is in on that day, if any (so a deferral or the change into such a group is entered in time), and
  * - always those whose school start is reached and who are not in such a group: somebody still has to decide about
  *   them (the automatic leaving takes them, apart from the children `schoolLeavers` leaves out on purpose).
  * A child in a group for school children leaves the list once its school start is reached: it stays for good.
+ * `leaveOn` is the leaving day „abmelden“ enters: the day before the school start, or the record's first day when that
+ * is later (a child that started after its school start, or was moved in since); leaveChild refuses a day before it.
  */
 export function upcomingSchoolChildren(db: Db, facilityId: number, today: IsoDate): UpcomingSchoolChildDto[] {
   // The 1 September after today; today's own is a school start that is reached.
@@ -105,6 +111,7 @@ export function upcomingSchoolChildren(db: Db, facilityId: number, today: IsoDat
       name: `${row.firstName} ${row.lastName}`,
       groupId: row.groupId,
       schoolStart,
+      leaveOn: laterDay(addDays(schoolStart, -1), recordStart(row)),
       pendingSchoolGroup: schoolGroup?.name ?? null,
       futureSchool: row.futureSchoolContactId === null ? null : schools.get(row.futureSchoolContactId) ?? null,
       futureSchoolOutOfScope: row.futureSchoolContactId !== null && !contactForFacility(db, facilityId, row.futureSchoolContactId),

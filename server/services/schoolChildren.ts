@@ -147,8 +147,10 @@ const byName = (a: ChildRow, b: ChildRow) =>
  * The input of the occupancy table: the facility's contract children (those who left included), each with the stay from
  * its contract start to its last day and its group history, planned changes included. The last day is `left_on`, else
  * the day before the school start; a child a group for school children makes stay (see `SchoolFacts`) stays for good (open).
- * Contract children without a start are listed as undated; those whose stay ends before it starts (left before the
- * start, or already of school age at the start without such a group) never count and are listed as inconsistent.
+ * Contract children without a start are listed as undated; those whose stay ends before it starts (already of school
+ * age at the start without such a group) never count and are listed as inconsistent. A child with a leaving day before
+ * its start, or with a leaving day and no start (e.g. moved away before it started), never came: it is left out
+ * altogether – not counted, neither undated nor inconsistent.
  *
  * A child whose record was moved here from another facility counts here from the day of the move (the record's
  * `facilitySince`), not from its contract start: the time before belongs to the other facility. One whose stay had
@@ -165,10 +167,13 @@ export function occupancyChildren(db: Db, facilityId: number): {
   const names: Record<number, string> = {}
   const undated: { id: number; name: string }[] = []
   const inconsistent: { id: number; name: string }[] = []
-  const result = rows.map((row): OccupancyChild => {
+  const result = rows.flatMap((row): OccupancyChild[] => {
+    const contractStart = row.entryDate ?? row.plannedEntryDate
+    // Left before it started (a child moved away before its start), or left without any start: it never came, there is
+    // nothing to count and nothing to check (the record is archived, read-only).
+    if (row.leftOn !== null && (contractStart === null || row.leftOn < contractStart)) return []
     const name = `${row.firstName} ${row.lastName}`
     names[row.id] = name
-    const contractStart = row.entryDate ?? row.plannedEntryDate
     const { schoolStart, schoolGroup } = rules.factsOf(row)
     const end = row.leftOn ?? (schoolGroup === null ? addDays(schoolStart, -1) : null)
     if (contractStart === null) undated.push({ id: row.id, name })
@@ -177,7 +182,7 @@ export function occupancyChildren(db: Db, facilityId: number): {
     const start = contractStart !== null && row.facilitySince !== null && row.facilitySince > contractStart
       ? row.facilitySince
       : contractStart
-    return { id: row.id, start, end, groups: rules.histories.get(row.id) ?? [] }
+    return [{ id: row.id, start, end, groups: rules.histories.get(row.id) ?? [] }]
   })
   return { children: result, names, undated, inconsistent }
 }

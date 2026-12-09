@@ -54,10 +54,20 @@ export function refusedFacility(error: unknown): string | null {
   return typeof details?.facility === 'string' ? details.facility : null
 }
 
-/** A leaving day before the entry (left_on_before_entry): the record's first day, if the details carry it. */
-function refusedEntryDate(error: unknown): string | null {
-  const details = (error as { data?: { data?: { details?: { entryDate?: unknown } } } } | null)?.data?.data?.details
-  return typeof details?.entryDate === 'string' ? details.entryDate : null
+/**
+ * A leaving day before the entry (left_on_before_entry): the record's first day, whether that is the move day of a record
+ * moved in and whether the child has started, if the details carry them.
+ */
+function refusedEntry(error: unknown): { date: string; movedIn: boolean; started: boolean } | null {
+  const details = (error as { data?: { data?: { details?: { entryDate?: unknown; movedIn?: unknown; started?: unknown } } } } | null)?.data?.data?.details
+  return typeof details?.entryDate === 'string'
+    ? { date: details.entryDate, movedIn: details.movedIn === true, started: details.started === true }
+    : null
+}
+
+/** Whether a refusal says the child left already (school_start_reached on a move: `details.archived`). */
+function refusedArchived(error: unknown): boolean {
+  return (error as { data?: { data?: { details?: { archived?: unknown } } } } | null)?.data?.data?.details?.archived === true
 }
 
 /** „Urlaub nur an Schließtagen“: the person, the year and the days still free a refusal names, if the details carry them. */
@@ -75,8 +85,11 @@ export function errorMessage(error: unknown): string {
   const closureOnly = code === 'closure_only_leave' || code === 'closure_only_template' ? closureOnlyRefusal(error) : null
   if (closureOnly && code === 'closure_only_template') return de.errors.closure_only_template_detail(closureOnly.name, closureOnly.year, closureOnly.left)
   if (closureOnly) return de.errors.closure_only_leave_detail(closureOnly.name, closureOnly.year, closureOnly.left)
-  const entryDate = code === 'left_on_before_entry' ? refusedEntryDate(error) : null
-  if (entryDate) return de.errors.left_on_before_entry_date(formatDate(entryDate))
+  const entry = code === 'left_on_before_entry' ? refusedEntry(error) : null
+  if (entry?.movedIn) return de.errors.left_on_before_move(formatDate(entry.date))
+  if (entry?.started) return de.errors.left_on_before_entry_started(formatDate(entry.date))
+  if (entry) return de.errors.left_on_before_entry_date(formatDate(entry.date))
+  if (code === 'school_start_reached' && refusedArchived(error)) return de.errors.school_start_reached_archived
   const cellText = code ? CELL_TEXTS[code] : undefined
   const cell = cellText ? refusedCell(error) : null
   if (cellText && cell) return cellText(cell.name, formatDayShort(cell.date, weekday(cell.date)))

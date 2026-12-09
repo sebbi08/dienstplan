@@ -91,10 +91,11 @@ describe('occupancy table', () => {
     expect(table.undated).toEqual([{ id: undated, name: 'Mia Weber' }])
   })
 
-  it('lists children whose stay ends before it starts as inconsistent, counts them nowhere and does not crash', () => {
+  it('lists children whose school start lies before their start as inconsistent, counts them nowhere and does not crash', () => {
     // Already of school age at the contract start: the school start lies before the entry.
     const tooOld = addChild(db, 1, { firstName: 'Max', lastName: 'Zander', groupId: bears, birthDate: '2015-01-01', entryDate: '2026-09-01' })
-    // Left before the entry.
+    // Left before the entry: never came – neither counted nor inconsistent (e.g. the old record of a child moved before
+    // it started).
     const leftEarly = addChild(db, 1, {
       firstName: 'Ida', lastName: 'Adler', groupId: mice, birthDate: '2024-01-01', entryDate: '2026-10-01', leftOn: '2026-09-15',
     })
@@ -107,14 +108,15 @@ describe('occupancy table', () => {
 
     const table = occupancyTable(db, 1, 2026)
 
-    expect(table.inconsistent).toEqual([
-      { id: leftEarly, name: 'Ida Adler' }, { id: leftPlanned, name: 'Tim Mohr' }, { id: tooOld, name: 'Max Zander' },
-    ])
+    expect(table.inconsistent).toEqual([{ id: tooOld, name: 'Max Zander' }])
     expect(table.undated).toEqual([])
+    const listed = occupancyChildren(db, 1).children.map(child => child.id)
+    expect(listed).not.toContain(leftEarly)
+    expect(listed).not.toContain(leftPlanned)
     const counted = table.rows.flatMap(row => row.cells).concat(table.total.cells).flatMap(cell => [...cell.present, ...cell.fresh])
     expect(new Set(counted.map(name => name.id))).toEqual(new Set([oneDay]))
     expect(table.rows.map(row => row.groupId)).toEqual([bears, mice])
-    expect(occupancyTable(db, 1, 2025).inconsistent).toHaveLength(3)
+    expect(occupancyTable(db, 1, 2025).inconsistent).toHaveLength(1)
   })
 
   it('counts a contract child by its planned start when there is no entry date', () => {
@@ -408,6 +410,21 @@ describe('occupancy table', () => {
       expect(table.total.cells.every(cell => cell.present.length === 0 && cell.fresh.length === 0)).toBe(true)
     })
 
+    it('moved before start: not counted, not inconsistent (the old record in the facility it left)', () => {
+      const id = addChild(db, 1, { groupId: bears, entryDate: '2027-01-01', birthDate: '2024-01-01' })
+      const undatedOne = addChild(db, 1, { firstName: 'Ohne', entryDate: null, plannedEntryDate: null })
+      const moved = moveChildToFacility(db, id, krippe, NOW)
+      moveChildToFacility(db, undatedOne, krippe, NOW)
+
+      // The old records left yesterday, before their (missing) start: nothing to count, nothing to check.
+      const table = occupancyTable(db, 1, 2026)
+      expect(table.inconsistent).toEqual([])
+      expect(table.undated).toEqual([])
+      expect(table.total.cells.every(cell => cell.present.length === 0 && cell.fresh.length === 0)).toBe(true)
+      // The new record counts from its entry in the Krippe.
+      expect(occupancyChildren(db, krippe).children.find(child => child.id === moved)).toMatchObject({ start: '2027-01-01', end: '2030-08-31' })
+    })
+
     it('counts a child that had left there from the move day: the new record does not take the old leaving day', () => {
       const left = addChild(db, krippe, { entryDate: '2025-09-01', birthDate: '2024-01-01', leftOn: '2026-09-30' })
       const moved = moveChildToFacility(db, left, 1, NOW)
@@ -498,7 +515,7 @@ describe('occupancy table', () => {
 
       expect(upcomingSchoolChildren(db, 1, TODAY)).toEqual([])
       expect(upcomingSchoolChildren(db, 1, '2027-02-28')).toEqual([])
-      const entry = { id, name: 'Lena Meier', groupId: bears, schoolStart: '2027-09-01', pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null }
+      const entry = { id, name: 'Lena Meier', groupId: bears, schoolStart: '2027-09-01', leaveOn: '2027-08-31', pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null }
       expect(upcomingSchoolChildren(db, 1, '2027-03-01')).toEqual([entry])
       expect(upcomingSchoolChildren(db, 1, '2027-08-31')).toEqual([entry])
     })
@@ -514,10 +531,10 @@ describe('occupancy table', () => {
       planGroupChange(db, admin, 1, laterElsewhere, { groupId: mice, date: '2027-09-13', keep: KEEP_ALL }, TODAY, NOW)
 
       expect(upcomingSchoolChildren(db, 1, '2027-03-01')).toEqual([
-        { id: changes, name: 'Anna A', groupId: bears, schoolStart: '2027-09-01', pendingSchoolGroup: 'Hort', futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
-        { id: later, name: 'Ben B', groupId: bears, schoolStart: '2027-09-01', pendingSchoolGroup: 'Hort', futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
-        { id: elsewhere, name: 'Carl C', groupId: bears, schoolStart: '2027-09-01', pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
-        { id: laterElsewhere, name: 'Dora D', groupId: bears, schoolStart: '2027-09-01', pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
+        { id: changes, name: 'Anna A', groupId: bears, schoolStart: '2027-09-01', leaveOn: '2027-08-31', pendingSchoolGroup: 'Hort', futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
+        { id: later, name: 'Ben B', groupId: bears, schoolStart: '2027-09-01', leaveOn: '2027-08-31', pendingSchoolGroup: 'Hort', futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
+        { id: elsewhere, name: 'Carl C', groupId: bears, schoolStart: '2027-09-01', leaveOn: '2027-08-31', pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
+        { id: laterElsewhere, name: 'Dora D', groupId: bears, schoolStart: '2027-09-01', leaveOn: '2027-08-31', pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
       ])
       // Exactly those without such a group are the ones the automatic leaving takes, and the only ones still listed then.
       expect(schoolLeavers(db, 1, '2027-09-01').map(child => child.id)).toEqual([elsewhere, laterElsewhere])
@@ -555,8 +572,22 @@ describe('occupancy table', () => {
       expect(schoolLeavers(db, 1, TODAY)).toEqual([])
       expect(leaveSchoolChildren(db, TODAY)).toBe(0)
       expect(upcomingSchoolChildren(db, 1, TODAY)).toEqual([
-        { id: startedLate, name: 'Ben Muster', groupId: bears, schoolStart: '2026-09-01', pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
+        { id: startedLate, name: 'Ben Muster', groupId: bears, schoolStart: '2026-09-01', leaveOn: '2026-10-01', pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
       ])
+      // „abmelden“ enters that day: the server accepts it (never before the entry).
+      leaveChild(db, 1, startedLate, '2026-10-01', TODAY)
+      expect(listed(TODAY)).toEqual([])
+    })
+
+    it('leaves a child moved in after its school start from the move day, not from the day before the school start', () => {
+      const krippe = addFacility(db, 'Krippe')
+      const old = addChild(db, krippe, { birthDate: '2020-03-01', entryDate: '2025-09-01' })
+      const moved = moveChildToFacility(db, old, 1, NOW)
+
+      expect(upcomingSchoolChildren(db, 1, TODAY)).toEqual([expect.objectContaining({ id: moved, schoolStart: '2026-09-01', leaveOn: TODAY })])
+      expect(errorCode(() => leaveChild(db, 1, moved, '2026-08-31', TODAY))).toBe('left_on_before_entry')
+      leaveChild(db, 1, moved, TODAY, TODAY)
+      expect(listed(TODAY)).toEqual([])
     })
 
     it('orders by school start, then name, and follows a manual school start', () => {

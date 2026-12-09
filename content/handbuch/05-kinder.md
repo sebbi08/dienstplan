@@ -80,7 +80,7 @@ Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – o
 Die neue Einrichtung bekommt eine **neue Akte** mit den Stammdaten und Kopien des Angehakten. Stammdaten, Kontaktverbote
 und offene Meldungen nach § 34 IfSG gehen immer mit. Gruppe, Betreuungsform und Bezugserzieher sind in der neuen Akte
 leer. Die alte Akte bleibt vollständig in der alten Einrichtung und gilt als abgemeldet. War das Kind schon
-abgemeldet, ist die neue Akte trotzdem aktiv und lässt sich bearbeiten; ein Austritt in der Zukunft geht mit.
+abgemeldet, ist die neue Akte trotzdem nicht archiviert und lässt sich bearbeiten; ein Austritt in der Zukunft geht mit.
 
 Beide Akten zeigen oben das **Verschiebe-Protokoll**: was übernommen wurde, was nicht, was geleert wurde und was noch
 zu tun ist (zum Beispiel „Gruppe wählen“). Es lässt sich drucken.
@@ -109,9 +109,12 @@ Wird ein Kind abgemeldet (Abschnitt **Abmeldung** in der Akte), kommt die Akte i
 Archiv**). Dort steht, ab wann sie gelöscht werden darf. Gelöscht wird nur von Hand durch den Träger (siehe Kapitel
 [Datensicherung, Datenschutz und Löschfristen](#datenschutz)).
 
-- Das **Austrittsdatum** darf nicht vor dem Eintritt liegen.
+- Das **Austrittsdatum** darf nicht vor dem Eintritt liegen (bei einem hierher verschobenen Kind nicht vor dem
+  Verschiebetag).
 - **Ein Kind, das noch nicht angefangen hat** (Eintritt in der Zukunft oder noch keiner), meldest du nicht ab: Unter
   „Abmeldung“ steht dann **„Kind löschen“**. Die Akte wird nach einer Rückfrage vollständig gelöscht – zum Beispiel,
-  wenn das Kind falsch angelegt wurde oder doch nicht kommt.
-- Ein **verschobenes Kind** steht im Archiv der alten Einrichtung mit „verschoben in: ‹Einrichtung› am ‹Datum›“. Die
+  wenn das Kind falsch angelegt wurde oder doch nicht kommt. Gibt es zum Kind eine Unfallanzeige, steht dort
+  stattdessen das Abmeldeformular (frühestens zum Eintritt), denn die Unfallanzeige muss 5 Jahre bleiben. Gibt es schon
+  Anwesenheiten, lehnt die App das Löschen ab – prüfe dann das Eintrittsdatum.
+- Ein **verschobenes Kind** steht im Archiv und in der alten Akte mit „verschoben in: ‹Einrichtung› am ‹Datum›“. Die
   Abmeldung lässt sich dort nicht zurücknehmen, solange die neue Akte besteht.
