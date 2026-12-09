@@ -25,6 +25,9 @@ import { MAX_REQUIREMENT_INTERVAL_MONTHS } from '../shared/domain/requirements'
 import { DISTRICT_FLAGS, DISTRICT_SIDES, SCHOOL_DISTRICT_LIMITS } from '../shared/domain/schoolDistricts'
 import { DECLINE_REASON_MAX, SIGN_REQUEST_NOTE_MAX, SIGN_REQUEST_TITLE_MAX, parseRecipientIds } from '../shared/domain/signRequests'
 import { QUALIFICATIONS } from '../shared/domain/staffing/types'
+import {
+  GENDERS, STAFF_LIST_AUDIENCES, STAFF_LIST_COLUMN_KEYS, STAFF_LIST_LIMITS, STAFF_LIST_SORTS,
+} from '../shared/domain/staffLists'
 import { REQUIRED_DOCUMENT_MODES } from '../shared/domain/requiredDocuments'
 import { BREAK_MODES, STAMP_CHANNELS } from '../shared/domain/stamping'
 import { TEMPLATE_ENTRY_TYPES } from '../shared/domain/templateEntries'
@@ -166,11 +169,29 @@ export const employeeUpdateSchema = z.object({
   personal: z.object({
     birthYear: z.number().nullable(), street: z.string().max(200).nullable(), postalCode: z.string().max(20).nullable(),
     city: z.string().max(100).nullable(), phone: z.string().max(50).nullable(), email: z.string().max(200).nullable(),
+    // Vorname, Nachname, Geschlecht (null = keine Angabe): left out = unchanged.
+    firstName: z.string().max(100).nullable().optional(), lastName: z.string().max(100).nullable().optional(),
+    gender: z.enum(GENDERS).nullable().optional(),
   }).optional(),
   sensitive: z.object({
     nationality: z.string().max(100).nullable(), disability: z.boolean(), disabilityDegree: z.number().nullable(),
     disabilityEqual: z.boolean(), disabilityUntil: z.string().max(10).nullable(),
   }).optional(),
+})
+/**
+ * Mitarbeitende → „Listen“: a list's definition. The name (required), the columns (at least one) and the choices for
+ * „nur Gruppen …“ / „einzelne Personen“ are checked by the service (German messages), as are the columns the person may
+ * not add (403).
+ */
+const staffListIds = z.array(z.number().int().min(0)).max(STAFF_LIST_LIMITS.ids)
+export const staffListSchema = z.object({
+  name: z.string().max(STAFF_LIST_LIMITS.name),
+  columns: z.array(z.enum(STAFF_LIST_COLUMN_KEYS)).max(STAFF_LIST_LIMITS.columns),
+  audience: z.enum(STAFF_LIST_AUDIENCES),
+  groupIds: staffListIds,
+  employeeIds: staffListIds,
+  withLeft: z.boolean(),
+  sort: z.enum(STAFF_LIST_SORTS),
 })
 export const moveSchema = z.object({ direction: z.enum(['up', 'down']) })
 /** Deleting a left employee: `confirm` in the body is the name typed by hand (anything else, or nothing, is 400 employee_delete_confirm_mismatch). */

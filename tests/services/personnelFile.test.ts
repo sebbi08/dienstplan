@@ -48,7 +48,8 @@ describe('personnel file: master data in the employee DTO and update', () => {
   it('gives the Träger the personal and the sensitive data, with the full birth date', () => {
     update({ personal, sensitive })
     const detail = getEmployee(db, 1, anna, TODAY, ALL)
-    expect(detail.personal).toEqual({ ...personal, birthDate: '1988-03-14' })
+    // Vorname, Nachname and Geschlecht are not entered for this record (addEmployee writes the row directly).
+    expect(detail.personal).toEqual({ ...personal, birthDate: '1988-03-14', firstName: null, lastName: null, gender: null })
     expect(detail.sensitive).toEqual(sensitive)
   })
 

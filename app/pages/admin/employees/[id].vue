@@ -25,7 +25,7 @@ import {
 import { formatDate, formatHours, formatNumber, hoursToMinutes, monthTitle, shiftMonth } from '~/utils/format'
 import { errorCode, errorMessage } from '~/utils/errors'
 import {
-  DISABILITY_DEGREES, fieldErrorOf, personalFieldsOf, personalInput, sensitiveFieldsOf, sensitiveInput,
+  DISABILITY_DEGREES, fieldErrorOf, genderItems, personalFieldsOf, personalInput, sensitiveFieldsOf, sensitiveInput,
   type FieldErrorCode, type PersonalFields, type SensitiveFields,
 } from '~/utils/personnel'
 import { pinStateText } from '~/utils/pin'
@@ -604,6 +604,16 @@ async function onTabKey(event: KeyboardEvent) {
           <h3 class="font-semibold">{{ de.personnel.personalTitle }}</h3>
           <p class="text-xs text-gray-500">{{ de.personnel.personalHint }}</p>
         </div>
+        <UFormField :label="de.personnel.firstName" class="sm:col-span-2">
+          <UInput v-model="personal.firstName" maxlength="100" autocomplete="off" class="w-full" />
+        </UFormField>
+        <UFormField :label="de.personnel.lastName">
+          <UInput v-model="personal.lastName" maxlength="100" autocomplete="off" class="w-full" />
+        </UFormField>
+        <UFormField :label="de.personnel.gender">
+          <USelect v-model="personal.gender" :items="genderItems()" class="w-full" />
+        </UFormField>
+        <p class="text-xs text-gray-500 sm:col-span-4">{{ de.personnel.namePartsHint }}</p>
         <UFormField :label="de.personnel.street" class="sm:col-span-2">
           <UInput v-model="personal.street" maxlength="200" autocomplete="off" class="w-full" />
         </UFormField>

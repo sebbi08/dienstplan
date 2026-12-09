@@ -26,8 +26,9 @@ export const calendarTabs = (can: Can): AreaTab[] => only([
 /**
  * „Mitarbeitende“: the staff list (employees.view), „Bewerbungen & Hospitationen“ on the same page (?tab=applicants,
  * visits.applicants.view), the sick days (employees.sickness), „Unterschriften“ (the requests to sign,
- * signRequests.manage, with the overdue ones and the new returns counted) and the employees' accidents of a year
- * (accidents.manage).
+ * signRequests.manage, with the overdue ones and the new returns counted), the employees' accidents of a year
+ * (accidents.manage) and „Listen“, the own lists with chosen columns (employees.view; the columns by the personnel file's
+ * rights).
  */
 export const staffAreaTabs = (can: Can, counts: { signOverdue?: number; signReturns?: number } = {}): AreaTab[] => only([
   [can('employees.view'), { label: de.nav.employees, to: '/admin/employees' }],
@@ -35,7 +36,11 @@ export const staffAreaTabs = (can: Can, counts: { signOverdue?: number; signRetu
   [can('employees.sickness'), { label: de.nav.sickDays, to: '/admin/employees/sick-days' }],
   [can('signRequests.manage'), { label: de.signRequests.tabLabel(counts.signOverdue ?? 0, counts.signReturns ?? 0), to: SIGNATURES_PATH }],
   [can('accidents.manage'), { label: de.nav.accidents, to: ACCIDENTS_TABS.employee.path }],
+  [can('employees.view'), { label: de.nav.staffLists, to: STAFF_LISTS_PATH }],
 ])
+
+/** Mitarbeitende → „Listen“. */
+export const STAFF_LISTS_PATH = '/admin/employees/lists'
 
 /** „Benutzer & Rechte“: the accounts (users.manage) and the rights of the roles (rights.manage, the Träger's). */
 export const userTabs = (can: Can): AreaTab[] => only([

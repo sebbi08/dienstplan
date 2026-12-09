@@ -80,8 +80,11 @@ const PAGE_PERMISSIONS: readonly [prefix: string, key: PermissionKey | readonly 
   ['/admin/employees/signatures', 'signRequests.manage'],
   // Unfälle (the employees'): a tab of Mitarbeitende; the children's are a tab of Kinder (/admin/accidents, the old address, sends on).
   ['/admin/employees/accidents', 'accidents.manage'],
+  // „Listen“ (/admin/employees/lists, under the rule above) and a list's printout: the right of the staff list; the
+  // columns each viewer sees are decided by the server.
   ['/admin/employees', 'employees.view'],
   ['/admin/print/emergency-contacts', 'employees.view'],
+  ['/admin/print/staff-lists', 'employees.view'],
   // Old addresses of former menu entries, now tabs (the pages send on to them), with the keys of their new pages.
   ['/admin/sick-days', 'employees.sickness'],
   ['/admin/print/sick-days', 'employees.sickness'],

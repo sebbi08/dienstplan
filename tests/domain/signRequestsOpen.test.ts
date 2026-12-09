@@ -82,7 +82,7 @@ describe('who still has to sign', () => {
     expect(de.signRequests.tabLabel(2, 3)).toBe('Unterschriften (2 überfällig, 3 neu)')
     expect(de.signRequests.tabLabel(0, 1)).toBe('Unterschriften (1 neu)')
     expect(staffAreaTabs(key => key === 'employees.view' || key === 'signRequests.manage', { signOverdue: 1, signReturns: 2 }).map(tab => tab.label))
-      .toEqual(['Mitarbeitende', 'Unterschriften (1 überfällig, 2 neu)'])
+      .toEqual(['Mitarbeitende', 'Unterschriften (1 überfällig, 2 neu)', 'Listen'])
     // Opening the tab marks the returns seen (own account) up to the moment the list shown was read, and reloads the
     // counts; the layout counts them at „Mitarbeitende“.
     expect(page('components/signRequests/Overview.vue')).toContain("$fetch<{ ok: true }>('/api/sign-requests/returns-seen', { method: 'POST', body: { seenAt } })")

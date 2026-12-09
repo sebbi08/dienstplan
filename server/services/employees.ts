@@ -9,6 +9,7 @@ import { isValidMonthDay } from '../../shared/domain/reminders'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import { birthYearError, disabilityDegreeError, emailError, postalCodeError } from '../../shared/domain/personnel'
 import { QUALIFICATIONS, type Qualification } from '../../shared/domain/staffing/types'
+import { genderError, splitName } from '../../shared/domain/staffLists'
 import type { BreakMode, StampChannel } from '../../shared/domain/stamping'
 import { MONDAY_TO_FRIDAY, weeklyMinutesOn, workdaysOn } from '../../shared/domain/targets'
 import { isAllowedPayGroup, isPlausibleTrainingUntil, type JobKey, type StoredPayGroup } from '../../shared/domain/tvoed'
@@ -139,7 +140,7 @@ function birthDateOf(row: EmployeeRow): IsoDate | null {
 function personalOf(row: EmployeeRow): EmployeePersonalDto {
   return {
     birthYear: row.birthYear, birthDate: birthDateOf(row), street: row.street, postalCode: row.postalCode, city: row.city,
-    phone: row.phone, email: row.email,
+    phone: row.phone, email: row.email, firstName: row.firstName, lastName: row.lastName, gender: row.gender,
   }
 }
 
@@ -279,7 +280,7 @@ export function createEmployee(db: Db, actor: SessionUser, facilityId: number, i
       .where(eq(employees.facilityId, facilityId)).all().map(e => e.sortOrder)) + 1
     const employee = tx.insert(employees).values({
       facilityId, name, shortName: input.shortName.trim(), sortOrder, stampVia: input.stampVia ?? 'both', breakMode: input.breakMode ?? 'stamp',
-      groupId, birthday, closureOnlyFromYear: input.closureOnlyLeave ? entryYear : null, ...contract,
+      groupId, birthday, closureOnlyFromYear: input.closureOnlyLeave ? entryYear : null, ...contract, ...namePartsOf(name),
     }).returning().get()
     tx.insert(employeeHours).values({ employeeId: employee.id, weeklyMinutes: input.weeklyMinutes, validFrom: input.validFrom, workdays }).run()
     // „Urlaub nur an Schließtagen“ counts the entitlement from the closures: nothing to record. A partial entry year gets
@@ -356,15 +357,28 @@ function fail(code: string | null): void {
 }
 
 /**
+ * „Vorname“ and „Nachname“ of a new employee: the display name split at the last space (as migration 0164 prefilled
+ * them for everyone before; empty parts are null). The personnel file shows them to check and correct.
+ */
+function namePartsOf(name: string): { firstName: string | null; lastName: string | null } {
+  const { firstName, lastName } = splitName(name)
+  return { firstName: firstName || null, lastName: lastName || null }
+}
+
+/**
  * The personal block checked and trimmed. The birth year must form a real date with the birthday this update sets
- * (`birthday`, left out = the stored one).
+ * (`birthday`, left out = the stored one). Vorname, Nachname and Geschlecht left out stay as they are; a Geschlecht
+ * other than GENDERS (or null = keine Angabe) is 400 gender_invalid.
  */
 function checkedPersonal(
   db: Db, id: number, input: EmployeePersonalInput, birthday: string | null | undefined, today: IsoDate,
 ): EmployeePersonalInput {
-  const checked = {
+  const checked: EmployeePersonalInput = {
     birthYear: input.birthYear, street: textOrNull(input.street), postalCode: textOrNull(input.postalCode),
     city: textOrNull(input.city), phone: textOrNull(input.phone), email: textOrNull(input.email),
+    ...(input.firstName !== undefined ? { firstName: textOrNull(input.firstName) } : {}),
+    ...(input.lastName !== undefined ? { lastName: textOrNull(input.lastName) } : {}),
+    ...(input.gender !== undefined ? { gender: input.gender } : {}),
   }
   const day = birthday !== undefined
     ? birthday
@@ -372,6 +386,7 @@ function checkedPersonal(
   fail(birthYearError(checked.birthYear, day, parseIsoDate(today).year))
   fail(postalCodeError(checked.postalCode))
   fail(emailError(checked.email))
+  fail(genderError(checked.gender))
   return checked
 }
 

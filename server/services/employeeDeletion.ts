@@ -179,6 +179,8 @@ const IMMEDIATE_FIELDS_CLEARED = {
   personnelNumber: null, employedSince: null, jobKey: null, jobOther: null, payGroup: null, payLevel: null,
   // The personnel file (spec Personalakte §7): personal and sensitive fields, „befristet bis“.
   birthYear: null, street: null, postalCode: null, city: null, phone: null, email: null, nationality: null, disability: false,
+  // Vorname, Nachname and Geschlecht (personal data; the display name stays with the row).
+  firstName: null, lastName: null, gender: null,
   disabilityDegree: null, disabilityEqual: false, disabilityUntil: null, fixedTermUntil: null,
   // „Probezeit bis“, „Ausbildung/Studium hier bis“ and „Anerkennungsjahr zählt als Stufe 1“ with the contract data.
   probationUntil: null, trainingUntil: null, recognitionYearCounts: false,
@@ -193,6 +195,7 @@ const immediateFieldsSet = (employeeId: number) => and(eq(employees.id, employee
   isNotNull(employees.jobOther), isNotNull(employees.payGroup), isNotNull(employees.payLevel),
   isNotNull(employees.birthYear), isNotNull(employees.street), isNotNull(employees.postalCode), isNotNull(employees.city),
   isNotNull(employees.phone), isNotNull(employees.email), isNotNull(employees.nationality), ne(employees.disability, false),
+  isNotNull(employees.firstName), isNotNull(employees.lastName), isNotNull(employees.gender),
   isNotNull(employees.disabilityDegree), ne(employees.disabilityEqual, false), isNotNull(employees.disabilityUntil),
   isNotNull(employees.fixedTermUntil), isNotNull(employees.probationUntil), isNotNull(employees.trainingUntil),
   ne(employees.recognitionYearCounts, false), ne(employees.singleParent, false),

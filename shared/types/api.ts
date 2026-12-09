@@ -25,6 +25,7 @@ import type { LevelShiftHint, ParentalLeaveError, ParentalLeaveHint } from '../d
 import type { BundleArea, BundleId, BundleScope, RightsRole } from '../domain/permissionBundles'
 import type { PermissionKey } from '../domain/permissions'
 import type { EmployeeDocumentFolder } from '../domain/personnel'
+import type { Gender, StaffListAudience, StaffListDefinition, StaffListTable } from '../domain/staffLists'
 import type { DocSettings, ReminderKind } from '../domain/reminders'
 import type { InspectionLogAction, RequiredAppliesTo, RequiredDocumentMode, RequiredDocumentState } from '../domain/requiredDocuments'
 import type { RequirementState } from '../domain/requirements'
@@ -1931,12 +1932,48 @@ export interface EmployeePersonalInput {
   city: string | null
   phone: string | null
   email: string | null
+  /**
+   * „Vorname“ and „Nachname“ (the display name `name` stays separate) and „Geschlecht“ (null = keine Angabe); left out =
+   * unchanged (e.g. the follow-up update that sets only the birth year of a new employee).
+   */
+  firstName?: string | null
+  lastName?: string | null
+  gender?: Gender | null
 }
 
 export interface EmployeePersonalDto extends EmployeePersonalInput {
   /** The full birth date from birthYear and birthday; null unless both are set (and form a real date). */
   birthDate: IsoDate | null
+  firstName: string | null
+  lastName: string | null
+  gender: Gender | null
 }
+
+/** A saved list of Mitarbeitende → „Listen“ as the list of lists shows it. */
+export interface StaffListSummaryDto {
+  id: number
+  name: string
+  /** Number of columns, and how many of them the viewer may not see (shown as „—“). */
+  columnCount: number
+  hiddenCount: number
+  audience: StaffListAudience
+  updatedAt: string
+  updatedBy: string
+}
+
+/** A list's definition (what is saved); `columns` may hold columns the viewer may not see. */
+export type StaffListDto = StaffListDefinition & { id: number; updatedAt: string; updatedBy: string }
+
+/** A list opened: its definition and the table with today's data for this viewer (staffListTable). */
+export interface StaffListViewDto {
+  list: StaffListDto
+  table: StaffListTable
+  /** „Gedruckt am … von …“: who looks at it (the linked employee's name, else the user name). */
+  viewerName: string
+}
+
+/** Creating or changing a list. */
+export type StaffListInput = StaffListDefinition
 
 /** What employees.sensitive sees and maintains (Personalakte §2). */
 export interface EmployeeSensitiveDto {

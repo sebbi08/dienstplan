@@ -16,13 +16,17 @@ function csvAmount(cents: number): string {
 }
 
 const BOM = String.fromCharCode(0xfeff)
+/** The byte order mark that makes Excel read the file as UTF-8 (also used by the staff lists' file, staffLists.ts). */
+export const CSV_BOM = BOM
 
-function field(value: string): string {
+/** A field, quoted when it holds ; " or a line break. */
+export function csvField(value: string): string {
   return /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
+const field = csvField
 
 /** Free text: a leading = + - @ tab or CR would make Excel read a formula, so prefix it with '. */
-function text(value: string): string {
+export function csvText(value: string): string {
   return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
 }
 
@@ -41,7 +45,7 @@ export function cashCsv(input: {
   const first = toIsoDate(input.from.year, input.from.month, 1)
   const last = toIsoDate(input.to.year, input.to.month, daysInMonth(input.to.year, input.to.month))
   const lines: string[][] = [
-    ['Kasse', text(input.boxName)],
+    ['Kasse', csvText(input.boxName)],
     ['Zeitraum', `${germanDate(first)} – ${germanDate(last)}`],
     ['Anfangsbestand', csvAmount(input.opening)],
     ['Endbestand', csvAmount(input.closing)],
@@ -52,7 +56,7 @@ export function cashCsv(input: {
       String(row.number),
       row.direction === 'in' ? 'Einnahme' : 'Ausgabe',
       csvAmount(row.cents),
-      text(row.purpose),
+      csvText(row.purpose),
       row.hasReceipt ? 'ja' : 'nein',
       csvAmount(row.balanceAfter),
     ]),

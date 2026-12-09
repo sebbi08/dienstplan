@@ -96,7 +96,10 @@ describe('personal and sensitive blocks', () => {
   it('turns the form into the personal block', () => {
     const fields = { ...personalFieldsOf(undefined), birthYear: '1985', street: ' Hauptstr. 1 ', postalCode: '12345', email: '' }
     expect(personalInput(fields)).toEqual({
-      value: { birthYear: 1985, street: 'Hauptstr. 1', postalCode: '12345', city: null, phone: null, email: null },
+      value: {
+        birthYear: 1985, street: 'Hauptstr. 1', postalCode: '12345', city: null, phone: null, email: null, firstName: null, lastName: null,
+        gender: null,
+      },
     })
     expect(personalInput({ ...fields, birthYear: '' })).toMatchObject({ value: { birthYear: null } })
     expect(personalInput({ ...fields, birthYear: '85' })).toEqual({ error: 'birth_year_invalid' })
@@ -105,8 +108,11 @@ describe('personal and sensitive blocks', () => {
 
   it('reads the saved block', () => {
     expect(personalFieldsOf({
-      birthYear: 1985, birthDate: '1985-03-12', street: 'A', postalCode: '1', city: 'B', phone: 'C', email: 'D',
-    })).toEqual({ birthYear: '1985', street: 'A', postalCode: '1', city: 'B', phone: 'C', email: 'D' })
+      birthYear: 1985, birthDate: '1985-03-12', street: 'A', postalCode: '1', city: 'B', phone: 'C', email: 'D', firstName: 'Anna', lastName: 'Muster',
+      gender: 'female',
+    })).toEqual({
+      firstName: 'Anna', lastName: 'Muster', gender: 'female', birthYear: '1985', street: 'A', postalCode: '1', city: 'B', phone: 'C', email: 'D',
+    })
   })
 
   it('sends the disability details only with „Schwerbehinderung“', () => {

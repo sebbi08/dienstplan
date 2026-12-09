@@ -200,6 +200,8 @@ describe('upgrading a filled database through migrateDb', () => {
   const LATER_EMPLOYEE_COLUMNS = [
     ...PERSONNEL_COLUMNS, 'balance_from', 'training_until', 'recognition_year_counts', 'single_parent', 'probation_until', 'counts_only',
     'closure_only_leave', 'closure_only_from_year', 'closure_only_until_year', 'closure_only_contract', 'closure_only_contract_days',
+    // Vorname, Nachname (prefilled from the name) and Geschlecht: 0164_staff_lists.
+    'first_name', 'last_name', 'gender',
   ]
   const withoutPersonnel = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_EMPLOYEE_COLUMNS.includes(column))))

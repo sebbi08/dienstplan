@@ -4,6 +4,7 @@ import {
   type EmployeeDocumentFolder, type PersonnelError,
 } from '#shared/domain/personnel'
 import { REQUIRED_DOCUMENT_FOLDER } from '#shared/domain/requiredDocuments'
+import { GENDER_LABELS, GENDER_NONE_LABEL, GENDERS, type Gender } from '#shared/domain/staffLists'
 import type { EmployeeDocumentsDto, EmployeePayrollDto, EmployeePersonalDto, EmployeePersonalInput, EmployeeSensitiveDto } from '#shared/types/api'
 
 /**
@@ -90,8 +91,14 @@ export function payrollFormChanged(fields: PayrollFields, saved: EmployeePayroll
 
 // --- Persönliche Daten (employees.personal) ---------------------------------------------------------------------------
 
-/** The form of the personal block; the year as typed (empty = none). */
+/** The select's value for „Geschlecht: keine Angabe“ (stored as null; the select needs a non-empty value). */
+export const NO_GENDER = 'none'
+
+/** The form of the personal block; the year as typed (empty = none), the Geschlecht NO_GENDER for „keine Angabe“. */
 export interface PersonalFields {
+  firstName: string
+  lastName: string
+  gender: Gender | typeof NO_GENDER
   birthYear: string
   street: string
   postalCode: string
@@ -102,11 +109,18 @@ export interface PersonalFields {
 
 export function personalFieldsOf(saved: EmployeePersonalDto | undefined): PersonalFields {
   return {
+    firstName: saved?.firstName ?? '', lastName: saved?.lastName ?? '', gender: saved?.gender ?? NO_GENDER,
     birthYear: saved?.birthYear == null ? '' : String(saved.birthYear),
     street: saved?.street ?? '', postalCode: saved?.postalCode ?? '', city: saved?.city ?? '',
     phone: saved?.phone ?? '', email: saved?.email ?? '',
   }
 }
+
+/** The choices of „Geschlecht“: keine Angabe first, then weiblich, männlich, divers. */
+export const genderItems = (): { label: string; value: Gender | typeof NO_GENDER }[] => [
+  { label: GENDER_NONE_LABEL, value: NO_GENDER },
+  ...GENDERS.map(gender => ({ label: GENDER_LABELS[gender], value: gender })),
+]
 
 const textOrNull = (value: string) => (String(value).trim() === '' ? null : String(value).trim())
 
@@ -119,6 +133,8 @@ export function personalInput(fields: PersonalFields): { value: EmployeePersonal
     value: {
       birthYear, street: textOrNull(fields.street), postalCode: textOrNull(fields.postalCode), city: textOrNull(fields.city),
       phone: textOrNull(fields.phone), email: textOrNull(fields.email),
+      firstName: textOrNull(fields.firstName), lastName: textOrNull(fields.lastName),
+      gender: fields.gender === NO_GENDER ? null : fields.gender,
     },
   }
 }

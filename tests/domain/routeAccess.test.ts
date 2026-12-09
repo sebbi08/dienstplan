@@ -54,6 +54,8 @@ const OFFICE = [
   '/admin/accidents', '/admin/calendar', '/admin/calendar/closures', '/admin/closures', '/admin/employees', '/admin/employees/sick-days', '/admin/employees/1', '/admin/employees/applicants',
   // The tabs „Unterschriften“ and „Unfälle“ of Mitarbeitende.
   '/admin/employees/signatures', '/admin/employees/accidents',
+  // „Listen“ of Mitarbeitende: the lists, one opened, its printout.
+  '/admin/employees/lists', '/admin/employees/lists/1', '/admin/print/staff-lists/1',
   '/admin/employees/applicants/1', '/children/info-visits/1', '/admin/forms',
   '/admin/leave-planning', '/admin/print/accidents/2026', '/admin/print/bem-invitation/1', '/admin/print/calendar/2026', '/admin/print/cash/1/2026/10', '/admin/print/early-closures/2026',
   '/admin/print/leave-forfeit/2026', '/admin/print/leave-list/2026/1',

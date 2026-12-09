@@ -27,7 +27,7 @@ describe('former menu entries as tabs', () => {
     const staffTabs = staffAreaTabs(key => key === 'employees.view' || key === 'employees.sickness' || key === 'visits.applicants.view')
     expect(staffTabs.map(tab => [tab.label, tab.to, tab.tab])).toEqual([
       ['Mitarbeitende', '/admin/employees', undefined], ['Bewerbungen & Hospitationen', '/admin/employees', 'applicants'],
-      ['Krankheitstage', '/admin/employees/sick-days', undefined],
+      ['Krankheitstage', '/admin/employees/sick-days', undefined], ['Listen', '/admin/employees/lists', undefined],
     ])
     expect(isAreaTabActive(staffTabs[0]!, { path: '/admin/employees', query: {} })).toBe(true)
     expect(isAreaTabActive(staffTabs[0]!, { path: '/admin/employees', query: { tab: 'applicants' } })).toBe(false)
@@ -36,7 +36,9 @@ describe('former menu entries as tabs', () => {
     // The Leitung manages accounts, only the Träger the rights of the roles.
     expect(userTabs(canOf('admin')).map(tab => tab.to)).toEqual(['/admin/users'])
     expect(userTabs(canOf('provider')).map(tab => tab.to)).toEqual(['/admin/users', '/admin/users/rights'])
-    expect(staffAreaTabs(key => key === 'employees.view')).toEqual([{ label: 'Mitarbeitende', to: '/admin/employees' }])
+    expect(staffAreaTabs(key => key === 'employees.view')).toEqual([
+      { label: 'Mitarbeitende', to: '/admin/employees' }, { label: 'Listen', to: '/admin/employees/lists' },
+    ])
   })
 
   it('adds „Unterschriften“ (with the overdue ones) and „Unfälle“ to Mitarbeitende for exactly who sees them today', () => {
@@ -45,14 +47,14 @@ describe('former menu entries as tabs', () => {
       expect(staffAreaTabs(canOf(role), { signOverdue: 2 }).map(tab => [tab.label, tab.to]), role).toEqual([
         ['Mitarbeitende', '/admin/employees'], ['Bewerbungen & Hospitationen', '/admin/employees'],
         ['Krankheitstage', '/admin/employees/sick-days'], ['Unterschriften (2 überfällig)', '/admin/employees/signatures'],
-        ['Unfälle', '/admin/employees/accidents'],
+        ['Unfälle', '/admin/employees/accidents'], ['Listen', '/admin/employees/lists'],
       ])
     }
     expect(staffAreaTabs(canOf('admin')).find(tab => tab.to === '/admin/employees/signatures')!.label).toBe('Unterschriften')
     // Each tab needs the key of the page it opens (signRequests.manage, accidents.manage), and only that one.
     const only = (key: PermissionKey) => staffAreaTabs(granted => granted === 'employees.view' || granted === key).map(tab => tab.to)
-    expect(only('signRequests.manage')).toEqual(['/admin/employees', '/admin/employees/signatures'])
-    expect(only('accidents.manage')).toEqual(['/admin/employees', '/admin/employees/accidents'])
+    expect(only('signRequests.manage')).toEqual(['/admin/employees', '/admin/employees/signatures', '/admin/employees/lists'])
+    expect(only('accidents.manage')).toEqual(['/admin/employees', '/admin/employees/accidents', '/admin/employees/lists'])
     for (const tab of staffAreaTabs(canOf('provider'))) {
       for (const role of ['admin', 'group_lead', 'observer'] as const) {
         const viewer = { mustChangePassword: false, can: canOf(role) }
@@ -63,7 +65,10 @@ describe('former menu entries as tabs', () => {
     }
     expect(staffAreaTabs(canOf('observer'))).toEqual([])
     // The new tab pages carry the tab bar with the count (useStaffAreaTabs), like the others of Mitarbeitende.
-    for (const path of ['admin/employees/index.vue', 'admin/employees/sick-days.vue', 'admin/employees/signatures.vue', 'admin/employees/accidents.vue']) {
+    for (const path of [
+      'admin/employees/index.vue', 'admin/employees/sick-days.vue', 'admin/employees/signatures.vue', 'admin/employees/accidents.vue',
+      'admin/employees/lists/index.vue', 'admin/employees/lists/[id].vue',
+    ]) {
       expect(page(path), path).toContain('useStaffAreaTabs()')
     }
   })

@@ -8,6 +8,7 @@ import { EMPLOYEE_DOCUMENT_FOLDERS } from '../../shared/domain/personnel'
 import { INSPECTION_LOG_ACTIONS, REQUIRED_DOCUMENT_MODES } from '../../shared/domain/requiredDocuments'
 import type { GermanState } from '../../shared/domain/states'
 import { QUALIFICATIONS } from '../../shared/domain/staffing/types'
+import { GENDERS, STAFF_LIST_AUDIENCES, STAFF_LIST_SORTS, type StaffListColumnKey } from '../../shared/domain/staffLists'
 import { TEMPLATE_VISIBILITIES } from '../../shared/domain/templateCategories'
 import { APPLICANT_KINDS, APPLICANT_STATUSES, INFO_VISIT_STATUSES } from '../../shared/domain/visits'
 import { COVERAGE_MODES } from '../../shared/domain/warnings'
@@ -237,6 +238,15 @@ export const employees = sqliteTable('employees', {
   city: text('city'),
   phone: text('phone'),
   email: text('email'),
+  /**
+   * „Vorname“ and „Nachname“ (null = empty), personal data like the address; the display name `name` stays what is shown
+   * everywhere. Migration 0164 prefilled them once from `name` split at the last space (shared/domain/staffLists.ts
+   * splitName), a new employee gets them the same way.
+   */
+  firstName: text('first_name'),
+  lastName: text('last_name'),
+  /** „Geschlecht“ (null = keine Angabe), personal data like the address. */
+  gender: text('gender', { enum: GENDERS }),
   // Under employees.sensitive.
   nationality: text('nationality'),
   /** Schwerbehinderung. */
@@ -2848,3 +2858,24 @@ export const visitDocuments = sqliteTable('visit_documents', {
   index('visit_documents_info_visit').on(table.infoVisitId),
   index('visit_documents_applicant_visit').on(table.applicantVisitId),
 ])
+
+/**
+ * Mitarbeitende → „Listen“: a saved list of the facility's staff (shared/domain/staffLists.ts) – only its definition: the
+ * columns in order (keys of STAFF_LIST_COLUMNS), who is on it (everyone, the groups in `groupIds` with 0 = Springer, or
+ * the persons in `employeeIds`), „mit Ausgeschiedenen“ and the sorting. The data are read whenever it is opened. Ids of
+ * groups or persons that are gone simply match nobody. `updatedBy` is the name at the time.
+ */
+export const staffLists = sqliteTable('staff_lists', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  columns: text('columns', { mode: 'json' }).$type<StaffListColumnKey[]>().notNull().default(sql`'[]'`),
+  audience: text('audience', { enum: STAFF_LIST_AUDIENCES }).notNull().default('all'),
+  groupIds: text('group_ids', { mode: 'json' }).$type<number[]>().notNull().default(sql`'[]'`),
+  employeeIds: text('employee_ids', { mode: 'json' }).$type<number[]>().notNull().default(sql`'[]'`),
+  withLeft: integer('with_left', { mode: 'boolean' }).notNull().default(false),
+  sort: text('sort', { enum: STAFF_LIST_SORTS }).notNull().default('lastName'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  updatedBy: text('updated_by').notNull().default(''),
+}, table => [index('staff_lists_facility').on(table.facilityId)])

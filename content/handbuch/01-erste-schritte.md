@@ -93,6 +93,27 @@ unten im Kasten unter **„Weitere Dateien im Fach“** – mit **„Einem Pflic
 Arbeitsvertrag) behält seine Knöpfe und **Öffnen** an der Zeile, hat aber keine Dateizeilen im Kasten; seine Datei steht
 in seinem Fach im Abschnitt „Personalakte“ weiter unten.
 
+Im Reiter **Stammdaten** stehen unter „Persönliche Daten“ auch **Vorname**, **Nachname** und **Geschlecht**. Vorname und
+Nachname sind aus dem Namen vorbelegt (getrennt am letzten Leerzeichen) – prüf sie einmal, zum Beispiel bei
+Doppelnamen. Der Name oben bleibt der, der überall angezeigt wird.
+
+## Listen (zum Beispiel für den Betriebsarzt)
+
+Unter **Mitarbeitende**, Reiter **„Listen“**, stellst du dir eigene Listen zusammen.
+
+1. Klicke auf **„Neue Liste“** und gib einen Namen ein, zum Beispiel „Betriebsarzt“.
+2. Hake die **Spalten** an (zum Beispiel Vorname, Nachname, Geburtsdatum, Geschlecht, Gruppe, Beruf, Eintrittsdatum,
+   Telefon) und ändere die Reihenfolge mit **„Nach oben“** und **„Nach unten“**.
+3. Wähle, wer draufsteht: **alle aktuellen Mitarbeitenden**, **nur Gruppen …** oder **einzelne Personen**; mit
+   **„mit Ausgeschiedenen“** auch, wer schon ausgeschieden ist. Sortiert wird nach Nachname oder nach der ersten Spalte.
+4. Klicke auf **Speichern**.
+
+Gespeichert wird nur, welche Spalten und wer draufsteht: **Öffnen**, **Drucken** und **Excel-Datei** zeigen immer die
+Daten von jetzt. Mit **Bearbeiten**, **Kopieren** und **Löschen** pflegst du die Listen; alle mit dem Recht für die
+Mitarbeitenden in der Einrichtung sehen dieselben Listen. Du kannst nur Spalten wählen, die du auch in der Personalakte
+siehst. Steht in einer Liste eine Spalte, für die dir das Recht fehlt (zum Beispiel die Vertragsangaben), steht dort
+**„—“**.
+
 ## Zugänge (Benutzerkonten) einrichten
 
 Damit jemand die App am eigenen Handy oder Computer nutzen kann, braucht die Person einen Zugang.

@@ -1308,7 +1308,7 @@ Druck-Knöpfe.
   sind). Ein Tipp darauf öffnet den Reiter „Nachweise“ der Person. Gezählt werden nur Anfragen, die man auch im Reiter
   **Unterschriften** sieht (siehe dort).
 - Oben über der Liste stehen die **Reiter** der Seite: **Mitarbeitende** (die Liste), **Bewerbungen & Hospitationen**,
-  **Krankheitstage**, **Unterschriften** und **Unfälle** – jeden Reiter gibt es nur mit dem Recht dafür.
+  **Krankheitstage**, **Unterschriften**, **Unfälle** und **Listen** – jeden Reiter gibt es nur mit dem Recht dafür.
 
 ### Reiter „Unterschriften“
 
@@ -1356,6 +1356,44 @@ Druck-Knöpfe.
 - Früher stand die Übersicht unter **Mehr → Unfälle**. Alte Lesezeichen (`/admin/accidents`) führen zum Reiter der
   Kinder, mit „nur Mitarbeitende“ (`filter=employee`) zum Reiter der Mitarbeitenden; das Jahr bleibt.
 
+### Reiter „Listen“
+
+Eigene Listen der Mitarbeitenden mit frei gewählten Spalten, z. B. für den **Betriebsarzt** (Vorname, Nachname,
+Geburtsdatum, Geschlecht, Gruppe, Beruf, Eintrittsdatum, Telefon).
+
+- **Wer:** alle, die die Liste der Mitarbeitenden sehen (Recht „Mitarbeiter ansehen“, voreingestellt Leitung und
+  Träger), nie am Tablet. Die Listen gehören zur **Einrichtung**: Jede Liste sehen und ändern alle mit diesem Recht in
+  dieser Einrichtung.
+- **Neue Liste:** Name (z. B. „Betriebsarzt“), dann die **Spalten** anhaken; die Reihenfolge ändern **„Nach oben“** /
+  **„Nach unten“**, das Kreuz nimmt eine Spalte wieder heraus. Zur Wahl stehen die Felder der Personalakte: Name,
+  Vorname, Nachname, Kürzel, Geschlecht, Geburtsdatum, Geburtstag (ohne Jahr), Straße und Hausnummer, PLZ, Ort, Telefon,
+  E-Mail, Gruppe (z. B. als Abteilung), Einrichtung, Qualifikation, Wochenstunden (die heute gültigen), Ausgeschieden am,
+  Beruf, Eintrittsdatum („In der Einrichtung seit“), Personalnummer, Entgeltgruppe und Stufe, befristet bis, Probezeit
+  bis, Staatsangehörigkeit, Schwerbehinderung (mit Grad und „gleichgestellt“) und deren „gültig bis“. „Lohn und Steuer“
+  und die Dokumente gibt es nicht als Spalte.
+- **Wer draufsteht:** **alle aktuellen Mitarbeitenden** (voreingestellt), **nur Gruppen …** (Gruppen ankreuzen, auch
+  „Springer (ohne Gruppe)“) oder **einzelne Personen** (ankreuzen). Mit **„mit Ausgeschiedenen“** stehen auch Personen
+  drauf, deren „ausgeschieden am“ vor heute liegt (solange ihre Daten noch da sind); ohne den Haken nie – auch nicht, wenn
+  sie einzeln angekreuzt sind.
+- **Sortierung:** **nach Nachname** (voreingestellt; dann nach Vorname) oder **nach der ersten Spalte** (die erste
+  Spalte, die man sehen darf; Daten nach Datum, Wochenstunden nach Zahl, leere Felder am Ende; bei Gleichstand nach
+  Nachname). Wer die persönlichen Daten nicht sehen darf, bekommt nach dem letzten Wort des Namens sortiert.
+- **Öffnen** zeigt die Tabelle immer mit den **Daten von jetzt** – gespeichert ist nur, welche Spalten und wer
+  draufsteht. **Bearbeiten** ändert die Liste, **Kopieren** öffnet sie als neue Liste („Kopie von …“), **Löschen** fragt
+  vorher (gelöscht wird nur die Liste).
+- **Drucken** öffnet die Druckansicht (A4, ab 6 Spalten quer) mit „Gedruckt am … von …“ und „PDF herunterladen“;
+  **Excel-Datei** lädt die Tabelle als CSV-Datei für Excel herunter (wie die Excel-Datei der Kasse; mit Name der Liste,
+  Stand und wer sie erstellt hat). Ein eigenes Protokoll über Ausdrucke und Downloads gibt es – wie bei den anderen
+  Listen – nicht.
+- **Rechte je Spalte:** Jede Spalte gehört zu dem Teil der Personalakte, in dem sie steht: Vorname, Nachname,
+  Geschlecht, Geburtsdatum, Anschrift, Telefon und E-Mail zu „Anschrift, Kontakt und Geburtsdatum“, Beruf,
+  Eintrittsdatum, Personalnummer, Entgeltgruppe, „befristet bis“ und „Probezeit bis“ zu „Vertragsangaben ansehen“,
+  Staatsangehörigkeit und Schwerbehinderung zu „Staatsangehörigkeit und Schwerbehinderung“, der Rest zu „Mitarbeiter
+  ansehen“. Anhaken kann man nur Spalten, die man auch in der Personalakte sieht. Enthält eine Liste (z. B. vom Träger)
+  eine Spalte, die man nicht sehen darf, steht dort **„—“** mit einem Hinweis darüber – der Server schickt die Werte gar
+  nicht erst, auch nicht in Ausdruck und Excel-Datei. Beim Bearbeiten bleibt so eine Spalte („kein Recht“) erhalten; man
+  kann sie verschieben oder herausnehmen, aber keine solche hinzufügen. Beim Kopieren wird sie nicht mitkopiert.
+
 ### Ausgeschiedene Mitarbeitende endgültig löschen
 
 - Im Abschnitt „Ausgeschiedene Mitarbeitende“ steht bei jeder Person **„Endgültig löschen“**, wenn die Einstellung es erlaubt (siehe unten). Das geht nur, wenn das
@@ -1391,7 +1429,7 @@ ist ab dem 1. Januar danach. Beispiel: ausgeschieden am 15.03.2026, Frist 2 Jahr
 
 | Löschbar ab | Was |
 |---|---|
-| am Tag nach „ausgeschieden am“ („Persönliche Daten“) | Geburtstag, PIN, Benutzerkonto (Leitung/Mitarbeiter gelöscht, ein Träger-Konto nur gelöst; gesperrt ist das Konto einer Leitung oder eines Mitarbeiters schon ab diesem Tag, siehe unten), Qualifikation, Vertragsdaten (mit „befristet bis“ und „Probezeit bis“), Notfallkontakte (mit ihren „Änderungen“), Urlaubsanträge, Benachrichtigungen, Freischaltungen für Bögen; aus der Personalakte Geburtsjahr, Anschrift, Telefon, E-Mail, Staatsangehörigkeit, Schwerbehinderung und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt (voreingestellt) – alles aus „Lohn und Steuer“; die Kinder der Person mit „alleinerziehend“; die Begründungen für Sonderurlaub (die Sonderurlaubstage selbst bleiben bei den Zeitdaten); als Bezugserzieher wird die Person bei Kindern entfernt |
+| am Tag nach „ausgeschieden am“ („Persönliche Daten“) | Geburtstag, PIN, Benutzerkonto (Leitung/Mitarbeiter gelöscht, ein Träger-Konto nur gelöst; gesperrt ist das Konto einer Leitung oder eines Mitarbeiters schon ab diesem Tag, siehe unten), Qualifikation, Vertragsdaten (mit „befristet bis“ und „Probezeit bis“), Notfallkontakte (mit ihren „Änderungen“), Urlaubsanträge, Benachrichtigungen, Freischaltungen für Bögen; aus der Personalakte Vorname, Nachname, Geschlecht, Geburtsjahr, Anschrift, Telefon, E-Mail, Staatsangehörigkeit, Schwerbehinderung und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt (voreingestellt) – alles aus „Lohn und Steuer“; die Kinder der Person mit „alleinerziehend“; die Begründungen für Sonderurlaub (die Sonderurlaubstage selbst bleiben bei den Zeitdaten); als Bezugserzieher wird die Person bei Kindern entfernt |
 | „Sonstige Überstunden- und Zeitdaten“ (voreingestellt 2 Jahre) | Dienstplan-Einträge mit Änderungsprotokoll, Wochenstunden-Verläufe, Aushilfen, Stempelzeiten, Notizen der Zeiterfassung, „Im Dienst erkrankt“, Stundenkonto-Buchungen ohne „ausgezahlt“, Krankheitstage, längere Abwesenheiten (Langzeitkrank, Kur/Reha, Sonstiges), Urlaubsansprüche mit den Zusatztagen nur für ein Jahr, Elternzeiten |
 | „Beurteilungen und Zeugnisse“ (3 Jahre) | Mitarbeitergespräche mit allen Bögen, Fortbildungsnachweise, Pflichttermine (Belehrung Infektionsschutz, Betriebsarzt, Erste Hilfe, Masernnachweis, Untersuchungen nach dem Jugendarbeitsschutzgesetz – nicht das Führungszeugnis, das geht mit den Einsicht-Vermerken) als Nachweis, dass die Pflichten erfüllt wurden, Vermerke (mit Verlauf) eines Pflichtdokuments „nur Einsicht vermerken“ **ohne** den Haken „§ 72a SGB VIII (Führungszeugnis)“, Lesebestätigungen aus „Wissen“, die Nachweise der Unterschriften in der App („Zum Unterschreiben senden“: Zeitpunkt, Prüfsumme, Grund einer Ablehnung); Dokumente der Personalakte in den Fächern Bewerbung, Pflichtdokumente, Qualifikationen und Fortbildungen, Korrespondenz, Arbeitsrechtliche Maßnahmen |
 | „Ausgezahlte Überstunden“ (voreingestellt und mindestens 8 Jahre) | Stundenkonto-Buchungen mit dem Häkchen **„ausgezahlt“** (setzt du beim Anlegen der Buchung oder später in der Liste der Buchungen); Dokumente der Personalakte in den Fächern Vertrag und Nachträge und Gehalt; die Unfallanzeigen über die Person. Unter „Jetzt löschbar“ heißt die Zeile „ausgezahlte Überstunden, Verträge, Gehalt“. 8 Jahre, weil Buchungsbelege seit 01.01.2025 so lange aufzubewahren sind (§ 147 Abs. 3 AO, § 257 Abs. 4 HGB, geändert durch das Bürokratieentlastungsgesetz IV; vorher 10 Jahre). Lohnkonto (§ 41 EStG), Geschäftsbriefe und sonstige Unterlagen: 6 Jahre; Bücher und Jahresabschlüsse: 10 Jahre (führt die App nicht). Bestehende Einrichtungen mit der alten Vorgabe 10 bekamen beim Update 8; eine selbst gewählte andere Zahl blieb. Weniger als 8 Jahre lassen sich nicht mehr speichern; war vorher weniger gespeichert, rechnet die App trotzdem mit 8 Jahren, und die Einstellungen weisen darauf hin. Die Unfallanzeigen (5 Jahre, DGUV Vorschrift 1 § 24 Abs. 6) sind damit ebenfalls abgedeckt. „Endgültig löschen“ im Archiv der Seite *Mitarbeitende* beachtet die Fristen nicht (siehe oben). Stand 19.11.2026 |
@@ -1629,7 +1667,7 @@ Voreingestellt gilt:
 
 | Teil | Wo | Träger | Leitung | Mitarbeiter, Tablet |
 |---|---|---|---|---|
-| Geburtsjahr (mit dem Geburtstag das volle Geburtsdatum), Anschrift (Straße, PLZ, Ort), Telefon, E-Mail | Reiter **Stammdaten**, Abschnitt „Persönliche Daten“ | ja | ja | nein |
+| Vorname, Nachname, Geschlecht (weiblich, männlich, divers, keine Angabe), Geburtsjahr (mit dem Geburtstag das volle Geburtsdatum), Anschrift (Straße, PLZ, Ort), Telefon, E-Mail | Reiter **Stammdaten**, Abschnitt „Persönliche Daten“ | ja | ja | nein |
 | Staatsangehörigkeit, Schwerbehinderung (ja/nein, Grad der Behinderung 20–100, „gleichgestellt“, gültig bis) | Reiter **Stammdaten**, Abschnitt „Staatsangehörigkeit und Schwerbehinderung“ | ja | nein | nein |
 | „befristet bis“, „Probezeit bis“ | Reiter **Vertrag & Lohn**, Vertragsangaben | bearbeiten | wie unter *Rechte und Rollen* eingestellt (Grundeinstellung: nein; „Vertragsangaben ansehen“ = nur lesen, „Vertragsangaben bearbeiten“ = auch ändern) | nein |
 | Steuer-ID, Steuerklasse, Sozialversicherungsnummer, Krankenkasse, IBAN, Kontoinhaber, Konfession (Kirchensteuer) | Reiter **Vertrag & Lohn**, Abschnitt „Lohn und Steuer“ | ja | nein | nein |
@@ -1642,6 +1680,13 @@ Am Tablet bleibt der Geburtstag **ohne Jahr** als Erinnerung.
 - **Stammdaten:** Das Geburtsjahr steht neben Tag und Monat des Geburtstags; daneben erscheint das volle Geburtsdatum
   (TT.MM.JJJJ). „Speichern“ speichert die persönlichen Daten zusammen mit den Stammdaten. PLZ (5 Ziffern) und E-Mail
   werden auf ihr Format geprüft; der Hinweis steht am Feld.
+- **Vorname, Nachname, Geschlecht** (seit 09.12.2026, z. B. für die Listen): eigene Felder neben dem **Namen**, der
+  weiter überall angezeigt wird und unverändert bleibt. Beim Update wurden Vorname und Nachname einmal aus dem Namen
+  vorbelegt, getrennt am **letzten Leerzeichen** („Anna Maria Müller“ → Vorname „Anna Maria“, Nachname „Müller“; ein
+  Name ohne Leerzeichen wird ganz zum Nachnamen) – bitte einmal prüfen, z. B. bei Doppelnamen oder „von …“. Eine neue
+  Person bekommt sie beim Anlegen genauso aus dem Namen vorbelegt (das Formular „Mitarbeiter:in anlegen“ bleibt, wie es
+  ist); ändert man später den Namen, bleiben Vorname und Nachname, wie sie sind. Geschlecht ist voreingestellt „keine
+  Angabe“.
 - **Lohn und Steuer:** Steuer-ID und Sozialversicherungsnummer zeigen nur die letzten 3 Zeichen, die IBAN nur Länderkennung
   und die letzten 4 (z. B. „DE•• •••• •••• •••• •• 3000“), Steuerklasse und Konfession sind ganz verdeckt.
   **„anzeigen“** beim Wert (oder **„Alle anzeigen“**) zeigt den vollen Wert; beim Verlassen des Reiters ist wieder alles
@@ -1660,7 +1705,7 @@ Am Tablet bleibt der Geburtstag **ohne Jahr** als Erinnerung.
   Schwerbehinderung“, „Lohn und Steuer“ und je Fach „Dokumente: …“). Das Fach „Pflichtdokumente“ hat
   sein eigenes Recht („Dokumente: Pflichtdokumente“, unter *Rechte und Rollen* der Schalter „Dokumente Pflichtdokumente“),
   voreingestellt für Leitung und Träger. Die Übersicht der Rechte unter *Benutzer* zeigt, wer was voreingestellt darf.
-- **Löschfristen:** Nach dem Ausscheiden gehören Geburtsjahr, Anschrift, Kontakt, Staatsangehörigkeit,
+- **Löschfristen:** Nach dem Ausscheiden gehören Vorname, Nachname, Geschlecht (der Name bleibt), Geburtsjahr, Anschrift, Kontakt, Staatsangehörigkeit,
   Schwerbehinderung, „befristet bis“, „Probezeit bis“ und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt
   (voreingestellt) – alles aus „Lohn und Steuer“ zu den **„Persönlichen Daten“** (löschbar ab dem Tag nach dem
   Ausscheiden; ohne Lohnbüro bleibt „Lohn und Steuer“ 6 Jahre, siehe *Löschfristen*). Die Dokumente in den Fächern Bewerbung, Pflichtdokumente, Qualifikationen, Korrespondenz und Maßnahmen gehen

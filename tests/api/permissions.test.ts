@@ -521,6 +521,22 @@ describe('API route permissions', () => {
     expect(readFileSync(join(process.cwd(), 'server', 'services', 'staffEmergencyConsent.ts'), 'utf8')).toContain('tabletChildViewer(')
   })
 
+  it('guards Mitarbeitende → „Listen“ with the staff list right, in the request\'s facility, never at the tablet', () => {
+    const routes = [
+      'staff-lists/index.get.ts', 'staff-lists/index.post.ts', 'staff-lists/[id].get.ts', 'staff-lists/[id].put.ts',
+      'staff-lists/[id].delete.ts', 'staff-lists/[id]/excel.get.ts',
+    ]
+    for (const route of routes) {
+      expect(permissionCalls(route), route).toEqual([{ key: 'employees.view', options: '' }])
+      expect(fixture[route], route).toEqual(['provider', 'admin'])
+      expect(source(route), route).toContain('viewer.facilityId')
+    }
+    // The columns are filtered per viewer by the service (the viewer's permissions go along wherever data are built).
+    for (const route of ['staff-lists/[id].get.ts', 'staff-lists/[id]/excel.get.ts', 'staff-lists/index.post.ts', 'staff-lists/[id].put.ts']) {
+      expect(source(route), route).toMatch(/[sS]taffList\w*\(useDb\(\), viewer\.facilityId, viewer,/)
+    }
+  })
+
   it('lets Leitung and Träger set the notice on remaining leave, and see who read it with the leave overview', () => {
     expect(permissionCalls('leave-forfeit-settings.get.ts')).toEqual([{ key: 'settings.facility', options: '' }])
     expect(permissionCalls('leave-forfeit-settings.put.ts')).toEqual([{ key: 'settings.facility', options: '' }])
