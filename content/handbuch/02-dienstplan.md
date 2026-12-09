@@ -124,7 +124,9 @@ Die zwei Arten:
   (12:50–13:15)“.
 
 An Tagen, die bei den Öffnungszeiten als „geschlossen“ eingetragen sind, wird nicht gewarnt. Die Öffnungszeiten selbst
-trägst du ein wie im Kapitel [Erste Schritte](#oeffnungszeiten-eintragen) beschrieben.
+trägst du ein wie im Kapitel [Erste Schritte](#oeffnungszeiten-eintragen) beschrieben. Ist dort **„Betreuung nur bis“**
+eingetragen, prüft der Dienstplan die Besetzung am Ende nur bis zu dieser Zeit (z. B. „16:30 Betreuungsende: 1 von 2
+eingeplant“), die Pflichtdienste bleiben, wie sie sind.
 
 ## Warnungen und Ausblenden
 

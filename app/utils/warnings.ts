@@ -105,7 +105,7 @@ export function warningText(warning: Warning, names: Map<number, string>): strin
         ? de.warnings.coverageSpan(warning.label, warning.found, warning.required, formatTime(warning.gap.start), formatTime(warning.gap.end), warning.groupName)
         : de.warnings.coverage(warning.label, warning.found, warning.required, warning.groupName)
     case 'edge':
-      return de.warnings.edge(warning.edge, formatTime(warning.time), warning.found, warning.required, warning.groupName)
+      return de.warnings.edge(warning.edge, formatTime(warning.time), warning.found, warning.required, warning.groupName, warning.careEnd)
     case 'target_gap':
       return de.warnings.targetGap(names.get(warning.employeeId) ?? '?', formatDuration(warning.missingMinutes))
     case 'open_record':

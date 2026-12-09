@@ -6,7 +6,7 @@ import { isWeekend } from './dates'
 import { isPublicHolidayIn, type HolidayRules } from './holidays'
 import { isRealDuty } from './longAbsence'
 import type { MaternityWarning } from './maternity'
-import { ALL_WEEKDAYS, hoursOn, isEntered, ruleAppliesOn, type OpeningHours } from './openingHours'
+import { ALL_WEEKDAYS, careUntilOn, hoursOn, isEntered, ruleAppliesOn, type OpeningHours } from './openingHours'
 import { dailyTarget, isWorkday, type EmploymentInfo } from './targets'
 import { dayBreakRuleViolated, type BreakMode } from './stamping'
 import type { RecordSpan } from './timeRecords'
@@ -46,8 +46,15 @@ export type Warning =
     type: 'coverage'; date: IsoDate; ruleId: number; label: string; found: number; required: number; groupName?: string
     gap?: { start: Minutes; end: Minutes }
   }
-  /** Too few staff at opening / until closing; groupName and groupId only for a group with its own hours. */
-  | { type: 'edge'; date: IsoDate; edge: 'opening' | 'closing'; time: Minutes; found: number; required: number; groupName?: string; groupId?: number }
+  /**
+   * Too few staff at opening / until closing; groupName and groupId only for a group with its own hours. `careEnd`: the
+   * closing side was counted at the „Betreuung nur bis“ time instead of the Schließung (same variant for hiding and
+   * „Zur Kenntnis genommen“; the text says „Betreuungsende“).
+   */
+  | {
+    type: 'edge'; date: IsoDate; edge: 'opening' | 'closing'; time: Minutes; found: number; required: number; groupName?: string
+    groupId?: number; careEnd?: true
+  }
   | { type: 'target_gap'; date: IsoDate; employeeId: number; missingMinutes: number }
   | { type: 'open_record'; date: IsoDate; employeeId: number }
   | { type: 'missing_record'; date: IsoDate; employeeId: number }
@@ -214,7 +221,10 @@ export interface DayHoursContext {
 
 const NO_HOURS: DayHoursContext = { facility: null, groups: [] }
 
-/** Edge warnings of one entered opening day: staff at opening (start <= open < end) and until closing (start < close <= end). */
+/**
+ * Edge warnings of one entered opening day: staff at opening (start <= open < end) and until closing (start < close <=
+ * end). Where „Betreuung nur bis“ applies on the date (careUntilOn) the closing side counts at the care end instead.
+ */
 function edgeWarnings(
   date: IsoDate, hours: OpeningHours, duties: { entry: DomainEntry; groupId: number | null }[], group?: { groupId: number; groupName: string },
 ): Warning[] {
@@ -231,11 +241,14 @@ function edgeWarnings(
       ...(group === undefined ? {} : { groupName: group.groupName, groupId: group.groupId }),
     })
   }
-  const atClosing = spans.filter(span => span.start < day.close && span.end >= day.close).length
+  const careEnd = careUntilOn(hours, date)
+  const until = careEnd ?? day.close
+  const atClosing = spans.filter(span => span.start < until && span.end >= until).length
   if (atClosing < hours.minAtClosing) {
     warnings.push({
-      type: 'edge', date, edge: 'closing', time: day.close, found: atClosing, required: hours.minAtClosing,
+      type: 'edge', date, edge: 'closing', time: until, found: atClosing, required: hours.minAtClosing,
       ...(group === undefined ? {} : { groupName: group.groupName, groupId: group.groupId }),
+      ...(careEnd === null ? {} : { careEnd: true as const }),
     })
   }
   return warnings

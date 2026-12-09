@@ -12,7 +12,7 @@ import { balanceClass, cellFillClasses } from '~/utils/colors'
 import { pendingChangeText, releasedChangeText } from '~/utils/changes'
 import { formatDate, formatDateTime, formatDayLong, formatDayShort } from '~/utils/format'
 import { planBlocks } from '~/utils/groups'
-import { dayHoursText } from '~/utils/openingHours'
+import { careUntilText, dayHoursText } from '~/utils/openingHours'
 import { changeMarkClass, planCellReader } from '~/utils/planCells'
 import { dayInfoLines } from '~/utils/planCompact'
 import { PRINT_WIDTHS, type PrintPart } from '~/utils/planPrint'
@@ -291,8 +291,9 @@ const rows = computed(() => props.plan.days.map((day) => {
       const quiet = count === 0 && (day.isWeekend || Boolean(day.holidayKey) || Boolean(day.closureLabel))
       return {
         kind: 'attendance' as const, key: `attendance-${column.groupId}`, count: quiet ? null : count,
-        // The group's own opening hours of the day, small beside its count.
-        hours: dayHoursText(day.groupOpening[column.groupId]), groupName: groupNames.value.get(column.groupId) ?? '',
+        // The group's own opening hours of the day, small beside its count (a care end shortened; in full in the tooltip).
+        hours: dayHoursText(day.groupOpening[column.groupId], 'short'), hoursFull: dayHoursText(day.groupOpening[column.groupId]),
+        groupName: groupNames.value.get(column.groupId) ?? '',
       }
     }
     const employee = column.employee
@@ -591,7 +592,12 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
               </span>
               <div v-if="row.day.holidayKey" class="text-xs text-blue-700 print:truncate">{{ de.holidays[row.day.holidayKey] }}</div>
               <div v-else-if="row.day.closureLabel" class="text-xs text-blue-700 print:truncate">{{ row.day.closureLabel }}</div>
-              <div v-if="dayHoursText(row.day.opening)" class="text-xs font-normal text-gray-500">{{ dayHoursText(row.day.opening) }}</div>
+              <div v-if="dayHoursText(row.day.opening)" class="text-xs font-normal text-gray-500">{{ dayHoursText(row.day.opening, 'none') }}</div>
+              <!-- „Betreuung bis 16:30“ on a line of its own, short in print: the date column stays narrow. -->
+              <div v-if="careUntilText(row.day.opening)" class="text-xs font-normal text-gray-500" :title="dayHoursText(row.day.opening) ?? undefined">
+                <span class="print:hidden">{{ careUntilText(row.day.opening) }}</span>
+                <span class="hidden print:inline">{{ careUntilText(row.day.opening, true) }}</span>
+              </div>
             </td>
             <template v-for="cell in row.cells" :key="cell.key">
               <!-- The group's hours stay inside the column (on screen and printed): they wrap after the dash, never into Info 1. -->
@@ -602,7 +608,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
                 {{ cell.count ?? '' }}
                 <div
                   v-if="cell.hours" class="text-[10px] leading-tight font-normal text-gray-500 [overflow-wrap:anywhere] print:text-[0.65rem]"
-                  :title="`${de.openingHours.planHint(cell.groupName)}: ${cell.hours}`"
+                  :title="`${de.openingHours.planHint(cell.groupName)}: ${cell.hoursFull}`"
                 >
                   {{ cell.hours }}
                 </div>

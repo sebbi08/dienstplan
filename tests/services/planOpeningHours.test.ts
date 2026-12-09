@@ -87,6 +87,24 @@ describe('opening hours and weekday rules in the month plan', () => {
     ])
   })
 
+  it('checks the closing side at „Betreuung nur bis“ inside its period and shows it with the day', () => {
+    // Open 7:00–16:30, care until 16:00 from Tuesday to Wednesday; Anna F1 7:00–13:15, Ben M 7:45–16:00.
+    for (const date of [monday, tuesday]) {
+      write(anna, date, 'F1')
+      write(ben, date, 'M')
+    }
+    const careDay: DayHours = { ...times(420, 990), careUntil: 960 }
+    setFacilityOpeningHours(db, 1, { ...week({ 0: careDay, 1: careDay }), careFrom: tuesday, careTo: '2026-10-07' })
+    expect(edges(tuesday)).toEqual([])
+    expect(edges(monday)).toEqual([{ type: 'edge', date: monday, edge: 'closing', time: 990, found: 0, required: 1 }])
+    const day = (date: string) => plan().days.find(candidate => candidate.date === date)!
+    expect(day(tuesday).opening).toEqual(careDay)
+    expect(day(monday).opening).toEqual(times(420, 990))
+    // Ben leaving 15:45 instead: the warning names the care end.
+    applyToCells(db, admin, 1, [{ employeeId: ben, date: tuesday }], 'replace', { kind: 'special', start: 465, end: 945 })
+    expect(edges(tuesday)).toEqual([{ type: 'edge', date: tuesday, edge: 'closing', time: 960, found: 0, required: 1, careEnd: true }])
+  })
+
   it('does not check the coverage rules on a closed weekday', () => {
     expect(coverage(friday).length).toBeGreaterThan(0)
     setFacilityOpeningHours(db, 1, week({ 4: closed }))

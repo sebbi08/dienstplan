@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto'
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, ne, or } from 'drizzle-orm'
 import { closureFor } from '../../shared/domain/closureOnlyLeave'
 import { dutiesToClear } from '../../shared/domain/clearDuties'
-import { addDays, isValidIsoDate, weekday } from '../../shared/domain/dates'
+import { addDays, isValidIsoDate, todayIso, weekday } from '../../shared/domain/dates'
 import { describeEntry } from '../../shared/domain/describe'
 import { isHolidayIn } from '../../shared/domain/holidays'
 import { isProtectedCode, PRIVATE_CODE_KEYS, PROTECTED_CODE_KEYS } from '../../shared/domain/maternity'
 import { longAbsenceOn } from '../../shared/domain/longAbsence'
+import { careFixedOn } from '../../shared/domain/openingHours'
 import { type EmploymentInfo, isEmployedOn, isWorkday, MONDAY_TO_FRIDAY } from '../../shared/domain/targets'
 import type { TimeSpan } from '../../shared/domain/time'
 import type { CodeKey, DomainEntry, IsoDate } from '../../shared/domain/types'
@@ -171,13 +172,21 @@ export function weekTemplateStaff(db: Db, facilityId: number, today: IsoDate): W
 
 /**
  * What the editor checks a template against, loaded as the plan's warnings load it (plan.ts): the facility's active
- * Pflichtdienste, a group rule with its group's name, and the opening hours the warnings use (loadHoursContext).
+ * Pflichtdienste, a group rule with its group's name, and the opening hours the warnings use (loadHoursContext). A
+ * template has no dates: the „Betreuung nur bis“ times count as they apply `today` (careFixedOn).
  */
-export function weekTemplateCoverage(db: Db, facilityId: number): WeekTemplateCoverageDto {
+export function weekTemplateCoverage(db: Db, facilityId: number, today: IsoDate = todayIso()): WeekTemplateCoverageDto {
   const names = groupNames(db, facilityId)
   const rules = loadCoverageRules(db, facilityId)
     .map(rule => rule.groupId === null ? rule : { ...rule, groupName: names[rule.groupId] ?? '' })
-  return { rules, hours: loadHoursContext(db, facilityId) }
+  const hours = loadHoursContext(db, facilityId)
+  return {
+    rules,
+    hours: {
+      facility: hours.facility === null ? null : careFixedOn(hours.facility, today),
+      groups: hours.groups.map(group => ({ ...group, hours: careFixedOn(group.hours, today) })),
+    },
+  }
 }
 
 /**

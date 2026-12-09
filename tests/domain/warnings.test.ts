@@ -363,4 +363,42 @@ describe('dayWarnings with weekdays and opening hours', () => {
       expect(edges(dayWarnings(date, [], [], false, BW_RULES, blank))).toEqual([])
     })
   })
+
+  describe('„Betreuung nur bis“ (open until 17:00, care until 16:30)', () => {
+    const careDay: DayHours = { open: 420, close: 1020, closed: false, careUntil: 990 }
+    const withCare = (period: Partial<OpeningHours> = {}): OpeningHours => ({ ...week(allDays(careDay)), ...period })
+    const run = (employees: EmployeeDay[], facility: OpeningHours, when = date) =>
+      edges(dayWarnings(when, employees, [], false, BW_RULES, { facility, groups: [] }))
+    const early = (when = date) => person(1, null, [shift(1, when, 420, 720)])
+    const until = (end: number, when = date) => person(2, null, [shift(2, when, 600, end)])
+
+    it('has no closing warning at 17:00 when the staff covers until the care end', () => {
+      expect(run([early(), until(990)], withCare())).toEqual([])
+    })
+    it('warns at the care end when the staff leaves before it, worded „Betreuungsende“', () => {
+      expect(run([early(), until(975)], withCare())).toEqual([
+        { type: 'edge', date, edge: 'closing', time: 990, found: 0, required: 1, careEnd: true },
+      ])
+    })
+    it('keeps the opening side unchanged', () => {
+      expect(run([person(1, null, [shift(1, date, 435, 990)])], withCare())).toEqual([
+        { type: 'edge', date, edge: 'opening', time: 420, found: 0, required: 1 },
+      ])
+    })
+    it('checks the Schließung again outside the period', () => {
+      const period = withCare({ careFrom: '2026-11-01', careTo: '2026-12-31' })
+      expect(run([early(), until(990)], period)).toEqual([{ type: 'edge', date, edge: 'closing', time: 1020, found: 0, required: 1 }])
+      expect(run([early('2026-11-03'), until(990, '2026-11-03')], period, '2026-11-03')).toEqual([])
+    })
+    it('applies to a group with its own times only by its own care end', () => {
+      const groupHours = withCare()
+      const hours = { facility: week(allDays(open(420, 1020))), groups: [{ groupId: 5, groupName: 'Mäuse', hours: groupHours }] }
+      const staff = [person(1, 5, [shift(1, date, 420, 990)]), person(2, null, [shift(2, date, 420, 1020)])]
+      expect(edges(dayWarnings(date, staff, [], false, BW_RULES, hours))).toEqual([])
+      const short = [person(1, 5, [shift(1, date, 420, 960)]), person(2, null, [shift(2, date, 420, 1020)])]
+      expect(edges(dayWarnings(date, short, [], false, BW_RULES, hours))).toEqual([
+        { type: 'edge', date, edge: 'closing', time: 990, found: 0, required: 1, groupName: 'Mäuse', groupId: 5, careEnd: true },
+      ])
+    })
+  })
 })

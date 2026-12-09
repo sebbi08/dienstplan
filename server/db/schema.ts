@@ -116,6 +116,12 @@ export const facilities = sqliteTable('facilities', {
   minAtOpening: integer('min_at_opening').notNull().default(1),
   minAtClosing: integer('min_at_closing').notNull().default(1),
   /**
+   * „gilt von … bis …“ of the „Betreuung nur bis“ times of the facility's opening hours (opening_hours.care_until; ISO
+   * dates, both inclusive, null = from always / until removed). Cleared with the last care time.
+   */
+  careFrom: text('care_from'),
+  careTo: text('care_to'),
+  /**
    * „Elternzeit für alle sichtbar anzeigen“ (set by whoever edits contract data, default off): the plan names a full
    * Elternzeit „Elternzeit“ for everyone; off, only viewers with employees.view see it, everybody else and the tablet
    * „abwesend“ (server/services/parentalLeave.ts).
@@ -159,6 +165,9 @@ export const groups = sqliteTable('groups', {
   /** Minimum number of staff at opening and until closing, used with the group's own opening hours (1–20). */
   minAtOpening: integer('min_at_opening').notNull().default(1),
   minAtClosing: integer('min_at_closing').notNull().default(1),
+  /** „gilt von … bis …“ of the „Betreuung nur bis“ times of the group's own opening hours (as on facilities). */
+  careFrom: text('care_from'),
+  careTo: text('care_to'),
   /** Palette key of the group's colour in the year calendar (see GROUP_COLORS; null = no colour). */
   color: text('color'),
   /** Group type (Gruppenart) of the staffing ratio, a key of the state's groupTypes (null = not entered). */
@@ -506,6 +515,8 @@ export const openingHours = sqliteTable('opening_hours', {
   open: integer('open'),
   close: integer('close'),
   closed: integer('closed', { mode: 'boolean' }).notNull().default(false),
+  /** „Betreuung nur bis“ (minutes, strictly between open and close; null = care until the Schließung). */
+  careUntil: integer('care_until'),
 }, table => [
   // NULLs are distinct in a unique index, so the facility's rows (no group) and the groups' rows each need their own.
   uniqueIndex('opening_hours_facility_weekday').on(table.facilityId, table.weekday).where(sql`\`group_id\` IS NULL`),

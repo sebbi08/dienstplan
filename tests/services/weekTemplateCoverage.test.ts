@@ -29,4 +29,19 @@ describe('what the week template editor checks a template against', () => {
       .filter(row => row.facilityId === other).map(row => row.id))
     expect(coverage.rules.some(rule => otherIds.has(rule.id))).toBe(false)
   })
+
+  it('counts „Betreuung nur bis“ as it applies today (a template has no dates)', () => {
+    const db = createTestDb()
+    const baeren = addGroup(db, 1, 'Bären')
+    const care = { open: 420, close: 1020, closed: false, careUntil: 990 }
+    const plain = { open: 420, close: 1020, closed: false }
+    setFacilityOpeningHours(db, 1, { days: [care, care, care, care, care], minAtOpening: 1, minAtClosing: 1, careFrom: '2026-12-01', careTo: '2027-07-31' })
+    setGroupOpeningHours(db, 1, baeren, { days: [care, care, care, care, care], minAtOpening: 1, minAtClosing: 1, careTo: '2026-11-30' })
+    const inside = weekTemplateCoverage(db, 1, '2026-12-09')
+    expect(inside.hours.facility).toEqual({ days: [care, care, care, care, care], minAtOpening: 1, minAtClosing: 1 })
+    expect(inside.hours.groups[0]!.hours.days).toEqual([plain, plain, plain, plain, plain])
+    const before = weekTemplateCoverage(db, 1, '2026-11-02')
+    expect(before.hours.facility!.days).toEqual([plain, plain, plain, plain, plain])
+    expect(before.hours.groups[0]!.hours).toEqual({ days: [care, care, care, care, care], minAtOpening: 1, minAtClosing: 1 })
+  })
 })

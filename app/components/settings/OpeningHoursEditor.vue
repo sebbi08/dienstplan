@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import type { HoursForm } from '~/utils/openingHours'
+import { clearCare, hasCareTimes, type HoursForm } from '~/utils/openingHours'
 import { de } from '~/locales/de'
 
-/** The table Monday to Friday (opening, closing, closed) and the minimum counts of one scope: the facility or a group. */
+/**
+ * The table Monday to Friday (opening, closing, „Betreuung nur bis“, closed), the period of the care times and the
+ * minimum counts of one scope: the facility or a group.
+ */
 // `dirty`: the form differs from the stored hours (only then is there anything to save).
 defineProps<{ busy?: boolean; removable?: boolean; dirty?: boolean }>()
 const emit = defineEmits<{ save: []; remove: [] }>()
@@ -20,6 +23,7 @@ const countInput = 'w-16 rounded border border-gray-300 px-1 py-0.5'
         <thead class="text-left text-xs text-gray-500">
           <tr>
             <th :class="cell">{{ o.weekday }}</th><th :class="cell">{{ o.open }}</th><th :class="cell">{{ o.close }}</th>
+            <th :class="cell">{{ o.careUntil }}</th>
             <th :class="cell">{{ o.closed }}</th>
           </tr>
         </thead>
@@ -32,12 +36,25 @@ const countInput = 'w-16 rounded border border-gray-300 px-1 py-0.5'
             <td :class="cell">
               <TimeInput v-model="day.close" class="w-20" :disabled="day.closed" :aria-label="`${o.weekdays[index]} ${o.close}`" />
             </td>
+            <td :class="cell">
+              <TimeInput v-model="day.careUntil" class="w-20" :disabled="day.closed" :aria-label="`${o.weekdays[index]} ${o.careUntil}`" />
+            </td>
             <td :class="cell" class="text-center">
               <input v-model="day.closed" type="checkbox" :aria-label="`${o.weekdays[index]} ${o.closed}`">
             </td>
           </tr>
         </tbody>
       </table>
+    </div>
+    <p class="text-xs text-gray-500">{{ o.careHint }}</p>
+    <!-- The period of the care times: only while a care time is typed (saved without one, it is removed). -->
+    <div v-if="hasCareTimes(form)" class="flex flex-wrap items-center gap-2 text-sm">
+      <span>{{ o.careUntil }}: {{ o.careFrom }}</span>
+      <DateTextInput v-model="form.careFrom" class="w-44" :aria-label="`${o.careUntil} ${o.careFrom}`" />
+      <span>{{ o.careTo }}</span>
+      <DateTextInput v-model="form.careTo" class="w-44" :aria-label="`${o.careUntil} ${o.careTo}`" />
+      <span class="text-xs text-gray-500">({{ o.careOpenEnd }})</span>
+      <UButton size="xs" color="neutral" variant="outline" :label="o.removeCare" :disabled="busy" @click="clearCare(form)" />
     </div>
     <div class="flex flex-wrap gap-4">
       <label class="flex items-center gap-2 text-sm">

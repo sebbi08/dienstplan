@@ -236,9 +236,17 @@ export const coverageRuleSchema = z.object({
   mode: z.enum(COVERAGE_MODES).optional(),
 })
 
-/** One weekday's opening hours; the service checks the times, the number of days and the minimum counts. */
-const dayHoursSchema = z.object({ open: z.number().nullable(), close: z.number().nullable(), closed: z.boolean() })
-const openingHoursSchema = z.object({ days: z.array(dayHoursSchema).max(20), minAtOpening: z.number(), minAtClosing: z.number() })
+/**
+ * One weekday's opening hours with its optional „Betreuung nur bis“ (careUntil) and the period of those care times;
+ * the service checks the times, the number of days, the minimum counts and the order of the period.
+ */
+const dayHoursSchema = z.object({
+  open: z.number().nullable(), close: z.number().nullable(), closed: z.boolean(), careUntil: z.number().nullable().optional(),
+})
+const openingHoursSchema = z.object({
+  days: z.array(dayHoursSchema).max(20), minAtOpening: z.number(), minAtClosing: z.number(),
+  careFrom: isoDate.nullable().optional(), careTo: isoDate.nullable().optional(),
+})
 /** `hours: null` removes the hours (a group falls back to the facility's). */
 export const openingHoursBodySchema = z.object({ hours: openingHoursSchema.nullable() })
 

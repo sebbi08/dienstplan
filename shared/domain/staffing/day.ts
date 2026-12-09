@@ -1,5 +1,5 @@
 import { ageOn } from '../children'
-import { hoursOn, isEntered } from '../openingHours'
+import { coverageEndOn, hoursOn, isEntered, scopeHoursOn } from '../openingHours'
 import type { DomainEntry, IsoDate, Minutes } from '../types'
 import type { DayHoursContext } from '../warnings'
 import { SLOT_MINUTES } from './presence'
@@ -79,13 +79,18 @@ export function presentInSlot(care: { start: Minutes; end: Minutes }, minute: Mi
   return care.start < minute + SLOT_MINUTES && care.end > minute
 }
 
-/** The entered opening of a group on a date: its own day if it set one, else the facility's; null = not entered. */
-export function openingOn(hours: DayHoursContext, groupId: number | null, date: IsoDate): { open: Minutes; close: Minutes } | null {
+/**
+ * The entered opening of a group on a date: its own day if it set one, else the facility's; null = not entered.
+ * `careEnd` = until when the Mindestbesetzung nach Uhrzeit is checked: the „Betreuung nur bis“ of those hours where it
+ * applies on the date, else the Schließung (`close` stays the opening time, e.g. for the Personalschlüssel).
+ */
+export function openingOn(
+  hours: DayHoursContext, groupId: number | null, date: IsoDate,
+): { open: Minutes; close: Minutes; careEnd: Minutes } | null {
   const own = groupId === null ? undefined : hours.groups.find(group => group.groupId === groupId)?.hours
-  const groupDay = hoursOn(own ?? null, date)
-  const hasOwnDay = groupDay !== null && (groupDay.closed || groupDay.open !== null || groupDay.close !== null)
-  const day = hasOwnDay ? groupDay : hoursOn(hours.facility, date)
-  return isEntered(day) ? { open: day.open, close: day.close } : null
+  const scope = scopeHoursOn(hours.facility, own, date)
+  const day = hoursOn(scope, date)
+  return isEntered(day) ? { open: day.open, close: day.close, careEnd: coverageEndOn(scope, date) ?? day.close } : null
 }
 
 /**

@@ -43,6 +43,12 @@ Der Dienstplan warnt dann, wenn zur Öffnung oder bis zur Schließung zu wenige 
 „nicht eingetragen“ – dafür gibt es keine Warnung. Hat eine Gruppe andere Zeiten, trägst du sie auf der Seite der Gruppe
 unter **„Eigene Öffnungszeiten“** ein.
 
+**Betreuung endet früher als die Schließung?** Hat die Einrichtung zum Beispiel bis 17:00 geöffnet, die Betreuung findet
+aber nur bis 16:30 statt, trag in der Spalte **„Betreuung nur bis“** 16:30 ein. Dann prüft der Dienstplan die Besetzung
+am Ende nur bis 16:30 („16:30 Betreuungsende: …“) statt bis 17:00. Darunter kannst du mit **„gilt von … bis …“**
+festlegen, für welchen Zeitraum das gilt (leer = unbegrenzt). **„Betreuung bis entfernen“** und dann **„Speichern“**
+nimmt die Zeiten wieder heraus. Im Dienstplan steht dann zum Beispiel „7:00–17:00, Betreuung bis 16:30“.
+
 ## Dienste anlegen
 
 Die Dienste (zum Beispiel Frühdienst 7:00–13:15) sind die Knöpfe, mit denen du später den Dienstplan füllst.

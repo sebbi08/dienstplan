@@ -4,11 +4,14 @@ import { WEEKDAY_BITS } from '#shared/domain/openingHours'
 import { formatTime, parseTime } from '#shared/domain/time'
 import { de } from '../locales/de'
 
-/** One weekday in the settings form: typed times (empty = not entered) or closed. */
-export interface DayForm { open: string; close: string; closed: boolean }
+/** One weekday in the settings form: typed times (empty = not entered) or closed; `careUntil` „Betreuung nur bis“. */
+export interface DayForm { open: string; close: string; closed: boolean; careUntil: string }
 
-/** The opening hours of the facility or of one group as the form edits them. */
-export interface HoursForm { days: DayForm[]; minAtOpening: number; minAtClosing: number }
+/**
+ * The opening hours of the facility or of one group as the form edits them; `careFrom`/`careTo` the period of the care
+ * times as ISO dates ('' = open-ended).
+ */
+export interface HoursForm { days: DayForm[]; minAtOpening: number; minAtClosing: number; careFrom: string; careTo: string }
 
 const WEEKDAY_COUNT = 5
 
@@ -21,11 +24,26 @@ export function toHoursForm(hours: OpeningHours | null): HoursForm {
         open: day?.open == null ? '' : formatTime(day.open),
         close: day?.close == null ? '' : formatTime(day.close),
         closed: day?.closed ?? false,
+        careUntil: day?.careUntil == null ? '' : formatTime(day.careUntil),
       }
     }),
     minAtOpening: hours?.minAtOpening ?? 1,
     minAtClosing: hours?.minAtClosing ?? 1,
+    careFrom: hours?.careFrom ?? '',
+    careTo: hours?.careTo ?? '',
   }
+}
+
+/** Whether any weekday of the form has a „Betreuung nur bis“ typed (only then the period is shown and sent). */
+export function hasCareTimes(form: HoursForm): boolean {
+  return form.days.some(day => !day.closed && day.careUntil.trim() !== '')
+}
+
+/** „Betreuung bis entfernen“: clears every care time and the period (saved with the next „Speichern“). */
+export function clearCare(form: HoursForm): void {
+  for (const day of form.days) day.careUntil = ''
+  form.careFrom = ''
+  form.careTo = ''
 }
 
 /**
@@ -42,7 +60,10 @@ function count(value: unknown): number {
   return typeof value === 'number' ? value : Number(value) || 0
 }
 
-/** The body to save, or null while a typed time is unreadable. A closed day sends no times. */
+/**
+ * The body to save, or null while a typed time is unreadable. A closed day sends no times (and no care time); a care
+ * time and the period are sent only when typed (the period only with at least one care time).
+ */
 export function fromHoursForm(form: HoursForm): OpeningHours | null {
   const days: DayHours[] = []
   for (const day of form.days) {
@@ -52,10 +73,17 @@ export function fromHoursForm(form: HoursForm): OpeningHours | null {
     }
     const open = day.open.trim() ? parseTime(day.open) : null
     const close = day.close.trim() ? parseTime(day.close) : null
-    if ((day.open.trim() && open === null) || (day.close.trim() && close === null)) return null
-    days.push({ open, close, closed: false })
+    const careText = day.careUntil.trim()
+    const careUntil = careText ? parseTime(careText) : null
+    if ((day.open.trim() && open === null) || (day.close.trim() && close === null) || (careText && careUntil === null)) return null
+    days.push({ open, close, closed: false, ...(careUntil === null ? {} : { careUntil }) })
   }
-  return { days, minAtOpening: count(form.minAtOpening), minAtClosing: count(form.minAtClosing) }
+  const hours: OpeningHours = { days, minAtOpening: count(form.minAtOpening), minAtClosing: count(form.minAtClosing) }
+  if (days.some(day => day.careUntil != null)) {
+    if (form.careFrom) hours.careFrom = form.careFrom
+    if (form.careTo) hours.careTo = form.careTo
+  }
+  return hours
 }
 
 /** Whether any weekday of the hours is entered (times or closed). */
@@ -63,12 +91,24 @@ export function hasOwnDays(hours: OpeningHours | null): boolean {
   return hours !== null && hours.days.some(day => day.closed || day.open !== null || day.close !== null)
 }
 
-/** A day's hours for the plan header: "7:00–16:30", "geschlossen", null when not entered. */
-export function dayHoursText(day: DayHours | null | undefined): string | null {
+/**
+ * A day's hours for the plan: "7:00–16:30", "geschlossen", null when not entered. With a „Betreuung nur bis“ (the plan
+ * sends it only on days it applies): "7:00–17:00, Betreuung bis 16:30"; `care` 'short' "7:00–17:00, Betr. bis 16:30"
+ * for the narrow group column, 'none' only the opening time (the plan header puts the care end on a line of its own).
+ */
+export function dayHoursText(day: DayHours | null | undefined, care: 'full' | 'short' | 'none' = 'full'): string | null {
   if (!day) return null
   if (day.closed) return de.openingHours.closed
   if (day.open === null || day.close === null) return null
-  return `${formatTime(day.open)}–${formatTime(day.close)}`
+  const hours = `${formatTime(day.open)}–${formatTime(day.close)}`
+  const careText = care === 'none' ? null : careUntilText(day, care === 'short')
+  return careText === null ? hours : `${hours}, ${careText}`
+}
+
+/** The care end of a day: "Betreuung bis 16:30" (`short` "Betr. bis 16:30"); null without one or on a closed day. */
+export function careUntilText(day: DayHours | null | undefined, short = false): string | null {
+  if (!day || day.closed || day.careUntil == null) return null
+  return (short ? de.openingHours.careLineShort : de.openingHours.careLine)(formatTime(day.careUntil))
 }
 
 /** The weekdays of a weekday mask: "Mo–Do", "Fr", "Mo, Mi–Fr"; empty for all five weekdays. */

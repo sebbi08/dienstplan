@@ -866,9 +866,12 @@ export const de = {
     /** „Zeitraum besetzt“ with its weakest time: „Mäuse – Mittagsdienst: 1 von 2 (12:50–13:15)“. */
     coverageSpan: (label: string, found: number, required: number, from: string, to: string, group?: string) =>
       `${group ? `${group} – ` : ''}${label}: ${found} von ${required} (${from}–${to})`,
-    /** „Mäuse – 7:00 Öffnung: niemand eingeplant“ / „7:00 Öffnung: 1 von 2 eingeplant“. */
-    edge: (edge: 'opening' | 'closing', time: string, found: number, required: number, group?: string) =>
-      `${group ? `${group} – ` : ''}${time} ${edge === 'opening' ? 'Öffnung' : 'Schließung'}: ${found === 0 ? 'niemand' : `${found} von ${required}`} eingeplant`,
+    /**
+     * „Mäuse – 7:00 Öffnung: niemand eingeplant“ / „7:00 Öffnung: 1 von 2 eingeplant“; counted at „Betreuung nur bis“:
+     * „16:30 Betreuungsende: 1 von 2 eingeplant“.
+     */
+    edge: (edge: 'opening' | 'closing', time: string, found: number, required: number, group?: string, careEnd?: boolean) =>
+      `${group ? `${group} – ` : ''}${time} ${edge === 'opening' ? 'Öffnung' : careEnd ? 'Betreuungsende' : 'Schließung'}: ${found === 0 ? 'niemand' : `${found} von ${required}`} eingeplant`,
     targetGap: (name: string, duration: string) => `${name}: noch ${duration} h bis zum Tagessoll`,
     openRecord: (name: string) => `${name}: Ausstempeln vergessen`,
     missingRecord: (name: string) => `${name}: keine Stempelzeit`,
@@ -1932,6 +1935,13 @@ export const de = {
     groupHint: 'Leer = es gelten die Zeiten der Einrichtung. Mit eigenen Zeiten prüft der Dienstplan für diese Gruppe nur die Dienste der Gruppe.',
     removeOwn: 'Eigene Zeiten entfernen',
     planHint: (group: string) => `Öffnungszeit ${group}`,
+    careUntil: 'Betreuung nur bis',
+    careHint: 'Leer = Betreuung bis zur Schließung. Mit einer Zeit prüft der Dienstplan die Besetzung am Ende nur bis dahin (z. B. offen bis 17:00, Betreuung bis 16:30). Anzeige und Personalschlüssel nutzen weiter die Öffnungszeit.',
+    careFrom: 'gilt von', careTo: 'bis', careOpenEnd: 'leer = unbegrenzt',
+    removeCare: 'Betreuung bis entfernen',
+    /** „Betreuung bis 16:30“ after the opening time („7:00–17:00, Betreuung bis 16:30“); short where it is narrow. */
+    careLine: (time: string) => `Betreuung bis ${time}`,
+    careLineShort: (time: string) => `Betr. bis ${time}`,
   },
   settings: {
     title: 'Einstellungen', templates: 'Dienst-Buttons', shortLabel: 'Kürzel', label: 'Bezeichnung',
@@ -4701,6 +4711,8 @@ export const de = {
     opening_hours_invalid: 'Die Schließzeit muss nach der Öffnungszeit liegen.',
     opening_hours_incomplete: 'Bitte trag Öffnung und Schließung ein oder hake „geschlossen“ an.',
     opening_min_invalid: 'Die Mindestzahl muss zwischen 1 und 20 liegen.',
+    care_until_invalid: '„Betreuung nur bis“ muss nach der Öffnung und vor der Schließung liegen.',
+    care_period_invalid: '„gilt bis“ darf nicht vor „gilt von“ liegen.',
     time_tracking_off: 'Die Zeiterfassung ist noch nicht aktiv.',
     already_clocked_in: 'Du bist bereits eingestempelt.',
     not_clocked_in: 'Du bist nicht eingestempelt.',

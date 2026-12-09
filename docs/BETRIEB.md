@@ -1097,6 +1097,34 @@ Leitung und Träger stellen beides unter Einstellungen ein, jeweils für die Ein
   „16:30 Schließung: 1 von 2 eingeplant“ (bei einer Gruppe mit dem Gruppennamen davor). Für die Einrichtung zählen alle
   Dienste des Plans, auch von Aushilfen. Nicht geprüft werden Wochenenden, Feiertage, Schließtage, nicht eingetragene
   Tage und „geschlossen“.
+- **„Betreuung nur bis“ (Betreuung endet vor der Schließung):** In derselben Tabelle hat jeder Wochentag die Spalte
+  **„Betreuung nur bis“** (leer = Betreuung bis zur Schließung), z. B. offen 7:00–17:00, Betreuung bis 16:30. Die Zeit
+  muss nach der Öffnung und vor der Schließung liegen („„Betreuung nur bis“ muss nach der Öffnung und vor der Schließung
+  liegen.“); genau die Schließung gilt als leer und wird leer gespeichert. An einem „geschlossen“-Tag ist das Feld
+  gesperrt (und wird nicht gespeichert); ohne Öffnung und Schließung geht es nicht. Sobald eine Zeit eingetragen ist,
+  erscheint darunter **„gilt von … bis …“** (beide Daten freiwillig: ohne „von“ gilt es schon immer, ohne „bis“ bis zum
+  Entfernen; „bis“ darf nicht vor „von“ liegen). Außerhalb dieses Zeitraums gilt wieder die Schließung. Mit
+  **„Betreuung bis entfernen“** und **„Speichern“** sind alle Zeiten und der Zeitraum weg (ebenso, wenn man alle Felder
+  leert). Wie die Öffnungszeiten gilt die Einstellung rückwirkend für alle Tage; der Zeitraum wird je Tag geprüft.
+  - **Was sich ändert:** Die Rand-Warnung am Ende zählt an solchen Tagen bis zum Betreuungsende statt bis zur
+    Schließung (Dienste, die vor 16:30 beginnen und frühestens um 16:30 enden) und heißt dann z. B. **„16:30
+    Betreuungsende: 1 von 2 eingeplant“**. Die Mindestbesetzung nach Uhrzeit (Personalschlüssel-Länder wie BW) prüft
+    die Viertelstunden nur bis zum Betreuungsende. Der Vorlagen-Editor rechnet mit den Zeiten, die **heute** gelten
+    (eine Vorlage hat kein Datum).
+  - **Was gleich bleibt:** die Warnung zur Öffnung, die Pflichtdienste (eigene Uhrzeiten), der Personalschlüssel („an
+    die Öffnungszeit angepasst“ rechnet mit Öffnung bis Schließung), die Tablet-Sperre außerhalb der Öffnungszeit, die
+    Zeiterfassung („zu spät“ / „früher gegangen“ vergleichen mit den Diensten) und die Anwesenheit der Kinder.
+  - **Anzeige:** Im Kopf des Tages steht an Tagen, an denen es gilt, unter „7:00–17:00“ eine zweite Zeile „Betreuung
+    bis 16:30“ (im Ausdruck kurz „Betr. bis 16:30“, damit die Datumsspalte schmal bleibt); in der Tagesliste auf dem
+    Handy „7:00–17:00, Betreuung bis 16:30“. In der schmalen Spalte „anwesend“ einer Gruppe mit eigenen Zeiten steht kurz
+    „7:00–17:00, Betr. bis 16:30“ (ganz im Tooltip), am Bildschirm und im Ausdruck.
+  - **Gruppen:** Eine Gruppe mit eigenen Zeiten hat ihre eigene Spalte „Betreuung nur bis“ und ihren eigenen Zeitraum;
+    an ihren eigenen Tagen gilt nur das (nie die Zeit der Einrichtung). Ohne eigene Zeiten gilt die der Einrichtung.
+  - **Ausblenden / „Zur Kenntnis genommen“:** Die Betreuungsende-Warnung ist dieselbe Warnung wie „bis zur Schließung“:
+    Eine Regel „Besetzung bis zur Schließung“ blendet sie mit aus. Ein „Zur Kenntnis genommen“ erscheint wieder, weil
+    sich die Uhrzeit ändert.
+  - Technisch: Update 0161 (Spalte `care_until` der Öffnungszeiten, `care_from`/`care_to` bei Einrichtung und Gruppe;
+    nichts ist vorbelegt).
 - **Pflichtdienste je Wochentag:** Unter *Einstellungen → Dienstplan → Pflichtdienste* hat jeder Pflichtdienst die Knöpfe **Mo Di Mi Do Fr** (mindestens einer muss
   gewählt sein). Er wird nur an diesen Tagen geprüft; ist nicht jeder Tag gewählt, steht darunter z. B. „Mo–Do“.
   Bisherige Pflichtdienste gelten weiter an allen Werktagen. An einem als „geschlossen“ eingetragenen Tag wird kein
@@ -3593,7 +3621,9 @@ In Ländern mit Mindestbesetzung nach Uhrzeit (z. B. Baden-Württemberg: eine Fa
 Öffnungszeit, in VÖ-, Ganztagsgruppe und Krippe in der Hauptbetreuungszeit zwei) prüft die App jede Viertelstunde der
 Öffnungszeit: die laut Betreuungsform anwesenden Kinder gegen die eingeplanten Kräfte der Gruppe. Fehlt jemand, steht
 beim Tag eine Warnung, zusammengefasst je Zeitraum, z. B. „Bären 7:00–8:00: 1 Fachkraft, nötig 2“. Geprüft werden nur
-Betreuungstage mit eingetragenen Öffnungszeiten. Büro- und Vorbereitungszeit zählen nicht als Anwesenheit.
+Betreuungstage mit eingetragenen Öffnungszeiten. Büro- und Vorbereitungszeit zählen nicht als Anwesenheit. Ist bei den
+Öffnungszeiten „Betreuung nur bis“ eingetragen (Abschnitt 13), endet die Prüfung an Tagen, an denen es gilt, beim
+Betreuungsende statt bei der Schließung.
 
 ### Einstellungen → Mitarbeitende → Personalschlüssel
 

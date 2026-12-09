@@ -175,7 +175,7 @@ describe('upgrading a filled database through migrateDb', () => {
   const LATER_FACILITY_COLUMNS = [...REMINDER_COLUMNS, 'capacity', 'mark_tolerance_minutes', 'mark_early_leave', 'form_starters_seeded',
     'christmas_eve_half_leave', 'street', 'postal_code', 'city', 'website', 'operator_name', 'manager_name', 'child_sort',
     'leave_forfeit_day', 'leave_forfeit_month', 'leave_forfeit_text', 'ifsg_require_attest', 'health_office_name', 'health_office_phone',
-    'bem_invitation_text', 'christmas_eve_paid_free', 'tvoed_sue', 'parental_leave_visible']
+    'bem_invitation_text', 'christmas_eve_paid_free', 'tvoed_sue', 'parental_leave_visible', 'care_from', 'care_to']
   const CONTACT_DEFAULTS = { street: '', postal_code: '', city: '', website: '', operator_name: '', manager_name: '' }
   const SORT_DEFAULT = { child_sort: 'age_desc' }
   const FORFEIT_DEFAULTS = { leave_forfeit_day: 31, leave_forfeit_month: 3, leave_forfeit_text: null }
@@ -187,6 +187,8 @@ describe('upgrading a filled database through migrateDb', () => {
   const TVOED_DEFAULTS = { christmas_eve_paid_free: 0, tvoed_sue: 1 }
   // 0119_parental_leave: „Elternzeit für alle sichtbar anzeigen“ (off).
   const PARENTAL_LEAVE_DEFAULT = { parental_leave_visible: 0 }
+  // 0161_care_until: the period of the „Betreuung nur bis“ times (empty).
+  const CARE_PERIOD_DEFAULT = { care_from: null, care_to: null }
   const withoutLaterFacilityColumns = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_FACILITY_COLUMNS.includes(column))))
   // Columns of `employees` that 0062_personnel_file adds; the older tests compare employee rows without them (and
@@ -247,7 +249,7 @@ describe('upgrading a filled database through migrateDb', () => {
         record_brought_by: 0, attendance_since: null, min_at_opening: 1, min_at_closing: 1,
         doc_mode: 'off', doc_interval_months: 12, doc_lead_weeks: 2, birthday_lead_days: 7, staff_birthday_lead_days: 7,
         leaving_lead_weeks: 4, doc_since: null, capacity: null, form_starters_seeded: 0, christmas_eve_half_leave: 0, ...CONTACT_DEFAULTS, ...SORT_DEFAULT,
-        ...FORFEIT_DEFAULTS, ...IFSG_DEFAULT, ...HEALTH_OFFICE_DEFAULT, ...BEM_TEXT_DEFAULT, ...TVOED_DEFAULTS, ...PARENTAL_LEAVE_DEFAULT,
+        ...FORFEIT_DEFAULTS, ...IFSG_DEFAULT, ...HEALTH_OFFICE_DEFAULT, ...BEM_TEXT_DEFAULT, ...TVOED_DEFAULTS, ...PARENTAL_LEAVE_DEFAULT, ...CARE_PERIOD_DEFAULT,
       },
     ])
     // The meal times of 0034 became meals in 0040 (0041 drops the columns).
@@ -711,9 +713,10 @@ describe('upgrading a filled database through migrateDb', () => {
     expect(without(sqlite.prepare('SELECT * FROM children ORDER BY id').all(), 'contract_review_since', 'facility_since', ...NEW_CONSENT_COLUMNS, ...LATER_CHILD_COLUMNS)).toEqual(before.children)
     // (review_document_ids comes with the later 0159_review_documents.)
     expect(without(sqlite.prepare('SELECT * FROM child_group_changes ORDER BY id').all(), 'new_contract', 'review_document_ids')).toEqual(before.changes)
-    // (the minimum counts come with the later 0038_opening_hours, the colour with 0039_group_colors.)
+    // (the minimum counts come with the later 0038_opening_hours, the colour with 0039_group_colors, the care period with
+    // 0161_care_until.)
     expect(without(sqlite.prepare('SELECT * FROM groups ORDER BY id').all(), 'for_school_children', 'min_at_opening', 'min_at_closing', 'color',
-      ...REMINDER_COLUMNS)).toEqual(before.groups)
+      'care_from', 'care_to', ...REMINDER_COLUMNS)).toEqual(before.groups)
     // (the tablet settings come with the later 0032_tablet_children, state and assumption_day with 0033_facility_state,
     // the attendance settings with 0034_child_attendance and 0035_attendance_since.)
     expect(without(sqlite.prepare('SELECT * FROM facilities ORDER BY id').all(), 'auto_leave_school_children',
@@ -891,9 +894,10 @@ describe('upgrading a filled database through migrateDb', () => {
     migrateDb(db, MIGRATIONS)
 
     expect(count(sqlite, '__drizzle_migrations')).toBeGreaterThan(37)
-    // (the minimum counts come with the later 0038_opening_hours, the colour with 0039_group_colors.)
+    // (the minimum counts come with the later 0038_opening_hours, the colour with 0039_group_colors, the care period with
+    // 0161_care_until.)
     expect(withoutReminders((sqlite.prepare('SELECT * FROM groups ORDER BY id').all() as Record<string, unknown>[])
-      .map(({ min_at_opening: _, min_at_closing: __, color: ___, ...rest }) => rest))).toEqual(before)
+      .map(({ min_at_opening: _, min_at_closing: __, color: ___, care_from: _careFrom, care_to: _careTo, ...rest }) => rest))).toEqual(before)
     const tables = (sqlite.prepare('SELECT name FROM sqlite_master WHERE type = \'table\'').all() as { name: string }[]).map(row => row.name)
     for (const table of ['group_read_access', 'group_week_notes', 'group_day_notes', 'group_book_changes']) expect(tables).toContain(table)
 
@@ -1212,7 +1216,7 @@ describe('upgrading a filled database through migrateDb', () => {
     expect(sqlite.prepare('SELECT id, capacity FROM facilities ORDER BY id').all())
       .toEqual([{ id: 1, capacity: null }, { id: 2, capacity: null }])
     expect((sqlite.prepare('SELECT * FROM facilities ORDER BY id').all() as Record<string, unknown>[])
-      .map(({ capacity: _, mark_tolerance_minutes: _tolerance, mark_early_leave: _early, form_starters_seeded: _seeded, christmas_eve_half_leave: _half, street: _street, postal_code: _plz, city: _city, website: _web, operator_name: _operator, manager_name: _manager, child_sort: _sort, leave_forfeit_day: _forfeitDay, leave_forfeit_month: _forfeitMonth, leave_forfeit_text: _forfeitText, ifsg_require_attest: _ifsg, health_office_name: _officeName, health_office_phone: _officePhone, bem_invitation_text: _bemText, christmas_eve_paid_free: _paidEves, tvoed_sue: _tvoed, parental_leave_visible: _parental, ...rest }) => rest))
+      .map(({ capacity: _, mark_tolerance_minutes: _tolerance, mark_early_leave: _early, form_starters_seeded: _seeded, christmas_eve_half_leave: _half, street: _street, postal_code: _plz, city: _city, website: _web, operator_name: _operator, manager_name: _manager, child_sort: _sort, leave_forfeit_day: _forfeitDay, leave_forfeit_month: _forfeitMonth, leave_forfeit_text: _forfeitText, ifsg_require_attest: _ifsg, health_office_name: _officeName, health_office_phone: _officePhone, bem_invitation_text: _bemText, christmas_eve_paid_free: _paidEves, tvoed_sue: _tvoed, parental_leave_visible: _parental, care_from: _careFrom, care_to: _careTo, ...rest }) => rest))
       .toEqual(before)
     expect(sqlite.prepare('SELECT id, capacity FROM groups ORDER BY id').all())
       .toEqual([{ id: 1, capacity: 20 }, { id: 2, capacity: null }])
@@ -1260,7 +1264,7 @@ describe('upgrading a filled database through migrateDb', () => {
       { id: 1, mark_tolerance_minutes: 5, mark_early_leave: 1 }, { id: 2, mark_tolerance_minutes: 5, mark_early_leave: 1 },
     ])
     expect((sqlite.prepare('SELECT * FROM facilities ORDER BY id').all() as Record<string, unknown>[])
-      .map(({ mark_tolerance_minutes: _tolerance, mark_early_leave: _early, form_starters_seeded: _seeded, christmas_eve_half_leave: _half, street: _street, postal_code: _plz, city: _city, website: _web, operator_name: _operator, manager_name: _manager, child_sort: _sort, leave_forfeit_day: _forfeitDay, leave_forfeit_month: _forfeitMonth, leave_forfeit_text: _forfeitText, ifsg_require_attest: _ifsg, health_office_name: _officeName, health_office_phone: _officePhone, bem_invitation_text: _bemText, christmas_eve_paid_free: _paidEves, tvoed_sue: _tvoed, parental_leave_visible: _parental, ...rest }) => rest))
+      .map(({ mark_tolerance_minutes: _tolerance, mark_early_leave: _early, form_starters_seeded: _seeded, christmas_eve_half_leave: _half, street: _street, postal_code: _plz, city: _city, website: _web, operator_name: _operator, manager_name: _manager, child_sort: _sort, leave_forfeit_day: _forfeitDay, leave_forfeit_month: _forfeitMonth, leave_forfeit_text: _forfeitText, ifsg_require_attest: _ifsg, health_office_name: _officeName, health_office_phone: _officePhone, bem_invitation_text: _bemText, christmas_eve_paid_free: _paidEves, tvoed_sue: _tvoed, parental_leave_visible: _parental, care_from: _careFrom, care_to: _careTo, ...rest }) => rest))
       .toEqual(before)
   })
 
@@ -1272,7 +1276,7 @@ describe('upgrading a filled database through migrateDb', () => {
     migrateDb(db, MIGRATIONS)
 
     expect((sqlite.prepare('SELECT * FROM facilities ORDER BY id').all() as Record<string, unknown>[])
-      .map(({ form_starters_seeded: _seeded, christmas_eve_half_leave: _half, street: _street, postal_code: _plz, city: _city, website: _web, operator_name: _operator, manager_name: _manager, child_sort: _sort, leave_forfeit_day: _forfeitDay, leave_forfeit_month: _forfeitMonth, leave_forfeit_text: _forfeitText, ifsg_require_attest: _ifsg, health_office_name: _officeName, health_office_phone: _officePhone, bem_invitation_text: _bemText, christmas_eve_paid_free: _paidEves, tvoed_sue: _tvoed, parental_leave_visible: _parental, ...rest }) => rest)).toEqual(before)
+      .map(({ form_starters_seeded: _seeded, christmas_eve_half_leave: _half, street: _street, postal_code: _plz, city: _city, website: _web, operator_name: _operator, manager_name: _manager, child_sort: _sort, leave_forfeit_day: _forfeitDay, leave_forfeit_month: _forfeitMonth, leave_forfeit_text: _forfeitText, ifsg_require_attest: _ifsg, health_office_name: _officeName, health_office_phone: _officePhone, bem_invitation_text: _bemText, christmas_eve_paid_free: _paidEves, tvoed_sue: _tvoed, parental_leave_visible: _parental, care_from: _careFrom, care_to: _careTo, ...rest }) => rest)).toEqual(before)
     expect(count(sqlite, 'print_templates')).toBe(0)
     expect(sqlite.prepare('PRAGMA table_info(print_templates)').all()
       .map(column => { const { name, notnull } = column as Record<string, unknown>; return [name, notnull] }))
@@ -1308,8 +1312,8 @@ describe('upgrading a filled database through migrateDb', () => {
 
     migrateDb(db, MIGRATIONS)
 
-    expect(rows('facilities').map(({ form_starters_seeded: _seeded, christmas_eve_half_leave: _half, street: _street, postal_code: _plz, city: _city, website: _web, operator_name: _operator, manager_name: _manager, child_sort: _sort, leave_forfeit_day: _forfeitDay, leave_forfeit_month: _forfeitMonth, leave_forfeit_text: _forfeitText, ifsg_require_attest: _ifsg, health_office_name: _officeName, health_office_phone: _officePhone, bem_invitation_text: _bemText, christmas_eve_paid_free: _paidEves, tvoed_sue: _tvoed, parental_leave_visible: _parental, ...rest }) => rest)).toEqual(before.facilities)
-    expect(rows('groups').map(({ group_type: _type, ...rest }) => rest)).toEqual(before.groups)
+    expect(rows('facilities').map(({ form_starters_seeded: _seeded, christmas_eve_half_leave: _half, street: _street, postal_code: _plz, city: _city, website: _web, operator_name: _operator, manager_name: _manager, child_sort: _sort, leave_forfeit_day: _forfeitDay, leave_forfeit_month: _forfeitMonth, leave_forfeit_text: _forfeitText, ifsg_require_attest: _ifsg, health_office_name: _officeName, health_office_phone: _officePhone, bem_invitation_text: _bemText, christmas_eve_paid_free: _paidEves, tvoed_sue: _tvoed, parental_leave_visible: _parental, care_from: _careFrom, care_to: _careTo, ...rest }) => rest)).toEqual(before.facilities)
+    expect(rows('groups').map(({ group_type: _type, care_from: _careFrom, care_to: _careTo, ...rest }) => rest)).toEqual(before.groups)
     expect(withoutPersonnel(rows('employees').map(({ qualification: _q, staffing_share: _s, pin_lock_level: _l, ...rest }) => rest)))
       .toEqual(before.employees)
     expect(rows('care_types').map(({ days_per_week: _d, ...rest }) => rest)).toEqual(before.careTypes)
@@ -1546,7 +1550,7 @@ describe('upgrading a filled database through migrateDb', () => {
 
     migrateDb(db, MIGRATIONS)
 
-    expect(facilities()).toEqual(before.map(row => ({ ...row, christmas_eve_half_leave: 0, ...CONTACT_DEFAULTS, ...SORT_DEFAULT, ...FORFEIT_DEFAULTS, ...IFSG_DEFAULT, ...HEALTH_OFFICE_DEFAULT, ...BEM_TEXT_DEFAULT, ...TVOED_DEFAULTS, ...PARENTAL_LEAVE_DEFAULT })))
+    expect(facilities()).toEqual(before.map(row => ({ ...row, christmas_eve_half_leave: 0, ...CONTACT_DEFAULTS, ...SORT_DEFAULT, ...FORFEIT_DEFAULTS, ...IFSG_DEFAULT, ...HEALTH_OFFICE_DEFAULT, ...BEM_TEXT_DEFAULT, ...TVOED_DEFAULTS, ...PARENTAL_LEAVE_DEFAULT, ...CARE_PERIOD_DEFAULT })))
     sqlite.exec(`INSERT INTO facilities (id, name) VALUES (3, 'Hort')`)
     expect(sqlite.prepare('SELECT christmas_eve_half_leave FROM facilities WHERE id = 3').get()).toEqual({ christmas_eve_half_leave: 0 })
   })
@@ -3176,6 +3180,21 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     const after = ['children', 'child_group_changes'].map(table => sqlite.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[])
     expect(after[0]!.map(({ documents_review_ids, ...rest }) => [documents_review_ids, rest])).toEqual((before[0] as object[]).map(row => [null, row]))
     expect(after[1]!.map(({ review_document_ids, ...rest }) => [review_document_ids, rest])).toEqual((before[1] as object[]).map(row => [null, row]))
+  })
+
+  it('0161 keeps every opening hour, facility and group and adds the empty „Betreuung nur bis“ and its period', () => {
+    const { db, sqlite } = databaseAt('0160')
+    sqlite.exec(`INSERT INTO groups (id, facility_id, name, min_at_closing) VALUES (1, 1, 'Bären', 2)`)
+    sqlite.exec(`INSERT INTO opening_hours (facility_id, group_id, weekday, open, close, closed) VALUES (1, NULL, 0, 420, 1020, 0), (1, 1, 1, NULL, NULL, 1)`)
+    const tables = ['opening_hours', 'facilities', 'groups']
+    const before = tables.map(table => sqlite.prepare(`SELECT * FROM ${table}`).all())
+    migrateThrough(db, '0161')
+    const after = tables.map(table => sqlite.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[])
+    expect(after[0]!.map(({ care_until, ...rest }) => [care_until, rest])).toEqual((before[0] as object[]).map(row => [null, row]))
+    for (const index of [1, 2]) {
+      expect(after[index]!.map(({ care_from, care_to, ...rest }) => [care_from, care_to, rest]))
+        .toEqual((before[index] as object[]).map(row => [null, null, row]))
+    }
   })
 
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {

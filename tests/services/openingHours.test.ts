@@ -164,4 +164,69 @@ describe('opening hours', () => {
     db.delete(facilities).where(eq(facilities.id, krippe)).run()
     expect(db.select().from(openingHours).all()).toEqual([])
   })
+
+  describe('„Betreuung nur bis“', () => {
+    const care = (open: number, close: number, careUntil: number): DayHours => ({ open, close, closed: false, careUntil })
+
+    it('stores the care times and their period and reads them back', () => {
+      const hours = { ...week([care(420, 1020, 990), times(420, 1020)]), careFrom: '2026-12-01', careTo: '2027-07-31' }
+      setFacilityOpeningHours(db, 1, hours)
+      expect(getOpeningHours(db, 1).facility).toEqual(hours)
+      // Open-ended: only one end, or none.
+      setFacilityOpeningHours(db, 1, { ...week([care(420, 1020, 990)]), careFrom: '2026-12-01' })
+      expect(getOpeningHours(db, 1).facility).toEqual({ ...week([care(420, 1020, 990)]), careFrom: '2026-12-01' })
+      setFacilityOpeningHours(db, 1, week([care(420, 1020, 990)]))
+      expect(getOpeningHours(db, 1).facility).toEqual(week([care(420, 1020, 990)]))
+    })
+
+    it('removes the period with the last care time („Betreuung bis entfernen“) and with the hours', () => {
+      setFacilityOpeningHours(db, 1, { ...week([care(420, 1020, 990)]), careFrom: '2026-12-01', careTo: '2027-07-31' })
+      setFacilityOpeningHours(db, 1, { ...week([times(420, 1020)]), careFrom: '2026-12-01', careTo: '2027-07-31' })
+      expect(getOpeningHours(db, 1).facility).toEqual(week([times(420, 1020)]))
+      expect(db.select({ from: facilities.careFrom, to: facilities.careTo }).from(facilities).where(eq(facilities.id, 1)).get())
+        .toEqual({ from: null, to: null })
+      setFacilityOpeningHours(db, 1, { ...week([care(420, 1020, 990)]), careFrom: '2026-12-01' })
+      setFacilityOpeningHours(db, 1, null)
+      expect(getOpeningHours(db, 1).facility).toBeNull()
+      expect(db.select({ from: facilities.careFrom }).from(facilities).where(eq(facilities.id, 1)).get()).toEqual({ from: null })
+    })
+
+    it('keeps a group\'s care times and period apart from the facility\'s', () => {
+      const kaefer = addGroup(db, 1, 'Käfer')
+      setFacilityOpeningHours(db, 1, { ...week([care(420, 1020, 990)]), careTo: '2027-01-31' })
+      const own = { ...week([care(450, 960, 930)]), careFrom: '2027-02-01' }
+      setGroupOpeningHours(db, 1, kaefer, own)
+      const read = getOpeningHours(db, 1)
+      expect(read.facility).toEqual({ ...week([care(420, 1020, 990)]), careTo: '2027-01-31' })
+      expect(read.groups[0]!.hours).toEqual(own)
+      setGroupOpeningHours(db, 1, kaefer, null)
+      expect(db.select({ from: groups.careFrom }).from(groups).where(eq(groups.id, kaefer)).get()).toEqual({ from: null })
+    })
+
+    it('stores a care time equal to the Schließung as empty and drops it on a closed day', () => {
+      setFacilityOpeningHours(db, 1, { ...week([care(420, 1020, 1020)]), careFrom: '2026-12-01' })
+      expect(getOpeningHours(db, 1).facility).toEqual(week([times(420, 1020)]))
+      setFacilityOpeningHours(db, 1, week([{ open: null, close: null, closed: true, careUntil: 990 }]))
+      expect(getOpeningHours(db, 1).facility).toEqual(week([closed]))
+    })
+
+    it('refuses a care time outside the day, without times, unreadable, and a period ending before it starts', () => {
+      for (const careUntil of [420, 400, 1050]) {
+        expect(errorCode(() => setFacilityOpeningHours(db, 1, week([care(420, 1020, careUntil)])))).toBe('care_until_invalid')
+      }
+      expect(errorCode(() => setFacilityOpeningHours(db, 1, week([{ open: null, close: null, closed: false, careUntil: 990 }]))))
+        .toBe('opening_hours_incomplete')
+      expect(errorCode(() => setFacilityOpeningHours(db, 1, week([care(420, 1020, 990.5)])))).toBe('invalid_time')
+      expect(errorCode(() => setFacilityOpeningHours(db, 1, { ...week([care(420, 1020, 990)]), careFrom: '2027-02-01', careTo: '2027-01-31' })))
+        .toBe('care_period_invalid')
+      expect(errorCode(() => setFacilityOpeningHours(db, 1, { ...week([care(420, 1020, 990)]), careFrom: '2027-02-30' }))).toBe('invalid_input')
+      expect(getOpeningHours(db, 1).facility).toBeNull()
+    })
+
+    it('lets the body schema pass the care fields and refuse a malformed date', () => {
+      const body = { hours: { ...week([care(420, 1020, 990)]), careFrom: '2026-12-01', careTo: null } }
+      expect(openingHoursBodySchema.parse(body).hours).toEqual(body.hours)
+      expect(() => openingHoursBodySchema.parse({ hours: { ...week([]), careFrom: '1.12.2026' } })).toThrow()
+    })
+  })
 })

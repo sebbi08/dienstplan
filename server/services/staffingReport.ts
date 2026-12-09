@@ -298,7 +298,7 @@ function groupOfDay(stays: GroupStay[], date: IsoDate): number | null | undefine
 
 /**
  * The presence check of the state's rules (spec Personalschlüssel §3) for every care day of the month with entered
- * opening hours: per group and 15-minute slot of its opening, the contract children of the group that day whose care
+ * opening hours: per group and 15-minute slot of its opening (until its „Betreuung nur bis“ where that applies), the contract children of the group that day whose care
  * time touches the slot vs. the staff on duty for the group during the whole slot (shift or special shift counting as
  * staff, breaks, absences and home office not). Hauptbetreuungszeit = more than half of the group's children with a care type are
  * there. Consecutive slots with the same gap make one warning (400 invalid_month).
@@ -331,8 +331,9 @@ export function staffingWarnings(db: Db, facilityId: number, year: number, month
       }
       if (kids.length === 0) continue
       const slots: PresenceSlot[] = []
-      for (let minute = day.open; minute < day.close; minute += SLOT_MINUTES) {
-        const until = Math.min(minute + SLOT_MINUTES, day.close)
+      // Checked until the care end („Betreuung nur bis“ where it applies), not the Schließung.
+      for (let minute = day.open; minute < day.careEnd; minute += SLOT_MINUTES) {
+        const until = Math.min(minute + SLOT_MINUTES, day.careEnd)
         slots.push({
           minute,
           children: kids.filter(kid => presentInSlot(kid.care, minute)).map(kid => ({ ageBand: kid.ageBand })),
@@ -343,8 +344,8 @@ export function staffingWarnings(db: Db, facilityId: number, year: number, month
         })
       }
       for (const gap of presenceShortfalls(rules, slots, phaseOf(rules, kids.map(kid => kid.care)), group.groupType)) {
-        // The last slot may end after a closing off the quarter hour (16:50).
-        warnings.push({ type: 'staffing', date, groupId: group.id, groupName: group.name, ...gap, to: Math.min(gap.to, day.close) })
+        // The last slot may end after a closing (or care end) off the quarter hour (16:50).
+        warnings.push({ type: 'staffing', date, groupId: group.id, groupName: group.name, ...gap, to: Math.min(gap.to, day.careEnd) })
       }
     }
   }

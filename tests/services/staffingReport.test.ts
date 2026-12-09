@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
 import type { Db } from '../../server/db/client'
@@ -455,6 +455,24 @@ describe('plan warnings – Review Focus 5 (BW presence)', () => {
     db.delete(entries).where(eq(entries.employeeId, dora)).run()
     duty(dora, TUESDAY, 540, 960)
     expect(gaps(TUESDAY)).toEqual([[420, 480, 1, 2, true], [960, 1010, 0, 1, true]])
+  })
+
+  it('checks the quarter hours only until „Betreuung nur bis“ where it applies', () => {
+    // Open until 17:00, care only until 16:30 (from Wednesday on); Dora leaves at 16:30.
+    const care = allWeek(420, 1020)
+    setFacilityOpeningHours(db, 1, { ...care, days: care.days.map(day => ({ ...day, careUntil: 990 })), careFrom: WEDNESDAY })
+    db.delete(entries).where(eq(entries.employeeId, dora)).run()
+    duty(dora, TUESDAY, 540, 990)
+    duty(dora, WEDNESDAY, 540, 990)
+    duty(anna, WEDNESDAY, 420, 900)
+    duty(berta, WEDNESDAY, 420, 960)
+    // Tuesday is before the period: 16:30–17:00 is still checked.
+    expect(gaps(TUESDAY)).toEqual([[420, 480, 1, 2, true], [990, 1020, 0, 1, true]])
+    expect(gaps(WEDNESDAY)).toEqual([])
+    // Leaving 16:15 on a day inside the period: the gap ends at the care end.
+    db.delete(entries).where(and(eq(entries.employeeId, dora), eq(entries.date, WEDNESDAY))).run()
+    duty(dora, WEDNESDAY, 540, 975)
+    expect(gaps(WEDNESDAY)).toEqual([[975, 990, 0, 1, true]])
   })
 
   it('Bremen: presence warnings without a monthly check', () => {
