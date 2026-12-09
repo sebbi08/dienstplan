@@ -1,11 +1,16 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { calendarEvents, changeLog, entries } from '../../server/db/schema'
+import { calendarEventEmployees, calendarEvents, changeLog, entries } from '../../server/db/schema'
+import { leaveEntryReplaceSchema } from '../../server/schemas'
+import { eventAudienceOf } from '../../server/services/calendar'
 import { createClosure } from '../../server/services/closures'
 import { setEntitlement } from '../../server/services/employees'
 import { applyToCells } from '../../server/services/entries'
-import { getLeaveAccount } from '../../server/services/leave'
+import { getLeaveAccount, getLeaveOverview } from '../../server/services/leave'
+import { createLongAbsence } from '../../server/services/longAbsence'
+import { bookMaternity, createMaternityCase } from '../../server/services/maternity'
+import { createParentalLeave } from '../../server/services/parentalLeave'
 import { enterLeave, removeLeave, replaceLeave, type ListedPeriod } from '../../server/services/leaveEntries'
 import { createLeaveRequest, decideLeaveRequest, setLeaveModule } from '../../server/services/leaveRequests'
 import { getLeaveYearList } from '../../server/services/leaveYearList'
@@ -135,6 +140,32 @@ describe('„Bearbeiten“ of an entered period, Fortbildung and Schule in „Ab
         .toMatchObject({ status: 404, code: 'employee_not_found' })
     })
 
+    it('leaves an entry with a time inside the new period as it is (same kind), asks before replacing it (other kind)', () => {
+      enter('2026-11-23', '2026-11-27', 'overtime_off')
+      applyToCells(db, leitung, 1, [{ employeeId: anna, date: '2026-11-25' }], 'replace', { kind: 'code', codeId: codeId(db, 'overtime_off'), start: 780, end: 1020 })
+      const timed = () => loadEntries(db, { employeeId: anna, from: '2026-11-25', to: '2026-11-25' }).map(entry => [entry.codeKey, entry.start, entry.end])
+      const off = (from: string, to: string): ListedPeriod => ({ from, to, kind: 'overtime_off' })
+      expect(getLeaveAccount(db, anna, 2026, today).entryRanges).toEqual([{ kind: 'overtime_off', from: '2026-11-23', to: '2026-11-27', days: 5 }])
+      expect(replace(off('2026-11-23', '2026-11-27'), '2026-11-23', '2026-11-26', 'overtime_off')).toEqual({ booked: 0, keptAbsences: 0, freed: 1 })
+      expect(timed()).toEqual([['overtime_off', 780, 1020]])
+      const before = loadEntries(db, { employeeId: anna })
+      expect(failure(() => replace(off('2026-11-23', '2026-11-26'), '2026-11-23', '2026-11-26', 'vacation'))).toEqual({
+        status: 409, code: 'cells_occupied', details: { days: 1, entries: true },
+      })
+      expect(loadEntries(db, { employeeId: anna })).toEqual(before)
+      // Dropped from the period it goes as „Entfernen“ takes it.
+      expect(replace(off('2026-11-23', '2026-11-26'), '2026-11-23', '2026-11-24', 'overtime_off').freed).toBe(2)
+      expect(timed()).toEqual([])
+    })
+
+    it('takes no `timed` for the old period (the list never offers „Bearbeiten“ there)', () => {
+      const body = leaveEntryReplaceSchema.parse({
+        from: '2026-11-23', to: '2026-11-24', kind: 'training', old: { from: '2026-11-23', to: '2026-11-24', kind: 'training', timed: true },
+      })
+      expect(body.old).toEqual({ from: '2026-11-23', to: '2026-11-24', kind: 'training' })
+      expect(body.overwrite).toBe(false)
+    })
+
     it('logs a released month like „Entfernen“ and „Eintragen“ one after the other', () => {
       releaseMonth(db, leitung, 1, 2026, 11, new Date('2026-10-30T10:00:00Z'))
       enter('2026-11-23', '2026-11-24')
@@ -192,7 +223,7 @@ describe('„Bearbeiten“ of an entered period, Fortbildung and Schule in „Ab
       expect(enter('2026-11-02', '2026-11-06', 'training')).toEqual({ booked: 4, keptAbsences: 1 })
       expect(enter('2026-11-04', '2026-11-04', 'vacation')).toEqual({ booked: 0, keptAbsences: 1 })
       expect(linkedRow()).toEqual(linked)
-      expect(getLeaveAccount(db, anna, 2026, today).entryRanges).toEqual([
+      expect(getLeaveAccount(db, anna, 2026, today, false, eventAudienceOf(db, leitung)).entryRanges).toEqual([
         { kind: 'training', from: '2026-11-02', to: '2026-11-03', days: 2 },
         { kind: 'training', from: '2026-11-04', to: '2026-11-04', days: 1, fromEvent: { id: event, title: 'Erste Hilfe' } },
         { kind: 'training', from: '2026-11-05', to: '2026-11-06', days: 2 },
@@ -221,6 +252,56 @@ describe('„Bearbeiten“ of an entered period, Fortbildung and Schule in „Ab
       expect(loadEntries(db, { employeeId: anna }).map(entry => [entry.date, entry.start])).toEqual([['2026-11-10', 540]])
       expect(removeLeave(db, leitung, 1, anna, { from: '2026-11-10', to: '2026-11-10', kind: 'training', timed: true }, now).removed).toBe(1)
       expect(days()).toEqual([])
+    })
+
+    it('names the appointment only to viewers who see it in the calendar', () => {
+      const event = db.insert(calendarEvents).values({ date: '2026-11-04', title: 'Nachschulung', facilityId: 1, planTraining: true, visibility: 'employees' })
+        .returning({ id: calendarEvents.id }).get().id
+      db.insert(calendarEventEmployees).values({ eventId: event, employeeId: anna }).run()
+      db.insert(entries).values({
+        employeeId: anna, date: '2026-11-04', kind: 'code', absenceCodeId: codeId(db, 'training'), calendarEventId: event, updatedAt: now.toISOString(),
+      }).run()
+      const ben = addEmployee(db, 'Ben')
+      const benUser = addUser(db, 'ben', 'observer', ben)
+      const annaUser = addUser(db, 'anna', 'observer', anna)
+      const titleFor = (audience: Parameters<typeof getLeaveOverview>[5]) =>
+        getLeaveOverview(db, 1, 2026, today, false, audience).find(row => row.employeeId === anna)!.entryRanges[0]!.fromEvent
+      expect(titleFor(eventAudienceOf(db, leitung))).toEqual({ id: event, title: 'Nachschulung' })
+      expect(titleFor(eventAudienceOf(db, benUser))).toEqual({ id: event, title: '' })
+      expect(titleFor(null)).toEqual({ id: event, title: '' })
+      expect(getLeaveAccount(db, anna, 2026, today, true, eventAudienceOf(db, annaUser)).entryRanges[0]!.fromEvent)
+        .toEqual({ id: event, title: 'Nachschulung' })
+    })
+
+    it('are no leave days under Langzeitkrank or in an Elternzeit without part time', () => {
+      createLongAbsence(db, leitung, { facilityId: 1, ownEmployeeId: null }, anna, { reason: 'sick', start: '2026-12-07', end: '2026-12-11' })
+      expect(failure(() => enter('2026-12-07', '2026-12-11', 'training'))).toMatchObject({ status: 400, code: 'no_leave_days' })
+      createParentalLeave(db, provider, 1, anna, {
+        childId: null, childBirthDate: '2026-11-16', start: '2027-01-12', end: '2028-01-11', partTimeWeeklyMinutes: null, reduceLeave: false, note: '',
+      })
+      expect(failure(() => enter('2027-01-12', '2027-01-15', 'school'))).toMatchObject({ status: 400, code: 'no_leave_days' })
+      expect(days()).toEqual([])
+    })
+
+    it('are replaced by a Schutzfrist entered later after the same question as duties; an appointment\'s stays', () => {
+      const scope = { facilityId: 1, ownEmployeeId: null }
+      // Expected birth Mo 16.11.2026: protected 05.10.2026 – 11.01.2027.
+      const id = createMaternityCase(db, leitung, scope, anna, {
+        notifiedOn: '2026-05-04', expectedBirth: '2026-11-16', actualBirth: null, extendedAfter: false, breastfeedingUntil: null,
+        authorityNotifiedOn: null, riskAssessmentOn: null, employmentBan: 'none', banFrom: null, banTo: null, banNote: '', endedOn: null,
+      }, today)
+      expect(enter('2026-12-01', '2026-12-02', 'school')).toEqual({ booked: 2, keptAbsences: 0 })
+      const event = db.insert(calendarEvents).values({ date: '2026-12-03', title: 'Erste Hilfe', facilityId: 1, planTraining: true })
+        .returning({ id: calendarEvents.id }).get().id
+      db.insert(entries).values({
+        employeeId: anna, date: '2026-12-03', kind: 'code', absenceCodeId: codeId(db, 'training'), calendarEventId: event, updatedAt: now.toISOString(),
+      }).run()
+      expect(failure(() => bookMaternity(db, leitung, scope, id, 'protection', false))).toEqual({
+        status: 409, code: 'cells_occupied', details: { days: 2, entries: true, leaveDays: 0 },
+      })
+      expect(bookMaternity(db, leitung, scope, id, 'protection', true).keptAbsences).toBe(1)
+      expect(loadEntries(db, { employeeId: anna, from: '2026-12-01', to: '2026-12-03' }).map(entry => [entry.date, entry.codeKey]))
+        .toEqual([['2026-12-01', 'maternity'], ['2026-12-02', 'maternity'], ['2026-12-03', 'training']])
     })
 
     it('keeps Fortbildung and Schule out of the leave lists; an edited approved request keeps its request', () => {

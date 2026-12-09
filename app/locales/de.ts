@@ -195,7 +195,7 @@ export const de = {
     approved: 'Genehmigt und in den Dienstplan eingetragen', rejected: 'Abgelehnt',
     approvedKept: (days: number, kind = 'Urlaub') => `Genehmigt. ${keptAbsencesNote(days, kind)}`,
     /** `entries`: some of the days hold ÜF or another entry that is no duty, so „Einträge“ instead of „Dienste“. */
-    overwriteConfirm: (days: number, kind = 'Urlaub', entries = false) => `An ${days} ${days === 1 ? 'Tag' : 'Tagen'} sind schon ${entries ? 'Einträge' : 'Dienste'} eingetragen. Durch „${kind}“ ersetzen? (Krank, Fortbildung u. Ä. bleiben immer erhalten.)`,
+    overwriteConfirm: (days: number, kind = 'Urlaub', entries = false) => `An ${days} ${days === 1 ? 'Tag' : 'Tagen'} sind schon ${entries ? 'Einträge' : 'Dienste'} eingetragen. Durch „${kind}“ ersetzen? (Krank und andere Abwesenheiten bleiben immer erhalten.)`,
     overwrite: 'Ersetzen und genehmigen',
     module: 'Urlaubsanträge', moduleEnabled: 'Urlaubsanträge aktiv',
     moduleHint: 'Ist das Modul aktiv, beantragen Mitarbeitende (und Leitungskräfte mit eigenem Mitarbeiter-Eintrag) Urlaub unter „Mein Urlaub“.',
@@ -4496,7 +4496,7 @@ export const de = {
     overwriteConfirm: (days: number, leave: number, code: string) => [
       days ? `An ${days === 1 ? '1 Tag' : `${days} Tagen`} sind schon Dienste oder Einträge geplant.` : '',
       leave ? `${leave === 1 ? '1 Urlaubstag wird' : `${leave} Urlaubstage werden`} zurückgegeben (Urlaub in der Schutzfrist bzw. im Beschäftigungsverbot geht nicht, § 24 MuSchG).` : '',
-      `Durch „${code}“ ersetzen? (Krank, Fortbildung u. Ä. bleiben erhalten.)`,
+      `Durch „${code}“ ersetzen? (Krank u. Ä. bleiben erhalten.)`,
     ].filter(Boolean).join(' '),
     // „… eintragen“ when a closure booked Urlaub in the period before (no leave can be taken there, § 24 MuSchG).
     closureLeaveQuestion: (days: number) => `In diesem Zeitraum ${days === 1 ? 'ist 1 Schließtag' : `sind ${days} Schließtage`} als Urlaub gebucht (die Schließzeit wurde vorher eingetragen). Urlaub kann dort nicht genommen werden (§ 24 MuSchG).`,

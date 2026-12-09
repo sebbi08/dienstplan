@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, like, lte } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lte } from 'drizzle-orm'
 import { closureFor } from '../../shared/domain/closureOnlyLeave'
 import { addDays, dateRange, daysBetween, daysInMonth, toIsoDate } from '../../shared/domain/dates'
 import {
@@ -241,8 +241,9 @@ interface CodeBooking {
 
 /**
  * Booking the code on these days of the employee, as leave is booked (leaveRequests.ts planLeaveBooking): only working
- * days outside closures; days with another full-day absence (Krank, Fortbildung …) are kept, days holding only the code
- * for the whole day stay as they are; duties and leave are replaced only after asking. `replaces` are codes the booking
+ * days outside closures; days with another full-day absence (Krank, an appointment's Fortbildung …) are kept, days
+ * holding only the code for the whole day stay as they are; duties, leave and a whole-day Fortbildung/Schule entered by
+ * hand (counted with the duties) are replaced only after asking. `replaces` are codes the booking
  * replaces without asking (Mutterschutz replaces the Beschäftigungsverbot).
  */
 function planCodeBooking(
@@ -256,8 +257,15 @@ function planCodeBooking(
     .filter(entry => wanted.has(entry.date))
   const replaced = (key: CodeKey | null) => key !== null && replaces.includes(key)
   const isLeave = (key: CodeKey | null) => key !== null && LEAVE_CODES.includes(key)
+  // A whole-day Fortbildung or Schule entered by hand (no time, no „Ganze Dauer“, no appointment – e.g. from „Abwesenheit
+  // eintragen“) is no other absence here: like a duty it is replaced after asking. An appointment's stays.
+  const linked = new Set(db.select({ id: entries.id }).from(entries).where(and(
+    eq(entries.employeeId, employee.id), isNotNull(entries.calendarEventId), gte(entries.date, requested[0]!), lte(entries.date, requested.at(-1)!),
+  )).all().map(row => row.id))
+  const isHandDay = (entry: EntryDto) => (entry.codeKey === 'training' || entry.codeKey === 'school') && entry.start === null
+    && entry.fullCredit !== true && !linked.has(entry.id)
   const absent = new Set(dayEntries.filter(entry => entry.codeKey !== null && entry.codeKey !== codeKey && !replaced(entry.codeKey)
-    && !isLeave(entry.codeKey) && entry.creditMode === 'daily_target').map(entry => entry.date))
+    && !isLeave(entry.codeKey) && !isHandDay(entry) && entry.creditMode === 'daily_target').map(entry => entry.date))
   const notYetBooked = new Set(dayEntries.filter(entry => entry.codeKey !== codeKey || entry.start !== null).map(entry => entry.date))
   const booked = new Set(dayEntries.map(entry => entry.date).filter(date => !notYetBooked.has(date)))
   const days = requested.filter(date => !absent.has(date) && !booked.has(date))

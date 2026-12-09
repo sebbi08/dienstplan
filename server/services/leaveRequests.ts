@@ -558,18 +558,21 @@ export interface LeaveBooking {
  * leave (and planned leave never Überstundenfrei). Days that hold nothing but the same code for the whole day stay as
  * they are too. Only planned duties (shifts, VZ, Büro …) may be replaced, after asking (`occupiedDays`).
  * `keeps`: entries of the same code that count as another absence all the same (kept, never replaced), e.g. a
- * Fortbildung from an appointment when Fortbildung is entered by hand (leaveEntries.ts).
+ * Fortbildung from an appointment when Fortbildung is entered by hand (leaveEntries.ts). `isBooked`: entries of the
+ * same code with a time that count as booked all the same (their day is left alone and not counted), e.g. a timed ÜF
+ * inside a period changed with „Bearbeiten“.
  */
 export function planLeaveBooking(
   db: Db, employee: EmployeeRecord, closures: ReturnType<typeof loadClosures>, from: IsoDate, to: IsoDate, codeKey: BookedCodeKey,
-  keeps: (entry: EntryDto) => boolean = () => false,
+  keeps: (entry: EntryDto) => boolean = () => false, isBooked: (entry: EntryDto) => boolean = () => false,
 ): LeaveBooking {
   const requested = requestDays(employee, from, to, closures)
   const wanted = new Set(requested)
   const dayEntries = loadEntries(db, { employeeId: employee.id, from, to }).filter(entry => wanted.has(entry.date))
   const absent = new Set(dayEntries.filter(entry => (entry.codeKey !== null && entry.codeKey !== codeKey
     && entry.creditMode === 'daily_target') || keeps(entry)).map(entry => entry.date))
-  const notYetBooked = new Set(dayEntries.filter(entry => entry.codeKey !== codeKey || entry.start !== null).map(entry => entry.date))
+  const notYetBooked = new Set(dayEntries.filter(entry => entry.codeKey !== codeKey || (entry.start !== null && !isBooked(entry)))
+    .map(entry => entry.date))
   const booked = new Set(dayEntries.map(entry => entry.date).filter(date => !notYetBooked.has(date)))
   const days = requested.filter(date => !absent.has(date) && !booked.has(date))
   const occupied = dayEntries.filter(entry => !absent.has(entry.date) && entry.codeKey !== codeKey)

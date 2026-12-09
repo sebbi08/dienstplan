@@ -45,7 +45,8 @@ und andere Abwesenheiten bleiben stehen. Stehen schon Dienste an den Tagen, frag
 Tages gutgeschrieben, Urlaub wird nicht abgezogen. Brauchst du eine Uhrzeit oder „Ganze Dauer anrechnen“, trägst du die
 Fortbildung im Dienstplan ein.
 
-Unter **„Eingetragen (Urlaub, ÜF, Fortbildung, Schule)“** stehen die Zeiträume des Jahres:
+Bei der Person im Reiter **„Zeiten & Urlaub“** stehen unter **„Eingetragen (Urlaub, ÜF, Fortbildung, Schule)“** die
+Zeiträume des Jahres (in der Urlaubsplanung gibt es diese Liste nicht):
 
 - **„Bearbeiten“** öffnet das Fenster mit Art und Daten. Ändere sie und klicke auf **„Speichern“** – der alte
   Zeitraum wird durch den neuen ersetzt. So musst du bei einem Tippfehler nichts löschen.

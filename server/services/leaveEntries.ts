@@ -70,17 +70,19 @@ function appointmentEntryIds(db: Db, employeeId: number, from: IsoDate, to: IsoD
  * Books the period (planLeaveBooking, bookLeaveDays) inside the caller's transaction: 400 no_leave_days without a
  * working day, 409 cells_occupied when duties would be replaced without `overwrite` (the caller's transaction then
  * writes nothing). Fortbildung and Schule keep the entries of the same code the dialog never touches as another
- * absence: an appointment's Fortbildung, and one with a time or „Ganze Dauer anrechnen“ (plan cell features). Answers
- * the result and the days written.
+ * absence: an appointment's Fortbildung, and one with a time or „Ganze Dauer anrechnen“ (plan cell features).
+ * `keepTimed` („Bearbeiten“): an entry of the same code with a time (e.g. ÜF 13–17 set in the plan) counts as booked,
+ * so its day stays as it is instead of becoming a whole day. Answers the result and the days written.
  */
 function book(
   db: Db, actor: SessionUser, facilityId: number, employee: EmployeeRecord, input: LeaveEntryInput, reason: CheckedReason,
-  now: Date,
+  now: Date, keepTimed = false,
 ): { result: LeaveEntryResultDto; days: IsoDate[] } {
   const linked = isDayAbsenceKind(input.kind) ? appointmentEntryIds(db, employee.id, input.from, input.to) : new Set<number>()
   const keeps = (entry: EntryDto) => isDayAbsenceKind(input.kind) && entry.codeKey === input.kind
     && (linked.has(entry.id) || entry.start !== null || entry.fullCredit === true)
-  const booking = planLeaveBooking(db, employee, loadClosures(db, facilityId), input.from, input.to, input.kind, keeps)
+  const isBooked = (entry: EntryDto) => keepTimed && entry.codeKey === input.kind && entry.start !== null
+  const booking = planLeaveBooking(db, employee, loadClosures(db, facilityId), input.from, input.to, input.kind, keeps, isBooked)
   if (booking.requested.length === 0) throw new ServiceError(400, 'no_leave_days')
   if (booking.occupiedDays > 0 && !input.overwrite) {
     throw new ServiceError(409, 'cells_occupied', { days: booking.occupiedDays, entries: booking.occupiedByOtherEntries })
@@ -184,10 +186,12 @@ export function removeLeave(
  * „Bearbeiten“ of a listed period (`old`, never one with a time: the list offers no „Bearbeiten“ there): in one
  * transaction the old period's days that are not part of the new one with the same kind are removed exactly as
  * „Entfernen“ removes them (closure bookings and an appointment's Fortbildung stay), then the new period is entered
- * exactly as „Abwesenheit eintragen“ enters it (the kind may change). Any refusal – 400 no_leave_days, 409
- * cells_occupied without `overwrite`, a closure-only leave check … – leaves the old period as it was. The change log
- * of released months shows the removal and the booking like „Entfernen“ and „Eintragen“ one after the other. `freed`:
- * the old days that are empty afterwards.
+ * exactly as „Abwesenheit eintragen“ enters it (the kind may change). An entry with a time inside the new period (e.g.
+ * ÜF 13–17 set in the plan) is never touched by the change itself: with the same kind its day counts as booked, with
+ * another kind it counts as an entry to replace and is asked about (409 cells_occupied). Any refusal – 400
+ * no_leave_days, 409 cells_occupied without `overwrite`, a closure-only leave check … – leaves the old period as it
+ * was. The change log of released months shows the removal and the booking like „Entfernen“ and „Eintragen“ one after
+ * the other. `freed`: the old days that are empty afterwards.
  */
 export function replaceLeave(
   db: Db, actor: SessionUser, facilityId: number, employeeId: number,
@@ -198,10 +202,11 @@ export function replaceLeave(
   const reason = checkedInput(employee, input)
   const old = { from: input.old.from, to: input.old.to, kind: input.old.kind }
   return db.transaction((tx) => {
-    const stays = (date: IsoDate) => old.kind === input.kind && input.from <= date && date <= input.to
-    const gone = periodRows(tx, employeeId, old).own.filter(row => !stays(row.date))
+    const stays = (row: { date: IsoDate; start: number | null }) => input.from <= row.date && row.date <= input.to
+      && (old.kind === input.kind || row.start !== null)
+    const gone = periodRows(tx, employeeId, old).own.filter(row => !stays(row))
     for (const row of gone) deleteEntry(tx, actor, facilityId, row.id, now)
-    const { result, days } = book(tx, actor, facilityId, employee, input, reason, now)
+    const { result, days } = book(tx, actor, facilityId, employee, input, reason, now, true)
     const written = new Set(days)
     return { ...result, freed: new Set(gone.map(row => row.date).filter(date => !written.has(date))).size }
   })

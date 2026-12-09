@@ -2365,23 +2365,29 @@ direkt ein: bei der Person im Reiter „Zeiten & Urlaub“ oder in der Urlaubspl
 - Eingetragen wird nur an den **Arbeitstagen** der Person (nicht an Wochenenden, Feiertagen und Schließtagen), auch für
   vergangene Tage. Ein einzelner Tag ohne Arbeitstag wird wie ein Zeitraum ohne Arbeitstag abgewiesen.
 - Krank, Urlaub, Fortbildung u. Ä. bleiben stehen (die Meldung nennt die Tage, die unverändert blieben); stehen schon
-  Dienste an den Tagen, fragt die App vorher (**„Ersetzen und eintragen“**). Mutterschutz, Beschäftigungsverbot,
-  Langzeitkrank/Kur und Elternzeit ohne Teilzeit gelten genauso wie beim Urlaub.
+  Dienste an den Tagen, fragt die App vorher (**„Ersetzen und eintragen“**). Tage mit eingetragenem Mutterschutz oder
+  Beschäftigungsverbot, Langzeitkrank/Kur und Elternzeit ohne Teilzeit bleiben frei wie beim Urlaub. Wird eine
+  Schutzfrist oder ein Beschäftigungsverbot erst später eingetragen, ersetzt **„Schutzfristen eintragen“** bzw.
+  **„Beschäftigungsverbot eintragen“** eine ganztägige Fortbildung oder Schule ohne Uhrzeit nach derselben Rückfrage wie
+  Dienste; die Fortbildung eines Pflichttermins oder eine mit Uhrzeit bleibt stehen.
 - **Fortbildung und Schule** stehen als ganze Tage **ohne Uhrzeit** im Plan: Das Stundenkonto bekommt die Sollstunden
   des Tages, Urlaub wird nicht genommen, und sie zählen in keiner Urlaubsliste („Alle Anträge und Urlaube“,
   Urlaubskonto). Eine Fortbildung mit Uhrzeit oder „Ganze Dauer anrechnen“ wird weiter im Dienstplan eingetragen. So
   eingetragene Fortbildungen gelten als „von Hand eingetragen“, nie als Fortbildung eines Pflichttermins. Steht an
   einem Tag schon die Fortbildung eines Pflichttermins oder eine Fortbildung/Schule mit Uhrzeit, bleibt der Tag wie er
   ist (wie eine andere Abwesenheit).
-- Darunter stehen die eingetragenen Zeiträume des Jahres – **„Eingetragen (Urlaub, ÜF, Fortbildung, Schule)“** und
+- Bei der Person im Reiter „Zeiten & Urlaub“ (nicht in der Urlaubsplanung) stehen darunter die eingetragenen Zeiträume
+  des Jahres – **„Eingetragen (Urlaub, ÜF, Fortbildung, Schule)“** und
   Sonderurlaub mit Begründung – jeweils mit **„Bearbeiten“** und **„Entfernen“**. Die Fortbildung eines Pflichttermins
-  steht dort mit **„aus Termin ‹Titel›“** und ohne Knöpfe (sie wird im Termin geändert). Eine Fortbildung oder Schule
+  steht dort mit **„aus Termin ‹Titel›“** und ohne Knöpfe (sie wird im Termin geändert); den Titel sieht nur, wer den
+  Termin auch im Kalender sieht, alle anderen lesen „aus einem Termin“. Eine Fortbildung oder Schule
   mit Uhrzeit steht mit „mit Uhrzeit – ändern im Dienstplan“ und nur mit „Entfernen“ (das Fenster kennt keine Uhrzeit).
 - **„Bearbeiten“** öffnet das Fenster „Abwesenheit bearbeiten – ‹Name›“ mit Art und Daten des Zeitraums (bei einem
   einzelnen Tag „Ein Tag“); **„Speichern“** ersetzt den alten Zeitraum in einem Schritt durch den neuen, auch mit
   anderer Art (z. B. Urlaub → ÜF). Tage, die wegfallen, werden wie bei „Entfernen“ frei (Urlaub aus Schließzeiten
-  bleibt), die neuen wie bei „Eintragen“ gebucht. Fragt die App wegen Diensten nach und brichst du ab, bleibt alles wie
-  vorher. Fallen vergangene Tage heraus, warnt die App vorher (sie zählen ohne andere Einträge als Minusstunden).
+  bleibt), die neuen wie bei „Eintragen“ gebucht. Einträge mit Uhrzeit im neuen Zeitraum (z. B. ÜF 13–17 aus dem
+  Dienstplan) bleiben unverändert; bei anderer Art fragt die App vorher, ob sie ersetzt werden sollen. Fragt die App
+  wegen Diensten nach und brichst du ab, bleibt alles wie vorher. Fallen vergangene Tage heraus, warnt die App vorher (sie zählen ohne andere Einträge als Minusstunden).
   Urlaubskonto, Plan und Stundenkonto folgen von selbst; das Änderungsprotokoll freigegebener Monate zeigt Entfernen und
   Eintragen nacheinander. Ein genehmigter Antrag bleibt in der Antragsliste unverändert; in „Alle Anträge und Urlaube“
   gehören die geänderten Tage weiter nach dem Datum zum Antrag (siehe unten).
@@ -4020,9 +4026,10 @@ Mitarbeiter kommen nicht heran.
   speichern“ lässt sie für alle weg, der Vorlagen-Editor bietet sie nicht an und lehnt sie ab, und sollte eine alte
   Vorlage doch einen solchen Eintrag enthalten, wird er weder angezeigt noch beim Füllen einer Woche eingetragen.
 - **„Schutzfristen eintragen“** (nur mit „Dienstplan bearbeiten“) trägt „Mutterschutz“ an den Arbeitstagen beider
-  Fristen ein – wie „Abwesenheit eintragen“: Schließtage, Wochenenden, Feiertage und freie Tage nicht, Krank, Fortbildung u. Ä.
-  bleiben stehen, ein eingetragenes Beschäftigungsverbot wird ohne Rückfrage ersetzt. **Dienste und Urlaub** werden nur
-  nach Rückfrage ersetzt; die Frage nennt die Urlaubstage, die **zurückgegeben** werden (Urlaub in der Schutzfrist bzw. im
+  Fristen ein – wie „Abwesenheit eintragen“: Schließtage, Wochenenden, Feiertage und freie Tage nicht, Krank, die
+  Fortbildung eines Pflichttermins, Fortbildung/Schule mit Uhrzeit u. Ä. bleiben stehen, ein eingetragenes
+  Beschäftigungsverbot wird ohne Rückfrage ersetzt. **Dienste, Urlaub und ganztägige Fortbildung/Schule ohne Uhrzeit**
+  (von Hand, z. B. über „Abwesenheit eintragen“) werden nur nach Rückfrage ersetzt; die Frage nennt die Urlaubstage, die **zurückgegeben** werden (Urlaub in der Schutzfrist bzw. im
   Beschäftigungsverbot geht nicht, § 24 MuSchG – Urlaub, Sonderurlaub und Überstundenfrei werden durch den Code ersetzt
   und zählen damit nicht mehr als genommen). Ein dazu genehmigter Urlaubsantrag bleibt als „genehmigt“ stehen – bitte
   der Mitarbeiterin Bescheid geben. Hat eine **Schließzeit** in den Fristen schon Urlaub gebucht (sie wurde vor dem

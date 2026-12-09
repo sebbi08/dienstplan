@@ -30,10 +30,10 @@ describe('texts of „Urlaub eintragen“ and „Entfernen“', () => {
 
   it('asks about „Einträge“ when ÜF or another entry would be replaced, else about „Dienste“', () => {
     expect(de.leavePlanning.overwriteConfirm(2, 'Urlaub')).toBe(
-      'An 2 Tagen sind schon Dienste eingetragen. Durch „Urlaub“ ersetzen? (Krank, Fortbildung u. Ä. bleiben immer erhalten.)',
+      'An 2 Tagen sind schon Dienste eingetragen. Durch „Urlaub“ ersetzen? (Krank und andere Abwesenheiten bleiben immer erhalten.)',
     )
     expect(de.leavePlanning.overwriteConfirm(1, 'Urlaub', true)).toBe(
-      'An 1 Tag sind schon Einträge eingetragen. Durch „Urlaub“ ersetzen? (Krank, Fortbildung u. Ä. bleiben immer erhalten.)',
+      'An 1 Tag sind schon Einträge eingetragen. Durch „Urlaub“ ersetzen? (Krank und andere Abwesenheiten bleiben immer erhalten.)',
     )
   })
 
@@ -71,6 +71,8 @@ describe('„Bearbeiten“ of a listed period', () => {
     expect(leaveEditToast({ booked: 2, keptAbsences: 0, freed: 1 }, 'Fortbildung'))
       .toEqual({ title: 'Gespeichert. Fortbildung an 2 Tagen eingetragen. 1 Tag wieder frei.', color: 'success' })
     expect(leaveEditToast({ booked: 0, keptAbsences: 0, freed: 2 }, 'Urlaub').title).toBe('Gespeichert. 2 Tage wieder frei.')
+    expect(leaveEditToast({ booked: 0, keptAbsences: 0, freed: 0, reasonUpdated: 2 }, 'Sonderurlaub'))
+      .toEqual({ title: 'Gespeichert. Begründung für 2 Tage Sonderurlaub aktualisiert.', color: 'success' })
     expect(leaveEditToast({ booked: 0, keptAbsences: 0, freed: 0 }, 'Urlaub')).toEqual({ title: 'Nichts geändert.', color: 'neutral' })
     expect(leaveEditToast({ booked: 0, keptAbsences: 1, freed: 0 }, 'Schule').title).toMatch(/^Nichts geändert\. 1 Tag mit einer anderen Abwesenheit/)
     expect(de.leaveEntry.title('Anna')).toBe('Abwesenheit eintragen – Anna')

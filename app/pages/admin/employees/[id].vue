@@ -810,7 +810,7 @@ async function onTabKey(event: KeyboardEvent) {
         <div v-if="otherRanges(block.entries).length" class="pt-1">
           <p class="text-xs font-medium text-gray-500">{{ de.leaveEntry.ranges }}</p>
           <ul>
-            <li v-for="range in otherRanges(block.entries)" :key="`${range.kind}-${range.from}`" class="flex flex-wrap items-center gap-x-2">
+            <li v-for="range in otherRanges(block.entries)" :key="`${range.kind}-${range.from}-${range.fromEvent?.id ?? (range.timed ? 't' : 'h')}`" class="flex flex-wrap items-center gap-x-2">
               <span>{{ formatDate(range.from) }}–{{ formatDate(range.to) }}</span>
               <span class="text-gray-500">{{ de.leaveEntry.kindNames[range.kind] }}, {{ de.leave.days(range.days) }}</span>
               <span v-if="range.fromEvent" class="text-xs text-gray-500">{{ de.leaveEntry.fromEvent(range.fromEvent.title) }}</span>

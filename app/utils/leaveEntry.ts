@@ -54,7 +54,8 @@ export function leaveEditToast(result: LeaveEditResultDto, kind: string): { titl
   if (result.booked === 0 && result.freed === 0 && !result.reasonUpdated) {
     return { title: de.leaveEntry.editUnchanged(result.keptAbsences, kind), color: 'neutral' }
   }
-  return { title: de.leaveEntry.editSaved(result.booked, result.freed, result.keptAbsences, kind), color: 'success' }
+  const saved = de.leaveEntry.editSaved(result.booked, result.freed, result.keptAbsences, kind)
+  return { title: result.reasonUpdated ? `${saved} ${de.specialLeave.reasonUpdated(result.reasonUpdated)}` : saved, color: 'success' }
 }
 
 /** A listed period as „Bearbeiten“ changes it. */

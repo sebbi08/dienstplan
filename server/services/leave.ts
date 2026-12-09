@@ -11,7 +11,8 @@ import { isEmployedInRange, isLeaveWorkday, isWorkday } from '../../shared/domai
 import type { IsoDate } from '../../shared/domain/types'
 import type { AbsenceEntryKind, ClosureLeaveDto, LeaveAccountDto, LeaveEntryRange } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { absenceCodes, calendarEvents, closures, employees, entries, facilities } from '../db/schema'
+import { absenceCodes, calendarEventEmployees, calendarEventGroups, calendarEvents, closures, employees, entries, facilities } from '../db/schema'
+import { eventVisibleTo, type EventAudience } from '../../shared/domain/calendarEvents'
 import { ServiceError } from '../lib/errors'
 import { entitlementFor, firstEntitlementYear, leaveExtraDaysByYear, leaveExtraDaysOf } from './entitlements'
 import { closureColumns, loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
@@ -209,9 +210,13 @@ export function leaveCarriedOut(db: Db, employee: EmployeeRecord, year: number):
 
 /**
  * The leave account of one employee (whatever facility they belong to; callers check access). The reasons of
- * Sonderurlaub only with `withReasons`: for Leitung and Träger (employees.sickness) and the employee themselves.
+ * Sonderurlaub only with `withReasons`: for Leitung and Träger (employees.sickness) and the employee themselves. The
+ * title of an appointment whose Fortbildung is listed only for an `eventAudience` that sees the appointment (as the
+ * calendar decides, eventVisibleTo); otherwise, and without an audience, the title is empty („aus einem Termin“).
  */
-export function getLeaveAccount(db: Db, employeeId: number, year: number, today: IsoDate, withReasons = false): LeaveAccountDto {
+export function getLeaveAccount(
+  db: Db, employeeId: number, year: number, today: IsoDate, withReasons = false, eventAudience: EventAudience | null = null,
+): LeaveAccountDto {
   const employee = loadEmployee(db, employeeId)
   if (!employee) throw new ServiceError(404, 'employee_not_found')
   const isLeaveDay = leaveDayRule(employee)
@@ -226,7 +231,7 @@ export function getLeaveAccount(db: Db, employeeId: number, year: number, today:
     hasEntitlement: entitlement !== null,
     carriedAutomatically: entitlement?.carriedAutomatically ?? false,
     ranges: groupLeaveRanges(vacationDates, isLeaveDay, employee.halfLeaveOnEves),
-    entryRanges: entryRanges(db, employee, year, withReasons),
+    entryRanges: entryRanges(db, employee, year, withReasons, eventAudience),
     closures: closureLeave(db, employee, year),
     // Without an entitlement the account counts no extra days, so none are listed either.
     extraDays: entitlement ? leaveExtraDaysOf(db, employeeId, year).map(({ days, reason }) => ({ days, reason })) : [],
@@ -329,6 +334,26 @@ export function leaveProtectionOf(db: Db, employee: EmployeeRecord, year: number
 const ENTRY_RANGE_KINDS: AbsenceEntryKind[] = ['vacation', 'special_leave', 'overtime_off', 'training', 'school']
 
 /**
+ * The appointments of `ids` the audience may see (the calendar's rule, eventVisibleTo); none without an audience. Their
+ * titles are listed with their Fortbildung, every other one stays „aus einem Termin“ (the plan's viewers may be outside
+ * an appointment's audience).
+ */
+function visibleEventIds(db: Db, ids: number[], audience: EventAudience | null): Set<number> {
+  if (!audience || ids.length === 0) return new Set()
+  if (audience.seesAll) return new Set(ids)
+  const groupsOf = Map.groupBy(db.select().from(calendarEventGroups).where(inArray(calendarEventGroups.eventId, ids)).all(), row => row.eventId)
+  const peopleOf = Map.groupBy(db.select().from(calendarEventEmployees).where(inArray(calendarEventEmployees.eventId, ids)).all(), row => row.eventId)
+  return new Set(db.select({
+    id: calendarEvents.id, visibility: calendarEvents.visibility, visibleToAll: calendarEvents.visibleToAll, onTablet: calendarEvents.onTablet,
+  }).from(calendarEvents).where(inArray(calendarEvents.id, ids)).all()
+    .filter(event => eventVisibleTo({
+      ...event, groupIds: (groupsOf.get(event.id) ?? []).map(row => row.groupId),
+      employeeIds: (peopleOf.get(event.id) ?? []).map(row => row.employeeId),
+    }, audience))
+    .map(event => event.id))
+}
+
+/**
  * The person's own Urlaub, Sonderurlaub, Überstundenfrei, Fortbildung and Schule entries of the year as periods of
  * working days (a period bridges days off, see groupLeaveRanges), by start date. The leave a closure booked is left out:
  * it belongs to the closure (closureLeave) and is not removed period by period. Only Urlaub counts 24/31 December as
@@ -337,7 +362,9 @@ const ENTRY_RANGE_KINDS: AbsenceEntryKind[] = ['vacation', 'special_leave', 'ove
  * (`timed`) and per appointment that entered them (`fromEvent`); their days are the person's working days plus any
  * other day they are entered on.
  */
-function entryRanges(db: Db, employee: EmployeeRecord, year: number, withReasons: boolean): LeaveEntryRange[] {
+function entryRanges(
+  db: Db, employee: EmployeeRecord, year: number, withReasons: boolean, eventAudience: EventAudience | null,
+): LeaveEntryRange[] {
   const rows = db.select({
     date: entries.date, key: absenceCodes.key, reason: entries.specialLeaveReason, text: entries.specialLeaveText,
     start: entries.start, fullCredit: entries.fullCredit, eventId: entries.calendarEventId, eventTitle: calendarEvents.title,
@@ -345,8 +372,10 @@ function entryRanges(db: Db, employee: EmployeeRecord, year: number, withReasons
     .from(entries).innerJoin(absenceCodes, eq(entries.absenceCodeId, absenceCodes.id))
     .leftJoin(calendarEvents, eq(entries.calendarEventId, calendarEvents.id))
     .where(and(
-      eq(entries.employeeId, employee.id), isNull(entries.closureId), inArray(absenceCodes.key, ENTRY_RANGE_KINDS), gte(entries.date, `${year}-01-01`), lte(entries.date, `${year}-12-31`),
+      eq(entries.employeeId, employee.id), isNull(entries.closureId), inArray(absenceCodes.key, ENTRY_RANGE_KINDS),
+      gte(entries.date, `${year}-01-01`), lte(entries.date, `${year}-12-31`),
     )).all()
+  const shownTitles = visibleEventIds(db, [...new Set(rows.flatMap(row => row.eventId === null ? [] : [row.eventId]))], eventAudience)
   const isLeaveDay = leaveDayRule(employee)
   type Group = { kind: AbsenceEntryKind; rows: typeof rows; extra: Partial<Pick<LeaveEntryRange, 'reason' | 'fromEvent' | 'timed'>> }
   /** The rows split by a signature, each part with what its periods carry. */
@@ -363,7 +392,7 @@ function entryRanges(db: Db, employee: EmployeeRecord, year: number, withReasons
     if (kind === 'training' || kind === 'school') {
       const isTimed = (row: (typeof rows)[number]) => row.start !== null || row.fullCredit
       return splitBy(kind, ofKind, row => row.eventId !== null ? `event-${row.eventId}` : isTimed(row) ? 'timed' : 'hand', row =>
-        row.eventId !== null ? { fromEvent: { id: row.eventId, title: row.eventTitle ?? '' } } : isTimed(row) ? { timed: true } : {})
+        row.eventId !== null ? { fromEvent: { id: row.eventId, title: shownTitles.has(row.eventId) ? row.eventTitle ?? '' : '' } } : isTimed(row) ? { timed: true } : {})
     }
     return [{ kind, rows: ofKind, extra: {} }]
   })
@@ -413,9 +442,14 @@ function closureLeave(db: Db, employee: EmployeeRecord, year: number): ClosureLe
     })
 }
 
-/** Leave accounts of the facility's staff employed in the year; the Sonderurlaub reasons only `withReasons`. */
-export function getLeaveOverview(db: Db, facilityId: number, year: number, today: IsoDate, withReasons = false): LeaveAccountDto[] {
+/**
+ * Leave accounts of the facility's staff employed in the year; the Sonderurlaub reasons only `withReasons`, appointment
+ * titles only as `eventAudience` sees the appointments (see getLeaveAccount).
+ */
+export function getLeaveOverview(
+  db: Db, facilityId: number, year: number, today: IsoDate, withReasons = false, eventAudience: EventAudience | null = null,
+): LeaveAccountDto[] {
   return loadEmployees(db, facilityId)
     .filter(employee => isEmployedInRange(employee.info, `${year}-01-01`, `${year}-12-31`))
-    .map(employee => getLeaveAccount(db, employee.id, year, today, withReasons))
+    .map(employee => getLeaveAccount(db, employee.id, year, today, withReasons, eventAudience))
 }
