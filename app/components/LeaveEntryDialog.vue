@@ -1,26 +1,33 @@
 <script setup lang="ts">
-import { SPECIAL_LEAVE_REASONS, SPECIAL_LEAVE_TEXT_MAX } from '#shared/domain/specialLeave'
-import type { LeaveEntryKind, LeaveEntryResultDto } from '#shared/types/api'
+import { todayIso } from '#shared/domain/dates'
+import { SPECIAL_LEAVE_REASONS, SPECIAL_LEAVE_TEXT_MAX, isSpecialLeaveReason } from '#shared/domain/specialLeave'
+import type { AbsenceEntryKind, LeaveEditResultDto, LeaveEntryRange, LeaveEntryResultDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
-import { dayModeItems, leaveEntryToast, rangeFor, switchDayMode, type DayMode } from '~/utils/leaveEntry'
+import { formatDate } from '~/utils/format'
+import {
+  dayModeItems, dayModeOf, leaveEditQuestion, leaveEditToast, leaveEntryToast, rangeFor, switchDayMode, type DayMode,
+} from '~/utils/leaveEntry'
 
 /**
- * „Urlaub eintragen“ for one employee (employee page, „Urlaubsplanung“): „Ein Tag“ (one date „Am“, sent as from = to)
- * or „Mehrere Tage“ (Von, Bis; the default) and the kind, past days too. The
- * server books only the person's working days; duties on the days are replaced only after asking (cells_occupied),
- * Krank, Fortbildung and the like always stay. `min`/`max` limit the dates (e.g. the coming year's block). Sonderurlaub
- * asks for the „Begründung“ (a reason of the list, „Sonstiges“ with a text; a text with any reason).
+ * „Abwesenheit eintragen“ for one employee (employee page, „Urlaubsplanung“): the kind (Urlaub, Sonderurlaub, ÜF,
+ * Fortbildung, Schule), „Ein Tag“ (one date „Am“, sent as from = to) or „Mehrere Tage“ (Von, Bis; the default), past
+ * days too. The server books only the person's working days; duties on the days are replaced only after asking
+ * (cells_occupied), Krank, Fortbildung and the like always stay. Fortbildung and Schule are whole days without time.
+ * `min`/`max` limit the dates (e.g. the coming year's block). Sonderurlaub asks for the „Begründung“ (a reason of the
+ * list, „Sonstiges“ with a text; a text with any reason).
+ * `editing` („Bearbeiten“ of a listed period): opens with its kind and dates („Ein Tag“ for a single day) and replaces
+ * the period with the new one in one go (PUT); dropping days before today asks first.
  */
-const props = defineProps<{ employeeId: number; name: string; min?: string; max?: string }>()
+const props = defineProps<{ employeeId: number; name: string; min?: string; max?: string; editing?: LeaveEntryRange | null }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 const confirm = useConfirm()
 const toast = useToast()
 
-const KINDS: LeaveEntryKind[] = ['vacation', 'special_leave', 'overtime_off']
+const KINDS: AbsenceEntryKind[] = ['vacation', 'special_leave', 'overtime_off', 'training', 'school']
 const kindItems = KINDS.map(kind => ({ label: de.leaveEntry.kinds[kind], value: kind }))
-const form = reactive<{ mode: DayMode; day: string; from: string; to: string; kind: LeaveEntryKind; reason: string; reasonText: string }>({
+const form = reactive<{ mode: DayMode; day: string; from: string; to: string; kind: AbsenceEntryKind; reason: string; reasonText: string }>({
   mode: 'range', day: '', from: '', to: '', kind: 'vacation', reason: 'none', reasonText: '',
 })
 /** The period sent, whatever the mode. */
@@ -33,17 +40,30 @@ const reasonItems = [
   ...SPECIAL_LEAVE_REASONS.map(reason => ({ label: de.specialLeave.reasons[reason], value: reason })),
 ]
 const isSpecial = computed(() => form.kind === 'special_leave')
+const isDayKind = computed(() => form.kind === 'training' || form.kind === 'school')
 const reasonMissing = computed(() => isSpecial.value && form.reason === 'other' && !form.reasonText.trim())
 const saving = ref(false)
 watch(open, (isOpen) => {
-  if (isOpen) Object.assign(form, { mode: 'range', day: '', from: '', to: '', kind: 'vacation', reason: 'none', reasonText: '' })
+  if (!isOpen) return
+  const range = props.editing
+  if (!range) {
+    Object.assign(form, { mode: 'range', day: '', from: '', to: '', kind: 'vacation', reason: 'none', reasonText: '' })
+    return
+  }
+  const key = range.reason?.key
+  Object.assign(form, {
+    mode: dayModeOf(range.from, range.to), day: range.from, from: range.from, to: range.to, kind: range.kind,
+    reason: key && isSpecialLeaveReason(key) ? key : 'none', reasonText: range.reason?.text ?? '',
+  })
 })
 
 function send(overwrite: boolean) {
-  return $fetch<LeaveEntryResultDto>(`/api/employees/${props.employeeId}/leave-entries`, {
-    method: 'POST',
+  const old = props.editing
+  return $fetch<LeaveEntryResultDto | LeaveEditResultDto>(`/api/employees/${props.employeeId}/leave-entries`, {
+    method: old ? 'PUT' : 'POST',
     body: {
       ...period.value, kind: form.kind, overwrite,
+      ...(old ? { old: { from: old.from, to: old.to, kind: old.kind } } : {}),
       ...(isSpecial.value ? { specialLeaveReason: form.reason === 'none' ? null : form.reason, specialLeaveText: form.reasonText.trim() || null } : {}),
     },
   })
@@ -55,9 +75,14 @@ function failed(failure: unknown) {
 
 async function save() {
   if (!period.value.from || !period.value.to || saving.value || reasonMissing.value) return
+  const old = props.editing
+  const pastQuestion = old
+    ? leaveEditQuestion(old, { ...period.value, kind: form.kind }, de.leaveEntry.kindNames[old.kind], todayIso(), formatDate)
+    : null
+  if (pastQuestion && !await confirm(pastQuestion, { confirmLabel: de.leaveEntry.saveEdit })) return
   saving.value = true
   try {
-    let result: LeaveEntryResultDto
+    let result: LeaveEntryResultDto | LeaveEditResultDto
     try {
       result = await send(false)
     }
@@ -73,7 +98,8 @@ async function save() {
         return failed(again)
       }
     }
-    toast.add(leaveEntryToast(result, de.leaveEntry.kindNames[form.kind]))
+    const kind = de.leaveEntry.kindNames[form.kind]
+    toast.add('freed' in result ? leaveEditToast(result, kind) : leaveEntryToast(result, kind))
     open.value = false
     emit('saved')
   }
@@ -84,12 +110,12 @@ async function save() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="de.leaveEntry.title(name)">
+  <UModal v-model:open="open" :title="editing ? de.leaveEntry.editTitle(name) : de.leaveEntry.title(name)">
     <template #body>
       <form class="space-y-3" @submit.prevent="save">
         <p class="text-sm text-gray-500">{{ de.leaveEntry.hint }}</p>
-        <UFormField :label="de.leaveEntry.kind">
-          <URadioGroup v-model="form.kind" orientation="horizontal" :items="kindItems" />
+        <UFormField :label="de.leaveEntry.kind" :help="isDayKind ? de.leaveEntry.dayKindHint : undefined">
+          <URadioGroup v-model="form.kind" orientation="horizontal" :items="kindItems" :ui="{ fieldset: 'flex-wrap gap-y-1' }" />
         </UFormField>
         <UFormField :label="de.dayMode.label">
           <URadioGroup :model-value="form.mode" orientation="horizontal" :items="dayModeItems" @update:model-value="setMode($event as DayMode)" />
@@ -115,7 +141,10 @@ async function save() {
         </template>
         <div class="flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" :label="de.common.cancel" @click="open = false" />
-          <UButton type="submit" icon="i-lucide-calendar-plus" :label="de.leaveEntry.save" :loading="saving" :disabled="!period.from || !period.to || reasonMissing" />
+          <UButton
+            type="submit" :icon="editing ? 'i-lucide-check' : 'i-lucide-calendar-plus'" :label="editing ? de.leaveEntry.saveEdit : de.leaveEntry.save"
+            :loading="saving" :disabled="!period.from || !period.to || reasonMissing"
+          />
         </div>
       </form>
     </template>

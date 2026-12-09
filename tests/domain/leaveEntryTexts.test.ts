@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
-import { dayModeItems, dayModeOf, leaveEntryToast, leaveRemovalQuestion, rangeFor, switchDayMode } from '../../app/utils/leaveEntry'
+import {
+  dayModeItems, dayModeOf, editDropsPastDays, leaveEditQuestion, leaveEditToast, leaveEntryToast, leaveRemovalQuestion, rangeFor,
+  switchDayMode,
+} from '../../app/utils/leaveEntry'
 
 const format = (date: string) => date.split('-').reverse().join('.')
 
@@ -40,6 +43,39 @@ describe('texts of „Urlaub eintragen“ and „Entfernen“', () => {
     expect(leaveRemovalQuestion('Urlaub', '2026-11-16', '2026-11-20', '2026-11-19', format))
       .toBe('Urlaub vom 16.11.2026 bis 20.11.2026 entfernen? Ohne andere Einträge zählen vergangene Tage danach als Minusstunden.')
     expect(de.leaveEntry.removedKeptClosure(2, 1)).toBe('2 Tage entfernt. 1 Tag aus Schließzeiten bleibt eingetragen.')
+  })
+})
+
+describe('„Bearbeiten“ of a listed period', () => {
+  const vacation = (from: string, to: string) => ({ from, to, kind: 'vacation' })
+
+  it('warns only when days before today drop out of the period', () => {
+    const today = '2026-11-19'
+    // In the future: never.
+    expect(editDropsPastDays(vacation('2026-11-23', '2026-11-27'), vacation('2026-11-24', '2026-11-24'), today)).toBe(false)
+    // Past days kept (lengthened, the future part shortened, the kind changed): no.
+    expect(editDropsPastDays(vacation('2026-11-16', '2026-11-20'), vacation('2026-11-16', '2026-11-25'), today)).toBe(false)
+    expect(editDropsPastDays(vacation('2026-11-16', '2026-11-20'), vacation('2026-11-16', '2026-11-18'), today)).toBe(false)
+    expect(editDropsPastDays(vacation('2026-11-16', '2026-11-20'), { from: '2026-11-16', to: '2026-11-20', kind: 'training' }, today)).toBe(false)
+    // A past day drops out at the start or at the end.
+    expect(editDropsPastDays(vacation('2026-11-16', '2026-11-20'), vacation('2026-11-17', '2026-11-20'), today)).toBe(true)
+    expect(editDropsPastDays(vacation('2026-11-16', '2026-11-20'), vacation('2026-11-16', '2026-11-17'), today)).toBe(true)
+    expect(editDropsPastDays(vacation('2026-11-09', '2026-11-13'), vacation('2026-11-23', '2026-11-27'), today)).toBe(true)
+    expect(leaveEditQuestion(vacation('2026-11-16', '2026-11-20'), vacation('2026-11-16', '2026-11-25'), 'Urlaub', today, format)).toBeNull()
+    const question = leaveEditQuestion(vacation('2026-11-16', '2026-11-20'), vacation('2026-11-19', '2026-11-20'), 'Urlaub', today, format)
+    expect(question).toBe('Vergangene Tage fallen aus Urlaub vom 16.11.2026 bis 20.11.2026 heraus. Ohne andere Einträge zählen sie danach als Minusstunden. Trotzdem speichern?')
+    expect(question!.length).toBeLessThanOrEqual(300)
+  })
+
+  it('names what was written and freed, neutral when nothing changed', () => {
+    expect(leaveEditToast({ booked: 2, keptAbsences: 0, freed: 1 }, 'Fortbildung'))
+      .toEqual({ title: 'Gespeichert. Fortbildung an 2 Tagen eingetragen. 1 Tag wieder frei.', color: 'success' })
+    expect(leaveEditToast({ booked: 0, keptAbsences: 0, freed: 2 }, 'Urlaub').title).toBe('Gespeichert. 2 Tage wieder frei.')
+    expect(leaveEditToast({ booked: 0, keptAbsences: 0, freed: 0 }, 'Urlaub')).toEqual({ title: 'Nichts geändert.', color: 'neutral' })
+    expect(leaveEditToast({ booked: 0, keptAbsences: 1, freed: 0 }, 'Schule').title).toMatch(/^Nichts geändert\. 1 Tag mit einer anderen Abwesenheit/)
+    expect(de.leaveEntry.title('Anna')).toBe('Abwesenheit eintragen – Anna')
+    expect(de.leaveEntry.editTitle('Anna')).toBe('Abwesenheit bearbeiten – Anna')
+    expect(de.leaveEntry.fromEvent('Erste Hilfe')).toBe('aus Termin „Erste Hilfe“')
   })
 })
 

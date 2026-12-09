@@ -93,7 +93,7 @@ const canMoveFacility = computed(() => can('employees.moveFacility'))
 const canManagePins = computed(() => mayManagePins(user.value?.role, can))
 // The own stamping settings feed the own credited time: only the Träger changes them (server: own_account).
 const canEditStamping = computed(() => user.value?.employeeId !== id || can('users.providerAccounts'))
-// „Urlaub eintragen“ / „Entfernen“: as editing the plan; the own leave only the Träger (others request it; server: own_leave_entry).
+// „Abwesenheit eintragen“ / „Bearbeiten“ / „Entfernen“: as editing the plan; the own leave only the Träger (others request it; server: own_leave_entry).
 const canEnterLeave = computed(() => can('plan.edit') && (user.value?.employeeId !== id || user.value?.role === 'provider'))
 // Kinderkrankentage of the viewed year, with the right of the sick days (employees.sickness); shown only with eligible
 // children or days taken.
@@ -102,13 +102,18 @@ const { data: childSick, refresh: refreshChildSick } = await useFetch<ChildSickY
 })
 const showChildSick = computed(() => can('employees.sickness') && !!childSick.value
   && (childSick.value.eligibleChildren > 0 || childSick.value.taken > 0))
-/** The dialog „Urlaub eintragen“; the coming year's block allows only that year's dates. */
-const leaveEntry = reactive<{ open: boolean; min?: string; max?: string }>({ open: false })
-function openLeaveEntry(block: { year: number; coming: boolean }) {
+/**
+ * The dialog „Abwesenheit eintragen“ (`editing`: „Bearbeiten“ of that listed period); the coming year's block allows
+ * only that year's dates.
+ */
+const leaveEntry = reactive<{ open: boolean; min?: string; max?: string; editing: LeaveEntryRange | null }>({ open: false, editing: null })
+function openLeaveEntry(block: { year: number; coming: boolean }, editing: LeaveEntryRange | null = null) {
   Object.assign(leaveEntry, block.coming
-    ? { open: true, min: `${block.year}-01-01`, max: `${block.year}-12-31` }
-    : { open: true, min: undefined, max: undefined })
+    ? { open: true, min: `${block.year}-01-01`, max: `${block.year}-12-31`, editing }
+    : { open: true, min: undefined, max: undefined, editing })
 }
+/** A listed period the dialog may change („Bearbeiten“): not an appointment's Fortbildung, not one with a time. */
+const editableRange = (range: LeaveEntryRange) => !range.fromEvent && !range.timed
 /** „Entfernen“ of a listed period: only its entries of that kind; the leave of closures stays (the server counts it). */
 async function removeLeaveRange(range: LeaveEntryRange) {
   const kind = de.leaveEntry.kindNames[range.kind]
@@ -116,7 +121,7 @@ async function removeLeaveRange(range: LeaveEntryRange) {
   let result: LeaveRemovalResultDto | undefined
   const ok = await run(async () => {
     result = await $fetch<LeaveRemovalResultDto>(`/api/employees/${id}/leave-entries`, {
-      method: 'DELETE', query: { from: range.from, to: range.to, kind: range.kind },
+      method: 'DELETE', query: { from: range.from, to: range.to, kind: range.kind, ...(range.timed ? { timed: 'true' } : {}) },
     })
   })
   if (!ok || !result) return
@@ -808,7 +813,15 @@ async function onTabKey(event: KeyboardEvent) {
             <li v-for="range in otherRanges(block.entries)" :key="`${range.kind}-${range.from}`" class="flex flex-wrap items-center gap-x-2">
               <span>{{ formatDate(range.from) }}–{{ formatDate(range.to) }}</span>
               <span class="text-gray-500">{{ de.leaveEntry.kindNames[range.kind] }}, {{ de.leave.days(range.days) }}</span>
-              <UButton v-if="canEnterLeave" size="xs" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.leaveEntry.remove" @click="removeLeaveRange(range)" />
+              <span v-if="range.fromEvent" class="text-xs text-gray-500">{{ de.leaveEntry.fromEvent(range.fromEvent.title) }}</span>
+              <span v-else-if="range.timed" class="text-xs text-gray-500">{{ de.leaveEntry.timedNote }}</span>
+              <template v-if="canEnterLeave && !range.fromEvent">
+                <UButton
+                  v-if="editableRange(range)" size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="de.leaveEntry.edit"
+                  @click="openLeaveEntry(block, range)"
+                />
+                <UButton size="xs" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.leaveEntry.remove" @click="removeLeaveRange(range)" />
+              </template>
             </li>
           </ul>
         </div>
@@ -821,6 +834,10 @@ async function onTabKey(event: KeyboardEvent) {
             <li v-for="range in specialRanges(block.entries)" :key="`${range.kind}-${range.from}`" class="flex flex-wrap items-center gap-x-2">
               <span>{{ formatDate(range.from) }}–{{ formatDate(range.to) }}</span>
               <span class="text-gray-500">{{ de.leave.days(range.days) }}<template v-if="specialLeaveReasonText(range)">, {{ specialLeaveReasonText(range) }}</template></span>
+              <UButton
+                v-if="canEnterLeave" size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="de.leaveEntry.edit"
+                @click="openLeaveEntry(block, range)"
+              />
               <UButton v-if="canEnterLeave" size="xs" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.leaveEntry.remove" @click="removeLeaveRange(range)" />
             </li>
           </ul>
@@ -836,7 +853,7 @@ async function onTabKey(event: KeyboardEvent) {
       <p v-if="canEnterLeave && leaveRow?.closures.some(closure => closure.days > 0)" class="text-xs text-gray-500">{{ de.leaveEntry.closureNote }}</p>
       <LeaveEntryDialog
         v-if="canEnterLeave" v-model:open="leaveEntry.open" :employee-id="id" :name="employee.name"
-        :min="leaveEntry.min" :max="leaveEntry.max" @saved="refresh"
+        :min="leaveEntry.min" :max="leaveEntry.max" :editing="leaveEntry.editing" @saved="refresh"
       />
       <div v-if="canManageTime && employee.closuresFrom" class="pt-2">
         <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-calendar-plus" :label="de.employees.bookClosures" @click="bookClosures" />

@@ -7,11 +7,11 @@ import { countLeaveDays, groupLeaveRanges, leaveAccount, type LeaveDayRule, type
 import { forfeitDateOf } from '../../shared/domain/leaveForfeit'
 import { cutEntitlement, leaveCutMonths, leaveProtection, type LeaveProtection } from '../../shared/domain/parentalLeave'
 import { statutoryLeaveOverYear } from '../../shared/domain/statutoryLeave'
-import { isEmployedInRange, isLeaveWorkday } from '../../shared/domain/targets'
+import { isEmployedInRange, isLeaveWorkday, isWorkday } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
-import type { ClosureLeaveDto, LeaveAccountDto, LeaveEntryKind, LeaveEntryRange } from '../../shared/types/api'
+import type { AbsenceEntryKind, ClosureLeaveDto, LeaveAccountDto, LeaveEntryRange } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { absenceCodes, closures, employees, entries, facilities } from '../db/schema'
+import { absenceCodes, calendarEvents, closures, employees, entries, facilities } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { entitlementFor, firstEntitlementYear, leaveExtraDaysByYear, leaveExtraDaysOf } from './entitlements'
 import { closureColumns, loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
@@ -326,38 +326,57 @@ export function leaveProtectionOf(db: Db, employee: EmployeeRecord, year: number
   return setting ? leaveProtection(employee.info.parentalLeaves, year, forfeitDateOf(year, setting)) : null
 }
 
-const LEAVE_ENTRY_KINDS: LeaveEntryKind[] = ['vacation', 'special_leave', 'overtime_off']
+const ENTRY_RANGE_KINDS: AbsenceEntryKind[] = ['vacation', 'special_leave', 'overtime_off', 'training', 'school']
 
 /**
- * The person's own Urlaub, Sonderurlaub and Überstundenfrei entries of the year as periods of working days (a period
- * bridges days off, see groupLeaveRanges), by start date. The leave a closure booked is left out: it belongs to the
- * closure (closureLeave) and is not removed period by period. Only Urlaub counts 24/31 December as half a day.
- * Sonderurlaub with `withReasons` is split by its reason (key and text), each period with it.
+ * The person's own Urlaub, Sonderurlaub, Überstundenfrei, Fortbildung and Schule entries of the year as periods of
+ * working days (a period bridges days off, see groupLeaveRanges), by start date. The leave a closure booked is left out:
+ * it belongs to the closure (closureLeave) and is not removed period by period. Only Urlaub counts 24/31 December as
+ * half a day. Sonderurlaub with `withReasons` is split by its reason (key and text), each period with it. Fortbildung
+ * and Schule are split into the ones entered by hand without time, by hand with a time or „Ganze Dauer anrechnen“
+ * (`timed`) and per appointment that entered them (`fromEvent`); their days are the person's working days plus any
+ * other day they are entered on.
  */
 function entryRanges(db: Db, employee: EmployeeRecord, year: number, withReasons: boolean): LeaveEntryRange[] {
   const rows = db.select({
     date: entries.date, key: absenceCodes.key, reason: entries.specialLeaveReason, text: entries.specialLeaveText,
+    start: entries.start, fullCredit: entries.fullCredit, eventId: entries.calendarEventId, eventTitle: calendarEvents.title,
   })
     .from(entries).innerJoin(absenceCodes, eq(entries.absenceCodeId, absenceCodes.id))
+    .leftJoin(calendarEvents, eq(entries.calendarEventId, calendarEvents.id))
     .where(and(
-      eq(entries.employeeId, employee.id), isNull(entries.closureId), inArray(absenceCodes.key, LEAVE_ENTRY_KINDS),
-      gte(entries.date, `${year}-01-01`), lte(entries.date, `${year}-12-31`),
+      eq(entries.employeeId, employee.id), isNull(entries.closureId), inArray(absenceCodes.key, ENTRY_RANGE_KINDS), gte(entries.date, `${year}-01-01`), lte(entries.date, `${year}-12-31`),
     )).all()
   const isLeaveDay = leaveDayRule(employee)
-  type Group = { kind: LeaveEntryKind; rows: typeof rows; reason: LeaveEntryRange['reason'] }
-  const groups = LEAVE_ENTRY_KINDS.flatMap((kind): Group[] => {
+  type Group = { kind: AbsenceEntryKind; rows: typeof rows; extra: Partial<Pick<LeaveEntryRange, 'reason' | 'fromEvent' | 'timed'>> }
+  /** The rows split by a signature, each part with what its periods carry. */
+  const splitBy = (kind: AbsenceEntryKind, ofKind: typeof rows, signature: (row: (typeof rows)[number]) => string,
+    extra: (row: (typeof rows)[number]) => Group['extra']): Group[] => {
+    const parts = Map.groupBy(ofKind, signature)
+    return [...parts.values()].map(part => ({ kind, rows: part, extra: extra(part[0]!) }))
+  }
+  const groups = ENTRY_RANGE_KINDS.flatMap((kind): Group[] => {
     const ofKind = rows.filter(row => row.key === kind)
-    if (kind !== 'special_leave' || !withReasons) return [{ kind, rows: ofKind, reason: undefined }]
-    const byReason = new Map<string, { key: string | null; text: string | null }>()
-    for (const row of ofKind) byReason.set(JSON.stringify([row.reason, row.text]), { key: row.reason, text: row.text })
-    return [...byReason].map(([signature, reason]) => ({
-      kind, rows: ofKind.filter(row => JSON.stringify([row.reason, row.text]) === signature), reason,
-    }))
+    if (kind === 'special_leave' && withReasons) {
+      return splitBy(kind, ofKind, row => JSON.stringify([row.reason, row.text]), row => ({ reason: { key: row.reason, text: row.text } }))
+    }
+    if (kind === 'training' || kind === 'school') {
+      const isTimed = (row: (typeof rows)[number]) => row.start !== null || row.fullCredit
+      return splitBy(kind, ofKind, row => row.eventId !== null ? `event-${row.eventId}` : isTimed(row) ? 'timed' : 'hand', row =>
+        row.eventId !== null ? { fromEvent: { id: row.eventId, title: row.eventTitle ?? '' } } : isTimed(row) ? { timed: true } : {})
+    }
+    return [{ kind, rows: ofKind, extra: {} }]
   })
   return groups
-    .flatMap(({ kind, rows: ofGroup, reason }): LeaveEntryRange[] => groupLeaveRanges(
-      ofGroup.map(row => row.date), isLeaveDay, kind === 'vacation' && employee.halfLeaveOnEves,
-    ).map(range => ({ kind, ...range, ...(reason ? { reason } : {}) })))
+    .flatMap(({ kind, rows: ofGroup, extra }): LeaveEntryRange[] => {
+      const dates = ofGroup.map(row => row.date)
+      const entered = new Set(dates)
+      const isDay = kind === 'training' || kind === 'school'
+        ? (date: IsoDate) => isWorkday(employee.info, date) || entered.has(date)
+        : isLeaveDay
+      return groupLeaveRanges(dates, isDay, kind === 'vacation' && employee.halfLeaveOnEves)
+        .map(range => ({ kind, ...range, ...extra }))
+    })
     .sort((a, b) => a.from.localeCompare(b.from))
 }
 

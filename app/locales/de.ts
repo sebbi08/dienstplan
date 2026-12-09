@@ -1198,16 +1198,39 @@ export const de = {
     /** „Zeiten & Urlaub“: „Sonderurlaub 2026: 3 Tage“ with each period and its reason. */
     yearTitle: (year: number, days: string) => `Sonderurlaub ${year}: ${days}`,
   },
-  /** „Urlaub eintragen“ for an employee (employee page, „Urlaubsplanung“) and „Entfernen“ of a listed period. */
+  /**
+   * „Abwesenheit eintragen“ for an employee (employee page, „Urlaubsplanung“), „Bearbeiten“ and „Entfernen“ of a listed
+   * period.
+   */
   leaveEntry: {
-    add: 'Urlaub eintragen',
-    title: (name: string) => `Urlaub eintragen – ${name}`,
+    add: 'Abwesenheit eintragen',
+    title: (name: string) => `Abwesenheit eintragen – ${name}`,
+    editTitle: (name: string) => `Abwesenheit bearbeiten – ${name}`,
     from: 'Von', to: 'Bis', kind: 'Art',
-    kinds: { vacation: 'Urlaub', special_leave: 'Sonderurlaub', overtime_off: 'Überstundenfrei (ÜF)' },
+    kinds: {
+      vacation: 'Urlaub', special_leave: 'Sonderurlaub', overtime_off: 'Überstundenfrei (ÜF)', training: 'Fortbildung', school: 'Schule',
+    },
     /** The kind inside a sentence („Urlaub vom … entfernen?“). */
-    kindNames: { vacation: 'Urlaub', special_leave: 'Sonderurlaub', overtime_off: 'Überstundenfrei' },
+    kindNames: { vacation: 'Urlaub', special_leave: 'Sonderurlaub', overtime_off: 'Überstundenfrei', training: 'Fortbildung', school: 'Schule' },
     hint: 'Eingetragen wird nur an den Arbeitstagen der Person – nicht an Wochenenden, Feiertagen und Schließtagen. Vergangene Tage gehen auch.',
+    /** Fortbildung and Schule: whole days without time (a time or „Ganze Dauer anrechnen“ only in the plan). */
+    dayKindHint: 'Fortbildung und Schule werden als ganze Tage ohne Uhrzeit eingetragen: Das Stundenkonto bekommt die Sollstunden des Tages, Urlaub wird nicht genommen. Mit Uhrzeit oder „Ganze Dauer anrechnen“ geht es im Dienstplan.',
     save: 'Eintragen',
+    saveEdit: 'Speichern',
+    edit: 'Bearbeiten',
+    /** After „Bearbeiten“: what was written and which old days are free again. */
+    editSaved: (booked: number, freed: number, kept: number, kind: string) => [
+      'Gespeichert.', booked ? `${kind} ${onDays(booked)} eingetragen.` : '', freed ? `${days(freed)} wieder frei.` : '',
+      kept ? keptAbsencesNote(kept, kind) : '',
+    ].filter(Boolean).join(' '),
+    editUnchanged: (kept: number, kind: string) => (kept ? `Nichts geändert. ${keptAbsencesNote(kept, kind)}` : 'Nichts geändert.'),
+    /** Before saving a change that drops days before today from the period. */
+    editPastConfirm: (kind: string, from: string, to: string) =>
+      `Vergangene Tage fallen aus ${kind} vom ${from} bis ${to} heraus. Ohne andere Einträge zählen sie danach als Minusstunden. Trotzdem speichern?`,
+    /** A Fortbildung entered by an appointment: changed there, not here. */
+    fromEvent: (title: string) => (title ? `aus Termin „${title}“` : 'aus einem Termin'),
+    /** A Fortbildung/Schule with a time: changed in the plan („Bearbeiten“ would drop the time). */
+    timedNote: 'mit Uhrzeit – ändern im Dienstplan',
     overwrite: 'Ersetzen und eintragen',
     booked: (count: number, kind: string) => `${kind} ${onDays(count)} eingetragen.`,
     bookedKept: (count: number, kept: number, kind: string) => `${kind} ${onDays(count)} eingetragen. ${keptAbsencesNote(kept, kind)}`,
@@ -1215,7 +1238,7 @@ export const de = {
     alreadyEntered: 'Der Zeitraum ist schon eingetragen.',
     /** Nothing written: the remaining days hold another absence. */
     nothingKept: (kept: number, kind: string) => `Nichts eingetragen. ${keptAbsencesNote(kept, kind)}`,
-    ranges: 'Eingetragen (Urlaub, ÜF)',
+    ranges: 'Eingetragen (Urlaub, ÜF, Fortbildung, Schule)',
     noRanges: 'Nichts eingetragen.',
     closureNote: 'Urlaub aus Schließzeiten steht bei den Schließzeiten und wird hier nicht entfernt.',
     remove: 'Entfernen',
@@ -4576,8 +4599,8 @@ export const de = {
     leave_request_not_found: 'Dieser Antrag existiert nicht mehr.',
     leave_request_decided: 'Über diesen Antrag wurde schon entschieden.',
     own_leave_request: 'Den eigenen Antrag kann man nicht selbst entscheiden.',
-    own_leave_entry: 'Den eigenen Urlaub kannst du hier nicht eintragen oder entfernen. Stell bitte einen Antrag unter „Mein Urlaub“ oder frag eine andere Person, die den Dienstplan bearbeitet.',
-    leave_before_employment: 'Vor dem Beginn der Beschäftigung (erste Wochenstunden) kann kein Urlaub eingetragen werden.',
+    own_leave_entry: 'Die eigene Abwesenheit kannst du hier nicht eintragen, ändern oder entfernen. Stell bitte einen Antrag unter „Mein Urlaub“ oder frag eine andere Person, die den Dienstplan bearbeitet.',
+    leave_before_employment: 'Vor dem Beginn der Beschäftigung (erste Wochenstunden) kann keine Abwesenheit eingetragen werden.',
     cells_occupied: 'An einigen Tagen sind schon Dienste eingetragen.',
     user_not_found: 'Benutzer nicht gefunden.',
     month_not_released: 'Dieser Monat ist noch nicht freigegeben.',

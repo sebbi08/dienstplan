@@ -10,8 +10,8 @@ import { dailyTarget, isLeaveWorkday } from '../../shared/domain/targets'
 import { isTargetGapCode } from '../../shared/domain/warnings'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
-  CalendarRequestsDto, LeavePlanningDto, LeaveRequestDto, LeaveRequestKind, LeaveRequestPreviewDto, LeaveSettingsDto, MyLeaveHint,
-  SessionUser,
+  CalendarRequestsDto, EntryDto, LeavePlanningDto, LeaveRequestDto, LeaveRequestKind, LeaveRequestPreviewDto, LeaveSettingsDto,
+  MyLeaveHint, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
@@ -535,6 +535,8 @@ export function decideLeaveRequest(
 
 /** The codes leave is booked with: Urlaub, Sonderurlaub, Überstundenfrei. */
 export type LeaveCodeKey = 'vacation' | 'special_leave' | typeof OVERTIME_OFF
+/** The codes booked this way: the leave codes, and Fortbildung and Schule from „Abwesenheit eintragen“ (leaveEntries.ts). */
+export type BookedCodeKey = LeaveCodeKey | 'training' | 'school'
 
 export interface LeaveBooking {
   /** The employee's working days in the range outside closures (none: the range has no day to book). */
@@ -555,15 +557,18 @@ export interface LeaveBooking {
  * another full-day absence (Krank, Fortbildung, Sonderurlaub …) stay as they are: e.g. a sick day must never become
  * leave (and planned leave never Überstundenfrei). Days that hold nothing but the same code for the whole day stay as
  * they are too. Only planned duties (shifts, VZ, Büro …) may be replaced, after asking (`occupiedDays`).
+ * `keeps`: entries of the same code that count as another absence all the same (kept, never replaced), e.g. a
+ * Fortbildung from an appointment when Fortbildung is entered by hand (leaveEntries.ts).
  */
 export function planLeaveBooking(
-  db: Db, employee: EmployeeRecord, closures: ReturnType<typeof loadClosures>, from: IsoDate, to: IsoDate, codeKey: LeaveCodeKey,
+  db: Db, employee: EmployeeRecord, closures: ReturnType<typeof loadClosures>, from: IsoDate, to: IsoDate, codeKey: BookedCodeKey,
+  keeps: (entry: EntryDto) => boolean = () => false,
 ): LeaveBooking {
   const requested = requestDays(employee, from, to, closures)
   const wanted = new Set(requested)
   const dayEntries = loadEntries(db, { employeeId: employee.id, from, to }).filter(entry => wanted.has(entry.date))
-  const absent = new Set(dayEntries.filter(entry => entry.codeKey !== null && entry.codeKey !== codeKey
-    && entry.creditMode === 'daily_target').map(entry => entry.date))
+  const absent = new Set(dayEntries.filter(entry => (entry.codeKey !== null && entry.codeKey !== codeKey
+    && entry.creditMode === 'daily_target') || keeps(entry)).map(entry => entry.date))
   const notYetBooked = new Set(dayEntries.filter(entry => entry.codeKey !== codeKey || entry.start !== null).map(entry => entry.date))
   const booked = new Set(dayEntries.map(entry => entry.date).filter(date => !notYetBooked.has(date)))
   const days = requested.filter(date => !absent.has(date) && !booked.has(date))
@@ -579,7 +584,7 @@ export function planLeaveBooking(
  * Sonderurlaub with its reason (`reason`, checked by applyToCells).
  */
 export function bookLeaveDays(
-  db: Db, actor: SessionUser, facilityId: number, employeeId: number, days: IsoDate[], codeKey: LeaveCodeKey, now: Date,
+  db: Db, actor: SessionUser, facilityId: number, employeeId: number, days: IsoDate[], codeKey: BookedCodeKey, now: Date,
   reason: { specialLeaveReason?: string | null; specialLeaveText?: string | null } = {},
 ): void {
   if (days.length === 0) return

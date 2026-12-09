@@ -2185,7 +2185,7 @@ In einem Jahr mit dieser Einstellung gilt:
   „2 Tage mit Arbeit bleiben, bitte prüfen: …“ mit Namen und Datum. Wird ein Aushilfe-Tag an einem solchen Schließtag
   wieder frei, kommt kein „Schließtag“ zurück, ebenso wenig bei **„Freigabe zurücksetzen“** (Verwerfen) eines Monats, der
   noch vor dem Einschalten freigegeben wurde: Der Rest des Feldes wird zurückgesetzt, der alte „Schließtag“ nicht, und die
-  Meldung „Kein „Schließtag“ zurückgeholt (…)“ nennt Namen und Tag. Ein Urlaubsantrag oder „Urlaub eintragen“ zählt
+  Meldung „Kein „Schließtag“ zurückgeholt (…)“ nennt Namen und Tag. Ein Urlaubsantrag oder „Abwesenheit eintragen“ zählt
   diese Tage als normale Arbeitstage mit, Dienstplanvorlagen füllen sie, und für „erster Arbeitstag danach“ (Elternzeit, längere Abwesenheit) zählen sie als
   Arbeitstag. In **„Mein Dienstplan“** steht neben dem Namen der Schließzeit „für dich ein Arbeitstag“; im Jahreskalender
   steht für sie an dem Tag nur, was eingetragen ist. Für die Einrichtung bleibt der Tag ein Schließtag: Die Zeile im
@@ -2327,16 +2327,36 @@ und zurück „Am“ zu Von und Bis. Die Vorschau rechnet in beiden Fällen glei
   Folgejahr steht unter „Übertrag Vorjahr“ „voraussichtlich, verfällt am 31.03.“. **„Zurückziehen“** ist bei offenen
   Anträgen ein richtiger Knopf.
 
-### Urlaub eintragen (Leitung, Träger)
+### Abwesenheit eintragen (Urlaub, ÜF, Fortbildung, Schule)
 
-Wer den Dienstplan bearbeitet, trägt Urlaub, Sonderurlaub oder Überstundenfrei für eine Person direkt ein: bei der
-Person im Reiter „Zeiten & Urlaub“ oder in der Urlaubsplanung mit **„Urlaub eintragen“**. Über den Daten steht
-**„Ein Tag | Mehrere Tage“** (voreingestellt „Mehrere Tage“ mit Von und Bis; bei „Ein Tag“ nur **„Am“**). Eingetragen
-wird nur an den Arbeitstagen der Person (nicht an Wochenenden, Feiertagen und Schließtagen), auch für vergangene Tage.
-Krank, Fortbildung u. Ä. bleiben stehen; stehen schon Dienste an den Tagen, fragt die App vorher
-(**„Ersetzen und eintragen“**). Ein einzelner Tag ohne Arbeitstag wird wie ein Zeitraum ohne Arbeitstag abgewiesen.
-Darunter stehen die eingetragenen Zeiträume („Eingetragen (Urlaub, ÜF)“, Sonderurlaub mit Begründung) mit
-**„Entfernen“**.
+Wer den Dienstplan bearbeitet, trägt für eine Person **Urlaub, Sonderurlaub, Überstundenfrei, Fortbildung oder Schule**
+direkt ein: bei der Person im Reiter „Zeiten & Urlaub“ oder in der Urlaubsplanung mit **„Abwesenheit eintragen“**
+(Fenster „Abwesenheit eintragen – ‹Name›“, Auswahl „Art“). Über den Daten steht **„Ein Tag | Mehrere Tage“**
+(voreingestellt „Mehrere Tage“ mit Von und Bis; bei „Ein Tag“ nur **„Am“**).
+
+- Eingetragen wird nur an den **Arbeitstagen** der Person (nicht an Wochenenden, Feiertagen und Schließtagen), auch für
+  vergangene Tage. Ein einzelner Tag ohne Arbeitstag wird wie ein Zeitraum ohne Arbeitstag abgewiesen.
+- Krank, Urlaub, Fortbildung u. Ä. bleiben stehen (die Meldung nennt die Tage, die unverändert blieben); stehen schon
+  Dienste an den Tagen, fragt die App vorher (**„Ersetzen und eintragen“**). Mutterschutz, Beschäftigungsverbot,
+  Langzeitkrank/Kur und Elternzeit ohne Teilzeit gelten genauso wie beim Urlaub.
+- **Fortbildung und Schule** stehen als ganze Tage **ohne Uhrzeit** im Plan: Das Stundenkonto bekommt die Sollstunden
+  des Tages, Urlaub wird nicht genommen, und sie zählen in keiner Urlaubsliste („Alle Anträge und Urlaube“,
+  Urlaubskonto). Eine Fortbildung mit Uhrzeit oder „Ganze Dauer anrechnen“ wird weiter im Dienstplan eingetragen. So
+  eingetragene Fortbildungen gelten als „von Hand eingetragen“, nie als Fortbildung eines Pflichttermins. Steht an
+  einem Tag schon die Fortbildung eines Pflichttermins oder eine Fortbildung/Schule mit Uhrzeit, bleibt der Tag wie er
+  ist (wie eine andere Abwesenheit).
+- Darunter stehen die eingetragenen Zeiträume des Jahres – **„Eingetragen (Urlaub, ÜF, Fortbildung, Schule)“** und
+  Sonderurlaub mit Begründung – jeweils mit **„Bearbeiten“** und **„Entfernen“**. Die Fortbildung eines Pflichttermins
+  steht dort mit **„aus Termin ‹Titel›“** und ohne Knöpfe (sie wird im Termin geändert). Eine Fortbildung oder Schule
+  mit Uhrzeit steht mit „mit Uhrzeit – ändern im Dienstplan“ und nur mit „Entfernen“ (das Fenster kennt keine Uhrzeit).
+- **„Bearbeiten“** öffnet das Fenster „Abwesenheit bearbeiten – ‹Name›“ mit Art und Daten des Zeitraums (bei einem
+  einzelnen Tag „Ein Tag“); **„Speichern“** ersetzt den alten Zeitraum in einem Schritt durch den neuen, auch mit
+  anderer Art (z. B. Urlaub → ÜF). Tage, die wegfallen, werden wie bei „Entfernen“ frei (Urlaub aus Schließzeiten
+  bleibt), die neuen wie bei „Eintragen“ gebucht. Fragt die App wegen Diensten nach und brichst du ab, bleibt alles wie
+  vorher. Fallen vergangene Tage heraus, warnt die App vorher (sie zählen ohne andere Einträge als Minusstunden).
+  Urlaubskonto, Plan und Stundenkonto folgen von selbst; das Änderungsprotokoll freigegebener Monate zeigt Entfernen und
+  Eintragen nacheinander. Ein genehmigter Antrag bleibt in der Antragsliste unverändert; in „Alle Anträge und Urlaube“
+  gehören die geänderten Tage weiter nach dem Datum zum Antrag (siehe unten).
 
 ### Urlaubsplanung: „Alle Anträge und Urlaube“ und offene Anträge im Jahreskalender
 
@@ -3702,7 +3722,7 @@ nie beides.
 
 ### Sonderurlaub mit Begründung
 
-Beim Eintragen von **Sonderurlaub** (im Dienstplan und unter „Urlaub eintragen“) gibt es das Feld **„Begründung“**:
+Beim Eintragen von **Sonderurlaub** (im Dienstplan und unter „Abwesenheit eintragen“) gibt es das Feld **„Begründung“**:
 eine Auswahl der üblichen Gründe nach TVöD § 29 mit den üblichen Tagen (z. B. „Umzug aus dienstlichem Grund (1 Tag)“)
 oder „Sonstiges“ mit Freitext (höchstens 200 Zeichen). Ein Freitext geht bei jedem Grund.
 
@@ -3710,6 +3730,7 @@ oder „Sonstiges“ mit Freitext (höchstens 200 Zeichen). Ein Freitext geht be
   „Mitarbeiter pflegen“) unter „Zeiten & Urlaub“ bei **„Sonderurlaub ‹Jahr›: ‹n› Tage“**, und die Person selbst unter
   „Mein Urlaub“. Der Dienstplan, das Tablet und die Kollegen sehen nur „Sonderurlaub“.
 - **Ändern:** Denselben Zeitraum mit einer Begründung noch einmal eintragen – dann bekommen die Tage die neue Begründung.
+  Mit **„Bearbeiten“** lassen sich Zeitraum und Begründung ändern (eine leere Begründung lässt die bisherige stehen).
   Entfernen geht wie bisher mit „Entfernen“.
 - **Löschen:** Die Begründungen gehen mit den persönlichen Daten (Kategorie „Sofort“), die Sonderurlaubstage bleiben für
   das Stundenkonto bei den Zeitdaten.
@@ -3969,7 +3990,7 @@ Mitarbeiter kommen nicht heran.
   speichern“ lässt sie für alle weg, der Vorlagen-Editor bietet sie nicht an und lehnt sie ab, und sollte eine alte
   Vorlage doch einen solchen Eintrag enthalten, wird er weder angezeigt noch beim Füllen einer Woche eingetragen.
 - **„Schutzfristen eintragen“** (nur mit „Dienstplan bearbeiten“) trägt „Mutterschutz“ an den Arbeitstagen beider
-  Fristen ein – wie „Urlaub eintragen“: Schließtage, Wochenenden, Feiertage und freie Tage nicht, Krank, Fortbildung u. Ä.
+  Fristen ein – wie „Abwesenheit eintragen“: Schließtage, Wochenenden, Feiertage und freie Tage nicht, Krank, Fortbildung u. Ä.
   bleiben stehen, ein eingetragenes Beschäftigungsverbot wird ohne Rückfrage ersetzt. **Dienste und Urlaub** werden nur
   nach Rückfrage ersetzt; die Frage nennt die Urlaubstage, die **zurückgegeben** werden (Urlaub in der Schutzfrist bzw. im
   Beschäftigungsverbot geht nicht, § 24 MuSchG – Urlaub, Sonderurlaub und Überstundenfrei werden durch den Code ersetzt

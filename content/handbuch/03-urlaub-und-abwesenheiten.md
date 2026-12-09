@@ -29,6 +29,33 @@ einer Druckansicht.
 Bei **„Höchstzahl gleichzeitig im Urlaub“** legst du fest, wie viele höchstens gleichzeitig Urlaub haben sollen. Leer
 heißt: keine Grenze. Im Jahreskalender (**Kalender**) siehst du offene Anträge schraffiert.
 
+## Abwesenheit eintragen
+
+Urlaub, Sonderurlaub, Überstundenfrei, Fortbildung oder Schule trägst du für eine Person auch direkt ein – ohne Antrag.
+
+1. Öffne die Person unter **Mitarbeitende**, Reiter **„Zeiten & Urlaub“**, oder die Seite **Urlaubsplanung**.
+2. Klicke auf **„Abwesenheit eintragen“** (in der Urlaubsplanung wählst du vorher die Person).
+3. Wähle die **Art** und dann **„Ein Tag“** (Datum bei **Am**) oder **„Mehrere Tage“** (**Von** und **Bis**).
+4. Klicke auf **„Eintragen“**.
+
+Eingetragen wird nur an den Arbeitstagen der Person, nicht an Wochenenden, Feiertagen und Schließtagen. Krank, Urlaub
+und andere Abwesenheiten bleiben stehen. Stehen schon Dienste an den Tagen, fragt die App vorher nach.
+
+**Fortbildung und Schule** stehen als ganze Tage ohne Uhrzeit im Dienstplan. Die Person bekommt die Sollstunden des
+Tages gutgeschrieben, Urlaub wird nicht abgezogen. Brauchst du eine Uhrzeit oder „Ganze Dauer anrechnen“, trägst du die
+Fortbildung im Dienstplan ein.
+
+Unter **„Eingetragen (Urlaub, ÜF, Fortbildung, Schule)“** stehen die Zeiträume des Jahres:
+
+- **„Bearbeiten“** öffnet das Fenster mit Art und Daten. Ändere sie und klicke auf **„Speichern“** – der alte
+  Zeitraum wird durch den neuen ersetzt. So musst du bei einem Tippfehler nichts löschen.
+- **„Entfernen“** löscht den Zeitraum; die Tage sind danach wieder frei.
+- Eine Fortbildung aus einem Pflichttermin steht dort mit **„aus Termin …“**. Sie änderst du im Termin, nicht hier.
+- Eine Fortbildung mit Uhrzeit änderst du im Dienstplan; hier lässt sie sich nur entfernen.
+
+> **Tipp:** Fallen beim Bearbeiten oder Entfernen vergangene Tage weg, warnt die App: Ohne andere Einträge zählen diese
+> Tage danach als Minusstunden.
+
 ## Schließzeiten
 
 Schließzeiten (Sommerferien, Brückentage, Konzeptionstage …) trägst du einmal ein, und die App trägt sie bei allen

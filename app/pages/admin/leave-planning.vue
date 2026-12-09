@@ -49,7 +49,7 @@ function saveLimit() {
 
 const daysText = (dates: string[]) => dates.map(date => formatDayShort(date, weekday(date))).join(', ')
 
-// „Urlaub eintragen“ per person, as editing the plan; the own leave only the Träger (others request it).
+// „Abwesenheit eintragen“ per person, as editing the plan; the own leave only the Träger (others request it).
 const { user } = useUserSession()
 const { can } = useCan()
 const entryEmployees = computed(() => (can('plan.edit') ? planning.value?.calendar.employees ?? [] : [])

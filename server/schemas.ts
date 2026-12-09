@@ -434,16 +434,27 @@ const leaveRequestKind = z.enum(['vacation', 'overtime_off']).default('vacation'
 export const leaveRangeQuery = z.object({ from: isoDate, to: isoDate, kind: leaveRequestKind })
 export const leaveRequestSchema = z.object({ from: isoDate, to: isoDate, note: z.string().max(300), kind: leaveRequestKind })
 export const leaveDecisionSchema = z.object({ approve: z.boolean(), note: z.string().max(300), overwrite: z.boolean() })
-const leaveEntryKind = z.enum(['vacation', 'special_leave', 'overtime_off'])
-/** „Urlaub eintragen“ for an employee; `overwrite` replaces duties on the days (asked first). */
+/** „Abwesenheit eintragen“: the leave kinds, Fortbildung and Schule (shared/types/api.ts AbsenceEntryKind). */
+const absenceEntryKind = z.enum(['vacation', 'special_leave', 'overtime_off', 'training', 'school'])
+/** „Abwesenheit eintragen“ for an employee; `overwrite` replaces duties on the days (asked first). */
 export const leaveEntrySchema = z.object({
-  from: isoDate, to: isoDate, kind: leaveEntryKind, overwrite: z.boolean().default(false),
+  from: isoDate, to: isoDate, kind: absenceEntryKind, overwrite: z.boolean().default(false),
   // Sonderurlaub: the reason, checked by the service like in the plan.
   specialLeaveReason: z.string().max(40).nullable().optional(),
   specialLeaveText: z.string().max(1000).nullable().optional(),
 })
-/** „Entfernen“ of a listed leave period. */
-export const leaveEntryRemovalQuery = z.object({ from: isoDate, to: isoDate, kind: leaveEntryKind })
+/** „Bearbeiten“ of a listed period: the period as listed (`old`) is replaced by the new one in one go. */
+export const leaveEntryReplaceSchema = leaveEntrySchema.extend({
+  old: z.object({ from: isoDate, to: isoDate, kind: absenceEntryKind }),
+})
+/**
+ * „Entfernen“ of a listed period; `timed` (Fortbildung, Schule): the period listed with a time, so only such entries go
+ * (without it only the ones without a time).
+ */
+export const leaveEntryRemovalQuery = z.object({
+  from: isoDate, to: isoDate, kind: absenceEntryKind,
+  timed: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+})
 export const pdfQuery = z.object({ path: z.string().max(200), name: z.string().regex(/^[\w.-]{1,80}$/) })
 /** „Kinderakte drucken“: `?sections=master,contacts,…` (shared/domain/childPrint.ts); left out = every section. */
 export const childPrintQuery = z.object({ sections: z.string().max(200).optional() }).transform((query, context) => {

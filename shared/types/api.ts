@@ -3245,12 +3245,30 @@ export type LeaveRequestStatus = 'open' | 'approved' | 'rejected' | 'withdrawn'
 /** 'vacation' = Urlaub (uses leave days), 'overtime_off' = Überstundenfrei (taken from the balance). */
 export type LeaveRequestKind = 'vacation' | 'overtime_off'
 
-/** What „Urlaub eintragen“ writes into the plan: Urlaub, Sonderurlaub or Überstundenfrei (ÜF). */
+/** The leave kinds „Abwesenheit eintragen“ writes into the plan: Urlaub, Sonderurlaub or Überstundenfrei (ÜF). */
 export type LeaveEntryKind = 'vacation' | 'special_leave' | 'overtime_off'
+/**
+ * Everything „Abwesenheit eintragen“ writes: the leave kinds and Fortbildung, Schule (whole days without time, crediting
+ * the daily target; they take no leave days).
+ */
+export type AbsenceEntryKind = LeaveEntryKind | 'training' | 'school'
 
-/** A period of one kind of leave entries (days: leave days for Urlaub, 24/31 December maybe half; else working days). */
+/**
+ * A period of one kind of entries (days: leave days for Urlaub, 24/31 December maybe half; else working days). Only the
+ * employee's leave account lists Fortbildung and Schule; the leave lists („Alle Anträge und Urlaube“) never do.
+ */
 export interface LeaveEntryRange extends LeaveRange {
-  kind: LeaveEntryKind
+  kind: AbsenceEntryKind
+  /**
+   * Fortbildung only: entered by that appointment („Pflichttermin“ with „im Dienstplan eintragen“); it is changed in the
+   * appointment, so the list offers neither „Bearbeiten“ nor „Entfernen“.
+   */
+  fromEvent?: { id: number; title: string }
+  /**
+   * Fortbildung or Schule entered by hand with a time or „Ganze Dauer anrechnen“ (plan cell features): listed with
+   * „Entfernen“ but without „Bearbeiten“ (the dialog would drop the time).
+   */
+  timed?: true
   /**
    * Sonderurlaub only, and only for Leitung/Träger (employees.sickness) or the employee themselves: the reason of the
    * period (a key of SPECIAL_LEAVE_REASONS or null, and the free text); missing otherwise.
@@ -3264,6 +3282,14 @@ export interface LeaveEntryResultDto {
   keptAbsences: number
   /** Sonderurlaub entered again with a reason: the days that already held it and got the new reason (missing = none). */
   reasonUpdated?: number
+}
+
+/**
+ * A period changed with „Bearbeiten“: as entering the new one (days booked, kept absences, Sonderurlaub reasons), and
+ * `freed`: the days of the old period that are empty afterwards.
+ */
+export interface LeaveEditResultDto extends LeaveEntryResultDto {
+  freed: number
 }
 
 /** A removed leave period: the days removed, and the days of the period booked by a closure (they stay). */
@@ -3443,7 +3469,9 @@ export interface LeaveYearRequestDto extends LeaveRequestDto {
  * genehmigt am …“), entered directly in the plan or the year calendar („direkt eingetragen“), or a closure as leave.
  * Days: as the leave account counts them (closures: the leave days the closure took).
  */
-export interface LeaveYearRangeDto extends LeaveEntryRange {
+export interface LeaveYearRangeDto extends Omit<LeaveEntryRange, 'kind' | 'fromEvent' | 'timed'> {
+  /** Leave only: Fortbildung and Schule are no leave. */
+  kind: LeaveEntryKind
   origin: 'request' | 'direct' | 'closure'
   /** origin 'request': the approved request and when it was decided (ISO timestamp). */
   requestId: number | null
