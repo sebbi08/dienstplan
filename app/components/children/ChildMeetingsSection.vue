@@ -78,8 +78,11 @@ function openFillPdf(meeting: ParentMeetingDto) {
   pdfMeeting.value = { id: meeting.id, date: meeting.date, headline: headline(meeting) }
   pdfOpen.value = true
 }
-async function onPdfSaved() {
+/** As after „Bogen ausfüllen“: the record is read again and „Beobachtungen“ scrolls to the new PDF. */
+async function onPdfSaved(id: number) {
   await reloadAll()
+  await nextTick()
+  document.getElementById(`child-form-pdf-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 async function onPdfFailed(error: unknown) {
   if (errorCode(error) === 'child_form_meeting_taken') await reloadAll()

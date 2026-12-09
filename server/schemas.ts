@@ -1172,6 +1172,8 @@ export const childFormPdfFields = z.object({
   date: z.string().max(20).optional(),
   parentMeetingId: z.coerce.number().int().positive().optional(),
 })
+/** „Bearbeiten“ of a PDF observation: next to the file the last change the saver had loaded (409 form_changed otherwise). */
+export const childFormPdfReplaceFields = z.object({ expectedUpdatedAt: z.string().max(40) })
 /**
  * The header of a team meeting; the limits (date, start 0–1439, text lengths, the group, the chosen participants) are
  * checked by the service.

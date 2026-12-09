@@ -10,7 +10,7 @@ import type { IsoDate } from '../../shared/domain/types'
 import type { SessionUser, SnapshotData } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
-  balanceAdjustments, bemProcesses, calendarEventEmployees, changeLog, childAttendanceChanges, childDevelopmentDocs, childNotes, childParentMeetings, children,
+  balanceAdjustments, bemProcesses, calendarEventEmployees, changeLog, childAttendanceChanges, childDevelopmentDocs, childFormPdfEditors, childNotes, childParentMeetings, children,
   earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays,
   formAttachments, formEditors, forms, knowledgeConfirmations, longAbsences, maternityCases, signRequestRecipients, signUnlocks, parentalLeaveBirths, parentalLeaves,
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
@@ -213,6 +213,8 @@ const IMMEDIATE_ROWS: readonly EmployeeRows[] = [
   { table: notifications, column: notifications.employeeId },
   { table: weekTemplateEntries, column: weekTemplateEntries.employeeId },
   { table: formEditors, column: formEditors.employeeId },
+  // The same unlock for a single PDF observation of a child.
+  { table: childFormPdfEditors, column: childFormPdfEditors.employeeId },
   // When the person last opened a child form (for the marker of changes since then).
   { table: formReads, column: formReads.employeeId },
   { table: terminalUnlocks, column: terminalUnlocks.employeeId },

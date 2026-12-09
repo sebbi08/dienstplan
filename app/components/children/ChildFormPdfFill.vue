@@ -2,6 +2,7 @@
 import { isValidIsoDate, todayIso } from '#shared/domain/dates'
 import type { ChildRecordDto, PrintTemplateDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { errorCode } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { searchTargets } from '~/utils/pdfFill'
 import { templateFileUrl, templatePath } from '~/utils/printTemplates'
@@ -70,8 +71,10 @@ async function save(pdf: Blob) {
     emit('saved', id)
   }
   catch (error) {
-    // The fill view shows the error and stays open with the input; the parent may re-read (e.g. the meeting is taken).
+    // The fill view shows the error and stays open with the input; the parent may re-read. A meeting someone else
+    // linked meanwhile takes no PDF at all, so the view closes (the error says the meeting has an item already).
     emit('failed', error)
+    if (errorCode(error) === 'child_form_meeting_taken') filling.value = false
     throw error
   }
 }

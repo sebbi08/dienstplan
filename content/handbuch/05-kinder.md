@@ -28,9 +28,11 @@ Tipp springt zum Abschnitt.
   Kinder → Bezugserzieher** – mit „Kommen dazu“ für künftige Kinder und Hinweisen auf Kinder ohne Bezugserzieher.
 - **Beobachtungen:** Mit **„Bogen anlegen“** wählst du **„Bogen“** oder **„PDF-Vorlage“** (eine PDF-Vorlage aus
   „Dokumente → Vorlagen“, am Bildschirm ausgefüllt). Das PDF steht dann mit dem Zeichen „PDF“ zwischen den Bögen, nicht
-  unter „Dokumente“; mit **„Bearbeiten“** füllst du es weiter aus. Beim Elterngespräch gibt es dafür **„Bogen
-  ausfüllen“** und **„PDF ausfüllen“** – ein Gespräch hat einen Bogen oder ein PDF. Unter **Kinder → Kinder →
-  Übersicht** zeigt der Reiter **„Beobachtungen“**, wann bei jedem Kind zuletzt etwas ausgefüllt wurde.
+  unter „Dokumente“; mit **„Bearbeiten“** füllst du es weiter aus. Wie bei einem Bogen schalten Leitung und Träger mit
+  **„Mitarbeiter freischalten“** auch Mitarbeitende anderer Gruppen für ein PDF frei (am Tablet). Beim Elterngespräch
+  gibt es dafür **„Bogen ausfüllen“** und **„PDF ausfüllen“** – ein Gespräch hat einen Bogen oder ein PDF. Unter
+  **Kinder → Kinder → Übersicht** zeigt der Reiter **„Beobachtungen“** bei jedem Kind die letzte Beobachtung (nach
+  ihrem Datum), alle Beobachtungen und ihre Anzahl.
 
 Daten tippst du als TT.MM.JJJJ – die Punkte kommen von selbst.
 

@@ -14,7 +14,7 @@ import type {
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
-  childFormPdfs, childGroupChanges, childParentMeetings, employees, facilities, formAttachments, formEditors, formRevisions, forms, groups,
+  childFormPdfEditors, childFormPdfs, childGroupChanges, childParentMeetings, employees, facilities, formAttachments, formEditors, formRevisions, forms, groups,
 } from '../db/schema'
 import { assertGroupRight, loadChild, type ChildRow } from '../lib/childRecord'
 import type { ChildViewer } from '../lib/childViewer'
@@ -101,7 +101,7 @@ function loadForm(db: Db, viewer: ChildViewer, formId: number, now: Date, settle
 }
 
 /** The viewer as the form rules see it, for this child (own group = the person's home group, see `inHomeGroup`). */
-export const asRightViewer =(viewer: ChildViewer, child: VisibleChild): ChildFormViewer => ({
+export const asRightViewer = (viewer: ChildViewer, child: VisibleChild): ChildFormViewer => ({
   permissions: viewer.permissions, onTablet: viewer.onTablet, employeeId: viewer.employeeId, canSeeChild: true,
   ownGroup: child.ownGroup,
 })
@@ -113,6 +113,17 @@ function editorsOf(db: Db, formIds: number[]): Map<number, Set<number>> {
   for (const row of db.select({ formId: formEditors.formId, employeeId: formEditors.employeeId }).from(formEditors)
     .where(inArray(formEditors.formId, formIds)).all()) {
     result.get(row.formId)!.add(row.employeeId)
+  }
+  return result
+}
+
+/** The employees unlocked for each of these PDF observations („Mitarbeiter freischalten“, as for a Bogen). */
+export function pdfEditorsOf(db: Db, pdfIds: number[]): Map<number, Set<number>> {
+  const result = new Map<number, Set<number>>(pdfIds.map(id => [id, new Set()]))
+  if (pdfIds.length === 0) return result
+  for (const row of db.select({ pdfId: childFormPdfEditors.pdfId, employeeId: childFormPdfEditors.employeeId }).from(childFormPdfEditors)
+    .where(inArray(childFormPdfEditors.pdfId, pdfIds)).all()) {
+    result.get(row.pdfId)!.add(row.employeeId)
   }
   return result
 }
@@ -173,15 +184,16 @@ export function listChildForms(db: Db, viewer: ChildViewer, childId: number, now
     : []
   const pdfRows: PdfMetaRow[] = db.select(PDF_META).from(childFormPdfs).where(eq(childFormPdfs.childId, childId))
     .orderBy(desc(childFormPdfs.formDate), desc(childFormPdfs.id)).all()
+  const pdfEditors = pdfEditorsOf(db, pdfRows.map(row => row.id))
   return {
     forms: rows.map(row => toListItem(row, access(viewer, child, row, editors.get(row.id)!), viewer, child)),
-    pdfs: pdfRows.map(row => toPdfItem(row, access(viewer, child, { id: row.id, kind: 'child' }, NO_EDITORS), viewer, child)),
+    pdfs: pdfRows.map(row => toPdfItem(row, access(viewer, child, { id: row.id, kind: 'child' }, pdfEditors.get(row.id)!), viewer, child)),
     canCreate,
     templates,
   }
 }
 
-/** Nobody is unlocked for a PDF observation: the rights of the Bögen without „Mitarbeiter freischalten“. */
+/** No unlocked employees: for the rights on a child's forms in general (overview), where no single form counts. */
 export const NO_EDITORS: ReadonlySet<number> = new Set()
 
 /** Every column of a PDF observation except the file itself (lists never pull the bytes out of the database). */
@@ -247,7 +259,8 @@ export function assertNotArchived(child: VisibleChild): void {
  * linked is 409 child_form_meeting_taken.
  */
 export function assertMeetingFree(db: Db, meetingId: number): void {
-  const taken = db.select({ id: forms.id }).from(forms).where(eq(forms.parentMeetingId, meetingId)).get()
+  // Only a Bogen of the child counts, as `meetingsOf` shows it (a linked row of another kind would block forever).
+  const taken = db.select({ id: forms.id }).from(forms).where(and(eq(forms.parentMeetingId, meetingId), eq(forms.kind, 'child'))).get()
     ?? db.select({ id: childFormPdfs.id }).from(childFormPdfs).where(eq(childFormPdfs.parentMeetingId, meetingId)).get()
   if (taken) throw new ServiceError(409, 'child_form_meeting_taken')
 }
@@ -367,6 +380,26 @@ export function listChildFormEditors(db: Db, viewer: ChildViewer, formId: number
 }
 
 /**
+ * The employees to unlock (each once) for a Bogen or a PDF observation: employees of the viewer's facility (404
+ * employee_not_found for any other); nobody who has left is unlocked anew (409 employee_inactive), a grant they
+ * already have (`current`) may stay until it is revoked.
+ */
+export function checkedEditors(
+  db: Db, viewer: ChildViewer, employeeIds: number[], current: ReadonlySet<number>, now: Date,
+): number[] {
+  const wanted = [...new Set(employeeIds)]
+  if (wanted.length === 0) return wanted
+  const known = db.select({ id: employees.id, leftOn: employees.leftOn }).from(employees)
+    .where(and(inArray(employees.id, wanted), eq(employees.facilityId, viewer.facilityId))).all()
+  if (known.length !== wanted.length) throw new ServiceError(404, 'employee_not_found')
+  const today = nowInBerlin(now).date
+  if (known.some(employee => !current.has(employee.id) && employee.leftOn !== null && employee.leftOn < today)) {
+    throw new ServiceError(409, 'employee_inactive')
+  }
+  return wanted
+}
+
+/**
  * „Mitarbeiter freischalten“: the form's unlocked employees become exactly these employees of the facility (404
  * employee_not_found for any other); grants that stay keep their date, new ones are stored with the manager's name.
  * Leitung and Träger only; returns the new list.
@@ -378,18 +411,8 @@ export function setChildFormEditors(
   assertManager(viewer)
   assertNotInfoForm(form)
   assertNotArchived(child)
-  const wanted = [...new Set(employeeIds)]
   const current = editorsOf(db, [form.id]).get(form.id)!
-  if (wanted.length > 0) {
-    const known = db.select({ id: employees.id, leftOn: employees.leftOn }).from(employees)
-      .where(and(inArray(employees.id, wanted), eq(employees.facilityId, viewer.facilityId))).all()
-    if (known.length !== wanted.length) throw new ServiceError(404, 'employee_not_found')
-    // Nobody who has left is unlocked anew (a grant they already have may stay until it is revoked).
-    const today = nowInBerlin(now).date
-    if (known.some(employee => !current.has(employee.id) && employee.leftOn !== null && employee.leftOn < today)) {
-      throw new ServiceError(409, 'employee_inactive')
-    }
-  }
+  const wanted = checkedEditors(db, viewer, employeeIds, current, now)
   const at = now.toISOString()
   db.transaction((tx) => {
     const gone = [...current].filter(id => !wanted.includes(id))

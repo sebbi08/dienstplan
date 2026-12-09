@@ -4127,7 +4127,7 @@ export const de = {
     readOnlyArchived: 'Archiv – nur lesen',
     readOnlyBadge: 'nur lesen',
     editors: 'Mitarbeitende freischalten',
-    editorsHint: 'Die ausgewählten Mitarbeitenden können diesen Bogen am Tablet ändern. Wer keine Stammgruppe hat oder aus einer anderen Einrichtung aushilft, braucht die Freischaltung.',
+    editorsHint: 'Die ausgewählten Mitarbeitenden können diesen Bogen bzw. dieses PDF am Tablet ändern. Wer keine Stammgruppe hat oder aus einer anderen Einrichtung aushilft, braucht die Freischaltung.',
     editorsHintMore: 'Ohne Freischaltung können das am Tablet: der Bezugserzieher und Mitarbeitende, deren Stammgruppe die Gruppe des Kindes ist, wenn der Träger „Bögen: eigene Gruppe“ für sie eingeschaltet hat.',
     editorsSaved: 'Freischaltung gespeichert',
     delete: 'Löschen',

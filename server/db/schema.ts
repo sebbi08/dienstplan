@@ -2115,6 +2115,18 @@ export const childFormPdfs = sqliteTable('child_form_pdfs', {
 ])
 
 /**
+ * „Mitarbeiter freischalten“ for one PDF observation, as `form_editors` for a Bogen: the employees Leitung or Träger
+ * unlocked to fill it further at the tablet. Goes with the PDF (and so with the child) and with the employee.
+ */
+export const childFormPdfEditors = sqliteTable('child_form_pdf_editors', {
+  pdfId: integer('pdf_id').notNull().references(() => childFormPdfs.id, { onDelete: 'cascade' }),
+  employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
+  grantedAt: text('granted_at').notNull(),
+  /** Name of the manager at the time. */
+  grantedBy: text('granted_by').notNull().default(''),
+}, table => [primaryKey({ columns: [table.pdfId, table.employeeId] }), index('child_form_pdf_editors_employee').on(table.employeeId)])
+
+/**
  * A file (PDF, JPEG or PNG) attached to an accident report, e.g. a photo of the injury or a doctor's note; stored like
  * the child documents (in the database, the type judged by the first bytes, the same size limit). Goes with the form.
  */

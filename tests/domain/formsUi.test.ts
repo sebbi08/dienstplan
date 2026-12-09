@@ -3,7 +3,7 @@ import type { FormContent, FormSection } from '../../shared/domain/forms'
 import type { ChildFormDto, TeamMeetingDto } from '../../shared/types/api'
 import { de } from '../../app/locales/de'
 import {
-  blankSheet, childSheet, compareLabels, comparableGroups, observationEntries, teamSheet, filledAnswers, isBlank, milestoneColumns, olderAndNewer, panelDirty, putAnswersTo,
+  blankSheet, childSheet, compareLabels, comparableGroups, observationEntries, observationTemplatesKey, teamSheet, filledAnswers, isBlank, milestoneColumns, olderAndNewer, panelDirty, putAnswersTo,
   saveAnswers, sectionBlocks, sectionHasRating, templatePickerItems,
 } from '../../app/utils/forms'
 
@@ -299,5 +299,14 @@ describe('„Beobachtungen“: Bögen and PDF observations as one list', () => {
       .toEqual(['pdf:7', 'form:1', 'form:2', 'pdf:8', 'form:3', 'pdf:9'])
     expect(observationEntries([], pdfs).map(entry => entry.item.id)).toEqual([7, 8, 9])
     expect(observationEntries(forms, [])).toHaveLength(3)
+  })
+
+  it('keeps the PDF templates offered per facility and per person who unlocked the tablet', () => {
+    const keys = [
+      observationTemplatesKey(1, true, 5), observationTemplatesKey(1, true, 6), observationTemplatesKey(1, true, null),
+      observationTemplatesKey(2, true, 5), observationTemplatesKey(1, false, null), observationTemplatesKey(2, false, null),
+    ]
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(observationTemplatesKey(1, true, 5)).toBe(observationTemplatesKey(1, true, 5))
   })
 })

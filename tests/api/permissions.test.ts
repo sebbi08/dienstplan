@@ -115,7 +115,7 @@ const CHILD_FORM_ROUTES = [
 /** The PDF templates filled as observations („Beobachtungen“, badge „PDF“): the rights of the Bögen, checked by the service. */
 const CHILD_FORM_PDF_ROUTES = [
   'children/[id]/form-pdfs.post.ts', 'child-form-pdfs/[id]/file.get.ts', 'child-form-pdfs/[id]/file.put.ts',
-  'child-form-pdfs/[id].delete.ts',
+  'child-form-pdfs/[id].delete.ts', 'child-form-pdfs/[id]/editors.get.ts', 'child-form-pdfs/[id]/editors.put.ts',
 ]
 /**
  * The child pages check with requireChildPermission(: an account needs children.ownAccount besides the key (403

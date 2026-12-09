@@ -394,6 +394,14 @@ export function blankSheet(
   }
 }
 
+/**
+ * The cache key of the PDF templates offered for an observation: they depend on the facility and, at the tablet, on
+ * the person who unlocked it (their home group decides „Gilt für“), so each of them has a list of its own.
+ */
+export function observationTemplatesKey(facilityId: number | null, onTablet: boolean, unlockedEmployeeId: number | null): string {
+  return `observation-pdf-templates:${facilityId ?? '-'}:${onTablet ? `tablet:${unlockedEmployeeId ?? '-'}` : 'office'}`
+}
+
 /** An entry of „Beobachtungen“: a Bogen or a PDF observation. */
 export type ObservationEntry<F, P> = { type: 'form'; item: F } | { type: 'pdf'; item: P }
 

@@ -1,20 +1,24 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { childFormPdfs, children, forms, formTemplates, templateCategories } from '../../server/db/schema'
+import { childFormPdfEditors, childFormPdfs, children, forms, formTemplates, templateCategories } from '../../server/db/schema'
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { ServiceError } from '../../server/lib/errors'
 import { listDocuments } from '../../server/services/childDocuments'
 import {
-  createChildFormPdf, deleteChildFormPdf, readChildFormPdfFile, replaceChildFormPdfFile, templateViewerOf,
+  createChildFormPdf, deleteChildFormPdf, listChildFormPdfEditors, readChildFormPdfFile, replaceChildFormPdfFile, setChildFormPdfEditors,
+  templateViewerOf,
 } from '../../server/services/childFormPdfs'
 import { createChildForm, deleteChildForm, listChildForms, overviewFormsOf } from '../../server/services/childForms'
 import { childMovePreview, moveChildToFacility } from '../../server/services/childMoves'
 import { childrenOverview, deleteChild } from '../../server/services/children'
+import { setReadAccess } from '../../server/services/groupReadAccess'
 import { addMeeting, deleteMeeting, meetingsOf } from '../../server/services/parentMeetings'
 import { uploadTemplate } from '../../server/services/printTemplates'
+import { resolveChildViewer } from '../../server/services/tabletUnlock'
 import { createCategory } from '../../server/services/templateCategories'
 import type { AudienceKey } from '../../shared/domain/audience'
+import type { SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, permissionsOf } from '../helpers/fixtures'
 
 const NOW = new Date('2026-10-20T08:00:00Z')
@@ -53,14 +57,18 @@ describe('PDF observations (PDF templates filled in „Beobachtungen“)', () =>
   let emilTablet: ChildViewer
   /** Berta at the tablet without an account, of another group that may read the Bären. */
   let bertaTablet: ChildViewer
+  let berta: number
+  let emil: number
+  let foxOnly: number
 
   beforeEach(() => {
     db = createTestDb()
+    accounts.clear()
     groupA = addGroup(db, 1, 'Bären')
     groupB = addGroup(db, 1, 'Füchse')
     anna = addEmployee(db, 'Anna', { groupId: groupA })
-    const berta = addEmployee(db, 'Berta', { groupId: groupB })
-    const emil = addEmployee(db, 'Emil', { groupId: groupA })
+    berta = addEmployee(db, 'Berta', { groupId: groupB })
+    emil = addEmployee(db, 'Emil', { groupId: groupA })
     const annaUser = addUser(db, 'anna', 'observer', anna).id
     const leitungUser = addUser(db, 'leitung', 'admin')
     leitung = asChildViewer(leitungUser)
@@ -81,8 +89,21 @@ describe('PDF observations (PDF templates filled in „Beobachtungen“)', () =>
     const closed = createCategory(db, actor, { name: 'Leitung', audience: ['admin'] })
     template = uploadTemplate(db, actor, { title: 'Entwicklungsbogen', scope: 'facility', categoryId: open, audience: ALL }, { ...pdf('blank'), filename: 'e.pdf' }, NOW)
     leitungOnly = uploadTemplate(db, actor, { title: 'Intern', scope: 'facility', categoryId: closed, audience: ALL }, { ...pdf('blank'), filename: 'i.pdf' }, NOW)
+    // „Gilt für“ the Füchse only.
+    foxOnly = uploadTemplate(db, actor, {
+      title: 'Füchse-Bogen', scope: 'facility', categoryId: open, audience: ALL, groupTargets: [{ facilityId: 1, groupIds: [groupB] }],
+    }, { ...pdf('blank'), filename: 'f.pdf' }, NOW)
   })
 
+  /** The PDF's last change as the saver loaded it. */
+  const stamp = (id: number) => db.select({ updatedAt: childFormPdfs.updatedAt }).from(childFormPdfs).where(eq(childFormPdfs.id, id)).get()?.updatedAt ?? ''
+  const replace = (viewer: ChildViewer, id: number, file: { data: Buffer }, now = LATER) => replaceChildFormPdfFile(db, viewer, id, file, stamp(id), now)
+  const accounts = new Map<string, SessionUser>()
+  /** An own account (Gruppenleitung: children.ownAccount, childForms.group) for the employee, made once per test. */
+  const addOnce = (name: string, employeeId: number) => {
+    if (!accounts.has(name)) accounts.set(name, addUser(db, name, 'group_lead', employeeId))
+    return accounts.get(name)!
+  }
   const create = (viewer: ChildViewer, input: { templateId?: number; date?: string; parentMeetingId?: number } = {}, childId = kid, now = NOW) =>
     createChildFormPdf(db, viewer, childId, { templateId: template, ...(input.parentMeetingId === undefined ? { date: '2026-10-15' } : {}), ...input }, pdf(), now)
 
@@ -104,15 +125,15 @@ describe('PDF observations (PDF templates filled in „Beobachtungen“)', () =>
     const id = create(leitung)
     expect(create(emilTablet)).toBeGreaterThan(id)
     // The key educator and the staff of the child's group fill it further.
-    replaceChildFormPdfFile(db, annaTablet, id, pdf('by Anna'), LATER)
+    replace(annaTablet, id, pdf('by Anna'), LATER)
     expect(readChildFormPdfFile(db, leitung, id, NOW).data.toString()).toContain('by Anna')
     expect(listChildForms(db, leitung, kid, NOW).pdfs.find(entry => entry.id === id)).toMatchObject({ updatedBy: 'Anna', updatedAt: LATER.toISOString() })
-    replaceChildFormPdfFile(db, emilTablet, id, pdf('by Emil'), LATER)
+    replace(emilTablet, id, pdf('by Emil'), LATER)
     // Berta of another group reads, nothing more.
     expect(listChildForms(db, bertaTablet, kid, NOW)).toMatchObject({ canCreate: false, pdfs: [{ right: 'read', canManage: false }, { right: 'read' }] })
     expect(readChildFormPdfFile(db, bertaTablet, id, NOW).data.toString()).toContain('by Emil')
     expect(failure(() => create(bertaTablet))).toBe('403 forbidden')
-    expect(failure(() => replaceChildFormPdfFile(db, bertaTablet, id, pdf(), LATER))).toBe('403 forbidden')
+    expect(failure(() => replace(bertaTablet, id, pdf(), LATER))).toBe('403 forbidden')
     expect(failure(() => deleteChildFormPdf(db, annaTablet, id, NOW))).toBe('403 forbidden')
     expect(failure(() => deleteChildFormPdf(db, emilTablet, id, NOW))).toBe('403 forbidden')
     deleteChildFormPdf(db, leitung, id, NOW)
@@ -123,7 +144,7 @@ describe('PDF observations (PDF templates filled in „Beobachtungen“)', () =>
     const id = create(leitung, {}, hiddenKid)
     expect(failure(() => create(emilTablet, {}, hiddenKid))).toBe('404 child_not_found')
     expect(failure(() => readChildFormPdfFile(db, emilTablet, id, NOW))).toBe('404 child_not_found')
-    expect(failure(() => replaceChildFormPdfFile(db, emilTablet, id, pdf(), NOW))).toBe('404 child_not_found')
+    expect(failure(() => replace(emilTablet, id, pdf(), NOW))).toBe('404 child_not_found')
     expect(failure(() => deleteChildFormPdf(db, emilTablet, id, NOW))).toBe('404 child_not_found')
     const other = asChildViewer(addUser(db, 'leitung2', 'admin', null, addFacility(db, 'Krippe')))
     expect(failure(() => readChildFormPdfFile(db, other, id, NOW))).toBe('404 form_pdf_not_found')
@@ -138,13 +159,76 @@ describe('PDF observations (PDF templates filled in „Beobachtungen“)', () =>
     expect(templateViewerOf(db, leitung)).toMatchObject({ role: 'admin', homeGroupId: null })
   })
 
+  it('judges „Gilt für“ by the home group of the person who unlocked the tablet', () => {
+    // Anna and Emil (Bären) do not see the Füchse template; Berta (Füchse) fills it for a Füchse child.
+    expect(failure(() => create(annaTablet, { templateId: foxOnly }))).toBe('404 print_template_not_found')
+    expect(failure(() => create(emilTablet, { templateId: foxOnly }))).toBe('404 print_template_not_found')
+    expect(create(bertaTablet, { templateId: foxOnly }, hiddenKid)).toBeGreaterThan(0)
+    expect(listChildForms(db, leitung, hiddenKid, NOW).pdfs.map(entry => entry.title)).toEqual(['Füchse-Bogen'])
+  })
+
+  it('with the own account: staff of the child\'s group create and edit, staff of another group only read; templates need „Vorlagen ansehen“', () => {
+    const emilAccount = () => resolveChildViewer(db, addOnce('emil', emil), undefined, NOW)
+    const id = create(emilAccount())
+    replace(emilAccount(), id, pdf('by Emil at the office'))
+    expect(listChildForms(db, emilAccount(), kid, NOW)).toMatchObject({ canCreate: true, pdfs: [{ id, right: 'edit', canManage: false }] })
+    expect(failure(() => deleteChildFormPdf(db, emilAccount(), id, NOW))).toBe('403 forbidden')
+    // Berta's account (Füchse) once her group may read the Bären: read only.
+    setReadAccess(db, 1, groupB, [groupA])
+    const bertaAccount = resolveChildViewer(db, addOnce('berta', berta), undefined, NOW)
+    expect(listChildForms(db, bertaAccount, kid, NOW)).toMatchObject({ canCreate: false, pdfs: [{ id, right: 'read' }] })
+    expect(readChildFormPdfFile(db, bertaAccount, id, NOW).data.toString()).toContain('by Emil at the office')
+    expect(failure(() => create(bertaAccount))).toBe('403 forbidden')
+    expect(failure(() => replace(bertaAccount, id, pdf()))).toBe('403 forbidden')
+    // An office account without „Vorlagen ansehen“ picks no template.
+    const noTemplates: ChildViewer = { ...leitung, permissions: new Set([...leitung.permissions].filter(key => key !== 'printTemplates.view')) }
+    expect(failure(() => create(noTemplates))).toBe('404 print_template_not_found')
+  })
+
+  it('„Mitarbeiter freischalten“: an unlocked employee of another group edits that one PDF at the tablet until revoked; only managers unlock', () => {
+    const id = create(leitung)
+    const other = create(leitung, { date: '2026-10-01' })
+    expect(failure(() => replace(bertaTablet, id, pdf()))).toBe('403 forbidden')
+    expect(failure(() => setChildFormPdfEditors(db, annaTablet, id, [berta], NOW))).toBe('403 forbidden')
+    expect(failure(() => listChildFormPdfEditors(db, emilTablet, id, NOW))).toBe('403 forbidden')
+    expect(setChildFormPdfEditors(db, leitung, id, [berta], NOW)).toEqual([
+      { employeeId: berta, name: 'Berta', grantedAt: NOW.toISOString(), grantedBy: 'leitung' },
+    ])
+    expect(listChildForms(db, bertaTablet, kid, NOW).pdfs.map(entry => [entry.id, entry.right])).toEqual([[id, 'edit'], [other, 'read']])
+    replace(bertaTablet, id, pdf('by Berta'))
+    expect(listChildForms(db, leitung, kid, NOW).pdfs[0]).toMatchObject({ id, updatedBy: 'Berta' })
+    expect(failure(() => replace(bertaTablet, other, pdf()))).toBe('403 forbidden')
+    // A grant that stays keeps its date; revoking takes the right away again.
+    setChildFormPdfEditors(db, leitung, id, [berta, berta], LATER)
+    expect(listChildFormPdfEditors(db, leitung, id, NOW).map(editor => editor.grantedAt)).toEqual([NOW.toISOString()])
+    setChildFormPdfEditors(db, leitung, id, [], LATER)
+    expect(failure(() => replace(bertaTablet, id, pdf()))).toBe('403 forbidden')
+    // Only employees of the facility who have not left are unlocked anew.
+    const foreign = addEmployee(db, 'Fremd', { facilityId: addFacility(db, 'Krippe') })
+    expect(failure(() => setChildFormPdfEditors(db, leitung, id, [foreign], NOW))).toBe('404 employee_not_found')
+    const left = addEmployee(db, 'Carla', { groupId: groupA, leftOn: '2026-10-19' })
+    expect(failure(() => setChildFormPdfEditors(db, leitung, id, [left], NOW))).toBe('409 employee_inactive')
+    // The grants go with the PDF.
+    setChildFormPdfEditors(db, leitung, id, [berta], NOW)
+    deleteChildFormPdf(db, leitung, id, NOW)
+    expect(db.select().from(childFormPdfEditors).all()).toEqual([])
+  })
+
+  it('„Bearbeiten“ does not overwrite a save made in between (409 form_changed)', () => {
+    const id = create(leitung)
+    const loaded = stamp(id)
+    replaceChildFormPdfFile(db, annaTablet, id, pdf('first'), loaded, LATER)
+    expect(failure(() => replaceChildFormPdfFile(db, emilTablet, id, pdf('second'), loaded, LATER))).toBe('409 form_changed')
+    expect(readChildFormPdfFile(db, leitung, id, NOW).data.toString()).toContain('first')
+  })
+
   it('checks the day and the file', () => {
     expect(failure(() => createChildFormPdf(db, leitung, kid, { templateId: template }, pdf(), NOW))).toBe('400 child_form_date_invalid')
     expect(failure(() => create(leitung, { date: '2026-02-30' }))).toBe('400 child_form_date_invalid')
     const png = { data: Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0]) }
     expect(failure(() => createChildFormPdf(db, leitung, kid, { templateId: template, date: '2026-10-15' }, png, NOW))).toBe('400 form_pdf_type_invalid')
     const id = create(leitung)
-    expect(failure(() => replaceChildFormPdfFile(db, leitung, id, png, NOW))).toBe('400 form_pdf_type_invalid')
+    expect(failure(() => replace(leitung, id, png, NOW))).toBe('400 form_pdf_type_invalid')
   })
 
   it('from a parent meeting: its day, linked; one linked item per meeting (a Bogen or a PDF), „PDF öffnen“ through pdfId', () => {
@@ -164,6 +248,17 @@ describe('PDF observations (PDF templates filled in „Beobachtungen“)', () =>
     expect(failure(() => create(leitung, { parentMeetingId: meeting }, hiddenKid))).toBe('404 meeting_not_found')
   })
 
+  it('a linked row of another kind (broken data) does not take the meeting, as the meeting shows it free', () => {
+    const meeting = addMeeting(db, leitung, kid, { date: '2026-10-05', start: 840, end: null, kind: 'development', participants: '' }, NOW)
+    db.insert(forms).values({
+      facilityId: 1, kind: 'accident', title: 'Unfall', content: '{"sections":[]}', createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(),
+      childId: kid, parentMeetingId: meeting,
+    }).run()
+    expect(meetingsOf(db, leitung, kid, NOW).map(entry => [entry.formId, entry.pdfId])).toEqual([[null, null]])
+    const id = create(leitung, { parentMeetingId: meeting })
+    expect(meetingsOf(db, leitung, kid, NOW)[0]!.pdfId).toBe(id)
+  })
+
   it('deleting the PDF frees its meeting; deleting the meeting keeps the PDF', () => {
     const meeting = addMeeting(db, leitung, kid, { date: '2026-10-05', start: 840, end: null, kind: 'development', participants: '' }, NOW)
     const id = create(leitung, { parentMeetingId: meeting })
@@ -179,7 +274,7 @@ describe('PDF observations (PDF templates filled in „Beobachtungen“)', () =>
     db.update(children).set({ leftOn: '2026-07-31' }).where(eq(children.id, kid)).run()
     expect(listChildForms(db, leitung, kid, NOW)).toMatchObject({ canCreate: false, pdfs: [{ id, right: 'read', canManage: false }] })
     expect(failure(() => create(leitung))).toBe('409 child_archived')
-    expect(failure(() => replaceChildFormPdfFile(db, leitung, id, pdf(), NOW))).toBe('409 child_archived')
+    expect(failure(() => replace(leitung, id, pdf(), NOW))).toBe('409 child_archived')
     expect(failure(() => deleteChildFormPdf(db, leitung, id, NOW))).toBe('409 child_archived')
     expect(readChildFormPdfFile(db, leitung, id, NOW).data).toEqual(pdf().data)
   })

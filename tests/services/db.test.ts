@@ -3221,10 +3221,10 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(count(sqlite, 'child_form_pdfs')).toBe(0)
   })
 
-  it('0163 adds the tab „Beobachtungen“ after the last tab of every facility, once', () => {
+  it('0163 adds the tab „Beobachtungen“ after the last tab of every facility with tabs, once', () => {
     const { db, sqlite } = databaseAt('0162')
-    sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe'), (3, 'Hort')`)
-    sqlite.exec(`DELETE FROM child_overview_sheets WHERE facility_id IN (2, 3)`)
+    sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe'), (3, 'Hort'), (4, 'Ohne Reiter')`)
+    sqlite.exec(`DELETE FROM child_overview_sheets WHERE facility_id IN (2, 3, 4)`)
     sqlite.exec(`INSERT INTO child_overview_sheets (facility_id, name, sort_order, columns) VALUES (2, 'Eigener', 4, '[]'), (3, 'Beobachtungen', 0, '[]')`)
     const before = sqlite.prepare('SELECT * FROM child_overview_sheets ORDER BY id').all()
     migrateThrough(db, '0163')
@@ -3233,12 +3233,30 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     const lastOf = (facility: number) => Math.max(...(before as { facility_id: number; sort_order: number }[])
       .filter(row => row.facility_id === facility).map(row => row.sort_order))
     const columns = [{ type: 'field', key: 'lastForm' }, { type: 'field', key: 'allForms' }, { type: 'field', key: 'formCount' }]
-    // Facility 3 has a tab of that name already and keeps it as it is.
+    // Facility 3 has a tab of that name already and keeps it as it is; facility 4 deleted all its tabs and stays without.
     expect(added.map(row => ({ ...row, columns: JSON.parse(row.columns) }))).toEqual([
       { facility_id: 1, name: 'Beobachtungen', sort_order: lastOf(1) + 1, columns },
       { facility_id: 2, name: 'Beobachtungen', sort_order: 5, columns },
     ])
     expect(sqlite.prepare('SELECT * FROM child_overview_sheets ORDER BY id').all().slice(0, before.length)).toEqual(before)
+  })
+
+  it('0165 only adds the empty unlocks of PDF observations, gone with the PDF and with the employee', () => {
+    const { db, sqlite } = databaseAt('0164')
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 1, 'Sommer', 'Lena', '2022-03-15', 'x')`)
+    sqlite.exec(`INSERT INTO employees (id, name, short_name) VALUES (1, 'Anna', 'An'), (2, 'Berta', 'Be')`)
+    sqlite.exec(`INSERT INTO child_form_pdfs (id, facility_id, child_id, title, form_date, size, data, created_at, updated_at)
+      VALUES (1, 1, 1, 'Bogen', '2026-10-05', 4, X'25504446', 'x', 'x')`)
+    const before = sqlite.prepare('SELECT id, title FROM child_form_pdfs').all()
+    migrateThrough(db, '0165')
+    expect(sqlite.prepare('SELECT id, title FROM child_form_pdfs').all()).toEqual(before)
+    expect(count(sqlite, 'child_form_pdf_editors')).toBe(0)
+    sqlite.exec(`INSERT INTO child_form_pdf_editors (pdf_id, employee_id, granted_at) VALUES (1, 1, 'x'), (1, 2, 'x')`)
+    expect(() => sqlite.exec(`INSERT INTO child_form_pdf_editors (pdf_id, employee_id, granted_at) VALUES (1, 1, 'y')`)).toThrow(/UNIQUE|PRIMARY/)
+    sqlite.exec('DELETE FROM employees WHERE id = 2')
+    expect(sqlite.prepare('SELECT employee_id, granted_by FROM child_form_pdf_editors').all()).toEqual([{ employee_id: 1, granted_by: '' }])
+    sqlite.exec('DELETE FROM child_form_pdfs WHERE id = 1')
+    expect(count(sqlite, 'child_form_pdf_editors')).toBe(0)
   })
 
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {

@@ -1,4 +1,5 @@
 import type { ChildFormsDto, PrintTemplateDto } from '#shared/types/api'
+import { observationTemplatesKey } from '~/utils/forms'
 
 /**
  * The child's observation forms and PDF observations (with the viewer's rights and the templates to start a Bogen
@@ -7,30 +8,45 @@ import type { ChildFormsDto, PrintTemplateDto } from '#shared/types/api'
  * `openPdfRequest` the same for a PDF observation („PDF öffnen“).
  */
 export function useChildForms(childId: number) {
-  const { data, refresh } = useFetch<ChildFormsDto>(`/api/children/${childId}/forms`, {
+  const { data, refresh, error } = useFetch<ChildFormsDto>(`/api/children/${childId}/forms`, {
     key: `child-forms-${childId}`, default: () => ({ forms: [], pdfs: [], canCreate: false, templates: [] }),
   })
   const openRequest = useState<number | null>(`child-form-open-${childId}`, () => null)
   const openPdfRequest = useState<number | null>(`child-form-pdf-open-${childId}`, () => null)
-  return { data, refresh, openRequest, openPdfRequest }
+  return { data, refresh, error, openRequest, openPdfRequest }
 }
 
 /**
  * The PDF templates a person who may start a Bogen for the child can fill as an observation („PDF-Vorlage“, „PDF
  * ausfüllen“): the facility's templates they see, as „Aus Vorlage ausfüllen“ lists them (account: with „Vorlagen:
  * ansehen“; the tablet as the tablet with the unlocking person's group). Empty for everyone else; loaded once needed.
+ * The list is kept per facility and per unlocking person (`observationTemplatesKey`): another person at the tablet or
+ * another facility loads it afresh, and a failed load is tried again (`ensure`, e.g. when „Bogen anlegen“ is tapped).
  */
 export function useObservationTemplates(childId: number) {
   const { data: forms } = useChildForms(childId)
   const { can } = useCan()
-  const { onTablet } = useChildRights()
+  const { user } = useUserSession()
+  const { onTablet, unlock } = useChildRights()
   const wanted = computed(() => !!forms.value?.canCreate && (onTablet.value || can('printTemplates.view')))
-  const { data, execute, status } = useFetch<PrintTemplateDto[]>('/api/print-templates', {
-    key: 'observation-pdf-templates', server: false, lazy: true, immediate: false, default: () => [], dedupe: 'defer',
+  const key = computed(() => observationTemplatesKey(
+    user.value?.facilityId ?? null, onTablet.value, unlock.value?.unlocked ? unlock.value.employeeId : null,
+  ))
+  const { data, refresh, status } = useFetch<PrintTemplateDto[]>('/api/print-templates', {
+    key, server: false, lazy: true, immediate: false, watch: false, default: () => [], dedupe: 'defer',
   })
-  watch(wanted, (on) => {
-    if (on && status.value === 'idle') void execute()
-  }, { immediate: true })
+  let loadedKey: string | null = null
+  /** Loads the list for the current person unless it is there already (or loading); waits for it. */
+  async function ensure(): Promise<void> {
+    if (!wanted.value) return
+    if (loadedKey === key.value && status.value !== 'error') {
+      if (status.value === 'pending') await refresh({ dedupe: 'defer' })
+      return
+    }
+    loadedKey = key.value
+    await refresh()
+  }
+  watch([wanted, key], () => void ensure(), { immediate: true })
   const templates = computed(() => (wanted.value ? data.value ?? [] : []))
-  return { templates }
+  return { templates, ensure }
 }

@@ -1259,7 +1259,8 @@ am Ende („ohne Gruppe“). Mit der Gruppenauswahl zeigst du nur eine Gruppe. D
   steht (Entwürfe gibt es bei Beobachtungsbögen nicht – auch ein noch leerer Bogen zählt); die Bögen aus dem
   Infogespräch zählen nicht. Jede Person sieht hier nie mehr als in der Akte. Kinder ohne Beobachtung stehen mit leeren
   Zellen und „0“ in der Liste. Den Reiter bekommt jede Einrichtung mit dem Update (Migration 0163) als letzten Reiter;
-  heißt dort schon ein Reiter „Beobachtungen“, bleibt es bei diesem.
+  heißt dort schon ein Reiter „Beobachtungen“, bleibt es bei diesem; eine Einrichtung, die alle Reiter gelöscht hat,
+  bekommt ihn nicht (sie kann ihn unter Einstellungen → Kinder selbst anlegen).
 
 - Einwilligungen und Ja/Nein-Angaben: **✓** ja (grün), **✗** nein (rot), **–** offen (grau). Leere Textfelder
   (z. B. keine Allergien) bleiben leer.
@@ -1429,7 +1430,7 @@ ist ab dem 1. Januar danach. Beispiel: ausgeschieden am 15.03.2026, Frist 2 Jahr
 
 | Löschbar ab | Was |
 |---|---|
-| am Tag nach „ausgeschieden am“ („Persönliche Daten“) | Geburtstag, PIN, Benutzerkonto (Leitung/Mitarbeiter gelöscht, ein Träger-Konto nur gelöst; gesperrt ist das Konto einer Leitung oder eines Mitarbeiters schon ab diesem Tag, siehe unten), Qualifikation, Vertragsdaten (mit „befristet bis“ und „Probezeit bis“), Notfallkontakte (mit ihren „Änderungen“), Urlaubsanträge, Benachrichtigungen, Freischaltungen für Bögen; aus der Personalakte Vorname, Nachname, Geschlecht, Geburtsjahr, Anschrift, Telefon, E-Mail, Staatsangehörigkeit, Schwerbehinderung und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt (voreingestellt) – alles aus „Lohn und Steuer“; die Kinder der Person mit „alleinerziehend“; die Begründungen für Sonderurlaub (die Sonderurlaubstage selbst bleiben bei den Zeitdaten); als Bezugserzieher wird die Person bei Kindern entfernt |
+| am Tag nach „ausgeschieden am“ („Persönliche Daten“) | Geburtstag, PIN, Benutzerkonto (Leitung/Mitarbeiter gelöscht, ein Träger-Konto nur gelöst; gesperrt ist das Konto einer Leitung oder eines Mitarbeiters schon ab diesem Tag, siehe unten), Qualifikation, Vertragsdaten (mit „befristet bis“ und „Probezeit bis“), Notfallkontakte (mit ihren „Änderungen“), Urlaubsanträge, Benachrichtigungen, Freischaltungen für Bögen und PDF-Beobachtungen; aus der Personalakte Vorname, Nachname, Geschlecht, Geburtsjahr, Anschrift, Telefon, E-Mail, Staatsangehörigkeit, Schwerbehinderung und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt (voreingestellt) – alles aus „Lohn und Steuer“; die Kinder der Person mit „alleinerziehend“; die Begründungen für Sonderurlaub (die Sonderurlaubstage selbst bleiben bei den Zeitdaten); als Bezugserzieher wird die Person bei Kindern entfernt |
 | „Sonstige Überstunden- und Zeitdaten“ (voreingestellt 2 Jahre) | Dienstplan-Einträge mit Änderungsprotokoll, Wochenstunden-Verläufe, Aushilfen, Stempelzeiten, Notizen der Zeiterfassung, „Im Dienst erkrankt“, Stundenkonto-Buchungen ohne „ausgezahlt“, Krankheitstage, längere Abwesenheiten (Langzeitkrank, Kur/Reha, Sonstiges), Urlaubsansprüche mit den Zusatztagen nur für ein Jahr, Elternzeiten |
 | „Beurteilungen und Zeugnisse“ (3 Jahre) | Mitarbeitergespräche mit allen Bögen, Fortbildungsnachweise, Pflichttermine (Belehrung Infektionsschutz, Betriebsarzt, Erste Hilfe, Masernnachweis, Untersuchungen nach dem Jugendarbeitsschutzgesetz – nicht das Führungszeugnis, das geht mit den Einsicht-Vermerken) als Nachweis, dass die Pflichten erfüllt wurden, Vermerke (mit Verlauf) eines Pflichtdokuments „nur Einsicht vermerken“ **ohne** den Haken „§ 72a SGB VIII (Führungszeugnis)“, Lesebestätigungen aus „Wissen“, die Nachweise der Unterschriften in der App („Zum Unterschreiben senden“: Zeitpunkt, Prüfsumme, Grund einer Ablehnung); Dokumente der Personalakte in den Fächern Bewerbung, Pflichtdokumente, Qualifikationen und Fortbildungen, Korrespondenz, Arbeitsrechtliche Maßnahmen |
 | „Ausgezahlte Überstunden“ (voreingestellt und mindestens 8 Jahre) | Stundenkonto-Buchungen mit dem Häkchen **„ausgezahlt“** (setzt du beim Anlegen der Buchung oder später in der Liste der Buchungen); Dokumente der Personalakte in den Fächern Vertrag und Nachträge und Gehalt; die Unfallanzeigen über die Person. Unter „Jetzt löschbar“ heißt die Zeile „ausgezahlte Überstunden, Verträge, Gehalt“. 8 Jahre, weil Buchungsbelege seit 01.01.2025 so lange aufzubewahren sind (§ 147 Abs. 3 AO, § 257 Abs. 4 HGB, geändert durch das Bürokratieentlastungsgesetz IV; vorher 10 Jahre). Lohnkonto (§ 41 EStG), Geschäftsbriefe und sonstige Unterlagen: 6 Jahre; Bücher und Jahresabschlüsse: 10 Jahre (führt die App nicht). Bestehende Einrichtungen mit der alten Vorgabe 10 bekamen beim Update 8; eine selbst gewählte andere Zahl blieb. Weniger als 8 Jahre lassen sich nicht mehr speichern; war vorher weniger gespeichert, rechnet die App trotzdem mit 8 Jahren, und die Einstellungen weisen darauf hin. Die Unfallanzeigen (5 Jahre, DGUV Vorschrift 1 § 24 Abs. 6) sind damit ebenfalls abgedeckt. „Endgültig löschen“ im Archiv der Seite *Mitarbeitende* beachtet die Fristen nicht (siehe oben). Stand 19.11.2026 |
@@ -4836,11 +4837,16 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   - **Öffnen:** im Büro im Browser (dort auch drucken) und **Herunterladen**; am Tablet nur in der App, ohne Download
     und ohne Drucken.
   - **Bearbeiten:** weiter ausfüllen; Speichern ersetzt die gespeicherte Datei (Vorlage und Datum bleiben, „zuletzt
-    geändert“ wird die speichernde Person).
+    geändert“ wird die speichernde Person). Hat inzwischen jemand anderes gespeichert, wird nichts überschrieben: die
+    App sagt das, und du öffnest das PDF neu.
   - **Löschen:** wie bei den Bögen nur Leitung und Träger, mit Rückfrage.
   - **Rechte:** genau wie bei den Bögen – anlegen und bearbeiten Leitung und Träger, die Mitarbeitenden der Gruppe des
-    Kindes (Schalter „Bögen: eigene Gruppe …“) und am Tablet der Bezugserzieher; lesen jeder, der die Akte sieht. „Mitarbeiter
-    freischalten“ gibt es für PDFs nicht. Im Archiv wird nichts mehr geändert.
+    Kindes (Schalter „Bögen: eigene Gruppe …“) und am Tablet der Bezugserzieher; lesen jeder, der die Akte sieht.
+    Mitarbeitende anderer Gruppen (z. B. Springer) können ein PDF erst bearbeiten, wenn Leitung oder Träger sie über
+    **Mitarbeiter freischalten** für genau dieses PDF freischalten (zurücknehmbar, gilt am Tablet; nur Leitung und
+    Träger schalten frei). Im Archiv wird nichts mehr geändert. Die Freischaltungen werden mit dem PDF, beim Ausscheiden
+    der Person (Löschfristen, „Persönliche Daten“) und beim Verschieben des Kindes (die Kopie hat keine) gelöscht;
+    Datenbank-Migration 0165 (Tabelle `child_form_pdf_editors`).
   - **Beim Elterngespräch:** neben „Bogen ausfüllen“ steht **„PDF ausfüllen“** (für dieselben Personen, wenn es
     passende PDF-Vorlagen gibt); das Datum kommt aus dem Gespräch, das PDF ist mit dem Gespräch verknüpft und steht
     in „Beobachtungen“. Danach zeigt das Gespräch **„PDF öffnen“**.

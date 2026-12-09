@@ -1,15 +1,16 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { canCreateChildForm, canManageChildForms } from '../../shared/domain/childForms'
 import { isValidIsoDate } from '../../shared/domain/dates'
+import type { ChildFormEditorDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { childFormPdfs, childParentMeetings } from '../db/schema'
+import { childFormPdfEditors, childFormPdfs, childParentMeetings, employees } from '../db/schema'
 import type { ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
 import { safeFileNamePart } from '../lib/fileName'
 import { checkedDocumentFile } from '../lib/fileSignature'
 import {
-  access, asRightViewer, assertMeetingFree, assertNotArchived, loadVisibleChild, NO_EDITORS, PDF_META, type PdfMetaRow,
-  type VisibleChild,
+  access, asRightViewer, assertMeetingFree, assertNotArchived, checkedEditors, loadVisibleChild, PDF_META, pdfEditorsOf,
+  type PdfMetaRow, type VisibleChild,
 } from './childForms'
 import { homeGroupOf } from './documentTargets'
 import { visibleTemplate, type TemplateViewer } from './printTemplates'
@@ -20,7 +21,8 @@ import { visibleTemplate, type TemplateViewer } from './printTemplates'
  * `listChildForms`), never under „Dokumente“. The rights are those of the Bögen (shared/domain/childForms.ts): who may
  * start a Bogen fills one (managers, with „Bögen der eigenen Gruppe“ the staff whose home group is the child's group,
  * the key educator at the tablet), whoever edits a Bogen of the child fills one further („Bearbeiten“, replaces the
- * file), whoever reads the Bögen opens it, Leitung and Träger delete it; nobody is unlocked for a single PDF. An archived
+ * file) – at the tablet also the employees Leitung or Träger unlocked for this PDF („Mitarbeiter freischalten“, table
+ * child_form_pdf_editors) –, whoever reads the Bögen opens it, Leitung and Träger delete it and unlock. An archived
  * record is only read. Which templates can be picked follows the template list („Aus Vorlage ausfüllen“). The file is
  * stored like a child document (PDF only, at most 30 MB).
  */
@@ -57,8 +59,12 @@ function loadPdf(db: Db, viewer: ChildViewer, id: number, now: Date, settle = fa
   return { row, child: loadVisibleChild(db, viewer, row.childId, now, settle) }
 }
 
-/** The viewer's right on the PDF, as on a Bogen of the child nobody is unlocked for (404 child_not_found without one). */
-const rightOn = (viewer: ChildViewer, child: VisibleChild, row: PdfMetaRow) => access(viewer, child, { id: row.id, kind: 'child' }, NO_EDITORS)
+/**
+ * The viewer's right on the PDF, as on a Bogen of the child, with the employees unlocked for this PDF (404
+ * child_not_found without one).
+ */
+const rightOn = (db: Db, viewer: ChildViewer, child: VisibleChild, row: PdfMetaRow) =>
+  access(viewer, child, { id: row.id, kind: 'child' }, pdfEditorsOf(db, [row.id]).get(row.id)!)
 
 /**
  * Stores a filled PDF template as an observation of the child; returns its id. Whoever may start a Bogen for the child
@@ -111,17 +117,67 @@ export function createChildFormPdf(
 /**
  * „Bearbeiten“: the PDF filled further replaces the stored file, for whoever edits the child's Bögen (403 forbidden
  * otherwise; 409 child_archived on an archived record). Template, title, day and meeting stay; the save counts as the
- * last change (time and name).
+ * last change (time and name). `expectedUpdatedAt` is the last change the saver had loaded: when someone saved in
+ * between, nothing is written (409 form_changed), as for a Bogen.
  */
 export function replaceChildFormPdfFile(
-  db: Db, viewer: ChildViewer, id: number, file: { data: Buffer }, now: Date = new Date(),
+  db: Db, viewer: ChildViewer, id: number, file: { data: Buffer }, expectedUpdatedAt: string, now: Date = new Date(),
 ): void {
   const { row, child } = loadPdf(db, viewer, id, now, true)
   assertNotArchived(child)
-  if (rightOn(viewer, child, row) !== 'edit') throw new ServiceError(403, 'forbidden')
+  if (rightOn(db, viewer, child, row) !== 'edit') throw new ServiceError(403, 'forbidden')
+  if (row.updatedAt !== expectedUpdatedAt) throw new ServiceError(409, 'form_changed')
   checkedPdf(file.data)
-  db.update(childFormPdfs).set({ data: file.data, size: file.data.length, updatedAt: now.toISOString(), updatedBy: viewer.name })
-    .where(eq(childFormPdfs.id, row.id)).run()
+  const result = db.update(childFormPdfs).set({ data: file.data, size: file.data.length, updatedAt: now.toISOString(), updatedBy: viewer.name })
+    .where(and(eq(childFormPdfs.id, row.id), eq(childFormPdfs.updatedAt, expectedUpdatedAt))).run()
+  if (result.changes !== 1) throw new ServiceError(409, 'form_changed')
+}
+
+/** The PDF for unlocking (Leitung and Träger only, 403 otherwise), never on an archived record when changing. */
+function loadManagedPdf(db: Db, viewer: ChildViewer, id: number, now: Date, change: boolean): PdfMetaRow {
+  const { row, child } = loadPdf(db, viewer, id, now)
+  if (!canManageChildForms(viewer)) throw new ServiceError(403, 'forbidden')
+  if (change) assertNotArchived(child)
+  return row
+}
+
+function editorList(db: Db, pdfId: number): ChildFormEditorDto[] {
+  return db.select({
+    employeeId: childFormPdfEditors.employeeId, name: employees.name, grantedAt: childFormPdfEditors.grantedAt,
+    grantedBy: childFormPdfEditors.grantedBy,
+  }).from(childFormPdfEditors).innerJoin(employees, eq(employees.id, childFormPdfEditors.employeeId))
+    .where(eq(childFormPdfEditors.pdfId, pdfId)).orderBy(asc(employees.name), asc(employees.id)).all()
+}
+
+/** The employees unlocked for the PDF (Leitung and Träger only). */
+export function listChildFormPdfEditors(db: Db, viewer: ChildViewer, id: number, now: Date = new Date()): ChildFormEditorDto[] {
+  return editorList(db, loadManagedPdf(db, viewer, id, now, false).id)
+}
+
+/**
+ * „Mitarbeiter freischalten“ for one PDF, as for a Bogen (childForms.ts `setChildFormEditors`): the PDF's unlocked
+ * employees become exactly these employees of the facility (404 employee_not_found, 409 employee_inactive for someone
+ * who has left and is not unlocked yet); grants that stay keep their date. Leitung and Träger only, never on an archived
+ * record (409 child_archived); returns the new list. An unlocked employee fills the PDF further at the tablet.
+ */
+export function setChildFormPdfEditors(
+  db: Db, viewer: ChildViewer, id: number, employeeIds: number[], now: Date = new Date(),
+): ChildFormEditorDto[] {
+  const row = loadManagedPdf(db, viewer, id, now, true)
+  const current = pdfEditorsOf(db, [row.id]).get(row.id)!
+  const wanted = checkedEditors(db, viewer, employeeIds, current, now)
+  const at = now.toISOString()
+  db.transaction((tx) => {
+    const gone = [...current].filter(employeeId => !wanted.includes(employeeId))
+    if (gone.length > 0) {
+      tx.delete(childFormPdfEditors).where(and(eq(childFormPdfEditors.pdfId, row.id), inArray(childFormPdfEditors.employeeId, gone))).run()
+    }
+    const added = wanted.filter(employeeId => !current.has(employeeId))
+    if (added.length > 0) {
+      tx.insert(childFormPdfEditors).values(added.map(employeeId => ({ pdfId: row.id, employeeId, grantedAt: at, grantedBy: viewer.name }))).run()
+    }
+  })
+  return editorList(db, row.id)
 }
 
 /** Deletes a PDF observation: Leitung and Träger (403 forbidden otherwise), never on an archived record (409 child_archived). */
@@ -140,7 +196,7 @@ export function readChildFormPdfFile(
   db: Db, viewer: ChildViewer, id: number, now: Date = new Date(),
 ): { data: Buffer; mimeType: string; fileName: string } {
   const { row, child } = loadPdf(db, viewer, id, now)
-  rightOn(viewer, child, row)
+  rightOn(db, viewer, child, row)
   const { data } = db.select({ data: childFormPdfs.data }).from(childFormPdfs).where(eq(childFormPdfs.id, row.id)).get()!
   const base = [row.title, child.row.lastName, row.formDate].map(safeFileNamePart).filter(part => part !== '').join('-')
   return { data, mimeType: 'application/pdf', fileName: `${base || 'Beobachtung'}.pdf` }

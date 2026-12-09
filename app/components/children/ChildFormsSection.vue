@@ -4,6 +4,7 @@ import { formatTime, parseTime } from '#shared/domain/time'
 import type { ChildFormEditorDto, ChildFormListItemDto, ChildFormPdfDto, ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formPdfFileUrl } from '~/utils/children'
+import { errorCode, errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
 import { comparableGroups, observationEntries, templatePickerItems } from '~/utils/forms'
 
@@ -14,7 +15,7 @@ import { comparableGroups, observationEntries, templatePickerItems } from '~/uti
  * tablet) gets „Bogen anlegen“, which first asks „Bogen“ or „PDF-Vorlage“ when PDF templates are there to pick; each
  * form opens here to fill in or to read, as the API says per form. A PDF opens (office: in the browser, also to print
  * or download; tablet: in the app, never as a download) and whoever edits it fills it further („Bearbeiten“, replaces
- * the file). Leitung and Träger also unlock employees for a Bogen („Mitarbeiter freischalten“) and delete Bögen and
+ * the file). Leitung and Träger also unlock employees for a Bogen or a PDF („Mitarbeiter freischalten“) and delete Bögen and
  * PDFs; deleting re-reads the record too (a meeting's „Bogen öffnen“ / „PDF öffnen“ goes). One form is open at a time;
  * closing it, opening another, deleting it or leaving the page asks first while it has unsaved answers. Printing is in
  * the office only (the tablet never prints child data). With two forms or more of the same template, „Vergleichen“
@@ -22,8 +23,8 @@ import { comparableGroups, observationEntries, templatePickerItems } from '~/uti
  */
 const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown> }>()
 const c = de.childForms
-const { data, refresh, openRequest, openPdfRequest } = useChildForms(props.child.id)
-const { templates: pdfTemplates } = useObservationTemplates(props.child.id)
+const { data, refresh, error: listError, openRequest, openPdfRequest } = useChildForms(props.child.id)
+const { templates: pdfTemplates, ensure: ensurePdfTemplates } = useObservationTemplates(props.child.id)
 const { onTablet } = useChildRights()
 const lookups = useChildLookups()
 const toast = useToast()
@@ -70,25 +71,33 @@ async function showForm(formId: number) {
 /**
  * The meetings section asks to open a form („Bogen öffnen“, or the one „Bogen ausfüllen“ just made) or a PDF („PDF
  * öffnen“). One that is gone meanwhile (deleted while the page was open) says so, and the record is read again so the
- * meeting offers „Bogen ausfüllen“ / „PDF ausfüllen“ again.
+ * meeting offers „Bogen ausfüllen“ / „PDF ausfüllen“ again. When the list could not be read (e.g. no network), that
+ * error shows instead – the form may well still be there.
  */
 watch(openRequest, async (formId) => {
   if (formId === null) return
   openRequest.value = null
-  await refresh()
+  if (!await refreshed()) return
   if (!forms.value.some(form => form.id === formId)) return void gone(de.errors.form_not_found)
   await showForm(formId)
 })
 watch(openPdfRequest, async (pdfId) => {
   if (pdfId === null) return
   openPdfRequest.value = null
-  await refresh()
+  if (!await refreshed()) return
   const pdf = pdfs.value.find(entry => entry.id === pdfId)
   if (!pdf) return void gone(de.errors.form_pdf_not_found)
   await nextTick()
   document.getElementById(`child-form-pdf-${pdf.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   view(pdf)
 })
+/** Reads the list again; false (after showing the error) when that failed. */
+async function refreshed(): Promise<boolean> {
+  await refresh()
+  if (!listError.value) return true
+  toast.add({ title: errorMessage(listError.value), color: 'error' })
+  return false
+}
 async function gone(message: string) {
   toast.add({ title: message, color: 'error' })
   await props.reload()
@@ -99,11 +108,24 @@ function titleLine(form: ChildFormListItemDto): string {
   return form.start === null ? day : `${day} ${c.atTime(formatTime(form.start))}`
 }
 
-// „Bogen anlegen“: with PDF templates to pick, first „Bogen“ or „PDF-Vorlage“.
+// „Bogen anlegen“: only what there is to pick – with Bogen templates and PDF templates first „Bogen“ or „PDF-Vorlage“,
+// with only one of them straight to it (without any, the Bogen dialog says there are no templates). The PDF templates
+// are waited for (they load in the background).
 const chooseOpen = ref(false)
 const pdfStartOpen = ref(false)
-function startCreate() {
-  if (pdfTemplates.value.length) chooseOpen.value = true
+const starting = ref(false)
+async function startCreate() {
+  starting.value = true
+  try {
+    await ensurePdfTemplates()
+  }
+  finally {
+    starting.value = false
+  }
+  const hasForms = (data.value?.templates.length ?? 0) > 0
+  const hasPdfs = pdfTemplates.value.length > 0
+  if (hasForms && hasPdfs) chooseOpen.value = true
+  else if (hasPdfs) pdfStartOpen.value = true
   else openCreate()
 }
 function choose(kind: 'form' | 'pdf') {
@@ -159,7 +181,15 @@ async function saveRefill(file: Blob) {
   if (!pdf) return
   const body = new FormData()
   body.append('file', file, 'Beobachtung.pdf')
-  await $fetch<unknown>(`/api/child-form-pdfs/${pdf.id}/file`, { method: 'PUT', body })
+  // Someone who saved in between is not overwritten (409 form_changed, shown by the fill view; the list is read again).
+  body.append('expectedUpdatedAt', pdf.updatedAt)
+  try {
+    await $fetch<unknown>(`/api/child-form-pdfs/${pdf.id}/file`, { method: 'PUT', body })
+  }
+  catch (error) {
+    if (errorCode(error) === 'form_changed') await refresh()
+    throw error
+  }
   toast.add({ title: de.common.saved, color: 'success' })
   await refresh()
 }
@@ -168,9 +198,10 @@ async function removePdf(pdf: ChildFormPdfDto) {
   await runAndReload(() => $fetch<unknown>(`/api/child-form-pdfs/${pdf.id}`, { method: 'DELETE' }), de.common.deleted)
 }
 
-// „Mitarbeiter freischalten“ (Leitung and Träger).
+// „Mitarbeiter freischalten“ (Leitung and Träger), for a Bogen or a PDF.
+interface EditorsTarget { base: string; label: string }
 const editorsOpen = ref(false)
-const editorsForm = ref<ChildFormListItemDto | null>(null)
+const editorsForm = ref<EditorsTarget | null>(null)
 const editorsCurrent = ref<ChildFormEditorDto[]>([])
 const editorsPicked = ref<number[]>([])
 const editorsBusy = ref(false)
@@ -183,9 +214,15 @@ const editorChoices = computed(() => {
 })
 const isKeyEducator = (employeeId: number) => props.child.master.keyEducatorId === employeeId
 async function openEditors(form: ChildFormListItemDto) {
-  editorsForm.value = form
+  await openEditorsFor({ base: `/api/child-forms/${form.id}`, label: `${titleLine(form)} · ${form.title}` })
+}
+async function openPdfEditors(pdf: ChildFormPdfDto) {
+  await openEditorsFor({ base: `/api/child-form-pdfs/${pdf.id}`, label: `${formatDate(pdf.date)} · ${pdf.title} (${c.pdfBadge})` })
+}
+async function openEditorsFor(target: EditorsTarget) {
+  editorsForm.value = target
   const ok = await run(async () => {
-    editorsCurrent.value = await $fetch<ChildFormEditorDto[]>(`/api/child-forms/${form.id}/editors`)
+    editorsCurrent.value = await $fetch<ChildFormEditorDto[]>(`${target.base}/editors`)
   })
   if (!ok) return
   editorsPicked.value = editorsCurrent.value.map(editor => editor.employeeId)
@@ -199,7 +236,7 @@ async function saveEditors() {
   if (!form) return
   editorsBusy.value = true
   const ok = await run(async () => {
-    editorsCurrent.value = await $fetch<ChildFormEditorDto[]>(`/api/child-forms/${form.id}/editors`, {
+    editorsCurrent.value = await $fetch<ChildFormEditorDto[]>(`${form.base}/editors`, {
       method: 'PUT', body: { employeeIds: editorsPicked.value },
     })
   }, c.editorsSaved)
@@ -226,7 +263,7 @@ const link = 'text-sky-700 hover:underline'
         v-if="canCompare" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-columns-2" :label="de.formHistory.compare"
         @click="compareOpen = true"
       />
-      <UButton v-if="data?.canCreate" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-plus" :label="c.create" @click="startCreate" />
+      <UButton v-if="data?.canCreate" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-plus" :label="c.create" :loading="starting" @click="startCreate" />
     </template>
 
     <p v-if="!entries.length" class="text-sm text-gray-500">{{ c.none }}</p>
@@ -296,10 +333,13 @@ const link = 'text-sky-700 hover:underline'
                 v-if="entry.item.right === 'edit' && !archived" class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-pencil-line"
                 :label="de.pdfFill.edit" :aria-label="de.pdfFill.editLabel(entry.item.title)" @click="refill(entry.item)"
               />
-              <UButton
-                v-if="entry.item.canManage" class="min-h-11 min-w-11 justify-center" color="error" variant="ghost" icon="i-lucide-trash-2"
-                :aria-label="c.delete" @click="removePdf(entry.item)"
-              />
+              <template v-if="entry.item.canManage">
+                <UButton class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-user-check" :label="c.editors" @click="openPdfEditors(entry.item)" />
+                <UButton
+                  class="min-h-11 min-w-11 justify-center" color="error" variant="ghost" icon="i-lucide-trash-2"
+                  :aria-label="c.delete" @click="removePdf(entry.item)"
+                />
+              </template>
             </div>
           </div>
         </li>
@@ -360,7 +400,7 @@ const link = 'text-sky-700 hover:underline'
       </template>
     </UModal>
 
-    <UModal v-model:open="editorsOpen" :title="c.editors" :description="editorsForm ? `${titleLine(editorsForm)} · ${editorsForm.title}` : undefined">
+    <UModal v-model:open="editorsOpen" :title="c.editors" :description="editorsForm?.label">
       <template #body>
         <div class="space-y-3">
           <MoreHint class="text-sm text-gray-600" :text="c.editorsHint" :more="c.editorsHintMore" />

@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import type { Db } from '../../server/db/client'
 import {
-  balanceAdjustments, bemProcesses, bemSteps, childAttendanceChanges, childDevelopmentDocs, childNotes, childParentMeetings, earlySickLeaves, employeeChildren, employeeDocuments, eventTrainingDays,
+  balanceAdjustments, bemProcesses, bemSteps, childAttendanceChanges, childDevelopmentDocs, childFormPdfEditors, childFormPdfs, childNotes, childParentMeetings, earlySickLeaves, employeeChildren, employeeDocuments, eventTrainingDays,
   employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
   employeeTrainings, formAttachments, formEditors, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, signRequestRecipients, signRequests, signUnlocks, teamMeetingParticipants, infoVisits, applicantVisits,
@@ -160,6 +160,11 @@ export function fillEmployeeData(
     }).returning({ id: forms.id }).get().id
     db.insert(formEditors).values({ formId, employeeId: id, grantedAt: at }).run()
     db.insert(formReads).values({ formId, employeeId: id, openedAt: at }).run()
+    // The same grant for a PDF observation of the child.
+    const pdfId = db.insert(childFormPdfs).values({
+      facilityId: 1, childId, title: 'Beobachtung (PDF)', formDate: '2026-10-01', size: 4, data: Buffer.from('%PDF'), createdAt: at, updatedAt: at,
+    }).returning({ id: childFormPdfs.id }).get().id
+    db.insert(childFormPdfEditors).values({ pdfId, employeeId: id, grantedAt: at }).run()
     // An accident report about the person, filled in by themselves (Unfallanzeige).
     if (options.accidents) {
       const accidentId = db.insert(forms).values({
