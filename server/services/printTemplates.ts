@@ -357,6 +357,17 @@ export function readTemplateFile(db: Db, viewer: TemplateViewer, id: number): { 
 }
 
 /**
+ * A template the viewer sees, with the same rules as the list („Wer sieht sie?“ of category, subcategory and template,
+ * „Gilt für“): its id and title, e.g. for an observation filled from it (childFormPdfs.ts). Only who reads templates
+ * (printTemplates.view, the facility's tablet); anything else is 404 print_template_not_found.
+ */
+export function visibleTemplate(db: Db, viewer: TemplateViewer, id: number): { id: number; title: string } {
+  if (viewer.role !== 'terminal' && !can(viewer.permissions, 'printTemplates.view')) throw new ServiceError(404, 'print_template_not_found')
+  const row = loadVisible(db, viewer, id)
+  return { id: row.id, title: row.title }
+}
+
+/**
  * Who sees the template where it shows for the viewer (404 print_template_not_found if they do not): those ticked in its
  * category's, its subcategory's and its own „Wer sieht …?“. Kept with a request to sign (Zum Unterschreiben senden).
  */

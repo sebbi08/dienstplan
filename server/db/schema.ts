@@ -2076,6 +2076,35 @@ export const forms = sqliteTable('forms', {
 ])
 
 /**
+ * A PDF template (Dokumente → Vorlagen) filled as an observation of a child („Beobachtungen“, next to the Bögen of kind
+ * `child`, with the same rights and retention: it goes with the child's record). The filled file lives in the database
+ * like a child document (PDF only, same size limit); `title` is the template's title when it was filled, `formDate`
+ * the observation's day. `parentMeetingId`: the parent meeting it was filled for (a meeting has at most one linked
+ * item, a Bogen or such a PDF); deleting the meeting keeps the PDF. Not listed under the record's „Dokumente“.
+ */
+export const childFormPdfs = sqliteTable('child_form_pdfs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  childId: integer('child_id').notNull().references(() => children.id, { onDelete: 'cascade' }),
+  /** The template it was filled from (null once the template is deleted, and for a copy made by a move). */
+  templateId: integer('template_id').references(() => printTemplates.id, { onDelete: 'set null' }),
+  title: text('title').notNull(),
+  formDate: text('form_date').notNull(),
+  parentMeetingId: integer('parent_meeting_id').references(() => childParentMeetings.id, { onDelete: 'set null' }),
+  size: integer('size').notNull(),
+  data: blob('data', { mode: 'buffer' }).notNull(),
+  createdAt: text('created_at').notNull(),
+  /** The last save of the file (the first one or „Bearbeiten“), with the saver's name at the time. */
+  updatedAt: text('updated_at').notNull(),
+  updatedBy: text('updated_by').notNull().default(''),
+}, table => [
+  index('child_form_pdfs_child').on(table.childId),
+  index('child_form_pdfs_facility').on(table.facilityId),
+  index('child_form_pdfs_template').on(table.templateId),
+  uniqueIndex('child_form_pdfs_parent_meeting').on(table.parentMeetingId).where(sql`parent_meeting_id IS NOT NULL`),
+])
+
+/**
  * A file (PDF, JPEG or PNG) attached to an accident report, e.g. a photo of the injury or a doctor's note; stored like
  * the child documents (in the database, the type judged by the first bytes, the same size limit). Goes with the form.
  */

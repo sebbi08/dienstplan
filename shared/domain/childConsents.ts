@@ -59,6 +59,7 @@ export const DEFAULT_CONSENT_QUESTIONS: readonly DefaultConsentQuestion[] = [
 export const OVERVIEW_FIELD_KEYS = [
   'birthday', 'group', 'address', 'school', 'measlesProof', 'infectionBriefingDate', 'allergies', 'pediatrician', 'medications',
   'pickUp', 'guardians', 'contactBan', 'emergency', 'phones', 'lastMeeting', 'nextMeeting', 'allMeetings', 'meetingCount',
+  'lastForm', 'allForms', 'formCount',
 ] as const
 export type OverviewFieldKey = typeof OVERVIEW_FIELD_KEYS[number]
 export const isOverviewFieldKey = (value: unknown): value is OverviewFieldKey =>
@@ -73,7 +74,7 @@ export type DefaultColumnRef = { type: 'consent'; builtinKey: BuiltinConsentKey 
 const consent = (builtinKey: BuiltinConsentKey): DefaultColumnRef => ({ type: 'consent', builtinKey })
 const field = (key: OverviewFieldKey): DefaultColumnRef => ({ type: 'field', key })
 
-/** The eight tabs the overview had as fixed sheets, with the same columns. */
+/** The eight tabs the overview had as fixed sheets, with the same columns, and „Beobachtungen“ (added by migration 0163). */
 export const DEFAULT_OVERVIEW_SHEETS: readonly { name: string; columns: readonly DefaultColumnRef[] }[] = [
   {
     name: 'Datenschutz',
@@ -92,6 +93,7 @@ export const DEFAULT_OVERVIEW_SHEETS: readonly { name: string; columns: readonly
   { name: 'Anruf-Reihenfolge', columns: [field('emergency')] },
   { name: 'Telefonnummern', columns: [field('address'), field('phones')] },
   { name: 'Elterngespräche', columns: [field('lastMeeting'), field('nextMeeting'), field('allMeetings'), field('meetingCount')] },
+  { name: 'Beobachtungen', columns: [field('lastForm'), field('allForms'), field('formCount')] },
 ]
 
 /** The areas in the order of their first question. */

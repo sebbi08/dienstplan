@@ -6,7 +6,8 @@ import type { DefaultColumnRef, OverviewColumnRef, OverviewFieldKey } from '#sha
 import { parseIsoDate } from '#shared/domain/dates'
 import { formatTime } from '#shared/domain/time'
 import type {
-  ChildrenOverviewDto, ChildrenOverviewRowDto, ConsentQuestionDto, OverviewContactDto, OverviewMeetingDto, OverviewSheetDto, TriState,
+  ChildrenOverviewDto, ChildrenOverviewRowDto, ConsentQuestionDto, OverviewContactDto, OverviewFormDto, OverviewMeetingDto, OverviewSheetDto,
+  TriState,
 } from '#shared/types/api'
 import { de } from '../locales/de'
 
@@ -112,6 +113,10 @@ export interface OverviewContext {
   groups: ChildrenOverviewDto['groups']
 }
 
+/** „03.11.2026 Beobachtungsbogen U3“, a filled PDF template with „(PDF)“; '' without one. */
+const formText = (form: OverviewFormDto | undefined, day: (iso: string) => string) =>
+  form ? [form.date ? day(form.date) : '', form.title, ...(form.pdf ? [t.pdfMarker] : [])].filter(Boolean).join(' ') : ''
+
 const meetingText = (meeting: OverviewMeetingDto | undefined, withTime: boolean) =>
   meeting ? [dateText(meeting.date), ...(withTime ? [formatTime(meeting.start)] : []), kindText(meeting)].join(' ') : ''
 
@@ -182,6 +187,16 @@ function fieldColumns(key: OverviewFieldKey, rows: ChildrenOverviewRowDto[], con
       }]
     case 'meetingCount':
       return [{ key, label: t.short.meetingCount, title: t.meetingCountTitle, cell: row => text(String(row.meetings.length)) }]
+    // The observations are newest first by their date (Bögen and filled PDF templates, the latter marked „PDF“).
+    case 'lastForm':
+      return [{ key, label: t.short.lastForm, title: t.lastFormTitle, cell: row => text(formText(row.forms[0], dateText)), wide: true }]
+    case 'allForms':
+      return [{
+        key, label: t.short.allForms, title: t.allFormsTitle,
+        cell: row => lines(row.forms.map(form => ({ text: formText(form, shortDateText), details: [], danger: false }))),
+      }]
+    case 'formCount':
+      return [{ key, label: t.short.formCount, title: t.formCountTitle, cell: row => text(String(row.forms.length)) }]
   }
 }
 

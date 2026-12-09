@@ -19,6 +19,7 @@ import type { ChildRow } from '../lib/childRecord'
 import type { ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
 import { answersWithoutQuestion, copyAnswers } from './childConsents'
+import { childFormPdfsForMove, copyChildFormPdfs } from './childFormPdfs'
 import { copyChildForms, seesInfoForms } from './childForms'
 import { recordStartGroup, registerLeaving, settleDue } from './childGroupChanges'
 import { copyNotes } from './childNotes'
@@ -134,6 +135,7 @@ function gather(db: Db, row: ChildRow, targetFacilityId: number, today: IsoDate)
       info: form.kind === 'info', category, categoryRank: categoryRank(category === null ? null : form.categoryId),
     }
   })
+  const pdfs = childFormPdfsForMove(db, row.id)
   const ifsgOpen = db.select({ value: count() }).from(childIfsgCases).where(openIfsg(row.id)).get()!.value
   const meetings = db.select({ id: childParentMeetings.id, date: childParentMeetings.date, kind: childParentMeetings.kind })
     .from(childParentMeetings).where(eq(childParentMeetings.childId, row.id)).orderBy(asc(childParentMeetings.date), asc(childParentMeetings.id)).all()
@@ -155,7 +157,7 @@ function gather(db: Db, row: ChildRow, targetFacilityId: number, today: IsoDate)
     ? countWhere(db, childIfsgCases, row.id) > ifsgOpen
     : countWhere(db, { attendance: childAttendanceDays, developmentDocs: childDevelopmentDocs, infoVisit: infoVisits }[kind as 'attendance'], row.id) > 0))
   return {
-    types, documents, forms: formList, accidentIds: formRows.filter(form => form.kind === 'accident').map(form => form.id),
+    types, documents, forms: formList, pdfs, accidentIds: formRows.filter(form => form.kind === 'accident').map(form => form.id),
     meetings, blocks, contactBans: contacts.filter(contact => contact.contactBan).map(contact => ({ name: contact.name })),
     ifsgOpen, presentToday: presentToday(db, row.id, today), cleared: clearedOf(db, row, targetFacilityId, today), stays,
   }
@@ -187,8 +189,9 @@ function clearedOf(db: Db, row: ChildRow, targetFacilityId: number, today: IsoDa
 }
 
 /**
- * The preview of the move dialog (Träger): the documents, Bögen and parent meetings to tick one by one with their hints,
- * the blocks with their size, the contact bans that always go along, what is cleared and what stays behind anyway.
+ * The preview of the move dialog (Träger): the documents, Bögen, PDF observations and parent meetings to tick one by
+ * one with their hints, the blocks with their size, the contact bans that always go along, what is cleared and what
+ * stays behind anyway.
  */
 export function childMovePreview(db: Db, childId: number, targetFacilityId: number, now: Date = new Date()): ChildMovePreviewDto {
   const row = moveSource(db, childId, targetFacilityId)
@@ -214,8 +217,8 @@ export function moveActorOf(db: Db, user: Pick<SessionUser, 'id' | 'username' | 
  * The new record gets the master data (the school start and a „künftige Schule“ of the Träger that applies to the new
  * facility included), every contact ban (child protection: never optional) and copies of what `selection` ticks (left
  * out = everything): each chosen document with its own copy of the file, under the like-named document type there or
- * „Sonstiges“ (created with the default flags when missing); the chosen Bögen and parent meetings; and as blocks the
- * consent answers (`copyAnswers`), the notes (`copyNotes`), the accident reports with their attachments, the health
+ * „Sonstiges“ (created with the default flags when missing); the chosen Bögen, PDF observations (each with its own copy
+ * of the file) and parent meetings; and as blocks the consent answers (`copyAnswers`), the notes (`copyNotes`), the accident reports with their attachments, the health
  * fields and the contacts. It has no group, care type or Bezugserzieher, starts its group history without group, and
  * counts from the move day (`facilitySince`). It keeps a leaving day of the old record only from its own start on (the
  * move day, or a later entry day): an earlier one would archive it at once, so it starts without. Open § 34 IfSG cases (readmission pending) always go along, like the
@@ -254,7 +257,7 @@ export function moveChildToFacility(
     const selection = options.selection ?? fullSelection(found)
     const ticked = {
       documents: new Set(selection.documentIds), forms: new Set(selection.formIds), meetings: new Set(selection.meetingIds),
-      blocks: new Set(selection.blocks),
+      pdfs: new Set(selection.pdfIds ?? []), blocks: new Set(selection.blocks),
     }
     const takes = (block: ChildMoveBlock) => ticked.blocks.has(block)
     const keepsSchool = source.futureSchoolContactId !== null && schoolStaysOnMove(tx, childId, targetFacilityId)
@@ -311,6 +314,8 @@ export function moveChildToFacility(
     ]
     const sourceName = facilityName(tx, source.facilityId)
     copyChildForms(tx, formIds, newId, targetFacilityId, meetingMap, sourceName)
+    // The PDF observations like the Bögen, each with its own copy of the file.
+    copyChildFormPdfs(tx, found.pdfs.filter(pdf => ticked.pdfs.has(pdf.id)).map(pdf => pdf.id), childId, newId, targetFacilityId, meetingMap)
     if (takes('notes')) copyNotes(tx, childId, newId)
     if (takes('consents')) copyAnswers(tx, childId, newId, targetFacilityId)
     // Open § 34 IfSG cases always go along (child protection): the new facility blocks „Kommt“ until the readmission. The
@@ -351,7 +356,7 @@ export function moveChildToFacility(
 
 function protocolOf(
   found: ReturnType<typeof gather>,
-  ticked: { documents: Set<number>; forms: Set<number>; meetings: Set<number> },
+  ticked: { documents: Set<number>; forms: Set<number>; meetings: Set<number>; pdfs: Set<number> },
   takes: (block: ChildMoveBlock) => boolean,
   cleared: ChildMoveItem[],
 ): ChildMoveProtocol {
@@ -377,6 +382,7 @@ function protocolOf(
       ...(form.info && { restricted: 'infoForm' as const }),
     })
   }
+  for (const pdf of found.pdfs) put(ticked.pdfs.has(pdf.id), { kind: 'formPdf', label: pdf.title, date: pdf.date })
   for (const block of found.blocks) {
     if (block.count > 0) put(takes(block.key), { kind: block.key, count: block.count, ...(block.hint && { hint: block.hint }) })
   }

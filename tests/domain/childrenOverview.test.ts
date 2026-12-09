@@ -21,7 +21,7 @@ const consentsOf = (values: Partial<Record<BuiltinConsentKey, boolean>>): Consen
   Object.fromEntries(Object.entries(values).map(([key, value]) => [idOf(key as BuiltinConsentKey), value]))
 
 /** The default tabs by their former sheet key. */
-const SHEET_INDEX = { privacy: 0, messenger: 1, health: 2, pickup: 3, guardians: 4, emergency: 5, phones: 6, meetings: 7 } as const
+const SHEET_INDEX = { privacy: 0, messenger: 1, health: 2, pickup: 3, guardians: 4, emergency: 5, phones: 6, meetings: 7, forms: 8 } as const
 type Sheet = keyof typeof SHEET_INDEX
 const sheetRefs = (sheet: Sheet): OverviewColumnRef[] => DEFAULT_OVERVIEW_SHEETS[SHEET_INDEX[sheet]]!.columns
   .map(column => column.type === 'field' ? column : { type: 'consent', questionId: idOf(column.builtinKey) })
@@ -38,16 +38,16 @@ const contact = (name: string, values: Partial<OverviewContactDto> = {}): Overvi
 const child = (values: Partial<ChildrenOverviewRowDto> = {}): ChildrenOverviewRowDto => ({
   id: 1, lastName: 'Muster', firstName: 'Mia', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {},
   measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
-  pediatricianName: '', pediatricianPhone: '', medications: '', contacts: [], meetings: [], ...values,
+  pediatricianName: '', pediatricianPhone: '', medications: '', contacts: [], meetings: [], forms: [], ...values,
 })
 
 const keys = (sheet: Sheet, rows: ChildrenOverviewRowDto[] = [child()]) => columnsOf(sheet, rows).map(column => column.key)
 
 describe('children overview sheets', () => {
-  it('starts every facility with the seven tabs of the Excel list in their order, then the parent meetings', () => {
+  it('starts every facility with the seven tabs of the Excel list in their order, then the parent meetings and the observations', () => {
     expect(DEFAULT_OVERVIEW_SHEETS.map(sheet => sheet.name)).toEqual([
       'Datenschutz', 'Messenger', 'Gesundheit', 'Abholberechtigte', 'Sorgeberechtigte', 'Anruf-Reihenfolge', 'Telefonnummern',
-      'Elterngespräche',
+      'Elterngespräche', 'Beobachtungen',
     ])
   })
 
@@ -66,7 +66,8 @@ describe('children overview sheets', () => {
     const sheets: OverviewSheetDto[] = DEFAULT_OVERVIEW_SHEETS.map((sheet, index) => ({
       id: 100 + index, name: sheet.name, sortOrder: index, columns: sheetRefs(Object.keys(SHEET_INDEX)[index] as Sheet),
     }))
-    expect(Object.keys(SHEET_INDEX).map(key => legacySheet(sheets, QUESTIONS, key)?.id)).toEqual([100, 101, 102, 103, 104, 105, 106, 107])
+    // „Beobachtungen“ came after the fixed sheets: it has no old print address.
+    expect(Object.keys(SHEET_INDEX).map(key => legacySheet(sheets, QUESTIONS, key)?.id)).toEqual([100, 101, 102, 103, 104, 105, 106, 107, undefined])
     // A facility that moved the measles proof into its own tab, and one without any WhatsApp column.
     const own: OverviewSheetDto = { id: 7, name: 'Impfungen', sortOrder: -1, columns: [{ type: 'field', key: 'measlesProof' }] }
     expect(legacySheet([own, ...sheets], QUESTIONS, 'health')?.id).toBe(7)
@@ -366,6 +367,43 @@ describe('children overview parent meetings', () => {
     expect(next!.cell(heldOnly)).toEqual({ kind: 'text', text: '' })
     expect(columns.map(column => column.cell(none))).toEqual([
       { kind: 'text', text: '' }, { kind: 'text', text: '' }, { kind: 'lines', lines: [] }, { kind: 'text', text: '0' },
+    ])
+  })
+})
+
+describe('children overview observations', () => {
+  it('has the columns last filled, all Bögen and count', () => {
+    const columns = columnsOf('forms', [child()])
+    expect(columns.map(column => column.key)).toEqual(['lastForm', 'allForms', 'formCount'])
+    expect(columns.map(column => column.label)).toEqual(['Zuletzt ausgefüllt', 'Alle Bögen', 'Anzahl'])
+  })
+
+  it('shows the newest observation with its title, all of them newest first with „(PDF)“ for a PDF, and their count', () => {
+    const row = child({
+      forms: [
+        { date: '2026-11-03', title: 'Beobachtungsbogen U3', pdf: false },
+        { date: '2026-06-01', title: 'Entwicklungsbogen', pdf: true },
+      ],
+    })
+    expect(columnsOf('forms', [row]).map(column => column.cell(row))).toEqual([
+      { kind: 'text', text: '03.11.2026 Beobachtungsbogen U3' },
+      {
+        kind: 'lines',
+        lines: [
+          { text: '03.11.26 Beobachtungsbogen U3', details: [], danger: false },
+          { text: '01.06.26 Entwicklungsbogen (PDF)', details: [], danger: false },
+        ],
+      },
+      { kind: 'text', text: '2' },
+    ])
+    const pdfFirst = child({ forms: [{ date: '2026-12-01', title: 'Elternfragebogen', pdf: true }] })
+    expect(columnsOf('forms', [pdfFirst])[0]!.cell(pdfFirst)).toEqual({ kind: 'text', text: '01.12.2026 Elternfragebogen (PDF)' })
+  })
+
+  it('leaves the cells of a child without observations empty, with the count zero', () => {
+    const none = child()
+    expect(columnsOf('forms', [none]).map(column => column.cell(none))).toEqual([
+      { kind: 'text', text: '' }, { kind: 'lines', lines: [] }, { kind: 'text', text: '0' },
     ])
   })
 })

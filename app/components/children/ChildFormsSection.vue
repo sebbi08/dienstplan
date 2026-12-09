@@ -1,28 +1,40 @@
 <script setup lang="ts">
 import { isValidIsoDate, todayIso } from '#shared/domain/dates'
 import { formatTime, parseTime } from '#shared/domain/time'
-import type { ChildFormEditorDto, ChildFormListItemDto, ChildRecordDto } from '#shared/types/api'
+import type { ChildFormEditorDto, ChildFormListItemDto, ChildFormPdfDto, ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { formPdfFileUrl } from '~/utils/children'
 import { formatDate, formatDateTime } from '~/utils/format'
-import { comparableGroups, templatePickerItems } from '~/utils/forms'
+import { comparableGroups, observationEntries, templatePickerItems } from '~/utils/forms'
 
 /**
- * „Beobachtungen“ in the record: the child's observation forms newest first (date, template, „zuletzt geändert“). Who
- * may start one (managers; with „Bögen der eigenen Gruppe“ the staff whose home group it is, at the tablet and with the
- * own account; the key educator at the tablet) gets „Bogen anlegen“; each form opens here to fill in or to read, as the
- * API says per form. Leitung and Träger also unlock employees for a form („Mitarbeiter freischalten“)
- * and delete it. One form is open at a time; closing it, opening another, deleting it or leaving the page asks first
- * while it has unsaved answers. Printing is in the office only (the tablet never prints child data). With two forms or
- * more of the same template, „Vergleichen“ shows two of them side by side.
+ * „Beobachtungen“ in the record: the child's observation forms and its PDF observations (filled PDF templates, badge
+ * „PDF“) newest first by their date (date, template, „zuletzt geändert“). Who may start one (managers; with „Bögen der
+ * eigenen Gruppe“ the staff whose home group it is, at the tablet and with the own account; the key educator at the
+ * tablet) gets „Bogen anlegen“, which first asks „Bogen“ or „PDF-Vorlage“ when PDF templates are there to pick; each
+ * form opens here to fill in or to read, as the API says per form. A PDF opens (office: in the browser, also to print
+ * or download; tablet: in the app, never as a download) and whoever edits it fills it further („Bearbeiten“, replaces
+ * the file). Leitung and Träger also unlock employees for a Bogen („Mitarbeiter freischalten“) and delete Bögen and
+ * PDFs; deleting re-reads the record too (a meeting's „Bogen öffnen“ / „PDF öffnen“ goes). One form is open at a time;
+ * closing it, opening another, deleting it or leaving the page asks first while it has unsaved answers. Printing is in
+ * the office only (the tablet never prints child data). With two forms or more of the same template, „Vergleichen“
+ * shows two of them side by side (the PDFs are not compared).
  */
-const props = defineProps<{ child: ChildRecordDto }>()
+const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown> }>()
 const c = de.childForms
-const { data, refresh, openRequest } = useChildForms(props.child.id)
+const { data, refresh, openRequest, openPdfRequest } = useChildForms(props.child.id)
+const { templates: pdfTemplates } = useObservationTemplates(props.child.id)
 const { onTablet } = useChildRights()
 const lookups = useChildLookups()
+const toast = useToast()
 const run = useAction(refresh)
+// Deleting also re-reads the record: a meeting's „Bogen öffnen“ / „PDF öffnen“ must go with the deleted item.
+const runAndReload = useAction(() => Promise.all([refresh(), props.reload()]))
 const confirm = useConfirm()
 const forms = computed(() => data.value?.forms ?? [])
+const pdfs = computed(() => data.value?.pdfs ?? [])
+const entries = computed(() => observationEntries(forms.value, pdfs.value))
+const archived = computed(() => props.child.status === 'archived')
 // „Vergleichen“ once the child has two forms of the same template.
 const canCompare = computed(() => comparableGroups(forms.value).length > 0)
 const compareOpen = ref(false)
@@ -55,20 +67,50 @@ async function showForm(formId: number) {
   await nextTick()
   document.getElementById(`child-form-${formId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
-// The meetings section asks to open a form („Bogen öffnen“, or the one „Bogen ausfüllen“ just made).
+/**
+ * The meetings section asks to open a form („Bogen öffnen“, or the one „Bogen ausfüllen“ just made) or a PDF („PDF
+ * öffnen“). One that is gone meanwhile (deleted while the page was open) says so, and the record is read again so the
+ * meeting offers „Bogen ausfüllen“ / „PDF ausfüllen“ again.
+ */
 watch(openRequest, async (formId) => {
   if (formId === null) return
   openRequest.value = null
   await refresh()
+  if (!forms.value.some(form => form.id === formId)) return void gone(de.errors.form_not_found)
   await showForm(formId)
 })
+watch(openPdfRequest, async (pdfId) => {
+  if (pdfId === null) return
+  openPdfRequest.value = null
+  await refresh()
+  const pdf = pdfs.value.find(entry => entry.id === pdfId)
+  if (!pdf) return void gone(de.errors.form_pdf_not_found)
+  await nextTick()
+  document.getElementById(`child-form-pdf-${pdf.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  view(pdf)
+})
+async function gone(message: string) {
+  toast.add({ title: message, color: 'error' })
+  await props.reload()
+}
 
 function titleLine(form: ChildFormListItemDto): string {
   const day = form.date ? formatDate(form.date) : ''
   return form.start === null ? day : `${day} ${c.atTime(formatTime(form.start))}`
 }
 
-// „Bogen anlegen“.
+// „Bogen anlegen“: with PDF templates to pick, first „Bogen“ or „PDF-Vorlage“.
+const chooseOpen = ref(false)
+const pdfStartOpen = ref(false)
+function startCreate() {
+  if (pdfTemplates.value.length) chooseOpen.value = true
+  else openCreate()
+}
+function choose(kind: 'form' | 'pdf') {
+  chooseOpen.value = false
+  if (kind === 'form') openCreate()
+  else pdfStartOpen.value = true
+}
 const createOpen = ref(false)
 const createError = ref('')
 const draft = reactive({ templateId: undefined as number | undefined, date: todayIso(), start: '', participants: '' })
@@ -95,6 +137,35 @@ async function create() {
   createOpen.value = false
   openDirty.value = false
   await showForm(createdId)
+}
+const afterPdfSaved = () => refresh()
+
+// The PDFs: open (office in the browser, tablet in the app), fill further („Bearbeiten“), delete.
+const viewing = ref<ChildFormPdfDto | null>(null)
+function view(pdf: ChildFormPdfDto) {
+  viewing.value = pdf
+}
+const refilling = ref<ChildFormPdfDto | null>(null)
+const refillOpen = ref(false)
+function refill(pdf: ChildFormPdfDto) {
+  refilling.value = pdf
+  refillOpen.value = true
+}
+function onRefillOpen(value: boolean) {
+  if (!value) refilling.value = null
+}
+async function saveRefill(file: Blob) {
+  const pdf = refilling.value
+  if (!pdf) return
+  const body = new FormData()
+  body.append('file', file, 'Beobachtung.pdf')
+  await $fetch<unknown>(`/api/child-form-pdfs/${pdf.id}/file`, { method: 'PUT', body })
+  toast.add({ title: de.common.saved, color: 'success' })
+  await refresh()
+}
+async function removePdf(pdf: ChildFormPdfDto) {
+  if (!await confirm(c.pdfDeleteConfirm(pdf.title, formatDate(pdf.date)), { confirmLabel: c.delete, danger: true })) return
+  await runAndReload(() => $fetch<unknown>(`/api/child-form-pdfs/${pdf.id}`, { method: 'DELETE' }), de.common.deleted)
 }
 
 // „Mitarbeiter freischalten“ (Leitung and Träger).
@@ -139,11 +210,13 @@ async function saveEditors() {
 async function remove(form: ChildFormListItemDto) {
   const lost = openDirty.value && isOpen(form.id) ? ` ${c.unsavedLost}` : ''
   if (!await confirm(`${c.deleteConfirm(form.title, form.date ? formatDate(form.date) : '')}${lost}`, { confirmLabel: c.delete, danger: true })) return
-  if (await run(() => $fetch<unknown>(`/api/child-forms/${form.id}`, { method: 'DELETE' }), de.common.deleted) && isOpen(form.id)) {
+  if (await runAndReload(() => $fetch<unknown>(`/api/child-forms/${form.id}`, { method: 'DELETE' }), de.common.deleted) && isOpen(form.id)) {
     openFormId.value = null
     openDirty.value = false
   }
 }
+
+const link = 'text-sky-700 hover:underline'
 </script>
 
 <template>
@@ -153,46 +226,118 @@ async function remove(form: ChildFormListItemDto) {
         v-if="canCompare" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-columns-2" :label="de.formHistory.compare"
         @click="compareOpen = true"
       />
-      <UButton v-if="data?.canCreate" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-plus" :label="c.create" @click="openCreate" />
+      <UButton v-if="data?.canCreate" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-plus" :label="c.create" @click="startCreate" />
     </template>
 
-    <p v-if="!forms.length" class="text-sm text-gray-500">{{ c.none }}</p>
+    <p v-if="!entries.length" class="text-sm text-gray-500">{{ c.none }}</p>
     <ul v-else class="space-y-2">
-      <li
-        v-for="form in forms" :id="`child-form-${form.id}`" :key="form.id"
-        class="min-w-0 scroll-mt-20 space-y-2 rounded-md bg-gray-50 p-2 ring-1 ring-gray-200 sm:p-3"
-      >
-        <div class="flex flex-wrap items-start gap-2">
-          <div class="min-w-0 flex-1 basis-56 space-y-0.5">
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span class="font-medium break-words">{{ titleLine(form) }} · {{ form.title }}</span>
-              <span v-if="form.infoVisit" class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">{{ de.visits.infoVisitBadge }}</span>
-              <span v-if="form.parentMeetingId !== null" class="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800">{{ c.fromMeeting }}</span>
-              <span v-if="form.right === 'read'" class="rounded bg-gray-200 px-1.5 py-0.5 text-xs text-gray-700">{{ c.readOnlyBadge }}</span>
+      <template v-for="entry in entries" :key="`${entry.type}-${entry.item.id}`">
+        <li
+          v-if="entry.type === 'form'" :id="`child-form-${entry.item.id}`"
+          class="min-w-0 scroll-mt-20 space-y-2 rounded-md bg-gray-50 p-2 ring-1 ring-gray-200 sm:p-3"
+        >
+          <div class="flex flex-wrap items-start gap-2">
+            <div class="min-w-0 flex-1 basis-56 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="font-medium break-words">{{ titleLine(entry.item) }} · {{ entry.item.title }}</span>
+                <span v-if="entry.item.infoVisit" class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">{{ de.visits.infoVisitBadge }}</span>
+                <span v-if="entry.item.parentMeetingId !== null" class="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800">{{ c.fromMeeting }}</span>
+                <span v-if="entry.item.right === 'read'" class="rounded bg-gray-200 px-1.5 py-0.5 text-xs text-gray-700">{{ c.readOnlyBadge }}</span>
+              </div>
+              <p v-if="entry.item.participants" class="text-sm break-words text-gray-600">{{ c.participants }}: {{ entry.item.participants }}</p>
+              <p class="text-xs text-gray-500">{{ de.forms.lastChanged(entry.item.updatedBy, formatDateTime(entry.item.updatedAt)) }}</p>
             </div>
-            <p v-if="form.participants" class="text-sm break-words text-gray-600">{{ c.participants }}: {{ form.participants }}</p>
-            <p class="text-xs text-gray-500">{{ de.forms.lastChanged(form.updatedBy, formatDateTime(form.updatedAt)) }}</p>
+            <div class="flex flex-wrap items-center gap-1">
+              <UButton
+                class="min-h-11" color="neutral" variant="outline" :icon="isOpen(entry.item.id) ? 'i-lucide-chevron-up' : 'i-lucide-file-pen-line'"
+                :label="isOpen(entry.item.id) ? c.close : c.open" :aria-expanded="isOpen(entry.item.id)" @click="toggleForm(entry.item.id)"
+              />
+              <UButton
+                v-if="!onTablet" class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-printer" :label="c.print"
+                :to="`/print/children/forms/${entry.item.id}`" target="_blank"
+              />
+              <template v-if="entry.item.canManage">
+                <UButton class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-user-check" :label="c.editors" @click="openEditors(entry.item)" />
+                <UButton class="min-h-11 min-w-11 justify-center" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="c.delete" @click="remove(entry.item)" />
+              </template>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-1">
-            <UButton
-              class="min-h-11" color="neutral" variant="outline" :icon="isOpen(form.id) ? 'i-lucide-chevron-up' : 'i-lucide-file-pen-line'"
-              :label="isOpen(form.id) ? c.close : c.open" :aria-expanded="isOpen(form.id)" @click="toggleForm(form.id)"
-            />
-            <UButton
-              v-if="!onTablet" class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-printer" :label="c.print"
-              :to="`/print/children/forms/${form.id}`" target="_blank"
-            />
-            <template v-if="form.canManage">
-              <UButton class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-user-check" :label="c.editors" @click="openEditors(form)" />
-              <UButton class="min-h-11 min-w-11 justify-center" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="c.delete" @click="remove(form)" />
-            </template>
+          <ChildrenChildFormPanel v-if="isOpen(entry.item.id)" :form-id="entry.item.id" :archived="archived" :refresh-list="refresh" @dirty="openDirty = $event" />
+        </li>
+        <li
+          v-else :id="`child-form-pdf-${entry.item.id}`"
+          class="min-w-0 scroll-mt-20 space-y-2 rounded-md bg-gray-50 p-2 ring-1 ring-gray-200 sm:p-3"
+        >
+          <div class="flex flex-wrap items-start gap-2">
+            <div class="min-w-0 flex-1 basis-56 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="font-medium break-words">{{ formatDate(entry.item.date) }} · {{ entry.item.title }}</span>
+                <span class="rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-800">{{ c.pdfBadge }}</span>
+                <span v-if="entry.item.parentMeetingId !== null" class="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800">{{ c.fromMeeting }}</span>
+                <span v-if="entry.item.right === 'read'" class="rounded bg-gray-200 px-1.5 py-0.5 text-xs text-gray-700">{{ c.readOnlyBadge }}</span>
+              </div>
+              <p class="text-xs text-gray-500">{{ de.forms.lastChanged(entry.item.updatedBy, formatDateTime(entry.item.updatedAt)) }}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <UButton
+                v-if="onTablet" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-file-text" :label="c.open"
+                @click="view(entry.item)"
+              />
+              <template v-else>
+                <UButton
+                  class="min-h-11" color="neutral" variant="outline" icon="i-lucide-external-link" :label="c.open"
+                  :to="formPdfFileUrl(entry.item.id)" target="_blank" external
+                />
+                <a :href="formPdfFileUrl(entry.item.id, true)" :class="[link, 'inline-flex min-h-11 items-center gap-1 px-2 text-sm']">
+                  <UIcon name="i-lucide-download" class="size-4" aria-hidden="true" />{{ c.pdfDownload }}
+                </a>
+              </template>
+              <UButton
+                v-if="entry.item.right === 'edit' && !archived" class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-pencil-line"
+                :label="de.pdfFill.edit" :aria-label="de.pdfFill.editLabel(entry.item.title)" @click="refill(entry.item)"
+              />
+              <UButton
+                v-if="entry.item.canManage" class="min-h-11 min-w-11 justify-center" color="error" variant="ghost" icon="i-lucide-trash-2"
+                :aria-label="c.delete" @click="removePdf(entry.item)"
+              />
+            </div>
           </div>
-        </div>
-        <ChildrenChildFormPanel v-if="isOpen(form.id)" :form-id="form.id" :archived="child.status === 'archived'" :refresh-list="refresh" @dirty="openDirty = $event" />
-      </li>
+        </li>
+      </template>
     </ul>
 
     <ChildrenChildFormCompareDialog v-if="canCompare" v-model:open="compareOpen" :forms="forms" :on-tablet="onTablet" />
+
+    <UModal v-model:open="chooseOpen" :title="c.create" :description="c.chooseKind">
+      <template #body>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button" class="flex min-h-11 flex-col items-start gap-0.5 rounded-lg bg-white px-3 py-2 text-left text-sm ring-1 ring-gray-200 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary"
+            @click="choose('form')"
+          >
+            <span class="font-semibold">{{ c.kindForm }}</span>
+            <span class="text-xs text-gray-600">{{ c.kindFormHint }}</span>
+          </button>
+          <button
+            type="button" class="flex min-h-11 flex-col items-start gap-0.5 rounded-lg bg-white px-3 py-2 text-left text-sm ring-1 ring-gray-200 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary"
+            @click="choose('pdf')"
+          >
+            <span class="font-semibold">{{ c.kindPdf }}</span>
+            <span class="text-xs text-gray-600">{{ c.kindPdfHint }}</span>
+          </button>
+        </div>
+      </template>
+    </UModal>
+    <ChildrenChildFormPdfFill v-if="data?.canCreate" v-model:open="pdfStartOpen" :child="child" :templates="pdfTemplates" @saved="afterPdfSaved" />
+    <PdfFillDialog
+      v-if="refilling" v-model:open="refillOpen" :source="{ url: formPdfFileUrl(refilling.id), title: refilling.title }"
+      :subtitle="de.pdfFill.editing" :hint="c.pdfReplaceHint" :no-print="onTablet"
+      :submit="{ label: de.pdfFill.save, icon: 'i-lucide-save', handler: saveRefill }" @update:open="onRefillOpen"
+    />
+    <ChildrenDocumentViewer
+      v-if="viewing" :open="true" :document-id="viewing.id" :title="viewing.title" mime-type="application/pdf"
+      :url="formPdfFileUrl(viewing.id)" @update:open="viewing = null"
+    />
 
     <UModal v-model:open="createOpen" :title="c.create">
       <template #body>

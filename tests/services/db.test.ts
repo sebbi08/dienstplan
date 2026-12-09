@@ -3197,6 +3197,48 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     }
   })
 
+  it('0162 only adds the empty PDF observations: gone with the child, one per meeting, the meeting link set null', () => {
+    const { db, sqlite } = databaseAt('0161')
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 1, 'Sommer', 'Lena', '2022-03-15', 'x')`)
+    sqlite.exec(`INSERT INTO child_parent_meetings (id, child_id, date, start, kind, created_at, created_by_name) VALUES (1, 1, '2026-10-05', 600, 'development', 'x', 'A')`)
+    const before = sqlite.prepare('SELECT * FROM forms').all()
+    migrateThrough(db, '0162')
+    const statements = readFileSync(join(process.cwd(), 'server', 'db', 'migrations', '0162_form_pdfs.sql'), 'utf8')
+      .split('--> statement-breakpoint').map(part => part.replace(/^--.*$/gm, '').trim()).filter(part => part !== '')
+    expect(statements.map(statement => statement.split(' ').slice(0, 2).join(' ')))
+      .toEqual(['CREATE TABLE', 'CREATE INDEX', 'CREATE INDEX', 'CREATE INDEX', 'CREATE UNIQUE'])
+    expect(sqlite.prepare('SELECT * FROM forms').all()).toEqual(before)
+    expect(count(sqlite, 'child_form_pdfs')).toBe(0)
+    const insert = (id: number) => sqlite.exec(`INSERT INTO child_form_pdfs (id, facility_id, child_id, title, form_date, parent_meeting_id, size, data, created_at, updated_at)
+      VALUES (${id}, 1, 1, 'Bogen', '2026-10-05', 1, 4, X'25504446', 'x', 'x')`)
+    insert(1)
+    expect(() => insert(2)).toThrow(/UNIQUE/)
+    sqlite.exec('DELETE FROM child_parent_meetings WHERE id = 1')
+    expect(sqlite.prepare('SELECT parent_meeting_id, updated_by FROM child_form_pdfs').get()).toEqual({ parent_meeting_id: null, updated_by: '' })
+    sqlite.exec('DELETE FROM children WHERE id = 1')
+    expect(count(sqlite, 'child_form_pdfs')).toBe(0)
+  })
+
+  it('0163 adds the tab „Beobachtungen“ after the last tab of every facility, once', () => {
+    const { db, sqlite } = databaseAt('0162')
+    sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe'), (3, 'Hort')`)
+    sqlite.exec(`DELETE FROM child_overview_sheets WHERE facility_id IN (2, 3)`)
+    sqlite.exec(`INSERT INTO child_overview_sheets (facility_id, name, sort_order, columns) VALUES (2, 'Eigener', 4, '[]'), (3, 'Beobachtungen', 0, '[]')`)
+    const before = sqlite.prepare('SELECT * FROM child_overview_sheets ORDER BY id').all()
+    migrateThrough(db, '0163')
+    const added = sqlite.prepare('SELECT facility_id, name, sort_order, columns FROM child_overview_sheets WHERE id > ? ORDER BY facility_id')
+      .all((before.at(-1) as { id: number }).id) as { facility_id: number; name: string; sort_order: number; columns: string }[]
+    const lastOf = (facility: number) => Math.max(...(before as { facility_id: number; sort_order: number }[])
+      .filter(row => row.facility_id === facility).map(row => row.sort_order))
+    const columns = [{ type: 'field', key: 'lastForm' }, { type: 'field', key: 'allForms' }, { type: 'field', key: 'formCount' }]
+    // Facility 3 has a tab of that name already and keeps it as it is.
+    expect(added.map(row => ({ ...row, columns: JSON.parse(row.columns) }))).toEqual([
+      { facility_id: 1, name: 'Beobachtungen', sort_order: lastOf(1) + 1, columns },
+      { facility_id: 2, name: 'Beobachtungen', sort_order: 5, columns },
+    ])
+    expect(sqlite.prepare('SELECT * FROM child_overview_sheets ORDER BY id').all().slice(0, before.length)).toEqual(before)
+  })
+
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {
     const { db, sqlite } = databaseAt('0130')
     sqlite.exec(`INSERT INTO employees (id, name, short_name) VALUES (1, 'Anna', 'An')`)
@@ -3413,7 +3455,7 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare('SELECT facility_id, builtin_key FROM child_consent_questions ORDER BY sort_order').all())
       .toEqual(MIGRATED_QUESTIONS.map(([key]) => ({ facility_id: 1, builtin_key: key })))
     expect(sqlite.prepare('SELECT name FROM child_overview_sheets ORDER BY sort_order').all().map(row => (row as { name: string }).name))
-      .toEqual(MIGRATED_SHEETS.map(sheet => sheet.name))
+      .toEqual([...MIGRATED_SHEETS.map(sheet => sheet.name), 'Beobachtungen'])
     expect(count(sqlite, 'child_consent_answers')).toBe(0)
   })
 

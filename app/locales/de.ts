@@ -2208,6 +2208,7 @@ export const de = {
         pickUp: 'Abholberechtigte', guardians: 'Sorgeberechtigte', contactBan: 'Kontaktverbot', address: 'Adresse',
         birthday: 'Geburtstag', group: 'Gruppe', school: 'Schule',
         lastMeeting: 'Letztes Gespräch', nextMeeting: 'Nächstes geplant', allMeetings: 'Alle Gespräche', meetingCount: 'Anzahl',
+        lastForm: 'Zuletzt ausgefüllt', allForms: 'Alle Bögen', formCount: 'Anzahl',
       },
       birthdayTitle: 'Geburtsdatum', groupTitle: 'Gruppe', schoolTitle: 'Künftige Schule (aus den Kontakten)',
       // The fixed fields a tab can show, as offered in the settings (one column each; the call order and the phone
@@ -2220,10 +2221,15 @@ export const de = {
         emergency: 'Anruf-Reihenfolge (eine Spalte je Kontakt)', phones: 'Telefonnummern (eine Spalte je Kontakt)',
         lastMeeting: 'Letztes Elterngespräch', nextMeeting: 'Nächstes geplantes Elterngespräch', allMeetings: 'Alle Elterngespräche',
         meetingCount: 'Anzahl der Elterngespräche',
+        lastForm: 'Zuletzt ausgefüllte Beobachtung (Bogen oder PDF)', allForms: 'Alle Beobachtungen (Bögen und PDFs)',
+        formCount: 'Anzahl der Beobachtungen',
       },
       lastMeetingTitle: 'Letztes Elterngespräch (Datum, Art)',
       nextMeetingTitle: 'Nächstes geplantes Elterngespräch (Datum, Uhrzeit, Art)',
       allMeetingsTitle: 'Alle Elterngespräche, neueste zuerst', meetingCountTitle: 'Anzahl der Elterngespräche',
+      lastFormTitle: 'Zuletzt ausgefüllte Beobachtung: Datum des Bogens bzw. PDFs und Titel',
+      allFormsTitle: 'Alle Beobachtungen (Bögen und PDFs), neueste zuerst nach ihrem Datum',
+      formCountTitle: 'Anzahl der Beobachtungen (Bögen und PDFs)', pdfMarker: '(PDF)',
       measlesTitle: 'Masernnachweis (mit Datum)', infectionBriefingTitle: 'Belehrung Infektionsschutz (Datum)',
       pediatricianTitle: 'Kinderarzt / Praxis mit Telefon',
       pickUpTitle: 'Alle Bezugspersonen, die das Kind abholen dürfen (ohne Kontaktverbot)',
@@ -2650,6 +2656,8 @@ export const de = {
     partly: (hint: string) => `teils: ${hint}`,
     // „Elterngespräche (Termine)“ when a Bögen category is named „Elterngespräche“ as well.
     meetingsGroup: 'Elterngespräche', meetingsGroupClash: 'Elterngespräche (Termine)', noType: 'Ohne Dokumentart',
+    // The filled PDF templates of „Beobachtungen“ (one group; „(Beobachtungen)“ when a Bögen category has that name).
+    pdfsGroup: 'PDF-Vorlagen', pdfsGroupClash: 'PDF-Vorlagen (Beobachtungen)',
     blocks: {
       consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit (Allergien, Medikamente, Kinderarzt, Masern …)',
       contacts: 'Bezugspersonen und Abholberechtigte',
@@ -2667,6 +2675,7 @@ export const de = {
     restricted: { confidential: 'vertraulich', infoForm: 'Infogespräch' },
     kinds: {
       master: 'Stammdaten', contactBan: 'Kontaktverbot', ifsgOpen: 'Offene Meldung nach § 34 IfSG', document: 'Dokument', form: 'Bogen', meeting: 'Elterngespräch',
+      formPdf: 'Beobachtung (PDF)',
       consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit', contacts: 'Bezugspersonen und Abholberechtigte',
       attendance: 'Anwesenheit', groupHistory: 'Gruppenverlauf', developmentDocs: 'Entwicklungsdokumentation (erledigt-Vermerke)',
       ifsg: 'Meldungen nach § 34 IfSG', infoVisit: 'Infogespräch',
@@ -4066,7 +4075,7 @@ export const de = {
   /** Beobachtungsbögen in the child record (section „Beobachtungen“, parent meetings, print). */
   childForms: {
     section: 'Beobachtungen',
-    none: 'Noch keine Beobachtungsbögen.', loading: 'Bogen wird geladen …',
+    none: 'Noch keine Beobachtungen.', loading: 'Bogen wird geladen …',
     create: 'Bogen anlegen', created: 'Bogen angelegt',
     template: 'Vorlage', templatePick: 'Vorlage wählen', date: 'Datum', start: 'Uhrzeit', startHint: 'freiwillig',
     participants: 'Teilnehmer', participantsPlaceholder: 'z. B. Mama, Papa, Frau Weber',
@@ -4088,6 +4097,16 @@ export const de = {
     // At the parent meeting.
     fill: 'Bogen ausfüllen', openForm: 'Bogen öffnen',
     fillHint: 'Datum, Uhrzeit und Teilnehmer werden aus dem Gespräch übernommen.',
+    fillPdf: 'PDF ausfüllen', openPdf: 'PDF öffnen',
+    fillPdfHint: 'Das Datum wird aus dem Gespräch übernommen. Das ausgefüllte PDF steht danach unter „Beobachtungen“.',
+    // PDF templates (Dokumente → Vorlagen) filled as observations.
+    chooseKind: 'Was möchtest du anlegen?',
+    kindForm: 'Bogen', kindFormHint: 'Einen Beobachtungsbogen aus den Vorlagen für Bögen ausfüllen.',
+    kindPdf: 'PDF-Vorlage', kindPdfHint: 'Eine PDF-Vorlage aus „Dokumente → Vorlagen“ hier am Bildschirm ausfüllen.',
+    pdfPickTitle: 'PDF-Vorlage ausfüllen', pdfBadge: 'PDF', pdfSaved: 'PDF gespeichert', pdfDownload: 'Herunterladen',
+    pdfSubtitle: (name: string, date: string) => `für ${name} · ${date}`,
+    pdfReplaceHint: 'Beim Speichern wird die gespeicherte Datei ersetzt. Vorlage und Datum bleiben.',
+    pdfDeleteConfirm: (title: string, date: string) => `PDF „${title}“ vom ${date} löschen? Die ausgefüllte Datei geht verloren.`,
     header: { name: 'Name', birthDate: 'Geburtsdatum', group: 'Gruppe', date: 'Datum', start: 'Uhrzeit', participants: 'Teilnehmer' },
     signatureStaff: 'Unterschrift Fachkraft / Datum',
     signatureGuardian: 'Unterschrift Erziehungsberechtigte / Datum',
@@ -4986,6 +5005,8 @@ export const de = {
     form_section_full: 'Ein Bereich kann höchstens 120 Punkte haben.',
     form_template_archived: 'Diese Vorlage ist stillgelegt. Bitte wähle eine aktive Vorlage.',
     form_not_found: 'Diesen Bogen gibt es nicht (mehr).',
+    form_pdf_not_found: 'Dieses PDF gibt es nicht (mehr).',
+    form_pdf_type_invalid: 'Hier sind nur PDF-Dateien erlaubt.',
     form_revision_not_found: 'Diesen Stand gibt es im Verlauf des Bogens nicht.',
     accident_date_invalid: 'Bitte das Datum des Unfalls angeben – ein gültiges Datum, das nicht in der Zukunft liegt.',
     accident_start_invalid: 'Bitte eine gültige Uhrzeit angeben oder das Feld leer lassen.',
@@ -5024,7 +5045,7 @@ export const de = {
     form_template_changed: 'Die Vorlage wurde inzwischen von jemand anderem gespeichert. Bitte lade sie neu.',
     form_category_invalid: 'Bitte eine Kategorie dieser Einrichtung wählen.',
     form_category_restricted: 'Diese Kategorie sehen nicht alle: Der Bogen würde dann nicht mehr allen angezeigt, die ihn ausfüllen. Bitte bestätige das.',
-    child_form_meeting_taken: 'Für dieses Elterngespräch gibt es schon einen Bogen. Öffne ihn über „Bogen öffnen“.',
+    child_form_meeting_taken: 'Für dieses Elterngespräch gibt es schon einen Bogen oder ein PDF. Öffne es über „Bogen öffnen“ bzw. „PDF öffnen“.',
     info_form_read_only: 'Bögen aus dem Infogespräch bleiben, wie sie sind: Sie lassen sich nicht freischalten oder löschen und gehen mit der Kinderakte.',
     child_form_date_invalid: 'Bitte gib ein gültiges Datum an.',
     child_form_start_invalid: 'Bitte gib eine gültige Uhrzeit an.',

@@ -206,7 +206,7 @@ describe('overview tabs of a facility', () => {
 
   it('adds, renames, reorders and deletes tabs', () => {
     const created = createOverviewSheet(db, 1, { name: '  Ausflug ', columns: [{ type: 'field', key: 'birthday' }, { type: 'field', key: 'phones' }] })
-    expect(created).toMatchObject({ name: 'Ausflug', sortOrder: 8, columns: [{ type: 'field', key: 'birthday' }, { type: 'field', key: 'phones' }] })
+    expect(created).toMatchObject({ name: 'Ausflug', sortOrder: 9, columns: [{ type: 'field', key: 'birthday' }, { type: 'field', key: 'phones' }] })
     const swim = createConsentQuestion(db, 1, { text: 'Darf schwimmen gehen', short: 'Schwimmen', area: 'Ausflüge' })
     const columns: OverviewColumnRef[] = [{ type: 'consent', questionId: swim.id }, { type: 'field', key: 'school' }, { type: 'field', key: 'group' }]
     expect(updateOverviewSheet(db, 1, created.id, { name: 'Schwimmbad', columns })).toMatchObject({ name: 'Schwimmbad', columns })

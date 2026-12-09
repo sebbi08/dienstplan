@@ -233,8 +233,8 @@ Einrichtung, auch wenn sie dort anders heißt.
 unter *Einstellungen → Kinder → Reiter der Übersicht* fest: Reiter anlegen, umbenennen, ordnen, löschen; je Reiter
 Spalten aus den Fragen (nach Bereich) und den festen Feldern der Akte wählen und ordnen (Geburtsdatum, Gruppe,
 Adresse, künftige Schule, Masernnachweis, Belehrung, Allergien, Kinderarzt, Medikamente, Abholberechtigte,
-Sorgeberechtigte, Kontaktverbote, Anruf-Reihenfolge, Telefonnummern, Elterngespräche). Nach dem Update hat jede
-Einrichtung die bisherigen acht Reiter mit denselben Spalten – die Übersicht sieht aus wie vorher. Löscht eine Einrichtung alle Reiter, zeigt die Übersicht
+Sorgeberechtigte, Kontaktverbote, Anruf-Reihenfolge, Telefonnummern, Elterngespräche, Beobachtungen). Nach dem Update hat jede
+Einrichtung die bisherigen acht Reiter mit denselben Spalten – die Übersicht sieht aus wie vorher; mit Migration 0163 kommt der Reiter „Beobachtungen“ dazu (Abschnitt 14). Löscht eine Einrichtung alle Reiter, zeigt die Übersicht
 nur einen Hinweis.
 
 *Für den Betrieb:* Die alten Spalten der Einwilligungen in der Tabelle `children` (`consent_*`, `may_take_temperature`,
@@ -501,6 +501,9 @@ Beobachtungsbogen bleibt also offen.
 - **Übersicht:** Unter *Kinder → Übersicht* zeigt der Unterreiter **„Elterngespräche“** je Kind das letzte Gespräch,
   das nächste geplante, alle Gespräche (neueste zuerst) und ihre Anzahl – ohne Notizen und ohne Teilnehmer (siehe
   Abschnitt 14).
+- **Bogen oder PDF zum Gespräch:** **„Bogen ausfüllen“** bzw. **„PDF ausfüllen“** (eine PDF-Vorlage, siehe
+  Abschnitt 27 „Beobachtungsbögen“) – ein Gespräch hat höchstens einen verknüpften Eintrag; danach steht dort
+  **„Bogen öffnen“** bzw. **„PDF öffnen“**, das ihn unter „Beobachtungen“ öffnet.
 - **Erinnerung:** Am Tag eines Gesprächs steht es den ganzen Tag im Kasten „Erinnerungen“, z. B. „Elterngespräch
   Lena Muster heute 14:00 (Entwicklungsgespräch)“. „Erledigt“ gibt es dafür nicht: am nächsten Tag ist die
   Erinnerung weg, das Gespräch bleibt in der Akte (siehe Abschnitt 16). Das gilt auch für Kinder, die noch nicht
@@ -513,7 +516,7 @@ Beobachtungsbogen bleibt also offen.
   - **pro Kategorie**: die **Dokumente** nach Dokumentart (z. B. „Betreuungsvertrag (2)“, Hinweis „wird unter
     ‚Sonstiges‘ einsortiert“, wenn es dort keine Dokumentart mit gleichem Namen gibt), die **Bögen** nach der
     Kategorie ihrer Vorlage („Ohne Kategorie“ für Bögen ohne; Hinweis „keine passende Vorlage“, wenn es dort keine
-    Vorlage mit gleichem Namen gibt) und die **Elterngespräche**. Das Kästchen einer Kategorie hakt alle ihre
+    Vorlage mit gleichem Namen gibt), die ausgefüllten **PDF-Vorlagen** aus „Beobachtungen“ und die **Elterngespräche**. Das Kästchen einer Kategorie hakt alle ihre
     Einträge an oder ab; „–“ heißt: nur einige (dann steht z. B. „1 von 3“ dabei). Der **Pfeil** klappt die
     Kategorie auf – dort lässt sich jedes Dokument, jeder Bogen und jedes Gespräch **einzeln** wählen. „Alle anhaken“
     und „Keine anhaken“ oben gelten für alles;
@@ -1249,6 +1252,14 @@ am Ende („ohne Gruppe“). Mit der Gruppenauswahl zeigst du nur eine Gruppe. D
 | Anruf-Reihenfolge | je Spalte eine Bezugsperson in der Anruf-Reihenfolge (1., 2., …: zuerst die Eltern, dann die anderen mit „Anrufen als Nr.“, siehe Abschnitt 8) mit Beziehung und Telefonnummern – ohne Bezugspersonen mit Kontaktverbot |
 | Telefonnummern | Adresse · je Spalte eine Bezugsperson in der Anruf-Reihenfolge (zuerst die Eltern, dann nach „Anrufen als Nr.“, siehe Abschnitt 8) mit Beziehung und Telefon privat / mobil / Arbeit – Bezugspersonen mit Kontaktverbot ganz am Ende, rot mit „– Kontaktverbot“ |
 | Elterngespräche | Letztes Gespräch („20.10.2026 Entwicklungsgespräch“) · Nächstes geplant („12.11.2026 14:00 Eingewöhnung“) · Alle Gespräche („20.10.26 Entwicklungsgespräch“, neueste zuerst) · Anzahl – ohne die vertraulichen Notizen (Abschnitt 8) |
+| Beobachtungen | Zuletzt ausgefüllt („03.11.2026 Beobachtungsbogen U3“) · Alle Bögen („03.11.26 Beobachtungsbogen U3“, neueste zuerst) · Anzahl – Bögen und ausgefüllte PDF-Vorlagen (diese mit „(PDF)“, Abschnitt 27) |
+
+- **Beobachtungen:** Maßgeblich ist das **Datum des Bogens bzw. PDFs** (nicht die letzte Änderung); am selben Tag
+  steht der zuletzt angelegte vorn. Gezählt wird jeder Bogen und jedes PDF, das in der Akte unter „Beobachtungen“
+  steht (Entwürfe gibt es bei Beobachtungsbögen nicht – auch ein noch leerer Bogen zählt); die Bögen aus dem
+  Infogespräch zählen nicht. Jede Person sieht hier nie mehr als in der Akte. Kinder ohne Beobachtung stehen mit leeren
+  Zellen und „0“ in der Liste. Den Reiter bekommt jede Einrichtung mit dem Update (Migration 0163) als letzten Reiter;
+  heißt dort schon ein Reiter „Beobachtungen“, bleibt es bei diesem.
 
 - Einwilligungen und Ja/Nein-Angaben: **✓** ja (grün), **✗** nein (rot), **–** offen (grau). Leere Textfelder
   (z. B. keine Allergien) bleiben leer.
@@ -3424,6 +3435,10 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
 - **Aus Vorlage ausfüllen**: In der Kinderakte (Dokumente) und in der Personalakte (Reiter „Nachweise“) gibt es
   außerdem den Knopf **Aus Vorlage ausfüllen**. Er zeigt die Vorlagen der Einrichtung, die du sehen darfst; Kind bzw.
   Person sind schon gewählt.
+- **Als Beobachtung**: In der Kinderakte lässt sich eine PDF-Vorlage auch unter **Beobachtungen** ausfüllen („Bogen
+  anlegen“ → „PDF-Vorlage“) und beim Elterngespräch mit **PDF ausfüllen** – mit den Rechten der Beobachtungsbögen statt
+  denen der Dokumente; das PDF steht dann unter „Beobachtungen“, nicht unter „Dokumente“ (siehe Abschnitt 27
+  „Beobachtungsbögen“). Am Tablet gibt es dort kein Drucken.
 - **Am Tablet** geht das nur bei Kindern und nur, wenn das Tablet mit einer PIN entsperrt ist, deren Person Dokumente in
   Kinderakten hochladen darf (in der Kinderakte: **Aus Vorlage ausfüllen** und **Bearbeiten**). Personalakten gibt es
   am Tablet nicht. Unter **Dokumente → Vorlagen** von der Startseite aus (ohne PIN) gibt es deshalb kein **Ausfüllen**.
@@ -4701,11 +4716,17 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 ### Beobachtungsbögen
 
 - **Wo:** Kinderakte → Bereich **Beobachtungen** (im Büro und am aufgeschlossenen Tablet, nie auf den Handys der
-  Mitarbeiter). Die Liste zeigt die Bögen des Kindes, neueste zuerst, mit Datum, Vorlage und „zuletzt geändert“.
+  Mitarbeiter). Die Liste zeigt die Bögen und die ausgefüllten PDF-Vorlagen des Kindes (siehe unten „PDF-Vorlagen
+  als Beobachtung“), neueste zuerst nach ihrem Datum, mit Datum, Vorlage und „zuletzt geändert“.
   Die Einrichtungen von vor dem Update haben die Startvorlage **Entwicklungsgespräch** (Dokumente → Vorlagen, Kategorie „Kinder“).
-- **Anlegen:** **Bogen anlegen** – Vorlage, Datum, Uhrzeit (freiwillig) und Teilnehmer. Beim Elterngespräch gibt es
-  **Bogen ausfüllen**: Datum, Uhrzeit und Teilnehmer kommen aus dem Gespräch, danach steht dort **Bogen öffnen**. Ein
-  Elterngespräch hat höchstens einen Bogen; wird das Gespräch gelöscht, bleibt der Bogen.
+- **Anlegen:** **Bogen anlegen** – Vorlage, Datum, Uhrzeit (freiwillig) und Teilnehmer. Gibt es PDF-Vorlagen, die die
+  Person sehen darf, fragt die App zuerst **„Bogen“** oder **„PDF-Vorlage“**; sonst geht es gleich zum Bogen. Beim
+  Elterngespräch gibt es **Bogen ausfüllen**: Datum, Uhrzeit und Teilnehmer kommen aus dem Gespräch, danach steht dort
+  **Bogen öffnen**. Ein Elterngespräch hat höchstens **einen** verknüpften Eintrag – einen Bogen oder ein PDF; wird das
+  Gespräch gelöscht, bleibt der Eintrag. Wird der Bogen gelöscht, steht beim Gespräch sofort wieder „Bogen ausfüllen“.
+  Gibt es einen Bogen nicht mehr (z. B. von jemand anderem gelöscht, während die Akte offen war), sagt „Bogen öffnen“
+  „Diesen Bogen gibt es nicht (mehr).“ und die Akte wird neu geladen; hat inzwischen jemand anderes einen Bogen oder
+  ein PDF zum Gespräch angelegt, lädt „Bogen ausfüllen“ die Akte neu und zeigt ihn.
 - **Wer darf was:** Lesen kann jeder, der die Akte sieht. **Anlegen und ändern** können
   - Leitung und Träger bei jedem Kind;
   - die **Mitarbeitenden der Gruppe des Kindes** (Schalter „Bögen: eigene Gruppe anlegen und ausfüllen (auch
@@ -4760,6 +4781,28 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   geöffnet“ einer Person auch mit ihren sofort zu löschenden Daten (Löschfristen) und beim Umzug des Kindes in eine
   andere Einrichtung. Datenbank-Migration 0122 (Tabellen `form_revisions` und `form_reads`).
 - **Abmeldung:** die Bögen bleiben im Archiv für Leitung und Träger lesbar und werden mit der Akte gelöscht.
+- **PDF-Vorlagen als Beobachtung:** Unter „Bogen anlegen“ → **„PDF-Vorlage“** wählst du das Datum (voreingestellt
+  heute) und eine PDF-Vorlage der Einrichtung (Dokumente → Vorlagen, mit Suche). Angeboten werden genau die Vorlagen,
+  die die Person auch bei „Aus Vorlage ausfüllen“ sieht („Wer sieht sie?“ der Kategorie, Unterkategorie und Vorlage,
+  „Gilt für“; am Tablet wie das Tablet mit der Stammgruppe der aufschließenden Person). Dann öffnet die Ausfüll-Ansicht
+  (Felder, Text, Häkchen, Kreuz, Unterschrift, Zoom, Seiten – siehe Abschnitt 19); **Speichern** legt das ausgefüllte
+  PDF in „Beobachtungen“ ab (nur PDF, höchstens 30 MB). Die PDF-Vorlage selbst bleibt unverändert, es wird kein Bogen
+  daraus. In der Liste steht es mit Datum, dem Titel der Vorlage und dem Zeichen **„PDF“** zwischen den Bögen.
+  - **Öffnen:** im Büro im Browser (dort auch drucken) und **Herunterladen**; am Tablet nur in der App, ohne Download
+    und ohne Drucken.
+  - **Bearbeiten:** weiter ausfüllen; Speichern ersetzt die gespeicherte Datei (Vorlage und Datum bleiben, „zuletzt
+    geändert“ wird die speichernde Person).
+  - **Löschen:** wie bei den Bögen nur Leitung und Träger, mit Rückfrage.
+  - **Rechte:** genau wie bei den Bögen – anlegen und bearbeiten Leitung und Träger, die Mitarbeitenden der Gruppe des
+    Kindes (Schalter „Bögen: eigene Gruppe …“) und am Tablet der Bezugserzieher; lesen jeder, der die Akte sieht. „Mitarbeiter
+    freischalten“ gibt es für PDFs nicht. Im Archiv wird nichts mehr geändert.
+  - **Beim Elterngespräch:** neben „Bogen ausfüllen“ steht **„PDF ausfüllen“** (für dieselben Personen, wenn es
+    passende PDF-Vorlagen gibt); das Datum kommt aus dem Gespräch, das PDF ist mit dem Gespräch verknüpft und steht
+    in „Beobachtungen“. Danach zeigt das Gespräch **„PDF öffnen“**.
+  - Diese PDFs stehen **nicht** unter „Dokumente“ der Akte und werden bei „Vergleichen“ nicht angeboten.
+  - **Aufbewahrung:** wie die Bögen – sie bleiben im Archiv lesbar und werden mit der Akte gelöscht. Beim Verschieben
+    in eine andere Einrichtung stehen sie im Fenster unter „PDF-Vorlagen“ und werden (angehakt) mit eigener Kopie der
+    Datei übernommen, ohne Verbindung zur Vorlage. Datenbank-Migration 0162 (Tabelle `child_form_pdfs`).
 
 ### Teamsitzungen
 

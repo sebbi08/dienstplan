@@ -351,6 +351,20 @@ describe('child observation forms', () => {
       .toBe('404 meeting_not_found')
   })
 
+  it('deleting the form of a meeting frees the meeting („Bogen ausfüllen“ again); a linked row of another kind is not reported', () => {
+    const meeting = addMeeting(db, leitung, kid, {
+      date: '2026-10-05', start: 840, end: null, kind: 'development', participants: '',
+    }, NOW)
+    const formId = createChildForm(db, leitung, kid, { templateId: template, parentMeetingId: meeting }, NOW)
+    expect(meetingsOf(db, leitung, kid, NOW).map(entry => entry.formId)).toEqual([formId])
+    deleteChildForm(db, leitung, formId, NOW)
+    expect(meetingsOf(db, leitung, kid, NOW).map(entry => [entry.formId, entry.pdfId])).toEqual([[null, null]])
+    // Broken data: a row of a kind the record's „Beobachtungen“ never lists, linked to the meeting.
+    const accident = createChildForm(db, leitung, kid, { templateId: template, parentMeetingId: meeting }, NOW)
+    db.update(forms).set({ kind: 'accident' }).where(eq(forms.id, accident)).run()
+    expect(meetingsOf(db, leitung, kid, NOW).map(entry => entry.formId)).toEqual([null])
+  })
+
   it('the template must be an active child template of the facility', () => {
     const staffTemplate = db.select({ id: formTemplates.id }).from(formTemplates)
       .where(and(eq(formTemplates.facilityId, 1), eq(formTemplates.kind, 'staff'))).get()!.id

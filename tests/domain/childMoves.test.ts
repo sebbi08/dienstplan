@@ -25,8 +25,8 @@ describe('the lines of the „Verschiebe-Protokoll“', () => {
 
 describe('the selection of the dialog', () => {
   it('starts with everything ticked', () => {
-    expect(fullSelection({ documents: [{ id: 3 } as never], forms: [{ id: 4 } as never], meetings: [] }))
-      .toEqual({ documentIds: [3], formIds: [4], meetingIds: [], blocks: [...CHILD_MOVE_BLOCKS] })
+    expect(fullSelection({ documents: [{ id: 3 } as never], forms: [{ id: 4 } as never], meetings: [], pdfs: [{ id: 6 } as never] }))
+      .toEqual({ documentIds: [3], formIds: [4], meetingIds: [], pdfIds: [6], blocks: [...CHILD_MOVE_BLOCKS] })
   })
 })
 
@@ -55,6 +55,7 @@ describe('the groups of the dialog (per category)', () => {
 
   it('groups the Bögen by the category of their template, the parent meetings first as their own group', () => {
     const groups = formGroups({
+      pdfs: [],
       meetings: [{ id: 7, date: '2026-03-01', kind: 'development' }],
       forms: [
         form(1, 'Beobachtung', 'Entwicklung › Sprache', 1), form(2, 'Altbogen', null, Number.MAX_SAFE_INTEGER, true),
@@ -72,7 +73,7 @@ describe('the groups of the dialog (per category)', () => {
   })
 
   it('keeps a hint at the item when not every item of the group has it, and names it under the closed group', () => {
-    const [group] = formGroups({ meetings: [], forms: [form(1, 'A', 'K', 0, true), form(2, 'B', 'K', 0, false), form(3, 'C', 'K', 0, true)] })
+    const [group] = formGroups({ pdfs: [], meetings: [], forms: [form(1, 'A', 'K', 0, true), form(2, 'B', 'K', 0, false), form(3, 'C', 'K', 0, true)] })
     expect(group!.hint).toBeNull()
     expect(group!.entries.map(entry => entry.hint)).toEqual(['noTemplate', null, 'noTemplate'])
     expect(partlyHints(group!)).toEqual(['noTemplate'])
@@ -83,6 +84,7 @@ describe('the groups of the dialog (per category)', () => {
 
   it('gives the fixed groups a heading of their own when a real category is named like them', () => {
     const groups = formGroups({
+      pdfs: [],
       meetings: [{ id: 7, date: '2026-03-01', kind: 'development' }],
       forms: [form(1, 'Gesprächsbogen', 'Elterngespräche', 0), form(2, 'Lose', 'ohne kategorie', 1), form(3, 'Alt', null, Number.MAX_SAFE_INTEGER)],
     })
@@ -111,12 +113,26 @@ describe('the groups of the dialog (per category)', () => {
     // The box reports `true` for a click on a partly ticked group (ticks all); anything else unticks.
     expect([...withEntries(new Set(['document:2']), groups[1]!, true)].sort()).toEqual(['document:2', 'document:5'])
     expect([...withEntries(new Set(['document:2']), groups[1]!, 'indeterminate')]).toEqual([])
-    const all = allEntryKeys([...groups, ...formGroups({ meetings: [{ id: 7, date: '2026-03-01', kind: 'final' }], forms: [] })])
+    const all = allEntryKeys([...groups, ...formGroups({ pdfs: [], meetings: [{ id: 7, date: '2026-03-01', kind: 'final' }], forms: [] })])
     expect(all.sort()).toEqual(['document:1', 'document:2', 'document:3', 'document:4', 'document:5', 'meeting:7'])
   })
 
   it('sends exactly the ticked ids of each part (a single document of a group too)', () => {
     expect(selectionOf(new Set(['document:4', 'form:3', 'meeting:7', 'document:2']), new Set(['health', 'notes'])))
-      .toEqual({ documentIds: [4, 2], formIds: [3], meetingIds: [7], blocks: ['notes', 'health'] })
+      .toEqual({ documentIds: [4, 2], formIds: [3], meetingIds: [7], pdfIds: [], blocks: ['notes', 'health'] })
+    expect(selectionOf(new Set(['pdf:5', 'form:3']), new Set())).toEqual({ documentIds: [], formIds: [3], meetingIds: [], pdfIds: [5], blocks: [] })
+  })
+
+  it('lists the PDF observations as one group after the Bögen („PDF-Vorlagen“, renamed when a category has that name)', () => {
+    const pdfs = [{ id: 5, title: 'Elternfragebogen', date: '2026-11-03' }]
+    const groups = formGroups({ pdfs, meetings: [], forms: [form(1, 'Beobachtung', 'Entwicklung', 0)] })
+    expect(groups.map(group => [group.label, group.entries.map(entry => [entry.key, entry.label])])).toEqual([
+      ['Entwicklung', [['form:1', 'Beobachtung (01.03.2026)']]],
+      ['PDF-Vorlagen', [['pdf:5', 'Elternfragebogen (03.11.2026)']]],
+    ])
+    expect(formGroups({ pdfs, meetings: [], forms: [form(1, 'B', 'PDF-Vorlagen', 0)] }).map(group => group.label))
+      .toEqual(['PDF-Vorlagen', 'PDF-Vorlagen (Beobachtungen)'])
+    expect(formGroups({ pdfs: [], meetings: [], forms: [] })).toEqual([])
+    expect(moveItemText({ kind: 'formPdf', label: 'Elternfragebogen', date: '2026-11-03' })).toBe('Beobachtung (PDF): Elternfragebogen (03.11.2026)')
   })
 })

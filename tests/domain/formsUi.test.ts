@@ -3,7 +3,7 @@ import type { FormContent, FormSection } from '../../shared/domain/forms'
 import type { ChildFormDto, TeamMeetingDto } from '../../shared/types/api'
 import { de } from '../../app/locales/de'
 import {
-  blankSheet, childSheet, compareLabels, comparableGroups, teamSheet, filledAnswers, isBlank, milestoneColumns, olderAndNewer, panelDirty, putAnswersTo,
+  blankSheet, childSheet, compareLabels, comparableGroups, observationEntries, teamSheet, filledAnswers, isBlank, milestoneColumns, olderAndNewer, panelDirty, putAnswersTo,
   saveAnswers, sectionBlocks, sectionHasRating, templatePickerItems,
 } from '../../app/utils/forms'
 
@@ -288,5 +288,16 @@ describe('comparing two child forms', () => {
     expect(olderAndNewer(forms, 5, 3)).toEqual({ newer: forms[0], older: forms[2] })
     expect(olderAndNewer(forms, 5, 5)).toBeNull()
     expect(olderAndNewer(forms, 5, 99)).toBeNull()
+  })
+})
+
+describe('„Beobachtungen“: Bögen and PDF observations as one list', () => {
+  it('merges both newest first by date, the Bögen first on the same day, each keeping its order', () => {
+    const forms = [{ id: 1, date: '2026-11-03' }, { id: 2, date: '2026-11-03' }, { id: 3, date: '2026-01-10' }]
+    const pdfs = [{ id: 7, date: '2026-12-01' }, { id: 8, date: '2026-11-03' }, { id: 9, date: '2025-05-05' }]
+    expect(observationEntries(forms, pdfs).map(entry => `${entry.type}:${entry.item.id}`))
+      .toEqual(['pdf:7', 'form:1', 'form:2', 'pdf:8', 'form:3', 'pdf:9'])
+    expect(observationEntries([], pdfs).map(entry => entry.item.id)).toEqual([7, 8, 9])
+    expect(observationEntries(forms, [])).toHaveLength(3)
   })
 })

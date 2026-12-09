@@ -25,6 +25,7 @@ import { listContacts } from './childContacts'
 import { listOverviewSheets } from './childOverviewSheets'
 import { checkedFutureSchool, contactForFacility, schoolNameOf, schoolNames, withProviderSchools } from './contacts'
 import { listDocuments } from './childDocuments'
+import { overviewFormsOf } from './childForms'
 import {
   changeGroupDirectly, dropPlannedChanges, pendingGroupChange, recordStartGroup, registerLeaving, settleDue,
 } from './childGroupChanges'
@@ -510,8 +511,9 @@ export function listBirthdays(db: Db, facilityId: number, today: IsoDate, groups
  * The values of the Excel-like overview tables for the facility's active children whose group the viewer sees, in the
  * order of the child list: the answers to the facility's consent questions, health fields, birth date, address, future
  * school and the contacts in the record's order (without their internal note) and the parent meetings newest first
- * (date, start, kind, planned at `now`; never the confidential note, not even for Leitung and Träger). Contacts,
- * answers and meetings of children the viewer does not see are never read. `groups` are the listed children's groups in
+ * (date, start, kind, planned at `now`; never the confidential note, not even for Leitung and Träger) and the
+ * observations as the record lists them for the viewer (Bögen and PDF observations, see `overviewFormsOf`). Contacts,
+ * answers, meetings and observations of children the viewer does not see are never read. `groups` are the listed children's groups in
  * the groups' order, children without group last (`{ id: null, name: '' }`); `sheets` the facility's tabs and
  * `questions` all its consent questions (hidden ones included, a tab may still show them).
  */
@@ -533,6 +535,7 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
     }
   }
   const meetingsOfChild = overviewMeetingsOf(db, ids, now)
+  const formsOfChild = overviewFormsOf(db, viewer, ids)
   const answers = answersOf(db, ids)
   const schools = schoolNames(db, rows.map(row => row.futureSchoolContactId))
   const listed = new Set(rows.map(row => row.groupId))
@@ -553,6 +556,7 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
       ...healthOf(row),
       contacts: contactsOf.get(row.id)!,
       meetings: meetingsOfChild.get(row.id)!,
+      forms: formsOfChild.get(row.id)!,
     })),
     sheets: listOverviewSheets(db, facilityId),
     questions: consentQuestionsOf(db, facilityId),

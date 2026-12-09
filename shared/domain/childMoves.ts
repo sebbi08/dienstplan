@@ -15,6 +15,8 @@ export interface ChildMoveSelection {
   documentIds: number[]
   formIds: number[]
   meetingIds: number[]
+  /** The PDF observations (filled PDF templates of „Beobachtungen“); left out = none. */
+  pdfIds?: number[]
   blocks: ChildMoveBlock[]
 }
 
@@ -24,7 +26,7 @@ export interface ChildMoveSelection {
  */
 export type ChildMoveItemKind =
   // taken / not taken
-  | 'master' | 'contactBan' | 'ifsgOpen' | 'document' | 'form' | 'meeting' | ChildMoveBlock
+  | 'master' | 'contactBan' | 'ifsgOpen' | 'document' | 'form' | 'formPdf' | 'meeting' | ChildMoveBlock
   // stays with the old record in any case (listed under „Nicht übernommen“)
   | 'attendance' | 'groupHistory' | 'developmentDocs' | 'ifsg' | 'infoVisit'
   // cleared
@@ -87,6 +89,8 @@ export interface ChildMovePreviewDto {
    * category), `categoryRank` its place in the tree order (those without one last); the dialog groups by it.
    */
   forms: { id: number; title: string; date: IsoDate | null; noTemplate: boolean; info: boolean; category: string | null; categoryRank: number }[]
+  /** The PDF observations (filled PDF templates of „Beobachtungen“), ticked one by one like the Bögen. */
+  pdfs: { id: number; title: string; date: IsoDate }[]
   meetings: { id: number; date: IsoDate; kind: MeetingKind }[]
   blocks: { key: ChildMoveBlock; count: number; hint: ChildMoveHint | null }[]
   contactBans: { name: string }[]
@@ -102,11 +106,12 @@ export interface ChildMovePreviewDto {
 export const CHILD_MOVE_STAYS: ChildMoveItemKind[] = ['attendance', 'groupHistory', 'developmentDocs', 'ifsg', 'infoVisit']
 
 /** Everything of the preview ticked: what the dialog starts with, and what a request without a selection means. */
-export function fullSelection(preview: Pick<ChildMovePreviewDto, 'documents' | 'forms' | 'meetings'>): ChildMoveSelection {
+export function fullSelection(preview: Pick<ChildMovePreviewDto, 'documents' | 'forms' | 'meetings' | 'pdfs'>): ChildMoveSelection {
   return {
     documentIds: preview.documents.map(item => item.id),
     formIds: preview.forms.map(item => item.id),
     meetingIds: preview.meetings.map(item => item.id),
+    pdfIds: preview.pdfs.map(item => item.id),
     blocks: [...CHILD_MOVE_BLOCKS],
   }
 }

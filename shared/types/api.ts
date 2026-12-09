@@ -328,8 +328,12 @@ export interface ParentMeetingDto {
   createdAt: string
   updatedByName: string | null
   updatedAt: string | null
-  /** The observation form filled for this meeting (at most one), null = none yet. */
+  /**
+   * The observation filled for this meeting (at most one, a Bogen or a PDF): `formId` the Bogen („Bogen öffnen“),
+   * `pdfId` the PDF observation („PDF öffnen“); both null = none yet.
+   */
   formId: number | null
+  pdfId: number | null
 }
 
 /** A note in a child's record as entered or changed (the text is trimmed by the server, 1–2000 characters). */
@@ -1165,6 +1169,18 @@ export interface ChildrenOverviewRowDto {
   contacts: OverviewContactDto[]
   /** The child's parent meetings, newest first (as in the record), without the confidential note. */
   meetings: OverviewMeetingDto[]
+  /**
+   * The child's observations as the viewer sees them in the record („Beobachtungen“: Bögen of the child and filled PDF
+   * templates, never the Bögen of an info visit), newest first by their date; empty when the viewer may not read them.
+   */
+  forms: OverviewFormDto[]
+}
+
+/** An observation in the children overview: its date and title, `pdf` for a filled PDF template. */
+export interface OverviewFormDto {
+  date: IsoDate
+  title: string
+  pdf: boolean
 }
 
 /** A parent meeting in the children overview: never with participants or the note. */
@@ -4568,8 +4584,33 @@ export interface ChildFormListItemDto {
  */
 export interface ChildFormsDto {
   forms: ChildFormListItemDto[]
+  /** The PDF templates filled as observations of the child, newest first (by date); the same rights as the Bögen. */
+  pdfs: ChildFormPdfDto[]
   canCreate: boolean
   templates: TemplateChoice[]
+}
+
+/**
+ * A PDF template (Dokumente → Vorlagen) filled as an observation of the child („Beobachtungen“, badge „PDF“), with the
+ * viewer's right on it: `edit` = „Bearbeiten“ (fill further, replaces the file), `read` = open only.
+ */
+export interface ChildFormPdfDto {
+  id: number
+  childId: number
+  /** The template it was filled from (null once that template was deleted or the child moved facility). */
+  templateId: number | null
+  /** The template's title when it was filled. */
+  title: string
+  date: IsoDate
+  /** The parent meeting it was filled for (null = none, or the meeting was deleted). */
+  parentMeetingId: number | null
+  size: number
+  updatedAt: string
+  /** Name at the last save. */
+  updatedBy: string
+  right: ChildFormAccess
+  /** Leitung/Träger: may delete it (not on an archived record). */
+  canManage: boolean
 }
 
 /** One child form with its own copy of the template content, the answers and what the printout's header needs. */

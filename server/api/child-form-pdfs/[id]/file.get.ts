@@ -1,0 +1,15 @@
+import { documentDownload, documentResponseHeaders } from '../../../lib/documentHttp'
+import { fileQuery, idParams } from '../../../schemas'
+import { readChildFormPdfFile } from '../../../services/childFormPdfs'
+
+/** The file of a PDF observation for whoever reads the child's Bögen; at the tablet only for the in-app viewer. */
+export default defineServiceHandler(async (event) => {
+  const viewer = await requireChildPermission(event, 'children.view')
+  const { id } = await getValidatedRouterParams(event, idParams.parse)
+  const query = await getValidatedQuery(event, fileQuery.parse)
+  // Decided before the file is read: at the tablet only the in-app viewer gets it, never as a download.
+  const download = documentDownload(viewer, query.download === '1', getHeader(event, 'sec-fetch-dest'))
+  const file = readChildFormPdfFile(useDb(), viewer, id)
+  setResponseHeaders(event, documentResponseHeaders(file, download))
+  return file.data
+})

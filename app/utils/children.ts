@@ -36,6 +36,9 @@ export const MAX_DOCUMENT_BYTES = MAX_UPLOAD_BYTES
 /** Where the file of a document is served; `download` asks for an attachment instead of showing it. */
 export const documentFileUrl = (id: number, download = false): string => `/api/child-documents/${id}/file${download ? '?download=1' : ''}`
 
+/** Where the file of a PDF observation („Beobachtungen“, badge „PDF“) is served; `download` as for a document. */
+export const formPdfFileUrl = (id: number, download = false): string => `/api/child-form-pdfs/${id}/file${download ? '?download=1' : ''}`
+
 /** "812 KB", "2,4 MB". */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`

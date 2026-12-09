@@ -487,6 +487,7 @@ export const childFacilitySchema = z.object({
   facilityId: z.number().int().positive(),
   selection: z.object({
     documentIds: moveIds, formIds: moveIds, meetingIds: moveIds, blocks: z.array(z.enum(CHILD_MOVE_BLOCKS)).max(CHILD_MOVE_BLOCKS.length),
+    pdfIds: moveIds.optional(),
   }).optional(),
 })
 export const childMovePreviewQuery = z.object({ facilityId: z.coerce.number().int().positive() })
@@ -1140,6 +1141,15 @@ export const accidentSaveSchema = accidentHeaderSchema.extend({ answers: z.unkno
 export const childFormSaveSchema = childFormHeaderSchema.extend({
   answers: z.unknown(),
   expectedUpdatedAt: z.string().max(40),
+})
+/**
+ * The form fields next to the file of a filled PDF template stored as an observation: the template and the day, or the
+ * parent meeting it is for (its day is taken); the service checks the day and the meeting.
+ */
+export const childFormPdfFields = z.object({
+  templateId: z.coerce.number().int().positive(),
+  date: z.string().max(20).optional(),
+  parentMeetingId: z.coerce.number().int().positive().optional(),
 })
 /**
  * The header of a team meeting; the limits (date, start 0–1439, text lengths, the group, the chosen participants) are

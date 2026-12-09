@@ -9,11 +9,13 @@ import { checkAnswers, type FormAnswers, type FormContent } from '../../shared/d
 import { can } from '../../shared/domain/permissions'
 import { nowInBerlin } from '../../shared/domain/timeRecords'
 import type {
-  ChildFormDto, ChildFormEditorDto, ChildFormInput, ChildFormListItemDto, ChildFormSavedDto, ChildFormSaveInput,
-  ChildFormsDto,
+  ChildFormDto, ChildFormEditorDto, ChildFormInput, ChildFormListItemDto, ChildFormPdfDto, ChildFormSavedDto, ChildFormSaveInput,
+  ChildFormsDto, OverviewFormDto,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { childGroupChanges, childParentMeetings, employees, facilities, formAttachments, formEditors, formRevisions, forms, groups } from '../db/schema'
+import {
+  childFormPdfs, childGroupChanges, childParentMeetings, employees, facilities, formAttachments, formEditors, formRevisions, forms, groups,
+} from '../db/schema'
 import { assertGroupRight, loadChild, type ChildRow } from '../lib/childRecord'
 import type { ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
@@ -36,7 +38,7 @@ type ChildForm = FormRow & { childId: number }
  * The child as the viewer sees it, with whether it is archived and whether it is in the viewer's home group (see
  * `inHomeGroup`); 404 child_not_found when the viewer does not see it.
  */
-interface VisibleChild { row: ChildRow; archived: boolean; ownGroup: boolean }
+export interface VisibleChild { row: ChildRow; archived: boolean; ownGroup: boolean }
 
 /**
  * Whether the child is in the home group of the person acting (employees.group_id, an employee of this facility): the
@@ -68,7 +70,7 @@ function groupToday(db: Db, row: ChildRow, today: string): number | null {
  * Before a write (`settle`) the child's due group changes are applied (as for every record write, see
  * `loadEditableChild`), so the group of today decides whether the child is of the viewer's own group.
  */
-function loadVisibleChild(db: Db, viewer: ChildViewer, childId: number, now: Date, settle = false): VisibleChild {
+export function loadVisibleChild(db: Db, viewer: ChildViewer, childId: number, now: Date, settle = false): VisibleChild {
   const today = nowInBerlin(now).date
   const row = loadChild(db, viewer.facilityId, childId)
   const archived = childStatus(row, today) === 'archived'
@@ -99,7 +101,7 @@ function loadForm(db: Db, viewer: ChildViewer, formId: number, now: Date, settle
 }
 
 /** The viewer as the form rules see it, for this child (own group = the person's home group, see `inHomeGroup`). */
-const asRightViewer = (viewer: ChildViewer, child: VisibleChild): ChildFormViewer => ({
+export const asRightViewer =(viewer: ChildViewer, child: VisibleChild): ChildFormViewer => ({
   permissions: viewer.permissions, onTablet: viewer.onTablet, employeeId: viewer.employeeId, canSeeChild: true,
   ownGroup: child.ownGroup,
 })
@@ -125,7 +127,7 @@ function rightOn(viewer: ChildViewer, child: VisibleChild, formId: number, edito
  * The viewer's right, refusing a viewer without one (404 child_not_found: they must not learn of the child). A form of
  * the info visit the child was taken over from (kind `info`) is only read.
  */
-function access(
+export function access(
   viewer: ChildViewer, child: VisibleChild, form: { id: number; kind: string }, editors: ReadonlySet<number>,
 ): 'read' | 'edit' {
   const right = rightOn(viewer, child, form.id, editors)
@@ -155,7 +157,10 @@ function toListItem(form: ChildForm, right: 'read' | 'edit', viewer: ChildViewer
   }
 }
 
-/** The child's forms, newest first (by date, then time), each with the viewer's right; and whether they may start one. */
+/**
+ * The child's forms, newest first (by date, then time), each with the viewer's right; its PDF observations (PDF
+ * templates filled for it, childFormPdfs.ts) newest first (by date) with the same rights; and whether they may start one.
+ */
 export function listChildForms(db: Db, viewer: ChildViewer, childId: number, now: Date = new Date()): ChildFormsDto {
   const child = loadVisibleChild(db, viewer, childId, now)
   const rows = db.select().from(forms).where(and(eq(forms.childId, childId), inArray(forms.kind, seesInfoForms(viewer) ? CHILD_RECORD_KINDS : ['child'])))
@@ -166,10 +171,33 @@ export function listChildForms(db: Db, viewer: ChildViewer, childId: number, now
   const templates = canCreate
     ? templateChoices(db, viewer.facilityId, 'child', viewer)
     : []
+  const pdfRows: PdfMetaRow[] = db.select(PDF_META).from(childFormPdfs).where(eq(childFormPdfs.childId, childId))
+    .orderBy(desc(childFormPdfs.formDate), desc(childFormPdfs.id)).all()
   return {
     forms: rows.map(row => toListItem(row, access(viewer, child, row, editors.get(row.id)!), viewer, child)),
+    pdfs: pdfRows.map(row => toPdfItem(row, access(viewer, child, { id: row.id, kind: 'child' }, NO_EDITORS), viewer, child)),
     canCreate,
     templates,
+  }
+}
+
+/** Nobody is unlocked for a PDF observation: the rights of the Bögen without „Mitarbeiter freischalten“. */
+export const NO_EDITORS: ReadonlySet<number> = new Set()
+
+/** Every column of a PDF observation except the file itself (lists never pull the bytes out of the database). */
+export const PDF_META = {
+  id: childFormPdfs.id, facilityId: childFormPdfs.facilityId, childId: childFormPdfs.childId, templateId: childFormPdfs.templateId,
+  title: childFormPdfs.title, formDate: childFormPdfs.formDate, parentMeetingId: childFormPdfs.parentMeetingId, size: childFormPdfs.size,
+  createdAt: childFormPdfs.createdAt, updatedAt: childFormPdfs.updatedAt, updatedBy: childFormPdfs.updatedBy,
+}
+export type PdfMetaRow = Omit<typeof childFormPdfs.$inferSelect, 'data'>
+
+/** A PDF observation in the list; `canManage` (deleting) as for a Bogen: Leitung and Träger, never on an archived record. */
+export function toPdfItem(row: PdfMetaRow, right: 'read' | 'edit', viewer: ChildViewer, child: VisibleChild): ChildFormPdfDto {
+  return {
+    id: row.id, childId: row.childId, templateId: row.templateId, title: row.title, date: row.formDate,
+    parentMeetingId: row.parentMeetingId, size: row.size, updatedAt: row.updatedAt, updatedBy: row.updatedBy, right,
+    canManage: canManageChildForms(viewer) && !child.archived,
   }
 }
 
@@ -210,13 +238,17 @@ function checkedHeader(input: Header): Header {
 }
 
 /** 409 child_archived: an archived record is only read. */
-function assertNotArchived(child: VisibleChild): void {
+export function assertNotArchived(child: VisibleChild): void {
   if (child.archived) throw new ServiceError(409, 'child_archived')
 }
 
-/** A parent meeting with an observation form already has one (409 child_form_meeting_taken). */
-function assertMeetingFree(db: Db, meetingId: number): void {
+/**
+ * A parent meeting has at most one linked observation, a Bogen or a PDF observation (childFormPdfs.ts): one already
+ * linked is 409 child_form_meeting_taken.
+ */
+export function assertMeetingFree(db: Db, meetingId: number): void {
   const taken = db.select({ id: forms.id }).from(forms).where(eq(forms.parentMeetingId, meetingId)).get()
+    ?? db.select({ id: childFormPdfs.id }).from(childFormPdfs).where(eq(childFormPdfs.parentMeetingId, meetingId)).get()
   if (taken) throw new ServiceError(409, 'child_form_meeting_taken')
 }
 
@@ -224,7 +256,8 @@ function assertMeetingFree(db: Db, meetingId: number): void {
  * A new form for the child from an active child template of the facility (its content copied, titled like it); returns
  * its id. Managers, with childForms.group whoever has the child's group as home group, and at the tablet the child's key educator
  * may (403 forbidden otherwise). From a parent meeting of
- * the child the header is the meeting's date, start and participants, and the two are linked (one form per meeting).
+ * the child the header is the meeting's date, start and participants, and the two are linked (one linked item per
+ * meeting: a Bogen or a PDF observation).
  */
 export function createChildForm(
   db: Db, viewer: ChildViewer, childId: number, input: ChildFormInput, now: Date = new Date(),
@@ -259,7 +292,8 @@ export function createChildForm(
     }).returning({ id: forms.id }).get().id
   }
   catch (error) {
-    // Someone filled a form for the meeting at the same moment (the unique index on the link).
+    // Someone filled a form for the meeting at the same moment (the unique index on the link). A PDF observation for the
+    // meeting is checked above in the same synchronous run (better-sqlite3), so nothing comes in between.
     if (parentMeetingId !== null && String((error as Error).message).includes('UNIQUE')) {
       throw new ServiceError(409, 'child_form_meeting_taken')
     }
@@ -369,6 +403,34 @@ export function setChildFormEditors(
     }
   })
   return editorList(db, form.id)
+}
+
+/**
+ * The observations of these children for the overview tab „Beobachtungen“ (Kinder → Übersicht): the Bögen of kind
+ * `child` and the PDF observations, newest first by their date (`formDate`, not the last change; on the same day the one
+ * made later first), with date, title and whether it is a PDF – exactly what the record lists in „Beobachtungen“ (every
+ * stored form counts, there are no drafts), never the Bögen of an info visit. The caller passes only children the
+ * viewer sees; a viewer who may not read a child's Bögen (see `childFormRight`: off the tablet only with
+ * children.ownAccount or childForms.edit) gets empty lists. Every given child has an entry.
+ */
+export function overviewFormsOf(db: Db, viewer: ChildViewer, childIds: number[]): Map<number, OverviewFormDto[]> {
+  const byChild = new Map<number, (OverviewFormDto & { createdAt: string })[]>(childIds.map(id => [id, []]))
+  const reads = childFormRight({
+    permissions: viewer.permissions, onTablet: viewer.onTablet, employeeId: viewer.employeeId, canSeeChild: true, ownGroup: false,
+  }, { keyEducatorId: null }, null, NO_EDITORS) !== 'none'
+  if (childIds.length > 0 && reads) {
+    for (const row of db.select({ childId: forms.childId, date: forms.formDate, title: forms.title, createdAt: forms.createdAt }).from(forms)
+      .where(and(inArray(forms.childId, childIds), eq(forms.kind, 'child'))).all()) {
+      byChild.get(row.childId!)!.push({ date: row.date ?? '', title: row.title, pdf: false, createdAt: row.createdAt })
+    }
+    for (const row of db.select({ childId: childFormPdfs.childId, date: childFormPdfs.formDate, title: childFormPdfs.title, createdAt: childFormPdfs.createdAt })
+      .from(childFormPdfs).where(inArray(childFormPdfs.childId, childIds)).all()) {
+      byChild.get(row.childId)!.push({ date: row.date, title: row.title, pdf: true, createdAt: row.createdAt })
+    }
+  }
+  return new Map([...byChild].map(([childId, list]) => [childId, list
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+    .map(({ createdAt: _, ...form }) => form)]))
 }
 
 /**

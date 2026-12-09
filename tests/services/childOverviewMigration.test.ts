@@ -36,9 +36,14 @@ describe('the children overview after the migration to the facility\'s own quest
     for (const facility of [1, 2, 3]) {
       const viewer = asChildViewer(addUser(db, `leitung${facility}`, 'admin', null, facility))
       const dto = childrenOverview(db, viewer, SAMPLE_TODAY, SAMPLE_NOW)
+      expect(dto.sheets.at(-1)).toMatchObject({
+        name: 'Beobachtungen', columns: [{ type: 'field', key: 'lastForm' }, { type: 'field', key: 'allForms' }, { type: 'field', key: 'formCount' }],
+      })
+      expect(dto.sheets.filter(sheet => sheet.name === 'Beobachtungen')).toHaveLength(1)
       after[facility] = {
         children: dto.children.map(row => `${row.lastName}, ${row.firstName}`),
-        sheets: dto.sheets.map(sheet => ({
+        // „Beobachtungen“ (0163) is appended after the eight tabs of before (checked above).
+        sheets: dto.sheets.filter(sheet => sheet.name !== 'Beobachtungen').map(sheet => ({
           name: sheet.name,
           columns: overviewColumns(sheet.columns, dto.children, { questions: dto.questions, groups: dto.groups }).map(column => ({
             label: column.label, title: column.title, wide: column.wide ?? false, cells: dto.children.map(row => column.cell(row)),

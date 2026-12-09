@@ -54,7 +54,7 @@ const sectionClass = 'empty:hidden scroll-mt-32'
       <div :id="recordSectionId('documents')" :class="sectionClass"><ChildrenChildDocumentsSection :child="child" :reload="reload" /></div>
       <div :id="recordSectionId('development')" :class="sectionClass"><ChildrenChildDevelopmentDocSection :child="child" :reload="reload" /></div>
       <div :id="recordSectionId('meetings')" :class="sectionClass"><ChildrenChildMeetingsSection :child="child" :reload="reload" /></div>
-      <div :id="recordSectionId('forms')" :class="sectionClass"><ChildrenChildFormsSection :child="child" /></div>
+      <div :id="recordSectionId('forms')" :class="sectionClass"><ChildrenChildFormsSection :child="child" :reload="reload" /></div>
       <div :id="recordSectionId('accidents')" :class="sectionClass"><ChildrenChildAccidentsSection :child="child" /></div>
       <div :id="recordSectionId('lifecycle')" :class="sectionClass"><ChildrenChildLifecycleSection :child="child" :reload="reload" /></div>
     </template>

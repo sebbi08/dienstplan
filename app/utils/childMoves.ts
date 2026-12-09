@@ -25,7 +25,7 @@ export function moveItemText(item: ChildMoveItem): string {
 // chevron opens it to tick single items. The ticked items are kept as keys, „document:12“, „form:3“, „meeting:5“.
 
 /** A ticked item of the dialog: the part and its id. */
-export type MoveEntryKey = `${'document' | 'form' | 'meeting'}:${number}`
+export type MoveEntryKey = `${'document' | 'form' | 'pdf' | 'meeting'}:${number}`
 
 export interface MoveEntry { key: MoveEntryKey; label: string; hint: ChildMoveHint | null }
 
@@ -66,11 +66,12 @@ export function documentGroups(documents: ChildMovePreviewDto['documents']): Mov
 const sameHeading = (a: string, b: string) => a.localeCompare(b, 'de', { sensitivity: 'accent' }) === 0
 
 /**
- * The parent meetings first (one group), then the Bögen by the category of their template, those without one last. A
- * real category named like one of the fixed headings („Elterngespräche“, „Ohne Kategorie“) keeps its name; the fixed
- * group then gets a heading of its own, so no two boxes read alike (as `groupTemplateChoices` does for the pickers).
+ * The parent meetings first (one group), then the Bögen by the category of their template, those without one last, then
+ * the PDF observations (one group). A real category named like one of the fixed headings („Elterngespräche“, „Ohne
+ * Kategorie“, „PDF-Vorlagen“) keeps its name; the fixed group then gets a heading of its own, so no two boxes read alike
+ * (as `groupTemplateChoices` does for the pickers).
  */
-export function formGroups(preview: Pick<ChildMovePreviewDto, 'forms' | 'meetings'>): MoveGroup[] {
+export function formGroups(preview: Pick<ChildMovePreviewDto, 'forms' | 'meetings' | 'pdfs'>): MoveGroup[] {
   const m = de.childMove
   const categories = preview.forms.flatMap(form => (form.category === null ? [] : [form.category]))
   const clashes = (heading: string) => categories.some(category => sameHeading(category, heading))
@@ -81,10 +82,14 @@ export function formGroups(preview: Pick<ChildMovePreviewDto, 'forms' | 'meeting
     })),
   }]
   const none = clashes(de.forms.categories.none) ? de.forms.categories.noneClash : de.forms.categories.none
+  const pdfs: MoveGroup[] = preview.pdfs.length === 0 ? [] : [{
+    key: 'pdfs', label: clashes(m.pdfsGroup) ? m.pdfsGroupClash : m.pdfsGroup, hint: null,
+    entries: preview.pdfs.map(pdf => ({ key: `pdf:${pdf.id}` as const, label: withDate(pdf.title, pdf.date), hint: null })),
+  }]
   return [...meetings, ...grouped(preview.forms, form => ({
     key: `category:${form.category ?? ''}`, label: form.category ?? none, rank: form.categoryRank,
     entry: { key: `form:${form.id}`, label: withDate(form.title, form.date), hint: form.noTemplate ? 'noTemplate' : null },
-  }))]
+  })), ...pdfs]
 }
 
 /**
@@ -128,5 +133,8 @@ export function allEntryKeys(groups: readonly MoveGroup[]): MoveEntryKey[] {
 /** What the dialog sends: the ticked ids of each part and the ticked blocks (in their order). */
 export function selectionOf(selected: ReadonlySet<string>, blocks: ReadonlySet<ChildMoveBlock>): ChildMoveSelection {
   const ids = (part: string) => [...selected].filter(key => key.startsWith(`${part}:`)).map(key => Number(key.slice(part.length + 1)))
-  return { documentIds: ids('document'), formIds: ids('form'), meetingIds: ids('meeting'), blocks: CHILD_MOVE_BLOCKS.filter(block => blocks.has(block)) }
+  return {
+    documentIds: ids('document'), formIds: ids('form'), meetingIds: ids('meeting'), pdfIds: ids('pdf'),
+    blocks: CHILD_MOVE_BLOCKS.filter(block => blocks.has(block)),
+  }
 }

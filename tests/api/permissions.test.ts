@@ -112,6 +112,11 @@ const CHILD_FORM_ROUTES = [
   'child-forms/[formId]/revisions/index.get.ts', 'child-forms/[formId]/revisions/[revisionId].get.ts',
   'child-forms/[formId]/opened.post.ts',
 ]
+/** The PDF templates filled as observations („Beobachtungen“, badge „PDF“): the rights of the Bögen, checked by the service. */
+const CHILD_FORM_PDF_ROUTES = [
+  'children/[id]/form-pdfs.post.ts', 'child-form-pdfs/[id]/file.get.ts', 'child-form-pdfs/[id]/file.put.ts',
+  'child-form-pdfs/[id].delete.ts',
+]
 /**
  * The child pages check with requireChildPermission(: an account needs children.ownAccount besides the key (403
  * children_tablet_only), the tablet an unlock (403 tablet_locked), and there the unlocking person's permissions count.
@@ -133,6 +138,7 @@ const CHILD_VIEW_ROUTES = [
   'children/reminders.get.ts',
   // Observation forms: whoever sees the record reads them; the service decides per form who edits (spec Bögen §4).
   ...CHILD_FORM_ROUTES,
+  ...CHILD_FORM_PDF_ROUTES,
   // Accident reports about a child: whoever sees the record reads them and their attachments.
   'children/[id]/accidents/index.get.ts', 'child-accidents/[formId].get.ts', 'child-accident-attachments/[id]/file.get.ts',
   // § 34 IfSG: the rules for the dialogs (diseases, readmission, date rules).
@@ -582,6 +588,18 @@ describe('API route permissions', () => {
     for (const route of touching) {
       const code = source(route)
       // The child guard refuses a Mitarbeiter account outside the tablet (403 children_tablet_only).
+      expect(code, route).toContain("requireChildPermission(event, 'children.view')")
+      expect(code, route).not.toMatch(/require(User|Permission|Terminal)\(/)
+      expect(code, route).toContain('(useDb(), viewer,')
+    }
+  })
+
+  it('opens the PDF observations only through the child guard, the rights per child left to the service', () => {
+    const touching = routes.filter(route => /^child-form-pdfs\/|^children\/\[id\]\/form-pdfs/.test(route)
+      || source(route).includes('services/childFormPdfs\''))
+    expect(touching).toEqual([...CHILD_FORM_PDF_ROUTES].sort())
+    for (const route of touching) {
+      const code = source(route)
       expect(code, route).toContain("requireChildPermission(event, 'children.view')")
       expect(code, route).not.toMatch(/require(User|Permission|Terminal)\(/)
       expect(code, route).toContain('(useDb(), viewer,')

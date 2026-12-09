@@ -63,6 +63,8 @@ const props = defineProps<{
   subtitle?: string
   /** A note above the page (e.g. how to sign). */
   hint?: string
+  /** No „Drucken“ (the observations at the tablet: the tablet never prints child data). */
+  noPrint?: boolean
 }>()
 const open = defineModel<boolean>('open', { default: false })
 /** `loadFailed`: the PDF could not be loaded (the caller may react to the error, e.g. the tablet's sign unlock is over). */
@@ -1064,7 +1066,7 @@ const hintShown = computed(() => (signing.value && signedCount.value > 0 && prop
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <UButton
-              color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" :disabled="busy || status !== 'ready'"
+              v-if="!noPrint" color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" :disabled="busy || status !== 'ready'"
               :class="layout.print" @click="print"
             />
             <UButton

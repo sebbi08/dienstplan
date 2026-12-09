@@ -124,7 +124,7 @@ const hint = 'text-xs text-amber-800'
             />
           </section>
 
-          <p v-if="preview.documents.length || preview.forms.length || preview.meetings.length" class="text-xs text-gray-600">{{ m.groupsHelp }}</p>
+          <p v-if="preview.documents.length || preview.forms.length || preview.pdfs.length || preview.meetings.length" class="text-xs text-gray-600">{{ m.groupsHelp }}</p>
           <section v-for="section in sections" :key="section.key" class="space-y-1">
             <h3 :class="h3">{{ section.title }}</h3>
             <p v-if="!section.groups.length" class="text-sm text-gray-500">{{ m.none }}</p>

@@ -394,6 +394,34 @@ export function blankSheet(
   }
 }
 
+/** An entry of „Beobachtungen“: a Bogen or a PDF observation. */
+export type ObservationEntry<F, P> = { type: 'form'; item: F } | { type: 'pdf'; item: P }
+
+/**
+ * The Bögen and the PDF observations as one list, newest first by their date: both come newest first (the Bögen by
+ * date, then time); on the same day the Bögen first, each list keeping its order.
+ */
+export function observationEntries<F extends { date: string }, P extends { date: string }>(
+  forms: readonly F[], pdfs: readonly P[],
+): ObservationEntry<F, P>[] {
+  const entries: ObservationEntry<F, P>[] = []
+  let f = 0
+  let p = 0
+  while (f < forms.length || p < pdfs.length) {
+    const form = forms[f]
+    const pdf = pdfs[p]
+    if (form && (!pdf || form.date >= pdf.date)) {
+      entries.push({ type: 'form', item: form })
+      f++
+    }
+    else {
+      entries.push({ type: 'pdf', item: pdf! })
+      p++
+    }
+  }
+  return entries
+}
+
 /** A template with at least two forms of the child, for „Vergleichen“: its forms newest first (as the list has them). */
 export interface ComparableGroup<T> { templateId: number; title: string; forms: T[] }
 

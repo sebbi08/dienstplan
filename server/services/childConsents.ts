@@ -232,7 +232,7 @@ export function copyAnswers(db: Db, fromChildId: number, toChildId: number, targ
   }
 }
 
-/** The default questions and the eight tabs of a new facility (in its creation's transaction). */
+/** The default questions and the default tabs of a new facility (in its creation's transaction). */
 export function seedConsentDefaults(db: Db, facilityId: number): void {
   const ids = new Map(DEFAULT_CONSENT_QUESTIONS.map((question, sortOrder) => [
     question.builtinKey,

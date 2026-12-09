@@ -26,6 +26,11 @@ Tipp springt zum Abschnitt.
   Anwesenheit.
 - **Bezugserzieher** wählst du in den Stammdaten. Die Übersicht, wer welche Kinder betreut, steht unter **Kinder →
   Kinder → Bezugserzieher** – mit „Kommen dazu“ für künftige Kinder und Hinweisen auf Kinder ohne Bezugserzieher.
+- **Beobachtungen:** Mit **„Bogen anlegen“** wählst du **„Bogen“** oder **„PDF-Vorlage“** (eine PDF-Vorlage aus
+  „Dokumente → Vorlagen“, am Bildschirm ausgefüllt). Das PDF steht dann mit dem Zeichen „PDF“ zwischen den Bögen, nicht
+  unter „Dokumente“; mit **„Bearbeiten“** füllst du es weiter aus. Beim Elterngespräch gibt es dafür **„Bogen
+  ausfüllen“** und **„PDF ausfüllen“** – ein Gespräch hat einen Bogen oder ein PDF. Unter **Kinder → Kinder →
+  Übersicht** zeigt der Reiter **„Beobachtungen“**, wann bei jedem Kind zuletzt etwas ausgefüllt wurde.
 
 Daten tippst du als TT.MM.JJJJ – die Punkte kommen von selbst.
 
@@ -72,8 +77,8 @@ Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – o
 
 1. Öffne die Akte und klicke unten unter „Abmeldung“ auf **„In andere Einrichtung verschieben“**.
 2. Wähle die Einrichtung. Das Fenster zeigt, was mitgehen kann – anfangs ist alles angehakt.
-3. Wähle **pro Kategorie**, was mitgeht: die Dokumente nach Dokumentart, die Bögen nach Kategorie und die
-   Elterngespräche. Der Pfeil klappt eine Kategorie auf, dort wählst du einzeln. Dazu kommen Einwilligungen, Notizen,
+3. Wähle **pro Kategorie**, was mitgeht: die Dokumente nach Dokumentart, die Bögen nach Kategorie, die ausgefüllten
+   PDF-Vorlagen und die Elterngespräche. Der Pfeil klappt eine Kategorie auf, dort wählst du einzeln. Dazu kommen Einwilligungen, Notizen,
    Unfallberichte, Gesundheit und Bezugspersonen als Block.
 4. Klicke auf **„Verschieben“**.
 
