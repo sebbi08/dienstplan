@@ -61,6 +61,11 @@ export interface NavViewer {
    * „Mitarbeitende“ (its tab „Unterschriften“).
    */
   signOverdue?: number
+  /**
+   * Recipients who signed or declined since the account last opened Mitarbeitende → Unterschriften (the same route,
+   * signReturned + signDeclined), counted at „Mitarbeitende“ together with the overdue ones.
+   */
+  signReturns?: number
 }
 
 /** The label with the count in brackets, e.g. "Meins (2)"; without a count the plain label. */
@@ -107,11 +112,11 @@ export function navMenu(viewer: NavViewer): NavMenu {
     [can('notes.view') && (viewer.role === 'admin' || viewer.role === 'provider' || viewer.employeeId !== null), notes],
   ])
   // Every office entry shows with the key its page needs (utils/routeAccess.ts).
-  const employeesCount = can('employees.view') && can('signRequests.manage') ? viewer.signOverdue ?? 0 : 0
+  const employeesCount = can('employees.view') && can('signRequests.manage') ? (viewer.signOverdue ?? 0) + (viewer.signReturns ?? 0) : 0
   const office = shown([
     [can('time.manage'), entry(de.nav.time, '/admin/time')],
-    // Includes the overtime balances and leave accounts of all employees; with the overdue requests to sign counted (the
-    // tab „Unterschriften“, signRequests.manage).
+    // Includes the overtime balances and leave accounts of all employees; with the overdue requests to sign and the new
+    // returns counted (the tab „Unterschriften“, signRequests.manage).
     [can('employees.view'), entry(navLabelWithCount(de.nav.employees, employeesCount), '/admin/employees')],
     // Mitarbeiter see the children only at the tablet, so the entry needs access with the own account.
     [can('children.ownAccount'), entry(de.nav.children, '/children')],

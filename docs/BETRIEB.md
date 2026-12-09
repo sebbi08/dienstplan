@@ -1237,6 +1237,15 @@ Druck-Knöpfe.
   überfällig)“ und „Mitarbeitende (1)“. Gezählt wird je Anfrage (eine Anfrage, bei der drei Personen überfällig sind,
   zählt einmal); der Hinweis „‹n› offen“ in der Liste zählt dagegen je Person alle offenen, auch die noch nicht
   überfälligen.
+- **Zurückgekommen**: Dazu zählt der Reiter, was seit dem letzten Öffnen des Reiters **zurückgekommen** ist – je Person,
+  die unterschrieben oder abgelehnt hat –, z. B. „Unterschriften (1 überfällig, 2 neu)“ und „Mitarbeitende (3)“; unter
+  „Offen für dich“ steht es als „2 Dokumente unterschrieben zurück“ bzw. „1 Dokument abgelehnt“ (Link zu diesem Reiter).
+  In der Liste der gesendeten Anfragen tragen diese Personen ein blaues **„neu“**. Das Öffnen des Reiters gilt als
+  gesehen: Die Zahlen gehen weg, die „neu“-Marken bleiben bis zum Verlassen der Seite. Das gilt **je Konto** – schaut die
+  Leitung nach, bleibt es für den Träger stehen – und für alle Einrichtungen zusammen (wer die Einrichtung wechselt und
+  den Reiter öffnet, hat auch die Rückmeldungen der anderen Einrichtung gesehen). Gezählt wird nur, was man in der Liste
+  auch sieht. Beim Update auf diese Version gilt alles bis dahin Zurückgekommene als gesehen; ein neues Konto beginnt bei
+  seiner Anlage. E-Mails oder Push-Nachrichten verschickt die App dafür nicht.
 - Der Reiter war früher unter **Dokumente**; alte Lesezeichen (`/documents?tab=signatures`) führen hierher.
 - Wer sieht was: genau wie bisher – nur wer zum Unterschreiben senden darf, und nur die Anfragen, deren Fächer (und
   Vorlage) er sehen darf, aus der eigenen Einrichtung. Das gilt auch für den Hinweis in der Liste und den Kasten auf der
@@ -3324,9 +3333,14 @@ Tablet; die unterschriebene Kopie kommt in ihre Personalakte.
   einem PDF, jeweils mit **Zum Unterschreiben senden**. Ein PDF aus der Personalakte geht nur an diese Person. Im Fenster
   wählst du die **Bezeichnung**, **an wen** (Mitarbeitende der Einrichtung, die nicht ausgeschieden sind), die
   **Ablage** der unterschriebenen Kopie (ein Fach der Personalakte, das du nutzen darfst; wer das Fach sehen darf, sieht
-  später auch die Kopie), freiwillig ein Datum **bis wann** und eine **Nachricht**. Gibt es für das gewählte Fach
-  Pflichtdokumente, kannst du die Kopie **als Pflichtdokument ‹Name› ablegen** lassen; sie ist dann nach dem
-  Unterschreiben dort zugeordnet (siehe *Pflichtdokumente*). Aus dem Kasten Pflichtdokumente ist das schon vorgewählt.
+  später auch die Kopie), freiwillig ein Datum **bis wann** und eine **Nachricht**. Unter **Als Pflichtdokument
+  ablegen** stehen alle aktiven Pflichtdokumente mit Datei, deren Fach du nutzen darfst (nicht die „nur Einsicht
+  vermerken“); wählst du eines, springt die Ablage auf dessen Fach, und jede unterschriebene Kopie ist nach dem
+  Unterschreiben **von selbst** diesem Pflichtdokument zugeordnet (siehe *Pflichtdokumente*) – von Hand zuordnen musst du
+  sie dann nicht mehr. Stellst du danach die Ablage auf ein anderes Fach, steht dort wieder „keins“. Heißt die
+  Bezeichnung wie ein Pflichtdokument oder beginnt mit dessen Namen (z. B. „Belehrung Datenschutz 2026“ bei
+  „Belehrung Datenschutz“), ist es schon vorgewählt – nur wenn genau eines passt und solange du weder Pflichtdokument
+  noch Ablage selbst gewählt hast. Aus dem Kasten Pflichtdokumente ist es immer vorgewählt.
   - **Senden** schickt das PDF, wie es ist. **Vorher ausfüllen** öffnet es zuerst in der Ausfüll-Ansicht (Felder, Text
     usw.); genau dieses ausgefüllte PDF geht dann an alle. Die App merkt sich das PDF so, wie es gesendet wurde: Alle
     unterschreiben dieselbe Fassung, auch wenn die Vorlage später geändert wird.
@@ -3384,7 +3398,9 @@ Tablet; die unterschriebene Kopie kommt in ihre Personalakte.
   Kopien und die Nachweise der Unterschriften bleiben, siehe unten). Ist das Datum „bis“ vorbei und jemand noch offen,
   ist die Anfrage als **überfällig** markiert: oben in der Übersicht, im Reiter („Unterschriften (1 überfällig)“) und im Menü bei
   **Mitarbeitende** steht, wie viele es sind; in der Liste der Person ist sie rot hervorgehoben, ebenso im Hinweis
-  „‹n› offen“ in der Liste der Mitarbeitenden und im Kasten „Noch zu unterschreiben“ auf der Seite der Person.
+  „‹n› offen“ in der Liste der Mitarbeitenden und im Kasten „Noch zu unterschreiben“ auf der Seite der Person. Wer seit
+  deinem letzten Besuch unterschrieben oder abgelehnt hat, ist mit **„neu“** markiert und zählt im Reiter, im Menü und
+  unter „Offen für dich“ mit, bis du den Reiter öffnest (je Konto; siehe Abschnitt 15, *Reiter „Unterschriften“*).
 - **Wer darf was**: Senden und die Übersicht gehören zum Recht **„Personalakte: zum Unterschreiben senden“** (Rechte und
   Rollen; voreingestellt Leitung, der Träger immer). In der Übersicht sieht man nur Anfragen, deren Fächer man nutzen
   darf: das Fach der unterschriebenen Kopie und – bei einem PDF aus der Personalakte – das Fach, aus dem es kam; bei
@@ -4163,7 +4179,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
     Urlaub“ geöffnet hat, verschwindet die Rückmeldung – sie steht dort dann ganz oben) und überfällige Pflichttermine
     (ein noch nie eingetragener zählt erst nach den ersten 4 Wochen der Beschäftigung). Dazu für die Zuständigen der
     Einrichtung: **Urlaubsanträge zu entscheiden** (wer Urlaub plant und genehmigt), **überfällige Unterschriften** bei
-    Mitarbeitenden (wer Unterschriften anfordert) und Pflichttermine mit noch nicht bestätigter Teilnahme (Leitung,
+    Mitarbeitenden und was seit dem letzten Öffnen von Mitarbeitende → Unterschriften **unterschrieben zurück** bzw.
+    **abgelehnt** ist (wer Unterschriften anfordert) und Pflichttermine mit noch nicht bestätigter Teilnahme (Leitung,
     Träger). Ist nichts offen, fehlt der Kasten. Er steht nur im aktuellen Monat (blättert man in einen anderen Monat,
     fehlt er). **Auf dem Handy** ist der Kasten nur eine Zeile, z. B. „Offen für dich: 6 Dinge zu erledigen ›“;
     Antippen klappt die Liste auf. Die Zahl am Knopf **„Menü (n)“** auf dem Handy ist genau diese Zahl – sie zählt also
@@ -4195,7 +4212,7 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   **„Mehr erfahren“** darunter, **„Weniger anzeigen“** klappt ihn wieder zu. Kurze Erklärungen stehen hinter dem
   kleinen **ⓘ** (am Computer beim Zeigen darauf, auf Handy und Tablet beim Antippen).
 - **Auf dem Handy** ist die Kopfzeile nur eine Zeile: Name der App, Einrichtung und der Knopf **Menü** (mit der Zahl
-  aus „Offen für dich“: ungelesene Änderungen, zu entscheidende Urlaubsanträge, überfällige Unterschriften und die
+  aus „Offen für dich“: ungelesene Änderungen, zu entscheidende Urlaubsanträge, überfällige und zurückgekommene Unterschriften und die
   eigenen offenen Sachen – siehe oben). Er öffnet eine Leiste mit allen Einträgen, gruppiert wie oben, dazu
   Benutzername, **Handbuch** bzw. **Anleitung**, **Passwort ändern** und **Abmelden**. Ein Tipp auf einen Eintrag öffnet
   die Seite und schließt die Leiste.

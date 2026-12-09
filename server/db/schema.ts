@@ -330,6 +330,13 @@ export const users = sqliteTable('users', {
    * `childrenEdit` in user_bundle_overrides (migration 0064 moved it there); the column is no longer read for rights.
    */
   canEditChildren: integer('can_edit_children', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * Senders (signRequests.manage): until when the account has seen the returned requests to sign („unterschrieben
+   * zurück“, „abgelehnt“) – set when it opens Mitarbeitende → Unterschriften (POST /api/sign-requests/returns-seen); one
+   * value per account, across facilities. A new account starts at its creation (so it is not greeted with every old
+   * return), existing ones at migration 0160; null (an account inserted otherwise) counts nothing as new until then.
+   */
+  signReturnsSeenAt: text('sign_returns_seen_at').$defaultFn(() => new Date().toISOString()),
 })
 
 export const shiftTemplates = sqliteTable('shift_templates', {

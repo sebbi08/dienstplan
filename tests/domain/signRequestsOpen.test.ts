@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
+import { staffAreaTabs } from '../../app/utils/areaTabs'
 import { openSignHints, openSignItemsOf, openSignPeople } from '../../app/utils/signRequestsOpen'
 import type { SignRequestDto, SignRequestRecipientDto } from '../../shared/types/api'
 
@@ -77,6 +78,15 @@ describe('who still has to sign', () => {
     // The tab counts overdue requests, the list hint open ones per person: the tab says so.
     expect(de.signRequests.tabLabel(2)).toBe('Unterschriften (2 überfällig)')
     expect(de.signRequests.tabLabel(0)).toBe('Unterschriften')
+    // And what came back since the account last opened the tab.
+    expect(de.signRequests.tabLabel(2, 3)).toBe('Unterschriften (2 überfällig, 3 neu)')
+    expect(de.signRequests.tabLabel(0, 1)).toBe('Unterschriften (1 neu)')
+    expect(staffAreaTabs(key => key === 'employees.view' || key === 'signRequests.manage', { signOverdue: 1, signReturns: 2 }).map(tab => tab.label))
+      .toEqual(['Mitarbeitende', 'Unterschriften (1 überfällig, 2 neu)'])
+    // Opening the tab marks the returns seen (own account) and reloads the counts; the layout counts them at „Mitarbeitende“.
+    expect(page('components/signRequests/Overview.vue')).toContain("$fetch<{ ok: true }>('/api/sign-requests/returns-seen', { method: 'POST' })")
+    expect(page('components/signRequests/Overview.vue')).toContain("refreshNuxtData(openItems.value ? ['sign-overdue-count', OPEN_ITEMS_KEY] : ['sign-overdue-count'])")
+    expect(page('layouts/default.vue')).toContain('signReturns: (signOverdue.value?.signReturned ?? 0) + (signOverdue.value?.signDeclined ?? 0)')
     // The children page shows „Unfälle“ with the right to the accident reports.
     expect(page('pages/children/index.vue')).toContain("accidents: can('accidents.manage')")
   })

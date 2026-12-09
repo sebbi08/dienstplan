@@ -505,6 +505,7 @@
   "sign-requests/index.get.ts": ["provider","admin"],
   "sign-requests/index.post.ts": ["provider","admin"],
   "sign-requests/overdue-count.get.ts": ["provider","admin"],
+  "sign-requests/returns-seen.post.ts": ["provider","admin"],
   "staff-talks/[id].delete.ts": ["provider","admin"],
   "staff-talks/[id].put.ts": ["provider","admin"],
   "staff-talks/[id]/forms.post.ts": ["provider","admin"],

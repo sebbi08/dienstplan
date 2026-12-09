@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { todayIso } from '#shared/domain/dates'
-import type { SignRequestDto, SignRequestRecipientDto } from '#shared/types/api'
+import type { MyOpenItemsDto, SignRequestDto, SignRequestRecipientDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
@@ -10,11 +10,35 @@ import { employeeDocumentUrl } from '~/utils/personnel'
  * Mitarbeitende → Unterschriften (signRequests.manage): the requests to sign sent from the facility, newest first, each
  * with its recipients (offen, unterschrieben am …, abgelehnt mit Grund, zurückgezogen), the signed copy when the viewer may
  * use its folder, „Erinnern“ and „Zurückziehen“ (one or all open ones), the sent PDF and deleting the request. Overdue
- * requests are marked and counted at the top.
+ * requests are marked and counted at the top. Whoever signed or declined since the account last opened this tab is marked
+ * „neu“; opening it marks that as seen (for the own account only) once the list is there – the marks stay during the
+ * visit – and the counts of the menu and „Offen für dich“ are loaded again.
  */
 const t = de.signRequests
 const { data, error, status } = useSignRequests()
 const requests = computed(() => data.value ?? [])
+const newIds = ref<number[]>([])
+const isNew = (recipient: SignRequestRecipientDto) => recipient.newReturn === true || newIds.value.includes(recipient.id)
+const { data: openItems } = useNuxtData<MyOpenItemsDto>(OPEN_ITEMS_KEY)
+let marked = false
+async function markSeen() {
+  try {
+    await $fetch<{ ok: true }>('/api/sign-requests/returns-seen', { method: 'POST' })
+    await refreshNuxtData(openItems.value ? ['sign-overdue-count', OPEN_ITEMS_KEY] : ['sign-overdue-count'])
+  }
+  catch {
+    // Not marked: the counts stay until the next visit.
+  }
+}
+// In the browser, once the list has loaded: keep its „neu“ marks for this visit, then mark them seen.
+onMounted(() => watch([data, status], () => {
+  if (status.value !== 'success') return
+  const ids = requests.value.flatMap(request => request.recipients.filter(recipient => recipient.newReturn).map(recipient => recipient.id))
+  newIds.value = [...new Set([...newIds.value, ...ids])]
+  if (marked) return
+  marked = true
+  void markSeen()
+}, { immediate: true }))
 const overdueCount = computed(() => requests.value.filter(request => request.overdue).length)
 const { busy, openOf, remind, withdraw, remove } = useSignRequestActions()
 const signedOf = (request: SignRequestDto) => request.recipients.filter(recipient => recipient.status === 'signed').length
@@ -64,6 +88,7 @@ const BADGE: Record<SignRequestRecipientDto['status'], string> = {
         <li v-for="recipient in request.recipients" :key="recipient.id" class="flex flex-wrap items-center gap-2 py-2 text-sm">
           <span class="min-w-40 flex-1 font-medium">{{ recipient.name }}</span>
           <span class="rounded px-1.5 py-0.5 text-xs" :class="BADGE[recipient.status]">{{ t.status[recipient.status] }}</span>
+          <span v-if="isNew(recipient)" class="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-900" :title="t.newReturnTitle">{{ t.newReturn }}</span>
           <span class="text-gray-600">{{ stateOf(recipient) }}</span>
           <span v-if="recipient.status === 'open' && recipient.remindedAt" class="text-xs text-gray-500">{{ t.remindedOn(formatDateTime(recipient.remindedAt)) }}</span>
           <span v-if="recipient.declineReason" class="w-full break-words text-gray-700">{{ t.reason(recipient.declineReason) }}</span>

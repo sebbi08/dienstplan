@@ -18,7 +18,7 @@ const canOf = (role: Role) => {
   return (key: PermissionKey) => permissions.has(key)
 }
 const page = (path: string) => readFileSync(join(process.cwd(), 'app', 'pages', path), 'utf8')
-const NOTHING: MyOpenItemsDto = { knowledge: 0, sign: 0, signOverdue: 0, selfAssessments: 0, leaveDecisions: 0, leaveNotice: false, requirements: 0, changes: 0, leaveToDecide: 0, signOverdueAll: 0 }
+const NOTHING: MyOpenItemsDto = { knowledge: 0, sign: 0, signOverdue: 0, selfAssessments: 0, leaveDecisions: 0, leaveNotice: false, requirements: 0, changes: 0, leaveToDecide: 0, signOverdueAll: 0, signReturned: 0, signDeclined: 0 }
 
 describe('former menu entries as tabs', () => {
   it('shows each role the tabs it may use', () => {
@@ -117,7 +117,7 @@ describe('former menu entries as tabs', () => {
 describe('„Offen für dich“', () => {
   it('lists only the kinds with something open, each with its page', () => {
     expect(openItemLinks(NOTHING)).toEqual([])
-    const links = openItemLinks({ knowledge: 2, sign: 3, signOverdue: 1, selfAssessments: 1, leaveDecisions: 1, leaveNotice: true, requirements: 2, changes: 0, leaveToDecide: 0, signOverdueAll: 0 })
+    const links = openItemLinks({ knowledge: 2, sign: 3, signOverdue: 1, selfAssessments: 1, leaveDecisions: 1, leaveNotice: true, requirements: 2, changes: 0, leaveToDecide: 0, signOverdueAll: 0, signReturned: 0, signDeclined: 0 })
     expect(links.map(link => [link.label, link.to])).toEqual([
       ['3 Dokumente zu unterschreiben (1 überfällig)', '/my/sign'],
       // Straight to the list of the entries still to confirm, at the top of „Wissen“.
@@ -140,7 +140,7 @@ describe('„Offen für dich“', () => {
 
   it('„Offen (n)“ counts what the card\'s lines count', () => {
     expect(openItemsCount(openItemLinks(NOTHING))).toBe(0)
-    const items = { knowledge: 2, sign: 3, signOverdue: 1, selfAssessments: 1, leaveDecisions: 2, leaveNotice: true, requirements: 2, changes: 0, leaveToDecide: 0, signOverdueAll: 0 }
+    const items = { knowledge: 2, sign: 3, signOverdue: 1, selfAssessments: 1, leaveDecisions: 2, leaveNotice: true, requirements: 2, changes: 0, leaveToDecide: 0, signOverdueAll: 0, signReturned: 0, signDeclined: 0 }
     expect(openItemLinks(items).map(link => link.count)).toEqual([3, 2, 1, 1, 2, 2])
     expect(openItemsCount(openItemLinks(items))).toBe(11)
     expect(de.openItems.button(11)).toBe('Offen (11)')

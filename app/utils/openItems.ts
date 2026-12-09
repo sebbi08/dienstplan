@@ -33,6 +33,9 @@ export function openItemLinks(items: MyOpenItemsDto, today: IsoDate = todayIso()
     // Planners: the open leave requests to decide; senders: the facility's overdue requests to sign.
     items.leaveToDecide > 0 && { key: 'leaveToDecide', label: t.leaveToDecide(items.leaveToDecide), to: '/admin/leave-planning', icon: 'i-lucide-calendar-range', count: items.leaveToDecide },
     items.signOverdueAll > 0 && { key: 'signOverdueAll', label: t.signOverdueAll(items.signOverdueAll), to: SIGNATURES_PATH, icon: 'i-lucide-file-clock', count: items.signOverdueAll },
+    // Senders: what came back since they last opened Mitarbeitende → Unterschriften (opening it clears both).
+    items.signReturned > 0 && { key: 'signReturned', label: t.signReturned(items.signReturned), to: SIGNATURES_PATH, icon: 'i-lucide-file-check', count: items.signReturned },
+    items.signDeclined > 0 && { key: 'signDeclined', label: t.signDeclined(items.signDeclined), to: SIGNATURES_PATH, icon: 'i-lucide-file-x', count: items.signDeclined },
     // Leitung and Träger: Pflichttermin appointments whose attendance is still to be confirmed (opens the first one).
     !!items.attendance && { key: 'attendance', label: de.eventRequirements.openItem(items.attendance.count), to: attendanceLink(items.attendance), icon: 'i-lucide-user-check', count: items.attendance.count },
   ]

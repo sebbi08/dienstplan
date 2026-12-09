@@ -8,7 +8,7 @@ import {
   DECLINE_REASON_MAX, SIGN_REQUEST_MAX_RECIPIENTS, SIGN_REQUEST_NOTE_MAX, SIGN_REQUEST_TITLE_MAX, isOverdue, signedDocumentTitle,
 } from '../../shared/domain/signRequests'
 import type { IsoDate } from '../../shared/domain/types'
-import type { MySignRequestsDto, SignRequestDto, SignRequestRecipientDto } from '../../shared/types/api'
+import type { MySignRequestsDto, SignRequestCountsDto, SignRequestDto, SignRequestRecipientDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { employeeDocuments, employees, requiredDocumentTypes, signRequestRecipients, signRequests, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
@@ -30,7 +30,9 @@ import { removeSignRequest } from './signRequestRecords'
  * folder, its SHA-256 is kept with the recipient. Or they decline with a reason. The sender reminds, withdraws and
  * removes requests (removeSignRequest keeps the records of signatures and declines). An employee sees only their own
  * requests; a sender sees the facility's requests whose folders they may use (the folder of the signed copies and, for
- * a personnel document, the folder it came from) and, for a template, that they see the template.
+ * a personnel document, the folder it came from) and, for a template, that they see the template. What came back (signed,
+ * declined) since a sender's account last opened Mitarbeitende → Unterschriften is counted and marked „neu“ for that
+ * account (users.sign_returns_seen_at; signRequestCounts, markSignReturnsSeen).
  */
 
 /** Whoever sends and follows requests: the session user of the active facility. */
@@ -192,6 +194,7 @@ function visibleRequests(db: Db, sender: SignSender) {
 export function listSignRequests(db: Db, sender: SignSender, today: IsoDate): SignRequestDto[] {
   const requests = visibleRequests(db, sender)
   if (requests.length === 0) return []
+  const isNew = newReturnTest(db, sender.id)
   const recipients = db.select({
     id: signRequestRecipients.id, requestId: signRequestRecipients.requestId, employeeId: signRequestRecipients.employeeId,
     name: employees.name, status: signRequestRecipients.status, signedAt: signRequestRecipients.signedAt,
@@ -223,6 +226,7 @@ export function listSignRequests(db: Db, sender: SignSender, today: IsoDate): Si
         copyModified: signedDocumentId !== null && modified(signedDocumentId, recipient.signedAt, recipient.signedHash),
         copyDeleted: recipient.status === 'signed' && (signedDocumentId === null || !copy),
         ...(copy && notKept.has(copy.id) ? { copyInspectionOnly: true as const } : {}),
+        ...(isNew(recipient) ? { newReturn: true as const } : {}),
       }
     })
     const { facilityId: _f, sourceFolder: _s, sourceTemplateId: _t, sourceAudience: _v, deletedAt: _d, ...rest } = request
@@ -230,9 +234,66 @@ export function listSignRequests(db: Db, sender: SignSender, today: IsoDate): Si
   })
 }
 
+type ReturnState = { status: SignRequestRecipientDto['status']; signedAt: string | null; declinedAt: string | null }
+
+/**
+ * Whether a recipient came back (signed or declined) after the account last opened Mitarbeitende → Unterschriften
+ * (users.sign_returns_seen_at, the same ISO format as signedAt/declinedAt, so the strings compare). Without a value
+ * (an account not created through the app) nothing is new until the tab is opened once.
+ */
+function newReturnTest(db: Db, userId: number): (recipient: ReturnState) => boolean {
+  const seenAt = db.select({ seenAt: users.signReturnsSeenAt }).from(users).where(eq(users.id, userId)).get()?.seenAt ?? null
+  return (recipient) => {
+    if (seenAt === null) return false
+    if (recipient.status === 'signed') return recipient.signedAt !== null && recipient.signedAt > seenAt
+    if (recipient.status === 'declined') return recipient.declinedAt !== null && recipient.declinedAt > seenAt
+    return false
+  }
+}
+
+/**
+ * „Zurückgekommen“: of the requests the sender may see (exactly those of the list, listSignRequests), the recipients who
+ * signed and who declined since the account last opened the tab – per account, so the Leitung looking does not clear it
+ * for the Träger.
+ */
+function signReturnCounts(db: Db, sender: SignSender, requestIds: number[]): { signReturned: number; signDeclined: number } {
+  if (requestIds.length === 0) return { signReturned: 0, signDeclined: 0 }
+  const isNew = newReturnTest(db, sender.id)
+  const returned = db.select({ status: signRequestRecipients.status, signedAt: signRequestRecipients.signedAt, declinedAt: signRequestRecipients.declinedAt })
+    .from(signRequestRecipients)
+    .where(and(inArray(signRequestRecipients.requestId, requestIds), inArray(signRequestRecipients.status, ['signed', 'declined']))).all()
+    .filter(isNew)
+  return {
+    signReturned: returned.filter(recipient => recipient.status === 'signed').length,
+    signDeclined: returned.filter(recipient => recipient.status === 'declined').length,
+  }
+}
+
+/**
+ * The senders' counts at „Mitarbeitende“ and its tab „Unterschriften“ (and in „Offen für dich“): the overdue requests
+ * (overdueSignRequestCount) and what came back since the account last opened the tab.
+ */
+export function signRequestCounts(db: Db, sender: SignSender, today: IsoDate): SignRequestCountsDto {
+  const requests = visibleRequests(db, sender)
+  return { count: overdueOf(db, requests, today), ...signReturnCounts(db, sender, requests.map(request => request.id)) }
+}
+
+/**
+ * The sender opened Mitarbeitende → Unterschriften: what came back until now is seen – for the own account only (the
+ * value is per account, across the facilities of a Träger).
+ */
+export function markSignReturnsSeen(db: Db, sender: SignSender, now: Date = new Date()): void {
+  assertSender(sender)
+  db.update(users).set({ signReturnsSeenAt: now.toISOString() }).where(eq(users.id, sender.id)).run()
+}
+
 /** How many of the requests the sender may see are overdue (the count at „Mitarbeitende“ and its tab „Unterschriften“). */
 export function overdueSignRequestCount(db: Db, sender: SignSender, today: IsoDate): number {
-  const requests = visibleRequests(db, sender).filter(request => request.dueDate !== null && request.dueDate < today)
+  return overdueOf(db, visibleRequests(db, sender), today)
+}
+
+function overdueOf(db: Db, visible: { id: number; dueDate: string | null }[], today: IsoDate): number {
+  const requests = visible.filter(request => request.dueDate !== null && request.dueDate < today)
   if (requests.length === 0) return 0
   const open = new Set(db.select({ requestId: signRequestRecipients.requestId }).from(signRequestRecipients)
     .where(and(inArray(signRequestRecipients.requestId, requests.map(request => request.id)), eq(signRequestRecipients.status, 'open'))).all()

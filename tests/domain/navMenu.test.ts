@@ -133,6 +133,13 @@ describe('navMenu', () => {
     // Without the right to send, a count handed over is not shown (the layout does not load it then anyway).
     const noSender = navMenu({ ...base, can: key => key !== 'signRequests.manage' && base.can(key), signOverdue: 2 })
     expect(noSender.main.find(entry => entry.to === '/admin/employees')!.label).toBe('Mitarbeitende')
+    // What came back since the account last opened „Unterschriften“ counts there as well.
+    const returns = navMenu({ ...base, ...as('admin'), employeeId: null, signOverdue: 1, signReturns: 3 })
+    expect(returns.main.find(entry => entry.to === '/admin/employees')!.label).toBe('Mitarbeitende (4)')
+    expect(navMenu({ ...base, ...as('admin'), employeeId: null, signReturns: 2 }).main.find(entry => entry.to === '/admin/employees')!.label)
+      .toBe('Mitarbeitende (2)')
+    expect(navMenu({ ...base, can: key => key !== 'signRequests.manage' && base.can(key), signReturns: 2 })
+      .main.find(entry => entry.to === '/admin/employees')!.label).toBe('Mitarbeitende')
     // A Mitarbeiter never sees it: no sender, no staff list.
     const staff = navMenu({ ...base, ...as('observer'), employeeId: 9, signOverdue: 2 })
     expect(staff.mine.find(entry => entry.to === '/documents')!.label).toBe('Dokumente')

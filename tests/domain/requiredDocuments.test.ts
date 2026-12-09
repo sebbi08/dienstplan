@@ -4,7 +4,9 @@ import {
   inspectionOverdue, inspectionStatus, parseAppliesTo, requiredDocumentStatus, serializeAppliesTo,
 } from '../../shared/domain/requiredDocuments'
 import type { RequiredDocumentTypeDto } from '../../shared/types/api'
-import { filesSignedCopy, inspectionForm, inspectionInput, keptRequiredType } from '../../app/utils/requiredDocuments'
+import {
+  filesSignedCopy, folderOfType, inspectionForm, inspectionInput, keptRequiredType, signedCopyTypes, titleChoice, titleRequiredType,
+} from '../../app/utils/requiredDocuments'
 
 describe('Pflichtdokumente (shared rules)', () => {
   it('keeps the preset type of „Zum Unterschreiben senden“ until the types are loaded, then only an active file type of the folder', () => {
@@ -21,6 +23,48 @@ describe('Pflichtdokumente (shared rules)', () => {
     // A type „nur Einsicht vermerken“ (the Führungszeugnis) is never offered: it takes no signed copy.
     expect(keptRequiredType(types, 'required', 8)).toBe(0)
     expect(types.filter(entry => filesSignedCopy(entry, 'required'))).toEqual([])
+  })
+
+  it('offers every type that takes a signed copy in a folder the sender may use, whatever folder is chosen; the folder follows the type', () => {
+    const type = (id: number, name: string, folder: RequiredDocumentTypeDto['folder'], active = true, mode: RequiredDocumentTypeDto['mode'] = 'file'): RequiredDocumentTypeDto => ({
+      id, name, folder, appliesTo: 'all', validityMonths: null, templateId: null, templateTitle: null, active, mode, certificate: false,
+    })
+    const types = [
+      type(1, 'Belehrung Datenschutz', 'required'), type(2, 'Arbeitsvertrag', 'contract'), type(3, 'Alt', 'required', false),
+      type(4, 'Erweitertes Führungszeugnis', 'required', true, 'inspection'), type(5, 'Gehaltsabtretung', 'salary'),
+    ]
+    // The Leitung may not use „Gehalt“ and „Vertrag“ by default: those types are not offered.
+    expect(signedCopyTypes(types, ['correspondence', 'required', 'qualifications']).map(entry => entry.id)).toEqual([1])
+    expect(signedCopyTypes(types, ['correspondence', 'required', 'contract', 'salary']).map(entry => entry.id)).toEqual([1, 2, 5])
+    expect(signedCopyTypes(null, ['required'])).toEqual([])
+    // Choosing a type moves the copy into its folder; „keins“ leaves the folder.
+    expect(folderOfType(types, 2, 'correspondence')).toBe('contract')
+    expect(folderOfType(types, 0, 'correspondence')).toBe('correspondence')
+    // A folder changed by hand to another one drops the type, the type's own keeps it.
+    expect(keptRequiredType(types, 'correspondence', 1)).toBe(0)
+    expect(keptRequiredType(types, 'required', 1)).toBe(1)
+  })
+
+  it('preselects the type the title names: its name, or the name and more after a space or sign; only when exactly one fits', () => {
+    const type = (id: number, name: string, folder: RequiredDocumentTypeDto['folder'] = 'required'): RequiredDocumentTypeDto => ({
+      id, name, folder, appliesTo: 'all', validityMonths: null, templateId: null, templateTitle: null, active: true, mode: 'file', certificate: false,
+    })
+    const types = [type(1, 'Belehrung Datenschutz'), type(2, 'Arbeitsvertrag', 'contract'), type(3, 'Hygiene')]
+    expect(titleRequiredType('Belehrung Datenschutz', types)).toBe(1)
+    expect(titleRequiredType('  belehrung   DATENSCHUTZ  ', types)).toBe(1)
+    expect(titleRequiredType('Belehrung Datenschutz 2026', types)).toBe(1)
+    expect(titleRequiredType('Arbeitsvertrag – Änderung', types)).toBe(2)
+    // Not the start of the title, or a longer word: none.
+    expect(titleRequiredType('Neuer Arbeitsvertrag', types)).toBe(0)
+    expect(titleRequiredType('Hygieneplan', types)).toBe(0)
+    expect(titleRequiredType('', types)).toBe(0)
+    // Two types fit: none is preselected.
+    const both = [...types, type(4, 'Belehrung')]
+    expect(titleRequiredType('Belehrung Datenschutz 2026', both)).toBe(0)
+    expect(titleRequiredType('Belehrung', both)).toBe(4)
+    // With its folder; without a match the folder the dialog opened with.
+    expect(titleChoice('Arbeitsvertrag 2027', types, 'correspondence')).toEqual({ requiredTypeId: 2, folder: 'contract' })
+    expect(titleChoice('Rundschreiben', types, 'correspondence')).toEqual({ requiredTypeId: 0, folder: 'correspondence' })
   })
 
   it('flags only the example Führungszeugnis „§ 72a“', () => {

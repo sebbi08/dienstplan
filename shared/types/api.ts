@@ -5526,6 +5526,24 @@ export interface SignRequestRecipientDto {
    * unlinked and is on the cleanup list (Datenschutz & Löschen) until deleted.
    */
   copyInspectionOnly?: true
+  /**
+   * Signed or declined after the viewing account last opened Mitarbeitende → Unterschriften (users.sign_returns_seen_at):
+   * the list marks it „neu“.
+   */
+  newReturn?: true
+}
+
+/**
+ * The senders' counts (GET /api/sign-requests/overdue-count, signRequests.manage) at „Mitarbeitende“ and its tab
+ * „Unterschriften“: the overdue requests and what came back since the account last opened the tab, of the requests it sees.
+ */
+export interface SignRequestCountsDto {
+  /** Requests with someone still open after the due date. */
+  count: number
+  /** Recipients who signed since the account last opened the tab. */
+  signReturned: number
+  /** Recipients who declined since then. */
+  signDeclined: number
 }
 
 /** A request to sign, as the senders see it (Mitarbeitende → Unterschriften). */
@@ -5588,6 +5606,13 @@ export interface MyOpenItemsDto {
   leaveToDecide: number
   /** Overdue requests to sign of the active facility, for whoever sends them (signRequests.manage; the „Mitarbeitende“ count). */
   signOverdueAll: number
+  /**
+   * For whoever sends requests to sign (signRequests.manage; 0 for anybody else): of the requests of the active facility
+   * they see, the recipients who signed (signReturned) or declined (signDeclined) since the account last opened
+   * Mitarbeitende → Unterschriften.
+   */
+  signReturned: number
+  signDeclined: number
   /**
    * Pflichttermin appointments of the active facility from their (last) day on whose attendance is not confirmed yet
    * (only with employees.edit and calendar.edit; absent when there are none): how many, and the first to open.

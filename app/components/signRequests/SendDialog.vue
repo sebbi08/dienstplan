@@ -6,13 +6,15 @@ import type { EmployeeListItemDto, RequiredDocumentTypeDto } from '#shared/types
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { searchTargets, usableFolders } from '~/utils/pdfFill'
-import { filesSignedCopy, keptRequiredType } from '~/utils/requiredDocuments'
+import { folderOfType, keptRequiredType, signedCopyTypes, titleChoice } from '~/utils/requiredDocuments'
 
 /**
  * „Zum Unterschreiben senden“ (signRequests.manage): a PDF template of „Vorlagen“ to employees of the facility, or a PDF of a
  * personnel file to its own employee (`recipient` fixed). Title, recipients, the folder of the personnel file for the
  * signed copies (one the sender may use), due date and note; a warning when the title suggests a document that needs the
- * written form. „Senden“ sends the PDF as it is, „Vorher ausfüllen“ opens it in the fill view first and sends exactly that
+ * written form. „Als Pflichtdokument ablegen“ offers every Pflichtdokument that keeps a file in a folder the sender may
+ * use; choosing one moves the copy into its folder, and one the title names is preselected until the sender chooses a
+ * type or folder by hand (a type preset from the box always stays) – the signed copies are then linked by themselves. „Senden“ sends the PDF as it is, „Vorher ausfüllen“ opens it in the fill view first and sends exactly that
  * filled-in PDF to everyone.
  */
 const props = defineProps<{
@@ -29,23 +31,37 @@ const toast = useToast()
 const { can } = useCan()
 
 const form = reactive({ title: '', recipientIds: [] as number[], folder: 'correspondence' as EmployeeDocumentFolder, dueDate: '', note: '', requiredTypeId: 0 })
-// „Als Pflichtdokument ablegen“: the active Pflichtdokumente of the chosen folder that keep a file (filesSignedCopy) (loaded when the dialog opens; null
-// until then, so the preset from the box is not dropped before they are there).
+const folders = computed(() => usableFolders(can))
+// „Als Pflichtdokument ablegen“: the active Pflichtdokumente that keep a file, in any folder the sender may use
+// (signedCopyTypes; loaded when the dialog opens; null until then, so the preset from the box is not dropped before they
+// are there). A type chosen moves the copy into its folder; a folder changed to another one drops the type.
 const requiredTypes = ref<RequiredDocumentTypeDto[] | null>(null)
+const offeredTypes = computed(() => signedCopyTypes(requiredTypes.value, folders.value))
 const requiredItems = computed(() => [
   { label: t.requiredTypeNone, value: 0 },
-  ...(requiredTypes.value ?? []).filter(type => filesSignedCopy(type, form.folder)).map(type => ({ label: type.name, value: type.id })),
+  ...offeredTypes.value.map(type => ({ label: type.name, value: type.id })),
 ])
+watch(() => form.requiredTypeId, (typeId) => {
+  form.folder = folderOfType(offeredTypes.value, typeId, form.folder)
+})
 watch(() => form.folder, () => {
   form.requiredTypeId = keptRequiredType(requiredTypes.value, form.folder, form.requiredTypeId)
 })
+// The sender chose a type or a folder by hand in this opening: the title no longer preselects (titleChoice).
+const chosenByHand = ref(false)
+// The folder the dialog opened with: where the copy goes when the title names no type.
+const openedFolder = ref<EmployeeDocumentFolder>('correspondence')
+function choiceFromTitle() {
+  if (chosenByHand.value || props.requiredType || requiredTypes.value === null) return
+  Object.assign(form, titleChoice(form.title, offeredTypes.value, openedFolder.value))
+}
+watch(() => form.title, choiceFromTitle)
 const staff = ref<EmployeeListItemDto[] | null>(null)
 const loadError = ref<string | null>(null)
 const query = ref('')
 const busy = ref(false)
 const filling = ref(false)
 
-const folders = computed(() => usableFolders(can))
 const folderItems = computed(() => folders.value.map(folder => ({ label: de.personnel.folders[folder], value: folder })))
 const active = computed(() => (staff.value ?? []).filter(person => person.leftOn === null || person.leftOn >= todayIso())
   .sort((a, b) => a.name.localeCompare(b.name, 'de')))
@@ -67,6 +83,7 @@ async function loadStaff() {
 watch(open, (isOpen) => {
   if (!isOpen) return
   requiredTypes.value = null
+  chosenByHand.value = false
   Object.assign(form, {
     title: props.source.title.slice(0, SIGN_REQUEST_TITLE_MAX), recipientIds: props.recipient ? [props.recipient.id] : [],
     folder: props.requiredType && folders.value.includes(props.requiredType.folder)
@@ -74,10 +91,12 @@ watch(open, (isOpen) => {
       : folders.value.includes('correspondence') ? 'correspondence' : folders.value[0] ?? 'correspondence',
     dueDate: '', note: '', requiredTypeId: props.requiredType?.id ?? 0,
   })
+  openedFolder.value = form.folder
   query.value = ''
   void $fetch<RequiredDocumentTypeDto[]>('/api/required-document-types').catch(() => [] as RequiredDocumentTypeDto[]).then((types) => {
     requiredTypes.value = types
     form.requiredTypeId = keptRequiredType(types, form.folder, form.requiredTypeId)
+    choiceFromTitle()
   })
   if (!props.recipient) void loadStaff()
 }, { immediate: true })
@@ -163,12 +182,12 @@ const submit = computed(() => ({ label: t.prefillSend, icon: 'i-lucide-send', ha
           </template>
         </fieldset>
 
+        <UFormField v-if="requiredItems.length > 1" :label="t.requiredType" :description="t.requiredTypeHint">
+          <USelect v-model="form.requiredTypeId" :items="requiredItems" class="w-full" @update:model-value="chosenByHand = true" />
+        </UFormField>
         <p v-if="!folders.length" class="text-sm text-red-700" role="alert">{{ t.noFolders }}</p>
         <UFormField v-else :label="t.folder" :description="t.folderHint" required>
-          <USelect v-model="form.folder" :items="folderItems" class="w-full" />
-        </UFormField>
-        <UFormField v-if="requiredItems.length > 1" :label="t.requiredType" :description="t.requiredTypeHint">
-          <USelect v-model="form.requiredTypeId" :items="requiredItems" class="w-full" />
+          <USelect v-model="form.folder" :items="folderItems" class="w-full" @update:model-value="chosenByHand = true" />
         </UFormField>
         <UFormField :label="t.due">
           <DateTextInput v-model="form.dueDate" :label="t.due" :min="todayIso()" class="w-full" />

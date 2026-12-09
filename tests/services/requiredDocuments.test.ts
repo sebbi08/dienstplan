@@ -273,6 +273,33 @@ describe('Pflichtdokumente', () => {
     expect(errorCode(() => request('required', typeId('Verpflichtung auf den Datenschutz', krippe)))).toBe('required_type_not_found')
   })
 
+  it('links the copy of every recipient by itself when the type was chosen in the dialog (its folder taken along)', () => {
+    db.delete(templateCategories).run()
+    const sender = { id: traeger.id, role: traeger.role, permissions: traeger.permissions, facilityId: 1 }
+    const categoryId = createCategory(db, sender, { name: 'Personal', audience: ['admin', 'group_lead', 'staff', 'tablet'] })
+    const template = uploadTemplate(db, sender, { title: 'Datenschutz', categoryId, scope: 'facility' }, { data: fillablePdf(), filename: 'd.pdf' }, NOW)
+    const privacy = typeId('Verpflichtung auf den Datenschutz')
+    const folder = db.select().from(requiredDocumentTypes).where(eq(requiredDocumentTypes.id, privacy)).get()!.folder
+    // The dialog sends the type with the type's folder (folderOfType), for several people at once.
+    createSignRequest(db, sender, {
+      title: 'Verpflichtung auf den Datenschutz 2026', sourceKind: 'template', sourceId: template, recipientIds: [anna, ben], folder,
+      dueDate: null, note: '', requiredTypeId: privacy,
+    }, null, NOW)
+    for (const employeeId of [anna, ben]) {
+      const recipient = db.select().from(signRequestRecipients).where(eq(signRequestRecipients.employeeId, employeeId)).get()!
+      const { documentId } = signMyRequest(db, { employeeId, userId: null }, recipient.id, Buffer.concat([fillablePdf(), Buffer.from('% signed\n')]), NOW)
+      expect(db.select().from(employeeDocuments).where(eq(employeeDocuments.id, documentId)).get()).toMatchObject({ folder, requiredTypeId: privacy })
+      expect(employeeRequiredDocuments(db, actor(traeger), 1, employeeId, TODAY).find(row => row.typeId === privacy)).toMatchObject({ state: 'present', documentId })
+    }
+    // A type „nur Einsicht vermerken“ is refused when sending (the dialog never offers it).
+    const certificate = db.select().from(requiredDocumentTypes).where(eq(requiredDocumentTypes.id, typeId('Erweitertes Führungszeugnis'))).get()!
+    expect(certificate.mode).toBe('inspection')
+    expect(errorCode(() => createSignRequest(db, sender, {
+      title: 'Erweitertes Führungszeugnis', sourceKind: 'template', sourceId: template, recipientIds: [anna], folder: certificate.folder,
+      dueDate: null, note: '', requiredTypeId: certificate.id,
+    }, null, NOW))).toBe('required_type_inspection_only')
+  })
+
   it('files the signed copy without the link when the type moved to another folder or was deleted before signing', () => {
     db.delete(templateCategories).run()
     const sender = { id: traeger.id, role: traeger.role, permissions: traeger.permissions, facilityId: 1 }

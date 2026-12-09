@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
-import type { LeaveSettingsDto, MySignRequestCountDto } from '#shared/types/api'
+import type { LeaveSettingsDto, MySignRequestCountDto, SignRequestCountsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { HANDBOOK_PATH, helpMenu, STAFF_GUIDE_PATH } from '~/utils/handbook'
@@ -47,8 +47,8 @@ const { data: signOpen, refresh: refreshSignOpen } = useFetch<MySignRequestCount
   key: 'sign-open-count', watch: false, immediate: signedIn.value && user.value?.employeeId != null,
 })
 // „Mitarbeitende (1)“ and its tab „Unterschriften (1)“ for the senders: requests to sign that are overdue (someone has not
-// signed by the due date).
-const { data: signOverdue, refresh: refreshSignOverdue } = useFetch<{ count: number }>('/api/sign-requests/overdue-count', {
+// signed by the due date) and what came back (signed, declined) since the account last opened the tab (one fetch).
+const { data: signOverdue, refresh: refreshSignOverdue } = useFetch<SignRequestCountsDto>('/api/sign-requests/overdue-count', {
   key: 'sign-overdue-count', watch: false, immediate: signedIn.value && can('signRequests.manage'),
 })
 // Switching the facility is the Träger's (PUT /api/facilities/active needs facilities.manage).
@@ -93,6 +93,7 @@ const menu = computed<NavMenu>(() => navMenu({
   knowledgeOpen: knowledgeOpen.value?.count ?? 0,
   signOpen: signOpen.value?.count ?? 0,
   signOverdue: signOverdue.value?.count ?? 0,
+  signReturns: (signOverdue.value?.signReturned ?? 0) + (signOverdue.value?.signDeclined ?? 0),
 }))
 const isTerminal = computed(() => user.value?.role === 'terminal')
 // The Leitung/Träger header has many entries; on mid-size screens it gets tighter so it stays on one line.

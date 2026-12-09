@@ -136,6 +136,8 @@ export const de = {
     changes: (count: number) => (count === 1 ? '1 Änderung an deinem Dienstplan' : `${count} Änderungen an deinem Dienstplan`),
     leaveToDecide: (count: number) => (count === 1 ? '1 Urlaubsantrag entscheiden' : `${count} Urlaubsanträge entscheiden`),
     signOverdueAll: (count: number) => (count === 1 ? '1 Unterschrift überfällig (Mitarbeitende)' : `${count} Unterschriften überfällig (Mitarbeitende)`),
+    signReturned: (count: number) => (count === 1 ? '1 Dokument unterschrieben zurück' : `${count} Dokumente unterschrieben zurück`),
+    signDeclined: (count: number) => (count === 1 ? '1 Dokument abgelehnt' : `${count} Dokumente abgelehnt`),
     // Phones: the card as one line, a tap shows the list.
     line: (count: number) => (count === 1 ? '1 Ding zu erledigen' : `${count} Dinge zu erledigen`),
     // On the plan page: a button in the header row, the list in a side panel.
@@ -2321,8 +2323,9 @@ export const de = {
     fixedRecipient: (name: string) => `Geht an ${name} (das Dokument liegt in deren Personalakte).`,
     noStaffAvailable: 'Es gibt keine Mitarbeitenden in dieser Einrichtung.', loadingStaff: 'Wird geladen …',
     folder: 'Ablage der unterschriebenen Kopie', folderHint: 'Ein Fach der Personalakte. Wer das Fach sehen darf, sieht später auch die unterschriebene Kopie.',
-    requiredType: 'Als Pflichtdokument ablegen', requiredTypeNone: 'nein',
-    requiredTypeHint: 'Die unterschriebene Kopie zählt dann als dieses Pflichtdokument (nur Pflichtdokumente des gewählten Fachs).',
+    requiredType: 'Als Pflichtdokument ablegen', requiredTypeNone: 'keins',
+    requiredTypeHint: 'Die unterschriebene Kopie zählt dann von selbst als dieses Pflichtdokument und kommt in dessen Fach. '
+      + 'Heißt das Dokument wie ein Pflichtdokument, ist es schon ausgewählt.',
     noFolders: 'Du darfst in kein Fach der Personalakte ablegen. Dafür braucht es das passende Recht.',
     due: 'Zu unterschreiben bis (freiwillig)', note: 'Nachricht an die Empfänger (freiwillig)',
     writtenForm: 'Eine in der App gezeichnete Unterschrift ist eine einfache elektronische Signatur. Für Kündigung, '
@@ -2350,8 +2353,14 @@ export const de = {
     copyInspectionOnly: 'nicht als Pflichtdokument abgelegt',
     copyInspectionOnlyTitle: 'Das Pflichtdokument vermerkt inzwischen nur die Einsicht (keine Datei, beim Führungszeugnis § 72a Abs. 5 SGB VIII). '
       + 'Die unterschriebene Kopie liegt ohne Zuordnung im Fach und steht unter „Datenschutz & Löschen“: Einsicht bei der Person vermerken, dann die Kopie löschen.',
-    // The tab of Mitarbeitende counts overdue requests (per request), not the open ones per person of the list hint.
-    tabLabel: (overdue: number) => (overdue ? `Unterschriften (${overdue} überfällig)` : 'Unterschriften'),
+    // The tab of Mitarbeitende counts overdue requests (per request), not the open ones per person of the list hint, and
+    // what came back (signed or declined) since the account last opened the tab.
+    tabLabel: (overdue: number, returned = 0) => {
+      const parts = [overdue ? `${overdue} überfällig` : '', returned ? `${returned} neu` : ''].filter(Boolean)
+      return parts.length ? `Unterschriften (${parts.join(', ')})` : 'Unterschriften'
+    },
+    // A recipient who signed or declined since the account last opened the tab (opening it counts as seen).
+    newReturn: 'neu', newReturnTitle: 'Seit du diese Seite zuletzt geöffnet hast unterschrieben oder abgelehnt',
     // „Wer muss noch unterschreiben?“ on top of the tab: per person what is still open.
     openTitle: 'Wer muss noch unterschreiben?',
     openIntro: 'Je Person, was noch offen ist, das Überfällige zuerst. Erinnern und Zurückziehen geht unten bei der Anfrage oder auf der Seite der Person.',

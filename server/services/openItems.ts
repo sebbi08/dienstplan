@@ -12,7 +12,7 @@ import { getMyLeaveForfeitNotice } from './leaveForfeit'
 import { getLeaveSettings, LEAVE_DECISION_DAYS, unseenDecision } from './leaveRequests'
 import { loadEmployee } from './queries'
 import { getEmployeeRequirements } from './requirements'
-import { mySignRequestCount, overdueSignRequestCount } from './signRequests'
+import { mySignRequestCount, signRequestCounts } from './signRequests'
 import { listMyTalks } from './staffTalks'
 
 // How long a decision on an own leave request shows as news (kept with the leave requests, leaveRequests.ts).
@@ -25,7 +25,7 @@ export const NEW_STAFF_GRACE_DAYS = 28
 export type OpenItemsViewer = SessionUser & { homeGroupId?: number | null }
 
 /** The own to-dos of the account's linked employee (the facility's parts are added by myOpenItems). */
-type OwnOpenItems = Omit<MyOpenItemsDto, 'leaveToDecide' | 'signOverdueAll' | 'attendance'>
+type OwnOpenItems = Omit<MyOpenItemsDto, 'leaveToDecide' | 'signOverdueAll' | 'signReturned' | 'signDeclined' | 'attendance'>
 
 /** Nothing open: an account without a linked employee has no own to-dos. */
 const NOTHING: OwnOpenItems = {
@@ -41,8 +41,8 @@ const NOTHING: OwnOpenItems = {
  * never entered only after the first 4 weeks of employment, so a new person is not greeted with every kind at once) and
  * unread messages about changed duties. Only the person's own items, never anyone else's; none without a linked
  * employee. Besides, in the active facility (also without a linked employee): the open leave requests a planner decides
- * (the „Urlaubsplanung“ count), the overdue requests to sign for whoever sends them (signRequests.manage, the
- * „Mitarbeitende“ count), and for whoever enters Pflichttermine and edits the calendar (Leitung, Träger) the Pflichttermin
+ * (the „Urlaubsplanung“ count), for whoever sends requests to sign (signRequests.manage, the „Mitarbeitende“ count) the
+ * overdue ones and the recipients who signed or declined since the account last opened Mitarbeitende → Unterschriften, and for whoever enters Pflichttermine and edits the calendar (Leitung, Träger) the Pflichttermin
  * appointments whose attendance is still to be confirmed („Teilnahme bestätigen“, from their last day on).
  */
 export function myOpenItems(db: Db, viewer: OpenItemsViewer, today: IsoDate): MyOpenItemsDto {
@@ -52,10 +52,12 @@ export function myOpenItems(db: Db, viewer: OpenItemsViewer, today: IsoDate): My
     ? unconfirmedAttendance(db, facilityId, today)
     : []
   const leaveToDecide = getLeaveSettings(db, viewer).openCount
-  const signOverdueAll = facilityId !== null && can(viewer.permissions, 'signRequests.manage')
-    ? overdueSignRequestCount(db, { ...viewer, facilityId }, today)
-    : 0
-  const items: MyOpenItemsDto = { ...own, leaveToDecide, signOverdueAll }
+  const sender = facilityId !== null && can(viewer.permissions, 'signRequests.manage')
+    ? signRequestCounts(db, { ...viewer, facilityId }, today)
+    : { count: 0, signReturned: 0, signDeclined: 0 }
+  const items: MyOpenItemsDto = {
+    ...own, leaveToDecide, signOverdueAll: sender.count, signReturned: sender.signReturned, signDeclined: sender.signDeclined,
+  }
   const first = unconfirmed[0]
   return first ? { ...items, attendance: { count: unconfirmed.length, eventId: first.id, year: Number(first.date.slice(0, 4)) } } : items
 }

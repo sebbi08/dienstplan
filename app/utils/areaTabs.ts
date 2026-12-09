@@ -26,13 +26,14 @@ export const calendarTabs = (can: Can): AreaTab[] => only([
 /**
  * „Mitarbeitende“: the staff list (employees.view), „Bewerbungen & Hospitationen“ on the same page (?tab=applicants,
  * visits.applicants.view), the sick days (employees.sickness), „Unterschriften“ (the requests to sign,
- * signRequests.manage, with the overdue ones counted) and the employees' accidents of a year (accidents.manage).
+ * signRequests.manage, with the overdue ones and the new returns counted) and the employees' accidents of a year
+ * (accidents.manage).
  */
-export const staffAreaTabs = (can: Can, counts: { signOverdue?: number } = {}): AreaTab[] => only([
+export const staffAreaTabs = (can: Can, counts: { signOverdue?: number; signReturns?: number } = {}): AreaTab[] => only([
   [can('employees.view'), { label: de.nav.employees, to: '/admin/employees' }],
   [can('employees.view') && can('visits.applicants.view'), { label: de.visits.tabs.applicants, to: '/admin/employees', tab: 'applicants' }],
   [can('employees.sickness'), { label: de.nav.sickDays, to: '/admin/employees/sick-days' }],
-  [can('signRequests.manage'), { label: de.signRequests.tabLabel(counts.signOverdue ?? 0), to: SIGNATURES_PATH }],
+  [can('signRequests.manage'), { label: de.signRequests.tabLabel(counts.signOverdue ?? 0, counts.signReturns ?? 0), to: SIGNATURES_PATH }],
   [can('accidents.manage'), { label: de.nav.accidents, to: ACCIDENTS_TABS.employee.path }],
 ])
 

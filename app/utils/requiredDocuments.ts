@@ -128,12 +128,56 @@ export const filesSignedCopy = (type: RequiredDocumentTypeDto, folder: EmployeeD
 
 /**
  * „Als Pflichtdokument ablegen“ in „Zum Unterschreiben senden“: the chosen type stays while it can take the signed copy
- * in the chosen folder (filesSignedCopy), else none (0). Only once the types are loaded – before that the preset from the
- * box is kept.
+ * in the chosen folder (filesSignedCopy), else none (0) – so a folder changed by hand to another one drops the type. Only
+ * once the types are loaded – before that the preset from the box is kept.
  */
 export function keptRequiredType(
   types: readonly RequiredDocumentTypeDto[] | null, folder: EmployeeDocumentFolder, typeId: number,
 ): number {
   if (types === null) return typeId
   return types.some(type => type.id === typeId && filesSignedCopy(type, folder)) ? typeId : 0
+}
+
+/**
+ * The choice „Als Pflichtdokument ablegen“ offers, whatever folder is chosen at the moment: every type that can take a
+ * signed copy in its own folder (filesSignedCopy there – active, keeps a file, never „nur Einsicht vermerken“) whose folder
+ * the sender may use (`folders`, usableFolders); choosing one moves the copy into that folder (folderOfType).
+ */
+export const signedCopyTypes = (
+  types: readonly RequiredDocumentTypeDto[] | null, folders: readonly EmployeeDocumentFolder[],
+): RequiredDocumentTypeDto[] => (types ?? []).filter(type => folders.includes(type.folder) && filesSignedCopy(type, type.folder))
+
+/** The folder for the signed copies once a type is chosen: the type's own; without one (0, or not offered) unchanged. */
+export const folderOfType = (
+  types: readonly RequiredDocumentTypeDto[], typeId: number, folder: EmployeeDocumentFolder,
+): EmployeeDocumentFolder => types.find(type => type.id === typeId)?.folder ?? folder
+
+const normalized = (text: string) => text.trim().replace(/\s+/g, ' ').toLocaleLowerCase('de')
+
+/**
+ * The type the title names: the title (trimmed, case ignored) is the type's name or starts with it followed by
+ * something that is not a letter or digit (e.g. „Belehrung Datenschutz 2026“ for „Belehrung Datenschutz“). Only when
+ * exactly one of the offered types fits, else 0 – then nothing is preselected.
+ */
+export function titleRequiredType(title: string, types: readonly RequiredDocumentTypeDto[]): number {
+  const text = normalized(title)
+  const fits = types.filter((type) => {
+    const name = normalized(type.name)
+    if (name === '' || !text.startsWith(name)) return false
+    const next = text.charAt(name.length)
+    return next === '' || !/[\p{L}\p{N}]/u.test(next)
+  })
+  return fits.length === 1 ? fits[0]!.id : 0
+}
+
+/**
+ * „Als Pflichtdokument ablegen“ preselected from the title while the sender has chosen neither a type nor a folder by
+ * hand (and no type came preset from the box): the type the title names with its folder, else none in the folder the
+ * dialog opened with.
+ */
+export function titleChoice(
+  title: string, types: readonly RequiredDocumentTypeDto[], openedFolder: EmployeeDocumentFolder,
+): { requiredTypeId: number; folder: EmployeeDocumentFolder } {
+  const requiredTypeId = titleRequiredType(title, types)
+  return { requiredTypeId, folder: requiredTypeId ? folderOfType(types, requiredTypeId, openedFolder) : openedFolder }
 }

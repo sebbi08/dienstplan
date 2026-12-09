@@ -23,11 +23,21 @@ Schweigepflichterklärung.
    Personalakte, Reiter „Nachweise“, bei einem PDF).
 2. Wähle die Bezeichnung, an wen es geht, das Fach der Personalakte für die unterschriebene Kopie und freiwillig ein
    Datum „bis wann“ und eine Nachricht.
-3. Klicke auf **Senden** (oder **„Vorher ausfüllen“**, wenn du das PDF zuerst ausfüllen willst).
+3. Soll die Kopie als Pflichtdokument zählen (zum Beispiel „Belehrung Datenschutz“), wähle es unter **„Als
+   Pflichtdokument ablegen“** – das Fach stellt sich dann von selbst darauf ein. Heißt das Dokument wie ein
+   Pflichtdokument, ist es schon ausgewählt.
+4. Klicke auf **Senden** (oder **„Vorher ausfüllen“**, wenn du das PDF zuerst ausfüllen willst).
 
 Die Mitarbeitenden unterschreiben unter **Meins → Zu unterschreiben** oder am Kita-Tablet mit ihrer PIN. Die
-unterschriebene Kopie kommt in ihre Personalakte. Wer was noch nicht unterschrieben hat, siehst du unter
+unterschriebene Kopie kommt in ihre Personalakte – mit gewähltem Pflichtdokument ist sie dort schon zugeordnet, du musst
+nichts mehr von Hand zuordnen. Wer was noch nicht unterschrieben hat, siehst du unter
 **Mitarbeitende**, Reiter **„Unterschriften“**. Ein Klick auf den Namen führt zu den Nachweisen der Person; dort kannst du **erinnern** oder die Anfrage **zurückziehen**.
+
+Was zurückgekommen ist, siehst du ohne Suchen: Hat jemand unterschrieben oder abgelehnt, seit du den Reiter
+„Unterschriften“ zuletzt geöffnet hast, zählt es am Reiter und im Menü bei **Mitarbeitende** mit (z. B. „Unterschriften
+(2 neu)“), und unter **„Offen für dich“** steht zum Beispiel „2 Dokumente unterschrieben zurück“ oder „1 Dokument
+abgelehnt“. In der Liste tragen diese Personen ein **„neu“**. Sobald du den Reiter öffnest, gilt es als gesehen – nur für
+dich: Leitung und Träger bekommen den Hinweis jeweils selbst.
 
 ## Wissen mit „Gelesen und verstanden“
 
