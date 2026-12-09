@@ -87,6 +87,8 @@ function removeGroup(groupId: number) {
     <p class="text-xs text-gray-500">{{ o.hint }}</p>
     <SettingsOpeningHoursEditor v-model="facilityForm" :busy="busy" :dirty="facilityDirty" @save="saveFacility" />
     <p v-if="data.groups.length" class="text-xs text-gray-500">{{ de.settingsAreas.groupHoursOnGroupPages }}</p>
+    <!-- A group with its own hours checks only its own care end (never the facility's). -->
+    <p v-if="data.groups.length" class="text-xs text-gray-500">{{ o.careGroupsNote }}</p>
   </section>
   <section v-else-if="group" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
     <h2 class="font-semibold">

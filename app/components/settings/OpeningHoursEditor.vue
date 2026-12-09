@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { clearCare, hasCareTimes, type HoursForm } from '~/utils/openingHours'
+import { todayIso } from '#shared/domain/dates'
+import { carePeriodState, clearCare, hasCareTimes, type HoursForm } from '~/utils/openingHours'
 import { de } from '~/locales/de'
 
 /**
@@ -12,6 +13,8 @@ const emit = defineEmits<{ save: []; remove: [] }>()
 const form = defineModel<HoursForm>({ required: true })
 
 const o = de.openingHours
+// Care times whose period is over (or not begun) stay in the table: say that they do not apply today.
+const periodState = computed(() => carePeriodState(form.value, todayIso()))
 const cell = 'px-1 py-1'
 const countInput = 'w-16 rounded border border-gray-300 px-1 py-0.5'
 </script>
@@ -52,8 +55,10 @@ const countInput = 'w-16 rounded border border-gray-300 px-1 py-0.5'
       <span>{{ o.careUntil }}: {{ o.careFrom }}</span>
       <DateTextInput v-model="form.careFrom" class="w-44" :aria-label="`${o.careUntil} ${o.careFrom}`" />
       <span>{{ o.careTo }}</span>
-      <DateTextInput v-model="form.careTo" class="w-44" :aria-label="`${o.careUntil} ${o.careTo}`" />
+      <DateTextInput v-model="form.careTo" class="w-44" :min="form.careFrom || undefined" :aria-label="`${o.careUntil} ${o.careTo}`" />
       <span class="text-xs text-gray-500">({{ o.careOpenEnd }})</span>
+      <span v-if="periodState === 'expired'" class="text-xs font-medium text-amber-700">{{ o.careExpired }}</span>
+      <span v-else-if="periodState === 'notYet'" class="text-xs font-medium text-amber-700">{{ o.careNotYet }}</span>
       <UButton size="xs" color="neutral" variant="outline" :label="o.removeCare" :disabled="busy" @click="clearCare(form)" />
     </div>
     <div class="flex flex-wrap gap-4">

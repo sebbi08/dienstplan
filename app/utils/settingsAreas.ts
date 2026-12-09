@@ -107,7 +107,10 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
     },
     {
       key: 'facility-hours', title: s.facilityHours, replaces: ['opening-hours'],
-      keywords: ['Öffnungszeiten', 'Öffnung', 'Schließung', 'geöffnet', 'geschlossen', 'Mindestens zur Öffnung', 'Frühdienst', 'Spätdienst'],
+      keywords: [
+        'Öffnungszeiten', 'Öffnung', 'Schließung', 'geöffnet', 'geschlossen', 'Mindestens zur Öffnung', 'Frühdienst', 'Spätdienst',
+        'Betreuung nur bis', 'Betreuungsende',
+      ],
     },
     {
       key: 'tablet', title: de.tablet.title, replaces: ['tablet'],

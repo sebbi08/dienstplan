@@ -49,6 +49,10 @@ am Ende nur bis 16:30 („16:30 Betreuungsende: …“) statt bis 17:00. Darunte
 festlegen, für welchen Zeitraum das gilt (leer = unbegrenzt). **„Betreuung bis entfernen“** und dann **„Speichern“**
 nimmt die Zeiten wieder heraus. Im Dienstplan steht dann zum Beispiel „7:00–17:00, Betreuung bis 16:30“.
 
+> **Gruppen mit eigenen Öffnungszeiten** übernehmen die „Betreuung nur bis“ der Einrichtung **nicht**. Endet die
+> Betreuung dort auch früher, trag die Zeit auf der Seite der Gruppe unter **„Eigene Öffnungszeiten“** in der Spalte
+> **„Betreuung nur bis“** ein – sonst warnt der Dienstplan für diese Gruppe weiter bis zu ihrer Schließung.
+
 ## Dienste anlegen
 
 Die Dienste (zum Beispiel Frühdienst 7:00–13:15) sind die Knöpfe, mit denen du später den Dienstplan füllst.

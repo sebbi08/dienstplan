@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
-import { careUntilText, clearCare, dayHoursText, fromHoursForm, hasCareTimes, nextForm, toHoursForm, weekdaysText } from '../../app/utils/openingHours'
+import { carePeriodState, careUntilText, clearCare, dayHoursText, fromHoursForm, hasCareTimes, nextForm, toHoursForm, weekdaysText } from '../../app/utils/openingHours'
 
 describe('nextForm', () => {
   const hours = {
@@ -70,6 +70,16 @@ describe('dayHoursText', () => {
     expect(careUntilText(day, true)).toBe('Betr. bis 16:30')
     expect(careUntilText({ ...day, careUntil: undefined })).toBeNull()
     expect(dayHoursText({ ...day, careUntil: null })).toBe('7:00–17:00')
+  })
+})
+
+describe('carePeriodState', () => {
+  it('marks a period that is over or has not begun, never one that applies or none', () => {
+    const form = (careFrom: string, careTo: string) => ({ ...toHoursForm(null), careFrom, careTo })
+    expect(carePeriodState(form('', '2026-12-08'), '2026-12-09')).toBe('expired')
+    expect(carePeriodState(form('2026-12-10', ''), '2026-12-09')).toBe('notYet')
+    expect(carePeriodState(form('2026-12-09', '2026-12-09'), '2026-12-09')).toBeNull()
+    expect(carePeriodState(form('', ''), '2026-12-09')).toBeNull()
   })
 })
 

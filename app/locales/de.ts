@@ -998,7 +998,7 @@ export const de = {
       missing_record: 'Keine Stempelzeit', record_without_plan: 'Gestempelt ohne Dienst',
       record_on_absence: 'Gestempelt trotz ganztägiger Abwesenheit', coverage: 'Pflichtdienst', edge: 'Besetzung',
     },
-    edge: { opening: 'zur Öffnung', closing: 'bis zur Schließung' },
+    edge: { opening: 'zur Öffnung', closing: 'bis zur Schließung / zum Betreuungsende' },
     /**
      * How bad a Pflichtdienst or opening/closing warning may be (exactly what the rule checks): „solange höchstens 1 fehlt
      * und mindestens 1 da ist“; with nobody needed there only the missing part.
@@ -1932,12 +1932,13 @@ export const de = {
     weekday: 'Wochentag', open: 'Öffnung', close: 'Schließung', closed: 'geschlossen',
     minAtOpening: 'Mindestens zur Öffnung', minAtClosing: 'Mindestens bis zur Schließung',
     groupsTitle: 'Gruppen', groupOwn: 'Eigene Öffnungszeiten', groupOwnActive: 'eigene Zeiten eingetragen',
-    groupHint: 'Leer = es gelten die Zeiten der Einrichtung. Mit eigenen Zeiten prüft der Dienstplan für diese Gruppe nur die Dienste der Gruppe.',
+    groupHint: 'Leer = es gelten die Zeiten der Einrichtung, auch ihre „Betreuung nur bis“. Mit eigenen Zeiten prüft der Dienstplan für diese Gruppe nur die Dienste der Gruppe – und nur ihre eigene „Betreuung nur bis“: Die der Einrichtung gilt dann nicht, trag sie hier ein.',
     removeOwn: 'Eigene Zeiten entfernen',
     planHint: (group: string) => `Öffnungszeit ${group}`,
     careUntil: 'Betreuung nur bis',
     careHint: 'Leer = Betreuung bis zur Schließung. Mit einer Zeit prüft der Dienstplan die Besetzung am Ende nur bis dahin (z. B. offen bis 17:00, Betreuung bis 16:30). Anzeige und Personalschlüssel nutzen weiter die Öffnungszeit.',
-    careFrom: 'gilt von', careTo: 'bis', careOpenEnd: 'leer = unbegrenzt',
+    careFrom: 'gilt von', careTo: 'bis', careOpenEnd: 'leer = unbegrenzt', careExpired: 'abgelaufen – gilt nicht mehr', careNotYet: 'gilt noch nicht',
+    careGroupsNote: 'Gruppen mit eigenen Öffnungszeiten übernehmen diese „Betreuung nur bis“ nicht: Trag sie dort bei der Gruppe ein (Einstellungen → Gruppen).',
     removeCare: 'Betreuung bis entfernen',
     /** „Betreuung bis 16:30“ after the opening time („7:00–17:00, Betreuung bis 16:30“); short where it is narrow. */
     careLine: (time: string) => `Betreuung bis ${time}`,

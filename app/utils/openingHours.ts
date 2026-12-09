@@ -39,6 +39,13 @@ export function hasCareTimes(form: HoursForm): boolean {
   return form.days.some(day => !day.closed && day.careUntil.trim() !== '')
 }
 
+/** Whether the typed period lies before `today` („abgelaufen“) or after it („gilt noch nicht“); null = applies or none typed. */
+export function carePeriodState(form: HoursForm, today: string): 'expired' | 'notYet' | null {
+  if (form.careTo && form.careTo < today) return 'expired'
+  if (form.careFrom && form.careFrom > today) return 'notYet'
+  return null
+}
+
 /** „Betreuung bis entfernen“: clears every care time and the period (saved with the next „Speichern“). */
 export function clearCare(form: HoursForm): void {
   for (const day of form.days) day.careUntil = ''

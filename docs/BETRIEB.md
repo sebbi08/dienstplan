@@ -1119,10 +1119,17 @@ Leitung und Träger stellen beides unter Einstellungen ein, jeweils für die Ein
     Handy „7:00–17:00, Betreuung bis 16:30“. In der schmalen Spalte „anwesend“ einer Gruppe mit eigenen Zeiten steht kurz
     „7:00–17:00, Betr. bis 16:30“ (ganz im Tooltip), am Bildschirm und im Ausdruck.
   - **Gruppen:** Eine Gruppe mit eigenen Zeiten hat ihre eigene Spalte „Betreuung nur bis“ und ihren eigenen Zeitraum;
-    an ihren eigenen Tagen gilt nur das (nie die Zeit der Einrichtung). Ohne eigene Zeiten gilt die der Einrichtung.
+    an ihren eigenen Tagen gilt nur das. **Sie übernimmt die „Betreuung nur bis“ der Einrichtung nicht** – endet die
+    Betreuung dort auch früher, muss die Zeit bei der Gruppe (*Einstellungen → Gruppen → ‹Gruppe› → Eigene
+    Öffnungszeiten*) eingetragen werden, sonst warnt die Gruppe weiter zu ihrer Schließung. Darauf weisen die Hinweise
+    unter den Öffnungszeiten der Einrichtung (sobald es Gruppen gibt) und bei „Eigene Öffnungszeiten“ hin. Ohne eigene
+    Zeiten gilt die der Einrichtung.
+  - **Abgelaufen / noch nicht gültig:** Liegt „bis“ vor heute, bleiben die Zeiten in der Tabelle stehen, daneben steht
+    „abgelaufen – gilt nicht mehr“; liegt „von“ nach heute, „gilt noch nicht“. Das Feld „bis“ nimmt kein Datum vor
+    „von“ an.
   - **Ausblenden / „Zur Kenntnis genommen“:** Die Betreuungsende-Warnung ist dieselbe Warnung wie „bis zur Schließung“:
-    Eine Regel „Besetzung bis zur Schließung“ blendet sie mit aus. Ein „Zur Kenntnis genommen“ erscheint wieder, weil
-    sich die Uhrzeit ändert.
+    Eine Regel blendet beide aus; sie heißt deshalb „Besetzung bis zur Schließung / zum Betreuungsende (…)“. Ein „Zur
+    Kenntnis genommen“ erscheint wieder, weil sich die Uhrzeit ändert.
   - Technisch: Update 0161 (Spalte `care_until` der Öffnungszeiten, `care_from`/`care_to` bei Einrichtung und Gruppe;
     nichts ist vorbelegt).
 - **Pflichtdienste je Wochentag:** Unter *Einstellungen → Dienstplan → Pflichtdienste* hat jeder Pflichtdienst die Knöpfe **Mo Di Mi Do Fr** (mindestens einer muss
@@ -1163,7 +1170,8 @@ Leitung und Träger stellen beides unter Einstellungen ein, jeweils für die Ein
   Editor nicht.
 - **Warnungen im Vorlagen-Editor:** Der Editor prüft jeden Wochentag der Vorlage mit denselben Regeln wie der
   Dienstplan (Öffnung, Schließung, Pflichtdienste; ohne Feiertage und Schließzeiten). Eine Vorlage für eine Gruppe
-  bekommt nur die Warnungen ihrer Gruppe. Speichern geht immer.
+  bekommt nur die Warnungen ihrer Gruppe. Speichern geht immer. „Betreuung nur bis“ zählt so, wie es **heute** gilt
+  (siehe Öffnungszeiten oben): Ein Zeitraum, der erst später beginnt, wird im Editor noch nicht berücksichtigt.
 - **Info 1 / Info 2:** Nur eine Vorlage für die ganze Einrichtung hat Info-Texte (es sind die Tagesnotizen der
   Einrichtung). Beim Einsetzen kommen sie nur in leere Info-Felder, auch an Feiertagen und Schließtagen.
 - **„Vorlage: … (eingesetzt am …)“ in der Wochenzeile** (nur Leitung/Bearbeiter, nicht gedruckt): Jedes Einsetzen
@@ -1216,7 +1224,8 @@ anders arbeiten.
   ist im Plan als geändert markiert und gehört zu den Änderungen, über die beim nächsten Freigeben benachrichtigt wird.
 - **Rechte:** wie die Wochenvorlagen – wer den Dienstplan bearbeiten darf, auch am Tablet beim „Dienstplan bearbeiten“.
   Die Tagesvorlage setzt keinen Namen in die Wochenzeile.
-- **Warnungen im Editor:** Der Tag wird wie ein Montag geprüft (Öffnung, Schließung, Pflichtdienste).
+- **Warnungen im Editor:** Der Tag wird wie ein Montag geprüft (Öffnung, Schließung, Pflichtdienste; „Betreuung nur
+  bis“ wie bei den Wochenvorlagen so, wie es heute gilt).
 - Technisch sind Tagesvorlagen Zeilen der Wochenvorlagen mit der Art „Tag“ (Update 0154; bestehende Vorlagen bleiben
   Wochenvorlagen).
 
