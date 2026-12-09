@@ -242,6 +242,8 @@ export const de = {
     withdraw: 'Zurückziehen', withdrawConfirm: 'Antrag zurückziehen?', withdrawn: 'Antrag zurückgezogen',
     decidedBy: (name: string) => `von ${name}`,
   },
+  /** „Ein Tag | Mehrere Tage“ above the dates of „Urlaub beantragen“ and „Abwesenheit eintragen“. */
+  dayMode: { label: 'Zeitraum', single: 'Ein Tag', range: 'Mehrere Tage', day: 'Am' },
   leaveCounting: {
     title: 'TVöD, Heiligabend und Silvester',
     tvoed: 'Wir arbeiten nach TVöD SuE',

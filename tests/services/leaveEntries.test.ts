@@ -73,6 +73,13 @@ describe('leave entered for an employee (Urlaub eintragen / entfernen)', () => {
     expect(account.entryRanges).toEqual([{ kind: 'vacation', from: '2026-04-27', to: '2026-04-30', days: 4 }])
   })
 
+  it('enters a single day („Ein Tag“: from = to); a day off alone has no working day', () => {
+    expect(enter(anna, '2026-11-04', '2026-11-04', 'special_leave')).toEqual({ booked: 1, keptAbsences: 0 })
+    expect(days(anna)).toEqual([['2026-11-04', 'special_leave']])
+    expect(failure(() => enter(anna, '2026-11-07', '2026-11-07'))).toMatchObject({ status: 400, code: 'no_leave_days' })
+    expect(failure(() => enter(anna, '2026-12-25', '2026-12-25', 'overtime_off'))).toMatchObject({ status: 400, code: 'no_leave_days' })
+  })
+
   it('refuses ranges before the employment, reversed, longer than a year or without a working day', () => {
     const carla = addEmployee(db, 'Carla', { validFrom: '2026-10-08' })
     expect(failure(() => enter(carla, '2026-10-01', '2026-10-09'))).toMatchObject({ status: 400, code: 'leave_before_employment' })

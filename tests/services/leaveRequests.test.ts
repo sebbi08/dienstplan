@@ -71,6 +71,18 @@ describe('leave requests', () => {
     expect(listMyLeaveRequests(db, annaUser)[0]!.status).toBe('withdrawn')
   })
 
+  it('takes a single day („Ein Tag“: from = to) like a range; a day off alone has no working day', () => {
+    setLeaveModule(db, { enabled: true, plannerIds: [] })
+    setEntitlement(db, 1, anna, 2026, { days: 30, carriedOverDays: 0 })
+    // Mi 4.11.: one working day; Sa 7.11.: none (as a range of weekend days only).
+    expect(previewLeaveRequest(db, annaUser, '2026-11-04', '2026-11-04', today)).toEqual({ workdays: 1, availableAfter: 29, overLimitDates: [] })
+    expect(previewLeaveRequest(db, annaUser, '2026-11-04', '2026-11-04', today, 'overtime_off')).toMatchObject({ workdays: 1 })
+    expect(errorCode(() => previewLeaveRequest(db, annaUser, '2026-11-07', '2026-11-07', today))).toBe('no_leave_days')
+    expect(errorCode(() => request(annaUser, '2026-11-07', '2026-11-07'))).toBe('no_leave_days')
+    const id = request(annaUser, '2026-11-04', '2026-11-04')
+    expect(listMyLeaveRequests(db, annaUser)).toMatchObject([{ id, startDate: '2026-11-04', endDate: '2026-11-04', workdays: 1 }])
+  })
+
   it('lets planners approve into the plan, but never their own request, and asks before overwriting duties', () => {
     setLeaveModule(db, { enabled: true, plannerIds: [] })
     makePlanner(db, leitung)

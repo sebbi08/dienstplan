@@ -2300,6 +2300,10 @@ lässt sich drucken (A4 hochkant). Die Einträge werden mit den Zeitdaten einer 
 
 Ist das Modul Urlaubsanträge aktiv, wählt man unter **„Mein Urlaub“** im Antrag oben **„Urlaub“** (voreingestellt) oder
 **„Überstundenfrei“**. Beantragt werden immer **ganze Tage** (Arbeitstage ohne Feiertage, freie Tage und Schließzeiten).
+Über den Daten steht die Auswahl **„Ein Tag | Mehrere Tage“** (voreingestellt „Mehrere Tage“ mit Von und Bis). Bei
+„Ein Tag“ gibt es nur das Feld **„Am“**; der Antrag gilt dann genau für diesen Tag. Beim Umschalten wird „Von“ zu „Am“
+und zurück „Am“ zu Von und Bis. Die Vorschau rechnet in beiden Fällen gleich; ein einzelner Tag ohne Arbeitstag
+(Wochenende, Feiertag …) wird wie ein Zeitraum ohne Arbeitstag abgewiesen.
 
 - **Urlaub** nimmt Urlaubstage; die Vorschau zeigt „danach noch … Tage Urlaub“.
 - **Überstundenfrei** nimmt **keine Urlaubstage**. Die Vorschau zeigt, wie viele Stunden der Antrag vom Stundenkonto
@@ -2322,6 +2326,17 @@ Ist das Modul Urlaubsanträge aktiv, wählt man unter **„Mein Urlaub“** im A
   zählt die Tage der offenen Urlaubsanträge. Die Kästen und Listen der Jahre liegen hinter **„Einzelheiten“**; beim
   Folgejahr steht unter „Übertrag Vorjahr“ „voraussichtlich, verfällt am 31.03.“. **„Zurückziehen“** ist bei offenen
   Anträgen ein richtiger Knopf.
+
+### Urlaub eintragen (Leitung, Träger)
+
+Wer den Dienstplan bearbeitet, trägt Urlaub, Sonderurlaub oder Überstundenfrei für eine Person direkt ein: bei der
+Person im Reiter „Zeiten & Urlaub“ oder in der Urlaubsplanung mit **„Urlaub eintragen“**. Über den Daten steht
+**„Ein Tag | Mehrere Tage“** (voreingestellt „Mehrere Tage“ mit Von und Bis; bei „Ein Tag“ nur **„Am“**). Eingetragen
+wird nur an den Arbeitstagen der Person (nicht an Wochenenden, Feiertagen und Schließtagen), auch für vergangene Tage.
+Krank, Fortbildung u. Ä. bleiben stehen; stehen schon Dienste an den Tagen, fragt die App vorher
+(**„Ersetzen und eintragen“**). Ein einzelner Tag ohne Arbeitstag wird wie ein Zeitraum ohne Arbeitstag abgewiesen.
+Darunter stehen die eingetragenen Zeiträume („Eingetragen (Urlaub, ÜF)“, Sonderurlaub mit Begründung) mit
+**„Entfernen“**.
 
 ### Urlaubsplanung: „Alle Anträge und Urlaube“ und offene Anträge im Jahreskalender
 

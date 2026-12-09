@@ -59,7 +59,8 @@ offen, fehlt der Kasten.
 
 1. Öffne **Meins → Mein Urlaub**.
 2. Wähle, was du beantragen möchtest: **Urlaub** oder **Überstundenfrei**.
-3. Gib **Von** und **Bis** an. Die Vorschau zeigt, wie viele Tage es sind und wie viel Urlaub danach übrig bleibt (bei
+3. Wähle **„Ein Tag“** oder **„Mehrere Tage“**. Bei einem Tag gibst du das Datum bei **Am** an, bei mehreren Tagen
+   **Von** und **Bis**. Die Vorschau zeigt, wie viele Tage es sind und wie viel Urlaub danach übrig bleibt (bei
    Überstundenfrei: wie viele Stunden vom Stundenkonto abgehen).
 4. Tippe auf **„Antrag stellen“**.
 

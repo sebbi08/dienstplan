@@ -19,6 +19,32 @@ export function leaveEntryToast(result: LeaveEntryResultDto, kind: string): { ti
   }
 }
 
+/** „Ein Tag | Mehrere Tage“ above the dates of a leave form: one date „Am“, or „Von“ and „Bis“. */
+export type DayMode = 'single' | 'range'
+/** The dates of such a form: „Am“ (day) and „Von“/„Bis“; whatever the mode, all three are kept. */
+export interface DayModeDates { day: string; from: string; to: string }
+
+/** The switch's items (Nuxt UI radio group), „Ein Tag“ first. */
+export const dayModeItems = (['single', 'range'] as const).map(mode => ({ label: de.dayMode[mode], value: mode }))
+
+/** The period sent: „Ein Tag“ from = to = the day „Am“; „Mehrere Tage“ Von and Bis as typed. */
+export function rangeFor(mode: DayMode, dates: DayModeDates): { from: string; to: string } {
+  return mode === 'single' ? { from: dates.day, to: dates.day } : { from: dates.from, to: dates.to }
+}
+
+/**
+ * The dates after switching to `mode`: to „Ein Tag“ the day „Am“ becomes Von; back to „Mehrere Tage“ Von and Bis both
+ * become that day (empty stays empty).
+ */
+export function switchDayMode(mode: DayMode, dates: DayModeDates): DayModeDates {
+  return mode === 'single' ? { ...dates, day: dates.from } : { day: dates.day, from: dates.day, to: dates.day }
+}
+
+/** The mode a stored period opens in (Bearbeiten): „Ein Tag“ when it is a single day. */
+export function dayModeOf(from: string, to: string): DayMode {
+  return from === to ? 'single' : 'range'
+}
+
 /** The question before removing a period: one with days before today warns that empty past days count as minus hours. */
 export function leaveRemovalQuestion(kind: string, from: string, to: string, today: string, format: (date: string) => string): string {
   return from < today
