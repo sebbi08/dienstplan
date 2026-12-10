@@ -547,10 +547,11 @@ Beobachtungsbogen bleibt also offen.
   Einrichtung ist.
 - **Die alte Akte bleibt vollständig** in der alten Einrichtung, mit allem, auch dem Nicht-Angehakten. Sie gilt als
   **abgemeldet am Tag vor dem Verschieben** (ein früherer Austritt bleibt) und bekommt in der „Bemerkung“ den Satz „In
-  ‹neue Einrichtung› gewechselt am …“. Das gilt auch für ein Kind, das noch gar nicht angefangen hatte: Die alte Akte
-  bekommt dann einen Austritt vor ihrem Eintritt und ist sofort im Archiv – so steht das Kind nie in beiden
+  ‹neue Einrichtung› gewechselt am …“. Das gilt auch für ein Kind, das noch gar nicht angefangen hatte (auch bei
+  Eintritt am Verschiebetag selbst): Die alte Akte ist dann sofort im Archiv – so steht das Kind nie in beiden
   Einrichtungen in der Planung (in der Belegung der alten Einrichtung steht sie dann weder als gezählt noch als „bitte
-  prüfen“). Ab dann ist sie wie bei jedem abgemeldeten Kind: im Archiv, nur für Leitung und
+  prüfen“). Archiv und Akte zeigen bei ihr **kein Austrittsdatum**, sondern **„vor Beginn verschoben in: ‹Einrichtung›
+  am ‹Datum›“**. Ab dann ist sie wie bei jedem abgemeldeten Kind: im Archiv, nur für Leitung und
   Träger, gelöscht nach der Löschfrist (Unfallanzeigen 5 Jahre). Im **Archiv** und in der Akte unter „Abmeldung“ steht
   **„verschoben in: ‹Einrichtung› am ‹Datum›“** (der Name der Ziel-Einrichtung wie beim Verschieben gespeichert; er
   steht auch in der „Bemerkung“ und im Verschiebe-Protokoll) – solange der Austritt der vom Verschieben ist (wurde das

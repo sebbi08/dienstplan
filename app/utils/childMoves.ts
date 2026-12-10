@@ -1,7 +1,17 @@
 import { CHILD_MOVE_BLOCKS, type ChildMoveBlock, type ChildMoveHint, type ChildMoveItem, type ChildMovePreviewDto, type ChildMoveSelection } from '#shared/domain/childMoves'
-import type { MeetingKind } from '#shared/types/api'
+import type { ArchivedChildDto, MeetingKind } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
+
+/**
+ * The line of a record moved away (archive row and „Abmeldung“ of the record): „verschoben in: ‹Einrichtung› am ‹Datum›“,
+ * for a record moved away before it started (no leaving day shown) „vor Beginn verschoben in: …“ or, moved on the day
+ * it was moved in, „am ‹Datum› hierher verschoben und am selben Tag weiter verschoben in: …“.
+ */
+export function movedAwayText(movedTo: NonNullable<ArchivedChildDto['movedTo']>, before: ArchivedChildDto['movedBeforeStart']): string {
+  const texts = { sameDay: de.childLifecycle.movedOnSameDay, beforeStart: de.childLifecycle.movedBeforeStart }
+  return (before === null ? de.childLifecycle.movedTo : texts[before])(movedTo.facilityName, formatDate(movedTo.date))
+}
 
 /**
  * One line of the „Verschiebe-Protokoll“ (record section and printout): the part, the item with its day, the size of a

@@ -16,6 +16,8 @@ import { listAccidentOverview, listChildAccidents } from '../../server/services/
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { CHILD_MOVE_BLOCKS, type ChildMoveSelection } from '../../shared/domain/childMoves'
 import { schoolLeavers, setAutoLeave } from '../../server/services/schoolChildren'
+import { getAttendanceDay, getAttendanceMonth } from '../../server/services/childAttendance'
+import { childCountsToday } from '../../server/services/countsOnly'
 import {
   addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, documentTypeId, errorCode,
 } from '../helpers/fixtures'
@@ -646,13 +648,65 @@ describe('moving a child that left or has not started', () => {
     expect([...hortCell.present, ...hortCell.fresh].map(entry => ({ id: entry.id, from: entry.from }))).toEqual([{ id: c, from: TODAY }])
     // The archive and the record name the move on, without a leaving day; the purge keys on the leaving day as usual.
     expect(listArchive(db, krippe, TODAY)).toEqual([expect.objectContaining({
-      id: b, leftOn: YESTERDAY, purgeOn: '2029-10-12', movedTo: { facilityName: 'Hort', date: TODAY }, movedOnSameDay: true,
+      id: b, leftOn: YESTERDAY, purgeOn: '2029-10-12', movedTo: { facilityName: 'Hort', date: TODAY }, movedBeforeStart: 'sameDay',
     })])
-    expect(getChild(db, traegerOf(krippe), b, TODAY)).toMatchObject({ status: 'archived', movedOnSameDay: true, purgeOn: '2029-10-12' })
+    expect(getChild(db, traegerOf(krippe), b, TODAY)).toMatchObject({ status: 'archived', movedBeforeStart: 'sameDay', purgeOn: '2029-10-12' })
     expect(childMovesOf(db, traegerOf(krippe), b, TODAY).map(move => [move.direction, move.date])).toEqual([['in', TODAY], ['out', TODAY]])
     // An ordinary move stays as it was: A ran in its facility until yesterday.
-    expect(listArchive(db, 1, TODAY)).toEqual([expect.objectContaining({ id: a, leftOn: YESTERDAY, movedOnSameDay: false })])
-    expect(getChild(db, traegerOf(hort), c, TODAY)).toMatchObject({ status: 'active', leftOn: null, movedOnSameDay: false })
+    expect(listArchive(db, 1, TODAY)).toEqual([expect.objectContaining({ id: a, leftOn: YESTERDAY, movedBeforeStart: null })])
+    expect(getChild(db, traegerOf(hort), c, TODAY)).toMatchObject({ status: 'active', leftOn: null, movedBeforeStart: null })
+  })
+
+  it('shows a record moved away on or before its entry day without a leaving day, as „vor Beginn verschoben“', () => {
+    const movedTo = { facilityName: 'Krippe', date: TODAY }
+    // Entry day today, moved today: it never ran here (left yesterday, before its first day).
+    const onEntry = addChild(db, 1, { firstName: 'Heute', entryDate: TODAY })
+    moveChildToFacility(db, onEntry, krippe, NOW)
+    // A contract child starting later, moved now.
+    const planned = addChild(db, 1, { firstName: 'Später', entryDate: '2027-01-01' })
+    moveChildToFacility(db, planned, krippe, NOW)
+    // A child that started yesterday ran here for a day: an ordinary move.
+    const started = addChild(db, 1, { firstName: 'Gestern', entryDate: YESTERDAY })
+    moveChildToFacility(db, started, krippe, NOW)
+    const archive = new Map(listArchive(db, 1, TODAY).map(row => [row.id, row]))
+    expect(archive.get(onEntry)).toMatchObject({ leftOn: YESTERDAY, movedTo, movedBeforeStart: 'beforeStart' })
+    expect(archive.get(planned)).toMatchObject({ leftOn: YESTERDAY, movedTo, movedBeforeStart: 'beforeStart' })
+    expect(archive.get(started)).toMatchObject({ leftOn: YESTERDAY, movedTo, movedBeforeStart: null })
+    expect(getChild(db, traegerOf(1), onEntry, TODAY)).toMatchObject({ movedTo, movedBeforeStart: 'beforeStart' })
+  })
+
+  it('treats a stay of today on the record in between (A→B→C) like the stay of today on the old record of an ordinary move', () => {
+    const hort = addFacility(db, 'Hort')
+    const stampedToday = (childId: number) => {
+      const day = db.insert(childAttendanceDays).values({ childId, date: TODAY }).returning({ id: childAttendanceDays.id }).get().id
+      db.insert(childAttendanceStays).values({ dayId: day, arrived: 480, left: 540 }).run()
+    }
+    // Where the stay of a record shows up today: its facility's day list (also the print and „Kinder heute“) and month table.
+    const seen = (facilityId: number, childId: number) => {
+      const viewer = traegerOf(facilityId)
+      return {
+        day: getAttendanceDay(db, viewer, TODAY, NOW).children.find(child => child.childId === childId)?.status ?? null,
+        month: getAttendanceMonth(db, viewer, 2026, 10, NOW).groups.flatMap(group => group.children)
+          .find(child => child.childId === childId)?.cells[TODAY] ?? null,
+        gone: childCountsToday(db, facilityId, NOW).total.gone,
+      }
+    }
+    // Ordinary move: „Kommt“ and „Geht“ in facility 1 today, then moved to the Krippe.
+    const a = addChild(db, 1, { firstName: 'Anna' })
+    stampedToday(a)
+    const a2 = moveChildToFacility(db, a, krippe, NOW)
+    // Same-day second move: moved to the Krippe, „Kommt“ and „Geht“ there today, then moved on to the Hort.
+    const b0 = addChild(db, 1, { firstName: 'Ben' })
+    const b = moveChildToFacility(db, b0, krippe, NOW)
+    stampedToday(b)
+    const c = moveChildToFacility(db, b, hort, NOW)
+    const ordinary = seen(1, a)
+    // As the move works today: a record that left yesterday is in no list of today, so the stay of today is not shown
+    // or counted there (it is kept on the record).
+    expect(ordinary).toEqual({ day: null, month: null, gone: 0 })
+    expect(seen(krippe, b)).toEqual(ordinary)
+    // The new records of both start without the stay (it stays with the record it was stamped on).
+    expect(seen(hort, c).day).toBe(seen(krippe, a2).day)
   })
 
   it('drops the „verschoben in“ hint once the move was undone and the child left again later', () => {

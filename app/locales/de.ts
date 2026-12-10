@@ -2678,6 +2678,8 @@ export const de = {
     movedTo: (facility: string, date: string) => `verschoben in: ${facility} am ${date}`,
     // A record moved on again the day it was moved in (a wrong move corrected): no leaving day, it never ran here.
     movedOnSameDay: (facility: string, date: string) => `am ${date} hierher verschoben und am selben Tag weiter verschoben in: ${facility}`,
+    // A record moved away on or before its entry day (the child had not come yet): no leaving day either.
+    movedBeforeStart: (facility: string, date: string) => `vor Beginn verschoben in: ${facility} am ${date}`,
     archiveEmpty: 'Das Archiv ist leer.', archiveHint: 'Abgemeldete Kinder. Die Akte kann nur noch gelesen werden. Gelöscht wird sie vom Träger – nach der Löschfrist unter Mehr → Datenschutz & Löschen.',
   },
   /** „In andere Einrichtung verschieben“ (Träger): the dialog with the parts to take, and the „Verschiebe-Protokoll“. */
@@ -5130,6 +5132,7 @@ export const de = {
     ifsg_kind_invalid: 'Diese Art gibt es bei dieser Krankheit nicht.',
     ifsg_rule_invalid: 'Diese Regel gibt es bei dieser Krankheit nicht.',
     ifsg_case_open: 'Für diese Krankheit ist beim Kind schon ein offener Fall erfasst.',
+    ifsg_before_record_start: 'An diesem Tag war das Kind noch nicht in dieser Einrichtung – es wurde erst später hierher verschoben. Ein Fall davor gehört in die Akte der früheren Einrichtung.',
     ifsg_case_not_found: 'Den Fall gibt es nicht (mehr).',
     ifsg_case_closed: 'Der Fall ist schon abgeschlossen.',
     ifsg_before_earliest: 'Der Tag liegt vor der frühesten Wiederzulassung laut RKI.',

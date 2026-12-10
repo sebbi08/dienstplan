@@ -691,12 +691,13 @@ export function listArchive(db: Db, facilityId: number, today: IsoDate): Archive
  * For each record, its move away (archive row and record page, see ArchivedChildDto): `movedTo` names the latest move
  * (the target's name as stored with it, and the move day) while the record's leaving day is the one the move set or an
  * earlier one (before the move day) – not after the move was undone and the child left again later; `canUnleave` is
- * false while the new record of a move exists (unleaveChild answers 409 child_moved_away). `movedOnSameDay`: that move
- * was on the day the record itself was moved in, so its stay is empty (neverStarted) – a move corrected right away.
+ * false while the new record of a move exists (unleaveChild answers 409 child_moved_away). `movedBeforeStart`: that move
+ * left the record with an empty stay (neverStarted) – 'sameDay' when it was on the day the record itself was moved in
+ * (a move corrected right away), 'beforeStart' otherwise (moved on or before its entry day).
  */
 function movesAway(
   db: Db, rows: { id: number; leftOn: IsoDate | null; entryDate: IsoDate | null; facilitySince: IsoDate | null }[],
-): Map<number, Pick<ArchivedChildDto, 'movedTo' | 'movedOnSameDay' | 'canUnleave'>> {
+): Map<number, Pick<ArchivedChildDto, 'movedTo' | 'movedBeforeStart' | 'canUnleave'>> {
   const ids = rows.map(row => row.id)
   const latest = new Map<number, { facilityName: string; date: IsoDate }>()
   const blocked = new Set<number>()
@@ -714,7 +715,7 @@ function movesAway(
     const movedTo = move && row.leftOn !== null && row.leftOn < move.date ? move : null
     return [row.id, {
       movedTo,
-      movedOnSameDay: movedTo !== null && row.facilitySince === movedTo.date && neverStarted(row),
+      movedBeforeStart: movedTo === null || !neverStarted(row) ? null : row.facilitySince === movedTo.date ? 'sameDay' : 'beforeStart',
       canUnleave: !blocked.has(row.id),
     }]
   }))

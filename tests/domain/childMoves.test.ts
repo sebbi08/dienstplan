@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  allEntryKeys, documentGroups, formGroups, groupCount, groupState, moveItemText, partlyHints, selectionOf, withEntries,
+  allEntryKeys, documentGroups, formGroups, groupCount, groupState, movedAwayText, moveItemText, partlyHints, selectionOf, withEntries,
 } from '../../app/utils/childMoves'
 import { CHILD_MOVE_BLOCKS, fullSelection } from '../../shared/domain/childMoves'
 
@@ -134,5 +134,14 @@ describe('the groups of the dialog (per category)', () => {
       .toEqual(['PDF-Vorlagen', 'PDF-Vorlagen (Beobachtungen)'])
     expect(formGroups({ pdfs: [], meetings: [], forms: [] })).toEqual([])
     expect(moveItemText({ kind: 'formPdf', label: 'Elternfragebogen', date: '2026-11-03' })).toBe('Beobachtung (PDF): Elternfragebogen (03.11.2026)')
+  })
+})
+
+describe('the line of a record moved away (archive and „Abmeldung“)', () => {
+  it('names the target and the move day, and says when the record never started', () => {
+    const movedTo = { facilityName: 'Krippe', date: '2026-10-13' }
+    expect(movedAwayText(movedTo, null)).toBe('verschoben in: Krippe am 13.10.2026')
+    expect(movedAwayText(movedTo, 'beforeStart')).toBe('vor Beginn verschoben in: Krippe am 13.10.2026')
+    expect(movedAwayText(movedTo, 'sameDay')).toBe('am 13.10.2026 hierher verschoben und am selben Tag weiter verschoben in: Krippe')
   })
 })

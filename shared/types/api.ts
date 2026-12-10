@@ -791,8 +791,8 @@ export interface ChildRecordDto {
   recordStart: IsoDate | null
   /** As in the archive (ArchivedChildDto): the move away that set the leaving day, if any. */
   movedTo: ArchivedChildDto['movedTo']
-  /** As in the archive: moved on again the day it was moved in, shown without a leaving day. */
-  movedOnSameDay: boolean
+  /** As in the archive: moved away before the record started, shown without a leaving day. */
+  movedBeforeStart: ArchivedChildDto['movedBeforeStart']
   /** Whether „Abmeldung zurücknehmen“ is offered: not while the new record of a move exists (409 child_moved_away). */
   canUnleave: boolean
   /**
@@ -1224,11 +1224,13 @@ export interface ArchivedChildDto {
    */
   movedTo: { facilityName: string; date: IsoDate } | null
   /**
-   * That move was on the day the record itself was moved in (a move into the wrong facility, corrected right away): the
-   * record never ran here (neverStarted, its leaving day lies before its first day). Shown as „am ‹Datum› hierher
-   * verschoben und am selben Tag weiter verschoben in: ‹Einrichtung›“, without a leaving day.
+   * That move left the record before it started: it never ran here (neverStarted, its leaving day lies before its first
+   * day), so it is shown without a leaving day. 'sameDay': the move was on the day the record itself was moved in (a move
+   * into the wrong facility, corrected right away), shown as „am ‹Datum› hierher verschoben und am selben Tag weiter
+   * verschoben in: ‹Einrichtung›“. 'beforeStart': moved on or before its entry day (a child that had not come yet), shown
+   * as „vor Beginn verschoben in: ‹Einrichtung› am ‹Datum›“. null for an ordinary move (and without one).
    */
-  movedOnSameDay: boolean
+  movedBeforeStart: 'sameDay' | 'beforeStart' | null
   /** Whether „Abmeldung zurücknehmen“ is offered: not while the new record of a move exists (409 child_moved_away). */
   canUnleave: boolean
 }

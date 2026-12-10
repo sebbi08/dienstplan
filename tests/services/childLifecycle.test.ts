@@ -63,7 +63,7 @@ describe('leaving, archive and automatic deletion of children', () => {
       expect(listArchive(db, 1, TODAY)).toEqual([])
       expect(getChild(db, admin, id, '2026-10-10').status).toBe('archived')
       expect(listArchive(db, 1, '2026-10-10')).toEqual([
-        { id, name: 'Lena Meier', leftOn: TODAY, purgeOn: '2029-10-09', accidentHold: null, movedTo: null, movedOnSameDay: false, canUnleave: true },
+        { id, name: 'Lena Meier', leftOn: TODAY, purgeOn: '2029-10-09', accidentHold: null, movedTo: null, movedBeforeStart: null, canUnleave: true },
       ])
     })
 

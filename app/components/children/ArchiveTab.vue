@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ArchivedChildDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { movedAwayText } from '~/utils/childMoves'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 
@@ -53,11 +54,10 @@ const td = 'px-3 py-2'
           <tr v-for="child in data" :key="child.id" class="border-t border-gray-100">
             <td :class="td">
               <NuxtLink :to="`/children/${child.id}`" class="font-medium text-sky-700 hover:underline">{{ child.name }}</NuxtLink>
-              <p v-if="child.movedTo && child.movedOnSameDay" class="text-xs text-gray-600">{{ de.childLifecycle.movedOnSameDay(child.movedTo.facilityName, formatDate(child.movedTo.date)) }}</p>
-              <p v-else-if="child.movedTo" class="text-xs text-gray-600">{{ de.childLifecycle.movedTo(child.movedTo.facilityName, formatDate(child.movedTo.date)) }}</p>
+              <p v-if="child.movedTo" class="text-xs text-gray-600">{{ movedAwayText(child.movedTo, child.movedBeforeStart) }}</p>
             </td>
-            <!-- A record moved on the day it came never ran here: its leaving day (the day before) would read as a nonsense period. -->
-            <td :class="td">{{ child.movedOnSameDay ? de.children.noValue : formatDate(child.leftOn) }}</td>
+            <!-- A record moved away before it started never ran here: its leaving day (before its first day) would read as a nonsense period. -->
+            <td :class="td">{{ child.movedBeforeStart ? de.children.noValue : formatDate(child.leftOn) }}</td>
             <td :class="[td, 'text-gray-600']">{{ de.childLifecycle.purgeOn(formatDate(child.purgeOn)) }}</td>
             <td :class="[td, 'whitespace-nowrap text-right']">
               <!-- Not for a record moved away while its new record exists (the server refuses: child_moved_away). -->

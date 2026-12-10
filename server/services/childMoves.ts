@@ -230,8 +230,8 @@ export function moveActorOf(db: Db, user: Pick<SessionUser, 'id' | 'username' | 
  * The old record stays in the old facility with all its data and is marked as left the day before the move (an earlier
  * leaving day stays), so the occupancy never counts the child twice – also when that is before its entry day (a child
  * moved before it started: archived at once, never planned in both facilities, or a record moved in today and moved on
- * again today to correct a wrong move: its stay is empty, `neverStarted`, counted nowhere and shown as „am selben Tag weiter
- * verschoben“); a Vormerkung becomes a left contract record. Its
+ * again today to correct a wrong move: its stay is empty, `neverStarted`, counted nowhere and shown without a leaving day
+ * as „vor Beginn verschoben“ / „am selben Tag weiter verschoben“); a Vormerkung becomes a left contract record. Its
  * note gets „In ‹neue Einrichtung› gewechselt am …“. From then on it is a child who left: in the archive, deleted after
  * the retention period.
  *

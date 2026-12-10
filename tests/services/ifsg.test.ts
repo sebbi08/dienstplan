@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MAX_DOCUMENT_BYTES } from '../../server/lib/fileSignature'
 import type { Db } from '../../server/db/client'
-import { childAttendanceDays, childDocuments, childIfsgCases, documentTypes } from '../../server/db/schema'
+import { childAttendanceDays, childDocuments, childIfsgCases, children, documentTypes } from '../../server/db/schema'
 import type { ChildActor } from '../../server/lib/childViewer'
 import { ServiceError } from '../../server/lib/errors'
 import { arrive, getAttendanceDay } from '../../server/services/childAttendance'
@@ -91,6 +91,24 @@ describe('§ 34 IfSG cases', () => {
       create()
       expect(errorCode(() => create())).toBe('ifsg_case_open')
       expect(() => create({ disease: 'kopflaus', ruleVariant: null })).not.toThrow()
+    })
+
+    it('refuses a day before the record was moved in (400 ifsg_before_record_start), not an onset before it', () => {
+      db.update(children).set({ facilitySince: TODAY }).where(eq(children.id, lena)).run()
+      let error: unknown
+      try {
+        create({ date: '2026-11-17', onsetDate: '2026-11-16' })
+      }
+      catch (caught) {
+        error = caught
+      }
+      expect(error).toBeInstanceOf(ServiceError)
+      expect(error).toMatchObject({ statusCode: 400, code: 'ifsg_before_record_start', details: { recordStart: TODAY } })
+      expect(db.select().from(childIfsgCases).all()).toEqual([])
+      expect(absenceOf(lena, '2026-11-17')).toBeNull()
+      // From the move day on it is the facility's case; the illness may have started before.
+      expect(() => create({ onsetDate: '2026-11-16' })).not.toThrow()
+      expect(absenceOf(lena)).toBe('sick')
     })
   })
 
