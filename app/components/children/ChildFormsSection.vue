@@ -24,7 +24,7 @@ import { comparableGroups, observationEntries, templatePickerItems } from '~/uti
 const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown> }>()
 const c = de.childForms
 const { data, refresh, error: listError, openRequest, openPdfRequest } = useChildForms(props.child.id)
-const { templates: pdfTemplates, ensure: ensurePdfTemplates } = useObservationTemplates(props.child.id)
+const { templates: pdfTemplates, starting, start: startObservation } = useObservationStart(props.child.id)
 const { onTablet } = useChildRights()
 const lookups = useChildLookups()
 const toast = useToast()
@@ -71,7 +71,7 @@ async function showForm(formId: number) {
 /**
  * The meetings section asks to open a form („Bogen öffnen“, or the one „Bogen ausfüllen“ just made) or a PDF („PDF
  * öffnen“). One that is gone meanwhile (deleted while the page was open) says so, and the record is read again so the
- * meeting offers „Bogen ausfüllen“ / „PDF ausfüllen“ again. When the list could not be read (e.g. no network), that
+ * meeting offers „Bogen ausfüllen“ again. When the list could not be read (e.g. no network), that
  * error shows instead – the form may well still be there.
  */
 watch(openRequest, async (formId) => {
@@ -108,28 +108,18 @@ function titleLine(form: ChildFormListItemDto): string {
   return form.start === null ? day : `${day} ${c.atTime(formatTime(form.start))}`
 }
 
-// „Bogen anlegen“: only what there is to pick – with Bogen templates and PDF templates first „Bogen“ or „PDF-Vorlage“,
-// with only one of them straight to it (without any, the Bogen dialog says there are no templates). The PDF templates
-// are waited for (they load in the background).
+// „Bogen anlegen“: only what there is to pick (observationStart, the same as „Bogen ausfüllen“ at a parent meeting) –
+// with Bogen templates and PDF templates first „Bogen“ or „PDF-Vorlage“, with only one of them straight to it (without
+// any, the Bogen dialog says there are no templates).
 const chooseOpen = ref(false)
 const pdfStartOpen = ref(false)
-const starting = ref(false)
 async function startCreate() {
-  starting.value = true
-  try {
-    await ensurePdfTemplates()
-  }
-  finally {
-    starting.value = false
-  }
-  const hasForms = (data.value?.templates.length ?? 0) > 0
-  const hasPdfs = pdfTemplates.value.length > 0
-  if (hasForms && hasPdfs) chooseOpen.value = true
-  else if (hasPdfs) pdfStartOpen.value = true
+  const next = await startObservation()
+  if (next === 'choose') chooseOpen.value = true
+  else if (next === 'pdf') pdfStartOpen.value = true
   else openCreate()
 }
 function choose(kind: 'form' | 'pdf') {
-  chooseOpen.value = false
   if (kind === 'form') openCreate()
   else pdfStartOpen.value = true
 }
@@ -358,26 +348,7 @@ const link = 'text-sky-700 hover:underline'
 
     <ChildrenChildFormCompareDialog v-if="canCompare" v-model:open="compareOpen" :forms="forms" :on-tablet="onTablet" />
 
-    <UModal v-model:open="chooseOpen" :title="c.create" :description="c.chooseKind">
-      <template #body>
-        <div class="grid gap-2 sm:grid-cols-2">
-          <button
-            type="button" class="flex min-h-11 flex-col items-start gap-0.5 rounded-lg bg-white px-3 py-2 text-left text-sm ring-1 ring-gray-200 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary"
-            @click="choose('form')"
-          >
-            <span class="font-semibold">{{ c.kindForm }}</span>
-            <span class="text-xs text-gray-600">{{ c.kindFormHint }}</span>
-          </button>
-          <button
-            type="button" class="flex min-h-11 flex-col items-start gap-0.5 rounded-lg bg-white px-3 py-2 text-left text-sm ring-1 ring-gray-200 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary"
-            @click="choose('pdf')"
-          >
-            <span class="font-semibold">{{ c.kindPdf }}</span>
-            <span class="text-xs text-gray-600">{{ c.kindPdfHint }}</span>
-          </button>
-        </div>
-      </template>
-    </UModal>
+    <ChildrenChildFormKindDialog v-model:open="chooseOpen" :title="c.create" @choose="choose" />
     <ChildrenChildFormPdfFill v-if="data?.canCreate" v-model:open="pdfStartOpen" :child="child" :templates="pdfTemplates" @saved="afterPdfSaved" />
     <PdfFillDialog
       v-if="refilling" v-model:open="refillOpen" :source="{ url: formPdfFileUrl(refilling.id), title: refilling.title }"

@@ -14,14 +14,15 @@ import { templatePickerItems } from '~/utils/forms'
  * `reload` re-reads the record; the busy flag stays on until it is done.
  * Per meeting „Bogen ausfüllen“ (whoever may start an observation form: managers, the staff whose home group the
  * child's group is, the key educator at the tablet)
- * starts its observation form with the meeting's date, time and participants; next to it „PDF ausfüllen“ (the same
- * people, when PDF templates are there to pick) fills a PDF template for the meeting's day. A meeting has one linked
+ * asks, as „Bogen anlegen“ in „Beobachtungen“ does (useObservationStart, ChildFormKindDialog), „Bogen“ or „PDF-Vorlage“
+ * when both kinds of templates are there (with only one kind straight to it): a Bogen starts with the meeting's date,
+ * time and participants, a PDF template is filled for the meeting's day. A meeting has one linked
  * item: once there is one, „Bogen öffnen“ / „PDF öffnen“ opens it in „Beobachtungen“. When someone else linked one
  * meanwhile (409 child_form_meeting_taken), the record is read again so the meeting shows it.
  */
 const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown> }>()
 const childForms = useChildForms(props.child.id)
-const { templates: pdfTemplates } = useObservationTemplates(props.child.id)
+const { templates: pdfTemplates, starting, start: startObservation } = useObservationStart(props.child.id)
 const reloadAll = () => Promise.all([props.reload(), refreshNuxtData('children-reminders'), childForms.refresh()])
 const { busy, run } = useBusyAction(reloadAll)
 const confirm = useConfirm()
@@ -30,8 +31,30 @@ const isManager = computed(() => !!rights.value?.isManager)
 const m = de.parentMeetings
 const c = de.childForms
 
-// „Bogen ausfüllen“: the template to fill (the first one preselected), the header comes from the meeting.
+// „Bogen ausfüllen“: first what to fill (as „Bogen anlegen“ in „Beobachtungen“), then the Bogen template (the first
+// one preselected; the header comes from the meeting) or the PDF template (for the meeting's day).
 const canFill = computed(() => !!childForms.data.value?.canCreate)
+const chooseOpen = ref(false)
+const startingId = ref<number | null>(null)
+const chooseMeeting = ref<ParentMeetingDto | null>(null)
+async function startFill(meeting: ParentMeetingDto) {
+  startingId.value = meeting.id
+  const next = await startObservation().finally(() => {
+    startingId.value = null
+  })
+  if (next === 'choose') {
+    chooseMeeting.value = meeting
+    chooseOpen.value = true
+  }
+  else if (next === 'pdf') openFillPdf(meeting)
+  else openFill(meeting)
+}
+function choose(kind: 'form' | 'pdf') {
+  const meeting = chooseMeeting.value
+  if (!meeting) return
+  if (kind === 'form') openFill(meeting)
+  else openFillPdf(meeting)
+}
 const fillTemplates = computed(() => templatePickerItems(childForms.data.value?.templates ?? []))
 const fillOpen = ref(false)
 const fillMeeting = ref<ParentMeetingDto | null>(null)
@@ -70,7 +93,7 @@ const openForm = (formId: number) => {
   childForms.openRequest.value = formId
 }
 
-// „PDF ausfüllen“: a PDF template filled for the meeting (its day), linked to it; „PDF öffnen“ shows it in „Beobachtungen“.
+// The PDF: a PDF template filled for the meeting (its day), linked to it; „PDF öffnen“ shows it in „Beobachtungen“.
 const canFillPdf = computed(() => canFill.value && pdfTemplates.value.length > 0)
 const pdfOpen = ref(false)
 const pdfMeeting = ref<{ id: number; date: string; headline: string } | null>(null)
@@ -193,16 +216,10 @@ function stamp(meeting: ParentMeetingDto): string {
           v-else-if="meeting.pdfId !== null" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-file-text"
           :label="c.openPdf" @click="openPdf(meeting.pdfId)"
         />
-        <template v-else>
-          <UButton
-            v-if="canFill" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-file-pen-line"
-            :label="c.fill" :disabled="busy" @click="openFill(meeting)"
-          />
-          <UButton
-            v-if="canFillPdf" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-file-input"
-            :label="c.fillPdf" :disabled="busy" @click="openFillPdf(meeting)"
-          />
-        </template>
+        <UButton
+          v-else-if="canFill" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-file-pen-line"
+          :label="c.fill" :loading="startingId === meeting.id" :disabled="busy || starting" @click="startFill(meeting)"
+        />
         <div v-if="child.canEditMeetings" class="flex items-center gap-1">
           <UButton class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="m.edit" :disabled="busy" @click="openEdit(meeting)" />
           <UButton class="min-h-11 min-w-11 justify-center" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="de.common.delete" :disabled="busy" @click="remove(meeting)" />
@@ -249,6 +266,9 @@ function stamp(meeting: ParentMeetingDto): string {
         </form>
       </template>
     </UModal>
+    <ChildrenChildFormKindDialog
+      v-model:open="chooseOpen" :title="c.fill" :description="chooseMeeting ? headline(chooseMeeting) : undefined" @choose="choose"
+    />
     <ChildrenChildFormPdfFill
       v-if="canFillPdf && pdfMeeting" v-model:open="pdfOpen" :child="child" :templates="pdfTemplates" :meeting="pdfMeeting"
       @saved="onPdfSaved" @failed="onPdfFailed"

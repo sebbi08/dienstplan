@@ -402,6 +402,16 @@ export function observationTemplatesKey(facilityId: number | null, onTablet: boo
   return `observation-pdf-templates:${facilityId ?? '-'}:${onTablet ? `tablet:${unlockedEmployeeId ?? '-'}` : 'office'}`
 }
 
+/**
+ * What „Bogen anlegen“ (Beobachtungen) and „Bogen ausfüllen“ (Elterngespräch) open: with Bogen templates and PDF
+ * templates first the choice „Bogen“ / „PDF-Vorlage“, with only PDF templates straight the PDF, otherwise the Bogen
+ * dialog (which says so when there are no templates at all).
+ */
+export function observationStart(hasFormTemplates: boolean, hasPdfTemplates: boolean): 'choose' | 'form' | 'pdf' {
+  if (hasFormTemplates && hasPdfTemplates) return 'choose'
+  return hasPdfTemplates ? 'pdf' : 'form'
+}
+
 /** An entry of „Beobachtungen“: a Bogen or a PDF observation. */
 export type ObservationEntry<F, P> = { type: 'form'; item: F } | { type: 'pdf'; item: P }
 

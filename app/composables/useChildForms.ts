@@ -1,5 +1,5 @@
 import type { ChildFormsDto, PrintTemplateDto } from '#shared/types/api'
-import { observationTemplatesKey } from '~/utils/forms'
+import { observationStart, observationTemplatesKey } from '~/utils/forms'
 
 /**
  * The child's observation forms and PDF observations (with the viewer's rights and the templates to start a Bogen
@@ -17,8 +17,8 @@ export function useChildForms(childId: number) {
 }
 
 /**
- * The PDF templates a person who may start a Bogen for the child can fill as an observation („PDF-Vorlage“, „PDF
- * ausfüllen“): the facility's templates they see, as „Aus Vorlage ausfüllen“ lists them (account: with „Vorlagen:
+ * The PDF templates a person who may start a Bogen for the child can fill as an observation („PDF-Vorlage“, also at
+ * a parent meeting): the facility's templates they see, as „Aus Vorlage ausfüllen“ lists them (account: with „Vorlagen:
  * ansehen“; the tablet as the tablet with the unlocking person's group). Empty for everyone else; loaded once needed.
  * The list is kept per facility and per unlocking person (`observationTemplatesKey`): another person at the tablet or
  * another facility loads it afresh, and a failed load is tried again (`ensure`, e.g. when „Bogen anlegen“ is tapped).
@@ -52,4 +52,27 @@ export function useObservationTemplates(childId: number) {
   // Only a finished load counts: after a person change Nuxt starts the new key with the previous person's list.
   const templates = computed(() => (wanted.value && status.value === 'success' ? data.value ?? [] : []))
   return { templates, ensure }
+}
+
+/**
+ * Starting an observation („Bogen anlegen“ in „Beobachtungen“, „Bogen ausfüllen“ at a parent meeting): `start` waits
+ * for the PDF templates (they load in the background; `starting` meanwhile) and says what to open (observationStart):
+ * the choice „Bogen“ / „PDF-Vorlage“ (ChildFormKindDialog), the PDF or the Bogen dialog. `templates` are the PDF
+ * templates, as useObservationTemplates.
+ */
+export function useObservationStart(childId: number) {
+  const { data } = useChildForms(childId)
+  const { templates, ensure } = useObservationTemplates(childId)
+  const starting = ref(false)
+  async function start(): Promise<'choose' | 'form' | 'pdf'> {
+    starting.value = true
+    try {
+      await ensure()
+    }
+    finally {
+      starting.value = false
+    }
+    return observationStart((data.value?.templates.length ?? 0) > 0, templates.value.length > 0)
+  }
+  return { templates, starting, start }
 }

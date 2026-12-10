@@ -8,7 +8,7 @@ import { searchTargets } from '~/utils/pdfFill'
 import { templateFileUrl, templatePath } from '~/utils/printTemplates'
 
 /**
- * A PDF template filled as an observation of the child („Bogen anlegen“ → „PDF-Vorlage“, „PDF ausfüllen“ at a parent
+ * A PDF template filled as an observation of the child („Bogen anlegen“ → „PDF-Vorlage“, the same at a parent
  * meeting): first the template (the facility's templates the person sees, searchable) and the day (today; from a
  * meeting its day, not asked), then the fill view; „Speichern“ stores the PDF in „Beobachtungen“ (linked to the
  * meeting). The tablet never prints child data, so the fill view has no „Drucken“ there.

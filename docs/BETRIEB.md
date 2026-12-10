@@ -501,8 +501,9 @@ Beobachtungsbogen bleibt also offen.
 - **Übersicht:** Unter *Kinder → Übersicht* zeigt der Unterreiter **„Elterngespräche“** je Kind das letzte Gespräch,
   das nächste geplante, alle Gespräche (neueste zuerst) und ihre Anzahl – ohne Notizen und ohne Teilnehmer (siehe
   Abschnitt 14).
-- **Bogen oder PDF zum Gespräch:** **„Bogen ausfüllen“** bzw. **„PDF ausfüllen“** (eine PDF-Vorlage, siehe
-  Abschnitt 27 „Beobachtungsbögen“) – ein Gespräch hat höchstens einen verknüpften Eintrag; danach steht dort
+- **Bogen oder PDF zum Gespräch:** **„Bogen ausfüllen“** fragt wie „Bogen anlegen“ unter „Beobachtungen“ **„Bogen“
+  oder „PDF-Vorlage“** (gibt es nur eine Art von Vorlagen, geht es gleich dorthin; siehe Abschnitt 27
+  „Beobachtungsbögen“) – ein Gespräch hat höchstens einen verknüpften Eintrag; danach steht dort
   **„Bogen öffnen“** bzw. **„PDF öffnen“**, das ihn unter „Beobachtungen“ öffnet.
 - **Erinnerung:** Am Tag eines Gesprächs steht es den ganzen Tag im Kasten „Erinnerungen“, z. B. „Elterngespräch
   Lena Muster heute 14:00 (Entwicklungsgespräch)“. „Erledigt“ gibt es dafür nicht: am nächsten Tag ist die
@@ -3497,7 +3498,7 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
   außerdem den Knopf **Aus Vorlage ausfüllen**. Er zeigt die Vorlagen der Einrichtung, die du sehen darfst; Kind bzw.
   Person sind schon gewählt.
 - **Als Beobachtung**: In der Kinderakte lässt sich eine PDF-Vorlage auch unter **Beobachtungen** ausfüllen („Bogen
-  anlegen“ → „PDF-Vorlage“) und beim Elterngespräch mit **PDF ausfüllen** – mit den Rechten der Beobachtungsbögen statt
+  anlegen“ → „PDF-Vorlage“) und beim Elterngespräch („Bogen ausfüllen“ → „PDF-Vorlage“) – mit den Rechten der Beobachtungsbögen statt
   denen der Dokumente; das PDF steht dann unter „Beobachtungen“, nicht unter „Dokumente“ (siehe Abschnitt 27
   „Beobachtungsbögen“). Am Tablet gibt es dort kein Drucken.
 - **Am Tablet** geht das nur bei Kindern und nur, wenn das Tablet mit einer PIN entsperrt ist, deren Person Dokumente in
@@ -4862,8 +4863,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
     Träger schalten frei). Im Archiv wird nichts mehr geändert. Die Freischaltungen werden mit dem PDF und beim Ausscheiden
     der Person (Löschfristen, „Persönliche Daten“) gelöscht; beim Verschieben des Kindes übernimmt die Kopie sie nicht.
     Datenbank-Migration 0165 (Tabelle `child_form_pdf_editors`).
-  - **Beim Elterngespräch:** neben „Bogen ausfüllen“ steht **„PDF ausfüllen“** (für dieselben Personen, wenn es
-    passende PDF-Vorlagen gibt); das Datum kommt aus dem Gespräch, das PDF ist mit dem Gespräch verknüpft und steht
+  - **Beim Elterngespräch:** Es gibt nur den Knopf **„Bogen ausfüllen“**; er fragt wie „Bogen anlegen“ „Bogen“ oder
+    „PDF-Vorlage“ (für dieselben Personen; gibt es nur PDF-Vorlagen, geht es gleich zur PDF-Vorlage). Bei der
+    PDF-Vorlage kommt das Datum aus dem Gespräch, das PDF ist mit dem Gespräch verknüpft und steht
     in „Beobachtungen“. Danach zeigt das Gespräch **„PDF öffnen“**.
   - Diese PDFs stehen **nicht** unter „Dokumente“ der Akte und werden bei „Vergleichen“ nicht angeboten.
   - **Aufbewahrung:** wie die Bögen – sie bleiben im Archiv lesbar und werden mit der Akte gelöscht. Beim Verschieben

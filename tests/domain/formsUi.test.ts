@@ -3,7 +3,7 @@ import type { FormContent, FormSection } from '../../shared/domain/forms'
 import type { ChildFormDto, TeamMeetingDto } from '../../shared/types/api'
 import { de } from '../../app/locales/de'
 import {
-  blankSheet, childSheet, compareLabels, comparableGroups, observationEntries, observationTemplatesKey, teamSheet, filledAnswers, isBlank, milestoneColumns, olderAndNewer, panelDirty, putAnswersTo,
+  blankSheet, childSheet, compareLabels, comparableGroups, observationEntries, observationStart, observationTemplatesKey, teamSheet, filledAnswers, isBlank, milestoneColumns, olderAndNewer, panelDirty, putAnswersTo,
   saveAnswers, sectionBlocks, sectionHasRating, templatePickerItems,
 } from '../../app/utils/forms'
 
@@ -20,6 +20,16 @@ const section: FormSection = {
     { id: 'r3', kind: 'rating', criterion: 'C' },
   ],
 }
+
+describe('observationStart („Bogen anlegen“ and „Bogen ausfüllen“ at a parent meeting)', () => {
+  it('asks „Bogen“ or „PDF-Vorlage“ only with both kinds of templates, else goes straight to the one there is', () => {
+    expect(observationStart(true, true)).toBe('choose')
+    expect(observationStart(false, true)).toBe('pdf')
+    expect(observationStart(true, false)).toBe('form')
+    // Without any template the Bogen dialog says there are none.
+    expect(observationStart(false, false)).toBe('form')
+  })
+})
 
 describe('templatePickerItems', () => {
   it('groups the choices under their „Kategorie › Unterkategorie“ heading, those without a category last under „Ohne Kategorie“', () => {
