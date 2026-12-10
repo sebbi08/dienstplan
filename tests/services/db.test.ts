@@ -3282,6 +3282,32 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     ])
   })
 
+  it('0166 never hides attendance the new facility recorded itself on the move day, and follows chains of any length', () => {
+    const { db, sqlite } = databaseAt('0165')
+    const D = '2026-10-13'
+    const ids = Array.from({ length: 15 }, (_, index) => index + 1)
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES
+      ${ids.map(id => `(${id}, 1, 'K', 'C${id}', '2022-03-15', 'x')`).join(', ')}`)
+    // 1 stamped in the old facility; 2 (its new record) stamped again in the new one that day (before this update).
+    // 4 stamped; 4→5→6→7→8→9→10: a chain of six moves on one day.
+    // 11 absent; 11→12 (12 marked absent itself that day, so not hidden) →13: 12's own absence keeps that day in 12's
+    // facility, so 13 is hidden, as a move today would decide.
+    // 3 absent; 3→14 (14 has its own row that day, a note only) →15: 14's day stays, and the chain stops there.
+    sqlite.exec(`INSERT INTO child_attendance_days (id, child_id, date, absence) VALUES
+      (1, 1, '${D}', NULL), (2, 2, '${D}', NULL), (3, 4, '${D}', NULL), (4, 11, '${D}', 'sick'), (5, 12, '${D}', 'sick'),
+      (6, 3, '${D}', 'sick'), (7, 14, '${D}', NULL)`)
+    sqlite.exec(`INSERT INTO child_attendance_stays (day_id, arrived, left) VALUES (1, 480, 540), (2, 780, 960), (3, 480, 540)`)
+    const move = (id: number, from: number, to: number) => `(${id}, ${from}, ${to}, 'Alt', 'Neu', '${D}', 'K', '2022-03-15', '{}', 'x')`
+    sqlite.exec(`INSERT INTO child_moves (id, from_child_id, to_child_id, from_facility_name, to_facility_name, date, child_name, birth_date, protocol, created_at) VALUES
+      ${[move(1, 1, 2), move(2, 4, 5), move(3, 5, 6), move(4, 6, 7), move(5, 7, 8), move(6, 8, 9), move(7, 9, 10), move(8, 11, 12), move(9, 12, 13), move(10, 3, 14), move(11, 14, 15)].join(', ')}`)
+    migrateThrough(db, '0166')
+    expect(sqlite.prepare('SELECT id, arrives_next_day AS keeps FROM child_moves ORDER BY id').all()).toEqual([
+      { id: 1, keeps: 0 },
+      ...[2, 3, 4, 5, 6, 7].map(id => ({ id, keeps: 1 })),
+      { id: 8, keeps: 0 }, { id: 9, keeps: 1 }, { id: 10, keeps: 0 }, { id: 11, keeps: 0 },
+    ])
+  })
+
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {
     const { db, sqlite } = databaseAt('0130')
     sqlite.exec(`INSERT INTO employees (id, name, short_name) VALUES (1, 'Anna', 'An')`)
