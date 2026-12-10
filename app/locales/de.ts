@@ -3352,6 +3352,9 @@ export const de = {
     // A record that moved to another facility on the day: still listed on that day with its entries, read-only.
     movedAway: (facility: string) => `gewechselt in ${facility}`,
     movedAwayOn: (facility: string, date: string) => `gewechselt in ${facility} am ${date}`,
+    // Moved away and back into this facility the same day (X→Y→X): the record that came back counts from the next day.
+    movedBack: 'verschoben und am selben Tag zurück',
+    movedBackOn: (date: string) => `am ${date} verschoben und am selben Tag zurück`,
     // The compact row of the day list (tap it for everything else) and the collapsible group headings.
     row: {
       goneAt: (time: string) => (time ? `abgeholt um ${time}` : 'abgeholt'),

@@ -334,7 +334,7 @@ export function getAttendanceDay(db: Db, viewer: ChildViewer, date: IsoDate, now
       changed: changed.has(row.id),
       // An open case went along with the move (copied): the readmission is the new facility's.
       ifsg: movedAway ? null : ifsg.get(row.id) ?? null,
-      movedAway: movedAway ? { facilityName: movedAway.facilityName } : null,
+      movedAway: movedAway ? { facilityName: movedAway.facilityName, back: movedAway.back } : null,
     }
   })
 

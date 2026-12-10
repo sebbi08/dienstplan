@@ -10,7 +10,7 @@ import { attendanceStatusText, confirmedWithText, parseClock, stayText } from '~
 import {
   ATTENDANCE_ROW_CLASS, ATTENDANCE_STATUS_CLASS, attendanceQuickAction, attendanceRowTone, compactStatusText,
   countedMealNames, closedGroupWarnings, readAttendanceSummaryOpen, readClosedAttendanceGroups, visibleAttendanceRows,
-  writeAttendanceSummaryOpen, writeClosedAttendanceGroups,
+  movedAwayLabel, writeAttendanceSummaryOpen, writeClosedAttendanceGroups,
 } from '~/utils/attendanceRow'
 import { attendanceListSections, reloadAfterFailure } from '~/utils/attendanceMerge'
 import { countChipGroups } from '~/utils/countChips'
@@ -475,7 +475,7 @@ const mealButton = (on: boolean) => (on ? 'bg-green-50 text-green-900 ring-green
                       v-if="child.movedAway"
                       class="inline-flex items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-sm font-medium text-gray-700 ring-1 ring-gray-300"
                     >
-                      <UIcon name="i-lucide-arrow-right-left" class="size-4" aria-hidden="true" />{{ s.movedAway(child.movedAway.facilityName) }}
+                      <UIcon name="i-lucide-arrow-right-left" class="size-4" aria-hidden="true" />{{ movedAwayLabel(child.movedAway) }}
                     </span>
                     <span v-if="child.plannedPickup !== null" class="text-sm text-gray-700">· {{ s.plannedPickup }} {{ formatTime(child.plannedPickup) }}</span>
                     <span v-if="countedMealNames(child, data.meals).length" class="inline-flex flex-wrap items-center gap-x-2 text-sm text-green-800">

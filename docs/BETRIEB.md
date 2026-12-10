@@ -545,7 +545,7 @@ Beobachtungsbogen bleibt also offen.
   Tag weiter- oder zurückverschoben (siehe unten), gilt das für die ganze Kette: Nur die Akte mit dem Eintrag zeigt den
   Tag, alle späteren Akten erscheinen erst ab dem nächsten Tag (auch bei einem Zurückverschieben in dieselbe
   Einrichtung steht das Kind dort an dem Tag nur einmal), und der Hinweis nennt die Einrichtung, in der das Kind am Ende
-  des Tages ist. **Meldung nach § 34 IfSG an diesem Tag:** Sie lässt sich am Verschiebetag in keiner der Einrichtungen
+  des Tages ist (ist das wieder dieselbe: **„verschoben und am selben Tag zurück“**). **Meldung nach § 34 IfSG an diesem Tag:** Sie lässt sich am Verschiebetag in keiner der Einrichtungen
   anlegen (die alte Zeile ist schreibgeschützt, in der neuen steht das Kind noch nicht in der Liste). Sie wird am
   nächsten Tag in der neuen Einrichtung wie sonst aus der Tagesliste angelegt (von allen, die dort die Anwesenheit
   führen dürfen, solange das Kind noch keine Gruppe hat); als Erkrankungsbeginn kann dabei der Verschiebetag oder ein

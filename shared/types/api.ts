@@ -3824,8 +3824,10 @@ export interface AttendanceChildDto {
   /**
    * The record moved to another facility on this day and has an entry of the day (a stay or an absence): listed here
    * read-only with „gewechselt in ‹Einrichtung›“ (`own` false, no stamping, no announcing, no IfSG); null otherwise.
+   * `facilityName`: where the child ended up that day (a same-day chain followed); `back`: that is this facility again
+   * (moved and back the same day, „verschoben und am selben Tag zurück“).
    */
-  movedAway: { facilityName: string } | null
+  movedAway: { facilityName: string; back: boolean } | null
 }
 
 /**
@@ -4162,7 +4164,7 @@ export interface AttendanceMonthChildDto {
   /** The viewer may open the child's record (its current group is visible to the viewer); the name links to it. */
   recordReadable: boolean
   /** The record moved away on this day of the month (its last cell, see AttendanceChildDto.movedAway); null otherwise. */
-  movedAway: { date: IsoDate; facilityName: string } | null
+  movedAway: { date: IsoDate; facilityName: string; back: boolean } | null
 }
 
 /** The month table (spec §4): one table per group in the groups' order, children without a group last (`id: null`, empty name). */

@@ -782,7 +782,7 @@ describe('moving a child that left or has not started', () => {
       stampedToday(a)
       const b = moveChildToFacility(db, a, krippe, NOW)
       const c = moveChildToFacility(db, b, hort, NOW)
-      expect(dayRow(1, a)).toMatchObject({ status: 'gone', movedAway: { facilityName: 'Hort' } })
+      expect(dayRow(1, a)).toMatchObject({ status: 'gone', movedAway: { facilityName: 'Hort', back: false } })
       expect(monthRow(1, a)).toMatchObject({ movedAway: { date: TODAY, facilityName: 'Hort' } })
       expect(dayRow(krippe, b)).toBeNull()
       expect(dayRow(hort, c)).toBeNull()
@@ -798,6 +798,9 @@ describe('moving a child that left or has not started', () => {
       const back = moveChildToFacility(db, y, 1, NOW)
       const rows = getAttendanceDay(db, traegerOf(1), TODAY, NOW).children.filter(child => child.firstName === 'Anna')
       expect(rows.map(row => [row.childId, row.status])).toEqual([[a, 'sick']])
+      // Moved and back the same day: named as such, not as „gewechselt in“ this facility.
+      expect(rows[0]!.movedAway).toMatchObject({ back: true })
+      expect(monthRow(1, a)!.movedAway).toMatchObject({ date: TODAY, back: true })
       expect(getAttendanceMonth(db, traegerOf(1), 2026, 10, NOW).groups.flatMap(group => group.children)
         .filter(child => child.cells[TODAY] !== undefined && child.name.endsWith('Anna')).map(child => child.childId)).toEqual([a])
       // From tomorrow on the record that came back is the child here.

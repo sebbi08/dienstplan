@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AttendanceChildDto, AttendanceStatus, AttendanceStayDto } from '../../shared/types/api'
 import {
-  attendanceQuickAction, attendanceRowTone, closedGroupWarnings, compactStatusText, countedMealNames,
+  attendanceQuickAction, attendanceRowTone, closedGroupWarnings, compactStatusText, countedMealNames, movedAwayLabel,
   readAttendanceSummaryOpen, readClosedAttendanceGroups, visibleAttendanceRows, writeAttendanceSummaryOpen, writeClosedAttendanceGroups,
 } from '../../app/utils/attendanceRow'
 
@@ -57,8 +57,15 @@ describe('quick action of the compact row', () => {
     expect(attendanceQuickAction(child('present'), true)).toBeNull()
   })
 
+  it('names where a record moved away to that day, or that it came back the same day', () => {
+    expect(movedAwayLabel({ facilityName: 'Krippe', back: false })).toBe('gewechselt in Krippe')
+    expect(movedAwayLabel({ facilityName: 'Kita', back: true })).toBe('verschoben und am selben Tag zurück')
+    expect(movedAwayLabel({ date: '2026-10-13', facilityName: 'Krippe', back: false })).toBe('gewechselt in Krippe am 13.10.2026')
+    expect(movedAwayLabel({ date: '2026-10-13', facilityName: 'Kita', back: true })).toBe('am 13.10.2026 verschoben und am selben Tag zurück')
+  })
+
   it('is missing for a record that moved away that day (read-only)', () => {
-    expect(attendanceQuickAction({ status: 'gone', movedAway: { facilityName: 'Krippe' } }, false)).toBeNull()
+    expect(attendanceQuickAction({ status: 'gone', movedAway: { facilityName: 'Krippe', back: false } }, false)).toBeNull()
     expect(attendanceQuickAction({ status: 'gone', movedAway: null }, false)).toBe('arrive')
   })
 })

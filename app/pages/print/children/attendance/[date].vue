@@ -4,6 +4,7 @@ import { formatTime } from '#shared/domain/time'
 import type { AttendanceChildDto, AttendanceDayDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { pickupPersonText } from '~/utils/attendance'
+import { movedAwayLabel } from '~/utils/attendanceRow'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 
@@ -64,7 +65,7 @@ const td = 'border border-gray-400 px-1.5 py-1 align-top'
           <tbody>
             <tr v-for="child in section.rows" :key="child.childId" class="break-inside-avoid">
               <td :class="td" class="whitespace-nowrap font-medium">
-                {{ child.name }}<div v-if="child.movedAway" class="font-normal">{{ s.movedAway(child.movedAway.facilityName) }}</div>
+                {{ child.name }}<div v-if="child.movedAway" class="font-normal">{{ movedAwayLabel(child.movedAway) }}</div>
               </td>
               <td :class="td" class="whitespace-nowrap"><div v-for="(text, i) in arrivals(child)" :key="i">{{ text }}</div></td>
               <td v-if="data.recordBroughtBy" :class="td">{{ child.broughtBy }}</td>

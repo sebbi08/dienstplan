@@ -3,6 +3,7 @@ import { todayIso } from '#shared/domain/dates'
 import type { AttendanceMonthDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { MONTH_CELL_SYMBOL } from '~/utils/attendance'
+import { movedAwayLabel } from '~/utils/attendanceRow'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, monthTitle } from '~/utils/format'
 
@@ -54,7 +55,7 @@ const hatched = 'background-image: repeating-linear-gradient(45deg, #d1d5db 0 1p
           <tbody>
             <tr v-for="child in group.children" :key="child.childId" class="break-inside-avoid">
               <th scope="row" :class="td" class="whitespace-nowrap text-left font-medium">
-                {{ child.name }}<div v-if="child.movedAway" class="font-normal">{{ s.movedAwayOn(child.movedAway.facilityName, formatDate(child.movedAway.date)) }}</div>
+                {{ child.name }}<div v-if="child.movedAway" class="font-normal">{{ movedAwayLabel(child.movedAway) }}</div>
               </th>
               <td
                 v-for="day in data.days" :key="day.date" :class="[td, day.grey ? 'bg-gray-300' : '']"

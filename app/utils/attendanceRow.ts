@@ -1,8 +1,20 @@
 // The compact row of the "Anwesenheit" day list. The texts are imported relative so a test can load this file.
 import type { DayMeal } from '#shared/domain/meals'
 import { formatTime } from '#shared/domain/time'
-import type { AttendanceChildDto } from '#shared/types/api'
+import type { AttendanceChildDto, AttendanceMonthChildDto } from '#shared/types/api'
 import { de } from '../locales/de'
+import { formatDate } from './format'
+
+/**
+ * The hint on a record that moved away on the day (day list, month table, their prints): „gewechselt in ‹Einrichtung›“
+ * (where the child ended up that day), or „verschoben und am selben Tag zurück“ when that is this facility again; the
+ * month table adds the day.
+ */
+export function movedAwayLabel(moved: NonNullable<AttendanceChildDto['movedAway']> | NonNullable<AttendanceMonthChildDto['movedAway']>): string {
+  const s = de.attendance
+  if ('date' in moved) return moved.back ? s.movedBackOn(formatDate(moved.date)) : s.movedAwayOn(moved.facilityName, formatDate(moved.date))
+  return moved.back ? s.movedBack : s.movedAway(moved.facilityName)
+}
 
 /**
  * The colour of a row: here (green), picked up (grey), away sick, on vacation or excused (blue), unexcused (amber),

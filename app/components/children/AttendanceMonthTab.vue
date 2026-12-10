@@ -4,6 +4,7 @@ import type { IsoDate } from '#shared/domain/types'
 import type { AttendanceMonthChildDto, AttendanceMonthDto, AttendanceMonthRemarkInput } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { MONTH_CELL_SYMBOL } from '~/utils/attendance'
+import { movedAwayLabel } from '~/utils/attendanceRow'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 
@@ -103,7 +104,7 @@ const hatched = 'background-image: repeating-linear-gradient(45deg, #d1d5db 0 1p
                 <th scope="row" :class="td" class="sticky left-0 z-10 whitespace-nowrap bg-white px-2 text-left font-medium">
                   <NuxtLink v-if="child.recordReadable" :to="`/children/${child.childId}`" class="text-sky-700 hover:underline">{{ child.name }}</NuxtLink>
                   <template v-else>{{ child.name }}</template>
-                  <div v-if="child.movedAway" class="text-xs font-normal text-gray-600">{{ s.movedAwayOn(child.movedAway.facilityName, formatDate(child.movedAway.date)) }}</div>
+                  <div v-if="child.movedAway" class="text-xs font-normal text-gray-600">{{ movedAwayLabel(child.movedAway) }}</div>
                 </th>
                 <td
                   v-for="day in data.days" :key="day.date" :class="[td, day.grey ? 'bg-gray-200' : '', child.cells[day.date] === 'unexcused' ? 'text-red-700' : '']"

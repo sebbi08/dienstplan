@@ -38,41 +38,51 @@ export function keepsMoveDay(db: Db, childId: number, today: IsoDate): boolean {
  * has left, yet its facility keeps listing the child on that day, read-only, with „gewechselt in ‹Einrichtung›“ (day
  * list, month table, their prints, „Kinder heute“): the day is counted once, there, and the new record only shows up
  * from the next day (`hiddenArrivals`). The facility named is where the child ended up that day: a same-day chain
- * (A→B→C, X→Y→X) is followed to its last move. Keyed by the record's id.
+ * (A→B→C, X→Y→X) is followed to its last move; `back` when that is the record's own facility again (X→Y→X: moved and
+ * back the same day). Keyed by the record's id.
  */
 export function moveDays(
-  db: Db, rows: { id: number; leftOn: IsoDate | null }[], from: IsoDate, to: IsoDate,
-): Map<number, { date: IsoDate; facilityName: string }> {
+  db: Db, rows: { id: number; leftOn: IsoDate | null; facilityId: number }[], from: IsoDate, to: IsoDate,
+): Map<number, { date: IsoDate; facilityName: string; back: boolean }> {
   const left = new Map(rows.filter(row => row.leftOn !== null && row.leftOn < to).map(row => [row.id, row.leftOn!]))
-  const found = new Map<number, { date: IsoDate; facilityName: string; toChildId: number | null }>()
+  const facilityOf = new Map(rows.map(row => [row.id, row.facilityId]))
+  const found = new Map<number, ChainLink>()
   if (left.size === 0) return new Map()
   // Oldest first, so the latest move that ended the record wins (a move undone and done again).
-  for (const move of db.select({ childId: childMoves.fromChildId, toChildId: childMoves.toChildId, date: childMoves.date, facilityName: childMoves.toFacilityName })
-    .from(childMoves)
+  for (const move of db.select({
+    childId: childMoves.fromChildId, toChildId: childMoves.toChildId, date: childMoves.date, facilityName: childMoves.toFacilityName,
+    facilityId: childMoves.toFacilityId,
+  }).from(childMoves)
     .where(and(inArray(childMoves.fromChildId, [...left.keys()]), gte(childMoves.date, from), lte(childMoves.date, to)))
     .orderBy(asc(childMoves.date), asc(childMoves.id)).all()) {
-    if (left.get(move.childId!)! < move.date) found.set(move.childId!, { date: move.date, facilityName: move.facilityName, toChildId: move.toChildId })
+    if (left.get(move.childId!)! < move.date) {
+      found.set(move.childId!, { date: move.date, facilityName: move.facilityName, facilityId: move.facilityId, toChildId: move.toChildId })
+    }
   }
   const shown = entriesOn(db, [...found].map(([childId, move]) => ({ childId, date: move.date })))
-  const result = new Map<number, { date: IsoDate; facilityName: string }>()
+  const result = new Map<number, { date: IsoDate; facilityName: string; back: boolean }>()
   for (const [childId, move] of found) {
     if (!shown.has(childId)) continue
-    result.set(childId, { date: move.date, facilityName: lastFacilityOfDay(db, move) })
+    const last = lastOfDay(db, move)
+    result.set(childId, { date: move.date, facilityName: last.facilityName, back: last.facilityId !== null && last.facilityId === facilityOf.get(childId) })
   }
   return result
 }
 
-/** Follows the same-day chain from a move (the new record moved on the same day, and so on) to the last target's name. */
-function lastFacilityOfDay(db: Db, move: { date: IsoDate; facilityName: string; toChildId: number | null }): string {
+/** A move of a same-day chain: its day, its target (name as stored, id while the facility exists) and its new record. */
+interface ChainLink { date: IsoDate; facilityName: string; facilityId: number | null; toChildId: number | null }
+
+/** Follows the same-day chain from a move (the new record moved on the same day, and so on) to its last move. */
+function lastOfDay(db: Db, move: ChainLink): ChainLink {
   let current = move
   for (let step = 0; step < MAX_CHAIN && current.toChildId !== null; step += 1) {
-    const next = db.select({ toChildId: childMoves.toChildId, facilityName: childMoves.toFacilityName }).from(childMoves)
-      .where(and(eq(childMoves.fromChildId, current.toChildId), eq(childMoves.date, move.date)))
+    const next = db.select({ toChildId: childMoves.toChildId, facilityName: childMoves.toFacilityName, facilityId: childMoves.toFacilityId })
+      .from(childMoves).where(and(eq(childMoves.fromChildId, current.toChildId), eq(childMoves.date, move.date)))
       .orderBy(asc(childMoves.id)).all().at(-1)
     if (!next) break
-    current = { date: move.date, facilityName: next.facilityName, toChildId: next.toChildId }
+    current = { date: move.date, ...next }
   }
-  return current.facilityName
+  return current
 }
 
 /**
