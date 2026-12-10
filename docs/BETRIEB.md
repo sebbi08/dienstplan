@@ -3117,8 +3117,9 @@ brechen die Kacheln um):
   Darunter steht **„mit heute: ‹±h:mm› h“** = dieser Stand plus Ist minus Soll von heute (die heutigen Stempelzeiten und
   Homeoffice wie ein fertiger Tag gezählt, Pause nach der Pausenregel der Person; Urlaub, Krank usw. zählen wie immer das
   Soll). Die Zeile erscheint nur mit aktiver Zeiterfassung, wenn die Person heute beschäftigt ist, heute schon im
-  Stundenkonto zählt (ab „Stundenkonto ab“), heute schon etwas erfasst ist und **kein Zeitraum mehr offen** ist (auch kein Homeoffice mehr bevorsteht) – egal
-  welcher Monat gewählt ist. Das Stundenkonto selbst zählt heute erst ab morgen.
+  Stundenkonto zählt (ab „Stundenkonto ab“), heute schon etwas erfasst ist und **kein Zeitraum mehr offen** ist (auch
+  kein Homeoffice, Arzt oder voll angerechnete Fortbildung mehr bevorsteht) – egal welcher Monat gewählt ist. Das
+  Stundenkonto selbst zählt heute erst ab morgen.
 - **Dieser Monat** (bei einem anderen Monat dessen Name): Ist minus Soll vom 1. bis zum selben Tag wie das
   Stundenkonto (laufender Monat) bzw. bis Monatsende (vergangener Monat), z. B. „+1:19 h aufgebaut“ oder „−2:10 h
   abgebaut“. Es zählen die Tage ab „Stundenkonto ab“, ohne Buchungen; ein Monat in der Zukunft oder vor „Stundenkonto
@@ -3129,12 +3130,13 @@ brechen die Kacheln um):
   abweicht (z. B. ein 9-Stunden-Dienst bei 7:48 Soll). Der Hinweistext unter den Kacheln passt sich dem Monat an.
 - **Die Zeile von heute** in der Tabelle: In der Spalte **„Ist“** steht die heute schon erfasste Zeit, genauso gezählt
   wie an den anderen Tagen (Stempelzeiten und Homeoffice, nichts abgezogen). Ist die Person noch eingestempelt, zählt
-  der offene Zeitraum bis jetzt, dabei steht klein „läuft noch“; ebenso zählt Homeoffice nur bis jetzt (Homeoffice
-  14–18 Uhr ist um 15 Uhr 1:00 h, „läuft noch“) – „mit heute“ erscheint erst, wenn es vorbei ist, und die Spalte „Differenz“ bleibt leer; erst nach dem
-  Ausstempeln steht dort die Abweichung vom Plan. Am Handy steht in der Karte statt „heute und später – zählt nach
-  Plan“ dann „heute – kommt erst morgen ins Stundenkonto“. Summen, Stundenkonto, „Dieser Monat“ und der gedruckte
-  Stundenzettel zählen heute weiter nicht mit (bis gestern). Tage in der Zukunft und vor „Zeiterfassung ab“ bleiben
-  wie bisher.
+  der offene Zeitraum bis jetzt, dabei steht klein „läuft noch“. Ebenso zählen Homeoffice, Arzt und eine voll
+  angerechnete Fortbildung heute nur bis jetzt (Homeoffice 14–18 Uhr ist um 15 Uhr 1:00 h, „läuft noch“). Solange
+  etwas läuft, bleibt „Differenz“ leer und „mit heute“ fehlt; erst nach dem Ausstempeln bzw. nach dem Ende des
+  Homeoffice (Arzt, Fortbildung) steht dort die Abweichung vom Plan. Am Handy steht in der Karte statt „heute und
+  später – zählt nach Plan“ dann „heute – kommt erst morgen ins Stundenkonto“. Summen, Stundenkonto, „Dieser Monat“
+  und der gedruckte Stundenzettel zählen heute weiter nicht mit (bis gestern). Tage in der Zukunft und vor
+  „Zeiterfassung ab“ bleiben wie bisher.
 - **Urlaub** für das Jahr des Monats, wie im Urlaubskonto: **Urlaub gesamt** („30 Tage + 2 Übertrag“, dazu Zusatztage;
   bei „Urlaub nur an Schließtagen“ mit der Aufteilung Schließzeit/außerhalb), **Im ‹Monat› genommen** (klein
   „+ 2 verplant“ für spätere Tage des Monats) und **Noch verfügbar** (= „frei verfügbar“).
@@ -3498,9 +3500,9 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
   außerdem den Knopf **Aus Vorlage ausfüllen**. Er zeigt die Vorlagen der Einrichtung, die du sehen darfst; Kind bzw.
   Person sind schon gewählt.
 - **Als Beobachtung**: In der Kinderakte lässt sich eine PDF-Vorlage auch unter **Beobachtungen** ausfüllen („Bogen
-  anlegen“ → „PDF-Vorlage“) und beim Elterngespräch („Bogen ausfüllen“ → „PDF-Vorlage“) – mit den Rechten der Beobachtungsbögen statt
-  denen der Dokumente; das PDF steht dann unter „Beobachtungen“, nicht unter „Dokumente“ (siehe Abschnitt 27
-  „Beobachtungsbögen“). Am Tablet gibt es dort kein Drucken.
+  anlegen“ → „PDF-Vorlage“) und beim Elterngespräch („Bogen ausfüllen“ → „PDF-Vorlage“) – mit den Rechten der
+  Beobachtungsbögen statt denen der Dokumente; das PDF steht dann unter „Beobachtungen“, nicht unter „Dokumente“
+  (siehe Abschnitt 27 „Beobachtungsbögen“). Am Tablet gibt es dort kein Drucken.
 - **Am Tablet** geht das nur bei Kindern und nur, wenn das Tablet mit einer PIN entsperrt ist, deren Person Dokumente in
   Kinderakten hochladen darf (in der Kinderakte: **Aus Vorlage ausfüllen** und **Bearbeiten**). Personalakten gibt es
   am Tablet nicht. Unter **Dokumente → Vorlagen** von der Startseite aus (ohne PIN) gibt es deshalb kein **Ausfüllen**.
@@ -4479,11 +4481,13 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   und die heutigen Zeiten (nur einmal), dann **„Heute gearbeitet: 5:30 h“** (solange noch eingestempelt „Heute
   gearbeitet bisher: …“, gezählt bis zum Laden der Seite; nur mit aktiver Zeiterfassung und wenn heute schon etwas
   erfasst ist, Pause nach der eigenen Pausenregel abgezogen – solange eingestempelt nur der Teil der geplanten Pause vor
-  jetzt; Homeoffice zählt nur bis jetzt – liegt noch Homeoffice vor einem, steht ebenfalls „bisher“) und eine Zeile **„Stundenkonto heute: …“** (bis gestern, heute zählt erst ab morgen) – Antippen zeigt
-  „Voraussichtlich Monatsende“. Darunter folgen „Offen für dich“ (eine Zeile), **„Morgen“** und die weiteren Tage. Die
-  Tage vor heute liegen hinter dem Knopf **„frühere Tage (n)“**. Blättert man in einen anderen Monat, stehen dort alle
-  Tage der Reihe nach, ohne Stempelknopf und ohne „Offen für dich“ (auch am Computer). Am Computer bleibt die Tabelle;
-  die Zeile von heute ist blau markiert, und „Heute gearbeitet“ steht im Kasten der Zeiterfassung über „Stand heute“.
+  jetzt; Homeoffice, Arzt und eine voll angerechnete Fortbildung zählen nur bis jetzt – liegt davon noch etwas vor
+  einem, steht ebenfalls „bisher“) und eine Zeile **„Stundenkonto heute: …“** (bis gestern, heute zählt erst ab
+  morgen) – Antippen zeigt „Voraussichtlich Monatsende“. Darunter folgen „Offen für dich“ (eine Zeile), **„Morgen“**
+  und die weiteren Tage. Die Tage vor heute liegen hinter dem Knopf **„frühere Tage (n)“**. Blättert man in einen
+  anderen Monat, stehen dort alle Tage der Reihe nach, ohne Stempelknopf und ohne „Offen für dich“ (auch am
+  Computer). Am Computer bleibt die Tabelle; die Zeile von heute ist blau markiert, und „Heute gearbeitet“ steht im
+  Kasten der Zeiterfassung über „Stand heute“.
 - **Urlaub im eigenen Plan:** An Tagen mit einem **offenen Antrag** steht in „Mein Dienstplan“ „Urlaub beantragt“ bzw.
   „ÜF beantragt“. Ist der Antrag **genehmigt**, aber der Monat seitdem noch nicht wieder freigegeben, steht „Urlaub
   genehmigt – wird noch eingetragen“ (bzw. „ÜF …“). Der Plan selbst ändert sich dadurch nicht; nach der nächsten

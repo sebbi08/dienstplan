@@ -4142,7 +4142,7 @@ export const de = {
     fillPdf: 'PDF ausfüllen', openPdf: 'PDF öffnen',
     fillPdfHint: 'Das Datum wird aus dem Gespräch übernommen. Das ausgefüllte PDF steht danach unter „Beobachtungen“.',
     // PDF templates (Dokumente → Vorlagen) filled as observations.
-    chooseKind: 'Was möchtest du anlegen?',
+    chooseKind: 'Was möchtest du ausfüllen?',
     kindForm: 'Bogen', kindFormHint: 'Einen Beobachtungsbogen aus den Vorlagen für Bögen ausfüllen.',
     kindPdf: 'PDF-Vorlage', kindPdfHint: 'Eine PDF-Vorlage aus „Dokumente → Vorlagen“ hier am Bildschirm ausfüllen.',
     pdfPickTitle: 'PDF-Vorlage ausfüllen', pdfBadge: 'PDF', pdfSaved: 'PDF gespeichert', pdfDownload: 'Herunterladen',
