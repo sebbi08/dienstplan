@@ -536,10 +536,12 @@ Beobachtungsbogen bleibt also offen.
 - **Der Verschiebetag in der Anwesenheit:** War das Kind an dem Tag schon da (Kommt und Geht) oder ist für den Tag eine
   Abwesenheit eingetragen, zeigt die **alte** Einrichtung es an diesem Tag weiter – in der Tagesliste, der
   Monatsübersicht, ihren Ausdrucken und bei „Kinder heute“ – mit seinen Zeiten und dem Hinweis **„gewechselt in
-  ‹Einrichtung›“**. Die Zeile lässt sich nicht mehr ändern (kein Kommt/Geht, kein Abholer, keine Korrektur). Die
-  **neue** Einrichtung führt das Kind ab dem Verschiebetag ohne diesen Aufenthalt (z. B. „noch nicht da“); gezählt
-  wird er also nur einmal, in der alten Einrichtung. Ohne Eintrag am Verschiebetag steht das Kind dort nur bis zum Vortag.
-  Das gilt auch für die Akte dazwischen beim Weiterverschieben am selben Tag (siehe unten).
+  ‹Einrichtung›“**. Die Zeile lässt sich nicht mehr ändern (kein Kommt/Geht, kein Abholer, keine Korrektur). In der
+  **neuen** Einrichtung erscheint das Kind dann erst **ab dem nächsten Tag** (am Verschiebetag weder in der Tagesliste
+  noch in der Monatsübersicht oder bei „Kinder heute“, also auch nicht „noch nicht da“ oder „unentschuldigt“); der Tag
+  zählt nur einmal, in der alten Einrichtung. Ohne Eintrag am Verschiebetag steht das Kind in der alten Einrichtung nur
+  bis zum Vortag und in der neuen schon ab dem Verschiebetag. Das gilt auch für die Akte dazwischen beim
+  Weiterverschieben am selben Tag (siehe unten).
 - Übernommene **Unfallberichte** tragen in der neuen Akte „aus ‹Einrichtung› übernommen“ und zählen nicht in der
   Unfall-Übersicht und den Erinnerungen der neuen Einrichtung – sie bleiben ein Unfall der alten Einrichtung.
 - **„Verschieben“** legt in der neuen Einrichtung eine **neue Akte** an: Stammdaten, Kontaktverbote und **Kopien** des
@@ -554,11 +556,13 @@ Beobachtungsbogen bleibt also offen.
   Einrichtung ist.
 - **Die alte Akte bleibt vollständig** in der alten Einrichtung, mit allem, auch dem Nicht-Angehakten. Sie gilt als
   **abgemeldet am Tag vor dem Verschieben** (ein früherer Austritt bleibt) und bekommt in der „Bemerkung“ den Satz „In
-  ‹neue Einrichtung› gewechselt am …“. Das gilt auch für ein Kind, das noch gar nicht angefangen hatte (auch bei
-  Eintritt am Verschiebetag selbst): Die alte Akte ist dann sofort im Archiv – so steht das Kind nie in beiden
-  Einrichtungen in der Planung (in der Belegung der alten Einrichtung steht sie dann weder als gezählt noch als „bitte
-  prüfen“). Archiv und Akte zeigen bei ihr **kein Austrittsdatum**, sondern **„vor Beginn verschoben in: ‹Einrichtung›
-  am ‹Datum›“**. Ab dann ist sie wie bei jedem abgemeldeten Kind: im Archiv, nur für Leitung und
+  ‹neue Einrichtung› gewechselt am …“. Das gilt auch für ein Kind, das noch gar nicht angefangen hatte (Eintritt am
+  Verschiebetag oder später, oder noch ohne Eintrittsdatum, z. B. eine Vormerkung): Die alte Akte ist dann sofort im
+  Archiv – so steht das Kind nie in beiden Einrichtungen in der Planung (in der Belegung der alten Einrichtung steht sie
+  dann weder als gezählt noch als „bitte prüfen“). Archiv und Akte zeigen bei ihr **kein Austrittsdatum**, sondern
+  **„vor Beginn verschoben in: ‹Einrichtung› am ‹Datum›“** – war das Kind am Verschiebetag schon da oder als abwesend
+  eingetragen (Eintritt am Verschiebetag), neutral **„am ‹Datum› verschoben in: ‹Einrichtung›“**. Ab dann ist sie wie
+  bei jedem abgemeldeten Kind: im Archiv, nur für Leitung und
   Träger, gelöscht nach der Löschfrist (Unfallanzeigen 5 Jahre). Im **Archiv** und in der Akte unter „Abmeldung“ steht
   **„verschoben in: ‹Einrichtung› am ‹Datum›“** (der Name der Ziel-Einrichtung wie beim Verschieben gespeichert; er
   steht auch in der „Bemerkung“ und im Verschiebe-Protokoll) – solange der Austritt der vom Verschieben ist (wurde das
@@ -568,8 +572,10 @@ Beobachtungsbogen bleibt also offen.
   verschieben (verschoben wird dann die neue).
 - **Am selben Tag noch einmal verschieben** (z. B. aus Versehen in die falsche Einrichtung verschoben) geht: Die neue
   Akte wird gleich weiter verschoben. Die Akte dazwischen hat dann nie gegolten – sie zählt nirgends (Belegung, Listen,
-  Statistik; nur ein dort schon gestempelter Aufenthalt des Tages steht in deren Anwesenheit, siehe oben) und steht im Archiv und in der Akte ohne Austrittsdatum als **„am ‹Datum› hierher verschoben und am selben
-  Tag weiter verschoben in: ‹Einrichtung›“**. Gelöscht wird sie nach der normalen Löschfrist.
+  Statistik; nur ein dort schon gestempelter Aufenthalt des Tages steht in deren Anwesenheit, siehe oben) und steht im
+  Archiv und in der Akte ohne Austrittsdatum als **„am ‹Datum› hierher verschoben und am selben Tag weiter verschoben
+  in: ‹Einrichtung›“** (war das Kind dort an dem Tag schon eingestempelt: „am ‹Datum› verschoben in: ‹Einrichtung›“).
+  Gelöscht wird sie nach der normalen Löschfrist.
 - **Verschiebe-Protokoll:** Beide Akten zeigen oben den Abschnitt „Verschiebe-Protokoll“ – in der alten „Gewechselt nach
   …“, in der neuen „Gekommen aus …“ – mit **Übernommen**, **Nicht übernommen**, **Geleert** und **Zum Nacharbeiten**
   (z. B. „Gruppe wählen“, „Bezugserzieher zuordnen“, „Dokumentart prüfen“). **„Drucken“** öffnet es auf A4 hochformat

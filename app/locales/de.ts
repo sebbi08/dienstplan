@@ -2680,14 +2680,17 @@ export const de = {
     movedOnSameDay: (facility: string, date: string) => `am ${date} hierher verschoben und am selben Tag weiter verschoben in: ${facility}`,
     // A record moved away on or before its entry day (the child had not come yet): no leaving day either.
     movedBeforeStart: (facility: string, date: string) => `vor Beginn verschoben in: ${facility} am ${date}`,
+    // Such a record with an entry of the move day (the child was there or absent that day): neutral, still no leaving day.
+    movedOnMoveDay: (facility: string, date: string) => `am ${date} verschoben in: ${facility}`,
     archiveEmpty: 'Das Archiv ist leer.', archiveHint: 'Abgemeldete Kinder. Die Akte kann nur noch gelesen werden. Gelöscht wird sie vom Träger – nach der Löschfrist unter Mehr → Datenschutz & Löschen.',
   },
   /** „In andere Einrichtung verschieben“ (Träger): the dialog with the parts to take, and the „Verschiebe-Protokoll“. */
   childMove: {
     dialogTitle: 'In andere Einrichtung verschieben',
     intro: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier und gilt ab heute als abgemeldet (Austritt gestern).',
-    // A record whose first day is today or later (entry today or later, or moved in today): no leaving day to name.
-    introNotStarted: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier und kommt ab heute ins Archiv – ohne Austrittsdatum, weil sie hier noch nicht begonnen hat.',
+    // A record without an entry day or whose first day is today or later (entry today or later, or moved in today): no
+    // leaving day to name (ArchivedChildDto.movedBeforeStart).
+    introNotStarted: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier und kommt ab heute ins Archiv – ohne Austrittsdatum, weil sie hier vor heute noch nicht lief.',
     loading: 'Wird geladen …', chooseTarget: 'Bitte zuerst die Einrichtung wählen.',
     sections: {
       documents: 'Dokumente', formsAndMeetings: 'Bögen und Elterngespräche', blocks: 'Weitere Teile',

@@ -1224,13 +1224,15 @@ export interface ArchivedChildDto {
    */
   movedTo: { facilityName: string; date: IsoDate } | null
   /**
-   * That move left the record before it started: it never ran here (neverStarted, its leaving day lies before its first
-   * day), so it is shown without a leaving day. 'sameDay': the move was on the day the record itself was moved in (a move
+   * That move came before the record started (neverStarted: its leaving day lies before its first day; or it has no
+   * entry day at all, a Vormerkung or an undated contract), so it is shown without a leaving day. 'moveDay': the record
+   * has an entry of the move day (stamped or absent; the day stays in this facility's attendance), shown neutrally as
+   * „am ‹Datum› verschoben in: ‹Einrichtung›“. 'sameDay': the move was on the day the record itself was moved in (a move
    * into the wrong facility, corrected right away), shown as „am ‹Datum› hierher verschoben und am selben Tag weiter
-   * verschoben in: ‹Einrichtung›“. 'beforeStart': moved on or before its entry day (a child that had not come yet), shown
-   * as „vor Beginn verschoben in: ‹Einrichtung› am ‹Datum›“. null for an ordinary move (and without one).
+   * verschoben in: ‹Einrichtung›“. 'beforeStart': moved on or before its entry day, or without one (a child that had not
+   * come yet), shown as „vor Beginn verschoben in: ‹Einrichtung› am ‹Datum›“. null for an ordinary move (and without one).
    */
-  movedBeforeStart: 'sameDay' | 'beforeStart' | null
+  movedBeforeStart: 'moveDay' | 'sameDay' | 'beforeStart' | null
   /** Whether „Abmeldung zurücknehmen“ is offered: not while the new record of a move exists (409 child_moved_away). */
   canUnleave: boolean
 }

@@ -16,7 +16,7 @@ import { listAccidentOverview, listChildAccidents } from '../../server/services/
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { CHILD_MOVE_BLOCKS, type ChildMoveSelection } from '../../shared/domain/childMoves'
 import { schoolLeavers, setAutoLeave } from '../../server/services/schoolChildren'
-import { arrive, attendanceHistory, getAttendanceDay, getAttendanceMonth } from '../../server/services/childAttendance'
+import { arrive, attendanceHistory, getAttendanceDay, getAttendanceMonth, setAbsence } from '../../server/services/childAttendance'
 import { childCountsToday } from '../../server/services/countsOnly'
 import {
   addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, documentTypeId, errorCode,
@@ -668,11 +668,19 @@ describe('moving a child that left or has not started', () => {
     // A child that started yesterday ran here for a day: an ordinary move.
     const started = addChild(db, 1, { firstName: 'Gestern', entryDate: YESTERDAY })
     moveChildToFacility(db, started, krippe, NOW)
+    // Without an entry day at all: a Vormerkung and a contract child with only a planned entry day.
+    const waitlisted = addChild(db, 1, { firstName: 'Warte', entryDate: null, admissionStatus: 'waitlist', waitlistedOn: '2026-01-10' })
+    moveChildToFacility(db, waitlisted, krippe, NOW)
+    const undated = addChild(db, 1, { firstName: 'Vertrag', entryDate: null, plannedEntryDate: '2027-03-01' })
+    moveChildToFacility(db, undated, krippe, NOW)
     const archive = new Map(listArchive(db, 1, TODAY).map(row => [row.id, row]))
     expect(archive.get(onEntry)).toMatchObject({ leftOn: YESTERDAY, movedTo, movedBeforeStart: 'beforeStart' })
     expect(archive.get(planned)).toMatchObject({ leftOn: YESTERDAY, movedTo, movedBeforeStart: 'beforeStart' })
+    expect(archive.get(waitlisted)).toMatchObject({ leftOn: YESTERDAY, movedTo, movedBeforeStart: 'beforeStart' })
+    expect(archive.get(undated)).toMatchObject({ leftOn: YESTERDAY, movedTo, movedBeforeStart: 'beforeStart' })
     expect(archive.get(started)).toMatchObject({ leftOn: YESTERDAY, movedTo, movedBeforeStart: null })
     expect(getChild(db, traegerOf(1), onEntry, TODAY)).toMatchObject({ movedTo, movedBeforeStart: 'beforeStart' })
+    expect(getChild(db, traegerOf(1), waitlisted, TODAY)).toMatchObject({ movedTo, movedBeforeStart: 'beforeStart' })
   })
 
   describe('the move day in the attendance', () => {
@@ -704,9 +712,23 @@ describe('moving a child that left or has not started', () => {
       expect(attendanceHistory(db, traegerOf(1), a, TODAY)).toEqual([])
       // Not the day before: the record is listed as usual there, without the hint.
       expect(getAttendanceDay(db, traegerOf(1), YESTERDAY, NOW).children.find(child => child.childId === a)).toMatchObject({ movedAway: null })
-      // New facility: the new record from today on, without the stay (counted once, in the old facility).
-      expect(dayRow(krippe, a2)).toMatchObject({ status: 'not_yet', stays: [], movedAway: null })
-      expect(childCountsToday(db, krippe, NOW).total.gone).toBe(0)
+      // New facility: the child from the next day on – not listed or counted today, no stamping or absence today.
+      expect(dayRow(krippe, a2)).toBeNull()
+      expect(monthRow(krippe, a2)!.cells[TODAY]).toBeUndefined()
+      expect(monthRow(krippe, a2)!.cells['2026-10-14']).toBeDefined()
+      expect(childCountsToday(db, krippe, NOW).total).toMatchObject({ gone: 0, present: 0, notYet: 0, absent: 0 })
+      const krippeLeitung = traegerOf(krippe)
+      expect(errorCode(() => arrive(db, krippeLeitung, { childId: a2, date: TODAY, time: 600, plannedPickup: 900 }, NOW))).toBe('child_not_found')
+      expect(errorCode(() => setAbsence(db, krippeLeitung, { childId: a2, from: TODAY, to: TODAY, kind: 'sick' }, NOW))).toBe('child_not_found')
+      const tomorrow = '2026-10-14'
+      expect(getAttendanceDay(db, krippeLeitung, tomorrow, NOW).children.find(child => child.childId === a2)).toMatchObject({ movedAway: null })
+      expect(setAbsence(db, krippeLeitung, { childId: a2, from: TODAY, to: tomorrow, kind: 'sick' }, NOW)).toBe(1)
+      // An ordinary move without an entry of the move day: the new record is listed from the move day, as before.
+      const b = addChild(db, 1, { firstName: 'Ben' })
+      const b2 = moveChildToFacility(db, b, krippe, NOW)
+      expect(dayRow(krippe, b2)).toMatchObject({ status: 'not_yet', movedAway: null })
+      expect(monthRow(krippe, b2)!.cells[TODAY]).toBeDefined()
+      expect(childCountsToday(db, krippe, NOW).total.notYet).toBe(1)
     })
 
     it('does the same for the record in between of a same-day second move (A→B→C), still out of the occupancy', () => {
@@ -717,9 +739,20 @@ describe('moving a child that left or has not started', () => {
       expect(dayRow(krippe, b)).toMatchObject({ status: 'gone', own: false, movedAway: { facilityName: 'Hort' } })
       expect(monthRow(krippe, b)).toMatchObject({ movedAway: { date: TODAY, facilityName: 'Hort' }, remarkEditable: false, cells: { [TODAY]: 'present' } })
       expect(childCountsToday(db, krippe, NOW).total.gone).toBe(1)
-      expect(dayRow(hort, c)).toMatchObject({ status: 'not_yet', stays: [], movedAway: null })
+      // C from tomorrow on in the Hort; B was there today, so it is named neutrally, still without a leaving day.
+      expect(dayRow(hort, c)).toBeNull()
+      expect(listArchive(db, krippe, TODAY)).toEqual([expect.objectContaining({ id: b, movedBeforeStart: 'moveDay' })])
       const krippeCell = occupancyTable(db, krippe, 2026).total.cells[1]!
       expect([...krippeCell.present, ...krippeCell.fresh]).toEqual([])
+    })
+
+    it('names a record stamped on its entry day and moved that day neutrally, not as „vor Beginn verschoben“', () => {
+      const first = addChild(db, 1, { firstName: 'Erster', entryDate: TODAY })
+      stampedToday(first)
+      moveChildToFacility(db, first, krippe, NOW)
+      expect(listArchive(db, 1, TODAY)).toEqual([expect.objectContaining({ id: first, leftOn: YESTERDAY, movedBeforeStart: 'moveDay' })])
+      expect(getChild(db, traegerOf(1), first, TODAY)).toMatchObject({ movedBeforeStart: 'moveDay' })
+      expect(dayRow(1, first)).toMatchObject({ status: 'gone', movedAway: { facilityName: 'Krippe' } })
     })
 
     it('shows an absence of the move day too, but no record without an entry of that day', () => {

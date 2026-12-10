@@ -6,10 +6,12 @@ import { formatDate } from '~/utils/format'
 /**
  * The line of a record moved away (archive row and „Abmeldung“ of the record): „verschoben in: ‹Einrichtung› am ‹Datum›“,
  * for a record moved away before it started (no leaving day shown) „vor Beginn verschoben in: …“ or, moved on the day
- * it was moved in, „am ‹Datum› hierher verschoben und am selben Tag weiter verschoben in: …“.
+ * it was moved in, „am ‹Datum› hierher verschoben und am selben Tag weiter verschoben in: …“; with an entry of the move
+ * day (the child was there or absent that day) neutrally „am ‹Datum› verschoben in: …“.
  */
 export function movedAwayText(movedTo: NonNullable<ArchivedChildDto['movedTo']>, before: ArchivedChildDto['movedBeforeStart']): string {
-  const texts = { sameDay: de.childLifecycle.movedOnSameDay, beforeStart: de.childLifecycle.movedBeforeStart }
+  const l = de.childLifecycle
+  const texts = { moveDay: l.movedOnMoveDay, sameDay: l.movedOnSameDay, beforeStart: l.movedBeforeStart }
   return (before === null ? de.childLifecycle.movedTo : texts[before])(movedTo.facilityName, formatDate(movedTo.date))
 }
 

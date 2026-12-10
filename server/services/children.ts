@@ -32,6 +32,7 @@ import {
 import { defaultNoteEducator, mayWriteNotes, notesOf } from './childNotes'
 import { staleDocumentReview, staleDocumentTypes } from './documentReview'
 import { childOrder } from './childSort'
+import { ALL_DAYS, moveDays } from './moveDays'
 import { assertGroup, listGroups } from './groups'
 import { meetingsOf, overviewMeetingsOf } from './parentMeetings'
 import { developmentDocOf } from './reminders'
@@ -692,8 +693,10 @@ export function listArchive(db: Db, facilityId: number, today: IsoDate): Archive
  * (the target's name as stored with it, and the move day) while the record's leaving day is the one the move set or an
  * earlier one (before the move day) – not after the move was undone and the child left again later; `canUnleave` is
  * false while the new record of a move exists (unleaveChild answers 409 child_moved_away). `movedBeforeStart`: that move
- * left the record with an empty stay (neverStarted) – 'sameDay' when it was on the day the record itself was moved in
- * (a move corrected right away), 'beforeStart' otherwise (moved on or before its entry day).
+ * came before the record started (neverStarted, or no entry day at all: a Vormerkung or an undated contract), so no
+ * leaving day is shown – 'moveDay' when the record still has an entry of the move day (stamped or absent, see
+ * moveDays: the child was expected or there that day), else 'sameDay' when it was on the day the record itself was
+ * moved in (a move corrected right away), else 'beforeStart'.
  */
 function movesAway(
   db: Db, rows: { id: number; leftOn: IsoDate | null; entryDate: IsoDate | null; facilitySince: IsoDate | null }[],
@@ -710,12 +713,15 @@ function movesAway(
       if (move.toChildId !== null) blocked.add(move.fromChildId!)
     }
   }
+  const attended = moveDays(db, rows, ALL_DAYS.from, ALL_DAYS.to)
   return new Map(rows.map((row) => {
     const move = latest.get(row.id)
     const movedTo = move && row.leftOn !== null && row.leftOn < move.date ? move : null
     return [row.id, {
       movedTo,
-      movedBeforeStart: movedTo === null || !neverStarted(row) ? null : row.facilitySince === movedTo.date ? 'sameDay' : 'beforeStart',
+      movedBeforeStart: movedTo === null || (row.entryDate !== null && !neverStarted(row))
+        ? null
+        : attended.get(row.id)?.date === movedTo.date ? 'moveDay' : row.facilitySince === movedTo.date ? 'sameDay' : 'beforeStart',
       canUnleave: !blocked.has(row.id),
     }]
   }))

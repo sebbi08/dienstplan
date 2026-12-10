@@ -110,6 +110,16 @@ describe('§ 34 IfSG cases', () => {
       expect(() => create({ onsetDate: '2026-11-16' })).not.toThrow()
       expect(absenceOf(lena)).toBe('sick')
     })
+
+    it('answers 403 before telling the move-in day to staff without rights on the child', () => {
+      db.update(children).set({ facilitySince: TODAY }).where(eq(children.id, lena)).run()
+      db.update(children).set({ facilitySince: TODAY }).where(eq(children.id, max)).run()
+      const tom = addEmployee(db, 'Tom', { groupId: mice })
+      const miceStaff = { ...asChildViewer(addUser(db, 'tom', 'group_lead', tom)), groups: { own: mice, readable: [] } }
+      expect(errorCode(() => create({ date: '2026-11-17', onsetDate: '2026-11-16' }, miceStaff))).toBe('group_read_only')
+      // Their own group's child gets the clear refusal.
+      expect(errorCode(() => create({ childId: max, date: '2026-11-17', onsetDate: '2026-11-16' }, miceStaff))).toBe('ifsg_before_record_start')
+    })
   })
 
   describe('the block at „Kommt“', () => {

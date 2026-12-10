@@ -13,8 +13,8 @@ import { errorMessage } from '~/utils/errors'
  * school_start_reached).
  */
 /**
- * `notStarted`: the record's first day (recordStart) is today or later, so after the move it is shown without a leaving
- * day (ArchivedChildDto.movedBeforeStart); the intro then does not name „Austritt gestern“.
+ * `notStarted`: the record has no entry day or its first day (recordStart) is today or later, so after the move it is
+ * shown without a leaving day (ArchivedChildDto.movedBeforeStart); the intro then does not name „Austritt gestern“.
  */
 const props = defineProps<{ childId: number; targets: { id: number; name: string }[]; notStarted: boolean }>()
 const emit = defineEmits<{ moved: [] }>()

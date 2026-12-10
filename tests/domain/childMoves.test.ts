@@ -143,5 +143,6 @@ describe('the line of a record moved away (archive and „Abmeldung“)', () => 
     expect(movedAwayText(movedTo, null)).toBe('verschoben in: Krippe am 13.10.2026')
     expect(movedAwayText(movedTo, 'beforeStart')).toBe('vor Beginn verschoben in: Krippe am 13.10.2026')
     expect(movedAwayText(movedTo, 'sameDay')).toBe('am 13.10.2026 hierher verschoben und am selben Tag weiter verschoben in: Krippe')
+    expect(movedAwayText(movedTo, 'moveDay')).toBe('am 13.10.2026 verschoben in: Krippe')
   })
 })
