@@ -5694,6 +5694,13 @@ man sie nicht mit dem Aushang verwechselt.
   Ausdruck. Im Ausdruck ist die Spalte dafür etwas breiter und die Zeit etwas kleiner, sodass z. B. „7:15–16:45“ in eine
   Zeile passt; ist sie doch zu breit, bricht sie nach dem Strich um und läuft nie in die Spalte Info 1 mit den
   Terminen. Die ganze Zeit steht auch im Tooltip („Öffnungszeit ‹Gruppe›: 7:15–16:45“).
+- **„Dienste als Kürzel“:** Jeder, der den Plan drucken darf, kann auf der Druckseite dieses Häkchen setzen (aus, wenn
+  die Seite geöffnet wird; es wird nicht gemerkt, gilt auch für „PDF herunterladen“). Dann steht bei einem Dienst statt
+  „7:00–15:00“ sein Kürzel (z. B. „F“) – aber nur, wenn die Zeiten noch die des Dienstes sind. Wurden sie für den Tag
+  geändert, ist es ein Dienst einer anderen Einrichtung (Aushilfe) oder wurden die Zeiten von Hand eingetragen, stehen
+  wie sonst die Zeiten. Die Pausenzeile darunter erscheint dann nur, wenn die Pause von der des Dienstes abweicht.
+  Abwesenheiten, Pausen-Einträge, Homeoffice, Gruppe und Legende bleiben gleich; die Legende unten („F = Frühdienst
+  7:00–15:00“) erklärt die Kürzel. Am Bildschirm bleibt der Plan unverändert.
 
 ### Stunden nur für Planbearbeiter, Ausdruck ohne Stunden
 

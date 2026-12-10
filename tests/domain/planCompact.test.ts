@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dayInfoLines, escapeClosesOverview, noticesSummary, notificationCounts, readInfoHidden, writeInfoHidden } from '../../app/utils/planCompact'
 import {
-  PRINT_MIN_ZOOM, PRINT_PAGE_WIDTH, PRINT_WIDTHS, planColumnKinds, printHeadingNotes, printLayout, printSearch, type PrintColumnKind,
+  PRINT_MIN_ZOOM, PRINT_PAGE_WIDTH, PRINT_WIDTHS, planColumnKinds, printHeadingNotes, printLayout, printSearch, printedShift, type PrintColumnKind,
 } from '../../app/utils/planPrint'
 import { printFileName } from '../../app/utils/printFileName'
 import { PDF_PATH } from '../../server/utils/pdf'
@@ -248,9 +248,69 @@ describe('the PDF page of the plan printout', () => {
     expect(PDF_PATH.test(`/print/2026/12${search}`)).toBe(true)
   })
 
+  // „Dienste als Kürzel“ goes last, with or without the others.
+  it.each([
+    [null, false, false, '?short=1'],
+    [3, false, false, '?group=3&short=1'],
+    [null, true, false, '?internal=1&short=1'],
+    [null, false, true, '?hours=1&short=1'],
+    [3, true, true, '?group=3&internal=1&hours=1&short=1'],
+  ] as const)('with „Dienste als Kürzel“: group %s, internal %s, hours %s → „%s“, accepted for the PDF', (group, internal, hours, expected) => {
+    const search = printSearch({ group, internal, hours, short: true })
+    expect(search).toBe(expected)
+    expect(PDF_PATH.test(`/print/2026/12${search}`)).toBe(true)
+  })
+
   it('is what the print page passes to „PDF herunterladen“', () => {
     expect(source('pages/print/[year]/[month].vue'))
-      .toContain('const search = computed(() => printSearch({ group: group.value, internal: internal.value, hours: hours.value }))')
+      .toContain('const search = computed(() => printSearch({ group: group.value, internal: internal.value, hours: hours.value, short: short.value }))')
+  })
+
+  it('offers „Dienste als Kürzel“ to everyone who prints, not remembered, hidden in the printout', () => {
+    const page = source('pages/print/[year]/[month].vue')
+    expect(page).toContain('<UCheckbox v-model="short" :label="de.plan.printShort" :description="de.plan.printShortHint" class="print:hidden" />')
+    expect(page).toContain(':print-short="short"')
+    expect(page).not.toMatch(/localStorage|useCookie/)
+  })
+})
+
+describe('„Dienste als Kürzel“ in the printout', () => {
+  // Frühdienst 7:00–15:00 with a standard break 12:00–12:30; Spät without a break; one without a Kürzel.
+  const templates = [
+    { id: 1, shortLabel: 'F', start: 420, end: 900, breakStart: 720, breakEnd: 750 },
+    { id: 2, shortLabel: 'S', start: 600, end: 1080, breakStart: null, breakEnd: null },
+    { id: 3, shortLabel: ' ', start: 480, end: 960, breakStart: null, breakEnd: null },
+  ]
+  const shift = (overrides: Partial<Parameters<typeof printedShift>[0]> = {}): Parameters<typeof printedShift>[0] => ({
+    kind: 'shift', templateId: 1, start: 420, end: 900, breakStart: 720, breakEnd: 750, ...overrides,
+  })
+
+  it('prints the Kürzel for a shift with its Dienst\'s times, without the standard break line', () => {
+    expect(printedShift(shift(), templates)).toEqual({ shortLabel: 'F', showBreak: false })
+    expect(printedShift(shift({ templateId: 2, start: 600, end: 1080, breakStart: null, breakEnd: null }), templates))
+      .toEqual({ shortLabel: 'S', showBreak: false })
+  })
+
+  it('keeps the times when they were changed for the day, or without a Dienst or Kürzel', () => {
+    expect(printedShift(shift({ start: 450 }), templates)).toBeNull()
+    expect(printedShift(shift({ end: 930 }), templates)).toBeNull()
+    expect(printedShift(shift({ templateId: null }), templates)).toBeNull()
+    expect(printedShift(shift({ kind: 'special', templateId: null }), templates)).toBeNull()
+    // A Dienst of another facility (a help-out) is not in the plan's legend.
+    expect(printedShift(shift({ templateId: 99 }), templates)).toBeNull()
+    expect(printedShift(shift({ templateId: 3, start: 480, end: 960, breakStart: null, breakEnd: null }), templates)).toBeNull()
+  })
+
+  it('shows the break line when the break differs from the Dienst\'s, none without a break', () => {
+    expect(printedShift(shift({ breakStart: 750, breakEnd: 780 }), templates)).toEqual({ shortLabel: 'F', showBreak: true })
+    expect(printedShift(shift({ templateId: 2, start: 600, end: 1080, breakStart: 780, breakEnd: 810 }), templates))
+      .toEqual({ shortLabel: 'S', showBreak: true })
+    expect(printedShift(shift({ breakStart: null, breakEnd: null }), templates)).toEqual({ shortLabel: 'F', showBreak: false })
+  })
+
+  it('is used by the print view only: the plan on screen keeps the times', () => {
+    const grid = source('components/plan/PlanGrid.vue')
+    expect(grid).toContain('const shortOf = (entry: EntryDto) => (props.print && props.printShort ? printedShift(entry, props.plan.templates) : null)')
   })
 })
 

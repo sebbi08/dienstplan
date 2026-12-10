@@ -668,6 +668,8 @@ export const de = {
     printHours: 'Stunden mitdrucken (nur für die Leitung)',
     printHoursHint: 'Plus-/Minusstunden, Soll/Ist-Differenz der Wochen, Übertrag, erfasste Zeiten und die Zeile „Längere Abwesenheit“. Sonst stehen sie nicht im Ausdruck – Ausdrucke hängen oft aus.',
     printHoursNote: 'mit Stunden – nicht aushängen',
+    printShort: 'Dienste als Kürzel',
+    printShortHint: 'Statt der Zeiten steht das Kürzel des Dienstes (z. B. „F“), wenn die Zeiten wie beim Dienst sind; geänderte Zeiten bleiben stehen. Die Legende unten erklärt die Kürzel.',
     week: (number: number) => `KW ${number}`, weekHint: 'Soll/Ist-Differenz der Woche',
     headerToday: 'heute', headerPlanned: 'mit Plan',
     balanceTodayHint: 'Überstunden: Stand heute (nur bis heute geleistete bzw. geplante Tage)',

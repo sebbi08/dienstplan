@@ -11,14 +11,20 @@ import { chipClasses } from '~/utils/colors'
 const props = defineProps<{
   /** closureDayTraining: a Fortbildung on a Schließtag, shown with its time only (shownCellEntries). */
   entry: EntryDto & { closureDayTraining?: true }; removable?: boolean; editable?: boolean; cellTitle?: string; groupName?: string | null
+  /** „Dienste als Kürzel“ (print view, printedShift): the Dienst's Kürzel instead of the times, the break line only if it differs. */
+  short?: { shortLabel: string; showBreak: boolean } | null
 }>()
 const emit = defineEmits<{ remove: [id: number] }>()
 
 /** Additional breaks carry "[h:mm–h:mm]" as label; show them as "Pause h:mm–h:mm". */
-const text = computed(() => (props.entry.kind === 'break' ? de.plan.breakEntry(props.entry.label.slice(1, -1)) : props.entry.label))
+const text = computed(() => {
+  if (props.short) return props.short.shortLabel
+  return props.entry.kind === 'break' ? de.plan.breakEntry(props.entry.label.slice(1, -1)) : props.entry.label
+})
 /** The break inside a shift (fixed or changed), shown as its own red line under the shift time. */
 const breakText = computed(() => {
   const { breakStart, breakEnd } = props.entry
+  if (props.short && !props.short.showBreak) return null
   return breakStart !== null && breakEnd !== null ? de.plan.breakEntry(`${formatTime(breakStart)}–${formatTime(breakEnd)}`) : null
 })
 const title = computed(() => {

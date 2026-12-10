@@ -1,5 +1,5 @@
 import { INTERNAL_QUERY } from '#shared/domain/calendarEvents'
-import type { ReleaseDto } from '#shared/types/api'
+import type { EntryDto, ReleaseDto, TemplateDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDateTime } from '~/utils/format'
 
@@ -12,17 +12,43 @@ import { formatDateTime } from '~/utils/format'
 
 /** „Stunden mitdrucken“ in the print view's query (`&hours=1`; also passed on to the plan route and the PDF). */
 export const PRINT_HOURS_QUERY = 'hours'
+/**
+ * „Dienste als Kürzel“ in the print view's query (`&short=1`; chosen each time, also for the PDF; the plan route does
+ * not need it – only the print view shows the cells differently, see `printedShift`).
+ */
+export const PRINT_SHORT_QUERY = 'short'
 
 /**
- * The print view's choices for the PDF page („PDF herunterladen“): `?group=…&internal=1&hours=1`, each only when chosen,
- * always in this order – PDF_PATH (server/utils/pdf.ts) accepts no other.
+ * The print view's choices for the PDF page („PDF herunterladen“): `?group=…&internal=1&hours=1&short=1`, each only when
+ * chosen, always in this order – PDF_PATH (server/utils/pdf.ts) accepts no other.
  */
-export function printSearch(choice: { group: number | null; internal: boolean; hours: boolean }): string {
+export function printSearch(choice: { group: number | null; internal: boolean; hours: boolean; short?: boolean }): string {
   const query = new URLSearchParams({
     ...(choice.group ? { group: String(choice.group) } : {}), ...(choice.internal ? { [INTERNAL_QUERY]: '1' } : {}),
-    ...(choice.hours ? { [PRINT_HOURS_QUERY]: '1' } : {}),
+    ...(choice.hours ? { [PRINT_HOURS_QUERY]: '1' } : {}), ...(choice.short ? { [PRINT_SHORT_QUERY]: '1' } : {}),
   })
   return query.size ? `?${query}` : ''
+}
+
+/**
+ * A shift printed as its Dienst's Kürzel („Dienste als Kürzel“): only an entry of kind 'shift' made from one of the
+ * plan's Dienste (`templateId` found in `plan.templates`, so the legend at the bottom explains it) with a Kürzel, whose
+ * start and end are still the Dienst's times. Times changed for that day, a Dienst without Kürzel, one of another
+ * facility (a help-out) or no Dienst at all (times typed by hand, special shifts): null – the times are printed as
+ * without the option. `showBreak`: the break line under it only when the entry's break is not the Dienst's own (another
+ * break, or one where the Dienst has none); a Dienst's standard break is part of the Kürzel. An entry without a break
+ * shows none, as always.
+ */
+export function printedShift(
+  entry: Pick<EntryDto, 'kind' | 'templateId' | 'start' | 'end' | 'breakStart' | 'breakEnd'>,
+  templates: readonly Pick<TemplateDto, 'id' | 'shortLabel' | 'start' | 'end' | 'breakStart' | 'breakEnd'>[],
+): { shortLabel: string; showBreak: boolean } | null {
+  if (entry.kind !== 'shift' || entry.templateId === null) return null
+  const template = templates.find(candidate => candidate.id === entry.templateId)
+  const shortLabel = template?.shortLabel.trim() ?? ''
+  if (!template || shortLabel === '' || entry.start !== template.start || entry.end !== template.end) return null
+  const hasBreak = entry.breakStart !== null && entry.breakEnd !== null
+  return { shortLabel, showBreak: hasBreak && (entry.breakStart !== template.breakStart || entry.breakEnd !== template.breakEnd) }
 }
 
 /** The page's content width in CSS px: A4 landscape (297 mm) minus 2 × 8 mm margin (app/assets/css/main.css), 96 px per inch. */

@@ -8,7 +8,7 @@ import { errorCode, errorMessage } from '~/utils/errors'
 import { monthTitle } from '~/utils/format'
 import { planBlocks, shownGroup } from '~/utils/groups'
 import { planWithoutHidden } from '~/utils/longAbsence'
-import { PRINT_HOURS_QUERY, planColumnKinds, printHeadingNotes, printLayout, printSearch } from '~/utils/planPrint'
+import { PRINT_HOURS_QUERY, PRINT_SHORT_QUERY, planColumnKinds, printHeadingNotes, printLayout, printSearch } from '~/utils/planPrint'
 import { printFileName } from '~/utils/printFileName'
 
 definePageMeta({ layout: false })
@@ -39,6 +39,14 @@ const hours = computed({
   get: () => mayPrintHours.value && route.query[PRINT_HOURS_QUERY] === '1',
   set: value => router.replace({ query: { ...route.query, [PRINT_HOURS_QUERY]: value ? '1' : undefined } }),
 })
+/**
+ * „Dienste als Kürzel“ (`&short=1`, for everyone who may print, not remembered; also for the PDF): a shift with its
+ * Dienst's times prints as the Kürzel, the legend below explains them (printedShift). Only the print view uses it.
+ */
+const short = computed({
+  get: () => route.query[PRINT_SHORT_QUERY] === '1',
+  set: value => router.replace({ query: { ...route.query, [PRINT_SHORT_QUERY]: value ? '1' : undefined } }),
+})
 const { data: plan, error } = await useFetch<MonthPlanDto>(`/api/plan/${year}/${month}`, {
   query: computed(() => ({
     [PRINT_QUERY]: '1', ...(internal.value ? { [INTERNAL_QUERY]: '1' } : {}), ...(hours.value ? { [PRINT_HOURS_QUERY]: '1' } : {}),
@@ -51,8 +59,8 @@ const group = computed(() => (plan.value ? shownGroup(plan.value, Number(route.q
 const groupName = computed(() => plan.value?.groups.find(candidate => candidate.id === group.value)?.name ?? null)
 // „-intern“ at the end with „Interne Termine mitdrucken“, „-mit-Stunden“ with „Stunden mitdrucken“ (printFileName).
 const fileName = computed(() => printFileName(['Dienstplan', year, String(month).padStart(2, '0'), groupName.value], internal.value, hours.value))
-/** What the PDF page needs too, in the order PDF_PATH accepts (printSearch): the group, „Interne Termine“, „Stunden“. */
-const search = computed(() => printSearch({ group: group.value, internal: internal.value, hours: hours.value }))
+/** What the PDF page needs too, in the order PDF_PATH accepts (printSearch): the group, „Interne Termine“, „Stunden“, „Kürzel“. */
+const search = computed(() => printSearch({ group: group.value, internal: internal.value, hours: hours.value, short: short.value }))
 
 /**
  * A4 landscape: the plan in its fixed print widths, scaled down to the page width; a plan too wide for that (many people)
@@ -88,6 +96,7 @@ const partNotes = computed(() => {
         v-if="mayPrintHours" v-model="hours" :label="de.plan.printHours" :description="de.plan.printHoursHint"
         class="print:hidden"
       />
+      <UCheckbox v-model="short" :label="de.plan.printShort" :description="de.plan.printShortHint" class="print:hidden" />
       <PrintActions :file-name="fileName" :search="search" />
     </div>
     <p v-if="error" class="text-red-700">{{ errorText }}</p>
@@ -105,7 +114,7 @@ const partNotes = computed(() => {
             {{ note.text }}
           </span>
         </div>
-        <PlanGrid :plan="printed ?? plan" :group-filter="group" :print-part="part" :print-zoom="layout!.zoom" print />
+        <PlanGrid :plan="printed ?? plan" :group-filter="group" :print-part="part" :print-zoom="layout!.zoom" :print-short="short" print />
       </template>
       <PlanLongAbsences :plan="plan" :group-filter="group" print class="mt-2 print:mt-1" />
       <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs print:mt-1 print:break-inside-avoid">
