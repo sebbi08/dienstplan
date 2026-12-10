@@ -540,13 +540,22 @@ Beobachtungsbogen bleibt also offen.
   **neuen** Einrichtung erscheint das Kind dann erst **ab dem nächsten Tag** (am Verschiebetag weder in der Tagesliste
   noch in der Monatsübersicht oder bei „Kinder heute“, also auch nicht „noch nicht da“ oder „unentschuldigt“); der Tag
   zählt nur einmal, in der alten Einrichtung. Ohne Eintrag am Verschiebetag steht das Kind in der alten Einrichtung nur
-  bis zum Vortag und in der neuen schon ab dem Verschiebetag. Das gilt auch für die Akte dazwischen beim
-  Weiterverschieben am selben Tag (siehe unten).
+  bis zum Vortag und in der neuen schon ab dem Verschiebetag. Entschieden wird das beim Verschieben und gespeichert –
+  wird die alte Akte später gelöscht, bleibt der Verschiebetag in der neuen Einrichtung trotzdem leer. Wird am selben
+  Tag weiter- oder zurückverschoben (siehe unten), gilt das für die ganze Kette: Nur die Akte mit dem Eintrag zeigt den
+  Tag, alle späteren Akten erscheinen erst ab dem nächsten Tag (auch bei einem Zurückverschieben in dieselbe
+  Einrichtung steht das Kind dort an dem Tag nur einmal), und der Hinweis nennt die Einrichtung, in der das Kind am Ende
+  des Tages ist. **Meldung nach § 34 IfSG an diesem Tag:** Sie lässt sich am Verschiebetag in keiner der Einrichtungen
+  anlegen (die alte Zeile ist schreibgeschützt, in der neuen steht das Kind noch nicht in der Liste). Sie wird am
+  nächsten Tag in der neuen Einrichtung wie sonst aus der Tagesliste angelegt (von allen, die dort die Anwesenheit
+  führen dürfen, solange das Kind noch keine Gruppe hat); als Erkrankungsbeginn kann dabei der Verschiebetag oder ein
+  früherer Tag eingetragen werden, als Tag der Meldung zählt der nächste Tag.
 - Übernommene **Unfallberichte** tragen in der neuen Akte „aus ‹Einrichtung› übernommen“ und zählen nicht in der
   Unfall-Übersicht und den Erinnerungen der neuen Einrichtung – sie bleiben ein Unfall der alten Einrichtung.
 - **„Verschieben“** legt in der neuen Einrichtung eine **neue Akte** an: Stammdaten, Kontaktverbote und **Kopien** des
   Angehakten (Dateien als eigene Kopie, nichts wird geteilt). Ohne Gruppe, Betreuungsform und Bezugserzieher; sie zählt
-  ab dem Verschiebetag. Ein **Austrittsdatum** der alten Akte geht nur mit, wenn es nicht vor dem Beginn der neuen
+  ab dem Verschiebetag (in der Anwesenheit erst ab dem nächsten Tag, wenn die alte Akte am Verschiebetag einen Eintrag
+  hat – siehe oben). Ein **Austrittsdatum** der alten Akte geht nur mit, wenn es nicht vor dem Beginn der neuen
   Akte liegt (Verschiebetag bzw. ein späterer Eintritt) – z. B. „wechselt jetzt, geht im Sommer“. Ein früheres
   Austrittsdatum (das Kind war schon abgemeldet) geht nicht mit: Sonst wäre die neue Akte sofort archiviert und
   schreibgeschützt. Die neue Akte ist dann aktiv (bzw. geplant) und lässt sich bearbeiten. Meldet die Ziel-Einrichtung
@@ -574,7 +583,8 @@ Beobachtungsbogen bleibt also offen.
   Akte wird gleich weiter verschoben. Die Akte dazwischen hat dann nie gegolten – sie zählt nirgends (Belegung, Listen,
   Statistik; nur ein dort schon gestempelter Aufenthalt des Tages steht in deren Anwesenheit, siehe oben) und steht im
   Archiv und in der Akte ohne Austrittsdatum als **„am ‹Datum› hierher verschoben und am selben Tag weiter verschoben
-  in: ‹Einrichtung›“** (war das Kind dort an dem Tag schon eingestempelt: „am ‹Datum› verschoben in: ‹Einrichtung›“).
+  in: ‹Einrichtung›“** (hat die Akte dort für den Tag schon einen Aufenthalt oder eine Abwesenheit: „am ‹Datum› verschoben in:
+  ‹Einrichtung›“).
   Gelöscht wird sie nach der normalen Löschfrist.
 - **Verschiebe-Protokoll:** Beide Akten zeigen oben den Abschnitt „Verschiebe-Protokoll“ – in der alten „Gewechselt nach
   …“, in der neuen „Gekommen aus …“ – mit **Übernommen**, **Nicht übernommen**, **Geleert** und **Zum Nacharbeiten**

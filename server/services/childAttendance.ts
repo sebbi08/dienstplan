@@ -73,7 +73,8 @@ function attendanceDays(db: Db, rows: ChildRow[], from: IsoDate, to: IsoDate) {
  */
 function attendanceChild(db: Db, viewer: ChildViewer, childId: number, date: IsoDate): ChildRow {
   const row = loadChild(db, viewer.facilityId, childId)
-  if (!attendanceDays(db, [row], date, date).listed(row, date)) throw new ServiceError(404, 'child_not_found')
+  // The cheap test first: a left or not yet entered record needs no look at the moves.
+  if (!activeOn(row, date) || hiddenArrivals(db, [row], date, date).has(row.id)) throw new ServiceError(404, 'child_not_found')
   return row
 }
 

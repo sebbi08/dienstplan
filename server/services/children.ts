@@ -32,7 +32,7 @@ import {
 import { defaultNoteEducator, mayWriteNotes, notesOf } from './childNotes'
 import { staleDocumentReview, staleDocumentTypes } from './documentReview'
 import { childOrder } from './childSort'
-import { ALL_DAYS, moveDays } from './moveDays'
+import { entriesOn } from './moveDays'
 import { assertGroup, listGroups } from './groups'
 import { meetingsOf, overviewMeetingsOf } from './parentMeetings'
 import { developmentDocOf } from './reminders'
@@ -713,15 +713,23 @@ function movesAway(
       if (move.toChildId !== null) blocked.add(move.fromChildId!)
     }
   }
-  const attended = moveDays(db, rows, ALL_DAYS.from, ALL_DAYS.to)
-  return new Map(rows.map((row) => {
+  const movedOf = (row: (typeof rows)[number]) => {
     const move = latest.get(row.id)
-    const movedTo = move && row.leftOn !== null && row.leftOn < move.date ? move : null
+    return move && row.leftOn !== null && row.leftOn < move.date ? move : null
+  }
+  const notStarted = (row: (typeof rows)[number]) => row.entryDate === null || neverStarted(row)
+  // Only the move day of each not-started record moved away is looked up (an entry then names it neutrally).
+  const attended = entriesOn(db, rows.flatMap((row) => {
+    const movedTo = movedOf(row)
+    return movedTo && notStarted(row) ? [{ childId: row.id, date: movedTo.date }] : []
+  }))
+  return new Map(rows.map((row) => {
+    const movedTo = movedOf(row)
     return [row.id, {
       movedTo,
-      movedBeforeStart: movedTo === null || (row.entryDate !== null && !neverStarted(row))
+      movedBeforeStart: movedTo === null || !notStarted(row)
         ? null
-        : attended.get(row.id)?.date === movedTo.date ? 'moveDay' : row.facilitySince === movedTo.date ? 'sameDay' : 'beforeStart',
+        : attended.has(row.id) ? 'moveDay' : row.facilitySince === movedTo.date ? 'sameDay' : 'beforeStart',
       canUnleave: !blocked.has(row.id),
     }]
   }))

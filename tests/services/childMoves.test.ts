@@ -12,6 +12,7 @@ import { createConsentQuestion, listConsentQuestions } from '../../server/servic
 import { setChildRetentionYears } from '../../server/services/appSettings'
 import { occupancyTable } from '../../server/services/occupancy'
 import { blockingIfsgCase, listIfsgCases } from '../../server/services/ifsg'
+import { createIfsgCase } from '../../server/services/ifsgCases'
 import { listAccidentOverview, listChildAccidents } from '../../server/services/accidents'
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { CHILD_MOVE_BLOCKS, type ChildMoveSelection } from '../../shared/domain/childMoves'
@@ -770,6 +771,64 @@ describe('moving a child that left or has not started', () => {
       expect(dayRow(1, plain)).toBeNull()
       expect(monthRow(1, plain)!.cells[TODAY]).toBeUndefined()
       expect(monthRow(1, plain)!.movedAway).toBeNull()
+      // Stored with the move: only the moves with an entry that day keep it in the old facility.
+      expect(db.select({ from: childMoves.fromChildId, keeps: childMoves.arrivesNextDay }).from(childMoves).all())
+        .toEqual([{ from: sick, keeps: true }, { from: noted, keeps: false }, { from: plain, keeps: false }])
+    })
+
+    it('follows a same-day chain from a stamped first record (A→B→C): only A shows the day, named after the last facility', () => {
+      const hort = addFacility(db, 'Hort')
+      const a = addChild(db, 1, { firstName: 'Anna' })
+      stampedToday(a)
+      const b = moveChildToFacility(db, a, krippe, NOW)
+      const c = moveChildToFacility(db, b, hort, NOW)
+      expect(dayRow(1, a)).toMatchObject({ status: 'gone', movedAway: { facilityName: 'Hort' } })
+      expect(monthRow(1, a)).toMatchObject({ movedAway: { date: TODAY, facilityName: 'Hort' } })
+      expect(dayRow(krippe, b)).toBeNull()
+      expect(dayRow(hort, c)).toBeNull()
+      expect(monthRow(hort, c)!.cells[TODAY]).toBeUndefined()
+      expect(childCountsToday(db, hort, NOW).total).toMatchObject({ notYet: 0, gone: 0 })
+      expect(childCountsToday(db, 1, NOW).total.gone).toBe(1)
+    })
+
+    it('lists the child once when it is moved straight back the same day (X→Y→X)', () => {
+      const a = addChild(db, 1, { firstName: 'Anna' })
+      db.insert(childAttendanceDays).values({ childId: a, date: TODAY, absence: 'sick' }).run()
+      const y = moveChildToFacility(db, a, krippe, NOW)
+      const back = moveChildToFacility(db, y, 1, NOW)
+      const rows = getAttendanceDay(db, traegerOf(1), TODAY, NOW).children.filter(child => child.firstName === 'Anna')
+      expect(rows.map(row => [row.childId, row.status])).toEqual([[a, 'sick']])
+      expect(getAttendanceMonth(db, traegerOf(1), 2026, 10, NOW).groups.flatMap(group => group.children)
+        .filter(child => child.cells[TODAY] !== undefined && child.name.endsWith('Anna')).map(child => child.childId)).toEqual([a])
+      // From tomorrow on the record that came back is the child here.
+      expect(getAttendanceDay(db, traegerOf(1), '2026-10-14', NOW).children.filter(child => child.firstName === 'Anna').map(row => row.childId))
+        .toEqual([back])
+    })
+
+    it('keeps the move day hidden in the new facility after the old record is deleted, never „unentschuldigt“', () => {
+      const a = addChild(db, 1, { firstName: 'Anna' })
+      stampedToday(a)
+      const a2 = moveChildToFacility(db, a, krippe, NOW)
+      deleteChild(db, 1, a)
+      expect(dayRow(krippe, a2)).toBeNull()
+      // Weeks later the month table still has no cell for the move day.
+      const later = new Date('2026-11-20T09:00:00.000Z')
+      const month = getAttendanceMonth(db, traegerOf(krippe), 2026, 10, later).groups.flatMap(group => group.children).find(child => child.childId === a2)!
+      expect(month.cells[TODAY]).toBeUndefined()
+      expect(month.cells['2026-10-14']).toBeDefined()
+    })
+
+    it('takes a § 34 IfSG case on the next day in the new facility, with the onset on the move day', () => {
+      const a = addChild(db, 1, { firstName: 'Anna' })
+      stampedToday(a)
+      const a2 = moveChildToFacility(db, a, krippe, NOW)
+      const leitung = traegerOf(krippe)
+      const input = { childId: a2, disease: 'masern', kind: 'sick' as const, onsetDate: TODAY, ruleVariant: null, ruleDate: null }
+      // Not on the move day (the day is the old facility's; the old record is read-only).
+      expect(errorCode(() => createIfsgCase(db, leitung, { ...input, date: TODAY }, NOW))).toBe('child_not_found')
+      const tomorrow = new Date('2026-10-14T08:30:00.000Z')
+      expect(() => createIfsgCase(db, leitung, { ...input, date: '2026-10-14' }, tomorrow)).not.toThrow()
+      expect(dayRow(krippe, a2)).toBeNull()
     })
   })
 

@@ -22,6 +22,7 @@ import { answersWithoutQuestion, copyAnswers } from './childConsents'
 import { childFormPdfsForMove, copyChildFormPdfs } from './childFormPdfs'
 import { copyChildForms, seesInfoForms } from './childForms'
 import { recordStartGroup, registerLeaving, settleDue } from './childGroupChanges'
+import { keepsMoveDay } from './moveDays'
 import { copyNotes } from './childNotes'
 import { readableChild } from './children'
 import { schoolNameOf, schoolStaysOnMove } from './contacts'
@@ -254,6 +255,9 @@ export function moveChildToFacility(
     // A change due up to the leaving day that the daily run has not applied yet belongs to the old record: applied first,
     // so the protocol clears the group the old record really ends in (later ones are deleted with the leaving below).
     settleDue(tx, childId, yesterday, now)
+    // Today stays the old facility's in the attendance when the child has an entry here today or came in by such a
+    // move today; decided now and stored, so later changes (deleting the old record) do not move the day.
+    const keepsDay = keepsMoveDay(tx, childId, today)
     const source = tx.select().from(children).where(eq(children.id, childId)).get()!
     const found = gather(tx, source, targetFacilityId, today)
     const selection = options.selection ?? fullSelection(found)
@@ -350,7 +354,7 @@ export function moveChildToFacility(
       fromChildId: childId, toChildId: newId, fromFacilityId: source.facilityId, toFacilityId: targetFacilityId,
       fromFacilityName: sourceName, toFacilityName: targetName, date: today,
       movedByUserId: movedBy.id, movedByName: movedBy.name, childName: `${source.firstName} ${source.lastName}`,
-      birthDate: source.birthDate, protocol: JSON.stringify(protocol), createdAt: at,
+      birthDate: source.birthDate, protocol: JSON.stringify(protocol), createdAt: at, arrivesNextDay: keepsDay,
     }).run()
     return newId
   })

@@ -1,65 +1,92 @@
-import { and, asc, gte, inArray, lte } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm'
 import type { IsoDate } from '../../shared/domain/types'
 import type { Db } from '../db/client'
-import { childAttendanceDays, childAttendanceStays, childMoves, children } from '../db/schema'
+import { childAttendanceDays, childAttendanceStays, childMoves } from '../db/schema'
 
-/** Wide enough for every move (`moveDays` over a record's whole life). */
-export const ALL_DAYS = { from: '0000-01-01', to: '9999-12-31' } as const
+/** Longest same-day chain followed for the „gewechselt in“ label (A→B→C is 2; a loop cannot run forever). */
+const MAX_CHAIN = 10
+
+/**
+ * The records among `pairs` that have an entry of their day – a stay or an absence (a day row with only a note or a
+ * planned pickup is none). Point lookups by record and day.
+ */
+export function entriesOn(db: Db, pairs: { childId: number; date: IsoDate }[]): Set<number> {
+  if (pairs.length === 0) return new Set()
+  const wanted = new Map(pairs.map(pair => [pair.childId, pair.date]))
+  const days = db.select({ id: childAttendanceDays.id, childId: childAttendanceDays.childId, date: childAttendanceDays.date, absence: childAttendanceDays.absence })
+    .from(childAttendanceDays)
+    .where(and(inArray(childAttendanceDays.childId, [...wanted.keys()]), inArray(childAttendanceDays.date, [...new Set(wanted.values())])))
+    .all().filter(day => wanted.get(day.childId) === day.date)
+  const withStay = new Set(days.length === 0 ? [] : db.selectDistinct({ dayId: childAttendanceStays.dayId }).from(childAttendanceStays)
+    .where(inArray(childAttendanceStays.dayId, days.map(day => day.id))).all().map(stay => stay.dayId))
+  return new Set(days.filter(day => day.absence !== null || withStay.has(day.id)).map(day => day.childId))
+}
+
+/**
+ * Whether a move of `childId` today keeps the day in its old facility (child_moves.arrives_next_day, decided once in the
+ * move): the record has an entry today, or it is itself the new record of such a move today (a same-day chain).
+ */
+export function keepsMoveDay(db: Db, childId: number, today: IsoDate): boolean {
+  if (entriesOn(db, [{ childId, date: today }]).has(childId)) return true
+  return db.select({ id: childMoves.id }).from(childMoves)
+    .where(and(eq(childMoves.toChildId, childId), eq(childMoves.date, today), eq(childMoves.arrivesNextDay, true))).get() !== undefined
+}
 
 /**
  * The move day of records that moved to another facility within `[from, to]`, when the record still shows up on it: the
- * move ended the record (left before the move day) and the record has an entry of that day – a stay (the move waits for
- * „Geht“) or an absence. Such a record has left, yet its facility keeps listing the child on that day, read-only, with
- * „gewechselt in ‹Einrichtung›“ (day list, month table, their prints, „Kinder heute“): the stay of the move day is
- * counted once, there, and the new record only shows up from the next day (`hiddenArrivals`). Also for a record moved
- * on again on the day it was moved in (A→B→C): B shows its own stay of that day. Keyed by the record's id.
+ * move ended the record (left before the move day) and the record has an entry of that day (`entriesOn`). Such a record
+ * has left, yet its facility keeps listing the child on that day, read-only, with „gewechselt in ‹Einrichtung›“ (day
+ * list, month table, their prints, „Kinder heute“): the day is counted once, there, and the new record only shows up
+ * from the next day (`hiddenArrivals`). The facility named is where the child ended up that day: a same-day chain
+ * (A→B→C, X→Y→X) is followed to its last move. Keyed by the record's id.
  */
 export function moveDays(
   db: Db, rows: { id: number; leftOn: IsoDate | null }[], from: IsoDate, to: IsoDate,
 ): Map<number, { date: IsoDate; facilityName: string }> {
   const left = new Map(rows.filter(row => row.leftOn !== null && row.leftOn < to).map(row => [row.id, row.leftOn!]))
-  const found = new Map<number, { date: IsoDate; facilityName: string }>()
-  if (left.size === 0) return found
+  const found = new Map<number, { date: IsoDate; facilityName: string; toChildId: number | null }>()
+  if (left.size === 0) return new Map()
   // Oldest first, so the latest move that ended the record wins (a move undone and done again).
-  for (const move of db.select({ childId: childMoves.fromChildId, date: childMoves.date, facilityName: childMoves.toFacilityName })
+  for (const move of db.select({ childId: childMoves.fromChildId, toChildId: childMoves.toChildId, date: childMoves.date, facilityName: childMoves.toFacilityName })
     .from(childMoves)
     .where(and(inArray(childMoves.fromChildId, [...left.keys()]), gte(childMoves.date, from), lte(childMoves.date, to)))
     .orderBy(asc(childMoves.date), asc(childMoves.id)).all()) {
-    if (left.get(move.childId!)! < move.date) found.set(move.childId!, { date: move.date, facilityName: move.facilityName })
+    if (left.get(move.childId!)! < move.date) found.set(move.childId!, { date: move.date, facilityName: move.facilityName, toChildId: move.toChildId })
   }
-  if (found.size === 0) return found
-  const days = db.select({ id: childAttendanceDays.id, childId: childAttendanceDays.childId, date: childAttendanceDays.date, absence: childAttendanceDays.absence })
-    .from(childAttendanceDays)
-    .where(and(inArray(childAttendanceDays.childId, [...found.keys()]), gte(childAttendanceDays.date, from), lte(childAttendanceDays.date, to)))
-    .all().filter(day => found.get(day.childId)!.date === day.date)
-  const withStay = new Set(days.length === 0 ? [] : db.selectDistinct({ dayId: childAttendanceStays.dayId }).from(childAttendanceStays)
-    .where(inArray(childAttendanceStays.dayId, days.map(day => day.id))).all().map(stay => stay.dayId))
-  const shown = new Set(days.filter(day => day.absence !== null || withStay.has(day.id)).map(day => day.childId))
-  for (const id of found.keys()) if (!shown.has(id)) found.delete(id)
-  return found
+  const shown = entriesOn(db, [...found].map(([childId, move]) => ({ childId, date: move.date })))
+  const result = new Map<number, { date: IsoDate; facilityName: string }>()
+  for (const [childId, move] of found) {
+    if (!shown.has(childId)) continue
+    result.set(childId, { date: move.date, facilityName: lastFacilityOfDay(db, move) })
+  }
+  return result
+}
+
+/** Follows the same-day chain from a move (the new record moved on the same day, and so on) to the last target's name. */
+function lastFacilityOfDay(db: Db, move: { date: IsoDate; facilityName: string; toChildId: number | null }): string {
+  let current = move
+  for (let step = 0; step < MAX_CHAIN && current.toChildId !== null; step += 1) {
+    const next = db.select({ toChildId: childMoves.toChildId, facilityName: childMoves.toFacilityName }).from(childMoves)
+      .where(and(eq(childMoves.fromChildId, current.toChildId), eq(childMoves.date, move.date)))
+      .orderBy(asc(childMoves.id)).all().at(-1)
+    if (!next) break
+    current = { date: move.date, facilityName: next.facilityName, toChildId: next.toChildId }
+  }
+  return current.facilityName
 }
 
 /**
- * New records of a move whose first day here (the move day, `facilitySince`, within `[from, to]`) is still the old
- * facility's: the old record shows the child on that day (`moveDays`). The new facility then has the child from the next
- * day on – not listed on the move day (no „noch nicht da“, never „unentschuldigt“), no stamping or absence there that
- * day. Keyed by the new record's id, the value is that move day. Without an entry of the old record that day the new
- * record counts from the move day as usual.
+ * New records whose move day (within `[from, to]`) is still the old facility's (child_moves.arrives_next_day, stored by
+ * the move): the new facility has the child from the next day on – not listed on the move day (no „noch nicht da“,
+ * never „unentschuldigt“), no stamping or absence there that day. Keyed by the new record's id, the value is that move
+ * day. A move without the flag lets the new record count from the move day as usual.
  */
 export function hiddenArrivals(
   db: Db, rows: { id: number; facilitySince: IsoDate | null }[], from: IsoDate, to: IsoDate,
 ): Map<number, IsoDate> {
-  const since = new Map(rows.filter(row => row.facilitySince !== null && row.facilitySince >= from && row.facilitySince <= to)
-    .map(row => [row.id, row.facilitySince!]))
-  const hidden = new Map<number, IsoDate>()
-  if (since.size === 0) return hidden
-  const moves = db.select({ fromChildId: childMoves.fromChildId, toChildId: childMoves.toChildId, date: childMoves.date })
-    .from(childMoves).where(inArray(childMoves.toChildId, [...since.keys()])).all()
-    .filter(move => move.fromChildId !== null && since.get(move.toChildId!) === move.date)
-  if (moves.length === 0) return hidden
-  const olds = db.select({ id: children.id, leftOn: children.leftOn }).from(children)
-    .where(inArray(children.id, moves.map(move => move.fromChildId!))).all()
-  const shown = moveDays(db, olds, from, to)
-  for (const move of moves) if (shown.get(move.fromChildId!)?.date === move.date) hidden.set(move.toChildId!, move.date)
-  return hidden
+  const ids = rows.filter(row => row.facilitySince !== null && row.facilitySince >= from && row.facilitySince <= to).map(row => row.id)
+  if (ids.length === 0) return new Map()
+  return new Map(db.select({ toChildId: childMoves.toChildId, date: childMoves.date }).from(childMoves)
+    .where(and(inArray(childMoves.toChildId, ids), eq(childMoves.arrivesNextDay, true), gte(childMoves.date, from), lte(childMoves.date, to)))
+    .all().map(move => [move.toChildId!, move.date]))
 }

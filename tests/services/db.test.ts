@@ -3259,6 +3259,29 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(count(sqlite, 'child_form_pdf_editors')).toBe(0)
   })
 
+  it('0166 keeps the move day in the old facility for earlier moves with an entry that day, also along a same-day chain', () => {
+    const { db, sqlite } = databaseAt('0165')
+    const D = '2026-10-13'
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES
+      (1, 1, 'K', 'A', '2022-03-15', 'x'), (2, 1, 'K', 'B', '2022-03-15', 'x'), (3, 1, 'K', 'C', '2022-03-15', 'x'),
+      (4, 1, 'K', 'D', '2022-03-15', 'x'), (5, 1, 'K', 'E', '2022-03-15', 'x'), (6, 1, 'K', 'F', '2022-03-15', 'x'),
+      (7, 1, 'K', 'G', '2022-03-15', 'x'), (8, 1, 'K', 'H', '2022-03-15', 'x'), (9, 1, 'K', 'I', '2022-03-15', 'x')`)
+    sqlite.exec(`INSERT INTO child_attendance_days (id, child_id, date, absence, note) VALUES
+      (1, 1, '${D}', NULL, ''), (2, 4, '${D}', 'sick', ''), (3, 6, '${D}', NULL, 'kommt später'), (4, 7, '2026-10-12', 'sick', '')`)
+    sqlite.exec(`INSERT INTO child_attendance_stays (day_id, arrived, left) VALUES (1, 480, 540)`)
+    const move = (id: number, from: number | null, to: number, date = D) =>
+      `(${id}, ${from ?? 'NULL'}, ${to}, 'Alt', 'Neu', '${date}', 'K', '2022-03-15', '{}', 'x')`
+    sqlite.exec(`INSERT INTO child_moves (id, from_child_id, to_child_id, from_facility_name, to_facility_name, date, child_name, birth_date, protocol, created_at) VALUES
+      ${[move(1, 1, 2), move(2, 2, 3), move(3, 4, 5), move(4, 6, 7), move(5, null, 8), move(6, 7, 9)].join(', ')}`)
+    migrateThrough(db, '0166')
+    // 1: stay that day; 2: next move of the hidden record 2 the same day; 3: absence; 4: only a note; 5: old record gone;
+    // 6: the record before had an entry on another day only.
+    expect(sqlite.prepare('SELECT id, arrives_next_day FROM child_moves ORDER BY id').all()).toEqual([
+      { id: 1, arrives_next_day: 1 }, { id: 2, arrives_next_day: 1 }, { id: 3, arrives_next_day: 1 },
+      { id: 4, arrives_next_day: 0 }, { id: 5, arrives_next_day: 0 }, { id: 6, arrives_next_day: 0 },
+    ])
+  })
+
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {
     const { db, sqlite } = databaseAt('0130')
     sqlite.exec(`INSERT INTO employees (id, name, short_name) VALUES (1, 'Anna', 'An')`)
