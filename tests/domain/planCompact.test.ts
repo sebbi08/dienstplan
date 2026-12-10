@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dayInfoLines, escapeClosesOverview, noticesSummary, notificationCounts, readInfoHidden, writeInfoHidden } from '../../app/utils/planCompact'
 import {
-  PRINT_MIN_ZOOM, PRINT_PAGE_WIDTH, PRINT_WIDTHS, planColumnKinds, printHeadingNotes, printLayout, printSearch, printedShift, type PrintColumnKind,
+  PRINT_MIN_ZOOM, PRINT_PAGE_WIDTH, PRINT_WIDTHS, planColumnKinds, printHeadingNotes, printLayout, printLegendItem, printSearch, printableShifts, printedShift, type PrintColumnKind,
 } from '../../app/utils/planPrint'
 import { printFileName } from '../../app/utils/printFileName'
 import { PDF_PATH } from '../../server/utils/pdf'
@@ -281,36 +281,53 @@ describe('„Dienste als Kürzel“ in the printout', () => {
     { id: 2, shortLabel: 'S', start: 600, end: 1080, breakStart: null, breakEnd: null },
     { id: 3, shortLabel: ' ', start: 480, end: 960, breakStart: null, breakEnd: null },
   ]
+  const printable = printableShifts(templates)
   const shift = (overrides: Partial<Parameters<typeof printedShift>[0]> = {}): Parameters<typeof printedShift>[0] => ({
     kind: 'shift', templateId: 1, start: 420, end: 900, breakStart: 720, breakEnd: 750, ...overrides,
   })
 
   it('prints the Kürzel for a shift with its Dienst\'s times, without the standard break line', () => {
-    expect(printedShift(shift(), templates)).toEqual({ shortLabel: 'F', showBreak: false })
-    expect(printedShift(shift({ templateId: 2, start: 600, end: 1080, breakStart: null, breakEnd: null }), templates))
+    expect(printedShift(shift(), printable)).toEqual({ shortLabel: 'F', showBreak: false })
+    expect(printedShift(shift({ templateId: 2, start: 600, end: 1080, breakStart: null, breakEnd: null }), printable))
       .toEqual({ shortLabel: 'S', showBreak: false })
   })
 
   it('keeps the times when they were changed for the day, or without a Dienst or Kürzel', () => {
-    expect(printedShift(shift({ start: 450 }), templates)).toBeNull()
-    expect(printedShift(shift({ end: 930 }), templates)).toBeNull()
-    expect(printedShift(shift({ templateId: null }), templates)).toBeNull()
-    expect(printedShift(shift({ kind: 'special', templateId: null }), templates)).toBeNull()
+    expect(printedShift(shift({ start: 450 }), printable)).toBeNull()
+    expect(printedShift(shift({ end: 930 }), printable)).toBeNull()
+    expect(printedShift(shift({ templateId: null }), printable)).toBeNull()
+    expect(printedShift(shift({ kind: 'special', templateId: null }), printable)).toBeNull()
     // A Dienst of another facility (a help-out) is not in the plan's legend.
-    expect(printedShift(shift({ templateId: 99 }), templates)).toBeNull()
-    expect(printedShift(shift({ templateId: 3, start: 480, end: 960, breakStart: null, breakEnd: null }), templates)).toBeNull()
+    expect(printedShift(shift({ templateId: 99 }), printable)).toBeNull()
+    expect(printedShift(shift({ templateId: 3, start: 480, end: 960, breakStart: null, breakEnd: null }), printable)).toBeNull()
   })
 
-  it('shows the break line when the break differs from the Dienst\'s, none without a break', () => {
-    expect(printedShift(shift({ breakStart: 750, breakEnd: 780 }), templates)).toEqual({ shortLabel: 'F', showBreak: true })
-    expect(printedShift(shift({ templateId: 2, start: 600, end: 1080, breakStart: 780, breakEnd: 810 }), templates))
+  it('shows the break line when the break differs from the Dienst\'s, and the times when its break was removed', () => {
+    expect(printedShift(shift({ breakStart: 750, breakEnd: 780 }), printable)).toEqual({ shortLabel: 'F', showBreak: true })
+    expect(printedShift(shift({ templateId: 2, start: 600, end: 1080, breakStart: 780, breakEnd: 810 }), printable))
       .toEqual({ shortLabel: 'S', showBreak: true })
-    expect(printedShift(shift({ breakStart: null, breakEnd: null }), templates)).toEqual({ shortLabel: 'F', showBreak: false })
+    // The Frühdienst without its standard break that day: the Kürzel would hide that, so the times are printed.
+    expect(printedShift(shift({ breakStart: null, breakEnd: null }), printable)).toBeNull()
+  })
+
+  it('keeps the times of Dienste whose Kürzel is not unique', () => {
+    const twice = printableShifts([...templates, { id: 4, shortLabel: 'F ', start: 420, end: 720, breakStart: null, breakEnd: null }])
+    expect([...twice.keys()]).toEqual([2])
+    expect(printedShift(shift(), twice)).toBeNull()
+    expect(printedShift(shift({ templateId: 4, end: 720, breakStart: null, breakEnd: null }), twice)).toBeNull()
+  })
+
+  it('names the standard break in the legend when the Kürzel stand for it', () => {
+    const early = { ...templates[0]!, label: 'Frühdienst' }
+    expect(printLegendItem(early, false)).toBe('F = Frühdienst 7:00–15:00')
+    expect(printLegendItem(early, true)).toBe('F = Frühdienst 7:00–15:00, Pause 12:00–12:30')
+    expect(printLegendItem({ ...templates[1]!, label: 'Spätdienst' }, true)).toBe('S = Spätdienst 10:00–18:00')
   })
 
   it('is used by the print view only: the plan on screen keeps the times', () => {
     const grid = source('components/plan/PlanGrid.vue')
-    expect(grid).toContain('const shortOf = (entry: EntryDto) => (props.print && props.printShort ? printedShift(entry, props.plan.templates) : null)')
+    expect(grid).toContain('props.print && props.printShort ? printedShift(entry, printable.value) : null')
+    expect(source('pages/print/[year]/[month].vue')).toContain('printLegendItem(template, short)')
   })
 })
 

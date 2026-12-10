@@ -163,6 +163,9 @@ herunterladen“**. Ein breiter Plan wird verkleinert oder in Teile geteilt („
 - Stunden stehen im Ausdruck nur mit dem Häkchen **„Stunden mitdrucken (nur für die Leitung)“** – dann steht oben „mit
   Stunden – nicht aushängen“.
 - Interne Termine stehen nur mit dem Häkchen **„Interne Termine mitdrucken“** im Ausdruck.
+- Mit dem Häkchen **„Dienste als Kürzel“** steht statt der Zeiten das Kürzel des Dienstes (z. B. „F“), wenn Beginn und
+  Ende wie beim Dienst sind (eine andere Pause steht darunter); bei geänderten Zeiten stehen die Zeiten. Die Legende
+  unten erklärt die Kürzel mit Zeiten und Pause.
 
 ## Tagesliste am Handy
 

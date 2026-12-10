@@ -15,7 +15,7 @@ import { planBlocks } from '~/utils/groups'
 import { careUntilText, dayHoursText } from '~/utils/openingHours'
 import { changeMarkClass, planCellReader } from '~/utils/planCells'
 import { dayInfoLines } from '~/utils/planCompact'
-import { PRINT_WIDTHS, printedShift, type PrintPart } from '~/utils/planPrint'
+import { PRINT_WIDTHS, printableShifts, printedShift, type PrintPart } from '~/utils/planPrint'
 import { gridStep, quickEntryHandlers, rovingStop } from '~/utils/quickEntry'
 import { templateUseHint } from '~/utils/templateUses'
 import { indexWarnings, warningText } from '~/utils/warnings'
@@ -112,7 +112,8 @@ const showBlocks = computed(() => props.plan.groups.length > 0)
 /** The print view's part (printPart): only its columns; on screen all of them. */
 const part = computed(() => (props.print ? props.printPart ?? null : null))
 /** „Dienste als Kürzel“: the Kürzel of a shift as printed (print view only; on screen always the times). */
-const shortOf = (entry: EntryDto) => (props.print && props.printShort ? printedShift(entry, props.plan.templates) : null)
+const printable = computed(() => printableShifts(props.plan.templates))
+const shortOf = (entry: EntryDto) => (props.print && props.printShort ? printedShift(entry, printable.value) : null)
 const columns = computed((): Column[] => {
   const all = blocks.value.flatMap(block => [
     ...block.employees.map(employee => ({ kind: 'employee' as const, employee, block: block.key, label: block.label })),

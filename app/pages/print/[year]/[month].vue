@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { INTERNAL_QUERY, PRINT_QUERY, seesAllEvents } from '#shared/domain/calendarEvents'
-import { formatTime } from '#shared/domain/time'
 import type { MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { chipClasses } from '~/utils/colors'
@@ -8,7 +7,7 @@ import { errorCode, errorMessage } from '~/utils/errors'
 import { monthTitle } from '~/utils/format'
 import { planBlocks, shownGroup } from '~/utils/groups'
 import { planWithoutHidden } from '~/utils/longAbsence'
-import { PRINT_HOURS_QUERY, PRINT_SHORT_QUERY, planColumnKinds, printHeadingNotes, printLayout, printSearch } from '~/utils/planPrint'
+import { PRINT_HOURS_QUERY, PRINT_SHORT_QUERY, planColumnKinds, printLegendItem, printHeadingNotes, printLayout, printSearch } from '~/utils/planPrint'
 import { printFileName } from '~/utils/printFileName'
 
 definePageMeta({ layout: false })
@@ -119,9 +118,7 @@ const partNotes = computed(() => {
       <PlanLongAbsences :plan="plan" :group-filter="group" print class="mt-2 print:mt-1" />
       <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs print:mt-1 print:break-inside-avoid">
         <span class="font-semibold">{{ de.plan.legend }}:</span>
-        <span v-for="template in plan.templates" :key="template.id">
-          {{ template.shortLabel }} = {{ template.label }} {{ formatTime(template.start) }}–{{ formatTime(template.end) }}
-        </span>
+        <span v-for="template in plan.templates" :key="template.id">{{ printLegendItem(template, short) }}</span>
         <span v-for="code in plan.codes" :key="code.id" class="inline-flex items-center gap-1">
           <span class="inline-block h-3 w-3 rounded-sm" :class="chipClasses[code.color]" /> {{ code.label }}
         </span>
