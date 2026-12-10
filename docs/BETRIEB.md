@@ -533,6 +533,13 @@ Beobachtungsbogen bleibt also offen.
   - **bleibt nur in der alten Akte**: Anwesenheit, Gruppenverlauf, Erledigt-Vermerke der Entwicklungsdokumentation,
     abgeschlossene Meldungen nach § 34 IfSG und ein übernommenes Infogespräch.
 - Ist das Kind heute eingestempelt und noch nicht ausgestempelt, geht das Verschieben erst nach **„Geht“**.
+- **Der Verschiebetag in der Anwesenheit:** War das Kind an dem Tag schon da (Kommt und Geht) oder ist für den Tag eine
+  Abwesenheit eingetragen, zeigt die **alte** Einrichtung es an diesem Tag weiter – in der Tagesliste, der
+  Monatsübersicht, ihren Ausdrucken und bei „Kinder heute“ – mit seinen Zeiten und dem Hinweis **„gewechselt in
+  ‹Einrichtung›“**. Die Zeile lässt sich nicht mehr ändern (kein Kommt/Geht, kein Abholer, keine Korrektur). Die
+  **neue** Einrichtung führt das Kind ab dem Verschiebetag ohne diesen Aufenthalt (z. B. „noch nicht da“); gezählt
+  wird er also nur einmal, in der alten Einrichtung. Ohne Eintrag am Verschiebetag steht das Kind dort nur bis zum Vortag.
+  Das gilt auch für die Akte dazwischen beim Weiterverschieben am selben Tag (siehe unten).
 - Übernommene **Unfallberichte** tragen in der neuen Akte „aus ‹Einrichtung› übernommen“ und zählen nicht in der
   Unfall-Übersicht und den Erinnerungen der neuen Einrichtung – sie bleiben ein Unfall der alten Einrichtung.
 - **„Verschieben“** legt in der neuen Einrichtung eine **neue Akte** an: Stammdaten, Kontaktverbote und **Kopien** des
@@ -561,7 +568,7 @@ Beobachtungsbogen bleibt also offen.
   verschieben (verschoben wird dann die neue).
 - **Am selben Tag noch einmal verschieben** (z. B. aus Versehen in die falsche Einrichtung verschoben) geht: Die neue
   Akte wird gleich weiter verschoben. Die Akte dazwischen hat dann nie gegolten – sie zählt nirgends (Belegung, Listen,
-  Statistik) und steht im Archiv und in der Akte ohne Austrittsdatum als **„am ‹Datum› hierher verschoben und am selben
+  Statistik; nur ein dort schon gestempelter Aufenthalt des Tages steht in deren Anwesenheit, siehe oben) und steht im Archiv und in der Akte ohne Austrittsdatum als **„am ‹Datum› hierher verschoben und am selben
   Tag weiter verschoben in: ‹Einrichtung›“**. Gelöscht wird sie nach der normalen Löschfrist.
 - **Verschiebe-Protokoll:** Beide Akten zeigen oben den Abschnitt „Verschiebe-Protokoll“ – in der alten „Gewechselt nach
   …“, in der neuen „Gekommen aus …“ – mit **Übernommen**, **Nicht übernommen**, **Geleert** und **Zum Nacharbeiten**

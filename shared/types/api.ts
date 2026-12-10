@@ -3819,6 +3819,11 @@ export interface AttendanceChildDto {
   changed: boolean
   /** An open § 34 IfSG case since this day or earlier: „Kommt“ is blocked until the readmission (null = none). */
   ifsg: AttendanceIfsgDto | null
+  /**
+   * The record moved to another facility on this day and has an entry of the day (a stay or an absence): listed here
+   * read-only with „gewechselt in ‹Einrichtung›“ (`own` false, no stamping, no announcing, no IfSG); null otherwise.
+   */
+  movedAway: { facilityName: string } | null
 }
 
 /**
@@ -4154,6 +4159,8 @@ export interface AttendanceMonthChildDto {
   remarkEditable: boolean
   /** The viewer may open the child's record (its current group is visible to the viewer); the name links to it. */
   recordReadable: boolean
+  /** The record moved away on this day of the month (its last cell, see AttendanceChildDto.movedAway); null otherwise. */
+  movedAway: { date: IsoDate; facilityName: string } | null
 }
 
 /** The month table (spec §4): one table per group in the groups' order, children without a group last (`id: null`, empty name). */

@@ -16,7 +16,7 @@ import { listAccidentOverview, listChildAccidents } from '../../server/services/
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { CHILD_MOVE_BLOCKS, type ChildMoveSelection } from '../../shared/domain/childMoves'
 import { schoolLeavers, setAutoLeave } from '../../server/services/schoolChildren'
-import { getAttendanceDay, getAttendanceMonth } from '../../server/services/childAttendance'
+import { arrive, attendanceHistory, getAttendanceDay, getAttendanceMonth } from '../../server/services/childAttendance'
 import { childCountsToday } from '../../server/services/countsOnly'
 import {
   addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, documentTypeId, errorCode,
@@ -675,38 +675,69 @@ describe('moving a child that left or has not started', () => {
     expect(getChild(db, traegerOf(1), onEntry, TODAY)).toMatchObject({ movedTo, movedBeforeStart: 'beforeStart' })
   })
 
-  it('treats a stay of today on the record in between (A→B→C) like the stay of today on the old record of an ordinary move', () => {
-    const hort = addFacility(db, 'Hort')
+  describe('the move day in the attendance', () => {
     const stampedToday = (childId: number) => {
       const day = db.insert(childAttendanceDays).values({ childId, date: TODAY }).returning({ id: childAttendanceDays.id }).get().id
       db.insert(childAttendanceStays).values({ dayId: day, arrived: 480, left: 540 }).run()
     }
-    // Where the stay of a record shows up today: its facility's day list (also the print and „Kinder heute“) and month table.
-    const seen = (facilityId: number, childId: number) => {
-      const viewer = traegerOf(facilityId)
-      return {
-        day: getAttendanceDay(db, viewer, TODAY, NOW).children.find(child => child.childId === childId)?.status ?? null,
-        month: getAttendanceMonth(db, viewer, 2026, 10, NOW).groups.flatMap(group => group.children)
-          .find(child => child.childId === childId)?.cells[TODAY] ?? null,
-        gone: childCountsToday(db, facilityId, NOW).total.gone,
-      }
-    }
-    // Ordinary move: „Kommt“ and „Geht“ in facility 1 today, then moved to the Krippe.
-    const a = addChild(db, 1, { firstName: 'Anna' })
-    stampedToday(a)
-    const a2 = moveChildToFacility(db, a, krippe, NOW)
-    // Same-day second move: moved to the Krippe, „Kommt“ and „Geht“ there today, then moved on to the Hort.
-    const b0 = addChild(db, 1, { firstName: 'Ben' })
-    const b = moveChildToFacility(db, b0, krippe, NOW)
-    stampedToday(b)
-    const c = moveChildToFacility(db, b, hort, NOW)
-    const ordinary = seen(1, a)
-    // As the move works today: a record that left yesterday is in no list of today, so the stay of today is not shown
-    // or counted there (it is kept on the record).
-    expect(ordinary).toEqual({ day: null, month: null, gone: 0 })
-    expect(seen(krippe, b)).toEqual(ordinary)
-    // The new records of both start without the stay (it stays with the record it was stamped on).
-    expect(seen(hort, c).day).toBe(seen(krippe, a2).day)
+    const dayRow = (facilityId: number, childId: number) =>
+      getAttendanceDay(db, traegerOf(facilityId), TODAY, NOW).children.find(child => child.childId === childId) ?? null
+    const monthRow = (facilityId: number, childId: number) =>
+      getAttendanceMonth(db, traegerOf(facilityId), 2026, 10, NOW).groups.flatMap(group => group.children.map(child => ({ group: group.id, ...child })))
+        .find(child => child.childId === childId) ?? null
+
+    it('keeps a stay of the move day in the old facility, read-only with „gewechselt in“, and not in the new one', () => {
+      const a = addChild(db, 1, { firstName: 'Anna', groupId: mice })
+      stampedToday(a)
+      const a2 = moveChildToFacility(db, a, krippe, NOW)
+      // Old facility: in its group as on the days before, with its times, nothing to write.
+      expect(dayRow(1, a)).toMatchObject({
+        groupId: mice, status: 'gone', stays: [{ arrived: 480, left: 540 }], own: false, ifsg: null, pickupOverdue: false,
+        movedAway: { facilityName: 'Krippe' },
+      })
+      const month = monthRow(1, a)!
+      expect(month).toMatchObject({ group: mice, movedAway: { date: TODAY, facilityName: 'Krippe' }, remarkEditable: true })
+      expect(month.cells[TODAY]).toBe('present')
+      expect(month.cells['2026-10-14']).toBeUndefined()
+      expect(childCountsToday(db, 1, NOW).total).toMatchObject({ gone: 1, present: 0, notYet: 0 })
+      expect(errorCode(() => arrive(db, traegerOf(1), { childId: a, date: TODAY, time: 600, plannedPickup: 900 }, NOW))).toBe('child_not_found')
+      expect(attendanceHistory(db, traegerOf(1), a, TODAY)).toEqual([])
+      // Not the day before: the record is listed as usual there, without the hint.
+      expect(getAttendanceDay(db, traegerOf(1), YESTERDAY, NOW).children.find(child => child.childId === a)).toMatchObject({ movedAway: null })
+      // New facility: the new record from today on, without the stay (counted once, in the old facility).
+      expect(dayRow(krippe, a2)).toMatchObject({ status: 'not_yet', stays: [], movedAway: null })
+      expect(childCountsToday(db, krippe, NOW).total.gone).toBe(0)
+    })
+
+    it('does the same for the record in between of a same-day second move (A→B→C), still out of the occupancy', () => {
+      const hort = addFacility(db, 'Hort')
+      const b = moveChildToFacility(db, addChild(db, 1, { firstName: 'Ben' }), krippe, NOW)
+      stampedToday(b)
+      const c = moveChildToFacility(db, b, hort, NOW)
+      expect(dayRow(krippe, b)).toMatchObject({ status: 'gone', own: false, movedAway: { facilityName: 'Hort' } })
+      expect(monthRow(krippe, b)).toMatchObject({ movedAway: { date: TODAY, facilityName: 'Hort' }, remarkEditable: false, cells: { [TODAY]: 'present' } })
+      expect(childCountsToday(db, krippe, NOW).total.gone).toBe(1)
+      expect(dayRow(hort, c)).toMatchObject({ status: 'not_yet', stays: [], movedAway: null })
+      const krippeCell = occupancyTable(db, krippe, 2026).total.cells[1]!
+      expect([...krippeCell.present, ...krippeCell.fresh]).toEqual([])
+    })
+
+    it('shows an absence of the move day too, but no record without an entry of that day', () => {
+      const sick = addChild(db, 1, { firstName: 'Krank' })
+      db.insert(childAttendanceDays).values({ childId: sick, date: TODAY, absence: 'sick' }).run()
+      moveChildToFacility(db, sick, krippe, NOW)
+      // Only a day row without stay and absence (e.g. a note) is no entry to show: it would read as „noch nicht da“.
+      const noted = addChild(db, 1, { firstName: 'Notiz' })
+      db.insert(childAttendanceDays).values({ childId: noted, date: TODAY, note: 'kommt später' }).run()
+      moveChildToFacility(db, noted, krippe, NOW)
+      const plain = addChild(db, 1, { firstName: 'Ohne' })
+      moveChildToFacility(db, plain, krippe, NOW)
+      expect(dayRow(1, sick)).toMatchObject({ status: 'sick', movedAway: { facilityName: 'Krippe' } })
+      expect(dayRow(1, noted)).toBeNull()
+      expect(dayRow(1, plain)).toBeNull()
+      expect(monthRow(1, plain)!.cells[TODAY]).toBeUndefined()
+      expect(monthRow(1, plain)!.movedAway).toBeNull()
+    })
   })
 
   it('drops the „verschoben in“ hint once the move was undone and the child left again later', () => {

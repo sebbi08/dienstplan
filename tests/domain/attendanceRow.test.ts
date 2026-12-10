@@ -56,6 +56,11 @@ describe('quick action of the compact row', () => {
     expect(attendanceQuickAction(child('not_yet'), true)).toBeNull()
     expect(attendanceQuickAction(child('present'), true)).toBeNull()
   })
+
+  it('is missing for a record that moved away that day (read-only)', () => {
+    expect(attendanceQuickAction({ status: 'gone', movedAway: { facilityName: 'Krippe' } }, false)).toBeNull()
+    expect(attendanceQuickAction({ status: 'gone', movedAway: null }, false)).toBe('arrive')
+  })
 })
 
 describe('meals of the compact row', () => {

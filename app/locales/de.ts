@@ -2686,6 +2686,8 @@ export const de = {
   childMove: {
     dialogTitle: 'In andere Einrichtung verschieben',
     intro: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier und gilt ab heute als abgemeldet (Austritt gestern).',
+    // A record whose first day is today or later (entry today or later, or moved in today): no leaving day to name.
+    introNotStarted: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier und kommt ab heute ins Archiv – ohne Austrittsdatum, weil sie hier noch nicht begonnen hat.',
     loading: 'Wird geladen …', chooseTarget: 'Bitte zuerst die Einrichtung wählen.',
     sections: {
       documents: 'Dokumente', formsAndMeetings: 'Bögen und Elterngespräche', blocks: 'Weitere Teile',
@@ -3342,6 +3344,9 @@ export const de = {
     notYet: 'noch nicht da', presentSince: (time: string) => `da seit ${time}`,
     goneAt: (time: string, name: string | null) => (name ? `abgeholt ${time} · ${name}` : `abgeholt ${time}`),
     pickupToday: (names: string) => `Abholer heute: ${names}`,
+    // A record that moved to another facility on the day: still listed on that day with its entries, read-only.
+    movedAway: (facility: string) => `gewechselt in ${facility}`,
+    movedAwayOn: (facility: string, date: string) => `gewechselt in ${facility} am ${date}`,
     // The compact row of the day list (tap it for everything else) and the collapsible group headings.
     row: {
       goneAt: (time: string) => (time ? `abgeholt um ${time}` : 'abgeholt'),

@@ -470,6 +470,13 @@ const mealButton = (on: boolean) => (on ? 'bg-green-50 text-green-900 ring-green
                   <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span class="text-base font-medium">{{ child.name }}</span>
                     <span class="font-medium" :class="statusClass(child)">· {{ compactStatusText(child) }}</span>
+                    <!-- Moved to another facility today: the entries of the day stay here, read-only. -->
+                    <span
+                      v-if="child.movedAway"
+                      class="inline-flex items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-sm font-medium text-gray-700 ring-1 ring-gray-300"
+                    >
+                      <UIcon name="i-lucide-arrow-right-left" class="size-4" aria-hidden="true" />{{ s.movedAway(child.movedAway.facilityName) }}
+                    </span>
                     <span v-if="child.plannedPickup !== null" class="text-sm text-gray-700">· {{ s.plannedPickup }} {{ formatTime(child.plannedPickup) }}</span>
                     <span v-if="countedMealNames(child, data.meals).length" class="inline-flex flex-wrap items-center gap-x-2 text-sm text-green-800">
                       <span class="sr-only">{{ s.row.meals }}:</span>
@@ -633,7 +640,10 @@ const mealButton = (on: boolean) => (on ? 'bg-green-50 text-green-900 ring-green
                     v-if="child.own && !child.stays.length" size="xl" color="neutral" variant="outline" icon="i-lucide-calendar-x" :label="s.actions.absent"
                     @click="openDialog('absent', child)"
                   />
-                  <UButton size="xl" color="neutral" variant="outline" icon="i-lucide-user-plus" :label="s.actions.announce" @click="openDialog('announce', child)" />
+                  <UButton
+                    v-if="!child.movedAway" size="xl" color="neutral" variant="outline" icon="i-lucide-user-plus" :label="s.actions.announce"
+                    @click="openDialog('announce', child)"
+                  />
                   <UButton
                     v-if="child.own && !child.ifsg?.binding && !isFutureDay && data.canAttend" size="xl" color="error" variant="outline" icon="i-lucide-shield-alert"
                     :label="de.ifsg.action" @click="openDialog('ifsg', child)"

@@ -54,10 +54,10 @@ export function compactStatusText(child: Pick<AttendanceChildDto, 'status' | 'st
 
 /**
  * The action the collapsed row offers on its right, as the full row does: "Geht" while the child is here, else "Kommt";
- * nothing on a later day (stamping is not possible there yet).
+ * nothing on a later day (stamping is not possible there yet) nor for a record that moved away that day (read-only).
  */
-export function attendanceQuickAction(child: Pick<AttendanceChildDto, 'status'>, futureDay: boolean): 'arrive' | 'leave' | null {
-  if (futureDay) return null
+export function attendanceQuickAction(child: Pick<AttendanceChildDto, 'status'> & Partial<Pick<AttendanceChildDto, 'movedAway'>>, futureDay: boolean): 'arrive' | 'leave' | null {
+  if (futureDay || child.movedAway) return null
   return child.status === 'present' ? 'leave' : 'arrive'
 }
 

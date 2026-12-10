@@ -63,7 +63,9 @@ const td = 'border border-gray-400 px-1.5 py-1 align-top'
           </thead>
           <tbody>
             <tr v-for="child in section.rows" :key="child.childId" class="break-inside-avoid">
-              <td :class="td" class="whitespace-nowrap font-medium">{{ child.name }}</td>
+              <td :class="td" class="whitespace-nowrap font-medium">
+                {{ child.name }}<div v-if="child.movedAway" class="font-normal">{{ s.movedAway(child.movedAway.facilityName) }}</div>
+              </td>
               <td :class="td" class="whitespace-nowrap"><div v-for="(text, i) in arrivals(child)" :key="i">{{ text }}</div></td>
               <td v-if="data.recordBroughtBy" :class="td">{{ child.broughtBy }}</td>
               <td :class="td" class="whitespace-nowrap">{{ time(child.plannedPickup) }}</td>

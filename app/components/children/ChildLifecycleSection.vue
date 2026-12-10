@@ -102,7 +102,7 @@ async function moved() {
 
     <div v-if="isProvider && targets.length" class="border-t border-gray-100 pt-3">
       <UButton color="neutral" variant="outline" icon="i-lucide-arrow-right-left" :label="de.childLifecycle.move" :disabled="busy" @click="moveOpen = true" />
-      <ChildrenChildMoveDialog v-model:open="moveOpen" :child-id="child.id" :targets="targets" @moved="moved" />
+      <ChildrenChildMoveDialog v-model:open="moveOpen" :child-id="child.id" :targets="targets" :not-started="child.recordStart !== null && child.recordStart >= today" @moved="moved" />
     </div>
   </section>
 </template>

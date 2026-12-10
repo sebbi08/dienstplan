@@ -53,7 +53,9 @@ const hatched = 'background-image: repeating-linear-gradient(45deg, #d1d5db 0 1p
           </thead>
           <tbody>
             <tr v-for="child in group.children" :key="child.childId" class="break-inside-avoid">
-              <th scope="row" :class="td" class="whitespace-nowrap text-left font-medium">{{ child.name }}</th>
+              <th scope="row" :class="td" class="whitespace-nowrap text-left font-medium">
+                {{ child.name }}<div v-if="child.movedAway" class="font-normal">{{ s.movedAwayOn(child.movedAway.facilityName, formatDate(child.movedAway.date)) }}</div>
+              </th>
               <td
                 v-for="day in data.days" :key="day.date" :class="[td, day.grey ? 'bg-gray-300' : '']"
                 :style="child.cells[day.date] === undefined ? hatched : undefined"

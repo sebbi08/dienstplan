@@ -21,7 +21,7 @@ import type {
 import type { Db } from '../db/client'
 import {
   careTypes, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths, childAttendanceStays, childContacts,
-  childPickupAnnouncements, children, facilities,
+  childMoves, childPickupAnnouncements, children, facilities,
 } from '../db/schema'
 import { loadChild, type ChildRow } from '../lib/childRecord'
 import { groupRightOf, type ChildViewer } from '../lib/childViewer'
@@ -59,6 +59,37 @@ function attendanceChild(db: Db, viewer: ChildViewer, childId: number, date: Iso
   const row = loadChild(db, viewer.facilityId, childId)
   if (!activeOn(row, date)) throw new ServiceError(404, 'child_not_found')
   return row
+}
+
+/**
+ * The move day of records that moved to another facility within `[from, to]`, when the record still shows up on it: the
+ * move ended the record (left before the move day) and the record has an entry of that day – a stay (the move waits for
+ * „Geht“) or an absence. Such a record has left, yet its facility keeps listing the child on that day, read-only, with
+ * „gewechselt in ‹Einrichtung›“ (day list, month table, their prints, „Kinder heute“): the stay of the move day is
+ * counted once, there. The new record starts on the move day without it. Also for a record moved on again on the day
+ * it was moved in (A→B→C): B shows its own stay of that day. Keyed by the record's id.
+ */
+function moveDays(db: Db, rows: ChildRow[], from: IsoDate, to: IsoDate): Map<number, { date: IsoDate; facilityName: string }> {
+  const left = new Map(rows.filter(row => row.leftOn !== null && row.leftOn < to).map(row => [row.id, row.leftOn!]))
+  const found = new Map<number, { date: IsoDate; facilityName: string }>()
+  if (left.size === 0) return found
+  // Oldest first, so the latest move that ended the record wins (a move undone and done again).
+  for (const move of db.select({ childId: childMoves.fromChildId, date: childMoves.date, facilityName: childMoves.toFacilityName })
+    .from(childMoves)
+    .where(and(inArray(childMoves.fromChildId, [...left.keys()]), gte(childMoves.date, from), lte(childMoves.date, to)))
+    .orderBy(asc(childMoves.date), asc(childMoves.id)).all()) {
+    if (left.get(move.childId!)! < move.date) found.set(move.childId!, { date: move.date, facilityName: move.facilityName })
+  }
+  if (found.size === 0) return found
+  const days = db.select({ id: childAttendanceDays.id, childId: childAttendanceDays.childId, date: childAttendanceDays.date, absence: childAttendanceDays.absence })
+    .from(childAttendanceDays)
+    .where(and(inArray(childAttendanceDays.childId, [...found.keys()]), gte(childAttendanceDays.date, from), lte(childAttendanceDays.date, to)))
+    .all().filter(day => found.get(day.childId)!.date === day.date)
+  const withStay = new Set(days.length === 0 ? [] : db.selectDistinct({ dayId: childAttendanceStays.dayId }).from(childAttendanceStays)
+    .where(inArray(childAttendanceStays.dayId, days.map(day => day.id))).all().map(stay => stay.dayId))
+  const shown = new Set(days.filter(day => day.absence !== null || withStay.has(day.id)).map(day => day.childId))
+  for (const id of found.keys()) if (!shown.has(id)) found.delete(id)
+  return found
 }
 
 /** Stamping and stay times only up to today (Berlin); a later day: 400 attendance_future. Absences and announcements may lie ahead. */
@@ -209,7 +240,8 @@ const nameOf = (row: { lastName: string; firstName: string }) => `${row.lastName
 
 /**
  * The day list (spec §3): the facility's children active on the date (the tablet's visibility switches do not apply,
- * planned children are never listed), ordered by the group of the day (no group last), then by the facility's sort setting; with status,
+ * planned children are never listed) and, read-only with `movedAway`, a record that moved away that day with an entry
+ * of the day (see `moveDays`), ordered by the group of the day (no group last), then by the facility's sort setting; with status,
  * stays, meals, the pickup and brought-by persons on offer, the care type's end (suggested planned pickup) and the open
  * stays of the 14 days before. The meals are those valid on the date, with the name and time of then (spec Essen §3):
  * each counted at its time or by its tick; totals per meal and per group of the list (children here, each meal).
@@ -222,7 +254,10 @@ export function getAttendanceDay(db: Db, viewer: ChildViewer, date: IsoDate, now
   const isCareDay = careDays(db, facilityId)(date)
   const clock = nowInBerlin(now)
 
-  const rows = db.select().from(children).where(eq(children.facilityId, facilityId)).all().filter(row => activeOn(row, date))
+  const all = db.select().from(children).where(eq(children.facilityId, facilityId)).all()
+  // A record that moved away today with an entry of today is listed as well, read-only (see `moveDays`).
+  const moved = moveDays(db, all, date, date)
+  const rows = all.filter(row => activeOn(row, date) || moved.has(row.id))
   const ids = rows.map(row => row.id)
   const days = ids.length === 0 ? [] : db.select().from(childAttendanceDays)
     .where(and(eq(childAttendanceDays.date, date), inArray(childAttendanceDays.childId, ids))).all()
@@ -255,10 +290,13 @@ export function getAttendanceDay(db: Db, viewer: ChildViewer, date: IsoDate, now
 
   const list = rows.map((row) => {
     const groupId = groupOnDay(histories.get(row.id) ?? [], date)
-    return { row, groupId: groupId !== null && groupRank.has(groupId) ? groupId : null, own: ownOnDay(viewer, histories.get(row.id) ?? [], date) }
+    // A record that moved away is read-only (it has left: every change is refused, 404 child_not_found).
+    const own = !moved.has(row.id) && ownOnDay(viewer, histories.get(row.id) ?? [], date)
+    return { row, groupId: groupId !== null && groupRank.has(groupId) ? groupId : null, own }
   }).sort((a, b) => rank(a.groupId) - rank(b.groupId) || inGroup(a.row, b.row))
 
   const entries: AttendanceChildDto[] = list.map(({ row, groupId, own: ownDay }) => {
+    const movedAway = moved.get(row.id)
     const day = days.find(candidate => candidate.childId === row.id)
     const own = day ? stays.filter(stay => stay.dayId === day.id) : []
     const spans = own.map(stay => ({ arrived: stay.arrived, left: stay.left }))
@@ -306,9 +344,11 @@ export function getAttendanceDay(db: Db, viewer: ChildViewer, date: IsoDate, now
       noPickupContacts: ownContacts.filter(contact => !contact.mayPickUp && !contact.contactBan).map(contact => contact.name),
       hasContactBan: banned.length > 0,
       contactBanNotes: banned.map(contact => contact.contactBanNote.trim()).filter(note => note !== ''),
-      pickupOverdue: pickupOverdue(spans, plannedPickup, date === clock.date, clock.minutes),
+      pickupOverdue: !movedAway && pickupOverdue(spans, plannedPickup, date === clock.date, clock.minutes),
       changed: changed.has(row.id),
-      ifsg: ifsg.get(row.id) ?? null,
+      // An open case went along with the move (copied): the readmission is the new facility's.
+      ifsg: movedAway ? null : ifsg.get(row.id) ?? null,
+      movedAway: movedAway ? { facilityName: movedAway.facilityName } : null,
     }
   })
 
@@ -371,7 +411,9 @@ export function getAttendanceDay(db: Db, viewer: ChildViewer, date: IsoDate, now
 
 /** The changes of a child's day, newest first. */
 export function attendanceHistory(db: Db, viewer: ChildViewer, childId: number, date: IsoDate): AttendanceChangeDto[] {
-  attendanceChild(db, viewer, childId, date)
+  // Also for the move day of a record that moved away, as listed there (read-only).
+  const row = loadChild(db, viewer.facilityId, childId)
+  if (!activeOn(row, date) && !moveDays(db, [row], date, date).has(childId)) throw new ServiceError(404, 'child_not_found')
   return db.select({
     id: childAttendanceChanges.id, field: childAttendanceChanges.field, before: childAttendanceChanges.before,
     after: childAttendanceChanges.after, changedAt: childAttendanceChanges.changedAt, changedByName: childAttendanceChanges.changedByName,
@@ -640,7 +682,8 @@ export function deleteStay(db: Db, viewer: ChildViewer, stayId: number, now: Dat
 
 /**
  * The month table (spec §4): per group a table with a row for every child that belonged to the group on a day of the
- * month and was active then (not before the entry or the move to this facility, not after leaving). The group of a day
+ * month and was active then (not before the entry or the move to this facility, not after leaving – except the move
+ * day of a record that moved away with an entry of that day, shown with `movedAway`, see `moveDays`). The group of a day
  * comes from the group history, like in the day list; a child that changed the group appears in both with its days there.
  * `cells` has an entry for each of those days (`none` = nothing to show yet). Unexcused only counts for past care days.
  */
@@ -651,8 +694,11 @@ export function getAttendanceMonth(db: Db, viewer: ChildViewer, year: number, mo
   const isCareDay = careDays(db, facilityId)
   const today = nowInBerlin(now).date
   const recordedFrom = getAttendanceSettings(db, facilityId).attendanceSince
-  const rows = db.select().from(children).where(eq(children.facilityId, facilityId)).all()
-    .filter(row => dates.some(date => activeOn(row, date))).sort(childOrder(db, facilityId))
+  const all = db.select().from(children).where(eq(children.facilityId, facilityId)).all()
+  // The move day of a record that moved away with an entry of that day is shown as well (see `moveDays`).
+  const moved = moveDays(db, all, dates[0]!, dates[dates.length - 1]!)
+  const shownOn = (row: ChildRow, date: IsoDate) => activeOn(row, date) || moved.get(row.id)?.date === date
+  const rows = all.filter(row => dates.some(date => shownOn(row, date))).sort(childOrder(db, facilityId))
   const ids = rows.map(row => row.id)
 
   const days = ids.length === 0 ? [] : db.select().from(childAttendanceDays)
@@ -680,8 +726,8 @@ export function getAttendanceMonth(db: Db, viewer: ChildViewer, year: number, mo
     // The remark is the child's for the month: writable with one own group on an active day (as `setMonthRemark`).
     let remarkEditable = false
     for (const date of dates) {
-      if (!activeOn(row, date)) continue
-      if (!remarkEditable && ownOnDay(viewer, history, date)) remarkEditable = true
+      if (!shownOn(row, date)) continue
+      if (!remarkEditable && activeOn(row, date) && ownOnDay(viewer, history, date)) remarkEditable = true
       const groupId = groupOnDay(history, date)
       const key = groupId !== null && known.has(groupId) ? groupId : null
       const day = dayOf.get(`${row.id}|${date}`)
@@ -690,10 +736,12 @@ export function getAttendanceMonth(db: Db, viewer: ChildViewer, year: number, mo
       })
       cellsByGroup.set(key, { ...cellsByGroup.get(key), [date]: monthCell(status) })
     }
+    const move = moved.get(row.id)
     for (const [groupId, cells] of cellsByGroup) {
       byGroup.set(groupId, [...(byGroup.get(groupId) ?? []), {
         childId: row.id, name: nameOf(row), cells, sums: monthSums(Object.values(cells)), remark: remarks.get(row.id) ?? '',
         remarkEditable, recordReadable: groupRight(row.groupId, viewer.groups) !== 'none',
+        movedAway: move && cells[move.date] !== undefined ? move : null,
       }])
     }
   }
