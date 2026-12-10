@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, or } from 'drizzle-orm'
-import { ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, purgeDate, recordStart } from '../../shared/domain/children'
+import { ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, neverStarted, purgeDate, recordStart } from '../../shared/domain/children'
 import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import { computedSchoolStart, type SchoolCutoff } from '../../shared/domain/schoolStart'
@@ -691,11 +691,12 @@ export function listArchive(db: Db, facilityId: number, today: IsoDate): Archive
  * For each record, its move away (archive row and record page, see ArchivedChildDto): `movedTo` names the latest move
  * (the target's name as stored with it, and the move day) while the record's leaving day is the one the move set or an
  * earlier one (before the move day) – not after the move was undone and the child left again later; `canUnleave` is
- * false while the new record of a move exists (unleaveChild answers 409 child_moved_away).
+ * false while the new record of a move exists (unleaveChild answers 409 child_moved_away). `movedOnSameDay`: that move
+ * was on the day the record itself was moved in, so its stay is empty (neverStarted) – a move corrected right away.
  */
 function movesAway(
-  db: Db, rows: { id: number; leftOn: IsoDate | null }[],
-): Map<number, Pick<ArchivedChildDto, 'movedTo' | 'canUnleave'>> {
+  db: Db, rows: { id: number; leftOn: IsoDate | null; entryDate: IsoDate | null; facilitySince: IsoDate | null }[],
+): Map<number, Pick<ArchivedChildDto, 'movedTo' | 'movedOnSameDay' | 'canUnleave'>> {
   const ids = rows.map(row => row.id)
   const latest = new Map<number, { facilityName: string; date: IsoDate }>()
   const blocked = new Set<number>()
@@ -710,8 +711,10 @@ function movesAway(
   }
   return new Map(rows.map((row) => {
     const move = latest.get(row.id)
+    const movedTo = move && row.leftOn !== null && row.leftOn < move.date ? move : null
     return [row.id, {
-      movedTo: move && row.leftOn !== null && row.leftOn < move.date ? move : null,
+      movedTo,
+      movedOnSameDay: movedTo !== null && row.facilitySince === movedTo.date && neverStarted(row),
       canUnleave: !blocked.has(row.id),
     }]
   }))

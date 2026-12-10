@@ -30,6 +30,16 @@ export function recordStart(child: { entryDate: IsoDate | null; facilitySince: I
 }
 
 /**
+ * The record's stay in its facility is empty: it left before its first day (recordStart). A child moved away before
+ * it started, or a record moved on again on the day it was moved in (correcting a move into the wrong facility). Such
+ * a record counts nowhere and is shown without a period; its leaving day still keys the purge.
+ */
+export function neverStarted(child: { entryDate: IsoDate | null; facilitySince: IsoDate | null; leftOn: IsoDate | null }): boolean {
+  const start = recordStart(child)
+  return child.leftOn !== null && start !== null && child.leftOn < start
+}
+
+/**
  * Whether the facility's tablet switches hide the child from this viewer (spec §5.1): a planned waitlist child while
  * the waitlist is off, a planned contract child (no entry date or a future one) while future contracts are off.
  * Active and archived children are never hidden; `null` (managers) sees every child.

@@ -557,6 +557,10 @@ Beobachtungsbogen bleibt also offen.
   dabei zur abgemeldeten Akte; die neue Akte bleibt Vormerkung. „Abmeldung zurücknehmen“ geht nicht, solange die neue
   Akte besteht (Archiv und Akte zeigen den Knopf dann nicht), und die alte Akte lässt sich nicht noch einmal
   verschieben (verschoben wird dann die neue).
+- **Am selben Tag noch einmal verschieben** (z. B. aus Versehen in die falsche Einrichtung verschoben) geht: Die neue
+  Akte wird gleich weiter verschoben. Die Akte dazwischen hat dann nie gegolten – sie zählt nirgends (Belegung, Listen,
+  Statistik) und steht im Archiv und in der Akte ohne Austrittsdatum als **„am ‹Datum› hierher verschoben und am selben
+  Tag weiter verschoben in: ‹Einrichtung›“**. Gelöscht wird sie nach der normalen Löschfrist.
 - **Verschiebe-Protokoll:** Beide Akten zeigen oben den Abschnitt „Verschiebe-Protokoll“ – in der alten „Gewechselt nach
   …“, in der neuen „Gekommen aus …“ – mit **Übernommen**, **Nicht übernommen**, **Geleert** und **Zum Nacharbeiten**
   (z. B. „Gruppe wählen“, „Bezugserzieher zuordnen“, „Dokumentart prüfen“). **„Drucken“** öffnet es auf A4 hochformat
@@ -3112,7 +3116,7 @@ brechen die Kacheln um):
   Darunter steht **„mit heute: ‹±h:mm› h“** = dieser Stand plus Ist minus Soll von heute (die heutigen Stempelzeiten und
   Homeoffice wie ein fertiger Tag gezählt, Pause nach der Pausenregel der Person; Urlaub, Krank usw. zählen wie immer das
   Soll). Die Zeile erscheint nur mit aktiver Zeiterfassung, wenn die Person heute beschäftigt ist, heute schon im
-  Stundenkonto zählt (ab „Stundenkonto ab“), heute schon etwas erfasst ist und **kein Zeitraum mehr offen** ist – egal
+  Stundenkonto zählt (ab „Stundenkonto ab“), heute schon etwas erfasst ist und **kein Zeitraum mehr offen** ist (auch kein Homeoffice mehr bevorsteht) – egal
   welcher Monat gewählt ist. Das Stundenkonto selbst zählt heute erst ab morgen.
 - **Dieser Monat** (bei einem anderen Monat dessen Name): Ist minus Soll vom 1. bis zum selben Tag wie das
   Stundenkonto (laufender Monat) bzw. bis Monatsende (vergangener Monat), z. B. „+1:19 h aufgebaut“ oder „−2:10 h
@@ -3124,7 +3128,8 @@ brechen die Kacheln um):
   abweicht (z. B. ein 9-Stunden-Dienst bei 7:48 Soll). Der Hinweistext unter den Kacheln passt sich dem Monat an.
 - **Die Zeile von heute** in der Tabelle: In der Spalte **„Ist“** steht die heute schon erfasste Zeit, genauso gezählt
   wie an den anderen Tagen (Stempelzeiten und Homeoffice, nichts abgezogen). Ist die Person noch eingestempelt, zählt
-  der offene Zeitraum bis jetzt, dabei steht klein „läuft noch“, und die Spalte „Differenz“ bleibt leer; erst nach dem
+  der offene Zeitraum bis jetzt, dabei steht klein „läuft noch“; ebenso zählt Homeoffice nur bis jetzt (Homeoffice
+  14–18 Uhr ist um 15 Uhr 1:00 h, „läuft noch“) – „mit heute“ erscheint erst, wenn es vorbei ist, und die Spalte „Differenz“ bleibt leer; erst nach dem
   Ausstempeln steht dort die Abweichung vom Plan. Am Handy steht in der Karte statt „heute und später – zählt nach
   Plan“ dann „heute – kommt erst morgen ins Stundenkonto“. Summen, Stundenkonto, „Dieser Monat“ und der gedruckte
   Stundenzettel zählen heute weiter nicht mit (bis gestern). Tage in der Zukunft und vor „Zeiterfassung ab“ bleiben
@@ -4473,7 +4478,7 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   und die heutigen Zeiten (nur einmal), dann **„Heute gearbeitet: 5:30 h“** (solange noch eingestempelt „Heute
   gearbeitet bisher: …“, gezählt bis zum Laden der Seite; nur mit aktiver Zeiterfassung und wenn heute schon etwas
   erfasst ist, Pause nach der eigenen Pausenregel abgezogen – solange eingestempelt nur der Teil der geplanten Pause vor
-  jetzt) und eine Zeile **„Stundenkonto heute: …“** (bis gestern, heute zählt erst ab morgen) – Antippen zeigt
+  jetzt; Homeoffice zählt nur bis jetzt – liegt noch Homeoffice vor einem, steht ebenfalls „bisher“) und eine Zeile **„Stundenkonto heute: …“** (bis gestern, heute zählt erst ab morgen) – Antippen zeigt
   „Voraussichtlich Monatsende“. Darunter folgen „Offen für dich“ (eine Zeile), **„Morgen“** und die weiteren Tage. Die
   Tage vor heute liegen hinter dem Knopf **„frühere Tage (n)“**. Blättert man in einen anderen Monat, stehen dort alle
   Tage der Reihe nach, ohne Stempelknopf und ohne „Offen für dich“ (auch am Computer). Am Computer bleibt die Tabelle;

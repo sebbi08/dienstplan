@@ -268,10 +268,14 @@ describe('today’s worked time on the time page (row „Ist“ and „mit heute
     expect(page().summary.balanceWithToday).toBe(-2 * TARGET)
   })
 
-  it('home office only today counts as recorded, in the row and in „mit heute“', () => {
+  it('home office only today counts as recorded up to now, in the row and – once it is over – in „mit heute“', () => {
     applyToCells(db, leitung, 1, [{ employeeId: anna, date: TODAY }], 'replace', { kind: 'shift', templateId: templateId(db, 'M'), homeOffice: true })
-    const result = page()
-    // 7:45–16:00 without the planned break 11:40–12:10.
+    // 14:30: 7:45–14:30 without the planned break 11:40–12:10, still going on – no „mit heute“ yet.
+    const during = page()
+    expect(during.days.find(day => day.date === TODAY)!.todayRecorded).toEqual({ minutes: 375, open: true })
+    expect(during.summary.balanceWithToday).toBeNull()
+    // 17:00: 7:45–16:00 without the break, over.
+    const result = getTimePage(db, 1, anna, 2026, 12, TODAY, 17 * 60, true, false)
     expect(result.days.find(day => day.date === TODAY)!.todayRecorded).toEqual({ minutes: 465, open: false })
     expect(result.summary.balanceWithToday).toBe(-2 * TARGET + (465 - TARGET))
   })

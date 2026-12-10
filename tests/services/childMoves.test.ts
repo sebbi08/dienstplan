@@ -629,6 +629,32 @@ describe('moving a child that left or has not started', () => {
     expect(getChild(db, traeger, id, TODAY)).toMatchObject({ movedTo: { facilityName: 'Krippe', date: TODAY }, canUnleave: true })
   })
 
+  it('moves a record on again the day it was moved in (A→B→C): B never ran, counts nowhere, shown as „am selben Tag weiter verschoben“', () => {
+    setChildRetentionYears(db, 3)
+    const hort = addFacility(db, 'Hort')
+    const a = addChild(db, 1, { groupId: mice, entryDate: '2025-09-01', birthDate: '2023-01-01' })
+    const b = moveChildToFacility(db, a, krippe, NOW)
+    const c = moveChildToFacility(db, b, hort, NOW)
+    expect(rowOf(b)).toMatchObject({ facilitySince: TODAY, leftOn: YESTERDAY })
+    // Not in the Krippe's occupancy on any day, neither undated nor inconsistent; C counts from today in the Hort.
+    for (const year of [2025, 2026]) {
+      const krippeTable = occupancyTable(db, krippe, year)
+      expect(krippeTable).toMatchObject({ inconsistent: [], undated: [] })
+      expect(krippeTable.total.cells.every(cell => cell.present.length === 0 && cell.fresh.length === 0)).toBe(true)
+    }
+    const hortCell = occupancyTable(db, hort, 2026).total.cells[1]!
+    expect([...hortCell.present, ...hortCell.fresh].map(entry => ({ id: entry.id, from: entry.from }))).toEqual([{ id: c, from: TODAY }])
+    // The archive and the record name the move on, without a leaving day; the purge keys on the leaving day as usual.
+    expect(listArchive(db, krippe, TODAY)).toEqual([expect.objectContaining({
+      id: b, leftOn: YESTERDAY, purgeOn: '2029-10-12', movedTo: { facilityName: 'Hort', date: TODAY }, movedOnSameDay: true,
+    })])
+    expect(getChild(db, traegerOf(krippe), b, TODAY)).toMatchObject({ status: 'archived', movedOnSameDay: true, purgeOn: '2029-10-12' })
+    expect(childMovesOf(db, traegerOf(krippe), b, TODAY).map(move => [move.direction, move.date])).toEqual([['in', TODAY], ['out', TODAY]])
+    // An ordinary move stays as it was: A ran in its facility until yesterday.
+    expect(listArchive(db, 1, TODAY)).toEqual([expect.objectContaining({ id: a, leftOn: YESTERDAY, movedOnSameDay: false })])
+    expect(getChild(db, traegerOf(hort), c, TODAY)).toMatchObject({ status: 'active', leftOn: null, movedOnSameDay: false })
+  })
+
   it('drops the „verschoben in“ hint once the move was undone and the child left again later', () => {
     const id = addChild(db, 1)
     const newId = moveChildToFacility(db, id, krippe, NOW)

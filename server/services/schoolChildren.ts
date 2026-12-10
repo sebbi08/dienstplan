@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull } from 'drizzle-orm'
-import { childStatus } from '../../shared/domain/children'
+import { childStatus, neverStarted } from '../../shared/domain/children'
 import { addDays, daysInMonth } from '../../shared/domain/dates'
 import { groupOnDay, type GroupEntry, type OccupancyChild } from '../../shared/domain/occupancy'
 import { effectiveSchoolStart, type SchoolCutoff } from '../../shared/domain/schoolStart'
@@ -154,7 +154,8 @@ const byName = (a: ChildRow, b: ChildRow) =>
  *
  * A child whose record was moved here from another facility counts here from the day of the move (the record's
  * `facilitySince`), not from its contract start: the time before belongs to the other facility. One whose stay had
- * ended by then never counts here, and its dates are not called inconsistent for that.
+ * ended by then never counts here, and its dates are not called inconsistent for that; one that left before the move
+ * day (moved on again the same day, `neverStarted`) is left out altogether like a child that never came.
  * Everything is in the order last name, first name, id.
  */
 export function occupancyChildren(db: Db, facilityId: number): {
@@ -171,7 +172,8 @@ export function occupancyChildren(db: Db, facilityId: number): {
     const contractStart = row.entryDate ?? row.plannedEntryDate
     // Left before it started (a child moved away before its start), or left without any start: it never came, there is
     // nothing to count and nothing to check (the record is archived, read-only).
-    if (row.leftOn !== null && (contractStart === null || row.leftOn < contractStart)) return []
+    // So is a record moved on again on the day it was moved in (neverStarted: left before the move day).
+    if (row.leftOn !== null && (contractStart === null || row.leftOn < contractStart || neverStarted(row))) return []
     const name = `${row.firstName} ${row.lastName}`
     names[row.id] = name
     const { schoolStart, schoolGroup } = rules.factsOf(row)

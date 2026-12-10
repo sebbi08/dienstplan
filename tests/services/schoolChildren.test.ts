@@ -568,7 +568,7 @@ describe('automatic leaving of school children', () => {
       expect(leftOn(id)).toBe(DAY_BEFORE)
       expect(getChild(db, admin, id, SCHOOL_START).status).toBe('archived')
       // The retention period runs from the leaving day.
-      expect(listArchive(db, 1, SCHOOL_START)).toEqual([{ id, name: 'Lena Meier', leftOn: DAY_BEFORE, purgeOn: '2030-08-31', accidentHold: null, movedTo: null, canUnleave: true }])
+      expect(listArchive(db, 1, SCHOOL_START)).toEqual([{ id, name: 'Lena Meier', leftOn: DAY_BEFORE, purgeOn: '2030-08-31', accidentHold: null, movedTo: null, movedOnSameDay: false, canUnleave: true }])
     })
 
     it('changes nothing in a second run', () => {

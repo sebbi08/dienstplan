@@ -40,7 +40,7 @@ function summaryLeave(db: Db, employeeId: number, year: number, month: number, t
  * „mit heute“ under „Stundenkonto aktuell“: the balance until yesterday plus today's Ist − Soll, today's records counted
  * as a finished day (computeDay with today inside the records' range; a full-day absence or „Im Dienst erkrankt“ count
  * as usual). null while tracking is off, the person is not employed today, today lies before „Stundenkonto ab“, nothing
- * is recorded today or a record is open.
+ * is recorded today or the day is still open (a record open, or home office still ahead: todayWorked).
  */
 function balanceWithToday(
   db: Db, employee: EmployeeRecord, today: IsoDate, nowMinutes: Minutes, balance: number, actual: ActualTime | undefined,

@@ -135,24 +135,43 @@ export function recordedDay(
   }
 }
 
-/** Today's worked time so far („Heute gearbeitet“): credited minutes and whether a record is still open (counted until now). */
+/**
+ * Today's worked time so far („Heute gearbeitet“): credited minutes and whether the day is still open – a record is
+ * open (counted until now) or home office still lies ahead (counted up to now).
+ */
 export interface TodayWorked {
   minutes: number
   open: boolean
 }
 
-/** Today's records with an open one closed at `nowMinutes` (never before its start); null without records and home office. */
-function untilNow(records: RecordSpan[], entries: DayEntry[], nowMinutes: number): { spans: RecordSpan[]; open: boolean } | null {
+/**
+ * Today so far: the records with an open one closed at `nowMinutes` (never before its start) and the entries with the
+ * home office cut at `nowMinutes` (only its part before now counts). Open while a record is open or home office (outside
+ * the closed records) still lies at or after now. null without records and without home office the whole day.
+ */
+function untilNow(
+  records: RecordSpan[], entries: DayEntry[], nowMinutes: number,
+): { spans: RecordSpan[]; entries: DayEntry[]; open: boolean } | null {
   if (records.length === 0 && homeOfficeMinutes(entries, []) === 0) return null
+  const home = homeOfficeMask(entries)
+  for (const record of records) if (record.end !== null) home.fill(0, record.start, record.end)
+  const homeAhead = home.indexOf(1, nowMinutes) !== -1
+  // The breaks are cut with the home office, so one inside it stays inside (deducted there, not from the clocked part).
+  const cut = (entry: DayEntry): DayEntry[] => {
+    if (!isHomeOffice(entry) && !(entry.kind === 'break' && entry.start !== null && entry.end !== null)) return [entry]
+    return entry.start! >= nowMinutes ? [] : [{ ...entry, end: Math.min(entry.end!, nowMinutes) }]
+  }
   return {
     spans: records.map(record => (record.end === null ? { start: record.start, end: Math.max(record.start, nowMinutes) } : record)),
-    open: records.some(record => record.end === null),
+    entries: homeAhead ? entries.flatMap(cut) : entries,
+    open: homeAhead || records.some(record => record.end === null),
   }
 }
 
 /**
  * The planned breaks of the clocked part only as far as they lie before `now`: an open day has not reached a later break
- * yet (automatic breaks would otherwise deduct it in advance). Home-office entries and breaks inside them stay as planned.
+ * yet (automatic breaks would otherwise deduct it in advance). Home-office entries and breaks inside them stay as given
+ * (untilNow has cut them at now already when home office lies ahead).
  */
 function breaksUntil(entries: DayEntry[], now: number): DayEntry[] {
   const home = entries.filter(isHomeOffice)
@@ -173,20 +192,23 @@ function breaksUntil(entries: DayEntry[], now: number): DayEntry[] {
 /**
  * „Heute gearbeitet“ and „mit heute“: today's worked time so far, credited as a finished day would be
  * (dayCreditedMinutes: records plus home office, breaks by the person's break mode). A record still open counts until
- * `nowMinutes` (Berlin time) and sets `open`; then only the planned breaks before now are deducted. null without any
- * record and without home-office minutes. Today does not count in the hours account yet (that stops yesterday).
+ * `nowMinutes` (Berlin time) and sets `open`, and so does home office still ahead: only its part before now counts
+ * (home office 14–18 at 15:00 is 1 h, open; at 9:00 0 h, open; after 18:00 4 h). While open only the planned breaks
+ * before now are deducted. null without any record and without home-office minutes the whole day. Today does not count
+ * in the hours account yet (that stops yesterday).
  */
 export function todayWorked(records: RecordSpan[], entries: DayEntry[], mode: BreakMode, nowMinutes: number): TodayWorked | null {
   const day = untilNow(records, entries, nowMinutes)
   if (day === null) return null
-  return { minutes: dayCreditedMinutes(day.spans, day.open ? breaksUntil(entries, nowMinutes) : entries, mode), open: day.open }
+  return { minutes: dayCreditedMinutes(day.spans, day.open ? breaksUntil(day.entries, nowMinutes) : day.entries, mode), open: day.open }
 }
 
 /**
  * „Ist“ of today's row on the time page: the same kind of value as on the other days (recordedDay: clocked minutes plus
- * home office outside them, nothing deducted), an open record counted until `nowMinutes`. Same null rule as todayWorked.
+ * home office outside them, nothing deducted), an open record and the home office counted until `nowMinutes` (open
+ * while either goes on, as todayWorked). Same null rule as todayWorked.
  */
 export function todayRecorded(records: RecordSpan[], entries: DayEntry[], nowMinutes: number): TodayWorked | null {
   const day = untilNow(records, entries, nowMinutes)
-  return day === null ? null : { minutes: recordedDay(day.spans, entries, true).recordedMinutes, open: day.open }
+  return day === null ? null : { minutes: recordedDay(day.spans, day.entries, true).recordedMinutes, open: day.open }
 }

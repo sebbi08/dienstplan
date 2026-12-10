@@ -63,9 +63,35 @@ describe('todayWorked („Heute gearbeitet“)', () => {
     // Once clocked out, the whole planned break counts as for a finished day.
     expect(todayWorked(day([420, 780]), [shift, extra], 'auto', 780)).toEqual({ minutes: 360 - 45, open: false })
   })
-  it('counts home office as stamped, also without any record', () => {
-    expect(todayWorked([], [homeOffice], 'stamp', now)).toEqual({ minutes: 120, open: false })
-    expect(todayWorked(day([420, 720]), [homeOffice], 'stamp', now)).toEqual({ minutes: 300 + 120, open: false })
+  it('counts home office as stamped, also without any record, but only up to now (open while some lies ahead)', () => {
+    expect(todayWorked([], [homeOffice], 'stamp', now)).toEqual({ minutes: 30, open: true })
+    expect(todayWorked(day([420, 720]), [homeOffice], 'stamp', now)).toEqual({ minutes: 300 + 30, open: true })
+    expect(todayWorked([], [homeOffice], 'stamp', 16 * 60)).toEqual({ minutes: 120, open: false })
+    expect(todayWorked(day([420, 720]), [homeOffice], 'stamp', 17 * 60)).toEqual({ minutes: 300 + 120, open: false })
+  })
+  it('home office 14:00–18:00 without stamps: 0 h open at 9:00, 1 h open at 15:00, 4 h closed after 18:00', () => {
+    const afternoon = { ...homeOffice, start: 14 * 60, end: 18 * 60 }
+    for (const mode of ['stamp', 'auto'] as const) {
+      expect(todayWorked([], [afternoon], mode, 9 * 60)).toEqual({ minutes: 0, open: true })
+      expect(todayWorked([], [afternoon], mode, 15 * 60)).toEqual({ minutes: 60, open: true })
+      expect(todayWorked([], [afternoon], mode, 18 * 60)).toEqual({ minutes: 240, open: false })
+      expect(todayWorked([], [afternoon], mode, 19 * 60)).toEqual({ minutes: 240, open: false })
+    }
+  })
+  it('mixes stamps and home office: the clocked part as before, the home office up to now', () => {
+    const afternoon = { ...homeOffice, start: 14 * 60, end: 18 * 60 }
+    // Clocked 7:00–12:00, home office from 14:00; at 15:00 5 h + 1 h, open; after 18:00 5 h + 4 h with the legal 30 min
+    // (automatic breaks, the gap 12–14 covers it).
+    expect(todayWorked(day([420, 720]), [afternoon], 'stamp', 15 * 60)).toEqual({ minutes: 300 + 60, open: true })
+    expect(todayWorked(day([420, 720]), [afternoon], 'auto', 15 * 60)).toEqual({ minutes: 300 + 60, open: true })
+    expect(todayWorked(day([420, 720]), [afternoon], 'auto', 19 * 60)).toEqual({ minutes: 540, open: false })
+    // Still clocked in at 13:00 with home office ahead: the record until now, no home office yet.
+    expect(todayWorked([{ start: 420, end: null }], [afternoon], 'stamp', 13 * 60)).toEqual({ minutes: 360, open: true })
+    // A break inside the home office is deducted there only as far as it lies before now.
+    const homeBreak = { kind: 'break' as const, creditMode: null, start: 15 * 60, end: 15 * 60 + 30, breakStart: null, breakEnd: null }
+    expect(todayWorked(day([420, 720]), [afternoon, homeBreak], 'auto', 15 * 60 + 15)).toEqual({ minutes: 300 + 60, open: true })
+    expect(todayWorked(day([420, 720]), [afternoon, homeBreak], 'auto', 16 * 60)).toEqual({ minutes: 300 + 90, open: true })
+    expect(todayWorked(day([420, 720]), [afternoon, homeBreak], 'auto', 19 * 60)).toEqual({ minutes: 300 + 210, open: false })
   })
 })
 
@@ -78,7 +104,9 @@ describe('todayRecorded („Ist“ of today on the time page)', () => {
     expect(todayRecorded([], [shift], now)).toBeNull()
     expect(todayRecorded(day([420, 840]), [shift], now)).toEqual({ minutes: 420, open: false })
     expect(todayRecorded([{ start: 420, end: null }], [shift], now)).toEqual({ minutes: 450, open: true })
-    expect(todayRecorded(day([420, 720]), [homeOffice], now)).toEqual({ minutes: 300 + 120, open: false })
-    expect(todayRecorded([], [homeOffice], now)).toEqual({ minutes: 120, open: false })
+    expect(todayRecorded(day([420, 720]), [homeOffice], now)).toEqual({ minutes: 300 + 30, open: true })
+    expect(todayRecorded([], [homeOffice], now)).toEqual({ minutes: 30, open: true })
+    expect(todayRecorded([], [homeOffice], 9 * 60)).toEqual({ minutes: 0, open: true })
+    expect(todayRecorded(day([420, 720]), [homeOffice], 16 * 60)).toEqual({ minutes: 300 + 120, open: false })
   })
 })

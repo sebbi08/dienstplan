@@ -791,6 +791,8 @@ export interface ChildRecordDto {
   recordStart: IsoDate | null
   /** As in the archive (ArchivedChildDto): the move away that set the leaving day, if any. */
   movedTo: ArchivedChildDto['movedTo']
+  /** As in the archive: moved on again the day it was moved in, shown without a leaving day. */
+  movedOnSameDay: boolean
   /** Whether „Abmeldung zurücknehmen“ is offered: not while the new record of a move exists (409 child_moved_away). */
   canUnleave: boolean
   /**
@@ -1221,6 +1223,12 @@ export interface ArchivedChildDto {
    * move was undone and the child left again later); null otherwise. Shown as „verschoben in: ‹Einrichtung› am ‹Datum›“.
    */
   movedTo: { facilityName: string; date: IsoDate } | null
+  /**
+   * That move was on the day the record itself was moved in (a move into the wrong facility, corrected right away): the
+   * record never ran here (neverStarted, its leaving day lies before its first day). Shown as „am ‹Datum› hierher
+   * verschoben und am selben Tag weiter verschoben in: ‹Einrichtung›“, without a leaving day.
+   */
+  movedOnSameDay: boolean
   /** Whether „Abmeldung zurücknehmen“ is offered: not while the new record of a move exists (409 child_moved_away). */
   canUnleave: boolean
 }

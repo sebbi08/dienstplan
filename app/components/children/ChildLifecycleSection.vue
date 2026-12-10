@@ -79,8 +79,10 @@ async function moved() {
       <UButton color="error" variant="outline" icon="i-lucide-trash-2" :label="de.children.admission.deleteWaitlist" :disabled="busy" @click="deleteWaitlist" />
     </div>
     <div v-else-if="child.leftOn" class="flex flex-wrap items-center gap-3 text-sm">
-      <span>{{ de.childLifecycle.leavesOn(formatDate(child.leftOn)) }}<template v-if="child.purgeOn"> · {{ de.childLifecycle.purgeOn(formatDate(child.purgeOn)) }}</template></span>
-      <span v-if="child.movedTo" class="text-gray-600">{{ de.childLifecycle.movedTo(child.movedTo.facilityName, formatDate(child.movedTo.date)) }}</span>
+      <!-- A record moved on the day it came never ran here: no leaving day (it lies before its first day). -->
+      <span v-if="child.movedTo && child.movedOnSameDay">{{ de.childLifecycle.movedOnSameDay(child.movedTo.facilityName, formatDate(child.movedTo.date)) }}<template v-if="child.purgeOn"> · {{ de.childLifecycle.purgeOn(formatDate(child.purgeOn)) }}</template></span>
+      <span v-else>{{ de.childLifecycle.leavesOn(formatDate(child.leftOn)) }}<template v-if="child.purgeOn"> · {{ de.childLifecycle.purgeOn(formatDate(child.purgeOn)) }}</template></span>
+      <span v-if="child.movedTo && !child.movedOnSameDay" class="text-gray-600">{{ de.childLifecycle.movedTo(child.movedTo.facilityName, formatDate(child.movedTo.date)) }}</span>
       <!-- Not for a record moved away while its new record exists (the server refuses: child_moved_away). -->
       <ChildrenUnleaveButton v-if="child.canUnleave" :child-id="child.id" :disabled="busy" :refresh="reload" />
     </div>

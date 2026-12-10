@@ -2676,6 +2676,8 @@ export const de = {
     confirmDeletePlanned: (name: string) => `${name} löschen? Das Kind hat die Einrichtung noch nie besucht. Die Akte wird deshalb vollständig gelöscht – mit allen Bezugspersonen, Dokumenten und Bögen. Das lässt sich nicht rückgängig machen.`,
     // Archive row of a record moved to another facility (its leaving cannot be taken back while the new record exists).
     movedTo: (facility: string, date: string) => `verschoben in: ${facility} am ${date}`,
+    // A record moved on again the day it was moved in (a wrong move corrected): no leaving day, it never ran here.
+    movedOnSameDay: (facility: string, date: string) => `am ${date} hierher verschoben und am selben Tag weiter verschoben in: ${facility}`,
     archiveEmpty: 'Das Archiv ist leer.', archiveHint: 'Abgemeldete Kinder. Die Akte kann nur noch gelesen werden. Gelöscht wird sie vom Träger – nach der Löschfrist unter Mehr → Datenschutz & Löschen.',
   },
   /** „In andere Einrichtung verschieben“ (Träger): the dialog with the parts to take, and the „Verschiebe-Protokoll“. */
