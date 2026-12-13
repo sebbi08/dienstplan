@@ -132,12 +132,13 @@ function loadDocument(db: Db, actor: DocumentActor, facilityId: number, id: numb
 /** The file with its stored type, its size and a download name `<employee>-<title>-<date>.<ext>`. */
 export function readEmployeeDocumentFile(
   db: Db, actor: DocumentActor, facilityId: number, id: number,
-): { data: Buffer; mimeType: string; size: number; fileName: string } {
+): { data: Buffer; mimeType: string; size: number; fileName: string; employeeId: number; folder: EmployeeDocumentFolder } {
   const row = loadDocument(db, actor, facilityId, id)
   const { data } = db.select({ data: employeeDocuments.data }).from(employeeDocuments).where(eq(employeeDocuments.id, id)).get()!
   const extension = DOCUMENT_EXTENSIONS[row.mimeType as DocumentMime] ?? 'bin'
   const base = [row.employeeName, row.title, dayOf(row)].map(safeFileNamePart).filter(part => part !== '').join('-')
-  return { data, mimeType: row.mimeType, size: data.length, fileName: `${base || 'Dokument'}.${extension}` }
+  // The employee and the folder for the Zugriffsprotokoll (never the title).
+  return { data, mimeType: row.mimeType, size: data.length, fileName: `${base || 'Dokument'}.${extension}`, employeeId: row.employeeId, folder: row.folder }
 }
 
 /**

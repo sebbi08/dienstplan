@@ -2,6 +2,7 @@ import { assertUploadLength, readUploadParts } from '../../../../lib/documentHtt
 import { ServiceError } from '../../../../lib/errors'
 import { idParams, ifsgReadmitFields } from '../../../../schemas'
 import { readmitIfsgCase } from '../../../../services/ifsg'
+import { logAccess, ownerSubject } from '../../../../services/accessLog'
 
 /**
  * „Ärztliche Wiederzulassung liegt vor“ (multipart: readmittedOn, note, confirmEarly and an optional `file`, the attest
@@ -18,6 +19,8 @@ export default defineServiceHandler(async (event) => {
     .filter(part => part.filename === undefined && part.name !== undefined)
     .map(part => [part.name, part.data.toString('utf8')])))
   if (!fields.success) throw new ServiceError(400, 'invalid_input')
-  readmitIfsgCase(useDb(), viewer, id, fields.data, file ? { data: file.data } : null)
+  const db = useDb()
+  readmitIfsgCase(db, viewer, id, fields.data, file ? { data: file.data } : null)
+  logAccess(db, viewer, { action: 'child.ifsg', subject: ownerSubject(db, 'ifsgCase', id), objectId: id, detail: 'Wiederzulassung' })
   return { ok: true }
 })

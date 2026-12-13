@@ -38,6 +38,7 @@ Du brauchst dafür einen Linux-Server mit installiertem **Docker** (inklusive �
 - [31. Schulbezirke (Straßenliste der Stadt)](#31-schulbezirke-straßenliste-der-stadt)
 - [32. Infogespräche, Bewerbungen und Hospitationen](#32-infogespräche-bewerbungen-und-hospitationen)
 - [33. Dienstplan bearbeiten: Aufbau der Seite und Ausdruck](#33-dienstplan-bearbeiten-aufbau-der-seite-und-ausdruck)
+- [34. Zugriffsprotokoll](#34-zugriffsprotokoll)
 
 ## 1. Dateien auf den Server bringen
 
@@ -92,7 +93,8 @@ Ausnahme: Mit dem Update auf die 6-stellige Stempel-PIN werden alle bisherigen P
 werden (siehe Abschnitt 15, „Stempel-PIN“).
 
 Löschfristen: Die App löscht nach einem Update **nichts von selbst** – auch nicht die Daten von Personen, die vor
-Jahren ausgeschieden sind, oder alte Kinderakten. Was nach Ablauf einer Frist gelöscht werden darf, steht für den
+Jahren ausgeschieden sind, oder alte Kinderakten. (Einzige Ausnahme: Einträge des Zugriffsprotokolls, die älter als 12
+Monate sind, Abschnitt 34.) Was nach Ablauf einer Frist gelöscht werden darf, steht für den
 Träger unter **Mehr → Datenschutz & Löschen**; dort löscht er von Hand (siehe „Löschfristen“ in Abschnitt 15). Setz vorher bei
 Stundenkonto-Buchungen über ausgezahlte Überstunden das Häkchen **„ausgezahlt“** (Seite der Person → Stunden &
 Vertrag → Stundenkonto-Buchungen): Nur dann gilt für sie die längere Frist (voreingestellt 8 Jahre).
@@ -115,7 +117,8 @@ Bewahre Sicherungen immer auch außerhalb des Servers auf.
 
 Seit es die Kinderakten gibt, liegen auch alle Kinderdaten und hochgeladenen Dokumente (PDF, Fotos) in der
 Datenbank. Die Datenbank und damit jede Sicherung ist deshalb größer als früher und enthält sensible
-Daten. Behandle jede Sicherung wie die Kinderakten selbst (siehe Abschnitt 8).
+Daten. Behandle jede Sicherung wie die Kinderakten selbst (siehe Abschnitt 8). Auch das Zugriffsprotokoll
+(Abschnitt 34) steckt in jeder Sicherung; das Herunterladen einer Sicherung steht selbst darin.
 
 ## 6. Wiederherstellen einer Sicherung
 
@@ -1458,8 +1461,8 @@ Geburtsdatum, Geschlecht, Gruppe, Beruf, Eintrittsdatum, Telefon).
 
 ### Löschfristen
 
-Die App löscht **nichts von selbst**. Die Fristen sagen, **ab wann** etwas gelöscht werden darf; gelöscht wird von
-Hand durch den **Träger** auf der Seite **Mehr → Datenschutz & Löschen** (siehe unten). Bei ausgeschiedenen Mitarbeitern gilt
+Die App löscht **nichts von selbst** (einzige Ausnahme: das Zugriffsprotokoll nach 12 Monaten, Abschnitt 34). Die
+Fristen sagen, **ab wann** etwas gelöscht werden darf; gelöscht wird von Hand durch den **Träger** auf der Seite **Mehr → Datenschutz & Löschen** (siehe unten). Bei ausgeschiedenen Mitarbeitern gilt
 je nach Art ein anderer Tag. Jede Frist beginnt am **Ende des Jahres**, in dem die Person ausgeschieden ist; löschbar
 ist ab dem 1. Januar danach. Beispiel: ausgeschieden am 15.03.2026, Frist 2 Jahre → löschbar ab 01.01.2029.
 
@@ -4408,7 +4411,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   ist, Abschnitt 28) und **Dokumente** (Vorlagen und Wissen, mit
   der Zahl der Einträge zum Bestätigen). Seltener Gebrauchtes liegt unter **Mehr**: **Kontakte** (die Leitung nur,
   solange „Kontakte: ansehen“ für sie an ist, Abschnitt 28),
-  **Kasse**, **Benutzer & Rechte**, **Einstellungen** und (nur der Träger) **Datenschutz & Löschen**; wer
+  **Kasse**, **Benutzer & Rechte**, **Einstellungen** und (nur der Träger) **Datenschutz & Löschen** und
+  **Zugriffsprotokoll** (Abschnitt 34); wer
   „Bewerbungen & Hospitationen“ sehen darf, aber nicht die Liste der Mitarbeitenden, findet sie ebenfalls dort.
   **Passwort ändern** und **Abmelden** stehen bei jedem am Ende des Menüs. Unter **Passwort ändern** setzt oder
   löscht, wer mit einem Mitarbeiter verknüpft ist, auch die eigene Tablet-PIN („Meine Tablet-PIN“, Abschnitt 15).
@@ -5757,3 +5761,52 @@ Kontos).
   nicht aushängen“**, und die PDF-Datei heißt am Ende „-mit-Stunden“ (z. B. „Dienstplan-2026-12-mit-Stunden.pdf“, mit
   internen Terminen „…-intern-mit-Stunden.pdf“). Auch das prüft der Server: Ohne das Recht kommt mit dem Häkchen in der
   Adresse nichts dazu.
+
+## 34. Zugriffsprotokoll
+
+Die App hält fest, **wer wann** eine Kinderakte oder Personalakte geöffnet, geändert, gedruckt oder gelöscht hat, wer
+Listen ausgegeben hat und wer sich angemeldet hat. So lässt sich bei einer Frage der Eltern, einer Beschwerde oder einer
+Prüfung durch die Datenschutzaufsicht nachvollziehen, wer Zugriff hatte. **Inhalte stehen nie im Protokoll** – kein
+Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *wann*, *mit welchem Gerät*, *was* und
+*wessen Daten*.
+
+- **Wo:** *Mehr → Zugriffsprotokoll*. Nur der **Träger** sieht es (das Recht „Zugriffsprotokoll ansehen“ ist fest beim
+  Träger und lässt sich niemandem geben, auch nicht der Leitung; auf der Seite *Rechte* steht es grau). Ein Link steht
+  auch unter *Mehr → Datenschutz & Löschen → Fristen*.
+- **Was festgehalten wird:**
+  - **Kinderakten:** Akte öffnen, ändern (Stammdaten, Gesundheit, Einwilligungen, Kontakte, Dokumente, Entwicklung,
+    Elterngespräche, Notizen, Bögen, PDF-Formulare, Unfallanzeigen, Gruppenwechsel, Abmelden …), anlegen, in eine andere
+    Einrichtung verschieben, drucken („Kinderakte drucken“ mit den gewählten Teilen), ein Dokument öffnen oder
+    herunterladen (ein **vertrauliches** Dokument ist eigens als „vertraulich“ vermerkt), Bögen und PDF-Formulare öffnen,
+    Unfallanzeigen und ihre Anhänge öffnen, Meldungen nach **§ 34 IfSG** (Liste, Meldung, Belehrung, Wiederzulassung),
+    Akte löschen (auch nach Löschfrist).
+  - **Personalakten:** Personalakte öffnen, ändern (Stammdaten, Vertrag, Lohn, Notfallkontakte, Kinder, Dokumente, BEM,
+    Mutterschutz, Elternzeit, längere Abwesenheit, Einrichtung), ein Dokument öffnen oder herunterladen (mit dem Ordner),
+    endgültig löschen (auch nach Löschfrist); gelöschte Bewerbungen.
+  - **Listen und Ausgaben:** Excel-Dateien (Mitarbeiterlisten, Kasse), *Übersicht der Kinder* (am Bildschirm und als
+    Ausdruck), Mitarbeiterlisten und der Ausdruck der Notfallkontakte, das **Herunterladen der Datensicherung** und der
+    Ausdruck bzw. die Excel-Datei des Zugriffsprotokolls selbst.
+  - **Zugang:** Anmeldungen und **fehlgeschlagene Anmeldungen** (falsches Passwort, gesperrt, deaktiviert, ausgeschieden,
+    unbekannter Benutzername – der eingetippte Name wird dabei **nicht** gespeichert), Passwort ändern und zurücksetzen,
+    Tablet-PIN setzen/löschen/entsperren, Tablet-Aufschließen mit PIN (auch die falschen Versuche), Konten anlegen und
+    ändern (Rolle, aktiv, verknüpfte Person), Rechte der Rollen und Ausnahmen einzelner Personen, „Nur Kinderzahlen“.
+- **Was nicht festgehalten wird:** jeder einzelne Blick des Alltags – Anwesenheitsliste, Gruppenbuch, Wochenübersicht,
+  Dienstplan, Kalender, *Mein Dienstplan*, die Kinderlisten außer der Übersicht, Zeiterfassung, Urlaub, Pflichttermine,
+  Mitarbeitergespräche, Kasse (außer der Excel-Datei), die anderen Ausdrucke. Das hielte zu viel über die Arbeit der
+  Mitarbeitenden fest und ist für den Datenschutz nicht nötig.
+- **Am Tablet** steht die Person, die mit ihrer PIN aufgeschlossen hat (Gerät „Tablet“, mit der Einrichtung). Ohne PIN
+  steht „Tablet ‹Einrichtung›“. Im Büro steht der Name der verknüpften Person, sonst der Benutzername (Gerät „eigener
+  Zugang“).
+- **Zusammengefasst:** Öffnet oder ändert dieselbe Person dieselbe Akte (dasselbe Dokument, denselben Bogen) innerhalb
+  von **10 Minuten** mehrmals auf dieselbe Weise, steht das **einmal** da. Löschen, Drucken, Excel-Dateien, Datensicherung
+  und alles zum Zugang stehen jedes Mal da.
+- **Filter:** Person (wer), betroffene Person (Kind oder Mitarbeiter, nach Namen; Groß-/Kleinschreibung und Umlaute egal),
+  Zeitraum (ohne Wahl die **letzten 30 Tage**), Art (*Kinderakten*, *Personalakten*, *Listen & Ausgaben*, *Zugang*) und
+  Einrichtung. Die neuesten Einträge stehen oben, 50 je Seite. **Drucken** und **Excel-Datei** nehmen alle Einträge der
+  Filter (höchstens 5000; der Ausdruck sagt, wenn es mehr sind) – und stehen danach selbst im Protokoll.
+- **Unveränderbar:** Niemand kann einen Eintrag ändern oder löschen, auch der Träger nicht – es gibt dafür keinen Knopf
+  und keinen Weg über den Server (nur Lesen). Wird ein Konto gelöscht, bleibt sein Name in den Einträgen stehen.
+- **Aufbewahrung:** Die App löscht Einträge, die älter als **12 Monate** sind, **von selbst** – einmal am Tag (beim
+  Start und danach stündlich geprüft). Das ist die einzige Ausnahme von „die App löscht nichts von selbst“ (Abschnitt 4 und 15).
+- **Datensicherung:** Das Protokoll liegt in der Datenbank und ist damit in jeder Sicherung enthalten. Eine alte
+  heruntergeladene Sicherung enthält also auch ältere Einträge – behandle sie wie die Akten selbst (Abschnitt 5).

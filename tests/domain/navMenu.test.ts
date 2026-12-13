@@ -38,10 +38,13 @@ describe('navMenu', () => {
 
   it('adds „Datenschutz & Löschen“ under "Mehr" for the Träger only; „Benutzer & Rechte“ holds the rights as a tab', () => {
     const provider = navMenu({ ...base, ...as('provider') })
-    expect(labels(provider.more)).toEqual(['Kontakte', 'Kasse', 'Benutzer & Rechte', 'Einstellungen', 'Datenschutz & Löschen'])
+    expect(labels(provider.more)).toEqual(['Kontakte', 'Kasse', 'Benutzer & Rechte', 'Einstellungen', 'Datenschutz & Löschen', 'Zugriffsprotokoll'])
     expect(provider.more[2]!.to).toBe('/admin/users')
     expect(provider.more[4]!.to).toBe('/admin/retention')
     expect(labels(navMenu(base).more)).not.toContain('Datenschutz & Löschen')
+    // Mehr → Zugriffsprotokoll: the Träger's alone (accessLog.view, never granted).
+    expect(provider.more[5]!.to).toBe('/admin/access-log')
+    expect(labels(navMenu(base).more)).not.toContain('Zugriffsprotokoll')
     // Only the rights (no account management): the entry opens their tab.
     const rightsOnly = navMenu({ ...base, can: key => key === 'rights.manage' || key === 'settings.facility' })
     expect(rightsOnly.more.find(entry => entry.label === 'Benutzer & Rechte')).toEqual({ label: 'Benutzer & Rechte', to: '/admin/users/rights', match: '/admin/users' })
@@ -289,7 +292,7 @@ describe('navMenu per role (unchanged by the permissions)', () => {
     ['Kontakte', '/contacts'], ['Kasse', '/cash'],
     ['Benutzer & Rechte', '/admin/users'], ['Einstellungen', '/admin/settings'],
   ]
-  const providerMore: Pair[] = [...leitungMore, ['Datenschutz & Löschen', '/admin/retention']]
+  const providerMore: Pair[] = [...leitungMore, ['Datenschutz & Löschen', '/admin/retention'], ['Zugriffsprotokoll', '/admin/access-log']]
   const officeMine: Pair[] = [
     ['Mein Dienstplan (2)', '/my/plan/2026/10'], ['Zu unterschreiben', '/my/sign'], ['Mein Urlaub', '/my/leave'], ['Meine Pflichttermine', '/my/requirements'],
     ['Meine Notfallkontakte', '/my/emergency-contacts'], ['Meine Gespräche', '/my/talks'], ['Meine Unfälle', '/my/accidents'],

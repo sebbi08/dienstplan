@@ -1,7 +1,9 @@
+import { FOLDER_LOG_LABELS } from '../../../../shared/domain/accessLog'
 import { assertUploadLength, parseUploadParts, readUploadParts } from '../../../lib/documentHttp'
 import { employeeDocumentUploadSchema, idParams } from '../../../schemas'
 import { uploadEmployeeDocument } from '../../../services/employeeDocuments'
 import { uploadRequiredDocument } from '../../../services/requiredDocuments'
+import { employeeSubject, logAccess } from '../../../services/accessLog'
 
 /**
  * Upload into a folder of the personnel file; the service checks the folder's key (403) and the file (400/413). With
@@ -14,9 +16,10 @@ export default defineServiceHandler(async (event) => {
   assertUploadLength(getRequestHeader(event, 'content-length'))
   const { file, fields } = parseUploadParts(await readUploadParts(event), employeeDocumentUploadSchema)
   const { requiredTypeId, ...meta } = fields
-  return {
-    id: requiredTypeId === null
-      ? uploadEmployeeDocument(useDb(), actor, actor.facilityId, id, meta, file)
-      : uploadRequiredDocument(useDb(), actor, actor.facilityId, id, requiredTypeId, meta, file),
-  }
+  const db = useDb()
+  const created = requiredTypeId === null
+    ? uploadEmployeeDocument(db, actor, actor.facilityId, id, meta, file)
+    : uploadRequiredDocument(db, actor, actor.facilityId, id, requiredTypeId, meta, file)
+  logAccess(db, actor, { action: 'employee.change', subject: employeeSubject(db, id), objectId: created, detail: `Dokument hochgeladen (${FOLDER_LOG_LABELS[meta.folder]})` })
+  return { id: created }
 })

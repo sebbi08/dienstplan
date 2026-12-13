@@ -1,9 +1,13 @@
 import { idParams } from '../../../schemas'
 import { deleteMeeting } from '../../../services/parentMeetings'
+import { logAccess, ownerSubject } from '../../../services/accessLog'
 
 export default defineServiceHandler(async (event) => {
   const actor = await requireChildPermission(event, 'children.edit')
   const { id } = await getValidatedRouterParams(event, idParams.parse)
-  deleteMeeting(useDb(), actor, id)
+  const db = useDb()
+  const subject = ownerSubject(db, 'parentMeeting', id)
+  deleteMeeting(db, actor, id)
+  logAccess(db, actor, { action: 'child.change', subject: subject, detail: 'Elterngespräche', objectId: id })
   return { ok: true }
 })

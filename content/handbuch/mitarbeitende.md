@@ -9,6 +9,10 @@
 Dein Passwort änderst du jederzeit unter **Passwort ändern** (am Ende des Menüs). Nach 5 falschen Versuchen ist dein
 Konto 15 Minuten gesperrt.
 
+Zugriffe auf Kinder- und Personalakten werden protokolliert: wer wann eine Akte geöffnet, geändert, gedruckt oder
+gelöscht hat (am Tablet die Person, die mit ihrer PIN aufgeschlossen hat), dazu Anmeldungen. Inhalte stehen darin nicht;
+nur der Träger sieht das Protokoll, und nach 12 Monaten wird es gelöscht.
+
 **Meine Tablet-PIN:** Mit deiner PIN (6 Ziffern) stempelst du am Kita-Tablet, schließt dort die Kinder auf und
 unterschreibst Dokumente. Unter **Passwort ändern** im Abschnitt **„Meine Tablet-PIN“** kannst du sie mit deinem
 Passwort selbst setzen, ändern oder zurücksetzen. Leicht zu erratende PINs wie 111111 oder 123456 gehen nicht. Die

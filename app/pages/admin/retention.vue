@@ -304,6 +304,7 @@ async function deleteAll() {
           <li><NuxtLink :to="`${areaPath('children')}#${sectionAnchor('document-types')}`" class="hover:underline">{{ p.relatedDocumentTypes }}</NuxtLink></li>
           <li><NuxtLink :to="`${areaPath('facility')}#${sectionAnchor('tablet')}`" class="hover:underline">{{ p.relatedTablet }}</NuxtLink></li>
           <li v-if="can('rights.manage')"><NuxtLink to="/admin/users/rights" class="hover:underline">{{ p.relatedRights }}</NuxtLink></li>
+          <li v-if="can('accessLog.view')"><NuxtLink to="/admin/access-log" class="hover:underline">{{ p.relatedAccessLog }}</NuxtLink></li>
         </ul>
       </section>
     </div>

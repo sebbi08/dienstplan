@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm'
+import { UNKNOWN_USERNAME } from '../../shared/domain/accessLog'
 import { todayIso } from '../../shared/domain/dates'
 import { isStaffRole } from '../../shared/domain/roles'
 import type { IsoDate } from '../../shared/domain/types'
@@ -9,6 +10,7 @@ import { ServiceError } from '../lib/errors'
 import { hashPassword, MIN_PASSWORD_LENGTH, verifyPassword } from '../lib/password'
 import { normalizeUsername } from '../lib/username'
 import { resolveFacilityId } from './facilities'
+import { logAccess, userSubject, type AccessActor } from './accessLog'
 import { accountRights } from './permissions'
 
 export const MAX_FAILED_LOGINS = 5
@@ -69,14 +71,29 @@ function checkPassword(db: Db, user: typeof users.$inferSelect, password: string
   return 'ok'
 }
 
+/** Who tries to sign in: nobody known yet (the account tried is the entry's subject). */
+const SIGN_IN_ATTEMPT: AccessActor = { userId: null, name: 'Anmeldeversuch', device: 'office', facilityId: null }
+
+/**
+ * The sign-in, each attempt written to the Zugriffsprotokoll: a success by the account (at the tablet as the tablet), a
+ * failure as an attempt on the account – for a user name no account has, never the typed name (UNKNOWN_USERNAME).
+ */
 export function login(db: Db, username: string, password: string, now: Date = new Date()): LoginResult {
   const user = db.select().from(users).where(eq(users.username, normalizeUsername(username))).get()
-  if (!user || !user.active) return { ok: false, reason: 'invalid' }
+  const failed = (reason: 'invalid' | 'locked' | 'left', detail: string): LoginResult => {
+    const subject = user ? userSubject(db, user.id) : { kind: 'user' as const, id: null, label: UNKNOWN_USERNAME }
+    logAccess(db, { ...SIGN_IN_ATTEMPT, device: user?.role === 'terminal' ? 'tablet' : 'office' }, { action: 'access.loginFailed', subject, detail }, now)
+    return { ok: false, reason }
+  }
+  if (!user) return failed('invalid', UNKNOWN_USERNAME)
+  if (!user.active) return failed('invalid', 'Zugang deaktiviert')
   const checked = checkPassword(db, user, password, now)
-  if (checked !== 'ok') return { ok: false, reason: checked }
+  if (checked !== 'ok') return failed(checked, checked === 'locked' ? 'gesperrt nach zu vielen Fehlversuchen' : 'falsches Passwort')
   // Only after the right password, so the answer tells nothing to someone who does not know it.
-  if (hasLeft(db, user, todayIso(now))) return { ok: false, reason: 'left' }
-  return { ok: true, user: toSessionUser(db, user) }
+  if (hasLeft(db, user, todayIso(now))) return failed('left', 'Person ausgeschieden')
+  const session = toSessionUser(db, user)
+  logAccess(db, session, { action: 'access.login', subject: userSubject(db, user.id) }, now)
+  return { ok: true, user: session }
 }
 
 /** The account behind a session; null when it is gone, deactivated or belongs to someone who has left (see hasLeft). */

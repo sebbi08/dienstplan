@@ -1,6 +1,7 @@
 import { todayIso } from '../../../../shared/domain/dates'
 import { bemCompleteSchema, idParams } from '../../../schemas'
 import { completeBem } from '../../../services/bem'
+import { logAccess, ownerSubject } from '../../../services/accessLog'
 
 /** „Abschließen“ of an accepted BEM, dated. */
 export default defineServiceHandler(async (event) => {
@@ -8,6 +9,9 @@ export default defineServiceHandler(async (event) => {
   const scope = { facilityId: admin.facilityId, ownEmployeeId: admin.employeeId }
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const { date } = await readValidatedBody(event, bemCompleteSchema.parse)
-  completeBem(useDb(), scope, id, date, todayIso())
+  const db = useDb()
+  const subject = ownerSubject(db, 'bemProcess', id)
+  completeBem(db, scope, id, date, todayIso())
+  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'BEM abgeschlossen' })
   return { ok: true }
 })

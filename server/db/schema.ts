@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { blob, customType, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { ACCESS_ACTIONS, ACCESS_DEVICES, ACCESS_SUBJECT_KINDS } from '../../shared/domain/accessLog'
 import { parseAudience, storedAudience, type AudienceKey } from '../../shared/domain/audience'
 import { EVENT_VISIBILITIES } from '../../shared/domain/calendarEvents'
 import type { OverviewColumnRef } from '../../shared/domain/childConsents'
@@ -2898,3 +2899,35 @@ export const staffLists = sqliteTable('staff_lists', {
   updatedAt: text('updated_at').notNull(),
   updatedBy: text('updated_by').notNull().default(''),
 }, table => [index('staff_lists_facility').on(table.facilityId)])
+
+/**
+ * „Zugriffsprotokoll“ (shared/domain/accessLog.ts): one row per access to a child record or personnel file, per list or
+ * export and per change of access, written by server/services/accessLog.ts only and never changed; the daily run
+ * deletes rows older than ACCESS_LOG_RETENTION_MONTHS. `at` is the moment (ISO, UTC). The actor: their account
+ * (`actorUserId`, null once the account is deleted, for a person without account at the tablet and for the app itself)
+ * and their name at the time (`actorName`, kept when the account goes); `device` the own account or the facility's
+ * tablet, `facilityId` the facility the access happened in (the tablet's; null = none, e.g. a sign-in of the Träger).
+ * The subject: whose data (`subjectKind`; `subjectId` the child's, employee's, account's or applicant's id without a
+ * foreign key, so the row outlives the record) and their name as shown then (`subjectLabel`). `objectId` the document,
+ * form, case … it concerns (no foreign key either; for the dedupe), `detail` a few words (the kind of document,
+ * „vertraulich“, the list's name). Never contents: no titles of confidential documents, no health data, no notes.
+ */
+export const accessLog = sqliteTable('access_log', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  at: text('at').notNull(),
+  actorUserId: integer('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+  actorName: text('actor_name').notNull(),
+  device: text('device', { enum: ACCESS_DEVICES }).notNull(),
+  facilityId: integer('facility_id').references(() => facilities.id, { onDelete: 'set null' }),
+  action: text('action', { enum: ACCESS_ACTIONS }).notNull(),
+  subjectKind: text('subject_kind', { enum: ACCESS_SUBJECT_KINDS }).notNull(),
+  subjectId: integer('subject_id'),
+  subjectLabel: text('subject_label').notNull().default(''),
+  objectId: integer('object_id'),
+  detail: text('detail').notNull().default(''),
+}, table => [
+  index('access_log_at').on(table.at),
+  index('access_log_actor').on(table.actorUserId, table.at),
+  index('access_log_subject').on(table.subjectKind, table.subjectId, table.at),
+  index('access_log_facility').on(table.facilityId, table.at),
+])

@@ -3,6 +3,7 @@ import { childLeaveSchema, idParams } from '../../../schemas'
 import { ageLimitCells, ageLimitWarnings } from '../../../services/ageLimits'
 import { capacityCells, capacityWarnings } from '../../../services/capacityWarnings'
 import { leaveChild } from '../../../services/children'
+import { childSubject, logAccess } from '../../../services/accessLog'
 
 /**
  * Registers (or moves) the leaving day. A later day than before lengthens the stay: `capacityWarnings` and
@@ -17,6 +18,7 @@ export default defineServiceHandler(async (event) => {
   const before = capacityCells(db, manager.facilityId, id, today)
   const ageBefore = ageLimitCells(db, manager.facilityId, id, today)
   leaveChild(db, manager.facilityId, id, leftOn, today)
+  logAccess(db, manager, { action: 'child.change', subject: childSubject(db, id), detail: 'abgemeldet' })
   return {
     ok: true,
     capacityWarnings: capacityWarnings(db, manager, manager.facilityId, id, before, today),

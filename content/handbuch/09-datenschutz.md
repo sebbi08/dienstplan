@@ -31,7 +31,7 @@ Besprich die Fristen mit deiner bzw. deinem Datenschutzbeauftragten, bevor du si
 
 ## Daten löschen
 
-Die App **löscht nichts von selbst**. Ist eine Frist abgelaufen, erscheinen die Daten im Reiter **„Jetzt löschbar“** –
+Die App **löscht nichts von selbst** (nur das Zugriffsprotokoll nach 12 Monaten, siehe unten). Ist eine Frist abgelaufen, erscheinen die Daten im Reiter **„Jetzt löschbar“** –
 aus allen Einrichtungen auf einer Seite: Daten ausgeschiedener Mitarbeitender (je Art eine Zeile), Akten abgemeldeter
 Kinder, archivierte Kassen und erledigte Anfragen zum Unterschreiben.
 
@@ -49,6 +49,23 @@ löschbar“** siehst du, was als Nächstes fällig wird.
 Wer ausgeschieden ist (Datum „ausgeschieden am“ bei der Person), steht nicht mehr in der Liste der Mitarbeitenden,
 sondern unten im zugeklappten Abschnitt **„Ausgeschiedene Mitarbeitende“**. Gelöscht wird dabei nichts. Das Konto einer
 Leitung oder eines Mitarbeiters ist ab dem Tag nach dem Ausscheiden gesperrt (ein Träger-Konto nie); die Daten erscheinen nach ihren Fristen unter „Jetzt löschbar“.
+
+## Zugriffsprotokoll
+
+Unter **Mehr → Zugriffsprotokoll** siehst du, **wer wann** eine Kinderakte oder Personalakte geöffnet, geändert,
+gedruckt oder gelöscht hat, wer Listen und Excel-Dateien ausgegeben oder die Datensicherung heruntergeladen hat, wer
+sich angemeldet hat (auch falsche Versuche) und wer Rechte oder Passwörter geändert hat. Inhalte der Akten stehen dort
+nie – nur wer, wann, an welchem Gerät, was und wessen Akte.
+
+- Am Tablet steht die Person, die mit ihrer PIN aufgeschlossen hat; ohne PIN „Tablet ‹Einrichtung›“.
+- Wer dieselbe Akte innerhalb von 10 Minuten mehrmals öffnet, steht einmal da. Der Alltag (Anwesenheit, Dienstplan,
+  Kalender) wird nicht festgehalten.
+- Oben filterst du nach der Person, nach dem Kind oder Mitarbeiter, um dessen Daten es geht, nach Zeitraum (ohne Wahl
+  die letzten 30 Tage), nach Art und nach Einrichtung. **„Drucken“** und **„Excel-Datei“** nehmen alle Einträge der
+  Filter – und stehen danach selbst im Protokoll.
+
+> **Nur Träger:** Das Zugriffsprotokoll sieht nur der Träger, auch die Leitung nicht. Niemand kann Einträge ändern oder
+> löschen. Nach **12 Monaten** löscht die App sie von selbst – das ist das Einzige, was sie von selbst löscht.
 
 ## Datenschutz im Alltag
 

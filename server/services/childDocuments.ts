@@ -151,7 +151,7 @@ export function documentTargets(
  */
 export function readDocumentFile(
   db: Db, viewer: ChildViewer, facilityId: number, id: number, today: IsoDate = todayIso(),
-): { data: Buffer; mimeType: string; fileName: string } {
+): { data: Buffer; mimeType: string; fileName: string; childId: number; typeName: string; confidential: boolean } {
   const row = db.select({
     ...META_COLUMNS, data: childDocuments.data, lastName: children.lastName, entryDate: children.entryDate,
     admissionStatus: children.admissionStatus, leftOn: children.leftOn, facilityId: children.facilityId,
@@ -167,7 +167,11 @@ export function readDocumentFile(
   if (!mayOpen(viewer, row)) throw new ServiceError(404, 'document_not_found')
   const extension = DOCUMENT_EXTENSIONS[row.mimeType as DocumentMime] ?? 'bin'
   const base = [row.typeName, row.lastName, dayOf(row)].map(safeFileNamePart).filter(part => part !== '').join('-')
-  return { data: row.data, mimeType: row.mimeType, fileName: `${base || 'Dokument'}.${extension}` }
+  // The child, the document's type and its marker for the Zugriffsprotokoll (never the title).
+  return {
+    data: row.data, mimeType: row.mimeType, fileName: `${base || 'Dokument'}.${extension}`,
+    childId: row.childId, typeName: row.typeName, confidential: row.confidential,
+  }
 }
 
 /**

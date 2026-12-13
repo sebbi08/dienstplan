@@ -3,6 +3,7 @@ import { childUnleaveSchema, idParams } from '../../../schemas'
 import { ageLimitCells, ageLimitWarnings } from '../../../services/ageLimits'
 import { capacityCells, capacityWarnings } from '../../../services/capacityWarnings'
 import { unleaveChild } from '../../../services/children'
+import { childSubject, logAccess } from '../../../services/accessLog'
 
 /**
  * Takes a leaving back. The body may be left out; `schoolStartDate` is the new school start a child needs that the
@@ -19,6 +20,7 @@ export default defineServiceHandler(async (event) => {
   const before = capacityCells(db, manager.facilityId, id, today)
   const ageBefore = ageLimitCells(db, manager.facilityId, id, today)
   unleaveChild(db, manager.facilityId, id, today, schoolStartDate)
+  logAccess(db, manager, { action: 'child.change', subject: childSubject(db, id), detail: 'Abmeldung zurückgenommen' })
   return {
     ok: true,
     capacityWarnings: capacityWarnings(db, manager, manager.facilityId, id, before, today),

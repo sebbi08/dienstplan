@@ -25,7 +25,7 @@ const sheetId = /^\d+$/.test(param) ? Number(param) : null
 const groupParam = typeof route.query.group === 'string' && /^\d+$/.test(route.query.group) ? Number(route.query.group) : null
 const groupFilter = groupParam ?? -1
 
-const { data, error } = await useFetch<ChildrenOverviewDto>('/api/children/overview', { key: 'print-children-overview' })
+const { data, error } = await useFetch<ChildrenOverviewDto>('/api/children/overview', { key: 'print-children-overview', query: { print: '1' } })
 const { activeName } = useFacilities()
 if (sheetId === null && data.value) {
   const target = legacySheet(data.value.sheets, data.value.questions, param)

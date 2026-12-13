@@ -3,6 +3,7 @@ import { childMasterSchema, idParams } from '../../../schemas'
 import { ageLimitCells, ageLimitWarnings } from '../../../services/ageLimits'
 import { capacityCells, capacityWarnings } from '../../../services/capacityWarnings'
 import { updateChildMaster } from '../../../services/children'
+import { childSubject, logAccess } from '../../../services/accessLog'
 
 /**
  * Saves the master data; `capacityWarnings` names what a new group or a contract takes over its Höchstzahl Kinder,
@@ -17,6 +18,7 @@ export default defineServiceHandler(async (event) => {
   const before = capacityCells(db, actor.facilityId, id, today)
   const ageBefore = ageLimitCells(db, actor.facilityId, id, today)
   updateChildMaster(db, actor, actor.facilityId, id, body, today)
+  logAccess(db, actor, { action: 'child.change', subject: childSubject(db, id), detail: 'Stammdaten' })
   return {
     ok: true,
     capacityWarnings: capacityWarnings(db, actor, actor.facilityId, id, before, today),

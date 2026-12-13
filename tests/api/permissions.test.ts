@@ -536,7 +536,7 @@ describe('API route permissions', () => {
     }
     // The columns are filtered per viewer by the service (the viewer's permissions go along wherever data are built).
     for (const route of ['staff-lists/[id].get.ts', 'staff-lists/[id]/excel.get.ts', 'staff-lists/index.post.ts', 'staff-lists/[id].put.ts']) {
-      expect(source(route), route).toMatch(/[sS]taffList\w*\(useDb\(\), viewer\.facilityId, viewer,/)
+      expect(source(route), route).toMatch(/[sS]taffList\w*\((?:useDb\(\)|db), viewer\.facilityId, viewer,/)
     }
   })
 
@@ -609,7 +609,7 @@ describe('API route permissions', () => {
       // The child guard refuses a Mitarbeiter account outside the tablet (403 children_tablet_only).
       expect(code, route).toContain("requireChildPermission(event, 'children.view')")
       expect(code, route).not.toMatch(/require(User|Permission|Terminal)\(/)
-      expect(code, route).toContain('(useDb(), viewer,')
+      expect(code, route).toMatch(/\((?:useDb\(\)|db), viewer,/)
     }
   })
 
@@ -621,7 +621,7 @@ describe('API route permissions', () => {
       const code = source(route)
       expect(code, route).toContain("requireChildPermission(event, 'children.view')")
       expect(code, route).not.toMatch(/require(User|Permission|Terminal)\(/)
-      expect(code, route).toContain('(useDb(), viewer,')
+      expect(code, route).toMatch(/\((?:useDb\(\)|db), viewer,/)
     }
   })
 
@@ -630,7 +630,7 @@ describe('API route permissions', () => {
     const code = source(route)
     expect(code).toContain("requireChildPermission(event, 'children.view', { office: true })")
     expect(code).not.toMatch(/require(User|Permission|Terminal)\(/)
-    expect(code).toContain('childPrintSheet(useDb(), viewer,')
+    expect(code).toMatch(/childPrintSheet\((?:useDb\(\)|db), viewer,/)
     // The tablet is out at the guard (never in the fixture), the service's own refusal stays as defence.
     expect(fixture[route]!.some(actor => actor === 'terminal' || actor.startsWith('tablet:'))).toBe(false)
     const service = readFileSync(join(process.cwd(), 'server', 'services', 'childPrint.ts'), 'utf8')
@@ -769,7 +769,7 @@ describe('API route permissions', () => {
       // The service gets the session user (folder keys) and the facility of the request.
       // The cleanup notice lists every facility the viewer may see (the Träger: all, like the retention list).
       if (route === 'required-inspection-files.get.ts') expect(source(route)).toContain('storedInspectionFileList(db, viewer, facilities)')
-      else expect(source(route), route).toMatch(editor ? /\(useDb\(\), editor, editor\.facilityId/ : /\(useDb\(\), (actor|viewer), (actor|viewer)\.facilityId/)
+      else expect(source(route), route).toMatch(editor ? /\(useDb\(\), editor, editor\.facilityId/ : /\((?:useDb\(\)|db), (actor|viewer), (actor|viewer)\.facilityId/)
     }
     for (const route of ['employees/[id]/required-documents/[typeId].post.ts', 'employees/[id]/documents.post.ts']) {
       expect(source(route), route).toContain("assertUploadLength(getRequestHeader(event, 'content-length'))")
@@ -781,7 +781,7 @@ describe('API route permissions', () => {
     expect(touching).toEqual(['employees/[id].delete.ts'])
     const code = source('employees/[id].delete.ts')
     expect(code).toContain("requirePermission(event, 'employees.delete')")
-    expect(code).toContain('deleteLeftEmployee(useDb(), admin, admin.facilityId, id, confirm)')
+    expect(code).toMatch(/deleteLeftEmployee\((?:useDb\(\)|db), admin, admin\.facilityId, id, confirm\)/)
     // The name is personal data: only from the body, never the URL (logs).
     expect(code).not.toContain('getQuery(')
   })
@@ -796,7 +796,7 @@ describe('API route permissions', () => {
       const payroll = route.includes('payroll')
       expect(permissionCalls(route), route).toEqual([{ key: payroll ? 'employees.payroll' : 'employees.view', options: '' }])
       // The facility of the request; the documents service gets the actor for the folder keys (employees.docs.*).
-      expect(code, route).toContain(payroll ? '(useDb(), actor.facilityId, id' : '(useDb(), actor, actor.facilityId, id')
+      expect(code, route).toMatch(payroll ? /\((?:useDb\(\)|db), actor\.facilityId, id/ : /\((?:useDb\(\)|db), actor, actor\.facilityId, id/)
     }
     // Neither the Leitung nor a Mitarbeiter by default, nor the tablet (no allowTerminal).
     expect(DEFAULTS.admin.has('employees.payroll')).toBe(false)

@@ -11,6 +11,7 @@ import type { RetentionDeleteResult, RetentionItemCategory, RetentionItemDto, Se
 import type { Db } from '../db/client'
 import { applicantVisitDays, applicantVisits, cashBoxes, children, employeeHours, employees, facilities, infoVisits } from '../db/schema'
 import { ServiceError } from '../lib/errors'
+import { logAccess } from './accessLog'
 import { getChildRetentionYears } from './appSettings'
 import { bemDeletableDates, deleteDueBemProcesses, employeesWithBem } from './bem'
 import { deleteDueMaternityCases, employeesWithMaternity, maternityDeletableDates } from './maternity'
@@ -397,10 +398,34 @@ function checkedTransaction(db: Db, write: (tx: Db) => number): number {
   }
 }
 
-/** Deletes the item (checked to exist and be due); answers the rows deleted or cleared. */
+/** How the Zugriffsprotokoll names what an employee's item deleted. */
+const CATEGORY_LOG_LABELS: Record<RetentionItemCategory, string> = {
+  immediate: 'Persönliche Daten', payroll: 'Lohn und Steuer', time: 'Zeitdaten', assessment: 'Beurteilungen',
+  bem: 'BEM-Unterlagen', maternity: 'Mutterschutz-Unterlagen', paidOvertime: 'ausgezahlte Überstunden, Verträge, Gehalt',
+  inspection: 'Einsicht-Vermerke (Führungszeugnis)', record: 'Mitarbeiter-Eintrag',
+}
+
+/**
+ * Deletes the item (checked to exist and be due); answers the rows deleted or cleared. A child record, an employee's
+ * data and an applicant go to the Zugriffsprotokoll (by the Träger, „nach Löschfrist“); cash boxes, requests to sign and
+ * info visits are no Kinder- or Personalakte.
+ */
 function removeItem(db: Db, actor: SessionUser, key: ItemKey, ctx: Context, now: Date): number {
   const item = findItem(db, key, ctx)
   if (!item.due) throw new ServiceError(409, 'retention_not_due', item.deletableFrom ? { deletableFrom: item.deletableFrom } : undefined)
+  const removed = removeItemRows(db, actor, key, item, ctx, now)
+  const subject = { id: key.id, label: item.name, facilityId: item.facilityId }
+  if (key.kind === 'employee') {
+    logAccess(db, actor, { action: 'employee.delete', subject: { kind: 'employee', ...subject }, detail: `nach Löschfrist: ${CATEGORY_LOG_LABELS[key.category]}` }, now)
+  }
+  else if (key.kind === 'child') logAccess(db, actor, { action: 'child.delete', subject: { kind: 'child', ...subject }, detail: 'nach Löschfrist' }, now)
+  else if (key.kind === 'applicant') {
+    logAccess(db, actor, { action: 'applicant.delete', subject: { kind: 'applicant', ...subject }, detail: 'nach Löschfrist' }, now)
+  }
+  return removed
+}
+
+function removeItemRows(db: Db, actor: SessionUser, key: ItemKey, item: RetentionItemDto, ctx: Context, now: Date): number {
   if (key.kind === 'employee') {
     const { category } = key
     if (category === 'record') return checkedTransaction(db, tx => deleteEmployeeRow(tx, key.id))

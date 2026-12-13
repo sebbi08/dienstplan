@@ -1,7 +1,11 @@
 import { userCreateSchema } from '../../schemas'
 import { createUser } from '../../services/users'
+import { accountRoleLabel, logAccess, userSubject } from '../../services/accessLog'
 
 export default defineServiceHandler(async (event) => {
   const actor = await requirePermission(event, 'users.manage')
-  return createUser(useDb(), actor, await readValidatedBody(event, userCreateSchema.parse))
+  const db = useDb()
+  const result = createUser(db, actor, await readValidatedBody(event, userCreateSchema.parse))
+  logAccess(db, actor, { action: 'access.userCreated', subject: userSubject(db, result.id), detail: accountRoleLabel(db, result.id) })
+  return result
 })

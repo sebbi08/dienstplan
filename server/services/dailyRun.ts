@@ -1,5 +1,6 @@
 import type { IsoDate } from '../../shared/domain/types'
 import type { Db } from '../db/client'
+import { purgeAccessLog } from './accessLog'
 import { applyDueGroupChanges } from './childGroupChanges'
 import { leaveSchoolChildren } from './schoolChildren'
 import { deleteExpiredUnlocks } from './tabletUnlock'
@@ -14,13 +15,16 @@ export interface DailyRunResult {
   deregistered: number
   /** Tablet unlocks of child records that ran out. */
   unlocksDeleted: number
+  /** Entries of the Zugriffsprotokoll older than ACCESS_LOG_RETENTION_MONTHS (the caller checkpoints the WAL then). */
+  accessLogDeleted: number
 }
 
 /**
  * The daily run for all facilities (the app tries it every hour; each part does its work once): the planned group
  * changes whose day has come, then the school children who leave (a change into a group for school children is
- * applied by then), last the tablet unlocks that ran out (as of `now`). It deletes no data after a retention period:
- * child records and the data of left employees are only deleted by hand, by the Träger (spec Löschübersicht §3).
+ * applied by then), the tablet unlocks that ran out (as of `now`), last the entries of the Zugriffsprotokoll older than
+ * twelve months (purgeAccessLog) – the only data it deletes after a retention period: child records and the data of
+ * left employees are only deleted by hand, by the Träger (spec Löschübersicht §3).
  *
  * `today` is the one day for all parts, so a run across midnight cannot apply changes for one day and deregister for
  * the next. No part depends on another one succeeding: one that fails is logged, counts as 0 and is tried again by the
@@ -43,5 +47,7 @@ export function runDaily(db: Db, today: IsoDate, log: DailyRunLog = console, now
   if (deregistered > 0) log.info(`Deregistered ${deregistered} school child(ren).`)
   const unlocksDeleted = part('Deleting expired tablet unlocks failed', () => deleteExpiredUnlocks(db, now))
   if (unlocksDeleted > 0) log.info(`Deleted ${unlocksDeleted} expired tablet unlock(s).`)
-  return { applied, deregistered, unlocksDeleted }
+  const accessLogDeleted = part('Deleting old access log entries failed', () => purgeAccessLog(db, now))
+  if (accessLogDeleted > 0) log.info(`Deleted ${accessLogDeleted} access log entr${accessLogDeleted === 1 ? 'y' : 'ies'} older than 12 months.`)
+  return { applied, deregistered, unlocksDeleted, accessLogDeleted }
 }

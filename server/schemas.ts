@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { BEM_ANSWERS, BEM_LIMITS, BEM_MEASURE_STATUSES, BEM_STEP_KINDS } from '../shared/domain/bem'
+import { ACCESS_GROUPS } from '../shared/domain/accessLog'
 import { AUDIENCE_KEYS, audienceFromVisibility } from '../shared/domain/audience'
 import { EVENT_VISIBILITIES } from '../shared/domain/calendarEvents'
 import {
@@ -1379,3 +1380,19 @@ export const applicantHireSchema = z.object({
 export const visitFormCreateSchema = z.object({ templateId: z.number().int().positive() })
 /** The form field of a document upload of a visit (left out: the file's name). */
 export const visitDocumentFields = z.object({ title: z.string().max(400).optional() })
+
+/**
+ * Mehr → Zugriffsprotokoll: the filters (all optional; the service fills in the last 30 days), `actor` and `subject`
+ * a part of the name, `group` the „Art“, `facilityId` one facility, `page` from 1. `print=1`: the printout's request
+ * (the whole filtered view, logged as an output like the Excel file).
+ */
+export const accessLogQuery = z.object({
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  actor: z.string().trim().max(100).optional(),
+  subject: z.string().trim().max(100).optional(),
+  group: z.enum(ACCESS_GROUPS).optional(),
+  facilityId: z.coerce.number().int().positive().optional(),
+  page: z.coerce.number().int().min(1).max(100_000).optional(),
+  print: z.enum(['1']).optional(),
+})

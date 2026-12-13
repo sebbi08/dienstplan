@@ -27,8 +27,8 @@ const LEITUNG_PERSONNEL: PermissionKey[] = ['employees.personal', 'employees.doc
 const PERSONNEL_TRAEGER_ONLY = PERSONNEL_KEYS.filter(key => !LEITUNG_PERSONNEL.includes(key))
 
 describe('permission catalog', () => {
-  it('has the 79 keys: those of the inventory, the personnel file, the notes, the accidents, the contacts, the own group\'s forms, „Wissen“, „Zum Unterschreiben senden“ and „Infogespräche & Hospitationen“ and the folder „Pflichtdokumente“, each once and in catalog order', () => {
-    expect(PERMISSIONS).toHaveLength(79)
+  it('has the 80 keys: those of the inventory, the personnel file, the notes, the accidents, the contacts, the own group\'s forms, „Wissen“, „Zum Unterschreiben senden“ and „Infogespräche & Hospitationen“, the folder „Pflichtdokumente“ and the Zugriffsprotokoll, each once and in catalog order', () => {
+    expect(PERMISSIONS).toHaveLength(80)
     expect(PERMISSIONS.map(def => def.key)).toEqual([...PERMISSION_KEYS])
     expect(new Set(PERMISSION_KEYS).size).toBe(PERMISSION_KEYS.length)
   })
@@ -79,6 +79,8 @@ describe('permission catalog', () => {
       'leave.configure', 'employees.moveFacility', 'children.deleteArchived', 'children.moveFacility', 'cash.purge',
       'settings.retention', 'settings.otherFacility', 'users.providerAccounts', 'rights.manage', 'facilities.manage',
       'retention.delete', 'backup.download',
+      // Mehr → Zugriffsprotokoll: „nur der Träger“ (2026-12-13).
+      'accessLog.view',
       'printTemplates.global', 'settings.absenceCodes', 'settings.groups',
       // The contacts for all facilities (like the print templates for all facilities).
       'contacts.global',
@@ -304,7 +306,7 @@ describe('notes rights', () => {
 describe('effectivePermissions with the old flags moved into bundles', () => {
   it('gives the Träger every key, whatever the flags', () => {
     expect(sorted(rights({ role: 'provider' }))).toEqual(sorted(PERMISSION_KEYS))
-    expect(rights({ role: 'provider', canEditChildren: true, isLeavePlanner: true }).size).toBe(79)
+    expect(rights({ role: 'provider', canEditChildren: true, isLeavePlanner: true }).size).toBe(80)
   })
 
   it('gives the tablet role nothing, whatever the flags', () => {
@@ -365,7 +367,7 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
   const actors = ACTORS as string[]
 
   it('covers every file under server/api, and nothing else', () => {
-    expect(routes).toHaveLength(605)
+    expect(routes).toHaveLength(607)
     expect(Object.keys(fixture).sort()).toEqual(routes)
   })
 

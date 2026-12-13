@@ -1,5 +1,6 @@
 import { idParams, maternityBookingSchema } from '../../../schemas'
 import { bookMaternity } from '../../../services/maternity'
+import { logAccess, ownerSubject } from '../../../services/accessLog'
 
 /**
  * „Schutzfristen eintragen“ / „Beschäftigungsverbot eintragen“: writes the code on the employee's working days of the
@@ -11,5 +12,8 @@ export default defineServiceHandler(async (event) => {
   const scope = { facilityId: admin.facilityId, ownEmployeeId: admin.employeeId }
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const { kind, overwrite, afterBirthOnly, removeClosureLeave } = await readValidatedBody(event, maternityBookingSchema.parse)
-  return bookMaternity(useDb(), admin, scope, id, kind, overwrite, { afterBirthOnly, removeClosureLeave })
+  const db = useDb()
+  const result = bookMaternity(db, admin, scope, id, kind, overwrite, { afterBirthOnly, removeClosureLeave })
+  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'maternityCase', id), detail: 'Mutterschutz' })
+  return result
 })

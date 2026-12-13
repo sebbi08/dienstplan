@@ -1,3 +1,4 @@
+import type { AccessAction, AccessDevice, AccessSubjectKind } from '../domain/accessLog'
 import type { BemMeasureStatus, BemStatus, BemStepKind } from '../domain/bem'
 import type { EventVisibility } from '../domain/calendarEvents'
 import type { CashKind, CashSheetRow, YearMonth } from '../domain/cash'
@@ -5980,4 +5981,30 @@ export interface ApplicationFormDto {
   answers: FormAnswers
   updatedAt: string
   updatedBy: string
+}
+
+/** A line of Mehr → Zugriffsprotokoll (shared/domain/accessLog.ts): who, when, where, what, whose data – no contents. */
+export interface AccessLogEntryDto {
+  id: number
+  /** The moment, ISO (UTC). */
+  at: string
+  actorName: string
+  device: AccessDevice
+  /** The facility it happened in; null = none (e.g. a sign-in of the Träger). */
+  facilityName: string | null
+  action: AccessAction
+  subjectKind: AccessSubjectKind
+  /** The name as shown then; '' for a list, the backup or a role's settings. */
+  subjectLabel: string
+  detail: string
+}
+
+/** One page of the filtered log, newest first; `from`/`to` the period the server used (default: the last 30 days). */
+export interface AccessLogPageDto {
+  entries: AccessLogEntryDto[]
+  total: number
+  page: number
+  pageSize: number
+  from: IsoDate
+  to: IsoDate
 }

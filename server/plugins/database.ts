@@ -1,5 +1,5 @@
 import { todayIso } from '../../shared/domain/dates'
-import { migrateDb } from '../db/client'
+import { checkpointWal, migrateDb } from '../db/client'
 import { ensureInitialAdmin, resetAdminFromEnv, seedDefaults } from '../db/seed'
 import { runDailyBackup } from '../services/backup'
 import { runDaily } from '../services/dailyRun'
@@ -28,10 +28,11 @@ export default defineNitroPlugin(() => {
   }
 
   // The daily run (see `runDaily`), tried every hour; it does not depend on the backups being configured. It deletes no
-  // records after a retention period (the Träger does that by hand), so no WAL checkpoint is needed after it.
+  // records after a retention period (the Träger does that by hand) but the old entries of the Zugriffsprotokoll: after
+  // those the WAL is checkpointed, so the names in them do not linger there.
   const dailyRun = () => {
     try {
-      runDaily(db, todayIso())
+      if (runDaily(db, todayIso()).accessLogDeleted > 0) checkpointWal(useSqlite())
     }
     catch (error) {
       console.error('The daily run failed', error)

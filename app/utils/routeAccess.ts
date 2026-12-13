@@ -115,6 +115,9 @@ const PAGE_PERMISSIONS: readonly [prefix: string, key: PermissionKey | readonly 
   ['/admin/settings', 'settings.facility'],
   // „Datenschutz & Löschen“: the Leitung reads her facility's staff Löschfristen there (each tab checks its own right).
   ['/admin/retention', 'settings.facility'],
+  // Mehr → Zugriffsprotokoll and its printout: the Träger only (accessLog.view is never granted to anyone else).
+  ['/admin/access-log', 'accessLog.view'],
+  ['/admin/print/access-log', 'accessLog.view'],
   // „Dokumente“: the tab „Vorlagen“ with the Bögen (formTemplates.manage) and the PDF templates (printTemplates.view:
   // managers and, read only, the categories visible to all, Mitarbeiter accounts; the tablet by tabletMayOpen), each kind
   // shown by its own right. The page shows the tabs the account may use.

@@ -1,4 +1,5 @@
 import { tabletUnlockSchema } from '../../../schemas'
+import { logPinAttempt } from '../../../services/accessLog'
 import { unlockForSigning } from '../../../services/signUnlock'
 import { endUnlockOfOthers } from '../../../services/tabletUnlock'
 
@@ -6,9 +7,10 @@ import { endUnlockOfOthers } from '../../../services/tabletUnlock'
 export default defineServiceHandler(async (event) => {
   const terminal = await requireTerminal(event)
   const { employeeId, pin } = await readValidatedBody(event, tabletUnlockSchema.parse)
-  const token = unlockForSigning(useDb(), terminal, employeeId, pin)
+  const db = useDb()
+  const token = logPinAttempt(db, terminal, employeeId, 'Zu unterschreiben', () => unlockForSigning(db, terminal, employeeId, pin))
   // Someone else signs now: an unlock of the child records left on the start page ends (endUnlockOfOthers).
-  endUnlockOfOthers(useDb(), terminal.id, employeeId)
+  endUnlockOfOthers(db, terminal.id, employeeId)
   // Only the token goes into the session's server-only part; the row in the database is what counts.
   await storeSignUnlockToken(event, token)
   return { ok: true }

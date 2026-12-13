@@ -1,5 +1,6 @@
 import { bemStepCreateSchema, idParams } from '../../../schemas'
 import { addBemStep } from '../../../services/bem'
+import { logAccess, ownerSubject } from '../../../services/accessLog'
 
 /** Adds a talk, measure or note to a running BEM; answers its id. */
 export default defineServiceHandler(async (event) => {
@@ -7,5 +8,8 @@ export default defineServiceHandler(async (event) => {
   const scope = { facilityId: admin.facilityId, ownEmployeeId: admin.employeeId }
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const { kind, ...input } = await readValidatedBody(event, bemStepCreateSchema.parse)
-  return { id: addBemStep(useDb(), scope, id, kind, input) }
+  const db = useDb()
+  const created = addBemStep(db, scope, id, kind, input)
+  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'bemProcess', id), detail: 'BEM' })
+  return { id: created }
 })

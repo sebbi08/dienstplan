@@ -1,5 +1,7 @@
 {
   "absence-codes/[id].put.ts": ["provider"],
+  "access-log/csv.get.ts": ["provider"],
+  "access-log/index.get.ts": ["provider"],
   "accidents/index.get.ts": ["provider","admin"],
   "app-settings.get.ts": ["provider","admin"],
   "app-settings.put.ts": ["provider","admin"],

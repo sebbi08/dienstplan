@@ -13,7 +13,7 @@ import { hiddenLabels, LANDSCAPE_FROM_COLUMNS } from '~/utils/staffLists'
 definePageMeta({ layout: false })
 const t = de.staffLists
 const route = useRoute()
-const { data: view, error } = await useFetch<StaffListViewDto>(`/api/staff-lists/${Number(route.params.id)}`)
+const { data: view, error } = await useFetch<StaffListViewDto>(`/api/staff-lists/${Number(route.params.id)}`, { query: { print: '1' } })
 const landscape = computed(() => (view.value?.table.columns.length ?? 0) >= LANDSCAPE_FROM_COLUMNS)
 useHead({
   title: computed(() => view.value?.list.name ?? t.title),

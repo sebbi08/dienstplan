@@ -93,7 +93,7 @@ export const de = {
   nav: {
     plan: 'Dienstplan', myPlan: 'Mein Dienstplan', myLeave: 'Mein Urlaub', myRequirements: 'Meine Pflichttermine', myTalks: 'Meine Gespräche', myAccidents: 'Meine Unfälle', myEmergencyContacts: 'Meine Notfallkontakte', mySign: 'Zu unterschreiben', employees: 'Mitarbeitende',
     closures: 'Schließzeiten', users: 'Benutzer', rights: 'Rechte und Rollen',
-    settings: 'Einstellungen', retention: 'Datenschutz & Löschen', password: 'Passwort ändern', logout: 'Abmelden',
+    settings: 'Einstellungen', retention: 'Datenschutz & Löschen', accessLog: 'Zugriffsprotokoll', password: 'Passwort ändern', logout: 'Abmelden',
     time: 'Zeiterfassung', stamp: 'Stempeln',
     sickDays: 'Krankheitstage', calendar: 'Jahreskalender', leavePlanning: 'Urlaubsplanung', children: 'Kinder',
     documents: 'Dokumente', cash: 'Kasse', teamMeetings: 'Teamsitzungen', notes: 'Notizen', accidents: 'Unfälle',
@@ -2871,7 +2871,7 @@ export const de = {
     tabs: { due: 'Jetzt löschbar', periods: 'Fristen', backup: 'Datensicherung' },
     tabsLabel: 'Bereich',
     // `canDelete`: the viewer has the tab „Jetzt löschbar“ (the Träger); the Leitung sees the periods only.
-    periodsIntro: (canDelete: boolean) => 'Wie lange die Daten aufbewahrt werden. Die App löscht nichts von selbst: '
+    periodsIntro: (canDelete: boolean) => 'Wie lange die Daten aufbewahrt werden. Die App löscht nichts von selbst (nur das Zugriffsprotokoll nach 12 Monaten): '
       + (canDelete ? 'Was nach der Frist gelöscht werden darf, steht unter „Jetzt löschbar“.' : 'Was nach der Frist gelöscht werden darf, löscht der Träger von Hand.'),
     linkCard: 'Löschfristen (Kinder, Mitarbeitende, Bewerbungen, Kasse), die Übersicht „Jetzt löschbar“ und die Datensicherung stehen auf einer eigenen Seite.',
     // The card in Einstellungen → Mitarbeitende that leads to „Datenschutz & Löschen“ → Fristen.
@@ -2881,9 +2881,30 @@ export const de = {
     related: 'Weitere Einstellungen zum Datenschutz',
     relatedConsents: 'Einwilligungen der Eltern (Fragen)', relatedTablet: 'Tablet: PIN und Sperrzeit', relatedRights: 'Rechte und Rollen',
     relatedDocumentTypes: 'Dokumentarten (vertraulich)',
+    // The Träger's Zugriffsprotokoll: its own retention, deleted by the app itself.
+    relatedAccessLog: 'Zugriffsprotokoll (wird nach 12 Monaten automatisch gelöscht)',
     // The periods of each facility (the one chosen in „Einstellungen für“): staff, Bewerbungen, Infogespräche, Kasse.
     forFacility: 'Löschfristen der Einrichtung',
     perFacilityHint: (name: string) => `Diese Fristen gelten nur für ${name}; jede Einrichtung hat ihre eigenen.`,
+  },
+  /** Mehr → Zugriffsprotokoll (the Träger): who opened, changed, printed or deleted which record; never contents. */
+  accessLog: {
+    title: 'Zugriffsprotokoll',
+    intro: 'Wer wann eine Kinderakte oder Personalakte geöffnet, geändert, gedruckt oder gelöscht hat, wer Listen ausgegeben hat und wer sich angemeldet hat. Inhalte der Akten stehen hier nicht.',
+    introMore: 'Nicht festgehalten wird jeder einzelne Blick, z. B. die tägliche Anwesenheitsliste oder der Dienstplan. Am Tablet steht die Person, die mit ihrer PIN aufgeschlossen hat. Wer dieselbe Akte innerhalb von 10 Minuten mehrmals öffnet, steht einmal da. Niemand kann Einträge ändern oder löschen, auch der Träger nicht; nach 12 Monaten löscht die App sie selbst.',
+    actor: 'Person (wer)', subject: 'Betroffene Person (Kind, Mitarbeiter)', namePlaceholder: 'Name …',
+    from: 'Von', to: 'Bis', group: 'Art', allGroups: 'Alle Arten', facility: 'Einrichtung', allFacilities: 'Alle Einrichtungen',
+    reset: 'Filter zurücksetzen',
+    columns: { at: 'Zeitpunkt', actor: 'Wer', action: 'Was', subject: 'Wessen Daten', detail: 'Detail' },
+    empty: 'Keine Einträge für diese Filter.',
+    count: (total: number) => (total === 1 ? '1 Eintrag' : `${total} Einträge`),
+    page: (page: number, pages: number) => `Seite ${page} von ${pages}`,
+    previous: 'Zurück', next: 'Weiter',
+    print: 'Drucken', printNow: 'Jetzt drucken', csv: 'Excel-Datei',
+    exportHint: 'Drucken und die Excel-Datei nehmen alle Einträge der Filter und werden selbst im Protokoll vermerkt.',
+    truncated: (shown: number, total: number) => `Gezeigt werden die neuesten ${shown} von ${total} Einträgen – grenze den Zeitraum ein.`,
+    period: (from: string, to: string) => `Zeitraum ${from} bis ${to}`,
+    printedOn: (date: string) => `Gedruckt am ${date}`,
   },
   retentionPage: {
     title: 'Datenschutz & Löschen',

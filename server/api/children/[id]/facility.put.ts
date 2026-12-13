@@ -1,5 +1,6 @@
 import { childFacilitySchema, idParams } from '../../../schemas'
 import { moveActorOf, moveChildToFacility } from '../../../services/childMoves'
+import { childSubject, facilityName, logAccess } from '../../../services/accessLog'
 
 /**
  * The Träger moves a child to another facility (the id names the child, wherever it is now): the old record stays there
@@ -11,6 +12,8 @@ export default defineServiceHandler(async (event) => {
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const { facilityId, selection } = await readValidatedBody(event, childFacilitySchema.parse)
   const db = useDb()
+  const subject = childSubject(db, id)
   const childId = moveChildToFacility(db, id, facilityId, new Date(), { selection, movedBy: moveActorOf(db, user) })
+  logAccess(db, user, { action: 'child.move', subject, objectId: childId, detail: `nach ${facilityName(db, facilityId)}` })
   return { ok: true, childId }
 })

@@ -32,7 +32,7 @@ export const AREA_LABELS: Record<PermissionArea, string> = {
   calendar: 'Kalender und Schließzeiten',
   settings: 'Einstellungen',
   users: 'Benutzer und Rechte',
-  facilities: 'Einrichtungen, Löschfristen und Datensicherung',
+  facilities: 'Einrichtungen, Löschfristen, Datensicherung und Zugriffsprotokoll',
 }
 
 /** Every key of the catalog, in catalog order. */
@@ -59,7 +59,7 @@ export const PERMISSION_KEYS = [
   'settings.facility', 'settings.staffing', 'settings.absenceCodes', 'settings.groups', 'settings.retention',
   'settings.otherFacility',
   'users.manage', 'users.providerAccounts', 'rights.manage',
-  'facilities.manage', 'retention.delete', 'backup.download',
+  'facilities.manage', 'retention.delete', 'backup.download', 'accessLog.view',
 ] as const
 export type PermissionKey = typeof PERMISSION_KEYS[number]
 
@@ -234,6 +234,8 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   def('facilities.manage', 'facilities', 'Einrichtungen anlegen, umbenennen, Höchstzahl, wechseln', fixed),
   def('retention.delete', 'facilities', 'Löschen nach Fristen', fixed),
   def('backup.download', 'facilities', 'Datensicherung', fixed),
+  // Mehr → Zugriffsprotokoll (shared/domain/accessLog.ts): who opened which record – the Träger's alone, never grantable.
+  def('accessLog.view', 'facilities', 'Zugriffsprotokoll ansehen', fixed),
 ]
 
 /**

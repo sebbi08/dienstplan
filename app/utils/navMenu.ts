@@ -146,6 +146,8 @@ export function navMenu(viewer: NavViewer): NavMenu {
     [can('settings.facility'), entry(de.nav.settings, '/admin/settings')],
     // Deleting data after its retention period (all facilities on one page): the Träger's.
     [can('retention.delete'), entry(de.nav.retention, '/admin/retention')],
+    // Who opened, changed or deleted which record (shared/domain/accessLog.ts): the Träger's alone.
+    [can('accessLog.view'), entry(de.nav.accessLog, '/admin/access-log')],
   ])
 
   // The print templates alone make no office account: Mitarbeiter read them as well (the form templates do).
