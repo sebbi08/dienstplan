@@ -13,7 +13,7 @@ export default defineServiceHandler(async (event) => {
   const file = readDocumentFile(db, viewer, viewer.facilityId, id)
   // The kind of document and „vertraulich“, never its title.
   const detail = [file.typeName, file.confidential ? 'vertraulich' : '', download ? 'heruntergeladen' : ''].filter(Boolean).join(', ')
-  logAccess(db, viewer, { action: 'child.document', subject: childSubject(db, file.childId), objectId: id, detail })
+  logAccess(db, viewer, { action: 'child.document', subject: childSubject(db, file.childId), objectId: id, detail, always: download })
   setResponseHeaders(event, documentResponseHeaders(file, download))
   return file.data
 })

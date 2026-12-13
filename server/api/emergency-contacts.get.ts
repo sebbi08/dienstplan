@@ -7,6 +7,6 @@ export default defineServiceHandler(async (event) => {
   const viewer = await requirePermission(event, 'employees.view')
   const db = useDb()
   const result = listAllEmergencyContacts(db, viewer.facilityId, todayIso())
-  logAccess(db, viewer, { action: 'list.staffList', subject: undefined, detail: 'Notfallkontakte aller Mitarbeiter, Ausdruck' })
+  logAccess(db, viewer, { action: 'list.staffList', subject: undefined, detail: 'Notfallkontakte aller Mitarbeiter, Ausdruck', always: true })
   return result
 })

@@ -9,6 +9,6 @@ export default defineServiceHandler(async (event) => {
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const db = useDb()
   const cleared = clearBemNotes(db, scope, id)
-  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'bemProcess', id), detail: 'BEM: Notizen gelöscht' })
+  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'bemProcess', id), detail: 'Abwesenheit/Gesundheit: Notizen gelöscht', objectId: id, always: true })
   return { cleared }
 })

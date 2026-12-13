@@ -7,6 +7,7 @@ export default defineServiceHandler(async (event) => {
   const viewer = await requireChildPermission(event, 'children.view')
   const db = useDb()
   const result = childrenOverview(db, viewer, todayIso())
-  logAccess(db, viewer, { action: 'list.childrenOverview', subject: undefined, detail: getQuery(event).print === '1' ? 'Ausdruck' : '' })
+  const print = getQuery(event).print === '1'
+  logAccess(db, viewer, { action: 'list.childrenOverview', subject: undefined, detail: print ? 'Ausdruck' : '', always: print })
   return result
 })

@@ -609,7 +609,8 @@ describe('API route permissions', () => {
       // The child guard refuses a Mitarbeiter account outside the tablet (403 children_tablet_only).
       expect(code, route).toContain("requireChildPermission(event, 'children.view')")
       expect(code, route).not.toMatch(/require(User|Permission|Terminal)\(/)
-      expect(code, route).toMatch(/\((?:useDb\(\)|db), viewer,/)
+      // The service call itself gets the viewer (not only the log entry written after it).
+      expect(code, route).toMatch(/(?<!logAccess)\((?:useDb\(\)|db), viewer,/)
     }
   })
 
@@ -621,7 +622,8 @@ describe('API route permissions', () => {
       const code = source(route)
       expect(code, route).toContain("requireChildPermission(event, 'children.view')")
       expect(code, route).not.toMatch(/require(User|Permission|Terminal)\(/)
-      expect(code, route).toMatch(/\((?:useDb\(\)|db), viewer,/)
+      // The service call itself gets the viewer (not only the log entry written after it).
+      expect(code, route).toMatch(/(?<!logAccess)\((?:useDb\(\)|db), viewer,/)
     }
   })
 

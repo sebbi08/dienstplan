@@ -5775,38 +5775,60 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
   auch unter *Mehr → Datenschutz & Löschen → Fristen*.
 - **Was festgehalten wird:**
   - **Kinderakten:** Akte öffnen, ändern (Stammdaten, Gesundheit, Einwilligungen, Kontakte, Dokumente, Entwicklung,
-    Elterngespräche, Notizen, Bögen, PDF-Formulare, Unfallanzeigen, Gruppenwechsel, Abmelden …), anlegen, in eine andere
-    Einrichtung verschieben, drucken („Kinderakte drucken“ mit den gewählten Teilen), ein Dokument öffnen oder
-    herunterladen (ein **vertrauliches** Dokument ist eigens als „vertraulich“ vermerkt), Bögen und PDF-Formulare öffnen,
-    Unfallanzeigen und ihre Anhänge öffnen, Meldungen nach **§ 34 IfSG** (Liste, Meldung, Belehrung, Wiederzulassung),
-    Akte löschen (auch nach Löschfrist).
-  - **Personalakten:** Personalakte öffnen, ändern (Stammdaten, Vertrag, Lohn, Notfallkontakte, Kinder, Dokumente, BEM,
-    Mutterschutz, Elternzeit, längere Abwesenheit, Einrichtung), ein Dokument öffnen oder herunterladen (mit dem Ordner),
-    endgültig löschen (auch nach Löschfrist); gelöschte Bewerbungen.
+    Elterngespräche, Notizen, Bögen, PDF-Formulare, Unfallanzeigen, Gruppenwechsel, Abmelden …), anlegen (auch aus einem
+    Infogespräch), in eine andere Einrichtung verschieben, drucken („Kinderakte drucken“ mit den gewählten Teilen, ein
+    Bogen, eine Unfallanzeige), ein Dokument öffnen oder herunterladen (ein **vertrauliches** Dokument ist eigens als
+    „vertraulich“ vermerkt), Bögen und PDF-Formulare öffnen, Unfallanzeigen und ihre Anhänge öffnen, Meldungen nach
+    **§ 34 IfSG** (öffnen, eintragen, drucken, löschen), Akte löschen (auch nach Löschfrist).
+  - **Personalakten:** Personalakte öffnen, ändern (Stammdaten, Vertrag, Lohn, Notfallkontakte, Kinder, Dokumente und
+    Pflichtdokumente, Einsicht in Pflichtdokumente wie das Führungszeugnis, Pflichttermine, Fortbildungen,
+    **Mitarbeitergespräche**, **Unfallanzeigen** mit Anhängen, BEM, Mutterschutz, Elternzeit, längere Abwesenheit,
+    Einrichtung), anlegen (auch aus einer Bewerbung), drucken (Mitarbeitergespräch, Unfallanzeige, BEM-Einladung), ein
+    Dokument öffnen oder herunterladen (mit dem Ordner), löschen (endgültig oder nach Löschfrist); Bewerbungen öffnen,
+    ihre Unterlagen öffnen, Bewerbungen löschen.
   - **Listen und Ausgaben:** Excel-Dateien (Mitarbeiterlisten, Kasse), *Übersicht der Kinder* (am Bildschirm und als
-    Ausdruck), Mitarbeiterlisten und der Ausdruck der Notfallkontakte, das **Herunterladen der Datensicherung** und der
-    Ausdruck bzw. die Excel-Datei des Zugriffsprotokolls selbst.
+    Ausdruck), Mitarbeiterlisten, die Notfallkontakte der Mitarbeitenden (Ausdruck im Büro, Liste am Tablet), die Liste der
+    **Krankheitstage** und die Liste der **Unfälle** (am Bildschirm und als Ausdruck), das **Herunterladen der
+    Datensicherung** und der Ausdruck bzw. die Excel-Datei des Zugriffsprotokolls selbst. Mitarbeiterlisten stehen mit
+    ihrem Namen da – gib Listen also keine Namen, die selbst etwas über Personen verraten.
   - **Zugang:** Anmeldungen und **fehlgeschlagene Anmeldungen** (falsches Passwort, gesperrt, deaktiviert, ausgeschieden,
     unbekannter Benutzername – der eingetippte Name wird dabei **nicht** gespeichert), Passwort ändern und zurücksetzen,
     Tablet-PIN setzen/löschen/entsperren, Tablet-Aufschließen mit PIN (auch die falschen Versuche), Konten anlegen und
-    ändern (Rolle, aktiv, verknüpfte Person), Rechte der Rollen und Ausnahmen einzelner Personen, „Nur Kinderzahlen“.
+    ändern (Rolle, aktiv, verknüpfte Person, Benutzername), Rechte der Rollen und Ausnahmen einzelner Personen, „Nur
+    Kinderzahlen“, der Lesezugriff zwischen Gruppen und die Tablet-Einstellungen. Der Versuch, mit dem ein Konto oder eine
+    PIN **gesperrt** wird, steht immer eigens da („jetzt gesperrt“) – auch wenn die Sperre beim Stempeln, beim
+    Unterschreiben oder bei der Passwortabfrage für „Meine Tablet-PIN“ entstand.
 - **Was nicht festgehalten wird:** jeder einzelne Blick des Alltags – Anwesenheitsliste, Gruppenbuch, Wochenübersicht,
-  Dienstplan, Kalender, *Mein Dienstplan*, die Kinderlisten außer der Übersicht, Zeiterfassung, Urlaub, Pflichttermine,
-  Mitarbeitergespräche, Kasse (außer der Excel-Datei), die anderen Ausdrucke. Das hielte zu viel über die Arbeit der
-  Mitarbeitenden fest und ist für den Datenschutz nicht nötig.
+  Dienstplan, Kalender, *Mein Dienstplan*, die Kinderlisten außer der Übersicht, Zeiterfassung, Urlaub, Kasse (außer der
+  Excel-Datei), die übrigen Ausdrucke, eigene Eingaben unter *Meins* (eigene Notfallkontakte, eigene Unfallmeldung). Das
+  hielte zu viel über die Arbeit der Mitarbeitenden fest und ist für den Datenschutz nicht nötig.
+- **Nur Bereiche, keine Inhalte:** Ein Eintrag nennt höchstens den Bereich der Akte. Für Gesundheitsfragen steht ein
+  neutrales Wort: bei Kindern „Gesundheit“ (dazu gehören die Meldungen nach § 34 IfSG), bei Mitarbeitenden
+  „Abwesenheit/Gesundheit“ (BEM, Mutterschutz, Elternzeit, längere Abwesenheit). Trotzdem lässt ein Eintrag erkennen,
+  *dass* es in diesem Bereich etwas gab; er bleibt 12 Monate, auch wenn der Vorgang vorher gelöscht wurde. Stimme das mit
+  deiner bzw. deinem Datenschutzbeauftragten ab.
 - **Am Tablet** steht die Person, die mit ihrer PIN aufgeschlossen hat (Gerät „Tablet“, mit der Einrichtung). Ohne PIN
   steht „Tablet ‹Einrichtung›“. Im Büro steht der Name der verknüpften Person, sonst der Benutzername (Gerät „eigener
   Zugang“).
-- **Zusammengefasst:** Öffnet oder ändert dieselbe Person dieselbe Akte (dasselbe Dokument, denselben Bogen) innerhalb
-  von **10 Minuten** mehrmals auf dieselbe Weise, steht das **einmal** da. Löschen, Drucken, Excel-Dateien, Datensicherung
-  und alles zum Zugang stehen jedes Mal da.
-- **Filter:** Person (wer), betroffene Person (Kind oder Mitarbeiter, nach Namen; Groß-/Kleinschreibung und Umlaute egal),
-  Zeitraum (ohne Wahl die **letzten 30 Tage**), Art (*Kinderakten*, *Personalakten*, *Listen & Ausgaben*, *Zugang*) und
-  Einrichtung. Die neuesten Einträge stehen oben, 50 je Seite. **Drucken** und **Excel-Datei** nehmen alle Einträge der
-  Filter (höchstens 5000; der Ausdruck sagt, wenn es mehr sind) – und stehen danach selbst im Protokoll.
-- **Unveränderbar:** Niemand kann einen Eintrag ändern oder löschen, auch der Träger nicht – es gibt dafür keinen Knopf
-  und keinen Weg über den Server (nur Lesen). Wird ein Konto gelöscht, bleibt sein Name in den Einträgen stehen.
-- **Aufbewahrung:** Die App löscht Einträge, die älter als **12 Monate** sind, **von selbst** – einmal am Tag (beim
-  Start und danach stündlich geprüft). Das ist die einzige Ausnahme von „die App löscht nichts von selbst“ (Abschnitt 4 und 15).
+- **Zusammengefasst:** Öffnet oder ändert dieselbe Person dasselbe (dieselbe Akte, dasselbe Dokument, denselben Bogen,
+  denselben Bereich) innerhalb von **10 Minuten** mehrmals, steht das **einmal** da. Löschen, Drucken, Herunterladen,
+  Excel-Dateien, die Datensicherung und alles zum Zugang stehen jedes Mal da. Fehlgeschlagene Anmeldungen mit
+  unbekanntem Namen, an einem deaktivierten oder schon gesperrten Konto und Versuche an einer schon gesperrten PIN stehen
+  **höchstens einmal pro Minute** da (sonst könnte jemand das Protokoll endlos füllen); jedes falsche Passwort und jede
+  falsche PIN an einem bekannten Konto steht da – die Sperre nach wenigen Versuchen begrenzt sie.
+- **Filter:** Person (wer), betroffene Person (Kind oder Mitarbeiter, nach Namen; Groß-/Kleinschreibung egal, Ä/Ö/Ü wie
+  A/O/U und ß wie ss – „Muller“ findet „Müller“), Zeitraum (ohne Wahl die **letzten 30 Tage**), Art (*Kinderakten*,
+  *Personalakten*, *Listen & Ausgaben*, *Zugang*) und Einrichtung. Die neuesten Einträge stehen oben, 50 je Seite. Die
+  **Excel-Datei** enthält **alle** Einträge der Filter; der **Ausdruck** höchstens 5000 (er sagt, wenn es mehr sind –
+  dann den Zeitraum eingrenzen oder die Excel-Datei nehmen). Beides steht danach selbst im Protokoll.
+- **In der App nicht änderbar:** Niemand kann in der App einen Eintrag ändern oder löschen, auch der Träger nicht – es
+  gibt dafür keinen Knopf und keinen Weg über den Server (nur Lesen). Wird ein Konto gelöscht, bleibt sein Name in den
+  Einträgen stehen. Außerhalb der App gilt: Wer eine **Sicherung zurückspielt** (Abschnitt 6), setzt auch das Protokoll
+  auf den Stand dieser Sicherung zurück, spätere Einträge sind dann weg. Und wer an die Datenbankdatei auf dem Server
+  oder an eine Sicherung kommt, kann sie verändern – schütze den Server und die Sicherungen deshalb wie die Akten selbst
+  (Verschlüsselung der Festplatte, Abschnitt 8 „Verschlüsselung der Server-Festplatte“).
+- **Aufbewahrung:** Die App löscht Einträge, die älter als **12 Monate** sind, **von selbst** – bei jeder stündlichen
+  Prüfung (beim Start und danach jede Stunde). Das ist die einzige Ausnahme von „die App löscht nichts von selbst“
+  (Abschnitt 4 und 15).
 - **Datensicherung:** Das Protokoll liegt in der Datenbank und ist damit in jeder Sicherung enthalten. Eine alte
   heruntergeladene Sicherung enthält also auch ältere Einträge – behandle sie wie die Akten selbst (Abschnitt 5).

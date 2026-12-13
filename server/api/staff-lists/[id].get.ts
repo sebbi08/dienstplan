@@ -9,6 +9,7 @@ export default defineServiceHandler(async (event) => {
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const db = useDb()
   const result = viewStaffList(db, viewer.facilityId, viewer, id, todayIso())
-  logAccess(db, viewer, { action: 'list.staffList', subject: undefined, detail: getQuery(event).print === '1' ? `„${result.list.name}“, Ausdruck` : `„${result.list.name}“`, objectId: id })
+  const print = getQuery(event).print === '1'
+  logAccess(db, viewer, { action: 'list.staffList', subject: undefined, detail: print ? `„${result.list.name}“, Ausdruck` : `„${result.list.name}“`, objectId: id, always: print })
   return result
 })

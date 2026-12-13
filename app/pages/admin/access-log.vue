@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import {
-  ACCESS_ACTION_LABELS, ACCESS_DEVICE_LABELS, ACCESS_GROUP_LABELS, ACCESS_GROUPS, ACCESS_SUBJECT_LABELS, type AccessGroup,
+  ACCESS_ACTION_LABELS, ACCESS_DEVICE_LABELS, ACCESS_GROUP_LABELS, ACCESS_GROUPS, accessSubjectText, type AccessGroup,
 } from '#shared/domain/accessLog'
 import { addDays, todayIso } from '#shared/domain/dates'
-import type { AccessLogEntryDto, AccessLogPageDto } from '#shared/types/api'
+import type { AccessLogPageDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
@@ -74,10 +74,6 @@ function reset() {
   subjectText.value = ''
 }
 
-const subjectOf = (entry: AccessLogEntryDto) => {
-  const kind = ACCESS_SUBJECT_LABELS[entry.subjectKind]
-  return kind && entry.subjectLabel ? `${kind}: ${entry.subjectLabel}` : entry.subjectLabel
-}
 </script>
 
 <template>
@@ -142,7 +138,7 @@ const subjectOf = (entry: AccessLogEntryDto) => {
                 </span>
               </td>
               <td class="px-3 py-2">{{ ACCESS_ACTION_LABELS[entry.action] }}</td>
-              <td class="px-3 py-2">{{ subjectOf(entry) }}</td>
+              <td class="px-3 py-2">{{ accessSubjectText(entry) }}</td>
               <td class="px-3 py-2 text-gray-600">{{ entry.detail }}</td>
             </tr>
           </tbody>

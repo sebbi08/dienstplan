@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ACCESS_ACTION_LABELS, ACCESS_DEVICE_LABELS, ACCESS_SUBJECT_LABELS } from '#shared/domain/accessLog'
+import { ACCESS_ACTION_LABELS, ACCESS_DEVICE_LABELS, accessSubjectText } from '#shared/domain/accessLog'
 import { todayIso } from '#shared/domain/dates'
-import type { AccessLogEntryDto, AccessLogPageDto } from '#shared/types/api'
+import type { AccessLogPageDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
@@ -26,10 +26,6 @@ useHead({
 })
 function printNow() {
   window.print()
-}
-const subjectOf = (entry: AccessLogEntryDto) => {
-  const kind = ACCESS_SUBJECT_LABELS[entry.subjectKind]
-  return kind && entry.subjectLabel ? `${kind}: ${entry.subjectLabel}` : entry.subjectLabel
 }
 </script>
 
@@ -61,7 +57,7 @@ const subjectOf = (entry: AccessLogEntryDto) => {
               {{ entry.actorName }} ({{ ACCESS_DEVICE_LABELS[entry.device] }}<template v-if="entry.facilityName">, {{ entry.facilityName }}</template>)
             </td>
             <td class="py-1 pr-2">{{ ACCESS_ACTION_LABELS[entry.action] }}</td>
-            <td class="py-1 pr-2">{{ subjectOf(entry) }}</td>
+            <td class="py-1 pr-2">{{ accessSubjectText(entry) }}</td>
             <td class="py-1">{{ entry.detail }}</td>
           </tr>
         </tbody>

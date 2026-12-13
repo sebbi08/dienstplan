@@ -19,7 +19,7 @@ export default defineServiceHandler(async (event) => {
   const before = capacityCells(db, manager.facilityId, childId, today)
   const ageBefore = ageLimitCells(db, manager.facilityId, childId, today)
   updateGroupChange(db, manager, manager.facilityId, id, body, today)
-  if (childId !== null) logAccess(db, manager, { action: 'child.change', subject: childSubject(db, childId), detail: 'Gruppenwechsel' })
+  if (childId !== null) logAccess(db, manager, { action: 'child.change', subject: childSubject(db, childId), detail: 'Gruppenwechsel', objectId: id })
   // The update found the change, so its child is known.
   return {
     ok: true,

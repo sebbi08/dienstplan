@@ -12,6 +12,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'bemProcess', id)
   answerBem(db, scope, id, answer, date, todayIso())
-  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'BEM' })
+  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'Abwesenheit/Gesundheit', objectId: id })
   return { ok: true }
 })

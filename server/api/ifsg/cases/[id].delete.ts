@@ -10,7 +10,7 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'ifsgCase', id)
   deleteIfsgCase(db, manager, id)
-  logAccess(db, manager, { action: 'child.ifsg', subject, objectId: id, detail: 'gelöscht' })
+  logAccess(db, manager, { action: 'child.ifsg', subject, objectId: id, detail: 'gelöscht', always: true })
   checkpointWal(useSqlite())
   return { ok: true }
 })

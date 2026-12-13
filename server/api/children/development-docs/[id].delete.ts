@@ -9,6 +9,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'developmentDoc', id)
   undoDocDone(db, viewer, id)
-  logAccess(db, viewer, { action: 'child.change', subject: subject, detail: 'Entwicklungsdokumentation', objectId: id })
+  logAccess(db, viewer, { action: 'child.change', subject: subject, detail: 'Entwicklungsdokumentation gelöscht', objectId: id, always: true })
   return { ok: true }
 })

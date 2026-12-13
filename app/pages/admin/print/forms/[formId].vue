@@ -8,7 +8,7 @@ definePageMeta({ layout: false })
 useHead({ style: [{ innerHTML: '@page { size: A4 portrait !important; margin: 12mm !important; }' }] })
 
 const route = useRoute()
-const { data, error } = await useFetch<MyTalkFormDto>(`/api/staff-talks/forms/${Number(route.params.formId)}`)
+const { data, error } = await useFetch<MyTalkFormDto>(`/api/staff-talks/forms/${Number(route.params.formId)}`, { query: { print: '1' } })
 useHead({ title: () => data.value?.form.title ?? '' })
 </script>
 

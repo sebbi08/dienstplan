@@ -10,6 +10,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'employeeDocument', id)
   linkRequiredDocument(db, actor, actor.facilityId, id, typeId)
-  logAccess(db, actor, { action: 'employee.change', subject: subject, detail: 'Dokument zugeordnet' })
+  logAccess(db, actor, { action: 'employee.change', subject: subject, detail: 'Dokument zugeordnet', objectId: id })
   return { ok: true }
 })

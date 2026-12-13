@@ -10,6 +10,6 @@ export default defineServiceHandler(async (event) => {
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const db = useDb()
   checkMaternityBan(db, scope, id, todayIso())
-  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'maternityCase', id), detail: 'Mutterschutz' })
+  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'maternityCase', id), detail: 'Abwesenheit/Gesundheit', objectId: id })
   return { ok: true }
 })

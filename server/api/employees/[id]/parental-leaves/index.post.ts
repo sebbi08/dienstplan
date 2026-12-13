@@ -9,6 +9,6 @@ export default defineServiceHandler(async (event) => {
   const input = await readValidatedBody(event, parentalLeaveSchema.parse)
   const db = useDb()
   const result = createParentalLeave(db, admin, admin.facilityId, id, input)
-  logAccess(db, admin, { action: 'employee.change', subject: employeeSubject(db, id), detail: 'Elternzeit' })
+  logAccess(db, admin, { action: 'employee.change', subject: employeeSubject(db, id), detail: 'Abwesenheit/Gesundheit angelegt', objectId: result.id })
   return result
 })

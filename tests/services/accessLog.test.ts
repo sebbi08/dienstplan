@@ -5,12 +5,13 @@ import type { Db } from '../../server/db/client'
 import { accessLog } from '../../server/db/schema'
 import { ServiceError } from '../../server/lib/errors'
 import {
-  accessActorOf, accessLogCsv, childSubject, employeeSubject, exportAccessLog, facilityName, listAccessLog, logAccess,
-  logPinAttempt, purgeAccessLog, tabletPersonActor, userSubject,
+  accessActorOf, accessLogCsv, childSubject, employeeSubject, facilityName, listAccessLog, logAccess, logPinAttempt,
+  monthsBefore, printAccessLog, purgeAccessLog, tabletPersonActor, userSubject,
 } from '../../server/services/accessLog'
-import { login } from '../../server/services/auth'
+import { login, verifyOwnPassword } from '../../server/services/auth'
 import { runDaily } from '../../server/services/dailyRun'
-import { ACCESS_LOG_PAGE_SIZE, UNKNOWN_USERNAME } from '../../shared/domain/accessLog'
+import { setPin, verifyEmployeePin } from '../../server/services/terminal'
+import { ACCESS_LOG_PAGE_SIZE, ACCESS_LOG_PRINT_MAX, UNKNOWN_USERNAME } from '../../shared/domain/accessLog'
 import type { SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addUser, asChildViewer, createTestDb, TEST_PASSWORD } from '../helpers/fixtures'
 
@@ -56,6 +57,27 @@ describe('the access log', () => {
       expect(tabletPersonActor(db, 1, anna)).toEqual({ userId: leitung.id, name: 'Anna Schmidt', device: 'tablet', facilityId: 1 })
     })
 
+    it('writes the try that locks a PIN once, whatever the PIN was for, and an unlock try on a locked PIN once a minute', () => {
+      setPin(db, 1, anna, '482915')
+      const tablet = addUser(db, 'tablet', 'terminal', null, 1) as SessionUser & { facilityId: number }
+      const unlock = (at: Date) => logPinAttempt(db, tablet, anna, 'Kinder', () => verifyEmployeePin(db, anna, '000000', at), at)
+      for (let index = 0; index < 4; index++) expect(() => unlock(minutesLater(index / 10))).toThrow('pin_invalid')
+      // The fifth wrong PIN locks it: written by the PIN check, not a second time by the unlock.
+      expect(() => unlock(minutesLater(0.5))).toThrow()
+      // Trying again while locked: at most once a minute.
+      for (const at of [0.6, 0.7, 0.8, 1.7]) expect(() => unlock(minutesLater(at))).toThrow()
+      expect(rows(db).map(row => row.detail)).toEqual([
+        'Kinder, falsche PIN', 'Kinder, falsche PIN', 'Kinder, falsche PIN', 'Kinder, falsche PIN',
+        'falsche PIN, jetzt gesperrt', 'Kinder, PIN gesperrt', 'Kinder, PIN gesperrt',
+      ])
+      // Stamping locks a PIN too: the lock is written all the same.
+      const ben = addEmployee(db, 'Ben Stempel')
+      setPin(db, 1, ben, '482915')
+      for (let index = 0; index < 5; index++) expect(() => verifyEmployeePin(db, ben, '000000', NOW)).toThrow()
+      expect(rows(db).filter(row => row.subjectLabel === 'Ben Stempel').map(row => [row.actorName, row.detail]))
+        .toEqual([['Tablet', 'falsche PIN, jetzt gesperrt']])
+    })
+
     it('writes a tablet unlock as the person, a wrong PIN as the tablet on the person whose PIN was tried', () => {
       const tablet = addUser(db, 'tablet', 'terminal', null, 1) as SessionUser & { facilityId: number }
       expect(logPinAttempt(db, tablet, anna, 'Kinder', () => 'ok', NOW)).toBe('ok')
@@ -89,6 +111,17 @@ describe('the access log', () => {
       expect(rows(db)).toEqual([])
     })
 
+    it('never merges deletions or different objects: two documents deleted, an edit then a deletion are two entries each', () => {
+      const change = (objectId: number, detail: string, always = false) =>
+        logAccess(db, leitung, { action: 'employee.change', subject: employeeSubject(db, anna), objectId, detail, always }, NOW)
+      expect([change(1, 'Dokument gelöscht', true), change(2, 'Dokument gelöscht', true)]).toEqual([true, true])
+      expect([change(3, 'Dokument geändert'), change(3, 'Dokument gelöscht', true)]).toEqual([true, true])
+      // The same deletion twice (a second click) is written twice as well.
+      expect(change(3, 'Dokument gelöscht', true)).toBe(true)
+      // Repeated saving of the same object is one entry.
+      expect([change(4, 'Dokument geändert'), change(4, 'Dokument geändert')]).toEqual([true, false])
+    })
+
     it('writes opening and changing the same record once within 10 minutes, every print and deletion each time', () => {
       const open = (at: Date, detail = '') => logAccess(db, leitung, { action: 'child.open', subject: childSubject(db, child), detail }, at)
       expect(open(NOW)).toBe(true)
@@ -118,10 +151,33 @@ describe('the access log', () => {
       const [entry] = rows(db)
       expect(entry).toMatchObject({
         action: 'access.loginFailed', actorUserId: null, subjectKind: 'user', subjectId: null, subjectLabel: UNKNOWN_USERNAME,
-        detail: UNKNOWN_USERNAME,
+        detail: '',
       })
       expect(JSON.stringify(rows(db)).toLowerCase()).not.toContain('geheimer')
       expect(JSON.stringify(rows(db))).not.toContain('whatever')
+    })
+
+    it('writes failed sign-ins with unknown names at most once a minute (no flooding)', () => {
+      for (let index = 0; index < 100; index++) login(db, `name${index}`, 'x', new Date(NOW.getTime() + index * 500))
+      expect(rows(db)).toHaveLength(1)
+      login(db, 'noch-einer', 'x', new Date(NOW.getTime() + 61_000))
+      expect(rows(db)).toHaveLength(2)
+    })
+
+    it('writes every wrong password and the try that locks, then a locked account at most once a minute', () => {
+      for (let index = 0; index < 5; index++) login(db, 'leitung', 'falsch-falsch', new Date(NOW.getTime() + index * 1000))
+      for (let index = 0; index < 20; index++) login(db, 'leitung', TEST_PASSWORD, new Date(NOW.getTime() + 10_000 + index * 1000))
+      expect(rows(db).map(row => row.detail)).toEqual([
+        'falsches Passwort', 'falsches Passwort', 'falsches Passwort', 'falsches Passwort', 'falsches Passwort, jetzt gesperrt',
+        'gesperrt nach zu vielen Fehlversuchen',
+      ])
+    })
+
+    it('writes the lock caused by the password check of „Meine Tablet-PIN“ on the own account', () => {
+      for (let index = 0; index < 5; index++) expect(() => verifyOwnPassword(db, leitung.id, 'falsch-falsch', NOW)).toThrow()
+      expect(rows(db).map(row => [row.action, row.actorName, row.subjectLabel, row.detail])).toEqual([
+        ['access.loginFailed', 'Anna Schmidt', 'Anna Schmidt (leitung)', 'Passwortabfrage: falsches Passwort, jetzt gesperrt'],
+      ])
     })
 
     it('writes a wrong password on the account, and a sign-in as the account', () => {
@@ -137,6 +193,12 @@ describe('the access log', () => {
   })
 
   describe('deleting after 12 months', () => {
+    it('keeps from the same day a year before, 29 February from 28 February', () => {
+      expect(monthsBefore(new Date('2028-02-29T10:00:00.000Z'), 12)).toBe('2027-02-28T10:00:00.000Z')
+      expect(monthsBefore(new Date('2026-03-31T00:30:00.000Z'), 1)).toBe('2026-02-28T00:30:00.000Z')
+      expect(monthsBefore(NOW, 12)).toBe('2025-12-13T09:00:00.000Z')
+    })
+
     it('deletes entries older than 12 months and keeps the younger ones (the daily run, too)', () => {
       const at = (iso: string) => logAccess(db, provider, { action: 'list.backup' }, new Date(iso))
       at('2025-12-12T08:59:00.000Z')
@@ -173,6 +235,9 @@ describe('the access log', () => {
     it('filters by the person, the person concerned (case and umlauts as typed), the kind and the facility', () => {
       expect(labels(listAccessLog(db, { actor: 'anna' }, 1, NOW))).toEqual(['Mia Müller'])
       expect(labels(listAccessLog(db, { subject: 'MÜLL' }, 1, NOW))).toEqual(['Mia Müller'])
+      // Umlauts as their plain letter, on both sides.
+      expect(labels(listAccessLog(db, { subject: 'Muller' }, 1, NOW))).toEqual(['Mia Müller'])
+      expect(labels(listAccessLog(db, { subject: 'backer' }, 1, NOW))).toEqual(['Ben Bäcker'])
       expect(labels(listAccessLog(db, { subject: 'bäck' }, 1, NOW))).toEqual(['Ben Bäcker'])
       expect(labels(listAccessLog(db, { subject: '%' }, 1, NOW))).toEqual([])
       expect(labels(listAccessLog(db, { group: 'employees' }, 1, NOW))).toEqual(['Ben Bäcker'])
@@ -187,13 +252,48 @@ describe('the access log', () => {
       expect(second.entries).toHaveLength(10)
     })
 
+    it('exports every entry of the filtered view into the Excel file, the printout at most 5000', () => {
+      for (let index = 0; index < ACCESS_LOG_PRINT_MAX + 1; index++) logAccess(db, provider, { action: 'list.backup' }, new Date(NOW.getTime() - index * 1000))
+      const file = accessLogCsv(db, { group: 'lists' }, NOW)
+      expect(file.total).toBe(ACCESS_LOG_PRINT_MAX + 1)
+      expect(file.body.trimEnd().split('\r\n')).toHaveLength(ACCESS_LOG_PRINT_MAX + 2)
+      const printed = printAccessLog(db, { group: 'lists' }, NOW)
+      expect([printed.entries.length, printed.total]).toEqual([ACCESS_LOG_PRINT_MAX, ACCESS_LOG_PRINT_MAX + 1])
+    })
+
     it('exports the filtered view as an Excel file (semicolons, BOM)', () => {
-      const file = accessLogCsv(exportAccessLog(db, { group: 'children' }, NOW))
+      const file = accessLogCsv(db, { group: 'children' }, NOW)
       expect(file.filename).toBe('Zugriffsprotokoll-2026-11-14-bis-2026-12-13.csv')
       const lines = file.body.replace(/^\uFEFF/, '').trimEnd().split('\r\n')
       expect(file.body.startsWith('\uFEFF')).toBe(true)
       expect(lines[0]).toBe('Zeitpunkt;Wer;Gerät;Einrichtung;Was;Wessen Daten;Detail')
       expect(lines.slice(1)).toEqual([`10.12.2026, 09:00:00;Anna Schmidt;eigener Zugang;${facilityName(db, 1)};Kinderakte geöffnet;Kind: Mia Müller;`])
+    })
+  })
+
+  describe('the hooked routes', () => {
+    const api = join(process.cwd(), 'server', 'api')
+    const routes = (readdirSync(api, { recursive: true }) as string[]).filter(file => file.endsWith('.ts'))
+      .map(file => ({ file: file.split('\\').join('/'), code: readFileSync(join(api, file), 'utf8') }))
+    /** The text of every logAccess call of a route (up to its closing `})`). */
+    const calls = (code: string) => code.split('logAccess(').slice(1).map(part => part.slice(0, part.indexOf('})') + 2))
+
+    it('write every deletion every time (never merged with an earlier entry)', () => {
+      const deletions = routes.filter(route => route.file.endsWith('.delete.ts') && route.code.includes('logAccess('))
+      expect(deletions.length).toBeGreaterThan(25)
+      for (const route of deletions) {
+        for (const call of calls(route.code)) {
+          const ownAction = /'(child|employee|applicant)\.delete'|'access\./.test(call)
+          expect(ownAction || call.includes('always: true'), `${route.file}: ${call}`).toBe(true)
+        }
+      }
+    })
+
+    it('name health-related parts neutrally (no § 34 IfSG, BEM, Mutterschutz, Elternzeit in an entry)', () => {
+      const words = /§ ?34|IfSG|BEM|Mutterschutz|Elternzeit|Wiederzulassung|Längere Abwesenheit|Erklärung|Meldung/
+      for (const route of routes) {
+        for (const call of calls(route.code)) expect(call, route.file).not.toMatch(words)
+      }
     })
   })
 
@@ -208,7 +308,7 @@ describe('the access log', () => {
       const files = (readdirSync(server, { recursive: true }) as string[]).filter(file => file.endsWith('.ts'))
       const writers = files.filter((file) => {
         const code = readFileSync(join(server, file), 'utf8')
-        return /\b(update|delete)\(accessLog\)/.test(code) || /(UPDATE|DELETE FROM)\s+access_log/i.test(code)
+        return /\b(update|delete)\(accessLog\)/.test(code) || /(UPDATE|DELETE\s+FROM|INSERT\s+OR\s+REPLACE\s+INTO)\s+["`[]?access_log/i.test(code)
       })
       expect(writers.map(file => file.split('\\').join('/'))).toEqual(['services/accessLog.ts'])
       const service = readFileSync(join(server, 'services', 'accessLog.ts'), 'utf8')

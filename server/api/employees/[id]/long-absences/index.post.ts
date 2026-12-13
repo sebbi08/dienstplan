@@ -11,6 +11,6 @@ export default defineServiceHandler(async (event) => {
   const input = await readValidatedBody(event, longAbsenceSchema.parse)
   const db = useDb()
   const result = createLongAbsence(db, admin, scope, id, input)
-  logAccess(db, admin, { action: 'employee.change', subject: employeeSubject(db, id), detail: 'Längere Abwesenheit' })
+  logAccess(db, admin, { action: 'employee.change', subject: employeeSubject(db, id), detail: 'Abwesenheit/Gesundheit angelegt', objectId: result.id })
   return result
 })

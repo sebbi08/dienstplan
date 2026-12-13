@@ -7,6 +7,6 @@ export default defineServiceHandler(async (event) => {
   const body = await readValidatedBody(event, employeeCreateSchema.parse)
   const db = useDb()
   const created = createEmployee(db, actor, actor.facilityId, body)
-  logAccess(db, actor, { action: 'employee.change', subject: employeeSubject(db, created), detail: 'angelegt' })
+  logAccess(db, actor, { action: 'employee.create', subject: employeeSubject(db, created) })
   return { id: created }
 })

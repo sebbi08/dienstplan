@@ -1,5 +1,6 @@
 import { formAnswersSchema, formIdParams } from '../../../schemas'
 import { saveTalkFormAnswers } from '../../../services/staffTalks'
+import { formSubject, logAccess } from '../../../services/accessLog'
 
 /** Saves the answers of a talk's form (Leitung and Träger, in any state); answers with the new last change. */
 export default defineServiceHandler(async (event) => {
@@ -8,5 +9,8 @@ export default defineServiceHandler(async (event) => {
   const scope = { facilityId: admin.facilityId, ownEmployeeId: admin.employeeId }
   const { formId } = await getValidatedRouterParams(event, formIdParams.parse)
   const { answers, expectedUpdatedAt } = await readValidatedBody(event, formAnswersSchema.parse)
-  return saveTalkFormAnswers(useDb(), admin, scope, formId, answers, expectedUpdatedAt)
+  const db = useDb()
+  const result = saveTalkFormAnswers(db, admin, scope, formId, answers, expectedUpdatedAt)
+  logAccess(db, admin, { action: 'employee.change', subject: formSubject(db, formId), detail: 'Mitarbeitergespräch: Bogen', objectId: formId })
+  return result
 })

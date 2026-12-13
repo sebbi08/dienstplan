@@ -10,7 +10,7 @@ definePageMeta({ layout: false })
 useHead({ style: [{ innerHTML: '@page { size: A4 portrait !important; margin: 12mm !important; } @media print { html { font-size: 13.5px !important; } table td, table th { padding-top: 2px !important; padding-bottom: 2px !important; } }' }] })
 
 const year = Number(useRoute().params.year)
-const { data: rows, error } = await useFetch<SickYearRowDto[]>('/api/sick-days', { query: { year } })
+const { data: rows, error } = await useFetch<SickYearRowDto[]>('/api/sick-days', { query: { year, print: '1' } })
 const { data: earlyLeaves, error: earlyLeavesError } = await useFetch<EarlySickLeavesDto>('/api/early-sick-leaves', { query: { year } })
 
 </script>

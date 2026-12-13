@@ -8,6 +8,7 @@ export default defineServiceHandler(async (event) => {
   const { year } = await getValidatedQuery(event, yearQuery.parse)
   const db = useDb()
   const cases = listIfsgCases(db, manager, year)
-  logAccess(db, manager, { action: 'child.ifsg', detail: `Liste ${year}` })
+  const print = getQuery(event).print === '1'
+  logAccess(db, manager, { action: 'child.ifsg', detail: print ? `Liste ${year}, Ausdruck` : `Liste ${year}`, always: print })
   return cases
 })

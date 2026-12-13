@@ -1,5 +1,6 @@
 import { groupReadAccessSchema, idParams } from '../../../schemas'
 import { readAccessFacility, setReadAccess } from '../../../services/groupReadAccess'
+import { logAccess } from '../../../services/accessLog'
 
 /**
  * Sets the groups the staff of this group may also read (one direction; every group of the same facility). The Leitung
@@ -10,6 +11,8 @@ export default defineServiceHandler(async (event) => {
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const { readable } = await readValidatedBody(event, groupReadAccessSchema.parse)
   const db = useDb()
-  setReadAccess(db, readAccessFacility(db, admin, id), id, readable)
+  const facilityId = readAccessFacility(db, admin, id)
+  setReadAccess(db, facilityId, id, readable)
+  logAccess(db, admin, { action: 'access.rights', detail: 'Lesezugriff zwischen Gruppen', objectId: id })
   return { ok: true }
 })

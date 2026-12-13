@@ -10,6 +10,6 @@ export default defineServiceHandler(async (event) => {
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const db = useDb()
   const result = bemInvitation(db, admin, scope, id, todayIso())
-  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'bemProcess', id), detail: 'BEM: Einladung ausgedruckt' })
+  logAccess(db, admin, { action: 'employee.print', subject: ownerSubject(db, 'bemProcess', id), objectId: id, detail: 'Abwesenheit/Gesundheit' })
   return result
 })

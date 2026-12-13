@@ -5,6 +5,7 @@ import { createDb, migrateDb, type Db } from '../../server/db/client'
 import { accessLog } from '../../server/db/schema'
 import { seedDefaults } from '../../server/db/seed'
 import { uploadDocument } from '../../server/services/childDocuments'
+import { uploadEmployeeDocument } from '../../server/services/employeeDocuments'
 import { todayIso } from '../../shared/domain/dates'
 import type { AccessLogPageDto, SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addUser, asChildViewer, documentTypeId } from '../helpers/fixtures'
@@ -51,6 +52,7 @@ beforeAll(async () => {
   const routes = {
     log: 'access-log/index.get', csv: 'access-log/csv.get', child: 'children/[id].get', file: 'child-documents/[id]/file.get',
     backup: 'backup.get', roleRights: 'rights/roles/[role].put',
+    employeeDocDelete: 'employee-documents/[id].delete', employeeDocPut: 'employee-documents/[id].put',
   }
   for (const [key, route] of Object.entries(routes)) handlers[key] = (await import(`../../server/api/${route}`)).default as Handler
 }, 60_000)
@@ -142,6 +144,34 @@ describe('the Zugriffsprotokoll routes', () => {
     const { result } = call('backup', provider)
     expect(Buffer.isBuffer(await result)).toBe(true)
     expect(entries().map(row => [row.action, row.actorName, row.subjectKind])).toEqual([['list.backup', 'traeger', 'system']])
+  })
+
+  it('writes nothing for a refused request (no right, no such record)', async () => {
+    const staff = addUser(db, 'staff', 'observer', addEmployee(db, 'Sam Staff'))
+    expect(await status(call('child', staff, { params: { id: String(child) } }).result)).toBe(403)
+    expect(await status(call('child', leitung, { params: { id: '9999' } }).result)).toBe(404)
+    expect(await status(call('file', leitung, { params: { id: '9999' }, query: {} }).result)).toBe(404)
+    expect(await status(call('employeeDocDelete', leitung, { params: { id: '9999' } }).result)).toBe(404)
+    expect(entries()).toEqual([])
+  })
+
+  it('writes two deletions of documents of the same person, and an edit followed by a deletion, as separate entries', async () => {
+    const anna = addEmployee(db, 'Anna Akte')
+    const upload = (title: string) => uploadEmployeeDocument(db, provider, 1, anna, {
+      folder: 'qualifications', title, documentDate: '2026-09-01', note: '',
+    }, { data: Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.from(title)]), filename: 'scan.pdf' })
+    const [first, second, third] = [upload('Erste Hilfe'), upload('Kinderschutz'), upload('Brandschutz')]
+    await call('employeeDocDelete', provider, { params: { id: String(first) } }).result
+    await call('employeeDocDelete', provider, { params: { id: String(second) } }).result
+    await call('employeeDocPut', provider, {
+      params: { id: String(third) }, body: { folder: 'qualifications', title: 'Brandschutz 2026', documentDate: '2026-09-02', note: '' },
+    }).result
+    await call('employeeDocDelete', provider, { params: { id: String(third) } }).result
+    expect(entries().map(row => [row.subjectLabel, row.objectId, row.detail])).toEqual([
+      ['Anna Akte', first, 'Dokument gelöscht'], ['Anna Akte', second, 'Dokument gelöscht'],
+      ['Anna Akte', third, 'Dokument geändert'], ['Anna Akte', third, 'Dokument gelöscht'],
+    ])
+    expect(JSON.stringify(entries())).not.toMatch(/Erste Hilfe|Kinderschutz|Brandschutz/)
   })
 
   it('writes a change of the rights of a role', async () => {

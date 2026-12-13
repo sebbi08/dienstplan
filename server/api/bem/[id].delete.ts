@@ -10,6 +10,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'bemProcess', id)
   deleteBem(db, scope, id)
-  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'BEM gelöscht' })
+  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'Abwesenheit/Gesundheit gelöscht', objectId: id, always: true })
   return { ok: true }
 })

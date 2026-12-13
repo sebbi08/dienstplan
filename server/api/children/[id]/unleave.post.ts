@@ -20,7 +20,7 @@ export default defineServiceHandler(async (event) => {
   const before = capacityCells(db, manager.facilityId, id, today)
   const ageBefore = ageLimitCells(db, manager.facilityId, id, today)
   unleaveChild(db, manager.facilityId, id, today, schoolStartDate)
-  logAccess(db, manager, { action: 'child.change', subject: childSubject(db, id), detail: 'Abmeldung zurückgenommen' })
+  logAccess(db, manager, { action: 'child.change', subject: childSubject(db, id), detail: 'Abmeldung zurückgenommen', always: true })
   return {
     ok: true,
     capacityWarnings: capacityWarnings(db, manager, manager.facilityId, id, before, today),

@@ -8,6 +8,8 @@ export default defineServiceHandler(async (event) => {
   const { formId } = await getValidatedRouterParams(event, formIdParams.parse)
   const db = useDb()
   const accident = getChildAccident(db, viewer, formId)
-  logAccess(db, viewer, { action: 'child.accident', subject: formSubject(db, formId), objectId: formId })
+  // The print page asks with print=1: a print, written every time.
+  const print = getQuery(event).print === '1'
+  logAccess(db, viewer, { action: print ? 'child.print' : 'child.accident', subject: formSubject(db, formId), objectId: formId, detail: print ? 'Unfallbericht' : '' })
   return accident
 })

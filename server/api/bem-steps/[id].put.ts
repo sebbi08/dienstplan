@@ -9,6 +9,6 @@ export default defineServiceHandler(async (event) => {
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const db = useDb()
   updateBemStep(db, scope, id, await readValidatedBody(event, bemStepSchema.parse))
-  logAccess(db, admin, { action: 'employee.change', subject: bemStepSubject(db, id), detail: 'BEM' })
+  logAccess(db, admin, { action: 'employee.change', subject: bemStepSubject(db, id), detail: 'Abwesenheit/Gesundheit: Schritt', objectId: id })
   return { ok: true }
 })

@@ -14,7 +14,7 @@ const o = s.overview
 const route = useRoute()
 const year = Number(route.params.year)
 const onlyOpen = route.query.filter === 'open'
-const { data, error } = await useFetch<IfsgCaseDto[]>('/api/ifsg/cases', { query: { year }, key: 'print-ifsg-cases', default: () => [] })
+const { data, error } = await useFetch<IfsgCaseDto[]>('/api/ifsg/cases', { query: { year, print: '1' }, key: 'print-ifsg-cases', default: () => [] })
 const rows = computed(() => (data.value ?? []).filter(row => !onlyOpen || row.open).reverse())
 useHead({ title: o.printTitle(year) })
 

@@ -12,7 +12,7 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const file = readEmployeeDocumentFile(db, actor, actor.facilityId, id)
   const detail = [FOLDER_LOG_LABELS[file.folder], query.download === '1' ? 'heruntergeladen' : ''].filter(Boolean).join(', ')
-  logAccess(db, actor, { action: 'employee.document', subject: employeeSubject(db, file.employeeId), objectId: id, detail })
+  logAccess(db, actor, { action: 'employee.document', subject: employeeSubject(db, file.employeeId), objectId: id, detail, always: query.download === '1' })
   setResponseHeaders(event, documentResponseHeaders(file, query.download === '1'))
   return file.data
 })

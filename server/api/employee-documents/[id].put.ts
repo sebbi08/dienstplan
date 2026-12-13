@@ -9,6 +9,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'employeeDocument', id)
   updateEmployeeDocument(db, actor, actor.facilityId, id, await readValidatedBody(event, employeeDocumentSchema.parse))
-  logAccess(db, actor, { action: 'employee.change', subject: subject, detail: 'Dokument geändert' })
+  logAccess(db, actor, { action: 'employee.change', subject: subject, detail: 'Dokument geändert', objectId: id })
   return { ok: true }
 })

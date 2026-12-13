@@ -9,6 +9,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'childNote', id)
   deleteNote(db, viewer, id)
-  logAccess(db, viewer, { action: 'child.change', subject: subject, detail: 'Notizen', objectId: id })
+  logAccess(db, viewer, { action: 'child.change', subject: subject, detail: 'Notiz gelöscht', objectId: id, always: true })
   return { ok: true }
 })

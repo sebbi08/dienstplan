@@ -14,6 +14,6 @@ export default defineServiceHandler(async (event) => {
   const { kind, overwrite, afterBirthOnly, removeClosureLeave } = await readValidatedBody(event, maternityBookingSchema.parse)
   const db = useDb()
   const result = bookMaternity(db, admin, scope, id, kind, overwrite, { afterBirthOnly, removeClosureLeave })
-  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'maternityCase', id), detail: 'Mutterschutz' })
+  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'maternityCase', id), detail: 'Abwesenheit/Gesundheit', objectId: id })
   return result
 })

@@ -8,6 +8,6 @@ export default defineServiceHandler(async (event) => {
   const body = await readValidatedBody(event, contactOrderSchema.parse)
   const db = useDb()
   reorderEmergencyContacts(db, admin, admin.facilityId, id, body.ids)
-  logAccess(db, admin, { action: 'employee.change', subject: employeeSubject(db, id), detail: 'Notfallkontakte' })
+  logAccess(db, admin, { action: 'employee.change', subject: employeeSubject(db, id), detail: 'Notfallkontakte: Reihenfolge' })
   return { ok: true }
 })

@@ -18,7 +18,7 @@ const route = useRoute()
 const olderId = Number(route.params.older)
 const newerId = Number(route.params.newer)
 const [{ data: older, error: olderError }, { data: newer, error: newerError }] = await Promise.all([
-  useFetch<MyTalkFormDto>(`/api/staff-talks/forms/${olderId}`), useFetch<MyTalkFormDto>(`/api/staff-talks/forms/${newerId}`),
+  useFetch<MyTalkFormDto>(`/api/staff-talks/forms/${olderId}`, { query: { print: '1' } }), useFetch<MyTalkFormDto>(`/api/staff-talks/forms/${newerId}`, { query: { print: '1' } }),
 ])
 const notPair = computed(() => !!older.value && !!newer.value && newer.value.form.source?.formId !== older.value.form.id)
 const error = computed(() => olderError.value ?? newerError.value)

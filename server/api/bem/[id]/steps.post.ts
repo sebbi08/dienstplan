@@ -10,6 +10,6 @@ export default defineServiceHandler(async (event) => {
   const { kind, ...input } = await readValidatedBody(event, bemStepCreateSchema.parse)
   const db = useDb()
   const created = addBemStep(db, scope, id, kind, input)
-  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'bemProcess', id), detail: 'BEM' })
+  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'bemProcess', id), detail: 'Abwesenheit/Gesundheit', objectId: id })
   return { id: created }
 })

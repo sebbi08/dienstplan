@@ -8,6 +8,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'parentMeeting', id)
   deleteMeeting(db, actor, id)
-  logAccess(db, actor, { action: 'child.change', subject: subject, detail: 'Elterngespräche', objectId: id })
+  logAccess(db, actor, { action: 'child.change', subject: subject, detail: 'Elterngespräch gelöscht', objectId: id, always: true })
   return { ok: true }
 })

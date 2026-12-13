@@ -8,6 +8,6 @@ export default defineServiceHandler(async (event) => {
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const db = useDb()
   const notice = ifsgNotice(db, manager, id)
-  logAccess(db, manager, { action: 'child.ifsg', subject: ownerSubject(db, 'ifsgCase', id), objectId: id, detail: 'Meldung ausgedruckt' })
+  logAccess(db, manager, { action: 'child.print', subject: ownerSubject(db, 'ifsgCase', id), objectId: id, detail: 'Gesundheit' })
   return notice
 })

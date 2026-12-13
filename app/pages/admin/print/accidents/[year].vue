@@ -13,7 +13,7 @@ const o = de.accidents.overview
 const route = useRoute()
 const year = Number(route.params.year)
 const filter = route.query.filter === 'child' || route.query.filter === 'employee' ? route.query.filter : 'all'
-const { data, error } = await useFetch<AccidentListItemDto[]>('/api/accidents', { query: { year }, default: () => [] })
+const { data, error } = await useFetch<AccidentListItemDto[]>('/api/accidents', { query: { year, print: '1' }, default: () => [] })
 const rows = computed(() => (data.value ?? []).filter(row => filter === 'all' || row.subject === filter))
 useHead({ title: o.printTitle(year) })
 </script>

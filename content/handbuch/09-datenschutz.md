@@ -53,19 +53,23 @@ Leitung oder eines Mitarbeiters ist ab dem Tag nach dem Ausscheiden gesperrt (ei
 ## Zugriffsprotokoll
 
 Unter **Mehr → Zugriffsprotokoll** siehst du, **wer wann** eine Kinderakte oder Personalakte geöffnet, geändert,
-gedruckt oder gelöscht hat, wer Listen und Excel-Dateien ausgegeben oder die Datensicherung heruntergeladen hat, wer
-sich angemeldet hat (auch falsche Versuche) und wer Rechte oder Passwörter geändert hat. Inhalte der Akten stehen dort
-nie – nur wer, wann, an welchem Gerät, was und wessen Akte.
+gedruckt oder gelöscht hat (auch Mitarbeitergespräche, Unfallanzeigen und Bewerbungen), wer Listen und Excel-Dateien
+ausgegeben oder die Datensicherung heruntergeladen hat, wer sich angemeldet hat (auch falsche Versuche und Sperren) und
+wer Rechte oder Passwörter geändert hat. Inhalte der Akten stehen dort nie – nur wer, wann, an welchem Gerät, was und
+wessen Akte. Ein Eintrag nennt höchstens den Bereich; für Gesundheitsfragen steht ein neutrales Wort („Gesundheit“ bei
+Kindern, auch für § 34 IfSG; „Abwesenheit/Gesundheit“ bei Mitarbeitenden für BEM, Mutterschutz, Elternzeit und längere
+Abwesenheit).
 
 - Am Tablet steht die Person, die mit ihrer PIN aufgeschlossen hat; ohne PIN „Tablet ‹Einrichtung›“.
-- Wer dieselbe Akte innerhalb von 10 Minuten mehrmals öffnet, steht einmal da. Der Alltag (Anwesenheit, Dienstplan,
-  Kalender) wird nicht festgehalten.
-- Oben filterst du nach der Person, nach dem Kind oder Mitarbeiter, um dessen Daten es geht, nach Zeitraum (ohne Wahl
-  die letzten 30 Tage), nach Art und nach Einrichtung. **„Drucken“** und **„Excel-Datei“** nehmen alle Einträge der
-  Filter – und stehen danach selbst im Protokoll.
+- Wer dieselbe Akte innerhalb von 10 Minuten mehrmals öffnet, steht einmal da; Löschen, Drucken und Herunterladen
+  stehen jedes Mal da. Der Alltag (Anwesenheit, Dienstplan, Kalender) wird nicht festgehalten.
+- Oben filterst du nach der Person, nach dem Kind oder Mitarbeiter, um dessen Daten es geht (Umlaute egal: „Muller“
+  findet „Müller“), nach Zeitraum (ohne Wahl die letzten 30 Tage), nach Art und nach Einrichtung. Die **„Excel-Datei“**
+  enthält alle Einträge der Filter, **„Drucken“** höchstens 5000. Beides steht danach selbst im Protokoll.
 
-> **Nur Träger:** Das Zugriffsprotokoll sieht nur der Träger, auch die Leitung nicht. Niemand kann Einträge ändern oder
-> löschen. Nach **12 Monaten** löscht die App sie von selbst – das ist das Einzige, was sie von selbst löscht.
+> **Nur Träger:** Das Zugriffsprotokoll sieht nur der Träger, auch die Leitung nicht. In der App kann niemand Einträge
+> ändern oder löschen. Nach **12 Monaten** löscht die App sie von selbst – das ist das Einzige, was sie von selbst
+> löscht. Wird eine alte Datensicherung zurückgespielt, steht auch das Protokoll wieder auf deren Stand.
 
 ## Datenschutz im Alltag
 

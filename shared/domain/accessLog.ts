@@ -12,14 +12,24 @@ import type { EmployeeDocumentFolder } from './personnel'
 export const ACCESS_LOG_RETENTION_MONTHS = 12
 
 /**
- * The same person doing the same thing to the same record (same document, same detail) within this many minutes is
- * written once: opening a record reloads it after every save, a document viewer fetches the file more than once.
+ * The same person opening or changing the same thing (same record, same object, same detail) within this many minutes
+ * is written once: opening a record reloads it after every save, a document viewer fetches the file more than once.
+ * Deletions, prints, exports and downloads are written every time (AccessEvent.always or an action outside
+ * DEDUPED_ACTIONS).
  */
 export const ACCESS_LOG_DEDUPE_MINUTES = 10
 
-/** How many entries a page of the viewer shows; the printout and the Excel file take at most ACCESS_LOG_EXPORT_MAX. */
+/**
+ * Failed sign-ins and PIN attempts that cost an attacker nothing and are capped by no lock (an unknown user name, a
+ * deactivated or already locked account, an already locked PIN) are written at most once per this many minutes for the
+ * same account and reason – all unknown names count as one – so nobody can fill the disk with them. A wrong password or
+ * PIN on a known account is written every time: the lock after a few tries caps it.
+ */
+export const ACCESS_LOG_FLOOD_MINUTES = 1
+
+/** How many entries a page of the viewer shows; the printout takes at most ACCESS_LOG_PRINT_MAX (the Excel file all). */
 export const ACCESS_LOG_PAGE_SIZE = 50
-export const ACCESS_LOG_EXPORT_MAX = 5000
+export const ACCESS_LOG_PRINT_MAX = 5000
 
 /** The parts of the log, as the viewer's filter „Art“ groups them. */
 export const ACCESS_GROUPS = ['children', 'employees', 'lists', 'access'] as const
@@ -36,8 +46,9 @@ export const ACCESS_GROUP_LABELS: Record<AccessGroup, string> = {
 export const ACCESS_ACTIONS = [
   'child.open', 'child.change', 'child.create', 'child.print', 'child.document', 'child.form', 'child.formPdf',
   'child.accident', 'child.ifsg', 'child.move', 'child.delete',
-  'employee.open', 'employee.change', 'employee.document', 'employee.delete', 'applicant.delete',
-  'list.export', 'list.childrenOverview', 'list.staffList', 'list.backup', 'list.accessLog',
+  'employee.open', 'employee.change', 'employee.create', 'employee.print', 'employee.document', 'employee.delete',
+  'applicant.open', 'applicant.document', 'applicant.delete',
+  'list.export', 'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook', 'list.backup', 'list.accessLog',
   'access.login', 'access.loginFailed', 'access.tabletUnlock', 'access.tabletUnlockFailed', 'access.passwordChanged',
   'access.passwordReset', 'access.pin', 'access.userCreated', 'access.userChanged', 'access.rights',
 ] as const
@@ -47,22 +58,30 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'child.open': 'Kinderakte geöffnet',
   'child.change': 'Kinderakte geändert',
   'child.create': 'Kind angelegt',
-  'child.print': 'Kinderakte gedruckt',
+  'child.print': 'Aus der Kinderakte gedruckt',
   'child.document': 'Dokument geöffnet',
   'child.form': 'Bogen geöffnet',
   'child.formPdf': 'PDF-Bogen geöffnet',
   'child.accident': 'Unfallbericht geöffnet',
-  'child.ifsg': 'Meldung nach § 34 IfSG',
+  // § 34 IfSG (Meldungen, Belehrung, Wiederzulassung): named neutrally, the entry outlives a case deleted early.
+  'child.ifsg': 'Kinderakte: Gesundheit',
   'child.move': 'In andere Einrichtung verschoben',
   'child.delete': 'Kind gelöscht',
   'employee.open': 'Personalakte geöffnet',
   'employee.change': 'Personalakte geändert',
+  'employee.create': 'Mitarbeiter angelegt',
+  'employee.print': 'Aus der Personalakte gedruckt',
   'employee.document': 'Dokument geöffnet',
-  'employee.delete': 'Endgültig gelöscht',
+  // The whole record (archive) or one kind of data after its retention period: the detail says which.
+  'employee.delete': 'Personalakte gelöscht',
+  'applicant.open': 'Bewerbung geöffnet',
+  'applicant.document': 'Bewerbungsunterlage geöffnet',
   'applicant.delete': 'Bewerbung gelöscht',
   'list.export': 'Excel-Datei',
   'list.childrenOverview': 'Übersicht der Kinder',
   'list.staffList': 'Mitarbeiter-Liste',
+  'list.sickDays': 'Krankheitstage (Liste)',
+  'list.accidentBook': 'Unfälle (Liste)',
   'list.backup': 'Datensicherung heruntergeladen',
   'list.accessLog': 'Zugriffsprotokoll ausgegeben',
   'access.login': 'Anmeldung',
@@ -90,11 +109,26 @@ export function accessGroupActions(group: AccessGroup): AccessAction[] {
   return ACCESS_ACTIONS.filter(action => accessActionGroup(action) === group)
 }
 
-/** Actions written once per ACCESS_LOG_DEDUPE_MINUTES (opening and changing; never prints, exports, deletions, access). */
+/**
+ * Actions written once per ACCESS_LOG_DEDUPE_MINUTES (opening and changing the same thing; never prints, exports,
+ * deletions or the changes of access). A deletion or download inside one of them passes `always`.
+ */
 export const DEDUPED_ACTIONS: ReadonlySet<AccessAction> = new Set<AccessAction>([
   'child.open', 'child.change', 'child.document', 'child.form', 'child.formPdf', 'child.accident', 'child.ifsg',
-  'employee.open', 'employee.change', 'employee.document', 'list.childrenOverview', 'list.staffList',
+  'employee.open', 'employee.change', 'employee.document', 'applicant.open', 'applicant.document',
+  'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook',
 ])
+
+/** Actions written at most once per ACCESS_LOG_FLOOD_MINUTES unless `always` (see there). */
+export const FLOOD_ACTIONS: ReadonlySet<AccessAction> = new Set<AccessAction>(['access.loginFailed', 'access.tabletUnlockFailed'])
+
+/**
+ * The neutral word the log uses for health-related parts of a record, so that an entry does not tell which kind of case
+ * there was (and the entry outlives a case deleted early): the child's § 34 IfSG reports; the employee's BEM,
+ * Mutterschutz, Elternzeit and longer absences.
+ */
+export const CHILD_HEALTH_AREA = 'Gesundheit'
+export const EMPLOYEE_HEALTH_AREA = 'Abwesenheit/Gesundheit'
 
 /**
  * Whose data: a child record, an employee's personnel file, an account (sign-ins, rights), an applicant (Bewerbungen &
@@ -107,14 +141,18 @@ export const ACCESS_SUBJECT_LABELS: Record<AccessSubjectKind, string> = {
   child: 'Kind', employee: 'Mitarbeiter', user: 'Zugang', applicant: 'Bewerbung', system: '',
 }
 
+/** How the viewer, the printout and the Excel file name an entry's subject: „Kind: Mia Sonne“. */
+export function accessSubjectText(entry: { subjectKind: AccessSubjectKind; subjectLabel: string }): string {
+  const kind = ACCESS_SUBJECT_LABELS[entry.subjectKind]
+  return kind && entry.subjectLabel ? `${kind}: ${entry.subjectLabel}` : entry.subjectLabel
+}
+
 /** Where it happened: an own account (office, phone, home) or the facility's tablet. */
 export const ACCESS_DEVICES = ['office', 'tablet'] as const
 export type AccessDevice = typeof ACCESS_DEVICES[number]
 
 export const ACCESS_DEVICE_LABELS: Record<AccessDevice, string> = { office: 'eigener Zugang', tablet: 'Tablet' }
 
-/** The actor of entries the app writes by itself (the daily run). */
-export const SYSTEM_ACTOR = 'System'
 /** A sign-in with a user name no account has: the typed name is never stored. */
 export const UNKNOWN_USERNAME = 'unbekannter Benutzername'
 /** The tablet without a person who unlocked it: „Tablet ‹Einrichtung›“. */

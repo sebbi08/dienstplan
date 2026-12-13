@@ -8,6 +8,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'employeeEmergencyContact', id)
   updateEmergencyContact(db, admin, admin.facilityId, id, await readValidatedBody(event, emergencyContactSchema.parse))
-  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'Notfallkontakte' })
+  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'Notfallkontakt', objectId: id })
   return { ok: true }
 })

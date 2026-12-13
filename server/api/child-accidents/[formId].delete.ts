@@ -10,7 +10,7 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = formSubject(db, formId)
   deleteChildAccident(db, viewer, formId)
-  logAccess(db, viewer, { action: 'child.change', subject: subject, detail: 'Unfallbericht gelöscht', objectId: formId })
+  logAccess(db, viewer, { action: 'child.change', subject: subject, detail: 'Unfallbericht gelöscht', objectId: formId, always: true })
   checkpointWal(useSqlite())
   return { ok: true }
 })

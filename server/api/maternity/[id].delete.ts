@@ -11,6 +11,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'maternityCase', id)
   const result = deleteMaternityCase(db, admin, scope, id, removeEntries === '1')
-  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'Mutterschutz gelöscht' })
+  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'Abwesenheit/Gesundheit gelöscht', objectId: id, always: true })
   return result
 })

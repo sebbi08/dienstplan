@@ -10,7 +10,7 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'childDocument', id)
   deleteDocument(db, actor, actor.facilityId, id, todayIso())
-  logAccess(db, actor, { action: 'child.change', subject: subject, detail: 'Dokument gelöscht', objectId: id })
+  logAccess(db, actor, { action: 'child.change', subject: subject, detail: 'Dokument gelöscht', objectId: id, always: true })
   checkpointWal(useSqlite())
   return { ok: true }
 })

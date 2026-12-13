@@ -11,6 +11,6 @@ export default defineServiceHandler(async (event) => {
   const input = await readValidatedBody(event, maternityCaseSchema.parse)
   const db = useDb()
   const result = updateMaternityCase(db, admin, scope, id, input, todayIso())
-  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'maternityCase', id), detail: 'Mutterschutz' })
+  logAccess(db, admin, { action: 'employee.change', subject: ownerSubject(db, 'maternityCase', id), detail: 'Abwesenheit/Gesundheit', objectId: id })
   return result
 })

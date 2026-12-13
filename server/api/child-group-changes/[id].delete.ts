@@ -19,7 +19,7 @@ export default defineServiceHandler(async (event) => {
   const before = capacityCells(db, manager.facilityId, childId, today)
   const ageBefore = ageLimitCells(db, manager.facilityId, childId, today)
   deleteGroupChange(db, manager.facilityId, id, today)
-  if (childId !== null) logAccess(db, manager, { action: 'child.change', subject: childSubject(db, childId), detail: 'Gruppenwechsel gelöscht' })
+  if (childId !== null) logAccess(db, manager, { action: 'child.change', subject: childSubject(db, childId), detail: 'Gruppenwechsel gelöscht', objectId: id, always: true })
   // The delete found the change, so its child is known.
   return {
     ok: true,

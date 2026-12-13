@@ -21,6 +21,6 @@ export default defineServiceHandler(async (event) => {
   if (!fields.success) throw new ServiceError(400, 'invalid_input')
   const db = useDb()
   readmitIfsgCase(db, viewer, id, fields.data, file ? { data: file.data } : null)
-  logAccess(db, viewer, { action: 'child.ifsg', subject: ownerSubject(db, 'ifsgCase', id), objectId: id, detail: 'Wiederzulassung' })
+  logAccess(db, viewer, { action: 'child.ifsg', subject: ownerSubject(db, 'ifsgCase', id), objectId: id, detail: 'geändert' })
   return { ok: true }
 })

@@ -9,6 +9,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = formSubject(db, formId)
   deleteChildForm(db, viewer, formId)
-  logAccess(db, viewer, { action: 'child.change', subject: subject, detail: 'Bogen gelöscht', objectId: formId })
+  logAccess(db, viewer, { action: 'child.change', subject: subject, detail: 'Bogen gelöscht', objectId: formId, always: true })
   return { ok: true }
 })

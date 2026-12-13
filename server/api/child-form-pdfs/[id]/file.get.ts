@@ -12,7 +12,7 @@ export default defineServiceHandler(async (event) => {
   const download = documentDownload(viewer, query.download === '1', getHeader(event, 'sec-fetch-dest'))
   const db = useDb()
   const file = readChildFormPdfFile(db, viewer, id)
-  logAccess(db, viewer, { action: 'child.formPdf', subject: ownerSubject(db, 'childFormPdf', id), objectId: id, detail: download ? 'heruntergeladen' : '' })
+  logAccess(db, viewer, { action: 'child.formPdf', subject: ownerSubject(db, 'childFormPdf', id), objectId: id, detail: download ? 'heruntergeladen' : '', always: download })
   setResponseHeaders(event, documentResponseHeaders(file, download))
   return file.data
 })

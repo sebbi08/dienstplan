@@ -20,7 +20,7 @@ const route = useRoute()
 const olderId = Number(route.params.older)
 const newerId = Number(route.params.newer)
 const [{ data: older, error: olderError }, { data: newer, error: newerError }] = await Promise.all([
-  useFetch<ChildFormDto>(`/api/child-forms/${olderId}`), useFetch<ChildFormDto>(`/api/child-forms/${newerId}`),
+  useFetch<ChildFormDto>(`/api/child-forms/${olderId}`, { query: { print: '1' } }), useFetch<ChildFormDto>(`/api/child-forms/${newerId}`, { query: { print: '1' } }),
 ])
 const otherChild = computed(() => !!older.value && !!newer.value && older.value.childId !== newer.value.childId)
 const error = computed(() => olderError.value ?? newerError.value)

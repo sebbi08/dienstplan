@@ -7,6 +7,7 @@ import type { Db } from '../db/client'
 import { employees, entries, signUnlocks, terminalUnlocks, timeRecords } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { hashPassword, verifyPassword } from '../lib/password'
+import { logPinLock } from './accessLog'
 import { activeTrackingFrom } from './appSettings'
 import { pairedFacilityIds } from './helpoutPairs'
 import { loadEmployee, loadEmployees } from './queries'
@@ -121,6 +122,8 @@ export function verifyEmployeePin(db: Db, employeeId: number, pin: string, now: 
       const minutes = PIN_LOCK_MINUTES[level - 1]
       const pinLockedUntil = minutes === undefined ? null : new Date(now.getTime() + minutes * 60_000).toISOString()
       db.update(employees).set({ pinFailed: 0, pinLockedUntil, pinLockLevel: level }).where(eq(employees.id, employeeId)).run()
+      // The moment of the lock, whatever the PIN was used for (Zugriffsprotokoll).
+      logPinLock(db, employeeId, now)
       throw new ServiceError(423, pinLockCode(level), { lockedUntil: pinLockedUntil, newLock: true })
     }
     db.update(employees).set({ pinFailed: failed }).where(eq(employees.id, employeeId)).run()

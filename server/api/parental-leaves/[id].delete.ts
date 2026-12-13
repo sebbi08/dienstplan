@@ -9,6 +9,6 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const subject = ownerSubject(db, 'parentalLeave', id)
   deleteParentalLeave(db, admin.facilityId, id)
-  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'Elternzeit gelöscht' })
+  logAccess(db, admin, { action: 'employee.change', subject: subject, detail: 'Abwesenheit/Gesundheit gelöscht', objectId: id, always: true })
   return { ok: true }
 })
