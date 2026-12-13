@@ -1,6 +1,6 @@
 import { INTERNAL_QUERY } from '#shared/domain/calendarEvents'
 import { formatTime } from '#shared/domain/time'
-import type { EntryDto, ReleaseDto, TemplateDto } from '#shared/types/api'
+import type { ReleaseDto, TemplateDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDateTime } from '~/utils/format'
 
@@ -15,7 +15,7 @@ import { formatDateTime } from '~/utils/format'
 export const PRINT_HOURS_QUERY = 'hours'
 /**
  * „Dienste als Kürzel“ in the print view's query (`&short=1`; chosen each time, also for the PDF; the plan route does
- * not need it – only the print view shows the cells differently, see `printedShift`).
+ * not need it – only the print view shows the cells differently, see shortLabels.ts; the plan page has its own switch).
  */
 export const PRINT_SHORT_QUERY = 'short'
 
@@ -29,44 +29,6 @@ export function printSearch(choice: { group: number | null; internal: boolean; h
     ...(choice.hours ? { [PRINT_HOURS_QUERY]: '1' } : {}), ...(choice.short ? { [PRINT_SHORT_QUERY]: '1' } : {}),
   })
   return query.size ? `?${query}` : ''
-}
-
-/** A Dienst as „Dienste als Kürzel“ needs it: its Kürzel (trimmed), times and standard break. */
-export type PrintableTemplate = Pick<TemplateDto, 'id' | 'shortLabel' | 'start' | 'end' | 'breakStart' | 'breakEnd'>
-
-/**
- * The plan's Dienste that may print as their Kürzel, by id (built once per plan): those with a Kürzel that no other
- * Dienst of the plan has too – two Dienste both called „F“ would make the printout ambiguous, so they keep their times.
- */
-export function printableShifts(templates: readonly PrintableTemplate[]): ReadonlyMap<number, PrintableTemplate> {
-  const count = new Map<string, number>()
-  for (const template of templates) {
-    const key = template.shortLabel.trim()
-    if (key !== '') count.set(key, (count.get(key) ?? 0) + 1)
-  }
-  return new Map(templates.filter(template => count.get(template.shortLabel.trim()) === 1).map(template => [template.id, template]))
-}
-
-/**
- * A shift printed as its Dienst's Kürzel („Dienste als Kürzel“): only an entry of kind 'shift' made from one of the
- * plan's printable Dienste (`printableShifts`: in `plan.templates`, so the legend at the bottom explains it, with a
- * unique Kürzel), whose start and end are still the Dienst's times and whose standard break was not removed for the
- * day. Times changed, the break removed, a Dienst without (unique) Kürzel, one of another facility (a help-out) or no
- * Dienst at all (times typed by hand, special shifts): null – the times are printed as without the option.
- * `showBreak`: the break line under it only when the entry's break is not the Dienst's own (another break, or one where
- * the Dienst has none); the standard break is in the legend (`printLegendItem`).
- */
-export function printedShift(
-  entry: Pick<EntryDto, 'kind' | 'templateId' | 'start' | 'end' | 'breakStart' | 'breakEnd'>,
-  printable: ReadonlyMap<number, PrintableTemplate>,
-): { shortLabel: string; showBreak: boolean } | null {
-  if (entry.kind !== 'shift' || entry.templateId === null) return null
-  const template = printable.get(entry.templateId)
-  if (!template || entry.start !== template.start || entry.end !== template.end) return null
-  const hasBreak = entry.breakStart !== null && entry.breakEnd !== null
-  // A standard break taken away that day would be invisible behind the Kürzel.
-  if (!hasBreak && template.breakStart !== null && template.breakEnd !== null) return null
-  return { shortLabel: template.shortLabel.trim(), showBreak: hasBreak && (entry.breakStart !== template.breakStart || entry.breakEnd !== template.breakEnd) }
 }
 
 /**

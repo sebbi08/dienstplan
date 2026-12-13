@@ -53,6 +53,9 @@ Arzttermin), lehnt die App die Zelle ab und ändert nichts.
   siehst. Wählst du dann eine Zelle aus, erscheinen die Knöpfe als schwebende Leiste über dem Plan. Derselbe Knopf
   („Leiste ausklappen“) holt alles zurück. Das Gerät merkt sich deine Wahl.
 - **„Info-Spalten ausblenden“** blendet Info 1 und Info 2 aus.
+- **„Dienste als Kürzel“** zeigt bei einem Dienst sein Kürzel (z. B. „F“) statt der Zeiten, solange die Zeiten die des
+  Dienstes sind. Änderst du eine Zeit, steht dort wieder die Zeit. Beim Darüberfahren siehst du die Zeiten. Das Gerät
+  merkt sich die Wahl.
 
 ## Nur Dienste löschen
 

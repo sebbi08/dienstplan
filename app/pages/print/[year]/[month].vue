@@ -40,7 +40,8 @@ const hours = computed({
 })
 /**
  * „Dienste als Kürzel“ (`&short=1`, for everyone who may print, not remembered; also for the PDF): a shift with its
- * Dienst's times prints as the Kürzel, the legend below explains them (printedShift). Only the print view uses it.
+ * Dienst's times prints as the Kürzel, the legend below explains them (shortLabels.ts). Not linked to the plan page's
+ * own remembered switch.
  */
 const short = computed({
   get: () => route.query[PRINT_SHORT_QUERY] === '1',
@@ -113,7 +114,7 @@ const partNotes = computed(() => {
             {{ note.text }}
           </span>
         </div>
-        <PlanGrid :plan="printed ?? plan" :group-filter="group" :print-part="part" :print-zoom="layout!.zoom" :print-short="short" print />
+        <PlanGrid :plan="printed ?? plan" :group-filter="group" :print-part="part" :print-zoom="layout!.zoom" :short-labels="short" print />
       </template>
       <PlanLongAbsences :plan="plan" :group-filter="group" print class="mt-2 print:mt-1" />
       <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs print:mt-1 print:break-inside-avoid">

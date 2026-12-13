@@ -5,6 +5,7 @@ import { de } from '~/locales/de'
 import { formatDayShort } from '~/utils/format'
 import { changeMarkClass } from '~/utils/planCells'
 import { dayStep, planDayList, startsAtScreenEdge, swipeStep } from '~/utils/planDayList'
+import { shiftShortLabel, shortLabelTemplates } from '~/utils/shortLabels'
 
 /**
  * The team plan on phones as a list of one day (planDayList): „‹ Fr 04.12. ›“ (and „Heute“) on top, a swipe to the left
@@ -12,7 +13,11 @@ import { dayStep, planDayList, startsAtScreenEdge, swipeStep } from '~/utils/pla
  * Info and appointments first, then the people by group, the viewer's own group first, each with the cell's contents as
  * the table shows them. A tap on the date opens the Tagesübersicht (`overview`).
  */
-const props = defineProps<{ plan: MonthPlanDto; date: string; groupId: number | null; ownEmployeeId: number | null }>()
+/** `shortLabels`: „Dienste als Kürzel“ (the plan page's switch), as in the table. */
+const props = defineProps<{
+  plan: MonthPlanDto; date: string; groupId: number | null; ownEmployeeId: number | null; shortLabels?: boolean
+}>()
+const shortTemplates = computed(() => shortLabelTemplates(props.plan.templates))
 const emit = defineEmits<{
   'update:date': [date: string]
   'navigate': [year: number, month: number, date: string]
@@ -108,7 +113,9 @@ function onTouchEnd(event: TouchEvent) {
             <span v-if="person.off" class="text-xs text-gray-400">{{ de.planDayList.free }}</span>
             <template v-for="(item, index) in person.items" :key="index">
               <template v-if="item.kind === 'entry'">
-                <PlanEntryChip :entry="item.entry" :group-name="item.groupName" />
+                <PlanEntryChip
+                  :entry="item.entry" :group-name="item.groupName" :short="shortLabels ? shiftShortLabel(item.entry, shortTemplates) : null"
+                />
                 <span v-if="item.entry.note" class="text-xs break-words text-gray-500">{{ item.entry.note }}</span>
               </template>
               <span

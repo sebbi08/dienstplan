@@ -15,7 +15,8 @@ import { planBlocks } from '~/utils/groups'
 import { careUntilText, dayHoursText } from '~/utils/openingHours'
 import { changeMarkClass, planCellReader } from '~/utils/planCells'
 import { dayInfoLines } from '~/utils/planCompact'
-import { PRINT_WIDTHS, printableShifts, printedShift, type PrintPart } from '~/utils/planPrint'
+import { PRINT_WIDTHS, type PrintPart } from '~/utils/planPrint'
+import { shiftShortLabel, shortLabelTemplates } from '~/utils/shortLabels'
 import { gridStep, quickEntryHandlers, rovingStop } from '~/utils/quickEntry'
 import { templateUseHint } from '~/utils/templateUses'
 import { indexWarnings, warningText } from '~/utils/warnings'
@@ -45,8 +46,11 @@ const props = defineProps<{
    */
   printPart?: PrintPart | null
   printZoom?: number
-  /** „Dienste als Kürzel“ (print view only): a shift with its Dienst's times prints as the Kürzel (printedShift). */
-  printShort?: boolean
+  /**
+   * „Dienste als Kürzel“: a shift with its Dienst's times shows as the Kürzel (shiftShortLabel) – the plan page's
+   * remembered switch, or the print view's per-print one. Editing works on the chip as before.
+   */
+  shortLabels?: boolean
   /** Saves an Info text (editable); tells whether it worked, so the field keeps the typed text when it did not. */
   saveNote?: (date: string, field: NoteField, value: string) => Promise<boolean>
 }>()
@@ -111,9 +115,9 @@ const blocks = computed(() => planBlocks(props.plan, props.groupFilter ?? null))
 const showBlocks = computed(() => props.plan.groups.length > 0)
 /** The print view's part (printPart): only its columns; on screen all of them. */
 const part = computed(() => (props.print ? props.printPart ?? null : null))
-/** „Dienste als Kürzel“: the Kürzel of a shift as printed (print view only; on screen always the times). */
-const printable = computed(() => printableShifts(props.plan.templates))
-const shortOf = (entry: EntryDto) => (props.print && props.printShort ? printedShift(entry, printable.value) : null)
+/** „Dienste als Kürzel“: the Kürzel of a shift (null: the times), decided per render, so an edited time shows at once. */
+const shortTemplates = computed(() => shortLabelTemplates(props.plan.templates))
+const shortOf = (entry: EntryDto) => (props.shortLabels ? shiftShortLabel(entry, shortTemplates.value) : null)
 const columns = computed((): Column[] => {
   const all = blocks.value.flatMap(block => [
     ...block.employees.map(employee => ({ kind: 'employee' as const, employee, block: block.key, label: block.label })),

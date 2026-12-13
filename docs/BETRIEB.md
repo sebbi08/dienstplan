@@ -3068,6 +3068,14 @@ automatische Ereignisse, Info 2). Ein Klick darauf (wie auf das Datum) öffnet d
 zeigt dann auch die Info-Texte und automatischen Ereignisse in derselben Reihenfolge, und die Termine öffnen sich dort
 mit einem Klick (wer den Kalender bearbeiten darf). Im Ausdruck stehen die Info-Spalten immer.
 
+**„Dienste als Kürzel“** (Knopf daneben, für alle, die den Dienstplan sehen; auch in der Tagesliste am Handy): Statt
+„7:00–15:00“ steht bei einem Dienst sein Kürzel (z. B. „F“) – nach denselben Regeln wie beim Häkchen im Ausdruck (siehe
+„Ausdruck und PDF auf A4 quer“): nur solange Beginn und Ende die des Dienstes sind und seine Pause nicht entfernt wurde;
+eine andere Pause steht darunter. Wird eine Zeit geändert (z. B. per Doppelklick), steht sofort wieder die Zeit da;
+ebenso bei Diensten ohne oder mit doppeltem Kürzel und bei von Hand eingetragenen Zeiten. Beim Darüberfahren zeigt das
+Kürzel die Zeiten und die Pause. Bearbeiten (Klick, Doppelklick, Menüs) geht wie sonst. Das Gerät merkt sich die Wahl;
+mit dem Häkchen im Ausdruck ist sie nicht verbunden.
+
 ### Automatische Ereignisse
 
 Der Dienstplan (Spalte „Info 1“, unter dem eigenen Text und den Terminen; in „Mein Dienstplan“ auf dem Handy in der
@@ -5548,7 +5556,8 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
 
 - **Eine Kopfzeile** für Monat (mit Pfeilen), Stand („Freigegeben“ bzw. „Entwurf“, die Zahl der Änderungen), die
   Knöpfe zum Eintragen (Dienste, die häufigen Codes, **„Weitere ▾“**, **„Löschen ▾“**, „Aushilfe hinzufügen“), die
-  Gruppe („alle Gruppen“ oder eine Gruppe), **„Info-Spalten ausblenden“**, **„Offen (n)“**, „Änderungen verwerfen…“,
+  Gruppe („alle Gruppen“ oder eine Gruppe), **„Info-Spalten ausblenden“**, **„Dienste als Kürzel“**, **„Offen (n)“**,
+  „Änderungen verwerfen…“,
   „Freigeben“ und „Drucken“.
   Sie nimmt eine bis drei Zeilen ein, je nach Breite des Bildschirms (auf einem großen Bildschirm meist eine oder zwei,
   auf Tablet und kleinem Laptop mehr); kein Knopf fällt weg. Der

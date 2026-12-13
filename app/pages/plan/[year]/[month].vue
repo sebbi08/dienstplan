@@ -19,6 +19,7 @@ import { dutiesInCells, monthCells } from '~/utils/clearDuties'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { escapeClosesOverview, readInfoHidden, writeInfoHidden } from '~/utils/planCompact'
+import { readShortLabels, writeShortLabels } from '~/utils/shortLabels'
 import { isPlanEditorView } from '~/utils/routeAccess'
 import { readGroupFilter, shownGroup, writeGroupFilter } from '~/utils/groups'
 import { busyCellKeys, type CellScope, cellScope, isMarker } from '~/utils/helpOuts'
@@ -175,6 +176,19 @@ onMounted(() => {
 function toggleInfo() {
   infoHidden.value = !infoHidden.value
   writeInfoHidden(infoHidden.value)
+}
+
+/**
+ * „Dienste als Kürzel“: a shift with its Dienst's exact times shows the Kürzel (shortLabels.ts); remembered per device,
+ * off by default, read after mounting like the other view switches. Not linked to the print view's own switch.
+ */
+const shortLabels = ref(false)
+onMounted(() => {
+  shortLabels.value = readShortLabels()
+})
+function toggleShortLabels() {
+  shortLabels.value = !shortLabels.value
+  writeShortLabels(shortLabels.value)
 }
 
 /**
@@ -600,6 +614,14 @@ function navigate(nextYear: number, nextMonth: number) {
           >
             <span class="hidden 2xl:inline">{{ infoHidden ? de.planCompact.showInfo : de.planCompact.hideInfo }}</span>
           </UButton>
+          <!-- „Dienste als Kürzel“: pressed while on; the label only on wide screens, like the Info switch. -->
+          <UButton
+            size="sm" icon="i-lucide-case-sensitive" :color="shortLabels ? 'primary' : 'neutral'" :variant="shortLabels ? 'soft' : 'ghost'"
+            :aria-label="de.plan.shortLabels" :aria-pressed="shortLabels" class="print:hidden"
+            :title="`${de.plan.shortLabels} – ${de.plan.shortLabelsHint}`" @click="toggleShortLabels"
+          >
+            <span class="hidden 2xl:inline">{{ de.plan.shortLabels }}</span>
+          </UButton>
           <!-- The Leitung's own to-dos (with a linked employee), as on „Mein Dienstplan“; hidden while nothing is open. -->
           <PlanOpenItemsButton v-if="isAdmin && !onTablet" />
           <!-- „?“: the handbook's chapter (Träger, Leitung) or the staff guide; never at the tablet. -->
@@ -611,12 +633,12 @@ function navigate(nextYear: number, nextMonth: number) {
       <PlanHelperModal v-if="isAdmin && plan.facilityName !== null" v-model:open="helperOpen" :year="year" :month="month" @done="refresh" />
       <PlanDayList
         v-if="listMode && narrow !== false" v-model:date="dayListDate" class="md:hidden print:hidden" :plan="gridPlan ?? plan"
-        :group-id="activeGroup" :own-employee-id="user?.employeeId ?? null"
+        :group-id="activeGroup" :own-employee-id="user?.employeeId ?? null" :short-labels="shortLabels"
         @navigate="onListNavigate" @overview="openOverview"
       />
       <PlanGrid
         v-if="!(listMode && narrow)" :class="listMode ? 'max-md:hidden print:block' : ''"
-        :plan="gridPlan ?? plan" :group-filter="activeGroup" :plain-actuals="onTablet" :info-hidden="shownInfoHidden"
+        :plan="gridPlan ?? plan" :group-filter="activeGroup" :plain-actuals="onTablet" :info-hidden="shownInfoHidden" :short-labels="shortLabels"
         :selected="selection.selected.value" :editable="isAdmin" :selected-date="selectedDate" :events-editable="canEditEvents"
         :save-note="onNoteSave"
         @event-click="openEvent" @cell-click="onCellClick" @date-click="openOverview" @remove-entry="onRemoveEntry"

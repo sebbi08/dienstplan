@@ -3,6 +3,7 @@ import { formatTime } from '#shared/domain/time'
 import type { EntryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { chipClasses } from '~/utils/colors'
+import type { ShiftShortLabel } from '~/utils/shortLabels'
 
 /**
  * `editable`: a click on the chip opens the edit dialog (the parent handles the click). `groupName`: the duty counts for
@@ -11,8 +12,11 @@ import { chipClasses } from '~/utils/colors'
 const props = defineProps<{
   /** closureDayTraining: a Fortbildung on a Schließtag, shown with its time only (shownCellEntries). */
   entry: EntryDto & { closureDayTraining?: true }; removable?: boolean; editable?: boolean; cellTitle?: string; groupName?: string | null
-  /** „Dienste als Kürzel“ (print view, printedShift): the Dienst's Kürzel instead of the times, the break line only if it differs. */
-  short?: { shortLabel: string; showBreak: boolean } | null
+  /**
+   * „Dienste als Kürzel“ (plan page switch or print view, shiftShortLabel): the Dienst's Kürzel instead of the times,
+   * the break line only if it differs; the tooltip still names the times and the break.
+   */
+  short?: ShiftShortLabel | null
 }>()
 const emit = defineEmits<{ remove: [id: number] }>()
 
@@ -21,16 +25,21 @@ const text = computed(() => {
   if (props.short) return props.short.shortLabel
   return props.entry.kind === 'break' ? de.plan.breakEntry(props.entry.label.slice(1, -1)) : props.entry.label
 })
-/** The break inside a shift (fixed or changed), shown as its own red line under the shift time. */
-const breakText = computed(() => {
+/** The shift's own break as text („Pause h:mm–h:mm“), null without one. */
+const shiftBreak = computed(() => {
   const { breakStart, breakEnd } = props.entry
-  if (props.short && !props.short.showBreak) return null
   return breakStart !== null && breakEnd !== null ? de.plan.breakEntry(`${formatTime(breakStart)}–${formatTime(breakEnd)}`) : null
 })
+/** The break inside a shift (fixed or changed), shown as its own red line under the shift time. */
+const breakText = computed(() => (props.short && !props.short.showBreak ? null : shiftBreak.value))
+/** With the Kürzel shown, the tooltip names the times (and break) it stands for: „F 7:00–15:00, Pause 12:00–12:30“. */
+const shortTitle = computed(() => (props.short
+  ? [`${props.short.shortLabel} ${props.entry.label}`, shiftBreak.value].filter(Boolean).join(', ')
+  : props.entry.shortLabel))
 const title = computed(() => {
   const own = [
     props.entry.closureDayTraining ? de.plan.closureDayTraining : '',
-    props.entry.shortLabel, props.entry.homeOffice ? de.plan.homeOffice : '', props.entry.note,
+    shortTitle.value, props.entry.homeOffice ? de.plan.homeOffice : '', props.entry.note,
     props.groupName ? de.groups.tagHint(props.groupName) : '',
   ].filter(Boolean).join(' · ')
   return [own, props.editable ? de.plan.editEntryHint : '', props.cellTitle].filter(Boolean).join('\n') || undefined
