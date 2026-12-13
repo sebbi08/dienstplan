@@ -5,7 +5,7 @@ import {
   PRINT_MIN_ZOOM, PRINT_PAGE_WIDTH, PRINT_WIDTHS, planColumnKinds, printHeadingNotes, printLayout, printLegendItem, printSearch, type PrintColumnKind,
 } from '../../app/utils/planPrint'
 import { printFileName } from '../../app/utils/printFileName'
-import { readShortLabels, shiftShortLabel, shortLabelTemplates, writeShortLabels } from '../../app/utils/shortLabels'
+import { readShortLabels, shiftShortLabel, shortLabelLegend, shortLabelTemplates, writeShortLabels } from '../../app/utils/shortLabels'
 import { PDF_PATH } from '../../server/utils/pdf'
 import type { CalendarEventDto, ReleaseNotificationStatusDto } from '../../shared/types/api'
 
@@ -48,11 +48,37 @@ describe('„Dienste als Kürzel“ on the plan page', () => {
     expect(() => writeShortLabels(true)).not.toThrow()
   })
 
-  it('is passed to the table and the phone list, not linked to the print view', () => {
+  it('is passed to the table and the phone list for plan editors only, not linked to the print view', () => {
     const page = source('pages/plan/[year]/[month].vue')
-    expect(page).toContain(':info-hidden="shownInfoHidden" :short-labels="shortLabels"')
-    expect(page).toContain(':own-employee-id="user?.employeeId ?? null" :short-labels="shortLabels"')
+    expect(page).toContain(':info-hidden="shownInfoHidden" :short-labels="shownShortLabels"')
+    expect(page).toContain(':own-employee-id="user?.employeeId ?? null" :short-labels="shownShortLabels"')
+    // Plan editors only: the others get no switch and always the times, whatever the device remembered.
+    expect(page).toContain('const shownShortLabels = computed(() => isAdmin.value && shortLabels.value)')
+    expect(page).toContain('v-if="isAdmin" size="sm" icon="i-lucide-case-sensitive"')
     expect(page).not.toContain('PRINT_SHORT_QUERY')
+  })
+
+  it('explains the shown Kürzel in a legend with their times and breaks, not those that keep their times', () => {
+    const template = (
+      id: number, shortLabel: string, label: string, start: number, end: number, breakStart: number | null = null, breakEnd: number | null = null,
+    ) => ({
+      id, shortLabel, label, start, end, breakStart, breakEnd, countsAsStaff: true, pairsWithPrepTime: false, homeOffice: false,
+      sortOrder: id,
+    })
+    expect(shortLabelLegend([
+      template(1, 'F', 'Frühdienst', 420, 900, 720, 750), template(2, 'S', 'Spätdienst', 600, 1080),
+      // Two „T“ keep their times, so they need no key; neither does a Dienst without Kürzel.
+      template(3, 'T', 'Teil 1', 480, 720), template(4, 'T', 'Teil 2', 720, 960), template(5, '', 'Ohne', 480, 960),
+    ])).toEqual(['F = Frühdienst 7:00–15:00, Pause 12:00–12:30', 'S = Spätdienst 10:00–18:00'])
+    // On the page while the switch is on, printed with Ctrl+P too (no print:hidden).
+    const page = source('pages/plan/[year]/[month].vue')
+    const legend = page.split('\n').find(line => line.includes('v-if="shortLegend.length"'))!
+    expect(legend).not.toContain('print:hidden')
+  })
+
+  it('reads a Kürzel chip out with the times it stands for', () => {
+    const chip = source('components/plan/PlanEntryChip.vue')
+    expect(chip).toContain('<span v-if="short" class="sr-only">{{ shortTitle }}</span>')
   })
 })
 

@@ -1,4 +1,5 @@
 import type { EntryDto, TemplateDto } from '#shared/types/api'
+import { printLegendItem } from './planPrint'
 
 /**
  * „Dienste als Kürzel“: a shift shown as its Dienst's Kürzel instead of its times – on the plan page (remembered per
@@ -44,6 +45,16 @@ export function shiftShortLabel(
   // A standard break taken away that day would be invisible behind the Kürzel.
   if (!hasBreak && template.breakStart !== null && template.breakEnd !== null) return null
   return { shortLabel: template.shortLabel.trim(), showBreak: hasBreak && (entry.breakStart !== template.breakStart || entry.breakEnd !== template.breakEnd) }
+}
+
+/**
+ * The legend under the plan page while „Dienste als Kürzel“ is on (the times are not visible on touch, where there is
+ * no tooltip): every Dienst that can show as its Kürzel, in the plan's order, as in the print legend with its break
+ * („F = Frühdienst 7:00–15:00, Pause 12:00–12:30“).
+ */
+export function shortLabelLegend(templates: readonly TemplateDto[]): string[] {
+  const shown = shortLabelTemplates(templates)
+  return templates.filter(template => shown.has(template.id)).map(template => printLegendItem(template, true))
 }
 
 const SHORT_LABELS_KEY = 'dienstplan.planShortLabels'

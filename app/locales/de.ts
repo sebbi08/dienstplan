@@ -671,7 +671,7 @@ export const de = {
     printShort: 'Dienste als Kürzel',
     // The plan page's own switch (remembered on the device; the print view keeps its own per-print one).
     shortLabels: 'Dienste als Kürzel',
-    shortLabelsHint: 'Statt der Zeiten steht das Kürzel des Dienstes, solange Beginn und Ende wie beim Dienst sind (eine andere Pause steht darunter); geänderte Zeiten stehen als Zeiten da. Beim Darüberfahren zeigt das Kürzel die Zeiten. Auf diesem Gerät gemerkt.',
+    shortLabelsHint: 'Statt der Zeiten steht das Kürzel des Dienstes, solange die Zeiten die des Dienstes sind; geänderte Zeiten, eine entfernte Pause oder ein doppeltes Kürzel zeigen die Zeiten. Die Legende unter dem Plan erklärt die Kürzel. Auf diesem Gerät gemerkt.',
     printShortHint: 'Statt der Zeiten steht das Kürzel des Dienstes (z. B. „F“), wenn die Zeiten wie beim Dienst sind; bei geänderten Zeiten stehen die Zeiten. Die Legende unten erklärt die Kürzel mit Zeiten und Pause.',
     week: (number: number) => `KW ${number}`, weekHint: 'Soll/Ist-Differenz der Woche',
     headerToday: 'heute', headerPlanned: 'mit Plan',

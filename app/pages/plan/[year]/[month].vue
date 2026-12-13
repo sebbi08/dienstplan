@@ -19,7 +19,7 @@ import { dutiesInCells, monthCells } from '~/utils/clearDuties'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { escapeClosesOverview, readInfoHidden, writeInfoHidden } from '~/utils/planCompact'
-import { readShortLabels, writeShortLabels } from '~/utils/shortLabels'
+import { readShortLabels, shortLabelLegend, writeShortLabels } from '~/utils/shortLabels'
 import { isPlanEditorView } from '~/utils/routeAccess'
 import { readGroupFilter, shownGroup, writeGroupFilter } from '~/utils/groups'
 import { busyCellKeys, type CellScope, cellScope, isMarker } from '~/utils/helpOuts'
@@ -190,6 +190,13 @@ function toggleShortLabels() {
   shortLabels.value = !shortLabels.value
   writeShortLabels(shortLabels.value)
 }
+/**
+ * Only for whoever may edit the plan (`isAdmin`, as for editing): the others never get the switch and always see the
+ * times, whatever this device remembered.
+ */
+const shownShortLabels = computed(() => isAdmin.value && shortLabels.value)
+/** While it is on, one line under the table and the phone list says what the Kürzel stand for (also when printed). */
+const shortLegend = computed(() => (shownShortLabels.value && plan.value ? shortLabelLegend(plan.value.templates) : []))
 
 /**
  * Phones: the plan as a list of one day (PlanDayList) instead of the wide table – for whoever only reads the plan; a plan
@@ -614,9 +621,9 @@ function navigate(nextYear: number, nextMonth: number) {
           >
             <span class="hidden 2xl:inline">{{ infoHidden ? de.planCompact.showInfo : de.planCompact.hideInfo }}</span>
           </UButton>
-          <!-- „Dienste als Kürzel“: pressed while on; the label only on wide screens, like the Info switch. -->
+          <!-- „Dienste als Kürzel“ (plan editors only): pressed while on; the label only on wide screens, like the Info switch. -->
           <UButton
-            size="sm" icon="i-lucide-case-sensitive" :color="shortLabels ? 'primary' : 'neutral'" :variant="shortLabels ? 'soft' : 'ghost'"
+            v-if="isAdmin" size="sm" icon="i-lucide-case-sensitive" :color="shortLabels ? 'primary' : 'neutral'" :variant="shortLabels ? 'soft' : 'ghost'"
             :aria-label="de.plan.shortLabels" :aria-pressed="shortLabels" class="print:hidden"
             :title="`${de.plan.shortLabels} – ${de.plan.shortLabelsHint}`" @click="toggleShortLabels"
           >
@@ -633,18 +640,23 @@ function navigate(nextYear: number, nextMonth: number) {
       <PlanHelperModal v-if="isAdmin && plan.facilityName !== null" v-model:open="helperOpen" :year="year" :month="month" @done="refresh" />
       <PlanDayList
         v-if="listMode && narrow !== false" v-model:date="dayListDate" class="md:hidden print:hidden" :plan="gridPlan ?? plan"
-        :group-id="activeGroup" :own-employee-id="user?.employeeId ?? null" :short-labels="shortLabels"
+        :group-id="activeGroup" :own-employee-id="user?.employeeId ?? null" :short-labels="shownShortLabels"
         @navigate="onListNavigate" @overview="openOverview"
       />
       <PlanGrid
         v-if="!(listMode && narrow)" :class="listMode ? 'max-md:hidden print:block' : ''"
-        :plan="gridPlan ?? plan" :group-filter="activeGroup" :plain-actuals="onTablet" :info-hidden="shownInfoHidden" :short-labels="shortLabels"
+        :plan="gridPlan ?? plan" :group-filter="activeGroup" :plain-actuals="onTablet" :info-hidden="shownInfoHidden" :short-labels="shownShortLabels"
         :selected="selection.selected.value" :editable="isAdmin" :selected-date="selectedDate" :events-editable="canEditEvents"
         :save-note="onNoteSave"
         @event-click="openEvent" @cell-click="onCellClick" @date-click="openOverview" @remove-entry="onRemoveEntry"
         @edit-entry="onEditEntry" @save-week="openWeekTemplate('save', $event)" @apply-week="openWeekTemplate('apply', $event)"
         @remove-helper="onRemoveHelper" @sick-leave="openSickLeave" @warnings-changed="refresh" @quick-entry="onQuickEntry"
       />
+      <!-- „Dienste als Kürzel“: the key, under the table and the phone list alike (no tooltip on touch; kept in a Ctrl+P print). -->
+      <p v-if="shortLegend.length" class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 print:mt-1">
+        <span class="font-semibold">{{ de.plan.legend }}:</span>
+        <span v-for="item in shortLegend" :key="item">{{ item }}</span>
+      </p>
       <PlanHiddenWarnings v-if="isAdmin" :plan="gridPlan ?? plan" />
       <PlanLongAbsences :plan="plan" :group-filter="activeGroup" :revealed="revealed" @toggle="toggleRevealed" />
       <!-- The day overview beside the plan (not below it); the plan stays usable, another date shows that day. At most

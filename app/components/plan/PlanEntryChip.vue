@@ -53,7 +53,9 @@ const title = computed(() => {
   >
     <span class="flex flex-col">
       <span class="inline-flex items-center gap-0.5 print:leading-[1.1]!">
-        {{ text }}
+        <!-- A Kürzel is read out with the times it stands for (screen readers do not read the tooltip reliably). -->
+        <span :aria-hidden="short ? 'true' : undefined">{{ text }}</span>
+        <span v-if="short" class="sr-only">{{ shortTitle }}</span>
         <!-- „Homeoffice – zählt ohne Stempeln“: the time counts as if stamped. -->
         <UIcon
           v-if="entry.homeOffice" name="i-lucide-house" class="size-3 shrink-0" role="img"

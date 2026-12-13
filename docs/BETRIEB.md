@@ -3068,13 +3068,17 @@ automatische Ereignisse, Info 2). Ein Klick darauf (wie auf das Datum) öffnet d
 zeigt dann auch die Info-Texte und automatischen Ereignisse in derselben Reihenfolge, und die Termine öffnen sich dort
 mit einem Klick (wer den Kalender bearbeiten darf). Im Ausdruck stehen die Info-Spalten immer.
 
-**„Dienste als Kürzel“** (Knopf daneben, für alle, die den Dienstplan sehen; auch in der Tagesliste am Handy): Statt
+**„Dienste als Kürzel“** (Knopf daneben, nur für alle, die den Dienstplan bearbeiten dürfen – alle anderen und das
+Tablet ohne Planbearbeitung sehen immer die Zeiten; gilt auch für die Tagesliste am Handy): Statt
 „7:00–15:00“ steht bei einem Dienst sein Kürzel (z. B. „F“) – nach denselben Regeln wie beim Häkchen im Ausdruck (siehe
 „Ausdruck und PDF auf A4 quer“): nur solange Beginn und Ende die des Dienstes sind und seine Pause nicht entfernt wurde;
 eine andere Pause steht darunter. Wird eine Zeit geändert (z. B. per Doppelklick), steht sofort wieder die Zeit da;
-ebenso bei Diensten ohne oder mit doppeltem Kürzel und bei von Hand eingetragenen Zeiten. Beim Darüberfahren zeigt das
-Kürzel die Zeiten und die Pause. Bearbeiten (Klick, Doppelklick, Menüs) geht wie sonst. Das Gerät merkt sich die Wahl;
-mit dem Häkchen im Ausdruck ist sie nicht verbunden.
+ebenso bei Diensten ohne oder mit doppeltem Kürzel und bei von Hand eingetragenen Zeiten. Solange der Knopf an ist,
+steht unter der Tabelle bzw. der Tagesliste eine **Legende** („F = Frühdienst 7:00–15:00, Pause 12:00–12:30“) – auch
+am Handy und Tablet, wo es kein Darüberfahren gibt, und auch wenn man die Seite selbst mit Strg+P druckt. Am Computer
+zeigt das Kürzel beim Darüberfahren zusätzlich Zeiten und Pause, ein Bildschirmleser liest sie mit vor. Bearbeiten
+(Klick, Doppelklick, Menüs) geht wie sonst. Das Gerät merkt sich die Wahl; mit dem Häkchen im Ausdruck ist sie nicht
+verbunden.
 
 ### Automatische Ereignisse
 

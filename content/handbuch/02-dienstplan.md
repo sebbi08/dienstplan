@@ -54,8 +54,8 @@ Arzttermin), lehnt die App die Zelle ab und ändert nichts.
   („Leiste ausklappen“) holt alles zurück. Das Gerät merkt sich deine Wahl.
 - **„Info-Spalten ausblenden“** blendet Info 1 und Info 2 aus.
 - **„Dienste als Kürzel“** zeigt bei einem Dienst sein Kürzel (z. B. „F“) statt der Zeiten, solange die Zeiten die des
-  Dienstes sind. Änderst du eine Zeit, steht dort wieder die Zeit. Beim Darüberfahren siehst du die Zeiten. Das Gerät
-  merkt sich die Wahl.
+  Dienstes sind. Änderst du eine Zeit, entfernst die Pause oder haben zwei Dienste dasselbe Kürzel, stehen die Zeiten
+  da. Die **Legende** unter dem Plan erklärt die Kürzel. Das Gerät merkt sich die Wahl.
 
 ## Nur Dienste löschen
 
