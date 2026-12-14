@@ -47,10 +47,10 @@ export const ACCESS_ACTIONS = [
   'child.open', 'child.change', 'child.create', 'child.print', 'child.document', 'child.form', 'child.formPdf',
   'child.accident', 'child.ifsg', 'child.move', 'child.delete', 'child.export',
   'employee.open', 'employee.change', 'employee.create', 'employee.print', 'employee.document', 'employee.delete', 'employee.export',
-  'applicant.open', 'applicant.document', 'applicant.delete',
+  'applicant.open', 'applicant.document', 'applicant.delete', 'applicant.export',
   'list.export', 'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook', 'list.backup', 'list.accessLog',
   'access.login', 'access.loginFailed', 'access.tabletUnlock', 'access.tabletUnlockFailed', 'access.passwordChanged',
-  'access.passwordReset', 'access.pin', 'access.userCreated', 'access.userChanged', 'access.rights',
+  'access.passwordReset', 'access.pin', 'access.userCreated', 'access.userChanged', 'access.rights', 'access.export',
 ] as const
 export type AccessAction = typeof ACCESS_ACTIONS[number]
 
@@ -80,6 +80,7 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'applicant.open': 'Bewerbung geöffnet',
   'applicant.document': 'Bewerbungsunterlage geöffnet',
   'applicant.delete': 'Bewerbung gelöscht',
+  'applicant.export': 'Datenexport erstellt',
   'list.export': 'Excel-Datei',
   'list.childrenOverview': 'Übersicht der Kinder',
   'list.staffList': 'Mitarbeiter-Liste',
@@ -97,6 +98,8 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'access.userCreated': 'Zugang angelegt',
   'access.userChanged': 'Zugang geändert',
   'access.rights': 'Rechte geändert',
+  // The Datenauskunft of an account without an employee (a Träger account, an account whose employee is gone).
+  'access.export': 'Datenexport erstellt',
 }
 
 export function accessActionGroup(action: AccessAction): AccessGroup {
@@ -137,11 +140,12 @@ export const EMPLOYEE_HEALTH_AREA = 'Abwesenheit/Gesundheit'
  * Whose data: a child record, an employee's personnel file, an account (sign-ins, rights), an applicant (Bewerbungen &
  * Hospitationen), or none in particular (a list, the backup, the settings of a role).
  */
-export const ACCESS_SUBJECT_KINDS = ['child', 'employee', 'user', 'applicant', 'system'] as const
+// infoVisit: a family of an Infogespräch without a child record (only its Datenauskunft is logged).
+export const ACCESS_SUBJECT_KINDS = ['child', 'employee', 'user', 'applicant', 'infoVisit', 'system'] as const
 export type AccessSubjectKind = typeof ACCESS_SUBJECT_KINDS[number]
 
 export const ACCESS_SUBJECT_LABELS: Record<AccessSubjectKind, string> = {
-  child: 'Kind', employee: 'Mitarbeiter', user: 'Zugang', applicant: 'Bewerbung', system: '',
+  child: 'Kind', employee: 'Mitarbeiter', user: 'Zugang', applicant: 'Bewerbung', infoVisit: 'Infogespräch', system: '',
 }
 
 /** How the viewer, the printout and the Excel file name an entry's subject: „Kind: Mia Sonne“. */

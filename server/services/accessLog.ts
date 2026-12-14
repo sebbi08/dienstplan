@@ -17,7 +17,7 @@ import {
   accessLog, applicantVisits, bemProcesses, bemSteps, childContacts, childDevelopmentDocs, childDocuments, childFormPdfs, childGroupChanges,
   childIfsgCases, childNotes, childParentMeetings, children, employeeDocuments, employeeEmergencyContacts, employeeRequirements,
   employees, employeeTrainings, facilities, formAttachments, forms, longAbsences, maternityCases, parentalLeaves, staffTalkForms,
-  staffTalks, users, visitDocuments,
+  infoVisits, staffTalks, users, visitDocuments,
 } from '../db/schema'
 import type { ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
@@ -126,6 +126,15 @@ export function applicantSubject(db: Db, applicantId: number): AccessSubject | n
   const row = db.select({ name: applicantVisits.name, facilityId: applicantVisits.facilityId }).from(applicantVisits)
     .where(eq(applicantVisits.id, applicantId)).get()
   return row ? { kind: 'applicant', id: applicantId, label: row.name, facilityId: row.facilityId } : null
+}
+
+/** The family of an Infogespräch („Familie Müller (Mia)“); only its Datenauskunft is logged, the visit itself is not. */
+export function infoVisitSubject(db: Db, visitId: number): AccessSubject | null {
+  const row = db.select({ familyName: infoVisits.familyName, childFirstName: infoVisits.childFirstName, facilityId: infoVisits.facilityId })
+    .from(infoVisits).where(eq(infoVisits.id, visitId)).get()
+  if (!row) return null
+  const label = [row.familyName ? `Familie ${row.familyName}` : 'Familie', row.childFirstName ? `(${row.childFirstName})` : ''].filter(Boolean).join(' ')
+  return { kind: 'infoVisit', id: visitId, label, facilityId: row.facilityId }
 }
 
 interface OwnedRow { table: SQLiteTable; id: SQLiteColumn; owner: SQLiteColumn; kind: 'child' | 'employee' }

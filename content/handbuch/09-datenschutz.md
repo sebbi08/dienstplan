@@ -57,9 +57,11 @@ bekommen (Art. 15 und Art. 20 DSGVO). Die Auskunft musst du ohne unnötige Verz�
 Monats.
 
 1. Öffne **Mehr → Datenschutz & Löschen** und wähle den Reiter **„Datenauskunft“**.
-2. Wähle **Kind** oder **Mitarbeiter/in** und suche die Person. Zur Wahl stehen alle Einrichtungen, auch abgemeldete,
-   vorgemerkte und gewechselte Kinder und ausgeschiedene Mitarbeitende.
-3. Klicke auf **„Datenexport erstellen“**. Der Browser lädt eine ZIP-Datei herunter.
+2. Wähle **Kind**, **Mitarbeiter/in**, **Bewerbung** oder **Infogespräch** und suche die Person. Zur Wahl stehen alle
+   Einrichtungen, auch abgemeldete, vorgemerkte und gewechselte Kinder, ausgeschiedene Mitarbeitende, Bewerbungen ohne
+   Einstellung und Infogespräche ohne Kinderakte.
+3. Klicke auf **„Datenexport erstellen“**. Das Erstellen kann bei großen Akten eine Weile dauern; lass die Seite offen,
+   bis „Fertig“ erscheint. Dann liegt die ZIP-Datei in deinen Downloads.
 
 In der ZIP-Datei stehen:
 
@@ -69,8 +71,10 @@ In der ZIP-Datei stehen:
 
 Vor der Herausgabe prüfen:
 
-- Einträge mit **„enthält Daten anderer Personen – vor Herausgabe prüfen“** nennen auch andere Menschen (Geschwister,
-  andere Eltern, Kolleginnen). Schwärze oder entferne, was die anfragende Person nicht erfahren darf.
+- Einträge mit **„enthält Daten anderer Personen – vor Herausgabe prüfen“** nennen auch andere Menschen, zum Beispiel
+  andere Eltern, Kolleginnen oder ein anderes Kind (auch ein Geschwisterkind, wenn sein Name in einer Notiz steht).
+  Die App findet solche Namen über eine Suche – Spitznamen erkennt sie nicht. Lies die Texte deshalb trotzdem und
+  schwärze oder entferne, was die anfragende Person nicht erfahren darf.
 - Einträge mit **„vertraulich – vor Herausgabe prüfen“** (zum Beispiel ein Kontaktverbot oder ein vertrauliches
   Dokument) liegen bei den Dokumenten in einem eigenen Ordner.
 - Passwörter und PINs stehen nur als „gesetzt“ oder „nicht gesetzt“ darin.

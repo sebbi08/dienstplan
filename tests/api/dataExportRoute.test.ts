@@ -12,7 +12,8 @@ import { collect, unzip } from '../helpers/unzip'
 /**
  * The routes of the „Datenauskunft“ (server/api/retention/export*.get.ts), called as Nitro would (helpers stubbed, the
  * real guards of server/utils/auth.ts): only the Träger (the Leitung and a Mitarbeiter get 403); the ZIP comes as a
- * stream with no-store and a UTF-8 file name; each download writes „Datenexport erstellt“ into the Zugriffsprotokoll.
+ * stream with no-store and a UTF-8 file name; each download writes „Datenexport erstellt“ into the Zugriffsprotokoll; a
+ * request another site made (Sec-Fetch-Site) is refused before anything is logged.
  */
 let db: Db
 let sqlite: Database.Database
@@ -47,9 +48,9 @@ beforeAll(async () => {
   handlers.people = (await import('../../server/api/retention/export-people.get')).default as Handler
 }, 60_000)
 
-function call(name: string, user: SessionUser, query: Record<string, string> = {}) {
+function call(name: string, user: SessionUser, query: Record<string, string> = {}, headers: Record<string, string> = {}) {
   const event: FakeEvent = {
-    headers: {}, context: {}, session: { user: { id: user.id }, loggedInAt: new Date().toISOString() }, query, responseHeaders: {},
+    headers, context: {}, session: { user: { id: user.id }, loggedInAt: new Date().toISOString() }, query, responseHeaders: {},
   }
   return { event, result: handlers[name]!(event as unknown as H3Event) }
 }
@@ -105,15 +106,40 @@ describe('the Datenauskunft routes', () => {
     expect(logged.map(row => [row.action, row.actorName, row.subjectKind, row.subjectId])).toEqual([['child.export', 'traeger', 'child', child]])
   })
 
+  it('refuses a request another site made, before anything is read or logged', async () => {
+    for (const site of ['cross-site', 'same-site']) {
+      const { event, result } = call('export', provider, { kind: 'child', id: String(child) }, { 'sec-fetch-site': site })
+      expect(await status(result)).toBe(403)
+      expect(event.responseHeaders).toEqual({})
+      expect(await status(call('people', provider, {}, { 'sec-fetch-site': site }).result)).toBe(403)
+    }
+    expect(renderHtmlPdf).not.toHaveBeenCalled()
+    expect(db.select().from(accessLog).all()).toEqual([])
+    // The app's own page (same-origin) and the address bar (none) pass.
+    for (const site of ['same-origin', 'none']) {
+      expect(await status(call('export', provider, { kind: 'child', id: String(child) }, { 'sec-fetch-site': site }).result)).toBeNull()
+    }
+    expect(db.select().from(accessLog).all()).toHaveLength(2)
+  })
+
+  it('escapes the UTF-8 file name fully (RFC 8187)', async () => {
+    const other = addChild(db, 1, { firstName: 'Liam', lastName: 'O\'Brien (Jr.)' })
+    const { event, result } = call('export', provider, { kind: 'child', id: String(other) })
+    await result
+    expect(event.responseHeaders['Content-Disposition']).toMatch(/filename\*=UTF-8''Datenauskunft-Liam-O%27Brien-%28Jr\.%29-\d{4}/)
+  })
+
   it('answers 404 for an unknown person and refuses a bad query (h3 makes it a 400)', async () => {
     expect(await status(call('export', provider, { kind: 'employee', id: '999' }).result)).toBe(404)
     expect(await status(call('export', provider, { kind: 'group', id: '1' }).result)).not.toBeNull()
     expect(db.select().from(accessLog).all()).toEqual([])
   })
 
-  it('lists the children and the employees of every facility', async () => {
-    const people = await call('people', provider).result as { children: { name: string }[]; employees: { name: string; kind: string }[] }
+  it('lists the children, the employees, the applicants and the Infogespräche of every facility', async () => {
+    const people = await call('people', provider).result as Record<'children' | 'employees' | 'applicants' | 'infoVisits', { name: string; kind: string }[]>
     expect(people.children.map(person => person.name)).toEqual(['Müller, Mia'])
     expect(people.employees.map(person => [person.kind, person.name])).toEqual([['employee', 'Lena Leitung'], ['user', 'traeger']])
+    expect(people.applicants).toEqual([])
+    expect(people.infoVisits).toEqual([])
   })
 })

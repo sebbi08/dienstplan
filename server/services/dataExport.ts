@@ -3,8 +3,8 @@ import { getTableConfig, type SQLiteColumn, type SQLiteTable } from 'drizzle-orm
 import {
   CHILD_STATUS_LABELS, CONFIDENTIAL_FOLDER, DATA_EXPORT_KIND_LABELS, DATA_EXPORT_MARK_LABELS, DATA_FOLDER, DATA_JSON, DOCUMENT_FOLDER,
   DURATION_KEYS, EMPLOYEE_STATUS_LABELS, OVERVIEW_HTML, OVERVIEW_MAX_ROWS, OVERVIEW_MAX_TEXT, OVERVIEW_PDF, SECRET_NOT_SET, SECRET_SET,
-  TIME_OF_DAY_KEYS, WEEKDAY_SHORT, WORKDAY_KEYS, dataExportColumnLabel, dataExportHints, dataExportValueLabel, readableFileName,
-  type ChildExportStatus, type DataExportKind, type DataExportMark, type DataExportPerson, type EmployeeExportStatus,
+  TIME_OF_DAY_KEYS, VALUE_LABELS, WEEKDAY_SHORT, WORKDAY_KEYS, dataExportColumnLabel, dataExportHints, dataExportValueLabel, readableFileName,
+  type ChildExportStatus, type DataExportKind, type DataExportMark, type DataExportPeople, type DataExportPerson, type EmployeeExportStatus,
 } from '../../shared/domain/dataExport'
 import { CSV_BOM, csvField, csvText } from '../../shared/domain/cashCsv'
 import { answerableItems, answerOf, itemLabel } from '../../shared/domain/formHistory'
@@ -17,16 +17,20 @@ import type { Db } from '../db/client'
 import * as schema from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { zipStream, type ZipInput } from '../lib/zip'
-import { accessActorOf, childSubject, employeeSubject, logAccess, userSubject } from './accessLog'
+import { accessActorOf, applicantSubject, childSubject, employeeSubject, infoVisitSubject, logAccess, userSubject } from './accessLog'
 import {
-  ACTOR_COLUMNS, CHILD_AREAS, EMPLOYEE_AREAS, EXCLUDED_COLUMNS, NOT_INCLUDED_NOTES, anyOf,
-  type AreaSpec, type ExportContext, type ExportRow,
+  ACTOR_COLUMNS, AREAS_BY_KIND, anyOf, namePattern, notIncludedNotes, otherChildrenPattern, textsOf,
+  type ActorColumn, type AreaSpec, type ExportContext, type ExportKind, type ExportRow,
 } from './dataExportAreas'
 
 const {
   applicantVisits, bemProcesses, calendarEvents, childAttendanceDays, childMoves, childParentMeetings, children, employeeChildren, employees,
-  facilities, mealVersions, staffTalks, teamMeetings, timeRecords, users,
+  facilities, forms, infoVisits, mealVersions, staffTalks, teamMeetings, timeRecords, users,
 } = schema
+
+export { namePattern }
+
+const APPLICANT_KIND_TEXT: Record<string, string> = VALUE_LABELS['applicant_visits.kind'] ?? {}
 
 /**
  * „Datenauskunft“ (Art. 15/20 DSGVO; Mehr → Datenschutz & Löschen → Datenauskunft, the Träger): one ZIP for one child
@@ -68,11 +72,24 @@ export interface CollectedArea {
 
 export interface ActorCount { what: string; count: number }
 
+/** One row of „Eigene Bearbeitungen“: when the person did what to whose record (the record itself is not included). */
+export interface OwnEdit {
+  what: string
+  /** The moment (ISO), when the row keeps one. */
+  at: string
+  /** The day or month the row is about, as German text. */
+  day: string
+  facility: string
+  /** Whose record (the child, the employee, the Bogen …), by name. */
+  about: string
+}
+
 export interface CollectedExport {
   kind: DataExportKind
   person: { name: string; details: string[] }
   areas: CollectedArea[]
   actorCounts: ActorCount[]
+  ownEdits: OwnEdit[]
   /** Names behind ids, per SQL table. */
   names: Map<string, Map<number, string>>
   /** Readable values by area (same order as rows/columns), for the CSV and the Übersicht. */
@@ -108,8 +125,11 @@ const workdaysText = (mask: number) => WEEKDAY_SHORT.filter((_, bit) => (mask & 
 
 // ---------------------------------------------------------------------------------------------------------------- people
 
-/** Everyone the Träger can choose: every child record of every facility, every employee, every account without one. */
-export function dataExportPeople(db: Db, today: IsoDate): { children: DataExportPerson[]; employees: DataExportPerson[] } {
+/**
+ * Everyone the Träger can choose: every child record of every facility, every employee, every account without one, every
+ * applicant never hired, every Infogespräch without a child record.
+ */
+export function dataExportPeople(db: Db, today: IsoDate): DataExportPeople {
   const facilityNames = new Map(db.select({ id: facilities.id, name: facilities.name }).from(facilities).all().map(row => [row.id, row.name]))
   const movedAway = new Set(db.select({ id: childMoves.fromChildId }).from(childMoves).all().map(row => row.id))
   const childRows = db.select({
@@ -145,7 +165,23 @@ export function dataExportPeople(db: Db, today: IsoDate): { children: DataExport
       detail: [ROLE_LOG_LABELS[account.role], EMPLOYEE_STATUS_LABELS.account].join(' · '),
     })
   }
-  return { children: kids, employees: staff }
+  // Applicants never hired and families of an Infogespräch without a child record: their own lists.
+  const applicants: DataExportPerson[] = db.select({
+    id: applicantVisits.id, name: applicantVisits.name, kind: applicantVisits.kind, facilityId: applicantVisits.facilityId,
+  }).from(applicantVisits).where(sql`${applicantVisits.employeeId} IS NULL`).orderBy(asc(applicantVisits.name), asc(applicantVisits.id)).all()
+    .map(row => ({
+      kind: 'applicant', id: row.id, name: row.name,
+      detail: [APPLICANT_KIND_TEXT[row.kind] ?? '', facilityNames.get(row.facilityId) ?? ''].filter(Boolean).join(' · '),
+    }))
+  const visits: DataExportPerson[] = db.select({
+    id: infoVisits.id, familyName: infoVisits.familyName, childFirstName: infoVisits.childFirstName, visitDate: infoVisits.visitDate,
+    facilityId: infoVisits.facilityId,
+  }).from(infoVisits).where(sql`${infoVisits.childId} IS NULL`).orderBy(asc(infoVisits.familyName), asc(infoVisits.id)).all()
+    .map(row => ({
+      kind: 'infoVisit', id: row.id, name: [row.familyName, row.childFirstName ? `(${row.childFirstName})` : ''].filter(Boolean).join(' '),
+      detail: [`Infogespräch am ${germanDate(row.visitDate)}`, facilityNames.get(row.facilityId) ?? ''].filter(Boolean).join(' · '),
+    }))
+  return { children: kids, employees: staff, applicants, infoVisits: visits }
 }
 
 // --------------------------------------------------------------------------------------------------------------- subject
@@ -170,22 +206,18 @@ function linkedChildIds(db: Db, childId: number): number[] {
   return [...found].sort((a, b) => a - b)
 }
 
-/** Whole-word, case-insensitive search for the names (at least 3 letters each); null without one. */
-export function namePattern(names: (string | null | undefined)[]): RegExp | null {
-  const parts = [...new Set(names.map(name => name?.trim() ?? '').filter(name => name.length >= 3))]
-  if (!parts.length) return null
-  const escaped = parts.sort((a, b) => b.length - a.length).map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'))
-  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`, 'iu')
-}
-
 interface ResolvedSubject {
-  /** The kind as exported: an account linked to an employee is exported as that employee. */
+  /** The kind as exported: an account linked to an employee is exported as that employee, a hired applicant too. */
   kind: DataExportKind
   ctx: ExportContext
   person: { name: string; details: string[] }
   /** The person as the Zugriffsprotokoll names them. */
   logSubject: NonNullable<ReturnType<typeof childSubject>>
+  /** The action of the log entry (its group: Kinderakten, Personalakten or Zugang). */
+  logAction: 'child.export' | 'employee.export' | 'applicant.export' | 'access.export'
 }
+
+const EMPTY_CONTEXT = { childIds: [], employeeId: null, userIds: [], applicantId: null, infoVisitId: null, namePattern: null }
 
 function resolveSubject(db: Db, subject: DataExportSubject): ResolvedSubject {
   const base = { db, memo: new Map<string, unknown>() }
@@ -198,7 +230,7 @@ function resolveSubject(db: Db, subject: DataExportSubject): ResolvedSubject {
       .innerJoin(facilities, eq(facilities.id, children.facilityId)).where(inArray(children.id, childIds)).all()
     return {
       ctx: {
-        ...base, kind: 'child', childIds, employeeId: null, userIds: [], personName: log.label,
+        ...base, ...EMPTY_CONTEXT, kind: 'child', childIds, personName: log.label,
         namePattern: namePattern([child.firstName, `${child.firstName} ${child.lastName}`]),
       },
       person: {
@@ -210,7 +242,7 @@ function resolveSubject(db: Db, subject: DataExportSubject): ResolvedSubject {
             : `Einrichtung: ${records[0]?.facility ?? ''}`,
         ],
       },
-      kind: 'child', logSubject: log,
+      kind: 'child', logSubject: log, logAction: 'child.export',
     }
   }
   if (subject.kind === 'employee') {
@@ -221,7 +253,7 @@ function resolveSubject(db: Db, subject: DataExportSubject): ResolvedSubject {
     const facility = db.select({ name: facilities.name }).from(facilities).where(eq(facilities.id, employee.facilityId)).get()?.name ?? ''
     return {
       ctx: {
-        ...base, kind: 'employee', childIds: [], employeeId: subject.id, userIds, personName: employee.name,
+        ...base, ...EMPTY_CONTEXT, kind: 'employee', employeeId: subject.id, userIds, personName: employee.name,
         namePattern: namePattern([employee.name, employee.firstName ?? employee.name.split(/\s+/)[0],
           employee.firstName && employee.lastName ? `${employee.firstName} ${employee.lastName}` : null]),
       },
@@ -229,7 +261,40 @@ function resolveSubject(db: Db, subject: DataExportSubject): ResolvedSubject {
         name: employee.name,
         details: [`Einrichtung: ${facility}`, employee.leftOn ? `ausgeschieden am ${germanDate(employee.leftOn)}` : ''].filter(Boolean),
       },
-      kind: 'employee', logSubject: log,
+      kind: 'employee', logSubject: log, logAction: 'employee.export',
+    }
+  }
+  if (subject.kind === 'applicant') {
+    const log = applicantSubject(db, subject.id)
+    const visit = db.select().from(applicantVisits).where(eq(applicantVisits.id, subject.id)).get()
+    if (!log || !visit) throw new ServiceError(404, 'not_found')
+    // A hired applicant's application belongs to the personnel file.
+    if (visit.employeeId !== null) return resolveSubject(db, { kind: 'employee', id: visit.employeeId })
+    const facility = db.select({ name: facilities.name }).from(facilities).where(eq(facilities.id, visit.facilityId)).get()?.name ?? ''
+    return {
+      ctx: { ...base, ...EMPTY_CONTEXT, kind: 'applicant', applicantId: visit.id, personName: visit.name },
+      person: { name: visit.name, details: [`Einrichtung: ${facility}`, APPLICANT_KIND_TEXT[visit.kind] ?? ''].filter(Boolean) },
+      kind: 'applicant', logSubject: log, logAction: 'applicant.export',
+    }
+  }
+  if (subject.kind === 'infoVisit') {
+    const log = infoVisitSubject(db, subject.id)
+    const visit = db.select().from(infoVisits).where(eq(infoVisits.id, subject.id)).get()
+    if (!log || !visit) throw new ServiceError(404, 'not_found')
+    // A visit taken over into a child record belongs to that record.
+    if (visit.childId !== null) return resolveSubject(db, { kind: 'child', id: visit.childId })
+    const facility = db.select({ name: facilities.name }).from(facilities).where(eq(facilities.id, visit.facilityId)).get()?.name ?? ''
+    const child = `${visit.childFirstName} ${visit.childLastName}`.trim()
+    return {
+      ctx: { ...base, ...EMPTY_CONTEXT, kind: 'infoVisit', infoVisitId: visit.id, personName: log.label },
+      person: {
+        name: log.label,
+        details: [
+          `Einrichtung: ${facility}`, `Infogespräch am ${germanDate(visit.visitDate)}`,
+          child ? `Kind: ${child}${visit.childBirthDate ? `, geboren am ${germanDate(visit.childBirthDate)}` : ''}` : '',
+        ].filter(Boolean),
+      },
+      kind: 'infoVisit', logSubject: log, logAction: 'child.export',
     }
   }
   const log = userSubject(db, subject.id)
@@ -237,9 +302,9 @@ function resolveSubject(db: Db, subject: DataExportSubject): ResolvedSubject {
   if (!log || !account || account.role === 'terminal') throw new ServiceError(404, 'not_found')
   if (account.employeeId !== null) return resolveSubject(db, { kind: 'employee', id: account.employeeId })
   return {
-    ctx: { ...base, kind: 'employee', childIds: [], employeeId: null, userIds: [account.id], personName: account.username, namePattern: null },
+    ctx: { ...base, ...EMPTY_CONTEXT, kind: 'employee', userIds: [account.id], personName: account.username },
     person: { name: account.username, details: [`Zugang (${ROLE_LOG_LABELS[account.role]}) ohne Mitarbeiter-Eintrag`] },
-    kind: 'user', logSubject: log,
+    kind: 'user', logSubject: log, logAction: 'access.export',
   }
 }
 
@@ -288,12 +353,14 @@ function readArea(spec: AreaSpec, ctx: ExportContext): { columns: ExportColumn[]
       secret: spec.secret?.includes(key) || undefined,
     })
   }
+  for (const extra of spec.computed ?? []) columns.push({ key: extra.key, label: extra.label, computed: true })
   if (spec.files) selection.__hasFile = sql<number>`(${all[spec.files.blob]} IS NOT NULL)`
   const where = spec.where(ctx)
   if (where === null) return { columns, rows: [], hasFile: [] }
   const order = spec.orderBy ?? (all.id ? [all.id] : [])
   let rows = ctx.db.select(selection).from(table).where(where).orderBy(...order.map(column => asc(column))).all() as ExportRow[]
   if (spec.filter) rows = rows.filter(row => spec.filter!(row, ctx))
+  if (spec.transform) for (const row of rows) spec.transform(row, ctx)
   const hasFile = rows.map((row) => {
     const flag = row.__hasFile === 1 || row.__hasFile === true
     delete row.__hasFile
@@ -465,10 +532,12 @@ function showValue(table: string, column: ExportColumn, value: unknown, names: M
 const EXTENSIONS: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }
 
 /** Reads everything about the person (no files yet: those are read one by one while the ZIP is written). */
-export function collectDataExport(db: Db, subject: DataExportSubject, actor: SessionUser, now: Date = new Date()): CollectedExport & { logSubject: ResolvedSubject['logSubject'] } {
+export function collectDataExport(
+  db: Db, subject: DataExportSubject, actor: SessionUser, now: Date = new Date(),
+): CollectedExport & Pick<ResolvedSubject, 'logSubject' | 'logAction'> {
   const resolved = resolveSubject(db, subject)
   const { ctx } = resolved
-  const specs = ctx.kind === 'child' ? CHILD_AREAS : EMPLOYEE_AREAS
+  const specs = AREAS_BY_KIND[ctx.kind]
   const areas: CollectedArea[] = []
   const pendingFiles: { area: CollectedArea; rowIndex: number }[] = []
   for (const spec of specs) {
@@ -478,7 +547,7 @@ export function collectDataExport(db: Db, subject: DataExportSubject, actor: Ses
     if (table === 'forms') for (const row of rows) row.__text = formText(row.content, row.answers)
     const area: CollectedArea = {
       spec, table, columns, rows,
-      marks: rows.map(row => [...new Set([spec.mark, spec.rowMark?.(row)].filter((mark): mark is DataExportMark => !!mark))]),
+      marks: rows.map(row => marksOf(spec, row, ctx)),
       files: rows.map(() => null),
     }
     areas.push(area)
@@ -520,24 +589,90 @@ export function collectDataExport(db: Db, subject: DataExportSubject, actor: Ses
     files.push({ path, area, rowIndex })
   }
 
-  // „Als Bearbeiter erfasst“: counts only.
-  const actorCounts: ActorCount[] = []
-  if (ctx.kind === 'employee') {
-    for (const entry of ACTOR_COLUMNS) {
-      const column = (getTableColumns(entry.table) as Record<string, SQLiteColumn>)[entry.column]!
-      const where = entry.target === 'user' ? (ctx.userIds.length ? anyOf(column, ctx.userIds) : null)
-        : ctx.employeeId === null ? null : eq(column, ctx.employeeId)
-      if (where === null) continue
-      const count = db.select({ n: sql<number>`count(*)` }).from(entry.table).where(where).get()?.n ?? 0
-      if (count > 0) actorCounts.push({ what: entry.what, count })
-    }
-  }
+  // „Eigene Bearbeitungen“: every row the person is named in as the one who did it, with when and whose record.
+  const own = ownEdits(db, ctx)
 
   const createdBy = accessActorOf(db, actor).name
   return {
-    kind: resolved.kind, person: resolved.person, areas, actorCounts, names, shown, files, createdAt: now,
+    kind: resolved.kind, person: resolved.person, areas, actorCounts: own.counts, ownEdits: own.edits, names, shown, files, createdAt: now,
     createdBy: createdBy === actor.username ? createdBy : `${createdBy} (${actor.username})`, logSubject: resolved.logSubject,
+    logAction: resolved.logAction,
   }
+}
+
+/** The marks of a row: the area's, the row's, and „andere Personen“ when a free text names another child (S7). */
+function marksOf(spec: AreaSpec, row: ExportRow, ctx: ExportContext): DataExportMark[] {
+  const others = spec.freeText?.length ? otherChildrenPattern(ctx) : null
+  const named = !!others && spec.freeText!.some(key => textsOf(row[key]).some(text => others.test(text)))
+  return [...new Set([spec.mark, spec.rowMark?.(row, ctx), named ? 'others' as const : null].filter((mark): mark is DataExportMark => !!mark))]
+}
+
+/** The column with the moment of the action: `changedBy` → `changedAt`, `createdByUserId` → `createdAt`, else the only „…At“. */
+function actorTimeKey(entry: ActorColumn, columns: Record<string, SQLiteColumn>): string | null {
+  const derived = `${entry.column.replace(/(UserId|EmployeeId)$/, '').replace(/By$/, '')}At`
+  if (columns[derived]) return derived
+  if (columns.at) return 'at'
+  const moments = Object.keys(columns).filter(key => key.endsWith('At'))
+  return moments.length === 1 ? moments[0]! : null
+}
+
+/** The row's pointer to whose record it is (a child, an employee, a Bogen …): its first foreign key but the actor and the facility. */
+function aboutKey(entry: ActorColumn, table: SQLiteTable): { key: string; table: string } | null {
+  for (const [key, ref] of foreignKeysOf(table)) {
+    if (key === entry.column || ref.table === 'users' || ref.table === 'facilities') continue
+    return { key, table: ref.table }
+  }
+  return null
+}
+
+function ownEdits(db: Db, ctx: ExportContext): { counts: ActorCount[]; edits: OwnEdit[] } {
+  const counts: ActorCount[] = []
+  const pending: { what: string; at: unknown; day: string; sort: string; facility: number | null; aboutTable: string; aboutId: number | null }[] = []
+  if (ctx.kind !== 'employee') return { counts, edits: [] }
+  for (const entry of ACTOR_COLUMNS) {
+    const columns = getTableColumns(entry.table) as Record<string, SQLiteColumn>
+    const column = columns[entry.column]!
+    const where = entry.target === 'user' ? (ctx.userIds.length ? anyOf(column, ctx.userIds) : null)
+      : ctx.employeeId === null ? null : eq(column, ctx.employeeId)
+    if (where === null) continue
+    const timeKey = actorTimeKey(entry, columns)
+    const about = aboutKey(entry, entry.table)
+    const tableName = getTableName(entry.table)
+    const none = sql`NULL`
+    const rows = db.select({
+      id: columns.id ?? none, at: timeKey ? columns[timeKey]! : none, date: columns.date ?? none,
+      year: columns.year ?? none, month: columns.month ?? none, facility: columns.facilityId ?? none,
+      about: about ? columns[about.key]! : none,
+    }).from(entry.table).where(where).all() as { id: number | null; at: unknown; date: unknown; year: unknown; month: unknown; facility: number | null; about: number | null }[]
+    if (!rows.length) continue
+    counts.push({ what: entry.what, count: rows.length })
+    for (const row of rows) {
+      const day = typeof row.date === 'string' ? germanMoment(row.date)
+        : typeof row.year === 'number' && typeof row.month === 'number' ? `${pad(row.month)}.${row.year}` : ''
+      pending.push({
+        what: entry.what, at: row.at, day, facility: row.facility,
+        sort: typeof row.at === 'string' ? row.at : typeof row.date === 'string' ? row.date : day ? `${row.year}-${pad(row.month as number)}` : '',
+        aboutTable: about ? about.table : tableName, aboutId: about ? row.about : row.id,
+      })
+    }
+  }
+  // The names behind the pointers, table by table.
+  const byTable = new Map<string, Set<number>>([['facilities', new Set()]])
+  for (const edit of pending) {
+    if (edit.aboutId !== null) byTable.set(edit.aboutTable, (byTable.get(edit.aboutTable) ?? new Set()).add(edit.aboutId))
+    if (edit.facility !== null) byTable.get('facilities')!.add(edit.facility)
+  }
+  const names = new Map([...byTable].map(([table, set]) => [table, namesOf(db, table, [...set].sort((a, b) => a - b))]))
+  // Newest first (the Übersicht shows the newest; the CSV and the JSON hold all).
+  pending.sort((a, b) => b.sort.localeCompare(a.sort))
+  const edits = pending.map(edit => ({
+    what: edit.what,
+    at: typeof edit.at === 'string' ? edit.at : '',
+    day: edit.day,
+    facility: edit.facility === null ? '' : names.get('facilities')!.get(edit.facility) ?? '',
+    about: edit.aboutId === null ? '' : names.get(edit.aboutTable)?.get(edit.aboutId) ?? '',
+  }))
+  return { counts, edits }
 }
 
 // ------------------------------------------------------------------------------------------------------------- the files
@@ -564,7 +699,23 @@ export function areaCsvPath(data: CollectedExport, areaIndex: number): string {
   return `${DATA_FOLDER}/${pad(areaIndex + 1)} ${readableFileName(data.areas[areaIndex]!.spec.title, 90)}.csv`
 }
 
-const ACTOR_CSV = `${DATA_FOLDER}/Als Bearbeiter erfasst.csv`
+const OWN_EDITS_CSV = `${DATA_FOLDER}/Eigene Bearbeitungen.csv`
+const OWN_EDITS_TITLE = 'Eigene Bearbeitungen'
+const OWN_EDITS_HEAD = ['Was', 'Zeitpunkt', 'Tag/Monat', 'Einrichtung', 'betrifft']
+
+/** The inventory's kind of an exported person (an account without employee is read like an employee). */
+const areaKind = (kind: DataExportKind): ExportKind => (kind === 'user' ? 'employee' : kind)
+
+/** Whether the export lists „Eigene Bearbeitungen“ (employees and accounts). */
+const withOwnEdits = (data: CollectedExport) => areaKind(data.kind) === 'employee'
+
+const ownEditLine = (edit: OwnEdit) => [edit.what, edit.at ? germanMoment(edit.at) : '', edit.day, edit.facility, edit.about]
+
+/** „Eigene Bearbeitungen“ as CSV: every row, marked as data of others (the records belong to other people). */
+export function ownEditsCsv(data: CollectedExport): string {
+  const lines = [csvLine([...OWN_EDITS_HEAD, 'Hinweis']), ...data.ownEdits.map(edit => csvLine([...ownEditLine(edit), DATA_EXPORT_MARK_LABELS.others]))]
+  return `${CSV_BOM}${lines.join('\r\n')}\r\n`
+}
 
 /** Everything as one JSON document (raw values; the names behind the ids under `verweise`). */
 export function dataJson(data: CollectedExport): string {
@@ -586,9 +737,15 @@ export function dataJson(data: CollectedExport): string {
         ...(area.files[rowIndex] ? { _datei: area.files[rowIndex] } : {}),
       })),
     })),
-    alsBearbeiterErfasst: data.actorCounts.map(entry => ({ was: entry.what, anzahl: entry.count })),
+    ...(withOwnEdits(data) ? {
+      eigeneBearbeitungen: {
+        markierung: DATA_EXPORT_MARK_LABELS.others,
+        anzahl: data.actorCounts.map(entry => ({ was: entry.what, anzahl: entry.count })),
+        zeilen: data.ownEdits.map(edit => ({ was: edit.what, zeitpunkt: edit.at || null, tag: edit.day || null, einrichtung: edit.facility || null, betrifft: edit.about || null })),
+      },
+    } : {}),
     verweise,
-    nichtEnthalten: [...NOT_INCLUDED_NOTES, ...EXCLUDED_COLUMNS.map(entry => `${getTableName(entry.table)}.${entry.column}: ${entry.reason}`)],
+    nichtEnthalten: notIncludedNotes(areaKind(data.kind)),
   }, null, 2)
 }
 
@@ -603,11 +760,24 @@ const markBadges = (marks: readonly DataExportMark[]) =>
 /** The columns the Übersicht shows of an area: not the ids, not the person's own id, not raw form JSON, not empty ones. */
 function shownColumns(data: CollectedExport, areaIndex: number): number[] {
   const area = data.areas[areaIndex]!
-  const hidden = new Set(['id', 'sortOrder', ...area.spec.via, ...(area.table === 'forms' ? ['content', 'answers'] : [])])
+  const hidden = new Set(['id', 'sortOrder', ...area.spec.via, ...(area.spec.overviewHidden ?? []), ...(area.table === 'forms' ? ['content', 'answers'] : [])])
   return area.columns.map((column, index) => ({ column, index }))
     .filter(({ column, index }) => !hidden.has(column.key)
       && data.shown[areaIndex]!.some(row => row[index] !== '' && row[index] !== 'nein'))
     .map(({ index }) => index)
+}
+
+/** „Eigene Bearbeitungen“ in the Übersicht: the counts, then the newest rows (all of them in the CSV and the JSON). */
+function ownEditsHtml(data: CollectedExport): string {
+  const parts = [`<h2>${OWN_EDITS_TITLE}</h2><p>Wann die Person Daten anderer Personen angelegt, geändert, geöffnet oder freigegeben hat – mit dem betroffenen Eintrag, ohne dessen Inhalt. ${markBadges(['others'])}</p>`]
+  if (!data.ownEdits.length) return `${parts[0]}<p>Keine Einträge.</p>`
+  const counts = data.actorCounts.map(entry => `<tr><td>${escapeHtml(entry.what)}</td><td class="num">${entry.count}</td></tr>`).join('')
+  parts.push(`<table><thead><tr><th>Was</th><th class="num">Anzahl</th></tr></thead><tbody>${counts}</tbody></table>`)
+  const rows = data.ownEdits.slice(0, OVERVIEW_MAX_ROWS).map(edit => `<tr>${ownEditLine(edit).map(value => `<td>${cell(value)}</td>`).join('')}</tr>`).join('')
+  parts.push(`<h3>${data.ownEdits.length > OVERVIEW_MAX_ROWS ? `Die neuesten ${OVERVIEW_MAX_ROWS} von ${data.ownEdits.length}` : 'Alle Einträge'}</h3>`)
+  parts.push(`<table><thead><tr>${OWN_EDITS_HEAD.map(head => `<th>${escapeHtml(head)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`)
+  if (data.ownEdits.length > OVERVIEW_MAX_ROWS) parts.push(`<p class="more">Vollständig in „${escapeHtml(OWN_EDITS_CSV)}“.</p>`)
+  return parts.join('')
 }
 
 /** The Übersicht as a self-contained HTML page (no scripts, no external resources), printed to PDF by Chromium. */
@@ -651,10 +821,8 @@ export function overviewHtml(data: CollectedExport): string {
   }
   const contents = filled.map(({ area, index }) => `<tr><td>${escapeHtml(area.spec.title)}</td><td class="num">${area.rows.length}</td>`
     + `<td>${escapeHtml(areaCsvPath(data, index))}</td></tr>`).join('')
-  const actorRows = data.actorCounts.map(entry => `<tr><td>${escapeHtml(entry.what)}</td><td class="num">${entry.count}</td></tr>`).join('')
   const hints = dataExportHints(data.kind).map(text => `<li>${escapeHtml(text)}</li>`).join('')
-  const notIncluded = [...NOT_INCLUDED_NOTES, ...[...new Set(EXCLUDED_COLUMNS.map(entry => entry.reason))].map(reason => `Nicht enthalten: ${reason}.`)]
-    .map(text => `<li>${escapeHtml(text)}</li>`).join('')
+  const notIncluded = notIncludedNotes(areaKind(data.kind)).map(text => `<li>${escapeHtml(text)}</li>`).join('')
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Datenauskunft ${escapeHtml(data.person.name)}</title><style>
 @page { size: A4; margin: 14mm 12mm 16mm; }
 body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #111; }
@@ -672,7 +840,7 @@ dl { display: grid; grid-template-columns: 35% 65%; margin: 0; } dt { color: #44
 <p><strong>${escapeHtml(DATA_EXPORT_KIND_LABELS[data.kind])}: ${escapeHtml(data.person.name)}</strong></p>
 ${data.person.details.map(detail => `<p>${escapeHtml(detail)}</p>`).join('')}
 <p>Erstellt am ${escapeHtml(berlinTime.format(data.createdAt).replace(',', ''))} von ${escapeHtml(data.createdBy)}</p></div>
-<p class="warning">Enthält besonders schützenswerte Daten. Nur sicher herausgeben (ausgedruckt oder auf einem verschlüsselten USB-Stick), nicht als gewöhnliche E-Mail. Markierte Einträge vor der Herausgabe prüfen (siehe „Hinweise“ am Ende).</p>
+<p class="warning">Diese Auskunft enthält besonders schützenswerte Daten. Markierte Einträge betreffen auch andere Personen, werden vertraulich geführt oder nennen Empfänger (siehe „Hinweise“ am Ende).</p>
 <h2>Inhalt</h2>
 <table><thead><tr><th>Bereich</th><th class="num">Anzahl</th><th>Datei im Ordner „${DATA_FOLDER}“</th></tr></thead><tbody>${contents}</tbody></table>
 <p>Ohne Einträge: ${escapeHtml(empty.map(area => area.spec.title).join(', ') || '–')}.</p>
@@ -680,8 +848,7 @@ ${data.person.details.map(detail => `<p>${escapeHtml(detail)}</p>`).join('')}
 ${sections.join('\n')}
 ${data.files.length ? `<h2>Gespeicherte Dateien</h2><table><thead><tr><th>Datei</th><th>Bereich</th><th>Hinweis</th></tr></thead><tbody>${data.files
     .map(file => `<tr><td>${cell(file.path)}</td><td>${escapeHtml(file.area.spec.title)}</td><td>${markBadges(file.area.marks[file.rowIndex]!)}</td></tr>`).join('')}</tbody></table>` : ''}
-${data.kind === 'child' ? '' : `<h2>Als Bearbeiter erfasst</h2><p>Wie oft die Person bei Daten anderer Personen als Bearbeiter eingetragen ist (nur die Anzahl).</p>${actorRows
-    ? `<table><thead><tr><th>Was</th><th>Anzahl</th></tr></thead><tbody>${actorRows}</tbody></table>` : '<p>Keine Einträge.</p>'}`}
+${withOwnEdits(data) ? ownEditsHtml(data) : ''}
 <h2>Hinweise</h2><ul>${hints}</ul>
 <h3>Was die Auskunft nicht enthält</h3><ul>${notIncluded}</ul>
 </body></html>`
@@ -722,10 +889,7 @@ async function* zipEntries(db: Db, data: CollectedExport, overview: { name: stri
   for (let index = 0; index < data.areas.length; index++) {
     if (data.areas[index]!.rows.length) yield { name: areaCsvPath(data, index), data: Buffer.from(areaCsv(data, index), 'utf8') }
   }
-  if (data.kind !== 'child') {
-    const lines = [csvLine(['Was', 'Anzahl']), ...data.actorCounts.map(entry => csvLine([entry.what, String(entry.count)]))]
-    yield { name: ACTOR_CSV, data: Buffer.from(`${CSV_BOM}${lines.join('\r\n')}\r\n`, 'utf8') }
-  }
+  if (withOwnEdits(data)) yield { name: OWN_EDITS_CSV, data: Buffer.from(ownEditsCsv(data), 'utf8') }
   for (const file of data.files) {
     const bytes = readFile(db, file.area, file.area.rows[file.rowIndex]!)
     // A file deleted meanwhile leaves its row in the data without the file.
@@ -753,7 +917,7 @@ export async function createDataExport(
   }
   const rows = data.areas.reduce((sum, area) => sum + area.rows.length, 0)
   logAccess(db, actor, {
-    action: data.kind === 'child' ? 'child.export' : 'employee.export', subject: data.logSubject, always: true,
+    action: data.logAction, subject: data.logSubject, always: true,
     detail: `Datenauskunft: ${data.areas.filter(area => area.rows.length).length} Bereiche, ${data.files.length} Dateien`,
   }, now)
   return {

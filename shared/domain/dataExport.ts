@@ -8,8 +8,11 @@ import { GENDER_LABELS } from './staffLists'
  * (Mehr → Datenschutz & Löschen → Datenauskunft, the right retention.delete).
  */
 
-/** Whose data: a child (with its contacts), an employee (with their accounts), or an account without an employee. */
-export const DATA_EXPORT_KINDS = ['child', 'employee', 'user'] as const
+/**
+ * Whose data: a child (with its contacts), an employee (with their accounts), an account without an employee, an
+ * applicant who was never hired, or a family of an Infogespräch that never became a child record.
+ */
+export const DATA_EXPORT_KINDS = ['child', 'employee', 'user', 'applicant', 'infoVisit'] as const
 export type DataExportKind = typeof DATA_EXPORT_KINDS[number]
 
 /** A person the Träger can choose on „Datenauskunft“ (GET /api/retention/export-people). */
@@ -20,6 +23,17 @@ export interface DataExportPerson {
   name: string
   /** Birth date (child), facility, status: to tell people of the same name apart. */
   detail: string
+}
+
+/** The choice on „Datenauskunft“, by the radio buttons of the page. */
+export interface DataExportPeople {
+  children: DataExportPerson[]
+  /** Employees and accounts without an employee. */
+  employees: DataExportPerson[]
+  /** Bewerbung, Hospitation or Praktikum never hired. */
+  applicants: DataExportPerson[]
+  /** Infogespräche without a child record. */
+  infoVisits: DataExportPerson[]
 }
 
 /**
@@ -64,25 +78,38 @@ export const OVERVIEW_MAX_TEXT = 1500
 /** The kind of person, for the header. */
 export const DATA_EXPORT_KIND_LABELS: Record<DataExportKind, string> = {
   child: 'Kind', employee: 'Mitarbeiter/in', user: 'Zugang ohne Mitarbeiter-Eintrag',
+  applicant: 'Bewerbung, Hospitation oder Praktikum (nicht eingestellt)', infoVisit: 'Infogespräch (ohne Kinderakte)',
 }
 
-/** The Hinweise at the end of the Übersicht (and in the JSON). */
+/**
+ * The Hinweise at the end of the Übersicht (and in the JSON). They are part of what the person receives, so they are
+ * written neutrally; what the Träger has to do before handing it over stands on the page in the app.
+ */
 export function dataExportHints(kind: DataExportKind): string[] {
+  const childLike = kind === 'child' || kind === 'infoVisit'
+  const staffLike = kind === 'employee' || kind === 'user'
   return [
-    'Diese Datei enthält alle in der App gespeicherten Daten zu der Person (Auskunft nach Art. 15 DSGVO) und dieselben Daten maschinenlesbar im Ordner „Daten“ (Art. 20 DSGVO): eine JSON-Datei mit allem und je Bereich eine CSV-Datei (UTF-8, Semikolon, für Excel). Gespeicherte Dateien stehen im Ordner „Dokumente“.',
+    'Diese Auskunft enthält die in der App gespeicherten Daten zu der Person (Art. 15 DSGVO) und dieselben Daten maschinenlesbar im Ordner „Daten“ (Art. 20 DSGVO): eine JSON-Datei mit allem und je Bereich eine CSV-Datei (UTF-8, Semikolon, für Excel). Gespeicherte Dateien stehen im Ordner „Dokumente“. Was nicht enthalten ist, steht am Ende.',
     ...(kind === 'child'
       ? ['Die Kontaktpersonen sind Daten der Eltern bzw. der genannten Personen; sie gehören zur Kinderakte. Kontaktpersonen, die nicht sorgeberechtigt sind, sind als Daten anderer Personen markiert.']
       : []),
     `Ausnahme 1 – Geheimnisse: Passwörter, PINs und vergleichbare Schlüssel werden nie ausgegeben, nur „${SECRET_SET}“ oder „${SECRET_NOT_SET}“.`,
-    `Ausnahme 2 – Daten anderer Personen: Einträge, die auch andere Personen betreffen, sind enthalten, aber markiert mit „${DATA_EXPORT_MARK_LABELS.others}“. Schwärzen oder Weglassen ist Aufgabe des Trägers (Art. 15 Abs. 4 DSGVO).`,
-    `Vertrauliche Dokumente und Notizen sind markiert mit „${DATA_EXPORT_MARK_LABELS.confidential}“; vertrauliche Dateien stehen im Ordner „Dokumente/${CONFIDENTIAL_FOLDER}“.`,
+    `Ausnahme 2 – Daten anderer Personen: Einträge, die auch andere Personen betreffen, sind markiert mit „${DATA_EXPORT_MARK_LABELS.others}“. Angaben über andere Personen können zu deren Schutz geschwärzt oder weggelassen sein (Art. 15 Abs. 4 DSGVO).`,
+    `Vertraulich geführte Einträge (z. B. vertrauliche Dokumente, Notizen zu Elterngesprächen, ein Kontaktverbot) sind markiert mit „${DATA_EXPORT_MARK_LABELS.confidential}“; vertrauliche Dateien stehen im Ordner „Dokumente/${CONFIDENTIAL_FOLDER}“.`,
     `Wer die Daten geöffnet oder geändert hat (Zugriffsprotokoll, Änderungsprotokolle, „geändert von“), gehört zur Auskunft über die Empfänger (Art. 15 Abs. 1 lit. c DSGVO); diese Bereiche sind markiert mit „${DATA_EXPORT_MARK_LABELS.recipients}“. Das Zugriffsprotokoll reicht 12 Monate zurück.`,
-    'Gemeinsame Texte (Gruppenbuch, Protokolle der Teamsitzungen, Notizen der Einrichtung, Infozeilen des Dienstplans) wurden nach dem Namen durchsucht. Die Treffer können auch eine andere Person mit demselben Namen meinen, und eine Erwähnung mit Spitznamen oder Abkürzung wird nicht gefunden.',
-    ...(kind === 'child' ? [] : [
-      'Unter „Als Bearbeiter erfasst“ steht nur, wie oft die Person als Bearbeiter bei Daten anderer Personen eingetragen ist (z. B. Dokumente hochgeladen); diese Daten selbst gehören nicht zur Auskunft.',
-    ]),
+    ...(kind === 'child'
+      ? ['Gemeinsame Texte (Gruppenbuch, Protokolle der Teamsitzungen, Notizen der Einrichtung) und Texte zu anderen Kindern derselben Einrichtung (Bögen, Unfallanzeigen, Notizen, Elterngespräche) wurden nach dem Namen des Kindes durchsucht. Die Treffer können auch ein anderes Kind mit demselben Namen meinen; eine Erwähnung mit Spitznamen oder Abkürzung wird nicht gefunden.']
+      : kind === 'employee'
+        ? ['Gemeinsame Texte (Protokolle der Teamsitzungen, Infozeilen des Dienstplans und ihre Änderungen) wurden nach dem Namen durchsucht. Die Treffer können auch eine andere Person mit demselben Namen meinen; eine Erwähnung mit Spitznamen oder Abkürzung wird nicht gefunden.']
+        : []),
+    ...(childLike
+      ? ['Freie Texte zum Kind (Notizen, Bögen, Bemerkungen), in denen der Name eines anderen Kindes derselben Einrichtung vorkommt, sind als Daten anderer Personen markiert. Auch das ist eine Namenssuche: Gleichlautende Wörter können zu einer Markierung führen, Spitznamen werden nicht erkannt.']
+      : []),
+    ...(staffLike
+      ? ['Unter „Eigene Bearbeitungen“ steht, wann die Person welche Daten anderer Personen angelegt, geändert, geöffnet oder freigegeben hat – mit dem betroffenen Eintrag, aber ohne dessen Inhalt.']
+      : []),
     `Die Übersicht zeigt je Bereich höchstens ${OVERVIEW_MAX_ROWS} Einträge und lange Texte gekürzt; vollständig steht alles in den Dateien im Ordner „Daten“.`,
-    'Die Datei enthält besonders schützenswerte Daten. Gib sie nur sicher heraus – ausgedruckt oder auf einem verschlüsselten USB-Stick –, nicht als gewöhnliche E-Mail. Die App speichert sie nicht; das Erstellen steht im Zugriffsprotokoll.',
+    'Die Datei enthält besonders schützenswerte Daten. Sie sollte sicher aufbewahrt und nicht als gewöhnliche E-Mail weitergegeben werden.',
   ]
 }
 
@@ -94,10 +121,22 @@ export type ChildExportStatus = keyof typeof CHILD_STATUS_LABELS
 export const EMPLOYEE_STATUS_LABELS = { active: 'aktiv', left: 'ausgeschieden', account: 'nur Zugang' } as const
 export type EmployeeExportStatus = keyof typeof EMPLOYEE_STATUS_LABELS
 
+/** The kinds of plan hints whose acknowledgement names an employee (warningList.ts), in German. */
+export const WARNING_TYPE_LABELS: Record<string, string> = {
+  missing_entry: 'kein Eintrag', target_gap: 'Tagessoll nicht erreicht', open_record: 'Ausstempeln vergessen', missing_record: 'keine Stempelzeit',
+  break_rule: 'gesetzliche Pause nicht eingehalten', record_without_plan: 'gestempelt ohne Dienst', record_on_absence: 'gestempelt trotz Abwesenheit',
+  max_hours: 'mehr als 10 Std. geplant (§ 3 ArbZG)', max_hours_recorded: 'mehr als 10 Std. gearbeitet (§ 3 ArbZG)',
+  short_rest: 'Ruhezeit unter 11 Std. geplant (§ 5 ArbZG)', short_rest_recorded: 'Ruhezeit unter 11 Std. gestempelt (§ 5 ArbZG)',
+  long_stretch: 'länger als 6 Std. ohne Pause (§ 4 ArbZG)', child_sick_days: 'Kinderkrankentage über dem Anspruch (§ 45 SGB V)',
+  work_limit: 'Arbeitszeitgrenze überschritten', youth_birth_year: 'Jugendarbeitsschutz: nur Geburtsjahr bekannt',
+  youth_birthday: 'Jugendarbeitsschutz: Geburtstag fehlt', long_absence_duty: 'Dienst trotz längerer Abwesenheit',
+  training_conflict: 'Fortbildung nicht eingetragen', maternity: 'Mutterschutz (MuSchG)', youth: 'Jugendarbeitsschutz (JArbSchG)',
+}
+
 /** Minutes after midnight shown as „07:30“ (per column key; `table.key` for a key that means something else elsewhere). */
 export const TIME_OF_DAY_KEYS: ReadonlySet<string> = new Set([
   'start', 'end', 'breakStart', 'breakEnd', 'arrived', 'left', 'plannedPickup', 'leftAt', 'formStart', 'visitStart', 'from', 'to',
-  'offline_stamps.minutes',
+  'offline_stamps.minutes', 'trainingBreakStart', 'trainingBreakEnd',
 ])
 /** Minutes as a duration „38:30 Std.“. */
 export const DURATION_KEYS: ReadonlySet<string> = new Set(['weeklyMinutes', 'partTimeWeeklyMinutes', 'balance_adjustments.minutes'])
@@ -217,6 +256,10 @@ export const COLUMN_LABELS: Record<string, string> = {
   via: 'über', visitDate: 'Datum des Besuchs', visitId: 'Bewerbung', visitStart: 'Uhrzeit', waitlistedOn: 'vorgemerkt am', weekday: 'Wochentag',
   weeklyMinutes: 'Wochenstunden', weekStart: 'Woche ab', weekTemplateId: 'Vorlage', withdrawnAt: 'zurückgezogen am', workdays: 'Arbeitstage',
   year: 'Jahr',
+  visibleToAll: 'für alle sichtbar', onTablet: 'auch am Tablet', attendanceConfirmedAt: 'Teilnahme bestätigt am',
+  planTraining: 'als Fortbildung im Dienstplan', trainingFullCredit: 'Fortbildung voll angerechnet', trainingBreakStart: 'Pause der Fortbildung von',
+  trainingBreakEnd: 'Pause der Fortbildung bis', acknowledgedAt: 'zur Kenntnis genommen am', acknowledgedBy: 'zur Kenntnis genommen von',
+  acknowledgedByName: 'zur Kenntnis genommen von (Name)',
 }
 
 /** Labels of a key that means something else in one table (`table.key`, the SQL table name). */
@@ -232,6 +275,9 @@ export const COLUMN_LABEL_OVERRIDES: Record<string, string> = {
   'parental_leaves.childId': 'Kind', 'warning_rules.kind': 'Hinweis', 'leave_requests.note': 'Bemerkung',
   'notifications.changes': 'geänderte Dienste', 'child_moves.date': 'Wechsel am', 'team_meeting_participants.name': 'Name (damals)',
   'employee_emergency_consent_log.date': 'Datum der Erklärung',
+  'calendar_events.visibility': 'sichtbar für', 'calendar_events.requirementTypeId': 'Pflichttermin (Art)',
+  'release_snapshots.data': 'gespeicherter Plan (nur die eigene Spalte und die eigenen Dienste)',
+  'warning_acks.key': 'Hinweis (Schlüssel)', 'warning_acks.signature': 'Stand des Hinweises', 'cash_log.boxId': 'Kasse',
 }
 
 /** German words for stored keys (`table.key`; `*.key` for every table). */
@@ -282,6 +328,7 @@ export const VALUE_LABELS: Record<string, Record<string, string>> = {
   'staff_talk_forms.role': { self: 'Selbsteinschätzung', assessment: 'Einschätzung' },
   'user_bundle_overrides.effect': { grant: 'zusätzlich erlaubt', revoke: 'entzogen' },
   'plan_undo_steps.state': { done: 'ausgeführt', undone: 'rückgängig gemacht' },
+  'calendar_events.visibility': { all: 'alle', groups: 'Gruppen', employees: 'ausgewählte Personen', leaders: 'nur Leitung' },
   'required_inspection_log.action': {
     recorded: 'vermerkt', changed: 'geändert', deleted: 'gelöscht', typeDeleted: 'Art gelöscht', moved: 'mit umgezogen', removedOnMove: 'beim Umzug entfernt',
   },
@@ -302,6 +349,8 @@ export function dataExportValueLabel(table: string, key: string, value: string):
 export function readableFileName(text: string, max = 100): string {
   const cleaned = text
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    // Direction marks (U+202E …) would show a name reversed, hiding its real end: out.
+    .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/[\\/:*?"<>|]+/g, '-')
     .replace(/\s+/g, ' ')
     .trim()

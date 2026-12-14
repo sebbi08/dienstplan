@@ -1,13 +1,13 @@
-import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
-import type { DataExportMark } from '../../shared/domain/dataExport'
+import { WARNING_TYPE_LABELS, type DataExportMark } from '../../shared/domain/dataExport'
 import type { Db } from '../db/client'
 import {
-  accessLog, applicantVisitDays, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, changeLog,
-  childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths, childAttendanceStays, childConsentAnswers,
-  childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs, childGroupChanges, childIfsgCases, childMoves,
-  childNotes, childParentMeetings, childPickupAnnouncements, children, contacts, contactTargetGroups, contactTargets, dayNotes,
-  earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog,
+  accessLog, applicantVisitDays, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents, cashLog,
+  changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths, childAttendanceStays,
+  childConsentAnswers, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs, childGroupChanges,
+  childIfsgCases, childMoves, childNotes, childParentMeetings, childPickupAnnouncements, children, contacts, contactTargetGroups,
+  contactTargets, dayNotes, earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog,
   employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees,
   employeeTrainings, entries, eventTrainingDays, facilityNotes, formAttachments, formEditors, formReads, formRevisions, forms,
   groupBookChanges, groupDayNotes, groupWeekNotes, helpOuts, ifsgDocuments, infoVisits, knowledgeConfirmations, knowledgeEntries,
@@ -18,30 +18,37 @@ import {
   timeDayNotes, timeRecordChanges, timeRecords, userBundleOverrides, users, visitDocuments, warningAcks, warningRules,
   weekTemplateEntries, cashEntries,
 } from '../db/schema'
+import { employeeSnapshotParts, undoStepsNaming, warningAckIds } from './employeeDeletion'
 
 /**
  * The inventory of the Datenauskunft (Art. 15/20 DSGVO, server/services/dataExport.ts): every table that holds data
- * about a child (with its contacts, the parents' data) or an employee (with their accounts), and how its rows are found.
+ * about a child (with its contacts, the parents' data), an employee (with their accounts), an applicant who was never
+ * hired or a family of an Infogespräch without a child record, and how its rows are found.
  * tests/services/dataExport.test.ts walks the schema and fails for any column that points at a child, a contact, an
  * employee or an account (by foreign key or by its name) unless it is covered here – as the column an area selects by
- * (`via`), a pointer inside an exported row (`refs`, with why it needs no selection of its own), a line of „Als
- * Bearbeiter erfasst“ (ACTOR_COLUMNS) or an exclusion with its reason (EXCLUDED_COLUMNS). Every column of an area's
- * table is exported (the generic engine reads them all); only files (`files`, into the folder „Dokumente“) and secrets
- * (`secret`: „gesetzt“/„nicht gesetzt“) are not written as values.
+ * (`via`, checked against the area's query), a pointer inside an exported row (`refs`, with why it needs no selection of
+ * its own), a line of „Eigene Bearbeitungen“ (ACTOR_COLUMNS) or an exclusion with its reason (EXCLUDED_COLUMNS). It also
+ * checks that every table the deletion of an employee (employeeDeletion.ts) or of a child (ON DELETE CASCADE) touches
+ * is exported here. Every column of an area's table is exported (the generic engine reads them all); only files
+ * (`files`, into the folder „Dokumente“) and secrets (`secret`: „gesetzt“/„nicht gesetzt“) are not written as values.
  */
 
-export type ExportKind = 'child' | 'employee'
+export type ExportKind = 'child' | 'employee' | 'applicant' | 'infoVisit'
 
-/** Whose data: the child's records (one person can have several after a move), or an employee and/or their accounts. */
+/** Whose data: the child's records, an employee and/or their accounts, an applicant, or a family of an Infogespräch. */
 export interface ExportContext {
   db: Db
   kind: ExportKind
   /** The child's records: the chosen one and those linked to it by moves (child_moves), oldest first. */
   childIds: number[]
-  /** The employee (null: an account without employee). */
+  /** The employee (null: an account without employee, or another kind). */
   employeeId: number | null
   /** The accounts: the employee's, or the chosen account. */
   userIds: number[]
+  /** The applicant chosen on its own (never hired). */
+  applicantId: number | null
+  /** The Infogespräch chosen on its own (no child record). */
+  infoVisitId: number | null
   /** Names to look for in shared texts (group book, team minutes, notes, plan infos); null = no name search. */
   namePattern: RegExp | null
   /** The display name of the employee (tablet entries of a person without account name them so). */
@@ -72,7 +79,7 @@ export interface AreaSpec {
   /** The part of the Übersicht it is listed under. */
   section: string
   table: SQLiteTable
-  /** The columns rows are found by (for the coverage test). */
+  /** The columns rows are found by (for the coverage test, which checks that the query uses them). */
   via: string[]
   /** Pointer columns to a child, contact, employee, account or exported row that select nothing here, with why. */
   refs?: Record<string, string>
@@ -80,20 +87,34 @@ export interface AreaSpec {
   where: (ctx: ExportContext) => SQL | null
   /** A check in code after reading (the name search over shared texts). */
   filter?: (row: ExportRow, ctx: ExportContext) => boolean
+  /** Changes a row after reading (only the person's part of a shared JSON) and fills the `computed` columns. */
+  transform?: (row: ExportRow, ctx: ExportContext) => void
+  /** Columns computed for reading (not stored), filled by `transform`. */
+  computed?: { key: string; label: string }[]
+  /** Raw columns the Übersicht leaves out, as a computed column shows them readably (the CSV and the JSON keep them). */
+  overviewHidden?: string[]
   /** Columns written as „gesetzt“ / „nicht gesetzt“ only. */
   secret?: string[]
   files?: FileSpec
   /** A mark for every row of the area. */
   mark?: DataExportMark
   /** A mark of single rows. */
-  rowMark?: (row: ExportRow) => DataExportMark | null
+  rowMark?: (row: ExportRow, ctx: ExportContext) => DataExportMark | null
+  /**
+   * Free-text columns of the child's own rows: a row whose text names another child of the same facilities is marked
+   * „andere Personen“ (the reverse name search, see otherChildrenPattern).
+   */
+  freeText?: string[]
   /** The order of the rows (default: the table's id). */
   orderBy?: SQLiteColumn[]
 }
 
-/** `column IN (ids)`; nothing for an empty list (SQLite would read `IN ()` as an error in some versions). */
+/**
+ * `column IN (ids)`; for an empty list a condition that holds for no row but still names the column (SQLite would read
+ * `IN ()` as an error in some versions; the coverage test reads the column from the query).
+ */
 export function anyOf(column: SQLiteColumn, ids: readonly number[]): SQL {
-  return ids.length ? inArray(column, [...ids]) : sql`0`
+  return ids.length ? inArray(column, [...ids]) : sql`(${column} IS NULL AND 0)`
 }
 
 function memo<T>(ctx: ExportContext, key: string, compute: () => T): T {
@@ -103,45 +124,85 @@ function memo<T>(ctx: ExportContext, key: string, compute: () => T): T {
 
 const ids = (rows: { id: number }[]) => rows.map(row => row.id)
 
+/** Whole-word, case-insensitive search for the names (at least 3 letters each); null without one. */
+export function namePattern(names: (string | null | undefined)[]): RegExp | null {
+  const parts = [...new Set(names.map(name => name?.trim() ?? '').filter(name => name.length >= 3))]
+  if (!parts.length) return null
+  const escaped = parts.sort((a, b) => b.length - a.length).map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'))
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`, 'iu')
+}
+
 /** The child's attendance days. */
 const attendanceDayIds = (ctx: ExportContext) => memo(ctx, 'days', () =>
   ids(ctx.db.select({ id: childAttendanceDays.id }).from(childAttendanceDays).where(anyOf(childAttendanceDays.childId, ctx.childIds)).all()))
 
-/** The child's info visits (taken over into the record). */
-const infoVisitIds = (ctx: ExportContext) => memo(ctx, 'infoVisits', () =>
-  ids(ctx.db.select({ id: infoVisits.id }).from(infoVisits).where(anyOf(infoVisits.childId, ctx.childIds)).all()))
+/** The child's info visits (taken over into the record), or the Infogespräch chosen on its own. */
+const infoVisitIds = (ctx: ExportContext) => memo(ctx, 'infoVisits', () => [
+  ...ids(ctx.db.select({ id: infoVisits.id }).from(infoVisits).where(anyOf(infoVisits.childId, ctx.childIds)).all()),
+  ...(ctx.infoVisitId === null ? [] : [ctx.infoVisitId]),
+])
 
-/** The employee's applications (Bewerbung, Hospitation, Praktikum) that led to the employment. */
-const applicantIds = (ctx: ExportContext) => memo(ctx, 'applicants', () => (ctx.employeeId === null ? [] :
-  ids(ctx.db.select({ id: applicantVisits.id }).from(applicantVisits).where(eq(applicantVisits.employeeId, ctx.employeeId)).all())))
+/** The employee's applications (Bewerbung, Hospitation, Praktikum) that led to the employment, or the applicant chosen. */
+const applicantIds = (ctx: ExportContext) => memo(ctx, 'applicants', () => [
+  ...(ctx.employeeId === null ? [] : ids(ctx.db.select({ id: applicantVisits.id }).from(applicantVisits).where(eq(applicantVisits.employeeId, ctx.employeeId)).all())),
+  ...(ctx.applicantId === null ? [] : [ctx.applicantId]),
+])
 
 const talkIds = (ctx: ExportContext) => memo(ctx, 'talks', () => (ctx.employeeId === null ? [] :
   ids(ctx.db.select({ id: staffTalks.id }).from(staffTalks).where(eq(staffTalks.employeeId, ctx.employeeId)).all())))
 
+const talkFormIds = (ctx: ExportContext) => memo(ctx, 'talkForms', () =>
+  ctx.db.select({ id: staffTalkForms.formId }).from(staffTalkForms).where(anyOf(staffTalkForms.talkId, talkIds(ctx))).all().map(row => row.id))
+
 /**
  * The forms („Bögen“) of the person: the child's Bögen and accident reports (also of a taken-over info visit); the
- * employee's accident reports, staff talk forms and forms of their application. Team minutes are found separately.
+ * employee's accident reports, staff talk forms and forms of their application; the forms of an applicant or of an
+ * Infogespräch chosen on its own. Team minutes are found separately.
  */
-export const personFormIds = (ctx: ExportContext) => memo(ctx, 'forms', () => {
-  if (ctx.kind === 'child') {
-    return ids(ctx.db.select({ id: forms.id }).from(forms)
-      .where(or(anyOf(forms.childId, ctx.childIds), anyOf(forms.infoVisitId, infoVisitIds(ctx)))).all())
-  }
-  if (ctx.employeeId === null) return []
-  const talkForms = ctx.db.select({ id: staffTalkForms.formId }).from(staffTalkForms).where(anyOf(staffTalkForms.talkId, talkIds(ctx))).all()
-  return ids(ctx.db.select({ id: forms.id }).from(forms).where(or(
-    eq(forms.employeeId, ctx.employeeId), anyOf(forms.id, ids(talkForms)), anyOf(forms.applicantVisitId, applicantIds(ctx)),
-  )).all())
-})
+const personFormsWhere = (ctx: ExportContext): SQL => or(
+  anyOf(forms.childId, ctx.childIds),
+  anyOf(forms.infoVisitId, infoVisitIds(ctx)),
+  ctx.employeeId === null ? anyOf(forms.employeeId, []) : eq(forms.employeeId, ctx.employeeId),
+  anyOf(forms.id, talkFormIds(ctx)),
+  anyOf(forms.applicantVisitId, applicantIds(ctx)),
+)!
+
+export const personFormIds = (ctx: ExportContext) => memo(ctx, 'forms', () =>
+  ids(ctx.db.select({ id: forms.id }).from(forms).where(personFormsWhere(ctx)).all()))
+
+/** The person's accident reports: they name other people (witnesses, other children), so do their versions and photos. */
+const accidentFormIds = (ctx: ExportContext) => memo(ctx, 'accidentForms', () => new Set(
+  ids(ctx.db.select({ id: forms.id }).from(forms).where(and(anyOf(forms.id, personFormIds(ctx)), eq(forms.kind, 'accident'))).all())))
 
 const formPdfIds = (ctx: ExportContext) => memo(ctx, 'formPdfs', () =>
   ids(ctx.db.select({ id: childFormPdfs.id }).from(childFormPdfs).where(anyOf(childFormPdfs.childId, ctx.childIds)).all()))
+
+/** Every string of a stored value: a JSON document (form answers) is searched value by value, not as its raw text. */
+export function textsOf(value: unknown): string[] {
+  if (typeof value !== 'string' || value === '') return []
+  if (value.startsWith('{') || value.startsWith('[')) {
+    try {
+      const found: string[] = []
+      const walk = (node: unknown) => {
+        if (typeof node === 'string') found.push(node)
+        else if (Array.isArray(node)) node.forEach(walk)
+        else if (node && typeof node === 'object') Object.values(node).forEach(walk)
+      }
+      walk(JSON.parse(value))
+      return found
+    }
+    catch {
+      return [value]
+    }
+  }
+  return [value]
+}
 
 /** Whether a stored text names the person (the name search: whole words, case ignored). */
 export function mentions(ctx: ExportContext, ...texts: unknown[]): boolean {
   const pattern = ctx.namePattern
   if (!pattern) return false
-  return texts.some(text => typeof text === 'string' && text !== '' && pattern.test(text))
+  return texts.some(text => textsOf(text).some(value => pattern.test(value)))
 }
 
 /** The groups the child was ever in (history, attendance days, the current group). */
@@ -159,13 +220,42 @@ const childGroupIds = (ctx: ExportContext) => memo(ctx, 'childGroups', () => {
   return [...found]
 })
 
-/** The facilities of the person: every facility of the child's records; the employee's home facility. */
+/** The facilities of the person: every facility of the child's records; the employee's home and help-out facilities. */
 const personFacilityIds = (ctx: ExportContext) => memo(ctx, 'facilities', () => {
-  if (ctx.kind === 'child') {
-    return [...new Set(ctx.db.select({ id: children.facilityId }).from(children).where(anyOf(children.id, ctx.childIds)).all().map(row => row.id))]
+  const found = new Set<number>()
+  for (const row of ctx.db.select({ id: children.facilityId }).from(children).where(anyOf(children.id, ctx.childIds)).all()) found.add(row.id)
+  for (const row of ctx.db.select({ id: infoVisits.facilityId }).from(infoVisits).where(anyOf(infoVisits.id, infoVisitIds(ctx))).all()) found.add(row.id)
+  if (ctx.employeeId !== null) {
+    for (const row of ctx.db.select({ id: employees.facilityId }).from(employees).where(eq(employees.id, ctx.employeeId)).all()) found.add(row.id)
+    for (const row of ctx.db.selectDistinct({ id: helpOuts.facilityId }).from(helpOuts).where(eq(helpOuts.employeeId, ctx.employeeId)).all()) found.add(row.id)
   }
-  if (ctx.employeeId === null) return []
-  return ctx.db.select({ id: employees.facilityId }).from(employees).where(eq(employees.id, ctx.employeeId)).all().map(row => row.id)
+  return [...found]
+})
+
+/** The other children of the child's facilities (whose texts may name the child, and whose names the child's texts may hold). */
+const otherChildIds = (ctx: ExportContext) => memo(ctx, 'otherChildren', () => (ctx.childIds.length === 0 && ctx.infoVisitId === null ? [] :
+  ids(ctx.db.select({ id: children.id }).from(children)
+    .where(and(anyOf(children.facilityId, personFacilityIds(ctx)), ctx.childIds.length ? notInArray(children.id, ctx.childIds) : undefined)).all())))
+
+/**
+ * The reverse name search (for a child or a family of an Infogespräch): first names (at least 3 letters) and full names
+ * of the other children of the same facilities, without the child's own first name. A free text of the child's own rows
+ * that holds one of them names another child (a sibling, a friend) and is marked „andere Personen“.
+ */
+export const otherChildrenPattern = (ctx: ExportContext): RegExp | null => memo(ctx, 'otherChildrenPattern', () => {
+  if (ctx.kind !== 'child' && ctx.kind !== 'infoVisit') return null
+  const own = new Set<string>()
+  for (const row of ctx.db.select({ firstName: children.firstName }).from(children).where(anyOf(children.id, ctx.childIds)).all()) own.add(row.firstName.trim().toLowerCase())
+  for (const row of ctx.db.select({ firstName: infoVisits.childFirstName }).from(infoVisits).where(anyOf(infoVisits.id, infoVisitIds(ctx))).all()) own.add(row.firstName.trim().toLowerCase())
+  const names: string[] = []
+  for (let start = 0, list = otherChildIds(ctx); start < list.length; start += 500) {
+    for (const row of ctx.db.select({ firstName: children.firstName, lastName: children.lastName }).from(children)
+      .where(inArray(children.id, list.slice(start, start + 500))).all()) {
+      if (!own.has(row.firstName.trim().toLowerCase())) names.push(row.firstName)
+      names.push(`${row.firstName} ${row.lastName}`)
+    }
+  }
+  return namePattern(names)
 })
 
 /**
@@ -191,6 +281,14 @@ export const teamMeetingIds = (ctx: ExportContext) => memo(ctx, 'teamMeetings', 
 const teamMinuteFormIds = (ctx: ExportContext) => memo(ctx, 'teamForms', () =>
   ctx.db.select({ id: teamMeetings.formId }).from(teamMeetings).where(anyOf(teamMeetings.id, teamMeetingIds(ctx))).all().map(row => row.id))
 
+/** The release snapshots holding the employee, with the employee's part only (employeeDeletion.ts selects the same). */
+const snapshotParts = (ctx: ExportContext): ReturnType<typeof employeeSnapshotParts> => memo(ctx, 'snapshots', () =>
+  (ctx.employeeId === null ? new Map() : employeeSnapshotParts(ctx.db, ctx.employeeId)))
+
+/** The user names of the person's accounts (the cash book names its actor so). */
+const usernames = (ctx: ExportContext) => memo(ctx, 'usernames', () => (ctx.userIds.length === 0 ? [] :
+  ctx.db.select({ username: users.username }).from(users).where(inArray(users.id, ctx.userIds)).all().map(row => row.username)))
+
 const employeeIs = (column: SQLiteColumn) => (ctx: ExportContext) => (ctx.employeeId === null ? null : eq(column, ctx.employeeId))
 const childIn = (column: SQLiteColumn) => (ctx: ExportContext) => anyOf(column, ctx.childIds)
 const userIn = (column: SQLiteColumn) => (ctx: ExportContext) => (ctx.userIds.length ? anyOf(column, ctx.userIds) : null)
@@ -198,65 +296,143 @@ const userIn = (column: SQLiteColumn) => (ctx: ExportContext) => (ctx.userIds.le
 const MIME_PDF = () => 'application/pdf'
 const date = (value: unknown) => (typeof value === 'string' ? value.slice(0, 10) : '')
 const join = (...parts: unknown[]) => parts.filter(part => typeof part === 'string' && part.trim() !== '').join(' ')
+const pad = (value: number) => String(value).padStart(2, '0')
+const clock = (minutes: unknown) => (typeof minutes === 'number' ? `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}` : '')
+const germanDay = (iso: unknown) => (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '')
 
-/** Who changed the row last, as an account: shown by name; the account's own export lists it under „Als Bearbeiter erfasst“. */
-const EDITOR = 'Konto, das die Zeile angelegt oder geändert hat (Name wird genannt; beim Konto selbst unter „Als Bearbeiter erfasst“)'
-const EDITOR_EMPLOYEE = 'Mitarbeiter, der die Zeile angelegt oder geändert hat (Name wird genannt; beim Mitarbeiter unter „Als Bearbeiter erfasst“)'
+/** Who changed the row last, as an account: shown by name; the account's own export lists it under „Eigene Bearbeitungen“. */
+const EDITOR = 'Konto, das die Zeile angelegt oder geändert hat (Name wird genannt; beim Konto selbst unter „Eigene Bearbeitungen“)'
+const EDITOR_EMPLOYEE = 'Mitarbeiter, der die Zeile angelegt oder geändert hat (Name wird genannt; beim Mitarbeiter unter „Eigene Bearbeitungen“)'
 const IN_ROW = 'Verweis auf eine Zeile, die in dieser Auskunft schon steht'
+const MENTIONS = 'Erwähnungen in gemeinsamen Texten (Namenssuche)'
 
-/** The forms-related areas, for the forms found by `formIds` (the child's or the employee's). */
-function formAreas(section: string, formIds: (ctx: ExportContext) => number[]): AreaSpec[] {
+/** The forms-related areas of the person's forms (personFormIds). */
+function formAreas(section: string): AreaSpec[] {
   return [
     {
-      key: 'boegen', title: 'Bögen, Gesprächsbögen und Unfallanzeigen', section, table: forms, via: ['childId', 'employeeId', 'infoVisitId', 'applicantVisitId'],
+      key: 'boegen', title: 'Bögen, Gesprächsbögen und Unfallanzeigen', section, table: forms,
+      via: ['childId', 'employeeId', 'infoVisitId', 'applicantVisitId', 'id'],
       refs: {
         parentMeetingId: IN_ROW, sourceFormId: 'der Bogen, aus dem dieser kopiert wurde (Mitarbeitergespräch derselben Person)',
         createdByUserId: EDITOR, createdByEmployeeId: EDITOR_EMPLOYEE,
       },
-      where: ctx => anyOf(forms.id, formIds(ctx)),
+      where: personFormsWhere,
       // An accident report may name other children or witnesses.
       rowMark: row => (row.kind === 'accident' ? 'others' : null),
+      freeText: ['answers'],
     },
     {
       key: 'bogen-anhaenge', title: 'Anhänge von Unfallanzeigen', section, table: formAttachments, via: ['formId'],
       refs: { uploadedByUserId: EDITOR, uploadedByEmployeeId: EDITOR_EMPLOYEE },
-      where: ctx => anyOf(formAttachments.formId, formIds(ctx)),
+      where: ctx => anyOf(formAttachments.formId, personFormIds(ctx)),
       files: { blob: 'data', mime: row => String(row.mimeType), name: row => join(date(row.uploadedAt), 'Anhang', row.fileName) },
+      // Photos and documents of an accident may show other children: marked like the report.
+      rowMark: (row, ctx) => (accidentFormIds(ctx).has(row.formId as number) ? 'others' : null),
     },
     {
       key: 'bogen-verlauf', title: 'Verlauf der Bögen (frühere Antworten)', section, table: formRevisions, via: ['formId'],
-      where: ctx => anyOf(formRevisions.formId, formIds(ctx)),
+      where: ctx => anyOf(formRevisions.formId, personFormIds(ctx)),
+      // Earlier answers of an accident report name the same people as the report.
+      rowMark: (row, ctx) => (accidentFormIds(ctx).has(row.formId as number) ? 'others' : null),
+      freeText: ['answers'],
     },
     {
       key: 'bogen-freigaben', title: 'Freigaben zum Ausfüllen am Tablet', section, table: formEditors, via: ['formId'],
-      refs: { employeeId: 'der freigeschaltete Mitarbeiter (Name wird genannt; bei ihm unter „Als Bearbeiter erfasst“)' },
-      where: ctx => anyOf(formEditors.formId, formIds(ctx)), mark: 'recipients',
+      refs: { employeeId: 'der freigeschaltete Mitarbeiter (Name wird genannt; bei ihm unter „Eigene Bearbeitungen“)' },
+      where: ctx => anyOf(formEditors.formId, personFormIds(ctx)), mark: 'recipients',
     },
     {
       key: 'bogen-gelesen', title: 'Wer die Bögen zuletzt geöffnet hat', section, table: formReads, via: ['formId'],
       refs: { userId: 'das Konto, das ihn geöffnet hat (Empfänger)', employeeId: 'die Person am Tablet, die ihn geöffnet hat (Empfänger)' },
-      where: ctx => anyOf(formReads.formId, formIds(ctx)), mark: 'recipients',
+      where: ctx => anyOf(formReads.formId, personFormIds(ctx)), mark: 'recipients',
     },
   ]
 }
 
 /** The access log about the person (who opened, changed, printed … their data): the recipients of Art. 15 Abs. 1 lit. c. */
-const accessAboutChild: AreaSpec = {
-  key: 'zugriffe', title: 'Zugriffsprotokoll: wer die Daten geöffnet, geändert, gedruckt oder exportiert hat', section: 'Zugriffe und Empfänger',
+const ACCESS_TITLE = 'Zugriffsprotokoll: wer die Daten geöffnet, geändert, gedruckt oder exportiert hat'
+const accessAbout = (where: (ctx: ExportContext) => SQL | null): AreaSpec => ({
+  key: 'zugriffe', title: ACCESS_TITLE, section: 'Zugriffe und Empfänger',
   table: accessLog, via: ['subjectId'], refs: { actorUserId: 'das Konto, das zugegriffen hat (Empfänger)' },
-  where: ctx => and(eq(accessLog.subjectKind, 'child'), anyOf(accessLog.subjectId, ctx.childIds)) ?? null,
-  mark: 'recipients', orderBy: [accessLog.at, accessLog.id],
-}
+  where, mark: 'recipients', orderBy: [accessLog.at, accessLog.id],
+})
+
+/** The Infogespräch (taken over into the child's record, or chosen on its own) and its documents. */
+const INFO_VISIT_AREAS_SHARED: AreaSpec[] = [
+  {
+    key: 'infogespraech', title: 'Infogespräch vor der Vormerkung', section: 'Stammdaten', table: infoVisits, via: ['childId', 'id'],
+    refs: { guidedByEmployeeId: 'wer das Gespräch geführt hat (Name wird genannt)', createdBy: EDITOR, updatedBy: EDITOR },
+    where: ctx => or(anyOf(infoVisits.childId, ctx.childIds), anyOf(infoVisits.id, ctx.infoVisitId === null ? [] : [ctx.infoVisitId])) ?? null,
+    freeText: ['notes'],
+  },
+  {
+    key: 'infogespraech-dokumente', title: 'Unterlagen aus dem Infogespräch', section: 'Dokumente', table: visitDocuments, via: ['infoVisitId'],
+    refs: { applicantVisitId: 'bei Unterlagen eines Infogesprächs leer', uploadedBy: EDITOR },
+    where: ctx => anyOf(visitDocuments.infoVisitId, infoVisitIds(ctx)),
+    files: { blob: 'data', mime: row => String(row.mimeType), name: row => join(date(row.uploadedAt), 'Infogespräch', row.title) },
+  },
+]
+
+/** The application (Bewerbung, Hospitation, Praktikum) of a hired employee or of an applicant chosen on its own. */
+const APPLICATION_AREAS: AreaSpec[] = [
+  {
+    key: 'bewerbung', title: 'Bewerbung, Hospitation oder Praktikum', section: 'Bewerbung', table: applicantVisits, via: ['employeeId', 'id'],
+    refs: { mentorEmployeeId: 'die Mentorin / der Mentor (Name wird genannt)', createdBy: EDITOR, updatedBy: EDITOR },
+    where: ctx => or(
+      ctx.employeeId === null ? anyOf(applicantVisits.employeeId, []) : eq(applicantVisits.employeeId, ctx.employeeId),
+      anyOf(applicantVisits.id, ctx.applicantId === null ? [] : [ctx.applicantId]),
+    ) ?? null,
+  },
+  {
+    key: 'bewerbung-termine', title: 'Termine der Bewerbung', section: 'Bewerbung', table: applicantVisitDays, via: ['visitId'],
+    where: ctx => anyOf(applicantVisitDays.visitId, applicantIds(ctx)),
+  },
+  {
+    key: 'bewerbung-unterlagen', title: 'Bewerbungsunterlagen', section: 'Bewerbung', table: visitDocuments, via: ['applicantVisitId'],
+    refs: { infoVisitId: 'bei Bewerbungsunterlagen leer', uploadedBy: EDITOR },
+    where: ctx => anyOf(visitDocuments.applicantVisitId, applicantIds(ctx)),
+    files: { blob: 'data', mime: row => String(row.mimeType), name: row => join(date(row.uploadedAt), 'Bewerbung', row.title) },
+  },
+]
+
+/** Appointments of the person's facilities whose title names the person (the name search). */
+const calendarMentions = (section: string): AreaSpec => ({
+  key: 'termine-erwaehnt', title: 'Termine, in deren Titel der Name vorkommt', section, table: calendarEvents, via: [],
+  where: ctx => (ctx.namePattern ? anyOf(calendarEvents.facilityId, personFacilityIds(ctx)) : null),
+  filter: (row, ctx) => mentions(ctx, row.title), mark: 'others', orderBy: [calendarEvents.date, calendarEvents.id],
+})
+
+/** Other children's records in the child's facilities whose texts name the child (S2: data about the child kept elsewhere). */
+const OTHER_RECORDS: AreaSpec[] = [
+  {
+    key: 'erwaehnt-boegen', title: 'Bögen und Unfallanzeigen anderer Kinder, in denen der Name vorkommt', section: MENTIONS, table: forms, via: [],
+    where: ctx => (ctx.namePattern ? and(anyOf(forms.childId, otherChildIds(ctx)), inArray(forms.kind, ['child', 'accident'])) ?? null : null),
+    filter: (row, ctx) => mentions(ctx, row.answers), mark: 'others',
+  },
+  {
+    key: 'erwaehnt-notizen', title: 'Notizen zu anderen Kindern, in denen der Name vorkommt', section: MENTIONS, table: childNotes, via: [],
+    where: ctx => (ctx.namePattern ? anyOf(childNotes.childId, otherChildIds(ctx)) : null),
+    filter: (row, ctx) => mentions(ctx, row.text), mark: 'others',
+  },
+  {
+    key: 'erwaehnt-elterngespraeche', title: 'Elterngespräche anderer Kinder, in denen der Name vorkommt', section: MENTIONS,
+    table: childParentMeetings, via: [],
+    where: ctx => (ctx.namePattern ? anyOf(childParentMeetings.childId, otherChildIds(ctx)) : null),
+    filter: (row, ctx) => mentions(ctx, row.note, row.participants), mark: 'others',
+    // The note of a parent meeting is for Leitung and Träger only.
+    rowMark: row => (typeof row.note === 'string' && row.note.trim() ? 'confidential' : null),
+  },
+]
 
 export const CHILD_AREAS: AreaSpec[] = [
   {
     key: 'stammdaten', title: 'Stammdaten der Kinderakte', section: 'Stammdaten', table: children, via: ['id'],
     refs: {
-      keyEducatorId: 'Bezugserzieher (Name wird genannt; beim Mitarbeiter unter „Als Bearbeiter erfasst“)',
+      keyEducatorId: 'Bezugserzieher (Name wird genannt; beim Mitarbeiter unter „Eigene Bearbeitungen“)',
       futureSchoolContactId: 'die künftige Schule aus dem Adressbuch (Name wird genannt)',
       masterUpdatedBy: EDITOR, contactsUpdatedBy: EDITOR, healthUpdatedBy: EDITOR, consentsUpdatedBy: EDITOR,
     },
-    where: ctx => anyOf(children.id, ctx.childIds),
+    where: ctx => anyOf(children.id, ctx.childIds), freeText: ['note', 'allergies', 'medications'],
   },
   {
     key: 'gruppenwechsel', title: 'Gruppen (Verlauf und geplante Wechsel)', section: 'Stammdaten', table: childGroupChanges, via: ['childId'],
@@ -267,11 +443,7 @@ export const CHILD_AREAS: AreaSpec[] = [
     via: ['fromChildId', 'toChildId'], refs: { movedByUserId: EDITOR },
     where: ctx => or(anyOf(childMoves.fromChildId, ctx.childIds), anyOf(childMoves.toChildId, ctx.childIds)) ?? null,
   },
-  {
-    key: 'infogespraech', title: 'Infogespräch vor der Vormerkung', section: 'Stammdaten', table: infoVisits, via: ['childId'],
-    refs: { guidedByEmployeeId: 'wer das Gespräch geführt hat (Name wird genannt)', createdBy: EDITOR, updatedBy: EDITOR },
-    where: childIn(infoVisits.childId),
-  },
+  INFO_VISIT_AREAS_SHARED[0]!,
   {
     key: 'kontaktpersonen', title: 'Kontaktpersonen (Eltern, Abholberechtigte, Notfallkontakte)', section: 'Kontaktpersonen',
     table: childContacts, via: ['childId'], where: childIn(childContacts.childId), orderBy: [childContacts.childId, childContacts.sortOrder, childContacts.id],
@@ -286,6 +458,8 @@ export const CHILD_AREAS: AreaSpec[] = [
     key: 'ifsg', title: 'Meldungen nach § 34 IfSG (Gesundheit)', section: 'Gesundheit und Einwilligungen', table: childIfsgCases, via: ['childId'],
     refs: { createdByUserId: EDITOR, readmissionAttachmentId: 'das Attest: ein Dokument der Kinderakte (unter „Dokumente“)' },
     where: childIn(childIfsgCases.childId),
+    // „Erkrankung in der Wohngemeinschaft“: health data of another member of the household (a sibling, a parent).
+    rowMark: row => (row.kind === 'household' ? 'others' : null), freeText: ['readmissionNote'],
   },
   {
     key: 'dokumente', title: 'Dokumente der Kinderakte', section: 'Dokumente', table: childDocuments, via: ['childId'], refs: { uploadedBy: EDITOR },
@@ -300,43 +474,38 @@ export const CHILD_AREAS: AreaSpec[] = [
   },
   {
     key: 'pdf-formulare-freigaben', title: 'Freigaben der PDF-Formulare zum Ausfüllen am Tablet', section: 'Dokumente', table: childFormPdfEditors,
-    via: ['pdfId'], refs: { employeeId: 'der freigeschaltete Mitarbeiter (Name wird genannt; bei ihm unter „Als Bearbeiter erfasst“)' },
+    via: ['pdfId'], refs: { employeeId: 'der freigeschaltete Mitarbeiter (Name wird genannt; bei ihm unter „Eigene Bearbeitungen“)' },
     where: ctx => anyOf(childFormPdfEditors.pdfId, formPdfIds(ctx)), mark: 'recipients',
   },
-  {
-    key: 'infogespraech-dokumente', title: 'Unterlagen aus dem Infogespräch', section: 'Dokumente', table: visitDocuments, via: ['infoVisitId'],
-    refs: { applicantVisitId: 'bei Unterlagen eines Infogesprächs leer', uploadedBy: EDITOR },
-    where: ctx => anyOf(visitDocuments.infoVisitId, infoVisitIds(ctx)),
-    files: { blob: 'data', mime: row => String(row.mimeType), name: row => join(date(row.uploadedAt), 'Infogespräch', row.title) },
-  },
+  INFO_VISIT_AREAS_SHARED[1]!,
   {
     key: 'entwicklungsdokumentation', title: 'Entwicklungsdokumentation (erledigt am)', section: 'Entwicklung, Bögen und Gespräche',
     table: childDevelopmentDocs, via: ['childId'], refs: { doneByUserId: EDITOR, doneByEmployeeId: EDITOR_EMPLOYEE },
     where: childIn(childDevelopmentDocs.childId),
   },
-  ...formAreas('Entwicklung, Bögen und Gespräche', personFormIds),
+  ...formAreas('Entwicklung, Bögen und Gespräche'),
   {
     key: 'elterngespraeche', title: 'Elterngespräche', section: 'Entwicklung, Bögen und Gespräche', table: childParentMeetings, via: ['childId'],
     refs: { createdByUserId: EDITOR, createdByEmployeeId: EDITOR_EMPLOYEE }, where: childIn(childParentMeetings.childId),
     // The note of a parent meeting is for Leitung and Träger only.
-    rowMark: row => (typeof row.note === 'string' && row.note.trim() ? 'confidential' : null),
+    rowMark: row => (typeof row.note === 'string' && row.note.trim() ? 'confidential' : null), freeText: ['participants', 'note'],
   },
   {
     key: 'notizen', title: 'Notizen zum Kind', section: 'Entwicklung, Bögen und Gespräche', table: childNotes, via: ['childId'],
     refs: {
-      educatorEmployeeId: 'die Erzieherin / der Erzieher der Notiz (Name wird genannt; bei ihr/ihm unter „Als Bearbeiter erfasst“)',
+      educatorEmployeeId: 'die Erzieherin / der Erzieher der Notiz (Name wird genannt; bei ihr/ihm unter „Eigene Bearbeitungen“)',
       createdByUserId: EDITOR, createdByEmployeeId: EDITOR_EMPLOYEE,
     },
-    where: childIn(childNotes.childId),
+    where: childIn(childNotes.childId), freeText: ['text'],
   },
   {
     key: 'anwesenheit', title: 'Anwesenheitstage', section: 'Anwesenheit', table: childAttendanceDays, via: ['childId'],
-    where: childIn(childAttendanceDays.childId), orderBy: [childAttendanceDays.date, childAttendanceDays.id],
+    where: childIn(childAttendanceDays.childId), orderBy: [childAttendanceDays.date, childAttendanceDays.id], freeText: ['note'],
   },
   {
     key: 'anwesenheit-zeiten', title: 'Kommen und Gehen (Abholung)', section: 'Anwesenheit', table: childAttendanceStays, via: ['dayId'],
     refs: { pickedUpContactId: 'die abholende Kontaktperson (unter „Kontaktpersonen“)' },
-    where: ctx => anyOf(childAttendanceStays.dayId, attendanceDayIds(ctx)),
+    where: ctx => anyOf(childAttendanceStays.dayId, attendanceDayIds(ctx)), freeText: ['pickedUpBy'],
   },
   {
     key: 'anwesenheit-abholung', title: 'Angekündigte Abholpersonen', section: 'Anwesenheit', table: childPickupAnnouncements, via: ['dayId'],
@@ -348,7 +517,7 @@ export const CHILD_AREAS: AreaSpec[] = [
   },
   {
     key: 'anwesenheit-bemerkungen', title: 'Bemerkungen der Monatsübersicht', section: 'Anwesenheit', table: childAttendanceMonths, via: ['childId'],
-    where: childIn(childAttendanceMonths.childId), orderBy: [childAttendanceMonths.month],
+    where: childIn(childAttendanceMonths.childId), orderBy: [childAttendanceMonths.month], freeText: ['remark'],
   },
   {
     key: 'anwesenheit-aenderungen', title: 'Änderungsprotokoll der Anwesenheit', section: 'Anwesenheit', table: childAttendanceChanges,
@@ -356,37 +525,57 @@ export const CHILD_AREAS: AreaSpec[] = [
     where: childIn(childAttendanceChanges.childId), mark: 'recipients',
   },
   {
-    key: 'gruppenbuch-tage', title: 'Gruppenbuch: Tagestexte, in denen der Name vorkommt', section: 'Erwähnungen in gemeinsamen Texten (Namenssuche)',
+    key: 'gruppenbuch-tage', title: 'Gruppenbuch: Tagestexte, in denen der Name vorkommt', section: MENTIONS,
     table: groupDayNotes, via: [], where: ctx => anyOf(groupDayNotes.groupId, childGroupIds(ctx)),
     filter: (row, ctx) => mentions(ctx, row.text), mark: 'others', orderBy: [groupDayNotes.date],
   },
   {
-    key: 'gruppenbuch-wochen', title: 'Gruppenbuch: Wochenthemen, in denen der Name vorkommt', section: 'Erwähnungen in gemeinsamen Texten (Namenssuche)',
+    key: 'gruppenbuch-wochen', title: 'Gruppenbuch: Wochenthemen, in denen der Name vorkommt', section: MENTIONS,
     table: groupWeekNotes, via: [], where: ctx => anyOf(groupWeekNotes.groupId, childGroupIds(ctx)),
     filter: (row, ctx) => mentions(ctx, row.text), mark: 'others', orderBy: [groupWeekNotes.weekStart],
   },
   {
-    key: 'gruppenbuch-aenderungen', title: 'Gruppenbuch: Änderungen, in denen der Name vorkommt', section: 'Erwähnungen in gemeinsamen Texten (Namenssuche)',
+    key: 'gruppenbuch-aenderungen', title: 'Gruppenbuch: Änderungen, in denen der Name vorkommt', section: MENTIONS,
     table: groupBookChanges, via: [], refs: { changedByUserId: EDITOR, changedByEmployeeId: EDITOR_EMPLOYEE },
     where: ctx => anyOf(groupBookChanges.groupId, childGroupIds(ctx)),
     filter: (row, ctx) => mentions(ctx, row.before, row.after), mark: 'others', orderBy: [groupBookChanges.changedAt],
   },
   {
-    key: 'notizen-einrichtung', title: 'Notizen der Einrichtung, in denen der Name vorkommt', section: 'Erwähnungen in gemeinsamen Texten (Namenssuche)',
+    key: 'notizen-einrichtung', title: 'Notizen der Einrichtung, in denen der Name vorkommt', section: MENTIONS,
     table: facilityNotes, via: [], where: ctx => anyOf(facilityNotes.facilityId, personFacilityIds(ctx)),
     filter: (row, ctx) => mentions(ctx, row.text), mark: 'others',
   },
   {
-    key: 'teamsitzungen', title: 'Teamsitzungen, in denen der Name vorkommt', section: 'Erwähnungen in gemeinsamen Texten (Namenssuche)',
+    key: 'teamsitzungen', title: 'Teamsitzungen, in denen der Name vorkommt', section: MENTIONS,
     table: teamMeetings, via: [], refs: { formId: 'das Protokoll (unter „Protokolle der Teamsitzungen“)' },
     where: ctx => anyOf(teamMeetings.id, teamMeetingIds(ctx)), mark: 'others',
   },
   {
-    key: 'teamsitzungen-protokolle', title: 'Protokolle der Teamsitzungen', section: 'Erwähnungen in gemeinsamen Texten (Namenssuche)',
+    key: 'teamsitzungen-protokolle', title: 'Protokolle der Teamsitzungen', section: MENTIONS,
     table: forms, via: [], where: ctx => anyOf(forms.id, teamMinuteFormIds(ctx)), mark: 'others',
   },
-  accessAboutChild,
+  calendarMentions(MENTIONS),
+  ...OTHER_RECORDS,
+  accessAbout(ctx => or(
+    and(eq(accessLog.subjectKind, 'child'), anyOf(accessLog.subjectId, ctx.childIds)),
+    // A Datenauskunft made while the family was only an Infogespräch.
+    and(eq(accessLog.subjectKind, 'infoVisit'), anyOf(accessLog.subjectId, infoVisitIds(ctx))),
+  ) ?? null),
 ]
+
+/** A plan entry of a release snapshot as one readable line: „05.10.2026 Frühdienst 07:30–16:00“. */
+function snapshotLine(entry: { date?: unknown; label?: unknown; start?: unknown; end?: unknown }): string {
+  const time = typeof entry.start === 'number' ? `${clock(entry.start)}–${clock(entry.end)}` : ''
+  return join(germanDay(entry.date), typeof entry.label === 'string' ? entry.label : '', time)
+}
+
+/** The kind of a plan hint („short_rest|2026-10-05|7“) in German, with the rule of a Mutterschutz/Jugendarbeitsschutz hint. */
+function warningText(key: unknown): string {
+  if (typeof key !== 'string') return ''
+  const [type, , , rule] = key.split('|')
+  const label = WARNING_TYPE_LABELS[type ?? ''] ?? type ?? ''
+  return rule ? `${label} (${rule})` : label
+}
 
 export const EMPLOYEE_AREAS: AreaSpec[] = [
   {
@@ -395,7 +584,7 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
   },
   {
     key: 'zugaenge', title: 'Zugänge (Benutzerkonten)', section: 'Stammdaten', table: users, via: ['id', 'employeeId'], secret: ['passwordHash'],
-    where: ctx => anyOf(users.id, ctx.userIds),
+    where: ctx => or(anyOf(users.id, ctx.userIds), ctx.employeeId === null ? anyOf(users.employeeId, []) : eq(users.employeeId, ctx.employeeId)) ?? null,
   },
   {
     key: 'rechte-ausnahmen', title: 'Rechte: Ausnahmen für die Person', section: 'Stammdaten', table: userBundleOverrides, via: ['userId'],
@@ -447,6 +636,19 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
     where: employeeIs(entries.employeeId), orderBy: [entries.date, entries.id],
   },
   {
+    key: 'dienstplan-freigaben', title: 'Freigegebene Dienstpläne (Stand bei der Freigabe, nur die eigene Spalte)', section: 'Dienstplan, Zeiten und Urlaub',
+    table: releaseSnapshots, via: ['id'],
+    where: ctx => (ctx.employeeId === null ? null : anyOf(releaseSnapshots.id, [...snapshotParts(ctx).keys()])),
+    // Only the person's column and cells of the stored plan; the other people's stay out.
+    transform: (row, ctx) => {
+      const part = snapshotParts(ctx).get(row.id as number) ?? { employees: [], entries: [] }
+      row.data = JSON.stringify(part)
+      row.__shifts = part.entries.map(entry => snapshotLine(entry as unknown as Record<string, unknown>)).join('\n')
+    },
+    computed: [{ key: '__shifts', label: 'Dienste der Person in diesem Plan' }], overviewHidden: ['data'],
+    orderBy: [releaseSnapshots.year, releaseSnapshots.month, releaseSnapshots.id],
+  },
+  {
     key: 'aushelfen', title: 'Aushelfen in anderen Einrichtungen', section: 'Dienstplan, Zeiten und Urlaub', table: helpOuts, via: ['employeeId'],
     where: employeeIs(helpOuts.employeeId), orderBy: [helpOuts.year, helpOuts.month],
   },
@@ -468,8 +670,20 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
     table: warningRules, via: ['employeeId'], refs: { createdBy: EDITOR }, where: employeeIs(warningRules.employeeId),
   },
   {
+    key: 'warnungen-kenntnis', title: 'Hinweise im Dienstplan zur Person, die zur Kenntnis genommen wurden', section: 'Dienstplan, Zeiten und Urlaub',
+    table: warningAcks, via: ['id'],
+    // The same selection the deletion of the person uses (the key names the person: `<type>|<date>|<employeeId>`).
+    where: ctx => (ctx.employeeId === null ? null : anyOf(warningAcks.id, warningAckIds(ctx.db, ctx.employeeId))),
+    transform: (row) => { row.__warning = warningText(row.key) },
+    computed: [{ key: '__warning', label: 'Hinweis' }], overviewHidden: ['key', 'signature'], mark: 'recipients', orderBy: [warningAcks.date, warningAcks.id],
+  },
+  {
     key: 'rueckgaengig', title: 'Rückgängig-Schritte im Dienstplan (werden nach kurzer Zeit gelöscht)', section: 'Dienstplan, Zeiten und Urlaub',
-    table: planUndoSteps, via: ['userId'], secret: ['origin'], where: userIn(planUndoSteps.userId), mark: 'others',
+    table: planUndoSteps, via: ['userId'], secret: ['origin'],
+    // The person's own steps, and every other account's step that holds the person's plan rows (as their deletion does).
+    where: ctx => (ctx.userIds.length === 0 && ctx.employeeId === null ? null
+      : or(anyOf(planUndoSteps.userId, ctx.userIds), ctx.employeeId === null ? undefined : undoStepsNaming(ctx.employeeId)) ?? null),
+    mark: 'others',
   },
   {
     key: 'zeiterfassung', title: 'Zeiterfassung (Kommen und Gehen)', section: 'Dienstplan, Zeiten und Urlaub', table: timeRecords,
@@ -562,7 +776,8 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
   },
   {
     key: 'unterschriften-empfang', title: 'Unterschreiben: eigene Antworten', section: 'Personalakte: Dokumente und Unterschriften',
-    table: signRequestRecipients, via: ['employeeId'], refs: { requestId: 'die Anfrage (unter „Zum Unterschreiben gesendet“)', signedDocumentId: 'die unterschriebene Kopie (unter „Dokumente“)' },
+    table: signRequestRecipients, via: ['employeeId'],
+    refs: { requestId: 'die Anfrage (unter „Zum Unterschreiben gesendet“)', signedDocumentId: 'die unterschriebene Kopie (unter „Dokumente“)' },
     where: employeeIs(signRequestRecipients.employeeId),
   },
   {
@@ -573,7 +788,7 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
     key: 'gespraeche-boegen', title: 'Bögen der Mitarbeitergespräche', section: 'Gespräche, Unfälle und Gesundheit', table: staffTalkForms,
     via: ['talkId'], refs: { formId: 'der Bogen (unter „Bögen“)' }, where: ctx => anyOf(staffTalkForms.talkId, talkIds(ctx)),
   },
-  ...formAreas('Gespräche, Unfälle und Gesundheit', personFormIds),
+  ...formAreas('Gespräche, Unfälle und Gesundheit'),
   {
     key: 'bem', title: 'Betriebliches Eingliederungsmanagement (BEM)', section: 'Gespräche, Unfälle und Gesundheit', table: bemProcesses,
     via: ['employeeId'], where: employeeIs(bemProcesses.employeeId),
@@ -587,21 +802,7 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
     key: 'mutterschutz', title: 'Mutterschutz', section: 'Gespräche, Unfälle und Gesundheit', table: maternityCases, via: ['employeeId'],
     where: employeeIs(maternityCases.employeeId),
   },
-  {
-    key: 'bewerbung', title: 'Bewerbung, Hospitation oder Praktikum', section: 'Bewerbung', table: applicantVisits, via: ['employeeId'],
-    refs: { mentorEmployeeId: 'die Mentorin / der Mentor (Name wird genannt)', createdBy: EDITOR, updatedBy: EDITOR },
-    where: ctx => anyOf(applicantVisits.id, applicantIds(ctx)),
-  },
-  {
-    key: 'bewerbung-termine', title: 'Termine der Bewerbung', section: 'Bewerbung', table: applicantVisitDays, via: ['visitId'],
-    where: ctx => anyOf(applicantVisitDays.visitId, applicantIds(ctx)),
-  },
-  {
-    key: 'bewerbung-unterlagen', title: 'Bewerbungsunterlagen', section: 'Bewerbung', table: visitDocuments, via: ['applicantVisitId'],
-    refs: { infoVisitId: 'bei Bewerbungsunterlagen leer', uploadedBy: EDITOR },
-    where: ctx => anyOf(visitDocuments.applicantVisitId, applicantIds(ctx)),
-    files: { blob: 'data', mime: row => String(row.mimeType), name: row => join(date(row.uploadedAt), 'Bewerbung', row.title) },
-  },
+  ...APPLICATION_AREAS,
   {
     key: 'teamsitzungen-teilnahme', title: 'Teilnahme an Teamsitzungen (Protokoll gelesen)', section: 'Teamsitzungen und Erwähnungen',
     table: teamMeetingParticipants, via: ['employeeId'], refs: { meetingId: 'die Teamsitzung (unter „Teamsitzungen“)' },
@@ -622,15 +823,23 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
     filter: (row, ctx) => mentions(ctx, row.info1, row.info2), mark: 'others', orderBy: [dayNotes.date],
   },
   {
-    key: 'zugriffe', title: 'Zugriffsprotokoll: wer die Daten geöffnet, geändert, gedruckt oder exportiert hat', section: 'Zugriffe und Empfänger',
-    table: accessLog, via: ['subjectId'], refs: { actorUserId: 'das Konto, das zugegriffen hat (Empfänger)' },
-    where: ctx => or(
-      ctx.employeeId === null ? sql`0` : and(eq(accessLog.subjectKind, 'employee'), eq(accessLog.subjectId, ctx.employeeId)),
-      and(eq(accessLog.subjectKind, 'user'), anyOf(accessLog.subjectId, ctx.userIds)),
-      and(eq(accessLog.subjectKind, 'applicant'), anyOf(accessLog.subjectId, applicantIds(ctx))),
-    ) ?? null,
-    mark: 'recipients', orderBy: [accessLog.at, accessLog.id],
+    key: 'plan-infos-aenderungen', title: 'Änderungen der Infozeilen, in denen der Name vorkommt', section: 'Teamsitzungen und Erwähnungen',
+    table: changeLog, via: [], where: ctx => (ctx.namePattern ? and(anyOf(changeLog.facilityId, personFacilityIds(ctx)), isNull(changeLog.employeeId)) ?? null : null),
+    filter: (row, ctx) => mentions(ctx, row.before, row.after), mark: 'others', orderBy: [changeLog.changedAt, changeLog.id],
   },
+  calendarMentions('Teamsitzungen und Erwähnungen'),
+  {
+    key: 'kasse-protokoll', title: 'Kassenbuch: eigene Buchungen und Abschlüsse (Protokoll)', section: 'Teamsitzungen und Erwähnungen',
+    table: cashLog, via: [],
+    // The cash book names its actor by the user name (cashLog.ts).
+    where: ctx => (usernames(ctx).length ? inArray(cashLog.actor, usernames(ctx)) : null),
+    mark: 'others', orderBy: [cashLog.at, cashLog.id],
+  },
+  accessAbout(ctx => or(
+    ctx.employeeId === null ? anyOf(accessLog.subjectId, []) : and(eq(accessLog.subjectKind, 'employee'), eq(accessLog.subjectId, ctx.employeeId)),
+    and(eq(accessLog.subjectKind, 'user'), anyOf(accessLog.subjectId, ctx.userIds)),
+    and(eq(accessLog.subjectKind, 'applicant'), anyOf(accessLog.subjectId, applicantIds(ctx))),
+  ) ?? null),
   {
     key: 'zugriffe-eigene', title: 'Zugriffsprotokoll: eigene Zugriffe und Anmeldungen', section: 'Zugriffe und Empfänger', table: accessLog,
     via: ['actorUserId'],
@@ -643,6 +852,24 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
   },
 ]
 
+/** An applicant (Bewerbung, Hospitation, Praktikum) who was never hired: the application, its forms and its log. */
+export const APPLICANT_AREAS: AreaSpec[] = [
+  ...APPLICATION_AREAS,
+  ...formAreas('Bewerbung'),
+  accessAbout(ctx => and(eq(accessLog.subjectKind, 'applicant'), anyOf(accessLog.subjectId, applicantIds(ctx))) ?? null),
+]
+
+/** A family of an Infogespräch that never became a child record: the visit, its documents and forms, the log. */
+export const INFO_VISIT_AREAS: AreaSpec[] = [
+  ...INFO_VISIT_AREAS_SHARED,
+  ...formAreas('Infogespräch'),
+  accessAbout(ctx => and(eq(accessLog.subjectKind, 'infoVisit'), anyOf(accessLog.subjectId, infoVisitIds(ctx))) ?? null),
+]
+
+export const AREAS_BY_KIND: Record<ExportKind, AreaSpec[]> = {
+  child: CHILD_AREAS, employee: EMPLOYEE_AREAS, applicant: APPLICANT_AREAS, infoVisit: INFO_VISIT_AREAS,
+}
+
 export interface ActorColumn {
   table: SQLiteTable
   /** The JS key of the column. */
@@ -654,113 +881,122 @@ export interface ActorColumn {
 }
 
 /**
- * „Als Bearbeiter erfasst“: columns that name an account or an employee as the one who did something to the data of
- * other people (uploaded, changed, released, confirmed …). The export counts them per column – it does not copy the
- * other people's records into the Auskunft (Art. 15 Abs. 4 DSGVO); the Träger can look them up if asked.
+ * „Eigene Bearbeitungen“: columns that name an account or an employee as the one who did something to the data of
+ * other people (uploaded, changed, released, confirmed …). The Auskunft lists every such row with when, what and whose
+ * record (the person's own actions are their personal data, Art. 15), marked as data of others – not the other people's
+ * records themselves.
  */
 export const ACTOR_COLUMNS: ActorColumn[] = [
-  { table: entries, column: 'updatedBy', target: 'user', what: 'Dienstplan-Einträge zuletzt geändert' },
-  { table: monthPlans, column: 'releasedBy', target: 'user', what: 'Dienstpläne freigegeben (aktueller Stand)' },
-  { table: releaseSnapshots, column: 'releasedBy', target: 'user', what: 'Dienstpläne freigegeben (alle Freigaben)' },
-  { table: changeLog, column: 'changedBy', target: 'user', what: 'Dienstplan-Änderungen vorgenommen' },
+  { table: entries, column: 'updatedBy', target: 'user', what: 'Dienstplan-Eintrag zuletzt geändert' },
+  { table: monthPlans, column: 'releasedBy', target: 'user', what: 'Dienstplan freigegeben (aktueller Stand)' },
+  { table: releaseSnapshots, column: 'releasedBy', target: 'user', what: 'Dienstplan freigegeben' },
+  { table: changeLog, column: 'changedBy', target: 'user', what: 'Dienstplan geändert' },
   { table: timeRecords, column: 'editedBy', target: 'user', what: 'Zeiterfassung bearbeitet' },
   { table: offlineStamps, column: 'checkedBy', target: 'user', what: 'Offline-Stempel geprüft' },
   { table: timeRecordChanges, column: 'actorId', target: 'user', what: 'Zeiterfassung korrigiert' },
-  { table: leaveRequests, column: 'createdBy', target: 'user', what: 'Urlaubsanträge angelegt' },
-  { table: leaveRequests, column: 'decidedBy', target: 'user', what: 'Urlaubsanträge entschieden' },
-  { table: leaveForfeitReceipts, column: 'readBy', target: 'user', what: 'Resturlaub-Hinweise als gelesen bestätigt' },
-  { table: requiredInspections, column: 'recordedBy', target: 'user', what: 'Einsicht in Pflichtdokumente vermerkt' },
-  { table: employeeDocuments, column: 'uploadedBy', target: 'user', what: 'Dokumente in Personalakten hochgeladen' },
+  { table: leaveRequests, column: 'createdBy', target: 'user', what: 'Urlaubsantrag angelegt' },
+  { table: leaveRequests, column: 'decidedBy', target: 'user', what: 'Urlaubsantrag entschieden' },
+  { table: leaveForfeitReceipts, column: 'readBy', target: 'user', what: 'Resturlaub-Hinweis als gelesen bestätigt' },
+  { table: requiredInspections, column: 'recordedBy', target: 'user', what: 'Einsicht in Pflichtdokument vermerkt' },
+  { table: employeeDocuments, column: 'uploadedBy', target: 'user', what: 'Dokument in Personalakte hochgeladen' },
   { table: earlySickLeaves, column: 'createdBy', target: 'user', what: '„Im Dienst erkrankt“ eingetragen' },
-  { table: children, column: 'masterUpdatedBy', target: 'user', what: 'Stammdaten von Kinderakten zuletzt geändert' },
-  { table: children, column: 'contactsUpdatedBy', target: 'user', what: 'Kontaktpersonen von Kinderakten zuletzt geändert' },
-  { table: children, column: 'healthUpdatedBy', target: 'user', what: 'Gesundheitsangaben von Kinderakten zuletzt geändert' },
-  { table: children, column: 'consentsUpdatedBy', target: 'user', what: 'Einwilligungen von Kinderakten zuletzt geändert' },
-  { table: children, column: 'keyEducatorId', target: 'employee', what: 'Bezugserzieher/in von Kindern' },
-  { table: childGroupChanges, column: 'createdBy', target: 'user', what: 'Gruppenwechsel von Kindern eingetragen' },
-  { table: childDocuments, column: 'uploadedBy', target: 'user', what: 'Dokumente in Kinderakten hochgeladen' },
-  { table: childDevelopmentDocs, column: 'doneByUserId', target: 'user', what: 'Entwicklungsdokumentationen erledigt (Konto)' },
-  { table: childDevelopmentDocs, column: 'doneByEmployeeId', target: 'employee', what: 'Entwicklungsdokumentationen erledigt' },
-  { table: childIfsgCases, column: 'createdByUserId', target: 'user', what: 'Meldungen nach § 34 IfSG eingetragen' },
-  { table: ifsgDocuments, column: 'uploadedBy', target: 'user', what: 'Unterlagen des Gesundheitsamts hochgeladen' },
-  { table: childParentMeetings, column: 'createdByUserId', target: 'user', what: 'Elterngespräche eingetragen (Konto)' },
-  { table: childParentMeetings, column: 'createdByEmployeeId', target: 'employee', what: 'Elterngespräche eingetragen' },
-  { table: childNotes, column: 'createdByUserId', target: 'user', what: 'Notizen zu Kindern geschrieben (Konto)' },
-  { table: childNotes, column: 'createdByEmployeeId', target: 'employee', what: 'Notizen zu Kindern geschrieben' },
-  { table: childNotes, column: 'educatorEmployeeId', target: 'employee', what: 'als Erzieher/in in Notizen zu Kindern genannt' },
-  { table: childAttendanceChanges, column: 'changedByUserId', target: 'user', what: 'Anwesenheit von Kindern geändert (Konto)' },
-  { table: childAttendanceChanges, column: 'changedByEmployeeId', target: 'employee', what: 'Anwesenheit von Kindern geändert' },
-  { table: childMoves, column: 'movedByUserId', target: 'user', what: 'Kinder in andere Einrichtungen verschoben' },
+  { table: children, column: 'masterUpdatedBy', target: 'user', what: 'Stammdaten einer Kinderakte geändert' },
+  { table: children, column: 'contactsUpdatedBy', target: 'user', what: 'Kontaktpersonen einer Kinderakte geändert' },
+  { table: children, column: 'healthUpdatedBy', target: 'user', what: 'Gesundheitsangaben einer Kinderakte geändert' },
+  { table: children, column: 'consentsUpdatedBy', target: 'user', what: 'Einwilligungen einer Kinderakte geändert' },
+  { table: children, column: 'keyEducatorId', target: 'employee', what: 'Bezugserzieher/in eines Kindes' },
+  { table: childGroupChanges, column: 'createdBy', target: 'user', what: 'Gruppenwechsel eines Kindes eingetragen' },
+  { table: childDocuments, column: 'uploadedBy', target: 'user', what: 'Dokument in Kinderakte hochgeladen' },
+  { table: childDevelopmentDocs, column: 'doneByUserId', target: 'user', what: 'Entwicklungsdokumentation erledigt (Konto)' },
+  { table: childDevelopmentDocs, column: 'doneByEmployeeId', target: 'employee', what: 'Entwicklungsdokumentation erledigt' },
+  { table: childIfsgCases, column: 'createdByUserId', target: 'user', what: 'Meldung nach § 34 IfSG eingetragen' },
+  { table: ifsgDocuments, column: 'uploadedBy', target: 'user', what: 'Unterlage des Gesundheitsamts hochgeladen' },
+  { table: childParentMeetings, column: 'createdByUserId', target: 'user', what: 'Elterngespräch eingetragen (Konto)' },
+  { table: childParentMeetings, column: 'createdByEmployeeId', target: 'employee', what: 'Elterngespräch eingetragen' },
+  { table: childNotes, column: 'createdByUserId', target: 'user', what: 'Notiz zu einem Kind geschrieben (Konto)' },
+  { table: childNotes, column: 'createdByEmployeeId', target: 'employee', what: 'Notiz zu einem Kind geschrieben' },
+  { table: childNotes, column: 'educatorEmployeeId', target: 'employee', what: 'als Erzieher/in in einer Notiz genannt' },
+  { table: childAttendanceChanges, column: 'changedByUserId', target: 'user', what: 'Anwesenheit eines Kindes geändert (Konto)' },
+  { table: childAttendanceChanges, column: 'changedByEmployeeId', target: 'employee', what: 'Anwesenheit eines Kindes geändert' },
+  { table: childMoves, column: 'movedByUserId', target: 'user', what: 'Kind in andere Einrichtung verschoben' },
   { table: groupBookChanges, column: 'changedByUserId', target: 'user', what: 'Gruppenbuch geändert (Konto)' },
   { table: groupBookChanges, column: 'changedByEmployeeId', target: 'employee', what: 'Gruppenbuch geändert' },
-  { table: printTemplates, column: 'uploadedBy', target: 'user', what: 'Vorlagen hochgeladen' },
-  { table: staffingOverrides, column: 'updatedBy', target: 'user', what: 'Personalschlüssel-Werte geändert' },
-  { table: warningAcks, column: 'acknowledgedBy', target: 'user', what: 'Hinweise im Dienstplan zur Kenntnis genommen' },
-  { table: warningRules, column: 'createdBy', target: 'user', what: 'Hinweise im Dienstplan ausgeblendet' },
-  { table: setupHidden, column: 'hiddenBy', target: 'user', what: '„Was noch fehlt“: Punkte ausgeblendet' },
-  { table: cashEntries, column: 'createdBy', target: 'user', what: 'Kassenbuchungen angelegt' },
-  { table: forms, column: 'createdByUserId', target: 'user', what: 'Unfallanzeigen ausgefüllt (Konto)' },
-  { table: forms, column: 'createdByEmployeeId', target: 'employee', what: 'Unfallanzeigen ausgefüllt' },
-  { table: formAttachments, column: 'uploadedByUserId', target: 'user', what: 'Anhänge an Unfallanzeigen hochgeladen (Konto)' },
-  { table: formAttachments, column: 'uploadedByEmployeeId', target: 'employee', what: 'Anhänge an Unfallanzeigen hochgeladen' },
-  { table: formReads, column: 'userId', target: 'user', what: 'Bögen geöffnet (Konto)' },
-  { table: formReads, column: 'employeeId', target: 'employee', what: 'Bögen geöffnet (Tablet)' },
-  { table: formEditors, column: 'employeeId', target: 'employee', what: 'zum Ausfüllen von Bögen freigeschaltet' },
-  { table: childFormPdfEditors, column: 'employeeId', target: 'employee', what: 'zum Ausfüllen von PDF-Formularen freigeschaltet' },
-  { table: staffTalks, column: 'createdBy', target: 'user', what: 'Mitarbeitergespräche angelegt' },
-  { table: contacts, column: 'updatedBy', target: 'user', what: 'Adressbuch-Kontakte geändert' },
-  { table: knowledgeEntries, column: 'createdBy', target: 'user', what: 'Wissen-Einträge angelegt' },
-  { table: knowledgeEntries, column: 'updatedBy', target: 'user', what: 'Wissen-Einträge geändert' },
-  { table: schoolDistrictLists, column: 'createdBy', target: 'user', what: 'Schulbezirkslisten angelegt' },
-  { table: schoolDistrictLists, column: 'updatedBy', target: 'user', what: 'Schulbezirkslisten geändert' },
-  { table: signRequests, column: 'createdBy', target: 'user', what: 'Dokumente zum Unterschreiben gesendet' },
-  { table: infoVisits, column: 'createdBy', target: 'user', what: 'Infogespräche angelegt' },
-  { table: infoVisits, column: 'updatedBy', target: 'user', what: 'Infogespräche geändert' },
-  { table: infoVisits, column: 'guidedByEmployeeId', target: 'employee', what: 'Infogespräche geführt' },
-  { table: applicantVisits, column: 'createdBy', target: 'user', what: 'Bewerbungen angelegt' },
-  { table: applicantVisits, column: 'updatedBy', target: 'user', what: 'Bewerbungen geändert' },
-  { table: applicantVisits, column: 'mentorEmployeeId', target: 'employee', what: 'Mentor/in bei Bewerbungen und Praktika' },
-  { table: visitDocuments, column: 'uploadedBy', target: 'user', what: 'Unterlagen von Infogesprächen und Bewerbungen hochgeladen' },
-  { table: terminalUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet gerade mit PIN aufgeschlossen (Kinderakten)' },
-  { table: signUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet gerade zum Unterschreiben aufgeschlossen' },
+  { table: printTemplates, column: 'uploadedBy', target: 'user', what: 'Vorlage hochgeladen' },
+  { table: staffingOverrides, column: 'updatedBy', target: 'user', what: 'Personalschlüssel-Wert geändert' },
+  { table: warningAcks, column: 'acknowledgedBy', target: 'user', what: 'Hinweis im Dienstplan zur Kenntnis genommen' },
+  { table: warningRules, column: 'createdBy', target: 'user', what: 'Hinweis im Dienstplan ausgeblendet' },
+  { table: setupHidden, column: 'hiddenBy', target: 'user', what: '„Was noch fehlt“: Punkt ausgeblendet' },
+  { table: cashEntries, column: 'createdBy', target: 'user', what: 'Kassenbuchung angelegt' },
+  { table: forms, column: 'createdByUserId', target: 'user', what: 'Unfallanzeige ausgefüllt (Konto)' },
+  { table: forms, column: 'createdByEmployeeId', target: 'employee', what: 'Unfallanzeige ausgefüllt' },
+  { table: formAttachments, column: 'uploadedByUserId', target: 'user', what: 'Anhang an Unfallanzeige hochgeladen (Konto)' },
+  { table: formAttachments, column: 'uploadedByEmployeeId', target: 'employee', what: 'Anhang an Unfallanzeige hochgeladen' },
+  { table: formReads, column: 'userId', target: 'user', what: 'Bogen geöffnet (Konto)' },
+  { table: formReads, column: 'employeeId', target: 'employee', what: 'Bogen geöffnet (Tablet)' },
+  { table: formEditors, column: 'employeeId', target: 'employee', what: 'zum Ausfüllen eines Bogens freigeschaltet' },
+  { table: childFormPdfEditors, column: 'employeeId', target: 'employee', what: 'zum Ausfüllen eines PDF-Formulars freigeschaltet' },
+  { table: staffTalks, column: 'createdBy', target: 'user', what: 'Mitarbeitergespräch angelegt' },
+  { table: contacts, column: 'updatedBy', target: 'user', what: 'Adressbuch-Kontakt geändert' },
+  { table: knowledgeEntries, column: 'createdBy', target: 'user', what: 'Wissen-Eintrag angelegt' },
+  { table: knowledgeEntries, column: 'updatedBy', target: 'user', what: 'Wissen-Eintrag geändert' },
+  { table: schoolDistrictLists, column: 'createdBy', target: 'user', what: 'Schulbezirksliste angelegt' },
+  { table: schoolDistrictLists, column: 'updatedBy', target: 'user', what: 'Schulbezirksliste geändert' },
+  { table: signRequests, column: 'createdBy', target: 'user', what: 'Dokument zum Unterschreiben gesendet' },
+  { table: infoVisits, column: 'createdBy', target: 'user', what: 'Infogespräch angelegt' },
+  { table: infoVisits, column: 'updatedBy', target: 'user', what: 'Infogespräch geändert' },
+  { table: infoVisits, column: 'guidedByEmployeeId', target: 'employee', what: 'Infogespräch geführt' },
+  { table: applicantVisits, column: 'createdBy', target: 'user', what: 'Bewerbung angelegt' },
+  { table: applicantVisits, column: 'updatedBy', target: 'user', what: 'Bewerbung geändert' },
+  { table: applicantVisits, column: 'mentorEmployeeId', target: 'employee', what: 'Mentor/in bei einer Bewerbung oder einem Praktikum' },
+  { table: visitDocuments, column: 'uploadedBy', target: 'user', what: 'Unterlage eines Infogesprächs oder einer Bewerbung hochgeladen' },
+  { table: terminalUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet mit PIN aufgeschlossen (Kinderakten, gerade offen)' },
+  { table: signUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet zum Unterschreiben aufgeschlossen (gerade offen)' },
 ]
 
 /**
- * Columns pointing at a person that the Auskunft leaves out, with the reason (shown in the Hinweise of the Übersicht as
- * well, so the Träger can explain it).
+ * Columns pointing at a person that the Auskunft leaves out, with the reason in plain German (shown under „Was die
+ * Auskunft nicht enthält“ for the kinds it concerns).
  */
-export const EXCLUDED_COLUMNS: { table: SQLiteTable; column: string; reason: string }[] = [
+export const EXCLUDED_COLUMNS: { table: SQLiteTable; column: string; reason: string; kinds: ExportKind[] }[] = [
   {
-    table: terminalUnlocks, column: 'terminalUserId',
-    reason: 'Konto des Stempel-Tablets (kein Mensch); die Entsperrung selbst steht unter „Als Bearbeiter erfasst“',
+    table: terminalUnlocks, column: 'terminalUserId', kinds: [],
+    reason: 'das Konto des Stempel-Tablets (kein Mensch); das Aufschließen selbst steht unter „Eigene Bearbeitungen“',
   },
   {
-    table: signUnlocks, column: 'terminalUserId',
-    reason: 'Konto des Stempel-Tablets (kein Mensch); die Entsperrung selbst steht unter „Als Bearbeiter erfasst“',
+    table: signUnlocks, column: 'terminalUserId', kinds: [],
+    reason: 'das Konto des Stempel-Tablets (kein Mensch); das Aufschließen selbst steht unter „Eigene Bearbeitungen“',
   },
   {
-    table: staffLists, column: 'employeeIds',
-    reason: 'gespeicherte Mitarbeiter-Liste: nur die Auswahl (Nummern), die Daten liest die Liste beim Öffnen aus der Personalakte',
+    table: staffLists, column: 'employeeIds', kinds: ['employee'],
+    reason: 'gespeicherte Mitarbeiter-Listen: Sie enthalten nur die Auswahl der Personen; ihre Angaben stehen in dieser Auskunft',
   },
   {
-    table: contactTargets, column: 'contactId',
-    reason: 'Adressbuch der Einrichtung (geschäftliche Kontakte wie Schulen und Ämter), nicht die Kontaktpersonen eines Kindes',
+    table: contactTargets, column: 'contactId', kinds: [],
+    reason: 'das Adressbuch der Einrichtung (Schulen, Ämter), nicht die Kontaktpersonen eines Kindes',
   },
   {
-    table: contactTargetGroups, column: 'contactId',
-    reason: 'Adressbuch der Einrichtung (geschäftliche Kontakte wie Schulen und Ämter), nicht die Kontaktpersonen eines Kindes',
+    table: contactTargetGroups, column: 'contactId', kinds: [],
+    reason: 'das Adressbuch der Einrichtung (Schulen, Ämter), nicht die Kontaktpersonen eines Kindes',
   },
   {
-    table: schoolDistricts, column: 'contactId',
-    reason: 'Schulbezirksliste: verweist auf eine Schule im Adressbuch, keine Personendaten',
+    table: schoolDistricts, column: 'contactId', kinds: [],
+    reason: 'die Schulbezirksliste: Sie verweist auf eine Schule im Adressbuch und enthält keine Personendaten',
   },
 ]
 
-/**
- * What the Auskunft does not contain although it may hold the person's data in another form, for the Hinweise.
- */
-export const NOT_INCLUDED_NOTES = [
-  'Freigegebene Dienstpläne werden als Kopie des ganzen Monats für alle Mitarbeitenden aufbewahrt; die Dienste der Person stehen unter „Dienstplan-Einträge“.',
-  'Datensicherungen enthalten dieselben Daten wie die App zum Zeitpunkt der Sicherung (höchstens 14 Tage alt).',
-  'Namen, die nur als Text gespeichert sind (z. B. „geändert von“), werden genannt, wo sie bei den Daten der Person stehen; gemeinsame Texte (Gruppenbuch, Teamsitzungen, Notizen, Infozeilen) wurden nach dem Namen durchsucht.',
+/** Tables reached from a child by ON DELETE CASCADE that the Auskunft does not export, with the reason. */
+export const CHILD_CASCADE_EXCLUDED: { table: SQLiteTable; reason: string }[] = [
+  { table: staffTalkForms, reason: 'reached only through forms: a Bogen of a child is never the Bogen of a staff talk' },
+  {
+    table: teamMeetingParticipants,
+    reason: 'reached only through forms → team_meetings: the minutes of a team meeting never belong to a child (they are searched by name)',
+  },
 ]
+
+/** What the Auskunft does not contain although it may hold the person's data in another form, per kind, for the Hinweise. */
+export function notIncludedNotes(kind: ExportKind): string[] {
+  return [
+    'Datensicherungen enthalten dieselben Daten wie die App zum Zeitpunkt der Sicherung (höchstens 14 Tage alt).',
+    ...EXCLUDED_COLUMNS.filter(entry => entry.kinds.includes(kind)).map(entry => `Nicht enthalten: ${entry.reason}.`),
+  ]
+}

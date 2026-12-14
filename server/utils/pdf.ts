@@ -1,4 +1,4 @@
-import { chromium, type Browser } from 'playwright-core'
+import { chromium, type Browser, type BrowserContext, type BrowserContextOptions } from 'playwright-core'
 
 /**
  * Print views that may be turned into a PDF: every page under /print (the plan, the child printouts under
@@ -24,11 +24,17 @@ function internalOrigin(): string {
 
 let browser: Promise<Browser> | null = null
 let idleTimer: ReturnType<typeof setTimeout> | null = null
+/** Renders in progress: the browser is only closed when none is running (a long Übersicht must not lose it midway). */
+let active = 0
 /** The browser is started on first use and closed again after a quiet minute, so it costs memory only briefly. */
 const IDLE_MS = 60_000
+/** The longest a PDF of the Datenauskunft may take; then the ZIP holds the Übersicht as HTML instead. */
+const HTML_PDF_TIMEOUT_MS = 120_000
 
 function useBrowser(): Promise<Browser> {
   if (idleTimer) clearTimeout(idleTimer)
+  idleTimer = null
+  active++
   // Docker gives /dev/shm only 64 MB; Chromium then uses /tmp instead.
   browser ??= chromium.launch({ args: ['--disable-dev-shm-usage'] }).catch((error) => {
     browser = null
@@ -38,45 +44,68 @@ function useBrowser(): Promise<Browser> {
 }
 
 function releaseLater(): void {
+  active = Math.max(0, active - 1)
+  if (active > 0) return
   if (idleTimer) clearTimeout(idleTimer)
   idleTimer = setTimeout(() => {
+    idleTimer = null
+    if (active > 0) return
     const closing = browser
     browser = null
     closing?.then(open => open.close()).catch(() => undefined)
   }, IDLE_MS)
 }
 
+/** `work`, or a rejection after `ms` (Playwright's page.pdf has no timeout of its own). */
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('pdf_timeout')), ms) })
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
+}
+
+/** Runs `work` in a fresh browser context; the context is closed and the browser released (counted) whatever happens. */
+async function inContext<T>(options: BrowserContextOptions, work: (context: BrowserContext) => Promise<T>): Promise<T> {
+  const opened = useBrowser()
+  try {
+    const context = await (await opened).newContext(options)
+    try {
+      return await work(context)
+    }
+    finally {
+      await context.close().catch(() => undefined)
+    }
+  }
+  finally {
+    releaseLater()
+  }
+}
+
 /**
  * Renders a self-contained HTML document as an A4 PDF with page numbers – the „Übersicht“ of the Datenauskunft
  * (server/services/dataExport.ts), built on the server from data the Träger may see. The page gets no cookies and no
  * origin, JavaScript is off and every request it would make is refused, so nothing in the data can load or run anything.
+ * Fails after HTML_PDF_TIMEOUT_MS (the caller then keeps the HTML).
  */
-export async function renderHtmlPdf(html: string): Promise<Buffer> {
-  const context = await (await useBrowser()).newContext({ javaScriptEnabled: false })
-  try {
+export function renderHtmlPdf(html: string): Promise<Buffer> {
+  return inContext({ javaScriptEnabled: false }, async (context) => {
     await context.route('**/*', route => route.abort())
     const page = await context.newPage()
-    await page.setContent(html, { waitUntil: 'load', timeout: 120_000 })
+    await page.setContent(html, { waitUntil: 'load', timeout: HTML_PDF_TIMEOUT_MS })
     await page.emulateMedia({ media: 'print' })
-    return await page.pdf({
+    return await withTimeout(page.pdf({
       format: 'A4', printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
       footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#555">Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div>', tagged: true,
-    })
-  }
-  finally {
-    await context.close().catch(() => undefined)
-    releaseLater()
-  }
+    }), HTML_PDF_TIMEOUT_MS)
+  })
 }
 
 /**
  * Renders one of the app's print pages as a PDF, signed in as the requesting user (their cookies are passed on),
  * so the page shows exactly what that user may see and print.
  */
-export async function renderPdf(path: string, cookieHeader: string | undefined): Promise<Buffer> {
+export function renderPdf(path: string, cookieHeader: string | undefined): Promise<Buffer> {
   const origin = internalOrigin()
-  const context = await (await useBrowser()).newContext()
-  try {
+  return inContext({}, async (context) => {
     const cookies = (cookieHeader ?? '').split(';').map(part => part.trim()).filter(Boolean).map((part) => {
       const index = part.indexOf('=')
       return { name: part.slice(0, index), value: part.slice(index + 1), url: origin }
@@ -90,9 +119,5 @@ export async function renderPdf(path: string, cookieHeader: string | undefined):
     if (reached.pathname + reached.search !== path) throw createError({ statusCode: 403, statusMessage: 'forbidden', data: { code: 'forbidden' } })
     await page.emulateMedia({ media: 'print' })
     return await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true })
-  }
-  finally {
-    await context.close().catch(() => undefined)
-    releaseLater()
-  }
+  })
 }

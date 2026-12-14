@@ -12,7 +12,7 @@ import type { Db } from '../db/client'
 import {
   balanceAdjustments, bemProcesses, calendarEventEmployees, changeLog, childAttendanceChanges, childDevelopmentDocs, childFormPdfEditors, childNotes, childParentMeetings, children,
   earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays,
-  formAttachments, formEditors, forms, knowledgeConfirmations, longAbsences, maternityCases, signRequestRecipients, signUnlocks, parentalLeaveBirths, parentalLeaves,
+  formAttachments, formEditors, forms, knowledgeConfirmations, longAbsences, maternityCases, signRequestRecipients, signRequests, signUnlocks, parentalLeaveBirths, parentalLeaves,
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
   formReads, releaseSnapshots, requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes,
   staffTalkForms, staffTalks, terminalUnlocks, timeDayNotes, timeRecordChanges, timeRecords, users, warningAcks,
@@ -29,17 +29,38 @@ const EMPLOYEE_WARNING_TYPES = new Set([
   'youth_birth_year', 'youth_birthday', 'long_absence_duty', 'training_conflict',
 ])
 
+/** The employee's column and cells of a release snapshot (what dropFromSnapshots removes, what the Datenauskunft shows). */
+export function snapshotPartOf(data: SnapshotData, employeeId: number): Pick<SnapshotData, 'employees' | 'entries'> {
+  return {
+    employees: data.employees.filter(employee => employee.id === employeeId),
+    entries: data.entries.filter(entry => entry.employeeId === employeeId),
+  }
+}
+
+/**
+ * The release snapshots of every facility that hold the employee (home, former home, help-out plans), with the
+ * employee's part: the same selection dropFromSnapshots deletes from (server/services/dataExport.ts exports it).
+ */
+export function employeeSnapshotParts(db: Db, employeeId: number): Map<number, Pick<SnapshotData, 'employees' | 'entries'>> {
+  const parts = new Map<number, Pick<SnapshotData, 'employees' | 'entries'>>()
+  for (const row of db.select({ id: releaseSnapshots.id, data: releaseSnapshots.data }).from(releaseSnapshots).all()) {
+    const part = snapshotPartOf(JSON.parse(row.data) as SnapshotData, employeeId)
+    if (part.employees.length > 0 || part.entries.length > 0) parts.set(row.id, part)
+  }
+  return parts
+}
+
 /** Release snapshots of every facility (home, former home, help-out plans) without the employee's column and cells. */
 function dropFromSnapshots(db: Db, employeeId: number): void {
-  for (const row of db.select({ id: releaseSnapshots.id, data: releaseSnapshots.data }).from(releaseSnapshots).all()) {
+  for (const id of employeeSnapshotParts(db, employeeId).keys()) {
+    const row = db.select({ data: releaseSnapshots.data }).from(releaseSnapshots).where(eq(releaseSnapshots.id, id)).get()!
     const data = JSON.parse(row.data) as SnapshotData
     const kept = {
       ...data,
       employees: data.employees.filter(employee => employee.id !== employeeId),
       entries: data.entries.filter(entry => entry.employeeId !== employeeId),
     }
-    if (kept.employees.length === data.employees.length && kept.entries.length === data.entries.length) continue
-    db.update(releaseSnapshots).set({ data: JSON.stringify(kept) }).where(eq(releaseSnapshots.id, row.id)).run()
+    db.update(releaseSnapshots).set({ data: JSON.stringify(kept) }).where(eq(releaseSnapshots.id, id)).run()
   }
 }
 
@@ -48,7 +69,7 @@ function dropFromSnapshots(db: Db, employeeId: number): void {
  * Mutterschutz and Jugendarbeitsschutz hints name the rule after the employee (`maternity|<date>|<employeeId>|<rule>`,
  * `youth|…`).
  */
-function warningAckIds(db: Db, employeeId: number): number[] {
+export function warningAckIds(db: Db, employeeId: number): number[] {
   return db.select({ id: warningAcks.id, key: warningAcks.key }).from(warningAcks)
     .where(or(
       like(warningAcks.key, `%|${employeeId}`), like(warningAcks.key, `maternity|%|${employeeId}|%`),
@@ -490,13 +511,18 @@ const DELETE_CATEGORY: Record<RetentionCategory, (tx: Db, employeeId: number) =>
   maternity: deleteMaternityData, paidOvertime: deletePaidOvertimeData,
 }
 
+/** The „Rückgängig“ steps (of any account) whose scope or rows name the employee: what dropUndoSteps deletes. */
+export function undoStepsNaming(employeeId: number): SQL {
+  const named = `%"employeeId":${employeeId},%`
+  return or(like(planUndoSteps.scope, named), like(planUndoSteps.before, named), like(planUndoSteps.after, named))!
+}
+
 /**
  * „Rückgängig“ in the Dienstplan: the steps holding the person's plan rows (kept at most 12 hours) – with the person,
  * and with any category deleted (they may hold its rows, e.g. sick days or Sonderurlaub texts).
  */
 function dropUndoSteps(tx: Db, employeeId: number): void {
-  const named = `%"employeeId":${employeeId},%`
-  tx.delete(planUndoSteps).where(or(like(planUndoSteps.scope, named), like(planUndoSteps.before, named), like(planUndoSteps.after, named))).run()
+  tx.delete(planUndoSteps).where(undoStepsNaming(employeeId)).run()
 }
 
 /** Runs the given categories in their order; answers the changed rows per category (0 for those not run). */
@@ -526,3 +552,14 @@ export function deleteEmployeeRow(tx: Db, employeeId: number): number {
   dropOrphanSignRequests(tx)
   return changed
 }
+
+/**
+ * Every row list the deletion of an employee deletes or clears by the employee's id, and the tables it changes through
+ * own selectors (release snapshots, warning acknowledgements, „Rückgängig“ steps, PDFs sent to sign): for the
+ * Datenauskunft's test (tests/services/dataExport.test.ts), so that what counts as the person's data here is exported.
+ */
+export const EMPLOYEE_DELETION_ROWS: readonly { table: SQLiteTable; column: SQLiteColumn }[] = [
+  ...IMMEDIATE_ROWS, ...IMMEDIATE_CLEARED, ACCOUNT, ...INSPECTION_ROWS, ...PAYROLL_ROWS, ...TIME_ROWS, ...ASSESSMENT_ROWS,
+  ...PAID_OVERTIME_ROWS, ...BEM_ROWS, ...MATERNITY_ROWS,
+]
+export const EMPLOYEE_DELETION_SELECTED_TABLES: readonly SQLiteTable[] = [releaseSnapshots, warningAcks, planUndoSteps, staffTalkForms, signRequests]

@@ -1593,34 +1593,47 @@ Will ein Elternteil wissen, was über sein Kind gespeichert ist, oder eine Mitar
 Datenschutz & Löschen → Datenauskunft* eine ZIP-Datei mit allem zu dieser Person.
 
 - **Wen:** ein **Kind** (aktiv, abgemeldet, vorgemerkt oder in eine andere Einrichtung gewechselt – nach einem Wechsel
-  kommen beide Kinderakten hinein, mit den Kontaktpersonen) oder eine **Mitarbeiterin / einen Mitarbeiter** (aktiv oder
-  ausgeschieden, mit ihren Zugängen), aus **allen Einrichtungen**. Auch ein **Zugang ohne Mitarbeiter-Eintrag** (z. B. der
-  Träger) lässt sich wählen. Die Auswahl hat eine Suche; Geburtstag, Einrichtung und Stand stehen dabei.
+  kommen beide Kinderakten hinein, mit den Kontaktpersonen), eine **Mitarbeiterin / einen Mitarbeiter** (aktiv oder
+  ausgeschieden, mit ihren Zugängen), eine **Bewerbung, Hospitation oder ein Praktikum**, das nicht zur Einstellung
+  geführt hat, oder eine **Familie aus einem Infogespräch**, für die es noch keine Kinderakte gibt – aus **allen
+  Einrichtungen**. Auch ein **Zugang ohne Mitarbeiter-Eintrag** (z. B. der Träger) lässt sich wählen. Die Auswahl hat
+  eine Suche; Geburtstag, Einrichtung und Stand stehen dabei.
 - **Was in der ZIP-Datei steht:**
   - **„Übersicht.pdf“** zum Lesen und Ausdrucken: oben die Person, wann und von wem erstellt; nach Bereichen geordnet
-    (Stammdaten, Kontakte, Dokumente, Bögen, Anwesenheit, Dienstplan, Zeiterfassung, Urlaub, Gespräche, Zugriffe …) mit
-    deutschen Überschriften und Daten; am Ende die **Hinweise**. Lange Bereiche zeigen die ersten 250 Einträge, alle stehen
-    im Ordner „Daten“. Kann der Server kein PDF erzeugen (kein Chromium), liegt die Übersicht als „Übersicht.html“ bei.
+    (Stammdaten, Kontakte, Dokumente, Bögen, Anwesenheit, Dienstplan mit den freigegebenen Monatsplänen, Zeiterfassung,
+    Urlaub, Gespräche, Zugriffe …) mit deutschen Überschriften und Daten; am Ende die **Hinweise** und was nicht enthalten
+    ist. Lange Bereiche zeigen die ersten 250 Einträge, alle stehen im Ordner „Daten“. Kann der Server kein PDF erzeugen
+    (kein Chromium, oder es dauert länger als zwei Minuten), liegt die Übersicht als „Übersicht.html“ bei.
   - **Ordner „Daten“**: alles maschinenlesbar – eine JSON-Datei mit allen Bereichen und je Bereich eine CSV-Datei
     (Semikolon, UTF-8 – öffnet sich in Excel).
   - **Ordner „Dokumente“**: jede gespeicherte Datei zur Person (Dokumente der Akte, PDF-Formulare, Anhänge von
     Unfallanzeigen, Unterlagen aus Infogespräch und Bewerbung, Dateien zum Unterschreiben) mit lesbarem Namen. Vertrauliche
     Dokumente liegen in einem eigenen Unterordner „Vertraulich – vor Herausgabe prüfen“.
 - **Zwei Ausnahmen, in den Hinweisen genannt:** **Passwörter, PINs und andere Geheimnisse** stehen nur als „gesetzt“ oder
-  „nicht gesetzt“ darin. **Daten anderer Personen** (Geschwister, andere Eltern, Kolleginnen, Abholberechtigte, Einträge
-  im Gruppenbuch oder Teamprotokoll, in denen der Name vorkommt) sind enthalten, aber markiert: **„enthält Daten anderer
-  Personen – vor Herausgabe prüfen“**. Vertrauliches (Kontaktverbot, vertrauliche Dokumente, Notizen zu
-  Elterngesprächen) ist markiert: **„vertraulich – vor Herausgabe prüfen“**. Vor der Herausgabe diese Stellen ansehen und,
-  wo nötig, schwärzen oder weglassen (Art. 15 Abs. 4 DSGVO).
+  „nicht gesetzt“ darin. **Daten anderer Personen** sind enthalten, aber markiert: **„enthält Daten anderer Personen – vor
+  Herausgabe prüfen“**. Das sind z. B. Kontaktpersonen ohne Sorgerecht, Unfallanzeigen mit ihren früheren Fassungen und
+  Fotos, § 34-Meldungen „Erkrankung in der Wohngemeinschaft“, Einträge im Gruppenbuch oder Teamprotokoll und Bögen,
+  Notizen oder Elterngespräche **anderer Kinder**, in denen der Name des Kindes vorkommt, und freie Texte zum Kind
+  (Notizen, Bögen, Bemerkungen), in denen der **Name eines anderen Kindes** derselben Einrichtung vorkommt (z. B. ein
+  Geschwisterkind). Diese Namenssuche findet keine Spitznamen und kann gleichlautende Wörter markieren – vor der
+  Herausgabe also trotzdem lesen. Vertrauliches (Kontaktverbot, vertrauliche Dokumente, Notizen zu Elterngesprächen) ist
+  markiert: **„vertraulich – vor Herausgabe prüfen“**. Diese Stellen ansehen und, wo nötig, schwärzen oder weglassen
+  (Art. 15 Abs. 4 DSGVO).
 - **Empfänger und Zugriffe:** Die Einträge des Zugriffsprotokolls zur Person und die Änderungsverläufe sind mit den
   Namen der Konten enthalten, die zugegriffen oder geändert haben – das ist die Auskunft über die Empfänger (Art. 15 Abs. 1
-  lit. c DSGVO); sie sind entsprechend markiert. Wo eine Mitarbeiterin nur als Bearbeiterin von Daten anderer steht (z. B.
-  „Notiz geschrieben“ bei einem Kind), nennt die Auskunft nur die **Anzahl** („Als Bearbeiter erfasst“), nicht die Daten
-  der anderen.
+  lit. c DSGVO); sie sind entsprechend markiert.
+- **Eigene Bearbeitungen:** Bei einer Mitarbeiterin steht auch, wann sie Daten anderer angelegt, geändert, geöffnet oder
+  freigegeben hat (z. B. „Notiz zu einem Kind geschrieben“, mit Zeitpunkt und dem betroffenen Kind) – ohne den Inhalt
+  dieser Daten und als Daten anderer Personen markiert. Die Übersicht zeigt die Anzahl je Art und die neuesten 250,
+  „Daten/Eigene Bearbeitungen.csv“ alle.
 - **Sicher herausgeben:** Die Datei enthält besonders schützenswerte Daten. Nur **ausgedruckt** oder auf einem
   **verschlüsselten USB-Stick** herausgeben, **nicht als gewöhnliche E-Mail**; danach vom Computer löschen. Die App
   speichert die Datei nicht (sie wird beim Herunterladen erzeugt), und der Browser hält sie nicht im Zwischenspeicher.
-- **Im Zugriffsprotokoll:** Jeder Export steht dort als **„Datenexport erstellt“** bei der Person – jedes Mal.
+  Die Seite holt die Datei selbst und meldet „Fertig“ erst, wenn sie da ist; ein Aufruf von einer fremden Webseite aus
+  wird abgelehnt.
+- **Im Zugriffsprotokoll:** Jeder Export steht dort als **„Datenexport erstellt“** bei der Person – jedes Mal (bei einem
+  Zugang ohne Mitarbeiter-Eintrag unter „Zugang“, bei einer Bewerbung unter „Personalakten“, bei einem Infogespräch unter
+  „Kinderakten“).
 - **Frist:** Die Auskunft ist ohne unangemessene Verzögerung, spätestens **innerhalb eines Monats** zu geben (Art. 12
   Abs. 3 DSGVO). Im Zweifel die bzw. den Datenschutzbeauftragten fragen.
 

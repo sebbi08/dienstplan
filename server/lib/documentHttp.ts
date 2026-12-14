@@ -175,14 +175,33 @@ export function documentResponseHeaders(file: { mimeType: string; fileName: stri
 }
 
 /**
+ * `attachment` with an ASCII fallback (`filename`) and the UTF-8 name (`filename*`, RFC 6266/8187: besides what
+ * encodeURIComponent escapes, `'()*` are escaped too – they are no attr-char).
+ */
+export function attachmentDisposition(fileName: string): string {
+  const ascii = fileName.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_')
+  const encoded = encodeURIComponent(fileName).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`
+}
+
+/**
+ * Refuses a request another site made (403 forbidden): `Sec-Fetch-Site` is sent by every current browser; only
+ * `same-origin` (the app's own page) and `none` (typed into the address bar, a bookmark) pass. Guards downloads with
+ * side effects (the Datenauskunft is logged as made by the Träger) against a foreign page that opens their address
+ * while the Träger is logged in. Browsers without the header are let through.
+ */
+export function refuseCrossSite(fetchSite: string | undefined): void {
+  if (fetchSite !== undefined && fetchSite !== 'same-origin' && fetchSite !== 'none') throw new ServiceError(403, 'forbidden')
+}
+
+/**
  * Headers of a CSV download (UTF-8, saved as attachment, never cached). The name may hold umlauts: `filename` carries
  * an ASCII fallback, `filename*` the UTF-8 name (RFC 6266).
  */
 export function csvResponseHeaders(fileName: string): Record<string, string> {
-  const ascii = fileName.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_')
   return {
     'Content-Type': 'text/csv; charset=utf-8',
-    'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    'Content-Disposition': attachmentDisposition(fileName),
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
   }

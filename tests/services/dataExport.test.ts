@@ -5,9 +5,13 @@ import type { Db } from '../../server/db/client'
 import * as schema from '../../server/db/schema'
 import { childSubject, employeeSubject, logAccess, userSubject } from '../../server/services/accessLog'
 import { createDataExport, dataExportPeople, formText, namePattern } from '../../server/services/dataExport'
-import { ACTOR_COLUMNS, CHILD_AREAS, EMPLOYEE_AREAS, EXCLUDED_COLUMNS } from '../../server/services/dataExportAreas'
+import { EMPLOYEE_DELETION_ROWS, EMPLOYEE_DELETION_SELECTED_TABLES } from '../../server/services/employeeDeletion'
 import {
-  CONFIDENTIAL_FOLDER, DATA_EXPORT_MARK_LABELS, OVERVIEW_MAX_ROWS, SECRET_NOT_SET, SECRET_SET, dataExportColumnLabel,
+  ACTOR_COLUMNS, APPLICANT_AREAS, AREAS_BY_KIND, CHILD_AREAS, CHILD_CASCADE_EXCLUDED, EMPLOYEE_AREAS, EXCLUDED_COLUMNS, INFO_VISIT_AREAS,
+  type ExportContext,
+} from '../../server/services/dataExportAreas'
+import {
+  CONFIDENTIAL_FOLDER, DATA_EXPORT_MARK_LABELS, OVERVIEW_MAX_ROWS, SECRET_NOT_SET, SECRET_SET, dataExportColumnLabel, type DataExportKind,
 } from '../../shared/domain/dataExport'
 import type { SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addGroup, addUser, createTestDb, documentTypeId } from '../helpers/fixtures'
@@ -32,7 +36,7 @@ const {
   longAbsences, maternityCases, mealVersions, meals, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes, signRequestRecipients, signRequests, staffTalkForms,
   staffTalks, teamMeetingParticipants, teamMeetings, timeDayNotes, timeRecordChanges, timeRecords, userBundleOverrides, users,
-  visitDocuments, warningRules, weekTemplateEntries, weekTemplates,
+  visitDocuments, warningRules, weekTemplateEntries, weekTemplates, releaseSnapshots, warningAcks, cashBoxes, cashLog,
 } = schema
 
 const AT = '2026-10-01T08:00:00.000Z'
@@ -104,6 +108,18 @@ function seedChild() {
   }).returning().get()
   db.insert(formAttachments).values({ formId: accident.id, fileName: 'knie.jpg', mimeType: 'image/jpeg', size: JPG.length, data: JPG, uploadedAt: AT }).run()
   db.insert(formRevisions).values({ formId: bogen.id, savedAt: AT, answers: answers('Mia lacht') }).run()
+  // Mia's own texts naming another child (Ben), a household case, the accident's earlier version.
+  db.insert(childNotes).values({ childId: child, date: '2026-10-12', text: 'Mia spielt gern mit Ben', createdAt: AT }).run()
+  db.insert(childIfsgCases).values({ childId: child, facilityId: 1, disease: 'masern', kind: 'household', reportedOn: '2026-10-03', onsetDate: '2026-10-02', createdAt: AT }).run()
+  db.insert(formRevisions).values({ formId: accident.id, savedAt: AT, answers: answers('Ben hat Mia gestoßen (alt)') }).run()
+  // Ben's records naming Mia, and an appointment named after her.
+  db.insert(childNotes).values({ childId: other, date: '2026-10-11', text: 'Ben stritt mit Mia', createdAt: AT }).run()
+  db.insert(childNotes).values({ childId: other, date: '2026-10-12', text: 'Ben war müde', createdAt: AT }).run()
+  db.insert(forms).values({
+    facilityId: 1, kind: 'accident', title: 'Unfallanzeige', content: CONTENT, answers: answers('Mia hat Ben gestoßen'), createdAt: AT, updatedAt: AT, childId: other,
+  }).run()
+  db.insert(childParentMeetings).values({ childId: other, date: '2026-10-10', start: 600, kind: 'other', note: 'Streit mit Mia besprochen', createdAt: AT }).run()
+  db.insert(calendarEvents).values({ facilityId: 1, date: '2026-10-30', title: 'Mia feiert Geburtstag', visibility: 'all' }).run()
   db.insert(formEditors).values({ formId: bogen.id, employeeId: educator, grantedAt: AT }).run()
   db.insert(formReads).values({ formId: bogen.id, userId: leitung.id, openedAt: AT }).run()
   db.insert(childParentMeetings).values({ childId: child, date: '2026-10-10', start: 600, kind: 'development', note: 'Vater wirkte belastet', createdAt: AT }).run()
@@ -207,6 +223,33 @@ function seedEmployee() {
   teamMeeting('Nichts zu Annabell')
   db.insert(dayNotes).values({ facilityId: 1, date: '2026-10-05', info1: 'Anna Fortbildung', info2: '' }).run()
   db.insert(dayNotes).values({ facilityId: 1, date: '2026-10-06', info1: 'Teamtag', info2: '' }).run()
+  // Kept in JSON or keys (as the deletion of the person finds them): a released plan holding Anna and Lena, plan hints
+  // about Anna (not about Lena), an undo step of Lena's account holding Anna's cell.
+  const lena = leitung.employeeId!
+  db.insert(releaseSnapshots).values({
+    facilityId: 1, year: 2026, month: 10, releasedAt: AT, releasedBy: leitung.id, data: JSON.stringify({
+      employees: [{ id: anna, name: 'Anna Beispiel', shortName: 'AB' }, { id: lena, name: 'Lena Leitung', shortName: 'LL' }],
+      entries: [
+        { employeeId: anna, date: '2026-10-05', kind: 'shift', start: 450, end: 960, label: 'Frühdienst' },
+        { employeeId: lena, date: '2026-10-05', kind: 'shift', start: 600, end: 1080, label: 'Spätdienst geheim' },
+      ],
+      days: [],
+    }),
+  }).run()
+  for (const key of [`short_rest|2026-10-05|${anna}`, `maternity|2026-10-06|${anna}|nightWork`, `short_rest|2026-10-05|${lena}`]) {
+    db.insert(warningAcks).values({ facilityId: 1, key, date: key.split('|')[1]!, signature: 's', acknowledgedAt: AT, acknowledgedBy: leitung.id, acknowledgedByName: 'Lena Leitung' }).run()
+  }
+  db.insert(planUndoSteps).values({
+    userId: leitung.id, facilityId: 1, origin: 'office', label: '{}', scope: `[{"employeeId":${anna},"date":"2026-10-05"}]`,
+    before: '[]', after: '[]', createdAt: AT,
+  }).run()
+  db.insert(planUndoSteps).values({ userId: leitung.id, facilityId: 1, origin: 'office', label: '{}', scope: `[{"employeeId":${lena},"date":"2026-10-05"}]`, before: '[]', after: '[]', createdAt: AT }).run()
+  // Named in shared texts: a change of a plan info line, an appointment; and the own cash book entries.
+  db.insert(changeLog).values({ facilityId: 1, date: '2026-10-07', employeeId: null, field: 'info1', before: '', after: 'Anna bei Fortbildung', changedAt: AT, changedBy: leitung.id }).run()
+  db.insert(calendarEvents).values({ facilityId: 1, date: '2026-10-21', title: 'Abschied Anna', visibility: 'leaders' }).run()
+  const box = db.insert(cashBoxes).values({ facilityId: 1, name: 'Gruppenkasse', kind: 'cash', startYear: 2026, startMonth: 1, createdAt: AT }).returning().get()
+  db.insert(cashLog).values({ boxId: box.id, at: AT, actor: 'anna', action: 'entry', detail: 'Bastelmaterial 12,50 €' }).run()
+  db.insert(cashLog).values({ boxId: box.id, at: AT, actor: 'leitung', action: 'entry', detail: 'Ausflug' }).run()
   // As a Bearbeiter: a note about a child written at the tablet, and the access log on both sides.
   const child = addChild(db, 1, { firstName: 'Ole', lastName: 'Otto' })
   db.insert(childNotes).values({ childId: child, date: '2026-10-11', text: 'Ole war fröhlich', createdAt: AT, createdByEmployeeId: anna, createdByUserId: account.id }).run()
@@ -219,11 +262,12 @@ function seedEmployee() {
 interface ExportJson {
   person: { art: string; name: string }
   bereiche: { schluessel: string; titel: string; tabelle: string; csv: string | null; spalten: { schluessel: string; name: string }[]; zeilen: Record<string, unknown>[] }[]
-  alsBearbeiterErfasst: { was: string; anzahl: number }[]
+  eigeneBearbeitungen?: { anzahl: { was: string; anzahl: number }[]; zeilen: { was: string; zeitpunkt: string | null; tag: string | null; einrichtung: string | null; betrifft: string | null }[] }
+  nichtEnthalten: string[]
   verweise: Record<string, Record<string, string>>
 }
 
-async function exportOf(kind: 'child' | 'employee' | 'user', id: number, render = fakePdf) {
+async function exportOf(kind: DataExportKind, id: number, render = fakePdf) {
   const file = await createDataExport(db, provider, { kind, id }, render, NOW)
   const zip = await collect(file.chunks)
   const files = unzip(zip)
@@ -261,10 +305,11 @@ describe('the inventory of the Datenauskunft', () => {
     try { return typeof getTableName(value as SQLiteTable) === 'string' && !!getTableColumns(value as SQLiteTable) }
     catch { return false }
   })
-  const areas = [...CHILD_AREAS, ...EMPLOYEE_AREAS]
+  const areas = [...CHILD_AREAS, ...EMPLOYEE_AREAS, ...APPLICANT_AREAS, ...INFO_VISIT_AREAS]
   const areaTables = new Set(areas.map(area => getTableName(area.table)))
-  /** Tables whose rows are the person's: the roots and every table an area exports. */
+  /** Tables whose rows are the person's: the roots and every table an area selects by a column (not the name searches only). */
   const owned = new Set(['children', 'employees', 'users', 'child_contacts', ...areaTables])
+  for (const area of areas) if (!area.via.length && !areas.some(other => other.table === area.table && other.via.length)) owned.delete(getTableName(area.table))
   /** A column naming a person by its name: child_id, employee_id(s), user_id, contact_id, subject_id, actor_id … */
   const PERSON_NAME = /(^|_)(child|employee|user|contact|subject|actor)_ids?$/
 
@@ -304,17 +349,86 @@ describe('the inventory of the Datenauskunft', () => {
     const unnamed = areas.flatMap(area => Object.entries(getTableColumns(area.table)).filter(([, column]) => column.dataType !== 'buffer').map(([key]) => key)
       .filter(key => !dataExportColumnLabel(getTableName(area.table), key)).map(key => `${getTableName(area.table)}.${key}`))
     expect([...new Set(unnamed)]).toEqual([])
-    for (const list of [CHILD_AREAS, EMPLOYEE_AREAS]) expect(new Set(list.map(area => area.key)).size).toBe(list.length)
+    for (const list of Object.values(AREAS_BY_KIND)) expect(new Set(list.map(area => area.key)).size).toBe(list.length)
   })
 
   it('lists only real columns in the inventory', () => {
     for (const area of areas) {
       const keys = Object.keys(getTableColumns(area.table))
-      for (const key of [...area.via, ...Object.keys(area.refs ?? {}), ...(area.secret ?? []), ...(area.files ? [area.files.blob] : [])]) {
+      for (const key of [...area.via, ...Object.keys(area.refs ?? {}), ...(area.secret ?? []), ...(area.overviewHidden ?? []), ...(area.freeText ?? []).filter(text => !text.startsWith('__')), ...(area.files ? [area.files.blob] : [])]) {
         expect(keys, `${area.key}.${key}`).toContain(key)
       }
     }
     for (const entry of [...ACTOR_COLUMNS, ...EXCLUDED_COLUMNS]) expect(Object.keys(getTableColumns(entry.table))).toContain(entry.column)
+  })
+
+  it('exports every table the deletion of an employee touches, by the same selection', () => {
+    const missing: string[] = []
+    for (const { table, column } of EMPLOYEE_DELETION_ROWS) {
+      const key = Object.entries(getTableColumns(table)).find(([, entry]) => entry === column)![0]
+      const exported = EMPLOYEE_AREAS.some(area => area.table === table && area.via.includes(key))
+      const counted = ACTOR_COLUMNS.some(entry => entry.table === table && entry.column === key)
+      if (!exported && !counted) missing.push(`${getTableName(table)}.${key}`)
+    }
+    // Rows selected inside JSON or text keys (release snapshots, warning acks, undo steps) and by joins (talk forms, sign requests).
+    for (const table of EMPLOYEE_DELETION_SELECTED_TABLES) {
+      if (!EMPLOYEE_AREAS.some(area => area.table === table)) missing.push(getTableName(table))
+    }
+    expect(missing).toEqual([])
+    expect(EMPLOYEE_DELETION_ROWS.length).toBeGreaterThan(30)
+  })
+
+  it('exports every table the deletion of a child reaches (ON DELETE CASCADE)', () => {
+    const reached = new Set<string>(['children'])
+    let frontier = ['children']
+    while (frontier.length) {
+      const next: string[] = []
+      for (const table of tables) {
+        const name = getTableName(table)
+        if (reached.has(name)) continue
+        const cascades = getTableConfig(table).foreignKeys.some((fk) => {
+          const target = getTableName(fk.reference().foreignColumns[0]!.table as SQLiteTable)
+          return frontier.includes(target) && (fk as unknown as { onDelete?: string }).onDelete === 'cascade'
+        })
+        if (cascades) {
+          reached.add(name)
+          next.push(name)
+        }
+      }
+      frontier = next
+    }
+    const exported = new Set([...CHILD_AREAS.map(area => getTableName(area.table)), ...CHILD_CASCADE_EXCLUDED.map(entry => getTableName(entry.table))])
+    expect([...reached].filter(name => !exported.has(name))).toEqual([])
+    expect(reached.size).toBeGreaterThan(15)
+  })
+
+  it('writes every file column of an exported table as a file', () => {
+    const lost = areas.flatMap(area => Object.entries(getTableColumns(area.table))
+      .filter(([key, column]) => column.dataType === 'buffer' && area.files?.blob !== key)
+      .map(([key]) => `${area.key}: ${getTableName(area.table)}.${key}`))
+    expect(lost).toEqual([])
+  })
+
+  it('selects the rows of an area by the columns it declares, and says why for every other pointer', () => {
+    const contexts = (['child', 'employee', 'applicant', 'infoVisit'] as const).map(kind => ({
+      kind, list: AREAS_BY_KIND[kind],
+      ctx: {
+        db, kind, childIds: kind === 'child' ? [1] : [], employeeId: kind === 'employee' ? 1 : null, userIds: kind === 'employee' ? [1] : [],
+        applicantId: kind === 'applicant' ? 1 : null, infoVisitId: kind === 'infoVisit' ? 1 : null, namePattern: /Name/, personName: 'Name', memo: new Map(),
+      } satisfies ExportContext,
+    }))
+    const unused: string[] = []
+    for (const { kind, list, ctx } of contexts) {
+      for (const area of list) {
+        const where = area.where(ctx)
+        if (where === null) continue
+        const query = db.select().from(area.table).where(where).toSQL().sql
+        const columns = getTableColumns(area.table) as Record<string, { name: string }>
+        for (const key of area.via) if (!query.includes(`"${columns[key]!.name}"`)) unused.push(`${kind}/${area.key}.${key}`)
+      }
+    }
+    expect(unused).toEqual([])
+    for (const area of areas) for (const [key, reason] of Object.entries(area.refs ?? {})) expect(reason.length, `${area.key}.${key}`).toBeGreaterThan(10)
   })
 })
 
@@ -357,6 +471,11 @@ describe('the Datenauskunft of a child', () => {
     expect(area('teamsitzungen-protokolle').zeilen.map(row => row.__text)).toEqual(['■ Allgemein\nWie geht es?: Wir besprechen Mia und Ben'])
     // The access log about this child only, not about Ben.
     expect(area('zugriffe').zeilen.map(row => row.subjectLabel)).toEqual(['Mia Müller'])
+    // Ben's records that name Mia (not his other note), the appointment named after her.
+    expect(area('erwaehnt-notizen').zeilen.map(row => row.text)).toEqual(['Ben stritt mit Mia'])
+    expect(area('erwaehnt-boegen').zeilen.map(row => row.__text)).toEqual(['■ Allgemein\nWie geht es?: Mia hat Ben gestoßen'])
+    expect(area('erwaehnt-elterngespraeche').zeilen.map(row => row.note)).toEqual(['Streit mit Mia besprochen'])
+    expect(area('termine-erwaehnt').zeilen.map(row => row.title)).toEqual(['Mia feiert Geburtstag'])
   })
 
   it('marks other people\'s data, confidential entries and the recipients', async () => {
@@ -370,6 +489,11 @@ describe('the Datenauskunft of a child', () => {
     expect(marks('gruppenbuch-tage')).toEqual([[DATA_EXPORT_MARK_LABELS.others]])
     expect(marks('zugriffe')).toEqual([[DATA_EXPORT_MARK_LABELS.recipients]])
     expect(marks('anwesenheit-aenderungen')).toEqual([[DATA_EXPORT_MARK_LABELS.recipients]])
+    // Copies of the accident report inherit its mark; a household case; Mia's own note naming Ben.
+    expect(marks('bogen-verlauf')).toEqual([[], [DATA_EXPORT_MARK_LABELS.others]])
+    expect(marks('bogen-anhaenge')).toEqual([[DATA_EXPORT_MARK_LABELS.others]])
+    expect(marks('ifsg')).toEqual([[], [DATA_EXPORT_MARK_LABELS.others]])
+    expect(marks('notizen')).toEqual([[DATA_EXPORT_MARK_LABELS.others], []])
     // The Übersicht: header, German dates and headings, the marks and the Hinweise with both exceptions.
     expect(overview).toMatch(/^%PDF-1\.7 fake\n<!DOCTYPE html>/)
     expect(overview).toContain('Kind: Mia Müller')
@@ -384,6 +508,10 @@ describe('the Datenauskunft of a child', () => {
     expect(overview).toContain(`Ausnahme 1 – Geheimnisse`)
     expect(overview).toContain(`Ausnahme 2 – Daten anderer Personen`)
     expect(overview).toContain('nicht als gewöhnliche E-Mail')
+    expect(overview).not.toContain('Gib sie nur')
+    // What the Auskunft leaves out, in plain words and for this kind only (not the tablet or address book of the staff).
+    expect(overview).toContain('Was die Auskunft nicht enthält')
+    expect(overview).not.toContain('Stempel-Tablets')
     // The CSV of the contacts says it, too.
     const csv = parseCsv(files.get([...files.keys()].find(name => name.includes('Kontaktpersonen'))!)!.toString('utf8'))
     expect(csv[0]).toContain('Hinweis')
@@ -448,7 +576,7 @@ describe('the Datenauskunft of a child', () => {
 describe('the Datenauskunft of an employee', () => {
   it('holds every area and every file', async () => {
     const { anna } = seedEmployee()
-    const { files, json, area } = await exportOf('employee', anna)
+    const { files, json, area, overview } = await exportOf('employee', anna)
     expect(json.person).toMatchObject({ art: 'Mitarbeiter/in', name: 'Anna Beispiel' })
     expect(json.bereiche.filter(entry => entry.zeilen.length === 0).map(entry => entry.schluessel)).toEqual([])
     expect([...files.keys()].filter(name => name.startsWith('Dokumente/')).sort()).toEqual([
@@ -463,13 +591,45 @@ describe('the Datenauskunft of an employee', () => {
     // The own accesses (login, a child record opened) and the accesses to the own data.
     expect(area('zugriffe-eigene').zeilen.map(row => row.action)).toEqual(['access.login', 'child.open'])
     expect(area('zugriffe').zeilen.map(row => row.action)).toEqual(['employee.open', 'access.login'])
-    // As a Bearbeiter elsewhere: counted, not copied.
-    expect(json.alsBearbeiterErfasst).toEqual([
-      { was: 'Notizen zu Kindern geschrieben (Konto)', anzahl: 1 }, { was: 'Notizen zu Kindern geschrieben', anzahl: 1 },
-      { was: 'Bögen geöffnet (Konto)', anzahl: 1 }, { was: 'zum Ausfüllen von Bögen freigeschaltet', anzahl: 1 },
+    // As a Bearbeiter elsewhere: every row with when and whose record, not the record itself; marked as data of others.
+    expect(json.eigeneBearbeitungen!.anzahl).toEqual([
+      { was: 'Notiz zu einem Kind geschrieben (Konto)', anzahl: 1 }, { was: 'Notiz zu einem Kind geschrieben', anzahl: 1 },
+      { was: 'Bogen geöffnet (Konto)', anzahl: 1 }, { was: 'zum Ausfüllen eines Bogens freigeschaltet', anzahl: 1 },
     ])
+    expect(json.eigeneBearbeitungen!.zeilen.find(row => row.was === 'Notiz zu einem Kind geschrieben')).toMatchObject({
+      zeitpunkt: AT, tag: '11.10.2026', betrifft: 'Ole Otto',
+    })
+    expect(json.eigeneBearbeitungen!.zeilen.find(row => row.was === 'Bogen geöffnet (Konto)')).toMatchObject({ betrifft: 'Jahresgespräch' })
     expect(files.get('Daten/datenauskunft.json')!.toString()).not.toContain('Ole war fröhlich')
-    expect(files.has('Daten/Als Bearbeiter erfasst.csv')).toBe(true)
+    const own = parseCsv(files.get('Daten/Eigene Bearbeitungen.csv')!.toString('utf8'))
+    expect(own[0]).toEqual(['Was', 'Zeitpunkt', 'Tag/Monat', 'Einrichtung', 'betrifft', 'Hinweis'])
+    expect(own).toHaveLength(5)
+    expect(own.slice(1).every(row => row[5] === DATA_EXPORT_MARK_LABELS.others)).toBe(true)
+    expect(overview).toContain('<h2>Eigene Bearbeitungen</h2>')
+    expect(overview).toContain('Ole Otto')
+  })
+
+  it('holds the data kept in JSON or keys: released plans (own part only), plan hints, undo steps of others', async () => {
+    const { anna } = seedEmployee()
+    const { area, files } = await exportOf('employee', anna)
+    const plans = area('dienstplan-freigaben').zeilen
+    expect(plans).toHaveLength(1)
+    expect(JSON.parse(plans[0]!.data as string)).toEqual({
+      employees: [{ id: anna, name: 'Anna Beispiel', shortName: 'AB' }],
+      entries: [{ employeeId: anna, date: '2026-10-05', kind: 'shift', start: 450, end: 960, label: 'Frühdienst' }],
+    })
+    expect(plans[0]!.__shifts).toBe('05.10.2026 Frühdienst 07:30–16:00')
+    for (const [name, data] of files) expect(data.toString('utf8'), name).not.toContain('Spätdienst geheim')
+    expect(area('warnungen-kenntnis').zeilen.map(row => row.__warning)).toEqual([
+      'Ruhezeit unter 11 Std. geplant (§ 5 ArbZG)', 'Mutterschutz (MuSchG) (nightWork)',
+    ])
+    // The own step and Lena's step holding Anna's cell; not Lena's other step.
+    const steps = area('rueckgaengig').zeilen
+    expect(steps).toHaveLength(2)
+    expect(steps.every(row => (row._markierungen as string[]).includes(DATA_EXPORT_MARK_LABELS.others))).toBe(true)
+    expect(area('plan-infos-aenderungen').zeilen.map(row => row.after)).toEqual(['Anna bei Fortbildung'])
+    expect(area('termine-erwaehnt').zeilen.map(row => row.title)).toEqual(['Abschied Anna'])
+    expect(area('kasse-protokoll').zeilen.map(row => row.detail)).toEqual(['Bastelmaterial 12,50 €'])
   })
 
   it('shows secrets only as set or not set, nowhere in the ZIP', async () => {
@@ -518,7 +678,7 @@ describe('the Datenauskunft of an employee', () => {
     expect(area('stammdaten').zeilen).toEqual([])
     expect(area('zugriffe').zeilen.map(row => row.action)).toEqual(['access.login'])
     // The export itself is logged on the account.
-    const logged = db.select().from(accessLog).where(eq(accessLog.action, 'employee.export')).all()
+    const logged = db.select().from(accessLog).where(eq(accessLog.action, 'access.export')).all()
     expect(logged.map(row => [row.subjectKind, row.subjectId])).toEqual([['user', provider.id]])
   })
 
@@ -528,6 +688,51 @@ describe('the Datenauskunft of an employee', () => {
     expect(json.person).toMatchObject({ art: 'Mitarbeiter/in', name: 'Anna Beispiel' })
     const logged = db.select().from(accessLog).where(eq(accessLog.action, 'employee.export')).all()
     expect(logged.map(row => [row.subjectKind, row.subjectId])).toEqual([['employee', anna]])
+  })
+})
+
+describe('the Datenauskunft of an applicant or a family without a child record', () => {
+  it('exports an applicant never hired: the application, its days, documents and forms, logged under Personalakten', async () => {
+    const visit = db.insert(applicantVisits).values({ facilityId: 1, name: 'Paula Praktikum', kind: 'praktikum', notes: 'motiviert', createdAt: AT, updatedAt: AT })
+      .returning().get()
+    db.insert(applicantVisitDays).values({ visitId: visit.id, date: '2026-09-01' }).run()
+    db.insert(visitDocuments).values({ applicantVisitId: visit.id, title: 'Lebenslauf', mimeType: 'application/pdf', size: 10, data: PDF('cv'), uploadedAt: AT }).run()
+    db.insert(forms).values({ facilityId: 1, kind: 'applicant', title: 'Hospitationsbogen', content: CONTENT, answers: answers('pünktlich'), createdAt: AT, updatedAt: AT, applicantVisitId: visit.id }).run()
+    const { json, area, files } = await exportOf('applicant', visit.id)
+    expect(json.person).toMatchObject({ art: 'Bewerbung, Hospitation oder Praktikum (nicht eingestellt)', name: 'Paula Praktikum' })
+    expect(area('bewerbung').zeilen.map(row => row.notes)).toEqual(['motiviert'])
+    expect(area('bewerbung-termine').zeilen).toHaveLength(1)
+    expect(area('boegen').zeilen.map(row => row.title)).toEqual(['Hospitationsbogen'])
+    expect([...files.keys()].filter(name => name.startsWith('Dokumente/'))).toEqual(['Dokumente/Bewerbungsunterlagen/2026-10-01 Bewerbung Lebenslauf.pdf'])
+    expect(files.has('Daten/Eigene Bearbeitungen.csv')).toBe(false)
+    const logged = db.select().from(accessLog).where(eq(accessLog.action, 'applicant.export')).all()
+    expect(logged.map(row => [row.subjectKind, row.subjectId, row.subjectLabel])).toEqual([['applicant', visit.id, 'Paula Praktikum']])
+    // The log entry is part of the next export.
+    const { area: next } = await exportOf('applicant', visit.id)
+    expect(next('zugriffe').zeilen.map(row => row.action)).toEqual(['applicant.export'])
+  })
+
+  it('exports a family of an Infogespräch, marks a note naming another child, logged under Kinderakten', async () => {
+    addChild(db, 1, { firstName: 'Ben', lastName: 'Bauer' })
+    const visit = db.insert(infoVisits).values({
+      facilityId: 1, visitDate: '2026-11-02', familyName: 'Neu', childFirstName: 'Nina', notes: 'Bruder Ben ist schon bei uns', createdAt: AT, updatedAt: AT,
+    }).returning().get()
+    db.insert(visitDocuments).values({ infoVisitId: visit.id, title: 'Anmeldebogen', mimeType: 'application/pdf', size: 10, data: PDF('a'), uploadedAt: AT }).run()
+    const { json, area } = await exportOf('infoVisit', visit.id)
+    expect(json.person).toMatchObject({ art: 'Infogespräch (ohne Kinderakte)', name: 'Familie Neu (Nina)' })
+    expect(area('infogespraech').zeilen.map(row => row._markierungen)).toEqual([[DATA_EXPORT_MARK_LABELS.others]])
+    expect(area('infogespraech-dokumente').zeilen).toHaveLength(1)
+    const logged = db.select().from(accessLog).where(eq(accessLog.action, 'child.export')).all()
+    expect(logged.map(row => [row.subjectKind, row.subjectId])).toEqual([['infoVisit', visit.id]])
+  })
+
+  it('exports a hired applicant or a taken-over visit as the employee or the child', async () => {
+    const child = addChild(db, 1, { firstName: 'Lea', lastName: 'Lustig' })
+    const visit = db.insert(infoVisits).values({ facilityId: 1, visitDate: '2026-11-02', familyName: 'Lustig', childId: child, createdAt: AT, updatedAt: AT }).returning().get()
+    expect((await exportOf('infoVisit', visit.id)).json.person).toMatchObject({ art: 'Kind', name: 'Lea Lustig' })
+    const hired = db.insert(applicantVisits).values({ facilityId: 1, name: 'Lena', kind: 'bewerbung', status: 'hired', employeeId: leitung.employeeId!, createdAt: AT, updatedAt: AT })
+      .returning().get()
+    expect((await exportOf('applicant', hired.id)).json.person).toMatchObject({ art: 'Mitarbeiter/in', name: 'Lena Leitung' })
   })
 })
 
@@ -546,6 +751,15 @@ describe('the choice of people', () => {
     expect(detail('Alt, Alma')).toMatch(/abgemeldet$/)
     expect(people.employees.find(person => person.name === 'Gerd Gegangen')!.detail).toBe('Kindergarten · ausgeschieden')
     expect(people.employees.filter(person => person.kind === 'user').map(person => person.name)).toEqual(['traeger'])
+    // Applicants never hired and Infogespräche without a child record, each in their own list.
+    expect(people.applicants).toEqual([])
+    expect(people.infoVisits).toEqual([])
+    const applicant = db.insert(applicantVisits).values({ facilityId: 1, name: 'Paula Praktikum', kind: 'praktikum', createdAt: AT, updatedAt: AT }).returning().get()
+    db.insert(applicantVisits).values({ facilityId: 1, name: 'Ernie Eingestellt', kind: 'bewerbung', status: 'hired', employeeId: leitung.employeeId!, createdAt: AT, updatedAt: AT }).run()
+    const visit = db.insert(infoVisits).values({ facilityId: 1, visitDate: '2026-11-02', familyName: 'Neu', childFirstName: 'Nina', createdAt: AT, updatedAt: AT }).returning().get()
+    const again = dataExportPeople(db, '2026-12-14')
+    expect(again.applicants).toEqual([{ kind: 'applicant', id: applicant.id, name: 'Paula Praktikum', detail: 'Praktikum · Kindergarten' }])
+    expect(again.infoVisits).toEqual([{ kind: 'infoVisit', id: visit.id, name: 'Neu (Nina)', detail: 'Infogespräch am 02.11.2026 · Kindergarten' }])
   })
 })
 
