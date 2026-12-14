@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, isNull, lt, lte } from 'drizzle-orm'
 import type { ActualTime } from '../../shared/domain/balance'
-import { computeDay, creditsTargetOnly, hasPlannedDuty, isFullDayTimed, isWorkEntry, usesRecords } from '../../shared/domain/balance'
+import { computeDay, creditsTargetOnly, hasPlannedDuty, isFullDayTimed, isWorkEntry, usesRecords, wholeTimedDayDecides } from '../../shared/domain/balance'
 import { cellKey } from '../../shared/domain/cells'
 import { addDays, daysInMonth, isWeekend, monthDates, toIsoDate, weekday } from '../../shared/domain/dates'
 import { describeCellDetailed } from '../../shared/domain/describe'
@@ -214,7 +214,8 @@ export function listOpenRecords(db: Db, facilityId: number, today: IsoDate): Ope
  */
 function fullDayOf(dayEntries: EntryDto[], credited: Minutes): FullDayDto | null {
   if (dayEntries.some(entry => entry.creditMode === 'daily_target')) return null
-  const entry = dayEntries.find(isFullDayTimed)
+  // Not a timed Schließtag beside a full-credit Fortbildung: the course line shows (wholeTimedDayDecides).
+  const entry = wholeTimedDayDecides(dayEntries) ? dayEntries.find(isFullDayTimed) : undefined
   return entry ? { label: entry.label, homeOffice: entry.homeOffice, minutes: credited } : null
 }
 
@@ -314,7 +315,7 @@ export function getTimeMonth(
       plannedDuty: hasPlannedDuty(dayEntries),
       sickLeave: showsProtected ? sickLeave : null,
       // Stamped, but the plan counts: „Im Dienst erkrankt“ or a whole Büro/home-office day – one neutral note for both.
-      planCounted: records.length > 0 && (sickLeave !== null || dayEntries.some(isFullDayTimed)),
+      planCounted: records.length > 0 && (sickLeave !== null || wholeTimedDayDecides(dayEntries)),
       ...marks,
       // Today's row: „Ist“ so far, gross like the other days (an open record until now); it stays out of every sum.
       todayRecorded: date === today && actual !== undefined && actual.from <= today && isEmployedOn(employee.info, date)

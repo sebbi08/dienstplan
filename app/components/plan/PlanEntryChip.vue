@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ShownCellEntry } from '#shared/domain/cells'
 import { formatTime } from '#shared/domain/time'
 import type { EntryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -11,8 +12,11 @@ import type { ShiftShortLabel } from '~/utils/shortLabels'
  * this group instead of the person's home group (shown as a small tag).
  */
 const props = defineProps<{
-  /** closureDayTraining: a Fortbildung on a Schließtag, shown with its time only (shownCellEntries). */
-  entry: EntryDto & { closureDayTraining?: true }; removable?: boolean; editable?: boolean; cellTitle?: string; groupName?: string | null
+  /**
+   * As shownCellEntries passes it: closureDayTraining – a Fortbildung on a Schließtag, shown with its time only;
+   * fullCreditCounts – counted in full, „(volle Dauer)“.
+   */
+  entry: ShownCellEntry<EntryDto>; removable?: boolean; editable?: boolean; cellTitle?: string; groupName?: string | null
   /**
    * „Dienste als Kürzel“ (plan page switch or print view, shiftShortLabel): the Dienst's Kürzel instead of the times,
    * the break line only if it differs; the tooltip still names the times and the break.

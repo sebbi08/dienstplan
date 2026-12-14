@@ -106,6 +106,16 @@ export function creditsFullDuration(entries: TrainingEntry[]): boolean {
     && ((entry.creditMode === 'daily_target' && !isFullCreditTraining(entry)) || isFullDayTimed(entry)))
 }
 
+/**
+ * A whole timed day without times (isFullDayTimed: „Büro (ganzer Tag)“, home office as a whole day) decides the day: it
+ * counts its target, needs no stamp, and its stamps never deviate. Not a Schließtag with „tatsächliche Zeit“ beside a
+ * full-credit Fortbildung (creditsFullDuration): there the course and the stamps count, as on any day. The one test for
+ * the time hints, the plan's deviation mark and the time page's „Plan zählt“ / whole-day line.
+ */
+export function wholeTimedDayDecides(entries: TrainingEntry[]): boolean {
+  return entries.some(isFullDayTimed) && !creditsFullDuration(entries)
+}
+
 /** The day credits its daily target whatever was worked or stamped: creditsDailyTarget, unless creditsFullDuration. */
 export function creditsTargetOnly(entries: TrainingEntry[]): boolean {
   return creditsDailyTarget(entries) && !creditsFullDuration(entries)

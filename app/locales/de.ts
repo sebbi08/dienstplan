@@ -2027,7 +2027,7 @@ export const de = {
      */
     creditModeCodeWarning: {
       closure_day: 'Achtung, Schließtag: Mit „Tagessoll“ bringt jeder Schließtag die Sollstunden des Tages. Mit „keine“ fehlen sie an jedem Schließtag, mit „tatsächliche Zeit“ steht er als „Schließtag (ganzer Tag)“ im Plan. Empfohlen ist „Tagessoll“. Ein Kurs mit „Volle Dauer anrechnen“ zählt immer seine ganze Zeit.',
-      training: 'Achtung, Fortbildung: Mit „Tagessoll“ zählt eine Fortbildung das Tagessoll, mit dem Häkchen „Volle Dauer anrechnen“ ihre ganze Zeit. Mit einer anderen Anrechnung zählen alle Fortbildungen ohne dieses Häkchen anders, auch an Schließtagen. Empfohlen ist „Tagessoll“. Das Häkchen gilt immer.',
+      training: 'Achtung, Fortbildung: Mit „Tagessoll“ zählt eine Fortbildung das Tagessoll, mit dem Häkchen „Volle Dauer anrechnen“ ihre ganze Zeit. Sonst zählen Fortbildungen ohne Häkchen anders: Mit „keine“ bringt eine ganztägige Fortbildung keine Stunden. Empfohlen ist „Tagessoll“. Das Häkchen gilt immer.',
     } as Partial<Record<string, string>>,
     rules: 'Pflichtdienste', rulesHint: 'Die App warnt an jedem gewählten Werktag, an dem zu wenige eingeplant sind. Das Ende ist nur bei „Genau dieser Dienst“ optional. An Tagen, die bei den Öffnungszeiten als „geschlossen“ eingetragen sind, wird nicht gewarnt.',
     rulesHintMore: '„Genau dieser Dienst“ zählt die Dienste mit diesem Beginn (und optional Ende). „Zeitraum besetzt“ zählt alle Betreuungskräfte im Haus, egal mit welchem Dienst: Zu jeder Zeit von Beginn bis Ende müssen mindestens so viele da sein. Pausen, Codes mit Uhrzeit (VZ, Büro, Arzt, Überstundenfrei, Fortbildung), Homeoffice und Haushaltskraft zählen nicht.',

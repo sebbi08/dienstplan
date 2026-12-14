@@ -1,5 +1,4 @@
-import { isFullCreditTraining } from '#shared/domain/balance'
-import { cellKey, shownCellEntries } from '#shared/domain/cells'
+import { cellKey, shownCellEntries, type ShownCellEntry } from '#shared/domain/cells'
 import type { EntryDto, MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { pendingChangeText, releasedChangeText } from './changes'
@@ -18,7 +17,7 @@ export interface PlanCellContent {
   /** A help-out in another facility: one read-only marker with its times; the cell's entries are then not shown. */
   marker: { facility: string; lines: string[] } | null
   /** The entries as chips (shownCellEntries), with the group a duty counts for when not the home group. */
-  entries: { entry: EntryDto & { closureDayTraining?: true }; groupName: string | null }[]
+  entries: { entry: ShownCellEntry<EntryDto>; groupName: string | null }[]
   /** All stored entries of the cell (the table's colour, hours and hints read them). */
   cellEntries: EntryDto[]
   /** „Elternzeit“ / „abwesend“ of a full Elternzeit without an entry. */
@@ -84,15 +83,13 @@ export function changeMarkClass(item: { pending: boolean; changed: boolean }): s
 
 /**
  * What a chip says about „Volle Dauer anrechnen“ (PlanEntryChip: the plan, its print, the phone's day list, „Mein
- * Dienstplan“, the tablet): for a full-credit Fortbildung (isFullCreditTraining, as the hours count it) the small line
- * „(volle Dauer)“ under its time – also on a Schließtag, where the cell shows the time only (shownCellEntries) – and the
- * tooltip lines: „Fortbildung an einem Schließtag (volle Dauer)“ there, then what the mark does. Null/empty otherwise.
+ * Dienstplan“, the tablet): for a full-credit Fortbildung the day really credits in full (fullCreditCounts, set by
+ * shownCellEntries with creditsFullDuration – not when Urlaub, Krank or a whole Büro day decides the day) the small line
+ * „(volle Dauer)“ under its time – also on a Schließtag, where the cell shows the time only – and the tooltip lines:
+ * „Fortbildung an einem Schließtag (volle Dauer)“ there, then what the mark does. Null/empty otherwise.
  */
-export function chipCreditNotes(entry: Pick<EntryDto, 'kind' | 'codeKey' | 'creditMode' | 'start' | 'end' | 'fullCredit'> & { closureDayTraining?: true }): {
-  mark: string | null
-  titleLines: string[]
-} {
-  const full = isFullCreditTraining(entry)
+export function chipCreditNotes(entry: { closureDayTraining?: true; fullCreditCounts?: true }): { mark: string | null; titleLines: string[] } {
+  const full = entry.fullCreditCounts === true
   const closure = entry.closureDayTraining ? de.plan.closureDayTraining + (full ? ` ${de.plan.fullCredit}` : '') : null
   return {
     mark: full ? de.plan.fullCredit : null,

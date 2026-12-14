@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   computeDay, creditedWithoutStamping, creditsFullDuration, creditsTargetOnly, dayCredit, fullCreditBreakMinutes, fullCreditMinutes,
-  isFullCreditTraining, type ActualTime,
+  isFullCreditTraining, wholeTimedDayDecides, type ActualTime,
 } from '../../shared/domain/balance'
 import { shownCellEntries } from '../../shared/domain/cells'
 import { cellIdentity } from '../../shared/domain/releaseDiff'
@@ -237,6 +237,16 @@ describe('Fortbildung on a Schließtag: the Schließtag stays in the background'
     // A whole Büro day still decides the day (only the Schließtag gives way).
     expect(creditsFullDuration([code(1, day, 'office', 'timed'), training(true, 540, 960)])).toBe(false)
   })
+  it('hints: a timed Schließtag beside a full-credit course is no whole Büro day (stamps and course count, hints stay)', () => {
+    const timedClosure = code(1, day, 'closure_day', 'timed')
+    expect(wholeTimedDayDecides([timedClosure, training(true, 540, 960)])).toBe(false)
+    expect(wholeTimedDayDecides([timedClosure])).toBe(true)
+    expect(wholeTimedDayDecides([code(1, day, 'office', 'timed'), training(true, 540, 960)])).toBe(true)
+    // An open stamp on that day is reported again; a whole Büro day still needs none.
+    const open = [{ start: 420, end: null }]
+    expect(timeWarnings(day, 1, [timedClosure, training(true, 540, 960)], open)).toContainEqual({ type: 'open_record', date: day, employeeId: 1 })
+    expect(timeWarnings(day, 1, [code(1, day, 'office', 'timed')], open)).toEqual([])
+  })
 
   const labelled = <T extends DomainEntry>(entry: T, label: string) => ({ ...entry, label })
   it('the cell shows only the course time; the Schließtag shows as the cell color only', () => {
@@ -258,21 +268,31 @@ describe('Fortbildung on a Schließtag: the Schließtag stays in the background'
 
 describe('„volle Dauer“ in the plan (PlanEntryChip) and the Codes settings', () => {
   const schliesstag = code(1, day, 'closure_day', 'daily_target')
+  /** The chip notes of the cell's chips, as the plan shows them (shownCellEntries, then chipCreditNotes). */
+  const notesOf = (cell: DomainEntry[]) => shownCellEntries(cell.map(entry => ({ ...entry, label: entry.codeKey ?? 'Dienst' }))).map(chipCreditNotes)
   it('a full-credit course shows „(volle Dauer)“ under its time, on a Schließtag also in the tooltip', () => {
-    expect(chipCreditNotes(training(true))).toEqual({ mark: '(volle Dauer)', titleLines: [de.plan.fullCreditHint] })
+    expect(notesOf([training(true)])).toEqual([{ mark: '(volle Dauer)', titleLines: [de.plan.fullCreditHint] }])
     const [shown] = shownCellEntries([{ ...schliesstag, label: 'Schließtag' }, { ...training(true, 480, 960), label: 'Fortbildung 8:00–16:00' }])
     expect(shown!.label).toBe('8:00–16:00')
     expect(chipCreditNotes(shown!)).toEqual({
       mark: '(volle Dauer)', titleLines: ['Fortbildung an einem Schließtag (volle Dauer)', de.plan.fullCreditHint],
     })
-    // The tick counts with „tatsächliche Zeit“ too, so the chip says it.
-    expect(chipCreditNotes({ ...code(1, day, 'training', 'timed', 480, 960), fullCredit: true }).mark).toBe('(volle Dauer)')
+    // The tick counts with „tatsächliche Zeit“ too (also of the Schließtag), so the chip says it.
+    expect(notesOf([{ ...code(1, day, 'training', 'timed', 480, 960), fullCredit: true }])[0]!.mark).toBe('(volle Dauer)')
+    expect(notesOf([code(1, day, 'closure_day', 'timed'), training(true, 480, 960)])[0]!.mark).toBe('(volle Dauer)')
+    // A duty beside it keeps its own chip without the mark.
+    expect(notesOf([shift(1, day, 420, 480), training(true)]).map(notes => notes.mark)).toEqual([null, '(volle Dauer)'])
+  })
+  it('no „(volle Dauer)“ when Urlaub, Krank or a whole Büro day decides the day (it counts the daily target)', () => {
+    for (const other of [code(1, day, 'vacation', 'daily_target'), code(1, day, 'sick', 'daily_target'), code(1, day, 'office', 'timed')]) {
+      expect(notesOf([other, training(true)]).every(notes => notes.mark === null && notes.titleLines.length === 0)).toBe(true)
+    }
   })
   it('without the tick nothing is added (on a Schließtag only its hint)', () => {
-    expect(chipCreditNotes(training(false))).toEqual({ mark: null, titleLines: [] })
+    expect(notesOf([training(false)])).toEqual([{ mark: null, titleLines: [] }])
     const [shown] = shownCellEntries([{ ...schliesstag, label: 'Schließtag' }, { ...training(false, 480, 960), label: 'Fortbildung 8:00–16:00' }])
     expect(chipCreditNotes(shown!)).toEqual({ mark: null, titleLines: ['Fortbildung an einem Schließtag'] })
-    expect(chipCreditNotes(shift(1, day, 420, 795))).toEqual({ mark: null, titleLines: [] })
+    expect(notesOf([shift(1, day, 420, 795)])).toEqual([{ mark: null, titleLines: [] }])
   })
   it('the tick is offered on every Fortbildung, whatever its Anrechnung', () => {
     const codeDto = (key: 'training' | 'school', creditMode: 'daily_target' | 'timed') =>

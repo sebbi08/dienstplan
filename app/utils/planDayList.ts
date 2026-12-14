@@ -1,4 +1,4 @@
-import { noteKey } from '#shared/domain/cells'
+import { noteKey, type ShownCellEntry } from '#shared/domain/cells'
 import { addDays, parseIsoDate } from '#shared/domain/dates'
 import type { EntryDto, MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -16,7 +16,7 @@ import { dayInfoLines } from './planCompact'
 
 /** What a person's line shows: an entry chip (as in the table), a plain text, or a help-out elsewhere. */
 export type DayListItem =
-  | { kind: 'entry'; entry: EntryDto & { closureDayTraining?: true }; groupName: string | null }
+  | { kind: 'entry'; entry: ShownCellEntry<EntryDto>; groupName: string | null }
   | { kind: 'text'; text: string }
   | { kind: 'marker'; facility: string; lines: string[] }
 

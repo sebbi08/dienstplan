@@ -1,6 +1,6 @@
 import {
-  creditedWithoutStamping, creditsFullDuration, dayCredit, isAwayCode, isFullCreditTraining, isFullDayTimed, isOnSite, isWorkEntry,
-  timeOffMinutes,
+  creditedWithoutStamping, creditsFullDuration, dayCredit, isAwayCode, isFullCreditTraining, isOnSite, isWorkEntry,
+  timeOffMinutes, wholeTimedDayDecides,
 } from './balance'
 import { isWeekend } from './dates'
 import { isPublicHolidayIn, type HolidayRules } from './holidays'
@@ -360,8 +360,9 @@ export function timeWarnings(
   if (entries.some(entry => entry.creditMode === 'daily_target') && !creditsFullDuration(entries)) {
     return records.length > 0 ? [{ type: 'record_on_absence', date, employeeId }] : []
   }
-  // A whole Büro or home-office day counts its target: it needs no stamp, and a stamp on it is no stamp on an absence.
-  if (entries.some(isFullDayTimed)) return []
+  // A whole Büro or home-office day counts its target: it needs no stamp, and a stamp on it is no stamp on an absence
+  // (not a timed Schließtag beside a full-credit Fortbildung: wholeTimedDayDecides).
+  if (wholeTimedDayDecides(entries)) return []
   const warnings: Warning[] = []
   if (records.some(record => record.end === null)) warnings.push({ type: 'open_record', date, employeeId })
   // Home-office entries count without stamping: only other planned work needs records.

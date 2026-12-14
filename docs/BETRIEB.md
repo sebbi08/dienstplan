@@ -3828,8 +3828,9 @@ Trotzdem speichern?“). Bei **Schließtag** und **Fortbildung** sagt sie davor,
   Schließtag, mit „tatsächliche Zeit“ steht er als „Schließtag (ganzer Tag)“ im Plan (er zählt dann wie ein ganzer
   Bürotag ebenfalls das Tagessoll). Empfohlen ist „Tagessoll“.
 - **Fortbildung**: Mit „Tagessoll“ zählt eine Fortbildung das Tagessoll, mit dem Häkchen „Volle Dauer anrechnen“ ihre
-  ganze Zeit. Mit einer anderen Anrechnung zählen alle Fortbildungen **ohne** dieses Häkchen anders, auch an
-  Schließtagen. Empfohlen ist „Tagessoll“.
+  ganze Zeit. Mit einer anderen Anrechnung zählen alle Fortbildungen **ohne** dieses Häkchen anders: Mit „keine“
+  bringt eine ganztägige Fortbildung keine Stunden. Am Schließtag zählt ohne Häkchen weiter dessen Tagessoll.
+  Empfohlen ist „Tagessoll“.
 
 Ein Kurs mit „Volle Dauer anrechnen“ zählt bei jeder Anrechnung beider Codes seine ganze Zeit (abzüglich Pause) – am
 Schließtag statt dessen Tagessolls (Abschnitt „Fortbildung: volle Dauer anrechnen“).

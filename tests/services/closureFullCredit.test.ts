@@ -77,7 +77,8 @@ describe.each([
     expect(balances.map(balance => [balance.employeeId, balance.monthEnd])).toEqual([[anna, 60 - 32 * 60], [ben, -15 - 39 * 60]])
     expect(getMyTime(db, addUser(db, 'anna', 'observer', anna), 2027, 1, NOW).balanceMonthEnd).toBe(60 - 32 * 60)
     const friday = getTimeMonth(db, 1, anna, 2027, 1, TODAY).days.find(day => day.date === FRIDAY)!
-    expect(friday).toMatchObject({ plannedMinutes: 450, counted: 450, target: 384, targetCredit: false })
+    // The course line shows, not „Schließtag (ganzer Tag)“ (wholeTimedDayDecides).
+    expect(friday).toMatchObject({ plannedMinutes: 450, counted: 450, target: 384, targetCredit: false, fullDay: null, planCounted: false })
   })
 })
 
