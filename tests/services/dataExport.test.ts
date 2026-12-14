@@ -5,7 +5,7 @@ import type { Db } from '../../server/db/client'
 import * as schema from '../../server/db/schema'
 import { childSubject, employeeSubject, logAccess, userSubject } from '../../server/services/accessLog'
 import { createDataExport, dataExportPeople, formText, namePattern } from '../../server/services/dataExport'
-import { EMPLOYEE_DELETION_ROWS, EMPLOYEE_DELETION_SELECTED_TABLES } from '../../server/services/employeeDeletion'
+import { EMPLOYEE_DELETION_ROWS, EMPLOYEE_DELETION_SELECTED_TABLES, warningAckIds } from '../../server/services/employeeDeletion'
 import {
   ACTOR_COLUMNS, APPLICANT_AREAS, AREAS_BY_KIND, CHILD_AREAS, CHILD_CASCADE_EXCLUDED, EMPLOYEE_AREAS, EXCLUDED_COLUMNS, INFO_VISIT_AREAS,
   type ExportContext,
@@ -13,6 +13,7 @@ import {
 import {
   CONFIDENTIAL_FOLDER, DATA_EXPORT_MARK_LABELS, OVERVIEW_MAX_ROWS, SECRET_NOT_SET, SECRET_SET, dataExportColumnLabel, type DataExportKind,
 } from '../../shared/domain/dataExport'
+import { ackKeyEmployeeId } from '../../shared/domain/warningList'
 import type { SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addGroup, addUser, createTestDb, documentTypeId } from '../helpers/fixtures'
 import { collect, unzip } from '../helpers/unzip'
@@ -236,7 +237,11 @@ function seedEmployee() {
       days: [],
     }),
   }).run()
-  for (const key of [`short_rest|2026-10-05|${anna}`, `maternity|2026-10-06|${anna}|nightWork`, `short_rest|2026-10-05|${lena}`]) {
+  // Coverage, staffing and edge hints carry a rule or group number, here equal to Anna's id: not about her.
+  for (const key of [
+    `short_rest|2026-10-05|${anna}`, `maternity|2026-10-06|${anna}|nightWork`, `short_rest|2026-10-05|${lena}`,
+    `coverage|2026-10-07|${anna}`, `staffing|2026-10-07|${anna}|f|420-600`, `edge|2026-10-07|opening|${anna}`,
+  ]) {
     db.insert(warningAcks).values({ facilityId: 1, key, date: key.split('|')[1]!, signature: 's', acknowledgedAt: AT, acknowledgedBy: leitung.id, acknowledgedByName: 'Lena Leitung' }).run()
   }
   db.insert(planUndoSteps).values({
@@ -636,14 +641,20 @@ describe('the Datenauskunft of an employee', () => {
     db.insert(infoVisits).values({ facilityId: 1, visitDate: '2026-11-02', familyName: 'Neu', guidedByEmployeeId: mentor, createdAt: AT, createdBy: account.id, updatedAt: AT }).run()
     db.insert(applicantVisits).values({ facilityId: 1, name: 'Paula Praktikum', kind: 'praktikum', mentorEmployeeId: mentor, createdAt: AT, createdBy: account.id, updatedAt: AT }).run()
     db.insert(warningAcks).values({ facilityId: 1, key: `short_rest|2026-10-05|${leitung.employeeId}`, date: '2026-10-05', signature: 's', acknowledgedAt: AT, acknowledgedBy: account.id }).run()
+    // A coverage and a staffing hint whose rule or group number equals Lena's employee id: about no one.
+    for (const key of [`coverage|2026-10-05|${leitung.employeeId}`, `staffing|2026-10-05|${leitung.employeeId}|a|420-600`]) {
+      db.insert(warningAcks).values({ facilityId: 1, key, date: '2026-10-05', signature: 's', acknowledgedAt: AT, acknowledgedBy: account.id }).run()
+    }
     const { json } = await exportOf('employee', anna)
     const about = Object.fromEntries(json.eigeneBearbeitungen!.zeilen.map(row => [row.was, row.betrifft]))
     expect(about).toMatchObject({
       'Stammdaten einer Kinderakte geändert': 'Mia Müller',
       'Infogespräch angelegt': 'Neu',
       'Bewerbung angelegt': 'Paula Praktikum',
-      'Hinweis im Dienstplan zur Kenntnis genommen': 'Lena Leitung',
     })
+    const hints = json.eigeneBearbeitungen!.zeilen.filter(row => row.was === 'Hinweis im Dienstplan zur Kenntnis genommen').map(row => row.betrifft)
+    expect(hints).toHaveLength(3)
+    expect(hints.filter(Boolean)).toEqual(['Lena Leitung'])
   })
 
   it('holds the data kept in JSON or keys: released plans (own part only), plan hints, undo steps of others', async () => {
@@ -657,6 +668,8 @@ describe('the Datenauskunft of an employee', () => {
     })
     expect(plans[0]!.__shifts).toBe('05.10.2026 Frühdienst 07:30–16:00')
     for (const [name, data] of files) expect(data.toString('utf8'), name).not.toContain('Spätdienst geheim')
+    // The same selection the deletion uses: Anna's two hints, not the coverage, staffing or edge hint with her number.
+    expect(warningAckIds(db, anna)).toHaveLength(2)
     expect(area('warnungen-kenntnis').zeilen.map(row => row.__warning)).toEqual([
       'Ruhezeit unter 11 Std. geplant (§ 5 ArbZG)', 'Mutterschutz (MuSchG) (nightWork)',
     ])
@@ -863,4 +876,16 @@ describe('a large record', () => {
     expect(staff.overview.length).toBeLessThan(3_000_000)
     expect(staff.zip.length).toBeLessThan(20_000_000)
   }, 60_000)
+})
+
+describe('the employee of a plan hint', () => {
+  it('is read only from types that name an employee', () => {
+    expect(ackKeyEmployeeId('short_rest|2026-10-05|7')).toBe(7)
+    expect(ackKeyEmployeeId('maternity|2026-10-05|7|late')).toBe(7)
+    expect(ackKeyEmployeeId('youth|2026-10-05|7|rest')).toBe(7)
+    for (const key of ['coverage|2026-10-05|7', 'staffing|2026-10-05|7|f|420-600', 'edge|2026-10-05|opening|7', 'unknown|2026-10-05|7',
+      'short_rest|2026-10-05|7|x', 'maternity|2026-10-05|7', 'short_rest|2026-10-05|abc']) {
+      expect(ackKeyEmployeeId(key), key).toBeNull()
+    }
+  })
 })

@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { WARNING_TYPE_LABELS, type DataExportMark } from '../../shared/domain/dataExport'
+import { ackKeyEmployeeId } from '../../shared/domain/warningList'
 import type { Db } from '../db/client'
 import {
   accessLog, applicantVisitDays, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents, cashLog,
@@ -879,13 +880,11 @@ export const AREAS_BY_KIND: Record<ExportKind, AreaSpec[]> = {
  */
 export type ActorAbout = readonly string[] | { key: string; employeeOf: (value: unknown) => number | null } | null
 
-/** A plan hint names its employee in its key (`short_rest|2026-10-05|7`, `maternity|2026-10-05|7|rule`). */
+/** A plan hint names its employee in its key (`short_rest|2026-10-05|7`, `maternity|2026-10-05|7|rule`), not every type does. */
 const WARNING_ACK_ABOUT: ActorAbout = {
   key: 'key',
-  employeeOf: (value) => {
-    const id = typeof value === 'string' ? Number(value.split('|')[2]) : Number.NaN
-    return Number.isInteger(id) && id > 0 ? id : null
-  },
+  // Only for types that name an employee (warningList.ts): a coverage rule or a group may carry the same number.
+  employeeOf: value => (typeof value === 'string' ? ackKeyEmployeeId(value) : null),
 }
 
 /** A Bogen or an accident report: the child's, the employee's, the Infogespräch's or the application's, else its title. */

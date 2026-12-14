@@ -7,6 +7,7 @@ import { can } from '../../shared/domain/permissions'
 import { EMPLOYEE_DOCUMENT_FOLDERS, FOLDER_RETENTION } from '../../shared/domain/personnel'
 import { CRIMINAL_RECORD_KEY } from '../../shared/domain/requirements'
 import type { IsoDate } from '../../shared/domain/types'
+import { ackKeyEmployeeId } from '../../shared/domain/warningList'
 import type { SessionUser, SnapshotData } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
@@ -21,13 +22,6 @@ import {
 import { ServiceError } from '../lib/errors'
 import { dropOrphanSignRequests, dropSourceSnapshots } from './signRequestRecords'
 import { getRetentionSettings } from './retentionSettings'
-
-/** Warning types whose acknowledgement key names an employee as subject (`<type>|<date>|<employeeId>`, warningList.ts). */
-const EMPLOYEE_WARNING_TYPES = new Set([
-  'missing_entry', 'target_gap', 'open_record', 'missing_record', 'break_rule', 'record_without_plan', 'record_on_absence',
-  'max_hours', 'max_hours_recorded', 'short_rest', 'short_rest_recorded', 'long_stretch', 'child_sick_days', 'work_limit',
-  'youth_birth_year', 'youth_birthday', 'long_absence_duty', 'training_conflict',
-])
 
 /** The employee's column and cells of a release snapshot (what dropFromSnapshots removes, what the Datenauskunft shows). */
 export function snapshotPartOf(data: SnapshotData, employeeId: number): Pick<SnapshotData, 'employees' | 'entries'> {
@@ -67,7 +61,7 @@ function dropFromSnapshots(db: Db, employeeId: number): void {
 /**
  * „Zur Kenntnis genommen“ of the warnings about the employee, in every facility (they may have helped out); the
  * Mutterschutz and Jugendarbeitsschutz hints name the rule after the employee (`maternity|<date>|<employeeId>|<rule>`,
- * `youth|…`).
+ * `youth|…`); ackKeyEmployeeId (warningList.ts) decides which types name an employee at all.
  */
 export function warningAckIds(db: Db, employeeId: number): number[] {
   return db.select({ id: warningAcks.id, key: warningAcks.key }).from(warningAcks)
@@ -75,11 +69,8 @@ export function warningAckIds(db: Db, employeeId: number): number[] {
       like(warningAcks.key, `%|${employeeId}`), like(warningAcks.key, `maternity|%|${employeeId}|%`),
       like(warningAcks.key, `youth|%|${employeeId}|%`),
     )).all()
-    .filter(({ key }) => {
-      const [type, , subject, ...rest] = key.split('|')
-      if (type === 'maternity' || type === 'youth') return rest.length === 1 && subject === String(employeeId)
-      return rest.length === 0 && EMPLOYEE_WARNING_TYPES.has(type ?? '') && subject === String(employeeId)
-    })
+    // Only types that name an employee (not a coverage rule or a group that happens to have the same number).
+    .filter(({ key }) => ackKeyEmployeeId(key) === employeeId)
     .map(row => row.id)
 }
 

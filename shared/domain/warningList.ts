@@ -81,6 +81,31 @@ const SUBJECT_FORMATS: Record<Warning['type'], RegExp> = {
 export const MAX_ACK_SIGNATURE_LENGTH = 100
 
 /**
+ * Whether a type's acknowledgement key names an employee as its subject (`<type>|<date>|<employeeId>`, Mutterschutz
+ * and Jugendarbeitsschutz with `|<rule>` after it). coverage, edge and staffing name a rule, an edge or a group – a
+ * number there is no employee. A Record over every type, so a new type must be classified here.
+ */
+const NAMES_EMPLOYEE: Record<Warning['type'], boolean> = {
+  missing_entry: true, target_gap: true, open_record: true, missing_record: true, break_rule: true, record_without_plan: true,
+  record_on_absence: true, max_hours: true, max_hours_recorded: true, short_rest: true, short_rest_recorded: true, long_stretch: true,
+  child_sick_days: true, work_limit: true, long_absence_duty: true, training_conflict: true, youth_birth_year: true, youth_birthday: true,
+  maternity: true, youth: true,
+  coverage: false, edge: false, staffing: false,
+}
+
+/**
+ * The employee an acknowledgement key is about, or null (a type about no employee, an unknown type, another shape).
+ * The deletion of an employee (employeeDeletion.ts) and the Datenauskunft select by it.
+ */
+export function ackKeyEmployeeId(key: string): number | null {
+  const [type, , subject, ...rest] = key.split('|')
+  if (type === undefined || !Object.hasOwn(NAMES_EMPLOYEE, type) || !NAMES_EMPLOYEE[type as Warning['type']]) return null
+  const withRule = type === 'maternity' || type === 'youth'
+  if (rest.length !== (withRule ? 1 : 0) || !ID.test(subject ?? '')) return null
+  return Number(subject)
+}
+
+/**
  * The day of an acknowledgement key, or null when the key is not one `warningAckKey` writes (a known type, an ISO day,
  * the type's subject format).
  */
