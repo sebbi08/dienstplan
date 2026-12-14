@@ -66,9 +66,10 @@ statt des Tagessolls – auch an einem Schließtag (dann statt des Schließtags)
 Fehlt jemand beim Termin, nimmst du die Person unter **„Für wen gilt er?“** dazu (bei „Bestimmte Personen“ ankreuzen,
 oder „Alle Mitarbeitenden“ wählen) und speicherst – bei einem Pflichttermin einer Schließzeit im Fenster der
 Schließzeit (**Kalender → Schließzeiten**). Wurde ihre Fortbildung im Dienstplan gelöscht, steht der Tag im Fenster unter
-**„Von Hand entfernt“**: mit **„wieder eintragen“** und Speichern kommt sie zurück. Hast du die Fortbildung an einem
-Schließtag schon von Hand genau so eingetragen (gleiche Uhrzeit, Pause, „volle Dauer“), übernimmt der Termin diesen
-Eintrag – es entsteht keine zweite Fortbildung.
+**„Von Hand entfernt“**: mit **„wieder eintragen“** und Speichern kommt sie zurück. Hast du ihr die Fortbildung an einem
+Schließtag der Schließzeit schon von Hand mit derselben Uhrzeit eingetragen, übernimmt der Termin diesen Eintrag – es
+entsteht keine zweite Fortbildung; Pause und „volle Dauer“ kommen aus dem Termin, deine Notiz bleibt. Bei einem anderen
+Pflichttermin geschieht das nur, wenn die Fortbildung genau gleich ist (Uhrzeit, Pause, „volle Dauer“, keine Notiz).
 
 > **Tipp:** Pflichttermine einer einzelnen Person (zum Beispiel das erweiterte Führungszeugnis) trägst du bei der Person
 > im Reiter **„Nachweise“** unter „Pflichttermine und Fortbildungen“ ein. Mitarbeitende sehen ihre eigenen unter

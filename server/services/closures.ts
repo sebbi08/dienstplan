@@ -1,11 +1,12 @@
-import { and, eq, gte, inArray, isNotNull, isNull, lte, or } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
+import { isTimedTraining } from '../../shared/domain/cells'
 import { closureAppliesTo } from '../../shared/domain/closureOnlyLeave'
 import { dateRange, daysBetween, todayIso } from '../../shared/domain/dates'
 import { isHolidayIn, type HolidayRules } from '../../shared/domain/holidays'
 import { countLeaveDays, countsAsLeaveDay, type HalfOnEves } from '../../shared/domain/leave'
 import { PRIVATE_CODE_KEYS } from '../../shared/domain/maternity'
 import { isLeaveWorkday } from '../../shared/domain/targets'
-import type { IsoDate } from '../../shared/domain/types'
+import type { CodeKey, IsoDate } from '../../shared/domain/types'
 import type {
   ClosureDto, ClosureListItemDto, ClosureMode, ClosureRequirementInput, ClosureSaveDto, ClosureUpdateDto, SessionUser,
 } from '../../shared/types/api'
@@ -136,15 +137,29 @@ function bookClosure(
 }
 
 /**
- * The ids of the people's Fortbildung entries a Schließtag goes in beside, from–to, home entries: those made from a
- * Pflichttermin (entries.calendar_event_id) and – since 2026-12-14 – those with times entered by hand.
+ * The ids of the people's entries a Schließtag goes in beside, from–to, home entries: the Fortbildungen made from a
+ * Pflichttermin (entries.calendar_event_id) and – since 2026-12-14 – those with times entered by hand, and the separate
+ * breaks („2. Pause“) of a day holding nothing but such Fortbildungen and breaks (no duty they could belong to).
  */
 function trainingIdsBeside(db: Db, employeeIds: number[], from: IsoDate, to: IsoDate): Set<number> {
   if (employeeIds.length === 0) return new Set()
-  return new Set(db.select({ id: entries.id }).from(entries).leftJoin(absenceCodes, eq(absenceCodes.id, entries.absenceCodeId)).where(and(
-    or(isNotNull(entries.calendarEventId), and(eq(entries.kind, 'code'), eq(absenceCodes.key, 'training'), isNotNull(entries.start), isNotNull(entries.end))),
-    isNull(entries.helpFacilityId), inArray(entries.employeeId, employeeIds), gte(entries.date, from), lte(entries.date, to),
-  )).all().map(row => row.id))
+  const rows = db.select({
+    id: entries.id, employeeId: entries.employeeId, date: entries.date, kind: entries.kind, codeKey: absenceCodes.key,
+    start: entries.start, end: entries.end, calendarEventId: entries.calendarEventId, helpFacilityId: entries.helpFacilityId,
+  }).from(entries).leftJoin(absenceCodes, eq(absenceCodes.id, entries.absenceCodeId)).where(and(
+    inArray(entries.employeeId, employeeIds), gte(entries.date, from), lte(entries.date, to),
+  )).all()
+  const isKept = (row: typeof rows[number]) => row.helpFacilityId === null
+    && (row.calendarEventId !== null || isTimedTraining({ ...row, codeKey: row.codeKey as CodeKey | null }))
+  const keep = new Set<number>()
+  for (const day of Map.groupBy(rows, row => `${row.employeeId}|${row.date}`).values()) {
+    const trainings = day.filter(isKept)
+    if (trainings.length === 0) continue
+    for (const row of trainings) keep.add(row.id)
+    const breaks = day.filter(row => row.kind === 'break' && row.helpFacilityId === null)
+    if (trainings.length + breaks.length === day.length) for (const row of breaks) keep.add(row.id)
+  }
+  return keep
 }
 
 /** The trimmed label of a valid closure input: a label, and an end on or after the start and at most 366 days later. */
@@ -291,7 +306,9 @@ export function unbookClosuresFrom(db: Db, actor: SessionUser, employeeId: numbe
  * removes, also of people who moved away since) and the newly covered days:
  * - linked entries on days the closure no longer covers are removed;
  * - with a new mode, the linked entries on days it still covers get the new code in place (in vacation mode within a
- *   joiner's leave limit), so whatever was added next to them stays; with the same mode they stay untouched;
+ *   joiner's leave limit), so whatever was added next to them stays; with the same mode they stay untouched; turned
+ *   into „Urlaub“, a day from today on holding a Fortbildung with times entered by hand loses its booking instead (the
+ *   course stays alone, no leave used – holdsHandCourse);
  * - „Urlaub nur an Schließtagen“ (closureAppliesTo): a closure turned into „Schließtag“ mode removes its linked entries of
  *   such a person in such a year (the days become ordinary working days); one turned into „Urlaub“ mode books its days
  *   still covered for them (they held no booking before): from today on as creating the closure would, on past days only
@@ -343,7 +360,15 @@ export function updateClosure(
         // „Urlaub nur an Schließtagen“: a „Schließtag“ is no closure for them – the day becomes an ordinary working day.
         const gone = list.filter(entry => employee && !closureAppliesTo(employee, closure.mode, entry.date))
         for (const entry of gone) change(entry, () => tx.delete(entries).where(eq(entries.id, entry.id)).run())
-        const rest = list.filter(entry => !gone.includes(entry))
+        // Now an „Urlaub“ closure: from today on, a day holding a Fortbildung with times entered by hand beside the
+        // Schließtag loses the booking instead – the course stays alone and uses no leave (as before 2026-12-14, when
+        // such a course replaced the Schließtag); Urlaub beside a course would cost a leave day on a working day.
+        const today = todayIso(now)
+        const courseDays = closure.mode === 'vacation'
+          ? list.filter(entry => !gone.includes(entry) && entry.date >= today && holdsHandCourse(tx, entry.employeeId, entry.date))
+          : []
+        for (const entry of courseDays) change(entry, () => tx.delete(entries).where(eq(entries.id, entry.id)).run())
+        const rest = list.filter(entry => !gone.includes(entry) && !courseDays.includes(entry))
         const leave = new Set(closure.mode === 'vacation' && employee ? splitLeave(tx, employee, rest.map(entry => entry.date)).vacation : [])
         for (const entry of rest) {
           const absenceCodeId = leave.has(entry.date) ? codeIds.vacation : codeIds.closure_day
@@ -389,6 +414,14 @@ export function updateClosure(
     const planEntries = syncClosureRequirement(tx, actor, facilityId, closure, input.requirement, now)
     return { ...closure, keptWorkDays, planEntries }
   })
+}
+
+/** The person's own plan holds a Fortbildung with times entered by hand (not made from a Pflichttermin) on the day. */
+function holdsHandCourse(db: Db, employeeId: number, date: IsoDate): boolean {
+  return db.select({ id: entries.id }).from(entries).innerJoin(absenceCodes, eq(absenceCodes.id, entries.absenceCodeId)).where(and(
+    eq(entries.employeeId, employeeId), eq(entries.date, date), eq(absenceCodes.key, 'training'), isNotNull(entries.start),
+    isNotNull(entries.end), isNull(entries.calendarEventId), isNull(entries.helpFacilityId),
+  )).limit(1).get() !== undefined
 }
 
 /**

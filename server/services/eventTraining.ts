@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
-import { cellKey } from '../../shared/domain/cells'
+import { cellKey, isTimedTraining } from '../../shared/domain/cells'
 import { eventLastDay, type EventVisibility } from '../../shared/domain/calendarEvents'
 import { isWeekend, todayIso } from '../../shared/domain/dates'
 import { trainingDays, trainingSkipReason, visibleSkipReason, type TrainingSkipReason } from '../../shared/domain/eventTraining'
@@ -14,7 +14,6 @@ import {
   eventTrainingDays,
 } from '../db/schema'
 import { logChange } from './changeLog'
-import { isTimedTraining } from './closureBooking'
 import { describeCellAt } from './entries'
 import { intendedParticipants } from './eventRequirements'
 import { groupNames } from './groups'
@@ -35,8 +34,8 @@ import { loadEmployees, loadEntries, type EmployeeRecord } from './queries'
  * beside the booking, which stays: the cell shows only the time (shownCellEntries), the day credits the Schließtag – or,
  * with „Ganze Dauer“, the course time instead (creditsFullDuration). A closure in „Schließtag“ mode booked later keeps
  * these entries and goes in beside them (closures.ts); one turned into „Urlaub“ removes them. A Fortbildung with times
- * entered by hand on a Schließtag gets the same shape (entries.ts); one just like the appointment's (time, break, „volle
- * Dauer“, no note) becomes the appointment's own when the person is meant (PlannedDay.adopt), instead of a second one.
+ * entered by hand on a Schließtag gets the same shape (entries.ts); one like the appointment's becomes the appointment's
+ * own when the person is meant (courseToTakeOver, takeOverCourse), instead of a second one.
  *
  * What stays as it is:
  * - Days before today: only creating the appointment writes them (or switching „im Dienstplan eintragen“ on for one that
@@ -155,10 +154,10 @@ interface PlannedDay {
   /** The day has an entry made from this appointment. */
   hasOwn: boolean
   /**
-   * A Fortbildung entered by hand on a Schließtag with exactly the appointment's time, break and „volle Dauer“ (and no
-   * note, home office or group): it becomes the appointment's own (matchingHandTraining) instead of a second one.
+   * A Fortbildung entered by hand on a Schließtag that the appointment takes over as its own instead of adding a second
+   * one (takeOverCourse; which ones: courseToTakeOver).
    */
-  adopt: number | null
+  adopt: EntryDto | null
 }
 
 /**
@@ -189,6 +188,13 @@ function plannedDays(
     isNotNull(entries.calendarEventId), inArray(entries.employeeId, people.map(employee => employee.id)),
     gte(entries.date, days[0]!), lte(entries.date, days.at(-1)!),
   )).all().map(row => row.id))
+  // The Pflichttermin of a Schließzeit: the people's bookings of that very closure (its own Schließtage).
+  const ownClosureDays = new Set(event.closureId === null
+    ? []
+    : db.select({ id: entries.id }).from(entries).where(and(
+        eq(entries.closureId, event.closureId), inArray(entries.employeeId, people.map(employee => employee.id)),
+        gte(entries.date, days[0]!), lte(entries.date, days.at(-1)!), isNull(entries.helpFacilityId),
+      )).all().map(row => row.id))
   const result: PlannedDay[] = []
   for (const employee of people) {
     for (const date of days) {
@@ -201,11 +207,12 @@ function plannedDays(
       })
         ?? (removed.has(cellKey(employee.id, date)) ? 'removed' : null)
       let skip = skipOf(others)
-      // On a Schließtag a Fortbildung entered by hand just like the appointment's becomes its own (no second one).
+      // On a Schließtag a Fortbildung entered by hand like the appointment's becomes its own (no second one).
       const handMade = skip === 'training' && others.some(entry => closureDays.has(entry.id))
-        ? others.find(entry => !linked.has(entry.id) && matchingHandTraining(entry, event))
+        ? others.find(entry => !linked.has(entry.id)
+          && courseToTakeOver(entry, event, others.some(other => ownClosureDays.has(other.id))))
         : undefined
-      const adopt = handMade && skipOf(others.filter(entry => entry !== handMade)) === null ? handMade.id : null
+      const adopt = handMade && skipOf(others.filter(entry => entry !== handMade)) === null ? handMade : null
       if (adopt !== null) skip = null
       result.push({ employee, date, skip, others, hasOwn: others.length < day.length, adopt })
     }
@@ -214,14 +221,37 @@ function plannedDays(
 }
 
 /**
- * A Fortbildung entered by hand that is just like the appointment's: with its time, break and „volle Dauer“, in the own
- * plan, without a note, home office or another group (what the appointment's own entry has).
+ * A Fortbildung entered by hand (on a Schließtag, not made from any appointment, own plan) the appointment takes over:
+ * one with its time (von–bis). On a Schließtag of the appointment's own Schließzeit (`ownClosureDay`, the Pflichttermin
+ * of the closure, user decision 2026-12-14) that is enough – the appointment's break and „volle Dauer“ then apply, as
+ * for every participant, and a note stays (takeOverCourse). On another Schließtag the course must be just like the
+ * appointment's: the same break and „volle Dauer“ and no note.
  */
-function matchingHandTraining(entry: EntryDto, event: TrainingEvent): boolean {
-  return isTimedTraining(entry) && entry.start === event.start && entry.end === event.end
-    && entry.breakStart === event.trainingBreakStart && entry.breakEnd === event.trainingBreakEnd
-    && (entry.fullCredit ?? false) === event.trainingFullCredit && entry.note === null && !entry.homeOffice
-    && entry.groupId === null && entry.helpFacilityId === null
+function courseToTakeOver(entry: EntryDto, event: TrainingEvent, ownClosureDay: boolean): boolean {
+  const sameTime = isTimedTraining(entry) && entry.start === event.start && entry.end === event.end
+    && !entry.homeOffice && entry.groupId === null && entry.helpFacilityId === null
+  return sameTime && (ownClosureDay || (entry.breakStart === event.trainingBreakStart && entry.breakEnd === event.trainingBreakEnd
+    && (entry.fullCredit ?? false) === event.trainingFullCredit && entry.note === null))
+}
+
+/**
+ * Makes the day's course (PlannedDay.adopt) the appointment's own: linked to it and noted as given, with the
+ * appointment's break and „volle Dauer“; its note stays. A course that changes (break, „volle Dauer“) is written through
+ * `write` (logged like a plan change); one that only gets its link leaves the cell as it is (nothing to log or ask).
+ */
+function takeOverCourse(
+  tx: Db, event: TrainingEvent, day: PlannedDay & { adopt: EntryDto }, actorId: number | null, now: string,
+  write: (cell: { employeeId: number; date: IsoDate }, change: () => void) => void,
+): void {
+  const course = day.adopt
+  const values = { breakStart: event.trainingBreakStart, breakEnd: event.trainingBreakEnd, fullCredit: event.trainingFullCredit }
+  const changes = course.breakStart !== values.breakStart || course.breakEnd !== values.breakEnd || (course.fullCredit ?? false) !== values.fullCredit
+  const link = () => tx.update(entries)
+    .set({ calendarEventId: event.id, ...(changes ? { ...values, updatedAt: now, updatedBy: actorId } : {}) })
+    .where(eq(entries.id, course.id)).run()
+  if (changes) write({ employeeId: day.employee.id, date: day.date }, link)
+  else link()
+  tx.insert(eventTrainingDays).values({ eventId: event.id, employeeId: day.employee.id, date: day.date }).onConflictDoNothing().run()
 }
 
 const emptyResult = (): EventTrainingResultDto => ({ added: 0, changed: 0, removed: 0, skipped: [], daysOff: [] })
@@ -317,9 +347,10 @@ export function syncEventTraining(
     logChange(tx, { facilityId, ...cell, field: 'entry', before, after: describeCellAt(tx, cell, names), actorId: actor.id, now })
     options.onWrite?.(cell)
   }
-  // No note: the plan cells are seen by the whole staff, the appointment itself only by its audience (its title stays there).
+  // What the appointment decides of its entries. They get no note (the plan cells are seen by the whole staff, the
+  // appointment itself only by its audience; its title stays there) – a course taken over keeps its own (takeOverCourse).
   const values = {
-    start: event.start, end: event.end, breakStart: event.trainingBreakStart, breakEnd: event.trainingBreakEnd, note: null,
+    start: event.start, end: event.end, breakStart: event.trainingBreakStart, breakEnd: event.trainingBreakEnd,
     fullCredit: event.trainingFullCredit,
   }
   const kept = new Set<string>()
@@ -329,8 +360,7 @@ export function syncEventTraining(
     if (desired.has(key) && !kept.has(key)) {
       kept.add(key)
       const same = entry.absenceCodeId === codeId && entry.start === values.start && entry.end === values.end
-        && entry.breakStart === values.breakStart && entry.breakEnd === values.breakEnd && entry.note === values.note
-        && entry.fullCredit === values.fullCredit
+        && entry.breakStart === values.breakStart && entry.breakEnd === values.breakEnd && entry.fullCredit === values.fullCredit
       if (same) continue
       write(cell, () => tx.update(entries).set({ ...values, absenceCodeId: codeId, updatedAt: now, updatedBy: actor.id }).where(eq(entries.id, entry.id)).run())
       result.changed += 1
@@ -343,14 +373,12 @@ export function syncEventTraining(
   for (const [key, day] of desired) {
     if (kept.has(key)) continue
     if (day.adopt !== null) {
-      // The cell stays as it is (only its link to the appointment is new): nothing to log or to ask about.
-      tx.update(entries).set({ calendarEventId: event.id }).where(eq(entries.id, day.adopt)).run()
-      tx.insert(eventTrainingDays).values({ eventId: event.id, employeeId: day.employee.id, date: day.date }).onConflictDoNothing().run()
+      takeOverCourse(tx, event, { ...day, adopt: day.adopt }, actor.id, now, write)
       result.added += 1
       continue
     }
     write({ employeeId: day.employee.id, date: day.date }, () => tx.insert(entries).values({
-      ...values, employeeId: day.employee.id, date: day.date, kind: 'code', shiftTemplateId: null, absenceCodeId: codeId,
+      ...values, note: null, employeeId: day.employee.id, date: day.date, kind: 'code', shiftTemplateId: null, absenceCodeId: codeId,
       countsAsStaff: true, helpFacilityId: null, groupId: null, homeOffice: false, closureId: null, calendarEventId: event.id,
       updatedAt: now, updatedBy: actor.id,
     }).run())
@@ -364,11 +392,11 @@ export function syncEventTraining(
 }
 
 /**
- * Links the Fortbildungen entered by hand on a Schließtag from `today` on that are just like the facility's
- * appointments' (see PlannedDay.adopt) to their appointment, as saving it would: the plan stays as it is, nothing else
- * of the appointments changes. Returns how many were linked (closureTrainingHeal.ts).
+ * Takes over the Fortbildungen entered by hand on a Schließtag from `today` on that the facility's appointments would
+ * take over when saved (PlannedDay.adopt, takeOverCourse); nothing else of the appointments changes. A cell that changes
+ * is logged as by the app itself (actor none). Returns how many were taken over (closureTrainingHeal.ts).
  */
-export function linkHandTraining(tx: Db, facilityId: number, today: IsoDate): number {
+export function linkHandTraining(tx: Db, facilityId: number, today: IsoDate, now: Date = new Date()): number {
   const rows = tx.select(columns).from(calendarEvents).where(and(
     eq(calendarEvents.facilityId, facilityId), eq(calendarEvents.planTraining, true),
     gte(sql`coalesce(${calendarEvents.endDate}, ${calendarEvents.date})`, today),
@@ -376,12 +404,18 @@ export function linkHandTraining(tx: Db, facilityId: number, today: IsoDate): nu
   const events = withLists(tx, rows).filter(plansTraining)
   if (events.length === 0 || trainingCodeId(tx) === null) return 0
   const staff = loadEmployees(tx, facilityId)
+  const names = groupNames(tx, facilityId)
+  const stamp = now.toISOString()
+  const write = (cell: { employeeId: number; date: IsoDate }, change: () => void) => {
+    const before = describeCellAt(tx, cell, names)
+    change()
+    logChange(tx, { facilityId, ...cell, field: 'entry', before, after: describeCellAt(tx, cell, names), actorId: null, now: stamp })
+  }
   let linked = 0
   for (const event of events) {
     for (const day of plannedDays(tx, event, staff, { from: today }, removedByHand(tx, event.id))) {
       if (day.adopt === null) continue
-      tx.update(entries).set({ calendarEventId: event.id }).where(eq(entries.id, day.adopt)).run()
-      tx.insert(eventTrainingDays).values({ eventId: event.id, employeeId: day.employee.id, date: day.date }).onConflictDoNothing().run()
+      takeOverCourse(tx, event, { ...day, adopt: day.adopt }, null, stamp, write)
       linked += 1
     }
   }

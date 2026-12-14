@@ -1,10 +1,11 @@
 import { and, eq, isNull } from 'drizzle-orm'
+import { isTimedTraining } from '../../shared/domain/cells'
 import { closureAppliesTo } from '../../shared/domain/closureOnlyLeave'
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { parseIsoDate } from '../../shared/domain/dates'
 import { leaveAccount, leaveDaysThatFit, type HalfOnEves, type LeaveEntitlement } from '../../shared/domain/leave'
 import { employmentStart, isLeaveWorkday, type EmploymentInfo } from '../../shared/domain/targets'
-import type { CodeKey, IsoDate } from '../../shared/domain/types'
+import type { IsoDate } from '../../shared/domain/types'
 import type { ClosureDto, SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { absenceCodes, closures, employees, entries } from '../db/schema'
@@ -119,11 +120,6 @@ export function rebookHomeClosure(db: Db, actor: SessionUser, employeeId: number
     facilityId: employee.facilityId, date, employeeId, field: 'entry', before: '—',
     after: describeCellDetailed(loadEntries(db, { employeeId, from: date, to: date })), actorId: actor.id, now,
   })
-}
-
-/** A Fortbildung with times (entered by hand or made from a Pflichttermin). */
-export function isTimedTraining(entry: { kind: string; codeKey: CodeKey | null; start: number | null; end: number | null }): boolean {
-  return entry.kind === 'code' && entry.codeKey === 'training' && entry.start !== null && entry.end !== null
 }
 
 /**

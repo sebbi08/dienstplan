@@ -3003,10 +3003,13 @@ den Dienstplan schreiben.
     Schließzeit gelöscht (oder der Tag aus ihr herausgenommen), bleibt die Fortbildung als normale „Fortbildung 9:00–16:00“
     stehen. Wird eine Schließzeit im Modus „Schließtag“ **nach** dem Termin angelegt oder über einen solchen Tag
     verlängert, bucht die App den Schließtag **neben** die Fortbildung aus dem Termin (ebenso neben eine von Hand
-    eingetragene Fortbildung mit Uhrzeit) – das Ergebnis ist dasselbe, wie wenn der Termin danach gekommen wäre (andere
-    Einträge des Tages ersetzt die Schließzeit wie bisher). Eine Schließzeit
+    eingetragene Fortbildung mit Uhrzeit, samt ihrer „2. Pause“) – das Ergebnis ist dasselbe, wie wenn der Termin danach
+    gekommen wäre (andere Einträge des Tages ersetzt die Schließzeit wie bisher). Eine Schließzeit
     im Modus „Urlaub“ ersetzt die Fortbildung wie bisher; wird eine Schließzeit von „Schließtag“ auf „Urlaub“
-    umgestellt, entfernt die App die Fortbildung aus dem Termin an diesen Tagen ebenso (Urlaub hält den Tag frei).
+    umgestellt, entfernt die App die Fortbildung aus dem Termin an diesen Tagen ebenso (Urlaub hält den Tag frei). Steht
+    dort dagegen eine **von Hand** eingetragene Fortbildung mit Uhrzeit, bleibt sie, und die App nimmt an diesem Tag
+    (ab heute) stattdessen den Schließtag weg – kein Urlaub neben dem Kurs, es wird kein Urlaubstag verbraucht (wie vor
+    dem 14.12.2026, als die Fortbildung den Schließtag ersetzte).
   - **Fortbildung von Hand am Schließtag** (so entschieden am 14.12.2026): Wer im Dienstplan eine Fortbildung **mit
     Uhrzeit** in eine Zelle mit Schließtag einträgt (Eintrag-Fenster „Fortbildung…“, auch über mehrere Zellen und am
     Tablet nach „Dienstplan bearbeiten“), ersetzt den Schließtag **nicht** mehr: Er bleibt im Hintergrund, genau wie bei
@@ -3014,26 +3017,36 @@ den Dienstplan schreiben.
     „(volle Dauer)“, wenn das Häkchen gesetzt ist; die Stunden zählen wie oben (Tagessoll oder mit „volle Dauer
     anrechnen“ die Kurszeit, nie beides). Schließzeit, Personalakte („Zeiten & Urlaub“) und Urlaubsplanung zeigen den
     Tag weiter als Schließtag. Fehlte der Schließtag in der Zelle (z. B. vorher mit „Leeren“ gelöscht), bucht die App
-    ihn dabei wieder dazu – nur wo die Schließzeit die Person an dem Tag bucht (Arbeitstag, nicht „Urlaub nur an
-    Schließtagen“, keine längere Abwesenheit, schon in der Einrichtung) und nur in eine Zelle, in der sonst nichts
-    steht. Das gilt nur für Schließzeiten im Modus „Schließtag“; eine im Modus „Urlaub“ wird wie bisher ersetzt.
+    ihn dabei wieder dazu – auch beim Ändern der Uhrzeit der Fortbildung über ihren Eintrag –, nur wo die Schließzeit
+    die Person an dem Tag bucht (Arbeitstag, nicht „Urlaub nur an Schließtagen“, keine längere Abwesenheit, schon in
+    der Einrichtung) und nur in eine Zelle, in der sonst nichts außer Fortbildungen und Pausen steht. Das gilt nur für Schließzeiten im Modus „Schließtag“; eine im Modus „Urlaub“ wird wie bisher ersetzt.
   - **Wieder entfernen**: Löscht man die Fortbildung (× am Eintrag, „Leeren“) oder trägt eine andere Fortbildung mit
     Uhrzeit ein, bleibt der Schließtag – der Tag ist wieder ein ganz normaler Schließtag (kein Minus). Erst ein
     weiteres „Leeren“ löscht den Schließtag selbst. „Nur Dienste löschen“ lässt beides stehen.
   - **Alles andere wie bisher**: Ein Dienst, Sonderdienst, Urlaub, Krank oder eine Fortbildung **ohne** Uhrzeit ersetzt
     den Schließtag wie bisher.
-  - **Fortbildung von Hand und Pflichttermin**: Steht an einem Schließtag schon eine von Hand eingetragene Fortbildung,
-    die **genau** wie die des Termins ist (gleiche Uhrzeit, Pause, „volle Dauer“, keine Notiz), und kommt die Person
-    (wieder) zum Termin dazu, macht die App beim Speichern des Termins **diese** Fortbildung zur Fortbildung aus dem
-    Termin (keine zweite; die Zelle bleibt, wie sie ist; im Fenster danach zählt der Tag als eingetragen). Weicht sie ab,
-    bleibt sie von Hand eingetragen, und das Fenster nennt den Tag wie bisher mit „schon eine Fortbildung eingetragen“.
+  - **Fortbildung von Hand und Pflichttermin**: Steht an einem Schließtag schon eine von Hand eingetragene Fortbildung
+    und kommt die Person (wieder) zum Termin dazu, macht die App beim Speichern des Termins **diese** Fortbildung zur
+    Fortbildung aus dem Termin – es entsteht keine zweite, im Fenster danach zählt der Tag als eingetragen:
+    - beim **Pflichttermin der Schließzeit** an einem ihrer Schließtage, wenn die Fortbildung **dieselbe Uhrzeit
+      von–bis** hat wie der Termin (so entschieden am 14.12.2026). Pause und „volle Dauer“ kommen dann aus dem Termin
+      (wie bei allen Teilnehmenden), eine **Notiz** an der Fortbildung bleibt stehen, auch wenn der Termin später erneut
+      gespeichert wird. Ändert sich dabei Pause oder „volle Dauer“, ist das eine normale Änderung des Dienstplans (im
+      freigegebenen Monat „geändert“);
+    - bei einem **anderen** Pflichttermin nur, wenn sie **genau** wie dessen Fortbildung ist (gleiche Uhrzeit, Pause,
+      „volle Dauer“, keine Notiz); die Zelle bleibt dann, wie sie ist.
+    Nie übernommen wird eine Fortbildung, die schon zu einem Termin gehört, und nie an einem Tag, an dem die Fortbildung
+    aus dem Termin **von Hand entfernt** wurde (dann gilt „wieder eintragen“, siehe unten). Sonst bleibt sie von Hand
+    eingetragen, und das Fenster nennt den Tag wie bisher mit „Fortbildung schon eingetragen“.
   - **Update 0168 (einmalig beim Start nach dem Update)**: Tage **ab heute**, an denen eine von Hand eingetragene
     Fortbildung mit Uhrzeit den Schließtag früher ersetzt hatte, bekommen ihn zurück (nach denselben Regeln wie oben:
     nur wo die Schließzeit die Person bucht und nur, wenn in der Zelle außer Fortbildungen und Pausen nichts steht).
-    Ist die Fortbildung genau wie die eines Pflichttermins, für den die Person eingetragen ist, wird sie wie oben zur
-    Fortbildung aus dem Termin. Vergangene Tage bleiben, wie sie sind (sie zählten schon richtig). In einem
-    freigegebenen Monat steht die Änderung im Änderungsprotokoll (ohne Person, von der App). Das Server-Protokoll
-    meldet beim Start, wie viele Tage es waren.
+    Würde ein Pflichttermin, für den die Person eingetragen ist, die Fortbildung beim Speichern übernehmen (siehe
+    oben), wird sie dabei zur Fortbildung aus dem Termin. Vergangene Tage bleiben, wie sie sind (sie zählten schon
+    richtig). In einem **freigegebenen** Monat zeigt der Dienstplan die geänderten Zellen als „geändert“, bis der Monat
+    erneut freigegeben wird (die Änderung stammt von der App, nicht von einer Person). Das Server-Protokoll meldet beim
+    Start, wie viele Tage es waren. Schlägt die Heilung fehl, startet die App trotzdem: Der Fehler steht im
+    Server-Protokoll, nichts wurde geändert, und sie wird beim nächsten Start erneut versucht.
 - **Ändern**: Speichern mit anderer Uhrzeit, Pause, anderen Tagen oder anderen Teilnehmenden passt **nur die Einträge
   aus dem Termin** an (neu, geändert, verschoben, entfernt) – und **nur ab heute**. Tage vor heute bleiben, wie sie sind:
   Was dort steht, ist der Nachweis, wer da war, auch wenn sich die Gruppen inzwischen geändert haben (das Fenster sagt es

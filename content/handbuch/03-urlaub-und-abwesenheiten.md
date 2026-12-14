@@ -53,7 +53,9 @@ Fortbildung im Dienstplan ein.
 Eine **Fortbildung mit Uhrzeit an einem Schließtag** (z. B. ein Kurs am Teamtag) trägst du im Dienstplan einfach in die
 Zelle ein: Der Schließtag bleibt im Hintergrund stehen, die Zelle zeigt nur die Uhrzeit auf der Farbe des Schließtags –
 genau wie bei einem Pflichttermin. Ohne „Ganze Dauer anrechnen“ zählt der Tag wie ein Schließtag, mit dem Häkchen die
-Kurszeit statt des Schließtags. Löschst du die Fortbildung wieder, ist der Tag wieder ein normaler Schließtag.
+Kurszeit statt des Schließtags. Löschst du die Fortbildung wieder, ist der Tag wieder ein normaler Schließtag. Das gilt
+für Schließzeiten, die als **„Schließtag“** eingetragen sind; bei einer Schließzeit als **„Urlaub“** ersetzt die
+Fortbildung den Urlaub wie jeder andere Eintrag.
 
 Bei der Person im Reiter **„Zeiten & Urlaub“** stehen unter **„Eingetragen (Urlaub, ÜF, Fortbildung, Schule)“** die
 Zeiträume des Jahres (in der Urlaubsplanung gibt es diese Liste nicht):

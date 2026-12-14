@@ -36,7 +36,10 @@ type ShownEntry = {
 /** A chip as shownCellEntries passes it on: on a Schließtag (closureDayTraining), counted in full (fullCreditCounts). */
 export type ShownCellEntry<T> = T & { closureDayTraining?: true; fullCreditCounts?: true }
 
-const isTimedTraining = (entry: ShownEntry) => entry.kind === 'code' && entry.codeKey === TRAINING && entry.start !== null && entry.end !== null
+/** A Fortbildung with times (entered by hand or made from a Pflichttermin). */
+export function isTimedTraining(entry: { kind: EntryKind; codeKey: CodeKey | null; start: Minutes | null; end: Minutes | null }): boolean {
+  return entry.kind === 'code' && entry.codeKey === TRAINING && entry.start !== null && entry.end !== null
+}
 
 /**
  * The entries a plan cell shows as chips (the plan and its printout/PDF, the tablet's plan, the phone's day list,

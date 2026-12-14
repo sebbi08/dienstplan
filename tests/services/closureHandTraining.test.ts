@@ -1,11 +1,13 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { absenceCodes, appSettings, calendarEvents, employees, entries, eventTrainingDays } from '../../server/db/schema'
+import { absenceCodes, appSettings, calendarEvents, changeLog, employees, entries, eventTrainingDays } from '../../server/db/schema'
+import { createCalendarEvent } from '../../server/services/calendar'
 import { createClosure, updateClosure } from '../../server/services/closures'
 import { CLOSURE_TRAINING_HEAL_KEY, healClosureTraining, runClosureTrainingHeal } from '../../server/services/closureTrainingHeal'
-import { applyToCells, deleteEntry } from '../../server/services/entries'
+import { applyToCells, deleteEntry, updateEntryTimes } from '../../server/services/entries'
 import { getMonthPlan } from '../../server/services/plan'
+import { releaseMonth } from '../../server/services/release'
 import { loadEmployees, loadEntries } from '../../server/services/queries'
 import { setPin } from '../../server/services/terminal'
 import { startPlanEdit, tabletPlanEditor, unlockChildren } from '../../server/services/tabletUnlock'
@@ -42,7 +44,9 @@ const requirement = (changes: Partial<ClosureRequirementInput> = {}): ClosureReq
   visibility: 'all', groupIds: [], employeeIds: [], trainingFullCredit: true, ...changes,
 })
 /** The Fortbildung entries of the day with their link to a Termin. */
-const trainingsOf = (employeeId: number, date = FRIDAY) => db.select({ id: entries.id, eventId: entries.calendarEventId, start: entries.start })
+const trainingsOf = (employeeId: number, date = FRIDAY) => db.select({
+  id: entries.id, eventId: entries.calendarEventId, start: entries.start, breakStart: entries.breakStart, fullCredit: entries.fullCredit, note: entries.note,
+})
   .from(entries).where(and(eq(entries.employeeId, employeeId), eq(entries.date, date), eq(entries.absenceCodeId, codeId(db, 'training')))).all()
 
 beforeEach(() => {
@@ -240,15 +244,126 @@ describe('the Pflichttermin of the Schließzeit and a Fortbildung entered by han
     expect(trainingsOf(ben)).toEqual([expect.objectContaining({ eventId: eventId() })])
   })
 
-  it('going forward: a course unlike the Termin\'s stays entered by hand and is listed as „schon eine Fortbildung“', () => {
+  it('going forward: a course at another time stays entered by hand and is listed as „Fortbildung schon eingetragen“', () => {
     const closure = createClosure(db, leitung, 1, {
       startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day', requirement: requirement({ visibility: 'employees', employeeIds: [anna] }),
     }, NOW)
-    write(ben, 'replace', training())
+    write(ben, 'replace', training({ start: 510 }))
     const update = updateClosure(db, leitung, 1, closure.id, {
       startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day', requirement: requirement({ visibility: 'all' }),
     }, NOW)
     expect(update.planEntries).toMatchObject({ added: 0, skipped: [{ employeeId: ben, reason: 'training', dates: [FRIDAY] }] })
     expect(trainingsOf(ben)).toEqual([expect.objectContaining({ eventId: null })])
+  })
+
+  it('the Termin of the Schließzeit takes over a course with its time even with a note, another break or no „volle Dauer“', () => {
+    const closure = createClosure(db, leitung, 1, {
+      startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day', requirement: requirement({ visibility: 'employees', employeeIds: [anna] }),
+    }, NOW)
+    write(ben, 'replace', training({ breakStart: 690, breakEnd: 720, note: 'Rotes Kreuz' }))
+    const update = updateClosure(db, leitung, 1, closure.id, {
+      startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day', requirement: requirement({ visibility: 'all' }),
+    }, NOW)
+    expect(update.planEntries).toMatchObject({ added: 1, skipped: [] })
+    // The Termin's break and „volle Dauer“, the note stays – and stays when the Termin is saved again.
+    expect(trainingsOf(ben)).toEqual([expect.objectContaining({ eventId: eventId(), breakStart: 720, fullCredit: true, note: 'Rotes Kreuz' })])
+    updateClosure(db, leitung, 1, closure.id, {
+      startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day', requirement: requirement({ visibility: 'all' }),
+    }, NOW)
+    expect(trainingsOf(ben)).toEqual([expect.objectContaining({ eventId: eventId(), note: 'Rotes Kreuz' })])
+    expect(codesOf(ben)).toEqual([['closure_day', null, null], ['training', 480, 960]])
+  })
+
+  it('another Termin on the Schließtag takes over only a course just like its own (no note, same break and „volle Dauer“)', () => {
+    schliesstag()
+    write(ben, 'replace', training({ note: 'Rotes Kreuz', fullCredit: true }))
+    write(anna, 'replace', training({ fullCredit: true }))
+    const event = createCalendarEvent(db, 1, {
+      date: FRIDAY, endDate: null, ...COURSE, trainingBreakStart: 720, trainingBreakEnd: 750, title: 'Erste Hilfe', visibility: 'all',
+      groupIds: [], employeeIds: [], requirementTypeId: requirementTypeId(db, 'first_aid'), planTraining: true, trainingFullCredit: true,
+    }, { mayRecord: true, mayPlan: true, actor: leitung, now: NOW, today: TODAY })
+    expect(event.planEntries).toMatchObject({ added: 1, skipped: [{ employeeId: ben, reason: 'training', dates: [FRIDAY] }] })
+    expect(trainingsOf(anna)).toEqual([expect.objectContaining({ eventId: event.id })])
+    expect(trainingsOf(ben)).toEqual([expect.objectContaining({ eventId: null })])
+  })
+
+  it('a day whose Fortbildung from the Termin was removed by hand is never taken over', () => {
+    const closure = createClosure(db, leitung, 1, { startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day', requirement: requirement() }, NOW)
+    deleteEntry(db, leitung, 1, trainingsOf(ben)[0]!.id, NOW)
+    write(ben, 'replace', training({ fullCredit: true }))
+    updateClosure(db, leitung, 1, closure.id, { startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day', requirement: requirement() }, NOW)
+    expect(healClosureTraining(db, TODAY, NOW)).toEqual({ booked: 0, linked: 0 })
+    expect(trainingsOf(ben)).toEqual([expect.objectContaining({ eventId: null })])
+  })
+
+  it('the heal in a released month: Ben\'s course becomes the Termin\'s, the month shows the cell as changed (by the app)', () => {
+    const closure = createClosure(db, leitung, 1, {
+      startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day', requirement: requirement({ visibility: 'employees', employeeIds: [anna] }),
+    }, NOW)
+    oldHandCourse(ben, { breakStart: null, breakEnd: null, fullCredit: false, note: 'extern' })
+    updateClosure(db, leitung, 1, closure.id, {
+      startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day', requirement: requirement({ visibility: 'all' }),
+    }, NOW)
+    releaseMonth(db, leitung, 1, 2027, 1, NOW)
+    expect(healClosureTraining(db, TODAY, NOW)).toEqual({ booked: 1, linked: 1 })
+    expect(trainingsOf(ben)).toEqual([expect.objectContaining({ eventId: eventId(), breakStart: 720, fullCredit: true, note: 'extern' })])
+    const logged = db.select({ employeeId: changeLog.employeeId, by: changeLog.changedBy }).from(changeLog).all()
+    expect(logged).toEqual([{ employeeId: ben, by: null }, { employeeId: ben, by: null }])
+    const plan = getMonthPlan(db, leitung, 1, 2027, 1, TODAY)
+    expect(Object.keys(plan.admin!.pendingChanges)).toContain(`${ben}|${FRIDAY}`)
+  })
+
+  it('a course entered over a Schließtag that lost its booking gets it back: by the dialog in „add“, by changing its times', () => {
+    schliesstag()
+    db.update(absenceCodes).set({ creditMode: 'timed' }).where(eq(absenceCodes.key, 'training')).run()
+    db.delete(entries).where(eq(entries.employeeId, anna)).run()
+    write(anna, 'add', training())
+    expect(codesOf(anna)).toEqual([['closure_day', null, null], ['training', 480, 960]])
+    oldHandCourse(ben)
+    updateEntryTimes(db, leitung, 1, trainingsOf(ben)[0]!.id, { start: 510, end: 960, breakStart: 720, breakEnd: 750 }, NOW)
+    expect(codesOf(ben)).toEqual([['closure_day', null, null], ['training', 510, 960]])
+  })
+
+  it('the start runs the heal guarded: a failure is logged, the mark stays and the next start tries again', () => {
+    schliesstag()
+    oldHandCourse(ben)
+    const failing = () => { throw new Error('unexpected') }
+    const error = console.error
+    console.error = () => {}
+    try {
+      expect(runClosureTrainingHeal(db, TODAY, NOW, failing)).toBeNull()
+    }
+    finally {
+      console.error = error
+    }
+    expect(db.select().from(appSettings).where(eq(appSettings.key, CLOSURE_TRAINING_HEAL_KEY)).get()).toBeDefined()
+    expect(runClosureTrainingHeal(db, TODAY, NOW)).toEqual({ booked: 1, linked: 0 })
+    expect(db.select().from(appSettings).where(eq(appSettings.key, CLOSURE_TRAINING_HEAL_KEY)).get()).toBeUndefined()
+  })
+})
+
+describe('the Schließzeit around a Fortbildung entered by hand', () => {
+  it('turned into „Urlaub“: from today on the course stays alone (no leave used); a plain Schließtag becomes Urlaub', () => {
+    const closure = schliesstag()
+    write(anna, 'replace', training())
+    updateClosure(db, leitung, 1, closure.id, { startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'vacation' }, NOW)
+    expect(codesOf(anna)).toEqual([['training', 480, 960]])
+    expect(codesOf(ben)).toEqual([['vacation', null, null]])
+  })
+
+  it('made over a course with a „2. Pause“: course and pause stay, the Schließtag goes in beside them', () => {
+    write(anna, 'replace', training({ breakStart: null, breakEnd: null, secondBreak: { start: 600, end: 615 } }))
+    expect(codesOf(anna)).toEqual([['training', 480, 960], ['break', 600, 615]])
+    schliesstag()
+    expect(codesOf(anna)).toEqual([['closure_day', null, null], ['training', 480, 960], ['break', 600, 615]])
+  })
+
+  it('several cells at once: the Schließtag stays on the closure day, the other day gets the course alone', () => {
+    schliesstag()
+    applyToCells(db, leitung, 1, [{ employeeId: anna, date: '2027-01-21' }, { employeeId: anna, date: FRIDAY }, { employeeId: ben, date: FRIDAY }],
+      'replace', training() as never, { now: NOW })
+    expect(codesOf(anna, '2027-01-21')).toEqual([['training', 480, 960]])
+    expect(codesOf(anna)).toEqual([['closure_day', null, null], ['training', 480, 960]])
+    expect(codesOf(ben)).toEqual([['closure_day', null, null], ['training', 480, 960]])
   })
 })

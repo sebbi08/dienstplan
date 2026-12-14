@@ -1,7 +1,7 @@
 import { and, eq, gte, inArray } from 'drizzle-orm'
 import { canBeHomeOffice, isAwayCode, hasPlannedDuty, isFullDayTimed, isWorkEntry } from '../../shared/domain/balance'
 import { breakConflict, secondBreakOf } from '../../shared/domain/breaks'
-import { cellKey } from '../../shared/domain/cells'
+import { cellKey, isTimedTraining } from '../../shared/domain/cells'
 import { dutiesToClear } from '../../shared/domain/clearDuties'
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { isValidIsoDate } from '../../shared/domain/dates'
@@ -18,7 +18,7 @@ import type { Db } from '../db/client'
 import { absenceCodes, dayNotes, earlySickLeaves, employees, entries, shiftTemplates } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
-import { bookClosureDayBeside, closureDayBookingIds, isTimedTraining, rebookHomeClosure } from './closureBooking'
+import { bookClosureDayBeside, closureDayBookingIds, rebookHomeClosure } from './closureBooking'
 import { assertChildOf } from './employeeChildren'
 import { assertGroup, groupNames } from './groups'
 import { isHelperOn } from './helpOuts'
@@ -698,7 +698,8 @@ export function dayConflict(day: DomainEntry[], changed: DomainEntry): string | 
  * keeps it. A Fortbildung made from a Pflichttermin counts as entered by hand once changed here (its link goes).
  * `secondBreak` („2. Pause“ of the dialog; missing = the separate breaks stay): the cell's separate break inside the
  * entry's old times (secondBreakOf) gets the new times, is added when there is none, or is deleted with null – in the
- * same transaction and change-log entry; the whole day is checked as changed (dayConflict).
+ * same transaction and change-log entry; the whole day is checked as changed (dayConflict). A Fortbildung with times on
+ * a Schließtag without its booking gets it back (bookClosureDayBeside, as applyToCells).
  */
 export function updateEntryTimes(
   db: Db, actor: SessionUser, facilityId: number, id: number, change: EntryTimesChange, now: Date = new Date(),
@@ -754,6 +755,10 @@ export function updateEntryTimes(
       tx.update(entries).set({ ...secondBreak, updatedAt: timestamp, updatedBy: actor.id }).where(eq(entries.id, shown.id)).run()
     }
     else if (secondBreak && !shown) insertBreak(tx, cell, secondBreak, entry.helpFacilityId, actor, timestamp)
+    // A Fortbildung with times on a Schließtag whose booking went earlier gets it back (as written anew, applyToCells).
+    if (entry.helpFacilityId === null && isTimedTraining(changed) && closureDayBookingIds(tx, cell.employeeId, cell.date).size === 0) {
+      bookClosureDayBeside(tx, cell.employeeId, cell.date, actor.id, timestamp)
+    }
     logChange(tx, {
       facilityId, ...cell, field: 'entry', before: describeCellDetailed(dayEntries, names), after: describeCellAt(tx, cell, names),
       actorId: actor.id, now: now.toISOString(),
