@@ -24,6 +24,8 @@ vi.stubGlobal('renderHtmlPdf', renderHtmlPdf)
 vi.stubGlobal('defineServiceHandler', (handler: unknown) => handler)
 vi.stubGlobal('requireUserSession', async (event: FakeEvent) => event.session)
 vi.stubGlobal('getUserSession', async (event: FakeEvent) => event.session)
+// requireUser writes the activity time into the session (at most once a minute).
+vi.stubGlobal('setUserSession', async (event: FakeEvent, data: object) => Object.assign(event.session as object, data))
 vi.stubGlobal('getHeader', (event: FakeEvent, name: string) => event.headers[name.toLowerCase()])
 vi.stubGlobal('getValidatedQuery', async (event: FakeEvent, parse: (value: unknown) => unknown) => parse(event.query))
 vi.stubGlobal('getQuery', (event: FakeEvent) => event.query)

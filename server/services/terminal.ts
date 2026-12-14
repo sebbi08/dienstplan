@@ -6,7 +6,7 @@ import type { StampAction, TerminalPersonDto, TimeRecordDto } from '../../shared
 import type { Db } from '../db/client'
 import { employees, entries, signUnlocks, terminalUnlocks, timeRecords } from '../db/schema'
 import { ServiceError } from '../lib/errors'
-import { hashPassword, needsRehash, verifyPassword } from '../lib/password'
+import { hashPin, needsRehash, prepareHash, prepareVerify, verifyPassword } from '../lib/password'
 import { logPinLock } from './accessLog'
 import { activeTrackingFrom } from './appSettings'
 import { pairedFacilityIds } from './helpoutPairs'
@@ -35,7 +35,7 @@ function findEmployee(db: Db, facilityId: number, employeeId: number) {
 export function setPin(db: Db, facilityId: number, employeeId: number, pin: string): void {
   findEmployee(db, facilityId, employeeId)
   if (!isValidPin(pin)) throw new ServiceError(400, 'pin_format')
-  replacePin(db, employeeId, hashPassword(pin))
+  replacePin(db, employeeId, hashPin(pin))
 }
 
 /**
@@ -132,11 +132,26 @@ export function verifyEmployeePin(db: Db, employeeId: number, pin: string, now: 
   if (employee.pinFailed !== 0 || employee.pinLockedUntil !== null || employee.pinLockLevel !== 0) {
     db.update(employees).set(PIN_RESET).where(eq(employees.id, employeeId)).run()
   }
-  // A PIN hashed with the older, cheaper scrypt cost gets today's (server/lib/password.ts) after its first right use; the
-  // unlock and sign-in tokens stay (the PIN itself did not change).
-  if (needsRehash(employee.pinHash)) {
-    db.update(employees).set({ pinHash: hashPassword(pin) }).where(eq(employees.id, employeeId)).run()
+  // A PIN hashed with other parameters than today's PIN cost (server/lib/password.ts) is hashed anew after its first
+  // right use; the unlock and sign-in tokens stay (the PIN itself did not change).
+  if (needsRehash(employee.pinHash, 'pin')) {
+    db.update(employees).set({ pinHash: hashPin(pin) }).where(eq(employees.id, employeeId)).run()
   }
+}
+
+/**
+ * The routes call this before a service checks a PIN (verifyEmployeePin): the scrypt work runs in the thread pool, the
+ * service then takes its result (server/lib/password.ts prepareVerify). Nothing is counted or changed here.
+ */
+export async function preparePinCheck(db: Db, employeeId: number, pin: string): Promise<void> {
+  const employee = db.select({ pinHash: employees.pinHash }).from(employees).where(eq(employees.id, employeeId)).get()
+  if (!employee?.pinHash) return
+  if (await prepareVerify(pin, employee.pinHash) && needsRehash(employee.pinHash, 'pin')) await prepareHash(pin, 'pin')
+}
+
+/** Before setting a PIN (setPin, changeOwnPin): its hash is made in the thread pool. */
+export async function preparePinHash(pin: string): Promise<void> {
+  if (isValidPin(pin)) await prepareHash(pin, 'pin')
 }
 
 /**

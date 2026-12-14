@@ -585,7 +585,7 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
   },
   {
     key: 'zugaenge', title: 'Zugänge (Benutzerkonten)', section: 'Stammdaten', table: users, via: ['id', 'employeeId'],
-    secret: ['passwordHash', 'totpSecret', 'totpPendingSecret'],
+    secret: ['passwordHash', 'totpSecret', 'totpPendingSecret', 'sessionKeepId'],
     where: ctx => or(anyOf(users.id, ctx.userIds), ctx.employeeId === null ? anyOf(users.employeeId, []) : eq(users.employeeId, ctx.employeeId)) ?? null,
   },
   {

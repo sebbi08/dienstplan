@@ -18,6 +18,12 @@ import { isManager } from './roles'
 export const TWO_FACTOR_STATUSES = ['off', 'on', 'due', 'required'] as const
 export type TwoFactorStatus = typeof TWO_FACTOR_STATUSES[number]
 
+/**
+ * New passwords need at least this many characters (server/services/auth.ts assertPasswordStrength); the password
+ * fields of the pages say so (minlength). Passwords set before the minimum rose from 8 stay valid.
+ */
+export const MIN_PASSWORD_LENGTH = 12
+
 /** Days the accounts that existed at the update have for setting the second step up. */
 export const TWO_FACTOR_GRACE_DAYS = 14
 /** How many Wiederherstellungs-Codes the setup and „Neue Codes erstellen“ give. */

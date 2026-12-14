@@ -1,6 +1,9 @@
 import { randomBytes, scryptSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { hashPassword, MIN_PASSWORD_LENGTH, needsRehash, verifyDummyPassword, verifyPassword } from '../../server/lib/password'
+import {
+  hashPassword, hashPin, MIN_PASSWORD_LENGTH, needsRehash, prepareDummyVerify, prepareHash, prepareVerify, scryptStats, verifyDummyPassword,
+  verifyPassword,
+} from '../../server/lib/password'
 
 /** A hash as the app wrote it before the cost rose: Node's default scrypt (N = 2^14), no parameters in the text. */
 function legacyHash(password: string): string {
@@ -65,5 +68,49 @@ describe('the dummy check for unknown user names', () => {
 describe('the minimum length', () => {
   it('is 12 characters', () => {
     expect(MIN_PASSWORD_LENGTH).toBe(12)
+  })
+})
+
+describe('scrypt off the event loop', () => {
+  it('runs the prepared check in the thread pool: other work goes on meanwhile', async () => {
+    const stored = hashPassword('richtiges Passwort')
+    let ticks = 0
+    const timer = setInterval(() => ticks++, 1)
+    try {
+      expect(await prepareVerify('richtiges Passwort', stored)).toBe(true)
+    }
+    finally {
+      clearInterval(timer)
+    }
+    // A quarter second of scrypt: a blocked event loop would not have run the timer in between.
+    expect(ticks).toBeGreaterThan(5)
+  })
+
+  it('lets the synchronous check take the prepared result once, without computing again', async () => {
+    const stored = hashPassword('richtiges Passwort')
+    await prepareVerify('richtiges Passwort', stored)
+    await prepareVerify('falsches Passwort', stored)
+    const before = scryptStats.sync
+    expect(verifyPassword('richtiges Passwort', stored)).toBe(true)
+    expect(verifyPassword('falsches Passwort', stored)).toBe(false)
+    expect(scryptStats.sync).toBe(before)
+    // Taken once: the next check computes again (and still gives the right answer).
+    expect(verifyPassword('richtiges Passwort', stored)).toBe(true)
+    expect(scryptStats.sync).toBe(before + 1)
+  })
+
+  it('lets hashPassword and hashPin take a prepared hash of the same secret, and verifyDummyPassword its check', async () => {
+    await prepareHash('neues Passwort 12')
+    await prepareHash('482913', 'pin')
+    await prepareDummyVerify('irgendwas')
+    const before = scryptStats.sync
+    const hash = hashPassword('neues Passwort 12')
+    const pin = hashPin('482913')
+    expect(verifyDummyPassword('irgendwas')).toBe(false)
+    expect(scryptStats.sync).toBe(before)
+    expect(hash).toMatch(/^scrypt\$ln=17,/)
+    expect(pin).toMatch(/^scrypt\$ln=14,/)
+    expect(verifyPassword('neues Passwort 12', hash)).toBe(true)
+    expect(verifyPassword('482913', pin)).toBe(true)
   })
 })

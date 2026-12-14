@@ -3,6 +3,10 @@ import { navigationLocks } from '~/utils/tabletLock'
 
 export default defineNuxtRouteMiddleware(async (to, from) => {
   const { loggedIn, user } = useUserSession()
+  // A page loaded after the session ended (idle, signed out elsewhere, 30 days): the login page says why
+  // (server/middleware/pageActivity.ts noted it while the page renders).
+  const ended = import.meta.server ? useRequestEvent()?.context.sessionEnded as string | undefined : undefined
+  if (ended && to.path !== '/login') return navigateTo({ path: '/login', query: { ende: ended } })
   if (to.path === '/login') return loggedIn.value ? navigateTo('/') : undefined
   if (!loggedIn.value || !user.value) return navigateTo('/login')
   if (user.value.role === 'terminal') {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  ACTIVITY_WRITE_SECONDS, BACKGROUND_HEADERS, IDLE_LOGOUT_MINUTES, idleDeadline, SESSION_END_CODES,
+  ACTIVITY_WRITE_SECONDS, BACKGROUND_HEADERS, IDLE_LOGOUT_MINUTES, idleDeadline, MIN_PASSWORD_LENGTH, SESSION_END_CODES,
 } from '../../shared/domain/loginSecurity'
 import { de } from '~/locales/de'
 
@@ -34,11 +34,24 @@ describe('the pages of the stronger sign-in', () => {
     expect(de.password.next).toContain('12 Zeichen')
     expect(de.users.password).toContain('12 Zeichen')
     expect(de.users.newPassword).toContain('12 Zeichen')
+    expect(MIN_PASSWORD_LENGTH).toBe(12)
+  })
+
+  it('lets the browser check the 12 characters in every field for a new password', () => {
+    const files = ['app/components/employees/AccessSection.vue', 'app/pages/admin/users/index.vue', 'app/pages/account/password.vue']
+    for (const file of files) {
+      const fields = read(file).match(/<UInput[^>]*autocomplete="new-password"[^>]*>/g) ?? []
+      expect(fields.length, file).toBeGreaterThan(0)
+      for (const field of fields) expect(field, file).toContain(':minlength="MIN_PASSWORD_LENGTH"')
+      expect(read(file), file).not.toMatch(/minlength="8"/)
+    }
   })
 
   it('has a German text for every refusal of the sign-in and the setup', () => {
     for (const code of ['login_code_invalid', 'login_code_expired', 'two_factor_setup_required', 'two_factor_no_setup',
-      'two_factor_on', 'two_factor_off', 'code_invalid'] as const) expect(de.errors[code], code).toBeTruthy()
+      'two_factor_on', 'two_factor_off', 'code_invalid', 'login_locked_hour', 'login_locked_day', 'login_rate_limited',
+      'own_two_factor'] as const) expect(de.errors[code], code).toBeTruthy()
+    expect(de.twoFactor.lostPhoneProvider).toContain('einen anderen Träger-Zugang oder den Betreiber')
     expect(de.twoFactor.banner('28.12.2026')).toBe('Bitte richte bis 28.12.2026 den zweiten Anmeldeschritt ein.')
     expect(de.twoFactor.written).toBe('Ich habe die Codes aufgeschrieben.')
     expect(de.twoFactor.signOutOthers).toBe('Auf allen anderen Geräten abmelden')
@@ -65,5 +78,9 @@ describe('the pages of the stronger sign-in', () => {
     expect(plugin).toContain('SESSION_END_CODES.includes')
     expect(plugin).toContain(`query: { ende: code }`)
     expect(read('app/pages/login.vue')).toContain('route.query.ende')
+    // Also after a full page load: the page request noted it (server/middleware/pageActivity.ts).
+    expect(read('app/middleware/auth.global.ts')).toContain('context.sessionEnded')
+    // Only what the server counts is activity for the warning (not the handbook's /api/_content).
+    expect(plugin).toContain(`!path.startsWith('/api/_')`)
   })
 })

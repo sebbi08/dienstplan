@@ -3,8 +3,9 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:cr
 /**
  * Encryption at rest for the secrets of the „Zweiter Anmeldeschritt“ (users.totp_secret): AES-256-GCM with a key derived
  * (HKDF-SHA-256) from the server's NUXT_APP_SECRET, the secret the session cookies are sealed with. A copy of the
- * database or of a backup alone then holds no usable secret. Without NUXT_APP_SECRET (development, tests) a fixed
- * development key is used – the server never runs like that (docker-compose.yml requires the variable).
+ * database or of a backup alone then holds no usable secret. Without NUXT_APP_SECRET a fixed development key is used –
+ * only in development and the tests: in production (NODE_ENV=production, as the Docker image sets it) the server
+ * refuses to start without it (assertSecretConfigured, server/plugins/database.ts).
  *
  * Changing NUXT_APP_SECRET makes the stored secrets unreadable: every account then signs in with a
  * Wiederherstellungs-Code once and sets the step up again, or the Träger resets it (docs/BETRIEB.md).
@@ -13,8 +14,24 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:cr
 const PREFIX = 'v1'
 const DEV_SECRET = 'dienstplan-development-only-secret'
 
+/** The configured secret, or null without one. */
+function configuredSecret(env: NodeJS.ProcessEnv): string | null {
+  return env.NUXT_APP_SECRET || env.NUXT_SESSION_PASSWORD || null
+}
+
+/**
+ * At the server's start: in production a missing NUXT_APP_SECRET is an error, so the secrets of the second step are never
+ * sealed with the development key, which is in the public source.
+ */
+export function assertSecretConfigured(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.NODE_ENV === 'production' && !configuredSecret(env)) {
+    throw new Error('NUXT_APP_SECRET is not set. The server does not start without it (docs/BETRIEB.md, section 2).')
+  }
+}
+
 function key(): Buffer {
-  const secret = process.env.NUXT_APP_SECRET || process.env.NUXT_SESSION_PASSWORD || DEV_SECRET
+  assertSecretConfigured()
+  const secret = configuredSecret(process.env) ?? DEV_SECRET
   return Buffer.from(hkdfSync('sha256', secret, 'dienstplan', 'two-factor-secret-v1', 32))
 }
 

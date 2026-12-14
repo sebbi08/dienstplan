@@ -138,13 +138,15 @@ export interface SessionUser {
   idleLogout?: boolean
   /** The account's session version (users.session_version); server only, compared with the one in the session. */
   sessionVersion?: number
+  /** The session that raised the version itself and goes on (users.session_keep_id, server/lib/session.ts); server only. */
+  sessionKeepId?: string | null
 }
 
 /**
  * The session user as the session cookie stores it and the browser gets it: without the permission set, the scopes and
- * the session version.
+ * the session version (and its kept session).
  */
-export type SessionPayloadUser = Omit<SessionUser, 'permissions' | 'scopes' | 'sessionVersion'>
+export type SessionPayloadUser = Omit<SessionUser, 'permissions' | 'scopes' | 'sessionVersion' | 'sessionKeepId'>
 
 export interface FacilityDto {
   id: number

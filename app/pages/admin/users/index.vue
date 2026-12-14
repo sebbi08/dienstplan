@@ -3,6 +3,7 @@ import type { EmployeeListItemDto, Role, UserDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDateTime } from '~/utils/format'
 import { personRightsMode, providerSetsRights } from '~/utils/rights'
+import { MIN_PASSWORD_LENGTH } from '#shared/domain/loginSecurity'
 import { accountLock, manageableRoles } from '#shared/domain/roles'
 import { userTabs } from '~/utils/areaTabs'
 
@@ -169,7 +170,7 @@ const selectClass = 'h-8 rounded-md border border-gray-300 bg-white px-2 text-sm
     <form class="grid gap-3 rounded-lg bg-white p-4 ring-1 ring-gray-200 sm:grid-cols-4 sm:items-end" @submit.prevent="create">
       <h2 class="font-semibold sm:col-span-4">{{ de.users.create }}</h2>
       <UFormField :label="de.users.username"><UInput v-model="form.username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" class="w-full" required /></UFormField>
-      <UFormField :label="de.users.password"><UInput v-model="form.password" type="password" autocomplete="new-password" class="w-full" required /></UFormField>
+      <UFormField :label="de.users.password"><UInput v-model="form.password" type="password" autocomplete="new-password" :minlength="MIN_PASSWORD_LENGTH" class="w-full" required /></UFormField>
       <UFormField :label="de.users.role"><USelect v-model="form.role" :items="roleItems" class="w-full" /></UFormField>
       <UFormField :label="de.users.employee">
         <select v-model="form.employeeId" :class="[selectClass, 'w-full']" :disabled="form.role === 'terminal'">
@@ -183,7 +184,7 @@ const selectClass = 'h-8 rounded-md border border-gray-300 bg-white px-2 text-sm
     <UModal v-model:open="resetOpen" :title="`${de.users.resetPassword}: ${resetTarget?.username ?? ''}`">
       <template #body>
         <form class="space-y-3" @submit.prevent="submitReset">
-          <UFormField :label="de.users.newPassword"><UInput v-model="resetValue" type="password" autocomplete="new-password" class="w-full" required /></UFormField>
+          <UFormField :label="de.users.newPassword"><UInput v-model="resetValue" type="password" autocomplete="new-password" :minlength="MIN_PASSWORD_LENGTH" class="w-full" required /></UFormField>
           <p class="text-xs text-gray-500">{{ de.users.resetHint }}</p>
           <div class="flex justify-end gap-2">
             <UButton color="neutral" variant="ghost" :label="de.common.cancel" @click="resetOpen = false" />

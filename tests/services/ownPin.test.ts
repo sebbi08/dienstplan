@@ -85,7 +85,7 @@ describe('changing the own tablet PIN („Meine Tablet-PIN“ → „PIN speiche
     expect(errorCode(() => changeOwnPin(db, user, input(NEW_PIN, { currentPassword: 'wrong' }), now))).toBe('login_locked')
     // Locked: not even the right password helps, and the sign-in is locked as well (same protection).
     expect(errorCode(() => changeOwnPin(db, user, input(), new Date('2026-12-07T09:14:00Z')))).toBe('login_locked')
-    expect(login(db, 'anna', TEST_PASSWORD, new Date('2026-12-07T09:14:00Z'))).toEqual({ ok: false, reason: 'locked' })
+    expect(login(db, 'anna', TEST_PASSWORD, new Date('2026-12-07T09:14:00Z'))).toEqual({ ok: false, reason: 'locked', lock: 'login_locked' })
     expect(pinWorks(anna, '135790')).toBe(true)
     // After the lock the right password works again and starts the count anew.
     changeOwnPin(db, user, input(), new Date('2026-12-07T09:16:00Z'))

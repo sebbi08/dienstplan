@@ -3,8 +3,8 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { accessLog, appSettings, employees, twoFactorRecoveryCodes, users } from '../../server/db/schema'
-import { resetAdminFromEnv } from '../../server/db/seed'
-import { MIN_PASSWORD_LENGTH, verifyPassword } from '../../server/lib/password'
+import { ADMIN_RESET_KEY, resetAdminFromEnv } from '../../server/db/seed'
+import { hashPassword, hashPin, MIN_PASSWORD_LENGTH, verifyPassword } from '../../server/lib/password'
 import { activityDue, sessionEnd, sessionIdle } from '../../server/lib/session'
 import { openSecret } from '../../server/lib/secretBox'
 import { totpCode, totpStep } from '../../server/lib/totp'
@@ -44,7 +44,7 @@ function setDeadline(value: string) {
 /** Sets the second step up for the account at NOW and returns the plain secret and the Wiederherstellungs-Codes. */
 function setUp(user: Pick<SessionUser, 'id'>, at = NOW): { secret: string; codes: string[] } {
   const { secret } = startTwoFactorSetup(db, user)
-  const codes = confirmTwoFactorSetup(db, user, totpCode(secret, at), at)
+  const { codes } = confirmTwoFactorSetup(db, user, totpCode(secret, at), at)
   return { secret, codes }
 }
 
@@ -101,7 +101,7 @@ describe('setting the second step up', () => {
     expect(setup.qrSvg).toMatch(/^<svg /)
     expect(row(leitung.id).totpSecret).toBeNull()
     expect(errorCode(() => confirmTwoFactorSetup(db, leitung, '000000', NOW))).toBe('code_invalid')
-    const codes = confirmTwoFactorSetup(db, leitung, totpCode(setup.secret, NOW), NOW)
+    const { codes } = confirmTwoFactorSetup(db, leitung, totpCode(setup.secret, NOW), NOW)
     expect(codes).toHaveLength(10)
     expect(new Set(codes).size).toBe(10)
     for (const code of codes) expect(code).toMatch(/^[0-9a-hjkmnp-tv-z]{5}-[0-9a-hjkmnp-tv-z]{5}$/)
@@ -180,9 +180,43 @@ describe('signing in with the second step', () => {
       expect(loginWithCode(db, leitung.id, at.toISOString(), '000000', at).ok).toBe(false)
     }
     expect(login(db, 'leitung', TEST_PASSWORD, at).ok).toBe('code')
-    expect(loginWithCode(db, leitung.id, at.toISOString(), '000000', at)).toEqual({ ok: false, reason: 'locked' })
-    expect(loginWithCode(db, leitung.id, at.toISOString(), totpCode(secret, at), at)).toEqual({ ok: false, reason: 'locked' })
-    expect(login(db, 'leitung', TEST_PASSWORD, at)).toEqual({ ok: false, reason: 'locked' })
+    const locked = { ok: false, reason: 'locked', lock: 'login_locked' }
+    expect(loginWithCode(db, leitung.id, at.toISOString(), '000000', at)).toEqual(locked)
+    expect(loginWithCode(db, leitung.id, at.toISOString(), totpCode(secret, at), at)).toEqual(locked)
+    expect(login(db, 'leitung', TEST_PASSWORD, at)).toEqual(locked)
+  })
+
+  it('locks longer after each round of wrong codes: 15 minutes, 1 hour, then 24 hours; a sign-in starts anew', () => {
+    let at = later(900)
+    const wrongRound = () => {
+      for (let attempt = 1; attempt <= MAX_FAILED_LOGINS; attempt++) {
+        expect(login(db, 'leitung', TEST_PASSWORD, at).ok).toBe('code')
+        loginWithCode(db, leitung.id, at.toISOString(), '000000', at)
+      }
+      return Math.round((Date.parse(row(leitung.id).lockedUntil!) - at.getTime()) / 60_000)
+    }
+    const after = (minutes: number) => new Date(at.getTime() + minutes * 60_000 + 1000)
+    expect(wrongRound()).toBe(15)
+    expect(login(db, 'leitung', TEST_PASSWORD, at)).toMatchObject({ reason: 'locked', lock: 'login_locked' })
+    at = after(15)
+    expect(wrongRound()).toBe(60)
+    expect(login(db, 'leitung', TEST_PASSWORD, at)).toMatchObject({ reason: 'locked', lock: 'login_locked_hour' })
+    at = after(60)
+    expect(wrongRound()).toBe(24 * 60)
+    expect(login(db, 'leitung', TEST_PASSWORD, at)).toMatchObject({ reason: 'locked', lock: 'login_locked_day' })
+    at = after(24 * 60)
+    expect(wrongRound()).toBe(24 * 60)
+    // Wrong passwords alone never lock for longer than 15 minutes (anyone could keep the person out otherwise).
+    at = after(24 * 60)
+    for (let attempt = 1; attempt <= MAX_FAILED_LOGINS; attempt++) login(db, 'leitung', 'falsch', at)
+    expect(Math.round((Date.parse(row(leitung.id).lockedUntil!) - at.getTime()) / 60_000)).toBe(15)
+    // A complete sign-in starts at 15 minutes again.
+    at = after(15)
+    expect(login(db, 'leitung', TEST_PASSWORD, at).ok).toBe('code')
+    expect(loginWithCode(db, leitung.id, at.toISOString(), totpCode(secret, at), at).ok).toBe(true)
+    expect(row(leitung.id)).toMatchObject({ codeLockLevel: 0, lockedUntil: null, failedLogins: 0 })
+    at = after(1)
+    expect(wrongRound()).toBe(15)
   })
 
   it('makes new Wiederherstellungs-Codes only with a current code of the app; the old ones stop working', () => {
@@ -226,9 +260,27 @@ describe('resetting the second step', () => {
   it('is part of the operator\'s emergency access (ADMIN_RESET_PASSWORD)', () => {
     const provider = addUser(db, 'traeger', 'provider')
     setUp(provider)
-    expect(resetAdminFromEnv(db, 'traeger', 'notfall-passwort-1')).toBe(true)
+    expect(resetAdminFromEnv(db, 'traeger', 'notfall-passwort-1', NOW)).toBe('applied')
     expect(row(provider.id)).toMatchObject({ totpSecret: null, twoFactorGrace: false, mustChangePassword: true })
-    expect(resetAdminFromEnv(db, 'traeger', 'kurz-11-zch')).toBe(false)
+    expect(resetAdminFromEnv(db, 'traeger', 'kurz-11-zch')).toBe('invalid')
+    // In the Zugriffsprotokoll, as the operator.
+    const logged = db.select().from(accessLog).where(eq(accessLog.actorName, 'Betreiber (ADMIN_RESET_PASSWORD)')).all()
+    expect(logged.map(entry => entry.action).sort()).toEqual(['access.passwordReset', 'access.twoFactorReset'])
+    expect(db.select().from(appSettings).where(eq(appSettings.key, ADMIN_RESET_KEY)).get()!.value).not.toContain('notfall')
+  })
+
+  it('applies the operator\'s emergency access only once per value, however often the server restarts', () => {
+    const provider = addUser(db, 'traeger', 'provider')
+    expect(resetAdminFromEnv(db, 'traeger', 'notfall-passwort-1', NOW)).toBe('applied')
+    // The Träger changed the password and set the second step up again; the line stayed in .env.
+    db.update(users).set({ mustChangePassword: false }).where(eq(users.id, provider.id)).run()
+    setUp(provider)
+    expect(resetAdminFromEnv(db, 'traeger', 'notfall-passwort-1', NOW)).toBe('unchanged')
+    expect(row(provider.id)).toMatchObject({ mustChangePassword: false })
+    expect(row(provider.id).totpSecret).not.toBeNull()
+    // A new value is a new emergency.
+    expect(resetAdminFromEnv(db, 'traeger', 'notfall-passwort-2', NOW)).toBe('applied')
+    expect(row(provider.id)).toMatchObject({ totpSecret: null, mustChangePassword: true })
   })
 
   it('goes with the account when the employee\'s data are deleted', () => {
@@ -294,22 +346,33 @@ describe('the sign-out after an hour without activity', () => {
     expect(idleLogoutApplies('terminal', () => true)).toBe(false)
   })
 
-  it('ends the session an hour after the last activity, counting from the sign-in for an old session', () => {
+  it('ends the session an hour after the last activity; an old session without one starts counting now', () => {
     const user = { idleLogout: true }
     const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000)
     const session = { loggedInAt: NOW.toISOString(), lastActiveAt: at(30).toISOString() }
     expect(sessionIdle(user, session, at(30 + IDLE_LOGOUT_MINUTES))).toBe(false)
     expect(sessionIdle(user, session, at(31 + IDLE_LOGOUT_MINUTES))).toBe(true)
-    expect(sessionIdle(user, { loggedInAt: NOW.toISOString() }, at(61))).toBe(true)
+    // A session from before the update has no activity yet: not idle, its next request stores one.
+    expect(sessionIdle(user, { loggedInAt: NOW.toISOString() }, at(61))).toBe(false)
+    expect(activityDue({ role: 'admin' }, { loggedInAt: NOW.toISOString() }, at(61))).toBe(true)
     expect(sessionIdle({ idleLogout: false }, session, at(600))).toBe(false)
   })
 
-  it('writes the activity at most once a minute', () => {
-    const user = { idleLogout: true }
+  it('writes the activity at most once a minute, for every own account (not the tablet)', () => {
     const session = { loggedInAt: NOW.toISOString(), lastActiveAt: NOW.toISOString() }
-    expect(activityDue(user, session, later(59))).toBe(false)
-    expect(activityDue(user, session, later(60))).toBe(true)
-    expect(activityDue({ idleLogout: false }, session, later(600))).toBe(false)
+    expect(activityDue({ role: 'admin' }, session, later(59))).toBe(false)
+    expect(activityDue({ role: 'admin' }, session, later(60))).toBe(true)
+    // Also without the idle logout: an account that gains it later is measured from its last real activity.
+    expect(activityDue({ role: 'observer' }, session, later(60))).toBe(true)
+    expect(activityDue({ role: 'terminal' }, session, later(600))).toBe(false)
+  })
+
+  it('keeps the session that raised the version itself valid with its older cookie, and only that one', () => {
+    const user = { ...getActiveUser(db, addUser(db, 'leitung', 'admin').id)!, sessionVersion: 3, sessionKeepId: 'eigene-sitzung' }
+    const times = { loggedInAt: NOW.toISOString(), lastActiveAt: NOW.toISOString(), sessionVersion: 2 }
+    expect(sessionEnd(user, { ...times, id: 'eigene-sitzung' }, later(1))).toBeNull()
+    expect(sessionEnd(user, { ...times, id: 'andere-sitzung' }, later(1))).toBe('session_revoked')
+    expect(sessionEnd({ ...user, sessionKeepId: null }, { ...times, id: 'eigene-sitzung' }, later(1))).toBe('session_revoked')
   })
 })
 
@@ -338,15 +401,21 @@ describe('passwords', () => {
     expect(login(db, 'anna', 'kurz').ok).toBe(true)
   })
 
-  it('replace a tablet PIN hash of the older cost after the right PIN', () => {
+  it('keep the tablet PINs at the older cost (N = 2^14), and bring a PIN hashed with the higher one back to it', () => {
     const anna = addEmployee(db, 'Anna')
     const salt = randomBytes(16)
     const legacy = ['scrypt', salt.toString('base64'), scryptSync('284719', salt, 64).toString('base64')].join('$')
     db.update(employees).set({ pinHash: legacy }).where(eq(employees.id, anna)).run()
     verifyEmployeePin(db, anna, '284719', NOW)
-    const stored = db.select({ pinHash: employees.pinHash }).from(employees).where(eq(employees.id, anna)).get()!.pinHash!
-    expect(stored).toMatch(/^scrypt\$ln=17,r=8,p=1\$/)
-    expect(verifyPassword('284719', stored)).toBe(true)
+    const pinHash = () => db.select({ pinHash: employees.pinHash }).from(employees).where(eq(employees.id, anna)).get()!.pinHash!
+    // Same cost: the older format stays.
+    expect(pinHash()).toBe(legacy)
+    db.update(employees).set({ pinHash: hashPassword('284719') }).where(eq(employees.id, anna)).run()
+    expect(pinHash()).toMatch(/^scrypt\$ln=17,/)
+    verifyEmployeePin(db, anna, '284719', NOW)
+    expect(pinHash()).toMatch(/^scrypt\$ln=14,r=8,p=1\$/)
+    expect(verifyPassword('284719', pinHash())).toBe(true)
+    expect(hashPin('123456')).toMatch(/^scrypt\$ln=14,r=8,p=1\$/)
   })
 
   it('cost the same work for an unknown user name or a deactivated account', () => {

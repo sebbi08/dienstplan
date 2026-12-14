@@ -188,7 +188,7 @@ export function updateUser(db: Db, actor: SessionUser, id: number, update: UserU
         ...(isManager(update.role) && !isManager(user.role) ? { twoFactorGrace: false } : {}),
         // Deactivating ends every session of the account at once (the session version; the check of `active` on every
         // request does too, this also covers a later reactivation).
-        ...(user.active && !update.active ? { sessionVersion: current.version + 1 } : {}),
+        ...(user.active && !update.active ? { sessionVersion: current.version + 1, sessionKeepId: null } : {}),
       })
       .where(eq(users.id, id)).run()
     if (update.role === 'group_lead' && user.role !== 'group_lead') {
@@ -202,7 +202,10 @@ export function updateUser(db: Db, actor: SessionUser, id: number, update: UserU
   return findUser(db, actor, id).dto
 }
 
-/** Sets a new password the account must change at its next sign-in (not the tablet); every session of it ends. */
+/**
+ * Sets a new password the account must change at its next sign-in (not the tablet); every session of it ends – of a
+ * tablet account too: the tablet signs in again with the new password. The lock after wrong tries ends as well.
+ */
 export function resetPassword(db: Db, actor: SessionUser, id: number, password: string): void {
   const { dto: user } = findUser(db, actor, id)
   assertMayManage(actor, user.role)
@@ -210,7 +213,7 @@ export function resetPassword(db: Db, actor: SessionUser, id: number, password: 
   const current = db.select({ version: users.sessionVersion }).from(users).where(eq(users.id, id)).get()!
   db.update(users).set({
     passwordHash: hashPassword(password), mustChangePassword: user.role !== 'terminal', failedLogins: 0, lockedUntil: null,
-    sessionVersion: current.version + 1,
+    codeLockLevel: 0, sessionVersion: current.version + 1, sessionKeepId: null,
   }).where(eq(users.id, id)).run()
 }
 
@@ -219,10 +222,12 @@ export function resetPassword(db: Db, actor: SessionUser, id: number, password: 
  * not the Leitung, although it manages Leitung accounts: whoever resets the step of an account whose password they
  * can reset as well could sign in as that account, so the second step would protect nothing against a Leitung. Only an
  * account the Träger sees (404 user_not_found otherwise) and only when the step is set up (409 two_factor_off). The
- * account sets it up again at its next sign-in, and every session of it ends.
+ * account sets it up again at its next sign-in, and every session of it ends. Never the own account (409 own_two_factor):
+ * the own step goes only through another Träger account or the operator's emergency access.
  */
 export function resetTwoFactor(db: Db, actor: SessionUser, id: number): void {
   if (!can(actor.permissions, 'users.providerAccounts')) throw new ServiceError(403, 'provider_only')
+  if (id === actor.id) throw new ServiceError(409, 'own_two_factor')
   const { dto: user } = findUser(db, actor, id)
   if (user.twoFactor !== 'on') throw new ServiceError(409, 'two_factor_off')
   clearTwoFactor(db, id)

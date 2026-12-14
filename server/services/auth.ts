@@ -8,11 +8,15 @@ import type { SessionPayloadUser, SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { employees, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
-import { hashPassword, MIN_PASSWORD_LENGTH, needsRehash, verifyDummyPassword, verifyPassword } from '../lib/password'
+import {
+  hashPassword, MIN_PASSWORD_LENGTH, needsRehash, prepareDummyVerify, prepareHash, prepareVerify, verifyDummyPassword, verifyPassword,
+} from '../lib/password'
 import { normalizeUsername } from '../lib/username'
 import { resolveFacilityId } from './facilities'
 import { accountActor, logAccess, userSubject, type AccessActor } from './accessLog'
-import { clearFailures, countFailure, isLocked } from './loginAttempts'
+import { clearFailures, countFailure, isLocked, lockCode } from './loginAttempts'
+
+type LockCode = ReturnType<typeof lockCode>
 import { accountRights } from './permissions'
 import { twoFactorDeadline, twoFactorStatusOf, useSecondStep } from './twoFactor'
 
@@ -25,7 +29,7 @@ export { LOCK_MINUTES, MAX_FAILED_LOGINS } from './loginAttempts'
 export type LoginResult =
   | { ok: true; user: SessionUser }
   | { ok: 'code'; userId: number }
-  | { ok: false; reason: 'invalid' | 'locked' | 'left' | 'expired' }
+  | { ok: false; reason: 'invalid' | 'locked' | 'left' | 'expired'; lock?: LockCode }
 
 /** The account as the server works with it: facility, permissions and their scopes resolved fresh from the database. */
 export function toSessionUser(db: Db, row: typeof users.$inferSelect, today: IsoDate = todayIso()): SessionUser {
@@ -41,6 +45,7 @@ export function toSessionUser(db: Db, row: typeof users.$inferSelect, today: Iso
     ...user, permissions: rights.permissions, scopes: rights.scopes,
     twoFactor, twoFactorDeadline: twoFactor === 'due' ? deadline : null,
     idleLogout: idleLogoutApplies(row.role, key => rights.permissions.has(key)), sessionVersion: row.sessionVersion,
+    sessionKeepId: row.sessionKeepId,
   }
 }
 
@@ -49,7 +54,7 @@ export function toSessionUser(db: Db, row: typeof users.$inferSelect, today: Iso
  * version stay on the server.
  */
 export function sessionPayload(user: SessionUser): SessionPayloadUser {
-  const { permissions: _permissions, scopes: _scopes, sessionVersion: _version, ...payload } = user
+  const { permissions: _permissions, scopes: _scopes, sessionVersion: _version, sessionKeepId: _keep, ...payload } = user
   return payload
 }
 
@@ -76,13 +81,38 @@ function hasLeft(db: Db, row: typeof users.$inferSelect, today: IsoDate): boolea
 function checkPassword(
   db: Db, user: typeof users.$inferSelect, password: string, now: Date, codeFollows = false,
 ): 'ok' | 'invalid' | 'locked' | 'lockedNow' {
-  if (isLocked(user, now)) return 'locked'
+  // A locked account costs a check as well, so its quick answer does not tell that the name exists.
+  if (isLocked(user, now)) return verifyDummyPassword(password) || 'locked'
   if (!verifyPassword(password, user.passwordHash)) return countFailure(db, user, now)
   if (needsRehash(user.passwordHash)) {
     db.update(users).set({ passwordHash: hashPassword(password) }).where(eq(users.id, user.id)).run()
   }
   if (!codeFollows) clearFailures(db, user.id)
   return 'ok'
+}
+
+/**
+ * Before login: the password check it will make runs in the thread pool (server/lib/password.ts prepareVerify) – against
+ * the account's hash, or the dummy hash for an unknown name, a deactivated or a locked account – and so does the new
+ * hash after a right password of the older cost. Nothing is counted or written here.
+ */
+export async function prepareLogin(db: Db, username: string, password: string, now: Date = new Date()): Promise<void> {
+  const user = db.select().from(users).where(eq(users.username, normalizeUsername(username))).get()
+  if (!user || !user.active || isLocked(user, now)) return prepareDummyVerify(password)
+  if (await prepareVerify(password, user.passwordHash) && needsRehash(user.passwordHash)) await prepareHash(password)
+}
+
+/** Before verifyOwnPassword (Passwort ändern, Meine Tablet-PIN): the check in the thread pool, as prepareLogin. */
+export async function prepareOwnPassword(db: Db, userId: number, password: string, now: Date = new Date()): Promise<void> {
+  const user = db.select().from(users).where(eq(users.id, userId)).get()
+  if (!user) return
+  if (isLocked(user, now)) return prepareDummyVerify(password)
+  if (await prepareVerify(password, user.passwordHash) && needsRehash(user.passwordHash)) await prepareHash(password)
+}
+
+/** Before a new password is stored (changed, set, reset): its hash is made in the thread pool. */
+export async function prepareNewPassword(password: string): Promise<void> {
+  if (password.length >= MIN_PASSWORD_LENGTH) await prepareHash(password)
 }
 
 /** Who tries to sign in: nobody known yet (the account tried is the entry's subject). */
@@ -96,7 +126,10 @@ function refuse(
   const subject = user ? userSubject(db, user.id) : { kind: 'user' as const, id: null, label: UNKNOWN_USERNAME }
   const actor = { ...SIGN_IN_ATTEMPT, device: user?.role === 'terminal' ? 'tablet' as const : 'office' as const }
   logAccess(db, actor, { action: 'access.loginFailed', subject, detail, always }, now)
-  return { ok: false, reason }
+  if (reason !== 'locked' || !user) return { ok: false, reason }
+  // How long the lock runs (it may just have started, longer after wrong codes): the answer's text says it.
+  const fresh = db.select({ lockedUntil: users.lockedUntil }).from(users).where(eq(users.id, user.id)).get()
+  return { ok: false, reason, lock: lockCode(fresh ?? user, now) }
 }
 
 /**
@@ -146,7 +179,7 @@ export function loginWithCode(db: Db, userId: number, passwordAt: string, code: 
   if (hasLeft(db, user, today)) return refuse(db, user, 'left', 'Person ausgeschieden', now)
   const used = useSecondStep(db, user, code, now)
   if (used === null) {
-    if (countFailure(db, user, now) === 'lockedNow') return refuse(db, user, 'locked', 'falscher Code, jetzt gesperrt', now, true)
+    if (countFailure(db, user, now, { code: true }) === 'lockedNow') return refuse(db, user, 'locked', 'falscher Code, jetzt gesperrt', now, true)
     return refuse(db, user, 'invalid', 'falscher Code (zweiter Anmeldeschritt)', now, true)
   }
   clearFailures(db, user.id)
@@ -180,7 +213,10 @@ export function verifyOwnPassword(db: Db, userId: number, password: string, now:
       action: 'access.loginFailed', subject: userSubject(db, user.id), detail: 'Passwortabfrage: falsches Passwort, jetzt gesperrt', always: true,
     }, now)
   }
-  if (checked === 'locked' || checked === 'lockedNow') throw new ServiceError(429, 'login_locked')
+  if (checked === 'locked' || checked === 'lockedNow') {
+    const fresh = db.select({ lockedUntil: users.lockedUntil }).from(users).where(eq(users.id, userId)).get()
+    throw new ServiceError(429, lockCode(fresh ?? user, now))
+  }
   if (checked === 'invalid') throw new ServiceError(400, 'wrong_password')
 }
 
@@ -189,11 +225,15 @@ export function assertPasswordStrength(password: string): void {
   if (password.length < MIN_PASSWORD_LENGTH) throw new ServiceError(400, 'password_too_short')
 }
 
-/** Raises the account's session version: every session signed in before ends at its next request. Returns the new one. */
-export function bumpSessionVersion(db: Db, userId: number): number {
+/**
+ * Raises the account's session version: every session signed in before ends at its next request. `keepSessionId`: the
+ * session (h3 session id) that did it itself and goes on – it stays valid even if an older cookie of it comes back
+ * (server/lib/session.ts sessionEnd). Returns the new version.
+ */
+export function bumpSessionVersion(db: Db, userId: number, keepSessionId: string | null = null): number {
   const row = db.select({ version: users.sessionVersion }).from(users).where(eq(users.id, userId)).get()
   if (!row) throw new ServiceError(404, 'user_not_found')
-  db.update(users).set({ sessionVersion: row.version + 1 }).where(eq(users.id, userId)).run()
+  db.update(users).set({ sessionVersion: row.version + 1, sessionKeepId: keepSessionId }).where(eq(users.id, userId)).run()
   return row.version + 1
 }
 
@@ -204,12 +244,12 @@ export function bumpSessionVersion(db: Db, userId: number): number {
  * session of the account ends (the session version rises); the route gives the current one the new version. Returns it.
  */
 export function changePassword(
-  db: Db, userId: number, currentPassword: string, newPassword: string, now: Date = new Date(),
+  db: Db, userId: number, currentPassword: string, newPassword: string, now: Date = new Date(), keepSessionId: string | null = null,
 ): number {
   verifyOwnPassword(db, userId, currentPassword, now)
   assertPasswordStrength(newPassword)
   db.update(users)
     .set({ passwordHash: hashPassword(newPassword), mustChangePassword: false })
     .where(eq(users.id, userId)).run()
-  return bumpSessionVersion(db, userId)
+  return bumpSessionVersion(db, userId, keepSessionId)
 }

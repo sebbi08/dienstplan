@@ -159,7 +159,11 @@ zurückzusetzen, und richte ihn mit dem neuen Handy wieder ein.
 
 Nur der **Träger** kann den zweiten Anmeldeschritt einer anderen Person zurücksetzen: **Mitarbeitende → Name → Reiter
 „Zugang“** oder **Mehr → Benutzer & Rechte**, dann **„Zweiten Anmeldeschritt zurücksetzen“**. Tu das nur, wenn die
-Person selbst darum bittet. Die Leitung kann das nicht.
+Person selbst darum bittet. Die Leitung kann das nicht. Den **eigenen** zweiten Anmeldeschritt kann niemand selbst
+zurücksetzen: Für einen Träger macht das ein anderer Träger-Zugang oder der Betreiber des Servers. Lege deshalb am besten
+zwei Träger-Zugänge an.
+
+Wenn du den zweiten Anmeldeschritt einrichtest, wirst du auf allen anderen Geräten abgemeldet.
 
 ## PINs für das Kita-Tablet
 

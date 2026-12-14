@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { openSecret, sealSecret } from '../../server/lib/secretBox'
+import { assertSecretConfigured, openSecret, sealSecret } from '../../server/lib/secretBox'
 
 /** The TOTP secrets are stored encrypted with a key from NUXT_APP_SECRET (server/lib/secretBox.ts). */
 describe('secretBox', () => {
@@ -7,6 +7,24 @@ describe('secretBox', () => {
   afterEach(() => {
     if (before === undefined) delete process.env.NUXT_APP_SECRET
     else process.env.NUXT_APP_SECRET = before
+  })
+
+  it('refuses to work in production without NUXT_APP_SECRET, and keeps the development key for development and tests', () => {
+    expect(() => assertSecretConfigured({ NODE_ENV: 'production' })).toThrow(/NUXT_APP_SECRET/)
+    expect(() => assertSecretConfigured({ NODE_ENV: 'production', NUXT_APP_SECRET: 'a-secret-of-the-server-at-least-32-chars' })).not.toThrow()
+    expect(() => assertSecretConfigured({ NODE_ENV: 'development' })).not.toThrow()
+    expect(() => assertSecretConfigured({ NODE_ENV: 'test' })).not.toThrow()
+    const env = { ...process.env }
+    try {
+      delete process.env.NUXT_APP_SECRET
+      delete process.env.NUXT_SESSION_PASSWORD
+      process.env.NODE_ENV = 'production'
+      expect(() => sealSecret('JBSWY3DPEHPK3PXP')).toThrow(/NUXT_APP_SECRET/)
+    }
+    finally {
+      process.env.NODE_ENV = env.NODE_ENV
+      if (env.NUXT_SESSION_PASSWORD !== undefined) process.env.NUXT_SESSION_PASSWORD = env.NUXT_SESSION_PASSWORD
+    }
   })
 
   it('opens what it sealed, and never stores the plain text', () => {

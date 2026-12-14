@@ -147,6 +147,7 @@ async function signOutOthers() {
             <p class="text-sm">{{ t.step2 }}</p>
             <!-- An image, not v-html: the SVG of server/lib/qrCode.ts never runs as part of the page. -->
             <img class="mx-auto w-56 max-w-full" data-testid="two-factor-qr" :src="qrSource" :alt="t.qrAlt">
+            <p class="text-xs text-gray-500">{{ t.onlyLatestQr }}</p>
             <p class="text-sm text-gray-600">{{ t.manual }}</p>
             <p class="select-all break-all rounded bg-gray-50 p-2 text-center font-mono text-base tracking-wider">
               {{ groupedSecret }}
@@ -177,12 +178,12 @@ async function signOutOthers() {
             <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
             <UButton type="submit" variant="outline" :loading="busy" :label="t.renew" />
           </form>
-          <p class="text-sm text-gray-600">{{ t.lostPhone }}</p>
+          <p class="text-sm text-gray-600">{{ user?.role === 'provider' ? t.lostPhoneProvider : t.lostPhone }}</p>
         </template>
       </template>
     </section>
 
-    <section v-if="!mustSetUp && !codes && user?.role !== 'terminal'" class="space-y-3 rounded-lg bg-white p-6 ring-1 ring-gray-200 print:hidden">
+    <section v-if="!codes && user?.role !== 'terminal'" class="space-y-3 rounded-lg bg-white p-6 ring-1 ring-gray-200 print:hidden">
       <h2 class="text-lg font-semibold">{{ t.devicesTitle }}</h2>
       <p class="text-sm text-gray-600">{{ t.devicesHint }}</p>
       <UButton variant="outline" icon="i-lucide-log-out" :disabled="busy" :label="t.signOutOthers" data-testid="sign-out-others" @click="signOutOthers" />

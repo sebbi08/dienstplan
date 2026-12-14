@@ -1,5 +1,6 @@
 import { todayIso } from '../../shared/domain/dates'
 import { checkpointWal, migrateDb } from '../db/client'
+import { assertSecretConfigured } from '../lib/secretBox'
 import { ensureInitialAdmin, resetAdminFromEnv, seedDefaults } from '../db/seed'
 import { runDailyBackup } from '../services/backup'
 import { runDaily } from '../services/dailyRun'
@@ -10,6 +11,8 @@ import { backfillSnapshots } from '../services/release'
 const HOUR_MS = 60 * 60 * 1000
 
 export default defineNitroPlugin(() => {
+  // In production never without NUXT_APP_SECRET: the secrets of the second sign-in step are sealed with it.
+  assertSecretConfigured()
   const db = useDb()
   migrateDb(db, process.env.MIGRATIONS_DIR || 'server/db/migrations')
   seedDefaults(db)
@@ -23,8 +26,12 @@ export default defineNitroPlugin(() => {
   }
   if (process.env.ADMIN_RESET_PASSWORD) {
     const name = process.env.ADMIN_USERNAME
-    if (resetAdminFromEnv(db, name, process.env.ADMIN_RESET_PASSWORD)) {
-      console.warn(`Admin password for "${name}" was reset from ADMIN_RESET_PASSWORD. Remove this variable now.`)
+    const reset = resetAdminFromEnv(db, name, process.env.ADMIN_RESET_PASSWORD)
+    if (reset === 'applied') {
+      console.warn(`Admin password and second sign-in step for "${name}" were reset from ADMIN_RESET_PASSWORD. Remove this variable now.`)
+    }
+    else if (reset === 'unchanged') {
+      console.warn(`ADMIN_RESET_PASSWORD was applied at an earlier start already and is ignored now. Remove this variable.`)
     }
     else {
       console.warn(`ADMIN_RESET_PASSWORD is set but was not applied: user "${name}" does not exist, ADMIN_USERNAME is missing or the password is too short. Remove this variable.`)

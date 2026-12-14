@@ -14,7 +14,7 @@ import { employees, offlineStamps, timeRecords } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { activeTrackingFrom } from './appSettings'
 import { loadEmployee } from './queries'
-import { helperIdsOn, verifyEmployeePin } from './terminal'
+import { helperIdsOn, preparePinCheck, verifyEmployeePin } from './terminal'
 
 export type OfflineStampInput = OfflineStampInputDto
 
@@ -63,6 +63,15 @@ const DEFERRED = Symbol('deferred')
  * up the others. At most 10 PIN checks per request: the stamps from the first one beyond are left out of the answer and
  * stay queued, in order. Every stamp of a known person is stored by its client id (never the PIN).
  */
+/**
+ * Before syncOfflineStamps: the PIN checks it will make (each person and PIN once, at most OFFLINE_PIN_CHECKS_MAX) run
+ * in the thread pool first (server/services/terminal.ts preparePinCheck), so the event loop is not blocked meanwhile.
+ */
+export async function prepareOfflinePins(db: Db, stamps: readonly Pick<OfflineStampInput, 'employeeId' | 'pin'>[]): Promise<void> {
+  const pairs = [...new Map(stamps.map(stamp => [`${stamp.employeeId}:${stamp.pin}`, stamp])).values()].slice(0, OFFLINE_PIN_CHECKS_MAX)
+  for (const stamp of pairs) await preparePinCheck(db, stamp.employeeId, stamp.pin)
+}
+
 export function syncOfflineStamps(
   db: Db, facilityId: number, input: { clientNow: string; stamps: OfflineStampInput[] }, now: Date = new Date(),
 ): { results: OfflineStampOutcome[] } {

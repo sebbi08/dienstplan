@@ -17,6 +17,8 @@ vi.stubGlobal('useDb', () => db)
 vi.stubGlobal('defineServiceHandler', (handler: unknown) => handler)
 vi.stubGlobal('requireUserSession', async (event: FakeEvent) => event.session)
 vi.stubGlobal('getUserSession', async (event: FakeEvent) => event.session)
+// requireUser writes the activity time into the session (at most once a minute).
+vi.stubGlobal('setUserSession', async (event: FakeEvent, data: object) => Object.assign(event.session as object, data))
 vi.stubGlobal('getHeader', (event: FakeEvent, name: string) => event.headers[name.toLowerCase()])
 vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string; data: { code: string } }) =>
   Object.assign(new Error(input.statusMessage), input))

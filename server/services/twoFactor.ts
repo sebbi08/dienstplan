@@ -10,7 +10,7 @@ import { ServiceError } from '../lib/errors'
 import { qrCodeSvg } from '../lib/qrCode'
 import { openSecret, sealSecret } from '../lib/secretBox'
 import { newTotpSecret, normalizeTotpInput, otpauthUrl, verifyTotp } from '../lib/totp'
-import { clearFailures, countFailure, isLocked } from './loginAttempts'
+import { clearFailures, countFailure, isLocked, lockCode } from './loginAttempts'
 
 /**
  * „Zweiter Anmeldeschritt“ (shared/domain/loginSecurity.ts): after the password, a 6-digit code from an authenticator
@@ -146,25 +146,34 @@ export function startTwoFactorSetup(db: Db, user: Pick<SessionUser, 'id'>): TwoF
  * ten Wiederherstellungs-Codes (shown once). 400 two_factor_no_setup without a started setup, 400 code_invalid for a
  * wrong code (counted like a wrong password; 429 login_locked once the account is locked). A Gruppenleitung or
  * Mitarbeiter account keeps it required from now on (twoFactorOptIn).
+ *
+ * Every other session of the account ends (the session version rises): a session signed in with the password alone –
+ * before the step was set up, in the transition period or while the setup was due – must not become a full one now
+ * (whoever only knows the password could otherwise wait for the setup). `keepSessionId`: the session that sets it up
+ * and goes on (see bumpSessionVersion). Returns the codes and the new session version.
  */
-export function confirmTwoFactorSetup(db: Db, user: Pick<SessionUser, 'id'>, code: string, now: Date = new Date()): string[] {
+export function confirmTwoFactorSetup(
+  db: Db, user: Pick<SessionUser, 'id'>, code: string, now: Date = new Date(), keepSessionId: string | null = null,
+): { codes: string[]; sessionVersion: number } {
   const row = userRow(db, user.id)
   if (!twoFactorPossible(row.role)) throw new ServiceError(403, 'forbidden')
   if (row.totpSecret) throw new ServiceError(409, 'two_factor_on')
-  if (isLocked(row, now)) throw new ServiceError(429, 'login_locked')
+  if (isLocked(row, now)) throw new ServiceError(429, lockCode(row, now))
   const secret = row.totpPendingSecret ? openSecret(row.totpPendingSecret) : null
   if (secret === null) throw new ServiceError(400, 'two_factor_no_setup')
   const step = verifyTotp(secret, code, now)
   if (step === null) {
-    if (countFailure(db, row, now) === 'lockedNow') throw new ServiceError(429, 'login_locked')
+    if (countFailure(db, row, now, { code: true }) === 'lockedNow') throw new ServiceError(429, lockCode(userRow(db, row.id), now))
     throw new ServiceError(400, 'code_invalid')
   }
   return db.transaction((tx) => {
+    const sessionVersion = tx.select({ version: users.sessionVersion }).from(users).where(eq(users.id, row.id)).get()!.version + 1
     tx.update(users).set({
       totpSecret: row.totpPendingSecret, totpPendingSecret: null, totpLastStep: step, twoFactorSince: now.toISOString(),
-      twoFactorOptIn: row.twoFactorOptIn || !twoFactorRequiredRole(row.role), failedLogins: 0, lockedUntil: null,
+      twoFactorOptIn: row.twoFactorOptIn || !twoFactorRequiredRole(row.role), failedLogins: 0, lockedUntil: null, codeLockLevel: 0,
+      sessionVersion, sessionKeepId: keepSessionId,
     }).where(eq(users.id, row.id)).run()
-    return replaceRecoveryCodes(tx, row.id, now)
+    return { codes: replaceRecoveryCodes(tx, row.id, now), sessionVersion }
   })
 }
 
@@ -175,9 +184,9 @@ export function confirmTwoFactorSetup(db: Db, user: Pick<SessionUser, 'id'>, cod
 export function renewRecoveryCodes(db: Db, user: Pick<SessionUser, 'id'>, code: string, now: Date = new Date()): string[] {
   const row = userRow(db, user.id)
   if (!row.totpSecret) throw new ServiceError(409, 'two_factor_off')
-  if (isLocked(row, now)) throw new ServiceError(429, 'login_locked')
+  if (isLocked(row, now)) throw new ServiceError(429, lockCode(row, now))
   if (useSecondStep(db, row, code, now, { allowRecovery: false }) === null) {
-    if (countFailure(db, row, now) === 'lockedNow') throw new ServiceError(429, 'login_locked')
+    if (countFailure(db, row, now, { code: true }) === 'lockedNow') throw new ServiceError(429, lockCode(userRow(db, row.id), now))
     throw new ServiceError(400, 'code_invalid')
   }
   clearFailures(db, row.id)
@@ -195,7 +204,7 @@ export function clearTwoFactor(db: Db, userId: number): void {
     if (!row) return
     tx.update(users).set({
       totpSecret: null, totpPendingSecret: null, totpLastStep: null, twoFactorSince: null, twoFactorGrace: false,
-      sessionVersion: row.version + 1,
+      sessionVersion: row.version + 1, sessionKeepId: null,
     }).where(eq(users.id, userId)).run()
   })
 }

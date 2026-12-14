@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MIN_PASSWORD_LENGTH } from '#shared/domain/loginSecurity'
 import { isTrivialPin, isValidPin } from '#shared/domain/pin'
 import type { OwnPinStatusDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -98,10 +99,10 @@ async function resetPin() {
         <UInput v-model="form.currentPassword" type="password" autocomplete="current-password" class="w-full" required />
       </UFormField>
       <UFormField :label="de.password.next">
-        <UInput v-model="form.newPassword" type="password" autocomplete="new-password" class="w-full" required />
+        <UInput v-model="form.newPassword" type="password" autocomplete="new-password" :minlength="MIN_PASSWORD_LENGTH" class="w-full" required />
       </UFormField>
       <UFormField :label="de.password.repeat">
-        <UInput v-model="form.repeat" type="password" autocomplete="new-password" class="w-full" required />
+        <UInput v-model="form.repeat" type="password" autocomplete="new-password" :minlength="MIN_PASSWORD_LENGTH" class="w-full" required />
       </UFormField>
       <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
       <UButton type="submit" :label="de.password.submit" />

@@ -10,6 +10,7 @@ import { asChildPermission, type ChildActor, type ChildActorKey, type ChildViewe
 import { assertPageFacility, requestFacility } from '../lib/pageFacility'
 import { BACKGROUND_HEADER } from '../../shared/domain/loginSecurity'
 import { USER_SESSION_DAYS, USER_SESSION_SECONDS, activityDue, sessionEnd } from '../lib/session'
+import { returnLoginAttempt, takeLoginAttempt } from '../lib/loginRateLimit'
 
 export { USER_SESSION_DAYS }
 
@@ -76,8 +77,12 @@ export async function requireUser(
     await clearUserSession(event)
     throw httpError(401, ended ?? 'session_expired')
   }
-  if (activityDue(user, session, now) && getHeader(event, BACKGROUND_HEADER) !== '1') {
-    await setUserSession(event, { lastActiveAt: now.toISOString() }, { maxAge: USER_SESSION_SECONDS })
+  const update: { lastActiveAt?: string; sessionVersion?: number } = {}
+  if (activityDue(user, session, now) && getHeader(event, BACKGROUND_HEADER) !== '1') update.lastActiveAt = now.toISOString()
+  // The kept session (keptSession) came back with its older cookie: it gets the current version again.
+  if ((session.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) update.sessionVersion = user.sessionVersion ?? 0
+  if (update.lastActiveAt || update.sessionVersion !== undefined) {
+    await setUserSession(event, update, user.role === 'terminal' ? {} : { maxAge: USER_SESSION_SECONDS })
   }
   if (user.mustChangePassword && !options.allowPasswordChange) throw httpError(403, 'password_change_required')
   if (user.twoFactor === 'required' && !options.allowTwoFactorSetup) throw httpError(403, 'two_factor_setup_required')
@@ -89,16 +94,43 @@ export async function requireUser(
 /**
  * Loading a page in the browser (server/middleware/pageActivity.ts) is activity of the person as well: the API requests
  * made while the page renders on the server cannot write the session cookie of the page's answer, so the page request
- * itself does – at most once a minute, and only while the session is still valid (an ended one is never revived; the
- * session question of the page then answers 401).
+ * itself does – at most once a minute, and only while the session is still valid. An ended one is never revived: its
+ * cookie is cleared and the reason noted for the page (event.context.sessionEnded).
  */
 export async function notePageActivity(event: H3Event): Promise<void> {
   const session = await getUserSession(event)
   if (!session.user) return
   const user = getActiveUser(useDb(), session.user.id)
   const now = new Date()
-  if (!user || sessionEnd(user, session, now) || !activityDue(user, session, now)) return
-  await setUserSession(event, { lastActiveAt: now.toISOString() }, { maxAge: USER_SESSION_SECONDS })
+  const ended = user ? sessionEnd(user, session, now) : 'session_expired'
+  if (!user || ended) {
+    // The page goes to the login page, which says why (app/middleware/auth.global.ts reads it during the rendering).
+    event.context.sessionEnded = ended ?? 'session_expired'
+    await clearUserSession(event)
+    return
+  }
+  if (!activityDue(user, session, now)) return
+  await setUserSession(event, { lastActiveAt: now.toISOString() }, user.role === 'terminal' ? {} : { maxAge: USER_SESSION_SECONDS })
+}
+
+/**
+ * The client's address for the sign-in's limit per address (server/lib/loginRateLimit.ts); counts the attempt and
+ * refuses with 429 login_rate_limited after LOGIN_RATE_MAX in a minute. Returns the address (for returnLoginAttempt).
+ */
+export function loginAddress(event: H3Event): string {
+  const address = getRequestIP(event, { xForwardedFor: true }) ?? 'unknown'
+  if (!takeLoginAttempt(address)) throw httpError(429, 'login_rate_limited')
+  return address
+}
+
+/** A successful sign-in (password, or the code) does not count against the address. */
+export function loginSucceeded(address: string): void {
+  returnLoginAttempt(address)
+}
+
+/** The id of the request's session (h3 session id), for bumpSessionVersion's kept session; null without one. */
+export async function ownSessionId(event: H3Event): Promise<string | null> {
+  return (await getUserSession(event)).id || null
 }
 
 export interface PermissionOptions {

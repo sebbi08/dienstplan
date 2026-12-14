@@ -7,6 +7,7 @@ import { totpCode } from '../../server/lib/totp'
 import { confirmTwoFactorSetup, startTwoFactorSetup } from '../../server/services/twoFactor'
 import { BACKGROUND_HEADER } from '../../shared/domain/loginSecurity'
 import type { SessionUser } from '../../shared/types/api'
+import { resetLoginRateLimit } from '../../server/lib/loginRateLimit'
 import { addEmployee, addUser, createTestDb, TEST_PASSWORD } from '../helpers/fixtures'
 
 /**
@@ -35,12 +36,14 @@ vi.stubGlobal('replaceUserSession', async (event: FakeEvent, data: Record<string
   event.writes++
 })
 vi.stubGlobal('getHeader', (event: FakeEvent, name: string) => event.headers[name.toLowerCase()])
+vi.stubGlobal('getRequestIP', (event: FakeEvent) => event.headers['x-forwarded-for'] ?? '192.0.2.1')
 vi.stubGlobal('getValidatedRouterParams', async (event: FakeEvent, parse: (value: unknown) => unknown) => parse(event.params))
 vi.stubGlobal('readValidatedBody', async (event: FakeEvent, parse: (value: unknown) => unknown) => parse(event.body))
 vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string; data: { code: string } }) =>
   Object.assign(new Error(input.statusMessage), input))
 
 interface FakeSession {
+  id?: string
   user?: { id: number }
   loggedInAt?: string
   lastActiveAt?: string
@@ -61,7 +64,9 @@ type Handler = (event: H3Event) => Promise<unknown>
 const routes: Record<string, Handler> = {}
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
-  for (const name of ['requireUser', 'requirePermission', 'startUserSession', 'keepOwnSession'] as const) vi.stubGlobal(name, auth[name])
+  for (const name of ['requireUser', 'requirePermission', 'startUserSession', 'keepOwnSession', 'ownSessionId', 'loginAddress', 'loginSucceeded'] as const) {
+    vi.stubGlobal(name, auth[name])
+  }
   const files = {
     login: 'auth/login.post', loginCode: 'auth/login-code.post', password: 'auth/password.post', signOutOthers: 'auth/sign-out-others.post',
     state: 'auth/two-factor.get', setup: 'auth/two-factor/setup.post', confirm: 'auth/two-factor/confirm.post',
@@ -72,14 +77,19 @@ beforeAll(async () => {
 
 beforeEach(() => {
   db = createTestDb()
+  resetLoginRateLimit()
 })
 
 function event(session: FakeSession, body: unknown = {}, options: { params?: Record<string, string>; headers?: Record<string, string> } = {}): FakeEvent {
   return { headers: options.headers ?? {}, context: {}, session, params: options.params ?? {}, body, writes: 0 }
 }
 
+let sessionCount = 0
 function sessionOf(user: SessionUser, extra: FakeSession = {}): FakeSession {
-  return { user: { id: user.id }, loggedInAt: new Date().toISOString(), ...extra }
+  const now = new Date().toISOString()
+  // The account's current session version, as a session signed in now would carry it.
+  const sessionVersion = db.select({ version: users.sessionVersion }).from(users).where(eq(users.id, user.id)).get()?.version ?? 0
+  return { id: `sitzung-${++sessionCount}`, user: { id: user.id }, loggedInAt: now, lastActiveAt: now, sessionVersion, ...extra }
 }
 
 const call = (name: string, fake: FakeEvent) => routes[name]!(fake as unknown as H3Event)
@@ -179,7 +189,8 @@ describe('the sign-out after an hour without activity', () => {
     const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
     const fake = event(sessionOf(anna, { loggedInAt: minutesAgo(600), lastActiveAt: minutesAgo(600) }))
     expect(await refusal(() => call('notifications', fake))).toBeNull()
-    expect(fake.writes).toBe(0)
+    // Its activity is still written (should it gain the idle logout later, it counts from its last real activity).
+    expect(fake.writes).toBe(1)
   })
 
   it('writes the activity of the person at most once a minute, never for background requests', async () => {
@@ -222,7 +233,8 @@ describe('the sign-out after an hour without activity', () => {
     const idle = event(sessionOf(leitung, { loggedInAt: minutesAgo(90), lastActiveAt: minutesAgo(61) }))
     await notePageActivity(idle as unknown as H3Event)
     expect(idle.writes).toBe(0)
-    expect(await refusal(() => call('notifications', idle))).toEqual([401, 'session_idle'])
+    expect(idle.cleared).toBe(true)
+    expect(idle.context.sessionEnded).toBe('session_idle')
 
     const nobody = event({})
     await notePageActivity(nobody as unknown as H3Event)
@@ -262,5 +274,116 @@ describe('resetting another account\'s second step', () => {
     expect(await refusal(() => call('reset', event(sessionOf(chef), {}, { params })))).toEqual([403, 'forbidden'])
     expect(await call('reset', event(sessionOf(provider), {}, { params }))).toEqual({ ok: true })
     expect(await refusal(() => call('notifications', leitungSession))).toEqual([401, 'session_revoked'])
+  })
+})
+
+describe('setting the second step up ends the sessions signed in with the password alone', () => {
+  /** Signs in through the login route with the password only, as someone who learned it would. */
+  async function signInWithPassword(username: string): Promise<FakeEvent> {
+    const fake = event({}, { username, password: TEST_PASSWORD })
+    const result = await call('login', fake) as { twoFactor?: unknown }
+    expect(result.twoFactor).not.toBe(true)
+    expect(fake.session.user).toBeDefined()
+    return fake
+  }
+
+  /** The person's own session sets the step up through the routes. */
+  async function setUpThroughRoutes(fake: FakeEvent) {
+    const setup = await call('setup', fake) as { secret: string }
+    fake.body = { code: totpCode(setup.secret, new Date()) }
+    await call('confirm', fake)
+  }
+
+  it('while the setup is due (no transition period): the other session never becomes a full one', async () => {
+    const leitung = addUser(db, 'leitung', 'admin')
+    db.update(users).set({ twoFactorGrace: false }).where(eq(users.id, leitung.id)).run()
+    const attacker = await signInWithPassword('leitung')
+    expect(await refusal(() => call('notifications', attacker))).toEqual([403, 'two_factor_setup_required'])
+    const person = event(sessionOf(leitung))
+    await setUpThroughRoutes(person)
+    expect(await refusal(() => call('notifications', person))).toBeNull()
+    expect(await refusal(() => call('notifications', attacker))).toEqual([401, 'session_revoked'])
+  })
+
+  it('in the transition period: a session signed in with the password alone ends with the setup', async () => {
+    const leitung = addUser(db, 'leitung', 'admin')
+    const attacker = await signInWithPassword('leitung')
+    expect(await refusal(() => call('notifications', attacker))).toBeNull()
+    await setUpThroughRoutes(event(sessionOf(leitung)))
+    expect(await refusal(() => call('notifications', attacker))).toEqual([401, 'session_revoked'])
+  })
+
+  it('after the Träger reset it: a session signed in meanwhile ends with the new setup', async () => {
+    const provider = addUser(db, 'traeger', 'provider')
+    const leitung = addUser(db, 'leitung', 'admin')
+    setUp(leitung)
+    await call('reset', event(sessionOf(provider), {}, { params: { id: String(leitung.id) } }))
+    const attacker = await signInWithPassword('leitung')
+    expect(await refusal(() => call('notifications', attacker))).toEqual([403, 'two_factor_setup_required'])
+    const person = await signInWithPassword('leitung')
+    await setUpThroughRoutes(person)
+    expect(await refusal(() => call('notifications', person))).toBeNull()
+    expect(await refusal(() => call('notifications', attacker))).toEqual([401, 'session_revoked'])
+  })
+
+  it('lets „Auf allen anderen Geräten abmelden“ work while the setup is due', async () => {
+    const leitung = addUser(db, 'leitung', 'admin')
+    db.update(users).set({ twoFactorGrace: false }).where(eq(users.id, leitung.id)).run()
+    const attacker = await signInWithPassword('leitung')
+    const person = event(sessionOf(leitung))
+    expect(await call('signOutOthers', person)).toEqual({ ok: true })
+    expect(await refusal(() => call('state', attacker))).toEqual([401, 'session_revoked'])
+    expect(await call('state', person)).toMatchObject({ status: 'required' })
+  })
+})
+
+describe('the own session after raising the version itself', () => {
+  it('stays valid when an older copy of its cookie comes back (a late answer), and gets the new version again', async () => {
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    const office = event(sessionOf(anna, { sessionVersion: 0 }))
+    const oldCookie = { ...office.session }
+    await call('signOutOthers', office)
+    const late = event({ ...oldCookie })
+    expect(await refusal(() => call('notifications', late))).toBeNull()
+    expect(late.session.sessionVersion).toBe(1)
+    // A copy of another session (another id) stays signed out.
+    expect(await refusal(() => call('notifications', event({ ...oldCookie, id: 'andere' })))).toEqual([401, 'session_revoked'])
+  })
+})
+
+describe('the limit of sign-in attempts per address', () => {
+  it('refuses the 11th attempt within a minute with 429, per address, and does not count successful ones', async () => {
+    addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    const from = (address: string, password: string) => event({}, { username: 'anna', password }, { headers: { 'x-forwarded-for': address } })
+    for (let attempt = 0; attempt < 20; attempt++) expect(await refusal(() => call('login', from('198.51.100.7', TEST_PASSWORD)))).toBeNull()
+    for (let attempt = 0; attempt < 4; attempt++) {
+      expect(await refusal(() => call('login', from('198.51.100.8', 'falsch')))).toEqual([401, 'login_invalid'])
+    }
+    // The account is locked after 5 wrong passwords; the address keeps counting.
+    for (let attempt = 4; attempt < 10; attempt++) expect((await refusal(() => call('login', from('198.51.100.8', 'falsch'))))?.[0]).toBe(401)
+    expect(await refusal(() => call('login', from('198.51.100.8', 'falsch')))).toEqual([429, 'login_rate_limited'])
+    const code = event({}, { code: '123456' }, { headers: { 'x-forwarded-for': '198.51.100.8' } })
+    expect(await refusal(() => call('loginCode', code))).toEqual([429, 'login_rate_limited'])
+    expect(await refusal(() => call('login', from('198.51.100.9', 'falsch')))).toEqual([401, 'login_locked'])
+  })
+})
+
+describe('the Träger\'s own second step', () => {
+  it('cannot be reset through the page', async () => {
+    const provider = addUser(db, 'traeger', 'provider')
+    setUp(provider)
+    expect(await refusal(() => call('reset', event(sessionOf(provider), {}, { params: { id: String(provider.id) } })))).toEqual([409, 'own_two_factor'])
+  })
+})
+
+describe('a page loaded after the session ended', () => {
+  it('notes the reason for the login page and clears the cookie', async () => {
+    const { notePageActivity } = await import('../../server/utils/auth')
+    const leitung = addUser(db, 'leitung', 'admin')
+    const old = new Date(Date.now() - 61 * 60_000).toISOString()
+    const page = event(sessionOf(leitung, { loggedInAt: old, lastActiveAt: old }))
+    await notePageActivity(page as unknown as H3Event)
+    expect(page.context.sessionEnded).toBe('session_idle')
+    expect(page.cleared).toBe(true)
   })
 })

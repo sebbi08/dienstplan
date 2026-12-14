@@ -4,6 +4,7 @@ import { de } from '~/locales/de'
 import { formatDateTime } from '~/utils/format'
 import { personRightsMode, providerSetsRights } from '~/utils/rights'
 import { suggestUsername } from '~/utils/staffList'
+import { MIN_PASSWORD_LENGTH } from '#shared/domain/loginSecurity'
 import { accountLock, manageableRoles } from '#shared/domain/roles'
 
 /**
@@ -171,7 +172,7 @@ async function create() {
           />
         </UFormField>
         <UFormField :label="de.users.password">
-          <UInput v-model="form.password" type="password" autocomplete="new-password" minlength="8" maxlength="200" class="w-full" required />
+          <UInput v-model="form.password" type="password" autocomplete="new-password" :minlength="MIN_PASSWORD_LENGTH" maxlength="200" class="w-full" required />
         </UFormField>
         <UFormField :label="de.users.role">
           <USelect v-model="form.role" :items="createRoleItems" class="w-full" />
@@ -197,7 +198,7 @@ async function create() {
     <UModal v-model:open="resetOpen" :title="`${de.users.resetPassword}: ${account?.username ?? ''}`">
       <template #body>
         <form class="space-y-3" @submit.prevent="submitReset">
-          <UFormField :label="de.users.newPassword"><UInput v-model="resetValue" type="password" autocomplete="new-password" class="w-full" required /></UFormField>
+          <UFormField :label="de.users.newPassword"><UInput v-model="resetValue" type="password" autocomplete="new-password" :minlength="MIN_PASSWORD_LENGTH" class="w-full" required /></UFormField>
           <p class="text-xs text-gray-500">{{ de.users.resetHint }}</p>
           <div class="flex justify-end gap-2">
             <UButton color="neutral" variant="ghost" :label="de.common.cancel" @click="resetOpen = false" />

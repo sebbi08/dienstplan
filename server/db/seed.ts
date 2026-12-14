@@ -1,12 +1,15 @@
 import { count, eq } from 'drizzle-orm'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
-import { hashPassword, MIN_PASSWORD_LENGTH } from '../lib/password'
+import { addDays, todayIso } from '../../shared/domain/dates'
+import { TWO_FACTOR_GRACE_DAYS } from '../../shared/domain/loginSecurity'
+import { hashPassword, MIN_PASSWORD_LENGTH, verifyPassword } from '../lib/password'
+import { logAccess, userSubject } from '../services/accessLog'
 import { normalizeUsername } from '../lib/username'
 import { seedPendingStarterTemplates } from '../services/formTemplates'
 import { seedPendingKnowledgeStarters } from '../services/knowledge'
-import { clearTwoFactor } from '../services/twoFactor'
+import { clearTwoFactor, TWO_FACTOR_DEADLINE_KEY } from '../services/twoFactor'
 import type { Db } from './client'
-import { absenceCodes, coverageRules, documentTypes, shiftTemplates, users } from './schema'
+import { absenceCodes, appSettings, coverageRules, documentTypes, shiftTemplates, users } from './schema'
 
 export const DEFAULT_TEMPLATES: (typeof shiftTemplates.$inferInsert)[] = [
   { shortLabel: 'F1', label: 'Frühdienst', start: 420, end: 795, breakStart: null, breakEnd: null, countsAsStaff: true, sortOrder: 1 },
@@ -99,12 +102,28 @@ export function seedDefaults(db: Db): void {
   seedPendingStarterTemplates(db)
   // The same for the example categories and links of „Wissen“ (per key, knowledge_starter_seeds).
   seedPendingKnowledgeStarters(db)
+  ensureTwoFactorDeadline(db)
 }
 
-/** Creates the first account (as Träger) from environment variables when no user exists yet. */
+/**
+ * The end of the transition period for the second sign-in step (migration 0170): written once, at the first start
+ * after the update, TWO_FACTOR_GRACE_DAYS after the app's date (Berlin, todayIso) – never moved afterwards.
+ */
+export function ensureTwoFactorDeadline(db: Db, today = todayIso()): void {
+  db.insert(appSettings).values({ key: TWO_FACTOR_DEADLINE_KEY, value: addDays(today, TWO_FACTOR_GRACE_DAYS) })
+    .onConflictDoNothing().run()
+}
+
+/**
+ * Creates the first account (as Träger) from environment variables when no user exists yet. A password shorter than
+ * MIN_PASSWORD_LENGTH stops the start with an error (it would be refused anywhere else in the app).
+ */
 export function ensureInitialAdmin(db: Db, username: string | undefined, password: string | undefined): boolean {
   const name = normalizeUsername(username ?? '')
   if (!name || !password || !isEmpty(db, users)) return false
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`ADMIN_PASSWORD needs at least ${MIN_PASSWORD_LENGTH} characters (docs/BETRIEB.md, section 2).`)
+  }
   db.insert(users).values({
     username: name, passwordHash: hashPassword(password), role: 'provider', mustChangePassword: true, facilityId: FIRST_FACILITY_ID,
     // A new Träger: the second step at the first sign-in (after the password change), no transition period.
@@ -113,21 +132,41 @@ export function ensureInitialAdmin(db: Db, username: string | undefined, passwor
   return true
 }
 
+/** app_settings: a scrypt hash of user name and value of the last ADMIN_RESET_PASSWORD applied (never the value). */
+export const ADMIN_RESET_KEY = 'admin_reset_applied'
+
+/** The emergency access in the Zugriffsprotokoll: the operator on the server, no account. */
+const OPERATOR = { userId: null, name: 'Betreiber (ADMIN_RESET_PASSWORD)', device: 'office' as const, facilityId: null }
+
 /**
  * Emergency access (docs/BETRIEB.md § 7): sets a new password for an existing user, makes them an active Träger
  * (provider) and forces a password change at the next login. It also removes the account's second sign-in step (the
  * last Träger who lost phone and Wiederherstellungs-Codes; nobody else may reset a Träger's step), which the account then
- * sets up again right after the password change, and ends every session of it. Returns false when nothing was changed.
+ * sets up again right after the password change, and ends every session of it. Written to the Zugriffsprotokoll.
+ *
+ * Only once per value: a fingerprint of user name and value is kept (ADMIN_RESET_KEY), and a later start with the same
+ * line in .env changes nothing ('unchanged') – a forgotten line must not reset the Träger's password and second step at
+ * every restart. 'invalid': nothing changed (no such user, value missing or shorter than MIN_PASSWORD_LENGTH).
  */
-export function resetAdminFromEnv(db: Db, username: string | undefined, password: string | undefined): boolean {
+export function resetAdminFromEnv(
+  db: Db, username: string | undefined, password: string | undefined, now: Date = new Date(),
+): 'applied' | 'unchanged' | 'invalid' {
   const name = normalizeUsername(username ?? '')
-  if (!name || !password || password.length < MIN_PASSWORD_LENGTH) return false
+  if (!name || !password || password.length < MIN_PASSWORD_LENGTH) return 'invalid'
   const user = db.select().from(users).where(eq(users.username, name)).get()
-  if (!user) return false
+  if (!user) return 'invalid'
+  const fingerprint = `${name}\0${password}`
+  const applied = db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, ADMIN_RESET_KEY)).get()?.value
+  if (applied && verifyPassword(fingerprint, applied)) return 'unchanged'
   db.update(users).set({
-    passwordHash: hashPassword(password), mustChangePassword: true, failedLogins: 0,
+    passwordHash: hashPassword(password), mustChangePassword: true, failedLogins: 0, codeLockLevel: 0,
     lockedUntil: null, active: true, role: 'provider',
   }).where(eq(users.id, user.id)).run()
   clearTwoFactor(db, user.id)
-  return true
+  const value = hashPassword(fingerprint)
+  db.insert(appSettings).values({ key: ADMIN_RESET_KEY, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } }).run()
+  const detail = 'Notfallzugang über den Server (ADMIN_RESET_PASSWORD)'
+  logAccess(db, OPERATOR, { action: 'access.passwordReset', subject: userSubject(db, user.id), detail, always: true }, now)
+  if (user.totpSecret) logAccess(db, OPERATOR, { action: 'access.twoFactorReset', subject: userSubject(db, user.id), detail, always: true }, now)
+  return 'applied'
 }

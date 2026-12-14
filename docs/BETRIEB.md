@@ -51,7 +51,8 @@ Kopiere den kompletten Projektordner auf den Server, z. B. nach `/opt/dienstplan
 2. Trage ein:
    - `NUXT_APP_SECRET`: mindestens 32 zufällige Zeichen (z. B. mit `openssl rand -base64 32` oder aus einem Passwort-Manager).
      Mit diesem Wert verschlüsselt die App auch die Schlüssel des zweiten Anmeldeschritts. **Nicht mehr ändern**, solange
-     die App läuft – sonst muss jede Person mit zweitem Anmeldeschritt ihn neu einrichten (Abschnitt 35).
+     die App läuft – sonst muss jede Person mit zweitem Anmeldeschritt ihn neu einrichten (Abschnitt 35). Fehlt der Wert,
+     startet die App nicht (Fehlermeldung „NUXT_APP_SECRET is not set“ im Protokoll des Servers).
    - `ADMIN_USERNAME` und `ADMIN_PASSWORD`: Zugang für die erste Anmeldung (mindestens 12 Zeichen). Das Passwort muss beim
      ersten Login geändert werden, danach richtet der Zugang sofort den zweiten Anmeldeschritt ein (Abschnitt 35).
    - `DOMAIN`: die Internetadresse, unter der der Dienstplan erreichbar sein soll.
@@ -184,8 +185,12 @@ Er setzt Passwort **und** zweiten Anmeldeschritt dieses Zugangs zurück und meld
 3. Melde dich mit dem neuen Passwort an. Die App verlangt sofort ein eigenes neues Passwort und danach,
    den zweiten Anmeldeschritt neu einzurichten (neuer QR-Code, neue Wiederherstellungs-Codes).
 4. Lösche die Zeile `ADMIN_RESET_PASSWORD=…` wieder aus der Datei `.env` und starte noch einmal
-   mit `docker compose up -d`. **Wichtig:** Solange die Zeile drinsteht, setzt **jeder** Neustart Passwort und zweiten
-   Anmeldeschritt wieder zurück.
+   mit `docker compose up -d`. Die App wendet denselben Wert nur **einmal** an: Sie merkt sich einen Prüfwert davon (nie
+   das Passwort selbst), und ein weiterer Neustart mit derselben Zeile ändert nichts mehr (im Protokoll des Servers steht
+   dann ein Hinweis). Für ein neues Notfall-Zurücksetzen braucht es einen **anderen** Wert. Trotzdem gehört die Zeile
+   gelöscht: Wer die Datei `.env` lesen kann, kennt sonst das Passwort, bis der Träger es geändert hat.
+5. Das Zurücksetzen steht im **Zugriffsprotokoll** (Abschnitt 34) als „Passwort zurückgesetzt“ bzw. „Zweiten
+   Anmeldeschritt zurückgesetzt“ durch „Betreiber (ADMIN_RESET_PASSWORD)“.
 
 ## 8. Datenschutz (Kinderakten)
 
@@ -6082,7 +6087,8 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
     „Zweiten Anmeldeschritt eingerichtet“, „Zweiten Anmeldeschritt zurückgesetzt“ (beim betroffenen Konto, mit wer),
     „Anmeldung mit Wiederherstellungs-Code“, „Neue Wiederherstellungs-Codes erstellt“, ein falscher Code („falscher Code
     (zweiter Anmeldeschritt)“) und „Auf allen anderen Geräten abgemeldet“. Eine Anmeldung mit Code steht als „Anmeldung“
-    mit dem Zusatz „mit zweitem Anmeldeschritt“ da. Codes und Schlüssel stehen nie im Protokoll.
+    mit dem Zusatz „mit zweitem Anmeldeschritt“ da. Codes und Schlüssel stehen nie im Protokoll. Das Notfall-Zurücksetzen
+    über den Server (Abschnitt 7) steht als „Betreiber (ADMIN_RESET_PASSWORD)“ da.
 - **Was nicht festgehalten wird:** jeder einzelne Blick des Alltags – Anwesenheitsliste, Gruppenbuch, Wochenübersicht,
   Dienstplan, Kalender, *Mein Dienstplan*, die Kinderlisten außer der Übersicht, Zeiterfassung, Urlaub, Kasse (außer der
   Excel-Datei), die übrigen Ausdrucke, eigene Eingaben unter *Meins* (eigene Notfallkontakte, eigene Unfallmeldung). Das
@@ -6130,10 +6136,23 @@ die Seite im Browser.
 - **Mindestens 12 Zeichen** für jedes neue Passwort (eigenes Passwort ändern, Startpasswort, Passwort zurücksetzen,
   `ADMIN_PASSWORD` und `ADMIN_RESET_PASSWORD`). Bestehende kürzere Passwörter gelten weiter, bis sie geändert werden.
   Tipp für die Mitarbeitenden: ein Satz aus vier, fünf Wörtern ist lang und gut zu merken.
-- Passwörter und Tablet-PINs liegen nur als Prüfwert (scrypt) in der Datenbank, nie im Klartext. Ältere Prüfwerte
-  rechnet die App bei der nächsten richtigen Anmeldung bzw. PIN-Eingabe von selbst auf die stärkere Einstellung um.
-- Nach **5 falschen Versuchen** ist ein Konto **15 Minuten** gesperrt (Passwort und Code zählen zusammen). Ob es einen
-  Benutzernamen gibt, verrät die Anmeldung nicht – auch nicht an der Antwortzeit.
+- Passwörter und Tablet-PINs liegen nur als Prüfwert (scrypt) in der Datenbank, nie im Klartext. Ältere Prüfwerte von
+  Passwörtern rechnet die App bei der nächsten richtigen Anmeldung von selbst auf die stärkere Einstellung um
+  (N = 2^17, etwa eine Viertelsekunde je Prüfung). Tablet-PINs behalten die bisherige Einstellung (N = 2^14): eine
+  6-stellige PIN schützt die Sperre nach falschen Versuchen, nicht die Rechenzeit. Die Rechnung läuft neben der App
+  her, sodass eine Anmeldung die anderen Seiten und das Tablet nicht aufhält.
+- Nach **5 falschen Versuchen** ist ein Konto **15 Minuten** gesperrt (Passwort und Code zählen zusammen). Sperrt ein
+  falscher **Code** des zweiten Anmeldeschritts, dauert jede weitere Sperre länger: **15 Minuten, dann 1 Stunde, dann
+  jeweils 24 Stunden** – wer Codes rät, kennt das Passwort schon. Eine vollständige Anmeldung (oder ein Zurücksetzen
+  des Passworts) fängt wieder bei 15 Minuten an. Falsche Passwörter allein sperren nie länger als 15 Minuten, damit
+  niemand eine Person mit ihrem Benutzernamen tagelang aussperren kann. Sagt die Anmeldeseite „für 1 Stunde“ oder „für
+  24 Stunden gesperrt“ und war die Person es nicht selbst, ist ihr Passwort bekannt: Passwort zurücksetzen.
+- Von einem Gerät (einer Internetadresse) nimmt die App höchstens **10 Anmeldeversuche pro Minute** an (Passwort und
+  Code zusammen; erfolgreiche zählen nicht). Danach: „Zu viele Anmeldeversuche von diesem Gerät. Bitte warte eine
+  Minute.“ Die Adresse kommt vom vorgeschalteten Caddy (`deploy/Caddyfile`); läuft die App ohne ihn direkt im Internet,
+  ist diese Grenze leicht zu umgehen.
+- Ob es einen Benutzernamen gibt, verrät die Anmeldung nicht – auch nicht an der Antwortzeit (auch nicht bei einem
+  gesperrten Konto).
 
 ### Zweiter Anmeldeschritt (Code aus einer App)
 
@@ -6154,12 +6173,15 @@ Wer nur das Passwort kennt, kommt so nicht hinein.
   Anmeldeschritt ein“ mit dem Knopf „Jetzt einrichten“. Danach öffnet sich nach der Anmeldung nur noch die Einrichtung,
   bis sie erledigt ist (wie beim Passwort ändern). **Neue** Träger und Leitungen – auch eine Person, die zur Leitung
   gemacht wird – haben keine Frist: Sie richten den Schritt bei der ersten Anmeldung ein.
+- **Einrichten meldet die anderen Geräte ab:** Sobald der Code bestätigt ist, enden alle anderen Anmeldungen des
+  Zugangs (wie bei „Auf allen anderen Geräten abmelden“). So wird eine Anmeldung, die nur mit dem Passwort entstand –
+  vor der Einrichtung, in der Übergangsfrist oder nach einem Zurücksetzen –, nie zu einer vollen.
 - **Handy verloren:** mit einem Wiederherstellungs-Code anmelden und den Träger bitten, den zweiten Anmeldeschritt
-  zurückzusetzen. **Nur der Träger** kann das (*Benutzer* bzw. *Mitarbeitende → Name → Zugang*: „Zweiten
+  zurückzusetzen. Für einen **Träger-Zugang** macht das ein anderer Träger-Zugang oder der Betreiber (Abschnitt 7). **Nur der Träger** kann das (*Benutzer* bzw. *Mitarbeitende → Name → Zugang*: „Zweiten
   Anmeldeschritt zurücksetzen“), **nicht die Leitung** – sonst könnte eine Leitung einer anderen den Schutz wegnehmen
   und sich mit deren Passwort anmelden. Das Zurücksetzen meldet die Person überall ab; sie richtet den Schritt bei der
   nächsten Anmeldung neu ein (Träger und Leitung müssen, die anderen können). Den eigenen Zugang setzt niemand über die
-  Seite zurück.
+  Seite zurück („Den eigenen zweiten Anmeldeschritt kannst du hier nicht zurücksetzen.“).
 - **Letzter Träger ohne Handy und Codes:** Weg über den Server wie in Abschnitt 7 (`ADMIN_RESET_PASSWORD`). Er setzt
   Passwort und zweiten Anmeldeschritt des Zugangs `ADMIN_USERNAME` zurück.
 - **Gespeichert** werden der Schlüssel der App (**verschlüsselt** mit `NUXT_APP_SECRET`), der zuletzt benutzte
@@ -6179,19 +6201,27 @@ Wer nur das Passwort kennt, kommt so nicht hinein.
   als Aktivität – sonst bliebe ein offener Bildschirm ewig angemeldet.
 - Für alle anderen Zugänge bleibt es bei der Grenze von **30 Tagen** nach der Anmeldung (gilt auch für die oben genannten).
   Das **Stempel-Tablet** meldet sich nie von selbst ab.
+- Die App merkt sich die letzte Aktivität bei **jedem** eigenen Zugang. Bekommt ein Zugang später ein Recht, für das die
+  Abmeldung gilt (oder wird zur Leitung), zählen die 60 Minuten ab seiner letzten echten Aktion. Anmeldungen, die schon
+  vor dem Update bestanden, beginnen mit ihrer nächsten Aktion zu zählen.
+- Das Handbuch zu lesen zählt nicht als Aktivität; wer länger darin liest, bekommt die Frage „Bist du noch da?“.
 
 ### Abmelden auf anderen Geräten
 
 Die Anmeldungen eines Zugangs enden **überall** (auf allen Geräten), wenn
 
 - die Person ihr Passwort ändert (auf dem Gerät, auf dem sie es ändert, bleibt sie angemeldet),
-- jemand ihr Passwort zurücksetzt,
+- die Person den zweiten Anmeldeschritt einrichtet (auch hier bleibt das eigene Gerät angemeldet),
+- jemand ihr Passwort zurücksetzt – auch beim **Stempel-Tablet**: Setzt die Leitung das Passwort des Tablet-Zugangs
+  zurück, ist das Tablet abgemeldet und muss mit dem neuen Passwort wieder angemeldet werden (gewollt, z. B. wenn das
+  Tablet verloren ging),
 - der Träger ihren zweiten Anmeldeschritt zurücksetzt,
 - der Zugang deaktiviert wird,
-- die Person unter *Anmeldung & Geräte* auf **„Auf allen anderen Geräten abmelden“** klickt (z. B. nach einer
+- die Person unter *Anmeldung & Geräte* auf **„Auf allen anderen Geräten abmelden“** klickt (auch während der zweite
+  Anmeldeschritt noch eingerichtet werden muss; z. B. nach einer
   Anmeldung an einem fremden Computer; das eigene Gerät bleibt angemeldet).
 
-Die Anmeldeseite sagt dann, dass die Anmeldung beendet wurde.
+Die Anmeldeseite sagt dann, dass die Anmeldung beendet wurde – auch wenn die Seite erst später neu geladen wird.
 
 ### Bekannte Grenzen
 
@@ -6199,3 +6229,4 @@ Die Anmeldeseite sagt dann, dass die Anmeldung beendet wurde.
 - Ein neues Handy richtet man über das Zurücksetzen durch den Träger ein (oder vorher mit einem Wiederherstellungs-Code
   und Zurücksetzen); ein Umzug der App auf ein neues Handy ohne Träger ist nicht vorgesehen.
 - Die Uhr des Servers muss stimmen (die Codes hängen an der Uhrzeit; eine Minute Abweichung ist erlaubt).
+- Startet die Einrichtung zweimal (zwei Fenster), gilt nur der zuletzt angezeigte QR-Code.

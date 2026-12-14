@@ -1,7 +1,8 @@
 -- „Anmeldung sicherer“ (server/services/twoFactor.ts, server/lib/session.ts): the second step with an authenticator app
 -- (TOTP secret encrypted, ten Wiederherstellungs-Codes as hashes), the session version for „Auf allen anderen Geräten
 -- abmelden“, and the transition period: the accounts that exist now (two_factor_grace = 1) may set the second step up
--- until 14 days after this update (app_settings two_factor_deadline, written once here; the date in UTC).
+-- until 14 days after this update (app_settings two_factor_deadline, written once at the start after the update with the
+-- app's date, server/db/seed.ts ensureTwoFactorDeadline).
 CREATE TABLE `two_factor_recovery_codes` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`user_id` integer NOT NULL,
@@ -18,5 +19,4 @@ ALTER TABLE `users` ADD `totp_pending_secret` text;--> statement-breakpoint
 ALTER TABLE `users` ADD `totp_last_step` integer;--> statement-breakpoint
 ALTER TABLE `users` ADD `two_factor_since` text;--> statement-breakpoint
 ALTER TABLE `users` ADD `two_factor_opt_in` integer DEFAULT false NOT NULL;--> statement-breakpoint
-ALTER TABLE `users` ADD `two_factor_grace` integer DEFAULT true NOT NULL;--> statement-breakpoint
-INSERT OR IGNORE INTO `app_settings` (`key`, `value`) VALUES ('two_factor_deadline', date('now', '+14 days'));
+ALTER TABLE `users` ADD `two_factor_grace` integer DEFAULT true NOT NULL;

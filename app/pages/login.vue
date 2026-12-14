@@ -60,7 +60,7 @@ async function submitCode() {
   catch (caught) {
     error.value = errorMessage(caught)
     // The waiting sign-in is over (too late, locked): start again with the password.
-    if (['login_code_expired', 'login_locked', 'account_left'].includes(errorCode(caught) ?? '')) codeStep.value = false
+    if (['login_code_expired', 'login_locked', 'login_locked_hour', 'login_locked_day', 'account_left'].includes(errorCode(caught) ?? '')) codeStep.value = false
   }
   finally {
     loading.value = false

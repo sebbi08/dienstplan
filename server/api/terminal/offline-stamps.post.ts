@@ -1,7 +1,7 @@
 import { tabletStatus } from '../../../shared/domain/offlineStamps'
 import { offlineStampsSchema } from '../../schemas'
 import { ServiceError } from '../../lib/errors'
-import { allowOfflineSync, syncOfflineStamps } from '../../services/offlineStamps'
+import { allowOfflineSync, prepareOfflinePins, syncOfflineStamps } from '../../services/offlineStamps'
 
 /**
  * The tablet's offline queue (docs/BETRIEB.md „Stempeln ohne Netz am Tablet“): every stamp named in the answer leaves
@@ -12,6 +12,7 @@ export default defineServiceHandler(async (event) => {
   const terminal = await requireTerminal(event)
   if (!allowOfflineSync(terminal.id)) throw new ServiceError(429, 'too_many_requests')
   const body = await readValidatedBody(event, offlineStampsSchema.parse)
+  await prepareOfflinePins(useDb(), body.stamps)
   const { results } = syncOfflineStamps(useDb(), terminal.facilityId, body)
   return { results: results.map(result => ({ clientId: result.clientId, status: tabletStatus(result.status) })) }
 })

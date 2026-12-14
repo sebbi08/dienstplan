@@ -1,5 +1,5 @@
 import { passwordChangeSchema } from '../../schemas'
-import { changePassword, sessionPayload } from '../../services/auth'
+import { changePassword, prepareNewPassword, prepareOwnPassword, sessionPayload } from '../../services/auth'
 import { logAccess, userSubject } from '../../services/accessLog'
 
 /**
@@ -10,7 +10,9 @@ export default defineServiceHandler(async (event) => {
   const user = await requireUser(event, { allowPasswordChange: true, allowTwoFactorSetup: true })
   const body = await readValidatedBody(event, passwordChangeSchema.parse)
   const db = useDb()
-  const version = changePassword(db, user.id, body.currentPassword, body.newPassword)
+  await prepareOwnPassword(db, user.id, body.currentPassword)
+  await prepareNewPassword(body.newPassword)
+  const version = changePassword(db, user.id, body.currentPassword, body.newPassword, new Date(), await ownSessionId(event))
   logAccess(db, user, { action: 'access.passwordChanged', subject: userSubject(db, user.id) })
   const updated = { ...sessionPayload(user), mustChangePassword: false }
   await keepOwnSession(event, version, updated)

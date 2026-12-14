@@ -7,7 +7,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { describe, expect, it } from 'vitest'
 import { createDb, migrateDb } from '../../server/db/client'
 import {
-  absenceCodes, childDevelopmentDocs, childNotes, childParentMeetings, children, coverageRules, employees, printTemplates, shiftTemplates,
+  absenceCodes, appSettings, childDevelopmentDocs, childNotes, childParentMeetings, children, coverageRules, employees, printTemplates, shiftTemplates,
   templateCategories, terminalUnlocks, users,
 } from '../../server/db/schema'
 import { DEFAULT_TEMPLATE_CATEGORIES, ensureInitialAdmin, resetAdminFromEnv, seedDefaults } from '../../server/db/seed'
@@ -44,6 +44,19 @@ describe('database setup', () => {
     const db = createTestDb()
     expect(ensureInitialAdmin(db, ' Leitung ', 'start-password')).toBe(true)
     expect(db.select().from(users).all()[0]!.username).toBe('leitung')
+  })
+  it('refuses to start with an initial password shorter than 12 characters', () => {
+    const db = createTestDb()
+    expect(() => ensureInitialAdmin(db, 'leitung', 'kurz-11-zch')).toThrow(/12 characters/)
+    expect(db.select().from(users).all()).toEqual([])
+  })
+  it('starts the transition period of the second sign-in step once, with the app\'s date', async () => {
+    const { ensureTwoFactorDeadline } = await import('../../server/db/seed')
+    const db = createTestDb()
+    db.delete(appSettings).where(eq(appSettings.key, 'two_factor_deadline')).run()
+    ensureTwoFactorDeadline(db, '2026-12-14')
+    ensureTwoFactorDeadline(db, '2027-01-20')
+    expect(db.select().from(appSettings).where(eq(appSettings.key, 'two_factor_deadline')).get()!.value).toBe('2026-12-28')
   })
 })
 
@@ -84,7 +97,7 @@ describe('resetAdminFromEnv', () => {
 
   it('sets a new password, forces a change and unlocks the account', () => {
     const { db, id } = lockedAdmin()
-    expect(resetAdminFromEnv(db, ' Leitung ', 'reset-password')).toBe(true)
+    expect(resetAdminFromEnv(db, ' Leitung ', 'reset-password')).toBe('applied')
     const row = db.select().from(users).where(eq(users.id, id)).get()!
     expect(row).toMatchObject({
       role: 'provider', active: true, mustChangePassword: true, failedLogins: 0, lockedUntil: null,
@@ -94,11 +107,11 @@ describe('resetAdminFromEnv', () => {
   it('does nothing for unknown users, missing values or too short passwords', () => {
     const { db, id } = lockedAdmin()
     const before = db.select().from(users).where(eq(users.id, id)).get()!
-    expect(resetAdminFromEnv(db, 'nobody', 'reset-password')).toBe(false)
-    expect(resetAdminFromEnv(db, undefined, 'reset-password')).toBe(false)
-    expect(resetAdminFromEnv(db, 'leitung', undefined)).toBe(false)
-    expect(resetAdminFromEnv(db, 'leitung', '')).toBe(false)
-    expect(resetAdminFromEnv(db, 'leitung', 'kurz')).toBe(false)
+    expect(resetAdminFromEnv(db, 'nobody', 'reset-password')).toBe('invalid')
+    expect(resetAdminFromEnv(db, undefined, 'reset-password')).toBe('invalid')
+    expect(resetAdminFromEnv(db, 'leitung', undefined)).toBe('invalid')
+    expect(resetAdminFromEnv(db, 'leitung', '')).toBe('invalid')
+    expect(resetAdminFromEnv(db, 'leitung', 'kurz')).toBe('invalid')
     expect(db.select().from(users).where(eq(users.id, id)).get()).toEqual(before)
   })
 })
@@ -258,9 +271,9 @@ describe('upgrading a filled database through migrateDb', () => {
     expect(sqlite.prepare('SELECT v.name, v.time FROM meals m JOIN meal_versions v ON v.meal_id = m.id WHERE m.facility_id = 1 ORDER BY v.time').all())
       .toEqual([{ name: 'Snack', time: 570 }, { name: 'Mittagessen', time: 720 }])
     // 0168 marks the one-time heal of Schließtage beside a Fortbildung as due (server/services/closureTrainingHeal.ts).
-    // 0170 starts the 14 days for the second sign-in step (server/services/twoFactor.ts).
+    // (The 14 days for the second sign-in step start at the first start after 0170, seedDefaults.)
     expect(sqlite.prepare('SELECT key FROM app_settings ORDER BY key').all()).toEqual([
-      { key: 'contract_visible_to_admins' }, { key: 'heal_closure_training' }, { key: 'two_factor_deadline' },
+      { key: 'contract_visible_to_admins' }, { key: 'heal_closure_training' },
     ])
     // Every account that existed gets the transition period (two_factor_grace) and starts at session version 0.
     expect(sqlite.prepare('SELECT DISTINCT two_factor_grace AS grace, session_version AS version FROM users').all())

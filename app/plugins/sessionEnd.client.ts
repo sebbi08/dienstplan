@@ -44,8 +44,9 @@ export default defineNuxtPlugin(() => {
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = apiPath(input)
     if (path === null) return browserFetch(input, init)
-    // DELETE /api/_auth/session (signing out) and the session question are no activity of the person.
-    if (!path.startsWith('/api/_auth/') && !isBackground(input, init)) lastActivity.value = Date.now()
+    // Only what the server counts as activity: not the session question or signing out (/api/_auth), not the handbook's
+    // texts (/api/_content), not the requests a page makes by itself.
+    if (!path.startsWith('/api/_') && !isBackground(input, init)) lastActivity.value = Date.now()
     const response = await browserFetch(input, init)
     if (response.status === 401 && !path.startsWith('/api/auth/login')) {
       const body = await response.clone().json().catch(() => null) as { data?: { code?: string }; statusMessage?: string } | null
