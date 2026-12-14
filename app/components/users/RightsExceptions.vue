@@ -3,16 +3,16 @@ import { BUNDLE_AREA_LABELS, BUNDLE_AREAS, BUNDLES, type BundleId, type BundleSc
 import type { RightsChangeDto, UserBundleStateDto, UserRightsDto, UserRightsInput } from '#shared/types/api'
 import { de } from '~/locales/de'
 import {
-  bundleTitle, childEditingOverrides, childEditingRefusal, exceptionChoice, exceptionDropPreview, overridesWith, widenedAlong,
+  bundleTitle, exceptionChoice, exceptionDropPreview, leitungSwitchOverrides, leitungSwitchRefusal, overridesWith, widenedAlong,
   type ExceptionChoice,
 } from '~/utils/rights'
 
 /**
  * The rights of one person (spec Rechte und Rollen Teil 2 §4), on the tab „Zugang“ and behind „Rechte“ on the users
  * page. The Träger (`mode` 'all') sees every switch with the role's state, the exception and what applies, and sets or
- * clears exceptions; the Leitung ('childrenEdit') only allows or takes away „eintragen und Akten ändern“ for a
- * Mitarbeiter (formerly „darf Kinderakten pflegen“). Every change is saved at once; the server checks who may change
- * what and keeps the dependencies.
+ * clears exceptions; the Leitung ('childrenEdit') only allows or takes away „eintragen und Akten ändern“ (formerly
+ * „darf Kinderakten pflegen“) and „Vertrauliches öffnen“ for a Mitarbeiter. Every change is saved at once; the server
+ * checks who may change what and keeps the dependencies.
  */
 /** `expanded`: the list of switches open from the start (in the dialog of the users page). */
 const props = defineProps<{ userId: number; mode: 'all' | 'childrenEdit'; expanded?: boolean }>()
@@ -66,26 +66,33 @@ async function choose(id: BundleId, choice: ExceptionChoice, scope: BundleScope 
   }
 }
 
-const childEdit = computed(() => stateOf('childrenEdit'))
-/** The reach the checkbox stands for: what applies now, or the own group a tick gives. */
-const childEditScope = computed(() => t.scopes[(childEdit.value?.effective.enabled ? childEdit.value.effective.scope : null) ?? 'group'])
-/** What the server would refuse (a switch of the Träger builds on it, or one it needs is missing): no tick then. */
-const childEditRefusal = computed(() => (rights.value ? childEditingRefusal(rights.value) : null))
-const childEditRefusalText = computed(() => {
-  const refusal = childEditRefusal.value
-  if (!refusal) return null
-  const names = refusal.bundles.map(bundleTitle)
-  return refusal.reason === 'dependent' ? t.childEditDependent(names) : t.childEditMissing(names)
-})
-async function toggleChildEditing(event: Event) {
+/**
+ * The Leitung's switches, one checkbox each: „eintragen und Akten ändern“ with the reach it stands for (what applies
+ * now, or the own group a tick gives), and „Vertrauliches öffnen“. `refusal`: what the server would refuse (a switch of
+ * the Träger builds on it, or one it needs is missing) – no tick then.
+ */
+const leitungSwitches = computed(() => (['childrenEdit', 'childrenConfidential'] as const).flatMap((id) => {
+  const state = stateOf(id)
+  if (!state || !rights.value) return []
+  const refusal = leitungSwitchRefusal(rights.value, id)
+  const names = refusal?.bundles.map(bundleTitle) ?? []
+  const label = id === 'childrenEdit'
+    ? t.childEdit(t.scopes[(state.effective.enabled ? state.effective.scope : null) ?? 'group'])
+    : t.childConfidential
+  return [{
+    id, state, label, refusal,
+    refusalText: refusal === null ? null : refusal.reason === 'dependent' ? t.childEditDependent(names) : t.childEditMissing(names),
+  }]
+}))
+async function toggleLeitungSwitch(id: BundleId, refused: boolean, event: Event) {
   const input = event.target as HTMLInputElement
   const current = rights.value
-  if (!current || childEditRefusal.value) {
+  if (!current || refused) {
     input.checked = !input.checked
     return
   }
   // A refused save keeps the stored state, so the box goes back to it.
-  if (!(await save(childEditingOverrides(current, input.checked)))) input.checked = !input.checked
+  if (!(await save(leitungSwitchOverrides(current, id, input.checked)))) input.checked = !input.checked
 }
 </script>
 
@@ -93,16 +100,18 @@ async function toggleChildEditing(event: Event) {
   <div class="space-y-2">
     <p v-if="error" class="text-sm text-red-700">{{ t.loadFailed }}</p>
 
-    <!-- The Leitung: the one switch it may set for a Mitarbeiter. -->
+    <!-- The Leitung: the switches it may set for a Mitarbeiter. -->
     <div v-else-if="mode === 'childrenEdit'" class="space-y-1 text-sm">
-      <label v-if="childEdit" class="flex min-h-11 items-center gap-2" :class="childEditRefusal ? 'text-gray-500' : 'cursor-pointer'">
-        <input
-          type="checkbox" class="size-4" :checked="childEdit.effective.enabled"
-          :disabled="busy || !editable('childrenEdit') || childEditRefusal !== null" @change="toggleChildEditing"
-        > {{ t.childEdit(childEditScope) }}
-      </label>
-      <p v-if="childEditRefusalText" class="text-xs text-amber-700">{{ childEditRefusalText }}</p>
-      <p class="text-xs text-gray-500">{{ t.childEditHint }}</p>
+      <template v-for="item in leitungSwitches" :key="item.id">
+        <label class="flex min-h-11 items-center gap-2" :class="item.refusal ? 'text-gray-500' : 'cursor-pointer'">
+          <input
+            type="checkbox" class="size-4" :checked="item.state.effective.enabled"
+            :disabled="busy || !editable(item.id) || item.refusal !== null" @change="toggleLeitungSwitch(item.id, item.refusal !== null, $event)"
+          > {{ item.label }}
+        </label>
+        <p v-if="item.refusalText" class="text-xs text-amber-700">{{ item.refusalText }}</p>
+      </template>
+      <p class="text-xs text-gray-500">{{ t.childEditHint }} {{ t.childConfidentialHint }}</p>
     </div>
 
     <!-- The Träger: every switch, closed until asked for (34 rows). -->

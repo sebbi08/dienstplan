@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, or } from 'drizzle-orm'
 import { childStatus } from '../../shared/domain/children'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import { can } from '../../shared/domain/permissions'
@@ -95,15 +95,16 @@ export function notesOf(db: Db, viewer: NoteViewer, childId: number, today: IsoD
 }
 
 /**
- * The confidential notes of others the viewer reads with the record (`notesOf`), oldest first: the record's route
- * writes each to the Zugriffsprotokoll, as opening a confidential document. The author reading the own note is not
- * written.
+ * Of the notes the record shows the viewer (`notesOf`), the confidential ones of others, oldest first: the record's
+ * route writes each to the Zugriffsprotokoll, as opening a confidential document. The author reading the own note is
+ * not written. Without a confidential note nothing is read.
  */
-export function confidentialNotesRead(db: Db, viewer: NoteViewer, childId: number, today: IsoDate): number[] {
-  const own = new Set(db.select({ id: childNotes.id, userId: childNotes.createdByUserId, employeeId: childNotes.createdByEmployeeId })
-    .from(childNotes).where(eq(childNotes.childId, childId)).all()
-    .filter(row => isAuthor({ createdByUserId: row.userId, createdByEmployeeId: row.employeeId }, viewer)).map(row => row.id))
-  return notesOf(db, viewer, childId, today).filter(note => note.confidential && !own.has(note.id)).map(note => note.id).sort((x, y) => x - y)
+export function confidentialNotesRead(db: Db, viewer: NoteViewer, notes: readonly Pick<ChildNoteDto, 'id' | 'confidential'>[]): number[] {
+  const ids = notes.filter(note => note.confidential).map(note => note.id)
+  if (ids.length === 0) return []
+  return db.select({ id: childNotes.id, createdByUserId: childNotes.createdByUserId, createdByEmployeeId: childNotes.createdByEmployeeId })
+    .from(childNotes).where(inArray(childNotes.id, ids)).all()
+    .filter(row => !isAuthor(row, viewer)).map(row => row.id).sort((x, y) => x - y)
 }
 
 /**

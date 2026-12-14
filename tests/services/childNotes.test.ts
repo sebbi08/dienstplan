@@ -394,10 +394,10 @@ describe('child notes', () => {
 
     it('names the confidential notes a reader opens with the record (not the own): for the Zugriffsprotokoll', () => {
       const holder = office('dora', 'observer', ['children.confidential'])
-      expect(confidentialNotesRead(db, holder, kidA, TODAY)).toEqual([secret])
-      expect(confidentialNotesRead(db, leitung, kidA, TODAY)).toEqual([secret])
-      expect(confidentialNotesRead(db, staff, kidA, TODAY)).toEqual([])
-      expect(confidentialNotesRead(db, reader, kidA, TODAY)).toEqual([])
+      expect(confidentialNotesRead(db, holder, notesOf(db, holder, kidA, TODAY))).toEqual([secret])
+      expect(confidentialNotesRead(db, leitung, notesOf(db, leitung, kidA, TODAY))).toEqual([secret])
+      expect(confidentialNotesRead(db, staff, notesOf(db, staff, kidA, TODAY))).toEqual([])
+      expect(confidentialNotesRead(db, reader, notesOf(db, reader, kidA, TODAY))).toEqual([])
     })
 
     it('goes along on a move with the notes; the protocol names it only to readers of confidential notes', () => {

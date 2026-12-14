@@ -136,7 +136,8 @@ function discard() {
   }
 }
 async function reset(role: RightsRole) {
-  if (!(await confirm(t.resetConfirm(roleName(role)), { confirmLabel: t.resetLabel, danger: true }))) return
+  const question = role === 'admin' ? t.resetConfirm(roleName(role)) : `${t.resetConfirm(roleName(role))} ${t.resetConfidential}`
+  if (!(await confirm(question, { confirmLabel: t.resetLabel, danger: true }))) return
   await run(async () => take(await $fetch<RoleRightsDto>(`/api/rights/roles/${role}/reset`, { method: 'POST' })), t.resetDone(roleName(role)))
 }
 

@@ -198,7 +198,10 @@ const iconLink = 'inline-flex size-7 items-center justify-center rounded-md text
           </UFormField>
           <UFormField :label="de.childDocuments.date" required><DateTextInput :label="de.childDocuments.date" v-model="form.documentDate" class="w-full" required /></UFormField>
           <UFormField :label="de.childDocuments.title" class="sm:col-span-2"><UInput v-model="form.title" maxlength="200" class="w-full" /></UFormField>
-          <UFormField :label="de.childDocuments.visibility" class="sm:col-span-2">
+          <UFormField
+            :label="de.childDocuments.visibility" class="sm:col-span-2"
+            :help="form.confidential && !child.canOpenConfidential ? de.childDocuments.confidentialNotOwn : undefined"
+          >
             <USelect
               :model-value="form.confidential ? 'confidential' : 'all'"
               :items="[{ label: de.childDocuments.all, value: 'all' }, { label: de.childDocuments.confidential, value: 'confidential' }]"

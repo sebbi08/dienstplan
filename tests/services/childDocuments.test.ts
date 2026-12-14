@@ -5,7 +5,7 @@ import { childDocuments, children } from '../../server/db/schema'
 import { MAX_DOCUMENT_BYTES } from '../../server/lib/fileSignature'
 import { getActiveUser } from '../../server/services/auth'
 import {
-  deleteDocument, documentOverview, listDocuments, readDocumentFile, updateDocument, uploadDocument,
+  deleteDocument, documentOverview, listDocuments, readDocumentFile, replaceDocumentFile, updateDocument, uploadDocument,
 } from '../../server/services/childDocuments'
 import { getChild } from '../../server/services/children'
 import { deleteDocumentType, updateDocumentType } from '../../server/services/documentTypes'
@@ -140,6 +140,26 @@ describe('child documents', () => {
       expect(listDocuments(db, admin, 1, childId, TODAY)[0]).toMatchObject({ id, canOpen: true, title: 'Gutachten Jugendamt' })
       expect(readDocumentFile(db, confidentialReader, 1, id, TODAY).data.length).toBeGreaterThan(0)
       expect(readDocumentFile(db, admin, 1, id, TODAY).data.length).toBeGreaterThan(0)
+    })
+
+    it('lets only holders of „Vertrauliches öffnen“ change, replace or delete a confidential document (404 for anyone else)', () => {
+      const id = upload({ typeId: attestType, confidential: true, title: 'Gutachten Jugendamt' })
+      // „eintragen und Akten ändern“ alone: the mark cannot be lifted, the title not overwritten, the document not deleted.
+      expect(errorCode(() => updateDocument(db, allowed, 1, id, meta({ title: 'x', confidential: false }), TODAY))).toBe('document_not_found')
+      expect(errorCode(() => deleteDocument(db, allowed, 1, id, TODAY))).toBe('document_not_found')
+      expect(errorCode(() => replaceDocumentFile(db, allowed, 1, id, { data: pdf(), filename: 'neu.pdf' }, TODAY))).toBe('document_not_found')
+      expect(db.select({ title: childDocuments.title, confidential: childDocuments.confidential }).from(childDocuments)
+        .where(eq(childDocuments.id, id)).get()).toEqual({ title: 'Gutachten Jugendamt', confidential: true })
+      expect(errorCode(() => readDocumentFile(db, allowed, 1, id, TODAY))).toBe('document_not_found')
+      // The upload dialog warns them (the record says they lack the right).
+      expect(getChild(db, allowed, childId, TODAY).canOpenConfidential).toBe(false)
+      expect(getChild(db, admin, childId, TODAY).canOpenConfidential).toBe(true)
+      // With the right as well, the mark can be lifted; then everybody who sees the child reads it.
+      const holder: ChildActor = { ...allowed, permissions: new Set([...allowed.permissions, 'children.confidential']) }
+      updateDocument(db, holder, 1, id, meta({ typeId: attestType, title: 'Attest', confidential: false }), TODAY)
+      expect(readDocumentFile(db, allowed, 1, id, TODAY).data.length).toBeGreaterThan(0)
+      deleteDocument(db, allowed, 1, id, TODAY)
+      expect(db.select().from(childDocuments).where(eq(childDocuments.id, id)).all()).toEqual([])
     })
 
     it('lets everybody who sees the child read a non-confidential document', () => {

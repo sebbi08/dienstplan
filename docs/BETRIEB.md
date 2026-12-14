@@ -361,7 +361,9 @@ die Frage, vorher → nachher („ja“, „nein“ oder „offen“), wer und w
 jedes Löschen einer Antwort (→ offen). Nur echte Änderungen zählen: Speichern ohne Änderung schreibt nichts. Der
 Verlauf lässt sich nicht bearbeiten. Er geht beim Umzug in eine andere Einrichtung mit den Antworten mit (jede
 Änderung dort mit „übernommen aus ‹Einrichtung›“, auch für Fragen, deren Antwort inzwischen gelöscht ist – sie werden
-dort ausgeblendet angelegt), wird mit der Akte gelöscht (auch nach Löschfrist) und steht in der **Datenauskunft** unter
+dort ausgeblendet angelegt; fragt die neue Einrichtung dieselbe Frage anders, z. B. beim Insektenschutz, zeigt der
+Verlauf den Wortlaut, den die Eltern beantwortet haben; gibt es in der alten Einrichtung zwei Fragen mit gleichem
+Text, gilt drüben die erste Antwort, der Verlauf beider geht mit), wird mit der Akte gelöscht (auch nach Löschfrist) und steht in der **Datenauskunft** unter
 „Einwilligungen und Erlaubnisse: Verlauf“. Im Ausdruck der Akte steht bei jeder Antwort ebenfalls „seit …“. Die
 unterschriebene Einwilligung auf Papier (Dokumentart „Datenschutz-Einwilligung“) bleibt der eigentliche Nachweis; der
 Verlauf zeigt, was in der App wann eingetragen wurde.
@@ -406,12 +408,21 @@ freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
   Öffnen vertraulicher Dokumente zu „eintragen und Akten ändern“). Ohne ihn zeigt die Akte ein vertrauliches Dokument
   nur mit Art und Datum, eine vertrauliche Notiz gar nicht.
 - **Leitung und Träger haben ihn immer** (auf der Seite „Rechte und Rollen“ grau angehakt, nicht änderbar). Der
-  Gruppenleitung und den Mitarbeitern gibt ihn der Träger in der Spalte der Rolle oder als Ausnahme bei der Person; in der
-  Grundeinstellung haben sie ihn nicht. Am Tablet gilt er nach dem Aufschließen wie alle Rechte der Person.
+  Gruppenleitung und den Mitarbeitern gibt ihn der Träger in der Spalte der Rolle oder als Ausnahme bei der Person; die
+  **Leitung** setzt ihn bei **Mitarbeitern ihrer Einrichtung** selbst (*Mitarbeitende → Name → Zugang*, gleich unter
+  „eintragen und Akten ändern“), bei einer Gruppenleitung nur der Träger. In der Grundeinstellung haben Gruppenleitung
+  und Mitarbeiter ihn nicht. Am Tablet gilt er nach dem Aufschließen wie alle Rechte der Person.
+- **Er hängt nicht an „eintragen und Akten ändern“:** Wer „eintragen“ verliert (Häkchen weg), behält „Vertrauliches
+  öffnen“, bis es eigens weggenommen wird – anders als vor Dezember 2026.
 - **Beim Update** hat jede Rolle und jede Person den Schalter bekommen, die vorher „eintragen und Akten ändern“ hatte
-  (Migration 0174) – niemand verliert also still ein Dokument, das er vorher öffnen konnte. **Bitte prüfen** Träger und
-  Leitung danach unter *Mehr → Rechte und Rollen* (und bei den Ausnahmen der Personen), ob alle, die ihn jetzt haben, ihn
-  auch brauchen. Eine Rolle, die „Grundeinstellung“ zurücksetzt, verliert ihn wieder.
+  (Migration 0174) – niemand verliert also still ein Dokument, das er vorher öffnen konnte. **Bitte prüfen** danach: der
+  Träger unter *Mehr → Rechte und Rollen* (Spalten Gruppenleitung und Mitarbeiter) und bei den Ausnahmen der Personen,
+  die Leitung bei den Mitarbeitern ihrer Einrichtung (*Mitarbeitende → Name → Zugang*), ob alle, die ihn jetzt haben, ihn
+  auch brauchen. Eine Rolle, die „Grundeinstellung“ zurücksetzt, verliert ihn wieder (die Rückfrage sagt das).
+- **Vertrauliche Dokumente ändern:** Ein vertrauliches Dokument ändern (Art, Titel, Datum, „vertraulich“), neu
+  ausfüllen oder löschen kann nur, wer es auch öffnen darf; für alle anderen gibt es das Dokument dafür nicht. Wer
+  „Vertrauliches öffnen“ nicht hat, kann ein Dokument trotzdem als vertraulich hochladen – das Formular sagt dann, dass
+  er es danach nicht mehr öffnen, ändern oder löschen kann.
 - **Vertrauliche Notiz:** Beim Anlegen oder Ändern einer Notiz in der Kinderakte gibt es das Kästchen **„vertraulich“**.
   Eine vertrauliche Notiz sehen nur, wer sie geschrieben hat, die Leitung, der Träger und wer „Vertrauliches öffnen“ hat.
   Alle anderen sehen sie gar nicht – keine Zeile, keine Anzahl, kein Platzhalter; auch nicht am Tablet. Ändern und
@@ -5480,8 +5491,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 
 ### Was die Leitung darf
 
-- Die Leitung sieht bei **Mitarbeitern ihrer Einrichtung** nur den Schalter **„Kinder: eintragen und Akten ändern
-  (eigene Gruppe)“** (früher „darf Kinderakten pflegen“) und kann ihn setzen oder wegnehmen. Alle anderen Ausnahmen und
+- Die Leitung sieht bei **Mitarbeitern ihrer Einrichtung** nur die Schalter **„Kinder: eintragen und Akten ändern
+  (eigene Gruppe)“** (früher „darf Kinderakten pflegen“) und **„Kinder: Vertrauliches öffnen (vertrauliche Dokumente und
+  Notizen)“** und kann sie setzen oder wegnehmen; beide hängen nicht aneinander. Alle anderen Ausnahmen und
   die Seite *Rechte und Rollen* sind dem Träger vorbehalten. Bei anderen Leitungen sieht sie keine Rechte, bei einer
   **Gruppenleitung** nur den Hinweis „Die Rechte der Gruppenleitung stellt der Träger ein.“
 - In zwei Fällen ist das Häkchen grau, mit einem Hinweis: Wegnehmen geht nicht, solange der Träger der Person ein Recht

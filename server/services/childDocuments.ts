@@ -179,7 +179,9 @@ export function readDocumentFile(
 
 /**
  * The document, which must belong to a child of the facility (404 document_not_found), and its child must not be
- * archived: managers get 409 child_archived, everybody else 404 document_not_found.
+ * archived: managers get 409 child_archived, everybody else 404 document_not_found. A confidential document is changed,
+ * replaced or deleted only by who may open it (`mayOpen`, „Vertrauliches öffnen“); for anyone else it does not exist
+ * (404 document_not_found) – so „eintragen und Akten ändern“ alone can neither lift the mark nor retitle or delete it.
  */
 function loadEditableDocument(
   db: Db, actor: ChildActor, facilityId: number, id: number, today: IsoDate, now: Date,
@@ -195,6 +197,7 @@ function loadEditableDocument(
     if (error instanceof ServiceError && error.code === 'child_not_found') throw new ServiceError(404, 'document_not_found')
     throw error
   }
+  if (!mayOpen(actor, row)) throw new ServiceError(404, 'document_not_found')
   return row
 }
 
@@ -224,7 +227,6 @@ export function replaceDocumentFile(
   now: Date = new Date(),
 ): void {
   const row = loadEditableDocument(db, actor, facilityId, id, today, now)
-  if (!mayOpen(actor, row)) throw new ServiceError(404, 'document_not_found')
   if (row.mimeType !== 'application/pdf') throw new ServiceError(400, 'document_type_invalid')
   const mimeType = checkedDocumentFile(file.data, ['application/pdf'])
   db.transaction((tx) => {

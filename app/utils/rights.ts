@@ -173,13 +173,19 @@ export function widenedAlong(
 }
 
 /**
- * The Leitung's one switch, „eintragen und Akten ändern“ for a Mitarbeiter (formerly „darf Kinderakten pflegen“): an
- * exception only where the role does not already give what is wanted, allowed for the own group.
+ * A switch the Leitung sets for a Mitarbeiter (LEITUNG_EDITABLE: „eintragen und Akten ändern“, formerly „darf
+ * Kinderakten pflegen“, and „Vertrauliches öffnen“): an exception only where the role does not already give what is
+ * wanted; „eintragen“ allowed for the own group.
  */
+export function leitungSwitchOverrides(rights: UserRightsDto, id: BundleId, allowed: boolean): UserRightsInput['overrides'] {
+  const fromRole = rights.bundles.find(bundle => bundle.id === id)?.role.enabled ?? false
+  if (allowed === fromRole) return overridesWith(rights, id, 'role')
+  return overridesWith(rights, id, allowed ? 'grant' : 'revoke', 'group')
+}
+
+/** „eintragen und Akten ändern“ (`leitungSwitchOverrides`). */
 export function childEditingOverrides(rights: UserRightsDto, allowed: boolean): UserRightsInput['overrides'] {
-  const fromRole = rights.bundles.find(bundle => bundle.id === 'childrenEdit')?.role.enabled ?? false
-  if (allowed === fromRole) return overridesWith(rights, 'childrenEdit', 'role')
-  return overridesWith(rights, 'childrenEdit', allowed ? 'grant' : 'revoke', 'group')
+  return leitungSwitchOverrides(rights, 'childrenEdit', allowed)
 }
 
 /** The bundles in effect for the person with these exceptions (the role's state from the answer, the resolver's rules). */
@@ -201,18 +207,23 @@ export function exceptionDropPreview(rights: UserRightsDto, id: BundleId, overri
 }
 
 /**
- * Why the Leitung cannot change „eintragen und Akten ändern“ of this person (the server would refuse it): taking it away
- * while a switch the Träger gave builds on it ('dependent'), or allowing it while a switch it needs is not in effect
- * ('missing', e.g. „Kinder: ansehen“). Null when the change is possible.
+ * Why the Leitung cannot change the switch of this person (the server would refuse it): taking it away while a switch
+ * the Träger gave builds on it ('dependent'), or allowing it while a switch it needs is not in effect ('missing', e.g.
+ * „Kinder: ansehen“). Null when the change is possible.
  */
-export function childEditingRefusal(rights: UserRightsDto): { reason: 'dependent' | 'missing'; bundles: BundleId[] } | null {
-  const effective = (id: BundleId) => rights.bundles.find(bundle => bundle.id === id)?.effective.enabled ?? false
-  if (effective('childrenEdit')) {
-    const dependents = exceptionDropPreview(rights, 'childrenEdit', childEditingOverrides(rights, false))
+export function leitungSwitchRefusal(rights: UserRightsDto, id: BundleId): { reason: 'dependent' | 'missing'; bundles: BundleId[] } | null {
+  const effective = (other: BundleId) => rights.bundles.find(bundle => bundle.id === other)?.effective.enabled ?? false
+  if (effective(id)) {
+    const dependents = exceptionDropPreview(rights, id, leitungSwitchOverrides(rights, id, false))
     return dependents.length > 0 ? { reason: 'dependent', bundles: dependents } : null
   }
-  const missing = bundlesPulledBy(['childrenEdit']).filter(id => !effective(id))
+  const missing = bundlesPulledBy([id]).filter(other => !effective(other))
   return missing.length > 0 ? { reason: 'missing', bundles: missing } : null
+}
+
+/** „eintragen und Akten ändern“ (`leitungSwitchRefusal`). */
+export function childEditingRefusal(rights: UserRightsDto): { reason: 'dependent' | 'missing'; bundles: BundleId[] } | null {
+  return leitungSwitchRefusal(rights, 'childrenEdit')
 }
 
 /** The bundles that are on only because a switched-on bundle includes them (the page greys them out). */

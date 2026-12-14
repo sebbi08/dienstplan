@@ -303,7 +303,7 @@ describe('rights API (Rechte und Rollen Teil 2)', () => {
 
   describe('the Leitung (RF4)', () => {
     it('may allow and take away „eintragen und Akten ändern“ for a Mitarbeiter of its facility', () => {
-      expect(getUserRights(db, leitung, anna.id).editable).toEqual(['childrenEdit'])
+      expect(getUserRights(db, leitung, anna.id).editable).toEqual(['childrenEdit', 'childrenConfidential'])
       saveUserRights(db, leitung, anna.id, [{ bundle: 'childrenEdit', effect: 'grant', scope: 'group' }])
       expect(fresh(anna).permissions.has('children.edit')).toBe(true)
       saveUserRights(db, leitung, anna.id, [])
@@ -313,6 +313,25 @@ describe('rights API (Rechte und Rollen Teil 2)', () => {
       saveUserRights(db, leitung, anna.id, [{ bundle: 'childrenEdit', effect: 'revoke' }])
       expect(fresh(anna).permissions.has('children.edit')).toBe(false)
       expect(fresh(ben).permissions.has('children.edit')).toBe(true)
+    })
+
+    it('may allow and take away „Vertrauliches öffnen“ for a Mitarbeiter of its facility, apart from „eintragen“', () => {
+      saveUserRights(db, leitung, anna.id, [{ bundle: 'childrenEdit', effect: 'grant', scope: 'group' }, { bundle: 'childrenConfidential', effect: 'grant' }])
+      expect(fresh(anna).permissions.has('children.confidential')).toBe(true)
+      // Taking „eintragen“ away leaves „Vertrauliches öffnen“ (it does not hang on it) …
+      saveUserRights(db, leitung, anna.id, [{ bundle: 'childrenConfidential', effect: 'grant' }])
+      expect(fresh(anna).permissions.has('children.edit')).toBe(false)
+      expect(fresh(anna).permissions.has('children.confidential')).toBe(true)
+      // … until the Leitung takes it away too; with the role giving it, by a revoke.
+      saveUserRights(db, leitung, anna.id, [])
+      expect(fresh(anna).permissions.has('children.confidential')).toBe(false)
+      saveRoleRights(db, 'observer', [{ id: 'childrenConfidential', enabled: true }])
+      saveUserRights(db, leitung, anna.id, [{ bundle: 'childrenConfidential', effect: 'revoke' }])
+      expect(fresh(anna).permissions.has('children.confidential')).toBe(false)
+      expect(fresh(ben).permissions.has('children.confidential')).toBe(true)
+      // A Leitung without „Kinder: ansehen“ has nothing to give (the fixed switch has no effect then).
+      saveUserRights(db, traeger, leitung.id, [{ bundle: 'childrenView', effect: 'revoke' }])
+      expect(errorCode(() => saveUserRights(db, fresh(leitung), anna.id, []))).toBe('rights_not_held')
     })
 
     it('keeps the other exceptions as they are, but changes nothing else (403)', () => {

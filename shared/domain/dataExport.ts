@@ -192,7 +192,7 @@ export const COLUMN_LABELS: Record<string, string> = {
   failedLogins: 'fehlgeschlagene Anmeldungen', familyName: 'Familie', field: 'Feld', fileName: 'Dateiname', fileSha256: 'Prüfsumme (SHA-256)',
   fileSize: 'Dateigröße', fillable: 'ausfüllbares PDF', firstName: 'Vorname', fixedTermUntil: 'befristet bis', folder: 'Ordner',
   formDate: 'Datum', formId: 'Bogen', formParticipants: 'Teilnehmer', formStart: 'Uhrzeit', found: 'gefunden', from: 'von',
-  fromChildId: 'bisherige Akte', fromDate: 'ab', fromFacility: 'übernommen aus (Einrichtung)', fromFacilityId: 'bisherige Einrichtung', fromFacilityName: 'bisherige Einrichtung (Name)',
+  fromChildId: 'bisherige Akte', fromDate: 'ab', fromFacility: 'übernommen aus (Einrichtung)', questionText: 'Wortlaut der Frage dort', fromFacilityId: 'bisherige Einrichtung', fromFacilityName: 'bisherige Einrichtung (Name)',
   fullCredit: 'volle Dauer angerechnet', futureSchoolContactId: 'künftige Schule', gender: 'Geschlecht', granted: 'erteilt',
   grantedAt: 'freigeschaltet am', grantedBy: 'freigeschaltet von', groupId: 'Gruppe', guidedByEmployeeId: 'geführt von',
   guidedByName: 'geführt von (Name)', healthInsurer: 'Krankenkasse', healthOfficeNotifiedOn: 'Gesundheitsamt benachrichtigt am',

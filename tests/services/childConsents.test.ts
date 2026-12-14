@@ -363,6 +363,39 @@ describe('consent history (Einwilligungen nachweisbar)', () => {
     expect(history(again).map(entry => entry.fromFacility)).toEqual(['Kindergarten', 'Kindergarten', 'Krippe Sonnenschein', 'Kindergarten', 'Kindergarten'])
   })
 
+  it('copies the history of two questions of the same text on a move; only the duplicate answer is left out', () => {
+    const child = addChild(db, 1)
+    const base = { short: 'Schwimmen', area: 'Ausflüge' }
+    const first = createConsentQuestion(db, 1, { text: 'Darf schwimmen gehen', ...base })
+    updateChildConsents(db, admin, 1, child, [{ questionId: first.id, value: true }], TODAY, NOW)
+    // Withdrawn to „offen“, then the question hidden and asked anew with the same text, answered ja there.
+    updateChildConsents(db, admin, 1, child, [{ questionId: first.id, value: null }], TODAY, LATER)
+    updateConsentQuestion(db, 1, first.id, { text: 'Darf schwimmen gehen', ...base, hidden: true })
+    const second = createConsentQuestion(db, 1, { text: 'Darf schwimmen gehen', ...base })
+    updateChildConsents(db, editor, 1, child, [{ questionId: second.id, value: true }], TODAY, LAST)
+    const moved = moveChildToFacility(db, child, addFacility(db, 'Krippe'), LAST)
+    const copies = db.select().from(childConsentAnswers).where(eq(childConsentAnswers.childId, moved)).all()
+    expect(copies.map(row => row.value)).toEqual([true])
+    // Every change of both, the withdrawal included, on the one question there.
+    expect(history(moved).map(row => [row.questionId, row.before, row.after]).sort()).toEqual([
+      [copies[0]!.questionId, null, true], [copies[0]!.questionId, null, true], [copies[0]!.questionId, true, null],
+    ].sort())
+  })
+
+  it('keeps the wording the parents answered when the new facility asks the insect repellent question in other words', () => {
+    const child = addChild(db, 1)
+    updateChildConsents(db, admin, 1, child, answers(db, 1, { insectRepellent: true }), TODAY, NOW)
+    const krippe = addFacility(db, 'Krippe')
+    const target = questionId(db, krippe, 'insectRepellent')!
+    updateConsentQuestion(db, krippe, target, { text: 'Darf Mückenschutz bekommen', short: 'Mückenschutz', area: 'Gesundheit' })
+    const moved = moveChildToFacility(db, child, krippe, LAST)
+    expect(history(moved)).toEqual([expect.objectContaining({ questionId: target, questionText: 'Darf mit Insektenschutz eingesprüht werden' })])
+    const krippeViewer = asChildViewer(addUser(db, 'krippe', 'provider', null, krippe), krippe)
+    expect(getChild(db, krippeViewer, moved, TODAY).consentHistory.map(entry => entry.questionText)).toEqual(['Darf mit Insektenschutz eingesprüht werden'])
+    // Its own changes there show the question's own text.
+    expect(history(child)[0]!.questionText).toBeNull()
+  })
+
   it('deletes the history with the child', () => {
     const child = addChild(db, 1)
     updateChildConsents(db, admin, 1, child, answers(db, 1, { artworkDisplay: true }), TODAY, NOW)

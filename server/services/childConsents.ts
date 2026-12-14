@@ -166,8 +166,9 @@ export function consentHistoryOf(db: Db, childId: number): ConsentChangeDto[] {
     .innerJoin(childConsentQuestions, eq(childConsentQuestions.id, childConsentChanges.questionId))
     .where(eq(childConsentChanges.childId, childId))
     .orderBy(desc(childConsentChanges.changedAt), desc(childConsentChanges.id)).all()
+    // A change copied from another facility keeps the wording the parents answered there (`questionText`).
     .map(({ change, questionText }) => ({
-      id: change.id, questionId: change.questionId, questionText, before: change.before, after: change.after,
+      id: change.id, questionId: change.questionId, questionText: change.questionText ?? questionText, before: change.before, after: change.after,
       changedAt: change.changedAt, changedByName: change.changedByName, fromFacility: change.fromFacility,
     }))
 }
@@ -300,18 +301,20 @@ export function copyAnswers(db: Db, fromChildId: number, toChildId: number, targ
       }).returning().get()
       targets.push(target)
     }
-    // Two questions of the same text: the first answer (and its history) counts.
-    if (copied.has(target.id)) continue
-    copied.add(target.id)
-    if (answer) {
+    // Two questions of the same text: the first answer counts; the history of both goes along (it is the proof).
+    if (answer && !copied.has(target.id)) {
+      copied.add(target.id)
       db.insert(childConsentAnswers).values({
         childId: toChildId, questionId: target.id, value: answer.value, changedAt: answer.changedAt,
         changedByUserId: answer.changedByUserId, changedByName: answer.changedByName,
       }).run()
     }
+    // A question worded differently there (e.g. a built-in one matched by its key): the changes keep the source wording.
+    const wording = source.text === target.text ? null : source.text
     for (const { id: _, ...change } of changes) {
       db.insert(childConsentChanges).values({
         ...change, childId: toChildId, questionId: target.id, fromFacility: change.fromFacility ?? fromFacility,
+        questionText: change.questionText ?? wording,
       }).run()
     }
   }

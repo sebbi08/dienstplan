@@ -15,7 +15,7 @@ export default defineServiceHandler(async (event) => {
   const subject = childSubject(db, id)
   logAccess(db, viewer, { action: 'child.open', subject })
   // Each confidential note of someone else the record shows, as opening a confidential document (never its text).
-  for (const noteId of confidentialNotesRead(db, viewer, id, today)) {
+  for (const noteId of confidentialNotesRead(db, viewer, child.notes)) {
     logAccess(db, viewer, { action: 'child.note', subject, objectId: noteId, detail: 'vertraulich' })
   }
   return child

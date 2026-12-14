@@ -2208,6 +2208,8 @@ export const de = {
     discard: 'Verwerfen', unsaved: 'Es gibt Änderungen, die noch nicht gespeichert sind.',
     reset: (role: string) => `${role}: Grundeinstellung`,
     resetConfirm: (role: string) => `Alle Schalter der Rolle „${role}“ auf die Grundeinstellung zurücksetzen? Nicht gespeicherte Änderungen dieser Rolle gehen verloren. Ausnahmen einzelner Personen bleiben.`,
+    // Gruppenleitung and Mitarbeiter: the Grundeinstellung has no „Vertrauliches öffnen“ (migration 0174 may have given it).
+    resetConfidential: '„Vertrauliches öffnen“ ist in der Grundeinstellung aus – auch wenn das Update es der Rolle gegeben hat. Wer es braucht, bekommt es danach wieder hier oder bei der Person.',
     resetLabel: 'Zurücksetzen',
     resetDone: (role: string) => `${role}: Grundeinstellung wiederhergestellt`,
     changedFromDefault: 'weicht von der Grundeinstellung ab',
@@ -2243,6 +2245,8 @@ export const de = {
     childEditDependent: (names: string[]) => `Geht nicht, solange ${names.map(name => `„${name}“`).join(', ')} erlaubt ist – das stellt der Träger ein.`,
     childEditMissing: (names: string[]) => `Geht erst, wenn ${names.map(name => `„${name}“`).join(', ')} erlaubt ist – das stellt der Träger ein.`,
     childEditHint: 'Gilt am Tablet der Einrichtung. Mit dem eigenen Konto sieht die Person Kinder nur, wenn der Träger es erlaubt. Das Häkchen wird sofort gespeichert. Alle anderen Rechte stellt der Träger ein.',
+    childConfidential: 'Kinder: Vertrauliches öffnen (vertrauliche Dokumente und Notizen)',
+    childConfidentialHint: '„Vertrauliches öffnen“ hängt nicht an „eintragen“: Wer „eintragen“ verliert, behält es, bis du es wegnimmst.',
   },
   facilities: {
     title: 'Einrichtungen',
@@ -2477,7 +2481,9 @@ export const de = {
     open: 'Öffnen', download: 'Herunterladen', missing: 'fehlt', onlyMissing: 'nur Kinder mit fehlenden Dokumenten', confirmDelete: 'Dokument wirklich löschen?',
     // Small helper texts of the pages (beyond the agreed wording list above).
     none: 'Noch keine Dokumente hochgeladen.', edit: 'Dokument bearbeiten', noTypes: 'Es gibt noch keine Dokumentarten. Die Leitung legt sie in den Einstellungen an.',
-    lockedHint: 'vertraulich – nur für die Leitung und Berechtigte', overviewHint: 'Die neueste Datei je wichtiger Dokumentart. Rot: ein nötiges Dokument fehlt oder muss neu eingereicht werden.',
+    lockedHint: 'vertraulich – nur für die Leitung und Berechtigte',
+    // Upload or change by someone without „Vertrauliches öffnen“: a confidential document is closed to them afterwards.
+    confidentialNotOwn: 'Du hast „Vertrauliches öffnen“ nicht: Ein vertrauliches Dokument kannst du danach nicht mehr öffnen, ändern oder löschen – nur die Leitung, der Träger und Berechtigte.', overviewHint: 'Die neueste Datei je wichtiger Dokumentart. Rot: ein nötiges Dokument fehlt oder muss neu eingereicht werden.',
     noImportantTypes: 'Es sind noch keine Dokumentarten als wichtig markiert.', unknownUploader: 'gelöschtes Konto',
     // Document viewer and photo upload at the tablet.
     viewerFailed: 'Das Dokument konnte nicht angezeigt werden.', viewerLoading: 'Das Dokument wird geladen …', takePhoto: 'Foto aufnehmen',
@@ -4970,7 +4976,7 @@ export const de = {
     rights_dependent_bundle: '„Eintragen und Akten ändern“ kann hier nicht weggenommen werden: Die Person hat vom Träger ein Recht, das darauf aufbaut (z. B. „Kinder verwalten“). Das kann nur der Träger ändern.',
     provider_only_right: 'Dieses Recht hat nur der Träger, es kann nicht vergeben werden.',
     fixed_bundle: 'Dieses Recht hat die Rolle immer, es kann nicht ausgeschaltet oder weggenommen werden. Lade die Seite neu.',
-    rights_not_held: '„Eintragen und Akten ändern“ kannst du nur vergeben, wenn du es selbst hast. Frag den Träger.',
+    rights_not_held: '„Eintragen und Akten ändern“ und „Vertrauliches öffnen“ kannst du nur vergeben, wenn du es selbst hast. Frag den Träger.',
     counts_only_manager: '„Nur Kinderzahlen“ gibt es nicht für Leitung und Träger.',
     unknown_bundle: 'Dieses Recht gibt es nicht. Lade die Seite neu.',
     conflicting_bundles: 'Diese Änderung widerspricht sich: Ein Recht, das du setzt, braucht ein Recht, das du gleichzeitig wegnimmst.',

@@ -5,7 +5,7 @@ import {
 import type { Role, RoleRightsDto, UserRightsDto } from '../../shared/types/api'
 import {
   bundleTitle, changedBundles, childEditingOverrides, dropPreview, exceptionDropPreview, includedIn, overridesWith,
-  childEditingRefusal, includedOnly, personRightsMode, providerSetsRights, roleDraft, switchOff, switchOn, widenedAlong, withScope,
+  childEditingRefusal, includedOnly, leitungSwitchOverrides, leitungSwitchRefusal, personRightsMode, providerSetsRights, roleDraft, switchOff, switchOn, widenedAlong, withScope,
 } from '../../app/utils/rights'
 import { flaggedPermissions } from '../helpers/rights'
 
@@ -253,6 +253,18 @@ describe('exceptions per person', () => {
     // „Kinder ansehen“ taken away: allowing it would need that as well.
     const noView = userRights('observer', [{ effect: 'revoke', scope: null }], ['childrenView'])
     expect(childEditingRefusal(noView)).toEqual({ reason: 'missing', bundles: ['childrenView'] })
+  })
+
+  it('lets the Leitung set „Vertrauliches öffnen“ the same way, without scope and apart from „eintragen“', () => {
+    const plain = userRights('observer')
+    expect(leitungSwitchOverrides(plain, 'childrenConfidential', true)).toEqual([{ bundle: 'childrenConfidential', effect: 'grant', scope: null }])
+    expect(leitungSwitchRefusal(plain, 'childrenConfidential')).toBeNull()
+    const both = userRights('observer', [{ effect: 'grant', scope: 'group' }, { effect: 'grant', scope: null }], ['childrenEdit', 'childrenConfidential'])
+    // Taking „eintragen“ away keeps the other exception.
+    expect(leitungSwitchOverrides(both, 'childrenEdit', false)).toEqual([{ bundle: 'childrenConfidential', effect: 'grant', scope: null }])
+    expect(leitungSwitchOverrides(both, 'childrenConfidential', false)).toEqual([{ bundle: 'childrenEdit', effect: 'grant', scope: 'group' }])
+    const noView = userRights('observer', [{ effect: 'revoke', scope: null }], ['childrenView'])
+    expect(leitungSwitchRefusal(noView, 'childrenConfidential')).toEqual({ reason: 'missing', bundles: ['childrenView'] })
   })
 
   it('names what an exception would take away beyond the switch itself', () => {

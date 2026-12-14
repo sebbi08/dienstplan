@@ -900,6 +900,11 @@ export interface ChildRecordDto {
    * only read access), while the child has not left.
    */
   canAddNotes: boolean
+  /**
+   * Whether the viewer opens confidential documents and reads confidential notes of others („Vertrauliches öffnen“,
+   * children.confidential; at the tablet the unlocking person's). The upload dialog warns without it.
+   */
+  canOpenConfidential: boolean
   /** The educator a new note starts with: the acting person's employee when among the facility's staff, else null. */
   noteEducatorId: number | null
 }

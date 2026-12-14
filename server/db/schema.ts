@@ -1339,6 +1339,11 @@ export const childConsentChanges = sqliteTable('child_consent_changes', {
   changedByUserId: integer('changed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   changedByName: text('changed_by_name').notNull(),
   fromFacility: text('from_facility'),
+  /**
+   * The wording of the question the change was made under, when it differs from the question it is filed under now (a
+   * change copied on a move to a question worded differently there); null = the question's own text (since 0175).
+   */
+  questionText: text('question_text'),
 }, table => [
   index('child_consent_changes_child').on(table.childId),
   index('child_consent_changes_question').on(table.questionId),

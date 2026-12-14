@@ -32,7 +32,8 @@ sie dort freigegeben sind.
 **Vertrauliches öffnen:** Der Schalter **„Kinder: Vertrauliches öffnen (vertrauliche Dokumente und Notizen)“** erlaubt,
 vertrauliche Dokumente zu öffnen und vertrauliche Notizen anderer zu lesen – unabhängig von „eintragen und Akten
 ändern“. Die Leitung hat ihn immer (grau angehakt). Gib ihn der Gruppenleitung oder den Mitarbeitern nur, wenn sie ihn
-brauchen. Beim Update haben ihn alle bekommen, die „eintragen und Akten ändern“ hatten – bitte einmal prüfen.
+brauchen. Beim Update haben ihn alle bekommen, die „eintragen und Akten ändern“ hatten – bitte einmal prüfen. Nimmst du
+jemandem „eintragen“ weg, bleibt „Vertrauliches öffnen“, bis du es auch wegnimmst.
 
 ## Ausnahmen für einzelne Personen
 
@@ -40,8 +41,8 @@ Bei einer Person öffnest du unter **Mitarbeitende → Name → Reiter „Zugang
 Je Schalter wählst du **„von der Rolle“**, **„zusätzlich erlaubt“** oder **„weggenommen“**. Jede Änderung wird sofort
 gespeichert.
 
-Die **Leitung** kann bei Mitarbeitenden ihrer Einrichtung nur das Recht „Kinder: eintragen und Akten ändern (eigene
-Gruppe)“ setzen und das Häkchen **„Nur Kinderzahlen (keine Namen, keine Akten)“** – die Person sieht dann keine Kinder
+Die **Leitung** kann bei Mitarbeitenden ihrer Einrichtung nur die Rechte „Kinder: eintragen und Akten ändern (eigene
+Gruppe)“ und „Kinder: Vertrauliches öffnen“ setzen und das Häkchen **„Nur Kinderzahlen (keine Namen, keine Akten)“** – die Person sieht dann keine Kinder
 mehr, am Tablet nur „Kinder heute“. Alle anderen Ausnahmen stellt der Träger ein.
 
 ## Wer sieht das?

@@ -25,8 +25,11 @@ import { accountRights, bundleOverrideRows, roleBundleRows } from './permissions
 type BundleMap = Map<BundleId, BundleScope | null>
 type Override = { effect: 'grant' | 'revoke'; scope: BundleScope | null }
 
-/** The one exception the Leitung (users.manage without rights.manage) may change, for Mitarbeiter of its facility. */
-export const LEITUNG_EDITABLE: readonly BundleId[] = ['childrenEdit']
+/**
+ * The exceptions the Leitung (users.manage without rights.manage) may change, for Mitarbeiter of its facility:
+ * „eintragen und Akten ändern“ (own group) and „Vertrauliches öffnen“ (since 2026-12-15; the Leitung has it fixed).
+ */
+export const LEITUNG_EDITABLE: readonly BundleId[] = ['childrenEdit', 'childrenConfidential']
 
 const PROVIDER_ONLY = PERMISSIONS.filter(permission => permission.providerOnly)
 const PROVIDER_ONLY_KEYS = new Set<string>(PROVIDER_ONLY.map(permission => permission.key))
@@ -336,8 +339,12 @@ export function saveUserRights(
     if (changed.includes('childrenEdit') && childEdit?.effect === 'grant' && childEdit.scope !== 'group') {
       throw new ServiceError(403, 'forbidden')
     }
-    // Only a Leitung that may edit records itself gives that right on (the Träger can take it from the Leitung).
+    // Only a Leitung that may edit records itself gives that right on (the Träger can take it from the Leitung); the
+    // same for „Vertrauliches öffnen“ (fixed at the Leitung, but nothing without „Kinder: ansehen“).
     if (changed.includes('childrenEdit') && has.has('childrenEdit') && !can(actor.permissions, 'children.edit')) {
+      throw new ServiceError(403, 'rights_not_held')
+    }
+    if (changed.includes('childrenConfidential') && has.has('childrenConfidential') && !can(actor.permissions, 'children.confidential')) {
       throw new ServiceError(403, 'rights_not_held')
     }
   }

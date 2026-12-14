@@ -234,6 +234,7 @@ export function getChild(
     canEditMeetings: canEdit,
     notes: notesOf(db, viewer, row.id, today),
     canAddNotes: mayWriteNotes(viewer, row, today),
+    canOpenConfidential: can(viewer.permissions, 'children.confidential'),
     noteEducatorId: defaultNoteEducator(db, viewer, today),
   }
 }
