@@ -45,7 +45,7 @@ export const ACCESS_GROUP_LABELS: Record<AccessGroup, string> = {
 /** What was done; each belongs to one group (ACCESS_ACTION_GROUP) and is named by ACCESS_ACTION_LABELS. */
 export const ACCESS_ACTIONS = [
   'child.open', 'child.change', 'child.create', 'child.print', 'child.document', 'child.form', 'child.formPdf',
-  'child.accident', 'child.ifsg', 'child.move', 'child.delete', 'child.export',
+  'child.accident', 'child.ifsg', 'child.note', 'child.move', 'child.delete', 'child.export',
   'employee.open', 'employee.change', 'employee.create', 'employee.print', 'employee.document', 'employee.delete', 'employee.export',
   'applicant.open', 'applicant.document', 'applicant.delete', 'applicant.export',
   'list.export', 'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook', 'list.backup', 'list.accessLog',
@@ -67,6 +67,8 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'child.accident': 'Unfallbericht geöffnet',
   // § 34 IfSG (Meldungen, Belehrung, Wiederzulassung): named neutrally, the entry outlives a case deleted early.
   'child.ifsg': 'Kinderakte: Gesundheit',
+  // A confidential note of someone else, read with the record (never its text; server/api/children/[id].get.ts).
+  'child.note': 'Vertrauliche Notiz gelesen',
   'child.move': 'In andere Einrichtung verschoben',
   'child.delete': 'Kind gelöscht',
   // The Datenauskunft (Art. 15 DSGVO, server/services/dataExport.ts): the whole record as a ZIP, written every time.
@@ -135,7 +137,7 @@ export function accessGroupActions(group: AccessGroup): AccessAction[] {
  * deletions or the changes of access). A deletion or download inside one of them passes `always`.
  */
 export const DEDUPED_ACTIONS: ReadonlySet<AccessAction> = new Set<AccessAction>([
-  'child.open', 'child.change', 'child.document', 'child.form', 'child.formPdf', 'child.accident', 'child.ifsg',
+  'child.open', 'child.change', 'child.document', 'child.form', 'child.formPdf', 'child.accident', 'child.ifsg', 'child.note',
   'employee.open', 'employee.change', 'employee.document', 'applicant.open', 'applicant.document',
   'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook',
 ])

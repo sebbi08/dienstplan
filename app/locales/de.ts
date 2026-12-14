@@ -2202,6 +2202,9 @@ export const de = {
     dropConfirmLabel: 'Ausschalten',
     scopeAlong: (names: string[], scope: string) => `Umfang „${scope}“ auch für ${names.map(name => `„${name}“`).join(', ')}.`,
     includedLocked: (names: string[]) => `An, weil ${names.map(name => `„${name}“`).join(', ')} es enthält. Zum Ausschalten erst das wegnehmen.`,
+    // A switch fixed for the role (FIXED_BUNDLES: the Leitung's „Vertrauliches öffnen“).
+    fixedLocked: (role: string) => `Hat die ${role} immer, nicht änderbar.`,
+    fixedHint: '„Vertrauliches öffnen“ haben Leitung und Träger immer. Gruppenleitung und Mitarbeitern gibst du es hier oder bei der einzelnen Person.',
     discard: 'Verwerfen', unsaved: 'Es gibt Änderungen, die noch nicht gespeichert sind.',
     reset: (role: string) => `${role}: Grundeinstellung`,
     resetConfirm: (role: string) => `Alle Schalter der Rolle „${role}“ auf die Grundeinstellung zurücksetzen? Nicht gespeicherte Änderungen dieser Rolle gehen verloren. Ausnahmen einzelner Personen bleiben.`,
@@ -2806,6 +2809,9 @@ export const de = {
     counter: (length: number, max: number) => `${length} / ${max} Zeichen`,
     createdBy: (name: string, date: string) => `angelegt von ${name} am ${date}`,
     updatedBy: (name: string, date: string) => `geändert von ${name} am ${date}`,
+    // „vertraulich“ (spec 2026-12-15): only the author, Leitung, Träger and holders of „Vertrauliches öffnen“ read it.
+    confidential: 'vertraulich',
+    confidentialHint: 'Nur du, die Leitung, der Träger und wer „Vertrauliches öffnen“ hat, sehen diese Notiz. Alle anderen sehen sie gar nicht.',
   },
   childLifecycle: {
     leave: 'Kind abmelden', leftOn: 'Austrittsdatum', unleave: 'Abmeldung zurücknehmen', deleteNow: 'Sofort löschen',
@@ -2871,7 +2877,7 @@ export const de = {
     ifsgOpen: (n: number) => (n === 1 ? 'Offene Meldung nach § 34 IfSG (Wiederzulassung steht aus)' : `${n} offene Meldungen nach § 34 IfSG (Wiederzulassung steht aus)`),
     presentToday: 'Das Kind ist heute eingestempelt und noch nicht ausgestempelt. Bitte zuerst „Geht“ stempeln, dann verschieben.',
     movedFromBadge: (facility: string) => `aus „${facility}“ übernommen`,
-    restricted: { confidential: 'vertraulich', infoForm: 'Infogespräch' },
+    restricted: { confidential: 'vertraulich', infoForm: 'Infogespräch', confidentialNotes: 'vertraulich' },
     kinds: {
       master: 'Stammdaten', contactBan: 'Kontaktverbot', ifsgOpen: 'Offene Meldung nach § 34 IfSG', document: 'Dokument', form: 'Bogen', meeting: 'Elterngespräch',
       formPdf: 'Beobachtung (PDF)',
@@ -4963,6 +4969,7 @@ export const de = {
     use_rights_api: '„Darf Kinderakten pflegen“ wird jetzt bei den Rechten eingestellt. Lade die Seite neu.',
     rights_dependent_bundle: '„Eintragen und Akten ändern“ kann hier nicht weggenommen werden: Die Person hat vom Träger ein Recht, das darauf aufbaut (z. B. „Kinder verwalten“). Das kann nur der Träger ändern.',
     provider_only_right: 'Dieses Recht hat nur der Träger, es kann nicht vergeben werden.',
+    fixed_bundle: 'Dieses Recht hat die Rolle immer, es kann nicht ausgeschaltet oder weggenommen werden. Lade die Seite neu.',
     rights_not_held: '„Eintragen und Akten ändern“ kannst du nur vergeben, wenn du es selbst hast. Frag den Träger.',
     counts_only_manager: '„Nur Kinderzahlen“ gibt es nicht für Leitung und Träger.',
     unknown_bundle: 'Dieses Recht gibt es nicht. Lade die Seite neu.',

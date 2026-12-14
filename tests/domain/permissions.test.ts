@@ -27,8 +27,8 @@ const LEITUNG_PERSONNEL: PermissionKey[] = ['employees.personal', 'employees.doc
 const PERSONNEL_TRAEGER_ONLY = PERSONNEL_KEYS.filter(key => !LEITUNG_PERSONNEL.includes(key))
 
 describe('permission catalog', () => {
-  it('has the 80 keys: those of the inventory, the personnel file, the notes, the accidents, the contacts, the own group\'s forms, „Wissen“, „Zum Unterschreiben senden“ and „Infogespräche & Hospitationen“, the folder „Pflichtdokumente“ and the Zugriffsprotokoll, each once and in catalog order', () => {
-    expect(PERMISSIONS).toHaveLength(80)
+  it('has the 81 keys: those of the inventory, the personnel file, the notes, the accidents, the contacts, the own group\'s forms, „Wissen“, „Zum Unterschreiben senden“ and „Infogespräche & Hospitationen“, the folder „Pflichtdokumente“, the Zugriffsprotokoll and „Vertrauliches öffnen“, each once and in catalog order', () => {
+    expect(PERMISSIONS).toHaveLength(81)
     expect(PERMISSIONS.map(def => def.key)).toEqual([...PERMISSION_KEYS])
     expect(new Set(PERMISSION_KEYS).size).toBe(PERMISSION_KEYS.length)
   })
@@ -137,6 +137,7 @@ describe('permission catalog', () => {
       'children.planned requires children.view',
       'children.attendance requires children.view',
       'children.edit requires children.view',
+      'children.confidential requires children.view',
       'children.manage requires children.view',
       'children.manage requires children.edit',
       'children.schoolSettings requires settings.facility',
@@ -190,7 +191,7 @@ describe('role defaults', () => {
       'settings.staffing', 'employees.contractView', 'leave.plan', ...PERSONNEL_TRAEGER_ONLY]
     const expected = PERMISSIONS.filter(def => !def.providerOnly && !notDefault.includes(def.key)).map(def => def.key)
     expect(sorted(ROLE_DEFAULTS.admin)).toEqual(sorted(expected))
-    expect(ROLE_DEFAULTS.admin).toHaveLength(49)
+    expect(ROLE_DEFAULTS.admin).toHaveLength(50)
   })
 
   it('gives the Mitarbeiter the own data, the released plan, team meetings, the child keys of the tablet, the print templates to read and the own group\'s forms', () => {
@@ -256,7 +257,7 @@ describe('catalog edges', () => {
       'signRequests.manage requires employees.view',
       'children.ownAccount requires children.view', 'children.planned requires children.view',
       'children.attendance requires children.view', 'children.edit requires children.view',
-      'children.manage requires children.view', 'children.manage requires children.edit',
+      'children.confidential requires children.view', 'children.manage requires children.view', 'children.manage requires children.edit',
       'children.schoolSettings requires settings.facility', 'children.deleteArchived requires children.manage',
       'childForms.group requires children.view',
       'childForms.edit requires children.view', 'childForms.manage requires childForms.edit',
@@ -306,7 +307,7 @@ describe('notes rights', () => {
 describe('effectivePermissions with the old flags moved into bundles', () => {
   it('gives the Träger every key, whatever the flags', () => {
     expect(sorted(rights({ role: 'provider' }))).toEqual(sorted(PERMISSION_KEYS))
-    expect(rights({ role: 'provider', canEditChildren: true, isLeavePlanner: true }).size).toBe(80)
+    expect(rights({ role: 'provider', canEditChildren: true, isLeavePlanner: true }).size).toBe(81)
   })
 
   it('gives the tablet role nothing, whatever the flags', () => {

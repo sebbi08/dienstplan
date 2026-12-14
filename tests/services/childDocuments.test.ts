@@ -25,6 +25,8 @@ describe('child documents', () => {
   let admin: ChildActor
   let plain: ChildActor
   let allowed: ChildActor
+  /** A Mitarbeiter with „Vertrauliches öffnen“ only (no „eintragen und Akten ändern“). */
+  let confidentialReader: ChildActor
   let childId: number
   let contractType: number
   let attestType: number
@@ -45,6 +47,8 @@ describe('child documents', () => {
     const allowedUser = addUser(db, 'allowed', 'observer', addEmployee(db, 'Allowed'))
     allowChildEditing(db, allowedUser.id)
     allowed = asChildViewer({ ...getActiveUser(db, allowedUser.id)!, canEditChildren: true })
+    const reader = asChildViewer(addUser(db, 'vertraulich', 'observer', addEmployee(db, 'Vera')))
+    confidentialReader = { ...reader, permissions: new Set([...reader.permissions, 'children.confidential']) }
     childId = addChild(db, 1, { lastName: 'Müller-Ö' })
     contractType = documentTypeId(db, 1, 'Betreuungsvertrag')
     attestType = documentTypeId(db, 1, 'Ärztliches Attest')
@@ -125,14 +129,16 @@ describe('child documents', () => {
   })
 
   describe('visibility', () => {
-    it('hides confidential documents from ordinary observers but not from permitted observers and managers', () => {
+    it('opens confidential documents only with „Vertrauliches öffnen“ (Leitung always), not with „eintragen und Akten ändern“ alone', () => {
       const id = upload({ typeId: attestType, confidential: true, title: 'Gutachten Jugendamt' })
-      expect(listDocuments(db, plain, 1, childId, TODAY)[0]).toMatchObject({ id, canOpen: false, title: '', typeName: 'Ärztliches Attest' })
-      expect(JSON.stringify(getChild(db, plain, childId, TODAY))).not.toContain('Gutachten')
-      expect(errorCode(() => readDocumentFile(db, plain, 1, id, TODAY))).toBe('document_not_found')
-      expect(listDocuments(db, allowed, 1, childId, TODAY)[0]).toMatchObject({ id, canOpen: true, title: 'Gutachten Jugendamt' })
+      for (const viewer of [plain, allowed]) {
+        expect(listDocuments(db, viewer, 1, childId, TODAY)[0]).toMatchObject({ id, canOpen: false, title: '', typeName: 'Ärztliches Attest' })
+        expect(JSON.stringify(getChild(db, viewer, childId, TODAY))).not.toContain('Gutachten')
+        expect(errorCode(() => readDocumentFile(db, viewer, 1, id, TODAY))).toBe('document_not_found')
+      }
+      expect(listDocuments(db, confidentialReader, 1, childId, TODAY)[0]).toMatchObject({ id, canOpen: true, title: 'Gutachten Jugendamt' })
       expect(listDocuments(db, admin, 1, childId, TODAY)[0]).toMatchObject({ id, canOpen: true, title: 'Gutachten Jugendamt' })
-      expect(readDocumentFile(db, allowed, 1, id, TODAY).data.length).toBeGreaterThan(0)
+      expect(readDocumentFile(db, confidentialReader, 1, id, TODAY).data.length).toBeGreaterThan(0)
       expect(readDocumentFile(db, admin, 1, id, TODAY).data.length).toBeGreaterThan(0)
     })
 
@@ -254,7 +260,8 @@ describe('child documents', () => {
     it('shows confidential cells with canOpen false to ordinary observers', () => {
       const id = upload({ confidential: true })
       expect(rowOf(plain).cells[contractType]).toEqual({ documentId: id, documentDate: '2026-09-01', canOpen: false, stale: false })
-      expect(rowOf(allowed).cells[contractType]?.canOpen).toBe(true)
+      expect(rowOf(allowed).cells[contractType]?.canOpen).toBe(false)
+      expect(rowOf(confidentialReader).cells[contractType]?.canOpen).toBe(true)
     })
 
     it('contains active children of the facility only, sorted by group order and name', () => {

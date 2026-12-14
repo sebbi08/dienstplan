@@ -157,8 +157,12 @@ function gather(db: Db, row: ChildRow, targetFacilityId: number, today: IsoDate)
   const stays = CHILD_MOVE_STAYS.filter(kind => kind === 'groupHistory' || (kind === 'ifsg'
     ? countWhere(db, childIfsgCases, row.id) > ifsgOpen
     : countWhere(db, { attendance: childAttendanceDays, developmentDocs: childDevelopmentDocs, infoVisit: infoVisits }[kind as 'attendance'], row.id) > 0))
+  // The protocol names the confidential notes on a line of their own (only readers of them see it).
+  const confidentialNotes = db.select({ value: count() }).from(childNotes)
+    .where(and(eq(childNotes.childId, row.id), eq(childNotes.confidential, true))).get()!.value
   return {
     types, documents, forms: formList, pdfs, accidentIds: formRows.filter(form => form.kind === 'accident').map(form => form.id),
+    confidentialNotes,
     meetings, blocks, contactBans: contacts.filter(contact => contact.contactBan).map(contact => ({ name: contact.name })),
     ifsgOpen, presentToday: presentToday(db, row.id, today), cleared: clearedOf(db, row, targetFacilityId, today), stays,
   }
@@ -390,6 +394,14 @@ function protocolOf(
   }
   for (const pdf of found.pdfs) put(ticked.pdfs.has(pdf.id), { kind: 'formPdf', label: pdf.title, date: pdf.date })
   for (const block of found.blocks) {
+    // The notes go as a block; the confidential ones are counted apart, so a reader without „Vertrauliches öffnen“ learns
+    // nothing of them (`childMovesOf` leaves that line out).
+    if (block.key === 'notes') {
+      const open = block.count - found.confidentialNotes
+      if (open > 0) put(takes('notes'), { kind: 'notes', count: open })
+      if (found.confidentialNotes > 0) put(takes('notes'), { kind: 'notes', count: found.confidentialNotes, restricted: 'confidentialNotes' })
+      continue
+    }
     if (block.count > 0) put(takes(block.key), { kind: block.key, count: block.count, ...(block.hint && { hint: block.hint }) })
   }
   for (const kind of found.stays) notTaken.push({ kind, hint: 'staysOld' })
@@ -413,18 +425,20 @@ function protocolOf(
  * new one. Only for who may see the record (as the record itself: an archived one only with children.manage, never
  * one of another facility; 404 child_not_found). Never at the tablet (the route refuses it; 403 forbidden here too).
  * A label the record would blank for the viewer is left out here as well: a confidential document's title without
- * children.edit (as the document list), a Bogen of an info visit without the right to see those (as the forms list).
+ * children.confidential (as the document list), a Bogen of an info visit without the right to see those (as the forms
+ * list); the line of the confidential notes is left out entirely without children.confidential (as the notes).
  */
 export function childMovesOf(db: Db, viewer: ChildViewer, childId: number, today: IsoDate): ChildMoveDto[] {
   if (viewer.onTablet) throw new ServiceError(403, 'forbidden')
   readableChild(db, viewer, childId, today)
-  const seesConfidential = can(viewer.permissions, 'children.edit')
+  const seesConfidential = can(viewer.permissions, 'children.confidential')
   const seesInfo = seesInfoForms(viewer)
-  const shown = (item: ChildMoveItem): ChildMoveItem => {
-    if (item.restricted === 'confidential' ? seesConfidential : item.restricted === 'infoForm' ? seesInfo : true) return item
+  const shown = (items: ChildMoveItem[]): ChildMoveItem[] => items.flatMap((item) => {
+    if (item.restricted === 'confidentialNotes') return seesConfidential ? [item] : []
+    if (item.restricted === 'confidential' ? seesConfidential : item.restricted === 'infoForm' ? seesInfo : true) return [item]
     const { label: _, ...rest } = item
-    return rest
-  }
+    return [rest]
+  })
   return db.select().from(childMoves).where(or(eq(childMoves.fromChildId, childId), eq(childMoves.toChildId, childId)))
     .orderBy(asc(childMoves.date), asc(childMoves.id)).all()
     .map((row) => {
@@ -434,7 +448,7 @@ export function childMovesOf(db: Db, viewer: ChildViewer, childId: number, today
         fromFacilityName: row.fromFacilityName, toFacilityName: row.toFacilityName, movedByName: row.movedByName,
         childName: row.childName, birthDate: row.birthDate,
         protocol: {
-          taken: stored.taken.map(shown), notTaken: stored.notTaken.map(shown), cleared: stored.cleared.map(shown), todo: stored.todo.map(shown),
+          taken: shown(stored.taken), notTaken: shown(stored.notTaken), cleared: shown(stored.cleared), todo: shown(stored.todo),
         },
       }
     })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BUNDLE_IDS, BUNDLES, effectiveRights, roleBundleMap, type BundleId, type RightsRole,
+  BUNDLE_IDS, BUNDLES, effectiveRights, isFixedBundle, roleBundleMap, type BundleId, type RightsRole,
 } from '../../shared/domain/permissionBundles'
 import type { Role, RoleRightsDto, UserRightsDto } from '../../shared/types/api'
 import {
@@ -16,6 +16,7 @@ function roleRights(role: RightsRole): RoleRightsDto {
     role, isDefault: true,
     bundles: BUNDLE_IDS.map(id => ({
       id, enabled: defaults.has(id), scope: defaults.get(id) ?? null, defaultEnabled: defaults.has(id), defaultScope: defaults.get(id) ?? null,
+      fixed: isFixedBundle(role, id),
     })),
   }
 }
@@ -46,6 +47,20 @@ describe('rights page draft', () => {
     expect(includedIn('planEdit')).toEqual(['planRelease'])
     expect(includedIn('teamMeetingsWrite')).toEqual(['teamMeetingsRelease'])
     expect(includedIn('planView')).toEqual([])
+  })
+
+  it('keeps the Leitung\'s fixed „Vertrauliches öffnen“: never switched off, never dropped along, never sent', () => {
+    const leitung = roleDraft(roleRights('admin'))
+    expect(leitung.childrenConfidential).toEqual({ enabled: true, scope: null, fixed: true })
+    expect(switchOff(leitung, 'childrenConfidential')).toEqual({ draft: leitung, dropped: [] })
+    expect(dropPreview(leitung, 'childrenView')).not.toContain('childrenConfidential')
+    const noView = switchOff(leitung, 'childrenView').draft
+    expect(noView.childrenConfidential.enabled).toBe(true)
+    expect(changedBundles(noView, leitung).map(change => change.id)).not.toContain('childrenConfidential')
+    // Assignable at the other roles, off in their Grundeinstellung.
+    const staff = roleDraft(roleRights('observer'))
+    expect(staff.childrenConfidential).toEqual({ enabled: false, scope: null })
+    expect(switchOn(staff, 'childrenConfidential', 'observer').draft.childrenConfidential).toEqual({ enabled: true, scope: null })
   })
 
   it('takes the stored state, every switch present', () => {

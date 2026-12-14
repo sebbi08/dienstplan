@@ -1219,6 +1219,13 @@
       "when": 1797288399568,
       "tag": "0173_consent_history",
       "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "6",
+      "when": 1797289887524,
+      "tag": "0174_confidential_notes",
+      "breakpoints": true
     }
   ]
 }

@@ -1581,6 +1581,11 @@ export const childNotes = sqliteTable('child_notes', {
   createdByName: text('created_by_name').notNull().default(''),
   updatedAt: text('updated_at'),
   updatedByName: text('updated_by_name'),
+  /**
+   * „vertraulich“ (since 2026-12-15): only its author, Leitung, Träger and holders of „Vertrauliches öffnen“
+   * (children.confidential) read it; for everyone else it does not exist (server/services/childNotes.ts).
+   */
+  confidential: integer('confidential', { mode: 'boolean' }).notNull().default(false),
 }, table => [index('child_notes_child').on(table.childId)])
 
 /**

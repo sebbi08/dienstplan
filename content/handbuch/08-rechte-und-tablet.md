@@ -29,6 +29,11 @@ Mit **„Leitung: Grundeinstellung“** (und entsprechend für die anderen Rolle
 „mitschreiben“, und klicke auf **Speichern**. Das Tablet zeigt Notizen und Kontakte für das Team trotzdem weiter, wenn
 sie dort freigegeben sind.
 
+**Vertrauliches öffnen:** Der Schalter **„Kinder: Vertrauliches öffnen (vertrauliche Dokumente und Notizen)“** erlaubt,
+vertrauliche Dokumente zu öffnen und vertrauliche Notizen anderer zu lesen – unabhängig von „eintragen und Akten
+ändern“. Die Leitung hat ihn immer (grau angehakt). Gib ihn der Gruppenleitung oder den Mitarbeitern nur, wenn sie ihn
+brauchen. Beim Update haben ihn alle bekommen, die „eintragen und Akten ändern“ hatten – bitte einmal prüfen.
+
 ## Ausnahmen für einzelne Personen
 
 Bei einer Person öffnest du unter **Mitarbeitende → Name → Reiter „Zugang“** den Bereich **„Rechte dieser Person“**.

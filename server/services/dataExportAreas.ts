@@ -414,6 +414,7 @@ const OTHER_RECORDS: AreaSpec[] = [
     key: 'erwaehnt-notizen', title: 'Notizen zu anderen Kindern, in denen der Name vorkommt', section: MENTIONS, table: childNotes, via: [],
     where: ctx => (ctx.namePattern ? anyOf(childNotes.childId, otherChildIds(ctx)) : null),
     filter: (row, ctx) => mentions(ctx, row.text), mark: 'others',
+    rowMark: row => (row.confidential ? 'confidential' : null),
   },
   {
     key: 'erwaehnt-elterngespraeche', title: 'Elterngespräche anderer Kinder, in denen der Name vorkommt', section: MENTIONS,
@@ -503,6 +504,8 @@ export const CHILD_AREAS: AreaSpec[] = [
       educatorEmployeeId: 'die Erzieherin / der Erzieher der Notiz (Name wird genannt; bei ihr/ihm unter „Eigene Bearbeitungen“)',
       createdByUserId: EDITOR, createdByEmployeeId: EDITOR_EMPLOYEE,
     },
+    // A note marked „vertraulich“ (only its author, Leitung, Träger and holders of „Vertrauliches öffnen“ read it).
+    rowMark: row => (row.confidential ? 'confidential' : null),
     where: childIn(childNotes.childId), freeText: ['text'],
   },
   {

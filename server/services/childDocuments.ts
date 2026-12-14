@@ -38,8 +38,11 @@ type MetaRow = {
   fillable: boolean | null
 }
 
-/** Confidential documents may only be opened by those who maintain child records. */
-const mayOpen = (viewer: ChildViewer, row: { confidential: boolean }) => !row.confidential || can(viewer.permissions, 'children.edit')
+/**
+ * Confidential documents may only be opened by holders of „Vertrauliches öffnen“ (children.confidential, since
+ * 2026-12-15 a right of its own, before part of children.edit; fixed at Leitung and Träger).
+ */
+const mayOpen = (viewer: ChildViewer, row: { confidential: boolean }) => !row.confidential || can(viewer.permissions, 'children.confidential')
 
 /**
  * A PDF the viewer may open that still has form fields („Weiter ausfüllen“): judged when the file was stored (null =

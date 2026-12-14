@@ -52,8 +52,16 @@ describe('rights API (Rechte und Rollen Teil 2)', () => {
       expect(rights.roles.map(role => [role.role, role.isDefault])).toEqual([['admin', true], ['group_lead', true], ['observer', true]])
       const observer = rights.roles.find(role => role.role === 'observer')!
       expect(observer.bundles.find(bundle => bundle.id === 'childrenView')).toEqual({
-        id: 'childrenView', enabled: true, scope: 'group', defaultEnabled: true, defaultScope: 'group',
+        id: 'childrenView', enabled: true, scope: 'group', defaultEnabled: true, defaultScope: 'group', fixed: false,
       })
+    })
+
+    it('shows „Vertrauliches öffnen“ fixed (and on) at the Leitung only; Gruppenleitung and Mitarbeiter start without it', () => {
+      const state = (role: string) => getRights(db).roles.find(entry => entry.role === role)!.bundles.find(bundle => bundle.id === 'childrenConfidential')
+      expect(state('admin')).toEqual({ id: 'childrenConfidential', enabled: true, scope: null, defaultEnabled: true, defaultScope: null, fixed: true })
+      expect(state('group_lead')).toMatchObject({ enabled: false, defaultEnabled: false, fixed: false })
+      expect(state('observer')).toMatchObject({ enabled: false, defaultEnabled: false, fixed: false })
+      expect(getRights(db).bundles.find(bundle => bundle.id === 'childrenConfidential')).toMatchObject({ scoped: false, requires: ['childrenView'] })
     })
 
     it('knows only Leitung, Gruppenleitung and Mitarbeiter as roles of the page', () => {
@@ -175,6 +183,46 @@ describe('rights API (Rechte und Rollen Teil 2)', () => {
       saveRoleRights(db, 'observer', [{ id: 'childrenView', enabled: true, scope: 'facility' }])
       expect(roleBundleRows(db, 'observer')).toEqual([{ bundle: 'childrenView', enabled: true, scope: 'facility' }])
       expect(getRights(db).roles.find(role => role.role === 'observer')!.isDefault).toBe(false)
+    })
+  })
+
+  describe('„Vertrauliches öffnen“ (fixed at the Leitung, assignable to the others)', () => {
+    it('refuses to switch it off for the Leitung (400 fixed_bundle) and never stores a row for it', () => {
+      expect(errorCode(() => saveRoleRights(db, 'admin', [{ id: 'childrenConfidential', enabled: false }]))).toBe('fixed_bundle')
+      expect(errorCode(() => saveUserRights(db, traeger, leitung.id, [{ bundle: 'childrenConfidential', effect: 'revoke' }]))).toBe('fixed_bundle')
+      // Switching „Kinder: ansehen“ off at the Leitung keeps the fixed switch (without effect until „ansehen“ is back).
+      const change = saveRoleRights(db, 'admin', [{ id: 'childrenView', enabled: false }])
+      expect(change.dropped).not.toContain('childrenConfidential')
+      expect(db.select().from(roleBundles).all().filter(row => row.bundle === 'childrenConfidential')).toEqual([])
+      expect(fresh(leitung).permissions.has('children.confidential')).toBe(false)
+      resetRoleRights(db, 'admin')
+      expect(fresh(leitung).permissions.has('children.confidential')).toBe(true)
+      // Not even „eintragen und Akten ändern“ taken away takes it from the Leitung.
+      saveUserRights(db, traeger, leitung.id, [{ bundle: 'childrenEdit', effect: 'revoke' }])
+      expect(fresh(leitung).permissions.has('children.confidential')).toBe(true)
+      expect(getUserRights(db, traeger, leitung.id).editable).not.toContain('childrenConfidential')
+    })
+
+    it('is assignable to a role and to a person, independent of „eintragen und Akten ändern“', () => {
+      saveRoleRights(db, 'observer', [{ id: 'childrenConfidential', enabled: true }])
+      expect(fresh(anna).permissions.has('children.confidential')).toBe(true)
+      expect(fresh(anna).permissions.has('children.edit')).toBe(false)
+      saveUserRights(db, traeger, anna.id, [{ bundle: 'childrenConfidential', effect: 'revoke' }])
+      expect(fresh(anna).permissions.has('children.confidential')).toBe(false)
+      expect(fresh(ben).permissions.has('children.confidential')).toBe(true)
+      // Taking „eintragen“ away from a person leaves it.
+      saveUserRights(db, traeger, ben.id, [{ bundle: 'childrenEdit', effect: 'grant', scope: 'group' }])
+      saveUserRights(db, traeger, ben.id, [])
+      expect(fresh(ben).permissions.has('children.confidential')).toBe(true)
+    })
+
+    it('ignores an exception left from an earlier role once the person is Leitung', () => {
+      db.insert(userBundleOverrides).values({ userId: leitung.id, bundle: 'childrenConfidential', effect: 'revoke' }).run()
+      expect(fresh(leitung).permissions.has('children.confidential')).toBe(true)
+      expect(getUserRights(db, traeger, leitung.id).bundles.find(bundle => bundle.id === 'childrenConfidential')!.override).toBeNull()
+      // Saving the person's exceptions drops the stale row.
+      saveUserRights(db, traeger, leitung.id, [])
+      expect(overrides(leitung)).toEqual([])
     })
   })
 

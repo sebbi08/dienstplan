@@ -20,6 +20,8 @@ describe('the lines of the „Verschiebe-Protokoll“', () => {
     expect(moveItemText({ kind: 'document', date: '2026-02-01', restricted: 'confidential' })).toBe('Dokument (vertraulich) (01.02.2026)')
     expect(moveItemText({ kind: 'form', date: null, hint: 'deselected', restricted: 'infoForm' })).toBe('Bogen (Infogespräch) – nicht angehakt')
     expect(moveItemText({ kind: 'ifsgOpen', count: 1 })).toBe('Offene Meldung nach § 34 IfSG (1 Eintrag)')
+    // The confidential notes on a line of their own (only readers of „Vertrauliches öffnen“ get it at all).
+    expect(moveItemText({ kind: 'notes', count: 2, restricted: 'confidentialNotes' })).toBe('Notizen (vertraulich) (2 Einträge)')
   })
 })
 

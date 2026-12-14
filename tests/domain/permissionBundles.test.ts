@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   BASELINE_KEYS, BUNDLE_AREA_LABELS, BUNDLE_AREAS, BUNDLE_DEFAULTS, BUNDLE_IDS, BUNDLES, DEFAULT_SCOPE, RIGHTS_ROLES, bundleOfKey,
-  bundlesDroppedWith, bundlesPulledBy, effectivePermissions, effectiveRights, expandBundles, isBundleId, roleBundleMap, type BundleId,
+  FIXED_BUNDLES, bundlesDroppedWith, bundlesPulledBy, effectivePermissions, effectiveRights, expandBundles, isBundleId, isFixedBundle,
+  roleBundleMap, type BundleId,
   type RightsRole,
 } from '../../shared/domain/permissionBundles'
 import { PERMISSIONS, ROLE_DEFAULTS, resolvePermissions, type PermissionKey } from '../../shared/domain/permissions'
@@ -36,6 +37,7 @@ const SPEC_TABLE: Record<BundleId, PermissionKey[]> = {
   childrenView: ['children.view'],
   childrenAttendance: ['children.attendance'],
   childrenEdit: ['children.edit'],
+  childrenConfidential: ['children.confidential'],
   childrenManage: ['children.manage', 'children.planned'],
   childrenOwnAccount: ['children.ownAccount'],
   formsGroup: ['childForms.group'],
@@ -409,6 +411,26 @@ describe('resolver (RF2, domain level)', () => {
     expect(narrowed.scopes.get('children.view')).toBe('group')
     expect(roleBundleMap('observer', [{ bundle: 'childrenView', enabled: true, scope: 'bogus' as never }]).get('childrenView')).toBe('group')
     expect(roleBundleMap('observer', [{ bundle: 'planView', enabled: true, scope: 'facility' }]).get('planView')).toBeNull()
+  })
+
+  it('keeps „Vertrauliches öffnen“ fixed at the Leitung: no stored setting or exception takes it away; others may get it', () => {
+    expect(FIXED_BUNDLES).toEqual({ admin: ['childrenConfidential'], group_lead: [], observer: [] })
+    expect(isFixedBundle('admin', 'childrenConfidential')).toBe(true)
+    expect(isFixedBundle('group_lead', 'childrenConfidential')).toBe(false)
+    expect(roleBundleMap('admin', [{ bundle: 'childrenConfidential', enabled: false, scope: null }]).has('childrenConfidential')).toBe(true)
+    const revoked = effectiveRights({
+      role: 'admin', roleBundles: [{ bundle: 'childrenConfidential', enabled: false, scope: null }],
+      overrides: [{ bundle: 'childrenConfidential', effect: 'revoke', scope: null }, { bundle: 'childrenEdit', effect: 'revoke', scope: null }],
+    })
+    expect(revoked.permissions.has('children.confidential')).toBe(true)
+    expect(revoked.permissions.has('children.edit')).toBe(false)
+    // Without „Kinder: ansehen“ there is no record to open anything in.
+    expect(effectiveRights({ role: 'admin', overrides: [{ bundle: 'childrenView', effect: 'revoke', scope: null }] }).permissions.has('children.confidential')).toBe(false)
+    // Independent of „eintragen und Akten ändern“, off by default for Gruppenleitung and Mitarbeiter.
+    expect(effectiveRights({ role: 'group_lead' }).permissions.has('children.confidential')).toBe(false)
+    expect(effectiveRights({ role: 'observer', overrides: [{ bundle: 'childrenConfidential', effect: 'grant', scope: null }] }).permissions)
+      .toSatisfy((keys: ReadonlySet<PermissionKey>) => keys.has('children.confidential') && !keys.has('children.edit'))
+    expect(bundlesDroppedWith(['childrenEdit'])).not.toContain('childrenConfidential')
   })
 
   it('ignores unknown bundle ids in role settings and exceptions', () => {

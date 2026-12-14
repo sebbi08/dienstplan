@@ -1,13 +1,14 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { moveChildToFacility } from '../../server/services/childMoves'
+import { childMovesOf, moveChildToFacility } from '../../server/services/childMoves'
 import { childNotes, children, employees, users } from '../../server/db/schema'
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { ServiceError } from '../../server/lib/errors'
-import { addNote, deleteNote, notesOf, updateNote } from '../../server/services/childNotes'
+import { addNote, confidentialNotesRead, deleteNote, notesOf, updateNote } from '../../server/services/childNotes'
 import { deleteChild, getChild } from '../../server/services/children'
 import { setReadAccess } from '../../server/services/groupReadAccess'
+import type { PermissionKey } from '../../shared/domain/permissions'
 import type { ChildNoteInput } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, permissionsOf } from '../helpers/fixtures'
 
@@ -75,7 +76,7 @@ describe('child notes', () => {
       const id = addNote(db, staff, kidA, input({ text: '  Hat heute zum ersten Mal allein gegessen.  ' }), NOW)
       expect(notesOf(db, staff, kidA, TODAY)).toEqual([{
         id, date: '2026-10-19', text: 'Hat heute zum ersten Mal allein gegessen.', educatorEmployeeId: anna, educatorName: 'Anna',
-        createdByName: 'Anna', createdAt: NOW.toISOString(), updatedByName: null, updatedAt: null, canEdit: true,
+        createdByName: 'Anna', createdAt: NOW.toISOString(), updatedByName: null, updatedAt: null, canEdit: true, confidential: false,
       }])
       expect(db.select({
         userId: childNotes.createdByUserId, employeeId: childNotes.createdByEmployeeId, educatorName: childNotes.educatorName,
@@ -324,5 +325,90 @@ describe('child notes', () => {
     expect(getChild(db, staff, kidB, TODAY, NOW).notes.map(note => note.id)).toEqual([id])
     expect(getChild(db, reader, kidB, TODAY, NOW).notes.map(note => note.id)).toEqual([id])
     expect(getChild(db, leitung, kidB, TODAY, NOW).notes.map(note => note.id)).toEqual([id])
+  })
+
+  describe('confidential notes („vertraulich“)', () => {
+    /** An account at the office with the role's permissions plus the given keys. */
+    const office = (username: string, role: 'observer' | 'group_lead', extra: PermissionKey[] = [], employee: number | null = null): ChildViewer => {
+      const viewer = asChildViewer(addUser(db, username, role, employee))
+      return { ...viewer, permissions: new Set([...viewer.permissions, ...extra]) }
+    }
+    let secret: number
+    let open: number
+    beforeEach(() => {
+      secret = addNote(db, staff, kidA, input({ text: 'Verdacht, bitte nur Leitung', confidential: true }), NOW)
+      open = addNote(db, staff, kidA, input({ text: 'Hat gut gegessen' }), NOW)
+    })
+    const seen = (viewer: ChildViewer) => notesOf(db, viewer, kidA, TODAY).map(note => note.id).sort()
+
+    it('stores the mark and shows the note to its author, Leitung, Träger and holders of „Vertrauliches öffnen“ only', () => {
+      expect(db.select({ id: childNotes.id, confidential: childNotes.confidential }).from(childNotes).all())
+        .toEqual([{ id: secret, confidential: true }, { id: open, confidential: false }])
+      const provider = asChildViewer(addUser(db, 'traeger', 'provider'))
+      const editor = office('carl', 'observer', ['children.edit'])
+      const holder = office('dora', 'observer', ['children.confidential'])
+      const groupLead = office('gina', 'group_lead')
+      const both = [open, secret].sort()
+      // The author (at the tablet and with the own account), Leitung, Träger, the holder of the right.
+      expect(seen(staff)).toEqual(both)
+      expect(seen({ ...staff, onTablet: false })).toEqual(both)
+      expect(seen(leitung)).toEqual(both)
+      expect(seen(provider)).toEqual(both)
+      expect(seen(holder)).toEqual(both)
+      // „eintragen und Akten ändern“ alone is not enough (the Gruppenleitung has it by default), nor the tablet without it.
+      expect(editor.permissions.has('children.edit')).toBe(true)
+      expect(seen(editor)).toEqual([open])
+      expect(groupLead.permissions.has('children.edit')).toBe(true)
+      expect(seen(groupLead)).toEqual([open])
+      expect(seen(reader)).toEqual([open])
+      // Nothing gives it away: not in the record, no count, no placeholder.
+      const record = getChild(db, reader, kidA, TODAY, NOW)
+      expect(record.notes.map(note => note.id)).toEqual([open])
+      expect(JSON.stringify(record)).not.toContain('Verdacht')
+      expect(notesOf(db, leitung, kidA, TODAY).find(note => note.id === secret)).toMatchObject({ confidential: true, canEdit: true })
+      // The reader with the right reads it, but changes only the own (author, Leitung, Träger).
+      expect(notesOf(db, holder, kidA, TODAY).find(note => note.id === secret)!.canEdit).toBe(false)
+    })
+
+    it('lets only its author, Leitung and Träger change or delete it; for anyone who may not read it, it does not exist', () => {
+      const holder = { ...office('dora', 'observer', ['children.confidential', 'children.manage']), groups: null }
+      const plain = office('carl', 'observer', ['children.edit'])
+      // A reader without the right: 404 as for an unknown note (even with children.manage, nothing reveals it).
+      const manager = office('mona', 'observer', ['children.manage'])
+      expect(failure(() => updateNote(db, plain, secret, input(), LATER))).toBe('404 child_note_not_found')
+      expect(failure(() => deleteNote(db, reader, secret, LATER))).toBe('404 child_note_not_found')
+      expect(failure(() => updateNote(db, manager, secret, input(), LATER))).toBe('404 child_note_not_found')
+      // A reader with the right who is not the author: 403 as for any other note.
+      expect(failure(() => updateNote(db, office('dora2', 'observer', ['children.confidential']), secret, input(), LATER)))
+        .toBe('403 child_note_author_only')
+      // The author keeps it confidential when the change does not say otherwise, and may lift the mark.
+      updateNote(db, staff, secret, input({ text: 'Nachtrag' }), LATER)
+      expect(db.select({ confidential: childNotes.confidential }).from(childNotes).where(eq(childNotes.id, secret)).get()).toEqual({ confidential: true })
+      updateNote(db, staff, secret, input({ text: 'Nachtrag', confidential: false }), LATER)
+      expect(seen(plain)).toEqual([open, secret].sort())
+      updateNote(db, leitung, secret, input({ confidential: true }), LATER)
+      expect(seen(plain)).toEqual([open])
+      deleteNote(db, holder, secret, LATER)
+      expect(seen(leitung)).toEqual([open])
+    })
+
+    it('names the confidential notes a reader opens with the record (not the own): for the Zugriffsprotokoll', () => {
+      const holder = office('dora', 'observer', ['children.confidential'])
+      expect(confidentialNotesRead(db, holder, kidA, TODAY)).toEqual([secret])
+      expect(confidentialNotesRead(db, leitung, kidA, TODAY)).toEqual([secret])
+      expect(confidentialNotesRead(db, staff, kidA, TODAY)).toEqual([])
+      expect(confidentialNotesRead(db, reader, kidA, TODAY)).toEqual([])
+    })
+
+    it('goes along on a move with the notes; the protocol names it only to readers of confidential notes', () => {
+      const krippe = addFacility(db, 'Krippe')
+      const moved = moveChildToFacility(db, kidA, krippe, NOW)
+      expect(db.select({ confidential: childNotes.confidential }).from(childNotes).where(eq(childNotes.childId, moved)).all()
+        .map(row => row.confidential).sort()).toEqual([false, true])
+      const takenNotes = (viewer: ChildViewer) => childMovesOf(db, viewer, kidA, TODAY)[0]!.protocol.taken.filter(item => item.kind === 'notes')
+      expect(takenNotes(leitung)).toEqual([{ kind: 'notes', count: 1 }, { kind: 'notes', count: 1, restricted: 'confidentialNotes' }])
+      // The old record is archived: only who manages records reads its moves – without the right, no line, no count.
+      expect(takenNotes(office('mona', 'observer', ['children.edit', 'children.manage']))).toEqual([{ kind: 'notes', count: 1 }])
+    })
   })
 })

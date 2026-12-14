@@ -28,6 +28,10 @@ Tipp springt zum Abschnitt.
   (Name)“). Alte Antworten von vor dem Verlauf zeigen „vor Einführung des Verlaufs erfasst“. **„Verlauf“** zeigt jede
   Änderung, auch jeden Widerruf (ja → nein). Den Text einer Frage, die schon beantwortet wurde, kannst du in den
   Einstellungen nicht mehr ändern: Leg eine neue Frage an und blende die alte aus.
+- **Notizen:** Setzt du beim Anlegen oder Ändern das Häkchen **„vertraulich“**, sehen die Notiz nur du, die Leitung,
+  der Träger und wer das Recht „Vertrauliches öffnen“ hat. Alle anderen sehen sie gar nicht. Sie ist mit „vertraulich“
+  gekennzeichnet.
+- **Vertrauliche Dokumente** öffnest du nur mit dem Recht **„Vertrauliches öffnen“** (Leitung und Träger haben es immer).
 - **Bezugserzieher** wählst du in den Stammdaten. Die Übersicht, wer welche Kinder betreut, steht unter **Kinder →
   Kinder → Bezugserzieher** – mit „Kommen dazu“ für künftige Kinder und Hinweisen auf Kinder ohne Bezugserzieher.
 - **Beobachtungen:** Mit **„Bogen anlegen“** wählst du **„Bogen“** oder **„PDF-Vorlage“** (eine PDF-Vorlage aus

@@ -421,6 +421,11 @@ export interface ChildNoteInput {
    * it is, with the saved name: for a note whose educator was deleted, so a change of the text keeps the name.
    */
   educatorEmployeeId: number | 'keep' | null
+  /**
+   * „vertraulich“: only its author, Leitung, Träger and holders of „Vertrauliches öffnen“ read it. Left out: false for a
+   * new note, unchanged on a change.
+   */
+  confidential?: boolean
 }
 
 /** A note in a child's record (section „Notizen“). */
@@ -440,6 +445,8 @@ export interface ChildNoteDto {
    * attendance: not in a group they only read, not in an archived record).
    */
   canEdit: boolean
+  /** „vertraulich“: listed only for its author, Leitung, Träger and holders of „Vertrauliches öffnen“. */
+  confidential: boolean
 }
 
 /** Who changed a section of the record last and when (ISO timestamp); both null while untouched. */
@@ -2415,6 +2422,8 @@ export interface RoleBundleStateDto {
   scope: BundleScope | null
   defaultEnabled: boolean
   defaultScope: BundleScope | null
+  /** Fixed for the role (FIXED_BUNDLES, the Leitung's „Vertrauliches öffnen“): always on, not switchable. */
+  fixed: boolean
 }
 
 export interface RoleRightsDto {
@@ -2459,7 +2468,10 @@ export interface UserRightsDto {
   username: string
   role: RightsRole
   bundles: UserBundleStateDto[]
-  /** The bundles whose exception the viewer may change: all for the Träger, only childrenEdit for the Leitung. */
+  /**
+   * The bundles whose exception the viewer may change: all for the Träger, only childrenEdit for the Leitung; never a
+   * switch fixed for the person's role.
+   */
   editable: BundleId[]
 }
 

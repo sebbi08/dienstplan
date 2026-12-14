@@ -384,9 +384,9 @@ eine Datensicherung von davor). Die Antworten selbst stehen seit 0111 in `child_
 
 | Rolle | Kinderakten |
 |---|---|
-| Träger und Leitung | sehen alles in ihrer (gewählten) Einrichtung: alle Kinder, auch vertrauliche Dokumente. Nur sie dürfen ein Kind abmelden, das Archiv sehen und eine Vormerkung oder ein Kind, das noch nicht angefangen hat, löschen. Eine **archivierte** Akte löscht nur der Träger (siehe „Löschen nach der Aufbewahrungsfrist“). Das gilt im Büro und am Tablet. |
-| Mitarbeiter | sehen die Kinder **nur am Tablet der eigenen Einrichtung**, und dort nur lesend: alle aktiven Kinder, Vormerkungen und künftige Vertragskinder nur, wenn die Schalter (siehe unten) an sind. Vertrauliche Dokumente öffnen sie nicht (Art und Datum sehen sie, den Titel nicht), und abgemeldete Kinder (Archiv) sehen sie nicht. Mit dem eigenen Konto (Handy, privater PC) sehen sie keine Kinder. Beobachtungsbögen und Entwicklungsgespräche der Kinder ihrer Gruppe legen sie am Tablet an und füllen sie aus (Abschnitt 27). |
-| Mitarbeiter mit dem Recht „eintragen und Akten ändern“ (früher „darf Kinderakten pflegen“) | dürfen am Tablet zusätzlich Kinder anlegen und bearbeiten, Dokumente hochladen und vertrauliche Dokumente öffnen. Abmelden, Archiv und Löschen bleiben der Leitung und dem Träger vorbehalten. |
+| Träger und Leitung | sehen alles in ihrer (gewählten) Einrichtung: alle Kinder, auch vertrauliche Dokumente und Notizen („Vertrauliches öffnen“ haben sie immer). Nur sie dürfen ein Kind abmelden, das Archiv sehen und eine Vormerkung oder ein Kind, das noch nicht angefangen hat, löschen. Eine **archivierte** Akte löscht nur der Träger (siehe „Löschen nach der Aufbewahrungsfrist“). Das gilt im Büro und am Tablet. |
+| Mitarbeiter | sehen die Kinder **nur am Tablet der eigenen Einrichtung**, und dort nur lesend: alle aktiven Kinder, Vormerkungen und künftige Vertragskinder nur, wenn die Schalter (siehe unten) an sind. Vertrauliche Dokumente öffnen sie nicht (Art und Datum sehen sie, den Titel nicht), vertrauliche Notizen anderer sehen sie gar nicht (außer mit „Vertrauliches öffnen“, siehe unten), und abgemeldete Kinder (Archiv) sehen sie nicht. Mit dem eigenen Konto (Handy, privater PC) sehen sie keine Kinder. Beobachtungsbögen und Entwicklungsgespräche der Kinder ihrer Gruppe legen sie am Tablet an und füllen sie aus (Abschnitt 27). |
+| Mitarbeiter mit dem Recht „eintragen und Akten ändern“ (früher „darf Kinderakten pflegen“) | dürfen am Tablet zusätzlich Kinder anlegen und bearbeiten und Dokumente hochladen. Vertrauliche Dokumente öffnen sie nur mit dem eigenen Recht „Vertrauliches öffnen“ (siehe unten). Abmelden, Archiv und Löschen bleiben der Leitung und dem Träger vorbehalten. |
 | Gruppenleitung | darf in der Grundeinstellung dasselbe wie ein Mitarbeiter mit „eintragen und Akten ändern“ (eigene Gruppe) – und das auch **mit dem eigenen Konto** im Büro, nicht nur am Tablet. Vormerkungen und künftige Vertragskinder sieht sie wie am Tablet nur, wenn die Tablet-Schalter an sind (außer der Träger gibt ihr „Kinder: verwalten“). Siehe Abschnitt 28. |
 | Aushilfen aus einer anderen Einrichtung | sehen die Kinder am Tablet nur an den Tagen, an denen sie dort eingeplant sind, nur lesend und nur, wenn der Träger die gegenseitige Aushilfe der beiden Einrichtungen freigegeben hat (Abschnitt 23). Beobachtungsbögen lesen sie nur (außer als Bezugserzieher oder für einen Bogen freigeschaltet, Abschnitt 27). |
 | Personen mit „Nur Kinderzahlen“ | sehen **keine Kinder**, weder am Tablet noch mit dem eigenen Konto – unabhängig von Rolle und Ausnahmen. Am Tablet bekommen sie nach der PIN nur die Seite „Kinder heute“ mit Zahlen ohne Namen (Abschnitt 11, „Nur Kinderzahlen“). |
@@ -397,6 +397,31 @@ oder *Benutzer* → „Rechte“). Es gilt am Tablet der Einrichtung. Was die Ro
 
 Mitarbeiter **mit einer Gruppe** sehen am Tablet nur die Akten ihrer eigenen Gruppe (und der Gruppen, die für sie
 freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
+
+### Vertrauliches öffnen, vertrauliche Notizen
+
+- **„Vertrauliches öffnen (vertrauliche Dokumente und Notizen)“** ist ein eigener Schalter im Bereich *Kinder* (Recht
+  `children.confidential`). Nur wer ihn hat, öffnet und lädt **vertrauliche Dokumente** herunter und liest die
+  **vertraulichen Notizen** anderer – unabhängig von „eintragen und Akten ändern“ (bis Dezember 2026 gehörte das
+  Öffnen vertraulicher Dokumente zu „eintragen und Akten ändern“). Ohne ihn zeigt die Akte ein vertrauliches Dokument
+  nur mit Art und Datum, eine vertrauliche Notiz gar nicht.
+- **Leitung und Träger haben ihn immer** (auf der Seite „Rechte und Rollen“ grau angehakt, nicht änderbar). Der
+  Gruppenleitung und den Mitarbeitern gibt ihn der Träger in der Spalte der Rolle oder als Ausnahme bei der Person; in der
+  Grundeinstellung haben sie ihn nicht. Am Tablet gilt er nach dem Aufschließen wie alle Rechte der Person.
+- **Beim Update** hat jede Rolle und jede Person den Schalter bekommen, die vorher „eintragen und Akten ändern“ hatte
+  (Migration 0174) – niemand verliert also still ein Dokument, das er vorher öffnen konnte. **Bitte prüfen** Träger und
+  Leitung danach unter *Mehr → Rechte und Rollen* (und bei den Ausnahmen der Personen), ob alle, die ihn jetzt haben, ihn
+  auch brauchen. Eine Rolle, die „Grundeinstellung“ zurücksetzt, verliert ihn wieder.
+- **Vertrauliche Notiz:** Beim Anlegen oder Ändern einer Notiz in der Kinderakte gibt es das Kästchen **„vertraulich“**.
+  Eine vertrauliche Notiz sehen nur, wer sie geschrieben hat, die Leitung, der Träger und wer „Vertrauliches öffnen“ hat.
+  Alle anderen sehen sie gar nicht – keine Zeile, keine Anzahl, kein Platzhalter; auch nicht am Tablet. Ändern und
+  löschen dürfen sie (wie jede Notiz) nur, wer sie geschrieben hat, die Leitung und der Träger. Die Notiz ist mit
+  „vertraulich“ gekennzeichnet; wer sie ändern darf, kann das Kästchen wieder wegnehmen.
+- **Zugriffsprotokoll:** Liest jemand mit der Akte eine vertrauliche Notiz, die jemand anderes geschrieben hat, steht das
+  als „Vertrauliche Notiz gelesen“ im Zugriffsprotokoll (ohne den Text, wie beim Öffnen eines vertraulichen Dokuments).
+- Beim **Verschieben** in eine andere Einrichtung gehen vertrauliche Notizen mit dem Block „Notizen“ mit und bleiben
+  vertraulich. Im Verschiebe-Protokoll stehen sie in einer eigenen Zeile „Notizen (vertraulich)“, die nur sieht, wer
+  „Vertrauliches öffnen“ hat. In der **Datenauskunft** sind sie mit „vertraulich – vor Herausgabe prüfen“ markiert.
 
 ### Kinder am Tablet
 
@@ -659,7 +684,7 @@ Beobachtungsbogen bleibt also offen.
     Kategorie auf – dort lässt sich jedes Dokument, jeder Bogen und jedes Gespräch **einzeln** wählen. „Alle anhaken“
     und „Keine anhaken“ oben gelten für alles;
   - als Block: **Einwilligungen** (mit Datum, Namen und Verlauf jeder Antwort; Hinweis, wenn es Fragen dort nicht gibt
-    – die Antworten werden dann ausgeblendet aufbewahrt), **Notizen**, **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt,
+    – die Antworten werden dann ausgeblendet aufbewahrt), **Notizen** (vertrauliche bleiben vertraulich), **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt,
     Masern …) und **Bezugspersonen und Abholberechtigte**;
   - **immer dabei** (nicht abwählbar): die Stammdaten, jedes **Kontaktverbot** (Kinderschutz) und jede **offene Meldung
     nach § 34 IfSG** (Wiederzulassung steht aus): Die neue Einrichtung sperrt „Kommt“ bis zur Wiederzulassung wie bei
@@ -728,8 +753,9 @@ Beobachtungsbogen bleibt also offen.
   (z. B. „Gruppe wählen“, „Bezugserzieher zuordnen“, „Dokumentart prüfen“). **„Drucken“** öffnet es auf A4 hochformat
   mit „Vertraulich – nicht aushängen“ und Seitenzahlen (auch als PDF). Sehen darf es, wer die jeweilige Akte im Büro
   sieht, nie das Tablet. Titel vertraulicher Dokumente und Bögen aus Infogesprächen stehen nur für die, die sie auch in
-  der Akte sehen; die anderen lesen „Dokument (vertraulich)“ bzw. „Bogen (Infogespräch)“. Eine offene IfSG-Meldung steht
-  dort ohne die Krankheit. Ist auch die zweite der beiden Akten gelöscht, wird das Protokoll mit ihr gelöscht.
+  der Akte sehen; die anderen lesen „Dokument (vertraulich)“ bzw. „Bogen (Infogespräch)“. Die Zeile mit den
+  vertraulichen Notizen sieht nur, wer „Vertrauliches öffnen“ hat (die anderen lesen nur die übrigen Notizen mit ihrer
+  Anzahl). Eine offene IfSG-Meldung steht dort ohne die Krankheit. Ist auch die zweite der beiden Akten gelöscht, wird das Protokoll mit ihr gelöscht.
 - Wird das Verschieben abgelehnt (z. B. Schulstart schon erreicht, siehe Abschnitt 9), wird nichts angelegt und nichts
   geändert.
 - **Vor diesem Update verschobene Kinder** haben nur ihre eine Akte in der neuen Einrichtung und kein Protokoll.
@@ -1753,7 +1779,7 @@ Datenschutz & Löschen → Datenauskunft* eine ZIP-Datei mit allem zu dieser Per
   Notizen oder Elterngespräche **anderer Kinder**, in denen der Name des Kindes vorkommt, und freie Texte zum Kind
   (Notizen, Bögen, Bemerkungen), in denen der **Name eines anderen Kindes** derselben Einrichtung vorkommt (z. B. ein
   Geschwisterkind). Diese Namenssuche findet keine Spitznamen und kann gleichlautende Wörter markieren – vor der
-  Herausgabe also trotzdem lesen. Vertrauliches (Kontaktverbot, vertrauliche Dokumente, Notizen zu Elterngesprächen) ist
+  Herausgabe also trotzdem lesen. Vertrauliches (Kontaktverbot, vertrauliche Dokumente und Notizen, Notizen zu Elterngesprächen) ist
   markiert: **„vertraulich – vor Herausgabe prüfen“**. Diese Stellen ansehen und, wo nötig, schwärzen oder weglassen
   (Art. 15 Abs. 4 DSGVO).
 - **Empfänger und Zugriffe:** Die Einträge des Zugriffsprotokolls zur Person und die Änderungsverläufe sind mit den
@@ -5300,6 +5326,10 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   andere abhängen, fragt die App „Dann entfällt auch: …“.
 - Ein Schalter, den ein anderer enthält (z. B. „Dienstplan: bearbeiten“ in „freigeben“), ist grau angehakt, solange der
   andere an ist; zum Ausschalten erst den anderen wegnehmen.
+- **„Kinder: Vertrauliches öffnen (vertrauliche Dokumente und Notizen)“** ist in der Spalte **Leitung** immer grau
+  angehakt: Die Leitung hat es fest, wie der Träger (auch keine Ausnahme bei einer Leitungs-Person). Für Gruppenleitung
+  und Mitarbeiter setzt du es hier oder als Ausnahme bei der Person; es hängt nicht an „eintragen und Akten ändern“
+  (Abschnitt 8, „Vertrauliches öffnen, vertrauliche Notizen“).
 - Ein Punkt (•) zeigt einen Schalter, der von der Grundeinstellung abweicht. **Speichern** unten speichert alle drei Rollen;
   verlässt du die Seite mit ungespeicherten Änderungen, fragt die App nach. **Verwerfen** holt den gespeicherten Stand
   zurück.
@@ -6186,7 +6216,8 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
     Elterngespräche, Notizen, Bögen, PDF-Formulare, Unfallanzeigen, Gruppenwechsel, Abmelden …), anlegen (auch aus einem
     Infogespräch), in eine andere Einrichtung verschieben, drucken („Kinderakte drucken“ mit den gewählten Teilen, ein
     Bogen, eine Unfallanzeige), ein Dokument öffnen oder herunterladen (ein **vertrauliches** Dokument ist eigens als
-    „vertraulich“ vermerkt), Bögen und PDF-Formulare öffnen, Unfallanzeigen und ihre Anhänge öffnen, Meldungen nach
+    „vertraulich“ vermerkt), eine **vertrauliche Notiz** einer anderen Person lesen („Vertrauliche Notiz gelesen“, ohne
+    den Text), Bögen und PDF-Formulare öffnen, Unfallanzeigen und ihre Anhänge öffnen, Meldungen nach
     **§ 34 IfSG** (öffnen, eintragen, drucken, löschen), Akte löschen (auch nach Löschfrist), die **Datenauskunft**
     („Datenexport erstellt“, jedes Mal).
   - **Personalakten:** Personalakte öffnen, ändern (Stammdaten, Vertrag, Lohn, Notfallkontakte, Kinder, Dokumente und

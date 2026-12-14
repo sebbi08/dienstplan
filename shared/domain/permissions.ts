@@ -45,7 +45,8 @@ export const PERMISSION_KEYS = [
   'employees.personal', 'employees.sensitive', 'employees.payroll', 'employees.docs.qualifications', 'employees.docs.required',
   'employees.docs.contract', 'employees.docs.application', 'employees.docs.correspondence', 'employees.docs.measures', 'employees.docs.salary',
   'signRequests.manage',
-  'children.view', 'children.ownAccount', 'children.planned', 'children.attendance', 'children.edit', 'children.manage',
+  'children.view', 'children.ownAccount', 'children.planned', 'children.attendance', 'children.edit', 'children.confidential',
+  'children.manage',
   'children.schoolSettings', 'children.deleteArchived', 'children.moveFacility',
   'childForms.group', 'childForms.edit', 'childForms.manage', 'formTemplates.manage', 'printTemplates.view',
   'printTemplates.edit', 'printTemplates.global', 'talks.manage', 'talks.own', 'accidents.manage',
@@ -146,8 +147,12 @@ export const PERMISSIONS: readonly PermissionDef[] = [
     { requires: ['children.view'] }),
   def('children.attendance', 'children', 'Anwesenheit, Gruppenbuch, Doku „erledigt“',
     { requires: ['children.view'], scoped: true }),
-  def('children.edit', 'children', 'Kinder anlegen und Akten ändern (inkl. vertrauliche Dokumente öffnen)',
+  def('children.edit', 'children', 'Kinder anlegen und Akten ändern',
     { requires: ['children.view'], scoped: true }),
+  // „Vertrauliches öffnen“ (since 2026-12-15, before: part of children.edit): open and download confidential documents and
+  // read the confidential notes of others (the author always reads the own). Fixed at Leitung and Träger
+  // (permissionBundles.ts FIXED_BUNDLES), assignable to Gruppenleitung and Mitarbeiter; independent of children.edit.
+  def('children.confidential', 'children', 'Vertrauliches öffnen (vertrauliche Dokumente und Notizen)', { requires: ['children.view'] }),
   def('children.manage', 'children',
     'Kinder abmelden, Archiv, Belegung, Gruppenwechsel, Schulkinder; Leitungsfelder (Einschulung von Hand, '
     + 'Gesprächsnotiz, Plätze, Erledigt zurücknehmen)',
@@ -252,7 +257,7 @@ export const ROLE_DEFAULTS: Record<'admin' | 'observer', PermissionKey[]> = {
     'employees.view', 'employees.edit', 'employees.sickness', 'employees.delete',
     'employees.personal', 'employees.docs.qualifications', 'employees.docs.required', 'signRequests.manage',
     'children.view', 'children.ownAccount', 'children.planned', 'children.attendance', 'children.edit',
-    'children.manage',
+    'children.confidential', 'children.manage',
     'childForms.group', 'childForms.edit', 'childForms.manage', 'formTemplates.manage', 'printTemplates.view',
     'printTemplates.edit', 'talks.manage', 'talks.own', 'accidents.manage',
     'visits.manage', 'visits.applicants.view',

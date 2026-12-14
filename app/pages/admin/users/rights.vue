@@ -70,6 +70,18 @@ const areas = computed(() => (data.value?.areas ?? []).map(area => ({
 })))
 const scopeItems = (['group', 'facility'] as const).map(scope => ({ label: t.scopes[scope], value: scope }))
 
+/**
+ * A box that cannot be clicked: a switch fixed for the role (FIXED_BUNDLES, the Leitung's „Vertrauliches öffnen“) or
+ * one another switch of the role includes; the title says why.
+ */
+const locked = (role: RightsRole, id: BundleId) => !!drafts.value?.[role][id].fixed || (!!drafts.value && includedOnly(drafts.value[role], id).length > 0)
+function lockedText(role: RightsRole, id: BundleId): string | undefined {
+  if (!drafts.value) return undefined
+  if (drafts.value[role][id].fixed) return t.fixedLocked(roleName(role))
+  const including = includedOnly(drafts.value[role], id)
+  return including.length > 0 ? t.includedLocked(including.map(bundleTitle)) : undefined
+}
+
 const toast = useToast()
 const confirm = useConfirm()
 async function toggle(role: RightsRole, id: BundleId, event: Event) {
@@ -186,12 +198,12 @@ const cellClass = (role: RightsRole) => (role === phoneRole.value ? 'table-cell'
                     <!-- A finger-sized hit area on a phone; greyed while another switch of the role includes this one. -->
                     <label
                       class="-m-2 inline-flex min-h-11 min-w-11 items-center justify-center p-2 sm:m-0 sm:min-h-0 sm:min-w-0 sm:p-0"
-                      :class="includedOnly(drafts[role], bundle.id).length > 0 ? 'cursor-not-allowed' : 'cursor-pointer'"
-                      :title="includedOnly(drafts[role], bundle.id).length > 0 ? t.includedLocked(includedOnly(drafts[role], bundle.id).map(bundleTitle)) : undefined"
+                      :class="locked(role, bundle.id) ? 'cursor-not-allowed' : 'cursor-pointer'"
+                      :title="lockedText(role, bundle.id)"
                     >
                       <input
                         type="checkbox" class="size-4 disabled:opacity-50" :checked="drafts[role][bundle.id].enabled"
-                        :disabled="includedOnly(drafts[role], bundle.id).length > 0"
+                        :disabled="locked(role, bundle.id)"
                         :aria-label="t.toggleLabel(bundleTitle(bundle.id), roleName(role))" @change="toggle(role, bundle.id, $event)"
                       >
                     </label>
@@ -211,7 +223,7 @@ const cellClass = (role: RightsRole) => (role === phoneRole.value ? 'table-cell'
           </tbody>
         </table>
       </div>
-      <p class="text-xs text-gray-500">{{ t.differsHint }} {{ t.ownData }}</p>
+      <p class="text-xs text-gray-500">{{ t.differsHint }} {{ t.fixedHint }} {{ t.ownData }}</p>
 
       <section class="space-y-2 rounded-lg bg-gray-50 p-4 ring-1 ring-gray-200">
         <h2 class="font-semibold text-gray-600">{{ t.providerOnlyTitle }}</h2>

@@ -29,10 +29,19 @@ function databaseAt(last: string): { db: Db; sqlite: Database.Database } {
   return { db, sqlite }
 }
 
-/** Teil 1's answer plus the one approved change: the Leitung reopens cash months. */
+/**
+ * Teil 1's answer plus the approved changes: the Leitung reopens cash months; „Vertrauliches öffnen“
+ * (children.confidential, its own switch since 0174) for everyone who could open confidential documents with
+ * children.edit before.
+ */
 function expectedNow(before: ReadonlySet<PermissionKey>, role: string): string[] {
-  return sorted(role === 'admin' ? [...before, 'cash.reopen'] : before)
+  const now = new Set<string>(role === 'admin' ? [...before, 'cash.reopen'] : before)
+  if (before.has('children.edit')) now.add('children.confidential')
+  return sorted(now)
 }
+
+/** The rows 0064 wrote, without those of 0174 („Vertrauliches öffnen“ where „eintragen und Akten ändern“ was). */
+const without0174 = <T extends { bundle: string }>(rows: T[]) => rows.filter(row => row.bundle !== 'childrenConfidential')
 
 describe('rights with an empty settings database (RF1)', () => {
   it('stores nothing and gives every role its Teil-1 rights, plus cash.reopen for the Leitung', () => {
@@ -120,7 +129,7 @@ describe('migration 0064 rights (RF1)', () => {
   it('moves the old grants into exceptions and the Leitung\'s role setting, nothing else', () => {
     const { db, sqlite } = filled('true')
     migrateDb(db, MIGRATIONS)
-    expect(db.select().from(userBundleOverrides).all().sort((a, b) => a.userId - b.userId)).toEqual([
+    expect(without0174(db.select().from(userBundleOverrides).all()).sort((a, b) => a.userId - b.userId)).toEqual([
       { userId: 2, bundle: 'leavePlan', effect: 'grant', scope: null },
       { userId: 3, bundle: 'leavePlan', effect: 'grant', scope: null },
       { userId: 5, bundle: 'childrenEdit', effect: 'grant', scope: 'group' },
@@ -129,7 +138,10 @@ describe('migration 0064 rights (RF1)', () => {
       { userId: 10, bundle: 'childrenEdit', effect: 'grant', scope: 'group' },
       { userId: 11, bundle: 'childrenEdit', effect: 'grant', scope: 'group' },
     ])
-    expect(db.select().from(roleBundles).all()).toEqual([{ role: 'admin', bundle: 'contractView', enabled: true, scope: null }])
+    // 0174 gave „Vertrauliches öffnen“ along with each of them, and to the Gruppenleitung (it had „eintragen“ by default).
+    expect(db.select().from(userBundleOverrides).all().filter(row => row.bundle === 'childrenConfidential').map(row => row.userId)
+      .sort((a, b) => a - b)).toEqual([5, 7, 9, 10, 11])
+    expect(without0174(db.select().from(roleBundles).all())).toEqual([{ role: 'admin', bundle: 'contractView', enabled: true, scope: null }])
     // The old data stays (leave_planners: the notification recipients).
     expect(sqlite.prepare('SELECT user_id FROM leave_planners ORDER BY user_id').all()).toEqual([{ user_id: 1 }, { user_id: 2 }, { user_id: 3 }])
     expect(sqlite.prepare('SELECT count(*) AS n FROM users WHERE can_edit_children = 1').get()).toEqual({ n: 7 })
@@ -139,16 +151,16 @@ describe('migration 0064 rights (RF1)', () => {
   it('stores a switched-off contract switch as a disabled role row, and nothing without one', () => {
     const off = filled('false')
     migrateDb(off.db, MIGRATIONS)
-    expect(off.db.select().from(roleBundles).all()).toEqual([{ role: 'admin', bundle: 'contractView', enabled: false, scope: null }])
+    expect(without0174(off.db.select().from(roleBundles).all())).toEqual([{ role: 'admin', bundle: 'contractView', enabled: false, scope: null }])
     const never = filled(null)
     migrateDb(never.db, MIGRATIONS)
-    expect(never.db.select().from(roleBundles).all()).toEqual([])
+    expect(without0174(never.db.select().from(roleBundles).all())).toEqual([])
   })
 
   it('drops the exceptions with the account', () => {
     const { db, sqlite } = filled('true')
     migrateDb(db, MIGRATIONS)
     sqlite.exec('DELETE FROM users WHERE id = 5')
-    expect(db.select().from(userBundleOverrides).all().map(row => row.userId).sort((a, b) => a - b)).toEqual([2, 3, 7, 9, 10, 11])
+    expect(without0174(db.select().from(userBundleOverrides).all()).map(row => row.userId).sort((a, b) => a - b)).toEqual([2, 3, 7, 9, 10, 11])
   })
 })

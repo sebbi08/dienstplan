@@ -26,6 +26,17 @@ function isAuthor(row: Pick<NoteRow, 'createdByUserId' | 'createdByEmployeeId'>,
     || (row.createdByEmployeeId !== null && row.createdByEmployeeId === viewer.employeeId)
 }
 
+/**
+ * Whether the viewer reads the note at all. A confidential note („vertraulich“, spec 2026-12-15): only its author,
+ * Leitung, Träger and holders of „Vertrauliches öffnen“ (children.confidential – fixed at Leitung and Träger, so the
+ * key alone decides); for everyone else it does not exist (no line, no count, 404 on a change).
+ */
+export function mayReadNote(
+  row: Pick<NoteRow, 'confidential' | 'createdByUserId' | 'createdByEmployeeId'>, viewer: Pick<ChildViewer, 'id' | 'employeeId' | 'permissions'>,
+): boolean {
+  return !row.confidential || isAuthor(row, viewer) || can(viewer.permissions, 'children.confidential')
+}
+
 /** Who may change and delete a note where they write notes at all: its author, Leitung and Träger (children.manage). */
 function mayChange(row: NoteRow, viewer: Pick<ChildViewer, 'id' | 'employeeId' | 'permissions'>): boolean {
   return can(viewer.permissions, 'children.manage') || isAuthor(row, viewer)
@@ -63,9 +74,10 @@ export function defaultNoteEducator(db: Db, viewer: Pick<ChildViewer, 'employeeI
 }
 
 /**
- * The child's notes, newest date first, then the newest entered; each with the educator's current name (the saved one
- * once the employee is gone) and whether the viewer may change it (`mayWriteNotes` and `mayChange`). The caller has
- * checked that the viewer may read the record (see `getChild`).
+ * The child's notes the viewer reads (`mayReadNote`: a confidential note of someone else only with „Vertrauliches
+ * öffnen“), newest date first, then the newest entered; each with the educator's current name (the saved one once the
+ * employee is gone) and whether the viewer may change it (`mayWriteNotes` and `mayChange`). The caller has checked
+ * that the viewer may read the record (see `getChild`). This is the only place notes are read for a viewer.
  */
 export function notesOf(db: Db, viewer: NoteViewer, childId: number, today: IsoDate): ChildNoteDto[] {
   const child = db.select().from(children).where(eq(children.id, childId)).get()
@@ -73,12 +85,25 @@ export function notesOf(db: Db, viewer: NoteViewer, childId: number, today: IsoD
   return db.select({ note: childNotes, educator: employees.name }).from(childNotes)
     .leftJoin(employees, eq(employees.id, childNotes.educatorEmployeeId))
     .where(eq(childNotes.childId, childId)).orderBy(desc(childNotes.date), desc(childNotes.id)).all()
+    .filter(({ note }) => mayReadNote(note, viewer))
     .map(({ note, educator }) => ({
       id: note.id, date: note.date, text: note.text, educatorEmployeeId: note.educatorEmployeeId,
       educatorName: educator ?? note.educatorName,
       createdByName: note.createdByName, createdAt: note.createdAt, updatedByName: note.updatedByName, updatedAt: note.updatedAt,
-      canEdit: writable && mayChange(note, viewer),
+      canEdit: writable && mayChange(note, viewer), confidential: note.confidential,
     }))
+}
+
+/**
+ * The confidential notes of others the viewer reads with the record (`notesOf`), oldest first: the record's route
+ * writes each to the Zugriffsprotokoll, as opening a confidential document. The author reading the own note is not
+ * written.
+ */
+export function confidentialNotesRead(db: Db, viewer: NoteViewer, childId: number, today: IsoDate): number[] {
+  const own = new Set(db.select({ id: childNotes.id, userId: childNotes.createdByUserId, employeeId: childNotes.createdByEmployeeId })
+    .from(childNotes).where(eq(childNotes.childId, childId)).all()
+    .filter(row => isAuthor({ createdByUserId: row.userId, createdByEmployeeId: row.employeeId }, viewer)).map(row => row.id))
+  return notesOf(db, viewer, childId, today).filter(note => note.confidential && !own.has(note.id)).map(note => note.id).sort((x, y) => x - y)
 }
 
 /**
@@ -126,7 +151,8 @@ function loadChangeableNote(db: Db, viewer: ChildViewer, noteId: number, now: Da
   const row = db.select({ note: childNotes }).from(childNotes)
     .innerJoin(children, eq(children.id, childNotes.childId))
     .where(and(eq(childNotes.id, noteId), eq(children.facilityId, viewer.facilityId))).get()
-  if (!row) throw new ServiceError(404, 'child_note_not_found')
+  // A confidential note the viewer may not read does not exist for them.
+  if (!row || !mayReadNote(row.note, viewer)) throw new ServiceError(404, 'child_note_not_found')
   try {
     loadEditableChild(db, viewer, viewer.facilityId, row.note.childId, nowInBerlin(now).date, now, 'children.attendance')
   }
@@ -151,16 +177,19 @@ export function addNote(db: Db, viewer: ChildViewer, childId: number, input: Chi
   loadEditableChild(db, viewer, viewer.facilityId, childId, today, now, 'children.attendance')
   return db.insert(childNotes).values({
     ...checkedNote(db, viewer.facilityId, input, today), childId, createdAt: now.toISOString(), createdByUserId: viewer.id,
-    createdByEmployeeId: viewer.employeeId, createdByName: viewer.name,
+    createdByEmployeeId: viewer.employeeId, createdByName: viewer.name, confidential: input.confidential ?? false,
   }).returning({ id: childNotes.id }).get().id
 }
 
-/** Changes a note (its author, Leitung and Träger; see `loadChangeableNote`) and stores who changed it when. */
+/**
+ * Changes a note (its author, Leitung and Träger; see `loadChangeableNote`) and stores who changed it when. The mark
+ * „vertraulich“ stays as it is when the input leaves it out.
+ */
 export function updateNote(db: Db, viewer: ChildViewer, noteId: number, input: ChildNoteInput, now: Date = new Date()): void {
   const stored = loadChangeableNote(db, viewer, noteId, now)
   db.update(childNotes).set({
     ...checkedNote(db, viewer.facilityId, input, nowInBerlin(now).date, stored), updatedAt: now.toISOString(),
-    updatedByName: viewer.name,
+    updatedByName: viewer.name, confidential: input.confidential ?? stored.confidential,
   }).where(eq(childNotes.id, noteId)).run()
 }
 
@@ -174,7 +203,8 @@ export function deleteNote(db: Db, viewer: ChildViewer, noteId: number, now: Dat
  * The child moves to another facility (in its transaction): the new record (`toChildId`) gets a copy of every note of
  * the old one, keeping no link to the old facility's employees. The educator's name is saved as it is now and the
  * educator link left out; the author's employee link as well (the name stays), so nobody of the old facility counts as
- * author by their employee there. The old record's notes stay as they are.
+ * author by their employee there. A confidential note stays confidential (the account of its author still counts). The
+ * old record's notes stay as they are.
  */
 export function copyNotes(tx: Db, fromChildId: number, toChildId: number): void {
   const rows = tx.select({ note: childNotes, educator: employees.name }).from(childNotes)

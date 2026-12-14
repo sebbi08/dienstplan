@@ -44,7 +44,9 @@ export type ChildMoveHint = 'otherType' | 'noTemplate' | 'hiddenQuestions' | 'st
 
 /**
  * `restricted`: the label is only for readers who may see the item in the record – a confidential document's title
- * (children.edit) or a Bogen of an info visit (childForms.manage); everyone else gets the line without the label.
+ * (children.confidential, „Vertrauliches öffnen“) or a Bogen of an info visit (childForms.manage); everyone else gets the
+ * line without the label. `confidentialNotes` (the block „Notizen“, its confidential part): the whole line, count
+ * included, only for readers with children.confidential – for everyone else the confidential notes do not exist.
  * An open § 34 IfSG case (`ifsgOpen`) is stored with its count only, never with the disease.
  */
 export interface ChildMoveItem {
@@ -53,7 +55,7 @@ export interface ChildMoveItem {
   date?: IsoDate | null
   count?: number
   hint?: ChildMoveHint
-  restricted?: 'confidential' | 'infoForm'
+  restricted?: 'confidential' | 'infoForm' | 'confidentialNotes'
 }
 
 /** The stored protocol of a move (child_moves.protocol), the same for both records. */

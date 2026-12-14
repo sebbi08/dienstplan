@@ -18,6 +18,8 @@ export interface BundleState {
   enabled: boolean
   /** Only for a scoped bundle that is on. */
   scope: BundleScope | null
+  /** Fixed for the role (always on, not switchable; FIXED_BUNDLES): never dropped along with another switch. */
+  fixed?: boolean
 }
 export type RoleDraft = Record<BundleId, BundleState>
 
@@ -36,7 +38,9 @@ export function includedIn(id: BundleId): BundleId[] {
 export function roleDraft(rights: RoleRightsDto): RoleDraft {
   const draft = {} as RoleDraft
   for (const id of BUNDLE_IDS) draft[id] = { enabled: false, scope: null }
-  for (const state of rights.bundles) draft[state.id] = { enabled: state.enabled, scope: state.enabled ? state.scope : null }
+  for (const state of rights.bundles) {
+    draft[state.id] = { enabled: state.enabled, scope: state.enabled ? state.scope : null, ...(state.fixed && { fixed: true }) }
+  }
   return draft
 }
 
@@ -59,14 +63,17 @@ export function switchOn(draft: RoleDraft, id: BundleId, role: RightsRole): { dr
   return { draft: next, pulledIn }
 }
 
-/** What switching the bundle off would take away as well (spec §3 „Dann entfällt auch: …“): the dependents that are on. */
+/**
+ * What switching the bundle off would take away as well (spec §3 „Dann entfällt auch: …“): the dependents that are on
+ * (not one fixed for the role: it stays, as the server keeps it).
+ */
 export function dropPreview(draft: RoleDraft, id: BundleId): BundleId[] {
-  return bundlesDroppedWith([id]).filter(other => draft[other].enabled)
+  return bundlesDroppedWith([id]).filter(other => draft[other].enabled && !draft[other].fixed)
 }
 
 /** Switches the bundle off with every switch that needs or includes it. */
 export function switchOff(draft: RoleDraft, id: BundleId): { draft: RoleDraft; dropped: BundleId[] } {
-  if (!draft[id].enabled) return { draft, dropped: [] }
+  if (!draft[id].enabled || draft[id].fixed) return { draft, dropped: [] }
   const dropped = dropPreview(draft, id)
   const next = { ...draft }
   for (const other of [id, ...dropped]) next[other] = { enabled: false, scope: null }

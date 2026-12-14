@@ -8,7 +8,9 @@ import { formatDate } from '~/utils/format'
  * „Notizen“ in the record: a table Datum | Information | Erzieher, newest first. Whoever keeps the child's attendance
  * adds a note (`canAddNotes`: not only who may change the record, never with read access only); the author, Leitung
  * and Träger change and delete it (`canEdit` per note, the server checks again). A new note starts with today and the acting person as educator (at the tablet the one who
- * unlocked it). `reload` re-reads the record; the busy flag stays on until it is done.
+ * unlocked it). A note marked „vertraulich“ comes only to its author, Leitung, Träger and holders of „Vertrauliches
+ * öffnen“ (the server leaves it out for everyone else) and carries a badge. `reload` re-reads the record; the busy flag
+ * stays on until it is done.
  */
 const props = defineProps<{ child: ChildRecordDto; lookups: ReturnType<typeof useChildLookups>; reload: () => Promise<unknown> }>()
 const { busy, run } = useBusyAction(props.reload)
@@ -21,7 +23,7 @@ const editing = ref<ChildNoteDto | null>(null)
 const error = ref('')
 // USelect needs a value: 0 = no educator, KEEP = the stored educator whose employee was deleted (only the saved name is left).
 const KEEP = -1
-const emptyForm = () => ({ date: todayIso(), text: '', educatorId: props.child.noteEducatorId ?? 0 })
+const emptyForm = () => ({ date: todayIso(), text: '', educatorId: props.child.noteEducatorId ?? 0, confidential: false })
 const form = reactive(emptyForm())
 watch(() => form.text, () => {
   error.value = ''
@@ -52,7 +54,9 @@ function openNew() {
 }
 function openEdit(note: ChildNoteDto) {
   editing.value = note
-  Object.assign(form, { date: note.date, text: note.text, educatorId: note.educatorEmployeeId ?? (note.educatorName ? KEEP : 0) })
+  Object.assign(form, {
+    date: note.date, text: note.text, educatorId: note.educatorEmployeeId ?? (note.educatorName ? KEEP : 0), confidential: note.confidential,
+  })
   error.value = ''
   open.value = true
 }
@@ -63,7 +67,7 @@ async function save() {
     return
   }
   const educatorEmployeeId = form.educatorId === KEEP ? 'keep' : form.educatorId || null
-  const body: ChildNoteInput = { date: form.date, text: form.text, educatorEmployeeId }
+  const body: ChildNoteInput = { date: form.date, text: form.text, educatorEmployeeId, confidential: form.confidential }
   const id = editing.value?.id
   const request = id === undefined
     ? () => $fetch<{ id: number }>(`/api/children/${props.child.id}/notes`, { method: 'POST', body })
@@ -111,6 +115,7 @@ const anyEditable = computed(() => props.child.notes.some(note => note.canEdit))
           <tr v-for="note in child.notes" :key="note.id" class="border-t border-gray-100">
             <td :class="[td, 'whitespace-nowrap']">{{ formatDate(note.date) }}</td>
             <td :class="[td, 'min-w-48']">
+              <UBadge v-if="note.confidential" color="warning" variant="subtle" size="sm" icon="i-lucide-lock" :label="n.confidential" class="mb-1" />
               <p class="whitespace-pre-line break-words">{{ note.text }}</p>
               <p class="mt-1 text-xs text-gray-500">{{ stamp(note) }}</p>
             </td>
@@ -136,6 +141,7 @@ const anyEditable = computed(() => props.child.notes.some(note => note.canEdit))
           <UFormField :label="n.educator">
             <USelect v-model="form.educatorId" :items="educatorItems" size="lg" class="w-full" />
           </UFormField>
+          <UCheckbox v-model="form.confidential" class="min-h-11 items-center" :label="n.confidential" :description="n.confidentialHint" />
           <p v-if="error" class="text-sm text-red-600" role="alert">{{ error }}</p>
           <div class="flex gap-2">
             <UButton type="submit" class="min-h-11" :label="de.common.save" :loading="busy" :disabled="busy" />

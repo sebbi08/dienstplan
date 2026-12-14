@@ -125,7 +125,7 @@ function seedChild() {
   db.insert(formEditors).values({ formId: bogen.id, employeeId: educator, grantedAt: AT }).run()
   db.insert(formReads).values({ formId: bogen.id, userId: leitung.id, openedAt: AT }).run()
   db.insert(childParentMeetings).values({ childId: child, date: '2026-10-10', start: 600, kind: 'development', note: 'Vater wirkte belastet', createdAt: AT }).run()
-  db.insert(childNotes).values({ childId: child, date: '2026-10-11', text: 'Mia hat heute viel gemalt', createdAt: AT }).run()
+  db.insert(childNotes).values({ childId: child, date: '2026-10-11', text: 'Mia hat heute viel gemalt', createdAt: AT, confidential: true }).run()
   const day = db.insert(childAttendanceDays).values({ childId: child, date: '2026-10-12', groupId: group }).returning().get()
   db.insert(childAttendanceStays).values({ dayId: day.id, arrived: 480, left: 900, pickedUpContactId: guardian.id, pickedUpBy: 'Maria Müller' }).run()
   db.insert(childPickupAnnouncements).values({ dayId: day.id, name: 'Tante Ilse' }).run()
@@ -519,7 +519,7 @@ describe('the Datenauskunft of a child', () => {
     expect(marks('bogen-verlauf')).toEqual([[], [DATA_EXPORT_MARK_LABELS.others]])
     expect(marks('bogen-anhaenge')).toEqual([[DATA_EXPORT_MARK_LABELS.others]])
     expect(marks('ifsg')).toEqual([[], [DATA_EXPORT_MARK_LABELS.others]])
-    expect(marks('notizen')).toEqual([[DATA_EXPORT_MARK_LABELS.others], []])
+    expect(marks('notizen')).toEqual([[DATA_EXPORT_MARK_LABELS.others], [DATA_EXPORT_MARK_LABELS.confidential]])
     // The Übersicht: header, German dates and headings, the marks and the Hinweise with both exceptions.
     expect(overview).toMatch(/^%PDF-1\.7 fake\n<!DOCTYPE html>/)
     expect(overview).toContain('Kind: Mia Müller')

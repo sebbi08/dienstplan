@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 import {
   BUNDLE_AREA_LABELS, BUNDLE_AREAS, BUNDLE_IDS, BUNDLES, RIGHTS_ROLES, bundlesDroppedWith,
-  bundlesPulledBy, isBundleId, isRightsRole, roleBundleMap, scopeFor, type BundleId, type BundleScope, type RightsRole,
+  bundlesPulledBy, isBundleId, isFixedBundle, isRightsRole, roleBundleMap, scopeFor, type BundleId, type BundleScope, type RightsRole,
 } from '../../shared/domain/permissionBundles'
 import { PERMISSIONS, can } from '../../shared/domain/permissions'
 import type {
@@ -18,7 +18,8 @@ import { accountRights, bundleOverrideRows, roleBundleRows } from './permissions
  * Gruppenleitung and Mitarbeiter per role and as exceptions per person; the Leitung may only allow or take away
  * „eintragen und Akten ändern“ for the Mitarbeiter of its facility (a Gruppenleitung has it from its role; only the
  * Träger takes it away). Saving keeps the stored state consistent: switching a bundle on pulls in what it needs
- * and includes, switching one off drops what needs or includes it.
+ * and includes, switching one off drops what needs or includes it. A switch fixed for the role (FIXED_BUNDLES: the
+ * Leitung's „Vertrauliches öffnen“) is never stored, set or dropped (400 fixed_bundle when a request names it).
  */
 
 type BundleMap = Map<BundleId, BundleScope | null>
@@ -36,9 +37,15 @@ export function rightsRole(value: string): RightsRole {
   return value as RightsRole
 }
 
-/** A bundle id from a request: 400 provider_only_right for a Träger-only right, 400 unknown_bundle for anything else unknown. */
-function checkedBundle(value: string): BundleId {
-  if (isBundleId(value)) return value
+/**
+ * A bundle id from a request: 400 provider_only_right for a Träger-only right, 400 unknown_bundle for anything else
+ * unknown, 400 fixed_bundle for a switch fixed for the role.
+ */
+function checkedBundle(value: string, role: RightsRole): BundleId {
+  if (isBundleId(value)) {
+    if (isFixedBundle(role, value)) throw new ServiceError(400, 'fixed_bundle')
+    return value
+  }
   if (PROVIDER_ONLY_KEYS.has(value)) throw new ServiceError(400, 'provider_only_right')
   throw new ServiceError(400, 'unknown_bundle')
 }
@@ -55,7 +62,7 @@ function roleRights(role: RightsRole, bundles: BundleMap): RoleRightsDto {
   const defaults = roleBundleMap(role)
   const states = BUNDLE_IDS.map(id => ({
     id, enabled: bundles.has(id), scope: bundles.get(id) ?? null,
-    defaultEnabled: defaults.has(id), defaultScope: defaults.get(id) ?? null,
+    defaultEnabled: defaults.has(id), defaultScope: defaults.get(id) ?? null, fixed: isFixedBundle(role, id),
   }))
   return {
     role, bundles: states,
@@ -80,10 +87,10 @@ export function getRights(db: Db): RightsDto {
  * need or include comes along (`pull`), what needs or includes a removed one goes (`drop`). A bundle switched on that
  * needs one switched off in the same request is 400 conflicting_bundles. A pulled-in bundle with scope takes the widest
  * scope of the switched-on bundles that pull it ('facility' over 'group'; null: none of them has one, the role's default
- * then applies).
+ * then applies). A switch fixed for the role is never dropped (it stays, without effect while what it needs is off).
  */
 function settle(
-  next: BundleMap, on: ReadonlySet<BundleId>, off: ReadonlySet<BundleId>,
+  next: BundleMap, on: ReadonlySet<BundleId>, off: ReadonlySet<BundleId>, role: RightsRole,
   pull: (id: BundleId, scope: BundleScope | null) => void, drop: (id: BundleId) => void,
 ): RightsChangeDto {
   const pullerScope = (id: BundleId): BundleScope | null => {
@@ -101,7 +108,7 @@ function settle(
   }
   const dropped: BundleId[] = []
   for (const id of bundlesDroppedWith(off)) {
-    if (next.has(id)) {
+    if (next.has(id) && !isFixedBundle(role, id)) {
       drop(id)
       dropped.push(id)
     }
@@ -113,6 +120,7 @@ function settle(
 function storeRole(db: Db, role: RightsRole, bundles: BundleMap): void {
   const defaults = roleBundleMap(role)
   const rows = BUNDLE_IDS.flatMap((id) => {
+    if (isFixedBundle(role, id)) return []
     const enabled = bundles.has(id)
     const scope = bundles.get(id) ?? null
     if (enabled === defaults.has(id) && (!enabled || scope === defaults.get(id))) return []
@@ -136,7 +144,7 @@ export function saveRoleRights(db: Db, role: RightsRole, input: readonly { id: s
   const off = new Set<BundleId>()
   const seen = new Set<BundleId>()
   for (const item of input) {
-    const id = checkedBundle(item.id)
+    const id = checkedBundle(item.id, role)
     const scope = checkedScope(item.scope)
     if (seen.has(id)) throw new ServiceError(400, 'duplicate_bundle')
     seen.add(id)
@@ -149,7 +157,7 @@ export function saveRoleRights(db: Db, role: RightsRole, input: readonly { id: s
       if (current.has(id)) off.add(id)
     }
   }
-  const change = settle(next, on, off, (id, scope) => next.set(id, scopeFor(id, scope, role)), id => next.delete(id))
+  const change = settle(next, on, off, role, (id, scope) => next.set(id, scopeFor(id, scope, role)), id => next.delete(id))
   storeRole(db, role, next)
   return { ...roleRights(role, roleMap(db, role)), ...change }
 }
@@ -199,10 +207,11 @@ function loadTarget(db: Db, actor: SessionUser, userId: number): Target {
   return { ...target, role: row.role }
 }
 
-function overrideMap(db: Db, userId: number): Map<BundleId, Override> {
+/** The person's stored exceptions; one for a switch fixed for the role (left from an earlier role) does not count. */
+function overrideMap(db: Db, userId: number, role: RightsRole): Map<BundleId, Override> {
   const result = new Map<BundleId, Override>()
   for (const row of bundleOverrideRows(db, userId)) {
-    if (isBundleId(row.bundle) && (row.effect === 'grant' || row.effect === 'revoke')) {
+    if (isBundleId(row.bundle) && !isFixedBundle(role, row.bundle) && (row.effect === 'grant' || row.effect === 'revoke')) {
       result.set(row.bundle, { effect: row.effect, scope: row.scope === 'group' || row.scope === 'facility' ? row.scope : null })
     }
   }
@@ -221,7 +230,7 @@ function withOverrides(role: BundleMap, overrides: ReadonlyMap<BundleId, Overrid
 
 function userRights(db: Db, actor: SessionUser, target: Target): UserRightsDto {
   const role = roleMap(db, target.role)
-  const overrides = overrideMap(db, target.id)
+  const overrides = overrideMap(db, target.id, target.role)
   const effective = accountRights(db, { id: target.id, role: target.role, facilityId: target.facilityId }).bundles
   return {
     userId: target.id,
@@ -233,7 +242,7 @@ function userRights(db: Db, actor: SessionUser, target: Target): UserRightsDto {
       override: overrides.get(id) ?? null,
       effective: { enabled: effective.has(id), scope: effective.get(id) ?? null },
     })),
-    editable: can(actor.permissions, 'rights.manage') ? [...BUNDLE_IDS] : [...LEITUNG_EDITABLE],
+    editable: (can(actor.permissions, 'rights.manage') ? [...BUNDLE_IDS] : [...LEITUNG_EDITABLE]).filter(id => !isFixedBundle(target.role, id)),
   }
 }
 
@@ -252,7 +261,7 @@ export function listRightsExceptions(db: Db, actor: SessionUser, facilityId: num
   for (const account of accounts) {
     const accountRole = account.role
     if (!isRightsRole(accountRole)) continue
-    const overrides = overrideMap(db, account.id)
+    const overrides = overrideMap(db, account.id, accountRole)
     if (!overrides.size) continue
     const role = roleMap(db, accountRole)
     result.push({
@@ -289,11 +298,11 @@ export function saveUserRights(
   const provider = can(actor.permissions, 'rights.manage')
   const role = roleMap(db, target.role)
   // A grant stored without scope counts with the scope it applies with, so resending it is no change.
-  const before = new Map<BundleId, Override>([...overrideMap(db, target.id)].map(([id, override]) => [id, override.effect === 'grant'
+  const before = new Map<BundleId, Override>([...overrideMap(db, target.id, target.role)].map(([id, override]) => [id, override.effect === 'grant'
     ? { ...override, scope: scopeFor(id, override.scope ?? role.get(id), target.role) } : override]))
   const next = new Map<BundleId, Override>()
   for (const item of input) {
-    const id = checkedBundle(item.bundle)
+    const id = checkedBundle(item.bundle, target.role)
     const effect = item.effect
     if (effect !== 'grant' && effect !== 'revoke') throw new ServiceError(400, 'invalid_effect')
     const scope = checkedScope(item.scope)
@@ -304,7 +313,7 @@ export function saveUserRights(
   const has = withOverrides(role, next)
   const on = new Set([...has.keys()].filter(id => !had.has(id)))
   const off = new Set([...had.keys()].filter(id => !has.has(id)))
-  const change = settle(has, on, off, (id, scope) => {
+  const change = settle(has, on, off, target.role, (id, scope) => {
     const granted = scopeFor(id, scope, target.role)
     if (role.has(id) && role.get(id) === granted) next.delete(id)
     else next.set(id, { effect: 'grant', scope: granted })

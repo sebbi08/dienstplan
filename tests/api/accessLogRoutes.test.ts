@@ -8,6 +8,7 @@ import { seedDefaults } from '../../server/db/seed'
 import { DEFAULT_KDF } from '../../server/lib/backupCrypto.mjs'
 import { BACKUP_KDF, setBackupPassword } from '../../server/services/backupEncryption'
 import { uploadDocument } from '../../server/services/childDocuments'
+import { addNote } from '../../server/services/childNotes'
 import { uploadEmployeeDocument } from '../../server/services/employeeDocuments'
 import { todayIso } from '../../shared/domain/dates'
 import type { AccessLogPageDto, SessionUser } from '../../shared/types/api'
@@ -115,6 +116,22 @@ describe('the Zugriffsprotokoll routes', () => {
     expect(entries().map(row => [row.action, row.actorName, row.device, row.subjectKind, row.subjectId, row.subjectLabel])).toEqual([
       ['child.open', 'Lena Leitung', 'office', 'child', child, 'Mia Müller'],
     ])
+  })
+
+  it('writes reading a confidential note of someone else with the record, once within 10 minutes, never its text', async () => {
+    const author = asChildViewer(addUser(db, 'anna', 'group_lead', addEmployee(db, 'Anna Autorin')))
+    const secret = addNote(db, author, child, { date: '2026-10-19', text: 'Verdacht auf Kindeswohlgefährdung', educatorEmployeeId: null, confidential: true })
+    addNote(db, author, child, { date: '2026-10-19', text: 'Hat gut gegessen', educatorEmployeeId: null })
+    await call('child', leitung, { params: { id: String(child) } }).result
+    await call('child', leitung, { params: { id: String(child) } }).result
+    // The author reads the own note without an entry; whoever may not read it gets no entry either.
+    await call('child', author, { params: { id: String(child) } }).result
+    const staff = addUser(db, 'sam', 'group_lead', addEmployee(db, 'Sam Staff'))
+    await call('child', staff, { params: { id: String(child) } }).result
+    expect(entries().filter(row => row.action === 'child.note').map(row => [row.actorName, row.subjectLabel, row.objectId, row.detail])).toEqual([
+      ['Lena Leitung', 'Mia Müller', secret, 'vertraulich'],
+    ])
+    expect(JSON.stringify(entries())).not.toContain('Verdacht')
   })
 
   it('writes downloading a confidential document as such, never its title', async () => {

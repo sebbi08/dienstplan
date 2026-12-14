@@ -43,7 +43,7 @@ export const BUNDLE_IDS = [
   'timeOwn', 'timeManage',
   'employeesView', 'employeesEdit', 'contractView', 'contractEdit', 'employeesDelete', 'talksManage',
   'personal', 'payrollSensitive', 'docsQualifications', 'docsRequired', 'docsOther', 'signRequests',
-  'childrenView', 'childrenAttendance', 'childrenEdit', 'childrenManage', 'childrenOwnAccount',
+  'childrenView', 'childrenAttendance', 'childrenEdit', 'childrenConfidential', 'childrenManage', 'childrenOwnAccount',
   'formsGroup', 'formsFill', 'formsManage', 'accidentsManage',
   'visitsManage', 'visitsApplicantsView',
   'teamMeetingsWrite', 'teamMeetingsRelease',
@@ -127,6 +127,9 @@ const SPECS: readonly Spec[] = [
   bundle('childrenView', 'children', 'ansehen', ['children.view'], true),
   bundle('childrenAttendance', 'children', 'Anwesenheit und Gruppenbuch', ['children.attendance'], true),
   bundle('childrenEdit', 'children', 'eintragen und Akten ändern', ['children.edit'], true),
+  // Since 2026-12-15 a switch of its own (before: part of „eintragen und Akten ändern“): fixed at the Leitung
+  // (FIXED_BUNDLES); the migration 0174_confidential_notes gave it to everybody who had „eintragen und Akten ändern“.
+  bundle('childrenConfidential', 'children', 'Vertrauliches öffnen (vertrauliche Dokumente und Notizen)', ['children.confidential']),
   bundle('childrenManage', 'children', 'verwalten (Abmelden, Belegung, Archiv, Vormerkungen)',
     ['children.manage', 'children.planned']),
   bundle('childrenOwnAccount', 'children', 'auch mit eigenem Zugang (nicht nur am Tablet)', ['children.ownAccount']),
@@ -265,6 +268,8 @@ export const BUNDLE_DEFAULTS: Record<RightsRole, readonly BundleId[]> = {
     // so it takes this default (no migration).
     'signRequests',
     'childrenView', 'childrenAttendance', 'childrenEdit', 'childrenManage', 'childrenOwnAccount',
+    // Since 2026-12-15, fixed (FIXED_BUNDLES): „Vertrauliches öffnen“.
+    'childrenConfidential',
     'formsGroup', 'formsFill', 'formsManage', 'accidentsManage',
     // Since 2026-11-25: „Infogespräche & Hospitationen“ (the applicants' view comes with it). A role whose settings were
     // stored before has no row for the switch, so it takes this default (no migration).
@@ -300,6 +305,23 @@ export const BUNDLE_DEFAULTS: Record<RightsRole, readonly BundleId[]> = {
     'childrenEdit', 'childrenOwnAccount', 'templatesView', 'notesView', 'notesWrite', 'formsGroup',
     'contactsView',
   ],
+}
+
+/**
+ * Switches a role always has (2026-12-15 „Vertrauliches öffnen“: fixed at the Leitung as the Träger's rights are): on in
+ * the Grundeinstellung; a stored setting or a person's exception cannot change them (the rights service refuses one,
+ * 400 fixed_bundle); the rights page shows them ticked and locked. They still need what they require (without „Kinder:
+ * ansehen“ no record, so nothing confidential either).
+ */
+export const FIXED_BUNDLES: Record<RightsRole, readonly BundleId[]> = {
+  admin: ['childrenConfidential'],
+  group_lead: [],
+  observer: [],
+}
+
+/** Whether the switch is fixed for the role (`FIXED_BUNDLES`). */
+export function isFixedBundle(role: RightsRole, id: BundleId): boolean {
+  return FIXED_BUNDLES[role].includes(id)
 }
 
 /**
@@ -346,10 +368,11 @@ function isScope(value: unknown): value is BundleScope {
 export function roleBundleMap(role: RightsRole, rows: readonly RoleBundleSetting[] = []): Map<BundleId, BundleScope | null> {
   const bundles = new Map<BundleId, BundleScope | null>(BUNDLE_DEFAULTS[role].map(id => [id, scopeFor(id, null, role)]))
   for (const row of rows) {
-    if (!isBundleId(row.bundle)) continue
+    if (!isBundleId(row.bundle) || isFixedBundle(role, row.bundle)) continue
     if (row.enabled) bundles.set(row.bundle, scopeFor(row.bundle, row.scope, role))
     else bundles.delete(row.bundle)
   }
+  for (const id of FIXED_BUNDLES[role]) bundles.set(id, scopeFor(id, null, role))
   return bundles
 }
 
@@ -390,7 +413,8 @@ const SCOPED_KEYS = BUNDLES.filter(def => def.scoped).flatMap(def => def.keys)
 
 /**
  * What an account may do (spec Teil 2 §5): the Träger everything, the tablet role nothing (its own guards decide),
- * Leitung, Gruppenleitung and Mitarbeiter: the role's settings (else the defaults) → the person's exceptions (grant
+ * Leitung, Gruppenleitung and Mitarbeiter: the role's settings (else the defaults; a fixed switch always on) → the
+ * person's exceptions (none for a fixed switch; grant
  * adds, revoke removes) → included bundles added (not one an exception revoked) and bundles without their required or
  * included bundles dropped → expanded to keys with the baseline → closed under requires/implies
  * (`resolvePermissions`) → Träger-only keys removed.
@@ -408,7 +432,7 @@ export function effectiveRights(input: PermissionInput): EffectiveRights {
   const bundles = roleBundleMap(role, input.roleBundles)
   const revoked = new Set<BundleId>()
   for (const override of input.overrides ?? []) {
-    if (!isBundleId(override.bundle)) continue
+    if (!isBundleId(override.bundle) || isFixedBundle(role, override.bundle)) continue
     if (override.effect === 'revoke') {
       bundles.delete(override.bundle)
       revoked.add(override.bundle)

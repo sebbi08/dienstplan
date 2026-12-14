@@ -41,7 +41,8 @@ export interface DataExportPeople {
  * of others; redacting is the Träger's job, the app marks only):
  * - `others`: the entry also concerns other people (an accident report naming another child, a group book text about
  *   several children, team minutes, the person's own accesses to other records …);
- * - `confidential`: kept confidential in the app (a confidential document, the note of a parent meeting, a contact ban);
+ * - `confidential`: kept confidential in the app (a confidential document or note, the note of a parent meeting, a
+ *   contact ban);
  * - `recipients`: who opened or changed the data – the recipients of Art. 15 Abs. 1 lit. c DSGVO; names other accounts.
  */
 export const DATA_EXPORT_MARKS = ['others', 'confidential', 'recipients'] as const
@@ -95,7 +96,7 @@ export function dataExportHints(kind: DataExportKind): string[] {
       : []),
     `Ausnahme 1 – Geheimnisse: Passwörter, PINs und vergleichbare Schlüssel werden nie ausgegeben, nur „${SECRET_SET}“ oder „${SECRET_NOT_SET}“.`,
     `Ausnahme 2 – Daten anderer Personen: Einträge, die auch andere Personen betreffen, sind markiert mit „${DATA_EXPORT_MARK_LABELS.others}“. Angaben über andere Personen können zu deren Schutz geschwärzt oder weggelassen sein (Art. 15 Abs. 4 DSGVO).`,
-    `Vertraulich geführte Einträge (z. B. vertrauliche Dokumente, Notizen zu Elterngesprächen, ein Kontaktverbot) sind markiert mit „${DATA_EXPORT_MARK_LABELS.confidential}“; vertrauliche Dateien stehen im Ordner „Dokumente/${CONFIDENTIAL_FOLDER}“.`,
+    `Vertraulich geführte Einträge (z. B. vertrauliche Dokumente und Notizen, Notizen zu Elterngesprächen, ein Kontaktverbot) sind markiert mit „${DATA_EXPORT_MARK_LABELS.confidential}“; vertrauliche Dateien stehen im Ordner „Dokumente/${CONFIDENTIAL_FOLDER}“.`,
     `Wer die Daten geöffnet oder geändert hat (Zugriffsprotokoll, Änderungsprotokolle, „geändert von“), gehört zur Auskunft über die Empfänger (Art. 15 Abs. 1 lit. c DSGVO); diese Bereiche sind markiert mit „${DATA_EXPORT_MARK_LABELS.recipients}“. Das Zugriffsprotokoll reicht 12 Monate zurück.`,
     ...(kind === 'child'
       ? ['Gemeinsame Texte (Gruppenbuch, Protokolle der Teamsitzungen, Notizen der Einrichtung) und Texte zu anderen Kindern derselben Einrichtung (Bögen, Unfallanzeigen, Notizen, Elterngespräche) wurden nach dem Namen des Kindes durchsucht. Die Treffer können auch ein anderes Kind mit demselben Namen meinen; eine Erwähnung mit Spitznamen oder Abkürzung wird nicht gefunden.']
