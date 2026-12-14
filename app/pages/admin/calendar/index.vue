@@ -14,7 +14,7 @@ import { mayAddPersonEvent, personEventBlockedNote, showsPersonEventLegend } fro
 import { calendarPrintItems } from '~/utils/calendarPrint'
 import { attendanceIdOf } from '~/utils/eventRequirements'
 import { SHOW_REQUESTS_KEY, requestCells, requestText, showRequestsFrom } from '~/utils/calendarRequests'
-import { errorMessage } from '~/utils/errors'
+import { errorCode, errorMessage } from '~/utils/errors'
 import { formatDateTime, formatDayShort } from '~/utils/format'
 import { calendarTabs, LEAVE_LIST_PATH } from '~/utils/areaTabs'
 
@@ -31,28 +31,47 @@ import { calendarTabs, LEAVE_LIST_PATH } from '~/utils/areaTabs'
  * - the leave overview (Leitung, Träger): the notice on remaining leave („Hinweis auf Resturlaub ‹Jahr›“).
  */
 const route = useRoute()
-const router = useRouter()
 const year = ref(Number(route.query.year) || parseIsoDate(todayIso()).year)
-// The year stays in the address, so the tabs (AreaTabs keep) and a reload keep it.
-watch(year, value => router.replace({ query: { ...route.query, year: String(value) } }))
 const { can: canTab } = useCan()
 const editor = computed(() => canTab('calendar.edit'))
-const { data: leaveSettings } = await useFetch<LeaveSettingsDto>('/api/leave-settings')
+// The planner flag (the tabs, the menu's count) from the layout's /api/leave-settings – no request of its own.
+const { data: leaveSettings } = useNuxtData<LeaveSettingsDto>('leave-settings')
 const isPlanner = computed(() => !!leaveSettings.value?.isPlanner)
-const { data: calendarData, refresh: refreshCalendar } = await useFetch<YearCalendarDto>('/api/calendar', { query: { year }, enabled: editor })
-const { data: planning, error: planningError, refresh: refreshPlanning } = await useFetch<LeavePlanningDto | LeavePlanningSummaryDto>('/api/leave-planning', {
-  query: { year, summary: computed(() => (editor.value ? '1' : undefined)) }, enabled: isPlanner,
-})
+/**
+ * The year's calendar and leave planning in one go – both requests at once, and the grid and the counts switch to a new
+ * year together. The planning only with leave.plan; while leave requests are off (or the account plans elsewhere) the
+ * server refuses it and there is none (LEAVE_PLANNING_OFF), any other error shows.
+ */
+const LEAVE_PLANNING_OFF = ['leave_requests_off', 'not_leave_planner']
+const requestFetch = useRequestFetch()
+interface Loaded {
+  calendarData: YearCalendarDto | null
+  planning: LeavePlanningDto | LeavePlanningSummaryDto | null
+  planningError: string | null
+}
+const { data: loaded, error: loadError, refresh: reload } = await useAsyncData<Loaded>('admin-calendar', async () => {
+  const shownYear = year.value
+  const [calendarData, leave] = await Promise.all([
+    editor.value ? requestFetch<YearCalendarDto>('/api/calendar', { query: { year: shownYear } }) as Promise<YearCalendarDto> : null,
+    canTab('leave.plan')
+      ? requestFetch<LeavePlanningDto | LeavePlanningSummaryDto>('/api/leave-planning', { query: { year: shownYear, summary: editor.value ? '1' : undefined } })
+          .then((planning): Pick<Loaded, 'planning'> & { error: string | null } => ({ planning, error: null }), (error: unknown) => ({
+            planning: null, error: LEAVE_PLANNING_OFF.includes(errorCode(error) ?? '') ? null : errorMessage(error),
+          }))
+      : { planning: null, error: null },
+  ])
+  return { calendarData, planning: leave.planning, planningError: leave.error }
+}, { watch: [year] })
+const planning = computed<Loaded['planning']>(() => loaded.value?.planning ?? null)
+const planningError = computed<string | null>(() => loaded.value?.planningError ?? null)
 /** The calendar shown: whoever edits it gets it with the Termine, a planner without calendar.edit the leave planning's. */
-const calendar = computed<YearCalendarDto | null>(() => calendarData.value
-  ?? (planning.value && 'calendar' in planning.value ? planning.value.calendar : null))
+const calendar = computed<YearCalendarDto | null>(() => {
+  const leave = planning.value
+  return loaded.value?.calendarData ?? (leave && 'calendar' in leave ? leave.calendar : null)
+})
 /** Reloads what the viewer sees (a decision or the limit also changes the menu's count of open requests). */
 async function refresh() {
-  await Promise.all([
-    editor.value ? refreshCalendar() : undefined,
-    isPlanner.value ? refreshPlanning() : undefined,
-    isPlanner.value ? refreshNuxtData('leave-settings') : undefined,
-  ])
+  await Promise.all([reload(), planning.value ? refreshNuxtData('leave-settings') : undefined])
 }
 const run = useAction(refresh)
 const confirm = useConfirm()
@@ -237,10 +256,14 @@ async function attendanceSaved() {
 
 <template>
   <div class="space-y-4">
-    <AreaTabs :tabs="calendarTabs(canTab, { planner: isPlanner })" :keep="['year']" />
+    <AreaTabs :tabs="calendarTabs(canTab, { planner: isPlanner })" :query="{ year: String(year) }" />
     <div class="flex flex-wrap items-center gap-3">
-      <h1 class="text-2xl font-semibold">{{ de.calendar.title }}</h1>
-      <HelpLink v-if="canTab('leave.overview')" topic="leavePlanning" />
+      <!-- Only the notice on remaining leave (the leave overview alone): no calendar to name. -->
+      <h1 class="text-2xl font-semibold">{{ editor || calendar ? de.calendar.title : de.nav.calendarLeave }}</h1>
+      <!-- „?“: deciding leave for the planners, the Termine for the calendar's editors, else the notice on remaining leave. -->
+      <template v-if="planning"><HelpLink topic="leavePlanning" /></template>
+      <template v-else-if="editor"><HelpLink topic="calendar" /></template>
+      <template v-else-if="canTab('leave.overview')"><HelpLink topic="leaveNotice" /></template>
       <YearNav v-model="year" />
       <template v-if="editor">
         <!-- What the printout shows: all groups one after another (each on its own pages) or one group. -->
@@ -260,8 +283,9 @@ async function attendanceSaved() {
     </NuxtLink>
 
     <!-- The leave planners: the open requests to decide (at the top), „Abwesenheit eintragen“ and the limit. -->
-    <UAlert v-if="isPlanner && planningError" color="warning" variant="soft" :title="errorMessage(planningError)" />
-    <CalendarLeavePlanning v-if="isPlanner && planning" :planning="planning" :employees="calendar?.employees ?? []" @changed="refresh" />
+    <UAlert v-if="loadError" color="warning" variant="soft" :title="errorMessage(loadError)" />
+    <UAlert v-if="planningError" color="warning" variant="soft" :title="planningError" />
+    <CalendarLeavePlanning v-if="planning" :planning="planning" :employees="calendar?.employees ?? []" @changed="refresh" />
 
     <template v-if="calendar">
       <p v-if="editor" class="text-sm text-gray-500">{{ de.year.adminOnly }} {{ de.calendar.clickHint }}</p>

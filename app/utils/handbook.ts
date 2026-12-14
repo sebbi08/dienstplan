@@ -159,6 +159,10 @@ export const HELP_TOPICS = {
   templates: { handbook: 'wochen-und-tagesvorlagen' },
   coverage: { handbook: 'pflichtdienste-und-oeffnungszeiten' },
   leavePlanning: { handbook: 'urlaubsantraege-entscheiden' },
+  // „Kalender & Urlaub“ → „Kalender“ without the leave planning: the Termine (calendar.edit), else the notice on
+  // remaining leave (the leave overview alone).
+  calendar: { handbook: 'termin-eintragen' },
+  leaveNotice: { handbook: 'urlaubsanspruch-und-zusatztage' },
   closures: { handbook: 'schliesszeiten' },
   time: { handbook: 'zeiterfassung' },
   childRecord: { handbook: 'die-kinderakte' },

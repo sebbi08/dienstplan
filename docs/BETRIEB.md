@@ -4634,7 +4634,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   „Gelesen und verstanden“, Team-Dienstplan und Kalender, Teamsitzungen/Notizen/Kontakte (falls freigeschaltet) und
   Unfall melden.
 - **„?“ an wichtigen Seiten:** Dienstplan, Dienstplanvorlagen (Liste und Editor), Pflichtdienste, Kalender & Urlaub
-  (Reiter „Kalender“ und „Alle Anträge und Urlaube“), Schließzeiten, Zeiterfassung, Kinderakte und Rechte und Rollen haben neben dem Titel ein kleines **?**. Es öffnet in
+  (Reiter „Kalender“: wer Urlaub plant „Urlaubsanträge entscheiden“, wer nur den Kalender bearbeitet „Termin eintragen“,
+  wer nur die Urlaubsübersicht hat „Urlaubsanspruch“; Reiter „Alle Anträge und Urlaube“), Schließzeiten, Zeiterfassung, Kinderakte und Rechte und Rollen haben neben dem Titel ein kleines **?**. Es öffnet in
   einem neuen Tab das passende Kapitel des Handbuchs (Leitung und Träger); auf „Dienstplan“, „Mein Dienstplan“ und „Mein
   Urlaub“ führt es Mitarbeitende zum passenden Teil der Anleitung. Am Tablet gibt es das „?“ nicht.
 - **Wer die Seiten öffnet** (auch über die Adresse und als PDF): das Handbuch mit seinen Ausdrucken nur Leitung und

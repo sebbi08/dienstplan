@@ -62,6 +62,8 @@ const eventLayout = computed(() => {
 const nameStyle = computed(() => (props.rowHeight
   ? { height: `${props.rowHeight - 2}px`, fontSize: `${Math.min(14, Math.max(9, props.rowHeight - 3))}px`, lineHeight: 1 }
   : undefined))
+/** The name inside its cell (print): the cell's line height, which the print styles would set to 1.25 for the span. */
+const nameLineStyle = computed(() => (props.rowHeight ? { lineHeight: 1 } : undefined))
 const dayStyle = computed(() => (props.rowHeight ? { height: `${props.rowHeight - 2}px` } : undefined))
 const weekdayStyle = computed(() => (props.rowHeight ? { fontSize: '8px', lineHeight: 1 } : undefined))
 const dayNumberStyle = computed(() => (props.rowHeight ? { fontSize: '11px', lineHeight: 1 } : undefined))
@@ -184,8 +186,12 @@ function headerTitle(date: string): string | undefined {
           class="border border-gray-300 px-1" :class="[STICKY_COLUMN, employee.color ? groupColorClasses[employee.color] : 'bg-white', rowHeight ? 'py-0' : 'py-0.5']"
           :style="nameStyle" :title="employee.name"
         >
-          <!-- Cut off inside, so the cell itself does not clip the layer that covers its borders. -->
-          <span class="block truncate">{{ employee.name }}</span>
+          <!--
+            Cut off inside, so the cell itself does not clip the layer that covers its borders. In print the span needs the
+            cell's line height inline too: the print styles give every element of a table 1.25 (taller rows, a month
+            spilling onto the next page).
+          -->
+          <span class="block truncate" :style="nameLineStyle">{{ employee.name }}</span>
         </td>
         <td
           v-for="date in dates" :key="date" class="relative border border-gray-300 p-0" :style="dayStyle"

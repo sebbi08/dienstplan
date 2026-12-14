@@ -237,7 +237,7 @@ export const de = {
   },
   /** „Kalender & Urlaub“ → „Alle Anträge und Urlaube“ and its print view. */
   leaveYearList: {
-    tabPlanning: 'Planung', tabAll: 'Alle Anträge und Urlaube', tabsLabel: 'Ansicht',
+    tabAll: 'Alle Anträge und Urlaube',
     title: (year: number) => `Alle Anträge und Urlaube ${year}`,
     employee: 'Mitarbeiter:in', kind: 'Art', status: 'Status', all: 'alle',
     // Fortbildung and Schule only as requests: their days are no leave, so never among the „Urlaubstage“.

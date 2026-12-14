@@ -3,9 +3,10 @@ import type { PermissionKey } from '#shared/domain/permissions'
 import { de } from '~/locales/de'
 
 /**
- * Former menu entries that live as a tab of another page now (smaller „Mehr“): Kalender | Urlaubsplanung | Schließzeiten,
- * Mitarbeiter | Krankheitstage, Benutzer | Rechte und Rollen. Each tab is a page of its own (its address under the main
- * page), or a `?tab=` of the page; the old addresses send there (`movedLocation`).
+ * Former menu entries that live as a tab of another page now (smaller „Mehr“): Kalender | Alle Anträge und Urlaube
+ * (formerly „Urlaubsplanung“) | Schließzeiten, Mitarbeiter | Krankheitstage, Benutzer | Rechte und Rollen. Each tab is
+ * a page of its own (its address under the main page), or a `?tab=` of the page; the old addresses send there
+ * (`movedLocation`, `leavePlanningLocation`).
  */
 export interface AreaTab {
   label: string

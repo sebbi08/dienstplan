@@ -188,21 +188,35 @@ describe('„Kalender & Urlaub“ (formerly „Kalender“ and „Urlaubsplanung
   it('shows each part of the year calendar by its right, as on the two former pages', () => {
     const calendar = page('admin/calendar/index.vue')
     // The calendar with Termine only for calendar.edit; the leave planning only for the planners (with the calendar of
-    // the leave planning, without Termine, for a planner without calendar.edit).
-    expect(calendar).toContain("useFetch<YearCalendarDto>('/api/calendar', { query: { year }, enabled: editor })")
-    expect(calendar).toMatch(/useFetch<LeavePlanningDto \| LeavePlanningSummaryDto>\('\/api\/leave-planning', \{\s*query: \{ year, summary: computed\(\(\) => \(editor\.value \? '1' : undefined\)\) \}, enabled: isPlanner,/)
-    expect(calendar).toContain('<CalendarLeavePlanning v-if="isPlanner && planning"')
+    // the leave planning, without Termine, for a planner without calendar.edit) – both requested at once, in one
+    // useAsyncData watching the year, so the grid and the counts never show different years.
+    expect(calendar).toContain("await useAsyncData<Loaded>('admin-calendar', async () => {")
+    expect(calendar).toContain("editor.value ? requestFetch<YearCalendarDto>('/api/calendar', { query: { year: shownYear } }) as Promise<YearCalendarDto> : null,")
+    expect(calendar).toContain("canTab('leave.plan')\n      ? requestFetch<LeavePlanningDto | LeavePlanningSummaryDto>('/api/leave-planning', { query: { year: shownYear, summary: editor.value ? '1' : undefined } })")
+    expect(calendar).toContain('const [calendarData, leave] = await Promise.all([')
+    expect(calendar).toContain('}, { watch: [year] })')
+    // Leave requests off or no planner there: no planning and no error; the planner flag from the layout's request.
+    expect(calendar).toContain("const LEAVE_PLANNING_OFF = ['leave_requests_off', 'not_leave_planner']")
+    expect(calendar).toContain("useNuxtData<LeaveSettingsDto>('leave-settings')")
+    expect(calendar).not.toContain("useFetch<LeaveSettingsDto>('/api/leave-settings')")
+    expect(calendar).toContain('<CalendarLeavePlanning v-if="planning"')
     expect(calendar).toContain(':editable="editor"')
     expect(calendar).toContain(':no-events="!editor"')
     expect(calendar).toContain('<section v-if="editor" class="max-w-4xl space-y-3">')
     expect(calendar).toContain('<template v-if="editor">')
     expect(calendar).toContain(`<LeaveForfeitList v-if="canTab('leave.overview')"`)
-    // The tab pages carry the tab bar and keep the year.
+    // Without a calendar (the leave overview alone) the heading names the area; the „?“ fits what the viewer does.
+    expect(calendar).toContain('{{ editor || calendar ? de.calendar.title : de.nav.calendarLeave }}')
+    expect(calendar).toMatch(/<template v-if="planning"><HelpLink topic="leavePlanning" \/><\/template>\s*<template v-else-if="editor"><HelpLink topic="calendar" \/><\/template>\s*<template v-else-if="canTab\('leave\.overview'\)"><HelpLink topic="leaveNotice" \/><\/template>/)
+    // The tab pages carry the tab bar with the shown year; the year is not written into the address (no route change: the
+    // anchor #offene-antraege stays, „Offen für dich“ does not reload).
     for (const path of ['admin/calendar/index.vue', 'admin/calendar/leave.vue', 'admin/calendar/closures.vue']) {
-      expect(page(path), path).toMatch(/<AreaTabs :tabs="calendarTabs\(\w+, \{ planner: isPlanner \}\)" :keep="\['year'\]" \/>/)
+      expect(page(path), path).toMatch(/<AreaTabs :tabs="calendarTabs\(\w+, \{ planner: isPlanner \}\)" :query="\{ year: String\(year\) \}" \/>/)
     }
+    for (const path of ['admin/calendar/index.vue', 'admin/calendar/leave.vue']) expect(page(path), path).not.toContain('router.replace')
     // „Alle Anträge und Urlaube“ only for the planners (anyone else goes to the year calendar).
-    expect(page('admin/calendar/leave.vue')).toContain('if (!isPlanner.value) await navigateTo({ path: CALENDAR_PATH, query: route.query }, { replace: true })')
+    expect(page('admin/calendar/leave.vue')).toContain("if (!can('leave.plan')) await navigateTo({ path: CALENDAR_PATH, query: route.query }, { replace: true })")
+    expect(page('admin/calendar/leave.vue')).not.toContain('useFetch')
   })
 })
 

@@ -98,7 +98,7 @@ const mayRequirement = computed(() => canTab('employees.edit') && canTab('plan.e
 
 <template>
   <div class="max-w-4xl space-y-6">
-    <AreaTabs :tabs="calendarTabs(canTab, { planner: isPlanner })" :keep="['year']" />
+    <AreaTabs :tabs="calendarTabs(canTab, { planner: isPlanner })" :query="{ year: String(year) }" />
     <div class="flex flex-wrap items-center gap-3">
       <h1 class="text-2xl font-semibold">{{ de.closures.title }}</h1>
       <HelpLink topic="closures" />
