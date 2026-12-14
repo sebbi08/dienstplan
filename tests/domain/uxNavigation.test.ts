@@ -186,7 +186,8 @@ describe('„Kalender & Urlaub“ (formerly „Kalender“ and „Urlaubsplanung
   })
 
   it('shows each part of the year calendar by its right, as on the two former pages', () => {
-    const calendar = page('admin/calendar/index.vue')
+    // Line endings normalised: one assertion spans two lines, and a Windows checkout may have CRLF.
+    const calendar = page('admin/calendar/index.vue').replace(/\r\n/g, '\n')
     // The calendar with Termine only for calendar.edit; the leave planning only for the planners (with the calendar of
     // the leave planning, without Termine, for a planner without calendar.edit) – both requested at once, in one
     // useAsyncData watching the year, so the grid and the counts never show different years.

@@ -43,7 +43,7 @@ const NONE = [
   'facilities/[id].put.ts', 'facilities/[id]/capacity.put.ts', 'facilities/[id]/group-read-access.get.ts',
   'facilities/[id]/groups.get.ts', 'facilities/[id]/groups.post.ts', 'facilities/active.put.ts', 'groups/[id].delete.ts',
   'groups/[id].put.ts', 'groups/[id]/school-children.put.ts', 'leave-settings/module.put.ts', 'retention/due.post.ts',
-  'retention/index.get.ts', 'retention/items.delete.ts',
+  'retention/export-people.get.ts', 'retention/export.get.ts', 'retention/index.get.ts', 'retention/items.delete.ts',
   // The rights page (Rechte und Rollen Teil 2): installation-wide, the Träger's.
   'rights.get.ts', 'rights/roles/[role].put.ts', 'rights/roles/[role]/reset.post.ts',
   // The category names of all facilities, for the Träger's templates for all facilities.
