@@ -1,6 +1,6 @@
 import { mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type Database from 'better-sqlite3'
 import { nightlyBackupName } from '../../shared/domain/backupEncryption'
 import type { IsoDate } from '../../shared/domain/types'
@@ -46,19 +46,66 @@ export async function backupRecipientKey(file: string): Promise<Buffer | null> {
 
 /**
  * Temporary copies of the database (the download, „Passwort prüfen“): in the data volume beside the database
- * (`/data/tmp` in the container), not in the system's /tmp, and emptied at every start (clearBackupTemp) – a plain copy
- * left by a crash does not stay. BACKUP_TEMP_DIR overrides it.
+ * (`/data/tmp` in the container), not in the system's /tmp; what a crash left there is removed at every start
+ * (prepareBackupTemp). BACKUP_TEMP_DIR overrides it.
  */
 export function backupTempDir(): string {
-  if (process.env.BACKUP_TEMP_DIR) return process.env.BACKUP_TEMP_DIR
-  if (process.env.DATABASE_PATH) return join(dirname(process.env.DATABASE_PATH), 'tmp')
+  if (process.env.BACKUP_TEMP_DIR) return resolve(process.env.BACKUP_TEMP_DIR)
+  if (process.env.DATABASE_PATH) return join(dirname(resolve(process.env.DATABASE_PATH)), 'tmp')
   return join(tmpdir(), 'dienstplan-tmp')
 }
 
-/** Empties the folder of temporary copies (at the server's start, before anything uses it). */
+/** The names this app gives its temporary copies (with what writing them leaves: .part, .plain.tmp, -wal …). */
+const TEMP_NAME = /^(download-[\w.-]+\.sicherung(\.plain\.tmp|\.part)?|pruefung-[\w.-]+\.db(\.part|-wal|-shm|-journal)?)$/
+
+/** `inner` is `outer` or lies inside it (the paths resolved; Windows ignores case). */
+function within(inner: string, outer: string): boolean {
+  const fold = (path: string) => (process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path))
+  const rel = relative(fold(outer), fold(inner))
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+}
+
+/**
+ * Why the temporary folder must not be used, null when it is fine: it must not be the database's folder or the backup
+ * folder, nor contain the database or the backups (a wrong BACKUP_TEMP_DIR, e.g. /data). Shown on the tab.
+ */
+export function unsafeBackupTempDir(dir: string = backupTempDir()): string | null {
+  const database = process.env.DATABASE_PATH ? resolve(process.env.DATABASE_PATH) : null
+  const backups = process.env.BACKUP_DIR ? resolve(process.env.BACKUP_DIR) : null
+  // The database's own folder contains it, so this refuses that folder too.
+  if (database && within(database, dir)) return `${dir} contains the database`
+  if (backups && (within(backups, dir) || within(dir, backups))) return `${dir} is or contains the backup folder, or lies in it`
+  return null
+}
+
+/**
+ * Removes this app's temporary copies a crash may have left (only those names – never the folder itself or anything
+ * else in it). Refuses an unsafe folder (unsafeBackupTempDir).
+ */
 export async function clearBackupTemp(dir: string = backupTempDir()): Promise<void> {
-  await rm(dir, { recursive: true, force: true })
+  const unsafe = unsafeBackupTempDir(dir)
+  if (unsafe) throw new Error(`Temporary backup folder refused: ${unsafe}`)
   await mkdir(dir, { recursive: true })
+  for (const name of await readdir(dir)) if (TEMP_NAME.test(name)) await rm(join(dir, name), { force: true })
+}
+
+let tempReady: Promise<void> | null = null
+
+/** At the server's start: the clean-up of the temporary folder, which every later use waits for (backupTempFolder). */
+export function prepareBackupTemp(): Promise<void> {
+  tempReady = clearBackupTemp()
+  tempReady.catch(error => console.error('Temporary backup folder:', error instanceof Error ? error.message : error))
+  return tempReady
+}
+
+/** The temporary folder, once the start's clean-up is done; refused (an error) when it is unsafe. */
+export async function backupTempFolder(): Promise<string> {
+  if (tempReady) await tempReady.catch(() => {})
+  const dir = backupTempDir()
+  const unsafe = unsafeBackupTempDir(dir)
+  if (unsafe) throw new Error(`Temporary backup folder refused: ${unsafe}`)
+  await mkdir(dir, { recursive: true })
+  return dir
 }
 
 let queue: Promise<unknown> = Promise.resolve()
@@ -118,13 +165,19 @@ export async function encryptPlainBackups(dir: string, recipient: BackupRecipien
   let encrypted = 0
   const problems: BackupProblemDto[] = []
   const backups = await listNightlyBackups(dir)
-  const encryptedDays = new Set(backups.filter(backup => backup.encrypted).map(backup => backup.date))
+  const plainDays = new Set(backups.filter(backup => !backup.encrypted).map(backup => backup.date))
+  const keptDays = new Set<IsoDate>()
+  for (const backup of backups.filter(item => item.encrypted && plainDays.has(item.date))) {
+    const key = await backupRecipientKey(join(dir, backup.name))
+    if (key && key.equals(recipient.publicKey)) keptDays.add(backup.date)
+  }
   for (const backup of backups) {
     if (backup.encrypted) continue
     try {
-      // One backup per day: an encrypted one of the same day (made later, e.g. the fresh one after „vergessen“) is the
-      // newer state and replaces the plain one.
-      if (!encryptedDays.has(backup.date)) await encryptFile(join(dir, backup.name), join(dir, nightlyBackupName(backup.date, true)), recipient)
+      // One backup per day: an encrypted one of the same day under the current key (made later, e.g. the fresh one
+      // after „vergessen“, or left by an interrupted encryption) is the newer state and replaces the plain one. One
+      // under another key is replaced by the plain one, encrypted – the same day, opened by the current password.
+      if (!keptDays.has(backup.date)) await encryptFile(join(dir, backup.name), join(dir, nightlyBackupName(backup.date, true)), recipient)
       await rm(join(dir, backup.name))
       encrypted++
     }

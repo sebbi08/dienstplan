@@ -2,7 +2,8 @@ import { todayIso } from '../../shared/domain/dates'
 import { checkpointWal, migrateDb } from '../db/client'
 import { assertSecretConfigured } from '../lib/secretBox'
 import { ensureInitialAdmin, resetAdminFromEnv, seedDefaults } from '../db/seed'
-import { clearBackupTemp, runDailyBackup } from '../services/backup'
+import { prepareBackupTemp, runDailyBackup } from '../services/backup'
+import { reportMissingBackupWorker } from '../services/backupJobs'
 import { backupRecipient } from '../services/backupEncryption'
 import { runDaily } from '../services/dailyRun'
 import { runClosureTrainingHeal } from '../services/closureTrainingHeal'
@@ -60,8 +61,10 @@ export default defineNitroPlugin(() => {
     .then(judged => judged > 0 && console.info(`Judged ${judged} stored file(s) for form fields.`))
     .catch(error => console.error('Judging stored files for form fields stopped', error))
 
-  // Temporary copies of the database (download, „Passwort prüfen“) a crash may have left: gone before anything runs.
-  void clearBackupTemp().catch(error => console.error('Clearing the temporary backup folder failed', error))
+  // Temporary copies of the database (download, „Passwort prüfen“) a crash may have left: removed before they are
+  // used (they wait for it). And the worker of the backup jobs: missing, it is logged now, not first at a change.
+  void prepareBackupTemp()
+  reportMissingBackupWorker()
 
   const backupDir = process.env.BACKUP_DIR
   if (backupDir) {

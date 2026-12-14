@@ -14,10 +14,10 @@ import { scryptInPool } from '../lib/password'
 import { logAccess } from './accessLog'
 import { readSetting, writeSetting } from './appSettings'
 import {
-  backupRecipientKey, backupTempDir, createEncryptedBackup, listNightlyBackups, nightlyProblems, rotateBackups,
+  backupRecipientKey, backupTempFolder, createEncryptedBackup, listNightlyBackups, nightlyProblems, rotateBackups, unsafeBackupTempDir,
   type NightlyBackup,
 } from './backup'
-import { currentBackupJob, refuseWhileJobRuns, runInWorker, startBackupJob, type WorkerStep } from './backupJobs'
+import { backupWorkerFile, currentBackupJob, refuseWhileJobRuns, runInWorker, startBackupJob, type WorkerStep } from './backupJobs'
 import { CODE_LOCK_MINUTES, MAX_FAILED_LOGINS } from './loginAttempts'
 
 /**
@@ -158,16 +158,17 @@ async function guess<T>(db: Db, user: SessionUser, where: string, now: Date, att
 // ------------------------------------------------------------------------------------------------------- the files
 
 /**
- * Plain backups: encrypted, or deleted when the same day keeps an encrypted one (`keptDays`; made later, so the newer
- * state – one backup per day).
+ * Plain backups: deleted when the same day keeps an encrypted one under the current key (`keptDays`: made later, so the
+ * newer state – one backup per day); otherwise encrypted, replacing an encrypted one of that day under another key (the
+ * same day, then opened by the current password).
  */
-function plainSteps(dir: string, backups: NightlyBackup[], keptDays: ReadonlySet<IsoDate> = encryptedDaysOf(backups)): WorkerStep[] {
+function plainSteps(dir: string, backups: NightlyBackup[], keptDays: ReadonlySet<IsoDate>): WorkerStep[] {
   return backups.filter(backup => !backup.encrypted).map(backup => (keptDays.has(backup.date)
     ? { kind: 'delete', file: join(dir, backup.name) }
     : { kind: 'encrypt', input: join(dir, backup.name), output: join(dir, nightlyBackupName(backup.date, true)) }))
 }
 
-const encryptedDaysOf = (backups: NightlyBackup[]) => new Set(backups.filter(backup => backup.encrypted).map(backup => backup.date))
+const dayOf = (backups: NightlyBackup[], dir: string, file: string): IsoDate => backups.find(backup => join(dir, backup.name) === file)!.date
 
 /** The encrypted backups grouped by the key they were made for (a damaged header: `null`). */
 async function byKey(dir: string, backups: NightlyBackup[]): Promise<Map<string, { recipient: BackupRecipient | null; files: string[] }>> {
@@ -232,6 +233,10 @@ export async function backupStatus(db: Db, dir: string | null, now: Date = new D
     lockedUntil: lockedUntil(db, now),
     job: currentBackupJob(),
     problems: [...nightlyProblems],
+    setup: [
+      ...(backupWorkerFile() ? [] : ['worker_missing' as const]),
+      ...(unsafeBackupTempDir() ? ['temp_dir_unsafe' as const] : []),
+    ],
   }
 }
 
@@ -251,7 +256,8 @@ export async function setBackupPassword(
   logAccess(db, user, { action: 'access.backupPasswordSet', always: true }, now)
   if (!dir) return
   startBackupJob('encrypt', async (progress) => {
-    const steps = plainSteps(dir, await listNightlyBackups(dir))
+    // A fresh key: no encrypted backup is under it yet.
+    const steps = plainSteps(dir, await listNightlyBackups(dir), new Set())
     progress.add(steps.length)
     const done = await runSteps(steps, { recipient, progress })
     return { result: { encrypted: done.encrypted, skipped: done.failed } }
@@ -283,8 +289,9 @@ export async function changeBackupPassword(
   const passwords = [input.oldPassword, input.password]
   startBackupJob('change', async (progress) => {
     const backups = await listNightlyBackups(dir)
-    const steps = plainSteps(dir, backups)
+    const steps: WorkerStep[] = []
     const keys: BackupKeyPair[] = [oldKeys]
+    const keptDays = new Set<IsoDate>()
     let skipped = 0
     let tried = 0
     for (const group of (await byKey(dir, backups)).values()) {
@@ -294,9 +301,17 @@ export async function changeBackupPassword(
         for (const password of passwords) opened ??= await unlockRecipient(password, group.recipient, { derive })
         if (opened) keys.push(opened)
       }
-      if (opened) for (const file of group.files) steps.push({ kind: 'reencrypt', file, key: keys.indexOf(opened) })
+      if (opened) {
+        for (const file of group.files) {
+          steps.push({ kind: 'reencrypt', file, key: keys.indexOf(opened) })
+          keptDays.add(dayOf(backups, dir, file))
+        }
+      }
       else skipped += group.files.length
     }
+    // The derivations are done: the typed passwords are not needed any more.
+    passwords.length = 0
+    steps.push(...plainSteps(dir, backups, keptDays))
     progress.add(steps.length)
     const done = await runSteps(steps, { keys, recipient, progress })
     return { result: { encrypted: done.encrypted, reencrypted: done.reencrypted, deleted: done.deleted, skipped: skipped + done.failed } }
@@ -330,7 +345,7 @@ export async function replaceForgottenBackupPassword(
   clearWrong(db)
   logAccess(db, user, { action: 'access.backupPasswordReplaced', always: true }, now)
   if (!dir) return
-  const password = input.password
+  const passwords = [input.password]
   startBackupJob('forgotten', async (progress) => {
     await mkdir(dir, { recursive: true })
     const fresh = join(dir, nightlyBackupName(today, true))
@@ -341,16 +356,18 @@ export async function replaceForgottenBackupPassword(
     // The days that keep an encrypted backup: today's fresh one and those the new password opens.
     const keptDays = new Set<IsoDate>([today])
     for (const group of (await byKey(dir, backups)).values()) {
-      const opened = group.recipient ? await unlockRecipient(password, group.recipient, { derive }) : null
+      const opened = group.recipient ? await unlockRecipient(passwords[0]!, group.recipient, { derive }) : null
       if (opened) {
         keys.push(opened)
         for (const file of group.files) {
           steps.push({ kind: 'reencrypt', file, key: keys.length - 1 })
-          keptDays.add(backups.find(backup => join(dir, backup.name) === file)!.date)
+          keptDays.add(dayOf(backups, dir, file))
         }
       }
       else for (const file of group.files) steps.push({ kind: 'delete', file })
     }
+    // The derivations are done: the typed password is not needed any more.
+    passwords.length = 0
     steps.push(...plainSteps(dir, backups, keptDays))
     progress.add(steps.length)
     const done = await runSteps(steps, { keys, recipient, progress })
@@ -361,7 +378,7 @@ export async function replaceForgottenBackupPassword(
 
 /**
  * „Passwort prüfen“: whether `password` is the Sicherungs-Passwort (counted when wrong). If so, a job decrypts the
- * newest encrypted nightly backup into the temporary folder, checks it with PRAGMA integrity_check (in the worker
+ * newest nightly backup made for it into the temporary folder, checks it with PRAGMA integrity_check (in the worker
  * thread) and deletes the copy; the tab shows the result. Written to the Zugriffsprotokoll when the job is done.
  */
 export async function checkBackupPassword(
@@ -371,10 +388,18 @@ export async function checkBackupPassword(
   refuseWhileJobRuns()
   const keys = await guess(db, user, 'Passwort prüfen', now, () => unlockRecipient(password, recipient, { derive }))
   startBackupJob('check', async (progress) => {
-    const newest = dir ? (await listNightlyBackups(dir)).filter(backup => backup.encrypted).at(-1) : undefined
+    // The newest backup made for the stored key: after a restore the newer ones may be under the password that was
+    // valid before (docs/BETRIEB.md § 6); they are no proof against this one.
+    let newest: NightlyBackup | undefined
+    for (const backup of dir ? (await listNightlyBackups(dir)).filter(item => item.encrypted).reverse() : []) {
+      const key = await backupRecipientKey(join(dir!, backup.name))
+      if (key && sameKey(key, recipient.publicKey)) {
+        newest = backup
+        break
+      }
+    }
     if (!dir || !newest) return { check: { date: null, readable: true } }
-    const temp = backupTempDir()
-    await mkdir(temp, { recursive: true })
+    const temp = await backupTempFolder()
     progress.add(1)
     const { checks } = await runInWorker(
       [{ kind: 'check', file: join(dir, newest.name), temp: join(temp, `pruefung-${Date.now()}-${process.pid}.db`), key: 0 }],
@@ -386,7 +411,7 @@ export async function checkBackupPassword(
     const detail = !check
       ? 'stimmt, Prüfung abgebrochen'
       : !check.date
-          ? 'stimmt (noch keine verschlüsselte Sicherung)'
+          ? 'stimmt (noch keine Sicherung mit diesem Passwort)'
           : `stimmt, Sicherung vom ${check.date.split('-').reverse().join('.')} ${check.readable ? 'lesbar' : 'nicht lesbar'}`
     logAccess(db, user, { action: 'access.backupPasswordChecked', detail, always: true })
   })

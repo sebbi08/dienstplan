@@ -4802,7 +4802,7 @@ export const de = {
     checkHint: 'Probier ab und zu, ob das aufgeschriebene Passwort stimmt. Der Server öffnet damit die neueste Nachtsicherung und prüft, ob sie lesbar ist.',
     check: 'Passwort prüfen',
     checkOk: (date: string) => `Das Passwort stimmt, die Sicherung vom ${date} ist lesbar.`,
-    checkOkNoBackup: 'Das Passwort stimmt. Es gibt noch keine verschlüsselte Nachtsicherung zum Prüfen.',
+    checkOkNoBackup: 'Das Passwort stimmt. Es gibt noch keine Nachtsicherung mit diesem Passwort zum Prüfen.',
     checkUnreadable: (date: string) => `Das Passwort stimmt, aber die Sicherung vom ${date} lässt sich nicht lesen (beschädigt oder mit einem anderen Passwort verschlüsselt). Bitte sag dem Betreiber Bescheid.`,
     lockedUntil: (time: string) => `Zu viele falsche Versuche: Prüfen, Ändern und Fortsetzen gehen wieder ab ${time} Uhr.`,
     changeTitle: 'Sicherungs-Passwort ändern',
@@ -4833,6 +4833,8 @@ export const de = {
     jobDone: (title: string) => `Fertig: ${title}.`,
     jobError: (title: string, reason: string) => `Abgebrochen: ${title} (${reason}). Bitte sag dem Betreiber Bescheid.`,
     forgottenError: (reason: string) => `Die neue Sicherung konnte nicht angelegt werden (${reason}). Es wurde nichts gelöscht. Bitte sag dem Betreiber Bescheid.`,
+    /** Error codes of a job shown in words (others as they are, e.g. ENOSPC). */
+    reasons: { timeout: 'hat zu lange gedauert und wurde gestoppt', worker_missing: 'ein Teil der Sicherungs-Funktion fehlt' } as Record<string, string>,
     createdNow: 'Eine neue Nachtsicherung wurde angelegt.',
     encryptedNow: (count: number) => (count === 1 ? '1 Nachtsicherung wurde verschlüsselt.' : `${count} Nachtsicherungen wurden verschlüsselt.`),
     reencrypted: (count: number) => (count === 1 ? '1 Nachtsicherung wurde umgestellt.' : `${count} Nachtsicherungen wurden umgestellt.`),
@@ -4847,6 +4849,8 @@ export const de = {
     otherKeyHint: 'Zum Beispiel nach einer abgebrochenen Umstellung oder nach dem Wiederherstellen. Gib das frühere Passwort ein: Die Sicherungen, die es öffnet, werden auf das aktuelle umgestellt.',
     earlierPassword: 'Früheres Sicherungs-Passwort',
     resume: 'Umstellung fortsetzen',
+    setupWorkerMissing: 'Auf diesem Server fehlt ein Teil der Sicherungs-Funktion (die Datei „backupWorker.mjs“). Festlegen, Ändern und Prüfen können die Sicherungen deshalb nicht bearbeiten. Bitte sag dem Betreiber Bescheid.',
+    setupTempUnsafe: 'Der Ordner für vorübergehende Kopien ist auf dem Server falsch eingestellt (BACKUP_TEMP_DIR zeigt auf die Datenbank oder die Sicherungen). Herunterladen und Prüfen gehen deshalb nicht. Bitte sag dem Betreiber Bescheid.',
     problemsTitle: 'Diese unverschlüsselten Nachtsicherungen ließen sich nicht verschlüsseln (sie bleiben, wie sie sind). Bitte sag dem Betreiber Bescheid:',
   },
 

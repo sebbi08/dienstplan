@@ -4,8 +4,10 @@ import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
 import { createDb, migrateDb } from '../../server/db/client'
-import { createRecipient, decryptFile } from '../../server/lib/backupCrypto.mjs'
-import { clearBackupTemp, listNightlyBackups, nightlyProblems, runDailyBackup } from '../../server/services/backup'
+import { createRecipient, decryptFile, encryptFile, readBackupHeader } from '../../server/lib/backupCrypto.mjs'
+import {
+  backupTempFolder, clearBackupTemp, listNightlyBackups, nightlyProblems, prepareBackupTemp, runDailyBackup, unsafeBackupTempDir,
+} from '../../server/services/backup'
 
 const FAST = { logN: 12, r: 8, p: 1 }
 
@@ -130,14 +132,76 @@ describe('runDailyBackup', () => {
     expect(nightlyProblems).toEqual([])
     sqlite.close()
   })
-
-  it('empties the temporary folder of database copies at the start', async () => {
+  it('removes only its own temporary copies at the start, never the folder or anything else in it', async () => {
     const { dir } = setUp()
     const temp = join(dir, 'tmp')
     mkdirSync(temp)
-    writeFileSync(join(temp, 'download-1.sicherung'), 'x')
-    writeFileSync(join(temp, 'pruefung-1.db'), 'x')
+    for (const name of ['download-1-2-ab.sicherung', 'download-1-2-ab.sicherung.plain.tmp', 'download-1-2-ab.sicherung.part',
+      'pruefung-1-2.db', 'pruefung-1-2.db.part', 'pruefung-1-2.db-wal']) writeFileSync(join(temp, name), 'x')
+    writeFileSync(join(temp, 'app.db'), 'fremd')
+    mkdirSync(join(temp, 'ordner'))
     await clearBackupTemp(temp)
-    expect(readdirSync(temp)).toEqual([])
+    expect(readdirSync(temp).sort()).toEqual(['app.db', 'ordner'])
+  })
+
+  it('refuses a temporary folder that is or contains the database\'s folder or the backup folder', async () => {
+    const { dir } = setUp()
+    const saved = { db: process.env.DATABASE_PATH, backups: process.env.BACKUP_DIR }
+    process.env.DATABASE_PATH = join(dir, 'source', 'app.db')
+    process.env.BACKUP_DIR = join(dir, 'backups')
+    try {
+      expect(unsafeBackupTempDir(join(dir, 'tmp'))).toBeNull()
+      expect(unsafeBackupTempDir(join(dir, 'source'))).toContain('database')
+      expect(unsafeBackupTempDir(dir)).toContain('database')
+      expect(unsafeBackupTempDir(join(dir, 'backups'))).toContain('backup folder')
+      expect(unsafeBackupTempDir(join(dir, 'backups', 'tmp'))).toContain('backup folder')
+      writeFileSync(join(dir, 'backups', 'app-2026-10-05.db'), 'x')
+      await expect(clearBackupTemp(join(dir, 'backups'))).rejects.toThrow('refused')
+      expect(readdirSync(join(dir, 'backups'))).toEqual(['app-2026-10-05.db'])
+      process.env.BACKUP_TEMP_DIR = join(dir, 'backups')
+      await expect(backupTempFolder()).rejects.toThrow('refused')
+    }
+    finally {
+      delete process.env.BACKUP_TEMP_DIR
+      for (const [name, value] of [['DATABASE_PATH', saved.db], ['BACKUP_DIR', saved.backups]] as const) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
+    }
+  })
+
+  it('lets the temporary folder be used only after the start\'s clean-up', async () => {
+    const { dir } = setUp()
+    process.env.BACKUP_TEMP_DIR = join(dir, 'tmp')
+    try {
+      mkdirSync(join(dir, 'tmp'))
+      writeFileSync(join(dir, 'tmp', 'download-alt.sicherung'), 'x')
+      void prepareBackupTemp()
+      const folder = await backupTempFolder()
+      expect(folder).toBe(join(dir, 'tmp'))
+      expect(readdirSync(folder)).toEqual([])
+    }
+    finally {
+      delete process.env.BACKUP_TEMP_DIR
+    }
+  })
+
+  it('deletes a plain copy of a day only when that day\'s encrypted backup is under the current key', async () => {
+    const { sqlite, backups } = setUp()
+    const current = await createRecipient('Tresor-Passwort-2026', { kdf: FAST })
+    const other = await createRecipient('Unbekanntes-Passwort-1', { kdf: FAST })
+    await runDailyBackup(sqlite, backups, '2026-10-03')
+    await runDailyBackup(sqlite, backups, '2026-10-04')
+    // 10-03: an encrypted copy under the current key (an interrupted encryption) – the plain one goes.
+    await encryptFile(join(backups, 'app-2026-10-03.db'), join(backups, 'app-2026-10-03.sicherung'), current.recipient)
+    // 10-04: one under a key nobody has – the plain one is encrypted in its place, nothing of that day is lost.
+    await encryptFile(join(backups, 'app-2026-10-04.db'), join(backups, 'app-2026-10-04.sicherung'), other.recipient)
+    await runDailyBackup(sqlite, backups, '2026-10-05', { recipient: current.recipient })
+    expect(readdirSync(backups).sort()).toEqual(['app-2026-10-03.sicherung', 'app-2026-10-04.sicherung', 'app-2026-10-05.sicherung'])
+    for (const day of ['03', '04']) {
+      const file = join(backups, `app-2026-10-${day}.sicherung`)
+      expect((await readBackupHeader(file)).recipient.publicKey.equals(current.recipient.publicKey), day).toBe(true)
+    }
+    sqlite.close()
   })
 })

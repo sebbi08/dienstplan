@@ -70,6 +70,10 @@ describe('the background jobs on the tab', () => {
     expect(t.forgottenDone).not.toContain('Nachtsicherung')
     expect(section).toContain('result?.created ? t.createdNow')
     expect(t.forgottenError('ENOSPC')).toContain('Es wurde nichts gelöscht')
+    // A broken setup (worker missing, temporary folder set wrong) is shown to the Träger, for the operator.
+    expect(section).toContain('v-for="problem in status?.setup ?? []"')
+    expect(t.setupWorkerMissing).toContain('Betreiber')
+    expect(t.jobError(t.jobs.check, t.reasons.timeout!)).toBe('Abgebrochen: Passwort prüfen (hat zu lange gedauert und wurde gestoppt). Bitte sag dem Betreiber Bescheid.')
   })
 })
 

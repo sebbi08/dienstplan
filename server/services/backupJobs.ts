@@ -1,6 +1,8 @@
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import type { BackupJobDto, BackupJobKind, BackupPasswordResultDto, BackupProblemDto } from '../../shared/types/api'
 import type { BackupKeyPair, BackupRecipient } from '../lib/backupCrypto.mjs'
@@ -107,45 +109,132 @@ export type WorkerStep =
   | { kind: 'delete'; file: string }
   | { kind: 'check'; file: string; temp: string; key: number }
 
+const WORKER_NAME = 'backupWorker.mjs'
+
 /**
- * Where the worker's file is: beside backupCrypto.mjs in the project (development, tests) and in the container (the
- * Dockerfile copies both to /app/server/lib, the working directory being /app). The server's bundle has no file of its
- * own to point to, so the working directory decides; BACKUP_WORKER overrides it.
+ * Where the worker's file may be: BACKUP_WORKER alone when set; else beside backupCrypto.mjs in the project
+ * (development, tests: from the working directory or from this file) and in the container (the Dockerfile copies both to
+ * /app/server/lib; the working directory is /app, the started script /app/.output/server/index.mjs).
  */
-function workerFile(): string {
-  const file = process.env.BACKUP_WORKER || join(process.cwd(), 'server', 'lib', 'backupWorker.mjs')
-  if (!existsSync(file)) throw new Error(`backup worker not found: ${file}`)
-  return file
+function workerCandidates(): string[] {
+  if (process.env.BACKUP_WORKER) return [resolve(process.env.BACKUP_WORKER)]
+  const candidates = [join(process.cwd(), 'server', 'lib', WORKER_NAME)]
+  if (process.argv[1]) candidates.push(resolve(dirname(process.argv[1]), '..', '..', 'server', 'lib', WORKER_NAME))
+  try {
+    const here = dirname(fileURLToPath(import.meta.url))
+    candidates.push(resolve(here, '..', 'lib', WORKER_NAME), resolve(here, '..', '..', 'server', 'lib', WORKER_NAME))
+  }
+  catch { /* the bundle's import.meta.url may be no file URL */ }
+  return [...new Set(candidates)]
+}
+
+/** The worker's file, null when it is nowhere (a broken deployment: the tab says so, the jobs fail safe). */
+export function backupWorkerFile(): string | null {
+  return workerCandidates().find(file => existsSync(file)) ?? null
+}
+
+/** At the server's start: logs once when the worker is missing, before anyone tries to change the password. */
+export function reportMissingBackupWorker(): void {
+  if (!backupWorkerFile()) {
+    console.error(`Backup worker not found (looked at ${workerCandidates().join(', ')}): setting, changing and checking `
+      + 'the Sicherungs-Passwort cannot work on the backup files. Copy server/lib/backupWorker.mjs (see Dockerfile) or set BACKUP_WORKER.')
+  }
 }
 
 /** better-sqlite3 as this server resolves it (in the container inside .output), for the worker's integrity check. */
 function sqliteModule(): string {
-  return createRequire(import.meta.url).resolve('better-sqlite3')
+  const bases = [import.meta.url, process.argv[1], join(process.cwd(), 'package.json')].filter((base): base is string => !!base)
+  for (const base of bases) {
+    try {
+      return createRequire(base).resolve('better-sqlite3')
+    }
+    catch { /* the next base */ }
+  }
+  throw new Error('better-sqlite3 not found for the backup worker')
+}
+
+/**
+ * How long one step may take before the worker is stopped (a hung disk, a stuck check must not block the backup queue –
+ * and with it the nightly backups – for ever): a base plus a generous time per MB of the file (at least 0.5 MB/s).
+ * Changeable for the tests only.
+ */
+export const BACKUP_WORKER_LIMITS = { baseMs: 5 * 60_000, perMbMs: 2_000 }
+
+function stepFile(step: WorkerStep): string {
+  return step.kind === 'encrypt' ? step.input : step.file
+}
+
+function stepBudget(step: WorkerStep): number {
+  let size = 0
+  try {
+    if (step.kind !== 'delete') size = statSync(stepFile(step)).size
+  }
+  catch { /* gone: the worker reports it */ }
+  return BACKUP_WORKER_LIMITS.baseMs + BACKUP_WORKER_LIMITS.perMbMs * (size / (1024 * 1024))
 }
 
 /**
  * Runs the steps in a worker thread, reporting each one to `progress`. Resolves with the checks made ('check' steps)
- * and the indexes of the steps that failed; one failing step does not stop the others.
+ * and the indexes of the steps that failed; one failing step does not stop the others. A step that takes longer than
+ * its budget stops the worker: it is reported as failed („timeout“) and the job ends with that error – the queue goes
+ * on. A file a stopped step was writing stays as it was (atomic writes; the `.part` is swept by the nightly run), a
+ * decrypted check copy is removed here.
  */
 export function runInWorker(
   steps: WorkerStep[], options: { keys?: BackupKeyPair[]; recipient?: BackupRecipient | null; progress?: JobProgress } = {},
 ): Promise<{ checks: Array<{ file: string; readable: boolean }>; failedSteps: Set<number> }> {
   if (!steps.length) return Promise.resolve({ checks: [], failedSteps: new Set() })
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(workerFile(), {
+  const file = backupWorkerFile()
+  if (!file) return Promise.reject(Object.assign(new Error('backup worker not found'), { code: 'worker_missing' }))
+  return new Promise((resolvePromise, reject) => {
+    const worker = new Worker(file, {
       workerData: { steps, keys: options.keys ?? [], recipient: options.recipient ?? null, sqliteModule: sqliteModule() },
     })
     let checks: Array<{ file: string; readable: boolean }> | null = null
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
     const failedSteps = new Set<number>()
+    const removeCheckCopies = () => Promise.all(steps.flatMap(step => (step.kind === 'check'
+      ? [step.temp, `${step.temp}.part`, `${step.temp}-wal`, `${step.temp}-shm`].map(name => rm(name, { force: true }))
+      : [])))
+    const fail = (error: Error) => {
+      if (settled) return
+      settled = true
+      if (timer) clearTimeout(timer)
+      void removeCheckCopies().finally(() => reject(error))
+    }
+    const watch = (index: number) => {
+      if (timer) clearTimeout(timer)
+      timer = null
+      const step = steps[index]
+      if (!step) return
+      timer = setTimeout(() => {
+        failedSteps.add(index)
+        options.progress?.step({ name: basename(stepFile(step)), reason: 'timeout' })
+        console.error(`Backup worker: ${basename(stepFile(step))} took too long, stopped`)
+        void worker.terminate()
+        fail(Object.assign(new Error('backup worker timed out'), { code: 'timeout' }))
+      }, stepBudget(step))
+      timer.unref?.()
+    }
     type Message = { type: 'progress'; index: number; failure: BackupProblemDto | null } | { type: 'done'; checks: NonNullable<typeof checks> }
     worker.on('message', (message: Message) => {
+      if (settled) return
       if (message.type === 'done') checks = message.checks
       else {
         if (message.failure) failedSteps.add(message.index)
         options.progress?.step(message.failure)
+        watch(message.index + 1)
       }
     })
-    worker.on('error', reject)
-    worker.on('exit', code => (checks ? resolve({ checks, failedSteps }) : reject(new Error(`backup worker stopped (${code})`))))
+    worker.on('error', fail)
+    worker.on('exit', (code) => {
+      if (settled) return
+      if (!checks) return fail(new Error(`backup worker stopped (${code})`))
+      settled = true
+      if (timer) clearTimeout(timer)
+      resolvePromise({ checks, failedSteps })
+    })
+    watch(0)
   })
 }

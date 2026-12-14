@@ -15,7 +15,7 @@ import {
   BACKUP_KDF, backupRecipient, backupStatus, changeBackupPassword, checkBackupPassword, replaceForgottenBackupPassword,
   resumeBackupReencryption, setBackupPassword,
 } from '../../server/services/backupEncryption'
-import { backupJobFinished, currentBackupJob, resetBackupJobs } from '../../server/services/backupJobs'
+import { BACKUP_WORKER_LIMITS, backupJobFinished, currentBackupJob, resetBackupJobs } from '../../server/services/backupJobs'
 import type { SessionUser } from '../../shared/types/api'
 import { addUser } from '../helpers/fixtures'
 
@@ -85,7 +85,7 @@ describe('the Sicherungs-Passwort', () => {
     await runDailyBackup(sqlite, backups, '2026-10-04', { recipient: backupRecipient(db) })
     expect(await backupStatus(db, backups, NOW)).toEqual({
       passwordSet: false, setAt: null, nightly: true, newest: '2026-10-04', encrypted: 0, plain: 1, otherKey: 0, lockedUntil: null,
-      job: null, problems: [],
+      job: null, problems: [], setup: [],
     })
     expect(await backupStatus(db, null, NOW)).toMatchObject({ nightly: false, newest: null })
   })
@@ -197,7 +197,7 @@ describe('the Sicherungs-Passwort', () => {
     expect(files()).toEqual(['app-2026-10-04.sicherung', 'app-2026-10-05.sicherung'])
     expect(readdirSync(join(dir, 'tmp'))).toEqual([])
     expect(logged().slice(1)).toEqual([
-      ['access.backupPasswordChecked', 'stimmt (noch keine verschlüsselte Sicherung)'],
+      ['access.backupPasswordChecked', 'stimmt (noch keine Sicherung mit diesem Passwort)'],
       ['access.backupPasswordChecked', 'stimmt, Sicherung vom 05.10.2026 lesbar'],
       ['access.backupPasswordChecked', 'Passwort prüfen: falsch'],
     ])
@@ -368,5 +368,51 @@ describe('the Sicherungs-Passwort', () => {
     expect(job!.result).toMatchObject({ created: true, reencrypted: 1, deleted: 1 })
     expect(files()).toEqual(['app-2026-10-04.sicherung', 'app-2026-10-05.sicherung'])
     expect((await backupStatus(db, backups, NOW)).otherKey).toBe(0)
+  })
+  it('checks the newest backup made for the stored password, not a newer one of another (after a restore)', async () => {
+    await finished(setBackupPassword(db, traeger, backups, input(), NOW))
+    await nightly('2026-10-03')
+    const p2 = await createRecipient(NEW_PASSWORD, { kdf: FAST })
+    const plain = join(dir, 'plain.db')
+    await sqlite.backup(plain)
+    await encryptFile(plain, join(backups, 'app-2026-10-04.sicherung'), p2.recipient)
+    expect((await finished(checkBackupPassword(db, traeger, backups, PASSWORD, NOW)))!.check).toEqual({ date: '2026-10-03', readable: true })
+  })
+
+  it('stops a step that takes too long, reports it, removes the check copy and lets the queue go on', async () => {
+    await finished(setBackupPassword(db, traeger, backups, input(), NOW))
+    await nightly('2026-10-04')
+    const limits = { ...BACKUP_WORKER_LIMITS }
+    BACKUP_WORKER_LIMITS.baseMs = 1
+    BACKUP_WORKER_LIMITS.perMbMs = 0
+    try {
+      const job = await finished(checkBackupPassword(db, traeger, backups, PASSWORD, NOW))
+      expect(job).toMatchObject({ kind: 'check', error: 'timeout', failed: [{ name: 'app-2026-10-04.sicherung', reason: 'timeout' }] })
+    }
+    finally {
+      Object.assign(BACKUP_WORKER_LIMITS, limits)
+    }
+    expect(readdirSync(join(dir, 'tmp'))).toEqual([])
+    // The queue is free: the nightly backup and the next job run.
+    expect(await nightly('2026-10-05')).toBe(join(backups, 'app-2026-10-05.sicherung'))
+    expect((await finished(checkBackupPassword(db, traeger, backups, PASSWORD, NOW)))!.check).toEqual({ date: '2026-10-05', readable: true })
+  })
+
+  it('says on the tab when the worker is missing, and loses nothing (the files stay as they were)', async () => {
+    await runDailyBackup(sqlite, backups, '2026-10-04')
+    process.env.BACKUP_WORKER = join(dir, 'gibt-es-nicht.mjs')
+    try {
+      expect((await backupStatus(db, backups, NOW)).setup).toEqual(['worker_missing'])
+      const job = await finished(setBackupPassword(db, traeger, backups, input(), NOW))
+      expect(job).toMatchObject({ kind: 'encrypt', error: 'worker_missing' })
+      expect(files()).toEqual(['app-2026-10-04.db'])
+    }
+    finally {
+      delete process.env.BACKUP_WORKER
+    }
+    expect((await backupStatus(db, backups, NOW)).setup).toEqual([])
+    // The nightly run encrypts it on its own.
+    await nightly('2026-10-05')
+    expect(files()).toEqual(['app-2026-10-04.sicherung', 'app-2026-10-05.sicherung'])
   })
 })

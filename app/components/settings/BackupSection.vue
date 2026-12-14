@@ -146,7 +146,10 @@ const lockedText = computed(() => (status.value?.lockedUntil ? t.lockedUntil(for
 /** What the finished job did, in sentences. */
 function jobResult(value: BackupJobDto): { text: string; ok: boolean } {
   const title = t.jobs[value.kind]
-  if (value.error) return { text: value.kind === 'forgotten' ? t.forgottenError(value.error) : t.jobError(title, value.error), ok: false }
+  if (value.error) {
+    const reason = t.reasons[value.error] ?? value.error
+    return { text: value.kind === 'forgotten' ? t.forgottenError(reason) : t.jobError(title, reason), ok: false }
+  }
   if (value.kind === 'check') {
     const check = value.check
     if (!check?.date) return { text: t.checkOkNoBackup, ok: true }
@@ -196,10 +199,16 @@ const finished = computed(() => (job.value && !job.value.running ? jobResult(job
       <template v-if="job.failed.length">
         <p>{{ t.failedFiles }}</p>
         <ul class="list-inside list-disc">
-          <li v-for="item in job.failed" :key="item.name">{{ item.name }} ({{ item.reason }})</li>
+          <li v-for="item in job.failed" :key="item.name">{{ item.name }} ({{ t.reasons[item.reason] ?? item.reason }})</li>
         </ul>
       </template>
     </div>
+
+    <!-- The server's setup (for the operator). -->
+    <UAlert
+      v-for="problem in status?.setup ?? []" :key="problem" color="error" variant="soft" icon="i-lucide-server-crash"
+      :description="problem === 'worker_missing' ? t.setupWorkerMissing : t.setupTempUnsafe" data-testid="backup-setup-problem"
+    />
 
     <!-- Plain backups the nightly run could not encrypt. -->
     <div v-if="status?.problems.length" class="space-y-1 rounded-md bg-amber-50 p-3 text-sm text-amber-900" data-testid="backup-problems">

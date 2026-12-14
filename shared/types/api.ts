@@ -6136,7 +6136,14 @@ export interface BackupStatusDto {
   job: BackupJobDto | null
   /** Plain backups the last nightly run could not encrypt (left as they are). */
   problems: BackupProblemDto[]
+  /**
+   * What is wrong with the server's setup (for the operator): the worker of the background jobs is missing
+   * (server/lib/backupWorker.mjs), or the temporary folder is set to the database's or the backups' folder.
+   */
+  setup: BackupSetupProblem[]
 }
+
+export type BackupSetupProblem = 'worker_missing' | 'temp_dir_unsafe'
 
 /** A backup file something could not be done with, and why (an error code such as EACCES, ENOSPC, damaged). */
 export interface BackupProblemDto { name: string; reason: string }

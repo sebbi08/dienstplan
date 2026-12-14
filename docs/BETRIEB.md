@@ -125,14 +125,18 @@ Vertrag → Stundenkonto-Buchungen): Nur dann gilt für sie die längere Frist (
   Festplattenverschlüsselung, Abschnitt 8). Die 14 Tage zählen nach dem Datum, egal ob `.db` oder `.sicherung`.
 - **Von Hand:** In der App unter *Mehr → Datenschutz & Löschen → Datensicherung → Datenbank herunterladen*
   (Dateiname `dienstplan-JJJJ-MM-TT.sicherung`, verschlüsselt). Ohne Sicherungs-Passwort ist der Knopf gesperrt.
-- **Arbeit im Hintergrund:** Verschlüsseln, Umstellen und Prüfen laufen auf dem Server im Hintergrund, immer nur eine
-  Arbeit zugleich; der Reiter zeigt den Fortschritt („Sicherungen auf das neue Passwort umstellen … 3 von 14“) und danach das
+- **Arbeit im Hintergrund:** Verschlüsseln, Umstellen und Prüfen laufen auf dem Server im Hintergrund (in der Datei
+  `server/lib/backupWorker.mjs`, die das Image mitbringt; fehlt sie, steht das beim Start im Log und im Reiter), immer nur eine
+  Arbeit zugleich. Hängt eine Datei zu lange (über 5 Minuten plus 2 Sekunden je MB), wird die Arbeit gestoppt und im
+  Reiter gemeldet; die Nachtsicherungen laufen weiter; der Reiter zeigt den Fortschritt („Sicherungen auf das neue Passwort umstellen … 3 von 14“) und danach das
   Ergebnis. Die Seite darf man dabei verlassen. Die Nachtsicherung des Tages kommt immer zuerst: Lässt sich eine alte
   unverschlüsselte Sicherung nicht verschlüsseln, bleibt sie, wie sie ist, und der Reiter nennt sie.
 - **Passwort prüfen:** Unter *Datensicherung → Passwort prüfen* öffnet der Server mit dem eingegebenen Passwort die
   neueste Nachtsicherung probeweise und prüft sie („Das Passwort stimmt, die Sicherung vom … ist lesbar.“). Dafür legt
   er kurz eine **unverschlüsselte Kopie** im Ordner `/data/tmp` an und löscht sie gleich danach (und bei jedem Start).
-  Gelöscht heißt auch hier: nicht überschrieben (siehe oben). Nach 5 falschen Versuchen sind Prüfen, Ändern und
+  Gelöscht heißt auch hier: nicht überschrieben (siehe oben). In diesem Ordner löscht die App nur ihre eigenen
+  Dateien (`download-…`, `pruefung-…`); ein anderer Ordner lässt sich mit `BACKUP_TEMP_DIR` einstellen, aber nie der
+  Ordner der Datenbank oder der Sicherungen – das lehnt die App ab und zeigt es im Reiter. Nach 5 falschen Versuchen sind Prüfen, Ändern und
   Fortsetzen gesperrt: 15 Minuten, beim nächsten Mal 1 Stunde, dann 24 Stunden; das richtige Passwort setzt das zurück.
 - **Passwort ändern:** braucht das bisherige Sicherungs-Passwort. Die Nachtsicherungen auf dem Server werden auf das neue
   umgestellt. **Schon heruntergeladene Dateien bleiben mit dem alten Passwort verschlüsselt** – das alte Passwort also
@@ -241,7 +245,9 @@ und die App kann nicht mehr in die Datenbank schreiben.
 **Danach das Sicherungs-Passwort prüfen:** Die wiederhergestellte Datenbank bringt das Sicherungs-Passwort mit, das zur
 Zeit der Sicherung galt; die Nachtsicherungen im Ordner `backups` sind dagegen mit dem zuletzt gültigen verschlüsselt.
 Melde dich als Träger an und prüfe unter *Datensicherung → Passwort prüfen* das Passwort, **das zur Zeit der Sicherung
-galt**.
+galt**. Geprüft wird dabei die neueste Nachtsicherung, die mit diesem Passwort gemacht wurde. Gibt es keine mehr, heißt
+es „Das Passwort stimmt. Es gibt noch keine Nachtsicherung mit diesem Passwort zum Prüfen.“ – das ist hier normal; die
+neueren Nachtsicherungen zeigt der Reiter als „mit einem früheren Sicherungs-Passwort verschlüsselt“.
 
 - Stimmt es und ist es nicht das aktuelle: *Passwort ändern* (das zur Zeit der Sicherung → das aktuelle). Die
   Nachtsicherungen mit dem aktuellen Passwort werden dabei mitgenommen.
