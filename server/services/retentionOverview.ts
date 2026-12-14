@@ -11,6 +11,7 @@ import type { RetentionDeleteResult, RetentionItemCategory, RetentionItemDto, Se
 import type { Db } from '../db/client'
 import { applicantVisitDays, applicantVisits, cashBoxes, children, employeeHours, employees, facilities, infoVisits } from '../db/schema'
 import { ServiceError } from '../lib/errors'
+import { EMPLOYEE_HEALTH_AREA } from '../../shared/domain/accessLog'
 import { logAccess } from './accessLog'
 import { getChildRetentionYears } from './appSettings'
 import { bemDeletableDates, deleteDueBemProcesses, employeesWithBem } from './bem'
@@ -398,10 +399,13 @@ function checkedTransaction(db: Db, write: (tx: Db) => number): number {
   }
 }
 
-/** How the Zugriffsprotokoll names what an employee's item deleted. */
-const CATEGORY_LOG_LABELS: Record<RetentionItemCategory, string> = {
+/**
+ * How the Zugriffsprotokoll names what an employee's item deleted: BEM and Mutterschutz by the neutral word
+ * (EMPLOYEE_HEALTH_AREA), so the entry does not tell which kind of case there was.
+ */
+export const CATEGORY_LOG_LABELS: Record<RetentionItemCategory, string> = {
   immediate: 'Persönliche Daten', payroll: 'Lohn und Steuer', time: 'Zeitdaten', assessment: 'Beurteilungen',
-  bem: 'BEM-Unterlagen', maternity: 'Mutterschutz-Unterlagen', paidOvertime: 'ausgezahlte Überstunden, Verträge, Gehalt',
+  bem: EMPLOYEE_HEALTH_AREA, maternity: EMPLOYEE_HEALTH_AREA, paidOvertime: 'ausgezahlte Überstunden, Verträge, Gehalt',
   inspection: 'Einsicht-Vermerke (Führungszeugnis)', record: 'Mitarbeiter-Eintrag',
 }
 

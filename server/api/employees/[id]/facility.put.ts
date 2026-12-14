@@ -11,6 +11,6 @@ export default defineServiceHandler(async (event): Promise<EmployeeMoveResultDto
   const db = useDb()
   const subject = employeeSubject(db, id)
   const result = moveEmployeeToFacility(db, provider, id, facilityId)
-  logAccess(db, provider, { action: 'employee.change', subject: subject, detail: `in andere Einrichtung: ${facilityName(db, facilityId)}` })
+  logAccess(db, provider, { action: 'employee.change', subject: subject, detail: `in andere Einrichtung: ${facilityName(db, facilityId)}`, always: true })
   return result
 })

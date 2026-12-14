@@ -10,8 +10,11 @@ import {
 } from '../../server/services/accessLog'
 import { login, verifyOwnPassword } from '../../server/services/auth'
 import { runDaily } from '../../server/services/dailyRun'
+import { CATEGORY_LOG_LABELS } from '../../server/services/retentionOverview'
 import { setPin, verifyEmployeePin } from '../../server/services/terminal'
-import { ACCESS_LOG_PAGE_SIZE, ACCESS_LOG_PRINT_MAX, UNKNOWN_USERNAME } from '../../shared/domain/accessLog'
+import {
+  ACCESS_ACTION_LABELS, ACCESS_LOG_PAGE_SIZE, ACCESS_LOG_PRINT_MAX, FOLDER_LOG_LABELS, UNKNOWN_USERNAME,
+} from '../../shared/domain/accessLog'
 import type { SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addUser, asChildViewer, createTestDb, TEST_PASSWORD } from '../helpers/fixtures'
 
@@ -272,9 +275,14 @@ describe('the access log', () => {
   })
 
   describe('the hooked routes', () => {
-    const api = join(process.cwd(), 'server', 'api')
-    const routes = (readdirSync(api, { recursive: true }) as string[]).filter(file => file.endsWith('.ts'))
-      .map(file => ({ file: file.split('\\').join('/'), code: readFileSync(join(api, file), 'utf8') }))
+    const sources = (folder: string) => {
+      const dir = join(process.cwd(), 'server', folder)
+      return (readdirSync(dir, { recursive: true }) as string[]).filter(file => file.endsWith('.ts'))
+        .map(file => ({ file: `${folder}/${file.split('\\').join('/')}`, code: readFileSync(join(dir, file), 'utf8') }))
+    }
+    const routes = sources('api')
+    // Every place that writes an entry: the routes and the services (sign-in, PIN, deletions after the retention period).
+    const writers = [...routes, ...sources('services')]
     /** The text of every logAccess call of a route (up to its closing `})`). */
     const calls = (code: string) => code.split('logAccess(').slice(1).map(part => part.slice(0, part.indexOf('})') + 2))
 
@@ -291,8 +299,12 @@ describe('the access log', () => {
 
     it('name health-related parts neutrally (no § 34 IfSG, BEM, Mutterschutz, Elternzeit in an entry)', () => {
       const words = /§ ?34|IfSG|BEM|Mutterschutz|Elternzeit|Wiederzulassung|Längere Abwesenheit|Erklärung|Meldung/
-      for (const route of routes) {
-        for (const call of calls(route.code)) expect(call, route.file).not.toMatch(words)
+      for (const source of writers) {
+        for (const call of calls(source.code)) expect(call, source.file).not.toMatch(words)
+      }
+      // The label maps the details and actions are built from.
+      for (const label of [...Object.values(ACCESS_ACTION_LABELS), ...Object.values(FOLDER_LOG_LABELS), ...Object.values(CATEGORY_LOG_LABELS)]) {
+        expect(label).not.toMatch(words)
       }
     })
   })

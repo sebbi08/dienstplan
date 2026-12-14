@@ -5814,8 +5814,10 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
   denselben Bereich) innerhalb von **10 Minuten** mehrmals, steht das **einmal** da. Löschen, Drucken, Herunterladen,
   Excel-Dateien, die Datensicherung und alles zum Zugang stehen jedes Mal da. Fehlgeschlagene Anmeldungen mit
   unbekanntem Namen, an einem deaktivierten oder schon gesperrten Konto und Versuche an einer schon gesperrten PIN stehen
-  **höchstens einmal pro Minute** da (sonst könnte jemand das Protokoll endlos füllen); jedes falsche Passwort und jede
-  falsche PIN an einem bekannten Konto steht da – die Sperre nach wenigen Versuchen begrenzt sie.
+  **höchstens einmal pro Minute** da (sonst könnte jemand das Protokoll endlos füllen). Jedes falsche Passwort bei der
+  Anmeldung steht da, ebenso jede falsche PIN beim **Aufschließen des Tablets** (Kinder, Unterschreiben) – die Sperre nach
+  wenigen Versuchen begrenzt sie. Bei den anderen PIN-Eingaben (Stempeln, „Gelesen und verstanden“, Teamsitzung) und bei
+  der Passwortabfrage für „Meine Tablet-PIN“ steht nur der Versuch, der sperrt („jetzt gesperrt“).
 - **Filter:** Person (wer), betroffene Person (Kind oder Mitarbeiter, nach Namen; Groß-/Kleinschreibung egal, Ä/Ö/Ü wie
   A/O/U und ß wie ss – „Muller“ findet „Müller“), Zeitraum (ohne Wahl die **letzten 30 Tage**), Art (*Kinderakten*,
   *Personalakten*, *Listen & Ausgaben*, *Zugang*) und Einrichtung. Die neuesten Einträge stehen oben, 50 je Seite. Die
