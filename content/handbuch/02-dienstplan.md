@@ -54,8 +54,11 @@ Der Tooltip sagt, was zurückgenommen würde, zum Beispiel „Rückgängig: Anna
   Info 1 und Info 2, Aushilfen. Nicht dazu gehören „Freigeben“ und „Änderungen verwerfen“.
 - Du nimmst nur deine eigenen Bearbeitungen zurück, und nur solange die Dienstplan-Seite offen ist (Monat und Gruppe
   wechseln darfst du). Verlässt du die Seite, ist der Verlauf weg.
-- Hat inzwischen jemand anderes dieselben Zellen geändert, nimmt die App nichts zurück und sagt es dir.
-- Während du in ein Feld tippst, nimmt Strg+Z nur das Getippte zurück.
+- Hat inzwischen jemand dieselben Zellen geändert, oder wurde eine Schließzeit oder ein Termin dieser Tage geändert,
+  nimmt die App nichts zurück und sagt es dir.
+- Eine sehr große Änderung (etwa „Nur Dienste löschen“ für einen ganzen Monat) merkt sich die App nicht; dann lässt
+  sich auch davor nichts mehr zurücknehmen. Die App sagt es dir.
+- Während du in ein Feld tippst, nimmt Strg+Z nur das Getippte zurück. In einem offenen Fenster wirkt Strg+Z nicht.
 
 ## Die Leiste: „Weitere“, „Löschen“ und einklappen
 

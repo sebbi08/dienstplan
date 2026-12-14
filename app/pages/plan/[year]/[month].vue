@@ -26,7 +26,7 @@ import { busyCellKeys, type CellScope, cellScope, isMarker } from '~/utils/helpO
 import { planWithoutHidden } from '~/utils/longAbsence'
 import { monthDayStep } from '~/utils/dayOverviewView'
 import { type PlanView, planViewMode, readPlanView, writePlanView } from '~/utils/planDayList'
-import { isPlanFieldTarget, undoShortcut } from '~/utils/planUndo'
+import { isModalOpen, isPlanFieldTarget, undoShortcut } from '~/utils/planUndo'
 
 const route = useRoute()
 const year = computed(() => Number(route.params.year))
@@ -215,16 +215,18 @@ const listMode = computed(() => planViewMode(storedView.value, isAdmin.value) ==
 /**
  * „Rückgängig“ / „Wiederholen“ (usePlanUndo): every edit made here is sent so that the server remembers it; the history
  * stays across months and group filters and goes when the plan page is left (a reload starts empty, like Word).
- * Strg+Z (Cmd+Z) undoes, Strg+Y and Strg+Umschalt+Z redo – not while typing in a field or inside a dialog, and only
- * where the editing buttons are (isAdmin, not the phone's day list).
+ * Strg+Z (Cmd+Z) undoes, Strg+Y and Strg+Umschalt+Z redo – not while typing in a field, inside a dialog or while a
+ * window is open, not while an edit is on its way, and only where the editing buttons are (isAdmin, not the phone's day
+ * list).
  */
 const planUndo = usePlanUndo()
 const undoShown = computed(() => isAdmin.value && !(narrow.value && listMode.value))
 function onUndoKey(event: KeyboardEvent) {
   if (!undoShown.value || lockedOut.value) return
-  const action = undoShortcut(event, isPlanFieldTarget(event.target))
+  const action = undoShortcut(event, isPlanFieldTarget(event.target) || isModalOpen(document.body))
   if (!action) return
   event.preventDefault()
+  if (planUndo.busy.value) return
   void (action === 'undo' ? planUndo.undo(refresh) : planUndo.redo(refresh))
 }
 onMounted(() => window.addEventListener('keydown', onUndoKey))
@@ -565,9 +567,9 @@ function onEditEntry(entry: EntryDto) {
  * the home group): one step of „Rückgängig“.
  */
 function onEditSubmit(id: number, times: EntryTimesInput | null, groupId: number | null | undefined) {
-  run(() => planUndo.group(async () => {
-    if (times) await planUndo.send<unknown>(`/api/entries/${id}`, { method: 'PUT', body: times })
-    if (groupId !== undefined) await planUndo.send<unknown>(`/api/entries/${id}/group`, { method: 'PUT', body: { groupId } })
+  run(() => planUndo.group(async (send) => {
+    if (times) await send<unknown>(`/api/entries/${id}`, { method: 'PUT', body: times })
+    if (groupId !== undefined) await send<unknown>(`/api/entries/${id}/group`, { method: 'PUT', body: { groupId } })
   }))
 }
 

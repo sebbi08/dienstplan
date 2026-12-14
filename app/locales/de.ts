@@ -171,9 +171,12 @@ export const de = {
   /** „Rückgängig“ / „Wiederholen“ in the Dienstplan (app/utils/planUndo.ts): the buttons, the steps' names, the toasts. */
   planUndo: {
     undo: 'Rückgängig', redo: 'Wiederholen', group: 'Bearbeitungen rückgängig machen oder wiederholen',
-    undoTitle: (step: string) => `Rückgängig: ${step} (Strg+Z)`,
-    redoTitle: (step: string) => `Wiederholen: ${step} (Strg+Y)`,
+    /** `keys`: „Strg+Z“, on a Mac „⌘Z“. */
+    undoTitle: (step: string, keys: string) => `Rückgängig: ${step} (${keys})`,
+    redoTitle: (step: string, keys: string) => `Wiederholen: ${step} (${keys})`,
     nothingToUndo: 'Nichts rückgängig zu machen', nothingToRedo: 'Nichts zu wiederholen',
+    tooLarge: 'Die letzte Änderung war zu groß, um sie rückgängig zu machen – frühere auch nicht mehr.',
+    tooLargeToast: 'Gespeichert. Diese Änderung ist zu groß für „Rückgängig“ – sie und alles davor lässt sich nicht mehr rückgängig machen.',
     hint: 'Gilt nur in diesem Fenster, bis die Seite verlassen oder neu geladen wird.',
     cell: (name: string, day: string) => `${name}, ${day} geändert`,
     cells: (count: number) => (count === 1 ? '1 Feld geändert' : `${count} Felder geändert`),
@@ -185,10 +188,12 @@ export const de = {
     undone: (step: string) => `Rückgängig gemacht: ${step}`,
     redone: (step: string) => `Wiederholt: ${step}`,
     conflict: (redo: boolean) => `Inzwischen von jemand anderem geändert – ${cannotUndo(redo)}`,
-    conflictSelf: (redo: boolean) => `Inzwischen an anderer Stelle geändert (z. B. in einem anderen Fenster) – ${cannotUndo(redo)}`,
-    gone: (redo: boolean) => `Eine Schließzeit, ein Termin, ein Dienst oder eine Person dieses Schritts gibt es nicht mehr – ${cannotUndo(redo)}`,
+    changed: (redo: boolean) => `Inzwischen geändert – ${cannotUndo(redo)}`,
+    conflictContext: (redo: boolean) => `Inzwischen wurde eine Schließzeit oder ein Termin dieser Tage geändert – ${cannotUndo(redo)}`,
+    gone: (redo: boolean) => `Etwas, worauf sich dieser Schritt bezieht (z. B. eine Gruppe oder ein Dienst), gibt es nicht mehr – ${cannotUndo(redo)}`,
     expired: (redo: boolean) => `Dieser Schritt ist nicht mehr gespeichert – ${cannotUndo(redo)}`,
     already: 'Dieser Schritt wurde schon erledigt (z. B. in einem anderen Fenster).',
+    dropped: 'Der Schritt ist aus dem Verlauf genommen.',
   },
   // The team plan on phones as a list of one day (PlanDayList) and the toggle between list and table.
   planDayList: {
@@ -4918,8 +4923,8 @@ export const de = {
     facility_name_taken: 'Es gibt schon eine Einrichtung mit diesem Namen.',
     help_out_exists: 'Diese Person ist in diesem Monat schon als Aushilfe eingetragen.',
     help_out_has_entries: 'Die Aushilfe hat in diesem Monat noch Einträge. Bitte zuerst ihre Dienste entfernen.',
-    undo_conflict: 'Inzwischen von jemand anderem geändert – kann nicht rückgängig gemacht werden.',
-    undo_gone: 'Eine Schließzeit, ein Termin, ein Dienst oder eine Person dieses Schritts gibt es nicht mehr – kann nicht rückgängig gemacht werden.',
+    undo_conflict: 'Inzwischen geändert – kann nicht rückgängig gemacht werden.',
+    undo_gone: 'Etwas, worauf sich dieser Schritt bezieht (z. B. eine Gruppe oder ein Dienst), gibt es nicht mehr – kann nicht rückgängig gemacht werden.',
     undo_step_not_found: 'Dieser Schritt ist nicht mehr gespeichert – kann nicht rückgängig gemacht werden.',
     undo_state: 'Dieser Schritt wurde schon erledigt (z. B. in einem anderen Fenster).',
     help_out_released: 'Die Aushilfe hat im freigegebenen Plan noch Dienste. Bitte zuerst den Monat neu freigeben, dann die Aushilfe entfernen.',

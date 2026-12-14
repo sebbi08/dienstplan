@@ -5884,9 +5884,11 @@ Wie in Word lässt sich im Dienstplan die **letzte Bearbeitung zurücknehmen** �
 
 - **Wo:** In der Kopfzeile des Plans stehen links neben den Knöpfen zum Eintragen **„Rückgängig“** und **„Wiederholen“**
   (auf schmalen Bildschirmen nur die Pfeil-Symbole). Mit der Tastatur: **Strg+Z** nimmt zurück, **Strg+Y** (oder
-  Strg+Umschalt+Z) wiederholt; am Mac Cmd statt Strg. Das gilt nicht, während man in ein Feld tippt (dort nimmt Strg+Z
-  wie gewohnt das Getippte zurück) und nicht in einem offenen Fenster. Die Knöpfe gibt es überall, wo die Knöpfe zum
-  Eintragen sind – im Büro, am Tablet nach „Dienstplan bearbeiten“ und am Handy in der Tabellen-Ansicht.
+  Strg+Umschalt+Z) wiederholt; am Mac ⌘ statt Strg (so steht es dort auch im Tooltip). Das gilt nicht, während man in
+  ein Feld tippt (dort nimmt Strg+Z wie gewohnt das Getippte zurück), nicht in einem offenen Fenster oder Menü und nicht
+  in der Tagesübersicht, und es wartet, bis eine Bearbeitung gespeichert ist (solange sind die Knöpfe grau). Die Knöpfe
+  gibt es überall, wo die Knöpfe zum Eintragen sind – im Büro, am Tablet nach „Dienstplan bearbeiten“ und am Handy in
+  der Tabellen-Ansicht.
 - **Was genau:** Der Tooltip sagt, welcher Schritt zurückgenommen würde, z. B. „Rückgängig: Anna, Mo 18.01. geändert“,
   „Rückgängig: 3 Felder geändert“, „Rückgängig: Vorlage ‚A-Woche‘ eingesetzt“ oder „Rückgängig: Info 1, Di 19.01.
   geändert“. Ist nichts zurückzunehmen, ist der Knopf grau („Nichts rückgängig zu machen“). Nach dem Klick sagt eine
@@ -5903,22 +5905,38 @@ Wie in Word lässt sich im Dienstplan die **letzte Bearbeitung zurücknehmen** �
   Zeiterfassung, Einstellungen).
 - **Wie lange:** bis zu **50 Schritte**, solange die Dienstplan-Seite offen ist – auch wenn man den Monat oder die
   Gruppe wechselt. Wer die Seite verlässt oder neu lädt, fängt ohne Verlauf an. Jede neue Bearbeitung nach einem
-  „Rückgängig“ verwirft das „Wiederholen“ (wie in Word).
+  „Rückgängig“ verwirft das „Wiederholen“ (wie in Word). Ist die Seite länger als etwa 12 Stunden offen, sind die
+  Schritte nicht mehr gespeichert; der erste Versuch sagt es und leert den Verlauf.
+- **Zu große Änderungen:** Eine sehr große Bearbeitung (etwa „Nur Dienste löschen“ für den ganzen Monat einer großen
+  Einrichtung mit vielen Notizen, mehr als rund 2 MB) wird gespeichert, aber nicht gemerkt. Die App sagt es gleich; der
+  Knopf „Rückgängig“ ist dann grau mit dem Tooltip „Die letzte Änderung war zu groß …“, und auch frühere Schritte
+  lassen sich nicht mehr zurücknehmen (sonst würde die große Änderung übersprungen). Die nächste Bearbeitung fängt
+  einen neuen Verlauf an.
 - **Nur die eigenen Bearbeitungen:** Jeder nimmt nur zurück, was er selbst in diesem Fenster gemacht hat. Am Tablet
   gehört der Verlauf zu der Person, die „Dienstplan bearbeiten“ gewählt hat, und nur zu dieser Entsperrung.
-- **Sicher:** Hat inzwischen jemand anderes (oder man selbst in einem anderen Fenster) eine der Zellen geändert, wird
-  **nichts** zurückgenommen, und die Meldung sagt „Inzwischen von jemand anderem geändert – kann nicht rückgängig
-  gemacht werden“; der Schritt fällt dann aus dem Verlauf, die älteren bleiben. Ebenso, wenn etwas fehlt, auf das sich
-  der Schritt bezieht (z. B. eine gelöschte Schließzeit oder ein gelöschter Termin). Zurückgenommen wird immer ganz
-  oder gar nicht. Für „Rückgängig“ gelten dieselben Rechte wie fürs Eintragen (z. B. Krank-Zellen nur, wer die
-  Krankheitstage sehen darf; eine Aushilfe lässt sich nur entfernen, wenn sie keine Dienste mehr hat).
+- **Sicher:** Ist eine der Zellen, die der Schritt geändert hat, inzwischen anders (durch jemand anderen, durch einen
+  selbst in einem anderen Fenster, durch „Im Dienst erkrankt“ oder einen Termin), wird **nichts** zurückgenommen. Die
+  Meldung sagt „Inzwischen geändert – kann nicht rückgängig gemacht werden“, und nur wenn es sicher eine andere Person
+  war „Inzwischen von jemand anderem geändert – …“. Zellen, die der Schritt nicht geändert hat (z. B. Tage, die eine
+  Vorlage übersprungen hat), zählen nicht. Ebenso wird nichts zurückgenommen, wenn eine **Schließzeit** oder ein
+  **Pflichttermin** dieser Tage inzwischen geändert, verschoben oder gelöscht wurde („Inzwischen wurde eine Schließzeit
+  oder ein Termin dieser Tage geändert – …“; nur der Name einer Schließzeit zählt nicht) – sonst käme z. B. ein Urlaubstag
+  außerhalb der Schließzeit oder eine Fortbildung am alten Tag des Termins zurück. Zurückgenommen wird immer ganz oder
+  gar nicht. Für „Rückgängig“ gelten dieselben Rechte wie fürs Eintragen (z. B. Krank-Zellen nur, wer die
+  Krankheitstage sehen darf; eine Aushilfe lässt sich nur entfernen, wenn sie keine Dienste mehr hat). Wird ein Schritt
+  abgelehnt, fällt er aus dem Verlauf (er würde sonst alle älteren blockieren); die älteren bleiben. Nur wenn keine
+  Antwort kam (z. B. keine Verbindung), bleibt er und lässt sich noch einmal versuchen.
 - **Freigegebener Monat:** Ein „Rückgängig“ ist eine Änderung wie jede andere: Sie steht im Änderungsprotokoll und
   zählt bei den Änderungen bis zur nächsten Freigabe (eine zurückgenommene Änderung fällt dort wieder weg, wenn die
   Zelle wieder wie bei der Freigabe ist). Ins Zugriffsprotokoll (Abschnitt 34) kommt nichts.
 - **Technisch:** Update 0169 (Tabelle `plan_undo_steps`). Der Server merkt sich zu jeder Bearbeitung von der
-  Dienstplan-Seite den Stand der betroffenen Zellen vorher und nachher; der nächtliche Lauf löscht Schritte, die älter
-  als 12 Stunden sind, und jede Person behält höchstens 100. Wird eine Person gelöscht, gehen auch die Schritte mit
-  ihren Zellen weg.
+  Dienstplan-Seite den Stand der geänderten Zellen vorher und nachher (mit den Schließzeiten und Terminen dieser Tage);
+  der stündliche Lauf löscht Schritte, die älter als 12 Stunden sind (sie sind also nach 12 bis 13 Stunden weg). Je
+  Person bleiben höchstens 100 Schritte je Ort (Büro, jede Entsperrung am Tablet) und zusammen höchstens rund 20 MB;
+  die ältesten gehen zuerst. Wird eine Person gelöscht oder löscht der Träger einen Teil ihrer Daten (Mehr →
+  Datenschutz & Löschen), gehen auch die Schritte mit ihren Zellen weg. Die Schritte enthalten Plandaten wie der Plan
+  selbst (auch Krank-Einträge und Sonderurlaub-Texte) und sind darum auch in den **Sicherungen** enthalten, die in
+  diesen Stunden entstehen – wie der Plan selbst.
 
 ## 34. Zugriffsprotokoll
 

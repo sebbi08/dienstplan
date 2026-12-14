@@ -3,11 +3,12 @@ import { de } from '~/locales/de'
 
 /**
  * „Rückgängig“ and „Wiederholen“ in the plan's header row (usePlanUndo; also Strg+Z / Strg+Y, handled by the page). The
- * tooltip and name tell which step; the label only on wide screens (the icon stays). Disabled while there is nothing
- * to undo (redo) and while one runs. `refresh` reloads the plan afterwards.
+ * tooltip and name tell which step (with ⌘ on a Mac); the label only on wide screens (the icon stays). Disabled while
+ * there is nothing to undo (redo), while an edit or an undo is on its way. `refresh` reloads the plan afterwards.
  */
 const props = defineProps<{ refresh: () => Promise<unknown> }>()
-const { canUndo, canRedo, undoTitle, redoTitle, busy, undo, redo } = usePlanUndo()
+const { canUndo, canRedo, undoTitle, redoTitle, busy, undo, redo, detectPlatform } = usePlanUndo()
+onMounted(detectPlatform)
 </script>
 
 <template>
