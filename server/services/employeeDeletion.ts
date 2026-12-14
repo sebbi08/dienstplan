@@ -490,6 +490,15 @@ const DELETE_CATEGORY: Record<RetentionCategory, (tx: Db, employeeId: number) =>
   maternity: deleteMaternityData, paidOvertime: deletePaidOvertimeData,
 }
 
+/**
+ * „Rückgängig“ in the Dienstplan: the steps holding the person's plan rows (kept at most 12 hours) – with the person,
+ * and with any category deleted (they may hold its rows, e.g. sick days or Sonderurlaub texts).
+ */
+function dropUndoSteps(tx: Db, employeeId: number): void {
+  const named = `%"employeeId":${employeeId},%`
+  tx.delete(planUndoSteps).where(or(like(planUndoSteps.scope, named), like(planUndoSteps.before, named), like(planUndoSteps.after, named))).run()
+}
+
 /** Runs the given categories in their order; answers the changed rows per category (0 for those not run). */
 export function deleteCategories(
   tx: Db, employeeId: number, categories: readonly RetentionCategory[],
@@ -497,6 +506,7 @@ export function deleteCategories(
   const counts: Record<RetentionCategory, number> = {
     immediate: 0, inspection: 0, payroll: 0, time: 0, assessment: 0, bem: 0, maternity: 0, paidOvertime: 0,
   }
+  if (categories.length > 0) dropUndoSteps(tx, employeeId)
   for (const category of RETENTION_CATEGORIES) {
     if (categories.includes(category)) counts[category] = DELETE_CATEGORY[category](tx, employeeId)
   }
@@ -508,9 +518,7 @@ export function deleteCategories(
  * name the person either. Answers 1 when the row was deleted.
  */
 export function deleteEmployeeRow(tx: Db, employeeId: number): number {
-  // „Rückgängig“ in the Dienstplan: steps holding the person's plan rows (kept at most 12 hours) go with the person.
-  const named = `%"employeeId":${employeeId},%`
-  tx.delete(planUndoSteps).where(or(like(planUndoSteps.scope, named), like(planUndoSteps.before, named), like(planUndoSteps.after, named))).run()
+  dropUndoSteps(tx, employeeId)
   dropFromSnapshots(tx, employeeId)
   // The PDFs sent to sign from the person's file go with the person (not only when their folders are deleted).
   dropSourceSnapshots(tx, employeeId)

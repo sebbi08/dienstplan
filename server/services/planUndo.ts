@@ -1,15 +1,15 @@
-import { and, asc, desc, eq, inArray, lt } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm'
 import { cellKey } from '../../shared/domain/cells'
 import { addDays } from '../../shared/domain/dates'
 import { PRIVATE_CODE_KEYS } from '../../shared/domain/maternity'
 import { can } from '../../shared/domain/permissions'
-import { MAX_UNDO_STEPS, PLAN_UNDO_TTL_HOURS } from '../../shared/domain/planUndo'
+import { MAX_UNDO_STEP_SIZE, MAX_UNDO_STEPS, MAX_UNDO_USER_SIZE, PLAN_UNDO_TTL_HOURS } from '../../shared/domain/planUndo'
 import type { IsoDate } from '../../shared/domain/types'
 import type { CellRef, NoteField, PlanUndoLabel, PlanUndoResultDto, PlanUndoStepDto, SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
-  absenceCodes, dayNotes, earlySickLeaves, employees, entries, helpOuts, planUndoSteps, weekTemplateEntries, weekTemplateMarks,
-  weekTemplates, weekTemplateUses,
+  absenceCodes, calendarEvents, closures, dayNotes, earlySickLeaves, employees, entries, eventTrainingDays, helpOuts, planUndoSteps,
+  weekTemplateEntries, weekTemplateMarks, weekTemplates, weekTemplateUses,
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
@@ -23,9 +23,11 @@ import { assertClosureOnlyLeave, closureOnlyChecks } from './leave'
 // „Rückgängig“ / „Wiederholen“ in the Dienstplan (user decision 2026-12-14), like Word: each edit made on the plan page
 // (it sends PLAN_UNDO_HEADER) is remembered as a step with the rows of everything it may touch – its scope – as they
 // were before and after (recordPlanEdit). Undoing writes the before-rows back, redoing the after-rows, with their ids,
-// links (closure, appointment, service) and timestamps – but only while the scope is still exactly as the step left it
-// (nobody else, no closure or appointment changed it since); otherwise the whole step is refused (409 undo_conflict),
-// never a part. Steps live PLAN_UNDO_TTL_HOURS (the daily run deletes older ones); the page keeps only their ids.
+// links (closure, appointment, service) and timestamps – but only while what the step changed is still exactly as the
+// step left it and the closures and appointments its rows come from are unchanged (UndoContext); otherwise the whole
+// step is refused (409 undo_conflict), never a part. Only what the edit changed is remembered (changedScope), at most
+// MAX_UNDO_STEP_SIZE (bigger: not remembered, undoTooLarge). Steps live PLAN_UNDO_TTL_HOURS (the hourly run deletes
+// older ones); the page keeps only their ids.
 
 /** Who may undo a step: the account that made it, in the same facility, from the same place ('web' or the tablet's unlock). */
 export interface UndoOwner {
@@ -54,7 +56,7 @@ type MarkRow = typeof weekTemplateMarks.$inferSelect
 type UseRow = typeof weekTemplateUses.$inferSelect
 
 /** The rows of a scope at one moment (each list in a fixed order, so two states compare as JSON). */
-interface UndoState {
+interface UndoRows {
   entries: EntryRow[]
   sickLeaves: SickRow[]
   notes: NoteRow[]
@@ -62,6 +64,34 @@ interface UndoState {
   marks: MarkRow[]
   uses: UseRow[]
 }
+
+const CLOSURE_COLUMNS = {
+  id: closures.id, facilityId: closures.facilityId, startDate: closures.startDate, endDate: closures.endDate, mode: closures.mode,
+}
+const EVENT_COLUMNS = {
+  id: calendarEvents.id, date: calendarEvents.date, endDate: calendarEvents.endDate, start: calendarEvents.start, end: calendarEvents.end,
+  planTraining: calendarEvents.planTraining, trainingFullCredit: calendarEvents.trainingFullCredit,
+  trainingBreakStart: calendarEvents.trainingBreakStart, trainingBreakEnd: calendarEvents.trainingBreakEnd, closureId: calendarEvents.closureId,
+}
+type ClosureRow = { [K in keyof typeof CLOSURE_COLUMNS]: (typeof closures.$inferSelect)[K] }
+type EventRow = { [K in keyof typeof EVENT_COLUMNS]: (typeof calendarEvents.$inferSelect)[K] }
+type TrainingDayRow = typeof eventTrainingDays.$inferSelect
+
+/**
+ * What the rows of a step's cells were made from and are not written by the step: the Schließzeiten over its cells
+ * (those of the people's home facility, of the plan and of a help-out) and the ones its entries are booked from (dates
+ * and mode decide what a closure books), the Pflichttermine its Fortbildungen come from (days, times, break, credit)
+ * and the days those noted in the people's plan. Changed since (a closure shortened or switched to „Schließtag“, an
+ * appointment moved): the step's rows no longer fit, so undo and redo refuse.
+ */
+interface UndoContext {
+  closures: ClosureRow[]
+  events: EventRow[]
+  trainingDays: TrainingDayRow[]
+}
+
+/** A step's rows and what they depend on (the context is the same before and after). */
+type UndoState = UndoRows & UndoContext
 
 const json = (value: unknown) => JSON.stringify(value)
 const byId = <T extends { id: number }>(rows: T[]) => rows.sort((a, b) => a.id - b.id)
@@ -82,7 +112,7 @@ function cellRows<T extends { id: number }>(cells: readonly CellRef[], load: (em
 }
 
 /** The scope's rows now. */
-function capture(db: Db, facilityId: number, scope: UndoScope): UndoState {
+function capture(db: Db, facilityId: number, scope: UndoScope): UndoRows {
   const cells = scope.cells ?? []
   return {
     entries: cellRows(cells, (employeeId, dates) => db.select().from(entries)
@@ -104,9 +134,91 @@ function capture(db: Db, facilityId: number, scope: UndoScope): UndoState {
   }
 }
 
+/** The context (UndoContext) of `cells` now; `states`: the step's rows, whose closures and appointments count too. */
+function contextOf(db: Db, facilityId: number, cells: readonly CellRef[], states: readonly Pick<UndoRows, 'entries'>[]): UndoContext {
+  const unique = uniqueCells(cells)
+  if (unique.length === 0) return { closures: [], events: [], trainingDays: [] }
+  const keys = new Set(unique.map(cell => cellKey(cell.employeeId, cell.date)))
+  const rows = states.flatMap(state => state.entries).filter(row => keys.has(cellKey(row.employeeId, row.date)))
+  const homes = new Map(db.select({ id: employees.id, facilityId: employees.facilityId }).from(employees)
+    .where(inArray(employees.id, [...new Set(unique.map(cell => cell.employeeId))])).all().map(row => [row.id, row.facilityId]))
+  // The facilities whose closures may book a cell, with the cells' dates.
+  const datesOf = new Map<number, Set<IsoDate>>()
+  const add = (id: number, date: IsoDate) => datesOf.set(id, (datesOf.get(id) ?? new Set()).add(date))
+  for (const cell of unique) {
+    add(facilityId, cell.date)
+    const home = homes.get(cell.employeeId)
+    if (home !== undefined) add(home, cell.date)
+  }
+  for (const row of rows) if (row.helpFacilityId !== null) add(row.helpFacilityId, row.date)
+  const found = new Map<number, ClosureRow>()
+  for (const [id, set] of datesOf) {
+    const dates = [...set].sort()
+    const overlapping = db.select(CLOSURE_COLUMNS).from(closures)
+      .where(and(eq(closures.facilityId, id), lte(closures.startDate, dates.at(-1)!), gte(closures.endDate, dates[0]!))).all()
+    for (const closure of overlapping) {
+      if (dates.some(date => closure.startDate <= date && date <= closure.endDate)) found.set(closure.id, closure)
+    }
+  }
+  const booked = [...new Set(rows.flatMap(row => (row.closureId === null || found.has(row.closureId) ? [] : [row.closureId])))]
+  if (booked.length > 0) for (const closure of db.select(CLOSURE_COLUMNS).from(closures).where(inArray(closures.id, booked)).all()) found.set(closure.id, closure)
+  const eventIds = [...new Set(rows.flatMap(row => (row.calendarEventId === null ? [] : [row.calendarEventId])))]
+  const trainingDays: TrainingDayRow[] = []
+  for (const [employeeId, own] of Map.groupBy(unique, cell => cell.employeeId)) {
+    trainingDays.push(...db.select().from(eventTrainingDays)
+      .where(and(eq(eventTrainingDays.employeeId, employeeId), inArray(eventTrainingDays.date, own.map(cell => cell.date)))).all())
+  }
+  trainingDays.sort((a, b) => a.eventId - b.eventId || a.employeeId - b.employeeId || a.date.localeCompare(b.date))
+  return {
+    closures: byId([...found.values()]),
+    events: eventIds.length === 0 ? [] : byId(db.select(EVENT_COLUMNS).from(calendarEvents).where(inArray(calendarEvents.id, eventIds)).all()),
+    trainingDays,
+  }
+}
+
+/** The part of `rows` that belongs to `scope` (the cells, notes, help-outs and weeks it names). */
+function rowsIn(rows: UndoRows, scope: UndoScope): UndoRows {
+  const cells = new Set((scope.cells ?? []).map(cell => cellKey(cell.employeeId, cell.date)))
+  const notes = new Set(scope.notes ?? [])
+  const helpers = new Set((scope.helpOuts ?? []).map(key => `${key.employeeId}:${key.year}:${key.month}`))
+  const marks = new Set((scope.weeks ?? []).map(key => `${key.groupId}:${key.weekStart}`))
+  const weeks = new Set((scope.weeks ?? []).map(key => key.weekStart))
+  return {
+    entries: rows.entries.filter(row => cells.has(cellKey(row.employeeId, row.date))),
+    sickLeaves: rows.sickLeaves.filter(row => cells.has(cellKey(row.employeeId, row.date))),
+    notes: rows.notes.filter(row => notes.has(row.date)),
+    helpOuts: rows.helpOuts.filter(row => helpers.has(`${row.employeeId}:${row.year}:${row.month}`)),
+    marks: rows.marks.filter(row => marks.has(`${row.groupId}:${row.weekStart}`)),
+    uses: rows.uses.filter(row => weeks.has(row.weekStart)),
+  }
+}
+
+/**
+ * What an edit changed of what it may have touched (`scope`): the cells, Info days, helper columns and weeks whose
+ * rows differ. Only these are remembered and later compared – a colleague's edit of a cell the step left alone (a day a
+ * template skipped, an Info field it kept) does not stop „Rückgängig“.
+ */
+function changedScope(scope: UndoScope, before: UndoRows, after: UndoRows): UndoScope {
+  const differs = <T>(rowsOf: (rows: UndoRows) => T[]) => json(rowsOf(before)) !== json(rowsOf(after))
+  const narrowed: UndoScope = {}
+  const cells = [...changedCells(before, after).values()]
+  if (cells.length > 0) narrowed.cells = cells
+  const notes = [...new Set(scope.notes ?? [])].filter(date => differs(rows => rows.notes.filter(row => row.date === date)))
+  if (notes.length > 0) narrowed.notes = notes
+  const helpers = (scope.helpOuts ?? []).filter(key => differs(rows => rows.helpOuts.filter(row =>
+    row.employeeId === key.employeeId && row.year === key.year && row.month === key.month)))
+  if (helpers.length > 0) narrowed.helpOuts = helpers
+  const weeks = (scope.weeks ?? []).filter(key => differs(rows => [
+    ...rows.marks.filter(row => row.groupId === key.groupId && row.weekStart === key.weekStart),
+    ...rows.uses.filter(row => row.weekStart === key.weekStart),
+  ]))
+  if (weeks.length > 0) narrowed.weeks = weeks
+  return narrowed
+}
+
 /** The keys of the cells whose rows differ between two states. */
-function changedCells(a: UndoState, b: UndoState): Map<string, CellRef> {
-  const rowsOf = (state: UndoState) => {
+function changedCells(a: UndoRows, b: UndoRows): Map<string, CellRef> {
+  const rowsOf = (state: UndoRows) => {
     const cells = new Map<string, unknown[]>()
     for (const row of [...state.entries, ...state.sickLeaves]) {
       const key = cellKey(row.employeeId, row.date)
@@ -131,35 +243,65 @@ function employeeName(db: Db, employeeId: number): string {
 
 /**
  * Runs a plan edit (`run`, given the transaction) and, when the plan page asked for it (`owner`), remembers it as a step
- * of „Rückgängig“: the scope's rows before and after, in the same transaction. Nothing changed: no step (null). `label`
- * 'cells' names the changed cells (one: the person and the day; several: how many). The owner keeps at most twice
- * MAX_UNDO_STEPS steps (the page's history and what it can redo); older ones go.
+ * of „Rückgängig“: of the scope what changed, before and after, with its context, in the same transaction. Nothing
+ * changed: no step (null); more than MAX_UNDO_STEP_SIZE: no step either and `undoTooLarge`. `label` 'cells' names the
+ * changed cells (one: the person and the day; several: how many). Each place (account, facility, office or tablet
+ * unlock) keeps at most twice MAX_UNDO_STEPS steps (the page's history, whose entries may hold two steps), an account
+ * at most MAX_UNDO_USER_SIZE in all; older ones go.
  */
 export function recordPlanEdit<T>(
   db: Db, owner: UndoOwner | null, scope: UndoScope, label: PlanUndoLabel | 'cells', run: (db: Db) => T, now: Date = new Date(),
 ): { result: T; undo: PlanUndoResultDto } {
   if (!owner) return { result: run(db), undo: {} }
   return db.transaction((tx) => {
-    const before = capture(tx, owner.facilityId, scope)
+    const wideBefore = capture(tx, owner.facilityId, scope)
     const result = run(tx)
-    const after = capture(tx, owner.facilityId, scope)
-    if (json(before) === json(after)) return { result, undo: { undoStep: null } }
+    const wideAfter = capture(tx, owner.facilityId, scope)
+    if (json(wideBefore) === json(wideAfter)) return { result, undo: { undoStep: null } }
+    const changed = changedScope(scope, wideBefore, wideAfter)
+    const context = contextOf(tx, owner.facilityId, changed.cells ?? [], [wideBefore, wideAfter])
+    const before: UndoState = { ...rowsIn(wideBefore, changed), ...context }
+    const after: UndoState = { ...rowsIn(wideAfter, changed), ...context }
     let named: PlanUndoLabel
     if (label === 'cells') {
-      const cells = [...changedCells(before, after).values()]
+      const cells = changed.cells ?? []
       const only = cells.length === 1 ? cells[0]! : null
       named = { kind: 'cells', count: cells.length, name: only && employeeName(tx, only.employeeId), date: only?.date ?? null }
     }
     else named = label
+    const stored = { label: json(named), scope: json(changed), before: json(before), after: json(after) }
+    if (stored.label.length + stored.scope.length + stored.before.length + stored.after.length > MAX_UNDO_STEP_SIZE) {
+      return { result, undo: { undoStep: null, undoTooLarge: true } }
+    }
     const id = tx.insert(planUndoSteps).values({
-      userId: owner.userId, facilityId: owner.facilityId, origin: owner.origin, label: json(named), scope: json(scope),
-      before: json(before), after: json(after), state: 'done', createdAt: now.toISOString(),
+      userId: owner.userId, facilityId: owner.facilityId, origin: owner.origin, ...stored, state: 'done', createdAt: now.toISOString(),
     }).returning({ id: planUndoSteps.id }).get().id
-    const dropped = tx.select({ id: planUndoSteps.id }).from(planUndoSteps).where(eq(planUndoSteps.userId, owner.userId))
-      .orderBy(desc(planUndoSteps.id)).all().slice(MAX_UNDO_STEPS * 2).map(row => row.id)
-    if (dropped.length > 0) tx.delete(planUndoSteps).where(inArray(planUndoSteps.id, dropped)).run()
+    trimSteps(tx, owner)
     return { result, undo: { undoStep: { id, label: named } } }
   })
+}
+
+/** Keeps the owner's place at most twice MAX_UNDO_STEPS steps and the account at most MAX_UNDO_USER_SIZE; the oldest go. */
+function trimSteps(tx: Db, owner: UndoOwner): void {
+  const size = sql<number>`length(${planUndoSteps.label}) + length(${planUndoSteps.scope}) + length(${planUndoSteps.before}) + length(${planUndoSteps.after})`
+  const steps = tx.select({ id: planUndoSteps.id, facilityId: planUndoSteps.facilityId, origin: planUndoSteps.origin, size })
+    .from(planUndoSteps).where(eq(planUndoSteps.userId, owner.userId)).orderBy(desc(planUndoSteps.id)).all()
+  let inPlace = 0
+  let total = 0
+  const dropped: number[] = []
+  for (const step of steps) {
+    const here = step.facilityId === owner.facilityId && step.origin === owner.origin
+    if (here) inPlace++
+    if (here && inPlace > MAX_UNDO_STEPS * 2) {
+      dropped.push(step.id)
+      continue
+    }
+    total += step.size
+    if (total > MAX_UNDO_USER_SIZE) dropped.push(step.id)
+  }
+  for (let index = 0; index < dropped.length; index += INSERT_CHUNK) {
+    tx.delete(planUndoSteps).where(inArray(planUndoSteps.id, dropped.slice(index, index + INSERT_CHUNK))).run()
+  }
 }
 
 /** The rows to delete (in `current`, not identical in `target`) and to insert (in `target`, not identical in `current`). */
@@ -176,10 +318,18 @@ function insertChunked<T>(rows: T[], insert: (chunk: T[]) => void): void {
   for (let index = 0; index < rows.length; index += INSERT_CHUNK) insert(rows.slice(index, index + INSERT_CHUNK))
 }
 
-/** Who changed the scope since the step (for the message): the actor themselves elsewhere, or somebody (something) else. */
-function changedBy(current: UndoState, expected: UndoState, actorId: number): 'self' | 'other' {
-  const differing = rowDiff(current.entries, expected.entries, row => String(row.id)).remove
-  return differing.length > 0 && differing.every(row => row.updatedBy === actorId) ? 'self' : 'other'
+/**
+ * Why the scope is no longer as the step left it (for the message): 'context' – a closure or appointment its rows come
+ * from changed (often with the cells it booked again); 'other' – provably another person (a differing entry or „Im
+ * Dienst erkrankt“ written by another account); 'unknown' – anything else (the user elsewhere, a deleted row, an Info
+ * field, the app itself).
+ */
+function changedBy(current: UndoState, expected: UndoState, actorId: number): 'context' | 'other' | 'unknown' {
+  const context: (keyof UndoContext)[] = ['closures', 'events', 'trainingDays']
+  if (context.some(key => json(current[key]) !== json(expected[key]))) return 'context'
+  const byOther = (id: number | null) => id !== null && id !== actorId
+  if (rowDiff(current.entries, expected.entries, row => String(row.id)).remove.some(row => byOther(row.updatedBy))) return 'other'
+  return rowDiff(current.sickLeaves, expected.sickLeaves, row => String(row.id)).remove.some(row => byOther(row.createdBy)) ? 'other' : 'unknown'
 }
 
 /** The facilities that show a cell: the person's home facility and those of their help-outs in either state. */
@@ -192,8 +342,8 @@ function facilitiesOf(db: Db, cell: CellRef, states: UndoState[]): { home: numbe
 }
 
 /**
- * Writes `to` over the scope, which must hold exactly `from` (409 undo_conflict otherwise, with `by`: 'self' when only
- * the actor's own rows differ, e.g. from another window). Checked as a plan edit would be:
+ * Writes `to` over the scope, which must hold exactly `from`, with the same context (409 undo_conflict otherwise, with
+ * `by` from changedBy). Checked as a plan edit would be:
  * - Krank, Kind krank, Mutterschutz, Beschäftigungsverbot: without employees.sickness a changed cell may not hold one
  *   now (403 protected_cell, as „Krank melden“ leaves the day to the Leitung) nor get one back other than Krank;
  * - every changed cell belongs to the facility's plan (its staff or a helper that month) and help-out entries written
@@ -207,7 +357,7 @@ function facilitiesOf(db: Db, cell: CellRef, states: UndoState[]): { home: numbe
 function restoreState(
   tx: Db, actor: SessionUser, facilityId: number, scope: UndoScope, from: UndoState, to: UndoState, direction: 'undo' | 'redo', now: Date,
 ): void {
-  const current = capture(tx, facilityId, scope)
+  const current: UndoState = { ...capture(tx, facilityId, scope), ...contextOf(tx, facilityId, scope.cells ?? [], [from, to]) }
   if (json(current) !== json(from)) throw new ServiceError(409, 'undo_conflict', { by: changedBy(current, from, actor.id), direction })
   const cells = [...changedCells(from, to).values()]
   if (!can(actor.permissions, 'employees.sickness')) {
@@ -223,7 +373,7 @@ function restoreState(
     const home = tx.select({ facilityId: employees.facilityId }).from(employees).where(eq(employees.id, cell.employeeId)).get()
     if (!home) throw new ServiceError(409, 'undo_gone')
     if (home.facilityId !== facilityId && !isHelperOn(tx, facilityId, cell.employeeId, cell.date)) {
-      throw new ServiceError(409, 'undo_conflict', { by: 'other', direction })
+      throw new ServiceError(409, 'undo_conflict', { by: 'unknown', direction })
     }
   }
   const closureOnly = closureOnlyChecks(tx, cells)
@@ -260,7 +410,7 @@ function restoreState(
 
     // Help-out entries written back: the person is still a helper there, and the Träger still allows it.
     for (const row of entryDiff.add.filter(row => row.helpFacilityId !== null)) {
-      if (!isHelperOn(tx, row.helpFacilityId!, row.employeeId, row.date)) throw new ServiceError(409, 'undo_conflict', { by: 'other', direction })
+      if (!isHelperOn(tx, row.helpFacilityId!, row.employeeId, row.date)) throw new ServiceError(409, 'undo_conflict', { by: 'unknown', direction })
       assertHelpersAllowed(tx, row.helpFacilityId!, [row.employeeId])
     }
     const keptHelpOuts = new Set(to.helpOuts.map(row => row.id))

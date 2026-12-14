@@ -96,9 +96,13 @@ export interface PlanUndoStepDto {
   label: PlanUndoLabel
 }
 
-/** The answer of a plan edit the plan page asked to remember: its step, null when it changed nothing. */
+/**
+ * The answer of a plan edit the plan page asked to remember: its step, null when it changed nothing or when it was too
+ * big to remember (`undoTooLarge`: then nothing before it can be undone either).
+ */
 export interface PlanUndoResultDto {
   undoStep?: PlanUndoStepDto | null
+  undoTooLarge?: boolean
 }
 
 export interface SessionUser {

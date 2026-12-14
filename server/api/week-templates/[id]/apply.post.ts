@@ -13,8 +13,10 @@ export default defineServiceHandler(async (event): Promise<WeekTemplateApplyResu
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const { weekStart, mode } = await readValidatedBody(event, weekTemplateApplySchema.parse)
   const db = useDb()
+  // The owner first: the template's people are then read right before the edit (no await between, nothing else writes).
+  const owner = await planUndoOwner(event, admin)
   const { scope, label } = weekTemplateEdit(db, admin.facilityId, id, weekStart)
-  const { result, undo } = recordPlanEdit(db, await planUndoOwner(event, admin), scope, label, tx =>
+  const { result, undo } = recordPlanEdit(db, owner, scope, label, tx =>
     applyWeekTemplate(tx, admin, admin.facilityId, id, weekStart, mode))
   return { ...result, ...undo }
 })

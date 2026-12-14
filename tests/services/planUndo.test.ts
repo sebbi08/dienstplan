@@ -1,8 +1,11 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { changeLog, closures, dayNotes, entries, helpOuts, planUndoSteps, weekTemplateMarks, weekTemplateUses } from '../../server/db/schema'
-import { createClosure } from '../../server/services/closures'
+import {
+  changeLog, closures, dayNotes, earlySickLeaves, entries, eventTrainingDays, groups, helpOuts, planUndoSteps, weekTemplateMarks, weekTemplateUses,
+} from '../../server/db/schema'
+import { createCalendarEvent, updateCalendarEvent } from '../../server/services/calendar'
+import { createClosure, updateClosure } from '../../server/services/closures'
 import { applyToCells, deleteEntry, setDayNote, setEntryGroup, updateEntryTimes } from '../../server/services/entries'
 import { addHelpOut as addHelpOutColumn, removeHelpOut } from '../../server/services/helpOuts'
 import {
@@ -12,7 +15,7 @@ import {
 import { releaseMonth } from '../../server/services/release'
 import { applyDayTemplate, applyWeekTemplate, saveDayTemplate, saveWeekTemplate } from '../../server/services/weekTemplates'
 import { MAX_UNDO_STEPS } from '../../shared/domain/planUndo'
-import type { ClosureRequirementInput, PlanUndoLabel, SessionUser } from '../../shared/types/api'
+import type { CalendarEventInput, ClosureRequirementInput, PlanUndoLabel, SessionUser } from '../../shared/types/api'
 import {
   addEmployee, addFacility, addGroup, addHelpOut, addHelpoutPair, addUser, codeId, createTestDb, errorCode, requirementTypeId, templateId,
 } from '../helpers/fixtures'
@@ -25,6 +28,8 @@ import {
 const NOW = new Date('2026-12-14T09:00:00.000Z')
 const MONDAY = '2027-01-18'
 const TUESDAY = '2027-01-19'
+const WEDNESDAY = '2027-01-20'
+const THURSDAY = '2027-01-21'
 const FRIDAY = '2027-01-22'
 
 let db: Db
@@ -49,6 +54,17 @@ const redo = (ids: number[], actor = leitung, origin = 'web') => replayPlanSteps
 const rowsOf = (employeeId: number, date = MONDAY) => db.select().from(entries)
   .where(and(eq(entries.employeeId, employeeId), eq(entries.date, date))).orderBy(entries.id).all()
 const allRows = () => db.select().from(entries).orderBy(entries.id).all()
+/** The details of a refused undo or redo (409 undo_conflict). */
+function conflict(fn: () => unknown): unknown {
+  try {
+    fn()
+  }
+  catch (error) {
+    expect(error).toMatchObject({ code: 'undo_conflict' })
+    return (error as { details: unknown }).details
+  }
+  throw new Error('not refused')
+}
 
 beforeEach(() => {
   db = createTestDb()
@@ -148,6 +164,24 @@ describe('templates', () => {
     expect({ rows: allRows(), notes: db.select().from(dayNotes).all(), uses: db.select().from(weekTemplateUses).all() }).toEqual(after)
   })
 
+  it('remembers only what the template changed: a colleague\'s edit of a day or Info field it left alone does not stop undo', () => {
+    write([{ employeeId: anna, date: MONDAY }, { employeeId: ben, date: TUESDAY }], 'replace', shift('F1'))
+    const template = saveWeekTemplate(db, 1, { name: 'A-Woche', weekStart: MONDAY }, NOW)
+    // The next week Ben's Tuesday is taken: „Nur leere Felder füllen“ skips it.
+    applyToCells(db, leitung, 1, [{ employeeId: ben, date: '2027-01-26' }], 'replace', shift('S'), { now: NOW })
+    const { scope, label } = weekTemplateEdit(db, 1, template.id, NEXT_MONDAY)
+    const step = edit(scope, label, tx => applyWeekTemplate(tx, leitung, 1, template.id, NEXT_MONDAY, 'fill', NOW))
+    const stored = JSON.parse(db.select().from(planUndoSteps).where(eq(planUndoSteps.id, step)).get()!.scope) as UndoScope
+    expect(stored.cells).toEqual([{ employeeId: anna, date: NEXT_MONDAY }])
+    const other = addUser(db, 'zweite', 'admin')
+    applyToCells(db, other, 1, [{ employeeId: ben, date: '2027-01-26' }, { employeeId: anna, date: '2027-01-27' }], 'replace', shift('F1'), { now: NOW })
+    setDayNote(db, other, 1, '2027-01-27', 'info2', 'Elternabend', NOW)
+    undo([step])
+    expect(rowsOf(anna, NEXT_MONDAY)).toEqual([])
+    expect(rowsOf(ben, '2027-01-26')).toHaveLength(1)
+    expect(db.select().from(dayNotes).where(eq(dayNotes.date, '2027-01-27')).get()?.info2).toBe('Elternabend')
+  })
+
   it('„Tagesvorlage einsetzen“ is undone for its day', () => {
     write([{ employeeId: anna, date: MONDAY }], 'replace', shift('F1'))
     const template = saveDayTemplate(db, 1, { name: 'Kurzer Tag', date: MONDAY }, NOW)
@@ -199,14 +233,75 @@ describe('closures and appointments', () => {
     expect(rowsOf(ben, FRIDAY)).toEqual(day)
   })
 
-  it('refuses when what the entries refer to is gone (409 undo_gone), and changes nothing', () => {
+  it('refuses when the closure a booking came from was shortened since (no Urlaub outside it); its name does not matter', () => {
+    const closure = createClosure(db, leitung, 1, { startDate: THURSDAY, endDate: FRIDAY, label: 'Brücke', mode: 'vacation' }, NOW)
+    const step = write([{ employeeId: anna, date: FRIDAY }], 'replace', shift())
+    updateClosure(db, leitung, 1, closure.id, { startDate: THURSDAY, endDate: FRIDAY, label: 'Brückentage', mode: 'vacation' }, NOW)
+    undo([step])
+    redo([step])
+    updateClosure(db, leitung, 1, closure.id, { startDate: THURSDAY, endDate: THURSDAY, label: 'Brückentage', mode: 'vacation' }, NOW)
+    const rows = allRows()
+    expect(conflict(() => undo([step]))).toEqual({ by: 'context', direction: 'undo' })
+    expect(allRows()).toEqual(rows)
+    expect(rowsOf(anna, FRIDAY).every(row => row.closureId === null)).toBe(true)
+  })
+
+  it('refuses when the closure was switched to „Schließtag“ since (the booking would be the wrong code), also for redo', () => {
+    const closure = createClosure(db, leitung, 1, { startDate: THURSDAY, endDate: FRIDAY, label: 'Brücke', mode: 'vacation' }, NOW)
+    const step = write([{ employeeId: anna, date: FRIDAY }], 'replace', shift())
+    const done = write([{ employeeId: anna, date: TUESDAY }], 'replace', shift())
+    updateClosure(db, leitung, 1, closure.id, { startDate: THURSDAY, endDate: FRIDAY, label: 'Brücke', mode: 'closure_day' }, NOW)
+    expect(rowsOf(anna, THURSDAY).map(row => row.absenceCodeId)).toEqual([codeId(db, 'closure_day')])
+    const rows = allRows()
+    expect(conflict(() => undo([step]))).toEqual({ by: 'context', direction: 'undo' })
+    expect(allRows()).toEqual(rows)
+    // A step whose cells no closure touches is not concerned.
+    undo([done])
+    // Redo: undone before the closure changed, redone after.
+    const later = write([{ employeeId: ben, date: THURSDAY }], 'clear', null)
+    undo([later])
+    updateClosure(db, leitung, 1, closure.id, { startDate: THURSDAY, endDate: FRIDAY, label: 'Brücke', mode: 'vacation' }, NOW)
+    expect(conflict(() => redo([later]))).toEqual({ by: 'context', direction: 'redo' })
+  })
+
+  it('refuses when the Pflichttermin of a Fortbildung deleted by hand was moved since (no second linked day)', () => {
+    const training: CalendarEventInput = {
+      date: THURSDAY, endDate: null, start: 540, end: 1020, title: 'Erste Hilfe', visibility: 'all', groupIds: [], employeeIds: [],
+      requirementTypeId: requirementTypeId(db, 'first_aid'), planTraining: true, trainingFullCredit: true,
+    }
+    const options = { mayRecord: true, mayPlan: true, actor: leitung, now: NOW, today: '2026-12-14' }
+    const event = createCalendarEvent(db, 1, training, options)
+    const course = rowsOf(anna, THURSDAY)[0]!
+    expect(course.calendarEventId).toBe(event.id)
+    const step = edit(entryScope(db, course.id), 'cells', tx => deleteEntry(tx, leitung, 1, course.id, NOW))
+    updateCalendarEvent(db, 1, event.id, { ...training, date: FRIDAY }, options)
+    expect(db.select().from(eventTrainingDays).where(eq(eventTrainingDays.employeeId, anna)).all().map(row => row.date)).toEqual([FRIDAY])
+    const rows = allRows()
+    expect(conflict(() => undo([step]))).toEqual({ by: 'context', direction: 'undo' })
+    expect(allRows()).toEqual(rows)
+    expect(allRows().filter(row => row.employeeId === anna && row.calendarEventId === event.id).map(row => row.date)).toEqual([FRIDAY])
+  })
+
+  it('refuses when the closure a booking came from is gone, and changes nothing', () => {
     const closure = createClosure(db, leitung, 1, { startDate: FRIDAY, endDate: FRIDAY, label: 'Teamtag', mode: 'closure_day' }, NOW)
     const booking = rowsOf(anna, FRIDAY)[0]!
     const removed = edit(entryScope(db, booking.id), 'cells', tx => deleteEntry(tx, leitung, 1, booking.id, NOW))
     db.delete(entries).where(eq(entries.closureId, closure.id)).run()
     db.delete(closures).where(eq(closures.id, closure.id)).run()
     const rows = allRows()
-    expect(errorCode(() => undo([removed]))).toBe('undo_gone')
+    expect(conflict(() => undo([removed]))).toEqual({ by: 'context', direction: 'undo' })
+    expect(allRows()).toEqual(rows)
+  })
+
+  it('refuses when something else an entry refers to is gone (409 undo_gone), and changes nothing', () => {
+    const group = addGroup(db, 1, 'Mäuse')
+    write([{ employeeId: anna, date: MONDAY }], 'replace', shift())
+    const duty = rowsOf(anna)[0]!
+    setEntryGroup(db, leitung, 1, duty.id, group, NOW)
+    const step = edit(entryScope(db, duty.id), 'cells', tx => deleteEntry(tx, leitung, 1, duty.id, NOW))
+    db.delete(groups).where(eq(groups.id, group)).run()
+    const rows = allRows()
+    expect(errorCode(() => undo([step]))).toBe('undo_gone')
     expect(allRows()).toEqual(rows)
   })
 })
@@ -267,7 +362,7 @@ describe('help-outs', () => {
 })
 
 describe('safety', () => {
-  it('refuses the whole step when someone else changed a cell since, and names whether it was the user themselves', () => {
+  it('refuses the whole step when a cell changed since, and says „jemand anderes“ only when it provably was', () => {
     const other = addUser(db, 'zweite', 'admin')
     const step = write([{ employeeId: anna, date: MONDAY }, { employeeId: ben, date: MONDAY }], 'replace', shift())
     applyToCells(db, other, 1, [{ employeeId: ben, date: MONDAY }], 'replace', shift('S'), { now: NOW })
@@ -282,10 +377,16 @@ describe('safety', () => {
     })()
     expect(refused).toMatchObject({ code: 'undo_conflict', details: { by: 'other', direction: 'undo' } })
     expect(allRows()).toEqual(rows)
-    // The user's own change elsewhere (another window): the precise variant.
+    // The user's own change elsewhere (another window), or one nobody can be named for: the neutral text.
     const mine = write([{ employeeId: anna, date: TUESDAY }], 'replace', shift())
     applyToCells(db, leitung, 1, [{ employeeId: anna, date: TUESDAY }], 'replace', shift('S'), { now: NOW })
-    expect(() => undo([mine])).toThrow(expect.objectContaining({ details: { by: 'self', direction: 'undo' } }))
+    expect(conflict(() => undo([mine]))).toEqual({ by: 'unknown', direction: 'undo' })
+    // „Im Dienst erkrankt“ the user added on the plan page (not a step): theirs, so not „jemand anderes“ either.
+    const sick = write([{ employeeId: ben, date: TUESDAY }], 'replace', shift())
+    db.insert(earlySickLeaves).values({ employeeId: ben, date: TUESDAY, leftAt: 600, note: null, createdAt: NOW.toISOString(), createdBy: leitung.id }).run()
+    expect(conflict(() => undo([sick]))).toEqual({ by: 'unknown', direction: 'undo' })
+    db.update(earlySickLeaves).set({ createdBy: other.id }).run()
+    expect(conflict(() => undo([sick]))).toEqual({ by: 'other', direction: 'undo' })
     // Redo the same way: undone, then changed by someone else.
     const third = write([{ employeeId: anna, date: FRIDAY }], 'replace', shift())
     undo([third])
@@ -315,13 +416,16 @@ describe('safety', () => {
     expect(rowsOf(anna)[0]!.absenceCodeId).toBe(codeId(db, 'sick'))
   })
 
-  it('deletes steps older than 12 hours and keeps at most twice the history per user', () => {
+  it('deletes steps older than 12 hours and keeps at most twice the history per place (office, each tablet unlock)', () => {
     write([{ employeeId: anna, date: MONDAY }], 'replace', shift())
     expect(purgePlanUndoSteps(db, new Date(NOW.getTime() + 11 * 3_600_000))).toBe(0)
     expect(purgePlanUndoSteps(db, new Date(NOW.getTime() + 13 * 3_600_000))).toBe(1)
-    for (let index = 0; index < MAX_UNDO_STEPS * 2 + 3; index++) {
-      edit({ notes: [MONDAY] }, { kind: 'note', field: 'info1', date: MONDAY }, tx => setDayNote(tx, leitung, 1, MONDAY, 'info1', `Text ${index}`, NOW))
-    }
+    const note = (index: number, as = owner) => edit({ notes: [MONDAY] }, { kind: 'note', field: 'info1', date: MONDAY }, tx =>
+      setDayNote(tx, leitung, 1, MONDAY, 'info1', `Text ${index}`, NOW), as)
+    for (let index = 0; index < MAX_UNDO_STEPS * 2 + 3; index++) note(index)
     expect(db.select().from(planUndoSteps).all()).toHaveLength(MAX_UNDO_STEPS * 2)
+    // A step at the tablet takes nothing from the office's history.
+    note(999, { ...owner, origin: 'tablet:abc' })
+    expect(db.select().from(planUndoSteps).where(eq(planUndoSteps.origin, 'web')).all()).toHaveLength(MAX_UNDO_STEPS * 2)
   })
 })
