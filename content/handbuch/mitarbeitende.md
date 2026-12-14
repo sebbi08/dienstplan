@@ -66,7 +66,7 @@ offen, fehlt der Kasten.
 3. Wähle **„Ein Tag“** oder **„Mehrere Tage“**. Bei einem Tag gibst du das Datum bei **Am** an, bei mehreren Tagen
    **Von** und **Bis**. Die Vorschau zeigt, wie viele Tage es sind und wie viel Urlaub danach übrig bleibt (bei
    Überstundenfrei: wie viele Stunden vom Stundenkonto abgehen; bei Fortbildung und Schule nur die Arbeitstage –
-   sie kosten keinen Urlaub, dein Stundenkonto bekommt an diesen Tagen die Sollstunden).
+   sie kosten keinen Urlaub; im Stundenkonto zählen sie meist mit den Sollstunden des Tages).
 4. Tippe auf **„Antrag stellen“**.
 
 Unter **„Meine Anträge“** siehst du, ob dein Antrag offen, genehmigt oder abgelehnt ist. Die Antwort steht auch in

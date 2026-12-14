@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { REQUEST_CLASSES } from '../../app/utils/calendarRequests'
+import { decodeLeaveFilter, encodeLeaveFilter, LEAVE_KINDS } from '../../app/utils/leaveYearList'
 import { previewLine, requestKindBadge, requestKindHint, requestKindItems } from '../../app/utils/leaveRequestKinds'
 import { de } from '../../app/locales/de'
 
@@ -26,6 +27,13 @@ describe('„Mein Urlaub“: what can be requested', () => {
     expect(previewLine({ workdays: 5, availableAfter: 25, overLimitDates: [] }, 'vacation')).toBe('5 Arbeitstage, danach noch 25 Tage Urlaub')
     expect(previewLine({ workdays: 2, availableAfter: null, overLimitDates: [], minutesTaken: 936 }, 'overtime_off'))
       .toBe('2 Arbeitstage, 15:36 Std. vom Stundenkonto')
+  })
+
+  it('offers Fortbildung and Schule in the Art filter of „Alle Anträge und Urlaube“ (also in the print path)', () => {
+    expect(LEAVE_KINDS).toEqual(['vacation', 'special_leave', 'overtime_off', 'training', 'school'])
+    expect(encodeLeaveFilter({ kind: 'training' })).toBe('alle-training-alle')
+    expect(decodeLeaveFilter('alle-school-open')).toEqual({ employeeId: null, kind: 'school', status: 'open' })
+    expect(de.leaveYearList.kinds.training).toBe('Fortbildung')
   })
 
   it('hatches open Fortbildung and Schule requests in the year calendar', () => {

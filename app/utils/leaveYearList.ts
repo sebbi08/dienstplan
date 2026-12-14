@@ -1,17 +1,18 @@
 import { todayIso } from '#shared/domain/dates'
 import type { LeaveAccount } from '#shared/domain/leave'
-import type { LeaveEntryKind, LeaveExtraDaySummary, LeaveYearRangeDto, LeaveYearStatus } from '#shared/types/api'
+import type { AbsenceEntryKind, LeaveExtraDaySummary, LeaveYearRangeDto, LeaveYearStatus } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate, formatNumber } from '~/utils/format'
 
 /** The filters of „Alle Anträge und Urlaube“ as the page holds them (null = all). */
 export interface LeaveFilter {
   employeeId: number | null
-  kind: LeaveEntryKind | null
+  kind: AbsenceEntryKind | null
   status: LeaveYearStatus | null
 }
 
-export const LEAVE_KINDS: LeaveEntryKind[] = ['vacation', 'special_leave', 'overtime_off']
+/** The Art filter: the leave kinds, and Fortbildung and Schule (only requests, they have no leave days). */
+export const LEAVE_KINDS: AbsenceEntryKind[] = ['vacation', 'special_leave', 'overtime_off', 'training', 'school']
 export const LEAVE_STATUSES: LeaveYearStatus[] = ['open', 'approved', 'rejected', 'withdrawn', 'direct']
 const ALL = 'alle'
 

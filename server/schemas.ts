@@ -91,7 +91,7 @@ export const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(
 /** „Alle Anträge und Urlaube“: the year and the filters (empty or missing = all). */
 export const leaveYearListQuery = yearQuery.extend({
   employeeId: z.preprocess(value => (value === '' ? undefined : value), z.coerce.number().int().positive().optional()),
-  kind: z.preprocess(value => (value === '' ? undefined : value), z.enum(['vacation', 'special_leave', 'overtime_off']).optional()),
+  kind: z.preprocess(value => (value === '' ? undefined : value), z.enum(['vacation', 'special_leave', 'overtime_off', 'training', 'school']).optional()),
   status: z.preprocess(value => (value === '' ? undefined : value), z.enum(['open', 'approved', 'rejected', 'withdrawn', 'direct']).optional()),
 })
 export const employeeYearParams = idParams.extend({ year: z.coerce.number().int().min(2000).max(2100) })

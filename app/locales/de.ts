@@ -211,13 +211,13 @@ export const de = {
     tabPlanning: 'Planung', tabAll: 'Alle Anträge und Urlaube', tabsLabel: 'Ansicht',
     title: (year: number) => `Alle Anträge und Urlaube ${year}`,
     employee: 'Mitarbeiter:in', kind: 'Art', status: 'Status', all: 'alle',
-    // Fortbildung and Schule only as requests (their days are no leave, so never among the „Urlaubstage“ or the filter).
+    // Fortbildung and Schule only as requests: their days are no leave, so never among the „Urlaubstage“.
     kinds: { vacation: 'Urlaub', special_leave: 'Sonderurlaub', overtime_off: 'ÜF', training: 'Fortbildung', school: 'Schule' },
     statuses: { open: 'offen', approved: 'genehmigt', rejected: 'abgelehnt', withdrawn: 'zurückgezogen', direct: 'direkt eingetragen' },
     requests: 'Anträge', noRequests: 'Keine Anträge.',
     period: 'Zeitraum', days: 'Tage', createdAt: 'gestellt am', decided: 'entschieden von/am', reason: 'Ablehnungsgrund',
     decidedText: (name: string, date: string) => `${name}, ${date}`,
-    leave: 'Urlaubstage', noLeave: 'Keine Urlaubstage.', noLeaveForStatus: 'Bei diesem Status gibt es keine Urlaubstage.', action: 'Aktion', noRanges: 'Keine Urlaubstage im Jahr.', origin: 'Herkunft',
+    leave: 'Urlaubstage', noLeave: 'Keine Urlaubstage.', noLeaveForStatus: 'Bei diesem Status gibt es keine Urlaubstage.', noLeaveForKind: 'Fortbildung und Schule sind keine Urlaubstage – nur die Anträge stehen oben.', action: 'Aktion', noRanges: 'Keine Urlaubstage im Jahr.', origin: 'Herkunft',
     originRequest: (date: string) => `Antrag genehmigt am ${date}`,
     originDirect: 'direkt eingetragen',
     originClosure: (label: string) => `Schließzeit ${label}`,
@@ -235,7 +235,7 @@ export const de = {
     kinds: { vacation: 'Urlaub', overtime_off: 'Überstundenfrei', training: 'Fortbildung', school: 'Schule' },
     kindHint: 'Überstundenfrei nimmt keine Urlaubstage – die Stunden gehen von deinem Stundenkonto ab. Beantragt werden ganze Tage.',
     /** Fortbildung and Schule: booked like „Abwesenheit eintragen“ does (whole days crediting the daily target). */
-    dayKindHint: 'Fortbildung und Schule nehmen keine Urlaubstage – dein Stundenkonto bekommt an diesen Tagen die Sollstunden. Beantragt werden ganze Tage.',
+    dayKindHint: 'Fortbildung und Schule nehmen keine Urlaubstage. Im Stundenkonto zählen die Tage so, wie eure Einrichtung es für Fortbildung bzw. Schule eingestellt hat (meist mit den Sollstunden des Tages). Beantragt werden ganze Tage.',
     preview: workdays,
     /** After the working days of a Fortbildung or Schule request („3 Arbeitstage, kein Urlaub“). */
     noLeave: 'kein Urlaub',
@@ -494,7 +494,7 @@ export const de = {
     requested: 'beantragt', requestedOvertimeOff: 'beantragt (Überstundenfrei)', requestedTraining: 'beantragt (Fortbildung / Schule)', showRequests: 'Anträge zeigen',
     requestText: (kind: string, period: string, count: number, date: string) => `beantragt: ${kind} ${period}, ${days(count)}, beantragt am ${date}`,
     toPlanning: 'Zur Urlaubsplanung',
-    requestsHint: 'Schraffiert: offene Urlaubsanträge. Genehmigte erscheinen als Urlaub, abgelehnte und zurückgezogene gar nicht.',
+    requestsHint: 'Schraffiert: offene Anträge. Genehmigte erscheinen wie eingetragen (Urlaub, ÜF, Fortbildung/Schule), abgelehnte und zurückgezogene gar nicht.',
     overLimitRow: 'über Höchstzahl',
     overLimit: (count: number, limit: number) => `Über der Höchstzahl: ${count} Personen im Urlaub (mit Anträgen) – erlaubt sind ${limit}`,
     overLimitLegend: 'mehr im Urlaub als erlaubt (mit Anträgen)',

@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { calendarEvents, entries } from '../../server/db/schema'
-import { leaveRangeQuery, leaveRequestSchema } from '../../server/schemas'
+import { leaveRangeQuery, leaveRequestSchema, leaveYearListQuery } from '../../server/schemas'
 import { setEntitlement } from '../../server/services/employees'
 import { applyToCells } from '../../server/services/entries'
 import { getLeaveAccount } from '../../server/services/leave'
@@ -141,6 +141,22 @@ describe('Fortbildung and Schule requested under „Mein Urlaub“', () => {
     const school = request('school', '2026-11-09', '2026-11-10')
     expect(approve(school)).toEqual({ keptAbsences: 0 })
     expect(days().slice(3)).toEqual([['2026-11-09', 'school'], ['2026-11-10', 'school']])
+  })
+
+  it('filters „Alle Anträge und Urlaube“ by Fortbildung and Schule: their requests only, no leave days', () => {
+    expect(leaveYearListQuery.parse({ year: '2026', kind: 'school' }).kind).toBe('school')
+    expect(leaveYearListQuery.safeParse({ year: '2026', kind: 'sick' }).success).toBe(false)
+    const vacation = request('vacation', '2026-11-23', '2026-11-24')
+    approve(vacation)
+    const training = request('training', '2026-11-02', '2026-11-03')
+    approve(training)
+    const school = request('school', '2026-11-09', '2026-11-09')
+    const list = (kind: 'vacation' | 'training' | 'school') => getLeaveYearList(db, leitung, 1, 2026, { kind }, today)
+    expect(list('training').requests.map(item => item.id)).toEqual([training])
+    expect(list('training').people).toEqual([])
+    expect(list('school').requests.map(item => item.id)).toEqual([school])
+    expect(list('vacation').requests.map(item => item.id)).toEqual([vacation])
+    expect(list('vacation').people.map(person => person.ranges.map(range => range.kind))).toEqual([['vacation']])
   })
 
   it('rejects without writing anything', () => {

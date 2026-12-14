@@ -2451,13 +2451,13 @@ und zurück „Am“ zu Von und Bis. Die Vorschau rechnet in beiden Fällen glei
   Genehmigen und Ablehnen gehen genau wie beim Urlaub (dieselben Zuständigen, dieselbe Zahl am Menü). Beim Genehmigen
   trägt das Programm **„ÜF“** statt „Urlaub“ in den Dienstplan ein; Tage mit Krank, Urlaub, Fortbildung u. Ä. bleiben
   unverändert.
-- **Fortbildung** und **Schule** nehmen **keine Urlaubstage** und nichts vom Stundenkonto. Die Vorschau zeigt nur die
-  Arbeitstage, z. B. „3 Arbeitstage, kein Urlaub“. In „Meine Anträge“, in der Urlaubsplanung und in „Alle Anträge und
-  Urlaube“ steht das Abzeichen **„Fortbildung“** bzw. **„Schule“**; genehmigt und abgelehnt wird wie beim Urlaub
-  (dieselben Zuständigen, dieselbe Zahl am Menü, dieselbe Rückfrage vor dem Ersetzen von Diensten). Beim Genehmigen
-  bucht das Programm die Tage **genau wie „Abwesenheit eintragen“** mit dieser Art (siehe unten): ganze Tage ohne
-  Uhrzeit, nur an Arbeitstagen, das Stundenkonto bekommt die Sollstunden, kein Urlaub, nicht im Urlaubskonto und in
-  keiner Urlaubsliste; Krank, Urlaub u. Ä., die Fortbildung eines Pflichttermins und eine Fortbildung/Schule mit
+- **Fortbildung** und **Schule** nehmen **keine Urlaubstage**. Die Vorschau zeigt nur die Arbeitstage, z. B. „3
+  Arbeitstage, kein Urlaub“. In „Meine Anträge“ und in der Urlaubsplanung steht das Abzeichen **„Fortbildung“** bzw.
+  **„Schule“**, in „Alle Anträge und Urlaube“ die Art; genehmigt und abgelehnt wird wie beim Urlaub (dieselben
+  Zuständigen, dieselbe Zahl am Menü, dieselbe Rückfrage vor dem Ersetzen von Diensten). Beim Genehmigen bucht das
+  Programm die Tage **genau wie „Abwesenheit eintragen“** mit dieser Art (siehe unten): ganze Tage ohne Uhrzeit, nur an
+  Arbeitstagen, im Stundenkonto angerechnet wie beim Code Fortbildung bzw. Schule eingestellt (voreingestellt das
+  Tagessoll), kein Urlaub, nicht im Urlaubskonto und in keiner Urlaubsliste; Krank, Urlaub u. Ä., die Fortbildung eines Pflichttermins und eine Fortbildung/Schule mit
   Uhrzeit bleiben stehen. Für die **Höchstzahl gleichzeitig im Urlaub** zählen sie nicht (weder beantragt noch
   eingetragen); im Kalender der Urlaubsplanung erscheinen offene Anträge dieser Art deshalb nicht als „beantragt“ – sie
   stehen in der Liste „Offene Anträge“ und im Jahreskalender.
@@ -2518,7 +2518,7 @@ direkt ein: bei der Person im Reiter „Zeiten & Urlaub“ oder in der Urlaubspl
 
 Wer Urlaub plant und genehmigt, sieht auf der Seite „Urlaubsplanung“ zwei Reiter: **„Planung“** (wie bisher) und
 **„Alle Anträge und Urlaube“** (die Adresse merkt sich den Reiter). Oben stehen die Filter Jahr, Mitarbeiter, Art
-(Urlaub, Sonderurlaub, ÜF) und Status (offen, genehmigt, abgelehnt, zurückgezogen, direkt eingetragen); gefiltert wird
+(Urlaub, Sonderurlaub, ÜF, Fortbildung, Schule – die letzten beiden zeigen nur Anträge, keine Urlaubstage) und Status (offen, genehmigt, abgelehnt, zurückgezogen, direkt eingetragen); gefiltert wird
 auf dem Server, die Druckansicht (A4 quer) zeigt dasselbe.
 
 - **Anträge**: jeder Antrag des Jahres (auch über den Jahreswechsel) mit Zeitraum, Tagen, Art, gestellt am, Status,

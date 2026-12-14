@@ -3524,7 +3524,8 @@ export type LeaveYearStatus = LeaveRequestStatus | 'direct'
 /** The filters of „Alle Anträge und Urlaube“ (missing or null = all). */
 export interface LeaveYearListFilter {
   employeeId?: number | null
-  kind?: LeaveEntryKind | null
+  /** Fortbildung and Schule: only their requests (they have no leave days). */
+  kind?: AbsenceEntryKind | null
   status?: LeaveYearStatus | null
 }
 

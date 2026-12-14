@@ -59,6 +59,8 @@ const filterText = computed(() => {
 
 /** offen, abgelehnt, zurückgezogen: such requests wrote no leave days, so the section says so instead of looking empty. */
 const noLeaveStatus = computed(() => ['open', 'rejected', 'withdrawn'].includes(filter.value.status ?? ''))
+/** Fortbildung, Schule: requests only (their days are no leave days), so the section says so too. */
+const noLeaveKind = computed(() => filter.value.kind === 'training' || filter.value.kind === 'school')
 
 const STATUS_COLOR: Record<LeaveRequestStatus, 'warning' | 'success' | 'error' | 'neutral'> = {
   open: 'warning', approved: 'success', rejected: 'error', withdrawn: 'neutral',
@@ -127,7 +129,8 @@ const cell = 'py-1 pr-3 align-top'
 
       <section :class="props.print ? 'space-y-3' : 'space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200'">
         <h2 class="font-semibold">{{ t.leave }}</h2>
-        <p v-if="noLeaveStatus" class="text-sm text-gray-500">{{ t.noLeaveForStatus }}</p>
+        <p v-if="noLeaveKind" class="text-sm text-gray-500">{{ t.noLeaveForKind }}</p>
+        <p v-else-if="noLeaveStatus" class="text-sm text-gray-500">{{ t.noLeaveForStatus }}</p>
         <p v-else-if="!data.people.length" class="text-sm text-gray-500">{{ t.noLeave }}</p>
         <div v-for="person in data.people" :key="person.employeeId" class="space-y-1 border-t border-gray-100 pt-2 first-of-type:border-0" style="break-inside: avoid">
           <div class="flex flex-wrap items-baseline gap-x-3">
