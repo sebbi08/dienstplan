@@ -51,7 +51,7 @@ const CHILDREN = [
 ]
 /** The office pages: Leitung and Träger only. */
 const OFFICE = [
-  '/admin/accidents', '/admin/calendar', '/admin/calendar/closures', '/admin/closures', '/admin/employees', '/admin/employees/sick-days', '/admin/employees/1', '/admin/employees/applicants',
+  '/admin/accidents', '/admin/calendar', '/admin/calendar/closures', '/admin/calendar/leave', '/admin/closures', '/admin/employees', '/admin/employees/sick-days', '/admin/employees/1', '/admin/employees/applicants',
   // The tabs „Unterschriften“ and „Unfälle“ of Mitarbeitende.
   '/admin/employees/signatures', '/admin/employees/accidents',
   // „Listen“ of Mitarbeitende: the lists, one opened, its printout.

@@ -97,10 +97,10 @@ export const de = {
     closures: 'Schließzeiten', users: 'Benutzer', rights: 'Rechte und Rollen',
     settings: 'Einstellungen', retention: 'Datenschutz & Löschen', accessLog: 'Zugriffsprotokoll', password: 'Passwort ändern', logout: 'Abmelden',
     time: 'Zeiterfassung', stamp: 'Stempeln',
-    sickDays: 'Krankheitstage', calendar: 'Jahreskalender', leavePlanning: 'Urlaubsplanung', children: 'Kinder',
+    sickDays: 'Krankheitstage', calendar: 'Jahreskalender', children: 'Kinder',
     documents: 'Dokumente', cash: 'Kasse', teamMeetings: 'Teamsitzungen', notes: 'Notizen', accidents: 'Unfälle',
     staffLists: 'Listen',
-    more: 'Mehr', mine: 'Meins', menu: 'Menü', signedInAs: 'Angemeldet als', calendarShort: 'Kalender', mainMenu: 'Hauptmenü',
+    more: 'Mehr', mine: 'Meins', menu: 'Menü', signedInAs: 'Angemeldet als', calendarShort: 'Kalender', calendarLeave: 'Kalender & Urlaub', mainMenu: 'Hauptmenü',
     // „Benutzer & Rechte“ (Benutzer and Rechte und Rollen as tabs); the tablet's only header entry, back to its start page.
     usersRights: 'Benutzer & Rechte', tabletStart: 'Start',
     // The tabs of a page that holds a former menu entry (Kalender | Schließzeiten, Mitarbeitende | Krankheitstage …).
@@ -215,7 +215,7 @@ export const de = {
     yearView: 'Jahresübersicht', listView: 'Terminliste', legend: 'Was bedeuten die Farben?',
   },
   leavePlanning: {
-    title: 'Urlaubsplanung', countRow: 'im Urlaub',
+    countRow: 'im Urlaub',
     overLimit: (count: number, limit: number) => `${count} Personen im Urlaub – erlaubt sind ${limit}`,
     limit: 'Höchstzahl gleichzeitig im Urlaub', limitHint: 'Leer = keine Grenze. Gezählt werden genehmigter Urlaub, ÜF und offene Anträge dafür – Fortbildung, Schule und Schließzeiten nicht.',
     openRequests: 'Offene Anträge', noOpenRequests: 'Keine offenen Anträge.',
@@ -229,13 +229,13 @@ export const de = {
     overwrite: 'Ersetzen und genehmigen',
     module: 'Urlaubsanträge', moduleEnabled: 'Urlaubsanträge aktiv',
     moduleHint: 'Ist das Modul aktiv, beantragen Mitarbeitende (und Leitungskräfte mit eigenem Mitarbeiter-Eintrag) Urlaub unter „Mein Urlaub“.',
-    moduleHintMore: 'Wer das Recht „Urlaub planen und genehmigen“ hat, entscheidet auf der Seite „Urlaubsplanung“; das stellst du unter „Rechte und Rollen“ ein. Der Träger darf immer entscheiden.',
+    moduleHintMore: 'Wer das Recht „Urlaub planen und genehmigen“ hat, entscheidet unter „Kalender & Urlaub“; das stellst du unter „Rechte und Rollen“ ein. Der Träger darf immer entscheiden.',
     planners: 'Träger-Konten, die bei neuen Anträgen benachrichtigt werden',
     plannersHint: 'Plant in einer Einrichtung sonst niemand, wird jedes Träger-Konto benachrichtigt.',
     noProvider: 'Es gibt kein aktives Träger-Konto.',
     overLimitLegend: 'mehr im Urlaub als erlaubt',
   },
-  /** „Urlaubsplanung“ → „Alle Anträge und Urlaube“ and its print view. */
+  /** „Kalender & Urlaub“ → „Alle Anträge und Urlaube“ and its print view. */
   leaveYearList: {
     tabPlanning: 'Planung', tabAll: 'Alle Anträge und Urlaube', tabsLabel: 'Ansicht',
     title: (year: number) => `Alle Anträge und Urlaube ${year}`,
@@ -294,7 +294,7 @@ export const de = {
     hintMore: 'Eine Änderung gilt ab dem laufenden Jahr, ab dem 24.12. erst ab dem nächsten Jahr; Urlaub und Stundenkonto früherer Jahre bleiben, wie sie sind. „bezahlt frei“ ist wie ein Feiertag – kein Urlaub, keine Sollstunden.',
     providerOnly: 'Nur der Träger kann das ändern.',
   },
-  /** The notice on remaining leave (BUrlG, duty to inform): settings, the box for the employee, the list on „Urlaubsplanung“. */
+  /** The notice on remaining leave (BUrlG, duty to inform): settings, the box for the employee, the list on „Kalender & Urlaub“. */
   leaveForfeit: {
     title: 'Hinweis auf Resturlaub',
     dateLabel: 'Resturlaub verfällt am', day: 'Tag', month: 'Monat',
@@ -304,7 +304,7 @@ export const de = {
     defaultText: 'Standardtext einsetzen',
     preview: 'Vorschau',
     settingsHint: 'Ab 1. Oktober bis zum Verfallsdatum im Folgejahr sehen alle Mitarbeitenden mit eigenem Zugang und Resturlaub den Hinweis unter „Mein Urlaub“ und auf ihrer Startseite, bis sie auf „Gelesen“ klicken.',
-    settingsHintMore: 'Kommen danach Tage dazu, erscheint der Hinweis noch einmal. Auch wer vor dem Verfallsdatum ausscheidet, bekommt ihn. Gespeichert wird, wann sie gelesen haben, mit den Tagen und dem Text. Wer gelesen hat, steht auf der Seite „Urlaubsplanung“.',
+    settingsHintMore: 'Kommen danach Tage dazu, erscheint der Hinweis noch einmal. Auch wer vor dem Verfallsdatum ausscheidet, bekommt ihn. Gespeichert wird, wann sie gelesen haben, mit den Tagen und dem Text. Wer gelesen hat, steht unter „Kalender & Urlaub“.',
     noticeTitle: 'Resturlaub',
     read: 'Gelesen',
     readDone: 'Als gelesen vermerkt.',
@@ -522,11 +522,13 @@ export const de = {
     // Open leave requests (Leitung, Träger, leave planners only).
     requested: 'beantragt', requestedOvertimeOff: 'beantragt (Überstundenfrei)', requestedTraining: 'beantragt (Fortbildung / Schule)', showRequests: 'Anträge zeigen',
     requestText: (kind: string, period: string, count: number, date: string) => `beantragt: ${kind} ${period}, ${days(count)}, beantragt am ${date}`,
-    toPlanning: 'Zur Urlaubsplanung',
+    toPlanning: 'Alle Anträge und Urlaube',
     requestsHint: 'Schraffiert: offene Anträge. Genehmigte erscheinen wie eingetragen (Urlaub, ÜF, Fortbildung/Schule), abgelehnte und zurückgezogene gar nicht.',
     overLimitRow: 'über Höchstzahl',
     overLimit: (count: number, limit: number) => `Über der Höchstzahl: ${count} Personen im Urlaub (mit Anträgen) – erlaubt sind ${limit}`,
     overLimitLegend: 'mehr im Urlaub als erlaubt (mit Anträgen)',
+    // „Kalender & Urlaub“ without calendar.edit (leave planning, the notice on remaining leave): the own Termine stay in „Mein Kalender“.
+    ownCalendar: 'Deine eigenen Termine: Mein Kalender',
   },
   // Pflichttermine as appointments (EventDialog, EventAttendanceDialog, Pflichttermine of a person, employee list).
   eventRequirements: {
@@ -794,7 +796,7 @@ export const de = {
     employeeGroup: 'Gruppe', springerOption: 'Springer (keine feste Gruppe)',
     /** Group colours in the year calendar and the leave planning. */
     colorsTitle: 'Gruppenfarben',
-    colorsHint: 'Im Jahreskalender und in der Urlaubsplanung stehen die Mitarbeitenden nach Gruppen sortiert. '
+    colorsHint: 'Unter „Kalender & Urlaub“ stehen die Mitarbeitenden nach Gruppen sortiert. '
       + 'Der Name bekommt die Farbe seiner Gruppe. Mitarbeitende ohne Gruppe stehen am Ende und bleiben weiß.',
     noColor: 'keine Farbe',
     colorNames: {
@@ -1248,7 +1250,7 @@ export const de = {
     yearTitle: (year: number, days: string) => `Sonderurlaub ${year}: ${days}`,
   },
   /**
-   * „Abwesenheit eintragen“ for an employee (employee page, „Urlaubsplanung“), „Bearbeiten“ and „Entfernen“ of a listed
+   * „Abwesenheit eintragen“ for an employee (employee page, „Kalender & Urlaub“), „Bearbeiten“ and „Entfernen“ of a listed
    * period.
    */
   leaveEntry: {
@@ -2024,7 +2026,7 @@ export const de = {
     requirementNoRight: 'Den Pflichttermin anlegen, ändern oder entfernen – und die Tage oder die Art dieser Schließzeit ändern – darf nur, wer Pflichttermine eintragen (Mitarbeiter „pflegen“) und den Dienstplan bearbeiten darf.',
     requirementReadOnly: (title: string, kind: string, time: string) => `Pflichttermin „${title}“ (${kind}), ${time}`,
     requirementRemove: (title: string) => `Der Pflichttermin „${title}“ wird entfernt. Bestätigte Teilnahmen bleiben bei den Personen eingetragen.`,
-    requirementLinked: (label: string) => `Gehört zur Schließzeit „${label}“ – bitte dort ändern (Kalender → Schließzeiten).`,
+    requirementLinked: (label: string) => `Gehört zur Schließzeit „${label}“ – bitte dort ändern (Kalender & Urlaub → Schließzeiten).`,
     emptyYear: (year: number) => `Keine Schließzeiten in ${year}.`,
     holidaysTitle: (inState: string) => `Feiertage ${inState}`, holidayDate: 'Datum', holidayName: 'Feiertag',
     holidaysHint: 'Gesetzliche Feiertage der Einrichtung. Die App berücksichtigt sie automatisch: kein Soll, kein Hinweis „kein Eintrag“, im Dienstplan blau markiert. Örtliche Feiertage (z. B. Fronleichnam in einzelnen Gemeinden) und einmalige Sonderfeiertage bitte als Schließzeit eintragen.',
@@ -4827,7 +4829,7 @@ export const de = {
     event_training_break_short: 'Die Pause ist kürzer als gesetzlich vorgeschrieben: über 6 Stunden mindestens 30 Minuten, über 9 Stunden mindestens 45 Minuten (Arbeitszeitgesetz § 4).',
     event_training_plan_right: 'Bei Personen ohne Haken würde die Fortbildung aus dem Dienstplan entfernt. Das darf nur, wer auch den Dienstplan bearbeiten darf.',
     event_training_released: 'Der Termin würde Fortbildungen in einen schon freigegebenen Dienstplan eintragen. Bitte noch einmal speichern und das bestätigen.',
-    event_closure_linked: 'Dieser Pflichttermin gehört zu einer Schließzeit. Bitte dort ändern (Kalender → Schließzeiten).',
+    event_closure_linked: 'Dieser Pflichttermin gehört zu einer Schließzeit. Bitte dort ändern (Kalender & Urlaub → Schließzeiten).',
     closure_requirement_mode: '„Ist ein Pflichttermin“ geht nur bei einer Schließzeit „Schließtag“, nicht bei „Urlaub“.',
     closure_requirement_forbidden: 'Zu dieser Schließzeit gehört ein Pflichttermin (oder er soll dazukommen). Ihn anlegen, ändern, verschieben oder entfernen darf nur, wer Pflichttermine eintragen (Mitarbeiter „pflegen“) und den Dienstplan bearbeiten darf.',
     full_credit_not_allowed: '„Volle Dauer anrechnen“ geht nur bei einer Fortbildung mit Uhrzeit.',

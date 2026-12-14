@@ -88,6 +88,9 @@ export const monthParams = z.object({
   month: z.coerce.number().int().min(1).max(12),
 })
 export const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) })
+/** The leave planning of „Kalender & Urlaub“: the year; `summary=1` without the year calendar. */
+export const leavePlanningQuery = yearQuery.extend({ summary: z.literal('1').optional() })
+  .transform(query => ({ year: query.year, summary: query.summary === '1' }))
 /** „Alle Anträge und Urlaube“: the year and the filters (empty or missing = all). */
 export const leaveYearListQuery = yearQuery.extend({
   employeeId: z.preprocess(value => (value === '' ? undefined : value), z.coerce.number().int().positive().optional()),

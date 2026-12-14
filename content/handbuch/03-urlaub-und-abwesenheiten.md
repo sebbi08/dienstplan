@@ -14,10 +14,10 @@ Ist das eingeschaltet, beantragen Mitarbeitende ihren Urlaub selbst unter **„M
 
 ## Urlaubsanträge entscheiden
 
-Offene Anträge siehst du oben im Menü an der Zahl bei **Urlaubsplanung**, zum Beispiel „Urlaubsplanung (2)“.
+Offene Anträge siehst du oben im Menü an der Zahl bei **Kalender & Urlaub**, zum Beispiel „Kalender & Urlaub (2)“.
 
-1. Öffne **Urlaubsplanung**.
-2. Unter **„Offene Anträge“** steht jeder Antrag mit Zeitraum und Tagen. Liegen an diesen Tagen schon zu viele im
+1. Öffne **Kalender & Urlaub** (Reiter **„Kalender“**).
+2. Ganz oben unter **„Offene Anträge“** steht jeder Antrag mit Zeitraum und Tagen. Liegen an diesen Tagen schon zu viele im
    Urlaub, steht dort „Über der Höchstzahl am: …“.
 3. Klicke auf **„Genehmigen“** – der Urlaub (bzw. „ÜF“) wird gleich in den Dienstplan eingetragen. Oder klicke auf
    **„Ablehnen“** und gib freiwillig einen Grund an.
@@ -28,18 +28,21 @@ Code eingestellt. Für die Höchstzahl im Urlaub zählen sie nicht. Einen genehm
 jede eingetragene Abwesenheit („Bearbeiten“ / „Entfernen“).
 
 Die Person sieht die Antwort unter „Mein Urlaub“ und in „Offen für dich“. Den eigenen Antrag entscheidet jemand anderes –
-nur der Träger entscheidet auch seinen eigenen. Im Reiter **„Alle Anträge und Urlaube“** findest du alle Anträge und Urlaubstage eines Jahres mit Filtern und
+nur der Träger entscheidet auch seinen eigenen. Im Reiter **Kalender & Urlaub → „Alle Anträge und Urlaube“** findest du alle Anträge und Urlaubstage eines Jahres mit Filtern und
 einer Druckansicht.
 
-Bei **„Höchstzahl gleichzeitig im Urlaub“** legst du fest, wie viele höchstens gleichzeitig Urlaub haben sollen. Leer
-heißt: keine Grenze. Im Jahreskalender (**Kalender**) siehst du offene Anträge schraffiert.
+Bei **„Höchstzahl gleichzeitig im Urlaub“** (neben den offenen Anträgen) legst du fest, wie viele höchstens gleichzeitig
+Urlaub haben sollen. Leer heißt: keine Grenze. Darunter im Jahreskalender zeigt die Zeile **„im Urlaub“**, wie viele an
+jedem Tag fehlen (genehmigter Urlaub, ÜF und offene Anträge dafür) – lila, wenn es mehr sind als erlaubt. Darfst du den
+Kalender auch bearbeiten, siehst du darin die offenen Anträge schraffiert und die Termine.
 
 ## Abwesenheit eintragen
 
 Urlaub, Sonderurlaub, Überstundenfrei, Fortbildung oder Schule trägst du für eine Person auch direkt ein – ohne Antrag.
 
-1. Öffne die Person unter **Mitarbeitende**, Reiter **„Zeiten & Urlaub“**, oder die Seite **Urlaubsplanung**.
-2. Klicke auf **„Abwesenheit eintragen“** (in der Urlaubsplanung wählst du vorher die Person).
+1. Öffne die Person unter **Mitarbeitende**, Reiter **„Zeiten & Urlaub“**, oder **Kalender & Urlaub** (Reiter
+   **„Kalender“**, wenn du Urlaub planst).
+2. Klicke auf **„Abwesenheit eintragen“** (unter Kalender & Urlaub wählst du vorher die Person).
 3. Wähle die **Art** und dann **„Ein Tag“** (Datum bei **Am**) oder **„Mehrere Tage“** (**Von** und **Bis**).
 4. Klicke auf **„Eintragen“**.
 
@@ -58,7 +61,7 @@ für Schließzeiten, die als **„Schließtag“** eingetragen sind; bei einer S
 Fortbildung den Urlaub wie jeder andere Eintrag.
 
 Bei der Person im Reiter **„Zeiten & Urlaub“** stehen unter **„Eingetragen (Urlaub, ÜF, Fortbildung, Schule)“** die
-Zeiträume des Jahres (in der Urlaubsplanung gibt es diese Liste nicht):
+Zeiträume des Jahres (unter Kalender & Urlaub gibt es diese Liste nicht):
 
 - **„Bearbeiten“** öffnet das Fenster mit Art und Daten. Ändere sie und klicke auf **„Speichern“** – der alte
   Zeitraum wird durch den neuen ersetzt. So musst du bei einem Tippfehler nichts löschen.
@@ -74,7 +77,7 @@ Zeiträume des Jahres (in der Urlaubsplanung gibt es diese Liste nicht):
 Schließzeiten (Sommerferien, Brückentage, Konzeptionstage …) trägst du einmal ein, und die App trägt sie bei allen
 Mitarbeitenden in den Dienstplan ein.
 
-1. Öffne **Kalender** und wähle den Reiter **„Schließzeiten“**.
+1. Öffne **Kalender & Urlaub** und wähle den Reiter **„Schließzeiten“**.
 2. Gib im Kasten **„Schließzeit anlegen“** **Von**, **Bis** und eine **Bezeichnung** ein. Für einen einzelnen Tag gibst
    du bei „Von“ und „Bis“ dasselbe Datum an.
 3. Wähle bei **„Eintragen als“** entweder **„Urlaub“** (die Tage kosten Urlaub) oder **„Schließtag“** (die Tage werden
@@ -110,7 +113,7 @@ verfügbar.
 - Die App zeigt einen Hinweis, wenn ein Anspruch unter dem gesetzlichen Mindesturlaub liegt.
 - **Hinweis auf Resturlaub:** Ab dem 1. Oktober sehen Mitarbeitende einen Hinweis auf ihren Resturlaub und wann er
   verfällt. Text und Verfallsdatum stellst du unter **Mehr → Einstellungen → Mitarbeitende → Hinweis auf Resturlaub** ein. Wer
-  den Hinweis gelesen hat, steht auf der Seite **Urlaubsplanung**; wer kein Konto hat, muss auf Papier hingewiesen
+  den Hinweis gelesen hat, steht unter **Kalender & Urlaub** (Reiter „Kalender“, ganz unten); wer kein Konto hat, muss auf Papier hingewiesen
   werden.
 
 ## Krankheit

@@ -22,7 +22,7 @@ import { loadEmployee, loadEmployees, type EmployeeRecord } from './queries'
  * forfeiture date in the year after, every employee with an own account and leave left of that year sees it on „Mein
  * Urlaub“ and on the start page until „Gelesen“ (a receipt is kept, see leaveForfeitReceipts); it shows again only
  * when the days rise above the ones read or the forfeiture date or text changes. Leitung and Träger see who read it on
- * „Urlaubsplanung“. Whoever leaves before the forfeiture date is told as well (only employment today counts).
+ * „Kalender & Urlaub“. Whoever leaves before the forfeiture date is told as well (only employment today counts).
  */
 
 interface ForfeitSetting extends LeaveForfeitDate { text: string | null }

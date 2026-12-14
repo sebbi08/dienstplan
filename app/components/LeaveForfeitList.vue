@@ -6,7 +6,7 @@ import { errorMessage } from '~/utils/errors'
 import { formatDate, formatNumber } from '~/utils/format'
 
 /**
- * „Hinweis auf Resturlaub ‹Jahr›“ („Urlaubsplanung“ and its print view): the facility's staff with leave of the year
+ * „Hinweis auf Resturlaub ‹Jahr›“ („Kalender & Urlaub“ and its print view): the facility's staff with leave of the year
  * left, and whether they read the notice. `print`: the print view (no button, no frame).
  */
 const props = defineProps<{ year: number; print?: boolean }>()

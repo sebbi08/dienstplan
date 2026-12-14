@@ -23,7 +23,7 @@ const notifications = useMyNotifications()
 // per page, only where it is shown).
 useOpenItemsLoader()
 const openItems = useOpenItems()
-// Leave requests: planners see "Urlaubsplanung" with the number of open requests (module switched on by the Träger).
+// Leave requests: planners see „Kalender & Urlaub“ with the number of open requests (module switched on by the Träger).
 const signedIn = computed(() => !!user.value && user.value.role !== 'terminal')
 const { data: leave, refresh: refreshLeave } = useFetch<LeaveSettingsDto>('/api/leave-settings', {
   key: 'leave-settings', immediate: signedIn.value, watch: false,

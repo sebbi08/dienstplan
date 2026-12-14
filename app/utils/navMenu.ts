@@ -6,8 +6,8 @@ import type { Role } from '../../shared/types/api'
 /**
  * The entries of the main menu, grouped, by the account's permissions. Whoever has office pages (Leitung and Träger)
  * sees the everyday ones directly (`main`, with „Mitarbeitende“ and „Dokumente“ and their counts), the rarely used ones
- * under "Mehr" (`more`) and, when linked to an employee, their own pages under "Meins" (`mine`). Schließzeiten sit in
- * „Kalender“, Krankheitstage, Unterschriften and the employees' Unfälle in „Mitarbeitende“, the children's Unfälle in
+ * under "Mehr" (`more`) and, when linked to an employee, their own pages under "Meins" (`mine`). The year calendar,
+ * the leave planning and the Schließzeiten sit in „Kalender & Urlaub“, Krankheitstage, Unterschriften and the employees' Unfälle in „Mitarbeitende“, the children's Unfälle in
  * „Kinder“, Benutzer and Rechte together in „Benutzer & Rechte“ (tabs there). Mitarbeiter have
  * `main` and their own lists and "Dokumente" under "Meins"; the tablet only has „Start“ (its start page is the one hub).
  * Passwort ändern and Abmelden are added by the layout.
@@ -102,8 +102,15 @@ export function navMenu(viewer: NavViewer): NavMenu {
   const signOpen = viewer.employeeId !== null ? viewer.signOpen ?? 0 : 0
   const mySign = viewer.employeeId !== null ? [entry(navLabelWithCount(de.nav.mySign, signOpen), '/my/sign')] : []
   const plans = shown([[can('plan.view'), plan]])
-  // The calendar to edit, or the own view of it (the short label keeps the header of a laptop on one line).
-  const calendar = can('calendar.edit') ? entry(de.nav.calendarShort, '/admin/calendar') : entry(de.nav.calendarShort, '/my/calendar')
+  // „Kalender & Urlaub“ (formerly „Kalender“ and „Urlaubsplanung“): the calendar to edit and the leave planning – for the
+  // planners with their open requests, for whoever sees the leave overview the notice on remaining leave (also while
+  // leave requests are off); everyone else the own view of the calendar (the short label keeps a laptop's header on one line).
+  const open = viewer.isPlanner ? viewer.openCount : 0
+  // (A planner always has the leave overview: leave.plan requires it.)
+  const officeCalendar = can('calendar.edit') || can('leave.overview')
+  const calendar = officeCalendar
+    ? entry(navLabelWithCount(de.nav.calendarLeave, open), '/admin/calendar')
+    : entry(de.nav.calendarShort, '/my/calendar')
   // Writing in the team meetings needs a facility: a staff account without an employee belongs to none.
   const teamPages = shown([
     [can('teamMeetings.manage') || (can('teamMeetings.write') && viewer.employeeId !== null), teamMeetings],
@@ -137,8 +144,8 @@ export function navMenu(viewer: NavViewer): NavMenu {
   // „Bewerbungen & Hospitationen“ without the staff list (e.g. a Gruppenleitung with the applicants' view); with it they
   // are a tab of „Mitarbeiter“, and the info visits a tab of Kinder → Planung.
   const applicants = shown([[!can('employees.view') && can('visits.applicants.view'), entry(de.visits.tabs.applicants, '/admin/employees/applicants')]])
-  // Schließzeiten are a tab of „Kalender“ (calendar.edit); an account with closures.manage alone keeps its own entry.
-  const closuresOnly = shown([[can('closures.manage') && !can('calendar.edit'), entry(de.nav.closures, '/admin/calendar/closures')]])
+  // Schließzeiten are a tab of „Kalender & Urlaub“; an account with closures.manage alone keeps its own entry.
+  const closuresOnly = shown([[can('closures.manage') && !officeCalendar, entry(de.nav.closures, '/admin/calendar/closures')]])
   // (The accident reports are tabs of „Kinder“ and „Mitarbeitende“ now, no entry of their own.)
   const adminMore = shown([
     // „Benutzer & Rechte“: the accounts (users.manage) and, for the Träger, the rights of the roles (rights.manage) as tabs.
@@ -151,22 +158,16 @@ export function navMenu(viewer: NavViewer): NavMenu {
   ])
 
   // The print templates alone make no office account: Mitarbeiter read them as well (the form templates do).
-  // (Schließzeiten and Krankheitstage are tabs of „Kalender“ and „Mitarbeiter“ now; their keys still make an office account.)
+  // (Schließzeiten and Krankheitstage are tabs of „Kalender & Urlaub“ and „Mitarbeiter“ now; their keys still make an office account.)
   const officeKeys = can('closures.manage') || can('employees.sickness') || cash.length > 0
   if (office.length > 0 || officeKeys || adminMore.length > 0 || formsManager || can('calendar.edit')) {
     const more = [...closuresOnly, ...contacts, ...cash, ...applicants, ...adminMore]
     // With office pages (Leitung, Träger): the everyday ones in the row, the rest under "Mehr"; linked to an employee
     // also the own pages under "Meins" (stamping on "Mein Dienstplan", leave requests, own appointments).
-    // "Urlaubsplanung": the planners with their open requests; whoever sees the leave overview too, for the notice on
-    // remaining leave (also while leave requests are off).
-    const open = viewer.isPlanner ? viewer.openCount : 0
-    const planning = viewer.isPlanner || can('leave.overview')
-      ? [entry(navLabelWithCount(de.nav.leavePlanning, open), '/admin/leave-planning')]
-      : []
     const mine = viewer.employeeId !== null ? [myPlan, ...mySign, myLeave, myRequirements, ...myEmergency, myTalks, ...myAccidents] : []
     const mineCount = mine.length ? viewer.unread + signOpen : 0
     return {
-      main: [...plans, ...planning, ...office, calendar, ...teamPages, ...documents],
+      main: [...plans, ...office, calendar, ...teamPages, ...documents],
       mine,
       more,
       mineCount,

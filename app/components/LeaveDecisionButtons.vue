@@ -5,7 +5,7 @@ import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 
 /**
- * „Genehmigen“ and „Ablehnen“ of an open request („Urlaubsplanung“: Planung and Alle Anträge und Urlaube). Approving over
+ * „Genehmigen“ and „Ablehnen“ of an open request („Kalender & Urlaub“, both tabs). Approving over
  * planned duties asks first (cells_occupied) and then replaces them; rejecting asks for an optional reason. `decided`
  * after either, so the page reloads (and the open-request count in the menu).
  */

@@ -21,7 +21,7 @@ describe('„Offen für dich“ as one line, and the phone\'s menu button', () =
     const links = openItemLinks({ ...NONE, changes: 2, leaveToDecide: 3, signOverdueAll: 1 }, '2026-12-04')
     expect(links.map(link => [link.label, link.to, link.count])).toEqual([
       ['2 Änderungen an deinem Dienstplan', '/my/plan/2026/12', 2],
-      ['3 Urlaubsanträge entscheiden', '/admin/leave-planning', 3],
+      ['3 Urlaubsanträge entscheiden', '/admin/calendar#offene-antraege', 3],
       ['1 Unterschrift überfällig (Mitarbeitende)', '/admin/employees/signatures', 1],
     ])
   })

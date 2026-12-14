@@ -70,7 +70,7 @@ function rangeMatches(range: LeaveYearRangeDto, filter: LeaveYearListFilter): bo
 }
 
 /**
- * „Alle Anträge und Urlaube“ (Urlaubsplanung, planners only as the planning page): every request touching the year
+ * „Alle Anträge und Urlaube“ („Kalender & Urlaub“, planners only): every request touching the year
  * with status, decision and reason, and per person the leave periods of the year with their origin and the summary of
  * the leave account. Filtered here (person, kind, status incl. „direkt eingetragen“), so page and print view agree.
  */

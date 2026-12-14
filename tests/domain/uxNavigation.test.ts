@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  MOVED_PAGES, accidentsLocation, accidentsTabLink, calendarTabs, isAreaTabActive, movedLocation, staffAreaTabs, userTabs,
+  LEAVE_DECISIONS_LINK, MOVED_PAGES, accidentsLocation, accidentsTabLink, calendarTabs, isAreaTabActive, leavePlanningLocation, movedLocation,
+  staffAreaTabs, userTabs,
 } from '../../app/utils/areaTabs'
 import { navMenu } from '../../app/utils/navMenu'
 import { accountRedirect, pageKeys } from '../../app/utils/routeAccess'
@@ -22,7 +23,7 @@ const NOTHING: MyOpenItemsDto = { knowledge: 0, sign: 0, signOverdue: 0, selfAss
 
 describe('former menu entries as tabs', () => {
   it('shows each role the tabs it may use', () => {
-    expect(calendarTabs(canOf('admin')).map(tab => tab.to)).toEqual(['/admin/calendar', '/admin/calendar/closures'])
+    expect(calendarTabs(canOf('admin'), { planner: false }).map(tab => tab.to)).toEqual(['/admin/calendar', '/admin/calendar/closures'])
     // One tab bar on Mitarbeiter: the list, „Bewerbungen & Hospitationen“ (?tab=applicants) and Krankheitstage.
     const staffTabs = staffAreaTabs(key => key === 'employees.view' || key === 'employees.sickness' || key === 'visits.applicants.view')
     expect(staffTabs.map(tab => [tab.label, tab.to, tab.tab])).toEqual([
@@ -120,6 +121,88 @@ describe('former menu entries as tabs', () => {
     for (const path of ['admin/calendar/index.vue', 'admin/calendar/closures.vue', 'admin/employees/index.vue', 'admin/employees/sick-days.vue', 'admin/users/index.vue', 'admin/users/rights.vue']) {
       expect(page(path), path).toContain('<AreaTabs :tabs=')
     }
+  })
+})
+
+describe('„Kalender & Urlaub“ (formerly „Kalender“ and „Urlaubsplanung“)', () => {
+  const tabsOf = (keys: PermissionKey[], planner = false) => calendarTabs(key => keys.includes(key), { planner }).map(tab => tab.label)
+
+  it('shows each combination of rights the tabs it had on the two pages', () => {
+    // Leitung and Träger by default: the calendar (with the notice on remaining leave) and the closures; a planner also
+    // „Alle Anträge und Urlaube“ (formerly the second tab of „Urlaubsplanung“).
+    expect(calendarTabs(canOf('admin'), { planner: false }).map(tab => tab.label)).toEqual(['Kalender', 'Schließzeiten'])
+    expect(calendarTabs(canOf('provider'), { planner: true }).map(tab => [tab.label, tab.to])).toEqual([
+      ['Kalender', '/admin/calendar'], ['Alle Anträge und Urlaube', '/admin/calendar/leave'], ['Schließzeiten', '/admin/calendar/closures'],
+    ])
+    // calendar.edit alone, the leave overview alone, a planner without calendar.edit, closures alone.
+    expect(tabsOf(['calendar.edit'])).toEqual(['Kalender'])
+    expect(tabsOf(['leave.overview'])).toEqual(['Kalender'])
+    expect(tabsOf(['leave.overview', 'leave.plan'], true)).toEqual(['Kalender', 'Alle Anträge und Urlaube'])
+    expect(tabsOf(['closures.manage'])).toEqual(['Schließzeiten'])
+    expect(tabsOf([])).toEqual([])
+    expect(calendarTabs(canOf('observer'), { planner: false })).toEqual([])
+    // Whoever gets a tab may open its page.
+    for (const role of ['admin', 'provider', 'group_lead', 'observer'] as const) {
+      const viewer = { mustChangePassword: false, can: canOf(role) }
+      for (const tab of calendarTabs(canOf(role), { planner: true })) expect(accountRedirect(tab.to, viewer), `${tab.to} ${role}`).toBeUndefined()
+    }
+  })
+
+  it('opens the year calendar for calendar.edit or the leave overview, „Alle Anträge und Urlaube“ for the leave overview', () => {
+    expect(pageKeys('/admin/calendar')).toEqual(['calendar.edit', 'leave.overview'])
+    expect(pageKeys('/admin/calendar/leave')).toEqual(['leave.overview'])
+    expect(pageKeys('/admin/calendar/closures')).toEqual(['closures.manage'])
+    const only = (key: PermissionKey) => ({ mustChangePassword: false, can: (granted: PermissionKey) => granted === key })
+    expect(accountRedirect('/admin/calendar', only('calendar.edit'))).toBeUndefined()
+    expect(accountRedirect('/admin/calendar', only('leave.overview'))).toBeUndefined()
+    expect(accountRedirect('/admin/calendar', only('closures.manage'))).toBe('/')
+    expect(accountRedirect('/admin/calendar/leave', only('calendar.edit'))).toBe('/')
+    // The print of the calendar stays calendar.edit's, the prints of the leave lists the leave overview's.
+    expect(pageKeys('/admin/print/calendar/2026')).toEqual(['calendar.edit'])
+    expect(pageKeys('/admin/print/leave-list/2026/1')).toEqual(['leave.overview'])
+  })
+
+  it('sends the old „Urlaubsplanung“ to the right tab, keeping the year and the anchor', () => {
+    const at = (query: Record<string, string>, hash = '') => leavePlanningLocation({ query, hash })
+    expect(at({})).toEqual({ path: '/admin/calendar', query: {}, hash: '' })
+    expect(at({ year: '2027' }, '#x')).toEqual({ path: '/admin/calendar', query: { year: '2027' }, hash: '#x' })
+    expect(at({ year: '2027', tab: 'all' })).toEqual({ path: '/admin/calendar/leave', query: { year: '2027' }, hash: '' })
+    expect(at({ tab: 'planning' })).toEqual({ path: '/admin/calendar', query: {}, hash: '' })
+    expect(page('admin/leave-planning.vue')).toContain('definePageMeta({ redirect: to => leavePlanningLocation(to) })')
+    expect(page('admin/leave-planning.vue')).not.toContain('useFetch')
+    // Whoever opened the old page opens where it leads (both new pages take the leave overview).
+    for (const role of ['admin', 'observer', 'provider', 'group_lead'] as const) {
+      const viewer = { mustChangePassword: false, can: canOf(role) }
+      const old = accountRedirect('/admin/leave-planning', viewer)
+      if (old === undefined) {
+        expect(accountRedirect('/admin/calendar', viewer), role).toBeUndefined()
+        expect(accountRedirect('/admin/calendar/leave', viewer), role).toBeUndefined()
+      }
+    }
+    // „Offen für dich“: the open requests to decide, at the top of the year calendar.
+    expect(LEAVE_DECISIONS_LINK).toBe('/admin/calendar#offene-antraege')
+    expect(openItemLinks({ ...NOTHING, leaveToDecide: 2 })[0]!.to).toBe('/admin/calendar#offene-antraege')
+    expect(readFileSync(join(process.cwd(), 'app', 'components', 'calendar', 'LeavePlanning.vue'), 'utf8')).toContain('id="offene-antraege"')
+  })
+
+  it('shows each part of the year calendar by its right, as on the two former pages', () => {
+    const calendar = page('admin/calendar/index.vue')
+    // The calendar with Termine only for calendar.edit; the leave planning only for the planners (with the calendar of
+    // the leave planning, without Termine, for a planner without calendar.edit).
+    expect(calendar).toContain("useFetch<YearCalendarDto>('/api/calendar', { query: { year }, enabled: editor })")
+    expect(calendar).toMatch(/useFetch<LeavePlanningDto \| LeavePlanningSummaryDto>\('\/api\/leave-planning', \{\s*query: \{ year, summary: computed\(\(\) => \(editor\.value \? '1' : undefined\)\) \}, enabled: isPlanner,/)
+    expect(calendar).toContain('<CalendarLeavePlanning v-if="isPlanner && planning"')
+    expect(calendar).toContain(':editable="editor"')
+    expect(calendar).toContain(':no-events="!editor"')
+    expect(calendar).toContain('<section v-if="editor" class="max-w-4xl space-y-3">')
+    expect(calendar).toContain('<template v-if="editor">')
+    expect(calendar).toContain(`<LeaveForfeitList v-if="canTab('leave.overview')"`)
+    // The tab pages carry the tab bar and keep the year.
+    for (const path of ['admin/calendar/index.vue', 'admin/calendar/leave.vue', 'admin/calendar/closures.vue']) {
+      expect(page(path), path).toMatch(/<AreaTabs :tabs="calendarTabs\(\w+, \{ planner: isPlanner \}\)" :keep="\['year'\]" \/>/)
+    }
+    // „Alle Anträge und Urlaube“ only for the planners (anyone else goes to the year calendar).
+    expect(page('admin/calendar/leave.vue')).toContain('if (!isPlanner.value) await navigateTo({ path: CALENDAR_PATH, query: route.query }, { replace: true })')
   })
 })
 

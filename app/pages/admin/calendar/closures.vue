@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
-import type { ClosureListItemDto, ClosureMode, ClosureSaveDto, EventTrainingResultDto } from '#shared/types/api'
+import type { ClosureListItemDto, ClosureMode, ClosureSaveDto, EventTrainingResultDto, LeaveSettingsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { closureDefaultDate, closureYearFromQuery, closuresInYear } from '~/utils/closures'
 import { formatDate, formatNumber } from '~/utils/format'
@@ -9,8 +9,8 @@ import { closureRequirementForm, closureRequirementInput } from '~/utils/closure
 import { needsTrainingDialog, trainingSummary } from '~/utils/eventTraining'
 
 /**
- * Kalender → Schließzeiten (former menu entry; /admin/closures sends here): one year switcher (kept in the address as ?year=) for the closures, the public holidays and the
- * earlier closings. All closures are loaded once and filtered here (a facility has only a few a year).
+ * „Kalender & Urlaub“ → Schließzeiten (former menu entry; /admin/closures sends here): one year switcher (kept in the
+ * address as ?year=) for the closures, the public holidays and the earlier closings. All closures are loaded once and filtered here (a facility has only a few a year).
  */
 const route = useRoute()
 const router = useRouter()
@@ -88,14 +88,17 @@ async function remove(closure: ClosureListItemDto) {
   const text = closure.requirement ? `${de.closures.confirmDelete} ${de.closures.requirementRemove(closure.requirement.title)}` : de.closures.confirmDelete
   if (await confirm(text)) run(() => $fetch<unknown>(`/api/closures/${closure.id}`, { method: 'DELETE' }), de.common.deleted)
 }
-// The tabs of the page (a former menu entry each).
+// The tabs of the page (a former menu entry each); „Alle Anträge und Urlaube“ for the leave planners (the menu's
+// /api/leave-settings, loaded by the layout).
 const { can: canTab } = useCan()
+const { data: leaveSettings } = useNuxtData<LeaveSettingsDto>('leave-settings')
+const isPlanner = computed(() => !!leaveSettings.value?.isPlanner)
 const mayRequirement = computed(() => canTab('employees.edit') && canTab('plan.edit'))
 </script>
 
 <template>
   <div class="max-w-4xl space-y-6">
-    <AreaTabs :tabs="calendarTabs(canTab)" />
+    <AreaTabs :tabs="calendarTabs(canTab, { planner: isPlanner })" :keep="['year']" />
     <div class="flex flex-wrap items-center gap-3">
       <h1 class="text-2xl font-semibold">{{ de.closures.title }}</h1>
       <HelpLink topic="closures" />

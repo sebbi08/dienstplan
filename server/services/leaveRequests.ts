@@ -10,7 +10,7 @@ import { dailyTarget, isLeaveWorkday } from '../../shared/domain/targets'
 import { isTargetGapCode } from '../../shared/domain/warnings'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
-  CalendarRequestsDto, EntryDto, LeavePlanningDto, LeaveRequestDto, LeaveRequestKind, LeaveRequestPreviewDto, LeaveSettingsDto,
+  CalendarRequestsDto, EntryDto, LeavePlanningDto, LeavePlanningSummaryDto, LeaveRequestDto, LeaveRequestKind, LeaveRequestPreviewDto, LeaveSettingsDto,
   MyLeaveHint, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
@@ -632,11 +632,27 @@ export function bookLeaveDays(
 // --- planning page -------------------------------------------------------------------------------------------
 
 /**
- * The facility's year calendar with leave and open requests, its people on leave per day, and the open requests to
- * decide.
+ * „Kalender & Urlaub“ for a leave planner: the facility's people on leave per day, the limit and the open requests to
+ * decide (whoever edits the calendar gets the year calendar itself from /api/calendar).
+ */
+export function getLeavePlanningSummary(db: Db, user: SessionUser, facilityId: number, year: number): LeavePlanningSummaryDto {
+  requirePlanner(db, user, facilityId)
+  const from = `${year}-01-01`
+  const to = `${year}-12-31`
+  const days = loadInRange(db, from, to, loadEmployees(db, facilityId), loadClosures(db, facilityId))
+  return {
+    counts: Object.fromEntries(leaveLoad(days)),
+    maxConcurrent: maxConcurrent(db, facilityId),
+    openRequests: listOpenRequests(db, user, facilityId).filter(request => request.endDate >= from && request.startDate <= to),
+  }
+}
+
+/**
+ * The same with the facility's year calendar of leave and open requests, without Termine (for a planner who does not
+ * edit the calendar: the leave planning's calendar as before).
  */
 export function getLeavePlanning(db: Db, user: SessionUser, facilityId: number, year: number): LeavePlanningDto {
-  requirePlanner(db, user, facilityId)
+  const summary = getLeavePlanningSummary(db, user, facilityId, year)
   const calendar = getYearCalendar(db, facilityId, year, {
     showsProtected: seesProtectedCodes(user), parentalLeaveViewer: user,
   })
@@ -644,9 +660,8 @@ export function getLeavePlanning(db: Db, user: SessionUser, facilityId: number, 
   const closures = loadClosures(db, facilityId)
   const from = `${year}-01-01`
   const to = `${year}-12-31`
-  const days = loadInRange(db, from, to, staff, closures)
   // Requested days without another absence show as "beantragt" (Urlaub and ÜF; Fortbildung and Schule are no leave:
-  // they are in the open requests below and hatched in the year calendar).
+  // they are in the open requests above the calendar).
   const open = db.select().from(leaveRequests)
     .where(and(eq(leaveRequests.status, 'open'), lte(leaveRequests.startDate, to), gte(leaveRequests.endDate, from))).all()
     .filter(request => !isDayAbsenceKind(request.kind))
@@ -656,18 +671,13 @@ export function getLeavePlanning(db: Db, user: SessionUser, facilityId: number, 
     if (!employee || !row) continue
     for (const date of requestDays(employee, request.startDate, request.endDate, closures)) row[date] ??= 'requested'
   }
-  return {
-    calendar: { ...calendar, events: [] },
-    counts: Object.fromEntries(leaveLoad(days)),
-    maxConcurrent: maxConcurrent(db, facilityId),
-    openRequests: listOpenRequests(db, user, facilityId).filter(request => request.endDate >= from && request.startDate <= to),
-  }
+  return { calendar: { ...calendar, events: [] }, ...summary }
 }
 
 // --- year calendar ---------------------------------------------------------------------------------------------
 
 /**
- * The open requests of the facility's employees for the year calendar (Mehr → Kalender), with the days on which planned
+ * The open requests of the facility's employees for the year calendar („Kalender & Urlaub“), with the days on which planned
  * leave and open requests together exceed the limit (counted as on the planning page). Only for the Leitung, the
  * Träger and the leave planners while leave requests are on; null for everyone else, so nobody else gets other
  * people's requests. Approved requests are leave in the plan already; rejected and withdrawn ones are not shown.

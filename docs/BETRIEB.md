@@ -1076,10 +1076,10 @@ Geburtstage, Dokumente, „Offen“).
 - Das gilt nur in eine Richtung: Darf die Gruppe A die Gruppe B lesen, darf B deshalb noch nicht A lesen.
 - Änderungen wirken sofort, auch an einem gerade aufgeschlossenen Tablet.
 
-### Gruppenfarben (Jahreskalender und Urlaubsplanung)
+### Gruppenfarben (Kalender & Urlaub)
 
 Leitung und Träger geben jeder Gruppe unter *Einstellungen → Gruppen → ‹Gruppe› → Gruppenfarben* eine helle Farbe (für die gerade
-gewählte Einrichtung; voreingestellt ist „keine Farbe“). Im Jahreskalender, in der Urlaubsplanung, in „Mein
+gewählte Einrichtung; voreingestellt ist „keine Farbe“). Im Jahreskalender (**Kalender & Urlaub**), in „Mein
 Kalender“ und im Ausdruck des Jahreskalenders stehen die Mitarbeiter dann nach Gruppen sortiert (in der Reihenfolge
 der Gruppen, Mitarbeiter ohne Gruppe am Ende), ihr Name hat die Farbe ihrer Stammgruppe, und über dem Kalender
 steht eine kleine Legende der Gruppenfarben. Mitarbeiter ohne Gruppe und Gruppen ohne Farbe bleiben weiß. Die
@@ -1092,7 +1092,7 @@ dem Update hellbraun.
 
 Die Gruppen stehen zuerst in der Reihenfolge, in der sie angelegt wurden. **Nur der Träger** ändert sie unter
 *Einstellungen → Gruppen* nach **Reihenfolge ändern** mit den Pfeilen **nach oben / nach unten** neben jeder Gruppe (für die gerade gewählte
-Einrichtung). Dienstplan, Belegung, Anwesenheit, Jahreskalender und Urlaubsplanung zeigen die Gruppen danach in
+Einrichtung). Dienstplan, Belegung, Anwesenheit und der Jahreskalender (Kalender & Urlaub) zeigen die Gruppen danach in
 dieser Reihenfolge. Die Leitung sieht die Reihenfolge, aber keine Pfeile.
 
 ### Kinder fremder Gruppen in der Anwesenheit
@@ -2031,7 +2031,7 @@ und was bald abläuft.
   Elternzeit direkt an, erst danach).
 - **Dienstplan und Stunden:** In einer Elternzeit ohne Teilzeit gibt es **kein Soll** (kein Minus) und keine Warnung
   „Eintrag fehlt“; der Dienstplan zeigt an den Arbeitstagen **„Elternzeit“**, ebenso die Tagesübersicht, „Mein
-  Dienstplan“ (die eigene Elternzeit), der Jahreskalender und die Urlaubsplanung. Es wird kein Eintrag gespeichert,
+  Dienstplan“ (die eigene Elternzeit) und der Jahreskalender (Kalender & Urlaub). Es wird kein Eintrag gespeichert,
   auch nicht in der Freigabe: Die Markierung gilt so, wie die Elternzeit jetzt eingetragen ist, **auch in schon
   freigegebenen Monaten** (ohne Änderungsmeldung). Wer schon Einträge in dieser Zeit hat, bekommt sie beim Eintragen
   aufgelistet (Krank, Kind krank, Mutterschutz, Beschäftigungsverbot als „abwesend“ für alle ohne das Recht auf die
@@ -2060,8 +2060,8 @@ und was bald abläuft.
   ab dem 1. Juli des letzten Jahres bis zu diesem Tag. Schützt eine Elternzeit mehrere Urlaubsjahre (alle mit
   demselben Datum), gibt es **einen** Hinweis für das letzte dieser Jahre mit allen Tagen, die an diesem Tag verfallen.
   Laufen zwei Hinweise gleichzeitig (z. B. von Oktober bis Dezember der geschützte und der übliche des Jahres nach der
-  Rückkehr), sieht die Person zuerst den mit dem früheren Datum und nach „Gelesen“ den nächsten. Die Liste in der
-  Urlaubsplanung zeigt die Person ab dem 1. Juli mit „Elternzeit: verfällt erst am …“ – in der Liste **des
+  Rückkehr), sieht die Person zuerst den mit dem früheren Datum und nach „Gelesen“ den nächsten. Die Liste unter
+  „Kalender & Urlaub“ zeigt die Person ab dem 1. Juli mit „Elternzeit: verfällt erst am …“ – in der Liste **des
   Urlaubsjahres** (z. B. 2026 im Jahr 2029; das Jahr dort auswählen), vorher gar nicht. In der Mitarbeiterliste steht
   beim Resturlaub des laufenden Jahres „Resturlaub ‹Jahr› (Elternzeit): Hinweis offen/gelesen“, solange kein üblicher
   Hinweis läuft. Der Urlaub eines Jahres, das erst nach der Rückkehr beginnt, verfällt wie üblich. Die übrigen Tage
@@ -2161,7 +2161,7 @@ Wer Wochen oder Monate fehlt, steht in dieser Zeit nicht im Dienstplan – statt
     und beim **BEM** (mehr als 6 Wochen in 12 Monaten) zählt er als Krankheitstag – genau wie ein ganztägiger Eintrag
     „Krank“, also auch in Schließzeiten (eine Schließzeit bucht über „Krank“ nichts). Es wird nichts je Tag gespeichert:
     Wird die Abwesenheit kürzer, länger oder gelöscht, stimmen die Zahlen sofort; einzeln eingetragene „Krank“-Tage
-    bleiben, wie sie sind, und zählen nicht doppelt. Im **Jahreskalender** (und in der Urlaubsplanung) stehen die Tage
+    bleiben, wie sie sind, und zählen nicht doppelt. Im **Jahreskalender** (Kalender & Urlaub) stehen die Tage
     als „Krank“ (für alle ohne das Recht als „abwesend“), auch über einem Urlaub.
   - **Urlaub (§ 9 BUrlG):** An Tagen von Langzeitkrank und Kur/Reha wird – wie bei „Krank“ – kein Urlaub verbraucht:
     Eine **Schließzeit** im Modus „Urlaub“ (oder „Schließtag“) bucht an diesen Tagen nichts, wie über einem Eintrag
@@ -2265,7 +2265,7 @@ Unter **Einstellungen → Mitarbeitende → „TVöD, Heiligabend und Silvester�
   Urlaubskonto (genommen, verplant, frei verfügbar, Übertrag ins nächste Jahr), beim Resturlaub in der
   Mitarbeiterliste, im Reiter „Zeiten & Urlaub“, in „Mein Urlaub“, bei Urlaubsanträgen (Tage, „danach noch …“) und beim
   Buchen von Schließzeiten für neu Eingestellte; Stundenkonto und Sollstunden ändern sich dabei nicht, in der
-  Urlaubsplanung zählt die Person an dem Tag weiter als eine Person im Urlaub. Die Wahl bleibt gespeichert, während der
+  Zeile „im Urlaub“ des Jahreskalenders zählt die Person an dem Tag weiter als eine Person im Urlaub. Die Wahl bleibt gespeichert, während der
   Schalter an ist.
 
 **Jede Änderung gilt erst ab einem Jahr, frühere Jahre ändern sich nie.** Die App merkt sich je Einrichtung, wie der
@@ -2313,7 +2313,7 @@ Urlaub (Grenze für Eintritte im Jahr) und die Prüfung von Urlaubsanträgen rec
 
 Angezeigt werden sie überall, wo der Anspruch des Jahres steht: im Urlaubskasten der Mitarbeiterseite („Anspruch 30
 + 1 Zusatztag“, darunter die Begründung), unter **„Mein Urlaub“** (eigene Kachel „Zusatztage“ und die Begründungen – die
-Person sieht, wofür), in der **Urlaubsplanung → „Alle Anträge und Urlaube“** und deren Druck („Anspruch 30 + 1 Zusatztag
+Person sieht, wofür), unter **Kalender & Urlaub → „Alle Anträge und Urlaube“** und deren Druck („Anspruch 30 + 1 Zusatztag
 (Dank für Sommerfest) + Übertrag …“) sowie in der Vorschau „Schließzeiten als Urlaub“ („Bei 31 Urlaubstagen bleiben …“).
 Gelöscht werden sie mit den Urlaubsansprüchen (Löschfrist „Sonstige Überstunden- und Zeitdaten“).
 
@@ -2459,8 +2459,8 @@ Einrichtung **Verfallsdatum oder Text**, erscheint der Hinweis noch einmal und e
 (der alte bleibt). Weniger Tage zeigen ihn nicht noch einmal. Auch wer **vor dem Verfallsdatum ausscheidet**, bekommt
 den Hinweis, solange er noch beschäftigt ist.
 
-Auf der Seite **„Urlaubsplanung“** (für alle mit der Urlaubsübersicht, also Leitung und Träger, auch ohne
-Urlaubsanträge) steht **„Hinweis auf Resturlaub ‹Jahr›“** mit Name, Tagen und Status: „gelesen am …“, „gelesen am …
+Unter **Kalender & Urlaub → „Kalender“** (für alle mit der Urlaubsübersicht, also Leitung und Träger, auch ohne
+Urlaubsanträge; ganz unten) steht **„Hinweis auf Resturlaub ‹Jahr›“** mit Name, Tagen und Status: „gelesen am …“, „gelesen am …
 (5 Tage) – jetzt 7 Tage, erneut offen“, „offen“ oder **„kein Konto – bitte schriftlich hinweisen“** (diese Personen
 musst du auf Papier hinweisen). Vor dem 1. Oktober des Jahres steht dort nur, ab wann der Hinweis erscheint. Die Liste
 lässt sich drucken (A4 hochkant). Die Einträge werden mit den Zeitdaten einer endgültig gelöschten Person gelöscht.
@@ -2480,27 +2480,27 @@ und zurück „Am“ zu Von und Bis. Die Vorschau rechnet in beiden Fällen glei
   **„Stundenkonto danach: …“**: der Stand heute minus dieser Antrag, andere offene
   Überstundenfrei-Anträge und schon eingetragenes Überstundenfrei nach heute. Ein Minus ist erlaubt; die Leitung
   entscheidet.
-- In „Meine Anträge“ und in der Urlaubsplanung steht bei solchen Anträgen das Abzeichen **„Überstundenfrei“**.
+- In „Meine Anträge“ und bei den offenen Anträgen (Kalender & Urlaub) steht bei solchen Anträgen das Abzeichen **„Überstundenfrei“**.
   Genehmigen und Ablehnen gehen genau wie beim Urlaub (dieselben Zuständigen, dieselbe Zahl am Menü). Beim Genehmigen
   trägt das Programm **„ÜF“** statt „Urlaub“ in den Dienstplan ein; Tage mit Krank, Urlaub, Fortbildung u. Ä. bleiben
   unverändert.
 - **Fortbildung** und **Schule** nehmen **keine Urlaubstage**. Die Vorschau zeigt nur die Arbeitstage, z. B. „3
-  Arbeitstage, kein Urlaub“. In „Meine Anträge“ und in der Urlaubsplanung steht das Abzeichen **„Fortbildung“** bzw.
+  Arbeitstage, kein Urlaub“. In „Meine Anträge“ und bei den offenen Anträgen steht das Abzeichen **„Fortbildung“** bzw.
   **„Schule“**, in „Alle Anträge und Urlaube“ die Art; genehmigt und abgelehnt wird wie beim Urlaub (dieselben
   Zuständigen, dieselbe Zahl am Menü, dieselbe Rückfrage vor dem Ersetzen von Diensten). Beim Genehmigen bucht das
   Programm die Tage **genau wie „Abwesenheit eintragen“** mit dieser Art (siehe unten): ganze Tage ohne Uhrzeit, nur an
   Arbeitstagen, im Stundenkonto angerechnet wie beim Code Fortbildung bzw. Schule eingestellt (voreingestellt das
   Tagessoll), kein Urlaub, nicht im Urlaubskonto und in keiner Urlaubsliste; Krank, Urlaub u. Ä., die Fortbildung eines Pflichttermins und eine Fortbildung/Schule mit
   Uhrzeit bleiben stehen. Für die **Höchstzahl gleichzeitig im Urlaub** zählen sie nicht (weder beantragt noch
-  eingetragen); im Kalender der Urlaubsplanung erscheinen offene Anträge dieser Art deshalb nicht als „beantragt“ – sie
-  stehen in der Liste „Offene Anträge“ und im Jahreskalender.
+  eingetragen); in der Zeile „im Urlaub“ des Jahreskalenders zählen offene Anträge dieser Art deshalb nicht – sie
+  stehen in der Liste „Offene Anträge“ und (für wen den Kalender bearbeiten darf) schraffiert im Jahreskalender.
 - **„Zurückziehen“** geht nur, solange ein Antrag offen ist (bei allen Arten gleich). Ist er genehmigt, ändert oder
   entfernt die Leitung die Tage wie jede eingetragene Abwesenheit (Reiter „Zeiten & Urlaub“, „Bearbeiten“ /
   „Entfernen“); der Antrag bleibt als „genehmigt“ in der Liste – wie bei Überstundenfrei.
 - Für die **Höchstzahl gleichzeitig im Urlaub** zählt Überstundenfrei (eingetragen oder beantragt) wie Urlaub. Nur
   ein **halber Tag ÜF** zählt dort nicht mit: ÜF **mit Uhrzeit**, wenn am selben Tag auch ein Dienst der Person
   eingetragen ist – die Person ist an dem Tag ja da. Steht ÜF mit Uhrzeit allein in der Zelle, fehlt die Person den
-  ganzen Tag und zählt mit. Anträge sind immer ganze Tage und zählen. Im Jahreskalender und in der Urlaubsplanung
+  ganzen Tag und zählt mit. Anträge sind immer ganze Tage und zählen. Im Jahreskalender
   erscheint ÜF türkis als „Überstundenfrei“ (auch ÜF mit Uhrzeit).
 - **Oben auf „Mein Urlaub“** steht eine kurze Zeile statt der Zahlenkästen, z. B. „Noch frei: 32 Tage (davon 32 aus
   2026, bis 31.03.2027 nehmen) · beantragt: 5 Tage“. „Noch frei“ ist „frei verfügbar“ des gewählten Jahres; der Teil
@@ -2512,7 +2512,7 @@ und zurück „Am“ zu Von und Bis. Die Vorschau rechnet in beiden Fällen glei
 ### Abwesenheit eintragen (Urlaub, ÜF, Fortbildung, Schule)
 
 Wer den Dienstplan bearbeitet, trägt für eine Person **Urlaub, Sonderurlaub, Überstundenfrei, Fortbildung oder Schule**
-direkt ein: bei der Person im Reiter „Zeiten & Urlaub“ oder in der Urlaubsplanung mit **„Abwesenheit eintragen“**
+direkt ein: bei der Person im Reiter „Zeiten & Urlaub“ oder unter **Kalender & Urlaub** (wer Urlaub plant) mit **„Abwesenheit eintragen“**
 (Fenster „Abwesenheit eintragen – ‹Name›“, Auswahl „Art“). Über den Daten steht **„Ein Tag | Mehrere Tage“**
 (voreingestellt „Mehrere Tage“ mit Von und Bis; bei „Ein Tag“ nur **„Am“**).
 
@@ -2531,7 +2531,7 @@ direkt ein: bei der Person im Reiter „Zeiten & Urlaub“ oder in der Urlaubspl
   eingetragene Fortbildungen gelten als „von Hand eingetragen“, nie als Fortbildung eines Pflichttermins. Steht an
   einem Tag schon die Fortbildung eines Pflichttermins oder eine Fortbildung/Schule mit Uhrzeit, bleibt der Tag wie er
   ist (wie eine andere Abwesenheit).
-- Bei der Person im Reiter „Zeiten & Urlaub“ (nicht in der Urlaubsplanung) stehen darunter die eingetragenen Zeiträume
+- Bei der Person im Reiter „Zeiten & Urlaub“ (nicht unter „Kalender & Urlaub“) stehen darunter die eingetragenen Zeiträume
   des Jahres – **„Eingetragen (Urlaub, ÜF, Fortbildung, Schule)“** und
   Sonderurlaub mit Begründung – jeweils mit **„Bearbeiten“** und **„Entfernen“**. Die Fortbildung eines Pflichttermins
   steht dort mit **„aus Termin ‹Titel›“** und ohne Knöpfe (sie wird im Termin geändert); den Titel sieht nur, wer den
@@ -2547,16 +2547,48 @@ direkt ein: bei der Person im Reiter „Zeiten & Urlaub“ oder in der Urlaubspl
   Eintragen nacheinander. Ein genehmigter Antrag bleibt in der Antragsliste unverändert; in „Alle Anträge und Urlaube“
   gehören die geänderten Tage weiter nach dem Datum zum Antrag (siehe unten).
 
-### Urlaubsplanung: „Alle Anträge und Urlaube“ und offene Anträge im Jahreskalender
+### Kalender & Urlaub: ein Jahreskalender mit Urlaubsplanung, „Alle Anträge und Urlaube“
 
-Wer Urlaub plant und genehmigt, sieht auf der Seite „Urlaubsplanung“ zwei Reiter: **„Planung“** (wie bisher) und
-**„Alle Anträge und Urlaube“** (die Adresse merkt sich den Reiter). Oben stehen die Filter Jahr, Mitarbeiter, Art
+Seit 14.12.2026 sind die früheren Menüpunkte **„Kalender“** und **„Urlaubsplanung“** ein Menüpunkt **„Kalender &
+Urlaub“** (bei Planenden mit der Zahl offener Anträge, z. B. „Kalender & Urlaub (2)“). Er hat bis zu drei Reiter, jeder
+mit eigener Adresse; man sieht nur die, für die man das Recht hat (bei nur einem Reiter keine Reiterleiste), und das
+gewählte Jahr bleibt beim Wechseln stehen:
+
+1. **„Kalender“** (`/admin/calendar`, für wer den Kalender bearbeiten darf oder die Urlaubsübersicht hat): **ein**
+   Jahreskalender für alles – Termine, Schließzeiten, Feiertage, Urlaub, Krank, Fortbildung, Schule, Wünsche und offene
+   Anträge. Jeder Teil erscheint nach seinem Recht, genau wie vorher auf den zwei Seiten:
+   - **Kalender bearbeiten** (Recht „Jahreskalender und Termine bearbeiten“): der Kalender mit Termin-Zeile, Eintragen
+     per Klick (Urlaub/Krank/… und Termine), Terminliste und Drucken; Leitung, Träger und Planende sehen darin die
+     offenen Anträge schraffiert (siehe unten).
+   - **Urlaub planen** (Recht „Urlaub planen und genehmigen“, solange Urlaubsanträge an sind): oben die **„Offenen
+     Anträge“** mit Genehmigen/Ablehnen, daneben **„Abwesenheit eintragen“** (nur mit dem Recht, den Dienstplan zu
+     bearbeiten) und die **„Höchstzahl gleichzeitig im Urlaub“**; im Kalender die Zeile **„im Urlaub“** mit der Zahl
+     der Personen je Tag (genehmigter Urlaub, ÜF und offene Anträge dafür), lila über der Höchstzahl (sie ersetzt dann
+     die Zeile „über Höchstzahl“). Wer Urlaub plant, ohne den Kalender bearbeiten zu dürfen, sieht den Kalender wie
+     früher in der Urlaubsplanung: Urlaub und Wünsche („Urlaubswunsch (offen)“), keine Termine, kein Eintragen per
+     Klick, kein Drucken – und einen Link zu „Mein Kalender“ für die eigenen Termine.
+   - **Urlaubsübersicht** (Leitung, Träger): ganz unten der **„Hinweis auf Resturlaub ‹Jahr›“** (siehe oben) – wer nur
+     dieses Recht hat, sieht im Reiter nur diese Liste.
+   - Wer den Kalender sehen darf, sieht weiter alle Abwesenheiten wie vorher; Mutterschutz/Beschäftigungsverbot und
+     Langzeitkrank nur mit dem Recht dazu (sonst „abwesend“).
+2. **„Alle Anträge und Urlaube“** (`/admin/calendar/leave`, nur wer Urlaub plant): die Liste unten.
+3. **„Schließzeiten“** (`/admin/calendar/closures`, Recht „Schließzeiten“) wie bisher.
+
+Beim seitlichen Scrollen des Jahreskalenders (Handy und Computer) bleibt die Spalte mit den Namen links stehen (siehe
+„Kalender auf dem Handy“).
+
+Alte Lesezeichen führen weiter: `/admin/leave-planning` zum Reiter „Kalender“, `/admin/leave-planning?tab=all` zu „Alle
+Anträge und Urlaube“ (das Jahr in der Adresse bleibt), `/admin/closures` zu „Schließzeiten“. „Offen für dich“ führt
+mit **„Urlaubsanträge entscheiden“** direkt zu den offenen Anträgen oben im Reiter „Kalender“. „Mein Urlaub“ und „Mein
+Kalender“ der Mitarbeitenden bleiben, wie sie sind.
+
+Im Reiter **„Alle Anträge und Urlaube“** stehen oben die Filter Jahr, Mitarbeiter, Art
 (Urlaub, Sonderurlaub, ÜF, Fortbildung, Schule – die letzten beiden zeigen nur Anträge, keine Urlaubstage) und Status (offen, genehmigt, abgelehnt, zurückgezogen, direkt eingetragen); gefiltert wird
 auf dem Server, die Druckansicht (A4 quer) zeigt dasselbe.
 
 - **Anträge**: jeder Antrag des Jahres (auch über den Jahreswechsel) mit Zeitraum, Tagen, Art, gestellt am, Status,
-  entschieden von/am und Ablehnungsgrund. Offene Anträge lassen sich hier genauso genehmigen oder ablehnen wie unter
-  „Planung“ (den eigenen Antrag entscheidet jemand anderes, der Träger auch seinen eigenen).
+  entschieden von/am und Ablehnungsgrund. Offene Anträge lassen sich hier genauso genehmigen oder ablehnen wie oben im
+  Reiter „Kalender“ (den eigenen Antrag entscheidet jemand anderes, der Träger auch seinen eigenen).
 - **Urlaubstage**: je Person die Zeiträume des Jahres mit Tagen und Herkunft und darüber die Zeile Anspruch / genommen /
   verplant / frei verfügbar aus dem Urlaubskonto. Die Herkunft richtet sich **nach dem Datum**: Ein Urlaubstag
   (bzw. ÜF-Tag) innerhalb eines genehmigten Antrags derselben Art heißt **„Antrag genehmigt am …“**, auch wenn er
@@ -2567,12 +2599,13 @@ auf dem Server, die Druckansicht (A4 quer) zeigt dasselbe.
 - Mit dem Status „offen“, „abgelehnt“ oder „zurückgezogen“ gibt es keine Urlaubstage; „genehmigt“ zeigt nur Zeiträume
   aus Anträgen, „direkt eingetragen“ nur die übrigen. Schließzeiten erscheinen nur ohne Status-Filter.
 
-Im **Jahreskalender** (Mehr → Kalender) sehen Leitung, Träger und wer Urlaub plant die **offenen Anträge** schraffiert
+Im **Jahreskalender** (Kalender & Urlaub → „Kalender“, wer ihn bearbeiten darf) sehen Leitung, Träger und wer Urlaub plant die **offenen Anträge** schraffiert
 und heller als genehmigten Urlaub (grün Urlaub, türkis ÜF, hellblau Fortbildung/Schule), mit dem Text „beantragt: …“ (Zeitraum, Tage, beantragt
 am) als Tooltip und beim Anklicken des Tages. Genehmigte Anträge sind normaler Urlaub, abgelehnte und zurückgezogene
 erscheinen nicht. Der Schalter **„Anträge zeigen“** (voreingestellt an) merkt sich jedes Gerät. Ist eine Höchstzahl
 eingestellt, markiert die Zeile **„über Höchstzahl“** die Tage, an denen eingetragener Urlaub und offene Anträge
-zusammen darüber liegen (Symbol und Zahl). Den Link **„Zur Urlaubsplanung“** sieht nur, wer dort auch planen darf.
+zusammen darüber liegen (Symbol und Zahl) – wer Urlaub plant, sieht stattdessen die Zeile „im Urlaub“ mit allen
+Zahlen. Den Link **„Alle Anträge und Urlaube“** sieht nur, wer Urlaub plant.
 Mitarbeiter sehen in ihrem Kalender keine Anträge anderer.
 
 ### Zugang (Benutzerkonto der Person)
@@ -2863,7 +2896,7 @@ Dienstplan und Jahreskalender. Die Spalte „Info 2“ enthält nur ihren eigene
   schmaler gelber Streifen am unteren Rand des Tages – über mehrere Tage an jedem Tag (auch über Urlaub oder Krank
   hinweg; die Farbe des Tages bleibt). Das gilt auch für Termine, die schon vorher so eingetragen waren. Der Tooltip
   nennt Tag, Uhrzeit und Titel („Termin: 14.10. 9:00–10:00 Gespräch“). Die Legende nennt „Termin einer Person“, sobald
-  ein solcher Streifen zu sehen ist (in der Urlaubsplanung stehen keine Termine, dort also auch nicht).
+  ein solcher Streifen zu sehen ist (wer den Kalender nicht bearbeiten darf und nur Urlaub plant, sieht keine Termine, also auch keine Streifen).
 - **Klicken**: Wer den Kalender bearbeiten darf, öffnet den Termin mit einem Klick auf den Streifen zum Ändern (am
   Handy oder Tablet ist der Streifen halb so hoch wie der Tag, damit er sich gut antippen lässt); das
   Fenster nach einem Klick auf den Tag der Person listet die Termine dieses Tages ebenfalls („Termine an diesem Tag“).
@@ -3017,7 +3050,7 @@ den Dienstplan schreiben.
     Tablet nach „Dienstplan bearbeiten“), ersetzt den Schließtag **nicht** mehr: Er bleibt im Hintergrund, genau wie bei
     der Fortbildung aus einem Pflichttermin – die Zelle zeigt nur die Uhrzeit auf der Farbe des Schließtags, mit
     „(volle Dauer)“, wenn das Häkchen gesetzt ist; die Stunden zählen wie oben (Tagessoll oder mit „volle Dauer
-    anrechnen“ die Kurszeit, nie beides). Schließzeit, Personalakte („Zeiten & Urlaub“) und Urlaubsplanung zeigen den
+    anrechnen“ die Kurszeit, nie beides). Schließzeit, Personalakte („Zeiten & Urlaub“) und Jahreskalender zeigen den
     Tag weiter als Schließtag. Fehlte der Schließtag in der Zelle (z. B. vorher mit „Leeren“ gelöscht), bucht die App
     ihn dabei wieder dazu – auch beim Ändern der Uhrzeit der Fortbildung über ihren Eintrag –, nur wo die Schließzeit
     die Person an dem Tag bucht (Arbeitstag, nicht „Urlaub nur an Schließtagen“, keine längere Abwesenheit, schon in
@@ -3092,7 +3125,7 @@ den Dienstplan schreiben.
 ### Schließtag als Pflichttermin (Schließzeiten)
 
 Ist ein Schließtag zugleich ein Pflichttermin (z. B. ein Erste-Hilfe-Kurs am Teamtag), lässt sich das direkt bei der
-Schließzeit eintragen (so entschieden am 2.12.2026): **Kalender → Schließzeiten**, beim Anlegen oder Ändern.
+Schließzeit eintragen (so entschieden am 2.12.2026): **Kalender & Urlaub → Schließzeiten**, beim Anlegen oder Ändern.
 
 - **Nur bei „Schließtag“**: Steht „Eintragen als“ auf **„Schließtag“**, erscheint das Häkchen **„Ist ein
   Pflichttermin“** (bei „Urlaub“ nicht; die App lehnt es dort auch ab). Angehakt kommen dieselben Felder wie beim
@@ -4230,7 +4263,7 @@ Mitarbeiter kommen nicht heran.
   Gruppenleitung, wer nur „Dienstplan bearbeiten“ oder die Zeiterfassung hat – und **immer das Tablet** (außer beim
   „Dienstplan bearbeiten“ am Tablet: dort zählen die Rechte der aufschließenden Person, Abschnitt 8) sehen an diesen
   Tagen für alle vier dasselbe graue **„abwesend“** (ohne Notiz, ohne Kürzel): im Dienstplan (Entwurf und freigegebener
-  Plan, auch beim Drucken und als PDF), in der Änderungsliste der Freigaben, im Jahreskalender und in der Urlaubsplanung
+  Plan, auch beim Drucken und als PDF), in der Änderungsliste der Freigaben, im Jahreskalender (auch dem der Urlaubsplanenden)
   („abwesend“; die Legende nennt „Krank“ und „Mutterschutz / Beschäftigungsverbot“ nur, wenn solche Tage gezeigt werden),
   in der Zeiterfassung und in der Tagesübersicht. Die Markierung „Im Dienst erkrankt“ und der Hinweis zu den
   Kinderkrankentagen fehlen für sie; in der Zeiterfassung steht an einem solchen Tag nur „zählt nach Plan“ – derselbe
@@ -4515,9 +4548,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Zeichen **„gilt für alle Einrichtungen“**. Die Abschnitte, die jemand sieht, aber nicht ändern darf (Codes, Urlaub
   zählen, Kinderkrankentage; „Elternzeit im Dienstplan“ für wen die Vertragsangaben nur ansehen darf), stehen am Ende
   des Bereichs in einer Zeile **„Diese Einstellungen pflegt der Träger: …“**, die man zum Lesen aufklappen kann.
-- **Leitung und Träger** sehen oben immer: **Dienstplan**, **Urlaubsplanung** (nur wer dafür zuständig ist, mit der Zahl
-  offener Anträge), **Zeiterfassung**, **Mitarbeitende** (mit der Zahl überfälliger Unterschriften), **Kinder**,
-  **Kalender** (Jahreskalender), **Teamsitzungen**, **Notizen** (die Leitung nur, solange „Notizen: lesen“ für sie an
+- **Leitung und Träger** sehen oben immer: **Dienstplan**, **Zeiterfassung**, **Mitarbeitende** (mit der Zahl
+  überfälliger Unterschriften), **Kinder**, **Kalender & Urlaub** (Jahreskalender mit der Urlaubsplanung, bei
+  Planenden mit der Zahl offener Anträge; früher zwei Menüpunkte „Urlaubsplanung“ und „Kalender“), **Teamsitzungen**, **Notizen** (die Leitung nur, solange „Notizen: lesen“ für sie an
   ist, Abschnitt 28) und **Dokumente** (Vorlagen und Wissen, mit
   der Zahl der Einträge zum Bestätigen). Seltener Gebrauchtes liegt unter **Mehr**: **Kontakte** (die Leitung nur,
   solange „Kontakte: ansehen“ für sie an ist, Abschnitt 28),
@@ -4528,12 +4561,12 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   löscht, wer mit einem Mitarbeiter verknüpft ist, auch die eigene Tablet-PIN („Meine Tablet-PIN“, Abschnitt 15).
   Unter **Mehr** steht über „Passwort ändern“ außerdem das **Handbuch** (nur Leitung und Träger, siehe unten
   „Handbuch und Anleitung“); wer mit einem Mitarbeiter verknüpft ist, findet unter **Meins** zuletzt die **Anleitung**.
-  - **Schließzeiten** sind ein Reiter von **Kalender**; **Krankheitstage**, **Bewerbungen & Hospitationen**,
+  - **Alle Anträge und Urlaube** und **Schließzeiten** sind Reiter von **Kalender & Urlaub**; **Krankheitstage**, **Bewerbungen & Hospitationen**,
     **Unterschriften** (früher unter „Dokumente“) und **Unfälle** der Mitarbeitenden Reiter von **Mitarbeitende**; die
     **Unfälle** der Kinder ein Reiter von **Kinder** (Bereich „Kinder“) – beide Unfall-Reiter ersetzen den früheren
     Eintrag „Unfälle“ unter **Mehr**; **Benutzer** und **Rechte und Rollen** (nur Träger) sind die zwei Reiter von
-    **Benutzer & Rechte**. Alte Lesezeichen (`/admin/closures`, `/admin/sick-days`, `/admin/rights`,
-    `/documents?tab=signatures`, `/admin/accidents`) führen automatisch zum passenden Reiter.
+    **Benutzer & Rechte**. Alte Lesezeichen (`/admin/leave-planning`, `/admin/closures`, `/admin/sick-days`,
+    `/admin/rights`, `/documents?tab=signatures`, `/admin/accidents`) führen automatisch zum passenden Reiter.
   - **Offen für dich**: Wer einen eigenen Mitarbeiter-Eintrag hat, sieht oben auf **Mein Dienstplan** einen Kasten mit
     dem, was für die Person selbst wartet. Leitung und Träger haben auf der Seite **Dienstplan** dafür keinen Kasten,
     sondern in der Kopfzeile den Knopf **„Offen (n)“**, der dieselbe Liste seitlich öffnet (n zählt alles zusammen, was
@@ -4600,8 +4633,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   „Heute“ und Stempeln, „Offen für dich“, Urlaub beantragen, Pflichttermine und Notfallkontakte, Zu unterschreiben,
   „Gelesen und verstanden“, Team-Dienstplan und Kalender, Teamsitzungen/Notizen/Kontakte (falls freigeschaltet) und
   Unfall melden.
-- **„?“ an wichtigen Seiten:** Dienstplan, Dienstplanvorlagen (Liste und Editor), Pflichtdienste, Urlaubsplanung,
-  Schließzeiten, Zeiterfassung, Kinderakte und Rechte und Rollen haben neben dem Titel ein kleines **?**. Es öffnet in
+- **„?“ an wichtigen Seiten:** Dienstplan, Dienstplanvorlagen (Liste und Editor), Pflichtdienste, Kalender & Urlaub
+  (Reiter „Kalender“ und „Alle Anträge und Urlaube“), Schließzeiten, Zeiterfassung, Kinderakte und Rechte und Rollen haben neben dem Titel ein kleines **?**. Es öffnet in
   einem neuen Tab das passende Kapitel des Handbuchs (Leitung und Träger); auf „Dienstplan“, „Mein Dienstplan“ und „Mein
   Urlaub“ führt es Mitarbeitende zum passenden Teil der Anleitung. Am Tablet gibt es das „?“ nicht.
 - **Wer die Seiten öffnet** (auch über die Adresse und als PDF): das Handbuch mit seinen Ausdrucken nur Leitung und
@@ -4687,6 +4720,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   **Terminliste** führt zurück. Am Computer bleibt der Kalender wie bisher.
 - Im Raster steht bei einem Termin der Titel vor der Uhrzeit („10. Elternabend 19:00–21:00“), damit auch ein
   abgeschnittener Termin lesbar bleibt (auch im Ausdruck).
+- Scrollt man das Jahresraster seitlich (Handy und Computer, hier wie unter „Kalender & Urlaub“), bleibt die erste
+  Spalte mit Monat, Namen (in der Gruppenfarbe) und den Zeilen „Termine“, „im Urlaub“ bzw. „über Höchstzahl“ links
+  stehen (seit 14.12.2026; der Ausdruck ist unverändert).
 
 ## 25. Was noch fehlt
 
@@ -5028,7 +5064,7 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 
 ### Teamsitzungen
 
-- **Wo:** Menüpunkt **Teamsitzungen** – bei Leitung und Träger oben im Menü neben „Kalender“, bei den Mitarbeitern oben im Menü und am
+- **Wo:** Menüpunkt **Teamsitzungen** – bei Leitung und Träger oben im Menü neben „Kalender & Urlaub“, bei den Mitarbeitern oben im Menü und am
   Tablet neben „Stempeln“ und „Dienstplan“ (ohne Aufschließen, es gibt dort keine Kinderdaten). Die Liste zeigt die
   Sitzungen eines Jahres, neueste zuerst; mit **Gruppe** filterst du nach „Alle“, „Einrichtung“ (Sitzungen der ganzen
   Einrichtung) oder einer Gruppe.

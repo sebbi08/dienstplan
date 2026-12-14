@@ -13,11 +13,15 @@ import { personEventDays } from '#shared/domain/calendarEvents'
 
 /** One month of the year calendar: rows = employees, columns = days, coloured by absence; a last row marks appointments. */
 /** `editable`: clicking emits dayClick (employee day), eventDayClick (day number in the header) or eventClick (appointment text). */
-/** With `counts` (leave planning) the last row shows people on leave per day instead of appointments; red above `limit`. */
+/**
+ * With `counts` (the leave planners of „Kalender & Urlaub“) a row shows people on leave per day, purple above `limit`
+ * (instead of the row of days above the limit). `noEvents`: no row of appointments (a planner without calendar.edit, who
+ * gets none).
+ */
 /** `rowHeight` (print): fixed height of the employee rows in px, with names and day numbers sized to fit. */
 /**
  * `requests` (year calendar, „Anträge zeigen“): open leave requests hatched and lighter on their days (with the text as
- * tooltip and label), and a row marking the days above the limit with an icon and the number.
+ * tooltip and label), and – without `counts` – a row marking the days above the limit with an icon and the number.
  */
 /**
  * A Termin for „Bestimmte Personen“ shows as a yellow strip at the foot of its days in the row of each person it names
@@ -27,7 +31,7 @@ import { personEventDays } from '#shared/domain/calendarEvents'
  */
 const props = defineProps<{
   calendar: YearCalendarDto; month: number; editable?: boolean; counts?: Record<string, number>; limit?: number | null
-  rowHeight?: number; requests?: CalendarRequestsDto | null; openEvents?: boolean
+  rowHeight?: number; requests?: CalendarRequestsDto | null; openEvents?: boolean; noEvents?: boolean
 }>()
 const emit = defineEmits<{
   dayClick: [employeeId: number, date: string]
@@ -87,6 +91,15 @@ function onDayClick(employeeId: number, date: string) {
     if (first) emit('eventClick', first)
   }
 }
+/**
+ * The first column (month name, names, the labels of the rows below) stays at the left while the month scrolls sideways
+ * (phone and computer; the page's wrapper around the months is the scroll container), above the day cells and with an
+ * opaque background (white, or the name's group colour), like the Dienstplan's date column. In a table with collapsed
+ * borders a sticky cell's background leaves out its borders, so a layer behind its content, a little larger than the
+ * cell, with its background and border closes the gaps. Not in print (the printout never scrolls).
+ */
+const STICKY_COLUMN = 'sticky left-0 z-10 print:static before:pointer-events-none before:absolute before:-inset-px before:-z-10 '
+  + 'before:border before:border-gray-300 before:bg-inherit print:before:hidden'
 const percent = (days: number) => `${(days / dates.value.length) * 100}%`
 const onHoliday = (date: string) => isHolidayIn(date, props.calendar.holidays)
 const isOff = (date: string) => isWeekend(date) || onHoliday(date)
@@ -104,8 +117,11 @@ function holidayName(date: string): string | undefined {
 const requestsByCell = computed(() => requestCells(props.requests?.requests ?? []))
 const requestOn = (employeeId: number, date: string) => requestsByCell.value.get(employeeId)?.get(date)
 
-/** The days of the month above the limit with their number (planned leave and open requests); none without requests. */
-const overLimitDays = computed(() => (props.requests ? dates.value.filter(date => props.requests!.overLimit[date] !== undefined) : []))
+/**
+ * The days of the month above the limit with their number (planned leave and open requests); none without requests, and
+ * none with the counts (their row marks them).
+ */
+const overLimitDays = computed(() => (props.requests && !props.counts ? dates.value.filter(date => props.requests!.overLimit[date] !== undefined) : []))
 
 function cellClass(employeeId: number, date: string): string {
   const kind = props.calendar.days[employeeId]?.[date]
@@ -146,7 +162,7 @@ function headerTitle(date: string): string | undefined {
     </colgroup>
     <thead>
       <tr>
-        <th class="border border-gray-300 bg-gray-50 px-1 py-0.5 text-left text-xs">{{ de.months[month - 1] }}</th>
+        <th :class="STICKY_COLUMN" class="border border-gray-300 bg-gray-50 px-1 py-0.5 text-left text-xs">{{ de.months[month - 1] }}</th>
         <th
           v-for="date in dates" :key="date" class="border border-gray-300 px-0 py-0.5 text-center"
           :class="[
@@ -165,10 +181,11 @@ function headerTitle(date: string): string | undefined {
     <tbody>
       <tr v-for="employee in calendar.employees" :key="employee.id">
         <td
-          class="truncate border border-gray-300 px-1" :class="[employee.color ? groupColorClasses[employee.color] : '', rowHeight ? 'py-0' : 'py-0.5']"
+          class="border border-gray-300 px-1" :class="[STICKY_COLUMN, employee.color ? groupColorClasses[employee.color] : 'bg-white', rowHeight ? 'py-0' : 'py-0.5']"
           :style="nameStyle" :title="employee.name"
         >
-          {{ employee.name }}
+          <!-- Cut off inside, so the cell itself does not clip the layer that covers its borders. -->
+          <span class="block truncate">{{ employee.name }}</span>
         </td>
         <td
           v-for="date in dates" :key="date" class="relative border border-gray-300 p-0" :style="dayStyle"
@@ -201,7 +218,7 @@ function headerTitle(date: string): string | undefined {
         <td v-for="n in 31 - dates.length" :key="`pad-${n}`" class="border-0" />
       </tr>
       <tr v-if="overLimitDays.length">
-        <td class="border border-gray-300 bg-gray-50 px-1 py-0.5 font-medium">{{ de.calendar.overLimitRow }}</td>
+        <td :class="STICKY_COLUMN" class="border border-gray-300 bg-gray-50 px-1 py-0.5 font-medium">{{ de.calendar.overLimitRow }}</td>
         <td
           v-for="date in dates" :key="date" class="border border-gray-300 p-0 text-center"
           :class="requests?.overLimit[date] !== undefined ? 'bg-purple-600 font-semibold text-white' : isOff(date) ? 'bg-gray-100' : ''"
@@ -215,7 +232,7 @@ function headerTitle(date: string): string | undefined {
         <td v-for="n in 31 - dates.length" :key="`pad-${n}`" class="border-0" />
       </tr>
       <tr v-if="counts">
-        <td class="border border-gray-300 bg-gray-50 px-1 py-0.5 font-medium">{{ de.leavePlanning.countRow }}</td>
+        <td :class="STICKY_COLUMN" class="border border-gray-300 bg-gray-50 px-1 py-0.5 font-medium">{{ de.leavePlanning.countRow }}</td>
         <td
           v-for="date in dates" :key="date" class="border border-gray-300 p-0 text-center"
           :class="limit != null && (counts[date] ?? 0) > limit ? 'bg-purple-600 font-semibold text-white' : isOff(date) ? 'bg-gray-100' : ''"
@@ -225,8 +242,8 @@ function headerTitle(date: string): string | undefined {
         </td>
         <td v-for="n in 31 - dates.length" :key="`pad-${n}`" class="border-0" />
       </tr>
-      <tr v-else>
-        <td class="border border-gray-300 bg-gray-50 px-1 py-0.5 font-medium" :style="eventsLabelStyle">{{ de.calendar.events }}</td>
+      <tr v-if="!noEvents">
+        <td :class="STICKY_COLUMN" class="border border-gray-300 bg-gray-50 px-1 py-0.5 font-medium" :style="eventsLabelStyle">{{ de.calendar.events }}</td>
         <td :colspan="dates.length" class="relative border border-gray-300 p-0" :style="{ height: `${eventLayout.height}px` }">
           <!-- day grid behind the texts (same columns and shading as the rows above) -->
           <div

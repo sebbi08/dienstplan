@@ -3103,7 +3103,7 @@ export interface YearCalendarDto {
   /** The facility's automatic, anonymous events per day of the year (only days that have some), after the appointments. */
   autoEvents: Record<IsoDate, string[]>
   /**
-   * The open leave requests (Mehr → Kalender): only for the Leitung, the Träger and the leave planners while leave
+   * The open leave requests („Kalender & Urlaub“): only for the Leitung, the Träger and the leave planners while leave
    * requests are on; missing or null for everyone else (the staff calendar never has them).
    */
   requests?: CalendarRequestsDto | null
@@ -3130,7 +3130,7 @@ export interface CalendarRequestsDto {
   maxConcurrent: number | null
   /** Days of the year with more people on leave (planned leave and open requests) than allowed, with their number. */
   overLimit: Record<IsoDate, number>
-  /** The viewer plans leave there (leave.plan): only then the calendar links to „Urlaubsplanung“ (else it has no requests). */
+  /** The viewer plans leave there (leave.plan): only then the calendar links to „Alle Anträge und Urlaube“. */
   canPlan: boolean
 }
 
@@ -3491,7 +3491,7 @@ export interface MyLeaveForfeitDto {
   notice: LeaveForfeitNoticeDto | null
 }
 
-/** One person in „Hinweis auf Resturlaub ‹Jahr›“ („Urlaubsplanung“). */
+/** One person in „Hinweis auf Resturlaub ‹Jahr›“ („Kalender & Urlaub“). */
 export interface LeaveForfeitRowDto {
   employeeId: number
   name: string
@@ -3548,13 +3548,20 @@ export interface LeaveRequestPreviewDto {
   balanceAfter?: number
 }
 
-/** The planning page: year calendar of leave and open requests, people per day and the open requests. */
-export interface LeavePlanningDto {
-  calendar: YearCalendarDto
+/**
+ * „Kalender & Urlaub“ for a leave planner (`/api/leave-planning?summary=1`): people on leave per day, the limit and the
+ * open requests to decide; whoever edits the calendar gets the year calendar itself from /api/calendar.
+ */
+export interface LeavePlanningSummaryDto {
   /** People on leave (planned + open requests) per day. */
   counts: Record<IsoDate, number>
   maxConcurrent: number | null
   openRequests: LeaveRequestDto[]
+}
+
+/** The same with the year calendar of leave and open requests (`/api/leave-planning`: a planner without calendar.edit). */
+export interface LeavePlanningDto extends LeavePlanningSummaryDto {
+  calendar: YearCalendarDto
 }
 
 /** „Alle Anträge und Urlaube“: a request status, or 'direct' = leave entered directly („direkt eingetragen“, no request). */
@@ -3604,7 +3611,7 @@ export interface LeaveYearPersonDto {
 }
 
 /**
- * „Urlaubsplanung“ → „Alle Anträge und Urlaube“: the facility's requests touching the year and every person's leave
+ * „Kalender & Urlaub“ → „Alle Anträge und Urlaube“: the facility's requests touching the year and every person's leave
  * periods of the year, filtered on the server (see LeaveYearListFilter).
  */
 export interface LeaveYearListDto {
@@ -5834,7 +5841,7 @@ export interface MyOpenItemsDto {
   requirements: number
   /** Unread messages about changed own duties (the notice on „Mein Dienstplan“). */
   changes: number
-  /** Open leave requests the account decides as a planner (the „Urlaubsplanung“ count; 0 for anybody else). */
+  /** Open leave requests the account decides as a planner (the „Kalender & Urlaub“ count; 0 for anybody else). */
   leaveToDecide: number
   /** Overdue requests to sign of the active facility, for whoever sends them (signRequests.manage; the „Mitarbeitende“ count). */
   signOverdueAll: number

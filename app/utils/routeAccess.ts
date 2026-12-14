@@ -89,12 +89,16 @@ const PAGE_PERMISSIONS: readonly [prefix: string, key: PermissionKey | readonly 
   ['/admin/sick-days', 'employees.sickness'],
   ['/admin/print/sick-days', 'employees.sickness'],
   ['/admin/print/bem-invitation', 'employees.sickness'],
+  // The old address of „Urlaubsplanung“ (the page sends on to „Kalender & Urlaub“), with the key it had.
   ['/admin/leave-planning', 'leave.overview'],
   ['/admin/print/leave-forfeit', 'leave.overview'],
   ['/admin/print/leave-list', 'leave.overview'],
-  // Schließzeiten: a tab of Kalender (/admin/closures, the old address, sends there).
+  // „Kalender & Urlaub“: the tab Schließzeiten (/admin/closures, the old address, sends there), „Alle Anträge und
+  // Urlaube“ (the leave overview; the page and the server check the planner) and the year calendar – for calendar.edit
+  // or the leave overview, each part shown by its right (formerly „Kalender“ and „Urlaubsplanung“).
   ['/admin/calendar/closures', 'closures.manage'],
-  ['/admin/calendar', 'calendar.edit'],
+  ['/admin/calendar/leave', 'leave.overview'],
+  ['/admin/calendar', ['calendar.edit', 'leave.overview']],
   ['/admin/print/calendar', 'calendar.edit'],
   ['/admin/closures', 'closures.manage'],
   ['/admin/print/early-closures', 'closures.manage'],

@@ -6,7 +6,7 @@ import { createClosure } from '../../server/services/closures'
 import { setEntitlement } from '../../server/services/employees'
 import { applyToCells } from '../../server/services/entries'
 import {
-  createLeaveRequest, decideLeaveRequest, getLeavePlanning, getLeaveSettings, listMyLeaveRequests, listOpenRequests,
+  createLeaveRequest, decideLeaveRequest, getLeavePlanning, getLeavePlanningSummary, getLeaveSettings, listMyLeaveRequests, listOpenRequests,
   previewLeaveRequest, setLeaveModule, setMaxConcurrent, withdrawLeaveRequest,
 } from '../../server/services/leaveRequests'
 import { loadEntries } from '../../server/services/queries'
@@ -147,6 +147,16 @@ describe('leave requests', () => {
     expect(planning.maxConcurrent).toBe(1)
     expect(planning.openRequests).toHaveLength(1)
     expect(getLeaveSettings(db, leitung).openCount).toBe(1)
+    // „Kalender & Urlaub“ with calendar.edit: the same numbers and requests without the year calendar (that comes from
+    // /api/calendar, with the Termine).
+    const { calendar: _calendar, ...summary } = planning
+    expect(getLeavePlanningSummary(db, leitung, 1, 2026)).toEqual(summary)
+    expect(getLeavePlanningSummary(db, leitung, 1, 2026)).not.toHaveProperty('calendar')
+    // Only for a planner, as the planning itself.
+    expect(errorCode(() => getLeavePlanningSummary(db, annaUser, 1, 2026))).toBe('not_leave_planner')
+    expect(errorCode(() => getLeavePlanningSummary(db, provider, 1, 2026))).toBeNull()
+    setLeaveModule(db, { enabled: false, plannerIds: [] })
+    expect(errorCode(() => getLeavePlanningSummary(db, leitung, 1, 2026))).toBe('leave_requests_off')
   })
 
   it('asks before approving over a help-out day and then replaces the help-out, logged in the other facility', () => {

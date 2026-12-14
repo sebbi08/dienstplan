@@ -10,7 +10,7 @@ import {
 } from '~/utils/leaveEntry'
 
 /**
- * „Abwesenheit eintragen“ for one employee (employee page, „Urlaubsplanung“): the kind (Urlaub, Sonderurlaub, ÜF,
+ * „Abwesenheit eintragen“ for one employee (employee page, „Kalender & Urlaub“): the kind (Urlaub, Sonderurlaub, ÜF,
  * Fortbildung, Schule), „Ein Tag“ (one date „Am“, sent as from = to) or „Mehrere Tage“ (Von, Bis; the default), past
  * days too. The server books only the person's working days; duties on the days are replaced only after asking
  * (cells_occupied), Krank, Fortbildung and the like always stay. Fortbildung and Schule are whole days without time.

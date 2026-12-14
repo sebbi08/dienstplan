@@ -3,9 +3,9 @@ import type { PermissionKey } from '#shared/domain/permissions'
 import { de } from '~/locales/de'
 
 /**
- * Former menu entries that live as a tab of another page now (smaller „Mehr“): Kalender | Schließzeiten, Mitarbeiter |
- * Krankheitstage, Benutzer | Rechte und Rollen. Each tab is a page of its own (its address under the main page), or a
- * `?tab=` of the page; the old addresses send there (`movedLocation`).
+ * Former menu entries that live as a tab of another page now (smaller „Mehr“): Kalender | Urlaubsplanung | Schließzeiten,
+ * Mitarbeiter | Krankheitstage, Benutzer | Rechte und Rollen. Each tab is a page of its own (its address under the main
+ * page), or a `?tab=` of the page; the old addresses send there (`movedLocation`).
  */
 export interface AreaTab {
   label: string
@@ -17,11 +17,33 @@ export interface AreaTab {
 type Can = (key: PermissionKey) => boolean
 const only = (tabs: readonly [boolean, AreaTab][]): AreaTab[] => tabs.filter(([show]) => show).map(([, tab]) => tab)
 
-/** „Kalender“: the year calendar (calendar.edit) and the closures (closures.manage, which comes with it). */
-export const calendarTabs = (can: Can): AreaTab[] => only([
-  [can('calendar.edit'), { label: de.nav.calendarShort, to: '/admin/calendar' }],
+/** „Kalender & Urlaub“ → „Kalender“: the year calendar, the open requests to decide and the limit. */
+export const CALENDAR_PATH = '/admin/calendar'
+/** „Kalender & Urlaub“ → „Alle Anträge und Urlaube“ (formerly „Urlaubsplanung“, `?tab=all`). */
+export const LEAVE_LIST_PATH = '/admin/calendar/leave'
+/** Where „Offen für dich“ sends a planner with open requests: their list at the top of „Kalender & Urlaub“ → „Kalender“. */
+export const LEAVE_DECISIONS_LINK = `${CALENDAR_PATH}#offene-antraege`
+
+/**
+ * „Kalender & Urlaub“ (one menu entry since 2026-12-14, formerly „Kalender“ and „Urlaubsplanung“): the year calendar
+ * with the leave planning (calendar.edit or the leave overview: the page shows each part by its right), „Alle Anträge und
+ * Urlaube“ (the leave planners: leave.plan while leave requests are on, `planner` from /api/leave-settings) and the
+ * closures (closures.manage).
+ */
+export const calendarTabs = (can: Can, viewer: { planner: boolean }): AreaTab[] => only([
+  [can('calendar.edit') || can('leave.overview'), { label: de.nav.calendarShort, to: CALENDAR_PATH }],
+  [viewer.planner && can('leave.overview'), { label: de.leaveYearList.tabAll, to: LEAVE_LIST_PATH }],
   [can('closures.manage'), { label: de.nav.closures, to: '/admin/calendar/closures' }],
 ])
+
+/**
+ * Where the former page „Urlaubsplanung“ (`/admin/leave-planning`) leads: `?tab=all` to „Alle Anträge und Urlaube“,
+ * anything else to the year calendar (with the open requests and the limit); the year and the anchor stay.
+ */
+export function leavePlanningLocation(from: { query: LocationQuery; hash: string }): RouteLocationRaw {
+  const { tab, ...query } = from.query
+  return { path: tab === 'all' ? LEAVE_LIST_PATH : CALENDAR_PATH, query, hash: from.hash }
+}
 
 /**
  * „Mitarbeitende“: the staff list (employees.view), „Bewerbungen & Hospitationen“ on the same page (?tab=applicants,

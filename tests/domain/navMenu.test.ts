@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { isEntryActive, isGroupActive, navLabelWithCount, navMenu, type NavViewer } from '../../app/utils/navMenu'
 import { effectivePermissions } from '../../shared/domain/permissionBundles'
 import { flaggedPermissions } from '../helpers/rights'
+import type { PermissionKey } from '../../shared/domain/permissions'
 import type { Role } from '../../shared/types/api'
 
 /** The role with its default permissions (no per-person flags). */
@@ -15,12 +16,12 @@ const labels = (entries: { label: string }[]) => entries.map(entry => entry.labe
 describe('navMenu', () => {
   it('shows a manager without employee the main entries with „Dokumente“ and a smaller "Mehr", no "Meins"', () => {
     const menu = navMenu(base)
-    expect(labels(menu.main)).toEqual(['Dienstplan', 'Urlaubsplanung', 'Zeiterfassung', 'Mitarbeitende', 'Kinder', 'Kalender', 'Teamsitzungen', 'Notizen', 'Dokumente'])
+    expect(labels(menu.main)).toEqual(['Dienstplan', 'Zeiterfassung', 'Mitarbeitende', 'Kinder', 'Kalender & Urlaub', 'Teamsitzungen', 'Notizen', 'Dokumente'])
     expect(menu.main[0]!.to).toBe('/plan/2026/10')
-    expect(menu.main[1]!.to).toBe('/admin/leave-planning')
-    expect(menu.main[6]!.to).toBe('/team-meetings')
-    expect(menu.main[8]!.to).toBe('/documents')
-    // Schließzeiten (Kalender), Krankheitstage and Unfälle (Mitarbeitende, Kinder) and Rechte (Benutzer & Rechte) are tabs
+    expect(menu.main[4]!.to).toBe('/admin/calendar')
+    expect(menu.main[5]!.to).toBe('/team-meetings')
+    expect(menu.main[7]!.to).toBe('/documents')
+    // Schließzeiten and the leave planning (Kalender & Urlaub), Krankheitstage and Unfälle (Mitarbeitende, Kinder) and Rechte (Benutzer & Rechte) are tabs
     // now; Kasse is monthly work.
     expect(labels(menu.more)).toEqual(['Kontakte', 'Kasse', 'Benutzer & Rechte', 'Einstellungen'])
     expect(menu.more.map(entry => entry.to)).toEqual(['/contacts', '/cash', '/admin/users', '/admin/settings'])
@@ -51,26 +52,40 @@ describe('navMenu', () => {
     expect(labels(navMenu({ ...base, can: key => key !== 'users.manage' && key !== 'rights.manage' && base.can(key) }).more)).not.toContain('Benutzer & Rechte')
   })
 
-  it('keeps „Schließzeiten“ under „Mehr“ for an account with closures.manage but no calendar.edit (the tab sits on Kalender)', () => {
-    const closuresOnly = navMenu({ ...base, can: key => key !== 'calendar.edit' && base.can(key) })
-    expect(closuresOnly.more[0]).toEqual({ label: 'Schließzeiten', to: '/admin/calendar/closures', match: '/admin/calendar/closures' })
+  it('keeps „Schließzeiten“ under „Mehr“ only for an account with closures.manage but no „Kalender & Urlaub“ (the tab sits there)', () => {
+    const neither = navMenu({ ...base, can: key => key !== 'calendar.edit' && key !== 'leave.overview' && base.can(key) })
+    expect(neither.more[0]).toEqual({ label: 'Schließzeiten', to: '/admin/calendar/closures', match: '/admin/calendar/closures' })
+    expect(labels(neither.main)).toContain('Kalender')
+    expect(neither.main.find(entry => entry.label === 'Kalender')!.to).toBe('/my/calendar')
     expect(labels(navMenu(base).more)).not.toContain('Schließzeiten')
+    // With the leave overview alone the entry „Kalender & Urlaub“ holds the tab.
+    const overviewOnly = navMenu({ ...base, can: key => key !== 'calendar.edit' && base.can(key) })
+    expect(labels(overviewOnly.more)).not.toContain('Schließzeiten')
+    expect(overviewOnly.main.find(entry => entry.label === 'Kalender & Urlaub')!.to).toBe('/admin/calendar')
   })
 
-  it('puts "Urlaubsplanung" with the open requests second for a planner and counts them in the total', () => {
+  it('replaces „Kalender“ and „Urlaubsplanung“ by one entry „Kalender & Urlaub“, with the open requests for a planner', () => {
     const menu = navMenu({ ...base, employeeId: 3, isPlanner: true, openCount: 4, unread: 1 })
-    expect(labels(menu.main)).toEqual(['Dienstplan', 'Urlaubsplanung (4)', 'Zeiterfassung', 'Mitarbeitende', 'Kinder', 'Kalender', 'Teamsitzungen', 'Notizen', 'Dokumente'])
-    expect(navMenu({ ...base, isPlanner: true }).main[1]!.label).toBe('Urlaubsplanung')
+    expect(labels(menu.main)).toEqual(['Dienstplan', 'Zeiterfassung', 'Mitarbeitende', 'Kinder', 'Kalender & Urlaub (4)', 'Teamsitzungen', 'Notizen', 'Dokumente'])
+    expect(menu.main[4]).toEqual({ label: 'Kalender & Urlaub (4)', to: '/admin/calendar', match: '/admin/calendar' })
+    expect(navMenu({ ...base, isPlanner: true }).main[4]!.label).toBe('Kalender & Urlaub')
+    for (const menuOf of [menu, navMenu(base)]) {
+      expect(labels([...menuOf.main, ...menuOf.more, ...menuOf.mine]).filter(label => /Urlaubsplanung|^Kalender$/.test(label))).toEqual([])
+    }
   })
 
   it('ignores open requests for someone who is no planner', () => {
     const menu = navMenu({ ...base, openCount: 4 })
-    expect(labels(menu.main)).not.toContain('Urlaubsplanung (4)')
+    expect(labels(menu.main)).toContain('Kalender & Urlaub')
+    expect(labels(menu.main)).not.toContain('Kalender & Urlaub (4)')
   })
 
-  it('shows "Urlaubsplanung" without the count to whoever sees the leave overview (the notice on remaining leave)', () => {
-    expect(navMenu({ ...base, openCount: 4 }).main[1]).toEqual({ label: 'Urlaubsplanung', to: '/admin/leave-planning', match: '/admin/leave-planning' })
-    expect(labels(navMenu({ ...base, can: key => key !== 'leave.overview' && base.can(key) }).main)).not.toContain('Urlaubsplanung')
+  it('shows „Kalender & Urlaub“ for calendar.edit or the leave overview (the notice on remaining leave), else the own calendar', () => {
+    const entryOf = (can: (key: PermissionKey) => boolean) => navMenu({ ...base, can }).main.find(entry => entry.label.startsWith('Kalender'))
+    expect(entryOf(key => key !== 'calendar.edit' && base.can(key))).toEqual({ label: 'Kalender & Urlaub', to: '/admin/calendar', match: '/admin/calendar' })
+    expect(entryOf(key => key !== 'leave.overview' && base.can(key))).toEqual({ label: 'Kalender & Urlaub', to: '/admin/calendar', match: '/admin/calendar' })
+    expect(entryOf(key => key !== 'leave.overview' && key !== 'calendar.edit' && base.can(key)))
+      .toEqual({ label: 'Kalender', to: '/my/calendar', match: '/my/calendar' })
   })
 
   it('gives a Mitarbeiter „Mein Dienstplan“, the plan, the calendar, „Teamsitzungen“ and „Notizen“, the own lists and „Dokumente“ under „Meins“', () => {
@@ -241,8 +256,10 @@ describe('isEntryActive / isGroupActive', () => {
     expect(isEntryActive('/team-meetings/12', menu.main.at(-3)!)).toBe(true)
     expect(isEntryActive('/documents', menu.main.at(-1)!)).toBe(true)
     expect(isEntryActive('/admin/settingsx', menu.more[3]!)).toBe(false)
-    // The tabs belong to their entry: Schließzeiten to Kalender, Krankheitstage to Mitarbeiter, Rechte to Benutzer & Rechte.
-    expect(isEntryActive('/admin/calendar/closures', menu.main.find(entry => entry.label === 'Kalender')!)).toBe(true)
+    // The tabs belong to their entry: Schließzeiten and „Alle Anträge und Urlaube“ to „Kalender & Urlaub“, Krankheitstage
+    // to Mitarbeiter, Rechte to Benutzer & Rechte.
+    expect(isEntryActive('/admin/calendar/closures', menu.main.find(entry => entry.label === 'Kalender & Urlaub')!)).toBe(true)
+    expect(isEntryActive('/admin/calendar/leave', menu.main.find(entry => entry.label === 'Kalender & Urlaub')!)).toBe(true)
     expect(isEntryActive('/admin/employees/sick-days', menu.main.find(entry => entry.label === 'Mitarbeitende')!)).toBe(true)
     expect(isEntryActive('/admin/employees/signatures', menu.main.find(entry => entry.label === 'Mitarbeitende')!)).toBe(true)
     expect(isEntryActive('/admin/employees/accidents', menu.main.find(entry => entry.label === 'Mitarbeitende')!)).toBe(true)
@@ -280,12 +297,13 @@ describe('navMenu per role (unchanged by the permissions)', () => {
   }
   const officeMain: Pair[] = [
     ['Dienstplan', '/plan/2026/10'], ['Zeiterfassung', '/admin/time'], ['Mitarbeitende', '/admin/employees'],
-    ['Kinder', '/children'], ['Kalender', '/admin/calendar'], ['Teamsitzungen', '/team-meetings'], ['Notizen', '/notes'],
+    ['Kinder', '/children'], ['Kalender & Urlaub', '/admin/calendar'], ['Teamsitzungen', '/team-meetings'], ['Notizen', '/notes'],
     ['Dokumente', '/documents'],
   ]
-  const withPlanning: Pair[] = [officeMain[0]!, ['Urlaubsplanung (4)', '/admin/leave-planning'], ...officeMain.slice(1)]
-  // With the leave overview (Leitung, Träger) „Urlaubsplanung“ shows without being a planner: the notice on remaining leave.
-  const withOverview: Pair[] = [officeMain[0]!, ['Urlaubsplanung', '/admin/leave-planning'], ...officeMain.slice(1)]
+  // „Kalender & Urlaub“ (formerly „Kalender“ and „Urlaubsplanung“) counts a planner's open requests.
+  const withPlanning: Pair[] = officeMain.map(([label, to]) => [label === 'Kalender & Urlaub' ? 'Kalender & Urlaub (4)' : label, to])
+  // With the leave overview (Leitung, Träger) without being a planner: no count (the notice on remaining leave).
+  const withOverview: Pair[] = officeMain
   // Schließzeiten, Krankheitstage and Rechte und Rollen are tabs of Kalender, Mitarbeiter and „Benutzer & Rechte“ now.
   const leitungMore: Pair[] = [
     // The address book (contacts.manage).

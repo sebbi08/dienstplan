@@ -41,7 +41,7 @@ const NOTHING: OwnOpenItems = {
  * never entered only after the first 4 weeks of employment, so a new person is not greeted with every kind at once) and
  * unread messages about changed duties. Only the person's own items, never anyone else's; none without a linked
  * employee. Besides, in the active facility (also without a linked employee): the open leave requests a planner decides
- * (the „Urlaubsplanung“ count), for whoever sends requests to sign (signRequests.manage, the „Mitarbeitende“ count) the
+ * (the „Kalender & Urlaub“ count), for whoever sends requests to sign (signRequests.manage, the „Mitarbeitende“ count) the
  * overdue ones and the recipients who signed or declined since the account last opened Mitarbeitende → Unterschriften, and for whoever enters Pflichttermine and edits the calendar (Leitung, Träger) the Pflichttermin
  * appointments whose attendance is still to be confirmed („Teilnahme bestätigen“, from their last day on).
  */

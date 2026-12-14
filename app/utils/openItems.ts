@@ -2,7 +2,7 @@ import { parseIsoDate, todayIso } from '#shared/domain/dates'
 import type { IsoDate } from '#shared/domain/types'
 import type { MyOpenItemsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { SIGNATURES_PATH } from '~/utils/areaTabs'
+import { LEAVE_DECISIONS_LINK, SIGNATURES_PATH } from '~/utils/areaTabs'
 import { attendanceLink } from '~/utils/eventRequirements'
 
 /** One line of „Offen für dich“: what is open (how many things), where it is done. */
@@ -30,8 +30,9 @@ export function openItemLinks(items: MyOpenItemsDto, today: IsoDate = todayIso()
     items.leaveNotice && { key: 'leaveNotice', label: t.leaveNotice, to: '/my/leave', icon: 'i-lucide-info', count: 1 },
     items.leaveDecisions > 0 && { key: 'leave', label: t.leaveDecisions(items.leaveDecisions), to: '/my/leave', icon: 'i-lucide-plane', count: items.leaveDecisions },
     items.requirements > 0 && { key: 'requirements', label: t.requirements(items.requirements), to: '/my/requirements', icon: 'i-lucide-calendar-check', count: items.requirements },
-    // Planners: the open leave requests to decide; senders: the facility's overdue requests to sign.
-    items.leaveToDecide > 0 && { key: 'leaveToDecide', label: t.leaveToDecide(items.leaveToDecide), to: '/admin/leave-planning', icon: 'i-lucide-calendar-range', count: items.leaveToDecide },
+    // Planners: the open leave requests to decide (at the top of „Kalender & Urlaub“); senders: the facility's overdue
+    // requests to sign.
+    items.leaveToDecide > 0 && { key: 'leaveToDecide', label: t.leaveToDecide(items.leaveToDecide), to: LEAVE_DECISIONS_LINK, icon: 'i-lucide-calendar-range', count: items.leaveToDecide },
     items.signOverdueAll > 0 && { key: 'signOverdueAll', label: t.signOverdueAll(items.signOverdueAll), to: SIGNATURES_PATH, icon: 'i-lucide-file-clock', count: items.signOverdueAll },
     // Senders: what came back since they last opened Mitarbeitende → Unterschriften (opening it clears both).
     items.signReturned > 0 && { key: 'signReturned', label: t.signReturned(items.signReturned), to: SIGNATURES_PATH, icon: 'i-lucide-file-check', count: items.signReturned },

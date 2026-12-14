@@ -10,8 +10,8 @@ import {
 } from '~/utils/leaveYearList'
 
 /**
- * „Urlaubsplanung“ → „Alle Anträge und Urlaube“ and its print view: the requests of the year (open ones decided here as
- * under „Planung“) and every person's leave periods with their origin and the leave account. Filtered on the server.
+ * „Kalender & Urlaub“ → „Alle Anträge und Urlaube“ and its print view: the requests of the year (open ones decided here
+ * as above the year calendar) and every person's leave periods with their origin and the leave account. Filtered on the server.
  * `print`: the print view (no filters to change, no buttons, no frames).
  */
 const props = defineProps<{ year: number; print?: boolean }>()

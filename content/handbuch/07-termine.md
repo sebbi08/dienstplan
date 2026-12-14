@@ -6,7 +6,7 @@ Mitarbeitenden, am Tablet und in den Ausdrucken.
 
 ## Termin eintragen
 
-1. Öffne **Kalender** und klicke auf die Tageszahl in der Kopfzeile – oder klicke im **Dienstplan** auf das Datum und
+1. Öffne **Kalender & Urlaub** und klicke auf die Tageszahl in der Kopfzeile – oder klicke im **Dienstplan** auf das Datum und
    wähle in der Tagesübersicht **„Termin eintragen“**.
 2. Gib Titel, Datum und freiwillig die Uhrzeit ein. Für mehrere Tage füllst du **„bis einschließlich“** aus.
 3. Beantworte **„Wer sieht den Termin?“** (siehe unten).
@@ -65,7 +65,7 @@ statt des Tagessolls – auch an einem Schließtag (dann statt des Schließtags)
 
 Fehlt jemand beim Termin, nimmst du die Person unter **„Für wen gilt er?“** dazu (bei „Bestimmte Personen“ ankreuzen,
 oder „Alle Mitarbeitenden“ wählen) und speicherst – bei einem Pflichttermin einer Schließzeit im Fenster der
-Schließzeit (**Kalender → Schließzeiten**). Wurde ihre Fortbildung im Dienstplan gelöscht, steht der Tag im Fenster unter
+Schließzeit (**Kalender & Urlaub → Schließzeiten**). Wurde ihre Fortbildung im Dienstplan gelöscht, steht der Tag im Fenster unter
 **„Von Hand entfernt“**: mit **„wieder eintragen“** und Speichern kommt sie zurück. Hast du ihr die Fortbildung an einem
 Schließtag der Schließzeit schon von Hand mit derselben Uhrzeit eingetragen, übernimmt der Termin diesen Eintrag – es
 entsteht keine zweite Fortbildung; Pause und „volle Dauer“ kommen aus dem Termin, deine Notiz bleibt. Bei einem anderen

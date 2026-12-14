@@ -3,7 +3,8 @@ import { eventLastDay, mayChangeEvent, personEventDays } from '#shared/domain/ca
 import { parseIsoDate, todayIso, weekday } from '#shared/domain/dates'
 import { mayChangeTrainingEvent } from '#shared/domain/eventTraining'
 import type {
-  CalendarEventAudienceDto, CalendarEventDto, CalendarEventSaveDto, CalendarEventSaveResultDto, EventTrainingResultDto, YearCalendarDto,
+  CalendarEventAudienceDto, CalendarEventDto, CalendarEventSaveDto, CalendarEventSaveResultDto, EventTrainingResultDto, LeavePlanningDto,
+  LeavePlanningSummaryDto, LeaveSettingsDto, YearCalendarDto,
 } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { needsTrainingDialog, saveCalendarEvent, trainingSummary } from '~/utils/eventTraining'
@@ -13,16 +14,46 @@ import { mayAddPersonEvent, personEventBlockedNote, showsPersonEventLegend } fro
 import { calendarPrintItems } from '~/utils/calendarPrint'
 import { attendanceIdOf } from '~/utils/eventRequirements'
 import { SHOW_REQUESTS_KEY, requestCells, requestText, showRequestsFrom } from '~/utils/calendarRequests'
+import { errorMessage } from '~/utils/errors'
 import { formatDateTime, formatDayShort } from '~/utils/format'
-import { calendarTabs } from '~/utils/areaTabs'
+import { calendarTabs, LEAVE_LIST_PATH } from '~/utils/areaTabs'
 
 /**
- * Admin-only year calendar. Entries are made by clicking: an employee day enters Urlaub/ÜF/Krank/Fortbildung/Schule
- * into the plan (workdays only, up to a chosen date); the appointments row adds or edits the admin's appointments.
+ * „Kalender & Urlaub“ → „Kalender“: one year calendar for the office, each part by its right (formerly the pages
+ * „Kalender“ and „Urlaubsplanung“ → „Planung“).
+ * - calendar.edit: the calendar from /api/calendar – Termine, closures, holidays, everyone's absences and, for the
+ *   Leitung, the Träger and the leave planners, the open requests hatched. Entries are made by clicking: an employee day
+ *   enters Urlaub/ÜF/Krank/Fortbildung/Schule into the plan (workdays only, up to a chosen date); the appointments row
+ *   adds or edits the appointments. Terminliste and print.
+ * - the leave planners (leave.plan while leave requests are on): the open requests to decide, „Abwesenheit eintragen“,
+ *   the limit and a row with the people on leave per day (/api/leave-planning; without calendar.edit with its own
+ *   calendar of leave and wishes, no Termine – as the former leave planning).
+ * - the leave overview (Leitung, Träger): the notice on remaining leave („Hinweis auf Resturlaub ‹Jahr›“).
  */
 const route = useRoute()
+const router = useRouter()
 const year = ref(Number(route.query.year) || parseIsoDate(todayIso()).year)
-const { data: calendar, refresh } = await useFetch<YearCalendarDto>('/api/calendar', { query: { year } })
+// The year stays in the address, so the tabs (AreaTabs keep) and a reload keep it.
+watch(year, value => router.replace({ query: { ...route.query, year: String(value) } }))
+const { can: canTab } = useCan()
+const editor = computed(() => canTab('calendar.edit'))
+const { data: leaveSettings } = await useFetch<LeaveSettingsDto>('/api/leave-settings')
+const isPlanner = computed(() => !!leaveSettings.value?.isPlanner)
+const { data: calendarData, refresh: refreshCalendar } = await useFetch<YearCalendarDto>('/api/calendar', { query: { year }, enabled: editor })
+const { data: planning, error: planningError, refresh: refreshPlanning } = await useFetch<LeavePlanningDto | LeavePlanningSummaryDto>('/api/leave-planning', {
+  query: { year, summary: computed(() => (editor.value ? '1' : undefined)) }, enabled: isPlanner,
+})
+/** The calendar shown: whoever edits it gets it with the Termine, a planner without calendar.edit the leave planning's. */
+const calendar = computed<YearCalendarDto | null>(() => calendarData.value
+  ?? (planning.value && 'calendar' in planning.value ? planning.value.calendar : null))
+/** Reloads what the viewer sees (a decision or the limit also changes the menu's count of open requests). */
+async function refresh() {
+  await Promise.all([
+    editor.value ? refreshCalendar() : undefined,
+    isPlanner.value ? refreshPlanning() : undefined,
+    isPlanner.value ? refreshNuxtData('leave-settings') : undefined,
+  ])
+}
 const run = useAction(refresh)
 const confirm = useConfirm()
 const toast = useToast()
@@ -57,7 +88,7 @@ watch(showRequests, (value) => {
   catch { /* no storage */ }
 })
 const shownRequests = computed(() => (showRequests.value ? calendar.value?.requests ?? null : null))
-const planningLink = computed(() => `/admin/leave-planning?year=${year.value}&tab=all`)
+const planningLink = computed(() => ({ path: LEAVE_LIST_PATH, query: { year: String(year.value) } }))
 
 // --- absences -------------------------------------------------------------------------------------------
 const absence = reactive({ open: false, employeeId: 0, date: '' })
@@ -174,8 +205,6 @@ async function removeEvent(event: CalendarEventDto) {
   if (!await confirm(question)) return
   if (await run(() => $fetch<unknown>(`/api/calendar-events/${event.id}`, { method: 'DELETE' }), de.common.deleted)) eventDialog.open = false
 }
-// The tabs of the page (a former menu entry each).
-const { can: canTab } = useCan()
 
 // --- „Teilnahme bestätigen“ of a Pflichttermin (also opened from „Offen für dich“: ?attendance=<id>) -----------
 const mayConfirm = computed(() => canTab('employees.edit'))
@@ -208,39 +237,55 @@ async function attendanceSaved() {
 
 <template>
   <div class="space-y-4">
-    <AreaTabs :tabs="calendarTabs(canTab)" />
+    <AreaTabs :tabs="calendarTabs(canTab, { planner: isPlanner })" :keep="['year']" />
     <div class="flex flex-wrap items-center gap-3">
       <h1 class="text-2xl font-semibold">{{ de.calendar.title }}</h1>
+      <HelpLink v-if="canTab('leave.overview')" topic="leavePlanning" />
       <YearNav v-model="year" />
-      <!-- What the printout shows: all groups one after another (each on its own pages) or one group. -->
-      <USelect
-        v-if="calendar?.groups.length" v-model="printGroup" :items="printGroupItems" class="ml-auto w-56"
-        :aria-label="de.calendar.printGroupLabel"
-      />
-      <UButton
-        :class="calendar?.groups.length ? '' : 'ml-auto'" color="neutral" variant="outline" icon="i-lucide-printer" :label="de.year.print"
-        :to="`/admin/print/calendar/${year}${printGroup === 'all' ? '' : `?group=${printGroup}`}`" target="_blank"
-      />
-    </div>
-    <p class="text-sm text-gray-500">{{ de.year.adminOnly }} {{ de.calendar.clickHint }}</p>
-    <div v-if="calendar?.requests" class="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <USwitch v-model="showRequests" :label="de.calendar.showRequests" />
-      <NuxtLink v-if="calendar.requests.canPlan" :to="planningLink" class="text-sm text-sky-700 hover:underline">{{ de.calendar.toPlanning }}</NuxtLink>
-      <span v-if="showRequests" class="text-xs text-gray-500">{{ de.calendar.requestsHint }}</span>
-    </div>
-    <CalendarLegend :requests="!!shownRequests" :days="calendar?.days" :person-events="showsPersonEventLegend(calendar?.events)" />
-    <CalendarGroupLegend v-if="calendar" :groups="calendar.groups" />
-
-    <div v-if="calendar" class="space-y-3 overflow-x-auto">
-      <div v-for="month in 12" :key="month" class="min-w-[900px] rounded-lg bg-white">
-        <CalendarMonth
-          :calendar="calendar" :month="month" editable :requests="shownRequests"
-          @day-click="openAbsence" @event-day-click="openNewEvent" @event-click="openEvent"
+      <template v-if="editor">
+        <!-- What the printout shows: all groups one after another (each on its own pages) or one group. -->
+        <USelect
+          v-if="calendar?.groups.length" v-model="printGroup" :items="printGroupItems" class="ml-auto w-56"
+          :aria-label="de.calendar.printGroupLabel"
         />
-      </div>
+        <UButton
+          :class="calendar?.groups.length ? '' : 'ml-auto'" color="neutral" variant="outline" icon="i-lucide-printer" :label="de.year.print"
+          :to="`/admin/print/calendar/${year}${printGroup === 'all' ? '' : `?group=${printGroup}`}`" target="_blank"
+        />
+      </template>
     </div>
+    <!-- Without calendar.edit the own Termine stay in „Mein Kalender“ (the menu entry leads here now). -->
+    <NuxtLink v-if="!editor && canTab('calendar.own')" to="/my/calendar" class="inline-block text-sm text-sky-700 hover:underline">
+      {{ de.calendar.ownCalendar }}
+    </NuxtLink>
 
-    <section class="max-w-4xl space-y-3">
+    <!-- The leave planners: the open requests to decide (at the top), „Abwesenheit eintragen“ and the limit. -->
+    <UAlert v-if="isPlanner && planningError" color="warning" variant="soft" :title="errorMessage(planningError)" />
+    <CalendarLeavePlanning v-if="isPlanner && planning" :planning="planning" :employees="calendar?.employees ?? []" @changed="refresh" />
+
+    <template v-if="calendar">
+      <p v-if="editor" class="text-sm text-gray-500">{{ de.year.adminOnly }} {{ de.calendar.clickHint }}</p>
+      <div v-if="calendar.requests" class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <USwitch v-model="showRequests" :label="de.calendar.showRequests" />
+        <NuxtLink v-if="calendar.requests.canPlan" :to="planningLink" class="text-sm text-sky-700 hover:underline">{{ de.calendar.toPlanning }}</NuxtLink>
+        <span v-if="showRequests" class="text-xs text-gray-500">{{ de.calendar.requestsHint }}</span>
+      </div>
+      <CalendarLegend v-if="editor" :requests="!!shownRequests" :counts="!!planning" :days="calendar.days" :person-events="showsPersonEventLegend(calendar.events)" />
+      <CalendarLegend v-else planning :days="calendar.days" />
+      <CalendarGroupLegend :groups="calendar.groups" />
+
+      <div class="space-y-3 overflow-x-auto">
+        <div v-for="month in 12" :key="month" class="min-w-[900px] rounded-lg bg-white">
+          <CalendarMonth
+            :calendar="calendar" :month="month" :editable="editor" :requests="shownRequests" :no-events="!editor"
+            :counts="planning?.counts" :limit="planning?.maxConcurrent"
+            @day-click="openAbsence" @event-day-click="openNewEvent" @event-click="openEvent"
+          />
+        </div>
+      </div>
+    </template>
+
+    <section v-if="editor" class="max-w-4xl space-y-3">
       <h2 class="text-lg font-semibold">{{ de.calendar.eventList }}</h2>
       <p v-if="!calendar?.events.length" class="text-sm text-gray-500">{{ de.calendar.noEvents }}</p>
       <!-- Scrolls sideways on its own on a phone, the page does not. -->
@@ -283,6 +328,9 @@ async function attendanceSaved() {
         </table>
       </div>
     </section>
+
+    <!-- „Hinweis auf Resturlaub ‹Jahr›“: whoever sees the leave overview (Leitung, Träger), also without planning. -->
+    <LeaveForfeitList v-if="canTab('leave.overview')" :year="year" />
 
     <CalendarAbsenceDialog
       v-model:open="absence.open" :title="absenceTitle" :date="absence.date" :codes="calendar?.absenceCodes ?? []"

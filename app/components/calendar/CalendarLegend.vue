@@ -6,6 +6,7 @@ import { REQUEST_CLASSES } from '~/utils/calendarRequests'
 
 /** `planning`: the leave planning calendar (open wishes and a count row instead of appointments). */
 /** `requests`: the year calendar shows open requests („beantragt“) and the days above the limit. */
+/** `counts`: it has the row of people on leave per day (the leave planners), purple above the limit. */
 /**
  * `days`: the calendar's days. „Mutterschutz / Beschäftigungsverbot“ and „abwesend“ are listed only when such a day
  * occurs (calendarKinds.ts), so a viewer without the right never sees the first line.
@@ -14,7 +15,7 @@ import { REQUEST_CLASSES } from '~/utils/calendarRequests'
  * `personEvents`: some row carries the yellow strip of a Termin for persons (showsPersonEventLegend) – only then is
  * „Termin einer Person“ listed (the leave planning never shows Termine, so it never lists it).
  */
-const props = defineProps<{ planning?: boolean; requests?: boolean; days?: YearCalendarDto['days'] | null; personEvents?: boolean }>()
+const props = defineProps<{ planning?: boolean; requests?: boolean; counts?: boolean; days?: YearCalendarDto['days'] | null; personEvents?: boolean }>()
 const present = computed(() => presentKinds(props.days))
 
 const COMMON = [
@@ -46,7 +47,7 @@ const items = computed(() => (props.planning
             { class: REQUEST_CLASSES.training, label: de.calendar.requestedTraining },
             { class: 'bg-purple-600', label: de.calendar.overLimitLegend },
           ]
-        : []),
+        : props.counts ? [{ class: 'bg-purple-600', label: de.leavePlanning.overLimitLegend }] : []),
       { class: 'bg-yellow-300', label: de.calendar.events },
       // A Termin of a person: the yellow strip at the foot of the day in the person's row.
       ...(props.personEvents

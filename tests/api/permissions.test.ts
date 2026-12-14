@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ACTORS as SCRIPT_ACTORS, DEFAULTS as SCRIPT_DEFAULTS, routeFiles, tabletPasses, tabletPlanEditPasses,
 } from '../../scripts/route-access-snapshot.mjs'
+import { leavePlanningQuery } from '../../server/schemas'
 import { PERMISSION_KEYS, PERMISSIONS, type PermissionKey } from '../../shared/domain/permissions'
 
 const API_DIR = join(process.cwd(), 'server', 'api')
@@ -563,6 +564,11 @@ describe('API route permissions', () => {
       expect(source(route), route).toContain('user.facilityId')
     }
     expect(readFileSync(join(process.cwd(), 'server', 'services', 'leaveYearList.ts'), 'utf8')).toContain('requirePlanner(db, user, facilityId)')
+    // „Kalender & Urlaub“: `?summary=1` leaves out the year calendar (whoever edits the calendar has it from /api/calendar).
+    expect(source('leave-planning.get.ts')).toContain('summary ? getLeavePlanningSummary(db, user, user.facilityId, year) : getLeavePlanning(db, user, user.facilityId, year)')
+    expect(leavePlanningQuery.parse({ year: '2026', summary: '1' })).toEqual({ year: 2026, summary: true })
+    expect(leavePlanningQuery.parse({ year: '2026' })).toEqual({ year: 2026, summary: false })
+    expect(() => leavePlanningQuery.parse({ year: '2026', summary: 'yes' })).toThrow()
   })
 
   it('lets only Leitung and Träger change the local health office rules and documents (settings.facility)', () => {
