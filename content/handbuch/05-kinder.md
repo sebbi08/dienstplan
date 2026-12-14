@@ -24,6 +24,10 @@ Tipp springt zum Abschnitt.
 - **Gesundheit:** Hier stehen Allergien, **„Kinderarzt / Praxis“**, **„Telefon Kinderarzt“** und **„Medikamente“**
   (nur mit schriftlicher Erlaubnis der Eltern). Eingetragene Medikamente erscheinen auch im Kasten „Wichtig“ und in der
   Anwesenheit.
+- **Einwilligungen:** Unter jeder Antwort steht, seit wann sie gilt und wer sie eingetragen hat („seit 12.03.2026
+  (Name)“). Alte Antworten von vor dem Verlauf zeigen „vor Einführung des Verlaufs erfasst“. **„Verlauf“** zeigt jede
+  Änderung, auch jeden Widerruf (ja → nein). Den Text einer Frage, die schon beantwortet wurde, kannst du in den
+  Einstellungen nicht mehr ändern: Leg eine neue Frage an und blende die alte aus.
 - **Bezugserzieher** wählst du in den Stammdaten. Die Übersicht, wer welche Kinder betreut, steht unter **Kinder →
   Kinder → Bezugserzieher** – mit „Kommen dazu“ für künftige Kinder und Hinweisen auf Kinder ohne Bezugserzieher.
 - **Beobachtungen:** Mit **„Bogen anlegen“** wählst du **„Bogen“** oder **„PDF-Vorlage“** (eine PDF-Vorlage aus

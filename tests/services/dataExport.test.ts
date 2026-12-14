@@ -28,7 +28,7 @@ import { collect, unzip } from '../helpers/unzip'
 const {
   twoFactorRecoveryCodes, accessLog, applicantVisitDays, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents,
   changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths, childAttendanceStays,
-  childConsentAnswers, childConsentQuestions, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs,
+  childConsentAnswers, childConsentChanges, childConsentQuestions, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs,
   childIfsgCases, childMoves, childNotes, childParentMeetings, childPickupAnnouncements, dayNotes, earlySickLeaves, employeeChildren,
   employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts,
   employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays, facilityNotes, formAttachments,
@@ -87,7 +87,8 @@ function seedChild() {
   db.insert(childContacts).values({ childId: child, name: 'Max Müller', isGuardian: true, contactBan: true, contactBanNote: 'Gerichtsbeschluss' }).run()
   const question = db.select().from(childConsentQuestions).where(eq(childConsentQuestions.facilityId, 1)).get()
     ?? db.insert(childConsentQuestions).values({ facilityId: 1, text: 'Fotos aushängen', short: 'Fotos', area: 'Datenschutz' }).returning().get()
-  db.insert(childConsentAnswers).values({ childId: child, questionId: question.id, value: true }).run()
+  db.insert(childConsentAnswers).values({ childId: child, questionId: question.id, value: true, changedAt: AT, changedByUserId: leitung.id, changedByName: 'Lena Leitung' }).run()
+  db.insert(childConsentChanges).values({ childId: child, questionId: question.id, before: null, after: true, changedAt: AT, changedByUserId: leitung.id, changedByName: 'Lena Leitung' }).run()
   db.insert(childIfsgCases).values({ childId: child, facilityId: 1, disease: 'masern', kind: 'sick', reportedOn: '2026-10-02', onsetDate: '2026-10-01', createdAt: AT }).run()
   db.insert(childDocuments).values({
     childId: child, documentTypeId: documentTypeId(db, 1, 'Ärztliches Attest'), title: 'Gutachten Jugendamt', documentDate: '2026-09-01',

@@ -6,7 +6,7 @@ import type { Db } from '../db/client'
 import {
   accessLog, applicantVisitDays, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents, cashLog,
   changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths, childAttendanceStays,
-  childConsentAnswers, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs, childGroupChanges,
+  childConsentAnswers, childConsentChanges, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs, childGroupChanges,
   childIfsgCases, childMoves, childNotes, childParentMeetings, childPickupAnnouncements, children, contacts, contactTargetGroups,
   contactTargets, dayNotes, earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog,
   employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees,
@@ -453,7 +453,13 @@ export const CHILD_AREAS: AreaSpec[] = [
   },
   {
     key: 'einwilligungen', title: 'Einwilligungen und Erlaubnisse', section: 'Gesundheit und Einwilligungen', table: childConsentAnswers,
-    via: ['childId'], where: childIn(childConsentAnswers.childId), orderBy: [childConsentAnswers.childId, childConsentAnswers.questionId],
+    via: ['childId'], refs: { changedByUserId: EDITOR }, where: childIn(childConsentAnswers.childId),
+    orderBy: [childConsentAnswers.childId, childConsentAnswers.questionId],
+  },
+  {
+    key: 'einwilligungen-verlauf', title: 'Einwilligungen und Erlaubnisse: Verlauf (jede Änderung, auch Widerrufe)',
+    section: 'Gesundheit und Einwilligungen', table: childConsentChanges, via: ['childId'], refs: { changedByUserId: EDITOR },
+    where: childIn(childConsentChanges.childId), orderBy: [childConsentChanges.childId, childConsentChanges.id],
   },
   {
     key: 'ifsg', title: 'Meldungen nach § 34 IfSG (Gesundheit)', section: 'Gesundheit und Einwilligungen', table: childIfsgCases, via: ['childId'],
@@ -932,6 +938,8 @@ export const ACTOR_COLUMNS: ActorColumn[] = [
   { table: children, column: 'contactsUpdatedBy', target: 'user', what: 'Kontaktpersonen einer Kinderakte geändert', about: ['self'] },
   { table: children, column: 'healthUpdatedBy', target: 'user', what: 'Gesundheitsangaben einer Kinderakte geändert', about: ['self'] },
   { table: children, column: 'consentsUpdatedBy', target: 'user', what: 'Einwilligungen einer Kinderakte geändert', about: ['self'] },
+  { table: childConsentAnswers, column: 'changedByUserId', target: 'user', what: 'Antwort einer Einwilligung gesetzt', about: ['childId'] },
+  { table: childConsentChanges, column: 'changedByUserId', target: 'user', what: 'Einwilligung geändert (Verlauf)', about: ['childId'] },
   { table: children, column: 'keyEducatorId', target: 'employee', what: 'Bezugserzieher/in eines Kindes', about: ['self'] },
   { table: childGroupChanges, column: 'createdBy', target: 'user', what: 'Gruppenwechsel eines Kindes eingetragen', about: ['childId'] },
   { table: childDocuments, column: 'uploadedBy', target: 'user', what: 'Dokument in Kinderakte hochgeladen', about: ['childId'] },

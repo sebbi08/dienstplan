@@ -294,6 +294,11 @@ export interface ConsentQuestionDto {
 /** In the settings: with the number of children who answered it (a question with answers cannot be deleted). */
 export interface ConsentQuestionSettingsDto extends ConsentQuestionDto {
   answerCount: number
+  /**
+   * A child has answered it (now or in the history): its text can no longer be changed (409 consent_question_text_locked)
+   * nor the question deleted – a new wording is a new question, the old one is hidden.
+   */
+  answered: boolean
 }
 
 /** A new or changed question; `hidden` left out = shown. */
@@ -311,6 +316,30 @@ export type ConsentAnswers = Record<number, boolean>
 export interface ConsentAnswerInput {
   questionId: number
   value: TriState
+}
+
+/**
+ * When and by whom a stored answer was last set („seit TT.MM.JJJJ (Name)“); `at` null: set before the history began
+ * („vor Einführung des Verlaufs erfasst“), no date is invented. `by`: the account's name as it was then.
+ */
+export interface ConsentSinceDto {
+  at: string | null
+  by: string | null
+}
+
+/**
+ * One change of a child's consent answer (Verlauf): the value before and after (null = keine Angabe), the question's
+ * text, when and by whom; `fromFacility` names the facility it was made in before the child moved („übernommen aus …“).
+ */
+export interface ConsentChangeDto {
+  id: number
+  questionId: number
+  questionText: string
+  before: TriState
+  after: TriState
+  changedAt: string
+  changedByName: string
+  fromFacility: string | null
 }
 
 /** A tab of the children overview with its columns in order (consent questions of the facility and fixed fields). */
@@ -825,6 +854,10 @@ export interface ChildRecordDto {
    */
   consentQuestions: ConsentQuestionDto[]
   consents: ConsentAnswers
+  /** For every stored answer (by question id): when and by whom it was last set. */
+  consentSince: Record<number, ConsentSinceDto>
+  /** Every change of the child's answers, newest first (the „Verlauf“). */
+  consentHistory: ConsentChangeDto[]
   contacts: ChildContactDto[]
   stamps: Record<'master' | 'contacts' | 'health' | 'consents', SectionStamp>
   leftOn: IsoDate | null
@@ -920,9 +953,12 @@ export interface ChildPrintContactDto {
 }
 
 export interface ChildPrintConsentsDto {
-  /** The record's questions (hidden ones only with an answer), in their order; `answer` null = keine Angabe. */
-  questions: { text: string; area: string; hidden: boolean; answer: boolean | null }[]
-  /** When the answers were last changed (the section's stamp; the answers have no date of their own). */
+  /**
+   * The record's questions (hidden ones only with an answer), in their order; `answer` null = keine Angabe, `since` when and
+   * by whom it was given (null with keine Angabe).
+   */
+  questions: { text: string; area: string; hidden: boolean; answer: boolean | null; since: ConsentSinceDto | null }[]
+  /** When the answers were last changed (the section's stamp). */
   updatedAt: string | null
 }
 

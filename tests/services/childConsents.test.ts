@@ -1,5 +1,7 @@
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
+import { childConsentAnswers, childConsentChanges, users } from '../../server/db/schema'
 import { moveChildToFacility } from '../../server/services/childMoves'
 import type { ChildActor } from '../../server/lib/childViewer'
 import {
@@ -8,7 +10,7 @@ import {
 import {
   createOverviewSheet, deleteOverviewSheet, listOverviewSheets, reorderOverviewSheets, updateOverviewSheet,
 } from '../../server/services/childOverviewSheets'
-import { getChild, updateChildConsents } from '../../server/services/children'
+import { deleteChild, getChild, updateChildConsents } from '../../server/services/children'
 import { DEFAULT_CONSENT_QUESTIONS, DEFAULT_OVERVIEW_SHEETS } from '../../shared/domain/childConsents'
 import type { OverviewColumnRef } from '../../shared/types/api'
 import { answers, questionId } from '../helpers/consents'
@@ -78,9 +80,10 @@ describe('consent questions of a facility', () => {
     const messenger = listOverviewSheets(db, 1).find(sheet => sheet.name === 'Messenger')!
     expect(messenger.columns).toHaveLength(3)
     expect(messenger.columns).not.toContainEqual({ type: 'consent', questionId: unanswered })
-    // An answer that is taken back (keine Angabe) no longer blocks it.
+    // An answer that is taken back (keine Angabe) still blocks it: its history is proof as well.
     updateChildConsents(db, admin, 1, child, answers(db, 1, { artworkDisplay: null }), TODAY, NOW)
-    deleteConsentQuestion(db, 1, answered)
+    expect(listConsentQuestions(db, 1).find(question => question.id === answered)).toMatchObject({ answerCount: 0, answered: true })
+    expect(errorCode(() => deleteConsentQuestion(db, 1, answered))).toBe('consent_question_answered')
   })
 
   it('reorders the whole list only', () => {
@@ -243,5 +246,127 @@ describe('overview tabs of a facility', () => {
     const id = questionId(db, 1, 'artworkDisplay')
     updateConsentQuestion(db, 1, id, { text: 'Bastel- und Malarbeiten aufhängen', short: 'Bastelarbeiten', area: 'Datenschutz', hidden: true })
     expect(errorCode(() => createOverviewSheet(db, 1, { name: 'Alt', columns: [{ type: 'consent', questionId: id }] }))).toBeNull()
+  })
+})
+
+describe('consent history (Einwilligungen nachweisbar)', () => {
+  let db: Db
+  let admin: ChildActor
+  let editor: ChildActor
+  const LATER = new Date('2026-10-21T09:30:00Z')
+  const LAST = new Date('2026-10-23T12:00:00Z')
+
+  beforeEach(() => {
+    db = createTestDb()
+    admin = asChildViewer(addUser(db, 'leitung', 'admin'))
+    editor = { ...admin, id: addUser(db, 'gruppe', 'admin').id, name: 'Erika Gruppe' }
+  })
+
+  const history = (child: number) => db.select().from(childConsentChanges).where(eq(childConsentChanges.childId, child))
+    .orderBy(childConsentChanges.id).all()
+  const change = (questionId: number, before: boolean | null, after: boolean | null, at: Date, by: string) =>
+    expect.objectContaining({ questionId, before, after, changedAt: at.toISOString(), changedByName: by, fromFacility: null })
+
+  it('stamps every changed answer and keeps each change, a withdrawal and a cleared answer included; unchanged ones stay as they were', () => {
+    const child = addChild(db, 1)
+    const [artwork, photos, signal] = (['artworkDisplay', 'photosDisplay', 'signalPhotos'] as const).map(key => questionId(db, 1, key))
+    // Several answers in one save: one entry each.
+    updateChildConsents(db, admin, 1, child, answers(db, 1, { artworkDisplay: true, photosDisplay: false, signalPhotos: null }), TODAY, NOW)
+    // The form sends every answer again: only the changed ones count (ja → nein is the withdrawal, nein → offen clears).
+    updateChildConsents(db, editor, 1, child, answers(db, 1, { artworkDisplay: false, photosDisplay: false, signalPhotos: true }), TODAY, LATER)
+    updateChildConsents(db, admin, 1, child, answers(db, 1, { artworkDisplay: false, photosDisplay: null, signalPhotos: true }), TODAY, LAST)
+    expect(history(child)).toEqual([
+      change(artwork!, null, true, NOW, 'leitung'), change(photos!, null, false, NOW, 'leitung'),
+      change(artwork!, true, false, LATER, 'Erika Gruppe'), change(signal!, null, true, LATER, 'Erika Gruppe'),
+      change(photos!, false, null, LAST, 'leitung'),
+    ])
+    const record = getChild(db, admin, child, TODAY)
+    expect(record.consents).toEqual({ [artwork!]: false, [signal!]: true })
+    expect(record.consentSince).toEqual({
+      [artwork!]: { at: LATER.toISOString(), by: 'Erika Gruppe' }, [signal!]: { at: LATER.toISOString(), by: 'Erika Gruppe' },
+    })
+    // The Verlauf: newest first, with the question's text.
+    expect(record.consentHistory.map(entry => [entry.questionText, entry.before, entry.after, entry.changedByName])).toEqual([
+      ['Einzel- und Gruppenfotos aufhängen', false, null, 'leitung'],
+      ['Fotos über Signal versenden', null, true, 'Erika Gruppe'],
+      ['Bastel- und Malarbeiten aufhängen', true, false, 'Erika Gruppe'],
+      ['Einzel- und Gruppenfotos aufhängen', null, false, 'leitung'],
+      ['Bastel- und Malarbeiten aufhängen', null, true, 'leitung'],
+    ])
+    // The account's name stays with the change after the account is gone.
+    db.delete(users).where(eq(users.id, editor.id)).run()
+    expect(history(child)[2]).toMatchObject({ changedByUserId: null, changedByName: 'Erika Gruppe' })
+  })
+
+  it('invents no date for an answer from before the history: it shows as such until it changes', () => {
+    const child = addChild(db, 1)
+    const artwork = questionId(db, 1, 'artworkDisplay')
+    db.insert(childConsentAnswers).values({ childId: child, questionId: artwork, value: true }).run()
+    expect(getChild(db, admin, child, TODAY)).toMatchObject({ consentSince: { [artwork]: { at: null, by: null } }, consentHistory: [] })
+    updateChildConsents(db, admin, 1, child, answers(db, 1, { artworkDisplay: true }), TODAY, NOW)
+    expect(getChild(db, admin, child, TODAY).consentSince[artwork]).toEqual({ at: null, by: null })
+    updateChildConsents(db, admin, 1, child, answers(db, 1, { artworkDisplay: false }), TODAY, NOW)
+    expect(getChild(db, admin, child, TODAY).consentSince[artwork]).toEqual({ at: NOW.toISOString(), by: 'leitung' })
+    expect(history(child)).toEqual([change(artwork, true, false, NOW, 'leitung')])
+  })
+
+  it('locks the text of an answered question (409), while short name, area, hiding and order stay free; an unanswered one stays editable', () => {
+    const child = addChild(db, 1)
+    const answered = questionId(db, 1, 'artworkDisplay')
+    const open = questionId(db, 1, 'photosDisplay')
+    updateChildConsents(db, admin, 1, child, answers(db, 1, { artworkDisplay: false }), TODAY, NOW)
+    const base = { text: 'Bastel- und Malarbeiten aufhängen', short: 'Bastelarbeiten', area: 'Datenschutz' }
+    expect(errorCode(() => updateConsentQuestion(db, 1, answered, { ...base, text: 'Bastel- und Malarbeiten aufhängen.' })))
+      .toBe('consent_question_text_locked')
+    expect(errorCode(() => updateConsentQuestion(db, 1, answered, { ...base, text: 'bastel- und malarbeiten aufhängen' })))
+      .toBe('consent_question_text_locked')
+    expect(() => updateConsentQuestion(db, 1, answered, { ...base, text: 'Neu' })).toThrow(expect.objectContaining({ statusCode: 409 }))
+    expect(updateConsentQuestion(db, 1, answered, { ...base, short: 'Basteln', area: 'Aushang', hidden: true }))
+      .toMatchObject({ text: base.text, short: 'Basteln', area: 'Aushang', hidden: true })
+    // Surrounding spaces are trimmed: the same text.
+    expect(errorCode(() => updateConsentQuestion(db, 1, answered, { ...base, text: `  ${base.text} ` }))).toBeNull()
+    expect(updateConsentQuestion(db, 1, open, { text: 'Fotos im Flur aufhängen', short: 'Fotos', area: 'Datenschutz' }).text).toBe('Fotos im Flur aufhängen')
+    const ids = listConsentQuestions(db, 1).map(question => question.id)
+    reorderConsentQuestions(db, 1, [...ids].reverse())
+    // Cleared again, the history still binds it.
+    updateChildConsents(db, admin, 1, child, answers(db, 1, { artworkDisplay: null }), TODAY, NOW)
+    expect(errorCode(() => updateConsentQuestion(db, 1, answered, { ...base, text: 'Anderes' }))).toBe('consent_question_text_locked')
+    expect(listConsentQuestions(db, 1).filter(question => question.answered).map(question => question.id)).toEqual([answered])
+  })
+
+  it('carries stamps and history along when the child moves, naming the facility; a second move keeps the first facility', () => {
+    const child = addChild(db, 1)
+    const swim = createConsentQuestion(db, 1, { text: 'Darf schwimmen gehen', short: 'Schwimmen', area: 'Ausflüge' })
+    updateChildConsents(db, admin, 1, child, [...answers(db, 1, { artworkDisplay: true }), { questionId: swim.id, value: true }], TODAY, NOW)
+    updateChildConsents(db, editor, 1, child, [...answers(db, 1, { artworkDisplay: false }), { questionId: swim.id, value: null }], TODAY, LATER)
+    const krippe = addFacility(db, 'Krippe Sonnenschein')
+    const hort = addFacility(db, 'Hort')
+    const moved = moveChildToFacility(db, child, krippe, LAST)
+    const krippeArtwork = questionId(db, krippe, 'artworkDisplay')
+    // The question only the history knows (the answer was cleared) comes along hidden, so the proof stays readable.
+    const swimCopy = listConsentQuestions(db, krippe).find(question => question.text === 'Darf schwimmen gehen')!
+    expect(swimCopy).toMatchObject({ hidden: true, answerCount: 0, answered: true })
+    expect(history(moved)).toEqual([
+      expect.objectContaining({ questionId: krippeArtwork, before: null, after: true, changedByName: 'leitung', fromFacility: 'Kindergarten' }),
+      expect.objectContaining({ questionId: krippeArtwork, before: true, after: false, changedByName: 'Erika Gruppe', fromFacility: 'Kindergarten' }),
+      expect.objectContaining({ questionId: swimCopy.id, before: null, after: true, fromFacility: 'Kindergarten' }),
+      expect.objectContaining({ questionId: swimCopy.id, before: true, after: null, changedAt: LATER.toISOString(), fromFacility: 'Kindergarten' }),
+    ])
+    expect(getChild(db, asChildViewer(addUser(db, 'traeger', 'provider', null, krippe)), moved, TODAY).consentSince)
+      .toEqual({ [krippeArtwork]: { at: LATER.toISOString(), by: 'Erika Gruppe' } })
+    // The old record keeps its own history.
+    expect(history(child)).toHaveLength(4)
+    // A change in the new facility and a second move: the earlier entries keep their facility.
+    const krippeLeitung = { ...admin, facilityId: krippe }
+    updateChildConsents(db, krippeLeitung, krippe, moved, answers(db, krippe, { artworkDisplay: true }), '2026-10-24', new Date('2026-10-24T08:00:00Z'))
+    const again = moveChildToFacility(db, moved, hort, new Date('2026-10-26T08:00:00Z'))
+    expect(history(again).map(entry => entry.fromFacility)).toEqual(['Kindergarten', 'Kindergarten', 'Krippe Sonnenschein', 'Kindergarten', 'Kindergarten'])
+  })
+
+  it('deletes the history with the child', () => {
+    const child = addChild(db, 1)
+    updateChildConsents(db, admin, 1, child, answers(db, 1, { artworkDisplay: true }), TODAY, NOW)
+    deleteChild(db, 1, child)
+    expect(db.select().from(childConsentChanges).all()).toEqual([])
   })
 })

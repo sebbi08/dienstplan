@@ -44,6 +44,7 @@ export function childPrintSheet(
       ? {
           questions: record.consentQuestions.map(question => ({
             text: question.text, area: question.area, hidden: question.hidden, answer: record.consents[question.id] ?? null,
+            since: record.consentSince[question.id] ?? null,
           })),
           updatedAt: record.stamps.consents.updatedAt,
         }

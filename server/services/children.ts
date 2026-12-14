@@ -20,7 +20,7 @@ import { ServiceError } from '../lib/errors'
 import { getChildRetentionYears } from './appSettings'
 import { assertCareType } from './careTypes'
 import { accidentHoldOf, childAccidentDays, childRecordPurgeDate } from './childAccidentRetention'
-import { answersOf, consentQuestionsOf, recordQuestions, saveAnswers } from './childConsents'
+import { answersOf, answersSinceOf, consentHistoryOf, consentQuestionsOf, recordQuestions, saveAnswers } from './childConsents'
 import { listContacts } from './childContacts'
 import { listOverviewSheets } from './childOverviewSheets'
 import { checkedFutureSchool, contactForFacility, schoolNameOf, schoolNames, withProviderSchools } from './contacts'
@@ -211,6 +211,8 @@ export function getChild(
     health: healthOf(row),
     consentQuestions: recordQuestions(db, viewer.facilityId, consents),
     consents,
+    consentSince: answersSinceOf(db, row.id),
+    consentHistory: consentHistoryOf(db, row.id),
     contacts: listContacts(db, row.id),
     stamps: {
       master: stampOf(row.masterUpdatedAt, row.masterUpdatedBy),
@@ -424,7 +426,8 @@ export function updateChildHealth(
 
 /**
  * Saves the answers to the given consent questions of the facility (null = keine Angabe); the other answers stay. Only
- * visible questions can be answered (see `saveAnswers`); the write rules are those of every change of the record.
+ * visible questions can be answered (see `saveAnswers`: each change is stamped and kept in the history); the write rules
+ * are those of every change of the record.
  */
 export function updateChildConsents(
   db: Db, actor: ChildActor, facilityId: number, id: number, input: ConsentAnswerInput[], today: IsoDate,
@@ -433,7 +436,7 @@ export function updateChildConsents(
   loadEditableChild(db, actor, facilityId, id, today, now)
   settleDue(db, id, today, now)
   db.transaction((tx) => {
-    saveAnswers(tx, facilityId, id, input)
+    saveAnswers(tx, facilityId, id, input, { id: actor.id, name: actor.name }, now)
     tx.update(children).set({ ...clearedReviews('consents'), ...sectionStamp('consents', actor.id, now) })
       .where(eq(children.id, id)).run()
   })

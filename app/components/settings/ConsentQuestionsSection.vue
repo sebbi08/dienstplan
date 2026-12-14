@@ -7,8 +7,9 @@ import type { RowAction } from '~/utils/rowActions'
 
 /**
  * The facility's consent questions (Einwilligungen & Erlaubnisse) by area: add, change text, short name and area,
- * reorder, hide and show. A question with answers can only be hidden (the answers stay as proof); one without can be
- * deleted. The server checks the same.
+ * reorder, hide and show. A question with answers (now or in their history) can only be hidden (the answers stay as
+ * proof) and its text is fixed (read-only here, 409 consent_question_text_locked); one without can be deleted. The
+ * server checks the same.
  */
 const s = de.consentSettings
 const NEW_AREA = '\u0000new'
@@ -28,6 +29,8 @@ const areas = computed(() => consentAreas(questions.value))
 /** The question being edited (its id), a new one ('new') or none. */
 const editing = ref<number | 'new' | null>(null)
 const form = reactive({ text: '', short: '', area: '', newArea: '' })
+/** The edited question was answered: its text stays as it is. */
+const textLocked = computed(() => questions.value.find(entry => entry.id === editing.value)?.answered ?? false)
 const areaItems = computed(() => [...areas.value.map(area => ({ label: area, value: area })), { label: s.newArea, value: NEW_AREA }])
 useDirty(() => editing.value !== null)
 
@@ -73,8 +76,8 @@ const actionsOf = (question: ConsentQuestionSettingsDto): RowAction[] => [
     onClick: () => setHidden(question, !question.hidden),
   },
   {
-    key: 'delete', label: de.common.delete, icon: 'i-lucide-trash-2', color: question.answerCount ? 'neutral' : 'error', variant: 'ghost',
-    iconOnly: true, disabled: busy.value || question.answerCount > 0, title: question.answerCount ? s.hideInsteadHint : undefined,
+    key: 'delete', label: de.common.delete, icon: 'i-lucide-trash-2', color: question.answered ? 'neutral' : 'error', variant: 'ghost',
+    iconOnly: true, disabled: busy.value || question.answered, title: question.answered ? s.hideInsteadHint : undefined,
     onClick: () => remove(question),
   },
 ]
@@ -134,8 +137,8 @@ function reorder(ids: number[] | null) {
 
     <form v-if="editing !== null" class="grid gap-3 rounded-lg bg-gray-50 p-3 sm:grid-cols-2" @submit.prevent="save">
       <h3 class="font-medium sm:col-span-2">{{ editing === 'new' ? s.addTitle : s.editTitle }}</h3>
-      <UFormField :label="s.text" class="sm:col-span-2">
-        <UTextarea v-model="form.text" :rows="2" :maxlength="CONSENT_TEXT_MAX" class="w-full" />
+      <UFormField :label="s.text" class="sm:col-span-2" :help="textLocked ? s.textLocked : undefined">
+        <UTextarea v-model="form.text" :rows="2" :maxlength="CONSENT_TEXT_MAX" :readonly="textLocked" class="w-full" />
       </UFormField>
       <UFormField :label="s.short"><UInput v-model="form.short" :maxlength="CONSENT_SHORT_MAX" class="w-full" /></UFormField>
       <UFormField :label="s.area">

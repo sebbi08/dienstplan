@@ -334,8 +334,13 @@ zusammengeführt: war einer offen, gilt der andere; widersprachen sich ja und ne
 **Eigene Fragen je Einrichtung.** Die Fragen sind seit diesem Update Sache der Einrichtung: Unter *Einstellungen →
 Kinder → Einwilligungen & Erlaubnisse* ändert die Leitung (wer die Kinder-Einstellungen ändern darf) Text, Kurzname
 (die Spaltenüberschrift in der Übersicht) und Bereich, legt neue Fragen und Bereiche an, ordnet sie und blendet sie
-aus. Löschen lässt sich nur eine Frage, die noch kein Kind beantwortet hat; sonst nur **ausblenden** – die Antworten
-bleiben als Nachweis und stehen in der Akte unter „ausgeblendete Fragen“. Dort lässt sich eine Einwilligung noch
+aus. Löschen lässt sich nur eine Frage, die noch kein Kind beantwortet hat (auch nicht früher – der Verlauf zählt mit);
+sonst nur **ausblenden** – die Antworten bleiben als Nachweis und stehen in der Akte unter „ausgeblendete Fragen“.
+**Der Text einer beantworteten Frage bleibt fest:** Sobald ein Kind „ja“ oder „nein“ geantwortet hat (oder einmal
+hatte), lässt sich der Fragetext nicht mehr ändern – nicht einmal ein Tippfehler. Das Feld ist dann grau mit dem
+Hinweis „Diese Frage wurde schon beantwortet. Leg für einen neuen Text eine neue Frage an und blende die alte aus.“;
+die App lehnt eine Änderung auch selbst ab. Grund: Die Eltern haben genau diesem Wortlaut zugestimmt (Art. 7 Abs. 1
+DSGVO); ein neuer Text braucht eine neue Antwort. Kurzname, Bereich, Ausblenden und Reihenfolge bleiben frei. Dort lässt sich eine Einwilligung noch
 widerrufen („nein“) oder die Antwort löschen („offen“), z. B. wenn Eltern widerrufen (Art. 7 Abs. 3 DSGVO); ein neues
 „ja“ gibt es erst, wenn die Leitung die Frage wieder einblendet. Die drei Erlaubnisse „Fieber
 messen“, „Sonnenschutz auftragen“ und „Pflaster kleben“ standen früher im Abschnitt „Gesundheit“ der Akte; sie sind
@@ -347,6 +352,20 @@ Einrichtung um, gehen seine Antworten mit: zur Frage dort mit demselben Ursprung
 die Antwort erhalten bleibt. Nur die Frage zum Insektenschutz geht immer zur Insektenschutz-Frage der neuen
 Einrichtung, auch wenn sie dort anders heißt.
 
+**Nachweis: wann und von wem (Verlauf).** Zu jeder Antwort speichert die App, **wann** sie gegeben oder geändert
+wurde und **von wem** (der Name des Zugangs, so wie er damals hieß – er bleibt, auch wenn der Zugang später gelöscht
+wird). In der Akte steht unter jeder Antwort „seit TT.MM.JJJJ (Name)“. Antworten von vor diesem Update haben kein
+Datum – die App erfindet keins; dort steht **„vor Einführung des Verlaufs erfasst“**, bis die Antwort das nächste Mal
+geändert wird. Der Knopf **„Verlauf“** im Abschnitt Einwilligungen zeigt jede Änderung des Kindes, neueste zuerst:
+die Frage, vorher → nachher („ja“, „nein“ oder „offen“), wer und wann – also auch jeden **Widerruf** (ja → nein) und
+jedes Löschen einer Antwort (→ offen). Nur echte Änderungen zählen: Speichern ohne Änderung schreibt nichts. Der
+Verlauf lässt sich nicht bearbeiten. Er geht beim Umzug in eine andere Einrichtung mit den Antworten mit (jede
+Änderung dort mit „übernommen aus ‹Einrichtung›“, auch für Fragen, deren Antwort inzwischen gelöscht ist – sie werden
+dort ausgeblendet angelegt), wird mit der Akte gelöscht (auch nach Löschfrist) und steht in der **Datenauskunft** unter
+„Einwilligungen und Erlaubnisse: Verlauf“. Im Ausdruck der Akte steht bei jeder Antwort ebenfalls „seit …“. Die
+unterschriebene Einwilligung auf Papier (Dokumentart „Datenschutz-Einwilligung“) bleibt der eigentliche Nachweis; der
+Verlauf zeigt, was in der App wann eingetragen wurde.
+
 **Reiter der Übersicht.** Welche Reiter *Kinder → Übersicht* hat und welche Spalten jeder zeigt, legt die Leitung
 unter *Einstellungen → Kinder → Reiter der Übersicht* fest: Reiter anlegen, umbenennen, ordnen, löschen; je Reiter
 Spalten aus den Fragen (nach Bereich) und den festen Feldern der Akte wählen und ordnen (Geburtsdatum, Gruppe,
@@ -356,11 +375,10 @@ Einrichtung die bisherigen acht Reiter mit denselben Spalten – die Übersicht 
 nur einen Hinweis.
 
 *Für den Betrieb:* Die alten Spalten der Einwilligungen in der Tabelle `children` (`consent_*`, `may_take_temperature`,
-`may_apply_sunscreen`, `may_apply_plaster`) liest und schreibt die App seit der Migration 0111 nicht mehr; sie bleiben
-nur, damit ein Zurück auf die Vorversion möglich ist (die dann den Stand vom Update zeigt). Nach einem Zurück und
-erneutem Update gelten wieder die Antworten aus der App; Änderungen in der Zwischenzeit (in der Vorversion) gehen
-verloren, weil die Migration 0111 dann schon gelaufen ist und nicht noch einmal kopiert. Die alten Spalten werden in
-einer späteren Version entfernt.
+`may_apply_sunscreen`, `may_apply_plaster`) las und schrieb die App seit der Migration 0111 nicht mehr; die Migration
+0173 (Verlauf der Einwilligungen) entfernt sie. Ein Zurück auf eine Version vor 0111 geht damit nicht mehr (nur über
+eine Datensicherung von davor). Die Antworten selbst stehen seit 0111 in `child_consent_answers` (mit `changed_at`,
+`changed_by_user_id`, `changed_by_name`; leer = vor 0173 erfasst), jede Änderung in `child_consent_changes`.
 
 ### Wer sieht was
 
@@ -582,8 +600,9 @@ Beobachtungsbogen bleibt also offen.
   die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
   **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz,
   Medikamente, Kinderarzt / Praxis mit Telefon),
-  **Einwilligungen** (jede Frage der Akte mit „ja“, „nein“ oder „keine Angabe“, nach Bereichen; darunter, wann die
-  Antworten zuletzt geändert wurden – ein eigenes Datum je Antwort speichert die Akte nicht), **Wichtige Hinweise
+  **Einwilligungen** (jede Frage der Akte mit „ja“, „nein“ oder „keine Angabe“, nach Bereichen, jede Antwort mit „seit
+  TT.MM.JJJJ (Name)“ oder „vor Einführung des Verlaufs erfasst“; darunter, wann die Antworten zuletzt geändert wurden;
+  den ganzen Verlauf druckt die App nicht – er steht in der Akte und in der Datenauskunft), **Wichtige Hinweise
   (Bemerkung)** (die „Bemerkung“ der Stammdaten, wörtlich – auch interne Bemerkungen; ggf. abwählen) und **Schule**
   (Einschulung – von Hand eingetragen oder errechnet –, künftige Schule, Grundschule-Notiz, Schulbezirk und der Bezirk laut Straßenliste).
 - **„Druckansicht öffnen“** öffnet den Ausdruck in einem neuen Fenster: A4 hochformat, kompakt, ein Abschnitt wird nicht
@@ -639,8 +658,8 @@ Beobachtungsbogen bleibt also offen.
     Einträge an oder ab; „–“ heißt: nur einige (dann steht z. B. „1 von 3“ dabei). Der **Pfeil** klappt die
     Kategorie auf – dort lässt sich jedes Dokument, jeder Bogen und jedes Gespräch **einzeln** wählen. „Alle anhaken“
     und „Keine anhaken“ oben gelten für alles;
-  - als Block: **Einwilligungen** (Hinweis, wenn es Fragen dort nicht gibt – die Antworten werden dann ausgeblendet
-    aufbewahrt), **Notizen**, **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt,
+  - als Block: **Einwilligungen** (mit Datum, Namen und Verlauf jeder Antwort; Hinweis, wenn es Fragen dort nicht gibt
+    – die Antworten werden dann ausgeblendet aufbewahrt), **Notizen**, **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt,
     Masern …) und **Bezugspersonen und Abholberechtigte**;
   - **immer dabei** (nicht abwählbar): die Stammdaten, jedes **Kontaktverbot** (Kinderschutz) und jede **offene Meldung
     nach § 34 IfSG** (Wiederzulassung steht aus): Die neue Einrichtung sperrt „Kommt“ bis zur Wiederzulassung wie bei

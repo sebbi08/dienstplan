@@ -1254,23 +1254,6 @@ export const children = sqliteTable('children', {
   pediatricianName: text('pediatrician_name').notNull().default(''),
   pediatricianPhone: text('pediatrician_phone').notNull().default(''),
   medications: text('medications').notNull().default(''),
-  // Since 0111 these three and the consents below are questions of the facility (child_consent_answers): the columns
-  // are no longer read or written and stay only for a rollback (docs/BETRIEB.md: drop them in a later release).
-  mayTakeTemperature: integer('may_take_temperature', { mode: 'boolean' }),
-  mayApplySunscreen: integer('may_apply_sunscreen', { mode: 'boolean' }),
-  mayApplyPlaster: integer('may_apply_plaster', { mode: 'boolean' }),
-  // Consents (Einwilligungen), unused since 0111 (see above)
-  consentArtworkDisplay: integer('consent_artwork_display', { mode: 'boolean' }),
-  consentPhotosDisplay: integer('consent_photos_display', { mode: 'boolean' }),
-  consentPhotosForeignPortfolios: integer('consent_photos_foreign_portfolios', { mode: 'boolean' }),
-  consentPhotosInternalEvents: integer('consent_photos_internal_events', { mode: 'boolean' }),
-  consentPhotosNamesBirthdaysDisplay: integer('consent_photos_names_birthdays_display', { mode: 'boolean' }),
-  consentGroupWorkWithNames: integer('consent_group_work_with_names', { mode: 'boolean' }),
-  consentWhatsappContact: integer('consent_whatsapp_contact', { mode: 'boolean' }),
-  consentWhatsappPhotos: integer('consent_whatsapp_photos', { mode: 'boolean' }),
-  consentSignalPhotos: integer('consent_signal_photos', { mode: 'boolean' }),
-  consentWhatsappParentGroup: integer('consent_whatsapp_parent_group', { mode: 'boolean' }),
-  consentInsectRepellent: integer('consent_insect_repellent', { mode: 'boolean' }),
   // Who changed which section last
   masterUpdatedAt: text('master_updated_at'),
   masterUpdatedBy: integer('master_updated_by').references(() => users.id, { onDelete: 'set null' }),
@@ -1322,14 +1305,43 @@ export const childConsentQuestions = sqliteTable('child_consent_questions', {
   uniqueIndex('child_consent_questions_facility_builtin').on(table.facilityId, table.builtinKey),
 ])
 
-/** A child's answer to a consent question: only ja (true) or nein (false) are stored; no row = keine Angabe. */
+/**
+ * A child's answer to a consent question: only ja (true) or nein (false) are stored; no row = keine Angabe. With when
+ * and by whom it was last set (since 0173; null = set before the history began, „vor Einführung des Verlaufs erfasst“),
+ * the account's name kept as it was then. Every change is in `childConsentChanges`.
+ */
 export const childConsentAnswers = sqliteTable('child_consent_answers', {
   childId: integer('child_id').notNull().references(() => children.id, { onDelete: 'cascade' }),
   questionId: integer('question_id').notNull().references(() => childConsentQuestions.id, { onDelete: 'cascade' }),
   value: integer('value', { mode: 'boolean' }).notNull(),
+  changedAt: text('changed_at'),
+  changedByUserId: integer('changed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  changedByName: text('changed_by_name'),
 }, table => [
   primaryKey({ columns: [table.childId, table.questionId] }),
   index('child_consent_answers_question').on(table.questionId),
+])
+
+/**
+ * The history of a child's consent answers (Einwilligungen nachweisbar, since 0173): every change of an answer, the
+ * withdrawal (ja → nein) and the clearing (→ keine Angabe) included, with the value before and after (null = keine
+ * Angabe), when and by whom (the account's name kept as it was). Never changed; deleted with the child, or with the
+ * question (which cannot be deleted while it has answers or history). `fromFacility`: the change was made in that
+ * facility before the child moved („übernommen aus …“, server/services/childConsents.ts `copyAnswers`).
+ */
+export const childConsentChanges = sqliteTable('child_consent_changes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  childId: integer('child_id').notNull().references(() => children.id, { onDelete: 'cascade' }),
+  questionId: integer('question_id').notNull().references(() => childConsentQuestions.id, { onDelete: 'cascade' }),
+  before: integer('before', { mode: 'boolean' }),
+  after: integer('after', { mode: 'boolean' }),
+  changedAt: text('changed_at').notNull(),
+  changedByUserId: integer('changed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  changedByName: text('changed_by_name').notNull(),
+  fromFacility: text('from_facility'),
+}, table => [
+  index('child_consent_changes_child').on(table.childId),
+  index('child_consent_changes_question').on(table.questionId),
 ])
 
 /**

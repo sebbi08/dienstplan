@@ -92,6 +92,9 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     expect(photos?.text).toBeTruthy()
     expect(sheet.consents!.questions.filter(question => question.answer === false)).toHaveLength(1)
     expect(sheet.consents!.questions.some(question => question.answer === null)).toBe(true)
+    // With when and by whom each answer was given (none for keine Angabe).
+    expect(photos?.since).toEqual({ at: NOW.toISOString(), by: expect.any(String) })
+    expect(sheet.consents!.questions.filter(question => question.answer === null).every(question => question.since === null)).toBe(true)
     expect(sheet.consents!.updatedAt).toBe(NOW.toISOString())
     expect(questionId(db, 1, 'photosDisplay')).toBeGreaterThan(0)
   })

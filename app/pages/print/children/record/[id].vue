@@ -5,6 +5,7 @@ import { todayIso } from '#shared/domain/dates'
 import { formatTime } from '#shared/domain/time'
 import type { ChildPrintContactDto, ChildPrintDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { consentSinceText } from '~/utils/consentSettings'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
 
@@ -200,6 +201,7 @@ const dt = 'text-xs text-gray-600'
                     <tr v-for="(question, index) in area.questions" :key="index" class="border-b border-gray-200 align-top">
                       <td class="py-0.5 pr-3">
                         {{ question.text }}<span v-if="question.hidden" class="text-xs text-gray-600"> ({{ p.hiddenQuestion }})</span>
+                        <span v-if="question.since" class="block text-xs text-gray-600">{{ consentSinceText(question.since) }}</span>
                       </td>
                       <td class="w-24 whitespace-nowrap py-0.5 font-semibold" :class="question.answer === null ? 'font-normal text-gray-600' : ''">{{ answer(question.answer) }}</td>
                     </tr>

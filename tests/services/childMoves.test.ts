@@ -226,7 +226,7 @@ describe('moving a child with everything ticked', () => {
       .toEqual(before)
     expect(db.select().from(forms).where(eq(forms.childId, child.id)).all().map(form => form.facilityId)).toEqual([1, 1])
     expect(db.select().from(childConsentAnswers).where(eq(childConsentAnswers.childId, child.id)).all())
-      .toEqual([{ childId: child.id, questionId: child.swim, value: true }])
+      .toEqual([{ childId: child.id, questionId: child.swim, value: true, changedAt: null, changedByUserId: null, changedByName: null }])
     expect(db.select().from(childDocuments).where(eq(childDocuments.id, child.visit)).get()!.documentTypeId).not.toBe(documentTypeId(db, krippe, 'Sonstiges'))
   })
 

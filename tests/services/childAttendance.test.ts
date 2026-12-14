@@ -454,7 +454,7 @@ describe('child attendance', () => {
       expect(rowOf(lena, TODAY, berlin(TODAY, '13:15')).pickupOverdue).toBe(true)
     })
 
-    it('shows the insect repellent consent of the record: open, yes or no, also renamed or hidden', () => {
+    it('shows the insect repellent consent of the record: open, yes or no, also hidden', () => {
       const ben = addChild(db, 1, { lastName: 'Bauer', firstName: 'Ben' })
       const cleo = addChild(db, 1, { lastName: 'Christ', firstName: 'Cleo' })
       updateChildConsents(db, leitung, 1, ben, answers(db, 1, { insectRepellent: true }), TODAY, NOW)
@@ -462,12 +462,9 @@ describe('child attendance', () => {
       expect(rowOf(lena).insectRepellent).toBeNull()
       expect(rowOf(ben).insectRepellent).toBe(true)
       expect(rowOf(cleo).insectRepellent).toBe(false)
-      // The facility renames and hides the question: its „nein“ still shows (found by its key).
-      updateConsentQuestion(db, 1, questionId(db, 1, 'insectRepellent'), { text: 'Mückenspray', short: 'Mücken', area: 'Gesundheit', hidden: true })
+      // The facility hides the question (its text is fixed once answered): its „nein“ still shows (found by its key).
+      updateConsentQuestion(db, 1, questionId(db, 1, 'insectRepellent'), { text: 'Darf mit Insektenschutz eingesprüht werden', short: 'Mücken', area: 'Gesundheit', hidden: true })
       expect(rowOf(cleo).insectRepellent).toBe(false)
-      // The old column is no longer read.
-      db.update(children).set({ consentInsectRepellent: false }).where(eq(children.id, lena)).run()
-      expect(rowOf(lena).insectRepellent).toBeNull()
     })
 
     it('counts yesterday with the meals of yesterday after a change from today on, with its ticks', () => {

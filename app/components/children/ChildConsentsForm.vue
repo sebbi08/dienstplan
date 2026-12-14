@@ -2,12 +2,15 @@
 import { groupByArea } from '#shared/domain/childConsents'
 import type { ChildRecordDto, ConsentAnswerInput, TriState } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { consentSinceText, consentValueText } from '~/utils/consentSettings'
+import { formatDateTime } from '~/utils/format'
 
 /**
  * Consents and permissions (Einwilligungen & Erlaubnisse) of the parents: the facility's own questions grouped by area,
  * each ja / nein / offen; the open ones are grey. A question the facility hid shows only where this child has an
  * answer, under „ausgeblendete Fragen“: the answer stays as proof and can only be withdrawn (nein) or cleared, a stored
- * ja may stay but no new one is given.
+ * ja may stay but no new one is given. Beside each answer: since when and by whom (`consentSinceText`); „Verlauf“ lists
+ * every change of the child's answers (Einwilligungen nachweisbar).
  */
 /** `reload` re-reads the record; the busy flag stays on until it is done, so the next action works on fresh data. */
 const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown> }>()
@@ -17,6 +20,9 @@ const visible = computed(() => props.child.consentQuestions.filter(question => !
 const hidden = computed(() => props.child.consentQuestions.filter(question => question.hidden))
 const blocks = computed(() => groupByArea(visible.value))
 const answerOf = (id: number): TriState => props.child.consents[id] ?? null
+const sinceOf = (id: number) => consentSinceText(props.child.consentSince[id])
+const h = de.children.consentHistory
+const historyOpen = ref(false)
 
 const editing = ref(false)
 const form = reactive<Record<number, TriState>>({})
@@ -50,7 +56,10 @@ function cancel() {
         <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ block.area }}</h3>
         <ul class="divide-y divide-gray-100 text-sm">
           <li v-for="question in block.questions" :key="question.id" class="flex items-center justify-between gap-3 py-1.5">
-            <span>{{ question.text }}</span>
+            <span>
+              {{ question.text }}
+              <span v-if="sinceOf(question.id)" class="block text-xs text-gray-500">{{ sinceOf(question.id) }}</span>
+            </span>
             <ChildrenTriStateSelect :model-value="answerOf(question.id)" readonly />
           </li>
         </ul>
@@ -93,10 +102,39 @@ function cancel() {
       <p class="text-xs text-gray-500">{{ de.children.consentsHiddenHint }}</p>
       <ul class="divide-y divide-gray-100 text-sm">
         <li v-for="question in hidden" :key="question.id" class="flex items-center justify-between gap-3 py-1.5 text-gray-600">
-          <span>{{ question.text }} <span class="text-xs text-gray-400">({{ question.area }})</span></span>
+          <span>
+            {{ question.text }} <span class="text-xs text-gray-400">({{ question.area }})</span>
+            <span v-if="sinceOf(question.id)" class="block text-xs text-gray-500">{{ sinceOf(question.id) }}</span>
+          </span>
           <ChildrenTriStateSelect :model-value="answerOf(question.id)" readonly />
         </li>
       </ul>
     </div>
+
+    <div v-if="!editing && child.consentQuestions.length" class="pt-3">
+      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-history" :label="h.button" @click="historyOpen = true" />
+    </div>
+    <UModal v-model:open="historyOpen" :title="h.title">
+      <template #body>
+        <p class="mb-2 text-xs text-gray-500">{{ h.intro }}</p>
+        <p v-if="!child.consentHistory.length" class="text-sm text-gray-500">{{ h.empty }}</p>
+        <ul v-else class="max-h-[60vh] divide-y divide-gray-100 overflow-y-auto">
+          <li v-for="entry in child.consentHistory" :key="entry.id" class="py-2">
+            <p class="text-sm font-medium">{{ entry.questionText }}</p>
+            <p class="text-sm">
+              <span class="text-gray-500">{{ consentValueText(entry.before) }}</span>
+              <span class="px-1" aria-hidden="true">→</span>
+              <span>{{ consentValueText(entry.after) }}</span>
+            </p>
+            <p class="text-xs text-gray-500">
+              {{ h.by(entry.changedByName, formatDateTime(entry.changedAt)) }}<template v-if="entry.fromFacility"> · {{ h.fromFacility(entry.fromFacility) }}</template>
+            </p>
+          </li>
+        </ul>
+        <div class="mt-4 flex justify-end">
+          <UButton color="neutral" variant="ghost" :label="de.common.close" @click="historyOpen = false" />
+        </div>
+      </template>
+    </UModal>
   </ChildrenChildSection>
 </template>

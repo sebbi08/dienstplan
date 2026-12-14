@@ -173,8 +173,16 @@ describe('upgrading a filled database through migrateDb', () => {
   const LATER_CHILD_COLUMNS = ['future_school_contact_id', 'pediatrician_name', 'pediatrician_phone', 'medications', 'documents_review_ids']
   const withoutLaterChildColumns = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_CHILD_COLUMNS.includes(column))))
-  const withoutOldConsent = (rows: unknown[]) =>
-    (rows as Record<string, unknown>[]).map(({ consent_photos_whatsapp: _, ...rest }) => rest)
+  // The old consent columns of `children` that 0173_consent_history drops (unused since 0111); the older tests compare
+  // the rows before and after without them as well.
+  const DROPPED_CONSENT_COLUMNS = [
+    'consent_artwork_display', 'consent_photos_display', 'consent_photos_foreign_portfolios', 'consent_photos_internal_events',
+    'consent_photos_names_birthdays_display', 'consent_group_work_with_names', 'consent_whatsapp_contact', 'consent_whatsapp_photos',
+    'consent_signal_photos', 'consent_whatsapp_parent_group', 'consent_insect_repellent', 'may_take_temperature', 'may_apply_sunscreen',
+    'may_apply_plaster',
+  ]
+  const withoutOldConsent = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ consent_photos_whatsapp: _, ...rest }) =>
+    Object.fromEntries(Object.entries(rest).filter(([column]) => !DROPPED_CONSENT_COLUMNS.includes(column))))
   // Columns of `facilities`, `groups`, `employees` and `care_types` that 0044_reminders, 0045_doc_since, 0050_staffing and
   // 0051_pin_six_digits add; the older tests compare rows without them.
   const REMINDER_COLUMNS = ['doc_mode', 'doc_interval_months', 'doc_lead_weeks', 'birthday_lead_days', 'staff_birthday_lead_days',
@@ -1138,7 +1146,8 @@ describe('upgrading a filled database through migrateDb', () => {
       consent_whatsapp_photos, consent_photos_whatsapp, consent_photos_display) VALUES (?, 1, 'Kind', ?, '2022-03-15', '2026-01-01T00:00:00.000Z', ?, ?, 1)`)
     cases.forEach(([whatsapp, photos], index) => insert.run(index + 1, `K${index + 1}`, whatsapp, photos))
 
-    migrateDb(db, MIGRATIONS)
+    // Only through 0042: 0173 drops these columns again.
+    migrateThrough(db, '0042')
 
     expect(count(sqlite, '__drizzle_migrations')).toBeGreaterThan(42)
     const columns = (sqlite.prepare('PRAGMA table_info(children)').all() as { name: string }[]).map(row => row.name)
@@ -1250,7 +1259,7 @@ describe('upgrading a filled database through migrateDb', () => {
     const { db, sqlite } = databaseAt('0046')
     sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at)
       VALUES (1, 1, 'Muster', 'Lena', '2022-03-15', '2026-01-01T00:00:00.000Z')`)
-    const before = sqlite.prepare('SELECT * FROM children').all()
+    const before = withoutOldConsent(sqlite.prepare('SELECT * FROM children').all())
 
     migrateDb(db, MIGRATIONS)
 
@@ -3328,6 +3337,39 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     ])
   })
 
+  it('0173 keeps every consent answer without inventing a date, adds the empty history and drops the old consent columns', () => {
+    const { db, sqlite } = databaseAt('0172')
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at, consent_artwork_display)
+      VALUES (1, 1, 'Muster', 'Lena', '2022-03-15', 'x', 1)`)
+    sqlite.exec(`INSERT INTO users (id, username, password_hash, role) VALUES (7, 'leitung', 'x', 'admin')`)
+    const question = (sqlite.prepare('SELECT id FROM child_consent_questions WHERE facility_id = 1 ORDER BY sort_order').get() as { id: number }).id
+    sqlite.exec(`INSERT INTO child_consent_answers (child_id, question_id, value) VALUES (1, ${question}, 1)`)
+    const before = withoutOldConsent(sqlite.prepare('SELECT * FROM children').all())
+    migrateThrough(db, '0173')
+    expect(sqlite.prepare('SELECT * FROM child_consent_answers').all())
+      .toEqual([{ child_id: 1, question_id: question, value: 1, changed_at: null, changed_by_user_id: null, changed_by_name: null }])
+    expect(count(sqlite, 'child_consent_changes')).toBe(0)
+    const columns = (sqlite.prepare('PRAGMA table_info(children)').all() as { name: string }[]).map(row => row.name)
+    expect(columns.filter(name => DROPPED_CONSENT_COLUMNS.includes(name))).toEqual([])
+    expect(sqlite.prepare('SELECT * FROM children').all()).toEqual(before)
+    const fks = (table: string) => (sqlite.prepare(`PRAGMA foreign_key_list(${table})`).all() as Record<string, string>[])
+      .map(({ table: to, from, on_delete }) => ({ to, from, on_delete }))
+    expect(fks('child_consent_answers')).toContainEqual({ to: 'users', from: 'changed_by_user_id', on_delete: 'SET NULL' })
+    expect(fks('child_consent_changes')).toEqual(expect.arrayContaining([
+      { to: 'children', from: 'child_id', on_delete: 'CASCADE' }, { to: 'child_consent_questions', from: 'question_id', on_delete: 'CASCADE' },
+      { to: 'users', from: 'changed_by_user_id', on_delete: 'SET NULL' },
+    ]))
+    // The account's name stays with an answer and a change after the account is gone; the child takes its history along.
+    sqlite.exec(`UPDATE child_consent_answers SET changed_at = 'x', changed_by_user_id = 7, changed_by_name = 'Lena'`)
+    sqlite.exec(`INSERT INTO child_consent_changes (child_id, question_id, before, after, changed_at, changed_by_user_id, changed_by_name)
+      VALUES (1, ${question}, NULL, 1, 'x', 7, 'Lena')`)
+    sqlite.exec('DELETE FROM users WHERE id = 7')
+    expect(sqlite.prepare('SELECT changed_by_user_id AS user, changed_by_name AS name FROM child_consent_changes').all()).toEqual([{ user: null, name: 'Lena' }])
+    sqlite.exec('DELETE FROM children WHERE id = 1')
+    expect(count(sqlite, 'child_consent_changes')).toBe(0)
+    expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
   it('0131 only adds the empty long absences (open end allowed), gone with the employee, and keeps every existing row', () => {
     const { db, sqlite } = databaseAt('0130')
     sqlite.exec(`INSERT INTO employees (id, name, short_name) VALUES (1, 'Anna', 'An')`)
@@ -3387,7 +3429,7 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
       INSERT INTO facilities (id, name) VALUES (2, 'Krippe');
       INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 2, 'Muster', 'Kind', '2021-03-15', 'x');
     `)
-    const before = sqlite.prepare('SELECT * FROM children').all() as Record<string, unknown>[]
+    const before = withoutOldConsent(sqlite.prepare('SELECT * FROM children').all())
     migrateDb(db, MIGRATIONS)
 
     expect(sqlite.prepare('SELECT facility_id, name FROM contact_categories ORDER BY facility_id, sort_order, id').all()

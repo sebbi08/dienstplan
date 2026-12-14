@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { moveArea, moveInList, moveQuestion } from '../../app/utils/consentSettings'
+import { consentSinceText, consentValueText, moveArea, moveInList, moveQuestion } from '../../app/utils/consentSettings'
 import {
   BUILTIN_CONSENT_KEYS, CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, DEFAULT_CONSENT_QUESTIONS, DEFAULT_OVERVIEW_SHEETS,
   OVERVIEW_FIELD_KEYS, SHEET_NAME_MAX, consentAreas, groupByArea,
@@ -58,5 +59,24 @@ describe('the default questions and tabs of a facility', () => {
       expect(sheet.name.length).toBeLessThanOrEqual(SHEET_NAME_MAX)
       for (const column of sheet.columns) if (column.type === 'field') expect(OVERVIEW_FIELD_KEYS).toContain(column.key)
     }
+  })
+})
+
+describe('when an answer was given (Einwilligungen nachweisbar)', () => {
+  it('names since when and by whom, the day in Berlin, and invents no date for an answer from before the history', () => {
+    expect(consentSinceText({ at: '2026-10-19T22:30:00.000Z', by: 'Lena Leitung' })).toBe('seit 20.10.2026 (Lena Leitung)')
+    expect(consentSinceText({ at: '2026-10-19T06:00:00.000Z', by: null })).toBe('seit 19.10.2026 (gelöschtes Konto)')
+    expect(consentSinceText({ at: null, by: null })).toBe('vor Einführung des Verlaufs erfasst')
+    expect(consentSinceText(undefined)).toBeNull()
+    expect([true, false, null].map(consentValueText)).toEqual(['ja', 'nein', 'offen'])
+  })
+
+  it('shows the answer\'s date and the Verlauf in the record, and the answered question\'s text read-only in the settings', () => {
+    const record = readFileSync('app/components/children/ChildConsentsForm.vue', 'utf8').replaceAll('\r\n', '\n')
+    expect(record).toContain('consentSinceText(props.child.consentSince[id])')
+    expect(record).toContain('v-for="entry in child.consentHistory"')
+    const settings = readFileSync('app/components/settings/ConsentQuestionsSection.vue', 'utf8').replaceAll('\r\n', '\n')
+    expect(settings).toContain(':readonly="textLocked"')
+    expect(settings).toContain('disabled: busy.value || question.answered')
   })
 })

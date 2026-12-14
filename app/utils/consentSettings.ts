@@ -1,6 +1,11 @@
 // The order moves of the settings for consent questions and overview tabs (Einstellungen → Kinder). Each returns the
-// new order of the whole list as ids (what the order routes take), or null when nothing moves.
+// new order of the whole list as ids (what the order routes take), or null when nothing moves. And the texts of the
+// record's consent block about when an answer was given (Einwilligungen nachweisbar).
 import { consentAreas } from '#shared/domain/childConsents'
+import { todayIso } from '#shared/domain/dates'
+import type { ConsentSinceDto } from '#shared/types/api'
+import { de } from '~/locales/de'
+import { formatDate } from '~/utils/format'
 
 interface Ordered { id: number; area: string }
 
@@ -31,4 +36,21 @@ export function moveInList<T>(list: readonly T[], index: number, direction: -1 |
   const next = [...list]
   ;[next[index], next[target]] = [next[target]!, next[index]!]
   return next
+}
+
+/** The answer as the record and its Verlauf name it: ja, nein or offen (keine Angabe). */
+export function consentValueText(value: boolean | null): string {
+  const t = de.children.triState
+  return value === true ? t.yes : value === false ? t.no : t.open
+}
+
+/**
+ * Beside a stored answer: „seit TT.MM.JJJJ (Name)“ (the day in Berlin), or for one set before the history began „vor
+ * Einführung des Verlaufs erfasst“ – no date is invented. Null without a stored answer (offen).
+ */
+export function consentSinceText(since: ConsentSinceDto | undefined): string | null {
+  if (!since) return null
+  const h = de.children.consentHistory
+  if (since.at === null) return h.beforeHistory
+  return h.since(formatDate(todayIso(new Date(since.at))), since.by ?? de.children.unknownUser)
 }
