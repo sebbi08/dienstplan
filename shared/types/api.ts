@@ -6109,8 +6109,9 @@ export interface AccessLogPageDto {
 }
 
 /**
- * „Datensicherung“ (Träger, backup.download): whether a Sicherungs-Passwort is set and what lies in the server's backup
- * folder (server/services/backupEncryption.ts backupStatus).
+ * „Datensicherung“ (Träger, backup.download): whether a Sicherungs-Passwort is set, what lies in the server's backup
+ * folder and the background job of the password, if any (server/services/backupEncryption.ts backupStatus). Every
+ * route of the tab answers with it.
  */
 export interface BackupStatusDto {
   /** A Sicherungs-Passwort is set: the nightly backups and the download are encrypted. */
@@ -6124,21 +6125,60 @@ export interface BackupStatusDto {
   /** Nightly backups on the server: encrypted ones (`.sicherung`) and plain ones (`.db`, from before the password). */
   encrypted: number
   plain: number
+  /**
+   * Encrypted nightly backups the current Sicherungs-Passwort does not open: made with an earlier one (an interrupted
+   * change, a restored database). „Umstellung fortsetzen“ re-encrypts them with the earlier password.
+   */
+  otherKey: number
   /** Until when „Passwort prüfen“ and „Passwort ändern“ are locked after too many wrong tries (ISO instant); null. */
   lockedUntil: string | null
+  /** The running job, or the last one since the server started; null: none. */
+  job: BackupJobDto | null
+  /** Plain backups the last nightly run could not encrypt (left as they are). */
+  problems: BackupProblemDto[]
 }
 
-/** „Passwort prüfen“: the day of the newest encrypted nightly backup that was opened and found intact; null: none yet. */
-export interface BackupCheckDto { date: IsoDate | null }
+/** A backup file something could not be done with, and why (an error code such as EACCES, ENOSPC, damaged). */
+export interface BackupProblemDto { name: string; reason: string }
 
-/** What setting, changing or replacing the Sicherungs-Passwort did with the nightly backups on the server. */
+/**
+ * Work on the backup files in the background (server/services/backupJobs.ts), one at a time:
+ * - 'encrypt': the plain backups after the first password;
+ * - 'change': re-encrypting them to a changed password;
+ * - 'forgotten': a fresh backup with the new password first, then the old ones it opens re-encrypted, the rest deleted;
+ * - 'resume': re-encrypting backups of an earlier password („Umstellung fortsetzen“);
+ * - 'check': „Passwort prüfen“ – the newest backup decrypted and checked.
+ */
+export type BackupJobKind = 'encrypt' | 'change' | 'forgotten' | 'resume' | 'check'
+
+export interface BackupJobDto {
+  kind: BackupJobKind
+  running: boolean
+  /** Files done and to do (progress „3 von 14“). */
+  done: number
+  total: number
+  startedAt: string
+  finishedAt: string | null
+  /** What the job did, once finished. */
+  result: BackupPasswordResultDto | null
+  /** „Passwort prüfen“: the day of the backup checked (null: none yet) and whether it was intact. */
+  check: { date: IsoDate | null; readable: boolean } | null
+  /** The job stopped (e.g. the fresh backup after „vergessen“ failed – then nothing was deleted). */
+  error: string | null
+  /** Files that failed; the others went on. */
+  failed: BackupProblemDto[]
+}
+
+/** What a job did with the nightly backups on the server. */
 export interface BackupPasswordResultDto {
-  /** Plain backups encrypted (first password). */
+  /** Plain backups encrypted. */
   encrypted: number
-  /** Encrypted backups re-encrypted to the new password (change). */
+  /** Encrypted backups re-encrypted to the current password. */
   reencrypted: number
-  /** Backups that could not be re-encrypted (damaged, or encrypted with yet another password): left as they are. */
+  /** Backups left as they are: the old password does not open them (damaged, or made with yet another one). */
   skipped: number
-  /** Backups deleted (forgotten password). */
+  /** Backups deleted („vergessen“: those the new password does not open). */
   deleted: number
+  /** A fresh backup was made („vergessen“). */
+  created: boolean
 }

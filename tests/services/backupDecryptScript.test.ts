@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { createRecipient, encryptFile } from '../../server/lib/backupCrypto.mjs'
+import { typeKeys } from '../../scripts/backup-decrypt.mjs'
 
 /**
  * scripts/backup-decrypt.mjs, the operator's restore step (docs/BETRIEB.md § 6): run with plain `node` as in the
@@ -51,6 +52,13 @@ describe('scripts/backup-decrypt.mjs', () => {
     expect(plain.stderr).toContain('nicht verschlüsselt')
 
     expect(run([], PASSWORD).status).toBe(2)
+
+    // A folder that is not there: a plain message, no stack trace.
+    const missing = run([join(dir, 'app.sicherung'), join(dir, 'gibt-es-nicht', 'out.db')], PASSWORD)
+    expect(missing.status).toBe(1)
+    expect(missing.stderr).toContain('Konnte nicht schreiben:')
+    expect(missing.stderr).toContain('(ENOENT)')
+    expect(missing.stderr).not.toContain('    at ')
   }, 60_000)
 
   it('imports only node: modules and the shared crypto module (both copied into the container image)', () => {
@@ -61,5 +69,21 @@ describe('scripts/backup-decrypt.mjs', () => {
     const dockerfile = readFileSync(join(process.cwd(), 'Dockerfile'), 'utf8').replace(/\r\n/g, '\n')
     expect(dockerfile).toContain('COPY --from=build /app/scripts/backup-decrypt.mjs ./scripts/backup-decrypt.mjs')
     expect(dockerfile).toContain('COPY --from=build /app/server/lib/backupCrypto.mjs ./server/lib/backupCrypto.mjs')
+    // The server's worker thread of the backup jobs, beside them (found from the working directory /app).
+    expect(dockerfile).toContain('COPY --from=build /app/server/lib/backupWorker.mjs ./server/lib/backupWorker.mjs')
+    const worker = readFileSync(join(process.cwd(), 'server', 'lib', 'backupWorker.mjs'), 'utf8')
+    expect([...worker.matchAll(/^import .* from '([^']+)'/gm)].every(match => match[1]!.startsWith('node:') || match[1] === './backupCrypto.mjs')).toBe(true)
+  })
+
+  it('reads the typed password without echo: arrow keys and other escape sequences are ignored, Strg+D ends it', () => {
+    expect(typeKeys('', 'geheim')).toEqual({ typed: 'geheim', done: false, abort: false })
+    // Arrow left, Pos1, Entf (escape sequences) leave no trace; Backspace removes one character (also ä).
+    expect(typeKeys('geheim', '\u001b[D\u001b[H\u001b[3~\u001bOA')).toEqual({ typed: 'geheim', done: false, abort: false })
+    expect(typeKeys('geheimä', '\u007f')).toEqual({ typed: 'geheim', done: false, abort: false })
+    expect(typeKeys('geheim', '!\r')).toEqual({ typed: 'geheim!', done: true, abort: false })
+    expect(typeKeys('geheim', '\u0004')).toEqual({ typed: 'geheim', done: true, abort: false })
+    expect(typeKeys('geheim', '\u0003')).toEqual({ typed: '', done: true, abort: true })
+    // Other control characters (Tab, Strg+A) are not part of a password.
+    expect(typeKeys('', 'a\tb\u0001c')).toEqual({ typed: 'abc', done: false, abort: false })
   })
 })

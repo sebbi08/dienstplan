@@ -61,6 +61,7 @@ const NONE = [
   'helpout-pairs/index.put.ts', 'helpout-pairs/help-outs.get.ts',
   // The Sicherungs-Passwort (one for all facilities), like the download.
   'backup/status.get.ts', 'backup/password.post.ts', 'backup/password.put.ts', 'backup/password-forgotten.post.ts', 'backup/check.post.ts',
+  'backup/resume.post.ts',
 ]
 
 const API_DIR = join(process.cwd(), 'server', 'api')

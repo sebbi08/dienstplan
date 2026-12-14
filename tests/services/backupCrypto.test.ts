@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   BackupCryptoError, DEFAULT_KDF, HEADER_LENGTH, TAG_LENGTH, createRecipient, decryptFile, encryptFile, keysForFile,
-  readBackupHeader, reencryptFile, unlockRecipient,
+  readBackupHeader, reencryptFile, unlockRecipient, validKdf,
 } from '../../server/lib/backupCrypto.mjs'
 
 /**
@@ -159,5 +159,15 @@ describe('backupCrypto', () => {
     expect(await codeOf(reencryptFile(join(dir, 'a.sicherung'), join(dir, 'a.sicherung'), next.keys, old.recipient))).toBe('damaged')
     expect(readFileSync(join(dir, 'a.sicherung')).equals(damaged)).toBe(true)
     expect(readdirSync(dir).sort()).toEqual(['a.db', 'a.sicherung', 'out.db'])
+  })
+
+  it('accepts only scrypt costs a server can afford (memory 128·N·r up to 256 MiB, p up to 4) from a file header', () => {
+    expect(validKdf(DEFAULT_KDF)).toBe(true)
+    expect(validKdf({ logN: 18, r: 8, p: 1 })).toBe(true)
+    expect(validKdf({ logN: 19, r: 8, p: 1 })).toBe(false)
+    expect(validKdf({ logN: 17, r: 16, p: 1 })).toBe(true)
+    expect(validKdf({ logN: 17, r: 32, p: 1 })).toBe(false)
+    expect(validKdf({ logN: 17, r: 8, p: 4 })).toBe(true)
+    expect(validKdf({ logN: 17, r: 8, p: 5 })).toBe(false)
   })
 })

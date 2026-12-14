@@ -49,3 +49,5 @@ export declare function writeAtomically(output: string, ...stages: Array<Readabl
 export declare function encryptFile(input: string, output: string, recipient: BackupRecipient): Promise<void>
 export declare function decryptFile(input: string, output: string, keys: BackupKeyPair): Promise<void>
 export declare function reencryptFile(input: string, output: string, keys: BackupKeyPair, recipient: BackupRecipient): Promise<void>
+export declare function syncFile(file: string): Promise<void>
+export declare function syncDirectory(dir: string): Promise<void>

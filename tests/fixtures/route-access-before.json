@@ -42,6 +42,7 @@
   "backup/password-forgotten.post.ts": ["provider"],
   "backup/password.post.ts": ["provider"],
   "backup/password.put.ts": ["provider"],
+  "backup/resume.post.ts": ["provider"],
   "backup/status.get.ts": ["provider"],
   "balance-adjustments/[id].delete.ts": ["provider","admin"],
   "balances.get.ts": ["provider","admin"],

@@ -18,6 +18,23 @@ export const MESSAGES = {
   unsupported_version: 'Diese Sicherung stammt aus einer neueren Version des Dienstplans. Bitte erst den Dienstplan aktualisieren.',
 }
 
+/**
+ * What the keys typed so far make of the password (the terminal prompt without echo): Enter or Strg+D ends it, Strg+C
+ * aborts, Backspace removes the last character, escape sequences (arrow keys, Pos1, Entf) and other control characters
+ * are ignored. Returns { typed, done, abort }.
+ */
+export function typeKeys(typed, chunk) {
+  let text = typed
+  const keys = chunk.replace(/\u001b(\[[0-9;?]*[ -/]*[@-~]|O.|.)?/g, '')
+  for (const char of keys) {
+    if (char === '\r' || char === '\n' || char === '\u0004') return { typed: text, done: true, abort: false }
+    if (char === '\u0003') return { typed: '', done: true, abort: true }
+    if (char === '\u007f' || char === '\b') text = [...text].slice(0, -1).join('')
+    else if (char >= ' ') text += char
+  }
+  return { typed: text, done: false, abort: false }
+}
+
 /** Reads the password in the terminal without showing it; from stdin as one line when no terminal is attached. */
 function askPassword(prompt) {
   const input = process.stdin
@@ -37,23 +54,15 @@ function askPassword(prompt) {
     input.setEncoding('utf8')
     input.resume()
     const onData = (chunk) => {
-      for (const char of chunk) {
-        if (char === '\r' || char === '\n') {
-          input.setRawMode(false)
-          input.pause()
-          input.off('data', onData)
-          process.stderr.write('\n')
-          resolve(typed)
-          return
-        }
-        if (char === '\u0003') { // Strg+C
-          input.setRawMode(false)
-          process.stderr.write('\n')
-          process.exit(130)
-        }
-        if (char === '\u007f' || char === '\b') typed = typed.slice(0, -1)
-        else typed += char
-      }
+      const state = typeKeys(typed, chunk)
+      typed = state.typed
+      if (!state.done) return
+      input.setRawMode(false)
+      input.pause()
+      input.off('data', onData)
+      process.stderr.write('\n')
+      if (state.abort) process.exit(130)
+      resolve(typed)
     }
     input.on('data', onData)
   })
@@ -83,6 +92,11 @@ export async function main(args = process.argv.slice(2), env = process.env) {
   catch (error) {
     if (error instanceof BackupCryptoError) {
       console.error(MESSAGES[error.code] ?? error.message)
+      return 1
+    }
+    // Ordinary file errors (no such folder, no permission, disk full): a plain message instead of a stack trace.
+    if (error?.code && error?.syscall) {
+      console.error(`Konnte nicht schreiben: ${error.path ?? output} (${error.code}). Gibt es den Ordner, darf das Programm dort schreiben, und ist genug Platz frei?`)
       return 1
     }
     throw error

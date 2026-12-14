@@ -25,7 +25,8 @@ fest“**, und das Herunterladen ist gesperrt.
    Häkchen **„Ich habe das Passwort sicher aufgeschrieben“**.
 4. Gib zur Bestätigung dein **Anmelde-Passwort** ein und klicke auf **„Sicherungs-Passwort festlegen“**.
 
-Die Sicherungen, die schon auf dem Server liegen, werden dabei gleich verschlüsselt.
+Die Sicherungen, die schon auf dem Server liegen, werden danach im Hintergrund verschlüsselt. Der Reiter zeigt, wie weit
+es ist (zum Beispiel „3 von 14“); du kannst die Seite dabei ruhig verlassen.
 
 > **Wichtig:** Der Dienstplan speichert das Sicherungs-Passwort nicht. Wer es vergisst, kann keine Sicherung mehr
 > öffnen – niemand kann es zurückholen, auch der Betreiber nicht.
@@ -35,7 +36,8 @@ Die Sicherungen, die schon auf dem Server liegen, werden dabei gleich verschlüs
 Probier ab und zu (zum Beispiel einmal im Vierteljahr), ob das aufgeschriebene Passwort stimmt: im Reiter
 **„Datensicherung“** auf **„Passwort prüfen“** klicken und das Passwort eingeben. Stimmt es, steht da zum Beispiel **„Das Passwort stimmt, die
 Sicherung vom 05.10.2026 ist lesbar.“** So weißt du schon vor einem Notfall, dass die Sicherungen zu gebrauchen sind.
-Nach 5 falschen Versuchen musst du 15 Minuten warten.
+Das Prüfen dauert einen Moment; das Ergebnis erscheint im Reiter. Nach 5 falschen Versuchen ist Prüfen, Ändern und
+Fortsetzen eine Weile gesperrt (erst 15 Minuten, bei weiteren Fehlversuchen länger); bis wann, steht im Reiter.
 
 ### Sicherung herunterladen
 
@@ -52,9 +54,13 @@ Nach 5 falschen Versuchen musst du 15 Minuten warten.
 - **Ändern:** **„Sicherungs-Passwort ändern“** – du brauchst das bisherige Passwort. Die Sicherungen auf dem Server
   werden auf das neue umgestellt. **Schon heruntergeladene Dateien bleiben beim alten Passwort.** Heb das alte also auf,
   solange du solche Dateien hast, oder lade danach eine neue herunter.
-- **Vergessen:** **„Altes Sicherungs-Passwort vergessen?“** legt ein neues fest. Dann sind **alle bisherigen Sicherungen
-  unbrauchbar** – auf dem Server und alle heruntergeladenen. Die Sicherungen auf dem Server werden gelöscht, und es wird
-  sofort eine neue mit dem neuen Passwort angelegt.
+- **Vergessen:** **„Altes Sicherungs-Passwort vergessen?“** legt ein neues fest. Zuerst wird eine neue Sicherung mit dem
+  neuen Passwort angelegt. Danach sind **alle Sicherungen, die nur das alte Passwort öffnet, unbrauchbar** – auf dem
+  Server und alle heruntergeladenen; die auf dem Server werden gelöscht. Bitte den Betreiber vorher, die Sicherungen
+  vom Server zu holen.
+- **Umstellung fortsetzen:** Wurde eine Umstellung unterbrochen (oder hat der Betreiber eine Sicherung zurückgespielt),
+  zeigt der Reiter an, wie viele Sicherungen noch ein früheres Passwort haben. Gib das frühere Passwort ein und klicke
+  auf **„Umstellung fortsetzen“**.
 
 ## Löschfristen einstellen
 

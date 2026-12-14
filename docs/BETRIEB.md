@@ -125,15 +125,27 @@ Vertrag → Stundenkonto-Buchungen): Nur dann gilt für sie die längere Frist (
   Festplattenverschlüsselung, Abschnitt 8). Die 14 Tage zählen nach dem Datum, egal ob `.db` oder `.sicherung`.
 - **Von Hand:** In der App unter *Mehr → Datenschutz & Löschen → Datensicherung → Datenbank herunterladen*
   (Dateiname `dienstplan-JJJJ-MM-TT.sicherung`, verschlüsselt). Ohne Sicherungs-Passwort ist der Knopf gesperrt.
+- **Arbeit im Hintergrund:** Verschlüsseln, Umstellen und Prüfen laufen auf dem Server im Hintergrund, immer nur eine
+  Arbeit zugleich; der Reiter zeigt den Fortschritt („Sicherungen auf das neue Passwort umstellen … 3 von 14“) und danach das
+  Ergebnis. Die Seite darf man dabei verlassen. Die Nachtsicherung des Tages kommt immer zuerst: Lässt sich eine alte
+  unverschlüsselte Sicherung nicht verschlüsseln, bleibt sie, wie sie ist, und der Reiter nennt sie.
 - **Passwort prüfen:** Unter *Datensicherung → Passwort prüfen* öffnet der Server mit dem eingegebenen Passwort die
-  neueste Nachtsicherung probeweise und prüft sie („Das Passwort stimmt, die Sicherung vom … ist lesbar.“). Nach 5
-  falschen Versuchen ist Prüfen und Ändern 15 Minuten gesperrt.
+  neueste Nachtsicherung probeweise und prüft sie („Das Passwort stimmt, die Sicherung vom … ist lesbar.“). Dafür legt
+  er kurz eine **unverschlüsselte Kopie** im Ordner `/data/tmp` an und löscht sie gleich danach (und bei jedem Start).
+  Gelöscht heißt auch hier: nicht überschrieben (siehe oben). Nach 5 falschen Versuchen sind Prüfen, Ändern und
+  Fortsetzen gesperrt: 15 Minuten, beim nächsten Mal 1 Stunde, dann 24 Stunden; das richtige Passwort setzt das zurück.
 - **Passwort ändern:** braucht das bisherige Sicherungs-Passwort. Die Nachtsicherungen auf dem Server werden auf das neue
   umgestellt. **Schon heruntergeladene Dateien bleiben mit dem alten Passwort verschlüsselt** – das alte Passwort also
   aufheben, solange es solche Dateien gibt.
-- **Passwort vergessen:** *Datensicherung → Altes Sicherungs-Passwort vergessen?* legt ein neues fest. Dann sind **alle
-  bisherigen Sicherungen unbrauchbar** (auf dem Server und heruntergeladene); die verschlüsselten Nachtsicherungen auf
-  dem Server werden gelöscht und sofort eine neue angelegt. Es gibt keinen anderen Weg an die alten Sicherungen.
+- **Umstellung fortsetzen:** Wird eine Umstellung unterbrochen (z. B. Neustart des Servers) oder liegen nach dem
+  Wiederherstellen (Abschnitt 6) Nachtsicherungen mit einem früheren Sicherungs-Passwort im Ordner, zeigt der Reiter
+  das an. Mit dem früheren Passwort und *Umstellung fortsetzen* werden sie auf das aktuelle umgestellt.
+- **Passwort vergessen:** *Datensicherung → Altes Sicherungs-Passwort vergessen?* legt ein neues fest. Zuerst legt der
+  Server eine neue Nachtsicherung mit dem neuen Passwort an; klappt das nicht, wird nichts gelöscht. Danach bleiben die
+  Nachtsicherungen, die das neue Passwort öffnet (es war schon einmal gültig); die übrigen werden gelöscht.
+  Heruntergeladene Dateien mit dem alten Passwort sind unbrauchbar. Es gibt keinen anderen Weg an die alten Sicherungen.
+  **Vorher die Sicherungen vom Server holen** (nächster Punkt) – fällt das alte Passwort später wieder ein, lassen sie
+  sich damit noch öffnen.
 - **Sicherungen vom Server holen** (z. B. auf einen anderen Rechner kopieren). Erst den Zielordner
   anlegen, dann den Inhalt des Server-Ordners hineinkopieren (der Punkt am Ende ist wichtig):
 
@@ -157,6 +169,11 @@ Sicherungs-Passwort) braucht Schritt A nicht. Ersetze die Dateinamen durch die d
 heruntergeladene Datei (`dienstplan-JJJJ-MM-TT.sicherung`) oder eine Nachtsicherung aus dem Ordner `backups`
 (`app-JJJJ-MM-TT.sicherung`, siehe Abschnitt 5).
 
+**Nur Sicherungen aus eigener, geschützter Ablage zurückspielen.** Die Verschlüsselung schützt vor fremdem Lesen, sie
+beweist aber nicht, woher eine Datei stammt: Wer an die Datenbank kommt, könnte eine Datei unterschieben, die sich mit
+dem Sicherungs-Passwort öffnen lässt. Im Datenbereich muss für die entschlüsselte Datei noch einmal etwa so viel Platz
+frei sein, wie die Datenbank groß ist.
+
 **A. Entschlüsseln** (nur bei `.sicherung`; du brauchst das Sicherungs-Passwort):
 
 1. Nur bei einer heruntergeladenen Datei: sie in den Datenbereich kopieren (eine Nachtsicherung liegt schon dort):
@@ -177,6 +194,12 @@ heruntergeladene Datei (`dienstplan-JJJJ-MM-TT.sicherung`) oder eine Nachtsicher
    ist beschädigt oder unvollständig.“ (eine andere Sicherung nehmen). Ohne Terminal (z. B. in einem Skript) liest das
    Programm das Passwort aus der Umgebungsvariable `BACKUP_PASSWORD` (`docker compose run --rm -e BACKUP_PASSWORD …`);
    dann steht es aber in der Befehlsgeschichte – im Normalfall lieber eintippen.
+
+   **Abbrechen?** Dann die entschlüsselte Datei wieder löschen – sie ist **unverschlüsselt**:
+
+   ```bash
+   docker compose run --rm --entrypoint sh dienstplan -c "rm -f /data/restore.db /data/restore.sicherung"
+   ```
 
 Dann die vier Schritte:
 
@@ -216,11 +239,19 @@ die Daten werden falsch oder unbrauchbar. Außerdem gehört die kopierte Datei s
 und die App kann nicht mehr in die Datenbank schreiben.
 
 **Danach das Sicherungs-Passwort prüfen:** Die wiederhergestellte Datenbank bringt das Sicherungs-Passwort mit, das zur
-Zeit der Sicherung galt. Melde dich als Träger an und prüfe unter *Datensicherung → Passwort prüfen* das aktuelle
-Passwort. Heißt es „falsch“, gilt wieder ein älteres (es wurde nach der Sicherung geändert): Ändere es mit „Passwort
-ändern“ (älteres → aktuelles), damit die nächsten Nachtsicherungen mit dem aktuellen verschlüsselt werden. Kennt niemand
-das ältere mehr, nimm „Altes Sicherungs-Passwort vergessen?“. Stammt die Sicherung von vor dem Sicherungs-Passwort,
-erscheint wieder der Hinweis „Bitte lege ein Sicherungs-Passwort fest“.
+Zeit der Sicherung galt; die Nachtsicherungen im Ordner `backups` sind dagegen mit dem zuletzt gültigen verschlüsselt.
+Melde dich als Träger an und prüfe unter *Datensicherung → Passwort prüfen* das Passwort, **das zur Zeit der Sicherung
+galt**.
+
+- Stimmt es und ist es nicht das aktuelle: *Passwort ändern* (das zur Zeit der Sicherung → das aktuelle). Die
+  Nachtsicherungen mit dem aktuellen Passwort werden dabei mitgenommen.
+- Kennt es niemand mehr: *Altes Sicherungs-Passwort vergessen?* und dabei das **aktuelle** Passwort als neues eingeben.
+  Der Server legt zuerst eine neue Sicherung an; die Nachtsicherungen, die das aktuelle Passwort öffnet, bleiben.
+  Vorher die Sicherungen vom Server holen (Abschnitt 5).
+- Nennt der Reiter danach noch Sicherungen mit einem früheren Passwort: *Umstellung fortsetzen* (Abschnitt 5).
+
+Stammt die Sicherung von vor dem Sicherungs-Passwort, erscheint wieder der Hinweis „Bitte lege ein Sicherungs-Passwort
+fest“.
 
 **Sicherungs-Passwort verloren:** Dann lässt sich keine verschlüsselte Sicherung mehr öffnen – auch nicht vom Betreiber
 oder vom Hersteller. Der laufende Dienstplan ist davon nicht betroffen. Leg sofort ein neues fest (Abschnitt 5,
@@ -6159,7 +6190,7 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
     über den Server (Abschnitt 7) steht als „Betreiber (ADMIN_RESET_PASSWORD)“ da. Zum Sicherungs-Passwort (Abschnitt 5):
     „Sicherungs-Passwort festgelegt“, „Sicherungs-Passwort geändert“, „Sicherungs-Passwort neu festgelegt (altes
     vergessen)“ und „Sicherungs-Passwort geprüft“ mit „stimmt“ oder „falsch“ (auch ein falsches altes Passwort beim
-    Ändern). Das Passwort selbst steht nie im Protokoll.
+    Ändern oder ein falsches früheres beim Fortsetzen der Umstellung). Das Passwort selbst steht nie im Protokoll.
 - **Was nicht festgehalten wird:** jeder einzelne Blick des Alltags – Anwesenheitsliste, Gruppenbuch, Wochenübersicht,
   Dienstplan, Kalender, *Mein Dienstplan*, die Kinderlisten außer der Übersicht, Zeiterfassung, Urlaub, Kasse (außer der
   Excel-Datei), die übrigen Ausdrucke, eigene Eingaben unter *Meins* (eigene Notfallkontakte, eigene Unfallmeldung). Das

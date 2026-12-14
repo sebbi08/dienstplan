@@ -9,8 +9,10 @@ import { createDb, migrateDb, type Db } from '../../server/db/client'
 import { accessLog } from '../../server/db/schema'
 import { seedDefaults } from '../../server/db/seed'
 import { DEFAULT_KDF, decryptFile, keysForFile } from '../../server/lib/backupCrypto.mjs'
+import * as accessLogService from '../../server/services/accessLog'
 import { runDailyBackup } from '../../server/services/backup'
 import { BACKUP_KDF, backupRecipient } from '../../server/services/backupEncryption'
+import { backupJobFinished, resetBackupJobs } from '../../server/services/backupJobs'
 import { todayIso } from '../../shared/domain/dates'
 import type { BackupStatusDto, SessionUser } from '../../shared/types/api'
 import { addEmployee, addUser, TEST_PASSWORD } from '../helpers/fixtures'
@@ -19,7 +21,7 @@ import { addEmployee, addUser, TEST_PASSWORD } from '../helpers/fixtures'
  * „Sicherungen verschlüsselt“ through the routes, called as Nitro would (the auto-imported helpers stubbed, the guards
  * the real ones of server/utils/auth.ts): only the Träger (backup.download) reaches them; the download is refused until
  * a Sicherungs-Passwort is set and then streams an encrypted file; setting, changing and replacing ask for the own login
- * password first.
+ * password first. Every route of the tab answers with the status; the file work runs on as a background job.
  */
 let db: Db
 let sqlite: Database.Database
@@ -48,7 +50,7 @@ type Handler = (event: H3Event) => Promise<unknown>
 const handlers: Record<string, Handler> = {}
 const ROUTES = {
   download: 'backup.get', status: 'backup/status.get', set: 'backup/password.post', change: 'backup/password.put',
-  forgotten: 'backup/password-forgotten.post', check: 'backup/check.post',
+  forgotten: 'backup/password-forgotten.post', check: 'backup/check.post', resume: 'backup/resume.post',
 }
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
@@ -95,9 +97,11 @@ describe('the routes of the Datensicherung', () => {
 
   beforeEach(() => {
     BACKUP_KDF.logN = 12
+    resetBackupJobs()
     dir = mkdtempSync(join(tmpdir(), 'dienstplan-sicherung-routen-'))
     backups = join(dir, 'backups')
     process.env.BACKUP_DIR = backups
+    process.env.BACKUP_TEMP_DIR = join(dir, 'tmp')
     ;({ db, sqlite } = createDb(join(dir, 'source', 'app.db')))
     migrateDb(db, 'server/db/migrations')
     seedDefaults(db)
@@ -105,8 +109,11 @@ describe('the routes of the Datensicherung', () => {
     leitung = addUser(db, 'leitung', 'admin', addEmployee(db, 'Lena Leitung'))
   })
 
-  afterEach(() => {
+  afterEach(async () => {
+    await backupJobFinished()
     BACKUP_KDF.logN = DEFAULT_KDF.logN
+    delete process.env.BACKUP_TEMP_DIR
+    vi.restoreAllMocks()
     sqlite.close()
   })
 
@@ -136,7 +143,9 @@ describe('the routes of the Datensicherung', () => {
     await runDailyBackup(sqlite, backups, '2026-10-04')
     expect(await refusal(call('set', provider, { ...newPassword(), currentPassword: 'falsches-Login' }).result)).toEqual([400, 'wrong_password'])
     expect(backupRecipient(db)).toBeNull()
-    expect(await call('set', provider, newPassword()).result).toEqual({ encrypted: 1, reencrypted: 0, skipped: 0, deleted: 0 })
+    expect(await call('set', provider, newPassword()).result).toMatchObject({ passwordSet: true, job: { kind: 'encrypt', running: true } })
+    await backupJobFinished()
+    expect(await call('status', provider).result).toMatchObject({ job: { running: false, result: { encrypted: 1 } } })
     expect(readdirSync(backups)).toEqual(['app-2026-10-04.sicherung'])
 
     const { event, result } = call('download', provider)
@@ -152,25 +161,41 @@ describe('the routes of the Datensicherung', () => {
     // The temporary file is gone once the answer was sent.
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(existsSync((stream as unknown as { path: string }).path)).toBe(false)
+    // In the data volume's temporary folder, not the system's.
+    expect((stream as unknown as { path: string }).path.startsWith(join(dir, 'tmp'))).toBe(true)
     expect(db.select().from(accessLog).all().map(row => row.action)).toEqual(['access.backupPasswordSet', 'list.backup'])
   })
 
-  it('changes, checks and replaces the password through the routes', async () => {
+  it('removes the encrypted temporary file when the download fails after it was made', async () => {
     await call('set', provider, newPassword()).result
+    await backupJobFinished()
+    vi.spyOn(accessLogService, 'logAccess').mockImplementationOnce(() => { throw new Error('Protokoll voll') })
+    await expect(call('download', provider).result).rejects.toThrow('Protokoll voll')
+    expect(readdirSync(join(dir, 'tmp'))).toEqual([])
+  })
+
+  it('changes, checks, replaces and continues through the routes; the jobs run in the background', async () => {
+    const job = async (run: Promise<unknown>) => {
+      await run
+      await backupJobFinished()
+      return (await call('status', provider).result as BackupStatusDto).job
+    }
+    await job(call('set', provider, newPassword()).result)
     await runDailyBackup(sqlite, backups, '2026-10-05', { recipient: backupRecipient(db) })
-    expect(await call('check', provider, { password: PASSWORD }).result).toEqual({ date: '2026-10-05' })
+    expect((await job(call('check', provider, { password: PASSWORD }).result))!.check).toEqual({ date: '2026-10-05', readable: true })
     expect(await refusal(call('check', provider, { password: 'falsches-Passwort' }).result)).toEqual([400, 'wrong_backup_password'])
     expect(await refusal(call('change', provider, { ...newPassword(NEW_PASSWORD), oldPassword: PASSWORD, currentPassword: 'falsch' }).result))
       .toEqual([400, 'wrong_password'])
-    expect(await call('change', provider, { ...newPassword(NEW_PASSWORD), oldPassword: PASSWORD }).result)
-      .toEqual({ encrypted: 0, reencrypted: 1, skipped: 0, deleted: 0 })
-    expect(await call('check', provider, { password: NEW_PASSWORD }).result).toEqual({ date: '2026-10-05' })
+    expect((await job(call('change', provider, { ...newPassword(NEW_PASSWORD), oldPassword: PASSWORD }).result))!.result)
+      .toMatchObject({ encrypted: 0, reencrypted: 1, skipped: 0, deleted: 0 })
+    expect((await job(call('check', provider, { password: NEW_PASSWORD }).result))!.check).toEqual({ date: '2026-10-05', readable: true })
+    expect(await refusal(call('resume', provider, { password: PASSWORD }).result)).toEqual([409, 'backup_nothing_to_resume'])
     expect(await refusal(call('forgotten', provider, { ...newPassword(PASSWORD), confirmLoss: false }).result)).toEqual([400, 'backup_loss_not_confirmed'])
-    expect(await call('forgotten', provider, { ...newPassword(PASSWORD), confirmLoss: true }).result)
-      .toMatchObject({ deleted: 1 })
+    expect((await job(call('forgotten', provider, { ...newPassword(PASSWORD), confirmLoss: true }).result))!.result)
+      .toMatchObject({ created: true, deleted: 1 })
     expect(readdirSync(backups)).toEqual([`app-${todayIso()}.sicherung`])
-    expect(await call('check', provider, { password: PASSWORD }).result).toEqual({ date: todayIso() })
+    expect((await job(call('check', provider, { password: PASSWORD }).result))!.check).toEqual({ date: todayIso(), readable: true })
     const status = await call('status', provider).result as BackupStatusDto
-    expect(status).toMatchObject({ passwordSet: true, encrypted: 1, plain: 0, newest: todayIso() })
+    expect(status).toMatchObject({ passwordSet: true, encrypted: 1, plain: 0, otherKey: 0, newest: todayIso() })
   })
 })

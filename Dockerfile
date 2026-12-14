@@ -36,9 +36,11 @@ WORKDIR /app
 COPY --from=build /app/.output ./.output
 COPY --from=build /app/server/db/migrations ./migrations
 # Restoring an encrypted backup (docs/BETRIEB.md § 6): the script and the crypto module it shares with the server,
-# plain Node without dependencies, at the same relative paths as in the project.
+# plain Node without dependencies, at the same relative paths as in the project. Beside them the worker thread of the
+# server's backup jobs (server/services/backupJobs.ts finds it from the working directory /app).
 COPY --from=build /app/scripts/backup-decrypt.mjs ./scripts/backup-decrypt.mjs
 COPY --from=build /app/server/lib/backupCrypto.mjs ./server/lib/backupCrypto.mjs
+COPY --from=build /app/server/lib/backupWorker.mjs ./server/lib/backupWorker.mjs
 RUN mkdir -p /data && chown -R node:node /data
 USER node
 VOLUME ["/data"]

@@ -2,7 +2,7 @@ import { todayIso } from '../../shared/domain/dates'
 import { checkpointWal, migrateDb } from '../db/client'
 import { assertSecretConfigured } from '../lib/secretBox'
 import { ensureInitialAdmin, resetAdminFromEnv, seedDefaults } from '../db/seed'
-import { runDailyBackup } from '../services/backup'
+import { clearBackupTemp, runDailyBackup } from '../services/backup'
 import { backupRecipient } from '../services/backupEncryption'
 import { runDaily } from '../services/dailyRun'
 import { runClosureTrainingHeal } from '../services/closureTrainingHeal'
@@ -59,6 +59,9 @@ export default defineNitroPlugin(() => {
   void backfillFillable(db)
     .then(judged => judged > 0 && console.info(`Judged ${judged} stored file(s) for form fields.`))
     .catch(error => console.error('Judging stored files for form fields stopped', error))
+
+  // Temporary copies of the database (download, „Passwort prüfen“) a crash may have left: gone before anything runs.
+  void clearBackupTemp().catch(error => console.error('Clearing the temporary backup folder failed', error))
 
   const backupDir = process.env.BACKUP_DIR
   if (backupDir) {

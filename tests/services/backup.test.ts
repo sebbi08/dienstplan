@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
 import { createDb, migrateDb } from '../../server/db/client'
 import { createRecipient, decryptFile } from '../../server/lib/backupCrypto.mjs'
-import { listNightlyBackups, runDailyBackup } from '../../server/services/backup'
+import { clearBackupTemp, listNightlyBackups, nightlyProblems, runDailyBackup } from '../../server/services/backup'
 
 const FAST = { logN: 12, r: 8, p: 1 }
 
@@ -115,5 +115,29 @@ describe('runDailyBackup', () => {
     expect(existsSync(join(backups, 'app-2026-10-05.db'))).toBe(false)
     sqlite.close()
   })
-})
+  it('writes today\'s encrypted backup first; an old plain file that cannot be encrypted is reported, not in the way', async () => {
+    const { sqlite, backups } = setUp()
+    await runDailyBackup(sqlite, backups, '2026-10-03')
+    // A „file“ that cannot be read as one (a folder of that name).
+    mkdirSync(join(backups, 'app-2026-10-04.db'))
+    const { recipient } = await createRecipient('Tresor-Passwort-2026', { kdf: FAST })
+    expect(await runDailyBackup(sqlite, backups, '2026-10-05', { recipient })).toBe(join(backups, 'app-2026-10-05.sicherung'))
+    expect(readdirSync(backups).sort()).toEqual(['app-2026-10-03.sicherung', 'app-2026-10-04.db', 'app-2026-10-05.sicherung'])
+    expect(nightlyProblems).toEqual([{ name: 'app-2026-10-04.db', reason: expect.stringMatching(/^E[A-Z]+$/) }])
+    // A good run clears the list.
+    rmSync(join(backups, 'app-2026-10-04.db'), { recursive: true })
+    await runDailyBackup(sqlite, backups, '2026-10-06', { recipient })
+    expect(nightlyProblems).toEqual([])
+    sqlite.close()
+  })
 
+  it('empties the temporary folder of database copies at the start', async () => {
+    const { dir } = setUp()
+    const temp = join(dir, 'tmp')
+    mkdirSync(temp)
+    writeFileSync(join(temp, 'download-1.sicherung'), 'x')
+    writeFileSync(join(temp, 'pruefung-1.db'), 'x')
+    await clearBackupTemp(temp)
+    expect(readdirSync(temp)).toEqual([])
+  })
+})

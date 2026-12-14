@@ -30,7 +30,7 @@ describe('the tab „Datensicherung“', () => {
   })
 
   it('never makes a Sicherungs-Passwort field a password field (no browser saves it as the login password)', () => {
-    for (const model of ['form.password', 'form.passwordRepeat', 'form.oldPassword']) {
+    for (const model of ['form.password', 'form.passwordRepeat', 'form.oldPassword', 'form.earlierPassword']) {
       for (const line of section.split('\n').filter(text => text.includes(`v-model="${model}"`))) {
         expect(line, line).toContain('v-bind="SECRET_INPUT"')
         expect(line, line).not.toContain('type="password"')
@@ -48,6 +48,28 @@ describe('the tab „Datensicherung“', () => {
     expect(layout).toContain("!(route.path === PRIVACY_PATH && route.query.tab === 'backup')")
     expect(layout).toContain(':title="de.backupEncryption.missingTitle"')
     expect(de.backupEncryption.missingTitle).toBe('Bitte lege ein Sicherungs-Passwort fest')
+  })
+})
+
+describe('the background jobs on the tab', () => {
+  it('polls the status every 2 seconds while a job runs, as background requests (no activity for the idle sign-out)', () => {
+    expect(section).toContain("$fetch<BackupStatusDto>('/api/backup/status', { headers: BACKGROUND_HEADERS })")
+    expect(section).toContain('if (runs) timer = setInterval(poll, 2000)')
+    expect(section).toContain('onBeforeUnmount(stopPolling)')
+  })
+
+  it('shows the progress, the result, the files left with an earlier password („Umstellung fortsetzen“) and the nightly problems', () => {
+    const t = de.backupEncryption
+    expect(t.jobRunning(t.jobs.change, 3, 14)).toBe('Sicherungen auf das neue Passwort umstellen … 3 von 14')
+    expect(section).toContain('t.jobRunning(t.jobs[job.kind], job.done, job.total)')
+    expect(section).toContain('data-testid="backup-resume"')
+    expect(section).toContain("send('/api/backup/resume', 'POST', { password: form.earlierPassword })")
+    expect(section).toContain('v-if="status?.problems.length"')
+    expect(t.skipped(2)).toContain('beschädigt oder mit einem früheren Passwort verschlüsselt')
+    // „vergessen“ claims a fresh backup only when the job made one (no claim without nightly backups).
+    expect(t.forgottenDone).not.toContain('Nachtsicherung')
+    expect(section).toContain('result?.created ? t.createdNow')
+    expect(t.forgottenError('ENOSPC')).toContain('Es wurde nichts gelöscht')
   })
 })
 

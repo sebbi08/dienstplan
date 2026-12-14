@@ -25,6 +25,7 @@
 import { createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { open, rename, rm } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 
 export const MAGIC = Buffer.from('DPSICHER', 'ascii')
@@ -51,10 +52,17 @@ export class BackupCryptoError extends Error {
   }
 }
 
-/** scrypt parameters read from a file must not make the computer work for minutes. */
+/** scrypt may use at most this much memory (128 · N · r bytes); the default needs 128 MiB. */
+const MAX_KDF_MEMORY = 256 * 1024 * 1024
+
+/**
+ * scrypt parameters read from a file (a planted one, too) must not stall the computer or exhaust its memory: at most
+ * MAX_KDF_MEMORY and p ≤ 4, so one derivation takes at most a few seconds.
+ */
 export function validKdf(kdf) {
   return Number.isInteger(kdf?.logN) && kdf.logN >= 10 && kdf.logN <= 20
-    && Number.isInteger(kdf.r) && kdf.r >= 1 && kdf.r <= 32 && Number.isInteger(kdf.p) && kdf.p >= 1 && kdf.p <= 16
+    && Number.isInteger(kdf.r) && kdf.r >= 1 && kdf.r <= 32 && Number.isInteger(kdf.p) && kdf.p >= 1 && kdf.p <= 4
+    && 128 * 2 ** kdf.logN * kdf.r <= MAX_KDF_MEMORY
 }
 
 /** Node refuses scrypt above 32 MiB by default: the limit is set per call (128 · N · r bytes, with room to spare). */
@@ -243,15 +251,45 @@ export async function decryptChunks(file, keys) {
   })()
 }
 
+/** Writes a file's data to the disk (fsync). */
+export async function syncFile(file) {
+  const handle = await open(file, 'r+')
+  try {
+    await handle.sync()
+  }
+  finally {
+    await handle.close()
+  }
+}
+
+/** Writes a folder's entries (a rename, a new file) to the disk; best effort – Windows cannot open a folder for that. */
+export async function syncDirectory(dir) {
+  let handle
+  try {
+    handle = await open(dir, 'r')
+    await handle.sync()
+  }
+  catch {
+    // EISDIR/EPERM on Windows: nothing to do there.
+  }
+  finally {
+    await handle?.close()
+  }
+}
+
 /**
  * Writes `output` from the stages (a pipeline) via `<output>.part`, renamed only when everything – a GCM tag included –
  * went through; on any error the partial file is removed and the error passed on. An existing `output` is replaced.
+ * The file's data reaches the disk before the rename, and the rename before the function returns (fsync of the file and
+ * of the folder): a caller that deletes the source afterwards never loses it to a power cut.
  */
 export async function writeAtomically(output, ...stages) {
   const partial = `${output}.part`
   try {
     await pipeline(...stages, createWriteStream(partial, { mode: 0o600 }))
+    await syncFile(partial)
     await rename(partial, output)
+    await syncDirectory(dirname(output))
   }
   catch (error) {
     await rm(partial, { force: true })
