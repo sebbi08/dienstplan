@@ -87,6 +87,7 @@ const PLAN_EDIT_ROUTES = [
   'help-outs/candidates.get.ts', 'help-outs/index.post.ts', 'plan/[year]/[month]/notifications.get.ts',
   'plan/[year]/[month]/release.post.ts', 'plan/[year]/[month]/revert.post.ts', 'plan/warning-acks.delete.ts',
   'plan/warning-acks.post.ts', 'plan/warning-rules/[id].delete.ts', 'plan/warning-rules/index.post.ts',
+  'plan/undo.post.ts', 'plan/redo.post.ts',
   'week-templates/[id]/apply.post.ts', 'week-templates/index.get.ts', 'week-templates/index.post.ts',
 ]
 
