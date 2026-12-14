@@ -257,7 +257,8 @@ describe('upgrading a filled database through migrateDb', () => {
     // The meal times of 0034 became meals in 0040 (0041 drops the columns).
     expect(sqlite.prepare('SELECT v.name, v.time FROM meals m JOIN meal_versions v ON v.meal_id = m.id WHERE m.facility_id = 1 ORDER BY v.time').all())
       .toEqual([{ name: 'Snack', time: 570 }, { name: 'Mittagessen', time: 720 }])
-    expect(sqlite.prepare('SELECT key FROM app_settings').all()).toEqual([{ key: 'contract_visible_to_admins' }])
+    // 0168 marks the one-time heal of Schließtage beside a Fortbildung as due (server/services/closureTrainingHeal.ts).
+    expect(sqlite.prepare('SELECT key FROM app_settings ORDER BY key').all()).toEqual([{ key: 'contract_visible_to_admins' }, { key: 'heal_closure_training' }])
     expect(sqlite.prepare('SELECT role, facility_id FROM users ORDER BY id').all()).toEqual([
       { role: 'provider', facility_id: 1 }, { role: 'admin', facility_id: 1 }, { role: 'terminal', facility_id: 1 },
       { role: 'observer', facility_id: null },

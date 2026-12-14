@@ -599,9 +599,9 @@ describe('Pflichttermin as Fortbildung on a Schließtag: the entry with its time
     expect(codesOf(anna, '2026-12-02')).toEqual([['vacation', null, null]])
   })
 
-  it('a Fortbildung entered by hand over a Schließtag replaces the cell, as before', () => {
+  it('a Fortbildung with times entered by hand over a Schließtag goes in beside it (2026-12-14, closureHandTraining.test.ts)', () => {
     schliesstag()
     codeEntry(anna, DAY, 'training', COURSE)
-    expect(codesOf(anna)).toEqual([['training', 540, 960]])
+    expect(codesOf(anna)).toEqual([['closure_day', null, null], ['training', 540, 960]])
   })
 })

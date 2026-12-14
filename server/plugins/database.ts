@@ -3,6 +3,7 @@ import { checkpointWal, migrateDb } from '../db/client'
 import { ensureInitialAdmin, resetAdminFromEnv, seedDefaults } from '../db/seed'
 import { runDailyBackup } from '../services/backup'
 import { runDaily } from '../services/dailyRun'
+import { runClosureTrainingHeal } from '../services/closureTrainingHeal'
 import { backfillFillable } from '../services/fillableBackfill'
 import { backfillSnapshots } from '../services/release'
 
@@ -14,6 +15,9 @@ export default defineNitroPlugin(() => {
   seedDefaults(db)
   const backfilled = backfillSnapshots(db)
   if (backfilled > 0) console.info(`Created release snapshots for ${backfilled} previously released month(s).`)
+  // Update 0168: Schließtage whose booking a Fortbildung entered by hand had replaced get it back (once).
+  const healed = runClosureTrainingHeal(db, todayIso())
+  if (healed) console.info(`Schließtag beside a Fortbildung: ${healed.booked} day(s) booked again, ${healed.linked} linked to their Pflichttermin.`)
   if (ensureInitialAdmin(db, process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD)) {
     console.info(`Initial admin "${process.env.ADMIN_USERNAME}" created.`)
   }

@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, isNull, lte, or } from 'drizzle-orm'
 import { closureAppliesTo } from '../../shared/domain/closureOnlyLeave'
 import { dateRange, daysBetween, todayIso } from '../../shared/domain/dates'
 import { isHolidayIn, type HolidayRules } from '../../shared/domain/holidays'
@@ -83,9 +83,9 @@ type Cell = { employeeId: number; date: IsoDate }
  * Mutterschutz/Beschäftigungsverbot booked in the plan is skipped even where its code is missing (bookedMaternityDates,
  * e.g. a day emptied by hand). So during a long absence of any kind no closure books anything. A closure in „Schließtag“
  * mode books nothing for someone in a year of „Urlaub nur an Schließtagen“ (closureAppliesTo: an ordinary working day for
- * them). In „Schließtag“ mode a Fortbildung made from a Pflichttermin stays and the Schließtag goes in beside it (a cell
- * holding only such entries counts as empty), so the day is the same whichever came first (eventTraining.ts). Returns
- * the cells booked.
+ * them). In „Schließtag“ mode a Fortbildung made from a Pflichttermin or one with times entered by hand stays and the
+ * Schließtag goes in beside it (a cell holding only such entries counts as empty), so the day is the same whichever came
+ * first (eventTraining.ts, entries.ts). Returns the cells booked.
  */
 function bookClosure(
   db: Db, actor: SessionUser, facilityId: number, closure: ClosureDto, staff: EmployeeRecord[], now: Date,
@@ -106,10 +106,11 @@ function bookClosure(
   for (const [employeeId, dates] of staff.length === 0 ? [] : bookedMaternityDates(db, staff.map(employee => employee.id))) {
     for (const date of dates) if (date >= closure.startDate && date <= closure.endDate) protectedCells.add(`${employeeId}|${date}`)
   }
-  // „Schließtag“ mode: a Pflichttermin's Fortbildung on the day stays, the Schließtag is booked beside it (as when the
-  // Termin comes second, eventTraining.ts); a cell holding nothing else counts as empty.
+  // „Schließtag“ mode: a Pflichttermin's Fortbildung – or one with times entered by hand – on the day stays, the
+  // Schließtag is booked beside it (as when the Fortbildung comes second, eventTraining.ts, entries.ts); a cell holding
+  // nothing else counts as empty.
   const keep = closure.mode === 'closure_day'
-    ? terminTrainingIds(db, staff.map(employee => employee.id), closure.startDate, closure.endDate)
+    ? trainingIdsBeside(db, staff.map(employee => employee.id), closure.startDate, closure.endDate)
     : new Set<number>()
   const onlyTermin = (employeeId: number, date: IsoDate) => keep.size > 0 && db.select({ id: entries.id }).from(entries)
     .where(and(eq(entries.employeeId, employeeId), eq(entries.date, date))).all().every(row => keep.has(row.id))
@@ -134,12 +135,15 @@ function bookClosure(
   return [...vacationCells, ...closureCells]
 }
 
-/** The ids of the Fortbildung entries made from a Pflichttermin (entries.calendar_event_id) of the people from–to, home entries. */
-function terminTrainingIds(db: Db, employeeIds: number[], from: IsoDate, to: IsoDate): Set<number> {
+/**
+ * The ids of the people's Fortbildung entries a Schließtag goes in beside, from–to, home entries: those made from a
+ * Pflichttermin (entries.calendar_event_id) and – since 2026-12-14 – those with times entered by hand.
+ */
+function trainingIdsBeside(db: Db, employeeIds: number[], from: IsoDate, to: IsoDate): Set<number> {
   if (employeeIds.length === 0) return new Set()
-  return new Set(db.select({ id: entries.id }).from(entries).where(and(
-    isNotNull(entries.calendarEventId), isNull(entries.helpFacilityId), inArray(entries.employeeId, employeeIds),
-    gte(entries.date, from), lte(entries.date, to),
+  return new Set(db.select({ id: entries.id }).from(entries).leftJoin(absenceCodes, eq(absenceCodes.id, entries.absenceCodeId)).where(and(
+    or(isNotNull(entries.calendarEventId), and(eq(entries.kind, 'code'), eq(absenceCodes.key, 'training'), isNotNull(entries.start), isNotNull(entries.end))),
+    isNull(entries.helpFacilityId), inArray(entries.employeeId, employeeIds), gte(entries.date, from), lte(entries.date, to),
   )).all().map(row => row.id))
 }
 

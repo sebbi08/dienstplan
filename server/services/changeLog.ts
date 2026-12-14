@@ -12,10 +12,10 @@ export function isMonthReleased(db: Db, facilityId: number, date: IsoDate): bool
   return Boolean(plan?.releasedAt)
 }
 
-/** Records a change of a released month of the facility (the plan the cell or day note belongs to). */
+/** Records a change of a released month of the facility (the plan the cell or day note belongs to); actorId null: by the app itself. */
 export function logChange(db: Db, change: {
   facilityId: number; date: IsoDate; employeeId: number | null; field: ChangeField
-  before: string; after: string; actorId: number; now: string
+  before: string; after: string; actorId: number | null; now: string
 }): void {
   if (change.before === change.after || !isMonthReleased(db, change.facilityId, change.date)) return
   db.insert(changeLog).values({

@@ -1,13 +1,13 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { closureAppliesTo } from '../../shared/domain/closureOnlyLeave'
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { parseIsoDate } from '../../shared/domain/dates'
 import { leaveAccount, leaveDaysThatFit, type HalfOnEves, type LeaveEntitlement } from '../../shared/domain/leave'
 import { employmentStart, isLeaveWorkday, type EmploymentInfo } from '../../shared/domain/targets'
-import type { IsoDate } from '../../shared/domain/types'
-import type { SessionUser } from '../../shared/types/api'
+import type { CodeKey, IsoDate } from '../../shared/domain/types'
+import type { ClosureDto, SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { absenceCodes, employees, entries } from '../db/schema'
+import { absenceCodes, closures, employees, entries } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
 import { yearEntitlement } from './leave'
@@ -81,10 +81,24 @@ export function splitLeave(db: Db, employee: EmployeeRecord, dates: IsoDate[]): 
 }
 
 /**
+ * The home facility's closure that books the person's day as creating it would have: one covering the day that frees
+ * them (closureAppliesTo: not a closure in „Schließtag“ mode in a year of „Urlaub nur an Schließtagen“), only on a
+ * working day (isLeaveWorkday: like a day holding „Krank“, a day of Langzeitkrank or Kur/Reha gets none), not on a day
+ * of a Mutterschutz booked in the plan (as bookClosure: no long absence of any kind gets one) and only since the person
+ * belongs to the facility (facilitySince). Null otherwise.
+ */
+export function bookingClosureOn(db: Db, employee: EmployeeRecord, date: IsoDate): ClosureDto | null {
+  const closure = closureOn(loadClosures(db, employee.facilityId), date)
+  if (!closure || !closureAppliesTo(employee, closure.mode, date) || !isLeaveWorkday(employee.info, date)) return null
+  if ((bookedMaternityDates(db, [employee.id]).get(employee.id) ?? []).includes(date)) return null
+  const since = db.select({ since: employees.facilitySince }).from(employees).where(eq(employees.id, employee.id)).get()?.since
+  return since != null && date < since ? null : closure
+}
+
+/**
  * A help-out day that became empty again (the other plan cleared, deleted or discarded it) gets back the home
- * facility's closure covering it, booked as creating the closure would have: only on a working day since the person
- * belongs to the facility, as leave or (for a joiner without leave left) a closure day; not a closure in „Schließtag“
- * mode in a year of „Urlaub nur an Schließtagen“ (closureAppliesTo: an ordinary working day for the person). Logged in the home facility.
+ * facility's closure covering it, booked as creating the closure would have (bookingClosureOn): as leave or (for a
+ * joiner without leave left) a closure day. Logged in the home facility.
  * Does nothing when the day is not empty or no home closure covers it.
  */
 export function rebookHomeClosure(db: Db, actor: SessionUser, employeeId: number, date: IsoDate, now: string): void {
@@ -93,13 +107,8 @@ export function rebookHomeClosure(db: Db, actor: SessionUser, employeeId: number
   if (occupied) return
   const employee = loadEmployee(db, employeeId)
   if (!employee) return
-  const closure = closureOn(loadClosures(db, employee.facilityId), date)
-  // Not on a day of Langzeitkrank or Kur/Reha: like a day holding „Krank“, it gets no closure booking; nor on a day of a
-  // Mutterschutz booked in the plan (as bookClosure: no long absence of any kind gets one).
-  if (!closure || !closureAppliesTo(employee, closure.mode, date) || !isLeaveWorkday(employee.info, date)) return
-  if ((bookedMaternityDates(db, [employeeId]).get(employeeId) ?? []).includes(date)) return
-  const since = db.select({ since: employees.facilitySince }).from(employees).where(eq(employees.id, employeeId)).get()?.since
-  if (since != null && date < since) return
+  const closure = bookingClosureOn(db, employee, date)
+  if (!closure) return
   const asLeave = closure.mode === 'vacation' && splitLeave(db, employee, [date]).vacation.length > 0
   db.insert(entries).values({
     employeeId, date, kind: 'code', shiftTemplateId: null, absenceCodeId: closureCodeId(db, asLeave ? 'vacation' : 'closure_day'),
@@ -110,4 +119,44 @@ export function rebookHomeClosure(db: Db, actor: SessionUser, employeeId: number
     facilityId: employee.facilityId, date, employeeId, field: 'entry', before: '—',
     after: describeCellDetailed(loadEntries(db, { employeeId, from: date, to: date })), actorId: actor.id, now,
   })
+}
+
+/** A Fortbildung with times (entered by hand or made from a Pflichttermin). */
+export function isTimedTraining(entry: { kind: string; codeKey: CodeKey | null; start: number | null; end: number | null }): boolean {
+  return entry.kind === 'code' && entry.codeKey === 'training' && entry.start !== null && entry.end !== null
+}
+
+/**
+ * The ids of the day's bookings of a closure in „Schließtag“ mode (closures.mode 'closure_day', home entries): those a
+ * Fortbildung with times goes in beside. A booking of an „Urlaub“ closure (also a joiner's day booked as Schließtag for
+ * want of leave) is none of them.
+ */
+export function closureDayBookingIds(db: Db, employeeId: number, date: IsoDate): Set<number> {
+  return new Set(db.select({ id: entries.id }).from(entries).innerJoin(closures, eq(closures.id, entries.closureId)).where(and(
+    eq(closures.mode, 'closure_day'), eq(entries.employeeId, employeeId), eq(entries.date, date), isNull(entries.helpFacilityId),
+  )).all().map(row => row.id))
+}
+
+/**
+ * A Fortbildung with times on a Schließtag (user decision 2026-12-14): the day keeps – or gets back – the booking of the
+ * home facility's closure in „Schließtag“ mode beside the course, the same shape a Pflichttermin's Fortbildung gets
+ * (eventTraining.ts). Books it when that closure books the person's day (bookingClosureOn), the day holds no booking of
+ * it yet and nothing but Fortbildungen with times and breaks of the own plan (a duty, a private code or another absence
+ * leaves the day as it is). Not logged here: the caller logs the cell. True when booked.
+ */
+export function bookClosureDayBeside(db: Db, employeeId: number, date: IsoDate, actorId: number | null, now: string): boolean {
+  const employee = loadEmployee(db, employeeId)
+  if (!employee) return false
+  const closure = bookingClosureOn(db, employee, date)
+  if (!closure || closure.mode !== 'closure_day') return false
+  const day = loadEntries(db, { employeeId, from: date, to: date })
+  if (!day.some(isTimedTraining) || !day.every(entry => entry.helpFacilityId === null && (isTimedTraining(entry) || entry.kind === 'break'))) {
+    return false
+  }
+  db.insert(entries).values({
+    employeeId, date, kind: 'code', shiftTemplateId: null, absenceCodeId: closureCodeId(db, 'closure_day'),
+    start: null, end: null, breakStart: null, breakEnd: null, countsAsStaff: true, note: null,
+    helpFacilityId: null, closureId: closure.id, updatedAt: now, updatedBy: actorId,
+  }).run()
+  return true
 }

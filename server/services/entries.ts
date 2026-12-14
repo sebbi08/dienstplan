@@ -18,7 +18,7 @@ import type { Db } from '../db/client'
 import { absenceCodes, dayNotes, earlySickLeaves, employees, entries, shiftTemplates } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { logChange } from './changeLog'
-import { rebookHomeClosure } from './closureBooking'
+import { bookClosureDayBeside, closureDayBookingIds, isTimedTraining, rebookHomeClosure } from './closureBooking'
 import { assertChildOf } from './employeeChildren'
 import { assertGroup, groupNames } from './groups'
 import { isHelperOn } from './helpOuts'
@@ -30,6 +30,7 @@ import { withPlainMarkers } from './release'
 type ResolvedEntry = Omit<typeof entries.$inferInsert, 'employeeId' | 'date' | 'updatedAt' | 'updatedBy' | 'closureId'>
 
 const NO_TIMES = { start: null, end: null, breakStart: null, breakEnd: null }
+const NO_IDS: ReadonlySet<number> = new Set()
 
 /**
  * „Homeoffice – zählt ohne Stempeln“ only fits an entry with working time (shift, special shift, timed code such as
@@ -304,6 +305,11 @@ export function dropStaleSickLeave(db: Db, cell: CellRef): void {
  * An input's `secondBreak` („2. Pause“) is written as a separate break entry beside the new entry in each cell
  * (checkedSecondBreak; break_overlap against a break the cell keeps). It takes the place of a replaced duty's shown
  * break (secondBreakOf); for the same duty chosen again only the 2. Pause is applied (applySecondBreak).
+ * A Fortbildung with times written by hand into a home cell on a Schließtag (user decision 2026-12-14) leaves the day's
+ * booking of a closure in „Schließtag“ mode beside it ('replace' keeps it, 'add' does not count it as a full-day
+ * absence), the shape a Pflichttermin's Fortbildung gets (eventTraining.ts); a cell that lost its booking gets it back
+ * where the closure books the person (bookClosureDayBeside). 'clear' of a cell holding such a Fortbildung leaves the
+ * Schließtag. Anything else (a shift, Urlaub, a Fortbildung without times) replaces the booking as before.
  * Returns whether days already „abwesend“ were left alone („Krank melden“ without the right, see privateCellsToSkip).
  * 'clear_duties' („Nur Dienste löschen“) removes only the duties (see clearDuties).
  */
@@ -355,6 +361,8 @@ export function applyToCells(
     || values.kind === 'special' || (values.kind === 'code' && codeCreditMode(db, values.absenceCodeId) === 'timed'))
   const isTimedCode = values?.kind === 'code' && codeCreditMode(db, values.absenceCodeId) === 'timed'
   const addedCodeKey = codeKeyOf(db, values?.absenceCodeId)
+  /** A Fortbildung with times is written: it goes in beside a Schließtag (besideClosure below). */
+  const writesTimedTraining = values !== null && isTimedTraining({ kind: values.kind, codeKey: addedCodeKey, start: values.start ?? null, end: values.end ?? null })
   const addedCreditMode: CreditMode = values?.kind === 'code' ? codeCreditMode(db, values.absenceCodeId) ?? 'none' : 'timed'
   if (isAbsence && cells.some(isHelperCell)) throw new ServiceError(400, 'help_code_not_allowed')
   const unique = [...new Map(cells.map(cell => [cellKey(cell.employeeId, cell.date), cell])).values()]
@@ -416,11 +424,19 @@ export function applyToCells(
           before: helpBefore, after: describeCellIn(tx, owner, cell, true, ownerNames), actorId: actor.id, now,
         })
       }
+      // A Fortbildung with times on a Schließtag (user decision 2026-12-14): written by hand it goes in beside the day's
+      // booking of a closure in „Schließtag“ mode, as a Pflichttermin's does (eventTraining.ts); „Leeren“ of a cell holding
+      // such a Fortbildung takes the course and leaves the Schließtag (emptying it again clears the Schließtag too).
+      const besideClosure = !helper && options.closureId == null
+        && (writesTimedTraining || (mode === 'clear' && loadEntries(tx, cellFilter).some(isTimedTraining)))
+        ? closureDayBookingIds(tx, cell.employeeId, cell.date)
+        : NO_IDS
       if (mode !== 'add') {
         // Entering a shift into a cell with VZ/Büro adds it next to them instead of removing them.
         const keepTimedCodes = mode === 'replace' && (values?.kind === 'shift' || values?.kind === 'special')
         for (const existing of loadEntries(tx, cellFilter)) {
-          const kept = (keepTimedCodes && existing.start !== null && isTargetGapCode(existing.codeKey)) || options.keep?.has(existing.id) === true
+          const kept = (keepTimedCodes && existing.start !== null && isTargetGapCode(existing.codeKey))
+            || options.keep?.has(existing.id) === true || besideClosure.has(existing.id)
           if (!kept) tx.delete(entries).where(eq(entries.id, existing.id)).run()
         }
       }
@@ -435,7 +451,9 @@ export function applyToCells(
         }
         else {
           for (const existing of day) {
-            if (existing.creditMode === 'daily_target' || isFullDayTimed(existing)) tx.delete(entries).where(eq(entries.id, existing.id)).run()
+            if ((existing.creditMode === 'daily_target' || isFullDayTimed(existing)) && !besideClosure.has(existing.id)) {
+              tx.delete(entries).where(eq(entries.id, existing.id)).run()
+            }
           }
           // „Dienst ändern: einfach den neuen Dienst wählen“: a shift or Sonderdienst replaces the overlapping ones (and
           // breaks left without a duty); what stays is checked below as before. The new duty takes over the first
@@ -485,6 +503,11 @@ export function applyToCells(
           const conflict = breakConflict(loadEntries(tx, cellFilter), secondBreak.start, secondBreak.end)
           if (conflict) throw new ServiceError(400, conflict)
           insertBreak(tx, cell, secondBreak, helper ? facilityId : null, actor, now, options.closureId ?? null)
+        }
+        // A day whose booking went earlier (a Fortbildung entered over it before 2026-12-14, or the Schließtag cleared)
+        // gets it back beside the course, where the closure books the person's day (bookClosureDayBeside).
+        if (writesTimedTraining && !helper && options.closureId == null && besideClosure.size === 0) {
+          bookClosureDayBeside(tx, cell.employeeId, cell.date, actor.id, now)
         }
       }
       logChange(tx, {
