@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DayTemplateApplyMode, DayTemplateApplyResult, GroupDto, WeekTemplateDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { dayTemplateResultToast } from '~/utils/dayTemplates'
+import { dayTemplateResultToast, RESULT_TOAST_UI, resultToastDuration } from '~/utils/dayTemplates'
 import { formatDate } from '~/utils/format'
 
 /**
@@ -73,7 +73,8 @@ async function apply() {
     })
   })
   if (!ok || !result) return
-  toast.add({ ...dayTemplateResultToast(result), duration: 10_000 })
+  const message = dayTemplateResultToast(result)
+  toast.add({ ...message, duration: resultToastDuration(message.description), ui: RESULT_TOAST_UI })
   open.value = false
 }
 </script>

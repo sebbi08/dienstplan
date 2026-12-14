@@ -779,6 +779,11 @@ describe('„Urlaub nur an Schließtagen“', () => {
       expect(refusal?.code).toBe('closure_only_template')
       expect(refusal?.details).toEqual({ name: 'Anna', year: 2026, left: 0 })
       for (const employeeId of [anna, berta]) expect(loadEntries(db, { employeeId, from: '2026-11-09', to: '2026-11-15' })).toEqual([])
+      // „Dienste ersetzen“ is refused the same way and rolls back: Berta keeps her S.
+      applyToCells(db, leitung, 1, [{ employeeId: berta, date: '2026-11-09' }], 'replace', { kind: 'shift', templateId: templateId(db, 'S') })
+      expect(catchError(() => applyWeekTemplate(db, leitung, 1, template.id, '2026-11-09', 'replace'))?.code).toBe('closure_only_template')
+      expect(loadEntries(db, { employeeId: berta, from: '2026-11-09', to: '2026-11-15' }).map(entry => entry.shortLabel)).toEqual(['S'])
+      expect(loadEntries(db, { employeeId: anna, from: '2026-11-09', to: '2026-11-15' })).toEqual([])
       // Over a closure the template writes nothing anyway (closure days are skipped).
       expect(applyWeekTemplate(db, leitung, 1, template.id, '2026-08-03')).toMatchObject({ filled: 0 })
     })

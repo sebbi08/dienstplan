@@ -3,6 +3,7 @@ import { addDays } from '#shared/domain/dates'
 import { TEMPLATE_WEEKDAYS } from '#shared/domain/weekTemplates'
 import type { DayTemplateApplyMode, GroupDto, WeekTemplateApplyResult, WeekTemplateDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { RESULT_TOAST_UI, resultToastDuration } from '~/utils/dayTemplates'
 import { formatDate } from '~/utils/format'
 import { weekTemplateResultToast } from '~/utils/weekTemplateEditor'
 
@@ -77,7 +78,8 @@ async function apply() {
   })
   if (!ok || !result) return
   // Skipped days by person and why, and the days whose Info 1 / Info 2 kept their own text.
-  toast.add({ ...weekTemplateResultToast(result), duration: 10_000 })
+  const message = weekTemplateResultToast(result)
+  toast.add({ ...message, duration: resultToastDuration(message.description), ui: RESULT_TOAST_UI })
   open.value = false
 }
 </script>

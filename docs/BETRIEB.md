@@ -1214,19 +1214,25 @@ Leitung und Träger stellen beides unter Einstellungen ein, jeweils für die Ein
     werden an jedem Tag, an dem die Vorlage für sie etwas hat, die Dienste des Tages (wie bei „Nur Dienste löschen“:
     Dienste, Sonderdienste, Pausen, VZ, Büro) durch die der Vorlage ersetzt. Genau wie bei einer Tagesvorlage (siehe
     unten, dieselbe Regel je Tag): bei einer Vorlage für eine Gruppe nur die Dienste, die für diese Gruppe zählen (ein
-    Dienst für eine andere Gruppe bleibt; überschneidet er sich, bleibt die Person an dem Tag unverändert); Arzt und
-    andere Einträge mit Uhrzeit (auch aus Terminen) bleiben, liegt so ein Eintrag in der Zeit der Vorlage, bleibt die
-    Person an dem Tag unverändert.
+    Dienst für eine andere Gruppe bleibt; überschneidet er sich, bleibt die Person an dem Tag unverändert); Arzt,
+    Termine und andere Abwesenheiten mit Uhrzeit bleiben (VZ und Büro mit Uhrzeit werden dagegen ersetzt), liegt so ein
+    Eintrag in der Zeit der Vorlage, bleibt die Person an dem Tag unverändert. Sind die Dienste eines Tages schon genau
+    die der Vorlage (Dienst, Zeiten, Pause, „zählt zur Besetzung“), bleibt der Tag, wie er ist – mit Notiz, Homeoffice
+    und „→ Gruppe“, ohne Eintrag im Änderungsprotokoll; die Meldung zählt solche Tage („… waren schon wie in der
+    Vorlage“). Auch dann gilt die Woche als aus der Vorlage gefüllt.
   - **In beiden Arten:** Tage, an denen die Vorlage für eine Person nichts hat, und Personen, die nicht in der Vorlage
     sind, bleiben unverändert – es wird nichts gelöscht. Übersprungen werden Tage mit ganztägiger Abwesenheit (Urlaub,
     Krank, Fortbildung, Schule, Sonderurlaub, ÜF …, eine längere Abwesenheit, Mutterschutz/Beschäftigungsverbot),
     Feiertage, freie Wochentage laut Vertrag, Schließtage und Tage, an denen die Person in einer anderen Einrichtung
     aushilft; das alles bleibt immer stehen. Samstag/Sonntag werden nur gefüllt, wo die Vorlage etwas hat (dann für alle
     Beschäftigten, Büro/VZ als ganzer Tag nur an einem Vertragstag). Urlaub aus einer alten Vorlage wird bei „Urlaub nur
-    an Schließtagen“ wie bisher als Ganzes abgelehnt.
+    an Schließtagen“ wie bisher als Ganzes abgelehnt (auch bei „Dienste ersetzen“: dann bleibt die ganze Woche, wie
+    sie war). Eine zusätzliche Pause, die in keinem Dienst der Vorlage an diesem Tag liegt (z. B. aus einem Dienst für
+    eine andere Gruppe, den eine Gruppenvorlage nicht übernimmt), wird beim Speichern und beim Einsetzen weggelassen.
   - **Die Meldung danach** nennt die eingetragenen Tage (bei „Dienste ersetzen“ auch, bei wie vielen Dienste ersetzt
     wurden) und die übersprungenen Tage je Person mit Grund, z. B. „Anna: Mo 12.10., Di 13.10. (abwesend); Mi 14.10.
-    (Arzttermin in der Zeit)“ (höchstens 8 Personen, dann „… und 2 weitere Personen“).
+    (Arzttermin in der Zeit)“ (höchstens 8 Personen, dann „… und 2 weitere Personen“), bei schon belegten Tagen den
+    Hinweis auf „Dienste ersetzen“. Sie bleibt länger stehen, je länger sie ist (höchstens 30 Sekunden).
   - **Freigegebener Monat:** jede geänderte Zelle steht im Änderungsprotokoll, ist im Plan als geändert markiert und
     gehört zu den Änderungen, über die beim nächsten Freigeben benachrichtigt wird – in beiden Arten.
   - **Rechte:** wer den Dienstplan bearbeiten darf, auch am Tablet beim „Dienstplan bearbeiten“.
@@ -1269,7 +1275,8 @@ anders arbeiten.
     überschneidet, bleibt die Person ganz unverändert („überschneidet sich mit einem anderen Dienst“).
     **Arzt und andere Einträge mit Uhrzeit** (auch was ein Termin mit Uhrzeit eingetragen hat) bleiben stehen, die
     Dienste daneben werden ersetzt. Liegt so ein Eintrag in der Zeit der Vorlage, wird nichts gekürzt: die Person bleibt
-    unverändert („Arzttermin in der Zeit“ bzw. „Eintrag in der Zeit“).
+    unverändert („Arzttermin in der Zeit“ bzw. „Eintrag in der Zeit“). Wer schon genau die Dienste der Vorlage hat,
+    bleibt, wie er ist (mit Notiz, Homeoffice, „→ Gruppe“), und wird in der Meldung gezählt – wie bei einer Woche.
 - **Immer übersprungen** (beide Arten): wer an dem Tag ganztägig abwesend ist (Urlaub, Fortbildung, Schule,
   Sonderurlaub, ÜF … ohne Uhrzeit, auch was ein Termin ganztägig eingetragen hat, und eine längere Abwesenheit), wer
   **Krank, Kind krank, Mutterschutz oder Beschäftigungsverbot** hat (immer, auch mit Uhrzeit; die Meldung sagt nur

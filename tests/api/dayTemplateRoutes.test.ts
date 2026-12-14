@@ -91,7 +91,7 @@ describe('Tagesvorlagen routes', () => {
 
     const body = { date: '2026-10-14', mode: 'replace' }
     expect(await refusal(() => call('apply', staff, { params: { id: saved.id }, body }))).toEqual([403, 'forbidden'])
-    expect(await call('apply', leitung, { params: { id: saved.id }, body })).toEqual({ filled: 1, skipped: [], infosKept: false })
+    expect(await call('apply', leitung, { params: { id: saved.id }, body })).toEqual({ filled: 1, unchanged: 0, skipped: [], infosKept: false })
     expect(loadEntries(db, { employeeId: anna, from: '2026-10-14', to: '2026-10-14' }).map(entry => entry.shortLabel)).toEqual(['S'])
   })
 

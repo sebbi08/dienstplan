@@ -310,7 +310,9 @@ export const SKIPPED_PEOPLE_SHOWN = 8
 /**
  * The toast after „Vorlage einsetzen“ (a week): how many days were written (and of those replaced), the skipped days
  * one line per person, grouped by reason („Anna: Mi 23.12. (kein Arbeitstag); Mo 21.12., Di 22.12. (abwesend)“; at most
- * SKIPPED_PEOPLE_SHOWN people), and the days whose Info 1 / Info 2 kept their own text. A warning when nothing was written.
+ * SKIPPED_PEOPLE_SHOWN people), a hint to „Dienste ersetzen“ when days were already filled, how many days already were
+ * as in the template ('replace'), and the days whose Info 1 / Info 2 kept their own text. A warning when nothing was
+ * written or found as in the template.
  */
 export function weekTemplateResultToast(result: WeekTemplateApplyResult): { title: string; description?: string; color: 'success' | 'warning' } {
   const t = de.weekTemplates
@@ -324,11 +326,13 @@ export function weekTemplateResultToast(result: WeekTemplateApplyResult): { titl
   const lines = [
     ...(people.length ? [t.skippedHeading, ...shown] : []),
     ...(people.length > shown.length ? [t.skippedOthers(people.length - shown.length)] : []),
+    ...(result.skippedDays.some(day => day.reason === 'occupied') ? [t.occupiedHint] : []),
+    ...(result.unchanged ? [t.unchanged(result.unchanged)] : []),
     ...(kept ? [kept] : []),
   ]
   return {
     title: t.applied(result.filled, result.replaced), ...(lines.length ? { description: lines.join('\n') } : {}),
-    color: result.filled > 0 ? 'success' : 'warning',
+    color: result.filled > 0 || result.unchanged > 0 ? 'success' : 'warning',
   }
 }
 

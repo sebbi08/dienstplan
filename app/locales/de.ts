@@ -1656,11 +1656,11 @@ export const de = {
     applyTitle: (from: string, to: string) => `Vorlage einsetzen: Woche ${from} – ${to}`,
     saveHint: 'Gespeichert werden Dienste, Sonderdienste, Pausen, VZ und Büro von Montag bis Sonntag. Urlaub, Krank, Fortbildung, Schule und Schließtage werden nicht übernommen. Info 1 und Info 2 der Tage kommen mit (nur bei einer Vorlage für die ganze Einrichtung).',
     applyHint: 'Übersprungen werden Feiertage, Schließzeiten, freie Wochentage und Tage, an denen jemand ganztägig abwesend ist (Urlaub, Krank, Fortbildung, Schule …). Tage, an denen die Vorlage für eine Person nichts hat, bleiben unverändert.',
-    applyHintMore: 'Abwesenheiten, Termine, Schließtage und Tage in einer anderen Einrichtung bleiben immer stehen. Liegt ein Arzttermin oder ein anderer Eintrag mit Uhrzeit in der Zeit der Vorlage, bleibt die Person an diesem Tag unverändert. Samstag und Sonntag werden nur gefüllt, wo die Vorlage etwas hat. Info 1 und Info 2 (nur aus Vorlagen für die ganze Einrichtung) kommen nur in leere Felder, auch an Feiertagen und Schließtagen.',
+    applyHintMore: 'Abwesenheiten, Termine, Schließtage und Tage in einer anderen Einrichtung bleiben immer stehen. Liegt ein Arzttermin, ein Termin oder eine andere Abwesenheit mit Uhrzeit in der Zeit der Vorlage, bleibt die Person an diesem Tag unverändert. Tage, die schon genau wie in der Vorlage sind, bleiben, wie sie sind (mit Notiz und Homeoffice). Samstag und Sonntag werden nur gefüllt, wo die Vorlage etwas hat. Info 1 und Info 2 (nur aus Vorlagen für die ganze Einrichtung) kommen nur in leere Felder, auch an Feiertagen und Schließtagen.',
     /** „Wie einsetzen?“ – the labels are the Tagesvorlage's (dayTemplates.modes). */
     modeHints: {
       fill: 'Wer an einem Tag schon etwas eingetragen hat, bleibt an diesem Tag unverändert.',
-      replace: 'An den Tagen der Vorlage werden Dienste, Sonderdienste, Pausen, VZ und Büro ihrer Personen durch die der Vorlage ersetzt – bei einer Vorlage für eine Gruppe nur die Dienste dieser Gruppe. Arzt und andere Einträge mit Uhrzeit bleiben.',
+      replace: 'An den Tagen der Vorlage werden Dienste, Sonderdienste, Pausen, VZ und Büro (auch mit Uhrzeit) der Personen in der Vorlage durch die der Vorlage ersetzt – bei einer Vorlage für eine Gruppe nur die Dienste dieser Gruppe. Arzt, Termine und andere Abwesenheiten mit Uhrzeit bleiben.',
     },
     name: 'Name der Vorlage', template: 'Vorlage', none: 'Noch keine Vorlagen gespeichert.',
     replaceConfirm: (name: string) => `Die Vorlage „${name}“ gibt es schon. Durch diese Woche ersetzen?`,
@@ -1681,6 +1681,10 @@ export const de = {
     skippedDays: (days: string, reason: string) => `${days} (${reason})`,
     skippedHeading: 'Übersprungen:',
     skippedOthers: (count: number) => (count === 1 ? '… und 1 weitere Person' : `… und ${count} weitere Personen`),
+    /** Replacing found days whose duties already were the template's: left as they were. */
+    unchanged: (count: number) => (count === 1 ? '1 Tag war schon wie in der Vorlage (unverändert).' : `${count} Tage waren schon wie in der Vorlage (unverändert).`),
+    /** Filling skipped occupied days: how to overwrite them. */
+    occupiedHint: 'Schon belegte Tage überschreiben: „Dienste ersetzen“ wählen.',
     rename: 'Umbenennen', deleteConfirm: (name: string) => `Vorlage „${name}“ löschen? Der Dienstplan bleibt unverändert.`,
     updated: 'Gespeichert am', employee: 'Mitarbeiter:in',
     scope: 'Für', wholeFacility: 'ganze Einrichtung',
@@ -1714,10 +1718,10 @@ export const de = {
     modes: { fill: 'Nur leere Felder füllen', replace: 'Dienste ersetzen' },
     modeHints: {
       fill: 'Wer an diesem Tag schon etwas eingetragen hat, bleibt unverändert.',
-      replace: 'Dienste, Sonderdienste, Pausen, VZ und Büro der Personen in der Vorlage werden durch die der Vorlage ersetzt – bei einer Vorlage für eine Gruppe nur die Dienste dieser Gruppe. Arzt und andere Einträge mit Uhrzeit bleiben.',
+      replace: 'Dienste, Sonderdienste, Pausen, VZ und Büro (auch mit Uhrzeit) der Personen in der Vorlage werden durch die der Vorlage ersetzt – bei einer Vorlage für eine Gruppe nur die Dienste dieser Gruppe. Arzt, Termine und andere Abwesenheiten mit Uhrzeit bleiben.',
     },
     applyHint: 'Übersprungen werden Personen, die an diesem Tag ganztägig abwesend sind (Urlaub, Krank, Fortbildung, Schule …) oder nicht arbeiten, sowie Feiertage und Schließtage.',
-    applyHintMore: 'Abwesenheiten, Termine, Schließtage und Tage in einer anderen Einrichtung bleiben immer stehen. Liegt ein Arzttermin oder ein anderer Eintrag mit Uhrzeit in der Zeit der Vorlage, bleibt die Person unverändert. Samstag und Sonntag wie bei Wochenvorlagen. Info 1 und Info 2 (nur aus Vorlagen für die ganze Einrichtung) kommen nur in leere Felder.',
+    applyHintMore: 'Abwesenheiten, Termine, Schließtage und Tage in einer anderen Einrichtung bleiben immer stehen. Liegt ein Arzttermin, ein Termin oder eine andere Abwesenheit mit Uhrzeit in der Zeit der Vorlage, bleibt die Person unverändert. Wer schon genau die Dienste der Vorlage hat, bleibt, wie er ist (mit Notiz und Homeoffice). Samstag und Sonntag wie bei Wochenvorlagen. Info 1 und Info 2 (nur aus Vorlagen für die ganze Einrichtung) kommen nur in leere Felder.',
     apply: 'Einsetzen',
     applied: (filled: number) => (filled === 1 ? '1 Person eingetragen' : `${filled} Personen eingetragen`),
     /** „Übersprungen: Anna (abwesend), Ben (kein Arbeitstag)“. */
@@ -1730,6 +1734,9 @@ export const de = {
       gone: 'nicht mehr in der Einrichtung bzw. Gruppe',
     },
     infoKept: 'Info nicht übernommen (schon etwas eingetragen).',
+    /** Replacing found people whose duties already were the template's: left as they were. */
+    unchanged: (count: number) => (count === 1 ? '1 Person hatte schon die Dienste der Vorlage (unverändert).' : `${count} Personen hatten schon die Dienste der Vorlage (unverändert).`),
+    occupiedHint: 'Schon belegte Felder überschreiben: „Dienste ersetzen“ wählen.',
   },
   contract: {
     title: 'Vertragsangaben (TVöD SuE)', personnelNumber: 'Personalnummer', personnelNumberShort: (number: string) => `Pers.-Nr. ${number}`,

@@ -3207,6 +3207,8 @@ export interface WeekTemplateApplyResult {
   filled: number
   /** Of those, the days whose duties were replaced („Dienste ersetzen“; always 0 when only empty fields are filled). */
   replaced: number
+  /** Days left as they were, their duties already being the template's („Dienste ersetzen“; not counted as filled). */
+  unchanged: number
   /** Template days left out (skippedDays.length). */
   skipped: number
   /**
@@ -3227,10 +3229,10 @@ export type DayTemplateApplyMode = 'fill' | 'replace'
 
 /**
  * Why a person of a Tagesvorlage (or a person's day of a week template) was left out: absent (Krank and the other
- * private codes, a whole-day absence, a long absence), no day to fill (not employed, no contract day, public holiday, full Elternzeit), a closure, the cell already
- * filled ('fill'), a day helping out in another facility, an Arzt ('doctor_overlap') or another timed entry
- * ('entry_overlap') inside the template's working time ('replace'), any other clash with what stays in the cell
- * ('conflict'), or no longer in the facility or the template's group.
+ * private codes, a whole-day absence, a long absence), no day to fill (not employed, no contract day, public holiday,
+ * full Elternzeit), a closure, the cell already filled ('fill'), a day helping out in another facility, an Arzt
+ * ('doctor_overlap') or another timed entry ('entry_overlap') inside the template's working time ('replace'), any other
+ * clash with what stays in the cell ('conflict'), or no longer in the facility or the template's group.
  */
 export type DayTemplateSkipReason =
   | 'absent' | 'day_off' | 'closure' | 'occupied' | 'elsewhere' | 'doctor_overlap' | 'entry_overlap' | 'conflict' | 'gone'
@@ -3238,6 +3240,8 @@ export type DayTemplateSkipReason =
 export interface DayTemplateApplyResult {
   /** People whose day was filled (or whose duties were replaced). */
   filled: number
+  /** People left as they were because their duties already were the template's („Dienste ersetzen“). */
+  unchanged: number
   skipped: { employeeId: number; name: string; reason: DayTemplateSkipReason }[]
   /** Info 1 or Info 2 of the day already held another text and kept it. */
   infosKept: boolean

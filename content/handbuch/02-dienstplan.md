@@ -103,8 +103,10 @@ Vorlage und die Art wählen:
 
 In beiden Fällen bleiben Tage, an denen die Vorlage für eine Person nichts hat, unverändert. Urlaub, Krank,
 Fortbildung, Schule und andere Abwesenheiten, Feiertage, Schließzeiten, freie Wochentage und Tage in einer anderen
-Einrichtung werden übersprungen. Liegt ein Arzttermin oder ein anderer Eintrag mit Uhrzeit in der Zeit der Vorlage,
-bleibt die Person an diesem Tag unverändert. Die Meldung danach sagt, welche Tage bei wem übersprungen wurden und warum.
+Einrichtung werden übersprungen. Liegt ein Arzttermin, ein Termin oder eine andere Abwesenheit mit Uhrzeit in der
+Zeit der Vorlage, bleibt die Person an diesem Tag unverändert. Tage, die schon genau wie in der Vorlage sind, bleiben,
+wie sie sind (auch mit Notiz und Homeoffice). Die Meldung danach sagt, welche Tage bei wem übersprungen wurden und
+warum.
 
 **Tagesvorlagen** sind ein einzelner Tag, zum Beispiel der Tag der Teamsitzung, an dem alle anders arbeiten:
 

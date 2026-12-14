@@ -144,7 +144,7 @@ describe('Tagesvorlagen (day templates)', () => {
     expect(cell(dora, day)).toEqual(['8:00–16:00'])
     expect(loadEntries(db, { employeeId: dora, from: day, to: day })[0]).toMatchObject({ kind: 'special', breakStart: 720, breakEnd: 750, note: 'Teamsitzung' })
     expect(result).toEqual({
-      filled: 1, infosKept: false,
+      filled: 1, unchanged: 0, infosKept: false,
       skipped: [
         { employeeId: anna, name: 'Anna', reason: 'occupied' },
         { employeeId: berta, name: 'Berta', reason: 'absent' },
@@ -169,7 +169,7 @@ describe('Tagesvorlagen (day templates)', () => {
     expect(cell(carl, day)).toEqual(['8:00–16:00'])
     expect(cell(dora, day)).toEqual(['F1', 'Arzt 15:00–16:00'])
     expect(result).toEqual({
-      filled: 2, infosKept: false,
+      filled: 2, unchanged: 0, infosKept: false,
       skipped: [{ employeeId: berta, name: 'Berta', reason: 'absent' }, { employeeId: dora, name: 'Dora', reason: 'doctor_overlap' }],
     })
   })
@@ -194,7 +194,7 @@ describe('Tagesvorlagen (day templates)', () => {
     expect(cell(carl, day)).toEqual(['Krank'])
     expect(cell(dora, day)).toEqual(['8:00–12:00', 'Fortbildung 13:00–14:00'])
     expect(result).toEqual({
-      filled: 2, infosKept: false,
+      filled: 2, unchanged: 0, infosKept: false,
       skipped: [{ employeeId: berta, name: 'Berta', reason: 'absent' }, { employeeId: carl, name: 'Carl', reason: 'absent' }],
     })
     // A Termin inside the new duty: the person is left alone with a reason, nothing is cut.
@@ -218,7 +218,7 @@ describe('Tagesvorlagen (day templates)', () => {
       entries: [meeting(anna), { employeeId: berta, weekday: 0, kind: 'code', codeId: codeId(db, 'office') }],
     })
     expect(applyDayTemplate(db, admin, 1, template.id, saturday, 'fill')).toEqual({
-      filled: 1, infosKept: false, skipped: [{ employeeId: berta, name: 'Berta', reason: 'day_off' }],
+      filled: 1, unchanged: 0, infosKept: false, skipped: [{ employeeId: berta, name: 'Berta', reason: 'day_off' }],
     })
     expect(cell(anna, saturday)).toEqual(['8:00–16:00'])
   })
@@ -248,7 +248,7 @@ describe('Tagesvorlagen (day templates)', () => {
     expect(note(day)).toMatchObject({ info1: 'Teamsitzung', info2: 'Ausflug' })
     // A day without duties to write still gets the infos (as a week template does on a holiday).
     expect(applyDayTemplate(db, admin, 1, template.id, '2026-12-25', 'fill')).toEqual({
-      filled: 0, infosKept: false, skipped: [{ employeeId: anna, name: 'Anna', reason: 'day_off' }],
+      filled: 0, unchanged: 0, infosKept: false, skipped: [{ employeeId: anna, name: 'Anna', reason: 'day_off' }],
     })
     expect(note('2026-12-25')).toMatchObject({ info1: 'Teamsitzung', info2: 'Kita zu ab 14 Uhr' })
   })
@@ -329,7 +329,7 @@ describe('Tagesvorlagen per group', () => {
     expect(labels(anna, day)).toEqual(['F1', 'VZ 14:00–15:00'])
     expect(labels(berta, day)).toEqual(['F1', '15:00–17:00'])
     expect(labels(carl, day)).toEqual(['S'])
-    expect(result).toEqual({ filled: 1, infosKept: false, skipped: [{ employeeId: anna, name: 'Anna', reason: 'conflict' }] })
+    expect(result).toEqual({ filled: 1, unchanged: 0, infosKept: false, skipped: [{ employeeId: anna, name: 'Anna', reason: 'conflict' }] })
   })
 
   it('skips a day helping out in another facility and a member who moved to another group', () => {
