@@ -1,0 +1,311 @@
+import { ACCESS_ACTION_LABELS, ACCESS_DEVICE_LABELS, ACCESS_SUBJECT_LABELS, FOLDER_LOG_LABELS, ROLE_LOG_LABELS } from './accessLog'
+import { GENDER_LABELS } from './staffLists'
+
+/**
+ * „Datenauskunft“ (Art. 15/20 DSGVO, user decision 2026-12-14): the texts and column names of the ZIP that
+ * server/services/dataExport.ts builds for one child or one employee – the readable „Übersicht.pdf“, the files under
+ * „Daten“ (one JSON with everything, a CSV per area) and the stored files under „Dokumente“. Only the Träger makes it
+ * (Mehr → Datenschutz & Löschen → Datenauskunft, the right retention.delete).
+ */
+
+/** Whose data: a child (with its contacts), an employee (with their accounts), or an account without an employee. */
+export const DATA_EXPORT_KINDS = ['child', 'employee', 'user'] as const
+export type DataExportKind = typeof DATA_EXPORT_KINDS[number]
+
+/** A person the Träger can choose on „Datenauskunft“ (GET /api/retention/export-people). */
+export interface DataExportPerson {
+  kind: DataExportKind
+  id: number
+  /** „Müller, Mia“ (a child), „Anna Beispiel“ (an employee), the user name (an account without employee). */
+  name: string
+  /** Birth date (child), facility, status: to tell people of the same name apart. */
+  detail: string
+}
+
+/**
+ * Marks on an area or a row – the Träger checks these before handing the file over (Art. 15 Abs. 4 DSGVO: the rights
+ * of others; redacting is the Träger's job, the app marks only):
+ * - `others`: the entry also concerns other people (an accident report naming another child, a group book text about
+ *   several children, team minutes, the person's own accesses to other records …);
+ * - `confidential`: kept confidential in the app (a confidential document, the note of a parent meeting, a contact ban);
+ * - `recipients`: who opened or changed the data – the recipients of Art. 15 Abs. 1 lit. c DSGVO; names other accounts.
+ */
+export const DATA_EXPORT_MARKS = ['others', 'confidential', 'recipients'] as const
+export type DataExportMark = typeof DATA_EXPORT_MARKS[number]
+
+export const DATA_EXPORT_MARK_LABELS: Record<DataExportMark, string> = {
+  others: 'enthält Daten anderer Personen – vor Herausgabe prüfen',
+  confidential: 'vertraulich – vor Herausgabe prüfen',
+  recipients: 'Empfänger und Zugriffe (Art. 15 Abs. 1 lit. c DSGVO) – nennt Konten anderer Personen',
+}
+
+/** Secrets are never exported, only whether one is set. */
+export const SECRET_SET = 'gesetzt'
+export const SECRET_NOT_SET = 'nicht gesetzt'
+
+/** The folders of the ZIP. */
+export const DATA_FOLDER = 'Daten'
+export const DOCUMENT_FOLDER = 'Dokumente'
+/** Files marked confidential go into this sub-folder of „Dokumente“, so they stand apart. */
+export const CONFIDENTIAL_FOLDER = 'Vertraulich – vor Herausgabe prüfen'
+export const OVERVIEW_PDF = 'Übersicht.pdf'
+/** The same Übersicht as a web page, when the PDF could not be made (the browser can print it). */
+export const OVERVIEW_HTML = 'Übersicht.html'
+export const DATA_JSON = 'datenauskunft.json'
+
+/**
+ * Rows of one area shown in the Übersicht at most; the CSV and the JSON always hold all of them (the Übersicht says
+ * how many more there are and in which file).
+ */
+export const OVERVIEW_MAX_ROWS = 250
+/** Characters of one value shown in the Übersicht at most (long texts: JSON of protocols, form answers). */
+export const OVERVIEW_MAX_TEXT = 1500
+
+/** The kind of person, for the header. */
+export const DATA_EXPORT_KIND_LABELS: Record<DataExportKind, string> = {
+  child: 'Kind', employee: 'Mitarbeiter/in', user: 'Zugang ohne Mitarbeiter-Eintrag',
+}
+
+/** The Hinweise at the end of the Übersicht (and in the JSON). */
+export function dataExportHints(kind: DataExportKind): string[] {
+  return [
+    'Diese Datei enthält alle in der App gespeicherten Daten zu der Person (Auskunft nach Art. 15 DSGVO) und dieselben Daten maschinenlesbar im Ordner „Daten“ (Art. 20 DSGVO): eine JSON-Datei mit allem und je Bereich eine CSV-Datei (UTF-8, Semikolon, für Excel). Gespeicherte Dateien stehen im Ordner „Dokumente“.',
+    ...(kind === 'child'
+      ? ['Die Kontaktpersonen sind Daten der Eltern bzw. der genannten Personen; sie gehören zur Kinderakte. Kontaktpersonen, die nicht sorgeberechtigt sind, sind als Daten anderer Personen markiert.']
+      : []),
+    `Ausnahme 1 – Geheimnisse: Passwörter, PINs und vergleichbare Schlüssel werden nie ausgegeben, nur „${SECRET_SET}“ oder „${SECRET_NOT_SET}“.`,
+    `Ausnahme 2 – Daten anderer Personen: Einträge, die auch andere Personen betreffen, sind enthalten, aber markiert mit „${DATA_EXPORT_MARK_LABELS.others}“. Schwärzen oder Weglassen ist Aufgabe des Trägers (Art. 15 Abs. 4 DSGVO).`,
+    `Vertrauliche Dokumente und Notizen sind markiert mit „${DATA_EXPORT_MARK_LABELS.confidential}“; vertrauliche Dateien stehen im Ordner „Dokumente/${CONFIDENTIAL_FOLDER}“.`,
+    `Wer die Daten geöffnet oder geändert hat (Zugriffsprotokoll, Änderungsprotokolle, „geändert von“), gehört zur Auskunft über die Empfänger (Art. 15 Abs. 1 lit. c DSGVO); diese Bereiche sind markiert mit „${DATA_EXPORT_MARK_LABELS.recipients}“. Das Zugriffsprotokoll reicht 12 Monate zurück.`,
+    'Gemeinsame Texte (Gruppenbuch, Protokolle der Teamsitzungen, Notizen der Einrichtung, Infozeilen des Dienstplans) wurden nach dem Namen durchsucht. Die Treffer können auch eine andere Person mit demselben Namen meinen, und eine Erwähnung mit Spitznamen oder Abkürzung wird nicht gefunden.',
+    ...(kind === 'child' ? [] : [
+      'Unter „Als Bearbeiter erfasst“ steht nur, wie oft die Person als Bearbeiter bei Daten anderer Personen eingetragen ist (z. B. Dokumente hochgeladen); diese Daten selbst gehören nicht zur Auskunft.',
+    ]),
+    `Die Übersicht zeigt je Bereich höchstens ${OVERVIEW_MAX_ROWS} Einträge und lange Texte gekürzt; vollständig steht alles in den Dateien im Ordner „Daten“.`,
+    'Die Datei enthält besonders schützenswerte Daten. Gib sie nur sicher heraus – ausgedruckt oder auf einem verschlüsselten USB-Stick –, nicht als gewöhnliche E-Mail. Die App speichert sie nicht; das Erstellen steht im Zugriffsprotokoll.',
+  ]
+}
+
+/** What a person is, for the choice on the page. */
+export const CHILD_STATUS_LABELS = {
+  active: 'aktiv', future: 'künftig', waitlist: 'Vormerkung', left: 'abgemeldet', moved: 'in andere Einrichtung verschoben',
+} as const
+export type ChildExportStatus = keyof typeof CHILD_STATUS_LABELS
+export const EMPLOYEE_STATUS_LABELS = { active: 'aktiv', left: 'ausgeschieden', account: 'nur Zugang' } as const
+export type EmployeeExportStatus = keyof typeof EMPLOYEE_STATUS_LABELS
+
+/** Minutes after midnight shown as „07:30“ (per column key; `table.key` for a key that means something else elsewhere). */
+export const TIME_OF_DAY_KEYS: ReadonlySet<string> = new Set([
+  'start', 'end', 'breakStart', 'breakEnd', 'arrived', 'left', 'plannedPickup', 'leftAt', 'formStart', 'visitStart', 'from', 'to',
+  'offline_stamps.minutes',
+])
+/** Minutes as a duration „38:30 Std.“. */
+export const DURATION_KEYS: ReadonlySet<string> = new Set(['weeklyMinutes', 'partTimeWeeklyMinutes', 'balance_adjustments.minutes'])
+/** A bitmask of weekdays (bit 0 = Monday). */
+export const WORKDAY_KEYS: ReadonlySet<string> = new Set(['workdays', 'partTimeWorkdays'])
+export const WEEKDAY_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+
+/**
+ * German column names, by the column's key in the schema. A key that names something else in one table has an entry
+ * `table.key` (the SQL table name) that wins. tests/services/dataExport.test.ts fails for an exported column without one.
+ */
+export const COLUMN_LABELS: Record<string, string> = {
+  id: 'Nr.', absence: 'Abwesenheit', absenceCodeId: 'Code', accidentDoctor: 'Arztbesuch', accidentReportedOn: 'an Unfallkasse gemeldet am',
+  accidentUnfit: 'arbeitsunfähig', accountHolder: 'Kontoinhaber', action: 'Aktion', active: 'aktiv', actor: 'durch', actorId: 'geändert von',
+  actorName: 'Wer', actorUserId: 'Konto', actualBirth: 'tatsächliche Geburt', address: 'Anschrift', admissionStatus: 'Aufnahmestatus',
+  after: 'nachher', allergies: 'Allergien', announcedBy: 'angekündigt von', answeredOn: 'Antwort am', answers: 'Antworten',
+  applicantVisitId: 'Bewerbung', appliedAt: 'übernommen am', arrived: 'gekommen', arrivesNextDay: 'erst ab dem Folgetag in der neuen Einrichtung',
+  at: 'Zeitpunkt', audience: 'sichtbar für', authorityNotifiedOn: 'Aufsichtsbehörde benachrichtigt am', balanceFrom: 'Stundenkonto ab',
+  banBooked: 'Beschäftigungsverbot eingetragen', banCheckedOn: 'Beschäftigungsverbot geprüft am', banFrom: 'Beschäftigungsverbot von',
+  banNote: 'Beschäftigungsverbot Notiz', banTo: 'Beschäftigungsverbot bis', before: 'vorher', birthDate: 'Geburtsdatum',
+  birthday: 'Geburtstag', birthYear: 'Geburtsjahr', breakEnd: 'Pause bis', breakMode: 'Pausen', breakStart: 'Pause von',
+  breastfeedingUntil: 'Stillzeit bis', broughtBy: 'gebracht von', bundle: 'Rechte-Bündel', by: 'durch', byName: 'durch',
+  calendarEventId: 'Termin', canEditChildren: 'darf Kinderakten pflegen (alt)', careTypeId: 'Betreuungsart',
+  careTypeReviewSince: 'Betreuungsart zu bestätigen seit', carriedOverDays: 'übertragene Tage', certificate: '§ 72a SGB VIII',
+  certificateDate: 'Datum des Zeugnisses', changedAt: 'geändert am', changedBy: 'geändert von', changedByEmployeeId: 'geändert von (Person)',
+  changedByName: 'geändert von (Name)', changedByUserId: 'geändert von (Konto)', changedItemIds: 'geänderte Fragen', changes: 'Änderungen',
+  checkedAt: 'geprüft am', checkedBy: 'geprüft von', childBirthDate: 'Geburtsdatum des Kindes', childFirstName: 'Vorname des Kindes',
+  childId: 'Kind', childLastName: 'Nachname des Kindes', childName: 'Name des Kindes', city: 'Ort', clientId: 'Kennung am Tablet',
+  clockSkewMinutes: 'Uhr des Tablets abweichend (Minuten)', closureId: 'Schließzeit', closureOnlyContract: 'vertraglicher Urlaubsanspruch',
+  closureOnlyContractDays: 'eigener Urlaubsanspruch (Tage)', closureOnlyFromYear: 'Urlaub nur an Schließtagen ab',
+  closureOnlyUntilYear: 'Urlaub nur an Schließtagen bis', completedOn: 'beendet am', confidential: 'vertraulich',
+  confirmedAt: 'bestätigt am', consent: 'Einwilligung', consentAt: 'erfasst am', consentBy: 'erfasst von', consentDate: 'Datum der Einwilligung',
+  consentArtworkDisplay: '(alt) Kunstwerke ausstellen', consentGroupWorkWithNames: '(alt) Gruppenarbeiten mit Namen',
+  consentInsectRepellent: '(alt) Insektenschutz', consentPhotosDisplay: '(alt) Fotos aushängen',
+  consentPhotosForeignPortfolios: '(alt) Fotos in fremden Portfolios', consentPhotosInternalEvents: '(alt) Fotos bei internen Festen',
+  consentPhotosNamesBirthdaysDisplay: '(alt) Fotos mit Namen und Geburtstag', consentSignalPhotos: '(alt) Fotos über Signal',
+  consentWhatsappContact: '(alt) Kontakt über WhatsApp', consentWhatsappParentGroup: '(alt) WhatsApp-Elterngruppe',
+  consentWhatsappPhotos: '(alt) Fotos über WhatsApp', consentsReviewSince: 'Einwilligungen zu bestätigen seit',
+  consentsUpdatedAt: 'Einwilligungen geändert am', consentsUpdatedBy: 'Einwilligungen geändert von', contactBan: 'Kontaktverbot',
+  contactBanNote: 'Kontaktverbot Notiz', contactsReviewSince: 'Kontakte zu bestätigen seit', contactsUpdatedAt: 'Kontakte geändert am',
+  contactsUpdatedBy: 'Kontakte geändert von', content: 'Aufbau des Bogens', contractReviewSince: 'Betreuungsvertrag zu bestätigen seit',
+  countsAsStaff: 'zählt zum Personal', countsOnly: 'nur Kinderzahlen', coverageRuleId: 'Pflichtdienst', createdAt: 'angelegt am',
+  createdBy: 'angelegt von', createdByEmployeeId: 'angelegt von (Person)', createdByName: 'angelegt von (Name)',
+  createdByUserId: 'angelegt von (Konto)', date: 'Datum', dayId: 'Anwesenheitstag', days: 'Tage', decidedAt: 'entschieden am',
+  decidedBy: 'entschieden von', decisionNote: 'Begründung', decisionSeenAt: 'Entscheidung gesehen am', declinedAt: 'abgelehnt am',
+  declineReason: 'Grund der Ablehnung', deletedAt: 'gelöscht am', denomination: 'Konfession', desiredStart: 'gewünschter Beginn',
+  detail: 'Detail', device: 'Gerät', disability: 'Schwerbehinderung', disabilityDegree: 'Grad der Behinderung',
+  disabilityEqual: 'gleichgestellt', disabilityUntil: 'Schwerbehinderung gültig bis', disabledDependent: 'mit Behinderung, auf Hilfe angewiesen',
+  disease: 'Krankheit', documentDate: 'Datum des Dokuments', documentsReviewIds: 'neu einzureichende Dokumente',
+  documentsReviewSince: 'Dokumente zu bestätigen seit', documentTypeId: 'Dokumentart', doneByEmployeeId: 'erledigt von (Person)',
+  doneByName: 'erledigt von (Name)', doneByUserId: 'erledigt von (Konto)', doneOn: 'erledigt am', dueDate: 'bis', editedAt: 'bearbeitet am',
+  editedBy: 'bearbeitet von', educatorEmployeeId: 'Erzieher/in', educatorName: 'Erzieher/in (Name)', effect: 'Wirkung', email: 'E-Mail',
+  emergencyRank: 'Notfall-Reihenfolge', employedSince: 'beschäftigt seit', employeeChildId: 'Kind (Kind krank)', employeeId: 'Mitarbeiter/in',
+  employmentBan: 'Beschäftigungsverbot', end: 'Ende', endDate: 'bis', ended: 'beendet', endedOn: 'beendet am', entryDate: 'Aufnahme am',
+  entryId: 'Eintrag', entryVersion: 'Fassung', eventId: 'Termin', expectedBirth: 'voraussichtliche Geburt',
+  extendedAfter: 'Schutzfrist verlängert (12 Wochen)', facilityId: 'Einrichtung', facilitySince: 'in der Einrichtung seit',
+  failedLogins: 'fehlgeschlagene Anmeldungen', familyName: 'Familie', field: 'Feld', fileName: 'Dateiname', fileSha256: 'Prüfsumme (SHA-256)',
+  fileSize: 'Dateigröße', fillable: 'ausfüllbares PDF', firstName: 'Vorname', fixedTermUntil: 'befristet bis', folder: 'Ordner',
+  formDate: 'Datum', formId: 'Bogen', formParticipants: 'Teilnehmer', formStart: 'Uhrzeit', found: 'gefunden', from: 'von',
+  fromChildId: 'bisherige Akte', fromDate: 'ab', fromFacilityId: 'bisherige Einrichtung', fromFacilityName: 'bisherige Einrichtung (Name)',
+  fullCredit: 'volle Dauer angerechnet', futureSchoolContactId: 'künftige Schule', gender: 'Geschlecht', granted: 'erteilt',
+  grantedAt: 'freigeschaltet am', grantedBy: 'freigeschaltet von', groupId: 'Gruppe', guidedByEmployeeId: 'geführt von',
+  guidedByName: 'geführt von (Name)', healthInsurer: 'Krankenkasse', healthOfficeNotifiedOn: 'Gesundheitsamt benachrichtigt am',
+  healthReviewSince: 'Gesundheit zu bestätigen seit', healthUpdatedAt: 'Gesundheit geändert am', healthUpdatedBy: 'Gesundheit geändert von',
+  helpFacilityId: 'aushelfend in', homeOffice: 'Homeoffice', iban: 'IBAN', infectionBriefingDate: 'Belehrung Infektionsschutz am',
+  info1: 'Info 1', info2: 'Info 2', infoMeetingDate: 'Infogespräch am', infoVisitId: 'Infogespräch', initial: 'Stand vor dem Verlauf',
+  inspectedOn: 'eingesehen am', inspectionCertificate: 'Führungszeugnis (§ 72a)', inspectionCleanup: 'zu löschen (nur Einsicht)',
+  inspectionTypeId: 'Pflichtdokument (nur Einsicht)', invitedOn: 'eingeladen am', isGuardian: 'sorgeberechtigt', jobKey: 'Tätigkeit',
+  jobOther: 'Tätigkeit (frei)', keepCareType: 'Betreuungsart übernommen', keepConsents: 'Einwilligungen übernommen',
+  keepContacts: 'Kontakte übernommen', keepDocuments: 'Dokumente übernommen', keepHealth: 'Gesundheit übernommen',
+  keepKeyEducator: 'Bezugserzieher übernommen', keyEducatorId: 'Bezugserzieher/in', keyEducatorReviewSince: 'Bezugserzieher zu bestätigen seit',
+  kind: 'Art', label: 'Bezeichnung', lastName: 'Nachname', left: 'gegangen', leftAt: 'gegangen um', leftOn: 'ausgeschieden/abgemeldet am',
+  legacySourceVisibility: '(alt) Sichtbarkeit', legacyVisibility: '(alt) Sichtbarkeit', lockedUntil: 'gesperrt bis',
+  masterUpdatedAt: 'Stammdaten geändert am', masterUpdatedBy: 'Stammdaten geändert von', mayApplyPlaster: '(alt) Pflaster',
+  mayApplySunscreen: '(alt) Sonnencreme', mayPickUp: 'darf abholen', mayTakeTemperature: '(alt) Fieber messen', mealId: 'Mahlzeit',
+  measlesProof: 'Masernschutz nachgewiesen', measlesProofDate: 'Masernschutz am', medications: 'Medikamente', meetingId: 'Teamsitzung',
+  mentorEmployeeId: 'Mentor/in', mimeType: 'Dateityp', minutes: 'Minuten', miscarriageOn: 'Fehlgeburt am', miscarriageWaived: 'Schutz abgelehnt',
+  miscarriageWeek: 'Schwangerschaftswoche', missing: 'fehlend', month: 'Monat', movedByName: 'verschoben von (Name)',
+  movedByUserId: 'verschoben von', movedFrom: 'übernommen aus', mustChangePassword: 'muss Passwort ändern', name: 'Name',
+  nationality: 'Staatsangehörigkeit', newContract: 'neuer Betreuungsvertrag bestätigt', noRelevantEntry: 'keine einschlägige Eintragung',
+  note: 'Notiz', notes: 'Notizen', notifiedOn: 'mitgeteilt am', objectId: 'betroffener Eintrag (Nr.)', offline: 'offline erfasst',
+  onsetDate: 'Beginn der Erkrankung', openedAt: 'geöffnet am', origin: 'Ort (verschlüsselt)', paidOut: 'ausgezahlt',
+  parentMeetingId: 'Elterngespräch', participants: 'Teilnehmer', partTimeWeeklyMinutes: 'Teilzeit (Wochenstunden)',
+  partTimeWorkdays: 'Teilzeit (Arbeitstage)', passwordHash: 'Passwort', payGroup: 'Entgeltgruppe', payLevel: 'Stufe', pdfId: 'PDF-Formular',
+  pediatricianName: 'Kinderarzt / Praxis', pediatricianPhone: 'Telefon Kinderarzt', period: 'Zeitraum', personnelNumber: 'Personalnummer',
+  phone: 'Telefon', phone2: 'Telefon 2', phoneHome: 'Telefon privat', phoneMobile: 'Handy', phoneWork: 'Telefon Arbeit',
+  physicianReported: 'Arzt hat gemeldet', pickedUpBy: 'abgeholt von', pickedUpConfirmedWith: 'Rücksprache mit',
+  pickedUpContactId: 'abgeholt von (Kontaktperson)', pickedUpOther: 'nicht hinterlegte Person', pinFailed: 'falsche PIN-Eingaben',
+  pinHash: 'Tablet-PIN', pinLockedUntil: 'PIN gesperrt bis', pinLockLevel: 'PIN-Sperrstufe', plannedEntryDate: 'geplante Aufnahme',
+  plannedPickup: 'geplante Abholung', planSync: 'im Dienstplan eingetragen (technisch)', postalCode: 'PLZ', primarySchool: 'Grundschule',
+  printLayout: 'Drucklayout', probationUntil: 'Probezeit bis', processId: 'BEM', protectionBooked: 'Schutzfristen eingetragen',
+  protectionUntil: 'Mutterschutz bis', protocol: 'Protokoll', qualification: 'Qualifikation', questionId: 'Frage', readAt: 'gelesen am',
+  readBy: 'gelesen von', readmissionAttachmentId: 'Attest', readmissionNote: 'Wiederzulassung Notiz', readmittedByName: 'Wiederzulassung durch',
+  readmittedOn: 'wieder zugelassen am', readReleased: 'zum Lesen freigegeben', readReleasedAt: 'zum Lesen freigegeben am',
+  reason: 'Grund', receivedAt: 'empfangen am', recognitionYearCounts: 'Anerkennungsjahr zählt als Stufe 1', recordedAt: 'vermerkt am',
+  recordedBy: 'vermerkt von', recorder: 'Protokollführung', recordId: 'Zeiteintrag', reduceLeave: 'Urlaub gekürzt', relation: 'Beziehung',
+  releasedAt: 'freigegeben am', releasedBy: 'freigegeben von', remark: 'Bemerkung', remindedAt: 'erinnert am', reopenedAt: 'wieder geöffnet am',
+  reopenedBy: 'wieder geöffnet von', reopenReason: 'Grund für das Wiederöffnen', reportedOn: 'gemeldet am', requestId: 'Anfrage',
+  requiredTypeId: 'Pflichtdokument', reviewDocumentIds: 'nicht übernommene Dokumente', riskAssessmentOn: 'Gefährdungsbeurteilung am',
+  role: 'Rolle', ruleAnchor: 'Regel: gezählt ab', ruleCondition: 'Regel: Bedingung', ruleDate: 'Regel: Datum', ruleDays: 'Regel: Tage',
+  ruleLabel: 'Regel', ruleVariant: 'Regel (Auswahl)', savedAt: 'gespeichert am', savedBy: 'gespeichert von', schoolDistrict: 'Schulbezirk',
+  schoolStartDate: 'Schulbeginn', scope: 'Bereich', shiftTemplateId: 'Dienst', shortName: 'Kürzel', signedAt: 'unterschrieben/bestätigt am',
+  signedDocumentId: 'unterschriebene Kopie', signedHash: 'Prüfsumme der Unterschrift', signedVia: 'bestätigt über',
+  signReturnsSeenAt: 'Rückläufer gesehen bis', singleParent: 'alleinerziehend', size: 'Größe (Bytes)', sort: 'Reihenfolge',
+  sortOrder: 'Reihenfolge', source: 'Quelle', sourceAudience: 'sichtbar für (Vorlage)', sourceDocumentId: 'Dokument der Personalakte',
+  sourceEmployeeId: 'aus der Personalakte von', sourceFolder: 'aus Ordner', sourceFormId: 'übernommen aus Bogen', sourceKind: 'Quelle',
+  sourceTalkDate: 'übernommen aus dem Gespräch vom', sourceTemplateId: 'Vorlage', specialLeaveReason: 'Sonderurlaub Grund',
+  specialLeaveText: 'Sonderurlaub Text', staffingShare: 'Anrechnung Personalschlüssel (%)', stampedAt: 'gestempelt am (Tablet-Uhr)',
+  stampVia: 'stempelt über', start: 'Beginn', startDate: 'von', state: 'Stand', status: 'Status', street: 'Straße', subjectId: 'betroffene Person (Nr.)',
+  subjectKind: 'betroffen', subjectLabel: 'Wessen Daten', submittedAt: 'abgegeben am', svNumber: 'Sozialversicherungsnummer',
+  talkId: 'Gespräch', targetFolder: 'Zielordner', taxClass: 'Steuerklasse', taxId: 'Steuer-ID', templateId: 'Vorlage', text: 'Text',
+  title: 'Titel', to: 'bis', toChildId: 'neue Akte', toFacilityId: 'neue Einrichtung', toFacilityName: 'neue Einrichtung (Name)',
+  trainingUntil: 'Ausbildung/Studium bis', typeId: 'Art', typeName: 'Art (Name)', until: 'bis', updatedAt: 'geändert am',
+  updatedBy: 'geändert von', updatedByName: 'geändert von (Name)', uploadedAt: 'hochgeladen am', uploadedBy: 'hochgeladen von',
+  uploadedByEmployeeId: 'hochgeladen von (Person)', uploadedByName: 'hochgeladen von (Name)', uploadedByUserId: 'hochgeladen von (Konto)',
+  userId: 'Konto', username: 'Benutzername', validFrom: 'gültig ab', validUntil: 'gültig bis', value: 'Antwort', variant: 'Variante',
+  via: 'über', visitDate: 'Datum des Besuchs', visitId: 'Bewerbung', visitStart: 'Uhrzeit', waitlistedOn: 'vorgemerkt am', weekday: 'Wochentag',
+  weeklyMinutes: 'Wochenstunden', weekStart: 'Woche ab', weekTemplateId: 'Vorlage', withdrawnAt: 'zurückgezogen am', workdays: 'Arbeitstage',
+  year: 'Jahr',
+}
+
+/** Labels of a key that means something else in one table (`table.key`, the SQL table name). */
+export const COLUMN_LABEL_OVERRIDES: Record<string, string> = {
+  'employees.name': 'Anzeigename',
+  'users.employeeId': 'verknüpfte Person',
+  'access_log.facilityId': 'Einrichtung', 'access_log.action': 'Was',
+  'child_attendance_meals.value': 'gegessen',
+  'child_consent_answers.value': 'Antwort (ja/nein)',
+  'staff_talk_forms.role': 'Rolle des Bogens',
+  'plan_undo_steps.label': 'Schritt', 'plan_undo_steps.scope': 'betroffene Zellen', 'plan_undo_steps.state': 'Zustand',
+  'balance_adjustments.minutes': 'Stunden', 'offline_stamps.minutes': 'Uhrzeit', 'offline_stamps.action': 'Kommt/Geht',
+  'parental_leaves.childId': 'Kind', 'warning_rules.kind': 'Hinweis', 'leave_requests.note': 'Bemerkung',
+  'notifications.changes': 'geänderte Dienste', 'child_moves.date': 'Wechsel am', 'team_meeting_participants.name': 'Name (damals)',
+  'employee_emergency_consent_log.date': 'Datum der Erklärung',
+}
+
+/** German words for stored keys (`table.key`; `*.key` for every table). */
+export const VALUE_LABELS: Record<string, Record<string, string>> = {
+  'entries.kind': { shift: 'Dienst', special: 'Sonderdienst', code: 'Code (Urlaub, krank …)', break: 'Pause' },
+  'week_template_entries.kind': { shift: 'Dienst', special: 'Sonderdienst', code: 'Code (Urlaub, krank …)', break: 'Pause' },
+  'time_records.source': { self: 'selbst gestempelt', terminal: 'am Tablet', admin: 'von Leitung/Träger eingetragen' },
+  'offline_stamps.action': { in: 'Kommt', out: 'Geht' },
+  'offline_stamps.status': { recorded: 'übernommen', review: 'zu prüfen', rejected: 'nicht übernommen' },
+  'leave_requests.status': { open: 'offen', approved: 'genehmigt', rejected: 'abgelehnt', withdrawn: 'zurückgezogen' },
+  'leave_requests.kind': { vacation: 'Urlaub', overtime_off: 'Überstundenfrei', training: 'Fortbildung', school: 'Schule' },
+  'child_attendance_days.absence': { sick: 'krank', vacation: 'Urlaub', excused: 'entschuldigt' },
+  'children.admissionStatus': { waitlist: 'Vormerkung', contract: 'mit Vertrag' },
+  'child_ifsg_cases.kind': { sick: 'erkrankt oder Verdacht', carrier: 'Ausscheider', household: 'Erkrankung in der Wohngemeinschaft' },
+  '*.kind@forms': { staff: 'Mitarbeitergespräch', child: 'Bogen', team: 'Teamsitzung', accident: 'Unfallanzeige', info: 'Infogespräch', applicant: 'Bewerbung' },
+  'forms.state': { draft: 'Entwurf', released: 'freigegeben', submitted: 'abgegeben' },
+  'team_meetings.state': { draft: 'Entwurf', released: 'freigegeben' },
+  'employee_documents.folder': FOLDER_LOG_LABELS,
+  'required_inspection_log.folder': FOLDER_LOG_LABELS,
+  'sign_requests.sourceFolder': FOLDER_LOG_LABELS,
+  'sign_requests.targetFolder': FOLDER_LOG_LABELS,
+  'sign_requests.sourceKind': { template: 'Vorlage', document: 'Dokument der Personalakte' },
+  'bem_processes.status': { invited: 'eingeladen', accepted: 'zugestimmt', declined: 'abgelehnt', no_answer: 'keine Antwort', completed: 'abgeschlossen' },
+  'bem_steps.kind': { meeting: 'Gespräch', measure: 'Maßnahme', note: 'Notiz' },
+  'bem_steps.status': { planned: 'geplant', done: 'erledigt', dropped: 'verworfen' },
+  'maternity_cases.employmentBan': { none: 'keins', partial: 'teilweise', full: 'vollständig' },
+  'long_absences.reason': { sick: 'Langzeitkrank', rehab: 'Kur/Reha', other: 'Sonstiges' },
+  'sign_request_recipients.status': { open: 'offen', signed: 'unterschrieben', declined: 'abgelehnt', withdrawn: 'zurückgezogen' },
+  'access_log.action': ACCESS_ACTION_LABELS,
+  'access_log.device': ACCESS_DEVICE_LABELS,
+  'access_log.subjectKind': ACCESS_SUBJECT_LABELS,
+  'users.role': ROLE_LOG_LABELS,
+  'team_meeting_participants.signedVia': { account: 'eigener Zugang', tablet: 'Tablet' },
+  'knowledge_confirmations.via': { account: 'eigener Zugang', tablet: 'Tablet' },
+  'employees.stampVia': { both: 'Tablet und eigener Zugang', tablet: 'nur Tablet' },
+  'employees.breakMode': { stamp: 'gestempelt', auto: 'automatisch abgezogen' },
+  'employees.gender': GENDER_LABELS,
+  'employees.closureOnlyContract': { tvoed: 'nach TVöD', own: 'eigener', statutory: 'gesetzlicher Mindesturlaub' },
+  'change_log.field': { entry: 'Dienst', info1: 'Info 1', info2: 'Info 2' },
+  'employee_emergency_contact_log.action': { added: 'hinzugefügt', changed: 'geändert', deleted: 'gelöscht', reordered: 'Reihenfolge geändert' },
+  'employee_emergency_consent.source': { self: 'selbst', written: 'schriftlich' },
+  'employee_emergency_consent_log.source': { self: 'selbst', written: 'schriftlich' },
+  'group_book_changes.field': { week: 'Wochenthema', day: 'Tagestext' },
+  'child_parent_meetings.kind': { development: 'Entwicklungsgespräch', settling_in: 'Eingewöhnungsgespräch', final: 'Abschlussgespräch', other: 'sonstiges' },
+  'info_visits.status': { open: 'offen', waitlisted: 'vorgemerkt', declined: 'abgesagt' },
+  'applicant_visits.kind': { bewerbung: 'Bewerbung', hospitation: 'Hospitation', praktikum: 'Praktikum' },
+  'applicant_visits.status': { open: 'offen', hired: 'eingestellt', declined: 'abgesagt' },
+  'staff_talk_forms.role': { self: 'Selbsteinschätzung', assessment: 'Einschätzung' },
+  'user_bundle_overrides.effect': { grant: 'zusätzlich erlaubt', revoke: 'entzogen' },
+  'plan_undo_steps.state': { done: 'ausgeführt', undone: 'rückgängig gemacht' },
+  'required_inspection_log.action': {
+    recorded: 'vermerkt', changed: 'geändert', deleted: 'gelöscht', typeDeleted: 'Art gelöscht', moved: 'mit umgezogen', removedOnMove: 'beim Umzug entfernt',
+  },
+}
+
+/** The German label of an exported column (`table` is the SQL table name). */
+export function dataExportColumnLabel(table: string, key: string): string | undefined {
+  return COLUMN_LABEL_OVERRIDES[`${table}.${key}`] ?? COLUMN_LABELS[key]
+}
+
+/** The German word of a stored key, or undefined when there is none. */
+export function dataExportValueLabel(table: string, key: string, value: string): string | undefined {
+  const labels = VALUE_LABELS[`${table}.${key}`] ?? (table === 'forms' && key === 'kind' ? VALUE_LABELS['*.kind@forms'] : undefined)
+  return labels?.[value]
+}
+
+/** A file or folder name as Windows, macOS and Linux all accept it (letters incl. umlauts stay), at most `max` characters. */
+export function readableFileName(text: string, max = 100): string {
+  const cleaned = text
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s-]+|[.\s]+$/g, '')
+  const short = cleaned.length > max ? cleaned.slice(0, max).trim() : cleaned
+  return short || 'Datei'
+}

@@ -142,13 +142,16 @@ describe('searchSettings', () => {
     expect(searchSettings('Datensicherung', leitung)).toEqual([])
   })
 
-  it('opens on „Datenschutz & Löschen“ only the tabs the viewer may (the Leitung: Fristen)', () => {
-    expect(visiblePrivacyTabs(provider.can)).toEqual(['due', 'periods', 'backup'])
+  it('opens on „Datenschutz & Löschen“ only the tabs the viewer may (the Leitung: Fristen; the Datenauskunft: the Träger)', () => {
+    expect(visiblePrivacyTabs(provider.can)).toEqual(['due', 'periods', 'backup', 'export'])
     expect(visiblePrivacyTabs(leitung.can)).toEqual(['periods'])
     expect(visiblePrivacyTabs(() => false)).toEqual([])
     expect(requestedPrivacyTab(undefined, ['periods'])).toBe('periods')
     expect(requestedPrivacyTab('due', ['periods'])).toBe('periods')
     expect(requestedPrivacyTab('backup', ['due', 'periods', 'backup'])).toBe('backup')
+    expect(requestedPrivacyTab('export', ['due', 'periods', 'backup', 'export'])).toBe('export')
+    expect(searchSettings('Datenauskunft', provider).map(hit => hit.key)).toEqual(['privacy'])
+    expect(searchSettings('Datenauskunft', leitung)).toEqual([])
   })
 
   it('decides what an area page does with the anchor: redirect a moved section, open the fold, else scroll', () => {

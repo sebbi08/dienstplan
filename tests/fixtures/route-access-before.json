@@ -486,6 +486,8 @@
   "retention-settings.get.ts": ["provider","admin"],
   "retention-settings.put.ts": ["provider"],
   "retention/due.post.ts": ["provider"],
+  "retention/export-people.get.ts": ["provider"],
+  "retention/export.get.ts": ["provider"],
   "retention/index.get.ts": ["provider"],
   "retention/items.delete.ts": ["provider"],
   "rights.get.ts": ["provider"],

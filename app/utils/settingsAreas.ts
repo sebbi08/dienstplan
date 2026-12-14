@@ -53,13 +53,13 @@ const s = de.settingsAreas
  * „Datenschutz & Löschen“ (Mehr → Datenschutz & Löschen): what may be deleted now, the retention periods of children,
  * staff, applicants and cash boxes, and the Datensicherung – one page instead of four places. Each tab has its own
  * right: „Jetzt löschbar“ the Träger's retention.delete, „Fristen“ settings.facility (the Leitung reads her facility's
- * staff periods there), „Datensicherung“ backup.download.
+ * staff periods there), „Datensicherung“ backup.download, „Datenauskunft“ (Art. 15 DSGVO) retention.delete.
  */
 export const PRIVACY_PATH = '/admin/retention'
-export const PRIVACY_TABS = ['due', 'periods', 'backup'] as const
+export const PRIVACY_TABS = ['due', 'periods', 'backup', 'export'] as const
 export type PrivacyTab = typeof PRIVACY_TABS[number]
 const PRIVACY_TAB_PERMISSION: Record<PrivacyTab, PermissionKey> = {
-  due: 'retention.delete', periods: 'settings.facility', backup: 'backup.download',
+  due: 'retention.delete', periods: 'settings.facility', backup: 'backup.download', export: 'retention.delete',
 }
 /** The tabs of „Datenschutz & Löschen“ the viewer may open (none: the page is not for them). */
 export const visiblePrivacyTabs = (can: (key: PermissionKey) => boolean): PrivacyTab[] =>
@@ -117,13 +117,14 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
       keywords: ['PIN', 'Sperrzeit', 'sperren', 'Vormerkungen', 'Warteliste', 'künftige Kinder', 'Terminal'],
     },
     {
-      // The Löschfristen (children, staff, applicants, cash) and the Datensicherung: on their own page.
+      // The Löschfristen (children, staff, applicants, cash), the Datensicherung and the Datenauskunft: on their own page.
       key: 'privacy', title: de.privacy.title, permission: 'retention.delete', replaces: ['retention', 'backup'],
       to: privacyPath('periods'),
       keywords: [
         'Löschfrist', 'Löschfristen', 'löschen', 'Datenschutz', 'Aufbewahrung', 'abgemeldete Kinder', 'Archiv', 'Backup', 'Datenbank',
         'herunterladen', 'Sicherung', 'Datensicherung', 'Kopie', 'ausgeschieden', 'Mitarbeitende löschen', 'endgültig löschen', 'Lohnbüro',
-        'Steuerbüro', 'Lohnunterlagen', 'Bewerbungen', 'Kasse',
+        'Steuerbüro', 'Lohnunterlagen', 'Bewerbungen', 'Kasse', 'Datenauskunft', 'Auskunft', 'Auskunftsersuchen', 'Datenexport', 'Art. 15',
+        'DSGVO', 'Datenübertragbarkeit',
       ],
     },
   ],

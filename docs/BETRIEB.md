@@ -1551,18 +1551,18 @@ nie gesperrt.
 
 ### Die Seite „Datenschutz & Löschen“
 
-- **Eine Seite für alles zum Löschen:** *Mehr → Datenschutz & Löschen* hat drei Reiter: **Jetzt löschbar** (die
+- **Eine Seite für alles zum Löschen:** *Mehr → Datenschutz & Löschen* hat vier Reiter: **Jetzt löschbar** (die
   Übersicht unten, früher „Mehr → Löschfristen“), **Fristen** (Löschfrist für abgemeldete Kinder; Löschfristen der
   Mitarbeitenden, der Bewerbungen, der Infogespräche und der Kasse, „Mitarbeitende endgültig löschen“, „Lohnunterlagen bewahrt ein
   Lohnbüro auf“ – früher unter *Einstellungen → Einrichtung* bzw. *Einstellungen → Personal*; dazu Links zu den
-  Einwilligungsfragen, den Dokumentarten, dem Tablet und den Rechten) und **Datensicherung** (früher *Einstellungen →
-  Einrichtung*). **„gilt für alle Einrichtungen“** steht nur an dem, was wirklich für alle gilt: der Löschfrist für
+  Einwilligungsfragen, den Dokumentarten, dem Tablet und den Rechten), **Datensicherung** (früher *Einstellungen →
+  Einrichtung*) und **Datenauskunft** (siehe „Datenauskunft nach Art. 15 DSGVO“ unten). **„gilt für alle Einrichtungen“** steht nur an dem, was wirklich für alle gilt: der Löschfrist für
   abgemeldete Kinder und der Datensicherung („Jetzt löschbar“ zeigt ohnehin alle Einrichtungen). Die Löschfristen der
   Mitarbeitenden, Bewerbungen und Kasse gelten **je Einrichtung** – welche, steht darüber (siehe oben). In den
   Einstellungen steht an der alten Stelle eine Karte mit Link hierher; alte Links auf die früheren Abschnitte führen
   hierher, und die Suche der Einstellungen findet „Löschfrist“, „Datensicherung“ usw. weiterhin. Wer Fristen geändert
   und noch nicht gespeichert hat, wird vor dem Wechsel des Reiters und beim Verlassen der Seite gefragt.
-- **Wer was sieht:** Der Träger alle drei Reiter (Menü *Mehr*). Die Leitung nur **Fristen**, und dort nur die
+- **Wer was sieht:** Der Träger alle vier Reiter (Menü *Mehr*). Die Leitung nur **Fristen**, und dort nur die
   Löschfristen ihrer Einrichtung (Mitarbeitende, Bewerbungen, Infogespräche, Kasse) zum Lesen; sie kommt über
   *Einstellungen → Mitarbeitende → Löschfristen (Mitarbeitende, Bewerbungen, Kasse)* hin (kein Menüpunkt).
 
@@ -1585,6 +1585,44 @@ nie gesperrt.
 - **„Später löschbar“** zeigt die übrigen Zeilen nach Datum, ohne Knopf.
 - Solange etwas löschbar ist, steht beim Träger im Kasten **„Erinnerungen“** (Seite „Kinder“) „‹n› Einträge dürfen
   gelöscht werden“ mit einem Link auf die Seite.
+
+### Datenauskunft nach Art. 15 DSGVO
+
+Will ein Elternteil wissen, was über sein Kind gespeichert ist, oder eine Mitarbeiterin, was über sie gespeichert ist
+(Auskunft nach **Art. 15 DSGVO**, Kopie der Daten nach **Art. 20 DSGVO**), erstellt der Träger unter *Mehr →
+Datenschutz & Löschen → Datenauskunft* eine ZIP-Datei mit allem zu dieser Person.
+
+- **Wen:** ein **Kind** (aktiv, abgemeldet, vorgemerkt oder in eine andere Einrichtung gewechselt – nach einem Wechsel
+  kommen beide Kinderakten hinein, mit den Kontaktpersonen) oder eine **Mitarbeiterin / einen Mitarbeiter** (aktiv oder
+  ausgeschieden, mit ihren Zugängen), aus **allen Einrichtungen**. Auch ein **Zugang ohne Mitarbeiter-Eintrag** (z. B. der
+  Träger) lässt sich wählen. Die Auswahl hat eine Suche; Geburtstag, Einrichtung und Stand stehen dabei.
+- **Was in der ZIP-Datei steht:**
+  - **„Übersicht.pdf“** zum Lesen und Ausdrucken: oben die Person, wann und von wem erstellt; nach Bereichen geordnet
+    (Stammdaten, Kontakte, Dokumente, Bögen, Anwesenheit, Dienstplan, Zeiterfassung, Urlaub, Gespräche, Zugriffe …) mit
+    deutschen Überschriften und Daten; am Ende die **Hinweise**. Lange Bereiche zeigen die ersten 250 Einträge, alle stehen
+    im Ordner „Daten“. Kann der Server kein PDF erzeugen (kein Chromium), liegt die Übersicht als „Übersicht.html“ bei.
+  - **Ordner „Daten“**: alles maschinenlesbar – eine JSON-Datei mit allen Bereichen und je Bereich eine CSV-Datei
+    (Semikolon, UTF-8 – öffnet sich in Excel).
+  - **Ordner „Dokumente“**: jede gespeicherte Datei zur Person (Dokumente der Akte, PDF-Formulare, Anhänge von
+    Unfallanzeigen, Unterlagen aus Infogespräch und Bewerbung, Dateien zum Unterschreiben) mit lesbarem Namen. Vertrauliche
+    Dokumente liegen in einem eigenen Unterordner „Vertraulich – vor Herausgabe prüfen“.
+- **Zwei Ausnahmen, in den Hinweisen genannt:** **Passwörter, PINs und andere Geheimnisse** stehen nur als „gesetzt“ oder
+  „nicht gesetzt“ darin. **Daten anderer Personen** (Geschwister, andere Eltern, Kolleginnen, Abholberechtigte, Einträge
+  im Gruppenbuch oder Teamprotokoll, in denen der Name vorkommt) sind enthalten, aber markiert: **„enthält Daten anderer
+  Personen – vor Herausgabe prüfen“**. Vertrauliches (Kontaktverbot, vertrauliche Dokumente, Notizen zu
+  Elterngesprächen) ist markiert: **„vertraulich – vor Herausgabe prüfen“**. Vor der Herausgabe diese Stellen ansehen und,
+  wo nötig, schwärzen oder weglassen (Art. 15 Abs. 4 DSGVO).
+- **Empfänger und Zugriffe:** Die Einträge des Zugriffsprotokolls zur Person und die Änderungsverläufe sind mit den
+  Namen der Konten enthalten, die zugegriffen oder geändert haben – das ist die Auskunft über die Empfänger (Art. 15 Abs. 1
+  lit. c DSGVO); sie sind entsprechend markiert. Wo eine Mitarbeiterin nur als Bearbeiterin von Daten anderer steht (z. B.
+  „Notiz geschrieben“ bei einem Kind), nennt die Auskunft nur die **Anzahl** („Als Bearbeiter erfasst“), nicht die Daten
+  der anderen.
+- **Sicher herausgeben:** Die Datei enthält besonders schützenswerte Daten. Nur **ausgedruckt** oder auf einem
+  **verschlüsselten USB-Stick** herausgeben, **nicht als gewöhnliche E-Mail**; danach vom Computer löschen. Die App
+  speichert die Datei nicht (sie wird beim Herunterladen erzeugt), und der Browser hält sie nicht im Zwischenspeicher.
+- **Im Zugriffsprotokoll:** Jeder Export steht dort als **„Datenexport erstellt“** bei der Person – jedes Mal.
+- **Frist:** Die Auskunft ist ohne unangemessene Verzögerung, spätestens **innerhalb eines Monats** zu geben (Art. 12
+  Abs. 3 DSGVO). Im Zweifel die bzw. den Datenschutzbeauftragten fragen.
 
 ### Die Seite einer Person
 
@@ -5992,13 +6030,15 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
     Infogespräch), in eine andere Einrichtung verschieben, drucken („Kinderakte drucken“ mit den gewählten Teilen, ein
     Bogen, eine Unfallanzeige), ein Dokument öffnen oder herunterladen (ein **vertrauliches** Dokument ist eigens als
     „vertraulich“ vermerkt), Bögen und PDF-Formulare öffnen, Unfallanzeigen und ihre Anhänge öffnen, Meldungen nach
-    **§ 34 IfSG** (öffnen, eintragen, drucken, löschen), Akte löschen (auch nach Löschfrist).
+    **§ 34 IfSG** (öffnen, eintragen, drucken, löschen), Akte löschen (auch nach Löschfrist), die **Datenauskunft**
+    („Datenexport erstellt“, jedes Mal).
   - **Personalakten:** Personalakte öffnen, ändern (Stammdaten, Vertrag, Lohn, Notfallkontakte, Kinder, Dokumente und
     Pflichtdokumente, Einsicht in Pflichtdokumente wie das Führungszeugnis, Pflichttermine, Fortbildungen,
     **Mitarbeitergespräche**, **Unfallanzeigen** mit Anhängen, BEM, Mutterschutz, Elternzeit, längere Abwesenheit,
     Einrichtung), anlegen (auch aus einer Bewerbung), drucken (Mitarbeitergespräch, Unfallanzeige, BEM-Einladung), ein
     Dokument öffnen oder herunterladen (mit dem Ordner), löschen (endgültig oder nach Löschfrist); Bewerbungen öffnen,
-    ihre Unterlagen öffnen, Bewerbungen löschen.
+    ihre Unterlagen öffnen, Bewerbungen löschen, die **Datenauskunft** („Datenexport erstellt“, jedes Mal; auch für einen
+    Zugang ohne Mitarbeiter-Eintrag).
   - **Listen und Ausgaben:** Excel-Dateien (Mitarbeiterlisten, Kasse), *Übersicht der Kinder* (am Bildschirm und als
     Ausdruck), Mitarbeiterlisten, die Notfallkontakte der Mitarbeitenden (Ausdruck im Büro, Liste am Tablet), die Liste der
     **Krankheitstage** und die Liste der **Unfälle** (am Bildschirm und als Ausdruck), das **Herunterladen der
@@ -6025,7 +6065,7 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
   Zugang“).
 - **Zusammengefasst:** Öffnet oder ändert dieselbe Person dasselbe (dieselbe Akte, dasselbe Dokument, denselben Bogen,
   denselben Bereich) innerhalb von **10 Minuten** mehrmals, steht das **einmal** da. Löschen, Drucken, Herunterladen,
-  Excel-Dateien, die Datensicherung und alles zum Zugang stehen jedes Mal da. Fehlgeschlagene Anmeldungen mit
+  Excel-Dateien, die Datensicherung, die Datenauskunft und alles zum Zugang stehen jedes Mal da. Fehlgeschlagene Anmeldungen mit
   unbekanntem Namen, an einem deaktivierten oder schon gesperrten Konto und Versuche an einer schon gesperrten PIN stehen
   **höchstens einmal pro Minute** da (sonst könnte jemand das Protokoll endlos füllen). Jedes falsche Passwort bei der
   Anmeldung steht da, ebenso jede falsche PIN beim **Aufschließen des Tablets** (Kinder, Unterschreiben) – die Sperre nach

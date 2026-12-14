@@ -47,6 +47,29 @@ function releaseLater(): void {
 }
 
 /**
+ * Renders a self-contained HTML document as an A4 PDF with page numbers – the „Übersicht“ of the Datenauskunft
+ * (server/services/dataExport.ts), built on the server from data the Träger may see. The page gets no cookies and no
+ * origin, JavaScript is off and every request it would make is refused, so nothing in the data can load or run anything.
+ */
+export async function renderHtmlPdf(html: string): Promise<Buffer> {
+  const context = await (await useBrowser()).newContext({ javaScriptEnabled: false })
+  try {
+    await context.route('**/*', route => route.abort())
+    const page = await context.newPage()
+    await page.setContent(html, { waitUntil: 'load', timeout: 120_000 })
+    await page.emulateMedia({ media: 'print' })
+    return await page.pdf({
+      format: 'A4', printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+      footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#555">Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div>', tagged: true,
+    })
+  }
+  finally {
+    await context.close().catch(() => undefined)
+    releaseLater()
+  }
+}
+
+/**
  * Renders one of the app's print pages as a PDF, signed in as the requesting user (their cookies are passed on),
  * so the page shows exactly what that user may see and print.
  */

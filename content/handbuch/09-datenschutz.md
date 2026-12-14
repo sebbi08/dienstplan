@@ -2,9 +2,9 @@
 
 In der App stehen sensible Daten: Kinderakten mit Dokumenten, Personalakten, Krankheitstage. Dieses Kapitel erklärt,
 wie du sie sicherst und wann sie gelöscht werden dürfen. Alles dazu steht auf einer Seite: **Mehr → Datenschutz &
-Löschen** mit den Reitern **„Jetzt löschbar“**, **„Fristen“** und **„Datensicherung“**.
+Löschen** mit den Reitern **„Jetzt löschbar“**, **„Fristen“**, **„Datensicherung“** und **„Datenauskunft“**.
 
-> **Nur Träger:** Die Seite mit allen drei Reitern sieht nur der Träger. Die Leitung sieht nur die Fristen ihrer
+> **Nur Träger:** Die Seite mit allen vier Reitern sieht nur der Träger. Die Leitung sieht nur die Fristen ihrer
 > Einrichtung zum Lesen – sie kommt über **Mehr → Einstellungen → Mitarbeitende** hin.
 
 ## Datensicherung
@@ -50,11 +50,41 @@ Wer ausgeschieden ist (Datum „ausgeschieden am“ bei der Person), steht nicht
 sondern unten im zugeklappten Abschnitt **„Ausgeschiedene Mitarbeitende“**. Gelöscht wird dabei nichts. Das Konto einer
 Leitung oder eines Mitarbeiters ist ab dem Tag nach dem Ausscheiden gesperrt (ein Träger-Konto nie); die Daten erscheinen nach ihren Fristen unter „Jetzt löschbar“.
 
+## Datenauskunft
+
+Eltern und Mitarbeitende dürfen erfahren, welche Daten über sie (oder ihr Kind) gespeichert sind, und eine Kopie davon
+bekommen (Art. 15 und Art. 20 DSGVO). Die Auskunft musst du ohne unnötige Verzögerung geben, spätestens innerhalb eines
+Monats.
+
+1. Öffne **Mehr → Datenschutz & Löschen** und wähle den Reiter **„Datenauskunft“**.
+2. Wähle **Kind** oder **Mitarbeiter/in** und suche die Person. Zur Wahl stehen alle Einrichtungen, auch abgemeldete,
+   vorgemerkte und gewechselte Kinder und ausgeschiedene Mitarbeitende.
+3. Klicke auf **„Datenexport erstellen“**. Der Browser lädt eine ZIP-Datei herunter.
+
+In der ZIP-Datei stehen:
+
+- **„Übersicht.pdf“** zum Lesen und Ausdrucken, nach Bereichen geordnet, am Ende mit den **Hinweisen**,
+- der Ordner **„Daten“** mit denselben Daten als Tabellen (für Excel) und als Datei für andere Programme,
+- der Ordner **„Dokumente“** mit allen gespeicherten Dateien zur Person.
+
+Vor der Herausgabe prüfen:
+
+- Einträge mit **„enthält Daten anderer Personen – vor Herausgabe prüfen“** nennen auch andere Menschen (Geschwister,
+  andere Eltern, Kolleginnen). Schwärze oder entferne, was die anfragende Person nicht erfahren darf.
+- Einträge mit **„vertraulich – vor Herausgabe prüfen“** (zum Beispiel ein Kontaktverbot oder ein vertrauliches
+  Dokument) liegen bei den Dokumenten in einem eigenen Ordner.
+- Passwörter und PINs stehen nur als „gesetzt“ oder „nicht gesetzt“ darin.
+
+> **Achtung:** Die Datei enthält besonders schützenswerte Daten. Gib sie nur **ausgedruckt** oder auf einem
+> **verschlüsselten USB-Stick** heraus, nicht als gewöhnliche E-Mail, und lösche sie danach von deinem Computer. Die App
+> speichert sie nicht. Jeder Export steht im Zugriffsprotokoll als „Datenexport erstellt“.
+
 ## Zugriffsprotokoll
 
 Unter **Mehr → Zugriffsprotokoll** siehst du, **wer wann** eine Kinderakte oder Personalakte geöffnet, geändert,
 gedruckt oder gelöscht hat (auch Mitarbeitergespräche, Unfallanzeigen und Bewerbungen), wer Listen und Excel-Dateien
-ausgegeben oder die Datensicherung heruntergeladen hat, wer sich angemeldet hat (auch falsche Versuche und Sperren) und
+ausgegeben, die Datensicherung heruntergeladen oder eine Datenauskunft erstellt hat, wer sich angemeldet hat (auch
+falsche Versuche und Sperren) und
 wer Rechte oder Passwörter geändert hat. Inhalte der Akten stehen dort nie – nur wer, wann, an welchem Gerät, was und
 wessen Akte. Ein Eintrag nennt höchstens den Bereich; für Gesundheitsfragen steht ein neutrales Wort („Gesundheit“ bei
 Kindern, auch für § 34 IfSG; „Abwesenheit/Gesundheit“ bei Mitarbeitenden für BEM, Mutterschutz, Elternzeit und längere

@@ -2937,12 +2937,12 @@ export const de = {
   /** „Datenschutz & Löschen“ (the Träger): what may be deleted now, the periods, the Datensicherung – one page. */
   privacy: {
     title: 'Datenschutz & Löschen',
-    tabs: { due: 'Jetzt löschbar', periods: 'Fristen', backup: 'Datensicherung' },
+    tabs: { due: 'Jetzt löschbar', periods: 'Fristen', backup: 'Datensicherung', export: 'Datenauskunft' },
     tabsLabel: 'Bereich',
     // `canDelete`: the viewer has the tab „Jetzt löschbar“ (the Träger); the Leitung sees the periods only.
     periodsIntro: (canDelete: boolean) => 'Wie lange die Daten aufbewahrt werden. Die App löscht nichts von selbst (nur das Zugriffsprotokoll nach 12 Monaten): '
       + (canDelete ? 'Was nach der Frist gelöscht werden darf, steht unter „Jetzt löschbar“.' : 'Was nach der Frist gelöscht werden darf, löscht der Träger von Hand.'),
-    linkCard: 'Löschfristen (Kinder, Mitarbeitende, Bewerbungen, Kasse), die Übersicht „Jetzt löschbar“ und die Datensicherung stehen auf einer eigenen Seite.',
+    linkCard: 'Löschfristen (Kinder, Mitarbeitende, Bewerbungen, Kasse), die Übersicht „Jetzt löschbar“, die Datensicherung und die Datenauskunft stehen auf einer eigenen Seite.',
     // The card in Einstellungen → Mitarbeitende that leads to „Datenschutz & Löschen“ → Fristen.
     staffCardTitle: 'Löschfristen (Mitarbeitende, Bewerbungen, Kasse)',
     staffLinkCard: 'Die Löschfristen für Mitarbeitende, Bewerbungen, Infogespräche und Kasse stehen unter „Datenschutz & Löschen“ → Fristen.',
@@ -2955,6 +2955,24 @@ export const de = {
     // The periods of each facility (the one chosen in „Einstellungen für“): staff, Bewerbungen, Infogespräche, Kasse.
     forFacility: 'Löschfristen der Einrichtung',
     perFacilityHint: (name: string) => `Diese Fristen gelten nur für ${name}; jede Einrichtung hat ihre eigenen.`,
+  },
+  /** „Datenschutz & Löschen“ → Datenauskunft (the Träger): the data of one person as a ZIP (Art. 15/20 DSGVO). */
+  dataExport: {
+    title: 'Datenauskunft (Art. 15 DSGVO)',
+    intro: 'Wenn ein Elternteil oder eine Mitarbeiterin wissen will, welche Daten über sie oder das Kind gespeichert sind: Person wählen, Datenexport erstellen. Es entsteht eine ZIP-Datei mit einer lesbaren Übersicht (PDF), allen Daten als Tabellen und allen gespeicherten Dokumenten.',
+    introMore: 'Die Übersicht nennt am Ende, was markiert ist: Einträge mit Daten anderer Personen (z. B. Geschwister, andere Eltern, Kolleginnen) und vertrauliche Einträge (z. B. ein Kontaktverbot, Gespräche) – beides vor der Herausgabe prüfen und, wo nötig, schwärzen. Passwörter und PINs stehen nur als „gesetzt“ oder „nicht gesetzt“ darin. Der Ordner „Daten“ enthält dieselben Daten maschinenlesbar (JSON und CSV) für die Datenübertragbarkeit (Art. 20 DSGVO). Jeder Export steht im Zugriffsprotokoll.',
+    kind: 'Wessen Daten?',
+    kinds: { child: 'Kind', employee: 'Mitarbeiter/in' },
+    person: 'Person',
+    choose: 'Person wählen …',
+    search: 'Name suchen …',
+    childHint: 'Alle Kinder aller Einrichtungen, auch abgemeldete, vorgemerkte und in eine andere Einrichtung gewechselte. Bei einem Wechsel kommen beide Kinderakten in den Export.',
+    employeeHint: 'Alle Mitarbeitenden aller Einrichtungen, auch ausgeschiedene, und Zugänge ohne Mitarbeiter-Eintrag (z. B. der Träger).',
+    none: 'Niemand gefunden.',
+    create: 'Datenexport erstellen',
+    creating: 'Der Download startet gleich. Bei großen Akten kann das Erstellen etwas dauern.',
+    safetyTitle: 'Enthält besonders schützenswerte Daten',
+    safety: 'Nur sicher herausgeben: ausgedruckt oder auf einem verschlüsselten USB-Stick – nicht als gewöhnliche E-Mail. Die Datei nach der Herausgabe vom Computer löschen. Die App speichert sie nicht.',
   },
   /** Mehr → Zugriffsprotokoll (the Träger): who opened, changed, printed or deleted which record; never contents. */
   accessLog: {

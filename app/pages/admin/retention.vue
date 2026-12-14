@@ -7,7 +7,7 @@ import { areaPath, privacyPath, requestedPrivacyTab, sectionAnchor, visiblePriva
 
 /**
  * „Datenschutz & Löschen“ (Mehr, the Träger; the Leitung reads her own facility's staff periods, reached from
- * Einstellungen → Mitarbeitende) – one page with up to three tabs, each with its own right:
+ * Einstellungen → Mitarbeitende) – one page with up to four tabs, each with its own right:
  * - „Jetzt löschbar“ (retention.delete, spec Löschübersicht §2): every item of every facility that may be deleted after
  *   its retention period, with a button per row and „Alle fälligen löschen“ (exactly the rows shown, so the facility
  *   filter counts), „Später löschbar“ by date without buttons. The server sorts and checks due-ness again before
@@ -24,7 +24,9 @@ import { areaPath, privacyPath, requestedPrivacyTab, sectionAnchor, visiblePriva
  *   red once passed. Records of a type that no longer asks for them (inactive, or not for the person any more) are listed
  *   with their result and „Vermerk löschen“ – at the person they stay read only.
  * - „Datensicherung“ (backup.download, one for all).
- * `?tab=periods` / `?tab=backup` open a tab; the old settings anchors lead here (MOVED_SECTIONS). Unsaved edits ask
+ * - „Datenauskunft“ (retention.delete, Art. 15/20 DSGVO): the data of one child or employee of any facility as a ZIP
+ *   (SettingsDataExportSection, server/services/dataExport.ts).
+ * `?tab=periods` / `?tab=backup` / `?tab=export` open a tab; the old settings anchors lead here (MOVED_SECTIONS). Unsaved edits ask
  * before the page or a tab is left, as on the settings pages.
  */
 const t = de.retentionPage
@@ -307,6 +309,10 @@ async function deleteAll() {
           <li v-if="can('accessLog.view')"><NuxtLink to="/admin/access-log" class="hover:underline">{{ p.relatedAccessLog }}</NuxtLink></li>
         </ul>
       </section>
+    </div>
+
+    <div v-else-if="tab === 'export'" v-bind="panelAttrs('export')">
+      <SettingsDataExportSection />
     </div>
 
     <div v-else-if="tab === 'backup'" v-bind="panelAttrs('backup')" class="space-y-1">

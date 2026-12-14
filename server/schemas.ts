@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { BEM_ANSWERS, BEM_LIMITS, BEM_MEASURE_STATUSES, BEM_STEP_KINDS } from '../shared/domain/bem'
 import { ACCESS_GROUPS } from '../shared/domain/accessLog'
+import { DATA_EXPORT_KINDS } from '../shared/domain/dataExport'
 import { AUDIENCE_KEYS, audienceFromVisibility } from '../shared/domain/audience'
 import { EVENT_VISIBILITIES } from '../shared/domain/calendarEvents'
 import {
@@ -528,6 +529,8 @@ export const childRetentionSchema = z.object({ years: z.number() })
 export const retentionItemSchema = z.object({ key: z.string().max(100) })
 /** „Alle fälligen löschen“: the keys shown on the page, at most 1000. */
 export const retentionDueSchema = z.object({ keys: z.array(z.string().max(100)).max(1000) })
+/** „Datenauskunft“: the person whose data the ZIP holds (a child record, an employee, an account without employee). */
+export const dataExportQuery = z.object({ kind: z.enum(DATA_EXPORT_KINDS), id: z.coerce.number().int().positive() })
 /**
  * The Träger's staffing overrides, path → number; the service checks the paths and the values (staffing_override_invalid)
  * and whether the rules stay usable (staffing_rules_invalid).

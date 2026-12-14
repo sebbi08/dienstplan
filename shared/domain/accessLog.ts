@@ -45,8 +45,8 @@ export const ACCESS_GROUP_LABELS: Record<AccessGroup, string> = {
 /** What was done; each belongs to one group (ACCESS_ACTION_GROUP) and is named by ACCESS_ACTION_LABELS. */
 export const ACCESS_ACTIONS = [
   'child.open', 'child.change', 'child.create', 'child.print', 'child.document', 'child.form', 'child.formPdf',
-  'child.accident', 'child.ifsg', 'child.move', 'child.delete',
-  'employee.open', 'employee.change', 'employee.create', 'employee.print', 'employee.document', 'employee.delete',
+  'child.accident', 'child.ifsg', 'child.move', 'child.delete', 'child.export',
+  'employee.open', 'employee.change', 'employee.create', 'employee.print', 'employee.document', 'employee.delete', 'employee.export',
   'applicant.open', 'applicant.document', 'applicant.delete',
   'list.export', 'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook', 'list.backup', 'list.accessLog',
   'access.login', 'access.loginFailed', 'access.tabletUnlock', 'access.tabletUnlockFailed', 'access.passwordChanged',
@@ -67,6 +67,8 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'child.ifsg': 'Kinderakte: Gesundheit',
   'child.move': 'In andere Einrichtung verschoben',
   'child.delete': 'Kind gelöscht',
+  // The Datenauskunft (Art. 15 DSGVO, server/services/dataExport.ts): the whole record as a ZIP, written every time.
+  'child.export': 'Datenexport erstellt',
   'employee.open': 'Personalakte geöffnet',
   'employee.change': 'Personalakte geändert',
   'employee.create': 'Mitarbeiter angelegt',
@@ -74,6 +76,7 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'employee.document': 'Dokument geöffnet',
   // The whole record (archive) or one kind of data after its retention period: the detail says which.
   'employee.delete': 'Personalakte gelöscht',
+  'employee.export': 'Datenexport erstellt',
   'applicant.open': 'Bewerbung geöffnet',
   'applicant.document': 'Bewerbungsunterlage geöffnet',
   'applicant.delete': 'Bewerbung gelöscht',
