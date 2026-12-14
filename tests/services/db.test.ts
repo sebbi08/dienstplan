@@ -258,7 +258,13 @@ describe('upgrading a filled database through migrateDb', () => {
     expect(sqlite.prepare('SELECT v.name, v.time FROM meals m JOIN meal_versions v ON v.meal_id = m.id WHERE m.facility_id = 1 ORDER BY v.time').all())
       .toEqual([{ name: 'Snack', time: 570 }, { name: 'Mittagessen', time: 720 }])
     // 0168 marks the one-time heal of Schließtage beside a Fortbildung as due (server/services/closureTrainingHeal.ts).
-    expect(sqlite.prepare('SELECT key FROM app_settings ORDER BY key').all()).toEqual([{ key: 'contract_visible_to_admins' }, { key: 'heal_closure_training' }])
+    // 0170 starts the 14 days for the second sign-in step (server/services/twoFactor.ts).
+    expect(sqlite.prepare('SELECT key FROM app_settings ORDER BY key').all()).toEqual([
+      { key: 'contract_visible_to_admins' }, { key: 'heal_closure_training' }, { key: 'two_factor_deadline' },
+    ])
+    // Every account that existed gets the transition period (two_factor_grace) and starts at session version 0.
+    expect(sqlite.prepare('SELECT DISTINCT two_factor_grace AS grace, session_version AS version FROM users').all())
+      .toEqual([{ grace: 1, version: 0 }])
     expect(sqlite.prepare('SELECT role, facility_id FROM users ORDER BY id').all()).toEqual([
       { role: 'provider', facility_id: 1 }, { role: 'admin', facility_id: 1 }, { role: 'terminal', facility_id: 1 },
       { role: 'observer', facility_id: null },

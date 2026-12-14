@@ -2,13 +2,14 @@ import type { H3Event } from 'h3'
 import { PAGE_FACILITY_HEADER, SETTINGS_FACILITY_HEADER } from '../../shared/domain/pageFacility'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import { PLAN_EDITOR_QUERY } from '../../shared/domain/tablet'
-import type { SessionUser } from '../../shared/types/api'
-import { getActiveUser } from '../services/auth'
+import type { SessionPayloadUser, SessionUser } from '../../shared/types/api'
+import { getActiveUser, sessionPayload } from '../services/auth'
 import { facilityExists } from '../services/facilities'
 import { resolveChildViewer, tabletPlanEditor, tabletPlanReader } from '../services/tabletUnlock'
 import { asChildPermission, type ChildActor, type ChildActorKey, type ChildViewer } from '../lib/childViewer'
 import { assertPageFacility, requestFacility } from '../lib/pageFacility'
-import { USER_SESSION_DAYS, sessionExpired } from '../lib/session'
+import { BACKGROUND_HEADER } from '../../shared/domain/loginSecurity'
+import { USER_SESSION_DAYS, USER_SESSION_SECONDS, activityDue, sessionEnd } from '../lib/session'
 
 export { USER_SESSION_DAYS }
 
@@ -54,19 +55,32 @@ export function requireFacility(event: H3Event, user: SessionUser): number {
 /**
  * Loads the current user fresh from the database with their permissions, so role, flag and permission changes and
  * deactivation apply immediately. On its own only for the fixed routes: the own data (`my/*`, bound to the employee
- * link), the password, the notifications, the leave module state and the print page.
+ * link), the password, the second sign-in step, the notifications, the leave module state and the print page.
+ *
+ * The session ends with 401 (cookie cleared) when it is older than 30 days (session_expired), when the account's session
+ * version rose since the sign-in (session_revoked: password changed or reset, second step reset, deactivated, „Auf allen
+ * anderen Geräten abmelden“), or when an account that sees child or personnel records has made no request for an hour
+ * (session_idle). A request of the person writes the activity time into the session, at most once a minute; a request
+ * the page makes by itself (header BACKGROUND_HEADER) does not. A forced password change comes first (403
+ * password_change_required), then a second step that must be set up (403 two_factor_setup_required): only the pages
+ * that do it pass (`allowPasswordChange`, `allowTwoFactorSetup`).
  */
 export async function requireUser(
-  event: H3Event, options: { allowPasswordChange?: boolean; allowTerminal?: boolean } = {},
+  event: H3Event, options: { allowPasswordChange?: boolean; allowTwoFactorSetup?: boolean; allowTerminal?: boolean } = {},
 ): Promise<SessionUser> {
   const session = await requireUserSession(event)
   const user = getActiveUser(useDb(), session.user.id)
-  // Normal accounts keep the 30-day limit; only the tablet stays logged in for the cookie's full lifetime.
-  if (!user || sessionExpired(user.role, session.loggedInAt)) {
+  const now = new Date()
+  const ended = user ? sessionEnd(user, session, now) : 'session_expired'
+  if (!user || ended) {
     await clearUserSession(event)
-    throw httpError(401, 'session_expired')
+    throw httpError(401, ended ?? 'session_expired')
+  }
+  if (activityDue(user, session, now) && getHeader(event, BACKGROUND_HEADER) !== '1') {
+    await setUserSession(event, { lastActiveAt: now.toISOString() }, { maxAge: USER_SESSION_SECONDS })
   }
   if (user.mustChangePassword && !options.allowPasswordChange) throw httpError(403, 'password_change_required')
+  if (user.twoFactor === 'required' && !options.allowTwoFactorSetup) throw httpError(403, 'two_factor_setup_required')
   // The shared tablet may only stamp and see the general plan.
   if (user.role === 'terminal' && !options.allowTerminal) throw httpError(403, 'forbidden')
   return user
@@ -195,4 +209,27 @@ export async function requireChildPermission(
   // and document types) name another facility.
   const reader = can(user.permissions, 'children.ownAccount') && hasFacility(user) ? withRequestFacility(event, user) : user
   return asChildPermission(resolveChildViewer(useDb(), reader, token), key)
+}
+
+/**
+ * Starts the session of a signed-in account (password, and the code where the second step is set up): the user as the
+ * cookie stores it, the sign-in time (30-day limit), the activity time (idle logout) and the account's session version
+ * („Auf allen anderen Geräten abmelden“). The tablet keeps the long default cookie lifetime; everyone else expires after
+ * USER_SESSION_DAYS.
+ */
+export async function startUserSession(event: H3Event, user: SessionUser): Promise<SessionPayloadUser> {
+  const config = user.role === 'terminal' ? {} : { maxAge: USER_SESSION_SECONDS }
+  const payload = sessionPayload(user)
+  const now = new Date().toISOString()
+  await replaceUserSession(event, { user: payload, loggedInAt: now, lastActiveAt: now, sessionVersion: user.sessionVersion ?? 0 }, config)
+  return payload
+}
+
+/**
+ * Gives the current session the account's new session version (after the own password change and „Auf allen anderen
+ * Geräten abmelden“): the other sessions end, this one goes on. setUserSession merges, so the sign-in time stays; the
+ * tablet never gets here (requireUser refuses it), so the cookie keeps the normal 30-day lifetime.
+ */
+export async function keepOwnSession(event: H3Event, sessionVersion: number, user?: SessionPayloadUser): Promise<void> {
+  await setUserSession(event, { ...(user ? { user } : {}), sessionVersion, lastActiveAt: new Date().toISOString() }, { maxAge: USER_SESSION_SECONDS })
 }

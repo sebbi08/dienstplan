@@ -6,7 +6,7 @@ import type { StampAction, TerminalPersonDto, TimeRecordDto } from '../../shared
 import type { Db } from '../db/client'
 import { employees, entries, signUnlocks, terminalUnlocks, timeRecords } from '../db/schema'
 import { ServiceError } from '../lib/errors'
-import { hashPassword, verifyPassword } from '../lib/password'
+import { hashPassword, needsRehash, verifyPassword } from '../lib/password'
 import { logPinLock } from './accessLog'
 import { activeTrackingFrom } from './appSettings'
 import { pairedFacilityIds } from './helpoutPairs'
@@ -131,6 +131,11 @@ export function verifyEmployeePin(db: Db, employeeId: number, pin: string, now: 
   }
   if (employee.pinFailed !== 0 || employee.pinLockedUntil !== null || employee.pinLockLevel !== 0) {
     db.update(employees).set(PIN_RESET).where(eq(employees.id, employeeId)).run()
+  }
+  // A PIN hashed with the older, cheaper scrypt cost gets today's (server/lib/password.ts) after its first right use; the
+  // unlock and sign-in tokens stay (the PIN itself did not change).
+  if (needsRehash(employee.pinHash)) {
+    db.update(employees).set({ pinHash: hashPassword(pin) }).where(eq(employees.id, employeeId)).run()
   }
 }
 

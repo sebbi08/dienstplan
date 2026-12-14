@@ -260,6 +260,11 @@ export const COLUMN_LABELS: Record<string, string> = {
   planTraining: 'als Fortbildung im Dienstplan', trainingFullCredit: 'Fortbildung voll angerechnet', trainingBreakStart: 'Pause der Fortbildung von',
   trainingBreakEnd: 'Pause der Fortbildung bis', acknowledgedAt: 'zur Kenntnis genommen am', acknowledgedBy: 'zur Kenntnis genommen von',
   acknowledgedByName: 'zur Kenntnis genommen von (Name)',
+  // „Anmeldung sicherer“ (users, two_factor_recovery_codes): the keys only as „gesetzt“/„nicht gesetzt“.
+  sessionVersion: 'Sitzungs-Stand (Abmelden auf anderen Geräten)', totpSecret: 'Zweiter Anmeldeschritt (Schlüssel der App)',
+  totpPendingSecret: 'Zweiter Anmeldeschritt (Schlüssel, Einrichtung begonnen)', totpLastStep: 'zuletzt benutzter Code (Zeitschritt)',
+  twoFactorSince: 'zweiter Anmeldeschritt eingerichtet am', twoFactorOptIn: 'zweiter Anmeldeschritt selbst gewählt',
+  twoFactorGrace: 'Übergangsfrist für den zweiten Anmeldeschritt', codeHash: 'Wiederherstellungs-Code', usedAt: 'benutzt am',
 }
 
 /** Labels of a key that means something else in one table (`table.key`, the SQL table name). */

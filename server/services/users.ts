@@ -1,7 +1,8 @@
 import { and, asc, count, eq, inArray, isNull, ne, or } from 'drizzle-orm'
 import { can } from '../../shared/domain/permissions'
 import { mayManagePins } from '../../shared/domain/pin'
-import { MANAGER_ROLES, STAFF_ROLES, isStaffRole, manageableRoles as sharedManageableRoles } from '../../shared/domain/roles'
+import { MANAGER_ROLES, STAFF_ROLES, isManager, isStaffRole, manageableRoles as sharedManageableRoles } from '../../shared/domain/roles'
+import { todayIso } from '../../shared/domain/dates'
 import type { Role, SessionUser, UserDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { employees, userBundleOverrides, users } from '../db/schema'
@@ -9,6 +10,7 @@ import { ServiceError } from '../lib/errors'
 import { hashPassword } from '../lib/password'
 import { normalizeUsername } from '../lib/username'
 import { assertPasswordStrength } from './auth'
+import { clearTwoFactor, twoFactorDeadline, twoFactorStatusOf } from './twoFactor'
 
 export interface UserInput {
   username: string
@@ -48,10 +50,12 @@ function visibleUsers(db: Db, viewer: SessionUser) {
 
 export function listUsers(db: Db, viewer: SessionUser): UserDto[] {
   const rows = visibleUsers(db, viewer)
+  const deadline = twoFactorDeadline(db)
+  const today = todayIso()
   return rows.map(({ user, employeeName }) => ({
     id: user.id, username: user.username, role: user.role, employeeId: user.employeeId,
     employeeName: employeeName ?? null, active: user.active, mustChangePassword: user.mustChangePassword,
-    lockedUntil: user.lockedUntil,
+    lockedUntil: user.lockedUntil, twoFactor: twoFactorStatusOf(user, deadline, today),
   }))
 }
 
@@ -143,9 +147,10 @@ export function createUser(db: Db, actor: SessionUser, input: UserInput): UserDt
   // Leitung and tablet belong to the creating user's facility, Gruppenleitung and Mitarbeiter follow their employee, a
   // new Träger starts in the creator's facility.
   const facilityId = isStaffRole(input.role) ? null : input.role === 'provider' ? actor.facilityId : actorFacility(actor)
+  // A new account has no transition period for the second step: a Träger or Leitung sets it up at the first sign-in.
   const row = db.insert(users).values({
     username, passwordHash: hashPassword(input.password), role: input.role,
-    employeeId: input.employeeId, facilityId, mustChangePassword: input.role !== 'terminal',
+    employeeId: input.employeeId, facilityId, mustChangePassword: input.role !== 'terminal', twoFactorGrace: false,
   }).returning().get()
   return findUser(db, actor, row.id).dto
 }
@@ -173,11 +178,17 @@ export function updateUser(db: Db, actor: SessionUser, id: number, update: UserU
     if (loses([...MANAGER_ROLES]) && activeManagers(tx, user.role === 'admin' ? userFacilityId : actor.facilityId) <= 1) {
       throw new ServiceError(409, 'last_admin')
     }
+    const current = tx.select({ version: users.sessionVersion }).from(users).where(eq(users.id, id)).get()!
     tx.update(users)
       .set({
         role: update.role, employeeId: update.employeeId, active: update.active, facilityId,
         // The tablet cannot reach the password page, so a terminal must never be forced to change it.
         ...(update.role === 'terminal' ? { mustChangePassword: false } : {}),
+        // Who becomes Träger or Leitung sets the second step up at the next sign-in (no transition period).
+        ...(isManager(update.role) && !isManager(user.role) ? { twoFactorGrace: false } : {}),
+        // Deactivating ends every session of the account at once (the session version; the check of `active` on every
+        // request does too, this also covers a later reactivation).
+        ...(user.active && !update.active ? { sessionVersion: current.version + 1 } : {}),
       })
       .where(eq(users.id, id)).run()
     if (update.role === 'group_lead' && user.role !== 'group_lead') {
@@ -191,11 +202,28 @@ export function updateUser(db: Db, actor: SessionUser, id: number, update: UserU
   return findUser(db, actor, id).dto
 }
 
+/** Sets a new password the account must change at its next sign-in (not the tablet); every session of it ends. */
 export function resetPassword(db: Db, actor: SessionUser, id: number, password: string): void {
   const { dto: user } = findUser(db, actor, id)
   assertMayManage(actor, user.role)
   assertPasswordStrength(password)
+  const current = db.select({ version: users.sessionVersion }).from(users).where(eq(users.id, id)).get()!
   db.update(users).set({
     passwordHash: hashPassword(password), mustChangePassword: user.role !== 'terminal', failedLogins: 0, lockedUntil: null,
+    sessionVersion: current.version + 1,
   }).where(eq(users.id, id)).run()
+}
+
+/**
+ * „Zweiten Anmeldeschritt zurücksetzen“ (lost phone): only the Träger (users.providerAccounts, 403 provider_only) –
+ * not the Leitung, although it manages Leitung accounts: whoever resets the step of an account whose password they
+ * can reset as well could sign in as that account, so the second step would protect nothing against a Leitung. Only an
+ * account the Träger sees (404 user_not_found otherwise) and only when the step is set up (409 two_factor_off). The
+ * account sets it up again at its next sign-in, and every session of it ends.
+ */
+export function resetTwoFactor(db: Db, actor: SessionUser, id: number): void {
+  if (!can(actor.permissions, 'users.providerAccounts')) throw new ServiceError(403, 'provider_only')
+  const { dto: user } = findUser(db, actor, id)
+  if (user.twoFactor !== 'on') throw new ServiceError(409, 'two_factor_off')
+  clearTwoFactor(db, id)
 }

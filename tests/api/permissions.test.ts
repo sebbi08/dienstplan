@@ -28,6 +28,9 @@ const EMPLOYEE_ACCIDENT_ROUTES = [
  */
 const USER_ROUTES = [
   'auth/password.post.ts',
+  // „Anmeldung sicherer“: the own second step and „Auf allen anderen Geräten abmelden“ (never the tablet).
+  'auth/two-factor.get.ts', 'auth/two-factor/setup.post.ts', 'auth/two-factor/confirm.post.ts', 'auth/two-factor/recovery-codes.post.ts',
+  'auth/sign-out-others.post.ts',
   'my/plan/[year]/[month].get.ts',
   'my/leave.get.ts',
   'my/time.get.ts',
@@ -103,7 +106,7 @@ const TABLET_PLAN_EDIT_ROUTES = [
   'week-templates/[id]/apply.post.ts', 'week-templates/index.get.ts', 'week-templates/index.post.ts',
 ]
 /** Routes that need no session at all. */
-const PUBLIC_ROUTES = ['health.get.ts', 'auth/login.post.ts']
+const PUBLIC_ROUTES = ['health.get.ts', 'auth/login.post.ts', 'auth/login-code.post.ts']
 
 /** The child observation forms (Beobachtungsbögen), among the child view routes. */
 const CHILD_FORM_ROUTES = [
@@ -1042,7 +1045,10 @@ describe('API route permissions', () => {
   })
 
   it('keeps the permission set out of the session cookie and hands it to the browser only with the session answer', () => {
-    expect(source('auth/login.post.ts')).toContain('sessionPayload(result.user)')
+    // The sign-in (both steps) starts the session through startUserSession (server/utils/auth.ts), which stores the payload.
+    for (const route of ['auth/login.post.ts', 'auth/login-code.post.ts']) expect(source(route), route).toContain('startUserSession(event, result.user)')
+    const utils = readFileSync(join(process.cwd(), 'server', 'utils', 'auth.ts'), 'utf8').replace(/\r\n/g, '\n')
+    expect(utils).toContain('const payload = sessionPayload(user)')
     expect(source('auth/password.post.ts')).toContain('sessionPayload(user)')
     const plugin = readFileSync(join(process.cwd(), 'server', 'plugins', 'sessionCheck.ts'), 'utf8')
     expect(plugin).toContain('Object.assign(session.user, sessionPayload(user))')

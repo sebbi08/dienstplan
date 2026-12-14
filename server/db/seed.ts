@@ -4,6 +4,7 @@ import { hashPassword, MIN_PASSWORD_LENGTH } from '../lib/password'
 import { normalizeUsername } from '../lib/username'
 import { seedPendingStarterTemplates } from '../services/formTemplates'
 import { seedPendingKnowledgeStarters } from '../services/knowledge'
+import { clearTwoFactor } from '../services/twoFactor'
 import type { Db } from './client'
 import { absenceCodes, coverageRules, documentTypes, shiftTemplates, users } from './schema'
 
@@ -106,13 +107,17 @@ export function ensureInitialAdmin(db: Db, username: string | undefined, passwor
   if (!name || !password || !isEmpty(db, users)) return false
   db.insert(users).values({
     username: name, passwordHash: hashPassword(password), role: 'provider', mustChangePassword: true, facilityId: FIRST_FACILITY_ID,
+    // A new Träger: the second step at the first sign-in (after the password change), no transition period.
+    twoFactorGrace: false,
   }).run()
   return true
 }
 
 /**
- * Emergency access: sets a new password for an existing user, makes them an active Träger (provider) and
- * forces a password change at the next login. Returns false when nothing was changed.
+ * Emergency access (docs/BETRIEB.md § 7): sets a new password for an existing user, makes them an active Träger
+ * (provider) and forces a password change at the next login. It also removes the account's second sign-in step (the
+ * last Träger who lost phone and Wiederherstellungs-Codes; nobody else may reset a Träger's step), which the account then
+ * sets up again right after the password change, and ends every session of it. Returns false when nothing was changed.
  */
 export function resetAdminFromEnv(db: Db, username: string | undefined, password: string | undefined): boolean {
   const name = normalizeUsername(username ?? '')
@@ -123,5 +128,6 @@ export function resetAdminFromEnv(db: Db, username: string | undefined, password
     passwordHash: hashPassword(password), mustChangePassword: true, failedLogins: 0,
     lockedUntil: null, active: true, role: 'provider',
   }).where(eq(users.id, user.id)).run()
+  clearTwoFactor(db, user.id)
   return true
 }

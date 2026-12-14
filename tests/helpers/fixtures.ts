@@ -19,6 +19,16 @@ import { flaggedPermissions } from './rights'
 
 export const TEST_PASSWORD = 'secret-password'
 
+/**
+ * The hash of TEST_PASSWORD, made once per test file: a hash at today's cost (scrypt N = 2^17) takes about a quarter
+ * second, and the tests add many accounts.
+ */
+let testPasswordHash: string | undefined
+export function testPasswordHashed(): string {
+  testPasswordHash ??= hashPassword(TEST_PASSWORD)
+  return testPasswordHash
+}
+
 export function createTestDb(): Db {
   const { db } = createDb(':memory:')
   migrateDb(db, 'server/db/migrations')
@@ -61,7 +71,7 @@ export function addUser(
 ): SessionUser {
   const stored = facilityId ?? (isStaffRole(role) ? null : 1)
   const row = db.insert(users)
-    .values({ username, passwordHash: hashPassword(TEST_PASSWORD), role, employeeId, facilityId: stored })
+    .values({ username, passwordHash: testPasswordHashed(), role, employeeId, facilityId: stored })
     .returning().get()
   return toSessionUser(db, row)
 }

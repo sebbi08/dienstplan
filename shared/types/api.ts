@@ -16,6 +16,7 @@ import type { HolidayKey, HolidayRules } from '../domain/holidays'
 import type { IfsgAnchor, IfsgDisease, IfsgKind, IfsgProof } from '../domain/ifsg'
 import type { IfsgDifference, IfsgLocalDateRule, IfsgLocalRule } from '../domain/ifsgLocal'
 import type { KnowledgeConfirmState, KnowledgeKind } from '../domain/knowledge'
+import type { TwoFactorStatus } from '../domain/loginSecurity'
 import type { LEAVE_REQUEST_KINDS, LeaveAccount, LeaveRange } from '../domain/leave'
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '../domain/longAbsence'
 import type { EmploymentBanKind } from '../domain/maternity'
@@ -127,10 +128,23 @@ export interface SessionUser {
    * from the same read of the rights; server only, like the permission set.
    */
   scopes: ReadonlyMap<PermissionKey, BundleScope>
+  /**
+   * „Anmeldung sicherer“ (shared/domain/loginSecurity.ts), resolved with the rest on every request (always set by
+   * toSessionUser; optional only for users built by hand in tests): the second step's state, the last day of the
+   * transition period (with 'due'), and whether the account is signed out after an hour without activity.
+   */
+  twoFactor?: TwoFactorStatus
+  twoFactorDeadline?: IsoDate | null
+  idleLogout?: boolean
+  /** The account's session version (users.session_version); server only, compared with the one in the session. */
+  sessionVersion?: number
 }
 
-/** The session user as the session cookie stores it and the browser gets it: without the permission set and scopes. */
-export type SessionPayloadUser = Omit<SessionUser, 'permissions' | 'scopes'>
+/**
+ * The session user as the session cookie stores it and the browser gets it: without the permission set, the scopes and
+ * the session version.
+ */
+export type SessionPayloadUser = Omit<SessionUser, 'permissions' | 'scopes' | 'sessionVersion'>
 
 export interface FacilityDto {
   id: number
@@ -2306,7 +2320,37 @@ export interface UserDto {
   active: boolean
   mustChangePassword: boolean
   lockedUntil: string | null
+  /** The second step (shared/domain/loginSecurity.ts); the Träger may reset it when it is 'on'. */
+  twoFactor: TwoFactorStatus
 }
+
+/** „Zweiter Anmeldeschritt“ on the own account page (GET /api/auth/two-factor). */
+export interface TwoFactorStateDto {
+  status: TwoFactorStatus
+  /** The last day of the transition period ('due'), else null. */
+  deadline: IsoDate | null
+  /** When it was set up ('on'). */
+  since: string | null
+  /** Unused Wiederherstellungs-Codes left ('on'). */
+  recoveryCodesLeft: number
+  /** Whether the account may set it up at all (never the tablet). */
+  possible: boolean
+}
+
+/** The setup's first step: the QR code (SVG) and the secret for typing it by hand. */
+export interface TwoFactorSetupDto {
+  qrSvg: string
+  secret: string
+  otpauthUrl: string
+}
+
+/** The Wiederherstellungs-Codes, shown once (at the setup and with „Neue Codes erstellen“). */
+export interface RecoveryCodesDto {
+  codes: string[]
+}
+
+/** The answer of the sign-in: either the account (signed in) or the request for the code of the second step. */
+export type LoginResultDto = { twoFactor: true } | ({ twoFactor?: false } & SessionPayloadUser)
 
 // --- rights and roles (Rechte und Rollen Teil 2) ----------------------------------------------------------------
 

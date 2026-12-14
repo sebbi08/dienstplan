@@ -148,7 +148,7 @@ describe('„Schließzeiten nachtragen“', () => {
     expect(errorCode(() => bookMissingClosures(db, admin, 1, kim, now))).toBe('employee_not_found')
     const provider = addUser(db, 'traeger', 'provider')
     const nora = addEmployee(db, 'Nora', { validFrom: '2026-01-01' })
-    const own = createUser(db, admin, { username: 'nora', password: 'start-1234', role: 'observer', employeeId: nora })
+    const own = createUser(db, admin, { username: 'nora', password: 'start-1234-abcd', role: 'observer', employeeId: nora })
     saveUserRights(db, provider, own.id, [{ bundle: 'timeManage', effect: 'grant' }])
     const editor = getActiveUser(db, own.id)!
     expect(errorCode(() => bookMissingClosures(db, editor, 1, nora, now))).toBe('own_account')

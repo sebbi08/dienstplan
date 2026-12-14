@@ -51,6 +51,7 @@ export const ACCESS_ACTIONS = [
   'list.export', 'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook', 'list.backup', 'list.accessLog',
   'access.login', 'access.loginFailed', 'access.tabletUnlock', 'access.tabletUnlockFailed', 'access.passwordChanged',
   'access.passwordReset', 'access.pin', 'access.userCreated', 'access.userChanged', 'access.rights', 'access.export',
+  'access.twoFactorSetUp', 'access.twoFactorReset', 'access.recoveryLogin', 'access.recoveryCodes', 'access.signOutOthers',
 ] as const
 export type AccessAction = typeof ACCESS_ACTIONS[number]
 
@@ -100,6 +101,13 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'access.rights': 'Rechte geändert',
   // The Datenauskunft of an account without an employee (a Träger account, an account whose employee is gone).
   'access.export': 'Datenexport erstellt',
+  // „Anmeldung sicherer“ (server/services/twoFactor.ts): the second step with the authenticator app.
+  'access.twoFactorSetUp': 'Zweiten Anmeldeschritt eingerichtet',
+  // By the Träger, for the account named as the subject (lost phone).
+  'access.twoFactorReset': 'Zweiten Anmeldeschritt zurückgesetzt',
+  'access.recoveryLogin': 'Anmeldung mit Wiederherstellungs-Code',
+  'access.recoveryCodes': 'Neue Wiederherstellungs-Codes erstellt',
+  'access.signOutOthers': 'Auf allen anderen Geräten abgemeldet',
 }
 
 export function accessActionGroup(action: AccessAction): AccessGroup {

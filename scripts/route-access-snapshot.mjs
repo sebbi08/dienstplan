@@ -129,6 +129,7 @@ const GUARDS = {
 const PUBLIC_ROUTES = {
   'health.get.ts': 'health check',
   'auth/login.post.ts': 'the login itself',
+  'auth/login-code.post.ts': 'the login\'s second step (the code after the right password; the session has no user yet)',
 }
 const PUBLIC_ACTORS = ['anonymous', 'provider', ...RIGHTS_ACTORS, 'terminal']
 
@@ -136,9 +137,7 @@ const PUBLIC_ACTORS = ['anonymous', 'provider', ...RIGHTS_ACTORS, 'terminal']
  * Route files that look at the role themselves, and why that is no access check. Any other route file that does
  * stops the script, so a new role check inside a route is not missed.
  */
-const ROLE_USES = {
-  'auth/login.post.ts': 'session lifetime: the tablet stays logged in (no access check)',
-}
+const ROLE_USES = {}
 const ROLE_USE = /\.role\b|\bisManager\(|\bisProvider\b|\bmayEditChildren\(|\bassert(Provider|Manager)\(|'(provider|admin|group_lead|observer|terminal)'/
 
 // The code without its comments (line and block, trailing ones too). A small tokenizer instead of a regex: quotes,

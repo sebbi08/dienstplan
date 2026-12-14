@@ -367,7 +367,7 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
   const actors = ACTORS as string[]
 
   it('covers every file under server/api, and nothing else', () => {
-    expect(routes).toHaveLength(611)
+    expect(routes).toHaveLength(618)
     expect(Object.keys(fixture).sort()).toEqual(routes)
   })
 
@@ -388,6 +388,13 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
     for (const route of ['my/pin.get.ts', 'my/pin.put.ts', 'my/pin.delete.ts']) {
       expect(fixture[route], route).toEqual(['provider', 'admin', 'group_lead', 'observer'])
     }
+    // „Anmeldung sicherer“: the own second step and „Auf allen anderen Geräten abmelden“ for every own account, never the
+    // tablet; resetting another account's second step only the Träger (not the Leitung).
+    for (const route of ['auth/two-factor.get.ts', 'auth/two-factor/setup.post.ts', 'auth/two-factor/confirm.post.ts',
+      'auth/two-factor/recovery-codes.post.ts', 'auth/sign-out-others.post.ts']) {
+      expect(fixture[route], route).toEqual(['provider', 'admin', 'group_lead', 'observer'])
+    }
+    expect(fixture['users/[id]/two-factor-reset.post.ts']).toEqual(['provider'])
     expect(fixture['plan/[year]/[month].get.ts']).toEqual(['provider', 'admin', 'group_lead', 'observer', 'terminal'])
     expect(fixture['terminal/stamp.post.ts']).toEqual(['terminal'])
     expect(fixture['print-templates/index.get.ts']).toEqual(['provider', 'admin', 'group_lead', 'observer', 'terminal'])

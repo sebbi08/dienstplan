@@ -47,6 +47,9 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(200),
 })
 
+/** The code of the second sign-in step: six digits from the app or a Wiederherstellungs-Code (server/services/twoFactor.ts). */
+export const twoFactorCodeSchema = z.object({ code: z.string().min(1).max(40) })
+
 export const passwordChangeSchema = z.object({
   currentPassword: z.string().max(200),
   newPassword: z.string().max(200),

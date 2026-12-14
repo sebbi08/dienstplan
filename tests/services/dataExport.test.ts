@@ -26,7 +26,7 @@ import { collect, unzip } from '../helpers/unzip'
  */
 
 const {
-  accessLog, applicantVisitDays, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents,
+  twoFactorRecoveryCodes, accessLog, applicantVisitDays, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents,
   changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths, childAttendanceStays,
   childConsentAnswers, childConsentQuestions, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs,
   childIfsgCases, childMoves, childNotes, childParentMeetings, childPickupAnnouncements, dayNotes, earlySickLeaves, employeeChildren,
@@ -156,6 +156,9 @@ function seedEmployee() {
   const facility2 = addFacility(db, 'Kita Mond')
   db.insert(userBundleOverrides).values({ userId: account.id, bundle: 'childrenEdit', effect: 'grant', scope: 'group' }).run()
   db.insert(leavePlanners).values({ userId: account.id }).run()
+  // The second sign-in step: the key and a Wiederherstellungs-Code (only „gesetzt“ in the export).
+  db.update(users).set({ totpSecret: 'v1:totp-geheim', twoFactorSince: AT }).where(eq(users.id, account.id)).run()
+  db.insert(twoFactorRecoveryCodes).values({ userId: account.id, codeHash: 'wiederherstellung-geheim', createdAt: AT }).run()
   const kid = db.insert(employeeChildren).values({ employeeId: anna, firstName: 'Paul', birthDate: '2020-02-02' }).returning().get()
   db.insert(employeeEmergencyContacts).values({ employeeId: anna, name: 'Bert Beispiel', phone: '0123' }).run()
   db.insert(employeeEmergencyContactLog).values({ employeeId: anna, action: 'added', byName: 'Anna Beispiel', at: AT }).run()
@@ -687,6 +690,8 @@ describe('the Datenauskunft of an employee', () => {
     const { files, area, overview } = await exportOf('employee', anna)
     expect(area('stammdaten').zeilen[0]!.pinHash).toBe(SECRET_SET)
     expect(area('zugaenge').zeilen.map(row => row.passwordHash)).toEqual([SECRET_SET])
+    expect(area('zugaenge').zeilen.map(row => [row.totpSecret, row.totpPendingSecret])).toEqual([[SECRET_SET, SECRET_NOT_SET]])
+    expect(area('wiederherstellungs-codes').zeilen.map(row => row.codeHash)).toEqual([SECRET_SET])
     expect(area('rueckgaengig').zeilen[0]!.origin).toBe(SECRET_SET)
     const hash = db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, account.id)).get()!.hash
     for (const [name, data] of files) {
@@ -694,6 +699,8 @@ describe('the Datenauskunft of an employee', () => {
       expect(text, name).not.toContain(hash)
       expect(text, name).not.toContain('pinhash-geheim')
       expect(text, name).not.toContain('tablet:abc123')
+      expect(text, name).not.toContain('totp-geheim')
+      expect(text, name).not.toContain('wiederherstellung-geheim')
     }
     expect(overview).toContain('Tablet-PIN')
     // An employee without PIN: „nicht gesetzt“.

@@ -1,0 +1,374 @@
+import { randomBytes, scryptSync } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { Db } from '../../server/db/client'
+import { accessLog, appSettings, employees, twoFactorRecoveryCodes, users } from '../../server/db/schema'
+import { resetAdminFromEnv } from '../../server/db/seed'
+import { MIN_PASSWORD_LENGTH, verifyPassword } from '../../server/lib/password'
+import { activityDue, sessionEnd, sessionIdle } from '../../server/lib/session'
+import { openSecret } from '../../server/lib/secretBox'
+import { totpCode, totpStep } from '../../server/lib/totp'
+import {
+  assertPasswordStrength, bumpSessionVersion, changePassword, getActiveUser, login, loginWithCode, MAX_FAILED_LOGINS,
+} from '../../server/services/auth'
+import {
+  confirmTwoFactorSetup, renewRecoveryCodes, startTwoFactorSetup, TWO_FACTOR_DEADLINE_KEY, twoFactorDeadline, twoFactorState,
+} from '../../server/services/twoFactor'
+import { createUser, listUsers, resetPassword, resetTwoFactor, updateUser } from '../../server/services/users'
+import { saveBundleOverride } from '../../server/services/permissions'
+import { deleteImmediateData } from '../../server/services/employeeDeletion'
+import { verifyEmployeePin } from '../../server/services/terminal'
+import { addDays } from '../../shared/domain/dates'
+import { idleLogoutApplies, IDLE_LOGOUT_MINUTES } from '../../shared/domain/loginSecurity'
+import type { SessionUser } from '../../shared/types/api'
+import { addEmployee, addUser, createTestDb, errorCode, TEST_PASSWORD } from '../helpers/fixtures'
+
+/**
+ * „Anmeldung sicherer“: the second sign-in step (TOTP, Wiederherstellungs-Codes, transition period, reset by the Träger),
+ * the session version, the idle logout and the password hardening (server/services/auth.ts, twoFactor.ts, users.ts,
+ * server/lib/session.ts).
+ */
+
+let db: Db
+beforeEach(() => {
+  db = createTestDb()
+})
+
+const NOW = new Date('2026-12-15T09:00:00.000Z')
+const later = (seconds: number) => new Date(NOW.getTime() + seconds * 1000)
+
+function setDeadline(value: string) {
+  db.update(appSettings).set({ value }).where(eq(appSettings.key, TWO_FACTOR_DEADLINE_KEY)).run()
+}
+
+/** Sets the second step up for the account at NOW and returns the plain secret and the Wiederherstellungs-Codes. */
+function setUp(user: Pick<SessionUser, 'id'>, at = NOW): { secret: string; codes: string[] } {
+  const { secret } = startTwoFactorSetup(db, user)
+  const codes = confirmTwoFactorSetup(db, user, totpCode(secret, at), at)
+  return { secret, codes }
+}
+
+function row(id: number) {
+  return db.select().from(users).where(eq(users.id, id)).get()!
+}
+
+function logged(action: string) {
+  return db.select().from(accessLog).where(eq(accessLog.action, action as never)).all()
+}
+
+describe('the transition period', () => {
+  it('is written once by the migration: 14 days after the update', () => {
+    const deadline = twoFactorDeadline(db)!
+    const today = new Date().toISOString().slice(0, 10)
+    expect(deadline).toBe(addDays(today as never, 14))
+  })
+
+  it('shows a Träger or Leitung account of the update a banner until the deadline, then requires the setup', () => {
+    setDeadline('2026-12-28')
+    const leitung = addUser(db, 'leitung', 'admin')
+    expect(twoFactorState(db, leitung.id, '2026-12-28')).toMatchObject({ status: 'due', deadline: '2026-12-28' })
+    expect(twoFactorState(db, leitung.id, '2026-12-29')).toMatchObject({ status: 'required', deadline: null })
+    expect(getActiveUser(db, leitung.id, '2026-12-20')).toMatchObject({ twoFactor: 'due', twoFactorDeadline: '2026-12-28' })
+  })
+
+  it('gives new Träger and Leitung accounts no period, nor an account promoted to Leitung', () => {
+    setDeadline('2099-12-31')
+    const provider = addUser(db, 'traeger', 'provider')
+    const created = createUser(db, provider, { username: 'neu', password: 'neues-passwort-12', role: 'admin', employeeId: null })
+    expect(created.twoFactor).toBe('required')
+    const anna = addEmployee(db, 'Anna')
+    const observer = createUser(db, provider, { username: 'anna', password: 'neues-passwort-12', role: 'observer', employeeId: anna })
+    expect(observer.twoFactor).toBe('off')
+    // An account of the update promoted later: no period either.
+    const ben = addEmployee(db, 'Ben')
+    const old = addUser(db, 'ben', 'observer', ben)
+    expect(updateUser(db, provider, old.id, { role: 'admin', employeeId: ben, active: true }).twoFactor).toBe('required')
+  })
+
+  it('never asks the tablet, and leaves Gruppenleitung and Mitarbeiter free to choose', () => {
+    setDeadline('2000-01-01')
+    expect(getActiveUser(db, addUser(db, 'tablet', 'terminal').id)!.twoFactor).toBe('off')
+    expect(getActiveUser(db, addUser(db, 'gl', 'group_lead', addEmployee(db, 'Gina')).id)!.twoFactor).toBe('off')
+    expect(errorCode(() => startTwoFactorSetup(db, addUser(db, 'tablet2', 'terminal')))).toBe('forbidden')
+  })
+})
+
+describe('setting the second step up', () => {
+  it('confirms the secret with a code, stores it encrypted, gives ten codes and logs it', () => {
+    const leitung = addUser(db, 'leitung', 'admin')
+    const setup = startTwoFactorSetup(db, leitung)
+    expect(setup.otpauthUrl).toBe(`otpauth://totp/Dienstplan:leitung?secret=${setup.secret}&issuer=Dienstplan`)
+    expect(setup.qrSvg).toMatch(/^<svg /)
+    expect(row(leitung.id).totpSecret).toBeNull()
+    expect(errorCode(() => confirmTwoFactorSetup(db, leitung, '000000', NOW))).toBe('code_invalid')
+    const codes = confirmTwoFactorSetup(db, leitung, totpCode(setup.secret, NOW), NOW)
+    expect(codes).toHaveLength(10)
+    expect(new Set(codes).size).toBe(10)
+    for (const code of codes) expect(code).toMatch(/^[0-9a-hjkmnp-tv-z]{5}-[0-9a-hjkmnp-tv-z]{5}$/)
+    const stored = row(leitung.id)
+    expect(stored.totpSecret).not.toContain(setup.secret)
+    expect(openSecret(stored.totpSecret!)).toBe(setup.secret)
+    expect(stored.totpPendingSecret).toBeNull()
+    const hashes = db.select().from(twoFactorRecoveryCodes).where(eq(twoFactorRecoveryCodes.userId, leitung.id)).all()
+    expect(hashes).toHaveLength(10)
+    for (const hash of hashes) expect(codes.map(code => code.replace('-', ''))).not.toContain(hash.codeHash)
+    expect(twoFactorState(db, leitung.id)).toMatchObject({ status: 'on', recoveryCodesLeft: 10 })
+    expect(errorCode(() => startTwoFactorSetup(db, leitung))).toBe('two_factor_on')
+  })
+
+  it('keeps it required for a Mitarbeiter who chose it', () => {
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    setUp(anna)
+    expect(row(anna.id).twoFactorOptIn).toBe(true)
+  })
+})
+
+describe('signing in with the second step', () => {
+  let leitung: SessionUser
+  let secret: string
+  let codes: string[]
+  beforeEach(() => {
+    leitung = addUser(db, 'leitung', 'admin')
+    ;({ secret, codes } = setUp(leitung))
+  })
+
+  it('signs in without the step as before', () => {
+    addUser(db, 'traeger', 'provider')
+    expect(login(db, 'traeger', TEST_PASSWORD, NOW).ok).toBe(true)
+  })
+
+  it('asks for the code after the right password, and signs in with the right one', () => {
+    const first = login(db, 'leitung', TEST_PASSWORD, later(60))
+    expect(first).toEqual({ ok: 'code', userId: leitung.id })
+    // Nothing is written as a sign-in yet.
+    expect(logged('access.login')).toHaveLength(0)
+    const result = loginWithCode(db, leitung.id, later(60).toISOString(), totpCode(secret, later(70)), later(70))
+    expect(result.ok).toBe(true)
+    expect(logged('access.login')).toMatchObject([{ actorUserId: leitung.id, detail: 'mit zweitem Anmeldeschritt' }])
+  })
+
+  it('refuses a wrong code, and the same code a second time', () => {
+    const at = later(120)
+    expect(loginWithCode(db, leitung.id, at.toISOString(), '000000', at)).toEqual({ ok: false, reason: 'invalid' })
+    expect(logged('access.loginFailed')).toMatchObject([{ detail: 'falscher Code (zweiter Anmeldeschritt)' }])
+    const code = totpCode(secret, at)
+    expect(loginWithCode(db, leitung.id, at.toISOString(), code, at).ok).toBe(true)
+    expect(loginWithCode(db, leitung.id, at.toISOString(), code, later(125))).toEqual({ ok: false, reason: 'invalid' })
+    // The code of the setup itself (step of NOW) does not count again either.
+    expect(row(leitung.id).totpLastStep).toBe(totpStep(at))
+  })
+
+  it('takes each Wiederherstellungs-Code once, as typed, and writes that it was used', () => {
+    const at = later(300)
+    const typed = codes[3]!.toUpperCase().replace('-', ' ')
+    expect(loginWithCode(db, leitung.id, at.toISOString(), typed, at).ok).toBe(true)
+    expect(logged('access.recoveryLogin')).toMatchObject([{ actorUserId: leitung.id }])
+    expect(loginWithCode(db, leitung.id, at.toISOString(), codes[3]!, at)).toEqual({ ok: false, reason: 'invalid' })
+    expect(twoFactorState(db, leitung.id).recoveryCodesLeft).toBe(9)
+    expect(loginWithCode(db, leitung.id, at.toISOString(), 'zzzzz-zzzzz', at)).toEqual({ ok: false, reason: 'invalid' })
+  })
+
+  it('lets the code come at most five minutes after the password', () => {
+    const at = later(600)
+    expect(loginWithCode(db, leitung.id, later(299).toISOString(), totpCode(secret, at), at)).toEqual({ ok: false, reason: 'expired' })
+  })
+
+  it('counts wrong codes with wrong passwords; the right password alone does not start the count anew', () => {
+    const at = later(900)
+    for (let attempt = 1; attempt < MAX_FAILED_LOGINS; attempt++) {
+      expect(login(db, 'leitung', TEST_PASSWORD, at).ok).toBe('code')
+      expect(loginWithCode(db, leitung.id, at.toISOString(), '000000', at).ok).toBe(false)
+    }
+    expect(login(db, 'leitung', TEST_PASSWORD, at).ok).toBe('code')
+    expect(loginWithCode(db, leitung.id, at.toISOString(), '000000', at)).toEqual({ ok: false, reason: 'locked' })
+    expect(loginWithCode(db, leitung.id, at.toISOString(), totpCode(secret, at), at)).toEqual({ ok: false, reason: 'locked' })
+    expect(login(db, 'leitung', TEST_PASSWORD, at)).toEqual({ ok: false, reason: 'locked' })
+  })
+
+  it('makes new Wiederherstellungs-Codes only with a current code of the app; the old ones stop working', () => {
+    const at = later(1200)
+    expect(errorCode(() => renewRecoveryCodes(db, leitung, codes[0]!, at))).toBe('code_invalid')
+    const fresh = renewRecoveryCodes(db, leitung, totpCode(secret, at), at)
+    expect(fresh).toHaveLength(10)
+    expect(loginWithCode(db, leitung.id, at.toISOString(), codes[0]!, at).ok).toBe(false)
+    expect(loginWithCode(db, leitung.id, at.toISOString(), fresh[0]!, at).ok).toBe(true)
+  })
+})
+
+describe('resetting the second step', () => {
+  it('is the Träger\'s only: the Leitung may not, even for a Leitung account it manages', () => {
+    const provider = addUser(db, 'traeger', 'provider')
+    const chef = addUser(db, 'chefin', 'admin')
+    const leitung = addUser(db, 'leitung', 'admin')
+    setUp(leitung)
+    expect(errorCode(() => resetTwoFactor(db, chef, leitung.id))).toBe('provider_only')
+    const before = row(leitung.id).sessionVersion
+    resetTwoFactor(db, provider, leitung.id)
+    const after = row(leitung.id)
+    expect(after.totpSecret).toBeNull()
+    expect(after.sessionVersion).toBe(before + 1)
+    expect(db.select().from(twoFactorRecoveryCodes).where(eq(twoFactorRecoveryCodes.userId, leitung.id)).all()).toEqual([])
+    // Set up again at the next sign-in, without the period.
+    setDeadline('2099-12-31')
+    expect(getActiveUser(db, leitung.id)!.twoFactor).toBe('required')
+    expect(login(db, 'leitung', TEST_PASSWORD).ok).toBe(true)
+    expect(errorCode(() => resetTwoFactor(db, provider, leitung.id))).toBe('two_factor_off')
+  })
+
+  it('keeps it required for a Mitarbeiter who had chosen it', () => {
+    const provider = addUser(db, 'traeger', 'provider')
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    setUp(anna)
+    resetTwoFactor(db, provider, anna.id)
+    expect(getActiveUser(db, anna.id)!.twoFactor).toBe('required')
+  })
+
+  it('is part of the operator\'s emergency access (ADMIN_RESET_PASSWORD)', () => {
+    const provider = addUser(db, 'traeger', 'provider')
+    setUp(provider)
+    expect(resetAdminFromEnv(db, 'traeger', 'notfall-passwort-1')).toBe(true)
+    expect(row(provider.id)).toMatchObject({ totpSecret: null, twoFactorGrace: false, mustChangePassword: true })
+    expect(resetAdminFromEnv(db, 'traeger', 'kurz-11-zch')).toBe(false)
+  })
+
+  it('goes with the account when the employee\'s data are deleted', () => {
+    const employee = addEmployee(db, 'Lena')
+    const leitung = addUser(db, 'leitung', 'admin', employee)
+    setUp(leitung)
+    expect(db.select().from(twoFactorRecoveryCodes).all()).toHaveLength(10)
+    db.transaction(tx => deleteImmediateData(tx, employee))
+    expect(db.select().from(users).where(eq(users.id, leitung.id)).get()).toBeUndefined()
+    expect(db.select().from(twoFactorRecoveryCodes).all()).toEqual([])
+  })
+
+  it('shows the state on the users page', () => {
+    const provider = addUser(db, 'traeger', 'provider')
+    const leitung = addUser(db, 'leitung', 'admin')
+    setUp(leitung)
+    expect(listUsers(db, provider).find(user => user.id === leitung.id)!.twoFactor).toBe('on')
+  })
+})
+
+describe('the session version', () => {
+  it('rises with the own password change, a password reset, the deactivation and „Auf allen anderen Geräten abmelden“', () => {
+    const provider = addUser(db, 'traeger', 'provider')
+    const employee = addEmployee(db, 'Anna')
+    const anna = addUser(db, 'anna', 'observer', employee)
+    const version = () => row(anna.id).sessionVersion
+    expect(version()).toBe(0)
+    expect(changePassword(db, anna.id, TEST_PASSWORD, 'ein-neues-passwort')).toBe(1)
+    resetPassword(db, provider, anna.id, 'noch-ein-passwort')
+    expect(version()).toBe(2)
+    expect(bumpSessionVersion(db, anna.id)).toBe(3)
+    updateUser(db, provider, anna.id, { role: 'observer', employeeId: employee, active: true })
+    expect(version()).toBe(3)
+    updateUser(db, provider, anna.id, { role: 'observer', employeeId: employee, active: false })
+    expect(version()).toBe(4)
+  })
+
+  it('ends a session signed in with an older version; a session from before the version counts as 0', () => {
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    const loggedInAt = NOW.toISOString()
+    expect(sessionEnd(getActiveUser(db, anna.id)!, { loggedInAt }, NOW)).toBeNull()
+    bumpSessionVersion(db, anna.id)
+    const user = getActiveUser(db, anna.id)!
+    expect(sessionEnd(user, { loggedInAt }, NOW)).toBe('session_revoked')
+    expect(sessionEnd(user, { loggedInAt, sessionVersion: 0 }, NOW)).toBe('session_revoked')
+    expect(sessionEnd(user, { loggedInAt, sessionVersion: 1 }, NOW)).toBeNull()
+    expect(sessionEnd(user, { loggedInAt: '2026-10-01T00:00:00.000Z', sessionVersion: 1 }, NOW)).toBe('session_expired')
+  })
+})
+
+describe('the sign-out after an hour without activity', () => {
+  it('applies to Träger, Leitung and anyone who opens child records or personnel files with the own account', () => {
+    expect(getActiveUser(db, addUser(db, 'traeger', 'provider').id)!.idleLogout).toBe(true)
+    expect(getActiveUser(db, addUser(db, 'leitung', 'admin').id)!.idleLogout).toBe(true)
+    // The Gruppenleitung reads its group's child records with the own account (children.ownAccount).
+    expect(getActiveUser(db, addUser(db, 'gl', 'group_lead', addEmployee(db, 'Gina')).id)!.idleLogout).toBe(true)
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    expect(getActiveUser(db, anna.id)!.idleLogout).toBe(false)
+    expect(getActiveUser(db, addUser(db, 'tablet', 'terminal').id)!.idleLogout).toBe(false)
+    // A Mitarbeiter given the personnel files.
+    saveBundleOverride(db, anna.id, 'employeesView', 'grant', null)
+    expect(getActiveUser(db, anna.id)!.idleLogout).toBe(true)
+    expect(idleLogoutApplies('terminal', () => true)).toBe(false)
+  })
+
+  it('ends the session an hour after the last activity, counting from the sign-in for an old session', () => {
+    const user = { idleLogout: true }
+    const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000)
+    const session = { loggedInAt: NOW.toISOString(), lastActiveAt: at(30).toISOString() }
+    expect(sessionIdle(user, session, at(30 + IDLE_LOGOUT_MINUTES))).toBe(false)
+    expect(sessionIdle(user, session, at(31 + IDLE_LOGOUT_MINUTES))).toBe(true)
+    expect(sessionIdle(user, { loggedInAt: NOW.toISOString() }, at(61))).toBe(true)
+    expect(sessionIdle({ idleLogout: false }, session, at(600))).toBe(false)
+  })
+
+  it('writes the activity at most once a minute', () => {
+    const user = { idleLogout: true }
+    const session = { loggedInAt: NOW.toISOString(), lastActiveAt: NOW.toISOString() }
+    expect(activityDue(user, session, later(59))).toBe(false)
+    expect(activityDue(user, session, later(60))).toBe(true)
+    expect(activityDue({ idleLogout: false }, session, later(600))).toBe(false)
+  })
+})
+
+describe('passwords', () => {
+  it('need 12 characters when new; older shorter ones still sign in', () => {
+    expect(MIN_PASSWORD_LENGTH).toBe(12)
+    expect(errorCode(() => assertPasswordStrength('elf-zeichen'))).toBe('password_too_short')
+    expect(errorCode(() => assertPasswordStrength('zwoelf-zeich'))).toBeNull()
+    const provider = addUser(db, 'traeger', 'provider')
+    expect(errorCode(() => createUser(db, provider, { username: 'x', password: 'elf-zeichen', role: 'admin', employeeId: null })))
+      .toBe('password_too_short')
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    expect(errorCode(() => changePassword(db, anna.id, TEST_PASSWORD, 'elf-zeichen'))).toBe('password_too_short')
+    expect(errorCode(() => resetPassword(db, provider, anna.id, 'elf-zeichen'))).toBe('password_too_short')
+  })
+
+  it('replace a hash of the older cost after the right password', () => {
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    const salt = randomBytes(16)
+    const legacy = `scrypt$${salt.toString('base64')}$${scryptSync('kurz', salt, 64).toString('base64')}`
+    db.update(users).set({ passwordHash: legacy }).where(eq(users.id, anna.id)).run()
+    expect(login(db, 'anna', 'falsch').ok).toBe(false)
+    expect(row(anna.id).passwordHash).toBe(legacy)
+    expect(login(db, 'anna', 'kurz').ok).toBe(true)
+    expect(row(anna.id).passwordHash).toMatch(/^scrypt\$ln=17,r=8,p=1\$/)
+    expect(login(db, 'anna', 'kurz').ok).toBe(true)
+  })
+
+  it('replace a tablet PIN hash of the older cost after the right PIN', () => {
+    const anna = addEmployee(db, 'Anna')
+    const salt = randomBytes(16)
+    const legacy = ['scrypt', salt.toString('base64'), scryptSync('284719', salt, 64).toString('base64')].join('$')
+    db.update(employees).set({ pinHash: legacy }).where(eq(employees.id, anna)).run()
+    verifyEmployeePin(db, anna, '284719', NOW)
+    const stored = db.select({ pinHash: employees.pinHash }).from(employees).where(eq(employees.id, anna)).get()!.pinHash!
+    expect(stored).toMatch(/^scrypt\$ln=17,r=8,p=1\$/)
+    expect(verifyPassword('284719', stored)).toBe(true)
+  })
+
+  it('cost the same work for an unknown user name or a deactivated account', () => {
+    addUser(db, 'leitung', 'admin')
+    login(db, 'nobody', 'warm-up')
+    let start = performance.now()
+    expect(login(db, 'leitung', 'falsch').ok).toBe(false)
+    const known = performance.now() - start
+    start = performance.now()
+    expect(login(db, 'nobody', 'falsch').ok).toBe(false)
+    const unknown = performance.now() - start
+    expect(unknown).toBeGreaterThan(known / 3)
+  })
+})
+
+describe('the Zugriffsprotokoll', () => {
+  it('names the new actions in German', async () => {
+    const { ACCESS_ACTION_LABELS } = await import('../../shared/domain/accessLog')
+    expect(ACCESS_ACTION_LABELS['access.twoFactorSetUp']).toBe('Zweiten Anmeldeschritt eingerichtet')
+    expect(ACCESS_ACTION_LABELS['access.twoFactorReset']).toBe('Zweiten Anmeldeschritt zurückgesetzt')
+    expect(ACCESS_ACTION_LABELS['access.recoveryLogin']).toBe('Anmeldung mit Wiederherstellungs-Code')
+    expect(ACCESS_ACTION_LABELS['access.recoveryCodes']).toBe('Neue Wiederherstellungs-Codes erstellt')
+    expect(ACCESS_ACTION_LABELS['access.signOutOthers']).toBe('Auf allen anderen Geräten abgemeldet')
+  })
+})

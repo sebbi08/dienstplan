@@ -16,7 +16,7 @@ import {
   notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps, printTemplates, releaseSnapshots,
   requiredInspectionLog, requiredInspections, schoolDistrictLists, schoolDistricts, setupHidden, signRequestRecipients, signRequests,
   signUnlocks, staffingOverrides, staffLists, staffTalkForms, staffTalks, teamMeetingParticipants, teamMeetings, terminalUnlocks,
-  timeDayNotes, timeRecordChanges, timeRecords, userBundleOverrides, users, visitDocuments, warningAcks, warningRules,
+  timeDayNotes, timeRecordChanges, timeRecords, twoFactorRecoveryCodes, userBundleOverrides, users, visitDocuments, warningAcks, warningRules,
   weekTemplateEntries, cashEntries,
 } from '../db/schema'
 import { employeeSnapshotParts, undoStepsNaming, warningAckIds } from './employeeDeletion'
@@ -584,8 +584,14 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
     where: ctx => (ctx.employeeId === null ? null : eq(employees.id, ctx.employeeId)),
   },
   {
-    key: 'zugaenge', title: 'Zugänge (Benutzerkonten)', section: 'Stammdaten', table: users, via: ['id', 'employeeId'], secret: ['passwordHash'],
+    key: 'zugaenge', title: 'Zugänge (Benutzerkonten)', section: 'Stammdaten', table: users, via: ['id', 'employeeId'],
+    secret: ['passwordHash', 'totpSecret', 'totpPendingSecret'],
     where: ctx => or(anyOf(users.id, ctx.userIds), ctx.employeeId === null ? anyOf(users.employeeId, []) : eq(users.employeeId, ctx.employeeId)) ?? null,
+  },
+  {
+    // The Wiederherstellungs-Codes of the second sign-in step: only whether each is set and when it was used, never the code.
+    key: 'wiederherstellungs-codes', title: 'Zweiter Anmeldeschritt: Wiederherstellungs-Codes', section: 'Stammdaten',
+    table: twoFactorRecoveryCodes, via: ['userId'], secret: ['codeHash'], where: userIn(twoFactorRecoveryCodes.userId),
   },
   {
     key: 'rechte-ausnahmen', title: 'Rechte: Ausnahmen für die Person', section: 'Stammdaten', table: userBundleOverrides, via: ['userId'],

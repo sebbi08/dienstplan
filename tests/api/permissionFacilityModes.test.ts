@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { routeFiles } from '../../scripts/route-access-snapshot.mjs'
 import { login, sessionPayload } from '../../server/services/auth'
+import { twoFactorDeadline } from '../../server/services/twoFactor'
 import type { SessionUser } from '../../shared/types/api'
 import { addUser, createTestDb, TEST_PASSWORD } from '../helpers/fixtures'
 
@@ -99,7 +100,11 @@ describe('the session payload', () => {
     expect(payload).toEqual({
       id: leitung.id, username: 'leitung', role: 'admin', employeeId: null, mustChangePassword: false,
       facilityId: 1,
+      // „Anmeldung sicherer“: the second step's state (an account of the update: the banner until the deadline) and the
+      // idle logout; the session version stays on the server.
+      twoFactor: 'due', twoFactorDeadline: twoFactorDeadline(db), idleLogout: true,
     })
+    expect(payload).not.toHaveProperty('sessionVersion')
     expect(JSON.parse(JSON.stringify(payload))).toEqual(payload)
     // The user object itself keeps its set.
     expect(user.permissions.size).toBeGreaterThan(0)
@@ -107,7 +112,9 @@ describe('the session payload', () => {
 
   it('is what the session routes and the session check use', () => {
     const read = (path: string) => readFileSync(join(process.cwd(), 'server', path), 'utf8')
-    expect(read('api/auth/login.post.ts')).toContain('sessionPayload(result.user)')
+    expect(read('api/auth/login.post.ts')).toContain('startUserSession(event, result.user)')
+    expect(read('api/auth/login-code.post.ts')).toContain('startUserSession(event, result.user)')
+    expect(read('utils/auth.ts')).toContain('const payload = sessionPayload(user)')
     expect(read('api/auth/password.post.ts')).toContain('sessionPayload(user)')
     expect(read('plugins/sessionCheck.ts')).toContain('Object.assign(session.user, sessionPayload(user))')
   })

@@ -180,8 +180,8 @@ describe('RF1: a Gruppenleitung works with the children of the own group', () =>
   })
 
   it('cannot sign in after the employee has left', () => {
-    createUser(db, addUser(db, 'traeger', 'provider'), { username: 'gabi2', password: 'start-1234', role: 'group_lead', employeeId: addEmployee(db, 'Gabi2', { leftOn: '2026-09-30' }) })
-    expect(login(db, 'gabi2', 'start-1234', NOW)).toMatchObject({ ok: false })
+    createUser(db, addUser(db, 'traeger', 'provider'), { username: 'gabi2', password: 'start-1234-abcd', role: 'group_lead', employeeId: addEmployee(db, 'Gabi2', { leftOn: '2026-09-30' }) })
+    expect(login(db, 'gabi2', 'start-1234-abcd', NOW)).toMatchObject({ ok: false })
     expect(getActiveUser(db, lead.id)).not.toBeNull()
   })
 })
@@ -203,19 +203,19 @@ describe('RF3: who manages Gruppenleitung accounts', () => {
 
   it('lets the Leitung create, list, change, reset, deactivate and give a PIN to a Gruppenleitung of its facility', () => {
     expect(manageableRoles('admin', key => key === 'users.manage')).toEqual(['admin', 'group_lead', 'observer', 'terminal'])
-    const account = createUser(db, leitung, { username: 'gabi', password: 'start-1234', role: 'group_lead', employeeId: gabi })
+    const account = createUser(db, leitung, { username: 'gabi', password: 'start-1234-abcd', role: 'group_lead', employeeId: gabi })
     expect(account).toMatchObject({ role: 'group_lead', employeeId: gabi, employeeName: 'Gabi', mustChangePassword: true })
     expect(listUsers(db, leitung).map(user => user.username)).toContain('gabi')
-    resetPassword(db, leitung, account.id, 'reset-1234')
+    resetPassword(db, leitung, account.id, 'reset-1234-abcd')
     expect(updateUser(db, leitung, account.id, { role: 'group_lead', employeeId: gabi, active: false }).active).toBe(false)
     expect(() => assertPinManageable(db, leitung, 1, gabi)).not.toThrow()
     // Linked to an employee like a Mitarbeiter.
-    expect(errorCode(() => createUser(db, leitung, { username: 'x', password: 'start-1234', role: 'group_lead', employeeId: null })))
+    expect(errorCode(() => createUser(db, leitung, { username: 'x', password: 'start-1234-abcd', role: 'group_lead', employeeId: null })))
       .toBe('employee_required')
   })
 
   it('lets the Leitung switch an account between Mitarbeiter and Gruppenleitung', () => {
-    const account = createUser(db, leitung, { username: 'anna', password: 'start-1234', role: 'observer', employeeId: anna })
+    const account = createUser(db, leitung, { username: 'anna', password: 'start-1234-abcd', role: 'observer', employeeId: anna })
     expect(updateUser(db, leitung, account.id, { role: 'group_lead', employeeId: anna, active: true }).role).toBe('group_lead')
     expect(db.select({ facilityId: users.facilityId }).from(users).where(eq(users.id, account.id)).get()!.facilityId).toBeNull()
     expect(updateUser(db, leitung, account.id, { role: 'observer', employeeId: anna, active: true }).role).toBe('observer')
@@ -225,7 +225,7 @@ describe('RF3: who manages Gruppenleitung accounts', () => {
     const overrides = (userId: number) => db.select({ bundle: userBundleOverrides.bundle, effect: userBundleOverrides.effect, scope: userBundleOverrides.scope })
       .from(userBundleOverrides).where(eq(userBundleOverrides.userId, userId)).all()
       .sort((x, y) => x.bundle.localeCompare(y.bundle))
-    const account = createUser(db, leitung, { username: 'anna', password: 'start-1234', role: 'observer', employeeId: anna })
+    const account = createUser(db, leitung, { username: 'anna', password: 'start-1234-abcd', role: 'observer', employeeId: anna })
     saveUserRights(db, leitung, account.id, [{ bundle: 'childrenEdit', effect: 'grant', scope: 'group' }])
     saveBundleOverride(db, account.id, 'calendarView', 'revoke')
     updateUser(db, leitung, account.id, { role: 'group_lead', employeeId: anna, active: true })
@@ -234,7 +234,7 @@ describe('RF3: who manages Gruppenleitung accounts', () => {
     saveRoleRights(db, 'group_lead', [{ id: 'childrenEdit', enabled: false }])
     expect(getActiveUser(db, account.id)!.permissions.has('children.edit')).toBe(false)
     // A revoke and a grant for the whole facility (the Träger's, visible to it) stay.
-    const other = createUser(db, provider, { username: 'gabi', password: 'start-1234', role: 'observer', employeeId: gabi })
+    const other = createUser(db, provider, { username: 'gabi', password: 'start-1234-abcd', role: 'observer', employeeId: gabi })
     saveBundleOverride(db, other.id, 'childrenEdit', 'grant', 'facility')
     updateUser(db, provider, other.id, { role: 'group_lead', employeeId: gabi, active: true })
     expect(overrides(other.id)).toEqual([{ bundle: 'childrenEdit', effect: 'grant', scope: 'facility' }])
@@ -250,11 +250,11 @@ describe('RF3: who manages Gruppenleitung accounts', () => {
     const account = addUser(db, 'fern', 'group_lead', far)
     expect(account.facilityId).toBe(other)
     expect(listUsers(db, leitung).map(user => user.username)).not.toContain('fern')
-    expect(errorCode(() => resetPassword(db, leitung, account.id, 'reset-1234'))).toBe('user_not_found')
+    expect(errorCode(() => resetPassword(db, leitung, account.id, 'reset-1234-abcd'))).toBe('user_not_found')
   })
 
   it('leaves the rights of a Gruppenleitung to the Träger: the Leitung sees and changes none of them', () => {
-    const account = createUser(db, leitung, { username: 'gabi', password: 'start-1234', role: 'group_lead', employeeId: gabi })
+    const account = createUser(db, leitung, { username: 'gabi', password: 'start-1234-abcd', role: 'group_lead', employeeId: gabi })
     expect(failure(() => getUserRights(db, leitung, account.id))).toBe('403 forbidden')
     expect(failure(() => saveUserRights(db, leitung, account.id, [{ bundle: 'childrenEdit', effect: 'revoke' }])))
       .toBe('403 forbidden')
@@ -268,19 +268,19 @@ describe('RF3: who manages Gruppenleitung accounts', () => {
     saveBundleOverride(db, own.id, 'usersManage', 'grant')
     const lead = refreshPermissions(db, own)
     expect(lead.permissions.has('users.manage')).toBe(true)
-    const anna2 = createUser(db, leitung, { username: 'anna', password: 'start-1234', role: 'observer', employeeId: anna })
+    const anna2 = createUser(db, leitung, { username: 'anna', password: 'start-1234-abcd', role: 'observer', employeeId: anna })
     for (const role of ['provider', 'admin', 'group_lead', 'observer'] as const) {
-      expect(errorCode(() => createUser(db, lead, { username: `neu-${role}`, password: 'start-1234', role, employeeId: null })), role)
+      expect(errorCode(() => createUser(db, lead, { username: `neu-${role}`, password: 'start-1234-abcd', role, employeeId: null })), role)
         .toMatch(/provider_only|role_not_manageable/)
     }
     expect(errorCode(() => updateUser(db, lead, own.id, { role: 'admin', employeeId: gabi, active: true }))).toBe('own_account')
     expect(errorCode(() => updateUser(db, lead, anna2.id, { role: 'group_lead', employeeId: anna, active: true }))).toBe('role_not_manageable')
-    expect(errorCode(() => resetPassword(db, lead, leitung.id, 'reset-1234'))).toBe('role_not_manageable')
+    expect(errorCode(() => resetPassword(db, lead, leitung.id, 'reset-1234-abcd'))).toBe('role_not_manageable')
     expect(errorCode(() => assertPinManageable(db, lead, 1, anna))).toBe('pin_managers_only')
     expect(failure(() => saveUserRights(db, lead, anna2.id, [{ bundle: 'childrenEdit', effect: 'grant', scope: 'group' }])))
       .toBe('403 forbidden')
     // The tablet it may manage.
-    expect(createUser(db, lead, { username: 'tablet', password: 'start-1234', role: 'terminal', employeeId: null }).role).toBe('terminal')
+    expect(createUser(db, lead, { username: 'tablet', password: 'start-1234-abcd', role: 'terminal', employeeId: null }).role).toBe('terminal')
     const manage = (key: string) => lead.permissions.has(key as never)
     expect(accountLock(lead, manage, { id: own.id, role: 'group_lead' })).toBe('own')
     expect(accountLock(lead, manage, { id: anna2.id, role: 'observer' })).toBe('role')

@@ -357,7 +357,46 @@ export const users = sqliteTable('users', {
    * return), existing ones at migration 0160; null (an account inserted otherwise) counts nothing as new until then.
    */
   signReturnsSeenAt: text('sign_returns_seen_at').$defaultFn(() => new Date().toISOString()),
+  /**
+   * „Auf allen anderen Geräten abmelden“ (server/lib/session.ts): stored in the session at sign-in and compared on every
+   * request; raising it ends every other session of the account (own password change, password reset, reset of the
+   * second step, deactivation, the button).
+   */
+  sessionVersion: integer('session_version').notNull().default(0),
+  /**
+   * „Zweiter Anmeldeschritt“ (server/services/twoFactor.ts): the TOTP secret of the authenticator app, encrypted with a
+   * key from NUXT_APP_SECRET (server/lib/secretBox.ts); null = not set up. `totpPendingSecret`: the secret shown on the
+   * setup page until the first code confirms it. `totpLastStep`: the 30-second step of the last code used (a code
+   * counts once). `twoFactorSince`: when it was set up.
+   */
+  totpSecret: text('totp_secret'),
+  totpPendingSecret: text('totp_pending_secret'),
+  totpLastStep: integer('totp_last_step'),
+  twoFactorSince: text('two_factor_since'),
+  /**
+   * A Gruppenleitung or Mitarbeiter account that set the second step up of its own accord: it stays required for the
+   * account (also after the Träger reset it); for Träger and Leitung it is always required.
+   */
+  twoFactorOptIn: integer('two_factor_opt_in', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * Whether the account may use the transition period (app_settings `two_factor_deadline`, 14 days after the update):
+   * true for the accounts that existed at the update; the app creates Träger and Leitung accounts, promotes accounts to
+   * them and resets the second step with false (set up at the next sign-in, no period).
+   */
+  twoFactorGrace: integer('two_factor_grace', { mode: 'boolean' }).notNull().default(true),
 })
+
+/**
+ * The ten „Wiederherstellungs-Codes“ of the second step (server/services/twoFactor.ts): each replaces the code of the app
+ * once. Only a SHA-256 hash of each code is stored; `usedAt` marks a used one. Deleted with the account.
+ */
+export const twoFactorRecoveryCodes = sqliteTable('two_factor_recovery_codes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+  usedAt: text('used_at'),
+  createdAt: text('created_at').notNull(),
+}, table => [index('two_factor_recovery_codes_user').on(table.userId)])
 
 export const shiftTemplates = sqliteTable('shift_templates', {
   id: integer('id').primaryKey({ autoIncrement: true }),
