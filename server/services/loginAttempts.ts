@@ -28,27 +28,32 @@ export function lockCode(user: Pick<UserRow, 'lockedUntil'>, now: Date): 'login_
 
 /**
  * One failed try – a wrong password, or a wrong code of the second step (`code`): the MAX_FAILED_LOGINS-th in a row
- * locks the account ('lockedNow'), for LOCK_MINUTES – or, when a wrong code locked it, for the next step of
- * CODE_LOCK_MINUTES. Password and code count together, so knowing the password gives no more tries at the code (the
- * right password alone does not start the count anew when a code follows, see login). Wrong passwords never lock for
- * longer: anyone who knows a user name could otherwise keep the person out for a day.
+ * locks the account ('lockedNow'), for LOCK_MINUTES – or, when a wrong code is among the round's tries
+ * (code_failed_in_round), for the next step of CODE_LOCK_MINUTES. It does not matter which try locks: a round of four
+ * wrong codes ended with a wrong password locks as long as five wrong codes. Password and code count together, so
+ * knowing the password gives no more tries at the code (the right password alone does not start the count anew when a
+ * code follows, see login). Wrong passwords alone never lock for longer: anyone who knows a user name could otherwise
+ * keep the person out for a day.
  */
 export function countFailure(db: Db, user: Pick<UserRow, 'id'>, now: Date, options: { code?: boolean } = {}): 'invalid' | 'lockedNow' {
-  const current = db.select({ failedLogins: users.failedLogins, codeLockLevel: users.codeLockLevel }).from(users)
-    .where(eq(users.id, user.id)).get()
+  const current = db.select({
+    failedLogins: users.failedLogins, codeLockLevel: users.codeLockLevel, codeFailedInRound: users.codeFailedInRound,
+  }).from(users).where(eq(users.id, user.id)).get()
   const failed = (current?.failedLogins ?? 0) + 1
+  const codeInRound = !!options.code || !!current?.codeFailedInRound
   if (failed >= MAX_FAILED_LOGINS) {
-    const level = options.code ? (current?.codeLockLevel ?? 0) + 1 : current?.codeLockLevel ?? 0
-    const minutes = options.code ? CODE_LOCK_MINUTES[Math.min(level, CODE_LOCK_MINUTES.length) - 1]! : LOCK_MINUTES
+    const level = codeInRound ? (current?.codeLockLevel ?? 0) + 1 : current?.codeLockLevel ?? 0
+    const minutes = codeInRound ? CODE_LOCK_MINUTES[Math.min(level, CODE_LOCK_MINUTES.length) - 1]! : LOCK_MINUTES
     const lockedUntil = new Date(now.getTime() + minutes * 60_000).toISOString()
-    db.update(users).set({ failedLogins: 0, lockedUntil, codeLockLevel: level }).where(eq(users.id, user.id)).run()
+    db.update(users).set({ failedLogins: 0, lockedUntil, codeLockLevel: level, codeFailedInRound: false })
+      .where(eq(users.id, user.id)).run()
     return 'lockedNow'
   }
-  db.update(users).set({ failedLogins: failed }).where(eq(users.id, user.id)).run()
+  db.update(users).set({ failedLogins: failed, codeFailedInRound: codeInRound }).where(eq(users.id, user.id)).run()
   return 'invalid'
 }
 
 /** A complete success (password, and the code where one is asked): the count starts anew, a lock ends. */
 export function clearFailures(db: Db, userId: number): void {
-  db.update(users).set({ failedLogins: 0, lockedUntil: null, codeLockLevel: 0 }).where(eq(users.id, userId)).run()
+  db.update(users).set({ failedLogins: 0, lockedUntil: null, codeLockLevel: 0, codeFailedInRound: false }).where(eq(users.id, userId)).run()
 }

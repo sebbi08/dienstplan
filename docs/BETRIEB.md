@@ -56,6 +56,8 @@ Kopiere den kompletten Projektordner auf den Server, z. B. nach `/opt/dienstplan
    - `ADMIN_USERNAME` und `ADMIN_PASSWORD`: Zugang für die erste Anmeldung (mindestens 12 Zeichen). Das Passwort muss beim
      ersten Login geändert werden, danach richtet der Zugang sofort den zweiten Anmeldeschritt ein (Abschnitt 35).
    - `DOMAIN`: die Internetadresse, unter der der Dienstplan erreichbar sein soll.
+   - `NUXT_TRUSTED_PROXY_HOPS=1`: Die App steht hinter Caddy (Abschnitt 3). Nur so erkennt sie die Adresse der Geräte
+     für die Grenze der Anmeldeversuche (Abschnitt 35).
 
 ## 3. Starten
 
@@ -68,11 +70,13 @@ Danach ist der Dienstplan unter `https://<DOMAIN>` erreichbar. Das HTTPS-Zertifi
 Voraussetzung: Die Domain zeigt auf den Server, und die Ports 80 und 443 sind offen.
 
 Ohne HTTPS nur im lokalen Netz: Trage in der Datei `.env` diese zwei Zeilen ein
-(`docker-compose.yml` bleibt unverändert) und starte nur mit `docker compose up -d --build`:
+(`docker-compose.yml` bleibt unverändert) und starte nur mit `docker compose up -d --build`
+(die dritte Zeile ersetzt die Zeile `NUXT_TRUSTED_PROXY_HOPS=1`, denn ohne Caddy steht kein Proxy vor der App):
 
 ```
 BIND_ADDRESS=0.0.0.0
 NUXT_SESSION_COOKIE_SECURE=false
+NUXT_TRUSTED_PROXY_HOPS=0
 ```
 
 Danach ist der Dienstplan im lokalen Netz unter `http://<Server-Adresse>:3000` erreichbar.
@@ -6141,16 +6145,29 @@ die Seite im Browser.
   (N = 2^17, etwa eine Viertelsekunde je Prüfung). Tablet-PINs behalten die bisherige Einstellung (N = 2^14): eine
   6-stellige PIN schützt die Sperre nach falschen Versuchen, nicht die Rechenzeit. Die Rechnung läuft neben der App
   her, sodass eine Anmeldung die anderen Seiten und das Tablet nicht aufhält.
-- Nach **5 falschen Versuchen** ist ein Konto **15 Minuten** gesperrt (Passwort und Code zählen zusammen). Sperrt ein
-  falscher **Code** des zweiten Anmeldeschritts, dauert jede weitere Sperre länger: **15 Minuten, dann 1 Stunde, dann
+- Nach **5 falschen Versuchen** ist ein Konto **15 Minuten** gesperrt (Passwort und Code zählen zusammen). War unter
+  den 5 Versuchen ein falscher **Code** des zweiten Anmeldeschritts (egal, ob der letzte Versuch ein Passwort war),
+  dauert jede weitere Sperre länger: **15 Minuten, dann 1 Stunde, dann
   jeweils 24 Stunden** – wer Codes rät, kennt das Passwort schon. Eine vollständige Anmeldung (oder ein Zurücksetzen
   des Passworts) fängt wieder bei 15 Minuten an. Falsche Passwörter allein sperren nie länger als 15 Minuten, damit
   niemand eine Person mit ihrem Benutzernamen tagelang aussperren kann. Sagt die Anmeldeseite „für 1 Stunde“ oder „für
   24 Stunden gesperrt“ und war die Person es nicht selbst, ist ihr Passwort bekannt: Passwort zurücksetzen.
-- Von einem Gerät (einer Internetadresse) nimmt die App höchstens **10 Anmeldeversuche pro Minute** an (Passwort und
-  Code zusammen; erfolgreiche zählen nicht). Danach: „Zu viele Anmeldeversuche von diesem Gerät. Bitte warte eine
-  Minute.“ Die Adresse kommt vom vorgeschalteten Caddy (`deploy/Caddyfile`); läuft die App ohne ihn direkt im Internet,
-  ist diese Grenze leicht zu umgehen.
+- Nach **20 fehlgeschlagenen Anmeldeversuchen in einer Minute** von einer Adresse (falsches Passwort oder falscher
+  Code, auch bei gesperrtem Konto) nimmt die App von dort eine Minute lang keine Anmeldung mehr an: „Zu viele
+  fehlgeschlagene Anmeldeversuche von diesem Gerät. Bitte warte eine Minute.“ **Erfolgreiche Anmeldungen zählen nie** –
+  eine ganze Kita meldet sich morgens über denselben Internetanschluss (eine Adresse) an.
+- Welche Adresse ein Gerät hat, sagt die Einstellung `NUXT_TRUSTED_PROXY_HOPS` in der `.env` (Abschnitte 2 und 3):
+  - **`1` mit Caddy** (`docker compose --profile https`): Die App nimmt die Adresse, die Caddy im Kopf
+    „X-Forwarded-For“ weitergibt – den letzten Eintrag, also den, den Caddy selbst angehängt hat. Was ein Gerät dort
+    selbst hineinschreibt, zählt nicht. `BIND_ADDRESS` bleibt dabei `127.0.0.1`, sonst könnte ein Gerät im Netz Caddy
+    umgehen und eine falsche Adresse angeben.
+  - **`0` im lokalen Netz ohne Caddy** (`BIND_ADDRESS=0.0.0.0`, auch der Standard, wenn die Zeile fehlt): Die App nimmt
+    die Adresse der Verbindung und beachtet „X-Forwarded-For“ nicht – den Kopf könnte sonst jedes Gerät fälschen.
+  - Steht `0`, obwohl Caddy vor der App steht, haben alle Geräte für die App dieselbe Adresse (die von Caddy): Dann
+    teilen sich alle die 20 Fehlversuche pro Minute.
+- Rechnet der Server viele Passwortprüfungen auf einmal (jede braucht etwa 128 MB Speicher), laufen höchstens zwei
+  gleichzeitig; bis zu 32 weitere warten kurz. Kommen noch mehr, antwortet die App „Der Server ist gerade ausgelastet.
+  Bitte versuche es in einem Moment noch einmal.“ So braucht die Anmeldung höchstens etwa 260 MB Speicher.
 - Ob es einen Benutzernamen gibt, verrät die Anmeldung nicht – auch nicht an der Antwortzeit (auch nicht bei einem
   gesperrten Konto).
 
@@ -6222,6 +6239,10 @@ Die Anmeldungen eines Zugangs enden **überall** (auf allen Geräten), wenn
   Anmeldung an einem fremden Computer; das eigene Gerät bleibt angemeldet).
 
 Die Anmeldeseite sagt dann, dass die Anmeldung beendet wurde – auch wenn die Seite erst später neu geladen wird.
+
+Das eigene Gerät bleibt angemeldet, weil die App sich seine Anmeldung merkt. Kommt eine Antwort, die noch unterwegs war,
+mit dem alten Stand zurück, gilt sie noch **2 Minuten** lang. Danach gilt jede Kopie des alten Stands als abgemeldet –
+auch eine, die jemand vorher von diesem Gerät kopiert hat (z. B. aus einem fremden Browser-Profil).
 
 ### Bekannte Grenzen
 

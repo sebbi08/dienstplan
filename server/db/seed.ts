@@ -159,7 +159,7 @@ export function resetAdminFromEnv(
   const applied = db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, ADMIN_RESET_KEY)).get()?.value
   if (applied && verifyPassword(fingerprint, applied)) return 'unchanged'
   db.update(users).set({
-    passwordHash: hashPassword(password), mustChangePassword: true, failedLogins: 0, codeLockLevel: 0,
+    passwordHash: hashPassword(password), mustChangePassword: true, failedLogins: 0, codeLockLevel: 0, codeFailedInRound: false,
     lockedUntil: null, active: true, role: 'provider',
   }).where(eq(users.id, user.id)).run()
   clearTwoFactor(db, user.id)

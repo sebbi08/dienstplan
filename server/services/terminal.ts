@@ -141,12 +141,15 @@ export function verifyEmployeePin(db: Db, employeeId: number, pin: string, now: 
 
 /**
  * The routes call this before a service checks a PIN (verifyEmployeePin): the scrypt work runs in the thread pool, the
- * service then takes its result (server/lib/password.ts prepareVerify). Nothing is counted or changed here.
+ * service then takes its result (server/lib/password.ts prepareVerify). Nothing is counted or changed here. Only the
+ * check, never the new hash of a PIN of another cost: this runs before the service's checks (lock, facility), and extra
+ * time after a right PIN would tell a guess was right without counting it. The service makes that hash itself, after
+ * its checks (with the PIN's low cost, and legacy PINs already have it).
  */
 export async function preparePinCheck(db: Db, employeeId: number, pin: string): Promise<void> {
   const employee = db.select({ pinHash: employees.pinHash }).from(employees).where(eq(employees.id, employeeId)).get()
   if (!employee?.pinHash) return
-  if (await prepareVerify(pin, employee.pinHash) && needsRehash(employee.pinHash, 'pin')) await prepareHash(pin, 'pin')
+  await prepareVerify(pin, employee.pinHash)
 }
 
 /** Before setting a PIN (setPin, changeOwnPin): its hash is made in the thread pool. */

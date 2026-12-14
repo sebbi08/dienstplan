@@ -8,6 +8,7 @@ import type { SessionPayloadUser, SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { employees, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
+import { keepFields } from '../lib/session'
 import {
   hashPassword, MIN_PASSWORD_LENGTH, needsRehash, prepareDummyVerify, prepareHash, prepareVerify, verifyDummyPassword, verifyPassword,
 } from '../lib/password'
@@ -46,6 +47,7 @@ export function toSessionUser(db: Db, row: typeof users.$inferSelect, today: Iso
     twoFactor, twoFactorDeadline: twoFactor === 'due' ? deadline : null,
     idleLogout: idleLogoutApplies(row.role, key => rights.permissions.has(key)), sessionVersion: row.sessionVersion,
     sessionKeepId: row.sessionKeepId,
+    sessionKeepUntil: row.sessionKeepUntil,
   }
 }
 
@@ -54,7 +56,7 @@ export function toSessionUser(db: Db, row: typeof users.$inferSelect, today: Iso
  * version stay on the server.
  */
 export function sessionPayload(user: SessionUser): SessionPayloadUser {
-  const { permissions: _permissions, scopes: _scopes, sessionVersion: _version, sessionKeepId: _keep, ...payload } = user
+  const { permissions: _permissions, scopes: _scopes, sessionVersion: _version, sessionKeepId: _keep, sessionKeepUntil: _until, ...payload } = user
   return payload
 }
 
@@ -94,7 +96,8 @@ function checkPassword(
 /**
  * Before login: the password check it will make runs in the thread pool (server/lib/password.ts prepareVerify) – against
  * the account's hash, or the dummy hash for an unknown name, a deactivated or a locked account – and so does the new
- * hash after a right password of the older cost. Nothing is counted or written here.
+ * hash after a right password of the older cost. Nothing is counted or written here. The new hash only for an account
+ * that is not locked: there a right password signs in anyway, so its extra time tells nothing a guess could use.
  */
 export async function prepareLogin(db: Db, username: string, password: string, now: Date = new Date()): Promise<void> {
   const user = db.select().from(users).where(eq(users.username, normalizeUsername(username))).get()
@@ -227,13 +230,13 @@ export function assertPasswordStrength(password: string): void {
 
 /**
  * Raises the account's session version: every session signed in before ends at its next request. `keepSessionId`: the
- * session (h3 session id) that did it itself and goes on – it stays valid even if an older cookie of it comes back
- * (server/lib/session.ts sessionEnd). Returns the new version.
+ * session (h3 session id) that did it itself and goes on – an older cookie of it that comes back within
+ * SESSION_KEEP_SECONDS stays valid (server/lib/session.ts keptSession). Returns the new version.
  */
-export function bumpSessionVersion(db: Db, userId: number, keepSessionId: string | null = null): number {
+export function bumpSessionVersion(db: Db, userId: number, keepSessionId: string | null = null, now: Date = new Date()): number {
   const row = db.select({ version: users.sessionVersion }).from(users).where(eq(users.id, userId)).get()
   if (!row) throw new ServiceError(404, 'user_not_found')
-  db.update(users).set({ sessionVersion: row.version + 1, sessionKeepId: keepSessionId }).where(eq(users.id, userId)).run()
+  db.update(users).set({ sessionVersion: row.version + 1, ...keepFields(keepSessionId, now) }).where(eq(users.id, userId)).run()
   return row.version + 1
 }
 
@@ -251,5 +254,5 @@ export function changePassword(
   db.update(users)
     .set({ passwordHash: hashPassword(newPassword), mustChangePassword: false })
     .where(eq(users.id, userId)).run()
-  return bumpSessionVersion(db, userId, keepSessionId)
+  return bumpSessionVersion(db, userId, keepSessionId, now)
 }

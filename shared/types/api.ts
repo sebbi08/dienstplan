@@ -140,13 +140,15 @@ export interface SessionUser {
   sessionVersion?: number
   /** The session that raised the version itself and goes on (users.session_keep_id, server/lib/session.ts); server only. */
   sessionKeepId?: string | null
+  /** Until when the kept session may come back with the version directly before (users.session_keep_until); server only. */
+  sessionKeepUntil?: string | null
 }
 
 /**
  * The session user as the session cookie stores it and the browser gets it: without the permission set, the scopes and
  * the session version (and its kept session).
  */
-export type SessionPayloadUser = Omit<SessionUser, 'permissions' | 'scopes' | 'sessionVersion' | 'sessionKeepId'>
+export type SessionPayloadUser = Omit<SessionUser, 'permissions' | 'scopes' | 'sessionVersion' | 'sessionKeepId' | 'sessionKeepUntil'>
 
 export interface FacilityDto {
   id: number

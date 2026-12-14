@@ -5,7 +5,8 @@ import type { Db } from '../../server/db/client'
 import { accessLog, appSettings, employees, twoFactorRecoveryCodes, users } from '../../server/db/schema'
 import { ADMIN_RESET_KEY, resetAdminFromEnv } from '../../server/db/seed'
 import { hashPassword, hashPin, MIN_PASSWORD_LENGTH, verifyPassword } from '../../server/lib/password'
-import { activityDue, sessionEnd, sessionIdle } from '../../server/lib/session'
+import { activityDue, keepFields, SESSION_KEEP_SECONDS, sessionEnd, sessionIdle } from '../../server/lib/session'
+import { clientAddress } from '../../server/lib/loginRateLimit'
 import { openSecret } from '../../server/lib/secretBox'
 import { totpCode, totpStep } from '../../server/lib/totp'
 import {
@@ -219,6 +220,32 @@ describe('signing in with the second step', () => {
     expect(wrongRound()).toBe(15)
   })
 
+  it('locks longer when a wrong code is anywhere in the round, also when a wrong password ends it', () => {
+    let at = later(900)
+    const round = () => {
+      for (let attempt = 1; attempt < MAX_FAILED_LOGINS; attempt++) {
+        expect(login(db, 'leitung', TEST_PASSWORD, at).ok).toBe('code')
+        expect(loginWithCode(db, leitung.id, at.toISOString(), '000000', at).ok).toBe(false)
+      }
+      expect(row(leitung.id).codeFailedInRound).toBe(true)
+      // The fifth try is a wrong password: it locks, and the round's wrong codes decide how long.
+      expect(login(db, 'leitung', 'falsch', at)).toMatchObject({ ok: false, reason: 'locked' })
+      expect(row(leitung.id).codeFailedInRound).toBe(false)
+      return Math.round((Date.parse(row(leitung.id).lockedUntil!) - at.getTime()) / 60_000)
+    }
+    expect(round()).toBe(15)
+    at = new Date(at.getTime() + 15 * 60_000 + 1000)
+    expect(round()).toBe(60)
+    expect(login(db, 'leitung', TEST_PASSWORD, at)).toMatchObject({ reason: 'locked', lock: 'login_locked_hour' })
+    // A complete sign-in clears the mark with the count.
+    at = new Date(at.getTime() + 60 * 60_000 + 1000)
+    expect(login(db, 'leitung', TEST_PASSWORD, at).ok).toBe('code')
+    expect(loginWithCode(db, leitung.id, at.toISOString(), '000000', at).ok).toBe(false)
+    expect(login(db, 'leitung', TEST_PASSWORD, at).ok).toBe('code')
+    expect(loginWithCode(db, leitung.id, at.toISOString(), totpCode(secret, at), at).ok).toBe(true)
+    expect(row(leitung.id)).toMatchObject({ codeFailedInRound: false, codeLockLevel: 0, failedLogins: 0 })
+  })
+
   it('makes new Wiederherstellungs-Codes only with a current code of the app; the old ones stop working', () => {
     const at = later(1200)
     expect(errorCode(() => renewRecoveryCodes(db, leitung, codes[0]!, at))).toBe('code_invalid')
@@ -368,11 +395,50 @@ describe('the sign-out after an hour without activity', () => {
   })
 
   it('keeps the session that raised the version itself valid with its older cookie, and only that one', () => {
-    const user = { ...getActiveUser(db, addUser(db, 'leitung', 'admin').id)!, sessionVersion: 3, sessionKeepId: 'eigene-sitzung' }
+    const user = { ...getActiveUser(db, addUser(db, 'leitung', 'admin').id)!, sessionVersion: 3, ...keepFields('eigene-sitzung', NOW) }
     const times = { loggedInAt: NOW.toISOString(), lastActiveAt: NOW.toISOString(), sessionVersion: 2 }
     expect(sessionEnd(user, { ...times, id: 'eigene-sitzung' }, later(1))).toBeNull()
     expect(sessionEnd(user, { ...times, id: 'andere-sitzung' }, later(1))).toBe('session_revoked')
     expect(sessionEnd({ ...user, sessionKeepId: null }, { ...times, id: 'eigene-sitzung' }, later(1))).toBe('session_revoked')
+  })
+
+  it('keeps it only for two minutes after the raise, and only with the version directly before', () => {
+    expect(SESSION_KEEP_SECONDS).toBe(120)
+    const user = { ...getActiveUser(db, addUser(db, 'leitung', 'admin').id)!, sessionVersion: 3, ...keepFields('eigene-sitzung', NOW) }
+    const own = { id: 'eigene-sitzung', loggedInAt: NOW.toISOString(), lastActiveAt: NOW.toISOString(), sessionVersion: 2 }
+    expect(sessionEnd(user, own, later(119))).toBeNull()
+    expect(sessionEnd(user, own, later(120))).toBe('session_revoked')
+    expect(sessionEnd(user, own, later(180))).toBe('session_revoked')
+    expect(sessionEnd(user, { ...own, sessionVersion: 1 }, later(1))).toBe('session_revoked')
+    expect(sessionEnd({ ...user, sessionKeepUntil: null }, own, later(1))).toBe('session_revoked')
+    // With the current version it holds as any session does.
+    expect(sessionEnd(user, { ...own, sessionVersion: 3 }, later(180))).toBeNull()
+  })
+
+  it('notes the kept session with its deadline when the own account raises the version, and forgets it otherwise', () => {
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    bumpSessionVersion(db, anna.id, 'eigene-sitzung', NOW)
+    expect(row(anna.id)).toMatchObject({ sessionKeepId: 'eigene-sitzung', sessionKeepUntil: later(120).toISOString() })
+    resetPassword(db, addUser(db, 'traeger', 'provider'), anna.id, 'ein ganz neues Passwort')
+    expect(row(anna.id)).toMatchObject({ sessionKeepId: null, sessionKeepUntil: null })
+  })
+})
+
+describe('the client address for the limit of failed sign-ins', () => {
+  it('is the connection\'s own one without a proxy: X-Forwarded-For is ignored, any client could send it', () => {
+    expect(clientAddress('192.168.1.20', '203.0.113.5', 0)).toBe('192.168.1.20')
+    expect(clientAddress(undefined, '203.0.113.5', 0)).toBe('unknown')
+  })
+
+  it('behind n proxies is the n-th entry of X-Forwarded-For from the right, never what the client put in front', () => {
+    expect(clientAddress('172.18.0.3', '203.0.113.5', 1)).toBe('203.0.113.5')
+    expect(clientAddress('172.18.0.3', '1.2.3.4, 203.0.113.5', 1)).toBe('203.0.113.5')
+    expect(clientAddress('172.18.0.3', ['1.2.3.4', '203.0.113.5,  198.51.100.1'], 1)).toBe('198.51.100.1')
+    expect(clientAddress('172.18.0.3', '1.2.3.4, 203.0.113.5, 198.51.100.1', 2)).toBe('203.0.113.5')
+    // Fewer entries than proxies (the request did not pass all of them), or none: the connection's address.
+    expect(clientAddress('172.18.0.3', '203.0.113.5', 2)).toBe('172.18.0.3')
+    expect(clientAddress('172.18.0.3', undefined, 1)).toBe('172.18.0.3')
+    expect(clientAddress('172.18.0.3', ' , ', 1)).toBe('172.18.0.3')
   })
 })
 

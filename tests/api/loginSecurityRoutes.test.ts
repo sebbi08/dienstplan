@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { eq } from 'drizzle-orm'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { users } from '../../server/db/schema'
 import { totpCode } from '../../server/lib/totp'
@@ -31,12 +31,15 @@ vi.stubGlobal('setUserSession', async (event: FakeEvent, data: Record<string, un
   event.session = { ...event.session, ...data }
   event.writes++
 })
+// As h3 1.15 does it: after clearing, the update reads the cookie the browser sent again and merges into it (the id
+// stays), so only the fields the new session names are replaced.
 vi.stubGlobal('replaceUserSession', async (event: FakeEvent, data: Record<string, unknown>) => {
-  event.session = { ...data }
+  event.session = { ...event.session, ...data }
   event.writes++
 })
 vi.stubGlobal('getHeader', (event: FakeEvent, name: string) => event.headers[name.toLowerCase()])
-vi.stubGlobal('getRequestIP', (event: FakeEvent) => event.headers['x-forwarded-for'] ?? '192.0.2.1')
+let proxyHops = 0
+vi.stubGlobal('useRuntimeConfig', () => ({ trustedProxyHops: proxyHops }))
 vi.stubGlobal('getValidatedRouterParams', async (event: FakeEvent, parse: (value: unknown) => unknown) => parse(event.params))
 vi.stubGlobal('readValidatedBody', async (event: FakeEvent, parse: (value: unknown) => unknown) => parse(event.body))
 vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string; data: { code: string } }) =>
@@ -51,6 +54,7 @@ interface FakeSession {
   secure?: { pendingLogin?: { userId: number; at: string } }
 }
 interface FakeEvent {
+  node: { req: { socket: { remoteAddress?: string }; headers: Record<string, string> } }
   headers: Record<string, string>
   context: Record<string, unknown>
   session: FakeSession
@@ -64,7 +68,7 @@ type Handler = (event: H3Event) => Promise<unknown>
 const routes: Record<string, Handler> = {}
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
-  for (const name of ['requireUser', 'requirePermission', 'startUserSession', 'keepOwnSession', 'ownSessionId', 'loginAddress', 'loginSucceeded'] as const) {
+  for (const name of ['requireUser', 'requirePermission', 'startUserSession', 'keepOwnSession', 'ownSessionId', 'loginAddress', 'loginFailed'] as const) {
     vi.stubGlobal(name, auth[name])
   }
   const files = {
@@ -78,10 +82,18 @@ beforeAll(async () => {
 beforeEach(() => {
   db = createTestDb()
   resetLoginRateLimit()
+  proxyHops = 0
 })
 
-function event(session: FakeSession, body: unknown = {}, options: { params?: Record<string, string>; headers?: Record<string, string> } = {}): FakeEvent {
-  return { headers: options.headers ?? {}, context: {}, session, params: options.params ?? {}, body, writes: 0 }
+function event(
+  session: FakeSession, body: unknown = {},
+  options: { params?: Record<string, string>; headers?: Record<string, string>; address?: string } = {},
+): FakeEvent {
+  const headers = options.headers ?? {}
+  return {
+    node: { req: { socket: { remoteAddress: options.address ?? '192.0.2.1' }, headers } },
+    headers, context: {}, session, params: options.params ?? {}, body, writes: 0,
+  }
 }
 
 let sessionCount = 0
@@ -136,6 +148,20 @@ describe('the sign-in with the second step', () => {
     fake.body = { code: totpCode(secret, new Date()) }
     const user = await call('loginCode', fake) as { id: number }
     expect(user.id).toBe(leitung.id)
+    expect(fake.session.user).toMatchObject({ id: leitung.id })
+    expect(fake.session.secure).toBeUndefined()
+  })
+
+  it('leaves nobody signed in while the code is asked, also in a browser that was signed in before', async () => {
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    const leitung = addUser(db, 'leitung', 'admin')
+    const secret = setUp(leitung)
+    const fake = event(sessionOf(anna, { secure: {} }), { username: 'leitung', password: TEST_PASSWORD })
+    expect(await call('login', fake)).toEqual({ twoFactor: true })
+    expect(fake.session).toMatchObject({ user: undefined, loggedInAt: undefined, lastActiveAt: undefined, sessionVersion: undefined })
+    expect(await refusal(() => call('notifications', fake))).toEqual([401, 'unauthorized'])
+    fake.body = { code: totpCode(secret, new Date()) }
+    await call('loginCode', fake)
     expect(fake.session.user).toMatchObject({ id: leitung.id })
     expect(fake.session.secure).toBeUndefined()
   })
@@ -338,6 +364,10 @@ describe('setting the second step up ends the sessions signed in with the passwo
 })
 
 describe('the own session after raising the version itself', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('stays valid when an older copy of its cookie comes back (a late answer), and gets the new version again', async () => {
     const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
     const office = event(sessionOf(anna, { sessionVersion: 0 }))
@@ -349,22 +379,73 @@ describe('the own session after raising the version itself', () => {
     // A copy of another session (another id) stays signed out.
     expect(await refusal(() => call('notifications', event({ ...oldCookie, id: 'andere' })))).toEqual([401, 'session_revoked'])
   })
+
+  it('ends a copy of the old cookie used more than two minutes later (a stolen one), and one two versions back', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    const office = event(sessionOf(anna, { sessionVersion: 0 }))
+    const stolen = { ...office.session }
+    await call('signOutOthers', office)
+    vi.setSystemTime(Date.now() + 3 * 60_000)
+    expect(await refusal(() => call('notifications', event({ ...stolen })))).toEqual([401, 'session_revoked'])
+    // The browser itself holds the new version and stays signed in.
+    expect(await refusal(() => call('notifications', office))).toBeNull()
+    // Raised twice: a copy from before the first raise is no late answer of the second.
+    const beforeBoth = { ...office.session, sessionVersion: 0 }
+    await call('signOutOthers', office)
+    expect(office.session.sessionVersion).toBe(2)
+    expect(await refusal(() => call('notifications', event({ ...beforeBoth })))).toEqual([401, 'session_revoked'])
+    expect(await refusal(() => call('notifications', event({ ...beforeBoth, sessionVersion: 1 })))).toBeNull()
+  })
 })
 
-describe('the limit of sign-in attempts per address', () => {
-  it('refuses the 11th attempt within a minute with 429, per address, and does not count successful ones', async () => {
+describe('the limit of failed sign-in attempts per address', () => {
+  const from = (address: string, password: string, headers: Record<string, string> = {}) =>
+    event({}, { username: 'anna', password }, { address, headers })
+
+  it('never counts successful sign-ins: a whole Kita behind one address signs in', async () => {
     addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
-    const from = (address: string, password: string) => event({}, { username: 'anna', password }, { headers: { 'x-forwarded-for': address } })
-    for (let attempt = 0; attempt < 20; attempt++) expect(await refusal(() => call('login', from('198.51.100.7', TEST_PASSWORD)))).toBeNull()
+    for (let attempt = 0; attempt < 30; attempt++) expect(await refusal(() => call('login', from('198.51.100.7', TEST_PASSWORD)))).toBeNull()
+    for (let attempt = 0; attempt < 4; attempt++) {
+      expect(await refusal(() => call('login', from('198.51.100.7', 'falsch')))).toEqual([401, 'login_invalid'])
+    }
+    expect(await refusal(() => call('login', from('198.51.100.7', TEST_PASSWORD)))).toBeNull()
+  })
+
+  it('refuses an address with 429 after 20 failures within a minute, the code step included', async () => {
+    addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
     for (let attempt = 0; attempt < 4; attempt++) {
       expect(await refusal(() => call('login', from('198.51.100.8', 'falsch')))).toEqual([401, 'login_invalid'])
     }
     // The account is locked after 5 wrong passwords; the address keeps counting.
-    for (let attempt = 4; attempt < 10; attempt++) expect((await refusal(() => call('login', from('198.51.100.8', 'falsch'))))?.[0]).toBe(401)
+    for (let attempt = 4; attempt < 19; attempt++) expect((await refusal(() => call('login', from('198.51.100.8', 'falsch'))))?.[0]).toBe(401)
+    const code = event({}, { code: '123456' }, { address: '198.51.100.8' })
+    expect(await refusal(() => call('loginCode', code))).toEqual([401, 'login_code_expired'])
     expect(await refusal(() => call('login', from('198.51.100.8', 'falsch')))).toEqual([429, 'login_rate_limited'])
-    const code = event({}, { code: '123456' }, { headers: { 'x-forwarded-for': '198.51.100.8' } })
     expect(await refusal(() => call('loginCode', code))).toEqual([429, 'login_rate_limited'])
     expect(await refusal(() => call('login', from('198.51.100.9', 'falsch')))).toEqual([401, 'login_locked'])
+  })
+
+  it('ignores X-Forwarded-For without a proxy (NUXT_TRUSTED_PROXY_HOPS=0): a forged one does not help', async () => {
+    addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await refusal(() => call('login', from('192.168.1.20', 'falsch', { 'x-forwarded-for': `10.0.0.${attempt}` })))
+    }
+    expect(await refusal(() => call('login', from('192.168.1.20', 'falsch', { 'x-forwarded-for': '10.0.0.99' }))))
+      .toEqual([429, 'login_rate_limited'])
+  })
+
+  it('behind the proxy (NUXT_TRUSTED_PROXY_HOPS=1) counts the address the proxy added, not what the client put in front', async () => {
+    proxyHops = 1
+    addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
+    const caddy = '172.18.0.3'
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await refusal(() => call('login', from(caddy, 'falsch', { 'x-forwarded-for': `10.0.0.${attempt}, 203.0.113.5` })))
+    }
+    expect(await refusal(() => call('login', from(caddy, 'falsch', { 'x-forwarded-for': '10.0.0.99, 203.0.113.5' }))))
+      .toEqual([429, 'login_rate_limited'])
+    // Another client behind the same proxy is not affected.
+    expect((await refusal(() => call('login', from(caddy, 'falsch', { 'x-forwarded-for': '203.0.113.6' }))))?.[1]).toBe('login_locked')
   })
 })
 

@@ -37,6 +37,9 @@ export default defineNuxtConfig({
     },
   },
   runtimeConfig: {
+    // How many reverse proxies stand in front of the app (NUXT_TRUSTED_PROXY_HOPS): 1 behind the Caddy of the https
+    // profile, 0 (X-Forwarded-For ignored) when the app is reached directly. See server/lib/loginRateLimit.ts.
+    trustedProxyHops: 0,
     // The session cookie is sealed with a secret derived from Nuxt's appSecret, set at runtime via NUXT_APP_SECRET.
     session: {
       // About the browser cookie cap, so the shared tablet stays logged in; normal accounts get 30 days

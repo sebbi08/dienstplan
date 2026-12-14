@@ -9,6 +9,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD fehlt in .env}
       ADMIN_RESET_PASSWORD: ${ADMIN_RESET_PASSWORD:-}
       NUXT_SESSION_COOKIE_SECURE: ${NUXT_SESSION_COOKIE_SECURE:-true}
+      NUXT_TRUSTED_PROXY_HOPS: ${NUXT_TRUSTED_PROXY_HOPS:-0}
     volumes:
       - dienstplan-data:/data
     ports:

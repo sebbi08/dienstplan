@@ -1,4 +1,5 @@
-import { createHash, randomBytes, scrypt as scryptCallback, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, scrypt as scryptCallback, scryptSync, timingSafeEqual } from 'node:crypto'
+import { ServiceError } from './errors'
 
 /**
  * New passwords (set, changed, reset by the Leitung or the Träger) need at least this many characters; passwords set
@@ -34,19 +35,53 @@ function options({ logN, r, p }: ScryptParams) {
   return { N: 2 ** logN, r, p, maxmem: 128 * 2 ** logN * r * 2 }
 }
 
-/** How often scrypt ran on the event loop (the fallback below): for the tests, which show the routes never do. */
-export const scryptStats = { sync: 0 }
+/**
+ * How often scrypt ran on the event loop (the fallback below), and the most password-cost computations that ran in the
+ * thread pool at once: for the tests, which show the routes never compute on the event loop and never more than
+ * HEAVY_SCRYPT.parallel at a time.
+ */
+export const scryptStats = { sync: 0, heavyPeak: 0 }
 
 function deriveSync(secret: string, salt: Buffer, length: number, params: ScryptParams): Buffer {
   scryptStats.sync++
   return scryptSync(secret, salt, length, options(params))
 }
 
+/**
+ * A computation with the password cost (N = 2^17 and above) needs 128 MiB of memory. At most `parallel` of them run at
+ * once (the thread pool alone would run four: half a GiB during sign-in attempts from many addresses); up to `queue`
+ * more wait for their turn, further ones get 503 server_busy at once. Changeable for the tests only.
+ */
+export const HEAVY_SCRYPT = { parallel: 2, queue: 32 }
+let heavyRunning = 0
+const heavyWaiting: Array<() => void> = []
+
+async function heavySlot(): Promise<() => void> {
+  if (heavyRunning >= HEAVY_SCRYPT.parallel) {
+    if (heavyWaiting.length >= HEAVY_SCRYPT.queue) throw new ServiceError(503, 'server_busy')
+    // The finishing computation hands its slot over (heavyRunning stays as it is).
+    await new Promise<void>(resolve => heavyWaiting.push(resolve))
+  }
+  else heavyRunning++
+  scryptStats.heavyPeak = Math.max(scryptStats.heavyPeak, heavyRunning)
+  return () => {
+    const next = heavyWaiting.shift()
+    if (next) next()
+    else heavyRunning--
+  }
+}
+
 /** scrypt in Node's thread pool: the event loop (every other request, the tablet) goes on meanwhile. */
-function deriveAsync(secret: string, salt: Buffer, length: number, params: ScryptParams): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scryptCallback(secret, salt, length, options(params), (error, key) => (error ? reject(error) : resolve(key)))
-  })
+async function deriveAsync(secret: string, salt: Buffer, length: number, params: ScryptParams): Promise<Buffer> {
+  const release = params.logN >= SCRYPT_LOG_N ? await heavySlot() : null
+  try {
+    return await new Promise((resolve, reject) => {
+      scryptCallback(secret, salt, length, options(params), (error, key) => (error ? reject(error) : resolve(key)))
+    })
+  }
+  finally {
+    release?.()
+  }
 }
 
 function format(params: ScryptParams, salt: Buffer, hash: Buffer): string {
@@ -85,30 +120,60 @@ function parse(stored: string): { params: ScryptParams; salt: Buffer; hash: Buff
  * The services check passwords and PINs synchronously (inside their transactions). So that scrypt does not block the
  * event loop, the routes first run the same computation in the thread pool (prepareVerify, prepareHash); the
  * synchronous functions then take its result once instead of computing it again. Without a prepared result (the tests,
- * the start of the server) they compute it themselves. The results are kept under a hash of the input, for a short time.
+ * the start of the server) they compute it themselves. The results are kept for PREPARED_SECONDS under an HMAC of the
+ * input with a key that exists only in this process (a copy of the memory does not allow guessing the secrets at the
+ * speed of SHA-256); results nobody took (a wrong current password, a locked PIN) are removed when they are due.
  */
 const PREPARED_SECONDS = 60
 const PREPARED_MAX = 1000
 const prepared = new Map<string, { at: number; value: boolean | string }>()
+const PREPARED_KEY = randomBytes(32)
+let sweepTimer: ReturnType<typeof setTimeout> | null = null
 
 function keyOf(...parts: string[]): string {
-  return createHash('sha256').update(parts.join('\0')).digest('base64')
+  return createHmac('sha256', PREPARED_KEY).update(parts.join('\0')).digest('base64')
+}
+
+/** Removes the results older than PREPARED_SECONDS (oldest first, so the loop stops at the first fresh one). */
+function sweep(now: number = Date.now()) {
+  for (const [key, entry] of prepared) {
+    if (now - entry.at <= PREPARED_SECONDS * 1000) break
+    prepared.delete(key)
+  }
+}
+
+/** Sweeps once the oldest result is due; never keeps the process alive. */
+function scheduleSweep() {
+  if (sweepTimer || !prepared.size) return
+  sweepTimer = setTimeout(() => {
+    sweepTimer = null
+    sweep()
+    scheduleSweep()
+  }, PREPARED_SECONDS * 1000 + 1000)
+  sweepTimer.unref?.()
 }
 
 function remember(key: string, value: boolean | string) {
   const now = Date.now()
-  for (const [old, entry] of prepared) {
-    if (now - entry.at <= PREPARED_SECONDS * 1000 && prepared.size < PREPARED_MAX) break
-    prepared.delete(old)
-  }
+  sweep(now)
+  while (prepared.size >= PREPARED_MAX) prepared.delete(prepared.keys().next().value!)
+  // A key set again moves to the end, so the map stays in the order of `at`.
+  prepared.delete(key)
   prepared.set(key, { at: now, value })
+  scheduleSweep()
 }
 
 function take(key: string): boolean | string | undefined {
+  sweep()
   const entry = prepared.get(key)
   if (!entry) return undefined
   prepared.delete(key)
-  return Date.now() - entry.at <= PREPARED_SECONDS * 1000 ? entry.value : undefined
+  return entry.value
+}
+
+/** How many prepared results are kept (for the tests). */
+export function preparedCount(): number {
+  return prepared.size
 }
 
 /** Checks `secret` against `stored` in the thread pool and keeps the result for verifyPassword; returns it as well. */
@@ -166,15 +231,24 @@ export function needsRehash(stored: string, kind: SecretKind = 'password'): bool
 }
 
 let dummyHash: string | undefined
+let dummyMaking: Promise<string> | undefined
 
-/** A password hash nobody knows the password of, made once (in the thread pool when a route asks first). */
-async function preparedDummy(): Promise<string> {
-  if (!dummyHash) {
+/**
+ * A password hash nobody knows the password of, made once (in the thread pool when a route asks first). Requests that
+ * come while it is being made wait for the same one, so they prepare against the hash verifyDummyPassword then uses.
+ */
+function preparedDummy(): Promise<string> {
+  if (dummyHash) return Promise.resolve(dummyHash)
+  dummyMaking ??= (async () => {
     const salt = randomBytes(16)
     const params = PARAMS.password
-    dummyHash = format(params, salt, await deriveAsync(randomBytes(16).toString('base64'), salt, KEY_LENGTH, params))
-  }
-  return dummyHash
+    const made = format(params, salt, await deriveAsync(randomBytes(16).toString('base64'), salt, KEY_LENGTH, params))
+    dummyHash ??= made
+    return dummyHash
+  })().finally(() => {
+    dummyMaking = undefined
+  })
+  return dummyMaking
 }
 
 /** Prepares verifyDummyPassword for `password` (see prepareVerify). */

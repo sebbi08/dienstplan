@@ -8,7 +8,7 @@ import { logAccess, userSubject } from '../../services/accessLog'
 export default defineServiceHandler(async (event) => {
   const user = await requireUser(event, { allowTwoFactorSetup: true })
   const db = useDb()
-  const version = bumpSessionVersion(db, user.id, await ownSessionId(event))
+  const version = bumpSessionVersion(db, user.id, await ownSessionId(event), new Date())
   logAccess(db, user, { action: 'access.signOutOthers', subject: userSubject(db, user.id) })
   await keepOwnSession(event, version)
   return { ok: true }

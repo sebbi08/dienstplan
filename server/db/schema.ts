@@ -386,16 +386,22 @@ export const users = sqliteTable('users', {
   twoFactorGrace: integer('two_factor_grace', { mode: 'boolean' }).notNull().default(true),
   /**
    * The session that raised the session version itself (own password change, „Auf allen anderen Geräten abmelden“,
-   * setting the second step up): its id (h3 session id, inside the sealed cookie) stays valid with the older version, so
-   * an answer that arrives late with the old cookie cannot sign the person out (server/lib/session.ts). Null when someone
-   * else raised it.
+   * setting the second step up): its id (h3 session id, inside the sealed cookie) stays valid with the version directly
+   * before until `sessionKeepUntil` (SESSION_KEEP_SECONDS after the raise), so an answer that arrives late with the old
+   * cookie cannot sign the person out (server/lib/session.ts). Null when someone else raised it.
    */
   sessionKeepId: text('session_keep_id'),
+  sessionKeepUntil: text('session_keep_until'),
   /**
    * How often in a row a wrong code of the second step locked the account (server/services/loginAttempts.ts): each lock
    * lasts longer (15 minutes, 1 hour, then 24 hours); a complete sign-in sets it back to 0.
    */
   codeLockLevel: integer('code_lock_level').notNull().default(0),
+  /**
+   * Whether a wrong code of the second step is among the failed tries since the last lock or success: the lock that ends
+   * the round then lasts longer (code_lock_level), also when its last try was a wrong password.
+   */
+  codeFailedInRound: integer('code_failed_in_round', { mode: 'boolean' }).notNull().default(false),
 })
 
 /**

@@ -10,7 +10,7 @@ import { asChildPermission, type ChildActor, type ChildActorKey, type ChildViewe
 import { assertPageFacility, requestFacility } from '../lib/pageFacility'
 import { BACKGROUND_HEADER } from '../../shared/domain/loginSecurity'
 import { USER_SESSION_DAYS, USER_SESSION_SECONDS, activityDue, sessionEnd } from '../lib/session'
-import { returnLoginAttempt, takeLoginAttempt } from '../lib/loginRateLimit'
+import { clientAddress, countLoginFailure, loginAttemptAllowed } from '../lib/loginRateLimit'
 
 export { USER_SESSION_DAYS }
 
@@ -78,8 +78,12 @@ export async function requireUser(
     throw httpError(401, ended ?? 'session_expired')
   }
   const update: { lastActiveAt?: string; sessionVersion?: number } = {}
-  if (activityDue(user, session, now) && getHeader(event, BACKGROUND_HEADER) !== '1') update.lastActiveAt = now.toISOString()
-  // The kept session (keptSession) came back with its older cookie: it gets the current version again.
+  // A session from before the activity was stored starts counting at its first request, a background one too: otherwise
+  // a page left open that only reloads by itself would never become idle.
+  const background = getHeader(event, BACKGROUND_HEADER) === '1' && !!session.lastActiveAt
+  if (activityDue(user, session, now) && !background) update.lastActiveAt = now.toISOString()
+  // The kept session (keptSession) came back with its older cookie within SESSION_KEEP_SECONDS: it gets the current
+  // version again (sessionEnd let no other session with another version through).
   if ((session.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) update.sessionVersion = user.sessionVersion ?? 0
   if (update.lastActiveAt || update.sessionVersion !== undefined) {
     await setUserSession(event, update, user.role === 'terminal' ? {} : { maxAge: USER_SESSION_SECONDS })
@@ -114,18 +118,20 @@ export async function notePageActivity(event: H3Event): Promise<void> {
 }
 
 /**
- * The client's address for the sign-in's limit per address (server/lib/loginRateLimit.ts); counts the attempt and
- * refuses with 429 login_rate_limited after LOGIN_RATE_MAX in a minute. Returns the address (for returnLoginAttempt).
+ * The client's address for the sign-in's limit of failures per address (server/lib/loginRateLimit.ts): 429
+ * login_rate_limited after LOGIN_RATE_MAX failures in a minute, before the password is checked. X-Forwarded-For counts
+ * only behind NUXT_TRUSTED_PROXY_HOPS proxies (clientAddress). Returns the address (for loginFailed).
  */
 export function loginAddress(event: H3Event): string {
-  const address = getRequestIP(event, { xForwardedFor: true }) ?? 'unknown'
-  if (!takeLoginAttempt(address)) throw httpError(429, 'login_rate_limited')
+  const hops = Number(useRuntimeConfig(event).trustedProxyHops) || 0
+  const address = clientAddress(event.node?.req?.socket?.remoteAddress, event.node?.req?.headers['x-forwarded-for'], hops)
+  if (!loginAttemptAllowed(address)) throw httpError(429, 'login_rate_limited')
   return address
 }
 
-/** A successful sign-in (password, or the code) does not count against the address. */
-export function loginSucceeded(address: string): void {
-  returnLoginAttempt(address)
+/** A failed sign-in (password or code) counts against the address; a successful one never does. */
+export function loginFailed(address: string): void {
+  countLoginFailure(address)
 }
 
 /** The id of the request's session (h3 session id), for bumpSessionVersion's kept session; null without one. */
@@ -259,16 +265,30 @@ export async function requireChildPermission(
 }
 
 /**
+ * Every field of the session, empty. replaceUserSession does not start from an empty session in h3 1.15: after
+ * clearing, its update reads the cookie the browser sent once more and merges into it, and the h3 session id stays the
+ * one of that cookie. So a new session names every field (an empty one disappears from the sealed cookie). The id that
+ * stays is harmless: it is the same browser's, and the kept session (server/lib/session.ts keptSession) accepts it only
+ * with exactly the version before the current one and only for SESSION_KEEP_SECONDS after the browser raised it itself
+ * – a sign-in in between carries the current version anyway.
+ */
+export const SIGNED_OUT_SESSION = {
+  user: undefined, loggedInAt: undefined, lastActiveAt: undefined, sessionVersion: undefined, secure: undefined,
+} as const
+
+/**
  * Starts the session of a signed-in account (password, and the code where the second step is set up): the user as the
  * cookie stores it, the sign-in time (30-day limit), the activity time (idle logout) and the account's session version
- * („Auf allen anderen Geräten abmelden“). The tablet keeps the long default cookie lifetime; everyone else expires after
- * USER_SESSION_DAYS.
+ * („Auf allen anderen Geräten abmelden“); nothing of an earlier session stays (no waiting sign-in, no tablet unlock, see
+ * SIGNED_OUT_SESSION). The tablet keeps the long default cookie lifetime; everyone else expires after USER_SESSION_DAYS.
  */
 export async function startUserSession(event: H3Event, user: SessionUser): Promise<SessionPayloadUser> {
   const config = user.role === 'terminal' ? {} : { maxAge: USER_SESSION_SECONDS }
   const payload = sessionPayload(user)
   const now = new Date().toISOString()
-  await replaceUserSession(event, { user: payload, loggedInAt: now, lastActiveAt: now, sessionVersion: user.sessionVersion ?? 0 }, config)
+  await replaceUserSession(event, {
+    ...SIGNED_OUT_SESSION, user: payload, loggedInAt: now, lastActiveAt: now, sessionVersion: user.sessionVersion ?? 0,
+  }, config)
   return payload
 }
 

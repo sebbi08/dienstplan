@@ -1,8 +1,8 @@
 import { randomBytes, scryptSync } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  hashPassword, hashPin, MIN_PASSWORD_LENGTH, needsRehash, prepareDummyVerify, prepareHash, prepareVerify, scryptStats, verifyDummyPassword,
-  verifyPassword,
+  hashPassword, hashPin, HEAVY_SCRYPT, MIN_PASSWORD_LENGTH, needsRehash, prepareDummyVerify, prepareHash, prepareVerify, scryptStats,
+  verifyDummyPassword, verifyPassword,
 } from '../../server/lib/password'
 
 /** A hash as the app wrote it before the cost rose: Node's default scrypt (N = 2^14), no parameters in the text. */
@@ -112,5 +112,62 @@ describe('scrypt off the event loop', () => {
     expect(pin).toMatch(/^scrypt\$ln=14,/)
     expect(verifyPassword('neues Passwort 12', hash)).toBe(true)
     expect(verifyPassword('482913', pin)).toBe(true)
+  })
+
+  it('runs at most two checks of the password cost at once and turns more than the queue away with 503', async () => {
+    scryptStats.heavyPeak = 0
+    await Promise.all(Array.from({ length: 5 }, (_, index) => prepareHash(`Passwort Nummer ${index}`)))
+    expect(scryptStats.heavyPeak).toBe(2)
+    // The PIN cost (16 MiB) is not limited.
+    scryptStats.heavyPeak = 0
+    await Promise.all(Array.from({ length: 5 }, (_, index) => prepareHash(`48291${index}`, 'pin')))
+    expect(scryptStats.heavyPeak).toBe(0)
+    HEAVY_SCRYPT.queue = 1
+    try {
+      const results = await Promise.allSettled(Array.from({ length: 4 }, (_, index) => prepareHash(`Passwort Nummer ${index}`)))
+      expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(3)
+      const refused = results.find(result => result.status === 'rejected') as PromiseRejectedResult
+      expect(refused.reason).toMatchObject({ statusCode: 503, code: 'server_busy' })
+    }
+    finally {
+      HEAVY_SCRYPT.queue = 32
+    }
+    // The slots are all given back.
+    scryptStats.heavyPeak = 0
+    await Promise.all([prepareHash('noch ein Passwort 1'), prepareHash('noch ein Passwort 2')])
+    expect(scryptStats.heavyPeak).toBe(2)
+  })
+})
+
+describe('the prepared results', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.resetModules()
+  })
+
+  it('make the dummy hash once for requests that come at the same time', async () => {
+    vi.resetModules()
+    const fresh = await import('../../server/lib/password')
+    await Promise.all([fresh.prepareDummyVerify('erster Name'), fresh.prepareDummyVerify('zweiter Name')])
+    expect(fresh.verifyDummyPassword('erster Name')).toBe(false)
+    expect(fresh.verifyDummyPassword('zweiter Name')).toBe(false)
+    expect(fresh.scryptStats.sync).toBe(0)
+  })
+
+  it('are removed when nobody takes them within a minute, also without further sign-ins', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.resetModules()
+    const fresh = await import('../../server/lib/password')
+    const stored = hashPassword('richtiges Passwort')
+    await fresh.prepareVerify('richtiges Passwort', stored)
+    await fresh.prepareHash('ein neues Passwort')
+    expect(fresh.preparedCount()).toBe(2)
+    vi.advanceTimersByTime(30_000)
+    expect(fresh.preparedCount()).toBe(2)
+    vi.advanceTimersByTime(32_000)
+    expect(fresh.preparedCount()).toBe(0)
+    // Too late to be taken: the check computes again (and still gives the right answer).
+    expect(fresh.verifyPassword('richtiges Passwort', stored)).toBe(true)
+    expect(fresh.scryptStats.sync).toBe(1)
   })
 })

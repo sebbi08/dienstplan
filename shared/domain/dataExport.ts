@@ -262,7 +262,8 @@ export const COLUMN_LABELS: Record<string, string> = {
   acknowledgedByName: 'zur Kenntnis genommen von (Name)',
   // „Anmeldung sicherer“ (users, two_factor_recovery_codes): the keys only as „gesetzt“/„nicht gesetzt“.
   sessionVersion: 'Sitzungs-Stand (Abmelden auf anderen Geräten)', sessionKeepId: 'Sitzung, die angemeldet blieb',
-  codeLockLevel: 'Sperrstufe nach falschen Codes', totpSecret: 'Zweiter Anmeldeschritt (Schlüssel der App)',
+  codeLockLevel: 'Sperrstufe nach falschen Codes', codeFailedInRound: 'falscher Code seit der letzten Sperre',
+  sessionKeepUntil: 'Sitzung blieb angemeldet bis', totpSecret: 'Zweiter Anmeldeschritt (Schlüssel der App)',
   totpPendingSecret: 'Zweiter Anmeldeschritt (Schlüssel, Einrichtung begonnen)', totpLastStep: 'zuletzt benutzter Code (Zeitschritt)',
   twoFactorSince: 'zweiter Anmeldeschritt eingerichtet am', twoFactorOptIn: 'zweiter Anmeldeschritt selbst gewählt',
   twoFactorGrace: 'Übergangsfrist für den zweiten Anmeldeschritt', codeHash: 'Wiederherstellungs-Code', usedAt: 'benutzt am',

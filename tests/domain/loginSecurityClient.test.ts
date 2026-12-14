@@ -50,7 +50,7 @@ describe('the pages of the stronger sign-in', () => {
   it('has a German text for every refusal of the sign-in and the setup', () => {
     for (const code of ['login_code_invalid', 'login_code_expired', 'two_factor_setup_required', 'two_factor_no_setup',
       'two_factor_on', 'two_factor_off', 'code_invalid', 'login_locked_hour', 'login_locked_day', 'login_rate_limited',
-      'own_two_factor'] as const) expect(de.errors[code], code).toBeTruthy()
+      'own_two_factor', 'server_busy'] as const) expect(de.errors[code], code).toBeTruthy()
     expect(de.twoFactor.lostPhoneProvider).toContain('einen anderen Träger-Zugang oder den Betreiber')
     expect(de.twoFactor.banner('28.12.2026')).toBe('Bitte richte bis 28.12.2026 den zweiten Anmeldeschritt ein.')
     expect(de.twoFactor.written).toBe('Ich habe die Codes aufgeschrieben.')

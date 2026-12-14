@@ -28,7 +28,8 @@ declare module '#auth-utils' {
     signUnlock?: string
     /**
      * The sign-in between the right password and the code of the second step (POST /api/auth/login-code): the account
-     * and when the password was right. The session has no user meanwhile, so nothing else opens.
+     * and when the password was right. The session has no user meanwhile (server/api/auth/login.post.ts names it empty),
+     * so nothing else opens.
      */
     pendingLogin?: { userId: number; at: string }
   }

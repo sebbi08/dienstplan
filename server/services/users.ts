@@ -8,6 +8,7 @@ import type { Db } from '../db/client'
 import { employees, userBundleOverrides, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { hashPassword } from '../lib/password'
+import { keepFields } from '../lib/session'
 import { normalizeUsername } from '../lib/username'
 import { assertPasswordStrength } from './auth'
 import { clearTwoFactor, twoFactorDeadline, twoFactorStatusOf } from './twoFactor'
@@ -188,7 +189,7 @@ export function updateUser(db: Db, actor: SessionUser, id: number, update: UserU
         ...(isManager(update.role) && !isManager(user.role) ? { twoFactorGrace: false } : {}),
         // Deactivating ends every session of the account at once (the session version; the check of `active` on every
         // request does too, this also covers a later reactivation).
-        ...(user.active && !update.active ? { sessionVersion: current.version + 1, sessionKeepId: null } : {}),
+        ...(user.active && !update.active ? { sessionVersion: current.version + 1, ...keepFields(null) } : {}),
       })
       .where(eq(users.id, id)).run()
     if (update.role === 'group_lead' && user.role !== 'group_lead') {
@@ -213,7 +214,7 @@ export function resetPassword(db: Db, actor: SessionUser, id: number, password: 
   const current = db.select({ version: users.sessionVersion }).from(users).where(eq(users.id, id)).get()!
   db.update(users).set({
     passwordHash: hashPassword(password), mustChangePassword: user.role !== 'terminal', failedLogins: 0, lockedUntil: null,
-    codeLockLevel: 0, sessionVersion: current.version + 1, sessionKeepId: null,
+    codeLockLevel: 0, codeFailedInRound: false, sessionVersion: current.version + 1, ...keepFields(null),
   }).where(eq(users.id, id)).run()
 }
 

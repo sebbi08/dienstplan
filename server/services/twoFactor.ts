@@ -8,6 +8,7 @@ import type { Db } from '../db/client'
 import { appSettings, twoFactorRecoveryCodes, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { qrCodeSvg } from '../lib/qrCode'
+import { keepFields } from '../lib/session'
 import { openSecret, sealSecret } from '../lib/secretBox'
 import { newTotpSecret, normalizeTotpInput, otpauthUrl, verifyTotp } from '../lib/totp'
 import { clearFailures, countFailure, isLocked, lockCode } from './loginAttempts'
@@ -171,7 +172,7 @@ export function confirmTwoFactorSetup(
     tx.update(users).set({
       totpSecret: row.totpPendingSecret, totpPendingSecret: null, totpLastStep: step, twoFactorSince: now.toISOString(),
       twoFactorOptIn: row.twoFactorOptIn || !twoFactorRequiredRole(row.role), failedLogins: 0, lockedUntil: null, codeLockLevel: 0,
-      sessionVersion, sessionKeepId: keepSessionId,
+      codeFailedInRound: false, sessionVersion, ...keepFields(keepSessionId, now),
     }).where(eq(users.id, row.id)).run()
     return { codes: replaceRecoveryCodes(tx, row.id, now), sessionVersion }
   })
@@ -204,7 +205,7 @@ export function clearTwoFactor(db: Db, userId: number): void {
     if (!row) return
     tx.update(users).set({
       totpSecret: null, totpPendingSecret: null, totpLastStep: null, twoFactorSince: null, twoFactorGrace: false,
-      sessionVersion: row.version + 1, sessionKeepId: null,
+      sessionVersion: row.version + 1, ...keepFields(null),
     }).where(eq(users.id, userId)).run()
   })
 }
