@@ -285,7 +285,7 @@ function endsWeek(row: { day: DayRowDto; week: unknown }, index: number): boolea
  * the borders, so red break times and orange change frames showed through its edges while scrolling sideways. A layer
  * behind the cell's content, a little larger than the cell, with its background and border closes the gaps (on screen).
  */
-const STICKY_COVER = 'before:pointer-events-none before:absolute before:-inset-y-px before:-right-px before:-left-1 before:-z-10 before:border before:border-gray-200 before:bg-inherit print:before:hidden'
+const STICKY_COVER = 'before:pointer-events-none before:absolute before:-inset-y-px before:-right-px before:-left-1 before:-z-10 before:border before:border-black before:bg-inherit print:before:hidden'
 
 function rowClass(day: DayRowDto): string {
   if (day.holidayKey || day.closureLabel) return 'bg-blue-50'
@@ -411,31 +411,31 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
           <col :style="{ width: `${printWidths.info}px` }">
         </template>
       </colgroup>
-      <thead class="sticky top-0 z-20 bg-gray-100 text-xs text-gray-600 shadow-[0_1px_0_var(--color-gray-300)] print:static print:table-header-group print:shadow-none">
+      <thead class="sticky top-0 z-20 bg-gray-100 text-xs text-gray-600 shadow-[0_1px_0_var(--color-black)] print:static print:table-header-group print:shadow-none">
         <!-- With groups: the block names above the names; date and info columns span both rows. -->
         <tr v-if="showBlocks">
-          <th rowspan="2" :class="STICKY_COVER" class="sticky left-0 z-30 w-28 border border-gray-200 bg-gray-100 px-2 py-1 text-left">{{ de.plan.date }}</th>
+          <th rowspan="2" :class="STICKY_COVER" class="sticky left-0 z-30 w-28 border border-black bg-gray-100 px-2 py-1 text-left">{{ de.plan.date }}</th>
           <th
             v-for="block in blockHeaders" :key="block.key" :colspan="block.span"
-            class="border border-gray-300 bg-gray-200 px-2 py-1 text-center text-sm font-semibold text-gray-800"
+            class="border border-black bg-gray-200 px-2 py-1 text-center text-sm font-semibold text-gray-800"
           >
             {{ block.label }}
           </th>
           <template v-if="showInfo">
-            <th rowspan="2" class="border border-gray-200 bg-gray-100 px-2 py-1">{{ de.plan.info1 }}</th>
-            <th rowspan="2" class="border border-gray-200 bg-gray-100 px-2 py-1">{{ de.plan.info2 }}</th>
+            <th rowspan="2" class="border border-black bg-gray-100 px-2 py-1">{{ de.plan.info1 }}</th>
+            <th rowspan="2" class="border border-black bg-gray-100 px-2 py-1">{{ de.plan.info2 }}</th>
           </template>
         </tr>
         <tr>
-          <th v-if="!showBlocks" :class="STICKY_COVER" class="sticky left-0 z-30 w-28 border border-gray-200 bg-gray-100 px-2 py-1 text-left">{{ de.plan.date }}</th>
+          <th v-if="!showBlocks" :class="STICKY_COVER" class="sticky left-0 z-30 w-28 border border-black bg-gray-100 px-2 py-1 text-left">{{ de.plan.date }}</th>
           <template v-for="column in columns" :key="column.kind === 'employee' ? column.employee.id : `attendance-${column.groupId}`">
             <th
-              v-if="column.kind === 'attendance'" class="w-14 border border-gray-200 bg-gray-100 px-1 py-1 font-normal whitespace-nowrap italic"
+              v-if="column.kind === 'attendance'" class="w-14 border border-black bg-gray-100 px-1 py-1 font-normal whitespace-nowrap italic"
               :title="de.groups.presentHint"
             >
               {{ de.groups.present }}
             </th>
-            <th v-else class="min-w-28 border border-gray-200 bg-gray-100 px-2 py-1 print:min-w-0 print:break-words">
+            <th v-else class="min-w-28 border border-black bg-gray-100 px-2 py-1 print:min-w-0 print:break-words">
               <div>{{ column.employee.name }}</div>
               <template v-if="column.employee.helpFrom">
                 <div v-if="print" class="font-normal">{{ de.plan.helperPrint }}</div>
@@ -467,8 +467,8 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
           </template>
           <template v-if="!showBlocks">
             <template v-if="showInfo">
-              <th class="border border-gray-200 bg-gray-100 px-2 py-1">{{ de.plan.info1 }}</th>
-              <th class="border border-gray-200 bg-gray-100 px-2 py-1">{{ de.plan.info2 }}</th>
+              <th class="border border-black bg-gray-100 px-2 py-1">{{ de.plan.info1 }}</th>
+              <th class="border border-black bg-gray-100 px-2 py-1">{{ de.plan.info2 }}</th>
             </template>
           </template>
         </tr>
@@ -478,7 +478,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
           <!-- Printed across pages, a day (and its KW row) is never cut in half; the name rows repeat on each page. -->
           <tr :class="[rowClass(row.day), 'break-inside-avoid']" :data-date="row.day.date">
             <td
-              class="sticky left-0 z-10 border border-gray-200 px-2 py-1 align-top print:overflow-hidden print:whitespace-nowrap"
+              class="sticky left-0 z-10 border border-black px-2 py-1 align-top print:overflow-hidden print:whitespace-nowrap"
               :class="[rowClass(row.day), STICKY_COVER, selectedDate === row.day.date ? 'outline-2 -outline-offset-2 outline-sky-500' : '']"
             >
               <span class="inline-flex items-center gap-1 whitespace-nowrap">
@@ -611,7 +611,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
             <template v-for="cell in row.cells" :key="cell.key">
               <!-- The group's hours stay inside the column (on screen and printed): they wrap after the dash, never into Info 1. -->
               <td
-                v-if="cell.kind === 'attendance'" class="overflow-hidden border border-gray-200 px-1 py-1 text-center align-top font-semibold"
+                v-if="cell.kind === 'attendance'" class="overflow-hidden border border-black px-1 py-1 text-center align-top font-semibold"
                 :title="de.groups.presentHint"
               >
                 {{ cell.count ?? '' }}
@@ -624,7 +624,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
               </td>
               <td
                 v-else
-                class="border border-gray-200 px-1 py-1 align-top print:overflow-hidden print:py-0!"
+                class="border border-black px-1 py-1 align-top print:overflow-hidden print:py-0!"
                 :class="[
                   editable && !cell.busy ? 'cursor-pointer hover:bg-sky-50' : '',
                   cell.quick ? '[-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600' : '',
@@ -693,7 +693,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
             </template>
             <td
               v-for="note in showInfo ? row.notes : []" :key="note.field"
-              class="border border-gray-200 px-1 py-1 align-top break-words whitespace-normal"
+              class="border border-black px-1 py-1 align-top break-words whitespace-normal"
               :class="markClass(note)"
               :title="note.title"
             >
@@ -714,8 +714,10 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
               </div>
             </td>
           </tr>
+          <!-- The grid's lines between days and people are black (on screen and printed, user decision 2026-12-14); the
+               week row is set off by a thicker one above and below. -->
           <tr v-if="row.week" class="break-inside-avoid bg-gray-50 text-xs">
-            <td :class="STICKY_COVER" class="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1 font-medium print:overflow-hidden print:text-ellipsis print:whitespace-nowrap">
+            <td :class="STICKY_COVER" class="sticky left-0 z-10 border border-y-2 border-black bg-gray-50 before:border-y-2 px-2 py-1 font-medium print:overflow-hidden print:text-ellipsis print:whitespace-nowrap">
               {{ de.plan.week(row.week.number) }}
               <!-- Info columns hidden: no cell is left after the totals, so the week's links become icons beside its number
                    and the texts their tooltip. -->
@@ -745,21 +747,21 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
             </td>
             <template v-for="column in row.week.totals" :key="column.key">
               <td
-                v-if="column.templateName" class="border border-gray-200 px-1 py-1 text-center text-[11px] leading-tight text-sky-700"
+                v-if="column.templateName" class="border border-y-2 border-black px-1 py-1 text-center text-[11px] leading-tight text-sky-700"
                 :title="de.weekTemplates.markHint"
               >
                 {{ column.templateName }}
               </td>
               <td
-                v-else-if="column.total" class="border border-gray-200 px-2 py-1 text-center font-medium"
+                v-else-if="column.total" class="border border-y-2 border-black px-2 py-1 text-center font-medium"
                 :class="balanceClass(column.total.delta)"
                 :title="de.plan.weekTooltip(formatDuration(column.total.target), formatDuration(column.total.credit))"
               >
                 {{ formatSignedDuration(column.total.delta) }}
               </td>
-              <td v-else class="border border-gray-200" />
+              <td v-else class="border border-y-2 border-black" />
             </template>
-            <td v-if="showInfo" :colspan="trailingSpan" class="border border-gray-200 px-2 py-1 text-gray-500">
+            <td v-if="showInfo" :colspan="trailingSpan" class="border border-y-2 border-black px-2 py-1 text-gray-500">
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span v-if="row.week.templateUse" class="text-gray-500 print:hidden" :title="row.week.templateUse.title">{{ row.week.templateUse.text }}</span>
                 <span>{{ de.plan.weekHint }}</span>
@@ -785,14 +787,14 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
           <td :colspan="columnCount" class="h-4 border-x-0 bg-white print:h-1" />
         </tr>
         <tr v-for="(row, index) in totals" :key="row.label" class="break-inside-avoid break-before-avoid" :class="index === totals.length - 1 ? 'font-semibold' : ''">
-          <td :class="STICKY_COVER" class="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1 print:break-words">{{ row.label }}</td>
+          <td :class="STICKY_COVER" class="sticky left-0 z-10 border border-black bg-gray-50 px-2 py-1 print:break-words">{{ row.label }}</td>
           <td
             v-for="(minutes, column) in row.values" :key="column"
-            class="border border-gray-200 px-2 py-1 text-center" :class="minutes === null ? '' : balanceClass(minutes)"
+            class="border border-black px-2 py-1 text-center" :class="minutes === null ? '' : balanceClass(minutes)"
           >
             <template v-if="minutes !== null">{{ formatSignedDuration(minutes) }}</template>
           </td>
-          <td v-if="showInfo" :colspan="trailingSpan" class="border border-gray-200" />
+          <td v-if="showInfo" :colspan="trailingSpan" class="border border-black" />
         </tr>
       </tfoot>
     </table>

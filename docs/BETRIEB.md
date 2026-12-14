@@ -5709,6 +5709,9 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
   fehlt“ zeigt die Zeile nicht am Tablet.)
 - **Kopfzeile und Datumsspalte bleiben stehen**: Beim Blättern im Plan bleiben die Namen oben und die Tage links
   sichtbar (im Büro wie am Tablet).
+- **Schwarze Linien** (seit 14.12.2026): Die Striche zwischen den Tagen und den Mitarbeitern sind schwarz – am
+  Bildschirm, im Ausdruck und im PDF (auch am Tablet). Die Wochenzeile („KW …“) ist oben und unten mit einer etwas
+  dickeren Linie abgesetzt. Farben der Einträge, hervorgehobene Tage, Auswahl und Änderungsrahmen bleiben wie bisher.
 - **Tagesübersicht seitlich**: Ein Klick auf ein Datum öffnet die Tagesübersicht rechts neben dem Plan (statt darunter);
   ein Klick auf ein anderes Datum zeigt diesen Tag. **Esc** oder das Kreuz schließt sie (Esc in einem Info-Feld des
   Plans gehört dem Feld), danach steht der Fokus wieder auf dem Datum. Der Plan bleibt dabei bedienbar; auf einem

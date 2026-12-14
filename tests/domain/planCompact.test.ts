@@ -377,6 +377,14 @@ describe('„Dienste als Kürzel“ in the printout', () => {
     expect(printLegendItem({ ...templates[1]!, label: 'Spätdienst' }, true)).toBe('S = Spätdienst 10:00–18:00')
   })
 
+  it('draws the grid\'s lines black (screen and print, the same component), the week row\'s thicker', () => {
+    const grid = source('components/plan/PlanGrid.vue')
+    expect(grid).not.toMatch(/border border-gray-\d00/)
+    expect(grid).toContain('before:border before:border-black')
+    expect(grid).toContain('border border-y-2 border-black')
+    expect(source('pages/print/[year]/[month].vue')).toContain('<PlanGrid')
+  })
+
   it('is the one switch of the grid, set by the print view and by the plan page', () => {
     const grid = source('components/plan/PlanGrid.vue')
     expect(grid).toContain('props.shortLabels ? shiftShortLabel(entry, shortTemplates.value) : null')
