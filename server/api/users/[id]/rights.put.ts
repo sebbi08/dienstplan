@@ -3,7 +3,7 @@ import { saveUserRights } from '../../../services/rights'
 import { logAccess, userSubject } from '../../../services/accessLog'
 
 /**
- * Replaces a person's exceptions. The Träger any of them; the Leitung only „eintragen und Akten ändern“ of a
+ * Replaces a person's exceptions. The Träger any of them; the Leitung only „eintragen und Akten ändern“ and „Vertrauliches öffnen“ of a
  * Mitarbeiter of its facility (the service answers 403 for anything else).
  */
 export default defineServiceHandler(async (event) => {
