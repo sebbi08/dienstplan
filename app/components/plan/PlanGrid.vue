@@ -397,7 +397,7 @@ const tabStop = computed(() => rovingStop(quickGrid.value, focusedCell.value))
 <template>
   <!-- Own scroll area so the name row (top) and the date column (left) stay visible while scrolling. -->
   <div
-    ref="scroller" class="max-h-(--grid-max-h) overflow-auto rounded-lg ring-1 ring-gray-200 max-md:pr-2 print:max-h-none print:pr-0 print:overflow-visible print:ring-0 print:[zoom:var(--print-zoom)]"
+    ref="scroller" class="max-h-(--grid-max-h) overflow-auto rounded-lg ring-1 ring-black max-md:pr-2 print:max-h-none print:pr-0 print:overflow-visible print:ring-0 print:[zoom:var(--print-zoom)]"
     :style="{ '--grid-max-h': gridMaxHeight ?? 'calc(100dvh - 10rem)', ...printStyle }"
   >
     <table class="w-full border-collapse text-sm print:w-(--print-width) print:table-fixed">

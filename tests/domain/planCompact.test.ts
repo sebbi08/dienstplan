@@ -382,6 +382,8 @@ describe('„Dienste als Kürzel“ in the printout', () => {
     expect(grid).not.toMatch(/border border-gray-\d00/)
     expect(grid).toContain('before:border before:border-black')
     expect(grid).toContain('border border-y-2 border-black')
+    // The plan's outer frame on screen too (print has none).
+    expect(grid).toContain('rounded-lg ring-1 ring-black')
     expect(source('pages/print/[year]/[month].vue')).toContain('<PlanGrid')
   })
 
