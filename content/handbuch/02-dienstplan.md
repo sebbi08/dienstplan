@@ -44,6 +44,19 @@ Dienst, zum Beispiel 7–11 und 15–17 Uhr).
 VZ, Büro, Arzt und andere Codes mit Uhrzeit bleiben stehen. Passt der neue Dienst nicht dazu (zum Beispiel über einem
 Arzttermin), lehnt die App die Zelle ab und ändert nichts.
 
+## Rückgängig und Wiederholen
+
+Etwas falsch eingetragen? **„Rückgängig“** in der Kopfzeile des Plans (oder **Strg+Z**) nimmt deine letzte Bearbeitung
+zurück, **„Wiederholen“** (oder **Strg+Y**) macht sie wieder. Das geht auch mehrmals nacheinander, bis zu 50 Schritte.
+Der Tooltip sagt, was zurückgenommen würde, zum Beispiel „Rückgängig: Anna, Mo 18.01. geändert“.
+
+- Dazu gehört alles, was du im Plan einträgst: Dienste und Codes, Zeiten ändern, Löschen, Leeren, Vorlagen einsetzen,
+  Info 1 und Info 2, Aushilfen. Nicht dazu gehören „Freigeben“ und „Änderungen verwerfen“.
+- Du nimmst nur deine eigenen Bearbeitungen zurück, und nur solange die Dienstplan-Seite offen ist (Monat und Gruppe
+  wechseln darfst du). Verlässt du die Seite, ist der Verlauf weg.
+- Hat inzwischen jemand anderes dieselben Zellen geändert, nimmt die App nichts zurück und sagt es dir.
+- Während du in ein Feld tippst, nimmt Strg+Z nur das Getippte zurück.
+
 ## Die Leiste: „Weitere“, „Löschen“ und einklappen
 
 - **„Weitere ▾“** enthält die selteneren Codes und „Sonderdienst…“.

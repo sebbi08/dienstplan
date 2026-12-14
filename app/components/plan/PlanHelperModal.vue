@@ -10,6 +10,7 @@ const props = defineProps<{ year: number; month: number }>()
 const emit = defineEmits<{ done: [] }>()
 
 const run = useAction(async () => emit('done'))
+const planUndo = usePlanUndo()
 const candidates = ref<HelpCandidateDto[] | null>(null)
 const loadError = ref<string | null>(null)
 const employeeId = ref<number | undefined>(undefined)
@@ -39,7 +40,8 @@ const items = computed(() => (candidates.value ?? []).map(candidate => ({
 
 async function submit() {
   if (employeeId.value === undefined) return
-  const ok = await run(() => $fetch<unknown>('/api/help-outs', {
+  // A step of „Rückgängig“ in the plan (usePlanUndo).
+  const ok = await run(() => planUndo.send<unknown>('/api/help-outs', {
     method: 'POST', body: { employeeId: employeeId.value, year: props.year, month: props.month },
   }), de.helpers.added)
   if (ok) open.value = false

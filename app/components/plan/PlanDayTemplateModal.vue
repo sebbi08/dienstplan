@@ -21,6 +21,7 @@ const t = de.dayTemplates
 const toast = useToast()
 const confirm = useConfirm()
 const run = useAction(async () => emit('done'))
+const planUndo = usePlanUndo()
 const templates = ref<WeekTemplateDto[] | null>(null)
 const name = ref('')
 const templateId = ref<number | undefined>(undefined)
@@ -68,7 +69,8 @@ async function apply() {
   if (templateId.value === undefined) return
   let result: DayTemplateApplyResult | undefined
   const ok = await run(async () => {
-    result = await $fetch<DayTemplateApplyResult>(`/api/day-templates/${templateId.value}/apply`, {
+    // A step of „Rückgängig“ in the plan (usePlanUndo); saving a Tagesvorlage is none.
+    result = await planUndo.send<DayTemplateApplyResult>(`/api/day-templates/${templateId.value}/apply`, {
       method: 'POST', body: { date: props.date, mode: applyMode.value },
     })
   })

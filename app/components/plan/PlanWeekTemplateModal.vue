@@ -19,6 +19,7 @@ const emit = defineEmits<{ done: [] }>()
 const toast = useToast()
 const confirm = useConfirm()
 const run = useAction(async () => emit('done'))
+const planUndo = usePlanUndo()
 const templates = ref<WeekTemplateDto[] | null>(null)
 const name = ref('')
 const templateId = ref<number | undefined>(undefined)
@@ -72,7 +73,8 @@ async function apply() {
   if (templateId.value === undefined) return
   let result: WeekTemplateApplyResult | undefined
   const ok = await run(async () => {
-    result = await $fetch<WeekTemplateApplyResult>(`/api/week-templates/${templateId.value}/apply`, {
+    // A step of „Rückgängig“ in the plan (usePlanUndo); saving a template is none.
+    result = await planUndo.send<WeekTemplateApplyResult>(`/api/week-templates/${templateId.value}/apply`, {
       method: 'POST', body: { weekStart: props.weekStart, mode: applyMode.value },
     })
   })

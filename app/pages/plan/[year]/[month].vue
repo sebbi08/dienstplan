@@ -26,6 +26,7 @@ import { busyCellKeys, type CellScope, cellScope, isMarker } from '~/utils/helpO
 import { planWithoutHidden } from '~/utils/longAbsence'
 import { monthDayStep } from '~/utils/dayOverviewView'
 import { type PlanView, planViewMode, readPlanView, writePlanView } from '~/utils/planDayList'
+import { isPlanFieldTarget, undoShortcut } from '~/utils/planUndo'
 
 const route = useRoute()
 const year = computed(() => Number(route.params.year))
@@ -210,6 +211,26 @@ onMounted(() => {
   storedView.value = readPlanView()
 })
 const listMode = computed(() => planViewMode(storedView.value, isAdmin.value) === 'list')
+
+/**
+ * „Rückgängig“ / „Wiederholen“ (usePlanUndo): every edit made here is sent so that the server remembers it; the history
+ * stays across months and group filters and goes when the plan page is left (a reload starts empty, like Word).
+ * Strg+Z (Cmd+Z) undoes, Strg+Y and Strg+Umschalt+Z redo – not while typing in a field or inside a dialog, and only
+ * where the editing buttons are (isAdmin, not the phone's day list).
+ */
+const planUndo = usePlanUndo()
+const undoShown = computed(() => isAdmin.value && !(narrow.value && listMode.value))
+function onUndoKey(event: KeyboardEvent) {
+  if (!undoShown.value || lockedOut.value) return
+  const action = undoShortcut(event, isPlanFieldTarget(event.target))
+  if (!action) return
+  event.preventDefault()
+  void (action === 'undo' ? planUndo.undo(refresh) : planUndo.redo(refresh))
+}
+onMounted(() => window.addEventListener('keydown', onUndoKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onUndoKey))
+onBeforeRouteLeave(() => planUndo.clear())
+
 function setView(view: PlanView) {
   storedView.value = view
   writePlanView(view)
@@ -362,7 +383,7 @@ function apply(mode: ApplyMode, entry: EntryInput | null) {
   const groupId = entry ? keptGroup() : undefined
   const body = { cells: selection.cells.value, mode, entry: entry && groupId !== undefined ? { ...entry, groupId } : entry }
   run(async () => {
-    const result = await $fetch<ApplyEntriesResultDto>('/api/entries', { method: 'POST', body })
+    const result = await planUndo.send<ApplyEntriesResultDto>('/api/entries', { method: 'POST', body })
     // „Krank melden“ left days alone that were already „abwesend“ (which ones is not told).
     if (result.skippedAbsent) toast.add({ title: de.plan.reportSickSkipped, color: 'warning' })
   })
@@ -421,7 +442,7 @@ async function onClearDuties() {
   if (!await confirm(de.plan.clearDutiesConfirm(range, found.count, found.past), { confirmLabel: de.plan.clearDuties })) return
   const body = { cells: found.cells, mode: 'clear_duties' satisfies ApplyMode, entry: null, groupId }
   await run(async () => {
-    const result = await $fetch<ApplyEntriesResultDto>('/api/entries', { method: 'POST', body })
+    const result = await planUndo.send<ApplyEntriesResultDto>('/api/entries', { method: 'POST', body })
     toast.add({ title: de.plan.clearDutiesDone(result.deleted ?? 0), color: 'success' })
   })
 }
@@ -527,11 +548,11 @@ const menuActions = {
 
 /** Whether it worked: the Info field keeps the typed text when it did not (useAction shows the error). */
 function onNoteSave(date: string, field: NoteField, value: string): Promise<boolean> {
-  return run(() => $fetch<unknown>(`/api/day-notes/${date}`, { method: 'PUT', body: { field, value } }))
+  return run(() => planUndo.send<unknown>(`/api/day-notes/${date}`, { method: 'PUT', body: { field, value } }))
 }
 
 function onRemoveEntry(id: number) {
-  run(() => $fetch<unknown>(`/api/entries/${id}`, { method: 'DELETE' }))
+  run(() => planUndo.send<unknown>(`/api/entries/${id}`, { method: 'DELETE' }))
 }
 
 function onEditEntry(entry: EntryDto) {
@@ -539,19 +560,22 @@ function onEditEntry(entry: EntryDto) {
   editOpen.value = true
 }
 
-/** New times (when changed, or with a changed home-office mark) and the group the duty counts for (when changed; null = the home group). */
+/**
+ * New times (when changed, or with a changed home-office mark) and the group the duty counts for (when changed; null =
+ * the home group): one step of „Rückgängig“.
+ */
 function onEditSubmit(id: number, times: EntryTimesInput | null, groupId: number | null | undefined) {
-  run(async () => {
-    if (times) await $fetch<unknown>(`/api/entries/${id}`, { method: 'PUT', body: times })
-    if (groupId !== undefined) await $fetch<unknown>(`/api/entries/${id}/group`, { method: 'PUT', body: { groupId } })
-  })
+  run(() => planUndo.group(async () => {
+    if (times) await planUndo.send<unknown>(`/api/entries/${id}`, { method: 'PUT', body: times })
+    if (groupId !== undefined) await planUndo.send<unknown>(`/api/entries/${id}/group`, { method: 'PUT', body: { groupId } })
+  }))
 }
 
 async function onRemoveHelper(helpOutId: number, name: string) {
   if (!await confirm(de.plan.removeHelperConfirm(name), { confirmLabel: de.plan.removeHelperAction })) return
   selection.clear()
   cellMenu.open = false
-  run(() => $fetch<unknown>(`/api/help-outs/${helpOutId}`, { method: 'DELETE' }), de.plan.helperRemoved)
+  run(() => planUndo.send<unknown>(`/api/help-outs/${helpOutId}`, { method: 'DELETE' }), de.plan.helperRemoved)
 }
 
 function openWeekTemplate(mode: 'save' | 'apply', weekStart: string) {
@@ -589,8 +613,10 @@ function navigate(nextYear: number, nextMonth: number) {
         :plan="plan" :is-admin="isAdmin" :can-release="canRelease" :printable="!(onTablet && isAdmin)" :group-filter="activeGroup"
         :compact="isAdmin" @navigate="navigate" @release="release" @discard="discardOpen = true"
       >
+        <!-- „Rückgängig“ / „Wiederholen“: wherever the editing buttons are (also with the toolbar folded). -->
+        <PlanUndoButtons v-if="undoShown" :refresh="refresh" />
         <PlanToolbar
-          v-if="isAdmin && !(narrow && listMode)" inline clear-duties
+          v-if="undoShown" inline clear-duties
           :templates="plan.templates" :codes="plan.codes"
           :selected-count="selection.cells.value.length" :selection="selection.selected.value" :scope="scope"
           :several-facilities="plan.facilityName !== null" :report-sick="plan.reportSickCodeId !== null"

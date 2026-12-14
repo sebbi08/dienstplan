@@ -93,8 +93,9 @@ Ausnahme: Mit dem Update auf die 6-stellige Stempel-PIN werden alle bisherigen P
 werden (siehe Abschnitt 15, „Stempel-PIN“).
 
 Löschfristen: Die App löscht nach einem Update **nichts von selbst** – auch nicht die Daten von Personen, die vor
-Jahren ausgeschieden sind, oder alte Kinderakten. (Einzige Ausnahme: Einträge des Zugriffsprotokolls, die älter als 12
-Monate sind, Abschnitt 34.) Was nach Ablauf einer Frist gelöscht werden darf, steht für den
+Jahren ausgeschieden sind, oder alte Kinderakten. (Einzige Ausnahmen: Einträge des Zugriffsprotokolls, die älter als 12
+Monate sind, Abschnitt 34, und die gemerkten Schritte für „Rückgängig“ im Dienstplan nach 12 Stunden, Abschnitt 33.)
+Was nach Ablauf einer Frist gelöscht werden darf, steht für den
 Träger unter **Mehr → Datenschutz & Löschen**; dort löscht er von Hand (siehe „Löschfristen“ in Abschnitt 15). Setz vorher bei
 Stundenkonto-Buchungen über ausgezahlte Überstunden das Häkchen **„ausgezahlt“** (Seite der Person → Stunden &
 Vertrag → Stundenkonto-Buchungen): Nur dann gilt für sie die längere Frist (voreingestellt 8 Jahre).
@@ -1492,7 +1493,8 @@ Geburtsdatum, Geschlecht, Gruppe, Beruf, Eintrittsdatum, Telefon).
 
 ### Löschfristen
 
-Die App löscht **nichts von selbst** (einzige Ausnahme: das Zugriffsprotokoll nach 12 Monaten, Abschnitt 34). Die
+Die App löscht **nichts von selbst** (einzige Ausnahmen: das Zugriffsprotokoll nach 12 Monaten, Abschnitt 34, und die
+gemerkten Schritte für „Rückgängig“ im Dienstplan nach 12 Stunden, Abschnitt 33). Die
 Fristen sagen, **ab wann** etwas gelöscht werden darf; gelöscht wird von Hand durch den **Träger** auf der Seite **Mehr → Datenschutz & Löschen** (siehe unten). Bei ausgeschiedenen Mitarbeitern gilt
 je nach Art ein anderer Tag. Jede Frist beginnt am **Ende des Jahres**, in dem die Person ausgeschieden ist; löschbar
 ist ab dem 1. Januar danach. Beispiel: ausgeschieden am 15.03.2026, Frist 2 Jahre → löschbar ab 01.01.2029.
@@ -5673,7 +5675,7 @@ möglichst viel vom Plan zu sehen sein. Darum steht über dem Plan nur noch weni
 - **Eine Kopfzeile** für Monat (mit Pfeilen), Stand („Freigegeben“ bzw. „Entwurf“, die Zahl der Änderungen), die
   Knöpfe zum Eintragen (Dienste, die häufigen Codes, **„Weitere ▾“**, **„Löschen ▾“**, „Aushilfe hinzufügen“), die
   Gruppe („alle Gruppen“ oder eine Gruppe), **„Info-Spalten ausblenden“**, **„Dienste als Kürzel“**, **„Offen (n)“**,
-  „Änderungen verwerfen…“,
+  „Änderungen verwerfen…“, **„Rückgängig“ / „Wiederholen“**,
   „Freigeben“ und „Drucken“.
   Sie nimmt eine bis drei Zeilen ein, je nach Breite des Bildschirms (auf einem großen Bildschirm meist eine oder zwei,
   auf Tablet und kleinem Laptop mehr); kein Knopf fällt weg. Der
@@ -5875,6 +5877,48 @@ Kontos).
   nicht aushängen“**, und die PDF-Datei heißt am Ende „-mit-Stunden“ (z. B. „Dienstplan-2026-12-mit-Stunden.pdf“, mit
   internen Terminen „…-intern-mit-Stunden.pdf“). Auch das prüft der Server: Ohne das Recht kommt mit dem Häkchen in der
   Adresse nichts dazu.
+
+### Rückgängig und Wiederholen (seit 14.12.2026)
+
+Wie in Word lässt sich im Dienstplan die **letzte Bearbeitung zurücknehmen** – auch mehrere nacheinander.
+
+- **Wo:** In der Kopfzeile des Plans stehen links neben den Knöpfen zum Eintragen **„Rückgängig“** und **„Wiederholen“**
+  (auf schmalen Bildschirmen nur die Pfeil-Symbole). Mit der Tastatur: **Strg+Z** nimmt zurück, **Strg+Y** (oder
+  Strg+Umschalt+Z) wiederholt; am Mac Cmd statt Strg. Das gilt nicht, während man in ein Feld tippt (dort nimmt Strg+Z
+  wie gewohnt das Getippte zurück) und nicht in einem offenen Fenster. Die Knöpfe gibt es überall, wo die Knöpfe zum
+  Eintragen sind – im Büro, am Tablet nach „Dienstplan bearbeiten“ und am Handy in der Tabellen-Ansicht.
+- **Was genau:** Der Tooltip sagt, welcher Schritt zurückgenommen würde, z. B. „Rückgängig: Anna, Mo 18.01. geändert“,
+  „Rückgängig: 3 Felder geändert“, „Rückgängig: Vorlage ‚A-Woche‘ eingesetzt“ oder „Rückgängig: Info 1, Di 19.01.
+  geändert“. Ist nichts zurückzunehmen, ist der Knopf grau („Nichts rückgängig zu machen“). Nach dem Klick sagt eine
+  Meldung, was zurückgenommen wurde.
+- **Was dazugehört:** alles, was man auf der Dienstplan-Seite einträgt – Dienste und Codes in ausgewählte Zellen
+  (auch über mehrere Tage), Zeiten und Gruppe eines Eintrags ändern (zusammen ein Schritt), einen Eintrag am Kreuz
+  löschen, „Leeren“, „Nur Dienste löschen“, „Krank melden“, eine Wochenvorlage einsetzen (beide Arten, auch „Dienste
+  ersetzen“), eine Tagesvorlage einsetzen, Info 1 / Info 2 und Aushilfe hinzufügen oder entfernen. Zurückgenommen wird
+  genau der vorherige Stand der Zellen – auch was die App dabei selbst mitgeändert hatte (z. B. ein Schließtag neben
+  einer von Hand eingetragenen Fortbildung, eine Fortbildung aus einem Pflichttermin, die Schließtage einer Aushilfe in
+  ihrer eigenen Einrichtung, der Name der Wochenvorlage in der Wochenzeile).
+- **Nicht dazu gehören:** „Freigeben“ und „Änderungen verwerfen“, Vorlagen speichern, Warnungen abhaken und
+  Warnregeln, „Im Dienst erkrankt“, Termine, und alles auf anderen Seiten (Urlaub genehmigen, Kalender,
+  Zeiterfassung, Einstellungen).
+- **Wie lange:** bis zu **50 Schritte**, solange die Dienstplan-Seite offen ist – auch wenn man den Monat oder die
+  Gruppe wechselt. Wer die Seite verlässt oder neu lädt, fängt ohne Verlauf an. Jede neue Bearbeitung nach einem
+  „Rückgängig“ verwirft das „Wiederholen“ (wie in Word).
+- **Nur die eigenen Bearbeitungen:** Jeder nimmt nur zurück, was er selbst in diesem Fenster gemacht hat. Am Tablet
+  gehört der Verlauf zu der Person, die „Dienstplan bearbeiten“ gewählt hat, und nur zu dieser Entsperrung.
+- **Sicher:** Hat inzwischen jemand anderes (oder man selbst in einem anderen Fenster) eine der Zellen geändert, wird
+  **nichts** zurückgenommen, und die Meldung sagt „Inzwischen von jemand anderem geändert – kann nicht rückgängig
+  gemacht werden“; der Schritt fällt dann aus dem Verlauf, die älteren bleiben. Ebenso, wenn etwas fehlt, auf das sich
+  der Schritt bezieht (z. B. eine gelöschte Schließzeit oder ein gelöschter Termin). Zurückgenommen wird immer ganz
+  oder gar nicht. Für „Rückgängig“ gelten dieselben Rechte wie fürs Eintragen (z. B. Krank-Zellen nur, wer die
+  Krankheitstage sehen darf; eine Aushilfe lässt sich nur entfernen, wenn sie keine Dienste mehr hat).
+- **Freigegebener Monat:** Ein „Rückgängig“ ist eine Änderung wie jede andere: Sie steht im Änderungsprotokoll und
+  zählt bei den Änderungen bis zur nächsten Freigabe (eine zurückgenommene Änderung fällt dort wieder weg, wenn die
+  Zelle wieder wie bei der Freigabe ist). Ins Zugriffsprotokoll (Abschnitt 34) kommt nichts.
+- **Technisch:** Update 0169 (Tabelle `plan_undo_steps`). Der Server merkt sich zu jeder Bearbeitung von der
+  Dienstplan-Seite den Stand der betroffenen Zellen vorher und nachher; der nächtliche Lauf löscht Schritte, die älter
+  als 12 Stunden sind, und jede Person behält höchstens 100. Wird eine Person gelöscht, gehen auch die Schritte mit
+  ihren Zellen weg.
 
 ## 34. Zugriffsprotokoll
 
