@@ -1629,8 +1629,8 @@ Datenschutz & Löschen → Datenauskunft* eine ZIP-Datei mit allem zu dieser Per
 - **Sicher herausgeben:** Die Datei enthält besonders schützenswerte Daten. Nur **ausgedruckt** oder auf einem
   **verschlüsselten USB-Stick** herausgeben, **nicht als gewöhnliche E-Mail**; danach vom Computer löschen. Die App
   speichert die Datei nicht (sie wird beim Herunterladen erzeugt), und der Browser hält sie nicht im Zwischenspeicher.
-  Die Seite holt die Datei selbst und meldet „Fertig“ erst, wenn sie da ist; ein Aufruf von einer fremden Webseite aus
-  wird abgelehnt.
+  Die Seite holt die Datei selbst und meldet „Fertig“ erst, wenn sie da ist. Den Export liefert der Server nur dieser
+  Seite der App: Ein Aufruf über einen Link oder von einer fremden Webseite aus wird abgelehnt.
 - **Im Zugriffsprotokoll:** Jeder Export steht dort als **„Datenexport erstellt“** bei der Person – jedes Mal (bei einem
   Zugang ohne Mitarbeiter-Eintrag unter „Zugang“, bei einer Bewerbung unter „Personalakten“, bei einem Infogespräch unter
   „Kinderakten“).

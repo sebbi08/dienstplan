@@ -48,9 +48,11 @@ beforeAll(async () => {
   handlers.people = (await import('../../server/api/retention/export-people.get')).default as Handler
 }, 60_000)
 
-function call(name: string, user: SessionUser, query: Record<string, string> = {}, headers: Record<string, string> = {}) {
+function call(name: string, user: SessionUser, query: Record<string, string> = {}, headers: Record<string, string | undefined> = {}) {
   const event: FakeEvent = {
-    headers, context: {}, session: { user: { id: user.id }, loggedInAt: new Date().toISOString() }, query, responseHeaders: {},
+    // The page's own fetch sends x-data-export: 1 with the ZIP request; a test may leave it out (undefined).
+    headers: Object.fromEntries(Object.entries({ ...(name === 'export' ? { 'x-data-export': '1' } : {}), ...headers }).filter(([, value]) => value !== undefined)) as Record<string, string>,
+    context: {}, session: { user: { id: user.id }, loggedInAt: new Date().toISOString() }, query, responseHeaders: {},
   }
   return { event, result: handlers[name]!(event as unknown as H3Event) }
 }
@@ -111,7 +113,8 @@ describe('the Datenauskunft routes', () => {
       const { event, result } = call('export', provider, { kind: 'child', id: String(child) }, { 'sec-fetch-site': site })
       expect(await status(result)).toBe(403)
       expect(event.responseHeaders).toEqual({})
-      expect(await status(call('people', provider, {}, { 'sec-fetch-site': site }).result)).toBe(403)
+      // The list has no side effect and is fetched while the page renders on the server, with the request's headers.
+      expect(await status(call('people', provider, {}, { 'sec-fetch-site': site }).result)).toBeNull()
     }
     expect(renderHtmlPdf).not.toHaveBeenCalled()
     expect(db.select().from(accessLog).all()).toEqual([])
@@ -120,6 +123,14 @@ describe('the Datenauskunft routes', () => {
       expect(await status(call('export', provider, { kind: 'child', id: String(child) }, { 'sec-fetch-site': site }).result)).toBeNull()
     }
     expect(db.select().from(accessLog).all()).toHaveLength(2)
+  })
+
+  it('gives the ZIP only to the app\'s own page (the header its fetch sends), before anything is logged', async () => {
+    for (const value of [undefined, '0', 'yes']) {
+      expect(await status(call('export', provider, { kind: 'child', id: String(child) }, { 'x-data-export': value }).result)).toBe(403)
+    }
+    expect(renderHtmlPdf).not.toHaveBeenCalled()
+    expect(db.select().from(accessLog).all()).toEqual([])
   })
 
   it('escapes the UTF-8 file name fully (RFC 8187)', async () => {

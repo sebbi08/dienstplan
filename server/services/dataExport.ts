@@ -616,13 +616,27 @@ function actorTimeKey(entry: ActorColumn, columns: Record<string, SQLiteColumn>)
   return moments.length === 1 ? moments[0]! : null
 }
 
-/** The row's pointer to whose record it is (a child, an employee, a Bogen …): its first foreign key but the actor and the facility. */
-function aboutKey(entry: ActorColumn, table: SQLiteTable): { key: string; table: string } | null {
-  for (const [key, ref] of foreignKeysOf(table)) {
-    if (key === entry.column || ref.table === 'users' || ref.table === 'facilities') continue
-    return { key, table: ref.table }
+/** The columns to read for „betrifft“ (ActorColumn.about): each candidate with the table its id names. */
+function aboutColumns(entry: ActorColumn): { key: string; table: string; employeeOf?: (value: unknown) => number | null }[] {
+  const about = entry.about
+  if (about === null) return []
+  const tableName = getTableName(entry.table)
+  if (!Array.isArray(about)) {
+    const parsed = about as { key: string; employeeOf: (value: unknown) => number | null }
+    return [{ key: parsed.key, table: 'employees', employeeOf: parsed.employeeOf }]
   }
-  return null
+  const refs = foreignKeysOf(entry.table)
+  return (about as readonly string[]).map(key => (key === 'self' ? { key: 'id', table: tableName } : { key, table: refs.get(key)!.table }))
+}
+
+/** The first candidate of „betrifft“ that is set in the row: its table and id. */
+function aboutOf(candidates: ReturnType<typeof aboutColumns>, row: Record<string, unknown>): { aboutTable: string; aboutId: number | null } {
+  for (const [index, candidate] of candidates.entries()) {
+    const value = row[`about${index}`]
+    const id = candidate.employeeOf ? candidate.employeeOf(value) : typeof value === 'number' ? value : null
+    if (id !== null) return { aboutTable: candidate.table, aboutId: id }
+  }
+  return { aboutTable: '', aboutId: null }
 }
 
 function ownEdits(db: Db, ctx: ExportContext): { counts: ActorCount[]; edits: OwnEdit[] } {
@@ -636,14 +650,13 @@ function ownEdits(db: Db, ctx: ExportContext): { counts: ActorCount[]; edits: Ow
       : ctx.employeeId === null ? null : eq(column, ctx.employeeId)
     if (where === null) continue
     const timeKey = actorTimeKey(entry, columns)
-    const about = aboutKey(entry, entry.table)
-    const tableName = getTableName(entry.table)
+    const about = aboutColumns(entry)
     const none = sql`NULL`
     const rows = db.select({
       id: columns.id ?? none, at: timeKey ? columns[timeKey]! : none, date: columns.date ?? none,
       year: columns.year ?? none, month: columns.month ?? none, facility: columns.facilityId ?? none,
-      about: about ? columns[about.key]! : none,
-    }).from(entry.table).where(where).all() as { id: number | null; at: unknown; date: unknown; year: unknown; month: unknown; facility: number | null; about: number | null }[]
+      ...Object.fromEntries(about.map((candidate, index) => [`about${index}`, columns[candidate.key]!])),
+    }).from(entry.table).where(where).all() as ({ id: number | null; at: unknown; date: unknown; year: unknown; month: unknown; facility: number | null } & Record<string, unknown>)[]
     if (!rows.length) continue
     counts.push({ what: entry.what, count: rows.length })
     for (const row of rows) {
@@ -652,7 +665,7 @@ function ownEdits(db: Db, ctx: ExportContext): { counts: ActorCount[]; edits: Ow
       pending.push({
         what: entry.what, at: row.at, day, facility: row.facility,
         sort: typeof row.at === 'string' ? row.at : typeof row.date === 'string' ? row.date : day ? `${row.year}-${pad(row.month as number)}` : '',
-        aboutTable: about ? about.table : tableName, aboutId: about ? row.about : row.id,
+        ...aboutOf(about, row),
       })
     }
   }

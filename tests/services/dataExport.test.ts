@@ -362,6 +362,23 @@ describe('the inventory of the Datenauskunft', () => {
     for (const entry of [...ACTOR_COLUMNS, ...EXCLUDED_COLUMNS]) expect(Object.keys(getTableColumns(entry.table))).toContain(entry.column)
   })
 
+  it('names whose record every own edit is about by a real pointer', () => {
+    for (const entry of ACTOR_COLUMNS) {
+      const name = `${getTableName(entry.table)}.${entry.column}`
+      const columns = getTableColumns(entry.table)
+      if (entry.about === null) continue
+      if (!Array.isArray(entry.about)) {
+        expect(Object.keys(columns), name).toContain((entry.about as { key: string }).key)
+        continue
+      }
+      const pointers = getTableConfig(entry.table).foreignKeys.map(fk => fk.reference().columns[0])
+      for (const key of entry.about as readonly string[]) {
+        if (key === 'self') expect(Object.keys(columns), name).toContain('id')
+        else expect(pointers, `${name} → ${key}`).toContain(columns[key as keyof typeof columns])
+      }
+    }
+  })
+
   it('exports every table the deletion of an employee touches, by the same selection', () => {
     const missing: string[] = []
     for (const { table, column } of EMPLOYEE_DELETION_ROWS) {
@@ -607,6 +624,26 @@ describe('the Datenauskunft of an employee', () => {
     expect(own.slice(1).every(row => row[5] === DATA_EXPORT_MARK_LABELS.others)).toBe(true)
     expect(overview).toContain('<h2>Eigene Bearbeitungen</h2>')
     expect(overview).toContain('Ole Otto')
+  })
+
+  it('says under „betrifft“ whose record it was: the child, the family, the applicant, the employee of a plan hint', async () => {
+    const anna = addEmployee(db, 'Anna Beispiel')
+    const account = addUser(db, 'anna', 'admin', anna)
+    const mentor = addEmployee(db, 'Mona Mentorin')
+    const group = addGroup(db, 1, 'Sonnen')
+    const child = addChild(db, 1, { firstName: 'Mia', lastName: 'Müller', groupId: group })
+    db.update(schema.children).set({ masterUpdatedBy: account.id, masterUpdatedAt: AT }).where(eq(schema.children.id, child)).run()
+    db.insert(infoVisits).values({ facilityId: 1, visitDate: '2026-11-02', familyName: 'Neu', guidedByEmployeeId: mentor, createdAt: AT, createdBy: account.id, updatedAt: AT }).run()
+    db.insert(applicantVisits).values({ facilityId: 1, name: 'Paula Praktikum', kind: 'praktikum', mentorEmployeeId: mentor, createdAt: AT, createdBy: account.id, updatedAt: AT }).run()
+    db.insert(warningAcks).values({ facilityId: 1, key: `short_rest|2026-10-05|${leitung.employeeId}`, date: '2026-10-05', signature: 's', acknowledgedAt: AT, acknowledgedBy: account.id }).run()
+    const { json } = await exportOf('employee', anna)
+    const about = Object.fromEntries(json.eigeneBearbeitungen!.zeilen.map(row => [row.was, row.betrifft]))
+    expect(about).toMatchObject({
+      'Stammdaten einer Kinderakte geändert': 'Mia Müller',
+      'Infogespräch angelegt': 'Neu',
+      'Bewerbung angelegt': 'Paula Praktikum',
+      'Hinweis im Dienstplan zur Kenntnis genommen': 'Lena Leitung',
+    })
   })
 
   it('holds the data kept in JSON or keys: released plans (own part only), plan hints, undo steps of others', async () => {

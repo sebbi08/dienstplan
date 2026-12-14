@@ -194,6 +194,17 @@ export function refuseCrossSite(fetchSite: string | undefined): void {
   if (fetchSite !== undefined && fetchSite !== 'same-origin' && fetchSite !== 'none') throw new ServiceError(403, 'forbidden')
 }
 
+/** The header the app's own page sends with a download it fetches itself (refuseWithoutPageHeader). */
+export const PAGE_FETCH_HEADER = 'x-data-export'
+
+/**
+ * Refuses a request without PAGE_FETCH_HEADER = 1 (403 forbidden): another site cannot send a custom header without a
+ * CORS preflight, which the app never allows, so this also guards browsers that send no Sec-Fetch-Site.
+ */
+export function refuseWithoutPageHeader(value: string | undefined): void {
+  if (value !== '1') throw new ServiceError(403, 'forbidden')
+}
+
 /**
  * Headers of a CSV download (UTF-8, saved as attachment, never cached). The name may hold umlauts: `filename` carries
  * an ASCII fallback, `filename*` the UTF-8 name (RFC 6266).

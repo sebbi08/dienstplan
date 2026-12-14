@@ -7,7 +7,8 @@ import { errorMessage, errorTextOf } from '~/utils/errors'
  * „Datenschutz & Löschen“ → Datenauskunft (the Träger, retention.delete): choose a child, an employee, an applicant never
  * hired or a family of an Infogespräch, of any facility, and download their data as a ZIP (Art. 15/20 DSGVO;
  * server/services/dataExport.ts). The page fetches the file itself (the server refuses requests of other sites), so it
- * can show the progress, an error, and „fertig“ only once the file is there.
+ * can show the progress, an error, and „fertig“ only once the file is there. The whole ZIP is held in memory before it
+ * is saved (Chrome spills large blobs to disk); fine for the usual sizes of a record.
  */
 const t = de.dataExport
 const { data, error } = await useFetch<DataExportPeople>('/api/retention/export-people')
@@ -45,7 +46,8 @@ async function create() {
   const [personKind, id] = chosen.value.split(':')
   status.value = { state: 'working' }
   try {
-    const response = await fetch(`/api/retention/export?kind=${personKind}&id=${id}`, { credentials: 'same-origin' })
+    // The header tells the server the app's own page asks (server/lib/documentHttp.ts, refuseWithoutPageHeader).
+    const response = await fetch(`/api/retention/export?kind=${personKind}&id=${id}`, { credentials: 'same-origin', headers: { 'x-data-export': '1' } })
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { data?: { code?: string } } | null
       status.value = { state: 'failed', text: errorTextOf(body?.data?.code) }

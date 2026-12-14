@@ -870,14 +870,37 @@ export const AREAS_BY_KIND: Record<ExportKind, AreaSpec[]> = {
   child: CHILD_AREAS, employee: EMPLOYEE_AREAS, applicant: APPLICANT_AREAS, infoVisit: INFO_VISIT_AREAS,
 }
 
+/**
+ * Whose record a row of „Eigene Bearbeitungen“ is about, named under „betrifft“:
+ * - a list of column keys, the first that is set wins: a foreign key (its row's name), or `'self'` (the row itself:
+ *   a child, an Infogespräch, an application, a template …);
+ * - a column holding the employee inside a text key (the plan hints: `<type>|<date>|<employeeId>`);
+ * - null: the row names no one's record (a released month, a setting).
+ */
+export type ActorAbout = readonly string[] | { key: string; employeeOf: (value: unknown) => number | null } | null
+
+/** A plan hint names its employee in its key (`short_rest|2026-10-05|7`, `maternity|2026-10-05|7|rule`). */
+const WARNING_ACK_ABOUT: ActorAbout = {
+  key: 'key',
+  employeeOf: (value) => {
+    const id = typeof value === 'string' ? Number(value.split('|')[2]) : Number.NaN
+    return Number.isInteger(id) && id > 0 ? id : null
+  },
+}
+
+/** A Bogen or an accident report: the child's, the employee's, the Infogespräch's or the application's, else its title. */
+const FORM_ABOUT: ActorAbout = ['childId', 'employeeId', 'infoVisitId', 'applicantVisitId', 'self']
+
 export interface ActorColumn {
   table: SQLiteTable
   /** The JS key of the column. */
   column: string
   /** Whose id the column holds. */
   target: 'user' | 'employee'
-  /** What the rows are, in a few words („Dokumente der Kinderakten hochgeladen“). */
+  /** What the rows are, in a few words („Dokument in Personalakte hochgeladen“). */
   what: string
+  /** Whose record it is (tests/services/dataExport.test.ts checks the keys). */
+  about: ActorAbout
 }
 
 /**
@@ -887,70 +910,70 @@ export interface ActorColumn {
  * records themselves.
  */
 export const ACTOR_COLUMNS: ActorColumn[] = [
-  { table: entries, column: 'updatedBy', target: 'user', what: 'Dienstplan-Eintrag zuletzt geändert' },
-  { table: monthPlans, column: 'releasedBy', target: 'user', what: 'Dienstplan freigegeben (aktueller Stand)' },
-  { table: releaseSnapshots, column: 'releasedBy', target: 'user', what: 'Dienstplan freigegeben' },
-  { table: changeLog, column: 'changedBy', target: 'user', what: 'Dienstplan geändert' },
-  { table: timeRecords, column: 'editedBy', target: 'user', what: 'Zeiterfassung bearbeitet' },
-  { table: offlineStamps, column: 'checkedBy', target: 'user', what: 'Offline-Stempel geprüft' },
-  { table: timeRecordChanges, column: 'actorId', target: 'user', what: 'Zeiterfassung korrigiert' },
-  { table: leaveRequests, column: 'createdBy', target: 'user', what: 'Urlaubsantrag angelegt' },
-  { table: leaveRequests, column: 'decidedBy', target: 'user', what: 'Urlaubsantrag entschieden' },
-  { table: leaveForfeitReceipts, column: 'readBy', target: 'user', what: 'Resturlaub-Hinweis als gelesen bestätigt' },
-  { table: requiredInspections, column: 'recordedBy', target: 'user', what: 'Einsicht in Pflichtdokument vermerkt' },
-  { table: employeeDocuments, column: 'uploadedBy', target: 'user', what: 'Dokument in Personalakte hochgeladen' },
-  { table: earlySickLeaves, column: 'createdBy', target: 'user', what: '„Im Dienst erkrankt“ eingetragen' },
-  { table: children, column: 'masterUpdatedBy', target: 'user', what: 'Stammdaten einer Kinderakte geändert' },
-  { table: children, column: 'contactsUpdatedBy', target: 'user', what: 'Kontaktpersonen einer Kinderakte geändert' },
-  { table: children, column: 'healthUpdatedBy', target: 'user', what: 'Gesundheitsangaben einer Kinderakte geändert' },
-  { table: children, column: 'consentsUpdatedBy', target: 'user', what: 'Einwilligungen einer Kinderakte geändert' },
-  { table: children, column: 'keyEducatorId', target: 'employee', what: 'Bezugserzieher/in eines Kindes' },
-  { table: childGroupChanges, column: 'createdBy', target: 'user', what: 'Gruppenwechsel eines Kindes eingetragen' },
-  { table: childDocuments, column: 'uploadedBy', target: 'user', what: 'Dokument in Kinderakte hochgeladen' },
-  { table: childDevelopmentDocs, column: 'doneByUserId', target: 'user', what: 'Entwicklungsdokumentation erledigt (Konto)' },
-  { table: childDevelopmentDocs, column: 'doneByEmployeeId', target: 'employee', what: 'Entwicklungsdokumentation erledigt' },
-  { table: childIfsgCases, column: 'createdByUserId', target: 'user', what: 'Meldung nach § 34 IfSG eingetragen' },
-  { table: ifsgDocuments, column: 'uploadedBy', target: 'user', what: 'Unterlage des Gesundheitsamts hochgeladen' },
-  { table: childParentMeetings, column: 'createdByUserId', target: 'user', what: 'Elterngespräch eingetragen (Konto)' },
-  { table: childParentMeetings, column: 'createdByEmployeeId', target: 'employee', what: 'Elterngespräch eingetragen' },
-  { table: childNotes, column: 'createdByUserId', target: 'user', what: 'Notiz zu einem Kind geschrieben (Konto)' },
-  { table: childNotes, column: 'createdByEmployeeId', target: 'employee', what: 'Notiz zu einem Kind geschrieben' },
-  { table: childNotes, column: 'educatorEmployeeId', target: 'employee', what: 'als Erzieher/in in einer Notiz genannt' },
-  { table: childAttendanceChanges, column: 'changedByUserId', target: 'user', what: 'Anwesenheit eines Kindes geändert (Konto)' },
-  { table: childAttendanceChanges, column: 'changedByEmployeeId', target: 'employee', what: 'Anwesenheit eines Kindes geändert' },
-  { table: childMoves, column: 'movedByUserId', target: 'user', what: 'Kind in andere Einrichtung verschoben' },
-  { table: groupBookChanges, column: 'changedByUserId', target: 'user', what: 'Gruppenbuch geändert (Konto)' },
-  { table: groupBookChanges, column: 'changedByEmployeeId', target: 'employee', what: 'Gruppenbuch geändert' },
-  { table: printTemplates, column: 'uploadedBy', target: 'user', what: 'Vorlage hochgeladen' },
-  { table: staffingOverrides, column: 'updatedBy', target: 'user', what: 'Personalschlüssel-Wert geändert' },
-  { table: warningAcks, column: 'acknowledgedBy', target: 'user', what: 'Hinweis im Dienstplan zur Kenntnis genommen' },
-  { table: warningRules, column: 'createdBy', target: 'user', what: 'Hinweis im Dienstplan ausgeblendet' },
-  { table: setupHidden, column: 'hiddenBy', target: 'user', what: '„Was noch fehlt“: Punkt ausgeblendet' },
-  { table: cashEntries, column: 'createdBy', target: 'user', what: 'Kassenbuchung angelegt' },
-  { table: forms, column: 'createdByUserId', target: 'user', what: 'Unfallanzeige ausgefüllt (Konto)' },
-  { table: forms, column: 'createdByEmployeeId', target: 'employee', what: 'Unfallanzeige ausgefüllt' },
-  { table: formAttachments, column: 'uploadedByUserId', target: 'user', what: 'Anhang an Unfallanzeige hochgeladen (Konto)' },
-  { table: formAttachments, column: 'uploadedByEmployeeId', target: 'employee', what: 'Anhang an Unfallanzeige hochgeladen' },
-  { table: formReads, column: 'userId', target: 'user', what: 'Bogen geöffnet (Konto)' },
-  { table: formReads, column: 'employeeId', target: 'employee', what: 'Bogen geöffnet (Tablet)' },
-  { table: formEditors, column: 'employeeId', target: 'employee', what: 'zum Ausfüllen eines Bogens freigeschaltet' },
-  { table: childFormPdfEditors, column: 'employeeId', target: 'employee', what: 'zum Ausfüllen eines PDF-Formulars freigeschaltet' },
-  { table: staffTalks, column: 'createdBy', target: 'user', what: 'Mitarbeitergespräch angelegt' },
-  { table: contacts, column: 'updatedBy', target: 'user', what: 'Adressbuch-Kontakt geändert' },
-  { table: knowledgeEntries, column: 'createdBy', target: 'user', what: 'Wissen-Eintrag angelegt' },
-  { table: knowledgeEntries, column: 'updatedBy', target: 'user', what: 'Wissen-Eintrag geändert' },
-  { table: schoolDistrictLists, column: 'createdBy', target: 'user', what: 'Schulbezirksliste angelegt' },
-  { table: schoolDistrictLists, column: 'updatedBy', target: 'user', what: 'Schulbezirksliste geändert' },
-  { table: signRequests, column: 'createdBy', target: 'user', what: 'Dokument zum Unterschreiben gesendet' },
-  { table: infoVisits, column: 'createdBy', target: 'user', what: 'Infogespräch angelegt' },
-  { table: infoVisits, column: 'updatedBy', target: 'user', what: 'Infogespräch geändert' },
-  { table: infoVisits, column: 'guidedByEmployeeId', target: 'employee', what: 'Infogespräch geführt' },
-  { table: applicantVisits, column: 'createdBy', target: 'user', what: 'Bewerbung angelegt' },
-  { table: applicantVisits, column: 'updatedBy', target: 'user', what: 'Bewerbung geändert' },
-  { table: applicantVisits, column: 'mentorEmployeeId', target: 'employee', what: 'Mentor/in bei einer Bewerbung oder einem Praktikum' },
-  { table: visitDocuments, column: 'uploadedBy', target: 'user', what: 'Unterlage eines Infogesprächs oder einer Bewerbung hochgeladen' },
-  { table: terminalUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet mit PIN aufgeschlossen (Kinderakten, gerade offen)' },
-  { table: signUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet zum Unterschreiben aufgeschlossen (gerade offen)' },
+  { table: entries, column: 'updatedBy', target: 'user', what: 'Dienstplan-Eintrag zuletzt geändert', about: ['employeeId'] },
+  { table: monthPlans, column: 'releasedBy', target: 'user', what: 'Dienstplan freigegeben (aktueller Stand)', about: null },
+  { table: releaseSnapshots, column: 'releasedBy', target: 'user', what: 'Dienstplan freigegeben', about: null },
+  { table: changeLog, column: 'changedBy', target: 'user', what: 'Dienstplan geändert', about: ['employeeId'] },
+  { table: timeRecords, column: 'editedBy', target: 'user', what: 'Zeiterfassung bearbeitet', about: ['employeeId'] },
+  { table: offlineStamps, column: 'checkedBy', target: 'user', what: 'Offline-Stempel geprüft', about: ['employeeId'] },
+  { table: timeRecordChanges, column: 'actorId', target: 'user', what: 'Zeiterfassung korrigiert', about: ['employeeId'] },
+  { table: leaveRequests, column: 'createdBy', target: 'user', what: 'Urlaubsantrag angelegt', about: ['employeeId'] },
+  { table: leaveRequests, column: 'decidedBy', target: 'user', what: 'Urlaubsantrag entschieden', about: ['employeeId'] },
+  { table: leaveForfeitReceipts, column: 'readBy', target: 'user', what: 'Resturlaub-Hinweis als gelesen bestätigt', about: ['employeeId'] },
+  { table: requiredInspections, column: 'recordedBy', target: 'user', what: 'Einsicht in Pflichtdokument vermerkt', about: ['employeeId'] },
+  { table: employeeDocuments, column: 'uploadedBy', target: 'user', what: 'Dokument in Personalakte hochgeladen', about: ['employeeId'] },
+  { table: earlySickLeaves, column: 'createdBy', target: 'user', what: '„Im Dienst erkrankt“ eingetragen', about: ['employeeId'] },
+  { table: children, column: 'masterUpdatedBy', target: 'user', what: 'Stammdaten einer Kinderakte geändert', about: ['self'] },
+  { table: children, column: 'contactsUpdatedBy', target: 'user', what: 'Kontaktpersonen einer Kinderakte geändert', about: ['self'] },
+  { table: children, column: 'healthUpdatedBy', target: 'user', what: 'Gesundheitsangaben einer Kinderakte geändert', about: ['self'] },
+  { table: children, column: 'consentsUpdatedBy', target: 'user', what: 'Einwilligungen einer Kinderakte geändert', about: ['self'] },
+  { table: children, column: 'keyEducatorId', target: 'employee', what: 'Bezugserzieher/in eines Kindes', about: ['self'] },
+  { table: childGroupChanges, column: 'createdBy', target: 'user', what: 'Gruppenwechsel eines Kindes eingetragen', about: ['childId'] },
+  { table: childDocuments, column: 'uploadedBy', target: 'user', what: 'Dokument in Kinderakte hochgeladen', about: ['childId'] },
+  { table: childDevelopmentDocs, column: 'doneByUserId', target: 'user', what: 'Entwicklungsdokumentation erledigt (Konto)', about: ['childId'] },
+  { table: childDevelopmentDocs, column: 'doneByEmployeeId', target: 'employee', what: 'Entwicklungsdokumentation erledigt', about: ['childId'] },
+  { table: childIfsgCases, column: 'createdByUserId', target: 'user', what: 'Meldung nach § 34 IfSG eingetragen', about: ['childId'] },
+  { table: ifsgDocuments, column: 'uploadedBy', target: 'user', what: 'Unterlage des Gesundheitsamts hochgeladen', about: ['self'] },
+  { table: childParentMeetings, column: 'createdByUserId', target: 'user', what: 'Elterngespräch eingetragen (Konto)', about: ['childId'] },
+  { table: childParentMeetings, column: 'createdByEmployeeId', target: 'employee', what: 'Elterngespräch eingetragen', about: ['childId'] },
+  { table: childNotes, column: 'createdByUserId', target: 'user', what: 'Notiz zu einem Kind geschrieben (Konto)', about: ['childId'] },
+  { table: childNotes, column: 'createdByEmployeeId', target: 'employee', what: 'Notiz zu einem Kind geschrieben', about: ['childId'] },
+  { table: childNotes, column: 'educatorEmployeeId', target: 'employee', what: 'als Erzieher/in in einer Notiz genannt', about: ['childId'] },
+  { table: childAttendanceChanges, column: 'changedByUserId', target: 'user', what: 'Anwesenheit eines Kindes geändert (Konto)', about: ['childId'] },
+  { table: childAttendanceChanges, column: 'changedByEmployeeId', target: 'employee', what: 'Anwesenheit eines Kindes geändert', about: ['childId'] },
+  { table: childMoves, column: 'movedByUserId', target: 'user', what: 'Kind in andere Einrichtung verschoben', about: ['fromChildId'] },
+  { table: groupBookChanges, column: 'changedByUserId', target: 'user', what: 'Gruppenbuch geändert (Konto)', about: ['groupId'] },
+  { table: groupBookChanges, column: 'changedByEmployeeId', target: 'employee', what: 'Gruppenbuch geändert', about: ['groupId'] },
+  { table: printTemplates, column: 'uploadedBy', target: 'user', what: 'Vorlage hochgeladen', about: ['self'] },
+  { table: staffingOverrides, column: 'updatedBy', target: 'user', what: 'Personalschlüssel-Wert geändert', about: null },
+  { table: warningAcks, column: 'acknowledgedBy', target: 'user', what: 'Hinweis im Dienstplan zur Kenntnis genommen', about: WARNING_ACK_ABOUT },
+  { table: warningRules, column: 'createdBy', target: 'user', what: 'Hinweis im Dienstplan ausgeblendet', about: ['employeeId'] },
+  { table: setupHidden, column: 'hiddenBy', target: 'user', what: '„Was noch fehlt“: Punkt ausgeblendet', about: null },
+  { table: cashEntries, column: 'createdBy', target: 'user', what: 'Kassenbuchung angelegt', about: ['boxId'] },
+  { table: forms, column: 'createdByUserId', target: 'user', what: 'Unfallanzeige ausgefüllt (Konto)', about: FORM_ABOUT },
+  { table: forms, column: 'createdByEmployeeId', target: 'employee', what: 'Unfallanzeige ausgefüllt', about: FORM_ABOUT },
+  { table: formAttachments, column: 'uploadedByUserId', target: 'user', what: 'Anhang an Unfallanzeige hochgeladen (Konto)', about: ['formId'] },
+  { table: formAttachments, column: 'uploadedByEmployeeId', target: 'employee', what: 'Anhang an Unfallanzeige hochgeladen', about: ['formId'] },
+  { table: formReads, column: 'userId', target: 'user', what: 'Bogen geöffnet (Konto)', about: ['formId'] },
+  { table: formReads, column: 'employeeId', target: 'employee', what: 'Bogen geöffnet (Tablet)', about: ['formId'] },
+  { table: formEditors, column: 'employeeId', target: 'employee', what: 'zum Ausfüllen eines Bogens freigeschaltet', about: ['formId'] },
+  { table: childFormPdfEditors, column: 'employeeId', target: 'employee', what: 'zum Ausfüllen eines PDF-Formulars freigeschaltet', about: ['pdfId'] },
+  { table: staffTalks, column: 'createdBy', target: 'user', what: 'Mitarbeitergespräch angelegt', about: ['employeeId'] },
+  { table: contacts, column: 'updatedBy', target: 'user', what: 'Adressbuch-Kontakt geändert', about: ['self'] },
+  { table: knowledgeEntries, column: 'createdBy', target: 'user', what: 'Wissen-Eintrag angelegt', about: ['self'] },
+  { table: knowledgeEntries, column: 'updatedBy', target: 'user', what: 'Wissen-Eintrag geändert', about: ['self'] },
+  { table: schoolDistrictLists, column: 'createdBy', target: 'user', what: 'Schulbezirksliste angelegt', about: ['self'] },
+  { table: schoolDistrictLists, column: 'updatedBy', target: 'user', what: 'Schulbezirksliste geändert', about: ['self'] },
+  { table: signRequests, column: 'createdBy', target: 'user', what: 'Dokument zum Unterschreiben gesendet', about: ['sourceEmployeeId', 'self'] },
+  { table: infoVisits, column: 'createdBy', target: 'user', what: 'Infogespräch angelegt', about: ['self'] },
+  { table: infoVisits, column: 'updatedBy', target: 'user', what: 'Infogespräch geändert', about: ['self'] },
+  { table: infoVisits, column: 'guidedByEmployeeId', target: 'employee', what: 'Infogespräch geführt', about: ['self'] },
+  { table: applicantVisits, column: 'createdBy', target: 'user', what: 'Bewerbung angelegt', about: ['self'] },
+  { table: applicantVisits, column: 'updatedBy', target: 'user', what: 'Bewerbung geändert', about: ['self'] },
+  { table: applicantVisits, column: 'mentorEmployeeId', target: 'employee', what: 'Mentor/in bei einer Bewerbung oder einem Praktikum', about: ['self'] },
+  { table: visitDocuments, column: 'uploadedBy', target: 'user', what: 'Unterlage eines Infogesprächs oder einer Bewerbung hochgeladen', about: ['infoVisitId', 'applicantVisitId'] },
+  { table: terminalUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet mit PIN aufgeschlossen (Kinderakten, gerade offen)', about: null },
+  { table: signUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet zum Unterschreiben aufgeschlossen (gerade offen)', about: null },
 ]
 
 /**
