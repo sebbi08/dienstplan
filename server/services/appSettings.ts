@@ -20,11 +20,11 @@ export function activeTrackingFrom(db: Db, facilityId: number, today: IsoDate): 
   return from !== null && from <= today ? from : null
 }
 
-function readSetting(db: Db, key: string): string | undefined {
+export function readSetting(db: Db, key: string): string | undefined {
   return db.select().from(appSettings).where(eq(appSettings.key, key)).get()?.value
 }
 
-function writeSetting(db: Db, key: string, value: string): void {
+export function writeSetting(db: Db, key: string, value: string): void {
   db.insert(appSettings).values({ key, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } }).run()
 }
 

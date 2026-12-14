@@ -23,7 +23,7 @@ const LEGACY_LOG_N = 14
 const MAX_LOG_N = 20
 
 export type SecretKind = 'password' | 'pin'
-interface ScryptParams { logN: number; r: number; p: number }
+export interface ScryptParams { logN: number; r: number; p: number }
 
 const PARAMS: Record<SecretKind, ScryptParams> = {
   password: { logN: SCRYPT_LOG_N, r: SCRYPT_R, p: SCRYPT_P },
@@ -82,6 +82,14 @@ async function deriveAsync(secret: string, salt: Buffer, length: number, params:
   finally {
     release?.()
   }
+}
+
+/**
+ * scrypt of any length in the thread pool, in the same queue as the password checks (HEAVY_SCRYPT): the key of the
+ * Sicherungs-Passwort (server/services/backupEncryption.ts).
+ */
+export function scryptInPool(secret: string, salt: Buffer, length: number, params: ScryptParams): Promise<Buffer> {
+  return deriveAsync(secret, salt, length, params)
 }
 
 function format(params: ScryptParams, salt: Buffer, hash: Buffer): string {

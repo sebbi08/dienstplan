@@ -10,14 +10,51 @@ Löschen** mit den Reitern **„Jetzt löschbar“**, **„Fristen“**, **„Da
 ## Datensicherung
 
 Die App legt jede Nacht von selbst eine Sicherung auf dem Server ab und behält die letzten 14 Tage. Zusätzlich kannst
-du jederzeit selbst eine Sicherung herunterladen:
+du jederzeit selbst eine Sicherung herunterladen. Alle Sicherungen werden mit deinem **Sicherungs-Passwort**
+verschlüsselt: Ohne dieses Passwort kann niemand eine Sicherung öffnen – auch nicht, wer den Server oder die Datei in die
+Hände bekommt.
+
+### Sicherungs-Passwort festlegen (einmal)
+
+Solange noch keins festgelegt ist, siehst du oben auf jeder Seite den Hinweis **„Bitte lege ein Sicherungs-Passwort
+fest“**, und das Herunterladen ist gesperrt.
 
 1. Öffne **Mehr → Datenschutz & Löschen** und wähle den Reiter **„Datensicherung“**.
-2. Klicke auf **„Datenbank herunterladen“**.
+2. Denk dir ein Passwort mit **mindestens 12 Zeichen** aus und gib es zweimal ein.
+3. **Schreib es auf Papier und leg es in den Tresor** (nicht in denselben Ordner wie die Sicherungen). Setz dann das
+   Häkchen **„Ich habe das Passwort sicher aufgeschrieben“**.
+4. Gib zur Bestätigung dein **Anmelde-Passwort** ein und klicke auf **„Sicherungs-Passwort festlegen“**.
+
+Die Sicherungen, die schon auf dem Server liegen, werden dabei gleich verschlüsselt.
+
+> **Wichtig:** Der Dienstplan speichert das Sicherungs-Passwort nicht. Wer es vergisst, kann keine Sicherung mehr
+> öffnen – niemand kann es zurückholen, auch der Betreiber nicht.
+
+### Passwort prüfen
+
+Probier ab und zu (zum Beispiel einmal im Vierteljahr), ob das aufgeschriebene Passwort stimmt: im Reiter
+**„Datensicherung“** auf **„Passwort prüfen“** klicken und das Passwort eingeben. Stimmt es, steht da zum Beispiel **„Das Passwort stimmt, die
+Sicherung vom 05.10.2026 ist lesbar.“** So weißt du schon vor einem Notfall, dass die Sicherungen zu gebrauchen sind.
+Nach 5 falschen Versuchen musst du 15 Minuten warten.
+
+### Sicherung herunterladen
+
+1. Klicke im Reiter **„Datensicherung“** auf **„Datenbank herunterladen“**.
+2. Du bekommst eine Datei mit der Endung **.sicherung** (zum Beispiel „dienstplan-2026-10-05.sicherung“). Öffnen lässt sie
+   sich nur mit dem Sicherungs-Passwort – das Zurückspielen übernimmt der Betreiber.
 
 > **Achtung:** Die Datei enthält **alle Daten mit allen Dokumenten**. Speichere sie nur an einem geschützten Ort (zum
 > Beispiel auf einem verschlüsselten Laufwerk), schick sie nie per E-Mail und lösche sie, wenn du sie nicht mehr
 > brauchst. Heruntergeladene Sicherungen löscht die App nicht – darin bleiben auch gelöschte Akten erhalten.
+
+### Passwort ändern oder vergessen
+
+- **Ändern:** **„Sicherungs-Passwort ändern“** – du brauchst das bisherige Passwort. Die Sicherungen auf dem Server
+  werden auf das neue umgestellt. **Schon heruntergeladene Dateien bleiben beim alten Passwort.** Heb das alte also auf,
+  solange du solche Dateien hast, oder lade danach eine neue herunter.
+- **Vergessen:** **„Altes Sicherungs-Passwort vergessen?“** legt ein neues fest. Dann sind **alle bisherigen Sicherungen
+  unbrauchbar** – auf dem Server und alle heruntergeladenen. Die Sicherungen auf dem Server werden gelöscht, und es wird
+  sofort eine neue mit dem neuen Passwort angelegt.
 
 ## Löschfristen einstellen
 

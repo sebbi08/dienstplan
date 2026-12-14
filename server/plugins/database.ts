@@ -3,6 +3,7 @@ import { checkpointWal, migrateDb } from '../db/client'
 import { assertSecretConfigured } from '../lib/secretBox'
 import { ensureInitialAdmin, resetAdminFromEnv, seedDefaults } from '../db/seed'
 import { runDailyBackup } from '../services/backup'
+import { backupRecipient } from '../services/backupEncryption'
 import { runDaily } from '../services/dailyRun'
 import { runClosureTrainingHeal } from '../services/closureTrainingHeal'
 import { backfillFillable } from '../services/fillableBackfill'
@@ -61,7 +62,9 @@ export default defineNitroPlugin(() => {
 
   const backupDir = process.env.BACKUP_DIR
   if (backupDir) {
-    const backup = () => runDailyBackup(useSqlite(), backupDir, todayIso())
+    // Encrypted once the Träger has set a Sicherungs-Passwort (read at every run), plain before (nothing gets lost).
+    const backup = () => Promise.resolve()
+      .then(() => runDailyBackup(useSqlite(), backupDir, todayIso(), { recipient: backupRecipient(db) }))
       .then(file => file && console.info(`Backup written: ${file}`))
       .catch(error => console.error('Backup failed', error))
     void backup()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
-import type { LeaveSettingsDto, MySignRequestCountDto, SignRequestCountsDto } from '#shared/types/api'
+import type { BackupStatusDto, LeaveSettingsDto, MySignRequestCountDto, SignRequestCountsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { HANDBOOK_PATH, helpMenu, STAFF_GUIDE_PATH } from '~/utils/handbook'
@@ -9,6 +9,7 @@ import { isEntryActive, isGroupActive, navMenu, navLabelWithCount, type NavEntry
 import { menuButtonLabel } from '~/utils/openItems'
 import { isPlanEditorView, TWO_FACTOR_PATH } from '~/utils/routeAccess'
 import { formatDate } from '~/utils/format'
+import { PRIVACY_PATH, privacyPath } from '~/utils/settingsAreas'
 import { TABLET_START_PATH } from '~/utils/tabletBack'
 import { unlockBarShown } from '~/utils/tabletLock'
 import type { DropdownMenuItem } from '@nuxt/ui'
@@ -155,6 +156,14 @@ const tabletChildren = computed(() => user.value?.role === 'terminal'
 const tabletNav = computed(() => isTerminal.value && route.path !== TABLET_START_PATH)
 
 const pageFacility = usePageFacility()
+// „Bitte lege ein Sicherungs-Passwort fest“: for the Träger (backup.download) on every page until one is set, but on the
+// tab „Datensicherung“ itself, which says it there (app/components/settings/BackupSection.vue, same key).
+const { data: backupStatus } = useFetch<BackupStatusDto>('/api/backup/status', {
+  key: 'backup-status', watch: false, immediate: signedIn.value && can('backup.download'),
+})
+const backupBanner = computed(() => signedIn.value && can('backup.download') && backupStatus.value?.passwordSet === false
+  && !(route.path === PRIVACY_PATH && route.query.tab === 'backup'))
+
 /** The deadline of the second step's transition period as „TT.MM.JJJJ“ while the account has not set it up yet. */
 const twoFactorBanner = computed(() => (user.value?.twoFactor === 'due' && user.value.twoFactorDeadline && route.path !== TWO_FACTOR_PATH
   ? formatDate(user.value.twoFactorDeadline)
@@ -270,6 +279,12 @@ async function logout() {
       <UAlert
         color="warning" variant="soft" icon="i-lucide-shield-alert" :title="de.twoFactor.banner(twoFactorBanner)"
         :actions="[{ label: de.twoFactor.bannerButton, to: TWO_FACTOR_PATH, color: 'warning', variant: 'solid' }]"
+      />
+    </div>
+    <div v-if="backupBanner" class="mx-auto max-w-[1800px] px-4 pt-4 print:hidden" data-testid="backup-password-banner">
+      <UAlert
+        color="warning" variant="soft" icon="i-lucide-shield-alert" :title="de.backupEncryption.missingTitle"
+        :actions="[{ label: de.backupEncryption.bannerButton, to: privacyPath('backup'), color: 'warning', variant: 'solid' }]"
       />
     </div>
     <main class="mx-auto max-w-[1800px] p-4">

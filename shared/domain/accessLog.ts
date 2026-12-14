@@ -52,6 +52,7 @@ export const ACCESS_ACTIONS = [
   'access.login', 'access.loginFailed', 'access.tabletUnlock', 'access.tabletUnlockFailed', 'access.passwordChanged',
   'access.passwordReset', 'access.pin', 'access.userCreated', 'access.userChanged', 'access.rights', 'access.export',
   'access.twoFactorSetUp', 'access.twoFactorReset', 'access.recoveryLogin', 'access.recoveryCodes', 'access.signOutOthers',
+  'access.backupPasswordSet', 'access.backupPasswordChanged', 'access.backupPasswordReplaced', 'access.backupPasswordChecked',
 ] as const
 export type AccessAction = typeof ACCESS_ACTIONS[number]
 
@@ -108,6 +109,12 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'access.recoveryLogin': 'Anmeldung mit Wiederherstellungs-Code',
   'access.recoveryCodes': 'Neue Wiederherstellungs-Codes erstellt',
   'access.signOutOthers': 'Auf allen anderen Geräten abgemeldet',
+  // „Sicherungen verschlüsselt“ (server/services/backupEncryption.ts): the Träger's Sicherungs-Passwort, never the password.
+  'access.backupPasswordSet': 'Sicherungs-Passwort festgelegt',
+  'access.backupPasswordChanged': 'Sicherungs-Passwort geändert',
+  'access.backupPasswordReplaced': 'Sicherungs-Passwort neu festgelegt (altes vergessen)',
+  // The detail says whether it was right („stimmt“) or wrong („falsch“).
+  'access.backupPasswordChecked': 'Sicherungs-Passwort geprüft',
 }
 
 export function accessActionGroup(action: AccessAction): AccessGroup {

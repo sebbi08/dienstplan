@@ -367,7 +367,7 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
   const actors = ACTORS as string[]
 
   it('covers every file under server/api, and nothing else', () => {
-    expect(routes).toHaveLength(618)
+    expect(routes).toHaveLength(623)
     expect(Object.keys(fixture).sort()).toEqual(routes)
   })
 
@@ -381,6 +381,11 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
 
   it('records the guards of a few known routes', () => {
     expect(fixture['backup.get.ts']).toEqual(['provider'])
+    // „Sicherungen verschlüsselt“: the Sicherungs-Passwort like the download, the Träger only (never the tablet).
+    for (const route of ['backup/status.get.ts', 'backup/password.post.ts', 'backup/password.put.ts', 'backup/password-forgotten.post.ts',
+      'backup/check.post.ts']) {
+      expect(fixture[route], route).toEqual(['provider'])
+    }
     // At the tablet only while a person with an own account and plan.edit edits the plan there („Dienstplan bearbeiten“).
     expect(fixture['entries/index.post.ts']).toEqual(['provider', 'admin', 'tablet:provider', 'tablet:admin'])
     expect(fixture['my/time.get.ts']).toEqual(['provider', 'admin', 'group_lead', 'observer'])

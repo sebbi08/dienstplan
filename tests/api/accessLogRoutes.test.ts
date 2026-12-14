@@ -1,9 +1,12 @@
 import type { H3Event } from 'h3'
 import type Database from 'better-sqlite3'
+import type { Readable } from 'node:stream'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDb, migrateDb, type Db } from '../../server/db/client'
 import { accessLog } from '../../server/db/schema'
 import { seedDefaults } from '../../server/db/seed'
+import { DEFAULT_KDF } from '../../server/lib/backupCrypto.mjs'
+import { BACKUP_KDF, setBackupPassword } from '../../server/services/backupEncryption'
 import { uploadDocument } from '../../server/services/childDocuments'
 import { uploadEmployeeDocument } from '../../server/services/employeeDocuments'
 import { todayIso } from '../../shared/domain/dates'
@@ -141,9 +144,16 @@ describe('the Zugriffsprotokoll routes', () => {
   })
 
   it('writes the download of the backup (after the copy was taken)', async () => {
+    // The download needs a Sicherungs-Passwort (server/services/backupEncryption.ts); a cheap key for the test.
+    BACKUP_KDF.logN = 12
+    await setBackupPassword(db, provider, null, { password: 'Tresor-Passwort-2026', passwordRepeat: 'Tresor-Passwort-2026', writtenDown: true })
+    BACKUP_KDF.logN = DEFAULT_KDF.logN
     const { result } = call('backup', provider)
-    expect(Buffer.isBuffer(await result)).toBe(true)
-    expect(entries().map(row => [row.action, row.actorName, row.subjectKind])).toEqual([['list.backup', 'traeger', 'system']])
+    const stream = await result as Readable
+    for await (const _ of stream) { /* read to the end */ }
+    expect(entries().map(row => [row.action, row.actorName, row.subjectKind])).toEqual([
+      ['access.backupPasswordSet', 'traeger', 'system'], ['list.backup', 'traeger', 'system'],
+    ])
   })
 
   it('writes nothing for a refused request (no right, no such record)', async () => {

@@ -23,7 +23,7 @@ import { areaPath, privacyPath, requestedPrivacyTab, sectionAnchor, visiblePriva
  *   the active one names it (its links work only there). An inspection record shows its deadline („spätestens bis“), in
  *   red once passed. Records of a type that no longer asks for them (inactive, or not for the person any more) are listed
  *   with their result and „Vermerk löschen“ – at the person they stay read only.
- * - „Datensicherung“ (backup.download, one for all).
+ * - „Datensicherung“ (backup.download, one for all): the Sicherungs-Passwort and the encrypted download (SettingsBackupSection).
  * - „Datenauskunft“ (retention.delete, Art. 15/20 DSGVO): the data of one child or employee of any facility as a ZIP
  *   (SettingsDataExportSection, server/services/dataExport.ts).
  * `?tab=periods` / `?tab=backup` / `?tab=export` open a tab; the old settings anchors lead here (MOVED_SECTIONS). Unsaved edits ask

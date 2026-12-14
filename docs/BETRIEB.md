@@ -111,10 +111,29 @@ Vertrag → Stundenkonto-Buchungen): Nur dann gilt für sie die längere Frist (
 
 ## 5. Datensicherung
 
-- **Automatisch:** Die App legt jede Nacht eine Kopie der Datenbank im Datenbereich im Ordner `backups`
-  ab (Dateiname `app-JJJJ-MM-TT.db`) und behält die letzten 14 Tage.
+- **Sicherungs-Passwort:** Der Träger legt in der App unter *Mehr → Datenschutz & Löschen → Datensicherung* einmal ein
+  **Sicherungs-Passwort** fest (mindestens 12 Zeichen, zweimal eingeben, zur Bestätigung das eigene Anmelde-Passwort).
+  Danach sind alle Sicherungen damit verschlüsselt. Der Server speichert das Passwort **nicht** (nur einen öffentlichen
+  Schlüssel, mit dem er verschlüsseln, aber nicht entschlüsseln kann): Ohne das Passwort kann niemand eine Sicherung
+  öffnen – auch der Betreiber nicht. Das Passwort gehört aufgeschrieben in den Tresor.
+- **Automatisch:** Die App legt jede Nacht eine Kopie der Datenbank im Datenbereich im Ordner `backups` ab und behält die
+  letzten 14 Tage. Mit Sicherungs-Passwort heißt sie `app-JJJJ-MM-TT.sicherung` (verschlüsselt). Solange noch keins
+  festgelegt ist, bleibt sie unverschlüsselt (`app-JJJJ-MM-TT.db`), damit keine Sicherung fehlt; der Träger sieht dann
+  den Hinweis „Bitte lege ein Sicherungs-Passwort fest“. Beim Festlegen verschlüsselt die App die vorhandenen
+  `.db`-Sicherungen und löscht die unverschlüsselten Dateien. Gelöscht heißt hier: Die Datei ist weg, ihr Inhalt wird aber
+  nicht überschrieben – Reste können auf der Festplatte bleiben, bis der Platz neu belegt wird (deshalb auch die
+  Festplattenverschlüsselung, Abschnitt 8). Die 14 Tage zählen nach dem Datum, egal ob `.db` oder `.sicherung`.
 - **Von Hand:** In der App unter *Mehr → Datenschutz & Löschen → Datensicherung → Datenbank herunterladen*
-  (Dateiname `dienstplan-JJJJ-MM-TT.db`).
+  (Dateiname `dienstplan-JJJJ-MM-TT.sicherung`, verschlüsselt). Ohne Sicherungs-Passwort ist der Knopf gesperrt.
+- **Passwort prüfen:** Unter *Datensicherung → Passwort prüfen* öffnet der Server mit dem eingegebenen Passwort die
+  neueste Nachtsicherung probeweise und prüft sie („Das Passwort stimmt, die Sicherung vom … ist lesbar.“). Nach 5
+  falschen Versuchen ist Prüfen und Ändern 15 Minuten gesperrt.
+- **Passwort ändern:** braucht das bisherige Sicherungs-Passwort. Die Nachtsicherungen auf dem Server werden auf das neue
+  umgestellt. **Schon heruntergeladene Dateien bleiben mit dem alten Passwort verschlüsselt** – das alte Passwort also
+  aufheben, solange es solche Dateien gibt.
+- **Passwort vergessen:** *Datensicherung → Altes Sicherungs-Passwort vergessen?* legt ein neues fest. Dann sind **alle
+  bisherigen Sicherungen unbrauchbar** (auf dem Server und heruntergeladene); die verschlüsselten Nachtsicherungen auf
+  dem Server werden gelöscht und sofort eine neue angelegt. Es gibt keinen anderen Weg an die alten Sicherungen.
 - **Sicherungen vom Server holen** (z. B. auf einen anderen Rechner kopieren). Erst den Zielordner
   anlegen, dann den Inhalt des Server-Ordners hineinkopieren (der Punkt am Ende ist wichtig):
 
@@ -127,15 +146,39 @@ Bewahre Sicherungen immer auch außerhalb des Servers auf.
 
 Seit es die Kinderakten gibt, liegen auch alle Kinderdaten und hochgeladenen Dokumente (PDF, Fotos) in der
 Datenbank. Die Datenbank und damit jede Sicherung ist deshalb größer als früher und enthält sensible
-Daten. Behandle jede Sicherung wie die Kinderakten selbst (siehe Abschnitt 8). Auch das Zugriffsprotokoll
-(Abschnitt 34) steckt in jeder Sicherung; das Herunterladen einer Sicherung steht selbst darin.
+Daten. Behandle jede Sicherung wie die Kinderakten selbst (siehe Abschnitt 8) – auch eine verschlüsselte. Auch das
+Zugriffsprotokoll (Abschnitt 34) steckt in jeder Sicherung; das Herunterladen einer Sicherung steht selbst darin.
 
 ## 6. Wiederherstellen einer Sicherung
 
-Gehe dafür in den Projektordner (`cd /opt/dienstplan`) und führe diese vier Schritte nacheinander aus.
-Ersetze `dienstplan-2026-10-05.db` durch den Namen deiner Sicherungsdatei. Das kann eine von Hand
-heruntergeladene Datei sein (`dienstplan-JJJJ-MM-TT.db`) oder eine automatische Nachtsicherung aus dem
-Ordner `backups` (`app-JJJJ-MM-TT.db`, siehe Abschnitt 5).
+Gehe dafür in den Projektordner (`cd /opt/dienstplan`). Eine verschlüsselte Sicherung (`.sicherung`) wird zuerst
+entschlüsselt (Schritt A), danach folgen die vier Schritte. Eine alte unverschlüsselte Sicherung (`.db`, von vor dem
+Sicherungs-Passwort) braucht Schritt A nicht. Ersetze die Dateinamen durch die deiner Sicherung: eine von Hand
+heruntergeladene Datei (`dienstplan-JJJJ-MM-TT.sicherung`) oder eine Nachtsicherung aus dem Ordner `backups`
+(`app-JJJJ-MM-TT.sicherung`, siehe Abschnitt 5).
+
+**A. Entschlüsseln** (nur bei `.sicherung`; du brauchst das Sicherungs-Passwort):
+
+1. Nur bei einer heruntergeladenen Datei: sie in den Datenbereich kopieren (eine Nachtsicherung liegt schon dort):
+
+   ```bash
+   docker compose cp ./dienstplan-2026-10-05.sicherung dienstplan:/data/restore.sicherung
+   ```
+
+2. Entschlüsseln. Das Programm fragt nach dem Sicherungs-Passwort (beim Tippen ist nichts zu sehen) und legt
+   `/data/restore.db` erst an, wenn die ganze Datei geprüft ist:
+
+   ```bash
+   docker compose run --rm --entrypoint node dienstplan scripts/backup-decrypt.mjs /data/restore.sicherung /data/restore.db
+   ```
+
+   Für eine Nachtsicherung statt `/data/restore.sicherung` ihren Pfad nehmen, z. B.
+   `/data/backups/app-2026-10-05.sicherung`. Meldungen: „Das Passwort ist falsch.“ (noch einmal versuchen), „Die Datei
+   ist beschädigt oder unvollständig.“ (eine andere Sicherung nehmen). Ohne Terminal (z. B. in einem Skript) liest das
+   Programm das Passwort aus der Umgebungsvariable `BACKUP_PASSWORD` (`docker compose run --rm -e BACKUP_PASSWORD …`);
+   dann steht es aber in der Befehlsgeschichte – im Normalfall lieber eintippen.
+
+Dann die vier Schritte:
 
 1. Dienstplan anhalten:
 
@@ -143,7 +186,13 @@ Ordner `backups` (`app-JJJJ-MM-TT.db`, siehe Abschnitt 5).
    docker compose stop dienstplan
    ```
 
-2. Sicherung an die Stelle der Datenbank kopieren:
+2. Sicherung an die Stelle der Datenbank bringen – die entschlüsselte aus Schritt A:
+
+   ```bash
+   docker compose run --rm --entrypoint sh dienstplan -c "mv /data/restore.db /data/app.db && rm -f /data/restore.sicherung"
+   ```
+
+   oder eine alte unverschlüsselte `.db`-Datei vom Rechner:
 
    ```bash
    docker compose cp ./dienstplan-2026-10-05.db dienstplan:/data/app.db
@@ -165,6 +214,17 @@ Warum Schritt 3 wichtig ist: Die Datenbank legt neben `app.db` kurzzeitig Zwisch
 Bleiben die alten Zwischendateien liegen, vermischen sie sich mit der wiederhergestellten Sicherung und
 die Daten werden falsch oder unbrauchbar. Außerdem gehört die kopierte Datei sonst dem falschen Benutzer,
 und die App kann nicht mehr in die Datenbank schreiben.
+
+**Danach das Sicherungs-Passwort prüfen:** Die wiederhergestellte Datenbank bringt das Sicherungs-Passwort mit, das zur
+Zeit der Sicherung galt. Melde dich als Träger an und prüfe unter *Datensicherung → Passwort prüfen* das aktuelle
+Passwort. Heißt es „falsch“, gilt wieder ein älteres (es wurde nach der Sicherung geändert): Ändere es mit „Passwort
+ändern“ (älteres → aktuelles), damit die nächsten Nachtsicherungen mit dem aktuellen verschlüsselt werden. Kennt niemand
+das ältere mehr, nimm „Altes Sicherungs-Passwort vergessen?“. Stammt die Sicherung von vor dem Sicherungs-Passwort,
+erscheint wieder der Hinweis „Bitte lege ein Sicherungs-Passwort fest“.
+
+**Sicherungs-Passwort verloren:** Dann lässt sich keine verschlüsselte Sicherung mehr öffnen – auch nicht vom Betreiber
+oder vom Hersteller. Der laufende Dienstplan ist davon nicht betroffen. Leg sofort ein neues fest (Abschnitt 5,
+„Passwort vergessen“), damit wieder brauchbare Sicherungen entstehen.
 
 ## 7. Passwort des einzigen Admins vergessen
 
@@ -668,15 +728,19 @@ sonst bleiben Kinderdaten über die Löschfrist hinaus erhalten.
 ### Sicherungen sicher aufbewahren
 
 Die Datei, die du unter *Mehr → Datenschutz & Löschen → Datensicherung → Datenbank herunterladen* bekommst, enthält
-**alle Kinderdaten inklusive aller Dokumente**. Das Gleiche gilt für die Nachtsicherungen.
+**alle Kinderdaten inklusive aller Dokumente**. Das Gleiche gilt für die Nachtsicherungen. Mit Sicherungs-Passwort
+(Abschnitt 5) sind sie verschlüsselt; wer das Passwort kennt, kann sie trotzdem öffnen.
 
-- Speichere sie nur an geschützten Orten (verschlüsseltes Laufwerk, zugriffsgeschützter Ordner).
+- Bewahre das Sicherungs-Passwort getrennt von den Sicherungen auf (aufgeschrieben im Tresor, nicht in derselben Datei
+  oder demselben Ordner).
+- Speichere die Sicherungen nur an geschützten Orten (verschlüsseltes Laufwerk, zugriffsgeschützter Ordner).
 - Gib sie nicht per E-Mail oder über unverschlüsselte USB-Sticks weiter.
 - Lösche sie, wenn du sie nicht mehr brauchst.
 
 ### Verschlüsselung der Server-Festplatte
 
-Die App verschlüsselt die Datenbank nicht selbst. Verschlüssele deshalb die Festplatte des Servers
+Die App verschlüsselt ihre Sicherungen (Abschnitt 5), die laufende Datenbank aber nicht. Verschlüssele deshalb die
+Festplatte des Servers
 (Verantwortung des Betreibers, z. B. mit LUKS unter Linux oder der Verschlüsselung deines Hosters).
 Sonst sind die Kinderdaten lesbar, wenn jemand Zugriff auf die Festplatte oder eine Server-Kopie hat.
 
@@ -6092,7 +6156,10 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
     „Anmeldung mit Wiederherstellungs-Code“, „Neue Wiederherstellungs-Codes erstellt“, ein falscher Code („falscher Code
     (zweiter Anmeldeschritt)“) und „Auf allen anderen Geräten abgemeldet“. Eine Anmeldung mit Code steht als „Anmeldung“
     mit dem Zusatz „mit zweitem Anmeldeschritt“ da. Codes und Schlüssel stehen nie im Protokoll. Das Notfall-Zurücksetzen
-    über den Server (Abschnitt 7) steht als „Betreiber (ADMIN_RESET_PASSWORD)“ da.
+    über den Server (Abschnitt 7) steht als „Betreiber (ADMIN_RESET_PASSWORD)“ da. Zum Sicherungs-Passwort (Abschnitt 5):
+    „Sicherungs-Passwort festgelegt“, „Sicherungs-Passwort geändert“, „Sicherungs-Passwort neu festgelegt (altes
+    vergessen)“ und „Sicherungs-Passwort geprüft“ mit „stimmt“ oder „falsch“ (auch ein falsches altes Passwort beim
+    Ändern). Das Passwort selbst steht nie im Protokoll.
 - **Was nicht festgehalten wird:** jeder einzelne Blick des Alltags – Anwesenheitsliste, Gruppenbuch, Wochenübersicht,
   Dienstplan, Kalender, *Mein Dienstplan*, die Kinderlisten außer der Übersicht, Zeiterfassung, Urlaub, Kasse (außer der
   Excel-Datei), die übrigen Ausdrucke, eigene Eingaben unter *Meins* (eigene Notfallkontakte, eigene Unfallmeldung). Das

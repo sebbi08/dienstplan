@@ -69,6 +69,23 @@ export const ownPinSchema = z.object({
 })
 /** „PIN zurücksetzen“: the own password only; resetOwnPin checks it (server/services/ownPin.ts). */
 export const ownPinResetSchema = z.object({ currentPassword: z.string().max(200) })
+/**
+ * „Datensicherung“ → Sicherungs-Passwort (server/services/backupEncryption.ts): the own login password, the new
+ * Sicherungs-Passwort twice and „sicher aufgeschrieben“; the service checks length, match and the box.
+ */
+const newBackupPassword = {
+  currentPassword: z.string().max(200),
+  password: z.string().max(200),
+  passwordRepeat: z.string().max(200),
+  writtenDown: z.boolean(),
+}
+export const backupPasswordSetSchema = z.object(newBackupPassword)
+/** „Passwort ändern“: the old Sicherungs-Passwort as well. */
+export const backupPasswordChangeSchema = z.object({ ...newBackupPassword, oldPassword: z.string().max(200) })
+/** „Neues Sicherungs-Passwort festlegen (altes vergessen)“: the confirmation that the old backups become unusable. */
+export const backupPasswordForgottenSchema = z.object({ ...newBackupPassword, confirmLoss: z.boolean() })
+/** „Passwort prüfen“. */
+export const backupPasswordCheckSchema = z.object({ password: z.string().max(200) })
 export const terminalStampSchema = z.object({ employeeId: z.number().int(), pin: z.string().max(10), action: z.enum(['in', 'out']) })
 /**
  * The tablet's offline queue (docs/BETRIEB.md „Stempeln ohne Netz am Tablet“): its clock now, and per stamp the random

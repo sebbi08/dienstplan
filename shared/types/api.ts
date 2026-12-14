@@ -6107,3 +6107,38 @@ export interface AccessLogPageDto {
   from: IsoDate
   to: IsoDate
 }
+
+/**
+ * „Datensicherung“ (Träger, backup.download): whether a Sicherungs-Passwort is set and what lies in the server's backup
+ * folder (server/services/backupEncryption.ts backupStatus).
+ */
+export interface BackupStatusDto {
+  /** A Sicherungs-Passwort is set: the nightly backups and the download are encrypted. */
+  passwordSet: boolean
+  /** When it was set or last changed (ISO instant); null without one. */
+  setAt: string | null
+  /** The server makes nightly backups (BACKUP_DIR is set; always in the container). */
+  nightly: boolean
+  /** The day of the newest nightly backup; null when there is none. */
+  newest: IsoDate | null
+  /** Nightly backups on the server: encrypted ones (`.sicherung`) and plain ones (`.db`, from before the password). */
+  encrypted: number
+  plain: number
+  /** Until when „Passwort prüfen“ and „Passwort ändern“ are locked after too many wrong tries (ISO instant); null. */
+  lockedUntil: string | null
+}
+
+/** „Passwort prüfen“: the day of the newest encrypted nightly backup that was opened and found intact; null: none yet. */
+export interface BackupCheckDto { date: IsoDate | null }
+
+/** What setting, changing or replacing the Sicherungs-Passwort did with the nightly backups on the server. */
+export interface BackupPasswordResultDto {
+  /** Plain backups encrypted (first password). */
+  encrypted: number
+  /** Encrypted backups re-encrypted to the new password (change). */
+  reencrypted: number
+  /** Backups that could not be re-encrypted (damaged, or encrypted with yet another password): left as they are. */
+  skipped: number
+  /** Backups deleted (forgotten password). */
+  deleted: number
+}

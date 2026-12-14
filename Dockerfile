@@ -35,6 +35,10 @@ RUN npx -y playwright-core@1.65.2 install --with-deps --only-shell chromium \
 WORKDIR /app
 COPY --from=build /app/.output ./.output
 COPY --from=build /app/server/db/migrations ./migrations
+# Restoring an encrypted backup (docs/BETRIEB.md § 6): the script and the crypto module it shares with the server,
+# plain Node without dependencies, at the same relative paths as in the project.
+COPY --from=build /app/scripts/backup-decrypt.mjs ./scripts/backup-decrypt.mjs
+COPY --from=build /app/server/lib/backupCrypto.mjs ./server/lib/backupCrypto.mjs
 RUN mkdir -p /data && chown -R node:node /data
 USER node
 VOLUME ["/data"]
