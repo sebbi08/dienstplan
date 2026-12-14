@@ -1,3 +1,4 @@
+import { isFullCreditTraining } from '#shared/domain/balance'
 import { cellKey, shownCellEntries } from '#shared/domain/cells'
 import type { EntryDto, MonthPlanDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -79,4 +80,22 @@ export function planCellReader(plan: MonthPlanDto): (employeeId: number, date: s
 export function changeMarkClass(item: { pending: boolean; changed: boolean }): string {
   if (item.pending) return 'outline-2 -outline-offset-2 outline-dashed outline-orange-500 print:outline-none'
   return item.changed ? 'outline-2 -outline-offset-2 outline-orange-400 print:outline-none' : ''
+}
+
+/**
+ * What a chip says about „Volle Dauer anrechnen“ (PlanEntryChip: the plan, its print, the phone's day list, „Mein
+ * Dienstplan“, the tablet): for a full-credit Fortbildung (isFullCreditTraining, as the hours count it) the small line
+ * „(volle Dauer)“ under its time – also on a Schließtag, where the cell shows the time only (shownCellEntries) – and the
+ * tooltip lines: „Fortbildung an einem Schließtag (volle Dauer)“ there, then what the mark does. Null/empty otherwise.
+ */
+export function chipCreditNotes(entry: Pick<EntryDto, 'kind' | 'codeKey' | 'creditMode' | 'start' | 'end' | 'fullCredit'> & { closureDayTraining?: true }): {
+  mark: string | null
+  titleLines: string[]
+} {
+  const full = isFullCreditTraining(entry)
+  const closure = entry.closureDayTraining ? de.plan.closureDayTraining + (full ? ` ${de.plan.fullCredit}` : '') : null
+  return {
+    mark: full ? de.plan.fullCredit : null,
+    titleLines: [closure, full ? de.plan.fullCreditHint : null].filter((line): line is string => line !== null),
+  }
 }

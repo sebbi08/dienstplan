@@ -1,4 +1,6 @@
 import { formatTime, parseTime } from '#shared/domain/time'
+import type { CodeKey } from '#shared/domain/types'
+import { de } from '~/locales/de'
 
 /** A stored time as the settings forms show it ('' for none). */
 export const timeText = (minutes: number | null) => (minutes === null ? '' : formatTime(minutes))
@@ -38,4 +40,14 @@ export function builtRows(fresh: readonly { id: number | null }[]): Map<number, 
 export function timeKey(value: string): number | null | string {
   const minutes = optionalTime(value)
   return minutes === undefined ? `?${value}` : minutes
+}
+
+/**
+ * The question before a code's „Anrechnung“ changes (Einstellungen → Codes): for the built-in Schließtag and Fortbildung
+ * first what the change does to their hours (their rules are made for „Tagessoll“; a full-credit Fortbildung counts its
+ * whole time whatever is chosen, shared/domain/balance.ts), then the general note that it applies to every day entered.
+ * A warning, not a lock: a facility may want a Fortbildung counted by its time.
+ */
+export function creditModeQuestion(key: CodeKey): string {
+  return [de.settings.creditModeCodeWarning[key], de.settings.creditModeConfirm].filter(Boolean).join(' ')
 }

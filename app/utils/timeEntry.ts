@@ -19,9 +19,12 @@ export interface TimeEntryForm {
   fullCredit?: boolean
 }
 
-/** „Volle Dauer anrechnen“ fits a Fortbildung (with times; the dialog asks for them anyway). */
+/**
+ * „Volle Dauer anrechnen“ fits a Fortbildung (with times; the dialog asks for them anyway), whatever the Anrechnung of its
+ * code: the tick wins (shared/domain/balance.ts, isFullCreditTraining).
+ */
 export function allowsFullCredit(code: CodeDto | null): boolean {
-  return code?.key === 'training' && code.creditMode === 'daily_target'
+  return code?.key === 'training'
 }
 
 /** A timed code (Büro, VZ) may stay without times: the whole day („Büro (ganzer Tag)“). Never a special shift. */

@@ -3,6 +3,7 @@ import { formatTime } from '#shared/domain/time'
 import type { EntryDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { chipClasses } from '~/utils/colors'
+import { chipCreditNotes } from '~/utils/planCells'
 import type { ShiftShortLabel } from '~/utils/shortLabels'
 
 /**
@@ -36,10 +37,11 @@ const breakText = computed(() => (props.short && !props.short.showBreak ? null :
 const shortTitle = computed(() => (props.short
   ? [`${props.short.shortLabel} ${props.entry.label}`, shiftBreak.value].filter(Boolean).join(', ')
   : props.entry.shortLabel))
+/** „Volle Dauer anrechnen“: the small line „(volle Dauer)“ and the tooltip lines (also „Fortbildung an einem Schließtag“). */
+const credit = computed(() => chipCreditNotes(props.entry))
 const title = computed(() => {
   const own = [
-    props.entry.closureDayTraining ? de.plan.closureDayTraining : '',
-    shortTitle.value, props.entry.homeOffice ? de.plan.homeOffice : '', props.entry.note,
+    ...credit.value.titleLines, shortTitle.value, props.entry.homeOffice ? de.plan.homeOffice : '', props.entry.note,
     props.groupName ? de.groups.tagHint(props.groupName) : '',
   ].filter(Boolean).join(' · ')
   return [own, props.editable ? de.plan.editEntryHint : '', props.cellTitle].filter(Boolean).join('\n') || undefined
@@ -62,6 +64,8 @@ const title = computed(() => {
           :title="de.plan.homeOffice" :aria-label="de.plan.homeOffice"
         />
       </span>
+      <!-- „(volle Dauer)“ under the time, printed small and grey like the break line (fits the narrow cells). -->
+      <span v-if="credit.mark" class="text-[11px] leading-tight print:text-[0.65rem] print:leading-none! print:text-gray-500">{{ credit.mark }}</span>
       <!-- Printed small and grey: the shift time stays the main information. -->
       <span v-if="breakText" class="text-[11px] leading-tight text-red-700 print:text-[0.65rem] print:leading-none! print:text-gray-500">{{ breakText }}</span>
       <span v-if="groupName" class="text-[11px] font-medium leading-tight text-violet-800">{{ de.groups.tag(groupName) }}</span>

@@ -722,6 +722,9 @@ export const de = {
     editEntryHint: 'Klicken zum Bearbeiten',
     // A Fortbildung on a Schließtag (e.g. a Pflichttermin): the cell shows only its time, the Schließtag stays as the color.
     closureDayTraining: 'Fortbildung an einem Schließtag',
+    // „Volle Dauer anrechnen“ of a Fortbildung: its small line under the time, and its tooltip (with the Schließtag above).
+    fullCredit: '(volle Dauer)',
+    fullCreditHint: 'Volle Dauer angerechnet: Die ganze Zeit abzüglich der Pause zählt als Arbeitszeit statt des Tagessolls.',
     homeOffice: 'Homeoffice',
     menuShifts: 'Dienste', menuCodes: 'Codes', menuMore: 'Weiteres',
     helperFrom: (facility: string) => `Aushilfe aus ${facility}`, helperPrint: '(Aushilfe)',
@@ -2018,6 +2021,14 @@ export const de = {
     addTemplate: 'Dienst hinzufügen', codes: 'Codes', color: 'Farbe', creditMode: 'Anrechnung',
     codesProviderOnly: 'Codes kann nur der Träger ändern.',
     creditModeConfirm: 'Die geänderte Anrechnung gilt auch für alle bereits eingetragenen Tage mit diesem Code. Dadurch ändern sich die Stundenkonten rückwirkend. Trotzdem speichern?',
+    /**
+     * Before „Anrechnung“ of the built-in codes Schließtag and Fortbildung changes: what it does to the hours (shown before
+     * creditModeConfirm). The default „Tagessoll“ is what the rules of Schließtag and Fortbildung are made for.
+     */
+    creditModeCodeWarning: {
+      closure_day: 'Achtung, Schließtag: Mit „Tagessoll“ bringt jeder Schließtag die Sollstunden des Tages. Mit „keine“ fehlen sie an jedem Schließtag, mit „tatsächliche Zeit“ steht er als „Schließtag (ganzer Tag)“ im Plan. Empfohlen ist „Tagessoll“. Ein Kurs mit „Volle Dauer anrechnen“ zählt immer seine ganze Zeit.',
+      training: 'Achtung, Fortbildung: Mit „Tagessoll“ zählt eine Fortbildung das Tagessoll, mit dem Häkchen „Volle Dauer anrechnen“ ihre ganze Zeit. Mit einer anderen Anrechnung zählen alle Fortbildungen ohne dieses Häkchen anders, auch an Schließtagen. Empfohlen ist „Tagessoll“. Das Häkchen gilt immer.',
+    } as Partial<Record<string, string>>,
     rules: 'Pflichtdienste', rulesHint: 'Die App warnt an jedem gewählten Werktag, an dem zu wenige eingeplant sind. Das Ende ist nur bei „Genau dieser Dienst“ optional. An Tagen, die bei den Öffnungszeiten als „geschlossen“ eingetragen sind, wird nicht gewarnt.',
     rulesHintMore: '„Genau dieser Dienst“ zählt die Dienste mit diesem Beginn (und optional Ende). „Zeitraum besetzt“ zählt alle Betreuungskräfte im Haus, egal mit welchem Dienst: Zu jeder Zeit von Beginn bis Ende müssen mindestens so viele da sein. Pausen, Codes mit Uhrzeit (VZ, Büro, Arzt, Überstundenfrei, Fortbildung), Homeoffice und Haushaltskraft zählen nicht.',
     ruleWeekdays: 'Wochentage', ruleWeekdaysMissing: 'Wähle mindestens einen Wochentag.',

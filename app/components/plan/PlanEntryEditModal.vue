@@ -46,8 +46,8 @@ const secondProblem = computed(() => {
   const problem = secondBreakProblem(form)
   return problem ? de.spanErrors[problem] : null
 })
-/** „Volle Dauer anrechnen“: a Fortbildung (crediting the daily target) with times. */
-const fullCreditAllowed = computed(() => props.entry?.kind === 'code' && props.entry.codeKey === 'training' && props.entry.creditMode === 'daily_target')
+/** „Volle Dauer anrechnen“: a Fortbildung with times, whatever the Anrechnung of its code (the tick wins, balance.ts). */
+const fullCreditAllowed = computed(() => props.entry?.kind === 'code' && props.entry.codeKey === 'training')
 /** Shifts, special shifts and timed codes (Büro, VZ) can be home office; breaks cannot. */
 const homeOfficeAllowed = computed(() => props.entry !== null && isWorkEntry(props.entry) && canBeHomeOffice(props.entry.codeKey))
 /** Working time and legal break of the typed times (not for a break entry, which is no working time). */

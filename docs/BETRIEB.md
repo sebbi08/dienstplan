@@ -2957,7 +2957,12 @@ den Dienstplan schreiben.
   - **Stunden** zählen nie doppelt: ohne „Ganze Dauer als Arbeitszeit anrechnen“ zählt der Tag wie ein Schließtag
     (Tagessoll), die Fortbildung bringt nichts dazu; **mit** dem Häkchen zählt die ganze Zeit des Kurses (abzüglich
     Pause) **statt** des Tagessolls des Schließtags. Das gilt überall gleich: Stundenkonto, Soll/Ist, Wochen- und
-    Monatssummen, Zeiterfassung.
+    Monatssummen, Zeiterfassung – und **unabhängig von der Anrechnung** der Codes „Schließtag“ und „Fortbildung“
+    unter *Einstellungen → Dienstplan → Codes* (so entschieden am 14.12.2026: das Häkchen gilt immer). Beispiel:
+    32 Stunden/Woche, Mo–Do 7:00–13:15, Fr Schließtag mit Kurs 8:00–16:00 (Pause 12:00–12:30, Häkchen), Sa Homeoffice
+    8:00–8:30 → 25:00 + 7:30 + 0:30 = 33:00, die Woche steht bei **+1:00**; bei 39 Stunden mit 31:15 an Mo–Do
+    bringt der Kurs 7:30 statt 7:48 (**−0:15**). In der Zelle steht unter der Uhrzeit klein **„(volle Dauer)“**, beim
+    Zeigen mit der Maus „Fortbildung an einem Schließtag (volle Dauer)“.
   - Die Person ist beim Kurs, nicht im Haus: Sie zählt nicht als anwesend (Gruppe, Tagesüberblick,
     Personalschlüssel, Besetzungsregeln), und es gibt kein „Eintrag fehlt“.
   - Eine Schließzeit im Modus **„Urlaub“** hält den Tag weiter frei (das Fenster nennt ihn wie bisher mit „Urlaub“),
@@ -3815,6 +3820,20 @@ Die Codes für Abwesenheiten (Urlaub, Krank, Fortbildung …) gelten für **alle
 Anrechnung ändert deshalb **nur der Träger** unter *Einstellungen → Dienstplan → Codes*. Die Leitung sieht die Codes dort nur zum
 Lesen (mit dem Hinweis „Codes kann nur der Träger ändern.“).
 
+Vor dem Speichern einer geänderten **Anrechnung** fragt die App nach („gilt auch für alle bereits eingetragenen Tage …
+Trotzdem speichern?“). Bei **Schließtag** und **Fortbildung** sagt sie davor, was die Änderung bewirkt (so entschieden am
+14.12.2026; eine Warnung, keine Sperre – ein Träger darf z. B. Fortbildungen nach ihrer Zeit zählen):
+
+- **Schließtag**: Mit „Tagessoll“ bringt jeder Schließtag die Sollstunden des Tages. Mit „keine“ fehlen sie an jedem
+  Schließtag, mit „tatsächliche Zeit“ steht er als „Schließtag (ganzer Tag)“ im Plan (er zählt dann wie ein ganzer
+  Bürotag ebenfalls das Tagessoll). Empfohlen ist „Tagessoll“.
+- **Fortbildung**: Mit „Tagessoll“ zählt eine Fortbildung das Tagessoll, mit dem Häkchen „Volle Dauer anrechnen“ ihre
+  ganze Zeit. Mit einer anderen Anrechnung zählen alle Fortbildungen **ohne** dieses Häkchen anders, auch an
+  Schließtagen. Empfohlen ist „Tagessoll“.
+
+Ein Kurs mit „Volle Dauer anrechnen“ zählt bei jeder Anrechnung beider Codes seine ganze Zeit (abzüglich Pause) – am
+Schließtag statt dessen Tagessolls (Abschnitt „Fortbildung: volle Dauer anrechnen“).
+
 **Überstundenfrei („ÜF“, violett)** steht direkt hinter Urlaub. Seine Anrechnung ist **„keine“**: ein ganzer Tag ÜF
 schreibt nichts gut, das Stundenkonto sinkt also um die Sollstunden des Tages; Urlaubstage werden nicht genommen.
 Ganze Tage ÜF trägst du wie Urlaub oder Krank ein: im **Dienstplan**, im **Jahreskalender** (Tag der Person anklicken,
@@ -3847,12 +3866,17 @@ noch ein Dienst, zählen beide (was sich überschneidet, einmal). In der Zeiterf
 gestempelt** (wie Arzt und
 Homeoffice; Zeile „Fortbildung, volle Dauer (laut Plan) 9:00–17:00“), Stempel desselben Tages zählen dazu und gelten
 nicht als „gestempelt an einem Abwesenheitstag“. Die Hinweise zum Arbeitszeitgesetz ändern sich nicht (Fortbildung mit
-Uhrzeit zählt dort immer als Arbeit, Abschnitt 22). Im Dienstplan steht der Eintrag als „Fortbildung 9:00–17:00 (volle
-Dauer)“; das Häkchen ist Teil der Freigabe (ändert es sich, ist die Zelle „geändert“). Die Pflichttermine setzen das
-Häkchen mit „Ganze Dauer als Arbeitszeit anrechnen“ selbst (Abschnitt 17). Bei Schule und anderen Codes gibt es das
-Häkchen nicht. Steht die Fortbildung neben einem **Schließtag** (ein Pflichttermin an einem Schließtag, Abschnitt 17
-„Am Schließtag“), zählt mit dem Häkchen die ganze Zeit statt des Tagessolls des Schließtags, ohne es das Tagessoll –
-nie beides.
+Uhrzeit zählt dort immer als Arbeit, Abschnitt 22). Im Dienstplan steht der Eintrag als „Fortbildung 9:00–17:00“ mit
+einer kleinen Zeile **„(volle Dauer)“** darunter (auch im Ausdruck/PDF, am Tablet, in der Tagesliste am Handy und in
+„Mein Dienstplan“; beim Zeigen mit der Maus „Volle Dauer angerechnet …“); im Änderungsprotokoll „Fortbildung
+9:00–17:00 (volle Dauer)“. Das Häkchen ist Teil der Freigabe (ändert es sich, ist die Zelle „geändert“). Die
+Pflichttermine setzen das Häkchen mit „Ganze Dauer als Arbeitszeit anrechnen“ selbst (Abschnitt 17). Bei Schule und
+anderen Codes gibt es das Häkchen nicht. Das Häkchen gilt **unabhängig von der Anrechnung** des Codes „Fortbildung“
+(auch bei „tatsächliche Zeit“ zählt dann die ganze Zeit abzüglich mindestens der gesetzlichen Pause, wie gestempelt).
+Steht die Fortbildung neben einem **Schließtag** (ein Pflichttermin an einem Schließtag, Abschnitt 17 „Am Schließtag“),
+zählt mit dem Häkchen die ganze Zeit statt des Tagessolls des Schließtags, ohne es das Tagessoll – nie beides; auch das
+gilt bei jeder Anrechnung des Codes „Schließtag“. Am Schließtag zeigt die Zelle nur die Uhrzeit und darunter „(volle
+Dauer)“; beim Zeigen mit der Maus steht „Fortbildung an einem Schließtag (volle Dauer)“.
 
 ### Kinder der Mitarbeitenden, „Kind krank“ und Kinderkrankentage
 

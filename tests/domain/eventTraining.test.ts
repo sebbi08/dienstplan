@@ -16,6 +16,10 @@ import type { DomainEntry } from '../../shared/domain/types'
 import { timeWarnings } from '../../shared/domain/warnings'
 import { plannedLawWarnings, recordedLawWarnings } from '../../shared/domain/workingTimeLaw'
 import { code, shift } from '../helpers/entries'
+import { chipCreditNotes } from '../../app/utils/planCells'
+import { creditModeQuestion } from '../../app/utils/settingsForms'
+import { allowsFullCredit } from '../../app/utils/timeEntry'
+import { de } from '../../app/locales/de'
 
 /** 20 hours a week on Monday to Friday: a daily target of 4 hours. */
 const partTime: EmploymentInfo = { hours: [{ weeklyMinutes: 1200, validFrom: '2026-01-01' }], leftOn: null, holidays: BW_RULES }
@@ -30,11 +34,13 @@ describe('„volle Dauer anrechnen“ (balance)', () => {
   it('without the mark the daily target counts, as before', () => {
     expect(computeDay(partTime, day, [training(false)])).toMatchObject({ target: 240, credit: 240, delta: 0 })
   })
-  it('only on a Fortbildung with times crediting the daily target', () => {
+  it('only on a Fortbildung with times – whatever the Anrechnung of its code (the tick wins)', () => {
     expect(isFullCreditTraining(training(true))).toBe(true)
     expect(isFullCreditTraining({ ...code(1, day, 'training', 'daily_target'), fullCredit: true })).toBe(false)
     expect(isFullCreditTraining({ ...code(1, day, 'school', 'daily_target', 540, 1020), fullCredit: true })).toBe(false)
-    expect(isFullCreditTraining({ ...code(1, day, 'training', 'timed', 540, 1020), fullCredit: true })).toBe(false)
+    expect(isFullCreditTraining({ ...code(1, day, 'training', 'timed', 540, 1020), fullCredit: true })).toBe(true)
+    // With „tatsächliche Zeit“ the tick still deducts at least the legal break: 9:00–17:00 → 7:30.
+    expect(computeDay(partTime, day, [{ ...code(1, day, 'training', 'timed', 540, 1020), fullCredit: true }]).credit).toBe(450)
   })
   it('counts a duty beside it once more, entered breaks off; a full-day absence still decides the day', () => {
     // Duty 7:00–9:00 and the course 9:00–17:00 with a break 12:00–12:30.
@@ -218,6 +224,19 @@ describe('Fortbildung on a Schließtag: the Schließtag stays in the background'
     // Urlaub or Krank still decide the day.
     expect(computeDay(partTime, day, [code(1, day, 'vacation', 'daily_target'), training(true, 540, 960)]).credit).toBe(240)
   })
+  it('hours: the tick wins whatever the Anrechnung of „Schließtag“ and „Fortbildung“ (Einstellungen → Codes)', () => {
+    const timedClosure = code(1, day, 'closure_day', 'timed')
+    const timedCourse = { ...code(1, day, 'training', 'timed', 540, 960), fullCredit: true }
+    for (const cell of [[timedClosure, training(true, 540, 960)], [schliesstag, timedCourse], [timedClosure, timedCourse]]) {
+      expect(creditsFullDuration(cell)).toBe(true)
+      expect(computeDay(partTime, day, cell)).toMatchObject({ target: 240, credit: 390, delta: 150 })
+    }
+    // Without the tick the Schließtag still counts its daily target, a timed course beside it adds nothing.
+    expect(computeDay(partTime, day, [timedClosure, training(false, 540, 960)]).credit).toBe(240)
+    expect(computeDay(partTime, day, [schliesstag, code(1, day, 'training', 'timed', 540, 960)]).credit).toBe(240)
+    // A whole Büro day still decides the day (only the Schließtag gives way).
+    expect(creditsFullDuration([code(1, day, 'office', 'timed'), training(true, 540, 960)])).toBe(false)
+  })
 
   const labelled = <T extends DomainEntry>(entry: T, label: string) => ({ ...entry, label })
   it('the cell shows only the course time; the Schließtag shows as the cell color only', () => {
@@ -234,5 +253,38 @@ describe('Fortbildung on a Schließtag: the Schließtag stays in the background'
     expect(shownCellEntries(untimed)).toEqual(untimed)
     const withDuty = [labelled(schliesstag, 'Schließtag'), labelled(shift(1, day, 420, 540), '7:00–9:00')]
     expect(shownCellEntries(withDuty)).toEqual(withDuty)
+  })
+})
+
+describe('„volle Dauer“ in the plan (PlanEntryChip) and the Codes settings', () => {
+  const schliesstag = code(1, day, 'closure_day', 'daily_target')
+  it('a full-credit course shows „(volle Dauer)“ under its time, on a Schließtag also in the tooltip', () => {
+    expect(chipCreditNotes(training(true))).toEqual({ mark: '(volle Dauer)', titleLines: [de.plan.fullCreditHint] })
+    const [shown] = shownCellEntries([{ ...schliesstag, label: 'Schließtag' }, { ...training(true, 480, 960), label: 'Fortbildung 8:00–16:00' }])
+    expect(shown!.label).toBe('8:00–16:00')
+    expect(chipCreditNotes(shown!)).toEqual({
+      mark: '(volle Dauer)', titleLines: ['Fortbildung an einem Schließtag (volle Dauer)', de.plan.fullCreditHint],
+    })
+    // The tick counts with „tatsächliche Zeit“ too, so the chip says it.
+    expect(chipCreditNotes({ ...code(1, day, 'training', 'timed', 480, 960), fullCredit: true }).mark).toBe('(volle Dauer)')
+  })
+  it('without the tick nothing is added (on a Schließtag only its hint)', () => {
+    expect(chipCreditNotes(training(false))).toEqual({ mark: null, titleLines: [] })
+    const [shown] = shownCellEntries([{ ...schliesstag, label: 'Schließtag' }, { ...training(false, 480, 960), label: 'Fortbildung 8:00–16:00' }])
+    expect(chipCreditNotes(shown!)).toEqual({ mark: null, titleLines: ['Fortbildung an einem Schließtag'] })
+    expect(chipCreditNotes(shift(1, day, 420, 795))).toEqual({ mark: null, titleLines: [] })
+  })
+  it('the tick is offered on every Fortbildung, whatever its Anrechnung', () => {
+    const codeDto = (key: 'training' | 'school', creditMode: 'daily_target' | 'timed') =>
+      ({ id: 1, key, label: key, color: 'blue', creditMode, requiresTimes: false, sortOrder: 1 } as const)
+    expect(allowsFullCredit(codeDto('training', 'daily_target'))).toBe(true)
+    expect(allowsFullCredit(codeDto('training', 'timed'))).toBe(true)
+    expect(allowsFullCredit(codeDto('school', 'daily_target'))).toBe(false)
+  })
+  it('changing the Anrechnung of Schließtag or Fortbildung warns first what it does, then asks as for any code', () => {
+    expect(creditModeQuestion('closure_day')).toBe(`${de.settings.creditModeCodeWarning.closure_day} ${de.settings.creditModeConfirm}`)
+    expect(creditModeQuestion('closure_day')).toContain('Empfohlen ist „Tagessoll“')
+    expect(creditModeQuestion('training')).toContain('Das Häkchen gilt immer')
+    expect(creditModeQuestion('office')).toBe(de.settings.creditModeConfirm)
   })
 })

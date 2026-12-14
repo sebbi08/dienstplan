@@ -60,7 +60,8 @@ Noch nicht bestätigte Pflichttermine erinnern dich unter „Offen für dich“ 
 **Fortbildung im Dienstplan:** Ist der Pflichttermin eine Fortbildung, hake zusätzlich **„Ist eine Fortbildung – im
 Dienstplan eintragen“** an und gib die Uhrzeit von–bis an. Alle Teilnehmenden bekommen an jedem Tag einen Eintrag
 „Fortbildung“ im Dienstplan. Mit **„Ganze Dauer als Arbeitszeit anrechnen“** zählt die ganze Zeit abzüglich der Pause
-statt des Tagessolls.
+statt des Tagessolls – auch an einem Schließtag (dann statt des Schließtags). Im Dienstplan steht darunter klein
+**„(volle Dauer)“**, so siehst du, dass der Kurs voll zählt.
 
 > **Tipp:** Pflichttermine einer einzelnen Person (zum Beispiel das erweiterte Führungszeugnis) trägst du bei der Person
 > im Reiter **„Nachweise“** unter „Pflichttermine und Fortbildungen“ ein. Mitarbeitende sehen ihre eigenen unter

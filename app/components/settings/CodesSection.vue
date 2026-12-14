@@ -2,7 +2,7 @@
 import type { CreditMode } from '#shared/domain/types'
 import { COLOR_KEYS, type CodeDto, type SettingsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { builtRows, mergeRows } from '~/utils/settingsForms'
+import { builtRows, creditModeQuestion, mergeRows } from '~/utils/settingsForms'
 
 /** Einstellungen → Dienstplan → Codes. They apply to every facility: only the Träger changes them, the Leitung sees them read-only. */
 const { data: settings, refresh } = await useFetch<SettingsDto>('/api/settings', { key: 'settings' })
@@ -35,7 +35,7 @@ async function saveCode(code: CodeDto) {
   if (!rowDirty(code)) return
   const saved = settings.value?.codes.find(candidate => candidate.id === code.id)
   if (saved && saved.creditMode !== code.creditMode
-    && !await confirm(de.settings.creditModeConfirm, { confirmLabel: de.common.save, danger: false })) return
+    && !await confirm(creditModeQuestion(code.key), { confirmLabel: de.common.save, danger: false })) return
   run(async () => {
     await $fetch<unknown>(`/api/absence-codes/${code.id}`, {
       method: 'PUT', body: { label: code.label, color: code.color, creditMode: code.creditMode },

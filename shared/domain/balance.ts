@@ -79,30 +79,31 @@ export const TRAINING = 'training'
 type TrainingEntry = Pick<DomainEntry, 'kind' | 'creditMode' | 'start' | 'end'> & Partial<Pick<DomainEntry, 'codeKey' | 'fullCredit'>>
 
 /**
- * „Volle Dauer anrechnen“: a Fortbildung with times (its code crediting the daily target) whose whole time the hours
- * account credits as working time instead – made from a Pflichttermin with „Ganze Dauer als Arbeitszeit anrechnen“
- * (server/services/eventTraining.ts) or ticked by hand. Like Arzt it counts as if stamped (creditedWithoutStamping).
- * Its break is the entered one, but at least the legal one (fullCreditBreakMinutes) – whatever the person's break mode,
- * so a course 9:00–17:00 always credits 7:30. The ArbZG hints do not change: they count a Fortbildung with times as
- * working time anyway.
+ * „Volle Dauer anrechnen“: a Fortbildung with times whose whole time the hours account credits as working time instead
+ * of the daily target – made from a Pflichttermin with „Ganze Dauer als Arbeitszeit anrechnen“
+ * (server/services/eventTraining.ts) or ticked by hand. The tick wins whatever the Anrechnung of the code „Fortbildung“
+ * (Einstellungen → Codes, „tatsächliche Zeit“ too; decided 2026-12-14). Like Arzt it counts as if stamped
+ * (creditedWithoutStamping). Its break is the entered one, but at least the legal one (fullCreditBreakMinutes) – whatever
+ * the person's break mode, so a course 9:00–17:00 always credits 7:30. The ArbZG hints do not change: they count a
+ * Fortbildung with times as working time anyway.
  */
 export function isFullCreditTraining(entry: TrainingEntry): boolean {
-  return entry.fullCredit === true && entry.kind === 'code' && entry.codeKey === TRAINING && entry.creditMode === 'daily_target'
-    && entry.start !== null && entry.end !== null
+  return entry.fullCredit === true && entry.kind === 'code' && entry.codeKey === TRAINING && entry.start !== null && entry.end !== null
 }
 
 /** The code Schließtag (a closure day credited like leave, no leave used). */
 export const CLOSURE_DAY = 'closure_day'
 
 /**
- * The day credits worked time although a Fortbildung crediting the daily target is planned: every such entry is a
- * full-credit Fortbildung (no Urlaub, Krank, Fortbildung without the mark, whole Büro day …) – or a Schließtag: a course
- * on a Schließtag (a Pflichttermin as Fortbildung, server/services/eventTraining.ts) counts its whole time instead of the
- * Schließtag's daily target, never both. Anything above the daily target becomes overtime.
+ * The day credits worked time although a full-credit Fortbildung is planned: no other entry credits the daily target
+ * (no Urlaub, Krank, Fortbildung without the mark, whole Büro day …) – except a Schließtag: a course on a Schließtag (a
+ * Pflichttermin as Fortbildung, server/services/eventTraining.ts) counts its whole time instead of the Schließtag's daily
+ * target, never both – whatever the Anrechnung of the code „Schließtag“ (with „tatsächliche Zeit“ it is a whole timed day
+ * without times, isFullDayTimed, and gives way all the same). Anything above the daily target becomes overtime.
  */
 export function creditsFullDuration(entries: TrainingEntry[]): boolean {
-  return entries.some(isFullCreditTraining) && !entries.some(entry => (entry.creditMode === 'daily_target'
-    && !isFullCreditTraining(entry) && entry.codeKey !== CLOSURE_DAY) || isFullDayTimed(entry))
+  return entries.some(isFullCreditTraining) && !entries.some(entry => entry.codeKey !== CLOSURE_DAY
+    && ((entry.creditMode === 'daily_target' && !isFullCreditTraining(entry)) || isFullDayTimed(entry)))
 }
 
 /** The day credits its daily target whatever was worked or stamped: creditsDailyTarget, unless creditsFullDuration. */
