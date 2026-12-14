@@ -3,10 +3,12 @@ import type { CalendarLeaveRequestDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
 
-/** Open requests: hatched and lighter than approved leave (green Urlaub, teal Überstundenfrei). */
+/** Open requests: hatched and lighter than approved leave (green Urlaub, teal Überstundenfrei, sky Fortbildung/Schule). */
 export const REQUEST_CLASSES: Record<CalendarLeaveRequestDto['kind'], string> = {
   vacation: 'bg-[repeating-linear-gradient(45deg,var(--color-green-100)_0_3px,var(--color-green-300)_3px_6px)]',
   overtime_off: 'bg-[repeating-linear-gradient(45deg,var(--color-teal-100)_0_3px,var(--color-teal-300)_3px_6px)]',
+  training: 'bg-[repeating-linear-gradient(45deg,var(--color-sky-100)_0_3px,var(--color-sky-300)_3px_6px)]',
+  school: 'bg-[repeating-linear-gradient(45deg,var(--color-sky-100)_0_3px,var(--color-sky-300)_3px_6px)]',
 }
 
 /** Where this device remembers „Anträge zeigen“ in the year calendar. */

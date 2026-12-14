@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or } 
 import { isTimeOff, isWorkEntry, OVERTIME_OFF, timeOffMinutes } from '../../shared/domain/balance'
 import { closureFor, closureOnlyIn } from '../../shared/domain/closureOnlyLeave'
 import { addDays, dateRange, parseIsoDate, todayIso } from '../../shared/domain/dates'
-import { countLeaveDays } from '../../shared/domain/leave'
+import { countLeaveDays, isDayAbsenceKind } from '../../shared/domain/leave'
 import { daysOverLimit, leaveLoad, type LeaveDay } from '../../shared/domain/leaveLoad'
 import { can } from '../../shared/domain/permissions'
 import { STAFF_ROLES } from '../../shared/domain/roles'
@@ -88,7 +88,8 @@ function requestDays(employee: EmployeeRecord, from: IsoDate, to: IsoDate, closu
 
 /**
  * People of the staff (one facility's employees) on leave per day between from and to: "Urlaub" entries not belonging
- * to a closure and "Überstundenfrei" entries, plus open requests (of both kinds, always whole days). Überstundenfrei
+ * to a closure and "Überstundenfrei" entries, plus open requests of these two kinds (always whole days; Fortbildung and
+ * Schule are no leave, neither entered nor requested). Überstundenfrei
  * with a time range next to a work entry of the day (e.g. half a day off after a duty) does not count: the person is
  * there. Alone in the cell it still counts, the rest of the day is missing too.
  */
@@ -111,7 +112,7 @@ function loadInRange(db: Db, from: IsoDate, to: IsoDate, staff: EmployeeRecord[]
     .where(and(eq(leaveRequests.status, 'open'), lte(leaveRequests.startDate, to), gte(leaveRequests.endDate, from))).all()
     .flatMap((request) => {
       const employee = byId.get(request.employeeId)
-      if (!employee) return []
+      if (!employee || isDayAbsenceKind(request.kind)) return []
       const start = request.startDate < from ? from : request.startDate
       const end = request.endDate > to ? to : request.endDate
       return requestDays(employee, start, end, closures).map(date => ({ employeeId: request.employeeId, date }))
@@ -119,14 +120,17 @@ function loadInRange(db: Db, from: IsoDate, to: IsoDate, staff: EmployeeRecord[]
   return [...vacation, ...requested]
 }
 
-/** The days a request counts: leave days for Urlaub (24/31 December maybe half), plain working days for Überstundenfrei. */
+/**
+ * The days a request counts: leave days for Urlaub (24/31 December maybe half), plain working days for Überstundenfrei,
+ * Fortbildung and Schule.
+ */
 function requestedDays(kind: LeaveRequestKind, days: IsoDate[], employee: EmployeeRecord): number {
-  return kind === 'overtime_off' ? days.length : countLeaveDays(days, employee.halfLeaveOnEves)
+  return kind === 'vacation' ? countLeaveDays(days, employee.halfLeaveOnEves) : days.length
 }
 
-/** The code a request of this kind writes into the plan when approved. */
-function codeKeyOf(kind: LeaveRequestKind): 'vacation' | typeof OVERTIME_OFF {
-  return kind === 'overtime_off' ? OVERTIME_OFF : 'vacation'
+/** The code a request of this kind writes into the plan when approved (Urlaub, ÜF, Fortbildung, Schule). */
+function codeKeyOf(kind: LeaveRequestKind): BookedCodeKey {
+  return kind === 'overtime_off' ? OVERTIME_OFF : kind
 }
 
 function toDto(
@@ -135,7 +139,8 @@ function toDto(
 ): LeaveRequestDto {
   const employee = staff.find(candidate => candidate.id === request.employeeId)
   const days = employee ? requestDays(employee, request.startDate, request.endDate, closures) : []
-  const overLimitDates = request.status === 'open' && days.length > 0
+  // Fortbildung and Schule are no leave: they never count towards the people on leave.
+  const overLimitDates = request.status === 'open' && days.length > 0 && !isDayAbsenceKind(request.kind)
     ? daysOverLimit(leaveLoad(loadInRange(db, days[0]!, days.at(-1)!, staff, closures)), days, limit)
     : []
   return {
@@ -321,6 +326,8 @@ export function previewLeaveRequest(
   requireEnabled(db)
   const employeeId = requireEmployee(user)
   const { facilityId, staff, employee, closures, days } = validateRange(db, employeeId, from, to, today)
+  // Fortbildung and Schule: the working days only – no leave used, no balance taken, not counted as on leave.
+  if (isDayAbsenceKind(kind)) return { workdays: days.length, availableAfter: null, overLimitDates: [] }
   const load = leaveLoad([
     ...loadInRange(db, days[0]!, days.at(-1)!, staff, closures),
     ...days.map(date => ({ employeeId, date })),
@@ -421,8 +428,9 @@ export function markLeaveDecisionsSeen(db: Db, user: SessionUser, now: Date = ne
 /**
  * The employee's own leave requests as hints per day between from and to („Mein Dienstplan“, never another person's):
  * an open request on its request days (requestDays: working days outside a closure freeing the person); an approved one
- * on the days the current plan holds its code (Urlaub, Überstundenfrei) while the released plan shown there does not yet
- * (`shownCodes`: the codes of the day's shown entries) – „wird noch eingetragen“ until the month is released again.
+ * on the days the current plan holds its code (Urlaub, ÜF, Fortbildung, Schule) while the released plan shown there
+ * does not yet (`shownCodes`: the codes of the day's shown entries) – „wird noch eingetragen“ until the month is
+ * released again.
  * Approved leave the Leitung replaced again before releasing shows nothing.
  */
 export function ownLeaveHints(
@@ -497,9 +505,11 @@ export function mayDecide(user: SessionUser, request: Pick<LeaveRequestDto, 'sta
 }
 
 /**
- * Approves (writes "Urlaub", for an Überstundenfrei request "Überstundenfrei", on the request's days) or rejects an open request of one of the facility's employees.
- * Approving over planned duties needs `overwrite`; otherwise the server answers cells_occupied so the UI can ask first.
- * The own request only by the Träger (403 own_leave_request for everyone else).
+ * Approves (writes "Urlaub", for an Überstundenfrei request "Überstundenfrei", for Fortbildung and Schule those codes, on
+ * the request's days) or rejects an open request of one of the facility's employees. Fortbildung and Schule are booked
+ * exactly as „Abwesenheit eintragen“ books them (whole days without time; an appointment's Fortbildung or one with a
+ * time kept, see dayAbsenceKeeps). Approving over planned duties needs `overwrite`; otherwise the server answers
+ * cells_occupied so the UI can ask first. The own request only by the Träger (403 own_leave_request for everyone else).
  */
 export function decideLeaveRequest(
   db: Db, user: SessionUser, facilityId: number, id: number, decision: { approve: boolean; note: string; overwrite: boolean },
@@ -520,7 +530,8 @@ export function decideLeaveRequest(
   const employee = loadEmployees(db, facilityId).find(candidate => candidate.id === request.employeeId)
   if (!employee) throw new ServiceError(404, 'employee_not_found')
   const codeKey = codeKeyOf(request.kind)
-  const booking = planLeaveBooking(db, employee, loadClosures(db, facilityId), request.startDate, request.endDate, codeKey)
+  const keeps = dayAbsenceKeeps(db, employee.id, codeKey, request.startDate, request.endDate)
+  const booking = planLeaveBooking(db, employee, loadClosures(db, facilityId), request.startDate, request.endDate, codeKey, keeps)
   if (booking.occupiedDays > 0 && !decision.overwrite) {
     throw new ServiceError(409, 'cells_occupied', { days: booking.occupiedDays, entries: booking.occupiedByOtherEntries })
   }
@@ -549,6 +560,27 @@ export interface LeaveBooking {
   occupiedDays: number
   /** Some of those days hold ÜF or another code that is no duty (not VZ/Büro): the question says „Einträge“. */
   occupiedByOtherEntries: boolean
+}
+
+/** The ids of the employee's entries an appointment made (Fortbildung from a Pflichttermin) between from and to. */
+function appointmentEntryIds(db: Db, employeeId: number, from: IsoDate, to: IsoDate): Set<number> {
+  return new Set(db.select({ id: entries.id }).from(entries).where(and(
+    eq(entries.employeeId, employeeId), isNotNull(entries.calendarEventId), gte(entries.date, from), lte(entries.date, to),
+  )).all().map(row => row.id))
+}
+
+/**
+ * planLeaveBooking's `keeps` for booking `codeKey` between from and to: Fortbildung and Schule keep the entries of the
+ * same code that are no whole day entered by hand as another absence (never replaced, never made a whole day) – an
+ * appointment's Fortbildung, and one with a time or „Ganze Dauer anrechnen“ (plan cell features). Nothing for the
+ * leave codes. „Abwesenheit eintragen“ (leaveEntries.ts) and approving a Fortbildung or Schule request use it alike.
+ */
+export function dayAbsenceKeeps(
+  db: Db, employeeId: number, codeKey: BookedCodeKey, from: IsoDate, to: IsoDate,
+): (entry: EntryDto) => boolean {
+  if (!isDayAbsenceKind(codeKey)) return () => false
+  const linked = appointmentEntryIds(db, employeeId, from, to)
+  return entry => entry.codeKey === codeKey && (linked.has(entry.id) || entry.start !== null || entry.fullCredit === true)
 }
 
 /**
@@ -613,9 +645,11 @@ export function getLeavePlanning(db: Db, user: SessionUser, facilityId: number, 
   const from = `${year}-01-01`
   const to = `${year}-12-31`
   const days = loadInRange(db, from, to, staff, closures)
-  // Requested days without another absence show as "beantragt".
+  // Requested days without another absence show as "beantragt" (Urlaub and ÜF; Fortbildung and Schule are no leave:
+  // they are in the open requests below and hatched in the year calendar).
   const open = db.select().from(leaveRequests)
     .where(and(eq(leaveRequests.status, 'open'), lte(leaveRequests.startDate, to), gte(leaveRequests.endDate, from))).all()
+    .filter(request => !isDayAbsenceKind(request.kind))
   for (const request of open) {
     const employee = staff.find(candidate => candidate.id === request.employeeId)
     const row = calendar.days[request.employeeId]

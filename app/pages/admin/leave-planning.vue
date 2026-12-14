@@ -4,6 +4,7 @@ import type { LeavePlanningDto, LeaveSettingsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDayShort } from '~/utils/format'
+import { requestKindBadge } from '~/utils/leaveRequestKinds'
 import type { LeaveFilter } from '~/utils/leaveYearList'
 
 /**
@@ -92,7 +93,7 @@ const entryName = computed(() => entryEmployees.value.find(employee => employee.
         <div v-for="request in planning.openRequests" :key="request.id" class="space-y-1 border-t border-gray-100 pt-2 text-sm first:border-0 first:pt-0">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="font-semibold">{{ request.name }}</span>
-            <UBadge v-if="request.kind === 'overtime_off'" color="secondary" variant="soft" :label="de.leaveRequests.kinds.overtime_off" />
+            <UBadge v-if="requestKindBadge(request.kind)" color="secondary" variant="soft" :label="requestKindBadge(request.kind)!" />
             <span>{{ de.leavePlanning.range(formatDate(request.startDate), formatDate(request.endDate), request.workdays) }}</span>
             <LeaveDecisionButtons class="ml-auto" :request="request" @decided="decided" />
           </div>

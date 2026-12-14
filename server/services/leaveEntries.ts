@@ -1,5 +1,6 @@
-import { and, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm'
 import { dateRange } from '../../shared/domain/dates'
+import { isDayAbsenceKind } from '../../shared/domain/leave'
 import { checkedSpecialLeaveReason, type SpecialLeaveReason } from '../../shared/domain/specialLeave'
 import { employmentStart } from '../../shared/domain/targets'
 import type { IsoDate } from '../../shared/domain/types'
@@ -10,16 +11,11 @@ import type { Db } from '../db/client'
 import { absenceCodes, entries } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { deleteEntry } from './entries'
-import { bookLeaveDays, planLeaveBooking } from './leaveRequests'
+import { bookLeaveDays, dayAbsenceKeeps, planLeaveBooking } from './leaveRequests'
 import { loadClosures, loadEmployee, type EmployeeRecord } from './queries'
 
 /** A range covers at most this many days (as a leave request). */
 const MAX_RANGE_DAYS = 366
-
-/** Fortbildung and Schule: no leave; entered as whole days without time, crediting the daily target. */
-export function isDayAbsenceKind(kind: AbsenceEntryKind): kind is 'training' | 'school' {
-  return kind === 'training' || kind === 'school'
-}
 
 /** What „Abwesenheit eintragen“ (and „Bearbeiten“, for the new period) is asked to write. */
 export interface LeaveEntryInput {
@@ -59,18 +55,12 @@ function checkedInput(employee: EmployeeRecord, input: LeaveEntryInput): Checked
   return reason
 }
 
-/** The ids of the employee's entries an appointment made (Fortbildung from a Pflichttermin) between from and to. */
-function appointmentEntryIds(db: Db, employeeId: number, from: IsoDate, to: IsoDate): Set<number> {
-  return new Set(db.select({ id: entries.id }).from(entries).where(and(
-    eq(entries.employeeId, employeeId), isNotNull(entries.calendarEventId), gte(entries.date, from), lte(entries.date, to),
-  )).all().map(row => row.id))
-}
-
 /**
  * Books the period (planLeaveBooking, bookLeaveDays) inside the caller's transaction: 400 no_leave_days without a
  * working day, 409 cells_occupied when duties would be replaced without `overwrite` (the caller's transaction then
  * writes nothing). Fortbildung and Schule keep the entries of the same code the dialog never touches as another
- * absence: an appointment's Fortbildung, and one with a time or „Ganze Dauer anrechnen“ (plan cell features).
+ * absence: an appointment's Fortbildung, and one with a time or „Ganze Dauer anrechnen“ (plan cell features; see
+ * dayAbsenceKeeps, which approving a Fortbildung or Schule request uses too).
  * `keepTimed` („Bearbeiten“): an entry of the same code with a time (e.g. ÜF 13–17 set in the plan) counts as booked,
  * so its day stays as it is instead of becoming a whole day. Answers the result and the days written.
  */
@@ -78,9 +68,7 @@ function book(
   db: Db, actor: SessionUser, facilityId: number, employee: EmployeeRecord, input: LeaveEntryInput, reason: CheckedReason,
   now: Date, keepTimed = false,
 ): { result: LeaveEntryResultDto; days: IsoDate[] } {
-  const linked = isDayAbsenceKind(input.kind) ? appointmentEntryIds(db, employee.id, input.from, input.to) : new Set<number>()
-  const keeps = (entry: EntryDto) => isDayAbsenceKind(input.kind) && entry.codeKey === input.kind
-    && (linked.has(entry.id) || entry.start !== null || entry.fullCredit === true)
+  const keeps = dayAbsenceKeeps(db, employee.id, input.kind, input.from, input.to)
   const isBooked = (entry: EntryDto) => keepTimed && entry.codeKey === input.kind && entry.start !== null
   const booking = planLeaveBooking(db, employee, loadClosures(db, facilityId), input.from, input.to, input.kind, keeps, isBooked)
   if (booking.requested.length === 0) throw new ServiceError(400, 'no_leave_days')

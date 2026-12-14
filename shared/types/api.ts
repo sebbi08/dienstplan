@@ -16,7 +16,7 @@ import type { HolidayKey, HolidayRules } from '../domain/holidays'
 import type { IfsgAnchor, IfsgDisease, IfsgKind, IfsgProof } from '../domain/ifsg'
 import type { IfsgDifference, IfsgLocalDateRule, IfsgLocalRule } from '../domain/ifsgLocal'
 import type { KnowledgeConfirmState, KnowledgeKind } from '../domain/knowledge'
-import type { LeaveAccount, LeaveRange } from '../domain/leave'
+import type { LEAVE_REQUEST_KINDS, LeaveAccount, LeaveRange } from '../domain/leave'
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '../domain/longAbsence'
 import type { EmploymentBanKind } from '../domain/maternity'
 import type { DayMeal } from '../domain/meals'
@@ -3308,8 +3308,11 @@ export interface ReleaseNotificationStatusDto {
 }
 
 export type LeaveRequestStatus = 'open' | 'approved' | 'rejected' | 'withdrawn'
-/** 'vacation' = Urlaub (uses leave days), 'overtime_off' = Überstundenfrei (taken from the balance). */
-export type LeaveRequestKind = 'vacation' | 'overtime_off'
+/**
+ * 'vacation' = Urlaub (uses leave days), 'overtime_off' = Überstundenfrei (taken from the balance), 'training' =
+ * Fortbildung and 'school' = Schule (no leave: approved, booked as „Abwesenheit eintragen“ books them).
+ */
+export type LeaveRequestKind = (typeof LEAVE_REQUEST_KINDS)[number]
 
 /** The leave kinds „Abwesenheit eintragen“ writes into the plan: Urlaub, Sonderurlaub or Überstundenfrei (ÜF). */
 export type LeaveEntryKind = 'vacation' | 'special_leave' | 'overtime_off'
@@ -3379,7 +3382,8 @@ export interface LeaveRequestDto {
   decisionNote: string
   /**
    * Leave days the range uses: the employee's working days in it (without holidays, closures and days off), 24 and 31
-   * December as half a day where the home facility counts them so (can be x.5). Überstundenfrei: the working days.
+   * December as half a day where the home facility counts them so (can be x.5). Überstundenfrei, Fortbildung, Schule: the
+   * working days.
    */
   workdays: number
   /** Days of the range on which more people than allowed would be on leave (open requests only). */
@@ -3493,7 +3497,7 @@ export interface LeaveSettingsDto {
 export interface LeaveRequestPreviewDto {
   /** Leave days the request uses (as LeaveRequestDto.workdays). */
   workdays: number
-  /** Leave days left in the start year after this request (null: no entitlement recorded, or Überstundenfrei). */
+  /** Leave days left in the start year after this request (null: no entitlement recorded, or not Urlaub). */
   availableAfter: number | null
   overLimitDates: IsoDate[]
   /** Überstundenfrei only: the minutes the request takes from the balance (the daily targets of its days). */
@@ -5203,7 +5207,7 @@ export interface LongAbsenceConflictsDto {
   closureLeave: { date: IsoDate; label: string }[]
   training: { date: IsoDate; label: string }[]
   otherEntries: { date: IsoDate; label: string }[]
-  openRequests: { from: IsoDate; to: IsoDate; kind: 'vacation' | 'overtime_off' }[]
+  openRequests: { from: IsoDate; to: IsoDate; kind: LeaveRequestKind }[]
   stampedDays: number
 }
 

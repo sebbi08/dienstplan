@@ -43,6 +43,7 @@ const items = computed(() => (props.planning
         ? [
             { class: REQUEST_CLASSES.vacation, label: de.calendar.requested },
             { class: REQUEST_CLASSES.overtime_off, label: de.calendar.requestedOvertimeOff },
+            { class: REQUEST_CLASSES.training, label: de.calendar.requestedTraining },
             { class: 'bg-purple-600', label: de.calendar.overLimitLegend },
           ]
         : []),

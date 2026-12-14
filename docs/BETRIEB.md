@@ -2432,10 +2432,10 @@ Urlaubsanträge) steht **„Hinweis auf Resturlaub ‹Jahr›“** mit Name, Tag
 musst du auf Papier hinweisen). Vor dem 1. Oktober des Jahres steht dort nur, ab wann der Hinweis erscheint. Die Liste
 lässt sich drucken (A4 hochkant). Die Einträge werden mit den Zeitdaten einer endgültig gelöschten Person gelöscht.
 
-### Urlaubsanträge: Urlaub oder Überstundenfrei
+### Urlaubsanträge: Urlaub, Überstundenfrei, Fortbildung oder Schule
 
-Ist das Modul Urlaubsanträge aktiv, wählt man unter **„Mein Urlaub“** im Antrag oben **„Urlaub“** (voreingestellt) oder
-**„Überstundenfrei“**. Beantragt werden immer **ganze Tage** (Arbeitstage ohne Feiertage, freie Tage und Schließzeiten).
+Ist das Modul Urlaubsanträge aktiv, wählt man unter **„Mein Urlaub“** im Antrag oben **„Urlaub“** (voreingestellt),
+**„Überstundenfrei“**, **„Fortbildung“** oder **„Schule“**. Beantragt werden immer **ganze Tage** (Arbeitstage ohne Feiertage, freie Tage und Schließzeiten).
 Über den Daten steht die Auswahl **„Ein Tag | Mehrere Tage“** (voreingestellt „Mehrere Tage“ mit Von und Bis). Bei
 „Ein Tag“ gibt es nur das Feld **„Am“**; der Antrag gilt dann genau für diesen Tag. Beim Umschalten wird „Von“ zu „Am“
 und zurück „Am“ zu Von und Bis. Die Vorschau rechnet in beiden Fällen gleich; ein einzelner Tag ohne Arbeitstag
@@ -2451,6 +2451,19 @@ und zurück „Am“ zu Von und Bis. Die Vorschau rechnet in beiden Fällen glei
   Genehmigen und Ablehnen gehen genau wie beim Urlaub (dieselben Zuständigen, dieselbe Zahl am Menü). Beim Genehmigen
   trägt das Programm **„ÜF“** statt „Urlaub“ in den Dienstplan ein; Tage mit Krank, Urlaub, Fortbildung u. Ä. bleiben
   unverändert.
+- **Fortbildung** und **Schule** nehmen **keine Urlaubstage** und nichts vom Stundenkonto. Die Vorschau zeigt nur die
+  Arbeitstage, z. B. „3 Arbeitstage, kein Urlaub“. In „Meine Anträge“, in der Urlaubsplanung und in „Alle Anträge und
+  Urlaube“ steht das Abzeichen **„Fortbildung“** bzw. **„Schule“**; genehmigt und abgelehnt wird wie beim Urlaub
+  (dieselben Zuständigen, dieselbe Zahl am Menü, dieselbe Rückfrage vor dem Ersetzen von Diensten). Beim Genehmigen
+  bucht das Programm die Tage **genau wie „Abwesenheit eintragen“** mit dieser Art (siehe unten): ganze Tage ohne
+  Uhrzeit, nur an Arbeitstagen, das Stundenkonto bekommt die Sollstunden, kein Urlaub, nicht im Urlaubskonto und in
+  keiner Urlaubsliste; Krank, Urlaub u. Ä., die Fortbildung eines Pflichttermins und eine Fortbildung/Schule mit
+  Uhrzeit bleiben stehen. Für die **Höchstzahl gleichzeitig im Urlaub** zählen sie nicht (weder beantragt noch
+  eingetragen); im Kalender der Urlaubsplanung erscheinen offene Anträge dieser Art deshalb nicht als „beantragt“ – sie
+  stehen in der Liste „Offene Anträge“ und im Jahreskalender.
+- **„Zurückziehen“** geht nur, solange ein Antrag offen ist (bei allen Arten gleich). Ist er genehmigt, ändert oder
+  entfernt die Leitung die Tage wie jede eingetragene Abwesenheit (Reiter „Zeiten & Urlaub“, „Bearbeiten“ /
+  „Entfernen“); der Antrag bleibt als „genehmigt“ in der Liste – wie bei Überstundenfrei.
 - Für die **Höchstzahl gleichzeitig im Urlaub** zählt Überstundenfrei (eingetragen oder beantragt) wie Urlaub. Nur
   ein **halber Tag ÜF** zählt dort nicht mit: ÜF **mit Uhrzeit**, wenn am selben Tag auch ein Dienst der Person
   eingetragen ist – die Person ist an dem Tag ja da. Steht ÜF mit Uhrzeit allein in der Zelle, fehlt die Person den
@@ -2478,6 +2491,7 @@ direkt ein: bei der Person im Reiter „Zeiten & Urlaub“ oder in der Urlaubspl
   Schutzfrist oder ein Beschäftigungsverbot erst später eingetragen, ersetzt **„Schutzfristen eintragen“** bzw.
   **„Beschäftigungsverbot eintragen“** eine ganztägige Fortbildung oder Schule ohne Uhrzeit nach derselben Rückfrage wie
   Dienste; die Fortbildung eines Pflichttermins oder eine mit Uhrzeit bleibt stehen.
+- Ein genehmigter **Antrag auf Fortbildung oder Schule** (unter „Mein Urlaub“) bucht genau so wie dieses Fenster.
 - **Fortbildung und Schule** stehen als ganze Tage **ohne Uhrzeit** im Plan: Das Stundenkonto bekommt die Sollstunden
   des Tages, Urlaub wird nicht genommen, und sie zählen in keiner Urlaubsliste („Alle Anträge und Urlaube“,
   Urlaubskonto). Eine Fortbildung mit Uhrzeit oder „Ganze Dauer anrechnen“ wird weiter im Dienstplan eingetragen. So
@@ -2521,7 +2535,7 @@ auf dem Server, die Druckansicht (A4 quer) zeigt dasselbe.
   aus Anträgen, „direkt eingetragen“ nur die übrigen. Schließzeiten erscheinen nur ohne Status-Filter.
 
 Im **Jahreskalender** (Mehr → Kalender) sehen Leitung, Träger und wer Urlaub plant die **offenen Anträge** schraffiert
-und heller als genehmigten Urlaub (grün Urlaub, türkis ÜF), mit dem Text „beantragt: …“ (Zeitraum, Tage, beantragt
+und heller als genehmigten Urlaub (grün Urlaub, türkis ÜF, hellblau Fortbildung/Schule), mit dem Text „beantragt: …“ (Zeitraum, Tage, beantragt
 am) als Tooltip und beim Anklicken des Tages. Genehmigte Anträge sind normaler Urlaub, abgelehnte und zurückgezogene
 erscheinen nicht. Der Schalter **„Anträge zeigen“** (voreingestellt an) merkt sich jedes Gerät. Ist eine Höchstzahl
 eingestellt, markiert die Zeile **„über Höchstzahl“** die Tage, an denen eingetragener Urlaub und offene Anträge

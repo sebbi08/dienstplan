@@ -5,6 +5,7 @@ import { de } from '~/locales/de'
 import { showsComingYear } from '~/utils/comingYear'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatNumber } from '~/utils/format'
+import { requestKindBadge } from '~/utils/leaveRequestKinds'
 import { carryForecastLabel, leaveShortLine, openLeaveDays } from '~/utils/leaveSummary'
 import { specialDays, specialLeaveReasonText, specialRanges } from '~/utils/specialLeave'
 
@@ -76,7 +77,7 @@ const blocks = computed(() => {
       <ul class="space-y-1 text-sm">
         <li v-for="request in newDecisions" :key="request.id" class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>{{ formatDate(request.startDate) }} – {{ formatDate(request.endDate) }}</span>
-          <UBadge v-if="request.kind === 'overtime_off'" color="secondary" variant="soft" :label="de.leaveRequests.kinds.overtime_off" />
+          <UBadge v-if="requestKindBadge(request.kind)" color="secondary" variant="soft" :label="requestKindBadge(request.kind)!" />
           <UBadge :color="request.status === 'approved' ? 'success' : 'error'" variant="soft" :label="de.leaveRequests.status[request.status]" />
           <span v-if="request.decidedBy" class="text-xs text-gray-600">{{ de.leaveRequests.decidedBy(request.decidedBy) }}</span>
           <span v-if="request.decisionNote" class="text-xs text-gray-700">„{{ request.decisionNote }}“</span>

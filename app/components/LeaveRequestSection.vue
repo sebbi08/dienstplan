@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { todayIso, weekday } from '#shared/domain/dates'
-import { formatDuration, formatSignedDuration } from '#shared/domain/time'
+import { formatSignedDuration } from '#shared/domain/time'
 import type { LeaveRequestDto, LeaveRequestKind, LeaveRequestPreviewDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
-import { formatDate, formatDayShort, formatNumber } from '~/utils/format'
+import { formatDate, formatDayShort } from '~/utils/format'
 import { dayModeItems, rangeFor, switchDayMode, type DayMode } from '~/utils/leaveEntry'
+import { previewLine, requestKindBadge, requestKindHint, requestKindItems } from '~/utils/leaveRequestKinds'
 
 /**
- * "Urlaub beantragen" (Urlaub or Überstundenfrei, whole days; „Ein Tag“ sends from = to = „Am“, „Mehrere Tage“ Von and
+ * "Urlaub beantragen" (Urlaub, Überstundenfrei, Fortbildung or Schule, whole days; „Ein Tag“ sends from = to = „Am“, „Mehrere Tage“ Von and
  * Bis) and the own requests with their status (only shown while the module is active).
  */
 const emit = defineEmits<{ changed: [] }>()
@@ -41,7 +42,6 @@ const period = computed(() => rangeFor(form.mode, form))
 function setMode(mode: DayMode) {
   if (mode !== form.mode) Object.assign(form, switchDayMode(mode, form), { mode })
 }
-const kindItems = (['vacation', 'overtime_off'] as const).map(kind => ({ label: de.leaveRequests.kinds[kind], value: kind }))
 const preview = ref<LeaveRequestPreviewDto | null>(null)
 const previewError = ref('')
 // Only the answer to the latest date choice is shown (quick changes may answer out of order).
@@ -81,8 +81,8 @@ const STATUS_COLOR = { open: 'warning', approved: 'success', rejected: 'error', 
   <section class="space-y-4 rounded-lg bg-white p-4 ring-1 ring-gray-200">
     <form class="space-y-3" @submit.prevent="send">
       <h2 class="font-semibold">{{ de.leaveRequests.titles[form.kind] }}</h2>
-      <UFormField :label="de.leaveRequests.kind" :hint="form.kind === 'overtime_off' ? de.leaveRequests.kindHint : undefined">
-        <URadioGroup v-model="form.kind" orientation="horizontal" :items="kindItems" />
+      <UFormField :label="de.leaveRequests.kind" :hint="requestKindHint(form.kind)">
+        <URadioGroup v-model="form.kind" orientation="horizontal" :items="requestKindItems" />
       </UFormField>
       <UFormField :label="de.dayMode.label">
         <URadioGroup :model-value="form.mode" orientation="horizontal" :items="dayModeItems" @update:model-value="setMode($event as DayMode)" />
@@ -97,7 +97,7 @@ const STATUS_COLOR = { open: 'warning', approved: 'success', rejected: 'error', 
       </div>
       <p v-if="previewError" class="text-sm text-red-700">{{ previewError }}</p>
       <p v-else-if="preview" class="text-sm">
-        {{ de.leaveRequests.preview(preview.workdays) }}<template v-if="preview.minutesTaken !== undefined">, {{ de.leaveRequests.minutesTaken(formatDuration(preview.minutesTaken)) }}</template><template v-if="preview.availableAfter !== null">, {{ de.leaveRequests.availableAfter(formatNumber(preview.availableAfter)) }}</template>
+        {{ previewLine(preview, form.kind) }}
         <template v-if="preview.balanceAfter !== undefined"><br>{{ de.leaveRequests.balanceAfter(formatSignedDuration(preview.balanceAfter)) }}</template>
       </p>
       <p v-if="preview?.overLimitDates.length" class="text-sm font-medium text-amber-700">
@@ -113,7 +113,7 @@ const STATUS_COLOR = { open: 'warning', approved: 'success', rejected: 'error', 
         <li v-for="request in requests" :key="request.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
           <span>{{ formatDate(request.startDate) }} – {{ formatDate(request.endDate) }}</span>
           <span class="text-gray-500">{{ de.leaveRequests.preview(request.workdays) }}</span>
-          <UBadge v-if="request.kind === 'overtime_off'" color="secondary" variant="soft" :label="de.leaveRequests.kinds.overtime_off" />
+          <UBadge v-if="requestKindBadge(request.kind)" color="secondary" variant="soft" :label="requestKindBadge(request.kind)!" />
           <UBadge :color="STATUS_COLOR[request.status]" variant="soft" :label="de.leaveRequests.status[request.status]" />
           <span v-if="request.decidedBy && request.status !== 'withdrawn'" class="text-xs text-gray-500">{{ de.leaveRequests.decidedBy(request.decidedBy) }}</span>
           <span v-if="request.decisionNote" class="text-xs text-gray-600">„{{ request.decisionNote }}“</span>

@@ -8,8 +8,8 @@ der Mitarbeitenden.
 > **Nur Träger:** Ob es Urlaubsanträge gibt, stellt der Träger unter **Mehr → Einstellungen → Mitarbeitende →
 > Urlaubsanträge** ein (gilt für alle Einrichtungen).
 
-Ist das eingeschaltet, beantragen Mitarbeitende ihren Urlaub selbst unter **„Mein Urlaub“** – als **Urlaub** oder als
-**Überstundenfrei**. Beantragt werden immer ganze Tage. Wer die Anträge entscheidet, legt der Träger auf der Seite
+Ist das eingeschaltet, beantragen Mitarbeitende ihren Urlaub selbst unter **„Mein Urlaub“** – als **Urlaub**,
+**Überstundenfrei**, **Fortbildung** oder **Schule**. Beantragt werden immer ganze Tage. Wer die Anträge entscheidet, legt der Träger auf der Seite
 **Rechte und Rollen** mit dem Schalter „Urlaub: planen und genehmigen“ fest.
 
 ## Urlaubsanträge entscheiden
@@ -21,6 +21,11 @@ Offene Anträge siehst du oben im Menü an der Zahl bei **Urlaubsplanung**, zum 
    Urlaub, steht dort „Über der Höchstzahl am: …“.
 3. Klicke auf **„Genehmigen“** – der Urlaub (bzw. „ÜF“) wird gleich in den Dienstplan eingetragen. Oder klicke auf
    **„Ablehnen“** und gib freiwillig einen Grund an.
+
+Anträge auf **Fortbildung** oder **Schule** tragen ein Abzeichen mit der Art. Beim Genehmigen werden die Tage genau so
+eingetragen wie mit „Abwesenheit eintragen“ (siehe unten): ganze Tage ohne Uhrzeit, kein Urlaub, das Stundenkonto bekommt
+die Sollstunden. Für die Höchstzahl im Urlaub zählen sie nicht. Einen genehmigten Antrag ändert oder entfernt ihr wie
+jede eingetragene Abwesenheit („Bearbeiten“ / „Entfernen“).
 
 Die Person sieht die Antwort unter „Mein Urlaub“ und in „Offen für dich“. Den eigenen Antrag entscheidet jemand anderes –
 nur der Träger entscheidet auch seinen eigenen. Im Reiter **„Alle Anträge und Urlaube“** findest du alle Anträge und Urlaubstage eines Jahres mit Filtern und

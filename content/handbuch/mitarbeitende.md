@@ -62,14 +62,16 @@ offen, fehlt der Kasten.
 ## Urlaub beantragen
 
 1. Öffne **Meins → Mein Urlaub**.
-2. Wähle, was du beantragen möchtest: **Urlaub** oder **Überstundenfrei**.
+2. Wähle, was du beantragen möchtest: **Urlaub**, **Überstundenfrei**, **Fortbildung** oder **Schule**.
 3. Wähle **„Ein Tag“** oder **„Mehrere Tage“**. Bei einem Tag gibst du das Datum bei **Am** an, bei mehreren Tagen
    **Von** und **Bis**. Die Vorschau zeigt, wie viele Tage es sind und wie viel Urlaub danach übrig bleibt (bei
-   Überstundenfrei: wie viele Stunden vom Stundenkonto abgehen).
+   Überstundenfrei: wie viele Stunden vom Stundenkonto abgehen; bei Fortbildung und Schule nur die Arbeitstage –
+   sie kosten keinen Urlaub, dein Stundenkonto bekommt an diesen Tagen die Sollstunden).
 4. Tippe auf **„Antrag stellen“**.
 
 Unter **„Meine Anträge“** siehst du, ob dein Antrag offen, genehmigt oder abgelehnt ist. Die Antwort steht auch in
-„Offen für dich“. Einen offenen Antrag kannst du mit **„Zurückziehen“** zurücknehmen. Oben auf der Seite steht, wie
+„Offen für dich“. Einen offenen Antrag kannst du mit **„Zurückziehen“** zurücknehmen; ist er schon genehmigt, sprich
+mit der Leitung – sie ändert oder entfernt die Tage dann im Dienstplan. Oben auf der Seite steht, wie
 viele Urlaubstage du noch frei hast.
 
 > **Tipp:** Urlaubsanträge gibt es nur, wenn eure Einrichtung sie eingeschaltet hat. Sonst sprich deinen Urlaub mit der

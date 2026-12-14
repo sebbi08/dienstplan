@@ -15,6 +15,18 @@ export const LEAVE_EXTRA_DAYS_MAX = 30
 /** Longest reason of an extra day entry (after trimming). */
 export const LEAVE_EXTRA_REASON_MAX = 200
 
+/**
+ * What staff request under „Mein Urlaub“ (shared/types/api.ts LeaveRequestKind): Urlaub (uses leave days),
+ * Überstundenfrei (taken from the balance), Fortbildung and Schule (no leave: whole days crediting the daily target, as
+ * „Abwesenheit eintragen“ writes them).
+ */
+export const LEAVE_REQUEST_KINDS = ['vacation', 'overtime_off', 'training', 'school'] as const
+
+/** Fortbildung and Schule: no leave; whole days without time, crediting the daily target (requested or entered). */
+export function isDayAbsenceKind(kind: string): kind is 'training' | 'school' {
+  return kind === 'training' || kind === 'school'
+}
+
 /** Whether `days` is a valid number of extra days: 0.5 to LEAVE_EXTRA_DAYS_MAX in steps of half a day. */
 export function isValidLeaveExtraDays(days: number): boolean {
   return Number.isFinite(days) && days >= 0.5 && days <= LEAVE_EXTRA_DAYS_MAX && Number.isInteger(days * 2)

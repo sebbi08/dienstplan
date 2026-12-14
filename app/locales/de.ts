@@ -3,7 +3,7 @@ import type { SlotState } from '#shared/domain/dayOverview'
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '#shared/domain/longAbsence'
 import type { Qualification, StaffingMethod } from '#shared/domain/staffing/types'
 import type { CoverageMode } from '#shared/domain/warnings'
-import type { GroupColor, MeetingKind, StaffingEstimateReason } from '#shared/types/api'
+import type { GroupColor, LeaveRequestKind, MeetingKind, StaffingEstimateReason } from '#shared/types/api'
 
 const days = (count: number) => (count === 1 ? '1 Tag' : `${count.toLocaleString('de-DE')} Tage`)
 /** „1 Schließtag“ / „15 Schließtage“ (half days possible). */
@@ -188,7 +188,7 @@ export const de = {
   leavePlanning: {
     title: 'Urlaubsplanung', countRow: 'im Urlaub',
     overLimit: (count: number, limit: number) => `${count} Personen im Urlaub – erlaubt sind ${limit}`,
-    limit: 'Höchstzahl gleichzeitig im Urlaub', limitHint: 'Leer = keine Grenze. Gezählt werden genehmigter Urlaub und offene Anträge, Schließzeiten nicht.',
+    limit: 'Höchstzahl gleichzeitig im Urlaub', limitHint: 'Leer = keine Grenze. Gezählt werden genehmigter Urlaub, ÜF und offene Anträge dafür – Fortbildung, Schule und Schließzeiten nicht.',
     openRequests: 'Offene Anträge', noOpenRequests: 'Keine offenen Anträge.',
     range: (from: string, to: string, days: number) => `${from} – ${to} (${workdays(days)})`,
     overLimitDays: (days: string) => `Über der Höchstzahl am: ${days}`,
@@ -211,7 +211,8 @@ export const de = {
     tabPlanning: 'Planung', tabAll: 'Alle Anträge und Urlaube', tabsLabel: 'Ansicht',
     title: (year: number) => `Alle Anträge und Urlaube ${year}`,
     employee: 'Mitarbeiter:in', kind: 'Art', status: 'Status', all: 'alle',
-    kinds: { vacation: 'Urlaub', special_leave: 'Sonderurlaub', overtime_off: 'ÜF' },
+    // Fortbildung and Schule only as requests (their days are no leave, so never among the „Urlaubstage“ or the filter).
+    kinds: { vacation: 'Urlaub', special_leave: 'Sonderurlaub', overtime_off: 'ÜF', training: 'Fortbildung', school: 'Schule' },
     statuses: { open: 'offen', approved: 'genehmigt', rejected: 'abgelehnt', withdrawn: 'zurückgezogen', direct: 'direkt eingetragen' },
     requests: 'Anträge', noRequests: 'Keine Anträge.',
     period: 'Zeitraum', days: 'Tage', createdAt: 'gestellt am', decided: 'entschieden von/am', reason: 'Ablehnungsgrund',
@@ -229,11 +230,15 @@ export const de = {
   },
   leaveRequests: {
     from: 'Von', to: 'Bis', note: 'Bemerkung (optional)', send: 'Antrag stellen',
-    titles: { vacation: 'Urlaub beantragen', overtime_off: 'Überstundenfrei beantragen' },
+    titles: { vacation: 'Urlaub beantragen', overtime_off: 'Überstundenfrei beantragen', training: 'Fortbildung beantragen', school: 'Schule beantragen' },
     kind: 'Was möchtest du beantragen?',
-    kinds: { vacation: 'Urlaub', overtime_off: 'Überstundenfrei' },
+    kinds: { vacation: 'Urlaub', overtime_off: 'Überstundenfrei', training: 'Fortbildung', school: 'Schule' },
     kindHint: 'Überstundenfrei nimmt keine Urlaubstage – die Stunden gehen von deinem Stundenkonto ab. Beantragt werden ganze Tage.',
+    /** Fortbildung and Schule: booked like „Abwesenheit eintragen“ does (whole days crediting the daily target). */
+    dayKindHint: 'Fortbildung und Schule nehmen keine Urlaubstage – dein Stundenkonto bekommt an diesen Tagen die Sollstunden. Beantragt werden ganze Tage.',
     preview: workdays,
+    /** After the working days of a Fortbildung or Schule request („3 Arbeitstage, kein Urlaub“). */
+    noLeave: 'kein Urlaub',
     availableAfter: (days: string) => `danach noch ${days} Tage Urlaub`,
     minutesTaken: (hours: string) => `${hours} Std. vom Stundenkonto`,
     balanceAfter: (hours: string) => `Stundenkonto danach: ${hours} Std.`,
@@ -486,7 +491,7 @@ export const de = {
     replaceConfirm: (count: number) => `An ${count === 1 ? '1 Tag' : `${count} Tagen`} stehen schon Einträge im Dienstplan. Sie werden durch die Abwesenheit ersetzt. Fortfahren?`,
     removeConfirm: (count: number) => `An ${count === 1 ? '1 Tag' : `${count} Tagen`} steht noch mehr im Dienstplan (z. B. ein Dienst neben ÜF mit Uhrzeit). Beim Entfernen werden alle Einträge dieser Tage gelöscht. Fortfahren?`,
     // Open leave requests (Leitung, Träger, leave planners only).
-    requested: 'beantragt', requestedOvertimeOff: 'beantragt (Überstundenfrei)', showRequests: 'Anträge zeigen',
+    requested: 'beantragt', requestedOvertimeOff: 'beantragt (Überstundenfrei)', requestedTraining: 'beantragt (Fortbildung / Schule)', showRequests: 'Anträge zeigen',
     requestText: (kind: string, period: string, count: number, date: string) => `beantragt: ${kind} ${period}, ${days(count)}, beantragt am ${date}`,
     toPlanning: 'Zur Urlaubsplanung',
     requestsHint: 'Schraffiert: offene Urlaubsanträge. Genehmigte erscheinen als Urlaub, abgelehnte und zurückgezogene gar nicht.',
@@ -1053,8 +1058,11 @@ export const de = {
     weekendFree: (saturday: string, sunday: string) => `Sa/So ${saturday}–${sunday} frei`,
     /** The own leave request on the day (a hint only, the plan stays as released). */
     leaveHint: {
-      open: { vacation: 'Urlaub beantragt', overtime_off: 'ÜF beantragt' },
-      approved: { vacation: 'Urlaub genehmigt – wird noch eingetragen', overtime_off: 'ÜF genehmigt – wird noch eingetragen' },
+      open: { vacation: 'Urlaub beantragt', overtime_off: 'ÜF beantragt', training: 'Fortbildung beantragt', school: 'Schule beantragt' },
+      approved: {
+        vacation: 'Urlaub genehmigt – wird noch eingetragen', overtime_off: 'ÜF genehmigt – wird noch eingetragen',
+        training: 'Fortbildung genehmigt – wird noch eingetragen', school: 'Schule genehmigt – wird noch eingetragen',
+      },
     },
     balanceDetails: 'Mehr zum Stundenkonto', balanceDetailsHide: 'Weniger anzeigen',
   },
@@ -4500,7 +4508,7 @@ export const de = {
     openRequests: (count: number) => (count === 1
       ? 'Ein offener Urlaubsantrag überschneidet sich mit diesem Zeitraum – bitte entscheiden:'
       : `${count} offene Urlaubsanträge überschneiden sich mit diesem Zeitraum – bitte entscheiden:`),
-    requestKinds: { vacation: 'Urlaub', overtime_off: 'Überstundenfrei' } as Record<'vacation' | 'overtime_off', string>,
+    requestKinds: { vacation: 'Urlaub', overtime_off: 'Überstundenfrei', training: 'Fortbildung', school: 'Schule' } as Record<LeaveRequestKind, string>,
     stampedDays: (days: number) => `An ${days === 1 ? '1 Tag' : `${days} Tagen`} im Zeitraum wurde gestempelt. Im Stundenkonto zählt dort wie bei „Krank“ das Tagessoll, nicht die gestempelte Zeit – stimmt „Von“?`,
     dutyLine: (date: string, label: string) => `${date}: ${label}`,
     // The line below the plan.

@@ -16,6 +16,7 @@ import { isValidIsoDate } from '../shared/domain/dates'
 import { DOCUMENT_SCOPES } from '../shared/domain/documentTargets'
 import { FORM_KINDS, FORM_LIMITS } from '../shared/domain/forms'
 import { KNOWLEDGE_KINDS, KNOWLEDGE_LIMITS } from '../shared/domain/knowledge'
+import { LEAVE_REQUEST_KINDS } from '../shared/domain/leave'
 import { LEAVE_FORFEIT_TEXT_MAX } from '../shared/domain/leaveForfeit'
 import { STORED_LONG_ABSENCE_REASONS } from '../shared/domain/longAbsence'
 import { EMPLOYMENT_BAN_KINDS, MATERNITY_NOTE_MAX } from '../shared/domain/maternity'
@@ -460,7 +461,8 @@ export const leaveForfeitSettingsSchema = z.object({
   day: z.number().int().min(1).max(31), month: z.number().int().min(1).max(12), text: z.string().max(LEAVE_FORFEIT_TEXT_MAX),
 })
 export const leaveForfeitReadSchema = z.object({ year: z.number().int().min(2000).max(2100) })
-const leaveRequestKind = z.enum(['vacation', 'overtime_off']).default('vacation')
+/** „Mein Urlaub“: Urlaub, Überstundenfrei, Fortbildung, Schule (shared/domain/leave.ts). */
+const leaveRequestKind = z.enum(LEAVE_REQUEST_KINDS).default('vacation')
 export const leaveRangeQuery = z.object({ from: isoDate, to: isoDate, kind: leaveRequestKind })
 export const leaveRequestSchema = z.object({ from: isoDate, to: isoDate, note: z.string().max(300), kind: leaveRequestKind })
 export const leaveDecisionSchema = z.object({ approve: z.boolean(), note: z.string().max(300), overwrite: z.boolean() })
