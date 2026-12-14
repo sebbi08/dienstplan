@@ -123,12 +123,43 @@ Damit jemand die App am eigenen Handy oder Computer nutzen kann, braucht die Per
 
 1. Öffne **Mitarbeitende**, tippe auf den Namen und wähle den Reiter **„Zugang“**.
 2. Klicke auf **„Zugang einrichten“**. Der Benutzername ist schon vorgeschlagen.
-3. Vergib ein **Startpasswort** (mindestens 8 Zeichen) und wähle die Rolle: **Mitarbeiter**, **Gruppenleitung** oder
+3. Vergib ein **Startpasswort** (mindestens 12 Zeichen) und wähle die Rolle: **Mitarbeiter**, **Gruppenleitung** oder
    **Leitung**.
 4. Gib der Person Benutzername und Startpasswort. Bei der ersten Anmeldung muss sie ein eigenes Passwort wählen.
 
 Für das **Kita-Tablet** legst du ein eigenes Konto an: **Mehr → Benutzer & Rechte**, Reiter **„Benutzer“**, dann
 **„Benutzer anlegen“** mit der Rolle **Stempel-Tablet**. Melde das Tablet mit diesem Konto an.
+
+## Zweiter Anmeldeschritt (Code vom Handy)
+
+Für **Träger** und **Leitung** ist der zweite Anmeldeschritt Pflicht: Zur Anmeldung gehört außer dem Passwort ein
+6-stelliger Code aus einer App auf dem Handy. Wer schon einen Zugang hatte, sieht nach dem Update oben auf jeder Seite
+„Bitte richte bis … den zweiten Anmeldeschritt ein“ – du hast 14 Tage Zeit. Danach geht es erst nach der Einrichtung
+weiter. Neue Leitungen richten ihn gleich bei der ersten Anmeldung ein. Für Gruppenleitung und Mitarbeiter ist er
+freiwillig.
+
+1. **App installieren:** Lade auf deinem Handy eine Authenticator-App herunter, zum Beispiel **Google Authenticator**
+   oder **Microsoft Authenticator**. Beide sind kostenlos (App Store auf dem iPhone, Google Play auf Android).
+2. Öffne in der Dienstplan-App **Anmeldung & Geräte** (oben neben „Passwort ändern“, auf dem Handy unten im Menü) und
+   klicke auf **„Einrichten“**.
+3. **QR-Code scannen:** Tippe in der Authenticator-App auf **„+“** bzw. **„Konto hinzufügen“** und richte die Kamera auf
+   den QR-Code am Bildschirm. Klappt das nicht, tippe den Schlüssel unter dem QR-Code von Hand ein.
+4. Die App zeigt jetzt bei „Dienstplan“ einen **6-stelligen Code**, der alle 30 Sekunden wechselt. Gib ihn ein und
+   klicke auf **„Bestätigen“**.
+5. **Codes aufschreiben:** Du siehst 10 **Wiederherstellungs-Codes** – nur dieses eine Mal. Schreib sie auf oder klicke
+   auf **„Drucken“** und bewahre das Blatt sicher auf, aber nicht beim Handy. Setze dann das Häkchen **„Ich habe die
+   Codes aufgeschrieben“** und klicke auf **„Fertig“**.
+
+Ab jetzt fragt die Anmeldung nach dem Passwort nach dem Code aus der App. Öffne die App, schau bei „Dienstplan“ nach und
+tippe die 6 Ziffern ein.
+
+**Handy verloren oder gewechselt?** Klicke bei der Anmeldung auf **„Wiederherstellungs-Code verwenden“** und gib einen
+deiner aufgeschriebenen Codes ein. Jeder Code gilt nur einmal. Bitte danach den Träger, den zweiten Anmeldeschritt
+zurückzusetzen, und richte ihn mit dem neuen Handy wieder ein.
+
+Nur der **Träger** kann den zweiten Anmeldeschritt einer anderen Person zurücksetzen: **Mitarbeitende → Name → Reiter
+„Zugang“** oder **Mehr → Benutzer & Rechte**, dann **„Zweiten Anmeldeschritt zurücksetzen“**. Tu das nur, wenn die
+Person selbst darum bittet. Die Leitung kann das nicht.
 
 ## PINs für das Kita-Tablet
 

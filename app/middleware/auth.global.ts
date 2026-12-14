@@ -29,7 +29,8 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   }
   const { can } = useCan()
   const target = accountRedirect(to.path, {
-    mustChangePassword: user.value.mustChangePassword, can, role: user.value.role, employeeId: user.value.employeeId ?? null,
+    mustChangePassword: user.value.mustChangePassword, twoFactor: user.value.twoFactor, can, role: user.value.role,
+    employeeId: user.value.employeeId ?? null,
   })
   return target ? navigateTo(target) : undefined
 })

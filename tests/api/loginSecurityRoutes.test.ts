@@ -208,6 +208,26 @@ describe('the sign-out after an hour without activity', () => {
     })
     expect(await refusal(() => call('notifications', fake))).toEqual([401, 'session_idle'])
   })
+
+  it('counts loading a page in the browser as activity, but never revives an ended session', async () => {
+    const { notePageActivity } = await import('../../server/utils/auth')
+    const leitung = addUser(db, 'leitung', 'admin')
+    const page = event(sessionOf(leitung, { loggedInAt: minutesAgo(30), lastActiveAt: minutesAgo(30) }))
+    await notePageActivity(page as unknown as H3Event)
+    expect(page.writes).toBe(1)
+    expect(Date.now() - Date.parse(page.session.lastActiveAt!)).toBeLessThan(5_000)
+    await notePageActivity(page as unknown as H3Event)
+    expect(page.writes).toBe(1)
+
+    const idle = event(sessionOf(leitung, { loggedInAt: minutesAgo(90), lastActiveAt: minutesAgo(61) }))
+    await notePageActivity(idle as unknown as H3Event)
+    expect(idle.writes).toBe(0)
+    expect(await refusal(() => call('notifications', idle))).toEqual([401, 'session_idle'])
+
+    const nobody = event({})
+    await notePageActivity(nobody as unknown as H3Event)
+    expect(nobody.writes).toBe(0)
+  })
 })
 
 describe('„Auf allen anderen Geräten abmelden“', () => {

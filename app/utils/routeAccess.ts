@@ -1,5 +1,6 @@
 // The permission type imported relative; shared values through `#shared` (the tests resolve it as Nuxt does).
 import type { PermissionKey } from '../../shared/domain/permissions'
+import type { TwoFactorStatus } from '../../shared/domain/loginSecurity'
 import type { Role } from '../../shared/types/api'
 import { handbookPageAccess } from '#shared/domain/handbookAccess'
 import { PLAN_EDITOR_QUERY } from '#shared/domain/tablet'
@@ -169,15 +170,24 @@ export function tabletOnlyPage(path: string): boolean {
 
 export interface AccountViewer {
   mustChangePassword: boolean
+  /** The second sign-in step: 'required' sends every page to its setup (after the password change). */
+  twoFactor?: TwoFactorStatus
   can: (key: PermissionKey) => boolean
   /** For the handbook and the staff guide, which hang on the role and the linked employee (handbookPageAccess). */
   role?: Role
   employeeId?: number | null
 }
 
-/** Where a signed-in account (not the tablet) goes instead of `path`; undefined when it may open the page. */
+/** The page of the second sign-in step (setup, Wiederherstellungs-Codes, „Auf allen anderen Geräten abmelden“). */
+export const TWO_FACTOR_PATH = '/account/two-factor'
+
+/**
+ * Where a signed-in account (not the tablet) goes instead of `path`; undefined when it may open the page. A forced
+ * password change comes first, then a second step that must be set up (the server refuses everything else meanwhile).
+ */
 export function accountRedirect(path: string, viewer: AccountViewer): string | undefined {
   if (viewer.mustChangePassword && path !== '/account/password') return '/account/password'
+  if (viewer.twoFactor === 'required' && !viewer.mustChangePassword && path !== TWO_FACTOR_PATH) return TWO_FACTOR_PATH
   if (tabletOnlyPage(path)) return '/'
   // The handbook (Träger, Leitung) and the staff guide (a linked employee, Träger, Leitung) with their printouts – also
   // when the PDF route renders them with the requester's cookie.

@@ -7,7 +7,8 @@ import { HANDBOOK_PATH, helpMenu, STAFF_GUIDE_PATH } from '~/utils/handbook'
 import { pathAfterFacilitySwitch } from '~/utils/facilitySwitch'
 import { isEntryActive, isGroupActive, navMenu, navLabelWithCount, type NavEntry, type NavMenu } from '~/utils/navMenu'
 import { menuButtonLabel } from '~/utils/openItems'
-import { isPlanEditorView } from '~/utils/routeAccess'
+import { isPlanEditorView, TWO_FACTOR_PATH } from '~/utils/routeAccess'
+import { formatDate } from '~/utils/format'
 import { TABLET_START_PATH } from '~/utils/tabletBack'
 import { unlockBarShown } from '~/utils/tabletLock'
 import type { DropdownMenuItem } from '@nuxt/ui'
@@ -102,6 +103,8 @@ const toItems = (entries: NavEntry[]): DropdownMenuItem[] =>
   entries.map(entry => ({ label: entry.label, to: entry.to, active: isEntryActive(route.path, entry) }))
 // Passwort ändern sits under "Mehr" for Leitung/Träger, set apart from the pages ("Mehr" is active on it, too).
 const passwordEntry: NavEntry = { label: de.nav.password, to: '/account/password', match: '/account/password' }
+// „Anmeldung & Geräte“ beside it: the second sign-in step and „Auf allen anderen Geräten abmelden“ (never the tablet).
+const twoFactorEntry: NavEntry = { label: de.nav.twoFactor, to: TWO_FACTOR_PATH, match: TWO_FACTOR_PATH }
 // „Handbuch“ (Träger, Leitung) beside it under "Mehr", „Anleitung“ (with a linked employee) set apart under "Meins";
 // on phones both sit in the panel's footer with „Passwort ändern“ (app/utils/handbook.ts helpMenu).
 const help = computed(() => helpMenu({ role: user.value?.role ?? 'observer', employeeId: user.value?.employeeId ?? null }))
@@ -112,9 +115,10 @@ const moreItems = computed<DropdownMenuItem[][]>(() => [
   [
     ...(help.value.handbook ? toItems([handbookEntry]).map(item => ({ ...item, icon: 'i-lucide-book-open' })) : []),
     ...toItems([passwordEntry]).map(item => ({ ...item, icon: 'i-lucide-key-round' })),
+    ...toItems([twoFactorEntry]).map(item => ({ ...item, icon: 'i-lucide-shield-check' })),
   ],
 ].filter(group => group.length))
-const moreEntries = computed(() => [...menu.value.more, ...(help.value.handbook ? [handbookEntry] : []), passwordEntry])
+const moreEntries = computed(() => [...menu.value.more, ...(help.value.handbook ? [handbookEntry] : []), passwordEntry, twoFactorEntry])
 const mineItems = computed<DropdownMenuItem[][]>(() => [
   toItems(menu.value.mine),
   ...(help.value.guide ? [toItems([guideEntry]).map(item => ({ ...item, icon: 'i-lucide-life-buoy' }))] : []),
@@ -151,6 +155,11 @@ const tabletChildren = computed(() => user.value?.role === 'terminal'
 const tabletNav = computed(() => isTerminal.value && route.path !== TABLET_START_PATH)
 
 const pageFacility = usePageFacility()
+/** The deadline of the second step's transition period as „TT.MM.JJJJ“ while the account has not set it up yet. */
+const twoFactorBanner = computed(() => (user.value?.twoFactor === 'due' && user.value.twoFactorDeadline && route.path !== TWO_FACTOR_PATH
+  ? formatDate(user.value.twoFactorDeadline)
+  : null))
+
 async function logout() {
   await clear()
   // The next login in this tab must not send the previous account's facility.
@@ -208,6 +217,7 @@ async function logout() {
         <div class="ml-auto items-center gap-2 text-sm" :class="isTerminal ? 'flex' : 'hidden md:flex'">
           <span class="text-gray-500" :class="tight ? 'hidden 2xl:inline' : ''">{{ user?.username }}</span>
           <UButton v-if="!isTerminal && !tight" size="xs" color="neutral" variant="ghost" to="/account/password" :label="de.nav.password" />
+          <UButton v-if="!isTerminal && !tight" size="xs" color="neutral" variant="ghost" :to="TWO_FACTOR_PATH" :label="de.nav.twoFactor" />
           <UButton
             size="xs" color="neutral" variant="outline" :label="de.nav.logout" :title="`${de.nav.signedInAs} ${user?.username ?? ''}`"
             :class="tight ? 'hidden 2xl:inline-flex' : ''" @click="logout"
@@ -250,12 +260,21 @@ async function logout() {
           <UButton v-if="help.handbook" color="neutral" variant="ghost" icon="i-lucide-book-open" :to="HANDBOOK_PATH" :label="de.nav.handbook" @click="menuOpen = false" />
           <UButton v-if="help.guide" color="neutral" variant="ghost" icon="i-lucide-life-buoy" :to="STAFF_GUIDE_PATH" :label="de.nav.guide" @click="menuOpen = false" />
           <UButton color="neutral" variant="ghost" icon="i-lucide-key-round" to="/account/password" :label="de.nav.password" @click="menuOpen = false" />
+          <UButton color="neutral" variant="ghost" icon="i-lucide-shield-check" :to="TWO_FACTOR_PATH" :label="de.nav.twoFactor" @click="menuOpen = false" />
           <UButton color="neutral" variant="outline" icon="i-lucide-log-out" :label="de.nav.logout" @click="logout" />
         </div>
       </template>
     </USlideover>
+    <!-- The transition period of the second sign-in step: on every page until it is set up (or the deadline is over). -->
+    <div v-if="twoFactorBanner" class="mx-auto max-w-[1800px] px-4 pt-4 print:hidden" data-testid="two-factor-banner">
+      <UAlert
+        color="warning" variant="soft" icon="i-lucide-shield-alert" :title="de.twoFactor.banner(twoFactorBanner)"
+        :actions="[{ label: de.twoFactor.bannerButton, to: TWO_FACTOR_PATH, color: 'warning', variant: 'solid' }]"
+      />
+    </div>
     <main class="mx-auto max-w-[1800px] p-4">
       <slot />
     </main>
+    <IdleWarning v-if="loggedIn && user?.idleLogout" />
   </div>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
+import { BACKGROUND_HEADERS } from '#shared/domain/loginSecurity'
 import { PIN_LENGTH } from '#shared/domain/pin'
 import { SIGN_UNLOCK_IDLE_MS } from '#shared/domain/signRequests'
 import { formatTime } from '#shared/domain/time'
@@ -36,7 +37,10 @@ const offlineWithoutStorage = computed(() => onTablet.value && !offlineStamps.av
  */
 async function refresh() {
   try {
-    const list = await $fetch<TerminalPersonDto[]>('/api/terminal/status', { timeout: onTablet.value ? REQUEST_TIMEOUT_MS : undefined })
+    // Also every 30 seconds by itself: a background request (no activity of a person, shared/domain/loginSecurity.ts).
+    const list = await $fetch<TerminalPersonDto[]>('/api/terminal/status', {
+      timeout: onTablet.value ? REQUEST_TIMEOUT_MS : undefined, headers: BACKGROUND_HEADERS,
+    })
     people.value = list
     error.value = null
     if (onTablet.value) {

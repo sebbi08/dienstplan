@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
+import { BACKGROUND_HEADERS } from '#shared/domain/loginSecurity'
 import { KEEP_ALIVE_MIN_SECONDS, PLAN_EDITOR_QUERY, STATUS_POLL_SECONDS, unlockDeadline } from '#shared/domain/tablet'
 import type { TabletUnlockStatusDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -147,7 +148,7 @@ const offerPlanEdit = computed(() => planEdit.value !== null && isChildPagePath(
 /** The server's view of the unlock; changes nothing there. `unlocked: false` ends the unlock here (watch below). */
 async function pollStatus() {
   try {
-    const next = await $fetch<TabletUnlockStatusDto>('/api/terminal/children/status')
+    const next = await $fetch<TabletUnlockStatusDto>('/api/terminal/children/status', { headers: BACKGROUND_HEADERS })
     if (ending) return
     adopt(next)
     // A changed lock time applies at once; a lock from elsewhere needs no lock request from here.

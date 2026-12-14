@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { weekday } from '#shared/domain/dates'
+import { BACKGROUND_HEADERS } from '#shared/domain/loginSecurity'
 import { formatTime } from '#shared/domain/time'
 import { nowInBerlin } from '#shared/domain/timeRecords'
 import type { ChildCountsDto, ChildCountsLineDto } from '#shared/types/api'
@@ -18,7 +19,10 @@ import { formatDate } from '~/utils/format'
 const s = de.terminal.countsToday
 const REFRESH_MS = 60_000
 
-const { data, error, refresh } = await useFetch<ChildCountsDto>('/api/terminal/children/counts', { key: 'child-counts-today' })
+// Refreshed by itself: a background request (shared/domain/loginSecurity.ts).
+const { data, error, refresh } = await useFetch<ChildCountsDto>('/api/terminal/children/counts', {
+  key: 'child-counts-today', headers: BACKGROUND_HEADERS,
+})
 /** When the numbers came (the tablet's clock, Berlin time); set in the browser only. */
 const loadedAt = ref<number | null>(null)
 watch(data, () => (loadedAt.value = Date.now()))

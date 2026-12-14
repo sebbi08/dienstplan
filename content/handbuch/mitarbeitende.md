@@ -4,10 +4,15 @@
 
 1. Öffne die App im Browser deines Handys oder Computers.
 2. Gib deinen **Benutzernamen** und dein **Passwort** ein. Beides bekommst du von der Leitung.
-3. Beim ersten Anmelden wählst du ein eigenes Passwort (mindestens 8 Zeichen).
+3. Beim ersten Anmelden wählst du ein eigenes Passwort (mindestens 12 Zeichen). Tipp: Ein kurzer Satz aus vier, fünf
+   Wörtern ist lang genug und leicht zu merken.
 
 Dein Passwort änderst du jederzeit unter **Passwort ändern** (am Ende des Menüs). Nach 5 falschen Versuchen ist dein
-Konto 15 Minuten gesperrt.
+Konto 15 Minuten gesperrt. Wer Kinder- oder Personalakten sieht, wird nach **60 Minuten ohne Aktivität** abgemeldet;
+2 Minuten vorher fragt die App, ob du angemeldet bleiben willst.
+
+Warst du an einem fremden Computer angemeldet? Unter **Anmeldung & Geräte** meldest du dich mit **„Auf allen anderen
+Geräten abmelden“** überall sonst ab.
 
 Zugriffe auf Kinder- und Personalakten werden protokolliert: wer wann eine Akte geöffnet, geändert, gedruckt oder
 gelöscht hat (am Tablet die Person, die mit ihrer PIN aufgeschlossen hat), dazu Anmeldungen. Inhalte stehen darin nicht;
@@ -18,6 +23,30 @@ unterschreibst Dokumente. Unter **Passwort ändern** im Abschnitt **„Meine Tab
 Passwort selbst setzen, ändern oder zurücksetzen. Leicht zu erratende PINs wie 111111 oder 123456 gehen nicht. Die
 Leitung kann deine PIN ebenfalls setzen oder löschen.
 
+## Zweiter Anmeldeschritt (Code vom Handy)
+
+Du kannst deinen Zugang zusätzlich mit einem Code vom Handy schützen. Dann kommt niemand hinein, der nur dein Passwort
+kennt. Für dich ist das freiwillig; wenn du es einrichtest, fragt die Anmeldung danach immer nach dem Code.
+
+1. **App installieren:** Lade auf deinem Handy eine Authenticator-App herunter, zum Beispiel **Google Authenticator**
+   oder **Microsoft Authenticator**. Beide sind kostenlos (App Store auf dem iPhone, Google Play auf Android).
+2. Öffne in der Dienstplan-App **Anmeldung & Geräte** (oben neben „Passwort ändern“, auf dem Handy unten im Menü) und
+   klicke auf **„Einrichten“**.
+3. **QR-Code scannen:** Tippe in der Authenticator-App auf **„+“** bzw. **„Konto hinzufügen“** und richte die Kamera auf
+   den QR-Code am Bildschirm. Klappt das nicht, tippe den Schlüssel unter dem QR-Code von Hand ein.
+4. Die App zeigt jetzt bei „Dienstplan“ einen **6-stelligen Code**, der alle 30 Sekunden wechselt. Gib ihn ein und
+   klicke auf **„Bestätigen“**.
+5. **Codes aufschreiben:** Du siehst 10 **Wiederherstellungs-Codes** – nur dieses eine Mal. Schreib sie auf oder klicke
+   auf **„Drucken“** und bewahre das Blatt sicher auf, aber nicht beim Handy. Setze dann das Häkchen **„Ich habe die
+   Codes aufgeschrieben“** und klicke auf **„Fertig“**.
+
+Ab jetzt fragt die Anmeldung nach dem Passwort nach dem Code aus der App. Öffne die App, schau bei „Dienstplan“ nach und
+tippe die 6 Ziffern ein.
+
+**Handy verloren oder gewechselt?** Klicke bei der Anmeldung auf **„Wiederherstellungs-Code verwenden“** und gib einen
+deiner aufgeschriebenen Codes ein. Jeder Code gilt nur einmal. Bitte danach den Träger, den zweiten Anmeldeschritt
+zurückzusetzen, und richte ihn mit dem neuen Handy wieder ein.
+
 ## Das Menü am Handy
 
 Auf dem Handy steht oben nur der Knopf **Menü**. Die Zahl daran zeigt, wie viele Dinge auf dich warten. Ein Tipp öffnet
@@ -27,7 +56,7 @@ die Leiste mit allen Seiten:
   **Notizen**,
 - unter **Meins** deine eigenen Seiten: Zu unterschreiben, Mein Urlaub, Meine Pflichttermine, Meine Notfallkontakte,
   Meine Gespräche, Meine Unfälle, Dokumente und – falls es welche für dich gibt – Kontakte,
-- ganz unten diese **Anleitung**, **Passwort ändern** und **Abmelden**.
+- ganz unten diese **Anleitung**, **Passwort ändern**, **Anmeldung & Geräte** und **Abmelden**.
 
 Als **Gruppenleitung** sieht dein Menü etwas anders aus: Oben stehen zusätzlich **Kinder** und **Dokumente**, und
 **Mein Dienstplan** liegt mit deinen anderen eigenen Seiten unter **Meins**.

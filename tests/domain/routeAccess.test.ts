@@ -29,7 +29,7 @@ const pagePaths = (readdirSync(PAGES_DIR, { recursive: true }) as string[])
 
 /** Pages every signed-in account opens (the login page is handled before the account rules). */
 const OPEN = [
-  '/', '/account/password', '/login', '/my/accidents', '/my/calendar', '/my/emergency-contacts', '/my/leave', '/my/plan/2026/10', '/my/requirements', '/my/sign',
+  '/', '/account/password', '/account/two-factor', '/login', '/my/accidents', '/my/calendar', '/my/emergency-contacts', '/my/leave', '/my/plan/2026/10', '/my/requirements', '/my/sign',
   '/my/talks',
   '/my/talks/1', '/plan/2026/10', '/print/2026/10', '/print/accidents/1', '/print/my-forms/1', '/print/team-meetings/1', '/team-meetings',
   '/team-meetings/1',
@@ -200,6 +200,21 @@ describe('route access per role (unchanged by the permissions)', () => {
       for (const path of pagePaths.filter(path => path !== '/account/password')) {
         expect(accountRedirect(path, viewer), path).toBe('/account/password')
       }
+    }
+  })
+
+  it('then sends an account whose second sign-in step must be set up to its setup, and only there', () => {
+    for (const role of ['provider', 'admin', 'group_lead', 'observer'] as const) {
+      const viewer = { ...viewerOf(role), twoFactor: 'required' as const }
+      expect(accountRedirect('/account/two-factor', viewer)).toBeUndefined()
+      for (const path of pagePaths.filter(path => path !== '/account/two-factor')) {
+        expect(accountRedirect(path, viewer), path).toBe('/account/two-factor')
+      }
+      // The password change comes first.
+      expect(accountRedirect('/account/two-factor', { ...viewer, mustChangePassword: true })).toBe('/account/password')
+      // In the transition period ('due') and once set up nothing is redirected.
+      expect(accountRedirect('/', { ...viewerOf(role), twoFactor: 'due' })).toBeUndefined()
+      expect(accountRedirect('/', { ...viewerOf(role), twoFactor: 'on' })).toBeUndefined()
     }
   })
 

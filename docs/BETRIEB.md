@@ -39,6 +39,7 @@ Du brauchst dafür einen Linux-Server mit installiertem **Docker** (inklusive �
 - [32. Infogespräche, Bewerbungen und Hospitationen](#32-infogespräche-bewerbungen-und-hospitationen)
 - [33. Dienstplan bearbeiten: Aufbau der Seite und Ausdruck](#33-dienstplan-bearbeiten-aufbau-der-seite-und-ausdruck)
 - [34. Zugriffsprotokoll](#34-zugriffsprotokoll)
+- [35. Anmeldung und Sicherheit](#35-anmeldung-und-sicherheit)
 
 ## 1. Dateien auf den Server bringen
 
@@ -49,7 +50,10 @@ Kopiere den kompletten Projektordner auf den Server, z. B. nach `/opt/dienstplan
 1. Kopiere `deploy/.env.example` nach `/opt/dienstplan/.env`.
 2. Trage ein:
    - `NUXT_APP_SECRET`: mindestens 32 zufällige Zeichen (z. B. mit `openssl rand -base64 32` oder aus einem Passwort-Manager).
-   - `ADMIN_USERNAME` und `ADMIN_PASSWORD`: Zugang für die erste Anmeldung. Das Passwort muss beim ersten Login geändert werden.
+     Mit diesem Wert verschlüsselt die App auch die Schlüssel des zweiten Anmeldeschritts. **Nicht mehr ändern**, solange
+     die App läuft – sonst muss jede Person mit zweitem Anmeldeschritt ihn neu einrichten (Abschnitt 35).
+   - `ADMIN_USERNAME` und `ADMIN_PASSWORD`: Zugang für die erste Anmeldung (mindestens 12 Zeichen). Das Passwort muss beim
+     ersten Login geändert werden, danach richtet der Zugang sofort den zweiten Anmeldeschritt ein (Abschnitt 35).
    - `DOMAIN`: die Internetadresse, unter der der Dienstplan erreichbar sein soll.
 
 ## 3. Starten
@@ -160,10 +164,12 @@ und die App kann nicht mehr in die Datenbank schreiben.
 ## 7. Passwort des einzigen Admins vergessen
 
 Ein anderer Admin kann unter *Benutzer* das Passwort zurücksetzen. Gibt es keinen weiteren Admin
-(Tipp: Lege bei der Einrichtung immer einen zweiten Admin-Zugang an), gehe so vor:
+(Tipp: Lege bei der Einrichtung immer einen zweiten Admin-Zugang an), gehe so vor. Derselbe Weg hilft, wenn der
+**letzte Träger** sein Handy und seine Wiederherstellungs-Codes verloren hat (zweiter Anmeldeschritt, Abschnitt 35):
+Er setzt Passwort **und** zweiten Anmeldeschritt dieses Zugangs zurück und meldet ihn überall ab.
 
 1. Öffne die Datei `.env` im Projektordner. Achte darauf, dass `ADMIN_USERNAME` der Name des betroffenen
-   Admins ist, und füge diese Zeile hinzu (mindestens 8 Zeichen):
+   Admins ist, und füge diese Zeile hinzu (mindestens 12 Zeichen):
 
    ```
    ADMIN_RESET_PASSWORD=<neues Passwort>
@@ -175,9 +181,11 @@ Ein anderer Admin kann unter *Benutzer* das Passwort zurücksetzen. Gibt es kein
    docker compose up -d
    ```
 
-3. Melde dich mit dem neuen Passwort an. Die App verlangt sofort ein eigenes neues Passwort.
+3. Melde dich mit dem neuen Passwort an. Die App verlangt sofort ein eigenes neues Passwort und danach,
+   den zweiten Anmeldeschritt neu einzurichten (neuer QR-Code, neue Wiederherstellungs-Codes).
 4. Lösche die Zeile `ADMIN_RESET_PASSWORD=…` wieder aus der Datei `.env` und starte noch einmal
-   mit `docker compose up -d`.
+   mit `docker compose up -d`. **Wichtig:** Solange die Zeile drinsteht, setzt **jeder** Neustart Passwort und zweiten
+   Anmeldeschritt wieder zurück.
 
 ## 8. Datenschutz (Kinderakten)
 
@@ -2663,16 +2671,19 @@ Mitarbeiter sehen in ihrem Kalender keine Anträge anderer.
 
 - Im Reiter **Zugang** richtest du für eine Person ohne Konto mit **„Zugang einrichten“** ein Benutzerkonto ein: Der
   Benutzername ist aus dem Namen vorgeschlagen (klein, ohne Leerzeichen, ä/ö/ü/ß als ae/oe/ue/ss) und lässt sich
-  ändern. Dazu ein Startpasswort (mindestens 8 Zeichen) und die Rolle **Mitarbeiter**, **Gruppenleitung** oder
+  ändern. Dazu ein Startpasswort (mindestens 12 Zeichen) und die Rolle **Mitarbeiter**, **Gruppenleitung** oder
   **Leitung**. Das Konto ist
   gleich mit der Person verknüpft; sie muss das Passwort bei der ersten Anmeldung ändern.
 - **Passwort ändern** (am Ende des Menüs, für jedes eigene Konto): aktuelles Passwort, dann das neue zweimal. Ein
   **falsches aktuelles Passwort** zählt wie eine falsche Anmeldung: Nach 5 falschen Versuchen (Anmeldung, „Passwort
   ändern“ und „Meine Tablet-PIN“ zusammen) ist das Konto 15 Minuten gesperrt – auch für die Anmeldung („Zu viele
   Fehlversuche. Das Konto ist für 15 Minuten gesperrt.“). Erst wenn das aktuelle Passwort stimmt, prüft die App das neue
-  (mindestens 8 Zeichen) – so verrät die Antwort nie, ob ein geratenes Passwort richtig war.
+  (mindestens 12 Zeichen) – so verrät die Antwort nie, ob ein geratenes Passwort richtig war.
 - Hat die Person schon ein Konto, siehst du dort Benutzername, Rolle und „aktiv“ und kannst das **Passwort
-  zurücksetzen**. Es gelten dieselben Rechte wie unter *Benutzer*: Ein Träger-Konto kann nur ein Träger ändern.
+  zurücksetzen**. Es gelten dieselben Rechte wie unter *Benutzer*: Ein Träger-Konto kann nur ein Träger ändern. Dort
+  steht auch, ob der **zweite Anmeldeschritt** eingerichtet ist oder fehlt; der Träger kann ihn mit „Zweiten
+  Anmeldeschritt zurücksetzen“ zurücksetzen (Abschnitt 35). Zurücksetzen des Passworts und Deaktivieren melden die
+  Person auf allen Geräten ab.
 - Darunter stehen die **Rechte der Person** (Abschnitt 28): beim Träger alle Schalter mit Ausnahmen, bei der Leitung für
   Mitarbeiter nur „Kinder: eintragen und Akten ändern“ (früher „darf Kinderakten pflegen“). Bei einer Gruppenleitung
   sieht die Leitung statt der Rechte den Hinweis „Die Rechte der Gruppenleitung stellt der Träger ein.“
@@ -4610,6 +4621,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   „Bewerbungen & Hospitationen“ sehen darf, aber nicht die Liste der Mitarbeitenden, findet sie ebenfalls dort.
   **Passwort ändern** und **Abmelden** stehen bei jedem am Ende des Menüs. Unter **Passwort ändern** setzt oder
   löscht, wer mit einem Mitarbeiter verknüpft ist, auch die eigene Tablet-PIN („Meine Tablet-PIN“, Abschnitt 15).
+  Daneben steht **Anmeldung & Geräte**: der zweite Anmeldeschritt, die Wiederherstellungs-Codes und „Auf allen anderen
+  Geräten abmelden“ (Abschnitt 35; nicht am Tablet).
   Unter **Mehr** steht über „Passwort ändern“ außerdem das **Handbuch** (nur Leitung und Träger, siehe unten
   „Handbuch und Anleitung“); wer mit einem Mitarbeiter verknüpft ist, findet unter **Meins** zuletzt die **Anleitung**.
   - **Alle Anträge und Urlaube** und **Schließzeiten** sind Reiter von **Kalender & Urlaub**; **Krankheitstage**, **Bewerbungen & Hospitationen**,
@@ -4662,7 +4675,7 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - **Auf dem Handy** ist die Kopfzeile nur eine Zeile: Name der App, Einrichtung und der Knopf **Menü** (mit der Zahl
   aus „Offen für dich“: ungelesene Änderungen, zu entscheidende Urlaubsanträge, überfällige und zurückgekommene Unterschriften und die
   eigenen offenen Sachen – siehe oben). Er öffnet eine Leiste mit allen Einträgen, gruppiert wie oben, dazu
-  Benutzername, **Handbuch** bzw. **Anleitung**, **Passwort ändern** und **Abmelden**. Ein Tipp auf einen Eintrag öffnet
+  Benutzername, **Handbuch** bzw. **Anleitung**, **Passwort ändern**, **Anmeldung & Geräte** und **Abmelden**. Ein Tipp auf einen Eintrag öffnet
   die Seite und schließt die Leiste.
 - **Am Tablet** ist die Startseite der einzige Weg zu allem; auf jeder anderen Seite stehen oben links **„← Zurück“**
   (vorige Seite, sonst Startseite) und **Start** (siehe Abschnitt 8, „Kinder am Tablet“). Die Kacheln, nach Häufigkeit:
@@ -5336,7 +5349,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - **Bekannte Grenze:** Eine Leitung kann weiterhin andere Leitungs-Konten ihrer Einrichtung anlegen, ändern und deren
   Passwort zurücksetzen, und sie kann Passwort und PIN von Gruppenleitungen und Mitarbeitern ihrer Einrichtung setzen. Hat der Träger einer
   Leitung Rechte weggenommen, könnte sie so mit einem anderen Konto arbeiten. Gib das Leitungs-Konto deshalb nur
-  Personen, denen du die ganze Einrichtung anvertraust.
+  Personen, denen du die ganze Einrichtung anvertraust. Den **zweiten Anmeldeschritt** eines anderen Kontos kann die
+  Leitung dagegen **nicht** zurücksetzen – das darf nur der Träger (Abschnitt 35). So reicht ein zurückgesetztes
+  Passwort allein nicht, um als Träger oder andere Leitung hineinzukommen.
 
 ## 29. Kontakte (Adressbuch der Einrichtung)
 
@@ -6063,7 +6078,11 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
     ändern (Rolle, aktiv, verknüpfte Person, Benutzername), Rechte der Rollen und Ausnahmen einzelner Personen, „Nur
     Kinderzahlen“, der Lesezugriff zwischen Gruppen und die Tablet-Einstellungen. Der Versuch, mit dem ein Konto oder eine
     PIN **gesperrt** wird, steht immer eigens da („jetzt gesperrt“) – auch wenn die Sperre beim Stempeln, beim
-    Unterschreiben oder bei der Passwortabfrage für „Meine Tablet-PIN“ entstand.
+    Unterschreiben oder bei der Passwortabfrage für „Meine Tablet-PIN“ entstand. Zum zweiten Anmeldeschritt (Abschnitt 35):
+    „Zweiten Anmeldeschritt eingerichtet“, „Zweiten Anmeldeschritt zurückgesetzt“ (beim betroffenen Konto, mit wer),
+    „Anmeldung mit Wiederherstellungs-Code“, „Neue Wiederherstellungs-Codes erstellt“, ein falscher Code („falscher Code
+    (zweiter Anmeldeschritt)“) und „Auf allen anderen Geräten abgemeldet“. Eine Anmeldung mit Code steht als „Anmeldung“
+    mit dem Zusatz „mit zweitem Anmeldeschritt“ da. Codes und Schlüssel stehen nie im Protokoll.
 - **Was nicht festgehalten wird:** jeder einzelne Blick des Alltags – Anwesenheitsliste, Gruppenbuch, Wochenübersicht,
   Dienstplan, Kalender, *Mein Dienstplan*, die Kinderlisten außer der Übersicht, Zeiterfassung, Urlaub, Kasse (außer der
   Excel-Datei), die übrigen Ausdrucke, eigene Eingaben unter *Meins* (eigene Notfallkontakte, eigene Unfallmeldung). Das
@@ -6100,3 +6119,83 @@ Befund, keine Notiz, kein Dokumenttitel, kein Passwort, keine PIN; nur *wer*, *w
   (Abschnitt 4 und 15).
 - **Datensicherung:** Das Protokoll liegt in der Datenbank und ist damit in jeder Sicherung enthalten. Eine alte
   heruntergeladene Sicherung enthält also auch ältere Einträge – behandle sie wie die Akten selbst (Abschnitt 5).
+
+## 35. Anmeldung und Sicherheit
+
+Die App schützt Kinderakten und Personalakten mit mehr als nur dem Passwort. Alles davon prüft der Server, nicht nur
+die Seite im Browser.
+
+### Passwörter
+
+- **Mindestens 12 Zeichen** für jedes neue Passwort (eigenes Passwort ändern, Startpasswort, Passwort zurücksetzen,
+  `ADMIN_PASSWORD` und `ADMIN_RESET_PASSWORD`). Bestehende kürzere Passwörter gelten weiter, bis sie geändert werden.
+  Tipp für die Mitarbeitenden: ein Satz aus vier, fünf Wörtern ist lang und gut zu merken.
+- Passwörter und Tablet-PINs liegen nur als Prüfwert (scrypt) in der Datenbank, nie im Klartext. Ältere Prüfwerte
+  rechnet die App bei der nächsten richtigen Anmeldung bzw. PIN-Eingabe von selbst auf die stärkere Einstellung um.
+- Nach **5 falschen Versuchen** ist ein Konto **15 Minuten** gesperrt (Passwort und Code zählen zusammen). Ob es einen
+  Benutzernamen gibt, verrät die Anmeldung nicht – auch nicht an der Antwortzeit.
+
+### Zweiter Anmeldeschritt (Code aus einer App)
+
+Bei der Anmeldung fragt die App nach dem Passwort zusätzlich nach einem **6-stelligen Code** aus einer
+Authenticator-App auf dem Handy (z. B. Google Authenticator, Microsoft Authenticator; Verfahren TOTP, 30 Sekunden).
+Wer nur das Passwort kennt, kommt so nicht hinein.
+
+- **Pflicht für Träger und Leitung**, weil sie alle Akten sehen. **Freiwillig** für Gruppenleitung und Mitarbeiter
+  (unter *Anmeldung & Geräte* neben „Passwort ändern“; einmal eingerichtet, fragt die Anmeldung immer nach dem Code). **Nie** für das
+  Stempel-Tablet.
+- **Einrichten:** *Anmeldung & Geräte → Einrichten*: App installieren, QR-Code scannen (oder den Schlüssel von
+  Hand eintippen), zur Bestätigung den Code eingeben. Danach zeigt die App **10 Wiederherstellungs-Codes** – nur dieses
+  eine Mal. Erst nach dem Häkchen „Ich habe die Codes aufgeschrieben“ geht es weiter. Jeder Code gilt einmal und
+  ersetzt den Code aus der App, z. B. wenn das Handy verloren ist. Neue Codes gibt es dort mit einem aktuellen Code aus
+  der App; die alten gelten dann nicht mehr. Die Schritt-für-Schritt-Anleitung für die Mitarbeitenden steht im Handbuch.
+- **Übergangsfrist beim Update:** Träger- und Leitungs-Zugänge, die es beim Update schon gab, haben **14 Tage** Zeit.
+  Das Datum legt das Update einmal fest. Bis dahin steht auf jeder Seite „Bitte richte bis TT.MM.JJJJ den zweiten
+  Anmeldeschritt ein“ mit dem Knopf „Jetzt einrichten“. Danach öffnet sich nach der Anmeldung nur noch die Einrichtung,
+  bis sie erledigt ist (wie beim Passwort ändern). **Neue** Träger und Leitungen – auch eine Person, die zur Leitung
+  gemacht wird – haben keine Frist: Sie richten den Schritt bei der ersten Anmeldung ein.
+- **Handy verloren:** mit einem Wiederherstellungs-Code anmelden und den Träger bitten, den zweiten Anmeldeschritt
+  zurückzusetzen. **Nur der Träger** kann das (*Benutzer* bzw. *Mitarbeitende → Name → Zugang*: „Zweiten
+  Anmeldeschritt zurücksetzen“), **nicht die Leitung** – sonst könnte eine Leitung einer anderen den Schutz wegnehmen
+  und sich mit deren Passwort anmelden. Das Zurücksetzen meldet die Person überall ab; sie richtet den Schritt bei der
+  nächsten Anmeldung neu ein (Träger und Leitung müssen, die anderen können). Den eigenen Zugang setzt niemand über die
+  Seite zurück.
+- **Letzter Träger ohne Handy und Codes:** Weg über den Server wie in Abschnitt 7 (`ADMIN_RESET_PASSWORD`). Er setzt
+  Passwort und zweiten Anmeldeschritt des Zugangs `ADMIN_USERNAME` zurück.
+- **Gespeichert** werden der Schlüssel der App (**verschlüsselt** mit `NUXT_APP_SECRET`), der zuletzt benutzte
+  Zeitschritt (damit derselbe Code nicht zweimal gilt) und die Wiederherstellungs-Codes nur als Prüfwert. Ändert man
+  `NUXT_APP_SECRET`, lassen sich die Schlüssel nicht mehr lesen: Alle mit zweitem Anmeldeschritt kommen dann nur noch
+  mit einem Wiederherstellungs-Code hinein und brauchen danach ein Zurücksetzen durch den Träger. Die Datenauskunft
+  (Abschnitt 15) nennt nur „gesetzt“ bzw. „nicht gesetzt“; beim Löschen eines Kontos verschwinden Schlüssel und Codes mit.
+- Passwortabfragen innerhalb der App (z. B. für „Meine Tablet-PIN“) fragen weiter nur das Passwort.
+
+### Abmelden nach 60 Minuten ohne Aktivität
+
+- Gilt für **Träger, Leitung** und jeden Zugang, der mit dem eigenen Konto **Kinderakten** (Recht „Kinder mit eigenem
+  Zugang“), **Personalakten** oder **Bewerbungen** sehen darf. Nach **60 Minuten** ohne eigene Aktion (Seite öffnen,
+  speichern …) meldet die App ab; die Anmeldeseite sagt dann „Du wurdest nach 60 Minuten ohne Aktivität abgemeldet.“
+- **2 Minuten vorher** fragt ein Fenster „Bist du noch da?“ mit dem Knopf **„Angemeldet bleiben“**.
+- Was eine Seite **von selbst** nachlädt (z. B. die Zahlen auf *Kinder heute*, der Stand des Tablets), zählt **nicht**
+  als Aktivität – sonst bliebe ein offener Bildschirm ewig angemeldet.
+- Für alle anderen Zugänge bleibt es bei der Grenze von **30 Tagen** nach der Anmeldung (gilt auch für die oben genannten).
+  Das **Stempel-Tablet** meldet sich nie von selbst ab.
+
+### Abmelden auf anderen Geräten
+
+Die Anmeldungen eines Zugangs enden **überall** (auf allen Geräten), wenn
+
+- die Person ihr Passwort ändert (auf dem Gerät, auf dem sie es ändert, bleibt sie angemeldet),
+- jemand ihr Passwort zurücksetzt,
+- der Träger ihren zweiten Anmeldeschritt zurücksetzt,
+- der Zugang deaktiviert wird,
+- die Person unter *Anmeldung & Geräte* auf **„Auf allen anderen Geräten abmelden“** klickt (z. B. nach einer
+  Anmeldung an einem fremden Computer; das eigene Gerät bleibt angemeldet).
+
+Die Anmeldeseite sagt dann, dass die Anmeldung beendet wurde.
+
+### Bekannte Grenzen
+
+- Die App kennt keine Liste der angemeldeten Geräte; „Auf allen anderen Geräten abmelden“ beendet alle auf einmal.
+- Ein neues Handy richtet man über das Zurücksetzen durch den Träger ein (oder vorher mit einem Wiederherstellungs-Code
+  und Zurücksetzen); ein Umzug der App auf ein neues Handy ohne Träger ist nicht vorgesehen.
+- Die Uhr des Servers muss stimmen (die Codes hängen an der Uhrzeit; eine Minute Abweichung ist erlaubt).

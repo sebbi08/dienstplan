@@ -93,6 +93,16 @@ async function submitReset() {
   if (ok) resetTarget.value = null
 }
 
+/**
+ * „Zweiten Anmeldeschritt zurücksetzen“ (lost phone and codes): only who manages the Träger accounts, never the Leitung
+ * (server/services/users.ts resetTwoFactor) – otherwise one Leitung could take another's second step away.
+ */
+const confirm = useConfirm()
+async function resetTwoFactor(user: UserDto) {
+  if (!await confirm(de.users.twoFactorResetConfirm(user.username), { confirmLabel: de.users.twoFactorReset })) return
+  await run(() => $fetch<unknown>(`/api/users/${user.id}/two-factor-reset`, { method: 'POST' }), de.users.twoFactorResetDone)
+}
+
 const selectClass = 'h-8 rounded-md border border-gray-300 bg-white px-2 text-sm'
 </script>
 
@@ -138,6 +148,13 @@ const selectClass = 'h-8 rounded-md border border-gray-300 bg-white px-2 text-sm
           <td class="px-3 py-2 text-xs text-gray-500">
             <div v-if="user.mustChangePassword">{{ de.users.mustChange }}</div>
             <div v-if="user.lockedUntil && user.lockedUntil > new Date().toISOString()">{{ de.users.locked(formatDateTime(user.lockedUntil)) }}</div>
+            <div v-if="user.twoFactor && de.users.twoFactor[user.twoFactor]" :class="user.twoFactor === 'on' ? '' : 'text-amber-700'">
+              {{ de.users.twoFactor[user.twoFactor] }}
+            </div>
+            <UButton
+              v-if="canProviderAccounts && user.twoFactor === 'on' && user.id !== sessionUser?.id" size="xs" color="neutral"
+              variant="link" class="px-0" :label="de.users.twoFactorReset" @click="resetTwoFactor(user)"
+            />
           </td>
           <td v-if="locked(user)" class="px-3 py-2 text-right text-xs text-gray-500">{{ lockText(user) }}</td>
           <td v-else class="whitespace-nowrap px-3 py-2 text-right">

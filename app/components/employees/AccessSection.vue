@@ -86,6 +86,14 @@ async function submitReset() {
   if (ok) resetOpen.value = false
 }
 
+// „Zweiten Anmeldeschritt zurücksetzen“: only who manages the Träger accounts (like the list on Benutzer).
+const confirm = useConfirm()
+async function resetTwoFactor() {
+  const target = account.value
+  if (!target || !await confirm(de.users.twoFactorResetConfirm(target.username), { confirmLabel: de.users.twoFactorReset })) return
+  await run(() => $fetch<unknown>(`/api/users/${target.id}/two-factor-reset`, { method: 'POST' }), de.users.twoFactorResetDone)
+}
+
 // „Zugang einrichten“: the username proposed from the name until it is changed by hand. Only the roles the actor manages
 // (none for a Mitarbeiter with „Zugänge verwalten“: tablets have no person).
 const createRoleItems = computed(() => (['observer', 'group_lead', 'admin'] as Role[])
@@ -130,11 +138,16 @@ async function create() {
           <p v-if="!account.active">{{ de.employees.access.inactiveHint }}</p>
           <p v-if="account.mustChangePassword">{{ de.users.mustChange }}</p>
           <p v-if="account.lockedUntil && account.lockedUntil > new Date().toISOString()">{{ de.users.locked(formatDateTime(account.lockedUntil)) }}</p>
+          <p v-if="account.twoFactor && de.users.twoFactor[account.twoFactor]">{{ de.users.twoFactor[account.twoFactor] }}</p>
         </div>
         <p v-if="locked" class="text-xs text-gray-500 sm:col-span-3">{{ lockText }}</p>
         <div v-else class="flex flex-wrap gap-2 sm:col-span-3">
           <UButton type="submit" :label="de.common.save" />
           <UButton color="neutral" variant="outline" icon="i-lucide-key-round" :label="de.users.resetPassword" @click="openReset" />
+          <UButton
+            v-if="canProviderAccounts && account.twoFactor === 'on' && account.id !== sessionUser?.id" color="neutral"
+            variant="outline" icon="i-lucide-shield-off" :label="de.users.twoFactorReset" @click="resetTwoFactor"
+          />
         </div>
       </form>
       <!-- The person's rights (exceptions from the role). -->

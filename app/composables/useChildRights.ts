@@ -1,3 +1,4 @@
+import { BACKGROUND_HEADERS } from '#shared/domain/loginSecurity'
 import type { ChildRightsDto, TabletUnlockStatusDto } from '#shared/types/api'
 import { REQUEST_TIMEOUT_MS } from '~/utils/offlineQueue'
 import { adoptUnlockStatus, lockNeedsRetry, lockQueuedCookie, lockQueuedIn } from '~/utils/tabletLock'
@@ -147,7 +148,8 @@ export function useChildRights() {
       return { unlocked: false }
     }
     try {
-      const answer = await requestFetch<TabletUnlockStatusDto>('/api/terminal/children/status')
+      // Asked on page changes and every minute (useRefreshOnTabletUnlock): never the person's activity.
+      const answer = await requestFetch<TabletUnlockStatusDto>('/api/terminal/children/status', { headers: BACKGROUND_HEADERS })
       adopt(answer)
       return answer
     }

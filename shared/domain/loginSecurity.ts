@@ -56,11 +56,27 @@ export function idleLogoutApplies(role: Role, has: (key: PermissionKey) => boole
 }
 
 /**
+ * When the page expects the sign-out after inactivity (ms since 1970), for the warning before it
+ * (app/components/IdleWarning.vue): from the last activity the session holds (`lastActiveAt` of GET /api/_auth/session)
+ * and the last request of the person this page sent. The server writes the activity at most once per
+ * ACTIVITY_WRITE_SECONDS, so a request counts that much earlier – the warning never comes too late. Another tab of the
+ * same session only moves it once the page asks the session again.
+ */
+export function idleDeadline(sessionActiveAt: string | undefined, lastRequestAt: number): number {
+  const stored = sessionActiveAt ? Date.parse(sessionActiveAt) : Number.NaN
+  const fromRequest = lastRequestAt - ACTIVITY_WRITE_SECONDS * 1000
+  const last = Number.isNaN(stored) ? fromRequest : Math.max(stored, fromRequest)
+  return last + IDLE_LOGOUT_MINUTES * 60_000
+}
+
+/**
  * Requests the page makes by itself (refreshing a count, asking for the tablet's unlock state) send this header with
  * the value '1': they neither count as activity nor keep the session alive; they are refused like any other request
  * once the session is over.
  */
 export const BACKGROUND_HEADER = 'x-background'
+/** The headers of such a request ($fetch / useFetch `headers`). */
+export const BACKGROUND_HEADERS: Readonly<Record<string, string>> = { [BACKGROUND_HEADER]: '1' }
 
 /** The codes of the 401 answer that ended a session, which the pages tell apart for the login page's notice. */
 export const SESSION_END_CODES = ['session_expired', 'session_idle', 'session_revoked'] as const

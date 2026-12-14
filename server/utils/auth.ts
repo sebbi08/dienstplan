@@ -86,6 +86,21 @@ export async function requireUser(
   return user
 }
 
+/**
+ * Loading a page in the browser (server/middleware/pageActivity.ts) is activity of the person as well: the API requests
+ * made while the page renders on the server cannot write the session cookie of the page's answer, so the page request
+ * itself does – at most once a minute, and only while the session is still valid (an ended one is never revived; the
+ * session question of the page then answers 401).
+ */
+export async function notePageActivity(event: H3Event): Promise<void> {
+  const session = await getUserSession(event)
+  if (!session.user) return
+  const user = getActiveUser(useDb(), session.user.id)
+  const now = new Date()
+  if (!user || sessionEnd(user, session, now) || !activityDue(user, session, now)) return
+  await setUserSession(event, { lastActiveAt: now.toISOString() }, { maxAge: USER_SESSION_SECONDS })
+}
+
 export interface PermissionOptions {
   /**
    * The facility's tablet gets in as well, without a permission of its own (the tablet role is fixed, not in the
