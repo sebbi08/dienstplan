@@ -16,7 +16,7 @@ import {
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
   formReads, releaseSnapshots, requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes,
   staffTalkForms, staffTalks, terminalUnlocks, timeDayNotes, timeRecordChanges, timeRecords, users, warningAcks,
-  warningRules, weekTemplateEntries, applicantVisits, infoVisits,
+  warningRules, weekTemplateEntries, applicantVisits, infoVisits, planUndoSteps,
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { dropOrphanSignRequests, dropSourceSnapshots } from './signRequestRecords'
@@ -508,6 +508,9 @@ export function deleteCategories(
  * name the person either. Answers 1 when the row was deleted.
  */
 export function deleteEmployeeRow(tx: Db, employeeId: number): number {
+  // „Rückgängig“ in the Dienstplan: steps holding the person's plan rows (kept at most 12 hours) go with the person.
+  const named = `%"employeeId":${employeeId},%`
+  tx.delete(planUndoSteps).where(or(like(planUndoSteps.scope, named), like(planUndoSteps.before, named), like(planUndoSteps.after, named))).run()
   dropFromSnapshots(tx, employeeId)
   // The PDFs sent to sign from the person's file go with the person (not only when their folders are deleted).
   dropSourceSnapshots(tx, employeeId)

@@ -2,6 +2,7 @@ import type { IsoDate } from '../../shared/domain/types'
 import type { Db } from '../db/client'
 import { purgeAccessLog } from './accessLog'
 import { applyDueGroupChanges } from './childGroupChanges'
+import { purgePlanUndoSteps } from './planUndo'
 import { leaveSchoolChildren } from './schoolChildren'
 import { deleteExpiredUnlocks } from './tabletUnlock'
 
@@ -17,14 +18,17 @@ export interface DailyRunResult {
   unlocksDeleted: number
   /** Entries of the Zugriffsprotokoll older than ACCESS_LOG_RETENTION_MONTHS (the caller checkpoints the WAL then). */
   accessLogDeleted: number
+  /** Steps of „Rückgängig“ in the Dienstplan older than PLAN_UNDO_TTL_HOURS. */
+  undoStepsDeleted: number
 }
 
 /**
  * The daily run for all facilities (the app tries it every hour; each part does its work once): the planned group
  * changes whose day has come, then the school children who leave (a change into a group for school children is
  * applied by then), the tablet unlocks that ran out (as of `now`), last the entries of the Zugriffsprotokoll older than
- * twelve months (purgeAccessLog) – the only data it deletes after a retention period: child records and the data of
- * left employees are only deleted by hand, by the Träger (spec Löschübersicht §3).
+ * twelve months (purgeAccessLog) and the steps of „Rückgängig“ in the Dienstplan older than 12 hours
+ * (purgePlanUndoSteps) – the only data it deletes after a retention period: child records and the data of left employees
+ * are only deleted by hand, by the Träger (spec Löschübersicht §3).
  *
  * `today` is the one day for all parts, so a run across midnight cannot apply changes for one day and deregister for
  * the next. No part depends on another one succeeding: one that fails is logged, counts as 0 and is tried again by the
@@ -49,5 +53,7 @@ export function runDaily(db: Db, today: IsoDate, log: DailyRunLog = console, now
   if (unlocksDeleted > 0) log.info(`Deleted ${unlocksDeleted} expired tablet unlock(s).`)
   const accessLogDeleted = part('Deleting old access log entries failed', () => purgeAccessLog(db, now))
   if (accessLogDeleted > 0) log.info(`Deleted ${accessLogDeleted} access log entr${accessLogDeleted === 1 ? 'y' : 'ies'} older than 12 months.`)
-  return { applied, deregistered, unlocksDeleted, accessLogDeleted }
+  const undoStepsDeleted = part('Deleting old plan undo steps failed', () => purgePlanUndoSteps(db, now))
+  if (undoStepsDeleted > 0) log.info(`Deleted ${undoStepsDeleted} plan undo step(s).`)
+  return { applied, deregistered, unlocksDeleted, accessLogDeleted, undoStepsDeleted }
 }

@@ -32,11 +32,13 @@ export default defineNitroPlugin(() => {
   }
 
   // The daily run (see `runDaily`), tried every hour; it does not depend on the backups being configured. It deletes no
-  // records after a retention period (the Träger does that by hand) but the old entries of the Zugriffsprotokoll: after
-  // those the WAL is checkpointed, so the names in them do not linger there.
+  // records after a retention period (the Träger does that by hand) but the old entries of the Zugriffsprotokoll and the
+  // old steps of „Rückgängig“ in the Dienstplan (plan rows, also health codes): after those the WAL is checkpointed, so
+  // the names in them do not linger there.
   const dailyRun = () => {
     try {
-      if (runDaily(db, todayIso()).accessLogDeleted > 0) checkpointWal(useSqlite())
+      const result = runDaily(db, todayIso())
+      if (result.accessLogDeleted > 0 || result.undoStepsDeleted > 0) checkpointWal(useSqlite())
     }
     catch (error) {
       console.error('The daily run failed', error)

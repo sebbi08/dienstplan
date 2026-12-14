@@ -106,21 +106,32 @@ export function removeHelpOut(db: Db, facilityId: number, id: number): void {
   db.transaction((tx) => {
     const row = tx.select().from(helpOuts).where(and(eq(helpOuts.id, id), eq(helpOuts.facilityId, facilityId))).get()
     if (!row) throw new ServiceError(404, 'help_out_not_found')
-    const { monthStart, monthEnd } = monthBounds(row.year, row.month)
-    const planned = tx.select({ id: entries.id }).from(entries).where(and(
-      eq(entries.employeeId, row.employeeId), eq(entries.helpFacilityId, facilityId),
-      gte(entries.date, monthStart), lte(entries.date, monthEnd),
-    )).limit(1).get()
-    if (planned) throw new ServiceError(409, 'help_out_has_entries')
-    const latest = tx.select({ data: releaseSnapshots.data }).from(releaseSnapshots).where(and(
-      eq(releaseSnapshots.facilityId, facilityId), eq(releaseSnapshots.year, row.year), eq(releaseSnapshots.month, row.month),
-    )).orderBy(desc(releaseSnapshots.releasedAt), desc(releaseSnapshots.id)).limit(1).get()
-    const released = latest ? (JSON.parse(latest.data) as SnapshotData).entries : []
-    if (released.some(entry => entry.employeeId === row.employeeId && entry.helpFacilityId === facilityId)) {
-      throw new ServiceError(409, 'help_out_released')
-    }
+    assertHelpOutRemovable(tx, row)
     tx.delete(helpOuts).where(eq(helpOuts.id, id)).run()
   })
+}
+
+/**
+ * Whether a helper column may go (removeHelpOut, and „Rückgängig“ of adding it, planUndo.ts): 409 help_out_has_entries
+ * while the helper has entries in its plan that month, 409 help_out_released while the facility's latest release of the
+ * month still shows duties of the helper there.
+ */
+export function assertHelpOutRemovable(
+  db: Db, row: Pick<typeof helpOuts.$inferSelect, 'employeeId' | 'facilityId' | 'year' | 'month'>,
+): void {
+  const { monthStart, monthEnd } = monthBounds(row.year, row.month)
+  const planned = db.select({ id: entries.id }).from(entries).where(and(
+    eq(entries.employeeId, row.employeeId), eq(entries.helpFacilityId, row.facilityId),
+    gte(entries.date, monthStart), lte(entries.date, monthEnd),
+  )).limit(1).get()
+  if (planned) throw new ServiceError(409, 'help_out_has_entries')
+  const latest = db.select({ data: releaseSnapshots.data }).from(releaseSnapshots).where(and(
+    eq(releaseSnapshots.facilityId, row.facilityId), eq(releaseSnapshots.year, row.year), eq(releaseSnapshots.month, row.month),
+  )).orderBy(desc(releaseSnapshots.releasedAt), desc(releaseSnapshots.id)).limit(1).get()
+  const released = latest ? (JSON.parse(latest.data) as SnapshotData).entries : []
+  if (released.some(entry => entry.employeeId === row.employeeId && entry.helpFacilityId === row.facilityId)) {
+    throw new ServiceError(409, 'help_out_released')
+  }
 }
 
 /** Whether the employee is a helper in facilityId's plan in the month of date. */

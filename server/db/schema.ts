@@ -2935,3 +2935,27 @@ export const accessLog = sqliteTable('access_log', {
   index('access_log_subject').on(table.subjectKind, table.subjectId, table.at),
   index('access_log_facility').on(table.facilityId, table.at),
 ])
+
+/**
+ * „Rückgängig“ / „Wiederholen“ in the Dienstplan (server/services/planUndo.ts, user decision 2026-12-14): one row per
+ * edit made on the plan page, with the affected cells (`scope`: employee+date cells, day notes, help-outs, the week
+ * mark of a template) as they were before and after it (`before`, `after`: the rows as JSON, ids included). Only the
+ * account that made the edit undoes or redoes it, in the same facility and from the same place (`origin`: 'web', or the
+ * tablet's editing unlock as a hash); `state` 'done' or 'undone'. The client keeps only the ids of its window; the
+ * daily run deletes rows older than PLAN_UNDO_TTL_HOURS. `label` (JSON) names the step for the button's tooltip.
+ */
+export const planUndoSteps = sqliteTable('plan_undo_steps', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  origin: text('origin').notNull(),
+  label: text('label').notNull(),
+  scope: text('scope').notNull(),
+  before: text('before').notNull(),
+  after: text('after').notNull(),
+  state: text('state', { enum: ['done', 'undone'] }).notNull().default('done'),
+  createdAt: text('created_at').notNull(),
+}, table => [
+  index('plan_undo_steps_user').on(table.userId, table.id),
+  index('plan_undo_steps_created').on(table.createdAt),
+])

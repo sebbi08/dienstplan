@@ -78,6 +78,29 @@ export interface ApplyEntriesResultDto {
   deleted?: number
 }
 
+/**
+ * What a step of „Rückgängig“ / „Wiederholen“ in the Dienstplan did (server/services/planUndo.ts), for the button's
+ * tooltip: plan cells ('cells': one with the person's name and day, several counted), an Info field of a day, a week
+ * template or Tagesvorlage inserted, a helper added or removed.
+ */
+export type PlanUndoLabel =
+  | { kind: 'cells'; count: number; name: string | null; date: IsoDate | null }
+  | { kind: 'note'; field: NoteField; date: IsoDate }
+  | { kind: 'week_template'; name: string; weekStart: IsoDate }
+  | { kind: 'day_template'; name: string; date: IsoDate }
+  | { kind: 'helper_add' | 'helper_remove'; name: string; year: number; month: number }
+
+/** A plan edit remembered for „Rückgängig“ (only when the plan page asked for it, PLAN_UNDO_HEADER). */
+export interface PlanUndoStepDto {
+  id: number
+  label: PlanUndoLabel
+}
+
+/** The answer of a plan edit the plan page asked to remember: its step, null when it changed nothing. */
+export interface PlanUndoResultDto {
+  undoStep?: PlanUndoStepDto | null
+}
+
 export interface SessionUser {
   id: number
   username: string

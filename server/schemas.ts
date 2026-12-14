@@ -126,6 +126,8 @@ export const applyEntriesSchema = z.object({
   entry: entryInputSchema.nullable(),
 })
 export const dayNoteSchema = z.object({ field: z.enum(['info1', 'info2']), value: z.string().max(200) })
+/** „Rückgängig“ / „Wiederholen“ in the Dienstplan: the steps of one entry of the page's history (server/services/planUndo.ts). */
+export const planUndoSchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(10) })
 export const revertSchema = z.object({ keys: z.array(z.string().max(40)).min(1).max(2000) })
 export const entryTimesSchema = z.object({
   start: minutes, end: minutes, breakStart: minutes.nullable(), breakEnd: minutes.nullable(), homeOffice: z.boolean().optional(),

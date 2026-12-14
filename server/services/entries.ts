@@ -171,7 +171,7 @@ export function describeCellAt(db: Db, cell: CellRef, names: Record<number, stri
  * the own staff's help-outs elsewhere as plain markers (times only, never the other plan's note, shift name or group).
  * Duties counting for another group of the facility name it (names: groupNames of facilityId, fetched once per call).
  */
-function describeCellIn(db: Db, facilityId: number, cell: CellRef, helper: boolean, names: Record<number, string>): string {
+export function describeCellIn(db: Db, facilityId: number, cell: CellRef, helper: boolean, names: Record<number, string>): string {
   const list = loadEntries(db, { employeeId: cell.employeeId, from: cell.date, to: cell.date })
   return describeCellDetailed(
     helper ? list.filter(entry => entry.helpFacilityId === facilityId) : withPlainMarkers(facilityId, list), names,
