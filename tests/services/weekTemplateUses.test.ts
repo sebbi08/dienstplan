@@ -31,12 +31,12 @@ describe('which week template was applied to a plan week', () => {
     const a = template('Woche A', anna)
     const b = template('Woche B', ben, 1)
     expect(week()).toMatchObject({ templateUses: [], templateChangedSince: false })
-    applyWeekTemplate(db, admin, 1, a.id, monday, new Date('2026-10-01T08:00:00.000Z'))
+    applyWeekTemplate(db, admin, 1, a.id, monday, 'fill', new Date('2026-10-01T08:00:00.000Z'))
     expect(week()).toMatchObject({
       templateUses: [{ templateName: 'Woche A', appliedAt: '2026-10-01T08:00:00.000Z', appliedBy: 'leitung' }],
       templateChangedSince: false,
     })
-    applyWeekTemplate(db, admin, 1, b.id, monday, new Date('2026-10-02T09:30:00.000Z'))
+    applyWeekTemplate(db, admin, 1, b.id, monday, 'fill', new Date('2026-10-02T09:30:00.000Z'))
     expect(week().templateUses.map(use => use.templateName)).toEqual(['Woche B', 'Woche A'])
     expect(week().templateChangedSince).toBe(false)
     // Other weeks have none.
@@ -47,7 +47,7 @@ describe('which week template was applied to a plan week', () => {
   it('does not record an apply that fills nothing (every day already planned)', () => {
     const a = template('Woche A', anna)
     applyToCells(db, admin, 1, [{ employeeId: anna, date: monday }], 'replace', { kind: 'shift', templateId: templateId(db, 'S') })
-    expect(applyWeekTemplate(db, admin, 1, a.id, monday)).toEqual({ filled: 0, skipped: 1, infosKept: [] })
+    expect(applyWeekTemplate(db, admin, 1, a.id, monday)).toMatchObject({ filled: 0, skipped: 1, infosKept: [] })
     expect(week().templateUses).toEqual([])
   })
 

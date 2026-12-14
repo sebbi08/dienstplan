@@ -418,17 +418,24 @@ export function deleteWeekTemplate(db: Db, facilityId: number, id: number): void
 }
 
 /**
- * Copies the template into the week starting at weekStart, for the facility's own staff only (a group template: only
- * the group's current members). A day is only filled when the employee's day is empty (a help-out elsewhere counts as
- * filled) and it is one of their working days (employed, contract day, no public holiday) outside any closure; nothing
- * is overwritten. Saturday and Sunday hold entries only where the template has some (older templates have none): they
- * are filled on any day the employee is employed, outside public holidays and closures, also off the contract days
- * (weekend duties are planned extra) – except a whole Büro/VZ day, which needs a contract day (a daily target to credit,
- * as the plan refuses it otherwise). Urlaub an old template still holds goes beyond the counted entitlement of someone
- * with „Urlaub nur an Schließtagen“: the whole apply is refused (400 closure_only_template, like closure_only_leave).
+ * „Vorlage einsetzen“: copies the template into the week starting at weekStart, for the facility's own staff only (a
+ * group template: only the group's current members; 'gone' otherwise). Each person's template day is written cell by
+ * cell as a Tagesvorlage writes its day (applyTemplateCell), in the chosen mode:
+ * - 'fill' („Nur leere Felder füllen“, the default): only an empty day of the person is filled; nothing is overwritten;
+ * - 'replace' („Dienste ersetzen“): the day's duties (as „Nur Dienste löschen“; a group template only those counting for
+ *   its group) give way to the template's; absences, closures, help-outs elsewhere, Arzt and what a Termin entered stay.
+ * A day of the week the template has nothing for a person stays untouched in both modes. A day is only written on one
+ * of the person's working days (employed, contract day, no public holiday) outside any closure. Saturday and Sunday hold
+ * entries only where the template has some (older templates have none): they are written on any day the employee is
+ * employed, outside public holidays and closures, also off the contract days (weekend duties are planned extra) – except
+ * a whole Büro/VZ day, which needs a contract day (a daily target to credit, as the plan refuses it otherwise). Urlaub an
+ * old template still holds goes beyond the counted entitlement of someone with „Urlaub nur an Schließtagen“: the whole
+ * apply is refused (400 closure_only_template, like closure_only_leave). The result names the skipped days by person,
+ * date and reason (by the facility's order of its staff, then date).
  */
 export function applyWeekTemplate(
-  db: Db, actor: SessionUser, facilityId: number, id: number, weekStart: IsoDate, now: Date = new Date(),
+  db: Db, actor: SessionUser, facilityId: number, id: number, weekStart: IsoDate, mode: DayTemplateApplyMode = 'fill',
+  now: Date = new Date(),
 ): WeekTemplateApplyResult {
   requireMonday(weekStart)
   const template = requireTemplate(db, facilityId, id, 'week')
@@ -438,43 +445,31 @@ export function applyWeekTemplate(
     .orderBy(asc(weekTemplateEntries.start), asc(weekTemplateEntries.id)).all()
     .filter(row => row.absenceCodeId === null || !protectedIds.has(row.absenceCodeId))
   // Employees who have since moved to another facility (or, for a group template, to another group) are skipped.
-  const staff = new Map(loadEmployees(db, facilityId)
-    .filter(employee => template.groupId === null || employee.groupId === template.groupId)
-    .map(employee => [employee.id, employee]))
-  const closures = loadClosures(db, facilityId)
-  const groups = Map.groupBy(rows, row => `${row.employeeId}:${row.weekday}`)
-  const keepTimesOf = savedTimesKeeper(db, facilityId)
-  const timestamp = now.toISOString()
-  const result: WeekTemplateApplyResult = { filled: 0, skipped: 0, infosKept: [] }
-  const names = groupNames(db, facilityId)
+  const { staff, order, nameOf } = templatePeople(db, facilityId, template.groupId, rows)
+  const groups = [...Map.groupBy(rows, row => `${row.employeeId}:${row.weekday}`).values()]
+    .sort((a, b) => (order.get(a[0]!.employeeId) ?? Infinity) - (order.get(b[0]!.employeeId) ?? Infinity)
+      || a[0]!.employeeId - b[0]!.employeeId || a[0]!.weekday - b[0]!.weekday)
+  const context = cellContext(db, actor, facilityId, template.groupId, mode, now)
+  const result: WeekTemplateApplyResult = { filled: 0, replaced: 0, skipped: 0, skippedDays: [], infosKept: [] }
   // An old template may still hold Urlaub (saving filters it out since): for someone with „Urlaub nur an Schließtagen“
   // it is checked like Urlaub entered by hand (closure days are skipped anyway, so it always lies outside a closure).
   const vacationIds = new Set(db.select({ id: absenceCodes.id }).from(absenceCodes).where(eq(absenceCodes.key, 'vacation')).all().map(row => row.id))
-  const closureOnly = closureOnlyChecks(db, [...groups.values()]
+  const closureOnly = closureOnlyChecks(db, groups
     .filter(group => group.some(row => row.absenceCodeId !== null && vacationIds.has(row.absenceCodeId)))
     .map(group => ({ employeeId: group[0]!.employeeId, date: addDays(weekStart, group[0]!.weekday) })))
 
   db.transaction((tx) => {
-    // Every entry of the staff counts, so a day helping out in another facility is occupied too.
-    const occupied = new Set(loadEntries(tx, { from: weekStart, to: addDays(weekStart, WEEKDAYS - 1), homeFacilityId: facilityId })
-      .map(entry => `${entry.employeeId}:${entry.date}`))
-    for (const group of groups.values()) {
+    for (const group of groups) {
       const { employeeId, weekday: day } = group[0]!
       const date = addDays(weekStart, day)
-      const employee = staff.get(employeeId)
-      if (!employee || !fillsDay(employee.info, date, day, group) || closureFor(employee, closures, date) || occupied.has(`${employeeId}:${date}`)) {
-        result.skipped += 1
+      const outcome = applyTemplateCell(tx, context, staff.get(employeeId), employeeId, date, group)
+      if (outcome === 'filled' || outcome === 'replaced') {
+        result.filled += 1
+        if (outcome === 'replaced') result.replaced += 1
         continue
       }
-      const cell = { employeeId, date }
-      const before = describeCellAt(tx, cell, names)
-      tx.insert(entries).values(group.map(({ id: _id, weekTemplateId: _template, weekday: _day, ...values }) => ({
-        ...values, ...keepTimesOf(values), date, closureId: null, updatedAt: timestamp, updatedBy: actor.id,
-      }))).run()
-      logChange(tx, {
-        facilityId, ...cell, field: 'entry', before, after: describeCellAt(tx, cell, names), actorId: actor.id, now: timestamp,
-      })
-      result.filled += 1
+      result.skipped += 1
+      result.skippedDays.push({ employeeId, name: nameOf.get(employeeId) ?? '', date, reason: outcome })
     }
     // Refused as a whole (nothing is written): 400 closure_only_template with the person, the year and the days still free.
     try {
@@ -485,9 +480,10 @@ export function applyWeekTemplate(
       throw error
     }
     // Info 1 / Info 2: an empty field of the day gets the template's text; a field with another text keeps it and its
-    // day is reported. Public holidays and closures get them too (they are notes, not duties). Written like a manual
-    // edit (setDayNote: change log in a released month, a pending change until the next release). Only a template of the
-    // whole facility has infos (an old group template's rows are not written either: the notes are the facility's).
+    // day is reported (in both modes). Public holidays and closures get them too (they are notes, not duties). Written
+    // like a manual edit (setDayNote: change log in a released month, a pending change until the next release). Only a
+    // template of the whole facility has infos (an old group template's rows are not written either: the notes are the
+    // facility's).
     const kept = new Set<IsoDate>()
     let infosWritten = 0
     for (const info of template.groupId === null ? infosOf(tx, id) : []) {
@@ -497,9 +493,11 @@ export function applyWeekTemplate(
       if (filled.kept) kept.add(date)
     }
     result.infosKept = [...kept].sort()
+    // The week's mark and its use (with the fingerprint after writing, for „– danach angepasst“), as soon as anything
+    // was written.
     if (result.filled > 0 || infosWritten > 0) {
       markWeek(tx, template, weekStart)
-      recordUse(tx, actor, template, weekStart, timestamp)
+      recordUse(tx, actor, template, weekStart, context.timestamp)
     }
   })
   return result
@@ -543,23 +541,102 @@ function fillDayNote(
   return result
 }
 
+/** What writing a template's cells into the plan needs, loaded once per apply (see applyTemplateCell). */
+interface CellContext {
+  actor: SessionUser
+  facilityId: number
+  /** The template's group (null = the whole facility): replacing only removes the duties counting for it. */
+  templateGroupId: number | null
+  mode: DayTemplateApplyMode
+  closures: ReturnType<typeof loadClosures>
+  codes: Map<number, ReturnType<typeof loadCodes>[number]>
+  keepTimesOf: ReturnType<typeof savedTimesKeeper>
+  names: ReturnType<typeof groupNames>
+  timestamp: string
+}
+
 /**
- * „Tagesvorlage einsetzen“ (day overview of the plan): writes the Tagesvorlage into the facility's plan on `date`, for
- * the people in it who are still the facility's staff (a group template: still the group's members; 'gone' otherwise).
- * Skipped, as filling a week skips: an entered long absence ('absent'), no day to fill ('day_off', fillsDay: not
- * employed, no contract day on Monday–Friday, public holiday, full Elternzeit; Saturday/Sunday for anyone employed, a
- * whole Büro/VZ day only on a contract day), a closure ('closure'), a day helping out in another facility ('elsewhere'),
- * a private code (Krank, Kind krank, Mutterschutz, Beschäftigungsverbot) or any whole-day code but VZ/Büro in the cell
- * ('absent': Urlaub, Fortbildung, Schule, Sonderurlaub …). Then by mode:
+ * Writes one template cell (the template's rows of one person for one weekday) into the plan on `date`, as „Tagesvorlage
+ * einsetzen“ and „Vorlage einsetzen“ (a week, applyWeekTemplate) do it. `employee` is the person as the facility's staff
+ * (a group template: a member of its group); missing gives 'gone'. Skipped: an entered long absence ('absent'), no day
+ * to fill ('day_off', fillsDay: not employed, no contract day on Monday–Friday, public holiday, full Elternzeit;
+ * Saturday/Sunday for anyone employed, a whole Büro/VZ day only on a contract day), a closure ('closure'), a day helping
+ * out in another facility ('elsewhere'), a private code (Krank, Kind krank, Mutterschutz, Beschäftigungsverbot) or any
+ * whole-day code but VZ/Büro in the cell ('absent': Urlaub, Fortbildung, Schule, Sonderurlaub …). Then by mode:
  * - 'fill' („Nur leere Felder füllen“): only an empty cell is filled ('occupied' otherwise);
  * - 'replace' („Dienste ersetzen“): the cell's duties as „Nur Dienste löschen“ removes them (dutiesToClear: shifts,
  *   special shifts, breaks, VZ/Büro; for a group template only those counting for its group) give way to the template's.
  *   Timed codes (Arzt, what a Termin entered …) and locked entries stay; one of them inside the template's working time
  *   leaves the person alone ('doctor_overlap' for Arzt, 'entry_overlap' otherwise; nothing is cut), and so does any
  *   other clash with what stays (e.g. a duty for another group: 'conflict').
- * Info 1 / Info 2 (only a template of the whole facility) go into empty fields only (fillDayNote). Every written cell is
- * logged like the plan logs it (a released month shows it as changed); a cell without duty left loses its „Im Dienst
- * erkrankt“ marker (dropStaleSickLeave). Week templates give day_template_not_found.
+ * A written cell is logged like the plan logs it (a released month shows it as changed) and, without duty left, loses
+ * its „Im Dienst erkrankt“ marker (dropStaleSickLeave). Returns the reason it was skipped, or 'filled' / 'replaced'
+ * (duties of the cell were removed).
+ */
+function applyTemplateCell(
+  tx: Db, context: CellContext, employee: ReturnType<typeof loadEmployees>[number] | undefined, employeeId: number,
+  date: IsoDate, group: (typeof weekTemplateEntries.$inferSelect)[],
+): DayTemplateSkipReason | 'filled' | 'replaced' {
+  const { actor, facilityId, templateGroupId, mode, closures, codes, keepTimesOf, names, timestamp } = context
+  if (!employee) return 'gone'
+  if (longAbsenceOn(employee.info.longAbsences, date)) return 'absent'
+  // Saturday/Sunday for anyone employed (a whole Büro/VZ day only on a contract day).
+  if (!fillsDay(employee.info, date, weekday(date), group)) return 'day_off'
+  if (closureFor(employee, closures, date)) return 'closure'
+  // Every entry of the person that day, also a help-out in another facility.
+  const current = loadEntries(tx, { employeeId, from: date, to: date })
+  if (current.some(entry => entry.helpFacilityId !== null)) return 'elsewhere'
+  // Absent: Krank, Kind krank, Mutterschutz, Beschäftigungsverbot always (whoever may not see them learns nothing more
+  // than „abwesend“), any other code but VZ/Büro when it is a whole day (Urlaub, Fortbildung, Schule …). A timed one
+  // (Arzt, a Termin's Fortbildung 13–14 …) stays in the cell.
+  if (current.some(entry => PRIVATE_CODE_KEYS.includes(entry.codeKey as CodeKey)
+    || (entry.kind === 'code' && !isTargetGapCode(entry.codeKey) && (entry.start === null || entry.end === null)))) {
+    return 'absent'
+  }
+  if (mode === 'fill' && current.length > 0) return 'occupied'
+  const locked = new Set(tx.select({ id: entries.id }).from(entries).where(and(
+    eq(entries.employeeId, employeeId), eq(entries.date, date), or(isNotNull(entries.closureId), isNotNull(entries.calendarEventId)),
+  )).all().map(row => row.id))
+  const duties = mode === 'replace' ? dutiesToClear(current, employee.groupId, templateGroupId, entry => locked.has(entry.id)) : []
+  const written = group.map(({ id: _id, weekTemplateId: _template, weekday: _day, ...values }) => ({ ...values, ...keepTimesOf(values) }))
+  const kept = current.filter(entry => !duties.includes(entry))
+  // A timed code that stays (Arzt, a Termin's entry …) inside the template's working time: never cut, the person is
+  // left alone and told why (the plan refuses such an overlap too).
+  const inTheWay = kept.find(entry => entry.kind === 'code' && !isTargetGapCode(entry.codeKey) && entry.start !== null
+    && entry.end !== null && written.some(row => row.kind !== 'break' && row.start !== null && row.end !== null
+      && row.start < entry.end! && entry.start! < row.end))
+  if (inTheWay) return inTheWay.codeKey === 'doctor' ? 'doctor_overlap' : 'entry_overlap'
+  const day: DomainEntry[] = [
+    ...kept,
+    ...written.map((row): DomainEntry => {
+      const code = row.absenceCodeId === null ? undefined : codes.get(row.absenceCodeId)
+      return {
+        employeeId, date, kind: row.kind, codeKey: (code?.key ?? null) as CodeKey | null,
+        creditMode: row.kind === 'code' ? (code?.creditMode ?? 'none') : 'timed',
+        start: row.start, end: row.end, breakStart: row.breakStart, breakEnd: row.breakEnd, countsAsStaff: row.countsAsStaff,
+      }
+    }),
+  ]
+  if (templateCellConflict(day)) return 'conflict'
+  const cell = { employeeId, date }
+  const before = describeCellAt(tx, cell, names)
+  if (duties.length > 0) tx.delete(entries).where(inArray(entries.id, duties.map(entry => entry.id))).run()
+  tx.insert(entries).values(written.map(values => ({
+    ...values, date, closureId: null, updatedAt: timestamp, updatedBy: actor.id,
+  }))).run()
+  logChange(tx, {
+    facilityId, ...cell, field: 'entry', before, after: describeCellAt(tx, cell, names), actorId: actor.id, now: timestamp,
+  })
+  dropStaleSickLeave(tx, cell)
+  return duties.length > 0 ? 'replaced' : 'filled'
+}
+
+/**
+ * „Tagesvorlage einsetzen“ (day overview of the plan): writes the Tagesvorlage into the facility's plan on `date`, for
+ * the people in it who are still the facility's staff (a group template: still the group's members; 'gone' otherwise),
+ * cell by cell as applyTemplateCell does in the chosen mode ('fill' „Nur leere Felder füllen“ or 'replace' „Dienste
+ * ersetzen“), naming whom it skipped and why. Info 1 / Info 2 (only a template of the whole facility) go into empty
+ * fields only (fillDayNote). Week templates give day_template_not_found.
  */
 export function applyDayTemplate(
   db: Db, actor: SessionUser, facilityId: number, id: number, date: IsoDate, mode: DayTemplateApplyMode, now: Date = new Date(),
@@ -571,102 +648,17 @@ export function applyDayTemplate(
   const rows = db.select().from(weekTemplateEntries).where(eq(weekTemplateEntries.weekTemplateId, id))
     .orderBy(asc(weekTemplateEntries.start), asc(weekTemplateEntries.id)).all()
     .filter(row => row.weekday === 0 && (row.absenceCodeId === null || !protectedIds.has(row.absenceCodeId)))
-  const employeesOfFacility = loadEmployees(db, facilityId)
-  const order = new Map(employeesOfFacility.map((employee, index) => [employee.id, index]))
-  const staff = new Map(employeesOfFacility
-    .filter(employee => template.groupId === null || employee.groupId === template.groupId)
-    .map(employee => [employee.id, employee]))
+  const { staff, order, nameOf } = templatePeople(db, facilityId, template.groupId, rows)
   const people = [...Map.groupBy(rows, row => row.employeeId)]
     .sort(([a], [b]) => (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity) || a - b)
-  const nameOf = new Map(people.length === 0 ? [] : db.select({ id: employees.id, name: employees.name }).from(employees)
-    .where(inArray(employees.id, people.map(([employeeId]) => employeeId))).all().map(row => [row.id, row.name]))
-  const closures = loadClosures(db, facilityId)
-  const codes = new Map(loadCodes(db).map(code => [code.id, code]))
-  const keepTimesOf = savedTimesKeeper(db, facilityId)
-  const names = groupNames(db, facilityId)
-  const timestamp = now.toISOString()
+  const context = cellContext(db, actor, facilityId, template.groupId, mode, now)
   const result: DayTemplateApplyResult = { filled: 0, skipped: [], infosKept: false }
 
   db.transaction((tx) => {
     for (const [employeeId, group] of people) {
-      const skip = (reason: DayTemplateSkipReason) => result.skipped.push({ employeeId, name: nameOf.get(employeeId) ?? '', reason })
-      const employee = staff.get(employeeId)
-      if (!employee) {
-        skip('gone')
-        continue
-      }
-      if (longAbsenceOn(employee.info.longAbsences, date)) {
-        skip('absent')
-        continue
-      }
-      // As filling a week: Saturday/Sunday for anyone employed (a whole Büro/VZ day only on a contract day).
-      if (!fillsDay(employee.info, date, weekday(date), group)) {
-        skip('day_off')
-        continue
-      }
-      if (closureFor(employee, closures, date)) {
-        skip('closure')
-        continue
-      }
-      // Every entry of the person that day, also a help-out in another facility.
-      const current = loadEntries(tx, { employeeId, from: date, to: date })
-      if (current.some(entry => entry.helpFacilityId !== null)) {
-        skip('elsewhere')
-        continue
-      }
-      // Absent: Krank, Kind krank, Mutterschutz, Beschäftigungsverbot always (whoever may not see them learns nothing more
-      // than „abwesend“), any other code but VZ/Büro when it is a whole day (Urlaub, Fortbildung, Schule …). A timed one
-      // (Arzt, a Termin's Fortbildung 13–14 …) stays in the cell.
-      if (current.some(entry => PRIVATE_CODE_KEYS.includes(entry.codeKey as CodeKey)
-        || (entry.kind === 'code' && !isTargetGapCode(entry.codeKey) && (entry.start === null || entry.end === null)))) {
-        skip('absent')
-        continue
-      }
-      if (mode === 'fill' && current.length > 0) {
-        skip('occupied')
-        continue
-      }
-      const locked = new Set(tx.select({ id: entries.id }).from(entries).where(and(
-        eq(entries.employeeId, employeeId), eq(entries.date, date), or(isNotNull(entries.closureId), isNotNull(entries.calendarEventId)),
-      )).all().map(row => row.id))
-      const duties = mode === 'replace' ? dutiesToClear(current, employee.groupId, template.groupId, entry => locked.has(entry.id)) : []
-      const written = group.map(({ id: _id, weekTemplateId: _template, weekday: _day, ...values }) => ({ ...values, ...keepTimesOf(values) }))
-      const kept = current.filter(entry => !duties.includes(entry))
-      // A timed code that stays (Arzt, a Termin's entry …) inside the template's working time: never cut, the person is
-      // left alone and told why (the plan refuses such an overlap too).
-      const inTheWay = kept.find(entry => entry.kind === 'code' && !isTargetGapCode(entry.codeKey) && entry.start !== null
-        && entry.end !== null && written.some(row => row.kind !== 'break' && row.start !== null && row.end !== null
-          && row.start < entry.end! && entry.start! < row.end))
-      if (inTheWay) {
-        skip(inTheWay.codeKey === 'doctor' ? 'doctor_overlap' : 'entry_overlap')
-        continue
-      }
-      const day: DomainEntry[] = [
-        ...kept,
-        ...written.map((row): DomainEntry => {
-          const code = row.absenceCodeId === null ? undefined : codes.get(row.absenceCodeId)
-          return {
-            employeeId, date, kind: row.kind, codeKey: (code?.key ?? null) as CodeKey | null,
-            creditMode: row.kind === 'code' ? (code?.creditMode ?? 'none') : 'timed',
-            start: row.start, end: row.end, breakStart: row.breakStart, breakEnd: row.breakEnd, countsAsStaff: row.countsAsStaff,
-          }
-        }),
-      ]
-      if (templateCellConflict(day)) {
-        skip('conflict')
-        continue
-      }
-      const cell = { employeeId, date }
-      const before = describeCellAt(tx, cell, names)
-      if (duties.length > 0) tx.delete(entries).where(inArray(entries.id, duties.map(entry => entry.id))).run()
-      tx.insert(entries).values(written.map(values => ({
-        ...values, date, closureId: null, updatedAt: timestamp, updatedBy: actor.id,
-      }))).run()
-      logChange(tx, {
-        facilityId, ...cell, field: 'entry', before, after: describeCellAt(tx, cell, names), actorId: actor.id, now: timestamp,
-      })
-      dropStaleSickLeave(tx, cell)
-      result.filled += 1
+      const outcome = applyTemplateCell(tx, context, staff.get(employeeId), employeeId, date, group)
+      if (outcome === 'filled' || outcome === 'replaced') result.filled += 1
+      else result.skipped.push({ employeeId, name: nameOf.get(employeeId) ?? '', reason: outcome })
     }
     // Info 1 / Info 2 are the facility's day notes: only a template of the whole facility has them.
     for (const info of template.groupId === null ? infosOf(tx, id).filter(row => row.weekday === 0) : []) {
@@ -674,6 +666,34 @@ export function applyDayTemplate(
     }
   })
   return result
+}
+
+/** What applyTemplateCell needs for the facility's plan, loaded once. */
+function cellContext(
+  db: Db, actor: SessionUser, facilityId: number, templateGroupId: number | null, mode: DayTemplateApplyMode, now: Date,
+): CellContext {
+  return {
+    actor, facilityId, templateGroupId, mode, closures: loadClosures(db, facilityId),
+    codes: new Map(loadCodes(db).map(code => [code.id, code])), keepTimesOf: savedTimesKeeper(db, facilityId),
+    names: groupNames(db, facilityId), timestamp: now.toISOString(),
+  }
+}
+
+/**
+ * The people a template's rows plan: the facility's staff a template may still write (`staff`; a group template only
+ * the group's current members), the facility's order of its staff (`order`), and everyone's name (`nameOf`, also of
+ * those who left or moved, for the result).
+ */
+function templatePeople(db: Db, facilityId: number, groupId: number | null, rows: { employeeId: number }[]) {
+  const employeesOfFacility = loadEmployees(db, facilityId)
+  const order = new Map(employeesOfFacility.map((employee, index) => [employee.id, index]))
+  const staff = new Map(employeesOfFacility
+    .filter(employee => groupId === null || employee.groupId === groupId)
+    .map(employee => [employee.id, employee]))
+  const ids = [...new Set(rows.map(row => row.employeeId))]
+  const nameOf = new Map(ids.length === 0 ? [] : db.select({ id: employees.id, name: employees.name }).from(employees)
+    .where(inArray(employees.id, ids)).all().map(row => [row.id, row.name]))
+  return { staff, order, nameOf }
 }
 
 /**

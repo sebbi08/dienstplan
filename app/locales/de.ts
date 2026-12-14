@@ -1655,8 +1655,13 @@ export const de = {
     saveTitle: (from: string, to: string) => `Woche ${from} – ${to} als Vorlage speichern`,
     applyTitle: (from: string, to: string) => `Vorlage einsetzen: Woche ${from} – ${to}`,
     saveHint: 'Gespeichert werden Dienste, Sonderdienste, Pausen, VZ und Büro von Montag bis Sonntag. Urlaub, Krank, Fortbildung, Schule und Schließtage werden nicht übernommen. Info 1 und Info 2 der Tage kommen mit (nur bei einer Vorlage für die ganze Einrichtung).',
-    applyHint: 'Es werden nur leere Felder gefüllt. Bereits Eingetragenes bleibt; Feiertage, Schließzeiten und freie Wochentage werden übersprungen.',
-    applyHintMore: 'Samstag und Sonntag werden nur gefüllt, wo die Vorlage etwas hat. Info 1 und Info 2 (nur aus Vorlagen für die ganze Einrichtung) kommen nur in leere Felder, auch an Feiertagen und Schließtagen.',
+    applyHint: 'Übersprungen werden Feiertage, Schließzeiten, freie Wochentage und Tage, an denen jemand ganztägig abwesend ist (Urlaub, Krank, Fortbildung, Schule …). Tage, an denen die Vorlage für eine Person nichts hat, bleiben unverändert.',
+    applyHintMore: 'Abwesenheiten, Termine, Schließtage und Tage in einer anderen Einrichtung bleiben immer stehen. Liegt ein Arzttermin oder ein anderer Eintrag mit Uhrzeit in der Zeit der Vorlage, bleibt die Person an diesem Tag unverändert. Samstag und Sonntag werden nur gefüllt, wo die Vorlage etwas hat. Info 1 und Info 2 (nur aus Vorlagen für die ganze Einrichtung) kommen nur in leere Felder, auch an Feiertagen und Schließtagen.',
+    /** „Wie einsetzen?“ – the labels are the Tagesvorlage's (dayTemplates.modes). */
+    modeHints: {
+      fill: 'Wer an einem Tag schon etwas eingetragen hat, bleibt an diesem Tag unverändert.',
+      replace: 'An den Tagen der Vorlage werden Dienste, Sonderdienste, Pausen, VZ und Büro ihrer Personen durch die der Vorlage ersetzt – bei einer Vorlage für eine Gruppe nur die Dienste dieser Gruppe. Arzt und andere Einträge mit Uhrzeit bleiben.',
+    },
     name: 'Name der Vorlage', template: 'Vorlage', none: 'Noch keine Vorlagen gespeichert.',
     replaceConfirm: (name: string) => `Die Vorlage „${name}“ gibt es schon. Durch diese Woche ersetzen?`,
     saved: 'Vorlage gespeichert', replace: 'Ersetzen',
@@ -1668,11 +1673,18 @@ export const de = {
     infosKept: (days: string) => `Info nicht übernommen (schon etwas eingetragen): ${days}`,
     /** One use in its title: „Woche A – 02.10.2026 10:05 von leitung“. */
     useLine: (name: string, when: string, by: string) => `${name} – ${when} von ${by}`,
-    applied: (filled: number, skipped: number) => `${filled} Tage eingetragen` + (skipped ? `, ${skipped} übersprungen (schon belegt oder kein Arbeitstag)` : ''),
+    /** After applying: „12 Tage eingetragen, davon 5 mit ersetzten Diensten“. */
+    applied: (filled: number, replaced: number) => (filled === 1 ? '1 Tag eingetragen' : `${filled} Tage eingetragen`)
+      + (replaced ? `, davon ${replaced} mit ersetzten Diensten` : ''),
+    /** One person's skipped days, grouped by reason: „Anna: Mi 23.12. (kein Arbeitstag); Mo 21.12., Di 22.12. (abwesend)“. */
+    skippedPerson: (name: string, days: string) => `${name}: ${days}`,
+    skippedDays: (days: string, reason: string) => `${days} (${reason})`,
+    skippedHeading: 'Übersprungen:',
+    skippedOthers: (count: number) => (count === 1 ? '… und 1 weitere Person' : `… und ${count} weitere Personen`),
     rename: 'Umbenennen', deleteConfirm: (name: string) => `Vorlage „${name}“ löschen? Der Dienstplan bleibt unverändert.`,
     updated: 'Gespeichert am', employee: 'Mitarbeiter:in',
     scope: 'Für', wholeFacility: 'ganze Einrichtung',
-    scopeHint: 'Eine Vorlage für eine Gruppe speichert nur die Dienste der Mitglieder dieser Gruppe, die für sie zählen. Beim Einsetzen füllt sie nur leere Felder dieser Mitglieder.',
+    scopeHint: 'Eine Vorlage für eine Gruppe speichert nur die Dienste der Mitglieder dieser Gruppe, die für sie zählen. Beim Einsetzen ändert sie nur Tage dieser Mitglieder (beim Ersetzen nur ihre Dienste für diese Gruppe).',
     groupLabel: (name: string, group: string) => `${name} (${group})`,
     forGroup: (group: string) => `Für ${group}`,
   },

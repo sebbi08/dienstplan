@@ -334,7 +334,8 @@ export const timeMonthQuery = monthParams.extend({ employeeId: z.coerce.number()
 /** groupId: the group the template is for (null or left out = the whole facility). */
 export const weekTemplateSaveSchema = z.object({ name: label, weekStart: isoDate, groupId: groupIdSchema.optional() })
 export const weekTemplateRenameSchema = z.object({ name: label })
-export const weekTemplateApplySchema = z.object({ weekStart: isoDate })
+/** „Vorlage einsetzen“: mode as for a Tagesvorlage; left out = 'fill' („Nur leere Felder füllen“). */
+export const weekTemplateApplySchema = z.object({ weekStart: isoDate, mode: z.enum(['fill', 'replace']).default('fill') })
 /** The templates listed: the week templates (left out) or the Tagesvorlagen ('day'). */
 export const weekTemplateListQuery = z.object({ kind: z.enum(['week', 'day']).default('week') })
 /** „Als Tagesvorlage speichern“: one plan day; groupId as for a week. */

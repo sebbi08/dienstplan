@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { addDays } from '#shared/domain/dates'
 import { TEMPLATE_WEEKDAYS } from '#shared/domain/weekTemplates'
-import type { GroupDto, WeekTemplateApplyResult, WeekTemplateDto } from '#shared/types/api'
+import type { DayTemplateApplyMode, GroupDto, WeekTemplateApplyResult, WeekTemplateDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
-import { infosKeptText } from '~/utils/weekTemplateEditor'
+import { weekTemplateResultToast } from '~/utils/weekTemplateEditor'
 
 /**
- * Saves the chosen plan week as a template (mode 'save') or inserts a template into it (mode 'apply'). With groups, a
- * template is for the whole facility or for one group ("Für").
+ * Saves the chosen plan week as a template (mode 'save') or inserts a template into it (mode 'apply') „Nur leere Felder
+ * füllen“ or „Dienste ersetzen“; the result names the skipped days by person and why. With groups, a template is for the
+ * whole facility or for one group ("Für").
  */
 const open = defineModel<boolean>('open', { required: true })
 const props = withDefaults(defineProps<{ mode: 'save' | 'apply'; weekStart: string; groups?: GroupDto[] }>(), { groups: () => [] })
@@ -20,6 +21,9 @@ const run = useAction(async () => emit('done'))
 const templates = ref<WeekTemplateDto[] | null>(null)
 const name = ref('')
 const templateId = ref<number | undefined>(undefined)
+const applyMode = ref<DayTemplateApplyMode>('fill')
+const modeItems = computed(() => (['fill', 'replace'] as const)
+  .map(value => ({ label: de.dayTemplates.modes[value], description: de.weekTemplates.modeHints[value], value })))
 /** 0 = the whole facility (the select needs a non-null value). */
 const scope = ref(0)
 const scopeItems = computed(() => [
@@ -34,6 +38,7 @@ watch(open, async (isOpen) => {
   if (!isOpen) return
   name.value = ''
   templateId.value = undefined
+  applyMode.value = 'fill'
   scope.value = 0
   templates.value = null
   templates.value = await $fetch<WeekTemplateDto[]>('/api/week-templates').catch(() => [])
@@ -67,14 +72,12 @@ async function apply() {
   let result: WeekTemplateApplyResult | undefined
   const ok = await run(async () => {
     result = await $fetch<WeekTemplateApplyResult>(`/api/week-templates/${templateId.value}/apply`, {
-      method: 'POST', body: { weekStart: props.weekStart },
+      method: 'POST', body: { weekStart: props.weekStart, mode: applyMode.value },
     })
   })
   if (!ok || !result) return
-  toast.add({ title: de.weekTemplates.applied(result.filled, result.skipped), color: result.filled ? 'success' : 'warning' })
-  // Info 1 / Info 2 that already held a text kept it: say on which days.
-  const kept = infosKeptText(result.infosKept)
-  if (kept) toast.add({ title: kept, color: 'warning' })
+  // Skipped days by person and why, and the days whose Info 1 / Info 2 kept their own text.
+  toast.add({ ...weekTemplateResultToast(result), duration: 10_000 })
   open.value = false
 }
 </script>
@@ -112,6 +115,9 @@ async function apply() {
             <USelect v-model="templateId" :items="items" class="w-full" />
           </UFormField>
           <WeekTemplatePreview v-if="chosen" :template="chosen" />
+          <UFormField :label="de.dayTemplates.mode">
+            <URadioGroup v-model="applyMode" :items="modeItems" />
+          </UFormField>
         </template>
         <div class="flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" :label="de.common.cancel" @click="open = false" />

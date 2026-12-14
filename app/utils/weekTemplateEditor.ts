@@ -12,7 +12,7 @@ import {
 } from '#shared/domain/weekTemplates'
 import type {
   CodeDto, EntryInput, TemplateDto, TemplateKind, WeekTemplateCoverageDto, WeekTemplateDto, WeekTemplateEntryDto, WeekTemplateEntryInput,
-  WeekTemplateInfo, WeekTemplateStaffDto,
+  WeekTemplateApplyResult, WeekTemplateInfo, WeekTemplateStaffDto,
 } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { entryApplyMode } from './applyMode'
@@ -302,6 +302,34 @@ export function templateInfoInputs(draft: { info1: string; info2: string }[]): W
 /** After applying a template: the days whose Info 1 / Info 2 kept their own text („Mo 12.10., Di 13.10.“), or null. */
 export function infosKeptText(dates: IsoDate[]): string | null {
   return dates.length ? de.weekTemplates.infosKept(dates.map(date => formatDayShort(date, weekdayOf(date))).join(', ')) : null
+}
+
+/** How many people's skipped days the result toast of „Vorlage einsetzen“ lists before „… und 3 weitere Personen“. */
+export const SKIPPED_PEOPLE_SHOWN = 8
+
+/**
+ * The toast after „Vorlage einsetzen“ (a week): how many days were written (and of those replaced), the skipped days
+ * one line per person, grouped by reason („Anna: Mi 23.12. (kein Arbeitstag); Mo 21.12., Di 22.12. (abwesend)“; at most
+ * SKIPPED_PEOPLE_SHOWN people), and the days whose Info 1 / Info 2 kept their own text. A warning when nothing was written.
+ */
+export function weekTemplateResultToast(result: WeekTemplateApplyResult): { title: string; description?: string; color: 'success' | 'warning' } {
+  const t = de.weekTemplates
+  const people = [...Map.groupBy(result.skippedDays, day => day.employeeId).values()].map((days) => {
+    const byReason = [...Map.groupBy(days, day => day.reason)]
+      .map(([reason, list]) => t.skippedDays(list.map(day => formatDayShort(day.date, weekdayOf(day.date))).join(', '), de.dayTemplates.skipReasons[reason]))
+    return t.skippedPerson(days[0]!.name, byReason.join('; '))
+  })
+  const shown = people.slice(0, SKIPPED_PEOPLE_SHOWN)
+  const kept = infosKeptText(result.infosKept)
+  const lines = [
+    ...(people.length ? [t.skippedHeading, ...shown] : []),
+    ...(people.length > shown.length ? [t.skippedOthers(people.length - shown.length)] : []),
+    ...(kept ? [kept] : []),
+  ]
+  return {
+    title: t.applied(result.filled, result.replaced), ...(lines.length ? { description: lines.join('\n') } : {}),
+    color: result.filled > 0 ? 'success' : 'warning',
+  }
 }
 
 const COMPARE_KEY = 'dienstplan.weekTemplateCompare'

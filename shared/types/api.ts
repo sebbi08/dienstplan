@@ -3203,23 +3203,31 @@ export interface WeekTemplateCoverageDto {
 }
 
 export interface WeekTemplateApplyResult {
-  /** Employee days filled from the template. */
+  /** Employee days written from the template (filled, or with their duties replaced). */
   filled: number
-  /** Template days left out: cell not empty, or no working day for that employee (holiday, closure, day off, left). */
+  /** Of those, the days whose duties were replaced („Dienste ersetzen“; always 0 when only empty fields are filled). */
+  replaced: number
+  /** Template days left out (skippedDays.length). */
   skipped: number
+  /**
+   * The template days left out, by person (the facility's order of its staff) and date, with the reason as for a
+   * Tagesvorlage (cell not empty, absent, no working day, closure, help-out elsewhere, overlap, no longer in the
+   * facility or group).
+   */
+  skippedDays: { employeeId: number; name: string; date: IsoDate; reason: DayTemplateSkipReason }[]
   /** Days whose Info 1 or Info 2 already held another text, kept instead of the template's (by date). */
   infosKept: IsoDate[]
 }
 
 /**
- * „Tagesvorlage einsetzen“: 'fill' = „Nur leere Felder füllen“ (as a week template), 'replace' = „Dienste ersetzen“ (the
- * day's duties – as „Nur Dienste löschen“ removes them – give way to the template's).
+ * „Tagesvorlage einsetzen“ and „Vorlage einsetzen“ (a week): 'fill' = „Nur leere Felder füllen“, 'replace' = „Dienste
+ * ersetzen“ (the day's duties – as „Nur Dienste löschen“ removes them – give way to the template's).
  */
 export type DayTemplateApplyMode = 'fill' | 'replace'
 
 /**
- * Why a person of a Tagesvorlage was left out: absent (Krank and the other private codes, a whole-day absence, a long
- * absence), no day to fill (not employed, no contract day, public holiday, full Elternzeit), a closure, the cell already
+ * Why a person of a Tagesvorlage (or a person's day of a week template) was left out: absent (Krank and the other
+ * private codes, a whole-day absence, a long absence), no day to fill (not employed, no contract day, public holiday, full Elternzeit), a closure, the cell already
  * filled ('fill'), a day helping out in another facility, an Arzt ('doctor_overlap') or another timed entry
  * ('entry_overlap') inside the template's working time ('replace'), any other clash with what stays in the cell
  * ('conflict'), or no longer in the facility or the template's group.

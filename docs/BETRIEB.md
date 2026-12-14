@@ -1207,8 +1207,32 @@ Leitung und Träger stellen beides unter Einstellungen ein, jeweils für die Ein
   Dienstplan (Öffnung, Schließung, Pflichtdienste; ohne Feiertage und Schließzeiten). Eine Vorlage für eine Gruppe
   bekommt nur die Warnungen ihrer Gruppe. Speichern geht immer. „Betreuung nur bis“ zählt so, wie es **heute** gilt
   (siehe Öffnungszeiten oben): Ein Zeitraum, der erst später beginnt, wird im Editor noch nicht berücksichtigt.
+- **Einsetzen** (Wochenzeile „KW …“ → **„Vorlage einsetzen“** → Vorlage und Art wählen; Benutzerwunsch 2026-12-14):
+  - **„Nur leere Felder füllen“** (Voreinstellung, wie bisher): ein Tag einer Person bekommt die Einträge der Vorlage
+    nur, wenn an dem Tag noch nichts eingetragen ist.
+  - **„Dienste ersetzen“** – für einen vollen Dienstplan, ohne vorher alles zu löschen: bei den Personen der Vorlage
+    werden an jedem Tag, an dem die Vorlage für sie etwas hat, die Dienste des Tages (wie bei „Nur Dienste löschen“:
+    Dienste, Sonderdienste, Pausen, VZ, Büro) durch die der Vorlage ersetzt. Genau wie bei einer Tagesvorlage (siehe
+    unten, dieselbe Regel je Tag): bei einer Vorlage für eine Gruppe nur die Dienste, die für diese Gruppe zählen (ein
+    Dienst für eine andere Gruppe bleibt; überschneidet er sich, bleibt die Person an dem Tag unverändert); Arzt und
+    andere Einträge mit Uhrzeit (auch aus Terminen) bleiben, liegt so ein Eintrag in der Zeit der Vorlage, bleibt die
+    Person an dem Tag unverändert.
+  - **In beiden Arten:** Tage, an denen die Vorlage für eine Person nichts hat, und Personen, die nicht in der Vorlage
+    sind, bleiben unverändert – es wird nichts gelöscht. Übersprungen werden Tage mit ganztägiger Abwesenheit (Urlaub,
+    Krank, Fortbildung, Schule, Sonderurlaub, ÜF …, eine längere Abwesenheit, Mutterschutz/Beschäftigungsverbot),
+    Feiertage, freie Wochentage laut Vertrag, Schließtage und Tage, an denen die Person in einer anderen Einrichtung
+    aushilft; das alles bleibt immer stehen. Samstag/Sonntag werden nur gefüllt, wo die Vorlage etwas hat (dann für alle
+    Beschäftigten, Büro/VZ als ganzer Tag nur an einem Vertragstag). Urlaub aus einer alten Vorlage wird bei „Urlaub nur
+    an Schließtagen“ wie bisher als Ganzes abgelehnt.
+  - **Die Meldung danach** nennt die eingetragenen Tage (bei „Dienste ersetzen“ auch, bei wie vielen Dienste ersetzt
+    wurden) und die übersprungenen Tage je Person mit Grund, z. B. „Anna: Mo 12.10., Di 13.10. (abwesend); Mi 14.10.
+    (Arzttermin in der Zeit)“ (höchstens 8 Personen, dann „… und 2 weitere Personen“).
+  - **Freigegebener Monat:** jede geänderte Zelle steht im Änderungsprotokoll, ist im Plan als geändert markiert und
+    gehört zu den Änderungen, über die beim nächsten Freigeben benachrichtigt wird – in beiden Arten.
+  - **Rechte:** wer den Dienstplan bearbeiten darf, auch am Tablet beim „Dienstplan bearbeiten“.
 - **Info 1 / Info 2:** Nur eine Vorlage für die ganze Einrichtung hat Info-Texte (es sind die Tagesnotizen der
-  Einrichtung). Beim Einsetzen kommen sie nur in leere Info-Felder, auch an Feiertagen und Schließtagen.
+  Einrichtung). Beim Einsetzen kommen sie nur in leere Info-Felder (auch bei „Dienste ersetzen“), auch an Feiertagen
+  und Schließtagen.
 - **„Vorlage: … (eingesetzt am …)“ in der Wochenzeile** (nur Leitung/Bearbeiter, nicht gedruckt): Jedes Einsetzen
   einer Vorlage, das etwas einträgt, wird mit dem Namen der Vorlage, Zeitpunkt und dem **Benutzernamen** dessen, der
   sie eingesetzt hat, gespeichert (wie „Freigegeben von“). Diese Zeilen bleiben, auch wenn die Vorlage oder das Konto

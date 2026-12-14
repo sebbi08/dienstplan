@@ -92,9 +92,19 @@ Der Editor prüft außerdem jeden Wochentag mit denselben Regeln wie der Dienstp
 und zeigt Warnungen. Speichern geht trotzdem. Mit **„Andere Vorlagen anzeigen“** kannst du eine zweite Vorlage
 daneben ansehen und mit **„Tag übernehmen“** einzelne Tage kopieren.
 
-**Wochenvorlage einsetzen:** Im Dienstplan in der Wochenzeile „KW …“ auf **„Vorlage einsetzen“** klicken und die
-Vorlage wählen. Es werden **nur leere Felder** gefüllt; Feiertage, Schließzeiten und freie Wochentage werden
-übersprungen.
+**Wochenvorlage einsetzen:** Im Dienstplan in der Wochenzeile „KW …“ auf **„Vorlage einsetzen“** klicken, die
+Vorlage und die Art wählen:
+
+- **„Nur leere Felder füllen“** (Voreinstellung): Nur Tage, an denen noch nichts eingetragen ist, bekommen die
+  Einträge der Vorlage.
+- **„Dienste ersetzen“**: Ist der Dienstplan schon voll, musst du nicht erst alles löschen. Bei den Personen der Vorlage
+  werden an den Tagen der Vorlage Dienste, Sonderdienste, Pausen, VZ und Büro durch die der Vorlage ersetzt – bei einer
+  Vorlage für eine Gruppe nur die Dienste dieser Gruppe.
+
+In beiden Fällen bleiben Tage, an denen die Vorlage für eine Person nichts hat, unverändert. Urlaub, Krank,
+Fortbildung, Schule und andere Abwesenheiten, Feiertage, Schließzeiten, freie Wochentage und Tage in einer anderen
+Einrichtung werden übersprungen. Liegt ein Arzttermin oder ein anderer Eintrag mit Uhrzeit in der Zeit der Vorlage,
+bleibt die Person an diesem Tag unverändert. Die Meldung danach sagt, welche Tage bei wem übersprungen wurden und warum.
 
 **Tagesvorlagen** sind ein einzelner Tag, zum Beispiel der Tag der Teamsitzung, an dem alle anders arbeiten:
 

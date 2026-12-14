@@ -73,7 +73,7 @@ describe('Info 1 / Info 2 per weekday of a week template', () => {
     expect(getWeekTemplate(db, 1, saved.id).infos).toEqual([])
     // An old group template with infos (from before this rule) writes none either.
     db.insert(weekTemplateInfos).values({ weekTemplateId: group.id, weekday: 1, info1: 'alt', info2: '' }).run()
-    expect(applyWeekTemplate(db, admin, 1, group.id, next)).toEqual({ filled: 1, skipped: 0, infosKept: [] })
+    expect(applyWeekTemplate(db, admin, 1, group.id, next)).toMatchObject({ filled: 1, skipped: 0, infosKept: [] })
     expect(days('2026-10-13').info1).toBe('')
   })
 
@@ -98,7 +98,7 @@ describe('Info 1 / Info 2 per weekday of a week template', () => {
     setDayNote(db, admin, 1, '2026-10-13', 'info1', 'Fotograf')
     setDayNote(db, admin, 1, '2026-10-14', 'info1', 'gleich')
     const result = applyWeekTemplate(db, admin, 1, template.id, next)
-    expect(result).toEqual({ filled: 1, skipped: 0, infosKept: [next, '2026-10-13'] })
+    expect(result).toMatchObject({ filled: 1, skipped: 0, infosKept: [next, '2026-10-13'] })
     expect([days(next).info1, days(next).info2]).toEqual(['Teamsitzung', 'Elterngespräch'])
     expect(days('2026-10-13').info1).toBe('Fotograf')
     expect(days('2026-10-17').info1).toBe('Samstag')
