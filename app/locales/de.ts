@@ -726,6 +726,7 @@ export const de = {
     lostPhone: 'Handy verloren oder gewechselt? Melde dich mit einem Wiederherstellungs-Code an und bitte den Träger, den zweiten Anmeldeschritt zurückzusetzen. Danach richtest du ihn mit dem neuen Handy wieder ein.',
     lostPhoneProvider: 'Handy verloren oder gewechselt? Melde dich mit einem Wiederherstellungs-Code an und bitte einen anderen Träger-Zugang oder den Betreiber, den zweiten Anmeldeschritt zurückzusetzen (Handbuch). Danach richtest du ihn mit dem neuen Handy wieder ein.',
     notPossible: 'Das Kita-Tablet meldet sich ohne zweiten Anmeldeschritt an.',
+    switchedOff: 'Der zweite Anmeldeschritt ist derzeit ausgeschaltet: Benutzername und Passwort reichen. Schon eingerichtete Apps und Wiederherstellungs-Codes bleiben gespeichert und gelten wieder, sobald er eingeschaltet wird.',
     // The own sessions (`Auf allen anderen Geräten abmelden`).
     devicesTitle: 'Angemeldete Geräte',
     devicesHint: 'Bist du noch auf einem anderen Gerät angemeldet, zum Beispiel einem fremden Computer? Hier meldest du dich dort ab. Auf diesem Gerät bleibst du angemeldet. Das Einrichten des zweiten Anmeldeschritts meldet die anderen Geräte ebenfalls ab.',

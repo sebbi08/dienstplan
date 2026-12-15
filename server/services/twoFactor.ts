@@ -23,6 +23,15 @@ import { clearFailures, countFailure, isLocked, lockCode } from './loginAttempts
 
 type UserRow = typeof users.$inferSelect
 
+/**
+ * Whether the second step is switched on for this installation: NUXT_TWO_FACTOR=on. Off by default (the Träger asked to
+ * switch it off for now): then every account signs in with the password alone, no banner, no setup. Secrets and
+ * Wiederherstellungs-Codes already set up stay stored, so switching it on again needs no new setup.
+ */
+export function twoFactorEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NUXT_TWO_FACTOR === 'on'
+}
+
 /** The key in app_settings: the last day of the transition period, written once by migration 0170. */
 export const TWO_FACTOR_DEADLINE_KEY = 'two_factor_deadline'
 
@@ -35,7 +44,7 @@ export function twoFactorDeadline(db: Db): IsoDate | null {
 export function twoFactorStatusOf(
   row: Pick<UserRow, 'role' | 'totpSecret' | 'twoFactorOptIn' | 'twoFactorGrace'>, deadline: IsoDate | null, today: IsoDate,
 ): TwoFactorStatus {
-  if (!twoFactorPossible(row.role)) return 'off'
+  if (!twoFactorEnabled() || !twoFactorPossible(row.role)) return 'off'
   if (row.totpSecret) return 'on'
   if (!twoFactorRequiredRole(row.role) && !row.twoFactorOptIn) return 'off'
   return row.twoFactorGrace && deadline !== null && today <= deadline ? 'due' : 'required'
@@ -59,7 +68,7 @@ export function twoFactorState(db: Db, userId: number, today: IsoDate = todayIso
   const status = twoFactorStatusOf(row, deadline, today)
   return {
     status, deadline: status === 'due' ? deadline : null, since: row.totpSecret ? row.twoFactorSince : null,
-    recoveryCodesLeft: row.totpSecret ? recoveryCodesLeft(db, userId) : 0, possible: twoFactorPossible(row.role),
+    recoveryCodesLeft: row.totpSecret ? recoveryCodesLeft(db, userId) : 0, possible: twoFactorEnabled() && twoFactorPossible(row.role),
   }
 }
 
@@ -134,7 +143,7 @@ export function useSecondStep(db: Db, row: UserRow, input: string, now: Date, op
  */
 export function startTwoFactorSetup(db: Db, user: Pick<SessionUser, 'id'>): TwoFactorSetupDto {
   const row = userRow(db, user.id)
-  if (!twoFactorPossible(row.role)) throw new ServiceError(403, 'forbidden')
+  if (!twoFactorEnabled() || !twoFactorPossible(row.role)) throw new ServiceError(403, 'forbidden')
   if (row.totpSecret) throw new ServiceError(409, 'two_factor_on')
   const secret = newTotpSecret()
   db.update(users).set({ totpPendingSecret: sealSecret(secret) }).where(eq(users.id, row.id)).run()
@@ -157,7 +166,7 @@ export function confirmTwoFactorSetup(
   db: Db, user: Pick<SessionUser, 'id'>, code: string, now: Date = new Date(), keepSessionId: string | null = null,
 ): { codes: string[]; sessionVersion: number } {
   const row = userRow(db, user.id)
-  if (!twoFactorPossible(row.role)) throw new ServiceError(403, 'forbidden')
+  if (!twoFactorEnabled() || !twoFactorPossible(row.role)) throw new ServiceError(403, 'forbidden')
   if (row.totpSecret) throw new ServiceError(409, 'two_factor_on')
   if (isLocked(row, now)) throw new ServiceError(429, lockCode(row, now))
   const secret = row.totpPendingSecret ? openSecret(row.totpPendingSecret) : null

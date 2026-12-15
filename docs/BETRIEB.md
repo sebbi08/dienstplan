@@ -58,6 +58,7 @@ Kopiere den kompletten Projektordner auf den Server, z. B. nach `/opt/dienstplan
    - `DOMAIN`: die Internetadresse, unter der der Dienstplan erreichbar sein soll.
    - `NUXT_TRUSTED_PROXY_HOPS=1`: Die App steht hinter Caddy (Abschnitt 3). Nur so erkennt sie die Adresse der Geräte
      für die Grenze der Anmeldeversuche (Abschnitt 35).
+   - `NUXT_TWO_FACTOR=on`: schaltet den zweiten Anmeldeschritt ein (Abschnitt 35). Ohne diese Zeile ist er aus.
 
 ## 3. Starten
 
@@ -6501,6 +6502,11 @@ die Seite im Browser.
   gesperrten Konto).
 
 ### Zweiter Anmeldeschritt (Code aus einer App)
+
+**Ein- und ausschalten:** Der zweite Anmeldeschritt gilt nur mit `NUXT_TWO_FACTOR=on` in der `.env`. Ohne diese Zeile
+(so ist es voreingestellt) reichen für alle Benutzername und Passwort: kein Hinweis oben, kein Einrichten, keine
+Code-Abfrage. Schon eingerichtete Apps und Wiederherstellungs-Codes bleiben gespeichert und gelten wieder, sobald er
+eingeschaltet wird; neu eingerichtet werden muss dann nichts. Was folgt, beschreibt den eingeschalteten Zustand.
 
 Bei der Anmeldung fragt die App nach dem Passwort zusätzlich nach einem **6-stelligen Code** aus einer
 Authenticator-App auf dem Handy (z. B. Google Authenticator, Microsoft Authenticator; Verfahren TOTP, 30 Sekunden).
