@@ -109,7 +109,7 @@ async function signOutOthers() {
         <UBadge v-if="state?.possible" :color="isOn ? 'success' : 'warning'" variant="soft" :label="isOn ? t.isOn : t.isOff" />
       </div>
       <template v-if="state && !state.possible">
-        <p class="text-sm text-gray-600">{{ t.notPossible }}</p>
+        <p class="text-sm text-gray-600">{{ user?.role === 'terminal' ? t.notPossible : t.switchedOff }}</p>
       </template>
 
       <!-- The codes just made: shown once, until „Fertig“. -->

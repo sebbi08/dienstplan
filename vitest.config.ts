@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    // The second step is off by default (server/services/twoFactor.ts twoFactorEnabled); the tests run it switched on.
+    env: { NUXT_TWO_FACTOR: 'on' },
     // Password and backup hashing use scrypt with N = 2^17 (a quarter second here, several times that on a CI runner),
     // and several tests sign in many times: the 5 s default is too tight there.
     testTimeout: 60_000,

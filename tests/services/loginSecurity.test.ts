@@ -1,6 +1,6 @@
 import { randomBytes, scryptSync } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { accessLog, appSettings, employees, twoFactorRecoveryCodes, users } from '../../server/db/schema'
 import { ADMIN_RESET_KEY, resetAdminFromEnv } from '../../server/db/seed'
@@ -121,6 +121,27 @@ describe('setting the second step up', () => {
     const anna = addUser(db, 'anna', 'observer', addEmployee(db, 'Anna'))
     setUp(anna)
     expect(row(anna.id).twoFactorOptIn).toBe(true)
+  })
+})
+
+describe('switched off (NUXT_TWO_FACTOR not „on“, the default)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('signs in with the password alone, also an account that set it up; no banner, no setup; on again it asks again', () => {
+    const leitung = addUser(db, 'leitung', 'admin')
+    const traeger = addUser(db, 'traeger', 'provider')
+    setUp(leitung)
+    vi.stubEnv('NUXT_TWO_FACTOR', '')
+    expect(login(db, 'leitung', TEST_PASSWORD, later(60)).ok).toBe(true)
+    expect(login(db, 'traeger', TEST_PASSWORD, later(60)).ok).toBe(true)
+    expect(twoFactorState(db, traeger.id, todayIso(NOW))).toMatchObject({ status: 'off', possible: false })
+    expect(errorCode(() => startTwoFactorSetup(db, traeger))).toBe('forbidden')
+    // The secret stays stored: switched on again, the code is asked again.
+    expect(row(leitung.id).totpSecret).not.toBeNull()
+    vi.stubEnv('NUXT_TWO_FACTOR', 'on')
+    expect(login(db, 'leitung', TEST_PASSWORD, later(120))).toEqual({ ok: 'code', userId: leitung.id })
   })
 })
 
