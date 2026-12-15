@@ -61,9 +61,15 @@ describe('pdf.js contract of the fill view', () => {
     // Every editor (AnnotationEditor): its kind, position and size as shares of the page, made visible again after a change.
     const editor = /\nclass AnnotationEditor \{[\s\S]*?\n\}\n/.exec(code)?.[0] ?? ''
     for (const member of ['get editorType() {', 'get propertiesToUpdate() {', 'screenToPageTranslation(x, y) {', 'get parentDimensions() {',
-      'setDims(', 'fixAndSetPosition(', 'isInEditMode() {', 'isSelected = false;']) {
+      'setDims(', 'fixAndSetPosition(', 'isInEditMode() {', 'isSelected = false;', 'get parentRotation() {']) {
       expect(editor, member).toContain(member)
     }
+    // „Größer“/„Kleiner“ of a picture reopened from the file: pdf.js saves it again only when it was moved or resized after
+    // noting where it was; a move by nothing (translateInPage(0, 0)) notes it, the size is compared with that.
+    expect(editor).toMatch(/\n {2}translateInPage\(x, y\) \{\s*this\.#initialRect \|\|= \[this\.x, this\.y, this\.width, this\.height\];/)
+    expect(editor).toMatch(/get _hasBeenResized\(\) \{\s*return !!this\.#initialRect && \(this\.#initialRect\[2\] !== this\.width/)
+    const stamp = /\nclass StampEditor extends AnnotationEditor \{[\s\S]*?\n\}\n/.exec(code)?.[0] ?? ''
+    expect(stamp).toMatch(/#hasElementChanged\(serialized\) \{[\s\S]{0,600}!this\._hasBeenResized/)
     // The text box (FreeTextEditor): its lines are elements of `editorDiv`; commit() reads them from there (with undo).
     const freeText = /\nclass FreeTextEditor extends AnnotationEditor \{[\s\S]*?\n\}\n/.exec(code)?.[0] ?? ''
     expect(freeText).toContain('this.editorDiv = document.createElement("div")')

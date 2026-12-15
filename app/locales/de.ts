@@ -2530,7 +2530,8 @@ export const de = {
       fields: 'Tippe in ein Feld, um es auszufüllen.',
       select: 'Tippe auf etwas, das du eingefügt hast, um es auszuwählen. Dann ziehst du es an seinen Platz oder '
         + 'nimmst die Knöpfe unter der Seite.',
-      text: 'Tippe auf die Stelle, an die der Text soll. Es öffnet sich ein Feld zum Schreiben.',
+      text: 'Tippe auf die Stelle, an die der Text soll. Es öffnet sich ein Feld zum Schreiben. Eine Auswahl hebst du mit ✕ '
+        + 'in der Leiste unter der Seite auf.',
       check: 'Tippe auf die Stelle für das Häkchen.', cross: 'Tippe auf die Stelle für das Kreuz.',
       signature: 'Zieh die Unterschrift an ihren Platz oder nimm die Knöpfe unter der Seite.',
     },
@@ -2539,7 +2540,8 @@ export const de = {
     // „Text“: a tap on the page opens this to write in (also to change a text box: „Bearbeiten“).
     textDialog: {
       newTitle: 'Text einfügen', editTitle: 'Text ändern', label: 'Text',
-      hint: 'Mehrere Zeilen gehen auch. Der Text kommt an die Stelle, auf die du getippt hast.',
+      hint: 'Eine neue Zeile beginnst du mit Enter, lange Zeilen werden nicht von selbst umgebrochen. Der Text kommt an die '
+        + 'Stelle, auf die du getippt hast.',
       editHint: 'Ist das Feld leer, wird der Text gelöscht.',
       insert: 'Einfügen', apply: 'Übernehmen',
     },

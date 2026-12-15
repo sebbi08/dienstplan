@@ -4036,10 +4036,13 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
 - **Werkzeuge** (Leiste über der Seite; der grüne Knopf ist das gewählte Werkzeug, darunter steht ein kurzer Hinweis):
   - **Felder** (nur bei Vorlagen mit Formularfeldern): Felder antippen und ausfüllen.
   - **Text**: Auf die Stelle tippen, an die der Text soll. Es öffnet sich ein Feld zum Schreiben (am Handy geht dabei
-    die Tastatur auf). Text schreiben – auch mehrere Zeilen – und **Einfügen** tippen: Der Text steht dann an der
-    angetippten Stelle (**Abbrechen** fügt nichts ein; am Computer geht auch Strg+Enter bzw. Esc). Die **Schriftgröße**
-    (klein, normal, groß) gilt für neue Texte und für den gerade ausgewählten Text. Direkt auf der Seite tippt man nicht
-    – auch am Computer nicht –, damit es auf jedem Gerät gleich geht und die Handy-Tastatur zuverlässig aufgeht.
+    die Tastatur auf). Text schreiben – auch mehrere Zeilen: eine neue Zeile beginnt mit Enter, lange Zeilen werden
+    nicht von selbst umgebrochen – und **Einfügen** tippen: Der Text steht dann an der angetippten Stelle
+    (**Abbrechen** fügt nichts ein; am Computer geht auch Strg+Enter bzw. Esc). Die **Schriftgröße** (klein, normal,
+    groß) gilt für neue Texte und für den gerade ausgewählten Text. Direkt auf der Seite tippt man nicht – auch am
+    Computer nicht –, damit es auf jedem Gerät gleich geht und die Handy-Tastatur zuverlässig aufgeht. Mit **Text**
+    öffnet auch ein Tipp neben etwas Ausgewähltes das Feld für einen neuen Text; die Auswahl hebt dort das ✕ in der
+    Leiste auf.
   - **Häkchen** und **Kreuz**: Auf die Stelle tippen – das Zeichen erscheint dort. So kannst du mehrere setzen.
   - **Unterschrift**: Es öffnet sich ein weißes Feld. Darin mit dem Finger, einem Stift oder der Maus unterschreiben
     (**Neu anfangen** wischt es leer) und **Einfügen** tippen. Die Unterschrift erscheint in der Mitte der Seite; bring
@@ -4050,8 +4053,10 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
     Leiste.
     - **Ziehen**: Mit der Maus gleich ziehen; mit dem Finger erst antippen, dann ziehen. Ein kleines Häkchen, Kreuz
       oder ein kurzer Text bekommt dafür einen runden Griff darunter (oder darüber), groß genug für den Finger.
-      Solange du ziehst, bewegt sich die Seite nicht; über den Rand der Seite geht es nicht hinaus. Was nicht
-      ausgewählt ist, lässt die Seite mit einem Finger weiter wischen; mit zwei Fingern zoomst du wie sonst.
+      Solange du ziehst, bewegt sich die Seite nicht – nur am Rand des sichtbaren Bereichs rollt die Ansicht mit, so
+      weit es auf der Seite weitergeht; über den Rand der Seite geht es nicht hinaus. Was nicht ausgewählt ist, lässt
+      die Seite mit einem Finger weiter wischen; mit zwei Fingern zoomst du wie sonst. Läge das Ausgewählte unter der
+      eingeblendeten Leiste, rückt die Ansicht es ins Bild.
     - Die **Leiste unter der Seite**: die **Pfeile** schieben in kleinen Schritten (gedrückt halten schiebt weiter, nach
       einer Weile schneller), **Kleiner** und **Größer** ändern die Größe (bei einem Text die Schriftgröße),
       **Bearbeiten** (nur bei Text) öffnet das Feld mit dem Text – **Übernehmen** ändert ihn, ein leeres Feld löscht den
@@ -4112,10 +4117,12 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
   einen eigenen PR an, der nie automatisch gemergt wird. Vor dem
   Mergen: `npm test` (der Test `pdfjsContract` prüft die genutzten Teile) und die Ansicht von Hand ausprobieren
   (Vorlage ausfüllen mit Feldern, Text, Häkchen, Unterschrift, Speichern, danach **Bearbeiten** und Drucken; dazu
-  ein eingescanntes PDF ansehen; am Handy: Text eintippen, etwas mit dem Finger ziehen, Pfeile, Größer/Kleiner). Das
-  Ziehen, die Leiste unter der Seite und das Textfeld nutzen weitere solche Teile (`EDITOR_MOVE_METHODS` in
-  `app/utils/pdfAnnotate.ts`, ebenfalls in `pdfjsContract` geprüft); fehlen sie in einer neuen pdf.js-Version, bleibt
-  das Ziehen von pdf.js selbst und die Leiste fehlt.
+  ein eingescanntes PDF ansehen; am Handy – auch Android –: Text eintippen (die Tastatur muss offen bleiben), etwas
+  mit dem Finger ziehen, auch bis an den Rand der Ansicht, Pfeile, Größer/Kleiner; nach **Bearbeiten** nur
+  **Größer** bei einem Häkchen, speichern, wieder öffnen). Das Ziehen, die Leiste unter der Seite und das Textfeld
+  nutzen weitere solche Teile (`EDITOR_MOVE_METHODS` in `app/utils/pdfAnnotate.ts`, dazu `translateInPage`, damit
+  eine nur vergrößerte Unterschrift aus der Datei wieder gespeichert wird; ebenfalls in `pdfjsContract` geprüft);
+  fehlen sie in einer neuen pdf.js-Version, bleibt das Ziehen von pdf.js selbst und die Leiste fehlt.
 
 ### Zum Unterschreiben senden
 

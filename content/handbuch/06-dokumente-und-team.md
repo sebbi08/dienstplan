@@ -18,12 +18,13 @@ Mitarbeitende finden **Dokumente** unter **Meins** und können die Vorlagen dort
 
 Mit **Ausfüllen** öffnet sich das PDF groß. Die Werkzeuge stehen über der Seite:
 
-- **Text schreiben:** **Text** wählen, auf die Stelle tippen, im Feld schreiben (auch mehrere Zeilen) und **Einfügen**
-  tippen.
+- **Text schreiben:** **Text** wählen, auf die Stelle tippen, im Feld schreiben (eine neue Zeile mit Enter) und
+  **Einfügen** tippen.
 - **Häkchen oder Kreuz:** das Werkzeug wählen und auf die Stelle tippen.
 - **Verschieben:** Antippen, was du eingefügt hast – es bekommt einen Rahmen –, dann mit dem Finger oder der Maus
-  ziehen. Bei kleinen Zeichen hilft der runde Griff darunter. Feiner geht es mit den **Pfeilen** unter der Seite
-  (gedrückt halten schiebt weiter).
+  ziehen. Bei kleinen Zeichen hilft der runde Griff darunter. Am Rand der Ansicht rollt sie beim Ziehen mit. Feiner
+  geht es mit den **Pfeilen** unter der Seite (gedrückt halten schiebt weiter). Fertig? Das **✕** in der Leiste hebt
+  die Auswahl auf.
 - **Größer, Kleiner, Löschen** stehen in derselben Leiste; bei einem Text ändert **Bearbeiten** den Text.
 - **Rückgängig** nimmt den letzten Schritt zurück. **Speichern** legt das ausgefüllte PDF in der Akte ab.
 

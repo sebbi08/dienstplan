@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  annotateTools, arrowDirection, clampMove, createPdfjsL10n, createTapTracker, editorModeFor, FONT_SIZES, gripSide, GRIP_SIZE, HOLD, holdStepPoints, isEditorLayer,
+  annotateTools, arrowDirection, clampMove, createPdfjsL10n, createTapTracker, EDGE_SCROLL, edgeScroll, editorModeFor, FONT_SIZES, gripSide, GRIP_SIZE, HOLD, holdStepPoints, isEditorLayer,
   isEditorManager, isMoveManager, isTypingTarget, tolerant, fontSizeName, MARK_LINES, nextEditorState, nextTextSize, nextZoom, nudgeDelta, pdfjsTexts,
-  PICTURE_MIN_POINTS, scaledBox, selectionKind, shouldRefit, stampSize, strokeBounds, TAP_SLOP, TEXT_SIZES, textBoxLines, textBoxText, textChanged, ZOOMS,
+  PICTURE_MIN_POINTS, revealScroll, scaledBox, selectionKind, shouldRefit, stampSize, strokeBounds, TAP_SLOP, TEXT_SIZES, textBoxLines, textBoxText, textChanged, ZOOMS,
 } from '../../app/utils/pdfAnnotate'
 
 const MODES = { NONE: 0, FREETEXT: 3, STAMP: 13 }
@@ -211,6 +211,29 @@ describe('filling any PDF: moving, resizing and changing what was added', () => 
     expect(clampMove({ left: -10, top: 0, right: 700, bottom: 20 }, page, 30, 0)).toEqual({ dx: 0, dy: 0 })
   })
 
+  it('follows the pointer again at once after the edge: the target position is clamped, not the step', () => {
+    // The drag asks for where the addition should be (pointer minus where it was grabbed) and moves the clamped rest.
+    const item = { left: 0, top: 100, right: 50, bottom: 120 }
+    const grab = { x: 10, y: 5 }
+    const toward = (pointer: { x: number; y: number }) => clampMove(item, page, pointer.x - grab.x - item.left, pointer.y - grab.y - item.top)
+    // The pointer went 30 px past the left edge: the addition stays at the edge …
+    expect(toward({ x: -20, y: 105 })).toEqual({ dx: 0, dy: 0 })
+    // … and is under the pointer again as soon as it is back.
+    expect(toward({ x: 25, y: 105 })).toEqual({ dx: 15, dy: 0 })
+  })
+
+  it('scrolls the view while dragging near its edge: faster closer to it, not in the middle', () => {
+    const view = { left: 0, top: 100, right: 375, bottom: 700 }
+    expect(edgeScroll({ x: 200, y: 400 }, view)).toEqual({ dx: 0, dy: 0 })
+    expect(edgeScroll({ x: 200, y: 700 - EDGE_SCROLL.zone + 1 }, view).dy).toBeGreaterThan(0)
+    expect(edgeScroll({ x: 200, y: 698 }, view).dy).toBeGreaterThan(edgeScroll({ x: 200, y: 670 }, view).dy)
+    expect(edgeScroll({ x: 200, y: 800 }, view)).toEqual({ dx: 0, dy: EDGE_SCROLL.max })
+    expect(edgeScroll({ x: 2, y: 105 }, view).dx).toBeLessThan(0)
+    expect(edgeScroll({ x: -50, y: 50 }, view)).toEqual({ dx: -EDGE_SCROLL.max, dy: -EDGE_SCROLL.max })
+    // A view too small for two edge zones does not scroll by itself.
+    expect(edgeScroll({ x: 5, y: 105 }, { left: 0, top: 100, right: 60, bottom: 160 })).toEqual({ dx: 0, dy: 0 })
+  })
+
   it('nudges by small steps with the arrows (Shift: larger), the buttons faster while held', () => {
     expect(nudgeDelta('left', 1)).toEqual([-1, 0])
     expect(nudgeDelta('right', 10)).toEqual([10, 0])
@@ -266,11 +289,25 @@ describe('filling any PDF: moving, resizing and changing what was added', () => 
     expect(turned.y - turned.height / 2).toBeCloseTo(box.y - box.height / 2)
   })
 
+  it('scrolls a selected addition into sight when the bar under the pages takes room from it', () => {
+    // In sight: nothing.
+    expect(revealScroll(200, 260, 100, 600)).toBe(0)
+    // Below the (now smaller) view: up by what is missing …
+    expect(revealScroll(560, 640, 100, 600)).toBe(40)
+    // … above it: down.
+    expect(revealScroll(60, 120, 100, 600)).toBe(-40)
+    // Taller than the view: its top stays in sight.
+    expect(revealScroll(150, 900, 100, 600)).toBe(50)
+  })
+
   it('adds a handle for the finger only to a small addition, below it or above when there is no room', () => {
     expect(gripSide({ left: 10, top: 10, right: 10 + GRIP_SIZE, bottom: 10 + GRIP_SIZE }, page)).toBeNull()
     expect(gripSide({ left: 10, top: 10, right: 200, bottom: 26 }, page)).toBe('below')
     expect(gripSide({ left: 10, top: 10, right: 24, bottom: 24 }, page)).toBe('below')
     expect(gripSide({ left: 10, top: 770, right: 24, bottom: 784 }, page)).toBe('above')
+    // Turned (page or addition): no handle, below would not be below on the screen.
+    expect(gripSide({ left: 10, top: 10, right: 24, bottom: 24 }, page, 90)).toBeNull()
+    expect(gripSide({ left: 10, top: 10, right: 24, bottom: 24 }, page, 360)).toBe('below')
   })
 
   it('hands a typed text to the text box line by line, spaces kept, and reads it back', () => {

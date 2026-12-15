@@ -360,6 +360,35 @@ export function clampMove(item: ScreenBox, page: ScreenBox, dx: number, dy: numb
 /** How far the finger or the mouse moves before pressing on an addition becomes dragging it (CSS pixels). */
 export const DRAG_SLOP = 4
 
+/**
+ * Dragging near the edge of the visible part of the pages scrolls on: within `zone` CSS pixels of an edge, by up to
+ * `max` pixels per frame (faster the closer to the edge, the most when past it).
+ */
+export const EDGE_SCROLL = { zone: 40, max: 14 } as const
+
+/** How far to scroll the view (`view`, on the screen) in one frame while dragging at `point`: 0 away from its edges. */
+export function edgeScroll(point: { x: number; y: number }, view: ScreenBox): { dx: number; dy: number } {
+  const axis = (at: number, low: number, high: number) => {
+    // A view too small for two zones: no scrolling (it would never stop).
+    if (high - low <= 2 * EDGE_SCROLL.zone) return 0
+    const speed = (distance: number) => Math.ceil(EDGE_SCROLL.max * Math.min(1, (EDGE_SCROLL.zone - distance) / EDGE_SCROLL.zone))
+    if (at < low + EDGE_SCROLL.zone) return -speed(at - low) + 0
+    if (at > high - EDGE_SCROLL.zone) return speed(high - at) + 0
+    return 0
+  }
+  return { dx: axis(point.x, view.left, view.right), dy: axis(point.y, view.top, view.bottom) }
+}
+
+/**
+ * How far to scroll the view down (negative: up) so the part from `top` to `bottom` (on the screen) is in sight between
+ * `viewTop` and `viewBottom`: 0 when it is; when it is taller than the view, its top stays in sight.
+ */
+export function revealScroll(top: number, bottom: number, viewTop: number, viewBottom: number): number {
+  if (bottom > viewBottom) return Math.max(0, Math.min(bottom - viewBottom, top - viewTop))
+  if (top < viewTop) return top - viewTop
+  return 0
+}
+
 export type Direction = 'left' | 'right' | 'up' | 'down'
 /** One step of the arrow keys in PDF points (about 0.35 mm); with Shift ten. */
 export const NUDGE_POINTS = { small: 1, big: 10 } as const
@@ -443,9 +472,11 @@ export const GRIP_SIZE = 44
 
 /**
  * Where the extra handle for dragging goes: none when the selected addition itself is large enough to hold with a finger;
- * else below it, or above it when there is no room below on the page.
+ * else below it, or above it when there is no room below on the page. None on a turned page or for a turned addition
+ * (`rotation`, degrees): the handle sits in the addition's own turned box, so below would not be below on the screen.
  */
-export function gripSide(item: ScreenBox, page: ScreenBox): 'below' | 'above' | null {
+export function gripSide(item: ScreenBox, page: ScreenBox, rotation = 0): 'below' | 'above' | null {
+  if (rotation % 360 !== 0) return null
   if (item.right - item.left >= GRIP_SIZE && item.bottom - item.top >= GRIP_SIZE) return null
   return item.bottom + GRIP_SIZE + 8 <= page.bottom ? 'below' : 'above'
 }
