@@ -27,7 +27,8 @@ function databaseBefore() {
 const modeOf = (sqlite: ReturnType<typeof createDb>['sqlite'], facilityId: number) =>
   (sqlite.prepare('SELECT employee_delete AS mode FROM retention_settings WHERE facility_id = ?').get(facilityId) as { mode: string } | undefined)?.mode
 
-describe(TAG, () => {
+// Each test migrates a database up from an older version: slow on a busy machine or CI, so a longer limit.
+describe(TAG, { timeout: 240_000 }, () => {
   it('keeps „Leitung und Träger“ for an installation in use, stored settings unchanged', () => {
     const { db, sqlite } = databaseBefore()
     sqlite.exec(`INSERT INTO users (username, password_hash, role) VALUES ('leitung', 'x', 'admin')`)

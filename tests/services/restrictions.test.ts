@@ -134,6 +134,9 @@ describe('Sperrvermerk – the guard of the routes', () => {
     expect(restrictedTarget('PUT', '/api/employees/7/pin')).toBeNull()
     expect(restrictedTarget('DELETE', '/api/employees/7/pin')).toBeNull()
     expect(restrictedTarget('POST', '/api/children/12/pin')).toEqual({ kind: 'child', id: 12 })
+    // A child's accident report is a legal duty: written also with the mark (an employee's is refused).
+    expect(restrictedTarget('POST', '/api/children/12/accidents')).toBeNull()
+    expect(restrictedTarget('POST', '/api/employees/7/accidents')).toEqual({ kind: 'employee', id: 7 })
     expect(restrictedTarget('POST', '/api/children')).toBeNull()
     expect(restrictedTarget('POST', '/api/employees/closure-preview')).toBeNull()
   })

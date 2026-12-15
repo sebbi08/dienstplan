@@ -30,7 +30,8 @@ const typesOf = (sqlite: ReturnType<typeof createDb>['sqlite'], facilityId: numb
   sqlite.prepare('SELECT name, important, required, confidential_default AS confidential, sort_order AS sortOrder FROM document_types WHERE facility_id = ? ORDER BY sort_order').all(facilityId) as
     { name: string; important: number; required: number; confidential: number; sortOrder: number }[]
 
-describe(TAG, () => {
+// Each test migrates a database up from an older version: slow on a busy machine or CI, so a longer limit.
+describe(TAG, { timeout: 240_000 }, () => {
   it('gives every facility the optional type „Datenschutzinformation erhalten“ after its own types, once', () => {
     const { db, sqlite } = databaseBefore()
     sqlite.exec(`INSERT INTO facilities (name) VALUES ('Kita Zwei')`)

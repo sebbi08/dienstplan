@@ -182,7 +182,8 @@ Verlangt jemand, dass seine Daten nur noch aufbewahrt, aber nicht mehr bearbeite
 Gut zu wissen:
 
 - Ein **Kind, das noch kommt**, sehen Mitarbeitende und das Tablet weiter – nur zum Lesen. Kontakte, Notfallnummern,
-  Abholberechtigte, Allergien und Gesundheit bleiben so für die Aufsicht greifbar.
+  Abholberechtigte, Allergien und Gesundheit bleiben so für die Aufsicht greifbar. **Unfallberichte** schreibt ihr wie
+  bisher; löschen kann sie dann nur der Träger.
 - Bei **Mitarbeitenden** läuft die Zeiterfassung weiter: Stempeln, PIN setzen und „PIN freischalten“ gehen wie bisher.
   Alles andere auf ihrer Seite ist für die Leitung ausgegraut.
 - In der **Löschübersicht** steht eine gesperrte Akte mit „gesperrt (Sperrvermerk) – nicht löschbar“; sie wird erst

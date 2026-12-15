@@ -903,7 +903,9 @@ stimmen, oder weil sie für einen Rechtsstreit gebraucht werden), setzt der **Tr
   - **Kind, das noch kommt:** Mitarbeitende und das Tablet sehen das Kind und seine Akte **weiter, aber nur zum
     Lesen** – in der Kinderliste, der Übersicht, bei den Geburtstagen und bei den Bezugserziehern. So bleiben
     Kontakte, Notfallnummern, Abholberechtigte, Allergien und Gesundheitsangaben für die Aufsicht greifbar. Kommen
-    und Gehen trägt man in der Anwesenheit weiter ein.
+    und Gehen trägt man in der Anwesenheit weiter ein. **Unfallberichte** (Pflicht gegenüber der Unfallkasse,
+    DGUV) schreiben und bearbeiten alle, die es sonst auch dürfen, weiter; das steht wie immer im Zugriffsprotokoll.
+    Löschen kann einen Unfallbericht dieses Kindes nur der Träger.
   - **Personalakte:** Die Seite der Person ist für die Leitung nur noch zu lesen – Felder und Knöpfe sind
     ausgegraut. Ausnahmen: **PIN setzen, PIN entfernen und „PIN freischalten“** gehen weiter, denn die
     **Zeiterfassung läuft weiter** (Pflicht nach dem Arbeitszeitgesetz) und die Person muss am Tablet stempeln
@@ -922,7 +924,9 @@ stimmen, oder weil sie für einen Rechtsstreit gebraucht werden), setzt der **Tr
   **Zeiterfassung** mit PIN, alles, was die Person selbst unter „Mein Bereich“ einträgt, und das Bearbeiten oder Löschen
   einzelner Dokumente der Personalakte von anderen Seiten aus (auf ihrer eigenen Seite ist alles ausgegraut). Die Person
   bleibt im Dienstplan sichtbar. Wer dort nichts mehr eintragen soll, regelt das mit den Rechten oder organisatorisch.
-  Eine **Unfallanzeige** oder eine Notiz zu einem Kind mit Sperrvermerk legt nur der Träger an. Die alten Einträge der
+  Eine **Notiz** zu einem Kind mit Sperrvermerk legt nur der Träger an (Unfallberichte gehen weiter, siehe oben). Ein
+  Unfallbericht über eine **Mitarbeiterin mit Sperrvermerk** wird über ihre Seite nicht angelegt – das macht der Träger
+  oder sie selbst unter „Mein Bereich“. Die alten Einträge der
   ganzen Einrichtung, die nicht einer einzelnen Person gehören (Teamsitzungen, Gruppenbuch), löscht der Träger weiter nach
   Frist – auch wenn eine Person mit Sperrvermerk darin vorkommt.
 

@@ -46,14 +46,15 @@ export function seesGroup(groups: GroupAccess | null, groupId: number | null): b
  * everybody else must not even know the record exists (404 child_not_found, as when reading it). Nor can a child the
  * facility's tablet hides from the actor or whose group the actor does not see (404 child_not_found), and one of a
  * group the actor may only read is not changed either (403 group_read_only). Every write of a record goes through here.
- * A record with a Sperrvermerk is changed only by the Träger (409 child_restricted). The group is judged after the child's due group changes are applied (`settleDue`), so a change whose day has come
+ * A record with a Sperrvermerk is changed only by the Träger (409 child_restricted), but for `restricted` 'allow' (an
+ * accident report, a legal duty). The group is judged after the child's due group changes are applied (`settleDue`), so a change whose day has come
  * counts even before the daily run; the returned row is the settled one. `writeKey` names the switch whose
  * group scope decides the write: „eintragen und Akten ändern“ (children.edit) for the record's sections, the
  * attendance's (children.attendance) for the notes, which whoever keeps the attendance writes.
  */
 export function loadEditableChild(
   db: Db, actor: Pick<ChildViewer, 'permissions' | 'visibility' | 'groups' | 'writeGroups'>, facilityId: number, id: number,
-  today: IsoDate, now: Date, writeKey: 'children.edit' | 'children.attendance' = 'children.edit',
+  today: IsoDate, now: Date, writeKey: 'children.edit' | 'children.attendance' = 'children.edit', restricted: 'refuse' | 'allow' = 'refuse',
 ): ChildRow {
   const row = loadChild(db, facilityId, id)
   if (childStatus(row, today) === 'archived') {
@@ -61,7 +62,7 @@ export function loadEditableChild(
   }
   if (hiddenFromViewer(row, actor.visibility, today)) throw new ServiceError(404, 'child_not_found')
   // A Sperrvermerk (Art. 18 DSGVO): the record stays as it is for everyone but the Träger.
-  assertNotRestricted(row, actor.permissions, 'child_restricted')
+  if (restricted === 'refuse') assertNotRestricted(row, actor.permissions, 'child_restricted')
   settleDue(db, id, today, now)
   const settled = loadChild(db, facilityId, id)
   const right = groupRightOf(actor, settled.groupId, writeKey)

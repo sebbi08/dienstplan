@@ -21,6 +21,7 @@ import {
 import { assertGroupRight, loadChild, loadEditableChild, type ChildRow } from '../lib/childRecord'
 import { groupRightOf, type ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
+import { mayChangeRestricted } from '../lib/restriction'
 import { DOCUMENT_EXTENSIONS, storedDocumentFile, type DocumentMime } from '../lib/fileSignature'
 import { safeFileNamePart } from '../lib/fileName'
 import { facilityContactData } from './facilityContact'
@@ -66,6 +67,8 @@ interface Access {
   subject: FormSubject
   right: 'read' | 'edit'
   canDelete: boolean
+  /** A child with a Sperrvermerk (Art. 18 DSGVO) the viewer cannot lift: the report is written on, never deleted. */
+  restricted?: true
   /** Leitung/Träger: set „gemeldet am“, change a reported report, remove anybody's attachment. */
   canReport: boolean
   /** The viewer's account and person, for the attachments they uploaded. */
@@ -424,10 +427,12 @@ function writesFor(viewer: ChildViewer, child: VisibleChild): boolean {
 
 function childAccessOf(viewer: ChildViewer, form: FormRow, child: VisibleChild): Access {
   const manager = can(viewer.permissions, 'accidents.manage')
+  const restricted = child.row.restrictedOn !== null && !mayChangeRestricted(viewer.permissions)
   return {
     form, subject: 'child',
     right: rightOf(form, writesFor(viewer, child), manager, isAuthor(form, viewer.id, viewer.employeeId)),
-    canDelete: manager && !child.archived,
+    canDelete: manager && !child.archived && !restricted,
+    ...(restricted ? { restricted: true as const } : {}),
     canReport: manager && !child.archived,
     actorUserId: viewer.id, actorEmployeeId: viewer.employeeId, actorName: viewer.name,
     person: { name: `${child.row.firstName} ${child.row.lastName}`.trim(), birthDate: child.row.birthDate, groupName: null },
@@ -469,14 +474,15 @@ export function listChildAccidents(db: Db, viewer: ChildViewer, childId: number,
  * „Unfallbericht ausfüllen“ in the child's record: whoever keeps the child's attendance (403 forbidden without the
  * attendance permission, 403 group_read_only in a group the viewer only reads, 409 child_archived / 404 for a child that
  * has left, see `loadEditableChild`). The viewer is the author (at the tablet the unlocked person); „gemeldet am“ only
- * from Leitung/Träger. Returns the id.
+ * from Leitung/Träger. Also for a child with a Sperrvermerk (Art. 18 DSGVO): the report is a legal duty (DGUV) and
+ * the record stays as it is otherwise. Returns the id.
  */
 export function createChildAccident(
   db: Db, viewer: ChildViewer, childId: number, input: AccidentCreateInput, now: Date = new Date(),
 ): number {
   if (!can(viewer.permissions, 'children.attendance')) throw new ServiceError(403, 'forbidden')
   const today = nowInBerlin(now).date
-  const child = loadEditableChild(db, viewer, viewer.facilityId, childId, today, now, 'children.attendance')
+  const child = loadEditableChild(db, viewer, viewer.facilityId, childId, today, now, 'children.attendance', 'allow')
   const header = checkedHeader(input, 'child', today, { canReport: can(viewer.permissions, 'accidents.manage'), stored: null })
   return insertForm(db, {
     facilityId: viewer.facilityId, subject: 'child', templateId: input.templateId, header, childId,
@@ -492,8 +498,11 @@ export function saveChildAccident(db: Db, viewer: ChildViewer, formId: number, i
   return saveForm(db, childAccess(db, viewer, formId, now), input, nowInBerlin(now).date, now)
 }
 
+/** Deletes a report (Leitung/Träger); one about a child with a Sperrvermerk only the Träger (409 child_restricted). */
 export function deleteChildAccident(db: Db, viewer: ChildViewer, formId: number, now: Date = new Date()): void {
-  deleteForm(db, childAccess(db, viewer, formId, now))
+  const access = childAccess(db, viewer, formId, now)
+  if (access.restricted) throw new ServiceError(409, 'child_restricted')
+  deleteForm(db, access)
 }
 
 export function addChildAccidentAttachment(

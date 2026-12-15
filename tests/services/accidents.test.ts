@@ -91,6 +91,23 @@ beforeEach(() => {
   u1000Template = templateOf('accident_u1000')
 })
 
+describe('accident reports about a child with a Sperrvermerk (Art. 18 DSGVO)', () => {
+  it('are still written and edited by those who write them (a legal duty); only the Träger deletes one', () => {
+    db.update(children).set({ restrictedOn: '2026-11-01', restrictedReason: 'Prüfung', restrictedBy: 'traeger' }).where(eq(children.id, kid)).run()
+    expect(listChildAccidents(db, bertaTablet, kid, NOW).canCreate).toBe(true)
+    const report = createChildAccident(db, bertaTablet, kid, { templateId: childTemplate, ...header }, NOW)
+    const loaded = getChildAccident(db, leitung, report, NOW)
+    expect(loaded).toMatchObject({ right: 'edit', canDelete: false, canReport: true })
+    const input = { ...header, reportedOn: '2026-11-18', answers: {}, expectedUpdatedAt: loaded.updatedAt }
+    expect(saveChildAccident(db, leitung, report, input, LATER).updatedAt).toBe(LATER.toISOString())
+    expect(failure(() => deleteChildAccident(db, leitung, report, LATER))).toBe('409 child_restricted')
+    const traeger = asChildViewer(traegerUser)
+    expect(getChildAccident(db, traeger, report, LATER).canDelete).toBe(true)
+    deleteChildAccident(db, traeger, report, LATER)
+    expect(db.select().from(forms).where(eq(forms.id, report)).get()).toBeUndefined()
+  })
+})
+
 describe('accident reports about a child', () => {
   it('whoever keeps the attendance fills one in at the tablet; author and Leitung edit, only Leitung/Träger delete', () => {
     const byBerta = createChildAccident(db, bertaTablet, kid, { templateId: childTemplate, ...header, doctor: true }, NOW)
