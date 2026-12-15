@@ -6,7 +6,7 @@ import { computedSchoolStart, type SchoolCutoff } from '../../shared/domain/scho
 import type { IsoDate } from '../../shared/domain/types'
 import type {
   ArchivedChildDto, BirthdayDto, ChildHealthInput, ChildHealthSaveInput, ChildListItemDto, ChildMasterInput, ChildMasterUpdateInput, ChildRecordDto,
-  ChildrenOverviewDto, ConsentAnswerInput, ChildVisibility, GroupAccess, OpenChildDto, OverviewContactDto, PlannedChildDto, PlannedChildrenDto,
+  ChildrenOverviewDto, ConsentAnswerInput, GroupAccess, OpenChildDto, OverviewContactDto, PlannedChildDto, PlannedChildrenDto,
   ReviewSection, SectionStamp,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
@@ -66,14 +66,13 @@ function listOrder(db: Db, facilityId: number): (a: ChildRow, b: ChildRow) => nu
 
 /**
  * Active children grouped in the groups' order (no group last), then oldest first; only those whose group the viewer's
- * group access (`groups`, null = every group) lets them see and that the tablet switches and a Sperrvermerk do not hide
- * from the viewer (`visibility`, null = managers: every child).
+ * group access (`groups`, null = every group) lets them see.
  */
 export function listChildren(
-  db: Db, facilityId: number, status: 'active', today: IsoDate, groups: GroupAccess | null, visibility: ChildVisibility | null = null,
+  db: Db, facilityId: number, status: 'active', today: IsoDate, groups: GroupAccess | null,
 ): ChildListItemDto[] {
   const rows = db.select().from(children).where(eq(children.facilityId, facilityId)).all()
-    .filter(row => childStatus(row, today) === status && seesGroup(groups, row.groupId) && !hiddenFromViewer(row, visibility, today))
+    .filter(row => childStatus(row, today) === status && seesGroup(groups, row.groupId))
   const ids = rows.map(row => row.id)
   const bans = ids.length === 0 ? [] : db.select().from(childContacts)
     .where(inArray(childContacts.childId, ids)).orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all()
@@ -504,11 +503,9 @@ export function listOpenReviews(db: Db, facilityId: number, today: IsoDate, grou
  * The next birthday of every active child of the facility whose group the viewer's group access (`groups`, null = every
  * group) lets them see, soonest first (the screens cut off what they show).
  */
-export function listBirthdays(
-  db: Db, facilityId: number, today: IsoDate, groups: GroupAccess | null, visibility: ChildVisibility | null = null,
-): BirthdayDto[] {
+export function listBirthdays(db: Db, facilityId: number, today: IsoDate, groups: GroupAccess | null): BirthdayDto[] {
   return db.select().from(children).where(eq(children.facilityId, facilityId)).all()
-    .filter(row => childStatus(row, today) === 'active' && seesGroup(groups, row.groupId) && !hiddenFromViewer(row, visibility, today))
+    .filter(row => childStatus(row, today) === 'active' && seesGroup(groups, row.groupId))
     .map(row => ({ row, birthday: nextBirthday(row.birthDate, today) }))
     .sort((a, b) => a.birthday.date.localeCompare(b.birthday.date) || byName(a.row, b.row))
     .map(({ row, birthday }) => ({
@@ -534,7 +531,7 @@ export function listBirthdays(
 export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, now: Date = new Date()): ChildrenOverviewDto {
   const { facilityId } = viewer
   const rows = db.select().from(children).where(eq(children.facilityId, facilityId)).all()
-    .filter(row => childStatus(row, today) === 'active' && seesGroup(viewer.groups, row.groupId) && !hiddenFromViewer(row, viewer.visibility, today))
+    .filter(row => childStatus(row, today) === 'active' && seesGroup(viewer.groups, row.groupId))
     .sort(listOrder(db, facilityId))
   const ids = rows.map(row => row.id)
   const contactsOf = new Map<number, OverviewContactDto[]>(ids.map(id => [id, []]))

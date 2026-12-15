@@ -1,6 +1,6 @@
 /**
  * Security headers of every answer (Nitro route rules in nuxt.config.ts, so the app's files get them too) and the
- * HSTS header, which only an https answer may carry (server/middleware/securityHeaders.ts). No script CSP: only
+ * HSTS header, which only an https answer may carry (server/middleware/00.securityHeaders.ts). No script CSP: only
  * `frame-ancestors`, so no page of another site can show the app in a frame. Pure data, imported by nuxt.config.ts.
  */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {

@@ -29,6 +29,7 @@ import { loadTimeRecords } from './timeTracking'
  *   bookings, the weekly hours or the leave: they make the hours account and the leave account, which must not change.
  *   The stamps count in the hours account while the time tracking is on, so before they go, each day keeps only the
  *   minutes it counted (time_day_credits, keepDayCredits; no times, corrections, notes or sources): balances stay as they were.
+ *   A child or employee with a Sperrvermerk is left out of both: their rows stay (and are not counted) until it is lifted.
  * - `teamMeetings` – Teamsitzungen by the meeting day: the minutes (a form) with the meeting and its participants.
  * - `groupBook` – Gruppenbuch of the facility's groups: the week themes (by the week's Monday), the day texts and the
  *   change log.
@@ -54,12 +55,15 @@ interface RowSet {
   removes?: SQLiteTable
 }
 
-/** Children of the facility not archived (childStatus): a Vormerkung never is, the others until their leaving day. */
+/**
+ * Children of the facility not archived (childStatus): a Vormerkung never is, the others until their leaving day. Not a
+ * child with a Sperrvermerk (Art. 18 DSGVO): its rows stay until the Träger lifts the mark.
+ */
 const childrenThere = (facilityId: number, today: IsoDate) => sql`(SELECT ${children.id} FROM ${children} WHERE ${children.facilityId} = ${facilityId}
-  AND (${children.admissionStatus} = 'waitlist' OR ${children.leftOn} IS NULL OR ${children.leftOn} >= ${today}))`
-/** Employees who have not left before today, of the facility (or of any, `facilityId` null). */
+  AND ${children.restrictedOn} IS NULL AND (${children.admissionStatus} = 'waitlist' OR ${children.leftOn} IS NULL OR ${children.leftOn} >= ${today}))`
+/** Employees who have not left before today, of the facility (or of any, `facilityId` null); not one with a Sperrvermerk. */
 const employeesThere = (facilityId: number | null, today: IsoDate) => sql`(SELECT ${employees.id} FROM ${employees} WHERE
-  (${employees.leftOn} IS NULL OR ${employees.leftOn} >= ${today})${facilityId === null ? sql`` : sql` AND ${employees.facilityId} = ${facilityId}`})`
+  ${employees.restrictedOn} IS NULL AND (${employees.leftOn} IS NULL OR ${employees.leftOn} >= ${today})${facilityId === null ? sql`` : sql` AND ${employees.facilityId} = ${facilityId}`})`
 const groupsOf = (facilityId: number) => sql`(SELECT ${groups.id} FROM ${groups} WHERE ${groups.facilityId} = ${facilityId})`
 const among = (column: SQLiteColumn, ids: SQL) => sql`${column} IN ${ids}`
 

@@ -86,7 +86,21 @@ function context(db: Db, today: IsoDate): Context {
   }
 }
 
-type EmployeeRow = { id: number; name: string; facilityId: number; leftOn: IsoDate }
+type EmployeeRow = { id: number; name: string; facilityId: number; leftOn: IsoDate; restrictedOn: string | null }
+type EmployeeSummary = { id: number; name: string; facilityId: number; leftOn: IsoDate | null; restrictedOn: string | null }
+const EMPLOYEE_COLUMNS = {
+  id: employees.id, name: employees.name, facilityId: employees.facilityId, leftOn: employees.leftOn, restrictedOn: employees.restrictedOn,
+}
+
+/**
+ * A child or employee with a Sperrvermerk (Art. 18 DSGVO): the item stays listed, but „gesperrt (Sperrvermerk) – nicht
+ * löschbar“ – never due (not in „Jetzt löschbar“, „Alle fälligen löschen“ or the reminder), never past a deadline, and
+ * removeItem refuses it (409 child_restricted / employee_restricted) until the Träger lifts the mark.
+ */
+function onHold(item: RetentionItemDto, restrictedOn: string | null): RetentionItemDto {
+  if (restrictedOn === null) return item
+  return { ...item, restrictionHold: true, due: false, ...(item.inspection ? { inspection: { ...item.inspection, overdue: false } } : {}) }
+}
 
 /**
  * While a Lohnbüro keeps the payroll records (the default), „Lohn und Steuer“ is part of the personal data: no item of
@@ -116,7 +130,7 @@ function employeeItems(db: Db, employee: EmployeeRow, ctx: Context): RetentionIt
     key: `employee:${employee.id}:${category}`, kind: 'employee', category, facilityId: employee.facilityId,
     facilityName: ctx.facilityName(employee.facilityId), name: employee.name, deletableFrom, due,
   })
-  return [
+  const items: RetentionItemDto[] = [
     ...RETENTION_CATEGORIES.filter(category => hasData[category]).flatMap((category) => {
       if (category === 'bem') {
         const bem = bemItem(db, employee, ctx)
@@ -136,6 +150,7 @@ function employeeItems(db: Db, employee: EmployeeRow, ctx: Context): RetentionIt
     }),
     item('record', null, left && RETENTION_CATEGORIES.every(category => !hasData[category])),
   ]
+  return items.map(one => onHold(one, employee.restrictedOn))
 }
 
 /**
@@ -156,14 +171,14 @@ function startedOn(db: Db, employeeId: number): IsoDate | null {
  * day and is due once one process may go; deleting it removes only the processes due (deleteDueBemProcesses). null
  * while no process has ended.
  */
-function bemItem(db: Db, employee: { id: number; name: string; facilityId: number; leftOn: IsoDate | null }, ctx: Context): RetentionItemDto | null {
+function bemItem(db: Db, employee: EmployeeSummary, ctx: Context): RetentionItemDto | null {
   const [first] = bemDeletableDates(db, employee.id, employee.leftOn, ctx.today, ctx.settings(employee.facilityId).bemYears)
   if (first === undefined) return null
-  return {
+  return onHold({
     key: `employee:${employee.id}:bem`, kind: 'employee', category: 'bem', facilityId: employee.facilityId,
     facilityName: ctx.facilityName(employee.facilityId), name: employee.name, deletableFrom: first.from,
     bem: { endedOn: first.endedOn, employed: employee.leftOn === null || employee.leftOn >= ctx.today }, due: first.from <= ctx.today,
-  }
+  }, employee.restrictedOn)
 }
 
 /**
@@ -171,22 +186,21 @@ function bemItem(db: Db, employee: { id: number; name: string; facilityId: numbe
  * (default 2, § 27 Abs. 5 MuSchG) after it ended (maternityLastDay; a running one of someone who left: after the leaving
  * day). Like the BEM item: the earliest such day, due once one case may go; deleting removes only the cases due.
  */
-function maternityItem(db: Db, employee: { id: number; name: string; facilityId: number; leftOn: IsoDate | null }, ctx: Context): RetentionItemDto | null {
+function maternityItem(db: Db, employee: EmployeeSummary, ctx: Context): RetentionItemDto | null {
   const [first] = maternityDeletableDates(db, employee.id, employee.leftOn, ctx.today, ctx.settings(employee.facilityId).maternityYears)
   if (first === undefined) return null
-  return {
+  return onHold({
     key: `employee:${employee.id}:maternity`, kind: 'employee', category: 'maternity', facilityId: employee.facilityId,
     facilityName: ctx.facilityName(employee.facilityId), name: employee.name, deletableFrom: first.from,
     maternity: { endedOn: first.endedOn, employed: employee.leftOn === null || employee.leftOn >= ctx.today }, due: first.from <= ctx.today,
-  }
+  }, employee.restrictedOn)
 }
 
 /** The Mutterschutz items of employees who have not left (before today): those of the others come with employeeItems. */
 function activeMaternityItems(db: Db, ctx: Context): RetentionItemDto[] {
   const ids = employeesWithMaternity(db)
   if (ids.length === 0) return []
-  return db.select({ id: employees.id, name: employees.name, facilityId: employees.facilityId, leftOn: employees.leftOn })
-    .from(employees).where(inArray(employees.id, ids)).all()
+  return db.select(EMPLOYEE_COLUMNS).from(employees).where(inArray(employees.id, ids)).all()
     .filter(employee => employee.leftOn === null || employee.leftOn >= ctx.today)
     .flatMap(employee => maternityItem(db, employee, ctx) ?? [])
 }
@@ -195,13 +209,12 @@ function activeMaternityItems(db: Db, ctx: Context): RetentionItemDto[] {
 function activeBemItems(db: Db, ctx: Context): RetentionItemDto[] {
   const ids = employeesWithBem(db)
   if (ids.length === 0) return []
-  return db.select({ id: employees.id, name: employees.name, facilityId: employees.facilityId, leftOn: employees.leftOn })
-    .from(employees).where(inArray(employees.id, ids)).all()
+  return db.select(EMPLOYEE_COLUMNS).from(employees).where(inArray(employees.id, ids)).all()
     .filter(employee => employee.leftOn === null || employee.leftOn >= ctx.today)
     .flatMap(employee => bemItem(db, employee, ctx) ?? [])
 }
 
-type ChildRow = { id: number; facilityId: number; firstName: string; lastName: string; leftOn: IsoDate }
+type ChildRow = { id: number; facilityId: number; firstName: string; lastName: string; leftOn: IsoDate; restrictedOn: string | null }
 
 /**
  * An archived record, deletable from purgeDate with the Träger's child retention, but not before its newest accident
@@ -209,12 +222,12 @@ type ChildRow = { id: number; facilityId: number; firstName: string; lastName: s
  */
 function childItem(child: ChildRow, lastAccident: IsoDate | null, ctx: Context): RetentionItemDto {
   const deletableFrom = childPurgeDate(child.leftOn, ctx.childYears(), lastAccident)
-  return {
+  return onHold({
     key: `child:${child.id}`, kind: 'child', category: null, facilityId: child.facilityId,
     facilityName: ctx.facilityName(child.facilityId), name: `${child.firstName} ${child.lastName}`, deletableFrom,
     ...(deletableFrom > purgeDate(child.leftOn, ctx.childYears()) ? { accidentHold: true } : {}),
     due: child.leftOn < ctx.today && deletableFrom <= ctx.today,
-  }
+  }, child.restrictedOn)
 }
 
 type BoxRow = { id: number; facilityId: number; name: string }
@@ -283,6 +296,7 @@ function applicantItem(db: Db, row: ApplicantRow, ctx: Context): RetentionItemDt
 
 type WaitlistRow = {
   id: number; facilityId: number; firstName: string; lastName: string; plannedEntryDate: IsoDate | null; waitlistedOn: IsoDate | null; createdAt: string
+  restrictedOn: string | null
 }
 
 /**
@@ -295,7 +309,7 @@ function waitlistItem(row: WaitlistRow, lastAccident: IsoDate | null, attended: 
   const accident = lastAccident === null ? null : purgeDate(lastAccident, CHILD_ACCIDENT_RETENTION_YEARS)
   const deletableFrom = accident !== null && accident > waitlistFrom ? accident : waitlistFrom
   const from = row.plannedEntryDate !== null ? 'desiredStart' : row.waitlistedOn !== null ? 'waitlisted' : 'created'
-  return {
+  return onHold({
     key: `waitlist:${row.id}`, kind: 'waitlist', category: null, facilityId: row.facilityId, facilityName: ctx.facilityName(row.facilityId),
     name: `${row.firstName} ${row.lastName}`, deletableFrom,
     waitlist: { from, date: waitlistStart(row) },
@@ -304,7 +318,7 @@ function waitlistItem(row: WaitlistRow, lastAccident: IsoDate | null, attended: 
     // (child_has_attendance) – listed with the reason, to be checked in the record.
     ...(attended ? { attendanceHold: true } : {}),
     due: deletableFrom <= ctx.today && !attended,
-  }
+  }, row.restrictedOn)
 }
 
 /** The children of `ids` with a day in the attendance list (a Vormerkung with one is no Vormerkung: waitlistItem). */
@@ -328,6 +342,7 @@ const WAITLIST_PREVIEW_MONTHS = 3
 const WAITLIST_COLUMNS = {
   id: children.id, facilityId: children.facilityId, firstName: children.firstName, lastName: children.lastName,
   plannedEntryDate: children.plannedEntryDate, waitlistedOn: children.waitlistedOn, createdAt: children.createdAt,
+  restrictedOn: children.restrictedOn,
 }
 
 /**
@@ -392,11 +407,11 @@ function compareItems(a: RetentionItemDto, b: RetentionItemDto): number {
  */
 export function retentionOverview(db: Db, today: IsoDate): RetentionItemDto[] {
   const ctx = context(db, today)
-  const left = db.select({ id: employees.id, name: employees.name, facilityId: employees.facilityId, leftOn: employees.leftOn })
+  const left = db.select(EMPLOYEE_COLUMNS)
     .from(employees).where(and(isNotNull(employees.leftOn), lt(employees.leftOn, today))).all() as EmployeeRow[]
   const archivedChildren = db.select({
     id: children.id, facilityId: children.facilityId, firstName: children.firstName, lastName: children.lastName,
-    leftOn: children.leftOn, admissionStatus: children.admissionStatus, entryDate: children.entryDate,
+    leftOn: children.leftOn, admissionStatus: children.admissionStatus, entryDate: children.entryDate, restrictedOn: children.restrictedOn,
   }).from(children).where(isNotNull(children.leftOn)).all().filter(row => childStatus(row, today) === 'archived') as ChildRow[]
   const childAccidents = lastChildAccidents(db, archivedChildren.map(child => child.id))
   const boxes = db.select({ id: cashBoxes.id, facilityId: cashBoxes.facilityId, name: cashBoxes.name }).from(cashBoxes)
@@ -425,8 +440,7 @@ export function retentionOverview(db: Db, today: IsoDate): RetentionItemDto[] {
 function findItem(db: Db, key: ItemKey, ctx: Context): RetentionItemDto {
   const missing = () => new ServiceError(404, 'retention_item_not_found')
   if (key.kind === 'employee') {
-    const employee = db.select({ id: employees.id, name: employees.name, facilityId: employees.facilityId, leftOn: employees.leftOn })
-      .from(employees).where(eq(employees.id, key.id)).get()
+    const employee = db.select(EMPLOYEE_COLUMNS).from(employees).where(eq(employees.id, key.id)).get()
     if (!employee) throw missing()
     // BEM records count from each process's end, also for someone still employed.
     if (key.category === 'bem') {
@@ -606,6 +620,7 @@ async function removeItem(
   db: Db, actor: SessionUser, key: ItemKey, ctx: Context, now: Date, run: DeleteRun, before?: IsoDate,
 ): Promise<{ removed: number; remaining: boolean }> {
   const item = findItem(db, key, ctx)
+  if (item.restrictionHold) throw new ServiceError(409, item.kind === 'employee' ? 'employee_restricted' : 'child_restricted')
   if (item.attendanceHold) throw new ServiceError(409, 'child_has_attendance')
   if (!item.due) throw new ServiceError(409, 'retention_not_due', item.deletableFrom ? { deletableFrom: item.deletableFrom } : undefined)
   if (isOldRowKind(key.kind)) {
@@ -688,7 +703,8 @@ function assertMayDelete(actor: SessionUser): void {
  * documents, an archived cash box (removeArchivedBox: the counterparts of its transfers stay), a Vormerkung as a whole,
  * or a facility's old rows month by month (removeOldRows: a failing month keeps the months before it deleted; after the
  * request's time the rest waits, `remaining`). Due-ness is checked again: 409 retention_not_due, a Vormerkung with
- * attendance 409 child_has_attendance, old rows whose `before` moved on 409 retention_item_changed; 404
+ * attendance 409 child_has_attendance, a child or employee with a Sperrvermerk 409 child_restricted /
+ * employee_restricted (onHold), old rows whose `before` moved on 409 retention_item_changed; 404
  * retention_item_not_found for an item that does not exist (any more), 400 retention_key_invalid, 403 forbidden for
  * everyone but the Träger. Answers the rows deleted or cleared (the caller checkpoints the WAL when that is more than 0).
  */

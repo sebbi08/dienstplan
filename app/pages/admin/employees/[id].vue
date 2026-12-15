@@ -96,6 +96,10 @@ const canManagePins = computed(() => mayManagePins(user.value?.role, can))
 const canEditStamping = computed(() => user.value?.employeeId !== id || can('users.providerAccounts'))
 // „Abwesenheit eintragen“ / „Bearbeiten“ / „Entfernen“: as editing the plan; the own leave only the Träger (others request it; server: own_leave_entry).
 const canEnterLeave = computed(() => can('plan.edit') && (user.value?.employeeId !== id || user.value?.role === 'provider'))
+// A Sperrvermerk (Art. 18 DSGVO): for everyone but the Träger the page is only read – every control in a
+// <fieldset :disabled> is off (the server refuses the changes, 409 employee_restricted). Not the PIN (time tracking goes
+// on by law), the reads (balance months) and „Zugang“ (sign-in, not the personnel file).
+const readOnly = computed(() => employee.value?.restriction != null && !employee.value.canRestrict)
 // Kinderkrankentage of the viewed year, with the right of the sick days (employees.sickness); shown only with eligible
 // children or days taken.
 const { data: childSick, refresh: refreshChildSick } = await useFetch<ChildSickYearDto>(`/api/employees/${id}/child-sick-days`, {
@@ -577,6 +581,7 @@ async function onTabKey(event: KeyboardEvent) {
 
     <!-- All tabs stay mounted (v-show): what is typed in one survives a look at another. -->
     <div v-show="tab === 'master'" v-bind="panel('master')">
+    <fieldset :disabled="readOnly" class="min-w-0 space-y-4">
     <form class="grid gap-3 rounded-lg bg-white p-4 ring-1 ring-gray-200 sm:grid-cols-4 sm:items-end" @submit.prevent="saveEmployee('master')">
       <h2 class="font-semibold sm:col-span-4">{{ de.employees.masterData }}</h2>
       <UFormField :label="de.employees.name" class="sm:col-span-2"><UInput v-model="master.name" class="w-full" required /></UFormField>
@@ -687,9 +692,11 @@ async function onTabKey(event: KeyboardEvent) {
       </UFormField>
       <UButton type="submit" :disabled="targetFacilityId === undefined" :label="de.facilities.moveAction" />
     </form>
+    </fieldset>
     </div>
 
     <div v-show="tab === 'contract'" v-bind="panel('contract')">
+    <fieldset :disabled="readOnly" class="min-w-0 space-y-4">
     <!-- Vertragsangaben with Probezeit and Elternzeit: only with the contract data (employees.contractView). -->
     <div v-if="employee.contract" id="employee-section-contract" class="scroll-mt-32">
       <EmployeesContractSection
@@ -705,9 +712,11 @@ async function onTabKey(event: KeyboardEvent) {
     <div v-if="shows('payroll')" id="employee-section-payroll" class="scroll-mt-32">
       <EmployeesPayrollSection :employee-id="id" :active="tab === 'contract'" />
     </div>
+    </fieldset>
     </div>
 
     <div v-show="tab === 'times'" v-bind="panel('times')">
+    <fieldset :disabled="readOnly" class="min-w-0">
     <section id="employee-section-hours" class="scroll-mt-32 space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
       <h2 class="font-semibold">{{ de.employees.hoursHistory }}</h2>
       <table class="w-full text-sm">
@@ -729,6 +738,7 @@ async function onTabKey(event: KeyboardEvent) {
       </form>
       <p class="text-xs text-gray-500">{{ de.employees.validFromHint }}</p>
     </section>
+    </fieldset>
 
     <section id="employee-section-balance" class="scroll-mt-32 space-y-2 rounded-lg bg-white px-4 py-3 text-sm ring-1 ring-gray-200">
       <h2 class="font-semibold">{{ de.balances.account }}</h2>
@@ -747,15 +757,18 @@ async function onTabKey(event: KeyboardEvent) {
         <span v-if="monthBalance" class="font-semibold" :class="balanceClass(monthBalance.monthEnd)">{{ formatSignedDuration(monthBalance.monthEnd) }}</span>
         <span v-else class="text-gray-400">–</span>
       </div>
-      <form v-if="canManageTime" class="flex flex-wrap items-end gap-3 pt-1" @submit.prevent="saveBalanceFrom">
-        <UFormField :label="de.employees.balanceFrom">
-          <DateTextInput v-model="balanceFrom" :label="de.employees.balanceFrom" class="w-44" />
-        </UFormField>
-        <UButton type="submit" color="neutral" variant="outline" :label="de.common.save" />
-      </form>
+      <fieldset v-if="canManageTime" :disabled="readOnly" class="min-w-0">
+        <form class="flex flex-wrap items-end gap-3 pt-1" @submit.prevent="saveBalanceFrom">
+          <UFormField :label="de.employees.balanceFrom">
+            <DateTextInput v-model="balanceFrom" :label="de.employees.balanceFrom" class="w-44" />
+          </UFormField>
+          <UButton type="submit" color="neutral" variant="outline" :label="de.common.save" />
+        </form>
+      </fieldset>
       <p v-else-if="employee.balanceFrom">{{ de.employees.balanceFrom }}: {{ formatDate(employee.balanceFrom) }}</p>
       <p class="text-xs text-gray-500">{{ de.employees.balanceFromHint }}</p>
     </section>
+    <fieldset :disabled="readOnly" class="min-w-0 space-y-4">
     <section class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
       <h2 class="font-semibold">{{ de.employees.adjustments }}</h2>
       <p class="text-xs text-gray-500">{{ de.employees.adjustmentsHint }}</p>
@@ -993,6 +1006,7 @@ async function onTabKey(event: KeyboardEvent) {
       <!-- From the stored hours and entitlement; reloaded with the page's data (after saving hours, entitlement, leave). -->
       <EmployeesClosurePreview v-if="can('employees.edit')" :name="employee.name" :employee-id="id" :stamp="employee" />
     </section>
+    </fieldset>
 
     <section id="employee-section-stamping" class="scroll-mt-32 space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
       <h2 class="font-semibold">{{ de.employees.pin }}</h2>
@@ -1015,6 +1029,7 @@ async function onTabKey(event: KeyboardEvent) {
       <p v-else class="text-xs text-gray-500">{{ de.errors.pin_managers_only }}</p>
     </section>
 
+    <fieldset :disabled="readOnly" class="min-w-0">
     <form class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200" @submit.prevent="saveStamping">
       <h2 class="font-semibold">{{ de.employees.stamping }}</h2>
       <div class="grid gap-3 sm:grid-cols-2">
@@ -1029,9 +1044,11 @@ async function onTabKey(event: KeyboardEvent) {
       <UButton v-if="canEditStamping" type="submit" :label="de.common.save" />
       <p v-else class="text-xs text-gray-500">{{ de.errors.own_account }}</p>
     </form>
+    </fieldset>
     </div>
 
     <div v-show="tab === 'records'" v-bind="panel('records')">
+    <fieldset :disabled="readOnly" class="min-w-0 space-y-4">
       <!-- „Noch zu unterschreiben“: the open requests to sign of the person (signRequests.manage), shown only while one is
            open; not without a folder of the personnel file (every request files into one, so none could be seen). -->
       <EmployeesSignRequestsSection v-if="can('signRequests.manage') && shows('documents')" :employee-id="id" :active="tab === 'records'" />
@@ -1047,11 +1064,13 @@ async function onTabKey(event: KeyboardEvent) {
       <div v-if="shows('documents')" id="employee-section-documents" class="scroll-mt-32 space-y-4">
         <EmployeesDocumentsSection :employee-id="id" :employee-name="employee.name" :active="tab === 'records'" />
       </div>
+    </fieldset>
     </div>
 
     <!-- „Gesundheit“: each part mounted only with its right (never BEM, Mutterschutz, Krankheitstage and Längere
          Abwesenheit on the own page), loaded once the tab is opened. -->
     <div v-if="visibleTabs.includes('health')" v-show="tab === 'health'" v-bind="panel('health')">
+    <fieldset :disabled="readOnly" class="min-w-0 space-y-4">
       <div v-if="shows('accidents')" id="employee-section-accidents" class="scroll-mt-32 space-y-4">
         <EmployeesAccidentsSection :employee-id="id" :active="tab === 'health'" />
       </div>
@@ -1067,10 +1086,13 @@ async function onTabKey(event: KeyboardEvent) {
       <div v-if="shows('maternity')" id="employee-section-maternity" class="scroll-mt-32 space-y-4">
         <EmployeesMaternitySection :employee-id="id" :active="tab === 'health'" />
       </div>
+    </fieldset>
     </div>
 
     <div v-if="visibleTabs.includes('talks')" v-show="tab === 'talks'" v-bind="panel('talks')">
-      <EmployeesTalksSection :employee-id="id" />
+      <fieldset :disabled="readOnly" class="min-w-0">
+        <EmployeesTalksSection :employee-id="id" />
+      </fieldset>
     </div>
 
     <div v-if="visibleTabs.includes('access')" v-show="tab === 'access'" v-bind="panel('access')">

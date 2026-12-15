@@ -1,3 +1,4 @@
+import { CHILD_ACCIDENT_RETENTION_YEARS } from './children'
 import { PAID_OVERTIME_MIN_YEARS, PAYROLL_YEARS, type RetentionSettings } from './retention'
 import { ACCESS_LOG_RETENTION_MONTHS } from './accessLog'
 
@@ -138,7 +139,7 @@ function parents(facts: PrivacyTemplateFacts): PrivacyTemplate {
         heading: '5. Wie lange speichern wir die Daten?',
         paragraphs: ['Die App löscht nicht von selbst; wir löschen nach diesen Fristen:'],
         items: [
-          `Die Akte Ihres Kindes mit allen Dokumenten: ${yearsText(facts.childRetentionYears)} nach dem Austritt. Unfallberichte bleiben 5 Jahre nach dem Unfall (DGUV Vorschrift 1).`,
+          `Die Akte Ihres Kindes mit allen Dokumenten: ${yearsText(facts.childRetentionYears)} nach dem Austritt. Unfallberichte bleiben ${yearsText(CHILD_ACCIDENT_RETENTION_YEARS)} nach dem Unfall (DGUV Vorschrift 1).`,
           `Anwesenheiten (mit abholender Person und Mahlzeiten): ${yearsText(r.attendanceYears)} nach Ende des Monats.`,
           `Gruppenbuch (Themen und Tagesberichte der Gruppe): ${yearsText(r.groupBookYears)}.`,
           `Vormerkungen ohne Aufnahme: ${monthsText(r.waitlistMonths)} nach dem gewünschten Betreuungsbeginn.`,
@@ -197,6 +198,7 @@ function staff(facts: PrivacyTemplateFacts): PrivacyTemplate {
           r.payrollOffice
             ? `Lohn- und Steuerunterlagen bewahrt ${placeholder('Lohnbüro/Steuerberatung')} auf; in der App werden sie nach dem Austritt gelöscht.`
             : `Lohn- und Steuerunterlagen: ${yearsText(PAYROLL_YEARS)}.`,
+          `Unterlagen zur betrieblichen Altersversorgung (nicht in der App): ${yearsText(r.pensionYears)}.`,
           `BEM-Unterlagen: ${yearsText(r.bemYears)} nach Abschluss des Verfahrens; Mutterschutz: ${yearsText(r.maternityYears)} nach Ende des Falls.`,
           'Vermerk über das erweiterte Führungszeugnis: spätestens 3 Monate nach Ende der Tätigkeit (§ 72a Abs. 5 SGB VIII).',
           `Während der Beschäftigung: Zeiterfassung ${yearsText(r.staffTimeYears)} nach Ende des Monats, Teamsitzungen ${yearsText(r.teamMeetingYears)}.`,

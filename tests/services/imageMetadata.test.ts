@@ -138,6 +138,33 @@ describe('withoutImageMetadata (JPEG)', () => {
     ]))
   })
 
+  it('skips garbage and zero bytes between two segments, as libjpeg does: the GPS still goes', () => {
+    const clean = photo(6, { trailer: false })
+    const at = 2 + JFIF.length
+    const padded = Buffer.concat([clean.subarray(0, at), Buffer.from([0x00, 0x00, 0x13, 0x37]), clean.subarray(at)])
+    const stripped = withoutImageMetadata(padded, 'image/jpeg')
+    expect(stripped.includes(latin('GPS-52.5200N'))).toBe(false)
+    expect(stripped.equals(withoutImageMetadata(clean, 'image/jpeg'))).toBe(true)
+  })
+
+  it('reads the orientation also from an „Exif\\0\\xFF“ block', () => {
+    const odd = Buffer.concat([
+      Buffer.from([0xFF, 0xD8]), JFIF, segment(0xE1, Buffer.concat([latin('Exif\0\xFF'), exifTiff(6)])), DQT, SOF, DHT, SCAN,
+    ])
+    const stripped = withoutImageMetadata(odd, 'image/jpeg')
+    expect(stripped.includes(latin('GPS-52.5200N'))).toBe(false)
+    expect(orientationOf(stripped)).toBe(6)
+  })
+
+  it('drops fill bytes behind a metadata segment between scans; a restart marker there leaves the file unchanged', () => {
+    const second = segment(0xDA, Buffer.from([0x01, 0x01, 0x00, 0x00, 0x3F, 0x00]))
+    const head = Buffer.concat([Buffer.from([0xFF, 0xD8]), DQT, SOF, DHT, SCAN.subarray(0, -2)])
+    const filled = Buffer.concat([head, segment(0xFE, latin('GPS-52.5200N')), Buffer.from([0xFF, 0xFF]), DHT, second, Buffer.from([0x11, 0xFF, 0xD9])])
+    expect(withoutImageMetadata(filled, 'image/jpeg')).toEqual(Buffer.concat([head, DHT, second, Buffer.from([0x11, 0xFF, 0xD9])]))
+    const restart = Buffer.concat([head, segment(0xFE, latin('GPS-52.5200N')), Buffer.from([0xFF, 0xD1, 0x11, 0xFF, 0xD9])])
+    expect(withoutImageMetadata(restart, 'image/jpeg')).toBe(restart)
+  })
+
   it('leaves a file it cannot read unchanged', () => {
     for (const broken of [
       Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]),

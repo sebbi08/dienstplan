@@ -1,4 +1,5 @@
 import { ACCESS_LOG_RETENTION_MONTHS } from './accessLog'
+import { CHILD_ACCIDENT_RETENTION_YEARS } from './children'
 import { IDLE_LOGOUT_MINUTES } from './loginSecurity'
 import {
   isPrivacyTemplateKind, monthsText, placeholder, PRIVACY_TEMPLATE_KINDS, privacyTemplate, yearsText,
@@ -79,7 +80,7 @@ function activities(facts: PrivacyTemplateFacts): Activity[] {
       subjects: 'Kinder, Eltern, beteiligte Fachkräfte.',
       data: 'Unfallberichte, Erkrankungen nach § 34 IfSG, Atteste (Gesundheitsdaten, Art. 9 DSGVO).',
       recipients: `Leitung, Träger; ${placeholder('Unfallkasse, Gesundheitsamt')}; ${HOSTER}.`,
-      retention: ['Unfallberichte 5 Jahre nach dem Unfall (DGUV Vorschrift 1); sonst mit der Kinderakte.'],
+      retention: [`Unfallberichte ${yearsText(CHILD_ACCIDENT_RETENTION_YEARS)} nach dem Unfall (DGUV Vorschrift 1); sonst mit der Kinderakte.`],
       legalBasis: placeholder('z. B. Art. 6 Abs. 1 lit. c DSGVO, Art. 9 Abs. 2 lit. i DSGVO, IfSG, SGB VII'),
     },
     {

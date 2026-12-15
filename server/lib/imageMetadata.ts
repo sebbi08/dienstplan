@@ -4,7 +4,8 @@ import { crc32 } from 'node:zlib'
  * Removes the metadata of an uploaded photo without decoding it: GPS position, camera, times, names, thumbnails (Exif,
  * XMP, IPTC/Photoshop, comments, MPF preview images). The picture data stays byte for byte the same. Only the
  * orientation is kept (a new, minimal Exif block with that one entry), so a photo of the tablet camera is not shown on
- * its side. A file the parser does not understand stays as it is (it already passed the signature check).
+ * its side. Stray bytes between two segments are skipped (as libjpeg does). A file the parser does not understand
+ * stays as it is, metadata included (it already passed the signature check; better than a broken picture).
  */
 export function withoutImageMetadata(data: Buffer, mime: string): Buffer {
   try {
@@ -18,6 +19,8 @@ export function withoutImageMetadata(data: Buffer, mime: string): Buffer {
 }
 
 const EXIF_HEADER = Buffer.from('Exif\0\0', 'latin1')
+/** „Exif\0“ and a pad byte: 0 as the standard says, 0xFF as a few encoders write it. */
+const isExif = (payload: Buffer) => startsWith(payload, 'Exif\0') && (payload[5] === 0x00 || payload[5] === 0xFF)
 const ORIENTATION_TAG = 0x0112
 
 /** The orientation (1–8) in a TIFF block (Exif payload), or null without a valid one. */
@@ -88,12 +91,15 @@ function strippedJpeg(data: Buffer): Buffer | null {
   let orientation: number | null = null
   let at = 2
   for (;;) {
-    if (at >= data.length || data[at] !== 0xFF) return null
+    // Bytes between two segments that are no marker (garbage, zero padding) are skipped, as libjpeg does: otherwise
+    // such a photo would keep its metadata.
+    while (at < data.length && data[at] !== 0xFF) at++
     while (data[at] === 0xFF) at++
     if (at >= data.length) return null
     const marker = data[at]!
     const start = at - 1
     at++
+    if (marker === 0x00) continue
     if (standalone(marker)) {
       header.push(Buffer.from([0xFF, marker]))
       continue
@@ -114,7 +120,7 @@ function strippedJpeg(data: Buffer): Buffer | null {
       const jfif = header[0]?.[1] === 0xE0 ? [header.shift()!] : []
       return Buffer.concat([data.subarray(0, 2), ...jfif, ...kept, ...header, ...scan])
     }
-    if (marker === 0xE1 && orientation === null && startsWith(payload, 'Exif\0\0')) {
+    if (marker === 0xE1 && orientation === null && isExif(payload)) {
       orientation = tiffOrientation(payload.subarray(EXIF_HEADER.length))
     }
     if (keptJpegSegment(marker, payload)) header.push(data.subarray(start, end))
@@ -161,17 +167,21 @@ function jpegScan(data: Buffer, sosStart: number): Buffer[] | null {
       if (at + 4 > data.length) return null
       parts.push(data.subarray(chunkStart, at))
       at += 2 + data.readUInt16BE(at + 2)
+      // Fill bytes (FF FF …) before the next marker are dropped with the segment.
+      while (at + 1 < data.length && data[at] === 0xFF && data[at + 1] === 0xFF) at++
       chunkStart = at
       if (at + 1 >= data.length || data[at] !== 0xFF) {
         parts.push(data.subarray(chunkStart))
         return parts
       }
-      // The next segment starts here; step back so the loop above skips it as a segment with a length.
+      // The next segment starts here; the loop above skips it as a segment with a length.
       const following = data[at + 1]!
       if (following === 0xD9) {
         parts.push(data.subarray(chunkStart, at + 2))
         return parts
       }
+      // No segment with a length (stuffed byte, restart marker): not understood, the file stays as it is.
+      if (following === 0x00 || standalone(following)) return null
       continue
     }
   }

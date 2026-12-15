@@ -123,7 +123,6 @@ describe('server/middleware/restrictions.ts', () => {
     await call(employeeRoute, traeger, { params: { id: String(employeeId) }, body: { restricted: true, reason: 'Prüfung' } })
     expect(await guard(leitung, 'POST', `/api/children/${childId}/leave`)).toEqual([409, 'child_restricted'])
     expect(await guard(leitung, 'DELETE', `/api/children/${childId}`)).toEqual([409, 'child_restricted'])
-    expect(await guard(null, 'PUT', `/api/children/${childId}/master`)).toEqual([409, 'child_restricted'])
     expect(await guard(leitung, 'PUT', `/api/employees/${employeeId}/contract`)).toEqual([409, 'employee_restricted'])
     expect(await guard(leitung, 'DELETE', `/api/employees/${employeeId}`)).toEqual([409, 'employee_restricted'])
     expect(await guard(leitung, 'GET', `/api/children/${childId}`)).toBeNull()
@@ -131,5 +130,20 @@ describe('server/middleware/restrictions.ts', () => {
     expect(await guard(traeger, 'POST', `/api/children/${childId}/leave`)).toBeNull()
     expect(await guard(traeger, 'PUT', `/api/employees/${employeeId}/contract`)).toBeNull()
     expect(await guard(leitung, 'PUT', `/api/children/${childId}/restriction`)).toBeNull()
+  })
+
+  it('passes a request without a sign-in on to the route (its 401 first): the mark is not given away', async () => {
+    await call(childRoute, traeger, { params: { id: String(childId) }, body: { restricted: true, reason: 'Prüfung' } })
+    await call(employeeRoute, traeger, { params: { id: String(employeeId) }, body: { restricted: true, reason: 'Prüfung' } })
+    expect(await guard(null, 'PUT', `/api/children/${childId}/master`)).toBeNull()
+    expect(await guard(null, 'POST', `/api/employees/${employeeId}/pin/unlock`)).toBeNull()
+  })
+
+  it('lets the Leitung set and unlock the PIN of a marked employee: she goes on stamping', async () => {
+    await call(employeeRoute, traeger, { params: { id: String(employeeId) }, body: { restricted: true, reason: 'Prüfung' } })
+    expect(await guard(leitung, 'POST', `/api/employees/${employeeId}/pin/unlock`)).toBeNull()
+    expect(await guard(leitung, 'PUT', `/api/employees/${employeeId}/pin`)).toBeNull()
+    expect(await guard(leitung, 'DELETE', `/api/employees/${employeeId}/pin`)).toBeNull()
+    expect(await guard(leitung, 'PUT', `/api/employees/${employeeId}/stamping`)).toEqual([409, 'employee_restricted'])
   })
 })

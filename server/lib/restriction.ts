@@ -19,13 +19,19 @@ export function assertNotRestricted(
 const RECORD_PATH = /^\/api\/(children|employees)\/(\d+)(\/[^?#]*)?(?:[?#].*)?$/
 
 /**
+ * Not refused on a restricted personnel file: the employee's PIN (set, remove, „PIN
+ * freischalten“) – the time tracking goes on by law (§ 16 Abs. 2 ArbZG), so she must be able to stamp at the tablet.
+ */
+const PIN_PATHS = new Set(['/pin', '/pin/unlock'])
+
+/**
  * The record a changing request (anything but GET/HEAD) under /api/children/:id or /api/employees/:id works on, for
- * server/middleware/restrictions.ts; null for reads, other paths and the Sperrvermerk's own route (…/restriction).
+ * server/middleware/restrictions.ts; null for reads, other paths, the Sperrvermerk's own route (…/restriction) and PIN_PATHS.
  */
 export function restrictedTarget(method: string, path: string): { kind: 'child' | 'employee'; id: number } | null {
   if (method === 'GET' || method === 'HEAD') return null
   const match = RECORD_PATH.exec(path)
   if (!match) return null
-  if (match[3] === '/restriction') return null
+  if (match[3] === '/restriction' || (match[1] === 'employees' && PIN_PATHS.has(match[3] ?? ''))) return null
   return { kind: match[1] === 'children' ? 'child' : 'employee', id: Number(match[2]) }
 }

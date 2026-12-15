@@ -147,8 +147,10 @@ const whatOf = (item: RetentionItemDto) => {
  * The date, or without one: at once (cash box without entries, a record whose other data is gone) or after the rest. An
  * inspection record also shows its legal deadline (§ 72a Abs. 5 SGB VIII): „spätestens bis …“, past it „Frist
  * überschritten – …“; never started: „sofort löschen (Tätigkeit nicht aufgenommen)“ once due (highlighted all the same).
+ * A Sperrvermerk: „gesperrt (Sperrvermerk) – nicht löschbar“ in place of the date (never due, the Träger lifts it first).
  */
 function fromOf(item: RetentionItemDto): string {
+  if (item.restrictionHold) return t.restrictionHold
   const from = item.deletableFrom ? t.fromDate(formatDate(item.deletableFrom)) : item.due ? t.fromNow : t.fromAfterRest
   if (!item.inspection) return from
   if (!item.inspection.deleteBy) return item.inspection.overdue ? t.deleteNowDue : `${from}, ${t.deleteNow}`

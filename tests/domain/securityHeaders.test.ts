@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { defu } from 'defu'
 import { createRouter as createRadixRouter, toRouteMatcher } from 'radix3'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -98,8 +98,10 @@ describe('HSTS only over https', () => {
   })
 
   it('is set by a server middleware from the runtime config', () => {
-    const source = readFileSync('server/middleware/securityHeaders.ts', 'utf8').replace(/\r\n/g, '\n')
+    const source = readFileSync('server/middleware/00.securityHeaders.ts', 'utf8').replace(/\r\n/g, '\n')
     expect(source).toContain('trustedProxyHops')
     expect(source).toContain('Strict-Transport-Security')
+    // First of the middleware (by file name): a refused answer of another one carries HSTS too.
+    expect(readdirSync('server/middleware').sort()[0]).toBe('00.securityHeaders.ts')
   })
 })

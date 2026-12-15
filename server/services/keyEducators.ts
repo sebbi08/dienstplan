@@ -55,7 +55,7 @@ export function keyEducatorOverview(db: Db, viewer: ChildViewer, today: IsoDate)
   for (const row of db.select().from(children).where(eq(children.facilityId, facilityId)).all()) {
     const status = childStatus(row, today)
     if (status === 'archived' || !seesGroup(viewer.groups, row.groupId)) continue
-    if (status === 'planned' && hiddenFromViewer(row, viewer.visibility, today)) continue
+    if (hiddenFromViewer(row, viewer.visibility, today)) continue
     const current = status === 'active'
     const target = row.keyEducatorId === null ? without : blocks.get(row.keyEducatorId) ?? gone
     ;(current ? target.current : target.upcoming).push(toDto(row, current))

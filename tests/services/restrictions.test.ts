@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { children, employees } from '../../server/db/schema'
+import { childContacts, children, employees } from '../../server/db/schema'
 import { mayChangeRestricted, restrictedTarget } from '../../server/lib/restriction'
-import { getChild, listBirthdays, listChildren, updateChildHealth } from '../../server/services/children'
+import { childrenOverview, getChild, listBirthdays, listChildren, updateChildHealth } from '../../server/services/children'
 import { assertNotArchived, loadVisibleChild } from '../../server/services/childForms'
 import { getEmployee } from '../../server/services/employees'
 import { isRestricted, setChildRestriction, setEmployeeRestriction } from '../../server/services/restrictions'
@@ -75,7 +75,7 @@ describe('Sperrvermerk – setting and lifting', () => {
   })
 })
 
-describe('Sperrvermerk – read-only and hidden', () => {
+describe('Sperrvermerk – read-only', () => {
   it('refuses every change of the record but the Träger\'s', () => {
     restrict()
     expect(errorCode(() => updateChildHealth(db, viewer(leitung), 1, childId, HEALTH, TODAY, NOW))).toBe('child_restricted')
@@ -91,7 +91,7 @@ describe('Sperrvermerk – read-only and hidden', () => {
     expect(loadVisibleChild(db, viewer(traeger), childId, NOW).locked).toBe(false)
   })
 
-  it('shows the Leitung the record read-only with the banner, hides it from staff', () => {
+  it('shows the Leitung and the staff the record read-only with the banner', () => {
     restrict()
     const record = getChild(db, viewer(leitung), childId, TODAY, NOW)
     expect(record.restriction).toEqual({ on: TODAY, reason: 'Richtigkeit wird geprüft', by: 'traeger' })
@@ -100,17 +100,21 @@ describe('Sperrvermerk – read-only and hidden', () => {
     const own = getChild(db, viewer(traeger), childId, TODAY, NOW)
     expect(own.canEdit).toBe(true)
     expect(own.canRestrict).toBe(true)
-    expect(errorCode(() => getChild(db, viewer(leitung, STAFF_VISIBILITY), childId, TODAY, NOW))).toBe('child_not_found')
-    expect(errorCode(() => updateChildHealth(db, viewer(leitung, STAFF_VISIBILITY), 1, childId, HEALTH, TODAY, NOW))).toBe('child_not_found')
+    // Staff and the tablet keep reading what supervision needs (contacts, pick-up persons, health); changes are refused.
+    const staff = getChild(db, viewer(leitung, STAFF_VISIBILITY), childId, TODAY, NOW)
+    expect(staff.restriction).toEqual({ on: TODAY, reason: 'Richtigkeit wird geprüft', by: 'traeger' })
+    expect(staff.canEdit).toBe(false)
+    expect(errorCode(() => updateChildHealth(db, viewer(leitung, STAFF_VISIBILITY), 1, childId, HEALTH, TODAY, NOW))).toBe('child_restricted')
   })
 
-  it('leaves the child out of the staff\'s list and birthdays', () => {
+  it('keeps the child in the staff\'s list, overview with contacts and birthdays', () => {
     restrict()
+    db.insert(childContacts).values({ childId, name: 'Mama Muster', relation: 'Mutter', phoneMobile: '0151 123', sortOrder: 0 }).run()
     expect(listChildren(db, 1, 'active', TODAY, null).map(item => item.id)).toEqual([childId])
-    expect(listChildren(db, 1, 'active', TODAY, null, STAFF_VISIBILITY)).toEqual([])
     expect(listBirthdays(db, 1, TODAY, null).map(item => item.childId)).toEqual([childId])
-    expect(listBirthdays(db, 1, TODAY, null, STAFF_VISIBILITY)).toEqual([])
-    expect(hiddenFromViewer({ admissionStatus: 'contract', entryDate: '2025-08-01', leftOn: null, restrictedOn: TODAY }, null, TODAY)).toBe(false)
+    const overview = childrenOverview(db, viewer(leitung, STAFF_VISIBILITY), TODAY, NOW)
+    expect(JSON.stringify(overview)).toContain('Mama Muster')
+    expect(hiddenFromViewer({ admissionStatus: 'contract', entryDate: '2025-08-01', leftOn: null }, STAFF_VISIBILITY, TODAY)).toBe(false)
   })
 })
 
@@ -125,6 +129,11 @@ describe('Sperrvermerk – the guard of the routes', () => {
     expect(restrictedTarget('HEAD', '/api/employees/7')).toBeNull()
     expect(restrictedTarget('PUT', '/api/children/12/restriction')).toBeNull()
     expect(restrictedTarget('PUT', '/api/employees/7/restriction')).toBeNull()
+    // The PIN of an employee: she keeps stamping (time tracking goes on); a child has no such route.
+    expect(restrictedTarget('POST', '/api/employees/7/pin/unlock')).toBeNull()
+    expect(restrictedTarget('PUT', '/api/employees/7/pin')).toBeNull()
+    expect(restrictedTarget('DELETE', '/api/employees/7/pin')).toBeNull()
+    expect(restrictedTarget('POST', '/api/children/12/pin')).toEqual({ kind: 'child', id: 12 })
     expect(restrictedTarget('POST', '/api/children')).toBeNull()
     expect(restrictedTarget('POST', '/api/employees/closure-preview')).toBeNull()
   })

@@ -27,11 +27,15 @@ describe('documentResponseHeaders', () => {
     })
   })
 
-  it('sandboxes images but not PDFs (the browser\'s PDF viewer stays blank in a sandbox)', () => {
+  it('sandboxes an image shown inline, not a PDF (the browser\'s PDF viewer stays blank in a sandbox) nor a download', () => {
     const pdf = documentResponseHeaders({ mimeType: 'application/pdf', fileName: 'Vertrag.pdf' }, false)
     expect(pdf['Content-Security-Policy']).toBe("frame-ancestors 'none'")
-    expect(documentResponseHeaders({ mimeType: 'image/jpeg', fileName: 'Foto.jpg' }, true)['Content-Security-Policy'])
+    expect(documentResponseHeaders({ mimeType: 'image/jpeg', fileName: 'Foto.jpg' }, false)['Content-Security-Policy'])
       .toBe("sandbox; frame-ancestors 'none'")
+    expect(documentResponseHeaders({ mimeType: 'image/jpeg', fileName: 'Foto.jpg' }, true)['Content-Security-Policy'])
+      .toBe("frame-ancestors 'none'")
+    expect(documentResponseHeaders({ mimeType: 'application/pdf', fileName: 'Vertrag.pdf' }, true)['Content-Security-Policy'])
+      .toBe("frame-ancestors 'none'")
   })
 
   it('forces a download as an attachment', () => {

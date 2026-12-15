@@ -5,7 +5,8 @@ import { de } from '~/locales/de'
 
 /**
  * Sperrvermerk „Verarbeitung eingeschränkt“ (Art. 18 DSGVO) of a child record or a personnel file: a clear banner while
- * it is set (only the Träger changes the record then), and for the Träger the switch with a reason
+ * it is set – „nur lesen“ for everyone but the Träger, who alone changes the record then (staff and the tablet keep
+ * reading a child's record for its supervision) – and for the Träger the switch with a reason
  * (PUT `url`, server/api/children/[id]/restriction.put.ts and server/api/employees/[id]/restriction.put.ts).
  */
 const props = defineProps<{
@@ -40,7 +41,7 @@ const send = (restricted: boolean) => guard(() => act(async () => {
     <div v-if="restriction" class="space-y-2 rounded-lg bg-red-50 p-3 text-sm text-red-900 ring-1 ring-red-200" role="status">
       <p class="flex items-center gap-2 font-semibold">
         <UIcon name="i-lucide-lock" class="size-4 shrink-0" />
-        {{ t.title }}
+        {{ canRestrict ? t.title : t.readOnlyTitle }}
       </p>
       <p>{{ t.since(formatDate(restriction.on), restriction.by) }}</p>
       <p><span class="font-medium">{{ t.reason }}:</span> {{ restriction.reason }}</p>

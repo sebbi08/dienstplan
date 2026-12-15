@@ -398,3 +398,36 @@ describe('a blocked deletion', () => {
     expect(db.select().from(children).where(eq(children.id, child)).get()).toBeUndefined()
   })
 })
+
+describe('a Sperrvermerk (Art. 18 DSGVO) holds the deletion', () => {
+  const mark = { restrictedOn: '2026-04-01', restrictedReason: 'Rechtsstreit', restrictedBy: 'Träger' }
+
+  it('lists a due archived child as „gesperrt“, never due; deleting it one by one or with all due items is refused', async () => {
+    const child = addChild(db, 1, { firstName: 'Mia', lastName: 'Muster', leftOn: '2010-07-31' })
+    db.update(children).set(mark).where(eq(children.id, child)).run()
+    expect(itemsOf('2026-10-27', 'child:')).toMatchObject([{ key: `child:${child}`, restrictionHold: true, due: false }])
+    expect(await errorCodeOf(() => remove(`child:${child}`, '2026-10-27'))).toBe('child_restricted')
+    expect(await statusOf(() => remove(`child:${child}`, '2026-10-27'))).toBe(409)
+    expect(await deleteDueItems(db, traeger, [`child:${child}`], '2026-10-27')).toEqual({ deleted: 0, skipped: [`child:${child}`] })
+    expect(db.select().from(children).where(eq(children.id, child)).get()).toBeDefined()
+    // Lifted: due again.
+    db.update(children).set({ restrictedOn: null }).where(eq(children.id, child)).run()
+    expect(itemsOf('2026-10-27', 'child:')).toMatchObject([{ due: true }])
+    expect(itemsOf('2026-10-27', 'child:')[0]!.restrictionHold).toBeUndefined()
+  })
+
+  it('holds every category of an employee, the inspection deadline and the BEM records of someone still there', async () => {
+    db.update(employees).set(mark).where(eq(employees.id, tina)).run()
+    db.update(employees).set(mark).where(eq(employees.id, ben)).run()
+    const items = retentionOverview(db, '2035-01-01').filter(item => item.kind === 'employee' && (item.name === 'Tina Test' || item.name === 'Ben Beispiel'))
+    expect(items.length).toBeGreaterThan(3)
+    expect(items.every(item => item.restrictionHold && !item.due && !item.inspection?.overdue)).toBe(true)
+    for (const key of [`employee:${tina}:immediate`, `employee:${tina}:inspection`, `employee:${ben}:bem`]) {
+      expect(await errorCodeOf(() => remove(key, '2035-01-01'))).toBe('employee_restricted')
+    }
+    expect(await deleteDueItems(db, traeger, [`employee:${tina}:immediate`, `employee:${ben}:bem`], '2035-01-01'))
+      .toEqual({ deleted: 0, skipped: [`employee:${tina}:immediate`, `employee:${ben}:bem`] })
+    expect(categoryHasData(db, tina).immediate).toBe(true)
+    expect(categoryHasData(db, ben).bem).toBe(true)
+  })
+})

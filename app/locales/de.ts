@@ -3073,18 +3073,20 @@ export const de = {
    */
   restriction: {
     title: 'Verarbeitung eingeschränkt (Sperrvermerk)',
+    // Everyone but the Träger: the record is only read.
+    readOnlyTitle: 'Verarbeitung eingeschränkt – nur lesen',
     since: (date: string, by: string) => `Seit ${date}, gesetzt von ${by || 'dem Träger'}.`,
     reason: 'Grund',
     reasonPlaceholder: 'z. B. Richtigkeit der Daten wird geprüft',
-    childHint: 'Nur der Träger kann diese Akte jetzt ändern. Mitarbeitende und das Tablet sehen das Kind nicht mehr.',
-    employeeHint: 'Nur der Träger kann diese Personalakte jetzt ändern.',
+    childHint: 'Nur der Träger kann diese Akte jetzt ändern. Alle anderen – auch am Tablet – sehen sie weiter, aber nur zum Lesen: Kontakte, Notfallnummern, Abholberechtigte, Allergien und Gesundheit bleiben für die Aufsicht sichtbar. Kommen und Gehen trägt man in der Anwesenheit weiter ein.',
+    employeeHint: 'Nur der Träger kann diese Personalakte jetzt ändern. Die Zeiterfassung läuft weiter: Stempeln, PIN setzen und „PIN freischalten“ gehen wie bisher.',
     set: 'Verarbeitung einschränken',
     changeReason: 'Grund ändern',
     lift: 'Sperrvermerk aufheben',
     saved: 'Sperrvermerk gespeichert',
     lifted: 'Sperrvermerk aufgehoben',
     formHint: 'Nach Art. 18 DSGVO kann eine Person verlangen, dass ihre Daten nur noch aufbewahrt, aber nicht mehr bearbeitet werden.',
-    formHintMore: 'Zum Beispiel, solange geprüft wird, ob die Daten stimmen, oder wenn die Daten nicht gelöscht werden dürfen, weil sie für Rechtsansprüche gebraucht werden. Mit Sperrvermerk ändert nur noch der Träger die Akte. Das Setzen und Aufheben steht im Zugriffsprotokoll.',
+    formHintMore: 'Zum Beispiel, solange geprüft wird, ob die Daten stimmen, oder wenn die Daten nicht gelöscht werden dürfen, weil sie für Rechtsansprüche gebraucht werden. Mit Sperrvermerk ändert nur noch der Träger die Akte, und in der Löschübersicht ist sie „gesperrt – nicht löschbar“. Bei einem Kind, das noch kommt, sehen Mitarbeitende und das Tablet die Akte weiter zum Lesen (Kontakte, Notfallnummern, Abholberechtigte, Allergien, Gesundheit), damit die Aufsicht sicher bleibt. Bei Mitarbeitenden läuft die Zeiterfassung weiter. Das Setzen und Aufheben steht im Zugriffsprotokoll.',
   },
   privacyNotice: {
     linkTitle: 'Link zu euren Datenschutzhinweisen',
@@ -3191,6 +3193,8 @@ export const de = {
     remaining: 'Es sind noch ältere Einträge übrig – bitte noch einmal auf Löschen klicken.',
     // A Vormerkung with attendance: the child did come, so it is not deleted here.
     attendanceHold: 'hat Anwesenheiten – bitte Eintrittsdatum und Aufnahme in der Kinderakte prüfen, hier nicht löschbar',
+    // A child or employee with a Sperrvermerk: listed with the reason, never deleted until the mark is lifted.
+    restrictionHold: 'gesperrt (Sperrvermerk) – nicht löschbar',
     // BEM records count from the end of the BEM, also for someone still employed: the label says so.
     bemDetail: (date: string, employed: boolean) => `BEM beendet am ${date}${employed ? ' – Person noch beschäftigt' : ''}`,
     maternityDetail: (date: string, employed: boolean) => `Mutterschutz beendet am ${date}${employed ? ' – Person noch beschäftigt' : ''}`,

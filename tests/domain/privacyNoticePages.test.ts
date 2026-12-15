@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { PRIVACY_TEMPLATE_HINT, PRIVACY_TEMPLATE_KINDS } from '../../shared/domain/privacyTemplates'
 import { pagePermission } from '../../app/utils/routeAccess'
 import { privacyPrintPath } from '../../app/utils/privacyPrint'
+import { de } from '../../app/locales/de'
 
 const source = (file: string) => readFileSync(join(process.cwd(), file), 'utf8').replace(/\r\n/g, '\n')
 
@@ -70,5 +71,26 @@ describe('the Sperrvermerk banner', () => {
   it('shows on the child record and the personnel file', () => {
     expect(source('app/pages/children/[id].vue')).toContain('<RestrictionBanner :restriction="child.restriction"')
     expect(source('app/pages/admin/employees/[id].vue')).toContain('<RestrictionBanner :restriction="employee.restriction"')
+  })
+
+  it('says „nur lesen“ to everyone but the Träger', () => {
+    expect(source('app/components/RestrictionBanner.vue')).toContain('{{ canRestrict ? t.title : t.readOnlyTitle }}')
+    expect(de.restriction.readOnlyTitle).toBe('Verarbeitung eingeschränkt – nur lesen')
+  })
+
+  it('keeps the personnel file read-only for the Leitung, but not the PIN or „Zugang“', () => {
+    const page = source('app/pages/admin/employees/[id].vue')
+    expect(page).toContain('const readOnly = computed(() => employee.value?.restriction != null && !employee.value.canRestrict)')
+    const template = page.slice(page.indexOf('<template>'))
+    // Every tab with personnel data sits in a disabled fieldset; the PIN section and the access tab do not.
+    for (const panel of ['master', 'contract', 'records', 'health']) {
+      const at = template.indexOf(`v-bind="panel('${panel}')">`)
+      expect(template.slice(at, at + 120)).toContain('<fieldset :disabled="readOnly"')
+    }
+    const pin = template.slice(template.indexOf('id="employee-section-stamping"'), template.indexOf('@submit.prevent="saveStamping"'))
+    expect(pin).toContain('@click="unlockPin"')
+    expect(pin.slice(0, pin.lastIndexOf('</section>'))).not.toContain('<fieldset')
+    const access = template.slice(template.indexOf('v-bind="panel(\'access\')"'))
+    expect(access.slice(0, access.indexOf('</div>'))).not.toContain('fieldset')
   })
 })

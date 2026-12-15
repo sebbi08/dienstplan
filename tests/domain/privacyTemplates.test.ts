@@ -47,7 +47,7 @@ describe('the Art. 13 templates', () => {
 
   it('fills in the parents\' retention periods of this installation', () => {
     const text = textOf('parents')
-    expect(text).toContain('Die Akte Ihres Kindes mit allen Dokumenten: 4 Jahre nach dem Austritt.')
+    expect(text).toContain('Die Akte Ihres Kindes mit allen Dokumenten: 4 Jahre nach dem Austritt. Unfallberichte bleiben 5 Jahre nach dem Unfall (DGUV Vorschrift 1).')
     expect(text).toContain('Anwesenheiten (mit abholender Person und Mahlzeiten): 2 Jahre nach Ende des Monats.')
     expect(text).toContain('Gruppenbuch (Themen und Tagesberichte der Gruppe): 5 Jahre.')
     expect(text).toContain('Vormerkungen ohne Aufnahme: 18 Monate nach dem gewünschten Betreuungsbeginn.')
@@ -62,6 +62,8 @@ describe('the Art. 13 templates', () => {
     expect(text).toContain('Beurteilungen und Gespräche: 5 Jahre.')
     expect(text).toContain('Verträge, Gehalt und ausgezahlte Überstunden: 8 Jahre.')
     expect(text).toContain('Lohn- und Steuerunterlagen: 6 Jahre.')
+    expect(text).toContain('Unterlagen zur betrieblichen Altersversorgung (nicht in der App): 30 Jahre.')
+    expect(textOf('staff', { ...FACTS, retention: { ...FACTS.retention, pensionYears: 40 } })).toContain('Altersversorgung (nicht in der App): 40 Jahre.')
     expect(text).toContain('BEM-Unterlagen: 2 Jahre nach Abschluss des Verfahrens; Mutterschutz: 1 Jahr nach Ende des Falls.')
     expect(text).toContain('Während der Beschäftigung: Zeiterfassung 6 Jahre nach Ende des Monats, Teamsitzungen 1 Jahr.')
     expect(text).toContain('§ 72a')

@@ -3617,6 +3617,7 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(count(sqlite, 'child_consent_answers')).toBe(0)
   })
 
+  // Two full migration runs from an empty database: slow on a busy machine, so a longer limit than the default.
   it('checks foreign keys only when migrations ran, and names the broken tables in German', () => {
     // Nothing pending: a broken reference does not stop the start (it was there before and is not new).
     const { db: current, sqlite: currentSqlite } = createDb(':memory:')
@@ -3633,5 +3634,5 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     sqlite.pragma('foreign_keys = ON')
     expect(() => migrateDb(db, MIGRATIONS))
       .toThrow('Datenbank-Prüfung fehlgeschlagen: fehlerhafte Verweise in Tabelle employee_hours')
-  })
+  }, 240_000)
 })

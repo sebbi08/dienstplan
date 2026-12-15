@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import {
   accessLog, balanceAdjustments, changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths,
-  childAttendanceStays, childConsentChanges, childConsentQuestions, childNotes, childPickupAnnouncements, children, entries, forms,
+  childAttendanceStays, childConsentChanges, childConsentQuestions, childNotes, childPickupAnnouncements, children, employees, entries, forms,
   earlySickLeaves, groupBookChanges, groupDayNotes, groupWeekNotes, meals, offlineStamps, teamMeetingParticipants, teamMeetings,
   timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords,
 } from '../../server/db/schema'
@@ -108,6 +108,13 @@ describe('Anwesenheiten of children still there', () => {
     // Kim's two days and the archived one stay.
     expect(count(childAttendanceDays)).toBe(3)
   })
+
+  it('leaves out a child with a Sperrvermerk: its rows are neither counted nor deleted until the mark is lifted', async () => {
+    db.update(children).set({ restrictedOn: '2026-04-01', restrictedReason: 'Rechtsstreit', restrictedBy: 'Träger' }).where(eq(children.id, kim)).run()
+    expect(itemOf('2026-12-01', 'attendance:1')).toBeUndefined()
+    db.update(children).set({ restrictedOn: null }).where(eq(children.id, kim)).run()
+    expect(itemOf('2026-12-01', 'attendance:1')?.oldRows?.count).toBe(3)
+  })
 })
 
 describe('Zeiterfassung of employees still there', () => {
@@ -160,6 +167,16 @@ describe('Zeiterfassung of employees still there', () => {
     expect(db.select().from(timeDayCredits).all()).toEqual([{ employeeId: anna, date: '2018-11-30', minutes: 480 }])
     // Kept also without the time tracking: switched on later, the day counts as it would have with the stamps.
     expect(count(balanceAdjustments)).toBe(0)
+  })
+
+  it('leaves out an employee with a Sperrvermerk: her stamps, notes, offline stamps and change log stay', async () => {
+    db.update(employees).set({ restrictedOn: '2026-04-01', restrictedReason: 'Rechtsstreit', restrictedBy: 'Träger' }).where(eq(employees.id, anna)).run()
+    // Only the facility's unknown stamp and the note change are due.
+    expect(itemOf('2026-12-01', 'staffTime:1')?.oldRows?.count).toBe(2)
+    expect(await remove('staffTime:1', '2026-12-01')).toBe(2)
+    expect(db.select({ employeeId: timeRecords.employeeId }).from(timeRecords).all().filter(row => row.employeeId === anna)).toHaveLength(2)
+    expect(db.select().from(timeDayCredits).all()).toEqual([])
+    expect(db.select({ employeeId: changeLog.employeeId }).from(changeLog).all().map(row => row.employeeId).sort()).toEqual([anna, gone].sort())
   })
 })
 

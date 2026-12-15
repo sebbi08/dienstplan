@@ -176,8 +176,17 @@ Verlangt jemand, dass seine Daten nur noch aufbewahrt, aber nicht mehr bearbeite
 
 1. Öffne die **Kinderakte** bzw. die Seite der **Mitarbeiterin / des Mitarbeiters**.
 2. Klicke oben auf **„Verarbeitung einschränken“**, trag den **Grund** ein und klicke auf **„Verarbeitung einschränken“**.
-3. Oben steht jetzt ein roter Kasten. Nur du als Träger kannst die Akte noch ändern; ein Kind sehen Mitarbeitende und
-   das Tablet gar nicht mehr. Mit **„Sperrvermerk aufheben“** ist alles wieder wie vorher.
+3. Oben steht jetzt ein roter Kasten. Nur du als Träger kannst die Akte noch ändern; alle anderen sehen
+   **„Verarbeitung eingeschränkt – nur lesen“**. Mit **„Sperrvermerk aufheben“** ist alles wieder wie vorher.
+
+Gut zu wissen:
+
+- Ein **Kind, das noch kommt**, sehen Mitarbeitende und das Tablet weiter – nur zum Lesen. Kontakte, Notfallnummern,
+  Abholberechtigte, Allergien und Gesundheit bleiben so für die Aufsicht greifbar.
+- Bei **Mitarbeitenden** läuft die Zeiterfassung weiter: Stempeln, PIN setzen und „PIN freischalten“ gehen wie bisher.
+  Alles andere auf ihrer Seite ist für die Leitung ausgegraut.
+- In der **Löschübersicht** steht eine gesperrte Akte mit „gesperrt (Sperrvermerk) – nicht löschbar“; sie wird erst
+  löschbar, wenn du den Vermerk aufhebst.
 
 Setzen und Aufheben stehen im Zugriffsprotokoll.
 

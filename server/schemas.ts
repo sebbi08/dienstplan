@@ -545,15 +545,14 @@ export const childMovePreviewQuery = z.object({ facilityId: z.coerce.number().in
 export const childLeaveSchema = z.object({ leftOn: isoDate })
 /** The range (whole years 1-10) is checked by the service, which answers invalid_retention. */
 export const childRetentionSchema = z.object({ years: z.number() })
-/** The link to the Träger's privacy notice; the service checks the address (https only) and the length of both. */
 /** Sperrvermerk (Art. 18 DSGVO) of a child record or a personnel file: on with a reason, or off (server/services/restrictions.ts). */
 export const restrictionSchema = z.object({ restricted: z.boolean(), reason: z.string().max(2000) })
-
+/** The link to the Träger's privacy notice; the service checks the address (https only) and the length of both. */
 export const privacyNoticeSchema = z.object({ url: z.string().max(2000), label: z.string().max(500) })
-/** An item of the Träger's retention overview by its key; the service checks the format (400 retention_key_invalid). */
 /**
- * One item of the retention overview; for the old rows of a facility the day the shown count ran to (`before`): a new
- * month due since is refused (409 retention_item_changed).
+ * One item of the Träger's retention overview by its key (the service checks the format, 400 retention_key_invalid);
+ * for the old rows of a facility the day the shown count ran to (`before`): a new month due since is refused (409
+ * retention_item_changed).
  */
 export const retentionItemSchema = z.object({ key: z.string().max(100), before: isoDate.optional() })
 /** „Alle fälligen löschen“: the keys shown on the page, at most 1000; `befores` as `before` above, by key. */

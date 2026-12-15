@@ -1392,6 +1392,11 @@ export interface RetentionItemDto {
    */
   attendanceHold?: true
   /**
+   * The child or employee carries a Sperrvermerk (Art. 18 DSGVO): listed as „gesperrt (Sperrvermerk) – nicht löschbar“,
+   * never due, refused when deleted (409 child_restricted / employee_restricted) until the Träger lifts the mark.
+   */
+  restrictionHold?: true
+  /**
    * Only for the old rows of a facility (`attendance:` / `staffTime:` / `teamMeetings:` / `groupBook:<facilityId>`,
    * listed only while due): how many rows are dated before `before` (the first day of today's month, `years` earlier);
    * deleting the item removes exactly those, month by month. `deletableFrom` is the day the oldest month came due.

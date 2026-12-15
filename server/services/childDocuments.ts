@@ -157,7 +157,7 @@ export function readDocumentFile(
 ): { data: Buffer; mimeType: string; fileName: string; childId: number; typeName: string; confidential: boolean } {
   const row = db.select({
     ...META_COLUMNS, data: childDocuments.data, lastName: children.lastName, entryDate: children.entryDate,
-    admissionStatus: children.admissionStatus, leftOn: children.leftOn, restrictedOn: children.restrictedOn, facilityId: children.facilityId,
+    admissionStatus: children.admissionStatus, leftOn: children.leftOn, facilityId: children.facilityId,
     groupId: children.groupId, typeName: documentTypes.name,
   }).from(childDocuments)
     .innerJoin(children, eq(children.id, childDocuments.childId))

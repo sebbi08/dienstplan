@@ -855,7 +855,8 @@ Löschen → **Datenschutzhinweise*** (nur der Träger, gilt für alle Einrichtu
   Dann steht ein kleiner Link **„Datenschutzhinweise“** auf der **Anmeldeseite** (auch für alle, die sich mit dem
   eigenen Handy anmelden), auf der **Startseite des Tablets** und im **Menü** (Abschnitt 23). Er öffnet die Seite in
   einem neuen Tab und gibt dabei nicht weiter, von wo er kam. Feld leeren und speichern: Der Link verschwindet überall.
-  Die App zeigt den Text nicht selbst an.
+  Die App zeigt den Text nicht selbst an. Am **Tablet** öffnet der Link einen neuen Browser-Tab. Manche
+  **Kiosk-Browser** lassen das nicht zu; dann tut der Link dort nichts – hängt die Hinweise dann z. B. ausgedruckt aus.
 - **Vorlagen zum Ausdrucken:** Je eine Vorlage der **Datenschutzinformation nach Art. 13 DSGVO** **für Eltern**, **für
   Mitarbeitende**, **für Bewerbungen** (auch Hospitation und Praktikum) und **für Infogespräche** (die Familien eines
   Infogesprächs sind eigene Personen in der App, bis ihr Kind vorgemerkt wird). Jede öffnet sich als Druckansicht in
@@ -895,20 +896,35 @@ stimmen, oder weil sie für einen Rechtsstreit gebraucht werden), setzt der **Tr
 - **Wo:** oben in der **Kinderakte** bzw. oben auf der Seite einer **Mitarbeiterin / eines Mitarbeiters**: „Verarbeitung
   einschränken“, einen **Grund** eintragen, speichern. Nur der Träger sieht den Knopf (nicht am Tablet). „Grund ändern“
   und **„Sperrvermerk aufheben“** stehen dann im roten Kasten.
-- **Was er bewirkt:** Ein roter Kasten „Verarbeitung eingeschränkt“ mit Datum, Grund und Namen steht oben. Die Akte
-  ist für **alle außer dem Träger nur noch lesbar** – auch die Leitung kann nichts mehr ändern, abmelden, verschieben
-  oder löschen (Meldung „… hat einen Sperrvermerk“). Ein **Kind mit Sperrvermerk** sehen Mitarbeitende und das Tablet
-  nicht mehr: nicht in der Kinderliste, nicht in der Übersicht, nicht bei den Geburtstagen, die Akte selbst nicht.
-  Leitung und Träger sehen es weiter.
+- **Was er bewirkt:** Ein roter Kasten mit Datum, Grund und Namen steht oben – für alle außer dem Träger mit der
+  Überschrift **„Verarbeitung eingeschränkt – nur lesen“**. Die Akte ist für **alle außer dem Träger nur noch
+  lesbar** – auch die Leitung kann nichts mehr ändern, abmelden, verschieben oder löschen (Meldung „… hat einen
+  Sperrvermerk“).
+  - **Kind, das noch kommt:** Mitarbeitende und das Tablet sehen das Kind und seine Akte **weiter, aber nur zum
+    Lesen** – in der Kinderliste, der Übersicht, bei den Geburtstagen und bei den Bezugserziehern. So bleiben
+    Kontakte, Notfallnummern, Abholberechtigte, Allergien und Gesundheitsangaben für die Aufsicht greifbar. Kommen
+    und Gehen trägt man in der Anwesenheit weiter ein.
+  - **Personalakte:** Die Seite der Person ist für die Leitung nur noch zu lesen – Felder und Knöpfe sind
+    ausgegraut. Ausnahmen: **PIN setzen, PIN entfernen und „PIN freischalten“** gehen weiter, denn die
+    **Zeiterfassung läuft weiter** (Pflicht nach dem Arbeitszeitgesetz) und die Person muss am Tablet stempeln
+    können; ebenso der Reiter **„Zugang“** (Anmeldung, kein Teil der Personalakte).
+  - **Löschen nach Fristen:** In der Löschübersicht (Mehr → Datenschutz & Löschen) steht die Akte mit **„gesperrt
+    (Sperrvermerk) – nicht löschbar“** unter „Später löschbar“, auch wenn ihre Frist abgelaufen ist; „Alle fälligen
+    löschen“ lässt sie aus. Erst wenn der Träger den Vermerk aufhebt, ist sie wieder löschbar. Die **alten
+    Einträge** einer Einrichtung (Anwesenheiten, Zeiterfassung) dieser Person werden ebenfalls nicht mitgelöscht
+    und nicht mitgezählt, solange der Vermerk gesetzt ist.
 - **Protokoll und Auskunft:** Setzen, Ändern des Grunds und Aufheben stehen im **Zugriffsprotokoll** („Sperrvermerk
   (Verarbeitung eingeschränkt)“ mit „gesetzt“, „geändert“, „aufgehoben“). Die Datenauskunft (Export) enthält Datum,
   Grund und Namen des Vermerks.
 - **Grenzen:** Der Vermerk sperrt die Akte selbst (alle Änderungen über die Kinderakte bzw. die Seite der Person).
   Nicht gesperrt sind: die **Anwesenheit** (ein Kind, das noch kommt, bleibt in der Tagesliste – wegen der Aufsicht),
   das Gruppenbuch und die Fälle nach § 34 IfSG (Wiederzulassung); bei Mitarbeitenden der **Dienstplan**, die
-  **Zeiterfassung**, alles, was die Person selbst unter „Mein Bereich“ einträgt, und das Bearbeiten oder Löschen einzelner
-  Dokumente der Personalakte. Die Person bleibt im Dienstplan sichtbar. Wer dort nichts mehr eintragen soll, regelt das
-  mit den Rechten oder organisatorisch.
+  **Zeiterfassung** mit PIN, alles, was die Person selbst unter „Mein Bereich“ einträgt, und das Bearbeiten oder Löschen
+  einzelner Dokumente der Personalakte von anderen Seiten aus (auf ihrer eigenen Seite ist alles ausgegraut). Die Person
+  bleibt im Dienstplan sichtbar. Wer dort nichts mehr eintragen soll, regelt das mit den Rechten oder organisatorisch.
+  Eine **Unfallanzeige** oder eine Notiz zu einem Kind mit Sperrvermerk legt nur der Träger an. Die alten Einträge der
+  ganzen Einrichtung, die nicht einer einzelnen Person gehören (Teamsitzungen, Gruppenbuch), löscht der Träger weiter nach
+  Frist – auch wenn eine Person mit Sperrvermerk darin vorkommt.
 
 ## 9. Platzplanung (Vormerkungen, Belegung, Höchstzahl Kinder, Gruppenwechsel, Schulkinder)
 
@@ -1721,9 +1737,10 @@ Geburtsdatum, Geschlecht, Gruppe, Beruf, Eintrittsdatum, Telefon).
 - Ob der Knopf da ist, legt der Träger unter *Mehr → Datenschutz & Löschen → Fristen* fest („Mitarbeiter endgültig
   löschen“): **aus** (niemand; gelöscht wird nur nach Ablauf der Fristen, vom Träger unter Mehr → Datenschutz & Löschen),
   **nur Träger** oder **Leitung und Träger**. Voreingestellt ist bei einer **neuen Installation** und einer neuen
-  Einrichtung **nur Träger** (Datenschutz durch Voreinstellung, Art. 25 DSGVO). Eine Installation, die schon vor diesem
-  Update benutzt wurde, behält „Leitung und Träger“ – das Update nimmt niemandem ein Recht weg. Wer es strenger will,
-  stellt dort „nur Träger“ ein. Endgültig löschen beachtet die Aufbewahrungsfristen **nicht** – nur für Probe- und
+  Einrichtung **nur Träger** (Datenschutz durch Voreinstellung, Art. 25 DSGVO). In einer Installation, die schon vor
+  diesem Update benutzt wurde, behalten die **Einrichtungen, die es damals schon gab**, „Leitung und Träger“ – das
+  Update nimmt niemandem ein Recht weg. Eine Einrichtung, die **danach** angelegt wird, startet auch dort mit „nur
+  Träger“; soll die Leitung dort löschen dürfen, stellt der Träger es um. Wer es strenger will, stellt „nur Träger“ ein. Endgültig löschen beachtet die Aufbewahrungsfristen **nicht** – nur für Probe- und
   Fehleinträge; der Dialog weist darauf hin.
 - Ein Dialog zählt auf, was gelöscht wird. Zum Bestätigen **tippst du den Namen genau so ein**, wie er dasteht; erst
   dann geht der Knopf. **Das lässt sich nicht rückgängig machen** – braucht ihr die Daten vielleicht noch, lädt der
@@ -6563,14 +6580,20 @@ Davon merkt im Alltag niemand etwas:
   (Foto-Upload am Tablet). Über **https hinter dem Proxy** (`NUXT_TRUSTED_PROXY_HOPS` ≥ 1, Profil mit Caddy) kommt
   **HSTS** dazu (`max-age=31536000; includeSubDomains`): Der Browser nimmt dann ein Jahr lang nur noch https. Im
   **LAN-Betrieb über http** wird HSTS **nicht** gesendet – sonst käme der Browser an die http-Adresse nicht mehr heran.
-  Ein Bild, das man direkt öffnet, läuft zusätzlich in einer Sandbox; **PDFs nicht** (die PDF-Ansicht von Chrome bleibt in
-  einer Sandbox leer).
+  Wegen `includeSubDomains` gilt das auch für alle Adressen **unterhalb** der Domain: Die App deshalb unter einer
+  **eigenen Subdomain** betreiben (z. B. `dienstplan.kita-beispiel.de`), nicht unter der Hauptdomain des Trägers – sonst
+  sind interne Seiten, die nur über http erreichbar sind, ein Jahr lang aus diesen Browsern nicht mehr zu öffnen.
+  Ein Bild, das man direkt im Browser ansieht, läuft zusätzlich in einer Sandbox; **PDFs nicht** (die PDF-Ansicht von
+  Chrome bleibt in einer Sandbox leer) und **Downloads nicht** (eine heruntergeladene Datei wird nicht als Seite gezeigt).
 - **Nichts im Browser-Speicher:** Keine Antwort der Schnittstelle (`/api/…`) wird im Browser zwischengespeichert
   (`Cache-Control: no-store`), dazu die Seiten mit Kinder- und Plandaten.
 - **Fotos ohne Standort:** Beim Hochladen von JPG- und PNG-Bildern (Kinderakte, Personalakte, Unfälle, Kasse,
   Gesundheitsamt, Bewerbungen und Infogespräche) entfernt die App die Metadaten – **GPS-Position**, Kameramodell,
   Aufnahmezeit, Namen, Vorschaubilder. Das Bild selbst bleibt Byte für Byte gleich, nur die **Drehung** bleibt erhalten,
-  damit ein Handyfoto nicht auf der Seite liegt. Bilder, die schon vorher in der App waren, bleiben, wie sie sind.
+  damit ein Handyfoto nicht auf der Seite liegt. Bilder, die schon vorher in der App waren, bleiben, wie sie sind. Ein
+  Bild, dessen Aufbau die App nicht sicher versteht (sehr selten, z. B. eine beschädigte oder ungewöhnlich geschriebene
+  JPG-Datei), speichert sie unverändert **mit** den Metadaten, statt es zu verderben – wer ganz sicher gehen will,
+  entfernt den Standort schon in der Kamera-App.
   **HEIC** (iPhone-Format) nimmt die App weiter nicht an; das iPhone schickt beim Hochladen aus dem Browser in der
   Regel ohnehin JPG.
 - **Keine Anfragen an fremde Server:** Schriften und Symbole liefert die App selbst; der Abruf fehlender Symbole bei
