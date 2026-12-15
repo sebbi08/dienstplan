@@ -560,6 +560,7 @@ async function onTabKey(event: KeyboardEvent) {
   <div v-if="employee" class="max-w-4xl space-y-4">
     <NuxtLink to="/admin/employees" class="text-sm text-sky-700 hover:underline">← {{ de.employees.back }}</NuxtLink>
     <h1 class="text-2xl font-semibold">{{ employee.name }}</h1>
+    <RestrictionBanner :restriction="employee.restriction" :can-restrict="employee.canRestrict" :url="`/api/employees/${id}/restriction`" kind="employee" :reload="refresh" />
 
     <!-- The tabs wrap on a phone instead of scrolling the page sideways. -->
     <div role="tablist" :aria-label="de.employees.tabsLabel" class="flex flex-wrap gap-1.5">

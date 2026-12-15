@@ -16,7 +16,7 @@ import type { Db } from '../db/client'
 import { childDocuments, childIfsgCases, children, documentTypes, facilities, ifsgClusterAcks } from '../db/schema'
 import { groupRightOf, type ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
-import { checkedDocumentFile } from '../lib/fileSignature'
+import { storedDocumentFile } from '../lib/fileSignature'
 import { fillableFile } from '../lib/pdfForm'
 import { settleDocumentReview } from './documentReview'
 import { listGroups } from './groups'
@@ -303,13 +303,14 @@ export function readmitIfsgCase(
     throw new ServiceError(400, 'ifsg_attest_required')
   }
   if (proof === 'health_office' && input.note.trim() === '') throw new ServiceError(400, 'ifsg_note_required')
-  const mimeType = file === null ? null : checkedDocumentFile(file.data)
+  const stored = file === null ? null : storedDocumentFile(file.data)
   db.transaction((tx) => {
     let attachmentId: number | null = null
-    if (file !== null && mimeType !== null) {
+    if (stored !== null) {
+      const { mimeType, data } = stored
       attachmentId = tx.insert(childDocuments).values({
         childId: row.childId, documentTypeId: proofDocumentType(tx, viewer.facilityId, proof), title: IFSG_ATTEST_TITLE,
-        documentDate: input.readmittedOn, confidential: true, mimeType, fillable: fillableFile(file.data, mimeType), size: file.data.length, data: file.data,
+        documentDate: input.readmittedOn, confidential: true, mimeType, fillable: fillableFile(data, mimeType), size: data.length, data,
         uploadedBy: viewer.id, uploadedAt: now.toISOString(),
       }).returning({ id: childDocuments.id }).get().id
       settleDocumentReview(tx, row.childId)

@@ -19,6 +19,7 @@ import {
 import { assertGroupRight, loadChild, type ChildRow } from '../lib/childRecord'
 import type { ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
+import { mayChangeRestricted } from '../lib/restriction'
 import { settleDue } from './childGroupChanges'
 import { itemChangesOf, lastOpened, markOpened, recordRevision } from './formRevisions'
 import { loadTemplate, templateChoices, withFormErrors } from './formTemplates'
@@ -38,7 +39,8 @@ type ChildForm = FormRow & { childId: number }
  * The child as the viewer sees it, with whether it is archived and whether it is in the viewer's home group (see
  * `inHomeGroup`); 404 child_not_found when the viewer does not see it.
  */
-export interface VisibleChild { row: ChildRow; archived: boolean; ownGroup: boolean }
+/** `locked`: a Sperrvermerk (Art. 18 DSGVO) the viewer cannot change past (everyone but the Träger, assertNotArchived). */
+export interface VisibleChild { row: ChildRow; archived: boolean; ownGroup: boolean; locked: boolean }
 
 /**
  * Whether the child is in the home group of the person acting (employees.group_id, an employee of this facility): the
@@ -77,13 +79,14 @@ export function loadVisibleChild(db: Db, viewer: ChildViewer, childId: number, n
   if (archived && !can(viewer.permissions, 'children.manage')) throw new ServiceError(404, 'child_not_found')
   if (hiddenFromViewer(row, viewer.visibility, today)) throw new ServiceError(404, 'child_not_found')
   assertGroupRight(viewer, row.groupId, 'read')
-  if (archived) return { row, archived, ownGroup: false }
+  const locked = row.restrictedOn !== null && !mayChangeRestricted(viewer.permissions)
+  if (archived) return { row, archived, ownGroup: false, locked }
   // Reads see the record as it is stored (as `getChild` does) but judge the own group by today's group.
-  if (!settle) return { row, archived, ownGroup: inHomeGroup(db, viewer, groupToday(db, row, today)) }
+  if (!settle) return { row, archived, ownGroup: inHomeGroup(db, viewer, groupToday(db, row, today)), locked }
   settleDue(db, childId, today, now)
   const settled = loadChild(db, viewer.facilityId, childId)
   assertGroupRight(viewer, settled.groupId, 'read')
-  return { row: settled, archived, ownGroup: inHomeGroup(db, viewer, settled.groupId) }
+  return { row: settled, archived, ownGroup: inHomeGroup(db, viewer, settled.groupId), locked }
 }
 
 /** Whether the viewer sees the forms of the info visit (kind `info`): childForms.manage with the own account, never the tablet. */
@@ -131,7 +134,7 @@ export function pdfEditorsOf(db: Db, pdfIds: number[]): Map<number, Set<number>>
 /** The viewer's right on one form of the child; an archived record is only read (it cannot be changed any more). */
 function rightOn(viewer: ChildViewer, child: VisibleChild, formId: number, editors: ReadonlySet<number>): ChildFormRight {
   const right = childFormRight(asRightViewer(viewer, child), { keyEducatorId: child.row.keyEducatorId }, { id: formId }, editors)
-  return right === 'edit' && child.archived ? 'read' : right
+  return right === 'edit' && (child.archived || child.locked) ? 'read' : right
 }
 
 /**
@@ -249,9 +252,10 @@ function checkedHeader(input: Header): Header {
   return { date: input.date, start: input.start, participants }
 }
 
-/** 409 child_archived: an archived record is only read. */
+/** 409 child_archived: an archived record is only read; 409 child_restricted: one with a Sperrvermerk, but for the Träger. */
 export function assertNotArchived(child: VisibleChild): void {
   if (child.archived) throw new ServiceError(409, 'child_archived')
+  if (child.locked) throw new ServiceError(409, 'child_restricted')
 }
 
 /**

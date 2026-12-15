@@ -19,7 +19,7 @@ import {
 import { asChildPermission } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
 import { safeFileNamePart } from '../lib/fileName'
-import { DOCUMENT_EXTENSIONS, checkedDocumentFile, type DocumentMime } from '../lib/fileSignature'
+import { DOCUMENT_EXTENSIONS, checkedDocumentFile, storedDocumentFile, type DocumentMime } from '../lib/fileSignature'
 import { fillableFile } from '../lib/pdfForm'
 import { addContact } from './childContacts'
 import { createChild } from './children'
@@ -532,13 +532,13 @@ export function uploadVisitDocument(
   now: Date = new Date(),
 ): number {
   assertManager(actor)
-  const mimeType = checkedDocumentFile(file.data)
+  const { mimeType, data } = storedDocumentFile(file.data)
   const stored = documentTitle(title, file.filename)
   return db.transaction((tx) => {
     touchOpenRecord(tx, actor, kind, id, now)
     return tx.insert(visitDocuments).values({
       ...(kind === 'info' ? { infoVisitId: id } : { applicantVisitId: id }), title: stored, mimeType,
-      fillable: fillableFile(file.data, mimeType), size: file.data.length, data: file.data, uploadedBy: actor.id, uploadedAt: now.toISOString(),
+      fillable: fillableFile(data, mimeType), size: data.length, data, uploadedBy: actor.id, uploadedAt: now.toISOString(),
     }).returning({ id: visitDocuments.id }).get().id
   })
 }

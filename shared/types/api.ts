@@ -17,6 +17,7 @@ import type { IfsgAnchor, IfsgDisease, IfsgKind, IfsgProof } from '../domain/ifs
 import type { IfsgDifference, IfsgLocalDateRule, IfsgLocalRule } from '../domain/ifsgLocal'
 import type { KnowledgeConfirmState, KnowledgeKind } from '../domain/knowledge'
 import type { TwoFactorStatus } from '../domain/loginSecurity'
+import type { RestrictionDto } from '../domain/restriction'
 import type { LEAVE_REQUEST_KINDS, LeaveAccount, LeaveRange } from '../domain/leave'
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '../domain/longAbsence'
 import type { EmploymentBanKind } from '../domain/maternity'
@@ -887,6 +888,10 @@ export interface ChildRecordDto {
    */
   hasAccidentReports: boolean
   canEdit: boolean
+  /** Sperrvermerk (Art. 18 DSGVO): set = only the Träger changes the record (canEdit is false for everyone else). */
+  restriction: RestrictionDto | null
+  /** The Träger: sets and lifts the Sperrvermerk. */
+  canRestrict: boolean
   documents: ChildDocumentDto[]
   developmentDoc: DevelopmentDocDto
   /** The parent meetings, newest first (by date and start). */
@@ -2030,6 +2035,10 @@ export interface EmployeeDetailDto extends EmployeeListItemDto {
   adjustments: { id: number; date: IsoDate; minutes: number; reason: string; paidOut: boolean }[]
   /** carriedOverDays is the carry-over that counts; carriedAutomatically when it is the rest of the year before. */
   entitlements: { id: number; year: number; days: number; carriedOverDays: number; carriedAutomatically: boolean }[]
+  /** Sperrvermerk (Art. 18 DSGVO): set = only the Träger changes the personnel file. */
+  restriction: RestrictionDto | null
+  /** The Träger: sets and lifts the Sperrvermerk. */
+  canRestrict: boolean
   /** „Zusatztag nur für dieses Jahr“: the one-off extra leave days of every year, by year and then in the order added. */
   leaveExtraDays: LeaveExtraDayDto[]
   /**

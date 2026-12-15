@@ -7,8 +7,8 @@ import { errorMessage } from '~/utils/errors'
 /**
  * „In andere Einrichtung verschieben“ (Träger, office only): after choosing the target facility the preview lists what
  * can be taken – the documents by document type, the Bögen by category and the parent meetings, each category with
- * its own box (all / some „–“ / none) and opened with the arrow to tick single items, the other parts as blocks – all
- * ticked to begin with; master data and contact bans always go along, group, care type, Bezugserzieher and a planned
+ * its own box (all / some „–“ / none) and opened with the arrow to tick single items, the other parts as blocks – none
+ * ticked to begin with (privacy by default, Art. 25 DSGVO: only what the Träger chooses goes along); master data and contact bans always go along, group, care type, Bezugserzieher and a planned
  * group change are cleared. The server does the move in one step (and refuses it as a whole, e.g. 409
  * school_start_reached).
  */
@@ -52,7 +52,8 @@ async function loadPreview() {
   loading.value = true
   try {
     preview.value = await $fetch<ChildMovePreviewDto>(`/api/children/${props.childId}/move-preview`, { query: { facilityId: targetId.value } })
-    tickAll(true)
+    // Nothing optional is ticked at first: only what the Träger chooses goes along (Art. 25 DSGVO).
+    tickAll(false)
   }
   catch (error) {
     loadError.value = errorMessage(error)

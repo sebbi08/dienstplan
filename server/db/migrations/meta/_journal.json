@@ -1254,6 +1254,13 @@
       "when": 1797294213218,
       "tag": "0178_privacy_information_document",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "6",
+      "when": 1797294273218,
+      "tag": "0179_restriction_and_defaults",
+      "breakpoints": true
     }
   ]
 }

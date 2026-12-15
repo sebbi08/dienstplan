@@ -546,6 +546,9 @@ export const childLeaveSchema = z.object({ leftOn: isoDate })
 /** The range (whole years 1-10) is checked by the service, which answers invalid_retention. */
 export const childRetentionSchema = z.object({ years: z.number() })
 /** The link to the Träger's privacy notice; the service checks the address (https only) and the length of both. */
+/** Sperrvermerk (Art. 18 DSGVO) of a child record or a personnel file: on with a reason, or off (server/services/restrictions.ts). */
+export const restrictionSchema = z.object({ restricted: z.boolean(), reason: z.string().max(2000) })
+
 export const privacyNoticeSchema = z.object({ url: z.string().max(2000), label: z.string().max(500) })
 /** An item of the Träger's retention overview by its key; the service checks the format (400 retention_key_invalid). */
 /**

@@ -1,5 +1,6 @@
 import { MAX_UPLOAD_BYTES } from '../../shared/domain/uploads'
 import { ServiceError } from './errors'
+import { withoutImageMetadata } from './imageMetadata'
 
 /** Largest document accepted for any upload (30 MB, shared/domain/uploads.ts). */
 export const MAX_DOCUMENT_BYTES = MAX_UPLOAD_BYTES
@@ -34,6 +35,17 @@ export function checkedDocumentFile(
   const mime = detectDocumentMime(data)
   if (mime === null || !accepted.includes(mime)) throw new ServiceError(400, invalidCode)
   return mime
+}
+
+/**
+ * checkedDocumentFile plus the bytes to store: a photo (JPEG, PNG) without its metadata (GPS position, camera, names –
+ * server/lib/imageMetadata.ts), a PDF as it came. Every upload that accepts pictures stores `data` from here.
+ */
+export function storedDocumentFile(
+  data: Buffer, accepted: readonly DocumentMime[] = ALL_MIMES, invalidCode = 'document_type_invalid',
+): { mimeType: DocumentMime; data: Buffer } {
+  const mimeType = checkedDocumentFile(data, accepted, invalidCode)
+  return { mimeType, data: withoutImageMetadata(data, mimeType) }
 }
 
 /** File extension (without dot) of a detected type. */

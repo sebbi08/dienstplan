@@ -686,7 +686,9 @@ Beobachtungsbogen bleibt also offen.
 ### Kind in andere Einrichtung verschieben
 
 - Nur der **Träger**, nur im Büro: unten in der Kinderakte unter „Abmeldung“ **„In andere Einrichtung verschieben“**.
-  Nach der Wahl der Einrichtung zeigt das Fenster, was mitgehen kann – **anfangs alles angehakt**:
+  Nach der Wahl der Einrichtung zeigt das Fenster, was mitgehen kann – **anfangs ist nichts angehakt**
+  (Datenschutz durch Voreinstellung, Art. 25 DSGVO: mit geht nur, was ihr bewusst auswählt; Stammdaten und
+  Kontaktverbote gehen immer mit):
   - **pro Kategorie**: die **Dokumente** nach Dokumentart (z. B. „Betreuungsvertrag (2)“, Hinweis „wird unter
     ‚Sonstiges‘ einsortiert“, wenn es dort keine Dokumentart mit gleichem Namen gibt), die **Bögen** nach der
     Kategorie ihrer Vorlage („Ohne Kategorie“ für Bögen ohne; Hinweis „keine passende Vorlage“, wenn es dort keine
@@ -875,6 +877,38 @@ Löschen → **Datenschutzhinweise*** (nur der Träger, gilt für alle Einrichtu
   unterschriebene Empfangsbestätigung kommt als Dokument in die Personalakte (z. B. Ordner „Korrespondenz“, Titel
   „Datenschutzinformation erhalten“). Soll die App bei jeder Person danach fragen, legt der Träger dafür ein
   Pflichtdokument an (Abschnitt 15, „Pflichtdokumente“) – dann fehlt es aber bei allen, bis es da ist.
+- **Verzeichnis der Verarbeitungstätigkeiten (Entwurf):** Darunter öffnet **„Entwurf öffnen“** einen Entwurf des
+  Verzeichnisses nach **Art. 30 DSGVO** als Druckansicht, mit demselben Hinweis oben („Vorlage – bitte anpassen …
+  Keine Rechtsberatung.“). Er listet, was die App verarbeitet – Kinderakten, Vormerkungen und Infogespräche,
+  Anwesenheit und Gruppenbuch, Unfälle und Infektionsschutz, Dienstplan und Zeiterfassung, Personalakten, Bewerbungen,
+  Kasse, Zugänge und Zugriffsprotokoll, Datensicherungen – jeweils mit Zweck, betroffenen Personen, Datenarten,
+  Empfängern (Rollen) und den **Löschfristen dieser Installation**, dazu die technischen und organisatorischen
+  Maßnahmen der App (Rechte, zweiter Anmeldeschritt, Zugriffsprotokoll, verschlüsselte Sicherungen …).
+  Rechtsgrundlagen, Datenschutzbeauftragte/r, Empfänger außerhalb und eure eigenen Maßnahmen stehen in [eckigen
+  Klammern] zum Ergänzen.
+
+### Sperrvermerk „Verarbeitung eingeschränkt“ (Art. 18 DSGVO)
+
+Verlangt jemand, dass seine Daten nicht mehr bearbeitet, aber aufbewahrt werden (z. B. solange geprüft wird, ob sie
+stimmen, oder weil sie für einen Rechtsstreit gebraucht werden), setzt der **Träger** einen Sperrvermerk:
+
+- **Wo:** oben in der **Kinderakte** bzw. oben auf der Seite einer **Mitarbeiterin / eines Mitarbeiters**: „Verarbeitung
+  einschränken“, einen **Grund** eintragen, speichern. Nur der Träger sieht den Knopf (nicht am Tablet). „Grund ändern“
+  und **„Sperrvermerk aufheben“** stehen dann im roten Kasten.
+- **Was er bewirkt:** Ein roter Kasten „Verarbeitung eingeschränkt“ mit Datum, Grund und Namen steht oben. Die Akte
+  ist für **alle außer dem Träger nur noch lesbar** – auch die Leitung kann nichts mehr ändern, abmelden, verschieben
+  oder löschen (Meldung „… hat einen Sperrvermerk“). Ein **Kind mit Sperrvermerk** sehen Mitarbeitende und das Tablet
+  nicht mehr: nicht in der Kinderliste, nicht in der Übersicht, nicht bei den Geburtstagen, die Akte selbst nicht.
+  Leitung und Träger sehen es weiter.
+- **Protokoll und Auskunft:** Setzen, Ändern des Grunds und Aufheben stehen im **Zugriffsprotokoll** („Sperrvermerk
+  (Verarbeitung eingeschränkt)“ mit „gesetzt“, „geändert“, „aufgehoben“). Die Datenauskunft (Export) enthält Datum,
+  Grund und Namen des Vermerks.
+- **Grenzen:** Der Vermerk sperrt die Akte selbst (alle Änderungen über die Kinderakte bzw. die Seite der Person).
+  Nicht gesperrt sind: die **Anwesenheit** (ein Kind, das noch kommt, bleibt in der Tagesliste – wegen der Aufsicht),
+  das Gruppenbuch und die Fälle nach § 34 IfSG (Wiederzulassung); bei Mitarbeitenden der **Dienstplan**, die
+  **Zeiterfassung**, alles, was die Person selbst unter „Mein Bereich“ einträgt, und das Bearbeiten oder Löschen einzelner
+  Dokumente der Personalakte. Die Person bleibt im Dienstplan sichtbar. Wer dort nichts mehr eintragen soll, regelt das
+  mit den Rechten oder organisatorisch.
 
 ## 9. Platzplanung (Vormerkungen, Belegung, Höchstzahl Kinder, Gruppenwechsel, Schulkinder)
 
@@ -1686,8 +1720,10 @@ Geburtsdatum, Geschlecht, Gruppe, Beruf, Eintrittsdatum, Telefon).
   mit **Träger-Konto** löscht nur der Träger.
 - Ob der Knopf da ist, legt der Träger unter *Mehr → Datenschutz & Löschen → Fristen* fest („Mitarbeiter endgültig
   löschen“): **aus** (niemand; gelöscht wird nur nach Ablauf der Fristen, vom Träger unter Mehr → Datenschutz & Löschen),
-  **nur Träger** oder **Leitung und
-  Träger** (voreingestellt). Endgültig löschen beachtet die Aufbewahrungsfristen **nicht** – nur für Probe- und
+  **nur Träger** oder **Leitung und Träger**. Voreingestellt ist bei einer **neuen Installation** und einer neuen
+  Einrichtung **nur Träger** (Datenschutz durch Voreinstellung, Art. 25 DSGVO). Eine Installation, die schon vor diesem
+  Update benutzt wurde, behält „Leitung und Träger“ – das Update nimmt niemandem ein Recht weg. Wer es strenger will,
+  stellt dort „nur Träger“ ein. Endgültig löschen beachtet die Aufbewahrungsfristen **nicht** – nur für Probe- und
   Fehleinträge; der Dialog weist darauf hin.
 - Ein Dialog zählt auf, was gelöscht wird. Zum Bestätigen **tippst du den Namen genau so ein**, wie er dasteht; erst
   dann geht der Knopf. **Das lässt sich nicht rückgängig machen** – braucht ihr die Daten vielleicht noch, lädt der
@@ -6515,6 +6551,30 @@ Die Anmeldeseite sagt dann, dass die Anmeldung beendet wurde – auch wenn die S
 Das eigene Gerät bleibt angemeldet, weil die App sich seine Anmeldung merkt. Kommt eine Antwort, die noch unterwegs war,
 mit dem alten Stand zurück, gilt sie noch **2 Minuten** lang. Danach gilt jede Kopie des alten Stands als abgemeldet –
 auch eine, die jemand vorher von diesem Gerät kopiert hat (z. B. aus einem fremden Browser-Profil).
+
+### Schutz im Hintergrund
+
+Davon merkt im Alltag niemand etwas:
+
+- **Sicherheits-Header:** Jede Antwort der App sagt dem Browser, dass keine fremde Seite die App in einem Rahmen zeigen
+  darf (`Content-Security-Policy: frame-ancestors 'none'`, `X-Frame-Options: DENY`), dass beim Klick auf einen Link
+  nach außen nicht weitergegeben wird, von wo er kam (`Referrer-Policy: no-referrer`), dass Dateien nie anders gedeutet
+  werden als angegeben (`nosniff`) und dass Standort und Mikrofon aus sind; die **Kamera** darf nur die App selbst
+  (Foto-Upload am Tablet). Über **https hinter dem Proxy** (`NUXT_TRUSTED_PROXY_HOPS` ≥ 1, Profil mit Caddy) kommt
+  **HSTS** dazu (`max-age=31536000; includeSubDomains`): Der Browser nimmt dann ein Jahr lang nur noch https. Im
+  **LAN-Betrieb über http** wird HSTS **nicht** gesendet – sonst käme der Browser an die http-Adresse nicht mehr heran.
+  Ein Bild, das man direkt öffnet, läuft zusätzlich in einer Sandbox; **PDFs nicht** (die PDF-Ansicht von Chrome bleibt in
+  einer Sandbox leer).
+- **Nichts im Browser-Speicher:** Keine Antwort der Schnittstelle (`/api/…`) wird im Browser zwischengespeichert
+  (`Cache-Control: no-store`), dazu die Seiten mit Kinder- und Plandaten.
+- **Fotos ohne Standort:** Beim Hochladen von JPG- und PNG-Bildern (Kinderakte, Personalakte, Unfälle, Kasse,
+  Gesundheitsamt, Bewerbungen und Infogespräche) entfernt die App die Metadaten – **GPS-Position**, Kameramodell,
+  Aufnahmezeit, Namen, Vorschaubilder. Das Bild selbst bleibt Byte für Byte gleich, nur die **Drehung** bleibt erhalten,
+  damit ein Handyfoto nicht auf der Seite liegt. Bilder, die schon vorher in der App waren, bleiben, wie sie sind.
+  **HEIC** (iPhone-Format) nimmt die App weiter nicht an; das iPhone schickt beim Hochladen aus dem Browser in der
+  Regel ohnehin JPG.
+- **Keine Anfragen an fremde Server:** Schriften und Symbole liefert die App selbst; der Abruf fehlender Symbole bei
+  einem Dienst im Internet ist abgeschaltet.
 
 ### Bekannte Grenzen
 

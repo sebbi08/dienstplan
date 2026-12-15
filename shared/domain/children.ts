@@ -41,14 +41,17 @@ export function neverStarted(child: { entryDate: IsoDate | null; facilitySince: 
 
 /**
  * Whether the facility's tablet switches hide the child from this viewer (spec §5.1): a planned waitlist child while
- * the waitlist is off, a planned contract child (no entry date or a future one) while future contracts are off.
- * Active and archived children are never hidden; `null` (managers) sees every child.
+ * the waitlist is off, a planned contract child (no entry date or a future one) while future contracts are off, and a
+ * child with a Sperrvermerk (Art. 18 DSGVO, `restrictedOn`) whatever its status. Other active and archived children are
+ * never hidden; `null` (managers) sees every child.
  */
 export function hiddenFromViewer(
-  child: { admissionStatus: AdmissionStatus; entryDate: IsoDate | null; leftOn: IsoDate | null },
+  child: { admissionStatus: AdmissionStatus; entryDate: IsoDate | null; leftOn: IsoDate | null; restrictedOn: IsoDate | null },
   visibility: ChildVisibility | null, today: IsoDate,
 ): boolean {
-  if (visibility === null || childStatus(child, today) !== 'planned') return false
+  if (visibility === null) return false
+  if (child.restrictedOn !== null) return true
+  if (childStatus(child, today) !== 'planned') return false
   return child.admissionStatus === 'waitlist' ? !visibility.waitlist : !visibility.futureContracts
 }
 

@@ -86,7 +86,7 @@ Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – o
 > **Nur Träger:** Verschieben darf nur der Träger, und nur im Büro.
 
 1. Öffne die Akte und klicke unten unter „Abmeldung“ auf **„In andere Einrichtung verschieben“**.
-2. Wähle die Einrichtung. Das Fenster zeigt, was mitgehen kann – anfangs ist alles angehakt.
+2. Wähle die Einrichtung. Das Fenster zeigt, was mitgehen kann – anfangs ist nichts angehakt. Hake an, was mitgehen soll – Stammdaten und Kontaktverbote gehen immer mit.
 3. Wähle **pro Kategorie**, was mitgeht: die Dokumente nach Dokumentart, die Bögen nach Kategorie, die ausgefüllten
    PDF-Vorlagen und die Elterngespräche. Der Pfeil klappt eine Kategorie auf, dort wählst du einzeln. Dazu kommen Einwilligungen, Notizen,
    Unfallberichte, Gesundheit und Bezugspersonen als Block.

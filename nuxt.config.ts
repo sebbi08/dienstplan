@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { securityRouteRules } from './server/lib/securityHeaders'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-09-30',
@@ -9,15 +10,13 @@ export default defineNuxtConfig({
   app: {
     head: { htmlAttrs: { lang: 'de' }, title: 'Dienstplan' },
   },
-  // Child data never stays in the browser cache (the shared tablet above all): the JSON answers and the pages that are
-  // rendered with it on the server. Nor does the plan editor's data, which reaches the tablet with „Dienstplan
-  // bearbeiten“ (draft with health codes, hours, the employees' children, help-out candidates, week and day templates).
-  routeRules: Object.fromEntries([
-    '/api/children', '/api/children/**', '/api/child-contacts/**', '/api/child-documents/**', '/api/child-group-changes/**', '/api/terminal/**',
-    '/children', '/children/**', '/print/children/**',
-    '/api/plan/**', '/plan/**', '/print/*/*', '/api/employees/*/children', '/api/help-outs/**', '/api/week-templates', '/api/week-templates/**',
-    '/api/day-templates/**',
-  ].map(path => [path, { headers: { 'Cache-Control': 'no-store' } }])),
+  // Every answer carries the security headers (frame-ancestors, X-Frame-Options, Referrer-Policy, nosniff,
+  // Permissions-Policy; HSTS only over https in server/middleware/securityHeaders.ts). No answer of the API stays in the
+  // browser cache (child data on the shared tablet above all), nor do the pages rendered with child or plan data on the
+  // server (server/lib/securityHeaders.ts).
+  routeRules: securityRouteRules(),
+  // Icons come only from the app itself (the installed lucide set), never from the Iconify API on the internet.
+  icon: { fallbackToApi: false },
   nitro: {
     // server/lib/pdfText.ts reads uploaded PDFs with pdf.js in a worker thread that loads these two files by path
     // (createRequire), which the file tracing cannot see: copy them into .output/server/node_modules explicitly. Absolute

@@ -163,7 +163,9 @@ export function documentDownload(viewer: { onTablet: boolean }, downloadAsked: b
 
 /**
  * Headers of a document download: the stored type, never sniffed (nosniff), never cached, shown in the browser
- * (inline) or saved (attachment). `fileName` is already reduced to letters, digits, dot and dash.
+ * (inline) or saved (attachment). `fileName` is already reduced to letters, digits, dot and dash. An image opened
+ * on its own runs in a CSP sandbox (no scripts, no access to the app's origin); a PDF does not, as Chromium's PDF
+ * viewer shows a blank page under `sandbox` – no frame of another site may show either (frame-ancestors).
  */
 export function documentResponseHeaders(file: { mimeType: string; fileName: string }, download: boolean): Record<string, string> {
   return {
@@ -171,6 +173,7 @@ export function documentResponseHeaders(file: { mimeType: string; fileName: stri
     'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="${file.fileName}"`,
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
+    'Content-Security-Policy': file.mimeType === 'application/pdf' ? "frame-ancestors 'none'" : "sandbox; frame-ancestors 'none'",
   }
 }
 

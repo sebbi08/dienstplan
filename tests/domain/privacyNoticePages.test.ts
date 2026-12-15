@@ -46,3 +46,29 @@ describe('the print templates', () => {
     expect(PRIVACY_TEMPLATE_HINT).toContain('Keine Rechtsberatung.')
   })
 })
+
+describe('the VVT draft', () => {
+  it('is a Träger\'s print view linked from the notices tab, with the same hint', () => {
+    expect(pagePermission(privacyPrintPath('records'))).toBe('settings.retention')
+    expect(source('app/components/settings/PrivacyNoticeSection.vue')).toContain('privacyPrintPath(\'records\')')
+    const page = source('app/pages/admin/print/privacy/[kind].vue')
+    expect(page).toContain('isPrivacyPrintKind(route.params.kind)')
+    expect(page).toContain('privacyDocument(kind.value, facts.value)')
+  })
+})
+
+describe('the move to another facility', () => {
+  it('starts with nothing optional ticked (Art. 25 DSGVO)', () => {
+    const dialog = source('app/components/children/ChildMoveDialog.vue')
+    const load = dialog.slice(dialog.indexOf('async function loadPreview'), dialog.indexOf('watch(targetId, loadPreview)'))
+    expect(load).toContain('tickAll(false)')
+    expect(load).not.toContain('tickAll(true)')
+  })
+})
+
+describe('the Sperrvermerk banner', () => {
+  it('shows on the child record and the personnel file', () => {
+    expect(source('app/pages/children/[id].vue')).toContain('<RestrictionBanner :restriction="child.restriction"')
+    expect(source('app/pages/admin/employees/[id].vue')).toContain('<RestrictionBanner :restriction="employee.restriction"')
+  })
+})

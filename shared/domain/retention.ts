@@ -68,7 +68,7 @@ export const RETENTION_DEFAULTS: RetentionSettings = {
   cashYears: 10,
   bemYears: 3,
   maternityYears: 2,
-  employeeDelete: 'managers',
+  employeeDelete: 'provider',
   payrollOffice: true,
   infoVisitMonths: 12,
   applicantMonths: 6,

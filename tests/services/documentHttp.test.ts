@@ -23,7 +23,15 @@ describe('documentResponseHeaders', () => {
       'Content-Disposition': 'inline; filename="Betreuungsvertrag-Mueller-2026-09-01.png"',
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
+      'Content-Security-Policy': "sandbox; frame-ancestors 'none'",
     })
+  })
+
+  it('sandboxes images but not PDFs (the browser\'s PDF viewer stays blank in a sandbox)', () => {
+    const pdf = documentResponseHeaders({ mimeType: 'application/pdf', fileName: 'Vertrag.pdf' }, false)
+    expect(pdf['Content-Security-Policy']).toBe("frame-ancestors 'none'")
+    expect(documentResponseHeaders({ mimeType: 'image/jpeg', fileName: 'Foto.jpg' }, true)['Content-Security-Policy'])
+      .toBe("sandbox; frame-ancestors 'none'")
   })
 
   it('forces a download as an attachment', () => {

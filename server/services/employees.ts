@@ -20,6 +20,8 @@ import type {
   EmployeeMoveResultDto, EmployeeSensitiveDto, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
+import { restrictionOf } from '../../shared/domain/restriction'
+import { mayChangeRestricted } from '../lib/restriction'
 import {
   applicantVisits, balanceAdjustments, children, employeeHours, employees, entries, facilities, helpOuts, leaveEntitlements, users,
 } from '../db/schema'
@@ -254,6 +256,7 @@ export function getEmployee(
     balanceFrom: pin.balanceFrom,
     closuresFrom: closureBookingStart(db, id),
     ...pinLockState(pin, now), pinLockLevel: pin.pinLockLevel,
+    restriction: restrictionOf(pin), canRestrict: mayChangeRestricted(permissions),
     ...(can(permissions, 'employees.personal') ? { personal: personalOf(pin) } : {}),
     ...(can(permissions, 'employees.sensitive') ? { sensitive: sensitiveOf(pin) } : {}),
   }

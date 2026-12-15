@@ -41,6 +41,8 @@ const sectionClass = 'empty:hidden scroll-mt-32'
       <ChildrenChildPrintDialog v-if="!onTablet" v-model:open="printOpen" :child-id="child.id" />
 
       <p v-if="child.status === 'archived'" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">{{ de.childLifecycle.archived }}</p>
+      <!-- Sperrvermerk (Art. 18 DSGVO): the banner for everyone who still sees the record, the switch for the Träger. -->
+      <RestrictionBanner :restriction="child.restriction" :can-restrict="child.canRestrict && !onTablet" :url="`/api/children/${child.id}/restriction`" kind="child" :reload="reload" />
       <ChildrenChildImportantBox :child="child" />
       <!-- „Verschiebe-Protokoll“ of a record moved to or from another facility; never at the tablet. -->
       <ChildrenChildMovesSection v-if="!onTablet" :child-id="child.id" />

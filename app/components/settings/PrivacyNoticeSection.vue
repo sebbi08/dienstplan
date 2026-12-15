@@ -9,7 +9,8 @@ import { privacyPrintPath } from '~/utils/privacyPrint'
  * „Datenschutz & Löschen“ → Datenschutzhinweise (the Träger, settings.retention; one for all facilities): the link to
  * the Träger's privacy notice – shown on the login page, the tablet's start page and in the menu once an address is set
  * (https only, the server checks it) – and the print templates of the Datenschutzinformation (Art. 13 DSGVO) for parents,
- * staff, applicants and info visits, each in a new tab, filled with the active facility's retention periods.
+ * staff, applicants and info visits, each in a new tab, filled with the active facility's retention periods, and the
+ * draft of the Verzeichnis der Verarbeitungstätigkeiten (Art. 30 DSGVO).
  */
 const t = de.privacyNotice
 const { data, refresh } = await useFetch<PrivacyNotice>('/api/privacy-notice', { key: 'privacy-notice-settings' })
@@ -62,6 +63,14 @@ const save = () => guard(async () => {
           </NuxtLink>
         </li>
       </ul>
+    </section>
+
+    <section class="space-y-2 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+      <h2 class="font-semibold">{{ t.recordsTitle }}</h2>
+      <MoreHint class="text-sm text-gray-600" :text="t.recordsHint" :more="t.recordsHintMore" />
+      <NuxtLink :to="privacyPrintPath('records')" target="_blank" class="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 hover:underline" data-testid="privacy-records-link">
+        <UIcon name="i-lucide-printer" class="size-4" aria-hidden="true" />{{ t.recordsOpen }}
+      </NuxtLink>
     </section>
   </div>
 </template>

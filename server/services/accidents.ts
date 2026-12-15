@@ -21,7 +21,7 @@ import {
 import { assertGroupRight, loadChild, loadEditableChild, type ChildRow } from '../lib/childRecord'
 import { groupRightOf, type ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
-import { DOCUMENT_EXTENSIONS, checkedDocumentFile, type DocumentMime } from '../lib/fileSignature'
+import { DOCUMENT_EXTENSIONS, storedDocumentFile, type DocumentMime } from '../lib/fileSignature'
 import { safeFileNamePart } from '../lib/fileName'
 import { facilityContactData } from './facilityContact'
 import { actorName, loadTemplate, templateChoices, withFormErrors, type FormViewer } from './formTemplates'
@@ -349,11 +349,11 @@ function attachmentName(original: string, mime: DocumentMime): string {
 /** A new attachment (JPG, PNG, PDF, at most 30 MB, judged by the bytes); 409 accident_attachments_full at 20. */
 function addAttachment(db: Db, access: Access, file: { data: Buffer; filename: string }, now: Date): number {
   assertEdit(access)
-  const mimeType = checkedDocumentFile(file.data)
+  const { mimeType, data } = storedDocumentFile(file.data)
   if (attachmentsOf(db, access.form.id, null).length >= MAX_ACCIDENT_ATTACHMENTS) throw new ServiceError(409, 'accident_attachments_full')
   return db.insert(formAttachments).values({
-    formId: access.form.id, fileName: attachmentName(file.filename, mimeType), mimeType, size: file.data.length,
-    data: file.data, uploadedAt: now.toISOString(), uploadedByName: access.actorName,
+    formId: access.form.id, fileName: attachmentName(file.filename, mimeType), mimeType, size: data.length,
+    data, uploadedAt: now.toISOString(), uploadedByName: access.actorName,
     uploadedByUserId: access.actorUserId, uploadedByEmployeeId: access.actorEmployeeId,
   }).returning({ id: formAttachments.id }).get().id
 }

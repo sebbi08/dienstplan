@@ -38,6 +38,10 @@ beforeEach(() => {
   tina = addEmployee(db, 'Tina Test', { leftOn: '2026-10-15' })
   ben = addEmployee(db, 'Ben Beispiel')
   hort = addFacility(db, 'Hort')
+  // Most tests let the Leitung delete (an installation from before 0179 keeps „Leitung und Träger“).
+  for (const facilityId of [1, hort]) {
+    setRetentionSettings(db, facilityId, { ...getRetentionSettings(db, facilityId), employeeDelete: 'managers' })
+  }
 })
 
 /** Tina (left) and Ben (active) with the same kinds of data; Tina also helped out in the Hort. */
@@ -200,7 +204,13 @@ describe('the Träger setting „Mitarbeiter endgültig löschen“', () => {
     expect(exists(tina)).toBe(false)
   })
 
-  it('Leitung und Träger (the default): both delete, the other guards still apply', () => {
+  it('a new facility starts with nur Träger (Art. 25)', () => {
+    const fresh = addFacility(db, 'Neu')
+    expect(getRetentionSettings(db, fresh).employeeDelete).toBe('provider')
+    expect(getRetentionSettings(createTestDb(), 1).employeeDelete).toBe('provider')
+  })
+
+  it('Leitung und Träger: both delete, the other guards still apply', () => {
     expect(getRetentionSettings(db, 1).employeeDelete).toBe('managers')
     deleteLeftEmployee(db, leitung, 1, tina, 'Tina Test', today)
     expect(exists(tina)).toBe(false)

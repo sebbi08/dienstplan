@@ -262,6 +262,9 @@ export const COLUMN_LABELS: Record<string, string> = {
   totpPendingSecret: 'Zweiter Anmeldeschritt (Schlüssel, Einrichtung begonnen)', totpLastStep: 'zuletzt benutzter Code (Zeitschritt)',
   twoFactorSince: 'zweiter Anmeldeschritt eingerichtet am', twoFactorOptIn: 'zweiter Anmeldeschritt selbst gewählt',
   twoFactorGrace: 'Übergangsfrist für den zweiten Anmeldeschritt', codeHash: 'Wiederherstellungs-Code', usedAt: 'benutzt am',
+  // Sperrvermerk (Art. 18 DSGVO) on children and employees.
+  restrictedOn: 'Verarbeitung eingeschränkt seit', restrictedReason: 'Verarbeitung eingeschränkt – Grund',
+  restrictedBy: 'Verarbeitung eingeschränkt von',
 }
 
 /** Labels of a key that means something else in one table (`table.key`, the SQL table name). */

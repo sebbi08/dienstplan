@@ -2993,7 +2993,7 @@ export const de = {
       maternityYears: 'Ein Eintrag zum Mutterschutz (Schwangerschaft, Schutzfristen, Beschäftigungsverbot, Stillzeit) darf so viele Jahre nach seinem Ende gelöscht werden (Ende der Schutzfrist nach der Entbindung bzw. der Stillzeit oder „Beendet am“) – auch bei Mitarbeiterinnen, die noch da sind. Ein laufender Mutterschutz zählt ab dem Austritt. § 27 Abs. 5 MuSchG verlangt 2 Jahre Aufbewahrung.',
     } as Partial<Record<string, string>>,
     employeeDelete: 'Mitarbeitende endgültig löschen',
-    employeeDeleteHelp: '„Endgültig löschen“ im Archiv der Seite „Mitarbeitende“ löscht sofort alles und beachtet die Fristen nicht. Bei „aus“ werden die Daten erst nach Ablauf der Fristen gelöscht – von Hand durch den Träger.',
+    employeeDeleteHelp: '„Endgültig löschen“ im Archiv der Seite „Mitarbeitende“ löscht sofort alles und beachtet die Fristen nicht. Bei „aus“ werden die Daten erst nach Ablauf der Fristen gelöscht – von Hand durch den Träger. Voreingestellt: nur Träger.',
     employeeDeleteModes: { off: 'aus', provider: 'nur Träger', managers: 'Leitung und Träger' },
     payrollOffice: 'Lohnunterlagen bewahrt ein Lohnbüro/Steuerbüro auf',
     payrollOfficeHelp: 'Angehakt (voreingestellt): Ein Lohn- oder Steuerbüro bewahrt die Lohnunterlagen auf; „Lohn und Steuer“ darf dann ab dem Tag nach dem Ausscheiden gelöscht werden. Nicht angehakt: 6 Jahre Aufbewahrung.',
@@ -3071,6 +3071,21 @@ export const de = {
    * „Datenschutz & Löschen“ → Datenschutzhinweise (the Träger, Art. 12–14 DSGVO): the link to the Träger's privacy notice
    * (login page, tablet, menu) and the print templates (shared/domain/privacyTemplates.ts).
    */
+  restriction: {
+    title: 'Verarbeitung eingeschränkt (Sperrvermerk)',
+    since: (date: string, by: string) => `Seit ${date}, gesetzt von ${by || 'dem Träger'}.`,
+    reason: 'Grund',
+    reasonPlaceholder: 'z. B. Richtigkeit der Daten wird geprüft',
+    childHint: 'Nur der Träger kann diese Akte jetzt ändern. Mitarbeitende und das Tablet sehen das Kind nicht mehr.',
+    employeeHint: 'Nur der Träger kann diese Personalakte jetzt ändern.',
+    set: 'Verarbeitung einschränken',
+    changeReason: 'Grund ändern',
+    lift: 'Sperrvermerk aufheben',
+    saved: 'Sperrvermerk gespeichert',
+    lifted: 'Sperrvermerk aufgehoben',
+    formHint: 'Nach Art. 18 DSGVO kann eine Person verlangen, dass ihre Daten nur noch aufbewahrt, aber nicht mehr bearbeitet werden.',
+    formHintMore: 'Zum Beispiel, solange geprüft wird, ob die Daten stimmen, oder wenn die Daten nicht gelöscht werden dürfen, weil sie für Rechtsansprüche gebraucht werden. Mit Sperrvermerk ändert nur noch der Träger die Akte. Das Setzen und Aufheben steht im Zugriffsprotokoll.',
+  },
   privacyNotice: {
     linkTitle: 'Link zu euren Datenschutzhinweisen',
     linkHint: 'Wenn ihr hier eine Adresse eintragt, steht auf der Anmeldeseite, auf der Startseite des Tablets und im Menü ein kleiner Link „Datenschutzhinweise“. Er öffnet eure Seite in einem neuen Tab.',
@@ -3088,6 +3103,10 @@ export const de = {
     open: 'Öffnen',
     printedFor: (facility: string) => `Eingetragen sind die Löschfristen von „${facility}“.`,
     unknownKind: 'Diese Vorlage gibt es nicht.',
+    recordsTitle: 'Verzeichnis der Verarbeitungstätigkeiten (Entwurf)',
+    recordsHint: 'Ein Entwurf des Verzeichnisses nach Art. 30 DSGVO: was die App verarbeitet, für wen, wer es sieht und wann es gelöscht wird.',
+    recordsHintMore: 'Eingetragen sind eure Löschfristen und die Schutzmaßnahmen der App. Rechtsgrundlagen, Empfänger außerhalb der Einrichtung und eure eigenen Maßnahmen stehen in [eckigen Klammern] – bitte ergänzen und von eurer/eurem Datenschutzbeauftragten prüfen lassen.',
+    recordsOpen: 'Entwurf öffnen',
   },
   /** „Datenschutz & Löschen“ → Datenauskunft (the Träger): the data of one person as a ZIP (Art. 15/20 DSGVO). */
   dataExport: {
@@ -5260,6 +5279,10 @@ export const de = {
     invalid_retention: 'Die Löschfrist muss eine ganze Zahl von 1 bis 10 Jahren sein.',
     privacy_notice_url_invalid: 'Bitte eine vollständige Adresse mit https:// eintragen (oder das Feld leer lassen).',
     privacy_notice_label_invalid: 'Der Linktext darf höchstens 60 Zeichen lang sein.',
+    child_restricted: 'Diese Kinderakte hat einen Sperrvermerk (Verarbeitung eingeschränkt). Ändern kann sie nur der Träger.',
+    employee_restricted: 'Diese Personalakte hat einen Sperrvermerk (Verarbeitung eingeschränkt). Ändern kann sie nur der Träger.',
+    restriction_reason_required: 'Bitte gib einen Grund für den Sperrvermerk an.',
+    restriction_reason_too_long: 'Der Grund darf höchstens 500 Zeichen lang sein.',
     invalid_capacity: 'Bitte eine ganze Zahl von 1 bis 200 eingeben oder das Feld leer lassen.',
     invalid_facility_capacity: 'Bitte eine ganze Zahl von 1 bis 999 eingeben oder das Feld leer lassen.',
     age_limit_years_invalid: 'Bitte das Alter in ganzen Jahren von 0 bis 18 eingeben.',

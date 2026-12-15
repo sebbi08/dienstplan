@@ -286,6 +286,13 @@ export const employees = sqliteTable('employees', {
    */
   closureOnlyContract: text('closure_only_contract', { enum: ['tvoed', 'own', 'statutory'] }).notNull().default('tvoed'),
   closureOnlyContractDays: real('closure_only_contract_days'),
+  /**
+   * Sperrvermerk „Verarbeitung eingeschränkt“ (Art. 18 DSGVO), set by the Träger: since this day (ISO date; null = none)
+   * the personnel file (and the employee in it) is read-only for everyone but the Träger (server/lib/restriction.ts). Reason and the Träger's name with it.
+   */
+  restrictedOn: text('restricted_on'),
+  restrictedReason: text('restricted_reason').notNull().default(''),
+  restrictedBy: text('restricted_by').notNull().default(''),
 })
 
 export const employeeHours = sqliteTable('employee_hours', {
@@ -1291,6 +1298,13 @@ export const children = sqliteTable('children', {
   /** The further care contract of a change into a group for school children is not confirmed since this day. */
   contractReviewSince: text('contract_review_since'),
   createdAt: text('created_at').notNull(),
+  /**
+   * Sperrvermerk „Verarbeitung eingeschränkt“ (Art. 18 DSGVO), set by the Träger: since this day (ISO date; null = none)
+   * the child record (hidden from staff and the tablet) is read-only for everyone but the Träger (server/lib/restriction.ts). Reason and the Träger's name with it.
+   */
+  restrictedOn: text('restricted_on'),
+  restrictedReason: text('restricted_reason').notNull().default(''),
+  restrictedBy: text('restricted_by').notNull().default(''),
 }, table => [
   index('children_facility').on(table.facilityId),
   index('children_group').on(table.groupId),

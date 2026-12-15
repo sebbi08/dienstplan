@@ -10,7 +10,7 @@ import type { Db } from '../db/client'
 import { childIfsgCases, facilities, ifsgDocuments, ifsgLocalRules } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { safeFileNamePart } from '../lib/fileName'
-import { DOCUMENT_EXTENSIONS, checkedDocumentFile, type DocumentMime } from '../lib/fileSignature'
+import { DOCUMENT_EXTENSIONS, storedDocumentFile, type DocumentMime } from '../lib/fileSignature'
 
 // The local health office's rules for the readmission (Einstellungen → Kinder → „Wiederzulassung (Gesundheitsamt)“,
 // Leitung and Träger): per disease beside the RKI rule, local diseases, the presets, the health office's documents.
@@ -210,9 +210,9 @@ export function listIfsgDocuments(db: Db, facilityId: number): IfsgDocumentDto[]
 export function uploadIfsgDocument(
   db: Db, actor: { id: number | null; facilityId: number }, title: string, file: { data: Buffer }, now: Date = new Date(),
 ): number {
-  const mimeType = checkedDocumentFile(file.data)
+  const { mimeType, data } = storedDocumentFile(file.data)
   return db.insert(ifsgDocuments).values({
-    facilityId: actor.facilityId, title: title.trim(), mimeType, size: file.data.length, data: file.data, uploadedBy: actor.id,
+    facilityId: actor.facilityId, title: title.trim(), mimeType, size: data.length, data, uploadedBy: actor.id,
     uploadedAt: now.toISOString(),
   }).returning({ id: ifsgDocuments.id }).get().id
 }

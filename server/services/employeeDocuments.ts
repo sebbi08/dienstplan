@@ -8,7 +8,7 @@ import type { Db } from '../db/client'
 import { employeeDocuments, employees, requiredDocumentTypes, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { safeFileNamePart } from '../lib/fileName'
-import { DOCUMENT_EXTENSIONS, checkedDocumentFile, type DocumentMime } from '../lib/fileSignature'
+import { DOCUMENT_EXTENSIONS, checkedDocumentFile, storedDocumentFile, type DocumentMime } from '../lib/fileSignature'
 import { fillableFile } from '../lib/pdfForm'
 import { assertEmployee } from './employees'
 
@@ -86,10 +86,10 @@ export function uploadEmployeeDocument(
 ): number {
   assertEmployee(db, facilityId, employeeId)
   assertFolder(actor, meta.folder)
-  const mimeType = checkedDocumentFile(file.data)
+  const { mimeType, data } = storedDocumentFile(file.data)
   const checked = checkedMeta(meta)
   return db.insert(employeeDocuments).values({
-    employeeId, ...checked, mimeType, fillable: fillableFile(file.data, mimeType), size: file.data.length, data: file.data, uploadedBy: actor.id, uploadedAt: now.toISOString(),
+    employeeId, ...checked, mimeType, fillable: fillableFile(data, mimeType), size: data.length, data, uploadedBy: actor.id, uploadedAt: now.toISOString(),
   }).returning({ id: employeeDocuments.id }).get().id
 }
 

@@ -165,6 +165,22 @@ der Reiter **„Datenschutzhinweise“**:
 Den Erhalt kannst du bei Kindern mit der Dokumentart **„Datenschutzinformation erhalten“** in der Kinderakte festhalten
 (freiwillig). Bei Mitarbeitenden legst du die unterschriebene Bestätigung als Dokument in die Personalakte.
 
+Darunter öffnet **„Entwurf öffnen“** einen Entwurf des **Verzeichnisses der Verarbeitungstätigkeiten** (Art. 30 DSGVO):
+was die App verarbeitet, für wen, wer es sieht, eure Löschfristen und die Schutzmaßnahmen der App. Auch hier ergänzt
+du, was in [eckigen Klammern] steht, und lässt es prüfen.
+
+## Sperrvermerk (Verarbeitung eingeschränkt)
+
+Verlangt jemand, dass seine Daten nur noch aufbewahrt, aber nicht mehr bearbeitet werden (Art. 18 DSGVO), kann der
+**Träger** einen Sperrvermerk setzen:
+
+1. Öffne die **Kinderakte** bzw. die Seite der **Mitarbeiterin / des Mitarbeiters**.
+2. Klicke oben auf **„Verarbeitung einschränken“**, trag den **Grund** ein und klicke auf **„Verarbeitung einschränken“**.
+3. Oben steht jetzt ein roter Kasten. Nur du als Träger kannst die Akte noch ändern; ein Kind sehen Mitarbeitende und
+   das Tablet gar nicht mehr. Mit **„Sperrvermerk aufheben“** ist alles wieder wie vorher.
+
+Setzen und Aufheben stehen im Zugriffsprotokoll.
+
 ## Zugriffsprotokoll
 
 Unter **Mehr → Zugriffsprotokoll** siehst du, **wer wann** eine Kinderakte oder Personalakte geöffnet, geändert,

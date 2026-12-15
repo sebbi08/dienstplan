@@ -3,7 +3,7 @@ import type { Db } from '../db/client'
 import { cashBoxes, cashEntries, cashReceipts } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { safeFileNamePart } from '../lib/fileName'
-import { checkedDocumentFile, DOCUMENT_EXTENSIONS, type DocumentMime } from '../lib/fileSignature'
+import { storedDocumentFile, DOCUMENT_EXTENSIONS, type DocumentMime } from '../lib/fileSignature'
 import { assertActive, assertMonthOpen, type CashBoxRow } from './cashBoxes'
 import { type CashActor, type CashLogAction, describeCashEntry, DIRECTION_LABELS, logCash, monthOf } from './cashLog'
 
@@ -62,10 +62,10 @@ export function setReceipt(
 ): number {
   const rows = receiptRows(db, facilityId, entryId)
   assertChangeable(db, rows)
-  const mime = checkedDocumentFile(file.data)
+  const { mimeType: mime, data } = storedDocumentFile(file.data)
   const name = file.filename.trim().slice(0, RECEIPT_NAME_MAX) || 'Beleg'
   return db.transaction((tx) => {
-    const id = tx.insert(cashReceipts).values({ facilityId, mime, data: file.data, name, createdAt: now.toISOString() })
+    const id = tx.insert(cashReceipts).values({ facilityId, mime, data, name, createdAt: now.toISOString() })
       .returning({ id: cashReceipts.id }).get().id
     const previous = rows.map(row => row.entry.receiptId)
     tx.update(cashEntries).set({ receiptId: id }).where(inArray(cashEntries.id, rows.map(row => row.entry.id))).run()

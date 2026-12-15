@@ -10,7 +10,7 @@ import { assertGroupRight, loadChild, loadEditableChild, seesGroup } from '../li
 import { groupRightOf, type ChildActor, type ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
 import { safeFileNamePart } from '../lib/fileName'
-import { DOCUMENT_EXTENSIONS, checkedDocumentFile, type DocumentMime } from '../lib/fileSignature'
+import { DOCUMENT_EXTENSIONS, checkedDocumentFile, storedDocumentFile, type DocumentMime } from '../lib/fileSignature'
 import { fillableFile } from '../lib/pdfForm'
 import { settleDue, settleDueInFacility } from './childGroupChanges'
 import { settleDocumentReview, staleContractTypes, staleDocumentTypes } from './documentReview'
@@ -66,7 +66,7 @@ export function uploadDocument(
   file: { data: Buffer; filename: string }, today: IsoDate, now: Date = new Date(),
 ): number {
   loadEditableChild(db, actor, facilityId, childId, today, now)
-  const mimeType = checkedDocumentFile(file.data)
+  const { mimeType, data } = storedDocumentFile(file.data)
   const checked = checkedMeta(db, facilityId, meta)
   return db.transaction((tx) => {
     // A change whose day has come is applied first: its documents marker is set (or not) before this upload counts.
@@ -78,9 +78,9 @@ export function uploadDocument(
       documentDate: checked.documentDate,
       confidential: checked.confidential,
       mimeType,
-      fillable: fillableFile(file.data, mimeType),
-      size: file.data.length,
-      data: file.data,
+      fillable: fillableFile(data, mimeType),
+      size: data.length,
+      data,
       uploadedBy: actor.id,
       uploadedAt: now.toISOString(),
     }).returning({ id: childDocuments.id }).get().id
@@ -157,7 +157,7 @@ export function readDocumentFile(
 ): { data: Buffer; mimeType: string; fileName: string; childId: number; typeName: string; confidential: boolean } {
   const row = db.select({
     ...META_COLUMNS, data: childDocuments.data, lastName: children.lastName, entryDate: children.entryDate,
-    admissionStatus: children.admissionStatus, leftOn: children.leftOn, facilityId: children.facilityId,
+    admissionStatus: children.admissionStatus, leftOn: children.leftOn, restrictedOn: children.restrictedOn, facilityId: children.facilityId,
     groupId: children.groupId, typeName: documentTypes.name,
   }).from(childDocuments)
     .innerJoin(children, eq(children.id, childDocuments.childId))
