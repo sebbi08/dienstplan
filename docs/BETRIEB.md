@@ -1186,9 +1186,14 @@ Holt heute jemand anderes ab (z. B. die Oma), trägst du ihn mit **„Abholer an
 
 ### Abwesenheiten
 
-**„Abwesend“** gibt es für ein Kind, das an dem Tag noch nicht da war: krank, Urlaub oder entschuldigt, für
-diesen Tag oder bis zu einem Enddatum (z. B. angekündigter Urlaub). Eingetragen wird an Betreuungstagen; Wochenenden,
-Feiertage und Schließtage werden übersprungen. Kommt ein abwesend eingetragenes Kind doch, ersetzt „Kommt“ die
+**„Abwesend“** gibt es für ein Kind, das an dem Tag noch nicht da war: krank, Urlaub oder entschuldigt, mit **„Von“**
+und **„Bis einschließlich“**. Beide stehen anfangs auf dem Tag, der in der Liste offen ist (ein Tag); „Bis“ geht mit,
+solange es derselbe Tag ist. „Von“ darf nicht vor dem offenen Tag liegen, aber beliebig später – so lässt sich ein
+angekündigter Urlaub (z. B. 20.07.–31.07.) schon heute eintragen; „Bis“ nicht vor „Von“, höchstens 366 Tage auf einmal.
+Für einen vergangenen Tag öffnest du diesen Tag in der Liste, wie bisher. Im Büro und am Tablet geht das gleich.
+Eingetragen wird an Betreuungstagen, an denen das Kind nicht da war; Wochenenden, Feiertage und Schließtage werden
+übersprungen, ebenso Tage, an denen schon dasselbe eingetragen ist. Danach steht, für wie viele Tage es eingetragen
+wurde (oder dass nichts einzutragen war). Kommt ein abwesend eingetragenes Kind doch, ersetzt „Kommt“ die
 Abwesenheit für diesen Tag. Ist an einem vergangenen Betreuungstag nichts eingetragen, gilt das Kind als
 unentschuldigt (–) – aber erst ab dem Tag, der unter *Einstellungen → Kinder → Anwesenheit & Essen* bei **„Anwesenheit erfasst ab“**
 steht (der erste Eintrag setzt ihn von selbst; Tage davor bleiben leer und zählen nicht).

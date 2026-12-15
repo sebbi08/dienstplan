@@ -67,6 +67,9 @@ Träger können die Anwesenheit auf jedem Gerät führen.
 3. Geht ein Kind, tippe auf **„Geht“** und wähle, wer abholt. Holt jemand ab, der nicht in der Akte steht, wähle
    **„Andere Person“**. Holt heute jemand anderes ab (zum Beispiel die Oma), trag sie vorher mit **„Abholer
    ankündigen“** ein.
+4. Fehlt ein Kind (krank, Urlaub, entschuldigt), tippe auf **„Abwesend“**, wähle den Grund und **„Von“** und **„Bis
+   einschließlich“**. Beide stehen auf dem offenen Tag; ein angekündigter Urlaub lässt sich auch schon heute für
+   später eintragen (z. B. 20.07.–31.07.). Eingetragen wird nur an Betreuungstagen.
 
 Ist ein Kind 15 Minuten nach seiner geplanten Abholzeit noch da, wird seine Zeile rot. Mit **„Monat“** oben wechselst du
 zur Monatsübersicht.

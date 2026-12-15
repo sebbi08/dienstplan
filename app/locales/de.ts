@@ -3693,8 +3693,11 @@ export const de = {
     /** A logged pickup person typed by hand in the history: "Tante Uta (nicht hinterlegt), Rücksprache mit Mama". */
     loggedOther: (name: string, text: string) => (text ? `${notRegistered(name)}, ${confirmedWith(text)}` : notRegistered(name)),
     absent: {
-      title: (name: string) => `Abwesend: ${name}`, kind: 'Grund', until: 'Bis einschließlich',
-      hint: 'Für mehrere Tage (z. B. angekündigter Urlaub) ein späteres Datum wählen. Eingetragen wird an Betreuungstagen, an denen das Kind nicht da war.',
+      title: (name: string) => `Abwesend: ${name}`, kind: 'Grund', from: 'Von', until: 'Bis einschließlich',
+      hint: 'Für mehrere Tage oder später (z. B. angekündigter Urlaub) „Von“ und „Bis“ wählen. Eingetragen wird an Betreuungstagen, an denen das Kind nicht da war.',
+      fromBeforeOpenDay: (date: string) => `„Von“ frühestens am ${date} (dem Tag, der in der Liste offen ist).`,
+      toBeforeFrom: '„Bis einschließlich“ darf nicht vor „Von“ liegen.',
+      tooLong: 'Höchstens 366 Tage auf einmal.',
       remove: 'Abwesenheit für diesen Tag entfernen',
       saved: (n: number) => (n === 1 ? 'Für 1 Tag eingetragen' : `Für ${n} Tage eingetragen`),
       nothing: 'Nichts eingetragen: An diesen Tagen ist kein Betreuungstag, das Kind war schon da oder es war schon so eingetragen.',

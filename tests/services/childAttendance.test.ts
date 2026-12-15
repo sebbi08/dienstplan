@@ -363,6 +363,27 @@ describe('child attendance', () => {
       expect(errorCode(() => setAbsence(db, leitung, { childId: lena, from: '2026-12-27', to: '2026-12-21', kind: 'sick' }, wednesday)))
         .toBe('invalid_range')
     })
+
+    it('take a planned range ahead with its own start („Von“), only on care days, and at most 366 days', () => {
+      recordFrom('2026-10-01')
+      // Entered today (14 October 2026) for Tuesday 20 to Saturday 31 July 2027: the weekends are left out.
+      expect(setAbsence(db, leitung, { childId: lena, from: '2027-07-20', to: '2027-07-31', kind: 'vacation' }, NOW)).toBe(9)
+      expect(rowOf(lena, '2027-07-19', NOW).absence).toBeNull()
+      expect(['2027-07-20', '2027-07-23', '2027-07-24', '2027-07-30'].map(date => rowOf(lena, date, NOW).absence))
+        .toEqual(['vacation', 'vacation', null, 'vacation'])
+      // Today's list is untouched: the range starts later.
+      expect(rowOf(lena, TODAY, NOW).absence).toBeNull()
+      // The same entry again changes nothing; a different kind replaces it.
+      expect(setAbsence(db, leitung, { childId: lena, from: '2027-07-20', to: '2027-07-31', kind: 'vacation' }, NOW)).toBe(0)
+      expect(setAbsence(db, leitung, { childId: lena, from: '2027-07-26', to: '2027-07-27', kind: 'sick' }, NOW)).toBe(2)
+      // „Bis“ before „Von“ and a range longer than 366 days are refused, nothing is entered.
+      expect(errorCode(() => setAbsence(db, leitung, { childId: lena, from: '2027-07-31', to: '2027-07-20', kind: 'sick' }, NOW)))
+        .toBe('invalid_range')
+      expect(errorCode(() => setAbsence(db, leitung, { childId: lena, from: '2026-11-02', to: '2027-11-03', kind: 'sick' }, NOW)))
+        .toBe('invalid_range')
+      expect(rowOf(lena, '2026-11-02', NOW).absence).toBeNull()
+      expect(setAbsence(db, leitung, { childId: lena, from: '2026-11-02', to: '2027-11-02', kind: 'excused' }, NOW)).toBeGreaterThan(200)
+    })
   })
 
   it('shows yesterday\'s open stay on today\'s list; yesterday counts as present, today\'s arrival works', () => {

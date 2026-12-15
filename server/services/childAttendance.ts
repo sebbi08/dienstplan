@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or } from 'drizzle-orm'
 import {
-  countsForMeal, dayStatus, monthCell, monthSums, personKey, pickupLogValue, pickupOffer, pickupOverdue, staysOverlap, type StaySpan,
+  countsForMeal, dayStatus, MAX_ABSENCE_DAYS, monthCell, monthSums, personKey, pickupLogValue, pickupOffer, pickupOverdue, staysOverlap,
+  type StaySpan,
 } from '../../shared/domain/childAttendance'
 import { childStatus } from '../../shared/domain/children'
 import { groupRight } from '../../shared/domain/groupAccess'
@@ -47,8 +48,6 @@ type StayRow = typeof childAttendanceStays.$inferSelect
 
 /** How many earlier days the day list looks back for stays that were never closed. */
 const OPEN_STAY_DAYS = 14
-/** The longest absence range entered at once. */
-const MAX_ABSENCE_DAYS = 366
 
 /** Whether the child is one of the facility's children on that day: active, and not before it was moved here. */
 function activeOn(row: ChildRow, date: IsoDate): boolean {
@@ -524,7 +523,8 @@ export function removeAnnouncement(db: Db, viewer: ChildViewer, id: number, now:
 }
 
 /**
- * Enters an absence for a day or a range (spec §3.5, at most a year; 400 invalid_range otherwise): every care day of
+ * Enters an absence for a day or a range (spec §3.5, „Von“ … „Bis einschließlich“, also ahead, e.g. a planned vacation;
+ * at most MAX_ABSENCE_DAYS days, „Bis“ not before „Von“; 400 invalid_range otherwise): every care day of
  * the range on which the child is active and has no stay gets it. `kind: null` clears the absences of the range.
  * 404 child_not_found when the child is active on no day of the range. A range of foreign days only (group of the day
  * not the viewer's own) is 403 group_read_only, one with some foreign days 403 absence_foreign_days; nothing is entered

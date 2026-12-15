@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  countsForMeal, dayStatus, monthCell, monthSums, OVERDUE_MINUTES, personKey, pickupLabel, pickupLogValue, pickupOffer, pickupOverdue,
+  absenceRangeProblem, countsForMeal, dayStatus, latestAbsenceEnd, MAX_ABSENCE_DAYS, monthCell, monthSums, OVERDUE_MINUTES, personKey, pickupLabel, pickupLogValue, pickupOffer, pickupOverdue,
   readPickupLogValue, sameName, staysOverlap, type PickupContact,
 } from '../../shared/domain/childAttendance'
 import type { AttendanceStatus } from '../../shared/types/api'
@@ -184,6 +184,23 @@ describe('pickupOffer', () => {
   it('leaves out the relation for a viewer who may not read the record', () => {
     expect(pickupOffer(contacts, [], false).map(option => option.relation)).toEqual(['', ''])
     expect(pickupOffer([], [], true)).toEqual([])
+  })
+
+  it('takes an absence from „Von“ (not before the open day) to „Bis einschließlich“ (not before „Von“), at most 366 days', () => {
+    const open = '2026-12-15'
+    // The open day itself, and a planned vacation ahead (entered today for 20.07.–31.07.).
+    expect(absenceRangeProblem('2026-12-15', '2026-12-15', open)).toBeNull()
+    expect(absenceRangeProblem('2027-07-20', '2027-07-31', open)).toBeNull()
+    // „Bis“ before „Von“, „Von“ before the open day, an invalid day.
+    expect(absenceRangeProblem('2027-07-20', '2027-07-19', open)).toBe('to_before_from')
+    expect(absenceRangeProblem('2026-12-14', '2026-12-20', open)).toBe('from_before_open_day')
+    expect(absenceRangeProblem('2027-02-30', '2027-03-01', open)).toBe('invalid_date')
+    expect(absenceRangeProblem('2027-01-04', '', open)).toBe('invalid_date')
+    // At most MAX_ABSENCE_DAYS days, both ends included (the server's limit).
+    expect(MAX_ABSENCE_DAYS).toBe(366)
+    expect(latestAbsenceEnd('2027-01-01')).toBe('2028-01-01')
+    expect(absenceRangeProblem('2027-01-01', '2028-01-01', open)).toBeNull()
+    expect(absenceRangeProblem('2027-01-01', '2028-01-02', open)).toBe('too_long')
   })
 
   it('labels a person with the relation in brackets, or by the name alone', () => {

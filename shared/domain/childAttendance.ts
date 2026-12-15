@@ -1,4 +1,5 @@
 import type { AbsenceKind, AttendancePickupOption, AttendanceStatus, MonthCell } from '../types/api'
+import { addDays, daysBetween, isValidIsoDate } from './dates'
 import type { IsoDate, Minutes } from './types'
 
 // Child attendance (Gruppenbuch): status of a day, meal counting, overdue pickup, month cells.
@@ -137,4 +138,25 @@ export function monthSums(cells: MonthCell[]): Record<Exclude<MonthCell, 'none'>
   const sums = { present: 0, sick: 0, vacation: 0, excused: 0, unexcused: 0 }
   for (const cell of cells) if (cell !== 'none') sums[cell]++
   return sums
+}
+
+/** The longest absence range entered at once: days, „Von“ and „Bis einschließlich“ included. */
+export const MAX_ABSENCE_DAYS = 366
+
+/** The last day „Bis einschließlich“ may be for an absence from `from` (MAX_ABSENCE_DAYS days in all). */
+export const latestAbsenceEnd = (from: IsoDate): IsoDate => addDays(from, MAX_ABSENCE_DAYS - 1)
+
+/**
+ * What is wrong with an absence „Von“ `from` „Bis einschließlich“ `to` entered from the attendance list's open day
+ * `openDay` (null = nothing): both valid days, „Von“ not before the open day (ahead as far as wanted, e.g. a planned
+ * vacation), „Bis“ not before „Von“, at most MAX_ABSENCE_DAYS days (the server refuses more with invalid_range).
+ */
+export function absenceRangeProblem(
+  from: string, to: string, openDay: IsoDate,
+): 'invalid_date' | 'from_before_open_day' | 'to_before_from' | 'too_long' | null {
+  if (!isValidIsoDate(from) || !isValidIsoDate(to)) return 'invalid_date'
+  if (from < openDay) return 'from_before_open_day'
+  if (to < from) return 'to_before_from'
+  if (daysBetween(from, to) >= MAX_ABSENCE_DAYS) return 'too_long'
+  return null
 }
