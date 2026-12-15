@@ -3009,6 +3009,28 @@ export const de = {
     applicantMonthsHelpMore: 'Hintergrund: Ansprüche nach § 15 Abs. 4 AGG sind innerhalb von 2 Monaten schriftlich geltend zu machen, die Klage innerhalb von 3 weiteren Monaten (§ 61b ArbGG); 6 Monate lassen Zeit für den Postweg. Wer eingestellt wurde, gehört zur Personalakte.',
     openApplicantMonths: 'Bewerbungen und Hospitationen ohne Abschluss',
     openApplicantMonthsHelp: 'Ein offener Eintrag (weder abgesagt noch eingestellt), an dem so viele Monate nichts geändert wurde und dessen letzter Termin so lange vorbei ist, steht unter „Datenschutz & Löschen → Jetzt löschbar“ und darf gelöscht werden – mit Dokumenten und Bögen (1 bis 60 Monate, voreingestellt 12).',
+    // Data no leaving day ever makes due (Vormerkungen; Anwesenheiten, Zeiterfassung, Teamsitzungen, Gruppenbuch).
+    ongoingTitle: 'Kinder und Mitarbeitende, die noch da sind',
+    ongoingIntro: 'Diese Daten werden nie durch einen Austritt fällig. Die Jahre zählen ab dem Ende des Monats, in dem ein Eintrag liegt: Mit 3 Jahren sind die Anwesenheiten aus November 2023 ab dem 1. Dezember 2026 löschbar.',
+    ongoingIntroMore: 'Die voreingestellten Fristen sind Vorschläge. Was für euch gilt, entscheidet der Träger – im Zweifel mit eurer bzw. eurem Datenschutzbeauftragten. Gelöscht wird nur von Hand unter „Jetzt löschbar“: je Einrichtung ein Eintrag mit der Zahl der Einträge, die dann gelöscht werden.',
+    waitlistMonths: 'Vormerkungen ohne Aufnahme',
+    waitlistMonthsHelp: 'Eine Vormerkung darf so viele Monate nach dem gewünschten Eintritt („geplanter Eintritt“) gelöscht werden, ohne ihn nach dem Tag der Vormerkung – die ganze Kinderakte der Vormerkung (1 bis 60 Monate, voreingestellt 12).',
+    ongoing: {
+      attendanceYears: 'Anwesenheiten',
+      staffTimeYears: 'Zeiterfassung',
+      teamMeetingYears: 'Teamsitzungen',
+      groupBookYears: 'Gruppenbuch',
+    },
+    ongoingHelp: {
+      attendanceYears: 'Anwesenheitstage mit Abholpersonen, Essen, Monats-Bemerkungen und Änderungsprotokoll von Kindern, die noch da sind (voreingestellt 3 Jahre).',
+      staffTimeYears: 'Stempelzeiten mit Korrekturen und Notizen, Offline-Stempel und das Änderungsprotokoll des Dienstplans von Mitarbeitenden, die noch da sind (voreingestellt 8 Jahre).',
+      teamMeetingYears: 'Teamsitzungen mit Protokoll und Teilnehmenden, gezählt ab dem Tag der Sitzung (voreingestellt 3 Jahre).',
+      groupBookYears: 'Wochenthemen, Tagestexte und Änderungsprotokoll des Gruppenbuchs, gezählt ab der Woche bzw. dem Tag (voreingestellt 3 Jahre).',
+    },
+    ongoingHelpMore: {
+      attendanceYears: 'Achtung: Für Förderung, Elternbeiträge oder die Abrechnung mit Jugendamt und Kommune werden Anwesenheitsnachweise oft länger gebraucht. Bitte vor dem Löschen die Vorgaben eures Landes und eurer Kommune prüfen. Die Anwesenheiten ausgetretener Kinder bleiben bei der archivierten Kinderakte und werden mit ihr gelöscht.',
+      staffTimeYears: 'Der Dienstplan selbst, „im Dienst erkrankt“, Stundenkonto-Buchungen, Wochenstunden und Urlaub bleiben: Aus ihnen ergeben sich Stundenkonto und Urlaub. Damit das Stundenkonto gleich bleibt, bucht die App beim Löschen, was die gelöschten Stempelzeiten darin ausgemacht haben, als „Ausgleich für gelöschte Stempelzeiten (Löschfrist)“ – eine Buchung je Person. Ausgeschiedene löscht „Sonstige Überstunden- und Zeitdaten“.',
+    } as Partial<Record<string, string>>,
     /** The archive line: „Persönliche Daten dürfen schon gelöscht werden (…). Zeitdaten dürfen ab … gelöscht werden, Beurteilungen ab …, ausgezahlte Überstunden ab …; danach der Eintrag.“ */
     archive: {
       labels: {
@@ -3107,8 +3129,19 @@ export const de = {
       signRequest: 'Anfrage zum Unterschreiben (gesendetes PDF)',
       bem: 'BEM-Unterlagen', maternity: 'Mutterschutz-Unterlagen', inspection: 'Einsicht-Vermerke (Führungszeugnis)',
       infoVisit: 'Infogespräch (nicht übernommen)', applicant: 'Hospitation/Bewerbung (abgesagt)',
+      waitlist: 'Vormerkung (nicht aufgenommen)', attendance: 'Anwesenheiten', staffTime: 'Zeiterfassung',
+      teamMeetings: 'Teamsitzungen', groupBook: 'Gruppenbuch',
     },
     itemLabel: (name: string, category: string) => `${name} – ${category}`,
+    // A Vormerkung: the day its months count from.
+    waitlistDetail: (from: 'desiredStart' | 'waitlisted' | 'created', date: string) => (from === 'desiredStart'
+      ? `gewünschter Eintritt ${date}`
+      : from === 'waitlisted' ? `vorgemerkt am ${date}` : `angelegt am ${date}`),
+    // The old rows of a facility: „Anwesenheiten älter als 3 Jahre (120 Einträge bis 30.11.2023)“.
+    oldRows: (what: string, years: number, count: number, until: string) =>
+      `${what} älter als ${years === 1 ? '1 Jahr' : `${years} Jahre`} (${count === 1 ? '1 Eintrag' : `${count} Einträge`} bis ${until})`,
+    // Deleting stamps keeps the hours account by a booking: the confirmation says so.
+    staffTimeConfirm: 'Das Stundenkonto bleibt gleich: Was die gelöschten Stempelzeiten darin ausgemacht haben, wird je Person als „Ausgleich für gelöschte Stempelzeiten (Löschfrist)“ gebucht.',
     // BEM records count from the end of the BEM, also for someone still employed: the label says so.
     bemDetail: (date: string, employed: boolean) => `BEM beendet am ${date}${employed ? ' – Person noch beschäftigt' : ''}`,
     maternityDetail: (date: string, employed: boolean) => `Mutterschutz beendet am ${date}${employed ? ' – Person noch beschäftigt' : ''}`,
@@ -3122,7 +3155,8 @@ export const de = {
     countOf: (count: number, label: string) => `${count} × ${label}`,
     kinds: {
       employee: 'Mitarbeiterdaten', child: 'Kinderakte', cash: 'Kasse', signRequest: 'Anfrage zum Unterschreiben', infoVisit: 'Infogespräch',
-      applicant: 'Hospitation/Bewerbung',
+      applicant: 'Hospitation/Bewerbung', waitlist: 'Vormerkung', attendance: 'alte Anwesenheiten', staffTime: 'alte Zeiterfassung',
+      teamMeetings: 'alte Teamsitzungen', groupBook: 'altes Gruppenbuch',
     },
     deletedOne: (what: string) => `Gelöscht: ${what}.`,
     deletedAll: (count: number) => (count === 1 ? '1 Eintrag wurde gelöscht.' : `${count} Einträge wurden gelöscht.`),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CriminalRecordNoteDto, InspectionCleanupDto, RetentionDeleteResult, RetentionItemDto, RetiredInspectionDto } from '#shared/types/api'
+import { addDays } from '#shared/domain/dates'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
@@ -11,7 +12,8 @@ import { areaPath, privacyPath, requestedPrivacyTab, sectionAnchor, visiblePriva
  * - „Jetzt löschbar“ (retention.delete, spec Löschübersicht §2): every item of every facility that may be deleted after
  *   its retention period, with a button per row and „Alle fälligen löschen“ (exactly the rows shown, so the facility
  *   filter counts), „Später löschbar“ by date without buttons. The server sorts and checks due-ness again before
- *   deleting. A cash box asks for its name, like the cash page did before.
+ *   deleting. A cash box asks for its name, like the cash page did before. The old Anwesenheiten, Zeiterfassung,
+ *   Teamsitzungen and Gruppenbuch of a facility are one row each with their count (only while due).
  * - „Fristen“ (settings.facility): the Löschfrist of children (one for all facilities, the Träger) and the Löschfristen
  *   of staff, applicants and cash boxes of ONE facility – the one chosen in „Einstellungen für“ (this page counts as a
  *   settings page for it, so a choice made in the settings is kept and sent along), named above them; links to the other
@@ -114,10 +116,22 @@ const shown = computed(() => data.value.filter(item => facilityFilter.value === 
 const due = computed(() => shown.value.filter(item => item.due))
 const later = computed(() => shown.value.filter(item => !item.due))
 
-/** „‹Name› – ‹Datenart›“; BEM and Mutterschutz records also say when the BEM ended and whether the person is still employed. */
+/**
+ * „‹Name› – ‹Datenart›“; BEM and Mutterschutz records also say when the BEM ended and whether the person is still
+ * employed, a Vormerkung the day its months count from. The old rows of a facility name no person: „Anwesenheiten älter
+ * als 3 Jahre (120 Einträge bis 30.11.2023)“.
+ */
 const whatOf = (item: RetentionItemDto) => {
+  if (item.oldRows) {
+    const { count, before, years } = item.oldRows
+    return t.oldRows(t.categories[item.kind as keyof typeof t.categories], years, count, formatDate(addDays(before, -1)))
+  }
+  if (item.waitlist) {
+    const detail = t.waitlistDetail(item.waitlist.from, formatDate(item.waitlist.date))
+    return t.itemLabel(item.name, `${t.categories.waitlist} (${item.accidentHold ? `${detail}; ${t.accidentHold}` : detail})`)
+  }
   if (item.applicantState === 'open') return t.itemLabel(item.name, `${t.kinds.applicant} (${t.openApplicant(item.quietMonths ?? 12)})`)
-  const what = t.itemLabel(item.name, item.kind === 'employee' ? t.categories[item.category ?? 'record'] : t.categories[item.kind])
+  const what = t.itemLabel(item.name, item.kind === 'employee' ? t.categories[item.category ?? 'record'] : t.categories[item.kind as keyof typeof t.categories])
   if (item.bem) return `${what} (${t.bemDetail(formatDate(item.bem.endedOn), item.bem.employed)})`
   if (item.accidentHold) return `${what} (${t.accidentHold})`
   return item.maternity ? `${what} (${t.maternityDetail(formatDate(item.maternity.endedOn), item.maternity.employed)})` : what
@@ -213,7 +227,8 @@ async function deleteOne(item: RetentionItemDto) {
     purging.value = item
     return
   }
-  if (await confirm(t.confirmOne(whatOf(item)))) await removeItem(item)
+  const text = t.confirmOne(whatOf(item))
+  if (await confirm(item.kind === 'staffTime' ? `${text} ${t.staffTimeConfirm}` : text)) await removeItem(item)
 }
 
 async function confirmPurge() {
@@ -227,12 +242,13 @@ const CHUNK = 1000
 async function deleteAll() {
   const items = due.value
   if (!items.length || busy.value) return
-  const counts = (['employee', 'child', 'cash', 'signRequest', 'infoVisit', 'applicant'] as const)
+  const counts = (Object.keys(t.kinds) as (keyof typeof t.kinds)[])
     .map(kind => ({ kind, count: items.filter(item => item.kind === kind).length }))
     .filter(entry => entry.count > 0)
     .map(entry => t.countOf(entry.count, t.kinds[entry.kind]))
     .join(', ')
-  if (!await confirm(t.confirmAll(counts))) return
+  const text = t.confirmAll(counts)
+  if (!await confirm(items.some(item => item.kind === 'staffTime') ? `${text} ${t.staffTimeConfirm}` : text)) return
   const keys = items.map(item => item.key)
   await guard(async () => {
     bulkPending.value = true

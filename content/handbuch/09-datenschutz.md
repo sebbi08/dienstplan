@@ -68,15 +68,28 @@ Im Reiter **„Fristen“** stellst du ein, wie lange Daten aufbewahrt werden, z
 
 - die **Löschfrist für abgemeldete Kinder** (1 bis 10 Jahre, voreingestellt 3 Jahre; gilt für alle Einrichtungen),
 - die Löschfristen der **Mitarbeitenden**, der **Bewerbungen**, der **Infogespräche** und der **Kasse** (je
-  Einrichtung).
+  Einrichtung),
+- unter **„Kinder und Mitarbeitende, die noch da sind“** (je Einrichtung): **Vormerkungen** ohne Aufnahme (voreingestellt
+  12 Monate nach dem gewünschten Eintritt), **Anwesenheiten** (3 Jahre), **Zeiterfassung** (8 Jahre), **Teamsitzungen**
+  (3 Jahre) und **Gruppenbuch** (3 Jahre). Die Jahre zählen ab dem Ende des Monats, in dem ein Eintrag liegt: Mit 3
+  Jahren sind die Anwesenheiten aus November 2023 ab dem 1. Dezember 2026 löschbar.
 
-Besprich die Fristen mit deiner bzw. deinem Datenschutzbeauftragten, bevor du sie festlegst.
+Die voreingestellten Fristen sind Vorschläge. Besprich die Fristen mit deiner bzw. deinem Datenschutzbeauftragten,
+bevor du sie festlegst.
+
+> **Achtung:** Anwesenheiten werden für Förderung, Elternbeiträge oder die Abrechnung mit Jugendamt und Kommune oft
+> länger gebraucht. Prüfe vor dem Löschen die Vorgaben deines Landes und deiner Kommune.
 
 ## Daten löschen
 
 Die App **löscht nichts von selbst** (nur das Zugriffsprotokoll nach 12 Monaten, siehe unten). Ist eine Frist abgelaufen, erscheinen die Daten im Reiter **„Jetzt löschbar“** –
 aus allen Einrichtungen auf einer Seite: Daten ausgeschiedener Mitarbeitender (je Art eine Zeile), Akten abgemeldeter
-Kinder, archivierte Kassen und erledigte Anfragen zum Unterschreiben.
+Kinder, archivierte Kassen, erledigte Anfragen zum Unterschreiben und Vormerkungen ohne Aufnahme. Alte Anwesenheiten,
+Zeiterfassung, Teamsitzungen und Gruppenbuch stehen je Einrichtung in einer Zeile mit der Zahl der Einträge, zum
+Beispiel „Anwesenheiten älter als 3 Jahre (120 Einträge bis 30.11.2023)“; „Löschen“ entfernt genau diese Einträge.
+
+> **Hinweis:** Beim Löschen alter Zeiterfassung bleibt das Stundenkonto gleich. Was die gelöschten Stempelzeiten darin
+> ausgemacht haben, bucht die App als „Ausgleich für gelöschte Stempelzeiten (Löschfrist)“ – eine Buchung je Person.
 
 1. Lade vorher eine Datensicherung herunter – gelöscht ist gelöscht.
 2. Klicke bei einer Zeile auf **„Löschen“** und bestätige. Oder klicke auf **„Alle fälligen löschen“**.

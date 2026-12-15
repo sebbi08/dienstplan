@@ -22,30 +22,28 @@ export function getRetentionSettings(db: Db, facilityId: number): RetentionSetti
   return { ...RETENTION_DEFAULTS }
 }
 
+/** Settings added after the first ones: a body without them (a page loaded before) keeps what is stored. */
+const KEPT_SETTINGS = [
+  'bemYears', 'maternityYears', 'payrollOffice', 'infoVisitMonths', 'applicantMonths', 'openApplicantMonths',
+  'waitlistMonths', 'attendanceYears', 'staffTimeYears', 'teamMeetingYears', 'groupBookYears',
+] as const satisfies readonly (keyof RetentionSettings)[]
+type KeptSetting = typeof KEPT_SETTINGS[number]
+
 /**
  * The Träger stores the facility's retention periods: whole years 1–40 (cash 1–30) and the delete mode, otherwise 400
  * retention_settings_invalid and nothing changes (404 facility_not_found). They say from when data may be deleted (by
  * hand); data deleted under the old periods stays deleted. Answers the settings as stored. A body without `bemYears`
  * (a settings page loaded before the BEM existed) keeps the stored BEM years, one without `maternityYears` the stored
  * Mutterschutz years, one without `payrollOffice` the stored „Lohnbüro“ switch, one without `infoVisitMonths` /
- * `applicantMonths` / `openApplicantMonths` the stored months of the info visits and the applicants.
+ * `applicantMonths` / `openApplicantMonths` the stored months of the info visits and the applicants, one without the
+ * periods of 0176 (Vormerkungen, Anwesenheiten, Zeiterfassung, Teamsitzungen, Gruppenbuch) the stored ones.
  */
 export function setRetentionSettings(db: Db, facilityId: number, input: unknown): RetentionSettings {
   const stored = getRetentionSettings(db, facilityId)
   const isObject = typeof input === 'object' && input !== null && !Array.isArray(input)
-  type Kept = 'bemYears' | 'maternityYears' | 'payrollOffice' | 'infoVisitMonths' | 'applicantMonths' | 'openApplicantMonths'
-  const raw = isObject ? input as Partial<Record<Kept, unknown>> : null
-  const kept = (key: Kept) => (raw![key] === undefined ? stored[key] : raw![key])
+  const raw = isObject ? input as Partial<Record<KeptSetting, unknown>> : null
   const body = raw
-    ? {
-        ...raw,
-        bemYears: kept('bemYears'),
-        maternityYears: kept('maternityYears'),
-        payrollOffice: kept('payrollOffice'),
-        infoVisitMonths: kept('infoVisitMonths'),
-        applicantMonths: kept('applicantMonths'),
-        openApplicantMonths: kept('openApplicantMonths'),
-      }
+    ? { ...raw, ...Object.fromEntries(KEPT_SETTINGS.map(key => [key, raw[key] === undefined ? stored[key] : raw[key]])) }
     : input
   let settings: RetentionSettings
   try {

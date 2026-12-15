@@ -1,13 +1,17 @@
 import { and, eq, inArray, isNotNull, lt, ne } from 'drizzle-orm'
-import { childPurgeDate, childStatus, purgeDate } from '../../shared/domain/children'
+import { CHILD_ACCIDENT_RETENTION_YEARS, childPurgeDate, childStatus, purgeDate } from '../../shared/domain/children'
 import { can } from '../../shared/domain/permissions'
 import { inspectionDeadline, inspectionOverdue } from '../../shared/domain/requiredDocuments'
-import { retentionDueDates, type RetentionSettings } from '../../shared/domain/retention'
+import {
+  oldMonthDueFrom, oldRowsBefore, retentionDueDates, waitlistDeletableFrom, type RetentionSettings,
+} from '../../shared/domain/retention'
 import type { IsoDate } from '../../shared/domain/types'
 import {
   addMonths, applicantDeletableFrom, applicantLastActivity, infoVisitDeletableFrom,
 } from '../../shared/domain/visits'
-import type { RetentionDeleteResult, RetentionItemCategory, RetentionItemDto, SessionUser } from '../../shared/types/api'
+import type {
+  RetentionDeleteResult, RetentionItemCategory, RetentionItemDto, RetentionItemKind, SessionUser,
+} from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { applicantVisitDays, applicantVisits, cashBoxes, children, employeeHours, employees, facilities, infoVisits } from '../db/schema'
 import { ServiceError } from '../lib/errors'
@@ -24,22 +28,28 @@ import {
   categoryHasData, deleteCategories, deleteEmployeeRow, foreignKeyViolations, isForeignKeyError, RETENTION_CATEGORIES,
   type RetentionCategory,
 } from './employeeDeletion'
+import { deleteOldMonth, OLD_ROW_KINDS, OLD_ROW_YEARS, oldRowsOf, type OldRowKind } from './retentionOldRows'
 import { getRetentionSettings } from './retentionSettings'
 import { finishedSignRequests, removeSignRequest, type SignRequestRetentionRow } from './signRequestRecords'
 
 const ITEM_CATEGORIES: readonly RetentionItemCategory[] = [...RETENTION_CATEGORIES, 'record']
-const KIND_ORDER: Record<RetentionItemDto['kind'], number> = { employee: 0, child: 1, cash: 2, signRequest: 3, infoVisit: 4, applicant: 5 }
+const KIND_ORDER: Record<RetentionItemKind, number> = {
+  employee: 0, child: 1, waitlist: 2, cash: 3, signRequest: 4, infoVisit: 5, applicant: 6, attendance: 7, staffTime: 8, teamMeetings: 9, groupBook: 10,
+}
 
-type PlainKind = 'child' | 'cash' | 'signRequest' | 'infoVisit' | 'applicant'
+type PlainKind = Exclude<RetentionItemKind, 'employee'>
 type ItemKey =
   | { kind: 'employee'; id: number; category: RetentionItemCategory }
   | { kind: PlainKind; id: number }
 
-const KEY_PATTERN = /^(?:employee:([1-9]\d{0,15}):([A-Za-z]+)|(child|cash|signRequest|infoVisit|applicant):([1-9]\d{0,15}))$/
+const KEY_PATTERN = /^(?:employee:([1-9]\d{0,15}):([A-Za-z]+)|(child|cash|signRequest|infoVisit|applicant|waitlist|attendance|staffTime|teamMeetings|groupBook):([1-9]\d{0,15}))$/
+
+const isOldRowKind = (kind: RetentionItemKind): kind is OldRowKind => (OLD_ROW_KINDS as readonly string[]).includes(kind)
 
 /**
- * `employee:<id>:<category>`, `child:<id>`, `cash:<id>`, `signRequest:<id>`, `infoVisit:<id>` or `applicant:<id>`;
- * anything else is 400 retention_key_invalid.
+ * `employee:<id>:<category>`, `child:<id>`, `cash:<id>`, `signRequest:<id>`, `infoVisit:<id>`, `applicant:<id>`,
+ * `waitlist:<childId>` or the old rows of a facility (`attendance:<facilityId>`, `staffTime:`, `teamMeetings:`,
+ * `groupBook:`); anything else is 400 retention_key_invalid.
  */
 function parseKey(key: string): ItemKey {
   const match = KEY_PATTERN.exec(key)
@@ -269,6 +279,56 @@ function applicantItem(db: Db, row: ApplicantRow, ctx: Context): RetentionItemDt
   }
 }
 
+type WaitlistRow = {
+  id: number; facilityId: number; firstName: string; lastName: string; plannedEntryDate: IsoDate | null; waitlistedOn: IsoDate | null; createdAt: string
+}
+
+/**
+ * A Vormerkung (never admitted): the whole record, the Träger's months after the desired start (else the waitlist day,
+ * else the day it was created; waitlistDeletableFrom); not before an accident report about it is 5 years old (as an
+ * archived record). Listed from the start, like the info visits.
+ */
+function waitlistItem(row: WaitlistRow, lastAccident: IsoDate | null, ctx: Context): RetentionItemDto {
+  const waitlistFrom = waitlistDeletableFrom(row, ctx.settings(row.facilityId).waitlistMonths)
+  const accident = lastAccident === null ? null : purgeDate(lastAccident, CHILD_ACCIDENT_RETENTION_YEARS)
+  const deletableFrom = accident !== null && accident > waitlistFrom ? accident : waitlistFrom
+  const from = row.plannedEntryDate !== null ? 'desiredStart' : row.waitlistedOn !== null ? 'waitlisted' : 'created'
+  return {
+    key: `waitlist:${row.id}`, kind: 'waitlist', category: null, facilityId: row.facilityId, facilityName: ctx.facilityName(row.facilityId),
+    name: `${row.firstName} ${row.lastName}`, deletableFrom,
+    waitlist: { from, date: row.plannedEntryDate ?? row.waitlistedOn ?? row.createdAt.slice(0, 10) },
+    ...(deletableFrom > waitlistFrom ? { accidentHold: true } : {}),
+    due: deletableFrom <= ctx.today,
+  }
+}
+
+const WAITLIST_COLUMNS = {
+  id: children.id, facilityId: children.facilityId, firstName: children.firstName, lastName: children.lastName,
+  plannedEntryDate: children.plannedEntryDate, waitlistedOn: children.waitlistedOn, createdAt: children.createdAt,
+}
+
+/**
+ * The old rows of one kind in a facility (server/services/retentionOldRows.ts): one item while rows are due – dated
+ * before the first day of today's month, the facility's years earlier – with their number; `deletableFrom` the day the
+ * oldest month came due. null while nothing is due (rows that are not due yet are not listed: they always come).
+ */
+function oldRowsItem(db: Db, kind: OldRowKind, facilityId: number, ctx: Context): RetentionItemDto | null {
+  const years = ctx.settings(facilityId)[OLD_ROW_YEARS[kind]]
+  const before = oldRowsBefore(ctx.today, years)
+  const { count, months } = oldRowsOf(db, kind, facilityId, before, ctx.today)
+  if (count === 0) return null
+  return {
+    key: `${kind}:${facilityId}`, kind, category: null, facilityId, facilityName: ctx.facilityName(facilityId), name: '',
+    deletableFrom: oldMonthDueFrom(months[0]!, years), oldRows: { count, before, years }, due: true,
+  }
+}
+
+/** Every facility's old-row items. */
+function oldRowsItems(db: Db, ctx: Context): RetentionItemDto[] {
+  const ids = db.select({ id: facilities.id }).from(facilities).orderBy(facilities.id).all().map(row => row.id)
+  return ids.flatMap(id => OLD_ROW_KINDS.flatMap(kind => oldRowsItem(db, kind, id, ctx) ?? []))
+}
+
 const INFO_VISIT_COLUMNS = {
   id: infoVisits.id, facilityId: infoVisits.facilityId, familyName: infoVisits.familyName, visitDate: infoVisits.visitDate, status: infoVisits.status,
 }
@@ -302,7 +362,8 @@ function compareItems(a: RetentionItemDto, b: RetentionItemDto): number {
  * purgeDate with the Träger's child retention (later while an accident report is younger than 5 years, childItem);
  * archived cash boxes from their deletableFrom; „BEM-Unterlagen“ also of
  * employees still there (bemItem: from the end of each process), „Mutterschutz-Unterlagen“ the same (maternityItem),
- * finished requests to sign with their sent PDF (signRequestItem). Each item says whether it
+ * finished requests to sign with their sent PDF (signRequestItem), Vormerkungen (waitlistItem) and, per facility, the
+ * old Anwesenheiten, Zeiterfassung, Teamsitzungen and Gruppenbuch while due (oldRowsItem). Each item says whether it
  * is due today (deletableFrom <= today). The app deletes nothing by itself; the Träger deletes from this list. The
  * route lets only the Träger read it.
  */
@@ -317,7 +378,11 @@ export function retentionOverview(db: Db, today: IsoDate): RetentionItemDto[] {
   const childAccidents = lastChildAccidents(db, archivedChildren.map(child => child.id))
   const boxes = db.select({ id: cashBoxes.id, facilityId: cashBoxes.facilityId, name: cashBoxes.name }).from(cashBoxes)
     .where(eq(cashBoxes.archived, true)).all()
+  const waitlist = db.select(WAITLIST_COLUMNS).from(children).where(eq(children.admissionStatus, 'waitlist')).all()
+  const waitlistAccidents = lastChildAccidents(db, waitlist.map(child => child.id))
   return [
+    ...waitlist.map(child => waitlistItem(child, waitlistAccidents.get(child.id) ?? null, ctx)),
+    ...oldRowsItems(db, ctx),
     ...left.flatMap(employee => employeeItems(db, employee, ctx)),
     ...activeBemItems(db, ctx),
     ...activeMaternityItems(db, ctx),
@@ -375,6 +440,17 @@ function findItem(db: Db, key: ItemKey, ctx: Context): RetentionItemDto {
     if (!item) throw missing()
     return item
   }
+  if (key.kind === 'waitlist') {
+    const row = db.select({ ...WAITLIST_COLUMNS, admissionStatus: children.admissionStatus }).from(children).where(eq(children.id, key.id)).get()
+    if (!row || row.admissionStatus !== 'waitlist') throw missing()
+    return waitlistItem(row, lastChildAccidents(db, [row.id]).get(row.id) ?? null, ctx)
+  }
+  if (isOldRowKind(key.kind)) {
+    const facility = db.select({ id: facilities.id }).from(facilities).where(eq(facilities.id, key.id)).get()
+    const item = facility ? oldRowsItem(db, key.kind, facility.id, ctx) : null
+    if (!item) throw missing()
+    return item
+  }
   const box = db.select().from(cashBoxes).where(eq(cashBoxes.id, key.id)).get()
   if (!box || !box.archived) throw missing()
   return cashItem(db, box, ctx)
@@ -410,6 +486,43 @@ export const CATEGORY_LOG_LABELS: Record<RetentionItemCategory, string> = {
 }
 
 /**
+ * How the Zugriffsprotokoll names the old rows of a facility (no child or employee named, the facility is the row's):
+ * Anwesenheiten and Gruppenbuch under „Kinderakten“, Zeiterfassung and Teamsitzungen under „Personalakten“.
+ */
+export const OLD_ROW_LOG: Record<OldRowKind, { action: 'child.deleteOld' | 'employee.deleteOld'; label: string }> = {
+  attendance: { action: 'child.deleteOld', label: 'Anwesenheiten' },
+  staffTime: { action: 'employee.deleteOld', label: 'Zeiterfassung' },
+  teamMeetings: { action: 'employee.deleteOld', label: 'Teamsitzungen' },
+  groupBook: { action: 'child.deleteOld', label: 'Gruppenbuch' },
+}
+
+/**
+ * The old rows of the item's kind and facility: those dated before its day, month by month, each month in a
+ * transaction of its own (years of attendance never hold the database in one long write). A month that fails is rolled
+ * back and stops the rest; the months before it stay deleted and the Zugriffsprotokoll records what went: „nach
+ * Löschfrist: Anwesenheiten vor dem 01.12.2023, 120 Einträge“. Answers the rows deleted.
+ */
+function removeOldRows(db: Db, actor: SessionUser, kind: OldRowKind, item: RetentionItemDto, ctx: Context, now: Date): number {
+  const { before } = item.oldRows!
+  const { months } = oldRowsOf(db, kind, item.facilityId, before, ctx.today)
+  let removed = 0
+  try {
+    for (const month of months) removed += checkedTransaction(db, tx => deleteOldMonth(tx, kind, item.facilityId, month, ctx.today))
+  }
+  finally {
+    if (removed > 0) {
+      const { action, label } = OLD_ROW_LOG[kind]
+      const day = before.split('-').reverse().join('.')
+      logAccess(db, actor, {
+        action, subject: { kind: 'system', id: null, label, facilityId: item.facilityId },
+        detail: `nach Löschfrist: ${label} vor dem ${day}, ${removed === 1 ? '1 Eintrag' : `${removed} Einträge`}`,
+      }, now)
+    }
+  }
+  return removed
+}
+
+/**
  * Deletes the item (checked to exist and be due); answers the rows deleted or cleared. A child record, an employee's
  * data and an applicant go to the Zugriffsprotokoll (by the Träger, „nach Löschfrist“); cash boxes, requests to sign and
  * info visits are no Kinder- or Personalakte.
@@ -417,12 +530,16 @@ export const CATEGORY_LOG_LABELS: Record<RetentionItemCategory, string> = {
 function removeItem(db: Db, actor: SessionUser, key: ItemKey, ctx: Context, now: Date): number {
   const item = findItem(db, key, ctx)
   if (!item.due) throw new ServiceError(409, 'retention_not_due', item.deletableFrom ? { deletableFrom: item.deletableFrom } : undefined)
+  if (isOldRowKind(key.kind)) return removeOldRows(db, actor, key.kind, item, ctx, now)
   const removed = removeItemRows(db, actor, key, item, ctx, now)
   const subject = { id: key.id, label: item.name, facilityId: item.facilityId }
   if (key.kind === 'employee') {
     logAccess(db, actor, { action: 'employee.delete', subject: { kind: 'employee', ...subject }, detail: `nach Löschfrist: ${CATEGORY_LOG_LABELS[key.category]}` }, now)
   }
   else if (key.kind === 'child') logAccess(db, actor, { action: 'child.delete', subject: { kind: 'child', ...subject }, detail: 'nach Löschfrist' }, now)
+  else if (key.kind === 'waitlist') {
+    logAccess(db, actor, { action: 'child.delete', subject: { kind: 'child', ...subject }, detail: 'nach Löschfrist: Vormerkung' }, now)
+  }
   else if (key.kind === 'applicant') {
     logAccess(db, actor, { action: 'applicant.delete', subject: { kind: 'applicant', ...subject }, detail: 'nach Löschfrist' }, now)
   }
@@ -449,7 +566,8 @@ function removeItemRows(db: Db, actor: SessionUser, key: ItemKey, item: Retentio
       return categories.reduce((sum, one) => sum + counts[one], 0)
     })
   }
-  if (key.kind === 'child') {
+  // A Vormerkung goes as a whole, like a record that never started (consents with their history, notes, documents …).
+  if (key.kind === 'child' || key.kind === 'waitlist') {
     return checkedTransaction(db, (tx) => {
       deleteChild(tx, item.facilityId, key.id)
       return 1
@@ -481,8 +599,9 @@ function assertMayDelete(actor: SessionUser): void {
 /**
  * The Träger deletes one item of the overview, in the item's own facility (never the active one): an employee's
  * category (deleteCategories) or the employee row once nothing else is left, a child record with its contacts and
- * documents, an archived cash box (removeArchivedBox: the counterparts of its transfers stay). Due-ness is checked
- * again: 409 retention_not_due; 404 retention_item_not_found for an item that does not exist (any more), 400
+ * documents, an archived cash box (removeArchivedBox: the counterparts of its transfers stay), a Vormerkung as a whole,
+ * or a facility's old rows month by month (removeOldRows: a failing month keeps the months before it deleted). Due-ness
+ * is checked again: 409 retention_not_due; 404 retention_item_not_found for an item that does not exist (any more), 400
  * retention_key_invalid, 403 forbidden for everyone but the Träger. Answers the rows deleted or cleared (the caller
  * checkpoints the WAL when that is more than 0).
  */

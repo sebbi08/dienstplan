@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   RETENTION_DEFAULTS, RetentionSettingsError, cashDeletableFrom, checkRetentionSettings, mayDeleteEmployeeByHand,
-  retentionDueDates,
+  oldMonthDueFrom, oldRowsBefore, retentionDueDates, waitlistDeletableFrom,
 } from '../../shared/domain/retention'
 
 describe('retentionDueDates', () => {
@@ -49,6 +49,27 @@ describe('retentionDueDates', () => {
   })
 })
 
+describe('the periods of data that no leaving day makes due', () => {
+  it('counts whole years after the end of a row\'s month: due from the first day of the next month, years later', () => {
+    // On 30.11.2026 the rows of November 2023 are not due yet, from 01.12.2026 they are.
+    expect(oldRowsBefore('2026-11-30', 3)).toBe('2023-11-01')
+    expect(oldRowsBefore('2026-12-01', 3)).toBe('2023-12-01')
+    expect(oldRowsBefore('2026-12-31', 3)).toBe('2023-12-01')
+    expect(oldRowsBefore('2027-01-01', 8)).toBe('2019-01-01')
+    expect(oldMonthDueFrom('2023-11', 3)).toBe('2026-12-01')
+    expect(oldMonthDueFrom('2023-12', 3)).toBe('2027-01-01')
+    expect(oldMonthDueFrom('2018-02', 8)).toBe('2026-03-01')
+  })
+
+  it('counts a Vormerkung from the desired start, else the waitlist day, else the day it was created', () => {
+    const child = { plannedEntryDate: '2025-08-01', waitlistedOn: '2024-05-02', createdAt: '2024-05-01T10:00:00.000Z' }
+    expect(waitlistDeletableFrom(child, 12)).toBe('2026-08-01')
+    expect(waitlistDeletableFrom({ ...child, plannedEntryDate: null }, 12)).toBe('2025-05-02')
+    expect(waitlistDeletableFrom({ ...child, plannedEntryDate: null, waitlistedOn: null }, 12)).toBe('2025-05-01')
+    expect(waitlistDeletableFrom({ ...child, plannedEntryDate: '2025-01-31' }, 1)).toBe('2025-02-28')
+  })
+})
+
 describe('cashDeletableFrom', () => {
   it('is any time without entries', () => {
     expect(cashDeletableFrom(null, 10)).toBeNull()
@@ -66,6 +87,7 @@ describe('checkRetentionSettings', () => {
     expect(RETENTION_DEFAULTS).toEqual({
       timeYears: 2, assessmentYears: 3, paidOvertimeYears: 8, pensionYears: 30, cashYears: 10, bemYears: 3, maternityYears: 2, employeeDelete: 'managers',
       payrollOffice: true, infoVisitMonths: 12, applicantMonths: 6, openApplicantMonths: 12,
+      waitlistMonths: 12, attendanceYears: 3, staffTimeYears: 8, teamMeetingYears: 3, groupBookYears: 3,
     })
   })
 
@@ -111,6 +133,12 @@ describe('checkRetentionSettings', () => {
     ['open applicant months above 60', { ...RETENTION_DEFAULTS, openApplicantMonths: 61 }],
     ['applicant months above 24', { ...RETENTION_DEFAULTS, applicantMonths: 25 }],
     ['applicant months missing', { ...RETENTION_DEFAULTS, applicantMonths: undefined }],
+    ['waitlist months below 1 (no „nie“)', { ...RETENTION_DEFAULTS, waitlistMonths: 0 }],
+    ['waitlist months above 60', { ...RETENTION_DEFAULTS, waitlistMonths: 61 }],
+    ['attendance years below 1', { ...RETENTION_DEFAULTS, attendanceYears: 0 }],
+    ['staff time years above 40', { ...RETENTION_DEFAULTS, staffTimeYears: 41 }],
+    ['team meeting years missing', { ...RETENTION_DEFAULTS, teamMeetingYears: undefined }],
+    ['group book years as text', { ...RETENTION_DEFAULTS, groupBookYears: '3' }],
   ]
   it.each(invalid)('rejects %s with retention_settings_invalid', (_name, input) => {
     expect(() => checkRetentionSettings(input)).toThrow(RetentionSettingsError)

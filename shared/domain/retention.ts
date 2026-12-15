@@ -1,6 +1,7 @@
 import { addDays, parseIsoDate, toIsoDate } from './dates'
 import type { Role } from '../types/api'
 import type { IsoDate } from './types'
+import { addMonths } from './visits'
 
 export type EmployeeDeleteMode = 'off' | 'provider' | 'managers'
 
@@ -37,6 +38,23 @@ export interface RetentionSettings {
    * last change or day (1–60, default 12).
    */
   openApplicantMonths: number
+  /**
+   * Vormerkungen (waitlist children never admitted): whole months after the desired start („geplanter Eintritt“), without
+   * one after the day they were put on the waitlist, else created (1–60, default 12; waitlistDeletableFrom).
+   */
+  waitlistMonths: number
+  /**
+   * The next four count whole years after the end of the calendar month of a row's date (oldRowsBefore): data of children
+   * and employees still there, which no leaving day ever makes due. Anwesenheiten (with pick-up persons, meals, the month
+   * remarks and the change log): default 3.
+   */
+  attendanceYears: number
+  /** Zeiterfassung of employees still there (stamps, corrections, notes, offline stamps, plan change log): default 8. */
+  staffTimeYears: number
+  /** Teamsitzungen with their minutes and participants, by the meeting day: default 3. */
+  teamMeetingYears: number
+  /** Gruppenbuch (week themes, day texts and its change log), by the week's Monday or the day: default 3. */
+  groupBookYears: number
 }
 
 /** Without a Lohnbüro: „Lohn und Steuer“ are kept 6 years after the end of the leaving year (§ 41 EStG, § 147 AO). */
@@ -55,6 +73,11 @@ export const RETENTION_DEFAULTS: RetentionSettings = {
   infoVisitMonths: 12,
   applicantMonths: 6,
   openApplicantMonths: 12,
+  waitlistMonths: 12,
+  attendanceYears: 3,
+  staffTimeYears: 8,
+  teamMeetingYears: 3,
+  groupBookYears: 3,
 }
 
 export const RETENTION_YEARS_RANGE = { min: 1, max: 40 } as const
@@ -66,6 +89,8 @@ export const INFO_VISIT_MONTHS_RANGE = { min: 1, max: 60 } as const
 export const APPLICANT_MONTHS_RANGE = { min: 1, max: 24 } as const
 /** Open applicants without activity: 1 to 60 months, like the info visits. */
 export const OPEN_APPLICANT_MONTHS_RANGE = { min: 1, max: 60 } as const
+/** Vormerkungen: 1 to 60 months, like the info visits. */
+export const WAITLIST_MONTHS_RANGE = { min: 1, max: 60 } as const
 /**
  * „Ausgezahlte Überstunden, Verträge, Gehalt“ are kept at least this long: Buchungsbelege 8 years (§ 147 Abs. 3 AO,
  * § 257 Abs. 4 HGB); it also covers the 5 years of the accident reports in it (DGUV Vorschrift 1 § 24 Abs. 6).
@@ -114,6 +139,30 @@ export function mayDeleteEmployeeByHand(mode: EmployeeDeleteMode, role: Role | n
   return role === 'provider' || role === 'admin'
 }
 
+/**
+ * Rows dated before the returned day are due under a period of `years` whole years after the end of their calendar
+ * month: the first day of today's month, `years` earlier. A row of November 2023 with 3 years is due from 1 December 2026.
+ */
+export function oldRowsBefore(today: IsoDate, years: number): IsoDate {
+  const { year, month } = parseIsoDate(today)
+  return toIsoDate(year - years, month, 1)
+}
+
+/** The first day the rows of `month` (YYYY-MM) are due: the day after the month ended, `years` later. */
+export function oldMonthDueFrom(month: string, years: number): IsoDate {
+  return addMonths(`${month}-01`, 1 + 12 * years)
+}
+
+/**
+ * A Vormerkung (never admitted) may be deleted `months` after its desired start („geplanter Eintritt“), without one after
+ * the day it was put on the waitlist, without that after the day it was created (`createdAt`, an ISO time).
+ */
+export function waitlistDeletableFrom(
+  child: { plannedEntryDate: IsoDate | null; waitlistedOn: IsoDate | null; createdAt: string }, months: number,
+): IsoDate {
+  return addMonths(child.plannedEntryDate ?? child.waitlistedOn ?? child.createdAt.slice(0, 10), months)
+}
+
 /** First day a cash box may be deleted, from the date its period starts at; null = nothing to keep, deletable any time. */
 export function cashDeletableFrom(lastEntryDate: IsoDate | null, cashYears: number): IsoDate | null {
   return lastEntryDate === null ? null : firstJanuaryAfter(lastEntryDate, cashYears)
@@ -127,8 +176,8 @@ function years(value: unknown, min: number, max: number): number {
 }
 
 /**
- * Whole years 1–40 (cash 1–30), whole months for the info visits (1–60) and the declined applicants (1–24) and a delete
- * mode, otherwise retention_settings_invalid. „Ausgezahlte Überstunden,
+ * Whole years 1–40 (cash 1–30), whole months for the info visits and the Vormerkungen (1–60) and the declined
+ * applicants (1–24) and a delete mode, otherwise retention_settings_invalid (no period is „nie“). „Ausgezahlte Überstunden,
  * Verträge, Gehalt“ at least PAID_OVERTIME_MIN_YEARS (retention_paid_overtime_too_short); a lower value stored before
  * (`storedPaidOvertimeYears`, kept unchanged) is still accepted – it counts as 8 anyway (retentionDueDates).
  */
@@ -156,5 +205,10 @@ export function checkRetentionSettings(input: unknown, storedPaidOvertimeYears?:
     infoVisitMonths: years(raw.infoVisitMonths, INFO_VISIT_MONTHS_RANGE.min, INFO_VISIT_MONTHS_RANGE.max),
     applicantMonths: years(raw.applicantMonths, APPLICANT_MONTHS_RANGE.min, APPLICANT_MONTHS_RANGE.max),
     openApplicantMonths: years(raw.openApplicantMonths, OPEN_APPLICANT_MONTHS_RANGE.min, OPEN_APPLICANT_MONTHS_RANGE.max),
+    waitlistMonths: years(raw.waitlistMonths, WAITLIST_MONTHS_RANGE.min, WAITLIST_MONTHS_RANGE.max),
+    attendanceYears: years(raw.attendanceYears, min, max),
+    staffTimeYears: years(raw.staffTimeYears, min, max),
+    teamMeetingYears: years(raw.teamMeetingYears, min, max),
+    groupBookYears: years(raw.groupBookYears, min, max),
   }
 }

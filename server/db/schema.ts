@@ -2540,6 +2540,16 @@ export const retentionSettings = sqliteTable('retention_settings', {
   /** Declined applicants may be deleted this many months after the refusal (1–24; § 15 Abs. 4 AGG, § 61b ArbGG). */
   applicantMonths: integer('applicant_months').notNull().default(6),
   openApplicantMonths: integer('open_applicant_months').notNull().default(12),
+  /** Vormerkungen may be deleted this many months after the desired start (else the waitlist day; 1–60). */
+  waitlistMonths: integer('waitlist_months').notNull().default(12),
+  /**
+   * Data of children and employees still there, whole years after the end of the row's calendar month
+   * (shared/domain/retention.ts oldRowsBefore): Anwesenheiten, Zeiterfassung, Teamsitzungen, Gruppenbuch.
+   */
+  attendanceYears: integer('attendance_years').notNull().default(3),
+  staffTimeYears: integer('staff_time_years').notNull().default(8),
+  teamMeetingYears: integer('team_meeting_years').notNull().default(3),
+  groupBookYears: integer('group_book_years').notNull().default(3),
 })
 
 /**

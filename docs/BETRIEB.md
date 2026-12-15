@@ -810,6 +810,11 @@ Beobachtungsbogen bleibt also offen.
   nicht direkt löschen (nur über Abmelden und das Archiv); eine Vormerkung oder ein Kind, dessen Vertrag noch nicht
   begonnen hat, nur, solange es zu ihm keine Unfallanzeige gibt.
   Quelle: DGUV Vorschrift 1 § 24 Abs. 6, DGUV Information 202-089; Stand 19.11.2026.
+- **Vormerkungen und Anwesenheiten von Kindern, die noch da sind,** haben eigene Fristen je Einrichtung (voreingestellt:
+  Vormerkung 12 Monate nach dem gewünschten Eintritt, Anwesenheiten 3 Jahre nach dem Monat). Sie stehen ebenfalls unter
+  *Mehr → Datenschutz & Löschen → Jetzt löschbar*; siehe Abschnitt 15, „Löschfristen für Daten, die nie durch einen
+  Austritt fällig werden“. Die Anwesenheiten eines abgemeldeten Kindes bleiben bei seiner archivierten Akte und gehen
+  mit ihr.
 
 ### Gelöschte Daten und Sicherungen
 
@@ -1723,11 +1728,56 @@ nie gesperrt.
 - Die Fristen sind vorbelegt nach den Vorgaben des Trägers – bitte im Zweifel mit Steuerberatung bzw. Datenschutz
   klären. Gelöschtes steckt noch in älteren Sicherungen (siehe Abschnitt 8, „Gelöschte Daten und Sicherungen“).
 
+### Löschfristen für Daten, die nie durch einen Austritt fällig werden
+
+Manche Daten gehören zu Kindern und Mitarbeitenden, **die noch da sind**, oder zu Kindern, die nie aufgenommen wurden –
+kein Austritt macht sie je löschbar. Dafür gibt es seit 15.12.2026 eigene Fristen (GDPR-Prüfung, Punkt 7; vom Träger
+am 14.12.2026 so beschlossen). Auch hier löscht die App **nichts von selbst**: Fällige Daten stehen unter
+*Mehr → Datenschutz & Löschen → Jetzt löschbar*, der Träger löscht sie dort von Hand – wie alles andere.
+
+| Frist (voreingestellt) | Wann fällig | Was gelöscht wird |
+|---|---|---|
+| „Vormerkungen ohne Aufnahme“ (12 Monate, 1 bis 60) | 12 Monate nach dem gewünschten Eintritt („geplanter Eintritt“); ohne ihn nach dem Tag der Vormerkung („vorgemerkt am“), ohne den nach dem Tag, an dem sie angelegt wurde. Tag genau: gewünscht 01.08.2025 → löschbar ab 01.08.2026 | die ganze Akte der Vormerkung, wie „Kind löschen“ bei einem Kind, das nie da war: mit Kontakten, Dokumenten, Bögen, Notizen (auch vertraulichen), Einwilligungen mit ihrem Verlauf und dem übernommenen Infogespräch. Gibt es eine Unfallanzeige, frühestens 5 Jahre nach dem Unfall. Eine Zeile je Vormerkung, schon vorher unter „Später löschbar“ |
+| „Anwesenheiten“ (3 Jahre) | ganze Jahre nach dem **Ende des Monats** des Tages: die Anwesenheiten aus November 2023 ab 01.12.2026 | von Kindern, die noch da sind (auch Kinder mit künftigem Vertrag): die Anwesenheitstage mit Kommen und Gehen, Abholpersonen (auch „nicht hinterlegt“ und „Rücksprache mit“), angekündigten Abholpersonen, den von Hand angehakten Essen, Bemerkung des Tages, „gebracht von“, die Monats-Bemerkungen und das Änderungsprotokoll der Anwesenheit. Die Anwesenheiten abgemeldeter Kinder bleiben bei der archivierten Akte |
+| „Zeiterfassung“ (8 Jahre) | wie die Anwesenheiten, nach dem Monat des Tages | von Mitarbeitenden, die noch da sind: Stempelzeiten, ihre Korrekturen (Protokoll), die Notizen der Zeiterfassung, die Offline-Stempel des Tablets (auch die keiner bekannten Person) und das Änderungsprotokoll des Dienstplans. **Nicht**: die Dienstplan-Einträge selbst, „im Dienst erkrankt“, Stundenkonto-Buchungen, Wochenstunden, Urlaub – siehe unten |
+| „Teamsitzungen“ (3 Jahre) | nach dem Monat des Sitzungstages | die Sitzung mit Protokoll, Teilnehmenden und ihren Lesebestätigungen |
+| „Gruppenbuch“ (3 Jahre) | nach dem Monat der Woche (ihr Montag zählt) bzw. des Tages | Wochenthemen, „Was haben wir gemacht“ der Tage und das Änderungsprotokoll des Gruppenbuchs aller Gruppen der Einrichtung |
+
+- **Einstellen:** *Mehr → Datenschutz & Löschen → Fristen*, im Kasten der Einrichtung unter **„Kinder und
+  Mitarbeitende, die noch da sind“** (nur der Träger ändert, die Leitung liest). Jede Frist gilt **je Einrichtung**;
+  „nie löschen“ gibt es – wie bei den anderen Fristen – nicht (mindestens 1 Monat bzw. 1 Jahr, höchstens 60 Monate bzw.
+  40 Jahre). Bestehende Einrichtungen bekamen beim Update die Vorgaben.
+- **Die Vorgaben sind Vorschläge.** Welche Frist gilt, entscheidet der Träger, im Zweifel mit der bzw. dem
+  Datenschutzbeauftragten. **Achtung bei den Anwesenheiten:** Für Förderung, Elternbeiträge oder die Abrechnung mit
+  Jugendamt und Kommune werden Anwesenheitsnachweise oft länger gebraucht – vor dem Löschen bitte die Vorgaben des
+  Landes und der Kommune prüfen und die Frist notfalls verlängern.
+- **„Jetzt löschbar“:** Je Einrichtung **eine Zeile pro Art**, nur solange etwas fällig ist, mit der Zahl der
+  Einträge, z. B. „Anwesenheiten älter als 3 Jahre (120 Einträge bis 30.11.2023)“; „löschbar ab“ nennt den Tag, an
+  dem der älteste Monat fällig wurde. „Löschen“ entfernt **genau diese Einträge** (alles vor dem 1. des Monats, Jahre
+  zurück) und nichts aus jüngeren Monaten. Am 1. des nächsten Monats kommt der nächste Monat dazu. Gelöscht wird Monat
+  für Monat, jeder Monat für sich (so bleibt die App auch bei Jahren von Anwesenheiten bedienbar); bricht ein Monat ab,
+  bleiben die schon gelöschten Monate gelöscht, der Rest steht weiter da.
+- **Das Stundenkonto bleibt gleich.** Dienstplan-Einträge, „im Dienst erkrankt“, Buchungen, Wochenstunden und Urlaub
+  bleiben, weil sich Stundenkonto und Urlaub aus ihnen ergeben. Die Stempelzeiten zählen aber im Stundenkonto, solange
+  die Zeiterfassung läuft. Darum bucht die App beim Löschen, was die gelöschten Stempelzeiten im Stundenkonto ausgemacht
+  haben, als **„Ausgleich für gelöschte Stempelzeiten (Löschfrist)“** – eine Buchung je Person, die bei jedem weiteren
+  Löschen wächst und auf das Ende des zuletzt gelöschten Monats datiert ist. „Stand heute“ ändert sich so nicht. Die
+  Rückfrage beim Löschen sagt das.
+- **Ausgeschiedene** sind nicht dabei: Ihre Zeitdaten gehen mit „Sonstige Überstunden- und Zeitdaten“, die Anwesenheiten
+  abgemeldeter Kinder mit der Akte (siehe oben bzw. Abschnitt 8).
+- **Zugriffsprotokoll:** Eine gelöschte Vormerkung steht dort wie eine gelöschte Akte („Kind gelöscht“, „nach
+  Löschfrist: Vormerkung“). Die alten Einträge stehen ohne Namen als **„Alte Einträge gelöscht (Löschfrist)“** – unter
+  „Kinderakten“ (Anwesenheiten, Gruppenbuch) bzw. „Personalakten“ (Zeiterfassung, Teamsitzungen), mit Einrichtung, Art,
+  Stichtag und Zahl, z. B. „nach Löschfrist: Anwesenheiten vor dem 01.12.2023, 120 Einträge“.
+- Wie alles Gelöschte verschwindet es sofort aus der Datenbankdatei (secure_delete, Abschnitt 8), steckt aber noch in
+  älteren Sicherungen. Die Datenauskunft zeigt nur, was noch da ist.
+
 ### Die Seite „Datenschutz & Löschen“
 
 - **Eine Seite für alles zum Löschen:** *Mehr → Datenschutz & Löschen* hat vier Reiter: **Jetzt löschbar** (die
   Übersicht unten, früher „Mehr → Löschfristen“), **Fristen** (Löschfrist für abgemeldete Kinder; Löschfristen der
-  Mitarbeitenden, der Bewerbungen, der Infogespräche und der Kasse, „Mitarbeitende endgültig löschen“, „Lohnunterlagen bewahrt ein
+  Mitarbeitenden, der Bewerbungen, der Infogespräche und der Kasse, der Vormerkungen, Anwesenheiten, Zeiterfassung,
+  Teamsitzungen und des Gruppenbuchs, „Mitarbeitende endgültig löschen“, „Lohnunterlagen bewahrt ein
   Lohnbüro auf“ – früher unter *Einstellungen → Einrichtung* bzw. *Einstellungen → Personal*; dazu Links zu den
   Einwilligungsfragen, den Dokumentarten, dem Tablet und den Rechten), **Datensicherung** (früher *Einstellungen →
   Einrichtung*) und **Datenauskunft** (siehe „Datenauskunft nach Art. 15 DSGVO“ unten). **„gilt für alle Einrichtungen“** steht nur an dem, was wirklich für alle gilt: der Löschfrist für
@@ -1744,7 +1794,9 @@ nie gesperrt.
   **allen Einrichtungen** auf einer Seite: die Daten ausgeschiedener Mitarbeiter (je Art eine Zeile: Persönliche
   Daten, Zeitdaten, Beurteilungen, ausgezahlte Überstunden, zuletzt der Mitarbeiter-Eintrag), die Akten abgemeldeter
   Kinder, archivierte Kassen und erledigte Anfragen zum Unterschreiben (das gesendete PDF, ein Jahr nach der letzten
-  Unterschrift oder Ablehnung). Eine Zeile steht nur da, wenn es dazu noch Daten gibt. Die Leitung hat diesen Reiter nicht.
+  Unterschrift oder Ablehnung), Vormerkungen ohne Aufnahme und – je Einrichtung, nur wenn fällig – alte Anwesenheiten,
+  Zeiterfassung, Teamsitzungen und Gruppenbuch (siehe „Löschfristen für Daten, die nie durch einen Austritt fällig
+  werden“). Eine Zeile steht nur da, wenn es dazu noch Daten gibt. Die Leitung hat diesen Reiter nicht.
 - „Persönliche Daten“ (Geburtstag, PIN, Benutzerkonto …) sind ab dem Tag nach dem Ausscheiden löschbar. Das Konto einer
   Leitung oder eines Mitarbeiters ist ab diesem Tag schon gesperrt; mit dieser Zeile löschst du es.
 - Je Zeile: Einrichtung, was (Name und Art der Daten) und **löschbar ab**. Mit **„Einrichtung“** oben zeigst du nur

@@ -45,8 +45,9 @@ export const ACCESS_GROUP_LABELS: Record<AccessGroup, string> = {
 /** What was done; each belongs to one group (ACCESS_ACTION_GROUP) and is named by ACCESS_ACTION_LABELS. */
 export const ACCESS_ACTIONS = [
   'child.open', 'child.change', 'child.create', 'child.print', 'child.document', 'child.form', 'child.formPdf',
-  'child.accident', 'child.ifsg', 'child.note', 'child.move', 'child.delete', 'child.export',
-  'employee.open', 'employee.change', 'employee.create', 'employee.print', 'employee.document', 'employee.delete', 'employee.export',
+  'child.accident', 'child.ifsg', 'child.note', 'child.move', 'child.delete', 'child.deleteOld', 'child.export',
+  'employee.open', 'employee.change', 'employee.create', 'employee.print', 'employee.document', 'employee.delete', 'employee.deleteOld',
+  'employee.export',
   'applicant.open', 'applicant.document', 'applicant.delete', 'applicant.export',
   'list.export', 'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook', 'list.backup', 'list.accessLog',
   'access.login', 'access.loginFailed', 'access.tabletUnlock', 'access.tabletUnlockFailed', 'access.passwordChanged',
@@ -71,6 +72,9 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'child.note': 'Vertrauliche Notiz gelesen',
   'child.move': 'In andere Einrichtung verschoben',
   'child.delete': 'Kind gelöscht',
+  // Mehr → Datenschutz & Löschen: the old rows of a facility after their period (Anwesenheiten, Gruppenbuch); the
+  // detail says which and how many – no child is named.
+  'child.deleteOld': 'Alte Einträge gelöscht (Löschfrist)',
   // The Datenauskunft (Art. 15 DSGVO, server/services/dataExport.ts): the whole record as a ZIP, written every time.
   'child.export': 'Datenexport erstellt',
   'employee.open': 'Personalakte geöffnet',
@@ -80,6 +84,8 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'employee.document': 'Dokument geöffnet',
   // The whole record (archive) or one kind of data after its retention period: the detail says which.
   'employee.delete': 'Personalakte gelöscht',
+  // The same for Zeiterfassung of employees still there and Teamsitzungen.
+  'employee.deleteOld': 'Alte Einträge gelöscht (Löschfrist)',
   'employee.export': 'Datenexport erstellt',
   'applicant.open': 'Bewerbung geöffnet',
   'applicant.document': 'Bewerbungsunterlage geöffnet',

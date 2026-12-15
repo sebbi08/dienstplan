@@ -7,8 +7,14 @@ import { deleteRetentionItem } from '../../services/retentionOverview'
 export default defineServiceHandler(async (event): Promise<{ deleted: number }> => {
   const provider = await requirePermission(event, 'retention.delete', { facility: 'none' })
   const { key } = await readValidatedBody(event, retentionItemSchema.parse)
-  const deleted = deleteRetentionItem(useDb(), provider, key, todayIso())
-  // The deleted rows must not linger in the write-ahead log.
-  if (deleted > 0) checkpointWal(useSqlite())
-  return { deleted }
+  let deleted: number | undefined
+  try {
+    deleted = deleteRetentionItem(useDb(), provider, key, todayIso())
+    return { deleted }
+  }
+  finally {
+    // The deleted rows must not linger in the write-ahead log – also when old rows stopped halfway (the months before
+    // the failing one stay deleted).
+    if (deleted === undefined || deleted > 0) checkpointWal(useSqlite())
+  }
 })

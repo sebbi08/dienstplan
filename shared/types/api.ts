@@ -1335,6 +1335,15 @@ export interface ArchivedChildDto {
 export type RetentionItemCategory = 'immediate' | 'payroll' | 'time' | 'assessment' | 'bem' | 'maternity' | 'paidOvertime' | 'inspection' | 'record'
 
 /**
+ * What an item of the retention overview is: an employee's category, a child record, a cash box, a request to sign, an
+ * info visit, an applicant, a Vormerkung (`waitlist`), or the old rows of a facility – Anwesenheiten (`attendance`),
+ * Zeiterfassung of employees still there (`staffTime`), Teamsitzungen (`teamMeetings`), Gruppenbuch (`groupBook`).
+ */
+export type RetentionItemKind =
+  | 'employee' | 'child' | 'cash' | 'signRequest' | 'infoVisit' | 'applicant' | 'waitlist'
+  | 'attendance' | 'staffTime' | 'teamMeetings' | 'groupBook'
+
+/**
  * An item of the Träger's retention overview (spec Löschübersicht §2), across every facility. `key` names it for the
  * delete routes: `employee:<id>:<category>`, `child:<id>`, `cash:<id>`. `deletableFrom` is null only for an employee
  * `record` (due once the person's other categories hold no data) and for a cash box without entries or history (due).
@@ -1342,7 +1351,7 @@ export type RetentionItemCategory = 'immediate' | 'payroll' | 'time' | 'assessme
  */
 export interface RetentionItemDto {
   key: string
-  kind: 'employee' | 'child' | 'cash' | 'signRequest' | 'infoVisit' | 'applicant'
+  kind: RetentionItemKind
   /** Only for an employee; null for a child record, a cash box and a request to sign. */
   category: RetentionItemCategory | null
   facilityId: number
@@ -1367,6 +1376,17 @@ export interface RetentionItemDto {
   applicantState?: 'declined' | 'open'
   /** Only for an open applicant: the months without activity after which it is listed. */
   quietMonths?: number
+  /**
+   * Only for a Vormerkung (`waitlist:<childId>`): the day its months count from – the desired start („geplanter
+   * Eintritt“), else the day it was put on the waitlist, else the day it was created.
+   */
+  waitlist?: { from: 'desiredStart' | 'waitlisted' | 'created'; date: IsoDate }
+  /**
+   * Only for the old rows of a facility (`attendance:` / `staffTime:` / `teamMeetings:` / `groupBook:<facilityId>`,
+   * listed only while due): how many rows are dated before `before` (the first day of today's month, `years` earlier);
+   * deleting the item removes exactly those, month by month. `deletableFrom` is the day the oldest month came due.
+   */
+  oldRows?: { count: number; before: IsoDate; years: number }
   /**
    * Only for an inspection record (§ 72a Abs. 5 SGB VIII): the last day it may be kept – the leaving day + 3 months;
    * null = at once (the activity was not taken up) – and whether that has passed (shown in red, listed first, reminded).

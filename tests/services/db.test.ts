@@ -1564,7 +1564,7 @@ describe('upgrading a filled database through migrateDb', () => {
     expect(sqlite.prepare('SELECT * FROM retention_settings').all()).toEqual([{
       facility_id: 2, time_years: 2, assessment_years: 3, paid_overtime_years: 8, pension_years: 30, cash_years: 10,
       employee_delete: 'managers', bem_years: 3, maternity_years: 2, payroll_office: 1, info_visit_months: 12, applicant_months: 6,
-      open_applicant_months: 12,
+      open_applicant_months: 12, waitlist_months: 12, attendance_years: 3, staff_time_years: 8, team_meeting_years: 3, group_book_years: 3,
     }])
     sqlite.exec(`INSERT INTO balance_adjustments (employee_id, date, minutes, reason) VALUES (1, '2026-10-01', 60, 'Neu')`)
     expect(sqlite.prepare(`SELECT paid_out FROM balance_adjustments WHERE reason = 'Neu'`).get()).toEqual({ paid_out: 0 })
@@ -3335,6 +3335,16 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
       ...[2, 3, 4, 5, 6, 7].map(id => ({ id, keeps: 1 })),
       { id: 8, keeps: 0 }, { id: 9, keeps: 1 }, { id: 10, keeps: 0 }, { id: 11, keeps: 0 },
     ])
+  })
+
+  it('0176 gives every facility\'s retention settings the new periods with their defaults and keeps the old ones', () => {
+    const { db, sqlite } = databaseAt('0175')
+    sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Hort')`)
+    sqlite.exec('INSERT INTO retention_settings (facility_id, time_years, info_visit_months) VALUES (1, 4, 18), (2, 2, 12)')
+    const before = sqlite.prepare('SELECT * FROM retention_settings ORDER BY facility_id').all() as Record<string, unknown>[]
+    migrateThrough(db, '0176')
+    const added = { waitlist_months: 12, attendance_years: 3, staff_time_years: 8, team_meeting_years: 3, group_book_years: 3 }
+    expect(sqlite.prepare('SELECT * FROM retention_settings ORDER BY facility_id').all()).toEqual(before.map(row => ({ ...row, ...added })))
   })
 
   it('0173 keeps every consent answer without inventing a date, adds the empty history and drops the old consent columns', () => {

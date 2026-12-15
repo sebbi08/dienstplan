@@ -2,14 +2,15 @@
 import {
   APPLICANT_MONTHS_RANGE, EMPLOYEE_DELETE_MODES, INFO_VISIT_MONTHS_RANGE, OPEN_APPLICANT_MONTHS_RANGE, PAID_OVERTIME_MIN_YEARS,
   RETENTION_CASH_YEARS_RANGE,
-  RETENTION_DEFAULTS, RETENTION_YEARS_RANGE, type RetentionSettings,
+  RETENTION_DEFAULTS, RETENTION_YEARS_RANGE, WAITLIST_MONTHS_RANGE, type RetentionSettings,
 } from '#shared/domain/retention'
 import { de } from '~/locales/de'
 
 /**
  * „Datenschutz & Löschen“ → Fristen (per facility, „Einstellungen für“ applies): how long the data of left
  * employees is kept (Lohn und Steuer by „Lohnunterlagen bewahrt ein Lohnbüro auf“), who may delete a left employee by
- * hand, and how long an archived cash box is kept. The Träger
+ * hand, and how long an archived cash box is kept; below, the data of children and employees still there, which no
+ * leaving day makes due (Vormerkungen, Anwesenheiten, Zeiterfassung, Teamsitzungen, Gruppenbuch). The Träger
  * changes them, the Leitung sees them read-only (the server checks as well).
  */
 const t = de.retention
@@ -19,6 +20,7 @@ const canEditRetention = computed(() => can('settings.retention'))
 const { busy, run } = useBusyAction(refresh)
 
 const PERIODS = ['timeYears', 'assessmentYears', 'paidOvertimeYears', 'pensionYears', 'bemYears', 'maternityYears'] as const
+const ONGOING = ['attendanceYears', 'staffTimeYears', 'teamMeetingYears', 'groupBookYears'] as const
 const form = reactive<RetentionSettings>({ ...RETENTION_DEFAULTS })
 watch(data, (value) => { if (value) Object.assign(form, value) }, { immediate: true })
 const modeItems = EMPLOYEE_DELETE_MODES.map(mode => ({ label: t.employeeDeleteModes[mode], value: mode }))
@@ -96,6 +98,29 @@ const save = () => dirty.value && run(() => $fetch<RetentionSettings>('/api/rete
           <span class="text-sm text-gray-600">{{ t.months }}</span>
         </div>
       </UFormField>
+      <div class="space-y-3 border-t border-gray-100 pt-3">
+        <h3 class="text-sm font-semibold">{{ t.ongoingTitle }}</h3>
+        <MoreHint class="text-sm text-gray-600" :text="t.ongoingIntro" :more="t.ongoingIntroMore" />
+        <UFormField :label="t.waitlistMonths" :help="t.waitlistMonthsHelp">
+          <div class="flex items-center gap-2">
+            <UInput
+              v-model.number="form.waitlistMonths" type="number" :min="WAITLIST_MONTHS_RANGE.min" :max="WAITLIST_MONTHS_RANGE.max" step="1"
+              required class="w-24" :disabled="!canEditRetention"
+            />
+            <span class="text-sm text-gray-600">{{ t.months }}</span>
+          </div>
+        </UFormField>
+        <UFormField v-for="period in ONGOING" :key="period" :label="t.ongoing[period]">
+          <template #help><MoreHint :text="t.ongoingHelp[period]" :more="t.ongoingHelpMore[period]" /></template>
+          <div class="flex items-center gap-2">
+            <UInput
+              v-model.number="form[period]" type="number" :min="RETENTION_YEARS_RANGE.min" :max="RETENTION_YEARS_RANGE.max" step="1"
+              required class="w-24" :disabled="!canEditRetention"
+            />
+            <span class="text-sm text-gray-600">{{ t.years }}</span>
+          </div>
+        </UFormField>
+      </div>
       <UButton v-if="canEditRetention" type="submit" :label="de.common.save" :loading="busy" :disabled="busy || !dirty" />
     </form>
     <p class="text-xs text-gray-500">{{ t.hint }}</p>
