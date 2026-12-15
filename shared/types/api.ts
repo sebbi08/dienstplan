@@ -2451,7 +2451,8 @@ export interface RecoveryCodesDto {
 }
 
 /** The answer of the sign-in: either the account (signed in) or the request for the code of the second step. */
-export type LoginResultDto = { twoFactor: true } | ({ twoFactor?: false } & SessionPayloadUser)
+/** The answer of POST /api/auth/login: `{ twoFactor: true }` when the code follows, else the signed-in account (whose `twoFactor` is its status string). */
+export type LoginResultDto = { twoFactor: true } | SessionPayloadUser
 
 // --- rights and roles (Rechte und Rollen Teil 2) ----------------------------------------------------------------
 

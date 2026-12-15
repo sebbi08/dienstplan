@@ -33,7 +33,9 @@ async function submit() {
   error.value = ''
   try {
     const result = await $fetch<LoginResultDto>('/api/auth/login', { method: 'POST', body: form })
-    if (result.twoFactor) {
+    // Only `true` means „the code follows“: a successful sign-in answers with the account itself, whose `twoFactor` is
+    // its status ('off', 'due', …) – a non-empty string, which must not open the code step.
+    if (result.twoFactor === true) {
       codeStep.value = true
       recovery.value = false
       code.value = ''
