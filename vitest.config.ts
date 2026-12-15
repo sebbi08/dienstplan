@@ -12,5 +12,9 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    // Password and backup hashing use scrypt with N = 2^17 (a quarter second here, several times that on a CI runner),
+    // and several tests sign in many times: the 5 s default is too tight there.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
 })
