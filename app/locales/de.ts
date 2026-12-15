@@ -2528,14 +2528,29 @@ export const de = {
     tool: { fields: 'Felder', select: 'Auswählen', text: 'Text', check: 'Häkchen', cross: 'Kreuz', signature: 'Unterschrift' },
     toolHint: {
       fields: 'Tippe in ein Feld, um es auszufüllen.',
-      select: 'Tippe auf etwas, das du eingefügt hast, um es auszuwählen. Danach verschiebst du es durch Ziehen, '
-        + 'an den Ecken änderst du die Größe.',
-      text: 'Tippe auf die Stelle, an die der Text soll, und schreib los.',
+      select: 'Tippe auf etwas, das du eingefügt hast, um es auszuwählen. Dann ziehst du es an seinen Platz oder '
+        + 'nimmst die Knöpfe unter der Seite.',
+      text: 'Tippe auf die Stelle, an die der Text soll. Es öffnet sich ein Feld zum Schreiben.',
       check: 'Tippe auf die Stelle für das Häkchen.', cross: 'Tippe auf die Stelle für das Kreuz.',
-      signature: 'Schieb die Unterschrift an ihren Platz. An den Ecken änderst du die Größe.',
+      signature: 'Zieh die Unterschrift an ihren Platz oder nimm die Knöpfe unter der Seite.',
     },
     deleteItem: 'Löschen', deleteItemHint: 'Löscht, was gerade ausgewählt ist', undo: 'Rückgängig',
     fontSize: 'Schriftgröße', fontSizes: { small: 'klein', normal: 'normal', large: 'groß' },
+    // „Text“: a tap on the page opens this to write in (also to change a text box: „Bearbeiten“).
+    textDialog: {
+      newTitle: 'Text einfügen', editTitle: 'Text ändern', label: 'Text',
+      hint: 'Mehrere Zeilen gehen auch. Der Text kommt an die Stelle, auf die du getippt hast.',
+      editHint: 'Ist das Feld leer, wird der Text gelöscht.',
+      insert: 'Einfügen', apply: 'Übernehmen',
+    },
+    // The bar under the pages while something added is selected.
+    selection: {
+      label: 'Ausgewähltes ändern', text: 'Text:', picture: 'Ausgewählt:',
+      move: { left: 'Nach links schieben', right: 'Nach rechts schieben', up: 'Nach oben schieben', down: 'Nach unten schieben' },
+      moveHint: 'Gedrückt halten schiebt weiter. Am Computer gehen auch die Pfeiltasten (mit Umschalt in großen Schritten).',
+      smaller: 'Kleiner', larger: 'Größer', smallerLabel: 'Ausgewähltes kleiner machen', largerLabel: 'Ausgewähltes größer machen',
+      edit: 'Bearbeiten', editLabel: 'Text bearbeiten', done: 'Auswahl aufheben', grip: 'Zum Verschieben ziehen',
+    },
     // The signature pad (the drawing stays only in the saved PDF).
     padTitle: 'Unterschreiben', padHint: 'Unterschreib mit dem Finger, einem Stift oder der Maus im weißen Feld.',
     padLabel: 'Feld zum Unterschreiben', padClear: 'Neu anfangen', padPlace: 'Einfügen', padEmpty: 'Bitte zuerst unterschreiben.',

@@ -319,6 +319,157 @@ export function nextEditorState(state: EditorState, details: { hasSomethingToUnd
   }
 }
 
+// ---- moving, resizing and changing what was added ---------------------------
+
+/**
+ * The methods of pdf.js's editor manager the fill view uses to select, drag, nudge and resize what was added (not part of
+ * pdf.js's typed API either; tests/services/pdfjsContract.test.ts checks them). Without them pdf.js's own dragging stays
+ * and the bar under the pages is not offered.
+ */
+export const EDITOR_MOVE_METHODS = [
+  'setSelected', 'getEditor', 'unselectAll', 'setUpDragSession', 'dragSelectedEditors', 'endDragSession', 'translateSelectedEditors',
+  'addCommands',
+] as const
+
+/** Whether pdf.js's editor manager can select, drag and nudge what was added for the fill view. */
+export function isMoveManager(value: unknown): boolean {
+  return isEditorManager(value) && 'firstSelectedEditor' in (value as object)
+    && EDITOR_MOVE_METHODS.every(name => typeof (value as Record<string, unknown>)[name] === 'function')
+}
+
+/** What is selected on the page: a text box or a picture (tick, cross, signature); null for anything else. */
+export type SelectionKind = 'text' | 'picture'
+export function selectionKind(editorType: unknown): SelectionKind | null {
+  if (editorType === 'freetext') return 'text'
+  if (editorType === 'stamp' || editorType === 'signature') return 'picture'
+  return null
+}
+
+/** A rectangle on the screen (CSS pixels, as getBoundingClientRect gives it). */
+export interface ScreenBox { left: number; top: number; right: number; bottom: number }
+
+/**
+ * The part of a move (`dx`, `dy` in CSS pixels) that keeps the addition (`item`) inside its page (`page`): it stops at
+ * the edge. An addition partly outside is brought back inside; one larger than the page does not move on that axis.
+ */
+export function clampMove(item: ScreenBox, page: ScreenBox, dx: number, dy: number): { dx: number; dy: number } {
+  const axis = (delta: number, low: number, high: number) => (low > high ? 0 : Math.min(high, Math.max(low, delta)) + 0)
+  return { dx: axis(dx, page.left - item.left, page.right - item.right), dy: axis(dy, page.top - item.top, page.bottom - item.bottom) }
+}
+
+/** How far the finger or the mouse moves before pressing on an addition becomes dragging it (CSS pixels). */
+export const DRAG_SLOP = 4
+
+export type Direction = 'left' | 'right' | 'up' | 'down'
+/** One step of the arrow keys in PDF points (about 0.35 mm); with Shift ten. */
+export const NUDGE_POINTS = { small: 1, big: 10 } as const
+
+/** A move by `points` in a direction, on the screen (x to the right, y downwards). */
+export function nudgeDelta(direction: Direction, points: number): [number, number] {
+  switch (direction) {
+    case 'left': return [-points, 0]
+    case 'right': return [points, 0]
+    case 'up': return [0, -points]
+    default: return [0, points]
+  }
+}
+
+/** The arrow keys that move the selected addition. */
+export function arrowDirection(key: string): Direction | null {
+  return ({ ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as Record<string, Direction>)[key] ?? null
+}
+
+/**
+ * Holding an arrow button down: one step at once, after `delay` ms the next and then one every `interval` ms; after
+ * `fasterAfter` repeats the steps get larger, so a long way does not take long.
+ */
+export const HOLD = { delay: 400, interval: 70, fasterAfter: 10 } as const
+/** The step (PDF points) of the arrow buttons: the first press and repeat `repeat` (0 = the press itself). */
+export function holdStepPoints(repeat: number): number {
+  return repeat >= HOLD.fasterAfter ? 4 : NUDGE_POINTS.small
+}
+
+/** Sizes a text box can have with „Größer“ and „Kleiner“ (points); FONT_SIZES are among them. */
+export const TEXT_SIZES = [6, 7, 8, 9, 10, 11, 12, 13, 15, 18, 21, 24, 28, 32, 40] as const
+
+/** The next text size up or down from any size (a text box from elsewhere can have any size); stops at the ends. */
+export function nextTextSize(current: number, step: 1 | -1): number {
+  const near = (value: number) => Math.abs(value - current) < 0.01
+  if (step > 0) return TEXT_SIZES.find(value => value > current && !near(value)) ?? TEXT_SIZES[TEXT_SIZES.length - 1]!
+  return [...TEXT_SIZES].reverse().find(value => value < current && !near(value)) ?? TEXT_SIZES[0]
+}
+
+/** „Größer“ and „Kleiner“ of a picture: by this factor per press. */
+export const PICTURE_STEP = 1.2
+/** The smallest side of a picture made smaller (PDF points). */
+export const PICTURE_MIN_POINTS = 8
+
+/** Position and size of an addition as pdf.js keeps them: shares of the page's width and height. */
+export interface PageBox { x: number; y: number; width: number; height: number }
+
+/** pdf.js's rotation matrix of an addition (AnnotationEditor.#getRotationMatrix): from its own axes to the page's. */
+function rotationMatrix(rotation: number, [pageWidth, pageHeight]: readonly [number, number]): [number, number, number, number] {
+  switch (rotation) {
+    case 90: return [0, -pageWidth / pageHeight, pageHeight / pageWidth, 0]
+    case 180: return [-1, 0, 0, -1]
+    case 270: return [0, pageWidth / pageHeight, -pageHeight / pageWidth, 0]
+    default: return [1, 0, 0, 1]
+  }
+}
+
+/**
+ * A picture made larger or smaller by `factor` around its middle (as pdf.js resizes it with two fingers): never wider or
+ * taller than the page, never smaller than PICTURE_MIN_POINTS on either side, proportions kept. `page`: the page's size
+ * in points. pdf.js puts it back inside the page afterwards (fixAndSetPosition).
+ */
+export function scaledBox(box: PageBox, factor: number, rotation: number, page: readonly [number, number]): PageBox {
+  const round = (value: number) => Math.round(value * 10000) / 10000
+  const [pageWidth, pageHeight] = page
+  const lowest = Math.max(PICTURE_MIN_POINTS / pageWidth / box.width, PICTURE_MIN_POINTS / pageHeight / box.height)
+  const allowed = Math.max(Math.min(factor, 1 / box.width, 1 / box.height), Math.min(lowest, 1))
+  // At a limit already: no change (not a step to undo that does nothing to see).
+  if (Math.abs(allowed - 1) < 0.01) return { ...box }
+  const width = round(box.width * allowed)
+  const height = round(box.height * allowed)
+  const [a, b, c, d] = rotationMatrix(rotation, page)
+  const turn = (x: number, y: number): [number, number] => [a * x + c * y, b * x + d * y]
+  const [halfX, halfY] = turn(box.width / 2, box.height / 2)
+  const [newHalfX, newHalfY] = turn(width / 2, height / 2)
+  return { x: round(box.x + halfX - newHalfX), y: round(box.y + halfY - newHalfY), width, height }
+}
+
+/** How large the area to grab an addition with a finger is at least (CSS pixels, the usual minimum of a touch target). */
+export const GRIP_SIZE = 44
+
+/**
+ * Where the extra handle for dragging goes: none when the selected addition itself is large enough to hold with a finger;
+ * else below it, or above it when there is no room below on the page.
+ */
+export function gripSide(item: ScreenBox, page: ScreenBox): 'below' | 'above' | null {
+  if (item.right - item.left >= GRIP_SIZE && item.bottom - item.top >= GRIP_SIZE) return null
+  return item.bottom + GRIP_SIZE + 8 <= page.bottom ? 'below' : 'above'
+}
+
+/**
+ * The lines of a text for pdf.js's text box (one element per line, as its FreeTextEditor shows them): line breaks of
+ * any system, spaces kept as typed (pdf.js keeps them as no-break spaces and writes normal ones into the PDF), nothing
+ * after the last line.
+ */
+export function textBoxLines(text: string): string[] {
+  const clean = text.replace(/\r\n?/g, '\n').trimEnd()
+  return clean ? clean.split('\n').map(line => line.replaceAll(' ', ' ')) : []
+}
+
+/** The text of a text box as the dialog shows it (from its lines, see textBoxLines). */
+export function textBoxText(lines: readonly (string | null)[]): string {
+  return lines.map(line => (line ?? '').replaceAll(' ', ' ')).join('\n').trimEnd()
+}
+
+/** Whether the dialog's text differs from what the text box shows (line breaks and trailing space do not count). */
+export function textChanged(before: string, after: string): boolean {
+  return textBoxText(textBoxLines(before)) !== textBoxText(textBoxLines(after))
+}
+
 /**
  * German texts for the labels pdf.js puts on what was added (its `data-l10n-id`s: delete button, resize handles, the
  * text box with its placeholder, pictures, pages): the attributes to set, or null for one the fill view does not show.

@@ -2,7 +2,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EDITOR_MANAGER_METHODS, FOOTER_STORAGE_KEY } from '../../app/utils/pdfAnnotate'
+import { EDITOR_MANAGER_METHODS, EDITOR_MOVE_METHODS, FOOTER_STORAGE_KEY } from '../../app/utils/pdfAnnotate'
 
 /**
  * The parts of pdf.js the fill view (app/components/pdf/FillDialog.vue) relies on beyond pdf.js's typed API. pdfjs-dist
@@ -51,6 +51,28 @@ describe('pdf.js contract of the fill view', () => {
     // The stamp editor keeps a width set before its picture is read (the size of tick, cross and signature).
     expect(lib).toMatch(/#createCanvas\(\) \{[\s\S]{0,300}if \(this\.width\)/)
   })
+
+  it('has what the fill view uses to select, drag, nudge and resize what was added, and to write a text box', async () => {
+    const lib = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const manager = lib.AnnotationEditorUIManager.prototype as unknown as Record<string, unknown>
+    for (const name of EDITOR_MOVE_METHODS) expect(typeof manager[name], name).toBe('function')
+    expect(Object.getOwnPropertyDescriptor(lib.AnnotationEditorUIManager.prototype, 'firstSelectedEditor')?.get).toBeTypeOf('function')
+    const code = source('legacy/build/pdf.mjs')
+    // Every editor (AnnotationEditor): its kind, position and size as shares of the page, made visible again after a change.
+    const editor = /\nclass AnnotationEditor \{[\s\S]*?\n\}\n/.exec(code)?.[0] ?? ''
+    for (const member of ['get editorType() {', 'get propertiesToUpdate() {', 'screenToPageTranslation(x, y) {', 'get parentDimensions() {',
+      'setDims(', 'fixAndSetPosition(', 'isInEditMode() {', 'isSelected = false;']) {
+      expect(editor, member).toContain(member)
+    }
+    // The text box (FreeTextEditor): its lines are elements of `editorDiv`; commit() reads them from there (with undo).
+    const freeText = /\nclass FreeTextEditor extends AnnotationEditor \{[\s\S]*?\n\}\n/.exec(code)?.[0] ?? ''
+    expect(freeText).toContain('this.editorDiv = document.createElement("div")')
+    expect(freeText).toMatch(/\n {2}enableEditMode\(\) \{/)
+    expect(freeText).toMatch(/\n {2}commit\(\) \{[\s\S]{0,300}#extractText\(\)/)
+    expect(freeText).toMatch(/#extractText\(\) \{[\s\S]{0,200}this\.editorDiv\.childNodes/)
+    expect(freeText).toContain('static _type = "freetext"')
+    expect(/\nclass StampEditor extends AnnotationEditor \{[\s\S]{0,2000}static _type = "stamp"/.test(code)).toBe(true)
+  }, 30_000)
 
   it('bundles the decoder and font files pdf.js asks for, and they exist in pdfjs-dist', () => {
     const files = readFileSync(join(import.meta.dirname, '../../app/utils/pdfjsFiles.ts'), 'utf8')

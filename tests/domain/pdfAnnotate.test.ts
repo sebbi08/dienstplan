@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  annotateTools, createPdfjsL10n, createTapTracker, editorModeFor, isEditorLayer, isEditorManager, isTypingTarget, tolerant, fontSizeName, MARK_LINES, nextEditorState, nextZoom, pdfjsTexts,
-  shouldRefit, stampSize, strokeBounds, TAP_SLOP, ZOOMS,
+  annotateTools, arrowDirection, clampMove, createPdfjsL10n, createTapTracker, editorModeFor, FONT_SIZES, gripSide, GRIP_SIZE, HOLD, holdStepPoints, isEditorLayer,
+  isEditorManager, isMoveManager, isTypingTarget, tolerant, fontSizeName, MARK_LINES, nextEditorState, nextTextSize, nextZoom, nudgeDelta, pdfjsTexts,
+  PICTURE_MIN_POINTS, scaledBox, selectionKind, shouldRefit, stampSize, strokeBounds, TAP_SLOP, TEXT_SIZES, textBoxLines, textBoxText, textChanged, ZOOMS,
 } from '../../app/utils/pdfAnnotate'
 
 const MODES = { NONE: 0, FREETEXT: 3, STAMP: 13 }
@@ -168,5 +169,118 @@ describe('filling any PDF: the tools of the fill view', () => {
     expect(await l10n.get('pdfjs-editor-remove-ink-button')).toBe('Löschen')
     expect(await l10n.get('pdfjs-unknown', null, 'fallback')).toBe('fallback')
     expect(await l10n.get(['pdfjs-editor-resizer-top-left', 'pdfjs-unknown'])).toEqual(['Größe ändern', ''])
+  })
+})
+
+describe('filling any PDF: moving, resizing and changing what was added', () => {
+  const page = { left: 0, top: 0, right: 600, bottom: 800 }
+
+  it('offers its own dragging and the bar only when pdf.js has what they use', () => {
+    const fn = () => {}
+    const manager = {
+      getLayer: fn, undo: fn, delete: fn, commitOrRemove: fn, updateParams: fn, setSelected: fn, getEditor: fn, unselectAll: fn,
+      setUpDragSession: fn, dragSelectedEditors: fn, endDragSession: fn, translateSelectedEditors: fn, addCommands: fn, firstSelectedEditor: undefined,
+    }
+    expect(isMoveManager(manager)).toBe(true)
+    const { firstSelectedEditor: _gone, ...noGetter } = manager
+    expect(isMoveManager(noGetter)).toBe(false)
+    expect(isMoveManager({ ...manager, dragSelectedEditors: undefined })).toBe(false)
+    expect(isMoveManager({ ...manager, undo: undefined })).toBe(false)
+    expect(isMoveManager(null)).toBe(false)
+  })
+
+  it('tells a text box from a picture (tick, cross, signature)', () => {
+    expect(selectionKind('freetext')).toBe('text')
+    expect(selectionKind('stamp')).toBe('picture')
+    expect(selectionKind('signature')).toBe('picture')
+    expect(selectionKind('ink')).toBeNull()
+    expect(selectionKind(undefined)).toBeNull()
+  })
+
+  it('keeps a dragged addition inside its page: it stops at the edge', () => {
+    const item = { left: 100, top: 100, right: 150, bottom: 120 }
+    expect(clampMove(item, page, 20, -30)).toEqual({ dx: 20, dy: -30 })
+    expect(clampMove(item, page, -500, -500)).toEqual({ dx: -100, dy: -100 })
+    expect(clampMove(item, page, 1000, 1000)).toEqual({ dx: 450, dy: 680 })
+    // At the edge already: no further, back is fine.
+    const atEdge = { left: 0, top: 0, right: 50, bottom: 20 }
+    expect(clampMove(atEdge, page, -5, -5)).toEqual({ dx: 0, dy: 0 })
+    expect(clampMove(atEdge, page, 5, 5)).toEqual({ dx: 5, dy: 5 })
+    // Partly outside: brought back inside; larger than the page: does not move on that axis.
+    expect(clampMove({ left: -10, top: 0, right: 40, bottom: 20 }, page, 0, 0)).toEqual({ dx: 10, dy: 0 })
+    expect(clampMove({ left: -10, top: 0, right: 700, bottom: 20 }, page, 30, 0)).toEqual({ dx: 0, dy: 0 })
+  })
+
+  it('nudges by small steps with the arrows (Shift: larger), the buttons faster while held', () => {
+    expect(nudgeDelta('left', 1)).toEqual([-1, 0])
+    expect(nudgeDelta('right', 10)).toEqual([10, 0])
+    expect(nudgeDelta('up', 1)).toEqual([0, -1])
+    expect(nudgeDelta('down', 4)).toEqual([0, 4])
+    expect(arrowDirection('ArrowLeft')).toBe('left')
+    expect(arrowDirection('ArrowDown')).toBe('down')
+    expect(arrowDirection('Enter')).toBeNull()
+    expect(holdStepPoints(0)).toBe(1)
+    expect(holdStepPoints(HOLD.fasterAfter - 1)).toBe(1)
+    expect(holdStepPoints(HOLD.fasterAfter)).toBeGreaterThan(1)
+    expect(HOLD.delay).toBeGreaterThan(HOLD.interval)
+  })
+
+  it('makes a text larger or smaller step by step from any size, and stops at the ends', () => {
+    for (const size of Object.values(FONT_SIZES)) expect(TEXT_SIZES).toContain(size)
+    expect(nextTextSize(11, 1)).toBe(12)
+    expect(nextTextSize(11, -1)).toBe(10)
+    expect(nextTextSize(14, 1)).toBe(15)
+    expect(nextTextSize(14, -1)).toBe(13)
+    expect(nextTextSize(40, 1)).toBe(40)
+    expect(nextTextSize(6, -1)).toBe(6)
+    expect(nextTextSize(100, -1)).toBe(40)
+  })
+
+  it('makes a picture larger or smaller around its middle, within the page and not too small', () => {
+    const a4: [number, number] = [595, 842]
+    const box = { x: 0.4, y: 0.5, width: 0.1, height: 0.05 }
+    const larger = scaledBox(box, 1.2, 0, a4)
+    expect(larger.width).toBeCloseTo(0.12)
+    expect(larger.height).toBeCloseTo(0.06)
+    expect(larger.x + larger.width / 2).toBeCloseTo(box.x + box.width / 2)
+    expect(larger.y + larger.height / 2).toBeCloseTo(box.y + box.height / 2)
+    const smaller = scaledBox(box, 1 / 1.2, 0, a4)
+    expect(smaller.width / smaller.height).toBeCloseTo(2)
+    // Never wider than the page.
+    expect(scaledBox({ x: 0, y: 0, width: 0.9, height: 0.1 }, 1.2, 0, a4).width).toBeCloseTo(1)
+    // Never smaller than PICTURE_MIN_POINTS on a side; one that small already stays as it is.
+    const tiny = { x: 0.5, y: 0.5, width: 10 / 595, height: 10 / 842 }
+    const min = scaledBox(tiny, 0.5, 0, a4)
+    expect(min.width * 595).toBeCloseTo(PICTURE_MIN_POINTS, 1)
+    expect(min.height * 842).toBeCloseTo(PICTURE_MIN_POINTS, 1)
+    const smallest = { x: 0.5, y: 0.5, width: 0.01, height: 0.005 }
+    expect(scaledBox(smallest, 0.5, 0, a4)).toEqual(smallest)
+    // Just at the smallest size (rounded): stays, no step that changes nothing visible.
+    expect(scaledBox(min, 1 / 1.2, 0, a4)).toEqual(min)
+    // As wide as the page: larger stays as it is.
+    const full = { x: 0, y: 0.2, width: 1, height: 0.1 }
+    expect(scaledBox(full, 1.2, 0, a4)).toEqual(full)
+    // A turned page: the middle stays (pdf.js counts the position from another corner there).
+    const turned = scaledBox(box, 1.2, 180, a4)
+    expect(turned.x - turned.width / 2).toBeCloseTo(box.x - box.width / 2)
+    expect(turned.y - turned.height / 2).toBeCloseTo(box.y - box.height / 2)
+  })
+
+  it('adds a handle for the finger only to a small addition, below it or above when there is no room', () => {
+    expect(gripSide({ left: 10, top: 10, right: 10 + GRIP_SIZE, bottom: 10 + GRIP_SIZE }, page)).toBeNull()
+    expect(gripSide({ left: 10, top: 10, right: 200, bottom: 26 }, page)).toBe('below')
+    expect(gripSide({ left: 10, top: 10, right: 24, bottom: 24 }, page)).toBe('below')
+    expect(gripSide({ left: 10, top: 770, right: 24, bottom: 784 }, page)).toBe('above')
+  })
+
+  it('hands a typed text to the text box line by line, spaces kept, and reads it back', () => {
+    expect(textBoxLines('Musterstadt, 15.12.2026')).toEqual(['Musterstadt, 15.12.2026'])
+    expect(textBoxLines('Zeile 1\r\nZeile 2\n\nZeile 4\n\n')).toEqual(['Zeile 1', 'Zeile 2', '', 'Zeile 4'])
+    expect(textBoxLines('   \n ')).toEqual([])
+    expect(textBoxText(['Zeile 1', '', 'zwei  Leer'])).toBe('Zeile 1\n\nzwei  Leer')
+    expect(textBoxText(textBoxLines('a  b\nc'))).toBe('a  b\nc')
+    expect(textChanged('Ort, Datum', 'Ort, Datum\n')).toBe(false)
+    expect(textChanged('Ort, Datum', 'Ort, Datum')).toBe(false)
+    expect(textChanged('Ort, Datum', 'Ort,  Datum')).toBe(true)
   })
 })

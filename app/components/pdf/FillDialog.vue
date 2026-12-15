@@ -8,11 +8,11 @@ import { de } from '~/locales/de'
 import { MAX_DOCUMENT_BYTES } from '~/utils/children'
 import { errorMessage } from '~/utils/errors'
 import {
-  annotateToolGroups, createPdfjsL10n, createTapTracker, editorModeFor, FOOTER_STORAGE_KEY, footerAnnotation, isEditorLayer, isEditorManager, isTypingTarget, FONT_SIZES,
-  fillViewLayout, fontSizeName, MARK_LINES, MARK_POINTS, nextEditorState, nextZoom, shouldRefit, shownMoreTool, signatureFallbackPage, signatureFieldRect, signatureFields,
-  signaturePlacement,
-  signatureTargetPage, SIGNATURE_POINTS,
-  stampSize, ZOOMS, type AnnotateTool, type EditorState, type FontSizeName, type MarkKind,
+  annotateToolGroups, arrowDirection, clampMove, createPdfjsL10n, createTapTracker, DRAG_SLOP, editorModeFor, FOOTER_STORAGE_KEY, footerAnnotation, gripSide, HOLD,
+  holdStepPoints, isEditorLayer, isEditorManager, isMoveManager, isTypingTarget, FONT_SIZES, fillViewLayout, fontSizeName, MARK_LINES, MARK_POINTS, nextEditorState,
+  nextTextSize, nextZoom, nudgeDelta, NUDGE_POINTS, PICTURE_STEP, scaledBox, selectionKind, shouldRefit, shownMoreTool, signatureFallbackPage, signatureFieldRect,
+  signatureFields, signaturePlacement, signatureTargetPage, SIGNATURE_POINTS, stampSize, textBoxLines, textBoxText, textChanged, ZOOMS,
+  type AnnotateTool, type Direction, type EditorState, type FontSizeName, type MarkKind, type PageBox, type SelectionKind,
 } from '~/utils/pdfAnnotate'
 import { pdfjsFileOptions } from '~/utils/pdfjsFiles'
 import { defaultDocumentType, fillSaveRequest, fillTitle, usableFolders, type FillKind, type FillSave, type FillSource, type FillTarget } from '~/utils/pdfFill'
@@ -20,8 +20,10 @@ import { defaultDocumentType, fillSaveRequest, fillTitle, usableFolders, type Fi
 /**
  * The fill view for any PDF: pdf.js's own viewer (pages one below the other, page buttons, zoom buttons and pinching)
  * with its form layer for the fields („Felder“) and its annotation editors for what is added anywhere on a page: text
- * boxes („Text“), a tick or a cross (pictures placed with a tap) and a signature (drawn in a pad, then placed and
- * resized). Everything lives only in the document's annotationStorage; „Speichern“ writes it into a copy
+ * boxes („Text“: a tap opens a small dialog to write in, see showTextPanel), a tick or a cross (pictures placed with a
+ * tap) and a signature (drawn in a pad, then placed). What was added is selected with a tap or a click, dragged with the
+ * finger or the mouse, and moved, resized, changed or deleted with the bar under the pages (see pressAddition). Everything
+ * lives only in the document's annotationStorage; „Speichern“ writes it into a copy
  * (saveDocument: the fields with their values, the additions as real PDF annotations) and sends it to the child's
  * record or the personnel file — as a new document (`target`: type or folder, title, date chosen in a small form) or in
  * place of the document it was opened from (`replace`, „Bearbeiten“), which then opens with its additions editable
@@ -104,6 +106,13 @@ const editorsReady = ref(false)
  */
 const editorsUnavailable = ref(false)
 const editorState = ref<EditorState>({ canUndo: false, hasSelection: false })
+/**
+ * pdf.js has what the fill view uses to select, drag and nudge what was added (isMoveManager); without it pdf.js's own
+ * dragging stays and the bar under the pages is not offered.
+ */
+const canMove = ref(false)
+/** What is selected on the page (the bar under the pages): its pdf.js id and whether it is a text or a picture. */
+const selection = ref<{ id: string; kind: SelectionKind } | null>(null)
 const fontSize = ref<FontSizeName>('normal')
 const padOpen = ref(false)
 /** The sign view: a placed signature is wanted, the tools are grouped (annotateToolGroups). */
@@ -130,6 +139,9 @@ const TOOL_ICONS: Record<AnnotateTool, string> = {
   fields: 'i-lucide-text-cursor-input', select: 'i-lucide-mouse-pointer-2', text: 'i-lucide-type', check: 'i-lucide-check',
   cross: 'i-lucide-x', signature: 'i-lucide-signature',
 }
+const ARROW_ICONS: Record<Direction, string> = {
+  left: 'i-lucide-arrow-left', right: 'i-lucide-arrow-right', up: 'i-lucide-arrow-up', down: 'i-lucide-arrow-down',
+}
 
 const containerEl = ref<HTMLDivElement | null>(null)
 const viewerEl = ref<HTMLDivElement | null>(null)
@@ -142,12 +154,51 @@ interface EditorLayer {
   createAndAddNewEditor(point: { offsetX: number; offsetY: number }, isCentered: boolean, data?: Record<string, unknown>):
     { id: string; width: number | null; height: number | null } | null
 }
+/**
+ * What the fill view uses of one addition (pdf.js's AnnotationEditor: a text box or a picture). Position and size are
+ * shares of the page; the methods are checked before use (another pdf.js version may lack one).
+ */
+interface PdfEditor {
+  id: string
+  div: HTMLDivElement | null
+  parent: { div: HTMLDivElement } | null
+  /** „freetext“, „stamp“ … (selectionKind). */
+  editorType?: string
+  isSelected?: boolean
+  x: number
+  y: number
+  width: number
+  height: number
+  rotation?: number
+  pageDimensions: [number, number]
+  parentDimensions?: [number, number]
+  /** A text box: the element with its lines (one element per line). */
+  editorDiv?: HTMLDivElement
+  propertiesToUpdate?: [number, unknown][]
+  isInEditMode?(): boolean
+  enableEditMode?(): boolean
+  commit?(): void
+  setDims?(width: number, height: number): void
+  fixAndSetPosition?(): void
+  screenToPageTranslation?(x: number, y: number): [number, number]
+  _onResized?(): void
+}
 interface EditorManager {
   getLayer(pageIndex: number): EditorLayer | undefined
   undo(): void
   delete(): void
   commitOrRemove(): void
   updateParams(type: number, value: unknown): void
+  // Selecting, dragging, nudging and resizing (isMoveManager checks them before canMove is set).
+  readonly firstSelectedEditor?: PdfEditor
+  setSelected?(editor: PdfEditor): void
+  getEditor?(id: string): PdfEditor | undefined
+  unselectAll?(): void
+  setUpDragSession?(): void
+  dragSelectedEditors?(x: number, y: number): void
+  endDragSession?(): boolean
+  translateSelectedEditors?(x: number, y: number): void
+  addCommands?(command: { cmd: () => void; undo: () => void; mustExec: boolean }): void
 }
 
 let pdfjs: PdfJs | null = null
@@ -213,6 +264,17 @@ function safely<T>(action: () => T): T | undefined {
 function release() {
   generation++
   endPrint()
+  // Dragging, holding an arrow button, the text dialog and the selection end with the document.
+  drag?.abort.abort()
+  drag = null
+  pointersDown.clear()
+  stopHold()
+  clearTimeout(selectionTimer)
+  grip?.remove()
+  grip = null
+  selection.value = null
+  canMove.value = false
+  hideTextPanel()
   abort?.abort()
   abort = null
   editorsReady.value = false
@@ -340,6 +402,8 @@ function start(lib: PdfJs, viewerLib: ViewerLib, doc: PDFDocumentProxy) {
     editorsUnavailable.value = false
     offBySlowStart = false
     editors = manager
+    canMove.value = isMoveManager(manager)
+    if (!canMove.value) console.warn('pdf.js editors: moving with the bar not available, pdf.js\'s own dragging stays')
     editorsReady.value = true
   }
   bus.on('annotationeditoruimanager', ({ uiManager }: { uiManager: EditorManager }) => {
@@ -369,12 +433,15 @@ function start(lib: PdfJs, viewerLib: ViewerLib, doc: PDFDocumentProxy) {
   })
   bus.on('scalechanging', ({ scale }: { scale: number }) => {
     zoom.value = Math.round((scale / baseScale) * 100) / 100
+    // The handle of a small selected addition depends on its size on the screen.
+    scheduleSelectionRefresh()
   })
   // What can be undone or deleted (the event's name differs between pdf.js versions).
   const onStates = ({ details }: { details: { hasSomethingToUndo?: boolean; hasSelectedEditor?: boolean } }) => {
     editorState.value = nextEditorState(editorState.value, details)
     // Undoing or deleting a signature takes it off the page.
     signedCount.value = signaturesOnPage()
+    scheduleSelectionRefresh()
   }
   bus.on('editingstateschanged', onStates)
   bus.on('annotationeditorstateschanged', onStates)
@@ -383,10 +450,24 @@ function start(lib: PdfJs, viewerLib: ViewerLib, doc: PDFDocumentProxy) {
       if (type === lib.AnnotationEditorParamsType.FREETEXT_SIZE && typeof value === 'number') fontSize.value = fontSizeName(value)
     }
   })
-  // pdf.js asks for another mode itself, e.g. when a text box is tapped while choosing: the matching tool, and the
-  // request as it is (with the editor to select or edit, which a bare mode switch would unselect).
+  // pdf.js asks for another mode itself when something added is selected (and for a double click on a text box saved
+  // before, while filling the fields).
   bus.on('switchannotationeditormode', ({ source: _source, ...request }: { source: unknown; mode: number; editId?: string | null }) => {
     if (!editors) return
+    const { FREETEXT, STAMP } = lib.AnnotationEditorType
+    if (canMove.value) {
+      // Selecting keeps the tool: text and pictures are selected, moved and changed with every tool but „Felder“ (a text
+      // with „Bearbeiten“ in its dialog, never typed in on the page).
+      if ((request.mode !== FREETEXT && request.mode !== STAMP) || tool.value !== 'fields') return
+      // From „Felder“: „Auswählen“, with it selected.
+      tool.value = 'select'
+      safely(() => {
+        view.annotationEditorMode = { mode: STAMP, editId: request.editId ?? null } as typeof request
+      })
+      return
+    }
+    // Without the bar (an older pdf.js): the matching tool, and the request as it is (with the editor to select or edit,
+    // which a bare mode switch would unselect).
     if (request.mode === lib.AnnotationEditorType.FREETEXT) tool.value = 'text'
     else if (request.mode === lib.AnnotationEditorType.STAMP) tool.value = 'select'
     else return
@@ -478,7 +559,12 @@ function onResize() {
     if (wanted !== 1) view.currentScale = baseScale * wanted
   }, 200)
 }
-onMounted(() => window.addEventListener('resize', onResize))
+onMounted(() => {
+  window.addEventListener('resize', onResize)
+  // A finger or the mouse let go outside the pages no longer counts (pointersDown).
+  window.addEventListener('pointerup', forgetPointer, true)
+  window.addEventListener('pointercancel', forgetPointer, true)
+})
 
 // ---- adding text, marks and the signature --------------------------------
 /** Switches pdf.js's editor mode and waits until it is there (switching from the fields redraws the pages first). */
@@ -584,22 +670,44 @@ function placePicture(
   return typeof editor.id === 'string' ? editor.id : null
 }
 
+// ---- tapping, dragging and the keyboard on the pages ---------------------
 /**
- * A tap on the free page with „Häkchen“ or „Kreuz“ places the mark there (a tap on an addition selects it instead;
- * pinching, scrolling and dragging place nothing).
+ * The pages' pointer events are taken in the capture phase (before pdf.js's own handlers on the pages): a tap on the free
+ * page with „Häkchen“ or „Kreuz“ places the mark there, with „Text“ it opens the text dialog (instead of pdf.js's text
+ * box); pressing on something added selects and drags it (pressAddition). Pinching, scrolling and dragging place
+ * nothing.
  */
 const taps = createTapTracker()
-const onFreePage = (event: PointerEvent) => (event.target as HTMLElement | null)?.classList?.contains('annotationEditorLayer') ?? false
+/** The pointers (fingers, mouse, pen) down on the pages: dragging is for one only (two fingers pinch). */
+const pointersDown = new Set<number>()
+const onFreePage = (event: Event) => (event.target as HTMLElement | null)?.classList?.contains('annotationEditorLayer') ?? false
 function onPagePointerDown(event: PointerEvent) {
-  taps.press(event.pointerId, { x: event.clientX, y: event.clientY }, onFreePage(event) && !(event.pointerType === 'mouse' && event.button !== 0))
+  pointersDown.add(event.pointerId)
+  const free = onFreePage(event)
+  taps.press(event.pointerId, { x: event.clientX, y: event.clientY }, free && !(event.pointerType === 'mouse' && event.button !== 0))
+  if (pointersDown.size > 1) return endDrag()
+  if (pressAddition(event)) return
+  // „Text“: the tap opens the dialog (onPagePointerUp); pdf.js would make a text box to type in on the page.
+  if (free && tool.value === 'text' && editors) event.stopPropagation()
+}
+/** A pointer that ended anywhere (also outside the pages) no longer counts. */
+function forgetPointer(event: PointerEvent) {
+  pointersDown.delete(event.pointerId)
 }
 function onPagePointerCancel(event: PointerEvent) {
+  forgetPointer(event)
   taps.cancel(event.pointerId)
 }
 async function onPagePointerUp(event: PointerEvent) {
+  forgetPointer(event)
   const tapped = taps.release(event.pointerId, { x: event.clientX, y: event.clientY })
   const target = event.target as HTMLElement | null
   const kind = tool.value
+  if (kind === 'text' && editors && target && onFreePage(event)) {
+    event.stopPropagation()
+    if (tapped) openNewText(target, event)
+    return
+  }
   if (!tapped || !editors || (kind !== 'check' && kind !== 'cross') || !target || !onFreePage(event)) return
   const number = Number(target.closest('.page')?.getAttribute('data-page-number'))
   const layer = safely(() => editors?.getLayer(number - 1))
@@ -607,6 +715,373 @@ async function onPagePointerUp(event: PointerEvent) {
   const file = await markPicture(kind)
   if (!layer || !file) return
   placePicture(layer, point, { file, width: 96, height: 96 }, { width: MARK_POINTS, height: MARK_POINTS })
+}
+
+/** The addition (text box or picture) an event happened on; not pdf.js's resize handles and delete button on it. */
+function editorAt(target: EventTarget | null): PdfEditor | null {
+  if (!canMove.value || !editors || tool.value === 'fields' || !(target instanceof Element)) return null
+  if (target.closest('.resizers, .editToolbar')) return null
+  const div = target.closest('.annotationEditorLayer > [id]')
+  if (!div || !containerEl.value?.contains(div)) return null
+  const editor = safely(() => editors?.getEditor?.(div.id))
+  return editor && selectionKind(editor.editorType) ? editor : null
+}
+
+/**
+ * Pressing on something added: it is selected (frame, bar under the pages) and follows the mouse or the pen at once. A
+ * finger drags only what is selected already – so one finger on the page still scrolls; the first tap selects (the
+ * selected addition takes the finger: touch-action none, see the styles). pdf.js's own selecting and dragging do not run
+ * (they would drag only after a second press, and the page would scroll along).
+ */
+function pressAddition(event: PointerEvent): boolean {
+  const editor = editorAt(event.target)
+  if (!editor || (event.pointerType === 'mouse' && event.button !== 0) || editor.isInEditMode?.()) return false
+  event.stopPropagation()
+  const wasSelected = !!editor.isSelected
+  if (!wasSelected) safely(() => editors?.setSelected?.(editor))
+  scheduleSelectionRefresh()
+  if (event.pointerType !== 'touch' || wasSelected) startDrag(event, editor)
+  return true
+}
+
+interface Drag { pointerId: number; editor: PdfEditor; start: { x: number; y: number }; last: { x: number; y: number }; moving: boolean; abort: AbortController }
+/** The addition being dragged (window listeners, so the pointer may leave it). */
+let drag: Drag | null = null
+
+function startDrag(event: PointerEvent, editor: PdfEditor) {
+  endDrag()
+  const abort = new AbortController()
+  const point = { x: event.clientX, y: event.clientY }
+  drag = { pointerId: event.pointerId, editor, start: point, last: point, moving: false, abort }
+  const options = { capture: true, signal: abort.signal }
+  window.addEventListener('pointermove', onDragMove, options)
+  window.addEventListener('pointerup', onDragEnd, options)
+  window.addEventListener('pointercancel', onDragEnd, options)
+  window.addEventListener('blur', () => endDrag(), options)
+  // Nothing else moves while a finger drags (also where the browser ignores touch-action).
+  if (event.pointerType === 'touch') window.addEventListener('touchmove', onDragTouchMove, { ...options, passive: false })
+}
+function onDragTouchMove(event: TouchEvent) {
+  if (event.touches.length === 1 && event.cancelable) event.preventDefault()
+}
+/** Moves what is selected with the pointer, never past the edge of its page (clampMove). */
+function onDragMove(event: PointerEvent) {
+  const current = drag
+  if (!current || event.pointerId !== current.pointerId) return
+  const point = { x: event.clientX, y: event.clientY }
+  if (!current.moving) {
+    if (Math.hypot(point.x - current.start.x, point.y - current.start.y) < DRAG_SLOP) return
+    current.moving = true
+    safely(() => editors?.setUpDragSession?.())
+  }
+  const div = current.editor.div
+  const page = current.editor.parent?.div
+  if (!div || !page) return
+  const { dx, dy } = clampMove(div.getBoundingClientRect(), page.getBoundingClientRect(), point.x - current.last.x, point.y - current.last.y)
+  if (!dx && !dy) return
+  current.last = { x: current.last.x + dx, y: current.last.y + dy }
+  // pdf.js moves by page pixels (a turned page has other axes than the screen).
+  const [tx, ty] = current.editor.screenToPageTranslation?.(dx, dy) ?? [dx, dy]
+  safely(() => editors?.dragSelectedEditors?.(tx, ty))
+}
+function onDragEnd(event: PointerEvent) {
+  if (drag && event.pointerId === drag.pointerId) endDrag()
+}
+/** Ends a drag; a real move becomes one step to undo (pdf.js's endDragSession) and counts as unsaved. */
+function endDrag() {
+  const current = drag
+  if (!current) return
+  drag = null
+  current.abort.abort()
+  if (current.moving && safely(() => editors?.endDragSession?.())) touched.value = true
+  scheduleSelectionRefresh()
+}
+
+/** A double click (or a double tap) on a text box opens the text dialog; pdf.js would let it be typed in on the page. */
+function onPageDblclick(event: MouseEvent) {
+  const editor = editorAt(event.target)
+  if (!editor) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (selectionKind(editor.editorType) !== 'text') return
+  if (!editor.isSelected) safely(() => editors?.setSelected?.(editor))
+  openEditText(editor)
+}
+
+/**
+ * Keys on the pages while something is selected: the arrows move it (Shift: in large steps), Enter on a text box opens
+ * the text dialog. pdf.js's own arrow keys (it listens on the window) do not run as well.
+ */
+function onPageKeydown(event: KeyboardEvent) {
+  if (!selection.value || event.altKey || event.ctrlKey || event.metaKey) return
+  const target = event.target as HTMLElement | null
+  if (!target || isTypingTarget(target) || target.closest('.resizers, .editToolbar')) return
+  const direction = arrowDirection(event.key)
+  if (direction) {
+    event.preventDefault()
+    event.stopPropagation()
+    nudge(direction, event.shiftKey ? NUDGE_POINTS.big : NUDGE_POINTS.small)
+  }
+  else if (event.key === 'Enter' && selection.value.kind === 'text' && !event.shiftKey) {
+    event.preventDefault()
+    event.stopPropagation()
+    openEditText()
+  }
+}
+
+// ---- the selected addition and the bar under the pages ---------------------
+function selectedEditor(): PdfEditor | null {
+  return (canMove.value ? safely(() => editors?.firstSelectedEditor) : null) ?? null
+}
+
+let selectionTimer: ReturnType<typeof setTimeout> | undefined
+/** pdf.js says only when the selection starts or ends (not when it moves to another addition): looked up after each step. */
+function scheduleSelectionRefresh() {
+  clearTimeout(selectionTimer)
+  selectionTimer = setTimeout(refreshSelection, 0)
+}
+function refreshSelection() {
+  const editor = selectedEditor()
+  const kind = editor ? selectionKind(editor.editorType) : null
+  selection.value = editor && kind && editor.div ? { id: editor.id, kind } : null
+  placeGrip(selection.value ? editor : null)
+}
+
+/** The handle to drag a small selected addition with a finger (inside pdf.js's element of it, so it moves along). */
+let grip: HTMLElement | null = null
+/** Lucide's „move“ icon. */
+const GRIP_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" '
+  + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="m15 19-3 3-3-3"/>'
+  + '<path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/></svg>'
+function placeGrip(editor: PdfEditor | null) {
+  const div = editor?.div
+  const page = editor?.parent?.div
+  const side = div && page ? gripSide(div.getBoundingClientRect(), page.getBoundingClientRect()) : null
+  if (!div || !side) return void grip?.remove()
+  if (!grip) {
+    grip = document.createElement('div')
+    grip.className = 'pdf-fill-grip'
+    grip.title = t.selection.grip
+    grip.setAttribute('aria-hidden', 'true')
+    grip.innerHTML = GRIP_ICON
+  }
+  grip.dataset.side = side
+  if (grip.parentElement !== div) div.append(grip)
+}
+
+/** Moves what is selected by `points` (pdf.js keeps it inside its page; a series of steps is one step to undo). */
+function nudge(direction: Direction, points: number) {
+  const editor = selectedEditor()
+  if (!editor) return
+  const before = [editor.x, editor.y]
+  const [dx, dy] = nudgeDelta(direction, points)
+  safely(() => editors?.translateSelectedEditors?.(dx, dy))
+  if (editor.x !== before[0] || editor.y !== before[1]) touched.value = true
+}
+
+/** Holding an arrow button: a step at once, then more while held (HOLD, holdStepPoints). */
+let holdTimer: ReturnType<typeof setTimeout> | undefined
+function startHold(direction: Direction, event: PointerEvent) {
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  stopHold()
+  let repeat = 0
+  nudge(direction, holdStepPoints(repeat))
+  const next = () => {
+    repeat++
+    nudge(direction, holdStepPoints(repeat))
+    holdTimer = setTimeout(next, HOLD.interval)
+  }
+  holdTimer = setTimeout(next, HOLD.delay)
+}
+function stopHold() {
+  clearTimeout(holdTimer)
+  holdTimer = undefined
+}
+/** The pointer moved already (startHold); a click from the keyboard (Enter, Space) moves one step. */
+function arrowClick(direction: Direction, event: MouseEvent) {
+  if (event.detail === 0) nudge(direction, NUDGE_POINTS.small)
+}
+watch(selection, (now) => {
+  if (!now) stopHold()
+})
+
+/** „Größer“/„Kleiner“: a text one font size up or down (nextTextSize), a picture by PICTURE_STEP around its middle. */
+function resizeSelected(step: 1 | -1) {
+  const lib = pdfjs
+  const editor = selectedEditor()
+  const kind = editor ? selectionKind(editor.editorType) : null
+  if (!lib || !editor || !kind) return
+  if (kind === 'text') {
+    const { FREETEXT_SIZE } = lib.AnnotationEditorParamsType
+    const current = editor.propertiesToUpdate?.find(([type]) => type === FREETEXT_SIZE)?.[1]
+    const size = typeof current === 'number' ? current : FONT_SIZES[fontSize.value]
+    const next = nextTextSize(size, step)
+    if (next === size) return
+    // Applies to the selected text box only (pdf.js), with undo.
+    safely(() => editors?.updateParams(FREETEXT_SIZE, next))
+    touched.value = true
+  }
+  else {
+    safely(() => scalePicture(editor, step > 0 ? PICTURE_STEP : 1 / PICTURE_STEP))
+  }
+  scheduleSelectionRefresh()
+}
+function scalePicture(editor: PdfEditor, factor: number) {
+  const before: PageBox = { x: editor.x, y: editor.y, width: editor.width, height: editor.height }
+  const after = scaledBox(before, factor, editor.rotation ?? 0, editor.pageDimensions)
+  if (after.width === before.width && after.height === before.height) return
+  const apply = (box: PageBox) => {
+    if (!editor.parent || !editor.div) return
+    Object.assign(editor, box)
+    const [width = 0, height = 0] = editor.parentDimensions ?? []
+    // The size in pixels for pdf.js versions that take it; the current one reads it from the editor.
+    editor.setDims?.(box.width * width, box.height * height)
+    editor.fixAndSetPosition?.()
+    editor._onResized?.()
+  }
+  editors?.addCommands?.({ cmd: () => apply(after), undo: () => apply(before), mustExec: true })
+  touched.value = true
+}
+
+function unselect() {
+  safely(() => editors?.unselectAll?.())
+  scheduleSelectionRefresh()
+}
+
+// ---- the text dialog -----------------------------------------------------
+/**
+ * Writing a text: a tap on the page with „Text“ (or „Bearbeiten“ for a selected text box) opens a small dialog with a
+ * large field. It is shown and focused right inside the tap (showTextPanel) – only then does a phone open its keyboard
+ * reliably, which pdf.js's text box on the page (focused a moment later) did not. „Einfügen“ puts the text as a pdf.js
+ * text box at the tapped spot (with the chosen size, in black, lines kept); „Übernehmen“ changes the text box. Typing on
+ * the page itself is not offered (a double click opens the dialog too), so it works the same on every device.
+ */
+const textPanel = reactive({
+  open: false, mode: 'new' as 'new' | 'edit', value: '',
+  /** New text: the page and the tapped spot (in the page's pixels at `scale`). */
+  pageIndex: 0, point: { offsetX: 0, offsetY: 0 }, scale: 1,
+  /** Changing a text: its text box. */
+  editorId: '',
+})
+const textPanelEl = ref<HTMLDivElement | null>(null)
+const textAreaEl = ref<HTMLTextAreaElement | null>(null)
+
+function showTextPanel(state: Omit<typeof textPanel, 'open'>) {
+  Object.assign(textPanel, state, { open: true })
+  const panel = textPanelEl.value
+  const area = textAreaEl.value
+  if (!panel || !area) return
+  // Shown and focused right away, still inside the tap or click (Vue would show the panel only a moment later).
+  panel.style.display = ''
+  area.value = state.value
+  area.focus({ preventScroll: true })
+  area.setSelectionRange(area.value.length, area.value.length)
+}
+function hideTextPanel() {
+  textPanel.open = false
+}
+
+/** A tap on the free page with „Text“: the dialog for a new text at that spot. */
+function openNewText(target: HTMLElement, event: PointerEvent) {
+  const number = Number(target.closest('.page')?.getAttribute('data-page-number'))
+  if (!number) return
+  safely(() => editors?.unselectAll?.())
+  showTextPanel({
+    mode: 'new', value: '', pageIndex: number - 1, point: { offsetX: event.offsetX, offsetY: event.offsetY }, scale: viewer?.currentScale ?? 1,
+    editorId: '',
+  })
+}
+/** Enter on the page with „Text“ (keyboard): the dialog for a new text in the middle of the page in view. */
+function openNewTextInView() {
+  const index = pageNumber.value - 1
+  const layer = safely(() => editors?.getLayer(index))
+  if (!layer) return
+  showTextPanel({ mode: 'new', value: '', pageIndex: index, point: visibleMiddle(layer), scale: viewer?.currentScale ?? 1, editorId: '' })
+}
+/** „Bearbeiten“: the dialog with the text of the selected text box. */
+function openEditText(editor = selectedEditor()) {
+  if (!editor || selectionKind(editor.editorType) !== 'text') return
+  showTextPanel({ mode: 'edit', value: readText(editor), editorId: editor.id, pageIndex: 0, point: { offsetX: 0, offsetY: 0 }, scale: 1 })
+}
+
+function confirmText() {
+  const { mode, value, pageIndex, point, scale, editorId } = textPanel
+  hideTextPanel()
+  if (mode === 'edit') changeText(editorId, value)
+  else void insertText(pageIndex, point, scale, value)
+}
+function cancelText() {
+  hideTextPanel()
+}
+/** Keys in the dialog stay there (pdf.js listens on the window: Backspace would delete what is selected on the page). */
+function onTextKeydown(event: KeyboardEvent) {
+  if (event.key === 'Tab') return
+  event.stopPropagation()
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    cancelText()
+  }
+  else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault()
+    confirmText()
+  }
+}
+
+/** The text of a text box (one element per line, see textBoxLines). */
+function readText(editor: PdfEditor): string {
+  return textBoxText([...(editor.editorDiv?.childNodes ?? [])].map(node => node.textContent))
+}
+/** Puts the text into a text box as pdf.js shows typed lines, and lets pdf.js take it over (commit: size, undo). */
+function writeText(editor: PdfEditor, text: string) {
+  const box = editor.editorDiv
+  if (!(box instanceof HTMLElement) || typeof editor.enableEditMode !== 'function' || typeof editor.commit !== 'function') {
+    throw new Error('the text box lacks what the text dialog uses')
+  }
+  editor.enableEditMode()
+  box.replaceChildren(...textBoxLines(text).map((line) => {
+    const row = document.createElement('div')
+    row.append(line ? document.createTextNode(line) : document.createElement('br'))
+    return row
+  }))
+  editor.commit()
+  touched.value = true
+  // Selected afterwards, so it can be moved at once (pdf.js does not select it by itself).
+  editors?.setSelected?.(editor)
+}
+
+/** „Einfügen“: a new text box at the tapped spot, with the chosen size, in black; it is selected afterwards (pdf.js). */
+async function insertText(pageIndex: number, point: { offsetX: number; offsetY: number }, scale: number, text: string) {
+  const lib = pdfjs
+  if (!lib || !editors || !textBoxLines(text).length) return
+  // A text box is made in pdf.js's text mode (the tool „Text“ has it; a quick tap may come before the switch is done).
+  await editorMode(lib.AnnotationEditorType.FREETEXT)
+  const layer = await pageLayer(pageIndex)
+  if (!layer || !editors) return
+  if (!isEditorLayer(layer)) return disableEditors('the page layer cannot take a text box')
+  // The tapped spot at the current zoom.
+  const factor = (viewer?.currentScale ?? scale) / scale
+  safely(() => {
+    editors?.unselectAll?.()
+    textDefaults(lib)
+    const editor = layer.createAndAddNewEditor({ offsetX: point.offsetX * factor, offsetY: point.offsetY * factor }, false) as PdfEditor | null
+    if (editor) writeText(editor, text)
+  })
+  scheduleSelectionRefresh()
+}
+/** „Übernehmen“: the changed text into its box; an emptied one is deleted (both undoable). */
+function changeText(editorId: string, text: string) {
+  const editor = safely(() => editors?.getEditor?.(editorId))
+  if (!editor?.parent || !textChanged(readText(editor), text)) return
+  if (!textBoxLines(text).length) {
+    safely(() => {
+      editors?.setSelected?.(editor)
+      editors?.delete()
+    })
+  }
+  else {
+    safely(() => writeText(editor, text))
+  }
+  scheduleSelectionRefresh()
 }
 
 /** The middle of the visible part of a page's layer, in the layer's own coordinates (as pdf.js places a new picture). */
@@ -739,16 +1214,18 @@ function undo() {
 
 /**
  * Enter or Space in the pages (the free page, a selected tick or signature, the scroll box) would make pdf.js's picture
- * editor ask for any image file; the fill view only places its own tick, cross and signature. Typing in a field or a
- * text box is left alone; an editor's own Enter handling runs on the editor before this.
+ * editor ask for any image file, and with „Text“ make a text box to type in on the page; the fill view only places its
+ * own tick, cross and signature, and texts come from the text dialog: Enter with „Text“ opens it (nothing selected).
+ * Typing in a field is left alone; an editor's own Enter handling runs on the editor before this.
  */
 function onViewKeydown(event: KeyboardEvent) {
-  if ((event.key !== 'Enter' && event.key !== ' ') || !['select', 'check', 'cross'].includes(tool.value)) return
+  if ((event.key !== 'Enter' && event.key !== ' ') || !['select', 'text', 'check', 'cross'].includes(tool.value)) return
   const target = event.target as HTMLElement | null
   if (!target || !containerEl.value?.contains(target)) return
   if (isTypingTarget(target)) return
   event.preventDefault()
   event.stopPropagation()
+  if (tool.value === 'text' && event.key === 'Enter' && !editorState.value.hasSelection) openNewTextInView()
 }
 
 /** A text box being typed in is finished first, so saving and printing take what is on screen. */
@@ -791,6 +1268,8 @@ async function ask(message: string, confirmLabel: string, danger: boolean): Prom
 
 async function requestClose() {
   if (busy.value || asking) return
+  // Esc (or the modal's own closing) while the text dialog is open closes only the text dialog.
+  if (textPanel.open) return cancelText()
   recheckTouched()
   if (touched.value && !(await ask(t.unsavedConfirm, t.unsavedLeave, true))) return
   touched.value = false
@@ -1029,6 +1508,8 @@ watch(open, (isOpen) => {
 }, { immediate: true })
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
+  window.removeEventListener('pointerup', forgetPointer, true)
+  window.removeEventListener('pointercancel', forgetPointer, true)
   clearTimeout(resizeTimer)
   endPrint()
   release()
@@ -1056,7 +1537,7 @@ const hintShown = computed(() => (signing.value && signedCount.value > 0 && prop
         pictures on the page and block copying in the inputs. Stopped here (the browser's own copy and paste stay).
       -->
       <div
-        class="flex h-full min-h-0 flex-col bg-gray-100" @copy.stop @cut.stop @paste.stop @dragover.prevent.stop @drop.prevent.stop
+        class="relative flex h-full min-h-0 flex-col bg-gray-100" @copy.stop @cut.stop @paste.stop @dragover.prevent.stop @drop.prevent.stop
         @keydown="onViewKeydown"
       >
         <header class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-3 py-2">
@@ -1147,11 +1628,81 @@ const hintShown = computed(() => (signing.value && signedCount.value > 0 && prop
           <p v-else-if="status === 'failed'" class="p-4 text-sm text-red-700" role="alert">{{ t.failed }}</p>
           <!-- pdf.js's viewer needs an absolutely placed scroll box with the pages' box as its first child. -->
           <div
-            v-show="status === 'ready'" ref="containerEl" class="pdf-fill-view absolute inset-0 overflow-auto"
-            @pointerdown="onPagePointerDown" @pointerup="onPagePointerUp" @pointercancel="onPagePointerCancel"
+            v-show="status === 'ready'" ref="containerEl" class="pdf-fill-view absolute inset-0 overflow-auto" :class="{ 'pdf-fill-movable': canMove }"
+            @pointerdown.capture="onPagePointerDown" @pointerup.capture="onPagePointerUp" @pointercancel.capture="onPagePointerCancel"
+            @dblclick.capture="onPageDblclick" @keydown.capture="onPageKeydown" @focusin="scheduleSelectionRefresh"
           >
             <div ref="viewerEl" class="pdfViewer" />
           </div>
+        </div>
+
+        <!--
+          What is selected on the page: move it with the arrows (held: further), make it larger or smaller, change a text,
+          delete it. The buttons are large enough for a finger; pressing them does not take the focus from the page (the
+          arrow keys keep working there).
+        -->
+        <div
+          v-if="status === 'ready' && selection" role="toolbar" :aria-label="t.selection.label"
+          class="flex flex-wrap items-center justify-center gap-1 border-t border-gray-200 bg-white px-2 py-1.5"
+        >
+          <div class="flex items-center gap-1">
+            <UButton
+              v-for="direction in (['left', 'up', 'down', 'right'] as const)" :key="direction" size="lg" color="neutral" variant="outline"
+              :icon="ARROW_ICONS[direction]" :aria-label="t.selection.move[direction]" :title="t.selection.move[direction]" class="pdf-fill-hold"
+              @pointerdown="startHold(direction, $event)" @mousedown.prevent @pointerup="stopHold" @pointerleave="stopHold" @pointercancel="stopHold"
+              @contextmenu.prevent @click="arrowClick(direction, $event)"
+            />
+          </div>
+          <span class="mx-1 h-6 w-px shrink-0 bg-gray-200" aria-hidden="true" />
+          <UButton
+            size="lg" color="neutral" variant="ghost" icon="i-lucide-minus" :label="t.selection.smaller" :aria-label="t.selection.smallerLabel"
+            :title="t.selection.smallerLabel" :ui="{ label: 'max-sm:sr-only' }" @mousedown.prevent @click="resizeSelected(-1)"
+          />
+          <UButton
+            size="lg" color="neutral" variant="ghost" icon="i-lucide-plus" :label="t.selection.larger" :aria-label="t.selection.largerLabel"
+            :title="t.selection.largerLabel" :ui="{ label: 'max-sm:sr-only' }" @mousedown.prevent @click="resizeSelected(1)"
+          />
+          <UButton
+            v-if="selection.kind === 'text'" size="lg" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="t.selection.edit"
+            :aria-label="t.selection.editLabel" :title="t.selection.editLabel" @click="openEditText()"
+          />
+          <UButton
+            size="lg" color="neutral" variant="ghost" icon="i-lucide-trash-2" :label="t.deleteItem" :title="t.deleteItemHint"
+            :ui="{ label: 'max-sm:sr-only' }" @mousedown.prevent @click="deleteSelected"
+          />
+          <UButton size="lg" color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="t.selection.done" :title="t.selection.done" @click="unselect" />
+          <p class="w-full text-center text-xs text-gray-600 max-sm:hidden">{{ t.selection.moveHint }}</p>
+        </div>
+
+        <!--
+          The text dialog (showTextPanel): part of the page, not a separate modal, so it can be shown and focused within
+          the tap itself (the phone's keyboard opens). Above everything of the fill view; at the top, clear of the keyboard.
+        -->
+        <div
+          v-show="textPanel.open" ref="textPanelEl" class="absolute inset-0 z-50 flex items-start justify-center bg-black/40 p-3 sm:items-center"
+          @pointerdown.self.prevent @keydown="onTextKeydown"
+        >
+          <form
+            role="dialog" aria-modal="true" aria-labelledby="pdf-fill-text-title" class="w-full max-w-lg rounded-lg bg-white p-4 shadow-xl"
+            @submit.prevent="confirmText"
+          >
+            <h3 id="pdf-fill-text-title" class="mb-2 font-semibold">{{ textPanel.mode === 'edit' ? t.textDialog.editTitle : t.textDialog.newTitle }}</h3>
+            <label for="pdf-fill-text-input" class="sr-only">{{ t.textDialog.label }}</label>
+            <!-- At least 16 px: a phone would zoom in on a smaller text field. -->
+            <textarea
+              id="pdf-fill-text-input" ref="textAreaEl" v-model="textPanel.value" rows="4" maxlength="2000" autocomplete="off"
+              autocapitalize="sentences" class="block w-full resize-y rounded-md border border-gray-300 p-2 text-base focus:border-primary focus:outline-2 focus:outline-primary"
+            />
+            <p class="mt-1 text-xs text-gray-600">{{ textPanel.mode === 'edit' ? t.textDialog.editHint : t.textDialog.hint }}</p>
+            <div class="mt-3 flex flex-wrap justify-end gap-2">
+              <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="cancelText" />
+              <UButton
+                type="submit" :icon="textPanel.mode === 'edit' ? 'i-lucide-check' : 'i-lucide-type'"
+                :label="textPanel.mode === 'edit' ? t.textDialog.apply : t.textDialog.insert"
+                :disabled="textPanel.mode === 'new' && !textPanel.value.trim()"
+              />
+            </div>
+          </form>
         </div>
       </div>
 
@@ -1226,6 +1777,57 @@ const hintShown = computed(() => (signing.value && signedCount.value > 0 && prop
 }
 .pdf-fill-view .annotationLayer :is(.popupAnnotation, .popup) {
   display: none;
+}
+/*
+ * What is selected: a clear frame (outline and shadow do not change its size, which pdf.js measures), and it takes the
+ * finger (no scrolling or zooming while dragging it). Not selected, a text box lets one finger scroll the page like
+ * everything else (pdf.js would take the finger there too).
+ */
+.pdf-fill-view .annotationEditorLayer .selectedEditor {
+  outline: 2px solid var(--ui-primary) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--ui-primary) 20%, transparent);
+  touch-action: none;
+}
+.pdf-fill-view .annotationEditorLayer .freeTextEditor:not(.selectedEditor) {
+  touch-action: pan-x pan-y;
+}
+/* With the bar under the pages (canMove) pdf.js's small delete button at the addition is not needed (and the handle
+   would cover it). */
+.pdf-fill-view.pdf-fill-movable .editToolbar {
+  display: none !important;
+}
+/* The handle to drag a small selected addition with a finger (placeGrip): at least 44 × 44 px, below or above it. */
+.pdf-fill-view .pdf-fill-grip {
+  position: absolute;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--ui-primary);
+  color: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  cursor: move;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+}
+.pdf-fill-view .pdf-fill-grip[data-side='below'] {
+  top: calc(100% + 8px);
+}
+.pdf-fill-view .pdf-fill-grip[data-side='above'] {
+  bottom: calc(100% + 8px);
+}
+/* The arrow buttons are held down: no scrolling, text selection or long-press menu on them. */
+.pdf-fill-hold {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* Printing the filled form: only the rendered pages, one per sheet. */

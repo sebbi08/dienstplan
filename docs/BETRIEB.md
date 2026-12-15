@@ -4035,17 +4035,32 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
   volle Breite). Am Handy und am Tablet geht das auch mit zwei Fingern (auseinanderziehen bzw. zusammenschieben).
 - **Werkzeuge** (Leiste über der Seite; der grüne Knopf ist das gewählte Werkzeug, darunter steht ein kurzer Hinweis):
   - **Felder** (nur bei Vorlagen mit Formularfeldern): Felder antippen und ausfüllen.
-  - **Text**: Auf die Stelle tippen, an die der Text soll, und schreiben. Die **Schriftgröße** (klein, normal, groß)
-    gilt für neue Texte und für den gerade ausgewählten Text.
+  - **Text**: Auf die Stelle tippen, an die der Text soll. Es öffnet sich ein Feld zum Schreiben (am Handy geht dabei
+    die Tastatur auf). Text schreiben – auch mehrere Zeilen – und **Einfügen** tippen: Der Text steht dann an der
+    angetippten Stelle (**Abbrechen** fügt nichts ein; am Computer geht auch Strg+Enter bzw. Esc). Die **Schriftgröße**
+    (klein, normal, groß) gilt für neue Texte und für den gerade ausgewählten Text. Direkt auf der Seite tippt man nicht
+    – auch am Computer nicht –, damit es auf jedem Gerät gleich geht und die Handy-Tastatur zuverlässig aufgeht.
   - **Häkchen** und **Kreuz**: Auf die Stelle tippen – das Zeichen erscheint dort. So kannst du mehrere setzen.
   - **Unterschrift**: Es öffnet sich ein weißes Feld. Darin mit dem Finger, einem Stift oder der Maus unterschreiben
-    (**Neu anfangen** wischt es leer) und **Einfügen** tippen. Die Unterschrift erscheint in der Mitte der Seite; schieb
-    sie an ihren Platz, an den Ecken änderst du die Größe.
-  - **Auswählen**: Etwas Eingefügtes antippen wählt es aus (bei einem Text wechselt die App dabei zum Werkzeug
-    **Text**). Danach verschiebst du es durch Ziehen, an den Ecken änderst du die Größe, oder du löschst es. Einen Text
-    änderst du, indem du ihn zweimal antippst.
-  - **Löschen** entfernt, was gerade ausgewählt ist (ebenso der kleine Papierkorb daneben), **Rückgängig** nimmt den
-    letzten Schritt beim Einfügen, Verschieben oder Löschen zurück.
+    (**Neu anfangen** wischt es leer) und **Einfügen** tippen. Die Unterschrift erscheint in der Mitte der Seite; bring
+    sie wie unten beschrieben an ihren Platz.
+  - **Auswählen**: wählt aus, ohne etwas Neues einzufügen (ein Tipp auf die freie Seite hebt die Auswahl auf).
+  - **Verschieben, Größe, Ändern**: Mit jedem Werkzeug außer **Felder** wählt ein Tipp (oder Klick) auf etwas
+    Eingefügtes es aus – das Werkzeug bleibt dabei. Es bekommt einen farbigen Rahmen, und unter der Seite erscheint eine
+    Leiste.
+    - **Ziehen**: Mit der Maus gleich ziehen; mit dem Finger erst antippen, dann ziehen. Ein kleines Häkchen, Kreuz
+      oder ein kurzer Text bekommt dafür einen runden Griff darunter (oder darüber), groß genug für den Finger.
+      Solange du ziehst, bewegt sich die Seite nicht; über den Rand der Seite geht es nicht hinaus. Was nicht
+      ausgewählt ist, lässt die Seite mit einem Finger weiter wischen; mit zwei Fingern zoomst du wie sonst.
+    - Die **Leiste unter der Seite**: die **Pfeile** schieben in kleinen Schritten (gedrückt halten schiebt weiter, nach
+      einer Weile schneller), **Kleiner** und **Größer** ändern die Größe (bei einem Text die Schriftgröße),
+      **Bearbeiten** (nur bei Text) öffnet das Feld mit dem Text – **Übernehmen** ändert ihn, ein leeres Feld löscht den
+      Text –, **Löschen** entfernt es, das ✕ hebt die Auswahl auf. Die Anfasser an den Ecken (Maus) und das
+      Auseinanderziehen mit zwei Fingern auf dem Ausgewählten ändern die Größe ebenfalls.
+    - **Am Computer**: Pfeiltasten schieben (mit Umschalt in großen Schritten), Enter oder ein Doppelklick auf einen
+      Text öffnet ihn zum Ändern, Entf löscht.
+  - **Löschen** entfernt, was gerade ausgewählt ist, **Rückgängig** nimmt den
+    letzten Schritt beim Einfügen, Ändern, Verschieben, bei der Größe oder beim Löschen zurück.
 - **Drucken** druckt die Seiten mit allen Eingaben, **ohne** etwas zu speichern.
 - **Speichern** legt die ausgefüllte Vorlage als neues Dokument ab:
   - **bei einem Kind** in der Kinderakte unter **Dokumente**. Du wählst die **Art** (vorgeschlagen: die Art mit dem
@@ -4060,7 +4075,7 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
 - **Die Vorlage selbst ändert sich nie.** Die Eingaben bleiben nur auf dem Gerät, bis du speicherst.
 - **Bearbeiten**: Jedes gespeicherte PDF in der Kinderakte bzw. Personalakte hat den Knopf **Bearbeiten**. Es öffnet
   sich mit den bisherigen Eingaben; was mit der App eingefügt wurde (Text, Häkchen, Kreuz, Unterschrift), lässt sich
-  mit **Auswählen** bzw. **Text** wieder verschieben, ändern oder löschen. **Speichern** ersetzt dann die Datei dieses
+  antippen und wieder verschieben, ändern oder löschen (siehe oben „Verschieben, Größe, Ändern“). **Speichern** ersetzt dann die Datei dieses
   Dokuments. Art, Bezeichnung, das Datum des Dokuments (und das Fach) bleiben, „hochgeladen von … am …“ zeigt danach,
   wer zuletzt gespeichert hat und wann. Das Speichern zählt wie ein neues Hochladen: Muss nach einem Gruppenwechsel
   oder für einen Vertrag ein Dokument dieser Art neu eingereicht werden, gilt es damit als eingereicht. Das darf, wer
@@ -4097,7 +4112,10 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
   einen eigenen PR an, der nie automatisch gemergt wird. Vor dem
   Mergen: `npm test` (der Test `pdfjsContract` prüft die genutzten Teile) und die Ansicht von Hand ausprobieren
   (Vorlage ausfüllen mit Feldern, Text, Häkchen, Unterschrift, Speichern, danach **Bearbeiten** und Drucken; dazu
-  ein eingescanntes PDF ansehen).
+  ein eingescanntes PDF ansehen; am Handy: Text eintippen, etwas mit dem Finger ziehen, Pfeile, Größer/Kleiner). Das
+  Ziehen, die Leiste unter der Seite und das Textfeld nutzen weitere solche Teile (`EDITOR_MOVE_METHODS` in
+  `app/utils/pdfAnnotate.ts`, ebenfalls in `pdfjsContract` geprüft); fehlen sie in einer neuen pdf.js-Version, bleibt
+  das Ziehen von pdf.js selbst und die Leiste fehlt.
 
 ### Zum Unterschreiben senden
 
@@ -4135,8 +4153,9 @@ Tablet; die unterschriebene Kopie kommt in ihre Personalakte.
   Unterschrieben wird **in 2 Schritten**: (1) der große Knopf **Unterschreiben** öffnet das weiße Feld, du unterschreibst
   mit dem Finger und tippst auf **Einfügen** – die App setzt die Unterschrift an die vorgesehene Stelle (das erste
   sichtbare Unterschriftsfeld des PDFs, wenn es eines hat – unsichtbare digitale Signaturfelder zählen nicht –, sonst unten
-  rechts auf die letzte Seite, über die Zeile „Elektronisch unterschrieben von …“) und zeigt sie dort; ziehen verschiebt
-  sie, an den Ecken änderst du die Größe. Lässt sich diese Seite nicht rechtzeitig anzeigen (sehr langes PDF, langsames
+  rechts auf die letzte Seite, über die Zeile „Elektronisch unterschrieben von …“) und zeigt sie dort; antippen und
+  ziehen verschiebt sie, die Leiste unter der Seite hat dafür auch Pfeile und **Größer**/**Kleiner** (siehe
+  „Verschieben, Größe, Ändern“ in Abschnitt 19). Lässt sich diese Seite nicht rechtzeitig anzeigen (sehr langes PDF, langsames
   Handy), kommt die Unterschrift auf die Seite, die vorher zu sehen war; klappt auch das nicht, bietet die Meldung
   **Erneut einfügen** an – die gezeichnete Unterschrift bleibt erhalten, neu zeichnen muss man nicht. (2) **Absenden**
   fragt noch einmal: „Ich unterschreibe dieses Dokument mit meiner gezeichneten Unterschrift.“ Ohne gesetzte Unterschrift

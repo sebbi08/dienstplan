@@ -121,6 +121,8 @@ offenen Dokumente).
 
 1. Tippe auf **„Öffnen und unterschreiben“**.
 2. Tippe auf **„Unterschreiben“**, unterschreib mit dem Finger im weißen Feld und tippe auf **„Einfügen“**.
+   Sitzt die Unterschrift nicht richtig, tippe sie an und zieh sie an ihren Platz – oder schieb sie mit den Pfeilen
+   unter der Seite. Dort gibt es auch **Größer** und **Kleiner**.
 3. Tippe auf **„Absenden“** und bestätige.
 
 Das geht auch am Kita-Tablet: auf der Startseite **Zu unterschreiben**, Namen antippen, PIN eingeben. Danach kannst du

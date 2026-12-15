@@ -14,6 +14,19 @@ Arten nebeneinander in denselben Kategorien:
 
 Mitarbeitende finden **Dokumente** unter **Meins** und können die Vorlagen dort nur lesen.
 
+## PDF in der App ausfüllen
+
+Mit **Ausfüllen** öffnet sich das PDF groß. Die Werkzeuge stehen über der Seite:
+
+- **Text schreiben:** **Text** wählen, auf die Stelle tippen, im Feld schreiben (auch mehrere Zeilen) und **Einfügen**
+  tippen.
+- **Häkchen oder Kreuz:** das Werkzeug wählen und auf die Stelle tippen.
+- **Verschieben:** Antippen, was du eingefügt hast – es bekommt einen Rahmen –, dann mit dem Finger oder der Maus
+  ziehen. Bei kleinen Zeichen hilft der runde Griff darunter. Feiner geht es mit den **Pfeilen** unter der Seite
+  (gedrückt halten schiebt weiter).
+- **Größer, Kleiner, Löschen** stehen in derselben Leiste; bei einem Text ändert **Bearbeiten** den Text.
+- **Rückgängig** nimmt den letzten Schritt zurück. **Speichern** legt das ausgefüllte PDF in der Akte ab.
+
 ## Zum Unterschreiben senden
 
 Du kannst Mitarbeitenden ein PDF zum Unterschreiben in der App schicken, zum Beispiel eine Belehrung oder eine
