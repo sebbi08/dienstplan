@@ -916,6 +916,9 @@ stimmen, oder weil sie für einen Rechtsstreit gebraucht werden), setzt der **Tr
     löschen“ lässt sie aus. Erst wenn der Träger den Vermerk aufhebt, ist sie wieder löschbar. Die **alten
     Einträge** einer Einrichtung (Anwesenheiten, Zeiterfassung) dieser Person werden ebenfalls nicht mitgelöscht
     und nicht mitgezählt, solange der Vermerk gesetzt ist.
+    **Achtung Führungszeugnis:** Der Vermerk hält auch den Vermerk zum erweiterten Führungszeugnis fest, den das Gesetz
+    sonst zu einer festen Frist löschen lässt (§ 72a Abs. 5 SGB VIII). Den Sperrvermerk daher nur so lange setzen wie
+    nötig, und die Frist des Führungszeugnisses mit der bzw. dem Datenschutzbeauftragten abstimmen.
 - **Protokoll und Auskunft:** Setzen, Ändern des Grunds und Aufheben stehen im **Zugriffsprotokoll** („Sperrvermerk
   (Verarbeitung eingeschränkt)“ mit „gesetzt“, „geändert“, „aufgehoben“). Die Datenauskunft (Export) enthält Datum,
   Grund und Namen des Vermerks.
