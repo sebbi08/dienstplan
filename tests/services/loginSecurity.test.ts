@@ -19,7 +19,7 @@ import { createUser, listUsers, resetPassword, resetTwoFactor, updateUser } from
 import { saveBundleOverride } from '../../server/services/permissions'
 import { deleteImmediateData } from '../../server/services/employeeDeletion'
 import { verifyEmployeePin } from '../../server/services/terminal'
-import { addDays } from '../../shared/domain/dates'
+import { addDays, todayIso } from '../../shared/domain/dates'
 import { idleLogoutApplies, IDLE_LOGOUT_MINUTES } from '../../shared/domain/loginSecurity'
 import type { SessionUser } from '../../shared/types/api'
 import { addEmployee, addUser, createTestDb, errorCode, TEST_PASSWORD } from '../helpers/fixtures'
@@ -60,8 +60,8 @@ function logged(action: string) {
 describe('the transition period', () => {
   it('is written once by the migration: 14 days after the update', () => {
     const deadline = twoFactorDeadline(db)!
-    const today = new Date().toISOString().slice(0, 10)
-    expect(deadline).toBe(addDays(today as never, 14))
+    const today = todayIso()
+    expect(deadline).toBe(addDays(today, 14))
   })
 
   it('shows a Träger or Leitung account of the update a banner until the deadline, then requires the setup', () => {
