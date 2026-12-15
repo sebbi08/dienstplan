@@ -3079,7 +3079,7 @@ export const de = {
     since: (date: string, by: string) => `Seit ${date}, gesetzt von ${by || 'dem Träger'}.`,
     reason: 'Grund',
     reasonPlaceholder: 'z. B. Richtigkeit der Daten wird geprüft',
-    childHint: 'Nur der Träger kann diese Akte jetzt ändern. Alle anderen – auch am Tablet – sehen sie weiter, aber nur zum Lesen: Kontakte, Notfallnummern, Abholberechtigte, Allergien und Gesundheit bleiben für die Aufsicht sichtbar. Kommen und Gehen trägt man in der Anwesenheit weiter ein, Unfallberichte schreibt man wie bisher.',
+    childHint: 'Nur der Träger kann diese Akte jetzt ändern. Alle anderen – auch am Tablet – sehen sie weiter zum Lesen (Kontakte, Notfallnummern, Abholberechtigte, Allergien, Gesundheit). Anwesenheit und Unfallberichte trägt man wie bisher ein.',
     employeeHint: 'Nur der Träger kann diese Personalakte jetzt ändern. Die Zeiterfassung läuft weiter: Stempeln, PIN setzen und „PIN freischalten“ gehen wie bisher.',
     set: 'Verarbeitung einschränken',
     changeReason: 'Grund ändern',

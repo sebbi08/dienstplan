@@ -12,6 +12,7 @@ import { toSessionUser } from '../../server/services/auth'
 import { createFacility } from '../../server/services/facilities'
 import { createGroup } from '../../server/services/groups'
 import { saveBundleOverride } from '../../server/services/permissions'
+import { getRetentionSettings, setRetentionSettings } from '../../server/services/retentionSettings'
 import type { PermissionKey } from '../../shared/domain/permissions'
 import { isStaffRole } from '../../shared/domain/roles'
 import type { Role, SessionUser } from '../../shared/types/api'
@@ -82,6 +83,14 @@ export function addUser(
  */
 export function allowChildEditing(db: Db, userId: number): void {
   saveBundleOverride(db, userId, 'childrenEdit', 'grant', 'group')
+}
+
+/**
+ * „Mitarbeiter endgültig löschen“ by „Leitung und Träger“ in the facility: the default is „nur Träger“ (Art. 25 DSGVO),
+ * so a test whose Leitung deletes a person who left turns it on first.
+ */
+export function allowLeitungDelete(db: Db, facilityId = 1): void {
+  setRetentionSettings(db, facilityId, { ...getRetentionSettings(db, facilityId), employeeDelete: 'managers' })
 }
 
 /** The account plans and decides leave (the exception „planen und genehmigen“), as a chosen planner did before. */

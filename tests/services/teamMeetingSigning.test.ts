@@ -11,7 +11,7 @@ import {
 import { setPin } from '../../server/services/terminal'
 import { MAX_PIN_ATTEMPTS } from '../../shared/domain/pin'
 import type { SessionUser, TeamMeetingHeader } from '../../shared/types/api'
-import { addEmployee, addFacility, addUser, createTestDb } from '../helpers/fixtures'
+import { addEmployee, addFacility, addUser, allowLeitungDelete, createTestDb } from '../helpers/fixtures'
 
 const NOW = new Date('2026-10-20T08:00:00Z')
 const LATER = new Date('2026-10-20T09:00:00Z')
@@ -185,6 +185,8 @@ describe('team meeting participants', () => {
     expect(listTeamMeetings(db, tablet, { year: 2026 }, LATER).meetings[0]!.signers.map(signer => signer.left))
       .toEqual([true, false, false])
     // One deleted for good is no employee any more and only named (employeeId null).
+    // „Leitung und Träger“ may delete (the default is „nur Träger“).
+    allowLeitungDelete(db)
     deleteLeftEmployee(db, leitungUser, 1, anna, 'Anna', '2026-10-20')
     expect(signers(id)[0]).toEqual(open(null, 'Anna'))
   })
@@ -192,6 +194,8 @@ describe('team meeting participants', () => {
   it('keeps the name when the employee is deleted for good', () => {
     const id = create([anna, berta])
     leave(anna)
+    // „Leitung und Träger“ may delete (the default is „nur Träger“).
+    allowLeitungDelete(db)
     deleteLeftEmployee(db, leitungUser, 1, anna, 'Anna', '2026-10-20')
     expect(signers(id)).toEqual([open(null, 'Anna'), open(berta, 'Berta')])
     // The client cannot send them again: saving the draft keeps them, after those chosen.

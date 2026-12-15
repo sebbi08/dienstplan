@@ -11,7 +11,7 @@ import { acknowledgeWarnings } from '../../server/services/warningAcks'
 import { warningAckKey, warningSignature } from '../../shared/domain/warningList'
 import type { Warning } from '../../shared/domain/warnings'
 import type { SessionUser } from '../../shared/types/api'
-import { addEmployee, addUser, codeId, createTestDb, requirementTypeId } from '../helpers/fixtures'
+import { addEmployee, addUser, allowLeitungDelete, codeId, createTestDb, requirementTypeId } from '../helpers/fixtures'
 
 let db: Db
 let admin: SessionUser
@@ -99,6 +99,8 @@ describe('Jugendarbeitsschutz in the plan', () => {
     expect(getMonthPlan(db, admin, 1, 2026, 11, '2026-11-01').admin!.warningAcks.map(ack => [ack.key, ack.signature]))
       .toEqual([[`youth|2026-11-07|${lena}|saturday`, '120/0']])
     db.update(employees).set({ leftOn: '2026-11-30' }).where(eq(employees.id, lena)).run()
+    // „Leitung und Träger“ may delete (the default is „nur Träger“).
+    allowLeitungDelete(db)
     deleteLeftEmployee(db, admin, 1, lena, 'Lena', '2026-12-19')
     expect(db.select().from(warningAcks).all()).toEqual([])
   })
@@ -140,6 +142,8 @@ describe('„Geburtsjahr fehlt“', () => {
     acknowledgeWarnings(db, 1, admin, [{ key: warningAckKey(warning), signature: warningSignature(warning) }])
     expect(db.select().from(warningAcks).all().map(ack => ack.key)).toEqual([`youth_birth_year|2026-11-01|${lena}`])
     db.update(employees).set({ leftOn: '2026-11-30' }).where(eq(employees.id, lena)).run()
+    // „Leitung und Träger“ may delete (the default is „nur Träger“).
+    allowLeitungDelete(db)
     deleteLeftEmployee(db, admin, 1, lena, 'Lena', '2026-12-19')
     expect(db.select().from(warningAcks).all()).toEqual([])
   })

@@ -13,7 +13,7 @@ import { acknowledgeWarnings } from '../../server/services/warningAcks'
 import { warningAckKey, warningSignature } from '../../shared/domain/warningList'
 import type { Warning } from '../../shared/domain/warnings'
 import type { SessionUser } from '../../shared/types/api'
-import { addEmployee, addUser, codeId, createTestDb, templateId } from '../helpers/fixtures'
+import { addEmployee, addUser, allowLeitungDelete, codeId, createTestDb, templateId } from '../helpers/fixtures'
 
 let db: Db
 let admin: SessionUser
@@ -70,6 +70,8 @@ describe('working time law hints in the plan', () => {
     expect(getMonthPlan(db, admin, 1, 2026, 10, '2026-10-01').admin!.warningAcks.map(ack => [ack.key, ack.signature]))
       .toEqual([[`short_rest|2026-10-07|${anna}`, '1320-420']])
     db.update(employees).set({ leftOn: '2026-10-31' }).where(eq(employees.id, anna)).run()
+    // „Leitung und Träger“ may delete (the default is „nur Träger“).
+    allowLeitungDelete(db)
     deleteLeftEmployee(db, admin, 1, anna, 'Anna', '2026-11-19')
     expect(db.select().from(warningAcks).all()).toEqual([])
   })

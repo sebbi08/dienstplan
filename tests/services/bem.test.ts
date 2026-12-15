@@ -16,7 +16,7 @@ import { dateRange, weekday } from '../../shared/domain/dates'
 import type { PermissionKey } from '../../shared/domain/permissions'
 import { RETENTION_DEFAULTS } from '../../shared/domain/retention'
 import type { SessionUser } from '../../shared/types/api'
-import { addEmployee, addFacility, addUser, asChildViewer, codeId, createTestDb, errorCode, errorCodeOf, permissionsOf } from '../helpers/fixtures'
+import { addEmployee, addFacility, addUser, allowLeitungDelete, asChildViewer, codeId, createTestDb, errorCode, errorCodeOf, permissionsOf } from '../helpers/fixtures'
 
 const TODAY = '2026-11-19'
 
@@ -381,6 +381,8 @@ describe('retention „BEM-Unterlagen“', () => {
     const id = startBem(db, leitung, scope, anna)
     addBemStep(db, scope, id, 'note', { date: TODAY, participants: '', text: 'Notiz', status: null })
     db.update(employees).set({ leftOn: '2026-11-10' }).where(eq(employees.id, anna)).run()
+    // „Leitung und Träger“ may delete (the default is „nur Träger“).
+    allowLeitungDelete(db)
     deleteLeftEmployee(db, leitung, 1, anna, 'Anna Muster', TODAY)
     expect(db.select().from(bemProcesses).all()).toEqual([])
     expect(db.select().from(bemSteps).all()).toEqual([])

@@ -87,6 +87,8 @@ describe('GET /api/employee-documents/[id] (download of a personnel file documen
       'Content-Disposition': 'inline; filename="Anna-Mueller-Zeugnis-Erste-Hilfe-ae-oe-2026-09-01.pdf"',
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
+      // No frame of another site shows it; a PDF gets no sandbox (the browser's PDF viewer would stay blank).
+      'Content-Security-Policy': "frame-ancestors 'none'",
     })
     const download = event(traeger, id, { download: '1' })
     await route(download as unknown as H3Event)

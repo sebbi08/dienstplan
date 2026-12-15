@@ -16,7 +16,7 @@ import { saveBundleOverride } from '../../server/services/permissions'
 import { toSessionUser } from '../../server/services/auth'
 import { eventCovers, eventRangeText, eventVisibleTo, TABLET_AUDIENCE } from '../../shared/domain/calendarEvents'
 import type { SessionUser } from '../../shared/types/api'
-import { addEmployee, addFacility, addGroup, addUser, createTestDb, errorCode } from '../helpers/fixtures'
+import { addEmployee, addFacility, addGroup, addUser, allowLeitungDelete, createTestDb, errorCode } from '../helpers/fixtures'
 import { users } from '../../server/db/schema'
 
 const TODAY = '2026-10-01'
@@ -216,6 +216,8 @@ describe('deleting a group or an employee', () => {
     const shared = createCalendarEvent(db, 1, input({ title: 'Zwei', visibility: 'employees', employeeIds: [ben, carla] }))
     db.update(employees).set({ leftOn: '2026-09-15' }).where(eq(employees.id, carla)).run()
     db.delete(users).where(eq(users.id, carlaUser.id)).run()
+    // „Leitung und Träger“ may delete (the default is „nur Träger“).
+    allowLeitungDelete(db)
     deleteLeftEmployee(db, leitung, 1, carla, 'Carla', TODAY)
     expect(db.select().from(calendarEventEmployees).where(eq(calendarEventEmployees.employeeId, carla)).all()).toEqual([])
     expect(listCalendarEvents(db, 1, 2026).find(event => event.id === shared.id)).toMatchObject({ visibility: 'employees', employeeIds: [ben] })
