@@ -4459,6 +4459,7 @@ export const de = {
     pdfPickTitle: 'PDF-Vorlage ausfüllen', pdfBadge: 'PDF', pdfSaved: 'PDF gespeichert', pdfDownload: 'Herunterladen',
     pdfSubtitle: (name: string, date: string) => `für ${name} · ${date}`,
     pdfReplaceHint: 'Beim Speichern wird die gespeicherte Datei ersetzt. Vorlage und Datum bleiben.',
+    pdfPrintTitle: 'PDF-Beobachtung drucken',
     pdfDeleteConfirm: (title: string, date: string) => `PDF „${title}“ vom ${date} löschen? Die ausgefüllte Datei geht verloren.`,
     header: { name: 'Name', birthDate: 'Geburtsdatum', group: 'Gruppe', date: 'Datum', start: 'Uhrzeit', participants: 'Teilnehmer' },
     signatureStaff: 'Unterschrift Fachkraft / Datum',

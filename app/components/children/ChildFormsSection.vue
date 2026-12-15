@@ -17,9 +17,10 @@ import { comparableGroups, observationEntries, templatePickerItems } from '~/uti
  * or download; tablet: in the app, never as a download) and whoever edits it fills it further („Bearbeiten“, replaces
  * the file). Leitung and Träger also unlock employees for a Bogen or a PDF („Mitarbeiter freischalten“) and delete Bögen and
  * PDFs; deleting re-reads the record too (a meeting's „Bogen öffnen“ / „PDF öffnen“ goes). One form is open at a time;
- * closing it, opening another, deleting it or leaving the page asks first while it has unsaved answers. Printing is in
- * the office only (the tablet never prints child data). With two forms or more of the same template, „Vergleichen“
- * shows two of them side by side (the PDFs are not compared).
+ * closing it, opening another, deleting it or leaving the page asks first while it has unsaved answers. „Drucken“ opens
+ * the printout of a Bogen (office: a new tab; the unlocked tablet: the same page, with the unlock bar and „← Zurück“), at
+ * the tablet also of a PDF (its pages drawn for printing; the office prints it from the browser). With two forms or more
+ * of the same template, „Vergleichen“ shows two of them side by side (the PDFs are not compared).
  */
 const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown> }>()
 const c = de.childForms
@@ -289,9 +290,10 @@ const link = 'text-sky-700 hover:underline'
                 class="min-h-11" color="neutral" variant="outline" :icon="isOpen(entry.item.id) ? 'i-lucide-chevron-up' : 'i-lucide-file-pen-line'"
                 :label="isOpen(entry.item.id) ? c.close : c.open" :aria-expanded="isOpen(entry.item.id)" @click="toggleForm(entry.item.id)"
               />
+              <!-- At the tablet in the same page (a kiosk app has no second window); the printout leads back here. -->
               <UButton
-                v-if="!onTablet" class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-printer" :label="c.print"
-                :to="`/print/children/forms/${entry.item.id}`" target="_blank"
+                class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-printer" :label="c.print"
+                :to="`/print/children/forms/${entry.item.id}`" :target="onTablet ? undefined : '_blank'"
               />
               <template v-if="entry.item.canManage">
                 <UButton class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-user-check" :label="c.editors" @click="openEditors(entry.item)" />
@@ -316,10 +318,13 @@ const link = 'text-sky-700 hover:underline'
               <p class="text-xs text-gray-500">{{ de.forms.lastChanged(entry.item.updatedBy, formatDateTime(entry.item.updatedAt)) }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-1">
-              <UButton
-                v-if="onTablet" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-file-text" :label="c.open"
-                @click="view(entry.item)"
-              />
+              <template v-if="onTablet">
+                <UButton class="min-h-11" color="neutral" variant="outline" icon="i-lucide-file-text" :label="c.open" @click="view(entry.item)" />
+                <UButton
+                  class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-printer" :label="c.print"
+                  :to="`/print/children/form-pdfs/${entry.item.id}`"
+                />
+              </template>
               <template v-else>
                 <UButton
                   class="min-h-11" color="neutral" variant="outline" icon="i-lucide-external-link" :label="c.open"

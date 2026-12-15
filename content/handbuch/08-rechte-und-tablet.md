@@ -70,7 +70,8 @@ Was das Tablet kann, steht auf der Seite **Rechte und Rollen** im Kasten **„Ki
   die zugestimmt haben; die Liste verschwindet nach spätestens 2 Minuten, die Kinder bleiben zu).
 - **Nach Aufschließen mit der eigenen PIN**: Dann gelten die Rechte der Person – Kinder, Notfallkontakte des Teams
   (auch oben in der Leiste) und für wen es darf **„Dienstplan bearbeiten“** (höchstens 60 Minuten).
-- **Nie am Tablet**: zum Beispiel Kinderakte drucken, Daten der Mitarbeitenden, Verwaltung und Notizen schreiben.
+- **Nie am Tablet**: zum Beispiel die ganze Kinderakte drucken (einzelne Bögen druckt die Person nach dem
+  Aufschließen), Daten der Mitarbeitenden, Verwaltung und Notizen schreiben.
 
 **Aufschließen und Sperren:** Unter **Kinder** tippt die Person ihren Namen an und gibt ihre PIN ein. Das Tablet sperrt
 sich wieder mit **„Sperren“**, nach der **Sperrzeit** ohne Bedienung, wenn jemand anderes aufschließt oder stempelt.

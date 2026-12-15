@@ -55,6 +55,18 @@ describe('the unlock on the tablet\'s start page', () => {
     expect(navigationLocks({ from: route('/terminal'), to: route('/children'), unlocked: true, editingPlan: false })).toBe(false)
   })
 
+  it('keeps the unlock between the record and a Bogen\'s printout, and from the printout back to the start page', () => {
+    for (const print of ['/print/children/forms/3', '/print/children/forms/compare/3/4', '/print/children/form-pdfs/5']) {
+      expect(navigationLocks({ from: route('/children/7'), to: route(print), unlocked: true, editingPlan: false }), print).toBe(false)
+      expect(navigationLocks({ from: route(print), to: route('/children/7'), unlocked: true, editingPlan: false }), print).toBe(false)
+      expect(navigationLocks({ from: route(print), to: route('/terminal'), unlocked: true, editingPlan: false }), print).toBe(false)
+      // Elsewhere it locks, as from the record.
+      expect(navigationLocks({ from: route(print), to: route('/notes'), unlocked: true, editingPlan: false }), print).toBe(true)
+    }
+    // The whole record's printout is no page of the tablet: going there locks (and the middleware sends it home).
+    expect(navigationLocks({ from: route('/children/7'), to: route('/print/children/record/7'), unlocked: true, editingPlan: false })).toBe(true)
+  })
+
   it('ends when the tablet leaves the child pages or the unlocked start page for another page', () => {
     for (const to of ['/notes', '/documents', '/plan/2026/12', '/print/2026/12', '/team-meetings', '/contacts']) {
       expect(navigationLocks({ from: route('/terminal'), to: route(to), unlocked: true, editingPlan: false }), to).toBe(true)

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { de } from '~/locales/de'
+import { isTabletChildPrintPath } from '~/utils/routeAccess'
 
 /**
  * "Jetzt drucken" and "PDF herunterladen" for a print view; the server renders this very page as a PDF.
@@ -10,6 +11,8 @@ const route = useRoute()
 // The facility's tablet only prints: the PDF download is for personal accounts.
 const { user } = useUserSession()
 const downloading = ref(false)
+// The Bögen's printouts at the tablet have the unlock bar with „← Zurück“ and „Start“ instead (TerminalTabletPrintBar).
+const backToStart = computed(() => user.value?.role === 'terminal' && !isTabletChildPrintPath(route.path))
 const toast = useToast()
 
 // File names may only contain letters, digits, dots and dashes (umlauts and spaces become dashes), at most 80 characters.
@@ -42,7 +45,7 @@ async function download() {
 
 <template>
   <div class="ml-auto flex gap-2 print:hidden">
-    <UButton v-if="user?.role === 'terminal'" size="xl" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="de.terminal.backToStart" @click="navigateTo('/terminal')" />
+    <UButton v-if="backToStart" size="xl" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="de.terminal.backToStart" @click="navigateTo('/terminal')" />
     <UButton v-if="user?.role !== 'terminal'" color="neutral" variant="outline" icon="i-lucide-file-down" :loading="downloading" :label="de.common.pdf" @click="download" />
     <UButton icon="i-lucide-printer" :label="de.plan.printNow" @click="print" />
   </div>

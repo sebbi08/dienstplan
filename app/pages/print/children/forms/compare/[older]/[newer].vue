@@ -8,8 +8,9 @@ import { compareLabels } from '~/utils/forms'
 
 /**
  * The printout of „Vergleichen“ (A4 portrait): two observation forms of a child side by side, the older left, ratings and
- * milestones with trend arrows. Like the other child printouts only for Leitung and Träger (the middleware keeps
- * Mitarbeiter accounts and the tablet away; the form route answers 404 to whoever may not see a form). Forms of two
+ * milestones with trend arrows. With the own account only for Leitung and Träger (the middleware keeps Mitarbeiter
+ * accounts away); at the tablet while a person has unlocked it, with that person's rights and the unlock bar (the form
+ * route answers 404 to whoever may not see a form and logs every print). Forms of two
  * different children are refused (the address can be edited by hand; the header would name only one child).
  */
 definePageMeta({ layout: false })
@@ -33,6 +34,7 @@ const cell = 'border border-gray-500 px-1.5 py-1 align-top'
 </script>
 
 <template>
+  <TerminalTabletPrintBar />
   <div class="mx-auto max-w-4xl bg-white p-6 text-sm text-gray-900 print:max-w-none print:p-0 print:text-[11px]">
     <div class="mb-3 flex flex-wrap items-baseline gap-3">
       <h1 class="text-2xl font-bold print:text-[18px]">{{ title }}</h1>

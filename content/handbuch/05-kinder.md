@@ -52,7 +52,9 @@ Daten tippst du als TT.MM.JJJJ – die Punkte kommen von selbst.
 3. Klicke auf **„Druckansicht öffnen“** und dann auf **„Jetzt drucken“** oder **„PDF herunterladen“**.
 
 Ein Kontaktverbot steht immer ganz oben in Rot. Unten auf jeder Seite steht „Vertraulich – nicht aushängen“. Dokumente,
-Notizen, Elterngespräche und Beobachtungen werden einzeln gedruckt. Am Kita-Tablet gibt es diesen Knopf nicht.
+Notizen, Elterngespräche und Beobachtungen werden einzeln gedruckt. Am Kita-Tablet gibt es diesen Knopf nicht; dort
+druckt die Person, die aufgeschlossen hat, nur einzelne Bögen (mit **„Drucken“** am Bogen, auch „Vergleichen“ und
+PDF-Beobachtungen).
 
 ## Anwesenheit
 

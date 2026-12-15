@@ -2,8 +2,8 @@ import { readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  accountRedirect, CHILD_COUNTS_PATH, isChildPagePath, isPlanPagePath, pageKeys, pagePermission, tabletMayOpen, tabletOnlyPage,
-  unlockedChildRedirect,
+  accountRedirect, CHILD_COUNTS_PATH, isChildPagePath, isPlanPagePath, isTabletChildPrintPath, pageKeys, pagePermission, tabletMayOpen,
+  tabletOnlyPage, unlockedChildRedirect,
 } from '../../app/utils/routeAccess'
 import { ROLE_DEFAULTS } from '../../shared/domain/permissions'
 import { flaggedPermissions } from '../helpers/rights'
@@ -44,7 +44,7 @@ const GUIDE = '/my/guide'
 const CHILDREN = [
   '/children', '/children/1', '/children/new', '/print/children/accidents/1', '/print/children/attendance-month/2026/10',
   '/print/children/attendance/2026-10-28', '/print/children/birthdays', '/print/children/documents',
-  '/print/children/forms/1', '/print/children/forms/compare/1/1', '/print/children/ifsg-declaration/1', '/print/children/ifsg-notice/1', '/print/children/ifsg/2026',
+  '/print/children/form-pdfs/1', '/print/children/forms/1', '/print/children/forms/compare/1/1', '/print/children/ifsg-declaration/1', '/print/children/ifsg-notice/1', '/print/children/ifsg/2026',
   '/print/children/occupancy/2026',
   '/print/children/key-educators', '/print/children/move/1', '/print/children/overview/1', '/print/children/planned', '/print/children/record/1', '/print/children/school-children', '/print/children/school-districts',
   '/print/children/staffing/2026/10', '/print/children/week/1/1',
@@ -233,7 +233,17 @@ describe('route access per role (unchanged by the permissions)', () => {
   it('lets the tablet open stamping, the plan and its printout, the print templates, the team meetings and the notes, the child pages by unlock', () => {
     const tablet = ['/contacts', '/documents', '/notes', '/plan/2026/10', '/print/2026/10', '/team-meetings', '/team-meetings/1', '/templates', '/terminal']
     expect(pagePaths.filter(tabletMayOpen)).toEqual(tablet)
-    expect(pagePaths.filter(isChildPagePath)).toEqual(['/children', '/children/1', '/children/new', COUNTS_TODAY])
+    // The Bögen's printouts (a Bogen, „Vergleichen“, a PDF observation) count as child pages: only while unlocked.
+    expect(pagePaths.filter(isChildPagePath)).toEqual([
+      '/children', '/children/1', '/children/new', COUNTS_TODAY,
+      '/print/children/form-pdfs/1', '/print/children/forms/1', '/print/children/forms/compare/1/1',
+    ])
+    expect(pagePaths.filter(isTabletChildPrintPath)).toEqual(['/print/children/form-pdfs/1', '/print/children/forms/1', '/print/children/forms/compare/1/1'])
+    // Every other child printout stays the office's: the whole record and „Bezugserzieher“ above all.
+    for (const path of ['/print/children/record/1', '/print/children/key-educators', '/print/children/overview/1', '/print/children/documents']) {
+      expect(isChildPagePath(path), path).toBe(false)
+      expect(tabletMayOpen(path), path).toBe(false)
+    }
     expect(CHILD_COUNTS_PATH).toBe(COUNTS_TODAY)
     // The month plan, where „Dienstplan bearbeiten“ runs with the unlock (not its printout, not „Mein Dienstplan“).
     expect(pagePaths.filter(isPlanPagePath)).toEqual(['/plan/2026/10'])

@@ -814,6 +814,8 @@ export const childDocumentSchema = z.object({
   confidential: z.boolean(),
 })
 export const fileQuery = z.object({ download: z.enum(['1']).optional() })
+/** A PDF observation's file: `print=1` is the print page's request (logged as a print). */
+export const formPdfFileQuery = fileQuery.extend({ print: z.enum(['1']).optional() })
 /** An attachment of an accident report: only the file (its name is kept as shown), no further fields. */
 export const attachmentFields = z.object({})
 // Personnel file documents: the form fields of the upload (multipart, all text) and the change of folder and details alike.

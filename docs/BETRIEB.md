@@ -631,8 +631,8 @@ Beobachtungsbogen bleibt also offen.
 
 ### Kinderakte drucken
 
-- Oben in der Kinderakte, rechts neben dem Namen, steht **„Drucken“** – nur im Büro, nie am Tablet (das Tablet druckt
-  keine Kinderdaten). Es öffnet ein Fenster mit Häkchen für die Abschnitte, anfangs alle angehakt:
+- Oben in der Kinderakte, rechts neben dem Namen, steht **„Drucken“** – nur im Büro, nie am Tablet (die ganze
+  Kinderakte druckt das Tablet nicht; einzelne Bögen schon, siehe Abschnitt 27 „Beobachtungsbögen“). Es öffnet ein Fenster mit Häkchen für die Abschnitte, anfangs alle angehakt:
   **Stammdaten** (Geburtsdatum mit Alter, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen, Bezugserzieher,
   Adresse), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, „sorgeberechtigt“, „darf abholen“, Hinweis;
   die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
@@ -4064,7 +4064,7 @@ du außerdem überall **Text**, ein **Häkchen**, ein **Kreuz** und eine **Unter
 - **Als Beobachtung**: In der Kinderakte lässt sich eine PDF-Vorlage auch unter **Beobachtungen** ausfüllen („Bogen
   anlegen“ → „PDF-Vorlage“) und beim Elterngespräch („Bogen ausfüllen“ → „PDF-Vorlage“) – mit den Rechten der
   Beobachtungsbögen statt denen der Dokumente; das PDF steht dann unter „Beobachtungen“, nicht unter „Dokumente“
-  (siehe Abschnitt 27 „Beobachtungsbögen“). Am Tablet gibt es dort kein Drucken.
+  (siehe Abschnitt 27 „Beobachtungsbögen“). Am aufgeschlossenen Tablet lässt es sich dort drucken (Abschnitt 27).
 - **Am Tablet** geht das nur bei Kindern und nur, wenn das Tablet mit einer PIN entsperrt ist, deren Person Dokumente in
   Kinderakten hochladen darf (in der Kinderakte: **Aus Vorlage ausfüllen** und **Bearbeiten**). Personalakten gibt es
   am Tablet nicht. Unter **Dokumente → Vorlagen** von der Startseite aus (ohne PIN) gibt es deshalb kein **Ausfüllen**.
@@ -5409,9 +5409,18 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   fragt die App, bevor der Bogen geschlossen oder die Akte verlassen wird; am Tablet fragt **Sperren** ebenfalls, und
   kurz bevor sich das Tablet von selbst sperrt, erscheint ein Hinweis – tippen und speichern, sonst gehen die
   Änderungen beim Sperren verloren.
-- **Drucken:** im Büro über **Drucken** am Bogen (A4 hoch, mit PDF): Name, Geburtsdatum, Gruppe, Datum, Uhrzeit,
+- **Drucken:** über **Drucken** am Bogen (A4 hoch, mit PDF): Name, Geburtsdatum, Gruppe, Datum, Uhrzeit,
   Teilnehmer, die Meilensteine als Tabelle nach Altersstufe (3;0 / 4;0 / 5;0 / 6;0 Jahre) und die Unterschriftszeilen
-  „Unterschrift Fachkraft / Datum“ und „Unterschrift Erziehungsberechtigte / Datum“. Am Tablet wird nicht gedruckt.
+  „Unterschrift Fachkraft / Datum“ und „Unterschrift Erziehungsberechtigte / Datum“. Das gilt auch für die Bögen der
+  Elterngespräche.
+  - **Am Tablet** (seit Dezember 2026) druckt die Person, die aufgeschlossen hat, jeden Bogen, den sie dort öffnen darf
+    (auch nur lesend; Sperrvermerk und Gruppen wie beim Öffnen): Die Druckansicht öffnet auf derselben Seite, mit der
+    Leiste oben („← Zurück“ zur Akte, „Sperren“) und **„Jetzt drucken“**, ohne PDF-Download. Die Sperrzeit läuft dort
+    weiter wie in der Akte; danach sperrt sich das Tablet und die Druckansicht verschwindet.
+  - **Jeder Ausdruck** steht im **Zugriffsprotokoll** („Aus der Kinderakte gedruckt“, „Bogen“ bzw.
+    „PDF-Beobachtung“), am Tablet mit der Person, die aufgeschlossen hat.
+  - Die **ganze Kinderakte** („Drucken“ oben in der Akte) und die Übersicht **„Bezugserzieher“** druckt weiter nur das
+    Büro mit dem eigenen Zugang.
 - **Wer hat was geändert:** Unter jeder Angabe steht klein und grau „geändert am … von …“ (der Name, wie er beim
   Speichern hieß), sobald sie seit dem Update einmal geändert wurde. Angaben, die seit deinem letzten Öffnen des Bogens
   geändert wurden, haben links einen gelben Balken und „neu seit deinem letzten Öffnen“; darüber steht, wie viele es
@@ -5434,8 +5443,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   rechts der neuere (bei zwei Bögen vom selben Tag mit Uhrzeit), gegliedert nach dem neueren Bogen. Was ein Bogen nicht
   enthält, steht als „nicht im Bogen“.
   Bewertungen und Meilensteine haben einen Pfeil: ↑ besser (bei Bewertungen + vor ~ vor −, bei Meilensteinen
-  „erreicht“), ↓ schwächer, = gleich. Auf dem Handy stehen beide Antworten untereinander. Im Büro gibt es **Vergleich
-  drucken** (A4 hoch, mit PDF), am Tablet nicht. Bögen ohne Vorlage (Vorlage gelöscht, Kind in andere Einrichtung
+  „erreicht“), ↓ schwächer, = gleich. Auf dem Handy stehen beide Antworten untereinander. **Vergleich drucken** (A4
+  hoch) gibt es im Büro (mit PDF) und am aufgeschlossenen Tablet (auf derselben Seite, ohne PDF-Download). Bögen ohne Vorlage (Vorlage gelöscht, Kind in andere Einrichtung
   umgezogen) werden nicht angeboten.
 - **Wer sieht Verlauf und Vergleich:** genau wer den Bogen öffnen darf (auch nur lesend, auch am Tablet); alle anderen
   bekommen „nicht gefunden“. Verlauf und „zuletzt geöffnet“ werden mit dem Bogen bzw. der Akte gelöscht; „zuletzt
@@ -5449,8 +5458,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   (Felder, Text, Häkchen, Kreuz, Unterschrift, Zoom, Seiten – siehe Abschnitt 19); **Speichern** legt das ausgefüllte
   PDF in „Beobachtungen“ ab (nur PDF, höchstens 30 MB). Die PDF-Vorlage selbst bleibt unverändert, es wird kein Bogen
   daraus. In der Liste steht es mit Datum, dem Titel der Vorlage und dem Zeichen **„PDF“** zwischen den Bögen.
-  - **Öffnen:** im Büro im Browser (dort auch drucken) und **Herunterladen**; am Tablet nur in der App, ohne Download
-    und ohne Drucken.
+  - **Öffnen:** im Büro im Browser (dort auch drucken) und **Herunterladen**; am Tablet nur in der App, ohne Download.
+    **Drucken** am Tablet: eine Druckansicht in der App zeigt die Seiten des PDFs und druckt sie mit **„Jetzt
+    drucken“** (die Datei selbst wird nicht heruntergeladen); im Zugriffsprotokoll als Ausdruck.
   - **Bearbeiten:** weiter ausfüllen; Speichern ersetzt die gespeicherte Datei (Vorlage und Datum bleiben, „zuletzt
     geändert“ wird die speichernde Person). Hat inzwischen jemand anderes gespeichert, wird nichts überschrieben: die
     App sagt das, die Ansicht bleibt offen, und erst ein zweites **Speichern** ersetzt die neuere Fassung durch deine.

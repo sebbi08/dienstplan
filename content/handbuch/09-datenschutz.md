@@ -216,6 +216,7 @@ Abwesenheit).
 ## Datenschutz im Alltag
 
 - Gib jeder Person nur die Rechte, die sie braucht (Kapitel [Rechte](#rechte-und-tablet)).
-- Kinderakten druckt nur das Büro. Ausdrucke mit „Vertraulich – nicht aushängen“ gehören nicht an die Pinnwand.
+- Ganze Kinderakten druckt nur das Büro; am Tablet druckt die Person, die aufgeschlossen hat, nur einzelne Bögen. Jeder
+  Ausdruck steht im Zugriffsprotokoll. Ausdrucke mit „Vertraulich – nicht aushängen“ gehören nicht an die Pinnwand.
 - Der Dienstplan-Ausdruck zeigt Stunden und interne Termine nur, wenn du das ausdrücklich ankreuzt.
 - Notfallkontakte von Mitarbeitenden zeigt das Tablet nur, wenn die Person zugestimmt hat.

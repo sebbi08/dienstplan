@@ -10,7 +10,7 @@ import { compareLabels, comparableGroups, olderAndNewer } from '~/utils/forms'
 /**
  * „Vergleichen“: two forms of the same template side by side (by default the two newest), laid out by the newer form,
  * ratings and milestones with trend arrows. Both forms are read through the form route, so only forms the viewer may
- * open can be compared. In the office the comparison prints (A4); the tablet never prints child data.
+ * open can be compared. The comparison prints (A4): in the office in a new tab, at the unlocked tablet in the same page.
  */
 const props = defineProps<{ forms: ChildFormListItemDto[]; onTablet: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -92,9 +92,9 @@ const labels = computed(() => (result.value ? compareLabels(result.value.older, 
         <p v-if="!pair" class="text-sm text-amber-800">{{ h.compareSame }}</p>
         <p v-if="loadError" class="text-sm text-red-700" role="alert">{{ errorMessage(loadError) }}</p>
         <template v-if="result">
-          <div v-if="!props.onTablet" class="flex justify-end">
+          <div class="flex justify-end">
             <UButton
-              class="min-h-11" color="neutral" variant="outline" icon="i-lucide-printer" :label="h.print" target="_blank"
+              class="min-h-11" color="neutral" variant="outline" icon="i-lucide-printer" :label="h.print" :target="props.onTablet ? undefined : '_blank'"
               :to="`/print/children/forms/compare/${result.older.id}/${result.newer.id}`"
             />
           </div>

@@ -5,7 +5,7 @@ import { KEEP_ALIVE_MIN_SECONDS, PLAN_EDITOR_QUERY, STATUS_POLL_SECONDS, unlockD
 import type { TabletUnlockStatusDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
-import { isChildPagePath, isPlanPagePath } from '~/utils/routeAccess'
+import { isChildPagePath, isPlanPagePath, isTabletChildPrintPath } from '~/utils/routeAccess'
 import { TABLET_START_PATH } from '~/utils/tabletBack'
 import { countsAsUnlockUse, noLockPeriodsOn } from '~/utils/tabletLock'
 import { noAutoLockNote, toNoLockPeriods } from '~/utils/tabletWindows'
@@ -142,8 +142,9 @@ async function editPlan() {
     startingPlanEdit.value = false
   }
 }
-// Offered again on a child page if leaving it was cancelled (unsaved changes): starting once more changes nothing.
-const offerPlanEdit = computed(() => planEdit.value !== null && isChildPagePath(route.path))
+// Offered again on a child page if leaving it was cancelled (unsaved changes): starting once more changes nothing. Not
+// on a Bogen's printout (its bar is for going back and locking).
+const offerPlanEdit = computed(() => planEdit.value !== null && isChildPagePath(route.path) && !isTabletChildPrintPath(route.path))
 
 /** The server's view of the unlock; changes nothing there. `unlocked: false` ends the unlock here (watch below). */
 async function pollStatus() {

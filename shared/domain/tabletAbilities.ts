@@ -121,7 +121,7 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
     title: 'Nach Aufschließen mit der eigenen PIN',
     hint: 'Es gelten die Rechte der Person, die aufgeschlossen hat (ohne eigenen Zugang: die eines Mitarbeiters).',
     abilities: [
-      ability('children', 'Kinder', 'Anwesenheit, Abholer, Gruppenbuch, Kinderakten, Bögen, Unfälle, Dokumente und Infektionsschutz – so weit die Person das darf (z. B. nur die eigene Gruppe); vertrauliche Dokumente und vertrauliche Notizen anderer nur mit „Vertrauliches öffnen“.',
+      ability('children', 'Kinder', 'Anwesenheit, Abholer, Gruppenbuch, Kinderakten, Bögen (auch Bögen drucken, mit „Vergleichen“ und PDF-Beobachtungen), Unfälle, Dokumente und Infektionsschutz – so weit die Person das darf (z. B. nur die eigene Gruppe); vertrauliche Dokumente und vertrauliche Notizen anderer nur mit „Vertrauliches öffnen“.',
         CHILD_ROUTES),
       ability('homeGroup', 'Kontakte, Vorlagen und Wissen der eigenen Gruppe', '„Kontakte“, die Vorlagen und „Wissen“ zeigen dann auch die Einträge und Kategorien, die nur für die Stammgruppe der Person freigegeben sind; die Kontakte auch dann, wenn die Person „Kontakte: ansehen“ selbst nicht hat (das Tablet zeigt sie mit seinem eigenen Zugang).'),
       ability('childCounts', 'Nur Kinderzahlen', 'Wer „Nur Kinderzahlen“ hat, sieht nach dem Aufschließen nur die Zahlen von heute, ohne Namen.',
@@ -142,7 +142,7 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
       ability('hours', 'Stunden und Konten', 'Zeiterfassung und Stundenkonten. Ausnahme „Dienstplan bearbeiten“: Stunden, Konten und erfasste Zeiten im Plan, wie im Büro.'),
       ability('health', 'Gründe von Abwesenheiten', 'Krankheit und Ähnliches erscheinen nur als „abwesend“ – außer beim „Dienstplan bearbeiten“ einer Person mit dem Recht für Krankheitstage.'),
       ability('staffData', 'Daten der Mitarbeitenden', 'Personalakte, Verträge, Urlaub, Mitarbeitergespräche und die eigenen Seiten („Meins“).'),
-      ability('officeChildren', 'Kinderakte drucken und Übersicht „Bezugserzieher“', 'Nur mit dem eigenen Zugang im Büro, auch nicht nach dem Aufschließen.'),
+      ability('officeChildren', 'Kinderakte drucken und Übersicht „Bezugserzieher“', 'Die ganze Kinderakte und die übrigen Ausdrucke der Kinder nur mit dem eigenen Zugang im Büro, auch nicht nach dem Aufschließen (Bögen druckt die Person nach dem Aufschließen).'),
       ability('admin', 'Verwaltung', 'Einstellungen, Rechte, Benutzer, Kasse, Datenschutz & Löschen.'),
       ability('notesWrite', 'Notizen schreiben', 'Notizen legt man mit dem eigenen Zugang an.'),
     ],

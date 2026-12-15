@@ -102,6 +102,9 @@ describe('the tablet abilities („Kita-Tablet“)', () => {
     const never = part('never').abilities.find(entry => entry.id === 'officeChildren')!
     expect(never.title).toContain('Kinderakte drucken')
     expect(never.title).toContain('Bezugserzieher')
+    // The Bögen are printed at the unlocked tablet (approved 2026-12-15): named there, not under „Nie“.
+    expect(part('afterUnlock').abilities.find(entry => entry.id === 'children')!.detail).toContain('Bögen drucken')
+    expect(never.detail).toContain('Bögen druckt die Person nach dem Aufschließen')
   })
 
   it('are what the rights page shows in its box „Kita-Tablet“ (one source, nothing typed into the page)', () => {
