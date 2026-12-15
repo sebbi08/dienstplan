@@ -82,8 +82,9 @@ const TERMINAL_ROUTES = [
   'terminal/children/keep-alive.post.ts', 'terminal/children/status.get.ts',
   // „Kinder heute“: the names-free numbers; the service asks for the unlock of a person with „Nur Kinderzahlen“.
   'terminal/children/counts.get.ts',
-  // The consenting colleagues' emergency contacts: the service asks for the unlock like the child data.
-  'terminal/staff-emergency-contacts.get.ts',
+  // The consenting colleagues' emergency contacts: the GET asks for the unlock like the child data, the POST (the start
+  // page's tile) for name and PIN instead.
+  'terminal/staff-emergency-contacts.get.ts', 'terminal/staff-emergency-contacts.post.ts',
   // The tablet's offline queue (stamps kept without network, sent later): the tablet only, never an account.
   'terminal/offline-stamps.post.ts',
   // Requests to sign at the tablet: the service asks for the unlock and shows only the unlocking person's requests.
@@ -524,6 +525,12 @@ describe('API route permissions', () => {
     expect(list).toContain('requireTerminal(event)')
     expect(list).toContain('childUnlockToken(event)')
     expect(readFileSync(join(process.cwd(), 'server', 'services', 'staffEmergencyConsent.ts'), 'utf8')).toContain('tabletChildViewer(')
+    // The start page's tile: the tablet only, with name and PIN (checked and logged like the other PIN uses), no unlock.
+    const tile = source('terminal/staff-emergency-contacts.post.ts')
+    expect(tile).toContain('requireTerminal(event)')
+    expect(tile).toContain('logPinAttempt(db, terminal, employeeId,')
+    expect(tile).not.toContain('childUnlockToken')
+    expect(fixture['terminal/staff-emergency-contacts.post.ts']).toEqual(['terminal'])
   })
 
   it('guards Mitarbeitende → „Listen“ with the staff list right, in the request\'s facility, never at the tablet', () => {

@@ -4,7 +4,10 @@ import { BACKGROUND_HEADERS } from '#shared/domain/loginSecurity'
 import { PIN_LENGTH } from '#shared/domain/pin'
 import { SIGN_UNLOCK_IDLE_MS } from '#shared/domain/signRequests'
 import { formatTime } from '#shared/domain/time'
-import type { ContactsDto, MySignRequestsDto, StampAction, TabletUnlockStatusDto, TerminalPersonDto, TimeRecordDto } from '#shared/types/api'
+import type {
+  ContactsDto, MySignRequestsDto, StampAction, TabletStaffEmergencyDto, TabletStaffEmergencyOpenDto, TabletUnlockStatusDto, TerminalPersonDto,
+  TimeRecordDto,
+} from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
 import { shiftMonth } from '~/utils/format'
@@ -14,7 +17,7 @@ import { CHILD_COUNTS_PATH } from '~/utils/routeAccess'
 import { startPageUnlockAction } from '~/utils/tabletLock'
 import { tabletStartTiles } from '~/utils/tabletStart'
 
-type Mode = 'start' | 'stamp' | 'children' | 'sign'
+type Mode = 'start' | 'stamp' | 'children' | 'sign' | 'emergency'
 /** A person of the list; clockedIn null = not known (the list kept for stamping without network has names only). */
 type Person = Omit<TerminalPersonDto, 'clockedIn'> & { clockedIn: boolean | null }
 
@@ -113,6 +116,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   if (signer.value) lockSigning()
+  clearTimeout(emergencyTimer)
   unmounted = true
   clearInterval(poll)
   clearTimeout(resetTimer)
@@ -124,6 +128,7 @@ onBeforeUnmount(() => {
  */
 function setMode(next: Mode) {
   backToList()
+  hideEmergency()
   mode.value = next
   if (signer.value) lockSigning()
   signer.value = null
@@ -200,6 +205,33 @@ function startSigning(name: string) {
 function finishSigning() {
   setMode('start')
 }
+
+/**
+ * „Notfallkontakte Team“: a person of this facility enters their PIN and sees the list right here – the tablet is not
+ * unlocked for it (the server stores nothing). It goes with „Schließen“, „Start“ and by itself after closeAfterSeconds
+ * (the facility's lock time, at most 2 minutes), however much the list is used meanwhile.
+ */
+const emergency = ref<{ rows: TabletStaffEmergencyDto[]; minutes: number } | null>(null)
+let emergencyTimer: ReturnType<typeof setTimeout> | undefined
+function showEmergency(answer: TabletStaffEmergencyOpenDto) {
+  clearTimeout(emergencyTimer)
+  emergency.value = { rows: answer.contacts, minutes: Math.max(1, Math.round(answer.closeAfterSeconds / 60)) }
+  chosenId.value = null
+  pin.value = ''
+  emergencyTimer = setTimeout(() => setMode('start'), answer.closeAfterSeconds * 1000)
+}
+function hideEmergency() {
+  clearTimeout(emergencyTimer)
+  emergency.value = null
+}
+
+/** The title and the line above the names, by mode. */
+const modeTitle = computed(() => ({
+  children: de.terminal.childrenTitle, sign: de.signRequests.tabletTitle, emergency: de.staffEmergency.tabletTitle,
+}[mode.value as 'children' | 'sign' | 'emergency'] ?? de.terminal.title))
+const chooseText = computed(() => ({
+  children: de.terminal.chooseChildren, sign: de.signRequests.tabletChoose, emergency: de.staffEmergency.startChoose,
+}[mode.value as 'children' | 'sign' | 'emergency'] ?? de.terminal.choose))
 
 function choose(person: Person) {
   epoch++
@@ -290,11 +322,20 @@ async function submit(action: StampAction) {
 async function openChildren() {
   const person = chosen.value
   if (busy.value || !person || pin.value.length !== PIN_LENGTH) return
-  const forSigning = mode.value === 'sign'
+  const target = mode.value
+  const forSigning = target === 'sign'
   const startedEpoch = epoch
-  const isStale = () => unmounted || startedEpoch !== epoch || chosenId.value !== person.employeeId || mode.value !== (forSigning ? 'sign' : 'children')
+  const isStale = () => unmounted || startedEpoch !== epoch || chosenId.value !== person.employeeId || mode.value !== target
   busy.value = true
   try {
+    if (target === 'emergency') {
+      const answer = await $fetch<TabletStaffEmergencyOpenDto>('/api/terminal/staff-emergency-contacts', { method: 'POST', body: { employeeId: person.employeeId, pin: pin.value } })
+      // The server ended an unlock of someone else (endUnlockOfOthers): the screen follows at once.
+      endOthersUnlock(person.employeeId)
+      if (isStale()) return
+      showEmergency(answer)
+      return
+    }
     if (forSigning) {
       await $fetch<unknown>('/api/terminal/sign-requests/unlock', { method: 'POST', body: { employeeId: person.employeeId, pin: pin.value } })
       endOthersUnlock(person.employeeId)
@@ -316,10 +357,10 @@ async function openChildren() {
   }
   catch (caught) {
     if (isStale()) return
-    // The child records are online only.
+    // The child records (and the emergency contacts) are online only.
     if (isServerUnreachable(caught)) {
       offlineStamps.noteUnreachable()
-      failure.value = de.terminal.childrenOffline
+      failure.value = target === 'emergency' ? de.staffEmergency.offline : de.terminal.childrenOffline
     }
     else failure.value = pinFailureText(caught)
     pin.value = ''
@@ -398,7 +439,7 @@ async function openChildren() {
 
     <template v-else>
       <div class="flex items-center gap-3">
-        <h1 class="text-2xl font-semibold">{{ mode === 'children' ? de.terminal.childrenTitle : mode === 'sign' ? de.signRequests.tabletTitle : de.terminal.title }}</h1>
+        <h1 class="text-2xl font-semibold">{{ modeTitle }}</h1>
         <UButton v-if="onTablet" class="ml-auto" size="lg" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="de.terminal.toStart" @click="setMode('start')" />
       </div>
       <UAlert v-if="error" color="warning" variant="soft" :title="errorMessage(error)" />
@@ -412,13 +453,20 @@ async function openChildren() {
         <SignRequestsMyList base="/api/terminal/sign-requests" @locked="finishSigning" />
       </section>
 
+      <!-- „Notfallkontakte Team“ after name and PIN: the list here, the tablet stays locked. -->
+      <section v-else-if="mode === 'emergency' && emergency" class="space-y-3 rounded-xl bg-white p-5 ring-1 ring-gray-200">
+        <p class="text-sm text-gray-500">{{ de.staffEmergency.tabletHint }} {{ de.staffEmergency.closesIn(emergency.minutes) }}</p>
+        <TerminalStaffEmergencyList :rows="emergency.rows" />
+        <UButton size="xl" color="neutral" variant="outline" icon="i-lucide-x" :label="de.staffEmergency.close" @click="setMode('start')" />
+      </section>
+
       <template v-else-if="!chosen">
         <!-- Unlocked already (the start page keeps the unlock): on to the children without the PIN. -->
         <template v-if="mode === 'children' && unlockedName">
           <UButton size="xl" block icon="i-lucide-lock-open" :label="de.terminal.continueAs(unlockedName)" @click="continueChildren" />
           <p class="text-gray-600">{{ de.terminal.continueHint }}</p>
         </template>
-        <p v-else class="text-gray-600">{{ mode === 'children' ? de.terminal.chooseChildren : mode === 'sign' ? de.signRequests.tabletChoose : de.terminal.choose }}</p>
+        <p v-else class="text-gray-600">{{ chooseText }}</p>
         <p v-if="people && !people.length" class="text-gray-500">{{ de.terminal.empty }}</p>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <button
@@ -443,8 +491,8 @@ async function openChildren() {
             <p v-if="failure" class="text-sm text-red-600">{{ failure }}</p>
           </TerminalPinPad>
           <UButton
-            v-if="mode === 'children' || mode === 'sign'" block size="xl" :disabled="pin.length !== PIN_LENGTH || busy" :loading="busy"
-            :label="mode === 'sign' ? de.signRequests.tabletUnlock : de.terminal.unlock" @click="openChildren"
+            v-if="mode === 'children' || mode === 'sign' || mode === 'emergency'" block size="xl" :disabled="pin.length !== PIN_LENGTH || busy" :loading="busy"
+            :label="mode === 'sign' ? de.signRequests.tabletUnlock : mode === 'emergency' ? de.staffEmergency.show : de.terminal.unlock" @click="openChildren"
           />
           <div v-else-if="bothActions" class="grid grid-cols-2 gap-2">
             <UButton

@@ -1,13 +1,14 @@
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { employeeEmergencyConsentLog } from '../../server/db/schema'
+import { employeeEmergencyConsentLog, employees } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import {
   addEmergencyContact, addMyEmergencyContact, deleteMyEmergencyContact, listMyEmergencyContacts, updateMyEmergencyContact,
 } from '../../server/services/emergencyContacts'
 import {
-  getEmployeeEmergencyConsent, getMyEmergencyConsent, listTabletEmergencyContacts, setEmployeeEmergencyConsent,
-  setMyEmergencyConsent,
+  getEmployeeEmergencyConsent, getMyEmergencyConsent, listTabletEmergencyContacts, openTabletEmergencyContacts,
+  setEmployeeEmergencyConsent, setMyEmergencyConsent,
 } from '../../server/services/staffEmergencyConsent'
 import { setTabletSettings } from '../../server/services/tabletSettings'
 import { unlockChildren } from '../../server/services/tabletUnlock'
@@ -233,4 +234,72 @@ describe('emergency contacts of the staff at the tablet, only with consent', () 
     expect(errorCode(() => getEmployeeEmergencyConsent(db, 1, other))).toBe('employee_not_found')
   })
 
+  describe('the tile „Notfallkontakte Team“ on the start page: name and PIN, without unlocking', () => {
+    const open = (employeeId = berta, pin = '654321', now = NOW) => openTabletEmergencyContacts(db, terminal(), employeeId, pin, now)
+    const pinFailed = () => db.select({ failed: employees.pinFailed }).from(employees).where(eq(employees.id, berta)).get()!.failed
+
+    it('shows the consenting colleagues with the right PIN, without unlocking the tablet for the child records', () => {
+      setMyEmergencyConsent(db, annaUser, true, NOW)
+      const answer = open()
+      expect(answer.contacts).toEqual([{
+        employeeId: anna, name: 'Anna',
+        contacts: [
+          { name: 'Anton', relation: 'Ehemann', phone: '0171 111', phone2: '0171 222' },
+          { name: 'Antonia', relation: 'Schwester', phone: '0171 111', phone2: '' },
+        ],
+      }])
+      expect(JSON.stringify(answer)).not.toContain('geheim')
+      // Shown for the facility's lock time, at most 2 minutes (voreingestellt 2).
+      expect(answer.closeAfterSeconds).toBe(120)
+      setTabletSettings(db, 1, { lockMinutes: 1, showWaitlist: false, showFutureContracts: false, noLockWindows: [] })
+      expect(open().closeAfterSeconds).toBe(60)
+      setTabletSettings(db, 1, { lockMinutes: 10, showWaitlist: false, showFutureContracts: false, noLockWindows: [] })
+      expect(open().closeAfterSeconds).toBe(120)
+      // Nothing is unlocked: the list of the unlocked tablet still answers tablet_locked.
+      expect(errorCode(() => list(undefined))).toBe('tablet_locked')
+    })
+
+    it('respects the consent: nobody without it, a withdrawal at once', () => {
+      expect(open().contacts).toEqual([])
+      setMyEmergencyConsent(db, annaUser, true, NOW)
+      expect(open().contacts.map(row => row.name)).toEqual(['Anna'])
+      setMyEmergencyConsent(db, annaUser, false, NOW)
+      expect(open().contacts).toEqual([])
+    })
+
+    it('refuses a wrong PIN and counts it with the other PIN uses (five in a row lock the PIN)', () => {
+      setMyEmergencyConsent(db, annaUser, true, NOW)
+      expect(errorCode(() => open(berta, '000000'))).toBe('pin_invalid')
+      expect(pinFailed()).toBe(1)
+      for (let i = 0; i < 3; i++) expect(errorCode(() => open(berta, '000000'))).toBe('pin_invalid')
+      expect(errorCode(() => open(berta, '000000'))).toBe('pin_locked')
+      // Locked: the right PIN does not open it either.
+      expect(errorCode(() => open())).toBe('pin_locked')
+    })
+
+    it('a right PIN resets the wrong tries', () => {
+      expect(errorCode(() => open(berta, '000000'))).toBe('pin_invalid')
+      open()
+      expect(pinFailed()).toBe(0)
+    })
+
+    it('needs a PIN: a person without one gets nothing', () => {
+      setMyEmergencyConsent(db, annaUser, true, NOW)
+      // Anna has no PIN: she is not on the tablet's list.
+      expect(errorCode(() => open(anna, '123456'))).toBe('employee_not_found')
+    })
+
+    it('refuses employees of another facility', () => {
+      setMyEmergencyConsent(db, annaUser, true, NOW)
+      const hort = addFacility(db, 'Hort')
+      const fremde = addEmployee(db, 'Fremde', { facilityId: hort })
+      setPin(db, hort, fremde, '123123')
+      expect(errorCode(() => open(fremde, '123123'))).toBe('employee_not_found')
+      // At the other facility's tablet Berta is a stranger.
+      const hortTablet = addUser(db, 'hort-tablet', 'terminal', null, hort)
+      expect(errorCode(() => openTabletEmergencyContacts(db, { id: hortTablet.id, facilityId: hort }, berta, '654321', NOW)))
+        .toBe('employee_not_found')
+      expect(pinFailed()).toBe(0)
+    })
+  })
 })

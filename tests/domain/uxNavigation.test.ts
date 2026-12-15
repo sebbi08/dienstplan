@@ -259,12 +259,15 @@ describe('„Offen für dich“', () => {
 describe('the tablet\'s start page', () => {
   it('holds every destination as a tile, by frequency, and shows „Kontakte“ only with contacts for the staff', () => {
     const without = tabletStartTiles({ showContacts: false, planPath: '/plan/2026/11' })
-    expect(without.map(tile => tile.key)).toEqual(['stamp', 'children', 'documents', 'sign', 'notes', 'plan', 'teamMeetings', 'print'])
+    expect(without.map(tile => tile.key)).toEqual(['stamp', 'children', 'documents', 'sign', 'notes', 'plan', 'teamMeetings', 'staffEmergency', 'print'])
     expect(without.filter(tile => tile.big).map(tile => tile.key)).toEqual(['stamp', 'children'])
     expect(without.find(tile => tile.key === 'plan')!.action).toEqual({ kind: 'link', to: '/plan/2026/11' })
     expect(without.find(tile => tile.key === 'documents')).toMatchObject({ label: 'Dokumente', hint: 'Vorlagen und Wissen', action: { kind: 'link', to: '/documents' } })
     const withContacts = tabletStartTiles({ showContacts: true, planPath: '/plan/2026/11' })
-    expect(withContacts.map(tile => tile.key)).toEqual(['stamp', 'children', 'documents', 'sign', 'notes', 'plan', 'teamMeetings', 'contacts', 'print'])
+    expect(withContacts.map(tile => tile.key)).toEqual(['stamp', 'children', 'documents', 'sign', 'notes', 'plan', 'teamMeetings', 'contacts', 'staffEmergency', 'print'])
+    // „Notfallkontakte Team“ asks for name and PIN on the start page itself (no unlock of the child records).
+    expect(withContacts.find(tile => tile.key === 'staffEmergency')).toMatchObject({ label: 'Notfallkontakte Team', action: { kind: 'mode', mode: 'emergency' } })
+    expect(page('terminal.vue')).toContain("'/api/terminal/staff-emergency-contacts', { method: 'POST'")
     // Every former header destination is a tile now; the header itself only leads back to the start page.
     const header = navMenu({ role: 'terminal', can: () => false, employeeId: null, isPlanner: false, openCount: 0, unread: 0, today: { year: 2026, month: 11 } })
     expect(header.main.map(entry => entry.to)).toEqual(['/terminal'])

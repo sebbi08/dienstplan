@@ -28,6 +28,17 @@ export function planEditEndsAt(planEditSince: string): number {
  */
 export const PLAN_EDITOR_QUERY = 'editor'
 
+/**
+ * „Notfallkontakte Team“ opened from the start page with name and PIN (no unlock) hides itself after the facility's lock
+ * time, at most this many minutes.
+ */
+export const STAFF_EMERGENCY_MAX_MINUTES = 2
+
+/** How long (seconds) that list stays on the screen: the facility's lock time, at most STAFF_EMERGENCY_MAX_MINUTES. */
+export function staffEmergencySeconds(lockMinutes: number): number {
+  return Math.min(lockMinutes, STAFF_EMERGENCY_MAX_MINUTES) * 60
+}
+
 /** The lock time of an unlock: the facility's, shortened to PLAN_EDIT_MAX_LOCK_MINUTES while the plan is edited. */
 export function unlockLockMinutes(lockMinutes: number, editingPlan: boolean): number {
   return editingPlan ? Math.min(lockMinutes, PLAN_EDIT_MAX_LOCK_MINUTES) : lockMinutes

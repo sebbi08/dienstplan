@@ -1556,6 +1556,11 @@ export const de = {
     tabletTitle: 'Notfallkontakte Team',
     tabletHint: 'Nur Kolleginnen und Kollegen, die dem zugestimmt haben.',
     tabletNone: 'Niemand hat zugestimmt, oder es sind keine Notfallkontakte eingetragen.',
+    /** The start page's tile: name and PIN, without unlocking. */
+    startChoose: 'Wer möchte die Notfallkontakte sehen? Namen antippen und PIN eingeben. Das Tablet wird dafür nicht aufgeschlossen.',
+    show: 'Notfallkontakte zeigen',
+    offline: 'Die Notfallkontakte gibt es nur mit Netz. Bitte später noch einmal versuchen.',
+    closesIn: (minutes: number) => (minutes === 1 ? 'Die Liste verschwindet nach 1 Minute von selbst.' : `Die Liste verschwindet nach ${minutes} Minuten von selbst.`),
     close: 'Schließen', loading: 'Wird geladen …',
     call: (name: string) => `${name} anrufen`,
   },

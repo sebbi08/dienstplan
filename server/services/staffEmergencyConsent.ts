@@ -1,13 +1,18 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
+import { staffEmergencySeconds } from '../../shared/domain/tablet'
 import type { IsoDate } from '../../shared/domain/types'
-import type { EmergencyConsentDto, EmergencyConsentInput, SessionUser, TabletStaffEmergencyDto } from '../../shared/types/api'
+import type {
+  EmergencyConsentDto, EmergencyConsentInput, SessionUser, TabletStaffEmergencyDto, TabletStaffEmergencyOpenDto,
+} from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContacts, employees, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { assertEmployee } from './employees'
 import { loadEmployees } from './queries'
 import { tabletChildViewer } from './tabletUnlock'
+import { getTabletSwitches } from './tabletSettings'
+import { terminalStatus, verifyEmployeePin } from './terminal'
 
 /**
  * Whether colleagues may see an employee's emergency contacts at the facility tablet. Without a row there is no
@@ -131,10 +136,37 @@ export function listTabletEmergencyContacts(
   db: Db, terminal: { id: number; facilityId: number }, token: string | undefined, now: Date = new Date(),
 ): TabletStaffEmergencyDto[] {
   tabletChildViewer(db, terminal, token, now, true)
+  return consentingContacts(db, terminal.facilityId, now)
+}
+
+/**
+ * The tile „Notfallkontakte Team“ on the tablet's start page: a person of this facility's own staff on the tablet's list
+ * (employed today, with a PIN; 404 employee_not_found otherwise – helpers of other facilities too – without counting a
+ * PIN attempt) enters their PIN (the same attempts and lock as stamping and unlocking) and gets the same list as the
+ * unlocked tablet, without any unlock: nothing is stored, the child records stay locked. The list hides itself on the
+ * tablet after the facility's lock time, at most STAFF_EMERGENCY_MAX_MINUTES.
+ */
+export function openTabletEmergencyContacts(
+  db: Db, terminal: { id: number; facilityId: number }, employeeId: number, pin: string, now: Date = new Date(),
+): TabletStaffEmergencyOpenDto {
+  const home = db.select({ facilityId: employees.facilityId }).from(employees).where(eq(employees.id, employeeId)).get()
+  if (home?.facilityId !== terminal.facilityId
+    || !terminalStatus(db, terminal.facilityId, now).some(person => person.employeeId === employeeId)) {
+    throw new ServiceError(404, 'employee_not_found')
+  }
+  verifyEmployeePin(db, employeeId, pin, now)
+  return {
+    contacts: consentingContacts(db, terminal.facilityId, now),
+    closeAfterSeconds: staffEmergencySeconds(getTabletSwitches(db, terminal.facilityId).lockMinutes),
+  }
+}
+
+/** The consenting staff of the facility who have not left, with their contacts in call order (see above). */
+function consentingContacts(db: Db, facilityId: number, now: Date): TabletStaffEmergencyDto[] {
   const today = todayIso(now)
   const consenting = new Set(db.select({ id: employeeEmergencyConsent.employeeId }).from(employeeEmergencyConsent)
     .where(eq(employeeEmergencyConsent.consent, true)).all().map(row => row.id))
-  const staff = loadEmployees(db, terminal.facilityId)
+  const staff = loadEmployees(db, facilityId)
     .filter(employee => consenting.has(employee.id) && (employee.leftOn === null || employee.leftOn >= today))
   if (staff.length === 0) return []
   const byEmployee = new Map<number, TabletStaffEmergencyDto['contacts']>()

@@ -322,7 +322,9 @@ describe('who gets the emergency contacts', () => {
   // and the own contacts above; no other my/* or tablet route.
   it('is in no other my/* or tablet route', () => {
     for (const route of Object.keys(fixture).filter(route => route.startsWith('my/') || route.startsWith('terminal/'))) {
-      if (route === 'terminal/staff-emergency-contacts.get.ts') expect(source(route), route).toContain('staffEmergencyConsent')
+      // The tablet's list „Notfallkontakte Team“: unlocked (GET) or with name and PIN from the start page (POST), both
+      // through the consent's service (only who agreed, never the note).
+      if (route.startsWith('terminal/staff-emergency-contacts.')) expect(source(route), route).toContain('staffEmergencyConsent')
       else if (OWN_ROUTES.includes(route)) expect(source(route), route).toContain('services/emergencyContacts')
       else expect(source(route), route).not.toMatch(/emergencyContact|EmergencyContact/)
     }

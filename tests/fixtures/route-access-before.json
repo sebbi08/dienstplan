@@ -593,6 +593,7 @@
   "terminal/sign-requests/lock.post.ts": ["terminal"],
   "terminal/sign-requests/unlock.post.ts": ["terminal"],
   "terminal/staff-emergency-contacts.get.ts": ["terminal"],
+  "terminal/staff-emergency-contacts.post.ts": ["terminal"],
   "terminal/stamp.post.ts": ["terminal"],
   "terminal/status.get.ts": ["terminal"],
   "time-mark-settings.get.ts": ["provider","admin"],

@@ -3859,6 +3859,13 @@ export interface TabletStaffEmergencyDto {
   contacts: Array<{ name: string; relation: string; phone: string; phone2: string }>
 }
 
+/** „Notfallkontakte Team“ from the tablet's start page (name and PIN, no unlock): the list and how long it stays. */
+export interface TabletStaffEmergencyOpenDto {
+  contacts: TabletStaffEmergencyDto[]
+  /** The list hides itself after this many seconds: the facility's lock time, at most 2 minutes. */
+  closeAfterSeconds: number
+}
+
 /** A kind as it stands for one employee: the newest record counts. */
 export interface EmployeeRequirementKindDto {
   type: RequirementTypeDto

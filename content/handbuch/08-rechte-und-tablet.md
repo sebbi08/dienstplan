@@ -61,14 +61,15 @@ In Listen steht kurz, wer etwas sieht, zum Beispiel „alle“, „Leitung · Ta
 
 Das Kita-Tablet ist ein gemeinsames Gerät mit eigenem Konto (Rolle **Stempel-Tablet**). Seine Startseite ist der einzige
 Weg zu allem: Kacheln für **Stempeln**, **Kinder**, **Dokumente**, **Zu unterschreiben**, **Notizen**, **Dienstplan**,
-**Teamsitzungen**, **Kontakte** und **Dienstplan drucken**.
+**Teamsitzungen**, **Kontakte**, **Notfallkontakte Team** und **Dienstplan drucken**.
 
 Was das Tablet kann, steht auf der Seite **Rechte und Rollen** im Kasten **„Kita-Tablet“**, in drei Teilen:
 
 - **Ohne Aufschließen**: Stempeln, Zu unterschreiben, Dienstplan ansehen und drucken (ohne Stunden), Teamsitzungen,
-  Notizen lesen, Dokumente und Kontakte fürs Team.
+  Notizen lesen, Dokumente und Kontakte fürs Team, und mit Name und PIN die **Notfallkontakte des Teams** (nur von denen,
+  die zugestimmt haben; die Liste verschwindet nach spätestens 2 Minuten, die Kinder bleiben zu).
 - **Nach Aufschließen mit der eigenen PIN**: Dann gelten die Rechte der Person – Kinder, Notfallkontakte des Teams
-  (nur von denen, die zugestimmt haben) und für wen es darf **„Dienstplan bearbeiten“** (höchstens 60 Minuten).
+  (auch oben in der Leiste) und für wen es darf **„Dienstplan bearbeiten“** (höchstens 60 Minuten).
 - **Nie am Tablet**: zum Beispiel Kinderakte drucken, Daten der Mitarbeitenden, Verwaltung und Notizen schreiben.
 
 **Aufschließen und Sperren:** Unter **Kinder** tippt die Person ihren Namen an und gibt ihre PIN ein. Das Tablet sperrt

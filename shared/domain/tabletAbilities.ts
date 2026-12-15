@@ -7,6 +7,7 @@
 // Runtime imports carry the `.ts` extension (plain Node can load it).
 import {
   DEFAULT_TABLET_LOCK_MINUTES, MAX_TABLET_LOCK_MINUTES, MIN_TABLET_LOCK_MINUTES, PLAN_EDIT_MAX_LOCK_MINUTES, PLAN_EDIT_MAX_MINUTES,
+  STAFF_EMERGENCY_MAX_MINUTES,
 } from './tablet.ts'
 
 export interface TabletAbility {
@@ -111,6 +112,8 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
         ['print-templates/index.get.ts', 'print-templates/[id]/file.get.ts', 'template-categories/index.get.ts',
           'knowledge/index.get.ts', 'knowledge/[id]/file.get.ts', 'knowledge/[id]/confirm.post.ts']),
       ability('contacts', 'Kontakte', 'Nur die Kontakte mit „Tablet“ unter „Wer sieht ihn?“ (und bei der Kategorie).', ['contacts/index.get.ts']),
+      ability('staffEmergency', 'Notfallkontakte Team', `Mit Name und eigener PIN, ohne Aufschließen (die Kinder bleiben zu): die Notfallkontakte der Kolleginnen und Kollegen, die zugestimmt haben. Die Liste verschwindet nach der Sperrzeit der Einrichtung, spätestens nach ${STAFF_EMERGENCY_MAX_MINUTES} Minuten.`,
+        ['terminal/staff-emergency-contacts.post.ts']),
     ],
   },
   {
@@ -123,7 +126,7 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
       ability('homeGroup', 'Kontakte, Vorlagen und Wissen der eigenen Gruppe', '„Kontakte“, die Vorlagen und „Wissen“ zeigen dann auch die Einträge und Kategorien, die nur für die Stammgruppe der Person freigegeben sind; die Kontakte auch dann, wenn die Person „Kontakte: ansehen“ selbst nicht hat (das Tablet zeigt sie mit seinem eigenen Zugang).'),
       ability('childCounts', 'Nur Kinderzahlen', 'Wer „Nur Kinderzahlen“ hat, sieht nach dem Aufschließen nur die Zahlen von heute, ohne Namen.',
         ['terminal/children/counts.get.ts']),
-      ability('staffEmergency', 'Notfallkontakte der Kolleginnen und Kollegen', 'Nur von denen, die zugestimmt haben.',
+      ability('staffEmergencyBar', 'Notfallkontakte Team in der Leiste', 'Solange aufgeschlossen ist, auch oben in der Leiste, ohne PIN; nur von denen, die zugestimmt haben.',
         ['terminal/staff-emergency-contacts.get.ts']),
       ability('planEdit', 'Dienstplan bearbeiten', `Nur wer das mit dem eigenen Zugang darf – dann wie im Büro mit den Rechten dieses Zugangs: auch Stunden, Stundenkonten und erfasste Zeiten, mit dem Recht für Krankheitstage auch die Gründe; Freigeben, Warnungen, Aushilfen, Wochen- und Tagesvorlagen nur mit dem jeweiligen Recht. Endet spätestens ${PLAN_EDIT_MAX_MINUTES} Minuten nach dem Start, beim Verlassen des Plans oder wenn das Recht wegfällt; ohne Nutzung sperrt das Tablet dabei nach höchstens ${PLAN_EDIT_MAX_LOCK_MINUTES} Minuten.`,
         PLAN_EDIT_ROUTES),

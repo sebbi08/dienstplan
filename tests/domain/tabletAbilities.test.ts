@@ -73,6 +73,15 @@ describe('the tablet abilities („Kita-Tablet“)', () => {
     expect(routesOf('afterUnlock')).toContain('terminal/plan-edit.post.ts')
   })
 
+  it('file „Notfallkontakte Team“ with name and PIN under „Ohne Aufschließen“, the bar\'s button under „Nach Aufschließen“', () => {
+    const tile = part('withoutUnlock').abilities.find(entry => entry.id === 'staffEmergency')!
+    expect(tile.routes).toEqual(['terminal/staff-emergency-contacts.post.ts'])
+    expect(tile.detail).toContain('Mit Name und eigener PIN, ohne Aufschließen')
+    expect(tile.detail).toContain('2 Minuten')
+    expect(access['terminal/staff-emergency-contacts.post.ts']).toEqual(['terminal'])
+    expect(routesOf('afterUnlock')).toContain('terminal/staff-emergency-contacts.get.ts')
+  })
+
   it('say that „Dienstplan bearbeiten“ shows what the person\'s own account sees, also hours and (with the right) sick reasons', () => {
     const planEdit = part('afterUnlock').abilities.find(entry => entry.id === 'planEdit')!
     expect(planEdit.detail).toContain('Stunden')
