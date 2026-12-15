@@ -1247,6 +1247,13 @@
       "when": 1797294153218,
       "tag": "0177_time_day_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "6",
+      "when": 1797294213218,
+      "tag": "0178_privacy_information_document",
+      "breakpoints": true
     }
   ]
 }

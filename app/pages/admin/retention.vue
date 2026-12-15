@@ -28,10 +28,12 @@ import { areaPath, privacyPath, requestedPrivacyTab, sectionAnchor, visiblePriva
  *   the active one names it (its links work only there). An inspection record shows its deadline („spätestens bis“), in
  *   red once passed. Records of a type that no longer asks for them (inactive, or not for the person any more) are listed
  *   with their result and „Vermerk löschen“ – at the person they stay read only.
+ * - „Datenschutzhinweise“ (settings.retention, one for all, Art. 12–14 DSGVO): the link to the Träger's privacy notice
+ *   and the print templates of the Datenschutzinformation (SettingsPrivacyNoticeSection).
  * - „Datensicherung“ (backup.download, one for all): the Sicherungs-Passwort and the encrypted download (SettingsBackupSection).
  * - „Datenauskunft“ (retention.delete, Art. 15/20 DSGVO): the data of one child or employee of any facility as a ZIP
  *   (SettingsDataExportSection, server/services/dataExport.ts).
- * `?tab=periods` / `?tab=backup` / `?tab=export` open a tab; the old settings anchors lead here (MOVED_SECTIONS). Unsaved edits ask
+ * `?tab=periods` / `?tab=notices` / `?tab=backup` / `?tab=export` open a tab; the old settings anchors lead here (MOVED_SECTIONS). Unsaved edits ask
  * before the page or a tab is left, as on the settings pages.
  */
 const t = de.retentionPage
@@ -347,6 +349,11 @@ async function deleteAll() {
           <li v-if="can('accessLog.view')"><NuxtLink to="/admin/access-log" class="hover:underline">{{ p.relatedAccessLog }}</NuxtLink></li>
         </ul>
       </section>
+    </div>
+
+    <div v-else-if="tab === 'notices'" v-bind="panelAttrs('notices')" class="space-y-1">
+      <SettingsGlobalBadge />
+      <SettingsPrivacyNoticeSection />
     </div>
 
     <div v-else-if="tab === 'export'" v-bind="panelAttrs('export')">

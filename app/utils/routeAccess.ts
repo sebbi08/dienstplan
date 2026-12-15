@@ -123,6 +123,8 @@ const PAGE_PERMISSIONS: readonly [prefix: string, key: PermissionKey | readonly 
   // Mehr → Zugriffsprotokoll and its printout: the Träger only (accessLog.view is never granted to anyone else).
   ['/admin/access-log', 'accessLog.view'],
   ['/admin/print/access-log', 'accessLog.view'],
+  // Datenschutz & Löschen → Datenschutzhinweise: the Träger's print templates (Art. 13 DSGVO), like the tab.
+  ['/admin/print/privacy', 'settings.retention'],
   // „Dokumente“: the tab „Vorlagen“ with the Bögen (formTemplates.manage) and the PDF templates (printTemplates.view:
   // managers and, read only, the categories visible to all, Mitarbeiter accounts; the tablet by tabletMayOpen), each kind
   // shown by its own right. The page shows the tabs the account may use.

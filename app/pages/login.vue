@@ -75,7 +75,7 @@ function backToPassword() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+  <div class="flex min-h-screen flex-col items-center justify-center gap-3 bg-gray-50 p-4">
     <form
       v-if="!codeStep" class="w-full max-w-sm space-y-4 rounded-lg bg-white p-6 ring-1 ring-gray-200" data-testid="login-password"
       @submit.prevent="submit"
@@ -115,5 +115,7 @@ function backToPassword() {
         <UButton variant="link" color="neutral" class="px-0" :label="de.login.back" @click="backToPassword" />
       </div>
     </form>
+    <!-- The Träger's privacy notice (Mehr → Datenschutz & Löschen → Datenschutzhinweise), when an address is set. -->
+    <PrivacyNoticeLink />
   </div>
 </template>

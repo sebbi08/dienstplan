@@ -392,6 +392,8 @@ async function openChildren() {
           </button>
         </template>
       </div>
+      <!-- The Träger's privacy notice, when an address is set (no PIN: it is public). -->
+      <p class="text-center"><PrivacyNoticeLink /></p>
     </template>
 
     <template v-else>

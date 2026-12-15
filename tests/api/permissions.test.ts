@@ -105,8 +105,8 @@ const TABLET_PLAN_EDIT_ROUTES = [
   'plan/warning-acks.delete.ts', 'plan/warning-acks.post.ts', 'plan/warning-rules/[id].delete.ts', 'plan/warning-rules/index.post.ts',
   'week-templates/[id]/apply.post.ts', 'week-templates/index.get.ts', 'week-templates/index.post.ts',
 ]
-/** Routes that need no session at all. */
-const PUBLIC_ROUTES = ['health.get.ts', 'auth/login.post.ts', 'auth/login-code.post.ts']
+/** Routes that need no session at all (the link to the Träger's privacy notice: the login page shows it). */
+const PUBLIC_ROUTES = ['health.get.ts', 'auth/login.post.ts', 'auth/login-code.post.ts', 'privacy-notice.get.ts']
 
 /** The child observation forms (Beobachtungsbögen), among the child view routes. */
 const CHILD_FORM_ROUTES = [

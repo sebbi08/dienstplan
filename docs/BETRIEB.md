@@ -842,6 +842,40 @@ Festplatte des Servers
 (Verantwortung des Betreibers, z. B. mit LUKS unter Linux oder der Verschlüsselung deines Hosters).
 Sonst sind die Kinderdaten lesbar, wenn jemand Zugriff auf die Festplatte oder eine Server-Kopie hat.
 
+### Datenschutzhinweise und Vorlagen (Art. 13 DSGVO)
+
+Eltern, Mitarbeitende, Bewerberinnen und Familien aus einem Infogespräch müssen erfahren, was mit ihren Daten geschieht
+(Informationspflicht, Art. 12–14 DSGVO). Das ist Sache des Trägers; die App hilft dabei unter *Mehr → Datenschutz &
+Löschen → **Datenschutzhinweise*** (nur der Träger, gilt für alle Einrichtungen):
+
+- **Link zu euren Datenschutzhinweisen:** Hier trägt der Träger die Adresse seiner Datenschutzhinweise ein (z. B. die
+  Datenschutzseite der Website oder ein PDF dort; nur Adressen mit **https://**) und auf Wunsch einen eigenen Linktext.
+  Dann steht ein kleiner Link **„Datenschutzhinweise“** auf der **Anmeldeseite** (auch für alle, die sich mit dem
+  eigenen Handy anmelden), auf der **Startseite des Tablets** und im **Menü** (Abschnitt 23). Er öffnet die Seite in
+  einem neuen Tab und gibt dabei nicht weiter, von wo er kam. Feld leeren und speichern: Der Link verschwindet überall.
+  Die App zeigt den Text nicht selbst an.
+- **Vorlagen zum Ausdrucken:** Je eine Vorlage der **Datenschutzinformation nach Art. 13 DSGVO** **für Eltern**, **für
+  Mitarbeitende**, **für Bewerbungen** (auch Hospitation und Praktikum) und **für Infogespräche** (die Familien eines
+  Infogesprächs sind eigene Personen in der App, bis ihr Kind vorgemerkt wird). Jede öffnet sich als Druckansicht in
+  einem neuen Tab, mit „Jetzt drucken“ und „PDF herunterladen“. Oben steht – auch auf dem Ausdruck – **„Vorlage – bitte
+  anpassen und von eurer/eurem Datenschutzbeauftragten prüfen lassen. Keine Rechtsberatung.“**
+  - **Schon eingetragen** ist, was die App weiß: der Name der Einrichtung, welche Daten die App für diese Personen
+    speichert, und die **Löschfristen dieser Installation** – die Löschfrist der Kinderakten und die Fristen der
+    Einrichtung, in der der Träger gerade arbeitet (oben gewählte Einrichtung), aus *Fristen*. Ändert ihr eine Frist,
+    steht beim nächsten Öffnen die neue (die Vorlagen werden nicht gespeichert). Ist ein Link zu den
+    Datenschutzhinweisen eingetragen, nennt die Vorlage ihn.
+  - **In [eckigen Klammern]** steht, was nur der Träger weiß: Name und Anschrift des Trägers, Kontakt der bzw. des
+    Datenschutzbeauftragten, Rechtsgrundlagen, Empfänger außerhalb der Einrichtung (z. B. Jugendamt, Lohnbüro, Hoster),
+    die zuständige Aufsichtsbehörde und das Datum. Am einfachsten: als PDF herunterladen oder den Text in ein eigenes
+    Dokument kopieren, ergänzen und prüfen lassen.
+- **Erhalt festhalten (freiwillig):** Für Kinder gibt es die Dokumentart **„Datenschutzinformation erhalten“** (nicht
+  „wichtig“, nicht „für jedes Kind nötig“). Neue Einrichtungen haben sie von Anfang an, bestehende bekamen sie mit dem
+  Update (außer sie hatten schon eine Art mit diesem Namen). Wer den Erhalt nicht festhalten will, löscht sie unter
+  *Einstellungen → Kinder → Dokumentarten*. Für **Mitarbeitende** gibt es keine Dokumentarten zum Anlegen: Die
+  unterschriebene Empfangsbestätigung kommt als Dokument in die Personalakte (z. B. Ordner „Korrespondenz“, Titel
+  „Datenschutzinformation erhalten“). Soll die App bei jeder Person danach fragen, legt der Träger dafür ein
+  Pflichtdokument an (Abschnitt 15, „Pflichtdokumente“) – dann fehlt es aber bei allen, bis es da ist.
+
 ## 9. Platzplanung (Vormerkungen, Belegung, Höchstzahl Kinder, Gruppenwechsel, Schulkinder)
 
 ### Vormerkungen
@@ -1769,7 +1803,9 @@ am 14.12.2026 so beschlossen). Auch hier löscht die App **nichts von selbst**: 
   die der Tag im Stundenkonto zählt** – ohne Uhrzeiten, Korrekturen, Notizen oder wer gestempelt hat. Das Stundenkonto
   rechnet für diese Tage mit diesen Minuten statt mit den Stempelzeiten: „Stand heute“, die Monate, das Jahr, der
   Stundenzettel und die Ausdrucke bleiben genau gleich, auch wenn später „Zeiterfassung ab“ oder „Stundenkonto ab“
-  geändert wird oder die Person die Einrichtung wechselt. Im Stundenzettel und im Plan stehen solche Tage mit ihrem
+  geändert wird oder die Person die Einrichtung wechselt. Auch wenn später der Dienstplan eines solchen alten Tages oder
+  die Einstellung „Pausen“ (gestempelt oder automatisch abgezogen) geändert wird, ändern sich die behaltenen Tageswerte
+  nicht mehr. Im Stundenzettel und im Plan stehen solche Tage mit ihrem
   „Ist“, aber ohne Stempelzeiten und ohne Hinweise dazu. Die Tageswerte gehören zu den Zeitdaten der Person: Sie gehen
   mit „Sonstige Überstunden- und Zeitdaten“, wenn sie ausgeschieden ist, und stehen in der Datenauskunft
   („Zeiterfassung: Tageswerte gelöschter Stempelzeiten“). Die Rückfrage beim Löschen sagt das.
@@ -1785,19 +1821,20 @@ am 14.12.2026 so beschlossen). Auch hier löscht die App **nichts von selbst**: 
 
 ### Die Seite „Datenschutz & Löschen“
 
-- **Eine Seite für alles zum Löschen:** *Mehr → Datenschutz & Löschen* hat vier Reiter: **Jetzt löschbar** (die
+- **Eine Seite für alles zum Löschen:** *Mehr → Datenschutz & Löschen* hat fünf Reiter: **Jetzt löschbar** (die
   Übersicht unten, früher „Mehr → Löschfristen“), **Fristen** (Löschfrist für abgemeldete Kinder; Löschfristen der
   Mitarbeitenden, der Bewerbungen, der Infogespräche und der Kasse, der Vormerkungen, Anwesenheiten, Zeiterfassung,
   Teamsitzungen und des Gruppenbuchs, „Mitarbeitende endgültig löschen“, „Lohnunterlagen bewahrt ein
   Lohnbüro auf“ – früher unter *Einstellungen → Einrichtung* bzw. *Einstellungen → Personal*; dazu Links zu den
-  Einwilligungsfragen, den Dokumentarten, dem Tablet und den Rechten), **Datensicherung** (früher *Einstellungen →
+  Einwilligungsfragen, den Dokumentarten, dem Tablet und den Rechten), **Datenschutzhinweise** (Link zu den
+  Datenschutzhinweisen des Trägers und Vorlagen zum Ausdrucken, Abschnitt 8), **Datensicherung** (früher *Einstellungen →
   Einrichtung*) und **Datenauskunft** (siehe „Datenauskunft nach Art. 15 DSGVO“ unten). **„gilt für alle Einrichtungen“** steht nur an dem, was wirklich für alle gilt: der Löschfrist für
   abgemeldete Kinder und der Datensicherung („Jetzt löschbar“ zeigt ohnehin alle Einrichtungen). Die Löschfristen der
   Mitarbeitenden, Bewerbungen und Kasse gelten **je Einrichtung** – welche, steht darüber (siehe oben). In den
   Einstellungen steht an der alten Stelle eine Karte mit Link hierher; alte Links auf die früheren Abschnitte führen
   hierher, und die Suche der Einstellungen findet „Löschfrist“, „Datensicherung“ usw. weiterhin. Wer Fristen geändert
   und noch nicht gespeichert hat, wird vor dem Wechsel des Reiters und beim Verlassen der Seite gefragt.
-- **Wer was sieht:** Der Träger alle vier Reiter (Menü *Mehr*). Die Leitung nur **Fristen**, und dort nur die
+- **Wer was sieht:** Der Träger alle fünf Reiter (Menü *Mehr*). Die Leitung nur **Fristen**, und dort nur die
   Löschfristen ihrer Einrichtung (Mitarbeitende, Bewerbungen, Infogespräche, Kasse) zum Lesen; sie kommt über
   *Einstellungen → Mitarbeitende → Löschfristen (Mitarbeitende, Bewerbungen, Kasse)* hin (kein Menüpunkt).
 
@@ -4854,6 +4891,10 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   Geräten abmelden“ (Abschnitt 35; nicht am Tablet).
   Unter **Mehr** steht über „Passwort ändern“ außerdem das **Handbuch** (nur Leitung und Träger, siehe unten
   „Handbuch und Anleitung“); wer mit einem Mitarbeiter verknüpft ist, findet unter **Meins** zuletzt die **Anleitung**.
+  Hat der Träger eine Adresse für seine Datenschutzhinweise eingetragen (Abschnitt 8, „Datenschutzhinweise und
+  Vorlagen“), steht dort außerdem **Datenschutzhinweise** (öffnet die Seite des Trägers in einem neuen Tab) – unter
+  **Mehr**, ohne „Mehr“ unter **Meins**, auf dem Handy in der Leiste, am Tablet auf der Startseite und vor der Anmeldung
+  auf der Anmeldeseite.
   - **Alle Anträge und Urlaube** und **Schließzeiten** sind Reiter von **Kalender & Urlaub**; **Krankheitstage**, **Bewerbungen & Hospitationen**,
     **Unterschriften** (früher unter „Dokumente“) und **Unfälle** der Mitarbeitenden Reiter von **Mitarbeitende**; die
     **Unfälle** der Kinder ein Reiter von **Kinder** (Bereich „Kinder“) – beide Unfall-Reiter ersetzen den früheren

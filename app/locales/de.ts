@@ -3048,7 +3048,7 @@ export const de = {
   /** „Datenschutz & Löschen“ (the Träger): what may be deleted now, the periods, the Datensicherung – one page. */
   privacy: {
     title: 'Datenschutz & Löschen',
-    tabs: { due: 'Jetzt löschbar', periods: 'Fristen', backup: 'Datensicherung', export: 'Datenauskunft' },
+    tabs: { due: 'Jetzt löschbar', periods: 'Fristen', notices: 'Datenschutzhinweise', backup: 'Datensicherung', export: 'Datenauskunft' },
     tabsLabel: 'Bereich',
     // `canDelete`: the viewer has the tab „Jetzt löschbar“ (the Träger); the Leitung sees the periods only.
     periodsIntro: (canDelete: boolean) => 'Wie lange die Daten aufbewahrt werden. Die App löscht nichts von selbst (nur das Zugriffsprotokoll nach 12 Monaten): '
@@ -3066,6 +3066,28 @@ export const de = {
     // The periods of each facility (the one chosen in „Einstellungen für“): staff, Bewerbungen, Infogespräche, Kasse.
     forFacility: 'Löschfristen der Einrichtung',
     perFacilityHint: (name: string) => `Diese Fristen gelten nur für ${name}; jede Einrichtung hat ihre eigenen.`,
+  },
+  /**
+   * „Datenschutz & Löschen“ → Datenschutzhinweise (the Träger, Art. 12–14 DSGVO): the link to the Träger's privacy notice
+   * (login page, tablet, menu) and the print templates (shared/domain/privacyTemplates.ts).
+   */
+  privacyNotice: {
+    linkTitle: 'Link zu euren Datenschutzhinweisen',
+    linkHint: 'Wenn ihr hier eine Adresse eintragt, steht auf der Anmeldeseite, auf der Startseite des Tablets und im Menü ein kleiner Link „Datenschutzhinweise“. Er öffnet eure Seite in einem neuen Tab.',
+    linkHintMore: 'Nur Adressen mit https:// sind möglich, z. B. die Datenschutzseite eurer Website oder ein PDF dort. Leer lassen: kein Link. Die App zeigt den Text nicht selbst an – für das Schreiben gibt es unten die Vorlagen.',
+    url: 'Adresse (https://…)',
+    urlPlaceholder: 'https://www.euer-traeger.de/datenschutz',
+    label: 'Linktext (freiwillig)',
+    labelPlaceholder: 'Datenschutzhinweise',
+    templatesTitle: 'Vorlagen zum Ausdrucken',
+    templatesHint: 'Vorlagen für die Datenschutzinformation nach Art. 13 DSGVO. Was die App weiß, ist schon eingetragen: welche Daten sie speichert und eure Löschfristen. Was in [eckigen Klammern] steht, tragt ihr selbst ein.',
+    templatesHintMore: 'Die Fristen kommen aus „Fristen“ – für die Einrichtung, in der ihr gerade arbeitet. Die Vorlagen werden nicht gespeichert: Ändert ihr eine Frist, steht beim nächsten Öffnen die neue. Den Erhalt könnt ihr bei Kindern mit der Dokumentart „Datenschutzinformation erhalten“ festhalten.',
+    templates: {
+      parents: 'Für Eltern', staff: 'Für Mitarbeitende', applicants: 'Für Bewerbungen', infoVisits: 'Für Infogespräche',
+    },
+    open: 'Öffnen',
+    printedFor: (facility: string) => `Eingetragen sind die Löschfristen von „${facility}“.`,
+    unknownKind: 'Diese Vorlage gibt es nicht.',
   },
   /** „Datenschutz & Löschen“ → Datenauskunft (the Träger): the data of one person as a ZIP (Art. 15/20 DSGVO). */
   dataExport: {
@@ -5236,6 +5258,8 @@ export const de = {
     group_has_members: 'Diese Gruppe ist noch die Stammgruppe von Mitarbeitenden (auch von ausgeschiedenen). Bitte sie zuerst einer anderen Gruppe zuordnen oder als Springer eintragen.',
     group_has_children: 'In dieser Gruppe sind noch Kinder (aktive oder geplante). Bitte sie zuerst einer anderen Gruppe zuordnen.',
     invalid_retention: 'Die Löschfrist muss eine ganze Zahl von 1 bis 10 Jahren sein.',
+    privacy_notice_url_invalid: 'Bitte eine vollständige Adresse mit https:// eintragen (oder das Feld leer lassen).',
+    privacy_notice_label_invalid: 'Der Linktext darf höchstens 60 Zeichen lang sein.',
     invalid_capacity: 'Bitte eine ganze Zahl von 1 bis 200 eingeben oder das Feld leer lassen.',
     invalid_facility_capacity: 'Bitte eine ganze Zahl von 1 bis 999 eingeben oder das Feld leer lassen.',
     age_limit_years_invalid: 'Bitte das Alter in ganzen Jahren von 0 bis 18 eingeben.',

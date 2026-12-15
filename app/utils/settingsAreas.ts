@@ -53,13 +53,14 @@ const s = de.settingsAreas
  * „Datenschutz & Löschen“ (Mehr → Datenschutz & Löschen): what may be deleted now, the retention periods of children,
  * staff, applicants and cash boxes, and the Datensicherung – one page instead of four places. Each tab has its own
  * right: „Jetzt löschbar“ the Träger's retention.delete, „Fristen“ settings.facility (the Leitung reads her facility's
- * staff periods there), „Datensicherung“ backup.download, „Datenauskunft“ (Art. 15 DSGVO) retention.delete.
+ * staff periods there), „Datenschutzhinweise“ (the link to the Träger's privacy notice and the print templates, Art. 13
+ * DSGVO) settings.retention, „Datensicherung“ backup.download, „Datenauskunft“ (Art. 15 DSGVO) retention.delete.
  */
 export const PRIVACY_PATH = '/admin/retention'
-export const PRIVACY_TABS = ['due', 'periods', 'backup', 'export'] as const
+export const PRIVACY_TABS = ['due', 'periods', 'notices', 'backup', 'export'] as const
 export type PrivacyTab = typeof PRIVACY_TABS[number]
 const PRIVACY_TAB_PERMISSION: Record<PrivacyTab, PermissionKey> = {
-  due: 'retention.delete', periods: 'settings.facility', backup: 'backup.download', export: 'retention.delete',
+  due: 'retention.delete', periods: 'settings.facility', notices: 'settings.retention', backup: 'backup.download', export: 'retention.delete',
 }
 /** The tabs of „Datenschutz & Löschen“ the viewer may open (none: the page is not for them). */
 export const visiblePrivacyTabs = (can: (key: PermissionKey) => boolean): PrivacyTab[] =>
@@ -124,7 +125,7 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
         'Löschfrist', 'Löschfristen', 'löschen', 'Datenschutz', 'Aufbewahrung', 'abgemeldete Kinder', 'Archiv', 'Backup', 'Datenbank',
         'herunterladen', 'Sicherung', 'Datensicherung', 'Kopie', 'ausgeschieden', 'Mitarbeitende löschen', 'endgültig löschen', 'Lohnbüro',
         'Steuerbüro', 'Lohnunterlagen', 'Bewerbungen', 'Kasse', 'Datenauskunft', 'Auskunft', 'Auskunftsersuchen', 'Datenexport', 'Art. 15',
-        'DSGVO', 'Datenübertragbarkeit',
+        'DSGVO', 'Datenübertragbarkeit', 'Datenschutzhinweise', 'Datenschutzinformation', 'Informationspflicht', 'Art. 13',
       ],
     },
   ],

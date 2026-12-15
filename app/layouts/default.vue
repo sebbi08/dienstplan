@@ -111,18 +111,27 @@ const twoFactorEntry: NavEntry = { label: de.nav.twoFactor, to: TWO_FACTOR_PATH,
 const help = computed(() => helpMenu({ role: user.value?.role ?? 'observer', employeeId: user.value?.employeeId ?? null }))
 const handbookEntry: NavEntry = { label: de.nav.handbook, to: HANDBOOK_PATH, match: HANDBOOK_PATH }
 const guideEntry: NavEntry = { label: de.nav.guide, to: STAFF_GUIDE_PATH, match: STAFF_GUIDE_PATH }
+// „Datenschutzhinweise“: the Träger's privacy notice (once an address is set), in a new tab, beside the help entries –
+// under "Mehr" and "Meins" and in the phone panel's footer. The tablet shows it on its start page.
+const privacyNotice = usePrivacyNotice()
+const privacyItems = computed<DropdownMenuItem[]>(() => (privacyNotice.value
+  ? [{ label: privacyNotice.value.label, to: privacyNotice.value.url, target: '_blank', rel: 'noopener noreferrer', external: true, icon: 'i-lucide-shield' }]
+  : []))
 const moreItems = computed<DropdownMenuItem[][]>(() => [
   toItems(menu.value.more),
   [
     ...(help.value.handbook ? toItems([handbookEntry]).map(item => ({ ...item, icon: 'i-lucide-book-open' })) : []),
     ...toItems([passwordEntry]).map(item => ({ ...item, icon: 'i-lucide-key-round' })),
     ...toItems([twoFactorEntry]).map(item => ({ ...item, icon: 'i-lucide-shield-check' })),
+    ...privacyItems.value,
   ],
 ].filter(group => group.length))
 const moreEntries = computed(() => [...menu.value.more, ...(help.value.handbook ? [handbookEntry] : []), passwordEntry, twoFactorEntry])
 const mineItems = computed<DropdownMenuItem[][]>(() => [
   toItems(menu.value.mine),
   ...(help.value.guide ? [toItems([guideEntry]).map(item => ({ ...item, icon: 'i-lucide-life-buoy' }))] : []),
+  // Without "Mehr" (the Mitarbeiter) the link sits here.
+  ...(privacyItems.value.length && !menu.value.more.length && !help.value.handbook ? [privacyItems.value] : []),
 ])
 const mineEntries = computed(() => [...menu.value.mine, ...(help.value.guide ? [guideEntry] : [])])
 const linkClass = (entry: NavEntry) => (isEntryActive(route.path, entry) ? 'bg-gray-100 font-medium' : '')
@@ -270,6 +279,10 @@ async function logout() {
           <UButton v-if="help.guide" color="neutral" variant="ghost" icon="i-lucide-life-buoy" :to="STAFF_GUIDE_PATH" :label="de.nav.guide" @click="menuOpen = false" />
           <UButton color="neutral" variant="ghost" icon="i-lucide-key-round" to="/account/password" :label="de.nav.password" @click="menuOpen = false" />
           <UButton color="neutral" variant="ghost" icon="i-lucide-shield-check" :to="TWO_FACTOR_PATH" :label="de.nav.twoFactor" @click="menuOpen = false" />
+          <UButton
+            v-if="privacyNotice" color="neutral" variant="ghost" icon="i-lucide-shield" :to="privacyNotice.url" target="_blank"
+            rel="noopener noreferrer" external :label="privacyNotice.label" data-testid="privacy-notice-menu"
+          />
           <UButton color="neutral" variant="outline" icon="i-lucide-log-out" :label="de.nav.logout" @click="logout" />
         </div>
       </template>

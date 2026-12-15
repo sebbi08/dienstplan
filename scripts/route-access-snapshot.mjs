@@ -130,6 +130,7 @@ const PUBLIC_ROUTES = {
   'health.get.ts': 'health check',
   'auth/login.post.ts': 'the login itself',
   'auth/login-code.post.ts': 'the login\'s second step (the code after the right password; the session has no user yet)',
+  'privacy-notice.get.ts': 'the link to the Träger\'s privacy notice, shown on the login page before anyone signs in',
 }
 const PUBLIC_ACTORS = ['anonymous', 'provider', ...RIGHTS_ACTORS, 'terminal']
 

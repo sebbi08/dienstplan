@@ -148,9 +148,12 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
 
 /**
  * Routes the tablet reaches that are no ability of its own: signing in (with the second step's code, which the tablet
- * account never has: it gets no further than 401 there) and the server's health check.
+ * account never has: it gets no further than 401 there), the server's health check and the link to the Träger's privacy
+ * notice (public, for the login page and the start page).
  */
-export const TABLET_INFRASTRUCTURE_ROUTES: readonly string[] = ['auth/login.post.ts', 'auth/login-code.post.ts', 'health.get.ts']
+export const TABLET_INFRASTRUCTURE_ROUTES: readonly string[] = [
+  'auth/login.post.ts', 'auth/login-code.post.ts', 'health.get.ts', 'privacy-notice.get.ts',
+]
 
 /**
  * The tablet's own routes of the unlock: reachable by the tablet without an unlock, because they open it (with the
