@@ -323,7 +323,7 @@ describe('requests to sign', () => {
     expect(mySignRequestCount(db, ben).count).toBe(1)
   })
 
-  it('lists finished requests under Löschfristen from one year after the last recipient finished; the Träger deletes them there', () => {
+  it('lists finished requests under Löschfristen from one year after the last recipient finished; the Träger deletes them there', async () => {
     const traeger = refreshPermissions(db, addUser(db, 'traeger', 'provider'))
     const done = createSignRequest(db, leitung, input(), null, NOW)
     signMyRequest(db, byAccount(anna), recipientOf(anna).id, signedTemplate(), LATER)
@@ -334,7 +334,7 @@ describe('requests to sign', () => {
     expect(item('2027-11-23')).toMatchObject({ key: `signRequest:${done}`, name: 'Belehrung § 34 IfSG', due: false, deletableFrom: '2027-11-24' })
     expect(item('2027-11-24')).toMatchObject({ due: true })
     // Nothing is deleted by itself; the Träger deletes it, the records stay.
-    deleteRetentionItem(db, traeger, `signRequest:${done}`, '2027-11-24', new Date('2027-11-24T10:00:00.000Z'))
+    await deleteRetentionItem(db, traeger, `signRequest:${done}`, '2027-11-24', new Date('2027-11-24T10:00:00.000Z'))
     expect(item('2027-11-24')).toBeUndefined()
     expect(db.select({ id: signRequests.id, fileData: signRequests.fileData }).from(signRequests).where(eq(signRequests.id, done)).get())
       .toEqual({ id: done, fileData: null })

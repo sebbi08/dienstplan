@@ -16,7 +16,7 @@ import { dateRange, weekday } from '../../shared/domain/dates'
 import type { PermissionKey } from '../../shared/domain/permissions'
 import { RETENTION_DEFAULTS } from '../../shared/domain/retention'
 import type { SessionUser } from '../../shared/types/api'
-import { addEmployee, addFacility, addUser, asChildViewer, codeId, createTestDb, errorCode, permissionsOf } from '../helpers/fixtures'
+import { addEmployee, addFacility, addUser, asChildViewer, codeId, createTestDb, errorCode, errorCodeOf, permissionsOf } from '../helpers/fixtures'
 
 const TODAY = '2026-11-19'
 
@@ -344,7 +344,7 @@ describe('the invitation', () => {
 describe('retention „BEM-Unterlagen“', () => {
   const bemItems = (today: string) => retentionOverview(db, today).filter(item => item.category === 'bem')
 
-  it('lists an ended BEM of an employee still there from 3 years after its end; deleting it keeps the running one', () => {
+  it('lists an ended BEM of an employee still there from 3 years after its end; deleting it keeps the running one', async () => {
     const done = startBem(db, leitung, scope, anna)
     setBemSent(db, scope, done, '2026-11-02', TODAY)
     answerBem(db, scope, done, 'declined', '2026-11-03', TODAY)
@@ -353,9 +353,9 @@ describe('retention „BEM-Unterlagen“', () => {
       key: `employee:${anna}:bem`, kind: 'employee', category: 'bem', facilityId: 1, facilityName: 'Kindergarten', name: 'Anna Muster',
       deletableFrom: '2029-11-03', bem: { endedOn: '2026-11-03', employed: true }, due: false,
     }])
-    expect(errorCode(() => deleteRetentionItem(db, traeger, `employee:${anna}:bem`, TODAY))).toBe('retention_not_due')
+    expect(await errorCodeOf(() => deleteRetentionItem(db, traeger, `employee:${anna}:bem`, TODAY))).toBe('retention_not_due')
     expect(bemItems('2029-11-03')).toMatchObject([{ due: true }])
-    expect(deleteRetentionItem(db, traeger, `employee:${anna}:bem`, '2029-11-03')).toBe(1)
+    expect((await deleteRetentionItem(db, traeger, `employee:${anna}:bem`, '2029-11-03')).deleted).toBe(1)
     expect(db.select({ id: bemProcesses.id }).from(bemProcesses).all()).toEqual([{ id: running }])
     expect(bemItems('2029-11-03')).toEqual([])
   })

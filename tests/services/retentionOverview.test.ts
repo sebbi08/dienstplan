@@ -16,7 +16,7 @@ import { purgeDate } from '../../shared/domain/children'
 import { RETENTION_DEFAULTS } from '../../shared/domain/retention'
 import type { RetentionItemDto, SessionUser } from '../../shared/types/api'
 import { employeeReferences, fillEmployeeData } from '../helpers/employeeData'
-import { addChild, addEmployee, addFacility, addUser, createTestDb, errorCode } from '../helpers/fixtures'
+import { addChild, addEmployee, addFacility, addUser, createTestDb, errorCodeOf } from '../helpers/fixtures'
 
 const LEFT_ON = '2026-03-15'
 const cashBase: CashBoxInput = { name: 'Hauptkasse', kind: 'cash', groupId: null, startYear: 2026, startMonth: 3, startBalance: 5000 }
@@ -28,9 +28,9 @@ let tina: number
 let ben: number
 let hort: number
 
-const statusOf = (fn: () => unknown) => {
+const statusOf = async (fn: () => Promise<unknown>) => {
   try {
-    fn()
+    await fn()
     return null
   }
   catch (error) {
@@ -40,7 +40,7 @@ const statusOf = (fn: () => unknown) => {
 const facilityName = (id: number) => db.select({ name: facilities.name }).from(facilities).where(eq(facilities.id, id)).get()!.name
 const itemsOf = (today: string, prefix: string) => retentionOverview(db, today).filter(item => item.key.startsWith(prefix))
 const employeeRow = (id: number) => db.select().from(employees).where(eq(employees.id, id)).get()
-const remove = (key: string, today: string) => deleteRetentionItem(db, traeger, key, today)
+const remove = async (key: string, today: string) => (await deleteRetentionItem(db, traeger, key, today)).deleted
 
 beforeEach(() => {
   db = createTestDb()
@@ -109,58 +109,58 @@ describe('the retention overview of an employee (Review Focus 2)', () => {
     expect(itemsOf('2026-03-16', `employee:${tina}:paidOvertime`)).toMatchObject([{ deletableFrom: '2035-01-01', due: false }])
   })
 
-  it('refuses the immediate data on the leaving day and deletes it the day after', () => {
-    expect(errorCode(() => remove(`employee:${tina}:immediate`, '2026-03-15'))).toBe('retention_not_due')
-    expect(statusOf(() => remove(`employee:${tina}:immediate`, '2026-03-15'))).toBe(409)
-    expect(remove(`employee:${tina}:immediate`, '2026-03-16')).toBeGreaterThan(0)
+  it('refuses the immediate data on the leaving day and deletes it the day after', async () => {
+    expect(await errorCodeOf(() => remove(`employee:${tina}:immediate`, '2026-03-15'))).toBe('retention_not_due')
+    expect(await statusOf(() => remove(`employee:${tina}:immediate`, '2026-03-15'))).toBe(409)
+    expect(await remove(`employee:${tina}:immediate`, '2026-03-16')).toBeGreaterThan(0)
     expect(categoryHasData(db, tina)).toEqual({ immediate: false, inspection: true, payroll: false, time: true, assessment: true, bem: true, maternity: true, paidOvertime: false })
     expect(employeeRow(tina)).toMatchObject({ name: 'Tina Test', birthday: null, pinHash: null })
     // The item is gone: deleting it again is 404.
     expect(itemsOf('2026-03-16', `employee:${tina}:immediate`)).toEqual([])
-    expect(errorCode(() => remove(`employee:${tina}:immediate`, '2026-03-16'))).toBe('retention_item_not_found')
-    expect(statusOf(() => remove(`employee:${tina}:immediate`, '2026-03-16'))).toBe(404)
+    expect(await errorCodeOf(() => remove(`employee:${tina}:immediate`, '2026-03-16'))).toBe('retention_item_not_found')
+    expect(await statusOf(() => remove(`employee:${tina}:immediate`, '2026-03-16'))).toBe(404)
   })
 
-  it('refuses the time data on 31.12.2028 (409) and deletes only that category on 01.01.2029', () => {
-    expect(errorCode(() => remove(`employee:${tina}:time`, '2028-12-31'))).toBe('retention_not_due')
-    expect(statusOf(() => remove(`employee:${tina}:time`, '2028-12-31'))).toBe(409)
+  it('refuses the time data on 31.12.2028 (409) and deletes only that category on 01.01.2029', async () => {
+    expect(await errorCodeOf(() => remove(`employee:${tina}:time`, '2028-12-31'))).toBe('retention_not_due')
+    expect(await statusOf(() => remove(`employee:${tina}:time`, '2028-12-31'))).toBe(409)
     expect(categoryHasData(db, tina).time).toBe(true)
-    expect(remove(`employee:${tina}:time`, '2029-01-01')).toBeGreaterThan(0)
+    expect(await remove(`employee:${tina}:time`, '2029-01-01')).toBeGreaterThan(0)
     expect(categoryHasData(db, tina)).toEqual({ immediate: true, inspection: true, payroll: true, time: false, assessment: true, bem: true, maternity: true, paidOvertime: false })
     expect(itemsOf('2029-01-01', `employee:${tina}:`).map(item => [item.category, item.due]))
       .toEqual([['inspection', true], ['immediate', true], ['bem', true], ['maternity', true], ['assessment', false], ['record', false]])
   })
 
-  it('refuses the assessments on 31.12.2029 and the paid overtime on 31.12.2034 (409), deletes them on 1 January', () => {
+  it('refuses the assessments on 31.12.2029 and the paid overtime on 31.12.2034 (409), deletes them on 1 January', async () => {
     db.insert(balanceAdjustments).values({ employeeId: tina, date: '2026-02-28', minutes: -600, reason: 'Ausgezahlt', paidOut: true }).run()
-    expect(errorCode(() => remove(`employee:${tina}:assessment`, '2029-12-31'))).toBe('retention_not_due')
-    expect(statusOf(() => remove(`employee:${tina}:assessment`, '2029-12-31'))).toBe(409)
+    expect(await errorCodeOf(() => remove(`employee:${tina}:assessment`, '2029-12-31'))).toBe('retention_not_due')
+    expect(await statusOf(() => remove(`employee:${tina}:assessment`, '2029-12-31'))).toBe(409)
     expect(categoryHasData(db, tina).assessment).toBe(true)
-    expect(remove(`employee:${tina}:assessment`, '2030-01-01')).toBeGreaterThan(0)
+    expect(await remove(`employee:${tina}:assessment`, '2030-01-01')).toBeGreaterThan(0)
     expect(categoryHasData(db, tina)).toEqual({ immediate: true, inspection: true, payroll: true, time: true, assessment: false, bem: true, maternity: true, paidOvertime: true })
-    expect(errorCode(() => remove(`employee:${tina}:paidOvertime`, '2034-12-31'))).toBe('retention_not_due')
-    expect(statusOf(() => remove(`employee:${tina}:paidOvertime`, '2034-12-31'))).toBe(409)
+    expect(await errorCodeOf(() => remove(`employee:${tina}:paidOvertime`, '2034-12-31'))).toBe('retention_not_due')
+    expect(await statusOf(() => remove(`employee:${tina}:paidOvertime`, '2034-12-31'))).toBe(409)
     expect(categoryHasData(db, tina).paidOvertime).toBe(true)
     // The contract document and the request sent to sign from „Vertrag“ (tests/helpers/employeeData.ts).
-    expect(remove(`employee:${tina}:paidOvertime`, '2035-01-01')).toBe(2)
+    expect(await remove(`employee:${tina}:paidOvertime`, '2035-01-01')).toBe(2)
     expect(categoryHasData(db, tina)).toEqual({ immediate: true, inspection: true, payroll: true, time: true, assessment: false, bem: true, maternity: true, paidOvertime: false })
   })
 
-  it('makes the record due only once every other category holds no data; then the employee row goes, others untouched', () => {
+  it('makes the record due only once every other category holds no data; then the employee row goes, others untouched', async () => {
     const benBefore = employeeReferences(db, ben)
     const benRow = employeeRow(ben)
     db.insert(balanceAdjustments).values({ employeeId: tina, date: '2026-02-28', minutes: -600, reason: 'Ausgezahlt', paidOut: true }).run()
     const today = '2037-01-01'
     expect(itemsOf(today, `employee:${tina}:record`)).toMatchObject([{ deletableFrom: null, due: false }])
-    expect(errorCode(() => remove(`employee:${tina}:record`, today))).toBe('retention_not_due')
+    expect(await errorCodeOf(() => remove(`employee:${tina}:record`, today))).toBe('retention_not_due')
     for (const category of ['immediate', 'inspection', 'time', 'assessment', 'bem', 'maternity']) {
-      remove(`employee:${tina}:${category}`, today)
+      await remove(`employee:${tina}:${category}`, today)
       expect(itemsOf(today, `employee:${tina}:record`)[0]!.due).toBe(false)
-      expect(errorCode(() => remove(`employee:${tina}:record`, today))).toBe('retention_not_due')
+      expect(await errorCodeOf(() => remove(`employee:${tina}:record`, today))).toBe('retention_not_due')
     }
-    remove(`employee:${tina}:paidOvertime`, today)
+    await remove(`employee:${tina}:paidOvertime`, today)
     expect(itemsOf(today, `employee:${tina}:`)).toMatchObject([{ category: 'record', deletableFrom: null, due: true }])
-    expect(remove(`employee:${tina}:record`, today)).toBe(1)
+    expect(await remove(`employee:${tina}:record`, today)).toBe(1)
     expect(employeeRow(tina)).toBeUndefined()
     expect(itemsOf(today, `employee:${tina}:`)).toEqual([])
     expect(foreignKeyViolations(db)).toEqual([])
@@ -168,46 +168,46 @@ describe('the retention overview of an employee (Review Focus 2)', () => {
     expect(employeeRow(ben)).toEqual(benRow)
   })
 
-  it('with a Lohnbüro (the default): Lohn und Steuer go with the personal data the day after leaving, as before', () => {
+  it('with a Lohnbüro (the default): Lohn und Steuer go with the personal data the day after leaving, as before', async () => {
     expect(itemsOf('2026-03-16', `employee:${tina}:payroll`)).toEqual([])
-    remove(`employee:${tina}:immediate`, '2026-03-16')
+    await remove(`employee:${tina}:immediate`, '2026-03-16')
     expect(categoryHasData(db, tina)).toMatchObject({ immediate: false, payroll: false })
-    expect(errorCode(() => remove(`employee:${tina}:payroll`, '2026-03-16'))).toBe('retention_item_not_found')
+    expect(await errorCodeOf(() => remove(`employee:${tina}:payroll`, '2026-03-16'))).toBe('retention_item_not_found')
   })
 
-  it('without a Lohnbüro: Lohn und Steuer are kept until 31.12. of the leaving year + 6 years, then deletable', () => {
+  it('without a Lohnbüro: Lohn und Steuer are kept until 31.12. of the leaving year + 6 years, then deletable', async () => {
     setRetentionSettings(db, 1, { ...RETENTION_DEFAULTS, payrollOffice: false })
     expect(itemsOf('2026-03-16', `employee:${tina}:payroll`)).toMatchObject([{ category: 'payroll', deletableFrom: '2033-01-01', due: false }])
     // The personal data go without them.
-    remove(`employee:${tina}:immediate`, '2026-03-16')
+    await remove(`employee:${tina}:immediate`, '2026-03-16')
     expect(categoryHasData(db, tina)).toMatchObject({ immediate: false, payroll: true })
-    expect(errorCode(() => remove(`employee:${tina}:payroll`, '2032-12-31'))).toBe('retention_not_due')
+    expect(await errorCodeOf(() => remove(`employee:${tina}:payroll`, '2032-12-31'))).toBe('retention_not_due')
     expect(itemsOf('2033-01-01', `employee:${tina}:payroll`)).toMatchObject([{ deletableFrom: '2033-01-01', due: true }])
-    expect(remove(`employee:${tina}:payroll`, '2033-01-01')).toBe(1)
+    expect(await remove(`employee:${tina}:payroll`, '2033-01-01')).toBe(1)
     expect(categoryHasData(db, tina).payroll).toBe(false)
     // Ben has not left: his payroll data stay.
     expect(categoryHasData(db, ben).payroll).toBe(true)
   })
 
-  it('switching to a Lohnbüro later makes the kept payroll data deletable with the personal data again', () => {
+  it('switching to a Lohnbüro later makes the kept payroll data deletable with the personal data again', async () => {
     setRetentionSettings(db, 1, { ...RETENTION_DEFAULTS, payrollOffice: false })
-    remove(`employee:${tina}:immediate`, '2026-03-16')
+    await remove(`employee:${tina}:immediate`, '2026-03-16')
     setRetentionSettings(db, 1, { ...RETENTION_DEFAULTS, payrollOffice: true })
     expect(itemsOf('2026-03-17', `employee:${tina}:immediate`)).toMatchObject([{ deletableFrom: '2026-03-16', due: true }])
-    remove(`employee:${tina}:immediate`, '2026-03-17')
+    await remove(`employee:${tina}:immediate`, '2026-03-17')
     expect(categoryHasData(db, tina).payroll).toBe(false)
   })
 
-  it('drops the items when the leaving is taken back', () => {
+  it('drops the items when the leaving is taken back', async () => {
     db.update(employees).set({ leftOn: null }).where(eq(employees.id, tina)).run()
     // The BEM and Mutterschutz records stay: they count from the end of the BEM or the case.
     expect(itemsOf('2030-01-01', `employee:${tina}:`).map(item => item.category)).toEqual(['bem', 'maternity'])
-    expect(errorCode(() => remove(`employee:${tina}:immediate`, '2030-01-01'))).toBe('retention_item_not_found')
+    expect(await errorCodeOf(() => remove(`employee:${tina}:immediate`, '2030-01-01'))).toBe('retention_item_not_found')
   })
 })
 
 describe('child records and cash boxes in the overview', () => {
-  it('lists an archived child with its purge date and deletes the record (contacts with it) once due', () => {
+  it('lists an archived child with its purge date and deletes the record (contacts with it) once due', async () => {
     const leftOn = '2026-03-31'
     const child = addChild(db, 1, { firstName: 'Mia', lastName: 'Muster', leftOn })
     db.insert(childContacts).values({ childId: child, name: 'Mama Muster', relation: 'Mutter', sortOrder: 0 }).run()
@@ -220,15 +220,15 @@ describe('child records and cash boxes in the overview', () => {
     }])
     const dayBefore = new Date(`${deletableFrom}T12:00:00Z`)
     dayBefore.setUTCDate(dayBefore.getUTCDate() - 1)
-    expect(errorCode(() => remove(`child:${child}`, dayBefore.toISOString().slice(0, 10)))).toBe('retention_not_due')
-    expect(remove(`child:${child}`, deletableFrom)).toBe(1)
+    expect(await errorCodeOf(() => remove(`child:${child}`, dayBefore.toISOString().slice(0, 10)))).toBe('retention_not_due')
+    expect(await remove(`child:${child}`, deletableFrom)).toBe(1)
     expect(db.select().from(children).where(eq(children.id, child)).get()).toBeUndefined()
     expect(db.select().from(childContacts).where(eq(childContacts.childId, child)).all()).toEqual([])
     expect(db.select().from(children).all().map(row => row.firstName)).toContain('Noah')
     expect(foreignKeyViolations(db)).toEqual([])
   })
 
-  it('keeps a child record until its newest accident report is 5 years old (DGUV Vorschrift 1 § 24 Abs. 6)', () => {
+  it('keeps a child record until its newest accident report is 5 years old (DGUV Vorschrift 1 § 24 Abs. 6)', async () => {
     const leftOn = '2026-03-31'
     const mia = addChild(db, 1, { firstName: 'Mia', lastName: 'Muster', leftOn })
     const old = addChild(db, 1, { firstName: 'Ole', lastName: 'Alt', leftOn })
@@ -245,14 +245,14 @@ describe('child records and cash boxes in the overview', () => {
       ['Ole Alt', '2029-03-31', true, undefined],
       ['Mia Muster', '2031-02-10', false, true],
     ])
-    expect(errorCode(() => remove(`child:${mia}`, '2031-02-09'))).toBe('retention_not_due')
+    expect(await errorCodeOf(() => remove(`child:${mia}`, '2031-02-09'))).toBe('retention_not_due')
     expect(listArchive(db, 1, '2029-03-31').map(row => [row.name, row.purgeOn])).toEqual([['Ole Alt', '2029-03-31'], ['Mia Muster', '2031-02-10']])
-    expect(remove(`child:${mia}`, '2031-02-10')).toBe(1)
+    expect(await remove(`child:${mia}`, '2031-02-10')).toBe(1)
     // The accident reports go with the record.
     expect(db.select().from(forms).where(eq(forms.childId, mia)).all()).toEqual([])
   })
 
-  it('deletes an archived cash box once due; the counterpart of its transfer stays as a plain entry', () => {
+  it('deletes an archived cash box once due; the counterpart of its transfer stays as a plain entry', async () => {
     const main = createBox(db, leitung, 1, cashBase)
     const konto = createBox(db, leitung, 1, { ...cashBase, name: 'Konto', kind: 'account', startBalance: 0 })
     createEntry(db, leitung, 1, { boxId: main, date: '2026-03-10', direction: 'out', cents: 500, purpose: 'Bastelmaterial' },
@@ -265,25 +265,25 @@ describe('child records and cash boxes in the overview', () => {
       key: `cash:${main}`, kind: 'cash', category: null, facilityId: 1, facilityName: facilityName(1), name: 'Hauptkasse',
       deletableFrom: '2037-01-01', due: false,
     }])
-    expect(errorCode(() => remove(`cash:${main}`, '2036-12-31'))).toBe('retention_not_due')
-    expect(remove(`cash:${main}`, '2037-01-01')).toBeGreaterThan(0)
+    expect(await errorCodeOf(() => remove(`cash:${main}`, '2036-12-31'))).toBe('retention_not_due')
+    expect(await remove(`cash:${main}`, '2037-01-01')).toBeGreaterThan(0)
     expect(db.select().from(cashBoxes).where(eq(cashBoxes.id, main)).get()).toBeUndefined()
     expect(db.select().from(cashEntries).where(eq(cashEntries.boxId, konto)).all())
       .toEqual([expect.objectContaining({ purpose: 'Umbuchung von Hauptkasse: Einzahlung', transferId: null, transferText: null })])
     expect(foreignKeyViolations(db)).toEqual([])
   })
 
-  it('lists an archived box without entries or history as due without a date', () => {
+  it('lists an archived box without entries or history as due without a date', async () => {
     const empty = createBox(db, leitung, 1, { ...cashBase, name: 'Leer' })
     db.update(cashBoxes).set({ archived: true }).where(eq(cashBoxes.id, empty)).run()
     expect(itemsOf('2026-10-27', 'cash:')).toMatchObject([{ key: `cash:${empty}`, deletableFrom: null, due: true }])
-    expect(remove(`cash:${empty}`, '2026-10-27')).toBeGreaterThan(0)
+    expect(await remove(`cash:${empty}`, '2026-10-27')).toBeGreaterThan(0)
     expect(db.select().from(cashBoxes).where(eq(cashBoxes.id, empty)).get()).toBeUndefined()
   })
 })
 
 describe('all facilities, order and guards (Review Focus 4)', () => {
-  it('lists the items of every facility with id and name: due first, then by date, records without date last', () => {
+  it('lists the items of every facility with id and name: due first, then by date, records without date last', async () => {
     db.update(facilities).set({ name: 'Kita Sonnenschein' }).where(eq(facilities.id, 1)).run()
     // Each facility its own period for the time data: 1 year here (01.01.2028), 5 years in the Hort (01.01.2032).
     setRetentionSettings(db, 1, { ...RETENTION_DEFAULTS, timeYears: 1 })
@@ -318,31 +318,31 @@ describe('all facilities, order and guards (Review Focus 4)', () => {
     expect(items.filter(item => item.facilityId === hort).map(item => item.facilityName)).toEqual(Array(3).fill('Hort'))
     expect(items.filter(item => item.facilityId === 1).map(item => item.facilityName)).toEqual(Array(12).fill('Kita Sonnenschein'))
     // Deleting goes by the person's own facility too.
-    expect(errorCode(() => remove(`employee:${hanna}:time`, '2031-12-31'))).toBe('retention_not_due')
-    expect(remove(`employee:${tina}:time`, '2028-01-01')).toBeGreaterThan(0)
-    expect(remove(`employee:${hanna}:time`, '2032-01-01')).toBeGreaterThan(0)
+    expect(await errorCodeOf(() => remove(`employee:${hanna}:time`, '2031-12-31'))).toBe('retention_not_due')
+    expect(await remove(`employee:${tina}:time`, '2028-01-01')).toBeGreaterThan(0)
+    expect(await remove(`employee:${hanna}:time`, '2032-01-01')).toBeGreaterThan(0)
     expect(categoryHasData(db, hanna).time).toBe(false)
   })
 
-  it('refuses everyone but the Träger (403), and an invalid key (400)', () => {
+  it('refuses everyone but the Träger (403), and an invalid key (400)', async () => {
     for (const actor of [leitung, addUser(db, 'mitarbeiter', 'observer', ben), addUser(db, 'tablet', 'terminal')]) {
-      expect(errorCode(() => deleteRetentionItem(db, actor, `employee:${tina}:immediate`, '2026-03-16'))).toBe('forbidden')
-      expect(statusOf(() => deleteRetentionItem(db, actor, `employee:${tina}:immediate`, '2026-03-16'))).toBe(403)
-      expect(errorCode(() => deleteDueItems(db, actor, [`employee:${tina}:immediate`], '2026-03-16'))).toBe('forbidden')
+      expect(await errorCodeOf(() => deleteRetentionItem(db, actor, `employee:${tina}:immediate`, '2026-03-16'))).toBe('forbidden')
+      expect(await statusOf(() => deleteRetentionItem(db, actor, `employee:${tina}:immediate`, '2026-03-16'))).toBe(403)
+      expect(await errorCodeOf(() => deleteDueItems(db, actor, [`employee:${tina}:immediate`], '2026-03-16'))).toBe('forbidden')
     }
     expect(categoryHasData(db, tina).immediate).toBe(true)
     for (const key of ['', 'employee:1', `employee:${tina}:foo`, 'employee:x:time', 'child:', 'child:01', 'child:1.5', 'cash:1:2', 'foo:1', 'child:-1']) {
-      expect(errorCode(() => remove(key, '2026-03-16')), key).toBe('retention_key_invalid')
-      expect(statusOf(() => remove(key, '2026-03-16')), key).toBe(400)
+      expect(await errorCodeOf(() => remove(key, '2026-03-16')), key).toBe('retention_key_invalid')
+      expect(await statusOf(() => remove(key, '2026-03-16')), key).toBe(400)
     }
   })
 })
 
 describe('deleting all due items (Review Focus 3)', () => {
-  it('deletes the due keys and skips one not due, an unknown one and an invalid one', () => {
+  it('deletes the due keys and skips one not due, an unknown one and an invalid one', async () => {
     const child = addChild(db, 1, { firstName: 'Mia', lastName: 'Muster', leftOn: '2010-07-31' })
     const keys = [`employee:${tina}:immediate`, `employee:${tina}:time`, 'child:99999', `child:${child}`, 'nonsense']
-    expect(deleteDueItems(db, traeger, keys, '2026-10-27')).toEqual({
+    expect(await deleteDueItems(db, traeger, keys, '2026-10-27')).toEqual({
       deleted: 2, skipped: [`employee:${tina}:time`, 'child:99999', 'nonsense'],
     })
     expect(categoryHasData(db, tina)).toEqual({ immediate: false, inspection: true, payroll: false, time: true, assessment: true, bem: true, maternity: true, paidOvertime: false })
@@ -350,13 +350,13 @@ describe('deleting all due items (Review Focus 3)', () => {
     expect(foreignKeyViolations(db)).toEqual([])
   })
 
-  it('checks due-ness once before deleting: a record that only becomes due on the way stays', () => {
+  it('checks due-ness once before deleting: a record that only becomes due on the way stays', async () => {
     const today = '2031-01-01'
     db.transaction(tx => deleteCategories(tx, tina, ['inspection', 'time', 'assessment', 'bem', 'maternity']))
     const keys = [`employee:${tina}:record`, `employee:${tina}:immediate`, `employee:${tina}:immediate`]
-    expect(deleteDueItems(db, traeger, keys, today)).toEqual({ deleted: 1, skipped: [`employee:${tina}:record`] })
+    expect(await deleteDueItems(db, traeger, keys, today)).toEqual({ deleted: 1, skipped: [`employee:${tina}:record`] })
     expect(itemsOf(today, `employee:${tina}:`)).toMatchObject([{ category: 'record', due: true }])
-    expect(deleteDueItems(db, traeger, [`employee:${tina}:record`], today)).toEqual({ deleted: 1, skipped: [] })
+    expect(await deleteDueItems(db, traeger, [`employee:${tina}:record`], today)).toEqual({ deleted: 1, skipped: [] })
     expect(employeeRow(tina)).toBeUndefined()
   })
 })
@@ -371,18 +371,18 @@ describe('a blocked deletion', () => {
   }
   const boxExists = (box: number) => db.select().from(cashBoxes).where(eq(cashBoxes.id, box)).get() !== undefined
 
-  it('answers 409 retention_delete_blocked for a cash box when SQLite refuses, and keeps the box', () => {
+  it('answers 409 retention_delete_blocked for a cash box when SQLite refuses, and keeps the box', async () => {
     const box = blockedBox()
-    expect(errorCode(() => remove(`cash:${box}`, '2026-10-27'))).toBe('retention_delete_blocked')
-    expect(statusOf(() => remove(`cash:${box}`, '2026-10-27'))).toBe(409)
+    expect(await errorCodeOf(() => remove(`cash:${box}`, '2026-10-27'))).toBe('retention_delete_blocked')
+    expect(await statusOf(() => remove(`cash:${box}`, '2026-10-27'))).toBe(409)
     expect(boxExists(box)).toBe(true)
   })
 
-  it('answers 409 retention_delete_blocked for a cash box when the foreign key check finds a reference left', () => {
+  it('answers 409 retention_delete_blocked for a cash box when the foreign key check finds a reference left', async () => {
     const box = blockedBox()
     db.run(sql`PRAGMA foreign_keys = OFF`)
     try {
-      expect(errorCode(() => remove(`cash:${box}`, '2026-10-27'))).toBe('retention_delete_blocked')
+      expect(await errorCodeOf(() => remove(`cash:${box}`, '2026-10-27'))).toBe('retention_delete_blocked')
     }
     finally {
       db.run(sql`PRAGMA foreign_keys = ON`)
@@ -390,10 +390,10 @@ describe('a blocked deletion', () => {
     expect(boxExists(box)).toBe(true)
   })
 
-  it('skips a blocked item in the bulk run and deletes the others', () => {
+  it('skips a blocked item in the bulk run and deletes the others', async () => {
     const box = blockedBox()
     const child = addChild(db, 1, { firstName: 'Mia', lastName: 'Muster', leftOn: '2010-07-31' })
-    expect(deleteDueItems(db, traeger, [`cash:${box}`, `child:${child}`], '2026-10-27')).toEqual({ deleted: 1, skipped: [`cash:${box}`] })
+    expect(await deleteDueItems(db, traeger, [`cash:${box}`, `child:${child}`], '2026-10-27')).toEqual({ deleted: 1, skipped: [`cash:${box}`] })
     expect(boxExists(box)).toBe(true)
     expect(db.select().from(children).where(eq(children.id, child)).get()).toBeUndefined()
   })

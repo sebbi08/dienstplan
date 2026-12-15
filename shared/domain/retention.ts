@@ -1,4 +1,4 @@
-import { addDays, parseIsoDate, toIsoDate } from './dates'
+import { addDays, parseIsoDate, todayIso, toIsoDate } from './dates'
 import type { Role } from '../types/api'
 import type { IsoDate } from './types'
 import { addMonths } from './visits'
@@ -96,6 +96,11 @@ export const WAITLIST_MONTHS_RANGE = { min: 1, max: 60 } as const
  * § 257 Abs. 4 HGB); it also covers the 5 years of the accident reports in it (DGUV Vorschrift 1 § 24 Abs. 6).
  */
 export const PAID_OVERTIME_MIN_YEARS = 8
+/**
+ * The Zeiterfassung of employees still there is kept at least this long: the records of working time beyond 8 hours a
+ * day (§ 16 Abs. 2 ArbZG) and of the minimum wage (§ 17 Abs. 1 MiLoG) for 2 years.
+ */
+export const STAFF_TIME_MIN_YEARS = 2
 export const RETENTION_CASH_YEARS_RANGE = { min: 1, max: 30 } as const
 
 /** Domain error with a machine-readable code; services map it to a 400. */
@@ -155,12 +160,18 @@ export function oldMonthDueFrom(month: string, years: number): IsoDate {
 
 /**
  * A Vormerkung (never admitted) may be deleted `months` after its desired start („geplanter Eintritt“), without one after
- * the day it was put on the waitlist, without that after the day it was created (`createdAt`, an ISO time).
+ * the day it was put on the waitlist, without that after the day it was created (`createdAt`, an ISO time: its day in
+ * Berlin, as every other day of the app).
  */
 export function waitlistDeletableFrom(
   child: { plannedEntryDate: IsoDate | null; waitlistedOn: IsoDate | null; createdAt: string }, months: number,
 ): IsoDate {
-  return addMonths(child.plannedEntryDate ?? child.waitlistedOn ?? child.createdAt.slice(0, 10), months)
+  return addMonths(waitlistStart(child), months)
+}
+
+/** The day a Vormerkung's months count from (waitlistDeletableFrom). */
+export function waitlistStart(child: { plannedEntryDate: IsoDate | null; waitlistedOn: IsoDate | null; createdAt: string }): IsoDate {
+  return child.plannedEntryDate ?? child.waitlistedOn ?? todayIso(new Date(child.createdAt))
 }
 
 /** First day a cash box may be deleted, from the date its period starts at; null = nothing to keep, deletable any time. */
@@ -179,7 +190,8 @@ function years(value: unknown, min: number, max: number): number {
  * Whole years 1–40 (cash 1–30), whole months for the info visits and the Vormerkungen (1–60) and the declined
  * applicants (1–24) and a delete mode, otherwise retention_settings_invalid (no period is „nie“). „Ausgezahlte Überstunden,
  * Verträge, Gehalt“ at least PAID_OVERTIME_MIN_YEARS (retention_paid_overtime_too_short); a lower value stored before
- * (`storedPaidOvertimeYears`, kept unchanged) is still accepted – it counts as 8 anyway (retentionDueDates).
+ * (`storedPaidOvertimeYears`, kept unchanged) is still accepted – it counts as 8 anyway (retentionDueDates). The
+ * Zeiterfassung of employees still there at least STAFF_TIME_MIN_YEARS (retention_staff_time_too_short).
  */
 export function checkRetentionSettings(input: unknown, storedPaidOvertimeYears?: number): RetentionSettings {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new RetentionSettingsError()
@@ -192,6 +204,8 @@ export function checkRetentionSettings(input: unknown, storedPaidOvertimeYears?:
   if (paidOvertimeYears < PAID_OVERTIME_MIN_YEARS && paidOvertimeYears !== storedPaidOvertimeYears) {
     throw new RetentionSettingsError('retention_paid_overtime_too_short')
   }
+  const staffTimeYears = years(raw.staffTimeYears, min, max)
+  if (staffTimeYears < STAFF_TIME_MIN_YEARS) throw new RetentionSettingsError('retention_staff_time_too_short')
   return {
     timeYears: years(raw.timeYears, min, max),
     assessmentYears: years(raw.assessmentYears, min, max),
@@ -207,7 +221,7 @@ export function checkRetentionSettings(input: unknown, storedPaidOvertimeYears?:
     openApplicantMonths: years(raw.openApplicantMonths, OPEN_APPLICANT_MONTHS_RANGE.min, OPEN_APPLICANT_MONTHS_RANGE.max),
     waitlistMonths: years(raw.waitlistMonths, WAITLIST_MONTHS_RANGE.min, WAITLIST_MONTHS_RANGE.max),
     attendanceYears: years(raw.attendanceYears, min, max),
-    staffTimeYears: years(raw.staffTimeYears, min, max),
+    staffTimeYears,
     teamMeetingYears: years(raw.teamMeetingYears, min, max),
     groupBookYears: years(raw.groupBookYears, min, max),
   }

@@ -3014,7 +3014,7 @@ export const de = {
     ongoingIntro: 'Diese Daten werden nie durch einen Austritt fällig. Die Jahre zählen ab dem Ende des Monats, in dem ein Eintrag liegt: Mit 3 Jahren sind die Anwesenheiten aus November 2023 ab dem 1. Dezember 2026 löschbar.',
     ongoingIntroMore: 'Die voreingestellten Fristen sind Vorschläge. Was für euch gilt, entscheidet der Träger – im Zweifel mit eurer bzw. eurem Datenschutzbeauftragten. Gelöscht wird nur von Hand unter „Jetzt löschbar“: je Einrichtung ein Eintrag mit der Zahl der Einträge, die dann gelöscht werden.',
     waitlistMonths: 'Vormerkungen ohne Aufnahme',
-    waitlistMonthsHelp: 'Eine Vormerkung darf so viele Monate nach dem gewünschten Eintritt („geplanter Eintritt“) gelöscht werden, ohne ihn nach dem Tag der Vormerkung – die ganze Kinderakte der Vormerkung (1 bis 60 Monate, voreingestellt 12).',
+    waitlistMonthsHelp: 'Eine Vormerkung darf so viele Monate nach dem gewünschten Eintritt („geplanter Eintritt“) gelöscht werden, ohne ihn nach dem Tag der Vormerkung, ohne Vormerkdatum ab dem Anlegen – die ganze Kinderakte der Vormerkung (1 bis 60 Monate, voreingestellt 12).',
     ongoing: {
       attendanceYears: 'Anwesenheiten',
       staffTimeYears: 'Zeiterfassung',
@@ -3023,13 +3023,13 @@ export const de = {
     },
     ongoingHelp: {
       attendanceYears: 'Anwesenheitstage mit Abholpersonen, Essen, Monats-Bemerkungen und Änderungsprotokoll von Kindern, die noch da sind (voreingestellt 3 Jahre).',
-      staffTimeYears: 'Stempelzeiten mit Korrekturen und Notizen, Offline-Stempel und das Änderungsprotokoll des Dienstplans von Mitarbeitenden, die noch da sind (voreingestellt 8 Jahre).',
+      staffTimeYears: 'Stempelzeiten mit Korrekturen und Notizen, Offline-Stempel und das Änderungsprotokoll des Dienstplans von Mitarbeitenden, die noch da sind (voreingestellt 8 Jahre; gesetzlich mindestens 2 Jahre (§ 16 ArbZG, § 17 MiLoG)).',
       teamMeetingYears: 'Teamsitzungen mit Protokoll und Teilnehmenden, gezählt ab dem Tag der Sitzung (voreingestellt 3 Jahre).',
       groupBookYears: 'Wochenthemen, Tagestexte und Änderungsprotokoll des Gruppenbuchs, gezählt ab der Woche bzw. dem Tag (voreingestellt 3 Jahre).',
     },
     ongoingHelpMore: {
       attendanceYears: 'Achtung: Für Förderung, Elternbeiträge oder die Abrechnung mit Jugendamt und Kommune werden Anwesenheitsnachweise oft länger gebraucht. Bitte vor dem Löschen die Vorgaben eures Landes und eurer Kommune prüfen. Die Anwesenheiten ausgetretener Kinder bleiben bei der archivierten Kinderakte und werden mit ihr gelöscht.',
-      staffTimeYears: 'Der Dienstplan selbst, „im Dienst erkrankt“, Stundenkonto-Buchungen, Wochenstunden und Urlaub bleiben: Aus ihnen ergeben sich Stundenkonto und Urlaub. Damit das Stundenkonto gleich bleibt, bucht die App beim Löschen, was die gelöschten Stempelzeiten darin ausgemacht haben, als „Ausgleich für gelöschte Stempelzeiten (Löschfrist)“ – eine Buchung je Person. Ausgeschiedene löscht „Sonstige Überstunden- und Zeitdaten“.',
+      staffTimeYears: 'Der Dienstplan selbst, „im Dienst erkrankt“, Stundenkonto-Buchungen, Wochenstunden und Urlaub bleiben: Aus ihnen ergeben sich Stundenkonto und Urlaub. Von den gelöschten Stempelzeiten behält die App je Person und Tag nur die Minuten, die der Tag im Stundenkonto zählt – ohne Uhrzeiten, Korrekturen und Notizen. So bleibt das Stundenkonto genau gleich, auch wenn später „Zeiterfassung ab“ oder „Stundenkonto ab“ geändert wird. Ausgeschiedene löscht „Sonstige Überstunden- und Zeitdaten“.',
     } as Partial<Record<string, string>>,
     /** The archive line: „Persönliche Daten dürfen schon gelöscht werden (…). Zeitdaten dürfen ab … gelöscht werden, Beurteilungen ab …, ausgezahlte Überstunden ab …; danach der Eintrag.“ */
     archive: {
@@ -3140,8 +3140,16 @@ export const de = {
     // The old rows of a facility: „Anwesenheiten älter als 3 Jahre (120 Einträge bis 30.11.2023)“.
     oldRows: (what: string, years: number, count: number, until: string) =>
       `${what} älter als ${years === 1 ? '1 Jahr' : `${years} Jahre`} (${count === 1 ? '1 Eintrag' : `${count} Einträge`} bis ${until})`,
-    // Deleting stamps keeps the hours account by a booking: the confirmation says so.
-    staffTimeConfirm: 'Das Stundenkonto bleibt gleich: Was die gelöschten Stempelzeiten darin ausgemacht haben, wird je Person als „Ausgleich für gelöschte Stempelzeiten (Löschfrist)“ gebucht.',
+    // Deleting stamps keeps what each day counted in the hours account: the confirmation says so.
+    staffTimeConfirm: 'Das Stundenkonto bleibt gleich: Je Person und Tag bleiben nur die Minuten, die der Tag darin zählt – ohne Uhrzeiten, Korrekturen und Notizen.',
+    // Attendance proofs are often needed longer (funding, fees): the confirmation warns, as the period's help does.
+    attendanceConfirm: 'Achtung: Für Förderung, Elternbeiträge oder die Abrechnung mit Jugendamt und Kommune werden Anwesenheitsnachweise oft länger gebraucht. Bitte vorher die Vorgaben eures Landes und eurer Kommune prüfen.',
+    // „Alle fälligen löschen“ names each facility's old rows with their number and period.
+    oldRowsOf: (facility: string, what: string) => `${facility}: ${what}`,
+    // Old rows take long: one click deletes for a while, the rest waits for the next one.
+    remaining: 'Es sind noch ältere Einträge übrig – bitte noch einmal auf Löschen klicken.',
+    // A Vormerkung with attendance: the child did come, so it is not deleted here.
+    attendanceHold: 'hat Anwesenheiten – bitte Eintrittsdatum und Aufnahme in der Kinderakte prüfen, hier nicht löschbar',
     // BEM records count from the end of the BEM, also for someone still employed: the label says so.
     bemDetail: (date: string, employed: boolean) => `BEM beendet am ${date}${employed ? ' – Person noch beschäftigt' : ''}`,
     maternityDetail: (date: string, employed: boolean) => `Mutterschutz beendet am ${date}${employed ? ' – Person noch beschäftigt' : ''}`,
@@ -4973,8 +4981,10 @@ export const de = {
     employee_delete_disabled: 'Endgültig löschen ist für dich nicht freigegeben: Der Träger legt fest, wer endgültig löschen darf (nachzulesen unter Datenschutz & Löschen → Fristen). Nach Ablauf der Löschfristen löscht der Träger die Daten.',
     retention_settings_invalid: 'Bitte ganze Jahre angeben: 1 bis 40, bei der Kasse 1 bis 30.',
     retention_paid_overtime_too_short: 'Ausgezahlte Überstunden, Verträge und Gehalt: mindestens 8 Jahre (Buchungsbelege, § 147 Abs. 3 AO, § 257 Abs. 4 HGB).',
+    retention_staff_time_too_short: 'Zeiterfassung: gesetzlich mindestens 2 Jahre (§ 16 ArbZG, § 17 MiLoG).',
     retention_item_not_found: 'Diese Zeile gibt es nicht mehr, sie wurde vielleicht schon gelöscht. Lade die Seite neu.',
     retention_not_due: 'Die Frist läuft noch: Das darf erst ab dem angezeigten Datum gelöscht werden.',
+    retention_item_changed: 'Inzwischen ist ein weiterer Monat fällig geworden, die Zahl stimmt nicht mehr. Es wurde nichts gelöscht – lade die Seite neu und prüfe die Zeile noch einmal.',
     retention_key_invalid: 'Diese Zeile konnte nicht erkannt werden. Lade die Seite neu.',
     retention_delete_blocked: 'Löschen hat nicht geklappt: Es gibt noch Daten, die darauf verweisen. Es wurde nichts gelöscht.',
     employee_birthday_invalid: 'Bitte einen gültigen Geburtstag (Tag und Monat) angeben.',

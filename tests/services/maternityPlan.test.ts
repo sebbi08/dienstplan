@@ -249,7 +249,7 @@ describe('leave in the period (M3, § 24 MuSchG)', () => {
 })
 
 describe('retention „Mutterschutz-Unterlagen“ (M4)', () => {
-  it('lists a case 2 years after it ended, also for someone still employed, and deletes only the due cases', () => {
+  it('lists a case 2 years after it ended, also for someone still employed, and deletes only the due cases', async () => {
     create({ notifiedOn: '2023-01-10', expectedBirth: '2023-07-01', authorityNotifiedOn: '2023-01-10', riskAssessmentOn: '2023-01-10' })
     create({ notifiedOn: '2026-05-04' })
     const items = retentionOverview(db, TODAY).filter(item => item.category === 'maternity')
@@ -257,7 +257,7 @@ describe('retention „Mutterschutz-Unterlagen“ (M4)', () => {
       key: `employee:${anna}:maternity`, deletableFrom: '2025-08-26', due: true, maternity: { endedOn: '2023-08-26', employed: true },
     })])
     expect(RETENTION_DEFAULTS.maternityYears).toBe(2)
-    deleteRetentionItem(db, traeger, `employee:${anna}:maternity`, TODAY)
+    await deleteRetentionItem(db, traeger, `employee:${anna}:maternity`, TODAY)
     expect(db.select({ notifiedOn: maternityCases.notifiedOn }).from(maternityCases).all()).toEqual([{ notifiedOn: '2026-05-04' }])
   })
 

@@ -5,19 +5,18 @@ import { retentionDueSchema } from '../../schemas'
 import { deleteDueItems } from '../../services/retentionOverview'
 
 /**
- * „Alle fälligen löschen“: the Träger deletes the due items shown on the page (`keys`, at most 1000); keys not due,
- * gone or invalid are skipped and reported.
+ * „Alle fälligen löschen“: the Träger deletes the due items shown on the page (`keys`, at most 1000; old rows with the
+ * `befores` shown); keys not due, gone or invalid are skipped and reported, old rows left for the next click too.
  */
 export default defineServiceHandler(async (event): Promise<RetentionDeleteResult> => {
   const provider = await requirePermission(event, 'retention.delete', { facility: 'none' })
-  const { keys } = await readValidatedBody(event, retentionDueSchema.parse)
-  let result: RetentionDeleteResult | undefined
+  const { keys, befores } = await readValidatedBody(event, retentionDueSchema.parse)
   try {
-    result = deleteDueItems(useDb(), provider, keys, todayIso())
-    return result
+    return await deleteDueItems(useDb(), provider, keys, todayIso(), new Date(), { befores })
   }
   finally {
-    // The deleted rows must not linger in the write-ahead log (also when an unexpected error stopped halfway).
-    if (result === undefined || result.deleted > 0) checkpointWal(useSqlite())
+    // Always: the deleted rows must not linger in the write-ahead log – also when old rows went partly before a month
+    // failed (that item counts as skipped, its earlier months are gone).
+    checkpointWal(useSqlite())
   }
 })

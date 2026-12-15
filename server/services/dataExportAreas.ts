@@ -16,7 +16,7 @@ import {
   notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps, printTemplates, releaseSnapshots,
   requiredInspectionLog, requiredInspections, schoolDistrictLists, schoolDistricts, setupHidden, signRequestRecipients, signRequests,
   signUnlocks, staffingOverrides, staffLists, staffTalkForms, staffTalks, teamMeetingParticipants, teamMeetings, terminalUnlocks,
-  timeDayNotes, timeRecordChanges, timeRecords, twoFactorRecoveryCodes, userBundleOverrides, users, visitDocuments, warningAcks, warningRules,
+  timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, twoFactorRecoveryCodes, userBundleOverrides, users, visitDocuments, warningAcks, warningRules,
   weekTemplateEntries, cashEntries,
 } from '../db/schema'
 import { employeeSnapshotParts, undoStepsNaming, warningAckIds } from './employeeDeletion'
@@ -712,6 +712,10 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
   {
     key: 'zeiterfassung-korrekturen', title: 'Korrekturen der Zeiterfassung', section: 'Dienstplan, Zeiten und Urlaub', table: timeRecordChanges,
     via: ['employeeId'], refs: { actorId: EDITOR }, where: employeeIs(timeRecordChanges.employeeId), mark: 'recipients',
+  },
+  {
+    key: 'zeiterfassung-tageswerte', title: 'Zeiterfassung: Tageswerte gelöschter Stempelzeiten', section: 'Dienstplan, Zeiten und Urlaub',
+    table: timeDayCredits, via: ['employeeId'], where: employeeIs(timeDayCredits.employeeId), orderBy: [timeDayCredits.date],
   },
   {
     key: 'zeiterfassung-notizen', title: 'Notizen der Leitung zur Zeiterfassung', section: 'Dienstplan, Zeiten und Urlaub', table: timeDayNotes,

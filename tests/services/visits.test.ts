@@ -22,7 +22,7 @@ import {
 import { RETENTION_DEFAULTS } from '../../shared/domain/retention'
 import type { SessionUser } from '../../shared/types/api'
 import { fillablePdf, plainPdf } from '../helpers/fillablePdf'
-import { addEmployee, addFacility, addUser, asChildViewer, createTestDb, documentTypeId, errorCode, refreshPermissions } from '../helpers/fixtures'
+import { addEmployee, addFacility, addUser, asChildViewer, createTestDb, documentTypeId, errorCode, errorCodeOf, refreshPermissions } from '../helpers/fixtures'
 
 /**
  * „Infogespräche & Hospitationen“: CRUD and checks, documents (type sniffing, limit, fillable flag), forms of the kinds
@@ -350,7 +350,7 @@ describe('info visits and applicants', () => {
   })
 
   describe('Löschfristen', () => {
-    it('lists info visits not taken over by visit day and declined applicants by refusal, open ones after the quiet months', () => {
+    it('lists info visits not taken over by visit day and declined applicants by refusal, open ones after the quiet months', async () => {
       setRetentionSettings(db, 1, { ...RETENTION_DEFAULTS, infoVisitMonths: 3, applicantMonths: 2 })
       const old = createInfoVisit(db, leitung, { ...infoInput, visitDate: '2026-05-10' }, NOW)
       const recent = createInfoVisit(db, leitung, { ...infoInput, familyName: 'Berg', visitDate: '2026-11-01' }, NOW)
@@ -369,13 +369,13 @@ describe('info visits and applicants', () => {
       ])
       uploadVisitDocument(db, leitung, 'info', old, '', file(plainPdf()), NOW)
       createVisitForm(db, leitung, 'info', old, infoTemplate, NOW)
-      expect(errorCode(() => deleteRetentionItem(db, leitung, `infoVisit:${old}`, '2026-11-25'))).toBe('forbidden')
-      expect(errorCode(() => deleteRetentionItem(db, traeger, `infoVisit:${recent}`, '2026-11-25'))).toBe('retention_not_due')
-      expect(errorCode(() => deleteRetentionItem(db, traeger, `infoVisit:${taken}`, '2026-11-25'))).toBe('retention_item_not_found')
-      expect(deleteRetentionItem(db, traeger, `infoVisit:${old}`, '2026-11-25')).toBe(1)
+      expect(await errorCodeOf(() => deleteRetentionItem(db, leitung, `infoVisit:${old}`, '2026-11-25'))).toBe('forbidden')
+      expect(await errorCodeOf(() => deleteRetentionItem(db, traeger, `infoVisit:${recent}`, '2026-11-25'))).toBe('retention_not_due')
+      expect(await errorCodeOf(() => deleteRetentionItem(db, traeger, `infoVisit:${taken}`, '2026-11-25'))).toBe('retention_item_not_found')
+      expect((await deleteRetentionItem(db, traeger, `infoVisit:${old}`, '2026-11-25')).deleted).toBe(1)
       expect(db.select().from(visitDocuments).all()).toEqual([])
       expect(db.select().from(forms).where(eq(forms.kind, 'info')).all()).toHaveLength(0)
-      expect(deleteRetentionItem(db, traeger, `applicant:${declined}`, '2026-11-25')).toBe(1)
+      expect((await deleteRetentionItem(db, traeger, `applicant:${declined}`, '2026-11-25')).deleted).toBe(1)
       expect(getApplicant(db, leitung, quiet).id).toBe(quiet)
       expect(retentionOverview(db, '2026-11-25').find(item => item.key === `applicant:${quiet}`)).toMatchObject({ quietMonths: 12 })
     })

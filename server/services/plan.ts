@@ -185,6 +185,12 @@ function buildAdminData(
         const dayEntries = (byEmployee.get(employee.id) ?? []).filter(entry => entry.date === date)
         const records = recordsByCell.get(key) ?? []
         const marked = key in sickLeaves
+        // Stamps deleted after their period: the day shows what it counted, without hints about the stamps.
+        const actual = actualOf(employee.id)
+        if (actual?.creditedDates?.has(date) === true) {
+          actuals[key] = { minutes: actual.minutesByDate.get(date) ?? 0, open: false, deviates: false }
+          continue
+        }
         if (!marked) {
           // A duty left in an entered long absence has its own hint („Dienst während längerer Abwesenheit“), no „Stempel fehlt“.
           const away = absenceDays.get(key) === 'stored'

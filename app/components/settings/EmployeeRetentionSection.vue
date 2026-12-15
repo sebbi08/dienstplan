@@ -2,7 +2,7 @@
 import {
   APPLICANT_MONTHS_RANGE, EMPLOYEE_DELETE_MODES, INFO_VISIT_MONTHS_RANGE, OPEN_APPLICANT_MONTHS_RANGE, PAID_OVERTIME_MIN_YEARS,
   RETENTION_CASH_YEARS_RANGE,
-  RETENTION_DEFAULTS, RETENTION_YEARS_RANGE, WAITLIST_MONTHS_RANGE, type RetentionSettings,
+  RETENTION_DEFAULTS, RETENTION_YEARS_RANGE, STAFF_TIME_MIN_YEARS, WAITLIST_MONTHS_RANGE, type RetentionSettings,
 } from '#shared/domain/retention'
 import { de } from '~/locales/de'
 
@@ -29,6 +29,8 @@ const belowMinimum = computed(() => !!data.value && data.value.paidOvertimeYears
 const minYears = (period: (typeof PERIODS)[number]) => (period === 'paidOvertimeYears'
   ? Math.min(PAID_OVERTIME_MIN_YEARS, data.value?.paidOvertimeYears ?? PAID_OVERTIME_MIN_YEARS)
   : RETENTION_YEARS_RANGE.min)
+// The Zeiterfassung: at least 2 years by law (§ 16 ArbZG, § 17 MiLoG).
+const minOngoing = (period: (typeof ONGOING)[number]) => (period === 'staffTimeYears' ? STAFF_TIME_MIN_YEARS : RETENTION_YEARS_RANGE.min)
 
 const dirty = useDirty(() => canEditRetention.value && !!data.value
   && (Object.keys(RETENTION_DEFAULTS) as (keyof RetentionSettings)[]).some(key => form[key] !== data.value![key]))
@@ -114,7 +116,7 @@ const save = () => dirty.value && run(() => $fetch<RetentionSettings>('/api/rete
           <template #help><MoreHint :text="t.ongoingHelp[period]" :more="t.ongoingHelpMore[period]" /></template>
           <div class="flex items-center gap-2">
             <UInput
-              v-model.number="form[period]" type="number" :min="RETENTION_YEARS_RANGE.min" :max="RETENTION_YEARS_RANGE.max" step="1"
+              v-model.number="form[period]" type="number" :min="minOngoing(period)" :max="RETENTION_YEARS_RANGE.max" step="1"
               required class="w-24" :disabled="!canEditRetention"
             />
             <span class="text-sm text-gray-600">{{ t.years }}</span>

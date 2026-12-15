@@ -3,17 +3,19 @@ import { CHILD_ACCIDENT_RETENTION_YEARS, childPurgeDate, childStatus, purgeDate 
 import { can } from '../../shared/domain/permissions'
 import { inspectionDeadline, inspectionOverdue } from '../../shared/domain/requiredDocuments'
 import {
-  oldMonthDueFrom, oldRowsBefore, retentionDueDates, waitlistDeletableFrom, type RetentionSettings,
+  oldMonthDueFrom, oldRowsBefore, retentionDueDates, waitlistDeletableFrom, waitlistStart, type RetentionSettings,
 } from '../../shared/domain/retention'
 import type { IsoDate } from '../../shared/domain/types'
 import {
   addMonths, applicantDeletableFrom, applicantLastActivity, infoVisitDeletableFrom,
 } from '../../shared/domain/visits'
 import type {
-  RetentionDeleteResult, RetentionItemCategory, RetentionItemDto, RetentionItemKind, SessionUser,
+  RetentionDeleteResult, RetentionItemCategory, RetentionItemDeleteResult, RetentionItemDto, RetentionItemKind, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { applicantVisitDays, applicantVisits, cashBoxes, children, employeeHours, employees, facilities, infoVisits } from '../db/schema'
+import {
+  applicantVisitDays, applicantVisits, cashBoxes, childAttendanceDays, children, employeeHours, employees, facilities, infoVisits,
+} from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { EMPLOYEE_HEALTH_AREA } from '../../shared/domain/accessLog'
 import { logAccess } from './accessLog'
@@ -25,10 +27,10 @@ import { lastChildAccidents } from './childAccidentRetention'
 import { removeArchivedBox } from './cashPurge'
 import { deleteChild } from './children'
 import {
-  categoryHasData, deleteCategories, deleteEmployeeRow, foreignKeyViolations, isForeignKeyError, RETENTION_CATEGORIES,
+  categoryHasData, deleteCategories, deleteEmployeeRow, foreignKeyViolations, isForeignKeyError, referencingTables, RETENTION_CATEGORIES,
   type RetentionCategory,
 } from './employeeDeletion'
-import { deleteOldMonth, OLD_ROW_KINDS, OLD_ROW_YEARS, oldRowsOf, type OldRowKind } from './retentionOldRows'
+import { deleteOldMonth, OLD_ROW_KINDS, OLD_ROW_YEARS, oldRowsOf, oldRowTables, type OldRowKind } from './retentionOldRows'
 import { getRetentionSettings } from './retentionSettings'
 import { finishedSignRequests, removeSignRequest, type SignRequestRetentionRow } from './signRequestRecords'
 
@@ -286,9 +288,9 @@ type WaitlistRow = {
 /**
  * A Vormerkung (never admitted): the whole record, the Träger's months after the desired start (else the waitlist day,
  * else the day it was created; waitlistDeletableFrom); not before an accident report about it is 5 years old (as an
- * archived record). Listed from the start, like the info visits.
+ * archived record). Listed from WAITLIST_PREVIEW_MONTHS before that day.
  */
-function waitlistItem(row: WaitlistRow, lastAccident: IsoDate | null, ctx: Context): RetentionItemDto {
+function waitlistItem(row: WaitlistRow, lastAccident: IsoDate | null, attended: boolean, ctx: Context): RetentionItemDto {
   const waitlistFrom = waitlistDeletableFrom(row, ctx.settings(row.facilityId).waitlistMonths)
   const accident = lastAccident === null ? null : purgeDate(lastAccident, CHILD_ACCIDENT_RETENTION_YEARS)
   const deletableFrom = accident !== null && accident > waitlistFrom ? accident : waitlistFrom
@@ -296,11 +298,32 @@ function waitlistItem(row: WaitlistRow, lastAccident: IsoDate | null, ctx: Conte
   return {
     key: `waitlist:${row.id}`, kind: 'waitlist', category: null, facilityId: row.facilityId, facilityName: ctx.facilityName(row.facilityId),
     name: `${row.firstName} ${row.lastName}`, deletableFrom,
-    waitlist: { from, date: row.plannedEntryDate ?? row.waitlistedOn ?? row.createdAt.slice(0, 10) },
+    waitlist: { from, date: waitlistStart(row) },
     ...(deletableFrom > waitlistFrom ? { accidentHold: true } : {}),
-    due: deletableFrom <= ctx.today,
+    // A Vormerkung with attendance did come (its status is wrong): never deleted here, like the manual delete
+    // (child_has_attendance) – listed with the reason, to be checked in the record.
+    ...(attended ? { attendanceHold: true } : {}),
+    due: deletableFrom <= ctx.today && !attended,
   }
 }
+
+/** The children of `ids` with a day in the attendance list (a Vormerkung with one is no Vormerkung: waitlistItem). */
+function attendedChildren(db: Db, ids: readonly number[]): Set<number> {
+  const attended = new Set<number>()
+  for (let start = 0; start < ids.length; start += 500) {
+    const chunk = ids.slice(start, start + 500)
+    for (const row of db.selectDistinct({ id: childAttendanceDays.childId }).from(childAttendanceDays).where(inArray(childAttendanceDays.childId, chunk)).all()) {
+      attended.add(row.id)
+    }
+  }
+  return attended
+}
+
+/**
+ * Vormerkungen not due yet are listed under „Später löschbar“ only from this many months before their day: a waiting
+ * list of years would otherwise fill the page.
+ */
+const WAITLIST_PREVIEW_MONTHS = 3
 
 const WAITLIST_COLUMNS = {
   id: children.id, facilityId: children.facilityId, firstName: children.firstName, lastName: children.lastName,
@@ -380,8 +403,11 @@ export function retentionOverview(db: Db, today: IsoDate): RetentionItemDto[] {
     .where(eq(cashBoxes.archived, true)).all()
   const waitlist = db.select(WAITLIST_COLUMNS).from(children).where(eq(children.admissionStatus, 'waitlist')).all()
   const waitlistAccidents = lastChildAccidents(db, waitlist.map(child => child.id))
+  const attended = attendedChildren(db, waitlist.map(child => child.id))
+  const soon = addMonths(today, WAITLIST_PREVIEW_MONTHS)
   return [
-    ...waitlist.map(child => waitlistItem(child, waitlistAccidents.get(child.id) ?? null, ctx)),
+    ...waitlist.map(child => waitlistItem(child, waitlistAccidents.get(child.id) ?? null, attended.has(child.id), ctx))
+      .filter(item => item.deletableFrom! <= soon),
     ...oldRowsItems(db, ctx),
     ...left.flatMap(employee => employeeItems(db, employee, ctx)),
     ...activeBemItems(db, ctx),
@@ -443,7 +469,7 @@ function findItem(db: Db, key: ItemKey, ctx: Context): RetentionItemDto {
   if (key.kind === 'waitlist') {
     const row = db.select({ ...WAITLIST_COLUMNS, admissionStatus: children.admissionStatus }).from(children).where(eq(children.id, key.id)).get()
     if (!row || row.admissionStatus !== 'waitlist') throw missing()
-    return waitlistItem(row, lastChildAccidents(db, [row.id]).get(row.id) ?? null, ctx)
+    return waitlistItem(row, lastChildAccidents(db, [row.id]).get(row.id) ?? null, attendedChildren(db, [row.id]).has(row.id), ctx)
   }
   if (isOldRowKind(key.kind)) {
     const facility = db.select({ id: facilities.id }).from(facilities).where(eq(facilities.id, key.id)).get()
@@ -458,14 +484,15 @@ function findItem(db: Db, key: ItemKey, ctx: Context): RetentionItemDto {
 
 /**
  * One transaction; a reference the deletion would leave behind (foreign key check, only violations it adds) or a
- * refused delete rolls it back with 409 retention_delete_blocked.
+ * refused delete rolls it back with 409 retention_delete_blocked. `scope`: only these tables are checked, against the
+ * violations `known` before (the old rows: once per run, not the whole database per month).
  */
-function checkedTransaction(db: Db, write: (tx: Db) => number): number {
-  const before = new Set(foreignKeyViolations(db))
+function checkedTransaction(db: Db, write: (tx: Db) => number, scope?: { tables: readonly string[]; known: ReadonlySet<string> }): number {
+  const before = scope?.known ?? new Set(foreignKeyViolations(db))
   try {
     return db.transaction((tx) => {
       const changed = write(tx)
-      if (foreignKeyViolations(tx).some(violation => !before.has(violation))) throw new ServiceError(409, 'retention_delete_blocked')
+      if (foreignKeyViolations(tx, scope?.tables).some(violation => !before.has(violation))) throw new ServiceError(409, 'retention_delete_blocked')
       return changed
     })
   }
@@ -496,41 +523,100 @@ export const OLD_ROW_LOG: Record<OldRowKind, { action: 'child.deleteOld' | 'empl
   groupBook: { action: 'child.deleteOld', label: 'Gruppenbuch' },
 }
 
-/**
- * The old rows of the item's kind and facility: those dated before its day, month by month, each month in a
- * transaction of its own (years of attendance never hold the database in one long write). A month that fails is rolled
- * back and stops the rest; the months before it stay deleted and the Zugriffsprotokoll records what went: „nach
- * Löschfrist: Anwesenheiten vor dem 01.12.2023, 120 Einträge“. Answers the rows deleted.
- */
-function removeOldRows(db: Db, actor: SessionUser, kind: OldRowKind, item: RetentionItemDto, ctx: Context, now: Date): number {
-  const { before } = item.oldRows!
-  const { months } = oldRowsOf(db, kind, item.facilityId, before, ctx.today)
-  let removed = 0
-  try {
-    for (const month of months) removed += checkedTransaction(db, tx => deleteOldMonth(tx, kind, item.facilityId, month, ctx.today))
-  }
-  finally {
-    if (removed > 0) {
-      const { action, label } = OLD_ROW_LOG[kind]
-      const day = before.split('-').reverse().join('.')
-      logAccess(db, actor, {
-        action, subject: { kind: 'system', id: null, label, facilityId: item.facilityId },
-        detail: `nach Löschfrist: ${label} vor dem ${day}, ${removed === 1 ? '1 Eintrag' : `${removed} Einträge`}`,
-      }, now)
-    }
-  }
-  return removed
+/** How long one request deletes old rows before it answers (the Träger clicks again for the rest). */
+export const OLD_ROW_BUDGET_MS = 20_000
+
+/** How one request deletes: `budgetMs` (OLD_ROW_BUDGET_MS) and the clock it is measured by (tests). */
+export interface RetentionDeleteOptions {
+  budgetMs?: number
+  clock?: () => number
 }
 
 /**
- * Deletes the item (checked to exist and be due); answers the rows deleted or cleared. A child record, an employee's
- * data and an applicant go to the Zugriffsprotokoll (by the Träger, „nach Löschfrist“); cash boxes, requests to sign and
- * info visits are no Kinder- or Personalakte.
+ * One request's deleting: old rows start no new month after `deadline` – the first month of the request always goes,
+ * so every click gets further.
  */
-function removeItem(db: Db, actor: SessionUser, key: ItemKey, ctx: Context, now: Date): number {
+interface DeleteRun {
+  deadline: number
+  clock: () => number
+  progressed: boolean
+}
+
+function startRun(options: RetentionDeleteOptions): DeleteRun {
+  const clock = options.clock ?? Date.now
+  return { deadline: clock() + (options.budgetMs ?? OLD_ROW_BUDGET_MS), clock, progressed: false }
+}
+
+/** Lets other requests through between two months: better-sqlite3 holds the server while it writes. */
+const nextTurn = () => new Promise<void>(resolve => setImmediate(resolve))
+
+/** „01.12.2023“ */
+const germanDate = (date: IsoDate) => date.split('-').reverse().join('.')
+
+/**
+ * The old rows of the item's kind and facility: those dated before its day, month by month, oldest first, each month in
+ * a transaction of its own; between two months other requests get their turn (nextTurn), and after the request's time
+ * (DeleteRun) the rest waits for the next click (`remaining`). The foreign key check looks once at what was there and
+ * per month only at the tables that could point at the rows (referencingTables). A month that fails is rolled back and
+ * stops the rest; the months before it stay deleted. The Zugriffsprotokoll records what went: „nach Löschfrist:
+ * Anwesenheiten vor dem 01.12.2023, 120 Einträge“ – stopped early, the day after the last month deleted.
+ */
+async function removeOldRows(
+  db: Db, actor: SessionUser, kind: OldRowKind, item: RetentionItemDto, ctx: Context, now: Date, run: DeleteRun,
+): Promise<{ removed: number; remaining: boolean }> {
+  const { before } = item.oldRows!
+  const { months } = oldRowsOf(db, kind, item.facilityId, before, ctx.today)
+  const tables = referencingTables(db, oldRowTables(kind))
+  const known = new Set(foreignKeyViolations(db, tables))
+  let removed = 0
+  let last: string | null = null
+  let remaining = false
+  try {
+    for (const month of months) {
+      if (run.progressed && run.clock() >= run.deadline) {
+        remaining = true
+        break
+      }
+      removed += checkedTransaction(db, tx => deleteOldMonth(tx, kind, item.facilityId, month, ctx.today), { tables, known })
+      last = month
+      run.progressed = true
+      await nextTurn()
+    }
+  }
+  finally {
+    if (removed > 0 && last !== null) {
+      const { action, label } = OLD_ROW_LOG[kind]
+      const upTo = last === months.at(-1) ? before : addMonths(`${last}-01`, 1)
+      logAccess(db, actor, {
+        action, subject: { kind: 'system', id: null, label, facilityId: item.facilityId },
+        detail: `nach Löschfrist: ${label} vor dem ${germanDate(upTo)}, ${removed === 1 ? '1 Eintrag' : `${removed} Einträge`}`,
+      }, now)
+    }
+  }
+  return { removed, remaining }
+}
+
+/**
+ * Deletes the item (checked to exist and be due); answers the rows deleted or cleared, and for old rows whether some
+ * wait for the next click. A child record, an employee's data and an applicant go to the Zugriffsprotokoll (by the
+ * Träger, „nach Löschfrist“); cash boxes, requests to sign and info visits are no Kinder- or Personalakte. `before`: the
+ * day the old rows shown ran to – a month due since changes what would go (409 retention_item_changed).
+ */
+async function removeItem(
+  db: Db, actor: SessionUser, key: ItemKey, ctx: Context, now: Date, run: DeleteRun, before?: IsoDate,
+): Promise<{ removed: number; remaining: boolean }> {
   const item = findItem(db, key, ctx)
+  if (item.attendanceHold) throw new ServiceError(409, 'child_has_attendance')
   if (!item.due) throw new ServiceError(409, 'retention_not_due', item.deletableFrom ? { deletableFrom: item.deletableFrom } : undefined)
-  if (isOldRowKind(key.kind)) return removeOldRows(db, actor, key.kind, item, ctx, now)
+  if (isOldRowKind(key.kind)) {
+    if (before !== undefined && before !== item.oldRows!.before) throw new ServiceError(409, 'retention_item_changed')
+    return removeOldRows(db, actor, key.kind, item, ctx, now, run)
+  }
+  return { removed: removeRecord(db, actor, key, item, ctx, now), remaining: false }
+}
+
+/** removeItem of everything but the old rows. */
+function removeRecord(db: Db, actor: SessionUser, key: ItemKey, item: RetentionItemDto, ctx: Context, now: Date): number {
   const removed = removeItemRows(db, actor, key, item, ctx, now)
   const subject = { id: key.id, label: item.name, facilityId: item.facilityId }
   if (key.kind === 'employee') {
@@ -600,14 +686,19 @@ function assertMayDelete(actor: SessionUser): void {
  * The Träger deletes one item of the overview, in the item's own facility (never the active one): an employee's
  * category (deleteCategories) or the employee row once nothing else is left, a child record with its contacts and
  * documents, an archived cash box (removeArchivedBox: the counterparts of its transfers stay), a Vormerkung as a whole,
- * or a facility's old rows month by month (removeOldRows: a failing month keeps the months before it deleted). Due-ness
- * is checked again: 409 retention_not_due; 404 retention_item_not_found for an item that does not exist (any more), 400
- * retention_key_invalid, 403 forbidden for everyone but the Träger. Answers the rows deleted or cleared (the caller
- * checkpoints the WAL when that is more than 0).
+ * or a facility's old rows month by month (removeOldRows: a failing month keeps the months before it deleted; after the
+ * request's time the rest waits, `remaining`). Due-ness is checked again: 409 retention_not_due, a Vormerkung with
+ * attendance 409 child_has_attendance, old rows whose `before` moved on 409 retention_item_changed; 404
+ * retention_item_not_found for an item that does not exist (any more), 400 retention_key_invalid, 403 forbidden for
+ * everyone but the Träger. Answers the rows deleted or cleared (the caller checkpoints the WAL when that is more than 0).
  */
-export function deleteRetentionItem(db: Db, actor: SessionUser, key: string, today: IsoDate, now: Date = new Date()): number {
+export async function deleteRetentionItem(
+  db: Db, actor: SessionUser, key: string, today: IsoDate, now: Date = new Date(),
+  options: RetentionDeleteOptions & { before?: IsoDate } = {},
+): Promise<RetentionItemDeleteResult> {
   assertMayDelete(actor)
-  return removeItem(db, actor, parseKey(key), context(db, today), now)
+  const { removed, remaining } = await removeItem(db, actor, parseKey(key), context(db, today), now, startRun(options), options.before)
+  return remaining ? { deleted: removed, remaining: true } : { deleted: removed }
 }
 
 /**
@@ -615,16 +706,20 @@ export function deleteRetentionItem(db: Db, actor: SessionUser, key: string, tod
  * decided once before anything is deleted, so an item that only becomes due on the way (a record whose other
  * categories went in the same request) stays until next time; employee records go after the categories. A key not
  * due, gone, invalid or failing in any other way (its transaction rolled back) is skipped and reported (in the order
- * given), the others are deleted. Answers how many items
- * were deleted. 403 forbidden for everyone but the Träger.
+ * given), the others are deleted; so are old rows whose `befores` day moved on (retention_item_changed). The old rows
+ * go last, within the request's time (removeOldRows): those not finished are reported in `remaining` (counted as
+ * deleted when a month went). Answers how many items were deleted. 403 forbidden for everyone but the Träger.
  */
-export function deleteDueItems(
+export async function deleteDueItems(
   db: Db, actor: SessionUser, keys: readonly string[], today: IsoDate, now: Date = new Date(),
-): RetentionDeleteResult {
+  options: RetentionDeleteOptions & { befores?: Readonly<Record<string, IsoDate>> } = {},
+): Promise<RetentionDeleteResult> {
   assertMayDelete(actor)
   const ctx = context(db, today)
+  const run = startRun(options)
   const unique = [...new Set(keys)]
   const skipped = new Set<string>()
+  const remaining: string[] = []
   const due: { key: string; parsed: ItemKey }[] = []
   for (const key of unique) {
     try {
@@ -636,17 +731,19 @@ export function deleteDueItems(
       skipped.add(key)
     }
   }
-  const isRecord = (parsed: ItemKey) => parsed.kind === 'employee' && parsed.category === 'record'
+  const order = (parsed: ItemKey) => (isOldRowKind(parsed.kind) ? 2 : parsed.kind === 'employee' && parsed.category === 'record' ? 1 : 0)
   let deleted = 0
-  for (const { key, parsed } of [...due.filter(item => !isRecord(item.parsed)), ...due.filter(item => isRecord(item.parsed))]) {
+  for (const { key, parsed } of due.toSorted((a, b) => order(a.parsed) - order(b.parsed))) {
     try {
-      removeItem(db, actor, parsed, ctx, now)
-      deleted++
+      const result = await removeItem(db, actor, parsed, ctx, now, run, Object.hasOwn(options.befores ?? {}, key) ? options.befores![key] : undefined)
+      if (result.remaining) remaining.push(key)
+      if (result.removed > 0 || !result.remaining) deleted++
     }
     catch {
       // Whatever went wrong, the item's own transaction was rolled back: skip it, go on with the others.
       skipped.add(key)
     }
   }
-  return { deleted, skipped: unique.filter(key => skipped.has(key)) }
+  const result: RetentionDeleteResult = { deleted, skipped: unique.filter(key => skipped.has(key)) }
+  return remaining.length ? { ...result, remaining } : result
 }

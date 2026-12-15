@@ -3337,6 +3337,17 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     ])
   })
 
+  it('0177 adds the empty day credits; they go with their employee', () => {
+    const { db, sqlite } = databaseAt('0176')
+    migrateThrough(db, '0177')
+    expect(sqlite.prepare('SELECT count(*) AS n FROM time_day_credits').get()).toEqual({ n: 0 })
+    sqlite.exec(`INSERT INTO employees (id, name, short_name, sort_order, facility_id) VALUES (5, 'Anna', 'An', 1, 1)`)
+    sqlite.exec(`INSERT INTO time_day_credits (employee_id, date, minutes) VALUES (5, '2018-11-30', 480)`)
+    expect(() => sqlite.exec(`INSERT INTO time_day_credits (employee_id, date, minutes) VALUES (5, '2018-11-30', 60)`)).toThrow()
+    sqlite.exec('DELETE FROM employees WHERE id = 5')
+    expect(sqlite.prepare('SELECT count(*) AS n FROM time_day_credits').get()).toEqual({ n: 0 })
+  })
+
   it('0176 gives every facility\'s retention settings the new periods with their defaults and keeps the old ones', () => {
     const { db, sqlite } = databaseAt('0175')
     sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Hort')`)

@@ -546,9 +546,16 @@ export const childLeaveSchema = z.object({ leftOn: isoDate })
 /** The range (whole years 1-10) is checked by the service, which answers invalid_retention. */
 export const childRetentionSchema = z.object({ years: z.number() })
 /** An item of the Träger's retention overview by its key; the service checks the format (400 retention_key_invalid). */
-export const retentionItemSchema = z.object({ key: z.string().max(100) })
-/** „Alle fälligen löschen“: the keys shown on the page, at most 1000. */
-export const retentionDueSchema = z.object({ keys: z.array(z.string().max(100)).max(1000) })
+/**
+ * One item of the retention overview; for the old rows of a facility the day the shown count ran to (`before`): a new
+ * month due since is refused (409 retention_item_changed).
+ */
+export const retentionItemSchema = z.object({ key: z.string().max(100), before: isoDate.optional() })
+/** „Alle fälligen löschen“: the keys shown on the page, at most 1000; `befores` as `before` above, by key. */
+export const retentionDueSchema = z.object({
+  keys: z.array(z.string().max(100)).max(1000),
+  befores: z.record(z.string().max(100), isoDate).optional().refine(value => value === undefined || Object.keys(value).length <= 1000),
+})
 /** „Datenauskunft“: the person whose data the ZIP holds (a child record, an employee, an account without employee). */
 export const dataExportQuery = z.object({ kind: z.enum(DATA_EXPORT_KINDS), id: z.coerce.number().int().positive() })
 /**

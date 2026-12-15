@@ -192,6 +192,18 @@ export function codeId(db: Db, key: string): number {
   return db.select().from(absenceCodes).where(eq(absenceCodes.key, key)).get()!.id
 }
 
+/** errorCode of an async fn: the ServiceError code its promise rejects with, or null if it resolves. */
+export async function errorCodeOf(fn: () => Promise<unknown>): Promise<string | null> {
+  try {
+    await fn()
+    return null
+  }
+  catch (error) {
+    if (error instanceof ServiceError) return error.code
+    throw error
+  }
+}
+
 /** Runs fn and returns the ServiceError code it throws, or null if it does not throw. */
 export function errorCode(fn: () => unknown): string | null {
   try {

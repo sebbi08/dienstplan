@@ -16,7 +16,7 @@ import {
   formAttachments, formEditors, forms, knowledgeConfirmations, longAbsences, maternityCases, signRequestRecipients, signRequests, signUnlocks, parentalLeaveBirths, parentalLeaves,
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
   formReads, releaseSnapshots, requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes,
-  staffTalkForms, staffTalks, terminalUnlocks, timeDayNotes, timeRecordChanges, timeRecords, users, warningAcks,
+  staffTalkForms, staffTalks, terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, users, warningAcks,
   warningRules, weekTemplateEntries, applicantVisits, infoVisits, planUndoSteps,
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
@@ -125,10 +125,41 @@ export function deleteLeftEmployee(
   }
 }
 
-/** PRAGMA foreign_key_check as comparable strings (table, row, referenced table, constraint). */
-export function foreignKeyViolations(db: Db): string[] {
-  return db.all<{ table: string; rowid: number | null; parent: string; fkid: number }>(sql`PRAGMA foreign_key_check`)
-    .map(row => `${row.table}|${row.rowid}|${row.parent}|${row.fkid}`)
+type Violation = { table: string; rowid: number | null; parent: string; fkid: number }
+
+const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`
+
+/**
+ * PRAGMA foreign_key_check as comparable strings (table, row, referenced table, constraint); with `tables` only those
+ * tables' rows are checked (referencingTables: a deletion that touches few tables need not scan the whole database).
+ */
+export function foreignKeyViolations(db: Db, tables?: readonly string[]): string[] {
+  const rows = tables === undefined
+    ? db.all<Violation>(sql`PRAGMA foreign_key_check`)
+    : tables.flatMap(table => db.all<Violation>(sql.raw(`PRAGMA foreign_key_check(${quoted(table)})`)))
+  return rows.map(row => `${row.table}|${row.rowid}|${row.parent}|${row.fkid}`)
+}
+
+/**
+ * The tables whose rows can be left pointing at a row deleted from `tables` – by a reference without ON DELETE CASCADE
+ * or SET NULL, also to rows the deletion takes along (CASCADE): the only ones foreignKeyViolations has to look at then.
+ */
+export function referencingTables(db: Db, tables: readonly string[]): string[] {
+  const names = db.all<{ name: string }>(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+  const keys = names.flatMap(({ name }) => db.all<{ table: string; on_delete: string }>(sql.raw(`PRAGMA foreign_key_list(${quoted(name)})`))
+    .map(key => ({ from: name, to: key.table, onDelete: key.on_delete.toUpperCase() })))
+  const affected = new Set(tables)
+  for (let grown = true; grown;) {
+    grown = false
+    for (const key of keys) {
+      if (key.onDelete === 'CASCADE' && affected.has(key.to) && !affected.has(key.from)) {
+        affected.add(key.from)
+        grown = true
+      }
+    }
+  }
+  const holding = keys.filter(key => affected.has(key.to) && key.onDelete !== 'CASCADE' && key.onDelete !== 'SET NULL' && key.onDelete !== 'SET DEFAULT')
+  return [...new Set(holding.map(key => key.from))].sort()
 }
 
 /** A row still pointing at the employee through a reference without ON DELETE, as SQLite reports it (also wrapped). */
@@ -342,6 +373,8 @@ const TIME_ROWS: readonly EmployeeRows[] = [
   // The offline stamps of the tablet (taken over or on the review list) go with the time records.
   { table: offlineStamps, column: offlineStamps.employeeId },
   { table: timeDayNotes, column: timeDayNotes.employeeId },
+  // What the days of stamps deleted after their period counted in the hours account (retentionOldRows.ts).
+  { table: timeDayCredits, column: timeDayCredits.employeeId },
   { table: earlySickLeaves, column: earlySickLeaves.employeeId },
   { table: balanceAdjustments, column: balanceAdjustments.employeeId, also: eq(balanceAdjustments.paidOut, false) },
   { table: leaveEntitlements, column: leaveEntitlements.employeeId },

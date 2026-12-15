@@ -70,9 +70,10 @@ Im Reiter **„Fristen“** stellst du ein, wie lange Daten aufbewahrt werden, z
 - die Löschfristen der **Mitarbeitenden**, der **Bewerbungen**, der **Infogespräche** und der **Kasse** (je
   Einrichtung),
 - unter **„Kinder und Mitarbeitende, die noch da sind“** (je Einrichtung): **Vormerkungen** ohne Aufnahme (voreingestellt
-  12 Monate nach dem gewünschten Eintritt), **Anwesenheiten** (3 Jahre), **Zeiterfassung** (8 Jahre), **Teamsitzungen**
-  (3 Jahre) und **Gruppenbuch** (3 Jahre). Die Jahre zählen ab dem Ende des Monats, in dem ein Eintrag liegt: Mit 3
-  Jahren sind die Anwesenheiten aus November 2023 ab dem 1. Dezember 2026 löschbar.
+  12 Monate nach dem gewünschten Eintritt), **Anwesenheiten** (3 Jahre), **Zeiterfassung** (8 Jahre; gesetzlich
+  mindestens 2 Jahre (§ 16 ArbZG, § 17 MiLoG)), **Teamsitzungen** (3 Jahre) und **Gruppenbuch** (3 Jahre). Die Jahre
+  zählen ab dem Ende des Monats, in dem ein Eintrag liegt: Mit 3 Jahren sind die Anwesenheiten aus November 2023 ab
+  dem 1. Dezember 2026 löschbar. An jedem Monatsersten wird so ein weiterer Monat fällig.
 
 Die voreingestellten Fristen sind Vorschläge. Besprich die Fristen mit deiner bzw. deinem Datenschutzbeauftragten,
 bevor du sie festlegst.
@@ -87,9 +88,12 @@ aus allen Einrichtungen auf einer Seite: Daten ausgeschiedener Mitarbeitender (j
 Kinder, archivierte Kassen, erledigte Anfragen zum Unterschreiben und Vormerkungen ohne Aufnahme. Alte Anwesenheiten,
 Zeiterfassung, Teamsitzungen und Gruppenbuch stehen je Einrichtung in einer Zeile mit der Zahl der Einträge, zum
 Beispiel „Anwesenheiten älter als 3 Jahre (120 Einträge bis 30.11.2023)“; „Löschen“ entfernt genau diese Einträge.
+Sind es sehr viele, löscht ein Klick nur einen Teil. Dann steht da: „Es sind noch ältere Einträge übrig – bitte noch
+einmal auf Löschen klicken“. Eine Vormerkung, zu der es Anwesenheiten gibt, wird nicht gelöscht – prüfe dann in der
+Kinderakte das Eintrittsdatum und die Aufnahme.
 
-> **Hinweis:** Beim Löschen alter Zeiterfassung bleibt das Stundenkonto gleich. Was die gelöschten Stempelzeiten darin
-> ausgemacht haben, bucht die App als „Ausgleich für gelöschte Stempelzeiten (Löschfrist)“ – eine Buchung je Person.
+> **Hinweis:** Beim Löschen alter Zeiterfassung bleibt das Stundenkonto gleich. Die App behält je Person und Tag nur
+> die Minuten, die der Tag im Stundenkonto zählt – ohne Uhrzeiten, Korrekturen und Notizen.
 
 1. Lade vorher eine Datensicherung herunter – gelöscht ist gelöscht.
 2. Klicke bei einer Zeile auf **„Löschen“** und bestätige. Oder klicke auf **„Alle fälligen löschen“**.

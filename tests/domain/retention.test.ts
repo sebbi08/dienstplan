@@ -67,6 +67,8 @@ describe('the periods of data that no leaving day makes due', () => {
     expect(waitlistDeletableFrom({ ...child, plannedEntryDate: null }, 12)).toBe('2025-05-02')
     expect(waitlistDeletableFrom({ ...child, plannedEntryDate: null, waitlistedOn: null }, 12)).toBe('2025-05-01')
     expect(waitlistDeletableFrom({ ...child, plannedEntryDate: '2025-01-31' }, 1)).toBe('2025-02-28')
+    // Created late in the evening in Berlin (already the next day there, not yet in UTC): the Berlin day counts.
+    expect(waitlistDeletableFrom({ plannedEntryDate: null, waitlistedOn: null, createdAt: '2024-12-31T23:30:00.000Z' }, 12)).toBe('2026-01-01')
   })
 })
 
@@ -166,6 +168,20 @@ describe('checkRetentionSettings', () => {
     expect(checkRetentionSettings({ ...RETENTION_DEFAULTS, paidOvertimeYears: 5, timeYears: 3 }, 5)).toMatchObject({ paidOvertimeYears: 5, timeYears: 3 })
     expect(retentionDueDates('2026-03-15', { ...RETENTION_DEFAULTS, paidOvertimeYears: 5 }).paidOvertime).toBe('2035-01-01')
     expect(retentionDueDates('2026-03-15', { ...RETENTION_DEFAULTS, paidOvertimeYears: 12 }).paidOvertime).toBe('2039-01-01')
+  })
+
+  it('keeps the Zeiterfassung of employees still there at least 2 years (§ 16 ArbZG, § 17 MiLoG)', () => {
+    const code = (fn: () => unknown) => {
+      try {
+        fn()
+        return null
+      }
+      catch (error) {
+        return (error as RetentionSettingsError).code
+      }
+    }
+    expect(code(() => checkRetentionSettings({ ...RETENTION_DEFAULTS, staffTimeYears: 1 }))).toBe('retention_staff_time_too_short')
+    expect(checkRetentionSettings({ ...RETENTION_DEFAULTS, staffTimeYears: 2 }).staffTimeYears).toBe(2)
   })
 })
 

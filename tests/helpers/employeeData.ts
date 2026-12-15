@@ -5,7 +5,7 @@ import {
   employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
   employeeTrainings, formAttachments, formEditors, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, signRequestRecipients, signRequests, signUnlocks, teamMeetingParticipants, infoVisits, applicantVisits,
-  terminalUnlocks, timeDayNotes, timeRecordChanges, timeRecords, warningAcks, warningRules, weekTemplateEntries, weekTemplates,
+  terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, warningAcks, warningRules, weekTemplateEntries, weekTemplates,
 } from '../../server/db/schema'
 import { createCalendarEvent } from '../../server/services/calendar'
 import { applyToCells } from '../../server/services/entries'
@@ -73,6 +73,8 @@ export function fillEmployeeData(
     applyToCells(db, leitung, 1, [{ employeeId: id, date: '2026-10-08' }], 'replace', { kind: 'code', codeId: codeId(db, 'sick') })
     db.insert(timeRecords).values({ employeeId: id, date: '2026-10-06', start: 450, end: 945, source: 'terminal', createdAt: now.toISOString() }).run()
     db.insert(timeDayNotes).values({ employeeId: id, date: '2026-10-06', note: 'Arzttermin' }).run()
+    // What a day of stamps deleted after their period counted (Löschfristen).
+    db.insert(timeDayCredits).values({ employeeId: id, date: '2018-11-30', minutes: 480 }).run()
     db.insert(offlineStamps).values({
       clientId: `offline-${id}`, employeeId: id, action: 'in', stampedAt: '2026-10-07T07:30:00+02:00', date: '2026-10-07', minutes: 450,
       status: 'rejected', reason: 'pin_invalid', receivedAt: now.toISOString(),

@@ -661,6 +661,18 @@ export const timeRecordChanges = sqliteTable('time_record_changes', {
   at: text('at').notNull(),
 }, table => [index('time_record_changes_employee_date').on(table.employeeId, table.date)])
 
+/**
+ * What a day's stamps counted in the hours account, kept when the stamps were deleted after their period
+ * („Zeiterfassung“, server/services/retentionOldRows.ts): the minutes dayCreditedMinutes gave the day (records, home
+ * office, the person's break mode) – no times of day, corrections, notes or sources. actualTimeFor reads them in place
+ * of the records, so every balance stays as it was. Goes with the person's „Zeitdaten“ (employeeDeletion.ts).
+ */
+export const timeDayCredits = sqliteTable('time_day_credits', {
+  employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
+  date: text('date').notNull(),
+  minutes: integer('minutes').notNull(),
+}, table => [primaryKey({ columns: [table.employeeId, table.date] })])
+
 export const appSettings = sqliteTable('app_settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),

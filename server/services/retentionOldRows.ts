@@ -1,16 +1,17 @@
-import { and, eq, gte, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, getTableName, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { daysInMonth, parseIsoDate, toIsoDate } from '../../shared/domain/dates'
+import { dayCreditedMinutes } from '../../shared/domain/stamping'
 import { addMonths } from '../../shared/domain/visits'
 import type { RetentionSettings } from '../../shared/domain/retention'
 import type { IsoDate } from '../../shared/domain/types'
 import type { Db } from '../db/client'
 import {
-  balanceAdjustments, changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMonths, children, employees, forms,
-  groupBookChanges, groupDayNotes, groupWeekNotes, groups, offlineStamps, teamMeetings, timeDayNotes, timeRecordChanges, timeRecords,
+  changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMonths, children, employees, forms,
+  groupBookChanges, groupDayNotes, groupWeekNotes, groups, offlineStamps, teamMeetings, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords,
 } from '../db/schema'
-import { computeBalances } from './balances'
-import { loadEmployees } from './queries'
+import { loadEmployees, loadEntries } from './queries'
+import { loadTimeRecords } from './timeTracking'
 
 /**
  * Löschfristen for data that no leaving day ever makes due (user decision 2026-12-14, GDPR audit item 7): the rows of
@@ -26,8 +27,8 @@ import { loadEmployees } from './queries'
  *   stamps (of such an employee, or of nobody known, by the tablet's facility) and the plan's change log (change_log, its
  *   rows of such an employee or of the day's notes). Not the plan entries („Dienstplan“), „im Dienst erkrankt“, the
  *   bookings, the weekly hours or the leave: they make the hours account and the leave account, which must not change.
- *   The stamps count in the hours account while the time tracking is on, so deleting them books the difference
- *   („Ausgleich für gelöschte Stempelzeiten“, one booking per person, compensateBalances): the balance stays as it was.
+ *   The stamps count in the hours account while the time tracking is on, so before they go, each day keeps only the
+ *   minutes it counted (time_day_credits, keepDayCredits; no times, corrections, notes or sources): balances stay as they were.
  * - `teamMeetings` – Teamsitzungen by the meeting day: the minutes (a form) with the meeting and its participants.
  * - `groupBook` – Gruppenbuch of the facility's groups: the week themes (by the week's Monday), the day texts and the
  *   change log.
@@ -40,12 +41,9 @@ export const OLD_ROW_YEARS: Record<OldRowKind, keyof RetentionSettings & `${stri
   attendance: 'attendanceYears', staffTime: 'staffTimeYears', teamMeetings: 'teamMeetingYears', groupBook: 'groupBookYears',
 }
 
-/** The reason of the booking that keeps the hours account when stamps are deleted (one per person, added up). */
-export const TIME_PURGE_REASON = 'Ausgleich für gelöschte Stempelzeiten (Löschfrist)'
-
 /**
  * Rows of one table: `date` an ISO date (or, `monthly`, a YYYY-MM month), `scope` the facility's rows of the kind.
- * `remove` deletes differently than by the rows themselves (a meeting goes with its form).
+ * `remove` deletes differently than by the rows themselves (a meeting goes with its form, the table `removes`).
  */
 interface RowSet {
   table: SQLiteTable
@@ -53,6 +51,7 @@ interface RowSet {
   monthly?: true
   scope: (facilityId: number, today: IsoDate) => SQL
   remove?: (tx: Db, where: SQL) => number
+  removes?: SQLiteTable
 }
 
 /** Children of the facility not archived (childStatus): a Vormerkung never is, the others until their leaving day. */
@@ -86,6 +85,7 @@ const ROW_SETS: Record<OldRowKind, readonly RowSet[]> = {
   teamMeetings: [{
     table: teamMeetings, date: teamMeetings.date, scope: f => eq(teamMeetings.facilityId, f),
     // The minutes are a form: deleting it deletes the meeting and its participants (foreign keys).
+    removes: forms,
     remove: (tx, where) => tx.delete(forms).where(inArray(forms.id, tx.select({ id: teamMeetings.formId }).from(teamMeetings).where(where))).run().changes,
   }],
   groupBook: [
@@ -93,6 +93,11 @@ const ROW_SETS: Record<OldRowKind, readonly RowSet[]> = {
     { table: groupDayNotes, date: groupDayNotes.date, scope: f => among(groupDayNotes.groupId, groupsOf(f)) },
     { table: groupBookChanges, date: groupBookChanges.date, scope: f => among(groupBookChanges.groupId, groupsOf(f)) },
   ],
+}
+
+/** The tables the kind deletes from (the foreign key check looks at what points at them, referencingTables). */
+export function oldRowTables(kind: OldRowKind): string[] {
+  return ROW_SETS[kind].map(set => getTableName(set.removes ?? set.table))
 }
 
 /** The rows of `set` dated before `before` (a monthly column: of a month before its month). */
@@ -125,56 +130,51 @@ export function oldRowsOf(db: Db, kind: OldRowKind, facilityId: number, before: 
 
 /**
  * Deletes the facility's rows of the kind in `month` (one the overview found due); answers how many. Inside a
- * transaction of the caller. Zeiterfassung keeps the hours account (compensateBalances).
+ * transaction of the caller. Zeiterfassung keeps what each day counted in the hours account first (keepDayCredits).
  */
 export function deleteOldMonth(tx: Db, kind: OldRowKind, facilityId: number, month: string, today: IsoDate): number {
   const remove = () => ROW_SETS[kind].reduce((changed, set) => {
     const where = and(set.scope(facilityId, today), inMonth(set, month))!
     return changed + (set.remove ? set.remove(tx, where) : tx.delete(set.table).where(where).run().changes)
   }, 0)
-  if (kind !== 'staffTime') return remove()
-  return compensateBalances(tx, facilityId, month, today, remove)
+  if (kind === 'staffTime') keepDayCredits(tx, facilityId, month, today)
+  return remove()
 }
 
 /**
- * Runs `remove` (the month's Zeiterfassung) and books what it took from each person's hours account: the stamps of a day
- * count while the facility's time tracking is on (actualTimeFor). The difference of „Stand heute“ before and after goes
- * into one booking per person (TIME_PURGE_REASON, added up, dated the last deleted month's last day), so the balance of
- * every day after it stays as it was. Answers what `remove` answers.
+ * Keeps, per person and day of the month with stamps, what the day counted in the hours account (time_day_credits): the
+ * same dayCreditedMinutes actualTimeFor gives it – the records with the day's home office, the person's break mode –
+ * whether or not the time tracking counts the day today. actualTimeFor reads the credit in place of the records, so every
+ * balance (Stand heute, months, years, exports) stays as it was, also after „Zeiterfassung ab“, „Stundenkonto ab“ or the
+ * home facility changes. A day credited before (a record entered on it later) adds the new records' minutes.
  */
-function compensateBalances(tx: Db, facilityId: number, month: string, today: IsoDate, remove: () => number): number {
-  const stamped = new Set(tx.selectDistinct({ id: timeRecords.employeeId }).from(timeRecords)
-    .where(and(among(timeRecords.employeeId, employeesThere(facilityId, today)), inMonth(ROW_SETS.staffTime[0]!, month))).all()
-    .map(row => row.id))
-  const staff = stamped.size > 0 ? loadEmployees(tx, facilityId).filter(employee => stamped.has(employee.id)) : []
-  const balances = () => new Map(computeBalances(tx, facilityId, staff, today, today).map(balance => [balance.employeeId, balance.today]))
-  const before = staff.length > 0 ? balances() : new Map<number, number>()
-  const changed = remove()
-  if (staff.length === 0) return changed
-  const after = balances()
-  const lastDay = lastDayOf(month)
-  for (const [employeeId, minutes] of before) {
-    const lost = minutes - (after.get(employeeId) ?? minutes)
-    if (lost !== 0) bookCompensation(tx, employeeId, lost, lastDay)
+function keepDayCredits(tx: Db, facilityId: number, month: string, today: IsoDate): void {
+  const from = `${month}-01`
+  const to = lastDayOf(month)
+  const stamped = tx.selectDistinct({ id: timeRecords.employeeId }).from(timeRecords)
+    .where(and(among(timeRecords.employeeId, employeesThere(facilityId, today)), gte(timeRecords.date, from), lte(timeRecords.date, to))).all()
+    .map(row => row.id)
+  if (stamped.length === 0) return
+  const modes = new Map(loadEmployees(tx, facilityId).map(employee => [employee.id, employee.breakMode]))
+  for (const employeeId of stamped) {
+    const mode = modes.get(employeeId) ?? 'stamp'
+    const entriesByDate = Map.groupBy(loadEntries(tx, { employeeId, from, to }), entry => entry.date)
+    const kept = new Map(tx.select({ date: timeDayCredits.date, minutes: timeDayCredits.minutes }).from(timeDayCredits)
+      .where(and(eq(timeDayCredits.employeeId, employeeId), gte(timeDayCredits.date, from), lte(timeDayCredits.date, to))).all()
+      .map(row => [row.date, row.minutes]))
+    for (const [date, records] of Map.groupBy(loadTimeRecords(tx, { employeeId, from, to }), record => record.date)) {
+      const before = kept.get(date)
+      const minutes = before === undefined
+        ? dayCreditedMinutes(records, entriesByDate.get(date) ?? [], mode)
+        : before + dayCreditedMinutes(records, [], mode)
+      tx.insert(timeDayCredits).values({ employeeId, date, minutes })
+        .onConflictDoUpdate({ target: [timeDayCredits.employeeId, timeDayCredits.date], set: { minutes } }).run()
+    }
   }
-  return changed
 }
 
 /** The last day of `month` (YYYY-MM). */
 function lastDayOf(month: string): IsoDate {
   const { year, month: number } = parseIsoDate(`${month}-01`)
   return toIsoDate(year, number, daysInMonth(year, number))
-}
-
-/** Adds `minutes` to the person's compensation booking (created on first use), dated `date` if that is later. */
-function bookCompensation(tx: Db, employeeId: number, minutes: number, date: IsoDate): void {
-  const row = tx.select().from(balanceAdjustments)
-    .where(and(eq(balanceAdjustments.employeeId, employeeId), eq(balanceAdjustments.reason, TIME_PURGE_REASON), eq(balanceAdjustments.paidOut, false)))
-    .orderBy(balanceAdjustments.id).limit(1).get()
-  if (!row) {
-    tx.insert(balanceAdjustments).values({ employeeId, date, minutes, reason: TIME_PURGE_REASON }).run()
-    return
-  }
-  tx.update(balanceAdjustments).set({ minutes: row.minutes + minutes, date: row.date > date ? row.date : date })
-    .where(eq(balanceAdjustments.id, row.id)).run()
 }

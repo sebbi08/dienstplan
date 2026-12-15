@@ -322,7 +322,7 @@ describe('Pflichtdokumente „nur Einsicht vermerken“ (Führungszeugnis)', () 
     expect(storedInspectionFileList(db, actor(traeger), facilities(1)).map(entry => entry.documentId)).toEqual([old])
   })
 
-  it('may delete the record from the day after leaving; „spätestens bis“ 3 months later, red and reminded once passed', () => {
+  it('may delete the record from the day after leaving; „spätestens bis“ 3 months later, red and reminded once passed', async () => {
     record('2026-01-15')
     db.update(employees).set({ leftOn: '2026-08-20' }).where(eq(employees.id, anna)).run()
     expect(categoryHasData(db, anna).inspection).toBe(true)
@@ -342,7 +342,7 @@ describe('Pflichtdokumente „nur Einsicht vermerken“ (Führungszeugnis)', () 
     db.delete(employeeHours).where(eq(employeeHours.employeeId, anna)).run()
     db.insert(employeeHours).values({ employeeId: anna, validFrom: '2026-12-01', weeklyMinutes: 1200 }).run()
     expect(item()).toMatchObject({ inspection: { deleteBy: null, overdue: true } })
-    deleteRetentionItem(db, traeger, `employee:${anna}:inspection`, TODAY, NOW)
+    await deleteRetentionItem(db, traeger, `employee:${anna}:inspection`, TODAY, NOW)
     expect(db.select().from(requiredInspections).all()).toEqual([])
     expect(categoryHasData(db, anna).inspection).toBe(false)
     expect(listReminders(db, asChildViewer(traeger), TODAY).filter(entry => entry.kind === 'retention' && entry.state === 'overdue')).toEqual([])

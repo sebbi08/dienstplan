@@ -1382,6 +1382,11 @@ export interface RetentionItemDto {
    */
   waitlist?: { from: 'desiredStart' | 'waitlisted' | 'created'; date: IsoDate }
   /**
+   * Only for a Vormerkung with a day in the attendance list: the child did come, its status is wrong – not deletable
+   * here (like „Kinderakte löschen“, child_has_attendance), to be checked in the record.
+   */
+  attendanceHold?: true
+  /**
    * Only for the old rows of a facility (`attendance:` / `staffTime:` / `teamMeetings:` / `groupBook:<facilityId>`,
    * listed only while due): how many rows are dated before `before` (the first day of today's month, `years` earlier);
    * deleting the item removes exactly those, month by month. `deletableFrom` is the day the oldest month came due.
@@ -1396,10 +1401,20 @@ export interface RetentionItemDto {
   due: boolean
 }
 
-/** „Alle fälligen löschen“: how many of the items were deleted, and the keys skipped (not due, gone or invalid). */
+/** One item deleted: the rows; `remaining` when old rows are left for the next click (the request's time ran out). */
+export interface RetentionItemDeleteResult {
+  deleted: number
+  remaining?: true
+}
+
+/**
+ * „Alle fälligen löschen“: how many of the items were deleted, the keys skipped (not due, gone or invalid) and the old
+ * rows left for the next click (`remaining`, only when there are some).
+ */
 export interface RetentionDeleteResult {
   deleted: number
   skipped: string[]
+  remaining?: string[]
 }
 
 /** Whole years (1-10) a child's record is kept after the leaving day; set by the Träger for all facilities. */

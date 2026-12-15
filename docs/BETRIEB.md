@@ -1737,16 +1737,17 @@ am 14.12.2026 so beschlossen). Auch hier löscht die App **nichts von selbst**: 
 
 | Frist (voreingestellt) | Wann fällig | Was gelöscht wird |
 |---|---|---|
-| „Vormerkungen ohne Aufnahme“ (12 Monate, 1 bis 60) | 12 Monate nach dem gewünschten Eintritt („geplanter Eintritt“); ohne ihn nach dem Tag der Vormerkung („vorgemerkt am“), ohne den nach dem Tag, an dem sie angelegt wurde. Tag genau: gewünscht 01.08.2025 → löschbar ab 01.08.2026 | die ganze Akte der Vormerkung, wie „Kind löschen“ bei einem Kind, das nie da war: mit Kontakten, Dokumenten, Bögen, Notizen (auch vertraulichen), Einwilligungen mit ihrem Verlauf und dem übernommenen Infogespräch. Gibt es eine Unfallanzeige, frühestens 5 Jahre nach dem Unfall. Eine Zeile je Vormerkung, schon vorher unter „Später löschbar“ |
+| „Vormerkungen ohne Aufnahme“ (12 Monate, 1 bis 60) | 12 Monate nach dem gewünschten Eintritt („geplanter Eintritt“); ohne ihn nach dem Tag der Vormerkung („vorgemerkt am“), ohne den nach dem Tag, an dem sie angelegt wurde. Tag genau: gewünscht 01.08.2025 → löschbar ab 01.08.2026 | die ganze Akte der Vormerkung, wie „Kind löschen“ bei einem Kind, das nie da war: mit Kontakten, Dokumenten, Bögen, Notizen (auch vertraulichen), Einwilligungen mit ihrem Verlauf und dem übernommenen Infogespräch. Gibt es eine Unfallanzeige, frühestens 5 Jahre nach dem Unfall. Eine Zeile je Vormerkung, 3 Monate vorher schon unter „Später löschbar“. Hat die Vormerkung **Anwesenheiten**, war das Kind wohl doch da: Sie wird hier nicht gelöscht (wie bei „Kind löschen“), die Zeile sagt „hat Anwesenheiten – bitte Eintrittsdatum und Aufnahme in der Kinderakte prüfen“ |
 | „Anwesenheiten“ (3 Jahre) | ganze Jahre nach dem **Ende des Monats** des Tages: die Anwesenheiten aus November 2023 ab 01.12.2026 | von Kindern, die noch da sind (auch Kinder mit künftigem Vertrag): die Anwesenheitstage mit Kommen und Gehen, Abholpersonen (auch „nicht hinterlegt“ und „Rücksprache mit“), angekündigten Abholpersonen, den von Hand angehakten Essen, Bemerkung des Tages, „gebracht von“, die Monats-Bemerkungen und das Änderungsprotokoll der Anwesenheit. Die Anwesenheiten abgemeldeter Kinder bleiben bei der archivierten Akte |
-| „Zeiterfassung“ (8 Jahre) | wie die Anwesenheiten, nach dem Monat des Tages | von Mitarbeitenden, die noch da sind: Stempelzeiten, ihre Korrekturen (Protokoll), die Notizen der Zeiterfassung, die Offline-Stempel des Tablets (auch die keiner bekannten Person) und das Änderungsprotokoll des Dienstplans. **Nicht**: die Dienstplan-Einträge selbst, „im Dienst erkrankt“, Stundenkonto-Buchungen, Wochenstunden, Urlaub – siehe unten |
+| „Zeiterfassung“ (8 Jahre, mindestens 2) | wie die Anwesenheiten, nach dem Monat des Tages | von Mitarbeitenden, die noch da sind: Stempelzeiten, ihre Korrekturen (Protokoll), die Notizen der Zeiterfassung, die Offline-Stempel des Tablets (auch die keiner bekannten Person) und das Änderungsprotokoll des Dienstplans (dessen Zeilen zählen nach der Einrichtung, in der sie entstanden sind: Wer die Einrichtung gewechselt hat, dessen alte Zeilen folgen der Frist der alten Einrichtung). **Nicht**: die Dienstplan-Einträge selbst, „im Dienst erkrankt“, Stundenkonto-Buchungen, Wochenstunden, Urlaub – siehe unten |
 | „Teamsitzungen“ (3 Jahre) | nach dem Monat des Sitzungstages | die Sitzung mit Protokoll, Teilnehmenden und ihren Lesebestätigungen |
 | „Gruppenbuch“ (3 Jahre) | nach dem Monat der Woche (ihr Montag zählt) bzw. des Tages | Wochenthemen, „Was haben wir gemacht“ der Tage und das Änderungsprotokoll des Gruppenbuchs aller Gruppen der Einrichtung |
 
 - **Einstellen:** *Mehr → Datenschutz & Löschen → Fristen*, im Kasten der Einrichtung unter **„Kinder und
   Mitarbeitende, die noch da sind“** (nur der Träger ändert, die Leitung liest). Jede Frist gilt **je Einrichtung**;
   „nie löschen“ gibt es – wie bei den anderen Fristen – nicht (mindestens 1 Monat bzw. 1 Jahr, höchstens 60 Monate bzw.
-  40 Jahre). Bestehende Einrichtungen bekamen beim Update die Vorgaben.
+  40 Jahre). Die Zeiterfassung **gesetzlich mindestens 2 Jahre (§ 16 ArbZG, § 17 MiLoG)**: Weniger nimmt die App nicht
+  an. Bestehende Einrichtungen bekamen beim Update die Vorgaben.
 - **Die Vorgaben sind Vorschläge.** Welche Frist gilt, entscheidet der Träger, im Zweifel mit der bzw. dem
   Datenschutzbeauftragten. **Achtung bei den Anwesenheiten:** Für Förderung, Elternbeiträge oder die Abrechnung mit
   Jugendamt und Kommune werden Anwesenheitsnachweise oft länger gebraucht – vor dem Löschen bitte die Vorgaben des
@@ -1754,21 +1755,31 @@ am 14.12.2026 so beschlossen). Auch hier löscht die App **nichts von selbst**: 
 - **„Jetzt löschbar“:** Je Einrichtung **eine Zeile pro Art**, nur solange etwas fällig ist, mit der Zahl der
   Einträge, z. B. „Anwesenheiten älter als 3 Jahre (120 Einträge bis 30.11.2023)“; „löschbar ab“ nennt den Tag, an
   dem der älteste Monat fällig wurde. „Löschen“ entfernt **genau diese Einträge** (alles vor dem 1. des Monats, Jahre
-  zurück) und nichts aus jüngeren Monaten. Am 1. des nächsten Monats kommt der nächste Monat dazu. Gelöscht wird Monat
-  für Monat, jeder Monat für sich (so bleibt die App auch bei Jahren von Anwesenheiten bedienbar); bricht ein Monat ab,
-  bleiben die schon gelöschten Monate gelöscht, der Rest steht weiter da.
+  zurück) und nichts aus jüngeren Monaten. **An jedem 1. wird ein weiterer Monat fällig** – die Zeile (und die
+  Erinnerung) kommt also jeden Monat wieder; einmal im Monat löschen reicht. Hat sich die Zahl seit dem Laden der Seite
+  geändert (ein neuer Monat ist fällig geworden), löscht die App nichts und bittet, die Seite neu zu laden.
+- **Viele alte Einträge:** Gelöscht wird Monat für Monat, jeder Monat für sich; zwischen zwei Monaten kommen die anderen
+  Anfragen dran, die App bleibt also bedienbar – nur langsamer, solange gelöscht wird. Ein Klick löscht höchstens etwa
+  20 Sekunden lang; ist dann noch etwas übrig, sagt die App **„Es sind noch ältere Einträge übrig – bitte noch einmal
+  auf Löschen klicken“**. Bricht ein Monat ab, bleiben die schon gelöschten Monate gelöscht, der Rest steht weiter da.
+  Das erste Löschen nach Jahren am besten außerhalb der Betreuungszeit.
 - **Das Stundenkonto bleibt gleich.** Dienstplan-Einträge, „im Dienst erkrankt“, Buchungen, Wochenstunden und Urlaub
   bleiben, weil sich Stundenkonto und Urlaub aus ihnen ergeben. Die Stempelzeiten zählen aber im Stundenkonto, solange
-  die Zeiterfassung läuft. Darum bucht die App beim Löschen, was die gelöschten Stempelzeiten im Stundenkonto ausgemacht
-  haben, als **„Ausgleich für gelöschte Stempelzeiten (Löschfrist)“** – eine Buchung je Person, die bei jedem weiteren
-  Löschen wächst und auf das Ende des zuletzt gelöschten Monats datiert ist. „Stand heute“ ändert sich so nicht. Die
-  Rückfrage beim Löschen sagt das.
+  die Zeiterfassung läuft. Darum behält die App von den gelöschten Stempelzeiten **je Person und Tag nur die Minuten,
+  die der Tag im Stundenkonto zählt** – ohne Uhrzeiten, Korrekturen, Notizen oder wer gestempelt hat. Das Stundenkonto
+  rechnet für diese Tage mit diesen Minuten statt mit den Stempelzeiten: „Stand heute“, die Monate, das Jahr, der
+  Stundenzettel und die Ausdrucke bleiben genau gleich, auch wenn später „Zeiterfassung ab“ oder „Stundenkonto ab“
+  geändert wird oder die Person die Einrichtung wechselt. Im Stundenzettel und im Plan stehen solche Tage mit ihrem
+  „Ist“, aber ohne Stempelzeiten und ohne Hinweise dazu. Die Tageswerte gehören zu den Zeitdaten der Person: Sie gehen
+  mit „Sonstige Überstunden- und Zeitdaten“, wenn sie ausgeschieden ist, und stehen in der Datenauskunft
+  („Zeiterfassung: Tageswerte gelöschter Stempelzeiten“). Die Rückfrage beim Löschen sagt das.
 - **Ausgeschiedene** sind nicht dabei: Ihre Zeitdaten gehen mit „Sonstige Überstunden- und Zeitdaten“, die Anwesenheiten
   abgemeldeter Kinder mit der Akte (siehe oben bzw. Abschnitt 8).
 - **Zugriffsprotokoll:** Eine gelöschte Vormerkung steht dort wie eine gelöschte Akte („Kind gelöscht“, „nach
   Löschfrist: Vormerkung“). Die alten Einträge stehen ohne Namen als **„Alte Einträge gelöscht (Löschfrist)“** – unter
   „Kinderakten“ (Anwesenheiten, Gruppenbuch) bzw. „Personalakten“ (Zeiterfassung, Teamsitzungen), mit Einrichtung, Art,
-  Stichtag und Zahl, z. B. „nach Löschfrist: Anwesenheiten vor dem 01.12.2023, 120 Einträge“.
+  Stichtag und Zahl, z. B. „nach Löschfrist: Anwesenheiten vor dem 01.12.2023, 120 Einträge“. Hörte ein Klick vorher
+  auf, nennt der Stichtag den Tag nach dem letzten gelöschten Monat.
 - Wie alles Gelöschte verschwindet es sofort aus der Datenbankdatei (secure_delete, Abschnitt 8), steckt aber noch in
   älteren Sicherungen. Die Datenauskunft zeigt nur, was noch da ist.
 

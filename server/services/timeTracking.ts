@@ -16,7 +16,7 @@ import { timeWarnings } from '../../shared/domain/warnings'
 import { recordedLawWarnings } from '../../shared/domain/workingTimeLaw'
 import type { EntryDto, FullDayDto, OpenRecordDto, SessionUser, StampAction, TimeMonthDto, TimeRecordDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { earlyClosures, employees, timeDayNotes, timeRecordChanges, timeRecords, users } from '../db/schema'
+import { earlyClosures, employees, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { activeTrackingFrom, getTimeTrackingFrom } from './appSettings'
 import { loadSickLeaves, sickLeaveDates, sickLeavesByCell } from './earlySickLeaves'
@@ -88,6 +88,7 @@ export function actualTimeFor(db: Db, facilityId: number, today: IsoDate): Actua
     if (isHomeOffice(entry)) homeOfficeDates.set(entry.employeeId, (homeOfficeDates.get(entry.employeeId) ?? new Set()).add(entry.date))
   }
   const sickDates = sickLeaveDates(db, facilityId, from)
+  const credits = loadDayCredits(db, facilityId, from)
   return (employeeId) => {
     const mode = breakModes.get(employeeId) ?? 'stamp'
     const records = byEmployee.get(employeeId) ?? new Map<IsoDate, TimeRecordDto[]>()
@@ -95,8 +96,28 @@ export function actualTimeFor(db: Db, facilityId: number, today: IsoDate): Actua
     for (const date of new Set([...records.keys(), ...homeOfficeDates.get(employeeId) ?? []])) {
       minutesByDate.set(date, dayCreditedMinutes(records.get(date) ?? [], dayEntries.get(employeeId)?.get(date) ?? [], mode))
     }
-    return { from, today, minutesByDate, plannedDates: sickDates.get(employeeId) ?? new Set() }
+    // A day whose stamps went after their period counts what it counted then (the home office included); a record
+    // entered on it later adds its own minutes.
+    const credited = credits.get(employeeId) ?? new Map<IsoDate, number>()
+    for (const [date, minutes] of credited) {
+      const later = records.get(date)
+      minutesByDate.set(date, minutes + (later ? dayCreditedMinutes(later, [], mode) : 0))
+    }
+    return { from, today, minutesByDate, plannedDates: sickDates.get(employeeId) ?? new Set(), creditedDates: new Set(credited.keys()) }
   }
+}
+
+/**
+ * The kept day credits (time_day_credits) of the facility's employees from `from` on, per employee and day: what the
+ * days of deleted stamps counted in the hours account (server/services/retentionOldRows.ts).
+ */
+function loadDayCredits(db: Db, facilityId: number, from: IsoDate): Map<number, Map<IsoDate, number>> {
+  const rows = db.select({ employeeId: timeDayCredits.employeeId, date: timeDayCredits.date, minutes: timeDayCredits.minutes })
+    .from(timeDayCredits).innerJoin(employees, eq(employees.id, timeDayCredits.employeeId))
+    .where(and(eq(employees.facilityId, facilityId), gte(timeDayCredits.date, from))).all()
+  const result = new Map<number, Map<IsoDate, number>>()
+  for (const row of rows) result.set(row.employeeId, (result.get(row.employeeId) ?? new Map()).set(row.date, row.minutes))
+  return result
 }
 
 /**
@@ -281,12 +302,14 @@ export function getTimeMonth(
     // Only the absences entered on the time page; Feiertag/Schließtag still credit the target (computeDay).
     const absence = dayEntries.some(entry => isAbsence(entry.codeKey))
     const otherEntries = dayEntries.some(entry => !isAbsence(entry.codeKey))
-    const inRange = actual !== undefined && usesRecords(actual, date) && isEmployedOn(employee.info, date)
+    // A day whose stamps went after their period (only its credit is kept) gets no hints about stamps or times.
+    const purged = actual?.creditedDates?.has(date) === true
+    const inRange = actual !== undefined && usesRecords(actual, date) && isEmployedOn(employee.info, date) && !purged
     // "Im Dienst erkrankt": the stamped times stay visible, the planned time counts and the day gets no time hints.
     const sickLeave = sickLeaves[cellKey(employeeId, date)] ?? null
     // The current times (after corrections) against all planned work of the day, help-outs elsewhere included, as
     // for the time hints. Someone who fell ill during duty did not leave early.
-    const marks = actual !== undefined && actual.from <= date && date <= today && isEmployedOn(employee.info, date)
+    const marks = actual !== undefined && actual.from <= date && date <= today && isEmployedOn(employee.info, date) && !purged
       ? dayMarks(dayEntries, records, {
           tolerance: markSettings.toleranceMinutes, markEarly: markSettings.markEarlyLeave && !sickLeave,
           now: date === today ? nowMinutes : null, closedFrom: closedFromOfLastDuty(dayEntries, date),

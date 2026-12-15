@@ -218,6 +218,11 @@ export interface ActualTime {
    * working time counts in full even when less was stamped; when more was stamped, the stamped time counts).
    */
   plannedDates?: Set<IsoDate>
+  /**
+   * Days whose stamps were deleted after their period: `minutesByDate` holds what they counted (time_day_credits), the
+   * times themselves are gone – no hints about missing or late stamps for them.
+   */
+  creditedDates?: ReadonlySet<IsoDate>
 }
 
 /** The day lies in the range of the time records (shown and checked against them). */

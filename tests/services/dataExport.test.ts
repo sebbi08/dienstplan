@@ -36,7 +36,7 @@ const {
   knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests,
   longAbsences, maternityCases, mealVersions, meals, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes, signRequestRecipients, signRequests, staffTalkForms,
-  staffTalks, teamMeetingParticipants, teamMeetings, timeDayNotes, timeRecordChanges, timeRecords, userBundleOverrides, users,
+  staffTalks, teamMeetingParticipants, teamMeetings, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, userBundleOverrides, users,
   visitDocuments, warningRules, weekTemplateEntries, weekTemplates, releaseSnapshots, warningAcks, cashBoxes, cashLog,
 } = schema
 
@@ -182,6 +182,7 @@ function seedEmployee() {
   }).run()
   db.insert(timeRecordChanges).values({ employeeId: anna, date: '2026-10-05', before: '07:30', after: '07:32', at: AT, actorId: leitung.id }).run()
   db.insert(timeDayNotes).values({ employeeId: anna, date: '2026-10-05', note: 'Arzttermin' }).run()
+  db.insert(timeDayCredits).values({ employeeId: anna, date: '2018-11-30', minutes: 480 }).run()
   db.insert(earlySickLeaves).values({ employeeId: anna, date: '2026-10-06', createdAt: AT }).run()
   db.insert(longAbsences).values({ employeeId: anna, reason: 'rehab', start: '2025-01-01', end: '2025-02-01', createdAt: AT, updatedAt: AT }).run()
   db.insert(balanceAdjustments).values({ employeeId: anna, date: '2026-10-01', minutes: -90, reason: 'Korrektur' }).run()

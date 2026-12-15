@@ -1240,6 +1240,13 @@
       "when": 1797292324018,
       "tag": "0176_retention_gaps",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "6",
+      "when": 1797294153218,
+      "tag": "0177_time_day_credits",
+      "breakpoints": true
     }
   ]
 }

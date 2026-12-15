@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import type { CriminalRecordNoteDto, InspectionCleanupDto, RetentionDeleteResult, RetentionItemDto, RetiredInspectionDto } from '#shared/types/api'
+import type {
+  CriminalRecordNoteDto, InspectionCleanupDto, RetentionDeleteResult, RetentionItemDeleteResult, RetentionItemDto, RetiredInspectionDto,
+} from '#shared/types/api'
 import { addDays } from '#shared/domain/dates'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
@@ -13,7 +15,8 @@ import { areaPath, privacyPath, requestedPrivacyTab, sectionAnchor, visiblePriva
  *   its retention period, with a button per row and „Alle fälligen löschen“ (exactly the rows shown, so the facility
  *   filter counts), „Später löschbar“ by date without buttons. The server sorts and checks due-ness again before
  *   deleting. A cash box asks for its name, like the cash page did before. The old Anwesenheiten, Zeiterfassung,
- *   Teamsitzungen and Gruppenbuch of a facility are one row each with their count (only while due).
+ *   Teamsitzungen and Gruppenbuch of a facility are one row each with their count (only while due); a click deletes them
+ *   for a while, the rest goes with the next click (the toast says so). A Vormerkung with attendance shows why it stays.
  * - „Fristen“ (settings.facility): the Löschfrist of children (one for all facilities, the Träger) and the Löschfristen
  *   of staff, applicants and cash boxes of ONE facility – the one chosen in „Einstellungen für“ (this page counts as a
  *   settings page for it, so a choice made in the settings is kept and sent along), named above them; links to the other
@@ -127,8 +130,9 @@ const whatOf = (item: RetentionItemDto) => {
     return t.oldRows(t.categories[item.kind as keyof typeof t.categories], years, count, formatDate(addDays(before, -1)))
   }
   if (item.waitlist) {
-    const detail = t.waitlistDetail(item.waitlist.from, formatDate(item.waitlist.date))
-    return t.itemLabel(item.name, `${t.categories.waitlist} (${item.accidentHold ? `${detail}; ${t.accidentHold}` : detail})`)
+    const detail = [t.waitlistDetail(item.waitlist.from, formatDate(item.waitlist.date)), item.accidentHold ? t.accidentHold : null, item.attendanceHold ? t.attendanceHold : null]
+      .filter(Boolean).join('; ')
+    return t.itemLabel(item.name, `${t.categories.waitlist} (${detail})`)
   }
   if (item.applicantState === 'open') return t.itemLabel(item.name, `${t.kinds.applicant} (${t.openApplicant(item.quietMonths ?? 12)})`)
   const what = t.itemLabel(item.name, item.kind === 'employee' ? t.categories[item.category ?? 'record'] : t.categories[item.kind as keyof typeof t.categories])
@@ -205,8 +209,11 @@ function removeItem(item: RetentionItemDto): Promise<boolean> {
   return guard(async () => {
     pendingKey.value = item.key
     try {
-      await $fetch('/api/retention/items', { method: 'DELETE', body: { key: item.key } })
-      toast.add({ title: t.deletedOne(whatOf(item)), color: 'success' })
+      // Old rows send the day their count ran to: a month due since is refused (the count changed).
+      const result = await $fetch<RetentionItemDeleteResult>('/api/retention/items', { method: 'DELETE', body: { key: item.key, before: item.oldRows?.before } })
+      toast.add(result.remaining
+        ? { title: t.remaining, color: 'warning' }
+        : { title: t.deletedOne(whatOf(item)), color: 'success' })
       return true
     }
     catch (failure) {
@@ -227,8 +234,15 @@ async function deleteOne(item: RetentionItemDto) {
     purging.value = item
     return
   }
-  const text = t.confirmOne(whatOf(item))
-  if (await confirm(item.kind === 'staffTime' ? `${text} ${t.staffTimeConfirm}` : text)) await removeItem(item)
+  if (await confirm([t.confirmOne(whatOf(item)), ...warningsOf([item])].join(' '))) await removeItem(item)
+}
+
+/** What the confirmation adds for old rows: the hours account stays (Zeiterfassung), proofs may be needed (Anwesenheiten). */
+function warningsOf(items: readonly RetentionItemDto[]): string[] {
+  return [
+    ...items.some(item => item.kind === 'attendance') ? [t.attendanceConfirm] : [],
+    ...items.some(item => item.kind === 'staffTime') ? [t.staffTimeConfirm] : [],
+  ]
 }
 
 async function confirmPurge() {
@@ -242,26 +256,34 @@ const CHUNK = 1000
 async function deleteAll() {
   const items = due.value
   if (!items.length || busy.value) return
-  const counts = (Object.keys(t.kinds) as (keyof typeof t.kinds)[])
-    .map(kind => ({ kind, count: items.filter(item => item.kind === kind).length }))
-    .filter(entry => entry.count > 0)
-    .map(entry => t.countOf(entry.count, t.kinds[entry.kind]))
-    .join(', ')
-  const text = t.confirmAll(counts)
-  if (!await confirm(items.some(item => item.kind === 'staffTime') ? `${text} ${t.staffTimeConfirm}` : text)) return
+  // Records by kind and number; the old rows of each facility with their number and period, like their rows.
+  const counts = [
+    ...(Object.keys(t.kinds) as (keyof typeof t.kinds)[])
+      .map(kind => ({ kind, count: items.filter(item => item.kind === kind && !item.oldRows).length }))
+      .filter(entry => entry.count > 0)
+      .map(entry => t.countOf(entry.count, t.kinds[entry.kind])),
+    ...items.filter(item => item.oldRows).map(item => t.oldRowsOf(item.facilityName, whatOf(item))),
+  ].join(', ')
+  if (!await confirm([t.confirmAll(counts), ...warningsOf(items)].join(' '))) return
   const keys = items.map(item => item.key)
+  const befores = Object.fromEntries(items.flatMap(item => (item.oldRows ? [[item.key, item.oldRows.before]] : [])))
   await guard(async () => {
     bulkPending.value = true
     let deleted = 0
     let skipped = 0
+    let remaining = false
     try {
       for (let start = 0; start < keys.length; start += CHUNK) {
-        const result = await $fetch<RetentionDeleteResult>('/api/retention/due', { method: 'POST', body: { keys: keys.slice(start, start + CHUNK) } })
+        const chunk = keys.slice(start, start + CHUNK)
+        const body = { keys: chunk, befores: Object.fromEntries(chunk.filter(key => key in befores).map(key => [key, befores[key]])) }
+        const result = await $fetch<RetentionDeleteResult>('/api/retention/due', { method: 'POST', body })
         deleted += result.deleted
         skipped += result.skipped.length
+        remaining ||= !!result.remaining?.length
       }
+      const description = [skipped ? t.skipped(skipped) : null, remaining ? t.remaining : null].filter(Boolean).join(' ')
       toast.add({
-        title: t.deletedAll(deleted), description: skipped ? t.skipped(skipped) : undefined, color: skipped ? 'warning' : 'success',
+        title: t.deletedAll(deleted), description: description || undefined, color: skipped || remaining ? 'warning' : 'success',
       })
       return true
     }
