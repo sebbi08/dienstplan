@@ -2,10 +2,9 @@
 
 In der App stehen sensible Daten: Kinderakten mit Dokumenten, Personalakten, Krankheitstage. Dieses Kapitel erklärt,
 wie du sie sicherst und wann sie gelöscht werden dürfen. Alles dazu steht auf einer Seite: **Mehr → Datenschutz &
-Löschen** mit den Reitern **„Jetzt löschbar“**, **„Fristen“**, **„Datenschutzhinweise“**, **„Datensicherung“** und
-**„Datenauskunft“**.
+Löschen** mit den Reitern **„Jetzt löschbar“**, **„Fristen“**, **„Datensicherung“** und **„Datenauskunft“**.
 
-> **Nur Träger:** Die Seite mit allen fünf Reitern sieht nur der Träger. Die Leitung sieht nur die Fristen ihrer
+> **Nur Träger:** Die Seite mit allen vier Reitern sieht nur der Träger. Die Leitung sieht nur die Fristen ihrer
 > Einrichtung zum Lesen – sie kommt über **Mehr → Einstellungen → Mitarbeitende** hin.
 
 ## Datensicherung
@@ -143,27 +142,6 @@ Vor der Herausgabe prüfen:
 > **Achtung:** Die Datei enthält besonders schützenswerte Daten. Gib sie nur **ausgedruckt** oder auf einem
 > **verschlüsselten USB-Stick** heraus, nicht als gewöhnliche E-Mail, und lösche sie danach von deinem Computer. Die App
 > speichert sie nicht. Jeder Export steht im Zugriffsprotokoll als „Datenexport erstellt“.
-
-## Datenschutzhinweise und Vorlagen
-
-Eltern, Mitarbeitende und Bewerberinnen müssen erfahren, was mit ihren Daten geschieht (Art. 13 DSGVO). Dabei hilft
-der Reiter **„Datenschutzhinweise“**:
-
-1. **Link eintragen:** Trag bei **„Link zu euren Datenschutzhinweisen“** die Adresse eurer Datenschutzseite ein (nur
-   mit **https://**) und klicke auf **„Speichern“**. Dann steht ein kleiner Link **„Datenschutzhinweise“** auf der
-   Anmeldeseite, auf der Startseite des Tablets und im Menü. Feld leeren und speichern: Der Link verschwindet.
-2. **Vorlage drucken:** Unter **„Vorlagen zum Ausdrucken“** gibt es eine Datenschutzinformation **für Eltern**, **für
-   Mitarbeitende**, **für Bewerbungen** und **für Infogespräche**. Sie öffnet sich in einem neuen Tab; dort **„PDF
-   herunterladen“** oder **„Jetzt drucken“**.
-3. **Ergänzen:** Was die App weiß, steht schon drin – welche Daten sie speichert und eure Löschfristen (die der
-   Einrichtung, in der du gerade arbeitest). Was in **[eckigen Klammern]** steht, trägst du selbst ein: Träger,
-   Datenschutzbeauftragte/r, Rechtsgrundlagen, Empfänger, Aufsichtsbehörde.
-
-> **Wichtig:** Die Vorlagen sind keine Rechtsberatung. Lass den fertigen Text von eurer/eurem
-> Datenschutzbeauftragten prüfen.
-
-Den Erhalt kannst du bei Kindern mit der Dokumentart **„Datenschutzinformation erhalten“** in der Kinderakte festhalten
-(freiwillig). Bei Mitarbeitenden legst du die unterschriebene Bestätigung als Dokument in die Personalakte.
 
 ## Zugriffsprotokoll
 

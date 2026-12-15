@@ -228,8 +228,6 @@ describe('upgrading a filled database through migrateDb', () => {
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_EMPLOYEE_COLUMNS.includes(column))))
   // 0104_vaccination_counselling_document gives every facility this document type; the older tests leave it out.
   const IMPFBERATUNG = 'Nachweis ärztliche Impfberatung (§ 34 Abs. 10a IfSG)'
-  // 0178_privacy_information_document likewise (Art. 13 DSGVO); left out the same way.
-  const PRIVACY_INFO = 'Datenschutzinformation erhalten'
   const count = (sqlite: Database.Database, table: string) => (sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n
 
   it('keeps every row and moves settings, users and data into facility 1 "Kindergarten"', () => {
@@ -569,11 +567,11 @@ describe('upgrading a filled database through migrateDb', () => {
     expect(facilities.map(row => row.id)).toEqual([1, 2, 3])
     for (const { id } of facilities) {
       expect(sqlite.prepare(
-        'SELECT name, important, required, confidential_default, sort_order FROM document_types WHERE facility_id = ? AND name NOT LIKE ? AND name NOT LIKE ? ORDER BY sort_order',
-      ).all(id, IMPFBERATUNG, PRIVACY_INFO), `facility ${id}`).toEqual(expected)
+        'SELECT name, important, required, confidential_default, sort_order FROM document_types WHERE facility_id = ? AND name NOT LIKE ? ORDER BY sort_order',
+      ).all(id, IMPFBERATUNG), `facility ${id}`).toEqual(expected)
     }
-    // And 0104's type for the Impfberatung and 0178's for the Datenschutzinformation in each of them.
-    expect(count(sqlite, 'document_types')).toBe(27)
+    // And 0104's type for the Impfberatung in each of them.
+    expect(count(sqlite, 'document_types')).toBe(24)
     expect(count(sqlite, 'children')).toBe(0)
     expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])
     expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1)
@@ -724,8 +722,8 @@ describe('upgrading a filled database through migrateDb', () => {
     // Exactly the types named "Betreuungsvertrag" (facilities 1 and 2); facility 3 has none of that name.
     expect(sqlite.prepare('SELECT facility_id, name FROM document_types WHERE care_contract = 1 ORDER BY facility_id').all())
       .toEqual([{ facility_id: 1, name: 'Betreuungsvertrag' }, { facility_id: 2, name: 'Betreuungsvertrag' }])
-    expect(count(sqlite, 'document_types')).toBe(16) // with 0104's Impfberatung and 0178's Datenschutzinformation in each facility
-    expect(sqlite.prepare('SELECT id, facility_id, name, important, required, confidential_default, sort_order FROM document_types WHERE name NOT LIKE ? AND name NOT LIKE ? ORDER BY id').all(IMPFBERATUNG, PRIVACY_INFO))
+    expect(count(sqlite, 'document_types')).toBe(13) // with 0104's Impfberatung in each facility
+    expect(sqlite.prepare('SELECT id, facility_id, name, important, required, confidential_default, sort_order FROM document_types WHERE name NOT LIKE ? ORDER BY id').all(IMPFBERATUNG))
       .toEqual(before.types)
     // Nobody is deregistered automatically and no group is for school children until the Träger says so.
     expect(sqlite.prepare('SELECT id, auto_leave_school_children FROM facilities ORDER BY id').all()).toEqual([
@@ -2504,7 +2502,7 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     sqlite.exec('DELETE FROM print_templates WHERE id = 1')
     expect(sqlite.prepare('SELECT facility_id, template_id FROM print_template_order ORDER BY facility_id').all())
       .toEqual([{ facility_id: 1, template_id: 2 }, { facility_id: 2, template_id: 2 }])
-    sqlite.exec('DELETE FROM document_types WHERE facility_id = 2; DELETE FROM facilities WHERE id = 2') // 0178's type first
+    sqlite.exec('DELETE FROM facilities WHERE id = 2')
     expect(sqlite.prepare('SELECT facility_id, template_id FROM print_template_order').all()).toEqual([{ facility_id: 1, template_id: 2 }])
   })
 
@@ -2528,7 +2526,7 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(() => sqlite.exec('INSERT INTO knowledge_entry_order (facility_id, entry_id, sort_order) VALUES (1, 99, 5)')).toThrow(/FOREIGN KEY/)
     sqlite.exec('INSERT INTO knowledge_entry_order (facility_id, entry_id, sort_order) VALUES (1, 4, 2), (2, 4, 0)')
     sqlite.exec('DELETE FROM knowledge_entries WHERE id = 1')
-    sqlite.exec('DELETE FROM document_types WHERE facility_id = 2; DELETE FROM facilities WHERE id = 2') // 0178's type first
+    sqlite.exec('DELETE FROM facilities WHERE id = 2')
     expect(sqlite.prepare('SELECT facility_id, entry_id FROM knowledge_entry_order ORDER BY entry_id').all())
       .toEqual([{ facility_id: 1, entry_id: 2 }, { facility_id: 1, entry_id: 4 }])
   })
@@ -3491,7 +3489,7 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     sqlite.exec(`
       INSERT INTO contacts (id, facility_id, category_id, organisation, updated_at) VALUES
         (3, 2, (SELECT id FROM contact_categories WHERE facility_id = 2 AND name = 'Jugendamt'), 'Jugendamt', 'x');
-      DELETE FROM children; DELETE FROM document_types WHERE facility_id = 2; DELETE FROM facilities WHERE id = 2;
+      DELETE FROM children; DELETE FROM facilities WHERE id = 2;
     `)
     expect(sqlite.prepare('SELECT DISTINCT facility_id FROM contact_categories').all()).toEqual([{ facility_id: 1 }])
     expect(sqlite.prepare('SELECT id FROM contacts').all()).toEqual([{ id: 2 }])

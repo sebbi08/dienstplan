@@ -55,8 +55,7 @@ function isEmpty(db: Db, table: SQLiteTable): boolean {
 /**
  * Document types every facility starts with. Facility 1 and existing facilities get them from the migration
  * 0025_child_records (keep both lists in step), new facilities from createFacility. "Betreuungsvertrag" is the care
- * contract type (existing facilities: migration 0030_school_children); the Impfberatung came with 0104, the receipt of
- * the Datenschutzinformation with 0178.
+ * contract type (existing facilities: migration 0030_school_children); the Impfberatung came with 0104.
  */
 export const DEFAULT_DOCUMENT_TYPES: Omit<typeof documentTypes.$inferInsert, 'facilityId'>[] = [
   { name: 'Betreuungsvertrag', important: true, required: true, confidentialDefault: true, sortOrder: 0, careContract: true },
@@ -69,9 +68,6 @@ export const DEFAULT_DOCUMENT_TYPES: Omit<typeof documentTypes.$inferInsert, 'fa
   // § 34 Abs. 10a IfSG: before the first admission the parents prove a medical vaccination counselling. Not „für jedes
   // Kind nötig“: children admitted before need none (existing facilities: migration 0104).
   { name: 'Nachweis ärztliche Impfberatung (§ 34 Abs. 10a IfSG)', important: true, required: false, confidentialDefault: false, sortOrder: 7 },
-  // Art. 13 DSGVO: optional proof that the parents received the Datenschutzinformation (the print templates under Mehr →
-  // Datenschutz & Löschen → Datenschutzhinweise). Neither important nor required (existing facilities: migration 0178).
-  { name: 'Datenschutzinformation erhalten', important: false, required: false, confidentialDefault: false, sortOrder: 8 },
 ]
 
 /**

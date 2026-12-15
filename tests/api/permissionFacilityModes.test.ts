@@ -62,8 +62,6 @@ const NONE = [
   // The Sicherungs-Passwort (one for all facilities), like the download.
   'backup/status.get.ts', 'backup/password.post.ts', 'backup/password.put.ts', 'backup/password-forgotten.post.ts', 'backup/check.post.ts',
   'backup/resume.post.ts',
-  // The link to the Träger's privacy notice (one for all facilities).
-  'privacy-notice.put.ts',
 ]
 
 const API_DIR = join(process.cwd(), 'server', 'api')

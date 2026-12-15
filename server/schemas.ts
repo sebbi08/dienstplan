@@ -545,8 +545,6 @@ export const childMovePreviewQuery = z.object({ facilityId: z.coerce.number().in
 export const childLeaveSchema = z.object({ leftOn: isoDate })
 /** The range (whole years 1-10) is checked by the service, which answers invalid_retention. */
 export const childRetentionSchema = z.object({ years: z.number() })
-/** The link to the Träger's privacy notice; the service checks the address (https only) and the length of both. */
-export const privacyNoticeSchema = z.object({ url: z.string().max(2000), label: z.string().max(500) })
 /** An item of the Träger's retention overview by its key; the service checks the format (400 retention_key_invalid). */
 /**
  * One item of the retention overview; for the old rows of a facility the day the shown count ran to (`before`): a new

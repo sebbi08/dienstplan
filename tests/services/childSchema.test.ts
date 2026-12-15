@@ -13,7 +13,6 @@ const EXPECTED = [
   { name: 'Ärztliches Attest', important: false, required: false, confidentialDefault: true, sortOrder: 5 },
   { name: 'Sonstiges', important: false, required: false, confidentialDefault: false, sortOrder: 6 },
   { name: 'Nachweis ärztliche Impfberatung (§ 34 Abs. 10a IfSG)', important: true, required: false, confidentialDefault: false, sortOrder: 7 },
-  { name: 'Datenschutzinformation erhalten', important: false, required: false, confidentialDefault: false, sortOrder: 8 },
 ]
 
 function typesOf(db: Db, facilityId: number) {
@@ -24,11 +23,11 @@ function typesOf(db: Db, facilityId: number) {
 }
 
 describe('child record schema', () => {
-  it('gives facility 1 the nine default document types', () => {
+  it('gives facility 1 the eight default document types', () => {
     expect(typesOf(createTestDb(), 1)).toEqual(EXPECTED)
   })
 
-  it('gives a new facility the nine default document types', () => {
+  it('gives a new facility the eight default document types', () => {
     const db = createTestDb()
     const facility = addFacility(db, 'Kita 2')
     expect(typesOf(db, facility)).toEqual(EXPECTED)
