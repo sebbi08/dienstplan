@@ -53,12 +53,12 @@ const emit = defineEmits<{ navigate: [year: number, month: number]; release: [];
         </UButton>
         <UButton :size="buttonSize" icon="i-lucide-check" :label="plan.release.releasedAt ? de.plan.rerelease : de.plan.release" @click="emit('release')" />
       </template>
-      <!-- Not on phones: nobody prints from there. -->
+      <!-- Also on phones (only the icon there): the print page offers the PDF download, which phones can print or share. -->
       <UButton
         v-if="printable" :size="buttonSize" color="neutral" variant="outline" icon="i-lucide-printer" :to="printLink" target="_blank"
-        :aria-label="de.plan.print" :title="compact ? de.plan.print : undefined" class="max-md:hidden"
+        :aria-label="de.plan.print" :title="de.plan.print"
       >
-        <span :class="compact ? 'hidden 2xl:inline' : ''">{{ de.plan.print }}</span>
+        <span :class="compact ? 'hidden 2xl:inline' : 'max-md:hidden'">{{ de.plan.print }}</span>
       </UButton>
     </div>
   </div>

@@ -4990,8 +4990,10 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
 - Ein Tipp auf das Datum öffnet die **Tagesübersicht**. Die Gruppenauswahl gilt auch für die Liste.
 - Umschalter **Tagesliste / Tabelle** (nur auf dem Handy, je Gerät gemerkt): Mitarbeitende sehen zuerst die Liste,
   wer den Plan bearbeitet zuerst die Tabelle.
-- Auf dem Handy entfallen **Drucken**, „Freigegeben am … von …“ und der Knopf „Info-Spalten ausblenden“ (den behält nur,
+- Auf dem Handy entfallen „Freigegeben am … von …“ und der Knopf „Info-Spalten ausblenden“ (den behält nur,
   wer den Plan in der Tabelle bearbeitet; für alle anderen stehen die Info-Spalten dann immer da).
+- **Drucken** gibt es auch auf dem Handy (nur das Drucker-Symbol): Die Druckseite bietet die PDF-Datei an, die man
+  vom Handy aus drucken oder weitergeben kann.
 - In der Tabelle schimmert beim seitlichen Wischen nichts mehr durch die Datumsspalte, und die letzte Spalte
   („anwesend“) ist ganz zu sehen.
 
