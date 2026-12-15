@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { absenceRangeProblem, latestAbsenceEnd } from '#shared/domain/childAttendance'
+import { absenceRangeProblem, followAbsenceEnd, latestAbsenceEnd, MAX_ABSENCE_DAYS } from '#shared/domain/childAttendance'
 import { isValidIsoDate } from '#shared/domain/dates'
 import type { IsoDate } from '#shared/domain/types'
 import type { AbsenceKind, AttendanceAbsenceInput, AttendanceChildDto } from '#shared/types/api'
@@ -27,14 +27,18 @@ const toast = useToast()
 const s = de.attendance
 
 const form = reactive<{ kind: AbsenceKind | null; from: IsoDate; until: IsoDate }>({ kind: null, from: props.date, until: props.date })
+/** The last valid „Von“: the field is empty while its text is retyped, so the watcher's previous value would be ''. */
+let lastFrom: IsoDate = props.date
 watch(open, (value) => {
   if (!value) return
   Object.assign(form, { kind: props.child.absence, from: props.date, until: props.date })
+  lastFrom = props.date
 }, { immediate: true })
-// „Bis“ follows „Von“ while it was the same day (one day by default), and never stays before it.
-watch(() => form.from, (next, previous) => {
+// „Bis“ follows „Von“ while it was the same day (one day by default), and never stays before it (followAbsenceEnd).
+watch(() => form.from, (next) => {
   if (!isValidIsoDate(next)) return
-  if (form.until === previous || !isValidIsoDate(form.until) || form.until < next) form.until = next
+  form.until = followAbsenceEnd(form.until, next, lastFrom)
+  lastFrom = next
 })
 
 /** The server takes up to MAX_ABSENCE_DAYS days at once. */
@@ -44,7 +48,7 @@ const problemText = computed(() => {
   switch (problem.value) {
     case 'from_before_open_day': return s.absent.fromBeforeOpenDay(formatDate(props.date))
     case 'to_before_from': return s.absent.toBeforeFrom
-    case 'too_long': return s.absent.tooLong
+    case 'too_long': return s.absent.tooLong(MAX_ABSENCE_DAYS)
     default: return ''
   }
 })

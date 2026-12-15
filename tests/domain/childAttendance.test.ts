@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  absenceRangeProblem, countsForMeal, dayStatus, latestAbsenceEnd, MAX_ABSENCE_DAYS, monthCell, monthSums, OVERDUE_MINUTES, personKey, pickupLabel, pickupLogValue, pickupOffer, pickupOverdue,
+  absenceRangeProblem, countsForMeal, dayStatus, followAbsenceEnd, latestAbsenceEnd, MAX_ABSENCE_DAYS, monthCell, monthSums, OVERDUE_MINUTES, personKey, pickupLabel, pickupLogValue, pickupOffer, pickupOverdue,
   readPickupLogValue, sameName, staysOverlap, type PickupContact,
 } from '../../shared/domain/childAttendance'
 import type { AttendanceStatus } from '../../shared/types/api'
@@ -201,6 +201,17 @@ describe('pickupOffer', () => {
     expect(latestAbsenceEnd('2027-01-01')).toBe('2028-01-01')
     expect(absenceRangeProblem('2027-01-01', '2028-01-01', open)).toBeNull()
     expect(absenceRangeProblem('2027-01-01', '2028-01-02', open)).toBe('too_long')
+  })
+
+  it('lets „Bis“ follow „Von“ while it was the same day, also when „Von“ is retyped (empty in between)', () => {
+    // Von = Bis = 18.12., Von retyped to 17.12.: the field goes 18.12. → '' → 17.12.; the last valid Von is 18.12.
+    expect(followAbsenceEnd('2026-12-18', '2026-12-17', '2026-12-18')).toBe('2026-12-17')
+    // Forward too, and for a planned vacation far ahead.
+    expect(followAbsenceEnd('2026-12-18', '2027-07-20', '2026-12-18')).toBe('2027-07-20')
+    // A range chosen on purpose stays while Von moves inside it; Bis before Von or empty moves up to Von.
+    expect(followAbsenceEnd('2027-07-31', '2027-07-21', '2027-07-20')).toBe('2027-07-31')
+    expect(followAbsenceEnd('2027-07-31', '2027-08-02', '2027-07-20')).toBe('2027-08-02')
+    expect(followAbsenceEnd('', '2027-07-20', '2026-12-18')).toBe('2027-07-20')
   })
 
   it('labels a person with the relation in brackets, or by the name alone', () => {

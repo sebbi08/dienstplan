@@ -3697,7 +3697,7 @@ export const de = {
       hint: 'Für mehrere Tage oder später (z. B. angekündigter Urlaub) „Von“ und „Bis“ wählen. Eingetragen wird an Betreuungstagen, an denen das Kind nicht da war.',
       fromBeforeOpenDay: (date: string) => `„Von“ frühestens am ${date} (dem Tag, der in der Liste offen ist).`,
       toBeforeFrom: '„Bis einschließlich“ darf nicht vor „Von“ liegen.',
-      tooLong: 'Höchstens 366 Tage auf einmal.',
+      tooLong: (max: number) => `Höchstens ${max} Tage auf einmal.`,
       remove: 'Abwesenheit für diesen Tag entfernen',
       saved: (n: number) => (n === 1 ? 'Für 1 Tag eingetragen' : `Für ${n} Tage eingetragen`),
       nothing: 'Nichts eingetragen: An diesen Tagen ist kein Betreuungstag, das Kind war schon da oder es war schon so eingetragen.',

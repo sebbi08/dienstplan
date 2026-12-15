@@ -456,7 +456,8 @@ freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
   - Die Startseite hält das Aufschließen **nicht** offen: Antippen, Tippen und Blättern dort zählen nicht als Bedienung
     (dort stempeln und unterschreiben alle). Die Sperrzeit läuft ab der letzten Bedienung auf den Kinderseiten, und die
     Zeitfenster „Keine automatische Sperre“ gelten auf der Startseite nicht.
-  - Stempelt oder unterschreibt **eine andere Person** mit ihrer PIN, endet das Aufschließen sofort (auf dem Server).
+  - Stempelt oder unterschreibt **eine andere Person** mit ihrer PIN oder öffnet sie die Notfallkontakte, endet das
+    Aufschließen sofort (auf dem Server).
     Ebenso, wenn eine andere Person selbst aufschließt (auch für „Kinder heute“).
 - Für den Zugang braucht jeder Mitarbeiter eine **PIN**. Die vergibt die Leitung wie fürs Stempeln (unter
   *Mitarbeitende*). Auch wer kein eigenes Benutzerkonto hat, kann mit der PIN aufschließen (nur lesen). Die PIN hat
@@ -464,9 +465,9 @@ freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
   „Stempel-PIN“).
 - Das Tablet sperrt sich wieder, wenn die **Sperrzeit** ohne Bedienung abgelaufen ist, wenn jemand „Sperren“
   antippt, von den Kinderseiten oder der Startseite aus eine andere Seite öffnet (z. B. Dienstplan, Dokumente,
-  Notizen), eine andere Person aufschließt oder mit ihrer PIN stempelt oder unterschreibt. Zurück zur Startseite sperrt
-  es nicht. Das merkt das Tablet spätestens nach einer halben Minute auch von selbst, z. B. wenn die Sperrzeit verkürzt
-  oder der Person die PIN gelöscht oder eine neue PIN gegeben wurde.
+  Notizen), eine andere Person aufschließt oder mit ihrer PIN stempelt, unterschreibt oder die Notfallkontakte öffnet.
+  Zurück zur Startseite sperrt es nicht. Das merkt das Tablet spätestens nach einer halben Minute auch von selbst, z. B.
+  wenn die Sperrzeit verkürzt oder der Person die PIN gelöscht oder eine neue PIN gegeben wurde.
 - Unter *Einstellungen → Einrichtung → Tablet* stellen Leitung und Träger pro Einrichtung ein:
   - die **Sperrzeit ohne Bedienung** (1 bis 30 Minuten, voreingestellt 2 Minuten),
   - **Vormerkungen am Tablet zeigen** (voreingestellt aus),
@@ -2108,10 +2109,10 @@ Am Kita-Tablet sehen die Kolleginnen und Kollegen die Notfallkontakte einer Pers
 - **Auf der Startseite** als eigene Kachel **„Notfallkontakte Team“**: Namen antippen, PIN eingeben, **„Notfallkontakte
   zeigen“** – die Liste erscheint sofort, **ohne dass das Tablet aufgeschlossen wird** (die Kinderdaten bleiben zu). Mit
   **„Schließen“** oder **„Start“** ist sie wieder weg, von selbst nach der Sperrzeit der Einrichtung, **spätestens nach
-  2 Minuten** (auch wenn man in der Liste weiterblättert). Öffnen dürfen sie nur Mitarbeitende **dieser Einrichtung** mit
-  PIN, die heute auf der Liste des Tablets stehen (Aushilfen aus anderen Einrichtungen nicht). Eine falsche PIN zählt wie
-  beim Stempeln und Aufschließen mit (nach 5 falschen Versuchen ist die PIN gesperrt). Öffnet eine andere Person die
-  Liste, endet ein Aufschließen der Kinder, das noch auf der Startseite stand (wie beim Stempeln).
+  2 Minuten** (auch wenn man in der Liste weiterblättert). Öffnen darf sie jede Person, die heute mit PIN auf der Liste
+  des Tablets steht – wie beim Aufschließen auch Aushilfen aus einer anderen Einrichtung, die heute hier eingeplant sind.
+  Eine falsche PIN zählt wie beim Stempeln und Aufschließen mit (nach 5 falschen Versuchen ist die PIN gesperrt). Öffnet
+  eine andere Person die Liste, endet ein Aufschließen der Kinder, das noch auf der Startseite stand (wie beim Stempeln).
 - **Nach dem Aufschließen** (wie die Kinderdaten, mit derselben Sperrzeit) als Kachel unter „Kinder“ und als Knopf in der
   Leiste oben auf jeder aufgeschlossenen Seite, ohne neue PIN.
 
@@ -2119,7 +2120,8 @@ Die Liste zeigt nur Mitarbeiter der Einrichtung, die nicht ausgeschieden sind un
 Kontakt haben: Name, Kontakt, Beziehung und Telefonnummern zum Antippen – **nie den Hinweis**, nichts anderes.
 Ein Widerruf gilt sofort. Ändert die Person ihre Kontakte selbst, zeigt das Tablet sofort den neuen Stand (die
 Zustimmung bleibt, wie sie ist); löscht sie alle, fällt sie aus der Liste. Im **Zugriffsprotokoll** steht, wer die Liste
-geöffnet hat (mit Name und PIN die Person, sonst die Person, die aufgeschlossen hat), und jede falsche PIN.
+geöffnet hat (mit Name und PIN jedes Öffnen als „Mitarbeiter-Liste“ mit „Notfallkontakte Team geöffnet (Name und
+PIN)“, sonst die Person, die aufgeschlossen hat), und jede falsche PIN.
 
 - **Mitarbeiter mit Konto** schalten unter **Meins → „Meine Notfallkontakte“ → „Notfallkontakte am
   Tablet“** den Schalter „Meine Notfallkontakte am Kita-Tablet zeigen“ selbst ein und aus; darüber stehen ihre Kontakte.
@@ -5551,7 +5553,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   eigenen Gruppe – die Kontakte der Stammgruppe zeigt das Tablet fest, auch ohne „Kontakte: ansehen“ –,
   Notfallkontakte, „Dienstplan bearbeiten“ höchstens 60 Minuten – dabei wie im Büro mit den Rechten des
   eigenen Zugangs, also auch Stunden, Stundenkonten und erfasste Zeiten und mit dem Recht für Krankheitstage die Gründe;
-  mit „Sperren“, nach der Sperrzeit ohne Nutzung, wenn eine andere Person aufschließt oder stempelt oder wenn die Person
+  mit „Sperren“, nach der Sperrzeit ohne Nutzung, wenn eine andere Person aufschließt, stempelt, unterschreibt oder die
+  Notfallkontakte öffnet oder wenn die Person
   eine neue PIN bekommt, ist es wieder zu) und **„Nie am Tablet“** (ohne Aufschließen und beim Aufschließen für die
   Kinder: Stunden und Konten, Gründe von Abwesenheiten; immer: Kinderakte drucken und die Übersicht „Bezugserzieher“,
   Daten der Mitarbeitenden, Verwaltung, Notizen schreiben).

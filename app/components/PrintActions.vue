@@ -4,9 +4,10 @@ import { isTabletChildPrintPath } from '~/utils/routeAccess'
 
 /**
  * "Jetzt drucken" and "PDF herunterladen" for a print view; the server renders this very page as a PDF.
- * `search`: a query the PDF page needs too ("?group=3" for the plan of one group).
+ * `search`: a query the PDF page needs too ("?group=3" for the plan of one group). `noDownload`: a page the server cannot
+ * render as a PDF (drawn in the browser, e.g. a PDF observation's pages).
  */
-const props = defineProps<{ fileName: string; search?: string }>()
+const props = defineProps<{ fileName: string; search?: string; noDownload?: boolean }>()
 const route = useRoute()
 // The facility's tablet only prints: the PDF download is for personal accounts.
 const { user } = useUserSession()
@@ -46,7 +47,7 @@ async function download() {
 <template>
   <div class="ml-auto flex gap-2 print:hidden">
     <UButton v-if="backToStart" size="xl" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="de.terminal.backToStart" @click="navigateTo('/terminal')" />
-    <UButton v-if="user?.role !== 'terminal'" color="neutral" variant="outline" icon="i-lucide-file-down" :loading="downloading" :label="de.common.pdf" @click="download" />
+    <UButton v-if="user?.role !== 'terminal' && !noDownload" color="neutral" variant="outline" icon="i-lucide-file-down" :loading="downloading" :label="de.common.pdf" @click="download" />
     <UButton icon="i-lucide-printer" :label="de.plan.printNow" @click="print" />
   </div>
 </template>

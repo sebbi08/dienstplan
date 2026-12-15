@@ -140,18 +140,16 @@ export function listTabletEmergencyContacts(
 }
 
 /**
- * The tile „Notfallkontakte Team“ on the tablet's start page: a person of this facility's own staff on the tablet's list
- * (employed today, with a PIN; 404 employee_not_found otherwise – helpers of other facilities too – without counting a
- * PIN attempt) enters their PIN (the same attempts and lock as stamping and unlocking) and gets the same list as the
+ * The tile „Notfallkontakte Team“ on the tablet's start page: a person on the tablet's list (employed today, with a PIN;
+ * helpers of a paired facility planned here today too, as for unlocking; 404 employee_not_found otherwise, without
+ * counting a PIN attempt) enters their PIN (the same attempts and lock as stamping and unlocking) and gets the same list as the
  * unlocked tablet, without any unlock: nothing is stored, the child records stay locked. The list hides itself on the
  * tablet after the facility's lock time, at most STAFF_EMERGENCY_MAX_MINUTES.
  */
 export function openTabletEmergencyContacts(
   db: Db, terminal: { id: number; facilityId: number }, employeeId: number, pin: string, now: Date = new Date(),
 ): TabletStaffEmergencyOpenDto {
-  const home = db.select({ facilityId: employees.facilityId }).from(employees).where(eq(employees.id, employeeId)).get()
-  if (home?.facilityId !== terminal.facilityId
-    || !terminalStatus(db, terminal.facilityId, now).some(person => person.employeeId === employeeId)) {
+  if (!terminalStatus(db, terminal.facilityId, now).some(person => person.employeeId === employeeId)) {
     throw new ServiceError(404, 'employee_not_found')
   }
   verifyEmployeePin(db, employeeId, pin, now)

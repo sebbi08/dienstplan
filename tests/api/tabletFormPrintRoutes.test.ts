@@ -76,6 +76,7 @@ const ALL: AudienceKey[] = ['admin', 'group_lead', 'staff', 'tablet']
 
 describe('printing Bögen at the unlocked tablet', () => {
   let tablet: SessionUser
+  let leitungUser: SessionUser
   let anna: number
   let berta: number
   let formId: number
@@ -95,7 +96,7 @@ describe('printing Bögen at the unlocked tablet', () => {
     setPin(db, 1, anna, '111111')
     setPin(db, 1, berta, '222222')
     tablet = addUser(db, 'tablet', 'terminal')
-    const leitungUser = addUser(db, 'leitung', 'admin')
+    leitungUser = addUser(db, 'leitung', 'admin')
     const leitung = asChildViewer(leitungUser)
     const kid = addChild(db, 1, { firstName: 'Lena', groupId: bears, keyEducatorId: anna })
     const owlKid = addChild(db, 1, { firstName: 'Ida', groupId: owls })
@@ -135,10 +136,21 @@ describe('printing Bögen at the unlocked tablet', () => {
     const file = await call('pdf', tablet, pdfId, { token, query: { print: '1' }, dest: 'empty' })
     expect(Buffer.from(file as Buffer).toString()).toContain('filled')
     expect(log()).toEqual([{ action: 'child.print', actor: 'Anna', device: 'tablet', detail: 'PDF-Beobachtung', objectId: pdfId }])
+    // Every print is written (prints are never merged).
+    await call('pdf', tablet, pdfId, { token, query: { print: '1' }, dest: 'empty' })
+    expect(log().map(row => row.action)).toEqual(['child.print', 'child.print'])
+    db.delete(accessLog).run()
     // Opening it in the viewer stays an opening; a download or a page load of the file stays refused at the tablet.
     await call('pdf', tablet, pdfId, { token, dest: 'empty' })
-    expect(log().map(row => row.action)).toEqual(['child.print', 'child.formPdf'])
+    expect(log().map(row => row.action)).toEqual(['child.formPdf'])
     expect(await refusal(call('pdf', tablet, pdfId, { token, query: { print: '1' }, dest: 'document' }))).toBe('forbidden')
     expect(await refusal(call('pdf', tablet, pdfId, { query: { print: '1' }, dest: 'empty' }))).toBe('tablet_locked')
+  })
+
+  it('logs a download in the office as „heruntergeladen“, also when it carries print=1', async () => {
+    await call('pdf', leitungUser, pdfId, { query: { print: '1', download: '1' } })
+    expect(log().map(row => [row.action, row.detail])).toEqual([['child.formPdf', 'heruntergeladen']])
+    await call('pdf', leitungUser, pdfId, { query: { print: '1' }, dest: 'empty' })
+    expect(log().map(row => [row.action, row.detail])).toEqual([['child.formPdf', 'heruntergeladen'], ['child.print', 'PDF-Beobachtung']])
   })
 })

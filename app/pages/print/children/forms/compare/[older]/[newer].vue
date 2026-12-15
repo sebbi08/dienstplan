@@ -34,33 +34,35 @@ const cell = 'border border-gray-500 px-1.5 py-1 align-top'
 </script>
 
 <template>
-  <TerminalTabletPrintBar />
-  <div class="mx-auto max-w-4xl bg-white p-6 text-sm text-gray-900 print:max-w-none print:p-0 print:text-[11px]">
-    <div class="mb-3 flex flex-wrap items-baseline gap-3">
-      <h1 class="text-2xl font-bold print:text-[18px]">{{ title }}</h1>
-      <!-- No child's name in the file name: it travels in the PDF request's query (logs), like the other child printouts. -->
-      <PrintActions v-if="older && newer && !otherChild" :file-name="`Vergleich-${olderId}-${newerId}`" />
+  <div>
+    <TerminalTabletPrintBar />
+    <div class="mx-auto max-w-4xl bg-white p-6 text-sm text-gray-900 print:max-w-none print:p-0 print:text-[11px]">
+      <div class="mb-3 flex flex-wrap items-baseline gap-3">
+        <h1 class="text-2xl font-bold print:text-[18px]">{{ title }}</h1>
+        <!-- No child's name in the file name: it travels in the PDF request's query (logs), like the other child printouts. -->
+        <PrintActions v-if="older && newer && !otherChild" :file-name="`Vergleich-${olderId}-${newerId}`" />
+      </div>
+      <p v-if="error" class="text-red-700">{{ errorMessage(error) }}</p>
+      <p v-else-if="otherChild" class="text-red-700" role="alert">{{ h.compareOtherChild }}</p>
+      <template v-else-if="older && newer">
+        <table class="mb-4 w-full table-fixed border-collapse">
+          <tbody>
+            <tr>
+              <th :class="[cell, 'w-[16%] bg-gray-100 text-left font-semibold']">{{ de.childForms.header.name }}</th>
+              <td :class="[cell, 'w-[34%] break-words']">{{ childName }}</td>
+              <th :class="[cell, 'w-[16%] bg-gray-100 text-left font-semibold']">{{ de.childForms.header.birthDate }}</th>
+              <td :class="[cell, 'w-[34%]']">{{ formatDate(newer.child.birthDate) }}</td>
+            </tr>
+            <tr>
+              <th :class="[cell, 'bg-gray-100 text-left font-semibold']">{{ h.compareOlder }}</th>
+              <td :class="[cell, 'break-words']">{{ labels.older }}{{ older.participants ? ` · ${older.participants}` : '' }}</td>
+              <th :class="[cell, 'bg-gray-100 text-left font-semibold']">{{ h.compareNewer }}</th>
+              <td :class="[cell, 'break-words']">{{ labels.newer }}{{ newer.participants ? ` · ${newer.participants}` : '' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <FormsFormCompare :sections="sections" :older-label="labels.older" :newer-label="labels.newer" />
+      </template>
     </div>
-    <p v-if="error" class="text-red-700">{{ errorMessage(error) }}</p>
-    <p v-else-if="otherChild" class="text-red-700" role="alert">{{ h.compareOtherChild }}</p>
-    <template v-else-if="older && newer">
-      <table class="mb-4 w-full table-fixed border-collapse">
-        <tbody>
-          <tr>
-            <th :class="[cell, 'w-[16%] bg-gray-100 text-left font-semibold']">{{ de.childForms.header.name }}</th>
-            <td :class="[cell, 'w-[34%] break-words']">{{ childName }}</td>
-            <th :class="[cell, 'w-[16%] bg-gray-100 text-left font-semibold']">{{ de.childForms.header.birthDate }}</th>
-            <td :class="[cell, 'w-[34%]']">{{ formatDate(newer.child.birthDate) }}</td>
-          </tr>
-          <tr>
-            <th :class="[cell, 'bg-gray-100 text-left font-semibold']">{{ h.compareOlder }}</th>
-            <td :class="[cell, 'break-words']">{{ labels.older }}{{ older.participants ? ` · ${older.participants}` : '' }}</td>
-            <th :class="[cell, 'bg-gray-100 text-left font-semibold']">{{ h.compareNewer }}</th>
-            <td :class="[cell, 'break-words']">{{ labels.newer }}{{ newer.participants ? ` · ${newer.participants}` : '' }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <FormsFormCompare :sections="sections" :older-label="labels.older" :newer-label="labels.newer" />
-    </template>
   </div>
 </template>

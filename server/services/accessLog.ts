@@ -408,10 +408,12 @@ export function userChangeDetail(
  * (tabletPersonActor), a wrong PIN (every time: the lock caps it) or an already locked PIN (at most once a minute) as the
  * tablet („Tablet ‹Einrichtung›“) on the person whose PIN was tried. The try that locks the PIN is written by the PIN
  * check itself (logPinLock), for every way of using a PIN. Other refusals (not on the tablet's list, no PIN) write
- * nothing. `purpose` names what was unlocked.
+ * nothing. `purpose` names what was unlocked. `success`: what a right PIN writes instead of „Am Tablet mit PIN
+ * aufgeschlossen“, for a PIN use that unlocks nothing (the start page's „Notfallkontakte Team“).
  */
 export function logPinAttempt<T>(
   db: Db, terminal: SessionUser & { facilityId: number }, employeeId: number, purpose: string, unlock: () => T, now: Date = new Date(),
+  success?: AccessEvent,
 ): T {
   let result: T
   try {
@@ -428,7 +430,7 @@ export function logPinAttempt<T>(
     }
     throw error
   }
-  logAccess(db, tabletPersonActor(db, terminal.facilityId, employeeId), {
+  logAccess(db, tabletPersonActor(db, terminal.facilityId, employeeId), success ?? {
     action: 'access.tabletUnlock', subject: employeeSubject(db, employeeId), detail: purpose,
   }, now)
   return result

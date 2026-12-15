@@ -5,7 +5,8 @@ import { logAccess, ownerSubject } from '../../../services/accessLog'
 
 /**
  * The file of a PDF observation for whoever reads the child's Bögen; at the tablet only for the in-app viewer and the
- * print page (`print=1`, also at the unlocked tablet: a print, written every time).
+ * print page (`print=1`, also at the unlocked tablet: a print, written every time). A download (office only) is logged as
+ * one, also when it comes with print=1.
  */
 export default defineServiceHandler(async (event) => {
   const viewer = await requireChildPermission(event, 'children.view')
@@ -16,7 +17,8 @@ export default defineServiceHandler(async (event) => {
   const db = useDb()
   const file = readChildFormPdfFile(db, viewer, id)
   const subject = ownerSubject(db, 'childFormPdf', id)
-  if (query.print === '1') logAccess(db, viewer, { action: 'child.print', subject, objectId: id, detail: 'PDF-Beobachtung', always: true })
+  // child.print is never merged (accessLog DEDUPED_ACTIONS), so it needs no `always`.
+  if (query.print === '1' && !download) logAccess(db, viewer, { action: 'child.print', subject, objectId: id, detail: 'PDF-Beobachtung' })
   else logAccess(db, viewer, { action: 'child.formPdf', subject, objectId: id, detail: download ? 'heruntergeladen' : '', always: download })
   setResponseHeaders(event, documentResponseHeaders(file, download))
   return file.data

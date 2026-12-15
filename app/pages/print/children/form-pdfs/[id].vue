@@ -68,7 +68,8 @@ onBeforeUnmount(() => {
     <div class="mx-auto max-w-3xl bg-white p-6 text-sm text-gray-900 print:max-w-none print:p-0">
       <div class="mb-3 flex flex-wrap items-baseline gap-3 print:hidden">
         <h1 class="text-2xl font-bold">{{ de.childForms.pdfPrintTitle }}</h1>
-        <PrintActions v-if="status === 'ready'" :file-name="`PDF-Beobachtung-${id}`" />
+        <!-- No „PDF herunterladen“: the server's render would draw the pages again (another print) or catch them half drawn. -->
+        <PrintActions v-if="status === 'ready'" :file-name="`PDF-Beobachtung-${id}`" no-download />
       </div>
       <p v-if="status === 'failed'" class="text-red-700" role="alert">{{ de.childDocuments.viewerFailed }}</p>
       <p v-else-if="status === 'loading'" class="text-gray-500 print:hidden">{{ de.childDocuments.viewerLoading }}</p>

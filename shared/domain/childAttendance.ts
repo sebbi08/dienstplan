@@ -147,6 +147,16 @@ export const MAX_ABSENCE_DAYS = 366
 export const latestAbsenceEnd = (from: IsoDate): IsoDate => addDays(from, MAX_ABSENCE_DAYS - 1)
 
 /**
+ * „Bis einschließlich“ once „Von“ became the valid day `from`: it follows „Von“ while it was the last valid „Von“
+ * (`lastFrom`; one day, the default), and when it is empty, invalid or would lie before „Von“; a longer range stays.
+ * Compared with the last *valid* „Von“, so retyping „Von“ (the field is empty while the text is incomplete) still follows.
+ */
+export function followAbsenceEnd(until: string, from: IsoDate, lastFrom: IsoDate): string {
+  if (until === lastFrom || !isValidIsoDate(until) || until < from) return from
+  return until
+}
+
+/**
  * What is wrong with an absence „Von“ `from` „Bis einschließlich“ `to` entered from the attendance list's open day
  * `openDay` (null = nothing): both valid days, „Von“ not before the open day (ahead as far as wanted, e.g. a planned
  * vacation), „Bis“ not before „Von“, at most MAX_ABSENCE_DAYS days (the server refuses more with invalid_range).

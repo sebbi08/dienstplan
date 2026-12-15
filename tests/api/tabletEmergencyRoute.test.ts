@@ -85,9 +85,11 @@ describe('„Notfallkontakte Team“ from the tablet\'s start page', () => {
     expect(answer.closeAfterSeconds).toBe(120)
     expect(db.select().from(terminalUnlocks).all()).toEqual([])
     expect(log()).toEqual([
-      { action: 'access.tabletUnlock', actor: 'Berta', detail: 'Notfallkontakte Team' },
-      { action: 'list.staffList', actor: 'Berta', detail: 'Notfallkontakte der Mitarbeiter (Tablet)' },
+      { action: 'list.staffList', actor: 'Berta', detail: 'Notfallkontakte Team geöffnet (Name und PIN)' },
     ])
+    // Every opening is written (no merging within minutes), and never as „aufgeschlossen“.
+    await call(tablet, { employeeId: berta, pin: '222222' })
+    expect(log().map(row => row.action)).toEqual(['list.staffList', 'list.staffList'])
   })
 
   it('refuses a wrong PIN (logged) and a request without PIN, with no list', async () => {

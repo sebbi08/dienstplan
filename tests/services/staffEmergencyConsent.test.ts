@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { employeeEmergencyConsentLog, employees } from '../../server/db/schema'
+import { employeeEmergencyConsentLog, employees, entries } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import {
   addEmergencyContact, addMyEmergencyContact, deleteMyEmergencyContact, listMyEmergencyContacts, updateMyEmergencyContact,
@@ -14,7 +14,7 @@ import { setTabletSettings } from '../../server/services/tabletSettings'
 import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
 import type { SessionUser } from '../../shared/types/api'
-import { addEmployee, addFacility, addUser, createTestDb, errorCode } from '../helpers/fixtures'
+import { addEmployee, addFacility, addHelpOut, addUser, createTestDb, errorCode } from '../helpers/fixtures'
 
 const NOW = new Date('2026-10-06T06:00:00Z')
 const LATER = new Date('2026-10-07T06:00:00Z')
@@ -289,17 +289,34 @@ describe('emergency contacts of the staff at the tablet, only with consent', () 
       expect(errorCode(() => open(anna, '123456'))).toBe('employee_not_found')
     })
 
-    it('refuses employees of another facility', () => {
+    it('refuses employees of another facility who are not on this tablet\'s list', () => {
       setMyEmergencyConsent(db, annaUser, true, NOW)
       const hort = addFacility(db, 'Hort')
+      setTimeTrackingFrom(db, hort, '2026-10-01')
       const fremde = addEmployee(db, 'Fremde', { facilityId: hort })
       setPin(db, hort, fremde, '123123')
+      expect(errorCode(() => open(fremde, '123123'))).toBe('employee_not_found')
+      // Helping out here this month, but not planned here today: still not on the list.
+      addHelpOut(db, fremde, 1, 2026, 10)
       expect(errorCode(() => open(fremde, '123123'))).toBe('employee_not_found')
       // At the other facility's tablet Berta is a stranger.
       const hortTablet = addUser(db, 'hort-tablet', 'terminal', null, hort)
       expect(errorCode(() => openTabletEmergencyContacts(db, { id: hortTablet.id, facilityId: hort }, berta, '654321', NOW)))
         .toBe('employee_not_found')
       expect(pinFailed()).toBe(0)
+    })
+
+    it('opens for a helper of another facility planned here today, as the unlock bar allows', () => {
+      setMyEmergencyConsent(db, annaUser, true, NOW)
+      const hort = addFacility(db, 'Hort')
+      setTimeTrackingFrom(db, hort, '2026-10-01')
+      const helper = addEmployee(db, 'Helga', { facilityId: hort })
+      setPin(db, hort, helper, '123123')
+      addHelpOut(db, helper, 1, 2026, 10)
+      db.insert(entries).values({ employeeId: helper, date: '2026-10-06', kind: 'special', start: 480, end: 720, helpFacilityId: 1, updatedAt: NOW.toISOString() }).run()
+      expect(open(helper, '123123').contacts.map(contact => contact.name)).toEqual(['Anna'])
+      // A wrong PIN counts for the helper as for anyone on the list.
+      expect(errorCode(() => open(helper, '000000'))).toBe('pin_invalid')
     })
   })
 })
