@@ -73,7 +73,7 @@ const td = 'border border-gray-400 px-0.5 py-0.5 text-center align-middle'
     <thead class="bg-gray-100">
       <tr>
         <th :class="th" class="text-left">{{ t.frequency }}</th>
-        <th :class="th" class="text-left" :style="printing ? undefined : 'min-width: 10rem'">{{ t.task }}</th>
+        <th :class="[th, printing ? '' : 'sticky left-0 z-10 bg-gray-100']" class="text-left" :style="printing ? undefined : 'min-width: 10rem'">{{ t.task }}</th>
         <th v-for="day in month.days" :key="day.date" :class="[th, day.grey ? 'bg-gray-300' : '']">{{ Number(day.date.slice(8)) }}</th>
         <th :class="th" class="text-left">{{ t.openColumn }}</th>
       </tr>
@@ -83,7 +83,7 @@ const td = 'border border-gray-400 px-0.5 py-0.5 text-center align-middle'
         <td :class="td" class="text-left [overflow-wrap:anywhere] hyphens-auto" :style="firstOfGroup(index) ? undefined : 'border-top-color: transparent'">
           {{ firstOfGroup(index) ? t.frequencies[row.frequency] : '' }}
         </td>
-        <th scope="row" :class="td" class="text-left font-medium [overflow-wrap:anywhere]">
+        <th scope="row" :class="[td, printing ? '' : 'sticky left-0 z-10 bg-white']" class="text-left font-medium [overflow-wrap:anywhere]">
           {{ row.text }} <span v-if="row.archived" class="font-normal text-gray-500">{{ t.archived }}</span>
         </th>
         <td
