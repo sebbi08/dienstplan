@@ -1582,7 +1582,7 @@ export const de = {
     removedNote: (name: string, date: string) => `zurückgenommen von ${name} am ${date}`,
     removedTitle: 'Zurückgenommen',
     removedCell: 'Zurückgenommenes Häkchen ansehen',
-    cellDialogTitle: (date: string) => `Abgehakt am ${date}`,
+    cellDialogTitle: (date: string) => `Hygieneplan am ${date}`,
     monthHint: 'Graue Tage: Wochenende, Feiertag oder Schließtag. Gelb: Zeitraum ohne Häkchen (offen). Ein Kürzel antippen zeigt Name und Uhrzeit; ein leeres Feld antippen trägt nach.',
     /** „Nachtragen“: an empty cell of the overview. */
     backfill: 'Nachtragen',
