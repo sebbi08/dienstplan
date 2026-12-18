@@ -230,6 +230,15 @@ describe('the Hygieneplan at the tablet', () => {
     const row = (text: string) => december.areas[0]!.rows.find(entry => entry.text === text)!
     expect(row('Staub wischen').cells).toEqual({})
     expect(row('Türgriffe desinfizieren').cells['2026-12-17']).toMatchObject([{ name: 'Ben Beispiel' }])
+    // The page's cell details still name them, with who took them back and when.
+    expect(row('Staub wischen').removed).toEqual({
+      '2026-12-17': [{
+        id: weekly, short: 'An', name: 'Anna Probe', doneAt: 580, taskText: 'Staub wischen', entered: null,
+        removed: { by: 'Lea Leitung', on: '2026-12-18' },
+      }],
+    })
+    expect(row('Türgriffe desinfizieren').removed['2026-12-17']).toMatchObject([{ id: tickId, removed: { by: 'Anna Probe', on: '2026-12-17' } }])
+    expect(row('Staub wischen').done).toEqual([])
   })
 
   it('lets the office take back ticks of its own facility only, naming the account', () => {
@@ -301,6 +310,8 @@ describe('the Hygieneplan at the tablet', () => {
     archiveHygieneTask(db, 1, taskId(db, 'Heizkörper'))
     expect(errorCode(() => backfill({ text: 'Heizkörper', date: '2026-12-16', employeeId: ben }))).toBe('hygiene_task_not_found')
     expect(errorCode(() => backfill({ text: 'Schuhschrank', date: '2026-12-18', employeeId: ben }))).toBe('hygiene_date_future')
+    // Not older than the Löschfrist keeps (2 years after the month: from 1 December 2024).
+    expect(errorCode(() => backfill({ text: 'Schuhschrank', date: '2024-11-30', employeeId: ben }))).toBe('hygiene_date_too_old')
     db.update(employees).set({ leftOn: '2026-12-10' }).where(eq(employees.id, ben)).run()
     expect(errorCode(() => backfill({ text: 'Schuhschrank', date: '2026-12-11', employeeId: ben }))).toBe('employee_not_employed')
     // The month shows them like ticks from the tablet, with who entered them; the week is done.
@@ -310,6 +321,11 @@ describe('the Hygieneplan at the tablet', () => {
       id: expect.any(Number), short: 'An', name: 'Anna Probe', doneAt: null, taskText: 'Staub wischen', entered: { by: 'Lea Leitung', on: '2026-12-17' },
     }])
     expect(row('Staub wischen').open.map(period => period.label)).toEqual(['KW 49', 'KW 51'])
+    // Where a tick is still possible: the days the Löschfrist keeps up to today, not in a week that is done.
+    expect(december.backfill).toEqual({ from: '2024-12-01', to: '2026-12-17' })
+    expect(row('Staub wischen').done).toEqual([{ from: '2026-12-07', to: '2026-12-13' }])
+    expect(row('Decken beziehen').done).toEqual([{ from: '2026-12-14', to: '2026-12-20' }])
+    expect(row('Türgriffe desinfizieren').done).toEqual([])
     expect(row('Decken beziehen').cells['2026-12-16']).toMatchObject([{ short: 'B.B.', doneAt: 17 * 60 }])
     // Ben left on 10 December: still employed in the month, still to be named for the days before.
     expect(december.staff.map(person => person.name)).toEqual(['Anna Probe', 'Ben Beispiel', 'Lea Leitung'])

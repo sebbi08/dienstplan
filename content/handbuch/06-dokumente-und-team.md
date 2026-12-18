@@ -124,7 +124,7 @@ Hygieneplan schließt sich mit **„Schließen“** oder nach 2 Minuten ohne Ber
 **Im Büro** (Leitung und Träger) steht unter **Mehr → Hygieneplan** die **Monatsübersicht** wie auf dem Papier: je
 Aufgabe eine Zeile, je Tag eine Spalte, darin das Kürzel. Gelb sind Wochen, Monate oder Quartale ohne Häkchen
 („offen“) – nicht aber Zeiten, in denen die Kita ganz zu war oder es die Aufgabe noch nicht gab. Wurde etwas
-vergessen, tippst du auf das **leere Feld** des Tages und **trägst nach**: wer es erledigt hat, wenn du willst die
-Uhrzeit, **„Speichern“**. Beim Kürzel steht dann „nachgetragen von … am …“. Ein zurückgenommenes Häkchen verschwindet
-aus der Übersicht, bleibt aber mit wer und wann gespeichert. **„Drucken / PDF“** druckt jeden Bereich auf eine Seite A4 quer. Im Reiter **„Bereiche und Aufgaben“**
+vergessen, tippst du auf das **„+“** im leeren Feld des Tages und **trägst nach** (das „+“ steht nur, wo noch ein Häkchen fehlt): wer es erledigt hat, wenn du willst die
+Uhrzeit, **„Speichern“**. Beim Kürzel steht dann „nachgetragen von … am …“. Ein zurückgenommenes Häkchen zählt nicht mehr;
+in den Details der Zelle steht es grau mit „zurückgenommen von … am …“ (eine sonst leere Zelle zeigt „↺“). **„Drucken / PDF“** druckt jeden Bereich auf eine Seite A4 quer. Im Reiter **„Bereiche und Aufgaben“**
 legst du Bereiche und Aufgaben an, änderst und sortierst sie. Was schon abgehakt wurde, bleibt in den alten Monaten.

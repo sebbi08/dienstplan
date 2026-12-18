@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { and, asc, eq, gte, inArray, isNull, lt, lte, max, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, max, or } from 'drizzle-orm'
 import { isWeekend, monthDates, todayIso } from '../../shared/domain/dates'
 import { isHolidayIn } from '../../shared/domain/holidays'
 import {
   DEFAULT_HYGIENE_PLAN, HYGIENE_AREA_NAME_MAX, HYGIENE_FREQUENCIES, HYGIENE_SESSION_MAX_MINUTES, HYGIENE_TASK_TEXT_MAX,
-  hygieneOpenPeriods, hygienePeriod, hygienePeriodLabel, hygieneShort, hygieneWidestRange, normalizeHygieneText, type HygieneFrequency,
+  hygieneOpenPeriods, hygienePeriod, hygienePeriodLabel, hygienePeriodsBetween, hygieneShort, hygieneWidestRange, normalizeHygieneText, type HygieneFrequency,
 } from '../../shared/domain/hygiene'
 import { isRightsRole } from '../../shared/domain/permissionBundles'
 import { can } from '../../shared/domain/permissions'
@@ -384,7 +384,9 @@ function accountName(db: Db, actor: { username: string; employeeId: number | nul
 
 /**
  * „Nachtragen“ in the office (hygiene.edit): ticks a task of the facility's plan (404 hygiene_task_not_found otherwise,
- * also for a removed one) as done on a day up to today (400 hygiene_date_future) by an employee of the facility employed
+ * also for a removed one) as done on a day up to today (400 hygiene_date_future) and not older than the Löschfrist keeps
+ * (400 hygiene_date_too_old: it would be due for deletion at once; before the task existed is fine – copying the paper
+ * plan) by an employee of the facility employed
  * then (404 employee_not_found / 400 employee_not_employed), at the time typed (optional; on today not later than now).
  * The same rule as at the tablet: once per period (409 hygiene_already_done). The row names the account that entered it.
  */
@@ -395,11 +397,17 @@ export function backfillHygieneTick(
   const { date: today, minutes: nowMinutes } = nowInBerlin(now)
   const task = loadTask(db, facilityId, input.taskId)
   if (input.date > today) throw new ServiceError(400, 'hygiene_date_future')
+  if (input.date < hygieneKeptFrom(db, facilityId, today)) throw new ServiceError(400, 'hygiene_date_too_old')
   const employee = loadEmployee(db, input.employeeId)
   if (!employee || employee.facilityId !== facilityId) throw new ServiceError(404, 'employee_not_found')
   if (!isEmployedOn(employee.info, input.date)) throw new ServiceError(400, 'employee_not_employed')
   const doneAt = typedTime(input.time, input.date, today, nowMinutes)
   addTick(db, task, employee, input.date, doneAt, { userId: actor.id, name: accountName(db, actor) }, now)
+}
+
+/** The oldest day whose ticks the facility's Löschfrist still keeps (older ones are due for deletion). */
+function hygieneKeptFrom(db: Db, facilityId: number, today: IsoDate): IsoDate {
+  return oldRowsBefore(today, getRetentionSettings(db, facilityId).hygieneYears)
 }
 
 /** A tick of the facility that counts (404 hygiene_tick_not_found otherwise: unknown, another facility's, taken back). */
@@ -479,24 +487,37 @@ export function hygieneMonth(db: Db, facilityId: number, year: number, month: nu
     .where(and(inArray(hygieneTicks.taskId, shownIds), gte(hygieneTicks.doneOn, wide.from), lte(hygieneTicks.doneOn, wide.to), counted)).all(),
   row => row.taskId)
   // Older periods than the Löschfrist keeps may have lost their ticks: never „offen“.
-  const cutoff = oldRowsBefore(today, getRetentionSettings(db, facilityId).hygieneYears)
+  const cutoff = hygieneKeptFrom(db, facilityId, today)
+  // The ticks taken back in the month: shown in the cell's details on the page (not in the printout).
+  const removedByTask = Map.groupBy(db.select().from(hygieneTicks)
+    .where(and(eq(hygieneTicks.facilityId, facilityId), gte(hygieneTicks.doneOn, first), lte(hygieneTicks.doneOn, last), isNotNull(hygieneTicks.removedAt)))
+    .orderBy(asc(hygieneTicks.doneOn), asc(hygieneTicks.removedAt), asc(hygieneTicks.id)).all(), tick => tick.taskId)
+  const tickDto = (tick: TickRow) => ({
+    id: tick.id, short: tick.employeeShort, name: tick.employeeName, doneAt: tick.doneAt, taskText: tick.taskText,
+    entered: tick.enteredByName === '' ? null : { by: tick.enteredByName, on: todayIso(new Date(tick.createdAt)) },
+  })
   const frequencyOrder = (frequency: HygieneFrequency) => HYGIENE_FREQUENCIES.indexOf(frequency)
 
   const rowOf = (task: TaskRow): HygieneMonthRowDto => {
     const cells: HygieneMonthRowDto['cells'] = {}
-    for (const tick of ticksByTask.get(task.id) ?? []) {
-      (cells[tick.doneOn] ??= []).push({
-        id: tick.id, short: tick.employeeShort, name: tick.employeeName, doneAt: tick.doneAt, taskText: tick.taskText,
-        entered: tick.enteredByName === '' ? null : { by: tick.enteredByName, on: todayIso(new Date(tick.createdAt)) },
-      })
+    for (const tick of ticksByTask.get(task.id) ?? []) (cells[tick.doneOn] ??= []).push(tickDto(tick))
+    const removed: HygieneMonthRowDto['removed'] = {}
+    for (const tick of removedByTask.get(task.id) ?? []) {
+      (removed[tick.doneOn] ??= []).push({ ...tickDto(tick), removed: { by: tick.removedByName, on: todayIso(new Date(tick.removedAt!)) } })
     }
     const done = (doneDays.get(task.id) ?? []).map(row => row.doneOn)
+    // The periods (once per week or longer) touching the month that are done: no „Nachtragen“ on their days.
+    const donePeriods = task.frequency === 'daily' || task.frequency === 'asNeeded'
+      ? []
+      : hygienePeriodsBetween(task.frequency, first, last).filter(period => done.some(day => period.from <= day && day <= period.to))
     const created = todayIso(new Date(task.createdAt))
     const open = task.archivedAt !== null
       ? []
       : hygieneOpenPeriods(task.frequency, first, last, done, today, { created, keptFrom: cutoff, closed })
           .map(period => ({ ...period, label: hygienePeriodLabel(task.frequency, period) }))
-    return { taskId: task.id, text: task.text, frequency: task.frequency, archived: task.archivedAt !== null, cells, open }
+    return {
+      taskId: task.id, text: task.text, frequency: task.frequency, archived: task.archivedAt !== null, cells, removed, open, done: donePeriods,
+    }
   }
 
   const areas = allAreas.flatMap((area) => {
@@ -513,6 +534,7 @@ export function hygieneMonth(db: Db, facilityId: number, year: number, month: nu
   return {
     year, month, facilityName: facility?.name ?? '',
     days: dates.map(date => ({ date, grey: closed(date) })),
+    backfill: { from: cutoff, to: today },
     areas,
     legend: [...legend].map(([key, name]) => ({ short: key.split('\u0000')[0]!, name }))
       .sort((a, b) => a.short.localeCompare(b.short, 'de') || a.name.localeCompare(b.name, 'de')),

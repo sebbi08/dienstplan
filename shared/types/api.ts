@@ -6373,8 +6373,17 @@ export interface HygieneMonthRowDto {
   /** Removed since (shown because it has ticks in the month). */
   archived: boolean
   cells: Partial<Record<IsoDate, HygieneMonthTickDto[]>>
+  /** The ticks taken back, by day: the cell's details on the page (never printed). */
+  removed: Partial<Record<IsoDate, HygieneMonthRemovedTickDto[]>>
   /** Periods (of the month or reaching into it, begun by today) without a tick: „offen“. */
   open: { from: IsoDate; to: IsoDate; label: string }[]
+  /** Periods (once per week or longer) touching the month with a tick: nothing to add after the fact on their days. */
+  done: { from: IsoDate; to: IsoDate }[]
+}
+
+/** A tick taken back: who took it back (the name as it was) and on which day. */
+export interface HygieneMonthRemovedTickDto extends HygieneMonthTickDto {
+  removed: { by: string; on: IsoDate }
 }
 
 /** „Hygieneplan“ → Monatsübersicht and its printout: per Bereich a table like the paper form. */
@@ -6387,6 +6396,8 @@ export interface HygieneMonthDto {
   areas: { id: number; name: string; archived: boolean; rows: HygieneMonthRowDto[] }[]
   /** Kürzel = Name of everyone who ticked in the month. */
   legend: { short: string; name: string }[]
+  /** The days „Nachtragen“ takes: from the oldest the Löschfrist keeps up to today. */
+  backfill: { from: IsoDate; to: IsoDate }
   /** Who can be named when ticking after the fact („Nachtragen“): the facility's staff employed in the month. */
   staff: { id: number; name: string }[]
 }

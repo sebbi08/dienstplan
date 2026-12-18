@@ -6722,9 +6722,10 @@ Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier, und
   abgehakt, kommt ein Hinweis und die Liste zeigt sofort, wer es war.
 - **Zurücknehmen:** das eigene, am Tablet gesetzte Häkchen am selben Tag; jedes Häkchen, wer selbst ein aktives
   Konto mit „Hygieneplan bearbeiten“ in dieser Einrichtung hat (das kein neues Passwort setzen muss). Im Büro nimmt die
-  Leitung ein Häkchen in der Monatsübersicht zurück (Kürzel antippen). Ein zurückgenommenes Häkchen **verschwindet aus
-  Tablet, Übersicht und Ausdruck**, bleibt aber mit „zurückgenommen von ‹Name› am ‹Zeitpunkt›“ gespeichert (Nachweis,
-  dass etwas entfernt wurde) und geht mit derselben Löschfrist.
+  Leitung ein Häkchen in der Monatsübersicht zurück (Kürzel antippen). Ein zurückgenommenes Häkchen **zählt nicht mehr**
+  und verschwindet vom Tablet und aus dem Ausdruck. In der Monatsübersicht im Büro bleibt es sichtbar: in den Details
+  der Zelle grau mit „zurückgenommen von ‹Name› am ‹Datum›“, eine sonst leere Zelle zeigt dafür ein graues „↺“. Es
+  geht mit derselben Löschfrist.
 - Der Hygieneplan schließt mit **„Schließen“**, **„Start“** und nach **2 Minuten ohne Berührung**; der Server will
   die PIN spätestens nach 15 Minuten wieder. Das Öffnen merkt sich der Server (je Tablet eines); nach dem Schließen,
   einer neuen PIN der Person oder dem Öffnen durch jemand anderen gilt es nicht mehr. Ohne Netz geht er nicht (anders als das Stempeln).
@@ -6736,8 +6737,12 @@ Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier, und
 - Monat wählen; je Bereich eine Tabelle: eine Zeile je Aufgabe (nach Häufigkeit gruppiert), eine Spalte je Tag.
   Wochenenden, Feiertage und Schließtage sind grau. In der Zelle steht das **Kürzel**; antippen zeigt Name, Uhrzeit
   und den Text der Aufgabe beim Abhaken (und „Zurücknehmen“).
-- **Nachtragen:** ein **leeres Feld** antippen (heute oder ein früherer Tag, nicht bei entfernten Aufgaben) öffnet
-  „Nachtragen für ‹Tag›“: **„Erledigt von“** (eine Person der Einrichtung, die in dem Monat beschäftigt ist),
+- **Nachtragen:** ein **leeres Feld** mit „+“ antippen öffnet „Nachtragen für ‹Tag›“. Das „+“ steht nur dort, wo ein
+  Häkchen noch möglich ist: heute oder ein früherer Tag, den die Löschfrist noch aufhebt (ältere Tage: „So weit zurück
+  kann nicht nachgetragen werden …“), nicht bei entfernten Aufgaben und nicht in einer Woche/einem Monat …, die schon
+  erledigt ist. Auf Tablets und Handys ist das „+“ blass zu sehen, am PC erscheint es beim Darüberfahren. Mit der
+  Tastatur ist je Zeile ein „+“ erreichbar, die Pfeiltasten wandern weiter. Der Dialog:
+  **„Erledigt von“** (eine Person der Einrichtung, die in dem Monat beschäftigt ist),
   **Uhrzeit (optional)**, **„Speichern“**. Das Häkchen zeigt das Kürzel der Person wie am Tablet; antippen zeigt dazu
   „nachgetragen von ‹Name› am ‹Datum›“. Es gilt dieselbe Regel wie am Tablet: je Zeitraum nur ein Häkchen („Das ist in
   diesem Zeitraum schon erledigt.“), nach Bedarf beliebig oft. Dafür braucht es „Hygieneplan bearbeiten“.

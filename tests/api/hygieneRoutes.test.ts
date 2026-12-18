@@ -109,6 +109,8 @@ describe('„Nachtragen“ and taking back in the office', () => {
   it('refuses a future day, another facility\'s task or employee, a removed task and a body without who', async () => {
     const body = { taskId: taskId('Türgriffe desinfizieren'), date: addDays(today, 1), employeeId: anna }
     expect(await refusal(() => call('backfill', leitung, { body }))).toEqual([400, 'hygiene_date_future'])
+    // Older than the Löschfrist keeps (2 years after the month by default).
+    expect(await refusal(() => call('backfill', leitung, { body: { ...body, date: addDays(today, -3 * 366) } }))).toEqual([400, 'hygiene_date_too_old'])
     expect(await refusal(() => call('backfill', leitung, { body: { ...body, date: yesterday, taskId: taskId('Türgriffe desinfizieren', krippe) } })))
       .toEqual([404, 'hygiene_task_not_found'])
     const stranger = addEmployee(db, 'Cora Krippe', { facilityId: krippe })

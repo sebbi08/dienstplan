@@ -5,11 +5,12 @@ import type { HygieneMonthDto, HygieneMonthRowDto, HygieneMonthTickDto } from '#
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
-import { hygieneTickText } from '~/utils/hygiene'
+import { hygieneCanBackfill, hygieneTickText } from '~/utils/hygiene'
 
 /**
  * „Hygieneplan“ (Mehr → Hygieneplan, „Hygieneplan bearbeiten“): the tab „Monatsübersicht“ – per Bereich the month like
- * the paper form, a tick taken back from its cell, one forgotten ticked after the fact from an empty cell („Nachtragen“:
+ * the paper form, a tick taken back from its cell (the cell's details still name it, greyed, with who took it back and
+ * when), one forgotten ticked after the fact from an empty cell („Nachtragen“:
  * who did it, optionally the time), „Drucken / PDF“ (/print/hygiene/<year>/<month>) – and the tab „Bereiche und Aufgaben“
  * (`?tab=plan`). Ticking itself happens at the tablet.
  */
@@ -49,7 +50,11 @@ const adding = ref<{ row: HygieneMonthRowDto; date: IsoDate } | null>(null)
 const addOpen = computed({ get: () => adding.value !== null, set: (open) => { if (!open) adding.value = null } })
 const addForm = reactive<{ employeeId: number | undefined; time: string }>({ employeeId: undefined, time: '' })
 const staffItems = computed(() => (data.value?.staff ?? []).map(person => ({ label: person.name, value: person.id })))
+/** The ticks of the selected cell taken back, and whether one can be added there after the fact. */
+const selectedRemoved = computed(() => (selected.value ? selected.value.row.removed[selected.value.date] ?? [] : []))
+const selectedCanAdd = computed(() => !!data.value && !!selected.value && hygieneCanBackfill(data.value, selected.value.row, selected.value.date))
 function startAdd(row: HygieneMonthRowDto, date: IsoDate) {
+  selected.value = null
   adding.value = { row, date }
   addForm.employeeId = undefined
   addForm.time = ''
@@ -109,12 +114,21 @@ async function undo(tick: HygieneMonthTickDto) {
       <template #body>
         <div v-if="selected" class="space-y-3">
           <p class="font-medium">{{ selected.row.text }}</p>
-          <ul class="divide-y divide-gray-100">
+          <ul v-if="selected.ticks.length" class="divide-y divide-gray-100">
             <li v-for="tick in selected.ticks" :key="tick.id" class="flex flex-wrap items-center gap-2 py-2">
               <span class="flex-1">{{ hygieneTickText(tick) }}</span>
               <UButton color="error" variant="outline" size="sm" :label="t.undo" @click="undo(tick)" />
             </li>
           </ul>
+          <template v-if="selectedRemoved.length">
+            <p class="text-sm font-semibold text-gray-500">{{ t.removedTitle }}</p>
+            <ul class="space-y-1 text-sm text-gray-500">
+              <li v-for="tick in selectedRemoved" :key="tick.id">{{ hygieneTickText(tick) }}</li>
+            </ul>
+          </template>
+          <div v-if="selectedCanAdd" class="flex justify-end">
+            <UButton icon="i-lucide-plus" color="neutral" variant="outline" :label="t.backfill" @click="startAdd(selected.row, selected.date)" />
+          </div>
         </div>
       </template>
     </UModal>

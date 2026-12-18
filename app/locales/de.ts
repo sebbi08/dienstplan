@@ -1579,6 +1579,9 @@ export const de = {
     noLegend: 'In diesem Monat wurde nichts abgehakt.',
     cellTitle: (name: string, time: string | null, text: string) => `${name}${time ? `, ${time}` : ''} – ${text}`,
     enteredNote: (name: string, date: string) => `nachgetragen von ${name} am ${date}`,
+    removedNote: (name: string, date: string) => `zurückgenommen von ${name} am ${date}`,
+    removedTitle: 'Zurückgenommen',
+    removedCell: 'Zurückgenommenes Häkchen ansehen',
     cellDialogTitle: (date: string) => `Abgehakt am ${date}`,
     monthHint: 'Graue Tage: Wochenende, Feiertag oder Schließtag. Gelb: Zeitraum ohne Häkchen (offen). Ein Kürzel antippen zeigt Name und Uhrzeit; ein leeres Feld antippen trägt nach.',
     /** „Nachtragen“: an empty cell of the overview. */
@@ -5518,6 +5521,7 @@ export const de = {
     hygiene_time_invalid: 'Bitte eine Uhrzeit wie 9:40 eingeben.',
     hygiene_time_future: 'Die Uhrzeit liegt in der Zukunft.',
     hygiene_date_future: 'Nachtragen geht nur für heute und frühere Tage.',
+    hygiene_date_too_old: 'So weit zurück kann nicht nachgetragen werden: Die Löschfrist des Hygieneplans hat diese Zeit schon erreicht.',
     hygiene_already_done: 'Das ist in diesem Zeitraum schon erledigt.',
     hygiene_undo_forbidden: 'Zurücknehmen kann nur, wer abgehakt hat (am selben Tag), oder wer den Hygieneplan bearbeiten darf.',
     signed_file_mismatch: 'Diese Datei ist nicht das gesendete Dokument. Bitte das Dokument in der App öffnen und dort unterschreiben.',
