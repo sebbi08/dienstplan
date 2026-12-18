@@ -19,7 +19,7 @@ const keysOf = (viewer: SettingsViewer) => visibleSettingsAreas(viewer).map(entr
 describe('visibleSettingsAreas', () => {
   it('shows the Träger every area and section', () => {
     expect(keysOf(provider)).toEqual([
-      ['facility', ['facilities', 'facility-hours', 'tablet', 'privacy']],
+      ['facility', ['facilities', 'facility-hours', 'tablet', 'hygiene', 'privacy']],
       ['groups', ['group-list']],
       ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules', 'warning-rules']],
       ['time', ['time-tracking']],
@@ -33,7 +33,7 @@ describe('visibleSettingsAreas', () => {
 
   it('hides the Träger-only sections from the Leitung (Löschfrist, Datensicherung, Urlaubsanträge); the facility cards show only her own', () => {
     expect(keysOf(leitung)).toEqual([
-      ['facility', ['facilities', 'facility-hours', 'tablet']],
+      ['facility', ['facilities', 'facility-hours', 'tablet', 'hygiene']],
       ['groups', ['group-list']],
       ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules', 'warning-rules']],
       ['time', ['time-tracking']],

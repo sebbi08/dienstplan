@@ -122,6 +122,9 @@ const PAGE_PERMISSIONS: readonly [prefix: string, key: PermissionKey | readonly 
   ['/admin/print/accidents', 'accidents.manage'],
   ['/admin/print/cash', 'cash.view'],
   ['/cash', 'cash.view'],
+  // „Hygieneplan“ (month overview, Bereiche und Aufgaben) and its printout; ticked at the tablet's start page only.
+  ['/hygiene', 'hygiene.edit'],
+  ['/print/hygiene', 'hygiene.edit'],
   // „Benutzer & Rechte“: Rechte und Rollen (the Träger sets the rights of the roles) is its tab /admin/users/rights;
   // /admin/rights, the old address, sends there.
   ['/admin/users/rights', 'rights.manage'],

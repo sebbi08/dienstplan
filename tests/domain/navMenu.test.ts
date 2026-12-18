@@ -22,9 +22,9 @@ describe('navMenu', () => {
     expect(menu.main[5]!.to).toBe('/team-meetings')
     expect(menu.main[7]!.to).toBe('/documents')
     // Schließzeiten and the leave planning (Kalender & Urlaub), Krankheitstage and Unfälle (Mitarbeitende, Kinder) and Rechte (Benutzer & Rechte) are tabs
-    // now; Kasse is monthly work.
-    expect(labels(menu.more)).toEqual(['Kontakte', 'Kasse', 'Benutzer & Rechte', 'Einstellungen'])
-    expect(menu.more.map(entry => entry.to)).toEqual(['/contacts', '/cash', '/admin/users', '/admin/settings'])
+    // now; Kasse and the Hygieneplan's month are monthly work.
+    expect(labels(menu.more)).toEqual(['Kontakte', 'Kasse', 'Hygieneplan', 'Benutzer & Rechte', 'Einstellungen'])
+    expect(menu.more.map(entry => entry.to)).toEqual(['/contacts', '/cash', '/hygiene', '/admin/users', '/admin/settings'])
     expect(menu.mine).toEqual([])
     expect(menu.mineCount).toBe(0)
   })
@@ -39,12 +39,12 @@ describe('navMenu', () => {
 
   it('adds „Datenschutz & Löschen“ under "Mehr" for the Träger only; „Benutzer & Rechte“ holds the rights as a tab', () => {
     const provider = navMenu({ ...base, ...as('provider') })
-    expect(labels(provider.more)).toEqual(['Kontakte', 'Kasse', 'Benutzer & Rechte', 'Einstellungen', 'Datenschutz & Löschen', 'Zugriffsprotokoll'])
-    expect(provider.more[2]!.to).toBe('/admin/users')
-    expect(provider.more[4]!.to).toBe('/admin/retention')
+    expect(labels(provider.more)).toEqual(['Kontakte', 'Kasse', 'Hygieneplan', 'Benutzer & Rechte', 'Einstellungen', 'Datenschutz & Löschen', 'Zugriffsprotokoll'])
+    expect(provider.more[3]!.to).toBe('/admin/users')
+    expect(provider.more[5]!.to).toBe('/admin/retention')
     expect(labels(navMenu(base).more)).not.toContain('Datenschutz & Löschen')
     // Mehr → Zugriffsprotokoll: the Träger's alone (accessLog.view, never granted).
-    expect(provider.more[5]!.to).toBe('/admin/access-log')
+    expect(provider.more[6]!.to).toBe('/admin/access-log')
     expect(labels(navMenu(base).more)).not.toContain('Zugriffsprotokoll')
     // Only the rights (no account management): the entry opens their tab.
     const rightsOnly = navMenu({ ...base, can: key => key === 'rights.manage' || key === 'settings.facility' })
@@ -252,10 +252,10 @@ describe('isEntryActive / isGroupActive', () => {
   it('matches the entry and pages below it', () => {
     expect(isEntryActive('/plan/2025/3', menu.main[0]!)).toBe(true)
     expect(isEntryActive('/my/plan/2025/3', menu.main[0]!)).toBe(false)
-    expect(isEntryActive('/admin/settings/groups/4', menu.more[3]!)).toBe(true)
+    expect(isEntryActive('/admin/settings/groups/4', menu.more[4]!)).toBe(true)
     expect(isEntryActive('/team-meetings/12', menu.main.at(-3)!)).toBe(true)
     expect(isEntryActive('/documents', menu.main.at(-1)!)).toBe(true)
-    expect(isEntryActive('/admin/settingsx', menu.more[3]!)).toBe(false)
+    expect(isEntryActive('/admin/settingsx', menu.more[4]!)).toBe(false)
     // The tabs belong to their entry: Schließzeiten and „Alle Anträge und Urlaube“ to „Kalender & Urlaub“, Krankheitstage
     // to Mitarbeiter, Rechte to Benutzer & Rechte.
     expect(isEntryActive('/admin/calendar/closures', menu.main.find(entry => entry.label === 'Kalender & Urlaub')!)).toBe(true)
@@ -263,7 +263,7 @@ describe('isEntryActive / isGroupActive', () => {
     expect(isEntryActive('/admin/employees/sick-days', menu.main.find(entry => entry.label === 'Mitarbeitende')!)).toBe(true)
     expect(isEntryActive('/admin/employees/signatures', menu.main.find(entry => entry.label === 'Mitarbeitende')!)).toBe(true)
     expect(isEntryActive('/admin/employees/accidents', menu.main.find(entry => entry.label === 'Mitarbeitende')!)).toBe(true)
-    expect(isEntryActive('/admin/users/rights', menu.more[2]!)).toBe(true)
+    expect(isEntryActive('/admin/users/rights', menu.more[3]!)).toBe(true)
   })
   it('marks "Mehr" and "Meins" active on their pages only', () => {
     expect(isGroupActive('/admin/users/rights', menu.more)).toBe(true)
@@ -307,7 +307,7 @@ describe('navMenu per role (unchanged by the permissions)', () => {
   // Schließzeiten, Krankheitstage and Rechte und Rollen are tabs of Kalender, Mitarbeiter and „Benutzer & Rechte“ now.
   const leitungMore: Pair[] = [
     // The address book (contacts.manage).
-    ['Kontakte', '/contacts'], ['Kasse', '/cash'],
+    ['Kontakte', '/contacts'], ['Kasse', '/cash'], ['Hygieneplan', '/hygiene'],
     ['Benutzer & Rechte', '/admin/users'], ['Einstellungen', '/admin/settings'],
   ]
   const providerMore: Pair[] = [...leitungMore, ['Datenschutz & Löschen', '/admin/retention'], ['Zugriffsprotokoll', '/admin/access-log']]

@@ -118,6 +118,11 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
       keywords: ['PIN', 'Sperrzeit', 'sperren', 'Vormerkungen', 'Warteliste', 'künftige Kinder', 'Terminal'],
     },
     {
+      // The Hygieneplan's Bereiche and tasks: on its own page (Mehr → Hygieneplan, tab „Bereiche und Aufgaben“).
+      key: 'hygiene', title: de.hygiene.title, permission: 'hygiene.edit', replaces: [], to: '/hygiene?tab=plan',
+      keywords: ['Hygiene', 'Hygieneplan', 'Reinigung', 'Putzplan', 'Küche', 'Aufgaben', 'täglich', 'wöchentlich', 'abhaken', 'erledigt'],
+    },
+    {
       // The Löschfristen (children, staff, applicants, cash), the Datensicherung and the Datenauskunft: on their own page.
       key: 'privacy', title: de.privacy.title, permission: 'retention.delete', replaces: ['retention', 'backup'],
       to: privacyPath('periods'),

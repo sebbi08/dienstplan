@@ -130,6 +130,8 @@ export function navMenu(viewer: NavViewer): NavMenu {
   ])
   // The cash books of the facility and its groups: monthly work, so under "Mehr" (the row holds „Dokumente“ now).
   const cash = shown([[can('cash.view'), entry(de.nav.cash, '/cash')]])
+  // „Hygieneplan“: the month overview and the Bereiche and tasks (ticked at the tablet), under „Mehr“.
+  const hygiene = shown([[can('hygiene.edit'), entry(de.nav.hygiene, '/hygiene')]])
   // "Dokumente": the tab „Vorlagen“ with the form templates (Bögen: staff talks, child observations, team meetings, accident
   // reports; formTemplates.manage) and the PDF forms (printTemplates.view), and „Wissen“ (knowledge.view, every
   // account). In the row for the managers (with its count), under "Meins" for Mitarbeiter (read only); the tablet reaches
@@ -159,9 +161,9 @@ export function navMenu(viewer: NavViewer): NavMenu {
 
   // The print templates alone make no office account: Mitarbeiter read them as well (the form templates do).
   // (Schließzeiten and Krankheitstage are tabs of „Kalender & Urlaub“ and „Mitarbeiter“ now; their keys still make an office account.)
-  const officeKeys = can('closures.manage') || can('employees.sickness') || cash.length > 0
+  const officeKeys = can('closures.manage') || can('employees.sickness') || cash.length > 0 || hygiene.length > 0
   if (office.length > 0 || officeKeys || adminMore.length > 0 || formsManager || can('calendar.edit')) {
-    const more = [...closuresOnly, ...contacts, ...cash, ...applicants, ...adminMore]
+    const more = [...closuresOnly, ...contacts, ...cash, ...hygiene, ...applicants, ...adminMore]
     // With office pages (Leitung, Träger): the everyday ones in the row, the rest under "Mehr"; linked to an employee
     // also the own pages under "Meins" (stamping on "Mein Dienstplan", leave requests, own appointments).
     const mine = viewer.employeeId !== null ? [myPlan, ...mySign, myLeave, myRequirements, ...myEmergency, myTalks, ...myAccidents] : []

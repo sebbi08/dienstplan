@@ -102,3 +102,25 @@ Unter **Mehr → Kontakte** steht das Adressbuch der Einrichtung: Behörden, Sch
 3. Leg bei **„Wer sieht ihn?“** fest, ob auch Mitarbeitende und das Tablet den Kontakt sehen.
 
 Kontakte sind Geschäftskontakte – trag hier keine Daten von Kindern, Eltern oder Mitarbeitenden ein.
+
+## Hygieneplan
+
+Der **Hygieneplan** ersetzt die Papierliste zum Abhaken: Bereiche wie **Gruppe** und **Küche** mit ihren Aufgaben,
+jede mit einer Häufigkeit (täglich, wöchentlich, monatlich, vierteljährlich, halbjährlich oder nach Bedarf). Es gibt
+**eine Liste für alle Gruppen** der Einrichtung.
+
+**Abhaken am Tablet:**
+
+1. Tippe auf der Startseite auf die Kachel **„Hygieneplan“**.
+2. Tippe deinen Namen an und gib deine PIN ein. Das Tablet wird dafür nicht aufgeschlossen.
+3. Wähle oben den Bereich. Die Aufgaben stehen nach **Heute**, **Diese Woche**, **Diesen Monat** … geordnet.
+4. Tippe bei einer erledigten Aufgabe auf **„Erledigt“**. Hast du sie früher erledigt, trag vorher die Uhrzeit ein.
+
+Danach steht dort zum Beispiel „Erledigt von A.B., 9:40“. Eine Woche zählt von Montag bis Sonntag. „Nach Bedarf“
+kannst du beliebig oft abhaken. Dein eigenes Häkchen nimmst du am selben Tag mit **„Zurücknehmen“** zurück. Der
+Hygieneplan schließt sich mit **„Schließen“** oder nach 2 Minuten ohne Berührung.
+
+**Im Büro** (Leitung und Träger) steht unter **Mehr → Hygieneplan** die **Monatsübersicht** wie auf dem Papier: je
+Aufgabe eine Zeile, je Tag eine Spalte, darin das Kürzel. Gelb sind Wochen, Monate oder Quartale ohne Häkchen
+(„offen“). **„Drucken / PDF“** druckt jeden Bereich auf eine Seite A4 quer. Im Reiter **„Bereiche und Aufgaben“**
+legst du Bereiche und Aufgaben an, änderst und sortierst sie. Was schon abgehakt wurde, bleibt in den alten Monaten.

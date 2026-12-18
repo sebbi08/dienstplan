@@ -165,3 +165,14 @@ Hattest du einen Arbeits- oder Wegeunfall?
 3. Speichere. Den Rest (zum Beispiel die Meldung an die Unfallkasse) erledigt die Leitung.
 
 Einen Unfall eines Kindes tragt ihr in der Kinderakte am Kita-Tablet ein („Unfallbericht ausfüllen“).
+
+## Hygieneplan am Tablet
+
+Erledigte Reinigungsaufgaben hakst du am Kita-Tablet ab:
+
+1. Tippe auf der Startseite auf **„Hygieneplan“**, dann auf deinen Namen, und gib deine PIN ein.
+2. Wähle oben den Bereich (zum Beispiel **Küche**).
+3. Tippe bei der Aufgabe auf **„Erledigt“**. Hast du sie früher erledigt, trag vorher die Uhrzeit ein.
+
+Was in dieser Woche oder diesem Monat schon erledigt ist, zeigt, wer es war. Ein Versehen nimmst du am selben Tag
+mit **„Zurücknehmen“** zurück. Danach **„Schließen“** antippen – nach 2 Minuten ohne Berührung schließt er von selbst.

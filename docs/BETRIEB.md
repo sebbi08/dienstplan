@@ -40,6 +40,7 @@ Du brauchst dafür einen Linux-Server mit installiertem **Docker** (inklusive �
 - [33. Dienstplan bearbeiten: Aufbau der Seite und Ausdruck](#33-dienstplan-bearbeiten-aufbau-der-seite-und-ausdruck)
 - [34. Zugriffsprotokoll](#34-zugriffsprotokoll)
 - [35. Anmeldung und Sicherheit](#35-anmeldung-und-sicherheit)
+- [36. Hygieneplan](#36-hygieneplan)
 
 ## 1. Dateien auf den Server bringen
 
@@ -452,6 +453,7 @@ freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
 - **Startseite, während jemand aufgeschlossen hat:** Oben steht der Knopf **„Sperren (‹Name›)“**, daneben
   **Notfallkontakte Team** (nur die Kolleginnen und Kollegen, die zugestimmt haben, und nur solange aufgeschlossen ist;
   ohne Aufschließen gibt es dafür die Kachel „Notfallkontakte Team“ mit Name und PIN, siehe *Notfallkontakte*).
+  Ebenfalls mit Name und PIN, ohne Aufschließen: die Kachel **„Hygieneplan“** zum Abhaken (Abschnitt 36).
   Unter **Kinder** geht **„Weiter als ‹Name›“** ohne PIN zurück zu den Kindern.
   - Die Startseite hält das Aufschließen **nicht** offen: Antippen, Tippen und Blättern dort zählen nicht als Bedienung
     (dort stempeln und unterschreiben alle). Die Sperrzeit läuft ab der letzten Bedienung auf den Kinderseiten, und die
@@ -1844,6 +1846,7 @@ am 14.12.2026 so beschlossen). Auch hier löscht die App **nichts von selbst**: 
 | „Zeiterfassung“ (8 Jahre, mindestens 2) | wie die Anwesenheiten, nach dem Monat des Tages | von Mitarbeitenden, die noch da sind: Stempelzeiten, ihre Korrekturen (Protokoll), die Notizen der Zeiterfassung, die Offline-Stempel des Tablets (auch die keiner bekannten Person) und das Änderungsprotokoll des Dienstplans (dessen Zeilen zählen nach der Einrichtung, in der sie entstanden sind: Wer die Einrichtung gewechselt hat, dessen alte Zeilen folgen der Frist der alten Einrichtung). **Nicht**: die Dienstplan-Einträge selbst, „im Dienst erkrankt“, Stundenkonto-Buchungen, Wochenstunden, Urlaub – siehe unten |
 | „Teamsitzungen“ (3 Jahre) | nach dem Monat des Sitzungstages | die Sitzung mit Protokoll, Teilnehmenden und ihren Lesebestätigungen |
 | „Gruppenbuch“ (3 Jahre) | nach dem Monat der Woche (ihr Montag zählt) bzw. des Tages | Wochenthemen, „Was haben wir gemacht“ der Tage und das Änderungsprotokoll des Gruppenbuchs aller Gruppen der Einrichtung |
+| „Hygieneplan“ (2 Jahre) | nach dem Monat des Tages, an dem abgehakt wurde | die Häkchen des Hygieneplans (Abschnitt 36) mit Name, Uhrzeit und Aufgabentext; die Bereiche und Aufgaben selbst bleiben |
 
 - **Einstellen:** *Mehr → Datenschutz & Löschen → Fristen*, im Kasten der Einrichtung unter **„Kinder und
   Mitarbeitende, die noch da sind“** (nur der Träger ändert, die Leitung liest). Jede Frist gilt **je Einrichtung**;
@@ -4987,7 +4990,7 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   ist, Abschnitt 28) und **Dokumente** (Vorlagen und Wissen, mit
   der Zahl der Einträge zum Bestätigen). Seltener Gebrauchtes liegt unter **Mehr**: **Kontakte** (die Leitung nur,
   solange „Kontakte: ansehen“ für sie an ist, Abschnitt 28),
-  **Kasse**, **Benutzer & Rechte**, **Einstellungen** und (nur der Träger) **Datenschutz & Löschen** und
+  **Kasse**, **Hygieneplan** (wer „Hygieneplan bearbeiten“ hat, Abschnitt 36), **Benutzer & Rechte**, **Einstellungen** und (nur der Träger) **Datenschutz & Löschen** und
   **Zugriffsprotokoll** (Abschnitt 34); wer
   „Bewerbungen & Hospitationen“ sehen darf, aber nicht die Liste der Mitarbeitenden, findet sie ebenfalls dort.
   **Passwort ändern** und **Abmelden** stehen bei jedem am Ende des Menüs. Unter **Passwort ändern** setzt oder
@@ -6674,3 +6677,69 @@ Davon merkt im Alltag niemand etwas:
   und Zurücksetzen); ein Umzug der App auf ein neues Handy ohne Träger ist nicht vorgesehen.
 - Die Uhr des Servers muss stimmen (die Codes hängen an der Uhrzeit; eine Minute Abweichung ist erlaubt).
 - Startet die Einrichtung zweimal (zwei Fenster), gilt nur der zuletzt angezeigte QR-Code.
+
+## 36. Hygieneplan
+
+Der Hygieneplan ersetzt die Papierliste „Hygieneplan“ (Blätter „Gruppe“ und „Küche“): Die Einrichtung hat **Bereiche**
+mit **Aufgaben**, jede mit einer **Häufigkeit** – täglich, wöchentlich, monatlich, vierteljährlich, halbjährlich oder
+nach Bedarf. Es gibt **eine Liste für alle Gruppen** der Einrichtung (keine eigene je Gruppe). Abgehakt wird am
+Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier.
+
+### Bereiche und Aufgaben (Mehr → Hygieneplan → „Bereiche und Aufgaben“)
+
+- Jede Einrichtung bekam beim Update (und bekommt beim Anlegen) einmal die Vorlage des Papierplans: **Gruppe** (24
+  Aufgaben) und **Küche** (22 Aufgaben), mit den Texten und Häufigkeiten von dort („vierteljährlich und nach Bedarf“
+  als vierteljährlich, „nach Benutzung“ als nach Bedarf). Wer alle Bereiche entfernt, bekommt die Vorlage **nicht**
+  wieder.
+- **Bereich hinzufügen**, **Umbenennen**, mit ▲/▼ sortieren, **Bereich entfernen** (mit allen seinen Aufgaben).
+- **Aufgabe hinzufügen** (Text und Häufigkeit), **ändern** (Text, Häufigkeit, auch in einen anderen Bereich
+  verschieben – dort ans Ende), mit ▲/▼ sortieren, **entfernen**.
+- Entfernen heißt: verschwindet vom Tablet und aus künftigen Monaten. **Was schon abgehakt wurde, bleibt** in den
+  alten Monaten (die entfernte Aufgabe steht dort mit „(entfernt)“). Jedes Häkchen behält den **Text der Aufgabe, wie
+  er beim Abhaken war** – eine spätere Änderung des Textes ändert alte Häkchen nicht.
+- Dazu braucht es das Recht **„Hygieneplan bearbeiten“** (Rechte und Rollen, Bereich Verwaltung; voreingestellt
+  Leitung und Träger). Unter *Einstellungen → Einrichtung* führt die Karte „Hygieneplan“ dorthin.
+
+### Abhaken am Tablet
+
+- Auf der Startseite des Tablets die Kachel **„Hygieneplan“**: Namen antippen, PIN eingeben, **„Hygieneplan
+  öffnen“**. Das Tablet wird dafür **nicht aufgeschlossen** (die Kinderdaten bleiben zu). Öffnen darf jede Person, die
+  heute mit PIN auf der Liste des Tablets steht – auch Aushilfen aus einer anderen Einrichtung, die heute hier
+  eingeplant sind. Eine falsche PIN zählt wie beim Stempeln (nach 5 falschen Versuchen ist die PIN gesperrt). Öffnet
+  eine andere Person den Hygieneplan, endet ein Aufschließen der Kinder, das noch auf der Startseite stand.
+- Oben die Bereiche als Reiter, darunter die Aufgaben nach **Heute**, **Diese Woche**, **Diesen Monat**, **Dieses
+  Vierteljahr**, **Dieses Halbjahr** und **Nach Bedarf**. Die Zeiträume sind Kalenderzeiträume: die Woche von Montag
+  bis Sonntag, der Monat, das Quartal (Januar–März …), das Halbjahr (Januar–Juni, Juli–Dezember).
+- **„Erledigt“** hakt die Aufgabe jetzt ab; wer sie früher erledigt hat, trägt vorher die **Uhrzeit** ein (nicht in
+  der Zukunft). Danach steht dort „Erledigt von ‹Kürzel›, 9:40“ (das Kürzel der Person, ohne eigenes Kürzel die
+  Anfangsbuchstaben wie „A.B.“). Eine Aufgabe mit Zeitraum lässt sich darin **nur einmal** abhaken; was noch fehlt,
+  steht mit „offen“. **Nach Bedarf** lässt sich beliebig oft abhaken und ist nie offen.
+- **Zurücknehmen:** das eigene Häkchen am selben Tag; jedes Häkchen, wer selbst ein Konto mit „Hygieneplan
+  bearbeiten“ in dieser Einrichtung hat. Im Büro nimmt die Leitung ein Häkchen in der Monatsübersicht zurück (Kürzel
+  antippen).
+- Der Hygieneplan schließt mit **„Schließen“**, **„Start“** und nach **2 Minuten ohne Berührung**; der Server will
+  die PIN spätestens nach 15 Minuten wieder. Ohne Netz geht er nicht (anders als das Stempeln).
+- Im **Zugriffsprotokoll** steht jedes Öffnen als „Am Tablet mit PIN geöffnet“ mit „Hygieneplan geöffnet (Name und
+  PIN)“ und jede falsche PIN – nicht jedes einzelne Häkchen.
+
+### Monatsübersicht und Ausdruck (Mehr → Hygieneplan)
+
+- Monat wählen; je Bereich eine Tabelle: eine Zeile je Aufgabe (nach Häufigkeit gruppiert), eine Spalte je Tag.
+  Wochenenden, Feiertage und Schließtage sind grau. In der Zelle steht das **Kürzel**; antippen zeigt Name, Uhrzeit
+  und den Text der Aufgabe beim Abhaken (und „Zurücknehmen“).
+- Wochen, Monate, Quartale und Halbjahre **ohne Häkchen**, die schon begonnen haben, sind **gelb** und stehen in der
+  letzten Spalte („offen: KW 50, KW 51“). Tägliche Aufgaben werden nicht als offen markiert (an Schließtagen wird ja
+  nicht geputzt).
+- **„Drucken / PDF“**: A4 quer, **jeder Bereich auf einer eigenen Seite** mit der Überschrift „Hygieneplan: ‹Bereich› –
+  ‹Monat Jahr› – ‹Einrichtung›“ und der Legende „Kürzel = Name“.
+
+### Datenschutz und Löschen
+
+- Ein Häkchen speichert Aufgabe (Text), Tag, Uhrzeit und wer (Name, Kürzel). Es steht in der **Datenauskunft** der
+  Person unter „Eigene Bearbeitungen“. Wird eine ausgeschiedene Person ganz gelöscht, bleiben ihre Häkchen mit dem
+  Namen stehen (wie die Teilnehmenden einer Teamsitzung), bis die Frist sie löscht.
+- **Löschfrist „Hygieneplan“** (voreingestellt **2 Jahre** nach dem Ende des Monats, je Einrichtung einstellbar unter
+  *Mehr → Datenschutz & Löschen → Fristen*). Die Vorgabe ist ein Vorschlag – das Gesundheitsamt oder der eigene
+  Hygieneplan können eine andere Aufbewahrung verlangen. Fällige Monate stehen unter „Jetzt löschbar“ als „alter
+  Hygieneplan“; die App löscht nichts von selbst.
+- Die Datensicherung enthält den Hygieneplan wie alle anderen Daten.

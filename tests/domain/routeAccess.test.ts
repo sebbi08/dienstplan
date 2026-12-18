@@ -64,6 +64,8 @@ const OFFICE = [
   '/admin/settings/roster', '/admin/settings/roster/week-templates/1', '/admin/sick-days', '/admin/time', '/admin/users', '/cash', '/cash/1/2026/10',
   // The proof of reading of an entry of „Wissen“ (knowledge.manage).
   '/print/knowledge/1',
+  // „Hygieneplan“ and its printout (hygiene.edit; ticked at the tablet's start page only).
+  '/hygiene', '/print/hygiene/2026/10',
 ]
 /** The tablet's start page: the terminal routes answer only the tablet, so every account goes to the start page. */
 const TABLET_ONLY = '/terminal'

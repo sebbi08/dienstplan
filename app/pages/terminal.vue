@@ -5,7 +5,7 @@ import { PIN_LENGTH } from '#shared/domain/pin'
 import { SIGN_UNLOCK_IDLE_MS } from '#shared/domain/signRequests'
 import { formatTime } from '#shared/domain/time'
 import type {
-  ContactsDto, MySignRequestsDto, StampAction, TabletStaffEmergencyDto, TabletStaffEmergencyOpenDto, TabletUnlockStatusDto, TerminalPersonDto,
+  ContactsDto, HygieneTabletDto, MySignRequestsDto, StampAction, TabletStaffEmergencyDto, TabletStaffEmergencyOpenDto, TabletUnlockStatusDto, TerminalPersonDto,
   TimeRecordDto,
 } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -17,7 +17,7 @@ import { CHILD_COUNTS_PATH } from '~/utils/routeAccess'
 import { startPageUnlockAction } from '~/utils/tabletLock'
 import { tabletStartTiles } from '~/utils/tabletStart'
 
-type Mode = 'start' | 'stamp' | 'children' | 'sign' | 'emergency'
+type Mode = 'start' | 'stamp' | 'children' | 'sign' | 'emergency' | 'hygiene'
 /** A person of the list; clockedIn null = not known (the list kept for stamping without network has names only). */
 type Person = Omit<TerminalPersonDto, 'clockedIn'> & { clockedIn: boolean | null }
 
@@ -112,10 +112,13 @@ onMounted(() => {
   // signing left from before a reload.
   void checkUnlockOnStartPage()
   lockSigning()
+  // A „Hygieneplan“ left open before a reload closes as well.
+  if (onTablet.value) void lockHygiene()
   if (onTablet.value) offlineStamps.registerShell()
 })
 onBeforeUnmount(() => {
   if (signer.value) lockSigning()
+  if (hygiene.value) void lockHygiene()
   clearTimeout(emergencyTimer)
   unmounted = true
   clearInterval(poll)
@@ -129,6 +132,10 @@ onBeforeUnmount(() => {
 function setMode(next: Mode) {
   backToList()
   hideEmergency()
+  if (hygiene.value) {
+    hygiene.value = null
+    void lockHygiene()
+  }
   mode.value = next
   if (signer.value) lockSigning()
   signer.value = null
@@ -225,13 +232,29 @@ function hideEmergency() {
   emergency.value = null
 }
 
+/**
+ * „Hygieneplan“: a person of the tablet's list enters their PIN and ticks tasks right here – the tablet is not unlocked
+ * for it (the server only remembers who, at most 15 minutes). It closes with „Schließen“, „Start“ and after 2 minutes
+ * without a touch (components/terminal/HygienePlan.vue).
+ */
+const hygiene = ref<HygieneTabletDto | null>(null)
+function lockHygiene() {
+  return $fetch<unknown>('/api/terminal/hygiene/lock', { method: 'POST' }).catch(() => {})
+}
+
 /** The title and the line above the names, by mode. */
+type PinMode = 'children' | 'sign' | 'emergency' | 'hygiene'
 const modeTitle = computed(() => ({
-  children: de.terminal.childrenTitle, sign: de.signRequests.tabletTitle, emergency: de.staffEmergency.tabletTitle,
-}[mode.value as 'children' | 'sign' | 'emergency'] ?? de.terminal.title))
+  children: de.terminal.childrenTitle, sign: de.signRequests.tabletTitle, emergency: de.staffEmergency.tabletTitle, hygiene: de.hygiene.title,
+}[mode.value as PinMode] ?? de.terminal.title))
 const chooseText = computed(() => ({
   children: de.terminal.chooseChildren, sign: de.signRequests.tabletChoose, emergency: de.staffEmergency.startChoose,
-}[mode.value as 'children' | 'sign' | 'emergency'] ?? de.terminal.choose))
+  hygiene: de.hygiene.startChoose,
+}[mode.value as PinMode] ?? de.terminal.choose))
+/** The button under the PIN pad of the modes that open something with name and PIN. */
+const pinButton = computed(() => ({
+  children: de.terminal.unlock, sign: de.signRequests.tabletUnlock, emergency: de.staffEmergency.show, hygiene: de.hygiene.show,
+}[mode.value as PinMode] ?? null))
 
 function choose(person: Person) {
   epoch++
@@ -336,6 +359,15 @@ async function openChildren() {
       showEmergency(answer)
       return
     }
+    if (target === 'hygiene') {
+      const answer = await $fetch<HygieneTabletDto>('/api/terminal/hygiene/open', { method: 'POST', body: { employeeId: person.employeeId, pin: pin.value } })
+      endOthersUnlock(person.employeeId)
+      if (isStale()) return void lockHygiene()
+      hygiene.value = answer
+      chosenId.value = null
+      pin.value = ''
+      return
+    }
     if (forSigning) {
       await $fetch<unknown>('/api/terminal/sign-requests/unlock', { method: 'POST', body: { employeeId: person.employeeId, pin: pin.value } })
       endOthersUnlock(person.employeeId)
@@ -357,10 +389,10 @@ async function openChildren() {
   }
   catch (caught) {
     if (isStale()) return
-    // The child records (and the emergency contacts) are online only.
+    // The child records (and the emergency contacts and the Hygieneplan) are online only.
     if (isServerUnreachable(caught)) {
       offlineStamps.noteUnreachable()
-      failure.value = target === 'emergency' ? de.staffEmergency.offline : de.terminal.childrenOffline
+      failure.value = target === 'emergency' ? de.staffEmergency.offline : target === 'hygiene' ? de.hygiene.offline : de.terminal.childrenOffline
     }
     else failure.value = pinFailureText(caught)
     pin.value = ''
@@ -460,6 +492,9 @@ async function openChildren() {
         <UButton size="xl" color="neutral" variant="outline" icon="i-lucide-x" :label="de.staffEmergency.close" @click="setMode('start')" />
       </section>
 
+      <!-- „Hygieneplan“ after name and PIN: tick tasks here, the tablet stays locked. -->
+      <TerminalHygienePlan v-else-if="mode === 'hygiene' && hygiene" :plan="hygiene" @close="setMode('start')" />
+
       <template v-else-if="!chosen">
         <!-- Unlocked already (the start page keeps the unlock): on to the children without the PIN. -->
         <template v-if="mode === 'children' && unlockedName">
@@ -491,8 +526,8 @@ async function openChildren() {
             <p v-if="failure" class="text-sm text-red-600">{{ failure }}</p>
           </TerminalPinPad>
           <UButton
-            v-if="mode === 'children' || mode === 'sign' || mode === 'emergency'" block size="xl" :disabled="pin.length !== PIN_LENGTH || busy" :loading="busy"
-            :label="mode === 'sign' ? de.signRequests.tabletUnlock : mode === 'emergency' ? de.staffEmergency.show : de.terminal.unlock" @click="openChildren"
+            v-if="pinButton" block size="xl" :disabled="pin.length !== PIN_LENGTH || busy" :loading="busy"
+            :label="pinButton" @click="openChildren"
           />
           <div v-else-if="bothActions" class="grid grid-cols-2 gap-2">
             <UButton
