@@ -23,7 +23,7 @@ const LEFT_ON = '2026-03-15'
 const IMMEDIATE = [
   'employee_emergency_contacts.employee_id', 'employee_emergency_contact_log.employee_id', 'employee_emergency_consent.employee_id',
   'employee_emergency_consent_log.employee_id',
-  'leave_requests.employee_id', 'notifications.employee_id', 'form_editors.employee_id', 'child_form_pdf_editors.employee_id', 'form_reads.employee_id', 'terminal_unlocks.employee_id', 'sign_unlocks.employee_id', 'week_template_entries.employee_id',
+  'leave_requests.employee_id', 'notifications.employee_id', 'form_editors.employee_id', 'child_form_pdf_editors.employee_id', 'form_reads.employee_id', 'terminal_unlocks.employee_id', 'sign_unlocks.employee_id', 'hygiene_sessions.employee_id', 'week_template_entries.employee_id',
   'children.key_educator_id', 'child_development_docs.done_by_employee_id', 'child_parent_meetings.created_by_employee_id',
   'child_notes.educator_employee_id', 'child_notes.created_by_employee_id', 'forms.created_by_employee_id',
   'form_attachments.uploaded_by_employee_id',
@@ -67,6 +67,7 @@ const ACCIDENTS = 'forms.employee_id'
 const PARTICIPANTS = 'team_meeting_participants.employee_id'
 /** In no category either: a tick of the Hygieneplan keeps who did it until the employee row goes (then null, the name stays). */
 const HYGIENE = 'hygiene_ticks.employee_id'
+const HYGIENE_REMOVED = 'hygiene_ticks.removed_by_employee_id'
 /** A request to sign sent from the person's file: it goes with the category of the folder it came from (here „Vertrag“). */
 const SENT_FROM = 'sign_requests.source_employee_id'
 const ALL_FOLDERS = ['application', 'contract', 'correspondence', 'measures', 'qualifications', 'required', 'salary']
@@ -154,7 +155,7 @@ beforeEach(() => {
 describe('the deletion categories of a left employee', () => {
   it('seeds every column that references employees, and each one belongs to a category', () => {
     const columns = employeeColumns(db).map(({ table, column }) => `${table}.${column}`).sort()
-    expect(columns).toEqual([...IMMEDIATE, INSPECTION, INSPECTION_LOG, PAYROLL, ...TIME, ...ASSESSMENT, BEM, MATERNITY, ADJUSTMENTS, DOCUMENTS, ACCIDENTS, PARTICIPANTS, HYGIENE, SENT_FROM].sort())
+    expect(columns).toEqual([...IMMEDIATE, INSPECTION, INSPECTION_LOG, PAYROLL, ...TIME, ...ASSESSMENT, BEM, MATERNITY, ADJUSTMENTS, DOCUMENTS, ACCIDENTS, PARTICIPANTS, HYGIENE, HYGIENE_REMOVED, SENT_FROM].sort())
     expect(nonZero(columns)).toEqual(columns)
     expect(adjustments(tina, true)).toBe(1)
     expect(adjustments(tina, false)).toBe(1)
@@ -257,7 +258,7 @@ describe('the deletion categories of a left employee', () => {
     expect(documentFolders(db, tina)).toEqual([])
     expect(documentFolders(db, ben)).toEqual(ALL_FOLDERS)
     expect(row(tina)).toBeDefined()
-    expect(nonZero([PARTICIPANTS, HYGIENE])).toEqual([PARTICIPANTS, HYGIENE])
+    expect(nonZero([PARTICIPANTS, HYGIENE, HYGIENE_REMOVED])).toEqual([PARTICIPANTS, HYGIENE, HYGIENE_REMOVED])
     expect(db.transaction(tx => deleteEmployeeRow(tx, tina))).toBe(1)
     expect(row(tina)).toBeUndefined()
     expect(Object.entries(refs(tina)).filter(([, n]) => n > 0)).toEqual([])

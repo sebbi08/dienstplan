@@ -11,7 +11,7 @@ import {
   contactTargets, dayNotes, earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog,
   employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees,
   employeeTrainings, entries, eventTrainingDays, facilityNotes, formAttachments, formEditors, formReads, formRevisions, forms,
-  groupBookChanges, groupDayNotes, groupWeekNotes, helpOuts, hygieneTicks, ifsgDocuments, infoVisits, knowledgeConfirmations, knowledgeEntries,
+  groupBookChanges, groupDayNotes, groupWeekNotes, helpOuts, hygieneSessions, hygieneTicks, ifsgDocuments, infoVisits, knowledgeConfirmations, knowledgeEntries,
   leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, longAbsences, maternityCases, monthPlans,
   notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps, printTemplates, releaseSnapshots,
   requiredInspectionLog, requiredInspections, schoolDistrictLists, schoolDistricts, setupHidden, signRequestRecipients, signRequests,
@@ -996,6 +996,12 @@ export const ACTOR_COLUMNS: ActorColumn[] = [
   { table: signUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet zum Unterschreiben aufgeschlossen (gerade offen)', about: null },
   // Hygieneplan: a task ticked as done at the tablet (the task's text as it was is in the row).
   { table: hygieneTicks, column: 'employeeId', target: 'employee', what: 'Hygieneplan: Aufgabe als erledigt abgehakt', about: null },
+  // … ticked after the fact in the office („Nachtragen“) by the account …
+  { table: hygieneTicks, column: 'enteredByUserId', target: 'user', what: 'Hygieneplan: Häkchen nachgetragen', about: null },
+  // … and taken back (the row stays as a trace): at the tablet by the person, in the office by the account.
+  { table: hygieneTicks, column: 'removedByEmployeeId', target: 'employee', what: 'Hygieneplan: Häkchen zurückgenommen', about: null },
+  { table: hygieneTicks, column: 'removedByUserId', target: 'user', what: 'Hygieneplan: Häkchen zurückgenommen', about: null },
+  { table: hygieneSessions, column: 'employeeId', target: 'employee', what: 'Hygieneplan am Tablet geöffnet (gerade offen)', about: null },
 ]
 
 /**
@@ -1010,6 +1016,10 @@ export const EXCLUDED_COLUMNS: { table: SQLiteTable; column: string; reason: str
   {
     table: signUnlocks, column: 'terminalUserId', kinds: [],
     reason: 'das Konto des Stempel-Tablets (kein Mensch); das Aufschließen selbst steht unter „Eigene Bearbeitungen“',
+  },
+  {
+    table: hygieneSessions, column: 'terminalUserId', kinds: [],
+    reason: 'das Konto des Stempel-Tablets (kein Mensch); das Öffnen des Hygieneplans steht unter „Eigene Bearbeitungen“',
   },
   {
     table: staffLists, column: 'employeeIds', kinds: ['employee'],

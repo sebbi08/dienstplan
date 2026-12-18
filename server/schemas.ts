@@ -1454,3 +1454,5 @@ export const hygieneTaskSchema = z.object({
 })
 /** „Erledigt“ at the tablet: the task and, optionally, the time it was done („9:40“; empty: now). */
 export const hygieneTickSchema = z.object({ taskId: z.number().int().positive(), time: z.string().max(10).nullish() })
+/** „Nachtragen“ in the office: the task, the day, who did it and optionally the time. */
+export const hygieneBackfillSchema = hygieneTickSchema.extend({ date: isoDate, employeeId: z.number().int().positive() })

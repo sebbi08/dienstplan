@@ -6683,7 +6683,7 @@ Davon merkt im Alltag niemand etwas:
 Der Hygieneplan ersetzt die Papierliste „Hygieneplan“ (Blätter „Gruppe“ und „Küche“): Die Einrichtung hat **Bereiche**
 mit **Aufgaben**, jede mit einer **Häufigkeit** – täglich, wöchentlich, monatlich, vierteljährlich, halbjährlich oder
 nach Bedarf. Es gibt **eine Liste für alle Gruppen** der Einrichtung (keine eigene je Gruppe). Abgehakt wird am
-Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier.
+Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier, und Vergessenes lässt sich dort nachtragen.
 
 ### Bereiche und Aufgaben (Mehr → Hygieneplan → „Bereiche und Aufgaben“)
 
@@ -6697,6 +6697,10 @@ Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier.
 - Entfernen heißt: verschwindet vom Tablet und aus künftigen Monaten. **Was schon abgehakt wurde, bleibt** in den
   alten Monaten (die entfernte Aufgabe steht dort mit „(entfernt)“). Jedes Häkchen behält den **Text der Aufgabe, wie
   er beim Abhaken war** – eine spätere Änderung des Textes ändert alte Häkchen nicht.
+- **Achtung:** Die Zeile der Monatsübersicht zeigt immer den **heutigen** Text, die heutige Häufigkeit und den heutigen
+  Bereich der Aufgabe – auch in alten Monaten. Wer eine Aufgabe von wöchentlich auf monatlich stellt oder in einen
+  anderen Bereich schiebt, ändert damit, wie alte Monate (und ihr Ausdruck) aussehen und was dort „offen“ ist. Für eine
+  wirklich andere Aufgabe besser die alte entfernen und eine neue anlegen.
 - Dazu braucht es das Recht **„Hygieneplan bearbeiten“** (Rechte und Rollen, Bereich Verwaltung; voreingestellt
   Leitung und Träger). Unter *Einstellungen → Einrichtung* führt die Karte „Hygieneplan“ dorthin.
 
@@ -6712,13 +6716,18 @@ Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier.
   bis Sonntag, der Monat, das Quartal (Januar–März …), das Halbjahr (Januar–Juni, Juli–Dezember).
 - **„Erledigt“** hakt die Aufgabe jetzt ab; wer sie früher erledigt hat, trägt vorher die **Uhrzeit** ein (nicht in
   der Zukunft). Danach steht dort „Erledigt von ‹Kürzel›, 9:40“ (das Kürzel der Person, ohne eigenes Kürzel die
-  Anfangsbuchstaben wie „A.B.“). Eine Aufgabe mit Zeitraum lässt sich darin **nur einmal** abhaken; was noch fehlt,
-  steht mit „offen“. **Nach Bedarf** lässt sich beliebig oft abhaken und ist nie offen.
-- **Zurücknehmen:** das eigene Häkchen am selben Tag; jedes Häkchen, wer selbst ein Konto mit „Hygieneplan
-  bearbeiten“ in dieser Einrichtung hat. Im Büro nimmt die Leitung ein Häkchen in der Monatsübersicht zurück (Kürzel
-  antippen).
+  Anfangsbuchstaben wie „A.B.“). Über dem Uhrzeit-Feld steht sichtbar „Uhrzeit (optional, leer = jetzt)“. Eine Aufgabe
+  mit Zeitraum lässt sich darin **nur einmal** abhaken; was noch fehlt, steht mit „offen“. **Nach Bedarf** lässt sich
+  beliebig oft abhaken und ist nie offen. Hat jemand anderes (z. B. an einem zweiten Tablet) die Aufgabe gerade
+  abgehakt, kommt ein Hinweis und die Liste zeigt sofort, wer es war.
+- **Zurücknehmen:** das eigene, am Tablet gesetzte Häkchen am selben Tag; jedes Häkchen, wer selbst ein aktives
+  Konto mit „Hygieneplan bearbeiten“ in dieser Einrichtung hat (das kein neues Passwort setzen muss). Im Büro nimmt die
+  Leitung ein Häkchen in der Monatsübersicht zurück (Kürzel antippen). Ein zurückgenommenes Häkchen **verschwindet aus
+  Tablet, Übersicht und Ausdruck**, bleibt aber mit „zurückgenommen von ‹Name› am ‹Zeitpunkt›“ gespeichert (Nachweis,
+  dass etwas entfernt wurde) und geht mit derselben Löschfrist.
 - Der Hygieneplan schließt mit **„Schließen“**, **„Start“** und nach **2 Minuten ohne Berührung**; der Server will
-  die PIN spätestens nach 15 Minuten wieder. Ohne Netz geht er nicht (anders als das Stempeln).
+  die PIN spätestens nach 15 Minuten wieder. Das Öffnen merkt sich der Server (je Tablet eines); nach dem Schließen,
+  einer neuen PIN der Person oder dem Öffnen durch jemand anderen gilt es nicht mehr. Ohne Netz geht er nicht (anders als das Stempeln).
 - Im **Zugriffsprotokoll** steht jedes Öffnen als „Am Tablet mit PIN geöffnet“ mit „Hygieneplan geöffnet (Name und
   PIN)“ und jede falsche PIN – nicht jedes einzelne Häkchen.
 
@@ -6727,16 +6736,27 @@ Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier.
 - Monat wählen; je Bereich eine Tabelle: eine Zeile je Aufgabe (nach Häufigkeit gruppiert), eine Spalte je Tag.
   Wochenenden, Feiertage und Schließtage sind grau. In der Zelle steht das **Kürzel**; antippen zeigt Name, Uhrzeit
   und den Text der Aufgabe beim Abhaken (und „Zurücknehmen“).
+- **Nachtragen:** ein **leeres Feld** antippen (heute oder ein früherer Tag, nicht bei entfernten Aufgaben) öffnet
+  „Nachtragen für ‹Tag›“: **„Erledigt von“** (eine Person der Einrichtung, die in dem Monat beschäftigt ist),
+  **Uhrzeit (optional)**, **„Speichern“**. Das Häkchen zeigt das Kürzel der Person wie am Tablet; antippen zeigt dazu
+  „nachgetragen von ‹Name› am ‹Datum›“. Es gilt dieselbe Regel wie am Tablet: je Zeitraum nur ein Häkchen („Das ist in
+  diesem Zeitraum schon erledigt.“), nach Bedarf beliebig oft. Dafür braucht es „Hygieneplan bearbeiten“.
 - Wochen, Monate, Quartale und Halbjahre **ohne Häkchen**, die schon begonnen haben, sind **gelb** und stehen in der
   letzten Spalte („offen: KW 50, KW 51“). Tägliche Aufgaben werden nicht als offen markiert (an Schließtagen wird ja
-  nicht geputzt).
+  nicht geputzt). **Nicht offen** ist ein Zeitraum, der endete, bevor es die Aufgabe gab (beim Update kommen also die
+  Wochen davor nicht gelb), einer, der vor dem Ältesten beginnt, was die Löschfrist noch aufhebt, und einer, an dem
+  die Einrichtung an **jedem** Tag zu hatte (Wochenende, Feiertag, Schließzeit – z. B. die Weihnachtswoche). Eine Woche
+  über den Jahres- oder Halbjahreswechsel zählt ganz: ein Häkchen am Montag, 28.12., gilt auch in der
+  Januar-Übersicht.
 - **„Drucken / PDF“**: A4 quer, **jeder Bereich auf einer eigenen Seite** mit der Überschrift „Hygieneplan: ‹Bereich› –
-  ‹Monat Jahr› – ‹Einrichtung›“ und der Legende „Kürzel = Name“.
+  ‹Monat Jahr› – ‹Einrichtung›“ und der Legende „Kürzel = Name“. Ein ganzer Monat passt auf die Breite; lange
+  Aufgaben und „offen: …“ brechen um.
 
 ### Datenschutz und Löschen
 
-- Ein Häkchen speichert Aufgabe (Text), Tag, Uhrzeit und wer (Name, Kürzel). Es steht in der **Datenauskunft** der
-  Person unter „Eigene Bearbeitungen“. Wird eine ausgeschiedene Person ganz gelöscht, bleiben ihre Häkchen mit dem
+- Ein Häkchen speichert Aufgabe (Text), Tag, Uhrzeit und wer (Name, Kürzel), nachgetragen auch das Konto, das es
+  eingetragen hat, und zurückgenommen, wer und wann. Es steht in der **Datenauskunft** der Person unter „Eigene
+  Bearbeitungen“ (abgehakt, nachgetragen, zurückgenommen). Wird eine ausgeschiedene Person ganz gelöscht, bleiben ihre Häkchen mit dem
   Namen stehen (wie die Teilnehmenden einer Teamsitzung), bis die Frist sie löscht.
 - **Löschfrist „Hygieneplan“** (voreingestellt **2 Jahre** nach dem Ende des Monats, je Einrichtung einstellbar unter
   *Mehr → Datenschutz & Löschen → Fristen*). Die Vorgabe ist ein Vorschlag – das Gesundheitsamt oder der eigene

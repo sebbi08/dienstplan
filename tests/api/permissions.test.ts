@@ -545,7 +545,7 @@ describe('API route permissions', () => {
       expect(source(route), route).toContain('tabletHygienePerson(db, terminal, await hygieneSession(event))')
     }
     const office = routes.filter(route => route.startsWith('hygiene/'))
-    expect(office).toHaveLength(11)
+    expect(office).toHaveLength(12)
     for (const route of office) {
       expect(permissionCalls(route), route).toEqual([{ key: 'hygiene.edit', options: "{ facility: 'active' }" }])
       expect(fixture[route], route).toEqual(['provider', 'admin'])

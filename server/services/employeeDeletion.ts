@@ -13,7 +13,7 @@ import type { Db } from '../db/client'
 import {
   balanceAdjustments, bemProcesses, calendarEventEmployees, changeLog, childAttendanceChanges, childDevelopmentDocs, childFormPdfEditors, childNotes, childParentMeetings, children,
   earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays,
-  formAttachments, formEditors, forms, knowledgeConfirmations, longAbsences, maternityCases, signRequestRecipients, signRequests, signUnlocks, parentalLeaveBirths, parentalLeaves,
+  formAttachments, formEditors, forms, hygieneSessions, knowledgeConfirmations, longAbsences, maternityCases, signRequestRecipients, signRequests, signUnlocks, parentalLeaveBirths, parentalLeaves,
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
   formReads, releaseSnapshots, requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes,
   staffTalkForms, staffTalks, terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, users, warningAcks,
@@ -263,6 +263,8 @@ const IMMEDIATE_ROWS: readonly EmployeeRows[] = [
   { table: terminalUnlocks, column: terminalUnlocks.employeeId },
   // The tablet's sign-only unlock (Zu unterschreiben).
   { table: signUnlocks, column: signUnlocks.employeeId },
+  // The tablet's open „Hygieneplan“ (name and PIN, at most 15 minutes).
+  { table: hygieneSessions, column: hygieneSessions.employeeId },
   // Named for an appointment („Bestimmte Personen“); an appointment left without anybody becomes „Nur Leitung und Träger“.
   { table: calendarEventEmployees, column: calendarEventEmployees.employeeId },
 ]

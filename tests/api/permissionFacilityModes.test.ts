@@ -27,7 +27,7 @@ const ACTIVE = [
   // „Hygieneplan“ (Mehr → Hygieneplan): the month overview and the Bereiche and tasks of the active facility.
   'hygiene/plan.get.ts', 'hygiene/month.get.ts', 'hygiene/areas/index.post.ts', 'hygiene/areas/[id].put.ts', 'hygiene/areas/[id].delete.ts',
   'hygiene/areas/[id]/move.post.ts', 'hygiene/tasks/index.post.ts', 'hygiene/tasks/[id].put.ts', 'hygiene/tasks/[id].delete.ts',
-  'hygiene/tasks/[id]/move.post.ts', 'hygiene/ticks/[id].delete.ts',
+  'hygiene/tasks/[id]/move.post.ts', 'hygiene/ticks/index.post.ts', 'hygiene/ticks/[id].delete.ts',
   'contact-categories/index.post.ts', 'contact-categories/[id].put.ts', 'contact-categories/[id].delete.ts',
   'contact-categories/[id]/move.post.ts',
   // „Wissen“ (like the address book): read and confirmed by every account and the tablet, maintained in the active facility.

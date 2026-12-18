@@ -4,7 +4,7 @@ import { isEmployedOn } from '../../shared/domain/targets'
 import { nowInBerlin } from '../../shared/domain/timeRecords'
 import type { StampAction, TerminalPersonDto, TimeRecordDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { employees, entries, signUnlocks, terminalUnlocks, timeRecords } from '../db/schema'
+import { employees, entries, hygieneSessions, signUnlocks, terminalUnlocks, timeRecords } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { hashPin, needsRehash, prepareHash, prepareVerify, verifyPassword } from '../lib/password'
 import { logPinLock } from './accessLog'
@@ -54,6 +54,7 @@ function replacePin(db: Db, employeeId: number, pinHash: string | null): void {
     tx.update(employees).set({ pinHash, ...PIN_RESET }).where(eq(employees.id, employeeId)).run()
     tx.delete(terminalUnlocks).where(eq(terminalUnlocks.employeeId, employeeId)).run()
     tx.delete(signUnlocks).where(eq(signUnlocks.employeeId, employeeId)).run()
+    tx.delete(hygieneSessions).where(eq(hygieneSessions.employeeId, employeeId)).run()
   })
 }
 

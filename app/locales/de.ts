@@ -1533,7 +1533,6 @@ export const de = {
     printEmpty: 'Keine Mitarbeitenden.',
     order: (n: number) => `${n}.`,
   },
-  /** Whether colleagues see an employee's emergency contacts at the facility tablet: only with the employee's consent. */
   /** „Hygieneplan“ (shared/domain/hygiene.ts): the tablet's tile, the overview with its printout and the Bereiche and tasks. */
   hygiene: {
     title: 'Hygieneplan',
@@ -1556,10 +1555,10 @@ export const de = {
     close: 'Schließen',
     done: 'Erledigt',
     open: 'offen',
-    time: 'Uhrzeit (leer = jetzt)',
+    time: 'Uhrzeit (optional, leer = jetzt)',
     timeLabel: (task: string) => `Uhrzeit für „${task}“`,
-    doneBy: (short: string, time: string) => `Erledigt von ${short}, ${time}`,
-    doneByOn: (short: string, date: string, time: string) => `Erledigt von ${short}, ${date}, ${time}`,
+    doneBy: (short: string, time: string | null) => `Erledigt von ${short}${time ? `, ${time}` : ''}`,
+    doneByOn: (short: string, date: string, time: string | null) => `Erledigt von ${short}, ${date}${time ? `, ${time}` : ''}`,
     undo: 'Zurücknehmen',
     undoLabel: (task: string) => `Häkchen bei „${task}“ zurücknehmen`,
     undoConfirm: 'Dieses Häkchen zurücknehmen?',
@@ -1567,7 +1566,7 @@ export const de = {
     noAreas: 'Es gibt noch keine Bereiche. Die Leitung legt sie im Büro unter „Hygieneplan“ an.',
     /** The office page. */
     tabs: { month: 'Monatsübersicht', plan: 'Bereiche und Aufgaben' },
-    intro: 'Abgehakt wird am Tablet: Kachel „Hygieneplan“, Name und PIN. Hier stehen die Monate wie auf dem Papierplan.',
+    intro: 'Abgehakt wird am Tablet: Kachel „Hygieneplan“, Name und PIN. Hier stehen die Monate wie auf dem Papierplan; Vergessenes lässt sich hier nachtragen.',
     print: 'Drucken / PDF',
     printTitle: (area: string, month: string, facility: string) => `Hygieneplan: ${area} – ${month} – ${facility}`,
     task: 'Aufgabe',
@@ -1578,9 +1577,19 @@ export const de = {
     legend: 'Kürzel',
     legendEntry: (short: string, name: string) => `${short} = ${name}`,
     noLegend: 'In diesem Monat wurde nichts abgehakt.',
-    cellTitle: (name: string, time: string, text: string) => `${name}, ${time} – ${text}`,
+    cellTitle: (name: string, time: string | null, text: string) => `${name}${time ? `, ${time}` : ''} – ${text}`,
+    enteredNote: (name: string, date: string) => `nachgetragen von ${name} am ${date}`,
     cellDialogTitle: (date: string) => `Abgehakt am ${date}`,
-    monthHint: 'Graue Tage: Wochenende, Feiertag oder Schließtag. Gelb: Zeitraum ohne Häkchen (offen). Ein Kürzel antippen zeigt Name und Uhrzeit.',
+    monthHint: 'Graue Tage: Wochenende, Feiertag oder Schließtag. Gelb: Zeitraum ohne Häkchen (offen). Ein Kürzel antippen zeigt Name und Uhrzeit; ein leeres Feld antippen trägt nach.',
+    /** „Nachtragen“: an empty cell of the overview. */
+    backfill: 'Nachtragen',
+    backfillLabel: (task: string, date: string) => `„${task}“ am ${date} nachtragen`,
+    backfillTitle: (date: string) => `Nachtragen für ${date}`,
+    backfillWho: 'Erledigt von',
+    backfillPick: 'Person auswählen',
+    backfillTime: 'Uhrzeit (optional)',
+    backfillHint: 'Das Häkchen zeigt, dass es nachgetragen wurde, von wem und wann.',
+    backfillNoStaff: 'In diesem Monat ist niemand in der Einrichtung beschäftigt.',
     /** Bereiche und Aufgaben. */
     planIntro: 'Eine Liste für alle Gruppen. Entfernte Bereiche und Aufgaben verschwinden vom Tablet; was schon abgehakt wurde, bleibt in den alten Monaten.',
     addArea: 'Bereich hinzufügen',
@@ -1600,6 +1609,7 @@ export const de = {
     cancel: 'Abbrechen',
     settingsCard: 'Bereiche und Aufgaben des Hygieneplans pflegen: auf der Seite „Hygieneplan“ (Mehr → Hygieneplan).',
   },
+  /** Whether colleagues see an employee's emergency contacts at the facility tablet: only with the employee's consent. */
   staffEmergency: {
     /** „Meins“: the employee's own switch. */
     myTitle: 'Notfallkontakte am Tablet',
@@ -5506,7 +5516,8 @@ export const de = {
     hygiene_text_too_long: 'Die Aufgabe ist zu lang (höchstens 300 Zeichen).',
     hygiene_frequency_invalid: 'Bitte eine Häufigkeit wählen.',
     hygiene_time_invalid: 'Bitte eine Uhrzeit wie 9:40 eingeben.',
-    hygiene_time_future: 'Die Uhrzeit liegt in der Zukunft. Leer lassen heißt: jetzt.',
+    hygiene_time_future: 'Die Uhrzeit liegt in der Zukunft.',
+    hygiene_date_future: 'Nachtragen geht nur für heute und frühere Tage.',
     hygiene_already_done: 'Das ist in diesem Zeitraum schon erledigt.',
     hygiene_undo_forbidden: 'Zurücknehmen kann nur, wer abgehakt hat (am selben Tag), oder wer den Hygieneplan bearbeiten darf.',
     signed_file_mismatch: 'Diese Datei ist nicht das gesendete Dokument. Bitte das Dokument in der App öffnen und dort unterschreiben.',

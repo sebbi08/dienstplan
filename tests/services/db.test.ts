@@ -3374,15 +3374,24 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     migrateThrough(db, '0180')
     expect(sqlite.prepare('SELECT * FROM retention_settings ORDER BY facility_id').all()).toEqual(before.map(row => ({ ...row, hygiene_years: 2 })))
     // The default plan comes with the startup step (seedPendingHygienePlans), not with the migration.
-    for (const table of ['hygiene_areas', 'hygiene_tasks', 'hygiene_ticks']) expect(count(sqlite, table)).toBe(0)
-    expect(sqlite.prepare('PRAGMA foreign_key_list(hygiene_ticks)').all()
+    for (const table of ['hygiene_areas', 'hygiene_tasks', 'hygiene_ticks', 'hygiene_sessions']) expect(count(sqlite, table)).toBe(0)
+    const foreignKeys = (table: string) => sqlite.prepare(`PRAGMA foreign_key_list(${table})`).all()
       .map(fk => { const { table, from, on_delete } = fk as Record<string, string>; return { table, from, on_delete } })
-      .sort((a, b) => a.from.localeCompare(b.from)))
-      .toEqual([
-        { table: 'employees', from: 'employee_id', on_delete: 'SET NULL' },
-        { table: 'facilities', from: 'facility_id', on_delete: 'CASCADE' },
-        { table: 'hygiene_tasks', from: 'task_id', on_delete: 'CASCADE' },
-      ])
+      .sort((a, b) => a.from.localeCompare(b.from))
+    // A tick keeps the names when the person or the account goes (who did it, entered it, took it back).
+    expect(foreignKeys('hygiene_ticks')).toEqual([
+      { table: 'employees', from: 'employee_id', on_delete: 'SET NULL' },
+      { table: 'users', from: 'entered_by_user_id', on_delete: 'SET NULL' },
+      { table: 'facilities', from: 'facility_id', on_delete: 'CASCADE' },
+      { table: 'employees', from: 'removed_by_employee_id', on_delete: 'SET NULL' },
+      { table: 'users', from: 'removed_by_user_id', on_delete: 'SET NULL' },
+      { table: 'hygiene_tasks', from: 'task_id', on_delete: 'CASCADE' },
+    ])
+    expect(foreignKeys('hygiene_sessions')).toEqual([
+      { table: 'employees', from: 'employee_id', on_delete: 'CASCADE' },
+      { table: 'facilities', from: 'facility_id', on_delete: 'CASCADE' },
+      { table: 'users', from: 'terminal_user_id', on_delete: 'CASCADE' },
+    ])
   })
 
   it('0173 keeps every consent answer without inventing a date, adds the empty history and drops the old consent columns', () => {

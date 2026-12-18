@@ -3112,7 +3112,11 @@ export const hygieneTasks = sqliteTable('hygiene_tasks', {
 /**
  * A task ticked as done („Erledigt“) at the tablet: the day and time (the one typed, else the moment of the tap), who
  * (the employee, null once the employee row is gone; the name and Kürzel stay as they were) and the task's text as it was
- * then (`taskText`), so a later change of the task never changes an old month. Taking it back deletes the row.
+ * then (`taskText`), so a later change of the task never changes an old month. Ticked after the fact in the office
+ * („Nachtragen“): `enteredByUserId`/`enteredByName` name the account that entered it, `createdAt` when, and the time
+ * may be missing (null). Taking it back keeps the row as a trace:
+ * `removedAt` with who took it back (the office account or the person at the tablet, the name as it was); a taken-back
+ * tick is shown nowhere and counts for nothing, and goes with the Löschfrist like the others.
  */
 export const hygieneTicks = sqliteTable('hygiene_ticks', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -3120,14 +3124,34 @@ export const hygieneTicks = sqliteTable('hygiene_ticks', {
   taskId: integer('task_id').notNull().references(() => hygieneTasks.id, { onDelete: 'cascade' }),
   taskText: text('task_text').notNull(),
   doneOn: text('done_on').notNull(),
-  /** Minutes after midnight (Berlin). */
-  doneAt: integer('done_at').notNull(),
+  /** Minutes after midnight (Berlin); null: entered after the fact without a time. */
+  doneAt: integer('done_at'),
   employeeId: integer('employee_id').references(() => employees.id, { onDelete: 'set null' }),
   employeeName: text('employee_name').notNull(),
   employeeShort: text('employee_short').notNull().default(''),
   createdAt: text('created_at').notNull(),
+  enteredByUserId: integer('entered_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  /** '' = ticked at the tablet by the person themselves. */
+  enteredByName: text('entered_by_name').notNull().default(''),
+  removedAt: text('removed_at'),
+  removedByUserId: integer('removed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  removedByEmployeeId: integer('removed_by_employee_id').references(() => employees.id, { onDelete: 'set null' }),
+  removedByName: text('removed_by_name').notNull().default(''),
 }, table => [
   index('hygiene_ticks_task_day').on(table.taskId, table.doneOn),
   index('hygiene_ticks_facility_day').on(table.facilityId, table.doneOn),
   index('hygiene_ticks_employee').on(table.employeeId),
 ])
+
+/**
+ * The tablet's open „Hygieneplan“ (server/services/hygiene.ts): who entered the PIN, since when. The tablet's session
+ * holds only the id (a random token); closing deletes the row, so a stale copy of the session cookie cannot reopen it.
+ * One per tablet: a new PIN replaces it. Valid HYGIENE_SESSION_MAX_MINUTES after the PIN at most.
+ */
+export const hygieneSessions = sqliteTable('hygiene_sessions', {
+  id: text('id').primaryKey(),
+  terminalUserId: integer('terminal_user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
+  createdAt: text('created_at').notNull(),
+})

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_HYGIENE_PLAN, HYGIENE_AREA_NAME_MAX, HYGIENE_FREQUENCIES, HYGIENE_TASK_TEXT_MAX, hygieneOpen, hygienePeriod, hygienePeriodLabel,
-  hygienePeriodsBetween, hygieneShort, isHygieneFrequency, normalizeHygieneText,
+  DEFAULT_HYGIENE_PLAN, HYGIENE_AREA_NAME_MAX, HYGIENE_FREQUENCIES, HYGIENE_TASK_TEXT_MAX, hygieneOpen, hygieneOpenPeriods, hygienePeriod,
+  hygienePeriodLabel, hygienePeriodsBetween, hygieneShort, hygieneWidestRange, isHygieneFrequency, normalizeHygieneText,
 } from '../../shared/domain/hygiene'
 
 describe('hygiene periods', () => {
@@ -36,6 +36,34 @@ describe('hygiene periods', () => {
     expect(hygieneOpen(week, ['2026-12-13'], '2026-12-17')).toBe(true)
     expect(hygieneOpen(week, ['2026-12-20'], '2026-12-21')).toBe(false)
     expect(hygieneOpen(week, [], '2026-12-13')).toBe(false)
+  })
+
+  it('loads from the earliest start to the latest end of every period touching the days: a week may reach further than the half-year', () => {
+    // Thursday 1 July 2027: the week began on Monday 28 June, in the first half-year.
+    expect(hygieneWidestRange('2027-07-01', '2027-07-01')).toEqual({ from: '2027-06-28', to: '2027-12-31' })
+    // June 2027 ends in the week to Sunday 4 July; January 2027 begins in the week from Monday 28 December 2026.
+    expect(hygieneWidestRange('2027-06-01', '2027-06-30')).toEqual({ from: '2027-01-01', to: '2027-07-04' })
+    expect(hygieneWidestRange('2027-01-01', '2027-01-31')).toEqual({ from: '2026-12-28', to: '2027-06-30' })
+    expect(hygieneWidestRange('2026-12-17', '2026-12-17')).toEqual({ from: '2026-07-01', to: '2026-12-31' })
+  })
+
+  it('marks „offen“ only periods once per week or longer, not before the task, not older than kept, not closed throughout', () => {
+    const open = { created: '2026-01-01', keptFrom: '2025-01-01', closed: () => false }
+    const labels = (frequency: Parameters<typeof hygieneOpenPeriods>[0], options = open, done: string[] = []) =>
+      hygieneOpenPeriods(frequency, '2026-12-01', '2026-12-31', done, '2026-12-17', options).map(period => hygienePeriodLabel(frequency, period))
+    expect(labels('daily')).toEqual([])
+    expect(labels('asNeeded')).toEqual([])
+    expect(labels('weekly')).toEqual(['KW 49', 'KW 50', 'KW 51'])
+    expect(labels('weekly', open, ['2026-12-09'])).toEqual(['KW 49', 'KW 51'])
+    // Made on Wednesday of KW 50: from that week on.
+    expect(labels('weekly', { ...open, created: '2026-12-09' })).toEqual(['KW 50', 'KW 51'])
+    // Ticks kept from 1 December only: the week from 30 November may have lost its tick, and so may the quarter.
+    expect(labels('weekly', { ...open, keptFrom: '2026-12-01' })).toEqual(['KW 50', 'KW 51'])
+    expect(labels('quarterly', { ...open, keptFrom: '2026-12-01' })).toEqual([])
+    // Closed from Monday 7 to Wednesday 16 December: KW 50 closed throughout, KW 51 open from Thursday.
+    const closed = (date: string) => date >= '2026-12-07' && date <= '2026-12-16'
+    expect(labels('weekly', { ...open, closed })).toEqual(['KW 49', 'KW 51'])
+    expect(labels('weekly', { ...open, closed: (date: string) => date >= '2026-12-14' })).toEqual(['KW 49', 'KW 50'])
   })
 
   it('names the periods like the paper form', () => {

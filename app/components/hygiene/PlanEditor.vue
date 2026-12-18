@@ -50,10 +50,13 @@ async function moveArea(area: HygieneAreaDto, direction: -1 | 1) {
 
 // Aufgaben
 const adding = reactive<Record<number, { text: string; frequency: HygieneFrequency }>>({})
-const draftFor = (areaId: number) => (adding[areaId] ??= { text: '', frequency: 'daily' })
+// One empty draft per Bereich, made when the Bereiche load (not while rendering).
+watch(() => data.value?.areas.map(area => area.id) ?? [], (ids) => {
+  for (const id of ids) adding[id] ??= { text: '', frequency: 'daily' }
+}, { immediate: true })
 async function addTask(area: HygieneAreaDto) {
-  const draft = draftFor(area.id)
-  if (!draft.text.trim()) return
+  const draft = adding[area.id]
+  if (!draft?.text.trim()) return
   if (await act(() => $fetch('/api/hygiene/tasks', { method: 'POST', body: { areaId: area.id, ...draft } }))) draft.text = ''
 }
 const editing = ref<{ id: number; areaId: number; text: string; frequency: HygieneFrequency } | null>(null)
@@ -132,9 +135,9 @@ async function moveTask(task: HygieneTaskDto, direction: -1 | 1) {
         </li>
       </ul>
 
-      <form class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3" @submit.prevent="addTask(area)">
-        <UInput v-model="draftFor(area.id).text" :maxlength="HYGIENE_TASK_TEXT_MAX" :placeholder="t.taskText" :aria-label="t.taskText" class="min-w-48 flex-1" />
-        <USelect v-model="draftFor(area.id).frequency" :items="frequencyItems" :aria-label="t.frequency" class="w-44" />
+      <form v-if="adding[area.id]" class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3" @submit.prevent="addTask(area)">
+        <UInput v-model="adding[area.id]!.text" :maxlength="HYGIENE_TASK_TEXT_MAX" :placeholder="t.taskText" :aria-label="t.taskText" class="min-w-48 flex-1" />
+        <USelect v-model="adding[area.id]!.frequency" :items="frequencyItems" :aria-label="t.frequency" class="w-44" />
         <UButton type="submit" icon="i-lucide-plus" :label="t.addTask" :loading="busy" />
       </form>
     </section>

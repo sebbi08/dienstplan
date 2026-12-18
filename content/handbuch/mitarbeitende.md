@@ -172,7 +172,8 @@ Erledigte Reinigungsaufgaben hakst du am Kita-Tablet ab:
 
 1. Tippe auf der Startseite auf **„Hygieneplan“**, dann auf deinen Namen, und gib deine PIN ein.
 2. Wähle oben den Bereich (zum Beispiel **Küche**).
-3. Tippe bei der Aufgabe auf **„Erledigt“**. Hast du sie früher erledigt, trag vorher die Uhrzeit ein.
+3. Tippe bei der Aufgabe auf **„Erledigt“**. Hast du sie früher erledigt, trag vorher die Uhrzeit ein (das Feld
+   „Uhrzeit (optional, leer = jetzt)“).
 
 Was in dieser Woche oder diesem Monat schon erledigt ist, zeigt, wer es war. Ein Versehen nimmst du am selben Tag
-mit **„Zurücknehmen“** zurück. Danach **„Schließen“** antippen – nach 2 Minuten ohne Berührung schließt er von selbst.
+mit **„Zurücknehmen“** zurück. Hast du vergessen abzuhaken, kann die Leitung es im Büro für dich nachtragen. Danach **„Schließen“** antippen – nach 2 Minuten ohne Berührung schließt er von selbst.

@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
-import { formatTime } from '#shared/domain/time'
 import type { IsoDate } from '#shared/domain/types'
 import type { HygieneMonthDto, HygieneMonthRowDto, HygieneMonthTickDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
+import { hygieneTickText } from '~/utils/hygiene'
 
 /**
  * „Hygieneplan“ (Mehr → Hygieneplan, „Hygieneplan bearbeiten“): the tab „Monatsübersicht“ – per Bereich the month like
- * the paper form, a tick taken back from its cell, „Drucken / PDF“ (/print/hygiene/<year>/<month>) – and the tab
- * „Bereiche und Aufgaben“ (`?tab=plan`). Ticking happens at the tablet only.
+ * the paper form, a tick taken back from its cell, one forgotten ticked after the fact from an empty cell („Nachtragen“:
+ * who did it, optionally the time), „Drucken / PDF“ (/print/hygiene/<year>/<month>) – and the tab „Bereiche und Aufgaben“
+ * (`?tab=plan`). Ticking itself happens at the tablet.
  */
 useHead({ title: de.hygiene.title })
 const t = de.hygiene
@@ -43,6 +44,22 @@ function select(row: HygieneMonthRowDto, date: IsoDate, ticks: HygieneMonthTickD
 }
 const run = useAction(refresh)
 const confirm = useConfirm()
+// Nachtragen
+const adding = ref<{ row: HygieneMonthRowDto; date: IsoDate } | null>(null)
+const addOpen = computed({ get: () => adding.value !== null, set: (open) => { if (!open) adding.value = null } })
+const addForm = reactive<{ employeeId: number | undefined; time: string }>({ employeeId: undefined, time: '' })
+const staffItems = computed(() => (data.value?.staff ?? []).map(person => ({ label: person.name, value: person.id })))
+function startAdd(row: HygieneMonthRowDto, date: IsoDate) {
+  adding.value = { row, date }
+  addForm.employeeId = undefined
+  addForm.time = ''
+}
+async function saveAdd() {
+  const target = adding.value
+  if (!target || addForm.employeeId === undefined) return
+  const body = { taskId: target.row.taskId, date: target.date, employeeId: addForm.employeeId, time: addForm.time.trim() || null }
+  if (await run(() => $fetch('/api/hygiene/ticks', { method: 'POST', body }))) adding.value = null
+}
 async function undo(tick: HygieneMonthTickDto) {
   if (!await confirm(t.undoConfirm, { confirmLabel: t.undo })) return
   if (await run(() => $fetch(`/api/hygiene/ticks/${tick.id}`, { method: 'DELETE' }))) selected.value = null
@@ -78,7 +95,7 @@ async function undo(tick: HygieneMonthTickDto) {
             {{ area.name }} <span v-if="area.archived" class="font-normal text-gray-500">{{ t.archived }}</span>
           </h2>
           <div class="overflow-x-auto rounded-lg bg-white ring-1 ring-gray-200">
-            <HygieneMonthTable :month="data" :area="area" @select="select" />
+            <HygieneMonthTable :month="data" :area="area" @select="select" @add="startAdd" />
           </div>
         </section>
         <p class="text-sm">
@@ -94,11 +111,31 @@ async function undo(tick: HygieneMonthTickDto) {
           <p class="font-medium">{{ selected.row.text }}</p>
           <ul class="divide-y divide-gray-100">
             <li v-for="tick in selected.ticks" :key="tick.id" class="flex flex-wrap items-center gap-2 py-2">
-              <span class="flex-1">{{ t.cellTitle(tick.name, formatTime(tick.doneAt), tick.taskText) }}</span>
+              <span class="flex-1">{{ hygieneTickText(tick) }}</span>
               <UButton color="error" variant="outline" size="sm" :label="t.undo" @click="undo(tick)" />
             </li>
           </ul>
         </div>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="addOpen" :title="adding ? t.backfillTitle(formatDate(adding.date)) : ''">
+      <template #body>
+        <form v-if="adding" class="space-y-3" @submit.prevent="saveAdd">
+          <p class="font-medium">{{ adding.row.text }}</p>
+          <p v-if="!staffItems.length" class="text-sm text-gray-600">{{ t.backfillNoStaff }}</p>
+          <UFormField v-else :label="t.backfillWho" required>
+            <USelect v-model="addForm.employeeId" :items="staffItems" :placeholder="t.backfillPick" class="w-full" />
+          </UFormField>
+          <UFormField :label="t.backfillTime">
+            <UInput v-model="addForm.time" type="time" class="w-36" />
+          </UFormField>
+          <p class="text-sm text-gray-600">{{ t.backfillHint }}</p>
+          <div class="flex justify-end gap-2">
+            <UButton color="neutral" variant="outline" :label="t.cancel" @click="adding = null" />
+            <UButton type="submit" :label="t.save" :disabled="addForm.employeeId === undefined" />
+          </div>
+        </form>
       </template>
     </UModal>
   </div>

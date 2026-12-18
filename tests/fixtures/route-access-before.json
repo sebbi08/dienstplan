@@ -360,6 +360,7 @@
   "hygiene/tasks/[id]/move.post.ts": ["provider","admin"],
   "hygiene/tasks/index.post.ts": ["provider","admin"],
   "hygiene/ticks/[id].delete.ts": ["provider","admin"],
+  "hygiene/ticks/index.post.ts": ["provider","admin"],
   "ifsg/cases/[id].delete.ts": ["provider","admin","tablet:provider","tablet:admin"],
   "ifsg/cases/[id].put.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],
   "ifsg/cases/[id]/declaration.get.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],

@@ -1,11 +1,15 @@
-import { and, asc, eq, gte, inArray, isNull, lte, max } from 'drizzle-orm'
+import { randomBytes } from 'node:crypto'
+import { and, asc, eq, gte, inArray, isNull, lt, lte, max, or } from 'drizzle-orm'
 import { isWeekend, monthDates, todayIso } from '../../shared/domain/dates'
 import { isHolidayIn } from '../../shared/domain/holidays'
 import {
-  DEFAULT_HYGIENE_PLAN, HYGIENE_AREA_NAME_MAX, HYGIENE_FREQUENCIES, HYGIENE_SESSION_MAX_MINUTES, HYGIENE_TASK_TEXT_MAX, hygieneOpen,
-  hygienePeriod, hygienePeriodLabel, hygienePeriodsBetween, hygieneShort, normalizeHygieneText, type HygieneFrequency,
+  DEFAULT_HYGIENE_PLAN, HYGIENE_AREA_NAME_MAX, HYGIENE_FREQUENCIES, HYGIENE_SESSION_MAX_MINUTES, HYGIENE_TASK_TEXT_MAX,
+  hygieneOpenPeriods, hygienePeriod, hygienePeriodLabel, hygieneShort, hygieneWidestRange, normalizeHygieneText, type HygieneFrequency,
 } from '../../shared/domain/hygiene'
+import { isRightsRole } from '../../shared/domain/permissionBundles'
 import { can } from '../../shared/domain/permissions'
+import { oldRowsBefore } from '../../shared/domain/retention'
+import { isEmployedInRange, isEmployedOn } from '../../shared/domain/targets'
 import { parseTime } from '../../shared/domain/time'
 import { nowInBerlin } from '../../shared/domain/timeRecords'
 import type { IsoDate } from '../../shared/domain/types'
@@ -13,32 +17,30 @@ import type {
   HygieneMonthDto, HygieneMonthRowDto, HygienePlanDto, HygieneTabletDto, HygieneTickDto,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { employees, facilities, hygieneAreas, hygieneTasks, hygieneTicks, users } from '../db/schema'
+import { employees, facilities, hygieneAreas, hygieneSessions, hygieneTasks, hygieneTicks, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
+import { resolveFacilityId } from './facilities'
 import { facilityPublicHolidayRules } from './holidayRules'
 import { accountRights } from './permissions'
-import { closureOn, loadClosures } from './queries'
+import { closureOn, loadClosures, loadEmployee, loadEmployees } from './queries'
+import { getRetentionSettings } from './retentionSettings'
 import { terminalStatus, verifyEmployeePin } from './terminal'
 
 /**
  * „Hygieneplan“ (shared/domain/hygiene.ts, approved 2026-12-17). The office (hygiene.edit) keeps the facility's Bereiche
  * and tasks; removing archives (history stays). At the tablet a person of its list opens the plan with name and PIN –
- * nothing is unlocked, the session only remembers who and since when (server/utils/auth.ts hygieneSession, at most
+ * nothing is unlocked; a row of hygiene_sessions remembers who and since when (its token in the tablet's session, at most
  * HYGIENE_SESSION_MAX_MINUTES) – and ticks tasks as done; each tick keeps the task's text as it was. A tick is taken back
  * by the same person on the same day, or by anyone with hygiene.edit (at the tablet: their own active account in this
- * facility holds it). The month overview shows the ticks like the paper form and marks periods without one „offen“.
+ * facility holds it); taking back keeps the row with who and when (removedAt), left out everywhere. The month overview
+ * shows the ticks like the paper form and marks periods without one „offen“; there the office may also tick after the
+ * fact („Nachtragen“, naming who did it; the row names the account that entered it).
  */
 
 type Terminal = { id: number; facilityId: number }
 type AreaRow = typeof hygieneAreas.$inferSelect
 type TaskRow = typeof hygieneTasks.$inferSelect
 type TickRow = typeof hygieneTicks.$inferSelect
-
-/** The tablet session of the plan (the session's server-only part): who entered the PIN and when. */
-export interface HygieneSession {
-  employeeId: number
-  since: string
-}
 
 // ---- default plan ----
 
@@ -215,53 +217,74 @@ export function moveHygieneTask(db: Db, facilityId: number, id: number, directio
 // ---- the tablet ----
 
 /** The person must be on the tablet's list (employed today, with a PIN; helpers planned here today too). */
-function assertOnTabletList(db: Db, terminal: Terminal, employeeId: number, now: Date): void {
-  if (!terminalStatus(db, terminal.facilityId, now).some(person => person.employeeId === employeeId)) {
-    throw new ServiceError(404, 'employee_not_found')
-  }
+function onTabletList(db: Db, terminal: Terminal, employeeId: number, now: Date): boolean {
+  return terminalStatus(db, terminal.facilityId, now).some(person => person.employeeId === employeeId)
 }
 
 /**
  * „Hygieneplan“ from the tablet's start page: a person on the tablet's list (404 employee_not_found otherwise, without
  * counting a PIN attempt) enters their PIN (the same attempts and lock as stamping) and gets the plan. Nothing is
- * unlocked; the route keeps the person in the session (HygieneSession).
+ * unlocked; the plan stays open for this person as a row of hygiene_sessions (one per tablet: a new PIN replaces the
+ * previous one), whose token the route keeps in the tablet's session.
  */
-export function openTabletHygiene(db: Db, terminal: Terminal, employeeId: number, pin: string, now: Date = new Date()): HygieneTabletDto {
-  assertOnTabletList(db, terminal, employeeId, now)
+export function openTabletHygiene(
+  db: Db, terminal: Terminal, employeeId: number, pin: string, now: Date = new Date(),
+): { token: string; plan: HygieneTabletDto } {
+  if (!onTabletList(db, terminal, employeeId, now)) throw new ServiceError(404, 'employee_not_found')
   verifyEmployeePin(db, employeeId, pin, now)
-  return tabletHygieneView(db, terminal, employeeId, now)
+  const token = randomBytes(32).toString('base64url')
+  const max = new Date(now.getTime() - HYGIENE_SESSION_MAX_MINUTES * 60_000).toISOString()
+  db.transaction((tx) => {
+    // Sessions that ran out (of every tablet) and the tablet's previous one.
+    tx.delete(hygieneSessions).where(or(lt(hygieneSessions.createdAt, max), eq(hygieneSessions.terminalUserId, terminal.id))).run()
+    tx.insert(hygieneSessions).values({ id: token, terminalUserId: terminal.id, facilityId: terminal.facilityId, employeeId, createdAt: now.toISOString() }).run()
+  })
+  return { token, plan: tabletHygieneView(db, terminal, employeeId, now) }
+}
+
+/** Closes the tablet's plan the token stands for (only that one). */
+export function lockTabletHygiene(db: Db, terminal: Terminal, token: string | false | undefined): void {
+  if (!token) return
+  db.delete(hygieneSessions).where(and(eq(hygieneSessions.terminalUserId, terminal.id), eq(hygieneSessions.id, token))).run()
 }
 
 /**
- * The person of the tablet's plan session (403 hygiene_locked without one, from another time than the last
- * HYGIENE_SESSION_MAX_MINUTES, or when the person is no longer on the tablet's list).
+ * The person of the tablet's open plan (403 hygiene_locked without one: no token, closed, another tablet's, older than
+ * HYGIENE_SESSION_MAX_MINUTES, or the person no longer on the tablet's list – then the row is deleted).
  */
-export function tabletHygienePerson(db: Db, terminal: Terminal, session: HygieneSession | false | undefined, now: Date = new Date()): number {
-  if (!session || !session.employeeId) throw new ServiceError(403, 'hygiene_locked')
-  const since = Date.parse(session.since)
-  if (!Number.isFinite(since) || now.getTime() - since > HYGIENE_SESSION_MAX_MINUTES * 60_000 || since > now.getTime() + 60_000) {
+export function tabletHygienePerson(db: Db, terminal: Terminal, token: string | false | undefined, now: Date = new Date()): number {
+  const row = token ? db.select().from(hygieneSessions).where(eq(hygieneSessions.id, token)).get() : undefined
+  if (!row || row.terminalUserId !== terminal.id || row.facilityId !== terminal.facilityId) throw new ServiceError(403, 'hygiene_locked')
+  const since = Date.parse(row.createdAt)
+  if (now.getTime() - since > HYGIENE_SESSION_MAX_MINUTES * 60_000 || since > now.getTime() + 60_000
+    || !onTabletList(db, terminal, row.employeeId, now)) {
+    db.delete(hygieneSessions).where(eq(hygieneSessions.id, row.id)).run()
     throw new ServiceError(403, 'hygiene_locked')
   }
-  if (!terminalStatus(db, terminal.facilityId, now).some(person => person.employeeId === session.employeeId)) {
-    throw new ServiceError(403, 'hygiene_locked')
-  }
-  return session.employeeId
+  return row.employeeId
 }
 
 /**
- * Whether the person at the tablet may take back anyone's tick: their own active account of this facility (as for
- * changing child records at the tablet) holds hygiene.edit here. Helpers of another facility never.
+ * Whether the person at the tablet may take back anyone's tick: as for editing the plan at the tablet (tabletUnlock.ts
+ * planEditorFor), their own active account – no new password pending, working in this facility itself – holds
+ * hygiene.edit here. A person without an account, or a helper from another facility, never.
  */
 function tabletEditor(db: Db, terminal: Terminal, employeeId: number): boolean {
   const employee = db.select({ facilityId: employees.facilityId }).from(employees).where(eq(employees.id, employeeId)).get()
   if (employee?.facilityId !== terminal.facilityId) return false
   const account = db.select().from(users).where(and(eq(users.employeeId, employeeId), eq(users.active, true))).get()
-  if (!account) return false
+  if (!account || account.mustChangePassword) return false
+  if (isRightsRole(account.role) && resolveFacilityId(db, account) !== terminal.facilityId) return false
   return can(accountRights(db, { id: account.id, role: account.role, facilityId: terminal.facilityId }).permissions, 'hygiene.edit')
 }
 
 /** The Berlin day a tick was made (not the typed time: a tick is always of the day it was made). */
 const tickDay = (tick: TickRow) => todayIso(new Date(tick.createdAt))
+/** The person's own tick made at the tablet today (one entered in the office is not theirs to take back). */
+const ownOfToday = (tick: TickRow, employeeId: number, today: IsoDate) =>
+  tick.employeeId === employeeId && tick.enteredByName === '' && tickDay(tick) === today
+/** The ticks that count: not taken back. */
+const counted = isNull(hygieneTicks.removedAt)
 
 /** The plan for the person at the tablet: every Bereich with its tasks and the ticks of their current period. */
 export function tabletHygieneView(db: Db, terminal: Terminal, employeeId: number, now: Date = new Date()): HygieneTabletDto {
@@ -270,15 +293,15 @@ export function tabletHygieneView(db: Db, terminal: Terminal, employeeId: number
   const editor = tabletEditor(db, terminal, employeeId)
   const plan = getHygienePlan(db, terminal.facilityId)
   const taskIds = plan.areas.flatMap(area => area.tasks.map(task => task.id))
-  // The longest period is the half-year: its ticks are the oldest any task needs.
-  const oldest = hygienePeriod('halfYearly', today)!.from
+  // Every current period lies in this range (a week may begin in the previous half-year).
+  const oldest = hygieneWidestRange(today, today).from
   const ticks = taskIds.length === 0 ? [] : db.select().from(hygieneTicks)
-    .where(and(inArray(hygieneTicks.taskId, taskIds), gte(hygieneTicks.doneOn, oldest), lte(hygieneTicks.doneOn, today)))
+    .where(and(inArray(hygieneTicks.taskId, taskIds), gte(hygieneTicks.doneOn, oldest), lte(hygieneTicks.doneOn, today), counted))
     .orderBy(asc(hygieneTicks.doneOn), asc(hygieneTicks.doneAt), asc(hygieneTicks.id)).all()
   const byTask = Map.groupBy(ticks, tick => tick.taskId)
   const toDto = (tick: TickRow): HygieneTickDto => ({
     id: tick.id, doneOn: tick.doneOn, doneAt: tick.doneAt, name: tick.employeeName, short: tick.employeeShort,
-    canUndo: editor || (tick.employeeId === employeeId && tickDay(tick) === today),
+    canUndo: editor || ownOfToday(tick, employeeId, today),
   })
   return {
     name: person?.name ?? '',
@@ -308,35 +331,92 @@ export function tickHygieneTask(
 ): HygieneTabletDto {
   const { date: today, minutes: nowMinutes } = nowInBerlin(now)
   const task = loadTask(db, terminal.facilityId, input.taskId)
-  let doneAt = nowMinutes
-  const typed = input.time?.trim() ?? ''
-  if (typed) {
-    const parsed = parseTime(typed)
-    if (parsed === null || parsed >= 24 * 60) throw new ServiceError(400, 'hygiene_time_invalid')
-    if (parsed > nowMinutes) throw new ServiceError(400, 'hygiene_time_future')
-    doneAt = parsed
-  }
+  const doneAt = typedTime(input.time, today, today, nowMinutes) ?? nowMinutes
   const employee = db.select({ name: employees.name, shortName: employees.shortName }).from(employees).where(eq(employees.id, employeeId)).get()
   if (!employee) throw new ServiceError(404, 'employee_not_found')
-  db.transaction((tx) => {
-    const period = hygienePeriod(task.frequency, today)
-    if (period) {
-      const done = tx.select({ id: hygieneTicks.id }).from(hygieneTicks)
-        .where(and(eq(hygieneTicks.taskId, task.id), gte(hygieneTicks.doneOn, period.from), lte(hygieneTicks.doneOn, period.to))).get()
-      if (done) throw new ServiceError(409, 'hygiene_already_done')
-    }
-    tx.insert(hygieneTicks).values({
-      facilityId: terminal.facilityId, taskId: task.id, taskText: task.text, doneOn: today, doneAt, employeeId,
-      employeeName: employee.name, employeeShort: hygieneShort(employee.name, employee.shortName), createdAt: now.toISOString(),
-    }).run()
-  })
+  addTick(db, task, { id: employeeId, ...employee }, today, doneAt, null, now)
   return tabletHygieneView(db, terminal, employeeId, now)
 }
 
+/**
+ * The time typed (H:MM; 400 hygiene_time_invalid), on today not later than now (400 hygiene_time_future); null when
+ * nothing was typed.
+ */
+function typedTime(time: string | null | undefined, date: IsoDate, today: IsoDate, nowMinutes: number): number | null {
+  const typed = time?.trim() ?? ''
+  if (!typed) return null
+  const parsed = parseTime(typed)
+  if (parsed === null || parsed >= 24 * 60) throw new ServiceError(400, 'hygiene_time_invalid')
+  if (date === today && parsed > nowMinutes) throw new ServiceError(400, 'hygiene_time_future')
+  return parsed
+}
+
+/**
+ * Stores a tick of the task on `doneOn`: a task due once per period that is done in it already is 409
+ * hygiene_already_done; „nach Bedarf“ any number of times. `entered`: the office account that ticked after the fact.
+ */
+function addTick(
+  db: Db, task: TaskRow, employee: { id: number; name: string; shortName: string }, doneOn: IsoDate, doneAt: number | null,
+  entered: { userId: number; name: string } | null, now: Date,
+): void {
+  db.transaction((tx) => {
+    const period = hygienePeriod(task.frequency, doneOn)
+    if (period) {
+      const done = tx.select({ id: hygieneTicks.id }).from(hygieneTicks)
+        .where(and(eq(hygieneTicks.taskId, task.id), gte(hygieneTicks.doneOn, period.from), lte(hygieneTicks.doneOn, period.to), counted)).get()
+      if (done) throw new ServiceError(409, 'hygiene_already_done')
+    }
+    tx.insert(hygieneTicks).values({
+      facilityId: task.facilityId, taskId: task.id, taskText: task.text, doneOn, doneAt, employeeId: employee.id,
+      employeeName: employee.name, employeeShort: hygieneShort(employee.name, employee.shortName), createdAt: now.toISOString(),
+      enteredByUserId: entered?.userId ?? null, enteredByName: entered?.name ?? '',
+    }).run()
+  })
+}
+
+/** The name an office account is recorded with: its employee's name, else the user name. */
+function accountName(db: Db, actor: { username: string; employeeId: number | null }): string {
+  const name = actor.employeeId === null
+    ? undefined
+    : db.select({ name: employees.name }).from(employees).where(eq(employees.id, actor.employeeId)).get()?.name
+  return name ?? actor.username
+}
+
+/**
+ * „Nachtragen“ in the office (hygiene.edit): ticks a task of the facility's plan (404 hygiene_task_not_found otherwise,
+ * also for a removed one) as done on a day up to today (400 hygiene_date_future) by an employee of the facility employed
+ * then (404 employee_not_found / 400 employee_not_employed), at the time typed (optional; on today not later than now).
+ * The same rule as at the tablet: once per period (409 hygiene_already_done). The row names the account that entered it.
+ */
+export function backfillHygieneTick(
+  db: Db, actor: { id: number; username: string; employeeId: number | null }, facilityId: number,
+  input: { taskId: number; date: IsoDate; employeeId: number; time?: string | null }, now: Date = new Date(),
+): void {
+  const { date: today, minutes: nowMinutes } = nowInBerlin(now)
+  const task = loadTask(db, facilityId, input.taskId)
+  if (input.date > today) throw new ServiceError(400, 'hygiene_date_future')
+  const employee = loadEmployee(db, input.employeeId)
+  if (!employee || employee.facilityId !== facilityId) throw new ServiceError(404, 'employee_not_found')
+  if (!isEmployedOn(employee.info, input.date)) throw new ServiceError(400, 'employee_not_employed')
+  const doneAt = typedTime(input.time, input.date, today, nowMinutes)
+  addTick(db, task, employee, input.date, doneAt, { userId: actor.id, name: accountName(db, actor) }, now)
+}
+
+/** A tick of the facility that counts (404 hygiene_tick_not_found otherwise: unknown, another facility's, taken back). */
 function loadTick(db: Db, facilityId: number, id: number): TickRow {
   const row = db.select().from(hygieneTicks).where(eq(hygieneTicks.id, id)).get()
-  if (!row || row.facilityId !== facilityId) throw new ServiceError(404, 'hygiene_tick_not_found')
+  if (!row || row.facilityId !== facilityId || row.removedAt !== null) throw new ServiceError(404, 'hygiene_tick_not_found')
   return row
+}
+
+/** Who takes a tick back: an office account or the person at the tablet, with the name as it is now. */
+type Remover = { userId: number; employeeId: number | null; name: string } | { userId: null; employeeId: number; name: string }
+
+/** Takes a tick back: kept as a trace with who and when (removedAt …), shown nowhere and counted for nothing. */
+function removeTick(db: Db, tick: TickRow, remover: Remover, now: Date): void {
+  db.update(hygieneTicks).set({
+    removedAt: now.toISOString(), removedByUserId: remover.userId, removedByEmployeeId: remover.employeeId, removedByName: remover.name,
+  }).where(eq(hygieneTicks.id, tick.id)).run()
 }
 
 /**
@@ -345,16 +425,19 @@ function loadTick(db: Db, facilityId: number, id: number): TickRow {
  */
 export function undoTabletHygieneTick(db: Db, terminal: Terminal, employeeId: number, tickId: number, now: Date = new Date()): HygieneTabletDto {
   const tick = loadTick(db, terminal.facilityId, tickId)
-  const own = tick.employeeId === employeeId && tickDay(tick) === nowInBerlin(now).date
+  const own = ownOfToday(tick, employeeId, nowInBerlin(now).date)
   if (!own && !tabletEditor(db, terminal, employeeId)) throw new ServiceError(403, 'hygiene_undo_forbidden')
-  db.delete(hygieneTicks).where(eq(hygieneTicks.id, tick.id)).run()
+  const name = db.select({ name: employees.name }).from(employees).where(eq(employees.id, employeeId)).get()?.name ?? ''
+  removeTick(db, tick, { userId: null, employeeId, name }, now)
   return tabletHygieneView(db, terminal, employeeId, now)
 }
 
-/** Takes a tick back in the office (hygiene.edit; another facility's is 404). */
-export function undoHygieneTick(db: Db, facilityId: number, tickId: number): void {
+/** Takes a tick back in the office (hygiene.edit; another facility's is 404), naming the account. */
+export function undoHygieneTick(
+  db: Db, actor: { id: number; username: string; employeeId: number | null }, facilityId: number, tickId: number, now: Date = new Date(),
+): void {
   const tick = loadTick(db, facilityId, tickId)
-  db.delete(hygieneTicks).where(eq(hygieneTicks.id, tick.id)).run()
+  removeTick(db, tick, { userId: actor.id, employeeId: actor.employeeId, name: accountName(db, actor) }, now)
 }
 
 // ---- the month overview ----
@@ -369,8 +452,9 @@ function closedDays(db: Db, facilityId: number): (date: IsoDate) => boolean {
 /**
  * The month like the paper form: per Bereich (the active ones, and an archived one with ticks in the month) its tasks
  * grouped by Häufigkeit (the active ones, and archived ones with ticks in the month), a cell per day with the ticks of
- * that day. A task due once per period has its periods that touch the month, have begun by today and hold no tick (also
- * outside the month: a week reaching into it) under `open`. The legend names every Kürzel of the month.
+ * that day (taken-back ones left out). A task due once per period has under `open` its periods touching the month that
+ * have no tick (also outside the month: a week reaching into it), see hygieneOpenPeriods – not before the task existed,
+ * not before the Löschfrist's cutoff, not while the facility was closed. The legend names every Kürzel of the month.
  */
 export function hygieneMonth(db: Db, facilityId: number, year: number, month: number, now: Date = new Date()): HygieneMonthDto {
   const today = nowInBerlin(now).date
@@ -379,7 +463,7 @@ export function hygieneMonth(db: Db, facilityId: number, year: number, month: nu
   const last = dates[dates.length - 1]!
   const closed = closedDays(db, facilityId)
   const ticks = db.select().from(hygieneTicks)
-    .where(and(eq(hygieneTicks.facilityId, facilityId), gte(hygieneTicks.doneOn, first), lte(hygieneTicks.doneOn, last)))
+    .where(and(eq(hygieneTicks.facilityId, facilityId), gte(hygieneTicks.doneOn, first), lte(hygieneTicks.doneOn, last), counted))
     .orderBy(asc(hygieneTicks.doneOn), asc(hygieneTicks.doneAt), asc(hygieneTicks.id)).all()
   const ticksByTask = Map.groupBy(ticks, tick => tick.taskId)
   const allAreas = db.select().from(hygieneAreas).where(eq(hygieneAreas.facilityId, facilityId))
@@ -388,24 +472,29 @@ export function hygieneMonth(db: Db, facilityId: number, year: number, month: nu
     .orderBy(asc(hygieneTasks.sortOrder), asc(hygieneTasks.id)).all()
   const shown = allTasks.filter(task => task.archivedAt === null || ticksByTask.has(task.id))
   // The ticks of the periods reaching out of the month (a week, a quarter, a half-year), for „offen“.
-  const wideFrom = hygienePeriod('halfYearly', first)!.from
-  const wideTo = hygienePeriod('halfYearly', last)!.to
+  const wide = hygieneWidestRange(first, last)
   const shownIds = shown.map(task => task.id)
   const doneDays = Map.groupBy(shownIds.length === 0 ? [] : db.select({ taskId: hygieneTicks.taskId, doneOn: hygieneTicks.doneOn })
     .from(hygieneTicks)
-    .where(and(inArray(hygieneTicks.taskId, shownIds), gte(hygieneTicks.doneOn, wideFrom), lte(hygieneTicks.doneOn, wideTo))).all(),
+    .where(and(inArray(hygieneTicks.taskId, shownIds), gte(hygieneTicks.doneOn, wide.from), lte(hygieneTicks.doneOn, wide.to), counted)).all(),
   row => row.taskId)
+  // Older periods than the Löschfrist keeps may have lost their ticks: never „offen“.
+  const cutoff = oldRowsBefore(today, getRetentionSettings(db, facilityId).hygieneYears)
   const frequencyOrder = (frequency: HygieneFrequency) => HYGIENE_FREQUENCIES.indexOf(frequency)
 
   const rowOf = (task: TaskRow): HygieneMonthRowDto => {
     const cells: HygieneMonthRowDto['cells'] = {}
     for (const tick of ticksByTask.get(task.id) ?? []) {
-      (cells[tick.doneOn] ??= []).push({ id: tick.id, short: tick.employeeShort, name: tick.employeeName, doneAt: tick.doneAt, taskText: tick.taskText })
+      (cells[tick.doneOn] ??= []).push({
+        id: tick.id, short: tick.employeeShort, name: tick.employeeName, doneAt: tick.doneAt, taskText: tick.taskText,
+        entered: tick.enteredByName === '' ? null : { by: tick.enteredByName, on: todayIso(new Date(tick.createdAt)) },
+      })
     }
     const done = (doneDays.get(task.id) ?? []).map(row => row.doneOn)
-    const open = task.frequency === 'daily' || task.frequency === 'asNeeded' || task.archivedAt !== null
+    const created = todayIso(new Date(task.createdAt))
+    const open = task.archivedAt !== null
       ? []
-      : hygienePeriodsBetween(task.frequency, first, last).filter(period => hygieneOpen(period, done, today))
+      : hygieneOpenPeriods(task.frequency, first, last, done, today, { created, keptFrom: cutoff, closed })
           .map(period => ({ ...period, label: hygienePeriodLabel(task.frequency, period) }))
     return { taskId: task.id, text: task.text, frequency: task.frequency, archived: task.archivedAt !== null, cells, open }
   }
@@ -427,5 +516,7 @@ export function hygieneMonth(db: Db, facilityId: number, year: number, month: nu
     areas,
     legend: [...legend].map(([key, name]) => ({ short: key.split('\u0000')[0]!, name }))
       .sort((a, b) => a.short.localeCompare(b.short, 'de') || a.name.localeCompare(b.name, 'de')),
+    staff: loadEmployees(db, facilityId).filter(employee => isEmployedInRange(employee.info, first, last))
+      .map(employee => ({ id: employee.id, name: employee.name })).sort((a, b) => a.name.localeCompare(b.name, 'de')),
   }
 }

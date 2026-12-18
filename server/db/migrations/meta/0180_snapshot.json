@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "39b401b2-f6ca-457a-8677-d4ba272c38d0",
+  "id": "ea1cce0f-8298-40ea-8156-463d9c4e6d06",
   "prevId": "9595ac54-6992-4b90-8162-0d4f78de8e30",
   "tables": {
     "absence_codes": {
@@ -10106,6 +10106,99 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "hygiene_sessions": {
+      "name": "hygiene_sessions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "terminal_user_id": {
+          "name": "terminal_user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "facility_id": {
+          "name": "facility_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "hygiene_sessions_terminal_user_id_unique": {
+          "name": "hygiene_sessions_terminal_user_id_unique",
+          "columns": [
+            "terminal_user_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "hygiene_sessions_terminal_user_id_users_id_fk": {
+          "name": "hygiene_sessions_terminal_user_id_users_id_fk",
+          "tableFrom": "hygiene_sessions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "terminal_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_sessions_facility_id_facilities_id_fk": {
+          "name": "hygiene_sessions_facility_id_facilities_id_fk",
+          "tableFrom": "hygiene_sessions",
+          "tableTo": "facilities",
+          "columnsFrom": [
+            "facility_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_sessions_employee_id_employees_id_fk": {
+          "name": "hygiene_sessions_employee_id_employees_id_fk",
+          "tableFrom": "hygiene_sessions",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "hygiene_tasks": {
       "name": "hygiene_tasks",
       "columns": {
@@ -10257,7 +10350,7 @@
           "name": "done_at",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "employee_id": {
@@ -10288,6 +10381,50 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "entered_by_user_id": {
+          "name": "entered_by_user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "entered_by_name": {
+          "name": "entered_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "removed_by_user_id": {
+          "name": "removed_by_user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "removed_by_employee_id": {
+          "name": "removed_by_employee_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "removed_by_name": {
+          "name": "removed_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
         }
       },
       "indexes": {
@@ -10348,6 +10485,45 @@
           "tableTo": "employees",
           "columnsFrom": [
             "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "hygiene_ticks_entered_by_user_id_users_id_fk": {
+          "name": "hygiene_ticks_entered_by_user_id_users_id_fk",
+          "tableFrom": "hygiene_ticks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "entered_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "hygiene_ticks_removed_by_user_id_users_id_fk": {
+          "name": "hygiene_ticks_removed_by_user_id_users_id_fk",
+          "tableFrom": "hygiene_ticks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "removed_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "hygiene_ticks_removed_by_employee_id_employees_id_fk": {
+          "name": "hygiene_ticks_removed_by_employee_id_employees_id_fk",
+          "tableFrom": "hygiene_ticks",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "removed_by_employee_id"
           ],
           "columnsTo": [
             "id"

@@ -46,6 +46,17 @@ onBeforeUnmount(() => {
   for (const event of EVENTS) window.removeEventListener(event, touch, true)
 })
 
+/** Errors that mean the list on the screen is out of date. */
+const STALE = new Set(['hygiene_already_done', 'hygiene_tick_not_found', 'hygiene_task_not_found'])
+async function reload() {
+  try {
+    current.value = await $fetch<HygieneTabletDto>('/api/terminal/hygiene')
+  }
+  catch (caught) {
+    if (errorCode(caught) === 'hygiene_locked') emit('close')
+  }
+}
+
 /** The server's answer replaces the list; a session that ran out closes it. */
 async function send(taskId: number, request: () => Promise<HygieneTabletDto>) {
   busyId.value = taskId
@@ -61,6 +72,8 @@ async function send(taskId: number, request: () => Promise<HygieneTabletDto>) {
       return
     }
     failure.value = { taskId, text: errorMessage(caught) }
+    // Someone else was faster (another tablet, a second tap): show the plan as it is now, with who did it.
+    if (STALE.has(errorCode(caught) ?? '')) await reload()
   }
   finally {
     busyId.value = null
@@ -77,9 +90,9 @@ async function undo(task: HygieneTabletTaskDto, entry: HygieneTickDto) {
   return send(task.id, () => $fetch<HygieneTabletDto>(`/api/terminal/hygiene/ticks/${entry.id}`, { method: 'DELETE' }))
 }
 
-/** „Erledigt von A.B., 9:40“; a tick of an earlier day of the period names the day too. */
+/** „Erledigt von A.B., 9:40“; a tick of an earlier day of the period names the day too (one entered without a time, none). */
 function doneText(entry: HygieneTickDto): string {
-  const time = formatTime(entry.doneAt)
+  const time = entry.doneAt === null ? null : formatTime(entry.doneAt)
   return entry.doneOn === current.value.today ? t.doneBy(entry.short, time) : t.doneByOn(entry.short, formatDate(entry.doneOn), time)
 }
 /** „Erledigt“ is offered while the task is open, and always for „nach Bedarf“. */
@@ -124,10 +137,14 @@ const groupLabel = (frequency: HygieneFrequency) => t.groups[frequency]
               <p v-if="failure?.taskId === task.id" class="text-sm text-red-600">{{ failure.text }}</p>
             </div>
             <template v-if="canTick(task)">
-              <UInput v-model="times[task.id]" type="time" size="xl" class="w-36" :aria-label="t.timeLabel(task.text)" :placeholder="t.time" />
+              <!-- A time field shows no placeholder in the browsers: the hint stands visibly above it. -->
+              <div class="flex flex-col gap-1">
+                <label :for="`hygiene-time-${task.id}`" class="text-sm text-gray-600">{{ t.time }}</label>
+                <UInput :id="`hygiene-time-${task.id}`" v-model="times[task.id]" type="time" size="xl" class="w-36" :aria-label="t.timeLabel(task.text)" />
+              </div>
               <UButton
                 size="xl" color="success" icon="i-lucide-check" :label="t.done" :loading="busyId === task.id" :disabled="busyId !== null"
-                class="min-w-36 justify-center" @click="tick(task)"
+                class="min-w-36 justify-center self-end" @click="tick(task)"
               />
             </template>
           </li>

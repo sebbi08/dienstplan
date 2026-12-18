@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { accessLog, hygieneTasks, hygieneTicks, terminalUnlocks } from '../../server/db/schema'
+import { accessLog, hygieneSessions, hygieneTasks, hygieneTicks, terminalUnlocks } from '../../server/db/schema'
 import { tabletUnlockStatus, unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
 import type { HygieneTabletDto, SessionUser } from '../../shared/types/api'
@@ -50,10 +50,15 @@ beforeAll(async () => {
   routes.lock = (await import('../../server/api/terminal/hygiene/lock.post')).default as Handler
 })
 
+/** The sessions of the browsers (tests look at them and put an old copy back). */
+const sessions = new WeakMap<object, FakeEvent['session']>()
+const session = (call: object) => sessions.get(call)!
+const restore = (call: object, copy: FakeEvent['session']) => Object.assign(session(call), copy)
+
 /** One browser of the tablet: the session carries over from call to call. */
 function browser(user: SessionUser) {
   const session: FakeEvent['session'] = { user: { id: user.id }, loggedInAt: new Date().toISOString() }
-  return async <T>(name: string, input: { body?: unknown; params?: unknown } = {}): Promise<T> => {
+  const call = async <T>(name: string, input: { body?: unknown; params?: unknown } = {}): Promise<T> => {
     const event: FakeEvent = { headers: {}, context: {}, session, ...input }
     try {
       return await routes[name]!(event as unknown as H3Event) as T
@@ -62,6 +67,8 @@ function browser(user: SessionUser) {
       Object.assign(session, event.session)
     }
   }
+  sessions.set(call, session)
+  return call
 }
 
 const codeOf = async (promise: Promise<unknown>) => {
@@ -105,9 +112,16 @@ describe('„Hygieneplan“ from the tablet\'s start page', () => {
     expect(db.select({ employeeId: hygieneTicks.employeeId, text: hygieneTicks.taskText }).from(hygieneTicks).all())
       .toEqual([{ employeeId: berta, text: 'Türgriffe desinfizieren' }])
     await call('undo', { params: { id: String(tick.id) } })
-    expect(db.select().from(hygieneTicks).all()).toEqual([])
+    // Taken back: kept with who and when, shown nowhere.
+    expect(db.select({ removedBy: hygieneTicks.removedByEmployeeId }).from(hygieneTicks).all()).toEqual([{ removedBy: berta }])
+    expect((await call<HygieneTabletDto>('view')).areas[0]!.tasks.find(task => task.text === 'Türgriffe desinfizieren')!.ticks).toEqual([])
     expect(log()).toEqual([{ action: 'access.tabletOpen', actor: 'Berta', detail: 'Hygieneplan geöffnet (Name und PIN)' }])
+    // A copy of the session from before closing (written back by a request running at the same time) stays closed.
+    const stale = structuredClone(session(call))
     await call('lock')
+    expect(await codeOf(call('view'))).toBe('hygiene_locked')
+    expect(db.select().from(hygieneSessions).all()).toEqual([])
+    restore(call, stale)
     expect(await codeOf(call('view'))).toBe('hygiene_locked')
     expect(await codeOf(call('tick', { body: { taskId: taskId('Geländer desinfizieren') } }))).toBe('hygiene_locked')
   })

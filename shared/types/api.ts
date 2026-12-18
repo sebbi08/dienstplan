@@ -6327,8 +6327,8 @@ export interface HygienePlanDto {
 export interface HygieneTickDto {
   id: number
   doneOn: IsoDate
-  /** Minutes after midnight. */
-  doneAt: number
+  /** Minutes after midnight; null: entered after the fact in the office without a time. */
+  doneAt: number | null
   name: string
   short: string
   /** The person at the tablet may take it back: their own of today, or anyone's with „Hygieneplan bearbeiten“. */
@@ -6357,10 +6357,12 @@ export interface HygieneMonthTickDto {
   id: number
   short: string
   name: string
-  /** Minutes after midnight. */
-  doneAt: number
+  /** Minutes after midnight; null: entered after the fact without a time. */
+  doneAt: number | null
   /** The task's text when it was ticked (it may have changed since). */
   taskText: string
+  /** Ticked after the fact in the office („Nachtragen“): the account's name and the day it was entered; null at the tablet. */
+  entered: { by: string; on: IsoDate } | null
 }
 
 /** A row of the month overview: a task with its ticks by day and the periods it stayed open. */
@@ -6385,4 +6387,6 @@ export interface HygieneMonthDto {
   areas: { id: number; name: string; archived: boolean; rows: HygieneMonthRowDto[] }[]
   /** Kürzel = Name of everyone who ticked in the month. */
   legend: { short: string; name: string }[]
+  /** Who can be named when ticking after the fact („Nachtragen“): the facility's staff employed in the month. */
+  staff: { id: number; name: string }[]
 }

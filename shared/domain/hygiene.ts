@@ -80,11 +80,52 @@ export function hygienePeriodsBetween(frequency: HygieneFrequency, from: IsoDate
 }
 
 /**
+ * The days to load ticks for when looking at `from`..`to`: from the earliest start to the latest end of the periods of
+ * every frequency that touch them. The widest is not always the half-year: a week (Monday to Sunday) may reach across
+ * 30 June / 1 July and 31 December / 1 January.
+ */
+export function hygieneWidestRange(from: IsoDate, to: IsoDate): HygienePeriod {
+  let first = from
+  let last = to
+  for (const frequency of HYGIENE_FREQUENCIES) {
+    const start = hygienePeriod(frequency, from)
+    const end = hygienePeriod(frequency, to)
+    if (start && start.from < first) first = start.from
+    if (end && end.to > last) last = end.to
+  }
+  return { from: first, to: last }
+}
+
+/**
  * Whether a task is „offen“ in a period: due (not „nach Bedarf“), the period has begun by `today`, and none of the days
  * it was done on lies in it.
  */
 export function hygieneOpen(period: HygienePeriod, doneOn: readonly IsoDate[], today: IsoDate): boolean {
   return period.from <= today && !doneOn.some(date => date >= period.from && date <= period.to)
+}
+
+/**
+ * The periods of a task touching `from`..`to` that the month overview marks „offen“: only tasks due once per week or
+ * longer (a daily task is never marked: nobody cleans on a closed day), begun by `today`, without a tick in them, and
+ * - not ended before `created`, the day the task was made (the running week of a new task is „offen“, the weeks before
+ *   are not),
+ * - not begun before `keptFrom`, the oldest day whose ticks the Löschfrist keeps (an older period may have lost its
+ *   ticks),
+ * - not closed on every day up to `today` (`closed`: weekend, holiday, Schließzeit – a week of the Christmas closure
+ *   is not „offen“).
+ */
+export function hygieneOpenPeriods(
+  frequency: HygieneFrequency, from: IsoDate, to: IsoDate, doneOn: readonly IsoDate[], today: IsoDate,
+  options: { created: IsoDate; keptFrom: IsoDate; closed: (date: IsoDate) => boolean },
+): HygienePeriod[] {
+  if (frequency === 'daily' || frequency === 'asNeeded') return []
+  return hygienePeriodsBetween(frequency, from, to).filter((period) => {
+    if (period.to < options.created || period.from < options.keptFrom || !hygieneOpen(period, doneOn, today)) return false
+    for (let day = period.from; day <= period.to && day <= today; day = addDays(day, 1)) {
+      if (!options.closed(day)) return true
+    }
+    return false
+  })
 }
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']

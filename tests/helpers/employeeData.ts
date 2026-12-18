@@ -3,7 +3,7 @@ import type { Db } from '../../server/db/client'
 import {
   balanceAdjustments, bemProcesses, bemSteps, childAttendanceChanges, childDevelopmentDocs, childFormPdfEditors, childFormPdfs, childNotes, childParentMeetings, earlySickLeaves, employeeChildren, employeeDocuments, eventTrainingDays,
   employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
-  employeeTrainings, formAttachments, formEditors, hygieneTasks, hygieneTicks, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
+  employeeTrainings, formAttachments, formEditors, hygieneSessions, hygieneTasks, hygieneTicks, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, signRequestRecipients, signRequests, signUnlocks, teamMeetingParticipants, infoVisits, applicantVisits,
   terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, warningAcks, warningRules, weekTemplateEntries, weekTemplates,
 } from '../../server/db/schema'
@@ -200,6 +200,8 @@ export function fillEmployeeData(
     db.insert(signRequestRecipients).values({ requestId: sentFromFile, employeeId: id }).run()
     // The tablet unlocked for signing by the person.
     db.insert(signUnlocks).values({ id: `sign-${id}`, terminalUserId: tablet.id, facilityId: 1, employeeId: id, createdAt: at, lastActiveAt: at }).run()
+    // The tablet's „Hygieneplan“ opened by the person.
+    db.insert(hygieneSessions).values({ id: `hygiene-${id}`, terminalUserId: tablet.id, facilityId: 1, employeeId: id, createdAt: at }).run()
     db.insert(childDevelopmentDocs).values({ childId, doneOn: '2026-10-01', doneByEmployeeId: id, doneByName: 'am Tablet', createdAt: at }).run()
     db.insert(childParentMeetings).values({
       childId, date: '2026-10-02', start: 600, kind: 'development', createdAt: at, createdByEmployeeId: id, createdByName: 'am Tablet',
@@ -228,12 +230,18 @@ export function fillEmployeeData(
   employeeIds.forEach((employeeId, sortOrder) => {
     db.insert(teamMeetingParticipants).values({ meetingId, employeeId, name: `Teilnehmer ${employeeId}`, sortOrder }).run()
   })
-  // Everyone ticked a task of the Hygieneplan (the tick keeps the name when the employee row goes).
+  // Everyone ticked a task of the Hygieneplan and took back someone's tick (the rows keep the names when the employee
+  // row goes).
   const hygieneTask = db.select().from(hygieneTasks).where(eq(hygieneTasks.facilityId, 1)).get()!
   for (const employeeId of employeeIds) {
     db.insert(hygieneTicks).values({
       facilityId: 1, taskId: hygieneTask.id, taskText: hygieneTask.text, doneOn: '2026-10-01', doneAt: 600, employeeId,
       employeeName: `Person ${employeeId}`, employeeShort: 'P', createdAt: now.toISOString(),
+    }).run()
+    db.insert(hygieneTicks).values({
+      facilityId: 1, taskId: hygieneTask.id, taskText: hygieneTask.text, doneOn: '2026-10-02', doneAt: 600, employeeId: null,
+      employeeName: 'Jemand', employeeShort: 'J', createdAt: now.toISOString(), removedAt: now.toISOString(),
+      removedByEmployeeId: employeeId, removedByName: `Person ${employeeId}`,
     }).run()
   }
   // An appointment („Bestimmte Personen“) for each of them.
