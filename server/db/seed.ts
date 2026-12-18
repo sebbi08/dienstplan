@@ -6,6 +6,7 @@ import { hashPassword, MIN_PASSWORD_LENGTH, verifyPassword } from '../lib/passwo
 import { logAccess, userSubject } from '../services/accessLog'
 import { normalizeUsername } from '../lib/username'
 import { seedPendingStarterTemplates } from '../services/formTemplates'
+import { seedPendingHygienePlans } from '../services/hygiene'
 import { seedPendingKnowledgeStarters } from '../services/knowledge'
 import { clearTwoFactor, TWO_FACTOR_DEADLINE_KEY } from '../services/twoFactor'
 import type { Db } from './client'
@@ -106,6 +107,8 @@ export function seedDefaults(db: Db): void {
   seedPendingStarterTemplates(db)
   // The same for the example categories and links of „Wissen“ (per key, knowledge_starter_seeds).
   seedPendingKnowledgeStarters(db)
+  // The Hygieneplan of the paper form for every facility without a Bereich (once: Bereiche are archived, never deleted).
+  seedPendingHygienePlans(db)
   ensureTwoFactorDeadline(db)
 }
 

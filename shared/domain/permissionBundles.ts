@@ -53,7 +53,7 @@ export const BUNDLE_IDS = [
   'cashBook', 'cashClose',
   'calendarView', 'calendarEdit',
   'templatesView', 'templatesEdit',
-  'settingsFacility', 'usersManage',
+  'settingsFacility', 'hygieneEdit', 'usersManage',
 ] as const
 export type BundleId = typeof BUNDLE_IDS[number]
 
@@ -167,6 +167,8 @@ const SPECS: readonly Spec[] = [
   bundle('templatesEdit', 'templates', 'bearbeiten (auch die Kategorien)', ['printTemplates.edit']),
 
   bundle('settingsFacility', 'administration', 'Einstellungen der Einrichtung', ['settings.facility']),
+  // Since 2026-12-17: „Hygieneplan“ (Bereiche, Aufgaben, Monatsübersicht). Ticking at the tablet needs no switch.
+  bundle('hygieneEdit', 'administration', 'Hygieneplan bearbeiten (Bereiche und Aufgaben, Monatsübersicht)', ['hygiene.edit']),
   bundle('usersManage', 'administration', 'Zugänge verwalten', ['users.manage']),
 ]
 
@@ -285,7 +287,11 @@ export const BUNDLE_DEFAULTS: Record<RightsRole, readonly BundleId[]> = {
     'cashBook', 'cashClose',
     'calendarView', 'calendarEdit',
     'templatesView', 'templatesEdit',
-    'settingsFacility', 'usersManage',
+    'settingsFacility',
+    // Since 2026-12-17: „Hygieneplan bearbeiten“. A role whose settings were stored before has no row for the switch, so it
+    // takes this default (no migration).
+    'hygieneEdit',
+    'usersManage',
   ],
   observer: [
     'planView', 'leaveRequest', 'timeOwn', 'teamMeetingsWrite', 'calendarView', 'childrenView', 'childrenAttendance',

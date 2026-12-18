@@ -7,7 +7,7 @@
 // Runtime imports carry the `.ts` extension (plain Node can load it).
 import {
   DEFAULT_TABLET_LOCK_MINUTES, MAX_TABLET_LOCK_MINUTES, MIN_TABLET_LOCK_MINUTES, PLAN_EDIT_MAX_LOCK_MINUTES, PLAN_EDIT_MAX_MINUTES,
-  STAFF_EMERGENCY_MAX_MINUTES,
+  HYGIENE_IDLE_MINUTES, STAFF_EMERGENCY_MAX_MINUTES,
 } from './tablet.ts'
 
 export interface TabletAbility {
@@ -114,6 +114,9 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
       ability('contacts', 'Kontakte', 'Nur die Kontakte mit „Tablet“ unter „Wer sieht ihn?“ (und bei der Kategorie).', ['contacts/index.get.ts']),
       ability('staffEmergency', 'Notfallkontakte Team', `Mit Name und eigener PIN, ohne Aufschließen (die Kinder bleiben zu): die Notfallkontakte der Kolleginnen und Kollegen, die zugestimmt haben. Die Liste verschwindet nach der Sperrzeit der Einrichtung, spätestens nach ${STAFF_EMERGENCY_MAX_MINUTES} Minuten.`,
         ['terminal/staff-emergency-contacts.post.ts']),
+      ability('hygiene', 'Hygieneplan', `Mit Name und eigener PIN, ohne Aufschließen (die Kinder bleiben zu): Aufgaben des Hygieneplans als erledigt abhaken, auf Wunsch mit Uhrzeit. Ein Häkchen nimmt dieselbe Person am selben Tag zurück, jedes Häkchen nur, wer „Hygieneplan bearbeiten“ hat. Schließt nach ${HYGIENE_IDLE_MINUTES} Minuten ohne Berührung.`,
+        ['terminal/hygiene/open.post.ts', 'terminal/hygiene/index.get.ts', 'terminal/hygiene/tick.post.ts', 'terminal/hygiene/ticks/[id].delete.ts',
+          'terminal/hygiene/lock.post.ts']),
     ],
   },
   {

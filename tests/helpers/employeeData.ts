@@ -3,7 +3,7 @@ import type { Db } from '../../server/db/client'
 import {
   balanceAdjustments, bemProcesses, bemSteps, childAttendanceChanges, childDevelopmentDocs, childFormPdfEditors, childFormPdfs, childNotes, childParentMeetings, earlySickLeaves, employeeChildren, employeeDocuments, eventTrainingDays,
   employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
-  employeeTrainings, formAttachments, formEditors, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
+  employeeTrainings, formAttachments, formEditors, hygieneTasks, hygieneTicks, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, signRequestRecipients, signRequests, signUnlocks, teamMeetingParticipants, infoVisits, applicantVisits,
   terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, warningAcks, warningRules, weekTemplateEntries, weekTemplates,
 } from '../../server/db/schema'
@@ -228,6 +228,14 @@ export function fillEmployeeData(
   employeeIds.forEach((employeeId, sortOrder) => {
     db.insert(teamMeetingParticipants).values({ meetingId, employeeId, name: `Teilnehmer ${employeeId}`, sortOrder }).run()
   })
+  // Everyone ticked a task of the Hygieneplan (the tick keeps the name when the employee row goes).
+  const hygieneTask = db.select().from(hygieneTasks).where(eq(hygieneTasks.facilityId, 1)).get()!
+  for (const employeeId of employeeIds) {
+    db.insert(hygieneTicks).values({
+      facilityId: 1, taskId: hygieneTask.id, taskText: hygieneTask.text, doneOn: '2026-10-01', doneAt: 600, employeeId,
+      employeeName: `Person ${employeeId}`, employeeShort: 'P', createdAt: now.toISOString(),
+    }).run()
+  }
   // An appointment („Bestimmte Personen“) for each of them.
   const course = createCalendarEvent(db, 1, {
     date: '2026-10-14', endDate: null, start: null, end: null, title: 'Fortbildung', visibility: 'employees', groupIds: [], employeeIds,

@@ -60,6 +60,7 @@ const SPEC_TABLE: Record<BundleId, PermissionKey[]> = {
   templatesView: ['printTemplates.view'],
   templatesEdit: ['printTemplates.edit'],
   settingsFacility: ['settings.facility'],
+  hygieneEdit: ['hygiene.edit'],
   usersManage: ['users.manage'],
 }
 

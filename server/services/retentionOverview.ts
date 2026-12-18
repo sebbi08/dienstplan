@@ -36,7 +36,7 @@ import { finishedSignRequests, removeSignRequest, type SignRequestRetentionRow }
 
 const ITEM_CATEGORIES: readonly RetentionItemCategory[] = [...RETENTION_CATEGORIES, 'record']
 const KIND_ORDER: Record<RetentionItemKind, number> = {
-  employee: 0, child: 1, waitlist: 2, cash: 3, signRequest: 4, infoVisit: 5, applicant: 6, attendance: 7, staffTime: 8, teamMeetings: 9, groupBook: 10,
+  employee: 0, child: 1, waitlist: 2, cash: 3, signRequest: 4, infoVisit: 5, applicant: 6, attendance: 7, staffTime: 8, teamMeetings: 9, groupBook: 10, hygiene: 11,
 }
 
 type PlainKind = Exclude<RetentionItemKind, 'employee'>
@@ -44,14 +44,14 @@ type ItemKey =
   | { kind: 'employee'; id: number; category: RetentionItemCategory }
   | { kind: PlainKind; id: number }
 
-const KEY_PATTERN = /^(?:employee:([1-9]\d{0,15}):([A-Za-z]+)|(child|cash|signRequest|infoVisit|applicant|waitlist|attendance|staffTime|teamMeetings|groupBook):([1-9]\d{0,15}))$/
+const KEY_PATTERN = /^(?:employee:([1-9]\d{0,15}):([A-Za-z]+)|(child|cash|signRequest|infoVisit|applicant|waitlist|attendance|staffTime|teamMeetings|groupBook|hygiene):([1-9]\d{0,15}))$/
 
 const isOldRowKind = (kind: RetentionItemKind): kind is OldRowKind => (OLD_ROW_KINDS as readonly string[]).includes(kind)
 
 /**
  * `employee:<id>:<category>`, `child:<id>`, `cash:<id>`, `signRequest:<id>`, `infoVisit:<id>`, `applicant:<id>`,
  * `waitlist:<childId>` or the old rows of a facility (`attendance:<facilityId>`, `staffTime:`, `teamMeetings:`,
- * `groupBook:`); anything else is 400 retention_key_invalid.
+ * `groupBook:`, `hygiene:`); anything else is 400 retention_key_invalid.
  */
 function parseKey(key: string): ItemKey {
   const match = KEY_PATTERN.exec(key)
@@ -535,6 +535,7 @@ export const OLD_ROW_LOG: Record<OldRowKind, { action: 'child.deleteOld' | 'empl
   staffTime: { action: 'employee.deleteOld', label: 'Zeiterfassung' },
   teamMeetings: { action: 'employee.deleteOld', label: 'Teamsitzungen' },
   groupBook: { action: 'child.deleteOld', label: 'Gruppenbuch' },
+  hygiene: { action: 'employee.deleteOld', label: 'Hygieneplan' },
 }
 
 /** How long one request deletes old rows before it answers (the Träger clicks again for the rest). */

@@ -27,6 +27,11 @@ declare module '#auth-utils' {
     /** The tablet's token for its sign-only unlock (sign_unlocks.id, Zu unterschreiben). */
     signUnlock?: string
     /**
+     * The tablet's „Hygieneplan“ after name and PIN (server/services/hygiene.ts): who and since when; false once closed
+     * (the session merges values, so closing writes false instead of removing it). Nothing is unlocked by it.
+     */
+    hygiene?: { employeeId: number; since: string } | false
+    /**
      * The sign-in between the right password and the code of the second step (POST /api/auth/login-code): the account
      * and when the password was right. The session has no user meanwhile (server/api/auth/login.post.ts names it empty),
      * so nothing else opens.

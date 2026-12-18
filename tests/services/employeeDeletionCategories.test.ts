@@ -65,6 +65,8 @@ const DOCUMENTS = 'employee_documents.employee_id'
 const ACCIDENTS = 'forms.employee_id'
 /** In no category: the team meeting keeps its participant until the employee row goes (then null, the name stays). */
 const PARTICIPANTS = 'team_meeting_participants.employee_id'
+/** In no category either: a tick of the Hygieneplan keeps who did it until the employee row goes (then null, the name stays). */
+const HYGIENE = 'hygiene_ticks.employee_id'
 /** A request to sign sent from the person's file: it goes with the category of the folder it came from (here „Vertrag“). */
 const SENT_FROM = 'sign_requests.source_employee_id'
 const ALL_FOLDERS = ['application', 'contract', 'correspondence', 'measures', 'qualifications', 'required', 'salary']
@@ -152,7 +154,7 @@ beforeEach(() => {
 describe('the deletion categories of a left employee', () => {
   it('seeds every column that references employees, and each one belongs to a category', () => {
     const columns = employeeColumns(db).map(({ table, column }) => `${table}.${column}`).sort()
-    expect(columns).toEqual([...IMMEDIATE, INSPECTION, INSPECTION_LOG, PAYROLL, ...TIME, ...ASSESSMENT, BEM, MATERNITY, ADJUSTMENTS, DOCUMENTS, ACCIDENTS, PARTICIPANTS, SENT_FROM].sort())
+    expect(columns).toEqual([...IMMEDIATE, INSPECTION, INSPECTION_LOG, PAYROLL, ...TIME, ...ASSESSMENT, BEM, MATERNITY, ADJUSTMENTS, DOCUMENTS, ACCIDENTS, PARTICIPANTS, HYGIENE, SENT_FROM].sort())
     expect(nonZero(columns)).toEqual(columns)
     expect(adjustments(tina, true)).toBe(1)
     expect(adjustments(tina, false)).toBe(1)
@@ -255,7 +257,7 @@ describe('the deletion categories of a left employee', () => {
     expect(documentFolders(db, tina)).toEqual([])
     expect(documentFolders(db, ben)).toEqual(ALL_FOLDERS)
     expect(row(tina)).toBeDefined()
-    expect(nonZero([PARTICIPANTS])).toEqual([PARTICIPANTS])
+    expect(nonZero([PARTICIPANTS, HYGIENE])).toEqual([PARTICIPANTS, HYGIENE])
     expect(db.transaction(tx => deleteEmployeeRow(tx, tina))).toBe(1)
     expect(row(tina)).toBeUndefined()
     expect(Object.entries(refs(tina)).filter(([, n]) => n > 0)).toEqual([])

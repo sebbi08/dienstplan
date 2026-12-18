@@ -1572,6 +1572,7 @@ describe('upgrading a filled database through migrateDb', { timeout: 240_000 }, 
       facility_id: 2, time_years: 2, assessment_years: 3, paid_overtime_years: 8, pension_years: 30, cash_years: 10,
       employee_delete: 'managers', bem_years: 3, maternity_years: 2, payroll_office: 1, info_visit_months: 12, applicant_months: 6,
       open_applicant_months: 12, waitlist_months: 12, attendance_years: 3, staff_time_years: 8, team_meeting_years: 3, group_book_years: 3,
+      hygiene_years: 2,
     }])
     sqlite.exec(`INSERT INTO balance_adjustments (employee_id, date, minutes, reason) VALUES (1, '2026-10-01', 60, 'Neu')`)
     expect(sqlite.prepare(`SELECT paid_out FROM balance_adjustments WHERE reason = 'Neu'`).get()).toEqual({ paid_out: 0 })
@@ -3363,6 +3364,25 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     migrateThrough(db, '0176')
     const added = { waitlist_months: 12, attendance_years: 3, staff_time_years: 8, team_meeting_years: 3, group_book_years: 3 }
     expect(sqlite.prepare('SELECT * FROM retention_settings ORDER BY facility_id').all()).toEqual(before.map(row => ({ ...row, ...added })))
+  })
+
+  it('0180 adds the empty Hygieneplan tables and gives every facility\'s retention settings the Hygieneplan period', () => {
+    const { db, sqlite } = databaseAt('0179')
+    sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Hort')`)
+    sqlite.exec('INSERT INTO retention_settings (facility_id, time_years) VALUES (1, 4), (2, 2)')
+    const before = sqlite.prepare('SELECT * FROM retention_settings ORDER BY facility_id').all() as Record<string, unknown>[]
+    migrateThrough(db, '0180')
+    expect(sqlite.prepare('SELECT * FROM retention_settings ORDER BY facility_id').all()).toEqual(before.map(row => ({ ...row, hygiene_years: 2 })))
+    // The default plan comes with the startup step (seedPendingHygienePlans), not with the migration.
+    for (const table of ['hygiene_areas', 'hygiene_tasks', 'hygiene_ticks']) expect(count(sqlite, table)).toBe(0)
+    expect(sqlite.prepare('PRAGMA foreign_key_list(hygiene_ticks)').all()
+      .map(fk => { const { table, from, on_delete } = fk as Record<string, string>; return { table, from, on_delete } })
+      .sort((a, b) => a.from.localeCompare(b.from)))
+      .toEqual([
+        { table: 'employees', from: 'employee_id', on_delete: 'SET NULL' },
+        { table: 'facilities', from: 'facility_id', on_delete: 'CASCADE' },
+        { table: 'hygiene_tasks', from: 'task_id', on_delete: 'CASCADE' },
+      ])
   })
 
   it('0173 keeps every consent answer without inventing a date, adds the empty history and drops the old consent columns', () => {

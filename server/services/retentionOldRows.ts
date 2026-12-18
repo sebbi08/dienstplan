@@ -8,7 +8,7 @@ import type { IsoDate } from '../../shared/domain/types'
 import type { Db } from '../db/client'
 import {
   changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMonths, children, employees, forms,
-  groupBookChanges, groupDayNotes, groupWeekNotes, groups, offlineStamps, teamMeetings, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords,
+  groupBookChanges, groupDayNotes, groupWeekNotes, groups, hygieneTicks, offlineStamps, teamMeetings, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords,
 } from '../db/schema'
 import { loadEmployees, loadEntries } from './queries'
 import { loadTimeRecords } from './timeTracking'
@@ -33,13 +33,14 @@ import { loadTimeRecords } from './timeTracking'
  * - `teamMeetings` – Teamsitzungen by the meeting day: the minutes (a form) with the meeting and its participants.
  * - `groupBook` – Gruppenbuch of the facility's groups: the week themes (by the week's Monday), the day texts and the
  *   change log.
+ * - `hygiene` – Hygieneplan: the ticks (who did which task when), by the day they were done; Bereiche and tasks stay.
  */
-export const OLD_ROW_KINDS = ['attendance', 'staffTime', 'teamMeetings', 'groupBook'] as const
+export const OLD_ROW_KINDS = ['attendance', 'staffTime', 'teamMeetings', 'groupBook', 'hygiene'] as const
 export type OldRowKind = typeof OLD_ROW_KINDS[number]
 
 /** The setting holding each kind's years. */
 export const OLD_ROW_YEARS: Record<OldRowKind, keyof RetentionSettings & `${string}Years`> = {
-  attendance: 'attendanceYears', staffTime: 'staffTimeYears', teamMeetings: 'teamMeetingYears', groupBook: 'groupBookYears',
+  attendance: 'attendanceYears', staffTime: 'staffTimeYears', teamMeetings: 'teamMeetingYears', groupBook: 'groupBookYears', hygiene: 'hygieneYears',
 }
 
 /**
@@ -97,6 +98,7 @@ const ROW_SETS: Record<OldRowKind, readonly RowSet[]> = {
     { table: groupDayNotes, date: groupDayNotes.date, scope: f => among(groupDayNotes.groupId, groupsOf(f)) },
     { table: groupBookChanges, date: groupBookChanges.date, scope: f => among(groupBookChanges.groupId, groupsOf(f)) },
   ],
+  hygiene: [{ table: hygieneTicks, date: hygieneTicks.doneOn, scope: f => eq(hygieneTicks.facilityId, f) }],
 }
 
 /** The tables the kind deletes from (the foreign key check looks at what points at them, referencingTables). */

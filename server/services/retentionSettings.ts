@@ -25,7 +25,7 @@ export function getRetentionSettings(db: Db, facilityId: number): RetentionSetti
 /** Settings added after the first ones: a body without them (a page loaded before) keeps what is stored. */
 const KEPT_SETTINGS = [
   'bemYears', 'maternityYears', 'payrollOffice', 'infoVisitMonths', 'applicantMonths', 'openApplicantMonths',
-  'waitlistMonths', 'attendanceYears', 'staffTimeYears', 'teamMeetingYears', 'groupBookYears',
+  'waitlistMonths', 'attendanceYears', 'staffTimeYears', 'teamMeetingYears', 'groupBookYears', 'hygieneYears',
 ] as const satisfies readonly (keyof RetentionSettings)[]
 type KeptSetting = typeof KEPT_SETTINGS[number]
 
@@ -36,7 +36,7 @@ type KeptSetting = typeof KEPT_SETTINGS[number]
  * (a settings page loaded before the BEM existed) keeps the stored BEM years, one without `maternityYears` the stored
  * Mutterschutz years, one without `payrollOffice` the stored „Lohnbüro“ switch, one without `infoVisitMonths` /
  * `applicantMonths` / `openApplicantMonths` the stored months of the info visits and the applicants, one without the
- * periods of 0176 (Vormerkungen, Anwesenheiten, Zeiterfassung, Teamsitzungen, Gruppenbuch) the stored ones.
+ * periods of 0176 (Vormerkungen, Anwesenheiten, Zeiterfassung, Teamsitzungen, Gruppenbuch) or of 0180 (Hygieneplan) the stored ones.
  */
 export function setRetentionSettings(db: Db, facilityId: number, input: unknown): RetentionSettings {
   const stored = getRetentionSettings(db, facilityId)

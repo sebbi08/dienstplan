@@ -13,6 +13,7 @@ import type { TemplateChoice } from '../domain/formCategories'
 import type { ItemChange } from '../domain/formHistory'
 import type { FormAnswers, FormContent, FormKind, FormSubject } from '../domain/forms'
 import type { HolidayKey, HolidayRules } from '../domain/holidays'
+import type { HygieneFrequency } from '../domain/hygiene'
 import type { IfsgAnchor, IfsgDisease, IfsgKind, IfsgProof } from '../domain/ifsg'
 import type { IfsgDifference, IfsgLocalDateRule, IfsgLocalRule } from '../domain/ifsgLocal'
 import type { KnowledgeConfirmState, KnowledgeKind } from '../domain/knowledge'
@@ -1342,11 +1343,11 @@ export type RetentionItemCategory = 'immediate' | 'payroll' | 'time' | 'assessme
 /**
  * What an item of the retention overview is: an employee's category, a child record, a cash box, a request to sign, an
  * info visit, an applicant, a Vormerkung (`waitlist`), or the old rows of a facility – Anwesenheiten (`attendance`),
- * Zeiterfassung of employees still there (`staffTime`), Teamsitzungen (`teamMeetings`), Gruppenbuch (`groupBook`).
+ * Zeiterfassung of employees still there (`staffTime`), Teamsitzungen (`teamMeetings`), Gruppenbuch (`groupBook`), Hygieneplan (`hygiene`).
  */
 export type RetentionItemKind =
   | 'employee' | 'child' | 'cash' | 'signRequest' | 'infoVisit' | 'applicant' | 'waitlist'
-  | 'attendance' | 'staffTime' | 'teamMeetings' | 'groupBook'
+  | 'attendance' | 'staffTime' | 'teamMeetings' | 'groupBook' | 'hygiene'
 
 /**
  * An item of the Träger's retention overview (spec Löschübersicht §2), across every facility. `key` names it for the
@@ -6298,4 +6299,90 @@ export interface BackupPasswordResultDto {
   deleted: number
   /** A fresh backup was made („vergessen“). */
   created: boolean
+}
+
+// ---- Hygieneplan (shared/domain/hygiene.ts) ----
+
+/** A task of a Bereich, as the settings list it. */
+export interface HygieneTaskDto {
+  id: number
+  areaId: number
+  text: string
+  frequency: HygieneFrequency
+}
+
+/** A Bereich with its tasks (not archived), in their order. */
+export interface HygieneAreaDto {
+  id: number
+  name: string
+  tasks: HygieneTaskDto[]
+}
+
+/** „Hygieneplan“ → Bereiche und Aufgaben: the facility's Bereiche in their order (not archived). */
+export interface HygienePlanDto {
+  areas: HygieneAreaDto[]
+}
+
+/** A tick as the tablet shows it under its task. */
+export interface HygieneTickDto {
+  id: number
+  doneOn: IsoDate
+  /** Minutes after midnight. */
+  doneAt: number
+  name: string
+  short: string
+  /** The person at the tablet may take it back: their own of today, or anyone's with „Hygieneplan bearbeiten“. */
+  canUndo: boolean
+}
+
+/** A task at the tablet with its ticks of the current period („nach Bedarf“: of today). */
+export interface HygieneTabletTaskDto {
+  id: number
+  text: string
+  frequency: HygieneFrequency
+  /** Not done in the current period yet (never for „nach Bedarf“). */
+  open: boolean
+  ticks: HygieneTickDto[]
+}
+
+/** The tablet's „Hygieneplan“ after name and PIN: the person, today and every Bereich with its tasks. */
+export interface HygieneTabletDto {
+  name: string
+  today: IsoDate
+  areas: { id: number; name: string; tasks: HygieneTabletTaskDto[] }[]
+}
+
+/** One tick in a cell of the month overview. */
+export interface HygieneMonthTickDto {
+  id: number
+  short: string
+  name: string
+  /** Minutes after midnight. */
+  doneAt: number
+  /** The task's text when it was ticked (it may have changed since). */
+  taskText: string
+}
+
+/** A row of the month overview: a task with its ticks by day and the periods it stayed open. */
+export interface HygieneMonthRowDto {
+  taskId: number
+  text: string
+  frequency: HygieneFrequency
+  /** Removed since (shown because it has ticks in the month). */
+  archived: boolean
+  cells: Partial<Record<IsoDate, HygieneMonthTickDto[]>>
+  /** Periods (of the month or reaching into it, begun by today) without a tick: „offen“. */
+  open: { from: IsoDate; to: IsoDate; label: string }[]
+}
+
+/** „Hygieneplan“ → Monatsübersicht and its printout: per Bereich a table like the paper form. */
+export interface HygieneMonthDto {
+  year: number
+  month: number
+  facilityName: string
+  /** grey: weekend, public holiday or closure day. */
+  days: { date: IsoDate; grey: boolean }[]
+  areas: { id: number; name: string; archived: boolean; rows: HygieneMonthRowDto[] }[]
+  /** Kürzel = Name of everyone who ticked in the month. */
+  legend: { short: string; name: string }[]
 }

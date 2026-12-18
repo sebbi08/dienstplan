@@ -16,6 +16,7 @@ import { CONTACT_LIMITS } from '../shared/domain/contacts'
 import { isValidIsoDate } from '../shared/domain/dates'
 import { DOCUMENT_SCOPES } from '../shared/domain/documentTargets'
 import { FORM_KINDS, FORM_LIMITS } from '../shared/domain/forms'
+import { HYGIENE_AREA_NAME_MAX, HYGIENE_FREQUENCIES, HYGIENE_TASK_TEXT_MAX } from '../shared/domain/hygiene'
 import { KNOWLEDGE_KINDS, KNOWLEDGE_LIMITS } from '../shared/domain/knowledge'
 import { LEAVE_REQUEST_KINDS } from '../shared/domain/leave'
 import { LEAVE_FORFEIT_TEXT_MAX } from '../shared/domain/leaveForfeit'
@@ -1441,3 +1442,15 @@ export const accessLogQuery = z.object({
   page: z.coerce.number().int().min(1).max(100_000).optional(),
   print: z.enum(['1']).optional(),
 })
+
+// ---- Hygieneplan (server/services/hygiene.ts checks what is left: empty names and texts, the facility) ----
+/** A Bereich's name (trimmed by the service; empty is 400 hygiene_name_required). */
+export const hygieneAreaSchema = z.object({ name: z.string().max(HYGIENE_AREA_NAME_MAX * 2) })
+/** A task: its Bereich (of the same facility, else 404), text and Häufigkeit. */
+export const hygieneTaskSchema = z.object({
+  areaId: z.number().int().positive(),
+  text: z.string().max(HYGIENE_TASK_TEXT_MAX * 2),
+  frequency: z.enum(HYGIENE_FREQUENCIES),
+})
+/** „Erledigt“ at the tablet: the task and, optionally, the time it was done („9:40“; empty: now). */
+export const hygieneTickSchema = z.object({ taskId: z.number().int().positive(), time: z.string().max(10).nullish() })

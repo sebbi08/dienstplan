@@ -85,6 +85,9 @@ const TERMINAL_ROUTES = [
   // The consenting colleagues' emergency contacts: the GET asks for the unlock like the child data, the POST (the start
   // page's tile) for name and PIN instead.
   'terminal/staff-emergency-contacts.get.ts', 'terminal/staff-emergency-contacts.post.ts',
+  // „Hygieneplan“ from the start page: name and PIN (no unlock); the session keeps the person, the service checks it.
+  'terminal/hygiene/open.post.ts', 'terminal/hygiene/index.get.ts', 'terminal/hygiene/tick.post.ts', 'terminal/hygiene/ticks/[id].delete.ts',
+  'terminal/hygiene/lock.post.ts',
   // The tablet's offline queue (stamps kept without network, sent later): the tablet only, never an account.
   'terminal/offline-stamps.post.ts',
   // Requests to sign at the tablet: the service asks for the unlock and shows only the unlocking person's requests.
@@ -531,6 +534,22 @@ describe('API route permissions', () => {
     expect(tile).toContain('logPinAttempt(db, terminal, employeeId,')
     expect(tile).not.toContain('childUnlockToken')
     expect(fixture['terminal/staff-emergency-contacts.post.ts']).toEqual(['terminal'])
+  })
+
+  it('guards the „Hygieneplan“: the tablet with name and PIN, the office with „Hygieneplan bearbeiten“ in the active facility', () => {
+    const open = source('terminal/hygiene/open.post.ts')
+    expect(open).toContain('requireTerminal(event)')
+    expect(open).toContain('logPinAttempt(db, terminal, employeeId,')
+    expect(open).toContain('storeHygieneSession(event,')
+    for (const route of ['terminal/hygiene/index.get.ts', 'terminal/hygiene/tick.post.ts', 'terminal/hygiene/ticks/[id].delete.ts']) {
+      expect(source(route), route).toContain('tabletHygienePerson(db, terminal, await hygieneSession(event))')
+    }
+    const office = routes.filter(route => route.startsWith('hygiene/'))
+    expect(office).toHaveLength(11)
+    for (const route of office) {
+      expect(permissionCalls(route), route).toEqual([{ key: 'hygiene.edit', options: "{ facility: 'active' }" }])
+      expect(fixture[route], route).toEqual(['provider', 'admin'])
+    }
   })
 
   it('guards Mitarbeitende → „Listen“ with the staff list right, in the request\'s facility, never at the tablet', () => {

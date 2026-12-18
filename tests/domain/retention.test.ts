@@ -89,7 +89,7 @@ describe('checkRetentionSettings', () => {
     expect(RETENTION_DEFAULTS).toEqual({
       timeYears: 2, assessmentYears: 3, paidOvertimeYears: 8, pensionYears: 30, cashYears: 10, bemYears: 3, maternityYears: 2, employeeDelete: 'provider',
       payrollOffice: true, infoVisitMonths: 12, applicantMonths: 6, openApplicantMonths: 12,
-      waitlistMonths: 12, attendanceYears: 3, staffTimeYears: 8, teamMeetingYears: 3, groupBookYears: 3,
+      waitlistMonths: 12, attendanceYears: 3, staffTimeYears: 8, teamMeetingYears: 3, groupBookYears: 3, hygieneYears: 2,
     })
   })
 

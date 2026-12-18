@@ -2576,6 +2576,8 @@ export const retentionSettings = sqliteTable('retention_settings', {
   staffTimeYears: integer('staff_time_years').notNull().default(8),
   teamMeetingYears: integer('team_meeting_years').notNull().default(3),
   groupBookYears: integer('group_book_years').notNull().default(3),
+  /** Hygieneplan: the ticks, whole years after the end of the month they were done in (since 2026-12-17, default 2). */
+  hygieneYears: integer('hygiene_years').notNull().default(2),
 })
 
 /**
@@ -3073,4 +3075,59 @@ export const planUndoSteps = sqliteTable('plan_undo_steps', {
 }, table => [
   index('plan_undo_steps_user').on(table.userId, table.id),
   index('plan_undo_steps_created').on(table.createdAt),
+])
+
+/**
+ * „Hygieneplan“ (shared/domain/hygiene.ts, approved 2026-12-17): the facility's Bereiche (Gruppe, Küche …) in their
+ * order. Removing one archives it (`archivedAt`): its tasks and the ticks stay, old months stay readable. Every facility
+ * gets DEFAULT_HYGIENE_PLAN once (server/services/hygiene.ts seedHygienePlan: a facility without any row).
+ */
+export const hygieneAreas = sqliteTable('hygiene_areas', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  archivedAt: text('archived_at'),
+  createdAt: text('created_at').notNull(),
+}, table => [index('hygiene_areas_facility').on(table.facilityId)])
+
+/**
+ * A task of a Bereich with its Häufigkeit (HYGIENE_FREQUENCIES), in its order within the Bereich; moving it to another
+ * Bereich changes `areaId`. Removing archives it (`archivedAt`), the ticks stay.
+ */
+export const hygieneTasks = sqliteTable('hygiene_tasks', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  areaId: integer('area_id').notNull().references(() => hygieneAreas.id, { onDelete: 'cascade' }),
+  text: text('text').notNull(),
+  frequency: text('frequency', { enum: ['daily', 'weekly', 'monthly', 'quarterly', 'halfYearly', 'asNeeded'] }).notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  archivedAt: text('archived_at'),
+  createdAt: text('created_at').notNull(),
+}, table => [
+  index('hygiene_tasks_facility').on(table.facilityId),
+  index('hygiene_tasks_area').on(table.areaId),
+])
+
+/**
+ * A task ticked as done („Erledigt“) at the tablet: the day and time (the one typed, else the moment of the tap), who
+ * (the employee, null once the employee row is gone; the name and Kürzel stay as they were) and the task's text as it was
+ * then (`taskText`), so a later change of the task never changes an old month. Taking it back deletes the row.
+ */
+export const hygieneTicks = sqliteTable('hygiene_ticks', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  taskId: integer('task_id').notNull().references(() => hygieneTasks.id, { onDelete: 'cascade' }),
+  taskText: text('task_text').notNull(),
+  doneOn: text('done_on').notNull(),
+  /** Minutes after midnight (Berlin). */
+  doneAt: integer('done_at').notNull(),
+  employeeId: integer('employee_id').references(() => employees.id, { onDelete: 'set null' }),
+  employeeName: text('employee_name').notNull(),
+  employeeShort: text('employee_short').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+}, table => [
+  index('hygiene_ticks_task_day').on(table.taskId, table.doneOn),
+  index('hygiene_ticks_facility_day').on(table.facilityId, table.doneOn),
+  index('hygiene_ticks_employee').on(table.employeeId),
 ])

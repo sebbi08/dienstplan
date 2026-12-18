@@ -87,11 +87,12 @@ function activities(facts: PrivacyTemplateFacts): Activity[] {
       name: 'Dienstplan und Zeiterfassung',
       purpose: 'Personaleinsatzplanung, Arbeitszeit, Stundenkonto, Urlaub und Abwesenheiten.',
       subjects: 'Beschäftigte.',
-      data: 'Dienste, gestempelte Zeiten, Pausen, Korrekturen, Urlaub, Abwesenheiten (bei Krankheit nur ein Kürzel).',
+      data: 'Dienste, gestempelte Zeiten, Pausen, Korrekturen, Urlaub, Abwesenheiten (bei Krankheit nur ein Kürzel); im Hygieneplan, wer welche Aufgabe wann erledigt hat.',
       recipients: `Leitung, Träger; Kolleginnen und Kollegen sehen den Dienstplan; ${placeholder('Lohnbüro')}; ${HOSTER}.`,
       retention: [
         `Zeiterfassung während der Beschäftigung: ${yearsText(r.staffTimeYears)} nach Ende des Monats.`,
         `Zeitdaten nach dem Austritt: ${yearsText(r.timeYears)}.`,
+        `Hygieneplan (erledigte Aufgaben): ${yearsText(r.hygieneYears)} nach Ende des Monats.`,
       ],
       legalBasis: placeholder('z. B. Art. 6 Abs. 1 lit. b, c DSGVO, § 26 BDSG, ArbZG, MiLoG'),
     },

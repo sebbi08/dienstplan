@@ -11,7 +11,7 @@ import {
   contactTargets, dayNotes, earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog,
   employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees,
   employeeTrainings, entries, eventTrainingDays, facilityNotes, formAttachments, formEditors, formReads, formRevisions, forms,
-  groupBookChanges, groupDayNotes, groupWeekNotes, helpOuts, ifsgDocuments, infoVisits, knowledgeConfirmations, knowledgeEntries,
+  groupBookChanges, groupDayNotes, groupWeekNotes, helpOuts, hygieneTicks, ifsgDocuments, infoVisits, knowledgeConfirmations, knowledgeEntries,
   leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, longAbsences, maternityCases, monthPlans,
   notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps, printTemplates, releaseSnapshots,
   requiredInspectionLog, requiredInspections, schoolDistrictLists, schoolDistricts, setupHidden, signRequestRecipients, signRequests,
@@ -994,6 +994,8 @@ export const ACTOR_COLUMNS: ActorColumn[] = [
   { table: visitDocuments, column: 'uploadedBy', target: 'user', what: 'Unterlage eines Infogesprächs oder einer Bewerbung hochgeladen', about: ['infoVisitId', 'applicantVisitId'] },
   { table: terminalUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet mit PIN aufgeschlossen (Kinderakten, gerade offen)', about: null },
   { table: signUnlocks, column: 'employeeId', target: 'employee', what: 'Tablet zum Unterschreiben aufgeschlossen (gerade offen)', about: null },
+  // Hygieneplan: a task ticked as done at the tablet (the task's text as it was is in the row).
+  { table: hygieneTicks, column: 'employeeId', target: 'employee', what: 'Hygieneplan: Aufgabe als erledigt abgehakt', about: null },
 ]
 
 /**

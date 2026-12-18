@@ -34,6 +34,12 @@ export const PLAN_EDITOR_QUERY = 'editor'
  */
 export const STAFF_EMERGENCY_MAX_MINUTES = 2
 
+/**
+ * „Hygieneplan“ opened from the start page with name and PIN (no unlock) closes after this many minutes without a touch
+ * (shared/domain/hygiene.ts).
+ */
+export const HYGIENE_IDLE_MINUTES = 2
+
 /** How long (seconds) that list stays on the screen: the facility's lock time, at most STAFF_EMERGENCY_MAX_MINUTES. */
 export function staffEmergencySeconds(lockMinutes: number): number {
   return Math.min(lockMinutes, STAFF_EMERGENCY_MAX_MINUTES) * 60

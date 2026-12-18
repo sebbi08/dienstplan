@@ -58,7 +58,7 @@ export const PERMISSION_KEYS = [
   'cash.view', 'cash.book', 'cash.close', 'cash.reopen', 'cash.purge',
   'calendar.own', 'calendar.edit', 'closures.manage',
   'settings.facility', 'settings.staffing', 'settings.absenceCodes', 'settings.groups', 'settings.retention',
-  'settings.otherFacility',
+  'settings.otherFacility', 'hygiene.edit',
   'users.manage', 'users.providerAccounts', 'rights.manage',
   'facilities.manage', 'retention.delete', 'backup.download', 'accessLog.view',
 ] as const
@@ -231,6 +231,9 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   def('settings.retention', 'settings',
     'Löschfristen und „wer darf endgültig löschen“, Löschfrist Kinderakten', fixed),
   def('settings.otherFacility', 'settings', 'Einstellungen anderer Einrichtungen („Einstellungen für“)', fixed),
+  // „Hygieneplan“ (since 2026-12-17, shared/domain/hygiene.ts): Bereiche and tasks, the month overview with its printout,
+  // taking back anyone's tick (office and tablet). Ticking at the tablet needs no key (name and PIN). Leitung by default.
+  def('hygiene.edit', 'settings', 'Hygieneplan bearbeiten (Bereiche und Aufgaben, Monatsübersicht, Häkchen zurücknehmen)'),
 
   def('users.manage', 'users', 'Zugänge Leitung/Mitarbeiter/Tablet verwalten (inkl. „darf Kinderakten pflegen“)'),
   def('users.providerAccounts', 'users', 'Träger-Zugänge anlegen und ändern', fixed),
@@ -267,7 +270,7 @@ export const ROLE_DEFAULTS: Record<'admin' | 'observer', PermissionKey[]> = {
     'knowledge.view', 'knowledge.manage',
     'cash.view', 'cash.book', 'cash.close',
     'calendar.own', 'calendar.edit', 'closures.manage',
-    'settings.facility',
+    'settings.facility', 'hygiene.edit',
     'users.manage',
   ],
   observer: [

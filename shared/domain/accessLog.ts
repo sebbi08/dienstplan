@@ -50,7 +50,7 @@ export const ACCESS_ACTIONS = [
   'employee.export', 'employee.restrict',
   'applicant.open', 'applicant.document', 'applicant.delete', 'applicant.export',
   'list.export', 'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook', 'list.backup', 'list.accessLog',
-  'access.login', 'access.loginFailed', 'access.tabletUnlock', 'access.tabletUnlockFailed', 'access.passwordChanged',
+  'access.login', 'access.loginFailed', 'access.tabletUnlock', 'access.tabletUnlockFailed', 'access.tabletOpen', 'access.passwordChanged',
   'access.passwordReset', 'access.pin', 'access.userCreated', 'access.userChanged', 'access.rights', 'access.export',
   'access.twoFactorSetUp', 'access.twoFactorReset', 'access.recoveryLogin', 'access.recoveryCodes', 'access.signOutOthers',
   'access.backupPasswordSet', 'access.backupPasswordChanged', 'access.backupPasswordReplaced', 'access.backupPasswordChecked',
@@ -105,6 +105,8 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'access.loginFailed': 'Anmeldung fehlgeschlagen',
   'access.tabletUnlock': 'Am Tablet mit PIN aufgeschlossen',
   'access.tabletUnlockFailed': 'Falsche PIN am Tablet',
+  // A PIN use that unlocks nothing and shows no personal data (the start page's „Hygieneplan“); the detail names what.
+  'access.tabletOpen': 'Am Tablet mit PIN geöffnet',
   'access.passwordChanged': 'Eigenes Passwort geändert',
   'access.passwordReset': 'Passwort zurückgesetzt',
   'access.pin': 'PIN geändert',

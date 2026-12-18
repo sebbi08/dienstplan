@@ -10,7 +10,7 @@ import { de } from '~/locales/de'
  * „Datenschutz & Löschen“ → Fristen (per facility, „Einstellungen für“ applies): how long the data of left
  * employees is kept (Lohn und Steuer by „Lohnunterlagen bewahrt ein Lohnbüro auf“), who may delete a left employee by
  * hand, and how long an archived cash box is kept; below, the data of children and employees still there, which no
- * leaving day makes due (Vormerkungen, Anwesenheiten, Zeiterfassung, Teamsitzungen, Gruppenbuch). The Träger
+ * leaving day makes due (Vormerkungen, Anwesenheiten, Zeiterfassung, Teamsitzungen, Gruppenbuch, Hygieneplan). The Träger
  * changes them, the Leitung sees them read-only (the server checks as well).
  */
 const t = de.retention
@@ -20,7 +20,7 @@ const canEditRetention = computed(() => can('settings.retention'))
 const { busy, run } = useBusyAction(refresh)
 
 const PERIODS = ['timeYears', 'assessmentYears', 'paidOvertimeYears', 'pensionYears', 'bemYears', 'maternityYears'] as const
-const ONGOING = ['attendanceYears', 'staffTimeYears', 'teamMeetingYears', 'groupBookYears'] as const
+const ONGOING = ['attendanceYears', 'staffTimeYears', 'teamMeetingYears', 'groupBookYears', 'hygieneYears'] as const
 const form = reactive<RetentionSettings>({ ...RETENTION_DEFAULTS })
 watch(data, (value) => { if (value) Object.assign(form, value) }, { immediate: true })
 const modeItems = EMPLOYEE_DELETE_MODES.map(mode => ({ label: t.employeeDeleteModes[mode], value: mode }))

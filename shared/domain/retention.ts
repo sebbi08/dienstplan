@@ -55,6 +55,8 @@ export interface RetentionSettings {
   teamMeetingYears: number
   /** Gruppenbuch (week themes, day texts and its change log), by the week's Monday or the day: default 3. */
   groupBookYears: number
+  /** Hygieneplan: the ticks (who did which task when), by the day they were done: default 2 (since 2026-12-17). */
+  hygieneYears: number
 }
 
 /** Without a Lohnbüro: „Lohn und Steuer“ are kept 6 years after the end of the leaving year (§ 41 EStG, § 147 AO). */
@@ -78,6 +80,7 @@ export const RETENTION_DEFAULTS: RetentionSettings = {
   staffTimeYears: 8,
   teamMeetingYears: 3,
   groupBookYears: 3,
+  hygieneYears: 2,
 }
 
 export const RETENTION_YEARS_RANGE = { min: 1, max: 40 } as const
@@ -224,5 +227,6 @@ export function checkRetentionSettings(input: unknown, storedPaidOvertimeYears?:
     staffTimeYears,
     teamMeetingYears: years(raw.teamMeetingYears, min, max),
     groupBookYears: years(raw.groupBookYears, min, max),
+    hygieneYears: years(raw.hygieneYears, min, max),
   }
 }

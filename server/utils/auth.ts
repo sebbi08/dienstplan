@@ -240,6 +240,17 @@ export async function storeSignUnlockToken(event: H3Event, token: string): Promi
   await setUserSession(event, { secure: { ...secure, signUnlock: token } })
 }
 
+/** The tablet's „Hygieneplan“ session (who entered the PIN, since when), server-only; false or missing: none. */
+export async function hygieneSession(event: H3Event): Promise<{ employeeId: number; since: string } | false | undefined> {
+  return (await getUserSession(event)).secure?.hygiene
+}
+
+/** Remembers who opened the tablet's „Hygieneplan“ (false: closed), in the session's server-only part. */
+export async function storeHygieneSession(event: H3Event, value: { employeeId: number; since: string } | false): Promise<void> {
+  const secure = (await getUserSession(event)).secure
+  await setUserSession(event, { secure: { ...secure, hygiene: value } })
+}
+
 /**
  * Whoever looks at child records (see `resolveChildViewer`) with the permission `key`: an account with
  * children.ownAccount (Träger and Leitung), or the person who unlocked the facility's tablet, with that person's
