@@ -7097,9 +7097,11 @@ nach Namen, Notiz), Bezugsperson 1–3 (Name, Beziehung – ohne Spalte „Mutte
 Überschrift der Namensspalte –, Telefon, Handy, Telefon Arbeit, E-Mail – kommt in die Notiz der Bezugsperson, das Modell
 hat kein E-Mail-Feld –, Abholberechtigt, Sorgeberechtigt), Gesundheit (Allergien, Kinderarzt und Telefon, Masernschutz
 ja/nein oder ein Datum, Datum des Nachweises, Medikamente) und je **sichtbarer** Einwilligungsfrage eine Spalte
-(ja/nein/leer; leer = keine Angabe). **Mama / Papa:** Bei einer Frage mit „Mama / Papa auswählen“ darf die Spalte auch
+(ja/nein/leer; leer = keine Angabe; ein Wert mit „?“ ist unklar und rot, auch bei den anderen Ja/Nein-Feldern).
+**Mama / Papa:** Bei einer Frage mit „Mama / Papa auswählen“ darf die Spalte auch
 „ja (Mama)“, „ja (Mama, Papa)“, „x Papa“, „Mama“, „Papa“ oder „beide“ enthalten (= ja mit den Häkchen), und es gibt je
-Elternteil ein eigenes Feld „Einwilligung: <Frage>: Mama“ / „…: Papa“ (ja/x/1/✓ = angekreuzt, leer oder nein = nicht;
+Elternteil ein eigenes Feld „Einwilligung: <Frage>: Mama“ / „…: Papa“ (ja/x/1/✓ oder das eigene Wort „Mama“ bzw.
+„Papa“ = angekreuzt, leer oder nein = nicht – ein „nein“ gegen „ja (… Papa)“ der Antwortspalte ist rot mit beiden Stellen;
 vorgeschlagen für Überschriften wie „Fotos WhatsApp Mama“, nicht für ein „WhatsApp Mama“, das zwei Fragen meinen
 kann). Ein Häkchen bei leerer Antwort ist ein ja; bei „nein“ ist das Kind rot („Mama / Papa nur bei ja“), ebenso
 „ja (Mama)“ bei einer Frage ohne den Schalter. Die Vorschau zeigt sie unter „Angaben“ („Fotos WhatsApp: ja (Mama)“),

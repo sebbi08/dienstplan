@@ -534,6 +534,8 @@ const NO = new Set(['nein', 'n', 'no', 'falsch', 'false', '0', 'fehlt', 'keine',
 export function parseYesNo(text: string): boolean | null | typeof INVALID {
   const value = text.trim()
   if (value === '' || value === '-' || value === '–') return null
+  // „ja?“, „x ?“: a doubt, not an answer.
+  if (value.includes('?')) return INVALID
   if (/^[✓✔☑]$/.test(value)) return true
   if (/^[✗✘☐]$/.test(value)) return false
   const folded = foldHeading(value)
@@ -547,6 +549,16 @@ const FATHER_WORDS = new Set(['papa', 'vater', 'papi', 'vati'])
 const BOTH_WORDS = new Set(['beide', 'beiden', 'beides', 'eltern', 'beideeltern'])
 const FILLER_WORDS = new Set(['und', 'fuer', 'gilt', 'nur'])
 
+/**
+ * A cell of the column of one parent's tick („Fotos WhatsApp Mama“): ja/x/1/✓ or that parent's own word („Mama“) =
+ * ticked, nein = not (said), empty = not; anything else (also the other parent's word, „ja?“) INVALID.
+ */
+export function parseConsentTick(text: string, parent: 'mother' | 'father'): boolean | null | typeof INVALID {
+  const plain = parseYesNo(text)
+  if (plain !== INVALID || text.includes('?')) return plain
+  return (parent === 'mother' ? MOTHER_WORDS : FATHER_WORDS).has(foldHeading(text)) ? true : INVALID
+}
+
 /** An answer of a consent column: ja/nein and, behind a ja, for whom of the parents. */
 export interface ImportConsentAnswer { value: boolean; mother: boolean; father: boolean }
 
@@ -558,6 +570,7 @@ export interface ImportConsentAnswer { value: boolean; mother: boolean; father: 
 export function parseConsentAnswer(text: string): ImportConsentAnswer | null | typeof INVALID {
   const plain = parseYesNo(text)
   if (plain !== INVALID) return plain === null ? null : { value: plain, mother: false, father: false }
+  if (text.includes('?')) return INVALID
   let mother = false
   let father = false
   for (const token of text.normalize('NFC').split(/[\s(),;/+&:.]+/).filter(Boolean)) {

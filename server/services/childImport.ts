@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm'
-import { parentsText } from '../../shared/domain/childConsents'
+import { PARENT_LABELS, parentsText } from '../../shared/domain/childConsents'
 import {
   CHILD_IMPORT_KEY_FIELDS, CHILD_IMPORT_LIMITS, INVALID, childImportFields, columnName, contactField, headingLooksLikeValue, contactGroupLabel,
-  consentField, consentParentField, foldHeading, foldName, importSheetProblems, parseConsentAnswer, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading,
+  consentField, consentParentField, foldHeading, foldName, importSheetProblems, parseConsentAnswer, parseConsentTick, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading,
   contactSheetKey, isContactSheetName, isRememberedKey, sheetMatchMode, splitFullName, suggestChildImportMapping, missingImportFields,
   type ChildImportContactPart, type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto,
   type ChildImportPersonDto, type ChildImportQuestion, type ChildImportResultDto, type ChildImportRowDto, type ChildImportSheetDto, type ChildImportSheetInput,
@@ -312,7 +312,9 @@ function checkedInput(input: ChildImportInput, questions: readonly ChildImportQu
 const NO_ENTRY_NOTE = 'Ohne Eintritt: steht danach unter „Planung“, noch nicht in der Kinderliste'
 
 const tooLong = (label: string, max: number) => `${label}: zu lang (höchstens ${max} Zeichen)`
-const yesNo = (label: string, raw: string) => `${label} „${raw}“: bitte ja oder nein`
+/** A value with a question mark is a doubt, not an answer: said so in front of what to write. */
+const unclear = (raw: string) => (raw.includes('?') ? 'unklar – ' : '')
+const yesNo = (label: string, raw: string) => `${label} „${raw}“: ${unclear(raw)}bitte ja oder nein`
 
 /** The duplicate key of a child: name and birth date, compared as names are. */
 const childKey = (firstName: string, lastName: string, birthDate: IsoDate) => `${foldName(firstName)}|${foldName(lastName)}|${birthDate}`
@@ -716,7 +718,7 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
       const rawAnswer = value(field)
       const parsed = parseConsentAnswer(rawAnswer)
       if (parsed === INVALID) {
-        problems.push(`Einwilligung „${name}“ „${rawAnswer}“: bitte ja oder nein${question.parentsChoice ? ' (bei ja auch mit Mama / Papa)' : ''}${at(field)}`)
+        problems.push(`Einwilligung „${name}“ „${rawAnswer}“: ${unclear(rawAnswer)}bitte ja oder nein${question.parentsChoice ? ' (bei ja auch mit Mama / Papa)' : ''}${at(field)}`)
         continue
       }
       if (!question.parentsChoice) {
@@ -731,12 +733,17 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
       for (const parent of ['mother', 'father'] as const) {
         const tickField = consentParentField(question.id, parent)
         const rawTick = value(tickField)
-        const tick = parseYesNo(rawTick)
+        const tick = parseConsentTick(rawTick, parent)
         if (tick === INVALID) {
-          problems.push(`${labels.get(tickField) ?? tickField} „${rawTick}“: bitte ja oder leer${at(tickField)}`)
+          problems.push(`${labels.get(tickField) ?? tickField} „${rawTick}“: ${unclear(rawTick)}bitte ja oder leer${at(tickField)}`)
           tickProblem = true
         }
         else if (tick === true) ticks[parent] = true
+        else if (tick === false && parsed?.[parent]) {
+          // „ja (Mama, Papa)“ and „nein“ in the column of Papa: a consent must be clear – never the „ja“ silently.
+          problems.push(`Einwilligung „${name}“: ${PARENT_LABELS[parent]} „${rawTick}“ (${where(merged.get(tickField)!.from)}) und „${rawAnswer}“ (${where(merged.get(field)!.from)}) widersprechen sich`)
+          tickProblem = true
+        }
       }
       if (tickProblem) continue
       const ticked = ticks.mother || ticks.father

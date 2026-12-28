@@ -385,6 +385,29 @@ describe('children from several sheets', () => {
       true, true, true, { [contact]: { mother: false, father: true }, [photos]: { mother: false, father: true } },
     ])
     expect([lea!.consents[photos], lea!.consentParents]).toEqual([false, { [contact]: { mother: true, father: true } }])
+    // A „nein“ in a parent's column against that parent in the answer: red, both places; „?“ is a doubt; the column's
+    // own parent word ticks it, the other parent's does not.
+    const doubts = sheet('Kinder', main.headings.map((heading, at): [string, string | null] => [heading, main.mapping[at]!]), [
+      ['Mia', 'Sonne', '03.05.2021', '01.09.2024', '', 'ja (Mama, Papa)', '', 'nein'],
+      ['Ben', 'Mond', '10.01.2022', '01.09.2024', 'ja?', 'ja', 'Mama?'],
+      ['Lea', 'Stern', '02.02.2021', '01.09.2024', '', '', 'Mama', 'Mama', 'x?'],
+      ['Ida', 'Berg', '01.02.2022', '01.09.2024', '', 'ja (Mama)', '', 'nein'],
+    ])
+    expect(preview(input(doubts)).rows.map(row => [row.name, row.problems, row.status === 'ok' ? row.filled : []])).toEqual([
+      ['Mia Sonne', ['Einwilligung „Fotos WhatsApp“: Papa „nein“ (Blatt „Kinder“, Zeile 2) und „ja (Mama, Papa)“ (Blatt „Kinder“, Zeile 2) widersprechen sich'], []],
+      ['Ben Mond', [
+        'Einwilligung „Kontakt WhatsApp“ „ja?“: unklar – bitte ja oder nein (bei ja auch mit Mama / Papa)',
+        'Einwilligung: Fotos WhatsApp: Mama „Mama?“: unklar – bitte ja oder leer',
+      ], []],
+      ['Lea Stern', [
+        'Einwilligung: Fotos WhatsApp: Papa „Mama“: bitte ja oder leer',
+        'Einwilligung „Sonnenschutz“ „x?“: unklar – bitte ja oder nein',
+      ], []],
+      // „nein“ for Papa where the answer names only Mama: no contradiction.
+      ['Ida Berg', [], ['1 Einwilligung', 'Fotos WhatsApp: ja (Mama)']],
+    ])
+    const own = { ...doubts, rows: [['Kai', 'Wind', '01.01.2022', '01.09.2024', '', '', 'Mama', 'Papa', '']], lines: [2] }
+    expect(preview(input(own)).rows[0]).toMatchObject({ status: 'ok', filled: ['1 Einwilligung', 'Fotos WhatsApp: ja (Mama, Papa)'] })
     // A tick column of a question that asks no parents is no field.
     const wrong = { ...main, mapping: main.mapping.map(field => (field === `consent:${photos}:father` ? `consent:${sunscreen}:father` : field)) }
     expect(failure(() => preview(input(wrong)))).toEqual({ status: 400, code: 'child_import_mapping_invalid' })

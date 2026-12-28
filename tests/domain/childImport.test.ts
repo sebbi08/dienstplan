@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   INVALID, childImportFields, contactSheetKey, defaultMainSheet, excelSerialToIso, foldHeading, importSheetProblems, isContactSheetName, missingImportFields,
-  isRememberedKey, parseConsentAnswer, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading, sheetMatchMode, splitFullName,
+  isRememberedKey, parseConsentAnswer, parseConsentTick, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading, sheetMatchMode, splitFullName,
   suggestChildImportMapping, type ChildImportQuestion,
 } from '../../shared/domain/childImport'
 
@@ -158,6 +158,11 @@ describe('several sheets', () => {
       { value: true, mother: false, father: true }, { value: true, mother: true, father: true }, { value: true, mother: true, father: true },
       { value: true, mother: true, father: true }, { value: true, mother: false, father: true }, INVALID, INVALID, INVALID,
     ])
+    // A question mark is a doubt; a tick column takes its own parent's word.
+    expect(['ja?', 'Mama?', 'x ?'].map(parseConsentAnswer)).toEqual([INVALID, INVALID, INVALID])
+    expect(['?', 'ja?', 'nein ?'].map(parseYesNo)).toEqual([INVALID, INVALID, INVALID])
+    expect(['x', 'nein', '', 'Mama', 'Mutter', 'Papa', 'Mama?'].map(text => parseConsentTick(text, 'mother'))).toEqual([true, false, null, true, true, INVALID, INVALID])
+    expect(parseConsentTick('Vater', 'father')).toBe(true)
     const questions: ChildImportQuestion[] = [
       { id: 4, text: 'Kontaktaufnahme über WhatsApp', short: 'Kontakt WhatsApp', parentsChoice: true },
       { id: 5, text: 'Fotos über WhatsApp versenden', short: 'Fotos WhatsApp', parentsChoice: true },
