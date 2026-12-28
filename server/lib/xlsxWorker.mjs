@@ -3,7 +3,8 @@
 // sign-in. Plain JavaScript beside xlsxReader.mjs; the Dockerfile copies both into the runtime image.
 //
 // workerData: { data: Uint8Array (the file), limits: XlsxLimits }
-// Message to the parent: { rows } or { error: { status, code, details } }.
+// Message to the parent: { rows } or { error: { status, code, details, unexpected? } } – `unexpected` (name and message of an
+// error that is no refusal of the reader, e.g. a bug; never file content) is logged by the server.
 import { parentPort, workerData } from 'node:worker_threads'
 import { readXlsxSheet, XlsxError } from './xlsxReader.mjs'
 
@@ -16,6 +17,6 @@ catch (error) {
   parentPort.postMessage({
     error: error instanceof XlsxError
       ? { status: error.status, code: error.code, details: error.details }
-      : { status: 400, code: 'child_import_file_broken' },
+      : { status: 400, code: 'child_import_file_broken', unexpected: `${error?.name ?? 'Error'}: ${String(error?.message ?? error).slice(0, 200)}` },
   })
 }

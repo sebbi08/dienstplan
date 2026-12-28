@@ -314,10 +314,10 @@ describe('files without headings, notes, names written differently and many rows
     // Assigned as it was read: the first child is no row, and no heading (a value) is remembered.
     expect(commit({ headings: file.headings, rows: file.rows, lines: file.lines, mapping }, [0])).toEqual({ created: 1, planned: 1 })
     expect(readSetting(db, 'child_import_mapping:1') ?? null).toBeNull()
-    // With „Die erste Zeile ist schon ein Kind“: both children; the letters are remembered, no value.
+    // With „Die erste Zeile ist schon ein Kind“: both children; neither a value nor the made-up „Spalte A“ is remembered.
     expect(commit({ ...table, mapping }, [0])).toEqual({ created: 1, planned: 1 })
     expect(db.select().from(children).all().map(row => row.firstName)).toEqual(['Ben', 'Mia'])
-    expect(rememberedMapping(db, 1)).toEqual({ spaltea: 'firstName', spalteb: 'lastName', spaltec: 'birthDate', spalted: '' })
+    expect(rememberedMapping(db, 1)).toEqual({})
     // A file with headings is not taken for one without.
     expect((await readChildImportFile(db, 1, csv('Vorname;Nachname;Geburtsdatum\nMia;Sonne;03.05.2021\n'), NOW)).headingsLookLikeData).toBe(false)
     for (const value of ['03.05.2021', 'anna@example.org', '0170 1234567', '+49 6221 1234', '69123']) expect(headingLooksLikeValue(value, TODAY), value).toBe(true)

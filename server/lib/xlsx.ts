@@ -58,6 +58,13 @@ function workerFile(): string {
 }
 
 let running = false
+let reportedFailure = false
+/** An unexpected failure of the reader (a bug, a missing module, a crash): logged once, without the file's content. */
+function reportFailure(what: string): void {
+  if (reportedFailure) return
+  reportedFailure = true
+  console.error(`Excel reader failed unexpectedly („Kinder übernehmen“): ${what}`)
+}
 
 /**
  * The rows of the first worksheet with at least one value (see readXlsxSheet in xlsxReader.mjs), read in a worker
@@ -95,14 +102,16 @@ export async function readXlsxRows(data: Buffer, limits: XlsxLimits, run: XlsxRu
         timedOut = true
         void worker.terminate()
       }, run.timeoutMs)
-      worker.once('message', (message: { rows?: XlsxRow[]; error?: { status: number; code: string; details?: Record<string, unknown> } }) => {
+      worker.once('message', (message: { rows?: XlsxRow[]; error?: { status: number; code: string; details?: Record<string, unknown>; unexpected?: string } }) => {
         if (timedOut) return
+        if (message.error?.unexpected) reportFailure(message.error.unexpected)
         if (message.rows) finish(null, message.rows)
         else finish(new ServiceError(message.error?.status ?? 400, message.error?.code ?? 'child_import_file_broken', message.error?.details))
       })
       // Over the heap limit (ERR_WORKER_OUT_OF_MEMORY) or any other crash.
       worker.once('error', (error: Error & { code?: string }) => {
         if (timedOut) return
+        if (error.code !== 'ERR_WORKER_OUT_OF_MEMORY') reportFailure(`${error.code ?? error.name}: ${String(error.message).slice(0, 200)}`)
         finish(error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new ServiceError(413, 'child_import_too_big') : new ServiceError(400, 'child_import_file_broken'))
       })
       worker.once('exit', () => finish(new ServiceError(timedOut ? 422 : 400, timedOut ? 'child_import_file_slow' : 'child_import_file_broken')))

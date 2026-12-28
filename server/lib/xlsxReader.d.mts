@@ -10,6 +10,8 @@ export interface XlsxLimits {
   maxRows: number
   maxColumns: number
   maxCellChars: number
+  /** Characters of all cells together. */
+  maxTotalChars: number
 }
 
 /** A row of the sheet: its number in Excel and its cells by column (A = 0); only rows with a value. */

@@ -12,6 +12,7 @@ import { testXlsx, testZip } from '../helpers/xlsx'
  */
 const LIMITS: XlsxLimits = {
   maxZipEntries: 50, maxEntryBytes: 200_000, maxUnpackedBytes: 500_000, maxRows: 20, maxColumns: 10, maxCellChars: 100,
+  maxTotalChars: 100_000,
 }
 
 async function failure(run: () => Promise<unknown>): Promise<{ status: number; code: string; details?: Record<string, unknown> } | null> {
@@ -151,6 +152,8 @@ describe('reading untrusted XML in linear time, in a worker with a time limit', 
   /** As much as the real limits allow for one part. */
   const BIG: XlsxLimits = {
     maxZipEntries: 50, maxEntryBytes: 20 * 1024 * 1024, maxUnpackedBytes: 60 * 1024 * 1024, maxRows: 2006, maxColumns: 100, maxCellChars: 2000,
+    // As readChildImportFile sets it: the table's 3 M characters plus headings and title lines.
+    maxTotalChars: 3_000_000 + 6 * 100 * 2000,
   }
   const MB20 = 20 * 1024 * 1024
   /** A workbook whose first sheet (or shared strings) is `xml`, compressed – 20 MB of repeated tags pack into some KB. */
@@ -215,6 +218,21 @@ describe('reading untrusted XML in linear time, in a worker with a time limit', 
     }
     const strings = await timed(() => readXlsxRows(crafted('<worksheet><sheetData/></worksheet>', `<sst>${'<si>'.repeat(MB20 / 4 - 10)}`), BIG))
     expect(strings.ms).toBeLessThan(8000)
+  }, 60_000)
+
+  it('refuses too many characters in all cells inside the worker: one long shared string in every cell is never posted', async () => {
+    const row = `<row>${'<c t="s"><v>0</v></c>'.repeat(100)}</row>`
+    const file = crafted(`<worksheet><sheetData>${row.repeat(2006)}</sheetData></worksheet>`, `<sst><si><t>${'x'.repeat(2000)}</t></si></sst>`)
+    // About 400 M characters as rows, packed into some KB.
+    expect(file.length).toBeLessThan(50_000)
+    globalThis.gc?.()
+    const before = process.memoryUsage().heapUsed
+    expect(await failure(() => readXlsxRows(file, BIG))).toEqual({ status: 413, code: 'child_import_too_big' })
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(50 * 1024 * 1024)
+    // The same total in-process, with a small limit.
+    const small = testXlsx([['Vorname', 'Notiz'], ['Mia', 'x'.repeat(90)], ['Ben', 'y'.repeat(90)]])
+    expect(await failure(() => readXlsxRows(small, { ...LIMITS, maxTotalChars: 150 }))).toEqual({ status: 413, code: 'child_import_too_big' })
+    expect(await readXlsxRows(small, { ...LIMITS, maxTotalChars: 200 })).toHaveLength(3)
   }, 60_000)
 
   it('stops the worker after its time limit and refuses a second file while one is read', async () => {

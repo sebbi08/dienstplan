@@ -203,6 +203,7 @@ describe('route access per role (unchanged by the permissions)', () => {
     // „Kinder übernehmen“: the Leitung's right, an office page – never a child page of the (unlocked) tablet.
     expect(pageKeys('/children/import')).toEqual(['children.manage'])
     expect(isChildPagePath('/children/import')).toBe(false)
+    expect(isChildPagePath('/children/IMPORT')).toBe(false)
     expect(tabletMayOpen('/children/import')).toBe(false)
     expect(accountRedirect('/children/import', viewerOf('group_lead'))).toBe('/')
     expect(pageKeys('/')).toEqual([])

@@ -95,6 +95,8 @@ export async function readChildImportFile(
         maxZipEntries: L.maxZipEntries, maxEntryBytes: L.maxEntryBytes, maxUnpackedBytes: L.maxUnpackedBytes,
         // The headings, and title lines above them.
         maxRows: L.maxRows + 6, maxColumns: L.maxColumns, maxCellChars: L.maxCellChars,
+        // The table's total (tableOf), plus the headings and title lines.
+        maxTotalChars: L.maxTotalChars + 6 * L.maxColumns * L.maxCellChars,
       })
     }
     catch (error) {
@@ -162,7 +164,8 @@ function rememberMapping(
   const now = new Map<string, ChildImportField | ''>()
   headings.forEach((heading, index) => {
     const key = foldHeading(heading)
-    if (key && key.length <= MAX_REMEMBERED_KEY) now.set(key, mapping[index] ?? '')
+    // The names given to columns without heading („Spalte C“) say nothing about the next file.
+    if (key && key.length <= MAX_REMEMBERED_KEY && !/^Spalte [A-Z]+$/.test(heading)) now.set(key, mapping[index] ?? '')
   })
   const kept = [...storedPairs(db, facilityId).filter(([key]) => !now.has(key)), ...now].slice(-L.maxRemembered)
   writeSetting(db, settingKey(facilityId), JSON.stringify(kept))

@@ -6991,7 +6991,8 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    Groß-/Kleinschreibung, Umlaute, Leer- und Satzzeichen: „Geb.-Datum“, „Geburtstag“, „Name Kind“, „PLZ“, „Tel.
    Mutter“, „Handy Vater“, „Bezugsperson 3 E-Mail“, Kurzname einer Einwilligung …). Die letzte Zuordnung je Einrichtung
    wird nach Überschrift gemerkt (Einstellung `child_import_mapping:<Einrichtung>` in `app_settings`: Paare aus
-   gefalteter Überschrift und Feld, die neuesten zuletzt, höchstens 300; Überschriften über 60 Zeichen nicht) und beim
+   gefalteter Überschrift und Feld, die neuesten zuletzt, höchstens 300; Überschriften über 60 Zeichen und die
+   vergebenen Namen „Spalte A“ … nicht) und beim
    nächsten Mal vorgeschlagen. **Keine Daten:** Sieht eine Überschrift wie ein Wert aus (ein Datum, eine E-Mail-Adresse,
    eine Zahl oder Telefonnummer ab vier Ziffern), hat die Datei wohl keine Überschriften – die Seite weist darauf hin,
    bietet „Die erste Zeile ist schon ein Kind“ an (die Zeile wird dann das erste Kind, die Spalten heißen „Spalte A“ …),
@@ -7039,7 +7040,10 @@ vorwärts gelesen: Fehlt ein schließendes `>`, Anführungszeichen, `?>`, `-->` 
 nie wird von einer späteren Stelle neu gesucht, so bleibt auch eine präparierte Datei (z. B. 20 MB „`<row>`“, gepackt
 wenige KB) linear schnell (unter einer Sekunde). Keine DTD, nur die fünf vordefinierten Entitäten. Zusätzlich läuft das
 Lesen in einem **Worker-Thread** (`server/lib/xlsxWorker.mjs`, gestartet von `server/lib/xlsx.ts`) mit Zeitgrenze
-10 Sekunden (sonst „hat zu lange gedauert“) und 192 MB Heap (darüber „zu viele Daten“); immer nur eine Datei zugleich
+10 Sekunden (sonst „hat zu lange gedauert“) und 192 MB Heap (darüber „zu viele Daten“). Schon im Worker zählt er die
+Zeichen aller Zellen (3 Mio. plus Überschrift und Titelzeilen; darüber „zu viele Daten“), sodass er nie mehr an den
+Server übergibt – auch nicht, wenn viele Zellen auf einen langen gemeinsamen Text zeigen. Unerwartete Fehler des Lesers
+(kein Ablehnungsgrund, z. B. ein Programmfehler) stehen einmal im Log, ohne Inhalt der Datei. Immer nur eine Datei zugleich
 (eine zweite bekommt „Gerade wird schon eine Liste gelesen“). Der Server antwortet währenddessen weiter. Das
 Dockerfile kopiert beide .mjs-Dateien nach `/app/server/lib`; fehlen sie, meldet der Server das einmal im Log, und
 .xlsx-Dateien werden mit einem Hinweis abgelehnt (CSV geht weiter). Alte .xls-Dateien und Dateien mit Passwort werden

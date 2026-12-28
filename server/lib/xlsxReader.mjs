@@ -477,7 +477,9 @@ function cellValue(attrs, value, inline, strings, styles, date1904) {
  * numbers without float noise (a date-formatted number as an ISO date 2021-05-03, a „00000“-formatted one padded),
  * booleans as ja/nein, formula results as their value, errors (#NV) empty. More than `maxRows` rows or a value right
  * of `maxColumns` columns: 413 child_import_too_many_rows / child_import_too_many_columns; a cell longer than
- * `maxCellChars`: 413 child_import_cell_too_long (with its row).
+ * `maxCellChars`: 413 child_import_cell_too_long (with its row); more than `maxTotalChars` characters in all cells together:
+ * 413 child_import_too_big – checked here, so the worker never hands more to the server (many cells may point to one
+ * long shared string: small inside the worker, but copied for every cell when the rows are posted).
  */
 export function readXlsxSheet(data, limits) {
   if (!isZip(data)) throw broken()
@@ -496,6 +498,7 @@ export function readXlsxSheet(data, limits) {
   /** The open cell: its attributes, the text of its <v>, its inline string. */
   let cell = null
   let inValue = false
+  let totalChars = 0
 
   const finishCell = () => {
     if (!cell) return
@@ -507,6 +510,8 @@ export function readXlsxSheet(data, limits) {
     if (value.trim() === '') return
     if (column >= limits.maxColumns) throw new XlsxError(413, 'child_import_too_many_columns', { max: limits.maxColumns })
     if (value.length > limits.maxCellChars) throw new XlsxError(413, 'child_import_cell_too_long', { line, max: limits.maxCellChars })
+    totalChars += value.length
+    if (totalChars > limits.maxTotalChars) throw tooBig()
     while (cells.length < column) cells.push('')
     cells[column] = value
   }

@@ -18,10 +18,13 @@ export const isTabletChildPrintPath = (path: string): boolean =>
  */
 // The info visits (/children/info-visits/…) are no child records, and „Kinder übernehmen“ (/children/import) is for the
 // office: never at the tablet (their routes are for accounts).
-export const isChildPagePath = (path: string): boolean =>
-  ((path === '/children' || path.startsWith('/children/')) && !path.startsWith('/children/info-visits')
-    && path !== '/children/import' && !path.startsWith('/children/import/'))
+// (Compared without case: the router opens /children/IMPORT as the same page.)
+export const isChildPagePath = (path: string): boolean => {
+  const lower = path.toLowerCase()
+  return ((path === '/children' || path.startsWith('/children/')) && !lower.startsWith('/children/info-visits')
+    && lower !== '/children/import' && !lower.startsWith('/children/import/'))
   || isTabletChildPrintPath(path)
+}
 
 /**
  * „Kinder heute“: the names-free numbers of the day, the one child page of a person with „Nur Kinderzahlen“ at the
