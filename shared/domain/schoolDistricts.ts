@@ -414,6 +414,22 @@ function* csvRecords(text: string, sep: string, limit: { reached: boolean }): Ge
   }
 }
 
+/**
+ * The non-blank records of a CSV text as a table (the same reader, separator guess and quoting rules as the street
+ * lists; also used by „Kinder übernehmen“, server/services/childImport.ts). At most `maxRecords` records are read:
+ * `truncated` says there were more. Each record holds at most 1000 cells.
+ */
+export function csvTable(text: string, maxRecords: number): { rows: string[][]; truncated: boolean } {
+  const limit = { reached: false }
+  const rows: string[][] = []
+  for (const record of csvRecords(text, separatorOf(text), limit)) {
+    if (record === null) continue
+    if (rows.length >= maxRecords) return { rows, truncated: true }
+    rows.push(record)
+  }
+  return { rows, truncated: limit.reached }
+}
+
 type Column = 'street' | 'numbers' | 'from' | 'to' | 'side' | 'district' | 'school' | 'check' | 'note'
 
 /** Header names (compared without case, umlauts and punctuation). */

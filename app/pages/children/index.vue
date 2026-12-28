@@ -175,7 +175,14 @@ const td = 'px-3 py-2'
     <div class="flex items-center gap-3">
       <h1 class="text-xl font-semibold">{{ de.children.title }}</h1>
       <!-- The planned tab has its own buttons for creating. -->
-      <UButton v-if="canCreate && tab !== 'planned'" class="ml-auto min-h-11" size="md" icon="i-lucide-plus" :label="de.children.create" to="/children/new" />
+      <div v-if="canCreate && tab !== 'planned'" class="ml-auto flex flex-wrap justify-end gap-2">
+        <!-- Many children at once from an Excel list: Leitung and Träger in the office only (the server checks it again). -->
+        <UButton
+          v-if="isLeader && !onTablet" class="min-h-11" size="md" color="neutral" variant="outline" icon="i-lucide-file-spreadsheet"
+          :label="de.childImport.button" to="/children/import"
+        />
+        <UButton class="min-h-11" size="md" icon="i-lucide-plus" :label="de.children.create" to="/children/new" />
+      </div>
     </div>
 
     <!-- The colleagues' emergency contacts (only those who agreed): at the unlocked tablet only; the server checks the unlock again. -->

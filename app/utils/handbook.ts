@@ -166,6 +166,7 @@ export const HELP_TOPICS = {
   closures: { handbook: 'schliesszeiten' },
   time: { handbook: 'zeiterfassung' },
   childRecord: { handbook: 'die-kinderakte' },
+  childImport: { handbook: 'kinder-uebernehmen' },
   rights: { handbook: 'rechte-und-rollen-einstellen' },
   myPlan: { guide: 'mein-dienstplan-heute-und-stempeln' },
   myLeave: { guide: 'urlaub-beantragen' },

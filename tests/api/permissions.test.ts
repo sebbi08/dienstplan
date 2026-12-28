@@ -203,6 +203,8 @@ const CHILD_MANAGER_ROUTES = [
   'ifsg/clusters/ack.post.ts',
   // Betreuungskosten-Bescheinigung (office only).
   'care-fee-letters/[id].get.ts', 'care-fee-letters/[id].delete.ts', 'children/[id]/care-fees.get.ts', 'children/[id]/care-fee-letters.get.ts', 'children/[id]/care-fee-letters.post.ts',
+  // „Kinder übernehmen“ from an Excel list (office only): reading the file, the preview, the import.
+  'children/import/parse.post.ts', 'children/import/preview.post.ts', 'children/import/index.post.ts',
 ]
 /** accidents.manage: deleting an accident report about a child (Leitung, Träger; at the office or the unlocked tablet). */
 const CHILD_ACCIDENT_MANAGER_ROUTES = ['child-accidents/[formId].delete.ts']
@@ -246,7 +248,8 @@ const OLD_GUARDS = /require(Admin|Provider|TemplateReader|ChildReader|ChildEdito
 const PERMISSION_CALL = /requirePermission\(event, '([^']+)'(?:, (\{[^}]*\}))?\)/g
 const CHILD_PERMISSION_CALL = /requireChildPermission\(event, '([^']+)'(, \{ office: true \})?\)/g
 /** Office-only child pages (guard option `office`): the own account only, never the tablet, unlocked or not. */
-const CHILD_OFFICE_ROUTES = ['children/[id]/print.get.ts', 'children/[id]/moves.get.ts', 'children/key-educators.get.ts', 'care-fee-letters/[id].get.ts', 'care-fee-letters/[id].delete.ts', 'children/[id]/care-fees.get.ts', 'children/[id]/care-fee-letters.get.ts', 'children/[id]/care-fee-letters.post.ts']
+const CHILD_OFFICE_ROUTES = ['children/[id]/print.get.ts', 'children/[id]/moves.get.ts', 'children/key-educators.get.ts', 'care-fee-letters/[id].get.ts', 'care-fee-letters/[id].delete.ts', 'children/[id]/care-fees.get.ts', 'children/[id]/care-fee-letters.get.ts', 'children/[id]/care-fee-letters.post.ts',
+  'children/import/parse.post.ts', 'children/import/preview.post.ts', 'children/import/index.post.ts']
 
 const routes = routeFiles() as string[]
 const fixture = JSON.parse(readFileSync(join(process.cwd(), 'tests', 'fixtures', 'route-access-before.json'), 'utf8')) as

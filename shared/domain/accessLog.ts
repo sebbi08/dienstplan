@@ -44,7 +44,7 @@ export const ACCESS_GROUP_LABELS: Record<AccessGroup, string> = {
 
 /** What was done; each belongs to one group (ACCESS_ACTION_GROUP) and is named by ACCESS_ACTION_LABELS. */
 export const ACCESS_ACTIONS = [
-  'child.open', 'child.change', 'child.create', 'child.print', 'child.document', 'child.form', 'child.formPdf',
+  'child.open', 'child.change', 'child.create', 'child.import', 'child.print', 'child.document', 'child.form', 'child.formPdf',
   'child.accident', 'child.ifsg', 'child.note', 'child.move', 'child.delete', 'child.deleteOld', 'child.export', 'child.restrict',
   'employee.open', 'employee.change', 'employee.create', 'employee.print', 'employee.document', 'employee.delete', 'employee.deleteOld',
   'employee.export', 'employee.restrict',
@@ -61,6 +61,8 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'child.open': 'Kinderakte geöffnet',
   'child.change': 'Kinderakte geändert',
   'child.create': 'Kind angelegt',
+  // „Kinder übernehmen“ (server/services/childImport.ts): one entry per import; the detail says how many, no child is named.
+  'child.import': 'Kinder aus einer Liste übernommen',
   'child.print': 'Aus der Kinderakte gedruckt',
   'child.document': 'Dokument geöffnet',
   'child.form': 'Bogen geöffnet',
