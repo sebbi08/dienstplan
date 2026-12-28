@@ -3362,12 +3362,16 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare('SELECT gender FROM children ORDER BY id').all()).toEqual([{ gender: 'girl' }, { gender: null }])
   })
 
-  it('0184 switches Mama / Papa on for the two WhatsApp questions only and starts every answer and change with neither', () => {
+  it('0184 switches Mama / Papa on for the two WhatsApp questions (by key or the same text) only and starts every answer and change with neither', () => {
     const { db, sqlite } = databaseAt('0183')
     sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe')`)
     sqlite.exec(`INSERT INTO child_consent_questions (facility_id, text, short, area, sort_order, builtin_key) VALUES
       (2, 'Kontaktaufnahme über WhatsApp', 'Kontakt WhatsApp', 'Messenger', 0, 'whatsappContact'),
-      (2, 'Eigene Frage', 'Eigen', 'Ausflüge', 1, NULL)`)
+      (2, 'Eigene Frage', 'Eigen', 'Ausflüge', 1, NULL),
+      (2, ' kontaktaufnahme  per Whatsapp', 'Kontakt', 'Messenger', 2, NULL),
+      (2, 'Fotos Über WhatsApp versenden', 'Fotos', 'Messenger', 3, NULL),
+      (2, 'Kontaktaufnahme über WhatsApp / Signal', 'Kontakt 2', 'Messenger', 4, NULL),
+      (2, 'Fotos über WhatsApp versenden (Gruppe)', 'Fotos 2', 'Messenger', 5, NULL)`)
     sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 1, 'Sonne', 'Mia', '2022-03-04', 'now')`)
     const idOf = (key: string) => (sqlite.prepare('SELECT id FROM child_consent_questions WHERE facility_id = 1 AND builtin_key = ?').get(key) as { id: number }).id
     const contact = idOf('whatsappContact')
@@ -3377,11 +3381,15 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     const changesBefore = sqlite.prepare('SELECT * FROM child_consent_changes').all() as Record<string, unknown>[]
     const questionsBefore = sqlite.prepare('SELECT * FROM child_consent_questions ORDER BY id').all() as Record<string, unknown>[]
     migrateThrough(db, '0184')
+    // By key, or an own question (no key) with the same text regardless of case, spaces and „per“ for „über“.
     const on = new Set(['whatsappContact', 'whatsappPhotos'])
+    const sameText = new Set([' kontaktaufnahme  per Whatsapp', 'Fotos Über WhatsApp versenden'])
     expect(sqlite.prepare('SELECT * FROM child_consent_questions ORDER BY id').all())
-      .toEqual(questionsBefore.map(row => ({ ...row, parents_choice: on.has(row.builtin_key as string) ? 1 : 0 })))
-    expect((sqlite.prepare('SELECT builtin_key FROM child_consent_questions WHERE parents_choice = 1 ORDER BY facility_id, sort_order').all() as { builtin_key: string }[])
-      .map(row => row.builtin_key)).toEqual(['whatsappContact', 'whatsappPhotos', 'whatsappContact'])
+      .toEqual(questionsBefore.map(row => ({
+        ...row, parents_choice: on.has(row.builtin_key as string) || sameText.has(row.text as string) ? 1 : 0,
+      })))
+    expect((sqlite.prepare('SELECT builtin_key, text FROM child_consent_questions WHERE parents_choice = 1 ORDER BY facility_id, sort_order').all() as { builtin_key: string | null; text: string }[])
+      .map(row => row.builtin_key ?? row.text)).toEqual(['whatsappContact', 'whatsappPhotos', 'whatsappContact', ' kontaktaufnahme  per Whatsapp', 'Fotos Über WhatsApp versenden'])
     expect(sqlite.prepare('SELECT * FROM child_consent_answers').all()).toEqual(answersBefore.map(row => ({ ...row, mother: 0, father: 0 })))
     expect(sqlite.prepare('SELECT * FROM child_consent_changes').all())
       .toEqual(changesBefore.map(row => ({ ...row, before_mother: 0, before_father: 0, after_mother: 0, after_father: 0 })))

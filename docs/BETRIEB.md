@@ -376,7 +376,12 @@ gilt. Dafür hat jede Frage unter *Einstellungen → Kinder → Einwilligungen &
 auswählen“** (beim Bearbeiten der Frage; in der Liste steht dann „Mama / Papa“ hinter der Frage). Ändern darf ihn, wer
 die Fragen ändern darf (die Leitung, der Träger). Eingeschaltet ist er von Anfang an bei **„Kontaktaufnahme über
 WhatsApp“** und **„Fotos über WhatsApp versenden“** – bei bestehenden Einrichtungen durch das Update, bei neuen
-Einrichtungen von selbst; bei allen anderen Fragen ist er aus. In der Akte erscheinen bei so einer Frage hinter **„ja“**
+Einrichtungen von selbst. Das Update schaltet ihn auch bei eigenen Fragen der Einrichtung ein, die genau so lauten
+(ohne Rücksicht auf Groß-/Kleinschreibung und Leerzeichen, „per“ statt „über“ zählt gleich – z. B. eine neu angelegte
+Frage, die eine ausgeblendete ersetzt); bei allen anderen Fragen ist er aus. **Hat die Einrichtung eine WhatsApp-Frage
+anders formuliert** (z. B. „Kontaktaufnahme über WhatsApp / Signal“), sollte die Leitung nach dem Update dort den
+Schalter prüfen: In der Liste steht „Mama / Papa“ hinter jeder Frage, bei der er an ist.
+In der Akte erscheinen bei so einer Frage hinter **„ja“**
 zwei Häkchen **„Mama“** und **„Papa“** (eins, beide oder keins). Bei „nein“ oder „offen“ gibt es keine Häkchen, und
 gespeicherte werden gelöscht. Antworten von vor dem Update stehen auf „ja“ ohne Häkchen. Wer die Einwilligungen ändern
 darf, darf auch die Häkchen setzen – am Tablet wie bisher. Angezeigt wird die Antwort überall, wo sie steht (Akte,
@@ -406,7 +411,8 @@ nur einen Hinweis.
 eine Datensicherung von davor). Die Antworten selbst stehen seit 0111 in `child_consent_answers` (mit `changed_at`,
 `changed_by_user_id`, `changed_by_name`; leer = vor 0173 erfasst), jede Änderung in `child_consent_changes`.
 Migration `0184_consent_parents` ergänzt `child_consent_questions.parents_choice` (an für die Schlüssel
-`whatsappContact` und `whatsappPhotos`, sonst aus), `child_consent_answers.mother` / `father` und
+`whatsappContact` und `whatsappPhotos` und für Fragen ohne Schlüssel mit demselben Text – verglichen ohne
+Groß-/Kleinschreibung und Leerzeichen, „per“ = „über“ –, sonst aus), `child_consent_answers.mother` / `father` und
 `child_consent_changes.before_mother` / `before_father` / `after_mother` / `after_father` (alle bestehenden
 Zeilen: nicht angekreuzt).
 

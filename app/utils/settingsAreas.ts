@@ -214,7 +214,7 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
     },
     {
       key: 'consent-questions', title: de.consentSettings.title, replaces: [],
-      keywords: ['Einwilligung', 'Einwilligungen', 'Erlaubnis', 'Erlaubnisse', 'Datenschutz', 'Fotos', 'WhatsApp', 'Messenger', 'Insektenschutz', 'Sonnenschutz', 'Fieber', 'Frage'],
+      keywords: ['Einwilligung', 'Einwilligungen', 'Erlaubnis', 'Erlaubnisse', 'Datenschutz', 'Fotos', 'WhatsApp', 'Messenger', 'Insektenschutz', 'Sonnenschutz', 'Fieber', 'Frage', 'Mama', 'Papa', 'Eltern'],
     },
     {
       key: 'overview-sheets', title: de.sheetSettings.title, replaces: [],

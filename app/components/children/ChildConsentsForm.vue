@@ -44,6 +44,13 @@ function reset() {
 }
 /** The boxes show behind a ja of a question with Mama / Papa. */
 const asksParents = (question: ConsentQuestionDto) => question.parentsChoice && form[question.id] === true
+// Leaving ja (nein / offen) clears the boxes at once, as the save would: a later ja in the same edit starts empty.
+watch(form, () => {
+  for (const [key, value] of Object.entries(form)) {
+    const parents = parentsForm[Number(key)]
+    if (value !== true && parents && (parents.mother || parents.father)) parentsForm[Number(key)] = { ...NO_PARENTS }
+  }
+}, { deep: true })
 reset()
 // Another section's save refreshes the record; do not wipe what is being typed here.
 watch(() => [props.child.consents, props.child.consentParents], () => { if (!editing.value) reset() })

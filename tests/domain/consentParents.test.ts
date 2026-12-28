@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { overviewColumns } from '../../app/utils/childrenOverview'
 import { consentValueText } from '../../app/utils/consentSettings'
@@ -66,5 +67,27 @@ describe('the overview column of a question with Mama / Papa', () => {
     expect(cells(row({ consents: { 7: true } }))[0]).toEqual({ kind: 'tri', value: true, date: '' })
     expect(cells(row({ consents: { 7: false } }))[0]).toEqual({ kind: 'tri', value: false, date: '' })
     expect(cells(row({}))[0]).toEqual({ kind: 'tri', value: null, date: '' })
+  })
+})
+
+describe('the docs on Mama / Papa', () => {
+  const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replace(/\s+/g, ' ')
+
+  it('BETRIEB.md names the switch, the defaults, the display, the history, switching off and the check after the update', () => {
+    const doc = read('docs/BETRIEB.md')
+    for (const text of [
+      '**„Mama / Papa“ hinter „ja“.**', '**„Mama / Papa auswählen“**', '**„Kontaktaufnahme über WhatsApp“**',
+      '**„Fotos über WhatsApp versenden“**', '**„ja (Mama, Papa)“**', '„ja (Mama) → ja (Mama, Papa)“',
+      '**Schaltet die Einrichtung den Schalter aus,**', '**Hat die Einrichtung eine WhatsApp-Frage anders formuliert**',
+      'Migration `0184_consent_parents`',
+    ]) expect(doc, text).toContain(text)
+  })
+
+  it('the handbook explains the boxes and where the switch is', () => {
+    const chapter = read('content/handbuch/05-kinder.md')
+    for (const text of [
+      '**Mama / Papa:**', '„ja (Mama, Papa)“', '**Mehr → Einstellungen → Kinder → Einwilligungen & Erlaubnisse**',
+      '**„Mama / Papa auswählen“**',
+    ]) expect(chapter, text).toContain(text)
   })
 })
