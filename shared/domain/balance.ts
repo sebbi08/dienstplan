@@ -231,7 +231,21 @@ export function withoutVacation<T extends Pick<DomainEntry, 'kind' | 'codeKey'>>
 export function stampsCountOnTop(entries: TrainingEntry[]): boolean {
   if (!creditsTargetOnly(entries)) return false
   const deciding = entries.filter(entry => entry.creditMode === 'daily_target' || isFullDayTimed(entry))
-  return deciding.length > 0 && deciding.every(entry => entry.kind === 'code' && !!entry.codeKey && FREE_DAY_CODES.includes(entry.codeKey))
+  return deciding.length > 0 && deciding.every(isFreeDayEntry)
+}
+
+/** An entry making the day free (FREE_DAY_CODES as a full-day code). */
+function isFreeDayEntry(entry: TrainingEntry): boolean {
+  return entry.kind === 'code' && !!entry.codeKey && FREE_DAY_CODES.includes(entry.codeKey)
+    && (entry.creditMode === 'daily_target' || isFullDayTimed(entry))
+}
+
+/**
+ * The day's entries without those making it free: a flexible person's stamped free day is checked like a day without
+ * duty (break rule, working time law), since its stamps count (stampsCountOnTop).
+ */
+export function withoutFreeDay<T extends TrainingEntry>(entries: T[]): T[] {
+  return entries.filter(entry => !isFreeDayEntry(entry))
 }
 
 /** A whole home-office day without times decides the day („Homeoffice (ganzer Tag)“). */
@@ -292,6 +306,16 @@ export function creditsRecords(actual: ActualTime | undefined, date: IsoDate): b
   return usesRecords(actual, date) && !actual!.plannedDates?.has(date)
 }
 
+/**
+ * „Flexible Arbeitszeit“: a whole home-office day of the records' range with stamped minutes counts the stamps, not its
+ * target. Stamped = minutes from closed records (an open record counts nothing, as everywhere); the one rule the hours
+ * account and the time page use. `entries` as counted (countedEntries).
+ */
+export function stampedWholeHomeOffice(entries: DomainEntry[], date: IsoDate, actual: ActualTime | undefined): boolean {
+  return actual?.flexible === true && usesRecords(actual, date) && isWholeHomeOfficeDay(entries)
+    && (actual.minutesByDate.get(date) ?? 0) > 0
+}
+
 export function computeDay(info: EmploymentInfo, date: IsoDate, planEntries: DomainEntry[], actual?: ActualTime): DayResult {
   const target = dailyTarget(info, date)
   // A day whose Urlaub was given back counts without it: what was stamped (the plan entry stays as it is).
@@ -303,8 +327,7 @@ export function computeDay(info: EmploymentInfo, date: IsoDate, planEntries: Dom
   else if (isEmployedOn(info, date)) {
     const planned = dayCredit(entries, target)
     // „Flexible Arbeitszeit“: a whole home-office day with stamps counts the stamps, not its target.
-    const stampedHomeOffice = actual?.flexible === true && usesRecords(actual, date) && isWholeHomeOfficeDay(entries)
-      && (actual.minutesByDate.get(date) ?? 0) > 0
+    const stampedHomeOffice = stampedWholeHomeOffice(entries, date, actual)
     // A full-day absence or a whole Büro/home-office day counts its target, also on days of the records. A full-credit
     // Fortbildung counts as stamped: its minutes are part of the recorded ones (creditedWithoutStamping). With
     // „Flexible Arbeitszeit“ a free day adds the stamped minutes on top (flexibleExtra).

@@ -7,7 +7,7 @@ import { formatDateTime } from '~/utils/format'
 /**
  * A day of the Zeiterfassung stamped on Urlaub (server/services/vacationStamps.ts): the hint with its minutes, and – for
  * whoever may – „Urlaubstag zurückgeben“ (employees.edit), „Zur Kenntnis genommen“ (time.manage) or, once given back,
- * „Rückgabe zurücknehmen“. Nobody but the Träger handles an own day (the server checks every request too). With
+ * „Rückgabe zurücknehmen“ (also when the return no longer counts, e.g. its stamps were deleted). Nobody but the Träger handles an own day (the server checks every request too). With
  * „Flexible Arbeitszeit“ the line „zusätzlich gearbeitet“ of a free day stands here as well.
  */
 const props = defineProps<{ day: Pick<TimeDayDto, 'date' | 'vacationStamp' | 'extraMinutes'>; employeeId: number }>()
@@ -47,6 +47,8 @@ function acknowledge() {
         <UIcon name="i-lucide-plane" class="shrink-0" aria-hidden="true" />
         <span>{{ t.returned }}<template v-if="byLine"> ({{ byLine }})</template></span>
       </div>
+      <!-- A day given back whose stamps are gone (or outside the range): it counts as Urlaub again. -->
+      <div v-if="!stamp.counts" class="text-amber-700">{{ t.notCounting }}</div>
       <UButton v-if="mayReturn" size="xs" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="t.undo" @click="undo" />
     </template>
     <template v-else>

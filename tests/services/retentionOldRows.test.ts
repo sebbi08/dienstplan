@@ -6,8 +6,9 @@ import {
   accessLog, balanceAdjustments, changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths,
   childAttendanceStays, childConsentChanges, childConsentQuestions, childNotes, childPickupAnnouncements, children, employees, entries, forms,
   earlySickLeaves, groupBookChanges, groupDayNotes, groupWeekNotes, meals, offlineStamps, teamMeetingParticipants, teamMeetings,
-  timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords,
+  timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, leaveEntitlements, vacationStampDays,
 } from '../../server/db/schema'
+import { getLeaveAccount } from '../../server/services/leave'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { computeBalances } from '../../server/services/balances'
 import { categoryHasData, deleteCategories } from '../../server/services/employeeDeletion'
@@ -20,7 +21,7 @@ import { getRetentionSettings, setRetentionSettings } from '../../server/service
 import { addDays } from '../../shared/domain/dates'
 import { addMonths } from '../../shared/domain/visits'
 import type { RetentionItemDto, SessionUser } from '../../shared/types/api'
-import { addChild, addEmployee, addFacility, addGroup, addUser, createTestDb, errorCodeOf } from '../helpers/fixtures'
+import { addChild, addEmployee, addFacility, addGroup, addUser, codeId, createTestDb, errorCodeOf } from '../helpers/fixtures'
 
 let db: Db
 let traeger: SessionUser
@@ -280,6 +281,70 @@ describe('the hours account after old stamps went', () => {
     expect(categoryHasData(db, anna).time).toBe(true)
     deleteCategories(db, anna, ['time'])
     expect(count(timeDayCredits)).toBe(0)
+  })
+})
+
+describe('the hours account of „Flexible Arbeitszeit“ after old stamps went', () => {
+  /**
+   * As above, for a flexible person: a stamped home-office day counts the stamps only, a stamped Urlaub day adds them on
+   * top, a whole home-office day counts its stamps, and a day given back („Urlaubstag zurückgeben“) counts the stamps
+   * and no leave. The kept day credits must give exactly the same balance and leave.
+   */
+  let control: Db
+  let anna: number
+  function build(target: Db): { user: SessionUser; employee: number } {
+    const user = addUser(target, 'traeger', 'provider')
+    const employee = addEmployee(target, 'Anna', { validFrom: '2018-01-01' })
+    target.update(employees).set({ flexibleHours: true }).where(eq(employees.id, employee)).run()
+    setTimeTrackingFrom(target, 1, '2018-01-01')
+    target.insert(leaveEntitlements).values({ employeeId: employee, year: 2018, days: 30 }).run()
+    const shift = (date: string, start: number, end: number) => target.insert(entries)
+      .values({ employeeId: employee, date, kind: 'shift', start, end, homeOffice: true, updatedAt: AT }).run()
+    const code = (date: string, key: string, homeOffice = false) => target.insert(entries)
+      .values({ employeeId: employee, date, kind: 'code', absenceCodeId: codeId(target, key), homeOffice, updatedAt: AT }).run()
+    const stamp = (date: string, start: number, end: number) => target.insert(timeRecords)
+      .values({ employeeId: employee, date, start, end, source: 'terminal', createdAt: AT }).run()
+    // Home office 8–12 planned, worked and stamped 13–17: the stamps count, not the home office.
+    shift('2018-11-26', 480, 720)
+    stamp('2018-11-26', 780, 1020)
+    // Urlaub, worked 3:15: on top of the daily target.
+    code('2018-11-27', 'vacation')
+    stamp('2018-11-27', 480, 675)
+    // A whole home-office day, stamped 5 hours: the stamps.
+    code('2018-11-28', 'office', true)
+    stamp('2018-11-28', 480, 780)
+    // Urlaub given back: the stamps, and the leave day back.
+    code('2018-11-29', 'vacation')
+    stamp('2018-11-29', 480, 720)
+    target.insert(vacationStampDays).values({ employeeId: employee, date: '2018-11-29', kind: 'returned', userName: 'Träger', at: AT }).run()
+    return { user, employee }
+  }
+  function views(target: Db, today: string) {
+    const staff = loadEmployees(target, 1).filter(employee => employee.id === anna)
+    return {
+      balances: ['2018-11', '2018-12', today.slice(0, 7)].map(month => computeBalances(target, 1, staff, addDays(addMonths(`${month}-01`, 1), -1), today)[0]),
+      days: getTimeMonth(target, 1, anna, 2018, 11, today, 600).days
+        .map(day => ({ date: day.date, counted: day.counted, extra: day.extraMinutes, returned: day.vacationStamp?.state ?? null })),
+      leave: getLeaveAccount(target, anna, 2018, today).account,
+      plan: getMonthPlan(target, traeger, 1, 2018, 11, today).entries.filter(entry => entry.leaveReturned).map(entry => entry.date),
+    }
+  }
+
+  it('keeps exactly the credit each day had: balance, extra time, home office and leave stay the same', async () => {
+    db = createTestDb()
+    control = createTestDb()
+    ;({ user: traeger, employee: anna } = build(db))
+    build(control)
+    const before = views(db, '2026-12-01')
+    expect(before.days.find(day => day.date === '2018-11-26')!.counted).toBe(240)
+    expect(before.days.find(day => day.date === '2018-11-27')!.extra).toBe(195)
+    expect(before.days.find(day => day.date === '2018-11-28')!.counted).toBe(300)
+    expect(before.days.find(day => day.date === '2018-11-29')).toMatchObject({ counted: 240, returned: 'returned' })
+    expect(before.plan).toEqual(['2018-11-29'])
+    await remove('staffTime:1', '2026-12-01')
+    expect(count(timeRecords)).toBe(0)
+    expect(views(db, '2026-12-01')).toEqual(before)
+    expect(views(db, '2027-03-15')).toEqual(views(control, '2027-03-15'))
   })
 })
 

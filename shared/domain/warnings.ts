@@ -355,8 +355,9 @@ function personWarnings(date: IsoDate, employees: EmployeeDay[]): Warning[] {
 /**
  * Hints for one past day with time tracking (call only for employed days with start date ≤ date < today).
  * `stampsOffPlan`: stamps away from the plan are fine for this day – „Flexible Arbeitszeit“ of the person, or a day whose
- * Urlaub was given back: no „gestempelt trotz Abwesenheit“ (record_on_absence) and no „gestempelt ohne Dienst“
- * (record_without_plan); a record still open on an absence is still named.
+ * Urlaub was given back: no „gestempelt ohne Dienst“ (record_without_plan). A flexible person's stamped free day comes
+ * without its free code (workedDayEntries) and is checked like a day without duty; on Krank, Kind krank, Mutterschutz
+ * and the other absences „gestempelt trotz Abwesenheit“ stays for everybody.
  */
 export function timeWarnings(
   date: IsoDate, employeeId: number, entries: DomainEntry[], records: RecordSpan[], breakMode: BreakMode = 'stamp',
@@ -364,7 +365,6 @@ export function timeWarnings(
 ): Warning[] {
   // A full-credit Fortbildung („volle Dauer anrechnen“) is no absence: the stamps of the day count beside it.
   if (entries.some(entry => entry.creditMode === 'daily_target') && !creditsFullDuration(entries)) {
-    if (stampsOffPlan) return records.some(record => record.end === null) ? [{ type: 'open_record', date, employeeId }] : []
     return records.length > 0 ? [{ type: 'record_on_absence', date, employeeId }] : []
   }
   // A whole Büro or home-office day counts its target: it needs no stamp, and a stamp on it is no stamp on an absence

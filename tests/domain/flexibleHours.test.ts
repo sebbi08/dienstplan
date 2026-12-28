@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  computeDay, countedEntries, flexibleExtra, isWholeHomeOfficeDay, stampsCountOnTop, withoutVacation, type ActualTime,
+  computeDay, countedEntries, flexibleExtra, isWholeHomeOfficeDay, stampedWholeHomeOffice, stampsCountOnTop, withoutVacation,
+  type ActualTime,
 } from '../../shared/domain/balance'
 import { BW_RULES } from '../../shared/domain/holidays'
-import { stampedDayEntries } from '../../shared/domain/stamping'
+import { creditedDayMinutes, stampedDayEntries, workedDayEntries } from '../../shared/domain/stamping'
 import type { EmploymentInfo } from '../../shared/domain/targets'
 import { timeWarnings } from '../../shared/domain/warnings'
 import { code, M, shift } from '../helpers/entries'
@@ -75,6 +76,19 @@ describe('home office with „Flexible Arbeitszeit“', () => {
     expect(stampedDayEntries([timed, doctor], [record], true)).toEqual([doctor])
     expect(stampedDayEntries([timed, doctor], [], true)).toEqual([timed, doctor])
     expect(stampedDayEntries([timed, doctor], [record], false)).toEqual([timed, doctor])
+    // An open record alone counts nothing: the plan's home office stays (one rule for display and hours account).
+    expect(stampedDayEntries([timed, doctor], [{ start: 480, end: null }], true)).toEqual([timed, doctor])
+  })
+  it('credits one value for the hours account, the plan and the kept day credits', () => {
+    const timed = shift(1, tue, 480, 720, null, null, { homeOffice: true })
+    const record = { start: 780, end: 1020 }
+    expect(creditedDayMinutes([record], [timed], 'stamp', true)).toBe(240) // the stamps only
+    expect(creditedDayMinutes([record], [timed], 'stamp', false)).toBe(480) // home office + stamps
+  })
+  it('counts a whole home-office day by its stamps only with minutes from closed records', () => {
+    expect(stampedWholeHomeOffice([wholeHomeOffice], tue, flexible({ [tue]: 300 }))).toBe(true)
+    expect(stampedWholeHomeOffice([wholeHomeOffice], tue, flexible({ [tue]: 0 }))).toBe(false)
+    expect(stampedWholeHomeOffice([wholeHomeOffice], tue, actual({ [tue]: 300 }))).toBe(false)
   })
 })
 
@@ -96,14 +110,29 @@ describe('Urlaubstag zurückgeben', () => {
 
 describe('hints with stamps away from the plan', () => {
   const record = { start: 480, end: 675 }
-  it('names no stamp on Urlaub and no stamp without duty', () => {
-    expect(timeWarnings(tue, 1, [code(1, tue, 'vacation', 'daily_target')], [record]).map(w => w.type)).toEqual(['record_on_absence'])
-    expect(timeWarnings(tue, 1, [code(1, tue, 'vacation', 'daily_target')], [record], 'stamp', true)).toEqual([])
-    expect(timeWarnings(tue, 1, [], [record]).map(w => w.type)).toEqual(['record_without_plan'])
+  const vacation = code(1, tue, 'vacation', 'daily_target')
+  const sick = code(1, tue, 'sick', 'daily_target')
+  const types = (list: { type: string }[]) => list.map(warning => warning.type)
+  it('names no stamp on a flexible person\'s free day and no stamp without duty', () => {
+    expect(types(timeWarnings(tue, 1, workedDayEntries([vacation], [record], false), [record]))).toEqual(['record_on_absence'])
+    expect(timeWarnings(tue, 1, workedDayEntries([vacation], [record], true), [record], 'stamp', true)).toEqual([])
+    expect(types(timeWarnings(tue, 1, [], [record]))).toEqual(['record_without_plan'])
     expect(timeWarnings(tue, 1, [], [record], 'stamp', true)).toEqual([])
   })
+  it('keeps „gestempelt trotz Abwesenheit“ on Krank and the other absences, also for a flexible person', () => {
+    for (const key of ['sick', 'child_sick', 'maternity', 'employment_ban', 'special_leave'] as const) {
+      const absence = code(1, tue, key, 'daily_target')
+      expect(types(timeWarnings(tue, 1, workedDayEntries([absence], [record], true), [record], 'stamp', true)), key).toEqual(['record_on_absence'])
+    }
+    expect(types(timeWarnings(tue, 1, workedDayEntries([vacation, sick], [record], true), [record], 'stamp', true))).toEqual(['record_on_absence'])
+  })
+  it('checks the break rule on a flexible person\'s stamped free day, as its time counts', () => {
+    const long = { start: 480, end: 900 } // 7 hours without a break
+    expect(types(timeWarnings(tue, 1, workedDayEntries([vacation], [long], true), [long], 'stamp', true))).toEqual(['break_rule'])
+    expect(types(timeWarnings(tue, 1, workedDayEntries([vacation], [long], false), [long], 'stamp', false))).toEqual(['record_on_absence'])
+  })
   it('still names a record left open', () => {
-    expect(timeWarnings(tue, 1, [code(1, tue, 'vacation', 'daily_target')], [{ start: 480, end: null }], 'stamp', true)
-      .map(w => w.type)).toEqual(['open_record'])
+    const open = [{ start: 480, end: null }]
+    expect(types(timeWarnings(tue, 1, workedDayEntries([vacation], open, true), open, 'stamp', true))).toEqual(['open_record'])
   })
 })

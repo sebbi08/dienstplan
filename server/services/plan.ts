@@ -9,7 +9,7 @@ import {
   changeHistory, diffCells, ownEntries, snapshotCells, type CellState, type ReleasedChange, type ReleasedState,
 } from '../../shared/domain/releaseDiff'
 import { can } from '../../shared/domain/permissions'
-import { dayCreditedMinutes, stampedDayEntries } from '../../shared/domain/stamping'
+import { creditedDayMinutes, workedDayEntries } from '../../shared/domain/stamping'
 import { countsForBalance, isEmployedInRange, isEmployedOn } from '../../shared/domain/targets'
 import type { CodeKey, IsoDate } from '../../shared/domain/types'
 import type { EventAudience } from '../../shared/domain/calendarEvents'
@@ -117,11 +117,19 @@ function buildAdminData(
   const markedBefore = new Set(Object.keys(sickLeavesByCell(loadSickLeaves(db, staffIds, dayBefore, dayBefore))))
   const isMarked = (key: string) => key in sickLeaves || markedBefore.has(key)
   const dayEntriesOf = (employeeId: number, date: IsoDate) => (byEmployee.get(employeeId) ?? []).filter(entry => entry.date === date)
+  /**
+   * A day's entries as its stamps are checked (workedDayEntries, as on the time page): without an Urlaub given back and,
+   * for a flexible person, as the hours account counts the day.
+   */
+  const workedEntriesOf = (employee: EmployeeRecord, date: IsoDate) => workedDayEntries(
+    countedEntries(dayEntriesOf(employee.id, date), date, actualOf(employee.id)), recordsByCell.get(cellKey(employee.id, date)) ?? [],
+    employee.flexibleHours,
+  )
   /** A past day of the tracking range, not marked, whose stamps count: it gets the stamped law hints, not the planned. */
   const stampedLawDay = (employee: EmployeeRecord, date: IsoDate) => {
     const key = cellKey(employee.id, date)
     return trackingFrom !== null && trackingFrom <= date && date < today && isEmployedOn(employee.info, date) && !isMarked(key)
-      && usesStampedHints({ entries: dayEntriesOf(employee.id, date), records: recordsByCell.get(key) ?? [] })
+      && usesStampedHints({ entries: workedEntriesOf(employee, date), records: recordsByCell.get(key) ?? [] })
   }
 
   // Birth years (personal data) only to tell the days a person is under 18; never sent.
@@ -199,19 +207,19 @@ function buildAdminData(
         if (!marked) {
           // A duty left in an entered long absence has its own hint („Dienst während längerer Abwesenheit“), no „Stempel fehlt“.
           const away = absenceDays.get(key) === 'stored'
-          warnings.push(...timeWarnings(date, employee.id, counting, records, employee.breakMode, offPlan)
+          warnings.push(...timeWarnings(date, employee.id, workedDayEntries(counting, records, employee.flexibleHours), records, employee.breakMode, offPlan)
             .filter(warning => !away || warning.type !== 'missing_record'))
           const before = addDays(date, -1)
           const beforeKey = cellKey(employee.id, before)
           // The day before counts only when it lies in the tracking range too and is not marked „Im Dienst erkrankt“.
           const previous = before >= trackingFrom && isEmployedOn(employee.info, before) && !isMarked(beforeKey)
-            ? { entries: dayEntriesOf(employee.id, before), records: recordsByCell.get(beforeKey) ?? [] }
+            ? { entries: workedEntriesOf(employee, before), records: recordsByCell.get(beforeKey) ?? [] }
             : null
-          warnings.push(...recordedLawWarnings(date, employee.id, { entries: dayEntries, records }, employee.breakMode, previous))
+          warnings.push(...recordedLawWarnings(date, employee.id, { entries: workedEntriesOf(employee, date), records }, employee.breakMode, previous))
         }
         if (records.length === 0) continue
         // Home-office minutes count as stamped, so a stamped day with home office does not show as deviating.
-        const minutes = dayCreditedMinutes(records, stampedDayEntries(dayEntries, records, employee.flexibleHours), employee.breakMode)
+        const minutes = creditedDayMinutes(records, dayEntries, employee.breakMode, employee.flexibleHours)
         const planned = computeDay(employee.info, date, counting).credit
         // A whole Büro/home-office day counts its target whatever was stamped: its stamps never deviate (wholeTimedDayDecides).
         // Nor do stamps away from the plan: counted on top of a flexible person's free day, or on a day given back.

@@ -60,10 +60,13 @@ Für Leitung, Büro und Homeoffice: Im Reiter **„Zeiten & Urlaub“** der Pers
   zählt die Zeit **zusätzlich** zum Tagessoll. Am Tag steht „zusätzlich gearbeitet: 3:15“. Bei Krank, Kind krank,
   Mutterschutz und ähnlichem bleibt es beim Tagessoll.
 - Der **Dienstplan bleibt, wie er ist** – du musst nichts eintragen und nichts neu freigeben.
-- Es gibt **kein „zu spät“ und kein „früher gegangen“** und keine Hinweise „gestempelt ohne Dienst“.
-- An einem **Homeoffice-Tag** zählen die Stempelzeiten, wenn sie gestempelt hat; sonst der Plan.
+- Es gibt **kein „zu spät“ und kein „früher gegangen“** und keine Hinweise „gestempelt ohne Dienst“. An Krank-Tagen
+  und ähnlichen steht „gestempelt trotz Abwesenheit“ weiter da.
+- An einem **Homeoffice-Tag** zählen die Stempelzeiten, wenn sie gestempelt hat; sonst der Plan. Ein ganzer Bürotag
+  ohne Uhrzeit zählt weiter das Tagessoll.
 
-Den eigenen Schalter kann nur der Träger ändern.
+Der Schalter gilt für **alle Tage ab „Zeiterfassung ab“, auch rückwirkend** – das Stundenkonto früherer Monate ändert
+sich sofort mit. Den eigenen Schalter kann nur der Träger ändern.
 
 ## An einem Urlaubstag gestempelt
 
@@ -76,8 +79,9 @@ Hat jemand an einem Urlaubstag gestempelt, steht in der Zeiterfassung am Tag **�
   zurücknehmen“** machst du das rückgängig.
 - **„Zur Kenntnis genommen“**: Der Tag verschwindet aus „Offen für dich“, der Urlaub bleibt.
 
-Den eigenen Tag kann nur der Träger erledigen. Wird der Urlaub an dem Tag später im Plan entfernt, zählt die Rückgabe
-nicht mehr.
+Das geht für Tage ab „Zeiterfassung ab“ bis gestern. Den eigenen Tag kann nur der Träger erledigen. Wird der Urlaub an
+dem Tag später im Plan entfernt oder die Stempelzeit gelöscht, zählt die Rückgabe nicht mehr – der Tag zählt dann
+wieder als Urlaub. In der Zeiterfassung steht er weiter mit „Rückgabe zurücknehmen“.
 
 ## Stundenkonto ab
 

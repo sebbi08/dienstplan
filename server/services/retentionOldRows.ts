@@ -1,7 +1,7 @@
 import { and, eq, getTableName, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { daysInMonth, parseIsoDate, toIsoDate } from '../../shared/domain/dates'
-import { dayCreditedMinutes } from '../../shared/domain/stamping'
+import { creditedDayMinutes, dayCreditedMinutes } from '../../shared/domain/stamping'
 import { addMonths } from '../../shared/domain/visits'
 import type { RetentionSettings } from '../../shared/domain/retention'
 import type { IsoDate } from '../../shared/domain/types'
@@ -149,7 +149,8 @@ export function deleteOldMonth(tx: Db, kind: OldRowKind, facilityId: number, mon
 
 /**
  * Keeps, per person and day of the month with stamps, what the day counted in the hours account (time_day_credits): the
- * same dayCreditedMinutes actualTimeFor gives it – the records with the day's home office, the person's break mode –
+ * same creditedDayMinutes actualTimeFor gives it – the records with the day's home office (for „Flexible Arbeitszeit“
+ * without it on a stamped day), the person's break mode –
  * whether or not the time tracking counts the day today. actualTimeFor reads the credit in place of the records, so every
  * balance (Stand heute, months, years, exports) stays as it was, also after „Zeiterfassung ab“, „Stundenkonto ab“ or the
  * home facility changes. A day credited before (a record entered on it later) adds the new records' minutes.
@@ -161,9 +162,11 @@ function keepDayCredits(tx: Db, facilityId: number, month: string, today: IsoDat
     .where(and(among(timeRecords.employeeId, employeesThere(facilityId, today)), gte(timeRecords.date, from), lte(timeRecords.date, to))).all()
     .map(row => row.id)
   if (stamped.length === 0) return
-  const modes = new Map(loadEmployees(tx, facilityId).map(employee => [employee.id, employee.breakMode]))
+  const people = new Map(loadEmployees(tx, facilityId).map(employee => [employee.id, employee]))
   for (const employeeId of stamped) {
-    const mode = modes.get(employeeId) ?? 'stamp'
+    const mode = people.get(employeeId)?.breakMode ?? 'stamp'
+    // „Flexible Arbeitszeit“: a stamped day without the plan's home office, as actualTimeFor counts it.
+    const flexible = people.get(employeeId)?.flexibleHours ?? false
     const entriesByDate = Map.groupBy(loadEntries(tx, { employeeId, from, to }), entry => entry.date)
     const kept = new Map(tx.select({ date: timeDayCredits.date, minutes: timeDayCredits.minutes }).from(timeDayCredits)
       .where(and(eq(timeDayCredits.employeeId, employeeId), gte(timeDayCredits.date, from), lte(timeDayCredits.date, to))).all()
@@ -171,7 +174,7 @@ function keepDayCredits(tx: Db, facilityId: number, month: string, today: IsoDat
     for (const [date, records] of Map.groupBy(loadTimeRecords(tx, { employeeId, from, to }), record => record.date)) {
       const before = kept.get(date)
       const minutes = before === undefined
-        ? dayCreditedMinutes(records, entriesByDate.get(date) ?? [], mode)
+        ? creditedDayMinutes(records, entriesByDate.get(date) ?? [], mode, flexible)
         : before + dayCreditedMinutes(records, [], mode)
       tx.insert(timeDayCredits).values({ employeeId, date, minutes })
         .onConflictDoUpdate({ target: [timeDayCredits.employeeId, timeDayCredits.date], set: { minutes } }).run()

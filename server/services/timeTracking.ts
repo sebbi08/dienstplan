@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, isNull, lt, lte } from 'drizzle-orm'
 import type { ActualTime } from '../../shared/domain/balance'
 import {
-  computeDay, countedEntries, creditsTargetOnly, flexibleExtra, hasPlannedDuty, isFullDayTimed, isWholeHomeOfficeDay, isWorkEntry, usesRecords,
+  computeDay, countedEntries, creditsTargetOnly, flexibleExtra, hasPlannedDuty, isFullDayTimed, isWorkEntry, stampedWholeHomeOffice, usesRecords,
   wholeTimedDayDecides,
 } from '../../shared/domain/balance'
 import { cellKey } from '../../shared/domain/cells'
@@ -10,12 +10,13 @@ import { describeCellDetailed } from '../../shared/domain/describe'
 import { holidayIn } from '../../shared/domain/holidays'
 import { isPrivateCode, maskPrivateEntry } from '../../shared/domain/maternity'
 import {
-  dayCreditedMinutes, isHomeOffice, mayStampVia, recordedDay, stampedDayEntries, todayRecorded, todayWorked, type TodayWorked,
+  creditedDayMinutes, dayCreditedMinutes, isHomeOffice, mayStampVia, recordedDay, stampedDayEntries, todayRecorded, todayWorked,
+  workedDayEntries, type TodayWorked,
 } from '../../shared/domain/stamping'
 import { countsForBalance, isEmployedOn } from '../../shared/domain/targets'
 import { dayMarks, summarizeMarks } from '../../shared/domain/timeMarks'
 import { formatTime } from '../../shared/domain/time'
-import { nowInBerlin } from '../../shared/domain/timeRecords'
+import { nowInBerlin, recordedMinutes } from '../../shared/domain/timeRecords'
 import type { CodeKey, IsoDate, Minutes } from '../../shared/domain/types'
 import { timeWarnings } from '../../shared/domain/warnings'
 import { recordedLawWarnings } from '../../shared/domain/workingTimeLaw'
@@ -41,6 +42,12 @@ export interface TimeRecordFilter {
   facilityId?: number
   from?: IsoDate
   to?: IsoDate
+}
+
+/** Minutes of the day's closed records (the hint „An einem Urlaubstag gestempelt“), null without any. */
+function stampedMinutesOf(records: TimeRecordDto[]): number | null {
+  const closed = records.filter(record => record.end !== null)
+  return closed.length ? recordedMinutes(closed) : null
 }
 
 export function loadTimeRecords(db: Db, filter: TimeRecordFilter = {}): TimeRecordDto[] {
@@ -89,7 +96,7 @@ export function actualTimeFor(db: Db, facilityId: number, today: IsoDate): Actua
   // „Flexible Arbeitszeit“: a stamped day counts the stamps instead of the plan's home office (stampedDayEntries), a
   // free day adds them on top (computeDay); days whose Urlaub was given back count without it.
   const flexible = new Set(staff.filter(employee => employee.flexibleHours).map(employee => employee.id))
-  const returned = returnedLeaveByEmployee(db, facilityId, from)
+  const returned = returnedLeaveByEmployee(db, facilityId)
   const dayEntries = new Map<number, Map<IsoDate, EntryDto[]>>()
   const homeOfficeDates = new Map<number, Set<IsoDate>>()
   for (const entry of loadEntries(db, { from, to: today, homeFacilityId: facilityId })) {
@@ -107,7 +114,7 @@ export function actualTimeFor(db: Db, facilityId: number, today: IsoDate): Actua
     const minutesByDate = new Map<IsoDate, number>()
     for (const date of new Set([...records.keys(), ...homeOfficeDates.get(employeeId) ?? []])) {
       const dayRecords = records.get(date) ?? []
-      minutesByDate.set(date, dayCreditedMinutes(dayRecords, stampedDayEntries(dayEntries.get(employeeId)?.get(date) ?? [], dayRecords, isFlexible), mode))
+      minutesByDate.set(date, creditedDayMinutes(dayRecords, dayEntries.get(employeeId)?.get(date) ?? [], mode, isFlexible))
     }
     // A day whose stamps went after their period counts what it counted then (the home office included); a record
     // entered on it later adds its own minutes.
@@ -303,15 +310,22 @@ export function getTimeMonth(
   }
 
   /**
+   * A day's entries as its stamps are checked (workedDayEntries): without an Urlaub given back, for a flexible person
+   * without the planned home office of a stamped day and the free code of a stamped free day – as the hours account counts.
+   */
+  const workedEntriesOf = (date: IsoDate, records: TimeRecordDto[]) =>
+    workedDayEntries(countedEntries(entriesByDate.get(date) ?? [], date, actual), records, flexible)
+
+  /**
    * The working time law hints (§ 3, § 5 ArbZG) of a day of the range; the day before counts when it lies in it too and
    * is not marked „Im Dienst erkrankt“.
    */
-  const lawWarnings = (date: IsoDate, dayEntries: EntryDto[], records: TimeRecordDto[]) => {
+  const lawWarnings = (date: IsoDate, records: TimeRecordDto[]) => {
     const before = addDays(date, -1)
     const previous = usesRecords(actual, before) && isEmployedOn(employee.info, before) && !sickLeaves[cellKey(employeeId, before)]
-      ? { entries: entriesByDate.get(before) ?? [], records: recordsByDate.get(before) ?? [] }
+      ? { entries: workedEntriesOf(before, recordsByDate.get(before) ?? []), records: recordsByDate.get(before) ?? [] }
       : null
-    return recordedLawWarnings(date, employeeId, { entries: dayEntries, records }, employee.breakMode, previous)
+    return recordedLawWarnings(date, employeeId, { entries: workedEntriesOf(date, records), records }, employee.breakMode, previous)
   }
 
   const days = monthDates(year, month).map((date) => {
@@ -325,7 +339,7 @@ export function getTimeMonth(
     const planned = computeDay(employee.info, date, counting)
     const counted = computeDay(employee.info, date, dayEntries, actual)
     // A whole home-office day the person stamped: the stamps count (flexible), not the target.
-    const stampedHomeOffice = flexible && records.length > 0 && usesRecords(actual, date) && isWholeHomeOfficeDay(counting)
+    const stampedHomeOffice = stampedWholeHomeOffice(counting, date, actual)
     // Only the absences entered on the time page; Feiertag/Schließtag still credit the target (computeDay).
     const absence = dayEntries.some(entry => isAbsence(entry.codeKey))
     const otherEntries = dayEntries.some(entry => !isAbsence(entry.codeKey))
@@ -359,7 +373,10 @@ export function getTimeMonth(
       fullDay: stampedHomeOffice ? null : fullDayOf(counting, counted.credit),
       // Stamps away from the plan are fine for a flexible person and on a day given back.
       warnings: inRange && !sickLeave
-        ? [...timeWarnings(date, employeeId, counting, records, employee.breakMode, flexible || returned), ...lawWarnings(date, dayEntries, records)]
+        ? [
+            ...timeWarnings(date, employeeId, workedDayEntries(counting, records, flexible), records, employee.breakMode, flexible || returned),
+            ...lawWarnings(date, records),
+          ]
         : [],
       note: notes.get(date) ?? '',
       changes: changes.filter(({ change }) => change.date === date)
@@ -374,7 +391,10 @@ export function getTimeMonth(
         ? todayRecorded(records, stampedEntries, nowMinutes)
         : null,
       extraMinutes: flexibleExtra(counting, date, actual),
-      vacationStamp: vacationStampOf(employee.info, date, dayEntries, records, handled.get(date)),
+      vacationStamp: vacationStampOf(
+        employee.info, date, dayEntries, stampedMinutesOf(records) ?? (purged ? actual!.minutesByDate.get(date) ?? 0 : null),
+        handled.get(date), usesRecords(actual, date),
+      ),
     }
   })
 

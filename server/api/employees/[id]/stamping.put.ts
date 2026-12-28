@@ -12,7 +12,7 @@ export default defineServiceHandler(async (event) => {
   if (flexibleChanged) {
     logAccess(db, admin, {
       action: 'employee.change', subject: employeeSubject(db, id),
-      detail: body.flexibleHours ? 'Flexible Arbeitszeit an' : 'Flexible Arbeitszeit aus',
+      detail: body.flexibleHours ? 'Flexible Arbeitszeit an' : 'Flexible Arbeitszeit aus', always: true,
     })
   }
   return { ok: true }

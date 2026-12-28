@@ -6,7 +6,7 @@ const timeDay = (patch: Partial<TimeDayDto> = {}): TimeDayDto => ({
   date: '2026-10-24', weekday: 6, isWeekend: true, holidayKey: null, plan: '', plannedMinutes: 0, target: 0, records: [],
   recordedMinutes: 0, counted: 0, inBalance: true, usesRecords: false, absence: false, otherEntries: false, targetCredit: false, warnings: [],
   note: '', changes: [], plannedDuty: false, sickLeave: null, lateMinutes: null, earlyMinutes: null,
-  homeOffice: [], fullDay: null, todayRecorded: null, ...patch,
+  homeOffice: [], fullDay: null, todayRecorded: null, extraMinutes: 0, vacationStamp: null, ...patch,
 })
 
 const planDay = (patch: Partial<MyPlanDayDto> = {}): MyPlanDayDto => ({
@@ -28,6 +28,10 @@ describe('isCompactTimeDay', () => {
     expect(isCompactTimeDay(timeDay({ sickLeave: { leftAt: null, note: null } as unknown as TimeDayDto['sickLeave'] }))).toBe(false)
     expect(isCompactTimeDay(timeDay({ note: 'Arzttermin' }))).toBe(false)
     expect(isCompactTimeDay(timeDay({ changes: [{} as TimeDayDto['changes'][number]] }))).toBe(false)
+    // A day given back whose stamps are gone keeps its card with „Rückgabe zurücknehmen“; so does extra time.
+    const returned = { minutes: 0, state: 'returned', counts: false, by: 'leitung', at: '2026-10-25T10:00:00Z' } as const
+    expect(isCompactTimeDay(timeDay({ plan: 'Urlaub', absence: true, vacationStamp: returned }))).toBe(false)
+    expect(isCompactTimeDay(timeDay({ extraMinutes: 30 }))).toBe(false)
   })
 
   it('keeps the card for a whole Büro or home-office day, so its credited target shows', () => {

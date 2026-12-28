@@ -1,4 +1,4 @@
-import { creditedWithoutStamping, isFullCreditTraining, isTimeOff, legalTrainingBreak } from './balance'
+import { creditedWithoutStamping, isFullCreditTraining, isTimeOff, legalTrainingBreak, stampsCountOnTop, withoutFreeDay } from './balance'
 import { breakMinutes, recordedMinutes, requiredBreakMinutes, type RecordSpan } from './timeRecords'
 import type { DomainEntry } from './types'
 
@@ -44,13 +44,32 @@ export function isHomeOffice(entry: DayEntry): boolean {
 }
 
 /**
- * The entries a day's stamps are credited with. „Flexible Arbeitszeit“: on a day the person stamped, the stamps count
- * instead of the home office of the plan („Homeoffice – zählt ohne Stempeln“ is left out); without any stamp the plan's
- * home office counts as for everybody. Arzt and a full-credit Fortbildung stay. Anyone else: the entries unchanged.
+ * The entries a day's stamps are credited with. „Flexible Arbeitszeit“: on a day the person stamped (a closed record;
+ * an open one counts nothing, as everywhere), the stamps count instead of the home office of the plan („Homeoffice –
+ * zählt ohne Stempeln“ is left out); without a closed record the plan's home office counts as for everybody. Arzt and a
+ * full-credit Fortbildung stay. Anyone else: the entries unchanged.
  */
 export function stampedDayEntries<T extends DayEntry>(entries: T[], records: readonly RecordSpan[], flexible: boolean): T[] {
-  if (!flexible || records.length === 0) return entries
+  if (!flexible || !records.some(record => record.end !== null)) return entries
   return entries.filter(entry => !(entry.homeOffice === true && isHomeOffice(entry)))
+}
+
+/**
+ * What one day credits from its records (dayCreditedMinutes with stampedDayEntries): the one value the hours account
+ * (actualTimeFor), the plan's „Ist“ and the day credits kept when old stamps are deleted (retentionOldRows.ts) use.
+ */
+export function creditedDayMinutes(records: RecordSpan[], entries: DayEntry[], mode: BreakMode, flexible: boolean): number {
+  return dayCreditedMinutes(records, stampedDayEntries(entries, records, flexible), mode)
+}
+
+/**
+ * The entries a stamped day is checked with (break rule, working time law, „gestempelt ohne Dienst“): as credited
+ * (stampedDayEntries), and for a flexible person's stamped free day without the free code – its stamps count as
+ * working time (stampsCountOnTop), so it is checked like a day without duty. Krank and the other absences stay.
+ */
+export function workedDayEntries<T extends DayEntry>(entries: T[], records: readonly RecordSpan[], flexible: boolean): T[] {
+  const stamped = stampedDayEntries(entries, records, flexible)
+  return flexible && records.length > 0 && stampsCountOnTop(stamped) ? withoutFreeDay(stamped) : stamped
 }
 
 /**
