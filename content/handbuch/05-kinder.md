@@ -20,6 +20,9 @@ Anruf-Reihenfolge, Kinderarzt) und darunter eine Leiste mit den Abschnitten der 
 Gesundheit, Notizen, Einwilligungen, Dokumente, Entwicklung, Elterngespräche, Beobachtungen, Unfälle und Abmeldung. Ein
 Tipp springt zum Abschnitt.
 
+- **Stammdaten:** Beim **Geschlecht** wählst du **„Mädchen“**, **„Junge“** oder **„keine Angabe“** (so steht es bei
+  allen Kindern, bis jemand etwas wählt). Danach richtet sich die Betreuungskosten-Bescheinigung („Ihre Tochter“,
+  „Ihren Sohn“, „Ihr Kind“).
 - **Bezugspersonen:** Mit **„Anrufen als Nr.“** legst du fest, wen ihr im Notfall zuerst anruft. Mit **„Reihenfolge
   ändern“** sortierst du die Bezugspersonen. Wer ein Kontaktverbot hat, steht rot und nie in der Anruf-Reihenfolge.
 - **Gesundheit:** Hier stehen Allergien, **„Kinderarzt / Praxis“**, **„Telefon Kinderarzt“** und **„Medikamente“**
@@ -83,8 +86,9 @@ Steuer). Gedruckt wird nur der Text – ihr legt euer Briefpapier ein.
    dem Tag, an dem das Kind in diese Einrichtung gewechselt ist), bis zum Austritt, mit dem Preis der Betreuungsform des
    Kindes. Die Tabelle **„Berechnung“** zeigt jeden Monat mit Anteil, Beitrag und Verpflegung zum Nachprüfen.
 3. Alles lässt sich von Hand ändern: Zeitraum, Briefdatum, Anschrift, Anrede, ob es eine Tochter oder ein Sohn ist, die
-   Beträge und ob die Verpflegung enthalten ist. Nach einem geänderten Zeitraum rechnet **„Beträge für diesen Zeitraum
-   berechnen“** neu. **„Neu berechnen“** setzt alle Änderungen zurück.
+   Beträge und ob die Verpflegung enthalten ist. „Tochter“, „Sohn“ oder „Kind“ ist schon nach dem **Geschlecht** in
+   den Stammdaten vorgewählt (Mädchen, Junge, keine Angabe). Nach einem geänderten Zeitraum rechnet **„Beträge für
+   diesen Zeitraum berechnen“** neu. **„Neu berechnen“** setzt alle Änderungen zurück.
 4. Klicke auf **„Drucken / PDF“**. Der Brief öffnet sich in einem neuen Fenster zum Drucken; eine PDF-Kopie liegt danach
    in den **Dokumenten** der Kinderakte („Betreuungskosten 2025“, Dokumentart „Betreuungskosten“, vertraulich). Gibt es
    für das Jahr schon eine Bescheinigung, fragt das Fenster zuerst: **„Ersetzen und drucken“** löscht die alte mit ihrer

@@ -619,6 +619,19 @@ Beobachtungsbogen bleibt also offen.
   und ganz am Ende die Bezugspersonen mit **Kontaktverbot** – rot und mit „– Kontaktverbot“ hinter dem Namen. Im
   Kasten „Wichtig“ und in der Anruf-Reihenfolge stehen sie nie.
 
+### Stammdaten: Geschlecht
+
+- In den **Stammdaten** der Akte (beim Anlegen und mit „Bearbeiten“) gibt es **„Geschlecht“** mit **„Mädchen“**,
+  **„Junge“** und **„keine Angabe“**. Ändern darf es, wer die übrigen Stammdaten ändern darf; es zählt wie sie zur
+  Zeile „zuletzt geändert von … am …“ des Abschnitts.
+- Wozu: Die **Betreuungskosten-Bescheinigung** nennt das Kind danach „Ihre Tochter“, „Ihren Sohn“ oder „Ihr Kind“
+  (siehe unten). In Listen und Übersichten steht das Geschlecht nicht.
+- Nach dem Update steht bei allen Kindern „keine Angabe“; neue Kinder beginnen ebenso. Eine ältere, noch offene Seite,
+  die das Feld nicht kennt, lässt das gespeicherte Geschlecht beim Speichern unverändert.
+- Das Geschlecht geht beim **Verschieben** in eine andere Einrichtung mit den Stammdaten mit, steht in der
+  **Datenauskunft** (Stammdaten der Kinderakte, „Mädchen“/„Junge“) und wird mit der Akte gelöscht; in der
+  Datensicherung ist es wie alle Daten der Akte enthalten.
+
 ### Gesundheit: Kinderarzt und Medikamente
 
 - Im Abschnitt **„Gesundheit“** der Akte stehen neben den Allergien **„Kinderarzt / Praxis“** (bis 200 Zeichen),
@@ -717,8 +730,10 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   €/mtl. Verpflegung enthalten.“ (wenn der letzte Preis sie enthält und einen Verpflegungsbetrag hat); bei zusätzlich
   bezahlter Verpflegung „Zusätzlich wurden für die Verpflegung ‹Summe› (‹Betrag› €/mtl.) bezahlt.“ und „Gesamt: … €“.
   Der Monatsbetrag steht nur, wenn er in allen diesen Monaten gleich war; wechselte „enthalten“ im Jahr, nennt der Satz
-  die Monate („… für Januar bis August bezahlt.“) und das Fenster zeigt einen Hinweis. Die Akte speichert kein Geschlecht: Im Fenster wird „Tochter“, „Sohn“ oder „Kind“ gewählt (Vorgabe
-  „Kind“). Beträge stehen als „6.108,00 €“ (statt „€uro“ wie im Papierbrief).
+  die Monate („… für Januar bis August bezahlt.“) und das Fenster zeigt einen Hinweis. „Tochter“, „Sohn“ oder „Kind“
+  ist nach dem **Geschlecht** in den Stammdaten vorgewählt (Mädchen → Tochter, Junge → Sohn, keine Angabe → Kind) und im
+  Fenster änderbar; auch „Neu berechnen“ nimmt es wieder aus den Stammdaten. Eine schon gedruckte Bescheinigung behält
+  ihr Wort, auch wenn das Geschlecht später geändert wird. Beträge stehen als „6.108,00 €“ (statt „€uro“ wie im Papierbrief).
 - Alles ist vor dem Drucken änderbar (Zeitraum, Briefdatum, Anschrift, Anrede, Beträge, Verpflegung enthalten,
   zusätzliche Verpflegung mit Monatsbetrag und Monaten, Ort, Unterzeichner). Die Monatstabelle (Monat, Anteil, Beitrag,
   Verpflegung „enthalten“/„zusätzlich“) zeigt die Rechnung. Hinweise: keine Betreuungsform, keine Betreuung im Jahr,
