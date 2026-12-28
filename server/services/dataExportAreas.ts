@@ -478,7 +478,8 @@ export const CHILD_AREAS: AreaSpec[] = [
   {
     // The letters as printed (content and layout as JSON); their PDF copies are among the documents above.
     key: 'betreuungskosten', title: 'Betreuungskosten-Bescheinigungen', section: 'Dokumente', table: careFeeLetters, via: ['childId'],
-    refs: { createdBy: EDITOR }, where: childIn(careFeeLetters.childId), orderBy: [careFeeLetters.id],
+    refs: { createdBy: EDITOR, documentId: 'die PDF-Kopie (unter „Dokumente der Kinderakte“)' }, where: childIn(careFeeLetters.childId),
+    orderBy: [careFeeLetters.id],
   },
   {
     key: 'pdf-formulare', title: 'Ausgefüllte PDF-Formulare (Beobachtungen)', section: 'Dokumente', table: childFormPdfs, via: ['childId'],

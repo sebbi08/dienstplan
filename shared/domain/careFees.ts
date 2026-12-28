@@ -16,6 +16,15 @@ import type { IsoDate } from './types'
  * - 'half15' „ab dem 15. halber Monat“: entry up to the 15th = full month, later = half; exit up to the 15th = half,
  *   later = full (entry and exit in the same month: the smaller share);
  * - 'daily' „tagesgenau“: the calendar days of care ÷ the calendar days of the month (29 in a leap February).
+ *
+ * A move to another facility of the Träger (Kinderakte → „In andere Einrichtung verschieben“: the old record ends the day
+ * before the move day, the new one starts on it) is no entry or exit for the parents: the month of the move is paid once,
+ * so the two records share it and their shares add up to one month (`moveIn` on the new record's first month):
+ * - 'full': the month belongs to the facility the child was in on the 1st – the old one counts it in full, the new one
+ *   starts with the next month (a move on the 1st: the new one counts it, the old one ended the month before);
+ * - 'half15': the old record counts its exit as always (last day up to the 15th = half, later = full), the new one the
+ *   rest: a move day up to the 16th = half a month (old: last day up to the 15th = half), later = nothing (old: full);
+ * - 'daily': each record its own days.
  */
 export const CARE_FEE_MONTH_MODES = ['full', 'half15', 'daily'] as const
 export type CareFeeMonthMode = typeof CARE_FEE_MONTH_MODES[number]
@@ -36,13 +45,19 @@ export interface CareFeeMonthLine {
   month: number
   from: IsoDate
   to: IsoDate
-  /** 0 < share ≤ 1 (half months 0.5; „tagesgenau“ days ÷ days of the month). */
+  /**
+   * 0 ≤ share ≤ 1 (half months 0.5; „tagesgenau“ days ÷ days of the month); 0 only for the month of a move in that the
+   * old facility counts (`moveIn`).
+   */
   share: number
   parentCents: number
   mealCents: number
   /** The price's „Verpflegung im Beitrag enthalten“; null when no price is entered for the month. */
   mealsIncluded: boolean | null
-  /** No price is entered for (a day of) the month: its amounts are 0 until one is. */
+  /**
+   * No price is entered for the month (or, „tagesgenau“, for some of its days): its amounts are 0 (the priced days' share)
+   * until one is.
+   */
   missing: boolean
 }
 
@@ -50,16 +65,20 @@ export interface CareFeeCalculation {
   months: CareFeeMonthLine[]
   /** The parent fee of all months. */
   parentTotalCents: number
-  /**
-   * The meal fee of the period: with meals included (the letter's flag) of every month, otherwise only of the months
-   * whose price does not include them (those were paid on top).
-   */
+  /** The meals paid on top of the fee: of each month whose price does not include them (each month by its own price). */
   mealTotalCents: number
-  /** The full monthly fee of the latest priced month (not its share): „Ihr monatlicher Elternbeitrag beträgt …“. */
+  /** The full monthly fee of the last counted month's price (not its share): „Ihr monatlicher Elternbeitrag beträgt …“. */
   monthlyParentCents: number
+  /** That price's monthly meal fee („Im Beitrag sind … Verpflegung enthalten“ when it includes them). */
   monthlyMealCents: number
-  /** That latest price's „Verpflegung im Beitrag enthalten“ (true when no month is priced). */
+  /** That price's „Verpflegung im Beitrag enthalten“ (true when no month is priced). */
   mealsIncluded: boolean
+  /** The monthly meal fee of the months paid on top when they all had the same one, else 0 (and 0 without such months). */
+  mealsOnTopMonthlyCents: number
+  /** The months whose meals were paid on top (counted months only). */
+  mealsOnTopMonths: number[]
+  /** The counted months differ in „Verpflegung im Beitrag enthalten“ (the price changed in the year). */
+  mixedMeals: boolean
   missingMonths: number[]
 }
 
@@ -74,17 +93,24 @@ export function careFeeVersionOn<T extends CareFeeVersion>(versions: readonly T[
 
 /**
  * The share of a month with care from `from` to `to` (both inside the month, `from` ≤ `to`), by the facility's mode.
- * A period starting on the 1st is no entry, one ending on the month's last day no exit.
+ * A period starting on the 1st is no entry, one ending on the month's last day no exit. `moveIn`: `from` is the day the
+ * child was moved in from another facility, which counts the rest of the month (see above).
  */
-export function careFeeMonthShare(mode: CareFeeMonthMode, from: IsoDate, to: IsoDate): number {
+export function careFeeMonthShare(mode: CareFeeMonthMode, from: IsoDate, to: IsoDate, moveIn = false): number {
   const start = parseIsoDate(from)
   const end = parseIsoDate(to)
-  if (mode === 'full') return 1
   if (mode === 'daily') return (end.day - start.day + 1) / daysInMonth(start.year, start.month)
-  // Entry on the 1st and exit on the month's last day are no entry or exit at all (both fall under the rule anyway).
-  const entryShare = start.day <= 15 ? 1 : 0.5
-  const exitShare = end.day > 15 ? 1 : 0.5
+  const exitShare = mode === 'full' || end.day > 15 ? 1 : 0.5
+  let entryShare: number
+  if (moveIn) entryShare = start.day === 1 ? 1 : mode === 'half15' && start.day <= 16 ? 0.5 : 0
+  else entryShare = mode === 'full' || start.day <= 15 ? 1 : 0.5
   return Math.min(entryShare, exitShare)
+}
+
+/** The price a month line is counted with: the one on the 1st (or, none yet, on the first care day); „tagesgenau“ the last day's. */
+function lineVersion(mode: CareFeeMonthMode, line: CareFeeMonthLine, versions: readonly CareFeeVersion[]): CareFeeVersion | null {
+  if (mode === 'daily') return careFeeVersionOn(versions, line.to)
+  return careFeeVersionOn(versions, `${line.from.slice(0, 8)}01`) ?? careFeeVersionOn(versions, line.from)
 }
 
 /**
@@ -96,8 +122,10 @@ export function computeCareFees(input: {
   to: IsoDate
   versions: readonly CareFeeVersion[]
   mode: CareFeeMonthMode
+  /** `from` is the day the child was moved in from another facility (no entry: the month of the move is shared). */
+  moveIn?: boolean
 }): CareFeeCalculation {
-  const { from, to, versions, mode } = input
+  const { from, to, versions, mode, moveIn = false } = input
   const months: CareFeeMonthLine[] = []
   if (isValidIsoDate(from) && isValidIsoDate(to) && from <= to) {
     let { year, month } = parseIsoDate(from)
@@ -108,7 +136,7 @@ export function computeCareFees(input: {
       const monthEnd = toIsoDate(year, month, length)
       const lineFrom = from > monthStart ? from : monthStart
       const lineTo = to < monthEnd ? to : monthEnd
-      months.push(monthLine(month, lineFrom, lineTo, monthStart, versions, mode))
+      months.push(monthLine(month, lineFrom, lineTo, monthStart, versions, mode, moveIn && lineFrom === from))
       month++
       if (month > 12) {
         month = 1
@@ -116,51 +144,76 @@ export function computeCareFees(input: {
       }
     }
   }
-  const priced = months.filter(line => !line.missing)
-  const latest = priced.length ? careFeeVersionOn(versions, priced.at(-1)!.to) : null
-  const mealsIncluded = latest?.mealsIncluded ?? true
+  // The counted months with a price (a month of a move in that the old facility counts is not counted here).
+  const counted = months.filter(line => line.share > 0 && line.mealsIncluded !== null)
+  const latest = counted.length ? lineVersion(mode, counted.at(-1)!, versions) : null
+  const onTop = counted.filter(line => line.mealsIncluded === false)
+  const onTopFees = new Set(onTop.map(line => lineVersion(mode, line, versions)?.mealFeeCents ?? 0))
   return {
     months,
     parentTotalCents: sum(months.map(line => line.parentCents)),
-    mealTotalCents: sum(months.filter(line => mealsIncluded || line.mealsIncluded === false).map(line => line.mealCents)),
+    mealTotalCents: sum(onTop.map(line => line.mealCents)),
     monthlyParentCents: latest?.parentFeeCents ?? 0,
     monthlyMealCents: latest?.mealFeeCents ?? 0,
-    mealsIncluded,
-    missingMonths: months.filter(line => line.missing).map(line => line.month),
+    mealsIncluded: latest?.mealsIncluded ?? true,
+    mealsOnTopMonthlyCents: onTopFees.size === 1 ? [...onTopFees][0]! : 0,
+    mealsOnTopMonths: onTop.map(line => line.month),
+    mixedMeals: onTop.length > 0 && onTop.length < counted.length,
+    missingMonths: months.filter(line => line.missing && line.share > 0).map(line => line.month),
   }
 }
 
 function monthLine(
   month: number, from: IsoDate, to: IsoDate, monthStart: IsoDate, versions: readonly CareFeeVersion[], mode: CareFeeMonthMode,
+  moveIn: boolean,
 ): CareFeeMonthLine {
-  const share = careFeeMonthShare(mode, from, to)
-  const empty = { month, from, to, share, parentCents: 0, mealCents: 0, mealsIncluded: null, missing: true }
+  const share = careFeeMonthShare(mode, from, to, moveIn)
   if (mode === 'daily') {
-    // Every day by its own price, each day 1/length of that price's month fee.
+    // Every day by its own price, each day 1/length of that price's month fee; days before the first price count 0.
     const { year, day: firstDay } = parseIsoDate(from)
     const lastDay = parseIsoDate(to).day
     const length = daysInMonth(year, month)
     let parent = 0
     let meal = 0
+    let missing = false
     let version: CareFeeVersion | null = null
     for (let day = firstDay; day <= lastDay; day++) {
-      version = careFeeVersionOn(versions, toIsoDate(year, month, day))
-      if (!version) return empty
+      const dayVersion = careFeeVersionOn(versions, toIsoDate(year, month, day))
+      if (!dayVersion) {
+        missing = true
+        continue
+      }
+      version = dayVersion
       parent += version.parentFeeCents
       meal += version.mealFeeCents
     }
     return {
       month, from, to, share, parentCents: Math.round(parent / length), mealCents: Math.round(meal / length),
-      mealsIncluded: version!.mealsIncluded, missing: false,
+      mealsIncluded: version?.mealsIncluded ?? null, missing,
     }
   }
   const version = careFeeVersionOn(versions, monthStart) ?? careFeeVersionOn(versions, from)
-  if (!version) return empty
+  if (!version) return { month, from, to, share, parentCents: 0, mealCents: 0, mealsIncluded: null, missing: true }
   return {
     month, from, to, share, parentCents: Math.round(version.parentFeeCents * share), mealCents: Math.round(version.mealFeeCents * share),
     mealsIncluded: version.mealsIncluded, missing: false,
   }
 }
+
+/** „Januar bis August“, „Januar, März und Mai bis Juli“: months (1–12, ascending) in runs. */
+export function monthSpanLabel(months: readonly number[], names: readonly string[]): string {
+  const runs: [number, number][] = []
+  for (const month of months) {
+    const last = runs.at(-1)
+    if (last && month === last[1] + 1) last[1] = month
+    else runs.push([month, month])
+  }
+  const parts = runs.map(([first, last]) => (first === last ? names[first - 1]! : `${names[first - 1]} bis ${names[last - 1]}`))
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} und ${parts.at(-1)}`
+}
+
+/** The German month names (the letter's wording). */
+export const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'] as const
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0)
 
@@ -327,9 +380,15 @@ export interface CareFeeLetterContent {
   childBirthDate: IsoDate
   parentTotalCents: number
   monthlyParentCents: number
+  /** The meals paid on top of the fee in the period (0: none): „Zusätzlich wurden für die Verpflegung … bezahlt.“ */
   mealTotalCents: number
+  /** The monthly meal fee in the fee („Im Beitrag sind … €/mtl. Verpflegung enthalten.“ with `mealsIncluded`). */
   monthlyMealCents: number
   mealsIncluded: boolean
+  /** The monthly meal fee paid on top, printed in brackets after their sum (0: none printed). */
+  mealsOnTopMonthlyCents: number
+  /** The months the meals were paid on top when not the whole period („Januar bis August“; empty: the whole period). */
+  mealsOnTopMonths: string
   place: string
   signer: string
 }
@@ -351,14 +410,17 @@ export function germanDate(day: IsoDate): string {
 /**
  * The wording of the „Betreuungskosten-Bescheinigung“ (as the facility's paper letter): the bold subject with the
  * birthday, the sentence with the year, the period and the amount in the middle, the monthly fee, the meals (included:
- * „Im Beitrag sind … enthalten.“, only when there is a meal fee; paid on top: what was paid for them and the total), the
- * place and date line and the closing. null parts are not printed.
+ * „Im Beitrag sind … enthalten.“, only when there is a meal fee; paid on top – in the whole period or in some months
+ * when the price changed in the year –: what was paid for them, with their months, and the total), the place and date
+ * line and the closing. null parts are not printed.
  */
 export function careFeeLetterParts(content: CareFeeLetterContent) {
   const phrases = CHILD_WORD_PHRASES[content.childWord]
   const from = germanDate(content.from)
   const to = germanDate(content.to)
-  const mealsOnTop = !content.mealsIncluded && content.mealTotalCents > 0
+  const mealsOnTop = content.mealTotalCents > 0
+  const onTopMonthly = content.mealsOnTopMonthlyCents ?? 0
+  const onTopMonths = (content.mealsOnTopMonths ?? '').trim()
   const place = content.place.trim()
   return {
     subject: `Betreuungskosten vom ${from} bis ${to} für ${phrases.accusative} ${content.childFirstName}`,
@@ -369,9 +431,12 @@ export function careFeeLetterParts(content: CareFeeLetterContent) {
     amount: formatEuro(content.parentTotalCents),
     paid: 'Elternbeitrag, von Ihnen bezahlt.',
     monthly: `Ihr monatlicher Elternbeitrag beträgt ${formatEuro(content.monthlyParentCents)}/mtl.`,
-    meals: content.mealsIncluded
-      ? (content.monthlyMealCents > 0 ? `Im Beitrag sind ${formatEuro(content.monthlyMealCents)}/mtl. Verpflegung enthalten.` : null)
-      : mealsOnTop ? `Zusätzlich wurden für die Verpflegung ${formatEuro(content.mealTotalCents)} (${formatEuro(content.monthlyMealCents)}/mtl.) bezahlt.` : null,
+    meals: content.mealsIncluded && content.monthlyMealCents > 0
+      ? `Im Beitrag sind ${formatEuro(content.monthlyMealCents)}/mtl. Verpflegung enthalten.`
+      : null,
+    mealsOnTop: mealsOnTop
+      ? `Zusätzlich wurden für die Verpflegung ${formatEuro(content.mealTotalCents)}${onTopMonthly > 0 ? ` (${formatEuro(onTopMonthly)}/mtl.)` : ''}${onTopMonths ? ` für ${onTopMonths}` : ''} bezahlt.`
+      : null,
     total: mealsOnTop ? `Gesamt: ${formatEuro(content.parentTotalCents + content.mealTotalCents)}` : null,
     dateLine: `${place ? `${place}, den` : 'Den'} ${germanDate(content.letterDate)}`,
     closing: 'Mit freundlichen Grüßen',

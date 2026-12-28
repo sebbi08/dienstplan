@@ -69,6 +69,11 @@ export interface AccessEvent {
    * otherwise deduplicated, a wrong password or PIN (capped by the lock), the attempt that locks.
    */
   always?: boolean
+  /**
+   * Merged with an equal entry of the last ACCESS_LOG_DEDUPE_MINUTES like the opening actions, for an action that is
+   * otherwise written every time (a printout opened again right after it was made: the server's PDF copy and the tab).
+   */
+  merge?: boolean
 }
 
 /** A facility's name ('' for none). */
@@ -204,7 +209,7 @@ const same = (column: SQLiteColumn, value: string | number | null): SQL => sql`$
 /** How many minutes back an equal entry keeps this one from being written (0 = written every time). */
 function dedupeMinutes(event: AccessEvent): number {
   if (event.always) return 0
-  if (DEDUPED_ACTIONS.has(event.action)) return ACCESS_LOG_DEDUPE_MINUTES
+  if (event.merge || DEDUPED_ACTIONS.has(event.action)) return ACCESS_LOG_DEDUPE_MINUTES
   if (FLOOD_ACTIONS.has(event.action)) return ACCESS_LOG_FLOOD_MINUTES
   return 0
 }

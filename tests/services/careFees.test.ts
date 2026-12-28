@@ -1,10 +1,12 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { careFeeLetters, careTypeFees, childDocuments, children, documentTypes, facilities, facilityContacts } from '../../server/db/schema'
 import {
-  careFeeDraft, careFeeSettings, createCareFeeLetter, createCareFeeVersion, deleteCareFeeVersion, getCareFeeLetter,
-  getLetterSettings, saveLetterSettings, setCareFeeMonthMode, storeCareFeeLetterPdf, updateCareFeeVersion,
+  careFeeLetters, careTypeFees, childDocuments, childGroupChanges, childMoves, children, documentTypes, facilities, facilityContacts,
+} from '../../server/db/schema'
+import {
+  careFeeDraft, careFeeSettings, createCareFeeLetter, createCareFeeVersion, deleteCareFeeLetter, deleteCareFeeVersion, getCareFeeLetter,
+  getLetterSettings, listCareFeeLetters, saveLetterSettings, setCareFeeMonthMode, storeCareFeeLetterPdf, updateCareFeeVersion,
   type CareFeeLetterInput,
 } from '../../server/services/careFees'
 import { createCareType, deleteCareType } from '../../server/services/careTypes'
@@ -129,7 +131,8 @@ describe('the letter of a child', () => {
   const letterInput = (overrides: Partial<CareFeeLetterInput> = {}): CareFeeLetterInput => ({
     year: 2025, from: '2025-01-01', to: '2025-12-31', letterDate: '2026-01-15', address: 'An Familie Sonne\nHauptstr. 1\n12345 Musterstadt',
     salutation: 'Sehr geehrte Familie Sonne,', childWord: 'daughter', parentTotalCents: 610800, monthlyParentCents: 50900,
-    mealTotalCents: 120000, monthlyMealCents: 10000, mealsIncluded: true, place: 'Musterstadt', signer: 'Anna Leitung', ...overrides,
+    mealTotalCents: 0, monthlyMealCents: 10000, mealsIncluded: true, mealsOnTopMonthlyCents: 0, mealsOnTopMonths: '', place: 'Musterstadt',
+    signer: 'Anna Leitung', ...overrides,
   })
   const NOW = new Date('2026-01-15T10:00:00Z')
 
@@ -146,7 +149,8 @@ describe('the letter of a child', () => {
     const result = draft()
     expect(result).toMatchObject({
       careTypeName: 'Ganztags', monthMode: 'full', defaultPeriod: { from: '2025-01-01', to: '2025-12-31' },
-      warnings: { noCareType: false, noPeriod: false, missingMonths: [] },
+      warnings: { noCareType: false, noPeriod: false, missingMonths: [], mixedMeals: false, careTypeChanged: false, movedIn: null, movedOut: null },
+      existingLetter: null,
     })
     expect(result.content).toMatchObject({
       year: 2025, from: '2025-01-01', to: '2025-12-31', letterDate: '2026-01-15', address: 'An Familie Sonne\nHauptstr. 1\n12345 Musterstadt',
@@ -181,7 +185,9 @@ describe('the letter of a child', () => {
 
   it('warns about a child without care type, without care in the year and about months without a price', () => {
     const noType = addChild(db, 1, { lastName: 'Ohne' })
-    expect(draft(noType).warnings).toEqual({ noCareType: true, noPeriod: false, missingMonths: [] })
+    expect(draft(noType).warnings).toEqual({
+      noCareType: true, noPeriod: false, missingMonths: [], mixedMeals: false, careTypeChanged: false, movedIn: null, movedOut: null,
+    })
     expect(draft(noType).content.parentTotalCents).toBe(0)
     expect(draft(childId, 2023).warnings.noPeriod).toBe(true)
     expect(draft(childId, 2023).calculation.months).toEqual([])
@@ -197,7 +203,56 @@ describe('the letter of a child', () => {
     const own = createCareType(db, 1, { name: 'Krippe', start: 420, end: 960 }).id
     createCareFeeVersion(db, 1, own, fee('2025-01-01', 40000, 9000, false))
     const child = addChild(db, 1, { lastName: 'Kern', entryDate: '2024-01-01', careTypeId: own })
-    expect(draft(child).content).toMatchObject({ mealsIncluded: false, mealTotalCents: 108000, monthlyMealCents: 9000, parentTotalCents: 480000 })
+    expect(draft(child).content).toMatchObject({
+      mealsIncluded: false, mealTotalCents: 108000, monthlyMealCents: 9000, parentTotalCents: 480000, mealsOnTopMonthlyCents: 9000, mealsOnTopMonths: '',
+    })
+  })
+
+  it('names the months of meals paid on top when the price changed in the year, and warns', () => {
+    const own = createCareType(db, 1, { name: 'Krippe', start: 420, end: 960 }).id
+    createCareFeeVersion(db, 1, own, fee('2024-09-01', 40900, 10000, false))
+    createCareFeeVersion(db, 1, own, fee('2025-09-01', 50900, 10000, true))
+    const child = addChild(db, 1, { lastName: 'Kern', entryDate: '2024-01-01', careTypeId: own })
+    const result = draft(child)
+    expect(result.warnings.mixedMeals).toBe(true)
+    expect(result.content).toMatchObject({
+      parentTotalCents: 8 * 40900 + 4 * 50900, mealTotalCents: 80000, mealsOnTopMonthlyCents: 10000, mealsOnTopMonths: 'Januar bis August',
+      mealsIncluded: true, monthlyMealCents: 10000,
+    })
+  })
+
+  it('warns that the current care type is used when it changed in the year', () => {
+    db.update(children).set({ careTypeReviewSince: '2025-09-01' }).where(eq(children.id, childId)).run()
+    expect(draft().warnings.careTypeChanged).toBe(true)
+    expect(draft(childId, 2026).warnings.careTypeChanged).toBe(false)
+    db.update(children).set({ careTypeReviewSince: null }).where(eq(children.id, childId)).run()
+    db.insert(childGroupChanges).values({ childId, groupId: null, fromDate: '2025-08-01', keepCareType: false, appliedAt: '2025-08-01T03:00:00Z', createdAt: '2025-07-01T10:00:00Z' }).run()
+    expect(draft().warnings.careTypeChanged).toBe(true)
+  })
+
+  it('shares the month of a move with the other facility (no entry, no exit) and says so', () => {
+    const other = addFacility(db, 'Kita Mond')
+    const old = addChild(db, other, { lastName: 'Sonne', entryDate: '2024-09-01', leftOn: '2025-03-19', careTypeId })
+    db.update(children).set({ facilitySince: '2025-03-20' }).where(eq(children.id, childId)).run()
+    db.insert(childMoves).values({
+      fromChildId: old, toChildId: childId, fromFacilityId: other, toFacilityId: 1, fromFacilityName: 'Kita Mond', toFacilityName: 'Kita Sonne',
+      date: '2025-03-20', childName: 'Mia Sonne', birthDate: '2023-08-22', protocol: '', createdAt: '2025-03-20T08:00:00Z',
+    }).run()
+    // „voller Monat“: March belongs to the old facility.
+    const moved = draft()
+    expect(moved.warnings.movedIn).toEqual({ date: '2025-03-20', facility: 'Kita Mond' })
+    expect(moved.calculation.months[0]).toMatchObject({ month: 3, share: 0, parentCents: 0 })
+    expect(moved.content.parentTotalCents).toBe(9 * 50900)
+    setCareFeeMonthMode(db, 1, 'half15')
+    expect(draft().content.parentTotalCents).toBe(9 * 50900)
+    // A period changed by hand that does not start on the move day is an ordinary entry.
+    expect(draft(childId, 2025, { from: '2025-03-21', to: '2025-12-31' }).content.parentTotalCents).toBe(9 * 50900 + 25450)
+    // The old record (another facility, seen from its Leitung): March in full, and the move named.
+    const otherLeitung = addUser(db, 'leitung2', 'admin', null, other)
+    createCareFeeVersion(db, other, createCareType(db, other, { name: 'Ganztags', start: 420, end: 1020 }).id, fee('2024-09-01', 50900, 10000))
+    const before = careFeeDraft(db, asChildViewer(otherLeitung, other), old, 2025, null, '2026-01-15')
+    expect(before.warnings.movedOut).toEqual({ date: '2025-03-20', facility: 'Kita Sonne' })
+    expect(before.defaultPeriod).toEqual({ from: '2025-01-01', to: '2025-03-19' })
   })
 
   it('is for Leitung and Träger in the office only, and never for another facility’s child', () => {
@@ -252,8 +307,12 @@ describe('the letter of a child', () => {
     })
     const type = db.select().from(documentTypes).where(eq(documentTypes.id, stored.documentTypeId)).get()!
     expect(type).toMatchObject({ facilityId: 1, name: 'Betreuungskosten', confidentialDefault: true, important: false, required: false })
-    // The type is created once.
-    storeCareFeeLetterPdf(db, viewer, id, PDF, NOW)
+    expect(db.select().from(careFeeLetters).get()!.documentId).toBe(documentId)
+    // The same letter again: its copy is replaced, never filed twice (and the type is created once).
+    const again = Buffer.from('%PDF-1.7\n%again\n')
+    expect(storeCareFeeLetterPdf(db, viewer, id, again, NOW)).toBe(documentId)
+    expect(db.select().from(childDocuments).all()).toHaveLength(1)
+    expect(db.select().from(childDocuments).get()!.size).toBe(again.length)
     expect(db.select().from(documentTypes).where(eq(documentTypes.name, 'Betreuungskosten')).all()).toHaveLength(1)
     expect(errorCode(() => storeCareFeeLetterPdf(db, viewer, id, Buffer.from('<html>'), NOW))).toBe('pdf_page_failed')
   })
@@ -266,6 +325,43 @@ describe('the letter of a child', () => {
     const staff = addUser(db, 'mitarbeiter', 'observer', addEmployee(db, 'Berta'))
     expect(errorCode(() => getCareFeeLetter(db, asChildViewer(staff), id, NOW))).toBe('forbidden')
     expect(errorCode(() => getCareFeeLetter(db, asChildViewer(leitung), id + 99, NOW))).toBe('care_fee_letter_not_found')
+  })
+
+  it('keeps one letter per year: a new one replaces the old one with its copy only when asked', () => {
+    const viewer = asChildViewer(leitung)
+    const first = createCareFeeLetter(db, viewer, childId, letterInput(), NOW)
+    storeCareFeeLetterPdf(db, viewer, first, PDF, NOW)
+    expect(draft().existingLetter).toEqual({ id: first, letterDate: '2026-01-15' })
+    expect(errorCode(() => createCareFeeLetter(db, viewer, childId, letterInput(), NOW))).toBe('care_fee_letter_exists')
+    // Another year is another letter.
+    const other = createCareFeeLetter(db, viewer, childId, letterInput({ year: 2024, from: '2024-09-01', to: '2024-12-31' }), NOW)
+    const second = createCareFeeLetter(db, viewer, childId, letterInput({ replace: true, letterDate: '2026-01-20' }), NOW)
+    expect(db.select({ id: careFeeLetters.id }).from(careFeeLetters).all().map(row => row.id).sort()).toEqual([other, second].sort())
+    expect(db.select().from(childDocuments).all()).toEqual([])
+    expect(listCareFeeLetters(db, viewer, childId, NOW)).toEqual([
+      expect.objectContaining({ id: second, year: 2025, letterDate: '2026-01-20', documentId: null, createdBy: 'leitung', parentTotalCents: 610800 }),
+      expect.objectContaining({ id: other, year: 2024, from: '2024-09-01', to: '2024-12-31' }),
+    ])
+  })
+
+  it('deletes a letter with its copy, and deleting the copy deletes the letter', () => {
+    const viewer = asChildViewer(leitung)
+    const id = createCareFeeLetter(db, viewer, childId, letterInput(), NOW)
+    storeCareFeeLetterPdf(db, viewer, id, PDF, NOW)
+    expect(deleteCareFeeLetter(db, viewer, id, NOW)).toEqual({ childId, year: 2025 })
+    expect(db.select().from(careFeeLetters).all()).toEqual([])
+    expect(db.select().from(childDocuments).all()).toEqual([])
+    expect(errorCode(() => deleteCareFeeLetter(db, viewer, id, NOW))).toBe('care_fee_letter_not_found')
+    // The other way round: the document deleted from the record takes the letter with it.
+    const next = createCareFeeLetter(db, viewer, childId, letterInput(), NOW)
+    const documentId = storeCareFeeLetterPdf(db, viewer, next, PDF, NOW)
+    db.delete(childDocuments).where(eq(childDocuments.id, documentId)).run()
+    expect(db.select().from(careFeeLetters).all()).toEqual([])
+    // A restricted record: only the Träger deletes.
+    const kept = createCareFeeLetter(db, viewer, childId, letterInput(), NOW)
+    db.update(children).set({ restrictedOn: '2026-01-01', restrictedBy: 'Träger' }).where(eq(children.id, childId)).run()
+    expect(errorCode(() => deleteCareFeeLetter(db, viewer, kept, NOW))).toBe('child_restricted')
+    expect(deleteCareFeeLetter(db, asChildViewer(addUser(db, 'traeger', 'provider')), kept, NOW).year).toBe(2025)
   })
 
   it('goes with the child record', () => {

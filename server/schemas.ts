@@ -1489,5 +1489,6 @@ export const careFeeLetterSchema = z.object({
   from: isoDate, to: isoDate, letterDate: isoDate,
   address: z.string().max(600), salutation: z.string().max(200), childWord: z.string().max(20),
   parentTotalCents: cents, monthlyParentCents: cents, mealTotalCents: cents, monthlyMealCents: cents, mealsIncluded: z.boolean(),
-  place: z.string().max(200), signer: z.string().max(200),
+  mealsOnTopMonthlyCents: cents.default(0), mealsOnTopMonths: z.string().max(200).default(''),
+  place: z.string().max(200), signer: z.string().max(200), replace: z.boolean().optional(),
 })

@@ -8,7 +8,7 @@ import { createCareFeeVersion } from '../../server/services/careFees'
 import { createCareType } from '../../server/services/careTypes'
 import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
-import type { CareFeeDraftDto, CareFeeLetterCreatedDto, CareFeeLetterDto, SessionUser } from '../../shared/types/api'
+import type { CareFeeDraftDto, CareFeeLetterCreatedDto, CareFeeLetterDto, CareFeeLetterListItemDto, SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addUser, createTestDb } from '../helpers/fixtures'
 
 /**
@@ -33,6 +33,7 @@ vi.stubGlobal('getValidatedQuery', async (event: FakeEvent, parse: (value: unkno
 vi.stubGlobal('readValidatedBody', async (event: FakeEvent, parse: (value: unknown) => unknown) => parse(event.body))
 vi.stubGlobal('getQuery', (event: FakeEvent) => event.query)
 vi.stubGlobal('renderPdf', renderPdf)
+vi.stubGlobal('useSqlite', () => ({ pragma: () => undefined }))
 vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string; data: { code: string } }) =>
   Object.assign(new Error(input.statusMessage), input))
 
@@ -51,6 +52,8 @@ let letterRoute: Handler
 let readRoute: Handler
 let settingsRoute: Handler
 let letterSettingsRoute: Handler
+let listRoute: Handler
+let deleteRoute: Handler
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
   for (const name of ['requireChildPermission', 'requirePermission', 'requireUser', 'childUnlockToken'] as const) vi.stubGlobal(name, auth[name])
@@ -59,6 +62,8 @@ beforeAll(async () => {
   readRoute = (await import('../../server/api/care-fee-letters/[id].get')).default as Handler
   settingsRoute = (await import('../../server/api/care-fees/index.get')).default as Handler
   letterSettingsRoute = (await import('../../server/api/letter-settings/index.put')).default as Handler
+  listRoute = (await import('../../server/api/children/[id]/care-fee-letters.get')).default as Handler
+  deleteRoute = (await import('../../server/api/care-fee-letters/[id].delete')).default as Handler
 }, 60_000)
 
 function eventOf(user: SessionUser, options: { id?: number; token?: string; query?: Record<string, string>; body?: unknown } = {}): H3Event {
@@ -84,7 +89,7 @@ async function refusal(run: () => Promise<unknown>): Promise<{ status?: number; 
 const letterBody = {
   year: 2025, from: '2025-01-01', to: '2025-12-31', letterDate: '2026-01-15', address: 'An Familie Sonne\nHauptstr. 1',
   salutation: 'Sehr geehrte Familie Sonne,', childWord: 'daughter', parentTotalCents: 610800, monthlyParentCents: 50900,
-  mealTotalCents: 120000, monthlyMealCents: 10000, mealsIncluded: true, place: 'Musterstadt', signer: 'Anna Leitung',
+  mealTotalCents: 0, monthlyMealCents: 10000, mealsIncluded: true, place: 'Musterstadt', signer: 'Anna Leitung',
 }
 
 describe('the routes of the Betreuungskosten-Bescheinigung', () => {
@@ -118,8 +123,40 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
     expect(doc).toMatchObject({ childId, title: 'Betreuungskosten 2025', mimeType: 'application/pdf', uploadedBy: leitung.id })
     const letter = await readRoute(eventOf(leitung, { id: created.id })) as CareFeeLetterDto
     expect(letter.content).toMatchObject({ childFirstName: 'Mia', parentTotalCents: 610800, childWord: 'daughter' })
-    const logged = db.select().from(accessLog).all().filter(row => row.action === 'child.print')
-    expect(logged).toEqual([expect.objectContaining({ subjectId: childId, detail: 'Betreuungskosten-Bescheinigung 2025' })])
+    // The print and the opening of its page right after: one entry.
+    const logged = () => db.select().from(accessLog).all().filter(row => row.action === 'child.print')
+    expect(logged()).toEqual([expect.objectContaining({ subjectId: childId, objectId: created.id, detail: 'Betreuungskosten-Bescheinigung 2025' })])
+    // Opened again later: logged again.
+    vi.useFakeTimers({ now: Date.now() + 11 * 60_000, toFake: ['Date'] })
+    try {
+      await readRoute(eventOf(leitung, { id: created.id }))
+    }
+    finally {
+      vi.useRealTimers()
+    }
+    expect(logged()).toHaveLength(2)
+  })
+
+  it('asks before a second letter of the same year and replaces the first with its copy', async () => {
+    const first = await letterRoute(eventOf(leitung, { id: childId, body: letterBody })) as CareFeeLetterCreatedDto
+    expect(await refusal(() => letterRoute(eventOf(leitung, { id: childId, body: letterBody })))).toEqual({ status: 409, code: 'care_fee_letter_exists' })
+    const second = await letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, replace: true } })) as CareFeeLetterCreatedDto
+    expect(db.select().from(childDocuments).all().map(row => row.id)).toEqual([second.documentId])
+    expect(second.documentId).not.toBe(first.documentId)
+    const list = await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]
+    expect(list.map(letter => letter.id)).toEqual([second.id])
+  })
+
+  it('deletes a letter with its copy for Leitung and Träger only, and logs it', async () => {
+    const created = await letterRoute(eventOf(leitung, { id: childId, body: letterBody })) as CareFeeLetterCreatedDto
+    const staff = addUser(db, 'mia', 'observer', addEmployee(db, 'Mia Mitarbeiterin'))
+    expect(await refusal(() => deleteRoute(eventOf(staff, { id: created.id })))).toEqual({ status: 403, code: 'children_tablet_only' })
+    expect(await refusal(() => deleteRoute(eventOf(tablet, { id: created.id })))).toEqual({ status: 403, code: 'forbidden' })
+    expect(await deleteRoute(eventOf(leitung, { id: created.id }))).toEqual({ ok: true })
+    expect(db.select().from(childDocuments).all()).toEqual([])
+    expect(await listRoute(eventOf(leitung, { id: childId }))).toEqual([])
+    expect(db.select().from(accessLog).all().filter(row => row.action === 'child.change'))
+      .toEqual([expect.objectContaining({ subjectId: childId, objectId: created.id, detail: 'Betreuungskosten-Bescheinigung 2025 gelöscht' })])
   })
 
   it('keeps the letter when the PDF copy fails (no Chromium): documentId null', async () => {

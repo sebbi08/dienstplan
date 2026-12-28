@@ -20,9 +20,11 @@ const age = computed(() => (child.value ? ageOn(child.value.master.birthDate, to
 // „Kinderakte drucken“: only in the office, the tablet prints no child data.
 const { onTablet, rights } = useChildRights()
 const printOpen = ref(false)
-// „Betreuungskosten-Bescheinigung“: Leitung and Träger (children.manage), only in the office.
+// „Betreuungskosten-Bescheinigung“: Leitung and Träger (children.manage), only in the office; on a record with a
+// Sperrvermerk only the Träger (as every change).
 const careFeesOpen = ref(false)
-const mayWriteCareFees = computed(() => !onTablet.value && rights.value?.isManager === true)
+const mayWriteCareFees = computed(() => !onTablet.value && rights.value?.isManager === true
+  && (child.value?.restriction === null || child.value?.canRestrict === true))
 /** A section's element: hidden while its section shows nothing (no gap), and not under the sticky bars after a jump. */
 const sectionClass = 'empty:hidden scroll-mt-32'
 </script>

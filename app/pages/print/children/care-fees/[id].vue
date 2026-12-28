@@ -29,13 +29,25 @@ const sheetStyle = computed(() => {
   const margins = data.value?.layout.margins
   return margins ? { padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm` } : {}
 })
+/**
+ * Kopf and Fuß stay inside their margin whatever its size: 12 mm (10 mm) from the edge, less in a narrow margin, and
+ * at least a small gap to the text; what does not fit is cut, never printed over the text.
+ */
+function inMargin(margin: number, edge: number) {
+  const offset = Math.min(edge, margin / 4)
+  return { offset, height: Math.max(margin - offset - Math.min(4, margin / 4), 1) }
+}
 const headStyle = computed(() => {
   const margins = data.value?.layout.margins
-  return margins ? { top: '12mm', left: `${margins.left}mm`, right: `${margins.right}mm`, maxHeight: `${Math.max(margins.top - 16, 4)}mm` } : {}
+  if (!margins) return {}
+  const { offset, height } = inMargin(margins.top, 12)
+  return { top: `${offset}mm`, left: `${margins.left}mm`, right: `${margins.right}mm`, maxHeight: `${height}mm` }
 })
 const footStyle = computed(() => {
   const margins = data.value?.layout.margins
-  return margins ? { bottom: '10mm', left: `${margins.left}mm`, right: `${margins.right}mm` } : {}
+  if (!margins) return {}
+  const { offset, height } = inMargin(margins.bottom, 10)
+  return { bottom: `${offset}mm`, left: `${margins.left}mm`, right: `${margins.right}mm`, maxHeight: `${height}mm` }
 })
 </script>
 
@@ -73,13 +85,14 @@ const footStyle = computed(() => {
       <p>{{ parts.paid }}</p>
       <p class="mt-4">{{ parts.monthly }}</p>
       <p v-if="parts.meals">{{ parts.meals }}</p>
+      <p v-if="parts.mealsOnTop">{{ parts.mealsOnTop }}</p>
       <p v-if="parts.total" class="mt-2 font-bold">{{ parts.total }}</p>
 
       <p class="mt-[10mm]">{{ parts.dateLine }}</p>
       <p class="mt-4">{{ parts.closing }}</p>
       <p v-if="data.content.signer" class="mt-[14mm]">{{ data.content.signer }}</p>
 
-      <footer v-if="data.layout.footLines.length" class="absolute text-center text-[8pt] leading-tight text-gray-800" :style="footStyle">
+      <footer v-if="data.layout.footLines.length" class="absolute overflow-hidden text-center text-[8pt] leading-tight text-gray-800" :style="footStyle">
         <p v-for="(line, index) in data.layout.footLines" :key="index">{{ line }}</p>
       </footer>
     </article>

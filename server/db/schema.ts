@@ -3204,7 +3204,7 @@ export const hygieneSessions = sqliteTable('hygiene_sessions', {
  * The letters print text only (no pictures). Read today by the „Betreuungskosten-Bescheinigung“.
  */
 export const letterSettings = sqliteTable('letter_settings', {
-  facilityId: integer('facility_id').primaryKey().references(() => facilities.id),
+  facilityId: integer('facility_id').primaryKey().references(() => facilities.id, { onDelete: 'cascade' }),
   name: text('name').notNull().default(''),
   address: text('address').notNull().default(''),
   phone: text('phone').notNull().default(''),
@@ -3238,6 +3238,11 @@ export const careFeeLetters = sqliteTable('care_fee_letters', {
   year: integer('year').notNull(),
   content: text('content', { mode: 'json' }).$type<CareFeeLetterContent>().notNull(),
   layout: text('layout', { mode: 'json' }).$type<LetterLayout>().notNull(),
+  /**
+   * The PDF copy in the child's documents (null: none could be made, or not yet). Deleting the document deletes the letter
+   * with it; deleting the letter (dialog „Löschen“, or a new letter of the same year replacing it) deletes the document.
+   */
+  documentId: integer('document_id').references(() => childDocuments.id, { onDelete: 'cascade' }),
   createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
   createdAt: text('created_at').notNull(),
 }, table => [index('care_fee_letters_child').on(table.childId)])

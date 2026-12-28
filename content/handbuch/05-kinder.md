@@ -69,7 +69,8 @@ Steuer). Gedruckt wird nur der Text – ihr legt euer Briefpapier ein.
    der Beitrag, legst du einen neuen Preis mit dem Datum an, ab dem er gilt – der alte bleibt für frühere Jahre stehen.
 2. Wähle dort, wie der **Eintritts- und Austrittsmonat** zählt: **voller Monat**, **ab dem 15. halber Monat** (Eintritt
    bis zum 15. = voller Monat, danach halb; Austritt bis zum 15. = halb, danach voll) oder **tagesgenau** (nach
-   Kalendertagen).
+   Kalendertagen). Wechselt ein Kind in eine andere Einrichtung des Trägers, zählt der Monat des Wechsels in beiden
+   Einrichtungen zusammen nur einmal.
 3. Öffne **Mehr → Einstellungen → Einrichtung → Briefe**. Trage Name, Adresse, Telefon, E-Mail, Bankverbindung, Ort und
    Unterzeichner ein. Kreuze an, was im **Kopf**, in der **Absenderzeile** über der Anschrift und in der **Fußzeile**
    stehen soll, und ändere mit den Pfeilen die Reihenfolge. Nichts angekreuzt = die Stelle bleibt leer (weil euer
@@ -85,10 +86,19 @@ Steuer). Gedruckt wird nur der Text – ihr legt euer Briefpapier ein.
    Beträge und ob die Verpflegung enthalten ist. Nach einem geänderten Zeitraum rechnet **„Beträge für diesen Zeitraum
    berechnen“** neu. **„Neu berechnen“** setzt alle Änderungen zurück.
 4. Klicke auf **„Drucken / PDF“**. Der Brief öffnet sich in einem neuen Fenster zum Drucken; eine PDF-Kopie liegt danach
-   in den **Dokumenten** der Kinderakte („Betreuungskosten 2025“, Dokumentart „Betreuungskosten“, vertraulich).
+   in den **Dokumenten** der Kinderakte („Betreuungskosten 2025“, Dokumentart „Betreuungskosten“, vertraulich). Gibt es
+   für das Jahr schon eine Bescheinigung, fragt das Fenster zuerst: **„Ersetzen und drucken“** löscht die alte mit ihrer
+   PDF-Kopie.
+
+Unten im Fenster stehen die **gedruckten Bescheinigungen** des Kindes. Mit **„Öffnen“** druckst du eine noch einmal,
+mit **„Löschen“** entfernst du sie samt PDF-Kopie. Löschst du die PDF-Kopie unter „Dokumente“, ist auch die gespeicherte
+Bescheinigung weg.
 
 Fehlt für einen Monat ein Preis oder hat das Kind keine Betreuungsform, zeigt das Fenster einen gelben Hinweis; dort
-zählen 0 €, bis du den Preis einträgst oder den Betrag von Hand änderst.
+zählen 0 €, bis du den Preis einträgst oder den Betrag von Hand änderst. Gelbe Hinweise gibt es auch, wenn das Kind im
+Jahr die Einrichtung gewechselt hat, wenn die Verpflegung nicht das ganze Jahr im Beitrag enthalten war (der Brief nennt
+dann die Monate der zusätzlich bezahlten Verpflegung) und wenn die Betreuungsform im Jahr geändert wurde – die App
+rechnet immer mit der **aktuellen** Betreuungsform, prüfe dann die Beträge.
 
 ## Anwesenheit
 

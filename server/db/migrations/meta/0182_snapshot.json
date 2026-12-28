@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f00c110d-7fb4-4f67-9b4e-42dc4fe68ed6",
+  "id": "4e079cea-2735-4360-b9e0-aa3564623f96",
   "prevId": "bbde8c89-f38f-4774-b11a-83472e4fd160",
   "tables": {
     "absence_codes": {
@@ -1144,6 +1144,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "document_id": {
+          "name": "document_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "integer",
@@ -1175,6 +1182,19 @@
           "tableTo": "children",
           "columnsFrom": [
             "child_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "care_fee_letters_document_id_child_documents_id_fk": {
+          "name": "care_fee_letters_document_id_child_documents_id_fk",
+          "tableFrom": "care_fee_letters",
+          "tableTo": "child_documents",
+          "columnsFrom": [
+            "document_id"
           ],
           "columnsTo": [
             "id"
@@ -12636,7 +12656,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "letter_settings_updated_by_users_id_fk": {

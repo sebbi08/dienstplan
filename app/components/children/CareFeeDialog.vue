@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CHILD_WORDS, euroInput, formatEuro, parseEuro, type ChildWord } from '#shared/domain/careFees'
 import { isValidIsoDate, parseIsoDate, todayIso } from '#shared/domain/dates'
-import type { CareFeeDraftDto, CareFeeLetterCreatedDto } from '#shared/types/api'
+import type { CareFeeDraftDto, CareFeeLetterCreatedDto, CareFeeLetterListItemDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
@@ -11,12 +11,14 @@ import { formatDate } from '~/utils/format'
  * computed letter with every value changeable by hand – period, letter date, address, salutation, how the child is
  * named, the amounts and whether the meals are included – and the month table to check the numbers. „Neu berechnen“
  * resets everything to the computed values. „Drucken / PDF“ stores the letter, files its PDF in the child's documents
- * and opens the print page in a new tab.
+ * and opens the print page in a new tab; a letter of the same year is replaced after asking (one per year). Below, the
+ * printed letters of the child: open again, or delete with their PDF copy.
  */
 const props = defineProps<{ childId: number }>()
 const open = defineModel<boolean>('open', { required: true })
 const t = de.careFees.dialog
 const toast = useToast()
+const confirm = useConfirm()
 
 const thisYear = parseIsoDate(todayIso()).year
 const year = ref(thisYear - 1)
@@ -25,14 +27,17 @@ const draft = ref<CareFeeDraftDto | null>(null)
 const loadError = ref<unknown>(null)
 const loading = ref(false)
 const printing = ref(false)
+/** A letter of this year exists: the print button first asks (in the dialog, so the new tab still opens on a click). */
+const confirmingReplace = ref(false)
 
 interface Form {
   from: string; to: string; letterDate: string; address: string; salutation: string; childWord: ChildWord
-  monthlyParent: string; parentTotal: string; monthlyMeal: string; mealTotal: string; mealsIncluded: boolean; place: string; signer: string
+  monthlyParent: string; parentTotal: string; monthlyMeal: string; mealTotal: string; mealsOnTopMonthly: string
+  mealsOnTopMonths: string; mealsIncluded: boolean; place: string; signer: string
 }
 const form = reactive<Form>({
   from: '', to: '', letterDate: '', address: '', salutation: '', childWord: 'child', monthlyParent: '', parentTotal: '',
-  monthlyMeal: '', mealTotal: '', mealsIncluded: true, place: '', signer: '',
+  monthlyMeal: '', mealTotal: '', mealsOnTopMonthly: '', mealsOnTopMonths: '', mealsIncluded: true, place: '', signer: '',
 })
 
 /** Fills the form from the computed letter: all of it, or only the amounts (a period changed by hand stays). */
@@ -41,6 +46,7 @@ function fill(value: CareFeeDraftDto, amountsOnly = false) {
   Object.assign(form, {
     monthlyParent: euroInput(content.monthlyParentCents), parentTotal: euroInput(content.parentTotalCents),
     monthlyMeal: euroInput(content.monthlyMealCents), mealTotal: euroInput(content.mealTotalCents), mealsIncluded: content.mealsIncluded,
+    mealsOnTopMonthly: euroInput(content.mealsOnTopMonthlyCents), mealsOnTopMonths: content.mealsOnTopMonths,
   })
   if (amountsOnly) return
   Object.assign(form, {
@@ -49,7 +55,19 @@ function fill(value: CareFeeDraftDto, amountsOnly = false) {
   })
 }
 
+/** The printed letters of the child (all years). */
+const letterList = ref<CareFeeLetterListItemDto[]>([])
+async function loadLetters() {
+  try {
+    letterList.value = await $fetch<CareFeeLetterListItemDto[]>(`/api/children/${props.childId}/care-fee-letters`)
+  }
+  catch {
+    letterList.value = []
+  }
+}
+
 async function load(period: { from: string; to: string } | null = null) {
+  confirmingReplace.value = false
   loading.value = true
   loadError.value = null
   try {
@@ -68,6 +86,7 @@ async function load(period: { from: string; to: string } | null = null) {
 watch(open, (value) => {
   if (!value) return
   // A changed year loads by its own watcher.
+  loadLetters()
   if (year.value !== thisYear - 1) year.value = thisYear - 1
   else load()
 }, { immediate: true })
@@ -81,17 +100,26 @@ function recomputePeriod() {
 }
 
 /** A field differs from the computed value. */
-const changed = (field: 'monthlyParent' | 'parentTotal' | 'monthlyMeal' | 'mealTotal') => {
+type AmountField = 'monthlyParent' | 'parentTotal' | 'monthlyMeal' | 'mealTotal' | 'mealsOnTopMonthly'
+const changed = (field: AmountField) => {
   const content = draft.value?.content
   if (!content) return false
-  const computedCents = { monthlyParent: content.monthlyParentCents, parentTotal: content.parentTotalCents, monthlyMeal: content.monthlyMealCents, mealTotal: content.mealTotalCents }[field]
+  const computedCents = {
+    monthlyParent: content.monthlyParentCents, parentTotal: content.parentTotalCents, monthlyMeal: content.monthlyMealCents,
+    mealTotal: content.mealTotalCents, mealsOnTopMonthly: content.mealsOnTopMonthlyCents,
+  }[field]
   return parseEuro(form[field]) !== computedCents
 }
 const monthNames = computed(() => (draft.value?.warnings.missingMonths ?? []).map(month => de.months[month - 1]).join(', '))
-const shareText = (share: number) => (share === 1 ? t.full : share === 0.5 ? t.half : `${Math.round(share * 1000) / 10} %`)
+const shareText = (share: number) => (share === 1 ? t.full : share === 0.5 ? t.half : share === 0 ? t.moveShare : `${Math.round(share * 1000) / 10} %`)
 
-async function print() {
-  const amounts = [form.monthlyParent, form.parentTotal, form.monthlyMeal, form.mealTotal].map(parseEuro)
+function startPrint() {
+  if (draft.value?.existingLetter && !confirmingReplace.value) confirmingReplace.value = true
+  else print(confirmingReplace.value)
+}
+
+async function print(replace: boolean) {
+  const amounts = [form.monthlyParent, form.parentTotal, form.monthlyMeal, form.mealTotal, form.mealsOnTopMonthly].map(parseEuro)
   if (amounts.some(value => value === null)) {
     toast.add({ title: t.invalidAmount, color: 'error' })
     return
@@ -100,7 +128,7 @@ async function print() {
     toast.add({ title: t.invalidPeriod, color: 'error' })
     return
   }
-  const [monthlyParentCents, parentTotalCents, monthlyMealCents, mealTotalCents] = amounts as number[]
+  const [monthlyParentCents, parentTotalCents, monthlyMealCents, mealTotalCents, mealsOnTopMonthlyCents] = amounts as number[]
   // Opened now (a click), filled once the letter exists – a window opened after the request would be blocked.
   const target = window.open('', '_blank')
   printing.value = true
@@ -110,7 +138,7 @@ async function print() {
       body: {
         year: year.value, from: form.from, to: form.to, letterDate: form.letterDate, address: form.address, salutation: form.salutation,
         childWord: form.childWord, parentTotalCents, monthlyParentCents, mealTotalCents, monthlyMealCents, mealsIncluded: form.mealsIncluded,
-        place: form.place, signer: form.signer,
+        mealsOnTopMonthlyCents, mealsOnTopMonths: form.mealsOnTopMonths, place: form.place, signer: form.signer, replace,
       },
     })
     toast.add({ title: created.documentId ? t.stored : t.notStored, color: created.documentId ? 'success' : 'warning' })
@@ -129,6 +157,20 @@ async function print() {
   }
   finally {
     printing.value = false
+    confirmingReplace.value = false
+  }
+}
+
+async function deleteLetter(letter: CareFeeLetterListItemDto) {
+  if (!await confirm(t.confirmDeleteLetter)) return
+  try {
+    await $fetch(`/api/care-fee-letters/${letter.id}`, { method: 'DELETE' })
+    toast.add({ title: de.common.deleted, color: 'success' })
+    await Promise.all([loadLetters(), refreshNuxtData()])
+    if (draft.value?.existingLetter?.id === letter.id) draft.value = { ...draft.value, existingLetter: null }
+  }
+  catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 
@@ -153,6 +195,15 @@ const childWordItems = CHILD_WORDS.map(word => ({ value: word, label: t.childWor
           <p v-if="draft.warnings.noCareType" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">{{ t.noCareType }}</p>
           <p v-if="draft.warnings.noPeriod" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">{{ t.noPeriod }}</p>
           <p v-if="draft.warnings.missingMonths.length" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">{{ t.missing(monthNames) }}</p>
+          <p v-if="draft.warnings.movedIn" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">
+            {{ t.movedIn(formatDate(draft.warnings.movedIn.date), draft.warnings.movedIn.facility) }}
+          </p>
+          <p v-if="draft.warnings.movedOut" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">
+            {{ t.movedOut(formatDate(draft.warnings.movedOut.date), draft.warnings.movedOut.facility) }}
+          </p>
+          <p v-if="draft.warnings.mixedMeals" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">{{ t.mixedMeals }}</p>
+          <p v-if="draft.warnings.careTypeChanged" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">{{ t.careTypeChanged }}</p>
+          <p v-else-if="!draft.warnings.noCareType" class="text-xs text-gray-600">{{ t.careTypeHint }}</p>
 
           <div class="grid gap-3 sm:grid-cols-3">
             <UFormField :label="t.from"><DateTextInput v-model="form.from" :label="t.from" /></UFormField>
@@ -182,11 +233,15 @@ const childWordItems = CHILD_WORDS.map(word => ({ value: word, label: t.childWor
             <UFormField :label="t.monthlyMeal" :hint="changed('monthlyMeal') ? t.changed : undefined">
               <input v-model="form.monthlyMeal" inputmode="decimal" :class="amountInput"> €
             </UFormField>
-            <UFormField :label="t.mealTotal" :hint="changed('mealTotal') ? t.changed : undefined">
+            <UCheckbox v-model="form.mealsIncluded" :label="t.mealsIncluded" class="self-end" />
+            <UFormField :label="t.mealTotal" :hint="changed('mealTotal') ? t.changed : undefined" :help="t.mealsOnTopHint">
               <input v-model="form.mealTotal" inputmode="decimal" :class="amountInput"> €
             </UFormField>
+            <UFormField :label="t.mealsOnTopMonthly" :hint="changed('mealsOnTopMonthly') ? t.changed : undefined">
+              <input v-model="form.mealsOnTopMonthly" inputmode="decimal" :class="amountInput"> €
+            </UFormField>
+            <UFormField :label="t.mealsOnTopMonths" class="sm:col-span-2"><UInput v-model="form.mealsOnTopMonths" class="w-full" /></UFormField>
           </div>
-          <UCheckbox v-model="form.mealsIncluded" :label="t.mealsIncluded" />
           <div class="grid gap-3 sm:grid-cols-2">
             <UFormField :label="t.place"><UInput v-model="form.place" class="w-full" /></UFormField>
             <UFormField :label="t.signer"><UInput v-model="form.signer" class="w-full" /></UFormField>
@@ -202,26 +257,48 @@ const childWordItems = CHILD_WORDS.map(word => ({ value: word, label: t.childWor
                 <tr v-for="line in draft.calculation.months" :key="line.month" class="border-t border-gray-100" :class="line.missing ? 'text-amber-800' : ''">
                   <td class="py-0.5">{{ de.months[line.month - 1] }} <span class="text-gray-500">({{ t.days(formatDate(line.from), formatDate(line.to)) }})</span></td>
                   <td>{{ shareText(line.share) }}</td>
-                  <td class="text-right">{{ line.missing ? t.noPrice : formatEuro(line.parentCents) }}</td>
-                  <td class="text-right">{{ line.missing ? '' : `${formatEuro(line.mealCents)}${line.mealsIncluded ? ` (${de.careFees.settings.included})` : ''}` }}</td>
+                  <td class="text-right">{{ line.missing && line.mealsIncluded === null ? t.noPrice : `${formatEuro(line.parentCents)}${line.missing ? ` (${t.noPrice})` : ''}` }}</td>
+                  <td class="text-right">{{ line.mealsIncluded === null ? '' : `${formatEuro(line.mealCents)} (${line.mealsIncluded ? de.careFees.settings.included : de.careFees.settings.extra})` }}</td>
                 </tr>
                 <tr class="border-t border-gray-300 font-medium">
                   <td class="py-0.5">{{ t.sum }}</td><td />
                   <td class="text-right">{{ formatEuro(draft.calculation.parentTotalCents) }}</td>
-                  <td class="text-right">{{ formatEuro(draft.calculation.mealTotalCents) }}</td>
+                  <td class="text-right">{{ formatEuro(draft.calculation.mealTotalCents) }} ({{ de.careFees.settings.extra }})</td>
                 </tr>
               </tbody>
             </table>
           </details>
         </template>
 
+        <section v-if="letterList.length" class="space-y-1">
+          <h3 class="font-medium">{{ t.letters }}</h3>
+          <ul class="divide-y divide-gray-100 rounded border border-gray-200">
+            <li v-for="letter in letterList" :key="letter.id" class="flex flex-wrap items-center gap-2 p-2">
+              <div class="min-w-0 flex-1">
+                <p>{{ t.letterLine(letter.year, formatDate(letter.from), formatDate(letter.to), formatEuro(letter.parentTotalCents)) }}</p>
+                <p class="text-xs text-gray-600">
+                  {{ t.letterBy(formatDate(letter.letterDate), letter.createdBy) }}<template v-if="letter.documentId === null"> · {{ t.noCopy }}</template>
+                </p>
+              </div>
+              <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t.open" :to="`/print/children/care-fees/${letter.id}`" target="_blank" />
+              <UButton size="xs" color="error" variant="ghost" icon="i-lucide-trash-2" :label="de.common.delete" @click="deleteLetter(letter)" />
+            </li>
+          </ul>
+        </section>
+
+        <p v-if="confirmingReplace && draft?.existingLetter" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">
+          {{ t.replaceQuestion(year, formatDate(draft.existingLetter.letterDate)) }}
+        </p>
         <div class="flex flex-wrap justify-end gap-2">
           <UButton color="neutral" variant="ghost" class="min-h-11" :label="de.common.cancel" @click="open = false" />
           <UButton
             color="neutral" variant="outline" class="min-h-11" icon="i-lucide-rotate-ccw" :label="t.recompute" :title="t.recomputeHint"
             :disabled="loading || printing" @click="load()"
           />
-          <UButton class="min-h-11" icon="i-lucide-printer" :label="printing ? t.printing : t.print" :loading="printing" :disabled="!draft || loading" @click="print" />
+          <UButton
+            class="min-h-11" icon="i-lucide-printer" :color="confirmingReplace ? 'warning' : 'primary'"
+            :label="printing ? t.printing : confirmingReplace ? t.replaceAndPrint : t.print" :loading="printing" :disabled="!draft || loading" @click="startPrint"
+          />
         </div>
       </div>
     </template>

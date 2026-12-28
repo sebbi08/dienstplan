@@ -22,19 +22,28 @@ const rowOf = (version: CareFeeVersionDto): Row => ({
 })
 const emptyRow = (): Row => ({ validFrom: '', parent: '', meal: '0,00', included: true })
 
-/** The rows of the stored prices (by id) and one new row per care type, rebuilt after every reload. */
-const rows = reactive(new Map<number, Row>())
-const newRows = reactive(new Map<number, Row>())
-watch(data, (value) => {
-  rows.clear()
-  for (const type of value?.careTypes ?? []) {
-    for (const version of type.versions) rows.set(version.id, rowOf(version))
-    if (!newRows.has(type.id)) newRows.set(type.id, emptyRow())
-  }
-}, { immediate: true })
-
 const sameRow = (a: Row, b: Row) => a.validFrom === b.validFrom && parseEuro(a.parent) === parseEuro(b.parent)
   && parseEuro(a.meal) === parseEuro(b.meal) && a.included === b.included
+
+/**
+ * The rows of the stored prices (by id) and one new row per care type, rebuilt after every reload – except a row with
+ * unsaved changes (saving another row reloads the list and must not throw them away).
+ */
+const rows = reactive(new Map<number, Row>())
+const newRows = reactive(new Map<number, Row>())
+let shown = new Map<number, CareFeeVersionDto>()
+watch(data, (value) => {
+  const versions = new Map((value?.careTypes ?? []).flatMap(type => type.versions.map(version => [version.id, version] as const)))
+  for (const id of [...rows.keys()]) if (!versions.has(id)) rows.delete(id)
+  for (const [id, version] of versions) {
+    const row = rows.get(id)
+    const before = shown.get(id)
+    const edited = !!row && !!before && !sameRow(row, rowOf(before))
+    if (!edited) rows.set(id, rowOf(version))
+  }
+  shown = versions
+  for (const type of value?.careTypes ?? []) if (!newRows.has(type.id)) newRows.set(type.id, emptyRow())
+}, { immediate: true })
 const isDirty = (version: CareFeeVersionDto) => {
   const row = rows.get(version.id)
   return !!row && !sameRow(row, rowOf(version))
@@ -79,7 +88,9 @@ watch(data, (value) => { if (value) monthMode.value = value.monthMode }, { immed
 const modeItems = CARE_FEE_MONTH_MODES.map(mode => ({ value: mode, label: t.modes[mode], description: t.modeHints[mode] }))
 async function setMode(mode: CareFeeMonthMode) {
   if (mode === data.value?.monthMode) return
-  await run(() => $fetch('/api/care-fees/month-mode', { method: 'PUT', body: { monthMode: mode } }), de.common.saved)
+  const saved = await run(() => $fetch('/api/care-fees/month-mode', { method: 'PUT', body: { monthMode: mode } }), de.common.saved)
+  // Refused: the choice shows the stored rule again.
+  if (!saved && data.value) monthMode.value = data.value.monthMode
 }
 
 const cell = 'px-1 py-1 align-middle'
@@ -94,6 +105,7 @@ const amountInput = 'w-24 rounded border border-gray-300 px-1 py-0.5 text-right'
     <UFormField :label="t.monthMode">
       <URadioGroup v-model="monthMode" :items="modeItems" :disabled="busy" @update:model-value="setMode($event as CareFeeMonthMode)" />
     </UFormField>
+    <p class="text-xs text-gray-500">{{ t.moveHint }}</p>
 
     <p v-if="!data?.careTypes.length" class="text-sm text-gray-600">{{ t.noCareTypes }}</p>
     <div v-for="type in data?.careTypes ?? []" :key="type.id" class="space-y-1">

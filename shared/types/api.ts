@@ -2920,6 +2920,11 @@ export interface VacationStampDto {
   minutes: Minutes
   /** 'open': not handled; 'returned': „Urlaubstag zurückgegeben“; 'acknowledged': „Zur Kenntnis genommen“. */
   state: 'open' | 'returned' | 'acknowledged'
+  /**
+   * Whether the day given back counts: false when it no longer is one (its stamps deleted, or outside „Zeiterfassung
+   * ab“ … yesterday) – then the Urlaub counts again, and „Rückgabe zurücknehmen“ stays possible.
+   */
+  counts: boolean
   /** Who handled it and when (null while open). */
   by: string | null
   at: string | null
@@ -6495,7 +6500,35 @@ export interface CareFeeDraftDto {
   defaultPeriod: { from: IsoDate; to: IsoDate } | null
   calculation: CareFeeCalculation
   content: CareFeeLetterContent
-  warnings: { noCareType: boolean; noPeriod: boolean; missingMonths: number[] }
+  warnings: {
+    noCareType: boolean
+    noPeriod: boolean
+    missingMonths: number[]
+    /** The meals were included in some counted months and paid on top in others. */
+    mixedMeals: boolean
+    /** Hints that the Betreuungsform changed in the year (the app prices the whole year with the current one). */
+    careTypeChanged: boolean
+    /** The child was moved in from / out to another facility in the year: the month of the move is shared. */
+    movedIn: { date: IsoDate; facility: string } | null
+    movedOut: { date: IsoDate; facility: string } | null
+  }
+  /** The letter of this year already printed (a new one replaces it after asking), or null. */
+  existingLetter: { id: number; letterDate: IsoDate } | null
+}
+
+/** A printed letter in the dialog's list. */
+export interface CareFeeLetterListItemDto {
+  id: number
+  year: number
+  from: IsoDate
+  to: IsoDate
+  letterDate: IsoDate
+  parentTotalCents: number
+  /** The PDF copy in the documents; null: none could be made. */
+  documentId: number | null
+  createdAt: string
+  /** The account that printed it (null: deleted since). */
+  createdBy: string | null
 }
 
 /** POST …/care-fee-letters: the letter as printed; `documentId` null when the PDF copy could not be made. */

@@ -677,7 +677,16 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   Austritt bis zum 15. halb, danach voll; beides im selben Monat: der kleinere Anteil) oder **tagesgenau** (Kalendertage
   der Betreuung ÷ Kalendertage des Monats, im Schaltjahr hat der Februar 29). Ein Monat zählt mit dem Preis, der am 1.
   gilt (gibt es dann noch keinen, mit dem am ersten Betreuungstag des Monats); bei „tagesgenau“ jeder Tag mit seinem
-  Preis. Gerundet wird je Monat auf ganze Cent. Die Verpflegung bekommt denselben Anteil.
+  Preis (Tage vor dem ersten Preis zählen 0 €, der Monat wird als „kein Preis“ markiert). Gerundet wird je Monat auf ganze
+  Cent. Die Verpflegung bekommt denselben Anteil.
+- **Wechsel in eine andere Einrichtung** (Kinderakte → „In andere Einrichtung verschieben“: die alte Akte endet am Tag
+  vor dem Wechsel, die neue beginnt am Wechseltag) ist für die Eltern kein Ein- oder Austritt: Der Monat des Wechsels
+  zählt in beiden Einrichtungen **zusammen genau einmal**. „voller Monat“: Er gehört der Einrichtung, in der das Kind am
+  1. war (die alte zählt ihn voll, die neue beginnt mit dem nächsten Monat; ein Wechsel am 1. gehört ganz der neuen).
+  „ab dem 15.“: Die alte zählt ihren Austritt wie immer (letzter Tag bis zum 15. = halb, später = voll), die neue den
+  Rest (Wechseltag bis zum 16. = halb, später = nichts). „tagesgenau“: jede ihre Tage. Erkannt wird der Wechsel an
+  `child_moves`; die neue Akte rechnet so, wenn der Zeitraum am Wechseltag beginnt (ein von Hand anderer Beginn ist
+  ein normaler Eintritt). Das Fenster zeigt in beiden Einrichtungen einen Hinweis mit Datum und der anderen Einrichtung.
 - **Briefe** (Einstellungen → Einrichtung → **Briefe**, Leitung und Träger): Name der Einrichtung, Adresse (mehrzeilig),
   Telefon, E-Mail, Internetseite, Bank, IBAN, BIC, freie Zeile, Ort (für „Ort, den …“) und Unterzeichner. Für **Kopf**
   (oben rechts, im oberen Rand), **Absenderzeile** (klein über der Anschrift) und **Fußzeile** (unten im unteren Rand,
@@ -690,26 +699,48 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   Büro, das Tablet nie; abgemeldete Kinder ebenfalls). Jahr (vorgewählt: letztes Jahr). Der Server rechnet: Zeitraum ab
   dem Eintritt bzw. dem Tag, an dem die Akte in diese Einrichtung verschoben wurde (Monate in einer anderen Einrichtung
   zählen nicht), bis zum Austritt, im Jahr; Betreuungsform = die **aktuelle** des Kindes (die App kennt keinen Verlauf
-  der Betreuungsform – bei einem Wechsel im Jahr die Beträge von Hand anpassen). Anschrift „An Familie ‹Nachname›“ mit
-  der Adresse aus den Stammdaten (die Bezugspersonen haben keine Adresse). Der monatliche Beitrag im Brief ist der volle
-  Preis des letzten berechneten Monats. Verpflegung enthalten: „Im Beitrag sind … €/mtl. Verpflegung enthalten.“ (nur
-  mit Verpflegungsbetrag); nicht enthalten: „Zusätzlich wurden für die Verpflegung … € (… €/mtl.) bezahlt.“ und
-  „Gesamt: … €“. Die Akte speichert kein Geschlecht: Im Fenster wird „Tochter“, „Sohn“ oder „Kind“ gewählt (Vorgabe
+  der Betreuungsform – bei einem Wechsel im Jahr die Beträge von Hand anpassen; das Fenster sagt das immer und
+  deutlich, wenn `care_type_review_since` oder ein angewendeter Gruppenwechsel ohne „Betreuungsform übernehmen“ in
+  das Jahr fällt). Anschrift „An Familie ‹Nachname›“ mit der Adresse aus den Stammdaten (die Bezugspersonen haben keine
+  Adresse). Der monatliche Beitrag im Brief ist der volle Preis, mit dem der letzte Monat berechnet wurde (bei „voller
+  Monat“/„ab dem 15.“ der am 1. gültige). Verpflegung **je Monat nach dessen Preis**: Monate mit „enthalten“ zählen
+  nichts zusätzlich, Monate ohne zählen ihre Verpflegung als „zusätzlich bezahlt“. Der Brief: „Im Beitrag sind …
+  €/mtl. Verpflegung enthalten.“ (wenn der letzte Preis sie enthält und einen Verpflegungsbetrag hat); bei zusätzlich
+  bezahlter Verpflegung „Zusätzlich wurden für die Verpflegung ‹Summe› (‹Betrag› €/mtl.) bezahlt.“ und „Gesamt: … €“.
+  Der Monatsbetrag steht nur, wenn er in allen diesen Monaten gleich war; wechselte „enthalten“ im Jahr, nennt der Satz
+  die Monate („… für Januar bis August bezahlt.“) und das Fenster zeigt einen Hinweis. Die Akte speichert kein Geschlecht: Im Fenster wird „Tochter“, „Sohn“ oder „Kind“ gewählt (Vorgabe
   „Kind“). Beträge stehen als „6.108,00 €“ (statt „€uro“ wie im Papierbrief).
-- Alles ist vor dem Drucken änderbar (Zeitraum, Briefdatum, Anschrift, Anrede, Beträge, Verpflegung enthalten, Ort,
-  Unterzeichner). Die Monatstabelle (Monat, Anteil, Beitrag, Verpflegung) zeigt die Rechnung. Hinweise: keine
-  Betreuungsform, keine Betreuung im Jahr, Monate ohne Preis (zählen 0 €).
+- Alles ist vor dem Drucken änderbar (Zeitraum, Briefdatum, Anschrift, Anrede, Beträge, Verpflegung enthalten,
+  zusätzliche Verpflegung mit Monatsbetrag und Monaten, Ort, Unterzeichner). Die Monatstabelle (Monat, Anteil, Beitrag,
+  Verpflegung „enthalten“/„zusätzlich“) zeigt die Rechnung. Hinweise: keine Betreuungsform, keine Betreuung im Jahr,
+  Monate ohne Preis (zählen 0 €), Wechsel der Einrichtung, Verpflegung nicht das ganze Jahr enthalten, Betreuungsform
+  geändert.
 - **„Drucken / PDF“** speichert den Brief so, wie er gedruckt wird (`care_fee_letters`: Inhalt und das Layout der
   Briefe-Einstellungen von dann – spätere Änderungen der Einstellungen ändern ihn nicht), öffnet die Druckseite
   `/print/children/care-fees/‹id›` (A4 hochkant, ohne Seitenzahl) und legt sofort eine **PDF-Kopie** in die Dokumente
   der Kinderakte: Titel „Betreuungskosten ‹Jahr›“, Dokumentart **„Betreuungskosten“** (wird angelegt, wenn es sie noch
   nicht gibt: vertraulich, nicht wichtig), Datum = Briefdatum, hochgeladen von der Person. Kann der Server das PDF nicht
   erzeugen, bleibt der Brief druckbar, nur die Kopie fehlt (Hinweis im Fenster). Im Zugriffsprotokoll als „Aus der
-  Kinderakte gedruckt“ mit „Betreuungskosten-Bescheinigung ‹Jahr›“.
+  Kinderakte gedruckt“ mit „Betreuungskosten-Bescheinigung ‹Jahr›“ und der Nummer des Briefs – auch jedes spätere
+  Öffnen der Druckseite (zusammengefasst mit gleichen Einträgen derselben Person der letzten 10 Minuten, damit Druck,
+  PDF-Kopie und neues Fenster ein Eintrag sind; `merge` in `logAccess`).
+- **Ein Brief je Kind und Jahr**: Gibt es für das Jahr schon einen, fragt das Fenster („Ersetzen und drucken“); der
+  alte Brief und seine PDF-Kopie werden dann gelöscht (ohne die Frage antwortet der Server 409
+  `care_fee_letter_exists`). Derselbe Brief bekommt nie eine zweite Kopie: wird sie neu erzeugt, ersetzt sie die Datei
+  des vorhandenen Dokuments (`care_fee_letters.document_id`).
+- **Gedruckte Bescheinigungen** stehen unten im Fenster (Jahr, Zeitraum, Betrag, Briefdatum, wer, „ohne PDF-Kopie“) mit
+  **„Öffnen“** (Druckseite) und **„Löschen“** (Leitung und Träger; bei einem Sperrvermerk nur der Träger; im
+  Zugriffsprotokoll als „Kinderakte geändert“). Löschen nimmt die PDF-Kopie mit; umgekehrt löscht das Löschen der
+  PDF-Kopie unter „Dokumente“ auch den gespeicherten Brief (`ON DELETE CASCADE`). So bleibt keine versteckte Kopie
+  mit Anschrift und Beträgen zurück. Bei einem Sperrvermerk zeigt die Akte der Leitung den Knopf nicht.
+- Bewusste Ausnahme: Briefe (und ihre Kopie) entstehen auch in abgemeldeten (archivierten) Akten – für Kinder, die im
+  Jahr gegangen sind –, und zwar durch Leitung und Träger, die jede Gruppe sehen (children.manage); anders als beim
+  Hochladen eines Dokuments gilt hier kein Gruppen-Schreibrecht.
 - **Daten**: `care_type_fees` und `letter_settings` sind Einstellungen (keine Personendaten außer dem Namen des
   Unterzeichners). Die Briefe gehören zur Kinderakte: Sie werden mit ihr gelöscht (Löschfrist der Kinderakten), stehen
-  in der Datenauskunft des Kindes und sind wie alles in der Datensicherung enthalten. Bei einem Sperrvermerk erstellt
-  nur der Träger einen Brief. Migration `0182_care_fees`; nach dem Update sind keine Preise eingetragen.
+  in der Datenauskunft des Kindes und sind wie alles in der Datensicherung enthalten. Ein Brief lebt so lange wie seine
+  PDF-Kopie (siehe oben); Briefe ohne Kopie (das PDF scheiterte) stehen in der Liste des Fensters und werden dort
+  gelöscht. Bei einem Sperrvermerk erstellt und löscht nur der Träger einen Brief. Migration `0182_care_fees`; nach dem Update sind keine Preise eingetragen.
 
 ### Elterngespräche
 
