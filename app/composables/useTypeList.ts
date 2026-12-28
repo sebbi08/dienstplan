@@ -3,7 +3,7 @@ import { de } from '~/locales/de'
 import { builtRows, mergeRows } from '~/utils/settingsForms'
 
 interface TypeListOptions<Dto, Form> {
-  /** Collection route, e.g. `/api/care-types` (items are PUT/DELETE at `${url}/${id}`). */
+  /** Collection route, e.g. `/api/facilities/1/care-types` (items are PUT/DELETE at `${url}/${id}`). */
   url: string
   /** Fetch key of this list; `refreshKeys` are the other fetches of the same data (child pages) to reload after a change. */
   key: string

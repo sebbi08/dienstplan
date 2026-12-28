@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  AREA_SECTIONS, FORMER_SECTIONS, GROUP_SECTIONS, JUMP_LINKS_FROM, MOVED_SECTIONS, SETTINGS_AREAS, areaAnchorAction, areaOfSlug, areaPath,
+  AREA_SECTIONS, FACILITY_CARE_PATH, FORMER_SECTIONS, GROUP_SECTIONS, JUMP_LINKS_FROM, MOVED_SECTIONS, SETTINGS_AREAS, areaAnchorAction, areaOfSlug, areaPath,
   normalizeSearch, privacyPath, readOnlyForViewer, requestedPrivacyTab, searchSettings, visiblePrivacyTabs, visibleSettingsAreas,
   type SettingsViewer,
 } from '../../app/utils/settingsAreas'
@@ -23,7 +23,7 @@ describe('visibleSettingsAreas', () => {
       ['groups', ['group-list']],
       ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules', 'warning-rules']],
       ['time', ['time-tracking']],
-      ['children', ['care-types', 'care-fees', 'document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
+      ['children', ['document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
       ['staff', [
         'staffing', 'required-documents', 'requirement-types', 'leave-module', 'leave-counting', 'leave-forfeit', 'child-sick-days',
         'bem-invitation', 'parental-leave', 'staff-retention',
@@ -37,7 +37,7 @@ describe('visibleSettingsAreas', () => {
       ['groups', ['group-list']],
       ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules', 'warning-rules']],
       ['time', ['time-tracking']],
-      ['children', ['care-types', 'care-fees', 'document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
+      ['children', ['document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
       ['staff', ['staffing', 'required-documents', 'requirement-types', 'leave-counting', 'leave-forfeit', 'child-sick-days', 'bem-invitation', 'staff-retention']],
     ])
   })
@@ -84,6 +84,24 @@ describe('searchSettings', () => {
   it('finds the Kontakt of a facility in its card (Träger and Leitung)', () => {
     for (const viewer of [provider, leitung]) {
       expect(firstHit('Telefonnummer', viewer)).toMatchObject({ key: 'facilities', to: '/admin/settings/facility#section-facilities' })
+    }
+  })
+
+  it('finds „Betreuungsformen und Kosten“ in the facility\'s card (Träger and Leitung), no longer in the area Kinder', () => {
+    expect(FACILITY_CARE_PATH).toBe('/admin/settings/facility#facility-care')
+    for (const viewer of [provider, leitung]) {
+      for (const query of ['Betreuungsform', 'Elternbeitrag', 'Kosten', 'Platzkosten', 'Essensgeld', 'Eintrittsmonat', 'tagesgenau', 'Tage pro Woche']) {
+        expect(searchSettings(query, viewer)[0], query).toEqual({
+          key: 'facility-care', title: 'Betreuungsformen und Kosten', where: 'Einrichtung', to: '/admin/settings/facility#facility-care',
+        })
+      }
+      expect(searchSettings('Elternbeitrag', viewer).map(hit => hit.where)).not.toContain('Kinder')
+    }
+    // Not for whoever does not see the facility cards.
+    expect(searchSettings('Elternbeitrag', { can: () => false })).toEqual([])
+    // Old links to the former sections of the area Kinder lead there.
+    for (const anchor of ['#section-care-types', '#section-care-fees']) {
+      expect(areaAnchorAction(anchor, [])).toEqual({ kind: 'redirect', to: FACILITY_CARE_PATH })
     }
   })
 
@@ -173,6 +191,7 @@ describe('searchSettings', () => {
     expect([requestedPrivacyTab('backup'), requestedPrivacyTab(['periods']), requestedPrivacyTab('x'), requestedPrivacyTab(undefined)]).toEqual(['backup', 'periods', 'due', 'due'])
     expect(MOVED_SECTIONS).toEqual({
       'section-retention': '/admin/retention?tab=periods', 'section-employee-retention': '/admin/retention?tab=periods', 'section-backup': '/admin/retention?tab=backup',
+      'section-care-types': '/admin/settings/facility#facility-care', 'section-care-fees': '/admin/settings/facility#facility-care',
     })
     // No section of an area uses a moved anchor any more.
     for (const sections of Object.values(AREA_SECTIONS)) {

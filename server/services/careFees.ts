@@ -25,9 +25,9 @@ import { settleDocumentReview } from './documentReview'
 
 /**
  * Betreuungskosten (docs/BETRIEB.md „Betreuungskosten-Bescheinigung“): the prices of the facility's Betreuungsformen with
- * their start day and the facility's rule for the month of entry and exit (Einstellungen → Kinder → Betreuungsformen,
- * settings.facility), the letter settings (Einstellungen → Einrichtung → „Briefe“, settings.facility), and the letter
- * itself for a child: computed here, changed by hand in the dialog, stored as printed with a PDF copy in the child's
+ * their start day and the facility's rule for the month of entry and exit (Einstellungen → Einrichtung, „Betreuungsformen
+ * und Kosten“ in the facility's card: settings.facility, another facility's with settings.otherFacility), the letter
+ * settings (Einstellungen → Einrichtung → „Briefe“, settings.facility), and the letter itself for a child: computed here, changed by hand in the dialog, stored as printed with a PDF copy in the child's
  * documents (children.manage, only in the office). The calculation is shared/domain/careFees.ts.
  */
 

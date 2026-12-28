@@ -215,12 +215,20 @@ const CHILD_ROUTES: Record<string, PermissionKey> = Object.fromEntries([
   ...CHILD_MANAGER_ROUTES.map(route => [route, 'children.manage']),
 ])
 
+/** „Betreuungsformen und Kosten“ in each facility's card: the Träger any facility's, the Leitung only her own. */
+const FACILITY_CARE_ROUTES = [
+  'facilities/[id]/care-types.get.ts', 'facilities/[id]/care-types.post.ts', 'facilities/[id]/care-types/[itemId].put.ts',
+  'facilities/[id]/care-types/[itemId].delete.ts', 'facilities/[id]/care-fees.get.ts', 'facilities/[id]/care-fees.post.ts',
+  'facilities/[id]/care-fees/[itemId].put.ts', 'facilities/[id]/care-fees/[itemId].delete.ts', 'facilities/[id]/care-fees/month-mode.put.ts',
+]
+
 /**
  * Routes without a facility of their own (`facility: 'none'`) act on any facility, so their permission must stay with
  * the Träger (providerOnly); the exceptions check the facility themselves.
  */
 const FACILITY_FREE_EXCEPTIONS: Record<string, string> = {
   'groups/[id]/school-children.put.ts': 'refuses a group of another facility unless the user may edit other facilities',
+  ...Object.fromEntries(FACILITY_CARE_ROUTES.map(route => [route, 'refuses another facility unless the user may edit other facilities'])),
 }
 
 const ACTORS = SCRIPT_ACTORS as string[]
@@ -368,6 +376,11 @@ describe('API route permissions', () => {
     const code = source('groups/[id]/school-children.put.ts')
     expect(code).toContain("requirePermission(event, 'children.schoolSettings', { facility: 'none' })")
     expect(code).toContain("can(user.permissions, 'settings.otherFacility')")
+    for (const route of FACILITY_CARE_ROUTES) {
+      expect(permissionCalls(route), route).toEqual([{ key: 'settings.facility', options: "{ facility: 'none' }" }])
+      expect(source(route), route).toContain('assertFacilityInReach(db, user, id)')
+      expect(fixture[route], route).toEqual(['provider', 'admin'])
+    }
   })
 
   it('keeps the street lists of the school districts to the settings, the list for all facilities to the Träger', () => {
@@ -989,12 +1002,15 @@ describe('API route permissions', () => {
     // The protocol: whoever reads the record in the office; the service refuses the tablet as defence.
     expect(fixture['children/[id]/moves.get.ts']).toEqual(fixture['children/[id]/print.get.ts'])
     expect(readFileSync(join(process.cwd(), 'server', 'services', 'childMoves.ts'), 'utf8')).toContain("if (viewer.onTablet) throw new ServiceError(403, 'forbidden')")
-    for (const route of ['care-types/index.post.ts', 'care-types/[id].put.ts', 'care-types/[id].delete.ts',
-      'document-types/index.post.ts', 'document-types/[id].put.ts', 'document-types/[id].delete.ts',
+    for (const route of ['document-types/index.post.ts', 'document-types/[id].put.ts', 'document-types/[id].delete.ts',
       'attendance-settings.get.ts', 'attendance-settings.put.ts', 'children/sort.get.ts', 'children/sort.put.ts',
       ...['index.get.ts', 'index.post.ts', '[id].put.ts', '[id].delete.ts', 'order.post.ts'].flatMap(file =>
         [`child-consent-questions/${file}`, `child-overview-sheets/${file}`])]) {
       expect(source(route), route).toContain("requirePermission(event, 'settings.facility')")
+    }
+    // The Betreuungsformen and their prices: in the facility's card, the facility named in the address.
+    for (const route of FACILITY_CARE_ROUTES) {
+      expect(source(route), route).toContain("requirePermission(event, 'settings.facility', { facility: 'none' })")
     }
   })
 

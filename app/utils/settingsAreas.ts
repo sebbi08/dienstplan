@@ -18,6 +18,13 @@ export const AREA_SLUGS: Record<SettingsArea, string> = {
   facility: 'facility', groups: 'groups', roster: 'roster', time: 'time-tracking', children: 'children', staff: 'staff',
 }
 
+/**
+ * „Betreuungsformen und Kosten“ live in each facility's card (area Einrichtung); this anchor opens the chosen facility's
+ * card there (the search, the hint in the area Kinder, old links to the former sections of the area Kinder).
+ */
+export const FACILITY_CARE_ANCHOR = 'facility-care'
+export const FACILITY_CARE_PATH = `/admin/settings/${AREA_SLUGS.facility}#${FACILITY_CARE_ANCHOR}`
+
 /** The sections of the single settings page as they were before the split (two of them are now split in two). */
 export const FORMER_SECTIONS = [
   'time-tracking', 'shift-templates', 'week-templates', 'leave-module', 'facilities', 'codes', 'coverage-rules',
@@ -45,6 +52,16 @@ export interface SettingsSection {
   editPermission?: PermissionKey
   /** A section that lives on another page: its card links there, and the search opens that page directly. */
   to?: string
+  /** Parts inside the section the search finds on their own, each with its own address (shown with the section). */
+  parts?: readonly SettingsPart[]
+}
+
+/** A part inside a section (e.g. „Betreuungsformen und Kosten“ in each facility's card), found by the search. */
+export interface SettingsPart {
+  key: string
+  title: string
+  keywords: readonly string[]
+  to: string
 }
 
 const s = de.settingsAreas
@@ -77,6 +94,9 @@ export const MOVED_SECTIONS: Readonly<Record<string, string>> = {
   'section-retention': privacyPath('periods'),
   'section-employee-retention': privacyPath('periods'),
   'section-backup': privacyPath('backup'),
+  // The Betreuungsformen and their prices (formerly in the area Kinder) are in each facility's card now.
+  'section-care-types': FACILITY_CARE_PATH,
+  'section-care-fees': FACILITY_CARE_PATH,
 }
 
 /**
@@ -98,13 +118,22 @@ export function areaAnchorAction(
 export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
   facility: [
     {
-      // One card per facility with its Stammdaten, groups and Kontakt: the Träger edits every facility's; the Leitung sees
-      // the own facility's card with its Kontakt, read-only (settings.facility, like the area).
-      key: 'facilities', title: de.facilities.title, permission: 'settings.facility', replaces: ['facilities'],
+      // One card per facility with its Stammdaten, groups, „Betreuungsformen und Kosten“ and Kontakt: the Träger edits
+      // every facility's; the Leitung sees the own facility's card, read-only but for its „Betreuungsformen und Kosten“
+      // (settings.facility, like the area).
+      key: 'facilities', title: de.facilities.title, permission: 'settings.facility', replaces: ['facilities', 'care-types'],
       keywords: [
         'Träger', 'Bundesland', 'Feiertage', 'Höchstzahl Einrichtung', 'Betriebserlaubnis', 'Gruppe anlegen', 'Gruppe umbenennen', 'Gruppe löschen', 'Hort', 'Mariä Himmelfahrt',
         'Anschrift', 'Adresse', 'Straße', 'PLZ', 'Ort', 'Telefon', 'Telefonnummer', 'E-Mail', 'Website', 'Leitung', 'Kontakt', 'Stammdaten',
       ],
+      parts: [{
+        key: 'facility-care', title: de.facilityCare.title, to: FACILITY_CARE_PATH,
+        keywords: [
+          'Betreuungsform', 'Betreuungsformen', 'Betreuungszeit', 'Zeitfenster', 'Tage pro Woche', 'Buchungszeit', 'Elternbeitrag', 'Beitrag',
+          'Kosten', 'Betreuungskosten', 'Gebühr', 'Gebühren', 'Essensgeld', 'Verpflegung', 'Platzkosten', 'Platzart', 'Preis', 'Preise',
+          'Eintrittsmonat', 'Austrittsmonat', 'halber Monat', 'tagesgenau', 'Bescheinigung',
+        ],
+      }],
     },
     {
       key: 'facility-hours', title: s.facilityHours, replaces: ['opening-hours'],
@@ -175,19 +204,8 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
       keywords: ['Stempeln', 'Stempel', 'Kulanz', 'zu spät', 'früher gehen', 'Zeiterfassung ab'],
     },
   ],
+  // The Betreuungsformen and their prices are in each facility's card (FACILITY_CARE_PATH); the area starts with a hint there.
   children: [
-    {
-      key: 'care-types', title: de.childSettings.careTypes, replaces: ['care-types'],
-      keywords: ['Betreuungszeit', 'Zeitfenster', 'Tage pro Woche', 'Buchungszeit', 'Betreuungsform'],
-    },
-    {
-      // The prices of the Betreuungsformen and the rule for the month of entry and exit (the Betreuungskosten-Bescheinigung).
-      key: 'care-fees', title: de.careFees.settings.title, replaces: [],
-      keywords: [
-        'Elternbeitrag', 'Beitrag', 'Kosten', 'Betreuungskosten', 'Gebühr', 'Gebühren', 'Essensgeld', 'Verpflegung', 'Platzkosten', 'Platzart',
-        'Eintrittsmonat', 'Austrittsmonat', 'halber Monat', 'tagesgenau', 'Bescheinigung',
-      ],
-    },
     {
       key: 'document-types', title: de.childSettings.documentTypes, replaces: ['document-types'],
       keywords: ['Dokument', 'Dokumente', 'Betreuungsvertrag', 'vertraulich', 'Unterlagen'],
@@ -376,8 +394,8 @@ export interface SettingsSearchContext {
 }
 
 /**
- * The sections whose name or keywords contain the typed text (best first: the name starting with it, the name
- * containing it, a keyword). The sections of a group's page lead to the list of groups (only when the facility has
+ * The sections (and their parts) whose name or keywords contain the typed text (best first: the name starting with it,
+ * the name containing it, a keyword). The sections of a group's page lead to the list of groups (only when the facility has
  * groups; the Gruppenart only where the state has group types); a group's name leads to its page. Nothing for less
  * than two letters.
  */
@@ -398,6 +416,7 @@ export function searchSettings(query: string, viewer: SettingsViewer, context: S
   for (const entry of visibleSettingsAreas(viewer)) {
     for (const section of entry.sections) {
       add({ key: section.key, title: section.title, where: entry.title, to: section.to ?? `${entry.path}#${sectionAnchor(section.key)}` }, rank(section))
+      for (const part of section.parts ?? []) add({ key: part.key, title: part.title, where: entry.title, to: part.to }, rank(part))
     }
   }
   const groupsTitle = s.areas.groups

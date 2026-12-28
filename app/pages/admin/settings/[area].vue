@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { de } from '~/locales/de'
 import {
-  areaAnchorAction, areaOfSlug, JUMP_LINKS_FROM, readOnlyForViewer, sectionAnchor, visibleSettingsAreas,
+  areaAnchorAction, areaOfSlug, FACILITY_CARE_PATH, JUMP_LINKS_FROM, readOnlyForViewer, sectionAnchor, visibleSettingsAreas,
 } from '~/utils/settingsAreas'
 
 /**
  * One area of the settings (/admin/settings/<area>) with its sections; an unknown area or one the role may not see
  * leads to the overview. A long area starts with jump links to its sections; a section that is the same for all
  * facilities is marked so; a section that lives on another page is a link card; the sections only the Träger changes
- * are folded into one line at the end for whoever only reads them (the Leitung).
+ * are folded into one line at the end for whoever only reads them (the Leitung). The area Kinder starts with the link to
+ * „Betreuungsformen und Kosten“ in the facility's card.
  */
 const route = useRoute()
 const { can } = useCan()
@@ -63,6 +64,10 @@ watch(() => route.hash, scrollToTarget)
       v-if="jumpLinks.length" :label="s.jumpLinks"
       :items="jumpLinks.map(section => ({ id: sectionAnchor(section.key), title: section.title }))"
     />
+    <SettingsLinkCard
+      v-if="entry.area === 'children'" :title="de.facilityCare.title" :text="de.facilityCare.movedHint" :to="FACILITY_CARE_PATH"
+      :label="de.facilityCare.open"
+    />
     <template v-for="section in editable" :key="section.key">
       <h2 v-if="section.key === settingsForBefore && chosenName" class="border-t border-gray-200 pt-4 text-lg font-semibold">
         {{ de.settingsAreas.settingsForChosen(chosenName) }}
@@ -88,8 +93,6 @@ watch(() => route.hash, scrollToTarget)
         <SettingsLeaveCountingSection v-else-if="section.key === 'leave-counting'" />
         <SettingsLeaveForfeitSection v-else-if="section.key === 'leave-forfeit'" />
         <SettingsTimeTrackingSection v-else-if="section.key === 'time-tracking'" />
-        <SettingsCareTypesSection v-else-if="section.key === 'care-types'" />
-        <SettingsCareFeesSection v-else-if="section.key === 'care-fees'" />
         <SettingsDocumentTypesSection v-else-if="section.key === 'document-types'" />
         <SettingsConsentQuestionsSection v-else-if="section.key === 'consent-questions'" />
         <SettingsOverviewSheetsSection v-else-if="section.key === 'overview-sheets'" />

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  FACILITY_CARDS_KEY, cardDetails, isCardOpen, readCardState, toggledCardState, writeCardState,
+  FACILITY_CARDS_KEY, cardDetails, careCardTarget, isCardOpen, mayEditFacilityCare, readCardState, toggledCardState, writeCardState,
 } from '../../app/utils/facilityCards'
+import { effectivePermissions } from '../../shared/domain/permissionBundles'
 import { de } from '../../app/locales/de'
 import { errorMessage } from '../../app/utils/errors'
 import { pairedWith } from '../../app/utils/helpoutPairs'
@@ -49,5 +50,26 @@ describe('facility cards under Einstellungen → Einrichtung', () => {
     const refusal = (details?: unknown) => ({ data: { data: { code: 'help_out_not_paired', details } } })
     expect(errorMessage(refusal({ facility: 'Krippe' }))).toBe('Aushilfe aus Krippe ist nicht freigegeben.')
     expect(errorMessage(refusal())).toBe('Aushilfe aus dieser Einrichtung ist nicht freigegeben.')
+  })
+})
+
+describe('„Betreuungsformen und Kosten“ in the facility cards', () => {
+  const canOf = (role: 'provider' | 'admin' | 'group_lead' | 'observer') => {
+    const permissions = effectivePermissions({ role })
+    return (key: Parameters<typeof permissions.has>[0]) => permissions.has(key)
+  }
+
+  it('lets the Träger edit them in every card, the Leitung only in her own facility\'s, nobody else', () => {
+    expect([mayEditFacilityCare(canOf('provider'), 1, 1), mayEditFacilityCare(canOf('provider'), 2, 1)]).toEqual([true, true])
+    expect([mayEditFacilityCare(canOf('admin'), 1, 1), mayEditFacilityCare(canOf('admin'), 2, 1), mayEditFacilityCare(canOf('admin'), 1, null)])
+      .toEqual([true, false, false])
+    for (const role of ['group_lead', 'observer'] as const) expect(mayEditFacilityCare(canOf(role), 1, 1), role).toBe(false)
+  })
+
+  it('opens the chosen facility\'s card from the link, otherwise the first', () => {
+    expect(careCardTarget([1, 2, 3], 2)).toBe(2)
+    expect(careCardTarget([1, 2, 3], null)).toBe(1)
+    expect(careCardTarget([4, 5], 9)).toBe(4)
+    expect(careCardTarget([], 1)).toBeNull()
   })
 })

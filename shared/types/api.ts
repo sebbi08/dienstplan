@@ -6467,7 +6467,7 @@ export interface CareFeeVersionDto {
   mealsIncluded: boolean
 }
 
-/** Einstellungen → Kinder → Betreuungsformen: the facility's month rule and each care type's prices (oldest first). */
+/** „Betreuungsformen und Kosten“ in the facility's card: its month rule and each care type's prices (oldest first). */
 export interface CareFeeSettingsDto {
   monthMode: CareFeeMonthMode
   careTypes: { id: number; name: string; versions: CareFeeVersionDto[] }[]

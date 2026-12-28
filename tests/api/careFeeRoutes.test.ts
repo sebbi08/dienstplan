@@ -16,7 +16,8 @@ import { addChild, addEmployee, addFacility, addUser, createTestDb } from '../he
  * guards the real ones of server/utils/auth.ts): the computed letter, „Drucken / PDF“ (the print page rendered as the
  * person, the PDF filed in the child's documents, the Zugriffsprotokoll) and the letter for its print page – Leitung and
  * Träger in the office only; a Mitarbeiter account, a Gruppenleitung and the tablet (also unlocked by the Leitung) never;
- * another facility's child 404. The settings routes of the prices and the letters: settings.facility.
+ * another facility's child 404. The prices (in the facility's card, tests/api/facilityCareRoutes.test.ts) and the letters:
+ * settings.facility.
  */
 let db: Db
 const renderPdf = vi.fn(async (_path: string, _cookie: string | undefined) => Buffer.from('%PDF-1.7\n%letter\n'))
@@ -60,7 +61,7 @@ beforeAll(async () => {
   draftRoute = (await import('../../server/api/children/[id]/care-fees.get')).default as Handler
   letterRoute = (await import('../../server/api/children/[id]/care-fee-letters.post')).default as Handler
   readRoute = (await import('../../server/api/care-fee-letters/[id].get')).default as Handler
-  settingsRoute = (await import('../../server/api/care-fees/index.get')).default as Handler
+  settingsRoute = (await import('../../server/api/facilities/[id]/care-fees.get')).default as Handler
   letterSettingsRoute = (await import('../../server/api/letter-settings/index.put')).default as Handler
   listRoute = (await import('../../server/api/children/[id]/care-fee-letters.get')).default as Handler
   deleteRoute = (await import('../../server/api/care-fee-letters/[id].delete')).default as Handler
@@ -202,9 +203,9 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
   })
 
   it('keeps the prices and the letter settings to Leitung and Träger', async () => {
-    expect(await settingsRoute(eventOf(leitung))).toMatchObject({ monthMode: 'full' })
+    expect(await settingsRoute(eventOf(leitung, { id: 1 }))).toMatchObject({ monthMode: 'full' })
     const staff = addUser(db, 'mia', 'observer', addEmployee(db, 'Mia Mitarbeiterin'))
-    expect(await refusal(() => settingsRoute(eventOf(staff)))).toEqual({ status: 403, code: 'forbidden' })
+    expect(await refusal(() => settingsRoute(eventOf(staff, { id: 1 })))).toEqual({ status: 403, code: 'forbidden' })
     const body = {
       name: 'Kita', address: '', phone: '', email: '', website: '', bank: '', iban: '', bic: '', extra: '', place: '', signer: '',
       headItems: [], senderItems: [], footItems: ['name'], margins: { top: 50, bottom: 40, left: 25, right: 20 },

@@ -1473,6 +1473,8 @@ export const careFeeVersionSchema = z.object({
 })
 export const careFeeVersionCreateSchema = careFeeVersionSchema.extend({ careTypeId: z.number().int().positive() })
 export const careFeeMonthModeSchema = z.object({ monthMode: z.string().max(20) })
+/** A care type or a price of a facility (/api/facilities/[id]/care-types/[itemId], …/care-fees/[itemId]). */
+export const facilityItemParams = idParams.extend({ itemId: z.coerce.number().int().positive() })
 const letterText = z.string().max(400)
 const letterItems = z.array(z.string().max(20)).max(20)
 export const letterSettingsSchema = z.object({

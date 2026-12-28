@@ -1,3 +1,5 @@
+import type { PermissionKey } from '../../shared/domain/permissions'
+
 /**
  * Einstellungen → Einrichtung shows every facility as a card that opens and closes. Which cards are open is kept per
  * device (localStorage, never required: private windows or blocked storage just start with the defaults); without a
@@ -47,4 +49,17 @@ export function toggledCardState(state: CardState, facilityId: number, chosenId:
 /** The details after the name in a card's header: „Baden-Württemberg · 3 Gruppen“ (the count left out while unknown). */
 export function cardDetails(stateName: string, groupCount: number | null, groupText: (count: number) => string): string {
   return [stateName, groupCount === null ? '' : groupText(groupCount)].filter(part => part !== '').join(' · ')
+}
+
+/**
+ * Who edits „Betreuungsformen und Kosten“ in a card: whoever edits other facilities' settings (the Träger) in every
+ * card, whoever has the facility's settings (the Leitung) only in the card of the facility they work in.
+ */
+export function mayEditFacilityCare(can: (key: PermissionKey) => boolean, facilityId: number, ownFacilityId: number | null): boolean {
+  return can('settings.otherFacility') || (can('settings.facility') && facilityId === ownFacilityId)
+}
+
+/** The card the link to „Betreuungsformen und Kosten“ opens: the facility chosen in „Einstellungen für“, else the first. */
+export function careCardTarget(facilityIds: readonly number[], chosenId: number | null): number | null {
+  return chosenId !== null && facilityIds.includes(chosenId) ? chosenId : facilityIds[0] ?? null
 }

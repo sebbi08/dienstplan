@@ -20,6 +20,12 @@ Einstellungen findest du oben im Menü unter **Mehr → Einstellungen**.
 Das Bundesland bestimmt die Feiertage im Dienstplan, im Kalender, bei den Sollstunden und beim Urlaub. Örtliche
 Feiertage (zum Beispiel in einzelnen Gemeinden) kennt die App nicht – trag sie als Schließzeit ein.
 
+In der Karte jeder Einrichtung steht auch **„Betreuungsformen und Kosten“**: Dort legst du die **Betreuungsformen** der
+Einrichtung an (Name, gebuchtes Zeitfenster, Tage pro Woche – zum Beispiel „Ganztags 7:00–17:00, 5 Tage“), ihre
+**Preise** (Elternbeitrag und Verpflegung pro Monat, gilt ab einem Datum) und wie der **Eintritts- und Austrittsmonat**
+zählt. Das gilt nur für diese Einrichtung. In der Kinderakte wählst du dann die Betreuungsform des Kindes. Die Leitung
+ändert das in der Karte ihrer Einrichtung, der Träger in jeder Karte.
+
 Arbeitest du als Träger mit mehreren Einrichtungen, wählst du oben in der Kopfzeile, in welcher Einrichtung du gerade
 arbeitest. In den Einstellungen kannst du außerdem bei **„Einstellungen für“** eine andere Einrichtung wählen, ohne
 oben zu wechseln.

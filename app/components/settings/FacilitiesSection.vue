@@ -2,24 +2,37 @@
 import { GERMAN_STATES, type GermanState } from '#shared/domain/states'
 import type { FacilityDto, HelpoutPairsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { cardDetails, isCardOpen, readCardState, toggledCardState, writeCardState, type CardState } from '~/utils/facilityCards'
+import {
+  cardDetails, careCardTarget, isCardOpen, mayEditFacilityCare, readCardState, toggledCardState, writeCardState, type CardState,
+} from '~/utils/facilityCards'
+import { FACILITY_CARE_ANCHOR } from '~/utils/settingsAreas'
 
 /**
  * Einstellungen → Einrichtung: one card per facility, opening and closing (which are open is kept per device; without a
  * choice only the facility chosen in „Einstellungen für“, marked „gewählt“). In each card: the Stammdaten (name, state,
- * Bavaria flag, Höchstzahl Kinder), the groups and the Kontakt. The Träger edits all of it for every facility and adds
- * new facilities (they copy the Dienste and Pflichtdienste of the first; the new card opens at its Kontakt). The Leitung
- * sees only the own facility's card with its Kontakt, read-only.
+ * Bavaria flag, Höchstzahl Kinder), the groups, „Betreuungsformen und Kosten“ and the Kontakt. The Träger edits all of
+ * it for every facility and adds new facilities (they copy the Dienste and Pflichtdienste of the first; the new card
+ * opens at its Kontakt). The Leitung sees only the own facility's card with its Kontakt, read-only – but edits its
+ * „Betreuungsformen und Kosten“. The address #facility-care (the hint in Einstellungen → Kinder, the search, old links)
+ * opens the chosen facility's card at „Betreuungsformen und Kosten“.
  */
 const { data, refresh } = useFacilities()
 const { can } = useCan()
 const manages = computed(() => can('facilities.manage'))
 const chosenId = useSettingsFacilityId()
+// „Betreuungsformen und Kosten“: the Träger in every card, the Leitung in her own facility's (the one she works in).
+const editsCare = (facilityId: number) => mayEditFacilityCare(can, facilityId, data.value?.activeId ?? null)
 
-// Open cards: the defaults on the server, the device's choice once mounted.
+// Open cards: the defaults on the server, the device's choice once mounted (opening one before would be overwritten).
 const cardState = ref<CardState>({})
+let mounted = false
+// #facility-care opens its card once per visit of that address, as soon as the facilities are known.
+const route = useRoute()
+let careOpened = false
 onMounted(() => {
   cardState.value = readCardState(localStorageOrNull())
+  mounted = true
+  openCare()
 })
 function localStorageOrNull(): Storage | null {
   try {
@@ -34,6 +47,26 @@ function toggle(facilityId: number) {
   cardState.value = toggledCardState(cardState.value, facilityId, chosenId.value)
   writeCardState(localStorageOrNull(), cardState.value)
 }
+function openCard(facilityId: number) {
+  cardState.value = { ...cardState.value, [facilityId]: true }
+  writeCardState(localStorageOrNull(), cardState.value)
+}
+
+function openCare() {
+  if (route.hash !== `#${FACILITY_CARE_ANCHOR}`) {
+    careOpened = false
+    return
+  }
+  if (careOpened || !mounted) return
+  const facilityId = careCardTarget((data.value?.facilities ?? []).map(facility => facility.id), chosenId.value)
+  if (facilityId === null) return
+  careOpened = true
+  openCard(facilityId)
+  // After the card is shown (a hidden one cannot be scrolled to).
+  nextTick(() => scrollToWhenShown(`facility-${facilityId}-care`))
+}
+watch(() => route.hash, openCare)
+watch(data, openCare)
 
 // The number of groups in each header: the Träger's from each card's group list, the Leitung's own from the groups list.
 const groupCounts = reactive<Record<number, number>>({})
@@ -114,8 +147,7 @@ async function create() {
   newName.value = ''
   newState.value = 'BW'
   // The new card opens at its Kontakt, to enter the address and phone right away.
-  cardState.value = { ...cardState.value, [created.id]: true }
-  writeCardState(localStorageOrNull(), cardState.value)
+  openCard(created.id)
   scrollToWhenShown(`facility-${created.id}-contact`)
 }
 
@@ -175,6 +207,7 @@ function scrollToWhenShown(elementId: string, tries = 20) {
           </div>
           <SettingsFacilityGroups :facility-id="facility.id" @count="groupCounts[facility.id] = $event" />
         </template>
+        <SettingsFacilityCare v-if="editsCare(facility.id)" :facility-id="facility.id" />
         <SettingsFacilityHelpoutPairs
           :facility-id="facility.id" :facilities="data?.facilities ?? []" :pairs="pairs ?? null" :manages="manages" :refresh="refreshPairs"
         />

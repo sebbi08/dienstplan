@@ -2408,6 +2408,14 @@ export const de = {
     addTitle: 'Neue Einrichtung',
     addHint: 'Nach dem Anlegen öffnet sich ihre Karte beim Kontakt: dort Anschrift und Telefon eintragen.',
   },
+  // „Betreuungsformen und Kosten“ in each facility's card (Einstellungen → Einrichtung → Einrichtungen): the Träger edits it
+  // in every card, the Leitung in her own facility's card. Einstellungen → Kinder only links there.
+  facilityCare: {
+    title: 'Betreuungsformen und Kosten',
+    hint: 'Betreuungsformen, Preise und die Regel für den Eintritts- und Austrittsmonat gelten nur für diese Einrichtung.',
+    movedHint: 'Betreuungsformen und Kosten legst du bei der Einrichtung an.',
+    open: 'Zur Einrichtung',
+  },
   // Kontakt of a facility (settings, area Einrichtung): address, website, Träger, Leitung, phone numbers and e-mails.
   facilityContact: {
     title: 'Kontakt',
@@ -6087,7 +6095,7 @@ export const de = {
       year: 'Jahr', careType: 'Betreuungsform', monthMode: 'Eintritts-/Austrittsmonat',
       noCareType: 'Das Kind hat keine Betreuungsform. Bitte die Beträge von Hand eintragen – oder zuerst in den Stammdaten eine Betreuungsform wählen.',
       noPeriod: 'Das Kind war in diesem Jahr nicht in der Einrichtung. Bitte Zeitraum und Beträge prüfen.',
-      missing: (months: string) => `Für ${months} ist kein Preis eingetragen – dort zählen 0 €. Bitte den Preis unter Einstellungen → Kinder → Betreuungskosten eintragen oder den Betrag von Hand ändern.`,
+      missing: (months: string) => `Für ${months} ist kein Preis eingetragen – dort zählen 0 €. Bitte den Preis unter Einstellungen → Einrichtung in der Karte der Einrichtung („Betreuungsformen und Kosten“) eintragen oder den Betrag von Hand ändern.`,
       from: 'Zeitraum von', to: 'bis', letterDate: 'Briefdatum', address: 'Anschrift', salutation: 'Anrede',
       childWord: 'Das Kind ist', childWords: { daughter: 'Tochter', son: 'Sohn', child: 'Kind (ohne Angabe)' },
       monthlyParent: 'Elternbeitrag pro Monat', parentTotal: 'Elternbeitrag gesamt', monthlyMeal: 'Verpflegung im Beitrag pro Monat',
