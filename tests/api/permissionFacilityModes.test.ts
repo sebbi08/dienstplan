@@ -68,6 +68,11 @@ const NONE = [
   'backup/resume.post.ts',
   // The link to the Träger's privacy notice (one for all facilities).
   'privacy-notice.put.ts',
+  // „Betreuungsformen und Kosten“ in each facility's card: the facility named in the address (the Träger any, the
+  // Leitung her own: assertFacilityInReach, tests/api/facilityCareRoutes.test.ts).
+  'facilities/[id]/care-types.get.ts', 'facilities/[id]/care-types.post.ts', 'facilities/[id]/care-types/[itemId].put.ts',
+  'facilities/[id]/care-types/[itemId].delete.ts', 'facilities/[id]/care-fees.get.ts', 'facilities/[id]/care-fees.post.ts',
+  'facilities/[id]/care-fees/[itemId].put.ts', 'facilities/[id]/care-fees/[itemId].delete.ts', 'facilities/[id]/care-fees/month-mode.put.ts',
 ]
 
 const API_DIR = join(process.cwd(), 'server', 'api')
