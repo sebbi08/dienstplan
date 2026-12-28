@@ -325,7 +325,7 @@ const td = 'px-2 py-1.5 align-top'
               <td :class="td" class="tabular-nums">{{ row.birthDate ? formatDate(row.birthDate) : '–' }}</td>
               <td :class="td">{{ row.group || '–' }}</td>
               <td :class="td" class="tabular-nums">{{ row.contacts }}</td>
-              <td :class="td" :style="{ minWidth: '14rem' }" class="text-xs" :class="statusClass(row)">{{ statusText(row) }}</td>
+              <td :class="[td, statusClass(row)]" :style="{ minWidth: '14rem' }" class="text-xs">{{ statusText(row) }}</td>
             </tr>
           </tbody>
         </table>
