@@ -41,6 +41,7 @@ Du brauchst dafür einen Linux-Server mit installiertem **Docker** (inklusive �
 - [34. Zugriffsprotokoll](#34-zugriffsprotokoll)
 - [35. Anmeldung und Sicherheit](#35-anmeldung-und-sicherheit)
 - [36. Hygieneplan](#36-hygieneplan)
+- [37. Kinder aus einer Excel-Liste übernehmen](#37-kinder-aus-einer-excel-liste-übernehmen)
 
 ## 1. Dateien auf den Server bringen
 
@@ -6972,3 +6973,52 @@ Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier, und
   Hygieneplan können eine andere Aufbewahrung verlangen. Fällige Monate stehen unter „Jetzt löschbar“ als „alter
   Hygieneplan“; die App löscht nichts von selbst.
 - Die Datensicherung enthält den Hygieneplan wie alle anderen Daten.
+
+## 37. Kinder aus einer Excel-Liste übernehmen
+
+Leitung und Träger legen viele Kinder auf einmal an: **Kinder → „Kinder übernehmen“** (neben „Kind anlegen“, nur im
+Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, Belegung …“ in der aktiven Einrichtung). Die Seite
+`/children/import` hat vier Schritte:
+
+1. **Datei hochladen:** Excel-Datei (.xlsx) oder CSV (UTF-8 mit oder ohne BOM, sonst Windows-1252; Trennzeichen
+   Semikolon, Komma oder Tabulator; Anführungszeichen und Zeilenumbrüche in Zellen wie bei den Schulbezirken). Eine
+   Zeile pro Kind, die erste Zeile mit mindestens zwei Werten unter den ersten fünf sind die Überschriften (Titelzeilen
+   darüber fallen weg). Die Datei wird **nur im Arbeitsspeicher gelesen und nie gespeichert**.
+2. **Spalten zuordnen:** je Spalte „wird zu …“ ein Feld oder „nicht übernehmen“. Vorschlag nach der Überschrift (ohne
+   Groß-/Kleinschreibung, Umlaute, Leer- und Satzzeichen: „Geb.-Datum“, „Geburtstag“, „Name Kind“, „PLZ“, „Tel.
+   Mutter“, „Handy Vater“, „Bezugsperson 3 E-Mail“, Kurzname einer Einwilligung …). Die letzte Zuordnung je Einrichtung
+   wird nach Überschrift gemerkt (Einstellung `child_import_mapping:<Einrichtung>` in `app_settings`, nur Überschriften
+   und Felder, keine Daten) und beim nächsten Mal vorgeschlagen.
+3. **Vorschau prüfen:** eine Zeile je Kind. **Rot** = Fehler, wird übersprungen (Vor-/Nachname oder Geburtsdatum
+   fehlt, kein Datum, Geburtsdatum in der Zukunft, unbekannte Gruppe oder Betreuungsform – verglichen ohne
+   Groß-/Kleinschreibung –, Ja/Nein-Wert unlesbar, Geschlecht nicht Mädchen/Junge/w/m, Text zu lang, Bezugsperson ohne
+   Namen, oder was der Dienst beim Anlegen ablehnen würde, z. B. ein Kind, das wegen erreichtem Schulstart sofort
+   abgemeldet würde). **Gelb** = Doppelt: gleicher Vor- und Nachname und gleiches Geburtsdatum wie ein Kind der
+   Einrichtung (auch archiviert oder Vormerkung) oder wie eine frühere Zeile der Datei – wird **nicht** angelegt. Die
+   übrigen Kinder sind angehakt und können abgewählt werden. Die Vorschau legt die Kinder probeweise in einer
+   Transaktion an, die immer zurückgerollt wird (so prüft sie mit denselben Diensten wie das Anlegen), und faltet
+   danach das Write-Ahead-Log (`wal_checkpoint(TRUNCATE)`), damit keine Seite davon liegen bleibt.
+4. **Übernehmen:** Der Server prüft alle Zeilen noch einmal (nichts vom Browser wird ungeprüft übernommen) und legt die
+   gewählten Kinder **in einer Transaktion** an – über dieselben Dienste wie „Kind anlegen“ (Vertrag, Gruppe in der
+   Gruppenhistorie, Abschnitts-Stempel der Person), Bezugspersonen, Gesundheit und Einwilligungen. Ist eine gewählte
+   Zeile inzwischen nicht mehr anlegbar, wird **nichts** angelegt (Meldung mit der Zeile) und die Vorschau ist neu zu
+   prüfen.
+
+**Felder:** Stammdaten (Vorname, Nachname oder „Name“ mit beidem – „Nachname, Vorname“ oder der letzte Teil als
+Nachname –, Geburtsdatum, Geschlecht, Adresse oder Straße/PLZ/Ort zusammengesetzt als „Straße, PLZ Ort“, Eintritt,
+Gruppe und Betreuungsform nach Namen, Notiz), Bezugsperson 1–3 (Name, Beziehung – ohne Spalte „Mutter“/„Vater“ aus der
+Überschrift der Namensspalte –, Telefon, Handy, Telefon Arbeit, E-Mail – kommt in die Notiz der Bezugsperson, das Modell
+hat kein E-Mail-Feld –, Abholberechtigt, Sorgeberechtigt), Gesundheit (Allergien, Kinderarzt und Telefon, Masernschutz
+ja/nein oder ein Datum, Datum des Nachweises, Medikamente) und je **sichtbarer** Einwilligungsfrage eine Spalte
+(ja/nein/leer; leer = keine Angabe). Daten: 03.05.2021, 3.5.21, 2021-05-03, 03/05/2021 (Tag zuerst) oder Excel-Datumszellen
+(auch das Datumssystem 1904); zweistellige Jahre bis zehn Jahre voraus in diesem Jahrhundert.
+
+**Grenzen:** Datei höchstens 5 MB (vor dem Lesen am `Content-Length` geprüft), 2000 Kinder, 100 Spalten, 2000 Zeichen
+je Zelle, 3 Mio. Zeichen insgesamt, Vorschau und Übernahme höchstens 12 MB. Die .xlsx wird ohne Bibliothek gelesen
+(`server/lib/xlsx.ts`: zentrales ZIP-Verzeichnis, nur Arbeitsmappe, Beziehungen, gemeinsame Texte, Formate und das
+erste Blatt; je Teil höchstens 20 MB entpackt, zusammen 60 MB, höchstens 2000 Einträge; ZIP64, Verschlüsselung und
+fremde Kompression werden abgelehnt, die CRC-32 geprüft). Alte .xls-Dateien und Dateien mit Passwort werden mit dem
+Hinweis abgelehnt, sie als .xlsx zu speichern.
+
+**Zugriffsprotokoll:** je Übernahme **ein** Eintrag „Kinder aus einer Liste übernommen“ mit der Zahl der Kinder (keine
+Namen). Hochladen und Vorschau schreiben nichts.

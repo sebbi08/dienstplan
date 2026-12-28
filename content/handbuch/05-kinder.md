@@ -13,6 +13,44 @@ Ein neues Kind legst du mit **„Kind anlegen“** oben rechts neben der Übersc
 Einrichtung angelegt; oben auf der Seite steht „Wird angelegt in: ‹Einrichtung›“. Als Träger prüfst du das, bevor du
 speicherst.
 
+## Kinder aus einer Excel-Liste übernehmen {#kinder-uebernehmen}
+
+Habt ihr die Kinder schon in einer Excel-Liste, legst du sie mit **„Kinder übernehmen“** (neben „Kind anlegen“) alle
+auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird nur gelesen und nicht gespeichert.
+
+**So bereitest du die Datei vor:**
+
+- Eine Zeile pro Kind, in der ersten Zeile die Überschriften. Erlaubt sind Excel-Dateien (.xlsx) und CSV-Dateien (auch
+  „CSV UTF-8“ und die Excel-CSV mit Semikolon), höchstens 5 MB und 2000 Kinder. Eine alte .xls-Datei speicherst du in
+  Excel zuerst als „Excel-Arbeitsmappe (.xlsx)“.
+- Pflicht sind **Vorname**, **Nachname** (oder eine Spalte „Name“ mit beidem, z. B. „Sonne, Mia“) und das
+  **Geburtsdatum** (z. B. 03.05.2021).
+- Gut erkannt werden z. B. „Geschlecht“ (Mädchen/Junge oder w/m), „Straße“, „PLZ“, „Ort“, „Eintritt“, „Gruppe“,
+  „Betreuungsform“, „Notiz“, „Mutter“, „Tel. Mutter“, „Handy Vater“, „E-Mail Mutter“, „Abholberechtigt Mutter“,
+  „Bezugsperson 3“, „Allergien“, „Kinderarzt“, „Masernschutz“, „Medikamente“ und die Kurznamen eurer Einwilligungen
+  (z. B. „Fotos aufhängen“, „Sonnenschutz“). Gruppe und Betreuungsform schreibst du so, wie sie in den
+  Einstellungen heißen.
+- Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt, Sorgeberechtigt): **ja**, **nein** oder leer (leer =
+  keine Angabe). Die E-Mail einer Bezugsperson steht danach in ihrer Notiz.
+
+**So geht's:**
+
+1. **Datei hochladen:** Klicke auf **„Datei auswählen“**.
+2. **Spalten zuordnen:** Neben jeder Spalte steht, was daraus wird („wird zu …“). Die App schlägt das nach den
+   Überschriften vor und merkt sich deine Wahl für das nächste Mal. Spalten mit **„nicht übernehmen“** bleiben weg.
+3. **Vorschau prüfen:** Jede Zeile ist ein Kind. **Rot** heißt: ein Fehler (z. B. fehlendes Geburtsdatum, ein Datum,
+   das keins ist, eine Gruppe, die es nicht gibt) – die Zeile wird übersprungen. **Gelb** heißt: das Kind gibt es schon
+   (gleicher Vor- und Nachname und gleiches Geburtsdatum, auch im Archiv und bei den Vormerkungen) oder es steht zweimal
+   in der Liste – es wird nicht noch einmal angelegt. Mit dem Haken wählst du, wer übernommen wird; oben steht z. B.
+   „12 Kinder werden angelegt, 2 übersprungen“.
+4. **Übernehmen:** Alle gewählten Kinder werden auf einmal angelegt – mit Bezugspersonen, Gesundheit und
+   Einwilligungen, wie bei „Kind anlegen“ (mit Vertrag). Klappt eines nicht, wird gar nichts angelegt und du prüfst die
+   Vorschau noch einmal.
+
+Verbesserst du eine rote Zeile in der Datei, lädst du die Datei einfach neu hoch – Kinder, die schon angelegt sind,
+werden dann gelb und nicht doppelt angelegt. Im Zugriffsprotokoll steht pro Übernahme ein Eintrag mit der Zahl der
+Kinder.
+
 ## Die Kinderakte
 
 Ein Klick auf ein Kind öffnet seine Akte. Unter dem Namen steht der Kasten **„Wichtig“** (Allergien, Medikamente,
