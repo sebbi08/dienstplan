@@ -689,8 +689,11 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   ein normaler Eintritt). Das Fenster zeigt in beiden Einrichtungen einen Hinweis mit Datum und der anderen Einrichtung.
   Geteilt wird nur, wenn der Wechsel einen laufenden Aufenthalt beendet hat (die alte Akte endet am Tag vor dem
   Wechsel); war das Kind dort schon vorher abgemeldet, zählt die neue Akte einen normalen Eintritt. Allgemein zählt die
-  neue Akte, was die Austrittsregel für den ganzen Aufenthalt im Monat erlaubt, abzüglich des Anteils der alten – geht
-  das Kind im selben Monat, zählen beide zusammen nie mehr, als die Austrittsregel erlaubt. Bei „tagesgenau“ ist der Teil der neuen
+  neue Akte, was ihre Austrittsregel für den ganzen Aufenthalt im Monat erlaubt, abzüglich des Anteils, den die alte
+  Akte nach der Regel **ihrer** Einrichtung zählt (jede Einrichtung wählt ihre Regel; gelesen wird die aktuelle der
+  alten Einrichtung aus `child_moves.from_facility_id`) – so ergeben beide für jede Kombination der drei Regeln zusammen
+  einen Monat (Betrag: Preis für den erlaubten Anteil minus Preis für den alten, je gerundet); geht das Kind im selben
+  Monat, zählen beide zusammen nie mehr, als die Austrittsregel erlaubt. Bei „tagesgenau“ ist der Teil der neuen
   Akte der Monatsbetrag der Tage bis zu ihrem Ende abzüglich des (gerundeten) Teils der alten, beide ergeben den Betrag
   auf den Cent.
 - **Briefe** (Einstellungen → Einrichtung → **Briefe**, Leitung und Träger): Name der Einrichtung, Adresse (mehrzeilig),

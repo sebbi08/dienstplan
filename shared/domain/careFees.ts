@@ -26,9 +26,12 @@ import type { IsoDate } from './types'
  *   rest: a move day up to the 16th = half a month (old: last day up to the 15th = half), later = nothing (old: full);
  * - 'daily': each record its own days; the new record's part is the whole month's amount minus the old record's (rounded
  *   as the old record rounds it), so the two add up to the month to the cent.
- * In general the new record counts what the exit rule allows for the whole stay in the month less what the old record
- * counted – so a child that also leaves in that month never counts more than its exit allows. This holds only for a move
- * that ended a running stay (the old record's last day is the day before); the caller passes `moveIn` only then.
+ * In general the new record counts what its exit rule allows for the whole stay in the month less what the old record
+ * counted by the old facility's rule (`oldMode`: each facility chooses its own) – so the two add up to one month for any
+ * pair of rules, and a child that also leaves in that month never counts more than the exit allows. The amount is the
+ * month's price for the allowed share less the one for the old share, each rounded as the old record rounds it. This
+ * holds only for a move that ended a running stay (the old record's last day is the day before); the caller passes
+ * `moveIn` only then.
  */
 export const CARE_FEE_MONTH_MODES = ['full', 'half15', 'daily'] as const
 export type CareFeeMonthMode = typeof CARE_FEE_MONTH_MODES[number]
@@ -100,18 +103,33 @@ export function careFeeVersionOn<T extends CareFeeVersion>(versions: readonly T[
  * A period starting on the 1st is no entry, one ending on the month's last day no exit. `moveIn`: `from` is the day the
  * child was moved in from another facility, which counts the rest of the month (see above).
  */
-export function careFeeMonthShare(mode: CareFeeMonthMode, from: IsoDate, to: IsoDate, moveIn = false): number {
+export function careFeeMonthShare(
+  mode: CareFeeMonthMode, from: IsoDate, to: IsoDate, moveIn = false, oldMode: CareFeeMonthMode = mode,
+): number {
   const start = parseIsoDate(from)
   const end = parseIsoDate(to)
-  if (mode === 'daily') return (end.day - start.day + 1) / daysInMonth(start.year, start.month)
-  const exitShare = mode === 'full' || end.day > 15 ? 1 : 0.5
+  if (mode === 'daily' && (!moveIn || oldMode === 'daily')) return (end.day - start.day + 1) / daysInMonth(start.year, start.month)
   if (moveIn) {
-    // The old record's exit on the day before (none on a move on the 1st); together never more than the exit allows.
-    const oldShare = start.day === 1 ? 0 : mode === 'full' || start.day - 1 > 15 ? 1 : 0.5
-    return Math.max(0, exitShare - oldShare)
+    const { allowed, old } = moveShares(mode, oldMode, from, to)
+    return Math.max(0, allowed - old)
   }
+  const exitShare = mode === 'full' || end.day > 15 ? 1 : 0.5
   const entryShare = mode === 'full' || start.day <= 15 ? 1 : 0.5
   return Math.min(entryShare, exitShare)
+}
+
+/**
+ * The month of a move in on `from`: what the new record's exit rule allows for the whole stay in the month (from the
+ * 1st to `to`) and what the old record counted by its own rule for its last days (to the day before `from`).
+ */
+function moveShares(mode: CareFeeMonthMode, oldMode: CareFeeMonthMode, from: IsoDate, to: IsoDate): { allowed: number; old: number } {
+  const start = parseIsoDate(from)
+  const end = parseIsoDate(to)
+  const length = daysInMonth(start.year, start.month)
+  const allowed = mode === 'daily' ? end.day / length : mode === 'full' || end.day > 15 ? 1 : 0.5
+  const lastOld = start.day - 1
+  const old = lastOld === 0 ? 0 : oldMode === 'daily' ? lastOld / length : oldMode === 'full' || lastOld > 15 ? 1 : 0.5
+  return { allowed, old }
 }
 
 /** The price a month line is counted with: the one on the 1st (or, none yet, on the first care day); „tagesgenau“ the last day's. */
@@ -131,8 +149,10 @@ export function computeCareFees(input: {
   mode: CareFeeMonthMode
   /** `from` is the day the child was moved in from another facility (no entry: the month of the move is shared). */
   moveIn?: boolean
+  /** The old facility's rule for that month (default: `mode`). */
+  oldMode?: CareFeeMonthMode
 }): CareFeeCalculation {
-  const { from, to, versions, mode, moveIn = false } = input
+  const { from, to, versions, mode, moveIn = false, oldMode = mode } = input
   const months: CareFeeMonthLine[] = []
   if (isValidIsoDate(from) && isValidIsoDate(to) && from <= to) {
     let { year, month } = parseIsoDate(from)
@@ -143,7 +163,7 @@ export function computeCareFees(input: {
       const monthEnd = toIsoDate(year, month, length)
       const lineFrom = from > monthStart ? from : monthStart
       const lineTo = to < monthEnd ? to : monthEnd
-      months.push(monthLine(month, lineFrom, lineTo, monthStart, versions, mode, moveIn && lineFrom === from))
+      months.push(monthLine(month, lineFrom, lineTo, monthStart, versions, mode, moveIn && lineFrom === from ? oldMode : null))
       month++
       if (month > 12) {
         month = 1
@@ -172,9 +192,22 @@ export function computeCareFees(input: {
 
 function monthLine(
   month: number, from: IsoDate, to: IsoDate, monthStart: IsoDate, versions: readonly CareFeeVersion[], mode: CareFeeMonthMode,
-  moveIn: boolean,
+  /** The old facility's rule when this month is the month of a move in (from `from` on), else null. */
+  moveOldMode: CareFeeMonthMode | null,
 ): CareFeeMonthLine {
-  const share = careFeeMonthShare(mode, from, to, moveIn)
+  const moveIn = moveOldMode !== null
+  const share = careFeeMonthShare(mode, from, to, moveIn, moveOldMode ?? mode)
+  if (moveIn && !(mode === 'daily' && moveOldMode === 'daily')) {
+    // The month's price for the share the exit allows less the one for the old record's share (rounded as it rounds).
+    const { allowed, old } = moveShares(mode, moveOldMode, from, to)
+    const version = careFeeVersionOn(versions, monthStart) ?? careFeeVersionOn(versions, from)
+    if (!version) return { month, from, to, share, parentCents: 0, mealCents: 0, mealsIncluded: null, missing: true }
+    const part = (fee: number) => (share === 0 ? 0 : Math.max(0, Math.round(fee * allowed) - Math.round(fee * old)))
+    return {
+      month, from, to, share, parentCents: part(version.parentFeeCents), mealCents: part(version.mealFeeCents),
+      mealsIncluded: version.mealsIncluded, missing: false,
+    }
+  }
   if (mode === 'daily') {
     // Every day by its own price, each day 1/length of that price's month fee; days before the first price count 0.
     const { year, day: firstDay } = parseIsoDate(from)

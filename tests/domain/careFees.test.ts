@@ -211,6 +211,29 @@ describe('the month of a move between facilities', () => {
     }
   })
 
+  it('adds up to one month whatever rule each of the two facilities counts with (3 × 3, every move day)', () => {
+    const modes = ['full', 'half15', 'daily'] as const
+    for (const oldMode of modes) {
+      for (const newMode of modes) {
+        for (const month of ['2025-03', '2025-04', '2028-02']) {
+          const [year, monthNumber] = month.split('-').map(Number) as [number, number]
+          const length = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+          for (let day = 2; day <= length; day++) {
+            const lastOld = `${month}-${String(day - 1).padStart(2, '0')}`
+            const old = computeCareFees({ from: `${month}-01`, to: lastOld, versions: EXAMPLE, mode: oldMode })
+            const moved = computeCareFees({
+              from: `${month}-${String(day).padStart(2, '0')}`, to: `${month}-${length}`, versions: EXAMPLE, mode: newMode, moveIn: true, oldMode,
+            })
+            const label = `${oldMode} → ${newMode}, ${month}-${day}`
+            expect(old.months[0]!.share + moved.months[0]!.share, label).toBeCloseTo(1, 10)
+            expect(old.parentTotalCents + moved.parentTotalCents, label).toBe(50900)
+            expect(old.months[0]!.mealCents + moved.months[0]!.mealCents, label).toBe(10000)
+          }
+        }
+      }
+    }
+  })
+
   it('never counts more than the exit allows when the child also leaves in the month it moved in', () => {
     // Moved in on the 10th, left on the 12th: the whole stay in March ends up to the 15th, so half a month in all.
     const leave = (mode: 'full' | 'half15', from: string) =>

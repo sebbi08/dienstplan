@@ -245,6 +245,10 @@ describe('the letter of a child', () => {
     expect(moved.content.parentTotalCents).toBe(9 * 50900)
     setCareFeeMonthMode(db, 1, 'half15')
     expect(draft().content.parentTotalCents).toBe(9 * 50900)
+    // The old facility counts by its own rule: „tagesgenau“ there (19 of 31 days), the rest of March here.
+    setCareFeeMonthMode(db, other, 'daily')
+    expect(draft().content.parentTotalCents).toBe(9 * 50900 + 50900 - Math.round(50900 * 19 / 31))
+    setCareFeeMonthMode(db, other, 'full')
     // A period changed by hand that does not start on the move day is an ordinary entry.
     expect(draft(childId, 2025, { from: '2025-03-21', to: '2025-12-31' }).content.parentTotalCents).toBe(9 * 50900 + 25450)
     // The old record (another facility, seen from its Leitung): March in full, and the move named.

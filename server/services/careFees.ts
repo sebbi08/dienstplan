@@ -212,7 +212,9 @@ export function careFeeDraft(
   const yearStart = `${year}-01-01`
   const yearEnd = `${year}-12-31`
   const inYear = (day: string | null) => day !== null && day >= yearStart && day <= yearEnd
-  const movedIn = db.select({ date: childMoves.date, facility: childMoves.fromFacilityName, fromChildId: childMoves.fromChildId })
+  const movedIn = db.select({
+    date: childMoves.date, facility: childMoves.fromFacilityName, fromChildId: childMoves.fromChildId, fromFacilityId: childMoves.fromFacilityId,
+  })
     .from(childMoves).where(eq(childMoves.toChildId, childId)).orderBy(desc(childMoves.id)).get()
   const movedOut = db.select({ date: childMoves.date, facility: childMoves.toFacilityName }).from(childMoves)
     .where(eq(childMoves.fromChildId, childId)).orderBy(desc(childMoves.id)).get()
@@ -223,8 +225,10 @@ export function careFeeDraft(
     : db.select({ leftOn: children.leftOn }).from(children).where(eq(children.id, movedIn.fromChildId)).get()?.leftOn
   const endedStay = oldLeftOn === undefined || (movedIn !== undefined && oldLeftOn === addDays(movedIn.date, -1))
   const moveIn = !!movedIn && !!chosen && chosen.from === movedIn.date && endedStay
+  // The old facility counted its part of the month by its own rule (its current one; the own rule when it is gone).
+  const oldMode = movedIn?.fromFacilityId == null ? monthMode : careFeeMonthModeOf(db, movedIn.fromFacilityId)
   const calculation = chosen
-    ? computeCareFees({ from: chosen.from, to: chosen.to, versions, mode: monthMode, moveIn })
+    ? computeCareFees({ from: chosen.from, to: chosen.to, versions, mode: monthMode, moveIn, oldMode })
     : computeCareFees({ from: yearStart, to: `${year - 1}-12-31`, versions, mode: monthMode })
   // The app keeps no history of the Betreuungsform: hints that it changed in the year (to be confirmed again since a day
   // of the year, or a group change of the year that did not keep it).
