@@ -1,4 +1,4 @@
-import { ageOn } from '#shared/domain/children'
+import { CHILD_GENDER_LABELS, CHILD_GENDERS, ageOn, type ChildGender } from '#shared/domain/children'
 import type { IsoDate } from '#shared/domain/types'
 import { MAX_UPLOAD_BYTES } from '#shared/domain/uploads'
 import type { ChildContactDto, SectionStamp } from '#shared/types/api'
@@ -26,6 +26,20 @@ export function stampText(stamp: SectionStamp): string | null {
   if (!stamp.updatedAt) return null
   return de.children.lastChanged(stamp.updatedBy ?? de.children.unknownUser, formatDateTime(stamp.updatedAt))
 }
+
+/** „keine Angabe“ of „Geschlecht“ in the form (a select item cannot have an empty value); saved as null. */
+export const NO_CHILD_GENDER = 'none'
+export type ChildGenderField = ChildGender | typeof NO_CHILD_GENDER
+
+/** The choices of „Geschlecht“ in the master data: Mädchen, Junge, keine Angabe. */
+export const childGenderItems = (): { label: string; value: ChildGenderField }[] => [
+  ...CHILD_GENDERS.map(gender => ({ label: CHILD_GENDER_LABELS[gender], value: gender })),
+  { label: de.children.noSelection, value: NO_CHILD_GENDER },
+]
+
+/** „Geschlecht“ as the record shows it (a record from before the field: keine Angabe). */
+export const childGenderText = (gender: ChildGender | null | undefined): string =>
+  (gender ? CHILD_GENDER_LABELS[gender] : de.children.noSelection)
 
 /** An empty date field means "no date". */
 export const orNull = (value: string): string | null => (value === '' ? null : value)

@@ -5,6 +5,7 @@ import { parseAudience, storedAudience, type AudienceKey } from '../../shared/do
 import { EVENT_VISIBILITIES } from '../../shared/domain/calendarEvents'
 import { CARE_FEE_MONTH_MODES, type CareFeeLetterContent, type LetterItem, type LetterLayout } from '../../shared/domain/careFees'
 import type { OverviewColumnRef } from '../../shared/domain/childConsents'
+import { CHILD_GENDERS } from '../../shared/domain/children'
 import type { RightsRole } from '../../shared/domain/permissionBundles'
 import { EMPLOYEE_DOCUMENT_FOLDERS } from '../../shared/domain/personnel'
 import { INSPECTION_LOG_ACTIONS, REQUIRED_DOCUMENT_MODES } from '../../shared/domain/requiredDocuments'
@@ -1284,6 +1285,8 @@ export const children = sqliteTable('children', {
   lastName: text('last_name').notNull(),
   firstName: text('first_name').notNull(),
   birthDate: text('birth_date').notNull(),
+  /** „Geschlecht“: Mädchen or Junge; null = keine Angabe. */
+  gender: text('gender', { enum: CHILD_GENDERS }),
   address: text('address').notNull().default(''),
   entryDate: text('entry_date'),
   plannedEntryDate: text('planned_entry_date'),

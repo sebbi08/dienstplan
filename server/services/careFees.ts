@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, max } from 'drizzle-orm'
 import {
-  CARE_FEE_DOCUMENT_TYPE, CARE_FEE_MAX_CENTS, CARE_FEE_MONTH_MODES, CHILD_WORDS, DEFAULT_LETTER_MARGINS, LETTER_ITEMS,
+  CARE_FEE_DOCUMENT_TYPE, CARE_FEE_MAX_CENTS, CARE_FEE_MONTH_MODES, CHILD_WORDS, DEFAULT_LETTER_MARGINS, LETTER_ITEMS, childWordFor,
   LETTER_MARGIN_MAX, LETTER_MARGIN_MIN, LETTER_TEXT_MAX, MONTH_NAMES, careFeeDocumentTitle, computeCareFees, defaultCareFeePeriod,
   defaultLetterAddress, monthSpanLabel, letterFootLines, letterHeadLines, letterInlineLine, type CareFeeLetterContent, type CareFeeMonthMode,
   type ChildWord, type LetterItem, type LetterLayout, type LetterTexts,
@@ -192,7 +192,8 @@ function letterChild(db: Db, viewer: ChildViewer, childId: number, today: IsoDat
  * The computed letter of a child for `year` (children.manage, office; 404 child_not_found as the record): the period
  * from entry, leaving and move days (or `period`, changed by hand: both days in that year, from ≤ to, else 400
  * care_fee_period_invalid), the amounts by the child's Betreuungsform and the facility's month rule, the address from
- * the record, the letter date today and the place and signer of the letter settings.
+ * the record, the child word by the record's „Geschlecht“ (childWordFor), the letter date today and the place and signer of
+ * the letter settings.
  */
 export function careFeeDraft(
   db: Db, viewer: ChildViewer, childId: number, year: number, period: { from: IsoDate; to: IsoDate } | null, today: IsoDate,
@@ -239,7 +240,7 @@ export function careFeeDraft(
   const content: CareFeeLetterContent = {
     year, from: chosen?.from ?? `${year}-01-01`, to: chosen?.to ?? `${year}-12-31`, letterDate: today,
     address: defaultLetterAddress(child.lastName, child.address), salutation: `Sehr geehrte Familie ${child.lastName},`,
-    childWord: 'child', childFirstName: child.firstName, childBirthDate: child.birthDate,
+    childWord: childWordFor(child.gender), childFirstName: child.firstName, childBirthDate: child.birthDate,
     parentTotalCents: calculation.parentTotalCents, monthlyParentCents: calculation.monthlyParentCents,
     mealTotalCents: calculation.mealTotalCents, monthlyMealCents: calculation.monthlyMealCents, mealsIncluded: calculation.mealsIncluded,
     mealsOnTopMonthlyCents: calculation.mealsOnTopMonthlyCents,

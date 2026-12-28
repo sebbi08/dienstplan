@@ -1,4 +1,4 @@
-import { recordStart } from './children'
+import { recordStart, type ChildGender } from './children'
 import { daysInMonth, isValidIsoDate, parseIsoDate, toIsoDate } from './dates'
 import type { IsoDate } from './types'
 
@@ -318,11 +318,16 @@ export function parseEuro(text: string): number | null {
 }
 
 /**
- * How the letter names the child: „Ihre Tochter“, „Ihren Sohn“, „Ihr Kind“. The record stores no gender, so the dialog
- * asks (default „Kind“).
+ * How the letter names the child: „Ihre Tochter“, „Ihren Sohn“, „Ihr Kind“. A new letter starts with the word for the
+ * record's „Geschlecht“ (`childWordFor`); the dialog can change it, and a stored letter keeps its word.
  */
 export const CHILD_WORDS = ['daughter', 'son', 'child'] as const
 export type ChildWord = typeof CHILD_WORDS[number]
+
+/** The word a new letter starts with: Mädchen → „Tochter“, Junge → „Sohn“, keine Angabe → „Kind“. */
+export function childWordFor(gender: ChildGender | null): ChildWord {
+  return gender === 'girl' ? 'daughter' : gender === 'boy' ? 'son' : 'child'
+}
 
 /** The phrases of the letter for the child word: accusative („für Ihre Tochter“) and genitive („Betreuung Ihrer Tochter“). */
 export const CHILD_WORD_PHRASES: Record<ChildWord, { accusative: string; genitive: string }> = {

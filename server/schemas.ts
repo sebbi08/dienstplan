@@ -7,6 +7,7 @@ import { EVENT_VISIBILITIES } from '../shared/domain/calendarEvents'
 import {
   CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, OVERVIEW_FIELD_KEYS, SHEET_COLUMNS_MAX, SHEET_NAME_MAX,
 } from '../shared/domain/childConsents'
+import { CHILD_GENDERS } from '../shared/domain/children'
 import { CHILD_MOVE_BLOCKS } from '../shared/domain/childMoves'
 import { parseChildPrintSections } from '../shared/domain/childPrint'
 import { CHILD_SORTS } from '../shared/domain/childSort'
@@ -714,6 +715,8 @@ const childMasterFields = z.object({
   lastName: z.string().max(100),
   firstName: z.string().max(100),
   birthDate: isoDate,
+  // „Geschlecht“ (null = keine Angabe). Left out = the stored one stays (a new child: keine Angabe).
+  gender: z.enum(CHILD_GENDERS).nullable().optional(),
   address: z.string().max(500),
   groupId: nullableId,
   careTypeId: nullableId,

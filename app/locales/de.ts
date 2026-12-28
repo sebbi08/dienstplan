@@ -2482,7 +2482,7 @@ export const de = {
     lastChanged: (by: string, at: string) => `zuletzt geändert von ${by} am ${at}`,
     triState: { yes: 'ja', no: 'nein', open: 'offen' },
     fields: {
-      lastName: 'Nachname', firstName: 'Vorname', birthDate: 'Geburtsdatum', address: 'Adresse', group: 'Gruppe', careType: 'Betreuungsform',
+      lastName: 'Nachname', firstName: 'Vorname', birthDate: 'Geburtsdatum', gender: 'Geschlecht', address: 'Adresse', group: 'Gruppe', careType: 'Betreuungsform',
       entryDate: 'Eintritt', plannedEntryDate: 'geplanter Eintritt', infoMeetingDate: 'Infogespräch', schoolStartDate: 'voraussichtlicher Schulstart',
       primarySchool: 'Grundschule', schoolDistrict: 'Schulbezirk', keyEducator: 'Bezugserzieher', note: 'Bemerkung',
       name: 'Name', relation: 'Beziehung', phoneHome: 'Telefon privat', phoneMobile: 'Telefon mobil', phoneWork: 'Telefon Arbeit',
@@ -5185,6 +5185,7 @@ export const de = {
     retention_delete_blocked: 'Löschen hat nicht geklappt: Es gibt noch Daten, die darauf verweisen. Es wurde nichts gelöscht.',
     employee_birthday_invalid: 'Bitte einen gültigen Geburtstag (Tag und Monat) angeben.',
     gender_invalid: 'Bitte beim Geschlecht weiblich, männlich, divers oder „keine Angabe“ wählen.',
+    child_gender_invalid: 'Bitte beim Geschlecht Mädchen, Junge oder „keine Angabe“ wählen.',
     // Mitarbeitende → „Listen“.
     staff_list_not_found: 'Diese Liste gibt es nicht (mehr). Lade die Seite neu.',
     staff_list_name_required: 'Bitte gib der Liste einen Namen (höchstens 100 Zeichen).',

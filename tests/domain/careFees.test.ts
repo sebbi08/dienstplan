@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  careFeeLetterParts, careFeeMonthShare, careFeeVersionOn, computeCareFees, defaultCareFeePeriod, defaultLetterAddress, euroInput, formatEuro,
+  careFeeLetterParts, careFeeMonthShare, careFeeVersionOn, childWordFor, computeCareFees, defaultCareFeePeriod, defaultLetterAddress, euroInput, formatEuro,
   letterFootLines, letterHeadLines, letterInlineLine, MONTH_NAMES, monthSpanLabel, parseEuro, type CareFeeLetterContent, type CareFeeVersion, type LetterTexts,
 } from '../../shared/domain/careFees'
 
@@ -9,6 +9,14 @@ const v = (validFrom: string, parent: number, meal: number, mealsIncluded = true
   ({ validFrom, parentFeeCents: parent, mealFeeCents: meal, mealsIncluded })
 /** 509,00 € with 100,00 € meals included, valid since 2024 (the example letter of the facility). */
 const EXAMPLE = [v('2024-09-01', 50900, 10000)]
+
+describe('the child word a new letter starts with', () => {
+  it('follows the Geschlecht of the record: Mädchen → Tochter, Junge → Sohn, keine Angabe → Kind', () => {
+    expect(childWordFor('girl')).toBe('daughter')
+    expect(childWordFor('boy')).toBe('son')
+    expect(childWordFor(null)).toBe('child')
+  })
+})
 
 describe('the price of a day', () => {
   it('takes the latest version starting on or before the day, none before the first', () => {

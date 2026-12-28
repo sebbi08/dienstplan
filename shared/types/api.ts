@@ -7,7 +7,7 @@ import type {
 } from '../domain/careFees'
 import type { OverviewColumnRef } from '../domain/childConsents'
 import type { ChildPrintSection } from '../domain/childPrint'
-import type { AdmissionStatus, ChildStatus } from '../domain/children'
+import type { AdmissionStatus, ChildGender, ChildStatus } from '../domain/children'
 import type { ClosureOnlyContract, ClosureOnlyLeave } from '../domain/closureOnlyLeave'
 import type { DocumentScope } from '../domain/documentTargets'
 import type { EveRule } from '../domain/eveRules'
@@ -227,6 +227,11 @@ export interface ChildMasterInput {
   lastName: string
   firstName: string
   birthDate: IsoDate
+  /**
+   * „Geschlecht“: Mädchen or Junge, null = keine Angabe. Always in a stored record; left out when saving = the stored one
+   * stays (a new child: keine Angabe).
+   */
+  gender?: ChildGender | null
   address: string
   groupId: number | null
   careTypeId: number | null

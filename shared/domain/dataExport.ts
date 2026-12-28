@@ -1,4 +1,5 @@
 import { ACCESS_ACTION_LABELS, ACCESS_DEVICE_LABELS, ACCESS_SUBJECT_LABELS, FOLDER_LOG_LABELS, ROLE_LOG_LABELS } from './accessLog'
+import { CHILD_GENDER_LABELS } from './children'
 import { GENDER_LABELS } from './staffLists'
 
 /**
@@ -300,6 +301,7 @@ export const VALUE_LABELS: Record<string, Record<string, string>> = {
   'leave_requests.kind': { vacation: 'Urlaub', overtime_off: 'Überstundenfrei', training: 'Fortbildung', school: 'Schule' },
   'child_attendance_days.absence': { sick: 'krank', vacation: 'Urlaub', excused: 'entschuldigt' },
   'children.admissionStatus': { waitlist: 'Vormerkung', contract: 'mit Vertrag' },
+  'children.gender': CHILD_GENDER_LABELS,
   'child_ifsg_cases.kind': { sick: 'erkrankt oder Verdacht', carrier: 'Ausscheider', household: 'Erkrankung in der Wohngemeinschaft' },
   '*.kind@forms': { staff: 'Mitarbeitergespräch', child: 'Bogen', team: 'Teamsitzung', accident: 'Unfallanzeige', info: 'Infogespräch', applicant: 'Bewerbung' },
   'forms.state': { draft: 'Entwurf', released: 'freigegeben', submitted: 'abgegeben' },

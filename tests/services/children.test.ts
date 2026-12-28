@@ -10,7 +10,7 @@ import {
   childSchoolCutoff, createChild, getChild, listBirthdays, listChildren, updateChildConsents, updateChildHealth, updateChildMaster,
 } from '../../server/services/children'
 import type { ChildActor } from '../../server/lib/childViewer'
-import { childHealthSchema } from '../../server/schemas'
+import { childCreateSchema, childHealthSchema, childMasterSchema } from '../../server/schemas'
 import { answers, questionId } from '../helpers/consents'
 import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, errorCode } from '../helpers/fixtures'
 
@@ -167,6 +167,30 @@ describe('child records', () => {
         expect(record.stamps[section]).toEqual({ updatedAt: later.toISOString(), updatedBy: 'frau-k' })
       }
       expect(record.stamps.contacts).toEqual({ updatedAt: null, updatedBy: null })
+    })
+
+    it('stores „Geschlecht“: keine Angabe by default, kept when a save leaves it out, refused when unknown', () => {
+      const unset = createChild(db, admin, 1, master(), NOW)
+      expect(getChild(db, admin, unset, TODAY).master.gender).toBeNull()
+      const id = createChild(db, admin, 1, master({ gender: 'girl' }), NOW)
+      expect(getChild(db, admin, id, TODAY).master.gender).toBe('girl')
+      // A page from before the field leaves it out (as `master()` does): the stored one stays.
+      updateChildMaster(db, admin, 1, id, master({ note: 'alt' }), TODAY, NOW)
+      expect(getChild(db, admin, id, TODAY).master).toMatchObject({ gender: 'girl', note: 'alt' })
+      updateChildMaster(db, admin, 1, id, master({ gender: 'boy' }), TODAY, NOW)
+      expect(getChild(db, admin, id, TODAY).master.gender).toBe('boy')
+      updateChildMaster(db, admin, 1, id, master({ gender: null }), TODAY, NOW)
+      expect(getChild(db, admin, id, TODAY).master.gender).toBeNull()
+      const invalid = master({ gender: 'female' as never })
+      expect(errorCode(() => createChild(db, admin, 1, invalid, NOW))).toBe('child_gender_invalid')
+      expect(errorCode(() => updateChildMaster(db, admin, 1, id, invalid, TODAY, NOW))).toBe('child_gender_invalid')
+      expect(getChild(db, admin, id, TODAY).master.gender).toBeNull()
+      // The route's schema: optional, null or one of the two words.
+      const body = { ...master(), baseGroupId: null }
+      expect(childMasterSchema.parse(body).gender).toBeUndefined()
+      expect(childMasterSchema.parse({ ...body, gender: 'girl' }).gender).toBe('girl')
+      expect(childCreateSchema.parse({ ...master(), gender: null }).gender).toBeNull()
+      for (const gender of ['female', 'Mädchen', '', 1]) expect(childMasterSchema.safeParse({ ...body, gender }).success, String(gender)).toBe(false)
     })
 
     it('changes only the answers it is given; keine Angabe removes one', () => {

@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, or } from 'drizzle-orm'
-import { ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, neverStarted, purgeDate, recordStart } from '../../shared/domain/children'
+import { CHILD_GENDERS, ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, neverStarted, purgeDate, recordStart } from '../../shared/domain/children'
 import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import { computedSchoolStart, type SchoolCutoff } from '../../shared/domain/schoolStart'
@@ -150,7 +150,7 @@ export function listPlanned(db: Db, viewer: ChildViewer, today: IsoDate): Planne
 /** The master data; keyEducatorId is the effective one (null when the person left or is no longer in the facility). */
 function masterOf(row: ChildRow, keyEducatorId: number | null): ChildMasterInput {
   return {
-    lastName: row.lastName, firstName: row.firstName, birthDate: row.birthDate, address: row.address,
+    lastName: row.lastName, firstName: row.firstName, birthDate: row.birthDate, gender: row.gender, address: row.address,
     groupId: row.groupId, careTypeId: row.careTypeId, entryDate: row.entryDate, plannedEntryDate: row.plannedEntryDate,
     admissionStatus: row.admissionStatus, waitlistedOn: row.waitlistedOn, infoMeetingDate: row.infoMeetingDate, schoolStartDate: row.schoolStartDate, primarySchool: row.primarySchool,
     schoolDistrict: row.schoolDistrict, keyEducatorId, note: row.note, futureSchoolContactId: row.futureSchoolContactId,
@@ -267,10 +267,10 @@ function checkedDate(value: IsoDate | null): IsoDate | null {
 }
 
 /**
- * Trimmed texts, valid dates, a birth date that is not in the future, group and care type of the facility and a
- * Bezugserzieher from the facility's staff who has not left (400 key_educator_not_found otherwise). A waitlist child
- * has no entry date (400 waitlist_has_entry) and keeps its waitlist date (`storedWaitlistedOn` on an update, else
- * today); a contract child has none.
+ * Trimmed texts, valid dates, a birth date that is not in the future, a „Geschlecht“ of CHILD_GENDERS or none (400
+ * child_gender_invalid), group and care type of the facility and a Bezugserzieher from the facility's staff who has
+ * not left (400 key_educator_not_found otherwise). A waitlist child has no entry date (400 waitlist_has_entry) and
+ * keeps its waitlist date (`storedWaitlistedOn` on an update, else today); a contract child has none.
  */
 function checkedMaster(
   db: Db, facilityId: number, input: ChildMasterInput, today: IsoDate, storedWaitlistedOn: IsoDate | null = null,
@@ -280,6 +280,7 @@ function checkedMaster(
   if (lastName === '' || firstName === '') throw new ServiceError(400, 'name_required')
   const birthDate = checkedDate(input.birthDate)!
   if (birthDate > today) throw new ServiceError(400, 'birth_date_in_future')
+  if (input.gender != null && !(CHILD_GENDERS as readonly string[]).includes(input.gender)) throw new ServiceError(400, 'child_gender_invalid')
   assertGroup(db, facilityId, input.groupId)
   assertCareType(db, facilityId, input.careTypeId)
   if (input.keyEducatorId !== null && !staffOf(db, facilityId, today).some(person => person.id === input.keyEducatorId)) {
@@ -320,6 +321,8 @@ export function createChild(
   assertSchoolStartRight(actor, input.schoolStartDate, null)
   const master = {
     ...checkedMaster(db, facilityId, input, today),
+    // Left out: keine Angabe.
+    gender: input.gender ?? null,
     futureSchoolContactId: checkedFutureSchool(db, facilityId, input.futureSchoolContactId ?? null, null, withProviderSchools(actor)),
   }
   return db.transaction((tx) => {
@@ -360,11 +363,13 @@ export function updateChildMaster(
     throw new ServiceError(400, 'waitlist_after_start')
   }
   const {
-    baseGroupId = storedGroupId, schoolStartDate = row.schoolStartDate, futureSchoolContactId = row.futureSchoolContactId, ...rest
+    baseGroupId = storedGroupId, schoolStartDate = row.schoolStartDate, futureSchoolContactId = row.futureSchoolContactId,
+    // Left out (a page from before the field): the stored „Geschlecht“ stays.
+    gender = row.gender, ...rest
   } = input
   assertSchoolStartRight(actor, schoolStartDate, row.schoolStartDate)
   const fields = {
-    ...rest, schoolStartDate,
+    ...rest, schoolStartDate, gender,
     futureSchoolContactId: checkedFutureSchool(db, facilityId, futureSchoolContactId, row.futureSchoolContactId, withProviderSchools(actor)),
   }
   const groupChosen = fields.groupId !== baseGroupId

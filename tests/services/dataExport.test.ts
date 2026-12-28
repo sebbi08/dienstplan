@@ -550,6 +550,17 @@ describe('the Datenauskunft of a child', () => {
     expect(csv.find(row => row[0] === 'Oma Gerda' || row.includes('Oma Gerda'))).toContain(DATA_EXPORT_MARK_LABELS.others)
   })
 
+  it('holds the Geschlecht of the record, in words in the CSV', async () => {
+    const child = addChild(db, 1, { firstName: 'Lea', lastName: 'Linde' })
+    db.update(schema.children).set({ gender: 'girl' }).where(eq(schema.children.id, child)).run()
+    const { files, area } = await exportOf('child', child)
+    const master = area('stammdaten')
+    expect(master.spalten).toContainEqual({ schluessel: 'gender', name: 'Geschlecht' })
+    expect(master.zeilen).toHaveLength(1)
+    const csv = parseCsv(files.get(master.csv!)!.toString('utf8'))
+    expect(csv[1]![csv[0]!.indexOf('Geschlecht')]).toBe('Mädchen')
+  })
+
   it('escapes the data in the Übersicht', async () => {
     const child = addChild(db, 1, { firstName: 'Lea', lastName: '<script>alert(1)</script>' })
     db.insert(childNotes).values({ childId: child, date: '2026-10-11', text: '<img src=x onerror=alert(1)>', createdAt: AT }).run()

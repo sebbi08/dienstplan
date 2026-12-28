@@ -160,6 +160,17 @@ describe('the letter of a child', () => {
     expect(result.calculation.months).toHaveLength(12)
   })
 
+  it('names the child by the record’s Geschlecht; a stored letter keeps its word', () => {
+    db.update(children).set({ gender: 'girl' }).where(eq(children.id, childId)).run()
+    expect(draft().content.childWord).toBe('daughter')
+    const id = createCareFeeLetter(db, asChildViewer(leitung), childId, letterInput({ childWord: 'child' }), NOW)
+    db.update(children).set({ gender: 'boy' }).where(eq(children.id, childId)).run()
+    expect(draft().content.childWord).toBe('son')
+    expect(getCareFeeLetter(db, asChildViewer(leitung), id, NOW).content.childWord).toBe('child')
+    db.update(children).set({ gender: null }).where(eq(children.id, childId)).run()
+    expect(draft().content.childWord).toBe('child')
+  })
+
   it('follows the entry, the leaving and the facility’s month rule', () => {
     const late = addChild(db, 1, { lastName: 'Mond', entryDate: '2025-09-22', careTypeId })
     expect(draft(late).content.parentTotalCents).toBe(4 * 50900)

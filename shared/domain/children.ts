@@ -8,6 +8,14 @@ export type ChildStatus = 'planned' | 'active' | 'archived'
 export type AdmissionStatus = 'waitlist' | 'contract'
 
 /**
+ * „Geschlecht“ in the child's master data (user decision 2026-12-28): Mädchen or Junge; null = keine Angabe (the default,
+ * also for every record from before the field). The Betreuungskosten-Bescheinigung names the child by it.
+ */
+export const CHILD_GENDERS = ['girl', 'boy'] as const
+export type ChildGender = typeof CHILD_GENDERS[number]
+export const CHILD_GENDER_LABELS: Record<ChildGender, string> = { girl: 'Mädchen', boy: 'Junge' }
+
+/**
  * A waitlist child is always planned. Otherwise archived the day after leaving; active from the entry day on; planned
  * with no or a future entry date.
  */

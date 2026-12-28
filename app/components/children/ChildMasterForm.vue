@@ -4,7 +4,7 @@ import type { AdmissionStatus } from '#shared/domain/children'
 import { computedSchoolStart } from '#shared/domain/schoolStart'
 import type { AgeLimitWarningDto, CapacityWarningDto, ChildMasterInput, ChildMasterUpdateInput, ChildRecordDto, SchoolOptionDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { masterFieldsJson, masterFormDirty, orNull } from '~/utils/children'
+import { NO_CHILD_GENDER, childGenderItems, childGenderText, masterFieldsJson, masterFormDirty, orNull, type ChildGenderField } from '~/utils/children'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { automaticSchoolStart, openSchoolStart, resyncSchoolStart, schoolStartToSave, type SchoolStartInput } from '~/utils/schoolStartForm'
@@ -27,7 +27,7 @@ const creating = !props.child
 const editing = ref(creating)
 const today = todayIso()
 
-const empty = { lastName: '', firstName: '', birthDate: '', address: '', groupId: 0, careTypeId: 0, admissionStatus: 'contract' as AdmissionStatus, waitlistedOn: '', entryDate: '', plannedEntryDate: '', infoMeetingDate: '', schoolStartDate: '', primarySchool: '', schoolDistrict: '', keyEducatorId: 0, note: '', futureSchoolContactId: 0 }
+const empty = { lastName: '', firstName: '', birthDate: '', gender: NO_CHILD_GENDER as ChildGenderField, address: '', groupId: 0, careTypeId: 0, admissionStatus: 'contract' as AdmissionStatus, waitlistedOn: '', entryDate: '', plannedEntryDate: '', infoMeetingDate: '', schoolStartDate: '', primarySchool: '', schoolDistrict: '', keyEducatorId: 0, note: '', futureSchoolContactId: 0 }
 const form = reactive({ ...empty })
 /**
  * The group the form was filled with. It goes along with every save, so the server takes only another group than this
@@ -56,7 +56,7 @@ function reset() {
   schoolStartPrefill.value = ''
   Object.assign(form, master
     ? {
-        ...master, groupId: master.groupId ?? 0, careTypeId: master.careTypeId ?? 0, keyEducatorId: master.keyEducatorId ?? 0,
+        ...master, gender: master.gender ?? NO_CHILD_GENDER, groupId: master.groupId ?? 0, careTypeId: master.careTypeId ?? 0, keyEducatorId: master.keyEducatorId ?? 0,
         futureSchoolContactId: master.futureSchoolContactId ?? 0,
         waitlistedOn: master.waitlistedOn ?? '', entryDate: master.entryDate ?? '', plannedEntryDate: master.plannedEntryDate ?? '',
         infoMeetingDate: master.infoMeetingDate ?? '', schoolStartDate: master.schoolStartDate ?? '',
@@ -113,6 +113,7 @@ const groupItems = computed(() => {
   if (current !== null && !items.some(item => item.value === current)) items.push({ label: groupName(current), value: current, disabled: true })
   return [{ label: de.children.noGroup, value: 0, disabled: false }, ...items]
 })
+const genderItems = childGenderItems()
 const staffItems = computed(() => [{ label: de.children.noKeyEducator, value: 0 }, ...staff.value.map(person => ({ label: person.name, value: person.id }))])
 const careTypeItems = computed(() => [{ label: de.children.noSelection, value: 0 }, ...careTypes.value.map(type => ({ label: type.name, value: type.id }))])
 
@@ -196,6 +197,7 @@ function backToAutomatic() {
 function payload(): ChildMasterInput {
   return {
     lastName: form.lastName, firstName: form.firstName, birthDate: form.birthDate, address: form.address,
+    gender: form.gender === NO_CHILD_GENDER ? null : form.gender,
     // Without the right to read the groups the form keeps the group it was filled with (null for a new child).
     groupId: canPickGroup.value ? form.groupId || null : loadedGroupId,
     careTypeId: form.careTypeId || null,
@@ -296,6 +298,7 @@ const rows = computed<{ label: string; value: string; multiline?: boolean; hint?
   const date = (value: string | null) => (value ? formatDate(value) : '')
   return [
     { label: f.birthDate, value: date(master.birthDate) },
+    { label: f.gender, value: childGenderText(master.gender) },
     { label: f.address, value: master.address, multiline: true },
     ...(showGroup.value ? [{ label: f.group, value: groupName(master.groupId) }] : []),
     { label: f.careType, value: careTypeName(master.careTypeId) ?? '' },
@@ -353,6 +356,7 @@ const rows = computed<{ label: string; value: string; multiline?: boolean; hint?
         <UFormField :label="f.lastName" required><UInput v-model="form.lastName" maxlength="100" class="w-full" required /></UFormField>
         <UFormField :label="f.firstName" required><UInput v-model="form.firstName" maxlength="100" class="w-full" required /></UFormField>
         <UFormField :label="f.birthDate" required><DateTextInput :label="f.birthDate" v-model="form.birthDate" :max="today" class="w-full" required /></UFormField>
+        <UFormField :label="f.gender"><USelect v-model="form.gender" :items="genderItems" class="w-full" /></UFormField>
         <UFormField v-if="showGroup && canPickGroup" :label="f.group"><USelect v-model="form.groupId" :items="groupItems" class="w-full" /></UFormField>
         <UFormField :label="f.careType"><USelect v-model="form.careTypeId" :items="careTypeItems" class="w-full" /></UFormField>
         <UFormField :label="f.address" class="sm:col-span-2"><UTextarea v-model="form.address" :rows="3" maxlength="500" class="w-full" /></UFormField>
