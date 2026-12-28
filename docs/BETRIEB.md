@@ -687,6 +687,12 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   Rest (Wechseltag bis zum 16. = halb, später = nichts). „tagesgenau“: jede ihre Tage. Erkannt wird der Wechsel an
   `child_moves`; die neue Akte rechnet so, wenn der Zeitraum am Wechseltag beginnt (ein von Hand anderer Beginn ist
   ein normaler Eintritt). Das Fenster zeigt in beiden Einrichtungen einen Hinweis mit Datum und der anderen Einrichtung.
+  Geteilt wird nur, wenn der Wechsel einen laufenden Aufenthalt beendet hat (die alte Akte endet am Tag vor dem
+  Wechsel); war das Kind dort schon vorher abgemeldet, zählt die neue Akte einen normalen Eintritt. Allgemein zählt die
+  neue Akte, was die Austrittsregel für den ganzen Aufenthalt im Monat erlaubt, abzüglich des Anteils der alten – geht
+  das Kind im selben Monat, zählen beide zusammen nie mehr, als die Austrittsregel erlaubt. Bei „tagesgenau“ ist der Teil der neuen
+  Akte der Monatsbetrag der Tage bis zu ihrem Ende abzüglich des (gerundeten) Teils der alten, beide ergeben den Betrag
+  auf den Cent.
 - **Briefe** (Einstellungen → Einrichtung → **Briefe**, Leitung und Träger): Name der Einrichtung, Adresse (mehrzeilig),
   Telefon, E-Mail, Internetseite, Bank, IBAN, BIC, freie Zeile, Ort (für „Ort, den …“) und Unterzeichner. Für **Kopf**
   (oben rechts, im oberen Rand), **Absenderzeile** (klein über der Anschrift) und **Fußzeile** (unten im unteren Rand,

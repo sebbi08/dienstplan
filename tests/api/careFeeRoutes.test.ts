@@ -145,6 +145,9 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
     expect(second.documentId).not.toBe(first.documentId)
     const list = await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]
     expect(list.map(letter => letter.id)).toEqual([second.id])
+    // The replaced letter and its copy are logged as deleted.
+    expect(db.select().from(accessLog).all().filter(row => row.action === 'child.change'))
+      .toEqual([expect.objectContaining({ subjectId: childId, objectId: first.id, detail: 'Betreuungskosten-Bescheinigung 2025 ersetzt' })])
   })
 
   it('deletes a letter with its copy for Leitung and Träger only, and logs it', async () => {

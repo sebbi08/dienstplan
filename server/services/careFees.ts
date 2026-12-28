@@ -5,7 +5,7 @@ import {
   defaultLetterAddress, monthSpanLabel, letterFootLines, letterHeadLines, letterInlineLine, type CareFeeLetterContent, type CareFeeMonthMode,
   type ChildWord, type LetterItem, type LetterLayout, type LetterTexts,
 } from '../../shared/domain/careFees'
-import { isValidIsoDate, parseIsoDate, todayIso } from '../../shared/domain/dates'
+import { addDays, isValidIsoDate, parseIsoDate, todayIso } from '../../shared/domain/dates'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
   CareFeeDraftDto, CareFeeLetterDto, CareFeeLetterListItemDto, CareFeeSettingsDto, CareFeeVersionDto, CareFeeVersionInput, LetterSettingsDto,
@@ -212,11 +212,17 @@ export function careFeeDraft(
   const yearStart = `${year}-01-01`
   const yearEnd = `${year}-12-31`
   const inYear = (day: string | null) => day !== null && day >= yearStart && day <= yearEnd
-  const movedIn = db.select({ date: childMoves.date, facility: childMoves.fromFacilityName }).from(childMoves)
-    .where(eq(childMoves.toChildId, childId)).orderBy(desc(childMoves.id)).get()
+  const movedIn = db.select({ date: childMoves.date, facility: childMoves.fromFacilityName, fromChildId: childMoves.fromChildId })
+    .from(childMoves).where(eq(childMoves.toChildId, childId)).orderBy(desc(childMoves.id)).get()
   const movedOut = db.select({ date: childMoves.date, facility: childMoves.toFacilityName }).from(childMoves)
     .where(eq(childMoves.fromChildId, childId)).orderBy(desc(childMoves.id)).get()
-  const moveIn = !!movedIn && !!chosen && chosen.from === movedIn.date
+  // Only a move that ended a running stay is shared: the old record's last day is the day before the move (a child
+  // that had left before is moved as it is, and its new record counts an ordinary entry). The old record deleted since:
+  // shared, as moves are made.
+  const oldLeftOn = movedIn?.fromChildId == null ? undefined
+    : db.select({ leftOn: children.leftOn }).from(children).where(eq(children.id, movedIn.fromChildId)).get()?.leftOn
+  const endedStay = oldLeftOn === undefined || (movedIn !== undefined && oldLeftOn === addDays(movedIn.date, -1))
+  const moveIn = !!movedIn && !!chosen && chosen.from === movedIn.date && endedStay
   const calculation = chosen
     ? computeCareFees({ from: chosen.from, to: chosen.to, versions, mode: monthMode, moveIn })
     : computeCareFees({ from: yearStart, to: `${year - 1}-12-31`, versions, mode: monthMode })
@@ -314,6 +320,12 @@ export function createCareFeeLetter(db: Db, viewer: ChildViewer, childId: number
     return tx.insert(careFeeLetters).values({ childId, year, content, layout, createdBy: viewer.id, createdAt: now.toISOString() })
       .returning({ id: careFeeLetters.id }).get().id
   })
+}
+
+/** The letters of a child for `year` (a new letter with `replace` deletes them: the route logs each). */
+export function careFeeLetterIdsOfYear(db: Db, childId: number, year: number): number[] {
+  return db.select({ id: careFeeLetters.id }).from(careFeeLetters)
+    .where(and(eq(careFeeLetters.childId, childId), eq(careFeeLetters.year, year))).all().map(row => row.id)
 }
 
 /** Deletes a letter with its PDF copy (the document's deletion takes the letter with it). */

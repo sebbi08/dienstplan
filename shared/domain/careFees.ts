@@ -24,7 +24,11 @@ import type { IsoDate } from './types'
  *   starts with the next month (a move on the 1st: the new one counts it, the old one ended the month before);
  * - 'half15': the old record counts its exit as always (last day up to the 15th = half, later = full), the new one the
  *   rest: a move day up to the 16th = half a month (old: last day up to the 15th = half), later = nothing (old: full);
- * - 'daily': each record its own days.
+ * - 'daily': each record its own days; the new record's part is the whole month's amount minus the old record's (rounded
+ *   as the old record rounds it), so the two add up to the month to the cent.
+ * In general the new record counts what the exit rule allows for the whole stay in the month less what the old record
+ * counted – so a child that also leaves in that month never counts more than its exit allows. This holds only for a move
+ * that ended a running stay (the old record's last day is the day before); the caller passes `moveIn` only then.
  */
 export const CARE_FEE_MONTH_MODES = ['full', 'half15', 'daily'] as const
 export type CareFeeMonthMode = typeof CARE_FEE_MONTH_MODES[number]
@@ -101,9 +105,12 @@ export function careFeeMonthShare(mode: CareFeeMonthMode, from: IsoDate, to: Iso
   const end = parseIsoDate(to)
   if (mode === 'daily') return (end.day - start.day + 1) / daysInMonth(start.year, start.month)
   const exitShare = mode === 'full' || end.day > 15 ? 1 : 0.5
-  let entryShare: number
-  if (moveIn) entryShare = start.day === 1 ? 1 : mode === 'half15' && start.day <= 16 ? 0.5 : 0
-  else entryShare = mode === 'full' || start.day <= 15 ? 1 : 0.5
+  if (moveIn) {
+    // The old record's exit on the day before (none on a move on the 1st); together never more than the exit allows.
+    const oldShare = start.day === 1 ? 0 : mode === 'full' || start.day - 1 > 15 ? 1 : 0.5
+    return Math.max(0, exitShare - oldShare)
+  }
+  const entryShare = mode === 'full' || start.day <= 15 ? 1 : 0.5
   return Math.min(entryShare, exitShare)
 }
 
@@ -173,24 +180,36 @@ function monthLine(
     const { year, day: firstDay } = parseIsoDate(from)
     const lastDay = parseIsoDate(to).day
     const length = daysInMonth(year, month)
-    let parent = 0
-    let meal = 0
-    let missing = false
-    let version: CareFeeVersion | null = null
-    for (let day = firstDay; day <= lastDay; day++) {
-      const dayVersion = careFeeVersionOn(versions, toIsoDate(year, month, day))
-      if (!dayVersion) {
-        missing = true
-        continue
+    const sums = (first: number, last: number) => {
+      let parentSum = 0
+      let mealSum = 0
+      let gap = false
+      let lastVersion: CareFeeVersion | null = null
+      for (let day = first; day <= last; day++) {
+        const dayVersion = careFeeVersionOn(versions, toIsoDate(year, month, day))
+        if (!dayVersion) {
+          gap = true
+          continue
+        }
+        lastVersion = dayVersion
+        parentSum += dayVersion.parentFeeCents
+        mealSum += dayVersion.mealFeeCents
       }
-      version = dayVersion
-      parent += version.parentFeeCents
-      meal += version.mealFeeCents
+      return { parentSum, mealSum, gap, lastVersion }
     }
-    return {
-      month, from, to, share, parentCents: Math.round(parent / length), mealCents: Math.round(meal / length),
-      mealsIncluded: version?.mealsIncluded ?? null, missing,
+    const own = sums(firstDay, lastDay)
+    let parentCents = Math.round(own.parentSum / length)
+    let mealCents = Math.round(own.mealSum / length)
+    if (moveIn && firstDay > 1) {
+      // The old record rounded days 1 … firstDay − 1 by themselves: this part is what is left of those days and these.
+      const before = sums(1, firstDay - 1)
+      const together = sums(1, lastDay)
+      if (!before.gap && !own.gap) {
+        parentCents = Math.round(together.parentSum / length) - Math.round(before.parentSum / length)
+        mealCents = Math.round(together.mealSum / length) - Math.round(before.mealSum / length)
+      }
     }
+    return { month, from, to, share, parentCents, mealCents, mealsIncluded: own.lastVersion?.mealsIncluded ?? null, missing: own.gap }
   }
   const version = careFeeVersionOn(versions, monthStart) ?? careFeeVersionOn(versions, from)
   if (!version) return { month, from, to, share, parentCents: 0, mealCents: 0, mealsIncluded: null, missing: true }

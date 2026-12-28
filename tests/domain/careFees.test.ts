@@ -199,11 +199,29 @@ describe('the month of a move between facilities', () => {
     expect(computeCareFees({ from: '2025-03-10', to: '2025-03-31', versions: EXAMPLE, mode: 'half15' }).parentTotalCents).toBe(50900)
   })
 
-  it('„tagesgenau“: each facility its days', () => {
+  it('„tagesgenau“: each facility its days, together the month fee to the cent', () => {
     const { old, moved } = months('daily', '2025-03-20')
     expect(old).toBe(Math.round(50900 * 19 / 31))
-    expect(moved).toBe(Math.round(50900 * 12 / 31))
-    expect(Math.abs(old + moved - 50900)).toBeLessThanOrEqual(1)
+    expect(moved).toBe(50900 - old)
+    for (const month of ['2025-03', '2025-04', '2028-02']) {
+      for (let day = 2; day <= 28; day++) {
+        const split = months('daily', `${month}-${String(day).padStart(2, '0')}`)
+        expect(split.old + split.moved).toBe(50900)
+      }
+    }
+  })
+
+  it('never counts more than the exit allows when the child also leaves in the month it moved in', () => {
+    // Moved in on the 10th, left on the 12th: the whole stay in March ends up to the 15th, so half a month in all.
+    const leave = (mode: 'full' | 'half15', from: string) =>
+      computeCareFees({ from, to: '2025-03-12', versions: EXAMPLE, mode, moveIn: true }).parentTotalCents
+    expect(leave('half15', '2025-03-10')).toBe(0)
+    expect(leave('full', '2025-03-10')).toBe(0)
+    // A move on the 1st: the old record ended in February, the new one counts the exit as always.
+    expect(leave('half15', '2025-03-01')).toBe(25450)
+    expect(leave('full', '2025-03-01')).toBe(50900)
+    // Left after the 15th: old half (until the 9th) + new half = the full month the exit allows.
+    expect(computeCareFees({ from: '2025-03-10', to: '2025-03-20', versions: EXAMPLE, mode: 'half15', moveIn: true }).parentTotalCents).toBe(25450)
   })
 })
 

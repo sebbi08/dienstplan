@@ -255,6 +255,24 @@ describe('the letter of a child', () => {
     expect(before.defaultPeriod).toEqual({ from: '2025-01-01', to: '2025-03-19' })
   })
 
+  it('counts an ordinary entry when the old record had left before the move (no stay was ended)', () => {
+    const other = addFacility(db, 'Kita Mond')
+    const old = addChild(db, other, { lastName: 'Sonne', entryDate: '2024-09-01', leftOn: '2025-02-10', careTypeId })
+    db.update(children).set({ facilitySince: '2025-03-20' }).where(eq(children.id, childId)).run()
+    db.insert(childMoves).values({
+      fromChildId: old, toChildId: childId, fromFacilityId: other, toFacilityId: 1, fromFacilityName: 'Kita Mond', toFacilityName: 'Kita Sonne',
+      date: '2025-03-20', childName: 'Mia Sonne', birthDate: '2023-08-22', protocol: '', createdAt: '2025-03-20T08:00:00Z',
+    }).run()
+    // March is not billed by the old record (it left in February): here it counts by the entry rule.
+    expect(draft().warnings.movedIn).toEqual({ date: '2025-03-20', facility: 'Kita Mond' })
+    expect(draft().content.parentTotalCents).toBe(10 * 50900)
+    setCareFeeMonthMode(db, 1, 'half15')
+    expect(draft().content.parentTotalCents).toBe(9 * 50900 + 25450)
+    // Left on the day before the move: the stay was ended by the move, the month is shared.
+    db.update(children).set({ leftOn: '2025-03-19' }).where(eq(children.id, old)).run()
+    expect(draft().content.parentTotalCents).toBe(9 * 50900)
+  })
+
   it('is for Leitung and Träger in the office only, and never for another facility’s child', () => {
     const traeger = addUser(db, 'traeger', 'provider')
     expect(draft(childId, 2025, null, asChildViewer(traeger)).content.parentTotalCents).toBe(610800)
