@@ -5153,9 +5153,9 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
     gebuchtes Zeitfenster, Tage pro Woche; anlegen, ändern, löschen, solange kein Kind sie hat), ihre **Preise** (gilt ab,
     Elternbeitrag/Monat, Verpflegung/Monat, „Verpflegung im Beitrag enthalten“) und die Regel **„Eintritts- und
     Austrittsmonat“** (voller Monat / ab dem 15. halber Monat / tagesgenau), siehe „Betreuungskosten-Bescheinigung“.
-    - **Wer:** Der **Träger** ändert das in der Karte **jeder** Einrichtung (ohne „Einstellungen für“ umzustellen), die
-      **Leitung** nur in der Karte **ihrer** Einrichtung (der Rest ihrer Karte bleibt zum Lesen). Andere Rollen und das
-      Tablet nicht. Die Routen nennen die Einrichtung in der Adresse (`/api/facilities/‹id›/care-types…`,
+    - **Wer:** Wer das Recht **„Einstellungen der Einrichtung“** hat (voreingestellt die Leitung), ändert das nur in der
+      Karte der **eigenen** Einrichtung (der Rest der Karte bleibt für die Leitung zum Lesen); der **Träger** in der Karte
+      **jeder** Einrichtung (ohne „Einstellungen für“ umzustellen). Ohne dieses Recht und am Tablet nicht. Die Routen nennen die Einrichtung in der Adresse (`/api/facilities/‹id›/care-types…`,
       `/api/facilities/‹id›/care-fees…`, settings.facility): eine andere Einrichtung als die eigene nur mit
       settings.otherFacility (Träger; 404 für eine, die es nicht gibt), sonst 403 – auch mit der Kopfzeile
       „Einstellungen für“. Betreuungsformen und Preise einer anderen Einrichtung sind über die Adresse der eigenen nicht
@@ -5169,7 +5169,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   - **Einrichtung anlegen:** Name und Bundesland; danach öffnet sich die Karte der neuen Einrichtung beim **Kontakt**,
     um Anschrift und Telefon gleich einzutragen.
   - **Die Leitung** sieht nur die Karte ihrer Einrichtung, darin den Kontakt zum Lesen („Diese Angaben pflegt der
-    Träger.“) und ändert dort nur „Betreuungsformen und Kosten“; andere Einrichtungen sind für sie nicht
+    Träger.“) und ändert dort nur „Betreuungsformen und Kosten“ (wie jeder mit dem Recht „Einstellungen der
+    Einrichtung“); andere Einrichtungen sind für sie nicht
     abrufbar.
   - **Darunter** steht die Überschrift **„Einstellungen für ‹Einrichtung›“**: Die folgenden Abschnitte (Öffnungszeiten,
     Tablet) gelten für die bei „Einstellungen für“ gewählte Einrichtung; Löschfristen und Datensicherung stehen auf

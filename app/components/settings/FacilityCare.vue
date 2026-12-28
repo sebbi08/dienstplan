@@ -20,6 +20,8 @@ const feesKey = `facility-care-fees-${props.facilityId}`
 const t = de.careFees.settings
 const toast = useToast()
 const confirm = useConfirm()
+// The prices load while the Betreuungsformen do (awaited below).
+const feesFetch = useFetch<CareFeeSettingsDto>(`${base}/care-fees`, { key: feesKey })
 
 // ---- Betreuungsformen ----
 
@@ -53,7 +55,8 @@ const {
 
 // ---- Prices and the month rule ----
 
-const { data, refresh } = await useFetch<CareFeeSettingsDto>(`${base}/care-fees`, { key: feesKey })
+const { data, refresh } = feesFetch
+await feesFetch
 const { busy, run } = useBusyAction(refresh)
 
 interface Row { validFrom: string; parent: string; meal: string; included: boolean }
@@ -146,14 +149,14 @@ const amountInput = 'w-24 rounded border border-gray-300 px-1 py-0.5 text-right'
     </div>
 
     <div class="space-y-2">
-      <h5 class="text-sm font-medium">{{ de.childSettings.careTypes }}</h5>
-      <p class="text-xs text-gray-500">{{ de.childSettings.careTypesHint }} {{ de.childSettings.daysPerWeekHint }}</p>
+      <h5 class="text-sm font-medium">{{ de.facilityCare.careTypes }}</h5>
+      <p class="text-xs text-gray-500">{{ de.facilityCare.careTypesHint }} {{ de.facilityCare.daysPerWeekHint }}</p>
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead class="text-left text-xs text-gray-500">
             <tr>
               <th :class="cell">{{ de.settings.label }}</th><th :class="cell">{{ de.settings.start }}</th><th :class="cell">{{ de.settings.end }}</th>
-              <th :class="cell">{{ de.childSettings.daysPerWeek }}</th>
+              <th :class="cell">{{ de.facilityCare.daysPerWeek }}</th>
               <th />
             </tr>
           </thead>
@@ -165,7 +168,7 @@ const amountInput = 'w-24 rounded border border-gray-300 px-1 py-0.5 text-right'
               <td :class="cell">
                 <input
                   v-model.number="form.daysPerWeek" type="number" min="1" max="7" step="1" class="w-14 rounded border border-gray-300 px-1 py-0.5"
-                  :aria-label="de.childSettings.daysPerWeek" @keydown.enter="saveType(form)"
+                  :aria-label="de.facilityCare.daysPerWeek" @keydown.enter="saveType(form)"
                 >
               </td>
               <td :class="cell" class="whitespace-nowrap text-right">

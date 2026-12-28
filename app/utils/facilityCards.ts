@@ -56,7 +56,7 @@ export function cardDetails(stateName: string, groupCount: number | null, groupT
  * card, whoever has the facility's settings (the Leitung) only in the card of the facility they work in.
  */
 export function mayEditFacilityCare(can: (key: PermissionKey) => boolean, facilityId: number, ownFacilityId: number | null): boolean {
-  return can('settings.otherFacility') || (can('settings.facility') && facilityId === ownFacilityId)
+  return can('settings.facility') && (can('settings.otherFacility') || facilityId === ownFacilityId)
 }
 
 /** The card the link to „Betreuungsformen und Kosten“ opens: the facility chosen in „Einstellungen für“, else the first. */

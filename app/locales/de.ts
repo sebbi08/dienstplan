@@ -2415,6 +2415,10 @@ export const de = {
     hint: 'Betreuungsformen, Preise und die Regel für den Eintritts- und Austrittsmonat gelten nur für diese Einrichtung.',
     movedHint: 'Betreuungsformen und Kosten legst du bei der Einrichtung an.',
     open: 'Zur Einrichtung',
+    careTypes: 'Betreuungsformen',
+    careTypesHint: 'Die Zeiten geben das gebuchte Zeitfenster an. Betreuungsformen, die noch bei Kindern eingetragen sind, lassen sich nicht löschen.',
+    daysPerWeek: 'Tage pro Woche',
+    daysPerWeekHint: '„Tage pro Woche“ zählt für den Personalschlüssel: Wochenstunden des Kindes = Zeitfenster × Tage.',
   },
   // Kontakt of a facility (settings, area Einrichtung): address, website, Träger, Leitung, phone numbers and e-mails.
   facilityContact: {
@@ -3130,16 +3134,13 @@ export const de = {
     openSections: 'Zu bestätigen',
   },
   childSettings: {
-    careTypes: 'Betreuungsformen', documentTypes: 'Dokumentarten', important: 'wichtig', required: 'für jedes Kind nötig', confidentialDefault: 'vertraulich',
+    documentTypes: 'Dokumentarten', important: 'wichtig', required: 'für jedes Kind nötig', confidentialDefault: 'vertraulich',
     retention: 'Löschfrist für abgemeldete Kinder', retentionYears: 'Jahre nach dem Austritt',
     retentionHint: 'Nach Ablauf dieser Frist darf die Akte eines abgemeldeten Kindes mit allen Daten und Dokumenten gelöscht werden. Die App löscht nichts automatisch: Der Träger löscht von Hand.',
     retentionHintMore: 'Gelöscht wird unter Mehr → Datenschutz & Löschen. Bitte die Frist mit dem Datenschutzbeauftragten abstimmen. Unfallanzeigen bleiben 5 Jahre ab dem Unfall (DGUV Vorschrift 1 § 24 Abs. 6): Gibt es eine jüngere, darf die Akte erst danach gelöscht werden.',
     // Small helper texts of the pages (beyond the agreed wording list above).
-    careTypesHint: 'Die Zeiten geben das gebuchte Zeitfenster an. Betreuungsformen, die noch bei Kindern eingetragen sind, lassen sich nicht löschen.',
     documentTypesHint: 'Wichtige Dokumentarten erscheinen unter Kinder → Kinderakte-Dokumente. „Für jedes Kind nötig“ markiert fehlende Dokumente dort rot. „Vertraulich“ ist die Voreinstellung beim Hochladen.',
     confirmDeleteType: 'Wirklich löschen?',
-    daysPerWeek: 'Tage pro Woche',
-    daysPerWeekHint: '„Tage pro Woche“ zählt für den Personalschlüssel: Wochenstunden des Kindes = Zeitfenster × Tage.',
   },
   /** Einstellungen → Kinder → Einwilligungen & Erlaubnisse: the facility's consent questions. */
   consentSettings: {

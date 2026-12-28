@@ -111,6 +111,8 @@ export function areaAnchorAction(
   if (!id) return { kind: 'none' }
   const moved = MOVED_SECTIONS[id]
   if (moved) return { kind: 'redirect', to: moved }
+  // Other anchors (e.g. #facility-care) belong to the section that shows them.
+  if (!id.startsWith(sectionAnchor(''))) return { kind: 'none' }
   return { kind: 'scroll', id, openFold: foldedKeys.some(key => sectionAnchor(key) === id) }
 }
 
@@ -360,7 +362,9 @@ export function visibleSettingsAreas(viewer: SettingsViewer): VisibleArea[] {
   return SETTINGS_AREAS
     .map((area) => {
       const sections = AREA_SECTIONS[area].filter(section => sectionVisible(section, viewer))
-      const summary = area === 'groups' ? s.groupsSummary : sections.map(section => section.title).join(', ')
+      const summary = area === 'groups'
+        ? s.groupsSummary
+        : sections.flatMap(section => [section.title, ...(section.parts ?? []).map(part => part.title)]).join(', ')
       return { area, title: s.areas[area], path: areaPath(area), sections, summary }
     })
     .filter(entry => entry.sections.length > 0)

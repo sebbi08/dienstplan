@@ -64,6 +64,9 @@ describe('„Betreuungsformen und Kosten“ in the facility cards', () => {
     expect([mayEditFacilityCare(canOf('admin'), 1, 1), mayEditFacilityCare(canOf('admin'), 2, 1), mayEditFacilityCare(canOf('admin'), 1, null)])
       .toEqual([true, false, false])
     for (const role of ['group_lead', 'observer'] as const) expect(mayEditFacilityCare(canOf(role), 1, 1), role).toBe(false)
+    // As on the server: settings.facility is needed in any case, settings.otherFacility only widens it.
+    expect(mayEditFacilityCare(key => key === 'settings.otherFacility', 2, 1)).toBe(false)
+    expect(mayEditFacilityCare(key => key === 'settings.facility', 1, 1)).toBe(true)
   })
 
   it('opens the chosen facility\'s card from the link, otherwise the first', () => {

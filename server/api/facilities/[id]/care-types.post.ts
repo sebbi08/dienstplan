@@ -6,8 +6,9 @@ import { assertFacilityInReach } from '../../../services/facilities'
 export default defineServiceHandler(async (event) => {
   const user = await requirePermission(event, 'settings.facility', { facility: 'none' })
   const { id } = await getValidatedRouterParams(event, idParams.parse)
-  const body = await readValidatedBody(event, careTypeSchema.parse)
   const db = useDb()
+  // The facility first: the answer to another facility never depends on the body.
   assertFacilityInReach(db, user, id)
+  const body = await readValidatedBody(event, careTypeSchema.parse)
   return createCareType(db, id, body)
 })

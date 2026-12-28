@@ -108,8 +108,9 @@ Steuer). Gedruckt wird nur der Text – ihr legt euer Briefpapier ein.
 1. Öffne **Mehr → Einstellungen → Einrichtung → Einrichtungen** und klappe die Karte der Einrichtung auf. Im Teil
    **„Betreuungsformen und Kosten“** trägst du bei jeder Betreuungsform einen Preis ein: **gilt ab**,
    **Elternbeitrag/Monat**, **Verpflegung/Monat** und ob die Verpflegung im Beitrag **enthalten** ist. Ändert sich der
-   Beitrag, legst du einen neuen Preis mit dem Datum an, ab dem er gilt – der alte bleibt für frühere Jahre stehen. Die
-   Leitung ändert das in der Karte ihrer Einrichtung, der Träger in der Karte jeder Einrichtung.
+   Beitrag, legst du einen neuen Preis mit dem Datum an, ab dem er gilt – der alte bleibt für frühere Jahre stehen.
+   Ändern darf das, wer das Recht „Einstellungen der Einrichtung“ hat (voreingestellt die Leitung) – für die eigene
+   Einrichtung; der Träger für alle.
 2. Wähle dort, wie der **Eintritts- und Austrittsmonat** zählt: **voller Monat**, **ab dem 15. halber Monat** (Eintritt
    bis zum 15. = voller Monat, danach halb; Austritt bis zum 15. = halb, danach voll) oder **tagesgenau** (nach
    Kalendertagen). Wechselt ein Kind in eine andere Einrichtung des Trägers, zählt der Monat des Wechsels in beiden

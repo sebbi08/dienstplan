@@ -103,6 +103,10 @@ describe('searchSettings', () => {
     for (const anchor of ['#section-care-types', '#section-care-fees']) {
       expect(areaAnchorAction(anchor, [])).toEqual({ kind: 'redirect', to: FACILITY_CARE_PATH })
     }
+    // The facility cards handle #facility-care themselves; the area page does not scroll for it.
+    expect(areaAnchorAction('#facility-care', [])).toEqual({ kind: 'none' })
+    // The overview tile of the area Einrichtung names it.
+    expect(visibleSettingsAreas(leitung).find(entry => entry.area === 'facility')?.summary).toContain('Betreuungsformen und Kosten')
   })
 
   it('finds Anwesenheit & Essen by „Snack“ and „Essen“', () => {
