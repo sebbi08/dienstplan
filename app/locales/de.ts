@@ -2601,15 +2601,17 @@ export const de = {
     howTo: 'So bereitest du die Datei vor:',
     howToItems: [
       'Eine Zeile pro Kind. In der ersten Zeile stehen die Überschriften (z. B. „Vorname“, „Geburtsdatum“).',
-      'Mehrere Tabellenblätter gehen auch (z. B. „Stammdaten“, „Eltern“, „Gesundheit“): Ein Blatt ist das Hauptblatt mit '
-        + 'einer Zeile pro Kind. Auf den anderen Blättern findet die App das Kind über eine Spalte „Kind-Nummer“ (auf allen '
-        + 'Blättern gleich) oder über Vor- und Nachname, bei gleichen Namen auch das Geburtsdatum. Auf einem Blatt „Eltern“ '
-        + 'darf ein Kind mehrere Zeilen haben – jede Zeile wird eine Bezugsperson.',
+      'Mehrere Tabellenblätter gehen auch (z. B. „Stammdaten“, „Eltern“, „Gesundheit“): Das Hauptblatt hat eine Zeile pro '
+        + 'Kind. Die anderen Blätter brauchen eine Spalte „Kind-Nummer“ (auf allen Blättern gleich) oder Vor- und Nachname '
+        + 'des Kindes.',
+      'Auf einem Blatt „Eltern“ darf ein Kind mehrere Zeilen haben – jede Zeile wird eine Bezugsperson.',
       'Pflicht sind Vorname, Nachname (oder eine Spalte „Name“ mit beidem) und das Geburtsdatum.',
       'Mit einer Spalte „Eintritt“ (Datum der Aufnahme) stehen die Kinder gleich in der Kinderliste. Ohne Eintritt '
         + 'stehen sie unter „Planung“, bis du in der Akte den Eintritt einträgst.',
       'Gruppe und Betreuungsform so schreiben, wie sie in den Einstellungen heißen.',
       'Geschlecht: Mädchen/Junge oder w/m. Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt): ja, nein oder leer.',
+      'Einwilligungen mit „Mama / Papa“ (z. B. Fotos über WhatsApp): „ja (Mama)“, „ja (Mama, Papa)“, „beide“ – oder eigene '
+        + 'Spalten wie „Fotos WhatsApp Mama“ mit x für ja.',
       'Bis zu drei Bezugspersonen, z. B. „Mutter“, „Tel. Mutter“, „Vater“, „Handy Vater“ oder „Bezugsperson 3“. '
         + 'Eine E-Mail-Adresse kommt in die Notiz der Bezugsperson.',
       'Telefonnummern und Postleitzahlen in Excel als Text eingeben, sonst geht die 0 am Anfang verloren.',
@@ -2638,11 +2640,11 @@ export const de = {
     mainSheetHint: 'Aus dem Hauptblatt kommen die Kinder: Nötig sind Vorname und Nachname (oder „Name“) und das Geburtsdatum. '
       + 'Die anderen Blätter ergänzen die Kinder.',
     sheetTabs: 'Blatt', mainBadge: 'Hauptblatt',
-    otherSheetHint: 'Dieses Blatt ergänzt die Kinder des Hauptblatts. Damit die App jede Zeile dem richtigen Kind zuordnet, braucht '
-      + 'es eine Spalte „Kind-Nummer (nur zum Zuordnen)“ – wenn das Hauptblatt auch eine hat – oder Vor- und Nachname des '
-      + 'Kindes (bei gleichen Namen hilft das Geburtsdatum). Ein Kind darf hier mehrere Zeilen haben: Jede Zeile mit '
-      + 'Angaben einer Bezugsperson wird eine eigene Bezugsperson. Steht dieselbe Angabe (z. B. Allergien) auf zwei Blättern '
-      + 'verschieden, ist das ein Fehler in der Vorschau.',
+    otherSheetHint: 'Dieses Blatt ergänzt die Kinder des Hauptblatts. Es braucht eine Spalte „Kind-Nummer (nur zum Zuordnen)“ '
+      + '– wenn das Hauptblatt auch eine hat – oder Vor- und Nachname des Kindes.',
+    otherSheetHintMore: 'Bei gleichen Namen hilft das Geburtsdatum. Ein Kind darf hier mehrere Zeilen haben: Jede Zeile mit '
+      + 'Angaben einer Bezugsperson wird eine eigene Bezugsperson (gleicher Vor- und Nachname ist dieselbe Person). Steht '
+      + 'dieselbe Angabe (z. B. Allergien) auf zwei Blättern verschieden, ist das ein Fehler in der Vorschau.',
     matchByNumber: 'Zuordnung zum Kind: über die Kind-Nummer.',
     matchByName: 'Zuordnung zum Kind: über Vor- und Nachname (und das Geburtsdatum, wenn beide Blätter es haben).',
     sheetProblems: 'Bevor es weitergeht:',
@@ -2664,7 +2666,7 @@ export const de = {
     skippedHint: 'Bitte in der Datei prüfen, z. B. ob der Name genau wie im Hauptblatt geschrieben ist oder die Kind-Nummer stimmt.',
     skippedLine: (sheet: string, line: number) => `Blatt „${sheet}“, Zeile ${line}`,
     fromSheets: (sheets: string) => `ergänzt aus ${sheets}`,
-    skippedMore: (count: number) => `… und ${count} weitere`,
+    skippedOverflow: (count: number) => `… und ${count} weitere`,
     // A Bezugsperson in the preview: name (relation), where from; several rows: merged into one person.
     personNoName: '(ohne Namen)',
     personMerged: (rows: number) => `aus ${rows} Zeilen zusammengeführt`,

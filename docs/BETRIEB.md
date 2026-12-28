@@ -7091,7 +7091,13 @@ nach Namen, Notiz), Bezugsperson 1–3 (Name, Beziehung – ohne Spalte „Mutte
 Überschrift der Namensspalte –, Telefon, Handy, Telefon Arbeit, E-Mail – kommt in die Notiz der Bezugsperson, das Modell
 hat kein E-Mail-Feld –, Abholberechtigt, Sorgeberechtigt), Gesundheit (Allergien, Kinderarzt und Telefon, Masernschutz
 ja/nein oder ein Datum, Datum des Nachweises, Medikamente) und je **sichtbarer** Einwilligungsfrage eine Spalte
-(ja/nein/leer; leer = keine Angabe). Daten: 03.05.2021, 3.5.21, 2021-05-03, 03/05/2021 (Tag zuerst) oder Excel-Datumszellen
+(ja/nein/leer; leer = keine Angabe). **Mama / Papa:** Bei einer Frage mit „Mama / Papa auswählen“ darf die Spalte auch
+„ja (Mama)“, „ja (Mama, Papa)“, „x Papa“, „Mama“, „Papa“ oder „beide“ enthalten (= ja mit den Häkchen), und es gibt je
+Elternteil ein eigenes Feld „Einwilligung: <Frage>: Mama“ / „…: Papa“ (ja/x/1/✓ = angekreuzt, leer oder nein = nicht;
+vorgeschlagen für Überschriften wie „Fotos WhatsApp Mama“, nicht für ein „WhatsApp Mama“, das zwei Fragen meinen
+kann). Ein Häkchen bei leerer Antwort ist ein ja; bei „nein“ ist das Kind rot („Mama / Papa nur bei ja“), ebenso
+„ja (Mama)“ bei einer Frage ohne den Schalter. Die Vorschau zeigt sie unter „Angaben“ („Fotos WhatsApp: ja (Mama)“),
+angelegt wird wie in der Akte (`updateChildConsents` mit `mother` / `father`). Daten: 03.05.2021, 3.5.21, 2021-05-03, 03/05/2021 (Tag zuerst) oder Excel-Datumszellen
 (auch das Datumssystem 1904); zweistellige Jahre bis zehn Jahre voraus in diesem Jahrhundert. Eine Datumszahl in einer
 Zelle **ohne** Datumsformat wird immer nach dem Datumssystem 1900 gelesen (in einer alten Mac-Datei mit 1904 wäre sie
 vier Jahre daneben – selten; die Zelle als Datum formatieren). Telefonnummern, die Excel als Zahl speichert, haben ihre

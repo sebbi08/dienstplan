@@ -35,6 +35,9 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
 - Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt, Sorgeberechtigt): **ja**, **nein** oder leer (leer =
   keine Angabe). Die E-Mail einer Bezugsperson steht danach in ihrer Notiz (die Bezugsperson hat kein eigenes
   E-Mail-Feld).
+- **Mama / Papa** (z. B. bei „Fotos über WhatsApp“): Schreib in die Spalte „ja (Mama)“, „ja (Mama, Papa)“, „Papa“
+  oder „beide“ – oder mach je Elternteil eine eigene Spalte, z. B. „Fotos WhatsApp Mama“ und „Fotos WhatsApp Papa“,
+  mit einem x für ja. Mama / Papa geht nur zusammen mit einem ja.
 - Telefonnummern und Postleitzahlen gibst du in Excel als Text ein – als Zahl geht die 0 am Anfang verloren.
 
 **Mehrere Tabellenblätter:** Stehen die Angaben in einer Excel-Datei auf verschiedenen Blättern – z. B. „Stammdaten“,

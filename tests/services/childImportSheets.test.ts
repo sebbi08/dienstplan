@@ -341,6 +341,55 @@ describe('children from several sheets', () => {
     expect([many.skipped.length, many.skippedCount, many.skipped[199]!.line]).toEqual([200, 250, 201])
   })
 
+  it('takes „Mama / Papa“ behind a ja: from the consent column („ja (Mama)“, „beide“) or a column per parent', async () => {
+    const contact = questionId(db, 1, 'whatsappContact')
+    const photos = questionId(db, 1, 'whatsappPhotos')
+    // The file's suggestion: „Fotos WhatsApp Mama“ is the tick of that question; Sonnencreme asks no parents.
+    const file = await readChildImportFile(db, 1, {
+      filename: 'k.xlsx',
+      data: testWorkbook([{ name: 'Kinder', rows: [['Vorname', 'Nachname', 'Geburtsdatum', 'Kontakt WhatsApp', 'Fotos WhatsApp', 'Fotos WhatsApp Mama', 'Kontakt WhatsApp (Papa)'], ['Mia', 'Sonne', '03.05.2021']] }]),
+    }, NOW)
+    expect(file.sheets[0]!.mapping).toEqual(['firstName', 'lastName', 'birthDate', `consent:${contact}`, `consent:${photos}`, `consent:${photos}:mother`, `consent:${contact}:father`])
+    expect(file.fields.filter(field => field.key.endsWith(':mother')).map(field => field.label)).toEqual(['Einwilligung: Kontakt WhatsApp: Mama', 'Einwilligung: Fotos WhatsApp: Mama'])
+
+    const main = sheet('Kinder', [
+      ['Vorname', 'firstName'], ['Nachname', 'lastName'], ['Geburtsdatum', 'birthDate'], ['Eintritt', 'entryDate'],
+      ['Kontakt WhatsApp', `consent:${contact}`], ['Fotos WhatsApp', `consent:${photos}`], ['Fotos WhatsApp Mama', `consent:${photos}:mother`],
+      ['Fotos WhatsApp Papa', `consent:${photos}:father`], ['Sonnencreme', `consent:${sunscreen}`],
+    ], [
+      ['Mia', 'Sonne', '03.05.2021', '01.09.2024', 'ja (Mama, Papa)', 'ja', 'x'],
+      ['Ben', 'Mond', '10.01.2022', '01.09.2024', 'Papa', '', '', '✓', 'ja'],
+      ['Lea', 'Stern', '02.02.2021', '01.09.2024', 'beide', 'nein'],
+      ['Ida', 'Berg', '01.02.2022', '01.09.2024', 'nein', 'nein', 'x'],
+      ['Kai', 'Wind', '01.01.2022', '01.09.2024', 'nein (Mama)', 'ja', 'vielleicht'],
+      ['Tom', 'Tal', '01.03.2022', '01.09.2024', '', '', '', '', 'ja (Mama)'],
+    ])
+    const rows = preview(input(main)).rows
+    expect(rows.map(row => [row.name, row.status, row.problems, row.filled])).toEqual([
+      ['Mia Sonne', 'ok', [], ['2 Einwilligungen', 'Kontakt WhatsApp: ja (Mama, Papa)', 'Fotos WhatsApp: ja (Mama)']],
+      ['Ben Mond', 'ok', [], ['3 Einwilligungen', 'Kontakt WhatsApp: ja (Papa)', 'Fotos WhatsApp: ja (Papa)']],
+      ['Lea Stern', 'ok', [], ['2 Einwilligungen', 'Kontakt WhatsApp: ja (Mama, Papa)']],
+      ['Ida Berg', 'error', ['Einwilligung „Fotos WhatsApp“: Mama / Papa nur bei ja (hier steht „nein“)'], ['1 Einwilligung']],
+      ['Kai Wind', 'error', [
+        'Einwilligung „Kontakt WhatsApp“ „nein (Mama)“: bitte ja oder nein (bei ja auch mit Mama / Papa)',
+        'Einwilligung: Fotos WhatsApp: Mama „vielleicht“: bitte ja oder leer',
+      ], []],
+      ['Tom Tal', 'error', ['Einwilligung „Sonnenschutz“ „ja (Mama)“: Mama / Papa wird bei dieser Frage nicht gefragt (einschaltbar unter Einstellungen → Kinder → Einwilligungen)'], []],
+    ])
+    commit(input(main), [0, 1, 2])
+    const [mia, ben, lea] = created()
+    expect([mia!.consents[contact], mia!.consents[photos], mia!.consentParents]).toEqual([
+      true, true, { [contact]: { mother: true, father: true }, [photos]: { mother: true, father: false } },
+    ])
+    expect([ben!.consents[contact], ben!.consents[photos], ben!.consents[sunscreen], ben!.consentParents]).toEqual([
+      true, true, true, { [contact]: { mother: false, father: true }, [photos]: { mother: false, father: true } },
+    ])
+    expect([lea!.consents[photos], lea!.consentParents]).toEqual([false, { [contact]: { mother: true, father: true } }])
+    // A tick column of a question that asks no parents is no field.
+    const wrong = { ...main, mapping: main.mapping.map(field => (field === `consent:${photos}:father` ? `consent:${sunscreen}:father` : field)) }
+    expect(failure(() => preview(input(wrong)))).toEqual({ status: 400, code: 'child_import_mapping_invalid' })
+  })
+
   it('remembers the assignment by heading – a sheet of Bezugspersonen apart –, never a sheet\'s name, and suggests it next time', async () => {
     // A key with a sheet's name (as a version before kept it) is dropped.
     writeSetting(db, 'child_import_mapping:1', JSON.stringify([['miasonne|vorname', 'firstName'], ['rufname', 'firstName']]))

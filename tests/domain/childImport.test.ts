@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   INVALID, childImportFields, contactSheetKey, defaultMainSheet, excelSerialToIso, foldHeading, importSheetProblems, isContactSheetName, missingImportFields,
-  isRememberedKey, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading, sheetMatchMode, splitFullName,
+  isRememberedKey, parseConsentAnswer, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading, sheetMatchMode, splitFullName,
   suggestChildImportMapping, type ChildImportQuestion,
 } from '../../shared/domain/childImport'
 
@@ -148,6 +148,35 @@ describe('several sheets', () => {
     ])
     // Elsewhere a plain „Name“ is the child's, „Telefon“ nobody's.
     expect(suggestChildImportMapping(['Name', 'Telefon'], [], {}, 'Gesundheit').mapping).toEqual(['fullName', null])
+  })
+
+  it('reads „Mama / Papa“ behind a ja and suggests the tick columns of a question that asks it', () => {
+    expect(['ja', 'x', 'nein', '', 'ja (Mama)', 'x Papa', 'Mama', 'Papa', 'beide', 'Mama und Papa', 'ja (Mama, Papa)', '✓ (Vater)', 'nein (Mama)', 'Oma', 'vielleicht']
+      .map(parseConsentAnswer)).toEqual([
+      { value: true, mother: false, father: false }, { value: true, mother: false, father: false }, { value: false, mother: false, father: false }, null,
+      { value: true, mother: true, father: false }, { value: true, mother: false, father: true }, { value: true, mother: true, father: false },
+      { value: true, mother: false, father: true }, { value: true, mother: true, father: true }, { value: true, mother: true, father: true },
+      { value: true, mother: true, father: true }, { value: true, mother: false, father: true }, INVALID, INVALID, INVALID,
+    ])
+    const questions: ChildImportQuestion[] = [
+      { id: 4, text: 'Kontaktaufnahme über WhatsApp', short: 'Kontakt WhatsApp', parentsChoice: true },
+      { id: 5, text: 'Fotos über WhatsApp versenden', short: 'Fotos WhatsApp', parentsChoice: true },
+      { id: 6, text: 'Fotos über Signal versenden', short: 'Fotos Signal' },
+    ]
+    expect(parseImportField('consent:5:mother')).toEqual({ kind: 'consentParent', questionId: 5, parent: 'mother' })
+    expect(parseImportField('consent:5:oma')).toBeNull()
+    expect(childImportFields(questions).filter(field => field.group === 'Einwilligungen').map(field => field.key)).toEqual([
+      'consent:4', 'consent:4:mother', 'consent:4:father', 'consent:5', 'consent:5:mother', 'consent:5:father', 'consent:6',
+    ])
+    const headings = [
+      'Fotos WhatsApp Mama', 'Kontaktaufnahme über WhatsApp für Papa', 'Fotos Signal Mama', 'WhatsApp Mama', 'Tel. Mutter', 'Fotos WhatsApp',
+      'WhatsApp Kontakt (Mama)', 'Kontakt Vater',
+    ]
+    // „WhatsApp Mama“ names two questions, Signal asks no parents, „Kontakt Vater“ is no question: no guess. „Tel.
+    // Mutter“ stays the Bezugsperson's.
+    expect(suggestChildImportMapping(headings, questions).mapping).toEqual([
+      'consent:5:mother', 'consent:4:father', null, null, 'contact1.phoneHome', 'consent:5', 'consent:4:mother', null,
+    ])
   })
 
   it('remembers by heading – on a sheet of Bezugspersonen by heading on such a sheet –, never by a sheet\'s name', () => {

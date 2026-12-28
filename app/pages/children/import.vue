@@ -376,10 +376,10 @@ const td = 'px-2 py-1.5 align-top'
       <template v-if="shown">
         <p class="text-sm font-medium">{{ t.fileRead(several ? shown.sheet.name : file.fileName, shown.table.rows.length) }}</p>
         <p class="text-sm text-gray-600">{{ t.mapHint }}</p>
-        <p v-if="several && shown.index !== mainSheet" class="rounded bg-gray-50 px-3 py-2 text-sm text-gray-700 ring-1 ring-gray-200">
-          {{ t.otherSheetHint }}
-          <span v-if="matchMode" class="mt-1 block font-medium">{{ matchMode === 'number' ? t.matchByNumber : t.matchByName }}</span>
-        </p>
+        <div v-if="several && shown.index !== mainSheet" class="rounded bg-gray-50 px-3 py-2 text-sm text-gray-700 ring-1 ring-gray-200">
+          <MoreHint :text="t.otherSheetHint" :more="t.otherSheetHintMore" />
+          <p v-if="matchMode" class="mt-1 font-medium">{{ matchMode === 'number' ? t.matchByNumber : t.matchByName }}</p>
+        </div>
         <p v-if="shown.sheet.remembered" class="rounded bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-200">{{ t.remembered }}</p>
         <p v-if="shown.sheet.headingsLookLikeData && !firstRowIsChild[shown.index]" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
           {{ t.headingsLookLikeData }}
@@ -444,7 +444,7 @@ const td = 'px-2 py-1.5 align-top'
         <p class="text-xs">{{ t.skippedHint }}</p>
         <ul class="max-h-48 list-disc space-y-0.5 overflow-auto pl-5 text-xs">
           <li v-for="row in preview.skipped" :key="`${row.sheet}-${row.line}`">{{ t.skippedLine(row.sheet, row.line) }}: {{ row.reason }}</li>
-          <li v-if="preview.skippedCount > preview.skipped.length">{{ t.skippedMore(preview.skippedCount - preview.skipped.length) }}</li>
+          <li v-if="preview.skippedCount > preview.skipped.length">{{ t.skippedOverflow(preview.skippedCount - preview.skipped.length) }}</li>
         </ul>
       </div>
       <div class="flex flex-wrap items-center gap-2">

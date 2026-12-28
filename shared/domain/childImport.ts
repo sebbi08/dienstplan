@@ -71,13 +71,18 @@ export type ChildImportContactPart = typeof CHILD_IMPORT_CONTACT_PARTS[number]
 export type ChildImportHealthField = typeof CHILD_IMPORT_HEALTH_FIELDS[number]
 
 /**
- * A field a column can become: a master or health field, a part of Bezugsperson 1–3 (`contact2.phoneMobile`) or a
- * consent question of the facility (`consent:<id>`).
+ * A field a column can become: a master or health field, a part of Bezugsperson 1–3 (`contact2.phoneMobile`), a
+ * consent question of the facility (`consent:<id>`) or, for a question with „Mama / Papa auswählen“, its tick for one
+ * of the parents (`consent:<id>:mother`, `consent:<id>:father`).
  */
 export type ChildImportField = string
 
 export const contactField = (slot: number, part: ChildImportContactPart): ChildImportField => `contact${slot}.${part}`
 export const consentField = (questionId: number): ChildImportField => `consent:${questionId}`
+/** The tick „Mama“ or „Papa“ behind a ja of a question with parentsChoice. */
+export type ConsentParent = 'mother' | 'father'
+export const consentParentField = (questionId: number, parent: ConsentParent): ChildImportField => `consent:${questionId}:${parent}`
+const PARENT_WORDS: Record<ConsentParent, string> = { mother: 'Mama', father: 'Papa' }
 
 const MASTER_LABELS: Record<ChildImportMasterField, string> = {
   firstName: 'Vorname',
@@ -115,8 +120,11 @@ const HEALTH_LABELS: Record<ChildImportHealthField, string> = {
   medications: 'Medikamente',
 }
 
-/** A consent question of the facility as the import offers it (hidden questions are not offered). */
-export interface ChildImportQuestion { id: number; text: string; short: string }
+/**
+ * A consent question of the facility as the import offers it (hidden questions are not offered); `parentsChoice`: a
+ * ja may say for whom of the parents it is given („Mama / Papa auswählen“).
+ */
+export interface ChildImportQuestion { id: number; text: string; short: string; parentsChoice?: boolean }
 
 /** A field for the select „wird zu …“: its key, its name and the heading of its part of the list. */
 export interface ChildImportFieldOption {
@@ -138,6 +146,12 @@ export function childImportFields(questions: readonly ChildImportQuestion[]): Ch
   for (const key of CHILD_IMPORT_HEALTH_FIELDS) fields.push({ key, label: HEALTH_LABELS[key], group: 'Gesundheit' })
   for (const question of questions) {
     fields.push({ key: consentField(question.id), label: `Einwilligung: ${questionName(question)}`, group: 'Einwilligungen' })
+    if (!question.parentsChoice) continue
+    for (const parent of ['mother', 'father'] as const) {
+      fields.push({
+        key: consentParentField(question.id, parent), label: `Einwilligung: ${questionName(question)}: ${PARENT_WORDS[parent]}`, group: 'Einwilligungen',
+      })
+    }
   }
   return fields
 }
@@ -155,6 +169,7 @@ export type ParsedImportField =
   | { kind: 'health'; key: ChildImportHealthField }
   | { kind: 'contact'; slot: number; part: ChildImportContactPart }
   | { kind: 'consent'; questionId: number }
+  | { kind: 'consentParent'; questionId: number; parent: ConsentParent }
 
 export function parseImportField(field: string): ParsedImportField | null {
   if ((CHILD_IMPORT_MASTER_FIELDS as readonly string[]).includes(field)) return { kind: 'master', key: field as ChildImportMasterField }
@@ -166,8 +181,11 @@ export function parseImportField(field: string): ParsedImportField | null {
     if (slot <= CHILD_IMPORT_LIMITS.maxContacts && CHILD_IMPORT_CONTACT_PARTS.includes(part)) return { kind: 'contact', slot, part }
     return null
   }
-  const consent = /^consent:([1-9]\d{0,9})$/.exec(field)
-  return consent ? { kind: 'consent', questionId: Number(consent[1]) } : null
+  const consent = /^consent:([1-9]\d{0,9})(?::(mother|father))?$/.exec(field)
+  if (!consent) return null
+  return consent[2]
+    ? { kind: 'consentParent', questionId: Number(consent[1]), parent: consent[2] as ConsentParent }
+    : { kind: 'consent', questionId: Number(consent[1]) }
 }
 
 // ---- suggestions --------------------------------------------------------------
@@ -287,6 +305,29 @@ function consentSuggestion(heading: string, questions: readonly ChildImportQuest
   return candidates.length === 1 ? consentField(candidates[0]!.id) : null
 }
 
+/** Words of a heading that name one of the parents (for the ticks of a consent question). */
+const PARENT_HEADING: readonly [RegExp, ConsentParent][] = [[/mama|mutter|mami|mutti/, 'mother'], [/papa|vater|papi|vati/, 'father']]
+
+/**
+ * The tick „Mama“ or „Papa“ a heading names („Fotos WhatsApp Mama“, „Kontakt WhatsApp (Papa)“): one parent's word and,
+ * without it, exactly one question asking for the parents – its text, or every word of its short name in any order
+ * („WhatsApp Kontakt“) – the tick's field, else `{ field: null }` (no guess: such a column holds ticks, not an answer;
+ * „WhatsApp Mama“ names two questions); null when the heading names no parent.
+ */
+function consentParentSuggestion(heading: string, questions: readonly ChildImportQuestion[]): { field: ChildImportField | null } | null {
+  const named = PARENT_HEADING.filter(([word]) => word.test(heading))
+  if (named.length !== 1) return null
+  const [word, parent] = named[0]!
+  const rest = heading.replace(word, '').replace(/^fuer|fuer$/, '')
+  if (rest === '') return null
+  const asked = questions.filter((question) => {
+    if (!question.parentsChoice) return false
+    const words = question.short.split(/[\s\-/]+/).map(foldHeading).filter(part => part.length >= 3)
+    return rest === foldHeading(question.text) || (words.length > 0 && words.every(part => rest.includes(part)))
+  })
+  return { field: asked.length === 1 ? consentParentField(asked[0]!.id, parent) : null }
+}
+
 /** The field a heading would become by its words alone (null: none). */
 function wordSuggestion(heading: string, questions: readonly ChildImportQuestion[], hasFirstName: boolean): ChildImportField | null {
   if (heading === '') return null
@@ -294,7 +335,10 @@ function wordSuggestion(heading: string, questions: readonly ChildImportQuestion
   if (hasFirstName && ['name', 'namekind', 'namedeskindes', 'kindname'].includes(heading)) return 'lastName'
   for (const key of CHILD_IMPORT_MASTER_FIELDS) if (MASTER_SYNONYMS[key].includes(heading)) return key
   for (const key of CHILD_IMPORT_HEALTH_FIELDS) if (HEALTH_SYNONYMS[key].includes(heading)) return key
-  return contactSuggestion(heading) ?? consentSuggestion(heading, questions)
+  const contact = contactSuggestion(heading)
+  if (contact) return contact
+  const tick = consentParentSuggestion(heading, questions)
+  return tick ? tick.field : consentSuggestion(heading, questions)
 }
 
 /**
@@ -496,6 +540,34 @@ export function parseYesNo(text: string): boolean | null | typeof INVALID {
   if (YES.has(folded)) return true
   if (NO.has(folded)) return false
   return INVALID
+}
+
+const MOTHER_WORDS = new Set(['mama', 'mutter', 'mami', 'mutti'])
+const FATHER_WORDS = new Set(['papa', 'vater', 'papi', 'vati'])
+const BOTH_WORDS = new Set(['beide', 'beiden', 'beides', 'eltern', 'beideeltern'])
+const FILLER_WORDS = new Set(['und', 'fuer', 'gilt', 'nur'])
+
+/** An answer of a consent column: ja/nein and, behind a ja, for whom of the parents. */
+export interface ImportConsentAnswer { value: boolean; mother: boolean; father: boolean }
+
+/**
+ * A consent column's value: ja/nein as parseYesNo reads it, or a ja with the parents – „ja (Mama, Papa)“, „x Papa“,
+ * „Mama“, „Papa“, „beide“, „Mama und Papa“ (a parent without ja is a ja). null when empty; INVALID otherwise (also
+ * „nein (Mama)“).
+ */
+export function parseConsentAnswer(text: string): ImportConsentAnswer | null | typeof INVALID {
+  const plain = parseYesNo(text)
+  if (plain !== INVALID) return plain === null ? null : { value: plain, mother: false, father: false }
+  let mother = false
+  let father = false
+  for (const token of text.normalize('NFC').split(/[\s(),;/+&:.]+/).filter(Boolean)) {
+    const word = foldHeading(token)
+    if (MOTHER_WORDS.has(word)) mother = true
+    else if (FATHER_WORDS.has(word)) father = true
+    else if (BOTH_WORDS.has(word)) mother = father = true
+    else if (!FILLER_WORDS.has(word) && parseYesNo(token) !== true) return INVALID
+  }
+  return mother || father ? { value: true, mother, father } : INVALID
 }
 
 const GIRL = new Set(['w', 'weiblich', 'maedchen', 'madchen', 'f', 'female', 'girl', 'tochter'])

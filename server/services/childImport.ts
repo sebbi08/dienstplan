@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm'
+import { parentsText } from '../../shared/domain/childConsents'
 import {
   CHILD_IMPORT_KEY_FIELDS, CHILD_IMPORT_LIMITS, INVALID, childImportFields, columnName, contactField, headingLooksLikeValue, contactGroupLabel,
-  foldHeading, foldName, importSheetProblems, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading,
+  consentField, consentParentField, foldHeading, foldName, importSheetProblems, parseConsentAnswer, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading,
   contactSheetKey, isContactSheetName, isRememberedKey, sheetMatchMode, splitFullName, suggestChildImportMapping, missingImportFields,
   type ChildImportContactPart, type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto,
   type ChildImportPersonDto, type ChildImportQuestion, type ChildImportResultDto, type ChildImportRowDto, type ChildImportSheetDto, type ChildImportSheetInput,
@@ -181,7 +182,7 @@ export async function readChildImportFile(
 /** The facility's consent questions the import offers: the visible ones (a hidden one can no longer be answered yes). */
 function importQuestions(db: Db, facilityId: number): ChildImportQuestion[] {
   return consentQuestionsOf(db, facilityId).filter(question => !question.hidden)
-    .map(question => ({ id: question.id, text: question.text, short: question.short }))
+    .map(question => ({ id: question.id, text: question.text, short: question.short, parentsChoice: question.parentsChoice }))
 }
 
 // ---- the remembered assignment --------------------------------------------------
@@ -278,6 +279,7 @@ function checkedInput(input: ChildImportInput, questions: readonly ChildImportQu
     throw new ServiceError(400, 'invalid_input')
   }
   const questionIds = new Set(questions.map(question => question.id))
+  const parentQuestionIds = new Set(questions.filter(question => question.parentsChoice).map(question => question.id))
   let rows = 0
   let cells = 0
   const sheets = input.sheets.map((sheet): CheckedSheet => {
@@ -291,7 +293,8 @@ function checkedInput(input: ChildImportInput, questions: readonly ChildImportQu
     sheet.mapping.forEach((field, index) => {
       if (field === null) return
       const parsed = parseImportField(field)
-      if (!parsed || (parsed.kind === 'consent' && !questionIds.has(parsed.questionId)) || columns.has(field)) {
+      if (!parsed || (parsed.kind === 'consent' && !questionIds.has(parsed.questionId))
+        || (parsed.kind === 'consentParent' && !parentQuestionIds.has(parsed.questionId)) || columns.has(field)) {
         throw new ServiceError(400, 'child_import_mapping_invalid')
       }
       columns.set(field, index)
@@ -347,6 +350,12 @@ function sameValue(kind: ValueKind, a: string, b: string, today: IsoDate): boole
     // „Masernschutz“ may hold its date.
     if (x !== INVALID && y !== INVALID) return x === y
   }
+  else if (kind === 'consent') {
+    // „ja (Mama)“ = „x Mama“; „ja“ and „ja (Mama)“ are not the same answer.
+    const x = parseConsentAnswer(a)
+    const y = parseConsentAnswer(b)
+    if (x !== INVALID && y !== INVALID) return x?.value === y?.value && x?.mother === y?.mother && x?.father === y?.father
+  }
   else if (kind === 'gender') {
     const [x, y] = [parseImportGender(a), parseImportGender(b)]
     if (x !== INVALID && y !== INVALID) return x === y
@@ -354,11 +363,13 @@ function sameValue(kind: ValueKind, a: string, b: string, today: IsoDate): boole
   return foldName(a) === foldName(b)
 }
 
-type ValueKind = 'date' | 'yesNo' | 'gender' | 'text'
+type ValueKind = 'date' | 'yesNo' | 'consent' | 'gender' | 'text'
 
 function valueKind(field: ChildImportField): ValueKind {
   if (DATE_FIELDS.has(field)) return 'date'
-  if (YES_NO_FIELDS.has(field) || field.startsWith('consent:')) return 'yesNo'
+  const parsed = field.startsWith('consent:') ? parseImportField(field) : null
+  if (parsed?.kind === 'consent') return 'consent'
+  if (YES_NO_FIELDS.has(field) || parsed?.kind === 'consentParent') return 'yesNo'
   return field === 'gender' ? 'gender' : 'text'
 }
 
@@ -436,9 +447,10 @@ function matchRows(sheets: readonly CheckedSheet[], main: number, today: IsoDate
     const hasNames = sheet.columns.has('fullName') || (sheet.columns.has('firstName') && sheet.columns.has('lastName'))
     sheet.rows.forEach((_, index) => {
       const row = sheetRow(sheets, sheetIndex, index)
-      const skip = (kind: 'none' | 'several', reason: string) => {
+      // The reason is written only for the rows listed (a row of several children names all their lines).
+      const skip = (kind: 'none' | 'several', reason: () => string) => {
         skippedCount++
-        if (skipped.length < L.maxSkippedListed) skipped.push({ sheet: sheetName(sheet), line: row.line, kind, reason })
+        if (skipped.length < L.maxSkippedListed) skipped.push({ sheet: sheetName(sheet), line: row.line, kind, reason: reason() })
       }
       const { firstName, lastName } = hasNames ? rowNames(sheet, row) : { firstName: '', lastName: '' }
       const named = firstName !== '' && lastName !== ''
@@ -447,30 +459,33 @@ function matchRows(sheets: readonly CheckedSheet[], main: number, today: IsoDate
       const number = mode === 'number' ? numberKey(row.value('childNumber')) : ''
       if (number !== '') {
         candidates = byNumber.get(number) ?? []
-        if (candidates.length === 0) return skip('none', `Kind-Nummer „${row.value('childNumber')}“ steht nicht im Hauptblatt`)
+        if (candidates.length === 0) return skip('none', () => `Kind-Nummer „${row.value('childNumber')}“ steht nicht im Hauptblatt`)
         if (candidates.length === 1 && named && nameKey(firstName, lastName) !== nameKey(people[candidates[0]!]!.firstName, people[candidates[0]!]!.lastName)) {
           const person = people[candidates[0]!]!
           nearly(candidates[0]!, `${where(sheet, row.line)} hat die Kind-Nummer, aber den Namen ${shown} – nicht übernommen`)
-          return skip('none', `Kind-Nummer „${row.value('childNumber')}“ ist im Hauptblatt ${person.firstName} ${person.lastName}, hier steht ${shown}`)
+          return skip('none', () => `Kind-Nummer „${row.value('childNumber')}“ ist im Hauptblatt ${person.firstName} ${person.lastName}, hier steht ${shown}`)
         }
       }
       else if (named) {
         const sameName = byName.get(nameKey(firstName, lastName)) ?? []
         const birthRaw = row.value('birthDate')
         const birthDate = parseImportDate(birthRaw, today)
-        if (birthDate === INVALID) return skip('none', `Geburtsdatum „${birthRaw}“ ist kein Datum`)
+        if (birthDate === INVALID) return skip('none', () => `Geburtsdatum „${birthRaw}“ ist kein Datum`)
         candidates = birthDate === null ? sameName : sameName.filter(at => people[at]!.birthDate === null || people[at]!.birthDate === birthDate)
         if (candidates.length === 0) {
           for (const at of sameName) nearly(at, `${where(sheet, row.line)} hat ein anderes Geburtsdatum – nicht übernommen`)
-          return skip('none', sameName.length > 0 ? `${shown} steht im Hauptblatt mit einem anderen Geburtsdatum` : `${shown} steht nicht im Hauptblatt`)
+          return skip('none', () => sameName.length > 0 ? `${shown} steht im Hauptblatt mit einem anderen Geburtsdatum` : `${shown} steht nicht im Hauptblatt`)
         }
       }
       else {
-        return skip('none', mode === 'number' ? 'Ohne Kind-Nummer und ohne Vor- und Nachnamen des Kindes' : 'Ohne Vor- und Nachnamen des Kindes')
+        return skip('none', () => mode === 'number' ? 'Ohne Kind-Nummer und ohne Vor- und Nachnamen des Kindes' : 'Ohne Vor- und Nachnamen des Kindes')
       }
       if (candidates.length > 1) {
-        const lines = candidates.map(at => people[at]!.line).join(', ')
-        return skip('several', `Passt zu mehreren Kindern im Hauptblatt (Zeilen ${lines}) – bitte eine Kind-Nummer oder das Geburtsdatum dazunehmen`)
+        return skip('several', () => {
+          // At most a few lines named (many children of one name would make a long text).
+          const lines = candidates.slice(0, 10).map(at => people[at]!.line).join(', ') + (candidates.length > 10 ? ' …' : '')
+          return `Passt zu mehreren Kindern im Hauptblatt (Zeilen ${lines}) – bitte eine Kind-Nummer oder das Geburtsdatum dazunehmen`
+        })
       }
       const child = candidates[0]!
       if (matched[child]!.length < L.maxRowsPerChild) matched[child]!.push(row)
@@ -690,14 +705,52 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
       }
     }
 
-    // Einwilligungen: ja/nein per question; empty = keine Angabe.
+    // Einwilligungen: ja/nein per question; empty = keine Angabe. A question with „Mama / Papa auswählen“ takes the
+    // parents from its column („ja (Mama)“, „beide“) and from a column per parent (ja/x = ticked); a tick makes an empty
+    // answer a ja, but never a nein.
     const consents: ConsentAnswerInput[] = []
+    const parentAnswers: string[] = []
     for (const question of questions) {
-      const field = `consent:${question.id}`
+      const field = consentField(question.id)
+      const name = question.short.trim() || question.text.trim()
       const rawAnswer = value(field)
-      const parsed = parseYesNo(rawAnswer)
-      if (parsed === INVALID) problems.push(yesNo(`Einwilligung „${question.short.trim() || question.text.trim()}“`, rawAnswer) + at(field))
-      else if (parsed !== null) consents.push({ questionId: question.id, value: parsed })
+      const parsed = parseConsentAnswer(rawAnswer)
+      if (parsed === INVALID) {
+        problems.push(`Einwilligung „${name}“ „${rawAnswer}“: bitte ja oder nein${question.parentsChoice ? ' (bei ja auch mit Mama / Papa)' : ''}${at(field)}`)
+        continue
+      }
+      if (!question.parentsChoice) {
+        if (parsed && (parsed.mother || parsed.father)) {
+          problems.push(`Einwilligung „${name}“ „${rawAnswer}“: Mama / Papa wird bei dieser Frage nicht gefragt (einschaltbar unter Einstellungen → Kinder → Einwilligungen)${at(field)}`)
+        }
+        else if (parsed) consents.push({ questionId: question.id, value: parsed.value })
+        continue
+      }
+      const ticks = { mother: parsed?.mother ?? false, father: parsed?.father ?? false }
+      let tickProblem = false
+      for (const parent of ['mother', 'father'] as const) {
+        const tickField = consentParentField(question.id, parent)
+        const rawTick = value(tickField)
+        const tick = parseYesNo(rawTick)
+        if (tick === INVALID) {
+          problems.push(`${labels.get(tickField) ?? tickField} „${rawTick}“: bitte ja oder leer${at(tickField)}`)
+          tickProblem = true
+        }
+        else if (tick === true) ticks[parent] = true
+      }
+      if (tickProblem) continue
+      const ticked = ticks.mother || ticks.father
+      if (parsed?.value === false && ticked) {
+        problems.push(`Einwilligung „${name}“: Mama / Papa nur bei ja (hier steht „${rawAnswer}“)${at(field)}`)
+        continue
+      }
+      if (parsed === null && !ticked) continue
+      if (parsed?.value === false) {
+        consents.push({ questionId: question.id, value: false })
+        continue
+      }
+      consents.push({ questionId: question.id, value: true, mother: ticks.mother, father: ticks.father })
+      parentAnswers.push(`${name}: ${ticked ? `ja (${parentsText(ticks)})` : 'ja'}`)
     }
 
     const filled = [
@@ -705,6 +758,7 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
       ...(health?.allergies ? ['Allergien'] : []), ...(health?.pediatricianName || health?.pediatricianPhone ? ['Kinderarzt'] : []),
       ...(health && health.measlesProof !== null ? ['Masernschutz'] : []), ...(health?.medications ? ['Medikamente'] : []),
       ...(consents.length > 0 ? [consents.length === 1 ? '1 Einwilligung' : `${consents.length} Einwilligungen`] : []),
+      ...parentAnswers,
     ]
     const row: CheckedRow = {
       index, line, name: `${firstName} ${lastName}`.trim() || '(ohne Namen)', birthDate, group: groupName, contacts: contacts.length,
