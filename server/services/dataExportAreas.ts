@@ -16,8 +16,8 @@ import {
   notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps, printTemplates, releaseSnapshots,
   requiredInspectionLog, requiredInspections, schoolDistrictLists, schoolDistricts, setupHidden, signRequestRecipients, signRequests,
   signUnlocks, staffingOverrides, staffLists, staffTalkForms, staffTalks, teamMeetingParticipants, teamMeetings, terminalUnlocks,
-  timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, twoFactorRecoveryCodes, userBundleOverrides, users, visitDocuments, warningAcks, warningRules,
-  weekTemplateEntries, cashEntries,
+  timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, twoFactorRecoveryCodes, userBundleOverrides, users, vacationStampDays, visitDocuments,
+  warningAcks, warningRules, weekTemplateEntries, cashEntries,
 } from '../db/schema'
 import { employeeSnapshotParts, undoStepsNaming, warningAckIds } from './employeeDeletion'
 
@@ -740,6 +740,12 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
   {
     key: 'urlaub-zusatztage', title: 'Zusätzliche Urlaubstage', section: 'Dienstplan, Zeiten und Urlaub', table: leaveExtraDays, via: ['employeeId'],
     where: employeeIs(leaveExtraDays.employeeId),
+  },
+  {
+    // „Urlaubstag zurückgeben“ / „Zur Kenntnis genommen“ of days stamped on Urlaub (server/services/vacationStamps.ts).
+    key: 'urlaub-gestempelt', title: 'Urlaubstage mit Stempelzeiten (zurückgegeben oder zur Kenntnis genommen)',
+    section: 'Dienstplan, Zeiten und Urlaub', table: vacationStampDays, via: ['employeeId'], refs: { userId: EDITOR },
+    where: employeeIs(vacationStampDays.employeeId), orderBy: [vacationStampDays.date],
   },
   {
     key: 'urlaubsantraege', title: 'Urlaubsanträge', section: 'Dienstplan, Zeiten und Urlaub', table: leaveRequests, via: ['employeeId'],

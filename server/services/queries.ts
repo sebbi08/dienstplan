@@ -62,6 +62,8 @@ export interface EmployeeRecord {
   // Time tracking options set by the Leitung (see shared/domain/stamping.ts).
   stampVia: StampChannel
   breakMode: BreakMode
+  /** „Flexible Arbeitszeit“ (see shared/domain/balance.ts ActualTime.flexible). */
+  flexibleHours: boolean
   /** Birthday as `MM-DD` without a year (null = not given). */
   birthday: string | null
   /** Staffing ratio: qualification (null = not entered) and counting share in percent (null = the state's default). */
@@ -154,6 +156,7 @@ const RECORD_COLUMNS = {
   jobOther: employees.jobOther, payGroup: employees.payGroup, payLevel: employees.payLevel,
   fixedTermUntil: employees.fixedTermUntil, probationUntil: employees.probationUntil, trainingUntil: employees.trainingUntil,
   recognitionYearCounts: employees.recognitionYearCounts, stampVia: employees.stampVia, breakMode: employees.breakMode,
+  flexibleHours: employees.flexibleHours,
   birthday: employees.birthday, qualification: employees.qualification, staffingShare: employees.staffingShare,
   closureOnlyFromYear: employees.closureOnlyFromYear, closureOnlyUntilYear: employees.closureOnlyUntilYear,
   closureOnlyContract: employees.closureOnlyContract, closureOnlyContractDays: employees.closureOnlyContractDays,

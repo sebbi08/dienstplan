@@ -17,7 +17,7 @@ import {
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
   formReads, releaseSnapshots, requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes,
   staffTalkForms, staffTalks, terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, users, warningAcks,
-  warningRules, weekTemplateEntries, applicantVisits, infoVisits, planUndoSteps,
+  vacationStampDays, warningRules, weekTemplateEntries, applicantVisits, infoVisits, planUndoSteps,
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { dropOrphanSignRequests, dropSourceSnapshots } from './signRequestRecords'
@@ -382,6 +382,8 @@ const TIME_ROWS: readonly EmployeeRows[] = [
   { table: leaveEntitlements, column: leaveEntitlements.employeeId },
   // „Zusatztag nur für dieses Jahr“: part of the leave account, like the entitlements.
   { table: leaveExtraDays, column: leaveExtraDays.employeeId },
+  // „Urlaubstag zurückgeben“ / „Zur Kenntnis genommen“: part of the leave account and the hours, like the extra days.
+  { table: vacationStampDays, column: vacationStampDays.employeeId },
   // The read receipts of the notice on remaining leave: evidence about the leave, kept as long as the leave data.
   { table: leaveForfeitReceipts, column: leaveForfeitReceipts.employeeId },
   // Elternzeit (contract data): it decides the target hours and the leave account, so it stays as long as they do.

@@ -4,6 +4,8 @@ import type { MyOpenItemsDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { LEAVE_DECISIONS_LINK, SIGNATURES_PATH } from '~/utils/areaTabs'
 import { attendanceLink } from '~/utils/eventRequirements'
+import { formatDuration } from '#shared/domain/time'
+import { formatDate } from '~/utils/format'
 
 /** One line of „Offen für dich“: what is open (how many things), where it is done. */
 export interface OpenItemLink {
@@ -39,6 +41,14 @@ export function openItemLinks(items: MyOpenItemsDto, today: IsoDate = todayIso()
     items.signDeclined > 0 && { key: 'signDeclined', label: t.signDeclined(items.signDeclined), to: SIGNATURES_PATH, icon: 'i-lucide-file-x', count: items.signDeclined },
     // Leitung and Träger: Pflichttermin appointments whose attendance is still to be confirmed (opens the first one).
     !!items.attendance && { key: 'attendance', label: de.eventRequirements.openItem(items.attendance.count), to: attendanceLink(items.attendance), icon: 'i-lucide-user-check', count: items.attendance.count },
+    // Leitung and Träger: each day stamped on Urlaub, until given back or acknowledged in the Zeiterfassung (opens the day).
+    ...(items.vacationStamps ?? []).map((item) => {
+      const { year: dayYear, month: dayMonth } = parseIsoDate(item.date)
+      return {
+        key: `vacationStamp-${item.employeeId}-${item.date}`, label: t.vacationStamp(item.name, formatDate(item.date), formatDuration(item.minutes)),
+        to: `/admin/time?employee=${item.employeeId}&year=${dayYear}&month=${dayMonth}&date=${item.date}`, icon: 'i-lucide-plane', count: 1,
+      }
+    }),
   ]
   return lines.filter((line): line is OpenItemLink => line !== false)
 }

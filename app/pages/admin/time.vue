@@ -259,6 +259,8 @@ function change(nextYear: number, nextMonth: number) {
             <div v-for="(warning, index) in day.warnings" :key="index">{{ warningText(warning, names) }}</div>
           </div>
           <div v-if="day.planCounted && !day.sickLeave" class="text-xs text-gray-500">{{ de.time.planCounted }}</div>
+          <!-- „Flexible Arbeitszeit“ on a free day, and a day stamped on Urlaub with „Urlaubstag zurückgeben“. -->
+          <TimeVacationStampHint :day="day" :employee-id="data.employee.id" @done="refresh" />
           <button
             v-if="day.sickLeave" type="button"
             class="inline-flex items-start gap-1 rounded bg-rose-50 px-1.5 py-0.5 text-left text-xs text-rose-800 ring-1 ring-rose-200"
@@ -345,6 +347,7 @@ function change(nextYear: number, nextMonth: number) {
             <td class="px-2 py-1.5 text-xs text-amber-700">
               <div v-for="(warning, index) in day.warnings" :key="index">{{ warningText(warning, names) }}</div>
               <div v-if="day.planCounted && !day.sickLeave" class="text-gray-500">{{ de.time.planCounted }}</div>
+              <TimeVacationStampHint :day="day" :employee-id="data.employee.id" @done="refresh" />
               <button
                 v-if="day.sickLeave" type="button" :title="day.sickLeave.note ?? undefined"
                 class="inline-flex items-start gap-1 rounded bg-rose-50 px-1.5 py-0.5 text-left text-rose-800 ring-1 ring-rose-200 hover:bg-rose-100"

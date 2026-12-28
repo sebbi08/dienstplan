@@ -15,7 +15,8 @@ import { absenceCodes, calendarEventEmployees, calendarEventGroups, calendarEven
 import { eventVisibleTo, type EventAudience } from '../../shared/domain/calendarEvents'
 import { ServiceError } from '../lib/errors'
 import { entitlementFor, firstEntitlementYear, leaveExtraDaysByYear, leaveExtraDaysOf } from './entitlements'
-import { closureColumns, loadClosures, loadEmployee, loadEmployees, loadEntries, type EmployeeRecord } from './queries'
+import { closureColumns, loadClosures, loadEmployee, loadEmployees, type EmployeeRecord } from './queries'
+import { countedVacationDates, returnedLeaveDates } from './vacationStamps'
 
 export interface YearEntitlement extends LeaveEntitlement {
   /** The one-off extra days of the year („Zusatztag nur für dieses Jahr“); never carried into a later entitlement. */
@@ -143,8 +144,8 @@ function leaveChain(db: Db, employee: EmployeeRecord, year: number): ChainYear {
   const start = starts.length ? Math.min(...starts) : null
   if (start === null || year < start) return { entitlement: null, counted: null, carriedOut: null }
   const isLeaveDay = leaveDayRule(employee)
-  const vacationDates = loadEntries(db, { employeeId: employee.id, from: `${start}-01-01`, to: `${year}-12-31`, codeKey: 'vacation' })
-    .map(entry => entry.date)
+  // Without the days given back („Urlaubstag zurückgeben“, vacationStamps.ts), as everywhere leave is counted.
+  const vacationDates = countedVacationDates(db, employee.id, `${start}-01-01`, `${year}-12-31`)
   const extraDays = leaveExtraDaysByYear(db, employee.id)
   const facts = employee.closureOnlyFromYear !== null && year >= employee.closureOnlyFromYear ? closureOnlyFacts(db, employee) : null
   let carry: number | null = null
@@ -220,8 +221,7 @@ export function getLeaveAccount(
   const employee = loadEmployee(db, employeeId)
   if (!employee) throw new ServiceError(404, 'employee_not_found')
   const isLeaveDay = leaveDayRule(employee)
-  const vacationDates = loadEntries(db, { employeeId, from: `${year}-01-01`, to: `${year}-12-31`, codeKey: 'vacation' })
-    .map(entry => entry.date)
+  const vacationDates = countedVacationDates(db, employeeId, `${year}-01-01`, `${year}-12-31`)
   // Counted once: the chain holds the counted entitlement of the year as well.
   const { entitlement, counted } = leaveChain(db, employee, year)
   return {
@@ -249,8 +249,7 @@ export function monthLeave(db: Db, employeeId: number, year: number, month: numb
   const employee = loadEmployee(db, employeeId)
   if (!employee) throw new ServiceError(404, 'employee_not_found')
   const monthStart = toIsoDate(year, month, 1)
-  const dates = loadEntries(db, { employeeId, from: monthStart, to: toIsoDate(year, month, daysInMonth(year, month)), codeKey: 'vacation' })
-    .map(entry => entry.date)
+  const dates = countedVacationDates(db, employeeId, monthStart, toIsoDate(year, month, daysInMonth(year, month)))
   const { taken, planned } = leaveAccount(null, dates, year, today, leaveDayRule(employee), employee.halfLeaveOnEves)
   return { taken, planned }
 }
@@ -309,8 +308,7 @@ export function assertClosureOnlyLeave(db: Db, checks: readonly ClosureOnlyCheck
 export function leaveAvailable(db: Db, employee: EmployeeRecord, year: number): number | null {
   const entitlement = yearEntitlement(db, employee, year)
   if (!entitlement) return null
-  const vacationDates = loadEntries(db, { employeeId: employee.id, from: `${year}-01-01`, to: `${year}-12-31`, codeKey: 'vacation' })
-    .map(entry => entry.date)
+  const vacationDates = countedVacationDates(db, employee.id, `${year}-01-01`, `${year}-12-31`)
   return leaveAccount(entitlement, vacationDates, year, `${year}-01-01`, leaveDayRule(employee), employee.halfLeaveOnEves).available
 }
 
@@ -375,6 +373,8 @@ function entryRanges(
       eq(entries.employeeId, employee.id), isNull(entries.closureId), inArray(absenceCodes.key, ENTRY_RANGE_KINDS),
       gte(entries.date, `${year}-01-01`), lte(entries.date, `${year}-12-31`),
     )).all()
+  // A day given back is no Urlaub period any more (vacationStamps.ts).
+  const returned = returnedLeaveDates(db, employee.id, `${year}-01-01`, `${year}-12-31`)
   const shownTitles = visibleEventIds(db, [...new Set(rows.flatMap(row => row.eventId === null ? [] : [row.eventId]))], eventAudience)
   const isLeaveDay = leaveDayRule(employee)
   type Group = { kind: AbsenceEntryKind; rows: typeof rows; extra: Partial<Pick<LeaveEntryRange, 'reason' | 'fromEvent' | 'timed'>> }
@@ -385,7 +385,7 @@ function entryRanges(
     return [...parts.values()].map(part => ({ kind, rows: part, extra: extra(part[0]!) }))
   }
   const groups = ENTRY_RANGE_KINDS.flatMap((kind): Group[] => {
-    const ofKind = rows.filter(row => row.key === kind)
+    const ofKind = rows.filter(row => row.key === kind && !(kind === 'vacation' && returned.has(row.date)))
     if (kind === 'special_leave' && withReasons) {
       return splitBy(kind, ofKind, row => JSON.stringify([row.reason, row.text]), row => ({ reason: { key: row.reason, text: row.text } }))
     }
@@ -430,11 +430,14 @@ function closureLeave(db: Db, employee: EmployeeRecord, year: number): ClosureLe
   ])
   if (!ids.size) return []
   const isLeaveDay = leaveDayRule(employee)
+  // A closure's Urlaub day given back („Urlaubstag zurückgeben“) uses no leave either.
+  const returned = returnedLeaveDates(db, employee.id, from, to)
   return db.select(closureColumns).from(closures)
     .where(and(inArray(closures.id, [...ids]), eq(closures.mode, 'vacation'))).orderBy(asc(closures.startDate)).all()
     .map((closure) => {
       const own = linked.filter(row => row.closureId === closure.id)
-      const dates = (key: string) => [...new Set(own.filter(row => row.codeKey === key).map(row => row.date))].filter(isLeaveDay)
+      const dates = (key: string) => [...new Set(own.filter(row => row.codeKey === key && !(key === 'vacation' && returned.has(row.date))).map(row => row.date))]
+        .filter(isLeaveDay)
       return {
         closureId: closure.id, label: closure.label, startDate: closure.startDate, endDate: closure.endDate,
         days: countLeaveDays(dates('vacation'), employee.halfLeaveOnEves), closureDays: dates('closure_day').length,

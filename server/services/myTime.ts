@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { usesRecords } from '../../shared/domain/balance'
 import { daysInMonth, toIsoDate } from '../../shared/domain/dates'
-import { isHomeOffice, recordedDay } from '../../shared/domain/stamping'
+import { isHomeOffice, recordedDay, stampedDayEntries } from '../../shared/domain/stamping'
 import { nowInBerlin } from '../../shared/domain/timeRecords'
 import type { IsoDate } from '../../shared/domain/types'
 import type { MyTimeDto, RecordedDayDto, SessionUser, TimeRecordDto } from '../../shared/types/api'
@@ -44,7 +44,7 @@ export function getMyTime(db: Db, viewer: SessionUser, year: number, month: numb
     // Only ever the requesting person's own day (viewer.employeeId).
     todayWorked: todayWorkedOf(db, employee, today, nowMinutes),
     records,
-    recordedDays: recordedDays(db, employee.facilityId, employee.id, records, monthStart, monthEnd, today),
+    recordedDays: recordedDays(db, employee.facilityId, employee.id, records, monthStart, monthEnd, today, employee.flexibleHours),
   }
 }
 
@@ -54,6 +54,7 @@ export function getMyTime(db: Db, viewer: SessionUser, year: number, month: numb
  */
 function recordedDays(
   db: Db, facilityId: number, employeeId: number, records: TimeRecordDto[], from: IsoDate, to: IsoDate, today: IsoDate,
+  flexible = false,
 ): Record<IsoDate, RecordedDayDto> {
   const actual = actualTimeFor(db, facilityId, today)(employeeId)
   const entriesByDate = Map.groupBy(loadEntries(db, { employeeId, from, to }), entry => entry.date)
@@ -61,7 +62,9 @@ function recordedDays(
   const dates = new Set([...recordsByDate.keys(), ...[...entriesByDate].filter(([, day]) => day.some(isHomeOffice)).map(([date]) => date)])
   const result: Record<IsoDate, RecordedDayDto> = {}
   for (const date of [...dates].sort()) {
-    const day = recordedDay(recordsByDate.get(date) ?? [], entriesByDate.get(date) ?? [], usesRecords(actual, date))
+    // „Flexible Arbeitszeit“: a stamped day shows the stamps, not the plan's home office (as the hours account counts it).
+    const dayRecords = recordsByDate.get(date) ?? []
+    const day = recordedDay(dayRecords, stampedDayEntries(entriesByDate.get(date) ?? [], dayRecords, flexible), usesRecords(actual, date))
     if (day.homeOffice.length > 0 || recordsByDate.has(date)) result[date] = day
   }
   return result

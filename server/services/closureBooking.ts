@@ -14,6 +14,7 @@ import { logChange } from './changeLog'
 import { yearEntitlement } from './leave'
 import { bookedMaternityDates } from './maternity'
 import { closureOn, loadClosures, loadEmployee, loadEntries, type EmployeeRecord } from './queries'
+import { countedVacationDates } from './vacationStamps'
 
 // How a closure becomes entries of one person (shared by closures.ts and the help-out paths in entries.ts / revert.ts).
 
@@ -76,8 +77,8 @@ export function splitLeave(db: Db, employee: EmployeeRecord, dates: IsoDate[]): 
     info: employee.info,
     halfLeaveOnEves: employee.halfLeaveOnEves,
     entitlement: year => yearEntitlement(db, employee, year),
-    otherLeave: (year, booking) => loadEntries(db, { employeeId: employee.id, from: `${year}-01-01`, to: `${year}-12-31`, codeKey: 'vacation' })
-      .map(entry => entry.date).filter(date => !booking.has(date)),
+    otherLeave: (year, booking) => countedVacationDates(db, employee.id, `${year}-01-01`, `${year}-12-31`)
+      .filter(date => !booking.has(date)),
   }, dates)
 }
 

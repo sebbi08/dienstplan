@@ -16,6 +16,7 @@ import { absenceCodes, entries, facilities, leaveForfeitReceipts, users } from '
 import { ServiceError } from '../lib/errors'
 import { leaveCarriedOut, leaveProtectionOf } from './leave'
 import { loadEmployee, loadEmployees, type EmployeeRecord } from './queries'
+import { returnedLeaveDates } from './vacationStamps'
 
 /**
  * The notice on remaining leave (BUrlG §7(3), the employer's duty to inform): from 1 October of a year until the
@@ -75,12 +76,14 @@ function remainingDays(db: Db, employee: EmployeeRecord, year: number, on: IsoDa
   const free = leaveCarriedOut(db, employee, year)
   if (free === null) return 0
   if (on <= `${year}-12-31`) return Math.max(0, free)
+  // Days given back („Urlaubstag zurückgeben“) use no leave (vacationStamps.ts).
+  const returned = returnedLeaveDates(db, employee.id, `${year + 1}-01-01`, forfeitDate)
   const dates = db.select({ date: entries.date }).from(entries).innerJoin(absenceCodes, eq(entries.absenceCodeId, absenceCodes.id))
     .where(and(
       eq(entries.employeeId, employee.id), eq(absenceCodes.key, 'vacation'), gte(entries.date, `${year + 1}-01-01`),
       lte(entries.date, forfeitDate),
     )).all()
-    .map(entry => entry.date).filter(date => isLeaveWorkday(employee.info, date))
+    .map(entry => entry.date).filter(date => isLeaveWorkday(employee.info, date) && !returned.has(date))
   return Math.max(0, free - countLeaveDays([...new Set(dates)], employee.halfLeaveOnEves))
 }
 

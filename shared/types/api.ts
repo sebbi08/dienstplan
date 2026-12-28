@@ -1513,6 +1513,11 @@ export interface EntryDto extends DomainEntry {
   homeOffice: boolean
   /** „Volle Dauer anrechnen“ of a Fortbildung with times (missing in old release snapshots = false). */
   fullCredit?: boolean
+  /**
+   * An Urlaub whose day was given back („Urlaubstag zurückgeben“, server/services/vacationStamps.ts): shown as
+   * „(zurückgegeben)“; set when the plan is read, never stored with a release.
+   */
+  leaveReturned?: true
 }
 
 /** An employee of another facility helping out in this facility's plan for a month (a helper column). */
@@ -2013,6 +2018,8 @@ export interface EmployeeListItemDto {
   /** Where the employee may clock in and out, and whether breaks are clocked or deducted automatically. */
   stampVia: StampChannel
   breakMode: BreakMode
+  /** „Flexible Arbeitszeit“: stamps on free days count on top, no „zu spät“/„früher gegangen“ (shared/domain/balance.ts). */
+  flexibleHours: boolean
   /** The home group in the facility (null = Springer, or the facility has no groups). */
   groupId: number | null
   /** Birthday as MM-DD without a year (null = not given). */
@@ -2895,6 +2902,32 @@ export interface TimeDayDto {
    * until now (`open`: „läuft noch“). It never counts in sums or the hours account.
    */
   todayRecorded: TodayWorkedDto | null
+  /**
+   * „Flexible Arbeitszeit“: the stamped minutes counted on top of a free day's target („zusätzlich gearbeitet“; 0 on any
+   * other day and for anyone else). Part of `counted`.
+   */
+  extraMinutes: number
+  /** „An einem Urlaubstag gestempelt“: closed records on a leave day planned as Urlaub, with what was done (null otherwise). */
+  vacationStamp: VacationStampDto | null
+}
+
+/** The hint „An einem Urlaubstag gestempelt (3:15)“ of a day (server/services/vacationStamps.ts). */
+export interface VacationStampDto {
+  /** Minutes of the day's closed records. */
+  minutes: Minutes
+  /** 'open': not handled; 'returned': „Urlaubstag zurückgegeben“; 'acknowledged': „Zur Kenntnis genommen“. */
+  state: 'open' | 'returned' | 'acknowledged'
+  /** Who handled it and when (null while open). */
+  by: string | null
+  at: string | null
+}
+
+/** A day of „Offen für dich“ (Leitung, Träger): stamped on Urlaub and not handled yet. */
+export interface VacationStampItemDto {
+  employeeId: number
+  name: string
+  date: IsoDate
+  minutes: Minutes
 }
 
 /**
@@ -6016,6 +6049,11 @@ export interface MyOpenItemsDto {
    * (only with employees.edit and calendar.edit; absent when there are none): how many, and the first to open.
    */
   attendance?: { count: number; eventId: number; year: number }
+  /**
+   * Days stamped on Urlaub not handled yet, for whoever sees the Zeiterfassung (time.manage; a non-Träger's own days
+   * left out): one line each, linking to the day. Absent when there are none.
+   */
+  vacationStamps?: VacationStampItemDto[]
 }
 
 export interface MySignRequestsDto {

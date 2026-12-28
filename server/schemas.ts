@@ -356,6 +356,8 @@ export const earlySickLeaveSchema = z.object({
   employeeId: z.number().int().positive(), date: isoDate, leftAt: z.number().nullable(), note: z.string().max(200).nullable().optional(),
 })
 export const timeDayNoteSchema = z.object({ employeeId: z.number().int(), date: isoDate, note: z.string().max(200) })
+/** A day of a person stamped on Urlaub (server/services/vacationStamps.ts): body or query. */
+export const vacationStampSchema = z.object({ employeeId: z.coerce.number().int().positive(), date: isoDate })
 export const stampSchema = z.object({ action: z.enum(['in', 'out']) })
 export const timeMonthQuery = monthParams.extend({ employeeId: z.coerce.number().int().positive() })
 /** groupId: the group the template is for (null or left out = the whole facility). */
@@ -476,7 +478,11 @@ export const userRightsSchema = z.object({
     bundle: z.string().max(60), effect: z.string().max(20), scope: z.string().max(20).nullable().optional(),
   })).max(100),
 })
-export const stampingSchema = z.object({ stampVia: z.enum(STAMP_CHANNELS), breakMode: z.enum(BREAK_MODES) })
+export const stampingSchema = z.object({
+  stampVia: z.enum(STAMP_CHANNELS), breakMode: z.enum(BREAK_MODES),
+  // „Flexible Arbeitszeit“ (left out: unchanged).
+  flexibleHours: z.boolean().optional(),
+})
 /** „Nur Kinderzahlen (keine Namen, keine Akten)“ of an employee (tab „Zugang“). */
 export const countsOnlySchema = z.object({ countsOnly: z.boolean() }).strict()
 export const notificationsReadSchema = z.object({ ids: z.array(z.number().int().positive()).max(500) })

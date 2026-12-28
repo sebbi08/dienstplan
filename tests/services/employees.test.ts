@@ -29,7 +29,7 @@ describe('employees service', () => {
     const id = createEmployee(db, admin, 1, { name: 'Anna', shortName: 'AN', weeklyMinutes: 2340, validFrom: '2026-01-01' })
     expect(listEmployees(db, 1, today, rolePermissions(db, 'admin'))).toEqual([
       { id, name: 'Anna', shortName: 'AN', sortOrder: 1, leftOn: null, currentWeeklyMinutes: 2340, currentWorkdays: 0b11111,
-        stampVia: 'both', breakMode: 'stamp', groupId: null, birthday: null, qualification: null, staffingShare: null,
+        stampVia: 'both', breakMode: 'stamp', flexibleHours: false, groupId: null, birthday: null, qualification: null, staffingShare: null,
         hasPin: false, pinLocked: false },
     ])
     expect(errorCode(() => createEmployee(db, admin, 1, { name: ' ', shortName: '', weeklyMinutes: 0, validFrom: '2026-01-01' }))).toBe('name_required')

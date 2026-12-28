@@ -44,6 +44,16 @@ export function isHomeOffice(entry: DayEntry): boolean {
 }
 
 /**
+ * The entries a day's stamps are credited with. „Flexible Arbeitszeit“: on a day the person stamped, the stamps count
+ * instead of the home office of the plan („Homeoffice – zählt ohne Stempeln“ is left out); without any stamp the plan's
+ * home office counts as for everybody. Arzt and a full-credit Fortbildung stay. Anyone else: the entries unchanged.
+ */
+export function stampedDayEntries<T extends DayEntry>(entries: T[], records: readonly RecordSpan[], flexible: boolean): T[] {
+  if (!flexible || records.length === 0) return entries
+  return entries.filter(entry => !(entry.homeOffice === true && isHomeOffice(entry)))
+}
+
+/**
  * Minutes of the day's home-office entries that count on top of the clocked records: planned breaks (of the entries,
  * additional breaks, time off) are not counted, as in workedMinutes; minutes also covered by a closed record count
  * there only (once).

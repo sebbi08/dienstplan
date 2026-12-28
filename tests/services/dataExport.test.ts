@@ -33,7 +33,7 @@ const {
   employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts,
   employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays, facilityNotes, formAttachments,
   formEditors, formReads, formRevisions, forms, groupBookChanges, groupDayNotes, groupWeekNotes, helpOuts, infoVisits,
-  knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests,
+  knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, vacationStampDays,
   longAbsences, maternityCases, mealVersions, meals, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes, signRequestRecipients, signRequests, staffTalkForms,
   staffTalks, teamMeetingParticipants, teamMeetings, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, userBundleOverrides, users,
@@ -188,6 +188,7 @@ function seedEmployee() {
   db.insert(balanceAdjustments).values({ employeeId: anna, date: '2026-10-01', minutes: -90, reason: 'Korrektur' }).run()
   db.insert(leaveEntitlements).values({ employeeId: anna, year: 2026, days: 30 }).run()
   db.insert(leaveExtraDays).values({ employeeId: anna, year: 2026, days: 1, reason: 'Sommerfest', createdAt: AT }).run()
+  db.insert(vacationStampDays).values({ employeeId: anna, date: '2026-08-04', kind: 'acknowledged', userName: 'Leitung', at: AT }).run()
   db.insert(leaveRequests).values({ employeeId: anna, startDate: '2026-12-21', endDate: '2026-12-23', createdAt: AT }).run()
   db.insert(leaveForfeitReceipts).values({ employeeId: anna, year: 2025, days: 2, text: 'Resturlaub verfällt', readAt: AT }).run()
   const event = db.insert(calendarEvents).values({ facilityId: 1, date: '2026-10-20', title: 'Erste Hilfe', visibility: 'employees' }).returning().get()

@@ -143,6 +143,8 @@ export const de = {
     signOverdueAll: (count: number) => (count === 1 ? '1 Unterschrift überfällig (Mitarbeitende)' : `${count} Unterschriften überfällig (Mitarbeitende)`),
     signReturned: (count: number) => (count === 1 ? '1 Dokument unterschrieben zurück' : `${count} Dokumente unterschrieben zurück`),
     signDeclined: (count: number) => (count === 1 ? '1 Dokument abgelehnt' : `${count} Dokumente abgelehnt`),
+    // Leitung and Träger: a day stamped on Urlaub (opens the day in the Zeiterfassung).
+    vacationStamp: (name: string, date: string, duration: string) => `An einem Urlaubstag gestempelt: ${name}, ${date} (${duration})`,
     // Phones: the card as one line, a tap shows the list.
     line: (count: number) => (count === 1 ? '1 Ding zu erledigen' : `${count} Dinge zu erledigen`),
     // On the plan page: a button in the header row, the list in a side panel.
@@ -430,6 +432,20 @@ export const de = {
     earlySummary: (count: number, minutes: number) => `${count}× früher gegangen, zusammen ${minutes} Min.`,
     marksTitle: 'Zu spät und früher gegangen', marksTolerance: (minutes: number) => `Kulanz: ${minutes} Min.`,
     marksHint: (minutes: number) => `Kulanz: ${minutes} Min. (Einstellungen → Zeiterfassung). Nur für Leitung und Träger sichtbar.`,
+    // „Flexible Arbeitszeit“: the stamped time counted on top of a free day (Urlaub, ÜF, Schließtag, Feiertag).
+    extraWorked: (duration: string) => `zusätzlich gearbeitet: ${duration}`,
+    // „An einem Urlaubstag gestempelt“ (server/services/vacationStamps.ts) and what was done about it.
+    vacationStamp: {
+      hint: (duration: string) => `An einem Urlaubstag gestempelt (${duration})`,
+      returnDay: 'Urlaubstag zurückgeben',
+      returnConfirm: 'Den Urlaubstag zurückgeben? Er zählt dann nicht mehr als Urlaub (der Resturlaub steigt), angerechnet wird die gestempelte Zeit. Der Dienstplan bleibt, wie er ist.',
+      returned: 'Urlaubstag zurückgegeben',
+      undo: 'Rückgabe zurücknehmen',
+      undoConfirm: 'Die Rückgabe zurücknehmen? Der Tag zählt dann wieder als Urlaub.',
+      acknowledge: 'Zur Kenntnis genommen',
+      acknowledged: 'zur Kenntnis genommen',
+      by: (name: string, at: string) => `${name}, ${at}`,
+    },
   },
   earlyClosures: {
     title: 'Frühere Schließungen', date: 'Datum', closedFrom: 'Geschlossen ab', reason: 'Begründung',
@@ -818,6 +834,9 @@ export const de = {
     // „Volle Dauer anrechnen“ of a Fortbildung: its small line under the time, and its tooltip (with the Schließtag above).
     fullCredit: '(volle Dauer)',
     fullCreditHint: 'Volle Dauer angerechnet: Die ganze Zeit abzüglich der Pause zählt als Arbeitszeit statt des Tagessolls.',
+    // „Urlaubstag zurückgeben“ (Zeiterfassung): the Urlaub stays in the plan, a small line under it.
+    leaveReturned: '(zurückgegeben)',
+    leaveReturnedHint: 'Urlaubstag zurückgegeben: Der Tag zählt nicht als Urlaub, angerechnet wird die gestempelte Zeit.',
     homeOffice: 'Homeoffice',
     menuShifts: 'Dienste', menuCodes: 'Codes', menuMore: 'Weiteres',
     helperFrom: (facility: string) => `Aushilfe aus ${facility}`, helperPrint: '(Aushilfe)',
@@ -1426,6 +1445,10 @@ export const de = {
     stampChannels: { both: 'Kita-Tablet und eigenes Handy', tablet: 'nur Kita-Tablet' },
     breakModes: { stamp: 'werden gestempelt', auto: 'werden automatisch abgezogen' },
     stampingHint: 'Am Kita-Tablet (mit PIN) kann jeder immer stempeln; hier legst du fest, ob zusätzlich das eigene Handy erlaubt ist.',
+    // „Flexible Arbeitszeit“ (shared/domain/balance.ts): the switch and its hint.
+    flexibleHours: 'Flexible Arbeitszeit',
+    flexibleHoursHint: 'Für Leitung, Büro und Homeoffice: gestempelte Zeit an freien Tagen zählt zusätzlich, keine Markierung „zu spät“/„früher gegangen“.',
+    flexibleHoursHintMore: 'Freie Tage sind Urlaub, Überstundenfrei, Schließtag, Feiertag, Wochenende und Tage ohne Dienst: Das Tagessoll bleibt angerechnet, die gestempelte Zeit kommt dazu. Nicht bei Krank, Kind krank, Mutterschutz, Beschäftigungsverbot, Langzeitkrank, Kur/Reha und Elternzeit. An einem Homeoffice-Tag mit Stempeln zählt die gestempelte Zeit statt des Plans. Der Dienstplan wird nie geändert und muss nicht neu freigegeben werden.',
     stampingHintMore: 'Pausen automatisch abgezogen: Die Person stempelt nur Kommen und Gehen; die im Dienstplan eingetragene Pause wird vollständig abgezogen (ohne geplante Pause die gesetzliche: 30 Min. ab 6 Std., 45 Min. ab 9 Std.). Trotzdem gestempelte Pausen werden angerechnet, nichts wird doppelt abgezogen.',
     pin: 'Stempel-PIN', pinHint: '6 Ziffern für das Kita-Tablet (Stempeln und Kinder aufschließen).', pinSet: 'PIN ist gesetzt.', pinNotSet: 'Keine PIN gesetzt.',
     pinMissing: 'PIN fehlt', pinLockedUntil: (time: string) => `PIN gesperrt bis ${time}.`,
@@ -5166,6 +5189,8 @@ export const de = {
     last_provider: 'Es muss mindestens ein aktiver Träger bleiben.',
     provider_only: 'Träger-Konten kann nur ein Träger anlegen, ändern oder ernennen.',
     role_not_manageable: 'Zugänge dieser Rolle darfst du nicht anlegen oder ändern.',
+    vacation_stamp_none: 'An diesem Tag ist kein Urlaub mit gestempelter Zeit – nur so ein Tag kann zurückgegeben werden.',
+    vacation_return_not_found: 'Dieser Urlaubstag ist nicht zurückgegeben.',
     own_account: 'Deinen eigenen Zugang, deine eigenen Rechte, deine eigene Gruppe und deine eigenen Stempel-Einstellungen kann nur der Träger ändern.',
     pin_managers_only: 'PINs setzen, löschen und freischalten können nur die Leitung und der Träger.',
     pin_not_manageable: 'Die PIN dieser Person kann nur der Träger ändern.',

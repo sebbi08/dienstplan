@@ -88,7 +88,11 @@ export function changeMarkClass(item: { pending: boolean; changed: boolean }): s
  * „(volle Dauer)“ under its time – also on a Schließtag, where the cell shows the time only – and the tooltip lines:
  * „Fortbildung an einem Schließtag (volle Dauer)“ there, then what the mark does. Null/empty otherwise.
  */
-export function chipCreditNotes(entry: { closureDayTraining?: true; fullCreditCounts?: true }): { mark: string | null; titleLines: string[] } {
+export function chipCreditNotes(
+  entry: { closureDayTraining?: true; fullCreditCounts?: true; leaveReturned?: true },
+): { mark: string | null; titleLines: string[] } {
+  // „Urlaubstag zurückgeben“: the Urlaub stays in the plan with the small line „(zurückgegeben)“.
+  if (entry.leaveReturned) return { mark: de.plan.leaveReturned, titleLines: [de.plan.leaveReturnedHint] }
   const full = entry.fullCreditCounts === true
   const closure = entry.closureDayTraining ? de.plan.closureDayTraining + (full ? ` ${de.plan.fullCredit}` : '') : null
   return {

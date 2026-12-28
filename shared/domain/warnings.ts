@@ -352,12 +352,19 @@ function personWarnings(date: IsoDate, employees: EmployeeDay[]): Warning[] {
   return warnings
 }
 
-/** Hints for one past day with time tracking (call only for employed days with start date ≤ date < today). */
+/**
+ * Hints for one past day with time tracking (call only for employed days with start date ≤ date < today).
+ * `stampsOffPlan`: stamps away from the plan are fine for this day – „Flexible Arbeitszeit“ of the person, or a day whose
+ * Urlaub was given back: no „gestempelt trotz Abwesenheit“ (record_on_absence) and no „gestempelt ohne Dienst“
+ * (record_without_plan); a record still open on an absence is still named.
+ */
 export function timeWarnings(
   date: IsoDate, employeeId: number, entries: DomainEntry[], records: RecordSpan[], breakMode: BreakMode = 'stamp',
+  stampsOffPlan = false,
 ): Warning[] {
   // A full-credit Fortbildung („volle Dauer anrechnen“) is no absence: the stamps of the day count beside it.
   if (entries.some(entry => entry.creditMode === 'daily_target') && !creditsFullDuration(entries)) {
+    if (stampsOffPlan) return records.some(record => record.end === null) ? [{ type: 'open_record', date, employeeId }] : []
     return records.length > 0 ? [{ type: 'record_on_absence', date, employeeId }] : []
   }
   // A whole Büro or home-office day counts its target: it needs no stamp, and a stamp on it is no stamp on an absence
@@ -368,7 +375,7 @@ export function timeWarnings(
   // Home-office entries count without stamping: only other planned work needs records.
   const plannedWork = entries.some(entry => isWorkEntry(entry) && !creditedWithoutStamping(entry))
   if (records.length === 0 && plannedWork) warnings.push({ type: 'missing_record', date, employeeId })
-  if (records.length > 0 && entries.length === 0) warnings.push({ type: 'record_without_plan', date, employeeId })
+  if (records.length > 0 && entries.length === 0 && !stampsOffPlan) warnings.push({ type: 'record_without_plan', date, employeeId })
   // With automatic breaks the break is deducted anyway, so there is nothing to clock. Home office counts as working time.
   // The breaks of a Fortbildung are not the employer's to show (as for the planned ArbZG hints): only the stamped work counts.
   if (breakMode === 'stamp' && dayBreakRuleViolated(records, entries.filter(entry => !isFullCreditTraining(entry)))) {

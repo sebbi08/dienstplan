@@ -5,7 +5,7 @@ import {
   employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
   employeeTrainings, formAttachments, formEditors, hygieneSessions, hygieneTasks, hygieneTicks, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, signRequestRecipients, signRequests, signUnlocks, teamMeetingParticipants, infoVisits, applicantVisits,
-  terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, warningAcks, warningRules, weekTemplateEntries, weekTemplates,
+  terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, vacationStampDays, warningAcks, warningRules, weekTemplateEntries, weekTemplates,
 } from '../../server/db/schema'
 import { createCalendarEvent } from '../../server/services/calendar'
 import { applyToCells } from '../../server/services/entries'
@@ -83,6 +83,7 @@ export function fillEmployeeData(
     db.insert(balanceAdjustments).values({ employeeId: id, date: '2026-01-01', minutes: 120, reason: 'Übertrag' }).run()
     db.insert(leaveEntitlements).values({ employeeId: id, year: 2026, days: 30 }).run()
     db.insert(leaveExtraDays).values({ employeeId: id, year: 2026, days: 1, reason: 'Dank für Sommerfest', createdAt: now.toISOString() }).run()
+    db.insert(vacationStampDays).values({ employeeId: id, date: '2026-08-04', kind: 'returned', userName: 'Leitung', at: now.toISOString() }).run()
     db.insert(leaveForfeitReceipts).values({ employeeId: id, year: 2025, days: 2, text: 'Du hast noch 2 Tage Urlaub aus 2025.', readAt: now.toISOString() }).run()
     db.insert(leaveRequests).values({ employeeId: id, startDate: '2026-10-12', endDate: '2026-10-13', createdAt: now.toISOString() }).run()
     db.insert(notifications).values({ employeeId: id, year: 2026, month: 10, createdAt: now.toISOString(), changes: '[]' }).run()

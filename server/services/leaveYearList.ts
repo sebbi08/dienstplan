@@ -10,6 +10,7 @@ import { absenceCodes, entries } from '../db/schema'
 import { getLeaveOverview } from './leave'
 import { listFacilityRequests, mayDecide, requirePlanner } from './leaveRequests'
 import { loadEmployees, type EmployeeRecord } from './queries'
+import { returnedLeaveKeys } from './vacationStamps'
 
 const LEAVE_KINDS: LeaveEntryKind[] = ['vacation', 'special_leave', 'overtime_off']
 /** The code an approved request of the kind wrote into the plan (Sonderurlaub is never requested). */
@@ -92,6 +93,9 @@ export function getLeaveYearList(
           inArray(absenceCodes.key, LEAVE_KINDS), gte(entries.date, from), lte(entries.date, to),
         )).all()
 
+  // A day given back („Urlaubstag zurückgeben“) is no Urlaub period any more, as in the leave account.
+  const returned = returnedLeaveKeys(db, accounts.map(account => account.employeeId), from, to)
+  const counted = rows.filter(row => !(row.key === 'vacation' && returned.has(`${row.employeeId}|${row.date}`)))
   const people = accounts
     .filter(account => !filter.employeeId || account.employeeId === filter.employeeId)
     .map((account) => {
@@ -102,7 +106,7 @@ export function getLeaveYearList(
         kind: 'vacation', from: closure.startDate < from ? from : closure.startDate, to: closure.endDate > to ? to : closure.endDate,
         days: closure.days, origin: 'closure', requestId: null, decidedAt: null, closureLabel: closure.label,
       }))
-      const ranges = [...entryPeriods(employee, rows.filter(row => row.employeeId === account.employeeId), approved), ...closures]
+      const ranges = [...entryPeriods(employee, counted.filter(row => row.employeeId === account.employeeId), approved), ...closures]
         .filter(range => rangeMatches(range, filter))
         .sort((a, b) => a.from.localeCompare(b.from))
       return {

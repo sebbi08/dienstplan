@@ -14,6 +14,7 @@ import { loadEmployee } from './queries'
 import { getEmployeeRequirements } from './requirements'
 import { mySignRequestCount, signRequestCounts } from './signRequests'
 import { listMyTalks } from './staffTalks'
+import { openVacationStamps } from './vacationStamps'
 
 // How long a decision on an own leave request shows as news (kept with the leave requests, leaveRequests.ts).
 export { LEAVE_DECISION_DAYS }
@@ -25,7 +26,7 @@ export const NEW_STAFF_GRACE_DAYS = 28
 export type OpenItemsViewer = SessionUser & { homeGroupId?: number | null }
 
 /** The own to-dos of the account's linked employee (the facility's parts are added by myOpenItems). */
-type OwnOpenItems = Omit<MyOpenItemsDto, 'leaveToDecide' | 'signOverdueAll' | 'signReturned' | 'signDeclined' | 'attendance'>
+type OwnOpenItems = Omit<MyOpenItemsDto, 'leaveToDecide' | 'signOverdueAll' | 'signReturned' | 'signDeclined' | 'attendance' | 'vacationStamps'>
 
 /** Nothing open: an account without a linked employee has no own to-dos. */
 const NOTHING: OwnOpenItems = {
@@ -43,7 +44,8 @@ const NOTHING: OwnOpenItems = {
  * employee. Besides, in the active facility (also without a linked employee): the open leave requests a planner decides
  * (the „Kalender & Urlaub“ count), for whoever sends requests to sign (signRequests.manage, the „Mitarbeitende“ count) the
  * overdue ones and the recipients who signed or declined since the account last opened Mitarbeitende → Unterschriften, and for whoever enters Pflichttermine and edits the calendar (Leitung, Träger) the Pflichttermin
- * appointments whose attendance is still to be confirmed („Teilnahme bestätigen“, from their last day on).
+ * appointments whose attendance is still to be confirmed („Teilnahme bestätigen“, from their last day on); for whoever
+ * sees the Zeiterfassung each day stamped on Urlaub until it is given back or acknowledged (vacationStamps.ts).
  */
 export function myOpenItems(db: Db, viewer: OpenItemsViewer, today: IsoDate): MyOpenItemsDto {
   const own = ownOpenItems(db, viewer, today)
@@ -59,7 +61,10 @@ export function myOpenItems(db: Db, viewer: OpenItemsViewer, today: IsoDate): My
     ...own, leaveToDecide, signOverdueAll: sender.overdue, signReturned: sender.signReturned, signDeclined: sender.signDeclined,
   }
   const first = unconfirmed[0]
-  return first ? { ...items, attendance: { count: unconfirmed.length, eventId: first.id, year: Number(first.date.slice(0, 4)) } } : items
+  const withAttendance = first ? { ...items, attendance: { count: unconfirmed.length, eventId: first.id, year: Number(first.date.slice(0, 4)) } } : items
+  // Whoever sees the Zeiterfassung (Leitung, Träger): the days stamped on Urlaub not handled yet, one line each.
+  const vacationStamps = openVacationStamps(db, viewer, today)
+  return vacationStamps.length ? { ...withAttendance, vacationStamps } : withAttendance
 }
 
 function ownOpenItems(db: Db, viewer: OpenItemsViewer, today: IsoDate): OwnOpenItems {

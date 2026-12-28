@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
 import { groupAttendance } from '../../shared/domain/attendance'
-import { computeDay, computeRange, summarize, wholeTimedDayDecides } from '../../shared/domain/balance'
+import { computeDay, computeRange, countedEntries, stampsCountOnTop, summarize, wholeTimedDayDecides } from '../../shared/domain/balance'
 import { cellKey, parseCellKey } from '../../shared/domain/cells'
 import { closureAppliesTo, closureFor } from '../../shared/domain/closureOnlyLeave'
 import { addDays, daysInMonth, isoWeekNumber, isWeekend, monthDates, toIsoDate, weekday, weekStart } from '../../shared/domain/dates'
@@ -9,7 +9,7 @@ import {
   changeHistory, diffCells, ownEntries, snapshotCells, type CellState, type ReleasedChange, type ReleasedState,
 } from '../../shared/domain/releaseDiff'
 import { can } from '../../shared/domain/permissions'
-import { dayCreditedMinutes } from '../../shared/domain/stamping'
+import { dayCreditedMinutes, stampedDayEntries } from '../../shared/domain/stamping'
 import { countsForBalance, isEmployedInRange, isEmployedOn } from '../../shared/domain/targets'
 import type { CodeKey, IsoDate } from '../../shared/domain/types'
 import type { EventAudience } from '../../shared/domain/calendarEvents'
@@ -46,6 +46,7 @@ import {
 import { buildSnapshot, loadReleases, type StoredRelease } from './release'
 import { staffingWarnings } from './staffingReport'
 import { actualTimeFor, loadTimeRecords } from './timeTracking'
+import { markReturnedLeave } from './vacationStamps'
 import { loadWarningAcks } from './warningAcks'
 import { listWarningRules } from './warningRules'
 import { weekTemplateNames, weekTemplateUsesOf } from './weekTemplates'
@@ -187,6 +188,10 @@ function buildAdminData(
         const marked = key in sickLeaves
         // Stamps deleted after their period: the day shows what it counted, without hints about the stamps.
         const actual = actualOf(employee.id)
+        // A day whose Urlaub was given back counts without it; „Flexible Arbeitszeit“ and such a day take stamps away from
+        // the plan without the hints „gestempelt ohne Dienst“ / „gestempelt trotz Abwesenheit“.
+        const counting = countedEntries(dayEntries, date, actual)
+        const offPlan = employee.flexibleHours || counting.length !== dayEntries.length
         if (actual?.creditedDates?.has(date) === true) {
           actuals[key] = { minutes: actual.minutesByDate.get(date) ?? 0, open: false, deviates: false }
           continue
@@ -194,7 +199,7 @@ function buildAdminData(
         if (!marked) {
           // A duty left in an entered long absence has its own hint („Dienst während längerer Abwesenheit“), no „Stempel fehlt“.
           const away = absenceDays.get(key) === 'stored'
-          warnings.push(...timeWarnings(date, employee.id, dayEntries, records, employee.breakMode)
+          warnings.push(...timeWarnings(date, employee.id, counting, records, employee.breakMode, offPlan)
             .filter(warning => !away || warning.type !== 'missing_record'))
           const before = addDays(date, -1)
           const beforeKey = cellKey(employee.id, before)
@@ -206,10 +211,12 @@ function buildAdminData(
         }
         if (records.length === 0) continue
         // Home-office minutes count as stamped, so a stamped day with home office does not show as deviating.
-        const minutes = dayCreditedMinutes(records, dayEntries, employee.breakMode)
-        const planned = computeDay(employee.info, date, dayEntries).credit
+        const minutes = dayCreditedMinutes(records, stampedDayEntries(dayEntries, records, employee.flexibleHours), employee.breakMode)
+        const planned = computeDay(employee.info, date, counting).credit
         // A whole Büro/home-office day counts its target whatever was stamped: its stamps never deviate (wholeTimedDayDecides).
-        const deviates = !marked && !wholeTimedDayDecides(dayEntries) && Math.abs(minutes - planned) > 15
+        // Nor do stamps away from the plan: counted on top of a flexible person's free day, or on a day given back.
+        const onTop = (employee.flexibleHours && stampsCountOnTop(counting)) || counting.length !== dayEntries.length
+        const deviates = !marked && !onTop && !wholeTimedDayDecides(counting) && Math.abs(minutes - planned) > 15
         actuals[key] = { minutes, open: records.some(record => record.end === null), deviates }
       }
     }
@@ -438,7 +445,8 @@ function monthPlanOf(
     ? { ...planned, dutyCells: showsProtected ? planned.dutyCells : [] }
     : { ...planned, cells: cellsOfShown(planned.cells, isShown), dutyCells: [] }
   const awayCells = storedAbsenceCells(db, staff, monthStart, monthEnd, spans)
-  const shownEntries = shown.entries.filter(entry => isShown(entry.employeeId))
+  // An Urlaub given back („Urlaubstag zurückgeben“) shows „(zurückgegeben)“; the release stays as it is.
+  const shownEntries = markReturnedLeave(db, shown.entries.filter(entry => isShown(entry.employeeId)))
   let admin: MonthPlanAdminDto | null = null
   if (isAdmin) {
     const helpers = listHelpers(db, facilityId, year, month)
@@ -567,7 +575,7 @@ export function getMyPlan(db: Db, viewer: SessionUser, year: number, month: numb
     const leaveHint = leaveHints.get(day.date)
     return {
       ...day,
-      entries: newest?.entries ?? [],
+      entries: markReturnedLeave(db, newest?.entries ?? []),
       // The day's changes from every plan it was in, e.g. a home duty given up before helping out that day.
       changes: sources.flatMap(source => source.changes[key] ?? []).sort((a, b) => a.changedAt.localeCompare(b.changedAt)),
       ...(ownLeave.has(day.date) ? { parentalLeave: true } : {}),

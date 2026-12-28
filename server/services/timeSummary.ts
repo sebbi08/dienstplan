@@ -52,6 +52,7 @@ function balanceWithToday(
   const withToday: ActualTime = {
     from: actual?.from ?? today, today: addDays(today, 1),
     minutesByDate: new Map([[today, worked.minutes]]), plannedDates: actual?.plannedDates,
+    flexible: actual?.flexible, returnedLeave: actual?.returnedLeave,
   }
   const entries = loadEntries(db, { employeeId: employee.id, from: today, to: today })
   return balance + computeDay(employee.info, today, entries, withToday).delta

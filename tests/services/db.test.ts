@@ -228,6 +228,8 @@ describe('upgrading a filled database through migrateDb', { timeout: 240_000 }, 
     'first_name', 'last_name', 'gender',
     // Sperrvermerk: 0179_restriction_and_defaults.
     ...RESTRICTION_COLUMNS,
+    // „Flexible Arbeitszeit“: 0181_flexible_hours.
+    'flexible_hours',
   ]
   const withoutPersonnel = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_EMPLOYEE_COLUMNS.includes(column))))

@@ -103,6 +103,10 @@ Unter **„Meine Anträge“** siehst du, ob dein Antrag offen, genehmigt oder a
 mit der Leitung – sie ändert oder entfernt die Tage dann im Dienstplan. Oben auf der Seite steht, wie
 viele Urlaubstage du noch frei hast.
 
+Hast du an einem Urlaubstag doch gearbeitet und gestempelt, kann die Leitung dir den Tag zurückgeben: Er zählt dann
+wieder als freier Urlaubstag, im Stundenkonto zählt die gestempelte Zeit. Im Dienstplan steht dann klein „Urlaub
+(zurückgegeben)“.
+
 > **Tipp:** Urlaubsanträge gibt es nur, wenn eure Einrichtung sie eingeschaltet hat. Sonst sprich deinen Urlaub mit der
 > Leitung ab.
 

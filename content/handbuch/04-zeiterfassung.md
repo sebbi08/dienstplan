@@ -51,6 +51,34 @@ Die Zeiterfassung markiert, wer später gekommen ist (**rot**, zum Beispiel „1
 Unter **Mehr → Einstellungen → Zeiterfassung** legst du fest, ab wie vielen Minuten markiert wird (**Kulanz**, voreingestellt
 5 Minuten) und ob „früher gegangen“ überhaupt markiert wird. Mitarbeitende sehen diese Markierungen in der App nicht.
 
+## Flexible Arbeitszeit
+
+Für Leitung, Büro und Homeoffice: Im Reiter **„Zeiten & Urlaub“** der Person schaltest du unter „Stempeln und Pausen“
+**„Flexible Arbeitszeit“** an. Dann gilt:
+
+- Stempelt die Person an einem freien Tag (Urlaub, Überstundenfrei, Schließtag, Feiertag, Wochenende, ohne Dienst),
+  zählt die Zeit **zusätzlich** zum Tagessoll. Am Tag steht „zusätzlich gearbeitet: 3:15“. Bei Krank, Kind krank,
+  Mutterschutz und ähnlichem bleibt es beim Tagessoll.
+- Der **Dienstplan bleibt, wie er ist** – du musst nichts eintragen und nichts neu freigeben.
+- Es gibt **kein „zu spät“ und kein „früher gegangen“** und keine Hinweise „gestempelt ohne Dienst“.
+- An einem **Homeoffice-Tag** zählen die Stempelzeiten, wenn sie gestempelt hat; sonst der Plan.
+
+Den eigenen Schalter kann nur der Träger ändern.
+
+## An einem Urlaubstag gestempelt
+
+Hat jemand an einem Urlaubstag gestempelt, steht in der Zeiterfassung am Tag **„An einem Urlaubstag gestempelt
+(3:15)“** – bei allen Mitarbeitenden. Unter **„Offen für dich“** steht jeder solche Tag, bis du ihn erledigst:
+
+- **„Urlaubstag zurückgeben“**: Der Tag zählt nicht mehr als Urlaub, die Person bekommt ihn im Urlaubskonto zurück
+  (am 24./31.12. einen halben, wenn er halb zählt). Im Stundenkonto zählt dann die gestempelte Zeit. Im Dienstplan
+  bleibt der Urlaub stehen, klein mit „(zurückgegeben)“ – nichts muss neu freigegeben werden. Mit **„Rückgabe
+  zurücknehmen“** machst du das rückgängig.
+- **„Zur Kenntnis genommen“**: Der Tag verschwindet aus „Offen für dich“, der Urlaub bleibt.
+
+Den eigenen Tag kann nur der Träger erledigen. Wird der Urlaub an dem Tag später im Plan entfernt, zählt die Rückgabe
+nicht mehr.
+
 ## Stundenkonto ab
 
 Bei jeder Person steht im Reiter **„Zeiten & Urlaub“** das Feld **„Stundenkonto ab“**. Tage davor zählen nicht im

@@ -205,6 +205,41 @@ export function hasPlannedDuty(entries: Pick<DomainEntry, 'kind' | 'creditMode' 
   return !entries.some(entry => entry.creditMode === 'daily_target') && entries.some(isWorkEntry)
 }
 
+/** The code Urlaub (the leave that uses a leave day). */
+export const VACATION = 'vacation'
+
+/**
+ * The codes of a free day for „Flexible Arbeitszeit“: Urlaub, Überstundenfrei, Schließtag and Feiertag. Stamped time
+ * counts on top of their daily target. Never Krank, Kind krank, Mutterschutz/Beschäftigungsverbot, Sonderurlaub,
+ * Fortbildung, Schule or Sonstiges: those stay as they are.
+ */
+export const FREE_DAY_CODES: readonly CodeKey[] = [VACATION, OVERTIME_OFF, CLOSURE_DAY, 'holiday']
+
+/**
+ * The day's entries once its Urlaub is given back („Urlaubstag zurückgeben“): without the Urlaub entries, so the day
+ * credits what was stamped and uses no leave. The plan entry itself stays unchanged.
+ */
+export function withoutVacation<T extends Pick<DomainEntry, 'kind' | 'codeKey'>>(entries: T[]): T[] {
+  return entries.filter(entry => !(entry.kind === 'code' && entry.codeKey === VACATION))
+}
+
+/**
+ * A free day whose daily target stays credited while stamps count on top („Flexible Arbeitszeit“): the day credits its
+ * target only (creditsTargetOnly) and every entry deciding that is a free code (FREE_DAY_CODES). Weekends, holidays
+ * without an entry and days without duty need no rule: their stamps count anyway (computeDay).
+ */
+export function stampsCountOnTop(entries: TrainingEntry[]): boolean {
+  if (!creditsTargetOnly(entries)) return false
+  const deciding = entries.filter(entry => entry.creditMode === 'daily_target' || isFullDayTimed(entry))
+  return deciding.length > 0 && deciding.every(entry => entry.kind === 'code' && !!entry.codeKey && FREE_DAY_CODES.includes(entry.codeKey))
+}
+
+/** A whole home-office day without times decides the day („Homeoffice (ganzer Tag)“). */
+export function isWholeHomeOfficeDay(entries: (TrainingEntry & Partial<Pick<DomainEntry, 'homeOffice'>>)[]): boolean {
+  return !entries.some(entry => entry.creditMode === 'daily_target')
+    && wholeTimedDayDecides(entries) && entries.some(entry => isFullDayTimed(entry) && entry.homeOffice === true)
+}
+
 /** Recorded time replaces the plan for days in [from, today) (Zeiterfassung). */
 export interface ActualTime {
   /** First day credited from time records ("Zeiterfassung ab"). */
@@ -223,6 +258,28 @@ export interface ActualTime {
    * times themselves are gone – no hints about missing or late stamps for them.
    */
   creditedDates?: ReadonlySet<IsoDate>
+  /**
+   * „Flexible Arbeitszeit“ of the person (Leitung, Büro, Homeoffice): on a free day (stampsCountOnTop) the stamped
+   * minutes count on top of its daily target, and a whole home-office day with stamps counts the stamps (flexibleExtra).
+   */
+  flexible?: boolean
+  /** Days whose Urlaub was given back („Urlaubstag zurückgeben“): they count without the Urlaub (withoutVacation). */
+  returnedLeave?: ReadonlySet<IsoDate>
+}
+
+/** The entries the day counts with: without the Urlaub when it was given back (ActualTime.returnedLeave). */
+export function countedEntries<T extends Pick<DomainEntry, 'kind' | 'codeKey'>>(entries: T[], date: IsoDate, actual: ActualTime | undefined): T[] {
+  return actual?.returnedLeave?.has(date) ? withoutVacation(entries) : entries
+}
+
+/**
+ * What „Flexible Arbeitszeit“ adds to a free day of the records' range: the stamped minutes on top of its daily target
+ * (stampsCountOnTop; 0 for anyone else, outside the range and on any other day). The one value the hours account and
+ * the time page's line „zusätzlich gearbeitet“ use. `entries` as counted (countedEntries).
+ */
+export function flexibleExtra(entries: DomainEntry[], date: IsoDate, actual: ActualTime | undefined): number {
+  if (!actual?.flexible || !usesRecords(actual, date) || !stampsCountOnTop(entries)) return 0
+  return actual.minutesByDate.get(date) ?? 0
 }
 
 /** The day lies in the range of the time records (shown and checked against them). */
@@ -235,18 +292,25 @@ export function creditsRecords(actual: ActualTime | undefined, date: IsoDate): b
   return usesRecords(actual, date) && !actual!.plannedDates?.has(date)
 }
 
-export function computeDay(info: EmploymentInfo, date: IsoDate, entries: DomainEntry[], actual?: ActualTime): DayResult {
+export function computeDay(info: EmploymentInfo, date: IsoDate, planEntries: DomainEntry[], actual?: ActualTime): DayResult {
   const target = dailyTarget(info, date)
+  // A day whose Urlaub was given back counts without it: what was stamped (the plan entry stays as it is).
+  const entries = countedEntries(planEntries, date, actual)
   let credit = 0
   // Langzeitkrank and Kur/Reha (a long absence, shared/domain/longAbsence.ts): credited as a whole day „Krank“, whatever
   // is still planned or stamped, without a plan entry.
   if (isEmployedOn(info, date) && longSickOn(info, date)) credit = target
   else if (isEmployedOn(info, date)) {
     const planned = dayCredit(entries, target)
+    // „Flexible Arbeitszeit“: a whole home-office day with stamps counts the stamps, not its target.
+    const stampedHomeOffice = actual?.flexible === true && usesRecords(actual, date) && isWholeHomeOfficeDay(entries)
+      && (actual.minutesByDate.get(date) ?? 0) > 0
     // A full-day absence or a whole Büro/home-office day counts its target, also on days of the records. A full-credit
-    // Fortbildung counts as stamped: its minutes are part of the recorded ones (creditedWithoutStamping).
-    if (creditsTargetOnly(entries) || !usesRecords(actual, date)) {
-      credit = planned
+    // Fortbildung counts as stamped: its minutes are part of the recorded ones (creditedWithoutStamping). With
+    // „Flexible Arbeitszeit“ a free day adds the stamped minutes on top (flexibleExtra).
+    if (stampedHomeOffice) credit = actual!.minutesByDate.get(date) ?? 0
+    else if (creditsTargetOnly(entries) || !usesRecords(actual, date)) {
+      credit = planned + flexibleExtra(entries, date, actual)
     }
     else {
       const recorded = actual!.minutesByDate.get(date) ?? 0

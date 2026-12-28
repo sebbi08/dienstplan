@@ -67,6 +67,9 @@ const leftOut = computed(() => (data.value?.days ?? []).some(day => !day.inBalan
               <div v-if="day.fullDay">{{ fullDayLine(day.fullDay) }}</div>
               <div v-if="day.lateMinutes !== null" class="text-red-600">{{ de.time.lateBy(day.lateMinutes) }}</div>
               <div v-if="day.earlyMinutes !== null" class="text-blue-600">{{ de.time.earlyBy(day.earlyMinutes) }}</div>
+              <!-- „Flexible Arbeitszeit“: what a free day counts on top; a day given back. -->
+              <div v-if="day.extraMinutes > 0">{{ de.time.extraWorked(formatDuration(day.extraMinutes)) }}</div>
+              <div v-if="day.vacationStamp?.state === 'returned'">{{ de.time.vacationStamp.returned }}</div>
             </td>
             <td class="whitespace-nowrap border border-gray-400 px-1.5 py-0.5 text-right">{{ day.records.length || day.homeOffice.length ? formatDuration(day.recordedMinutes) : '' }}</td>
             <td class="whitespace-nowrap border border-gray-400 px-1.5 py-0.5 text-right" :class="Math.abs(recordedDifference(day) ?? 0) > DEVIATION_MINUTES ? 'font-semibold' : ''">

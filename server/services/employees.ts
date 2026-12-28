@@ -177,7 +177,8 @@ function toListItem(
     currentWorkdays: weeklyMinutesOn(employee.info, today) !== null
       ? workdaysOn(employee.info, today)
       : employee.info.hours[0]?.workdays ?? MONDAY_TO_FRIDAY,
-    stampVia: employee.stampVia, breakMode: employee.breakMode, groupId: employee.groupId, birthday: employee.birthday,
+    stampVia: employee.stampVia, breakMode: employee.breakMode, flexibleHours: employee.flexibleHours,
+    groupId: employee.groupId, birthday: employee.birthday,
     qualification: employee.qualification, staffingShare: employee.staffingShare, ...pin,
     ...(withContract ? { contract: contractOf(employee) } : {}),
     ...(employee.leftOn !== null ? { hasPaidOut: paidOut.has(employee.id) } : {}),
@@ -699,15 +700,21 @@ export function setContract(db: Db, facilityId: number, id: number, contract: Em
   db.update(employees).set({ ...contract, personnelNumber, jobOther, trainingUntil, recognitionYearCounts }).where(eq(employees.id, id)).run()
 }
 
-/** Time tracking options of an employee, set by the Leitung: where to clock in and out, and how breaks count. */
+/**
+ * Time tracking options of an employee, set by the Leitung: where to clock in and out, how breaks count and „Flexible
+ * Arbeitszeit“ (left out: unchanged). Returns whether „Flexible Arbeitszeit“ changed (the route logs it).
+ */
 export function setStampingOptions(
-  db: Db, facilityId: number, id: number, options: { stampVia: StampChannel; breakMode: BreakMode },
+  db: Db, facilityId: number, id: number, options: { stampVia: StampChannel; breakMode: BreakMode; flexibleHours?: boolean },
   permissions: ReadonlySet<PermissionKey> = new Set(), actorEmployeeId: number | null = null,
-): void {
+): { flexibleChanged: boolean } {
   assertEmployee(db, facilityId, id)
-  // Stamping channel and break mode feed the credited time: only the Träger changes them on the own record.
+  // Stamping channel, break mode and „Flexible Arbeitszeit“ feed the credited time: only the Träger changes them on the
+  // own record.
   if (id === actorEmployeeId && !can(permissions, 'users.providerAccounts')) throw new ServiceError(403, 'own_account')
+  const before = db.select({ flexibleHours: employees.flexibleHours }).from(employees).where(eq(employees.id, id)).get()!.flexibleHours
   db.update(employees).set(options).where(eq(employees.id, id)).run()
+  return { flexibleChanged: options.flexibleHours !== undefined && options.flexibleHours !== before }
 }
 
 /**

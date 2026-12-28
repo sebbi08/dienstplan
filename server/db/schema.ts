@@ -213,6 +213,11 @@ export const employees = sqliteTable('employees', {
   /** 'stamp': breaks are clocked (gaps count); 'auto': the planned break is deducted in full from the clocked time. */
   breakMode: text('break_mode', { enum: ['stamp', 'auto'] }).notNull().default('stamp'),
   /**
+   * „Flexible Arbeitszeit“ (Leitung, Büro, Homeoffice; shared/domain/balance.ts): stamped time on free days counts on top,
+   * a stamped home-office day counts the stamps, and the time page marks nothing „zu spät“ or „früher gegangen“.
+   */
+  flexibleHours: integer('flexible_hours', { mode: 'boolean' }).notNull().default(false),
+  /**
    * „Nur Kinderzahlen“ (Zugang, server/services/countsOnly.ts): no child data anywhere – no child rights at the tablet nor
    * with an own account – only the names-free numbers of the day at the tablet („Kinder heute“). No effect for a Leitung
    * or Träger account.
@@ -338,6 +343,21 @@ export const leaveExtraDays = sqliteTable('leave_extra_days', {
   createdBy: text('created_by').notNull().default(''),
   createdAt: text('created_at').notNull(),
 }, table => [index('leave_extra_days_employee_year').on(table.employeeId, table.year)])
+
+/**
+ * Days with stamps on Urlaub (server/services/vacationStamps.ts), one row per person and day once handled: 'returned' =
+ * „Urlaubstag zurückgeben“ (the day uses no leave and counts what was stamped; the plan entry stays), 'acknowledged' =
+ * „Zur Kenntnis genommen“ (the hint leaves „Offen für dich“). Who (account, name as it was) and when. A row whose day has
+ * no Urlaub in the plan any more has no effect. Kept with the person's time data (employeeDeletion.ts TIME_ROWS).
+ */
+export const vacationStampDays = sqliteTable('vacation_stamp_days', {
+  employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
+  date: text('date').notNull(),
+  kind: text('kind', { enum: ['returned', 'acknowledged'] }).notNull(),
+  userId: integer('user_id').references((): AnySQLiteColumn => users.id, { onDelete: 'set null' }),
+  userName: text('user_name').notNull().default(''),
+  at: text('at').notNull(),
+}, table => [primaryKey({ columns: [table.employeeId, table.date] })])
 
 export const users = sqliteTable('users', {
   id: integer('id').primaryKey({ autoIncrement: true }),

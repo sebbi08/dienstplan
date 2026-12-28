@@ -274,10 +274,13 @@ const birthYearMissing = computed(() => !!employee.value?.personal && employee.v
 const birthdayMissing = computed(() => !!employee.value?.personal
   && birthdayUncertainOn(employee.value.birthday, employee.value.personal.birthYear, todayIso()))
 
-// Where the person clocks in and out, and whether breaks are clocked or deducted automatically (Leitung decides).
-const stamping = reactive<{ stampVia: StampChannel; breakMode: BreakMode }>({ stampVia: 'both', breakMode: 'stamp' })
+// Where the person clocks in and out, whether breaks are clocked or deducted automatically, and „Flexible Arbeitszeit“
+// (Leitung decides; on the own record only the Träger).
+const stamping = reactive<{ stampVia: StampChannel; breakMode: BreakMode; flexibleHours: boolean }>({
+  stampVia: 'both', breakMode: 'stamp', flexibleHours: false,
+})
 watch(employee, (value) => {
-  if (value) Object.assign(stamping, { stampVia: value.stampVia, breakMode: value.breakMode })
+  if (value) Object.assign(stamping, { stampVia: value.stampVia, breakMode: value.breakMode, flexibleHours: value.flexibleHours })
 }, { immediate: true })
 const stampViaItems = STAMP_CHANNELS.map(channel => ({ label: de.employees.stampChannels[channel], value: channel }))
 const breakModeItems = BREAK_MODES.map(mode => ({ label: de.employees.breakModes[mode], value: mode }))
@@ -1041,6 +1044,10 @@ async function onTabKey(event: KeyboardEvent) {
         </UFormField>
       </div>
       <MoreHint class="text-xs text-gray-500" :text="de.employees.stampingHint" :more="de.employees.stampingHintMore" />
+      <div class="space-y-1">
+        <USwitch v-model="stamping.flexibleHours" :label="de.employees.flexibleHours" :disabled="!canEditStamping" />
+        <MoreHint class="text-xs text-gray-500" :text="de.employees.flexibleHoursHint" :more="de.employees.flexibleHoursHintMore" />
+      </div>
       <UButton v-if="canEditStamping" type="submit" :label="de.common.save" />
       <p v-else class="text-xs text-gray-500">{{ de.errors.own_account }}</p>
     </form>

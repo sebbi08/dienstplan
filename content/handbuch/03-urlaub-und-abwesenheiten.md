@@ -111,6 +111,9 @@ verfügbar.
 - **„Zusatztag nur für dieses Jahr“**: zum Beispiel ein Tag als Dank für das Sommerfest. Gib Jahr, Tage und eine
   Begründung an. Die Begründung sieht auch die Person selbst – schreib darum nichts Persönliches hinein.
 - Die App zeigt einen Hinweis, wenn ein Anspruch unter dem gesetzlichen Mindesturlaub liegt.
+- **Urlaubstag zurückgegeben:** Hat jemand an einem Urlaubstag gearbeitet, kannst du den Tag in der Zeiterfassung
+  zurückgeben. Er zählt dann nicht mehr als genommen, sondern wieder als frei verfügbar (siehe
+  [An einem Urlaubstag gestempelt](#an-einem-urlaubstag-gestempelt)).
 - **Hinweis auf Resturlaub:** Ab dem 1. Oktober sehen Mitarbeitende einen Hinweis auf ihren Resturlaub und wann er
   verfällt. Text und Verfallsdatum stellst du unter **Mehr → Einstellungen → Mitarbeitende → Hinweis auf Resturlaub** ein. Wer
   den Hinweis gelesen hat, steht unter **Kalender & Urlaub** (Reiter „Kalender“, ganz unten); wer kein Konto hat, muss auf Papier hingewiesen
