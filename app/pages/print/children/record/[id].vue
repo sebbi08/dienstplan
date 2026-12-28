@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ageOn } from '#shared/domain/children'
+import { parentsText } from '#shared/domain/childConsents'
 import { childPrintSearch, parseChildPrintSections } from '#shared/domain/childPrint'
 import { todayIso } from '#shared/domain/dates'
 import { formatTime } from '#shared/domain/time'
@@ -85,7 +86,13 @@ const consentAreas = computed(() => {
   }
   return areas
 })
-const answer = (value: boolean | null) => (value === null ? p.answers.none : value ? p.answers.yes : p.answers.no)
+/** „ja“, „nein“, „keine Angabe“; a ja of a question with Mama / Papa as „ja (Mama, Papa)“. */
+const answer = (value: boolean | null, parents: NonNullable<ChildPrintDto['consents']>['questions'][number]['parents']) => {
+  if (value === null) return p.answers.none
+  if (!value) return p.answers.no
+  const who = parentsText(parents)
+  return who ? `${p.answers.yes} (${who})` : p.answers.yes
+}
 
 const districtText = computed(() => {
   const match = data.value?.school?.districtMatch
@@ -203,7 +210,7 @@ const dt = 'text-xs text-gray-600'
                         {{ question.text }}<span v-if="question.hidden" class="text-xs text-gray-600"> ({{ p.hiddenQuestion }})</span>
                         <span v-if="question.since" class="block text-xs text-gray-600">{{ consentSinceText(question.since) }}</span>
                       </td>
-                      <td class="w-24 whitespace-nowrap py-0.5 font-semibold" :class="question.answer === null ? 'font-normal text-gray-600' : ''">{{ answer(question.answer) }}</td>
+                      <td class="w-32 whitespace-nowrap py-0.5 font-semibold" :class="question.answer === null ? 'font-normal text-gray-600' : ''">{{ answer(question.answer, question.parents) }}</td>
                     </tr>
                   </tbody>
                 </table>

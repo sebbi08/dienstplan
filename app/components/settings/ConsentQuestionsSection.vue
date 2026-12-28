@@ -7,9 +7,10 @@ import type { RowAction } from '~/utils/rowActions'
 
 /**
  * The facility's consent questions (Einwilligungen & Erlaubnisse) by area: add, change text, short name and area,
- * reorder, hide and show. A question with answers (now or in their history) can only be hidden (the answers stay as
- * proof) and its text is fixed (read-only here, 409 consent_question_text_locked); one without can be deleted. The
- * server checks the same.
+ * reorder, hide and show, and switch „Mama / Papa auswählen“ (behind a ja the record ticks for whom of the parents it
+ * is given; switched off, the ticks stay stored and show again once it is on). A question with answers (now or in their
+ * history) can only be hidden (the answers stay as proof) and its text is fixed (read-only here, 409
+ * consent_question_text_locked); one without can be deleted. The server checks the same.
  */
 const s = de.consentSettings
 const NEW_AREA = '\u0000new'
@@ -28,7 +29,7 @@ const areas = computed(() => consentAreas(questions.value))
 
 /** The question being edited (its id), a new one ('new') or none. */
 const editing = ref<number | 'new' | null>(null)
-const form = reactive({ text: '', short: '', area: '', newArea: '' })
+const form = reactive({ text: '', short: '', area: '', newArea: '', parentsChoice: false })
 /** The edited question was answered: its text stays as it is. */
 const textLocked = computed(() => questions.value.find(entry => entry.id === editing.value)?.answered ?? false)
 const areaItems = computed(() => [...areas.value.map(area => ({ label: area, value: area })), { label: s.newArea, value: NEW_AREA }])
@@ -38,6 +39,7 @@ function startEdit(question: ConsentQuestionSettingsDto | null) {
   editing.value = question?.id ?? 'new'
   Object.assign(form, {
     text: question?.text ?? '', short: question?.short ?? '', area: question?.area ?? areas.value[0] ?? NEW_AREA, newArea: '',
+    parentsChoice: question?.parentsChoice ?? false,
   })
 }
 function cancel() {
@@ -50,6 +52,7 @@ async function save() {
   const question = target === 'new' ? null : questions.value.find(entry => entry.id === target)
   const body: ConsentQuestionInput = {
     text: form.text, short: form.short, area: form.area === NEW_AREA ? form.newArea : form.area, ...(question ? { hidden: question.hidden } : {}),
+    parentsChoice: form.parentsChoice,
   }
   const ok = await run(() => target === 'new'
     ? $fetch<unknown>('/api/child-consent-questions', { method: 'POST', body })
@@ -114,6 +117,7 @@ function reorder(ids: number[] | null) {
           <div class="min-w-48 flex-1" :class="question.hidden ? 'text-gray-500' : ''">
             <span>{{ question.text }}</span>
             <span class="ml-2 text-xs text-gray-500">{{ s.short }}: {{ question.short }}</span>
+            <UBadge v-if="question.parentsChoice" class="ml-2" size="sm" color="primary" variant="soft" :label="s.parentsBadge" />
             <UBadge v-if="question.hidden" class="ml-2" size="sm" color="neutral" variant="soft" :label="s.hidden" />
             <span v-if="question.answerCount" class="ml-2 text-xs text-gray-500">{{ s.answers(question.answerCount) }}</span>
           </div>
@@ -147,6 +151,9 @@ function reorder(ids: number[] | null) {
           v-if="form.area === NEW_AREA" v-model="form.newArea" class="mt-2 w-full" :maxlength="CONSENT_AREA_MAX"
           :placeholder="s.newAreaName" :aria-label="s.newAreaName"
         />
+      </UFormField>
+      <UFormField class="sm:col-span-2" :help="s.parentsChoiceHelp">
+        <USwitch v-model="form.parentsChoice" :label="s.parentsChoice" />
       </UFormField>
       <div class="flex gap-2 sm:col-span-2">
         <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy" />

@@ -1,11 +1,11 @@
 import { and, asc, count, desc, eq, inArray, max } from 'drizzle-orm'
 import {
   CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, DEFAULT_CONSENT_QUESTIONS, DEFAULT_OVERVIEW_SHEETS, INSECT_REPELLENT_KEY,
-  type OverviewColumnRef,
+  NO_PARENTS, PARENTS_CHOICE_KEYS, type OverviewColumnRef,
 } from '../../shared/domain/childConsents'
 import type {
-  ConsentAnswerInput, ConsentAnswers, ConsentChangeDto, ConsentQuestionDto, ConsentQuestionInput, ConsentQuestionSettingsDto,
-  ConsentSinceDto,
+  ConsentAnswerInput, ConsentAnswerParents, ConsentAnswers, ConsentChangeDto, ConsentParents, ConsentQuestionDto, ConsentQuestionInput,
+  ConsentQuestionSettingsDto, ConsentSinceDto,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { childConsentAnswers, childConsentChanges, childConsentQuestions, childOverviewSheets, children, facilities } from '../db/schema'
@@ -15,6 +15,8 @@ import { ServiceError } from '../lib/errors'
 // to them. Only ja and nein are stored; no row = keine Angabe. Every change of an answer is kept in the history
 // (child_consent_changes, „Einwilligungen nachweisbar“): the answers are the facility's proof of the consent (Art. 7
 // DSGVO), so a question's text no longer changes once it was answered, and an answered question cannot be deleted.
+// A question with „Mama / Papa auswählen“ (`parentsChoice`) also stores behind a ja for whom of the parents it is given
+// (`mother`, `father`); a change of them is a change of the answer, with its own entry in the history.
 
 /** Who changes the answers: the account (null once it is deleted) and its name as it is now (kept with the change). */
 export interface ConsentActor {
@@ -27,7 +29,7 @@ type QuestionRow = typeof childConsentQuestions.$inferSelect
 function toDto(row: QuestionRow): ConsentQuestionDto {
   return {
     id: row.id, text: row.text, short: row.short, area: row.area, sortOrder: row.sortOrder, hidden: row.hidden,
-    builtinKey: row.builtinKey,
+    builtinKey: row.builtinKey, parentsChoice: row.parentsChoice,
   }
 }
 
@@ -90,20 +92,23 @@ export function createConsentQuestion(db: Db, facilityId: number, input: Consent
     const sortOrder = (tx.select({ value: max(childConsentQuestions.sortOrder) }).from(childConsentQuestions)
       .where(eq(childConsentQuestions.facilityId, facilityId)).get()?.value ?? -1) + 1
     return toDto(tx.insert(childConsentQuestions)
-      .values({ ...values, facilityId, sortOrder, hidden: input.hidden ?? false }).returning().get())
+      .values({ ...values, facilityId, sortOrder, hidden: input.hidden ?? false, parentsChoice: input.parentsChoice ?? false }).returning().get())
   })
 }
 
 /**
- * Changes text, short name, area and whether it is hidden (`hidden` left out: stays as it is). Once a child answered the
- * question (`isAnswered`) its text stays as it is, not even a typo is fixed (409 consent_question_text_locked): the
- * answers were given to that wording. A new wording is a new question, the old one is hidden.
+ * Changes text, short name, area, whether it is hidden and whether a ja asks for Mama / Papa (`hidden`, `parentsChoice`
+ * left out: stay as they are; switched off, the stored Mama / Papa stay unseen until it is on again). Once a child
+ * answered the question (`isAnswered`) its text stays as it is, not even a typo is fixed (409
+ * consent_question_text_locked): the answers were given to that wording. A new wording is a new question, the old one is
+ * hidden.
  */
 export function updateConsentQuestion(db: Db, facilityId: number, id: number, input: ConsentQuestionInput): ConsentQuestionDto {
   const row = loadQuestion(db, facilityId, id)
   const values = checkedInput(input)
   if (values.text !== row.text && isAnswered(db, id)) throw new ServiceError(409, 'consent_question_text_locked')
-  return toDto(db.update(childConsentQuestions).set({ ...values, hidden: input.hidden ?? row.hidden })
+  return toDto(db.update(childConsentQuestions)
+    .set({ ...values, hidden: input.hidden ?? row.hidden, parentsChoice: input.parentsChoice ?? row.parentsChoice })
     .where(eq(childConsentQuestions.id, id)).returning().get())
 }
 
@@ -146,6 +151,19 @@ export function answersOf(db: Db, childIds: number[]): Map<number, ConsentAnswer
   return result
 }
 
+/**
+ * The stored Mama / Papa of the children's answers, by child (every given child has an entry, maybe empty): only answers
+ * with at least one ticked, whatever the question's switch is now.
+ */
+export function answerParentsOf(db: Db, childIds: number[]): Map<number, ConsentAnswerParents> {
+  const result = new Map<number, ConsentAnswerParents>(childIds.map(id => [id, {}]))
+  if (childIds.length === 0) return result
+  for (const row of db.select().from(childConsentAnswers).where(inArray(childConsentAnswers.childId, childIds)).all()) {
+    if (row.mother || row.father) result.get(row.childId)![row.questionId] = { mother: row.mother, father: row.father }
+  }
+  return result
+}
+
 /** The questions a record shows: the visible ones and the hidden ones the child answered, in their order. */
 export function recordQuestions(db: Db, facilityId: number, answers: ConsentAnswers): ConsentQuestionDto[] {
   return consentQuestionsOf(db, facilityId).filter(question => !question.hidden || answers[question.id] !== undefined)
@@ -169,6 +187,8 @@ export function consentHistoryOf(db: Db, childId: number): ConsentChangeDto[] {
     // A change copied from another facility keeps the wording the parents answered there (`questionText`).
     .map(({ change, questionText }) => ({
       id: change.id, questionId: change.questionId, questionText: change.questionText ?? questionText, before: change.before, after: change.after,
+      beforeParents: { mother: change.beforeMother, father: change.beforeFather },
+      afterParents: { mother: change.afterMother, father: change.afterFather },
       changedAt: change.changedAt, changedByName: change.changedByName, fromFacility: change.fromFacility,
     }))
 }
@@ -177,37 +197,60 @@ export function consentHistoryOf(db: Db, childId: number): ConsentChangeDto[] {
  * Saves the child's answers to the given questions (null = keine Angabe: the answer is removed); the others stay. Each
  * must be a question of the child's facility (404 consent_question_not_found) named once (400 consent_question_twice).
  * A hidden question is no longer asked: its answer can still be withdrawn (nein) or cleared, and a stored ja may stay,
- * but no new ja is given (400 consent_question_hidden). Every answer that really changes is stamped with `now` and the
- * actor and goes into the history with its value before (an unchanged one keeps its stamp). Call in the transaction of
- * the save, after the record was checked.
+ * but no new ja is given (400 consent_question_hidden). Mama / Papa (`mother`, `father`) count only behind a ja of a
+ * question with `parentsChoice`: left out they stay as stored (none for a new ja), nein and keine Angabe clear them, and
+ * with the switch off the input is ignored and the stored ones stay; a hidden question's ja keeps or loses them but gets
+ * none newly ticked (400 consent_question_hidden). Every answer that really changes (value or Mama / Papa) is stamped
+ * with `now` and the actor and goes into the history with its value before (an unchanged one keeps its stamp). Call in
+ * the transaction of the save, after the record was checked.
  */
 export function saveAnswers(
   db: Db, facilityId: number, childId: number, input: ConsentAnswerInput[], actor: ConsentActor, now: Date,
 ): void {
   const questions = new Map(questionRows(db, facilityId).map(row => [row.id, row]))
   const stored = answersOf(db, [childId]).get(childId)!
+  const storedParents = answerParentsOf(db, [childId]).get(childId)!
+  const beforeParentsOf = (id: number): ConsentParents => storedParents[id] ?? NO_PARENTS
+  /** Mama / Papa after the save: see above. */
+  const afterParentsOf = (answer: ConsentAnswerInput): ConsentParents => {
+    if (answer.value !== true) return NO_PARENTS
+    const before = beforeParentsOf(answer.questionId)
+    if (!questions.get(answer.questionId)!.parentsChoice) return before
+    return { mother: answer.mother ?? before.mother, father: answer.father ?? before.father }
+  }
   const seen = new Set<number>()
   for (const answer of input) {
     const question = questions.get(answer.questionId)
     if (!question) throw new ServiceError(404, 'consent_question_not_found')
     if (question.hidden && answer.value === true && stored[question.id] !== true) throw new ServiceError(400, 'consent_question_hidden')
+    if (question.hidden && answer.value === true) {
+      const before = beforeParentsOf(question.id)
+      const after = afterParentsOf(answer)
+      if ((after.mother && !before.mother) || (after.father && !before.father)) throw new ServiceError(400, 'consent_question_hidden')
+    }
     if (seen.has(answer.questionId)) throw new ServiceError(400, 'consent_question_twice')
     seen.add(answer.questionId)
   }
   const changedAt = now.toISOString()
   for (const answer of input) {
     const before = stored[answer.questionId] ?? null
-    if (before === answer.value) continue
+    const beforeParents = beforeParentsOf(answer.questionId)
+    const afterParents = afterParentsOf(answer)
+    if (before === answer.value && beforeParents.mother === afterParents.mother && beforeParents.father === afterParents.father) continue
     const key = and(eq(childConsentAnswers.childId, childId), eq(childConsentAnswers.questionId, answer.questionId))
     const stamp = { changedAt, changedByUserId: actor.id, changedByName: actor.name }
     if (answer.value === null) {
       db.delete(childConsentAnswers).where(key).run()
     }
     else {
-      db.insert(childConsentAnswers).values({ childId, questionId: answer.questionId, value: answer.value, ...stamp })
-        .onConflictDoUpdate({ target: [childConsentAnswers.childId, childConsentAnswers.questionId], set: { value: answer.value, ...stamp } }).run()
+      const values = { value: answer.value, mother: afterParents.mother, father: afterParents.father, ...stamp }
+      db.insert(childConsentAnswers).values({ childId, questionId: answer.questionId, ...values })
+        .onConflictDoUpdate({ target: [childConsentAnswers.childId, childConsentAnswers.questionId], set: values }).run()
     }
-    db.insert(childConsentChanges).values({ childId, questionId: answer.questionId, before, after: answer.value, ...stamp }).run()
+    db.insert(childConsentChanges).values({
+      childId, questionId: answer.questionId, before, after: answer.value, ...stamp,
+      beforeMother: beforeParents.mother, beforeFather: beforeParents.father, afterMother: afterParents.mother, afterFather: afterParents.father,
+    }).run()
   }
 }
 
@@ -278,7 +321,9 @@ export function answersWithoutQuestion(db: Db, childId: number, targetFacilityId
  * A child moves to another facility (in its transaction): the new record (`toChildId`) gets a copy of each answer of
  * the old one with when and by whom it was set, and of its history, under the target's question (see
  * `targetQuestionOf`); a question the target does not have is created there hidden, in the same area, so the answer and
- * its history stay as proof and show read-only in the record. The copied changes name the facility they were made in
+ * its history stay as proof and show read-only in the record (with the source's Mama / Papa switch). Mama / Papa of an
+ * answer and of each change go along; the target's own question shows them only while its switch is on. The copied
+ * changes name the facility they were made in
  * („übernommen aus …“; one carried along from an earlier move keeps its facility). The old record's answers and history
  * stay as they are.
  */
@@ -297,7 +342,7 @@ export function copyAnswers(db: Db, fromChildId: number, toChildId: number, targ
       target = db.insert(childConsentQuestions).values({
         facilityId: targetFacilityId, text: source.text, short: source.short, area: source.area, sortOrder: nextOrder++,
         // The key once per facility: the target's own question with it asks something else now, so the copy has none.
-        hidden: true, builtinKey: found.sameKey ? null : source.builtinKey,
+        hidden: true, builtinKey: found.sameKey ? null : source.builtinKey, parentsChoice: source.parentsChoice,
       }).returning().get()
       targets.push(target)
     }
@@ -305,8 +350,8 @@ export function copyAnswers(db: Db, fromChildId: number, toChildId: number, targ
     if (answer && !copied.has(target.id)) {
       copied.add(target.id)
       db.insert(childConsentAnswers).values({
-        childId: toChildId, questionId: target.id, value: answer.value, changedAt: answer.changedAt,
-        changedByUserId: answer.changedByUserId, changedByName: answer.changedByName,
+        childId: toChildId, questionId: target.id, value: answer.value, mother: answer.mother, father: answer.father,
+        changedAt: answer.changedAt, changedByUserId: answer.changedByUserId, changedByName: answer.changedByName,
       }).run()
     }
     // A question worded differently there (e.g. a built-in one matched by its key): the changes keep the source wording.
@@ -324,7 +369,8 @@ export function copyAnswers(db: Db, fromChildId: number, toChildId: number, targ
 export function seedConsentDefaults(db: Db, facilityId: number): void {
   const ids = new Map(DEFAULT_CONSENT_QUESTIONS.map((question, sortOrder) => [
     question.builtinKey,
-    db.insert(childConsentQuestions).values({ ...question, facilityId, sortOrder, hidden: false })
+    db.insert(childConsentQuestions)
+      .values({ ...question, facilityId, sortOrder, hidden: false, parentsChoice: PARENTS_CHOICE_KEYS.includes(question.builtinKey) })
       .returning({ id: childConsentQuestions.id }).get().id,
   ]))
   db.insert(childOverviewSheets).values(DEFAULT_OVERVIEW_SHEETS.map((sheet, sortOrder) => ({

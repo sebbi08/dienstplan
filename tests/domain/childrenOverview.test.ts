@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_CONSENT_QUESTIONS, DEFAULT_OVERVIEW_SHEETS, type BuiltinConsentKey, type OverviewColumnRef,
+  DEFAULT_CONSENT_QUESTIONS, DEFAULT_OVERVIEW_SHEETS, PARENTS_CHOICE_KEYS, type BuiltinConsentKey, type OverviewColumnRef,
 } from '../../shared/domain/childConsents'
 import type {
   ChildrenOverviewRowDto, ConsentAnswers, ConsentQuestionDto, OverviewContactDto, OverviewMeetingDto, OverviewSheetDto,
@@ -12,7 +12,7 @@ import {
 
 /** The default questions as a facility has them (ids 1–14). */
 const QUESTIONS: ConsentQuestionDto[] = DEFAULT_CONSENT_QUESTIONS.map((question, index) => ({
-  ...question, id: index + 1, sortOrder: index, hidden: false,
+  ...question, id: index + 1, sortOrder: index, hidden: false, parentsChoice: PARENTS_CHOICE_KEYS.includes(question.builtinKey),
 }))
 const idOf = (key: BuiltinConsentKey) => QUESTIONS.find(question => question.builtinKey === key)!.id
 const keyOf = (id: number) => QUESTIONS.find(question => question.id === id)!.builtinKey!
@@ -36,7 +36,7 @@ const contact = (name: string, values: Partial<OverviewContactDto> = {}): Overvi
 })
 
 const child = (values: Partial<ChildrenOverviewRowDto> = {}): ChildrenOverviewRowDto => ({
-  id: 1, lastName: 'Muster', firstName: 'Mia', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {},
+  id: 1, lastName: 'Muster', firstName: 'Mia', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {}, consentParents: {},
   measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
   pediatricianName: '', pediatricianPhone: '', medications: '', contacts: [], meetings: [], forms: [], ...values,
 })

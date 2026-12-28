@@ -1359,6 +1359,7 @@ export const children = sqliteTable('children', {
  * Messenger, Gesundheit or the facility's own), ordered by `sortOrder` (areas in the order of their first question).
  * A hidden question is no longer asked; its answers stay as proof. `builtinKey` marks the questions that were fixed
  * columns of `children` before 0111 (shared/domain/childConsents.ts; the attendance list reads the insect repellent by it).
+ * `parentsChoice` („Mama / Papa auswählen“, since 0184): a „ja“ also says for whom of the parents it is given.
  */
 export const childConsentQuestions = sqliteTable('child_consent_questions', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -1369,6 +1370,7 @@ export const childConsentQuestions = sqliteTable('child_consent_questions', {
   sortOrder: integer('sort_order').notNull().default(0),
   hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
   builtinKey: text('builtin_key'),
+  parentsChoice: integer('parents_choice', { mode: 'boolean' }).notNull().default(false),
 }, table => [
   index('child_consent_questions_facility').on(table.facilityId),
   uniqueIndex('child_consent_questions_facility_builtin').on(table.facilityId, table.builtinKey),
@@ -1377,7 +1379,9 @@ export const childConsentQuestions = sqliteTable('child_consent_questions', {
 /**
  * A child's answer to a consent question: only ja (true) or nein (false) are stored; no row = keine Angabe. With when
  * and by whom it was last set (since 0173; null = set before the history began, „vor Einführung des Verlaufs erfasst“),
- * the account's name kept as it was then. Every change is in `childConsentChanges`.
+ * the account's name kept as it was then. Every change is in `childConsentChanges`. `mother` / `father` („Mama“ /
+ * „Papa“, since 0184): for whom of the parents a ja is given, with a question that asks it (`parentsChoice`); both
+ * false with nein. They stay while the question's switch is off, so switching it on again shows them again.
  */
 export const childConsentAnswers = sqliteTable('child_consent_answers', {
   childId: integer('child_id').notNull().references(() => children.id, { onDelete: 'cascade' }),
@@ -1386,6 +1390,8 @@ export const childConsentAnswers = sqliteTable('child_consent_answers', {
   changedAt: text('changed_at'),
   changedByUserId: integer('changed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   changedByName: text('changed_by_name'),
+  mother: integer('mother', { mode: 'boolean' }).notNull().default(false),
+  father: integer('father', { mode: 'boolean' }).notNull().default(false),
 }, table => [
   primaryKey({ columns: [table.childId, table.questionId] }),
   index('child_consent_answers_question').on(table.questionId),
@@ -1413,6 +1419,11 @@ export const childConsentChanges = sqliteTable('child_consent_changes', {
    * change copied on a move to a question worded differently there); null = the question's own text (since 0175).
    */
   questionText: text('question_text'),
+  /** For whom of the parents the ja before / after was given („Mama“, „Papa“; since 0184, false for every earlier change). */
+  beforeMother: integer('before_mother', { mode: 'boolean' }).notNull().default(false),
+  beforeFather: integer('before_father', { mode: 'boolean' }).notNull().default(false),
+  afterMother: integer('after_mother', { mode: 'boolean' }).notNull().default(false),
+  afterFather: integer('after_father', { mode: 'boolean' }).notNull().default(false),
 }, table => [
   index('child_consent_changes_child').on(table.childId),
   index('child_consent_changes_question').on(table.questionId),

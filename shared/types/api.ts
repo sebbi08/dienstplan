@@ -290,6 +290,7 @@ export type ChildHealthSaveInput = Omit<ChildHealthInput, 'pediatricianName' | '
  * A consent question of the facility (Einwilligungen & Erlaubnisse, Einstellungen → Kinder): the full `text`, the
  * `short` column head of the overview and its free `area`. A hidden one is no longer asked; its answers stay.
  * `builtinKey`: one of the questions that were fixed fields before (shared/domain/childConsents.ts), else null.
+ * `parentsChoice` („Mama / Papa auswählen“): behind a „ja“ the record ticks for whom of the parents it is given.
  */
 export interface ConsentQuestionDto {
   id: number
@@ -299,6 +300,7 @@ export interface ConsentQuestionDto {
   sortOrder: number
   hidden: boolean
   builtinKey: string | null
+  parentsChoice: boolean
 }
 
 /** In the settings: with the number of children who answered it (a question with answers cannot be deleted). */
@@ -311,21 +313,44 @@ export interface ConsentQuestionSettingsDto extends ConsentQuestionDto {
   answered: boolean
 }
 
-/** A new or changed question; `hidden` left out = shown. */
+/**
+ * A new or changed question; `hidden` left out = shown (a new one) or as it is (a change); `parentsChoice` left out =
+ * off (a new one) or as it is (a change).
+ */
 export interface ConsentQuestionInput {
   text: string
   short: string
   area: string
   hidden?: boolean
+  parentsChoice?: boolean
 }
 
 /** A child's answers by question id: ja (true) or nein (false); a question without entry has keine Angabe. */
 export type ConsentAnswers = Record<number, boolean>
 
-/** One answer as saved from the record: null = keine Angabe. */
+/** For whom of the parents a ja is given: „Mama“ (`mother`), „Papa“ (`father`), both or neither. */
+export interface ConsentParents {
+  mother: boolean
+  father: boolean
+}
+
+/**
+ * The stored Mama / Papa of a child's answers by question id: only answers with at least one ticked (a ja). Also while
+ * the question's switch is off – whoever shows them checks `parentsChoice` (shared/domain/childConsents.ts
+ * `shownParents`).
+ */
+export type ConsentAnswerParents = Record<number, ConsentParents>
+
+/**
+ * One answer as saved from the record: null = keine Angabe. `mother` / `father` (a question with `parentsChoice`,
+ * value ja): for whom of the parents; left out = as stored (none for a new ja). With nein or keine Angabe both are
+ * cleared; with the switch off they are ignored and the stored ones stay.
+ */
 export interface ConsentAnswerInput {
   questionId: number
   value: TriState
+  mother?: boolean
+  father?: boolean
 }
 
 /**
@@ -340,6 +365,7 @@ export interface ConsentSinceDto {
 /**
  * One change of a child's consent answer (Verlauf): the value before and after (null = keine Angabe), the question's
  * text, when and by whom; `fromFacility` names the facility it was made in before the child moved („übernommen aus …“).
+ * `beforeParents` / `afterParents`: for whom of the parents the ja was given then (neither for a change before 0184).
  */
 export interface ConsentChangeDto {
   id: number
@@ -347,6 +373,8 @@ export interface ConsentChangeDto {
   questionText: string
   before: TriState
   after: TriState
+  beforeParents: ConsentParents
+  afterParents: ConsentParents
   changedAt: string
   changedByName: string
   fromFacility: string | null
@@ -871,6 +899,8 @@ export interface ChildRecordDto {
    */
   consentQuestions: ConsentQuestionDto[]
   consents: ConsentAnswers
+  /** Mama / Papa of the stored answers (see `ConsentAnswerParents`). */
+  consentParents: ConsentAnswerParents
   /** For every stored answer (by question id): when and by whom it was last set. */
   consentSince: Record<number, ConsentSinceDto>
   /** Every change of the child's answers, newest first (the „Verlauf“). */
@@ -983,7 +1013,11 @@ export interface ChildPrintConsentsDto {
    * The record's questions (hidden ones only with an answer), in their order; `answer` null = keine Angabe, `since` when and
    * by whom it was given (null with keine Angabe).
    */
-  questions: { text: string; area: string; hidden: boolean; answer: boolean | null; since: ConsentSinceDto | null }[]
+  questions: {
+    text: string; area: string; hidden: boolean; answer: boolean | null; since: ConsentSinceDto | null
+    /** Mama / Papa behind a ja of a question with `parentsChoice` (null otherwise, also with neither ticked). */
+    parents: ConsentParents | null
+  }[]
   /** When the answers were last changed (the section's stamp). */
   updatedAt: string | null
 }
@@ -1269,6 +1303,8 @@ export interface ChildrenOverviewRowDto {
   school: string
   /** The answers to every question of the facility (hidden ones included: a tab may still show them). */
   consents: ConsentAnswers
+  /** Mama / Papa of the stored answers (see `ConsentAnswerParents`). */
+  consentParents: ConsentAnswerParents
   measlesProof: boolean | null
   measlesProofDate: IsoDate | null
   infectionBriefingDate: IsoDate | null

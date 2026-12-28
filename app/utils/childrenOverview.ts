@@ -2,7 +2,7 @@
 // columns (consent questions and fixed fields, Einstellungen → Kinder → Reiter der Übersicht); the cells are rendered
 // here. The texts are imported relative so a test can load this file.
 import { callOrder } from '#shared/domain/callOrder'
-import type { DefaultColumnRef, OverviewColumnRef, OverviewFieldKey } from '#shared/domain/childConsents'
+import { parentsText, shownParents, type DefaultColumnRef, type OverviewColumnRef, type OverviewFieldKey } from '#shared/domain/childConsents'
 import { parseIsoDate } from '#shared/domain/dates'
 import { formatTime } from '#shared/domain/time'
 import type {
@@ -18,7 +18,10 @@ export interface OverviewLine {
   danger: boolean
 }
 
-/** A cell: a yes / no / open answer (with a date for the measles proof), a text, or a list of persons. */
+/**
+ * A cell: a yes / no / open answer (`date`: a text behind it – the date of the measles proof, or „Mama, Papa“ behind a
+ * ja of a consent question with Mama / Papa), a text, or a list of persons.
+ */
 export type OverviewCell =
   | { kind: 'tri'; value: TriState; date: string }
   | { kind: 'text'; text: string }
@@ -91,9 +94,16 @@ const pediatricianLines = (row: ChildrenOverviewRowDto): OverviewLine[] => {
   return [{ text: name, details: phone ? [phone] : [], danger: false }]
 }
 
-/** A consent question: its short name on the head, the full question as hint, ja / nein / offen in the cells. */
+/**
+ * A consent question: its short name on the head, the full question as hint, ja / nein / offen in the cells; behind a ja
+ * of a question with Mama / Papa who of them („✓ Mama, Papa“; nothing when neither is ticked).
+ */
 const consent = (question: ConsentQuestionDto): OverviewColumn => ({
-  key: `q${question.id}`, label: question.short, title: question.text, cell: row => tri(row.consents[question.id] ?? null),
+  key: `q${question.id}`, label: question.short, title: question.text,
+  cell: (row) => {
+    const value = row.consents[question.id] ?? null
+    return tri(value, parentsText(shownParents(question, value, row.consentParents[question.id])))
+  },
 })
 
 /** The sheet "Anruf-Reihenfolge": as the "Wichtig" box – parents first, then the others with a number, no bans. */

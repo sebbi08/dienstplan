@@ -371,6 +371,27 @@ Text, gilt drüben die erste Antwort, der Verlauf beider geht mit), wird mit der
 unterschriebene Einwilligung auf Papier (Dokumentart „Datenschutz-Einwilligung“) bleibt der eigentliche Nachweis; der
 Verlauf zeigt, was in der App wann eingetragen wurde.
 
+**„Mama / Papa“ hinter „ja“.** Bei einer Frage kann die Einrichtung festhalten, **für wen** der Eltern die Einwilligung
+gilt. Dafür hat jede Frage unter *Einstellungen → Kinder → Einwilligungen & Erlaubnisse* den Schalter **„Mama / Papa
+auswählen“** (beim Bearbeiten der Frage; in der Liste steht dann „Mama / Papa“ hinter der Frage). Ändern darf ihn, wer
+die Fragen ändern darf (die Leitung, der Träger). Eingeschaltet ist er von Anfang an bei **„Kontaktaufnahme über
+WhatsApp“** und **„Fotos über WhatsApp versenden“** – bei bestehenden Einrichtungen durch das Update, bei neuen
+Einrichtungen von selbst; bei allen anderen Fragen ist er aus. In der Akte erscheinen bei so einer Frage hinter **„ja“**
+zwei Häkchen **„Mama“** und **„Papa“** (eins, beide oder keins). Bei „nein“ oder „offen“ gibt es keine Häkchen, und
+gespeicherte werden gelöscht. Antworten von vor dem Update stehen auf „ja“ ohne Häkchen. Wer die Einwilligungen ändern
+darf, darf auch die Häkchen setzen – am Tablet wie bisher. Angezeigt wird die Antwort überall, wo sie steht (Akte,
+Übersicht und ihr Ausdruck, Ausdruck der Akte), als **„ja (Mama, Papa)“**, **„ja (Mama)“**, **„ja (Papa)“** oder nur
+**„ja“**, wenn keins angekreuzt ist; in der Übersicht steht „Mama, Papa“ hinter dem ✓. Jede Änderung der Häkchen steht im
+**„Verlauf“** wie eine geänderte Antwort (wer, wann, vorher → nachher, z. B. „ja (Mama) → ja (Mama, Papa)“). **Schaltet
+die Einrichtung den Schalter aus,** verschwinden die Häkchen aus Akte, Übersicht und Ausdruck, bleiben aber gespeichert:
+Wird er wieder eingeschaltet, sind sie wieder da (ein „nein“ in der Zwischenzeit löscht sie trotzdem). Der Verlauf
+zeigt die Häkchen immer, wie sie damals waren. Bei einer ausgeblendeten Frage lassen sich Häkchen eines gespeicherten
+„ja“ abwählen, aber nicht neu setzen. Beim **Gruppenwechsel** bleibt alles in derselben Akte; beim **Umzug in eine
+andere Einrichtung** gehen die Häkchen mit der Antwort und dem Verlauf mit (angezeigt, wenn die Frage dort den Schalter
+an hat; eine dort neu ausgeblendet angelegte Frage übernimmt den Schalter). Beim Übernehmen eines Infogesprächs als
+Vormerkung werden keine Einwilligungen übernommen. In der **Datenauskunft** stehen die Häkchen als „ja gilt für Mama“ /
+„ja gilt für Papa“ bei den Antworten und als vorher/nachher im Verlauf; die Datensicherung enthält sie wie alle Daten.
+
 **Reiter der Übersicht.** Welche Reiter *Kinder → Übersicht* hat und welche Spalten jeder zeigt, legt die Leitung
 unter *Einstellungen → Kinder → Reiter der Übersicht* fest: Reiter anlegen, umbenennen, ordnen, löschen; je Reiter
 Spalten aus den Fragen (nach Bereich) und den festen Feldern der Akte wählen und ordnen (Geburtsdatum, Gruppe,
@@ -384,6 +405,10 @@ nur einen Hinweis.
 0173 (Verlauf der Einwilligungen) entfernt sie. Ein Zurück auf eine Version vor 0111 geht damit nicht mehr (nur über
 eine Datensicherung von davor). Die Antworten selbst stehen seit 0111 in `child_consent_answers` (mit `changed_at`,
 `changed_by_user_id`, `changed_by_name`; leer = vor 0173 erfasst), jede Änderung in `child_consent_changes`.
+Migration `0184_consent_parents` ergänzt `child_consent_questions.parents_choice` (an für die Schlüssel
+`whatsappContact` und `whatsappPhotos`, sonst aus), `child_consent_answers.mother` / `father` und
+`child_consent_changes.before_mother` / `before_father` / `after_mother` / `after_father` (alle bestehenden
+Zeilen: nicht angekreuzt).
 
 ### Wer sieht was
 

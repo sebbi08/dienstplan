@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { callOrder } from '../../shared/domain/callOrder'
+import { shownParents } from '../../shared/domain/childConsents'
 import type { ChildPrintSection } from '../../shared/domain/childPrint'
 import type { IsoDate } from '../../shared/domain/types'
 import type { ChildPrintDto, ChildPrintSchoolDto, ChildRecordDto } from '../../shared/types/api'
@@ -45,6 +46,7 @@ export function childPrintSheet(
           questions: record.consentQuestions.map(question => ({
             text: question.text, area: question.area, hidden: question.hidden, answer: record.consents[question.id] ?? null,
             since: record.consentSince[question.id] ?? null,
+            parents: shownParents(question, record.consents[question.id], record.consentParents[question.id]),
           })),
           updatedAt: record.stamps.consents.updatedAt,
         }

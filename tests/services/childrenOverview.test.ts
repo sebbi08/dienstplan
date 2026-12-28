@@ -161,6 +161,7 @@ describe('children overview', () => {
       id: kidB, lastName: 'Biber', firstName: 'Kind', groupId: b, birthDate: '2022-03-15', address: 'Hauptstr. 1, 90402 Nürnberg',
       school: '',
       consents: { [q('artworkDisplay')]: true, [q('whatsappPhotos')]: false, [q('signalPhotos')]: true, [q('insectRepellent')]: false, [q('mayTakeTemperature')]: true },
+      consentParents: {},
       measlesProof: true, measlesProofDate: '2025-08-01', infectionBriefingDate: '2025-09-02', allergies: 'Nüsse, Laktose',
       pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray',
       contacts: [], meetings: [], forms: [],
@@ -170,7 +171,7 @@ describe('children overview', () => {
   it('gives a child without contacts and health data empty values and no answers', () => {
     const row = childrenOverview(db, admin, TODAY).children.find(item => item.id === kidNone)!
     expect(row).toEqual({
-      id: kidNone, lastName: 'Dachs', firstName: 'Kind', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {},
+      id: kidNone, lastName: 'Dachs', firstName: 'Kind', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {}, consentParents: {},
       measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
       pediatricianName: '', pediatricianPhone: '', medications: '', contacts: [], meetings: [], forms: [],
     })

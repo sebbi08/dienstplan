@@ -775,9 +775,14 @@ export const childHealthSchema = z.object({
   pediatricianPhone: z.string().max(50).optional(),
   medications: z.string().max(2000).optional(),
 })
-/** The answers to the facility's consent questions as saved from the record (null = keine Angabe). */
+/**
+ * The answers to the facility's consent questions as saved from the record (null = keine Angabe); Mama / Papa behind a
+ * ja (left out = as stored, see ConsentAnswerInput).
+ */
 export const childConsentsSchema = z.object({
-  answers: z.array(z.object({ questionId: z.number().int().positive(), value: triState })).max(500),
+  answers: z.array(z.object({
+    questionId: z.number().int().positive(), value: triState, mother: z.boolean().optional(), father: z.boolean().optional(),
+  })).max(500),
 })
 /** A consent question of the facility (the lengths are checked trimmed in the service). */
 export const consentQuestionSchema = z.object({
@@ -785,6 +790,7 @@ export const consentQuestionSchema = z.object({
   short: z.string().max(CONSENT_SHORT_MAX + 50),
   area: z.string().max(CONSENT_AREA_MAX + 50),
   hidden: z.boolean().optional(),
+  parentsChoice: z.boolean().optional(),
 })
 /** A tab of the children overview: its name and the columns in order. */
 export const overviewSheetSchema = z.object({

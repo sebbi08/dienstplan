@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { groupByArea } from '#shared/domain/childConsents'
-import type { ChildRecordDto, ConsentAnswerInput, TriState } from '#shared/types/api'
+import { NO_PARENTS, groupByArea, parentsText, shownParents } from '#shared/domain/childConsents'
+import type { ChildRecordDto, ConsentAnswerInput, ConsentParents, ConsentQuestionDto, TriState } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { consentSinceText, consentValueText } from '~/utils/consentSettings'
 import { formatDateTime } from '~/utils/format'
@@ -10,7 +10,9 @@ import { formatDateTime } from '~/utils/format'
  * each ja / nein / offen; the open ones are grey. A question the facility hid shows only where this child has an
  * answer, under „ausgeblendete Fragen“: the answer stays as proof and can only be withdrawn (nein) or cleared, a stored
  * ja may stay but no new one is given. Beside each answer: since when and by whom (`consentSinceText`); „Verlauf“ lists
- * every change of the child's answers (Einwilligungen nachweisbar).
+ * every change of the child's answers (Einwilligungen nachweisbar). A question with „Mama / Papa auswählen“ shows behind
+ * a „ja“ two boxes Mama and Papa (for whom of the parents it is given); nein / offen clear them (the server does the same).
+ * A hidden question's ja keeps or loses them, a box not ticked before cannot be ticked.
  */
 /** `reload` re-reads the record; the busy flag stays on until it is done, so the next action works on fresh data. */
 const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown> }>()
@@ -21,22 +23,37 @@ const hidden = computed(() => props.child.consentQuestions.filter(question => qu
 const blocks = computed(() => groupByArea(visible.value))
 const answerOf = (id: number): TriState => props.child.consents[id] ?? null
 const sinceOf = (id: number) => consentSinceText(props.child.consentSince[id])
+const storedParentsOf = (id: number): ConsentParents => props.child.consentParents[id] ?? NO_PARENTS
+/** „Mama, Papa“ behind a stored ja of a question that asks it ('' otherwise). */
+const parentsShownOf = (question: ConsentQuestionDto) =>
+  parentsText(shownParents(question, answerOf(question.id), props.child.consentParents[question.id]))
+const cp = de.children.consentParents
 const h = de.children.consentHistory
 const historyOpen = ref(false)
 
 const editing = ref(false)
 const form = reactive<Record<number, TriState>>({})
+const parentsForm = reactive<Record<number, ConsentParents>>({})
 function reset() {
   for (const key of Object.keys(form)) delete form[Number(key)]
-  for (const question of props.child.consentQuestions) form[question.id] = answerOf(question.id)
+  for (const key of Object.keys(parentsForm)) delete parentsForm[Number(key)]
+  for (const question of props.child.consentQuestions) {
+    form[question.id] = answerOf(question.id)
+    parentsForm[question.id] = { ...storedParentsOf(question.id) }
+  }
 }
+/** The boxes show behind a ja of a question with Mama / Papa. */
+const asksParents = (question: ConsentQuestionDto) => question.parentsChoice && form[question.id] === true
 reset()
 // Another section's save refreshes the record; do not wipe what is being typed here.
-watch(() => props.child.consents, () => { if (!editing.value) reset() })
+watch(() => [props.child.consents, props.child.consentParents], () => { if (!editing.value) reset() })
 watch(editing, (value) => { if (value) reset() })
 
 async function save() {
-  const answers: ConsentAnswerInput[] = props.child.consentQuestions.map(question => ({ questionId: question.id, value: form[question.id] ?? null }))
+  const answers: ConsentAnswerInput[] = props.child.consentQuestions.map((question) => {
+    const value = form[question.id] ?? null
+    return asksParents(question) ? { questionId: question.id, value, ...parentsForm[question.id]! } : { questionId: question.id, value }
+  })
   const ok = await run(() => $fetch<unknown>(`/api/children/${props.child.id}/consents`, { method: 'PUT', body: { answers } }), de.common.saved)
   if (ok) editing.value = false
 }
@@ -60,7 +77,9 @@ function cancel() {
               {{ question.text }}
               <span v-if="sinceOf(question.id)" class="block text-xs text-gray-500">{{ sinceOf(question.id) }}</span>
             </span>
-            <ChildrenTriStateSelect :model-value="answerOf(question.id)" readonly />
+            <span class="whitespace-nowrap">
+              <ChildrenTriStateSelect :model-value="answerOf(question.id)" readonly /><template v-if="parentsShownOf(question)"> ({{ parentsShownOf(question) }})</template>
+            </span>
           </li>
         </ul>
       </div>
@@ -75,6 +94,10 @@ function cancel() {
               <li v-for="question in block.questions" :key="question.id" class="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <span>{{ question.text }}</span>
                 <ChildrenTriStateSelect v-model="form[question.id]!" :label="question.text" />
+                <div v-if="asksParents(question)" class="flex w-full justify-end gap-4" role="group" :aria-label="cp.label(question.text)">
+                  <UCheckbox v-model="parentsForm[question.id]!.mother" class="min-h-11 items-center" :label="cp.mother" />
+                  <UCheckbox v-model="parentsForm[question.id]!.father" class="min-h-11 items-center" :label="cp.father" />
+                </div>
               </li>
             </ul>
           </div>
@@ -86,6 +109,17 @@ function cancel() {
             <li v-for="question in hidden" :key="question.id" class="flex flex-wrap items-center justify-between gap-2 py-1.5 text-gray-600">
               <span>{{ question.text }} <span class="text-xs text-gray-400">({{ question.area }})</span></span>
               <ChildrenTriStateSelect v-model="form[question.id]!" :label="question.text" :allow-yes="answerOf(question.id) === true" />
+              <!-- No new tick for a hidden question: a box not ticked before stays off. -->
+              <div v-if="asksParents(question)" class="flex w-full justify-end gap-4" role="group" :aria-label="cp.label(question.text)">
+                <UCheckbox
+                  v-model="parentsForm[question.id]!.mother" class="min-h-11 items-center" :label="cp.mother"
+                  :disabled="!storedParentsOf(question.id).mother"
+                />
+                <UCheckbox
+                  v-model="parentsForm[question.id]!.father" class="min-h-11 items-center" :label="cp.father"
+                  :disabled="!storedParentsOf(question.id).father"
+                />
+              </div>
             </li>
           </ul>
         </div>
@@ -106,7 +140,9 @@ function cancel() {
             {{ question.text }} <span class="text-xs text-gray-400">({{ question.area }})</span>
             <span v-if="sinceOf(question.id)" class="block text-xs text-gray-500">{{ sinceOf(question.id) }}</span>
           </span>
-          <ChildrenTriStateSelect :model-value="answerOf(question.id)" readonly />
+          <span class="whitespace-nowrap">
+            <ChildrenTriStateSelect :model-value="answerOf(question.id)" readonly /><template v-if="parentsShownOf(question)"> ({{ parentsShownOf(question) }})</template>
+          </span>
         </li>
       </ul>
     </div>
@@ -122,9 +158,9 @@ function cancel() {
           <li v-for="entry in child.consentHistory" :key="entry.id" class="py-2">
             <p class="text-sm font-medium">{{ entry.questionText }}</p>
             <p class="text-sm">
-              <span class="text-gray-500">{{ consentValueText(entry.before) }}</span>
+              <span class="text-gray-500">{{ consentValueText(entry.before, entry.beforeParents) }}</span>
               <span class="px-1" aria-hidden="true">→</span>
-              <span>{{ consentValueText(entry.after) }}</span>
+              <span>{{ consentValueText(entry.after, entry.afterParents) }}</span>
             </p>
             <p class="text-xs text-gray-500">
               {{ h.by(entry.changedByName, formatDateTime(entry.changedAt)) }}<template v-if="entry.fromFacility"> · {{ h.fromFacility(entry.fromFacility) }}</template>

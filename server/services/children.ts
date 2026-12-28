@@ -22,7 +22,7 @@ import { ServiceError } from '../lib/errors'
 import { getChildRetentionYears } from './appSettings'
 import { assertCareType } from './careTypes'
 import { accidentHoldOf, childAccidentDays, childRecordPurgeDate } from './childAccidentRetention'
-import { answersOf, answersSinceOf, consentHistoryOf, consentQuestionsOf, recordQuestions, saveAnswers } from './childConsents'
+import { answerParentsOf, answersOf, answersSinceOf, consentHistoryOf, consentQuestionsOf, recordQuestions, saveAnswers } from './childConsents'
 import { listContacts } from './childContacts'
 import { listOverviewSheets } from './childOverviewSheets'
 import { checkedFutureSchool, contactForFacility, schoolNameOf, schoolNames, withProviderSchools } from './contacts'
@@ -215,6 +215,7 @@ export function getChild(
     health: healthOf(row),
     consentQuestions: recordQuestions(db, viewer.facilityId, consents),
     consents,
+    consentParents: answerParentsOf(db, [row.id]).get(row.id)!,
     consentSince: answersSinceOf(db, row.id),
     consentHistory: consentHistoryOf(db, row.id),
     contacts: listContacts(db, row.id),
@@ -555,6 +556,7 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
   const meetingsOfChild = overviewMeetingsOf(db, ids, now)
   const formsOfChild = overviewFormsOf(db, viewer, ids)
   const answers = answersOf(db, ids)
+  const parents = answerParentsOf(db, ids)
   const schools = schoolNames(db, rows.map(row => row.futureSchoolContactId))
   const listed = new Set(rows.map(row => row.groupId))
   const groups: ChildrenOverviewDto['groups'] = listGroups(db, facilityId)
@@ -571,6 +573,7 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
       address: row.address,
       school: row.futureSchoolContactId === null ? '' : schools.get(row.futureSchoolContactId) ?? '',
       consents: answers.get(row.id)!,
+      consentParents: parents.get(row.id)!,
       ...healthOf(row),
       contacts: contactsOf.get(row.id)!,
       meetings: meetingsOfChild.get(row.id)!,

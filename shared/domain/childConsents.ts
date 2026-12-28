@@ -14,6 +14,37 @@ export type BuiltinConsentKey = typeof BUILTIN_CONSENT_KEYS[number]
 /** The question about insect repellent: the attendance list shows its „nein“ (the key stays when the text changes). */
 export const INSECT_REPELLENT_KEY: BuiltinConsentKey = 'insectRepellent'
 
+/**
+ * The questions that start with „Mama / Papa auswählen“ on (a new facility; migration 0184_consent_parents for the
+ * existing ones): behind a „ja“ the record ticks for whom of the parents it is given. Any question can be switched.
+ */
+export const PARENTS_CHOICE_KEYS: readonly BuiltinConsentKey[] = ['whatsappContact', 'whatsappPhotos']
+
+/** The two parents as the record, the overview and the prints name them. */
+export const PARENT_LABELS = { mother: 'Mama', father: 'Papa' } as const
+
+interface Parents { mother: boolean; father: boolean }
+
+/** Neither parent ticked. */
+export const NO_PARENTS: Readonly<Parents> = Object.freeze({ mother: false, father: false })
+
+/** „Mama, Papa“, „Mama“, „Papa“ or '' (neither). */
+export function parentsText(parents: Parents | null | undefined): string {
+  if (!parents) return ''
+  return [...(parents.mother ? [PARENT_LABELS.mother] : []), ...(parents.father ? [PARENT_LABELS.father] : [])].join(', ')
+}
+
+/**
+ * The Mama / Papa shown behind an answer: only behind a ja of a question that asks it (`parentsChoice`) and with at
+ * least one ticked; else null (the stored ones of a question switched off stay stored, unseen).
+ */
+export function shownParents(
+  question: { parentsChoice: boolean }, value: boolean | null | undefined, parents: Parents | null | undefined,
+): Parents | null {
+  if (!question.parentsChoice || value !== true || !parents || (!parents.mother && !parents.father)) return null
+  return { mother: parents.mother, father: parents.father }
+}
+
 export const CONSENT_TEXT_MAX = 300
 export const CONSENT_SHORT_MAX = 40
 export const CONSENT_AREA_MAX = 40

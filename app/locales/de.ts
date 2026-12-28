@@ -2510,6 +2510,8 @@ export const de = {
     consentsHiddenHint: 'Diese Fragen stellt die Einrichtung nicht mehr. Die Antworten bleiben als Nachweis gespeichert. Widerrufen („nein“) oder löschen („offen“) geht unter „Bearbeiten“.',
     consentsHiddenEditHint: 'Ausgeblendete Fragen: Eine Einwilligung lässt sich widerrufen („nein“) oder die Antwort löschen („offen“), ein neues „ja“ gibt es nicht. Dafür blendet die Leitung die Frage unter Einstellungen → Kinder wieder ein.',
     noConsentQuestions: 'Die Einrichtung hat noch keine Fragen angelegt (Einstellungen → Kinder → Einwilligungen & Erlaubnisse).',
+    // Behind a „ja“ of a question with „Mama / Papa auswählen“: for whom of the parents it is given.
+    consentParents: { label: (question: string) => `${question}: gilt für`, mother: 'Mama', father: 'Papa' },
     // Einwilligungen nachweisbar: when and by whom each answer was given, and every change of it.
     consentHistory: {
       since: (date: string, name: string) => `seit ${date} (${name})`,
@@ -3206,6 +3208,10 @@ export const de = {
     confirmDelete: 'Diese Frage löschen? Sie verschwindet auch aus den Reitern der Übersicht.',
     moveUp: 'Nach oben', moveDown: 'Nach unten', areaUp: 'Bereich nach oben', areaDown: 'Bereich nach unten',
     empty: 'Noch keine Fragen.',
+    // „Mama / Papa auswählen“: behind a „ja“ the record ticks for whom of the parents it is given.
+    parentsChoice: 'Mama / Papa auswählen',
+    parentsChoiceHelp: 'Bei „ja“ lässt sich in der Kinderakte ankreuzen, für wen die Einwilligung gilt: Mama, Papa oder beide. Ausgeschaltet bleiben schon angekreuzte Angaben gespeichert und erscheinen wieder, wenn es wieder eingeschaltet wird.',
+    parentsBadge: 'Mama / Papa',
   },
   /** Einstellungen → Kinder → Reiter der Übersicht: the tabs of Kinder → Übersicht and their columns. */
   sheetSettings: {

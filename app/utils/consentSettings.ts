@@ -1,9 +1,9 @@
 // The order moves of the settings for consent questions and overview tabs (Einstellungen → Kinder). Each returns the
 // new order of the whole list as ids (what the order routes take), or null when nothing moves. And the texts of the
 // record's consent block about when an answer was given (Einwilligungen nachweisbar).
-import { consentAreas } from '#shared/domain/childConsents'
+import { consentAreas, parentsText } from '#shared/domain/childConsents'
 import { todayIso } from '#shared/domain/dates'
-import type { ConsentSinceDto } from '#shared/types/api'
+import type { ConsentParents, ConsentSinceDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
 
@@ -38,10 +38,15 @@ export function moveInList<T>(list: readonly T[], index: number, direction: -1 |
   return next
 }
 
-/** The answer as the record and its Verlauf name it: ja, nein or offen (keine Angabe). */
-export function consentValueText(value: boolean | null): string {
+/**
+ * The answer as the record and its Verlauf name it: ja, nein or offen (keine Angabe); a ja with Mama / Papa ticked as
+ * „ja (Mama, Papa)“, „ja (Mama)“ or „ja (Papa)“ (pass `parents` only where they are to be shown).
+ */
+export function consentValueText(value: boolean | null, parents?: ConsentParents | null): string {
   const t = de.children.triState
-  return value === true ? t.yes : value === false ? t.no : t.open
+  if (value !== true) return value === false ? t.no : t.open
+  const who = parentsText(parents)
+  return who ? `${t.yes} (${who})` : t.yes
 }
 
 /**

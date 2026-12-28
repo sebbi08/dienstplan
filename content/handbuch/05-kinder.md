@@ -105,6 +105,12 @@ Tipp springt zum Abschnitt.
   (Name)“). Alte Antworten von vor dem Verlauf zeigen „vor Einführung des Verlaufs erfasst“. **„Verlauf“** zeigt jede
   Änderung, auch jeden Widerruf (ja → nein). Den Text einer Frage, die schon beantwortet wurde, kannst du in den
   Einstellungen nicht mehr ändern: Leg eine neue Frage an und blende die alte aus.
+- **Mama / Papa:** Bei „Kontaktaufnahme über WhatsApp“ und „Fotos über WhatsApp versenden“ erscheinen hinter **„ja“**
+  zwei Häkchen **„Mama“** und **„Papa“**. Kreuze an, für wen die Einwilligung gilt. In der Akte, der Übersicht und im
+  Ausdruck steht dann „ja (Mama, Papa)“, „ja (Mama)“ oder „ja (Papa)“; ohne Häkchen nur „ja“. Bei „nein“ oder „offen“
+  verschwinden die Häkchen. Jede Änderung steht im „Verlauf“. Für welche Fragen das gilt, stellst du unter **Mehr →
+  Einstellungen → Kinder → Einwilligungen & Erlaubnisse** ein: Frage bearbeiten, Schalter **„Mama / Papa auswählen“**.
+  Schaltest du ihn aus, bleiben die Häkchen gespeichert und sind beim Einschalten wieder da.
 - **Notizen:** Setzt du beim Anlegen oder Ändern das Häkchen **„vertraulich“**, sehen die Notiz nur du, die Leitung,
   der Träger und wer das Recht „Vertrauliches öffnen“ hat. Alle anderen sehen sie gar nicht. Sie ist mit „vertraulich“
   gekennzeichnet.
