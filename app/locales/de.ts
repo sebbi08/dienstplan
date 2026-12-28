@@ -53,6 +53,20 @@ const YOUTH_BIRTH_YEAR_MISSING = 'Geburtsjahr fehlt – Jugendarbeitsschutz kann
 /** A birth year without a birthday in the year of the 18th birthday (the same places). */
 const YOUTH_BIRTHDAY_MISSING = 'Geburtstag fehlt – Jugendarbeitsschutz kann nicht sicher geprüft werden'
 /** Format errors of the personnel file (shared/domain/personnel.ts): `personnel.invalid` and, as API errors, `errors`. */
+/** The refusals of the Betreuungskosten (server/services/careFees.ts), spread into `errors`. */
+const careFeeErrors = {
+  care_fee_invalid: 'Bitte gültige Beträge (0 bis 99.999,99 €) und ein gültiges Datum eintragen.',
+  care_fee_not_found: 'Diesen Preis gibt es nicht mehr. Bitte die Seite neu laden.',
+  care_fee_day_taken: 'Für diesen Tag gibt es schon einen Preis dieser Betreuungsform. Bitte den vorhandenen ändern.',
+  care_fee_mode_invalid: 'Bitte eine der drei Möglichkeiten für den Eintritts- und Austrittsmonat wählen.',
+  care_fee_period_invalid: 'Der Zeitraum muss im gewählten Jahr liegen, „von“ vor „bis“.',
+  care_fee_address_required: 'Bitte eine Anschrift eintragen.',
+  care_fee_letter_not_found: 'Diesen Brief gibt es nicht (mehr).',
+  letter_items_invalid: 'Die Auswahl für Kopf, Absender oder Fußzeile ist ungültig. Bitte die Seite neu laden.',
+  letter_text_too_long: 'Ein Feld ist zu lang (höchstens 300 Zeichen).',
+  letter_margin_invalid: 'Die Ränder müssen zwischen 5 und 120 mm liegen.',
+}
+
 const personnelInvalid = {
   iban_invalid: 'Die IBAN stimmt nicht. Bitte prüfe sie noch einmal (z. B. DE89 3704 0044 0532 0130 00).',
   tax_id_invalid: 'Die Steuer-ID stimmt nicht. Sie hat 11 Ziffern; bitte prüfe sie noch einmal.',
@@ -5099,6 +5113,7 @@ export const de = {
   errors: {
     generic: 'Das hat nicht geklappt. Bitte versuche es noch einmal.',
     ...personnelInvalid,
+    ...careFeeErrors,
     login_invalid: 'Benutzername oder Passwort ist falsch.',
     login_locked: 'Zu viele Fehlversuche. Das Konto ist für 15 Minuten gesperrt.',
     login_locked_hour: 'Zu viele falsche Codes. Das Konto ist für 1 Stunde gesperrt. Warst du das nicht, sag bitte dem Träger Bescheid.',
@@ -6018,5 +6033,70 @@ export const de = {
     applicationFormsHint: 'Beim Einstellen aus „Bewerbungen & Hospitationen“ übernommen, nur zum Lesen.',
     // The child record's forms: a form of the info visit.
     infoVisitBadge: 'aus dem Infogespräch',
+  },
+  /** Betreuungskosten (shared/domain/careFees.ts): prices, letter settings and the „Betreuungskosten-Bescheinigung“. */
+  careFees: {
+    settings: {
+      title: 'Betreuungskosten',
+      hint: 'Preise je Betreuungsform ab einem Datum: Elternbeitrag und Verpflegung pro Monat. Daraus rechnet die App die Betreuungskosten-Bescheinigung in der Kinderakte.',
+      hintMore: 'Ein Monat zählt mit dem Preis, der am 1. des Monats gilt (bei „tagesgenau“ jeder Tag mit seinem Preis). Ändert sich der Beitrag, einen neuen Preis mit dem Datum anlegen, ab dem er gilt – die alten bleiben für frühere Jahre stehen. „Verpflegung im Beitrag enthalten“: Der Elternbeitrag enthält das Essensgeld schon; sonst wird die Verpflegung zusätzlich berechnet.',
+      monthMode: 'Eintritts- und Austrittsmonat',
+      modes: {
+        full: 'voller Monat',
+        half15: 'ab dem 15. halber Monat',
+        daily: 'tagesgenau',
+      },
+      modeHints: {
+        full: 'Jeder Monat mit mindestens einem Betreuungstag zählt voll.',
+        half15: 'Eintritt bis zum 15. = voller Monat, danach halber Monat. Austritt bis zum 15. = halber Monat, danach voller Monat.',
+        daily: 'Anteilig nach Kalendertagen des Monats (z. B. 10 von 30 Tagen).',
+      },
+      validFrom: 'gilt ab', parentFee: 'Elternbeitrag/Monat', mealFee: 'Verpflegung/Monat', mealsIncluded: 'Verpflegung im Beitrag enthalten',
+      included: 'enthalten', extra: 'zusätzlich',
+      noCareTypes: 'Noch keine Betreuungsformen. Bitte zuerst oben eine Betreuungsform anlegen.',
+      noPrices: 'Noch kein Preis eingetragen.',
+      addPrice: 'Preis hinzufügen', invalidAmount: 'Bitte einen Betrag wie 509,00 eintragen.', invalidDate: 'Bitte ein Datum eintragen.',
+      confirmDelete: 'Diesen Preis löschen?',
+    },
+    letters: {
+      title: 'Briefe',
+      hint: 'Angaben für Briefe an Eltern (z. B. die Betreuungskosten-Bescheinigung). Gedruckt wird nur Text – ihr druckt auf euer Briefpapier.',
+      hintMore: 'Für Kopf, Absenderzeile und Fußzeile wählst du aus, welche Angaben in welcher Reihenfolge erscheinen. Ist nichts angekreuzt, bleibt die Stelle leer – z. B. weil euer Briefpapier Kopf und Fuß schon hat. Die Ränder legen fest, wo der Text steht; Kopf und Fuß stehen im oberen und unteren Rand.',
+      fields: {
+        name: 'Name der Einrichtung', address: 'Adresse', phone: 'Telefon', email: 'E-Mail', website: 'Internetseite', bank: 'Bank',
+        iban: 'IBAN', bic: 'BIC', extra: 'Freie Zeile',
+      },
+      place: 'Ort (für „Ort, den …“)', signer: 'Unterzeichner (Name unter dem Gruß)',
+      head: 'Kopf (oben)', sender: 'Absenderzeile (klein über der Anschrift)', foot: 'Fußzeile (unten, klein)',
+      partsHint: 'Ankreuzen, was erscheinen soll; mit den Pfeilen die Reihenfolge ändern.',
+      up: 'Nach oben', down: 'Nach unten',
+      margins: 'Ränder in mm', marginTop: 'oben', marginBottom: 'unten', marginLeft: 'links', marginRight: 'rechts',
+      notSaved: 'Noch nicht gespeichert – die Angaben kommen aus dem Kontakt der Einrichtung.',
+      preview: 'Vorschau',
+    },
+    dialog: {
+      button: 'Betreuungskosten-Bescheinigung', title: 'Betreuungskosten-Bescheinigung',
+      year: 'Jahr', careType: 'Betreuungsform', monthMode: 'Eintritts-/Austrittsmonat',
+      noCareType: 'Das Kind hat keine Betreuungsform. Bitte die Beträge von Hand eintragen – oder zuerst in den Stammdaten eine Betreuungsform wählen.',
+      noPeriod: 'Das Kind war in diesem Jahr nicht in der Einrichtung. Bitte Zeitraum und Beträge prüfen.',
+      missing: (months: string) => `Für ${months} ist kein Preis eingetragen – dort zählen 0 €. Bitte den Preis unter Einstellungen → Kinder → Betreuungskosten eintragen oder den Betrag von Hand ändern.`,
+      from: 'Zeitraum von', to: 'bis', letterDate: 'Briefdatum', address: 'Anschrift', salutation: 'Anrede',
+      childWord: 'Das Kind ist', childWords: { daughter: 'Tochter', son: 'Sohn', child: 'Kind (ohne Angabe)' },
+      monthlyParent: 'Elternbeitrag pro Monat', parentTotal: 'Elternbeitrag gesamt', monthlyMeal: 'Verpflegung pro Monat',
+      mealTotal: 'Verpflegung gesamt', mealsIncluded: 'Verpflegung ist im Elternbeitrag enthalten',
+      place: 'Ort', signer: 'Unterzeichner',
+      table: 'Berechnung', month: 'Monat', share: 'Anteil', fee: 'Beitrag', meal: 'Verpflegung', sum: 'Summe', noPrice: 'kein Preis',
+      half: 'halb', full: 'voll', days: (from: string, to: string) => `${from}–${to}`,
+      recompute: 'Neu berechnen', recomputeHint: 'Setzt alle Änderungen zurück.',
+      recomputePeriod: 'Beträge für diesen Zeitraum berechnen',
+      changed: 'von Hand geändert',
+      print: 'Drucken / PDF', printing: 'Wird erstellt …',
+      stored: 'Eine PDF-Kopie liegt jetzt in den Dokumenten der Kinderakte.',
+      notStored: 'Der Brief ist fertig, aber die PDF-Kopie konnte nicht in den Dokumenten abgelegt werden. Bitte beim Drucken „Als PDF speichern“ wählen und die Datei hochladen.',
+      invalidAmount: 'Bitte gültige Beträge eintragen (z. B. 509,00).',
+      invalidPeriod: 'Bitte einen Zeitraum im gewählten Jahr eintragen.',
+      popupBlocked: 'Der Brief ist erstellt. Er öffnet sich hier, weil der Browser kein neues Fenster öffnen durfte.',
+    },
+    print: { title: 'Betreuungskosten-Bescheinigung', fileName: (id: number) => `Betreuungskosten-${id}` },
   },
 }

@@ -4,7 +4,7 @@ import { WARNING_TYPE_LABELS, type DataExportMark } from '../../shared/domain/da
 import { ackKeyEmployeeId } from '../../shared/domain/warningList'
 import type { Db } from '../db/client'
 import {
-  accessLog, applicantVisitDays, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents, cashLog,
+  accessLog, applicantVisitDays, careFeeLetters, letterSettings, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents, cashLog,
   changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths, childAttendanceStays,
   childConsentAnswers, childConsentChanges, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs, childGroupChanges,
   childIfsgCases, childMoves, childNotes, childParentMeetings, childPickupAnnouncements, children, contacts, contactTargetGroups,
@@ -474,6 +474,11 @@ export const CHILD_AREAS: AreaSpec[] = [
     where: childIn(childDocuments.childId),
     files: { blob: 'data', mime: row => String(row.mimeType), name: (row, show) => join(date(row.documentDate) || date(row.uploadedAt), show('documentTypeId'), row.title) },
     rowMark: row => (row.confidential ? 'confidential' : null),
+  },
+  {
+    // The letters as printed (content and layout as JSON); their PDF copies are among the documents above.
+    key: 'betreuungskosten', title: 'Betreuungskosten-Bescheinigungen', section: 'Dokumente', table: careFeeLetters, via: ['childId'],
+    refs: { createdBy: EDITOR }, where: childIn(careFeeLetters.childId), orderBy: [careFeeLetters.id],
   },
   {
     key: 'pdf-formulare', title: 'Ausgefüllte PDF-Formulare (Beobachtungen)', section: 'Dokumente', table: childFormPdfs, via: ['childId'],
@@ -956,6 +961,8 @@ export const ACTOR_COLUMNS: ActorColumn[] = [
   { table: children, column: 'keyEducatorId', target: 'employee', what: 'Bezugserzieher/in eines Kindes', about: ['self'] },
   { table: childGroupChanges, column: 'createdBy', target: 'user', what: 'Gruppenwechsel eines Kindes eingetragen', about: ['childId'] },
   { table: childDocuments, column: 'uploadedBy', target: 'user', what: 'Dokument in Kinderakte hochgeladen', about: ['childId'] },
+  { table: careFeeLetters, column: 'createdBy', target: 'user', what: 'Betreuungskosten-Bescheinigung gedruckt', about: ['childId'] },
+  { table: letterSettings, column: 'updatedBy', target: 'user', what: 'Einstellungen „Briefe“ geändert', about: null },
   { table: childDevelopmentDocs, column: 'doneByUserId', target: 'user', what: 'Entwicklungsdokumentation erledigt (Konto)', about: ['childId'] },
   { table: childDevelopmentDocs, column: 'doneByEmployeeId', target: 'employee', what: 'Entwicklungsdokumentation erledigt', about: ['childId'] },
   { table: childIfsgCases, column: 'createdByUserId', target: 'user', what: 'Meldung nach § 34 IfSG eingetragen', about: ['childId'] },

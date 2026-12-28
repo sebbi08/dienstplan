@@ -2,6 +2,9 @@ import type { AccessAction, AccessDevice, AccessSubjectKind } from '../domain/ac
 import type { BemMeasureStatus, BemStatus, BemStepKind } from '../domain/bem'
 import type { EventVisibility } from '../domain/calendarEvents'
 import type { CashKind, CashSheetRow, YearMonth } from '../domain/cash'
+import type {
+  CareFeeCalculation, CareFeeLetterContent, CareFeeMonthMode, LetterItem, LetterLayout, LetterMargins, LetterTexts,
+} from '../domain/careFees'
 import type { OverviewColumnRef } from '../domain/childConsents'
 import type { ChildPrintSection } from '../domain/childPrint'
 import type { AdmissionStatus, ChildStatus } from '../domain/children'
@@ -6438,4 +6441,75 @@ export interface HygieneMonthDto {
   backfill: { from: IsoDate; to: IsoDate }
   /** Who can be named when ticking after the fact („Nachtragen“): the facility's staff employed in the month. */
   staff: { id: number; name: string }[]
+}
+
+// ---- Betreuungskosten (shared/domain/careFees.ts) ----
+
+/** A price of a Betreuungsform from `validFrom` on (cents). */
+export interface CareFeeVersionDto {
+  id: number
+  careTypeId: number
+  validFrom: IsoDate
+  parentFeeCents: number
+  mealFeeCents: number
+  mealsIncluded: boolean
+}
+
+/** Einstellungen → Kinder → Betreuungsformen: the facility's month rule and each care type's prices (oldest first). */
+export interface CareFeeSettingsDto {
+  monthMode: CareFeeMonthMode
+  careTypes: { id: number; name: string; versions: CareFeeVersionDto[] }[]
+}
+
+/** A new price or a changed one. */
+export interface CareFeeVersionInput {
+  validFrom: IsoDate
+  parentFeeCents: number
+  mealFeeCents: number
+  mealsIncluded: boolean
+}
+
+/** Einstellungen → Einrichtung → „Briefe“ (`saved` false: nothing stored yet, the texts come from the facility's Kontakt). */
+export interface LetterSettingsDto extends LetterTexts {
+  place: string
+  signer: string
+  headItems: LetterItem[]
+  senderItems: LetterItem[]
+  footItems: LetterItem[]
+  margins: LetterMargins
+  saved: boolean
+}
+export type LetterSettingsInput = Omit<LetterSettingsDto, 'saved'>
+
+/**
+ * The computed „Betreuungskosten-Bescheinigung“ of a child for a year (or the given period): the letter's values to
+ * change by hand, the month table to check them, and what is missing (no care type, no care in the year, months without
+ * a price).
+ */
+export interface CareFeeDraftDto {
+  childId: number
+  year: number
+  careTypeName: string | null
+  monthMode: CareFeeMonthMode
+  /** The period computed from entry, leaving and move days (null: no care in the year). */
+  defaultPeriod: { from: IsoDate; to: IsoDate } | null
+  calculation: CareFeeCalculation
+  content: CareFeeLetterContent
+  warnings: { noCareType: boolean; noPeriod: boolean; missingMonths: number[] }
+}
+
+/** POST …/care-fee-letters: the letter as printed; `documentId` null when the PDF copy could not be made. */
+export interface CareFeeLetterCreatedDto {
+  id: number
+  documentId: number | null
+}
+
+/** A printed letter for its print page. */
+export interface CareFeeLetterDto {
+  id: number
+  childId: number
+  year: number
+  content: CareFeeLetterContent
+  layout: LetterLayout
+  createdAt: string
 }

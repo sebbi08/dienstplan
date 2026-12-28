@@ -118,6 +118,11 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
       keywords: ['PIN', 'Sperrzeit', 'sperren', 'Vormerkungen', 'Warteliste', 'künftige Kinder', 'Terminal'],
     },
     {
+      // „Briefe“: the texts, Kopf, Absenderzeile, Fußzeile and margins of the letters to parents.
+      key: 'letters', title: de.careFees.letters.title, replaces: [],
+      keywords: ['Brief', 'Briefkopf', 'Briefpapier', 'Fußzeile', 'Kopfzeile', 'Absender', 'Bankverbindung', 'IBAN', 'BIC', 'Ränder', 'Unterschrift', 'Unterzeichner'],
+    },
+    {
       // The Hygieneplan's Bereiche and tasks: on its own page (Mehr → Hygieneplan, tab „Bereiche und Aufgaben“).
       key: 'hygiene', title: de.hygiene.title, permission: 'hygiene.edit', replaces: [], to: '/hygiene?tab=plan',
       keywords: ['Hygiene', 'Hygieneplan', 'Reinigung', 'Putzplan', 'Küche', 'Aufgaben', 'täglich', 'wöchentlich', 'abhaken', 'erledigt'],
@@ -174,6 +179,14 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
     {
       key: 'care-types', title: de.childSettings.careTypes, replaces: ['care-types'],
       keywords: ['Betreuungszeit', 'Zeitfenster', 'Tage pro Woche', 'Buchungszeit', 'Betreuungsform'],
+    },
+    {
+      // The prices of the Betreuungsformen and the rule for the month of entry and exit (the Betreuungskosten-Bescheinigung).
+      key: 'care-fees', title: de.careFees.settings.title, replaces: [],
+      keywords: [
+        'Elternbeitrag', 'Beitrag', 'Kosten', 'Betreuungskosten', 'Gebühr', 'Gebühren', 'Essensgeld', 'Verpflegung', 'Platzkosten', 'Platzart',
+        'Eintrittsmonat', 'Austrittsmonat', 'halber Monat', 'tagesgenau', 'Bescheinigung',
+      ],
     },
     {
       key: 'document-types', title: de.childSettings.documentTypes, replaces: ['document-types'],

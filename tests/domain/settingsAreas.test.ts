@@ -19,11 +19,11 @@ const keysOf = (viewer: SettingsViewer) => visibleSettingsAreas(viewer).map(entr
 describe('visibleSettingsAreas', () => {
   it('shows the Träger every area and section', () => {
     expect(keysOf(provider)).toEqual([
-      ['facility', ['facilities', 'facility-hours', 'tablet', 'hygiene', 'privacy']],
+      ['facility', ['facilities', 'facility-hours', 'tablet', 'letters', 'hygiene', 'privacy']],
       ['groups', ['group-list']],
       ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules', 'warning-rules']],
       ['time', ['time-tracking']],
-      ['children', ['care-types', 'document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
+      ['children', ['care-types', 'care-fees', 'document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
       ['staff', [
         'staffing', 'required-documents', 'requirement-types', 'leave-module', 'leave-counting', 'leave-forfeit', 'child-sick-days',
         'bem-invitation', 'parental-leave', 'staff-retention',
@@ -33,11 +33,11 @@ describe('visibleSettingsAreas', () => {
 
   it('hides the Träger-only sections from the Leitung (Löschfrist, Datensicherung, Urlaubsanträge); the facility cards show only her own', () => {
     expect(keysOf(leitung)).toEqual([
-      ['facility', ['facilities', 'facility-hours', 'tablet', 'hygiene']],
+      ['facility', ['facilities', 'facility-hours', 'tablet', 'letters', 'hygiene']],
       ['groups', ['group-list']],
       ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules', 'warning-rules']],
       ['time', ['time-tracking']],
-      ['children', ['care-types', 'document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
+      ['children', ['care-types', 'care-fees', 'document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
       ['staff', ['staffing', 'required-documents', 'requirement-types', 'leave-counting', 'leave-forfeit', 'child-sick-days', 'bem-invitation', 'staff-retention']],
     ])
   })

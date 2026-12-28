@@ -76,6 +76,7 @@ watch(() => route.hash, scrollToTarget)
         <SettingsFacilitiesSection v-else-if="section.key === 'facilities'" />
         <SettingsOpeningHoursSection v-else-if="section.key === 'facility-hours'" />
         <SettingsTabletSection v-else-if="section.key === 'tablet'" />
+        <SettingsLetterSettingsSection v-else-if="section.key === 'letters'" />
         <SettingsGroupListSection v-else-if="section.key === 'group-list'" />
         <SettingsShiftTemplatesSection v-else-if="section.key === 'shift-templates'" />
         <WeekTemplatesSection v-else-if="section.key === 'week-templates'" />
@@ -88,6 +89,7 @@ watch(() => route.hash, scrollToTarget)
         <SettingsLeaveForfeitSection v-else-if="section.key === 'leave-forfeit'" />
         <SettingsTimeTrackingSection v-else-if="section.key === 'time-tracking'" />
         <SettingsCareTypesSection v-else-if="section.key === 'care-types'" />
+        <SettingsCareFeesSection v-else-if="section.key === 'care-fees'" />
         <SettingsDocumentTypesSection v-else-if="section.key === 'document-types'" />
         <SettingsConsentQuestionsSection v-else-if="section.key === 'consent-questions'" />
         <SettingsOverviewSheetsSection v-else-if="section.key === 'overview-sheets'" />

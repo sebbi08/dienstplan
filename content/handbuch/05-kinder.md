@@ -57,6 +57,39 @@ Notizen, Elterngespräche und Beobachtungen werden einzeln gedruckt. Am Kita-Tab
 druckt die Person, die aufgeschlossen hat, nur einzelne Bögen (mit **„Drucken“** am Bogen, auch „Vergleichen“ und
 PDF-Beobachtungen).
 
+## Betreuungskosten-Bescheinigung
+
+Für die Eltern druckst du eine Bescheinigung, was sie in einem Jahr für die Betreuung bezahlt haben (z. B. für die
+Steuer). Gedruckt wird nur der Text – ihr legt euer Briefpapier ein.
+
+**Einmal einrichten (Leitung oder Träger):**
+
+1. Öffne **Mehr → Einstellungen → Kinder → Betreuungskosten**. Trage bei jeder Betreuungsform einen Preis ein: **gilt
+   ab**, **Elternbeitrag/Monat**, **Verpflegung/Monat** und ob die Verpflegung im Beitrag **enthalten** ist. Ändert sich
+   der Beitrag, legst du einen neuen Preis mit dem Datum an, ab dem er gilt – der alte bleibt für frühere Jahre stehen.
+2. Wähle dort, wie der **Eintritts- und Austrittsmonat** zählt: **voller Monat**, **ab dem 15. halber Monat** (Eintritt
+   bis zum 15. = voller Monat, danach halb; Austritt bis zum 15. = halb, danach voll) oder **tagesgenau** (nach
+   Kalendertagen).
+3. Öffne **Mehr → Einstellungen → Einrichtung → Briefe**. Trage Name, Adresse, Telefon, E-Mail, Bankverbindung, Ort und
+   Unterzeichner ein. Kreuze an, was im **Kopf**, in der **Absenderzeile** über der Anschrift und in der **Fußzeile**
+   stehen soll, und ändere mit den Pfeilen die Reihenfolge. Nichts angekreuzt = die Stelle bleibt leer (weil euer
+   Briefpapier sie schon hat). Mit den **Rändern** legst du fest, wo der Text auf dem Briefpapier steht.
+
+**Bescheinigung drucken:**
+
+1. Klicke oben in der Kinderakte auf **„Betreuungskosten-Bescheinigung“** (nur Leitung und Träger, nur im Büro).
+2. Wähle das **Jahr** (vorgewählt: das letzte Jahr). Die App rechnet Zeitraum und Beträge aus: ab dem Eintritt (oder
+   dem Tag, an dem das Kind in diese Einrichtung gewechselt ist), bis zum Austritt, mit dem Preis der Betreuungsform des
+   Kindes. Die Tabelle **„Berechnung“** zeigt jeden Monat mit Anteil, Beitrag und Verpflegung zum Nachprüfen.
+3. Alles lässt sich von Hand ändern: Zeitraum, Briefdatum, Anschrift, Anrede, ob es eine Tochter oder ein Sohn ist, die
+   Beträge und ob die Verpflegung enthalten ist. Nach einem geänderten Zeitraum rechnet **„Beträge für diesen Zeitraum
+   berechnen“** neu. **„Neu berechnen“** setzt alle Änderungen zurück.
+4. Klicke auf **„Drucken / PDF“**. Der Brief öffnet sich in einem neuen Fenster zum Drucken; eine PDF-Kopie liegt danach
+   in den **Dokumenten** der Kinderakte („Betreuungskosten 2025“, Dokumentart „Betreuungskosten“, vertraulich).
+
+Fehlt für einen Monat ein Preis oder hat das Kind keine Betreuungsform, zeigt das Fenster einen gelben Hinweis; dort
+zählen 0 €, bis du den Preis einträgst oder den Betrag von Hand änderst.
+
 ## Anwesenheit
 
 Die Anwesenheit führt ihr am Kita-Tablet: Unter **Kinder** tippt die Person ihren Namen an und gibt ihre PIN ein. Danach

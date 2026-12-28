@@ -102,6 +102,10 @@ function seedChild() {
     .returning().get()
   db.insert(childFormPdfEditors).values({ pdfId: pdf.id, employeeId: educator, grantedAt: AT }).run()
   db.insert(childDevelopmentDocs).values({ childId: child, doneOn: '2026-09-15', createdAt: AT }).run()
+  db.insert(schema.careFeeLetters).values({
+    childId: child, year: 2025, createdAt: AT,
+    content: { year: 2025, from: '2025-01-01', to: '2025-12-31', address: 'An Familie Müller' } as never, layout: { headLines: [] } as never,
+  }).run()
   const bogen = db.insert(forms).values({
     facilityId: 1, kind: 'child', title: 'Eingewöhnung', content: CONTENT, answers: answers('Mia lacht viel'), createdAt: AT, updatedAt: AT, childId: child,
   }).returning().get()

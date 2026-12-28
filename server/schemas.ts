@@ -1462,3 +1462,32 @@ export const hygieneTaskSchema = z.object({
 export const hygieneTickSchema = z.object({ taskId: z.number().int().positive(), time: z.string().max(10).nullish() })
 /** „Nachtragen“ in the office: the task, the day, who did it and optionally the time. */
 export const hygieneBackfillSchema = hygieneTickSchema.extend({ date: isoDate, employeeId: z.number().int().positive() })
+
+// ---- Betreuungskosten (server/services/careFees.ts); ranges and lists are checked by the service. ----
+const cents = z.number().int()
+export const careFeeVersionSchema = z.object({
+  validFrom: isoDate, parentFeeCents: cents, mealFeeCents: cents, mealsIncluded: z.boolean(),
+})
+export const careFeeVersionCreateSchema = careFeeVersionSchema.extend({ careTypeId: z.number().int().positive() })
+export const careFeeMonthModeSchema = z.object({ monthMode: z.string().max(20) })
+const letterText = z.string().max(400)
+const letterItems = z.array(z.string().max(20)).max(20)
+export const letterSettingsSchema = z.object({
+  name: letterText, address: letterText, phone: letterText, email: letterText, website: letterText, bank: letterText,
+  iban: letterText, bic: letterText, extra: letterText, place: letterText, signer: letterText,
+  headItems: letterItems, senderItems: letterItems, footItems: letterItems,
+  margins: z.object({ top: z.number().int(), bottom: z.number().int(), left: z.number().int(), right: z.number().int() }),
+})
+/** The year of the letter and, for „Beträge für diesen Zeitraum berechnen“, the period changed by hand (both or none). */
+export const careFeeDraftQuery = z.object({
+  year: z.coerce.number().int().min(2000).max(2100),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+})
+export const careFeeLetterSchema = z.object({
+  year: z.number().int().min(2000).max(2100),
+  from: isoDate, to: isoDate, letterDate: isoDate,
+  address: z.string().max(600), salutation: z.string().max(200), childWord: z.string().max(20),
+  parentTotalCents: cents, monthlyParentCents: cents, mealTotalCents: cents, monthlyMealCents: cents, mealsIncluded: z.boolean(),
+  place: z.string().max(200), signer: z.string().max(200),
+})

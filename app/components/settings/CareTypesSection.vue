@@ -13,8 +13,8 @@ const toast = useToast()
 const { forms, newForm, busy, save, remove, isDirty } = await useTypeList<CareTypeDto, Form>({
   url: '/api/care-types',
   key: 'settings-care-types',
-  // The child pages offer the same list; keep them in step.
-  refreshKeys: ['care-types'],
+  // The child pages offer the same list, the prices below (CareFeesSection) list every type; keep them in step.
+  refreshKeys: ['care-types', 'settings-care-fees'],
   empty: () => ({ id: null, name: '', start: '', end: '', daysPerWeek: 5 }),
   toForm: type => ({
     id: type.id, name: type.name, start: formatTime(type.start), end: formatTime(type.end), daysPerWeek: type.daysPerWeek,

@@ -79,6 +79,8 @@ const PAGE_PERMISSIONS: readonly [prefix: string, key: PermissionKey | readonly 
   // „Infogespräche“ (Kinder → Planung): an info visit's page, for whoever keeps them.
   ['/children/info-visits', 'visits.manage'],
   ['/children', 'children.ownAccount'],
+  // A printed „Betreuungskosten-Bescheinigung“: Leitung and Träger (the Leitung's child pages), like the letter's routes.
+  ['/print/children/care-fees', 'children.manage'],
   ['/print/children', 'children.ownAccount'],
   ['/admin/time', 'time.manage'],
   ['/admin/print/time', 'time.manage'],

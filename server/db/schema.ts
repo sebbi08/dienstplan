@@ -3,6 +3,7 @@ import { blob, customType, index, integer, primaryKey, real, sqliteTable, text, 
 import { ACCESS_ACTIONS, ACCESS_DEVICES, ACCESS_SUBJECT_KINDS } from '../../shared/domain/accessLog'
 import { parseAudience, storedAudience, type AudienceKey } from '../../shared/domain/audience'
 import { EVENT_VISIBILITIES } from '../../shared/domain/calendarEvents'
+import { CARE_FEE_MONTH_MODES, type CareFeeLetterContent, type LetterItem, type LetterLayout } from '../../shared/domain/careFees'
 import type { OverviewColumnRef } from '../../shared/domain/childConsents'
 import type { RightsRole } from '../../shared/domain/permissionBundles'
 import { EMPLOYEE_DOCUMENT_FOLDERS } from '../../shared/domain/personnel'
@@ -114,6 +115,11 @@ export const facilities = sqliteTable('facilities', {
   healthOfficePhone: text('health_office_phone').notNull().default(''),
   /** How the child lists order the children inside a group (shared/domain/childSort.ts); default = oldest first. */
   childSort: text('child_sort').notNull().default('age_desc'),
+  /**
+   * Betreuungskosten: how the month of entry and of exit count („voller Monat“, „ab dem 15. halber Monat“, „tagesgenau“;
+   * shared/domain/careFees.ts). Leitung and Träger set it with the prices of the Betreuungsformen.
+   */
+  careFeeMonthMode: text('care_fee_month_mode', { enum: CARE_FEE_MONTH_MODES }).notNull().default('full'),
   /** Opening hours: the minimum number of staff at opening and until closing (1–20). */
   minAtOpening: integer('min_at_opening').notNull().default(1),
   minAtClosing: integer('min_at_closing').notNull().default(1),
@@ -1234,6 +1240,20 @@ export const careTypes = sqliteTable('care_types', {
   /** Care days per week (1–7); with start and end it gives the child's weekly hours for the staffing ratio. */
   daysPerWeek: integer('days_per_week').notNull().default(5),
 }, table => [index('care_types_facility').on(table.facilityId)])
+
+/**
+ * The prices of a care type (Betreuungsform) from `validFrom` on (shared/domain/careFees.ts): the monthly parent fee
+ * (Elternbeitrag) and meal fee (Verpflegung) in cents and whether the meals are included in the parent fee. At most one
+ * price per day; deleted with the care type. Read for the „Betreuungskosten-Bescheinigung“ of a child.
+ */
+export const careTypeFees = sqliteTable('care_type_fees', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  careTypeId: integer('care_type_id').notNull().references(() => careTypes.id, { onDelete: 'cascade' }),
+  validFrom: text('valid_from').notNull(),
+  parentFeeCents: integer('parent_fee_cents').notNull(),
+  mealFeeCents: integer('meal_fee_cents').notNull().default(0),
+  mealsIncluded: integer('meals_included', { mode: 'boolean' }).notNull().default(true),
+}, table => [uniqueIndex('care_type_fees_type_day').on(table.careTypeId, table.validFrom)])
 
 /** A kind of document in a child's record (Dokumentart); important/required drive the completeness view. */
 export const documentTypes = sqliteTable('document_types', {
@@ -3175,3 +3195,49 @@ export const hygieneSessions = sqliteTable('hygiene_sessions', {
   employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
   createdAt: text('created_at').notNull(),
 })
+
+/**
+ * A facility's letter settings (Einstellungen → Einrichtung → „Briefe“; Leitung and Träger): the texts a letter may show,
+ * which of them go into the Kopf, the Absenderzeile above the address and the Fußzeile (ordered lists of
+ * shared/domain/careFees.ts LETTER_ITEMS; empty = nothing, the facility prints on its letterhead paper), the place
+ * („‹Ort›, den …“), who signs, and the page margins in mm. No row = the defaults from the facility's Kontakt.
+ * The letters print text only (no pictures). Read today by the „Betreuungskosten-Bescheinigung“.
+ */
+export const letterSettings = sqliteTable('letter_settings', {
+  facilityId: integer('facility_id').primaryKey().references(() => facilities.id),
+  name: text('name').notNull().default(''),
+  address: text('address').notNull().default(''),
+  phone: text('phone').notNull().default(''),
+  email: text('email').notNull().default(''),
+  website: text('website').notNull().default(''),
+  bank: text('bank').notNull().default(''),
+  iban: text('iban').notNull().default(''),
+  bic: text('bic').notNull().default(''),
+  extra: text('extra').notNull().default(''),
+  place: text('place').notNull().default(''),
+  signer: text('signer').notNull().default(''),
+  headItems: text('head_items', { mode: 'json' }).$type<LetterItem[]>().notNull().default(sql`'[]'`),
+  senderItems: text('sender_items', { mode: 'json' }).$type<LetterItem[]>().notNull().default(sql`'[]'`),
+  footItems: text('foot_items', { mode: 'json' }).$type<LetterItem[]>().notNull().default(sql`'[]'`),
+  marginTop: integer('margin_top').notNull().default(50),
+  marginBottom: integer('margin_bottom').notNull().default(40),
+  marginLeft: integer('margin_left').notNull().default(25),
+  marginRight: integer('margin_right').notNull().default(20),
+  updatedAt: text('updated_at'),
+  updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+})
+
+/**
+ * A „Betreuungskosten-Bescheinigung“ as printed (server/services/careFees.ts): the letter's values after any change by
+ * hand (`content`) and the layout of the letter settings then (`layout`), so the print page and the PDF copy in the
+ * child's documents show exactly what was printed. Part of the child record: deleted with it.
+ */
+export const careFeeLetters = sqliteTable('care_fee_letters', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  childId: integer('child_id').notNull().references(() => children.id, { onDelete: 'cascade' }),
+  year: integer('year').notNull(),
+  content: text('content', { mode: 'json' }).$type<CareFeeLetterContent>().notNull(),
+  layout: text('layout', { mode: 'json' }).$type<LetterLayout>().notNull(),
+  createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: text('created_at').notNull(),
+}, table => [index('care_fee_letters_child').on(table.childId)])

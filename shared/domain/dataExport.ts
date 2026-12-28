@@ -270,6 +270,7 @@ export const COLUMN_LABELS: Record<string, string> = {
 /** Labels of a key that means something else in one table (`table.key`, the SQL table name). */
 export const COLUMN_LABEL_OVERRIDES: Record<string, string> = {
   'employees.name': 'Anzeigename',
+  'care_fee_letters.content': 'Inhalt des Briefs (Zeitraum, Anschrift, Beträge)', 'care_fee_letters.layout': 'Kopf, Absender, Fußzeile und Ränder',
   'users.employeeId': 'verknüpfte Person',
   'access_log.facilityId': 'Einrichtung', 'access_log.action': 'Was',
   'child_attendance_meals.value': 'gegessen',

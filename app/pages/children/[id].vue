@@ -18,8 +18,11 @@ await lookups.ready
 
 const age = computed(() => (child.value ? ageOn(child.value.master.birthDate, todayIso()) : null))
 // „Kinderakte drucken“: only in the office, the tablet prints no child data.
-const { onTablet } = useChildRights()
+const { onTablet, rights } = useChildRights()
 const printOpen = ref(false)
+// „Betreuungskosten-Bescheinigung“: Leitung and Träger (children.manage), only in the office.
+const careFeesOpen = ref(false)
+const mayWriteCareFees = computed(() => !onTablet.value && rights.value?.isManager === true)
 /** A section's element: hidden while its section shows nothing (no gap), and not under the sticky bars after a jump. */
 const sectionClass = 'empty:hidden scroll-mt-32'
 </script>
@@ -36,9 +39,15 @@ const sectionClass = 'empty:hidden scroll-mt-32'
         <span v-if="child.master.admissionStatus === 'waitlist'" class="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{{ de.children.admission.waitlist }}</span>
         <span v-else-if="child.status === 'planned'" class="rounded bg-gray-200 px-2 py-0.5 text-xs text-gray-700">{{ de.children.planned }}</span>
         <span v-else-if="child.status === 'archived'" class="rounded bg-gray-200 px-2 py-0.5 text-xs text-gray-700">{{ de.children.tabs.archive }}</span>
-        <UButton v-if="!onTablet" class="ml-auto self-center" color="neutral" variant="outline" icon="i-lucide-printer" :label="de.childPrint.button" @click="printOpen = true" />
+        <div v-if="!onTablet" class="ml-auto flex gap-2 self-center">
+          <UButton
+            v-if="mayWriteCareFees" color="neutral" variant="outline" icon="i-lucide-receipt-euro" :label="de.careFees.dialog.button" @click="careFeesOpen = true"
+          />
+          <UButton color="neutral" variant="outline" icon="i-lucide-printer" :label="de.childPrint.button" @click="printOpen = true" />
+        </div>
       </div>
       <ChildrenChildPrintDialog v-if="!onTablet" v-model:open="printOpen" :child-id="child.id" />
+      <ChildrenCareFeeDialog v-if="mayWriteCareFees" v-model:open="careFeesOpen" :child-id="child.id" />
 
       <p v-if="child.status === 'archived'" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">{{ de.childLifecycle.archived }}</p>
       <!-- Sperrvermerk (Art. 18 DSGVO): the banner for everyone who still sees the record, the switch for the Träger. -->

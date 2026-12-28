@@ -66,6 +66,8 @@ const OFFICE = [
   '/print/knowledge/1',
   // „Hygieneplan“ and its printout (hygiene.edit; ticked at the tablet's start page only).
   '/hygiene', '/print/hygiene/2026/10',
+  // A printed „Betreuungskosten-Bescheinigung“ (children.manage: the Leitung's child pages, not the Gruppenleitung's).
+  '/print/children/care-fees/1',
 ]
 /** The tablet's start page: the terminal routes answer only the tablet, so every account goes to the start page. */
 const TABLET_ONLY = '/terminal'

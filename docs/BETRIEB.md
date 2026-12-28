@@ -662,6 +662,55 @@ Beobachtungsbogen bleibt also offen.
   Kinderzahlen“ nie. Von der künftigen Schule stehen Adresse und Telefon nur dabei, wenn die Person diesen Kontakt unter
   *Kontakte* sieht (einen Kontakt ohne „Leitung“ also nur der Träger); sonst nur der Name wie in der Akte.
 
+### Betreuungskosten-Bescheinigung
+
+Ein Brief an die Eltern, was sie in einem Jahr an Elternbeitrag (und Verpflegung) bezahlt haben. Nur Text, für das
+Briefpapier der Einrichtung. Freigegeben 2026-12-28.
+
+- **Preise** (Einstellungen → Kinder → **Betreuungskosten**, Leitung und Träger = settings.facility, „Einstellungen für“
+  gilt): je Betreuungsform beliebig viele Preise mit **gilt ab**, **Elternbeitrag/Monat**, **Verpflegung/Monat** (in
+  Cent gespeichert, 0 bis 99.999,99 €) und **Verpflegung im Beitrag enthalten** (ja/nein). Ein Preis pro Tag und
+  Betreuungsform. Wird eine Betreuungsform gelöscht, gehen ihre Preise mit (löschen lässt sie sich ohnehin nur, wenn
+  kein Kind sie hat). Die „Platzart“ ist die Betreuungsform des Kindes.
+- **Eintritts- und Austrittsmonat** (dieselbe Seite, je Einrichtung, Vorgabe „voller Monat“): **voller Monat** (jeder
+  Monat mit einem Betreuungstag zählt voll), **ab dem 15. halber Monat** (Eintritt bis zum 15. voll, danach halb;
+  Austritt bis zum 15. halb, danach voll; beides im selben Monat: der kleinere Anteil) oder **tagesgenau** (Kalendertage
+  der Betreuung ÷ Kalendertage des Monats, im Schaltjahr hat der Februar 29). Ein Monat zählt mit dem Preis, der am 1.
+  gilt (gibt es dann noch keinen, mit dem am ersten Betreuungstag des Monats); bei „tagesgenau“ jeder Tag mit seinem
+  Preis. Gerundet wird je Monat auf ganze Cent. Die Verpflegung bekommt denselben Anteil.
+- **Briefe** (Einstellungen → Einrichtung → **Briefe**, Leitung und Träger): Name der Einrichtung, Adresse (mehrzeilig),
+  Telefon, E-Mail, Internetseite, Bank, IBAN, BIC, freie Zeile, Ort (für „Ort, den …“) und Unterzeichner. Für **Kopf**
+  (oben rechts, im oberen Rand), **Absenderzeile** (klein über der Anschrift) und **Fußzeile** (unten im unteren Rand,
+  zentriert, 8 pt, eine Zeile oder zwei, wenn sie lang ist, Teile mit „ · “ getrennt) wird jeweils angekreuzt, welche
+  Angaben in welcher Reihenfolge (▲/▼) erscheinen; nichts angekreuzt = nichts gedruckt. **Ränder** in mm (5–120; Vorgabe
+  oben 50, unten 40, links 25, rechts 20) legen den Textbereich fest. Solange nichts gespeichert ist, kommen die Angaben
+  aus dem Kontakt der Einrichtung (Absenderzeile: Name und Adresse, Kopf und Fuß leer). Keine Bilder. Die Einstellungen
+  sind für weitere Briefe gedacht (Komponente und Layout sind allgemein gehalten).
+- **Erstellen**: Kinderakte → **„Betreuungskosten-Bescheinigung“** (children.manage, d. h. Leitung und Träger; nur im
+  Büro, das Tablet nie; abgemeldete Kinder ebenfalls). Jahr (vorgewählt: letztes Jahr). Der Server rechnet: Zeitraum ab
+  dem Eintritt bzw. dem Tag, an dem die Akte in diese Einrichtung verschoben wurde (Monate in einer anderen Einrichtung
+  zählen nicht), bis zum Austritt, im Jahr; Betreuungsform = die **aktuelle** des Kindes (die App kennt keinen Verlauf
+  der Betreuungsform – bei einem Wechsel im Jahr die Beträge von Hand anpassen). Anschrift „An Familie ‹Nachname›“ mit
+  der Adresse aus den Stammdaten (die Bezugspersonen haben keine Adresse). Der monatliche Beitrag im Brief ist der volle
+  Preis des letzten berechneten Monats. Verpflegung enthalten: „Im Beitrag sind … €/mtl. Verpflegung enthalten.“ (nur
+  mit Verpflegungsbetrag); nicht enthalten: „Zusätzlich wurden für die Verpflegung … € (… €/mtl.) bezahlt.“ und
+  „Gesamt: … €“. Die Akte speichert kein Geschlecht: Im Fenster wird „Tochter“, „Sohn“ oder „Kind“ gewählt (Vorgabe
+  „Kind“). Beträge stehen als „6.108,00 €“ (statt „€uro“ wie im Papierbrief).
+- Alles ist vor dem Drucken änderbar (Zeitraum, Briefdatum, Anschrift, Anrede, Beträge, Verpflegung enthalten, Ort,
+  Unterzeichner). Die Monatstabelle (Monat, Anteil, Beitrag, Verpflegung) zeigt die Rechnung. Hinweise: keine
+  Betreuungsform, keine Betreuung im Jahr, Monate ohne Preis (zählen 0 €).
+- **„Drucken / PDF“** speichert den Brief so, wie er gedruckt wird (`care_fee_letters`: Inhalt und das Layout der
+  Briefe-Einstellungen von dann – spätere Änderungen der Einstellungen ändern ihn nicht), öffnet die Druckseite
+  `/print/children/care-fees/‹id›` (A4 hochkant, ohne Seitenzahl) und legt sofort eine **PDF-Kopie** in die Dokumente
+  der Kinderakte: Titel „Betreuungskosten ‹Jahr›“, Dokumentart **„Betreuungskosten“** (wird angelegt, wenn es sie noch
+  nicht gibt: vertraulich, nicht wichtig), Datum = Briefdatum, hochgeladen von der Person. Kann der Server das PDF nicht
+  erzeugen, bleibt der Brief druckbar, nur die Kopie fehlt (Hinweis im Fenster). Im Zugriffsprotokoll als „Aus der
+  Kinderakte gedruckt“ mit „Betreuungskosten-Bescheinigung ‹Jahr›“.
+- **Daten**: `care_type_fees` und `letter_settings` sind Einstellungen (keine Personendaten außer dem Namen des
+  Unterzeichners). Die Briefe gehören zur Kinderakte: Sie werden mit ihr gelöscht (Löschfrist der Kinderakten), stehen
+  in der Datenauskunft des Kindes und sind wie alles in der Datensicherung enthalten. Bei einem Sperrvermerk erstellt
+  nur der Träger einen Brief. Migration `0182_care_fees`; nach dem Update sind keine Preise eingetragen.
+
 ### Elterngespräche
 
 - In der Kinderakte steht der Abschnitt **„Elterngespräche“**: alle Gespräche, das neueste oben, je Eintrag Datum,
