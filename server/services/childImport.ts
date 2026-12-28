@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import {
-  CHILD_IMPORT_LIMITS, INVALID, childImportFields, contactField, contactGroupLabel, foldHeading, foldName, parseImportDate,
+  CHILD_IMPORT_LIMITS, INVALID, childImportFields, columnName, contactField, headingLooksLikeValue, contactGroupLabel, foldHeading, foldName, parseImportDate,
   parseImportField, parseImportGender, parseYesNo, relationOfHeading, splitFullName, suggestChildImportMapping,
   missingImportFields,
   type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto, type ChildImportQuestion,
@@ -21,6 +21,7 @@ import { addContact } from './childContacts'
 import { consentQuestionsOf } from './childConsents'
 import { createChild, updateChildConsents, updateChildHealth } from './children'
 import { listGroups } from './groups'
+import { getSchoolSettings, schoolLeavers } from './schoolChildren'
 
 /**
  * „Kinder übernehmen“ (docs/BETRIEB.md; shared/domain/childImport.ts): an Excel list (.xlsx) or a CSV file read into a
@@ -35,13 +36,6 @@ const L = CHILD_IMPORT_LIMITS
 const OLE_MAGIC = Buffer.from([0xD0, 0xCF, 0x11, 0xE0])
 
 // ---- reading the file -----------------------------------------------------------
-
-/** Column letters as Excel shows them (0 → A, 26 → AA). */
-function columnName(index: number): string {
-  let name = ''
-  for (let rest = index + 1; rest > 0; rest = Math.floor((rest - 1) / 26)) name = String.fromCharCode(65 + ((rest - 1) % 26)) + name
-  return name
-}
 
 /** The records of a CSV file as rows (their record number as the line), within the limits of the table. */
 function csvRows(data: Buffer): XlsxRow[] {
@@ -64,7 +58,7 @@ function csvRows(data: Buffer): XlsxRow[] {
  * above it are left out), every column that holds a value (a heading left empty is named by its letter), the rows
  * below without the empty ones; 422 child_import_no_rows without a child, 413 when there are too many or too much text.
  */
-function tableOf(raw: XlsxRow[]): Pick<ChildImportFileDto, 'headings' | 'rows' | 'lines'> {
+function tableOf(raw: XlsxRow[]): Pick<ChildImportFileDto, 'headings' | 'rows' | 'lines' | 'headingLine'> {
   const filled = (row: XlsxRow) => row.cells.filter(cell => cell.trim() !== '').length
   let headingAt = raw.slice(0, 5).findIndex(row => filled(row) >= 2)
   if (headingAt < 0) headingAt = 0
@@ -73,13 +67,14 @@ function tableOf(raw: XlsxRow[]): Pick<ChildImportFileDto, 'headings' | 'rows' |
   if (body.length > L.maxRows) throw new ServiceError(413, 'child_import_too_many_rows', { max: L.maxRows })
   const width = Math.max(...raw.slice(headingAt).map(row => row.cells.length))
   if (width > L.maxColumns) throw new ServiceError(413, 'child_import_too_many_columns', { max: L.maxColumns })
-  const cellsOf = (row: XlsxRow) => Array.from({ length: width }, (_, index) => (row.cells[index] ?? '').trim())
+  // NFC: an „ü“ as „u“ plus two dots (Mac, some web tools) is stored and compared as the same „ü“.
+  const cellsOf = (row: XlsxRow) => Array.from({ length: width }, (_, index) => (row.cells[index] ?? '').normalize('NFC').trim())
   const headings = cellsOf(raw[headingAt]!).map((cell, index) => cell.replace(/\s+/g, ' ') || `Spalte ${columnName(index)}`)
   const rows = body.map(cellsOf)
   let total = 0
   for (const row of rows) for (const cell of row) total += cell.length
   if (total > L.maxTotalChars) throw new ServiceError(413, 'child_import_too_big')
-  return { headings, rows, lines: body.map(row => row.line) }
+  return { headings, rows, lines: body.map(row => row.line), headingLine: raw[headingAt]!.line }
 }
 
 /**
@@ -88,13 +83,15 @@ function tableOf(raw: XlsxRow[]): Pick<ChildImportFileDto, 'headings' | 'rows' |
  * old Excel file or a password-protected one, 400 child_import_file_type for anything else, plus the errors of the
  * readers (server/lib/xlsx.ts).
  */
-export function readChildImportFile(db: Db, facilityId: number, file: { data: Buffer; filename: string }): ChildImportFileDto {
+export async function readChildImportFile(
+  db: Db, facilityId: number, file: { data: Buffer; filename: string }, now: Date = new Date(),
+): Promise<ChildImportFileDto> {
   if (file.data.length > L.maxFileBytes) throw new ServiceError(413, 'child_import_file_too_large')
   const head = file.data.subarray(0, 1024)
   let raw: XlsxRow[]
   if (isZip(file.data)) {
     try {
-      raw = readXlsxRows(file.data, {
+      raw = await readXlsxRows(file.data, {
         maxZipEntries: L.maxZipEntries, maxEntryBytes: L.maxEntryBytes, maxUnpackedBytes: L.maxUnpackedBytes,
         // The headings, and title lines above them.
         maxRows: L.maxRows + 6, maxColumns: L.maxColumns, maxCellChars: L.maxCellChars,
@@ -116,7 +113,7 @@ export function readChildImportFile(db: Db, facilityId: number, file: { data: Bu
   const { mapping, remembered } = suggestChildImportMapping(table.headings, questions, rememberedMapping(db, facilityId))
   return {
     fileName: file.filename.replace(/^.*[\\/]/, '').slice(0, 200), ...table, fields: childImportFields(questions), mapping,
-    remembered,
+    remembered, headingsLookLikeData: table.headings.some(heading => headingLooksLikeValue(heading, todayIso(now))),
   }
 }
 
@@ -130,29 +127,44 @@ function importQuestions(db: Db, facilityId: number): ChildImportQuestion[] {
 
 const settingKey = (facilityId: number) => `child_import_mapping:${facilityId}`
 
-/** The facility's last assignment (folded heading → field, '' for „nicht übernehmen“); empty when there is none. */
-export function rememberedMapping(db: Db, facilityId: number): RememberedMapping {
+/** A folded heading longer than this is not remembered (no heading is that long; a value might be). */
+const MAX_REMEMBERED_KEY = 60
+
+/** The stored pairs [folded heading, field], oldest first. */
+function storedPairs(db: Db, facilityId: number): [string, ChildImportField | ''][] {
   const stored = readSetting(db, settingKey(facilityId))
-  if (!stored) return {}
+  if (!stored) return []
   try {
     const parsed: unknown = JSON.parse(stored)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    return Object.fromEntries(Object.entries(parsed).filter(([, value]) => typeof value === 'string')) as RememberedMapping
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((pair): pair is [string, string] =>
+      Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && typeof pair[1] === 'string')
   }
   catch {
-    return {}
+    return []
   }
 }
 
-/** Keeps the assignment of an import by heading (merged into the earlier one, at most maxRemembered headings). */
-function rememberMapping(db: Db, facilityId: number, headings: readonly string[], mapping: readonly (ChildImportField | null)[]): void {
-  const now: RememberedMapping = {}
+/** The facility's last assignment (folded heading → field, '' for „nicht übernehmen“); empty when there is none. */
+export function rememberedMapping(db: Db, facilityId: number): RememberedMapping {
+  return Object.fromEntries(storedPairs(db, facilityId))
+}
+
+/**
+ * Keeps the assignment of an import by heading: merged into the earlier one, the newest last, at most maxRemembered
+ * headings (the oldest go first). Headings only – never a child's data: when any heading looks like a value
+ * (headingLooksLikeValue: a file without headings), nothing is kept; overlong headings are left out.
+ */
+function rememberMapping(
+  db: Db, facilityId: number, headings: readonly string[], mapping: readonly (ChildImportField | null)[], today: IsoDate,
+): void {
+  if (headings.some(heading => headingLooksLikeValue(heading, today))) return
+  const now = new Map<string, ChildImportField | ''>()
   headings.forEach((heading, index) => {
     const key = foldHeading(heading)
-    if (key) now[key] = mapping[index] ?? ''
+    if (key && key.length <= MAX_REMEMBERED_KEY) now.set(key, mapping[index] ?? '')
   })
-  const merged = { ...rememberedMapping(db, facilityId), ...now }
-  const kept = Object.fromEntries(Object.entries(merged).slice(-L.maxRemembered))
+  const kept = [...storedPairs(db, facilityId).filter(([key]) => !now.has(key)), ...now].slice(-L.maxRemembered)
   writeSetting(db, settingKey(facilityId), JSON.stringify(kept))
 }
 
@@ -193,6 +205,9 @@ function checkedInput(input: ChildImportInput, questions: readonly ChildImportQu
   return columns
 }
 
+/** A child without an entry date is created as a planned contract child. */
+const NO_ENTRY_NOTE = 'Ohne Eintritt: steht danach unter „Planung“, noch nicht in der Kinderliste'
+
 const tooLong = (label: string, max: number) => `${label}: zu lang (höchstens ${max} Zeichen)`
 const yesNo = (label: string, raw: string) => `${label} „${raw}“: bitte ja oder nein`
 
@@ -215,7 +230,7 @@ function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: I
     const problems: string[] = []
     const value = (field: ChildImportField) => {
       const column = columns.get(field)
-      return column === undefined ? '' : (cells[column] ?? '').trim()
+      return column === undefined ? '' : (cells[column] ?? '').normalize('NFC').trim()
     }
     const text = (field: ChildImportField, label: string, max: number) => {
       const result = value(field)
@@ -245,7 +260,7 @@ function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: I
     if (birthDate !== null && birthDate > today) problems.push('Geburtsdatum liegt in der Zukunft')
     const genderRaw = value('gender')
     const gender = parseImportGender(genderRaw)
-    if (gender === INVALID) problems.push(`Geschlecht „${genderRaw}“: bitte Mädchen oder Junge (auch w oder m)`)
+    if (gender === INVALID) problems.push(`Geschlecht „${genderRaw}“: bitte Mädchen oder Junge (auch w oder m) oder leer lassen`)
     const place = [value('zip'), value('city')].filter(Boolean).join(' ')
     const address = value('address') || [value('street'), place].filter(Boolean).join(', ')
     if (address.length > 500) problems.push(tooLong('Adresse', 500))
@@ -278,7 +293,7 @@ function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: I
       }
       const email = value(part('email'))
       const contactNote = email === '' ? '' : `E-Mail: ${email}`
-      if (contactNote.length > 1000) problems.push(tooLong(`${label}: E-Mail`, 990))
+      if (contactNote.length > 1000) problems.push(tooLong(`${label}: E-Mail`, 1000 - 'E-Mail: '.length))
       contacts.push({
         name, relation,
         phoneHome: text(part('phoneHome'), `${label}: Telefon`, 50),
@@ -330,7 +345,7 @@ function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: I
 
     const row: CheckedRow = {
       index, line, name: `${firstName} ${lastName}`.trim() || '(ohne Namen)', birthDate, group: groupName, contacts: contacts.length,
-      status: problems.length > 0 ? 'error' : 'ok', problems, planned: null,
+      status: problems.length > 0 ? 'error' : 'ok', problems, notes: [], planned: null,
     }
     if (row.status === 'error') return row
     const key = childKey(firstName, lastName, birthDate!)
@@ -340,6 +355,7 @@ function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: I
     const earlier = seen.get(key)
     if (earlier !== undefined) return { ...row, status: 'duplicate', problems: [`Steht schon in Zeile ${earlier} der Liste – wird nur einmal angelegt`] }
     seen.set(key, line)
+    if (entryDate === null) row.notes.push(NO_ENTRY_NOTE)
     row.planned = {
       master: {
         lastName, firstName, birthDate: birthDate!, gender: gender === INVALID ? null : gender, address, groupId, careTypeId,
@@ -369,14 +385,31 @@ const SERVICE_REASONS: Record<string, string> = {
 }
 const serviceReason = (error: ServiceError) => SERVICE_REASONS[error.code] ?? `Kann nicht angelegt werden (${error.code})`
 
-/** Creates one child with its Bezugspersonen, Gesundheit and Einwilligungen through the services of the record. */
+/**
+ * Creates one child with its Bezugspersonen, Gesundheit and Einwilligungen through the services of the record. The
+ * automatic leaving is checked by the caller, once for all rows (`leavingRows`).
+ */
 function createPlanned(db: Db, actor: ChildActor, facilityId: number, planned: PlannedChild, today: IsoDate, now: Date): number {
-  const id = createChild(db, actor, facilityId, planned.master, now)
+  const id = createChild(db, actor, facilityId, planned.master, now, { leavingChecked: true })
   for (const contact of planned.contacts) addContact(db, actor, facilityId, id, contact, today, now)
   if (planned.health) updateChildHealth(db, actor, facilityId, id, planned.health, today, now)
   if (planned.consents.length > 0) updateChildConsents(db, actor, facilityId, id, planned.consents, today, now)
   return id
 }
+
+/**
+ * The rows whose new child the next run of the automatic leaving would deregister at once (`createChild` refuses such a
+ * child one by one, 409 would_deregister): asked once after all children are written, inside the same transaction –
+ * the leaving's selection of one child does not depend on the others, so this is the same answer as per child, without
+ * reading all children of the facility again for every row. Empty while the switch is off.
+ */
+function leavingRows(db: Db, facilityId: number, created: Map<number, CheckedRow>, today: IsoDate): CheckedRow[] {
+  if (created.size === 0 || !getSchoolSettings(db, facilityId).autoLeave) return []
+  return schoolLeavers(db, facilityId, today).flatMap(leaver => created.get(leaver.id) ?? [])
+    .sort((a, b) => a.index - b.index)
+}
+
+const WOULD_DEREGISTER = SERVICE_REASONS.would_deregister!
 
 /** Thrown to roll the preview's trial run back. */
 const TRIAL_RUN = Symbol('trial run')
@@ -391,10 +424,11 @@ export function previewChildImport(db: Db, actor: ChildActor, facilityId: number
   const rows = checkRows(db, facilityId, input, today)
   try {
     db.transaction((tx) => {
+      const created = new Map<number, CheckedRow>()
       for (const row of rows) {
         if (!row.planned) continue
         try {
-          tx.transaction(savepoint => createPlanned(savepoint, actor, facilityId, row.planned!, today, now))
+          created.set(tx.transaction(savepoint => createPlanned(savepoint, actor, facilityId, row.planned!, today, now)), row)
         }
         catch (error) {
           if (!(error instanceof ServiceError)) throw error
@@ -402,44 +436,51 @@ export function previewChildImport(db: Db, actor: ChildActor, facilityId: number
           row.problems = [serviceReason(error)]
         }
       }
+      for (const row of leavingRows(tx, facilityId, created, today)) {
+        row.status = 'error'
+        row.problems = [WOULD_DEREGISTER]
+      }
       throw TRIAL_RUN
     })
   }
   catch (error) {
     if (error !== TRIAL_RUN) throw error
   }
-  return { rows: rows.map(({ planned: _, ...row }) => row) }
+  return { rows: rows.map(({ planned: _, ...row }) => (row.status === 'ok' ? row : { ...row, notes: [] })) }
 }
 
 /**
  * „Übernehmen“: the rows `include` names (indexes into the rows) are checked again and created in one transaction;
- * the facility's assignment is remembered. A row that is not creatable (any more) – an error, a duplicate, a refusal of
- * a service – undoes the whole import (409 child_import_row_failed with its line and reason): nothing is created, the
- * preview is to be checked again. Without a row: 400 child_import_nothing.
+ * the facility's assignment is remembered and `onCreated` runs in the same transaction (the access log entry). A row
+ * that is not creatable (any more) – an error, a duplicate, a refusal of a service – undoes the whole import (409
+ * child_import_row_failed with its line and reason): nothing is created, the preview is to be checked again. Without a
+ * row: 400 child_import_nothing.
  */
 export function commitChildImport(
   db: Db, actor: ChildActor, facilityId: number, input: ChildImportInput & { include: number[] }, now: Date = new Date(),
+  onCreated?: (tx: Db, created: number) => void,
 ): ChildImportResultDto {
   const today = todayIso(now)
   const include = new Set(input.include)
   if (include.size === 0) throw new ServiceError(400, 'child_import_nothing')
   if ([...include].some(index => !Number.isInteger(index) || index < 0 || index >= input.rows.length)) throw new ServiceError(400, 'invalid_input')
   const rows = checkRows(db, facilityId, input, today).filter(row => include.has(row.index))
-  const created = db.transaction((tx) => {
-    let count = 0
+  return db.transaction((tx) => {
+    const created = new Map<number, CheckedRow>()
     for (const row of rows) {
       if (!row.planned) throw new ServiceError(409, 'child_import_row_failed', { line: row.line, reason: row.problems[0] ?? '' })
       try {
-        createPlanned(tx, actor, facilityId, row.planned, today, now)
+        created.set(createPlanned(tx, actor, facilityId, row.planned, today, now), row)
       }
       catch (error) {
         if (error instanceof ServiceError) throw new ServiceError(409, 'child_import_row_failed', { line: row.line, reason: serviceReason(error) })
         throw error
       }
-      count++
     }
-    rememberMapping(tx, facilityId, input.headings, input.mapping)
-    return count
+    const leaving = leavingRows(tx, facilityId, created, today)[0]
+    if (leaving) throw new ServiceError(409, 'child_import_row_failed', { line: leaving.line, reason: WOULD_DEREGISTER })
+    rememberMapping(tx, facilityId, input.headings, input.mapping, today)
+    onCreated?.(tx, created.size)
+    return { created: created.size, planned: rows.filter(row => row.planned!.master.entryDate === null).length }
   })
-  return { created }
 }

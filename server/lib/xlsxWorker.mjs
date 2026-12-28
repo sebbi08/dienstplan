@@ -1,0 +1,21 @@
+// „Kinder übernehmen“: reads an uploaded Excel file in a worker thread (server/lib/xlsx.ts starts it with a time and a
+// heap limit), so a file that is slow or big to read never holds up the server – tablets stamping, the plan, the
+// sign-in. Plain JavaScript beside xlsxReader.mjs; the Dockerfile copies both into the runtime image.
+//
+// workerData: { data: Uint8Array (the file), limits: XlsxLimits }
+// Message to the parent: { rows } or { error: { status, code, details } }.
+import { parentPort, workerData } from 'node:worker_threads'
+import { readXlsxSheet, XlsxError } from './xlsxReader.mjs'
+
+const { data, limits } = workerData
+try {
+  const rows = readXlsxSheet(Buffer.from(data.buffer, data.byteOffset, data.byteLength), limits)
+  parentPort.postMessage({ rows })
+}
+catch (error) {
+  parentPort.postMessage({
+    error: error instanceof XlsxError
+      ? { status: error.status, code: error.code, details: error.details }
+      : { status: 400, code: 'child_import_file_broken' },
+  })
+}

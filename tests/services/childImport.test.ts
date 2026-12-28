@@ -7,8 +7,9 @@ import { ServiceError } from '../../server/lib/errors'
 import { createCareType } from '../../server/services/careTypes'
 import { commitChildImport, previewChildImport, readChildImportFile, rememberedMapping } from '../../server/services/childImport'
 import { getChild } from '../../server/services/children'
-import type { ChildImportInput } from '../../shared/domain/childImport'
+import { headingLooksLikeValue, withFirstRowAsChild, type ChildImportInput } from '../../shared/domain/childImport'
 import { addChild, addFacility, addGroup, addUser, asChildViewer, createTestDb } from '../helpers/fixtures'
+import { readSetting } from '../../server/services/appSettings'
 import { questionId } from '../helpers/consents'
 import { testXlsx } from '../helpers/xlsx'
 
@@ -31,6 +32,17 @@ function failure(run: () => unknown): { status: number; code: string; details?: 
   }
 }
 
+async function failed(run: () => Promise<unknown>): Promise<{ status: number; code: string; details?: Record<string, unknown> } | null> {
+  try {
+    await run()
+    return null
+  }
+  catch (error) {
+    if (!(error instanceof ServiceError)) throw error
+    return { status: error.statusCode, code: error.code, ...(error.details ? { details: error.details } : {}) }
+  }
+}
+
 const csv = (text: string, filename = 'kinder.csv') => ({ data: Buffer.from(text, 'utf8'), filename })
 
 describe('reading the file', () => {
@@ -39,8 +51,8 @@ describe('reading the file', () => {
     db = createTestDb()
   })
 
-  it('reads a semicolon CSV from Excel: BOM, CRLF, quotes, a title line above the headings, empty lines', () => {
-    const file = readChildImportFile(db, 1, csv(
+  it('reads a semicolon CSV from Excel: BOM, CRLF, quotes, a title line above the headings, empty lines', async () => {
+    const file = await readChildImportFile(db, 1, csv(
       '\uFEFFKinderliste 2026;;\r\n\r\nVorname;Nachname;Geburtsdatum;Notiz\r\nMia;Sonne;03.05.2021;"Nüsse; ""Milch""\r\nzweite Zeile"\r\n;;;\r\nBen;Mond;4.5.2021;\r\n',
     ))
     expect(file.headings).toEqual(['Vorname', 'Nachname', 'Geburtsdatum', 'Notiz'])
@@ -50,18 +62,18 @@ describe('reading the file', () => {
     expect(file.fields.some(field => field.key === `consent:${questionId(db, 1, 'mayApplySunscreen')}`)).toBe(true)
   })
 
-  it('reads a comma CSV (CSV UTF-8) and Windows-1252, skips Excel\'s „sep=“ line and names columns without heading', () => {
-    expect(readChildImportFile(db, 1, csv('Vorname,Nachname,,Geburtsdatum\nMia,Sonne,x,2021-05-03\n')).headings)
+  it('reads a comma CSV (CSV UTF-8) and Windows-1252, skips Excel\'s „sep=“ line and names columns without heading', async () => {
+    expect((await readChildImportFile(db, 1, csv('Vorname,Nachname,,Geburtsdatum\nMia,Sonne,x,2021-05-03\n'))).headings)
       .toEqual(['Vorname', 'Nachname', 'Spalte C', 'Geburtsdatum'])
-    expect(readChildImportFile(db, 1, csv('sep=;\nVorname;Nachname\nMia;Sonne\n')).headings).toEqual(['Vorname', 'Nachname'])
+    expect((await readChildImportFile(db, 1, csv('sep=;\nVorname;Nachname\nMia;Sonne\n'))).headings).toEqual(['Vorname', 'Nachname'])
     const latin = Buffer.concat([Buffer.from('Vorname;Stra'), Buffer.from([0xDF]), Buffer.from('e\nJ'), Buffer.from([0xF6]), Buffer.from('rg;Hauptstr. 1\n')])
-    const file = readChildImportFile(db, 1, { data: latin, filename: 'KINDER.CSV' })
+    const file = await readChildImportFile(db, 1, { data: latin, filename: 'KINDER.CSV' })
     expect(file.headings).toEqual(['Vorname', 'Straße'])
     expect(file.rows).toEqual([['Jörg', 'Hauptstr. 1']])
   })
 
-  it('reads an Excel file with its row numbers and turns date cells into dates', () => {
-    const file = readChildImportFile(db, 1, {
+  it('reads an Excel file with its row numbers and turns date cells into dates', async () => {
+    const file = await readChildImportFile(db, 1, {
       data: testXlsx([['Vorname', 'Nachname', 'Geb.-Datum'], [null], ['Mia', 'Sonne', { n: 44319, s: 1 }]]), filename: 'C:\\Listen\\kinder.xlsx',
     })
     expect(file).toMatchObject({
@@ -70,26 +82,26 @@ describe('reading the file', () => {
     })
   })
 
-  it('refuses old Excel files, other files, too large files and files without children', () => {
+  it('refuses old Excel files, other files, too large files and files without children', async () => {
     const ole = Buffer.concat([Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]), Buffer.alloc(100)])
-    expect(failure(() => readChildImportFile(db, 1, { data: ole, filename: 'kinder.xls' }))).toEqual({ status: 400, code: 'child_import_file_xls' })
-    expect(failure(() => readChildImportFile(db, 1, { data: Buffer.from('%PDF-1.7'), filename: 'kinder.pdf' }))).toEqual({ status: 400, code: 'child_import_file_type' })
-    expect(failure(() => readChildImportFile(db, 1, { data: Buffer.from('a\u0000b'), filename: 'kinder.csv' }))).toEqual({ status: 400, code: 'child_import_file_type' })
-    expect(failure(() => readChildImportFile(db, 1, { data: Buffer.alloc(5 * 1024 * 1024 + 1, 0x41), filename: 'kinder.csv' })))
+    expect(await failed(() => readChildImportFile(db, 1, { data: ole, filename: 'kinder.xls' }))).toEqual({ status: 400, code: 'child_import_file_xls' })
+    expect(await failed(() => readChildImportFile(db, 1, { data: Buffer.from('%PDF-1.7'), filename: 'kinder.pdf' }))).toEqual({ status: 400, code: 'child_import_file_type' })
+    expect(await failed(() => readChildImportFile(db, 1, { data: Buffer.from('a\u0000b'), filename: 'kinder.csv' }))).toEqual({ status: 400, code: 'child_import_file_type' })
+    expect(await failed(() => readChildImportFile(db, 1, { data: Buffer.alloc(5 * 1024 * 1024 + 1, 0x41), filename: 'kinder.csv' })))
       .toEqual({ status: 413, code: 'child_import_file_too_large' })
-    expect(failure(() => readChildImportFile(db, 1, csv('Vorname;Nachname\n')))).toEqual({ status: 422, code: 'child_import_no_rows' })
-    expect(failure(() => readChildImportFile(db, 1, csv('')))).toEqual({ status: 422, code: 'child_import_no_rows' })
+    expect(await failed(() => readChildImportFile(db, 1, csv('Vorname;Nachname\n')))).toEqual({ status: 422, code: 'child_import_no_rows' })
+    expect(await failed(() => readChildImportFile(db, 1, csv('')))).toEqual({ status: 422, code: 'child_import_no_rows' })
   })
 
-  it('refuses more than 2000 children, more than 100 columns and an overlong cell', () => {
+  it('refuses more than 2000 children, more than 100 columns and an overlong cell', async () => {
     const many = `Vorname;Nachname\n${'Mia;Sonne\n'.repeat(2001)}`
-    expect(failure(() => readChildImportFile(db, 1, csv(many)))).toEqual({ status: 413, code: 'child_import_too_many_rows', details: { max: 2000 } })
+    expect(await failed(() => readChildImportFile(db, 1, csv(many)))).toEqual({ status: 413, code: 'child_import_too_many_rows', details: { max: 2000 } })
     const wide = `${Array.from({ length: 101 }, (_, index) => `S${index}`).join(';')}\nx\n`
-    expect(failure(() => readChildImportFile(db, 1, csv(wide)))).toEqual({ status: 413, code: 'child_import_too_many_columns', details: { max: 100 } })
-    expect(failure(() => readChildImportFile(db, 1, csv(`Vorname;Notiz\nMia;${'x'.repeat(2001)}\n`))))
+    expect(await failed(() => readChildImportFile(db, 1, csv(wide)))).toEqual({ status: 413, code: 'child_import_too_many_columns', details: { max: 100 } })
+    expect(await failed(() => readChildImportFile(db, 1, csv(`Vorname;Notiz\nMia;${'x'.repeat(2001)}\n`))))
       .toEqual({ status: 413, code: 'child_import_cell_too_long', details: { line: 2, max: 2000 } })
     const xlsxRows = [['Vorname', 'Nachname'], ...Array.from({ length: 2010 }, () => ['Mia', 'Sonne'])]
-    expect(failure(() => readChildImportFile(db, 1, { data: testXlsx(xlsxRows), filename: 'k.xlsx' })))
+    expect(await failed(() => readChildImportFile(db, 1, { data: testXlsx(xlsxRows), filename: 'k.xlsx' })))
       .toEqual({ status: 413, code: 'child_import_too_many_rows', details: { max: 2000 } })
   })
 })
@@ -156,7 +168,7 @@ describe('checking and creating children', () => {
       [4, 'error', ['Geburtsdatum „31.02.2021“ ist kein Datum']],
       [5, 'error', ['Geburtsdatum liegt in der Zukunft']],
       [6, 'error', [
-        'Geschlecht „divers“: bitte Mädchen oder Junge (auch w oder m)', 'Gruppe „Füchse“ gibt es in dieser Einrichtung nicht',
+        'Geschlecht „divers“: bitte Mädchen oder Junge (auch w oder m) oder leer lassen', 'Gruppe „Füchse“ gibt es in dieser Einrichtung nicht',
         'Betreuungsform „Halbtags“ gibt es in dieser Einrichtung nicht',
       ]],
       [7, 'error', ['Bezugsperson 1: Name fehlt', 'Bezugsperson 1: Abholberechtigt „vielleicht“: bitte ja oder nein']],
@@ -185,7 +197,7 @@ describe('checking and creating children', () => {
 
   it('creates the chosen children with Bezugspersonen, Gesundheit and Einwilligungen, as „Kind anlegen“ does', () => {
     const data = input([MIA, BEN, ['Ohne', 'Haken', '2022-02-02']])
-    expect(commit(data, [0, 1])).toEqual({ created: 2 })
+    expect(commit(data, [0, 1])).toEqual({ created: 2, planned: 0 })
     const rows = db.select().from(children).all()
     expect(rows.map(row => `${row.firstName} ${row.lastName}`)).toEqual(['Mia Sonne', 'Ben Mond'])
     const mia = getChild(db, admin, rows[0]!.id, TODAY)
@@ -214,15 +226,16 @@ describe('checking and creating children', () => {
     expect(db.select().from(childConsentChanges).all().filter(change => change.childId === mia.id)).toHaveLength(2)
   })
 
-  it('splits a single name column and remembers the assignment for the next file of the facility', () => {
+  it('splits a single name column and remembers the assignment for the next file of the facility', async () => {
     const data: ChildImportInput = {
       headings: ['Name Kind', 'Geb.', 'Lieblingsessen', 'Gruppe'], rows: [['Sonne, Mia', '03.05.2021', 'Nudeln', 'Bären']],
       mapping: ['fullName', 'birthDate', null, 'group'],
     }
-    expect(commit(data, [0])).toEqual({ created: 1 })
-    expect(db.select().from(children).get()).toMatchObject({ firstName: 'Mia', lastName: 'Sonne', groupId: bears })
+    // Without an entry date: a planned contract child (under „Planung“).
+    expect(commit(data, [0])).toEqual({ created: 1, planned: 1 })
+    expect(db.select().from(children).get()).toMatchObject({ firstName: 'Mia', lastName: 'Sonne', groupId: bears, entryDate: null })
     expect(rememberedMapping(db, 1)).toEqual({ namekind: 'fullName', geb: 'birthDate', lieblingsessen: '', gruppe: 'group' })
-    const next = readChildImportFile(db, 1, csv('Gruppe;Name Kind;Lieblingsessen;Geb.\nBären;Mond, Ben;Reis;2022-01-10\n'))
+    const next = await readChildImportFile(db, 1, csv('Gruppe;Name Kind;Lieblingsessen;Geb.\nBären;Mond, Ben;Reis;2022-01-10\n'))
     expect(next).toMatchObject({ mapping: ['group', 'fullName', null, 'birthDate'], remembered: true })
     // Another facility has its own memory.
     expect(rememberedMapping(db, addFacility(db, 'Krippe'))).toEqual({})
@@ -274,8 +287,99 @@ describe('checking and creating children', () => {
     const foreign = input([BEN])
     foreign.mapping[18] = `consent:${foreignQuestion}`
     expect(failure(() => preview(foreign))).toEqual({ status: 400, code: 'child_import_mapping_invalid' })
-    expect(commit(input([BEN]), [0])).toEqual({ created: 1 })
+    expect(commit(input([BEN]), [0])).toEqual({ created: 1, planned: 0 })
     expect(db.select().from(children).where(eq(children.facilityId, other)).all()).toHaveLength(1)
     expect(db.select().from(children).where(eq(children.facilityId, 1)).all()).toHaveLength(1)
   })
+})
+
+describe('files without headings, notes, names written differently and many rows', () => {
+  let db: Db
+  let admin: ChildActor
+  beforeEach(() => {
+    db = createTestDb()
+    admin = asChildViewer(addUser(db, 'leitung', 'admin'))
+  })
+  const commit = (data: ChildImportInput, include: number[]) => commitChildImport(db, admin, 1, { ...data, include }, NOW)
+
+  it('says when the first row looks like a child, takes it as one on request and remembers nothing of it', async () => {
+    const file = await readChildImportFile(db, 1, csv('Mia;Sonne;03.05.2021;0170 1234567\nBen;Mond;10.01.2022;0170 7654321\n'), NOW)
+    expect(file).toMatchObject({ headings: ['Mia', 'Sonne', '03.05.2021', '0170 1234567'], headingLine: 1, lines: [2], headingsLookLikeData: true })
+    const table = withFirstRowAsChild(file)
+    expect(table).toEqual({
+      headings: ['Spalte A', 'Spalte B', 'Spalte C', 'Spalte D'], lines: [1, 2],
+      rows: [['Mia', 'Sonne', '03.05.2021', '0170 1234567'], ['Ben', 'Mond', '10.01.2022', '0170 7654321']],
+    })
+    const mapping = ['firstName', 'lastName', 'birthDate', null]
+    // Assigned as it was read: the first child is no row, and no heading (a value) is remembered.
+    expect(commit({ headings: file.headings, rows: file.rows, lines: file.lines, mapping }, [0])).toEqual({ created: 1, planned: 1 })
+    expect(readSetting(db, 'child_import_mapping:1') ?? null).toBeNull()
+    // With „Die erste Zeile ist schon ein Kind“: both children; the letters are remembered, no value.
+    expect(commit({ ...table, mapping }, [0])).toEqual({ created: 1, planned: 1 })
+    expect(db.select().from(children).all().map(row => row.firstName)).toEqual(['Ben', 'Mia'])
+    expect(rememberedMapping(db, 1)).toEqual({ spaltea: 'firstName', spalteb: 'lastName', spaltec: 'birthDate', spalted: '' })
+    // A file with headings is not taken for one without.
+    expect((await readChildImportFile(db, 1, csv('Vorname;Nachname;Geburtsdatum\nMia;Sonne;03.05.2021\n'), NOW)).headingsLookLikeData).toBe(false)
+    for (const value of ['03.05.2021', 'anna@example.org', '0170 1234567', '+49 6221 1234', '69123']) expect(headingLooksLikeValue(value, TODAY), value).toBe(true)
+    for (const heading of ['Vorname', 'PLZ', 'Tel. Mutter', 'Geb.-Datum', 'E-Mail', 'Gruppe 2']) expect(headingLooksLikeValue(heading, TODAY), heading).toBe(false)
+  })
+
+  it('keeps the remembered headings in order, the newest last, and leaves overlong ones out', () => {
+    const long = `Bemerkungen ${'x'.repeat(60)}`
+    commit({ headings: ['Vorname', 'Nachname', 'Geburtsdatum', '123'], rows: [['Mia', 'Sonne', '2021-05-03', '']], mapping: ['firstName', 'lastName', 'birthDate', null] }, [0])
+    commit({ headings: ['Vorname', 'Name', 'Geb.', long], rows: [['Ben', 'Mond', '2022-01-10', '']], mapping: ['firstName', 'lastName', 'birthDate', 'note'] }, [0])
+    expect(JSON.parse(readSetting(db, 'child_import_mapping:1')!)).toEqual([
+      ['nachname', 'lastName'], ['geburtsdatum', 'birthDate'], ['123', ''], ['vorname', 'firstName'], ['name', 'lastName'], ['geb', 'birthDate'],
+    ])
+  })
+
+  it('notes that a child without an entry date is under „Planung“, and counts them', () => {
+    const data: ChildImportInput = {
+      headings: ['Vorname', 'Nachname', 'Geburtsdatum', 'Eintritt'],
+      rows: [['Mia', 'Sonne', '2021-05-03', '01.09.2024'], ['Ben', 'Mond', '2022-01-10', '']], mapping: ['firstName', 'lastName', 'birthDate', 'entryDate'],
+    }
+    expect(previewChildImport(db, admin, 1, data, NOW).rows.map(row => [row.status, row.notes])).toEqual([
+      ['ok', []], ['ok', ['Ohne Eintritt: steht danach unter „Planung“, noch nicht in der Kinderliste']],
+    ])
+    expect(commit(data, [0, 1])).toEqual({ created: 2, planned: 1 })
+  })
+
+  it('finds a name written in decomposed Unicode (Mac) as the same child, and stores it composed', () => {
+    addChild(db, 1, { firstName: 'Jörg', lastName: 'Müller', birthDate: '2021-05-03' })
+    const decomposed = (text: string) => text.normalize('NFD')
+    expect(decomposed('Müller')).not.toBe('Müller')
+    const data: ChildImportInput = {
+      headings: ['Vorname', 'Nachname', 'Geburtsdatum'],
+      rows: [[decomposed('Jörg'), decomposed('Müller'), '2021-05-03'], [decomposed('Lüdia'), decomposed('Großmüller'), '2022-01-10']],
+      mapping: ['firstName', 'lastName', 'birthDate'],
+    }
+    expect(previewChildImport(db, admin, 1, data, NOW).rows.map(row => row.status)).toEqual(['duplicate', 'ok'])
+    commit(data, [1])
+    expect(db.select().from(children).all().map(row => row.lastName)).toEqual(['Müller', 'Großmüller'])
+  })
+
+  it('checks 2000 rows against the automatic leaving at once, not once per child', () => {
+    db.update(facilities).set({ autoLeaveSchoolChildren: true }).where(eq(facilities.id, 1)).run()
+    const rows = Array.from({ length: 2000 }, (_, index) => [`Kind${index}`, `Nachname${index}`, '2022-01-10', '01.09.2025'])
+    // Row 1500: its school start has passed – the run would take it at once.
+    rows[1500] = ['Schul', 'Kind', '01.03.2020', '01.09.2023']
+    const data: ChildImportInput = {
+      headings: ['Vorname', 'Nachname', 'Geburtsdatum', 'Eintritt'], rows, mapping: ['firstName', 'lastName', 'birthDate', 'entryDate'],
+    }
+    let start = performance.now()
+    const preview = previewChildImport(db, admin, 1, data, NOW)
+    // Before, each child read all children of the facility again: about 20 s for 2000 rows.
+    expect(performance.now() - start).toBeLessThan(10_000)
+    expect(preview.rows.filter(row => row.status !== 'ok').map(row => [row.index, row.problems])).toEqual([
+      [1500, ['Würde sofort automatisch abgemeldet, weil der Schulstart schon erreicht ist']],
+    ])
+    expect(db.select().from(children).all()).toHaveLength(0)
+    start = performance.now()
+    expect(failure(() => commit(data, rows.map((_, index) => index)))).toEqual({
+      status: 409, code: 'child_import_row_failed', details: { line: 1502, reason: 'Würde sofort automatisch abgemeldet, weil der Schulstart schon erreicht ist' },
+    })
+    expect(db.select().from(children).all()).toHaveLength(0)
+    expect(commit(data, rows.map((_, index) => index).filter(index => index !== 1500))).toEqual({ created: 1999, planned: 0 })
+    expect(performance.now() - start).toBeLessThan(20_000)
+  }, 120_000)
 })

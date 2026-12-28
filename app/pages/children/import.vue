@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  CHILD_IMPORT_LIMITS, missingImportFields,
+  CHILD_IMPORT_LIMITS, missingImportFields, withFirstRowAsChild,
   type ChildImportField, type ChildImportFileDto, type ChildImportPreviewDto, type ChildImportResultDto, type ChildImportRowDto,
 } from '#shared/domain/childImport'
 import { de } from '~/locales/de'
@@ -31,6 +31,9 @@ const mapping = ref<(ChildImportField | null)[]>([])
 const preview = ref<ChildImportPreviewDto | null>(null)
 const included = ref<Set<number>>(new Set())
 const created = ref(0)
+const createdPlanned = ref(0)
+/** „Die erste Zeile ist schon ein Kind“: the file has no headings, the row read as them is the first child. */
+const firstRowIsChild = ref(false)
 const busy = ref<'reading' | 'checking' | 'creating' | null>(null)
 const onlyProblems = ref(false)
 
@@ -64,6 +67,7 @@ async function onFile(event: Event) {
     body.append('file', picked)
     const read = await $fetch<ChildImportFileDto>('/api/children/import/parse', { method: 'POST', body })
     file.value = read
+    firstRowIsChild.value = false
     mapping.value = [...read.mapping]
     preview.value = null
     step.value = 'map'
@@ -78,6 +82,12 @@ async function onFile(event: Event) {
 
 // ---- 2. assignment --------------------------------------------------------------
 
+/** The table as it is sent: the file's, or with its first row as a child. */
+const table = computed(() => {
+  if (!file.value) return null
+  return firstRowIsChild.value ? withFirstRowAsChild(file.value) : { headings: file.value.headings, rows: file.value.rows, lines: file.value.lines }
+})
+
 /** The fields by their part of the list, for the select's groups. */
 const fieldGroups = computed(() => {
   const groups: { label: string; fields: { key: string; label: string }[] }[] = []
@@ -90,7 +100,7 @@ const fieldGroups = computed(() => {
 })
 /** Up to three values of the column, as an example. */
 function examples(column: number): string {
-  const values = (file.value?.rows ?? []).map(row => row[column] ?? '').filter(value => value !== '')
+  const values = (table.value?.rows ?? []).map(row => row[column] ?? '').filter(value => value !== '')
   return values.slice(0, 3).map(value => (value.length > 40 ? `${value.slice(0, 40)} …` : value)).join(' · ')
 }
 /** A field goes to one column only: choosing it here takes it from the column that had it. */
@@ -99,9 +109,10 @@ function choose(column: number, value: string) {
   mapping.value = mapping.value.map((current, index) => (index === column ? field : current === field ? null : current))
 }
 const missing = computed(() => missingImportFields(mapping.value))
+const noEntryColumn = computed(() => !mapping.value.includes('entryDate'))
 
 function tableBody() {
-  return { headings: file.value!.headings, rows: file.value!.rows, lines: file.value!.lines, mapping: mapping.value }
+  return { ...table.value!, mapping: mapping.value }
 }
 
 async function toPreview() {
@@ -141,7 +152,7 @@ function selectAll(all: boolean) {
 }
 function statusText(row: ChildImportRowDto): string {
   if (row.status !== 'ok') return row.problems.join(' · ')
-  return included.value.has(row.index) ? t.statusOk : t.statusUnticked
+  return included.value.has(row.index) ? [t.statusOk, ...row.notes].join(' · ') : t.statusUnticked
 }
 const rowClass = (row: ChildImportRowDto) => (row.status === 'error' ? 'bg-red-50' : row.status === 'duplicate' ? 'bg-amber-50' : '')
 const statusClass = (row: ChildImportRowDto) => (row.status === 'error'
@@ -157,6 +168,7 @@ async function submit() {
       method: 'POST', body: { ...tableBody(), include: [...included.value].sort((a, b) => a - b) },
     })
     created.value = result.created
+    createdPlanned.value = result.planned
     // Leaving to the list is free now: the step is no longer dirty.
     step.value = 'done'
     file.value = null
@@ -230,9 +242,13 @@ const td = 'px-2 py-1.5 align-top'
 
     <!-- 2. Spalten zuordnen -->
     <section v-else-if="step === 'map' && file" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
-      <p class="text-sm font-medium">{{ t.fileRead(file.fileName, file.rows.length) }}</p>
+      <p class="text-sm font-medium">{{ t.fileRead(file.fileName, table?.rows.length ?? 0) }}</p>
       <p class="text-sm text-gray-600">{{ t.mapHint }}</p>
       <p v-if="file.remembered" class="rounded bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-200">{{ t.remembered }}</p>
+      <p v-if="file.headingsLookLikeData && !firstRowIsChild" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
+        {{ t.headingsLookLikeData }}
+      </p>
+      <UCheckbox v-model="firstRowIsChild" :label="t.firstRowIsChild" :disabled="busy !== null" />
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead class="bg-gray-50 text-gray-600">
@@ -243,7 +259,7 @@ const td = 'px-2 py-1.5 align-top'
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(heading, column) in file.headings" :key="column" class="border-t border-gray-100" :class="mapping[column] ? '' : 'text-gray-500'">
+            <tr v-for="(heading, column) in table?.headings ?? []" :key="column" class="border-t border-gray-100" :class="mapping[column] ? '' : 'text-gray-500'">
               <td :class="td" class="font-medium">{{ heading }}</td>
               <td :class="td" class="max-w-xs break-words text-xs text-gray-500">{{ examples(column) }}</td>
               <td :class="td">
@@ -262,6 +278,7 @@ const td = 'px-2 py-1.5 align-top'
         </table>
       </div>
       <p v-if="missing.length" class="rounded bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200" role="alert">{{ t.missing(missing.join(', ')) }}</p>
+      <p v-if="noEntryColumn" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ t.noEntryColumn }}</p>
       <div class="flex flex-wrap gap-2">
         <UButton icon="i-lucide-arrow-right" :label="t.toPreview" :loading="busy === 'checking'" :disabled="busy !== null || missing.length > 0" class="min-h-11" @click="toPreview" />
         <UButton color="neutral" variant="outline" icon="i-lucide-file-up" :label="t.otherFile" :disabled="busy !== null" class="min-h-11" @click="restart" />
@@ -324,9 +341,11 @@ const td = 'px-2 py-1.5 align-top'
     <!-- 4. Übernommen -->
     <section v-else-if="step === 'done'" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
       <p class="text-base font-semibold text-green-800" role="status">{{ t.done(created) }}</p>
+      <p v-if="createdPlanned > 0" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ t.donePlanned(createdPlanned) }}</p>
       <p class="text-sm text-gray-600">{{ t.doneHint }}</p>
       <div class="flex flex-wrap gap-2">
         <UButton icon="i-lucide-users" :label="t.toList" to="/children?tab=list" class="min-h-11" />
+        <UButton v-if="createdPlanned > 0" color="neutral" variant="outline" icon="i-lucide-calendar-clock" :label="t.toPlanned" to="/children?tab=planned" class="min-h-11" />
         <UButton color="neutral" variant="outline" icon="i-lucide-file-up" :label="t.again" class="min-h-11" @click="restart" />
       </div>
     </section>

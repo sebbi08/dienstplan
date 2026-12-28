@@ -2598,11 +2598,16 @@ export const de = {
       + 'nicht gespeichert. Vor dem Anlegen siehst du eine Vorschau und entscheidest, welche Kinder übernommen werden.',
     howTo: 'So bereitest du die Datei vor:',
     howToItems: [
-      'Eine Zeile pro Kind. In der ersten Zeile stehen die Überschriften (z. B. „Vorname“, „Geburtsdatum“).',
+      'Eine Zeile pro Kind. In der ersten Zeile stehen die Überschriften (z. B. „Vorname“, „Geburtsdatum“). '
+        + 'Gelesen wird nur das erste Tabellenblatt der Excel-Datei.',
       'Pflicht sind Vorname, Nachname (oder eine Spalte „Name“ mit beidem) und das Geburtsdatum.',
+      'Mit einer Spalte „Eintritt“ (Datum der Aufnahme) stehen die Kinder gleich in der Kinderliste. Ohne Eintritt '
+        + 'stehen sie unter „Planung“, bis du in der Akte den Eintritt einträgst.',
       'Gruppe und Betreuungsform so schreiben, wie sie in den Einstellungen heißen.',
       'Geschlecht: Mädchen/Junge oder w/m. Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt): ja, nein oder leer.',
-      'Bis zu drei Bezugspersonen, z. B. „Mutter“, „Tel. Mutter“, „Vater“, „Handy Vater“ oder „Bezugsperson 3“.',
+      'Bis zu drei Bezugspersonen, z. B. „Mutter“, „Tel. Mutter“, „Vater“, „Handy Vater“ oder „Bezugsperson 3“. '
+        + 'Eine E-Mail-Adresse kommt in die Notiz der Bezugsperson.',
+      'Telefonnummern und Postleitzahlen in Excel als Text eingeben, sonst geht die 0 am Anfang verloren.',
       'Erlaubt sind Excel-Dateien (.xlsx) und CSV (auch „CSV UTF-8“ und Excel-CSV mit Semikolon), höchstens 5 MB und 2000 Kinder.',
     ],
     exampleTitle: 'Beispiel für den Anfang einer Liste:',
@@ -2617,6 +2622,11 @@ export const de = {
     fileRead: (name: string, rows: number) => `„${name}“: ${rows} ${rows === 1 ? 'Zeile' : 'Zeilen'} unter den Überschriften.`,
     mapHint: 'Wähle für jede Spalte, was daraus wird. Spalten mit „nicht übernehmen“ werden ausgelassen.',
     remembered: 'Die Zuordnung vom letzten Mal wurde vorgeschlagen – bitte kurz prüfen.',
+    headingsLookLikeData: 'Die erste Zeile sieht aus wie ein Kind (z. B. ein Datum oder eine Telefonnummer). Fehlt die Zeile mit '
+      + 'den Überschriften? Dann setze den Haken unten, sonst würde dieses Kind nicht angelegt.',
+    firstRowIsChild: 'Die erste Zeile ist schon ein Kind (die Liste hat keine Überschriften)',
+    noEntryColumn: 'Keine Spalte für „Eintritt“ zugeordnet: Die Kinder stehen danach unter „Planung“ und noch nicht in der '
+      + 'Kinderliste, bis in der Akte der Eintritt eingetragen ist.',
     column: 'Spalte in der Datei', examples: 'Beispiele', becomes: 'wird zu …', skip: 'nicht übernehmen',
     missing: (fields: string) => `Noch zuordnen: ${fields}`,
     toPreview: 'Weiter zur Vorschau', otherFile: 'Andere Datei',
@@ -2634,6 +2644,8 @@ export const de = {
     confirmLabel: 'Übernehmen',
     creating: 'Die Kinder werden angelegt …',
     done: (count: number) => `${count === 1 ? '1 Kind wurde' : `${count} Kinder wurden`} angelegt.`,
+    donePlanned: (count: number) => `${count === 1 ? '1 Kind hat' : `${count} Kinder haben`} noch keinen Eintritt und ${count === 1 ? 'steht' : 'stehen'} unter „Planung“.`,
+    toPlanned: 'Zur Planung',
     doneHint: 'Bezugspersonen, Gesundheit und Einwilligungen stehen in der Akte jedes Kindes. Bitte prüfe die Akten bei '
       + 'Gelegenheit, z. B. die Anruf-Reihenfolge im Notfall.',
     toList: 'Zur Kinderliste', again: 'Weitere Liste übernehmen',
@@ -5232,6 +5244,9 @@ export const de = {
     child_import_mapping_incomplete: 'Bitte Spalten für Vorname, Nachname und Geburtsdatum zuordnen.',
     child_import_nothing: 'Bitte mindestens ein Kind zum Übernehmen auswählen.',
     child_import_row_failed: 'Ein Kind konnte nicht angelegt werden. Es wurde nichts übernommen – bitte die Vorschau erneut prüfen.',
+    child_import_file_slow: 'Das Lesen der Datei hat zu lange gedauert. Bitte in Excel als „Excel-Arbeitsmappe (.xlsx)“ oder „CSV UTF-8“ neu speichern und noch einmal hochladen.',
+    child_import_busy: 'Gerade wird schon eine Liste gelesen. Bitte versuche es in einem Moment noch einmal.',
+    child_import_unavailable: 'Auf diesem Server fehlt ein Teil der Funktion zum Lesen von Excel-Dateien. Bitte eine CSV-Datei hochladen oder dem Betreiber Bescheid sagen.',
     school_district_too_many_rows: 'Eine Liste darf höchstens 20 000 Zeilen haben.',
     school_district_row_invalid: 'Eine Zeile ist unvollständig, ihr Bereich läuft rückwärts oder der Bezirk enthält andere Zeichen als Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich und Schrägstrich. Bitte prüfe die Liste.',
     school_district_contact_invalid: 'Bitte wähle für den Bezirk eine Schule aus den Kontakten.',

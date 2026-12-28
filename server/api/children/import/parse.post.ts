@@ -14,5 +14,6 @@ export default defineServiceHandler(async (event) => {
   assertUploadLength(getRequestHeader(event, 'content-length'), CHILD_IMPORT_LIMITS.maxFileBytes, 'child_import_file_too_large')
   const parts = await readUploadParts(event, CHILD_IMPORT_LIMITS.maxFileBytes, 'child_import_file_too_large')
   const { file } = parseUploadParts(parts, z.object({}))
-  return readChildImportFile(useDb(), actor.facilityId, file)
+  // The .xlsx is read in a worker thread with a time limit (server/lib/xlsx.ts).
+  return await readChildImportFile(useDb(), actor.facilityId, file)
 })

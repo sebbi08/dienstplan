@@ -310,10 +310,12 @@ function checkedMaster(
  * may enter one (403 school_start_managers_only, see `assertSchoolStartRight`). A record the automatic
  * leaving would take at its next run is not created (409 would_deregister, see `guardAgainstLeaving`). A person with
  * group rights creates it only in a group they may write in: 403 group_read_only for a read-only group, 404
- * group_not_found for a hidden one.
+ * group_not_found for a hidden one. `leavingChecked`: the caller checks the automatic leaving itself, once for many new
+ * children in the same transaction (`schoolLeavers`; „Kinder übernehmen“), instead of once per child.
  */
 export function createChild(
   db: Db, actor: ChildActor, facilityId: number, input: ChildMasterInput, now: Date = new Date(),
+  options: { leavingChecked?: boolean } = {},
 ): number {
   const today = todayIso(now)
   // A person with group rights creates children only in a group they may write in (or without group).
@@ -326,7 +328,7 @@ export function createChild(
     futureSchoolContactId: checkedFutureSchool(db, facilityId, input.futureSchoolContactId ?? null, null, withProviderSchools(actor)),
   }
   return db.transaction((tx) => {
-    const assertStays = guardAgainstLeaving(tx, facilityId, today)
+    const assertStays = options.leavingChecked ? () => {} : guardAgainstLeaving(tx, facilityId, today)
     const id = tx.insert(children)
       .values({ ...master, facilityId, createdAt: now.toISOString(), ...sectionStamp('master', actor.id, now) })
       .returning({ id: children.id }).get().id

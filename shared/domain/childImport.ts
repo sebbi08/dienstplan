@@ -80,7 +80,8 @@ const CONTACT_LABELS: Record<ChildImportContactPart, string> = {
   phoneHome: 'Telefon',
   phoneMobile: 'Handy',
   phoneWork: 'Telefon Arbeit',
-  email: 'E-Mail',
+  // The contact has no e-mail field: the address goes into its note.
+  email: 'E-Mail (kommt in die Notiz)',
   mayPickUp: 'Abholberechtigt (ja/nein)',
   isGuardian: 'Sorgeberechtigt (ja/nein)',
 }
@@ -405,9 +406,45 @@ export function relationOfHeading(heading: string): string {
   return ''
 }
 
-/** A name as compared for groups, care types and duplicates: trimmed, spaces collapsed, case ignored, ß as ss. */
+/**
+ * A name as compared for groups, care types and duplicates: Unicode NFC (an „ü“ written as „u“ plus two dots, as Macs
+ * and some web tools export it, is the same „ü“), trimmed, spaces collapsed, case ignored, ß as ss.
+ */
 export function foldName(text: string): string {
-  return text.replace(/\s+/g, ' ').trim().toLocaleLowerCase('de').replace(/ß/g, 'ss')
+  return text.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('de').replace(/ß/g, 'ss')
+}
+
+/**
+ * Whether a heading looks like a value of a child rather than a heading: a date, an e-mail address, or a number or phone
+ * number (four digits and more). Such a first row means the file has no headings: the page says so, and the assignment
+ * is not remembered (it would keep the child's data).
+ */
+export function headingLooksLikeValue(heading: string, today: IsoDate): boolean {
+  const value = heading.trim()
+  if (value === '') return false
+  if (value.includes('@')) return true
+  const date = parseImportDate(value, today)
+  if (date !== null && date !== INVALID) return true
+  return /^\+?[\d\s/().-]+$/.test(value) && (value.match(/\d/g)?.length ?? 0) >= 4
+}
+
+/** Column letters as Excel shows them (0 → A, 26 → AA). */
+export function columnName(index: number): string {
+  let name = ''
+  for (let rest = index + 1; rest > 0; rest = Math.floor((rest - 1) / 26)) name = String.fromCharCode(65 + ((rest - 1) % 26)) + name
+  return name
+}
+
+/**
+ * „Die erste Zeile ist schon ein Kind“: the table of a file without headings – the row read as headings becomes the
+ * first child (with its row number), the columns are named by their letters („Spalte A“). The assignment stays.
+ */
+export function withFirstRowAsChild(file: Pick<ChildImportFileDto, 'headings' | 'rows' | 'lines' | 'headingLine'>): Pick<ChildImportFileDto, 'headings' | 'rows' | 'lines'> {
+  return {
+    headings: file.headings.map((_, index) => `Spalte ${columnName(index)}`),
+    rows: [file.headings.map(heading => (/^Spalte [A-Z]+$/.test(heading) ? '' : heading)), ...file.rows],
+    lines: [file.headingLine, ...file.lines],
+  }
 }
 
 // ---- results --------------------------------------------------------------------
@@ -424,6 +461,10 @@ export interface ChildImportFileDto {
   mapping: (ChildImportField | null)[]
   /** The suggestion took (some of) the facility's last assignment. */
   remembered: boolean
+  /** The row of the headings in the file. */
+  headingLine: number
+  /** Some heading looks like a child's value (headingLooksLikeValue): the file may have no headings. */
+  headingsLookLikeData: boolean
 }
 
 export type ChildImportRowStatus = 'ok' | 'error' | 'duplicate'
@@ -440,6 +481,8 @@ export interface ChildImportRowDto {
   status: ChildImportRowStatus
   /** Why it is not created (error, duplicate); empty when it is. */
   problems: string[]
+  /** What to know about a child that is created (e.g. without an entry date it is under „Planung“). */
+  notes: string[]
 }
 
 export interface ChildImportPreviewDto {
@@ -448,6 +491,8 @@ export interface ChildImportPreviewDto {
 
 export interface ChildImportResultDto {
   created: number
+  /** Of them without an entry date: they are under „Planung“, not yet in the list. */
+  planned: number
 }
 
 /** The table and the assignment as the page sends them for the preview and the import. */

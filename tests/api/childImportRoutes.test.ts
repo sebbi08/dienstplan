@@ -128,7 +128,7 @@ describe('the routes of „Kinder übernehmen“', () => {
     expect(db.select().from(children).all()).toEqual([])
     expect(logged()).toEqual([])
 
-    expect(await importRoute(eventOf(leitung, { body: { ...body, include: [0, 1] } }))).toEqual({ created: 2 })
+    expect(await importRoute(eventOf(leitung, { body: { ...body, include: [0, 1] } }))).toEqual({ created: 2, planned: 2 })
     expect(db.select().from(children).all().map(row => row.firstName)).toEqual(['Mia', 'Ben'])
     expect(logged()).toEqual([expect.objectContaining({
       action: 'child.import', subjectKind: 'system', subjectId: null, subjectLabel: '', facilityId: 1, actorUserId: leitung.id,
@@ -136,9 +136,17 @@ describe('the routes of „Kinder übernehmen“', () => {
     })])
   })
 
+  it('writes no entry when the import is refused (nothing is created), and folds the write-ahead log all the same', async () => {
+    const body = { ...TABLE, rows: [['Mia', 'Sonne', '2021-05-03'], ['', 'Ohne', '2021-01-01']], include: [0, 1] }
+    expect(await refusal(() => importRoute(eventOf(leitung, { body })))).toEqual({ status: 409, code: 'child_import_row_failed' })
+    expect(db.select().from(children).all()).toEqual([])
+    expect(logged()).toEqual([])
+    expect(checkpoint).toHaveBeenCalledWith('wal_checkpoint(TRUNCATE)')
+  })
+
   it('lets the Träger import into the facility he works in', async () => {
     const traeger = addUser(db, 'traeger', 'provider')
-    expect(await importRoute(eventOf(traeger, { body: { ...TABLE, include: [1] } }))).toEqual({ created: 1 })
+    expect(await importRoute(eventOf(traeger, { body: { ...TABLE, include: [1] } }))).toEqual({ created: 1, planned: 1 })
     expect(logged()).toEqual([expect.objectContaining({ action: 'child.import', detail: '1 Kind angelegt', facilityId: 1 })])
   })
 
@@ -173,7 +181,7 @@ describe('the routes of „Kinder übernehmen“', () => {
   it('creates the children in the Leitung\'s own facility only', async () => {
     const other = addFacility(db, 'Krippe')
     const otherLeitung = addUser(db, 'krippe', 'admin', null, other)
-    expect(await importRoute(eventOf(otherLeitung, { body: { ...TABLE, include: [0] } }))).toEqual({ created: 1 })
+    expect(await importRoute(eventOf(otherLeitung, { body: { ...TABLE, include: [0] } }))).toEqual({ created: 1, planned: 1 })
     expect(db.select().from(children).all().map(row => row.facilityId)).toEqual([other])
     expect(logged()).toEqual([expect.objectContaining({ action: 'child.import', facilityId: other })])
   })
