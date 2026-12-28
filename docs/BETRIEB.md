@@ -6984,21 +6984,32 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
 1. **Datei hochladen:** Excel-Datei (.xlsx) oder CSV (UTF-8 mit oder ohne BOM, sonst Windows-1252; Trennzeichen
    Semikolon, Komma oder Tabulator; Anführungszeichen und Zeilenumbrüche in Zellen wie bei den Schulbezirken). Eine
    Zeile pro Kind, die erste Zeile mit mindestens zwei Werten unter den ersten fünf sind die Überschriften (Titelzeilen
-   darüber fallen weg). Die Datei wird **nur im Arbeitsspeicher gelesen und nie gespeichert**.
+   darüber fallen weg). Bei einer .xlsx zählt nur das **erste Tabellenblatt** (in der Reihenfolge der Arbeitsmappe).
+   Die Datei wird **nur im Arbeitsspeicher gelesen und nie gespeichert**. Alle Zellen werden in Unicode-NFC gebracht
+   (ein „ü“ als „u“ plus Trema aus Mac-Exporten ist dasselbe „ü“, für den Doppelten-Vergleich und beim Speichern).
 2. **Spalten zuordnen:** je Spalte „wird zu …“ ein Feld oder „nicht übernehmen“. Vorschlag nach der Überschrift (ohne
    Groß-/Kleinschreibung, Umlaute, Leer- und Satzzeichen: „Geb.-Datum“, „Geburtstag“, „Name Kind“, „PLZ“, „Tel.
    Mutter“, „Handy Vater“, „Bezugsperson 3 E-Mail“, Kurzname einer Einwilligung …). Die letzte Zuordnung je Einrichtung
-   wird nach Überschrift gemerkt (Einstellung `child_import_mapping:<Einrichtung>` in `app_settings`, nur Überschriften
-   und Felder, keine Daten) und beim nächsten Mal vorgeschlagen.
+   wird nach Überschrift gemerkt (Einstellung `child_import_mapping:<Einrichtung>` in `app_settings`: Paare aus
+   gefalteter Überschrift und Feld, die neuesten zuletzt, höchstens 300; Überschriften über 60 Zeichen nicht) und beim
+   nächsten Mal vorgeschlagen. **Keine Daten:** Sieht eine Überschrift wie ein Wert aus (ein Datum, eine E-Mail-Adresse,
+   eine Zahl oder Telefonnummer ab vier Ziffern), hat die Datei wohl keine Überschriften – die Seite weist darauf hin,
+   bietet „Die erste Zeile ist schon ein Kind“ an (die Zeile wird dann das erste Kind, die Spalten heißen „Spalte A“ …),
+   und gemerkt wird bei so einer Datei nichts. Ohne zugeordnete Spalte „Eintritt“ weist die Seite darauf hin, dass die
+   Kinder danach unter „Planung“ stehen (ein Vertragskind ohne Eintritt), in der Vorschau steht es je Kind, nach dem
+   Übernehmen mit der Zahl und einem Knopf „Zur Planung“.
 3. **Vorschau prüfen:** eine Zeile je Kind. **Rot** = Fehler, wird übersprungen (Vor-/Nachname oder Geburtsdatum
    fehlt, kein Datum, Geburtsdatum in der Zukunft, unbekannte Gruppe oder Betreuungsform – verglichen ohne
    Groß-/Kleinschreibung –, Ja/Nein-Wert unlesbar, Geschlecht nicht Mädchen/Junge/w/m, Text zu lang, Bezugsperson ohne
    Namen, oder was der Dienst beim Anlegen ablehnen würde, z. B. ein Kind, das wegen erreichtem Schulstart sofort
-   abgemeldet würde). **Gelb** = Doppelt: gleicher Vor- und Nachname und gleiches Geburtsdatum wie ein Kind der
+   abgemeldet würde – geprüft einmal für alle Zeilen nach dem Anlegen, mit der Auswahl des Abmeldelaufs, statt je Kind
+   alle Kinder neu zu lesen: 2000 Zeilen mit eingeschaltetem „automatisch abmelden“ dauern so etwa 1,5 statt 20 Sekunden).
+   **Gelb** = Doppelt: gleicher Vor- und Nachname und gleiches Geburtsdatum wie ein Kind der
    Einrichtung (auch archiviert oder Vormerkung) oder wie eine frühere Zeile der Datei – wird **nicht** angelegt. Die
    übrigen Kinder sind angehakt und können abgewählt werden. Die Vorschau legt die Kinder probeweise in einer
    Transaktion an, die immer zurückgerollt wird (so prüft sie mit denselben Diensten wie das Anlegen), und faltet
-   danach das Write-Ahead-Log (`wal_checkpoint(TRUNCATE)`), damit keine Seite davon liegen bleibt.
+   danach das Write-Ahead-Log (`wal_checkpoint(TRUNCATE)`, auch nach einem Fehler und nach einer abgelehnten
+   Übernahme), damit keine Seite davon liegen bleibt.
 4. **Übernehmen:** Der Server prüft alle Zeilen noch einmal (nichts vom Browser wird ungeprüft übernommen) und legt die
    gewählten Kinder **in einer Transaktion** an – über dieselben Dienste wie „Kind anlegen“ (Vertrag, Gruppe in der
    Gruppenhistorie, Abschnitts-Stempel der Person), Bezugspersonen, Gesundheit und Einwilligungen. Ist eine gewählte
@@ -7012,14 +7023,29 @@ Gruppe und Betreuungsform nach Namen, Notiz), Bezugsperson 1–3 (Name, Beziehun
 hat kein E-Mail-Feld –, Abholberechtigt, Sorgeberechtigt), Gesundheit (Allergien, Kinderarzt und Telefon, Masernschutz
 ja/nein oder ein Datum, Datum des Nachweises, Medikamente) und je **sichtbarer** Einwilligungsfrage eine Spalte
 (ja/nein/leer; leer = keine Angabe). Daten: 03.05.2021, 3.5.21, 2021-05-03, 03/05/2021 (Tag zuerst) oder Excel-Datumszellen
-(auch das Datumssystem 1904); zweistellige Jahre bis zehn Jahre voraus in diesem Jahrhundert.
+(auch das Datumssystem 1904); zweistellige Jahre bis zehn Jahre voraus in diesem Jahrhundert. Eine Datumszahl in einer
+Zelle **ohne** Datumsformat wird immer nach dem Datumssystem 1900 gelesen (in einer alten Mac-Datei mit 1904 wäre sie
+vier Jahre daneben – selten; die Zelle als Datum formatieren). Telefonnummern, die Excel als Zahl speichert, haben ihre
+führende 0 schon in der Datei verloren (nur Formate aus lauter Nullen wie „00000“ werden aufgefüllt); das Handbuch rät
+deshalb, sie als Text einzugeben. Zeilennummern einer CSV-Datei zählen die Einträge (leere Zeilen und Umbrüche in
+Zellen nicht mit).
 
 **Grenzen:** Datei höchstens 5 MB (vor dem Lesen am `Content-Length` geprüft), 2000 Kinder, 100 Spalten, 2000 Zeichen
 je Zelle, 3 Mio. Zeichen insgesamt, Vorschau und Übernahme höchstens 12 MB. Die .xlsx wird ohne Bibliothek gelesen
-(`server/lib/xlsx.ts`: zentrales ZIP-Verzeichnis, nur Arbeitsmappe, Beziehungen, gemeinsame Texte, Formate und das
-erste Blatt; je Teil höchstens 20 MB entpackt, zusammen 60 MB, höchstens 2000 Einträge; ZIP64, Verschlüsselung und
-fremde Kompression werden abgelehnt, die CRC-32 geprüft). Alte .xls-Dateien und Dateien mit Passwort werden mit dem
-Hinweis abgelehnt, sie als .xlsx zu speichern.
+(`server/lib/xlsxReader.mjs`: zentrales ZIP-Verzeichnis, nur Arbeitsmappe, Beziehungen, gemeinsame Texte, Formate und
+das erste Blatt; je Teil höchstens 20 MB entpackt, zusammen 60 MB, höchstens 2000 Einträge; ZIP64, Verschlüsselung und
+fremde Kompression werden abgelehnt, die CRC-32 geprüft). Das XML wird **ohne reguläre Ausdrücke** in einem Durchgang
+vorwärts gelesen: Fehlt ein schließendes `>`, Anführungszeichen, `?>`, `-->` oder `]]>`, ist die Datei kaputt –
+nie wird von einer späteren Stelle neu gesucht, so bleibt auch eine präparierte Datei (z. B. 20 MB „`<row>`“, gepackt
+wenige KB) linear schnell (unter einer Sekunde). Keine DTD, nur die fünf vordefinierten Entitäten. Zusätzlich läuft das
+Lesen in einem **Worker-Thread** (`server/lib/xlsxWorker.mjs`, gestartet von `server/lib/xlsx.ts`) mit Zeitgrenze
+10 Sekunden (sonst „hat zu lange gedauert“) und 192 MB Heap (darüber „zu viele Daten“); immer nur eine Datei zugleich
+(eine zweite bekommt „Gerade wird schon eine Liste gelesen“). Der Server antwortet währenddessen weiter. Das
+Dockerfile kopiert beide .mjs-Dateien nach `/app/server/lib`; fehlen sie, meldet der Server das einmal im Log, und
+.xlsx-Dateien werden mit einem Hinweis abgelehnt (CSV geht weiter). Alte .xls-Dateien und Dateien mit Passwort werden
+mit dem Hinweis abgelehnt, sie als .xlsx zu speichern.
 
 **Zugriffsprotokoll:** je Übernahme **ein** Eintrag „Kinder aus einer Liste übernommen“ mit der Zahl der Kinder (keine
-Namen). Hochladen und Vorschau schreiben nichts.
+Namen), geschrieben in derselben Transaktion wie die Kinder. Einzelne Einträge „Kind angelegt“ gibt es dabei nicht: wer
+ein übernommenes Kind angelegt hat, steht im Import-Eintrag und in den Abschnitts-Stempeln der Akte. Hochladen und
+Vorschau schreiben nichts.

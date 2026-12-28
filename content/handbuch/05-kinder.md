@@ -22,22 +22,30 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
 
 - Eine Zeile pro Kind, in der ersten Zeile die Überschriften. Erlaubt sind Excel-Dateien (.xlsx) und CSV-Dateien (auch
   „CSV UTF-8“ und die Excel-CSV mit Semikolon), höchstens 5 MB und 2000 Kinder. Eine alte .xls-Datei speicherst du in
-  Excel zuerst als „Excel-Arbeitsmappe (.xlsx)“.
+  Excel zuerst als „Excel-Arbeitsmappe (.xlsx)“. Gelesen wird nur das **erste Tabellenblatt** – steht davor z. B. ein
+  Blatt „Info“, schiebst du die Liste nach vorn.
 - Pflicht sind **Vorname**, **Nachname** (oder eine Spalte „Name“ mit beidem, z. B. „Sonne, Mia“) und das
   **Geburtsdatum** (z. B. 03.05.2021).
+- Nimm eine Spalte **„Eintritt“** (Tag der Aufnahme) mit: Dann stehen die Kinder gleich in der Kinderliste. Ohne
+  Eintritt stehen sie unter **„Planung“**, bis du in der Akte den Eintritt einträgst.
 - Gut erkannt werden z. B. „Geschlecht“ (Mädchen/Junge oder w/m), „Straße“, „PLZ“, „Ort“, „Eintritt“, „Gruppe“,
   „Betreuungsform“, „Notiz“, „Mutter“, „Tel. Mutter“, „Handy Vater“, „E-Mail Mutter“, „Abholberechtigt Mutter“,
   „Bezugsperson 3“, „Allergien“, „Kinderarzt“, „Masernschutz“, „Medikamente“ und die Kurznamen eurer Einwilligungen
   (z. B. „Fotos aufhängen“, „Sonnenschutz“). Gruppe und Betreuungsform schreibst du so, wie sie in den
   Einstellungen heißen.
 - Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt, Sorgeberechtigt): **ja**, **nein** oder leer (leer =
-  keine Angabe). Die E-Mail einer Bezugsperson steht danach in ihrer Notiz.
+  keine Angabe). Die E-Mail einer Bezugsperson steht danach in ihrer Notiz (die Bezugsperson hat kein eigenes
+  E-Mail-Feld).
+- Telefonnummern und Postleitzahlen gibst du in Excel als Text ein – als Zahl geht die 0 am Anfang verloren.
 
 **So geht's:**
 
 1. **Datei hochladen:** Klicke auf **„Datei auswählen“**.
 2. **Spalten zuordnen:** Neben jeder Spalte steht, was daraus wird („wird zu …“). Die App schlägt das nach den
    Überschriften vor und merkt sich deine Wahl für das nächste Mal. Spalten mit **„nicht übernehmen“** bleiben weg.
+   Hat die Liste keine Zeile mit Überschriften, setzt du den Haken **„Die erste Zeile ist schon ein Kind“** – sonst
+   würde das erste Kind nicht angelegt. Sieht die erste Zeile aus wie ein Kind (ein Datum, eine Telefonnummer), weist
+   die App dich darauf hin.
 3. **Vorschau prüfen:** Jede Zeile ist ein Kind. **Rot** heißt: ein Fehler (z. B. fehlendes Geburtsdatum, ein Datum,
    das keins ist, eine Gruppe, die es nicht gibt) – die Zeile wird übersprungen. **Gelb** heißt: das Kind gibt es schon
    (gleicher Vor- und Nachname und gleiches Geburtsdatum, auch im Archiv und bei den Vormerkungen) oder es steht zweimal
