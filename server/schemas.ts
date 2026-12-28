@@ -1516,5 +1516,7 @@ const importSheets = {
   main: z.number().int().min(0).max(CHILD_IMPORT_LIMITS.maxSheets - 1),
 }
 const importInclude = { include: z.array(z.number().int().min(0)).max(CHILD_IMPORT_LIMITS.maxRows) }
+// The bare importTable (the page before the sheets) only for a page still open across the update: remove it, and
+// sheetsOf in server/services/childImport.ts, with the release after the one that brought the sheets.
 export const childImportPreviewSchema = z.union([z.object(importSheets), importTable])
 export const childImportSchema = z.union([z.object({ ...importSheets, ...importInclude }), importTable.extend(importInclude)])

@@ -6984,9 +6984,9 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
 1. **Datei hochladen:** Excel-Datei (.xlsx) oder CSV (UTF-8 mit oder ohne BOM, sonst Windows-1252; Trennzeichen
    Semikolon, Komma oder Tabulator; Anführungszeichen und Zeilenumbrüche in Zellen wie bei den Schulbezirken). Eine
    Zeile pro Kind (im Hauptblatt), die erste Zeile mit mindestens zwei Werten unter den ersten fünf sind die
-   Überschriften (Titelzeilen darüber fallen weg) – je Tabellenblatt. Bei einer .xlsx werden **alle Tabellenblätter** gelesen (in der Reihenfolge
-   der Arbeitsmappe `xl/workbook.xml`, nicht der Beziehungen oder Dateinamen; höchstens 20 Tabellenblätter, sonst wird
-   die Datei abgelehnt), eine CSV-Datei ist ein Blatt.
+   Überschriften (Titelzeilen darüber fallen weg) – je Tabellenblatt. Bei einer .xlsx werden **alle Tabellenblätter**
+   gelesen (in der Reihenfolge der Arbeitsmappe `xl/workbook.xml`, nicht der Beziehungen oder Dateinamen; höchstens
+   20 Tabellenblätter, sonst wird die Datei abgelehnt), eine CSV-Datei ist ein Blatt.
    Die Datei wird **nur im Arbeitsspeicher gelesen und nie gespeichert**. Alle Zellen werden in Unicode-NFC gebracht
    (ein „ü“ als „u“ plus Trema aus Mac-Exporten ist dasselbe „ü“, für den Doppelten-Vergleich und beim Speichern).
 2. **Blätter auswählen** (nur wenn mindestens zwei Blätter Zeilen haben oder eines abgelehnt ist): jedes Blatt mit Namen
@@ -7005,12 +7005,13 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    als Bezugsperson 1 vorgeschlagen. Vorschlag nach der Überschrift (ohne Groß-/Kleinschreibung, Umlaute, Leer- und
    Satzzeichen: „Geb.-Datum“, „Geburtstag“, „Name Kind“, „PLZ“, „Tel. Mutter“, „Handy Vater“, „Bezugsperson 3
    E-Mail“, Kurzname einer Einwilligung …). Die letzte Zuordnung je Einrichtung
-   wird je Blatt und Überschrift gemerkt (Einstellung `child_import_mapping:<Einrichtung>` in `app_settings`: Paare aus
-   Schlüssel und Feld, die neuesten zuletzt, höchstens 300; Schlüssel „gefalteter Blattname|gefaltete Überschrift“ für
-   jedes Blatt einer Excel-Datei, dazu die gefaltete Überschrift allein, wenn nur ein Blatt übernommen wird – so wie
-   bei CSV und den Einträgen von vorher; Überschriften über 60 Zeichen, Blattnamen über 40 Zeichen und die vergebenen
-   Namen „Spalte A“ … nicht) und beim nächsten Mal vorgeschlagen (erst nach Blatt und Überschrift, dann nach der
-   Überschrift allein). **Keine Daten:** Sieht eine Überschrift wie ein Wert aus (ein Datum, eine E-Mail-Adresse,
+   wird nach Überschrift gemerkt (Einstellung `child_import_mapping:<Einrichtung>` in `app_settings`: Paare aus
+   Schlüssel und Feld, die neuesten zuletzt, höchstens 300; Schlüssel ist die gefaltete Überschrift, bei einem Blatt
+   von Bezugspersonen neben dem Hauptblatt „bezugspersonenblatt|gefaltete Überschrift“ – dort ist „Name“ ein
+   Elternteil, nicht das Kind –, das Hauptblatt gewinnt bei gleicher Überschrift; **nie ein Blatt- oder Dateiname**,
+   der den Namen eines Kindes tragen kann, ältere Schlüssel mit Blattnamen fallen beim Lesen weg; Überschriften über
+   60 Zeichen und die vergebenen Namen „Spalte A“ … nicht) und beim nächsten Mal vorgeschlagen. **Keine Daten:**
+   Sieht eine Überschrift wie ein Wert aus (ein Datum, eine E-Mail-Adresse,
    eine Zahl oder Telefonnummer ab vier Ziffern), hat das Blatt wohl keine Überschriften – die Seite weist darauf hin,
    bietet je Blatt „Die erste Zeile ist schon ein Kind“ an (die Zeile wird dann die erste Zeile der Daten, die Spalten
    heißen „Spalte A“ …), und gemerkt wird von so einem Blatt nichts. Ohne zugeordnete Spalte „Eintritt“ (auf keinem
@@ -7022,10 +7023,18 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    auch ein Name des Kindes, muss er passen); eine Zeile ohne Nummer, oder ein Blatt ohne Nummer, geht über Vor- und
    Nachname (Unicode-NFC, getrimmt, ohne Groß-/Kleinschreibung) und – wenn die Zeile ein Geburtsdatum hat – das
    Geburtsdatum. Eine Zeile, die zu keinem Kind passt (oder mit unlesbarem Geburtsdatum), oder zu mehreren, wird
-   **übersprungen** und gelb mit Blatt, Zeile und Grund aufgelistet. **Zusammenführen:** Jeder Abschnitt einer
-   Bezugsperson einer Zeile (Bezugsperson 1–3) wird eine Bezugsperson, in der Reihenfolge Hauptblatt, dann die Blätter
-   und ihre Zeilen – mehrere Zeilen eines Kindes auf einem „Eltern“-Blatt also mehrere Bezugspersonen, höchstens 10 je
-   Kind; derselbe Name (wie Namen verglichen) ist dieselbe Person: ihre Angaben werden ergänzt. Felder mit einem Wert
+   **übersprungen** und gelb mit Blatt, Zeile und Grund aufgelistet (die ersten 200, gezählt alle); nannte sie ein
+   Kind – gleicher Name mit anderem Geburtsdatum, seine Kind-Nummer mit anderem Namen –, steht das auch beim Kind
+   (höchstens drei je Kind). Mehr als **50 Zeilen anderer Blätter** für ein Kind machen es rot (der Rest wird nicht
+   gelesen, so bleibt das Zusammenführen auch bei 10 000 Zeilen für ein Kind schnell). **Zusammenführen:** Jeder
+   Abschnitt einer Bezugsperson einer Zeile (Bezugsperson 1–3) wird eine Bezugsperson, in der Reihenfolge Hauptblatt,
+   dann die Blätter und ihre Zeilen – mehrere Zeilen eines Kindes auf einem „Eltern“-Blatt also mehrere
+   Bezugspersonen, höchstens 10 je Kind (bei der elften ist das Kind rot und es wird nicht weiter gelesen); **derselbe
+   Vor- und Nachname** (wie Namen verglichen, mindestens zwei Wörter) ist dieselbe Person: ihre Angaben werden ergänzt
+   – ein Name aus einem Wort („Sonne“, „Mama“) wird nie mit einem anderen zusammengeführt; eine Beziehung, die die
+   Überschrift nennt („Mutter“), zählt dabei wie eingetragen. Die Vorschau nennt je Kind jede Bezugsperson mit
+   Beziehung und – bei mehreren Blättern – Blatt und Zeile, zusammengeführte mit „aus N Zeilen zusammengeführt“.
+   Felder mit einem Wert
    (Stammdaten außer Name/Geburtsdatum/Kind-Nummer, die auf den anderen Blättern nur zuordnen, Gesundheit,
    Einwilligungen) nehmen den ersten Wert; ein **anderer** Wert für dasselbe Feld desselben Kindes (aus zwei Zeilen
    oder Blättern) ist ein **Fehler** mit beiden Stellen – gleich heißt hier: Daten und Ja/Nein wie gelesen
@@ -7071,21 +7080,21 @@ Zellen nicht mit).
 prüft die Summen der gesendeten Blätter noch einmal). Die .xlsx wird ohne Bibliothek gelesen
 (`server/lib/xlsxReader.mjs`: zentrales ZIP-Verzeichnis, nur Arbeitsmappe, Beziehungen, gemeinsame Texte, Formate und
 die Arbeitsblätter; je Teil höchstens 20 MB entpackt, alle Teile zusammen 60 MB, höchstens 2000 Einträge; ZIP64,
-Verschlüsselung und fremde Kompression werden abgelehnt, die CRC-32 geprüft). Das XML wird **ohne reguläre Ausdrücke** in einem Durchgang
-vorwärts gelesen: Fehlt ein schließendes `>`, Anführungszeichen, `?>`, `-->` oder `]]>`, ist die Datei kaputt –
-nie wird von einer späteren Stelle neu gesucht, so bleibt auch eine präparierte Datei (z. B. 20 MB „`<row>`“, gepackt
-wenige KB) linear schnell (unter einer Sekunde). Keine DTD, nur die fünf vordefinierten Entitäten. Zusätzlich läuft das
-Lesen in einem **Worker-Thread** (`server/lib/xlsxWorker.mjs`, gestartet von `server/lib/xlsx.ts`) mit Zeitgrenze
-10 Sekunden (sonst „hat zu lange gedauert“) und 192 MB Heap (darüber „zu viele Daten“) – für alle Blätter zusammen.
-Schon im Worker zählt er Zeilen, Zellen (auch die leeren links von einem Wert) und Zeichen aller Blätter (die Summen
-oben plus Überschriften und Titelzeilen; darüber „zu viele Daten“), sodass er nie mehr an den Server übergibt – auch
-nicht, wenn viele Zellen auf einen langen gemeinsamen Text zeigen; ein Blatt über seiner eigenen Grenze gibt seine
+Verschlüsselung und fremde Kompression werden abgelehnt, die CRC-32 geprüft). Das XML wird **ohne reguläre Ausdrücke**
+in einem Durchgang vorwärts gelesen: Fehlt ein schließendes `>`, Anführungszeichen, `?>`, `-->` oder `]]>`, ist die
+Datei kaputt – nie wird von einer späteren Stelle neu gesucht, so bleibt auch eine präparierte Datei (z. B. 20 MB
+„`<row>`“, gepackt wenige KB) linear schnell (unter einer Sekunde). Keine DTD, nur die fünf vordefinierten Entitäten.
+Zusätzlich läuft das Lesen in einem **Worker-Thread** (`server/lib/xlsxWorker.mjs`, gestartet von `server/lib/xlsx.ts`)
+mit Zeitgrenze 10 Sekunden (sonst „hat zu lange gedauert“) und 192 MB Heap (darüber „zu viele Daten“) – für alle Blätter
+zusammen. Schon im Worker zählt er Zeilen, Zellen (auch die leeren links von einem Wert) und Zeichen aller Blätter (die
+Summen oben plus Überschriften und Titelzeilen; darüber „zu viele Daten“), sodass er nie mehr an den Server übergibt –
+auch nicht, wenn viele Zellen auf einen langen gemeinsamen Text zeigen; ein Blatt über seiner eigenen Grenze gibt seine
 Zeilen zurück. Die Liste der Blätter wird ebenfalls nur vorwärts gelesen und bricht beim 21. Blatt ab. Unerwartete
-Fehler des Lesers (kein Ablehnungsgrund, z. B. ein Programmfehler) stehen einmal im Log, ohne Inhalt der Datei. Immer nur eine Datei zugleich
-(eine zweite bekommt „Gerade wird schon eine Liste gelesen“). Der Server antwortet währenddessen weiter. Das
-Dockerfile kopiert beide .mjs-Dateien nach `/app/server/lib`; fehlen sie, meldet der Server das einmal im Log, und
-.xlsx-Dateien werden mit einem Hinweis abgelehnt (CSV geht weiter). Alte .xls-Dateien und Dateien mit Passwort werden
-mit dem Hinweis abgelehnt, sie als .xlsx zu speichern.
+Fehler des Lesers (kein Ablehnungsgrund, z. B. ein Programmfehler) stehen einmal im Log, ohne Inhalt der Datei. Immer
+nur eine Datei zugleich (eine zweite bekommt „Gerade wird schon eine Liste gelesen“). Der Server antwortet währenddessen
+weiter. Das Dockerfile kopiert beide .mjs-Dateien nach `/app/server/lib`; fehlen sie, meldet der Server das einmal im
+Log, und .xlsx-Dateien werden mit einem Hinweis abgelehnt (CSV geht weiter). Alte .xls-Dateien und Dateien mit Passwort
+werden mit dem Hinweis abgelehnt, sie als .xlsx zu speichern.
 
 **Zugriffsprotokoll:** je Übernahme **ein** Eintrag „Kinder aus einer Liste übernommen“ mit der Zahl der Kinder (bei
 mehreren Blättern auch der Zahl der Blätter, z. B. „12 Kinder angelegt aus 3 Tabellenblättern“; keine Namen),

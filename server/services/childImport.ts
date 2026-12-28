@@ -2,9 +2,9 @@ import { eq } from 'drizzle-orm'
 import {
   CHILD_IMPORT_KEY_FIELDS, CHILD_IMPORT_LIMITS, INVALID, childImportFields, columnName, contactField, headingLooksLikeValue, contactGroupLabel,
   foldHeading, foldName, importSheetProblems, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading,
-  sheetHeadingKey, sheetMatchMode, splitFullName, suggestChildImportMapping, missingImportFields,
+  contactSheetKey, isContactSheetName, isRememberedKey, sheetMatchMode, splitFullName, suggestChildImportMapping, missingImportFields,
   type ChildImportContactPart, type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto,
-  type ChildImportQuestion, type ChildImportResultDto, type ChildImportRowDto, type ChildImportSheetDto, type ChildImportSheetInput,
+  type ChildImportPersonDto, type ChildImportQuestion, type ChildImportResultDto, type ChildImportRowDto, type ChildImportSheetDto, type ChildImportSheetInput,
   type ChildImportSkippedRowDto, type ChildImportTableInput, type RememberedMapping,
 } from '../../shared/domain/childImport'
 import { todayIso } from '../../shared/domain/dates'
@@ -162,11 +162,13 @@ export async function readChildImportFile(
   const questions = importQuestions(db, facilityId)
   const remembered = rememberedMapping(db, facilityId)
   const today = todayIso(now)
+  // Whether a sheet sounds like Bezugspersonen counts only next to another sheet (alone it is the Hauptblatt).
+  const several = tables.filter(entry => entry.table).length > 1
   return {
     fileName, workbook, fields: childImportFields(questions),
     sheets: tables.map(({ sheet, table, unusable }): ChildImportSheetDto => {
       const headings = table?.headings ?? []
-      const suggestion = suggestChildImportMapping(headings, questions, remembered, workbook ? sheet.name : '')
+      const suggestion = suggestChildImportMapping(headings, questions, remembered, workbook && several ? sheet.name : '')
       return {
         name: sheet.name, hidden: sheet.hidden, unusable, headings, rows: table?.rows ?? [], lines: table?.lines ?? [],
         headingLine: table?.headingLine ?? 1, mapping: suggestion.mapping, remembered: suggestion.remembered,
@@ -188,10 +190,8 @@ const settingKey = (facilityId: number) => `child_import_mapping:${facilityId}`
 
 /** A folded heading longer than this is not remembered (no heading is that long; a value might be). */
 const MAX_REMEMBERED_KEY = 60
-/** A folded sheet name longer than this is not remembered (Excel allows 31 characters). */
-const MAX_REMEMBERED_SHEET = 40
 
-/** The stored pairs [key, field], oldest first (key: a folded heading, or „sheet|heading“). */
+/** The stored pairs [key, field], oldest first (key: a folded heading, or contactSheetKey; others are dropped). */
 function storedPairs(db: Db, facilityId: number): [string, ChildImportField | ''][] {
   const stored = readSetting(db, settingKey(facilityId))
   if (!stored) return []
@@ -199,7 +199,7 @@ function storedPairs(db: Db, facilityId: number): [string, ChildImportField | ''
     const parsed: unknown = JSON.parse(stored)
     if (!Array.isArray(parsed)) return []
     return parsed.filter((pair): pair is [string, string] =>
-      Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && typeof pair[1] === 'string')
+      Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && typeof pair[1] === 'string' && isRememberedKey(pair[0]))
   }
   catch {
     return []
@@ -212,24 +212,26 @@ export function rememberedMapping(db: Db, facilityId: number): RememberedMapping
 }
 
 /**
- * Keeps the assignment of an import: per sheet by its name and heading (a sheet of a workbook), and by heading alone
- * when the import took a single sheet (as a CSV file) – merged into the earlier one, the newest last, at most
- * maxRemembered keys (the oldest go first). Headings only – never a child's data: a sheet any of whose headings looks
- * like a value (headingLooksLikeValue: a sheet without headings) is not kept; overlong headings and sheet names are
- * left out.
+ * Keeps the assignment of an import by heading – a sheet of Bezugspersonen besides the Hauptblatt (isContactSheetName)
+ * under contactSheetKey, every other sheet by the heading alone, the Hauptblatt's last (it wins) – merged into the
+ * earlier one, the newest last, at most maxRemembered keys (the oldest go first). Headings only – never a sheet's or
+ * file's name and never a child's data: a sheet any of whose headings looks like a value (headingLooksLikeValue: a
+ * sheet without headings) is not kept; overlong headings and the names given to columns without one are left out.
  */
-function rememberMapping(db: Db, facilityId: number, sheets: readonly ChildImportSheetInput[], today: IsoDate): void {
+function rememberMapping(db: Db, facilityId: number, input: ChildImportInput, today: IsoDate): void {
   const now = new Map<string, ChildImportField | ''>()
-  for (const sheet of sheets) {
+  const order = [...input.sheets.keys()].filter(index => index !== input.main).concat(input.main)
+  for (const index of order) {
+    const sheet = input.sheets[index]!
     if (sheet.headings.some(heading => headingLooksLikeValue(heading, today))) continue
-    const sheetKey = foldHeading(sheet.name)
-    sheet.headings.forEach((heading, index) => {
-      const key = foldHeading(heading)
+    const contacts = index !== input.main && isContactSheetName(sheet.name)
+    sheet.headings.forEach((heading, column) => {
+      const folded = foldHeading(heading)
       // The names given to columns without heading („Spalte C“) say nothing about the next file.
-      if (!key || key.length > MAX_REMEMBERED_KEY || /^Spalte [A-Z]+$/.test(heading)) return
-      const field = sheet.mapping[index] ?? ''
-      if (sheets.length === 1) now.set(key, field)
-      if (sheetKey && sheetKey.length <= MAX_REMEMBERED_SHEET) now.set(sheetHeadingKey(sheet.name, heading), field)
+      if (!folded || folded.length > MAX_REMEMBERED_KEY || /^Spalte [A-Z]+$/.test(heading)) return
+      const key = contacts ? contactSheetKey(heading) : folded
+      now.delete(key)
+      now.set(key, sheet.mapping[column] ?? '')
     })
   }
   if (now.size === 0) return
@@ -256,7 +258,10 @@ interface CheckedSheet extends ChildImportSheetInput {
   columns: Map<ChildImportField, number>
 }
 
-/** The input of a page before the sheets (one table) as one sheet, the Hauptblatt. */
+/**
+ * The input of a page before the sheets (one table) as one sheet, the Hauptblatt. Temporary, for a page still open
+ * across the update: goes with the bare table of the schemas (server/schemas.ts) in the release after that.
+ */
 function sheetsOf(input: ChildImportInput | ChildImportTableInput): ChildImportInput {
   return 'sheets' in input ? input : { sheets: [{ name: '', ...input }], main: 0 }
 }
@@ -389,9 +394,13 @@ function rowNames(sheet: CheckedSheet, row: SheetRow): { firstName: string; last
  * Finds the child of every row of the sheets other than the Hauptblatt: by the Kind-Nummer when both sheets have the
  * column (and the row a number; a name in the row must then be the child's), else by first and last name – narrowed by
  * the birth date when the row has one. A row that matches no child or several is skipped (with the reason). Returns the
- * rows per child (index into the Hauptblatt's rows), in the order of the sheets and their rows.
+ * rows per child (index into the Hauptblatt's rows), in the order of the sheets and their rows – at most maxRowsPerChild
+ * (`overflow`: how many more there were) –, the skipped rows (the first maxSkippedListed, and their count) and per child
+ * the rows that named it but were skipped (`near`: same name with another birth date, its number with another name).
  */
-function matchRows(sheets: readonly CheckedSheet[], main: number, today: IsoDate): { matched: SheetRow[][]; skipped: ChildImportSkippedRowDto[] } {
+function matchRows(sheets: readonly CheckedSheet[], main: number, today: IsoDate): {
+  matched: SheetRow[][]; overflow: number[]; near: string[][]; skipped: ChildImportSkippedRowDto[]; skippedCount: number
+} {
   const mainSheet = sheets[main]!
   const people = mainSheet.rows.map((_, index) => {
     const row = sheetRow(sheets, main, index)
@@ -412,14 +421,25 @@ function matchRows(sheets: readonly CheckedSheet[], main: number, today: IsoDate
   })
 
   const matched: SheetRow[][] = people.map(() => [])
+  const overflow = people.map(() => 0)
+  const near: string[][] = people.map(() => [])
   const skipped: ChildImportSkippedRowDto[] = []
+  let skippedCount = 0
+  const where = (sheet: CheckedSheet, line: number) => `Blatt „${sheetName(sheet)}“, Zeile ${line}`
+  /** A skipped row that named this child (a few per child, enough to see what is missing). */
+  const nearly = (at: number, text: string) => {
+    if (near[at]!.length < NEAR_NOTES) near[at]!.push(text)
+  }
   sheets.forEach((sheet, sheetIndex) => {
     if (sheetIndex === main) return
     const mode = sheetMatchMode(sheet.mapping, mainSheet.mapping)
     const hasNames = sheet.columns.has('fullName') || (sheet.columns.has('firstName') && sheet.columns.has('lastName'))
     sheet.rows.forEach((_, index) => {
       const row = sheetRow(sheets, sheetIndex, index)
-      const skip = (kind: 'none' | 'several', reason: string) => skipped.push({ sheet: sheetName(sheet), line: row.line, kind, reason })
+      const skip = (kind: 'none' | 'several', reason: string) => {
+        skippedCount++
+        if (skipped.length < L.maxSkippedListed) skipped.push({ sheet: sheetName(sheet), line: row.line, kind, reason })
+      }
       const { firstName, lastName } = hasNames ? rowNames(sheet, row) : { firstName: '', lastName: '' }
       const named = firstName !== '' && lastName !== ''
       const shown = `${firstName} ${lastName}`.trim()
@@ -430,6 +450,7 @@ function matchRows(sheets: readonly CheckedSheet[], main: number, today: IsoDate
         if (candidates.length === 0) return skip('none', `Kind-Nummer „${row.value('childNumber')}“ steht nicht im Hauptblatt`)
         if (candidates.length === 1 && named && nameKey(firstName, lastName) !== nameKey(people[candidates[0]!]!.firstName, people[candidates[0]!]!.lastName)) {
           const person = people[candidates[0]!]!
+          nearly(candidates[0]!, `${where(sheet, row.line)} hat die Kind-Nummer, aber den Namen ${shown} – nicht übernommen`)
           return skip('none', `Kind-Nummer „${row.value('childNumber')}“ ist im Hauptblatt ${person.firstName} ${person.lastName}, hier steht ${shown}`)
         }
       }
@@ -440,6 +461,7 @@ function matchRows(sheets: readonly CheckedSheet[], main: number, today: IsoDate
         if (birthDate === INVALID) return skip('none', `Geburtsdatum „${birthRaw}“ ist kein Datum`)
         candidates = birthDate === null ? sameName : sameName.filter(at => people[at]!.birthDate === null || people[at]!.birthDate === birthDate)
         if (candidates.length === 0) {
+          for (const at of sameName) nearly(at, `${where(sheet, row.line)} hat ein anderes Geburtsdatum – nicht übernommen`)
           return skip('none', sameName.length > 0 ? `${shown} steht im Hauptblatt mit einem anderen Geburtsdatum` : `${shown} steht nicht im Hauptblatt`)
         }
       }
@@ -450,11 +472,16 @@ function matchRows(sheets: readonly CheckedSheet[], main: number, today: IsoDate
         const lines = candidates.map(at => people[at]!.line).join(', ')
         return skip('several', `Passt zu mehreren Kindern im Hauptblatt (Zeilen ${lines}) – bitte eine Kind-Nummer oder das Geburtsdatum dazunehmen`)
       }
-      matched[candidates[0]!]!.push(row)
+      const child = candidates[0]!
+      if (matched[child]!.length < L.maxRowsPerChild) matched[child]!.push(row)
+      else overflow[child]!++
     })
   })
-  return { matched, skipped }
+  return { matched, overflow, near, skipped, skippedCount }
 }
+
+/** Skipped rows that named a child, noted at the child. */
+const NEAR_NOTES = 3
 
 /** The fields of a Bezugsperson, with their names in the messages. */
 const CONTACT_WORDS: Record<ChildImportContactPart, string> = {
@@ -463,17 +490,30 @@ const CONTACT_WORDS: Record<ChildImportContactPart, string> = {
 }
 const CONTACT_PARTS = Object.keys(CONTACT_WORDS) as ChildImportContactPart[]
 
-/** A Bezugsperson as read from one row (a slot of it), before it is checked. */
+/** A Bezugsperson as read from one row (a slot of it) – or several with the same full name –, before it is checked. */
 interface ContactDraft {
   label: string
   values: Record<ChildImportContactPart, string>
   /** The relation the heading of the name column implies („Mutter“). */
   impliedRelation: string
   from: Source
+  /** Every row it is read from (`from` first). */
+  sources: Source[]
+}
+
+/**
+ * The key under which two Bezugspersonen are one: the folded name when it has a first name and a surname (at least two
+ * words); null for one word („Sonne“, „Mama“) or none – such a person is never merged with another.
+ */
+function personKey(name: string): string | null {
+  const folded = foldName(name)
+  return folded.split(/[\s,]+/).filter(Boolean).length >= 2 ? folded : null
 }
 
 /** Checks every row of the Hauptblatt with what the other sheets add (no writes): what would be created, or why not. */
-function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: IsoDate): { rows: CheckedRow[]; skipped: ChildImportSkippedRowDto[] } {
+function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: IsoDate): {
+  rows: CheckedRow[]; skipped: ChildImportSkippedRowDto[]; skippedCount: number
+} {
   const questions = importQuestions(db, facilityId)
   const sheets = checkedInput(raw, questions)
   const main = raw.main
@@ -484,7 +524,7 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
     .from(children).where(eq(children.facilityId, facilityId)).all()
     .map(row => childKey(row.firstName, row.lastName, row.birthDate)))
   const seen = new Map<string, number>()
-  const { matched, skipped } = matchRows(sheets, main, today)
+  const { matched, overflow, near, skipped, skippedCount } = matchRows(sheets, main, today)
   const labels = new Map(childImportFields(questions).map(option => [option.key, option.label]))
   const where = (source: Source) => `Blatt „${sheetName(sheets[source.sheet]!)}“, Zeile ${source.line}`
 
@@ -493,6 +533,7 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
     const line = own.line
     const others = matched[index]!
     const problems: string[] = []
+    if (overflow[index]! > 0) problems.push(`Mehr als ${L.maxRowsPerChild} Zeilen auf anderen Blättern gehören zu diesem Kind`)
 
     // One value per field: the Hauptblatt's, filled up from the other sheets; two different values are a conflict.
     const merged = new Map<ChildImportField, { value: string; from: Source }>()
@@ -556,35 +597,45 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
     const note = text('note', 'Notiz', 2000)
 
     // Bezugspersonen: one for each slot of a row with any value – the Hauptblatt's first, then each row of the other
-    // sheets; the same name twice is one person (its values filled up, two different values a conflict).
+    // sheets; the same full name twice is one person (its values filled up, two different values a conflict). One
+    // more than maxContactsPerChild and the child is red: the rest is not read.
     const drafts: ContactDraft[] = []
-    for (const row of [own, ...others]) {
+    const byPerson = new Map<string, ContactDraft>()
+    collect: for (const row of [own, ...others]) {
       const sheet = sheets[row.sheet]!
       for (let slot = 1; slot <= L.maxContacts; slot++) {
         const values = Object.fromEntries(CONTACT_PARTS.map(part => [part, row.value(contactField(slot, part))])) as ContactDraft['values']
         if (CONTACT_PARTS.every(part => values[part] === '')) continue
         const nameColumn = sheet.columns.get(contactField(slot, 'name'))
         const from = { sheet: row.sheet, line: row.line }
-        const label = row.sheet === main ? contactGroupLabel(slot) : `Bezugsperson (${where(from)})`
-        const draft: ContactDraft = { label, values, impliedRelation: nameColumn === undefined ? '' : relationOfHeading(sheet.headings[nameColumn] ?? ''), from }
-        const same = values.name === '' ? undefined : drafts.find(earlier => earlier.values.name !== '' && foldName(earlier.values.name) === foldName(values.name))
+        const impliedRelation = nameColumn === undefined ? '' : relationOfHeading(sheet.headings[nameColumn] ?? '')
+        const key = personKey(values.name)
+        const same = key === null ? undefined : byPerson.get(key)
         if (!same) {
+          if (drafts.length === L.maxContactsPerChild) {
+            problems.push(`Mehr als ${L.maxContactsPerChild} Bezugspersonen`)
+            break collect
+          }
+          const label = row.sheet === main ? contactGroupLabel(slot) : `Bezugsperson (${where(from)})`
+          const draft: ContactDraft = { label, values, impliedRelation, from, sources: [from] }
           drafts.push(draft)
+          if (key !== null) byPerson.set(key, draft)
           continue
         }
+        same.sources.push(from)
         for (const part of CONTACT_PARTS) {
           const next = values[part]
-          if (next === '') continue
-          const before = same.values[part]
-          if (before === '') same.values[part] = next
-          else if (!sameValue(CONTACT_FLAGS.has(part) ? 'yesNo' : 'text', before, next, today)) {
-            problems.push(`Bezugsperson „${same.values.name}“: ${CONTACT_WORDS[part]} „${before}“ (${where(same.from)}) und „${next}“ (${where(from)}) sind verschieden`)
+          // A relation the heading implies („Mutter“) counts as given, against a „Vater“ elsewhere.
+          const before = part === 'relation' ? same.values.relation || same.impliedRelation : same.values[part]
+          const after = part === 'relation' ? next || impliedRelation : next
+          if (after === '') continue
+          if (before === '') same.values[part] = after
+          else if (!sameValue(CONTACT_FLAGS.has(part) ? 'yesNo' : 'text', before, after, today)) {
+            problems.push(`Bezugsperson „${same.values.name}“: ${CONTACT_WORDS[part]} „${before}“ (${where(same.from)}) und „${after}“ (${where(from)}) sind verschieden`)
           }
         }
-        if (same.impliedRelation === '') same.impliedRelation = draft.impliedRelation
       }
     }
-    if (drafts.length > L.maxContactsPerChild) problems.push(`Mehr als ${L.maxContactsPerChild} Bezugspersonen`)
     const contacts: ChildContactInput[] = drafts.map(({ label, values, impliedRelation }) => {
       const limited = (part: ChildImportContactPart, max: number) => {
         if (values[part].length > max) problems.push(tooLong(`${label}: ${CONTACT_WORDS[part]}`, max))
@@ -657,6 +708,10 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
     ]
     const row: CheckedRow = {
       index, line, name: `${firstName} ${lastName}`.trim() || '(ohne Namen)', birthDate, group: groupName, contacts: contacts.length,
+      people: drafts.map((draft): ChildImportPersonDto => ({
+        name: draft.values.name.replace(/\s+/g, ' '), relation: draft.values.relation || draft.impliedRelation,
+        sources: draft.sources.map(where),
+      })),
       filled, sheets: [...new Set(others.map(other => sheetName(sheets[other.sheet]!)))],
       status: problems.length > 0 ? 'error' : 'ok', problems, notes: [], planned: null,
     }
@@ -669,6 +724,7 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
     if (earlier !== undefined) return { ...row, status: 'duplicate', problems: [`Steht schon in Zeile ${earlier} der Liste – wird nur einmal angelegt`] }
     seen.set(key, line)
     if (entryDate === null) row.notes.push(NO_ENTRY_NOTE)
+    row.notes.push(...near[index]!)
     row.planned = {
       master: {
         lastName, firstName, birthDate: birthDate!, gender: gender === INVALID ? null : gender, address, groupId, careTypeId,
@@ -679,7 +735,7 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
     }
     return row
   })
-  return { rows, skipped }
+  return { rows, skipped, skippedCount }
 }
 
 // ---- creating -------------------------------------------------------------------
@@ -738,7 +794,7 @@ export function previewChildImport(
   db: Db, actor: ChildActor, facilityId: number, input: ChildImportInput | ChildImportTableInput, now: Date = new Date(),
 ): ChildImportPreviewDto {
   const today = todayIso(now)
-  const { rows, skipped } = checkRows(db, facilityId, sheetsOf(input), today)
+  const { rows, skipped, skippedCount } = checkRows(db, facilityId, sheetsOf(input), today)
   try {
     db.transaction((tx) => {
       const created = new Map<number, CheckedRow>()
@@ -763,7 +819,7 @@ export function previewChildImport(
   catch (error) {
     if (error !== TRIAL_RUN) throw error
   }
-  return { rows: rows.map(({ planned: _, ...row }) => (row.status === 'ok' ? row : { ...row, notes: [] })), skipped }
+  return { rows: rows.map(({ planned: _, ...row }) => (row.status === 'ok' ? row : { ...row, notes: [] })), skipped, skippedCount }
 }
 
 /**
@@ -798,7 +854,7 @@ export function commitChildImport(
     }
     const leaving = leavingRows(tx, facilityId, created, today)[0]
     if (leaving) throw new ServiceError(409, 'child_import_row_failed', { line: leaving.line, reason: WOULD_DEREGISTER })
-    rememberMapping(tx, facilityId, input.sheets, today)
+    rememberMapping(tx, facilityId, input, today)
     onCreated?.(tx, created.size)
     return { created: created.size, planned: rows.filter(row => row.planned!.master.entryDate === null).length }
   })

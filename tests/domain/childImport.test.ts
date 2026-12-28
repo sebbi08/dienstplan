@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  INVALID, childImportFields, defaultMainSheet, excelSerialToIso, foldHeading, importSheetProblems, isContactSheetName, missingImportFields,
-  parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading, sheetMatchMode, splitFullName,
+  INVALID, childImportFields, contactSheetKey, defaultMainSheet, excelSerialToIso, foldHeading, importSheetProblems, isContactSheetName, missingImportFields,
+  isRememberedKey, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading, sheetMatchMode, splitFullName,
   suggestChildImportMapping, type ChildImportQuestion,
 } from '../../shared/domain/childImport'
 
@@ -150,12 +150,20 @@ describe('several sheets', () => {
     expect(suggestChildImportMapping(['Name', 'Telefon'], [], {}, 'Gesundheit').mapping).toEqual(['fullName', null])
   })
 
-  it('remembers per sheet first, then by heading alone; „nicht übernehmen“ of a sheet stays', () => {
-    const remembered = { 'eltern|name': 'contact2.name', name: 'fullName', 'eltern|notiz': '', telefon: 'contact1.phoneHome' }
+  it('remembers by heading – on a sheet of Bezugspersonen by heading on such a sheet –, never by a sheet\'s name', () => {
+    const remembered = {
+      'bezugspersonenblatt|name': 'contact2.name', name: 'fullName', 'bezugspersonenblatt|notiz': '', telefon: 'contact1.phoneHome',
+      'kinder|notiz': 'allergies',
+    } as const
+    // Any sheet of Bezugspersonen („Eltern“, „Kontakte“) takes those of such a sheet; „nicht übernehmen“ stays.
     expect(suggestChildImportMapping(['Name', 'Notiz', 'Telefon'], [], remembered, 'Eltern')).toEqual({ mapping: ['contact2.name', null, 'contact1.phoneHome'], remembered: true })
+    expect(suggestChildImportMapping(['Name', 'Notiz'], [], remembered, 'Kontakte').mapping).toEqual(['contact2.name', null])
+    // Any other sheet, and a CSV file, the heading alone; a key with a sheet's name is never read.
     expect(suggestChildImportMapping(['Name', 'Notiz'], [], remembered, 'Kinder').mapping).toEqual(['fullName', 'note'])
-    // A CSV file (no sheet name) knows headings alone.
     expect(suggestChildImportMapping(['Name'], [], remembered).mapping).toEqual(['fullName'])
+    expect(contactSheetKey('Tel. Mutter')).toBe('bezugspersonenblatt|telmutter')
+    expect(['telefon', 'bezugspersonenblatt|name'].every(isRememberedKey)).toBe(true)
+    expect(isRememberedKey('miasonne|vorname')).toBe(false)
   })
 
   it('says how a sheet finds its children, and what each sheet still lacks', () => {

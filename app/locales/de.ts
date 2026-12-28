@@ -2662,6 +2662,10 @@ export const de = {
     skippedHint: 'Bitte in der Datei prüfen, z. B. ob der Name genau wie im Hauptblatt geschrieben ist oder die Kind-Nummer stimmt.',
     skippedLine: (sheet: string, line: number) => `Blatt „${sheet}“, Zeile ${line}`,
     fromSheets: (sheets: string) => `ergänzt aus ${sheets}`,
+    skippedMore: (count: number) => `… und ${count} weitere`,
+    // A Bezugsperson in the preview: name (relation), where from; several rows: merged into one person.
+    personNoName: '(ohne Namen)',
+    personMerged: (rows: number) => `aus ${rows} Zeilen zusammengeführt`,
     summary: (create: number, skipped: number) => `${create} ${create === 1 ? 'Kind wird' : 'Kinder werden'} angelegt, ${skipped} übersprungen.`,
     cols: {
       include: 'Übernehmen', line: 'Zeile', name: 'Name', birthDate: 'Geburtsdatum', group: 'Gruppe', contacts: 'Bezugspersonen',

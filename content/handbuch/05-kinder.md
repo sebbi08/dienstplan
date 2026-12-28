@@ -51,7 +51,10 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
   Geburtsdatum – bei zwei Kindern mit gleichem Namen nimm deshalb das Geburtsdatum oder die Kind-Nummer dazu.
 - Auf einem Blatt **„Eltern“** darf ein Kind **mehrere Zeilen** haben: Jede Zeile wird eine eigene Bezugsperson (z. B.
   eine Zeile für die Mutter, eine für den Vater, eine für die Oma). Steht dieselbe Person auf zwei Blättern (gleicher
-  Name), wird sie nur einmal angelegt.
+  Vor- und Nachname), wird sie nur einmal angelegt. Schreib deshalb den **ganzen Namen** („Anna Sonne“): Steht nur
+  „Sonne“ oder „Mama“ da, legt die App jede Zeile als eigene Person an. In der Vorschau siehst du bei jedem Kind, welche
+  Bezugspersonen es bekommt und aus welchem Blatt und welcher Zeile – prüf dort kurz, ob die Eltern zum richtigen Kind
+  gehören.
 - Steht eine Angabe auf zwei Blättern – z. B. Allergien – und ist sie verschieden, ist das ein Fehler: Die Vorschau
   zeigt das Kind rot und nennt beide Stellen. Gleiche oder leere Angaben sind in Ordnung.
 

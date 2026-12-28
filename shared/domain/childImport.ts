@@ -39,8 +39,12 @@ export const CHILD_IMPORT_LIMITS = {
   maxUnpackedBytes: 60 * 1024 * 1024,
   /** Bezugspersonen per row (the fields Bezugsperson 1–3). */
   maxContacts: 3,
-  /** Bezugspersonen per child, from all its rows together. */
+  /** Bezugspersonen per child, from all its rows together (one more and the child is red). */
   maxContactsPerChild: 10,
+  /** Rows of the other sheets per child (one more and the child is red; keeps the merging of one child small). */
+  maxRowsPerChild: 50,
+  /** Skipped rows of the other sheets listed in the preview (all are counted). */
+  maxSkippedListed: 200,
   /** Headings kept of the last assignment of a facility. */
   maxRemembered: 300,
 } as const
@@ -311,20 +315,27 @@ export function isContactSheetName(name: string): boolean {
   return /eltern|bezugsperson|kontakt|abhol|sorgeber|erziehungsber|notfall|familie|mutter|vater/.test(foldHeading(name))
 }
 
-/** The key of a remembered heading of a sheet: folded sheet name and folded heading (neither holds a „|“). */
-export const sheetHeadingKey = (sheet: string, heading: string) => `${foldHeading(sheet)}|${foldHeading(heading)}`
+/**
+ * The key of a remembered heading of a sheet of Bezugspersonen (isContactSheetName) taken besides a Hauptblatt: a fixed
+ * word and the folded heading („bezugspersonenblatt|telefon“) – never the sheet's own name, which may be a child's.
+ */
+export const contactSheetKey = (heading: string) => `${CONTACT_SHEET_KEY}|${foldHeading(heading)}`
+const CONTACT_SHEET_KEY = 'bezugspersonenblatt'
+/** Whether a stored key is one the remembered assignment writes (a folded heading, or contactSheetKey). */
+export const isRememberedKey = (key: string) => !key.includes('|') || key.startsWith(`${CONTACT_SHEET_KEY}|`)
 
 /**
- * The last assignment of a facility: field per folded heading of a sheet (sheetHeadingKey, „eltern|telefon“) and per
- * folded heading alone (a CSV file or a workbook taken with one sheet) – '' = „nicht übernehmen“ was chosen.
+ * The last assignment of a facility: field per folded heading (a CSV file, the Hauptblatt and the other sheets) and per
+ * heading of a sheet of Bezugspersonen (contactSheetKey, „bezugspersonenblatt|name“, where „Name“ is a parent's, not
+ * the child's) – '' = „nicht übernehmen“ was chosen. Headings only: no sheet name, file name or value.
  */
 export type RememberedMapping = Record<string, ChildImportField | ''>
 
 /**
- * The field each column is suggested for: the facility's last assignment of the same heading on a sheet of the same
- * name first, then of the same heading alone (if that field still exists), then by the heading's words. No field is
- * suggested twice (the first column keeps it). `remembered` says whether a remembered assignment was used. `sheet`:
- * the sheet's name ('' for a CSV file).
+ * The field each column is suggested for: the facility's last assignment of the same heading (on a sheet of
+ * Bezugspersonen: of the same heading on such a sheet, contactSheetKey), if that field still exists, then by the
+ * heading's words. No field is suggested twice (the first column keeps it). `remembered` says whether a remembered
+ * assignment was used. `sheet`: the sheet's name ('' for a CSV file) – only whether it sounds like Bezugspersonen counts.
  */
 export function suggestChildImportMapping(
   headings: readonly string[], questions: readonly ChildImportQuestion[], remembered: RememberedMapping = {}, sheet = '',
@@ -333,11 +344,11 @@ export function suggestChildImportMapping(
   const valid = new Set(childImportFields(questions).map(option => option.key))
   const taken = new Set<ChildImportField>()
   const mapping: (ChildImportField | null)[] = folded.map(() => null)
-  /** The remembered field of a heading (undefined: none), of this sheet first. */
+  const contactSheet = sheet !== '' && isContactSheetName(sheet)
+  /** The remembered field of a heading (undefined: none). */
   const memory = (index: number): ChildImportField | '' | undefined => {
-    const own = sheet === '' ? '' : sheetHeadingKey(sheet, headings[index]!)
-    if (own !== '' && Object.hasOwn(remembered, own)) return remembered[own]
-    return Object.hasOwn(remembered, folded[index]!) ? remembered[folded[index]!] : undefined
+    const key = contactSheet ? contactSheetKey(headings[index]!) : folded[index]!
+    return Object.hasOwn(remembered, key) ? remembered[key] : undefined
   }
   let used = false
   folded.forEach((_, index) => {
@@ -349,7 +360,6 @@ export function suggestChildImportMapping(
     }
   })
   const hasFirstName = folded.some(heading => MASTER_SYNONYMS.firstName.includes(heading))
-  const contactSheet = sheet !== '' && isContactSheetName(sheet)
   folded.forEach((heading, index) => {
     // A column the facility chose not to take over last time stays so.
     if (mapping[index] !== null || memory(index) === '') return
@@ -563,7 +573,7 @@ export function withFirstRowAsChild(file: Pick<ChildImportSheetDto, 'headings' |
 
 /** One sheet of the file read into a table, with the suggested assignment of its columns. */
 export interface ChildImportSheetDto {
-  /** The sheet's name (unique in the file; a CSV file: its file name without the ending). */
+  /** The sheet's name (unique in the file; a CSV file: its file name without the ending, only shown – the page sends ''). */
   name: string
   /** Hidden in Excel (often a list for drop-downs): offered, but not ticked. */
   hidden: boolean
@@ -603,6 +613,8 @@ export interface ChildImportRowDto {
   birthDate: IsoDate | null
   group: string
   contacts: number
+  /** The Bezugspersonen by name (at most maxContactsPerChild + 1), where each comes from. */
+  people: ChildImportPersonDto[]
   /** What the child gets besides the master data, e.g. „Allergien“, „2 Einwilligungen“. */
   filled: string[]
   /** The other sheets with a row of this child. */
@@ -612,6 +624,14 @@ export interface ChildImportRowDto {
   problems: string[]
   /** What to know about a child that is created (e.g. without an entry date it is under „Planung“). */
   notes: string[]
+}
+
+/** A Bezugsperson of the preview: name, relation, the rows it is read from (several: merged into one person). */
+export interface ChildImportPersonDto {
+  name: string
+  relation: string
+  /** „Blatt „Eltern“, Zeile 4“ per row it comes from, the Hauptblatt's included. */
+  sources: string[]
 }
 
 /** A row of a sheet other than the Hauptblatt that is taken for no child. */
@@ -625,7 +645,10 @@ export interface ChildImportSkippedRowDto {
 
 export interface ChildImportPreviewDto {
   rows: ChildImportRowDto[]
+  /** The first maxSkippedListed skipped rows. */
   skipped: ChildImportSkippedRowDto[]
+  /** All skipped rows. */
+  skippedCount: number
 }
 
 export interface ChildImportResultDto {
@@ -636,7 +659,10 @@ export interface ChildImportResultDto {
 
 /** One sheet's table and assignment as the page sends them for the preview and the import. */
 export interface ChildImportSheetInput {
-  /** The sheet's name, for the messages and the remembered assignment ('' for a CSV file). */
+  /**
+   * The sheet's name, for the messages only – never stored ('' for a CSV file: the page sends no name for it; whether
+   * it sounds like Bezugspersonen decides which kind of remembered key the sheet's headings get).
+   */
   name: string
   headings: string[]
   rows: string[][]

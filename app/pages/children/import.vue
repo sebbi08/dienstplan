@@ -2,7 +2,7 @@
 import {
   CHILD_IMPORT_LIMITS, defaultMainSheet, importSheetProblems, missingImportFields, sheetMatchMode, withFirstRowAsChild,
   type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto, type ChildImportResultDto,
-  type ChildImportRowDto, type ChildImportSheetDto,
+  type ChildImportPersonDto, type ChildImportRowDto, type ChildImportSheetDto,
 } from '#shared/domain/childImport'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
@@ -229,6 +229,14 @@ function statusText(row: ChildImportRowDto): string {
   if (row.status !== 'ok') return row.problems.join(' · ')
   return included.value.has(row.index) ? [t.statusOk, ...row.notes].join(' · ') : t.statusUnticked
 }
+/** A Bezugsperson: „Anna Sonne (Mutter) – Blatt „Eltern“, Zeile 4“; where from only with several sheets. */
+function personText(person: ChildImportPersonDto): string {
+  const name = person.name || t.personNoName
+  const text = person.relation ? `${name} (${person.relation})` : name
+  if (!several.value) return person.sources.length > 1 ? `${text} – ${t.personMerged(person.sources.length)}` : text
+  const from = person.sources.join('; ')
+  return person.sources.length > 1 ? `${text} – ${t.personMerged(person.sources.length)}: ${from}` : `${text} – ${from}`
+}
 function filledText(row: ChildImportRowDto): string {
   const parts = [...row.filled]
   if (row.sheets.length > 0) parts.push(t.fromSheets(row.sheets.map(name => `„${name}“`).join(', ')))
@@ -432,10 +440,11 @@ const td = 'px-2 py-1.5 align-top'
       <p class="text-sm text-gray-600">{{ t.previewHint }}</p>
       <p v-if="several" class="text-sm text-gray-600">{{ t.previewSheetsHint }}</p>
       <div v-if="preview.skipped.length" class="space-y-1 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
-        <p class="font-medium">{{ t.skippedTitle(preview.skipped.length) }}</p>
+        <p class="font-medium">{{ t.skippedTitle(preview.skippedCount) }}</p>
         <p class="text-xs">{{ t.skippedHint }}</p>
         <ul class="max-h-48 list-disc space-y-0.5 overflow-auto pl-5 text-xs">
           <li v-for="row in preview.skipped" :key="`${row.sheet}-${row.line}`">{{ t.skippedLine(row.sheet, row.line) }}: {{ row.reason }}</li>
+          <li v-if="preview.skippedCount > preview.skipped.length">{{ t.skippedMore(preview.skippedCount - preview.skipped.length) }}</li>
         </ul>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -473,7 +482,12 @@ const td = 'px-2 py-1.5 align-top'
               <td :class="td" class="font-medium">{{ row.name }}</td>
               <td :class="td" class="tabular-nums">{{ row.birthDate ? formatDate(row.birthDate) : '–' }}</td>
               <td :class="td">{{ row.group || '–' }}</td>
-              <td :class="td" class="tabular-nums">{{ row.contacts }}</td>
+              <td :class="td" class="text-xs" :style="{ minWidth: '12rem' }">
+                <ul v-if="row.people.length" class="space-y-0.5">
+                  <li v-for="(person, at) in row.people" :key="at">{{ personText(person) }}</li>
+                </ul>
+                <span v-else class="text-gray-500">–</span>
+              </td>
               <td :class="td" class="text-xs text-gray-600" :style="{ minWidth: '10rem' }">{{ filledText(row) }}</td>
               <td :class="[td, statusClass(row)]" :style="{ minWidth: '14rem' }" class="text-xs">{{ statusText(row) }}</td>
             </tr>
