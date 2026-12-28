@@ -67,30 +67,51 @@ const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&
 /** A cell of testXlsx: text (as a shared string), a number with an optional style index, or raw cell XML. */
 export type TestCell = string | number | { n: number; s: number } | { xml: string } | null
 
-/**
- * A workbook whose first sheet holds `rows` (texts as shared strings, numbers as numbers). Styles: 0 general, 1 the
- * built-in date format 14, 2 a custom date format „dd/mm/yyyy“, 3 the custom „00000“ (PLZ).
- */
-export function testXlsx(rows: TestCell[][], options: { date1904?: boolean; extraEntries?: TestZipEntry[]; sheetName?: string } = {}): Buffer {
-  const strings: string[] = []
-  const indexOf = (text: string) => {
-    const at = strings.indexOf(text)
+/** The shared strings of a test workbook: each text once, by its index. */
+class TestStrings {
+  readonly texts: string[] = []
+  indexOf(text: string): number {
+    const at = this.texts.indexOf(text)
     if (at >= 0) return at
-    strings.push(text)
-    return strings.length - 1
+    this.texts.push(text)
+    return this.texts.length - 1
   }
+
+  xml(): string {
+    return `<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${this.texts.length}">`
+      + this.texts.map(text => `<si><t xml:space="preserve">${escapeXml(text)}</t></si>`).join('') + '</sst>'
+  }
+}
+
+const STYLES = '<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+  + '<numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy;@"/><numFmt numFmtId="165" formatCode="00000"/></numFmts>'
+  + '<cellXfs count="4"><xf numFmtId="0" fontId="0"/><xf numFmtId="14" fontId="0" applyNumberFormat="1"/>'
+  + '<xf numFmtId="164"/><xf numFmtId="165"/></cellXfs></styleSheet>'
+
+/** The <sheetData> rows of a test sheet. */
+function sheetRowsXml(rows: TestCell[][], strings: TestStrings): string {
   const letter = (index: number) => String.fromCharCode(65 + index)
-  const sheetRows = rows.map((cells, rowIndex) => {
+  return rows.map((cells, rowIndex) => {
     const xml = cells.map((cell, column) => {
       const ref = `${letter(column)}${rowIndex + 1}`
       if (cell === null) return ''
-      if (typeof cell === 'string') return `<c r="${ref}" t="s"><v>${indexOf(cell)}</v></c>`
+      if (typeof cell === 'string') return `<c r="${ref}" t="s"><v>${strings.indexOf(cell)}</v></c>`
       if (typeof cell === 'number') return `<c r="${ref}"><v>${cell}</v></c>`
       if ('xml' in cell) return cell.xml.replace('$REF', ref)
       return `<c r="${ref}" s="${cell.s}"><v>${cell.n}</v></c>`
     }).join('')
     return `<row r="${rowIndex + 1}">${xml}</row>`
   }).join('')
+}
+
+/**
+ * A workbook whose first sheet holds `rows` (texts as shared strings, numbers as numbers), and a second sheet „Zweites“
+ * with one cell. Styles: 0 general, 1 the built-in date format 14, 2 a custom date format „dd/mm/yyyy“, 3 the custom
+ * „00000“ (PLZ).
+ */
+export function testXlsx(rows: TestCell[][], options: { date1904?: boolean; extraEntries?: TestZipEntry[]; sheetName?: string } = {}): Buffer {
+  const strings = new TestStrings()
+  const sheetRows = sheetRowsXml(rows, strings)
   const sheetPath = options.sheetName ?? 'worksheets/sheet1.xml'
   return testZip([
     { name: '[Content_Types].xml', data: '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>' },
@@ -107,24 +128,56 @@ export function testXlsx(rows: TestCell[][], options: { date1904?: boolean; extr
         + '<Relationship Id="rId8" Type="worksheet" Target="worksheets/sheet2.xml"/>'
         + `<Relationship Id="rId7" Type="worksheet" Target="${sheetPath}"/></Relationships>`,
     },
-    {
-      name: 'xl/sharedStrings.xml',
-      data: `<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.length}">`
-        + strings.map(text => `<si><t xml:space="preserve">${escapeXml(text)}</t></si>`).join('') + '</sst>',
-    },
-    {
-      name: 'xl/styles.xml',
-      data: '<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        + '<numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy;@"/><numFmt numFmtId="165" formatCode="00000"/></numFmts>'
-        + '<cellXfs count="4"><xf numFmtId="0" fontId="0"/><xf numFmtId="14" fontId="0" applyNumberFormat="1"/>'
-        + '<xf numFmtId="164"/><xf numFmtId="165"/></cellXfs></styleSheet>',
-    },
+    { name: 'xl/sharedStrings.xml', data: strings.xml() },
+    { name: 'xl/styles.xml', data: STYLES },
     {
       name: `xl/${sheetPath}`,
       data: '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         + `<dimension ref="A1:Z99"/><sheetData>${sheetRows}</sheetData></worksheet>`,
     },
     { name: 'xl/worksheets/sheet2.xml', data: '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>falsches Blatt</t></is></c></row></sheetData></worksheet>' },
+    ...options.extraEntries ?? [],
+  ])
+}
+
+/** A sheet of testWorkbook: its name, its rows (as testXlsx's), hidden in Excel. */
+export interface TestSheet {
+  name: string
+  rows: TestCell[][]
+  hidden?: boolean
+}
+
+/**
+ * A workbook with the sheets in this order (shared strings and styles as testXlsx). The relations are listed in the
+ * reverse order and the sheet files numbered backwards, so a reader that follows anything but the workbook's order of
+ * the sheets is caught.
+ */
+export function testWorkbook(sheets: TestSheet[], options: { extraEntries?: TestZipEntry[] } = {}): Buffer {
+  const strings = new TestStrings()
+  const parts = sheets.map((sheet, index) => ({
+    ...sheet, id: `rId${index + 10}`, file: `worksheets/sheet${sheets.length - index}.xml`, xml: sheetRowsXml(sheet.rows, strings),
+  }))
+  return testZip([
+    { name: '[Content_Types].xml', data: '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>' },
+    {
+      name: 'xl/workbook.xml',
+      data: '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr/><sheets>'
+        + parts.map((part, index) => `<sheet name="${escapeXml(part.name)}" sheetId="${index + 1}"${part.hidden ? ' state="hidden"' : ''} r:id="${part.id}"/>`).join('')
+        + '</sheets></workbook>',
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      data: '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + [...parts].reverse().map(part => `<Relationship Id="${part.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="${part.file}"/>`).join('')
+        + '</Relationships>',
+    },
+    { name: 'xl/sharedStrings.xml', data: strings.xml() },
+    { name: 'xl/styles.xml', data: STYLES },
+    ...parts.map(part => ({
+      name: `xl/${part.file}`,
+      data: `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${part.xml}</sheetData></worksheet>`,
+    })),
     ...options.extraEntries ?? [],
   ])
 }

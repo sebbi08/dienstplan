@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { readXlsxRows, isDateFormatCode, type XlsxLimits } from '../../server/lib/xlsx'
+import { readXlsxSheets, isDateFormatCode, type XlsxLimits, type XlsxRunLimits } from '../../server/lib/xlsx'
 import { ServiceError } from '../../server/lib/errors'
 import { OPEN, XlsxError, XmlScanner, serialToIso } from '../../server/lib/xlsxReader.mjs'
 import { excelSerialToIso } from '../../shared/domain/childImport'
-import { testXlsx, testZip } from '../helpers/xlsx'
+import { testWorkbook, testXlsx, testZip } from '../helpers/xlsx'
 
 /**
  * The reader of Excel files for „Kinder übernehmen“ (server/lib/xlsx.ts): real small .xlsx files built in the test
  * (tests/helpers/xlsx.ts: a hand-made ZIP with deflate), shared and inline strings, numbers, dates of both date systems,
- * and the refusals of broken files and ZIP bombs.
+ * every sheet in the order of the workbook, and the refusals of broken files, ZIP bombs and hostile lists of sheets.
  */
 const LIMITS: XlsxLimits = {
-  maxZipEntries: 50, maxEntryBytes: 200_000, maxUnpackedBytes: 500_000, maxRows: 20, maxColumns: 10, maxCellChars: 100,
-  maxTotalChars: 100_000,
+  maxZipEntries: 50, maxEntryBytes: 200_000, maxUnpackedBytes: 500_000, maxSheets: 5, maxRows: 20, maxColumns: 10, maxCellChars: 100,
+  maxTotalChars: 100_000, maxTotalRows: 60, maxTotalCells: 300,
 }
+
+/** The rows of the first sheet. */
+const readXlsxRows = async (data: Buffer, limits: XlsxLimits, run?: XlsxRunLimits) => (await readXlsxSheets(data, limits, run))[0]!.rows
 
 async function failure(run: () => Promise<unknown>): Promise<{ status: number; code: string; details?: Record<string, unknown> } | null> {
   try {
@@ -135,25 +138,27 @@ describe('refusing files it cannot or must not read', () => {
     expect(await failure(() => readXlsxRows(testZip(entries), LIMITS))).toEqual({ status: 413, code: 'child_import_too_big' })
   })
 
-  it('refuses too many rows, a value beyond the columns and an overlong cell', async () => {
+  it('leaves a sheet with too many rows, a value beyond the columns or an overlong cell without rows, and reads the others', async () => {
+    const problem = async (file: Buffer) => (await readXlsxSheets(file, LIMITS)).map(sheet => [sheet.name, sheet.rows.length, sheet.problem])
     const rows = Array.from({ length: 21 }, (_, index) => [`Kind ${index}`])
-    expect(await failure(() => readXlsxRows(testXlsx(rows), LIMITS))).toEqual({ status: 413, code: 'child_import_too_many_rows', details: { max: 20 } })
+    expect(await problem(testXlsx(rows))).toEqual([['Kinder', 0, { code: 'child_import_too_many_rows', details: { max: 20 } }], ['Zweites', 1, null]])
     const wide = [Array.from({ length: 11 }, (_, index) => `S${index}`)]
-    expect(await failure(() => readXlsxRows(testXlsx(wide), LIMITS))).toEqual({ status: 413, code: 'child_import_too_many_columns', details: { max: 10 } })
+    expect(await problem(testXlsx(wide))).toEqual([['Kinder', 0, { code: 'child_import_too_many_columns', details: { max: 10 } }], ['Zweites', 1, null]])
     // An empty cell far right is no column.
     expect((await readXlsxRows(testXlsx([[...Array.from({ length: 3 }, () => 'a'), ...Array.from({ length: 12 }, () => ({ xml: '<c r="$REF" t="s"/>' }))]]), LIMITS)))
       .toEqual([{ line: 1, cells: ['a', 'a', 'a'] }])
-    expect(await failure(() => readXlsxRows(testXlsx([['Notiz'], ['x'.repeat(101)]]), LIMITS)))
-      .toEqual({ status: 413, code: 'child_import_cell_too_long', details: { line: 2, max: 100 } })
+    expect(await problem(testXlsx([['Notiz'], ['x'.repeat(101)]])))
+      .toEqual([['Kinder', 0, { code: 'child_import_cell_too_long', details: { line: 2, max: 100 } }], ['Zweites', 1, null]])
   })
 })
 
 describe('reading untrusted XML in linear time, in a worker with a time limit', () => {
   /** As much as the real limits allow for one part. */
   const BIG: XlsxLimits = {
-    maxZipEntries: 50, maxEntryBytes: 20 * 1024 * 1024, maxUnpackedBytes: 60 * 1024 * 1024, maxRows: 2006, maxColumns: 100, maxCellChars: 2000,
-    // As readChildImportFile sets it: the table's 3 M characters plus headings and title lines.
-    maxTotalChars: 3_000_000 + 6 * 100 * 2000,
+    maxZipEntries: 50, maxEntryBytes: 20 * 1024 * 1024, maxUnpackedBytes: 60 * 1024 * 1024, maxSheets: 20, maxRows: 2006, maxColumns: 100,
+    maxCellChars: 2000,
+    // As readChildImportFile sets them: the tables' totals plus headings and title lines.
+    maxTotalChars: 3_000_000 + 6 * 100 * 2000, maxTotalRows: 10_000 + 6 * 20, maxTotalCells: 400_000 + 6 * 20 * 100,
   }
   const MB20 = 20 * 1024 * 1024
   /** A workbook whose first sheet (or shared strings) is `xml`, compressed – 20 MB of repeated tags pack into some KB. */
@@ -232,7 +237,9 @@ describe('reading untrusted XML in linear time, in a worker with a time limit', 
     // The same total in-process, with a small limit.
     const small = testXlsx([['Vorname', 'Notiz'], ['Mia', 'x'.repeat(90)], ['Ben', 'y'.repeat(90)]])
     expect(await failure(() => readXlsxRows(small, { ...LIMITS, maxTotalChars: 150 }))).toEqual({ status: 413, code: 'child_import_too_big' })
-    expect(await readXlsxRows(small, { ...LIMITS, maxTotalChars: 200 })).toHaveLength(3)
+    // „falsches Blatt“ of the second sheet counts too.
+    expect(await readXlsxRows(small, { ...LIMITS, maxTotalChars: 220 })).toHaveLength(3)
+    expect(await failure(() => readXlsxRows(small, { ...LIMITS, maxTotalChars: 200 }))).toEqual({ status: 413, code: 'child_import_too_big' })
   }, 60_000)
 
   it('stops the worker after its time limit and refuses a second file while one is read', async () => {
@@ -257,4 +264,108 @@ describe('reading untrusted XML in linear time, in a worker with a time limit', 
       expect(serialToIso(serial, true), String(serial)).toBe(excelSerialToIso(serial, true))
     }
   })
+})
+
+describe('reading every sheet of a workbook', () => {
+  const names = async (file: Buffer, limits = LIMITS) => (await readXlsxSheets(file, limits)).map(sheet => [sheet.name, sheet.hidden, sheet.rows.length])
+  /** A workbook with a hand-written list of sheets and relations, and the parts named in `parts`. */
+  const listed = (sheets: string, relations: string, parts: Record<string, string>) => testZip([
+    { name: 'xl/workbook.xml', data: `<workbook><sheets>${sheets}</sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<Relationships>${relations}</Relationships>` },
+    { name: 'xl/sharedStrings.xml', data: '<sst><si><t>Mia</t></si></sst>' },
+    ...Object.entries(parts).map(([name, data]) => ({ name, data })),
+  ])
+  const ONE_ROW = '<worksheet><sheetData><row><c t="s"><v>0</v></c></row></sheetData></worksheet>'
+
+  it('reads the sheets in the order of the workbook, with their names, hidden ones marked, strings shared', async () => {
+    const file = testWorkbook([
+      { name: 'Stammdaten', rows: [['Kind-Nr.', 'Vorname', 'Nachname'], [7, 'Mia', 'Sonne'], [8, 'Ben', 'Mond']] },
+      { name: 'Eltern', rows: [['Kind-Nr.', 'Name', 'Telefon'], [7, 'Anna Sonne', '0170 1'], [7, 'Bernd Sonne', '0170 2']] },
+      { name: 'Listen', hidden: true, rows: [['Gruppe'], ['Bären']] },
+      { name: 'Leer', rows: [] },
+    ])
+    const sheets = await readXlsxSheets(file, LIMITS)
+    expect(sheets.map(sheet => [sheet.name, sheet.hidden, sheet.problem])).toEqual([
+      ['Stammdaten', false, null], ['Eltern', false, null], ['Listen', true, null], ['Leer', false, null],
+    ])
+    expect(sheets[0]!.rows).toEqual([{ line: 1, cells: ['Kind-Nr.', 'Vorname', 'Nachname'] }, { line: 2, cells: ['7', 'Mia', 'Sonne'] }, { line: 3, cells: ['8', 'Ben', 'Mond'] }])
+    expect(sheets[1]!.rows.map(row => row.cells)).toEqual([['Kind-Nr.', 'Name', 'Telefon'], ['7', 'Anna Sonne', '0170 1'], ['7', 'Bernd Sonne', '0170 2']])
+    expect(sheets[3]!.rows).toEqual([])
+  })
+
+  it('leaves out sheets without a worksheet behind them and makes the names unique', async () => {
+    const file = listed(
+      '<sheet name="Kinder" r:id="r1"/><sheet name="kinder" r:id="r2"/><sheet name="Ohne" r:id="r9"/><sheet name="Diagramm" r:id="r3"/>'
+      + '<sheet name="Fehlt" r:id="r4"/><sheet name="Gleich" r:id="r5"/><sheet name="Raus" r:id="r6"/><sheet name="  " r:id="r7"/>',
+      '<Relationship Id="r1" Type="x/worksheet" Target="worksheets/a.xml"/><Relationship Id="r2" Target="/xl/worksheets/b.xml"/>'
+      + '<Relationship Id="r1" Target="worksheets/c.xml"/>'
+      + '<Relationship Id="r3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet" Target="chartsheets/sheet1.xml"/>'
+      + '<Relationship Id="r4" Target="worksheets/missing.xml"/><Relationship Id="r5" Target="worksheets/../worksheets/a.xml"/>'
+      + '<Relationship Id="r6" Target="../../../../etc/passwd"/><Relationship Id="r7" Target="worksheets/c.xml"/>',
+      {
+        'xl/worksheets/a.xml': ONE_ROW, 'xl/worksheets/b.xml': ONE_ROW, 'xl/worksheets/c.xml': ONE_ROW,
+        'xl/chartsheets/sheet1.xml': ONE_ROW, 'etc/passwd': ONE_ROW,
+      },
+    )
+    // „Ohne“: no relation; „Diagramm“: a chart sheet; „Fehlt“: no part; „Gleich“: the part of „Kinder“ again; „Raus“: a path
+    // above the archive's root stays inside it (etc/passwd of the archive – a worksheet like any other, harmless).
+    expect(await names(file, { ...LIMITS, maxSheets: 10 })).toEqual([
+      ['Kinder', false, 1], ['kinder (2)', false, 1], ['Raus', false, 1], ['Blatt 8', false, 1],
+    ])
+  })
+
+  it('reads sheet1.xml when the workbook lists no sheet it can find, and is broken without any', async () => {
+    expect(await names(listed('<sheet name="X" r:id="nope"/>', '', { 'xl/worksheets/sheet1.xml': ONE_ROW }))).toEqual([['Tabelle1', false, 1]])
+    expect(await failure(() => readXlsxSheets(listed('<sheet name="X" r:id="nope"/>', '', {}), LIMITS))).toEqual({ status: 400, code: 'child_import_file_broken' })
+  })
+
+  it('refuses more sheets than allowed before reading any, also a list of 100 000, quickly', async () => {
+    const six = Array.from({ length: 6 }, (_, index) => ({ name: `Blatt ${index}`, rows: [['a']] }))
+    expect(await failure(() => readXlsxSheets(testWorkbook(six), LIMITS))).toEqual({ status: 413, code: 'child_import_too_many_sheets', details: { max: 5 } })
+    expect(await names(testWorkbook(six.slice(0, 5)))).toHaveLength(5)
+    const many = listed('<sheet name="x" r:id="r1"/>'.repeat(100_000), '<Relationship Id="r1" Target="worksheets/a.xml"/>', { 'xl/worksheets/a.xml': ONE_ROW })
+    const start = performance.now()
+    expect(await failure(() => readXlsxSheets(many, { ...LIMITS, maxEntryBytes: 5_000_000, maxUnpackedBytes: 10_000_000 })))
+      .toEqual({ status: 413, code: 'child_import_too_many_sheets', details: { max: 5 } })
+    expect(performance.now() - start).toBeLessThan(5000)
+  })
+
+  it('counts rows, cells and characters of all sheets together, a sheet\'s rows on their own', async () => {
+    const sheet = (name: string, count: number, text = 'x') => ({ name, rows: Array.from({ length: count }, () => [text, text]) })
+    // 20 rows per sheet are allowed, 60 in all: three full sheets fit, a fourth is too much.
+    expect(await names(testWorkbook([sheet('A', 20), sheet('B', 20), sheet('C', 20)]))).toEqual([['A', false, 20], ['B', false, 20], ['C', false, 20]])
+    expect(await failure(() => readXlsxSheets(testWorkbook([sheet('A', 20), sheet('B', 20), sheet('C', 20), sheet('D', 1)]), LIMITS)))
+      .toEqual({ status: 413, code: 'child_import_too_big' })
+    // A sheet over its own limit gives its rows back: the others still fit.
+    const over = await readXlsxSheets(testWorkbook([sheet('A', 20), sheet('Zu lang', 21), sheet('B', 20), sheet('C', 20)]), LIMITS)
+    expect(over.map(entry => [entry.name, entry.rows.length, entry.problem?.code ?? null]))
+      .toEqual([['A', 20, null], ['Zu lang', 0, 'child_import_too_many_rows'], ['B', 20, null], ['C', 20, null]])
+    // Cells: 3 × 20 rows × 5 columns = 300 fit, one more cell does not (a far-right value counts the empty ones left of it).
+    const wide = (name: string) => ({ name, rows: Array.from({ length: 20 }, () => [null, null, null, null, 'x']) })
+    expect(await names(testWorkbook([wide('A'), wide('B'), wide('C')]))).toHaveLength(3)
+    expect(await failure(() => readXlsxSheets(testWorkbook([wide('A'), wide('B'), wide('C'), { name: 'D', rows: [['x']] }]), { ...LIMITS, maxTotalRows: 100 })))
+      .toEqual({ status: 413, code: 'child_import_too_big' })
+    // Characters: 2 sheets × 20 rows × 2 cells × 90 = 7200.
+    const text = 'y'.repeat(90)
+    expect(await names(testWorkbook([sheet('A', 20, text), sheet('B', 20, text)]), { ...LIMITS, maxTotalChars: 7200 })).toHaveLength(2)
+    expect(await failure(() => readXlsxSheets(testWorkbook([sheet('A', 20, text), sheet('B', 20, text)]), { ...LIMITS, maxTotalChars: 7199 })))
+      .toEqual({ status: 413, code: 'child_import_too_big' })
+  })
+
+  it('stops 20 sheets of crafted 20 MB each (a few KB packed) at the unpacked total, through the worker, quickly', async () => {
+    const BIG: XlsxLimits = {
+      maxZipEntries: 50, maxEntryBytes: 20 * 1024 * 1024, maxUnpackedBytes: 60 * 1024 * 1024, maxSheets: 20, maxRows: 2006, maxColumns: 100,
+      maxCellChars: 2000, maxTotalChars: 4_200_000, maxTotalRows: 10_120, maxTotalCells: 412_000,
+    }
+    const part = `<worksheet><sheetData>${'<row>'.repeat((20 * 1024 * 1024) / 5 - 10)}</sheetData></worksheet>`
+    const file = testZip([
+      { name: 'xl/workbook.xml', data: `<workbook><sheets>${Array.from({ length: 20 }, (_, index) => `<sheet name="S${index}" r:id="r${index}"/>`).join('')}</sheets></workbook>` },
+      { name: 'xl/_rels/workbook.xml.rels', data: `<Relationships>${Array.from({ length: 20 }, (_, index) => `<Relationship Id="r${index}" Target="worksheets/s${index}.xml"/>`).join('')}</Relationships>` },
+      ...Array.from({ length: 20 }, (_, index) => ({ name: `xl/worksheets/s${index}.xml`, data: part })),
+    ])
+    expect(file.length).toBeLessThan(5 * 1024 * 1024)
+    const start = performance.now()
+    expect(await failure(() => readXlsxSheets(file, BIG))).toEqual({ status: 413, code: 'child_import_too_big' })
+    expect(performance.now() - start).toBeLessThan(10_000)
+  }, 60_000)
 })

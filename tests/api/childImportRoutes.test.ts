@@ -3,12 +3,13 @@ import type { H3Event } from 'h3'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { accessLog, children } from '../../server/db/schema'
+import { childImportPreviewSchema, childImportSchema } from '../../server/schemas'
 import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
 import type { ChildImportFileDto, ChildImportPreviewDto } from '../../shared/domain/childImport'
 import type { SessionUser } from '../../shared/types/api'
 import { addEmployee, addFacility, addUser, createTestDb } from '../helpers/fixtures'
-import { testXlsx } from '../helpers/xlsx'
+import { testWorkbook, testXlsx } from '../helpers/xlsx'
 
 /**
  * The routes of „Kinder übernehmen“, called as Nitro would (the auto-imported helpers stubbed, the guards the real ones
@@ -115,7 +116,8 @@ describe('the routes of „Kinder übernehmen“', () => {
   const logged = () => db.select().from(accessLog).all()
 
   it('reads the upload, previews without writing and imports with one entry in the Zugriffsprotokoll', async () => {
-    const file = await parseRoute(uploadOf(leitung, FILE, 'kinder.xlsx')) as ChildImportFileDto
+    const read = await parseRoute(uploadOf(leitung, FILE, 'kinder.xlsx')) as ChildImportFileDto
+    const file = read.sheets[0]!
     expect(file).toMatchObject({
       headings: ['Vorname', 'Nachname', 'Geburtsdatum', 'Mutter'], lines: [2, 3, 4],
       mapping: ['firstName', 'lastName', 'birthDate', 'contact1.name'],
@@ -134,6 +136,28 @@ describe('the routes of „Kinder übernehmen“', () => {
       action: 'child.import', subjectKind: 'system', subjectId: null, subjectLabel: '', facilityId: 1, actorUserId: leitung.id,
       detail: '2 Kinder angelegt',
     })])
+  })
+
+  it('takes a workbook with several sheets: Eltern rows as Bezugspersonen, one entry naming the sheets; the tablet never', async () => {
+    const workbook = testWorkbook([
+      { name: 'Stammdaten', rows: [['Kind-Nr.', 'Vorname', 'Nachname', 'Geburtsdatum'], [1, 'Mia', 'Sonne', '03.05.2021'], [2, 'Ben', 'Mond', '10.01.2022']] },
+      { name: 'Eltern', rows: [['Kind-Nr.', 'Name', 'Telefon'], [1, 'Anna Sonne', '0170 1'], [1, 'Bernd Sonne', '0170 2'], [3, 'Niemand', '0170 3']] },
+    ])
+    const read = await parseRoute(uploadOf(leitung, workbook, 'kinder.xlsx')) as ChildImportFileDto
+    expect(read.sheets.map(sheet => [sheet.name, sheet.mapping])).toEqual([
+      ['Stammdaten', ['childNumber', 'firstName', 'lastName', 'birthDate']], ['Eltern', ['childNumber', 'contact1.name', 'contact1.phoneHome']],
+    ])
+    const body = { sheets: read.sheets.map(({ name, headings, rows, lines, mapping }) => ({ name, headings, rows, lines, mapping })), main: 0 }
+    const preview = await previewRoute(eventOf(leitung, { body })) as ChildImportPreviewDto
+    expect(preview.rows.map(row => [row.name, row.contacts])).toEqual([['Mia Sonne', 2], ['Ben Mond', 0]])
+    expect(preview.skipped).toEqual([{ sheet: 'Eltern', line: 4, kind: 'none', reason: 'Kind-Nummer „3“ steht nicht im Hauptblatt' }])
+    expect(await refusal(() => importRoute(eventOf(tablet, { body: { ...body, include: [0] } })))).toEqual({ status: 403, code: 'forbidden' })
+    expect(await importRoute(eventOf(leitung, { body: { ...body, include: [0, 1] } }))).toEqual({ created: 2, planned: 2 })
+    expect(logged()).toEqual([expect.objectContaining({ action: 'child.import', detail: '2 Kinder angelegt aus 2 Tabellenblättern' })])
+    // A shape the schema does not know is refused before the service sees it; one table alone (the page before) still goes.
+    expect(childImportPreviewSchema.safeParse({ sheets: body.sheets, main: 20 }).success).toBe(false)
+    expect(childImportPreviewSchema.safeParse({ sheets: Array(21).fill(body.sheets[0]), main: 0 }).success).toBe(false)
+    expect(childImportSchema.safeParse({ ...TABLE, include: [0] }).success).toBe(true)
   })
 
   it('writes no entry when the import is refused (nothing is created), and folds the write-ahead log all the same', async () => {

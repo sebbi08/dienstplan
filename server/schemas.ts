@@ -1499,16 +1499,22 @@ export const careFeeLetterSchema = z.object({
   place: z.string().max(200), signer: z.string().max(200), replace: z.boolean().optional(),
 })
 /**
- * „Kinder übernehmen“: the table as read from the file, the field of each column (null = „nicht übernehmen“) and, for
- * the import, the rows to create (indexes). The service checks the fields and the table's shape again.
+ * „Kinder übernehmen“: the ticked sheets as read from the file – each its table and the field of each column (null =
+ * „nicht übernehmen“) –, which of them is the Hauptblatt and, for the import, the children to create (indexes into the
+ * Hauptblatt's rows). One table alone (without `sheets`, as the page sent it before) is the Hauptblatt of one sheet.
+ * The service checks the fields, the shape and the totals of all sheets again.
  */
 const importCell = z.string().max(CHILD_IMPORT_LIMITS.maxCellChars)
-export const childImportPreviewSchema = z.object({
+const importTable = z.object({
   headings: z.array(importCell).min(1).max(CHILD_IMPORT_LIMITS.maxColumns),
   rows: z.array(z.array(importCell).max(CHILD_IMPORT_LIMITS.maxColumns)).min(1).max(CHILD_IMPORT_LIMITS.maxRows),
   lines: z.array(z.number().int().min(1).max(10_000_000)).max(CHILD_IMPORT_LIMITS.maxRows).optional(),
   mapping: z.array(z.string().max(40).nullable()).max(CHILD_IMPORT_LIMITS.maxColumns),
 })
-export const childImportSchema = childImportPreviewSchema.extend({
-  include: z.array(z.number().int().min(0)).max(CHILD_IMPORT_LIMITS.maxRows),
-})
+const importSheets = {
+  sheets: z.array(importTable.extend({ name: z.string().max(200) })).min(1).max(CHILD_IMPORT_LIMITS.maxSheets),
+  main: z.number().int().min(0).max(CHILD_IMPORT_LIMITS.maxSheets - 1),
+}
+const importInclude = { include: z.array(z.number().int().min(0)).max(CHILD_IMPORT_LIMITS.maxRows) }
+export const childImportPreviewSchema = z.union([z.object(importSheets), importTable])
+export const childImportSchema = z.union([z.object({ ...importSheets, ...importInclude }), importTable.extend(importInclude)])

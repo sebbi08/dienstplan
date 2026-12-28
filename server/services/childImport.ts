@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm'
 import {
-  CHILD_IMPORT_LIMITS, INVALID, childImportFields, columnName, contactField, headingLooksLikeValue, contactGroupLabel, foldHeading, foldName, parseImportDate,
-  parseImportField, parseImportGender, parseYesNo, relationOfHeading, splitFullName, suggestChildImportMapping,
-  missingImportFields,
-  type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto, type ChildImportQuestion,
-  type ChildImportResultDto, type ChildImportRowDto, type RememberedMapping,
+  CHILD_IMPORT_KEY_FIELDS, CHILD_IMPORT_LIMITS, INVALID, childImportFields, columnName, contactField, headingLooksLikeValue, contactGroupLabel,
+  foldHeading, foldName, importSheetProblems, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading,
+  sheetHeadingKey, sheetMatchMode, splitFullName, suggestChildImportMapping, missingImportFields,
+  type ChildImportContactPart, type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto,
+  type ChildImportQuestion, type ChildImportResultDto, type ChildImportRowDto, type ChildImportSheetDto, type ChildImportSheetInput,
+  type ChildImportSkippedRowDto, type ChildImportTableInput, type RememberedMapping,
 } from '../../shared/domain/childImport'
 import { todayIso } from '../../shared/domain/dates'
 import { csvTable, decodeCsvBytes } from '../../shared/domain/schoolDistricts'
@@ -14,7 +15,7 @@ import type { Db } from '../db/client'
 import { children } from '../db/schema'
 import type { ChildActor } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
-import { isZip, readXlsxRows, type XlsxRow } from '../lib/xlsx'
+import { isZip, readXlsxSheets, type XlsxRow, type XlsxSheet } from '../lib/xlsx'
 import { readSetting, writeSetting } from './appSettings'
 import { listCareTypes } from './careTypes'
 import { addContact } from './childContacts'
@@ -24,22 +25,25 @@ import { listGroups } from './groups'
 import { getSchoolSettings, schoolLeavers } from './schoolChildren'
 
 /**
- * „Kinder übernehmen“ (docs/BETRIEB.md; shared/domain/childImport.ts): an Excel list (.xlsx) or a CSV file read into a
- * table – in memory only, the file is never stored –, the rows checked against the assignment of the columns (the
- * preview writes nothing) and then created in one transaction through the services of „Kind anlegen“, the
- * Bezugspersonen, Gesundheit and Einwilligungen (the same checks, the same defaults: a contract child, section stamps
- * of the person). The facility's last assignment is kept by heading (app setting, no personal data).
+ * „Kinder übernehmen“ (docs/BETRIEB.md; shared/domain/childImport.ts): an Excel list (.xlsx, every sheet) or a CSV file
+ * read into tables – in memory only, the file is never stored –, the rows of the Hauptblatt checked as children with the
+ * rows of the other ticked sheets merged in (the preview writes nothing), and then created in one transaction through
+ * the services of „Kind anlegen“, the Bezugspersonen, Gesundheit and Einwilligungen (the same checks, the same
+ * defaults: a contract child, section stamps of the person). The facility's last assignment is kept by sheet and
+ * heading (app setting, no personal data).
  */
 
 const L = CHILD_IMPORT_LIMITS
 /** The start of an old Excel file (.xls) and of a password-protected .xlsx (both OLE compound files). */
 const OLE_MAGIC = Buffer.from([0xD0, 0xCF, 0x11, 0xE0])
+/** Rows above the headings of a sheet that may be title lines (plus the headings). */
+const TITLE_ROWS = 6
 
 // ---- reading the file -----------------------------------------------------------
 
 /** The records of a CSV file as rows (their record number as the line), within the limits of the table. */
 function csvRows(data: Buffer): XlsxRow[] {
-  const { rows, truncated } = csvTable(decodeCsvBytes(data), L.maxRows + 6)
+  const { rows, truncated } = csvTable(decodeCsvBytes(data), L.maxRows + TITLE_ROWS)
   if (truncated) throw new ServiceError(413, 'child_import_too_many_rows', { max: L.maxRows })
   // Excel's „sep=;“ line names the separator; it is no heading.
   const start = rows.length > 0 && /^sep=.?$/i.test(rows[0]!.join('').trim()) ? 1 : 0
@@ -53,69 +57,122 @@ function csvRows(data: Buffer): XlsxRow[] {
   })
 }
 
+type Table = Pick<ChildImportSheetDto, 'headings' | 'rows' | 'lines' | 'headingLine'>
+
 /**
- * The table of the rows: the headings from the first row with at least two values among the first five (title lines
- * above it are left out), every column that holds a value (a heading left empty is named by its letter), the rows
- * below without the empty ones; 422 child_import_no_rows without a child, 413 when there are too many or too much text.
+ * The table of a sheet's rows: the headings from the first row with at least two values among the first five (title
+ * lines above it are left out), every column that holds a value (a heading left empty is named by its letter), the
+ * rows below without the empty ones; null without a row below the headings, 413 when there are too many rows or columns.
  */
-function tableOf(raw: XlsxRow[]): Pick<ChildImportFileDto, 'headings' | 'rows' | 'lines' | 'headingLine'> {
+function tableOf(raw: XlsxRow[]): Table | null {
   const filled = (row: XlsxRow) => row.cells.filter(cell => cell.trim() !== '').length
   let headingAt = raw.slice(0, 5).findIndex(row => filled(row) >= 2)
   if (headingAt < 0) headingAt = 0
   const body = raw.slice(headingAt + 1).filter(row => filled(row) > 0)
-  if (raw.length === 0 || body.length === 0) throw new ServiceError(422, 'child_import_no_rows')
+  if (raw.length === 0 || body.length === 0) return null
   if (body.length > L.maxRows) throw new ServiceError(413, 'child_import_too_many_rows', { max: L.maxRows })
   const width = Math.max(...raw.slice(headingAt).map(row => row.cells.length))
   if (width > L.maxColumns) throw new ServiceError(413, 'child_import_too_many_columns', { max: L.maxColumns })
   // NFC: an „ü“ as „u“ plus two dots (Mac, some web tools) is stored and compared as the same „ü“.
   const cellsOf = (row: XlsxRow) => Array.from({ length: width }, (_, index) => (row.cells[index] ?? '').normalize('NFC').trim())
   const headings = cellsOf(raw[headingAt]!).map((cell, index) => cell.replace(/\s+/g, ' ') || `Spalte ${columnName(index)}`)
-  const rows = body.map(cellsOf)
-  let total = 0
-  for (const row of rows) for (const cell of row) total += cell.length
-  if (total > L.maxTotalChars) throw new ServiceError(413, 'child_import_too_big')
-  return { headings, rows, lines: body.map(row => row.line), headingLine: raw[headingAt]!.line }
+  return { headings, rows: body.map(cellsOf), lines: body.map(row => row.line), headingLine: raw[headingAt]!.line }
 }
 
+/** A limit of one sheet as the page says it (the sheet cannot be ticked). */
+function sheetProblemText(code: string, details: Record<string, unknown>): string {
+  if (code === 'child_import_too_many_rows') return `Zu viele Zeilen (höchstens ${L.maxRows})`
+  if (code === 'child_import_too_many_columns') return `Zu viele Spalten (höchstens ${L.maxColumns})`
+  return `In Zeile ${String(details.line ?? '?')} ist eine Zelle zu lang (höchstens ${L.maxCellChars} Zeichen)`
+}
+
+/** A limit of one sheet as the refusal of the whole file (when no sheet is left to take). */
+function sheetProblemError(code: string, details: Record<string, unknown>): ServiceError {
+  if (code === 'child_import_too_many_rows') return new ServiceError(413, code, { max: L.maxRows })
+  if (code === 'child_import_too_many_columns') return new ServiceError(413, code, { max: L.maxColumns })
+  return new ServiceError(413, code, { line: details.line, max: L.maxCellChars })
+}
+
+const PER_SHEET = new Set(['child_import_too_many_rows', 'child_import_too_many_columns', 'child_import_cell_too_long'])
+
 /**
- * Reads an uploaded Excel list (.xlsx) or CSV file into the table for the assignment, with the facility's fields and the
- * suggested assignment; nothing is stored. 413 child_import_file_too_large over 5 MB, 400 child_import_file_xls for an
- * old Excel file or a password-protected one, 400 child_import_file_type for anything else, plus the errors of the
- * readers (server/lib/xlsx.ts).
+ * Reads an uploaded Excel list (.xlsx: every sheet, in the order of the workbook) or CSV file (one sheet) into one table
+ * per sheet for the assignment, with the facility's fields and the suggested assignment of each sheet; nothing is
+ * stored. A sheet over a limit of its own (rows, columns, a long cell) is listed with the reason and without rows; when
+ * no sheet has a child left, the file is refused (the first sheet's limit, else 422 child_import_no_rows). 413
+ * child_import_file_too_large over 5 MB, child_import_too_big over the limits of all sheets together, 400
+ * child_import_file_xls for an old Excel file or a password-protected one, 400 child_import_file_type for anything
+ * else, plus the errors of the readers (server/lib/xlsx.ts).
  */
 export async function readChildImportFile(
   db: Db, facilityId: number, file: { data: Buffer; filename: string }, now: Date = new Date(),
 ): Promise<ChildImportFileDto> {
   if (file.data.length > L.maxFileBytes) throw new ServiceError(413, 'child_import_file_too_large')
   const head = file.data.subarray(0, 1024)
-  let raw: XlsxRow[]
-  if (isZip(file.data)) {
-    try {
-      raw = await readXlsxRows(file.data, {
-        maxZipEntries: L.maxZipEntries, maxEntryBytes: L.maxEntryBytes, maxUnpackedBytes: L.maxUnpackedBytes,
-        // The headings, and title lines above them.
-        maxRows: L.maxRows + 6, maxColumns: L.maxColumns, maxCellChars: L.maxCellChars,
-        // The table's total (tableOf), plus the headings and title lines.
-        maxTotalChars: L.maxTotalChars + 6 * L.maxColumns * L.maxCellChars,
-      })
-    }
-    catch (error) {
-      // The message names the children allowed, not the sheet's rows.
-      if (error instanceof ServiceError && error.code === 'child_import_too_many_rows') {
-        throw new ServiceError(413, 'child_import_too_many_rows', { max: L.maxRows })
-      }
-      throw error
-    }
+  const fileName = file.filename.replace(/^.*[\\/]/, '').slice(0, 200)
+  const workbook = isZip(file.data)
+  let raw: XlsxSheet[]
+  if (workbook) {
+    raw = await readXlsxSheets(file.data, {
+      maxZipEntries: L.maxZipEntries, maxEntryBytes: L.maxEntryBytes, maxUnpackedBytes: L.maxUnpackedBytes, maxSheets: L.maxSheets,
+      // The headings, and title lines above them.
+      maxRows: L.maxRows + TITLE_ROWS, maxColumns: L.maxColumns, maxCellChars: L.maxCellChars,
+      // The tables' totals (checked below), plus the headings and title lines.
+      maxTotalChars: L.maxTotalChars + TITLE_ROWS * L.maxColumns * L.maxCellChars,
+      maxTotalRows: L.maxTotalRows + TITLE_ROWS * L.maxSheets,
+      maxTotalCells: L.maxTotalCells + TITLE_ROWS * L.maxSheets * L.maxColumns,
+    })
   }
   else if (head.subarray(0, 4).equals(OLE_MAGIC)) throw new ServiceError(400, 'child_import_file_xls')
-  else if (/\.(csv|txt)$/i.test(file.filename) && !head.includes(0)) raw = csvRows(file.data)
+  else if (/\.(csv|txt)$/i.test(file.filename) && !head.includes(0)) {
+    raw = [{ name: fileName.replace(/\.[^.]*$/, '') || 'Liste', hidden: false, rows: csvRows(file.data), problem: null }]
+  }
   else throw new ServiceError(400, 'child_import_file_type')
-  const table = tableOf(raw)
+
+  let firstProblem: ServiceError | null = null
+  const tables = raw.map((sheet): { sheet: XlsxSheet; table: Table | null; unusable: string | null } => {
+    let problem = sheet.problem
+    let table: Table | null = null
+    if (!problem) {
+      try {
+        table = tableOf(sheet.rows)
+      }
+      catch (error) {
+        // A CSV file is one sheet: its limits refuse the file as before.
+        if (!workbook || !(error instanceof ServiceError) || !PER_SHEET.has(error.code)) throw error
+        problem = { code: error.code, details: error.details ?? {} }
+      }
+    }
+    if (problem) firstProblem ??= sheetProblemError(problem.code, problem.details)
+    return { sheet, table, unusable: problem ? sheetProblemText(problem.code, problem.details) : null }
+  })
+  if (!tables.some(entry => entry.table)) throw firstProblem ?? new ServiceError(422, 'child_import_no_rows')
+  let rows = 0
+  let cells = 0
+  let chars = 0
+  for (const { table } of tables) {
+    for (const row of table?.rows ?? []) {
+      rows++
+      cells += row.length
+      for (const cell of row) chars += cell.length
+    }
+  }
+  if (rows > L.maxTotalRows || cells > L.maxTotalCells || chars > L.maxTotalChars) throw new ServiceError(413, 'child_import_too_big')
+
   const questions = importQuestions(db, facilityId)
-  const { mapping, remembered } = suggestChildImportMapping(table.headings, questions, rememberedMapping(db, facilityId))
+  const remembered = rememberedMapping(db, facilityId)
+  const today = todayIso(now)
   return {
-    fileName: file.filename.replace(/^.*[\\/]/, '').slice(0, 200), ...table, fields: childImportFields(questions), mapping,
-    remembered, headingsLookLikeData: table.headings.some(heading => headingLooksLikeValue(heading, todayIso(now))),
+    fileName, workbook, fields: childImportFields(questions),
+    sheets: tables.map(({ sheet, table, unusable }): ChildImportSheetDto => {
+      const headings = table?.headings ?? []
+      const suggestion = suggestChildImportMapping(headings, questions, remembered, workbook ? sheet.name : '')
+      return {
+        name: sheet.name, hidden: sheet.hidden, unusable, headings, rows: table?.rows ?? [], lines: table?.lines ?? [],
+        headingLine: table?.headingLine ?? 1, mapping: suggestion.mapping, remembered: suggestion.remembered,
+        headingsLookLikeData: headings.some(heading => headingLooksLikeValue(heading, today)),
+      }
+    }),
   }
 }
 
@@ -131,8 +188,10 @@ const settingKey = (facilityId: number) => `child_import_mapping:${facilityId}`
 
 /** A folded heading longer than this is not remembered (no heading is that long; a value might be). */
 const MAX_REMEMBERED_KEY = 60
+/** A folded sheet name longer than this is not remembered (Excel allows 31 characters). */
+const MAX_REMEMBERED_SHEET = 40
 
-/** The stored pairs [folded heading, field], oldest first. */
+/** The stored pairs [key, field], oldest first (key: a folded heading, or „sheet|heading“). */
 function storedPairs(db: Db, facilityId: number): [string, ChildImportField | ''][] {
   const stored = readSetting(db, settingKey(facilityId))
   if (!stored) return []
@@ -147,26 +206,33 @@ function storedPairs(db: Db, facilityId: number): [string, ChildImportField | ''
   }
 }
 
-/** The facility's last assignment (folded heading → field, '' for „nicht übernehmen“); empty when there is none. */
+/** The facility's last assignment (key → field, '' for „nicht übernehmen“; see RememberedMapping); empty when there is none. */
 export function rememberedMapping(db: Db, facilityId: number): RememberedMapping {
   return Object.fromEntries(storedPairs(db, facilityId))
 }
 
 /**
- * Keeps the assignment of an import by heading: merged into the earlier one, the newest last, at most maxRemembered
- * headings (the oldest go first). Headings only – never a child's data: when any heading looks like a value
- * (headingLooksLikeValue: a file without headings), nothing is kept; overlong headings are left out.
+ * Keeps the assignment of an import: per sheet by its name and heading (a sheet of a workbook), and by heading alone
+ * when the import took a single sheet (as a CSV file) – merged into the earlier one, the newest last, at most
+ * maxRemembered keys (the oldest go first). Headings only – never a child's data: a sheet any of whose headings looks
+ * like a value (headingLooksLikeValue: a sheet without headings) is not kept; overlong headings and sheet names are
+ * left out.
  */
-function rememberMapping(
-  db: Db, facilityId: number, headings: readonly string[], mapping: readonly (ChildImportField | null)[], today: IsoDate,
-): void {
-  if (headings.some(heading => headingLooksLikeValue(heading, today))) return
+function rememberMapping(db: Db, facilityId: number, sheets: readonly ChildImportSheetInput[], today: IsoDate): void {
   const now = new Map<string, ChildImportField | ''>()
-  headings.forEach((heading, index) => {
-    const key = foldHeading(heading)
-    // The names given to columns without heading („Spalte C“) say nothing about the next file.
-    if (key && key.length <= MAX_REMEMBERED_KEY && !/^Spalte [A-Z]+$/.test(heading)) now.set(key, mapping[index] ?? '')
-  })
+  for (const sheet of sheets) {
+    if (sheet.headings.some(heading => headingLooksLikeValue(heading, today))) continue
+    const sheetKey = foldHeading(sheet.name)
+    sheet.headings.forEach((heading, index) => {
+      const key = foldHeading(heading)
+      // The names given to columns without heading („Spalte C“) say nothing about the next file.
+      if (!key || key.length > MAX_REMEMBERED_KEY || /^Spalte [A-Z]+$/.test(heading)) return
+      const field = sheet.mapping[index] ?? ''
+      if (sheets.length === 1) now.set(key, field)
+      if (sheetKey && sheetKey.length <= MAX_REMEMBERED_SHEET) now.set(sheetHeadingKey(sheet.name, heading), field)
+    })
+  }
+  if (now.size === 0) return
   const kept = [...storedPairs(db, facilityId).filter(([key]) => !now.has(key)), ...now].slice(-L.maxRemembered)
   writeSetting(db, settingKey(facilityId), JSON.stringify(kept))
 }
@@ -185,27 +251,53 @@ interface CheckedRow extends ChildImportRowDto {
   planned: PlannedChild | null
 }
 
+/** A sheet checked: its table, the column of each field. */
+interface CheckedSheet extends ChildImportSheetInput {
+  columns: Map<ChildImportField, number>
+}
+
+/** The input of a page before the sheets (one table) as one sheet, the Hauptblatt. */
+function sheetsOf(input: ChildImportInput | ChildImportTableInput): ChildImportInput {
+  return 'sheets' in input ? input : { sheets: [{ name: '', ...input }], main: 0 }
+}
+
 /**
- * The assignment must name a known field per column at most once (400 child_import_mapping_invalid) and a name and the
- * birth date (400 child_import_mapping_incomplete); the rows must be as wide as the headings (400 invalid_input).
+ * Every sheet's assignment must name a known field per column at most once (400 child_import_mapping_invalid), the
+ * Hauptblatt a name and the birth date (400 child_import_mapping_incomplete), every other sheet a way to its child
+ * (400 child_import_sheet_unmatched with the sheet's name); the rows must be as wide as the headings and the Hauptblatt
+ * one of the sheets (400 invalid_input); all sheets together within the limits (413 child_import_too_big).
  */
-function checkedInput(input: ChildImportInput, questions: readonly ChildImportQuestion[]): Map<ChildImportField, number> {
-  if (input.mapping.length !== input.headings.length || input.rows.some(row => row.length !== input.headings.length)
-    || (input.lines !== undefined && input.lines.length !== input.rows.length)) {
+function checkedInput(input: ChildImportInput, questions: readonly ChildImportQuestion[]): CheckedSheet[] {
+  if (input.sheets.length === 0 || input.sheets.length > L.maxSheets || !Number.isInteger(input.main) || input.main < 0
+    || input.main >= input.sheets.length) {
     throw new ServiceError(400, 'invalid_input')
   }
   const questionIds = new Set(questions.map(question => question.id))
-  const columns = new Map<ChildImportField, number>()
-  input.mapping.forEach((field, index) => {
-    if (field === null) return
-    const parsed = parseImportField(field)
-    if (!parsed || (parsed.kind === 'consent' && !questionIds.has(parsed.questionId)) || columns.has(field)) {
-      throw new ServiceError(400, 'child_import_mapping_invalid')
+  let rows = 0
+  let cells = 0
+  const sheets = input.sheets.map((sheet): CheckedSheet => {
+    if (sheet.mapping.length !== sheet.headings.length || sheet.rows.some(row => row.length !== sheet.headings.length)
+      || (sheet.lines !== undefined && sheet.lines.length !== sheet.rows.length)) {
+      throw new ServiceError(400, 'invalid_input')
     }
-    columns.set(field, index)
+    rows += sheet.rows.length
+    cells += sheet.rows.length * sheet.headings.length
+    const columns = new Map<ChildImportField, number>()
+    sheet.mapping.forEach((field, index) => {
+      if (field === null) return
+      const parsed = parseImportField(field)
+      if (!parsed || (parsed.kind === 'consent' && !questionIds.has(parsed.questionId)) || columns.has(field)) {
+        throw new ServiceError(400, 'child_import_mapping_invalid')
+      }
+      columns.set(field, index)
+    })
+    return { ...sheet, columns }
   })
-  if (missingImportFields(input.mapping).length > 0) throw new ServiceError(400, 'child_import_mapping_incomplete')
-  return columns
+  if (rows > L.maxTotalRows || cells > L.maxTotalCells) throw new ServiceError(413, 'child_import_too_big')
+  if (missingImportFields(input.sheets[input.main]!.mapping).length > 0) throw new ServiceError(400, 'child_import_mapping_incomplete')
+  const unmatched = importSheetProblems(input.sheets, input.main)[0]
+  if (unmatched) throw new ServiceError(400, 'child_import_sheet_unmatched', { sheet: sheetName(input.sheets[unmatched.sheet]!) })
+  return sheets
 }
 
 /** A child without an entry date is created as a planned contract child. */
@@ -216,44 +308,231 @@ const yesNo = (label: string, raw: string) => `${label} „${raw}“: bitte ja o
 
 /** The duplicate key of a child: name and birth date, compared as names are. */
 const childKey = (firstName: string, lastName: string, birthDate: IsoDate) => `${foldName(firstName)}|${foldName(lastName)}|${birthDate}`
+const nameKey = (firstName: string, lastName: string) => `${foldName(firstName)}|${foldName(lastName)}`
 
-/** Checks every row (no writes): what would be created, or why not (errors, duplicates). */
-function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: IsoDate): CheckedRow[] {
+/** A Kind-Nummer as compared: like a name, and „007“ the same as „7“ (Excel drops the zeros of a number). */
+function numberKey(text: string): string {
+  const folded = foldName(text)
+  return /^\d+$/.test(folded) ? folded.replace(/^0+(?=\d)/, '') : folded
+}
+
+const sheetName = (sheet: { name: string }) => sheet.name || 'Liste'
+
+/** Where a value comes from: a sheet (its index) and the row in it. */
+interface Source {
+  sheet: number
+  line: number
+}
+
+const DATE_FIELDS = new Set<ChildImportField>(['birthDate', 'entryDate', 'measlesProofDate'])
+const YES_NO_FIELDS = new Set<ChildImportField>(['measlesProof'])
+const CONTACT_FLAGS = new Set<ChildImportContactPart>(['mayPickUp', 'isGuardian'])
+
+/**
+ * Whether two values of a field say the same: dates and ja/nein as read (03.05.2021 = 2021-05-03, x = ja), Mädchen/
+ * Junge as read (w = Mädchen), anything else as names are compared (case and spaces ignored).
+ */
+function sameValue(kind: ValueKind, a: string, b: string, today: IsoDate): boolean {
+  if (kind === 'date') {
+    const [x, y] = [parseImportDate(a, today), parseImportDate(b, today)]
+    if (x !== INVALID && y !== INVALID) return x === y
+  }
+  else if (kind === 'yesNo') {
+    const [x, y] = [parseYesNo(a), parseYesNo(b)]
+    // „Masernschutz“ may hold its date.
+    if (x !== INVALID && y !== INVALID) return x === y
+  }
+  else if (kind === 'gender') {
+    const [x, y] = [parseImportGender(a), parseImportGender(b)]
+    if (x !== INVALID && y !== INVALID) return x === y
+  }
+  return foldName(a) === foldName(b)
+}
+
+type ValueKind = 'date' | 'yesNo' | 'gender' | 'text'
+
+function valueKind(field: ChildImportField): ValueKind {
+  if (DATE_FIELDS.has(field)) return 'date'
+  if (YES_NO_FIELDS.has(field) || field.startsWith('consent:')) return 'yesNo'
+  return field === 'gender' ? 'gender' : 'text'
+}
+
+/** A row of a sheet: its cells by field. */
+interface SheetRow {
+  sheet: number
+  line: number
+  value: (field: ChildImportField) => string
+}
+
+function sheetRow(sheets: readonly CheckedSheet[], sheet: number, index: number): SheetRow {
+  const { columns, rows, lines } = sheets[sheet]!
+  const cells = rows[index]!
+  return {
+    sheet, line: lines?.[index] ?? index + 2,
+    value: (field) => {
+      const column = columns.get(field)
+      return column === undefined ? '' : (cells[column] ?? '').normalize('NFC').trim()
+    },
+  }
+}
+
+/** The child a row names: first and last name (from „Name“ when there is no column of each). */
+function rowNames(sheet: CheckedSheet, row: SheetRow): { firstName: string; lastName: string } {
+  const split = splitFullName(row.value('fullName'))
+  return {
+    firstName: (sheet.columns.has('firstName') ? row.value('firstName') : split.firstName).replace(/\s+/g, ' '),
+    lastName: (sheet.columns.has('lastName') ? row.value('lastName') : split.lastName).replace(/\s+/g, ' '),
+  }
+}
+
+/**
+ * Finds the child of every row of the sheets other than the Hauptblatt: by the Kind-Nummer when both sheets have the
+ * column (and the row a number; a name in the row must then be the child's), else by first and last name – narrowed by
+ * the birth date when the row has one. A row that matches no child or several is skipped (with the reason). Returns the
+ * rows per child (index into the Hauptblatt's rows), in the order of the sheets and their rows.
+ */
+function matchRows(sheets: readonly CheckedSheet[], main: number, today: IsoDate): { matched: SheetRow[][]; skipped: ChildImportSkippedRowDto[] } {
+  const mainSheet = sheets[main]!
+  const people = mainSheet.rows.map((_, index) => {
+    const row = sheetRow(sheets, main, index)
+    const names = rowNames(mainSheet, row)
+    const birthDate = parseImportDate(row.value('birthDate'), today)
+    return { ...names, birthDate: birthDate === INVALID ? null : birthDate, number: numberKey(row.value('childNumber')), line: row.line }
+  })
+  const byNumber = new Map<string, number[]>()
+  const byName = new Map<string, number[]>()
+  const add = (map: Map<string, number[]>, key: string, index: number) => {
+    const list = map.get(key)
+    if (list) list.push(index)
+    else map.set(key, [index])
+  }
+  people.forEach((person, index) => {
+    if (person.number !== '') add(byNumber, person.number, index)
+    if (person.firstName !== '' && person.lastName !== '') add(byName, nameKey(person.firstName, person.lastName), index)
+  })
+
+  const matched: SheetRow[][] = people.map(() => [])
+  const skipped: ChildImportSkippedRowDto[] = []
+  sheets.forEach((sheet, sheetIndex) => {
+    if (sheetIndex === main) return
+    const mode = sheetMatchMode(sheet.mapping, mainSheet.mapping)
+    const hasNames = sheet.columns.has('fullName') || (sheet.columns.has('firstName') && sheet.columns.has('lastName'))
+    sheet.rows.forEach((_, index) => {
+      const row = sheetRow(sheets, sheetIndex, index)
+      const skip = (kind: 'none' | 'several', reason: string) => skipped.push({ sheet: sheetName(sheet), line: row.line, kind, reason })
+      const { firstName, lastName } = hasNames ? rowNames(sheet, row) : { firstName: '', lastName: '' }
+      const named = firstName !== '' && lastName !== ''
+      const shown = `${firstName} ${lastName}`.trim()
+      let candidates: number[]
+      const number = mode === 'number' ? numberKey(row.value('childNumber')) : ''
+      if (number !== '') {
+        candidates = byNumber.get(number) ?? []
+        if (candidates.length === 0) return skip('none', `Kind-Nummer „${row.value('childNumber')}“ steht nicht im Hauptblatt`)
+        if (candidates.length === 1 && named && nameKey(firstName, lastName) !== nameKey(people[candidates[0]!]!.firstName, people[candidates[0]!]!.lastName)) {
+          const person = people[candidates[0]!]!
+          return skip('none', `Kind-Nummer „${row.value('childNumber')}“ ist im Hauptblatt ${person.firstName} ${person.lastName}, hier steht ${shown}`)
+        }
+      }
+      else if (named) {
+        const sameName = byName.get(nameKey(firstName, lastName)) ?? []
+        const birthRaw = row.value('birthDate')
+        const birthDate = parseImportDate(birthRaw, today)
+        if (birthDate === INVALID) return skip('none', `Geburtsdatum „${birthRaw}“ ist kein Datum`)
+        candidates = birthDate === null ? sameName : sameName.filter(at => people[at]!.birthDate === null || people[at]!.birthDate === birthDate)
+        if (candidates.length === 0) {
+          return skip('none', sameName.length > 0 ? `${shown} steht im Hauptblatt mit einem anderen Geburtsdatum` : `${shown} steht nicht im Hauptblatt`)
+        }
+      }
+      else {
+        return skip('none', mode === 'number' ? 'Ohne Kind-Nummer und ohne Vor- und Nachnamen des Kindes' : 'Ohne Vor- und Nachnamen des Kindes')
+      }
+      if (candidates.length > 1) {
+        const lines = candidates.map(at => people[at]!.line).join(', ')
+        return skip('several', `Passt zu mehreren Kindern im Hauptblatt (Zeilen ${lines}) – bitte eine Kind-Nummer oder das Geburtsdatum dazunehmen`)
+      }
+      matched[candidates[0]!]!.push(row)
+    })
+  })
+  return { matched, skipped }
+}
+
+/** The fields of a Bezugsperson, with their names in the messages. */
+const CONTACT_WORDS: Record<ChildImportContactPart, string> = {
+  name: 'Name', relation: 'Beziehung', phoneHome: 'Telefon', phoneMobile: 'Handy', phoneWork: 'Telefon Arbeit', email: 'E-Mail',
+  mayPickUp: 'Abholberechtigt', isGuardian: 'Sorgeberechtigt',
+}
+const CONTACT_PARTS = Object.keys(CONTACT_WORDS) as ChildImportContactPart[]
+
+/** A Bezugsperson as read from one row (a slot of it), before it is checked. */
+interface ContactDraft {
+  label: string
+  values: Record<ChildImportContactPart, string>
+  /** The relation the heading of the name column implies („Mutter“). */
+  impliedRelation: string
+  from: Source
+}
+
+/** Checks every row of the Hauptblatt with what the other sheets add (no writes): what would be created, or why not. */
+function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: IsoDate): { rows: CheckedRow[]; skipped: ChildImportSkippedRowDto[] } {
   const questions = importQuestions(db, facilityId)
-  const columns = checkedInput(input, questions)
+  const sheets = checkedInput(raw, questions)
+  const main = raw.main
+  const mainSheet = sheets[main]!
   const groups = new Map(listGroups(db, facilityId).map(group => [foldName(group.name), group.id]))
   const careTypes = new Map(listCareTypes(db, facilityId).map(careType => [foldName(careType.name), careType.id]))
   const existing = new Set(db.select({ firstName: children.firstName, lastName: children.lastName, birthDate: children.birthDate })
     .from(children).where(eq(children.facilityId, facilityId)).all()
     .map(row => childKey(row.firstName, row.lastName, row.birthDate)))
   const seen = new Map<string, number>()
+  const { matched, skipped } = matchRows(sheets, main, today)
+  const labels = new Map(childImportFields(questions).map(option => [option.key, option.label]))
+  const where = (source: Source) => `Blatt „${sheetName(sheets[source.sheet]!)}“, Zeile ${source.line}`
 
-  return input.rows.map((cells, index): CheckedRow => {
-    const line = input.lines?.[index] ?? index + 2
+  const rows = mainSheet.rows.map((_, index): CheckedRow => {
+    const own = sheetRow(sheets, main, index)
+    const line = own.line
+    const others = matched[index]!
     const problems: string[] = []
-    const value = (field: ChildImportField) => {
-      const column = columns.get(field)
-      return column === undefined ? '' : (cells[column] ?? '').normalize('NFC').trim()
+
+    // One value per field: the Hauptblatt's, filled up from the other sheets; two different values are a conflict.
+    const merged = new Map<ChildImportField, { value: string; from: Source }>()
+    const conflicts = new Set<ChildImportField>()
+    for (const row of [own, ...others]) {
+      for (const [field] of sheets[row.sheet]!.columns) {
+        if (field.startsWith('contact') || (row.sheet !== main && CHILD_IMPORT_KEY_FIELDS.includes(field))) continue
+        const value = row.value(field)
+        if (value === '') continue
+        const before = merged.get(field)
+        if (!before) merged.set(field, { value, from: { sheet: row.sheet, line: row.line } })
+        else if (!conflicts.has(field) && !sameValue(valueKind(field), before.value, value, today)) {
+          conflicts.add(field)
+          problems.push(`${labels.get(field) ?? field}: „${before.value}“ (${where(before.from)}) und „${value}“ (${where({ sheet: row.sheet, line: row.line })}) sind verschieden`)
+        }
+      }
     }
+    /** Where a value from another sheet comes from, for its message („ (Blatt „Gesundheit“, Zeile 4)“). */
+    const at = (field: ChildImportField) => {
+      const from = merged.get(field)?.from
+      return from && from.sheet !== main ? ` (${where(from)})` : ''
+    }
+    const value = (field: ChildImportField) => merged.get(field)?.value ?? ''
     const text = (field: ChildImportField, label: string, max: number) => {
       const result = value(field)
-      if (result.length > max) problems.push(tooLong(label, max))
+      if (result.length > max) problems.push(tooLong(label, max) + at(field))
       return result
     }
     const date = (field: ChildImportField, label: string) => {
-      const raw = value(field)
-      const parsed = parseImportDate(raw, today)
+      const rawDate = value(field)
+      const parsed = parseImportDate(rawDate, today)
       if (parsed === INVALID) {
-        problems.push(`${label} „${raw}“ ist kein Datum`)
+        problems.push(`${label} „${rawDate}“ ist kein Datum${at(field)}`)
         return null
       }
       return parsed
     }
 
-    // Stammdaten.
-    const split = splitFullName(value('fullName'))
-    const firstName = (columns.has('firstName') ? value('firstName') : split.firstName).replace(/\s+/g, ' ')
-    const lastName = (columns.has('lastName') ? value('lastName') : split.lastName).replace(/\s+/g, ' ')
+    // Stammdaten (name and birth date from the Hauptblatt only).
+    const { firstName, lastName } = rowNames(mainSheet, own)
     if (firstName === '') problems.push('Vorname fehlt')
     else if (firstName.length > 100) problems.push(tooLong('Vorname', 100))
     if (lastName === '') problems.push('Nachname fehlt')
@@ -263,52 +542,75 @@ function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: I
     if (birthDate !== null && birthDate > today) problems.push('Geburtsdatum liegt in der Zukunft')
     const genderRaw = value('gender')
     const gender = parseImportGender(genderRaw)
-    if (gender === INVALID) problems.push(`Geschlecht „${genderRaw}“: bitte Mädchen oder Junge (auch w oder m) oder leer lassen`)
+    if (gender === INVALID) problems.push(`Geschlecht „${genderRaw}“: bitte Mädchen oder Junge (auch w oder m) oder leer lassen${at('gender')}`)
     const place = [value('zip'), value('city')].filter(Boolean).join(' ')
     const address = value('address') || [value('street'), place].filter(Boolean).join(', ')
     if (address.length > 500) problems.push(tooLong('Adresse', 500))
     const entryDate = date('entryDate', 'Eintritt')
     const groupName = value('group')
     const groupId = groupName === '' ? null : groups.get(foldName(groupName)) ?? null
-    if (groupName !== '' && groupId === null) problems.push(`Gruppe „${groupName}“ gibt es in dieser Einrichtung nicht`)
+    if (groupName !== '' && groupId === null) problems.push(`Gruppe „${groupName}“ gibt es in dieser Einrichtung nicht${at('group')}`)
     const careTypeName = value('careType')
     const careTypeId = careTypeName === '' ? null : careTypes.get(foldName(careTypeName)) ?? null
-    if (careTypeName !== '' && careTypeId === null) problems.push(`Betreuungsform „${careTypeName}“ gibt es in dieser Einrichtung nicht`)
+    if (careTypeName !== '' && careTypeId === null) problems.push(`Betreuungsform „${careTypeName}“ gibt es in dieser Einrichtung nicht${at('careType')}`)
     const note = text('note', 'Notiz', 2000)
 
-    // Bezugspersonen: one for each slot with any value.
-    const contacts: ChildContactInput[] = []
-    for (let slot = 1; slot <= L.maxContacts; slot++) {
-      const label = contactGroupLabel(slot)
-      const part = (name: Parameters<typeof contactField>[1]) => contactField(slot, name)
-      const parts = ['name', 'relation', 'phoneHome', 'phoneMobile', 'phoneWork', 'email', 'mayPickUp', 'isGuardian'] as const
-      if (parts.every(name => value(part(name)) === '')) continue
-      const name = text(part('name'), `${label}: Name`, 100).replace(/\s+/g, ' ')
+    // Bezugspersonen: one for each slot of a row with any value – the Hauptblatt's first, then each row of the other
+    // sheets; the same name twice is one person (its values filled up, two different values a conflict).
+    const drafts: ContactDraft[] = []
+    for (const row of [own, ...others]) {
+      const sheet = sheets[row.sheet]!
+      for (let slot = 1; slot <= L.maxContacts; slot++) {
+        const values = Object.fromEntries(CONTACT_PARTS.map(part => [part, row.value(contactField(slot, part))])) as ContactDraft['values']
+        if (CONTACT_PARTS.every(part => values[part] === '')) continue
+        const nameColumn = sheet.columns.get(contactField(slot, 'name'))
+        const from = { sheet: row.sheet, line: row.line }
+        const label = row.sheet === main ? contactGroupLabel(slot) : `Bezugsperson (${where(from)})`
+        const draft: ContactDraft = { label, values, impliedRelation: nameColumn === undefined ? '' : relationOfHeading(sheet.headings[nameColumn] ?? ''), from }
+        const same = values.name === '' ? undefined : drafts.find(earlier => earlier.values.name !== '' && foldName(earlier.values.name) === foldName(values.name))
+        if (!same) {
+          drafts.push(draft)
+          continue
+        }
+        for (const part of CONTACT_PARTS) {
+          const next = values[part]
+          if (next === '') continue
+          const before = same.values[part]
+          if (before === '') same.values[part] = next
+          else if (!sameValue(CONTACT_FLAGS.has(part) ? 'yesNo' : 'text', before, next, today)) {
+            problems.push(`Bezugsperson „${same.values.name}“: ${CONTACT_WORDS[part]} „${before}“ (${where(same.from)}) und „${next}“ (${where(from)}) sind verschieden`)
+          }
+        }
+        if (same.impliedRelation === '') same.impliedRelation = draft.impliedRelation
+      }
+    }
+    if (drafts.length > L.maxContactsPerChild) problems.push(`Mehr als ${L.maxContactsPerChild} Bezugspersonen`)
+    const contacts: ChildContactInput[] = drafts.map(({ label, values, impliedRelation }) => {
+      const limited = (part: ChildImportContactPart, max: number) => {
+        if (values[part].length > max) problems.push(tooLong(`${label}: ${CONTACT_WORDS[part]}`, max))
+        return values[part]
+      }
+      const name = limited('name', 100).replace(/\s+/g, ' ')
       if (name === '') problems.push(`${label}: Name fehlt`)
-      const nameColumn = columns.get(part('name'))
-      const relation = text(part('relation'), `${label}: Beziehung`, 100)
-        || (nameColumn === undefined ? '' : relationOfHeading(input.headings[nameColumn] ?? ''))
-      const flag = (name: 'mayPickUp' | 'isGuardian', word: string) => {
-        const raw = value(part(name))
-        const parsed = parseYesNo(raw)
-        if (parsed === INVALID) problems.push(yesNo(`${label}: ${word}`, raw))
+      const flag = (part: 'mayPickUp' | 'isGuardian') => {
+        const parsed = parseYesNo(values[part])
+        if (parsed === INVALID) problems.push(yesNo(`${label}: ${CONTACT_WORDS[part]}`, values[part]))
         return parsed === true
       }
-      const email = value(part('email'))
-      const contactNote = email === '' ? '' : `E-Mail: ${email}`
+      const contactNote = values.email === '' ? '' : `E-Mail: ${values.email}`
       if (contactNote.length > 1000) problems.push(tooLong(`${label}: E-Mail`, 1000 - 'E-Mail: '.length))
-      contacts.push({
-        name, relation,
-        phoneHome: text(part('phoneHome'), `${label}: Telefon`, 50),
-        phoneMobile: text(part('phoneMobile'), `${label}: Handy`, 50),
-        phoneWork: text(part('phoneWork'), `${label}: Telefon Arbeit`, 50),
-        isGuardian: flag('isGuardian', 'Sorgeberechtigt'),
-        mayPickUp: flag('mayPickUp', 'Abholberechtigt'),
+      return {
+        name, relation: limited('relation', 100) || impliedRelation,
+        phoneHome: limited('phoneHome', 50),
+        phoneMobile: limited('phoneMobile', 50),
+        phoneWork: limited('phoneWork', 50),
+        isGuardian: flag('isGuardian'),
+        mayPickUp: flag('mayPickUp'),
         emergencyRank: null, contactBan: false, contactBanNote: '', note: contactNote,
-      })
-    }
+      }
+    })
 
-    // Gesundheit: only when a column of it holds a value.
+    // Gesundheit: only when a field of it holds a value.
     let health: ChildHealthSaveInput | null = null
     const healthFields = ['allergies', 'pediatricianName', 'pediatricianPhone', 'measlesProof', 'measlesProofDate', 'medications'] as const
     if (healthFields.some(field => value(field) !== '')) {
@@ -323,7 +625,7 @@ function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: I
           measlesProofDate ??= asDate
         }
         else {
-          problems.push(yesNo('Masernschutz', proofRaw))
+          problems.push(yesNo('Masernschutz', proofRaw) + at('measlesProof'))
           measlesProof = null
         }
       }
@@ -340,14 +642,22 @@ function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: I
     // Einwilligungen: ja/nein per question; empty = keine Angabe.
     const consents: ConsentAnswerInput[] = []
     for (const question of questions) {
-      const raw = value(`consent:${question.id}`)
-      const parsed = parseYesNo(raw)
-      if (parsed === INVALID) problems.push(yesNo(`Einwilligung „${question.short.trim() || question.text.trim()}“`, raw))
+      const field = `consent:${question.id}`
+      const rawAnswer = value(field)
+      const parsed = parseYesNo(rawAnswer)
+      if (parsed === INVALID) problems.push(yesNo(`Einwilligung „${question.short.trim() || question.text.trim()}“`, rawAnswer) + at(field))
       else if (parsed !== null) consents.push({ questionId: question.id, value: parsed })
     }
 
+    const filled = [
+      ...(address ? ['Adresse'] : []), ...(note ? ['Notiz'] : []),
+      ...(health?.allergies ? ['Allergien'] : []), ...(health?.pediatricianName || health?.pediatricianPhone ? ['Kinderarzt'] : []),
+      ...(health && health.measlesProof !== null ? ['Masernschutz'] : []), ...(health?.medications ? ['Medikamente'] : []),
+      ...(consents.length > 0 ? [consents.length === 1 ? '1 Einwilligung' : `${consents.length} Einwilligungen`] : []),
+    ]
     const row: CheckedRow = {
       index, line, name: `${firstName} ${lastName}`.trim() || '(ohne Namen)', birthDate, group: groupName, contacts: contacts.length,
+      filled, sheets: [...new Set(others.map(other => sheetName(sheets[other.sheet]!)))],
       status: problems.length > 0 ? 'error' : 'ok', problems, notes: [], planned: null,
     }
     if (row.status === 'error') return row
@@ -369,6 +679,7 @@ function checkRows(db: Db, facilityId: number, input: ChildImportInput, today: I
     }
     return row
   })
+  return { rows, skipped }
 }
 
 // ---- creating -------------------------------------------------------------------
@@ -418,13 +729,16 @@ const WOULD_DEREGISTER = SERVICE_REASONS.would_deregister!
 const TRIAL_RUN = Symbol('trial run')
 
 /**
- * The preview: every row checked, then the creatable ones created in a transaction that is always rolled back (a
- * trial run through the real services, so the preview finds what „Übernehmen“ would refuse – e.g. a child whose
- * school start has passed). Nothing is kept.
+ * The preview: every child of the Hauptblatt checked with what the other sheets add, then the creatable ones created in
+ * a transaction that is always rolled back (a trial run through the real services, so the preview finds what
+ * „Übernehmen“ would refuse – e.g. a child whose school start has passed). Nothing is kept. `skipped`: the rows of
+ * the other sheets that match no child or several.
  */
-export function previewChildImport(db: Db, actor: ChildActor, facilityId: number, input: ChildImportInput, now: Date = new Date()): ChildImportPreviewDto {
+export function previewChildImport(
+  db: Db, actor: ChildActor, facilityId: number, input: ChildImportInput | ChildImportTableInput, now: Date = new Date(),
+): ChildImportPreviewDto {
   const today = todayIso(now)
-  const rows = checkRows(db, facilityId, input, today)
+  const { rows, skipped } = checkRows(db, facilityId, sheetsOf(input), today)
   try {
     db.transaction((tx) => {
       const created = new Map<number, CheckedRow>()
@@ -449,25 +763,27 @@ export function previewChildImport(db: Db, actor: ChildActor, facilityId: number
   catch (error) {
     if (error !== TRIAL_RUN) throw error
   }
-  return { rows: rows.map(({ planned: _, ...row }) => (row.status === 'ok' ? row : { ...row, notes: [] })) }
+  return { rows: rows.map(({ planned: _, ...row }) => (row.status === 'ok' ? row : { ...row, notes: [] })), skipped }
 }
 
 /**
- * „Übernehmen“: the rows `include` names (indexes into the rows) are checked again and created in one transaction;
- * the facility's assignment is remembered and `onCreated` runs in the same transaction (the access log entry). A row
- * that is not creatable (any more) – an error, a duplicate, a refusal of a service – undoes the whole import (409
- * child_import_row_failed with its line and reason): nothing is created, the preview is to be checked again. Without a
- * row: 400 child_import_nothing.
+ * „Übernehmen“: the children `include` names (indexes into the rows of the Hauptblatt) are checked again – with the rows
+ * of the other sheets – and created in one transaction; the facility's assignment is remembered and `onCreated` runs in
+ * the same transaction (the access log entry). A row that is not creatable (any more) – an error, a duplicate, a
+ * refusal of a service – undoes the whole import (409 child_import_row_failed with its line and reason): nothing is
+ * created, the preview is to be checked again. Without a row: 400 child_import_nothing.
  */
 export function commitChildImport(
-  db: Db, actor: ChildActor, facilityId: number, input: ChildImportInput & { include: number[] }, now: Date = new Date(),
+  db: Db, actor: ChildActor, facilityId: number, body: (ChildImportInput | ChildImportTableInput) & { include: number[] }, now: Date = new Date(),
   onCreated?: (tx: Db, created: number) => void,
 ): ChildImportResultDto {
   const today = todayIso(now)
-  const include = new Set(input.include)
+  const input = sheetsOf(body)
+  const include = new Set(body.include)
   if (include.size === 0) throw new ServiceError(400, 'child_import_nothing')
-  if ([...include].some(index => !Number.isInteger(index) || index < 0 || index >= input.rows.length)) throw new ServiceError(400, 'invalid_input')
-  const rows = checkRows(db, facilityId, input, today).filter(row => include.has(row.index))
+  const mainRows = input.sheets[input.main]?.rows.length ?? 0
+  if ([...include].some(index => !Number.isInteger(index) || index < 0 || index >= mainRows)) throw new ServiceError(400, 'invalid_input')
+  const rows = checkRows(db, facilityId, input, today).rows.filter(row => include.has(row.index))
   return db.transaction((tx) => {
     const created = new Map<number, CheckedRow>()
     for (const row of rows) {
@@ -482,7 +798,7 @@ export function commitChildImport(
     }
     const leaving = leavingRows(tx, facilityId, created, today)[0]
     if (leaving) throw new ServiceError(409, 'child_import_row_failed', { line: leaving.line, reason: WOULD_DEREGISTER })
-    rememberMapping(tx, facilityId, input.headings, input.mapping, today)
+    rememberMapping(tx, facilityId, input.sheets, today)
     onCreated?.(tx, created.size)
     return { created: created.size, planned: rows.filter(row => row.planned!.master.entryDate === null).length }
   })

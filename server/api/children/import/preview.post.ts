@@ -5,9 +5,9 @@ import { childImportPreviewSchema } from '../../../schemas'
 import { previewChildImport } from '../../../services/childImport'
 
 /**
- * „Kinder übernehmen“, step 3: checks the rows against the assignment and tries them in a transaction that is rolled
- * back – nothing is kept; the write-ahead log is folded afterwards (also after an error), so no page of the trial stays in it. Leitung and
- * Träger in the office (children.manage), never at the tablet.
+ * „Kinder übernehmen“, step 3: checks the children of the Hauptblatt with the rows of the other sheets and tries them
+ * in a transaction that is rolled back – nothing is kept; the write-ahead log is folded afterwards (also after an
+ * error), so no page of the trial stays in it. Leitung and Träger in the office (children.manage), never at the tablet.
  */
 export default defineServiceHandler(async (event) => {
   const actor = await requireChildPermission(event, 'children.manage', { office: true })

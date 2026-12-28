@@ -2,14 +2,14 @@ import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
-import type { XlsxLimits, XlsxRow } from './xlsxReader.mjs'
+import type { XlsxLimits, XlsxSheet } from './xlsxReader.mjs'
 import { ServiceError } from './errors'
 
-export type { XlsxLimits, XlsxRow } from './xlsxReader.mjs'
+export type { XlsxLimits, XlsxRow, XlsxSheet } from './xlsxReader.mjs'
 export { isDateFormatCode, isZip } from './xlsxReader.mjs'
 
 /**
- * „Kinder übernehmen“: the first worksheet of an uploaded Excel file, read by server/lib/xlsxReader.mjs (ZIP and XML
+ * „Kinder übernehmen“: the worksheets of an uploaded Excel file, read by server/lib/xlsxReader.mjs (ZIP and XML
  * read defensively in one forward pass, see there) in a **worker thread** (server/lib/xlsxWorker.mjs), so a file that is
  * slow or big to read never holds up the server:
  * - the worker is stopped after `timeoutMs` (422 child_import_file_slow) and its JS heap is capped (`heapMb`; over it the
@@ -67,16 +67,16 @@ function reportFailure(what: string): void {
 }
 
 /**
- * The rows of the first worksheet with at least one value (see readXlsxSheet in xlsxReader.mjs), read in a worker
- * thread within `run`. Refusals of the reader come as ServiceErrors with its codes (child_import_file_broken,
- * child_import_file_protected, child_import_too_big, child_import_too_many_rows/_columns, child_import_cell_too_long).
+ * The worksheets with their rows (see readXlsxWorkbook in xlsxReader.mjs), read in a worker thread within `run`.
+ * Refusals of the reader come as ServiceErrors with its codes (child_import_file_broken, child_import_file_protected,
+ * child_import_too_big, child_import_too_many_sheets); a limit of one sheet is that sheet's `problem`.
  */
-export async function readXlsxRows(data: Buffer, limits: XlsxLimits, run: XlsxRunLimits = XLSX_RUN_LIMITS): Promise<XlsxRow[]> {
+export async function readXlsxSheets(data: Buffer, limits: XlsxLimits, run: XlsxRunLimits = XLSX_RUN_LIMITS): Promise<XlsxSheet[]> {
   if (running) throw new ServiceError(429, 'child_import_busy')
   const file = workerFile()
   running = true
   try {
-    return await new Promise<XlsxRow[]>((resolvePromise, reject) => {
+    return await new Promise<XlsxSheet[]>((resolvePromise, reject) => {
       // A copy of its own, moved (not cloned) into the worker.
       const copy = new Uint8Array(data)
       const worker = new Worker(file, {
@@ -89,12 +89,12 @@ export async function readXlsxRows(data: Buffer, limits: XlsxLimits, run: XlsxRu
       worker.stdout.resume()
       worker.stderr.resume()
       let settled = false
-      const finish = (error: ServiceError | null, rows?: XlsxRow[]) => {
+      const finish = (error: ServiceError | null, sheets?: XlsxSheet[]) => {
         if (settled) return
         settled = true
         clearTimeout(timer)
         if (error) reject(error)
-        else resolvePromise(rows!)
+        else resolvePromise(sheets!)
       }
       // Over time: stopped; the answer comes once the worker has really ended ('exit'), so the next file waits for it.
       let timedOut = false
@@ -102,10 +102,10 @@ export async function readXlsxRows(data: Buffer, limits: XlsxLimits, run: XlsxRu
         timedOut = true
         void worker.terminate()
       }, run.timeoutMs)
-      worker.once('message', (message: { rows?: XlsxRow[]; error?: { status: number; code: string; details?: Record<string, unknown>; unexpected?: string } }) => {
+      worker.once('message', (message: { sheets?: XlsxSheet[]; error?: { status: number; code: string; details?: Record<string, unknown>; unexpected?: string } }) => {
         if (timedOut) return
         if (message.error?.unexpected) reportFailure(message.error.unexpected)
-        if (message.rows) finish(null, message.rows)
+        if (message.sheets) finish(null, message.sheets)
         else finish(new ServiceError(message.error?.status ?? 400, message.error?.code ?? 'child_import_file_broken', message.error?.details))
       })
       // Over the heap limit (ERR_WORKER_OUT_OF_MEMORY) or any other crash.

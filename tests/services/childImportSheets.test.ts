@@ -1,0 +1,293 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { Db } from '../../server/db/client'
+import { children } from '../../server/db/schema'
+import type { ChildActor } from '../../server/lib/childViewer'
+import { ServiceError } from '../../server/lib/errors'
+import { readSetting } from '../../server/services/appSettings'
+import { commitChildImport, previewChildImport, readChildImportFile, rememberedMapping } from '../../server/services/childImport'
+import { getChild } from '../../server/services/children'
+import type { ChildImportInput, ChildImportSheetInput } from '../../shared/domain/childImport'
+import { questionId } from '../helpers/consents'
+import { addChild, addUser, asChildViewer, createTestDb } from '../helpers/fixtures'
+import { testWorkbook } from '../helpers/xlsx'
+
+/**
+ * „Kinder übernehmen“ with several sheets (server/services/childImport.ts): every sheet of a workbook read and offered,
+ * the rows of the other sheets matched to the children of the Hauptblatt by Kind-Nummer or by name (and birth date),
+ * several rows of an „Eltern“ sheet as several Bezugspersonen, different values for the same field as a conflict, rows
+ * without a child (or with several) skipped and named, the assignment remembered per sheet.
+ */
+const NOW = new Date('2026-12-28T09:00:00.000Z')
+const TODAY = '2026-12-28'
+
+function failure(run: () => unknown): { status: number; code: string; details?: Record<string, unknown> } | null {
+  try {
+    run()
+    return null
+  }
+  catch (error) {
+    if (!(error instanceof ServiceError)) throw error
+    return { status: error.statusCode, code: error.code, ...(error.details ? { details: error.details } : {}) }
+  }
+}
+
+async function failed(run: () => Promise<unknown>): Promise<{ status: number; code: string; details?: Record<string, unknown> } | null> {
+  try {
+    await run()
+    return null
+  }
+  catch (error) {
+    if (!(error instanceof ServiceError)) throw error
+    return { status: error.statusCode, code: error.code, ...(error.details ? { details: error.details } : {}) }
+  }
+}
+
+/** A sheet of the input: its headings with their fields (null: „nicht übernehmen“), its rows from line 2. */
+function sheet(name: string, columns: [string, string | null][], rows: string[][]): ChildImportSheetInput {
+  return {
+    name, headings: columns.map(([heading]) => heading), mapping: columns.map(([, field]) => field),
+    rows: rows.map(row => [...row, ...Array(columns.length - row.length).fill('')]), lines: rows.map((_, index) => index + 2),
+  }
+}
+
+const MAIN = sheet('Stammdaten', [['Kind-Nr.', 'childNumber'], ['Vorname', 'firstName'], ['Nachname', 'lastName'], ['Geburtsdatum', 'birthDate'], ['Eintritt', 'entryDate']], [
+  ['7', 'Mia', 'Sonne', '03.05.2021', '01.09.2024'],
+  ['8', 'Ben', 'Mond', '10.01.2022', '01.09.2025'],
+  ['9', 'Lea', 'Stern', '02.02.2021', '01.09.2024'],
+])
+const PARENTS = sheet('Eltern', [
+  ['Kind-Nr.', 'childNumber'], ['Name', 'contact1.name'], ['Beziehung', 'contact1.relation'], ['Telefon', 'contact1.phoneHome'],
+  ['Abholberechtigt', 'contact1.mayPickUp'], ['E-Mail', 'contact1.email'],
+], [
+  ['7', 'Anna Sonne', 'Mutter', '06221 1', 'ja', 'anna@example.org'],
+  ['7', 'Bernd Sonne', 'Vater', '06221 2', 'nein'],
+  ['007', 'Oma Sonne', 'Großmutter', '', 'ja'],
+  ['8', 'Carla Mond', 'Mutter', '0170 3', 'ja'],
+  ['12', 'Niemand', '', '0170 9'],
+  ['', 'Ohne Nummer'],
+])
+
+describe('reading a workbook with several sheets', () => {
+  let db: Db
+  beforeEach(() => {
+    db = createTestDb()
+  })
+
+  it('lists every sheet with its table and its own suggestion; a sheet of Bezugspersonen gets the contact fields', async () => {
+    const file = await readChildImportFile(db, 1, {
+      filename: 'kinder.xlsx',
+      data: testWorkbook([
+        { name: 'Stammdaten', rows: [['Kind-Nr.', 'Vorname', 'Nachname', 'Geburtsdatum'], [7, 'Mia', 'Sonne', '03.05.2021']] },
+        { name: 'Eltern', rows: [['Kind-Nr.', 'Name', 'Telefon', 'Handy', 'Beziehung', 'Abholberechtigt'], [7, 'Anna Sonne', '06221 1', '', 'Mutter', 'ja'], [7, 'Bernd Sonne']] },
+        { name: 'Gesundheit', rows: [['Vorname', 'Nachname', 'Allergien', 'Kinderarzt'], ['Mia', 'Sonne', 'Nüsse', 'Dr. Wolf']] },
+        { name: 'Auswahl', hidden: true, rows: [['Gruppen', 'Formen'], ['Bären', 'Ganztags']] },
+        { name: 'Notizen', rows: [['nur eine Zelle']] },
+      ]),
+    }, NOW)
+    expect(file.workbook).toBe(true)
+    expect(file.sheets.map(entry => [entry.name, entry.hidden, entry.rows.length, entry.unusable])).toEqual([
+      ['Stammdaten', false, 1, null], ['Eltern', false, 2, null], ['Gesundheit', false, 1, null], ['Auswahl', true, 1, null], ['Notizen', false, 0, null],
+    ])
+    expect(file.sheets[0]!.mapping).toEqual(['childNumber', 'firstName', 'lastName', 'birthDate'])
+    expect(file.sheets[1]!.mapping).toEqual(['childNumber', 'contact1.name', 'contact1.phoneHome', 'contact1.phoneMobile', 'contact1.relation', 'contact1.mayPickUp'])
+    expect(file.sheets[2]!.mapping).toEqual(['firstName', 'lastName', 'allergies', 'pediatricianName'])
+    expect(file.sheets[1]!.rows).toEqual([['7', 'Anna Sonne', '06221 1', '', 'Mutter', 'ja'], ['7', 'Bernd Sonne', '', '', '', '']])
+  })
+
+  it('lists a sheet over its own limit as not to be taken, and refuses the file only when no sheet is left', async () => {
+    const long = Array.from({ length: 2001 }, (_, index) => [`Plz ${index}`, 'Ort'])
+    const file = await readChildImportFile(db, 1, {
+      filename: 'k.xlsx',
+      data: testWorkbook([{ name: 'Kinder', rows: [['Vorname', 'Nachname'], ['Mia', 'Sonne']] }, { name: 'Postleitzahlen', rows: [['PLZ', 'Ort'], ...long] }]),
+    }, NOW)
+    expect(file.sheets.map(entry => [entry.name, entry.rows.length, entry.unusable])).toEqual([['Kinder', 1, null], ['Postleitzahlen', 0, 'Zu viele Zeilen (höchstens 2000)']])
+    expect(await failed(() => readChildImportFile(db, 1, { filename: 'k.xlsx', data: testWorkbook([{ name: 'Postleitzahlen', rows: [['PLZ', 'Ort'], ...long] }]) })))
+      .toEqual({ status: 413, code: 'child_import_too_many_rows', details: { max: 2000 } })
+    expect(await failed(() => readChildImportFile(db, 1, { filename: 'k.xlsx', data: testWorkbook([{ name: 'A', rows: [['Vorname', 'Nachname']] }, { name: 'B', rows: [] }]) })))
+      .toEqual({ status: 422, code: 'child_import_no_rows' })
+    expect(await failed(() => readChildImportFile(db, 1, {
+      filename: 'k.xlsx', data: testWorkbook(Array.from({ length: 21 }, (_, index) => ({ name: `Blatt ${index}`, rows: [['a', 'b'], ['c', 'd']] }))),
+    }))).toEqual({ status: 413, code: 'child_import_too_many_sheets', details: { max: 20 } })
+  })
+})
+
+describe('children from several sheets', () => {
+  let db: Db
+  let admin: ChildActor
+  let sunscreen: number
+  beforeEach(() => {
+    db = createTestDb()
+    admin = asChildViewer(addUser(db, 'leitung', 'admin'))
+    sunscreen = questionId(db, 1, 'mayApplySunscreen')
+  })
+  const input = (...sheets: ChildImportSheetInput[]): ChildImportInput => ({ sheets, main: 0 })
+  const preview = (data: ChildImportInput) => previewChildImport(db, admin, 1, data, NOW)
+  const commit = (data: ChildImportInput, include: number[]) => commitChildImport(db, admin, 1, { ...data, include }, NOW)
+  const created = () => db.select().from(children).all().map(row => getChild(db, admin, row.id, TODAY))
+
+  it('matches the rows of an „Eltern“ sheet by Kind-Nummer: each row is a Bezugsperson, in order; the number is not stored', () => {
+    const result = preview(input(MAIN, PARENTS))
+    expect(result.rows.map(row => [row.name, row.status, row.contacts, row.sheets])).toEqual([
+      ['Mia Sonne', 'ok', 3, ['Eltern']], ['Ben Mond', 'ok', 1, ['Eltern']], ['Lea Stern', 'ok', 0, []],
+    ])
+    expect(result.skipped).toEqual([
+      { sheet: 'Eltern', line: 6, kind: 'none', reason: 'Kind-Nummer „12“ steht nicht im Hauptblatt' },
+      { sheet: 'Eltern', line: 7, kind: 'none', reason: 'Ohne Kind-Nummer und ohne Vor- und Nachnamen des Kindes' },
+    ])
+    expect(commit(input(MAIN, PARENTS), [0, 1, 2])).toEqual({ created: 3, planned: 0 })
+    const [mia, ben, lea] = created()
+    expect(mia!.contacts.map(contact => [contact.name, contact.relation, contact.phoneHome, contact.mayPickUp, contact.note])).toEqual([
+      ['Anna Sonne', 'Mutter', '06221 1', true, 'E-Mail: anna@example.org'],
+      ['Bernd Sonne', 'Vater', '06221 2', false, ''],
+      ['Oma Sonne', 'Großmutter', '', true, ''],
+    ])
+    expect(ben!.contacts.map(contact => contact.name)).toEqual(['Carla Mond'])
+    expect(lea!.contacts).toEqual([])
+    expect(mia!.master).toMatchObject({ firstName: 'Mia', lastName: 'Sonne', birthDate: '2021-05-03', note: '', address: '' })
+    expect(JSON.stringify(db.select().from(children).all())).not.toContain('"7"')
+  })
+
+  it('matches by first and last name, narrowed by the birth date; skips rows of no child and rows of several', () => {
+    const twins = sheet('Stammdaten', [['Vorname', 'firstName'], ['Nachname', 'lastName'], ['Geburtsdatum', 'birthDate']], [
+      ['Mia', 'Sonne', '03.05.2021'], ['Mia', 'Sonne', '04.06.2022'], ['Ben', 'Mond', '10.01.2022'],
+    ])
+    const health = sheet('Gesundheit', [['Vorname', 'firstName'], ['Nachname', 'lastName'], ['Geb.', 'birthDate'], ['Allergien', 'allergies'], ['Sonnenschutz', `consent:${sunscreen}`]], [
+      ['mia', ' SONNE ', '2021-05-03', 'Nüsse', 'ja'],
+      ['Mia', 'Sonne', '', 'Milch'],
+      ['Mia', 'Sonne', '01.01.2020', 'Ei'],
+      ['Ben', 'Mond', '', '', 'x'],
+      ['Kai', 'Wind', '', 'Soja'],
+      ['Ben', 'Mond', '31.02.2022'],
+    ])
+    const result = preview(input(twins, health))
+    expect(result.rows.map(row => [row.name, row.birthDate, row.status, row.filled])).toEqual([
+      ['Mia Sonne', '2021-05-03', 'ok', ['Allergien', '1 Einwilligung']],
+      ['Mia Sonne', '2022-06-04', 'ok', []],
+      ['Ben Mond', '2022-01-10', 'ok', ['1 Einwilligung']],
+    ])
+    expect(result.skipped.map(row => [row.line, row.kind, row.reason])).toEqual([
+      [3, 'several', 'Passt zu mehreren Kindern im Hauptblatt (Zeilen 2, 3) – bitte eine Kind-Nummer oder das Geburtsdatum dazunehmen'],
+      [4, 'none', 'Mia Sonne steht im Hauptblatt mit einem anderen Geburtsdatum'],
+      [6, 'none', 'Kai Wind steht nicht im Hauptblatt'],
+      [7, 'none', 'Geburtsdatum „31.02.2022“ ist kein Datum'],
+    ])
+    commit(input(twins, health), [0, 2])
+    const [mia, ben] = created()
+    expect(mia!.health).toMatchObject({ allergies: 'Nüsse' })
+    expect(mia!.consents[sunscreen]).toBe(true)
+    expect(ben!.consents[sunscreen]).toBe(true)
+  })
+
+  it('takes a name written in one column on the other sheet, and refuses a Kind-Nummer whose name does not fit', () => {
+    const notes = sheet('Notizen', [['Nr. Kind', 'childNumber'], ['Kind', 'fullName'], ['Bemerkung', 'note']], [
+      ['8', 'Mond, Ben', 'mag Nudeln'], ['9', 'Mia Sonne', 'falsches Kind'],
+    ])
+    const result = preview(input(MAIN, notes))
+    expect(result.rows.map(row => [row.name, row.filled])).toEqual([['Mia Sonne', []], ['Ben Mond', ['Notiz']], ['Lea Stern', []]])
+    expect(result.skipped).toEqual([{ sheet: 'Notizen', line: 3, kind: 'none', reason: 'Kind-Nummer „9“ ist im Hauptblatt Lea Stern, hier steht Mia Sonne' }])
+  })
+
+  it('marks different values for the same field of a child red, with both places; equal or empty values are fine', () => {
+    const main = sheet('Stammdaten', [
+      ['Kind-Nr.', 'childNumber'], ['Vorname', 'firstName'], ['Nachname', 'lastName'], ['Geburtsdatum', 'birthDate'], ['Allergien', 'allergies'],
+      ['Mutter', 'contact1.name'], ['Tel. Mutter', 'contact1.phoneHome'],
+    ], [
+      ['7', 'Mia', 'Sonne', '03.05.2021', 'Nüsse', 'Anna Sonne', '06221 1'],
+      ['8', 'Ben', 'Mond', '10.01.2022', 'Milch', 'Carla Mond', '0170 3'],
+      ['9', 'Lea', 'Stern', '02.02.2021', '', 'Dora Stern'],
+    ])
+    const health = sheet('Gesundheit', [['Kind-Nr.', 'childNumber'], ['Allergien', 'allergies'], ['Masern', 'measlesProof'], ['Eintritt', 'entryDate']], [
+      ['7', 'nüsse ', 'ja', '01.09.2024'], ['7', '', 'x', '2024-09-01'], ['8', 'Ei'], ['9', 'Soja', 'ja'], ['9', '', 'nein'],
+    ])
+    const parents = sheet('Eltern', [['Kind-Nr.', 'childNumber'], ['Name', 'contact1.name'], ['Telefon', 'contact1.phoneHome'], ['Handy', 'contact1.phoneMobile']], [
+      ['7', 'anna sonne', '06221 1', '0170 1'], ['8', 'Carla Mond', '0170 4'], ['9', 'Dora Stern', '', '0170 5'],
+    ])
+    const result = preview(input(main, health, parents))
+    expect(result.rows.map(row => [row.name, row.status, row.problems, row.contacts])).toEqual([
+      ['Mia Sonne', 'ok', [], 1],
+      ['Ben Mond', 'error', [
+        'Allergien: „Milch“ (Blatt „Stammdaten“, Zeile 3) und „Ei“ (Blatt „Gesundheit“, Zeile 4) sind verschieden',
+        'Bezugsperson „Carla Mond“: Telefon „0170 3“ (Blatt „Stammdaten“, Zeile 3) und „0170 4“ (Blatt „Eltern“, Zeile 3) sind verschieden',
+      ], 1],
+      ['Lea Stern', 'error', [
+        'Masernschutz nachgewiesen (ja/nein): „ja“ (Blatt „Gesundheit“, Zeile 5) und „nein“ (Blatt „Gesundheit“, Zeile 6) sind verschieden',
+      ], 1],
+    ])
+    // The one Mia: the same person from both sheets, her values filled up.
+    commit(input(main, health, parents), [0])
+    const [mia] = created()
+    expect(mia!.contacts.map(contact => [contact.name, contact.phoneHome, contact.phoneMobile])).toEqual([['Anna Sonne', '06221 1', '0170 1']])
+    expect(mia!.health).toMatchObject({ allergies: 'Nüsse', measlesProof: true })
+    expect(mia!.master.entryDate).toBe('2024-09-01')
+    // A conflicting child chosen anyway undoes the whole import.
+    expect(failure(() => commit(input(main, health, parents), [1]))).toEqual({
+      status: 409, code: 'child_import_row_failed',
+      details: { line: 3, reason: 'Allergien: „Milch“ (Blatt „Stammdaten“, Zeile 3) und „Ei“ (Blatt „Gesundheit“, Zeile 4) sind verschieden' },
+    })
+    expect(created()).toHaveLength(1)
+  })
+
+  it('names the sheet and row of a wrong value from another sheet, and caps the Bezugspersonen of a child', () => {
+    const extra = sheet('Gesundheit', [['Kind-Nr.', 'childNumber'], ['Masernschutz', 'measlesProof'], ['Gruppe', 'group']], [['8', 'vielleicht', 'Füchse']])
+    const many = sheet('Eltern', [['Kind-Nr.', 'childNumber'], ['Name', 'contact1.name']], Array.from({ length: 11 }, (_, index) => ['9', `Person ${index}`]))
+    const rows = preview(input(MAIN, extra, many)).rows
+    expect(rows[1]!.problems).toEqual([
+      'Gruppe „Füchse“ gibt es in dieser Einrichtung nicht (Blatt „Gesundheit“, Zeile 2)',
+      'Masernschutz „vielleicht“: bitte ja oder nein (Blatt „Gesundheit“, Zeile 2)',
+    ])
+    expect(rows[2]!.problems).toEqual(['Mehr als 10 Bezugspersonen'])
+    const unnamed = sheet('Eltern', [['Kind-Nr.', 'childNumber'], ['Name', 'contact1.name'], ['Telefon', 'contact1.phoneHome']], [['7', '', '0170']])
+    expect(preview(input(MAIN, unnamed)).rows[0]!.problems).toEqual(['Bezugsperson (Blatt „Eltern“, Zeile 2): Name fehlt'])
+  })
+
+  it('takes any sheet as the Hauptblatt and refuses a sheet without a way to its child', () => {
+    // The Hauptblatt is the second sheet: Eltern rows match by number.
+    expect(preview({ sheets: [PARENTS, MAIN], main: 1 }).rows.map(row => row.contacts)).toEqual([3, 1, 0])
+    const noKey = sheet('Gesundheit', [['Allergien', 'allergies']], [['Nüsse']])
+    expect(failure(() => preview(input(MAIN, noKey)))).toEqual({ status: 400, code: 'child_import_sheet_unmatched', details: { sheet: 'Gesundheit' } })
+    // A Kind-Nummer only on the other sheet is no way to the child.
+    const mainWithout = { ...MAIN, mapping: MAIN.mapping.map(field => (field === 'childNumber' ? null : field)) }
+    expect(failure(() => preview(input(mainWithout, PARENTS)))).toEqual({ status: 400, code: 'child_import_sheet_unmatched', details: { sheet: 'Eltern' } })
+    // Without a name and birth date on the Hauptblatt, as before.
+    expect(failure(() => preview({ sheets: [MAIN, PARENTS], main: 1 }))).toEqual({ status: 400, code: 'child_import_mapping_incomplete' })
+    expect(failure(() => preview({ sheets: [MAIN], main: 1 }))).toEqual({ status: 400, code: 'invalid_input' })
+    expect(failure(() => preview({ sheets: [], main: 0 }))).toEqual({ status: 400, code: 'invalid_input' })
+    const twice = { ...PARENTS, mapping: PARENTS.mapping.map(field => (field === 'contact1.relation' ? 'contact1.name' : field)) }
+    expect(failure(() => preview(input(MAIN, twice)))).toEqual({ status: 400, code: 'child_import_mapping_invalid' })
+    expect(created()).toEqual([])
+  })
+
+  it('refuses more rows or cells than all sheets may have together', () => {
+    const big = (name: string) => sheet(name, [['Kind-Nr.', 'childNumber'], ['Name', 'contact1.name']], Array.from({ length: 2000 }, () => ['7', 'x']))
+    expect(failure(() => preview(input(MAIN, ...['A', 'B', 'C', 'D', 'E'].map(big))))).toEqual({ status: 413, code: 'child_import_too_big' })
+    // 8000 rows of the same person are one Bezugsperson.
+    expect(preview(input(MAIN, ...['A', 'B', 'C', 'D'].map(big))).rows[0]).toMatchObject({ status: 'ok', contacts: 1 })
+  })
+
+  it('remembers the assignment per sheet name and heading, and suggests it for the next workbook', async () => {
+    commit(input(MAIN, PARENTS), [0])
+    const stored = rememberedMapping(db, 1)
+    expect(stored).toMatchObject({ 'stammdaten|kindnr': 'childNumber', 'stammdaten|vorname': 'firstName', 'eltern|name': 'contact1.name', 'eltern|telefon': 'contact1.phoneHome' })
+    // Several sheets: no heading alone (it may mean something else on another sheet).
+    expect(Object.keys(stored).every(key => key.includes('|'))).toBe(true)
+    expect(readSetting(db, 'child_import_mapping:1')).not.toContain('Sonne')
+    const next = await readChildImportFile(db, 1, {
+      filename: 'neu.xlsx',
+      data: testWorkbook([
+        { name: 'Stammdaten', rows: [['Vorname', 'Nachname', 'Geburtsdatum', 'Kind-Nr.'], ['Kai', 'Wind', '01.01.2022', 1]] },
+        { name: 'ELTERN', rows: [['Telefon', 'Kind-Nr.', 'Name', 'Beziehung'], ['0170', 1, 'Eva Wind', 'Mutter']] },
+        { name: 'Sonstiges', rows: [['Name', 'Telefon'], ['Kai Wind', '0170']] },
+      ]),
+    }, NOW)
+    expect(next.sheets.map(entry => [entry.mapping, entry.remembered])).toEqual([
+      [['firstName', 'lastName', 'birthDate', 'childNumber'], true],
+      [['contact1.phoneHome', 'childNumber', 'contact1.name', 'contact1.relation'], true],
+      // Not a sheet of Bezugspersonen, not remembered: „Name“ is the child's.
+      [['fullName', null], false],
+    ])
+    // A workbook taken with one sheet is remembered by heading alone too (as a CSV file).
+    addChild(db, 1, { firstName: 'X', lastName: 'Y', birthDate: '2020-01-01' })
+    commit(input(sheet('Liste', [['Rufname', 'firstName'], ['Familienname', 'lastName'], ['Geboren', 'birthDate']], [['Ida', 'Berg', '01.02.2022']])), [0])
+    expect(rememberedMapping(db, 1)).toMatchObject({ rufname: 'firstName', 'liste|rufname': 'firstName' })
+  })
+})

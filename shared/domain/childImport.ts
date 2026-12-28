@@ -4,23 +4,32 @@ import type { IsoDate } from './types'
 
 /**
  * „Kinder übernehmen“ (docs/BETRIEB.md, Kinder aus einer Excel-Liste übernehmen): Leitung and Träger create many
- * children at once from an Excel list (.xlsx) or a CSV file, one row per child, the first row the headings. The file is
- * read on the server into a table (server/services/childImport.ts, server/lib/xlsx.ts) and never stored; each column is
- * assigned to a field of the record („wird zu …“), the rows are checked (preview) and then created in one go.
+ * children at once from an Excel list (.xlsx) or a CSV file, the first row of a sheet the headings. The file is read on
+ * the server into one table per sheet (server/services/childImport.ts, server/lib/xlsx.ts) and never stored; the user
+ * ticks the sheets to take, each column is assigned to a field of the record („wird zu …“). One sheet is the
+ * **Hauptblatt**: each of its rows is a child. The rows of the other sheets (e.g. „Eltern“, „Gesundheit“) are matched to
+ * their child by a Kind-Nummer or by name (and birth date) and merged into it; the children are checked (preview) and
+ * then created in one go.
  * This module holds what both sides need: the limits, the fields with their names and the headings they are suggested
- * for, and the reading of the values (dates, ja/nein, Mädchen/Junge).
+ * for, what each sheet's assignment needs, and the reading of the values (dates, ja/nein, Mädchen/Junge).
  */
 
 export const CHILD_IMPORT_LIMITS = {
   /** The uploaded file (the request may be a little larger: the multipart frame). */
   maxFileBytes: 5 * 1024 * 1024,
-  /** Children (rows below the headings). */
+  /** Rows below the headings of one sheet (the Hauptblatt: children). */
   maxRows: 2000,
+  /** Sheets of a workbook (all listed in the workbook, also hidden and empty ones). */
+  maxSheets: 20,
+  /** Rows below the headings of all sheets together. */
+  maxTotalRows: 10_000,
+  /** Cells (rows × columns) of all sheets together. */
+  maxTotalCells: 400_000,
   /** Columns with a heading or a value. */
   maxColumns: 100,
   /** Characters of one cell. */
   maxCellChars: 2000,
-  /** Characters of all cells together (the table is sent back with the preview and the import). */
+  /** Characters of all cells of all sheets together (the tables are sent back with the preview and the import). */
   maxTotalChars: 3_000_000,
   /** The JSON body of the preview and of the import (checked by Content-Length before it is read). */
   maxBodyBytes: 12 * 1024 * 1024,
@@ -28,8 +37,10 @@ export const CHILD_IMPORT_LIMITS = {
   maxZipEntries: 2000,
   maxEntryBytes: 20 * 1024 * 1024,
   maxUnpackedBytes: 60 * 1024 * 1024,
-  /** Bezugspersonen per child. */
+  /** Bezugspersonen per row (the fields Bezugsperson 1–3). */
   maxContacts: 3,
+  /** Bezugspersonen per child, from all its rows together. */
+  maxContactsPerChild: 10,
   /** Headings kept of the last assignment of a facility. */
   maxRemembered: 300,
 } as const
@@ -37,9 +48,14 @@ export const CHILD_IMPORT_LIMITS = {
 // ---- fields -------------------------------------------------------------------
 
 export const CHILD_IMPORT_MASTER_FIELDS = [
-  'firstName', 'lastName', 'fullName', 'birthDate', 'gender', 'address', 'street', 'zip', 'city', 'entryDate', 'group',
-  'careType', 'note',
+  'firstName', 'lastName', 'fullName', 'birthDate', 'childNumber', 'gender', 'address', 'street', 'zip', 'city', 'entryDate',
+  'group', 'careType', 'note',
 ] as const
+/**
+ * The fields that say which child a row is – on the Hauptblatt the child's name and birth date (stored), on the other
+ * sheets only to find the child (never merged into it). The Kind-Nummer is never stored.
+ */
+export const CHILD_IMPORT_KEY_FIELDS: readonly string[] = ['firstName', 'lastName', 'fullName', 'birthDate', 'childNumber']
 export const CHILD_IMPORT_CONTACT_PARTS = [
   'name', 'relation', 'phoneHome', 'phoneMobile', 'phoneWork', 'email', 'mayPickUp', 'isGuardian',
 ] as const
@@ -64,6 +80,7 @@ const MASTER_LABELS: Record<ChildImportMasterField, string> = {
   lastName: 'Nachname',
   fullName: 'Name (Vor- und Nachname in einer Spalte)',
   birthDate: 'Geburtsdatum',
+  childNumber: 'Kind-Nummer (nur zum Zuordnen)',
   gender: 'Geschlecht (Mädchen / Junge)',
   address: 'Adresse (ganz in einer Spalte)',
   street: 'Straße und Hausnummer',
@@ -173,6 +190,9 @@ const MASTER_SYNONYMS: Record<ChildImportMasterField, readonly string[]> = {
     'geburtsdatum', 'gebdatum', 'geburtstag', 'geboren', 'geborenam', 'geb', 'gebam', 'datumdergeburt', 'geburtsdatumkind',
     'birthday', 'dateofbirth',
   ],
+  childNumber: [
+    'kindnummer', 'kindnr', 'kindernummer', 'kindernr', 'nummerkind', 'nrkind', 'kindid', 'idkind', 'kinderid', 'nummerdeskindes',
+  ],
   gender: ['geschlecht', 'mw', 'wm', 'mwd', 'jungemaedchen', 'maedchenjunge', 'junge', 'maedchen'],
   address: ['adresse', 'anschrift', 'wohnadresse', 'anschriftkind', 'adressekind', 'wohnanschrift'],
   street: ['strasse', 'str', 'strassehausnummer', 'strasseundhausnummer', 'strassenr', 'strassehausnr', 'strassenrhausnr'],
@@ -206,8 +226,11 @@ const HEALTH_SYNONYMS: Record<ChildImportHealthField, readonly string[]> = {
 const PARENT_SLOTS: readonly [RegExp, number][] = [[/mutter|mama/, 1], [/vater|papa/, 2]]
 const PERSON_WORDS = /bezugsperson|kontaktperson|kontakt|elternteil|erziehungsberechtigter?|sorgeberechtigter?|abholperson|ansprechpartner(in)?|notfallkontakt|person/
 
-/** The Bezugsperson field a heading names („Tel. Mutter“, „Handy Vater“, „Bezugsperson 3 E-Mail“), or null. */
-function contactSuggestion(heading: string): ChildImportField | null {
+/**
+ * The Bezugsperson field a heading names („Tel. Mutter“, „Handy Vater“, „Bezugsperson 3 E-Mail“), or null. With
+ * `defaultSlot` (a sheet of Bezugspersonen) a heading without a person's word is that slot's („Telefon“, „Name“).
+ */
+function contactSuggestion(heading: string, defaultSlot = 0): ChildImportField | null {
   let slot = 0
   let rest = heading
   for (const [word, number] of PARENT_SLOTS) {
@@ -220,9 +243,16 @@ function contactSuggestion(heading: string): ChildImportField | null {
   if (slot === 0) {
     const person = PERSON_WORDS.exec(rest)
     const digit = /[1-9]/.exec(rest)
-    if (!person || !digit || Number(digit[0]) > CHILD_IMPORT_LIMITS.maxContacts) return null
-    slot = Number(digit[0])
-    rest = rest.replace(person[0], '').replace(digit[0], '')
+    if (person && digit && Number(digit[0]) <= CHILD_IMPORT_LIMITS.maxContacts) {
+      slot = Number(digit[0])
+      rest = rest.replace(person[0], '').replace(digit[0], '')
+    }
+    else if (defaultSlot > 0 && !digit) {
+      slot = defaultSlot
+      // „Sorgeberechtigt“ names the person and what it is: it stays the field.
+      if (person && !/sorge|erziehungsber/.test(person[0])) rest = rest.replace(person[0], '')
+    }
+    else return null
   }
   const part: ChildImportContactPart | null = /mail/.test(rest) ? 'email'
     : /handy|mobil/.test(rest) ? 'phoneMobile'
@@ -253,8 +283,8 @@ function consentSuggestion(heading: string, questions: readonly ChildImportQuest
   return candidates.length === 1 ? consentField(candidates[0]!.id) : null
 }
 
-/** The field a heading would become without a remembered assignment (null: none). */
-function suggestionFor(heading: string, questions: readonly ChildImportQuestion[], hasFirstName: boolean): ChildImportField | null {
+/** The field a heading would become by its words alone (null: none). */
+function wordSuggestion(heading: string, questions: readonly ChildImportQuestion[], hasFirstName: boolean): ChildImportField | null {
   if (heading === '') return null
   // „Name“ beside a „Vorname“ is the last name; alone it holds both.
   if (hasFirstName && ['name', 'namekind', 'namedeskindes', 'kindname'].includes(heading)) return 'lastName'
@@ -263,24 +293,55 @@ function suggestionFor(heading: string, questions: readonly ChildImportQuestion[
   return contactSuggestion(heading) ?? consentSuggestion(heading, questions)
 }
 
-/** The last assignment of a facility: folded heading → field ('' = „nicht übernehmen“ was chosen). */
+/**
+ * The field a heading would become without a remembered assignment (null: none). On a sheet of Bezugspersonen
+ * (isContactSheetName: „Eltern“, „Kontakte“ …) a heading without a person's word is Bezugsperson 1's – „Name“,
+ * „Telefon“, „Handy“, „Beziehung“ –, while the child's own columns („Vorname“, „Name Kind“, „Kind-Nr.“) stay the child's.
+ */
+function suggestionFor(heading: string, questions: readonly ChildImportQuestion[], hasFirstName: boolean, contactSheet: boolean): ChildImportField | null {
+  const byWords = wordSuggestion(heading, questions, hasFirstName)
+  if (contactSheet && heading !== '' && (byWords === null || (heading === 'name' && (byWords === 'fullName' || byWords === 'lastName')))) {
+    return contactSuggestion(heading, 1) ?? byWords
+  }
+  return byWords
+}
+
+/** Whether a sheet's name says it lists Bezugspersonen (one row per person): „Eltern“, „Kontakte“, „Abholberechtigte“ … */
+export function isContactSheetName(name: string): boolean {
+  return /eltern|bezugsperson|kontakt|abhol|sorgeber|erziehungsber|notfall|familie|mutter|vater/.test(foldHeading(name))
+}
+
+/** The key of a remembered heading of a sheet: folded sheet name and folded heading (neither holds a „|“). */
+export const sheetHeadingKey = (sheet: string, heading: string) => `${foldHeading(sheet)}|${foldHeading(heading)}`
+
+/**
+ * The last assignment of a facility: field per folded heading of a sheet (sheetHeadingKey, „eltern|telefon“) and per
+ * folded heading alone (a CSV file or a workbook taken with one sheet) – '' = „nicht übernehmen“ was chosen.
+ */
 export type RememberedMapping = Record<string, ChildImportField | ''>
 
 /**
- * The field each column is suggested for: the facility's last assignment of the same heading first (if that field
- * still exists), then by the heading's words. No field is suggested twice (the first column keeps it). `remembered`
- * says whether a remembered assignment was used.
+ * The field each column is suggested for: the facility's last assignment of the same heading on a sheet of the same
+ * name first, then of the same heading alone (if that field still exists), then by the heading's words. No field is
+ * suggested twice (the first column keeps it). `remembered` says whether a remembered assignment was used. `sheet`:
+ * the sheet's name ('' for a CSV file).
  */
 export function suggestChildImportMapping(
-  headings: readonly string[], questions: readonly ChildImportQuestion[], remembered: RememberedMapping = {},
+  headings: readonly string[], questions: readonly ChildImportQuestion[], remembered: RememberedMapping = {}, sheet = '',
 ): { mapping: (ChildImportField | null)[]; remembered: boolean } {
   const folded = headings.map(foldHeading)
   const valid = new Set(childImportFields(questions).map(option => option.key))
   const taken = new Set<ChildImportField>()
   const mapping: (ChildImportField | null)[] = folded.map(() => null)
+  /** The remembered field of a heading (undefined: none), of this sheet first. */
+  const memory = (index: number): ChildImportField | '' | undefined => {
+    const own = sheet === '' ? '' : sheetHeadingKey(sheet, headings[index]!)
+    if (own !== '' && Object.hasOwn(remembered, own)) return remembered[own]
+    return Object.hasOwn(remembered, folded[index]!) ? remembered[folded[index]!] : undefined
+  }
   let used = false
-  folded.forEach((heading, index) => {
-    const field = Object.hasOwn(remembered, heading) ? remembered[heading] : undefined
+  folded.forEach((_, index) => {
+    const field = memory(index)
     if (field && valid.has(field) && !taken.has(field)) {
       mapping[index] = field
       taken.add(field)
@@ -288,10 +349,11 @@ export function suggestChildImportMapping(
     }
   })
   const hasFirstName = folded.some(heading => MASTER_SYNONYMS.firstName.includes(heading))
+  const contactSheet = sheet !== '' && isContactSheetName(sheet)
   folded.forEach((heading, index) => {
     // A column the facility chose not to take over last time stays so.
-    if (mapping[index] !== null || (Object.hasOwn(remembered, heading) && remembered[heading] === '')) return
-    const field = suggestionFor(heading, questions, hasFirstName)
+    if (mapping[index] !== null || memory(index) === '') return
+    const field = suggestionFor(heading, questions, hasFirstName, contactSheet)
     if (field && !taken.has(field)) {
       mapping[index] = field
       taken.add(field)
@@ -312,6 +374,56 @@ export function missingImportFields(mapping: readonly (ChildImportField | null)[
   }
   if (!has('birthDate')) missing.push(MASTER_LABELS.birthDate)
   return missing
+}
+
+const hasNames = (mapping: readonly (ChildImportField | null)[]) =>
+  mapping.includes('fullName') || (mapping.includes('firstName') && mapping.includes('lastName'))
+
+/**
+ * How the rows of a sheet other than the Hauptblatt find their child: by the Kind-Nummer when both sheets have one,
+ * else by name (plus the birth date when both have it); null when the sheet has neither.
+ */
+export function sheetMatchMode(mapping: readonly (ChildImportField | null)[], main: readonly (ChildImportField | null)[]): 'number' | 'name' | null {
+  if (mapping.includes('childNumber') && main.includes('childNumber')) return 'number'
+  return hasNames(mapping) ? 'name' : null
+}
+
+/** A sheet as its assignment is checked: its name and the field of each column. */
+export interface ChildImportSheetMapping {
+  name: string
+  mapping: readonly (ChildImportField | null)[]
+}
+
+/**
+ * What the assignment of each sheet still lacks (texts for the page; the server refuses the same): the Hauptblatt a
+ * name and the birth date (missingImportFields), every other sheet a way to its child (sheetMatchMode). Empty when
+ * every sheet is ready.
+ */
+export function importSheetProblems(sheets: readonly ChildImportSheetMapping[], main: number): { sheet: number; text: string }[] {
+  const mainMapping = sheets[main]?.mapping ?? []
+  const problems: { sheet: number; text: string }[] = []
+  sheets.forEach((sheet, index) => {
+    if (index === main) {
+      const missing = missingImportFields(sheet.mapping)
+      if (missing.length > 0) problems.push({ sheet: index, text: `Hauptblatt „${sheet.name}“ – noch zuordnen: ${missing.join(', ')}` })
+      return
+    }
+    if (sheetMatchMode(sheet.mapping, mainMapping) !== null) return
+    const has = (field: ChildImportField) => sheet.mapping.includes(field)
+    const text = has('childNumber')
+      ? 'die Kind-Nummer steht nur hier – bitte auch im Hauptblatt die Spalte „Kind-Nummer“ zuordnen oder hier Vorname und Nachname (oder „Name“)'
+      : has('firstName') ? 'zum Vornamen fehlt der Nachname des Kindes (oder eine „Kind-Nummer“, die auch im Hauptblatt steht)'
+        : has('lastName') ? 'zum Nachnamen fehlt der Vorname des Kindes (oder eine „Kind-Nummer“, die auch im Hauptblatt steht)'
+          : 'bitte Vorname und Nachname des Kindes (oder „Name“) zuordnen oder eine „Kind-Nummer“, die auch im Hauptblatt steht'
+    problems.push({ sheet: index, text: `Blatt „${sheet.name}“ – Zuordnung zum Kind fehlt: ${text}` })
+  })
+  return problems
+}
+
+/** The sheet suggested as the Hauptblatt: the first whose assignment has a name and the birth date, else the first. */
+export function defaultMainSheet(mappings: readonly (readonly (ChildImportField | null)[])[]): number {
+  const ready = mappings.findIndex(mapping => missingImportFields(mapping).length === 0)
+  return ready < 0 ? 0 : ready
 }
 
 // ---- values -------------------------------------------------------------------
@@ -436,10 +548,10 @@ export function columnName(index: number): string {
 }
 
 /**
- * „Die erste Zeile ist schon ein Kind“: the table of a file without headings – the row read as headings becomes the
+ * „Die erste Zeile ist schon ein Kind“: the table of a sheet without headings – the row read as headings becomes the
  * first child (with its row number), the columns are named by their letters („Spalte A“). The assignment stays.
  */
-export function withFirstRowAsChild(file: Pick<ChildImportFileDto, 'headings' | 'rows' | 'lines' | 'headingLine'>): Pick<ChildImportFileDto, 'headings' | 'rows' | 'lines'> {
+export function withFirstRowAsChild(file: Pick<ChildImportSheetDto, 'headings' | 'rows' | 'lines' | 'headingLine'>): Pick<ChildImportSheetDto, 'headings' | 'rows' | 'lines'> {
   return {
     headings: file.headings.map((_, index) => `Spalte ${columnName(index)}`),
     rows: [file.headings.map(heading => (/^Spalte [A-Z]+$/.test(heading) ? '' : heading)), ...file.rows],
@@ -449,35 +561,52 @@ export function withFirstRowAsChild(file: Pick<ChildImportFileDto, 'headings' | 
 
 // ---- results --------------------------------------------------------------------
 
-/** The file read into a table, with the fields to choose and the suggested assignment. */
-export interface ChildImportFileDto {
-  fileName: string
+/** One sheet of the file read into a table, with the suggested assignment of its columns. */
+export interface ChildImportSheetDto {
+  /** The sheet's name (unique in the file; a CSV file: its file name without the ending). */
+  name: string
+  /** Hidden in Excel (often a list for drop-downs): offered, but not ticked. */
+  hidden: boolean
+  /** Why the sheet cannot be taken (too many rows, columns, a cell too long); it has no rows then. */
+  unusable: string | null
   headings: string[]
-  /** The rows below the headings, each as long as `headings`. */
+  /** The rows below the headings, each as long as `headings` (none: an empty sheet). */
   rows: string[][]
   /** The row of each in the file (for the messages; Excel's row numbers). */
   lines: number[]
-  fields: ChildImportFieldOption[]
   mapping: (ChildImportField | null)[]
   /** The suggestion took (some of) the facility's last assignment. */
   remembered: boolean
   /** The row of the headings in the file. */
   headingLine: number
-  /** Some heading looks like a child's value (headingLooksLikeValue): the file may have no headings. */
+  /** Some heading looks like a child's value (headingLooksLikeValue): the sheet may have no headings. */
   headingsLookLikeData: boolean
+}
+
+/** The file read into one table per sheet (a CSV file: one), with the fields to choose. */
+export interface ChildImportFileDto {
+  fileName: string
+  /** Whether the file is an Excel workbook (its sheets have names of their own). */
+  workbook: boolean
+  sheets: ChildImportSheetDto[]
+  fields: ChildImportFieldOption[]
 }
 
 export type ChildImportRowStatus = 'ok' | 'error' | 'duplicate'
 
-/** One child of the preview. */
+/** One child of the preview (a row of the Hauptblatt, with the rows of the other sheets merged in). */
 export interface ChildImportRowDto {
-  /** The index into the sent rows. */
+  /** The index into the rows of the Hauptblatt. */
   index: number
   line: number
   name: string
   birthDate: IsoDate | null
   group: string
   contacts: number
+  /** What the child gets besides the master data, e.g. „Allergien“, „2 Einwilligungen“. */
+  filled: string[]
+  /** The other sheets with a row of this child. */
+  sheets: string[]
   status: ChildImportRowStatus
   /** Why it is not created (error, duplicate); empty when it is. */
   problems: string[]
@@ -485,8 +614,18 @@ export interface ChildImportRowDto {
   notes: string[]
 }
 
+/** A row of a sheet other than the Hauptblatt that is taken for no child. */
+export interface ChildImportSkippedRowDto {
+  sheet: string
+  line: number
+  /** none: it matches no child; several: it matches more than one. */
+  kind: 'none' | 'several'
+  reason: string
+}
+
 export interface ChildImportPreviewDto {
   rows: ChildImportRowDto[]
+  skipped: ChildImportSkippedRowDto[]
 }
 
 export interface ChildImportResultDto {
@@ -495,10 +634,21 @@ export interface ChildImportResultDto {
   planned: number
 }
 
-/** The table and the assignment as the page sends them for the preview and the import. */
-export interface ChildImportInput {
+/** One sheet's table and assignment as the page sends them for the preview and the import. */
+export interface ChildImportSheetInput {
+  /** The sheet's name, for the messages and the remembered assignment ('' for a CSV file). */
+  name: string
   headings: string[]
   rows: string[][]
   lines?: number[]
   mapping: (ChildImportField | null)[]
 }
+
+/** The ticked sheets and which of them is the Hauptblatt (an index into `sheets`). */
+export interface ChildImportInput {
+  sheets: ChildImportSheetInput[]
+  main: number
+}
+
+/** One table alone (as a page before the sheets sent it): the Hauptblatt of a file with one sheet. */
+export type ChildImportTableInput = Omit<ChildImportSheetInput, 'name'>

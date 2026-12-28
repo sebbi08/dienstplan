@@ -6,18 +6,32 @@ export interface XlsxLimits {
   maxEntryBytes: number
   /** Unpacked bytes of all parts read. */
   maxUnpackedBytes: number
-  /** Rows with a value (the headings included). */
+  /** Sheets listed in the workbook. */
+  maxSheets: number
+  /** Rows with a value of one sheet (the headings included). */
   maxRows: number
   maxColumns: number
   maxCellChars: number
-  /** Characters of all cells together. */
+  /** Characters of all cells of all sheets together. */
   maxTotalChars: number
+  /** Rows with a value of all sheets together. */
+  maxTotalRows: number
+  /** Cells as stored (the empty ones left of a value too) of all sheets together. */
+  maxTotalCells: number
 }
 
 /** A row of the sheet: its number in Excel and its cells by column (A = 0); only rows with a value. */
 export interface XlsxRow {
   line: number
   cells: string[]
+}
+
+/** A worksheet: its name (unique), whether it is hidden, its rows; `problem` when a limit of one sheet left it without rows. */
+export interface XlsxSheet {
+  name: string
+  hidden: boolean
+  rows: XlsxRow[]
+  problem: { code: string; details: Record<string, unknown> } | null
 }
 
 export class XlsxError extends Error {
@@ -53,4 +67,4 @@ export function decodeXml(text: string): string
 export function isDateFormatCode(code: string): boolean
 export function serialToIso(serial: number, date1904: boolean): string | null
 export function isZip(data: Buffer): boolean
-export function readXlsxSheet(data: Buffer, limits: XlsxLimits): XlsxRow[]
+export function readXlsxWorkbook(data: Buffer, limits: XlsxLimits): XlsxSheet[]

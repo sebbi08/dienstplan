@@ -4,9 +4,9 @@ import { assertUploadLength, parseUploadParts, readUploadParts } from '../../../
 import { readChildImportFile } from '../../../services/childImport'
 
 /**
- * „Kinder übernehmen“, step 1: reads an uploaded Excel list (.xlsx) or CSV file (at most 5 MB) into the table for the
- * assignment of the columns, with the suggested assignment; nothing is stored, the file is read in memory only. Leitung
- * and Träger in the office (children.manage), never at the tablet.
+ * „Kinder übernehmen“, step 1: reads an uploaded Excel list (.xlsx, every sheet) or CSV file (at most 5 MB) into one
+ * table per sheet for the assignment of the columns, with the suggested assignment; nothing is stored, the file is
+ * read in memory only. Leitung and Träger in the office (children.manage), never at the tablet.
  */
 export default defineServiceHandler(async (event) => {
   const actor = await requireChildPermission(event, 'children.manage', { office: true })

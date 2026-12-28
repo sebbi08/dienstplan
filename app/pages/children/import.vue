@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import {
-  CHILD_IMPORT_LIMITS, missingImportFields, withFirstRowAsChild,
-  type ChildImportField, type ChildImportFileDto, type ChildImportPreviewDto, type ChildImportResultDto, type ChildImportRowDto,
+  CHILD_IMPORT_LIMITS, defaultMainSheet, importSheetProblems, missingImportFields, sheetMatchMode, withFirstRowAsChild,
+  type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto, type ChildImportResultDto,
+  type ChildImportRowDto, type ChildImportSheetDto,
 } from '#shared/domain/childImport'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
@@ -10,9 +11,11 @@ import { pickedFile } from '~/utils/uploads'
 
 /**
  * „Kinder übernehmen“ (docs/BETRIEB.md „Kinder aus einer Excel-Liste übernehmen“): many children at once from an Excel
- * list or a CSV file, in four steps – upload (read on the server, never stored), assign the columns, check the preview
- * (errors red, existing children yellow, a tick per child), take over (all in one go). Leitung and Träger in the
- * office only; the server checks children.manage and refuses the tablet.
+ * list or a CSV file – upload (read on the server, never stored), tick the sheets of a workbook with several, assign the
+ * columns of each sheet (one is the Hauptblatt: a row per child; the others are matched to the children by a
+ * Kind-Nummer or by name), check the preview (errors red, existing children and rows of other sheets without a child
+ * yellow, a tick per child), take over (all in one go). Leitung and Träger in the office only; the server checks
+ * children.manage, refuses the tablet and checks everything again.
  */
 const t = de.childImport
 const { rights, onTablet } = useChildRights()
@@ -22,32 +25,43 @@ const { activeName } = useFacilities()
 const toast = useToast()
 const confirm = useConfirm()
 
-type Step = 'upload' | 'map' | 'preview' | 'done'
+type Step = 'upload' | 'sheets' | 'map' | 'preview' | 'done'
 const step = ref<Step>('upload')
-const STEPS: Step[] = ['upload', 'map', 'preview', 'done']
 
 const file = ref<ChildImportFileDto | null>(null)
-const mapping = ref<(ChildImportField | null)[]>([])
+/** Per sheet of the file: ticked, its assignment, „Die erste Zeile ist schon ein Kind“. */
+const ticked = ref<boolean[]>([])
+const mappings = ref<(ChildImportField | null)[][]>([])
+const firstRowIsChild = ref<boolean[]>([])
+/** The Hauptblatt and the sheet shown in the step „Spalten zuordnen“ (indexes into the file's sheets). */
+const mainSheet = ref(0)
+const shownSheet = ref(0)
 const preview = ref<ChildImportPreviewDto | null>(null)
 const included = ref<Set<number>>(new Set())
 const created = ref(0)
 const createdPlanned = ref(0)
-/** „Die erste Zeile ist schon ein Kind“: the file has no headings, the row read as them is the first child. */
-const firstRowIsChild = ref(false)
 const busy = ref<'reading' | 'checking' | 'creating' | null>(null)
 const onlyProblems = ref(false)
 
 // A list read or assigned asks before the page is left (nothing is stored until „Übernehmen“).
-useDirty(() => step.value === 'map' || step.value === 'preview')
+useDirty(() => step.value === 'sheets' || step.value === 'map' || step.value === 'preview')
 useUnsavedGuard()
 
-/** The server's refusal as text: with the row, the limit or the reason its details carry. */
+/** A sheet that can be taken: it has rows and no limit of its own refused it. */
+const usable = (sheet: ChildImportSheetDto) => sheet.unusable === null && sheet.rows.length > 0
+/** The step „Blätter auswählen“ is shown when there is something to choose: two sheets with rows (or a refused one). */
+const chooseSheets = computed(() => (file.value?.sheets ?? []).filter(sheet => sheet.rows.length > 0 || sheet.unusable).length > 1)
+const steps = computed<Step[]>(() => (chooseSheets.value ? ['upload', 'sheets', 'map', 'preview', 'done'] : ['upload', 'map', 'preview', 'done']))
+
+/** The server's refusal as text: with the row, the limit, the sheet or the reason its details carry. */
 function importError(error: unknown): string {
-  const details = (error as { data?: { data?: { details?: { line?: unknown; max?: unknown; reason?: unknown } } } } | null)?.data?.data?.details
+  const details = (error as { data?: { data?: { details?: { line?: unknown; max?: unknown; reason?: unknown; sheet?: unknown } } } } | null)?.data?.data?.details
   const code = errorCode(error)
   if (code === 'child_import_row_failed' && typeof details?.line === 'number') return t.rowFailed(details.line, String(details.reason ?? ''))
   if (code === 'child_import_too_many_rows' && typeof details?.max === 'number') return t.tooManyRows(details.max)
   if (code === 'child_import_too_many_columns' && typeof details?.max === 'number') return t.tooManyColumns(details.max)
+  if (code === 'child_import_too_many_sheets' && typeof details?.max === 'number') return t.tooManySheets(details.max)
+  if (code === 'child_import_sheet_unmatched' && typeof details?.sheet === 'string') return t.sheetUnmatched(details.sheet)
   if (code === 'child_import_cell_too_long' && typeof details?.line === 'number' && typeof details.max === 'number') {
     return t.cellTooLong(details.line, details.max)
   }
@@ -67,10 +81,16 @@ async function onFile(event: Event) {
     body.append('file', picked)
     const read = await $fetch<ChildImportFileDto>('/api/children/import/parse', { method: 'POST', body })
     file.value = read
-    firstRowIsChild.value = false
-    mapping.value = [...read.mapping]
+    // Ticked: every sheet with rows that Excel shows (a hidden one is often a list for drop-downs); else the first with rows.
+    ticked.value = read.sheets.map(sheet => usable(sheet) && !sheet.hidden)
+    if (!ticked.value.includes(true)) ticked.value = read.sheets.map((_, index) => index === read.sheets.findIndex(usable))
+    mappings.value = read.sheets.map(sheet => [...sheet.mapping])
+    firstRowIsChild.value = read.sheets.map(() => false)
     preview.value = null
-    step.value = 'map'
+    mainSheet.value = -1
+    chooseMain()
+    shownSheet.value = mainSheet.value
+    step.value = chooseSheets.value ? 'sheets' : 'map'
   }
   catch (error) {
     toast.add({ title: importError(error), color: 'error' })
@@ -80,12 +100,43 @@ async function onFile(event: Event) {
   }
 }
 
-// ---- 2. assignment --------------------------------------------------------------
+// ---- 2. sheets ------------------------------------------------------------------
 
-/** The table as it is sent: the file's, or with its first row as a child. */
-const table = computed(() => {
-  if (!file.value) return null
-  return firstRowIsChild.value ? withFirstRowAsChild(file.value) : { headings: file.value.headings, rows: file.value.rows, lines: file.value.lines }
+/** The ticked sheets (indexes into the file's sheets), in the order of the file. */
+const selected = computed(() => ticked.value.flatMap((on, index) => (on ? [index] : [])))
+
+/** The Hauptblatt stays when it is still ticked, else the first ticked one with a name and a birth date (or the first). */
+function chooseMain() {
+  if (selected.value.includes(mainSheet.value)) return
+  mainSheet.value = selected.value[defaultMainSheet(selected.value.map(index => mappings.value[index]!))] ?? 0
+}
+function tick(index: number, value: boolean | 'indeterminate') {
+  ticked.value = ticked.value.map((on, at) => (at === index ? value === true : on))
+}
+function toMap() {
+  if (selected.value.length === 0) return
+  chooseMain()
+  shownSheet.value = mainSheet.value
+  step.value = 'map'
+}
+
+// ---- 3. assignment --------------------------------------------------------------
+
+/** A sheet's table as it is sent: the file's, or with its first row as a child. */
+function tableOf(index: number) {
+  const sheet = file.value!.sheets[index]!
+  return firstRowIsChild.value[index] ? withFirstRowAsChild(sheet) : { headings: sheet.headings, rows: sheet.rows, lines: sheet.lines }
+}
+const shown = computed(() => (file.value && selected.value.includes(shownSheet.value)
+  ? { index: shownSheet.value, sheet: file.value.sheets[shownSheet.value]!, table: tableOf(shownSheet.value) }
+  : null))
+const several = computed(() => selected.value.length > 1)
+const mainItems = computed(() => selected.value.map(index => ({ label: file.value!.sheets[index]!.name, value: String(index) })))
+const mainModel = computed({
+  get: () => String(mainSheet.value),
+  set: (value: string) => {
+    mainSheet.value = Number(value)
+  },
 })
 
 /** The fields by their part of the list, for the select's groups. */
@@ -98,28 +149,52 @@ const fieldGroups = computed(() => {
   }
   return groups
 })
-/** Up to three values of the column, as an example. */
+/** Up to three values of the shown sheet's column, as an example. */
 function examples(column: number): string {
-  const values = (table.value?.rows ?? []).map(row => row[column] ?? '').filter(value => value !== '')
+  const values = (shown.value?.table.rows ?? []).map(row => row[column] ?? '').filter(value => value !== '')
   return values.slice(0, 3).map(value => (value.length > 40 ? `${value.slice(0, 40)} …` : value)).join(' · ')
 }
-/** A field goes to one column only: choosing it here takes it from the column that had it. */
-function choose(column: number, value: string) {
+/** A field goes to one column of a sheet only: choosing it here takes it from the column that had it. */
+function choose(sheet: number, column: number, value: string) {
   const field = value === '' ? null : value
-  mapping.value = mapping.value.map((current, index) => (index === column ? field : current === field ? null : current))
+  mappings.value = mappings.value.map((mapping, index) => (index !== sheet
+    ? mapping
+    : mapping.map((current, at) => (at === column ? field : current === field ? null : current))))
 }
-const missing = computed(() => missingImportFields(mapping.value))
-const noEntryColumn = computed(() => !mapping.value.includes('entryDate'))
+function setFirstRow(sheet: number, value: boolean | 'indeterminate') {
+  firstRowIsChild.value = firstRowIsChild.value.map((on, index) => (index === sheet ? value === true : on))
+}
 
-function tableBody() {
-  return { ...table.value!, mapping: mapping.value }
+/** What each ticked sheet still lacks (the Hauptblatt a name and birth date, the others a way to their child). */
+const problems = computed(() => {
+  if (!file.value) return []
+  if (!several.value) {
+    const missing = missingImportFields(mappings.value[mainSheet.value] ?? [])
+    return missing.length > 0 ? [{ sheet: mainSheet.value, text: t.missing(missing.join(', ')) }] : []
+  }
+  const sheets = selected.value.map(index => ({ name: file.value!.sheets[index]!.name, mapping: mappings.value[index]! }))
+  return importSheetProblems(sheets, selected.value.indexOf(mainSheet.value))
+    .map(problem => ({ sheet: selected.value[problem.sheet]!, text: problem.text }))
+})
+const sheetHasProblem = (index: number) => problems.value.some(problem => problem.sheet === index)
+const matchMode = computed(() => (shown.value && shown.value.index !== mainSheet.value
+  ? sheetMatchMode(mappings.value[shown.value.index]!, mappings.value[mainSheet.value]!)
+  : null))
+const noEntryColumn = computed(() => !selected.value.some(index => mappings.value[index]!.includes('entryDate')))
+
+function body(): ChildImportInput {
+  const workbook = file.value!.workbook
+  return {
+    sheets: selected.value.map(index => ({ name: workbook ? file.value!.sheets[index]!.name : '', ...tableOf(index), mapping: mappings.value[index]! })),
+    main: selected.value.indexOf(mainSheet.value),
+  }
 }
 
 async function toPreview() {
-  if (!file.value || missing.value.length > 0) return
+  if (!file.value || problems.value.length > 0) return
   busy.value = 'checking'
   try {
-    const checked = await $fetch<ChildImportPreviewDto>('/api/children/import/preview', { method: 'POST', body: tableBody() })
+    const checked = await $fetch<ChildImportPreviewDto>('/api/children/import/preview', { method: 'POST', body: body() })
     preview.value = checked
     included.value = new Set(checked.rows.filter(row => row.status === 'ok').map(row => row.index))
     onlyProblems.value = false
@@ -133,7 +208,7 @@ async function toPreview() {
   }
 }
 
-// ---- 3. preview -----------------------------------------------------------------
+// ---- 4. preview -----------------------------------------------------------------
 
 const creatable = computed(() => (preview.value?.rows ?? []).filter(row => row.status === 'ok'))
 const toCreate = computed(() => creatable.value.filter(row => included.value.has(row.index)).length)
@@ -154,6 +229,11 @@ function statusText(row: ChildImportRowDto): string {
   if (row.status !== 'ok') return row.problems.join(' · ')
   return included.value.has(row.index) ? [t.statusOk, ...row.notes].join(' · ') : t.statusUnticked
 }
+function filledText(row: ChildImportRowDto): string {
+  const parts = [...row.filled]
+  if (row.sheets.length > 0) parts.push(t.fromSheets(row.sheets.map(name => `„${name}“`).join(', ')))
+  return parts.join(' · ') || '–'
+}
 const rowClass = (row: ChildImportRowDto) => (row.status === 'error' ? 'bg-red-50' : row.status === 'duplicate' ? 'bg-amber-50' : '')
 const statusClass = (row: ChildImportRowDto) => (row.status === 'error'
   ? 'text-red-800'
@@ -165,7 +245,7 @@ async function submit() {
   busy.value = 'creating'
   try {
     const result = await $fetch<ChildImportResultDto>('/api/children/import', {
-      method: 'POST', body: { ...tableBody(), include: [...included.value].sort((a, b) => a - b) },
+      method: 'POST', body: { ...body(), include: [...included.value].sort((a, b) => a - b) },
     })
     created.value = result.created
     createdPlanned.value = result.planned
@@ -186,7 +266,9 @@ async function submit() {
 function restart() {
   file.value = null
   preview.value = null
-  mapping.value = []
+  ticked.value = []
+  mappings.value = []
+  firstRowIsChild.value = []
   step.value = 'upload'
 }
 
@@ -205,8 +287,8 @@ const td = 'px-2 py-1.5 align-top'
 
     <ol class="flex flex-wrap gap-2 text-sm" :aria-label="t.title">
       <li
-        v-for="(key, index) in STEPS" :key="key" class="rounded-full px-3 py-1 ring-1"
-        :class="key === step ? 'bg-sky-600 text-white ring-sky-600' : STEPS.indexOf(step) > index ? 'bg-white text-gray-700 ring-gray-300' : 'bg-white text-gray-400 ring-gray-200'"
+        v-for="(key, index) in steps" :key="key" class="rounded-full px-3 py-1 ring-1"
+        :class="key === step ? 'bg-sky-600 text-white ring-sky-600' : steps.indexOf(step) > index ? 'bg-white text-gray-700 ring-gray-300' : 'bg-white text-gray-400 ring-gray-200'"
         :aria-current="key === step ? 'step' : undefined"
       >
         {{ index + 1 }}. {{ t.steps[key] }}
@@ -240,56 +322,122 @@ const td = 'px-2 py-1.5 align-top'
       <p v-if="busy === 'reading'" class="text-sm text-gray-500" role="status">{{ t.reading }}</p>
     </section>
 
-    <!-- 2. Spalten zuordnen -->
-    <section v-else-if="step === 'map' && file" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
-      <p class="text-sm font-medium">{{ t.fileRead(file.fileName, table?.rows.length ?? 0) }}</p>
-      <p class="text-sm text-gray-600">{{ t.mapHint }}</p>
-      <p v-if="file.remembered" class="rounded bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-200">{{ t.remembered }}</p>
-      <p v-if="file.headingsLookLikeData && !firstRowIsChild" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
-        {{ t.headingsLookLikeData }}
-      </p>
-      <UCheckbox v-model="firstRowIsChild" :label="t.firstRowIsChild" :disabled="busy !== null" />
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="bg-gray-50 text-gray-600">
-            <tr>
-              <th :class="th">{{ t.column }}</th>
-              <th :class="th">{{ t.examples }}</th>
-              <th :class="th">{{ t.becomes }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(heading, column) in table?.headings ?? []" :key="column" class="border-t border-gray-100" :class="mapping[column] ? '' : 'text-gray-500'">
-              <td :class="td" class="font-medium">{{ heading }}</td>
-              <td :class="td" class="max-w-xs break-words text-xs text-gray-500">{{ examples(column) }}</td>
-              <td :class="td">
-                <select
-                  :value="mapping[column] ?? ''" class="h-9 w-full min-w-56 rounded-md border border-gray-300 bg-white px-2 text-sm"
-                  :aria-label="`${t.becomes} ${heading}`" @change="choose(column, ($event.target as HTMLSelectElement).value)"
-                >
-                  <option value="">{{ t.skip }}</option>
-                  <optgroup v-for="group in fieldGroups" :key="group.label" :label="group.label">
-                    <option v-for="field in group.fields" :key="field.key" :value="field.key">{{ field.label }}</option>
-                  </optgroup>
-                </select>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+    <!-- 2. Blätter auswählen (only for a workbook with several sheets) -->
+    <section v-else-if="step === 'sheets' && file" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+      <p class="text-sm">{{ t.sheetsIntro(file.fileName) }}</p>
+      <ul class="divide-y divide-gray-100 rounded ring-1 ring-gray-200">
+        <li v-for="(sheet, index) in file.sheets" :key="index" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+          <UCheckbox
+            :model-value="ticked[index]" :disabled="!usable(sheet) || busy !== null" :label="sheet.name"
+            @update:model-value="tick(index, $event)"
+          />
+          <span class="tabular-nums text-gray-500">{{ sheet.rows.length > 0 ? t.sheetRows(sheet.rows.length) : t.sheetEmpty }}</span>
+          <span v-if="sheet.hidden" class="text-xs text-gray-500">{{ t.sheetHidden }}</span>
+          <span v-if="sheet.unusable" class="text-xs text-red-800">{{ t.sheetUnusable(sheet.unusable) }}</span>
+        </li>
+      </ul>
+      <p v-if="selected.length === 0" class="rounded bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200" role="alert">{{ t.noSheetTicked }}</p>
+      <div class="flex flex-wrap gap-2">
+        <UButton icon="i-lucide-arrow-right" :label="t.toMap" :disabled="busy !== null || selected.length === 0" class="min-h-11" @click="toMap" />
+        <UButton color="neutral" variant="outline" icon="i-lucide-file-up" :label="t.otherFile" :disabled="busy !== null" class="min-h-11" @click="restart" />
       </div>
-      <p v-if="missing.length" class="rounded bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200" role="alert">{{ t.missing(missing.join(', ')) }}</p>
+    </section>
+
+    <!-- 3. Spalten zuordnen -->
+    <section v-else-if="step === 'map' && file" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+      <template v-if="several">
+        <div class="space-y-1">
+          <p class="text-sm font-medium">{{ t.mainSheet }}</p>
+          <URadioGroup v-model="mainModel" orientation="horizontal" :items="mainItems" :disabled="busy !== null" />
+          <p class="text-xs text-gray-600">{{ t.mainSheetHint }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2" role="tablist" :aria-label="t.sheetTabs">
+          <button
+            v-for="index in selected" :key="index" type="button" role="tab" :aria-selected="index === shownSheet"
+            class="flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-sm ring-1"
+            :class="index === shownSheet ? 'bg-sky-600 text-white ring-sky-600' : 'bg-white text-gray-700 ring-gray-300 hover:bg-gray-50'"
+            @click="shownSheet = index"
+          >
+            <UIcon v-if="sheetHasProblem(index)" name="i-lucide-circle-alert" class="size-4" :class="index === shownSheet ? 'text-white' : 'text-red-700'" aria-hidden="true" />
+            {{ file.sheets[index]!.name }}
+            <span v-if="index === mainSheet" class="rounded px-1 text-xs" :class="index === shownSheet ? 'bg-white/20' : 'bg-sky-50 text-sky-900'">{{ t.mainBadge }}</span>
+          </button>
+        </div>
+      </template>
+
+      <template v-if="shown">
+        <p class="text-sm font-medium">{{ t.fileRead(several ? shown.sheet.name : file.fileName, shown.table.rows.length) }}</p>
+        <p class="text-sm text-gray-600">{{ t.mapHint }}</p>
+        <p v-if="several && shown.index !== mainSheet" class="rounded bg-gray-50 px-3 py-2 text-sm text-gray-700 ring-1 ring-gray-200">
+          {{ t.otherSheetHint }}
+          <span v-if="matchMode" class="mt-1 block font-medium">{{ matchMode === 'number' ? t.matchByNumber : t.matchByName }}</span>
+        </p>
+        <p v-if="shown.sheet.remembered" class="rounded bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-200">{{ t.remembered }}</p>
+        <p v-if="shown.sheet.headingsLookLikeData && !firstRowIsChild[shown.index]" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
+          {{ t.headingsLookLikeData }}
+        </p>
+        <UCheckbox :model-value="firstRowIsChild[shown.index]" :label="t.firstRowIsChild" :disabled="busy !== null" @update:model-value="setFirstRow(shown.index, $event)" />
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-600">
+              <tr>
+                <th :class="th">{{ t.column }}</th>
+                <th :class="th">{{ t.examples }}</th>
+                <th :class="th">{{ t.becomes }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(heading, column) in shown.table.headings" :key="`${shown.index}-${column}`" class="border-t border-gray-100"
+                :class="mappings[shown.index]![column] ? '' : 'text-gray-500'"
+              >
+                <td :class="td" class="font-medium">{{ heading }}</td>
+                <td :class="td" class="max-w-xs break-words text-xs text-gray-500">{{ examples(column) }}</td>
+                <td :class="td">
+                  <select
+                    :value="mappings[shown.index]![column] ?? ''" class="h-9 w-full min-w-56 rounded-md border border-gray-300 bg-white px-2 text-sm"
+                    :aria-label="`${t.becomes} ${heading}`" @change="choose(shown.index, column, ($event.target as HTMLSelectElement).value)"
+                  >
+                    <option value="">{{ t.skip }}</option>
+                    <optgroup v-for="group in fieldGroups" :key="group.label" :label="group.label">
+                      <option v-for="field in group.fields" :key="field.key" :value="field.key">{{ field.label }}</option>
+                    </optgroup>
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+
+      <div v-if="problems.length" class="space-y-1 rounded bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200" role="alert">
+        <p v-if="several" class="font-medium">{{ t.sheetProblems }}</p>
+        <p v-for="problem in problems" :key="problem.sheet">{{ problem.text }}</p>
+      </div>
       <p v-if="noEntryColumn" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ t.noEntryColumn }}</p>
       <div class="flex flex-wrap gap-2">
-        <UButton icon="i-lucide-arrow-right" :label="t.toPreview" :loading="busy === 'checking'" :disabled="busy !== null || missing.length > 0" class="min-h-11" @click="toPreview" />
+        <UButton icon="i-lucide-arrow-right" :label="t.toPreview" :loading="busy === 'checking'" :disabled="busy !== null || problems.length > 0" class="min-h-11" @click="toPreview" />
+        <UButton
+          v-if="chooseSheets" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t.steps.sheets" :disabled="busy !== null"
+          class="min-h-11" @click="step = 'sheets'"
+        />
         <UButton color="neutral" variant="outline" icon="i-lucide-file-up" :label="t.otherFile" :disabled="busy !== null" class="min-h-11" @click="restart" />
       </div>
       <p v-if="busy === 'checking'" class="text-sm text-gray-500" role="status">{{ t.checking }}</p>
     </section>
 
-    <!-- 3. Vorschau prüfen -->
+    <!-- 4. Vorschau prüfen -->
     <section v-else-if="step === 'preview' && preview" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
       <p class="text-base font-semibold" role="status">{{ t.summary(toCreate, skipped) }}</p>
       <p class="text-sm text-gray-600">{{ t.previewHint }}</p>
+      <p v-if="several" class="text-sm text-gray-600">{{ t.previewSheetsHint }}</p>
+      <div v-if="preview.skipped.length" class="space-y-1 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+        <p class="font-medium">{{ t.skippedTitle(preview.skipped.length) }}</p>
+        <p class="text-xs">{{ t.skippedHint }}</p>
+        <ul class="max-h-48 list-disc space-y-0.5 overflow-auto pl-5 text-xs">
+          <li v-for="row in preview.skipped" :key="`${row.sheet}-${row.line}`">{{ t.skippedLine(row.sheet, row.line) }}: {{ row.reason }}</li>
+        </ul>
+      </div>
       <div class="flex flex-wrap items-center gap-2">
         <UButton size="xs" color="neutral" variant="outline" :label="t.selectAll" :disabled="busy !== null" @click="selectAll(true)" />
         <UButton size="xs" color="neutral" variant="outline" :label="t.selectNone" :disabled="busy !== null" @click="selectAll(false)" />
@@ -308,6 +456,7 @@ const td = 'px-2 py-1.5 align-top'
               <th :class="th">{{ t.cols.birthDate }}</th>
               <th :class="th">{{ t.cols.group }}</th>
               <th :class="th">{{ t.cols.contacts }}</th>
+              <th :class="th">{{ t.cols.filled }}</th>
               <th :class="th">{{ t.cols.status }}</th>
             </tr>
           </thead>
@@ -325,6 +474,7 @@ const td = 'px-2 py-1.5 align-top'
               <td :class="td" class="tabular-nums">{{ row.birthDate ? formatDate(row.birthDate) : '–' }}</td>
               <td :class="td">{{ row.group || '–' }}</td>
               <td :class="td" class="tabular-nums">{{ row.contacts }}</td>
+              <td :class="td" class="text-xs text-gray-600" :style="{ minWidth: '10rem' }">{{ filledText(row) }}</td>
               <td :class="[td, statusClass(row)]" :style="{ minWidth: '14rem' }" class="text-xs">{{ statusText(row) }}</td>
             </tr>
           </tbody>
@@ -338,7 +488,7 @@ const td = 'px-2 py-1.5 align-top'
       <p v-if="busy === 'creating'" class="text-sm text-gray-500" role="status">{{ t.creating }}</p>
     </section>
 
-    <!-- 4. Übernommen -->
+    <!-- 5. Übernommen -->
     <section v-else-if="step === 'done'" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
       <p class="text-base font-semibold text-green-800" role="status">{{ t.done(created) }}</p>
       <p v-if="createdPlanned > 0" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ t.donePlanned(createdPlanned) }}</p>

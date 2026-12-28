@@ -52,22 +52,26 @@ describe('reading the file', () => {
   })
 
   it('reads a semicolon CSV from Excel: BOM, CRLF, quotes, a title line above the headings, empty lines', async () => {
-    const file = await readChildImportFile(db, 1, csv(
+    const read = await readChildImportFile(db, 1, csv(
       '\uFEFFKinderliste 2026;;\r\n\r\nVorname;Nachname;Geburtsdatum;Notiz\r\nMia;Sonne;03.05.2021;"Nüsse; ""Milch""\r\nzweite Zeile"\r\n;;;\r\nBen;Mond;4.5.2021;\r\n',
     ))
+    // A CSV file is one sheet, named after the file.
+    expect(read).toMatchObject({ fileName: 'kinder.csv', workbook: false })
+    expect(read.sheets.map(sheet => [sheet.name, sheet.hidden, sheet.unusable])).toEqual([['kinder', false, null]])
+    const file = read.sheets[0]!
     expect(file.headings).toEqual(['Vorname', 'Nachname', 'Geburtsdatum', 'Notiz'])
     expect(file.rows).toEqual([['Mia', 'Sonne', '03.05.2021', 'Nüsse; "Milch"\r\nzweite Zeile'], ['Ben', 'Mond', '4.5.2021', '']])
     expect(file.mapping).toEqual(['firstName', 'lastName', 'birthDate', 'note'])
     expect(file.remembered).toBe(false)
-    expect(file.fields.some(field => field.key === `consent:${questionId(db, 1, 'mayApplySunscreen')}`)).toBe(true)
+    expect(read.fields.some(field => field.key === `consent:${questionId(db, 1, 'mayApplySunscreen')}`)).toBe(true)
   })
 
   it('reads a comma CSV (CSV UTF-8) and Windows-1252, skips Excel\'s „sep=“ line and names columns without heading', async () => {
-    expect((await readChildImportFile(db, 1, csv('Vorname,Nachname,,Geburtsdatum\nMia,Sonne,x,2021-05-03\n'))).headings)
+    expect((await readChildImportFile(db, 1, csv('Vorname,Nachname,,Geburtsdatum\nMia,Sonne,x,2021-05-03\n'))).sheets[0]!.headings)
       .toEqual(['Vorname', 'Nachname', 'Spalte C', 'Geburtsdatum'])
-    expect((await readChildImportFile(db, 1, csv('sep=;\nVorname;Nachname\nMia;Sonne\n'))).headings).toEqual(['Vorname', 'Nachname'])
+    expect((await readChildImportFile(db, 1, csv('sep=;\nVorname;Nachname\nMia;Sonne\n'))).sheets[0]!.headings).toEqual(['Vorname', 'Nachname'])
     const latin = Buffer.concat([Buffer.from('Vorname;Stra'), Buffer.from([0xDF]), Buffer.from('e\nJ'), Buffer.from([0xF6]), Buffer.from('rg;Hauptstr. 1\n')])
-    const file = await readChildImportFile(db, 1, { data: latin, filename: 'KINDER.CSV' })
+    const file = (await readChildImportFile(db, 1, { data: latin, filename: 'KINDER.CSV' })).sheets[0]!
     expect(file.headings).toEqual(['Vorname', 'Straße'])
     expect(file.rows).toEqual([['Jörg', 'Hauptstr. 1']])
   })
@@ -76,10 +80,13 @@ describe('reading the file', () => {
     const file = await readChildImportFile(db, 1, {
       data: testXlsx([['Vorname', 'Nachname', 'Geb.-Datum'], [null], ['Mia', 'Sonne', { n: 44319, s: 1 }]]), filename: 'C:\\Listen\\kinder.xlsx',
     })
-    expect(file).toMatchObject({
-      fileName: 'kinder.xlsx', headings: ['Vorname', 'Nachname', 'Geb.-Datum'], rows: [['Mia', 'Sonne', '2021-05-03']], lines: [3],
+    expect(file).toMatchObject({ fileName: 'kinder.xlsx', workbook: true })
+    expect(file.sheets[0]).toMatchObject({
+      name: 'Kinder', headings: ['Vorname', 'Nachname', 'Geb.-Datum'], rows: [['Mia', 'Sonne', '2021-05-03']], lines: [3],
       mapping: ['firstName', 'lastName', 'birthDate'],
     })
+    // The second sheet holds a heading only: listed, empty.
+    expect(file.sheets[1]).toMatchObject({ name: 'Zweites', rows: [], unusable: null })
   })
 
   it('refuses old Excel files, other files, too large files and files without children', async () => {
@@ -236,7 +243,7 @@ describe('checking and creating children', () => {
     expect(db.select().from(children).get()).toMatchObject({ firstName: 'Mia', lastName: 'Sonne', groupId: bears, entryDate: null })
     expect(rememberedMapping(db, 1)).toEqual({ namekind: 'fullName', geb: 'birthDate', lieblingsessen: '', gruppe: 'group' })
     const next = await readChildImportFile(db, 1, csv('Gruppe;Name Kind;Lieblingsessen;Geb.\nBären;Mond, Ben;Reis;2022-01-10\n'))
-    expect(next).toMatchObject({ mapping: ['group', 'fullName', null, 'birthDate'], remembered: true })
+    expect(next.sheets[0]).toMatchObject({ mapping: ['group', 'fullName', null, 'birthDate'], remembered: true })
     // Another facility has its own memory.
     expect(rememberedMapping(db, addFacility(db, 'Krippe'))).toEqual({})
   })
@@ -303,7 +310,7 @@ describe('files without headings, notes, names written differently and many rows
   const commit = (data: ChildImportInput, include: number[]) => commitChildImport(db, admin, 1, { ...data, include }, NOW)
 
   it('says when the first row looks like a child, takes it as one on request and remembers nothing of it', async () => {
-    const file = await readChildImportFile(db, 1, csv('Mia;Sonne;03.05.2021;0170 1234567\nBen;Mond;10.01.2022;0170 7654321\n'), NOW)
+    const file = (await readChildImportFile(db, 1, csv('Mia;Sonne;03.05.2021;0170 1234567\nBen;Mond;10.01.2022;0170 7654321\n'), NOW)).sheets[0]!
     expect(file).toMatchObject({ headings: ['Mia', 'Sonne', '03.05.2021', '0170 1234567'], headingLine: 1, lines: [2], headingsLookLikeData: true })
     const table = withFirstRowAsChild(file)
     expect(table).toEqual({
@@ -319,7 +326,7 @@ describe('files without headings, notes, names written differently and many rows
     expect(db.select().from(children).all().map(row => row.firstName)).toEqual(['Ben', 'Mia'])
     expect(rememberedMapping(db, 1)).toEqual({})
     // A file with headings is not taken for one without.
-    expect((await readChildImportFile(db, 1, csv('Vorname;Nachname;Geburtsdatum\nMia;Sonne;03.05.2021\n'), NOW)).headingsLookLikeData).toBe(false)
+    expect((await readChildImportFile(db, 1, csv('Vorname;Nachname;Geburtsdatum\nMia;Sonne;03.05.2021\n'), NOW)).sheets[0]!.headingsLookLikeData).toBe(false)
     for (const value of ['03.05.2021', 'anna@example.org', '0170 1234567', '+49 6221 1234', '69123']) expect(headingLooksLikeValue(value, TODAY), value).toBe(true)
     for (const heading of ['Vorname', 'PLZ', 'Tel. Mutter', 'Geb.-Datum', 'E-Mail', 'Gruppe 2']) expect(headingLooksLikeValue(heading, TODAY), heading).toBe(false)
   })

@@ -2593,13 +2593,16 @@ export const de = {
     title: 'Kinder aus einer Excel-Liste übernehmen',
     back: 'Zurück zu den Kindern',
     createIn: (facility: string) => `Die Kinder werden in „${facility}“ angelegt.`,
-    steps: { upload: 'Datei hochladen', map: 'Spalten zuordnen', preview: 'Vorschau prüfen', done: 'Übernommen' },
+    steps: { upload: 'Datei hochladen', sheets: 'Blätter auswählen', map: 'Spalten zuordnen', preview: 'Vorschau prüfen', done: 'Übernommen' },
     intro: 'Hier legst du viele Kinder auf einmal an – aus einer Excel-Liste oder einer CSV-Datei. Die Datei wird nur gelesen, '
       + 'nicht gespeichert. Vor dem Anlegen siehst du eine Vorschau und entscheidest, welche Kinder übernommen werden.',
     howTo: 'So bereitest du die Datei vor:',
     howToItems: [
-      'Eine Zeile pro Kind. In der ersten Zeile stehen die Überschriften (z. B. „Vorname“, „Geburtsdatum“). '
-        + 'Gelesen wird nur das erste Tabellenblatt der Excel-Datei.',
+      'Eine Zeile pro Kind. In der ersten Zeile stehen die Überschriften (z. B. „Vorname“, „Geburtsdatum“).',
+      'Mehrere Tabellenblätter gehen auch (z. B. „Stammdaten“, „Eltern“, „Gesundheit“): Ein Blatt ist das Hauptblatt mit '
+        + 'einer Zeile pro Kind. Auf den anderen Blättern findet die App das Kind über eine Spalte „Kind-Nummer“ (auf allen '
+        + 'Blättern gleich) oder über Vor- und Nachname, bei gleichen Namen auch das Geburtsdatum. Auf einem Blatt „Eltern“ '
+        + 'darf ein Kind mehrere Zeilen haben – jede Zeile wird eine Bezugsperson.',
       'Pflicht sind Vorname, Nachname (oder eine Spalte „Name“ mit beidem) und das Geburtsdatum.',
       'Mit einer Spalte „Eintritt“ (Datum der Aufnahme) stehen die Kinder gleich in der Kinderliste. Ohne Eintritt '
         + 'stehen sie unter „Planung“, bis du in der Akte den Eintritt einträgst.',
@@ -2620,6 +2623,27 @@ export const de = {
     pick: 'Datei auswählen',
     reading: 'Die Datei wird gelesen …',
     fileRead: (name: string, rows: number) => `„${name}“: ${rows} ${rows === 1 ? 'Zeile' : 'Zeilen'} unter den Überschriften.`,
+    // Step „Blätter auswählen“ (a workbook with more than one sheet).
+    sheetsIntro: (file: string) => `„${file}“ hat mehrere Tabellenblätter. Hake an, welche übernommen werden – z. B. „Stammdaten“, `
+      + '„Eltern“ und „Gesundheit“. Blätter, die nichts mit den Kindern zu tun haben, lässt du weg.',
+    sheetRows: (rows: number) => `${rows} ${rows === 1 ? 'Zeile' : 'Zeilen'}`,
+    sheetEmpty: 'leer', sheetHidden: 'in Excel ausgeblendet',
+    sheetUnusable: (reason: string) => `kann nicht übernommen werden: ${reason}`,
+    noSheetTicked: 'Bitte mindestens ein Blatt ankreuzen.',
+    toMap: 'Weiter zu den Spalten',
+    // Step „Spalten zuordnen“ with several sheets.
+    mainSheet: 'Hauptblatt (eine Zeile ist ein Kind)',
+    mainSheetHint: 'Aus dem Hauptblatt kommen die Kinder: Nötig sind Vorname und Nachname (oder „Name“) und das Geburtsdatum. '
+      + 'Die anderen Blätter ergänzen die Kinder.',
+    sheetTabs: 'Blatt', mainBadge: 'Hauptblatt',
+    otherSheetHint: 'Dieses Blatt ergänzt die Kinder des Hauptblatts. Damit die App jede Zeile dem richtigen Kind zuordnet, braucht '
+      + 'es eine Spalte „Kind-Nummer (nur zum Zuordnen)“ – wenn das Hauptblatt auch eine hat – oder Vor- und Nachname des '
+      + 'Kindes (bei gleichen Namen hilft das Geburtsdatum). Ein Kind darf hier mehrere Zeilen haben: Jede Zeile mit '
+      + 'Angaben einer Bezugsperson wird eine eigene Bezugsperson. Steht dieselbe Angabe (z. B. Allergien) auf zwei Blättern '
+      + 'verschieden, ist das ein Fehler in der Vorschau.',
+    matchByNumber: 'Zuordnung zum Kind: über die Kind-Nummer.',
+    matchByName: 'Zuordnung zum Kind: über Vor- und Nachname (und das Geburtsdatum, wenn beide Blätter es haben).',
+    sheetProblems: 'Bevor es weitergeht:',
     mapHint: 'Wähle für jede Spalte, was daraus wird. Spalten mit „nicht übernehmen“ werden ausgelassen.',
     remembered: 'Die Zuordnung vom letzten Mal wurde vorgeschlagen – bitte kurz prüfen.',
     headingsLookLikeData: 'Die erste Zeile sieht aus wie ein Kind (z. B. ein Datum oder eine Telefonnummer). Fehlt die Zeile mit '
@@ -2633,8 +2657,16 @@ export const de = {
     checking: 'Die Zeilen werden geprüft …',
     previewHint: 'Rot: Die Zeile hat einen Fehler und wird übersprungen – bitte in der Datei verbessern und die Datei neu '
       + 'hochladen. Gelb: Das Kind gibt es schon, es wird nicht noch einmal angelegt. Mit dem Haken wählst du, wer übernommen wird.',
+    previewSheetsHint: 'Jede Zeile ist ein Kind aus dem Hauptblatt, mit allem, was die anderen Blätter ergänzen.',
+    skippedTitle: (count: number) => `${count} ${count === 1 ? 'Zeile' : 'Zeilen'} aus anderen Blättern ${count === 1 ? 'passt' : 'passen'} zu keinem Kind und ${count === 1 ? 'wird' : 'werden'} übersprungen`,
+    skippedHint: 'Bitte in der Datei prüfen, z. B. ob der Name genau wie im Hauptblatt geschrieben ist oder die Kind-Nummer stimmt.',
+    skippedLine: (sheet: string, line: number) => `Blatt „${sheet}“, Zeile ${line}`,
+    fromSheets: (sheets: string) => `ergänzt aus ${sheets}`,
     summary: (create: number, skipped: number) => `${create} ${create === 1 ? 'Kind wird' : 'Kinder werden'} angelegt, ${skipped} übersprungen.`,
-    cols: { include: 'Übernehmen', line: 'Zeile', name: 'Name', birthDate: 'Geburtsdatum', group: 'Gruppe', contacts: 'Bezugspersonen', status: 'Hinweis' },
+    cols: {
+      include: 'Übernehmen', line: 'Zeile', name: 'Name', birthDate: 'Geburtsdatum', group: 'Gruppe', contacts: 'Bezugspersonen',
+      filled: 'Angaben', status: 'Hinweis',
+    },
     statusOk: 'wird angelegt', statusUnticked: 'abgewählt – wird übersprungen',
     selectAll: 'Alle auswählen', selectNone: 'Keines auswählen',
     filterAll: 'Alle Zeilen', filterProblems: 'Nur übersprungene',
@@ -2653,6 +2685,8 @@ export const de = {
     tooManyRows: (max: number) => `Die Liste hat zu viele Zeilen (höchstens ${max} Kinder auf einmal). Bitte in mehrere Dateien aufteilen.`,
     tooManyColumns: (max: number) => `Die Liste hat zu viele Spalten (höchstens ${max}). Bitte nicht benötigte Spalten löschen.`,
     cellTooLong: (line: number, max: number) => `In Zeile ${line} ist eine Zelle zu lang (höchstens ${max} Zeichen).`,
+    tooManySheets: (max: number) => `Die Datei hat zu viele Tabellenblätter (höchstens ${max}). Bitte nicht benötigte Blätter löschen.`,
+    sheetUnmatched: (sheet: string) => `Im Blatt „${sheet}“ fehlt die Zuordnung zum Kind (Kind-Nummer oder Vor- und Nachname).`,
   },
   // „Kinderakte drucken“: the dialog in the record (office only) and the printout (docs/BETRIEB.md „Kinderakte drucken“).
   childPrint: {
@@ -5241,11 +5275,13 @@ export const de = {
     child_import_cell_too_long: 'Eine Zelle der Liste ist zu lang.',
     child_import_no_rows: 'In der Datei wurden keine Kinder gefunden. In der ersten Zeile stehen die Überschriften, darunter ein Kind pro Zeile.',
     child_import_mapping_invalid: 'Die Zuordnung der Spalten passt nicht mehr. Bitte die Datei noch einmal hochladen.',
-    child_import_mapping_incomplete: 'Bitte Spalten für Vorname, Nachname und Geburtsdatum zuordnen.',
+    child_import_mapping_incomplete: 'Bitte im Hauptblatt Spalten für Vorname, Nachname und Geburtsdatum zuordnen.',
     child_import_nothing: 'Bitte mindestens ein Kind zum Übernehmen auswählen.',
     child_import_row_failed: 'Ein Kind konnte nicht angelegt werden. Es wurde nichts übernommen – bitte die Vorschau erneut prüfen.',
     child_import_file_slow: 'Das Lesen der Datei hat zu lange gedauert. Bitte in Excel als „Excel-Arbeitsmappe (.xlsx)“ oder „CSV UTF-8“ neu speichern und noch einmal hochladen.',
     child_import_busy: 'Gerade wird schon eine Liste gelesen. Bitte versuche es in einem Moment noch einmal.',
+    child_import_too_many_sheets: 'Die Datei hat zu viele Tabellenblätter. Bitte nicht benötigte Blätter löschen.',
+    child_import_sheet_unmatched: 'Auf einem Blatt fehlt die Zuordnung zum Kind (Kind-Nummer oder Vor- und Nachname). Bitte die Spalten prüfen.',
     child_import_unavailable: 'Auf diesem Server fehlt ein Teil der Funktion zum Lesen von Excel-Dateien. Bitte eine CSV-Datei hochladen oder dem Betreiber Bescheid sagen.',
     school_district_too_many_rows: 'Eine Liste darf höchstens 20 000 Zeilen haben.',
     school_district_row_invalid: 'Eine Zeile ist unvollständig, ihr Bereich läuft rückwärts oder der Bezirk enthält andere Zeichen als Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich und Schrägstrich. Bitte prüfe die Liste.',

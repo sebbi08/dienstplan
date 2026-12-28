@@ -1,5 +1,5 @@
-// „Kinder übernehmen“: a small, defensive reader for the first worksheet of an Excel file (.xlsx, Office Open XML),
-// without a library. Plain JavaScript, because it runs in a worker thread (server/lib/xlsxWorker.mjs, started by
+// „Kinder übernehmen“: a small, defensive reader for the worksheets of an Excel file (.xlsx, Office Open XML), without
+// a library. Plain JavaScript, because it runs in a worker thread (server/lib/xlsxWorker.mjs, started by
 // server/lib/xlsx.ts with a time and memory limit; the Dockerfile copies both files into the runtime image – the
 // server's bundle cannot hold a worker file).
 //
@@ -416,12 +416,22 @@ function partPath(target) {
   return parts.join('/')
 }
 
-/** The first worksheet's part and whether the workbook counts dates from 1904. */
-function firstSheet(reader) {
+/** Longest sheet name kept (Excel allows 31 characters). */
+const MAX_SHEET_NAME = 100
+
+/**
+ * The worksheets in the order of the workbook (xl/workbook.xml – not the order of the relations or of the files), each
+ * with its name, whether it is hidden and its part, and whether the workbook counts dates from 1904. More than
+ * `maxSheets` sheets: 413 child_import_too_many_sheets (before any sheet is read). Left out: a sheet whose relation is
+ * missing or is no worksheet (a chart sheet, a macro sheet), whose part the archive does not hold, or whose part an
+ * earlier sheet already names. Names are trimmed, NFC and unique (a second „Kinder“ becomes „Kinder (2)“; an empty one
+ * „Blatt 3“). Without any sheet listed, xl/worksheets/sheet1.xml is read as „Tabelle1“ if it is there.
+ */
+function workbookSheets(reader, limits) {
   const workbook = reader.text('xl/workbook.xml')
   if (workbook === null) throw broken()
   let date1904 = false
-  let relationId
+  const listed = []
   const scanner = new XmlScanner(workbook)
   for (let token = scanner.next(); token; token = scanner.next()) {
     if (token.kind !== OPEN) continue
@@ -429,22 +439,43 @@ function firstSheet(reader) {
       const value = scanner.attributes(token).get('date1904')
       date1904 = value === '1' || value === 'true'
     }
-    else if (token.name === 'sheet' && relationId === undefined) relationId = scanner.attributes(token).get('id') ?? null
-  }
-  const rels = reader.text('xl/_rels/workbook.xml.rels')
-  if (relationId && rels !== null) {
-    const relations = new XmlScanner(rels)
-    for (let token = relations.next(); token; token = relations.next()) {
-      if (token.kind !== OPEN || token.name !== 'Relationship') continue
-      const attrs = relations.attributes(token)
-      if (attrs.get('Id') === relationId && attrs.get('Target')) {
-        const path = partPath(attrs.get('Target'))
-        if (reader.has(path)) return { path, date1904 }
-      }
+    else if (token.name === 'sheet') {
+      if (listed.length >= limits.maxSheets) throw new XlsxError(413, 'child_import_too_many_sheets', { max: limits.maxSheets })
+      const attrs = scanner.attributes(token)
+      const state = attrs.get('state') ?? ''
+      listed.push({ name: attrs.get('name') ?? '', relationId: attrs.get('id') ?? '', hidden: state === 'hidden' || state === 'veryHidden' })
     }
   }
-  if (reader.has('xl/worksheets/sheet1.xml')) return { path: 'xl/worksheets/sheet1.xml', date1904 }
-  throw broken()
+  const relations = new Map()
+  const rels = reader.text('xl/_rels/workbook.xml.rels')
+  if (rels !== null) {
+    const scanner = new XmlScanner(rels)
+    for (let token = scanner.next(); token; token = scanner.next()) {
+      if (token.kind !== OPEN || token.name !== 'Relationship') continue
+      const attrs = scanner.attributes(token)
+      const id = attrs.get('Id')
+      // The first relation of an id counts (a second one would be a trick).
+      if (id && attrs.get('Target') && !relations.has(id)) relations.set(id, { target: attrs.get('Target'), type: attrs.get('Type') ?? '' })
+    }
+  }
+  const sheets = []
+  const paths = new Set()
+  const names = new Set()
+  for (const [index, sheet] of listed.entries()) {
+    const relation = relations.get(sheet.relationId)
+    if (!relation || (relation.type !== '' && !relation.type.endsWith('worksheet'))) continue
+    const path = partPath(relation.target)
+    if (!reader.has(path) || paths.has(path)) continue
+    paths.add(path)
+    const base = sheet.name.normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, MAX_SHEET_NAME) || `Blatt ${index + 1}`
+    let name = base
+    for (let number = 2; names.has(name.toLowerCase()); number++) name = `${base} (${number})`
+    names.add(name.toLowerCase())
+    sheets.push({ name, hidden: sheet.hidden, path })
+  }
+  if (sheets.length === 0 && reader.has('xl/worksheets/sheet1.xml')) sheets.push({ name: 'Tabelle1', hidden: false, path: 'xl/worksheets/sheet1.xml' })
+  if (sheets.length === 0) throw broken()
+  return { sheets, date1904 }
 }
 
 /** Whether the bytes are a ZIP archive (an .xlsx). */
@@ -472,23 +503,17 @@ function cellValue(attrs, value, inline, strings, styles, date1904) {
   }
 }
 
-/**
- * The rows of the first worksheet with at least one value, cells as text: shared and inline strings as written,
- * numbers without float noise (a date-formatted number as an ISO date 2021-05-03, a „00000“-formatted one padded),
- * booleans as ja/nein, formula results as their value, errors (#NV) empty. More than `maxRows` rows or a value right
- * of `maxColumns` columns: 413 child_import_too_many_rows / child_import_too_many_columns; a cell longer than
- * `maxCellChars`: 413 child_import_cell_too_long (with its row); more than `maxTotalChars` characters in all cells together:
- * 413 child_import_too_big – checked here, so the worker never hands more to the server (many cells may point to one
- * long shared string: small inside the worker, but copied for every cell when the rows are posted).
- */
-export function readXlsxSheet(data, limits) {
-  if (!isZip(data)) throw broken()
-  const reader = new ZipReader(data, zipEntries(data, limits), limits)
-  const { path, date1904 } = firstSheet(reader)
-  const strings = sharedStrings(reader.text('xl/sharedStrings.xml'))
-  const styles = cellStyles(reader.text('xl/styles.xml'))
-  const scanner = new XmlScanner(reader.text(path))
+/** Refusals that concern one sheet only: the sheet is listed without its rows, the others are read. */
+const SHEET_PROBLEMS = new Set(['child_import_too_many_rows', 'child_import_too_many_columns', 'child_import_cell_too_long'])
 
+/**
+ * The rows of one worksheet with at least one value (see readXlsxWorkbook). `used` holds what the sheets before it
+ * kept (rows, cells, characters) – the totals are checked against all sheets together; what this sheet keeps is added
+ * to `counted`, so a refused sheet gives nothing back to the totals.
+ */
+function readSheetRows(xml, shared, used, counted, limits) {
+  const { strings, styles, date1904 } = shared
+  const scanner = new XmlScanner(xml)
   const rows = []
   let line = 0
   let inSheetData = false
@@ -498,7 +523,6 @@ export function readXlsxSheet(data, limits) {
   /** The open cell: its attributes, the text of its <v>, its inline string. */
   let cell = null
   let inValue = false
-  let totalChars = 0
 
   const finishCell = () => {
     if (!cell) return
@@ -510,8 +534,8 @@ export function readXlsxSheet(data, limits) {
     if (value.trim() === '') return
     if (column >= limits.maxColumns) throw new XlsxError(413, 'child_import_too_many_columns', { max: limits.maxColumns })
     if (value.length > limits.maxCellChars) throw new XlsxError(413, 'child_import_cell_too_long', { line, max: limits.maxCellChars })
-    totalChars += value.length
-    if (totalChars > limits.maxTotalChars) throw tooBig()
+    counted.chars += value.length
+    if (used.chars + counted.chars > limits.maxTotalChars) throw tooBig()
     while (cells.length < column) cells.push('')
     cells[column] = value
   }
@@ -522,6 +546,9 @@ export function readXlsxSheet(data, limits) {
     cells = null
     if (done.length === 0) return
     if (rows.length >= limits.maxRows) throw new XlsxError(413, 'child_import_too_many_rows', { max: limits.maxRows })
+    counted.rows++
+    counted.cells += done.length
+    if (used.rows + counted.rows > limits.maxTotalRows || used.cells + counted.cells > limits.maxTotalCells) throw tooBig()
     rows.push({ line, cells: done })
   }
 
@@ -569,4 +596,44 @@ export function readXlsxSheet(data, limits) {
   }
   finishRow()
   return rows
+}
+
+/**
+ * Every worksheet of an Excel file in the order of the workbook (workbookSheets: at most `maxSheets`), each with its
+ * name, whether it is hidden, and its rows with at least one value, cells as text: shared and inline strings as
+ * written, numbers without float noise (a date-formatted number as an ISO date 2021-05-03, a „00000“-formatted one
+ * padded), booleans as ja/nein, formula results as their value, errors (#NV) empty.
+ *
+ * Limits of one sheet – more than `maxRows` rows, a value right of `maxColumns` columns, a cell longer than
+ * `maxCellChars` – leave that sheet without rows and with its `problem` (code child_import_too_many_rows /
+ * _too_many_columns / _cell_too_long and details); the other sheets are read. Limits of all sheets together – more than
+ * `maxTotalRows` rows, `maxTotalCells` cells (counted as stored, the empty ones left of a value too) or `maxTotalChars`
+ * characters – refuse the file: 413 child_import_too_big, checked here, so the worker never hands more to the server
+ * (many cells may point to one long shared string: small inside the worker, but copied for every cell when the rows
+ * are posted). Parts are unpacked within the ZIP limits of all parts together.
+ */
+export function readXlsxWorkbook(data, limits) {
+  if (!isZip(data)) throw broken()
+  const reader = new ZipReader(data, zipEntries(data, limits), limits)
+  const { sheets, date1904 } = workbookSheets(reader, limits)
+  const shared = {
+    strings: sharedStrings(reader.text('xl/sharedStrings.xml')),
+    styles: cellStyles(reader.text('xl/styles.xml')),
+    date1904,
+  }
+  const used = { rows: 0, cells: 0, chars: 0 }
+  return sheets.map((sheet) => {
+    const counted = { rows: 0, cells: 0, chars: 0 }
+    try {
+      const rows = readSheetRows(reader.text(sheet.path), shared, used, counted, limits)
+      used.rows += counted.rows
+      used.cells += counted.cells
+      used.chars += counted.chars
+      return { name: sheet.name, hidden: sheet.hidden, rows, problem: null }
+    }
+    catch (error) {
+      if (!(error instanceof XlsxError) || !SHEET_PROBLEMS.has(error.code)) throw error
+      return { name: sheet.name, hidden: sheet.hidden, rows: [], problem: { code: error.code, details: error.details ?? {} } }
+    }
+  })
 }
