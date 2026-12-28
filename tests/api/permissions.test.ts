@@ -201,6 +201,8 @@ const CHILD_MANAGER_ROUTES = [
   'ifsg/cases/index.get.ts', 'ifsg/cases/[id].delete.ts', 'ifsg/cases/[id]/notice.get.ts',
   // A cluster (§ 34 Abs. 6 Satz 2) reported to the health office.
   'ifsg/clusters/ack.post.ts',
+  // Betreuungskosten-Bescheinigung (office only).
+  'care-fee-letters/[id].get.ts', 'care-fee-letters/[id].delete.ts', 'children/[id]/care-fees.get.ts', 'children/[id]/care-fee-letters.get.ts', 'children/[id]/care-fee-letters.post.ts',
 ]
 /** accidents.manage: deleting an accident report about a child (Leitung, Träger; at the office or the unlocked tablet). */
 const CHILD_ACCIDENT_MANAGER_ROUTES = ['child-accidents/[formId].delete.ts']
@@ -236,7 +238,7 @@ const OLD_GUARDS = /require(Admin|Provider|TemplateReader|ChildReader|ChildEdito
 const PERMISSION_CALL = /requirePermission\(event, '([^']+)'(?:, (\{[^}]*\}))?\)/g
 const CHILD_PERMISSION_CALL = /requireChildPermission\(event, '([^']+)'(, \{ office: true \})?\)/g
 /** Office-only child pages (guard option `office`): the own account only, never the tablet, unlocked or not. */
-const CHILD_OFFICE_ROUTES = ['children/[id]/print.get.ts', 'children/[id]/moves.get.ts', 'children/key-educators.get.ts']
+const CHILD_OFFICE_ROUTES = ['children/[id]/print.get.ts', 'children/[id]/moves.get.ts', 'children/key-educators.get.ts', 'care-fee-letters/[id].get.ts', 'care-fee-letters/[id].delete.ts', 'children/[id]/care-fees.get.ts', 'children/[id]/care-fee-letters.get.ts', 'children/[id]/care-fee-letters.post.ts']
 
 const routes = routeFiles() as string[]
 const fixture = JSON.parse(readFileSync(join(process.cwd(), 'tests', 'fixtures', 'route-access-before.json'), 'utf8')) as
@@ -974,7 +976,7 @@ describe('API route permissions', () => {
   })
 
   it('checks children.manage on exactly the child pages for managers', () => {
-    const managing = routes.filter(route => source(route).includes("requireChildPermission(event, 'children.manage')"))
+    const managing = routes.filter(route => /requireChildPermission\(event, 'children\.manage'(, \{ office: true \})?\)/.test(source(route)))
     expect(managing).toEqual([...CHILD_MANAGER_ROUTES].sort())
   })
 
