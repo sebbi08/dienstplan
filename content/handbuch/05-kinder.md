@@ -22,8 +22,7 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
 
 - Eine Zeile pro Kind, in der ersten Zeile die Überschriften. Erlaubt sind Excel-Dateien (.xlsx) und CSV-Dateien (auch
   „CSV UTF-8“ und die Excel-CSV mit Semikolon), höchstens 5 MB und 2000 Kinder. Eine alte .xls-Datei speicherst du in
-  Excel zuerst als „Excel-Arbeitsmappe (.xlsx)“. Gelesen wird nur das **erste Tabellenblatt** – steht davor z. B. ein
-  Blatt „Info“, schiebst du die Liste nach vorn.
+  Excel zuerst als „Excel-Arbeitsmappe (.xlsx)“.
 - Pflicht sind **Vorname**, **Nachname** (oder eine Spalte „Name“ mit beidem, z. B. „Sonne, Mia“) und das
   **Geburtsdatum** (z. B. 03.05.2021).
 - Nimm eine Spalte **„Eintritt“** (Tag der Aufnahme) mit: Dann stehen die Kinder gleich in der Kinderliste. Ohne
@@ -38,20 +37,45 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
   E-Mail-Feld).
 - Telefonnummern und Postleitzahlen gibst du in Excel als Text ein – als Zahl geht die 0 am Anfang verloren.
 
+**Mehrere Tabellenblätter:** Stehen die Angaben in einer Excel-Datei auf verschiedenen Blättern – z. B. „Stammdaten“,
+„Eltern“ und „Gesundheit“ –, übernimmt die App alle Blätter, die du ankreuzst (höchstens 20 Blätter).
+
+- Ein Blatt ist das **Hauptblatt**: Dort steht jedes Kind in einer eigenen Zeile, mit Vorname, Nachname und
+  Geburtsdatum. Die anderen Blätter ergänzen diese Kinder. Ein Kind, das nur auf einem anderen Blatt steht, wird nicht
+  angelegt.
+- Damit die App auf den anderen Blättern das richtige Kind findet, braucht jedes Blatt **Vorname und Nachname des
+  Kindes** (oder eine Spalte „Name“ mit beidem) – oder, noch sicherer, eine **„Kind-Nummer“**.
+- **Tipp Kind-Nummer:** Gib jedem Kind im Hauptblatt eine Nummer (1, 2, 3 …) und schreibe dieselbe Nummer auf den
+  anderen Blättern in eine Spalte „Kind-Nummer“. Die Nummer dient nur zum Zuordnen und wird nicht gespeichert. Ohne
+  Nummer vergleicht die App die Namen (Groß- und Kleinschreibung egal) und, wenn beide Blätter es haben, das
+  Geburtsdatum – bei zwei Kindern mit gleichem Namen nimm deshalb das Geburtsdatum oder die Kind-Nummer dazu.
+- Auf einem Blatt **„Eltern“** darf ein Kind **mehrere Zeilen** haben: Jede Zeile wird eine eigene Bezugsperson (z. B.
+  eine Zeile für die Mutter, eine für den Vater, eine für die Oma). Steht dieselbe Person auf zwei Blättern (gleicher
+  Name), wird sie nur einmal angelegt.
+- Steht eine Angabe auf zwei Blättern – z. B. Allergien – und ist sie verschieden, ist das ein Fehler: Die Vorschau
+  zeigt das Kind rot und nennt beide Stellen. Gleiche oder leere Angaben sind in Ordnung.
+
 **So geht's:**
 
 1. **Datei hochladen:** Klicke auf **„Datei auswählen“**.
-2. **Spalten zuordnen:** Neben jeder Spalte steht, was daraus wird („wird zu …“). Die App schlägt das nach den
-   Überschriften vor und merkt sich deine Wahl für das nächste Mal. Spalten mit **„nicht übernehmen“** bleiben weg.
-   Hat die Liste keine Zeile mit Überschriften, setzt du den Haken **„Die erste Zeile ist schon ein Kind“** – sonst
-   würde das erste Kind nicht angelegt. Sieht die erste Zeile aus wie ein Kind (ein Datum, eine Telefonnummer), weist
+2. **Blätter auswählen** (nur bei einer Excel-Datei mit mehreren Blättern): Hake an, welche Blätter übernommen werden.
+   Neben jedem Blatt steht, wie viele Zeilen es hat. Leere und in Excel ausgeblendete Blätter sind nicht angehakt.
+3. **Spalten zuordnen:** Neben jeder Spalte steht, was daraus wird („wird zu …“). Die App schlägt das nach den
+   Überschriften vor und merkt sich deine Wahl je Blatt für das nächste Mal. Spalten mit **„nicht übernehmen“** bleiben
+   weg. Bei mehreren Blättern wählst du oben das **Hauptblatt** und schaltest zwischen den Blättern um; fehlt einem Blatt
+   die Zuordnung zum Kind, sagt die App, was noch fehlt, und es geht erst danach weiter.
+   Hat ein Blatt keine Zeile mit Überschriften, setzt du den Haken **„Die erste Zeile ist schon ein Kind“** – sonst
+   würde die erste Zeile nicht übernommen. Sieht die erste Zeile aus wie ein Kind (ein Datum, eine Telefonnummer), weist
    die App dich darauf hin.
-3. **Vorschau prüfen:** Jede Zeile ist ein Kind. **Rot** heißt: ein Fehler (z. B. fehlendes Geburtsdatum, ein Datum,
-   das keins ist, eine Gruppe, die es nicht gibt) – die Zeile wird übersprungen. **Gelb** heißt: das Kind gibt es schon
-   (gleicher Vor- und Nachname und gleiches Geburtsdatum, auch im Archiv und bei den Vormerkungen) oder es steht zweimal
-   in der Liste – es wird nicht noch einmal angelegt. Mit dem Haken wählst du, wer übernommen wird; oben steht z. B.
-   „12 Kinder werden angelegt, 2 übersprungen“.
-4. **Übernehmen:** Alle gewählten Kinder werden auf einmal angelegt – mit Bezugspersonen, Gesundheit und
+4. **Vorschau prüfen:** Jede Zeile ist ein Kind (aus dem Hauptblatt, mit allem, was die anderen Blätter ergänzen –
+   z. B. „2 Bezugspersonen, Allergien“). **Rot** heißt: ein Fehler (z. B. fehlendes Geburtsdatum, ein Datum, das keins
+   ist, eine Gruppe, die es nicht gibt, oder zwei verschiedene Angaben auf zwei Blättern) – das Kind wird übersprungen.
+   **Gelb** heißt: das Kind gibt es schon (gleicher Vor- und Nachname und gleiches Geburtsdatum, auch im Archiv und bei
+   den Vormerkungen) oder es steht zweimal in der Liste – es wird nicht noch einmal angelegt. Ebenfalls gelb aufgelistet
+   werden Zeilen anderer Blätter, die zu keinem Kind (oder zu mehreren) passen, mit Blatt und Zeile – sie werden
+   übersprungen. Mit dem Haken wählst du, wer übernommen wird; oben steht z. B. „12 Kinder werden angelegt, 2
+   übersprungen“.
+5. **Übernehmen:** Alle gewählten Kinder werden auf einmal angelegt – mit Bezugspersonen, Gesundheit und
    Einwilligungen, wie bei „Kind anlegen“ (mit Vertrag). Klappt eines nicht, wird gar nichts angelegt und du prüfst die
    Vorschau noch einmal.
 

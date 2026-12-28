@@ -6979,27 +6979,58 @@ Kita-Tablet mit Name und PIN; im Büro stehen die Monate wie auf dem Papier, und
 
 Leitung und Träger legen viele Kinder auf einmal an: **Kinder → „Kinder übernehmen“** (neben „Kind anlegen“, nur im
 Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, Belegung …“ in der aktiven Einrichtung). Die Seite
-`/children/import` hat vier Schritte:
+`/children/import` hat vier Schritte (fünf bei einer Excel-Datei mit mehreren Blättern):
 
 1. **Datei hochladen:** Excel-Datei (.xlsx) oder CSV (UTF-8 mit oder ohne BOM, sonst Windows-1252; Trennzeichen
    Semikolon, Komma oder Tabulator; Anführungszeichen und Zeilenumbrüche in Zellen wie bei den Schulbezirken). Eine
-   Zeile pro Kind, die erste Zeile mit mindestens zwei Werten unter den ersten fünf sind die Überschriften (Titelzeilen
-   darüber fallen weg). Bei einer .xlsx zählt nur das **erste Tabellenblatt** (in der Reihenfolge der Arbeitsmappe).
+   Zeile pro Kind (im Hauptblatt), die erste Zeile mit mindestens zwei Werten unter den ersten fünf sind die
+   Überschriften (Titelzeilen darüber fallen weg) – je Tabellenblatt. Bei einer .xlsx werden **alle Tabellenblätter** gelesen (in der Reihenfolge
+   der Arbeitsmappe `xl/workbook.xml`, nicht der Beziehungen oder Dateinamen; höchstens 20 Tabellenblätter, sonst wird
+   die Datei abgelehnt), eine CSV-Datei ist ein Blatt.
    Die Datei wird **nur im Arbeitsspeicher gelesen und nie gespeichert**. Alle Zellen werden in Unicode-NFC gebracht
    (ein „ü“ als „u“ plus Trema aus Mac-Exporten ist dasselbe „ü“, für den Doppelten-Vergleich und beim Speichern).
-2. **Spalten zuordnen:** je Spalte „wird zu …“ ein Feld oder „nicht übernehmen“. Vorschlag nach der Überschrift (ohne
-   Groß-/Kleinschreibung, Umlaute, Leer- und Satzzeichen: „Geb.-Datum“, „Geburtstag“, „Name Kind“, „PLZ“, „Tel.
-   Mutter“, „Handy Vater“, „Bezugsperson 3 E-Mail“, Kurzname einer Einwilligung …). Die letzte Zuordnung je Einrichtung
-   wird nach Überschrift gemerkt (Einstellung `child_import_mapping:<Einrichtung>` in `app_settings`: Paare aus
-   gefalteter Überschrift und Feld, die neuesten zuletzt, höchstens 300; Überschriften über 60 Zeichen und die
-   vergebenen Namen „Spalte A“ … nicht) und beim
-   nächsten Mal vorgeschlagen. **Keine Daten:** Sieht eine Überschrift wie ein Wert aus (ein Datum, eine E-Mail-Adresse,
-   eine Zahl oder Telefonnummer ab vier Ziffern), hat die Datei wohl keine Überschriften – die Seite weist darauf hin,
-   bietet „Die erste Zeile ist schon ein Kind“ an (die Zeile wird dann das erste Kind, die Spalten heißen „Spalte A“ …),
-   und gemerkt wird bei so einer Datei nichts. Ohne zugeordnete Spalte „Eintritt“ weist die Seite darauf hin, dass die
-   Kinder danach unter „Planung“ stehen (ein Vertragskind ohne Eintritt), in der Vorschau steht es je Kind, nach dem
-   Übernehmen mit der Zahl und einem Knopf „Zur Planung“.
-3. **Vorschau prüfen:** eine Zeile je Kind. **Rot** = Fehler, wird übersprungen (Vor-/Nachname oder Geburtsdatum
+2. **Blätter auswählen** (nur wenn mindestens zwei Blätter Zeilen haben oder eines abgelehnt ist): jedes Blatt mit Namen
+   und Zahl der Zeilen; angehakt sind die Blätter mit Zeilen, die Excel nicht ausblendet (ausgeblendete sind meist
+   Auswahllisten). Ein Blatt über einer Grenze **nur dieses Blatts** (über 2000 Zeilen, über 100 Spalten, eine Zelle zu
+   lang) steht mit dem Grund da und ist nicht wählbar – die anderen gehen; bleibt kein Blatt mit Zeilen, wird die Datei
+   mit dieser Grenze abgelehnt. Blätter ohne Arbeitsblatt dahinter (Diagrammblätter, fehlende Teile, eine Beziehung, die
+   auf den Teil eines früheren Blatts zeigt) fallen weg; doppelte Namen werden „Name (2)“.
+3. **Spalten zuordnen:** je Blatt und Spalte „wird zu …“ ein Feld oder „nicht übernehmen“. Bei mehreren Blättern ist
+   eines das **Hauptblatt** (Vorschlag: das erste gewählte mit Name und Geburtsdatum): jede Zeile ein Kind, nötig Vor- und
+   Nachname (oder „Name“) und Geburtsdatum. Jedes andere Blatt braucht eine **Zuordnung zum Kind**: das Feld
+   „Kind-Nummer (nur zum Zuordnen)“ (wird nie gespeichert), wenn auch das Hauptblatt eine Kind-Nummer hat, sonst Vor- und
+   Nachname des Kindes (oder „Name“); die Seite sagt je Blatt, was fehlt, und „Weiter“ geht erst dann (der Server
+   lehnt dasselbe mit `child_import_sheet_unmatched` und dem Blattnamen ab). Auf einem Blatt, dessen Name nach
+   Bezugspersonen klingt („Eltern“, „Kontakte“, „Abholberechtigte“ …), werden „Name“, „Telefon“, „Handy“, „Beziehung“ …
+   als Bezugsperson 1 vorgeschlagen. Vorschlag nach der Überschrift (ohne Groß-/Kleinschreibung, Umlaute, Leer- und
+   Satzzeichen: „Geb.-Datum“, „Geburtstag“, „Name Kind“, „PLZ“, „Tel. Mutter“, „Handy Vater“, „Bezugsperson 3
+   E-Mail“, Kurzname einer Einwilligung …). Die letzte Zuordnung je Einrichtung
+   wird je Blatt und Überschrift gemerkt (Einstellung `child_import_mapping:<Einrichtung>` in `app_settings`: Paare aus
+   Schlüssel und Feld, die neuesten zuletzt, höchstens 300; Schlüssel „gefalteter Blattname|gefaltete Überschrift“ für
+   jedes Blatt einer Excel-Datei, dazu die gefaltete Überschrift allein, wenn nur ein Blatt übernommen wird – so wie
+   bei CSV und den Einträgen von vorher; Überschriften über 60 Zeichen, Blattnamen über 40 Zeichen und die vergebenen
+   Namen „Spalte A“ … nicht) und beim nächsten Mal vorgeschlagen (erst nach Blatt und Überschrift, dann nach der
+   Überschrift allein). **Keine Daten:** Sieht eine Überschrift wie ein Wert aus (ein Datum, eine E-Mail-Adresse,
+   eine Zahl oder Telefonnummer ab vier Ziffern), hat das Blatt wohl keine Überschriften – die Seite weist darauf hin,
+   bietet je Blatt „Die erste Zeile ist schon ein Kind“ an (die Zeile wird dann die erste Zeile der Daten, die Spalten
+   heißen „Spalte A“ …), und gemerkt wird von so einem Blatt nichts. Ohne zugeordnete Spalte „Eintritt“ (auf keinem
+   Blatt) weist die Seite darauf hin, dass die Kinder danach unter „Planung“ stehen (ein Vertragskind ohne Eintritt), in
+   der Vorschau steht es je Kind, nach dem Übernehmen mit der Zahl und einem Knopf „Zur Planung“.
+4. **Vorschau prüfen:** eine Zeile je Kind des Hauptblatts, mit allem, was die anderen Blätter ergänzen (Spalte
+   „Angaben“, z. B. „Allergien · 2 Einwilligungen · ergänzt aus „Eltern““). **Zuordnung der Zeilen:** Haben das
+   Hauptblatt und das Blatt eine Kind-Nummer, zählt die Nummer (wie Namen verglichen, „007“ = „7“; steht in der Zeile
+   auch ein Name des Kindes, muss er passen); eine Zeile ohne Nummer, oder ein Blatt ohne Nummer, geht über Vor- und
+   Nachname (Unicode-NFC, getrimmt, ohne Groß-/Kleinschreibung) und – wenn die Zeile ein Geburtsdatum hat – das
+   Geburtsdatum. Eine Zeile, die zu keinem Kind passt (oder mit unlesbarem Geburtsdatum), oder zu mehreren, wird
+   **übersprungen** und gelb mit Blatt, Zeile und Grund aufgelistet. **Zusammenführen:** Jeder Abschnitt einer
+   Bezugsperson einer Zeile (Bezugsperson 1–3) wird eine Bezugsperson, in der Reihenfolge Hauptblatt, dann die Blätter
+   und ihre Zeilen – mehrere Zeilen eines Kindes auf einem „Eltern“-Blatt also mehrere Bezugspersonen, höchstens 10 je
+   Kind; derselbe Name (wie Namen verglichen) ist dieselbe Person: ihre Angaben werden ergänzt. Felder mit einem Wert
+   (Stammdaten außer Name/Geburtsdatum/Kind-Nummer, die auf den anderen Blättern nur zuordnen, Gesundheit,
+   Einwilligungen) nehmen den ersten Wert; ein **anderer** Wert für dasselbe Feld desselben Kindes (aus zwei Zeilen
+   oder Blättern) ist ein **Fehler** mit beiden Stellen – gleich heißt hier: Daten und Ja/Nein wie gelesen
+   (03.05.2021 = 2021-05-03, x = ja), sonst wie Namen; leer ist nie ein Widerspruch. Fehler in Werten anderer Blätter
+   nennen Blatt und Zeile. **Rot** = Fehler, wird übersprungen (Vor-/Nachname oder Geburtsdatum
    fehlt, kein Datum, Geburtsdatum in der Zukunft, unbekannte Gruppe oder Betreuungsform – verglichen ohne
    Groß-/Kleinschreibung –, Ja/Nein-Wert unlesbar, Geschlecht nicht Mädchen/Junge/w/m, Text zu lang, Bezugsperson ohne
    Namen, oder was der Dienst beim Anlegen ablehnen würde, z. B. ein Kind, das wegen erreichtem Schulstart sofort
@@ -7011,15 +7042,18 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    Transaktion an, die immer zurückgerollt wird (so prüft sie mit denselben Diensten wie das Anlegen), und faltet
    danach das Write-Ahead-Log (`wal_checkpoint(TRUNCATE)`, auch nach einem Fehler und nach einer abgelehnten
    Übernahme), damit keine Seite davon liegen bleibt.
-4. **Übernehmen:** Der Server prüft alle Zeilen noch einmal (nichts vom Browser wird ungeprüft übernommen) und legt die
-   gewählten Kinder **in einer Transaktion** an – über dieselben Dienste wie „Kind anlegen“ (Vertrag, Gruppe in der
+5. **Übernehmen:** Der Server prüft alle Zeilen aller gewählten Blätter noch einmal, ordnet sie neu zu und führt sie
+   neu zusammen (nichts vom Browser wird ungeprüft übernommen) und legt die gewählten Kinder **in einer Transaktion**
+   an – über dieselben Dienste wie „Kind anlegen“ (Vertrag, Gruppe in der
    Gruppenhistorie, Abschnitts-Stempel der Person), Bezugspersonen, Gesundheit und Einwilligungen. Ist eine gewählte
    Zeile inzwischen nicht mehr anlegbar, wird **nichts** angelegt (Meldung mit der Zeile) und die Vorschau ist neu zu
    prüfen.
 
 **Felder:** Stammdaten (Vorname, Nachname oder „Name“ mit beidem – „Nachname, Vorname“ oder der letzte Teil als
-Nachname –, Geburtsdatum, Geschlecht, Adresse oder Straße/PLZ/Ort zusammengesetzt als „Straße, PLZ Ort“, Eintritt,
-Gruppe und Betreuungsform nach Namen, Notiz), Bezugsperson 1–3 (Name, Beziehung – ohne Spalte „Mutter“/„Vater“ aus der
+Nachname –, Geburtsdatum, Kind-Nummer – nur zum Zuordnen, nie gespeichert; vorgeschlagen nur für Überschriften mit
+„Kind“ wie „Kind-Nr.“, nicht für „Nr.“ oder „ID“, damit keine fremde laufende Nummer Kinder falsch zuordnet –,
+Geschlecht, Adresse oder Straße/PLZ/Ort zusammengesetzt als „Straße, PLZ Ort“, Eintritt, Gruppe und Betreuungsform
+nach Namen, Notiz), Bezugsperson 1–3 (Name, Beziehung – ohne Spalte „Mutter“/„Vater“ aus der
 Überschrift der Namensspalte –, Telefon, Handy, Telefon Arbeit, E-Mail – kommt in die Notiz der Bezugsperson, das Modell
 hat kein E-Mail-Feld –, Abholberechtigt, Sorgeberechtigt), Gesundheit (Allergien, Kinderarzt und Telefon, Masernschutz
 ja/nein oder ein Datum, Datum des Nachweises, Medikamente) und je **sichtbarer** Einwilligungsfrage eine Spalte
@@ -7031,25 +7065,30 @@ führende 0 schon in der Datei verloren (nur Formate aus lauter Nullen wie „00
 deshalb, sie als Text einzugeben. Zeilennummern einer CSV-Datei zählen die Einträge (leere Zeilen und Umbrüche in
 Zellen nicht mit).
 
-**Grenzen:** Datei höchstens 5 MB (vor dem Lesen am `Content-Length` geprüft), 2000 Kinder, 100 Spalten, 2000 Zeichen
-je Zelle, 3 Mio. Zeichen insgesamt, Vorschau und Übernahme höchstens 12 MB. Die .xlsx wird ohne Bibliothek gelesen
+**Grenzen:** Datei höchstens 5 MB (vor dem Lesen am `Content-Length` geprüft), 20 Tabellenblätter, je Blatt 2000 Zeilen
+(im Hauptblatt also 2000 Kinder) und 100 Spalten, 2000 Zeichen je Zelle; **alle Blätter zusammen** höchstens
+10 000 Zeilen, 400 000 Zellen (Zeilen × Spalten) und 3 Mio. Zeichen; Vorschau und Übernahme höchstens 12 MB (der Server
+prüft die Summen der gesendeten Blätter noch einmal). Die .xlsx wird ohne Bibliothek gelesen
 (`server/lib/xlsxReader.mjs`: zentrales ZIP-Verzeichnis, nur Arbeitsmappe, Beziehungen, gemeinsame Texte, Formate und
-das erste Blatt; je Teil höchstens 20 MB entpackt, zusammen 60 MB, höchstens 2000 Einträge; ZIP64, Verschlüsselung und
-fremde Kompression werden abgelehnt, die CRC-32 geprüft). Das XML wird **ohne reguläre Ausdrücke** in einem Durchgang
+die Arbeitsblätter; je Teil höchstens 20 MB entpackt, alle Teile zusammen 60 MB, höchstens 2000 Einträge; ZIP64,
+Verschlüsselung und fremde Kompression werden abgelehnt, die CRC-32 geprüft). Das XML wird **ohne reguläre Ausdrücke** in einem Durchgang
 vorwärts gelesen: Fehlt ein schließendes `>`, Anführungszeichen, `?>`, `-->` oder `]]>`, ist die Datei kaputt –
 nie wird von einer späteren Stelle neu gesucht, so bleibt auch eine präparierte Datei (z. B. 20 MB „`<row>`“, gepackt
 wenige KB) linear schnell (unter einer Sekunde). Keine DTD, nur die fünf vordefinierten Entitäten. Zusätzlich läuft das
 Lesen in einem **Worker-Thread** (`server/lib/xlsxWorker.mjs`, gestartet von `server/lib/xlsx.ts`) mit Zeitgrenze
-10 Sekunden (sonst „hat zu lange gedauert“) und 192 MB Heap (darüber „zu viele Daten“). Schon im Worker zählt er die
-Zeichen aller Zellen (3 Mio. plus Überschrift und Titelzeilen; darüber „zu viele Daten“), sodass er nie mehr an den
-Server übergibt – auch nicht, wenn viele Zellen auf einen langen gemeinsamen Text zeigen. Unerwartete Fehler des Lesers
-(kein Ablehnungsgrund, z. B. ein Programmfehler) stehen einmal im Log, ohne Inhalt der Datei. Immer nur eine Datei zugleich
+10 Sekunden (sonst „hat zu lange gedauert“) und 192 MB Heap (darüber „zu viele Daten“) – für alle Blätter zusammen.
+Schon im Worker zählt er Zeilen, Zellen (auch die leeren links von einem Wert) und Zeichen aller Blätter (die Summen
+oben plus Überschriften und Titelzeilen; darüber „zu viele Daten“), sodass er nie mehr an den Server übergibt – auch
+nicht, wenn viele Zellen auf einen langen gemeinsamen Text zeigen; ein Blatt über seiner eigenen Grenze gibt seine
+Zeilen zurück. Die Liste der Blätter wird ebenfalls nur vorwärts gelesen und bricht beim 21. Blatt ab. Unerwartete
+Fehler des Lesers (kein Ablehnungsgrund, z. B. ein Programmfehler) stehen einmal im Log, ohne Inhalt der Datei. Immer nur eine Datei zugleich
 (eine zweite bekommt „Gerade wird schon eine Liste gelesen“). Der Server antwortet währenddessen weiter. Das
 Dockerfile kopiert beide .mjs-Dateien nach `/app/server/lib`; fehlen sie, meldet der Server das einmal im Log, und
 .xlsx-Dateien werden mit einem Hinweis abgelehnt (CSV geht weiter). Alte .xls-Dateien und Dateien mit Passwort werden
 mit dem Hinweis abgelehnt, sie als .xlsx zu speichern.
 
-**Zugriffsprotokoll:** je Übernahme **ein** Eintrag „Kinder aus einer Liste übernommen“ mit der Zahl der Kinder (keine
-Namen), geschrieben in derselben Transaktion wie die Kinder. Einzelne Einträge „Kind angelegt“ gibt es dabei nicht: wer
-ein übernommenes Kind angelegt hat, steht im Import-Eintrag und in den Abschnitts-Stempeln der Akte. Hochladen und
+**Zugriffsprotokoll:** je Übernahme **ein** Eintrag „Kinder aus einer Liste übernommen“ mit der Zahl der Kinder (bei
+mehreren Blättern auch der Zahl der Blätter, z. B. „12 Kinder angelegt aus 3 Tabellenblättern“; keine Namen),
+geschrieben in derselben Transaktion wie die Kinder. Einzelne Einträge „Kind angelegt“ gibt es dabei nicht: wer ein
+übernommenes Kind angelegt hat, steht im Import-Eintrag und in den Abschnitts-Stempeln der Akte. Hochladen und
 Vorschau schreiben nichts.

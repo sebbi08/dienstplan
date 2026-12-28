@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  INVALID, childImportFields, excelSerialToIso, foldHeading, missingImportFields, parseImportDate, parseImportField,
-  parseImportGender, parseYesNo, relationOfHeading, splitFullName, suggestChildImportMapping, type ChildImportQuestion,
+  INVALID, childImportFields, defaultMainSheet, excelSerialToIso, foldHeading, importSheetProblems, isContactSheetName, missingImportFields,
+  parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading, sheetMatchMode, splitFullName,
+  suggestChildImportMapping, type ChildImportQuestion,
 } from '../../shared/domain/childImport'
 
 /** „Kinder übernehmen“: the fields, the suggestions by heading and the reading of the values (shared/domain/childImport.ts). */
@@ -127,5 +129,78 @@ describe('the values of a list', () => {
     expect(relationOfHeading('Tel. Mutter')).toBe('Mutter')
     expect(relationOfHeading('Papa')).toBe('Vater')
     expect(relationOfHeading('Bezugsperson 3')).toBe('')
+  })
+})
+
+describe('several sheets', () => {
+  it('offers the Kind-Nummer to find a child, suggested for headings that name a child\'s number only', () => {
+    expect(childImportFields([]).find(field => field.key === 'childNumber')).toEqual({ key: 'childNumber', label: 'Kind-Nummer (nur zum Zuordnen)', group: 'Stammdaten' })
+    expect(suggestChildImportMapping(['Kind-Nr.', 'Kindernummer', 'Nr.', 'ID'], []).mapping).toEqual(['childNumber', null, null, null])
+  })
+
+  it('suggests Bezugsperson 1 for plain headings on a sheet of Bezugspersonen, the child\'s own columns stay the child\'s', () => {
+    for (const name of ['Eltern', 'Bezugspersonen', 'Kontakte', 'Abholberechtigte', 'Notfallkontakte']) expect(isContactSheetName(name), name).toBe(true)
+    for (const name of ['Stammdaten', 'Gesundheit', 'Tabelle1', '']) expect(isContactSheetName(name), name).toBe(false)
+    const headings = ['Kind-Nr.', 'Vorname Kind', 'Name', 'Telefon', 'Handy', 'Telefon Arbeit', 'E-Mail', 'Beziehung', 'Abholberechtigt', 'Sorgeberechtigt', 'Tel. Vater']
+    expect(suggestChildImportMapping(headings, [], {}, 'Eltern').mapping).toEqual([
+      'childNumber', 'firstName', 'contact1.name', 'contact1.phoneHome', 'contact1.phoneMobile', 'contact1.phoneWork', 'contact1.email',
+      'contact1.relation', 'contact1.mayPickUp', 'contact1.isGuardian', 'contact2.phoneHome',
+    ])
+    // Elsewhere a plain „Name“ is the child's, „Telefon“ nobody's.
+    expect(suggestChildImportMapping(['Name', 'Telefon'], [], {}, 'Gesundheit').mapping).toEqual(['fullName', null])
+  })
+
+  it('remembers per sheet first, then by heading alone; „nicht übernehmen“ of a sheet stays', () => {
+    const remembered = { 'eltern|name': 'contact2.name', name: 'fullName', 'eltern|notiz': '', telefon: 'contact1.phoneHome' }
+    expect(suggestChildImportMapping(['Name', 'Notiz', 'Telefon'], [], remembered, 'Eltern')).toEqual({ mapping: ['contact2.name', null, 'contact1.phoneHome'], remembered: true })
+    expect(suggestChildImportMapping(['Name', 'Notiz'], [], remembered, 'Kinder').mapping).toEqual(['fullName', 'note'])
+    // A CSV file (no sheet name) knows headings alone.
+    expect(suggestChildImportMapping(['Name'], [], remembered).mapping).toEqual(['fullName'])
+  })
+
+  it('says how a sheet finds its children, and what each sheet still lacks', () => {
+    const main = ['childNumber', 'firstName', 'lastName', 'birthDate']
+    expect(sheetMatchMode(['childNumber', 'contact1.name'], main)).toBe('number')
+    expect(sheetMatchMode(['childNumber', 'fullName'], ['firstName', 'lastName', 'birthDate'])).toBe('name')
+    expect(sheetMatchMode(['firstName', 'lastName', 'allergies'], main)).toBe('name')
+    expect(sheetMatchMode(['childNumber', 'allergies'], ['fullName', 'birthDate'])).toBeNull()
+    expect(sheetMatchMode(['firstName', 'allergies'], main)).toBeNull()
+    const sheets = [
+      { name: 'Stammdaten', mapping: ['fullName', 'birthDate'] },
+      { name: 'Eltern', mapping: ['childNumber', 'contact1.name'] },
+      { name: 'Gesundheit', mapping: ['allergies'] },
+      { name: 'Notizen', mapping: ['firstName', 'note'] },
+      { name: 'Fotos', mapping: ['firstName', 'lastName', 'consent:7'] },
+    ]
+    expect(importSheetProblems(sheets, 0)).toEqual([
+      { sheet: 1, text: 'Blatt „Eltern“ – Zuordnung zum Kind fehlt: die Kind-Nummer steht nur hier – bitte auch im Hauptblatt die Spalte „Kind-Nummer“ zuordnen oder hier Vorname und Nachname (oder „Name“)' },
+      { sheet: 2, text: 'Blatt „Gesundheit“ – Zuordnung zum Kind fehlt: bitte Vorname und Nachname des Kindes (oder „Name“) zuordnen oder eine „Kind-Nummer“, die auch im Hauptblatt steht' },
+      { sheet: 3, text: 'Blatt „Notizen“ – Zuordnung zum Kind fehlt: zum Vornamen fehlt der Nachname des Kindes (oder eine „Kind-Nummer“, die auch im Hauptblatt steht)' },
+    ])
+    expect(importSheetProblems(sheets, 4).find(problem => problem.sheet === 4)).toEqual({ sheet: 4, text: 'Hauptblatt „Fotos“ – noch zuordnen: Geburtsdatum' })
+    expect(importSheetProblems([sheets[0]!], 0)).toEqual([])
+  })
+
+  it('suggests as the Hauptblatt the first sheet with a name and a birth date', () => {
+    expect(defaultMainSheet([['childNumber', 'contact1.name'], ['firstName', 'lastName', 'birthDate'], ['fullName', 'birthDate']])).toBe(1)
+    expect(defaultMainSheet([['allergies'], ['contact1.name']])).toBe(0)
+  })
+})
+
+describe('the help texts', () => {
+  const handbook = readFileSync('content/handbuch/05-kinder.md', 'utf8')
+  const section = handbook.slice(handbook.indexOf('{#kinder-uebernehmen}'), handbook.indexOf('\n## ', handbook.indexOf('{#kinder-uebernehmen}')))
+  const betrieb = readFileSync('docs/BETRIEB.md', 'utf8')
+  const chapter = betrieb.slice(betrieb.indexOf('## 37. Kinder aus einer Excel-Liste übernehmen'), betrieb.indexOf('\n## 38.'))
+
+  it('explain several sheets, the Hauptblatt, the Kind-Nummer and several rows on an „Eltern“ sheet – no longer „only the first sheet“', () => {
+    for (const text of [section, chapter]) {
+      expect(text).toContain('Hauptblatt')
+      expect(text).toContain('Kind-Nummer')
+      expect(text).toContain('Eltern')
+      expect(text).not.toMatch(/nur das \*{0,2}erste Tabellenblatt/)
+    }
+    expect(section).toContain('mehrere Zeilen')
+    expect(chapter).toContain('20 Tabellenblätter')
   })
 })
