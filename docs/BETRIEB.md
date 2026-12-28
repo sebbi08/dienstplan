@@ -680,12 +680,12 @@ Beobachtungsbogen bleibt also offen.
 Ein Brief an die Eltern, was sie in einem Jahr an Elternbeitrag (und Verpflegung) bezahlt haben. Nur Text, für das
 Briefpapier der Einrichtung. Freigegeben 2026-12-28.
 
-- **Preise** (Einstellungen → Kinder → **Betreuungskosten**, Leitung und Träger = settings.facility, „Einstellungen für“
-  gilt): je Betreuungsform beliebig viele Preise mit **gilt ab**, **Elternbeitrag/Monat**, **Verpflegung/Monat** (in
+- **Preise** (Einstellungen → Einrichtung → Karte der Einrichtung → **„Betreuungsformen und Kosten“**, siehe Abschnitt
+  „Betreuungsformen und Kosten“ bei den Einstellungen): je Betreuungsform beliebig viele Preise mit **gilt ab**, **Elternbeitrag/Monat**, **Verpflegung/Monat** (in
   Cent gespeichert, 0 bis 99.999,99 €) und **Verpflegung im Beitrag enthalten** (ja/nein). Ein Preis pro Tag und
   Betreuungsform. Wird eine Betreuungsform gelöscht, gehen ihre Preise mit (löschen lässt sie sich ohnehin nur, wenn
   kein Kind sie hat). Die „Platzart“ ist die Betreuungsform des Kindes.
-- **Eintritts- und Austrittsmonat** (dieselbe Seite, je Einrichtung, Vorgabe „voller Monat“): **voller Monat** (jeder
+- **Eintritts- und Austrittsmonat** (derselbe Teil der Karte, je Einrichtung, Vorgabe „voller Monat“): **voller Monat** (jeder
   Monat mit einem Betreuungstag zählt voll), **ab dem 15. halber Monat** (Eintritt bis zum 15. voll, danach halb;
   Austritt bis zum 15. halb, danach voll; beides im selben Monat: der kleinere Anteil) oder **tagesgenau** (Kalendertage
   der Betreuung ÷ Kalendertage des Monats, im Schaltjahr hat der Februar 29). Ein Monat zählt mit dem Preis, der am 1.
@@ -4456,8 +4456,8 @@ auch im Reiter und in den Einstellungen.
 - **Gruppenart** (Einstellungen → Gruppen → ‹Gruppe› → „Gruppenart (Personalschlüssel)“, Leitung oder Träger) – nur in Ländern, die danach
   rechnen (z. B. Baden-Württemberg: Halbtags-, Regel-, VÖ-, Ganztagsgruppe, Krippe). Ohne Gruppenart zählen die Kinder
   der Gruppe nicht für das Soll; der Reiter weist darauf hin.
-- **Betreuungsform** mit Zeitfenster und **Tage pro Woche** (Einstellungen → Kinder → Betreuungsformen, voreingestellt 5) bei
-  jedem Kind. Wochenstunden des Kindes = Zeitfenster × Tage. Kinder ohne Betreuungsform zählen nicht für das Soll
+- **Betreuungsform** mit Zeitfenster und **Tage pro Woche** (Einstellungen → Einrichtung → Karte der Einrichtung →
+  „Betreuungsformen und Kosten“, voreingestellt 5) bei jedem Kind. Wochenstunden des Kindes = Zeitfenster × Tage. Kinder ohne Betreuungsform zählen nicht für das Soll
   („Kinder ohne Betreuungsform: 2“).
 - Für die Warnungen nach Uhrzeit: **Öffnungszeiten** (Abschnitt 13).
 
@@ -5147,10 +5147,29 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
     **Kontakt** (Anschrift, Website, Träger, Leitung, Telefonnummern und E-Mail-Adressen) mit je eigenem Speichern. So
     pflegt der Träger den Kontakt jeder Einrichtung, ohne bei „Einstellungen für“ zu wechseln. Den früheren eigenen
     Abschnitt „Kontakt“ gibt es nicht mehr.
+  - **Betreuungsformen und Kosten** (freigegeben 2026-12-28; vorher zwei Abschnitte unter *Einstellungen → Kinder*): in
+    jeder Karte der Teil **„Betreuungsformen und Kosten“** dieser Einrichtung – die **Betreuungsformen** (Name,
+    gebuchtes Zeitfenster, Tage pro Woche; anlegen, ändern, löschen, solange kein Kind sie hat), ihre **Preise** (gilt ab,
+    Elternbeitrag/Monat, Verpflegung/Monat, „Verpflegung im Beitrag enthalten“) und die Regel **„Eintritts- und
+    Austrittsmonat“** (voller Monat / ab dem 15. halber Monat / tagesgenau), siehe „Betreuungskosten-Bescheinigung“.
+    - **Wer:** Der **Träger** ändert das in der Karte **jeder** Einrichtung (ohne „Einstellungen für“ umzustellen), die
+      **Leitung** nur in der Karte **ihrer** Einrichtung (der Rest ihrer Karte bleibt zum Lesen). Andere Rollen und das
+      Tablet nicht. Die Routen nennen die Einrichtung in der Adresse (`/api/facilities/‹id›/care-types…`,
+      `/api/facilities/‹id›/care-fees…`, settings.facility): eine andere Einrichtung als die eigene nur mit
+      settings.otherFacility (Träger; 404 für eine, die es nicht gibt), sonst 403 – auch mit der Kopfzeile
+      „Einstellungen für“. Betreuungsformen und Preise einer anderen Einrichtung sind über die Adresse der eigenen nicht
+      erreichbar (404). Die Kinderakte wählt die Betreuungsform wie bisher aus der Liste der Einrichtung, in der man
+      arbeitet (`GET /api/care-types`).
+    - *Einstellungen → Kinder* beginnt mit einem Hinweis „Betreuungsformen und Kosten legst du bei der Einrichtung an.“
+      und dem Knopf **„Zur Einrichtung“**. Er, die Suche der Einstellungen (Betreuungsform, Elternbeitrag, Kosten,
+      Platzkosten, Essensgeld, Eintrittsmonat …) und alte Links auf die früheren Abschnitte (`#section-care-types`,
+      `#section-care-fees`) öffnen *Einstellungen → Einrichtung* bei der Karte der gewählten Einrichtung, aufgeklappt
+      an diesem Teil (`#facility-care`). Die Daten waren schon je Einrichtung gespeichert; es gab nichts umzuziehen.
   - **Einrichtung anlegen:** Name und Bundesland; danach öffnet sich die Karte der neuen Einrichtung beim **Kontakt**,
     um Anschrift und Telefon gleich einzutragen.
   - **Die Leitung** sieht nur die Karte ihrer Einrichtung, darin den Kontakt zum Lesen („Diese Angaben pflegt der
-    Träger.“); andere Einrichtungen sind für sie nicht abrufbar.
+    Träger.“) und ändert dort nur „Betreuungsformen und Kosten“; andere Einrichtungen sind für sie nicht
+    abrufbar.
   - **Darunter** steht die Überschrift **„Einstellungen für ‹Einrichtung›“**: Die folgenden Abschnitte (Öffnungszeiten,
     Tablet) gelten für die bei „Einstellungen für“ gewählte Einrichtung; Löschfristen und Datensicherung stehen auf
     *Mehr → Datenschutz & Löschen* (siehe Abschnitt 15).
