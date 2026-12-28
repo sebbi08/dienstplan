@@ -10,8 +10,8 @@ import { describeCellDetailed } from '../../shared/domain/describe'
 import { holidayIn } from '../../shared/domain/holidays'
 import { isPrivateCode, maskPrivateEntry } from '../../shared/domain/maternity'
 import {
-  creditedDayMinutes, dayCreditedMinutes, isHomeOffice, mayStampVia, recordedDay, stampedDayEntries, todayRecorded, todayWorked,
-  workedDayEntries, type TodayWorked,
+  creditedDayMinutes, dayCreditedMinutes, isHomeOffice, mayStampVia, recordedDay, stampedDayEntries, stampsOffPlanOn, todayRecorded,
+  todayWorked, workedDayEntries, type TodayWorked,
 } from '../../shared/domain/stamping'
 import { countsForBalance, isEmployedOn } from '../../shared/domain/targets'
 import { dayMarks, summarizeMarks } from '../../shared/domain/timeMarks'
@@ -43,6 +43,9 @@ export interface TimeRecordFilter {
   from?: IsoDate
   to?: IsoDate
 }
+
+/** A kept day credit as stamped time: only with minutes (a credit of 0 was no stamp; effectiveReturn). */
+const keptCredit = (minutes: number | undefined) => minutes !== undefined && minutes > 0 ? minutes : null
 
 /** Minutes of the day's closed records (the hint „An einem Urlaubstag gestempelt“), null without any. */
 function stampedMinutesOf(records: TimeRecordDto[]): number | null {
@@ -374,7 +377,10 @@ export function getTimeMonth(
       // Stamps away from the plan are fine for a flexible person and on a day given back.
       warnings: inRange && !sickLeave
         ? [
-            ...timeWarnings(date, employeeId, workedDayEntries(counting, records, flexible), records, employee.breakMode, flexible || returned),
+            ...timeWarnings(
+              date, employeeId, workedDayEntries(counting, records, flexible), records, employee.breakMode,
+              stampsOffPlanOn(employee.info, date, flexible, returned),
+            ),
             ...lawWarnings(date, records),
           ]
         : [],
@@ -392,8 +398,8 @@ export function getTimeMonth(
         : null,
       extraMinutes: flexibleExtra(counting, date, actual),
       vacationStamp: vacationStampOf(
-        employee.info, date, dayEntries, stampedMinutesOf(records) ?? (purged ? actual!.minutesByDate.get(date) ?? 0 : null),
-        handled.get(date), usesRecords(actual, date),
+        employee.info, date, dayEntries, stampedMinutesOf(records) ?? (purged ? keptCredit(actual!.minutesByDate.get(date)) : null),
+        handled.get(date), usesRecords(actual, date), returned,
       ),
     }
   })

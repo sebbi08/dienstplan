@@ -48,7 +48,7 @@ function acknowledge() {
         <span>{{ t.returned }}<template v-if="byLine"> ({{ byLine }})</template></span>
       </div>
       <!-- A day given back whose stamps are gone (or outside the range): it counts as Urlaub again. -->
-      <div v-if="!stamp.counts" class="text-amber-700">{{ t.notCounting }}</div>
+      <div v-if="!stamp.counts" class="text-amber-700">{{ stamp.cause === 'out_of_range' ? t.notCountingRange : t.notCounting }}</div>
       <UButton v-if="mayReturn" size="xs" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="t.undo" @click="undo" />
     </template>
     <template v-else>

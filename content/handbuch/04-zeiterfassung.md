@@ -61,7 +61,8 @@ Für Leitung, Büro und Homeoffice: Im Reiter **„Zeiten & Urlaub“** der Pers
   Mutterschutz und ähnlichem bleibt es beim Tagessoll.
 - Der **Dienstplan bleibt, wie er ist** – du musst nichts eintragen und nichts neu freigeben.
 - Es gibt **kein „zu spät“ und kein „früher gegangen“** und keine Hinweise „gestempelt ohne Dienst“. An Krank-Tagen
-  und ähnlichen steht „gestempelt trotz Abwesenheit“ weiter da.
+  und ähnlichen steht „gestempelt trotz Abwesenheit“ weiter da, bei Langzeitkrank, Kur/Reha und voller Elternzeit
+  „gestempelt ohne Dienst“.
 - An einem **Homeoffice-Tag** zählen die Stempelzeiten, wenn sie gestempelt hat; sonst der Plan. Ein ganzer Bürotag
   ohne Uhrzeit zählt weiter das Tagessoll.
 

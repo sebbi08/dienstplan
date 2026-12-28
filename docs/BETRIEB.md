@@ -3829,9 +3829,10 @@ Person:
   Monatssumme zählt diese Tage nicht.
 - **Keine Hinweise „gestempelt ohne Dienst“**, und an freien Tagen (Urlaub, ÜF, Schließtag, Feiertag) kein
   „gestempelt trotz Abwesenheit“ (im Plan und in der Zeiterfassung). An **Krank, Kind krank, Mutterschutz,
-  Beschäftigungsverbot, Sonderurlaub, Langzeitkrank, Kur/Reha und Elternzeit** bleibt „gestempelt trotz Abwesenheit“
-  wie bei allen: Dort zählt die Stempelzeit nicht, der Hinweis zeigt sie. Ein noch offener Zeitraum wird weiter
-  genannt. „Keine Stempelzeit“ gibt es an Homeoffice-Tagen ohnehin nicht.
+  Beschäftigungsverbot und Sonderurlaub** bleibt „gestempelt trotz Abwesenheit“ wie bei allen: Dort zählt die
+  Stempelzeit nicht, der Hinweis zeigt sie. An Tagen einer **längeren Abwesenheit** (Langzeitkrank, Kur/Reha,
+  Sonstiges) und einer **vollen Elternzeit** – sie stehen nicht als Eintrag im Plan – bleibt „gestempelt ohne Dienst“
+  wie bei allen (Elternzeit mit Teilzeit gilt als Arbeit). Ein noch offener Zeitraum wird weiter genannt. „Keine Stempelzeit“ gibt es an Homeoffice-Tagen ohnehin nicht.
 - **Pausen und Arbeitszeitgesetz** werden mit derselben Zeit geprüft, die das Stundenkonto zählt: Ein gestempelter
   freier Tag bekommt „gesetzliche Pause nicht eingehalten“ und „mehr als 10 Stunden“ wie ein Arbeitstag; an einem
   gestempelten Homeoffice-Tag zählen nur die Stempelzeiten (das geplante Homeoffice nicht zusätzlich).
@@ -3840,7 +3841,8 @@ Person:
   Homeoffice und Kita hat, stempelt auch das Homeoffice (mit „nur Kita-Tablet“ geht das nicht – dann bleibt der
   Schalter für diese Person besser aus). Ein ganzer **Bürotag** ohne Uhrzeit zählt weiter das Tagessoll.
 - Stundenkonto, Zeiterfassung, „Meine Zeit“ und der Stundenzettel rechnen dabei alle gleich (eine gemeinsame
-  Berechnung). Werden alte Stempelzeiten nach der Löschfrist gelöscht, bleibt genau diese Gutschrift je Tag stehen.
+  Berechnung). Werden alte Stempelzeiten nach der Löschfrist gelöscht, bleibt genau diese Gutschrift je Tag stehen;
+  so gelöschte alte Tage bleiben, wie sie waren, auch wenn der Schalter danach geändert wird.
 
 ### An einem Urlaubstag gestempelt: zurückgeben oder zur Kenntnis nehmen
 
@@ -3870,8 +3872,12 @@ er erledigt ist:
   verbraucht, das Stundenkonto zählt wieder das Tagessoll, im Plan fehlt „(zurückgegeben)“. Die Zeiterfassung zeigt den
   Tag weiter mit „Urlaubstag zurückgegeben – zählt nicht: keine Stempelzeit mehr“ und dem Knopf „Rückgabe
   zurücknehmen“. Wird wieder gestempelt, zählt die Rückgabe wieder. Dasselbe gilt, wenn „Zeiterfassung ab“ später hinter
-  den Tag verschoben oder die Zeiterfassung ausgeschaltet wird. Nach der Löschfrist gelöschte alte Stempelzeiten zählen
-  weiter (die Tagesgutschrift bleibt), die Rückgabe also auch.
+  den Tag verschoben oder die Zeiterfassung ausgeschaltet wird; dann steht dort „zählt nicht: der Tag liegt nicht mehr
+  in der Zeiterfassung“. Nach der Löschfrist gelöschte alte Stempelzeiten zählen weiter (die Tagesgutschrift bleibt,
+  wenn sie mehr als 0 Minuten hat), die Rückgabe also auch.
+- **Kein Urlaubsarbeitstag mehr:** Wird der Tag nach der Rückgabe zu einem Tag ohne Arbeitspflicht (z. B. rückwirkend
+  geänderter Vertrag, „Längere Abwesenheit: Sonstiges“), zählt die Stempelzeit weiter; der Hinweis bleibt mit „Rückgabe
+  zurücknehmen“ stehen.
 - **Mitarbeitende** sehen den Hinweis selbst nicht; nach der Rückgabe steht in „Mein Dienstplan“ klein „Urlaub
   (zurückgegeben)“, und „Mein Urlaub“ zählt den Tag wieder als frei (Anleitung für Mitarbeitende, „Urlaub beantragen“).
 - **Urlaub später entfernt:** Wird der Urlaub des Tages im Plan geändert oder gelöscht, wird die Rückgabe überall

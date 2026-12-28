@@ -1,7 +1,9 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { accessLog, changeLog, entries, timeRecords, vacationStampDays } from '../../server/db/schema'
+import {
+  accessLog, changeLog, entries, longAbsences, parentalLeaves, timeDayCredits, timeRecords, vacationStampDays,
+} from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { setEntitlement, setStampingOptions } from '../../server/services/employees'
 import { applyToCells } from '../../server/services/entries'
@@ -49,7 +51,7 @@ describe('days stamped on Urlaub', () => {
   it('shows the hint with the stamped minutes, for every employee (not only with „Flexible Arbeitszeit“)', () => {
     vacation(['2026-12-08'])
     record('2026-12-08', 480, 675) // 3:15
-    expect(timeDay('2026-12-08').vacationStamp).toEqual({ minutes: 195, state: 'open', counts: true, by: null, at: null })
+    expect(timeDay('2026-12-08').vacationStamp).toEqual({ minutes: 195, state: 'open', counts: true, cause: null, by: null, at: null })
     expect(timeDay('2026-12-08').extraMinutes).toBe(0)
     expect(timeDay('2026-12-07').vacationStamp).toBeNull()
   })
@@ -158,7 +160,7 @@ describe('days stamped on Urlaub', () => {
     // As if the Urlaub had been removed: the leave day is used again, the daily target counts again.
     expect(available()).toBe(before)
     expect(countedVacationDates(db, anna, '2026-12-01', '2026-12-31')).toEqual(['2026-12-08'])
-    expect(timeDay('2026-12-08')).toMatchObject({ counted: 468, vacationStamp: { state: 'returned', counts: false, minutes: 0 } })
+    expect(timeDay('2026-12-08')).toMatchObject({ counted: 468, vacationStamp: { state: 'returned', counts: false, cause: 'no_stamps', minutes: 0 } })
     const entry = () => getMonthPlan(db, leitung, 1, 2026, 12, TODAY).entries.find(candidate => candidate.employeeId === anna && candidate.date === '2026-12-08')
     expect(entry()?.leaveReturned).toBeUndefined()
     expect(openVacationStamps(db, leitung, TODAY)).toEqual([])
@@ -187,8 +189,31 @@ describe('days stamped on Urlaub', () => {
     returnVacationDay(db, leitung, 1, anna, '2026-12-08', NOW)
     setTimeTrackingFrom(db, 1, '2026-12-10')
     expect(available()).toBe(before)
-    expect(timeDay('2026-12-08').vacationStamp).toMatchObject({ state: 'returned', counts: false })
+    expect(timeDay('2026-12-08').vacationStamp).toMatchObject({ state: 'returned', counts: false, cause: 'out_of_range' })
     undoVacationReturn(db, leitung, 1, anna, '2026-12-08', NOW)
+  })
+
+  it('needs kept minutes once old stamps are gone: a kept credit of 0 makes no return count', () => {
+    vacation(['2026-12-08'])
+    const before = available()
+    db.insert(vacationStampDays).values({ employeeId: anna, date: '2026-12-08', kind: 'returned', userName: 'Leitung', at: NOW.toISOString() }).run()
+    db.insert(timeDayCredits).values({ employeeId: anna, date: '2026-12-08', minutes: 0 }).run()
+    expect(available()).toBe(before)
+    expect(countedVacationDates(db, anna, '2026-12-01', '2026-12-31')).toEqual(['2026-12-08'])
+    db.update(timeDayCredits).set({ minutes: 120 }).run()
+    expect(available()).toBe(before + 1)
+    expect(countedVacationDates(db, anna, '2026-12-01', '2026-12-31')).toEqual([])
+  })
+
+  it('keeps showing a return that counts after the day stopped being a leave workday', () => {
+    vacation(['2026-12-08'])
+    record('2026-12-08', 480, 675)
+    returnVacationDay(db, leitung, 1, anna, '2026-12-08', NOW)
+    // „Längere Abwesenheit: Sonstiges“ entered afterwards: no working day, no target, yet the stamps count.
+    db.insert(longAbsences).values({ employeeId: anna, reason: 'other', start: '2026-12-08', end: '2026-12-08', createdAt: 'now', updatedAt: 'now' }).run()
+    expect(timeDay('2026-12-08')).toMatchObject({ counted: 195, vacationStamp: { state: 'returned', counts: true } })
+    undoVacationReturn(db, leitung, 1, anna, '2026-12-08', NOW)
+    expect(timeDay('2026-12-08')).toMatchObject({ counted: 0, vacationStamp: null })
   })
 
   it('logs „Zur Kenntnis genommen“ once, also when clicked twice', () => {
@@ -299,6 +324,35 @@ describe('„Flexible Arbeitszeit“', () => {
     expect(timeDay('2026-12-11')).toMatchObject({ counted: 468, targetCredit: true })
     expect(timeDay('2026-12-11').fullDay).not.toBeNull()
     expect(timeDay('2026-12-14').counted).toBe(240)
+  })
+
+  it('still names a stamp on Langzeitkrank, Kur/Reha, Sonstiges and a full Elternzeit (days without a plan entry)', () => {
+    const away = (date: string, reason: 'sick' | 'rehab' | 'other') => db.insert(longAbsences)
+      .values({ employeeId: anna, reason, start: date, end: date, createdAt: 'now', updatedAt: 'now' }).run()
+    const parental = (date: string, partTimeWeeklyMinutes: number | null) => db.insert(parentalLeaves).values({
+      employeeId: anna, childBirthDate: '2026-10-01', start: date, end: date, partTimeWeeklyMinutes,
+      partTimeWorkdays: partTimeWeeklyMinutes === null ? null : 31, createdAt: 'now', updatedAt: 'now',
+    }).run()
+    away('2026-12-07', 'sick')
+    away('2026-12-08', 'rehab')
+    away('2026-12-09', 'other')
+    parental('2026-12-10', null)
+    parental('2026-12-11', 1200) // part-time work in the Elternzeit: work, the flexible rule applies
+    for (const date of ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']) record(date, 480, 600)
+    const absent = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']
+    const timePage = (date: string) => timeDay(date).warnings.map(warning => warning.type)
+    const plan = (date: string) => getMonthPlan(db, leitung, 1, 2026, 12, TODAY).admin!.warnings
+      .filter(warning => 'date' in warning && warning.date === date && 'employeeId' in warning && warning.employeeId === anna)
+      .map(warning => warning.type)
+    for (const on of [false, true]) {
+      flexible(on)
+      for (const date of absent) {
+        expect(timePage(date), `${date} flexible ${on}`).toContain('record_without_plan')
+        expect(plan(date), `${date} flexible ${on}`).toContain('record_without_plan')
+      }
+      expect(timePage('2026-12-11').includes('record_without_plan')).toBe(!on)
+      expect(plan('2026-12-11').includes('record_without_plan')).toBe(!on)
+    }
   })
 
   it('names no stamp without duty', () => {

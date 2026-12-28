@@ -455,8 +455,10 @@ export const de = {
       returnDay: 'Urlaubstag zurückgeben',
       returnConfirm: 'Den Urlaubstag zurückgeben? Er zählt dann nicht mehr als Urlaub (der Resturlaub steigt), angerechnet wird die gestempelte Zeit. Der Dienstplan bleibt, wie er ist.',
       returned: 'Urlaubstag zurückgegeben',
-      // A day given back that no longer counts (its stamps deleted, or outside „Zeiterfassung ab“ … gestern).
+      // A day given back that no longer counts: its stamps deleted …
       notCounting: 'zählt nicht: keine Stempelzeit mehr in der Zeiterfassung – der Tag zählt wieder als Urlaub',
+      // … or the day lies outside the time tracking („Zeiterfassung ab“ moved later, or switched off).
+      notCountingRange: 'zählt nicht: der Tag liegt nicht mehr in der Zeiterfassung („Zeiterfassung ab“ ist später oder ausgeschaltet) – er zählt wieder als Urlaub',
       undo: 'Rückgabe zurücknehmen',
       undoConfirm: 'Die Rückgabe zurücknehmen? Der Tag zählt dann wieder als Urlaub.',
       acknowledge: 'Zur Kenntnis genommen',
@@ -1465,7 +1467,7 @@ export const de = {
     // „Flexible Arbeitszeit“ (shared/domain/balance.ts): the switch and its hint.
     flexibleHours: 'Flexible Arbeitszeit',
     flexibleHoursHint: 'Für Leitung, Büro und Homeoffice: gestempelte Zeit an freien Tagen zählt zusätzlich, keine Markierung „zu spät“/„früher gegangen“. Gilt für alle Tage ab „Zeiterfassung ab“, auch rückwirkend.',
-    flexibleHoursHintMore: 'Freie Tage sind Urlaub, Überstundenfrei, Schließtag, Feiertag, Wochenende und Tage ohne Dienst: Das Tagessoll bleibt angerechnet, die gestempelte Zeit kommt dazu. Nicht bei Krank, Kind krank, Mutterschutz, Beschäftigungsverbot, Langzeitkrank, Kur/Reha und Elternzeit – dort bleibt auch der Hinweis „gestempelt trotz Abwesenheit“. An einem Homeoffice-Tag mit Stempeln zählt die gestempelte Zeit statt des Plans (wer am selben Tag auch in der Kita arbeitet, stempelt das Homeoffice mit); ein ganzer Bürotag ohne Uhrzeit zählt weiter das Tagessoll. Der Dienstplan wird nie geändert und muss nicht neu freigegeben werden. Der Schalter gilt für alle Tage ab „Zeiterfassung ab“, auch rückwirkend: Einschalten ändert sofort das Stundenkonto früherer Monate und nimmt dort „zu spät“/„früher gegangen“ weg, Ausschalten nimmt das wieder zurück.',
+    flexibleHoursHintMore: 'Freie Tage sind Urlaub, Überstundenfrei, Schließtag, Feiertag, Wochenende und Tage ohne Dienst: Das Tagessoll bleibt angerechnet, die gestempelte Zeit kommt dazu. Nicht bei Krank, Kind krank, Mutterschutz, Beschäftigungsverbot, Langzeitkrank, Kur/Reha und Elternzeit – dort bleibt auch der Hinweis auf die Stempelzeit. An einem Homeoffice-Tag mit Stempeln zählt die gestempelte Zeit statt des Plans (wer am selben Tag auch in der Kita arbeitet, stempelt das Homeoffice mit); ein ganzer Bürotag ohne Uhrzeit zählt weiter das Tagessoll. Der Dienstplan wird nie geändert und muss nicht neu freigegeben werden. Der Schalter gilt für alle Tage ab „Zeiterfassung ab“, auch rückwirkend: Einschalten ändert sofort das Stundenkonto früherer Monate und nimmt dort „zu spät“/„früher gegangen“ weg, Ausschalten nimmt das wieder zurück.',
     stampingHintMore: 'Pausen automatisch abgezogen: Die Person stempelt nur Kommen und Gehen; die im Dienstplan eingetragene Pause wird vollständig abgezogen (ohne geplante Pause die gesetzliche: 30 Min. ab 6 Std., 45 Min. ab 9 Std.). Trotzdem gestempelte Pausen werden angerechnet, nichts wird doppelt abgezogen.',
     pin: 'Stempel-PIN', pinHint: '6 Ziffern für das Kita-Tablet (Stempeln und Kinder aufschließen).', pinSet: 'PIN ist gesetzt.', pinNotSet: 'Keine PIN gesetzt.',
     pinMissing: 'PIN fehlt', pinLockedUntil: (time: string) => `PIN gesperrt bis ${time}.`,

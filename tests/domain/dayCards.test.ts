@@ -29,7 +29,7 @@ describe('isCompactTimeDay', () => {
     expect(isCompactTimeDay(timeDay({ note: 'Arzttermin' }))).toBe(false)
     expect(isCompactTimeDay(timeDay({ changes: [{} as TimeDayDto['changes'][number]] }))).toBe(false)
     // A day given back whose stamps are gone keeps its card with „Rückgabe zurücknehmen“; so does extra time.
-    const returned = { minutes: 0, state: 'returned', counts: false, by: 'leitung', at: '2026-10-25T10:00:00Z' } as const
+    const returned = { minutes: 0, state: 'returned', counts: false, cause: 'no_stamps', by: 'leitung', at: '2026-10-25T10:00:00Z' } as const
     expect(isCompactTimeDay(timeDay({ plan: 'Urlaub', absence: true, vacationStamp: returned }))).toBe(false)
     expect(isCompactTimeDay(timeDay({ extraMinutes: 30 }))).toBe(false)
   })

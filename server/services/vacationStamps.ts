@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, gte, inArray, isNotNull, lt, lte, ne, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, exists, gt, gte, inArray, isNotNull, lt, lte, ne, sql, type SQL } from 'drizzle-orm'
 import { VACATION } from '../../shared/domain/balance'
 import { describeCellDetailed } from '../../shared/domain/describe'
 import { can } from '../../shared/domain/permissions'
@@ -39,7 +39,7 @@ function effectiveReturn(): SQL {
     sql`(EXISTS (SELECT 1 FROM ${timeRecords} WHERE ${timeRecords.employeeId} = ${vacationStampDays.employeeId}
       AND ${timeRecords.date} = ${vacationStampDays.date} AND ${timeRecords.end} IS NOT NULL)
       OR EXISTS (SELECT 1 FROM ${timeDayCredits} WHERE ${timeDayCredits.employeeId} = ${vacationStampDays.employeeId}
-      AND ${timeDayCredits.date} = ${vacationStampDays.date}))`,
+      AND ${timeDayCredits.date} = ${vacationStampDays.date} AND ${timeDayCredits.minutes} > 0))`,
   )!
 }
 
@@ -119,19 +119,24 @@ function closedMinutes(records: readonly { start: number; end: number | null }[]
 /**
  * The time page's hint of one day: stamped on a leave day planned as Urlaub, with what was done about it; null on any
  * other day. `stamped`: the minutes of the closed records, or the kept day credit once old stamps are gone (null when
- * neither). `inRange`: the day lies in [„Zeiterfassung ab“, today). A day given back that does not count (no stamp any
- * more, or out of the range) still shows – „counts: false“ – so it can be taken back.
+ * neither; a kept credit of 0 is none). `inRange`: the day lies in [„Zeiterfassung ab“, today). A day given back that does
+ * not count (no stamp any more, or out of the range) still shows – „counts: false“ with its cause – so it can be taken
+ * back. `affects`: the return counts in the hours account (countedEntries); then the hint shows even when the day is no
+ * leave workday any more (e.g. after a backdated contract change), so the stamps credited there stay visible and undoable.
  */
 export function vacationStampOf(
   info: Parameters<typeof isLeaveWorkday>[0], date: IsoDate, dayEntries: readonly { kind: string; codeKey: string | null }[],
-  stamped: number | null, row: typeof vacationStampDays.$inferSelect | undefined, inRange: boolean,
+  stamped: number | null, row: typeof vacationStampDays.$inferSelect | undefined, inRange: boolean, affects = false,
 ): VacationStampDto | null {
-  if (!dayEntries.some(entry => entry.kind === 'code' && entry.codeKey === VACATION) || !isLeaveWorkday(info, date)) return null
+  if (!dayEntries.some(entry => entry.kind === 'code' && entry.codeKey === VACATION)) return null
+  const returned = row?.kind === 'returned'
+  if (!isLeaveWorkday(info, date) && !(returned && affects)) return null
   const handled = { by: row ? row.userName : null, at: row ? row.at : null }
   if (stamped === null || !inRange) {
-    return row?.kind === 'returned' ? { minutes: stamped ?? 0, state: 'returned', counts: false, ...handled } : null
+    if (!returned) return null
+    return { minutes: stamped ?? 0, state: 'returned', counts: false, cause: inRange ? 'no_stamps' : 'out_of_range', ...handled }
   }
-  return { minutes: stamped, state: row?.kind ?? 'open', counts: true, ...handled }
+  return { minutes: stamped, state: row?.kind ?? 'open', counts: true, cause: null, ...handled }
 }
 
 /** The day's stamped minutes for the hint: its closed records, else the day credit kept for deleted stamps. */
@@ -139,7 +144,7 @@ function stampedMinutesOf(db: Db, employeeId: number, date: IsoDate): number | n
   const records = db.select({ start: timeRecords.start, end: timeRecords.end }).from(timeRecords)
     .where(and(eq(timeRecords.employeeId, employeeId), eq(timeRecords.date, date))).all()
   return closedMinutes(records) ?? db.select({ minutes: timeDayCredits.minutes }).from(timeDayCredits)
-    .where(and(eq(timeDayCredits.employeeId, employeeId), eq(timeDayCredits.date, date))).get()?.minutes ?? null
+    .where(and(eq(timeDayCredits.employeeId, employeeId), eq(timeDayCredits.date, date), gt(timeDayCredits.minutes, 0))).get()?.minutes ?? null
 }
 
 /** Leitung and Träger, never the own day of anyone but the Träger (as the stamping options, setStampingOptions). */

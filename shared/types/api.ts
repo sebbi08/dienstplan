@@ -2925,6 +2925,8 @@ export interface VacationStampDto {
    * ab“ … yesterday) – then the Urlaub counts again, and „Rückgabe zurücknehmen“ stays possible.
    */
   counts: boolean
+  /** Why a day given back does not count: its stamps are gone, or it lies outside the time tracking; null when it counts. */
+  cause: 'no_stamps' | 'out_of_range' | null
   /** Who handled it and when (null while open). */
   by: string | null
   at: string | null

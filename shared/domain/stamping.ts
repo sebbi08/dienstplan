@@ -1,6 +1,7 @@
 import { creditedWithoutStamping, isFullCreditTraining, isTimeOff, legalTrainingBreak, stampsCountOnTop, withoutFreeDay } from './balance'
+import { absentWithoutPlanEntry, type EmploymentInfo } from './targets'
 import { breakMinutes, recordedMinutes, requiredBreakMinutes, type RecordSpan } from './timeRecords'
-import type { DomainEntry } from './types'
+import type { DomainEntry, IsoDate } from './types'
 
 /** Where an employee may clock in and out: the shared tablet with PIN always; 'both' also allows the own phone ("Mein Dienstplan"). */
 export const STAMP_CHANNELS = ['both', 'tablet'] as const
@@ -60,6 +61,16 @@ export function stampedDayEntries<T extends DayEntry>(entries: T[], records: rea
  */
 export function creditedDayMinutes(records: RecordSpan[], entries: DayEntry[], mode: BreakMode, flexible: boolean): number {
   return dayCreditedMinutes(records, stampedDayEntries(entries, records, flexible), mode)
+}
+
+/**
+ * Stamps away from the plan are fine on this day (timeWarnings' `stampsOffPlan`: no „gestempelt ohne Dienst“): for a
+ * person with „Flexible Arbeitszeit“ and on a day whose Urlaub was given back – but never on a day absent without a plan
+ * entry (Langzeitkrank, Kur/Reha, Sonstiges, a full Elternzeit), where stamping stays a hint for everybody. The one
+ * rule of the time page and the plan.
+ */
+export function stampsOffPlanOn(info: EmploymentInfo, date: IsoDate, flexible: boolean, returned: boolean): boolean {
+  return (flexible || returned) && !absentWithoutPlanEntry(info, date)
 }
 
 /**

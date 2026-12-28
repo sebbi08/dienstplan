@@ -156,6 +156,17 @@ export function isWorkday(info: EmploymentInfo, date: IsoDate): boolean {
 }
 
 /**
+ * Absent without a plan entry: a day of an entered long absence (Langzeitkrank, Kur/Reha, Sonstiges) or of a full
+ * Elternzeit (part-time work during it is work). Stamps there stay a hint for everybody, also with „Flexible
+ * Arbeitszeit“ (stampsOffPlanOn).
+ */
+export function absentWithoutPlanEntry(info: EmploymentInfo, date: IsoDate): boolean {
+  if (longAbsenceOf(info, date) !== null) return true
+  const leave = parentalLeaveOf(info, date)
+  return leave !== null && leave.partTimeWeeklyMinutes === null
+}
+
+/**
  * A working day on which leave counts (Urlaub, the leave a closure books): not a day of Langzeitkrank or Kur/Reha, which
  * is a sick day – leave is not used during an incapacity (§ 9 BUrlG), exactly as a whole day „Krank“ replaces Urlaub
  * in the plan. The one rule for the leave account, the leave lists, the closures and the leave requests.

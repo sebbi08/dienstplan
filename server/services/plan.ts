@@ -9,7 +9,7 @@ import {
   changeHistory, diffCells, ownEntries, snapshotCells, type CellState, type ReleasedChange, type ReleasedState,
 } from '../../shared/domain/releaseDiff'
 import { can } from '../../shared/domain/permissions'
-import { creditedDayMinutes, workedDayEntries } from '../../shared/domain/stamping'
+import { creditedDayMinutes, stampsOffPlanOn, workedDayEntries } from '../../shared/domain/stamping'
 import { countsForBalance, isEmployedInRange, isEmployedOn } from '../../shared/domain/targets'
 import type { CodeKey, IsoDate } from '../../shared/domain/types'
 import type { EventAudience } from '../../shared/domain/calendarEvents'
@@ -199,7 +199,7 @@ function buildAdminData(
         // A day whose Urlaub was given back counts without it; „Flexible Arbeitszeit“ and such a day take stamps away from
         // the plan without the hints „gestempelt ohne Dienst“ / „gestempelt trotz Abwesenheit“.
         const counting = countedEntries(dayEntries, date, actual)
-        const offPlan = employee.flexibleHours || counting.length !== dayEntries.length
+        const offPlan = stampsOffPlanOn(employee.info, date, employee.flexibleHours, counting.length !== dayEntries.length)
         if (actual?.creditedDates?.has(date) === true) {
           actuals[key] = { minutes: actual.minutesByDate.get(date) ?? 0, open: false, deviates: false }
           continue
