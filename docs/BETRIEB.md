@@ -541,11 +541,13 @@ freigeschaltet sind, nur lesend) – siehe Abschnitt 12.
 
 ### Aufbau der Seite *Kinder*
 
-Oben stehen drei große Knöpfe, die **Bereiche**; darunter die kleinen Reiter des gewählten Bereichs:
+Oben stehen große Knöpfe, die **Bereiche** (auf dem Handy zwei nebeneinander); darunter die kleinen Reiter des gewählten
+Bereichs – hat ein Bereich nur einen Reiter (Heute, Wochenübersicht), fehlt die Reiterzeile:
 
 | Bereich | Reiter | Wer |
 |---|---|---|
-| **Heute** | Anwesenheit, Wochenübersicht – oben im Bereich der Kasten „Erinnerungen“ | alle |
+| **Heute** | Anwesenheit – oben im Bereich der Kasten „Erinnerungen“ | alle |
+| **Wochenübersicht** | Wochenübersicht (eigener Bereich seit Dezember 2026; alte Links „?tab=week“ und ein gemerkter Reiter „Wochenübersicht“ öffnen ihn) | alle, wie bisher |
 | **Kinder** | Liste, Übersicht, **Bezugserzieher** (nur mit eigenem Konto, nicht am Tablet), Geburtstage, Kinderakte-Dokumente, Offen, **Unfälle** (nur wer Unfälle verwalten darf, nicht am Tablet) – für Mitarbeiter am Tablet dahinter „Vormerkungen & Verträge“, wenn ein Schalter es erlaubt | alle |
 | **Planung** | Vormerkungen & Verträge, Belegung, Personalschlüssel, Archiv | nur Leitung und Träger, im Büro und am Tablet |
 
@@ -1124,7 +1126,8 @@ Bundesland und Stichtag: siehe Abschnitt 10.
 
 ## 11. Anwesenheit der Kinder
 
-Unter *Kinder → Heute* ist **„Anwesenheit“** der erste Reiter. Er öffnet die Tagesliste von heute. Oben steht nur
+Der Bereich *Kinder → Heute* zeigt die **Anwesenheit** (die Wochenübersicht ist ein eigener Bereich daneben). Er
+öffnet die Tagesliste von heute. Oben steht nur
 eine schmale Leiste: mit **„Tag“**/**„Monat“** wechselst du zur Monatsübersicht, mit den Pfeilen, dem Datum und
 **„Heute“** den Tag. Darunter steht eine Zeile mit den Zahlen als kleine Kästchen (große Zahl, kleines Wort) in zwei
 Gruppen: **Anwesenheit** mit „Da“ (grün), „Noch nicht da“ (grau), „Abwesend“ (orange) und „Abgeholt“ (blau, sobald ein
@@ -1320,8 +1323,8 @@ Geburtstage, Dokumente, „Offen“).
 
 ### Die Wochenübersicht
 
-- Unter *Kinder → Heute* ist **„Wochenübersicht“** der Reiter nach „Anwesenheit“: am Tablet nach dem Aufschließen, für
-  Leitung und Träger auf jedem Gerät.
+- **„Wochenübersicht“** ist ein eigener Bereich auf der Seite *Kinder*, gleich nach „Heute“: am Tablet nach dem
+  Aufschließen, für Leitung und Träger auf jedem Gerät. Alte Links auf den früheren Reiter unter „Heute“ öffnen ihn.
 - Oben stehen Kalenderwoche und Tage („KW 43 · 19.–23.10.2026“). Mit den Pfeilen und **„Diese Woche“** wechselst
   du die Woche, mit der Auswahl daneben die Gruppe (nur, wenn du mehr als eine Gruppe sehen darfst). Geöffnet wird
   die eigene Gruppe.
@@ -3108,7 +3111,7 @@ sie auf. Auf dem Handy lässt sich die Tabelle der Konten seitlich wischen.
 
 ## 16. Erinnerungen
 
-Auf der Seite **Kinder** steht oben im Bereich **„Heute“** (über den Reitern „Anwesenheit“ und „Wochenübersicht“)
+Auf der Seite **Kinder** steht oben im Bereich **„Heute“** (über der Anwesenheit; im Bereich „Wochenübersicht“ nicht)
 der Kasten **„Erinnerungen“**: am Tablet, sobald es
 aufgeschlossen ist, bei Leitung und Träger auf jedem Gerät. Mit dem eigenen Konto (Handy, privater PC) sehen
 Mitarbeiter keine Erinnerungen – auch nicht die Geburtstage der Kollegen (die stehen aber als automatisches

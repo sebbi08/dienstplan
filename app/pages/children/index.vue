@@ -46,7 +46,7 @@ const { data: active, error } = await useFetch<ChildListItemDto[]>('/api/childre
 const { data: birthdayList } = await useFetch<BirthdayDto[]>('/api/children/birthdays', { key: 'children-birthdays' })
 await lookups.ready
 
-// The areas Heute, Kinder and Planung with their sub-tabs (app/utils/childrenAreas.ts): the Planung is for Leitung
+// The areas Heute, Wochenübersicht, Kinder and Planung with their sub-tabs (app/utils/childrenAreas.ts): the Planung is for Leitung
 // and Träger only (the server answers 403 to everybody else), the Personalschlüssel never at the tablet; without manager
 // rights the planned children follow „Offen“ in Kinder, as far as the tablet's switches allow.
 // „Infogespräche“ in Planung: whoever keeps them (visits.manage), never at the tablet. „Unfälle“ in Kinder: whoever sees
@@ -102,7 +102,11 @@ const TAB_LABELS: Record<ChildrenTab, string> = {
   planned: de.children.tabs.planned, infoVisits: de.visits.tabs.info, birthdays: de.children.tabs.birthdays, documents: de.children.tabs.documents,
   open: de.groupChange.openTab, accidents: de.nav.accidents, occupancy: de.occupancy.tab, staffing: de.staffing.tab, ifsg: de.ifsg.tab, archive: de.children.tabs.archive,
 }
-const AREA_ICONS: Record<ChildrenArea, string> = { today: 'i-lucide-sun', children: 'i-lucide-users', planning: 'i-lucide-calendar-range' }
+const AREA_ICONS: Record<ChildrenArea, string> = {
+  today: 'i-lucide-sun', week: 'i-lucide-notebook-pen', children: 'i-lucide-users', planning: 'i-lucide-calendar-range',
+}
+// Four areas sit two by two on a phone and in one row from the small breakpoint on.
+const AREA_GRID: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-4' }
 
 /** Arrow keys, Home and End move between the tabs of a row (and open the one reached), as in a tab list. */
 function onTabKey<T extends string>(event: KeyboardEvent, keys: readonly T[], current: T, select: (key: T) => void, idPrefix: string) {
@@ -182,7 +186,7 @@ const td = 'px-3 py-2'
       <!-- The groups' age limits exceeded in the coming twelve months: Leitung and Träger, never at the tablet. -->
       <ChildrenAgeLimitHints v-if="isLeader && !onTablet" />
       <!-- The areas as big buttons, the sub-tabs of the open one below them. -->
-      <div role="tablist" :aria-label="de.children.areas.label" class="grid gap-2" :class="areas.length === 3 ? 'grid-cols-3' : 'grid-cols-2'">
+      <div role="tablist" :aria-label="de.children.areas.label" class="grid gap-2" :class="AREA_GRID[areas.length] ?? 'grid-cols-2'">
         <button
           v-for="entry in areas" :id="`children-area-${entry.area}`" :key="entry.area" type="button" role="tab"
           :aria-selected="area === entry.area" :tabindex="area === entry.area ? 0 : -1" aria-controls="children-area-panel"

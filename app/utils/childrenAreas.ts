@@ -1,5 +1,6 @@
 /**
- * The areas of the children page and their sub-tabs: „Heute“ (attendance, weekly overview), „Kinder“ (list, overview,
+ * The areas of the children page and their sub-tabs: „Heute“ (attendance), „Wochenübersicht“ (the weekly overview, its
+ * own area with that one sub-tab and so without a sub-tab row; `?tab=week` opens it), „Kinder“ (list, overview,
  * „Bezugserzieher“, birthdays, documents, open confirmations, the children's accidents of a year) and „Planung“ (planned children,
  * „Infogespräche“ with families before a Vormerkung, occupancy, Personalschlüssel, § 34 IfSG, archive).
  * Without manager rights the planned children are the last sub-tab of „Kinder“ instead (shown only as the tablet's
@@ -14,12 +15,13 @@ export const CHILDREN_TABS = [
 ] as const
 export type ChildrenTab = typeof CHILDREN_TABS[number]
 
-export const CHILDREN_AREAS = ['today', 'children', 'planning'] as const
+export const CHILDREN_AREAS = ['today', 'week', 'children', 'planning'] as const
 export type ChildrenArea = typeof CHILDREN_AREAS[number]
 
 /** The sub-tabs of each area for Leitung and Träger, in their order on the page. */
 export const AREA_TABS: Record<ChildrenArea, readonly ChildrenTab[]> = {
-  today: ['attendance', 'week'],
+  today: ['attendance'],
+  week: ['week'],
   children: ['list', 'overview', 'keyEducators', 'birthdays', 'documents', 'open', 'accidents'],
   planning: ['planned', 'infoVisits', 'occupancy', 'staffing', 'ifsg', 'archive'],
 }
@@ -27,6 +29,7 @@ export const AREA_TABS: Record<ChildrenArea, readonly ChildrenTab[]> = {
 /** For everybody else the planned children follow „Offen“ in „Kinder“; „Planung“ keeps only manager tabs. */
 const STAFF_AREA_TABS: Record<ChildrenArea, readonly ChildrenTab[]> = {
   today: AREA_TABS.today,
+  week: AREA_TABS.week,
   children: [...AREA_TABS.children, 'planned'],
   planning: AREA_TABS.planning.filter(tab => tab !== 'planned'),
 }

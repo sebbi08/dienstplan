@@ -14,14 +14,16 @@ const areas = (viewer: ChildrenViewer) => visibleChildrenAreas(viewer).map(entry
 describe('visibleChildrenAreas', () => {
   it('shows staff at the tablet only Heute and Kinder', () => {
     expect(areas(staffAtTablet)).toEqual([
-      ['today', ['attendance', 'week']],
+      ['today', ['attendance']],
+      ['week', ['week']],
       ['children', ['list', 'overview', 'birthdays', 'documents', 'open']],
     ])
   })
 
   it('shows staff the planned children after „Offen“ in Kinder when the tablet switch allows it, never the Planung', () => {
     expect(areas(staffAtTabletPlanned)).toEqual([
-      ['today', ['attendance', 'week']],
+      ['today', ['attendance']],
+      ['week', ['week']],
       ['children', ['list', 'overview', 'birthdays', 'documents', 'open', 'planned']],
     ])
   })
@@ -33,11 +35,11 @@ describe('visibleChildrenAreas', () => {
   })
 
   it('shows „Unfälle“ after „Offen“ in Kinder for whoever sees the accident reports, never at the tablet', () => {
-    expect(areas({ ...providerInOffice, accidents: true })[1]).toEqual(['children', ['list', 'overview', 'keyEducators', 'birthdays', 'documents', 'open', 'accidents']])
-    expect(areas(providerInOffice)[1]![1]).not.toContain('accidents')
-    expect(areas({ ...leaderAtTablet, accidents: true })[1]![1]).not.toContain('accidents')
+    expect(areas({ ...providerInOffice, accidents: true })[2]).toEqual(['children', ['list', 'overview', 'keyEducators', 'birthdays', 'documents', 'open', 'accidents']])
+    expect(areas(providerInOffice)[2]![1]).not.toContain('accidents')
+    expect(areas({ ...leaderAtTablet, accidents: true })[2]![1]).not.toContain('accidents')
     // A staff account given the right: before its planned children.
-    expect(areas({ isManager: false, onTablet: false, showPlanned: true, accidents: true })[1])
+    expect(areas({ isManager: false, onTablet: false, showPlanned: true, accidents: true })[2])
       .toEqual(['children', ['list', 'overview', 'keyEducators', 'birthdays', 'documents', 'open', 'accidents', 'planned']])
     // `?tab=accidents` (the old page Mehr → „Unfälle“ sends here) opens it, only for who sees it.
     expect(requestedChildrenTab('accidents', { ...providerInOffice, accidents: true })).toBe('accidents')
@@ -46,12 +48,12 @@ describe('visibleChildrenAreas', () => {
   })
 
   it('shows „Bezugserzieher“ after „Übersicht“ in Kinder with the own account, never at the tablet', () => {
-    expect(areas(providerInOffice)[1]).toEqual(['children', ['list', 'overview', 'keyEducators', 'birthdays', 'documents', 'open']])
+    expect(areas(providerInOffice)[2]).toEqual(['children', ['list', 'overview', 'keyEducators', 'birthdays', 'documents', 'open']])
     // A Gruppenleitung's account (no manager): there too, before her planned children.
-    expect(areas({ isManager: false, onTablet: false, showPlanned: true })[1])
+    expect(areas({ isManager: false, onTablet: false, showPlanned: true })[2])
       .toEqual(['children', ['list', 'overview', 'keyEducators', 'birthdays', 'documents', 'open', 'planned']])
-    expect(areas(leaderAtTablet)[1]![1]).not.toContain('keyEducators')
-    expect(areas(staffAtTabletPlanned)[1]![1]).not.toContain('keyEducators')
+    expect(areas(leaderAtTablet)[2]![1]).not.toContain('keyEducators')
+    expect(areas(staffAtTabletPlanned)[2]![1]).not.toContain('keyEducators')
     expect(requestedChildrenTab('keyEducators', providerInOffice)).toBe('keyEducators')
     expect(requestedChildrenTab('keyEducators', leaderAtTablet)).toBeNull()
     expect(areaOfTab('keyEducators', providerInOffice)).toBe('children')
@@ -59,7 +61,8 @@ describe('visibleChildrenAreas', () => {
 
   it('adds the Planung for the Leitung at the tablet, without the Personalschlüssel', () => {
     expect(areas(leaderAtTablet)).toEqual([
-      ['today', ['attendance', 'week']],
+      ['today', ['attendance']],
+      ['week', ['week']],
       ['children', ['list', 'overview', 'birthdays', 'documents', 'open']],
       ['planning', ['planned', 'occupancy', 'ifsg', 'archive']],
     ])
@@ -91,7 +94,7 @@ describe('old tab keys and the default', () => {
   it('maps the old tab keys to their area', () => {
     for (const viewer of [providerInOffice, staffAtTabletPlanned]) {
       expect(areaOfTab('attendance', viewer)).toBe('today')
-      expect(areaOfTab('week', viewer)).toBe('today')
+      expect(areaOfTab('week', viewer)).toBe('week')
       expect(areaOfTab('list', viewer)).toBe('children')
       expect(areaOfTab('overview', viewer)).toBe('children')
       expect(areaOfTab('birthdays', viewer)).toBe('children')
@@ -112,6 +115,11 @@ describe('old tab keys and the default', () => {
     expect(requestedChildrenTab('birthdays', staffAtTablet)).toBe('birthdays')
     expect(requestedChildrenTab('planned', staffAtTabletPlanned)).toBe('planned')
     expect(requestedChildrenTab('planned', leaderAtTablet)).toBe('planned')
+    // `?tab=week` (old links to Heute → Wochenübersicht) opens the area „Wochenübersicht“, office and tablet alike.
+    for (const viewer of [staffAtTablet, leaderAtTablet, providerInOffice]) {
+      expect(requestedChildrenTab('week', viewer)).toBe('week')
+      expect(tabForArea('week', viewer)).toBe('week')
+    }
   })
 
   it('opens the planned children for staff only with the tablet switch on', () => {
@@ -167,6 +175,22 @@ describe('children tab memory', () => {
     expect(readChildrenTabMemory()).toEqual({ tab: null, last: {} })
     writeChildrenTabMemory({ tab: 'occupancy', last: { children: 'birthdays', planning: 'occupancy' } })
     expect(readChildrenTabMemory()).toEqual({ tab: 'occupancy', last: { children: 'birthdays', planning: 'occupancy' } })
+  })
+
+  it('opens a weekly overview remembered from the time it was a sub-tab of Heute in its own area', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => JSON.stringify({ tab: 'week', last: { today: 'week', children: 'birthdays' } }),
+      setItem: () => {}, removeItem: () => {},
+    })
+    const memory = readChildrenTabMemory()
+    // „Heute“ no longer has it: that area opens with Anwesenheit again.
+    expect(memory).toEqual({ tab: 'week', last: { children: 'birthdays' } })
+    for (const viewer of [staffAtTablet, providerInOffice]) {
+      const tab = requestedChildrenTab(memory.tab, viewer)
+      expect(tab).toBe('week')
+      expect(areaOfTab(tab!, viewer)).toBe('week')
+      expect(tabForArea('today', viewer, memory.last)).toBe('attendance')
+    }
   })
 
   it('drops what it cannot read', () => {

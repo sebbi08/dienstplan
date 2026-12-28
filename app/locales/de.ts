@@ -2389,7 +2389,7 @@ export const de = {
   children: {
     nav: 'Kinder', title: 'Kinder', tabs: { list: 'Liste', overview: 'Übersicht', planned: 'Vormerkungen & Verträge', birthdays: 'Geburtstage', documents: 'Kinderakte-Dokumente', archive: 'Archiv' },
     // The areas of the page, each with its sub-tabs (app/utils/childrenAreas.ts).
-    areas: { label: 'Bereiche', today: 'Heute', children: 'Kinder', planning: 'Planung' },
+    areas: { label: 'Bereiche', today: 'Heute', week: 'Wochenübersicht', children: 'Kinder', planning: 'Planung' },
     create: 'Kind anlegen',
     // The create page names the facility the child is created in (the active one; the Träger may work in several).
     createIn: (name: string) => `Wird angelegt in: ${name}`,

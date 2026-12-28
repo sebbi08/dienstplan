@@ -1,9 +1,10 @@
 # Kinder
 
-Unter **Kinder** im Menü findest du die Kinderakten, die Anwesenheit und die Platzplanung. Oben stehen drei große
-Knöpfe, die **Bereiche**, darunter die Reiter des gewählten Bereichs:
+Unter **Kinder** im Menü findest du die Kinderakten, die Anwesenheit und die Platzplanung. Oben stehen große
+Knöpfe, die **Bereiche**, darunter die Reiter des gewählten Bereichs (hat ein Bereich nur einen, gibt es keine Reiter):
 
-- **Heute**: Anwesenheit und Wochenübersicht, dazu oben der Kasten „Erinnerungen“.
+- **Heute**: die Anwesenheit, dazu oben der Kasten „Erinnerungen“.
+- **Wochenübersicht**: Wochenthema und „Was haben wir gemacht“ deiner Gruppe – ein eigener Bereich neben „Heute“.
 - **Kinder**: Liste, Übersicht, Bezugserzieher, Geburtstage, Kinderakte-Dokumente, Offen und Unfälle.
 - **Planung** (nur Leitung und Träger): Vormerkungen & Verträge, Infogespräche, Belegung, Personalschlüssel, § 34 IfSG
   und Archiv.
@@ -62,7 +63,7 @@ Die Anwesenheit führt ihr am Kita-Tablet: Unter **Kinder** tippt die Person ihr
 ist das Tablet für sie **aufgeschlossen**; oben steht „Aufgeschlossen: ‹Name›“ mit dem Knopf **„Sperren“**. Leitung und
 Träger können die Anwesenheit auf jedem Gerät führen.
 
-1. Öffne **Kinder → Heute → Anwesenheit**.
+1. Öffne **Kinder → Heute** (die Anwesenheit).
 2. Kommt ein Kind, tippe auf **„Kommt“** und gib die geplante Abholzeit an.
 3. Geht ein Kind, tippe auf **„Geht“** und wähle, wer abholt. Holt jemand ab, der nicht in der Akte steht, wähle
    **„Andere Person“**. Holt heute jemand anderes ab (zum Beispiel die Oma), trag sie vorher mit **„Abholer
@@ -109,7 +110,7 @@ zu tun ist (zum Beispiel „Gruppe wählen“). Es lässt sich drucken.
 
 Hat ein Kind eine Krankheit, bei der es nach dem Infektionsschutzgesetz die Kita nicht besuchen darf:
 
-1. Öffne **Kinder → Heute → Anwesenheit** und tippe beim Kind auf **„Meldepflichtige Krankheit (§ 34 IfSG)“** (auch
+1. Öffne **Kinder → Heute** (die Anwesenheit) und tippe beim Kind auf **„Meldepflichtige Krankheit (§ 34 IfSG)“** (auch
    aus dem Fenster einer Abwesenheit wegen Krankheit erreichbar).
 2. Wähle die Krankheit und die Art und trag den Beginn ein.
 
