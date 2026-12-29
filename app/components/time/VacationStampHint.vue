@@ -8,9 +8,10 @@ import { formatDateTime } from '~/utils/format'
  * A day of the Zeiterfassung stamped on Urlaub (server/services/vacationStamps.ts): the hint with its minutes, and – for
  * whoever may – „Urlaubstag zurückgeben“ (employees.edit), „Zur Kenntnis genommen“ (time.manage) or, once given back,
  * „Rückgabe zurücknehmen“ (also when the return no longer counts, e.g. its stamps were deleted). Nobody but the Träger handles an own day (the server checks every request too). With
- * „Flexible Arbeitszeit“ the line „zusätzlich gearbeitet“ of a free day stands here as well.
+ * „Flexible Arbeitszeit“ the line „zusätzlich gearbeitet“ of a free day stands here as well; without it, that the time
+ * does not count as overtime, and for whoever may change the switch the way to it.
  */
-const props = defineProps<{ day: Pick<TimeDayDto, 'date' | 'vacationStamp' | 'extraMinutes'>; employeeId: number }>()
+const props = defineProps<{ day: Pick<TimeDayDto, 'date' | 'vacationStamp' | 'extraMinutes' | 'stampsNotCounted'>; employeeId: number }>()
 const emit = defineEmits<{ done: [] }>()
 
 const t = de.time.vacationStamp
@@ -55,6 +56,10 @@ function acknowledge() {
       <div class="inline-flex items-center gap-1 text-sky-800">
         <UIcon name="i-lucide-plane" class="shrink-0" aria-hidden="true" />
         <span>{{ t.hint(formatDuration(stamp.minutes)) }}</span>
+      </div>
+      <div v-if="day.stampsNotCounted" class="text-amber-700">
+        {{ t.notCounted }}
+        <NuxtLink v-if="mayReturn" :to="`/admin/employees/${employeeId}?tab=times`" class="whitespace-nowrap underline">{{ t.notCountedMore }}</NuxtLink>
       </div>
       <div v-if="stamp.state === 'acknowledged'" class="text-gray-500">{{ t.acknowledged }}<template v-if="byLine"> ({{ byLine }})</template></div>
       <div class="flex flex-wrap gap-1">

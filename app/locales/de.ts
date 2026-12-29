@@ -463,6 +463,8 @@ export const de = {
     // „An einem Urlaubstag gestempelt“ (server/services/vacationStamps.ts) and what was done about it.
     vacationStamp: {
       hint: (duration: string) => `An einem Urlaubstag gestempelt (${duration})`,
+      notCounted: 'Zählt nicht als Überstunden: „Flexible Arbeitszeit“ ist bei dieser Person aus.',
+      notCountedMore: 'Zum Schalter (Zeiten & Urlaub)',
       returnDay: 'Urlaubstag zurückgeben',
       returnConfirm: 'Den Urlaubstag zurückgeben? Er zählt dann nicht mehr als Urlaub (der Resturlaub steigt), angerechnet wird die gestempelte Zeit. Der Dienstplan bleibt, wie er ist.',
       returned: 'Urlaubstag zurückgegeben',

@@ -3042,6 +3042,11 @@ export interface TimeDayDto {
    * other day and for anyone else). Part of `counted`.
    */
   extraMinutes: number
+  /**
+   * The day's stamps on a free day do not count in the hours account because „Flexible Arbeitszeit“ is off: with it on
+   * they would count on top (`extraMinutes`). Not a day whose old stamps were deleted: the switch changes nothing there.
+   */
+  stampsNotCounted: boolean
   /** „An einem Urlaubstag gestempelt“: closed records on a leave day planned as Urlaub, with what was done (null otherwise). */
   vacationStamp: VacationStampDto | null
 }

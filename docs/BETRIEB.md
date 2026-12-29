@@ -4043,6 +4043,9 @@ er erledigt ist:
   Urlaub.
 - **„Zur Kenntnis genommen“** (wer die Zeiterfassung sieht): Der Tag verschwindet aus „Offen für dich“; der Hinweis in
   der Zeiterfassung bleibt mit Name und Zeitpunkt. Zurückgeben geht danach weiterhin.
+- **„Zählt nicht als Überstunden: „Flexible Arbeitszeit“ ist bei dieser Person aus.“** steht unter dem Hinweis, solange der
+  Tag nicht zurückgegeben ist und die Zeit mit dem Schalter zusätzlich zählen würde. Wer den Schalter ändern darf, hat
+  daneben den Link „Zum Schalter (Zeiten & Urlaub)“.
 - Den eigenen Tag kann nur der Träger erledigen. Zurückgeben, Zurücknehmen und Zur-Kenntnis-Nehmen stehen im
   Zugriffsprotokoll, mit Tag, wem und wann.
 - Geht nur an einem Tag mit abgeschlossenen Stempelzeiten und Urlaub im Plan; sonst sagt die App „An diesem Tag ist

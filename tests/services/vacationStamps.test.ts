@@ -267,11 +267,11 @@ describe('„Flexible Arbeitszeit“', () => {
   it('counts the stamps of a free day on top, in the Zeiterfassung and „Meine Zeit“ alike, without changing the plan', () => {
     vacation('2026-12-08')
     record('2026-12-08', 480, 675)
-    expect(timeDay('2026-12-08')).toMatchObject({ counted: 468, extraMinutes: 0 })
+    expect(timeDay('2026-12-08')).toMatchObject({ counted: 468, extraMinutes: 0, stampsNotCounted: true })
     const annaAccount = addUser(db, 'anna', 'group_lead', anna)
     const balanceBefore = getMyTime(db, annaAccount, 2026, 12, NOW).balanceToday
     flexible(true)
-    expect(timeDay('2026-12-08')).toMatchObject({ counted: 468 + 195, extraMinutes: 195 })
+    expect(timeDay('2026-12-08')).toMatchObject({ counted: 468 + 195, extraMinutes: 195, stampsNotCounted: false })
     // „Meine Zeit“ (the hours account) counts the same.
     expect(getMyTime(db, annaAccount, 2026, 12, NOW).balanceToday - balanceBefore).toBe(195)
     // Still a day stamped on Urlaub: the hint stays, no warning „gestempelt trotz Abwesenheit“.

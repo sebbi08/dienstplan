@@ -397,6 +397,7 @@ export function getTimeMonth(
         ? todayRecorded(records, stampedEntries, nowMinutes)
         : null,
       extraMinutes: flexibleExtra(counting, date, actual),
+      stampsNotCounted: !flexible && !purged && actual !== undefined && flexibleExtra(counting, date, { ...actual, flexible: true }) > 0,
       vacationStamp: vacationStampOf(
         employee.info, date, dayEntries, stampedMinutesOf(records) ?? (purged ? keptCredit(actual!.minutesByDate.get(date)) : null),
         handled.get(date), usesRecords(actual, date), returned,

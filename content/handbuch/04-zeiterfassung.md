@@ -72,7 +72,9 @@ sich sofort mit. Den eigenen Schalter kann nur der Träger ändern.
 ## An einem Urlaubstag gestempelt
 
 Hat jemand an einem Urlaubstag gestempelt, steht in der Zeiterfassung am Tag **„An einem Urlaubstag gestempelt
-(3:15)“** – bei allen Mitarbeitenden. Unter **„Offen für dich“** steht jeder solche Tag, bis du ihn erledigst:
+(3:15)“** – bei allen Mitarbeitenden. Ist **„Flexible Arbeitszeit“** bei der Person aus, steht darunter „Zählt nicht
+als Überstunden“: Der Tag zählt dann als normaler Urlaubstag. Soll die Zeit zählen, schalte „Flexible Arbeitszeit“ ein
+(das gilt auch rückwirkend) oder gib den Urlaubstag zurück. Unter **„Offen für dich“** steht jeder solche Tag, bis du ihn erledigst:
 
 - **„Urlaubstag zurückgeben“**: Der Tag zählt nicht mehr als Urlaub, die Person bekommt ihn im Urlaubskonto zurück
   (am 24./31.12. einen halben, wenn er halb zählt). Im Stundenkonto zählt dann die gestempelte Zeit. Im Dienstplan
