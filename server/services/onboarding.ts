@@ -15,7 +15,7 @@ import {
   employeeDocuments, employeeHours, employees, groups, onboardingChecklists, onboardingLog, onboardingSignatures, onboardingSteps, requiredDocumentTypes, users,
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
-import { checkedDocumentFile } from '../lib/fileSignature'
+import { storedDocumentFile } from '../lib/fileSignature'
 import { checkedOnboardingSteps, checkedOnboardingText, listOnboardingTemplates, loadOnboardingTemplate } from './onboardingTemplates'
 import { accountName, matchingOnboardingType, type RequiredDocsActor } from './requiredDocuments'
 import type { Signer } from './signRequests'
@@ -573,10 +573,10 @@ export function myOnboardingCount(db: Db, employeeId: number, today: IsoDate = t
   return (waits ? 1 : 0) + explained.length
 }
 
-/** A drawn signature: a PNG within the limits (400 onboarding_signature_invalid, 413 onboarding_signature_too_large). */
+/** A drawn signature to store: a PNG within the limits, without metadata (400 onboarding_signature_invalid, 413 onboarding_signature_too_large). */
 export function checkedSignatureImage(image: Buffer): Buffer {
   if (image.length > ONBOARDING_LIMITS.signatureBytes) throw new ServiceError(413, 'onboarding_signature_too_large')
-  checkedDocumentFile(image, ['image/png'], 'onboarding_signature_invalid')
+  const { data } = storedDocumentFile(image, ['image/png'], 'onboarding_signature_invalid')
   // The first chunk of every PNG is IHDR with the size in pixels.
   if (image.length < 33 || image.toString('latin1', 12, 16) !== 'IHDR') throw new ServiceError(400, 'onboarding_signature_invalid')
   const width = image.readUInt32BE(16)
@@ -584,7 +584,7 @@ export function checkedSignatureImage(image: Buffer): Buffer {
   if (width === 0 || height === 0 || width > ONBOARDING_LIMITS.signatureWidth || height > ONBOARDING_LIMITS.signatureHeight) {
     throw new ServiceError(400, 'onboarding_signature_invalid')
   }
-  return image
+  return data
 }
 
 /**

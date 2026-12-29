@@ -1,10 +1,11 @@
+import { crc32 } from 'node:zlib'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { employees, onboardingChecklists, onboardingSignatures, onboardingSteps, requiredDocumentTypes } from '../../server/db/schema'
 import { createEmployee } from '../../server/services/employees'
 import {
-  addOnboardingStep, changeOnboardingStep, chooseOnboardingExplainer, declineOnboardingStep, deleteOnboarding, employeeOnboarding, myOnboarding, myOnboardingCount,
+  addOnboardingStep, changeOnboardingStep, checkedSignatureImage, chooseOnboardingExplainer, declineOnboardingStep, deleteOnboarding, employeeOnboarding, myOnboarding, myOnboardingCount,
   removeOnboardingSignature, runningOnboardings, signOnboardingStep, skipOnboardingStep, startOnboarding, stopOnboarding, unskipOnboardingStep, updateOnboarding,
 } from '../../server/services/onboarding'
 import { createOnboardingTemplate, updateOnboardingTemplate } from '../../server/services/onboardingTemplates'
@@ -199,6 +200,13 @@ describe('Einarbeitungs-Checkliste', () => {
     expect(code(Buffer.from('%PDF-1.7'))).toBe('onboarding_signature_invalid')
     expect(code(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))).toBe('onboarding_signature_invalid')
     expect(code(signatureImage(1601, 10))).toBe('onboarding_signature_invalid')
+    // Metadata of a picture (a text chunk behind the header) is not stored.
+    const body = Buffer.from('tEXtAuthor\0Lea', 'latin1')
+    const frame = Buffer.alloc(8)
+    frame.writeUInt32BE(body.length - 4, 0)
+    frame.writeUInt32BE(crc32(body), 4)
+    const tagged = Buffer.concat([image.subarray(0, 33), frame.subarray(0, 4), body, frame.subarray(4), image.subarray(33)])
+    expect(checkedSignatureImage(tagged).equals(image)).toBe(true)
     expect(code(Buffer.concat([image, Buffer.alloc(200 * 1024)]))).toBe('onboarding_signature_too_large')
     expect(db.select().from(onboardingSignatures).all()).toEqual([])
   })
