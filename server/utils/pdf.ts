@@ -41,6 +41,8 @@ const IDLE_MS = 60_000
  * because the letters are made one after the other (server/lib/careFeeLetterPrint.ts): a hanging one would stop all.
  */
 const PDF_TIMEOUT_MS = 120_000
+/** Closing a context is quick; a browser that does not answer must not hold the next PDF. */
+const CLOSE_TIMEOUT_MS = 10_000
 
 function useBrowser(): Promise<Browser> {
   if (idleTimer) clearTimeout(idleTimer)
@@ -81,7 +83,7 @@ function releaseLater(): void {
   }, IDLE_MS)
 }
 
-/** `work`, or a rejection after `ms` (Playwright's page.pdf has no timeout of its own). */
+/** `work`, or a rejection after `ms` (Playwright's newContext, newPage and page.pdf have no timeout of their own). */
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(PDF_TIMEOUT)), ms) })
@@ -93,23 +95,37 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
  * browser's own notice; nobody but this file closes its contexts and pages.
  */
 const browserDied = (opened: Browser, error: unknown) =>
-  !opened.isConnected() || (error instanceof Error && /has been closed/.test(error.message))
+  !opened.isConnected() || (error instanceof Error && /has been closed|Browser closed/.test(error.message))
 
 /**
- * Runs `work` in a fresh browser context; the context is closed and the browser released (counted) whatever happens.
- * When the browser died on the way, the work is done once more in a new one (`retry`).
+ * `work`, or a rejection as soon as the browser is gone: Playwright never settles a newPage() during which the browser
+ * was killed, although it reports 'disconnected'.
+ */
+function whileConnected<T>(opened: Browser, work: Promise<T>): Promise<T> {
+  let onGone = () => {}
+  const gone = new Promise<never>((_, reject) => { onGone = () => reject(new Error('The browser has been closed')) })
+  opened.on('disconnected', onGone)
+  if (!opened.isConnected()) onGone()
+  return Promise.race([work, gone]).finally(() => opened.off('disconnected', onGone))
+}
+
+/**
+ * Runs `work` in a fresh browser context, all of it within PDF_TIMEOUT_MS; the context is closed and the browser
+ * released (counted) whatever happens. When the browser died on the way, the work is done once more in a new one
+ * (`retry`): the page is then opened a second time, so a list that logs every print has two entries for this PDF.
  */
 async function inContext<T>(options: BrowserContextOptions, work: (context: BrowserContext) => Promise<T>, retry = true): Promise<T> {
   const started = useBrowser()
   let opened: Browser | null = null
   try {
     opened = await started
-    const context = await opened.newContext(options)
+    const opening = opened.newContext(options)
     try {
-      return await work(context)
+      return await withTimeout(whileConnected(opened, opening.then(work)), PDF_TIMEOUT_MS)
     }
     finally {
-      await context.close().catch(() => undefined)
+      const closing = opening.then(context => context.close())
+      await withTimeout(whileConnected(opened, closing), CLOSE_TIMEOUT_MS).catch(() => undefined)
     }
   }
   catch (error) {
@@ -135,10 +151,10 @@ export function renderHtmlPdf(html: string): Promise<Buffer> {
     const page = await context.newPage()
     await page.setContent(html, { waitUntil: 'load', timeout: PDF_TIMEOUT_MS })
     await page.emulateMedia({ media: 'print' })
-    return await withTimeout(page.pdf({
+    return await page.pdf({
       format: 'A4', printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
       footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#555">Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div>', tagged: true,
-    }), PDF_TIMEOUT_MS)
+    })
   })
 }
 
@@ -168,6 +184,6 @@ export function renderPdf(path: string, cookieHeader: string | undefined, option
       await sheet.waitFor({ state: 'attached', timeout: 10_000 })
       if (await sheet.getAttribute('data-letter-fit') === 'no') throw new Error(PDF_TOO_LONG)
     }
-    return await withTimeout(page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true }), PDF_TIMEOUT_MS)
+    return await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true })
   })
 }

@@ -8,8 +8,12 @@ const DIED = 'page.goto: Target page, context or browser has been closed'
 class FakeBrowser {
   alive = true
   private gone: (() => void)[] = []
+  /** What happens while a page is opened (default: it opens). */
+  opening: (browser: FakeBrowser) => Promise<void> = async () => {}
   constructor(private page: (browser: FakeBrowser) => Promise<Buffer>) {}
   on(_event: 'disconnected', run: () => void) { this.gone.push(run) }
+  off(_event: 'disconnected', run: () => void) { this.gone = this.gone.filter(item => item !== run) }
+  get listeners() { return this.gone.length }
   isConnected() { return this.alive }
   crash(notice = true) {
     if (notice) this.alive = false
@@ -21,9 +25,12 @@ class FakeBrowser {
     let at = ''
     return {
       addCookies: async () => {}, close: async () => {},
-      newPage: async () => ({
-        goto: async (url: string) => { at = url; return { ok: () => true } }, url: () => at, emulateMedia: async () => {}, pdf: () => this.page(this),
-      }),
+      newPage: async () => {
+        await this.opening(this)
+        return {
+          goto: async (url: string) => { at = url; return { ok: () => true } }, url: () => at, emulateMedia: async () => {}, pdf: () => this.page(this),
+        }
+      },
     }
   }
 }
@@ -67,10 +74,41 @@ describe('the browser behind the PDFs', () => {
 
   it('tries only once more, and the next PDF starts afresh', async () => {
     browsers(dying, dying, good)
-    await expect(renderPdf('/print/a', undefined)).rejects.toThrow(DIED)
+    await expect(renderPdf('/print/a', undefined)).rejects.toThrow('has been closed')
     expect(launch).toHaveBeenCalledTimes(2)
     expect((await renderPdf('/print/a', undefined)).toString()).toBe('%PDF-')
     expect(launch).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not wait for a page that never opens because the browser died', async () => {
+    const hanging = new FakeBrowser(good)
+    hanging.opening = (browser) => { queueMicrotask(() => browser.crash()); return new Promise(() => {}) }
+    launch.mockImplementationOnce(async () => hanging)
+    browsers(good)
+    expect((await renderPdf('/print/a', undefined)).toString()).toBe('%PDF-')
+    expect(launch).toHaveBeenCalledTimes(2)
+    // Only the listener that forgets a dead browser stays, not one per PDF.
+    await renderPdf('/print/a', undefined)
+    expect(started[0]!.listeners).toBe(1)
+  })
+
+  it('ends after the time limit when a page never opens in a living browser, and the next PDF works', async () => {
+    vi.useFakeTimers()
+    try {
+      browsers(good)
+      const first = renderPdf('/print/a', undefined)
+      await first
+      started[0]!.opening = () => new Promise(() => {})
+      const stuck = expect(renderPdf('/print/a', undefined)).rejects.toThrow('pdf_timeout')
+      await vi.advanceTimersByTimeAsync(120_000)
+      await stuck
+      started[0]!.opening = async () => {}
+      expect((await renderPdf('/print/a', undefined)).toString()).toBe('%PDF-')
+      expect(launch).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 
   it('does not try again when the page itself failed', async () => {

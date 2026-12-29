@@ -73,7 +73,7 @@ const careFeeErrors = {
   letter_placeholder_bracket: 'Eckige Klammern stehen nur um Platzhalter, z. B. [Jahr]. Bitte die einzelne Klammer entfernen.',
   care_fee_not_in_year: 'Das Kind war in diesem Jahr nicht in der Einrichtung.',
   care_fee_letter_replaced: 'Diese Bescheinigung wurde gerade von jemand anderem ersetzt oder gelöscht. Bitte das Fenster neu öffnen.',
-  care_fee_letter_changed: 'Die gedruckte Bescheinigung wurde inzwischen ersetzt oder gelöscht. Es wurde nichts überschrieben. Ein neuer Versuch druckt den jetzigen Brief unverändert.',
+  care_fee_letter_changed: 'Die gedruckte Bescheinigung wurde inzwischen ersetzt oder gelöscht. Es wurde nichts überschrieben. Ein neuer Versuch druckt den jetzigen Brief unverändert oder erstellt einen neuen, wenn es keinen mehr gibt.',
   care_fee_letter_pdf_failed: 'Das PDF konnte nicht erstellt werden. Der schon gedruckte Brief bleibt, wie er ist. Bitte noch einmal versuchen.',
   pdf_timeout: 'Das PDF dauert zu lange. Bitte später noch einmal versuchen.',
   care_fee_letter_too_long: 'Der Brief passt nicht auf eine Seite. Bitte einen Text kürzen oder entfernen. Es wurde nichts gespeichert.',
