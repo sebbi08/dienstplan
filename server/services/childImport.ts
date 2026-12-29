@@ -613,10 +613,13 @@ const DEFAULT_PARTS = new Set<ChildImportContactPart>(['salutation', 'relation',
 function streetLine(combined: string, name: string, number: string): string {
   const street = combined || name
   if (street === '' || number === '') return street
+  // „C 4“ is a street of Mannheim, its number is no house number; in the column with both it may be the whole address.
+  const block = /^\p{L}{1,2}\s?\d+$/u.test(street)
+  if (block && combined === '') return `${street} ${number}`
   // The number as a part of its own, however it is spaced; „17.“ before a word is a date.
   const spaced = [...number.replace(/\s+/g, '')].map(char => char.replace(/[\\^$.*+?()[\]{}|/]/, '\\$&')).join('\\s*')
   if (new RegExp(`(?<![\\p{L}\\d])${spaced}(?!\\d|\\.\\s*\\p{L})`, 'iu').test(street)) return street
-  const ending = /^\p{L}{1,2}\s?\d+$/u.test(street) ? '' : /\d+\s*\p{L}?(?:\s*[-/+]\s*\d+\s*\p{L}?)*$/u.exec(street)?.[0] ?? ''
+  const ending = block ? '' : /\d+\s*\p{L}?(?:\s*[-/+]\s*\d+\s*\p{L}?)*$/u.exec(street)?.[0] ?? ''
   if (ending === '') return `${street} ${number}`
   const bare = (text: string) => text.toLocaleLowerCase('de').replace(/\s+/g, '')
   const extend = (long: string, short: string) => long.startsWith(short) && !/^\d/.test(long.slice(short.length))

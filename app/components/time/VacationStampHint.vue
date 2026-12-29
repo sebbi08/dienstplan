@@ -59,7 +59,7 @@ function acknowledge() {
       </div>
       <div v-if="day.stampsNotCounted" class="text-amber-700">
         {{ t.notCounted }}
-        <NuxtLink v-if="mayReturn" :to="`/admin/employees/${employeeId}?tab=times`" class="whitespace-nowrap underline">{{ t.notCountedMore }}</NuxtLink>
+        <NuxtLink v-if="mayReturn" :to="`/admin/employees/${employeeId}?tab=stamping`" class="whitespace-nowrap underline">{{ t.notCountedMore }}</NuxtLink>
       </div>
       <div v-if="stamp.state === 'acknowledged'" class="text-gray-500">{{ t.acknowledged }}<template v-if="byLine"> ({{ byLine }})</template></div>
       <div class="flex flex-wrap gap-1">

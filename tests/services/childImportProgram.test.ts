@@ -279,13 +279,13 @@ describe('a list of another programme', () => {
       child('E', '', 'Q7', '7'), child('F', '', 'Weg 3', '12'), child('G', '', '', '12'), child('H', '', 'Hauptstr. 12', '12'), child('I', 'Q7', '', '24'),
       child('J', 'Hauptstr. 12 a-c', 'Hauptstr.', '12 a-c'), child('K', 'Hauptstr. 12a/b', '', '12 A/B'), child('L', 'Hauptstr. 12 Hinterhaus', '', '12 Hinterhaus'),
       child('M', 'Hauptstr. 12 Hinterhaus', '', '12'), child('N', 'Hauptstr. 12, 2. OG', '', '12'), child('O', 'Straße des 17. Juni', '', '17'),
-      child('P', 'Hauptstr. 112', '', '12'),
+      child('P', 'Hauptstr. 112', '', '12'), child('Q', '', 'C 4', '4'), child('R', 'C 4 4', 'C 4', '4'),
     ])
     const rows = previewChildImport(db, leitung, 1, input, NOW).rows
     expect(rows.map(entry => entry.filled)).toEqual([
       'Straße des 17. Juni 135', 'Hauptstr. 12 a', 'Hauptstr. 12a', 'Hauptstr. 12', 'Q7 7', 'Weg 3 12', '', 'Hauptstr. 12', 'Q7 24',
       'Hauptstr. 12 a-c', 'Hauptstr. 12a/b', 'Hauptstr. 12 Hinterhaus', 'Hauptstr. 12 Hinterhaus', 'Hauptstr. 12, 2. OG', 'Straße des 17. Juni 17',
-      'Hauptstr. 112',
+      'Hauptstr. 112', 'C 4 4', 'C 4 4',
     ].map(street => [`Adresse: ${street ? `${street}, ` : ''}69123`]))
     commitChildImport(db, leitung, 1, { ...input, include: [0] }, NOW)
     expect(getChild(db, leitung, db.select().from(children).get()!.id, TODAY).health.healthNotes).toBe('')
