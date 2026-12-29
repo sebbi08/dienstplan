@@ -66,7 +66,7 @@ export function checkedOnboardingSteps(steps: readonly OnboardingStep[]): Onboar
 /** A text of several lines within its limit (400 with the limit), without space at the ends. */
 export function checkedOnboardingText(value: string, limit: 'intro' | 'confirmation' | 'remarks'): string {
   const text = value.replace(/\r\n?/g, '\n').trim()
-  if (text.length > ONBOARDING_LIMITS[limit]) throw new ServiceError(400, 'onboarding_text_too_long', { max: ONBOARDING_LIMITS[limit] })
+  if (text.length > ONBOARDING_LIMITS[limit]) throw new ServiceError(400, 'onboarding_text_too_long', { text: limit, max: ONBOARDING_LIMITS[limit] })
   return text
 }
 

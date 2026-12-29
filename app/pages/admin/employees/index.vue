@@ -140,7 +140,8 @@ const { data: onboardingTemplates, execute: loadOnboardingTemplates } = useFetch
   key: 'employees-onboarding-templates', immediate: false, default: () => [],
 })
 watch(createOpen, (open) => { if (open) void loadOnboardingTemplates() })
-const onboardingPeople = computed(() => split.value.active.map(({ id, name }) => ({ id, name })))
+const withAccount = computed(() => new Set((users.value ?? []).filter(account => account.active).map(account => account.employeeId)))
+const onboardingPeople = computed(() => split.value.active.map(({ id, name, hasPin }) => ({ id, name, noAccess: !hasPin && !withAccount.value.has(id) })))
 const onboardingItems = computed(() => [
   { value: 0, label: de.onboarding.create.none },
   ...onboardingTemplates.value.filter(template => template.active).map(template => ({ value: template.id, label: template.name })),

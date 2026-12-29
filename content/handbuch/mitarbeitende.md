@@ -145,6 +145,8 @@ Bist du neu bei uns, steht hier auch deine **Einarbeitung** mit allen Schritten.
 Du musst nicht alles auf einmal machen. Deine Unterschrift ist weg, sobald du die Seite verlässt; beim nächsten Mal
 zeichnest du sie neu.
 
+Steht dort **„Der Text wurde geändert“**, lies den Schritt noch einmal und unterschreibe dann.
+
 Manche Listen enden mit einer **Bestätigung**. Sie lässt sich erst unterschreiben, wenn alles andere erledigt ist.
 
 Hast **du** jemandem etwas erklärt, steht hier zum Beispiel **„Einarbeitung von Lea: 3 Schritte“**. Öffne die Schritte und

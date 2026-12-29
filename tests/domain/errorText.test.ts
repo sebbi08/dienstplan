@@ -34,6 +34,11 @@ describe('the text of a failed API call', () => {
     expect(errorMessage(failed('break_outside_work', { employeeId: 3, weekday: 0, name: 'Anna', kind: 'day' })))
       .toBe(`Anna, Tag: ${de.errors.break_outside_work}`)
   })
+  it('names the text of an Einarbeitungs-Checkliste that is too long, and its limit', () => {
+    expect(errorMessage(failed('onboarding_text_too_long', { text: 'remarks', max: 4000 })))
+      .toBe('Der Text bei „Anmerkungen / noch offene Punkte“ ist zu lang (höchstens 4.000 Zeichen). Bitte kürze ihn.')
+    expect(errorMessage(failed('onboarding_text_too_long', { text: 'x', max: 5 }))).toBe(de.errors.onboarding_text_too_long)
+  })
   it('names the entry day of a leaving day before it, and has a plain text without it', () => {
     expect(errorMessage(failed('left_on_before_entry', { entryDate: '2027-01-01' })))
       .toBe('Das Austrittsdatum darf nicht vor dem Eintritt (01.01.2027) liegen. Ein Kind, das noch nicht angefangen hat, wird gelöscht statt abgemeldet.')

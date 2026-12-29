@@ -15,7 +15,7 @@ export default defineServiceHandler(async (event) => {
   const parts = await readUploadParts(event, ONBOARDING_LIMITS.signatureBytes, 'onboarding_signature_too_large')
   const { file, fields } = parseUploadParts(parts, onboardingSignFields)
   // Checked again after the upload.
-  const change = signOnboardingStep(useDb(), tabletSigner(useDb(), terminal, token), id, file.data, fields.explainerId)
+  const change = signOnboardingStep(useDb(), tabletSigner(useDb(), terminal, token), id, file.data, fields.explainerId, fields.fingerprint)
   fileOnboardingPdfLater(useDb(), change, renderHtmlPdf)
   return { ok: true }
 })

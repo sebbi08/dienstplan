@@ -12,7 +12,7 @@ export default defineServiceHandler(async (event) => {
   assertUploadLength(getRequestHeader(event, 'content-length'), ONBOARDING_LIMITS.signatureBytes, 'onboarding_signature_too_large')
   const parts = await readUploadParts(event, ONBOARDING_LIMITS.signatureBytes, 'onboarding_signature_too_large')
   const { file, fields } = parseUploadParts(parts, onboardingSignFields)
-  const change = signOnboardingStep(useDb(), signer, id, file.data, fields.explainerId)
+  const change = signOnboardingStep(useDb(), signer, id, file.data, fields.explainerId, fields.fingerprint)
   fileOnboardingPdfLater(useDb(), change, renderHtmlPdf)
   return { ok: true }
 })

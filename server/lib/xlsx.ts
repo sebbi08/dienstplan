@@ -7,7 +7,7 @@ import type { XlsxLimits, XlsxSheet } from './xlsxReader.mjs'
 import { ServiceError } from './errors'
 
 export type { XlsxLimits, XlsxRow, XlsxSheet } from './xlsxReader.mjs'
-export { isDateFormatCode, isZip } from './xlsxReader.mjs'
+export { isDateFormatCode, isZip, zipEntryNames } from './xlsxReader.mjs'
 
 /**
  * „Kinder übernehmen“: the worksheets of an uploaded Excel file, read by server/lib/xlsxReader.mjs (ZIP and XML

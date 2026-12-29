@@ -2687,19 +2687,24 @@ PDF in der Personalakte ab.
 - **Starten:** beim Anlegen einer Person (Feld „Einarbeitungs-Checkliste“) oder später in der Akte unter **Nachweise →
   Pflichtdokumente** mit **Einarbeitung starten**. Es läuft höchstens eine Liste je Person. Fertige und abgebrochene
   bleiben stehen, danach kannst du eine neue starten.
-- **Kopf der Liste:** Name, Gruppe, Funktion und Eintrittsdatum kommen aus der Akte. Dazu gibst du, wenn du willst, die
+- **Kopf der Liste:** Name, Gruppe und Qualifikation kommen aus der Akte. Dazu gibst du, wenn du willst, die
   **Ansprechperson / Pat*in** und das **geplante Abschlussgespräch** an. Die Ansprechperson wird beim Unterschreiben zuerst
   vorgeschlagen. Die ganze Liste sieht sie dadurch nicht. Unter **Angaben und Anmerkungen** änderst du beides, solange die Liste
-  läuft, und schreibst **Anmerkungen / noch offene Punkte**. Die neue Person sieht den Kopf und die Anmerkungen, beides steht im PDF.
-  In der Akte und beim Drucken steht das Eintrittsdatum nur für den, der die Vertragsangaben sehen darf. Das abgelegte PDF
-  enthält es immer.
+  läuft, und schreibst **Anmerkungen / noch offene Punkte**. Hat jemand die Bestätigung am Ende unterschrieben, geht das
+  nicht mehr. Die neue Person sieht den Kopf und die Anmerkungen, beides steht im PDF.
+- **Funktion und Eintrittsdatum** sind Vertragsangaben. In der Akte und beim Drucken sieht sie nur, wer die Vertragsangaben sehen
+  darf, dazu die Person selbst in ihrer Liste. Im **abgelegten PDF** stehen sie nie: Das Fach „Pflichtdokumente“ darf auch
+  öffnen, wer dieses Recht nicht hat. Dort steht stattdessen die Qualifikation.
 - **Unterschreiben – die neue Person:** unter **Meins → Zu unterschreiben** oder am Kita-Tablet mit PIN. Dort steht
   „Einarbeitung: ‹Name der Liste›“. Sie zeichnet ihre Unterschrift **einmal**, wählt je Schritt, wer ihn erklärt hat, und
   tippt auf **Unterschreiben**. Wählen kann sie alle aktiven Mitarbeitenden der Einrichtung, nur nicht sich selbst.
 - **Unterschreiben – wer erklärt hat:** Diese Person findet unter „Zu unterschreiben“ den Eintrag „Einarbeitung von
-  ‹Name›: 3 Schritte“ und unterschreibt genauso. Sie sieht nur Text und Abschnitt dieser Schritte und den Namen. Mit
+  ‹Name›: 3 Schritte“ und unterschreibt genauso. Sie sieht nur Text, Hinweis und Abschnitt dieser Schritte und den Namen. Mit
   **Habe ich nicht erklärt** gibt sie einen Schritt zurück; die neue Person wählt dann jemand anderen. Das geht auch,
   wenn die gewählte Person ausgetreten ist oder die Einrichtung gewechselt hat.
+- **Unterschrieben wird, was zu sehen war:** Hat die Leitung den Text eines Schritts, seinen Hinweis oder den Abschnitt geändert,
+  während die Seite offen war, nimmt die App die Unterschrift nicht an („Der Text wurde geändert. Bitte lies ihn noch
+  einmal.“) und zeigt den neuen Text.
 - **Die gezeichnete Unterschrift** merkt sich die App nur, solange die Seite offen ist. Am Tablet ist sie mit „Fertig“
   oder dem Ende der Sperrzeit weg. Bei jedem Tipp wird sie mit diesem Schritt gespeichert (PNG, höchstens 200 KB). Datum und
   Uhrzeit setzt der Server. **Niemand kann für jemand anderen unterschreiben**, auch die Leitung nicht. Es ist eine einfache
@@ -2708,14 +2713,20 @@ PDF in der Personalakte ab.
   Grund auf **Entfällt** setzen (und zurück), einen **Schritt nur für diese Person ergänzen**, den **Text ändern**, solange
   niemand den Schritt unterschrieben hat (der alte Text bleibt im Verlauf), eine Unterschrift aus
   Versehen mit Grund **zurücknehmen** (Name und Grund bleiben im Verlauf), die Einarbeitung mit Grund **abbrechen**. **Löschen**
-  geht nur, solange noch nie jemand unterschrieben hat.
-- **Fertig** ist die Liste, sobald jeder Schritt beide Unterschriften hat oder entfällt. Ab dann lässt sie sich nicht
-  mehr ändern. Die App erstellt das PDF im Hintergrund und legt es einmal in der Akte ab. Klappt das nicht, geht nichts
-  verloren: In der Akte steht dann **PDF erstellen**. Das PDF sieht aus wie eine
+  geht nur, solange die Liste nicht fertig ist und noch nie jemand unterschrieben hat.
+- **Fertig** ist die Liste, sobald jeder Schritt beide Unterschriften hat oder entfällt. Die App erstellt das PDF im Hintergrund und legt es einmal in der Akte ab. Klappt das nicht, geht nichts
+  verloren: In der Akte und im Überblick steht dann **PDF erstellen**. Das PDF sieht aus wie eine
   Liste auf Papier: Kopf, je Abschnitt eine Tabelle mit beiden Unterschriften, Anmerkungen, Bestätigung. Eine laufende Liste kannst du jederzeit **drucken**; dabei wird nichts abgelegt.
+- **Fertig und doch falsch:** Auch in einer fertigen Liste kannst du eine Unterschrift **zurücknehmen** oder ein „Entfällt“
+  **wieder öffnen**. Es darf, wer das auch in der laufenden Liste darf. Die App fragt nach: Die Liste läuft dann wieder, das abgelegte
+  PDF wird gelöscht, das Pflichtdokument steht auf „fehlt“. Ist alles erledigt, legt die App ein neues PDF ab. Im Verlauf
+  steht „wieder geöffnet“, im Zugriffsprotokoll auch das gelöschte PDF. Ist die Bestätigung am Ende unterschrieben, nimmst du zuerst
+  diese Unterschriften zurück. Es geht nicht, wenn für die Person schon eine andere Liste läuft oder sie ausgetreten ist.
+  Alles andere (Texte, Kopf, Anmerkungen) änderst du erst, wenn die Liste wieder läuft.
 - **Überblick:** *Mitarbeitende → Unterschriften* zeigt unter „Laufende Einarbeitungen“ den Stand und wessen Unterschrift
-  fehlt. Im Menü und unter „Offen für dich“ zählt jede Liste **einmal**, nicht jeder Schritt.
-- **Ohne Zugang und ohne PIN** kann die Person nicht unterschreiben. Der Kasten in der Akte sagt das.
+  fehlt. Eine fertige Liste steht dort, solange ihr PDF nicht in der Akte liegt, mit **PDF erstellen**. Im Menü und unter „Offen für dich“ zählt jede Liste **einmal**, nicht jeder Schritt.
+- **Ohne Zugang und ohne PIN** kann niemand unterschreiben, ein gesperrter Zugang zählt nicht. Der Kasten in der Akte und
+  der Überblick sagen das. In den Auswahllisten steht bei solchen Personen „kein Zugang, keine PIN“; vorgeschlagen werden sie nicht.
 - **Sperrvermerk:** Mit einem Sperrvermerk kann nur noch der Träger etwas an der Liste ändern. Unterschreiben geht für die Person
   selbst und für die Erklärenden weiter, wie bei Dokumenten zum Unterschreiben.
 - **Wechsel in eine andere Einrichtung:** Die Liste geht mit. Wer aus der alten Einrichtung gewählt war und noch nicht

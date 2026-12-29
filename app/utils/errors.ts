@@ -87,6 +87,14 @@ export function letterProblemText(problem: LetterTextProblem): string {
   return where ? `${where}: ${text}` : text
 }
 
+/** The text of an Einarbeitungs-Checkliste that is too long, by its label, and its limit, if the details carry them. */
+function refusedOnboardingText(error: unknown): { text: string; max: number } | null {
+  const details = (error as { data?: { data?: { details?: { text?: unknown; max?: unknown } } } } | null)?.data?.data?.details
+  const labels: Record<string, string> = { intro: de.onboarding.head.intro, confirmation: de.onboarding.confirmation, remarks: de.onboarding.head.remarks }
+  const text = typeof details?.text === 'string' ? labels[details.text] : undefined
+  return text !== undefined && typeof details?.max === 'number' ? { text, max: details.max } : null
+}
+
 /** The text and the placeholder a refusal of a letter's or the standard text's texts names. */
 function refusedLetterText(code: string | undefined, error: unknown): LetterTextProblem | null {
   if (!code?.startsWith('letter_text') && !code?.startsWith('letter_placeholder')) return null
@@ -100,6 +108,8 @@ export function errorMessage(error: unknown): string {
   const code = errorCode(error)
   const letterText = refusedLetterText(code, error)
   if (letterText) return letterProblemText(letterText)
+  const longText = code === 'onboarding_text_too_long' ? refusedOnboardingText(error) : null
+  if (longText) return de.errors.onboarding_text_too_long_detail(longText.text, longText.max)
   const facility = code === 'help_out_not_paired' ? refusedFacility(error) : null
   if (facility) return de.errors.help_out_not_paired_from(facility)
   const closureOnly = code === 'closure_only_leave' || code === 'closure_only_template' ? closureOnlyRefusal(error) : null

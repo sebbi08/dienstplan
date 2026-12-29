@@ -79,6 +79,7 @@ Du kannst mehrere Listen anlegen, zum Beispiel für Fachkräfte und für Praktik
 Dabei kannst du eine **Ansprechperson / Pat*in** und das **geplante Abschlussgespräch** angeben.
 
 Die Person braucht einen Zugang oder eine PIN für das Kita-Tablet. Sonst kann sie nicht unterschreiben.
+Das gilt auch für alle, die etwas erklären: In der Auswahl steht dann „kein Zugang, keine PIN“.
 
 **Den Stand sehen**
 
@@ -96,7 +97,17 @@ Solange die Liste läuft, kannst du:
 - die Liste **drucken** oder die **Einarbeitung abbrechen**.
 
 Ist alles erledigt, legt die App ein PDF in der Personalakte ab. Das Pflichtdokument „Einarbeitung“ ist damit vorhanden.
-Fehlt das PDF einmal, klicke auf **„PDF erstellen“**.
+Fehlt das PDF einmal, klicke auf **„PDF erstellen“** (auch unter **Mitarbeitende**, Reiter **„Unterschriften“**).
+Funktion und Eintrittsdatum stehen nicht im PDF.
+
+**Etwas war falsch, die Liste ist aber schon fertig**
+
+1. Öffne die Liste mit **„Schritte zeigen“**.
+2. Klicke bei der Unterschrift auf **„zurücknehmen“** oder beim Schritt auf **„Wieder öffnen“**.
+3. Bestätige. Die Liste läuft wieder, und das alte PDF wird gelöscht.
+4. Ist alles erledigt, legt die App ein neues PDF ab.
+
+Hat die Liste eine Bestätigung am Ende, nimm zuerst deren Unterschriften zurück.
 
 > **Gut zu wissen:** Wer keine Einarbeitungs-Checkliste hat, dem fehlt auch nichts. Und niemand kann für jemand anderen
 > unterschreiben – auch du nicht.

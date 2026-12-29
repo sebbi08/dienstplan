@@ -127,6 +127,11 @@ export function openZip(data, limits) {
   return new ZipReader(data, zipEntries(data, limits), limits)
 }
 
+/** The names of the archive's parts, from its directory alone (nothing is unpacked); refusals as openZip. */
+export function zipEntryNames(data, limits) {
+  return isZip(data) ? [...zipEntries(data, limits).keys()] : []
+}
+
 // ---- XML ------------------------------------------------------------------------
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }

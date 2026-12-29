@@ -942,6 +942,8 @@ export const onboardingExplainerSchema = z.object({ explainerId: z.number().int(
 /** Signing a step (multipart, the drawn signature as file): who explained it ('' = the one named already, or signing as that person). */
 export const onboardingSignFields = z.object({
   explainerId: z.string().regex(/^\d{0,12}$/).default('').transform(value => Number(value) || null),
+  /** The `fingerprint` of the step as it was shown (missing: refused like a changed text). */
+  fingerprint: z.string().max(64).default(''),
 })
 export const onboardingParams = z.object({ id: z.coerce.number().int().positive(), checklistId: z.coerce.number().int().positive() })
 export const onboardingStepParams = onboardingParams.extend({ stepId: z.coerce.number().int().positive() })

@@ -2050,6 +2050,8 @@ export const de = {
     progress: (done: number, total: number) => `${done} von ${total} erledigt`,
     count: (done: number, total: number) => `${done} von ${total}`,
     confirmation: 'Bestätigung', noSection: 'Ohne Abschnitt',
+    /** In a list of people to choose from. */
+    personNoAccess: (name: string) => `${name} (kein Zugang, keine PIN)`,
     /** The head of a started checklist. */
     head: {
       group: 'Gruppe / Bereich', position: 'Funktion', since: 'Eintrittsdatum', mentor: 'Ansprechperson / Pat*in', closingTalk: 'Geplantes Abschlussgespräch',
@@ -2076,13 +2078,16 @@ export const de = {
       signedNew: (name: string, when: string) => `Unterschrieben: ${name}, ${when}`,
       signedExplainer: (name: string, when: string) => `Erklärt von: ${name}, ${when}`,
       waitsNew: 'Unterschrift der neuen Person fehlt', waitsExplainer: (name: string) => `wartet auf ${name}`,
+      waitsNoAccess: (name: string) => `wartet auf ${name} – hat keinen Zugang und keine PIN, kann also nicht unterschreiben`,
       noExplainer: 'noch niemand gewählt, der es erklärt hat', declinedBy: (name: string) => `${name} sagt: nicht erklärt – bitte neu wählen`,
       explainerGone: (name: string) => `${name} ist nicht mehr hier – bitte neu wählen`,
       skip: 'Entfällt', unskip: 'Wieder öffnen', skipTitle: (step: string) => `„${step}“ entfällt`,
-      skipHint: 'Für diesen Schritt muss dann niemand mehr unterschreiben. Du kannst das zurücknehmen, solange die Liste läuft.',
+      skipHint: 'Für diesen Schritt muss dann niemand mehr unterschreiben. Du kannst das später zurücknehmen.',
       skippedLine: (reason: string, by: string, when: string) => `Entfällt: ${reason}${by ? ` (${by}, ${when})` : ''}`,
       removeSignature: 'zurücknehmen', removeTitle: (name: string) => `Unterschrift von ${name} zurücknehmen`,
       removeHint: 'Für eine Unterschrift aus Versehen. Name und Grund bleiben im Verlauf stehen. Der Schritt kann danach neu unterschrieben werden.',
+      reopenHint: 'Die Liste ist schon fertig. Sie wird dadurch wieder geöffnet und das abgelegte PDF gelöscht. Ist alles erledigt, legt die App ein neues PDF ab.',
+      reopenConfirm: (step: string) => `„${step}“ wieder öffnen? Die Liste ist schon fertig. Sie wird dadurch wieder geöffnet und das abgelegte PDF gelöscht. Ist alles erledigt, legt die App ein neues PDF ab.`,
       edit: 'Angaben und Anmerkungen', editStep: 'Text ändern', editStepHint: 'Gilt nur für diese Person. Der alte Text bleibt im Verlauf stehen.',
       locked: 'erst möglich, wenn alles andere erledigt ist',
       addStep: 'Schritt ergänzen', addHint: 'Der Schritt gilt nur für diese Person. Die Vorlage ändert sich nicht.', noSection: 'ohne Abschnitt', stepAdded: 'Schritt ergänzt',
@@ -2096,12 +2101,14 @@ export const de = {
         `${when}: ${action}${step ? ` – ${step}` : ''}${detail ? ` (${detail})` : ''}${by ? `, ${by}` : ''}`,
       actions: {
         started: 'gestartet', headChanged: 'Angaben geändert', remarksChanged: 'Anmerkungen geändert', stepAdded: 'Schritt ergänzt', stepChanged: 'Text geändert', skipped: 'Schritt entfällt', unskipped: 'Schritt wieder offen', declined: 'nicht erklärt',
-        signatureRemoved: 'Unterschrift zurückgenommen', completed: 'fertig', stopped: 'abgebrochen', moved: 'Einrichtung gewechselt',
+        signatureRemoved: 'Unterschrift zurückgenommen', completed: 'fertig', reopened: 'wieder geöffnet', stopped: 'abgebrochen', moved: 'Einrichtung gewechselt',
       },
     },
     /** Mitarbeitende → Unterschriften. */
     overview: {
       title: 'Laufende Einarbeitungen', line: (name: string, date: string) => `${name} · seit ${date}`,
+      pdfMissing: 'Fertig, aber das PDF liegt noch nicht in der Akte. Nach der letzten Unterschrift dauert es einen Moment.',
+      noAccess: (names: string[]) => `Kein Zugang und keine PIN: ${names.join(', ')}. Ohne eines davon geht das Unterschreiben nicht.`,
       waiting: (openForPerson: number, others: { name: string; count: number }[]) => {
         const parts = [
           openForPerson > 0 ? `${openForPerson === 1 ? '1 Schritt wartet' : `${openForPerson} Schritte warten`} auf die neue Person.` : '',
@@ -2126,6 +2133,7 @@ export const de = {
       declineConfirm: (name: string) => `Diesen Schritt hast du nicht erklärt? ${name} wählt dann eine andere Person.`,
       youSigned: (when: string) => `Von dir unterschrieben am ${when}`, otherSigned: (name: string, when: string) => `Erklärt von ${name}, unterschrieben am ${when}`,
       waitingFor: (name: string) => `${name} muss noch unterschreiben.`,
+      waitingNoAccess: (name: string) => `${name} hat noch keinen Zugang und keine PIN und kann nicht unterschreiben. Wähle eine andere Person oder sag der Leitung Bescheid.`,
       declinedBy: (name: string) => `${name} hat diesen Schritt nicht erklärt. Bitte wähle eine andere Person.`,
       gone: (name: string) => `${name} arbeitet nicht mehr hier. Bitte wähle eine andere Person.`,
       skipped: (reason: string) => `Entfällt: ${reason}`,
@@ -5510,7 +5518,11 @@ export const de = {
     onboarding_running: 'Für diese Person läuft schon eine Einarbeitungs-Checkliste.',
     onboarding_not_done: 'Die Einarbeitungs-Checkliste ist noch nicht fertig.',
     onboarding_pdf_failed: 'Das PDF konnte nicht erstellt werden. Es ist nichts verloren – versuche es später noch einmal.',
-    onboarding_closed: 'Diese Einarbeitungs-Checkliste ist schon fertig oder abgebrochen. Sie lässt sich nicht mehr ändern.',
+    onboarding_closed: 'Diese Einarbeitungs-Checkliste ist fertig oder abgebrochen. Eine fertige öffnest du wieder, indem du eine Unterschrift oder „Entfällt“ zurücknimmst.',
+    onboarding_reopen_running: 'Für diese Person läuft schon eine andere Einarbeitungs-Checkliste. Die fertige lässt sich deshalb nicht wieder öffnen.',
+    onboarding_reopen_left: 'Diese Person ist ausgetreten. Die fertige Einarbeitungs-Checkliste lässt sich nicht mehr öffnen.',
+    onboarding_done_kept: 'Eine fertige Einarbeitungs-Checkliste lässt sich nicht löschen.',
+    onboarding_text_changed: 'Der Text wurde geändert. Bitte lies ihn noch einmal.',
     onboarding_person_left: 'Diese Person ist ausgetreten. Eine Einarbeitung lässt sich nicht mehr starten.',
     onboarding_template_inactive: 'Diese Checkliste ist nicht mehr aktiv. Bitte wähle eine andere.',
     onboarding_step_signed: 'Dieser Schritt ist schon unterschrieben oder entfällt. Zum Ändern nimm zuerst die Unterschrift zurück.',
@@ -5533,6 +5545,7 @@ export const de = {
     onboarding_steps_required: 'Bitte trage mindestens einen Schritt ein.',
     onboarding_too_many_steps: 'Die Checkliste hat zu viele Schritte (höchstens 400).',
     onboarding_text_too_long: 'Der Text ist zu lang. Bitte kürze ihn.',
+    onboarding_text_too_long_detail: (text: string, max: number) => `Der Text bei „${text}“ ist zu lang (höchstens ${max.toLocaleString('de-DE')} Zeichen). Bitte kürze ihn.`,
     onboarding_step_too_long: 'Ein Text ist zu lang. Ein Schritt und ein Hinweis dürfen höchstens 300 Zeichen haben, ein Abschnitt höchstens 100.',
     onboarding_file_no_steps: 'In der Datei wurden keine Schritte gefunden. Jeder Schritt sollte in einer eigenen Zeile stehen.',
     onboarding_file_type: 'Bitte eine Word-Datei (.docx), eine Excel-Datei (.xlsx) oder eine CSV-Datei hochladen.',

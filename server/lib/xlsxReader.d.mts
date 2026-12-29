@@ -69,4 +69,6 @@ export function serialToIso(serial: number, date1904: boolean): string | null
 export function isZip(data: Buffer): boolean
 /** The archive's parts as text (null for one it does not hold), within the limits. */
 export function openZip(data: Buffer, limits: XlsxLimits): { has(name: string): boolean; text(name: string): string | null }
+/** The names of the archive's parts, from its directory alone; [] when it is no ZIP. */
+export function zipEntryNames(data: Buffer, limits: XlsxLimits): string[]
 export function readXlsxWorkbook(data: Buffer, limits: XlsxLimits): XlsxSheet[]

@@ -65,7 +65,7 @@ export type OnboardingRole = typeof ONBOARDING_ROLES[number]
 
 /** The lines of a checklist's history. */
 export const ONBOARDING_LOG_ACTIONS = [
-  'started', 'headChanged', 'remarksChanged', 'stepAdded', 'stepChanged', 'skipped', 'unskipped', 'declined', 'signatureRemoved', 'completed', 'stopped', 'moved',
+  'started', 'headChanged', 'remarksChanged', 'stepAdded', 'stepChanged', 'skipped', 'unskipped', 'declined', 'signatureRemoved', 'completed', 'reopened', 'stopped', 'moved',
 ] as const
 export type OnboardingLogAction = typeof ONBOARDING_LOG_ACTIONS[number]
 
@@ -228,6 +228,12 @@ export function onboardingTableRows(table: readonly (readonly string[])[]): Onbo
 /** A line to write on („_____“, „…..“), and the caption below one („Unterschrift Leitung / Datum“, „Ort, Datum“). */
 const isBlankLine = (text: string) => /^[_.…\-–—\s]*$/u.test(text)
 const isCaption = (text: string) => /^(?:ort\b|datum\b|unterschrift)/iu.test(text.trim()) && text.trim().length <= 80
+/** Labels of the table to fill in at the top of a list („Name | ___ | Gruppe | ___“), and who signs below it. */
+const HEAD_LABEL = /^(?:(?:vor- und |vor|nach)?name|gruppe|bereich|gruppe\s*\/\s*bereich|funktion|position|eintritt|eintrittsdatum|beginn|datum|einrichtung|ansprechperson|pat\*?in|mentor\*?in|abschlussgespräch|geplantes abschlussgespräch)$/iu
+const NAME_LABEL = /^(?:vor- und |vor|nach)?name:?$/iu
+const SIGNER = /^(?:neue[r]?\s+)?(?:mitarbeiter(?:[*:/]?in)?|mitarbeitende[r]?|leitung|(?:kita|einrichtungs)-?leitung|pat[*:]?in|ansprechperson|anleitung|name|ort|datum|unterschrift)(?:\s*[,/]\s*(?:datum|unterschrift))?$/iu
+/** The heading of a step column that stands alone („Tätigkeit“, „Aufgabe / Information“). */
+const STEP_HEADING = /^(?:tätigkeit(?:en)?|aufgaben?|schritte?|inhalte?)(?:\s*\/\s*[\p{L} ]{1,30})?:?$/iu
 const INTRO = /^hinweise?(?:\s+(?:zur|zum|für)\s+[^:]{1,60})?\s*:\s*/iu
 const CONFIRMATION = /^bestätigung\s*:\s*/iu
 
@@ -239,12 +245,22 @@ const CONFIRMATION = /^bestätigung\s*:\s*/iu
 function wordTableRows(rows: readonly { header: boolean; cells: readonly string[] }[]): OnboardingRow[] {
   const table = rows.map(row => ({ ...row, cells: row.cells.map(oneLine) })).filter(row => row.cells.some(cell => !isBlankLine(cell)))
   const headings = (cells: readonly string[]) => cells.map(headingOf)
-  const headed = table.findIndex(row => headings(row.cells).includes('text') && headings(row.cells).filter(kind => kind !== null).length >= 2)
+  const named = table.findIndex(row => headings(row.cells).includes('text') && headings(row.cells).filter(kind => kind !== null).length >= 2)
+  // „Tätigkeit“ as the only heading, above other rows.
+  const first = table[0]?.cells ?? []
+  const lone = table.length > 1 && first.some(cell => STEP_HEADING.test(cell)) && first.every(cell => isBlankLine(cell) || STEP_HEADING.test(cell))
+  const headed = named < 0 && lone ? 0 : named
   // With an own column for the Abschnitt or the hint it is read like an Excel table.
   if (headed >= 0 && headings(table[headed]!.cells).some(kind => kind === 'section' || kind === 'hint')) return onboardingTableRows(table.map(row => row.cells))
-  const body = table.filter((row, index) => !row.header && index > headed)
-  const labels = body.filter(row => row.cells.some(cell => /\p{L}.*:$/u.test(cell)) && row.cells.some(isBlankLine))
+  // Every row marked as a heading row says nothing about which one is.
+  const allMarked = table.every(row => row.header)
+  const body = table.filter((row, index) => (allMarked || !row.header) && index > headed)
+  const labels = body.filter(row => row.cells.some(cell => cell.endsWith(':') && /\p{L}/u.test(cell)) && row.cells.some(isBlankLine))
   if (headed < 0 && labels.length * 2 > body.length) return []
+  // Without colons only when the whole table is labels, a „Name“ among them; the same for the names below two lines to sign on.
+  const filled = body.map(row => row.cells.filter(cell => !isBlankLine(cell)))
+  if (headed < 0 && filled.flat().some(cell => NAME_LABEL.test(cell)) && filled.flat().every(cell => HEAD_LABEL.test(cell.replace(/:$/, '')))) return []
+  if (headed < 0 && filled.length <= 2 && filled.every(cells => cells.length > 1 && cells.every(cell => SIGNER.test(cell)))) return []
   const width = Math.max(0, ...table.map(row => row.cells.length))
   const column = headed < 0 ? -1 : headings(table[headed]!.cells).indexOf('text')
   return body.flatMap((row): OnboardingRow[] => {

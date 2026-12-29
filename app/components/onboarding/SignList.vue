@@ -4,7 +4,7 @@ import type { MyOnboardingDto, OnboardingStepDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
 import { formatDateTime } from '~/utils/format'
-import { ONBOARDING_MANY_STEPS, onboardingBlocks } from '~/utils/onboarding'
+import { ONBOARDING_MANY_STEPS, onboardingBlocks, onboardingPersonLabel } from '~/utils/onboarding'
 
 /**
  * The Einarbeitungs-Checklisten under „Zu unterschreiben“ (own account: `base` /api/my/onboarding; the tablet unlocked for
@@ -91,32 +91,37 @@ async function act(stepId: number, request: () => Promise<unknown>) {
   }
 }
 
-function sign(stepId: number, explainerId: number | null) {
+/** The fingerprint of the step as it is shown at the tap goes along: a text changed meanwhile is refused and shown anew. */
+function sign({ id, fingerprint }: { id: number; fingerprint: string }, explainerId: number | null) {
   const drawn = signature.value
-  if (!drawn) return draw(() => sign(stepId, explainerId))
-  void act(stepId, () => {
+  if (!drawn) return draw(() => sign({ id, fingerprint }, explainerId))
+  void act(id, async () => {
     const body = new FormData()
     body.append('file', drawn.file, 'Unterschrift.png')
     body.append('explainerId', explainerId === null ? '' : String(explainerId))
-    return $fetch<unknown>(`${props.base}/${stepId}/sign`, { method: 'POST', body })
+    body.append('fingerprint', fingerprint)
+    await $fetch<unknown>(`${props.base}/${id}/sign`, { method: 'POST', body })
+    // Stored now: should the step be opened again, it is not suggested from here.
+    picked.delete(id)
   })
 }
 
 // The own checklist: who explained a step – chosen here, else named already, else the last one named.
 const ownOpen = ref(false)
 const picked = reactive(new Map<number, number>())
-const colleagues = computed(() => (data.value?.own?.colleagues ?? []).map(person => ({ value: person.id, label: person.name })))
+const colleagues = computed(() => (data.value?.own?.colleagues ?? []).map(person => ({ value: person.id, label: onboardingPersonLabel(person) })))
 /** At the „Bestätigung“ only the Ansprechperson and the Leitung. */
-const confirmers = computed(() => (data.value?.own?.confirmers ?? []).map(person => ({ value: person.id, label: person.name })))
+const confirmers = computed(() => (data.value?.own?.confirmers ?? []).map(person => ({ value: person.id, label: onboardingPersonLabel(person) })))
 const lastPicked = ref<number | null>(null)
 function explainerOf(step: OnboardingStepDto): number | undefined {
   const own = picked.get(step.id)
   if (own !== undefined) return own
   if (step.explainer) return step.explainer.gone ? undefined : step.explainer.id
-  // The Ansprechperson comes first there; with several of the Leitung nobody is suggested.
+  // The Ansprechperson comes first there; with several of the Leitung nobody is suggested, nor anybody who cannot sign.
   if (step.kind === 'confirmation') {
-    const mentor = confirmers.value.find(person => person.value === data.value?.own?.head.mentor?.id)
-    return step.declinedBy ? undefined : (mentor ?? (confirmers.value.length === 1 ? confirmers.value[0] : undefined))?.value
+    const able = (data.value?.own?.confirmers ?? []).filter(person => !person.noAccess)
+    const mentor = able.find(person => person.id === data.value?.own?.head.mentor?.id)
+    return step.declinedBy ? undefined : (mentor ?? (able.length === 1 ? able[0] : undefined))?.id
   }
   // Somebody who declined is not suggested again.
   return step.declinedBy ? undefined : lastPicked.value ?? data.value?.own?.lastExplainerId ?? undefined
@@ -136,10 +141,10 @@ const choose = (step: OnboardingStepDto, explainerId: number) => act(step.id, as
 function signOwn(step: OnboardingStepDto) {
   const explainerId = explainerOf(step)
   // Whoever explained it has signed already: nothing to choose.
-  if (step.explainerSignature) return sign(step.id, null)
+  if (step.explainerSignature) return sign(step, null)
   if (explainerId === undefined) return void toast.add({ title: de.errors.onboarding_explainer_required, color: 'warning' })
   if (step.kind === 'step') lastPicked.value = explainerId
-  sign(step.id, explainerId)
+  sign(step, explainerId)
 }
 /** The step signed by the new person whose „erklärt von“ is being changed. */
 const changing = ref<number | null>(null)
@@ -218,7 +223,7 @@ defineExpose({ reload: load })
                     </p>
                     <p v-else-if="step.declinedBy" class="text-sm font-medium text-amber-800">{{ t.declinedBy(step.declinedBy) }}</p>
                     <p v-else-if="step.explainer?.gone" class="text-sm font-medium text-amber-800">{{ t.gone(step.explainer.name) }}</p>
-                    <p v-else-if="step.explainer" class="text-sm text-amber-800">{{ t.waitingFor(step.explainer.name) }}</p>
+                    <p v-else-if="step.explainer" class="text-sm text-amber-800">{{ step.explainer.noAccess ? t.waitingNoAccess(step.explainer.name) : t.waitingFor(step.explainer.name) }}</p>
                   </template>
                 </div>
               </div>
@@ -259,8 +264,9 @@ defineExpose({ reload: load })
           <ul class="divide-y divide-gray-100">
             <li v-for="step in block.steps" :key="step.id" class="space-y-2 py-3">
               <p class="font-medium break-words">{{ step.text }}</p>
+              <p v-if="step.hint" class="text-sm text-gray-600 break-words">{{ step.hint }}</p>
               <div class="flex flex-wrap gap-2">
-                <UButton size="lg" icon="i-lucide-signature" :label="t.sign" :loading="busy === step.id" :disabled="busy !== null" @click="sign(step.id, null)" />
+                <UButton size="lg" icon="i-lucide-signature" :label="t.sign" :loading="busy === step.id" :disabled="busy !== null" @click="sign(step, null)" />
                 <UButton
                   size="lg" color="neutral" variant="outline" icon="i-lucide-circle-x" :label="step.kind === 'confirmation' ? t.declineConfirmation : t.decline" :disabled="busy !== null"
                   @click="decline(step, group.employeeName)"

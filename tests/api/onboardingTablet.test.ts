@@ -73,7 +73,8 @@ describe('Einarbeitungs-Checkliste over the routes', () => {
     }
     return routes[name]!(event as unknown as H3Event)
   }
-  const parts = (explainerId: number | null): UploadPart[] => [
+  const parts = (explainerId: number | null, fingerprint: string): UploadPart[] => [
+    { name: 'fingerprint', data: Buffer.from(fingerprint) },
     { name: 'file', filename: 'Unterschrift.png', type: 'image/png', data: signatureImage() },
     { name: 'explainerId', data: Buffer.from(explainerId === null ? '' : String(explainerId)) },
   ]
@@ -99,17 +100,18 @@ describe('Einarbeitungs-Checkliste over the routes', () => {
     await expect(call('terminal list', tablet)).rejects.toMatchObject(locked)
     token = unlockForSigning(db, terminal(), lea, '123456')
     const { own } = await call('terminal list', tablet) as MyOnboardingDto
-    const step = own!.steps[0]!.id
-    expect(own!.colleagues).toEqual([{ id: tom, name: 'Tom Alt' }])
+    const { id: step, fingerprint } = own!.steps[0]!
+    expect(own!.colleagues).toEqual([{ id: tom, name: 'Tom Alt', noAccess: false }])
+    await expect(call('terminal sign', tablet, { id: step, parts: parts(tom, 'alt') })).rejects.toMatchObject({ code: 'onboarding_text_changed' })
     await call('terminal explainer', tablet, { id: step, body: { explainerId: tom } })
-    await call('terminal sign', tablet, { id: step, parts: parts(null) })
+    await call('terminal sign', tablet, { id: step, parts: parts(null, fingerprint) })
     await expect(call('terminal decline', tablet, { id: step })).rejects.toMatchObject({ code: 'onboarding_step_not_found' })
     lockSigning(db, tablet.id, token)
-    await expect(call('terminal sign', tablet, { id: step, parts: parts(null) })).rejects.toMatchObject(locked)
+    await expect(call('terminal sign', tablet, { id: step, parts: parts(null, fingerprint) })).rejects.toMatchObject(locked)
     // Tom with the own account.
     const answer = await call('my list', tomsAccount) as MyOnboardingDto
-    expect(answer).toEqual({ own: null, explained: [{ checklistId: own!.checklistId, employeeName: 'Lea Neu', steps: [{ id: step, kind: 'step', section: '', text: 'Rundgang' }] }] })
-    await call('my sign', tomsAccount, { id: step, parts: parts(null) })
+    expect(answer).toEqual({ own: null, explained: [{ checklistId: own!.checklistId, employeeName: 'Lea Neu', steps: [{ id: step, kind: 'step', section: '', text: 'Rundgang', hint: '', fingerprint }] }] })
+    await call('my sign', tomsAccount, { id: step, parts: parts(null, fingerprint) })
     expect(db.select({ role: onboardingSignatures.role, name: onboardingSignatures.name, via: onboardingSignatures.signedVia }).from(onboardingSignatures).all())
       .toEqual([{ role: 'new', name: 'Lea Neu', via: 'tablet' }, { role: 'explainer', name: 'Tom Alt', via: 'account' }])
     // The last signature files the PDF.

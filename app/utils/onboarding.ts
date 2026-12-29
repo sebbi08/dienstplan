@@ -4,6 +4,9 @@ import { de } from '~/locales/de'
 /** From this many steps on, lists show their Abschnitte closed at first (a phone stays quick with 100 steps). */
 export const ONBOARDING_MANY_STEPS = 15
 
+/** A person to choose, marked when they cannot sign (neither an account nor a PIN). */
+export const onboardingPersonLabel = (person: { name: string; noAccess?: boolean }): string => (person.noAccess ? de.onboarding.personNoAccess(person.name) : person.name)
+
 /**
  * The steps of a checklist under their Abschnitte, in their order (a repeated Abschnitt further down stays a block of its
  * own); the „Bestätigung“ at the end is a block of its own.

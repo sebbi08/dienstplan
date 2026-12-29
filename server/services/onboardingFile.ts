@@ -2,7 +2,7 @@ import { CHILD_IMPORT_LIMITS } from '../../shared/domain/childImport'
 import { ONBOARDING_LIMITS, onboardingDocument, onboardingTableRows, type OnboardingRow, type OnboardingSheet } from '../../shared/domain/onboarding'
 import type { OnboardingFileDto } from '../../shared/types/api'
 import { ServiceError } from '../lib/errors'
-import { isZip, readWordBlocks } from '../lib/xlsx'
+import { readWordBlocks, zipEntryNames } from '../lib/xlsx'
 import { readListFile, sheetProblemText } from './childImport'
 
 /** The refusals of „Kinder übernehmen“, whose texts speak of Excel and of children. */
@@ -11,8 +11,20 @@ const OWN_CODES: Record<string, string> = {
   child_import_file_broken: 'onboarding_file_broken', child_import_file_slow: 'onboarding_file_slow',
 }
 
-/** A Word file (.docx) is a ZIP archive with the part word/document.xml; the names stand uncompressed in the archive. */
-const isWordFile = (data: Buffer) => isZip(data) && data.includes('word/document') && !data.includes('xl/workbook.xml')
+/**
+ * A Word file (.docx) is a ZIP archive with parts in word/, an Excel file one with xl/workbook.xml – told by the names in
+ * the archive's directory (an Excel table inside a Word file is a part word/embeddings/…). A broken archive is left to the
+ * Excel reader, which refuses it.
+ */
+function isWordFile(data: Buffer): boolean {
+  try {
+    const names = zipEntryNames(data, CHILD_IMPORT_LIMITS)
+    return !names.includes('xl/workbook.xml') && names.some(name => name.startsWith('word/'))
+  }
+  catch {
+    return false
+  }
+}
 
 /** One sheet of the preview, or why it cannot be taken (too many steps). */
 function sheetOf(name: string, rows: OnboardingRow[]): OnboardingSheet {

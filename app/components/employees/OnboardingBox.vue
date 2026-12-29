@@ -11,13 +11,14 @@ import { employeeDocumentUrl } from '~/utils/personnel'
  * „Einarbeitungs-Checkliste“ in the box „Pflichtdokumente“ of a person: „Einarbeitung starten“ from an active Vorlage, and
  * every checklist with its progress; a click opens the steps with who signed when and the history. While it is running:
  * the head (Pat*in, Abschlussgespräch) and the Anmerkungen, the text of an unsigned step, a step „entfällt“ (and back), a step for this person only, taking a signature back, stopping, deleting an unsigned one.
- * A finished one shows its filed PDF („PDF erstellen“ when it is missing), any other can be printed as it is. Nobody signs here. Nothing is shown for a person without a checklist and without a Vorlage to start.
+ * A finished one shows its filed PDF („PDF erstellen“ when it is missing); taking back a signature or „entfällt“ opens it again. Any other can be printed as it is. Nobody signs here. Nothing is shown for a person without a checklist and without a Vorlage to start.
  */
 const props = defineProps<{ employeeId: number; active: boolean }>()
 /** Starting or ending one changes what is asked for among the Pflichtdokumente. */
 const emit = defineEmits<{ changed: [] }>()
 const t = de.onboarding.box
 const confirm = useConfirm()
+const toast = useToast()
 
 const { data, refresh, execute } = useFetch<EmployeeOnboardingDto>(() => `/api/employees/${props.employeeId}/onboarding`, {
   key: `employee-onboarding-${props.employeeId}`, immediate: false, watch: false,
@@ -56,6 +57,7 @@ const editing = ref<OnboardingChecklistDto | null>(null)
 const editOpen = ref(false)
 const edited = reactive({ mentorId: 0, closingTalkOn: '', remarks: '' })
 function openEdit(list: OnboardingChecklistDto) {
+  if (refused(list, null)) return
   editing.value = list
   Object.assign(edited, { mentorId: list.head.mentor?.id ?? 0, closingTalkOn: list.head.closingTalkOn ?? '', remarks: list.remarks })
   editOpen.value = true
@@ -104,16 +106,31 @@ async function saveReason() {
   if (!current || reason.value.trim() === '') return
   if (await run(() => current.save(reason.value), current.done)) askOpen.value = false
 }
+/** Taking something back above a signed „Bestätigung“, or in a finished list beside a running one, is refused: said before a reason is typed. */
+function refused(list: OnboardingChecklistDto, step: OnboardingStepDto | null): boolean {
+  const confirmation = list.steps.find(row => row.kind === 'confirmation')
+  const confirmed = step?.kind !== 'confirmation' && Boolean(confirmation?.newSignature || confirmation?.explainerSignature)
+  const beside = list.status === 'done' && (data.value?.checklists ?? []).some(other => other.status === 'running')
+  if (!confirmed && !beside) return false
+  toast.add({ title: beside ? de.errors.onboarding_reopen_running : de.errors.onboarding_confirmed, color: 'warning' })
+  return true
+}
 const skip = (list: OnboardingChecklistDto, step: OnboardingStepDto) => ask({
   title: t.skipTitle(step.text), hint: t.skipHint, done: de.common.saved,
   save: text => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/skip`, { method: 'PUT', body: { reason: text } }),
 })
-const unskip = (list: OnboardingChecklistDto, step: OnboardingStepDto) =>
-  run(() => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/skip`, { method: 'PUT', body: { reason: null } }), de.common.saved)
-const removeSignature = (list: OnboardingChecklistDto, step: OnboardingStepDto, role: OnboardingRole, name: string) => ask({
-  title: t.removeTitle(name), hint: t.removeHint, done: de.common.saved,
-  save: text => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/remove-signature`, { method: 'POST', body: { role, reason: text } }),
-})
+async function unskip(list: OnboardingChecklistDto, step: OnboardingStepDto) {
+  if (refused(list, step)) return
+  if (list.status === 'done' && !(await confirm(t.reopenConfirm(step.text), { confirmLabel: t.unskip }))) return
+  await run(() => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/skip`, { method: 'PUT', body: { reason: null } }), de.common.saved)
+}
+function removeSignature(list: OnboardingChecklistDto, step: OnboardingStepDto, role: OnboardingRole, name: string) {
+  if (refused(list, step)) return
+  ask({
+    title: t.removeTitle(name), hint: list.status === 'done' ? `${t.removeHint} ${t.reopenHint}` : t.removeHint, done: de.common.saved,
+    save: text => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/remove-signature`, { method: 'POST', body: { role, reason: text } }),
+  })
+}
 const stop = (list: OnboardingChecklistDto) => ask({
   title: t.stopTitle(list.name), hint: t.stopHint, done: t.stoppedDone,
   save: text => $fetch<unknown>(`${base(list.id)}/stop`, { method: 'POST', body: { reason: text } }),
@@ -137,6 +154,7 @@ const sectionItems = computed(() => [
   ...[...new Set((adding.value?.steps ?? []).filter(step => step.kind === 'step').map(step => step.section).filter(section => section !== ''))].map(section => ({ value: `s${section}`, label: section })),
 ])
 function openAdd(list: OnboardingChecklistDto) {
+  if (refused(list, null)) return
   adding.value = list
   const last = list.steps.findLast(step => step.kind === 'step')?.section ?? ''
   Object.assign(added, { section: last === '' ? NO_SECTION : `s${last}`, text: '', hint: '' })
@@ -163,7 +181,8 @@ function openLine(step: OnboardingStepDto): string {
   const missing = [
     step.newSignature ? '' : t.waitsNew,
     step.explainerSignature ? '' : step.declinedBy ? t.declinedBy(step.declinedBy)
-      : step.explainer === null ? t.noExplainer : step.explainer.gone ? t.explainerGone(step.explainer.name) : t.waitsExplainer(step.explainer.name),
+      : step.explainer === null ? t.noExplainer : step.explainer.gone ? t.explainerGone(step.explainer.name)
+        : step.explainer.noAccess ? t.waitsNoAccess(step.explainer.name) : t.waitsExplainer(step.explainer.name),
   ]
   return missing.filter(text => text !== '').join(' · ')
 }
@@ -211,22 +230,22 @@ function openLine(step: OnboardingStepDto): string {
                 <p v-if="step.newSignature" class="text-xs text-gray-700">
                   {{ t.signedNew(step.newSignature.name, formatDateTime(step.newSignature.signedAt)) }}
                   <UButton
-                    v-if="list.status === 'running'" size="xs" variant="link" color="neutral" class="p-0" :label="t.removeSignature" :disabled="busy"
+                    v-if="list.status !== 'stopped'" size="xs" variant="link" color="neutral" class="p-0" :label="t.removeSignature" :disabled="busy"
                     :aria-label="t.removeTitle(step.newSignature.name)" @click="removeSignature(list, step, 'new', step.newSignature.name)"
                   />
                 </p>
                 <p v-if="step.explainerSignature" class="text-xs text-gray-700">
                   {{ t.signedExplainer(step.explainerSignature.name, formatDateTime(step.explainerSignature.signedAt)) }}
                   <UButton
-                    v-if="list.status === 'running'" size="xs" variant="link" color="neutral" class="p-0" :label="t.removeSignature" :disabled="busy"
+                    v-if="list.status !== 'stopped'" size="xs" variant="link" color="neutral" class="p-0" :label="t.removeSignature" :disabled="busy"
                     :aria-label="t.removeTitle(step.explainerSignature.name)" @click="removeSignature(list, step, 'explainer', step.explainerSignature.name)"
                   />
                 </p>
                 <p v-if="step.skipped" class="text-xs text-gray-600 break-words">{{ t.skippedLine(step.skipped.reason, step.skipped.by, formatDateTime(step.skipped.at)) }}</p>
                 <p v-else-if="list.status === 'running' && !step.done" class="text-xs text-amber-800">{{ openLine(step) }}</p>
               </div>
-              <template v-if="list.status === 'running'">
-                <UButton v-if="canChange(step)" size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="t.editStep" :disabled="busy" @click="openChange(list, step)" />
+              <template v-if="list.status !== 'stopped'">
+                <UButton v-if="list.status === 'running' && canChange(step)" size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="t.editStep" :disabled="busy" @click="openChange(list, step)" />
                 <UButton v-if="step.skipped" size="xs" color="neutral" variant="ghost" icon="i-lucide-undo-2" :label="t.unskip" :disabled="busy" @click="unskip(list, step)" />
                 <UButton v-else-if="!step.done" size="xs" color="neutral" variant="ghost" icon="i-lucide-ban" :label="t.skip" :disabled="busy" @click="skip(list, step)" />
               </template>

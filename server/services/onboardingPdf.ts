@@ -35,10 +35,11 @@ const time = (instant: string) => berlinTime.format(new Date(instant)).replace('
 /**
  * The checklist as a printable HTML document (A4) in the look of a paper list: the head with the person's data, per
  * Abschnitt a table „Tätigkeit | Neue Person | Erklärt von“ (its heading rows repeat on a new page, a row never splits),
- * the Anmerkungen and the Bestätigung with its two signatures. `contract`: whether Funktion and Eintrittsdatum may be shown
- * (the filed PDF always holds them, as the paper list did).
+ * the Anmerkungen and the Bestätigung with its two signatures. `contract`: whether Funktion and Eintrittsdatum are shown –
+ * only when somebody with „Vertragsangaben ansehen“ prints. The filed PDF never holds them (its folder is open to people
+ * without that right): it names the qualification instead.
  */
-export function onboardingHtml(db: Db, checklistId: number, now: Date = new Date(), contract = true): string {
+export function onboardingHtml(db: Db, checklistId: number, now: Date = new Date(), contract = false): string {
   const { checklist, personName, facilityName } = db.select({ checklist: onboardingChecklists, personName: employees.name, facilityName: facilities.name })
     .from(onboardingChecklists).innerJoin(employees, eq(employees.id, onboardingChecklists.employeeId))
     .innerJoin(facilities, eq(facilities.id, employees.facilityId)).where(eq(onboardingChecklists.id, checklistId)).get()!
@@ -85,6 +86,13 @@ export function onboardingHtml(db: Db, checklistId: number, now: Date = new Date
 
   const head = onboardingHead(db, checklist, contract, todayIso(now))
   const cell = (label: string, value: string | null | undefined) => `<th>${label}</th><td>${escapeHtml(value || '–')}</td>`
+  const mentor = cell('Ansprechperson / Pat*in', head.mentor?.name)
+  const closingTalk = head.closingTalkOn && isoDay(head.closingTalkOn)
+  const headRows = contract
+    ? `<tr>${cell('Funktion', head.position)}${cell('Eintrittsdatum', head.employedSince && isoDay(head.employedSince))}</tr>
+<tr>${mentor}${cell('Geplantes Abschlussgespräch', closingTalk)}</tr>`
+    : `<tr>${cell('Qualifikation', head.position)}${mentor}</tr>
+<tr><th>Geplantes Abschlussgespräch</th><td colspan="3">${escapeHtml(closingTalk || '–')}</td></tr>`
   const progress = onboardingProgress(all.map(step => ({
     newSigned: of(step.id, 'new') !== undefined, explainerSigned: of(step.id, 'explainer') !== undefined, skipped: step.skippedAt !== null,
   })))
@@ -111,8 +119,7 @@ ${[...pictures.values()].map(({ name, image }) => `.${name} { background-image: 
 <p>Einarbeitungs-Checkliste · ${escapeHtml(facilityName)}</p>
 <p class="state">Gestartet am ${day(checklist.startedAt)}${checklist.startedByName ? ` von ${escapeHtml(checklist.startedByName)}` : ''} · ${escapeHtml(state)} · ${progress.done} von ${progress.total} erledigt</p>
 <table class="head"><tr>${cell('Name', personName)}${cell('Gruppe / Bereich', head.groupName)}</tr>
-<tr>${cell('Funktion', head.position)}${cell('Eintrittsdatum', head.employedSince && isoDay(head.employedSince))}</tr>
-<tr>${cell('Ansprechperson / Pat*in', head.mentor?.name)}${cell('Geplantes Abschlussgespräch', head.closingTalkOn && isoDay(head.closingTalkOn))}</tr></table>
+${headRows}</table>
 ${checklist.intro === '' ? '' : `<p class="text"><strong>Hinweis zur Nutzung:</strong> ${escapeHtml(checklist.intro)}</p>`}
 ${tables}
 ${checklist.remarks === '' ? '' : `<div class="keep"><p class="text"><strong>Anmerkungen / noch offene Punkte:</strong>\n${escapeHtml(checklist.remarks)}</p></div>`}
@@ -121,29 +128,34 @@ ${confirmed}
 </body></html>`
 }
 
-/** Being made right now: whoever asks for the same PDF meanwhile gets that one, never a second document. */
-const running = new Map<number, Promise<number>>()
+/**
+ * Being made right now, by checklist and finishing time: whoever asks for the same PDF meanwhile gets that one, never a
+ * second document. A checklist opened again and finished once more gets a PDF of its own.
+ */
+const running = new Map<string, Promise<number>>()
+const loadChecklist = (source: Db, checklistId: number) => source.select().from(onboardingChecklists).where(eq(onboardingChecklists.id, checklistId)).get()
 
 /** Files the PDF of a complete checklist (409 onboarding_not_done) and returns its document; the one filed already, if there is one. */
 export function fileOnboardingPdf(db: Db, checklistId: number, renderPdf: HtmlPdfRenderer, uploadedBy: number | null = null, now: Date = new Date()): Promise<number> {
-  const started = running.get(checklistId)
+  const key = `${checklistId} ${loadChecklist(db, checklistId)?.finishedAt ?? ''}`
+  const started = running.get(key)
   if (started) return started
-  const work = filePdf(db, checklistId, renderPdf, uploadedBy, now).finally(() => running.delete(checklistId))
-  running.set(checklistId, work)
+  const work = filePdf(db, checklistId, renderPdf, uploadedBy, now).finally(() => running.delete(key))
+  running.set(key, work)
   return work
 }
 
 async function filePdf(db: Db, checklistId: number, renderPdf: HtmlPdfRenderer, uploadedBy: number | null, now: Date): Promise<number> {
-  const load = (source: Db) => source.select().from(onboardingChecklists).where(eq(onboardingChecklists.id, checklistId)).get()
-  const before = load(db)
+  const before = loadChecklist(db, checklistId)
   if (!before) throw new ServiceError(404, 'onboarding_not_found')
   if (before.status !== 'done') throw new ServiceError(409, 'onboarding_not_done')
   if (before.documentId !== null) return before.documentId
   const data = await renderPdf(onboardingHtml(db, checklistId, now))
   return db.transaction((tx) => {
-    // The person may be gone meanwhile, or the Pflichtdokument changed.
-    const checklist = load(tx)
+    // The person may be gone meanwhile, the Pflichtdokument changed, or the checklist opened again (this PDF is outdated then).
+    const checklist = loadChecklist(tx, checklistId)
     if (!checklist) throw new ServiceError(404, 'onboarding_not_found')
+    if (checklist.status !== 'done' || checklist.finishedAt !== before.finishedAt) throw new ServiceError(409, 'onboarding_not_done')
     if (checklist.documentId !== null) return checklist.documentId
     const type = checklist.requiredTypeId === null
       ? undefined
@@ -165,6 +177,8 @@ async function filePdf(db: Db, checklistId: number, renderPdf: HtmlPdfRenderer, 
 export function fileOnboardingPdfLater(db: Db, change: OnboardingChange, renderPdf: HtmlPdfRenderer): void {
   if (!change.completed) return
   fileOnboardingPdf(db, change.checklistId, renderPdf).catch((error: unknown) => {
+    // Opened again while it was being made: nothing to file.
+    if (error instanceof ServiceError && error.code === 'onboarding_not_done') return
     console.error(`PDF of the onboarding checklist ${change.checklistId} failed`, error instanceof Error ? error.message : error)
   })
 }

@@ -3,14 +3,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { employeeDocuments, employees, onboardingChecklists, onboardingSteps, requiredDocumentTypes } from '../../server/db/schema'
 import { moveEmployeeToFacility } from '../../server/services/employees'
-import { employeeOnboarding, myOnboarding, signOnboardingStep, skipOnboardingStep, startOnboarding, updateOnboarding } from '../../server/services/onboarding'
+import { employeeOnboarding, myOnboarding, signOnboardingStep as signStep, skipOnboardingStep, startOnboarding, unskipOnboardingStep, updateOnboarding } from '../../server/services/onboarding'
 import { createOnboardingPdf, fileOnboardingPdf, fileOnboardingPdfLater, onboardingHtml, printOnboarding } from '../../server/services/onboardingPdf'
 import { createOnboardingTemplate } from '../../server/services/onboardingTemplates'
 import { createFacility } from '../../server/services/facilities'
+import type { Signer } from '../../server/services/signRequests'
 import { employeeRequiredDocuments } from '../../server/services/requiredDocuments'
+import type { PermissionKey } from '../../shared/domain/permissions'
 import type { SessionUser } from '../../shared/types/api'
 import { addEmployee, addUser, createTestDb } from '../helpers/fixtures'
 import { signatureImage } from '../helpers/signatureImage'
+
+/** Signs the step with the text it has now, as somebody who sees it. */
+function signOnboardingStep(db: Db, signer: Signer, stepId: number, image: Buffer, explainerId: number | null, now: Date) {
+  const { own, explained } = myOnboarding(db, signer, now.toISOString().slice(0, 10))
+  const shown = [...(own?.steps ?? []), ...explained.flatMap(group => group.steps)].find(row => row.id === stepId)
+  return signStep(db, signer, stepId, image, explainerId, shown?.fingerprint ?? '', now)
+}
 
 const NOW = new Date('2027-01-11T23:30:00Z')
 const TODAY = '2027-01-12'
@@ -104,13 +113,66 @@ describe('the PDF of an Einarbeitungs-Checkliste', () => {
     updateOnboarding(db, traeger, 1, tom, other, { remarks: 'Tablet folgt' }, NOW)
     const html = onboardingHtml(db, other)
     for (const text of [
-      '<h1>Lang</h1>', '<th>Ansprechperson / Pat*in</th><td>Lea &amp; Neu</td>', '<th>Geplantes Abschlussgespräch</th><td>01.03.2027</td>', '<th>Gruppe / Bereich</th><td>–</td>',
+      '<h1>Lang</h1>', '<th>Ansprechperson / Pat*in</th><td>Lea &amp; Neu</td>', '<th>Geplantes Abschlussgespräch</th><td colspan="3">01.03.2027</td>', '<th>Gruppe / Bereich</th><td>–</td>',
       'Bitte besprechen.', '1. Woche', '2. Woche', 'Tablet folgt', 'Alles &lt;erklärt&gt;.', 'Leitung / Ansprechperson',
     ]) expect(html).toContain(text)
     expect(html.match(/<table class="list">/g)).toHaveLength(2)
-    db.update(employees).set({ employedSince: '2027-01-04' }).where(eq(employees.id, tom)).run()
-    expect(onboardingHtml(db, other)).toContain('04.01.2027')
-    expect(onboardingHtml(db, other, NOW, false)).not.toContain('04.01.2027')
+  })
+
+  it('is filed without Funktion and Eintrittsdatum; only a print by somebody who may see the Vertragsangaben names them', async () => {
+    db.update(employees).set({ employedSince: '2027-01-04', jobKey: 'other', jobOther: 'Koordination Krippe', qualification: 'fachkraft' }).where(eq(employees.id, lea)).run()
+    finish()
+    let filed = ''
+    await fileOnboardingPdf(db, id, async (text) => { filed = text; return PDF }, null, NOW)
+    for (const text of ['04.01.2027', 'Eintrittsdatum', 'Funktion', 'Koordination Krippe']) expect(filed).not.toContain(text)
+    expect(filed).toContain('<th>Qualifikation</th><td>Fachkraft')
+    expect(filed).toContain('Gestartet am 12.01.2027')
+    const printed = async (permissions: PermissionKey[]) => {
+      let html = ''
+      await printOnboarding(db, { id: traeger.id, permissions: new Set(permissions) }, 1, lea, id, async (text) => { html = text; return PDF })
+      return html
+    }
+    expect(await printed(['employees.view', 'employees.docs.required'])).not.toContain('04.01.2027')
+    const full = await printed(['employees.view', 'employees.docs.required', 'employees.contractView'])
+    expect(full).toContain('<th>Funktion</th><td>Koordination Krippe</td><th>Eintrittsdatum</th><td>04.01.2027</td>')
+  })
+
+  it('is deleted when the finished checklist is opened again, and made anew at the end', async () => {
+    const render = vi.fn(async () => PDF)
+    finish()
+    const first = await fileOnboardingPdf(db, id, render, null, NOW)
+    const later = new Date(NOW.getTime() + 60_000)
+    expect(unskipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, later)).toEqual({ checklistId: id, completed: false, reopened: true })
+    expect(db.select().from(employeeDocuments).all()).toEqual([])
+    expect(state()).toBe('missing')
+    expect(skipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, 'doch nicht', later).completed).toBe(true)
+    const second = await fileOnboardingPdf(db, id, render, null, later)
+    expect(second).not.toBe(first)
+    expect(state()).toBe('present')
+  })
+
+  it('never files a PDF still being made when the checklist was opened again meanwhile, also not once it is finished anew', async () => {
+    finish()
+    let done = (_data: Buffer) => {}
+    const slow = fileOnboardingPdf(db, id, () => new Promise<Buffer>((resolve) => { done = resolve }), null, NOW)
+    const outdated = code(() => slow)
+    const later = new Date(NOW.getTime() + 60_000)
+    unskipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, later)
+    skipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, 'neu', later)
+    // The new one is not taken for the old one.
+    const fresh = await fileOnboardingPdf(db, id, async () => PDF, null, later)
+    done(Buffer.from('%PDF-1.7 alt'))
+    expect(await outdated).toBe('onboarding_not_done')
+    expect(db.select().from(employeeDocuments).all()).toMatchObject([{ id: fresh, data: PDF }])
+  })
+
+  it('needs the folder the filed PDF lies in to open the checklist again', async () => {
+    finish()
+    const document = await fileOnboardingPdf(db, id, async () => PDF, null, NOW)
+    db.update(employeeDocuments).set({ folder: 'contract' }).where(eq(employeeDocuments.id, document)).run()
+    const actor = { id: traeger.id, permissions: new Set<PermissionKey>(['employees.view', 'employees.docs.required']) }
+    expect(await code(async () => unskipOnboardingStep(db, actor, 1, lea, id, steps[1]!, NOW))).toBe('forbidden')
+    expect(db.select().from(onboardingChecklists).get()).toMatchObject({ status: 'done', documentId: document })
   })
 
   it('goes with the person to another facility', async () => {
@@ -120,7 +182,7 @@ describe('the PDF of an Einarbeitungs-Checkliste', () => {
     const type = db.select().from(requiredDocumentTypes).where(eq(requiredDocumentTypes.facilityId, facilityId)).all().find(row => row.name === 'Einarbeitung')!
     expect(db.select().from(onboardingChecklists).get()).toMatchObject({ status: 'running', requiredTypeId: type.id, templateId: null })
     expect(myOnboarding(db, by(tom), TODAY).explained).toEqual([])
-    expect(myOnboarding(db, by(lea), TODAY).own!.steps[0]!.explainer).toEqual({ id: tom, name: 'Tom Alt', gone: true })
+    expect(myOnboarding(db, by(lea), TODAY).own!.steps[0]!.explainer).toEqual({ id: tom, name: 'Tom Alt', gone: true, noAccess: false })
     expect(employeeOnboarding(db, traeger, facilityId, lea, TODAY).checklists[0]!.history.at(-1)).toMatchObject({ action: 'moved', by: 'traeger' })
     expect(db.select().from(employees).where(eq(employees.id, lea)).get()!.facilityId).toBe(facilityId)
   })

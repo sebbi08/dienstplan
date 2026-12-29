@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { onboardingSteps } from '../../shared/domain/onboarding'
+import { onboardingDocument, onboardingSteps } from '../../shared/domain/onboarding'
 import { ServiceError } from '../../server/lib/errors'
 import { readOnboardingFile } from '../../server/services/onboardingFile'
 import { testDocx, wordP, wordTable } from '../helpers/docx'
+import { testZip } from '../helpers/xlsx'
 
 const read = (body: string, options?: Parameters<typeof testDocx>[1]) => readOnboardingFile({ data: testDocx(body, options), filename: 'C:\\Listen\\Einarbeitung.docx' })
 /** „# Abschnitt“ and steps. */
@@ -41,6 +42,33 @@ describe('Einarbeitungs-Checkliste from a Word file', () => {
     ].join(''))).toEqual(['Ohne Abschnitt', '# Erste Woche', 'Rundgang', 'Schlüssel', 'Notfallplan', 'Wickeln', '# Zweite Woche', 'Tablet', 'Kasse'])
     // Neither lists nor tables: every line is a step, as in pasted text.
     expect(await short(`${wordP('Woche eins:')}${wordP('Rundgang')}<w:p><w:r><w:t>Schlüssel</w:t><w:br/><w:t>Spind</w:t></w:r></w:p>`)).toEqual(['# Woche eins', 'Rundgang', 'Schlüssel', 'Spind'])
+  })
+
+  it('leaves out head and signature tables without colons and a lone heading, never a step', async () => {
+    const list = wordTable([['Rundgang', ''], ['Schlüssel', '']])
+    expect(await short([wordTable([['Name', '', 'Gruppe', ''], ['Eintrittsdatum', '', 'Pat*in', '']]), list, wordTable([['________', '________'], ['Mitarbeiter*in', 'Leitung / Datum']])].join('')))
+      .toEqual(['Rundgang', 'Schlüssel'])
+    expect(await short(wordTable([['Tätigkeit'], ['Rundgang'], ['Aufgaben der Gruppe klären']]))).toEqual(['Rundgang', 'Aufgaben der Gruppe klären'])
+    expect(await short(wordTable([['Tätigkeit', ''], ['Rundgang', '']]))).toEqual(['Rundgang'])
+    // Every row marked as a heading row to repeat.
+    const marked = (rows: string[][]) => wordTable(rows).replace(/<w:tr>/g, '<w:tr><w:trPr><w:tblHeader/></w:trPr>')
+    expect(await short(marked([HEAD, ['Rundgang', '', ''], ['Schlüssel', '', '']]))).toEqual(['Rundgang', 'Schlüssel'])
+    expect(await short(marked([['Rundgang'], ['Schlüssel']]))).toEqual(['Rundgang', 'Schlüssel'])
+    // Short steps that read like labels stay.
+    expect(await short(wordTable([['Gruppe', ''], ['Leitung', ''], ['Ansprechperson', '']]))).toEqual(['Gruppe', 'Leitung', 'Ansprechperson'])
+    expect(await short(wordTable([['Tätigkeit']]) + list)).toContain('Schlüssel')
+  })
+
+  it('reads a Word file with an Excel table inside as Word', async () => {
+    const extra = [{ name: 'word/embeddings/Tabelle.xlsx', data: testZip([{ name: 'xl/workbook.xml', data: '<workbook/>' }]) }]
+    expect(await short(wordTable([HEAD, ['Rundgang', '', '']]), { extra })).toEqual(['Rundgang'])
+  })
+
+  it('looks at a long cell in one pass', () => {
+    const cell = 'a'.repeat(200_000)
+    const started = performance.now()
+    onboardingDocument([{ kind: 'table', rows: [{ header: false, cells: [cell, ''] }] }])
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 
   it('leaves out deleted text, text boxes and doubled content; reads tables in cells and the part Word Online names', async () => {

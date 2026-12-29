@@ -2463,8 +2463,10 @@ export interface OnboardingStepDto extends OnboardingStep {
   locked: boolean
   /** Added for this person only. */
   added: boolean
-  /** Who explained it, as the new person chose; `gone`: left or works elsewhere (to be chosen anew while unsigned). */
-  explainer: { id: number; name: string; gone: boolean } | null
+  /** Who explained it, as the new person chose; `gone`: left or works elsewhere (to be chosen anew while unsigned); `noAccess`: cannot sign. */
+  explainer: { id: number; name: string; gone: boolean; noAccess: boolean } | null
+  /** Stands for the Abschnitt, text and hint shown here; goes back with a signature (409 onboarding_text_changed when they changed). */
+  fingerprint: string
   /** Who said „habe ich nicht erklärt“, until somebody is chosen anew. */
   declinedBy: string | null
   newSignature: OnboardingSignatureDto | null
@@ -2473,6 +2475,9 @@ export interface OnboardingStepDto extends OnboardingStep {
   skipped: { at: string; reason: string; by: string } | null
   done: boolean
 }
+
+/** Who can be chosen; `noAccess`: neither an active account nor a PIN, so they cannot sign. */
+export interface OnboardingPersonDto { id: number; name: string; noAccess: boolean }
 
 export interface OnboardingProgressDto { done: number; total: number }
 
@@ -2507,7 +2512,7 @@ export interface OnboardingChecklistDto {
   progress: OnboardingProgressDto
   steps: OnboardingStepDto[]
   history: { id: number; at: string; action: OnboardingLogAction; by: string; step: string; detail: string }[]
-  /** Nobody has ever signed: it can be deleted. */
+  /** Nobody has ever signed and it is not finished: it can be deleted. */
   deletable: boolean
 }
 
@@ -2516,14 +2521,14 @@ export interface EmployeeOnboardingDto {
   /** Newest first. */
   checklists: OnboardingChecklistDto[]
   /** Who can be the Ansprechperson / Pat*in. */
-  colleagues: { id: number; name: string }[]
+  colleagues: OnboardingPersonDto[]
   /** What can be started now (empty while one is running). */
   templates: { id: number; name: string; steps: number }[]
-  /** Neither an account nor a PIN: the person cannot sign. */
+  /** Neither an active account nor a PIN: the person cannot sign. */
   noAccess: boolean
 }
 
-/** A running checklist on Mitarbeitende → Unterschriften. */
+/** A checklist on Mitarbeitende → Unterschriften: running, or finished while its PDF is not filed. */
 export interface OnboardingOverviewDto {
   checklistId: number
   employeeId: number
@@ -2534,7 +2539,11 @@ export interface OnboardingOverviewDto {
   /** Steps that wait for the new person: to sign, or to name somebody else as „erklärt von“. */
   openForPerson: number
   /** Whose signature is missing at how many steps. */
-  waitingFor: { name: string; count: number }[]
+  waitingFor: { name: string; count: number; noAccess: boolean }[]
+  /** The new person cannot sign (neither an active account nor a PIN). */
+  noAccess: boolean
+  /** Finished, but the PDF is not in the personnel file (it failed, the server was restarted, or it was deleted). */
+  pdfMissing: boolean
 }
 
 /** „Zu unterschreiben“: the own checklist, and the steps others named this person at. */
@@ -2550,13 +2559,13 @@ export interface MyOnboardingDto {
     progress: OnboardingProgressDto
     steps: OnboardingStepDto[]
     /** Who can be chosen as „erklärt von“. */
-    colleagues: { id: number; name: string }[]
+    colleagues: OnboardingPersonDto[]
     /** Who can be chosen at the „Bestätigung“: the Ansprechperson and the Leitung. */
-    confirmers: { id: number; name: string }[]
-    /** Suggested: whoever was chosen last, at first the Ansprechperson. */
+    confirmers: OnboardingPersonDto[]
+    /** Suggested: whoever was chosen last, at first the Ansprechperson; nobody who cannot sign. */
     lastExplainerId: number | null
   } | null
-  explained: { checklistId: number; employeeName: string; steps: { id: number; kind: OnboardingStepKind; section: string; text: string }[] }[]
+  explained: { checklistId: number; employeeName: string; steps: ({ id: number; kind: OnboardingStepKind; fingerprint: string } & OnboardingStep)[] }[]
 }
 
 /** The status of one Pflichtdokument for an employee (Nachweise → Pflichtdokumente). */
