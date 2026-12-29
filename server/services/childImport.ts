@@ -607,11 +607,15 @@ const DEFAULT_PARTS = new Set<ChildImportContactPart>(['salutation', 'relation',
 /**
  * Street and house number: the column with both when it holds a value, else the column of the street – with the number
  * from its own column added unless the street ends with it already („Hauptstr. 12“ and „12 a“ say the same house: the
- * longer one counts; „Straße des 17. Juni“ and „Q7“ hold no house number). A number without a street says nothing.
+ * longer one counts; „Straße des 17. Juni“ and „Q7“ hold no house number) or names it with more behind it („Hauptstr. 12 a-c“,
+ * „Hauptstr. 12, 2. OG“). A number without a street says nothing.
  */
 function streetLine(combined: string, name: string, number: string): string {
   const street = combined || name
   if (street === '' || number === '') return street
+  // The number as a part of its own, however it is spaced; „17.“ before a word is a date.
+  const spaced = [...number.replace(/\s+/g, '')].map(char => char.replace(/[\\^$.*+?()[\]{}|/]/, '\\$&')).join('\\s*')
+  if (new RegExp(`(?<![\\p{L}\\d])${spaced}(?!\\d|\\.\\s*\\p{L})`, 'iu').test(street)) return street
   const ending = /^\p{L}{1,2}\s?\d+$/u.test(street) ? '' : /\d+\s*\p{L}?(?:\s*[-/+]\s*\d+\s*\p{L}?)*$/u.exec(street)?.[0] ?? ''
   if (ending === '') return `${street} ${number}`
   const bare = (text: string) => text.toLocaleLowerCase('de').replace(/\s+/g, '')

@@ -2711,7 +2711,7 @@ export const de = {
     matchByNumber: 'Zuordnung zum Kind: über die Kind-Nummer.',
     matchByName: 'Zuordnung zum Kind: über Vor- und Nachname (und das Geburtsdatum, wenn beide Blätter es haben).',
     sheetProblems: 'Bevor es weitergeht:',
-    mapHint: 'Wähle für jede Spalte, was daraus wird. Spalten mit „nicht übernehmen“ werden ausgelassen.',
+    mapHint: 'Wähle für jede Spalte, was daraus wird. Spalten mit „nicht übernehmen“ werden ausgelassen. Spalten, deren Überschrift die App nicht kennt, ordnest du jedes Mal neu zu.',
     remembered: 'Die Zuordnung vom letzten Mal wurde vorgeschlagen – bitte kurz prüfen.',
     headingsLookLikeData: 'Die erste Zeile sieht aus wie ein Kind (z. B. ein Datum oder eine Telefonnummer). Fehlt die Zeile mit '
       + 'den Überschriften? Dann setze den Haken unten, sonst würde dieses Kind nicht angelegt.',
