@@ -368,21 +368,24 @@ function printedTexts(
   content: CareFeeLetterContent, input: CareFeeLetterInput['texts'], settings: LetterSettingsDto, child: { lastName: string; address: string },
 ): { texts: LetterLine[]; layout: LetterLayout } {
   const layout = letterLayoutOf(settings)
+  const checkLength = (texts: LetterLine[], { headLines, senderLine, footLines }: Omit<LetterLayout, 'margins'>) => refuseText(letterLengthProblem([
+    { kind: 'head', text: headLines.join('\n') }, { kind: 'sender', text: senderLine }, { kind: 'address', text: content.address },
+    ...texts, { kind: 'foot', text: footLines.join('\n') },
+  ]))
   if (!input) {
-    const letter = finalLetter(startLetterEntries(settings.careFeeTexts ?? originalLetterTemplate()), { content, child, layout })
-    return { texts: letter.lines.map(({ kind, text }) => ({ kind, text })), layout }
+    // The salutation as it was sent (the address is the content's anyway).
+    const entries = startLetterEntries(settings.careFeeTexts ?? originalLetterTemplate())
+      .map(entry => (entry.kind === 'salutation' ? { ...entry, own: content.salutation } : entry))
+    const texts = finalLetter(entries, { content, child, layout }).lines.map(({ kind, text }) => ({ kind, text }))
+    checkLength(texts, layout)
+    return { texts, layout }
   }
   if (!letterKindsValid(input.lines, LETTER_LINE_KINDS)) throw new ServiceError(400, 'letter_texts_invalid')
   const texts = (input.lines as LetterLine[]).map(({ kind, text }) => ({ kind, text: cleanLetterText(text) })).filter(line => line.text)
   if (!texts.length) throw new ServiceError(400, 'letter_texts_invalid')
-  const head = letterBlockLines(input.head)
-  const senderLine = letterBlockLines(input.sender).join(' · ')
-  const foot = letterBlockLines(input.foot)
-  refuseText(letterLengthProblem([
-    { kind: 'head', text: head.join('\n') }, { kind: 'sender', text: senderLine }, { kind: 'address', text: content.address },
-    ...texts, { kind: 'foot', text: foot.join('\n') },
-  ]))
-  return { texts, layout: { headLines: head, senderLine, footLines: foot, margins: layout.margins } }
+  const parts = { headLines: letterBlockLines(input.head), senderLine: letterBlockLines(input.sender).join(' · '), footLines: letterBlockLines(input.foot) }
+  checkLength(texts, parts)
+  return { texts, layout: { ...parts, margins: layout.margins } }
 }
 
 /**
@@ -402,6 +405,10 @@ export function replaceEarlierLetters(db: Db, letterId: number): number[] {
 export function discardCareFeeLetter(db: Db, letterId: number): void {
   db.delete(careFeeLetters).where(eq(careFeeLetters.id, letterId)).run()
 }
+
+/** Whether the letter is still there (somebody else may have replaced it while it was rendered). */
+export const careFeeLetterExists = (db: Db, letterId: number): boolean =>
+  !!db.select({ id: careFeeLetters.id }).from(careFeeLetters).where(eq(careFeeLetters.id, letterId)).get()
 
 /** Deletes a letter with its PDF copy (the document's deletion takes the letter with it). */
 function removeLetter(db: Db, childId: number, letter: { id: number; documentId: number | null }) {

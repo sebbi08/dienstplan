@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { de } from '../../app/locales/de'
 import {
   AREA_SECTIONS, FACILITY_CARE_PATH, FORMER_SECTIONS, GROUP_SECTIONS, JUMP_LINKS_FROM, MOVED_SECTIONS, SETTINGS_AREAS, areaAnchorAction, areaOfSlug, areaPath,
   normalizeSearch, privacyPath, readOnlyForViewer, requestedPrivacyTab, searchSettings, visiblePrivacyTabs, visibleSettingsAreas,
@@ -201,6 +203,17 @@ describe('searchSettings', () => {
     for (const sections of Object.values(AREA_SECTIONS)) {
       for (const section of sections) expect(MOVED_SECTIONS[`section-${section.key}`], section.key).toBeUndefined()
     }
+  })
+
+  it('names on every link card the page its button opens', () => {
+    const page = readFileSync('app/pages/admin/settings/[area].vue', 'utf8')
+    expect(page).toContain(':label="de.hygiene.settingsOpen"')
+    expect(de.hygiene.settingsOpen).toBe('Hygieneplan öffnen')
+    // Every other section on a page of its own lives on „Datenschutz & Löschen“: another one needs its own label.
+    const linked = Object.values(AREA_SECTIONS).flat().filter(section => section.to)
+    expect(linked.filter(section => !section.to!.startsWith('/admin/retention')).map(section => section.key)).toEqual(['hygiene'])
+    // No label left out: the card has no default any more.
+    expect(readFileSync('app/components/settings/LinkCard.vue', 'utf8')).toContain('label: string }')
   })
 
   it('marks the settings for all facilities and folds the Träger\'s sections for whoever only reads them', () => {

@@ -174,11 +174,29 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
 
   it('refuses a letter that does not fit on one page: nothing is stored, the earlier one stays', async () => {
     const first = await letterRoute(eventOf(leitung, { id: childId, body: letterBody })) as CareFeeLetterCreatedDto
-    renderPdf.mockRejectedValueOnce(new Error('pdf_too_long'))
+    // The server's own opening of the print page is no printout: nothing in the Zugriffsprotokoll.
+    db.delete(accessLog).run()
+    renderPdf.mockImplementationOnce(async (path) => {
+      await readRoute(eventOf(leitung, { id: Number(path.split('/').at(-1)) }))
+      throw new Error('pdf_too_long')
+    })
     expect(await refusal(() => letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, replace: true } })))).toEqual({ status: 400, code: 'care_fee_letter_too_long' })
     expect((await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]).map(letter => letter.id)).toEqual([first.id])
     expect(db.select().from(childDocuments).all().map(row => row.id)).toEqual([first.documentId])
-    expect(db.select().from(accessLog).all().filter(row => row.action === 'child.change')).toEqual([])
+    expect(db.select().from(accessLog).all().filter(row => row.action === 'child.change' || row.action === 'child.print')).toEqual([])
+    // Afterwards an opening counts again.
+    await readRoute(eventOf(leitung, { id: first.id }))
+    expect(db.select().from(accessLog).all().filter(row => row.action === 'child.print')).toHaveLength(1)
+  })
+
+  it('says so when somebody else replaced the letter while it was rendered', async () => {
+    let other: CareFeeLetterCreatedDto | null = null
+    renderPdf.mockImplementationOnce(async () => {
+      other = await letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, replace: true } })) as CareFeeLetterCreatedDto
+      return Buffer.from('%PDF-1.7\n%late\n')
+    })
+    expect(await refusal(() => letterRoute(eventOf(leitung, { id: childId, body: letterBody })))).toEqual({ status: 409, code: 'care_fee_letter_replaced' })
+    expect((await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]).map(letter => letter.id)).toEqual([other!.id])
   })
 
   it('keeps the texts changed by hand; refuses too much text before anything is stored', async () => {

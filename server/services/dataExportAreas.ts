@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { WARNING_TYPE_LABELS, type DataExportMark } from '../../shared/domain/dataExport'
-import type { LetterLine } from '../../shared/domain/letterTexts'
+import type { CareFeeLetterContent } from '../../shared/domain/careFees'
+import { oldLetterLines, type LetterLine } from '../../shared/domain/letterTexts'
 import { ackKeyEmployeeId } from '../../shared/domain/warningList'
 import type { Db } from '../db/client'
 import {
@@ -126,8 +127,9 @@ function memo<T>(ctx: ExportContext, key: string, compute: () => T): T {
 
 const ids = (rows: { id: number }[]) => rows.map(row => row.id)
 
-/** The texts of a „Betreuungskosten-Bescheinigung“ (null: a letter from before they were stored) as printed, one per line. */
-const letterLinesText = (texts: unknown) => (Array.isArray(texts) ? (texts as LetterLine[]).map(line => line.text).join('\n') : '')
+/** The texts of a „Betreuungskosten-Bescheinigung“ as printed, one per line (a letter from before they were stored: its fixed wording). */
+const letterLinesText = (row: Record<string, unknown>) =>
+  (Array.isArray(row.texts) ? row.texts as LetterLine[] : oldLetterLines(row.content as CareFeeLetterContent)).map(line => line.text).join('\n')
 
 /** Whole-word, case-insensitive search for the names (at least 3 letters each); null without one. */
 export function namePattern(names: (string | null | undefined)[]): RegExp | null {
@@ -485,7 +487,7 @@ export const CHILD_AREAS: AreaSpec[] = [
     key: 'betreuungskosten', title: 'Betreuungskosten-Bescheinigungen', section: 'Dokumente', table: careFeeLetters, via: ['childId'],
     refs: { createdBy: EDITOR, documentId: 'die PDF-Kopie (unter „Dokumente der Kinderakte“)' }, where: childIn(careFeeLetters.childId),
     computed: [{ key: '__letterText', label: 'Text des Briefs' }], overviewHidden: ['texts'],
-    transform: (row) => { row.__letterText = letterLinesText(row.texts) },
+    transform: (row) => { row.__letterText = letterLinesText(row) },
     orderBy: [careFeeLetters.id],
   },
   {

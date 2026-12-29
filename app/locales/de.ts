@@ -71,6 +71,7 @@ const careFeeErrors = {
   letter_placeholder_unknown: 'Ein Platzhalter in eckigen Klammern ist nicht bekannt. Bitte über die Knöpfe einfügen.',
   letter_placeholder_unknown_named: (name: string, where: string) => `${where ? `${where}: ` : ''}Den Platzhalter „[${name}]“ gibt es nicht. Bitte über die Knöpfe unter dem Text einfügen.`,
   letter_placeholder_bracket: 'Eckige Klammern stehen nur um Platzhalter, z. B. [Jahr]. Bitte die einzelne Klammer entfernen.',
+  care_fee_letter_replaced: 'Diese Bescheinigung wurde gerade von jemand anderem ersetzt oder gelöscht. Bitte das Fenster neu öffnen.',
   care_fee_letter_too_long: 'Der Brief passt nicht auf eine Seite. Bitte einen Text kürzen oder entfernen. Es wurde nichts gespeichert.',
 }
 
@@ -1659,6 +1660,7 @@ export const de = {
     save: 'Speichern',
     cancel: 'Abbrechen',
     settingsCard: 'Bereiche und Aufgaben des Hygieneplans pflegen: auf der Seite „Hygieneplan“ (Mehr → Hygieneplan).',
+    settingsOpen: 'Hygieneplan öffnen',
   },
   /** Whether colleagues see an employee's emergency contacts at the facility tablet: only with the employee's consent. */
   staffEmergency: {

@@ -183,7 +183,7 @@ Steuer). Gedruckt wird nur der Text – ihr legt euer Briefpapier ein.
 4. Unter **„Der Brief“** siehst du die Bescheinigung, wie sie gedruckt wird. Klicke im Brief auf einen Text und ändere ihn im
    Feld daneben – Anschrift, Betreff, Anrede, jeden Satz, Gruß, Kopf und Fußzeile. Mit **„Absatz hinzufügen“**, dem
    Papierkorb und den Pfeilen fügst du Absätze hinzu, entfernst oder verschiebst sie. Das gilt nur für diesen Brief.
-   Änderst du danach oben einen Betrag oder ein Datum, bleibt dein Text stehen und die App erinnert dich: **„Von Hand
+   Änderst du danach oben ein Feld (z. B. einen Betrag oder ein Datum), bleibt dein Text stehen und die App erinnert dich: **„Von Hand
    geändert – bitte Beträge und Daten prüfen“**. **„Zurück zum Standardtext“** nimmt deine Änderung zurück, **„Geprüft“**
    behält sie. Passt der Text nicht auf eine Seite, steht das rot über dem Brief; kürze ihn dann, vorher lässt er sich
    nicht drucken.

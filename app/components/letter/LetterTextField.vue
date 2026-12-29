@@ -60,9 +60,9 @@ const border = computed(() => ({
     <div class="flex items-end gap-1">
       <label :for="id" class="min-w-0 flex-1 text-sm font-medium text-gray-700">{{ label }}</label>
       <template v-if="movable">
-        <UButton ref="up" size="sm" color="neutral" variant="ghost" icon="i-lucide-chevron-up" :aria-label="t.upOf(label)" :title="t.up" :disabled="!canUp" @click="emit('up')" />
-        <UButton ref="down" size="sm" color="neutral" variant="ghost" icon="i-lucide-chevron-down" :aria-label="t.downOf(label)" :title="t.down" :disabled="!canDown" @click="emit('down')" />
-        <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="t.removeOf(label)" :title="t.remove" @click="emit('remove')" />
+        <UButton ref="up" class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center" size="sm" color="neutral" variant="ghost" icon="i-lucide-chevron-up" :aria-label="t.upOf(label)" :title="t.up" :disabled="!canUp" @click="emit('up')" />
+        <UButton ref="down" class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center" size="sm" color="neutral" variant="ghost" icon="i-lucide-chevron-down" :aria-label="t.downOf(label)" :title="t.down" :disabled="!canDown" @click="emit('down')" />
+        <UButton class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center" size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="t.removeOf(label)" :title="t.remove" @click="emit('remove')" />
       </template>
     </div>
     <p v-if="note" :id="noteId" class="text-xs text-gray-500">{{ note }}</p>

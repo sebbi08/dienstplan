@@ -386,6 +386,12 @@ describe('the letter of a child', () => {
     expect(letter.texts).toEqual(oldLetterLines(letter.content))
     db.update(careFeeLetters).set({ texts: null }).where(eq(careFeeLetters.id, id)).run()
     expect(getCareFeeLetter(db, viewer, id, NOW).texts).toBeNull()
+    // The address and the salutation as they were sent, also with an own standard text; the same limits.
+    const next = createCareFeeLetter(db, viewer, childId, letterInput({ address: 'Frau Sonne', salutation: 'Liebe Frau Sonne,', replace: true }), NOW)
+    expect(getCareFeeLetter(db, viewer, next, NOW)).toMatchObject({ content: { address: 'Frau Sonne' }, texts: expect.arrayContaining([{ kind: 'salutation', text: 'Liebe Frau Sonne,' }]) })
+    for (const more of [{ salutation: 'x'.repeat(1001) }, { address: 'x'.repeat(1001) }]) {
+      expect(errorCode(() => createCareFeeLetter(db, viewer, childId, letterInput({ ...more, replace: true }), NOW))).toBe('letter_texts_too_long')
+    }
   })
 
   it('refuses letter texts of unknown kinds, too many and too long ones', () => {

@@ -95,7 +95,7 @@ const exampleOf = (name: typeof LETTER_PLACEHOLDERS[number]) => s.placeholderExa
         <div v-if="active === ids[index]" class="flex flex-wrap items-center gap-1 rounded bg-gray-50 p-2">
           <span class="w-full text-xs text-gray-600">{{ s.placeholders }}</span>
           <UButton
-            v-for="name in LETTER_PLACEHOLDERS" :key="name" size="xs" color="neutral" variant="outline" :label="name" :title="exampleOf(name)"
+            v-for="name in LETTER_PLACEHOLDERS" :key="name" class="pointer-coarse:min-h-11" size="xs" color="neutral" variant="outline" :label="name" :title="exampleOf(name)"
             @click="fields.get(ids[index]!)?.insert(placeholderText(name))"
           />
         </div>
@@ -104,7 +104,7 @@ const exampleOf = (name: typeof LETTER_PLACEHOLDERS[number]) => s.placeholderExa
       <div v-if="missing.length" class="flex flex-wrap items-center gap-2 text-xs text-gray-600">
         <span>{{ t.removed }}</span>
         <UButton
-          v-for="kind in missing" :key="kind" size="xs" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="t.putBack(t.kinds[kind])"
+          v-for="kind in missing" :key="kind" class="pointer-coarse:min-h-11" size="xs" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="t.putBack(t.kinds[kind])"
           @click="putBack(kind)"
         />
       </div>

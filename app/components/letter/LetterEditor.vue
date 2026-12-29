@@ -84,11 +84,11 @@ const highlight = (view: LetterEntryView) => (view.outdated ? 'warning' : active
             {{ view.outdated ? t.outdated : t.byHand }}
           </p>
           <UButton
-            v-if="view.entry.template !== null" size="xs" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="t.reset" :aria-label="t.resetOf(labelOf(view.entry.id))"
+            v-if="view.entry.template !== null" class="pointer-coarse:min-h-11" size="xs" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="t.reset" :aria-label="t.resetOf(labelOf(view.entry.id))"
             @click="reset(view.entry.id)"
           />
           <UButton
-            v-if="view.outdated" size="xs" color="neutral" variant="outline" icon="i-lucide-check" :label="t.checked" :aria-label="t.checkedOf(labelOf(view.entry.id))"
+            v-if="view.outdated" class="pointer-coarse:min-h-11" size="xs" color="neutral" variant="outline" icon="i-lucide-check" :label="t.checked" :aria-label="t.checkedOf(labelOf(view.entry.id))"
             @click="check(view.entry.id)"
           />
         </div>
@@ -97,7 +97,7 @@ const highlight = (view: LetterEntryView) => (view.outdated ? 'warning' : active
       <div v-if="removed.length" class="flex flex-wrap items-center gap-2 text-xs text-gray-600">
         <span>{{ t.removed }}</span>
         <UButton
-          v-for="entry in removed" :key="entry.id" size="xs" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="t.putBack(labelOf(entry.id))"
+          v-for="entry in removed" :key="entry.id" class="pointer-coarse:min-h-11" size="xs" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="t.putBack(labelOf(entry.id))"
           @click="restore(entry.id)"
         />
       </div>

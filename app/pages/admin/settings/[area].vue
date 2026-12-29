@@ -77,7 +77,11 @@ watch(() => route.hash, scrollToTarget)
         class="scroll-mt-20 rounded-lg transition-shadow empty:hidden" :class="target === sectionAnchor(section.key) ? 'ring-2 ring-sky-400' : ''"
       >
         <SettingsGlobalBadge v-if="section.global" class="mb-1" />
-        <SettingsLinkCard v-if="section.to" :title="section.title" :to="section.to" :text="section.key === 'staff-retention' ? de.privacy.staffLinkCard : section.key === 'hygiene' ? de.hygiene.settingsCard : de.privacy.linkCard" />
+        <SettingsLinkCard v-if="section.key === 'hygiene' && section.to" :title="section.title" :to="section.to" :text="de.hygiene.settingsCard" :label="de.hygiene.settingsOpen" />
+        <SettingsLinkCard
+          v-else-if="section.to" :title="section.title" :to="section.to" :text="section.key === 'staff-retention' ? de.privacy.staffLinkCard : de.privacy.linkCard"
+          :label="de.privacy.open"
+        />
         <SettingsFacilitiesSection v-else-if="section.key === 'facilities'" />
         <SettingsOpeningHoursSection v-else-if="section.key === 'facility-hours'" />
         <SettingsTabletSection v-else-if="section.key === 'tablet'" />

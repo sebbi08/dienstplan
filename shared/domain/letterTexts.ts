@@ -225,8 +225,11 @@ export function templateText(template: readonly LetterTemplateLine[], kind: Lett
 
 /** The address block of the standard text for a child (without empty lines). */
 export const templateAddress = (template: readonly LetterTemplateLine[], values: LetterValues): string =>
-  templateText(template.some(line => line.kind === 'address') ? template : ORIGINAL_LETTER_TEMPLATE, 'address', values)
-    .split('\n').filter(line => line.trim()).join('\n')
+  addressText(addressTemplate(template), values)
+/** The standard text of the address; a missing or emptied one is the original (as the settings store it). */
+const addressTemplate = (template: readonly LetterTemplateLine[]): string =>
+  template.find(line => line.kind === 'address')?.text.trim() || originalLetterText('address')
+const addressText = (text: string, values: LetterValues): string => expandLetterText(text, values).split('\n').filter(line => line.trim()).join('\n')
 
 // ---- The single letter: texts that follow the fields until they are changed by hand ----
 
@@ -239,12 +242,15 @@ export interface LetterEntry {
   template: string | null
   /** The text written by hand; null: follows the fields. */
   own: string | null
-  /** What the fields gave when `own` was written: the standard text (null: not printed then), or all values of an added paragraph. */
+  /** The fields when `own` was written (basisOf). */
   basis: string | null
   removed: boolean
 }
 
-/** What the untouched texts are made of: the values of the fields, the child and Kopf, Absender and Fußzeile of the settings. */
+/**
+ * What the untouched texts are made of: the values of the fields, the child and Kopf, Absender and Fußzeile of the settings.
+ * The address and the salutation in `content` are not used: like all texts they are worded from the standard text.
+ */
 export interface LetterContext { content: CareFeeLetterContent; child: LetterChild; layout: LetterLayout }
 
 /** The letter as the standard text starts it: nothing changed by hand. */
@@ -252,7 +258,7 @@ export function startLetterEntries(template: readonly LetterTemplateLine[]): Let
   const entry = (id: string, kind: LetterTextKind, text: string): LetterEntry => ({ id, kind, template: text, own: null, basis: null, removed: false })
   let own = 0
   return [
-    entry('head', 'head', ''), entry('sender', 'sender', ''), entry('address', 'address', ''),
+    entry('head', 'head', ''), entry('sender', 'sender', ''), entry('address', 'address', addressTemplate(template)),
     ...template.filter(line => line.kind !== 'address').map(line => entry(line.kind === 'text' ? `text-${++own}` : line.kind, line.kind, line.text)),
     entry('foot', 'foot', ''),
   ]
@@ -264,25 +270,25 @@ export const isLetterZone = (kind: LetterTextKind): kind is LetterZoneKind => ZO
 
 /**
  * The standard text of an entry for the fields as they are now; null when it is not printed (its condition does not
- * hold) and for a paragraph added by hand. The address and the salutation are fields themselves (the server fills them
- * from the standard text), so they are taken as they are.
+ * hold) and for a paragraph added by hand.
  */
 export function letterStandard(entry: LetterEntry, context: LetterContext): string | null {
   const { content, child, layout } = context
   if (entry.kind === 'head') return layout.headLines.join('\n')
   if (entry.kind === 'sender') return layout.senderLine
   if (entry.kind === 'foot') return layout.footLines.join('\n')
-  if (entry.kind === 'address') return content.address
   if (entry.template === null || !letterLineApplies(entry.kind, content)) return null
-  if (entry.kind === 'salutation') return content.salutation
-  return expandLetterText(entry.template, letterValues(content, child))
+  const values = letterValues(content, child)
+  return entry.kind === 'address' ? addressText(entry.template, values) : expandLetterText(entry.template, values)
 }
 
-/** What an edit is compared with later: the standard text, or – a paragraph that has none – the amounts and dates of the fields. */
-function basisOf(entry: LetterEntry, context: LetterContext): string | null {
-  if (entry.template !== null) return letterStandard(entry, context)
-  const { address: _address, salutation: _salutation, place: _place, signer: _signer, ...values } = context.content
-  return JSON.stringify(values)
+/**
+ * What an edit is compared with later: all values of the fields, whether or not the text's own standard text names them –
+ * a text written by hand may name any of them. The address and the salutation of the content are no fields.
+ */
+function basisOf(entry: LetterEntry, context: LetterContext): string {
+  const { address: _address, salutation: _salutation, ...values } = context.content
+  return JSON.stringify([letterStandard(entry, context), values])
 }
 
 /** An entry as the dialog shows it. */
@@ -326,9 +332,9 @@ export const checkLetterEntry = (entries: readonly LetterEntry[], id: string, co
 export const removeLetterEntry = (entries: readonly LetterEntry[], id: string): LetterEntry[] =>
   entries.flatMap(entry => (entry.id !== id || isLetterZone(entry.kind) ? [entry] : entry.template === null ? [] : [{ ...entry, removed: true }]))
 
-/** Puts a removed paragraph back at its place, with its standard text. */
+/** Puts a removed paragraph back at its place, as it was (also a text changed by hand). */
 export const restoreLetterEntry = (entries: readonly LetterEntry[], id: string): LetterEntry[] =>
-  change(entries, id, entry => ({ ...entry, removed: false, own: null, basis: null }))
+  change(entries, id, entry => ({ ...entry, removed: false }))
 
 /**
  * The ids of the standard text's lines as startLetterEntries gives them: the kind, own paragraphs counted. The settings use

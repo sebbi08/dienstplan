@@ -1,9 +1,10 @@
 import type { CareFeeLetterCreatedDto } from '../../../../shared/types/api'
 import { checkpointWal } from '../../../db/client'
 import { ServiceError } from '../../../lib/errors'
+import { asServerRendering } from '../../../lib/letterRendering'
 import { careFeeLetterSchema, idParams } from '../../../schemas'
 import {
-  careFeeLetterLogDetail, careFeeLetterPath, createCareFeeLetter, discardCareFeeLetter, replaceEarlierLetters, storeCareFeeLetterPdf,
+  careFeeLetterExists, careFeeLetterLogDetail, careFeeLetterPath, createCareFeeLetter, discardCareFeeLetter, replaceEarlierLetters, storeCareFeeLetterPdf,
 } from '../../../services/careFees'
 import { childSubject, logAccess } from '../../../services/accessLog'
 
@@ -13,8 +14,8 @@ import { childSubject, logAccess } from '../../../services/accessLog'
  * and files the PDF in the child's documents. A letter whose text does not fit on the one page is refused (400
  * care_fee_letter_too_long): nothing is stored and an earlier letter of the year stays. Should the PDF fail (no
  * Chromium), the letter still prints from its page and `documentId` is null. Logged in the Zugriffsprotokoll like the
- * other printouts – merged with the openings of its print page right after (the server's PDF copy, the new tab), so one
- * print writes one entry; a replaced letter (and its PDF copy) is logged as deleted, like „Löschen“.
+ * other printouts, once the letter is made (the server's own opening of the page for the PDF is not logged) – merged with the
+ * opening in the new tab right after, so one print writes one entry; a replaced letter (and its PDF copy) is logged as deleted, like „Löschen“.
  */
 export default defineServiceHandler(async (event): Promise<CareFeeLetterCreatedDto> => {
   const viewer = await requireChildPermission(event, 'children.manage', { office: true })
@@ -24,7 +25,7 @@ export default defineServiceHandler(async (event): Promise<CareFeeLetterCreatedD
   const letterId = createCareFeeLetter(db, viewer, id, input)
   let pdf: Buffer | null = null
   try {
-    pdf = await renderPdf(careFeeLetterPath(letterId), getRequestHeader(event, 'cookie'), { onePage: true })
+    pdf = await asServerRendering(letterId, () => renderPdf(careFeeLetterPath(letterId), getRequestHeader(event, 'cookie'), { onePage: true }))
   }
   catch (error) {
     if (error instanceof Error && error.message === PDF_TOO_LONG) {
@@ -34,7 +35,10 @@ export default defineServiceHandler(async (event): Promise<CareFeeLetterCreatedD
     }
     console.error('Betreuungskosten: no PDF copy:', error instanceof Error ? error.message : error)
   }
-  // Only now that the new letter fits: the earlier one of the year goes.
+  // Somebody else replaced or deleted this letter while it was rendered.
+  if (!careFeeLetterExists(db, letterId)) throw new ServiceError(409, 'care_fee_letter_replaced')
+  // Only now: the new letter was not refused as too long (without Chromium nobody measured it but the dialog), so the
+  // earlier one of the year goes.
   const replaced = replaceEarlierLetters(db, letterId)
   const subject = childSubject(db, id)
   for (const old of replaced) {

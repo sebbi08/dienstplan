@@ -13,6 +13,7 @@ import {
 import {
   CONFIDENTIAL_FOLDER, DATA_EXPORT_MARK_LABELS, OVERVIEW_MAX_ROWS, SECRET_NOT_SET, SECRET_SET, dataExportColumnLabel, type DataExportKind,
 } from '../../shared/domain/dataExport'
+import type { CareFeeLetterContent } from '../../shared/domain/careFees'
 import { ackKeyEmployeeId } from '../../shared/domain/warningList'
 import type { SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addGroup, addUser, createTestDb, documentTypeId } from '../helpers/fixtures'
@@ -104,7 +105,11 @@ function seedChild() {
   db.insert(childDevelopmentDocs).values({ childId: child, doneOn: '2026-09-15', createdAt: AT }).run()
   db.insert(schema.careFeeLetters).values({
     childId: child, year: 2025, createdAt: AT,
-    content: { year: 2025, from: '2025-01-01', to: '2025-12-31', address: 'An Familie Müller' } as never, layout: { headLines: [] } as never,
+    content: {
+      year: 2025, from: '2025-01-01', to: '2025-12-31', letterDate: '2026-01-15', address: 'An Familie Müller', salutation: 'Sehr geehrte Familie Müller,', childWord: 'child',
+      childFirstName: 'Lena', childBirthDate: '2021-01-01', parentTotalCents: 100, monthlyParentCents: 100, mealTotalCents: 0, monthlyMealCents: 0, mealsIncluded: true,
+      mealsOnTopMonthlyCents: 0, mealsOnTopMonths: '', place: '', signer: '',
+    }, layout: { headLines: [] } as never,
   }).run()
   const bogen = db.insert(forms).values({
     facilityId: 1, kind: 'child', title: 'Eingewöhnung', content: CONTENT, answers: answers('Mia lacht viel'), createdAt: AT, updatedAt: AT, childId: child,
@@ -563,7 +568,12 @@ describe('the Datenauskunft of a child', () => {
 
   it('holds the final texts of the Betreuungskosten-Bescheinigungen, readable', async () => {
     const child = addChild(db, 1, { firstName: 'Lea', lastName: 'Linde' })
-    const letter = { childId: child, createdAt: AT, content: { year: 2025 } as never, layout: { headLines: [] } as never }
+    const content: CareFeeLetterContent = {
+      year: 2024, from: '2024-01-01', to: '2024-12-31', letterDate: '2025-01-15', address: 'An Familie Linde', salutation: 'Sehr geehrte Familie Linde,',
+      childWord: 'child', childFirstName: 'Lea', childBirthDate: '2021-01-01', parentTotalCents: 610800, monthlyParentCents: 50900, mealTotalCents: 0, monthlyMealCents: 0,
+      mealsIncluded: true, mealsOnTopMonthlyCents: 0, mealsOnTopMonths: '', place: '', signer: '',
+    }
+    const letter = { childId: child, createdAt: AT, content, layout: { headLines: [] } as never }
     db.insert(schema.careFeeLetters).values([
       { ...letter, year: 2024 }, { ...letter, year: 2025, texts: [{ kind: 'subject', text: 'Mein Betreff' }, { kind: 'text', text: 'Von Hand\ngeschrieben' }] },
     ]).run()
@@ -571,7 +581,10 @@ describe('the Datenauskunft of a child', () => {
     const letters = area('betreuungskosten')
     const csv = parseCsv(files.get(letters.csv!)!.toString('utf8'))
     const column = csv[0]!.indexOf('Text des Briefs')
-    expect(csv.slice(1).map(row => row[column])).toEqual(['', 'Mein Betreff\nVon Hand\ngeschrieben'])
+    expect(csv.slice(1).map(row => row[column])).toEqual([
+      // Printed before the texts were stored: its fixed wording.
+      expect.stringContaining('Sehr geehrte Familie Linde,\nFür die Betreuung Ihres Kindes Lea, wurden für das\nJahr 2024'), 'Mein Betreff\nVon Hand\ngeschrieben',
+    ])
     expect(overview).toContain('Mein Betreff<br>Von Hand<br>geschrieben')
   })
 

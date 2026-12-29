@@ -791,16 +791,15 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   Druckseite und die PDF-Kopie), daneben jeden Text als Feld: Kopf, Absenderzeile, Anschrift, Betreff, … bis zur
   Fußzeile. Ein Klick auf einen Text im Brief springt in sein Feld. Absätze lassen sich hinzufügen, entfernen und
   verschieben. Das gilt nur für diesen Brief; nur Text, keine Formatierung (HTML wird als Text gedruckt).
-  - Ein nicht angefasster Text **folgt den Feldern**. Ein von Hand geänderter bleibt stehen; ändert sich danach ein Wert,
-    aus dem sein Standardtext besteht (bei eigenen Absätzen: irgendein Betrag oder Datum), steht dort „Von Hand geändert
-    – bitte Beträge und Daten prüfen“ mit **„Zurück zum Standardtext“** und **„Geprüft“**, und der Text ist im Brief gelb.
+  - Ein nicht angefasster Text **folgt den Feldern**. Ein von Hand geänderter bleibt stehen; ändert sich danach **irgendein Feld**
+    (Betrag, Zeitraum, Briefdatum, Tochter/Sohn, Ort …), steht dort „Von Hand geändert – bitte Beträge und Daten prüfen“ mit **„Zurück zum Standardtext“** und **„Geprüft“**, und der Text ist im Brief gelb.
   - Ein anderes **Jahr** und **„Neu berechnen“** setzen alles auf die berechneten Werte und den Standardtext zurück,
     bei Änderungen von Hand erst nach einer Rückfrage; ebenso fragt das Schließen des Fensters. „Beträge für diesen
     Zeitraum berechnen“ lässt die Texte stehen.
   - **Eine Seite**: Passt der Text nicht über den unteren Rand oder Kopf/Fußzeile nicht in ihren Rand, steht das rot über dem
     Brief und „Drucken / PDF“ ist gesperrt. Der Server misst beim Erzeugen der PDF-Kopie noch einmal (`data-letter-fit`
     auf der Druckseite) und lehnt mit 400 `care_fee_letter_too_long` ab; dann ist nichts gespeichert und ein früherer
-    Brief des Jahres unverändert (im Zugriffsprotokoll kann der Versuch als Druck stehen). Grenzen: 40 Texte, 1.000
+    Brief des Jahres unverändert, auch im Zugriffsprotokoll steht kein Druck. Ohne Chromium misst nur das Fenster. Grenzen: 40 Texte, 1.000
     Zeichen je Text, 6.000 im Brief (`letter_texts_too_long`).
 - **„Drucken / PDF“** speichert den Brief so, wie er gedruckt wird (`care_fee_letters`: die Werte, die endgültigen
   Texte in `texts` sowie Kopf, Absender, Fußzeile und Ränder in `layout` – spätere Änderungen der Einstellungen oder des
@@ -811,11 +810,14 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   nicht gibt: vertraulich, nicht wichtig), Datum = Briefdatum, hochgeladen von der Person. Kann der Server das PDF nicht
   erzeugen, bleibt der Brief druckbar, nur die Kopie fehlt (Hinweis im Fenster). Im Zugriffsprotokoll als „Aus der
   Kinderakte gedruckt“ mit „Betreuungskosten-Bescheinigung ‹Jahr›“ und der Nummer des Briefs – auch jedes spätere
-  Öffnen der Druckseite (zusammengefasst mit gleichen Einträgen derselben Person der letzten 10 Minuten, damit Druck,
-  PDF-Kopie und neues Fenster ein Eintrag sind; `merge` in `logAccess`).
+  Öffnen der Druckseite (zusammengefasst mit gleichen Einträgen derselben Person der letzten 10 Minuten, damit Druck und
+  neues Fenster ein Eintrag sind; `merge` in `logAccess`). Dass der Server die Seite für die PDF-Kopie selbst öffnet, ist
+  kein Druck und wird nicht protokolliert (`server/lib/letterRendering.ts`).
 - **Ein Brief je Kind und Jahr**: Gibt es für das Jahr schon einen, fragt das Fenster („Ersetzen und drucken“); der
   alte Brief und seine PDF-Kopie werden dann gelöscht (ohne die Frage antwortet der Server 409
-  `care_fee_letter_exists`). Derselbe Brief bekommt nie eine zweite Kopie: wird sie neu erzeugt, ersetzt sie die Datei
+  `care_fee_letter_exists`). Gelöscht wird der alte erst, wenn der neue fertig ist; bricht der Server genau dazwischen ab,
+  stehen beide in der Liste, das nächste „Ersetzen“ räumt auf. Drucken zwei Personen gleichzeitig, gilt der spätere
+  Brief, die andere bekommt 409 `care_fee_letter_replaced`. Derselbe Brief bekommt nie eine zweite Kopie: wird sie neu erzeugt, ersetzt sie die Datei
   des vorhandenen Dokuments (`care_fee_letters.document_id`).
 - **Gedruckte Bescheinigungen** stehen unten im Fenster (Jahr, Zeitraum, Betrag, Briefdatum, wer, „ohne PDF-Kopie“) mit
   **„Öffnen“** (Druckseite) und **„Löschen“** (Leitung und Träger; bei einem Sperrvermerk nur der Träger; im

@@ -73,10 +73,8 @@ describe('placeholders', () => {
   it('inserts a value once: a name with a placeholder in it is not filled in again', () => {
     const tricky = letterValues({ ...CONTENT, childFirstName: '[Jahr]', place: '[Ort] $& $1' }, { lastName: '[Briefdatum]', address: '[Jahr]' })
     expect(expandLetterText('[Vorname des Kindes] [Nachname des Kindes], [Ort]', tricky)).toBe('[Jahr] [Briefdatum], [Ort] $& $1')
-    // Nor on the way through the dialog: the address and the salutation are taken as the server filled them.
-    const at: LetterContext = {
-      child: { lastName: '[Jahr]', address: '' }, layout: LAYOUT, content: { ...CONTENT, childFirstName: '[Jahr]', address: 'An Familie [Jahr]', salutation: 'Sehr geehrte Familie [Jahr],' },
-    }
+    // Nor on the way through the dialog.
+    const at: LetterContext = { child: { lastName: '[Jahr]', address: '' }, layout: LAYOUT, content: { ...CONTENT, childFirstName: '[Jahr]' } }
     const letter = finalLetter(startLetterEntries(originalLetterTemplate()), at)
     expect(letter.addressLines).toEqual(['An Familie [Jahr]'])
     expect(letter.lines.find(line => line.kind === 'salutation')?.text).toBe('Sehr geehrte Familie [Jahr],')
@@ -140,12 +138,41 @@ describe('the texts of one letter', () => {
     expect(hasHandChanges(start(), template)).toBe(false)
   })
 
+  it('lets the untouched Anschrift and Anrede of an own standard text follow the fields too', () => {
+    const own: LetterTemplateLine[] = [
+      { kind: 'address', text: 'Familie [Nachname des Kindes]\n[Ort], [Briefdatum]' },
+      { kind: 'salutation', text: 'Sehr geehrte Eltern [Ihrer Tochter/Ihres Sohnes] [Vorname des Kindes],' },
+    ]
+    // The draft was filled for „Kind“; then the Leitung picks other values.
+    const values = letterValues({ ...CONTENT, childWord: 'child' }, CHILD)
+    const draft = { address: templateAddress(own, values), salutation: templateText(own, 'salutation', values), childWord: 'child' as const }
+    const letter = (overrides: Partial<CareFeeLetterContent>) => finalLetter(startLetterEntries(own), context({ ...draft, ...overrides }))
+    expect(letter({})).toMatchObject({ addressLines: ['Familie Sonne', 'Musterstadt, 15.01.2026'], lines: [{ text: draft.salutation }] })
+    expect(letter({ childWord: 'daughter', place: 'Neustadt', letterDate: '2026-02-01' }))
+      .toMatchObject({ addressLines: ['Familie Sonne', 'Neustadt, 01.02.2026'], lines: [{ text: 'Sehr geehrte Eltern Ihrer Tochter Mia,' }] })
+    // An emptied Anschrift is the original one, as the settings store it.
+    expect(templateAddress([{ kind: 'address', text: ' ' }], values)).toBe('An Familie Sonne\nHauptstr. 1\n12345 Musterstadt')
+    expect(finalLetter(startLetterEntries([{ kind: 'address', text: '' }]), context()).addressLines[0]).toBe('An Familie Sonne')
+  })
+
+  it('asks to check a text changed by hand whenever any field changes, whatever its standard text names', () => {
+    const changes: Partial<CareFeeLetterContent>[] = [
+      { parentTotalCents: 500000 }, { monthlyParentCents: 1 }, { mealTotalCents: 5 }, { monthlyMealCents: 1 }, { mealsIncluded: false }, { mealsOnTopMonthlyCents: 1 },
+      { mealsOnTopMonths: 'März' }, { from: '2025-03-01' }, { to: '2025-06-30' }, { letterDate: '2026-02-01' }, { childWord: 'son' }, { place: 'Neustadt' },
+    ]
+    for (const id of ['paid', 'closing', 'salutation', 'monthly', 'address', 'sender', 'head', 'foot']) {
+      const edited = editLetterEntry(start(), id, 'Summe 6.108,00 € seit 01.01.2025', context())
+      const outdated = (at: LetterContext) => letterViews(edited, at).filter(view => view.outdated).map(view => view.entry.id)
+      expect(outdated(context()), id).toEqual([])
+      for (const change of changes) expect(outdated(context(change)), `${id} ${Object.keys(change)[0]}`).toEqual([id])
+      expect(letterViews(checkLetterEntry(edited, id, context(changes[0])), context(changes[0])).some(view => view.outdated), id).toBe(false)
+    }
+  })
+
   it('keeps a text changed by hand and asks to check it once its values have changed', () => {
     const edited = editLetterEntry(start(), 'monthly', 'Der Beitrag war 509,00 €.', context())
     const view = (at: LetterContext) => letterViews(edited, at).find(entry => entry.entry.id === 'monthly')
     expect(view(context())).toMatchObject({ text: 'Der Beitrag war 509,00 €.', byHand: true, outdated: false })
-    // A value the text does not use changes nothing for it.
-    expect(view(context({ mealTotalCents: 5 }))).toMatchObject({ outdated: false })
     expect(view(context({ monthlyParentCents: 1 }))).toMatchObject({ text: 'Der Beitrag war 509,00 €.', byHand: true, outdated: true })
     // The value changed back: nothing to check any more.
     expect(view(context())).toMatchObject({ outdated: false })
@@ -172,7 +199,7 @@ describe('the texts of one letter', () => {
     expect(textOf(resetLetterEntry(edited, 'total'), context(), 'total')).toBeUndefined()
   })
 
-  it('adds a paragraph before the date line, which asks when an amount or date changes', () => {
+  it('adds a paragraph before the date line, which asks when a field changes', () => {
     const { entries, id } = addLetterEntry(start(), context())
     expect(id).toBe('text-1')
     const order = entries.map(entry => entry.kind)
@@ -182,7 +209,6 @@ describe('the texts of one letter', () => {
     expect(letterViews(entries, context({ parentTotalCents: 1 })).some(view => view.outdated)).toBe(false)
     const written = editLetterEntry(entries, id, 'Bitte aufbewahren.', context())
     expect(lines(written, context())).toContainEqual({ kind: 'text', text: 'Bitte aufbewahren.' })
-    expect(letterViews(written, context({ place: 'Anderswo' })).some(view => view.outdated)).toBe(false)
     expect(letterViews(written, context({ parentTotalCents: 1 })).filter(view => view.outdated).map(view => view.entry.id)).toEqual([id])
     // Removed, it is gone for good; a second one gets its own id.
     expect(addLetterEntry(written, context()).id).toBe('text-2')
@@ -193,7 +219,10 @@ describe('the texts of one letter', () => {
     const removed = removeLetterEntry(editLetterEntry(start(), 'paid', 'Anders', context()), 'paid')
     expect(lines(removed, context()).some(line => line.kind === 'paid')).toBe(false)
     expect(hasHandChanges(removed, template)).toBe(true)
-    expect(lines(restoreLetterEntry(removed, 'paid'), context())).toEqual(oldLetterLines(CONTENT))
+    // As it was: the text written by hand is not lost; „Zurück zum Standardtext“ gives the standard one.
+    const back = restoreLetterEntry(removed, 'paid')
+    expect(textOf(back, context(), 'paid')).toBe('Anders')
+    expect(lines(resetLetterEntry(back, 'paid'), context())).toEqual(oldLetterLines(CONTENT))
     // Kopf, Absender, Anschrift and Fußzeile cannot be removed, only emptied.
     expect(removeLetterEntry(start(), 'foot')).toEqual(start())
   })
