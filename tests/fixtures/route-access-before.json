@@ -147,6 +147,7 @@
   "children/[id]/development-docs.post.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],
   "children/[id]/documents.post.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor"],
   "children/[id]/facility.put.ts": ["provider"],
+  "children/[id]/family.put.ts": ["provider","admin"],
   "children/[id]/form-pdfs.post.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],
   "children/[id]/forms/index.get.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],
   "children/[id]/forms/index.post.ts": ["provider","admin","group_lead","tablet:provider","tablet:admin","tablet:group_lead","tablet:observerEditor","tablet:observer","tablet:noAccount"],

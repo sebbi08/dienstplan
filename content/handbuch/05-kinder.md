@@ -93,24 +93,30 @@ Kinder.
 
 ## Die Kinderakte
 
-Ein Klick auf ein Kind öffnet seine Akte. Unter dem Namen steht der Kasten **„Wichtig“** (Allergien, Medikamente,
+Ein Klick auf ein Kind öffnet seine Akte. Unter dem Namen steht der Kasten **„Wichtig“** (Allergien, Gesundheitshinweise, Medikamente,
 Anruf-Reihenfolge, Kinderarzt, Krankenkasse) und darunter eine Leiste mit den Abschnitten der Akte: Stammdaten, Bezugspersonen,
-Gesundheit, Notizen, Einwilligungen, Dokumente, Entwicklung, Elterngespräche, Beobachtungen, Unfälle und Abmeldung. Ein
+Gesundheit, Familie (nur Leitung und Träger), Notizen, Einwilligungen, Dokumente, Entwicklung, Elterngespräche, Beobachtungen, Unfälle und Abmeldung. Ein
 Tipp springt zum Abschnitt.
 
 - **Stammdaten:** Beim **Geschlecht** wählst du **„Mädchen“**, **„Junge“** oder **„keine Angabe“** (so steht es bei
   allen Kindern, bis jemand etwas wählt). Danach richtet sich die Betreuungskosten-Bescheinigung („Ihre Tochter“,
   „Ihren Sohn“, „Ihr Kind“).
-- **Freiwillige Angaben in den Stammdaten:** **Geburtsort**, **Staatsangehörigkeit** (auch eine zweite),
-  **Familiensprache** (die Sprache, die das Kind zu Hause vor allem spricht) und **„Eltern sind“** (z. B. verheiratet oder
-  getrennt lebend). Die Familiensprache sehen alle, die die Stammdaten sehen. Die anderen drei sehen nur Leitung und
-  Träger, nie am Tablet. „Eltern sind“ ändert sonst nichts: Wer das Sorgerecht hat und wer abholen darf, trägst du bei den
-  **Bezugspersonen** ein.
+- **Freiwillige Angaben in den Stammdaten:** **Familiensprache** (auch eine zweite) und **Stadtteil** sehen alle, die die
+  Stammdaten sehen. Im Kasten **„Nur für Leitung und Träger“** stehen Geburtsort, Herkunftsland, Staatsangehörigkeit
+  (auch eine zweite), Konfession, „Wohnhaft“ (z. B. bei wem das Kind wohnt), „Angemeldet am“ und der Kommentar zum
+  Betreuungswunsch.
+- **Familie:** Hier stehen **„Eltern sind“** (z. B. verheiratet oder getrennt lebend), die Geschwister, ob ein Elternteil
+  aus dem Ausland stammt, und ein Kommentar. Das sind nur Angaben: Wer das Sorgerecht hat und wer abholen darf, trägst du
+  bei den **Bezugspersonen** ein.
+- **Wer sieht das?** Den Kasten „Nur für Leitung und Träger“, den Abschnitt „Familie“ und Anrede, Anschrift, Beruf usw.
+  der Bezugspersonen sehen nur Leitung und Träger im Büro, nie das Tablet – und wem der Träger das Recht „Kinder abmelden,
+  Archiv, Belegung …“ zusätzlich gegeben hat.
 - **Bezugspersonen:** Mit **„Anrufen als Nr.“** legst du fest, wen ihr im Notfall zuerst anruft. Mit **„Reihenfolge
-  ändern“** sortierst du die Bezugspersonen. Neben den Telefonnummern gibt es ein Feld **„E-Mail“**.
+  ändern“** sortierst du die Bezugspersonen. Neben den Telefonnummern gibt es ein Feld **„E-Mail“**. Leitung und Träger können dazu Anrede, Titel, eigene Anschrift, Geburtsdatum,
+  Konfession, Staatsangehörigkeit und Beruf eintragen.
   Wer ein Kontaktverbot hat, steht rot und nie in der Anruf-Reihenfolge.
-- **Gesundheit:** Hier stehen Allergien, **„Kinderarzt / Praxis“**, **„Telefon Kinderarzt“**, **„Krankenkasse“** und **„Medikamente“**
-  (nur mit schriftlicher Erlaubnis der Eltern). Eingetragene Medikamente erscheinen auch im Kasten „Wichtig“ und in der
+- **Gesundheit:** Hier stehen Allergien, **„Gesundheitshinweise“** (alles andere, was ihr wissen müsst), **„Kinderarzt / Praxis“**, **„Telefon Kinderarzt“**, **„Krankenkasse“** und **„Medikamente“**
+  (nur mit schriftlicher Erlaubnis der Eltern). Eingetragene Hinweise und Medikamente erscheinen auch im Kasten „Wichtig“ und in der
   Anwesenheit.
 - **Einwilligungen:** Unter jeder Antwort steht, seit wann sie gilt und wer sie eingetragen hat („seit 12.03.2026
   (Name)“). Alte Antworten von vor dem Verlauf zeigen „vor Einführung des Verlaufs erfasst“. **„Verlauf“** zeigt jede

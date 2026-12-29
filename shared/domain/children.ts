@@ -26,14 +26,28 @@ export const PARENTS_STATUS_LABELS: Record<ParentsStatus, string> = {
   single_parent: 'alleinerziehend', widowed: 'verwitwet',
 }
 
+/** „Familie“: more siblings than this are a typing error. */
+export const SIBLINGS_MAX = 30
+
 /**
  * The Staatsangehörigkeiten as they are stored: trimmed, without the same one twice; a second one without a first
  * becomes the first.
  */
 export function normalizedNationalities(first: string, second: string): { nationality: string; secondNationality: string } {
+  const [nationality, secondNationality] = distinctPair(first, second)
+  return { nationality, secondNationality }
+}
+
+/** The Familiensprachen as they are stored, by the same rule. */
+export function normalizedLanguages(first: string, second: string): { familyLanguage: string; secondFamilyLanguage: string } {
+  const [familyLanguage, secondFamilyLanguage] = distinctPair(first, second)
+  return { familyLanguage, secondFamilyLanguage }
+}
+
+function distinctPair(first: string, second: string): [string, string] {
   const [a, b] = [first.trim(), second.trim()]
-  if (a === '') return { nationality: b, secondNationality: '' }
-  return { nationality: a, secondNationality: a.toLowerCase() === b.toLowerCase() ? '' : b }
+  if (a === '') return [b, '']
+  return [a, a.toLowerCase() === b.toLowerCase() ? '' : b]
 }
 
 /**

@@ -313,6 +313,7 @@ export function getAttendanceDay(db: Db, viewer: ChildViewer, date: IsoDate, now
       absence: day?.absence ?? null,
       note: day?.note ?? '',
       allergies: row.allergies,
+      healthNotes: row.healthNotes,
       medications: row.medications,
       meals: Object.fromEntries(dayMeals.map((meal) => {
         const manual = day ? ticks.get(`${day.id}|${meal.mealId}`) ?? null : null

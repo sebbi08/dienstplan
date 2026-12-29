@@ -113,9 +113,10 @@ function parents(facts: PrivacyTemplateFacts): PrivacyTemplate {
         heading: '2. Welche Daten verarbeiten wir?',
         paragraphs: ['In unserer Verwaltungs-App speichern wir:'],
         items: [
-          'Stammdaten des Kindes: Name, Geburtsdatum, Anschrift, Gruppe, Betreuungsform und -zeiten, Aufnahme- und Austrittsdatum, Schule und Schulbeginn, Bezugserzieherin/Bezugserzieher; freiwillig: Geburtsort, Staatsangehörigkeit, Familiensprache und Familienstand der Eltern.',
-          'Ihre Daten als Bezugsperson: Name, Verhältnis zum Kind, Anschrift, Telefon, E-Mail, Sorgerecht, Abholberechtigung; ebenso die Daten weiterer Abholberechtigter und gegebenenfalls Kontaktverbote.',
-          'Gesundheitsdaten: Allergien, Medikamente, Kinderarzt, Krankenkasse, Masernnachweis, Belehrung und Meldungen nach dem Infektionsschutzgesetz (§ 34 IfSG), Unfallberichte.',
+          'Stammdaten des Kindes: Name, Geburtsdatum, Geschlecht (soweit angegeben), Anschrift, Gruppe, Betreuungsform und -zeiten, Aufnahme- und Austrittsdatum, Schule und Schulbeginn, Bezugserzieherin/Bezugserzieher; freiwillig: Stadtteil, Familiensprachen, Geburtsort, Staatsangehörigkeit, Konfession, Herkunftsland, bei wem das Kind wohnt, Tag der Anmeldung und Ihr Betreuungswunsch.',
+          'Freiwillige Angaben zur Familie: Familienstand der Eltern, Zahl der Geschwister (auch in der Einrichtung), ob ein Elternteil aus dem Ausland stammt, Kommentar.',
+          'Ihre Daten als Bezugsperson: Name, Verhältnis zum Kind, Anschrift, Telefon, E-Mail, Sorgerecht, Abholberechtigung; freiwillig: Anrede, Titel, Geburtsdatum, Konfession, Staatsangehörigkeit und Beruf; ebenso die Daten weiterer Abholberechtigter und gegebenenfalls Kontaktverbote.',
+          'Gesundheitsdaten: Allergien, Gesundheitshinweise, Medikamente, Kinderarzt, Krankenkasse, Masernnachweis, Belehrung und Meldungen nach dem Infektionsschutzgesetz (§ 34 IfSG), Unfallberichte.',
           'Ihre Einwilligungen (z. B. Fotos, Messenger) mit Datum und Verlauf.',
           'Anwesenheit: Kommen und Gehen, abholende Person, Mahlzeiten, Abwesenheiten mit Grund.',
           'Dokumente wie Betreuungsvertrag, Nachweise und Atteste, Beobachtungs- und Entwicklungsbögen, Notizen sowie Termine und Notizen von Elterngesprächen.',
@@ -125,6 +126,7 @@ function parents(facts: PrivacyTemplateFacts): PrivacyTemplate {
         heading: '3. Wofür und auf welcher Rechtsgrundlage?',
         paragraphs: [
           'Wir verarbeiten die Daten, um den Betreuungsvertrag zu erfüllen, Ihr Kind zu betreuen, zu bilden und zu fördern, seine Entwicklung zu dokumentieren, die Aufsicht und Abholung zu organisieren und gesetzliche Pflichten zu erfüllen (z. B. Masernschutz, Infektionsschutz, Unfallmeldungen, Kinderschutz).',
+          'Wofür die freiwilligen Angaben: Geschlecht für die Anrede in Briefen (z. B. Bescheinigungen); Familiensprachen, Herkunft, Konfession, Familienstand und Geschwister, um Ihr Kind und seine Familie zu verstehen, Speisen und Feste zu berücksichtigen, die Sprache zu fördern und statistische Angaben gegenüber Behörden zu machen; Tag der Anmeldung und Betreuungswunsch für die Platzvergabe; Ihre weiteren Angaben, um Sie richtig anzusprechen und zu erreichen. Diese Angaben (außer Geschlecht, Familiensprachen und Stadtteil) sehen nur Leitung und Träger.',
           `Rechtsgrundlagen: ${placeholder('z. B. Art. 6 Abs. 1 lit. b und c DSGVO, Art. 9 Abs. 2 DSGVO, §§ 22 ff. und 61 ff. SGB VIII, Kita-Gesetz des Landes, IfSG – eintragen')}. Soweit wir Sie um eine Einwilligung bitten (z. B. für Fotos), ist diese freiwillig (Art. 6 Abs. 1 lit. a DSGVO).`,
         ],
       },

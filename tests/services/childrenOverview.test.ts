@@ -163,7 +163,7 @@ describe('children overview', () => {
       consents: { [q('artworkDisplay')]: true, [q('whatsappPhotos')]: false, [q('signalPhotos')]: true, [q('insectRepellent')]: false, [q('mayTakeTemperature')]: true },
       consentParents: {},
       measlesProof: true, measlesProofDate: '2025-08-01', infectionBriefingDate: '2025-09-02', allergies: 'Nüsse, Laktose',
-      pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', healthInsurance: '', medications: 'Notfallspray',
+      pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', healthInsurance: '', healthNotes: '', medications: 'Notfallspray',
       contacts: [], meetings: [], forms: [],
     })
   })
@@ -173,7 +173,7 @@ describe('children overview', () => {
     expect(row).toEqual({
       id: kidNone, lastName: 'Dachs', firstName: 'Kind', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {}, consentParents: {},
       measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
-      pediatricianName: '', pediatricianPhone: '', healthInsurance: '', medications: '', contacts: [], meetings: [], forms: [],
+      pediatricianName: '', pediatricianPhone: '', healthInsurance: '', healthNotes: '', medications: '', contacts: [], meetings: [], forms: [],
     })
   })
 

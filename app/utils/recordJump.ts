@@ -3,7 +3,7 @@
  * each, and which one is "current" while scrolling.
  */
 export const RECORD_SECTIONS = [
-  'master', 'contacts', 'health', 'notes', 'consents', 'documents', 'development', 'meetings', 'forms', 'accidents', 'lifecycle',
+  'master', 'contacts', 'health', 'family', 'notes', 'consents', 'documents', 'development', 'meetings', 'forms', 'accidents', 'lifecycle',
 ] as const
 export type RecordSection = typeof RECORD_SECTIONS[number]
 

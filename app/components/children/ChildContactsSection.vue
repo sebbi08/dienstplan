@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ChildContactDto, ChildContactInput, ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { phonesOf, telHref } from '~/utils/children'
+import { contactDetailRows, orNull, phonesOf, telHref } from '~/utils/children'
 import type { RowAction } from '~/utils/rowActions'
 
 /**
@@ -14,12 +14,15 @@ const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown
 const { busy, run } = useBusyAction(() => props.reload())
 const confirm = useConfirm()
 const { onTablet } = useChildRights()
+/** Anrede, Anschrift, Geburtsdatum …: Leitung and Träger in the office, as „Familie“ (the server sends them to nobody else). */
+const showDetails = computed(() => props.child.family !== null)
 
 const open = ref(false)
 const editingId = ref<number | null>(null)
 const emptyForm = () => ({
   name: '', relation: '', phoneHome: '', phoneMobile: '', phoneWork: '', email: '', isGuardian: false, mayPickUp: false,
   emergencyRank: '', contactBan: false, contactBanNote: '', note: '',
+  salutation: '', title: '', address: '', birthDate: '', denomination: '', nationality: '', occupation: '',
 })
 const form = reactive(emptyForm())
 
@@ -30,7 +33,7 @@ function openNew() {
 }
 function openEdit(contact: ChildContactDto) {
   editingId.value = contact.id
-  Object.assign(form, { ...contact, emergencyRank: String(contact.emergencyRank ?? '') })
+  Object.assign(form, emptyForm(), { ...contact, emergencyRank: String(contact.emergencyRank ?? ''), birthDate: contact.birthDate ?? '' })
   open.value = true
 }
 
@@ -50,6 +53,10 @@ function payload(): ChildContactInput {
     email: form.email,
     isGuardian: form.isGuardian, mayPickUp: form.mayPickUp, emergencyRank: rank === '' ? null : Number(rank),
     contactBan: form.contactBan, contactBanNote: form.contactBan ? form.contactBanNote : '', note: form.note,
+    ...(showDetails.value && {
+      salutation: form.salutation, title: form.title, address: form.address, birthDate: orNull(form.birthDate), denomination: form.denomination,
+      nationality: form.nationality, occupation: form.occupation,
+    }),
   }
 }
 
@@ -122,6 +129,11 @@ const f = de.children.fields
             <a v-else :href="`mailto:${contact.email}`" class="break-all text-sky-700 hover:underline">{{ contact.email }}</a>
           </p>
           <p v-if="contact.note" class="whitespace-pre-line text-gray-600">{{ contact.note }}</p>
+          <dl v-if="contactDetailRows(contact).length" class="flex flex-wrap gap-x-4 gap-y-1">
+            <div v-for="row in contactDetailRows(contact)" :key="row.label">
+              <dt class="inline text-xs text-gray-500">{{ row.label }}:</dt>&nbsp;<dd class="inline">{{ row.value }}</dd>
+            </div>
+          </dl>
         </div>
         <div v-if="child.canEdit" class="flex items-center gap-1">
           <!-- ▲/▼ only after „Reihenfolge ändern“; on phones „Löschen“ sits in „⋯“. -->
@@ -158,6 +170,28 @@ const f = de.children.fields
             <UTextarea v-model="form.contactBanNote" :rows="2" maxlength="500" class="w-full" required />
           </UFormField>
           <UFormField :label="f.note" class="sm:col-span-2"><UTextarea v-model="form.note" :rows="2" maxlength="1000" class="w-full" /></UFormField>
+          <fieldset v-if="showDetails" class="grid gap-3 rounded-lg bg-gray-50 p-3 ring-1 ring-gray-200 sm:col-span-2 sm:grid-cols-2">
+            <legend class="float-left mb-1 w-full text-sm font-medium sm:col-span-2">{{ de.children.restrictedTitle }}</legend>
+            <p class="clear-both text-xs text-gray-500 sm:col-span-2">{{ de.children.restrictedHint }}</p>
+            <UFormField :label="f.salutation">
+              <UInput v-model="form.salutation" maxlength="50" autocomplete="off" list="contact-salutations" class="w-full" />
+              <datalist id="contact-salutations"><option v-for="item in de.children.salutations" :key="item" :value="item" /></datalist>
+            </UFormField>
+            <UFormField :label="f.title"><UInput v-model="form.title" maxlength="100" autocomplete="off" class="w-full" /></UFormField>
+            <UFormField :label="f.address" :help="de.children.contactAddressHint" class="sm:col-span-2">
+              <UTextarea v-model="form.address" :rows="2" maxlength="500" class="w-full" />
+            </UFormField>
+            <UFormField :label="f.birthDate"><DateTextInput :label="f.birthDate" v-model="form.birthDate" class="w-full" /></UFormField>
+            <UFormField :label="f.nationality">
+              <UInput v-model="form.nationality" maxlength="200" autocomplete="off" list="contact-nationalities" class="w-full" />
+              <datalist id="contact-nationalities"><option v-for="item in de.children.nationalities" :key="item" :value="item" /></datalist>
+            </UFormField>
+            <UFormField :label="f.denomination">
+              <UInput v-model="form.denomination" maxlength="100" autocomplete="off" list="contact-denominations" class="w-full" />
+              <datalist id="contact-denominations"><option v-for="item in de.children.denominations" :key="item" :value="item" /></datalist>
+            </UFormField>
+            <UFormField :label="f.occupation"><UInput v-model="form.occupation" maxlength="200" autocomplete="off" class="w-full" /></UFormField>
+          </fieldset>
           <div class="flex gap-2 sm:col-span-2">
             <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy" />
             <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="open = false" />

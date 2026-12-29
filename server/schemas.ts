@@ -9,7 +9,7 @@ import {
 } from '../shared/domain/childConsents'
 import { CARE_FEE_BATCH_MAX } from '../shared/domain/careFeeBulk'
 import { CHILD_IMPORT_LIMITS } from '../shared/domain/childImport'
-import { CHILD_GENDERS, PARENTS_STATUSES } from '../shared/domain/children'
+import { CHILD_GENDERS, PARENTS_STATUSES, SIBLINGS_MAX } from '../shared/domain/children'
 import { CHILD_MOVE_BLOCKS } from '../shared/domain/childMoves'
 import { parseChildPrintSections } from '../shared/domain/childPrint'
 import { CHILD_SORTS } from '../shared/domain/childSort'
@@ -720,14 +720,20 @@ const childMasterFields = z.object({
   birthDate: isoDate,
   // „Geschlecht“ (null = keine Angabe). Left out = the stored one stays (a new child: keine Angabe).
   gender: z.enum(CHILD_GENDERS).nullable().optional(),
-  // Geburtsort, Staatsangehörigkeit, „Eltern sind“: left out by everyone who may not see them (else the service refuses).
+  // Geburtsort … „Kommentar zum Betreuungswunsch“: left out by everyone who may not see them (else the service refuses).
   birthPlace: z.string().max(100).optional(),
   nationality: z.string().max(100).optional(),
   secondNationality: z.string().max(100).optional(),
-  parentsStatus: z.enum(PARENTS_STATUSES).nullable().optional(),
-  // „Familiensprache“ ('' = keine Angabe). Left out = the stored one stays.
+  denomination: z.string().max(100).optional(),
+  originCountry: z.string().max(100).optional(),
+  livesWith: z.string().max(200).optional(),
+  registeredOn: optionalDate.optional(),
+  careRequest: z.string().max(2000).optional(),
+  // „Familiensprache“ and a second one ('' = keine Angabe), „Stadtteil“. Left out = the stored one stays.
   familyLanguage: z.string().max(100).optional(),
+  secondFamilyLanguage: z.string().max(100).optional(),
   address: z.string().max(500),
+  cityDistrict: z.string().max(100).optional(),
   groupId: nullableId,
   careTypeId: nullableId,
   entryDate: optionalDate,
@@ -774,11 +780,20 @@ export const confirmSectionSchema = z.object({ section: z.enum(REVIEW_SECTIONS) 
 export const childCreateSchema = childMasterFields.extend({
   admissionStatus: z.enum(['waitlist', 'contract']).default('contract'),
 })
+/** The section „Familie“ (Leitung and Träger in the office). */
+export const childFamilySchema = z.object({
+  parentsStatus: z.enum(PARENTS_STATUSES).nullable(),
+  siblingsTotal: z.number().int().min(0).max(SIBLINGS_MAX).nullable(),
+  siblingsHere: z.number().int().min(0).max(SIBLINGS_MAX).nullable(),
+  parentFromAbroad: triState,
+  familyNote: z.string().max(2000),
+})
 export const childHealthSchema = z.object({
   measlesProof: triState,
   measlesProofDate: optionalDate,
   infectionBriefingDate: optionalDate,
   allergies: z.string().max(2000),
+  healthNotes: z.string().max(2000).optional(),
   // Optional: a page loaded before these fields existed leaves them out, and the stored values stay.
   pediatricianName: z.string().max(200).optional(),
   pediatricianPhone: z.string().max(50).optional(),
@@ -826,6 +841,14 @@ export const childContactSchema = z.object({
   contactBan: z.boolean(),
   contactBanNote: z.string().max(500),
   note: z.string().max(1000),
+  // Left out by everyone who may not see them (else the service refuses).
+  salutation: z.string().max(50).optional(),
+  title: z.string().max(100).optional(),
+  address: z.string().max(500).optional(),
+  birthDate: optionalDate.optional(),
+  denomination: z.string().max(100).optional(),
+  nationality: z.string().max(200).optional(),
+  occupation: z.string().max(200).optional(),
 })
 export const contactOrderSchema = z.object({ ids: z.array(z.number().int().positive()).max(100) })
 export const childListQuery = z.object({ status: z.literal('active') })

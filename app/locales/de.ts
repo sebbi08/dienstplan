@@ -2492,13 +2492,13 @@ export const de = {
       },
     },
     age: (years: number, months: number) => `${years} J. ${months} M.`, important: 'Wichtig', contactBan: 'Kontaktverbot',
-    allergies: 'Allergien', medications: 'Medikamente', pediatrician: 'Kinderarzt', emergencyContacts: 'Anruf-Reihenfolge',
-    sections: { master: 'Stammdaten', contacts: 'Bezugspersonen', health: 'Gesundheit', consents: 'Einwilligungen', documents: 'Dokumente' },
+    allergies: 'Allergien', healthNotes: 'Gesundheitshinweise', medications: 'Medikamente', pediatrician: 'Kinderarzt', emergencyContacts: 'Anruf-Reihenfolge',
+    sections: { master: 'Stammdaten', contacts: 'Bezugspersonen', health: 'Gesundheit', family: 'Familie', consents: 'Einwilligungen', documents: 'Dokumente' },
     // The sticky bar on the record that jumps to its sections (only those shown); the current one is highlighted.
     jump: {
       label: 'Abschnitte der Akte',
       sections: {
-        master: 'Stammdaten', contacts: 'Bezugspersonen', health: 'Gesundheit', notes: 'Notizen', consents: 'Einwilligungen',
+        master: 'Stammdaten', contacts: 'Bezugspersonen', health: 'Gesundheit', family: 'Familie', notes: 'Notizen', consents: 'Einwilligungen',
         documents: 'Dokumente', development: 'Entwicklung', meetings: 'Elterngespräche', forms: 'Beobachtungen', accidents: 'Unfälle',
         lifecycle: 'Abmeldung',
       },
@@ -2508,19 +2508,31 @@ export const de = {
     fields: {
       lastName: 'Nachname', firstName: 'Vorname', birthDate: 'Geburtsdatum', gender: 'Geschlecht', address: 'Adresse', group: 'Gruppe', careType: 'Betreuungsform',
       birthPlace: 'Geburtsort', nationality: 'Staatsangehörigkeit', secondNationality: 'Zweite Staatsangehörigkeit', familyLanguage: 'Familiensprache',
-      parentsStatus: 'Eltern sind',
+      secondFamilyLanguage: 'Zweite Familiensprache', cityDistrict: 'Stadtteil', denomination: 'Konfession', originCountry: 'Herkunftsland',
+      livesWith: 'Wohnhaft', registeredOn: 'Angemeldet am', careRequest: 'Kommentar zum Betreuungswunsch',
+      parentsStatus: 'Eltern sind', siblingsTotal: 'Anzahl Geschwister', siblingsHere: 'davon in der Kita',
+      parentFromAbroad: 'Mindestens ein Elternteil mit ausländischem Herkunftsland', familyNote: 'Kommentar',
+      salutation: 'Anrede', title: 'Titel', occupation: 'Beruf',
       entryDate: 'Eintritt', plannedEntryDate: 'geplanter Eintritt', infoMeetingDate: 'Infogespräch', schoolStartDate: 'voraussichtlicher Schulstart',
       primarySchool: 'Grundschule', schoolDistrict: 'Schulbezirk', keyEducator: 'Bezugserzieher', note: 'Bemerkung',
       name: 'Name', relation: 'Beziehung', phoneHome: 'Telefon privat', phoneMobile: 'Telefon mobil', phoneWork: 'Telefon Arbeit', email: 'E-Mail',
       isGuardian: 'sorgeberechtigt', mayPickUp: 'darf abholen', emergencyRank: 'Anrufen als Nr.', contactBanNote: 'Hinweis zum Kontaktverbot',
       measlesProof: 'Masernnachweis', measlesProofDate: 'Datum Masernnachweis', infectionBriefingDate: 'Belehrung Infektionsschutz',
-      allergiesText: 'Allergien und Unverträglichkeiten',
+      allergiesText: 'Allergien und Unverträglichkeiten', healthNotes: 'Gesundheitshinweise',
+      healthNotesPlaceholder: 'z. B. Brille, Fieberkrampf, Entwicklungsbesonderheiten – was die Fachkräfte wissen müssen',
       pediatricianName: 'Kinderarzt / Praxis', pediatricianPhone: 'Telefon Kinderarzt', healthInsurance: 'Krankenkasse', medications: 'Medikamente',
       medicationsPlaceholder: 'z. B. Name, Dosis, wann – nur mit schriftlicher Erlaubnis der Eltern',
     },
     relations: ['Mutter', 'Vater', 'Oma', 'Opa', 'Tante', 'Onkel', 'Nachbar/in'],
-    // Stammdaten: Geburtsort, Staatsangehörigkeit and „Eltern sind“ (the server sends them to nobody else), and the suggestions.
-    restrictedHint: 'Sehen nur Leitung und Träger, nie am Tablet.',
+    // Stammdaten, Bezugspersonen: what only Leitung and Träger see (the server sends it to nobody else), and the suggestions.
+    restrictedTitle: 'Nur für Leitung und Träger',
+    restrictedHint: 'Diese freiwilligen Angaben sehen nur Leitung und Träger im Büro, nie das Tablet.',
+    livesWithHint: 'z. B. bei wem ihr Kind wohnt.',
+    familyHint: 'Freiwillig. Sehen nur Leitung und Träger im Büro. Wer sorgeberechtigt ist und abholen darf, steht bei den Bezugspersonen.',
+    parentFromAbroadChoices: { yes: 'ja', no: 'nein', open: 'keine Angabe' },
+    contactAddressHint: 'Leer heißt: nicht erfasst.',
+    salutations: ['Frau', 'Herr'],
+    denominations: ['evangelisch', 'katholisch', 'orthodox', 'muslimisch', 'alevitisch', 'jüdisch', 'hinduistisch', 'buddhistisch', 'jesidisch', 'ohne Konfession'],
     familyLanguageHint: 'Die Sprache, die ihr Kind zu Hause vor allem spricht.',
     nationalities: [
       'deutsch', 'afghanisch', 'albanisch', 'algerisch', 'amerikanisch', 'belgisch', 'bosnisch-herzegowinisch', 'brasilianisch', 'britisch', 'bulgarisch',
@@ -2573,7 +2585,7 @@ export const de = {
       noSheetsStaff: 'Noch keine Reiter. Die Leitung legt sie in den Einstellungen an.',
       toSettings: 'Zu den Einstellungen',
       short: {
-        measlesProof: 'Masern', infectionBriefingDate: 'Belehrung', allergies: 'Allergien', pediatrician: 'Kinderarzt', healthInsurance: 'Krankenkasse',
+        measlesProof: 'Masern', infectionBriefingDate: 'Belehrung', allergies: 'Allergien', healthNotes: 'Hinweise', pediatrician: 'Kinderarzt', healthInsurance: 'Krankenkasse',
         medications: 'Medikamente', pickUp: 'Abholberechtigte', guardians: 'Sorgeberechtigte', contactBan: 'Kontaktverbot', address: 'Adresse',
         birthday: 'Geburtstag', group: 'Gruppe', school: 'Schule',
         lastMeeting: 'Letztes Gespräch', nextMeeting: 'Nächstes geplant', allMeetings: 'Alle Gespräche', meetingCount: 'Anzahl',
@@ -2585,7 +2597,7 @@ export const de = {
       fields: {
         birthday: 'Geburtsdatum', group: 'Gruppe', address: 'Adresse', school: 'Künftige Schule',
         measlesProof: 'Masernnachweis (mit Datum)', infectionBriefingDate: 'Belehrung Infektionsschutz', allergies: 'Allergien',
-        pediatrician: 'Kinderarzt / Praxis mit Telefon', healthInsurance: 'Krankenkasse', medications: 'Medikamente',
+        healthNotes: 'Gesundheitshinweise', pediatrician: 'Kinderarzt / Praxis mit Telefon', healthInsurance: 'Krankenkasse', medications: 'Medikamente',
         pickUp: 'Abholberechtigte', guardians: 'Sorgeberechtigte', contactBan: 'Kontaktverbote',
         emergency: 'Anruf-Reihenfolge (eine Spalte je Kontakt)', phones: 'Telefonnummern (eine Spalte je Kontakt)',
         lastMeeting: 'Letztes Elterngespräch', nextMeeting: 'Nächstes geplantes Elterngespräch', allMeetings: 'Alle Elterngespräche',
@@ -2734,7 +2746,7 @@ export const de = {
     dialogHint: 'Was soll auf den Ausdruck? Ein Kontaktverbot steht immer ganz oben. Vertrauliche Dokumente, Elterngespräche, '
       + 'Notizen und Beobachtungsbögen kommen nie darauf.',
     sections: {
-      master: 'Stammdaten', contacts: 'Bezugspersonen und Abholberechtigte', health: 'Gesundheit', consents: 'Einwilligungen',
+      master: 'Stammdaten', contacts: 'Bezugspersonen und Abholberechtigte', health: 'Gesundheit', family: 'Familie', consents: 'Einwilligungen',
       notes: 'Wichtige Hinweise (Bemerkung)', school: 'Schule',
     },
     open: 'Druckansicht öffnen', noneChosen: 'Bitte mindestens einen Abschnitt auswählen.',
@@ -3168,7 +3180,7 @@ export const de = {
     // The filled PDF templates of „Beobachtungen“ (one group; „(Beobachtungen)“ when a Bögen category has that name).
     pdfsGroup: 'PDF-Vorlagen', pdfsGroupClash: 'PDF-Vorlagen (Beobachtungen)',
     blocks: {
-      consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit (Allergien, Medikamente, Kinderarzt, Krankenkasse, Masern …)',
+      consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit (Allergien, Gesundheitshinweise, Medikamente, Kinderarzt, Krankenkasse, Masern …)',
       contacts: 'Bezugspersonen und Abholberechtigte',
     },
     hints: {
@@ -3176,7 +3188,7 @@ export const de = {
       hiddenQuestions: 'nicht alle Fragen gibt es dort – diese Antworten werden ausgeblendet aufbewahrt', staysOld: 'bleibt in der alten Akte',
       deselected: 'nicht angehakt',
     },
-    master: 'Stammdaten (Name, Geburtsdatum, Adresse, Aufnahme, Schule …)',
+    master: 'Stammdaten und Familie (Name, Geburtsdatum, Adresse, Aufnahme, Schule …)',
     contactBan: (name: string) => `Kontaktverbot: ${name}`,
     ifsgOpen: (n: number) => (n === 1 ? 'Offene Meldung nach § 34 IfSG (Wiederzulassung steht aus)' : `${n} offene Meldungen nach § 34 IfSG (Wiederzulassung steht aus)`),
     presentToday: 'Das Kind ist heute eingestempelt und noch nicht ausgestempelt. Bitte zuerst „Geht“ stempeln, dann verschieben.',
@@ -3899,7 +3911,7 @@ export const de = {
       left: 'Abholzeit', info: 'Info',
     },
     absence: { sick: 'krank', vacation: 'Urlaub', excused: 'entschuldigt', unexcused: 'unentschuldigt' },
-    allergies: 'Allergien', medications: 'Medikamente',
+    allergies: 'Allergien', healthNotes: 'Gesundheitshinweise', medications: 'Medikamente',
     monthLegend: '✓ da · K krank · U Urlaub · E entschuldigt · – unentschuldigt',
     monthSums: { present: '✓', sick: 'K', vacation: 'U', excused: 'E', unexcused: '–' }, remark: 'Bemerkung',
     // The "Anwesenheit" tab (tablet and office).
@@ -3949,7 +3961,7 @@ export const de = {
     // The compact row of the day list (tap it for everything else) and the collapsible group headings.
     row: {
       goneAt: (time: string) => (time ? `abgeholt um ${time}` : 'abgeholt'),
-      allergy: 'Allergie', medications: 'Medikamente', note: 'Notiz vorhanden', changed: 'geändert', contactBan: 'Kontaktverbot',
+      allergy: 'Allergie', healthNotes: 'Gesundheitshinweis', medications: 'Medikamente', note: 'Notiz vorhanden', changed: 'geändert', contactBan: 'Kontaktverbot',
       meals: 'Essen', children: (n: number) => (n === 1 ? '1 Kind' : `${n} Kinder`),
       overdue: (n: number) => `${n} überfällig`,
     },
@@ -5362,6 +5374,7 @@ export const de = {
     gender_invalid: 'Bitte beim Geschlecht weiblich, männlich, divers oder „keine Angabe“ wählen.',
     child_gender_invalid: 'Bitte beim Geschlecht Mädchen, Junge oder „keine Angabe“ wählen.',
     child_parents_status_invalid: 'Bitte bei „Eltern sind“ eine Angabe aus der Liste oder „keine Angabe“ wählen.',
+    child_siblings_invalid: 'Bitte bei den Geschwistern eine ganze Zahl von 0 bis 30 eintragen oder das Feld leer lassen.',
     // Mitarbeitende → „Listen“.
     staff_list_not_found: 'Diese Liste gibt es nicht (mehr). Lade die Seite neu.',
     staff_list_name_required: 'Bitte gib der Liste einen Namen (höchstens 100 Zeichen).',

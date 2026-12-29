@@ -664,25 +664,43 @@ Beobachtungsbogen bleibt also offen.
   **Datenauskunft** (Stammdaten der Kinderakte, „Mädchen“/„Junge“) und wird mit der Akte gelöscht; in der
   Datensicherung ist es wie alle Daten der Akte enthalten.
 
-### Stammdaten: Geburtsort, Staatsangehörigkeit, Familiensprache, „Eltern sind“
+### Stammdaten: freiwillige Angaben und „Nur für Leitung und Träger“
 
-- Alle vier sind **freiwillig**: leer bzw. „keine Angabe“ ist in Ordnung, nichts erinnert daran, und nichts wird als
-  fehlend gezeigt. Geburtsort, Staatsangehörigkeit (dazu eine **zweite**) und Familiensprache sind freie Texte bis 100
-  Zeichen; bei Staatsangehörigkeit und Familiensprache schlägt die App beim Tippen übliche vor. **„Eltern sind“** ist eine
-  Auswahl: verheiratet, zusammenlebend, getrennt lebend, geschieden, alleinerziehend, verwitwet.
-- Die **Familiensprache** sieht, wer die Stammdaten sieht, auch am Tablet.
-- **Geburtsort, Staatsangehörigkeit und „Eltern sind“** sehen und ändern nur **Leitung und Träger** im Büro – das Recht
-  „Kinder: verwalten“ (`children.manage`) –, **nie das Tablet**, auch nicht, wenn die Leitung es aufgeschlossen hat. Gibt
-  der Träger dieses Recht einer anderen Rolle oder Person, sieht sie die drei Angaben mit. Ohne das Recht schickt der Server
-  sie gar nicht erst mit (Akte und Ausdruck); speichert so jemand die Stammdaten, bleiben sie unverändert, und ein
-  mitgeschickter Wert wird abgelehnt (403).
-- **„Eltern sind“ ist nur eine Angabe.** Es ändert weder „sorgeberechtigt“ noch „darf abholen“ noch die Anrede in Briefen;
-  das steht bei den Bezugspersonen.
+- Alle diese Angaben sind **freiwillig**: leer bzw. „keine Angabe“ ist in Ordnung, nichts erinnert daran, und nichts wird
+  als fehlend gezeigt. Es sind freie Texte; bei Staatsangehörigkeit, Familiensprache und Konfession schlägt die App beim
+  Tippen übliche vor.
+- **Familiensprache**, **zweite Familiensprache** und **Stadtteil** sieht, wer die Stammdaten sieht, auch am Tablet.
+- Im Kasten **„Nur für Leitung und Träger“** stehen **Geburtsort, Herkunftsland, Staatsangehörigkeit** (dazu eine
+  **zweite**), **Konfession, „Wohnhaft“** (z. B. bei wem das Kind wohnt), **„Angemeldet am“** und **„Kommentar zum
+  Betreuungswunsch“**. Dieselbe Regel gilt für den Abschnitt **„Familie“** und die weiteren Angaben zu den
+  Bezugspersonen (beides unten): Sehen und ändern kann sie nur, wer im Büro das Recht **„Kinder: verwalten“**
+  (`children.manage`) hat – das sind **Leitung und Träger** –, **nie das Tablet**, auch nicht, wenn die Leitung es
+  aufgeschlossen hat. Gibt der Träger dieses Recht einer anderen Rolle oder Person, sieht sie diese Angaben mit. Ohne das
+  Recht schickt der Server sie gar nicht erst mit (Akte und Ausdruck); speichert so jemand, bleiben sie unverändert, und
+  ein mitgeschickter Wert wird abgelehnt (403).
+- **„Angemeldet am“** ist nur eine Angabe für die Akte. Mit „Vorgemerkt seit“ einer Vormerkung und deren Fristen hat es
+  nichts zu tun.
 - In Listen, Übersichten und Kennzahlen stehen die Angaben nicht. Sie gehen beim **Verschieben** mit den Stammdaten mit,
-  stehen in **Datenauskunft und Datenexport** und werden mit der Akte gelöscht. Nach dem Update (Migration 0186) sind sie bei
-  allen Kindern leer.
+  stehen in **Datenauskunft und Datenexport** und werden mit der Akte gelöscht. Nach dem Update (Migrationen 0186 und 0188)
+  sind sie bei allen Kindern leer.
 
-### Gesundheit: Kinderarzt, Krankenkasse und Medikamente
+### Familie
+
+- Der Abschnitt **„Familie“** (nur Leitung und Träger im Büro, siehe oben) enthält **„Eltern sind“** (verheiratet,
+  zusammenlebend, getrennt lebend, geschieden, alleinerziehend, verwitwet; stand bis zum Update in den Stammdaten),
+  **„Anzahl Geschwister“** und **„davon in der Kita“** (0 bis 30), **„Mindestens ein Elternteil mit ausländischem
+  Herkunftsland“** (ja, nein, keine Angabe) und einen **Kommentar**.
+- Es sind **nur Angaben**: Sie ändern weder „sorgeberechtigt“ noch „darf abholen“ noch die Anrede in Briefen, und die
+  Geschwisterzahl ändert keinen Beitrag.
+- Beim **Verschieben** geht „Familie“ mit den Stammdaten mit. Im **Zugriffsprotokoll** steht jede Änderung als „Familie“,
+  ohne Werte.
+
+### Gesundheit: Gesundheitshinweise, Kinderarzt, Krankenkasse und Medikamente
+
+- **„Gesundheitshinweise“** ist ein freier Text (bis 2000 Zeichen) für alles, was keine Allergie und kein Medikament ist,
+  z. B. Brille oder Fieberkrampf. Er steht überall dort, wo auch die Allergien stehen: im Kasten „Wichtig“, in der
+  Anwesenheit (Hinweis in der Zeile, Text in der Infospalte und auf dem Ausdruck), als Herz-Zeichen in der Liste der
+  Kinder und auf dem Ausdruck der Akte – auch am Tablet. In der Übersicht lässt er sich als Spalte wählen.
 
 - Im Abschnitt **„Gesundheit“** der Akte stehen neben den Allergien **„Kinderarzt / Praxis“** (bis 200 Zeichen),
   **„Telefon Kinderarzt“** (bis 50 Zeichen), **„Krankenkasse“** (bis 200 Zeichen) und **„Medikamente“** (mehrzeilig, bis 2000 Zeichen, z. B. Name, Dosis,
@@ -695,9 +713,9 @@ Beobachtungsbogen bleibt also offen.
 - Die Medikamente sieht, wer die Akte oder die Anwesenheit sieht, Kinderarzt und Krankenkasse, wer die Akte sieht (in der
   Anwesenheit stehen sie nicht) – genau wie die Allergien. Beim Löschen einer Akte gehen die Angaben mit der Akte; in der
   Datensicherung sind sie wie alle Daten der Akte enthalten.
-- Nach dem Update sind die Felder bei allen Kindern leer (Krankenkasse: Migration 0187).
+- Nach dem Update sind die Felder bei allen Kindern leer (Krankenkasse: Migration 0187, Gesundheitshinweise: 0188).
 
-### Bezugspersonen: E-Mail
+### Bezugspersonen: E-Mail und weitere Angaben
 
 - Jede Bezugsperson hat neben den drei Telefonnummern ein Feld **„E-Mail“** (freiwillig, bis 200 Zeichen, wird geprüft).
   Sehen und ändern darf es, wer die Telefonnummern sieht bzw. ändert; im Büro ist die Adresse ein Link zum Mailprogramm, am
@@ -705,16 +723,21 @@ Beobachtungsbogen bleibt also offen.
 - Sie steht auch im Ausdruck der Kinderakte und im Reiter „Telefonnummern“ der Übersicht, nicht aber im Kasten „Wichtig“
   und in der Anruf-Reihenfolge. Beim Übernehmen eines Infogesprächs als Vormerkung kommt die E-Mail der Familie in das Feld.
 - Adressen, die vor dem Update (Migration 0187) in die Notiz einer Bezugsperson übernommen wurden, bleiben dort stehen.
+- **Anrede, Titel, Anschrift, Geburtsdatum, Konfession, Staatsangehörigkeit und Beruf** einer Bezugsperson sind
+  freiwillig und stehen nur für **Leitung und Träger** im Büro da (Regel wie bei „Nur für Leitung und Träger“ oben), auch
+  im Ausdruck. Eine leere Anschrift heißt „nicht erfasst“; die App nimmt dann nicht die des Kindes an. Der Name bleibt ein
+  Feld (Vor- und Nachname).
 
 ### Kinderakte drucken
 
 - Oben in der Kinderakte, rechts neben dem Namen, steht **„Drucken“** – nur im Büro, nie am Tablet (die ganze
   Kinderakte druckt das Tablet nicht; einzelne Bögen schon, siehe Abschnitt 27 „Beobachtungsbögen“). Es öffnet ein Fenster mit Häkchen für die Abschnitte, anfangs alle angehakt:
   **Stammdaten** (Geburtsdatum mit Alter, Familiensprache, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen,
-  Bezugserzieher, Adresse – bei Leitung und Träger auch Geburtsort, Staatsangehörigkeit und „Eltern sind“), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, E-Mail, „sorgeberechtigt“, „darf abholen“, Hinweis;
+  Bezugserzieher, Adresse, Stadtteil – bei Leitung und Träger auch die Angaben „Nur für Leitung und Träger“), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, E-Mail, „sorgeberechtigt“, „darf abholen“, Hinweis, bei Leitung und Träger auch Anschrift, Beruf usw.;
   die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
   **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz,
-  Medikamente, Kinderarzt / Praxis mit Telefon, Krankenkasse),
+  Gesundheitshinweise, Medikamente, Kinderarzt / Praxis mit Telefon, Krankenkasse),
+  **Familie** (dieses Häkchen gibt es nur für Leitung und Träger),
   **Einwilligungen** (jede Frage der Akte mit „ja“, „nein“ oder „keine Angabe“, nach Bereichen, jede Antwort mit „seit
   TT.MM.JJJJ (Name)“ oder „vor Einführung des Verlaufs erfasst“; darunter, wann die Antworten zuletzt geändert wurden;
   den ganzen Verlauf druckt die App nicht – er steht in der Akte und in der Datenauskunft), **Wichtige Hinweise
@@ -931,7 +954,7 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
     Kategorie auf – dort lässt sich jedes Dokument, jeder Bogen und jedes Gespräch **einzeln** wählen. „Alle anhaken“
     und „Keine anhaken“ oben gelten für alles;
   - als Block: **Einwilligungen** (mit Datum, Namen und Verlauf jeder Antwort; Hinweis, wenn es Fragen dort nicht gibt
-    – die Antworten werden dann ausgeblendet aufbewahrt), **Notizen** (vertrauliche bleiben vertraulich), **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt, Krankenkasse,
+    – die Antworten werden dann ausgeblendet aufbewahrt), **Notizen** (vertrauliche bleiben vertraulich), **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Gesundheitshinweise, Medikamente, Kinderarzt, Krankenkasse,
     Masern …) und **Bezugspersonen und Abholberechtigte**;
   - **immer dabei** (nicht abwählbar): die Stammdaten, jedes **Kontaktverbot** (Kinderschutz) und jede **offene Meldung
     nach § 34 IfSG** (Wiederzulassung steht aus): Die neue Einrichtung sperrt „Kommt“ bis zur Wiederzulassung wie bei
@@ -1469,7 +1492,7 @@ steht (der erste Eintrag setzt ihn von selbst; Tage davor bleiben leer und zähl
   Hat ein Kind ein **Kontaktverbot**, steht das in seiner Zeile immer in Rot, in jeder Farbe der Zeile.
 - **„Kommt“** und **„Geht“** stehen rechts in der Zeile; du brauchst die Zeile dafür nicht zu öffnen.
 - **Antippen** der Zeile öffnet alles zum Kind: Aufenthalte mit den Zeiten, **Abholzeit**, die **Essen**, die
-  **Infospalte** (die **Allergien und Unverträglichkeiten** und die **Medikamente** aus der Akte, bei „nein“ zum
+  **Infospalte** (die **Allergien und Unverträglichkeiten**, die **Gesundheitshinweise** und die **Medikamente** aus der Akte, bei „nein“ zum
   Insektenschutz **„kein Insektenschutz“**, und das Feld **„Was ist heute passiert“** für kurze Notizen über den Tag,
   z. B. „hingefallen, Knie gekühlt“, damit sie beim Abholen weitergegeben werden), den **Verlauf** sowie
   **„Abwesend“** und **„Abholer ankündigen“**. Du kannst mehrere Zeilen gleichzeitig öffnen; beim Neuladen der Seite sind sie wieder zu. Andere
@@ -1838,7 +1861,7 @@ am Ende („ohne Gruppe“). Mit der Gruppenauswahl zeigst du nur eine Gruppe. D
 
 - Einwilligungen und Ja/Nein-Angaben: **✓** ja (grün), **✗** nein (rot), **–** offen (grau). Leere Textfelder
   (z. B. keine Allergien) bleiben leer.
-- **Kinderarzt** (Name, darunter das Telefon), **Krankenkasse** und **Medikamente** stehen in keinem der Reiter nach dem Update; die
+- **Gesundheitshinweise**, **Kinderarzt** (Name, darunter das Telefon), **Krankenkasse** und **Medikamente** stehen in keinem der Reiter nach dem Update; die
   Leitung kann sie unter *Einstellungen → Kinder → Reiter der Übersicht* als Spalten zu einem Reiter hinzufügen.
 - Die Spaltenköpfe sind kurz. Tippe auf einen Kopf (oder fahre mit der Maus darüber), um den vollen Text zu sehen.
 - Am Tablet im Hochformat lässt sich die Tabelle seitlich wischen; die Namensspalte bleibt dabei stehen.

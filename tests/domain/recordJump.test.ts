@@ -5,10 +5,10 @@ import { RECORD_SECTIONS, currentRecordSection, recordScrollTarget, recordSectio
 describe('the jump bar of the child record', () => {
   it('lists the sections in page order, each with a short label and an id of its own', () => {
     expect(RECORD_SECTIONS).toEqual([
-      'master', 'contacts', 'health', 'notes', 'consents', 'documents', 'development', 'meetings', 'forms', 'accidents', 'lifecycle',
+      'master', 'contacts', 'health', 'family', 'notes', 'consents', 'documents', 'development', 'meetings', 'forms', 'accidents', 'lifecycle',
     ])
     expect(RECORD_SECTIONS.map(key => de.children.jump.sections[key])).toEqual([
-      'Stammdaten', 'Bezugspersonen', 'Gesundheit', 'Notizen', 'Einwilligungen', 'Dokumente', 'Entwicklung', 'Elterngespräche',
+      'Stammdaten', 'Bezugspersonen', 'Gesundheit', 'Familie', 'Notizen', 'Einwilligungen', 'Dokumente', 'Entwicklung', 'Elterngespräche',
       'Beobachtungen', 'Unfälle', 'Abmeldung',
     ])
     expect(new Set(RECORD_SECTIONS.map(recordSectionId)).size).toBe(RECORD_SECTIONS.length)

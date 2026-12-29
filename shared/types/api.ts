@@ -234,16 +234,26 @@ export interface ChildMasterInput {
    */
   gender?: ChildGender | null
   /**
-   * Geburtsort, Staatsangehörigkeit (up to two; '' = keine Angabe) and „Eltern sind“ (null = keine Angabe). In a record
-   * only for Leitung and Träger in the office (children.manage, never at the tablet), otherwise the keys are absent;
-   * saving them without that is refused (403 forbidden). Left out when saving = the stored ones stay.
+   * Geburtsort, Staatsangehörigkeit (up to two), Konfession, Herkunftsland, „Wohnhaft“, „Angemeldet am“ and „Kommentar
+   * zum Betreuungswunsch“ ('' / null = keine Angabe). In a record only for Leitung and Träger in the office
+   * (children.manage, never at the tablet), otherwise the keys are absent; saving them without that is refused (403
+   * forbidden). Left out when saving = the stored ones stay.
    */
   birthPlace?: string
   nationality?: string
   secondNationality?: string
-  parentsStatus?: ParentsStatus | null
-  /** „Familiensprache“ ('' = keine Angabe). Always in a stored record; left out when saving = the stored one stays. */
+  denomination?: string
+  originCountry?: string
+  livesWith?: string
+  registeredOn?: IsoDate | null
+  careRequest?: string
+  /**
+   * „Familiensprache“, a second one and „Stadtteil“ ('' = keine Angabe). Always in a stored record; left out when saving =
+   * the stored one stays.
+   */
   familyLanguage?: string
+  secondFamilyLanguage?: string
+  cityDistrict?: string
   address: string
   groupId: number | null
   careTypeId: number | null
@@ -279,11 +289,26 @@ export interface ChildMasterUpdateInput extends Omit<ChildMasterInput, 'schoolSt
   baseGroupId?: number | null
 }
 
+/** The section „Familie“; null / '' = keine Angabe. Only information: custody and pick-up stay with the Bezugspersonen. */
+export interface ChildFamilyInput {
+  /** „Eltern sind“. */
+  parentsStatus: ParentsStatus | null
+  siblingsTotal: number | null
+  /** How many of the siblings are in the Kita. */
+  siblingsHere: number | null
+  /** „Mindestens ein Elternteil mit ausländischem Herkunftsland“. */
+  parentFromAbroad: TriState
+  familyNote: string
+}
+export interface ChildFamilyDto extends ChildFamilyInput { stamp: SectionStamp }
+
 export interface ChildHealthInput {
   measlesProof: TriState
   measlesProofDate: IsoDate | null
   infectionBriefingDate: IsoDate | null
   allergies: string
+  /** „Gesundheitshinweise“ ('' = none): shown wherever the allergies are. */
+  healthNotes: string
   /** „Kinderarzt / Praxis“ and „Telefon Kinderarzt“ ('' = not recorded). */
   pediatricianName: string
   pediatricianPhone: string
@@ -294,11 +319,11 @@ export interface ChildHealthInput {
 }
 
 /**
- * Saving the health section: the Kinderarzt, the Krankenkasse and the medications may be left out (a page loaded before
- * they existed); a left-out field keeps its stored value.
+ * Saving the health section: the Gesundheitshinweise, the Kinderarzt, the Krankenkasse and the medications may be left
+ * out (a page loaded before they existed); a left-out field keeps its stored value.
  */
-export type ChildHealthSaveInput = Omit<ChildHealthInput, 'pediatricianName' | 'pediatricianPhone' | 'healthInsurance' | 'medications'>
-  & Partial<Pick<ChildHealthInput, 'pediatricianName' | 'pediatricianPhone' | 'healthInsurance' | 'medications'>>
+type LaterHealthField = 'healthNotes' | 'pediatricianName' | 'pediatricianPhone' | 'healthInsurance' | 'medications'
+export type ChildHealthSaveInput = Omit<ChildHealthInput, LaterHealthField> & Partial<Pick<ChildHealthInput, LaterHealthField>>
 
 /**
  * A consent question of the facility (Einwilligungen & Erlaubnisse, Einstellungen → Kinder): the full `text`, the
@@ -408,7 +433,23 @@ export interface OverviewSheetInput {
 }
 
 /** A contact person (Bezugsperson) of a child. */
-export interface ChildContactInput {
+/**
+ * What only Leitung and Träger see of a Bezugsperson in the office (children.manage, never at the tablet): for everyone
+ * else the keys are absent, and saving them is refused (403 forbidden). '' / null = keine Angabe.
+ */
+export interface ChildContactDetails {
+  salutation: string
+  title: string
+  /** The person's own address; '' = not recorded. */
+  address: string
+  birthDate: IsoDate | null
+  denomination: string
+  nationality: string
+  occupation: string
+}
+
+/** The details left out when saving = the stored ones stay. */
+export interface ChildContactInput extends Partial<ChildContactDetails> {
   name: string
   relation: string
   phoneHome: string
@@ -522,6 +563,7 @@ export interface ChildListItemDto {
   entryDate: IsoDate | null
   plannedEntryDate: IsoDate | null
   hasAllergies: boolean
+  hasHealthNotes: boolean
   hasMedications: boolean
   contactBans: { name: string; note: string }[]
 }
@@ -922,6 +964,8 @@ export interface ChildRecordDto {
   /** Every change of the child's answers, newest first (the „Verlauf“). */
   consentHistory: ConsentChangeDto[]
   contacts: ChildContactDto[]
+  /** The section „Familie“; null for everyone but Leitung and Träger in the office. */
+  family: ChildFamilyDto | null
   stamps: Record<'master' | 'contacts' | 'health' | 'consents', SectionStamp>
   leftOn: IsoDate | null
   /** Day the archived record is deleted automatically; null while the child has not left. */
@@ -992,6 +1036,8 @@ export interface ChildPrintDto {
   /** The contacts without a contact ban in call order (see `callOrder`), the others without a number after them. */
   contacts: ChildPrintContactDto[] | null
   health: ChildHealthInput | null
+  /** Null also for those who do not see the section in the record. */
+  family: ChildFamilyInput | null
   consents: ChildPrintConsentsDto | null
   /** „Wichtige Hinweise“: the record's „Bemerkung“ ('' = none). */
   notes: string | null
@@ -1000,11 +1046,15 @@ export interface ChildPrintDto {
 
 export interface ChildPrintMasterDto {
   birthDate: IsoDate
-  /** '' = keine Angabe. */
-  familyLanguage: string
-  /** Only for those who see them in the record (otherwise null): Geburtsort, up to two Staatsangehörigkeiten, „Eltern sind“. */
-  restricted: { birthPlace: string; nationalities: string[]; parentsStatus: ParentsStatus | null } | null
+  /** Up to two. */
+  familyLanguages: string[]
+  /** Only for those who see them in the record (otherwise null); up to two Staatsangehörigkeiten. */
+  restricted: {
+    birthPlace: string; nationalities: string[]; denomination: string; originCountry: string; livesWith: string
+    registeredOn: IsoDate | null; careRequest: string
+  } | null
   address: string
+  cityDistrict: string
   /** null = ohne Gruppe. */
   groupName: string | null
   admissionStatus: AdmissionStatus
@@ -1027,6 +1077,8 @@ export interface ChildPrintContactDto {
   phoneWork: string
   email: string
   note: string
+  /** Only for those who see them in the record (otherwise null). */
+  details: ChildContactDetails | null
 }
 
 export interface ChildPrintConsentsDto {
@@ -1331,6 +1383,7 @@ export interface ChildrenOverviewRowDto {
   measlesProofDate: IsoDate | null
   infectionBriefingDate: IsoDate | null
   allergies: string
+  healthNotes: string
   pediatricianName: string
   pediatricianPhone: string
   healthInsurance: string
@@ -4114,6 +4167,8 @@ export interface AttendanceChildDto {
   note: string
   /** From the record, for the info column. */
   allergies: string
+  /** From the record (Gesundheit → Gesundheitshinweise), for the info column like the allergies. */
+  healthNotes: string
   /** From the record (Gesundheit → Medikamente), for the info column like the allergies. */
   medications: string
   /**

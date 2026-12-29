@@ -3,9 +3,9 @@ import {
 } from '#shared/domain/children'
 import type { IsoDate } from '#shared/domain/types'
 import { MAX_UPLOAD_BYTES } from '#shared/domain/uploads'
-import type { ChildContactDto, SectionStamp } from '#shared/types/api'
+import type { ChildContactDetails, ChildContactDto, SectionStamp } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { formatDateTime } from '~/utils/format'
+import { formatDate, formatDateTime } from '~/utils/format'
 import { schoolStartToSave } from '~/utils/schoolStartForm'
 
 /** `tel:` link target (digits and plus only, so spaces and slashes do not matter); undefined for text without a digit. */
@@ -57,9 +57,25 @@ export const parentsStatusItems = (): { label: string; value: ParentsStatusField
 export const parentsStatusText = (status: ParentsStatus | null | undefined): string =>
   (status ? PARENTS_STATUS_LABELS[status] : de.children.noSelection)
 
-/** The Staatsangehörigkeiten in one line („deutsch, türkisch“); none: keine Angabe. */
-export const nationalitiesText = (...nationalities: (string | undefined)[]): string =>
-  nationalities.filter(Boolean).join(', ') || de.children.noSelection
+/** Several texts in one line („deutsch, türkisch“); none: keine Angabe. */
+export const joinedText = (...texts: (string | undefined)[]): string => texts.filter(Boolean).join(', ') || de.children.noSelection
+
+/** „Mindestens ein Elternteil mit ausländischem Herkunftsland“ as the record and its printout show it. */
+export const parentFromAbroadText = (value: boolean | null): string => {
+  const choices = de.children.parentFromAbroadChoices
+  return value === null ? choices.open : value ? choices.yes : choices.no
+}
+
+/** The details of a Bezugsperson that are filled in, with their label (none for a viewer who does not get them). */
+export function contactDetailRows(contact: Partial<ChildContactDetails>): { label: string; value: string }[] {
+  const f = de.children.fields
+  return [
+    { label: f.salutation, value: contact.salutation ?? '' }, { label: f.title, value: contact.title ?? '' },
+    { label: f.address, value: contact.address ?? '' }, { label: f.birthDate, value: contact.birthDate ? formatDate(contact.birthDate) : '' },
+    { label: f.nationality, value: contact.nationality ?? '' }, { label: f.denomination, value: contact.denomination ?? '' },
+    { label: f.occupation, value: contact.occupation ?? '' },
+  ].filter(row => row.value !== '')
+}
 
 /** An empty date field means "no date". */
 export const orNull = (value: string): string | null => (value === '' ? null : value)

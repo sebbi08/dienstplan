@@ -8,6 +8,7 @@ import type { Db } from '../db/client'
 import { careTypes, facilities, groups } from '../db/schema'
 import type { ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
+import { contactDetailsOf } from './childContacts'
 import { getChild } from './children'
 import { visibleContact } from './contacts'
 import { homeGroupOf } from './documentTargets'
@@ -41,6 +42,7 @@ export function childPrintSheet(
     master: chosen('master') ? masterOf(db, record) : null,
     contacts: chosen('contacts') ? contactsOf(record) : null,
     health: chosen('health') ? { ...record.health } : null,
+    family: chosen('family') ? familyFor(record) : null,
     consents: chosen('consents')
       ? {
           questions: record.consentQuestions.map(question => ({
@@ -65,13 +67,15 @@ function masterOf(db: Db, record: ChildRecordDto): ChildPrintDto['master'] {
       .from(careTypes).where(eq(careTypes.id, master.careTypeId)).get()
   return {
     birthDate: master.birthDate,
-    familyLanguage: master.familyLanguage ?? '',
+    familyLanguages: [master.familyLanguage ?? '', master.secondFamilyLanguage ?? ''].filter(Boolean),
     // Absent in the record = not on the sheet (seesRestrictedMaster).
     restricted: master.nationality === undefined ? null : {
       birthPlace: master.birthPlace ?? '', nationalities: [master.nationality, master.secondNationality ?? ''].filter(Boolean),
-      parentsStatus: master.parentsStatus ?? null,
+      denomination: master.denomination ?? '', originCountry: master.originCountry ?? '', livesWith: master.livesWith ?? '',
+      registeredOn: master.registeredOn ?? null, careRequest: master.careRequest ?? '',
     },
     address: master.address,
+    cityDistrict: master.cityDistrict ?? '',
     groupName,
     admissionStatus: master.admissionStatus,
     entryDate: master.entryDate,
@@ -79,6 +83,13 @@ function masterOf(db: Db, record: ChildRecordDto): ChildPrintDto['master'] {
     careType: careType ?? null,
     keyEducatorName: record.keyEducatorName,
   }
+}
+
+/** „Familie“ as the record holds it for the viewer (null: not for them). */
+function familyFor(record: ChildRecordDto): ChildPrintDto['family'] {
+  if (record.family === null) return null
+  const { stamp: _, ...family } = record.family
+  return family
 }
 
 /** Everyone without a contact ban: first the emergency call order (numbered as in the box „Wichtig“), then the others. */
@@ -91,6 +102,8 @@ function contactsOf(record: ChildRecordDto): ChildPrintDto['contacts'] {
       callPosition: position === -1 ? null : position + 1,
       phoneHome: contact.phoneHome, phoneMobile: contact.phoneMobile, phoneWork: contact.phoneWork, email: contact.email,
       note: contact.note,
+      // Absent in the record = not on the sheet.
+      details: contact.salutation === undefined ? null : contactDetailsOf(contact as Required<typeof contact>),
     }
   })
 }

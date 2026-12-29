@@ -47,8 +47,9 @@ export interface ChildViewer {
 }
 
 /**
- * Whether the viewer sees (and may save) the restricted master data – Geburtsort, Staatsangehörigkeit and „Eltern sind“:
- * Leitung and Träger (children.manage), only in the office, never at the tablet whoever unlocked it.
+ * Whether the viewer sees (and may save) the restricted data of a record – in the Stammdaten Geburtsort,
+ * Staatsangehörigkeit, Konfession, Herkunftsland, „Wohnhaft“, „Angemeldet am“ and the comment on the wished care time,
+ * the whole section „Familie“, and the details of the Bezugspersonen (Anrede, Anschrift, Geburtsdatum …): Leitung and Träger (children.manage), only in the office, never at the tablet whoever unlocked it.
  */
 export function seesRestrictedMaster(viewer: Pick<ChildViewer, 'permissions' | 'onTablet'>): boolean {
   return !viewer.onTablet && can(viewer.permissions, 'children.manage')

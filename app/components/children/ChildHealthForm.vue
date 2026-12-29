@@ -5,7 +5,7 @@ import { orNull, telHref } from '~/utils/children'
 import { formatDate } from '~/utils/format'
 
 /**
- * Health (Gesundheit): measles proof, infection briefing, allergies, the Kinderarzt with phone, the Krankenkasse and the medications (what
+ * Health (Gesundheit): measles proof, infection briefing, allergies, Gesundheitshinweise, the Kinderarzt with phone, the Krankenkasse and the medications (what
  * the staff may do are consent questions now).
  */
 /** `reload` re-reads the record; the busy flag stays on until it is done, so the next action works on fresh data. */
@@ -56,6 +56,10 @@ const f = de.children.fields
         <dt class="text-xs text-gray-500">{{ f.allergiesText }}</dt>
         <dd class="whitespace-pre-line">{{ child.health.allergies || de.children.noValue }}</dd>
       </div>
+      <div class="sm:col-span-2">
+        <dt class="text-xs text-gray-500">{{ f.healthNotes }}</dt>
+        <dd class="whitespace-pre-line">{{ child.health.healthNotes || de.children.noValue }}</dd>
+      </div>
       <div>
         <dt class="text-xs text-gray-500">{{ f.pediatricianName }}</dt>
         <dd>{{ child.health.pediatricianName || de.children.noValue }}</dd>
@@ -83,6 +87,9 @@ const f = de.children.fields
         <UFormField :label="f.measlesProofDate"><DateTextInput :label="f.measlesProofDate" v-model="form.measlesProofDate" class="w-full" /></UFormField>
         <UFormField :label="f.infectionBriefingDate"><DateTextInput :label="f.infectionBriefingDate" v-model="form.infectionBriefingDate" class="w-full" /></UFormField>
         <UFormField :label="f.allergiesText" class="sm:col-span-2"><UTextarea v-model="form.allergies" :rows="3" maxlength="2000" class="w-full" /></UFormField>
+        <UFormField :label="f.healthNotes" class="sm:col-span-2">
+          <UTextarea v-model="form.healthNotes" :rows="3" maxlength="2000" :placeholder="f.healthNotesPlaceholder" class="w-full" />
+        </UFormField>
         <UFormField :label="f.pediatricianName"><UInput v-model="form.pediatricianName" maxlength="200" class="w-full" /></UFormField>
         <UFormField :label="f.pediatricianPhone"><UInput v-model="form.pediatricianPhone" type="tel" maxlength="50" class="w-full" /></UFormField>
         <UFormField :label="f.healthInsurance"><UInput v-model="form.healthInsurance" maxlength="200" class="w-full" /></UFormField>

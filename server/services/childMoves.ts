@@ -89,7 +89,7 @@ function documentTypesFor(db: Db, sourceFacilityId: number, targetFacilityId: nu
 }
 
 const HEALTH_FIELDS = [
-  'measlesProof', 'measlesProofDate', 'infectionBriefingDate', 'allergies', 'pediatricianName', 'pediatricianPhone', 'healthInsurance',
+  'measlesProof', 'measlesProofDate', 'infectionBriefingDate', 'allergies', 'healthNotes', 'pediatricianName', 'pediatricianPhone', 'healthInsurance',
   'medications',
 ] as const
 
@@ -282,7 +282,12 @@ export function moveChildToFacility(
       facilityId: targetFacilityId, facilitySince: today,
       lastName: source.lastName, firstName: source.firstName, birthDate: source.birthDate, gender: source.gender, address: source.address,
       birthPlace: source.birthPlace, nationality: source.nationality, secondNationality: source.secondNationality,
-      parentsStatus: source.parentsStatus, familyLanguage: source.familyLanguage,
+      denomination: source.denomination, originCountry: source.originCountry, livesWith: source.livesWith, registeredOn: source.registeredOn,
+      careRequest: source.careRequest, familyLanguage: source.familyLanguage, secondFamilyLanguage: source.secondFamilyLanguage,
+      cityDistrict: source.cityDistrict,
+      parentsStatus: source.parentsStatus, siblingsTotal: source.siblingsTotal, siblingsHere: source.siblingsHere,
+      parentFromAbroad: source.parentFromAbroad, familyNote: source.familyNote,
+      familyUpdatedAt: source.familyUpdatedAt, familyUpdatedBy: source.familyUpdatedBy,
       entryDate: source.entryDate, plannedEntryDate: source.plannedEntryDate, admissionStatus: source.admissionStatus,
       waitlistedOn: source.waitlistedOn, infoMeetingDate: source.infoMeetingDate, schoolStartDate: source.schoolStartDate,
       primarySchool: source.primarySchool, schoolDistrict: source.schoolDistrict, note: source.note, leftOn: newLeftOn,

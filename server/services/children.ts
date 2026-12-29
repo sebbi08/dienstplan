@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, isNull, or } from 'drizzle-orm'
 import {
-  CHILD_GENDERS, PARENTS_STATUSES, ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, neverStarted, normalizedNationalities, purgeDate,
-  recordStart,
+  CHILD_GENDERS, ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, neverStarted, normalizedLanguages, normalizedNationalities,
+  purgeDate, recordStart,
 } from '../../shared/domain/children'
 import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
@@ -27,6 +27,7 @@ import { assertCareType } from './careTypes'
 import { accidentHoldOf, childAccidentDays, childRecordPurgeDate } from './childAccidentRetention'
 import { answerParentsOf, answersOf, answersSinceOf, consentHistoryOf, consentQuestionsOf, recordQuestions, saveAnswers } from './childConsents'
 import { listContacts } from './childContacts'
+import { familyOf } from './childFamily'
 import { listOverviewSheets } from './childOverviewSheets'
 import { checkedFutureSchool, contactForFacility, schoolNameOf, schoolNames, withProviderSchools } from './contacts'
 import { listDocuments } from './childDocuments'
@@ -98,6 +99,7 @@ export function listChildren(
     entryDate: row.entryDate,
     plannedEntryDate: row.plannedEntryDate,
     hasAllergies: row.allergies.trim() !== '',
+    hasHealthNotes: row.healthNotes.trim() !== '',
     hasMedications: row.medications.trim() !== '',
     contactBans: bans.filter(contact => contact.childId === row.id).map(contact => ({ name: contact.name, note: contact.contactBanNote })),
   }))
@@ -151,12 +153,16 @@ export function listPlanned(db: Db, viewer: ChildViewer, today: IsoDate): Planne
   }
 }
 
-type RestrictedMaster = Pick<ChildRow, 'birthPlace' | 'nationality' | 'secondNationality' | 'parentsStatus'>
-const restrictedOf = ({ birthPlace, nationality, secondNationality, parentsStatus }: RestrictedMaster): RestrictedMaster =>
-  ({ birthPlace, nationality, secondNationality, parentsStatus })
+type RestrictedMaster = Pick<ChildRow, 'birthPlace' | 'nationality' | 'secondNationality' | 'denomination' | 'originCountry' | 'livesWith'
+  | 'registeredOn' | 'careRequest'>
+const NO_RESTRICTED: RestrictedMaster = {
+  birthPlace: '', nationality: '', secondNationality: '', denomination: '', originCountry: '', livesWith: '', registeredOn: null, careRequest: '',
+}
+const RESTRICTED_KEYS = Object.keys(NO_RESTRICTED) as (keyof RestrictedMaster)[]
+const restrictedOf = (row: RestrictedMaster) => Object.fromEntries(RESTRICTED_KEYS.map(key => [key, row[key]])) as unknown as RestrictedMaster
 
 /**
- * The master data as the viewer may see it (Geburtsort, Staatsangehörigkeit and „Eltern sind“ only with
+ * The master data as the viewer may see it (Geburtsort, Staatsangehörigkeit … `RESTRICTED_KEYS` only with
  * `seesRestrictedMaster`, else without these keys); keyEducatorId is the effective one (null when the person left or is no
  * longer in the facility).
  */
@@ -164,6 +170,7 @@ function masterOf(row: ChildRow, keyEducatorId: number | null, viewer: ChildView
   return {
     lastName: row.lastName, firstName: row.firstName, birthDate: row.birthDate, gender: row.gender, address: row.address,
     ...(seesRestrictedMaster(viewer) && restrictedOf(row)), familyLanguage: row.familyLanguage,
+    secondFamilyLanguage: row.secondFamilyLanguage, cityDistrict: row.cityDistrict,
     groupId: row.groupId, careTypeId: row.careTypeId, entryDate: row.entryDate, plannedEntryDate: row.plannedEntryDate,
     admissionStatus: row.admissionStatus, waitlistedOn: row.waitlistedOn, infoMeetingDate: row.infoMeetingDate, schoolStartDate: row.schoolStartDate, primarySchool: row.primarySchool,
     schoolDistrict: row.schoolDistrict, keyEducatorId, note: row.note, futureSchoolContactId: row.futureSchoolContactId,
@@ -173,7 +180,7 @@ function masterOf(row: ChildRow, keyEducatorId: number | null, viewer: ChildView
 function healthOf(row: ChildRow): ChildHealthInput {
   return {
     measlesProof: row.measlesProof, measlesProofDate: row.measlesProofDate,
-    infectionBriefingDate: row.infectionBriefingDate, allergies: row.allergies,
+    infectionBriefingDate: row.infectionBriefingDate, allergies: row.allergies, healthNotes: row.healthNotes,
     pediatricianName: row.pediatricianName, pediatricianPhone: row.pediatricianPhone, healthInsurance: row.healthInsurance,
     medications: row.medications,
   }
@@ -206,7 +213,7 @@ export function getChild(
 ): ChildRecordDto {
   const row = readableChild(db, viewer, id, today)
   const status = childStatus(row, today)
-  const stampUsers = [row.masterUpdatedBy, row.contactsUpdatedBy, row.healthUpdatedBy, row.consentsUpdatedBy]
+  const stampUsers = [row.masterUpdatedBy, row.familyUpdatedBy, row.contactsUpdatedBy, row.healthUpdatedBy, row.consentsUpdatedBy]
     .filter((userId): userId is number => userId !== null)
   const usernames = new Map(stampUsers.length === 0 ? [] : db.select({ id: users.id, username: users.username }).from(users)
     .where(inArray(users.id, stampUsers)).all().map(user => [user.id, user.username]))
@@ -236,7 +243,9 @@ export function getChild(
     consentParents: answerParentsOf(db, [row.id]).get(row.id)!,
     consentSince: answersSinceOf(db, row.id),
     consentHistory: consentHistoryOf(db, row.id),
-    contacts: listContacts(db, row.id),
+    contacts: listContacts(db, row.id, viewer),
+    // Not among the stamps: everyone else must not even learn that something was entered.
+    family: seesRestrictedMaster(viewer) ? { ...familyOf(row), stamp: stampOf(row.familyUpdatedAt, row.familyUpdatedBy) } : null,
     stamps: {
       master: stampOf(row.masterUpdatedAt, row.masterUpdatedBy),
       contacts: stampOf(row.contactsUpdatedAt, row.contactsUpdatedBy),
@@ -281,21 +290,19 @@ function assertSchoolStartRight(actor: ChildActor, input: IsoDate | null, stored
 }
 
 /**
- * Geburtsort, Staatsangehörigkeit and „Eltern sind“ as they are to be stored: what is left out stays (`stored`). Sending
+ * The restricted master data (`RESTRICTED_KEYS`) as they are to be stored: what is left out stays (`stored`). Sending
  * any of them without `seesRestrictedMaster` is refused whatever the value (403 forbidden, as for the employees'
  * sensitive data): nothing is saved, and the answer does not tell whether a guess was right.
  */
 function restrictedMaster(actor: ChildActor, input: Partial<ChildMasterInput>, stored: RestrictedMaster): RestrictedMaster {
-  const { birthPlace, nationality, secondNationality, parentsStatus } = input
-  if ([birthPlace, nationality, secondNationality, parentsStatus].every(value => value === undefined)) return restrictedOf(stored)
+  if (RESTRICTED_KEYS.every(key => input[key] === undefined)) return restrictedOf(stored)
   if (!seesRestrictedMaster(actor)) throw new ServiceError(403, 'forbidden')
-  if (parentsStatus != null && !(PARENTS_STATUSES as readonly string[]).includes(parentsStatus)) {
-    throw new ServiceError(400, 'child_parents_status_invalid')
-  }
+  const text = (key: Exclude<keyof RestrictedMaster, 'registeredOn'>) => (input[key] ?? stored[key]).trim()
   return {
-    birthPlace: (birthPlace ?? stored.birthPlace).trim(),
-    ...normalizedNationalities(nationality ?? stored.nationality, secondNationality ?? stored.secondNationality),
-    parentsStatus: parentsStatus === undefined ? stored.parentsStatus : parentsStatus,
+    ...normalizedNationalities(text('nationality'), text('secondNationality')),
+    birthPlace: text('birthPlace'), denomination: text('denomination'), originCountry: text('originCountry'), livesWith: text('livesWith'),
+    registeredOn: input.registeredOn === undefined ? stored.registeredOn : checkedDate(input.registeredOn),
+    careRequest: text('careRequest'),
   }
 }
 
@@ -346,7 +353,7 @@ function checkedMaster(
  * A new child of the facility with the start entry of its group history; returns its id. Without a school start the
  * computed one counts (nothing is stored, so it follows later changes of cutoff or birth date); only Träger and Leitung
  * may enter one (403 school_start_managers_only, see `assertSchoolStartRight`), and only those who see them Geburtsort,
- * Staatsangehörigkeit and „Eltern sind“ (403 forbidden, see `restrictedMaster`). A record the automatic
+ * Staatsangehörigkeit … (403 forbidden, see `restrictedMaster`). A record the automatic
  * leaving would take at its next run is not created (409 would_deregister, see `guardAgainstLeaving`). A person with
  * group rights creates it only in a group they may write in: 403 group_read_only for a read-only group, 404
  * group_not_found for a hidden one. `leavingChecked`: the caller checks the automatic leaving itself, once for many new
@@ -364,8 +371,9 @@ export function createChild(
     ...checkedMaster(db, facilityId, input, today),
     // Left out: keine Angabe.
     gender: input.gender ?? null,
-    familyLanguage: (input.familyLanguage ?? '').trim(),
-    ...restrictedMaster(actor, input, { birthPlace: '', nationality: '', secondNationality: '', parentsStatus: null }),
+    ...normalizedLanguages(input.familyLanguage ?? '', input.secondFamilyLanguage ?? ''),
+    cityDistrict: (input.cityDistrict ?? '').trim(),
+    ...restrictedMaster(actor, input, NO_RESTRICTED),
     futureSchoolContactId: checkedFutureSchool(db, facilityId, input.futureSchoolContactId ?? null, null, withProviderSchools(actor)),
   }
   return db.transaction((tx) => {
@@ -383,7 +391,7 @@ export function createChild(
  * Saves the master data. Only Träger and Leitung change the school start: everyone else leaves it out (the stored one
  * stays) or sends the stored one (403 school_start_managers_only for another value, clearing included). A child that has already started (active) cannot become a Vormerkung any more
  * (400 waitlist_after_start); one that becomes a Vormerkung loses its planned group change. Geburtsort,
- * Staatsangehörigkeit and „Eltern sind“ stay as stored when left out, and are refused from anyone who may not see them
+ * Staatsangehörigkeit … (`RESTRICTED_KEYS`) stay as stored when left out, and are refused from anyone who may not see them
  * (`restrictedMaster`).
  *
  * Another group than the one the form was loaded with (`baseGroupId`; left out: the stored one) is a direct group
@@ -410,11 +418,13 @@ export function updateChildMaster(
   const {
     baseGroupId = storedGroupId, schoolStartDate = row.schoolStartDate, futureSchoolContactId = row.futureSchoolContactId,
     // Left out (a page from before the field): the stored „Geschlecht“ stays.
-    gender = row.gender, familyLanguage = row.familyLanguage, ...rest
+    gender = row.gender, familyLanguage = row.familyLanguage, secondFamilyLanguage = row.secondFamilyLanguage,
+    cityDistrict = row.cityDistrict, ...rest
   } = input
   assertSchoolStartRight(actor, schoolStartDate, row.schoolStartDate)
   const fields = {
-    ...rest, schoolStartDate, gender, familyLanguage: familyLanguage.trim(), ...restrictedMaster(actor, input, row),
+    ...rest, schoolStartDate, gender, ...normalizedLanguages(familyLanguage, secondFamilyLanguage), cityDistrict: cityDistrict.trim(),
+    ...restrictedMaster(actor, input, row),
     futureSchoolContactId: checkedFutureSchool(db, facilityId, futureSchoolContactId, row.futureSchoolContactId, withProviderSchools(actor)),
   }
   const groupChosen = fields.groupId !== baseGroupId
@@ -459,7 +469,7 @@ export function adoptDistrictSchool(
 }
 
 /**
- * Saves the health section. The Kinderarzt, the Krankenkasse and the medications are only changed when given (a page from before they
+ * Saves the health section. The Gesundheitshinweise, the Kinderarzt, the Krankenkasse and the medications are only changed when given (a page from before they
  * existed sends neither); the other fields always.
  */
 export function updateChildHealth(
@@ -473,6 +483,7 @@ export function updateChildHealth(
     measlesProofDate: checkedDate(input.measlesProofDate),
     infectionBriefingDate: checkedDate(input.infectionBriefingDate),
     allergies: input.allergies.trim(),
+    ...(input.healthNotes !== undefined && { healthNotes: input.healthNotes.trim() }),
     ...(input.pediatricianName !== undefined && { pediatricianName: input.pediatricianName.trim() }),
     ...(input.pediatricianPhone !== undefined && { pediatricianPhone: input.pediatricianPhone.trim() }),
     ...(input.healthInsurance !== undefined && { healthInsurance: input.healthInsurance.trim() }),

@@ -99,18 +99,30 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     expect(questionId(db, 1, 'photosDisplay')).toBeGreaterThan(0)
   })
 
-  it('prints Geburtsort, Staatsangehörigkeit and „Eltern sind“ only for Leitung and Träger, the Familiensprache for everyone', () => {
-    db.update(children).set({ birthPlace: 'GEHEIM-Ort', nationality: 'GEHEIM-Land', secondNationality: 'türkisch', parentsStatus: 'widowed', familyLanguage: 'Türkisch' })
-      .where(eq(children.id, childId)).run()
+  it('prints the leaders-only values, „Familie“ and the details of the Bezugspersonen only for Leitung and Träger, the rest for everyone', () => {
+    db.update(children).set({
+      birthPlace: 'GEHEIM-Ort', nationality: 'GEHEIM-Land', secondNationality: 'türkisch', parentsStatus: 'widowed', familyLanguage: 'Türkisch',
+      secondFamilyLanguage: 'Deutsch', cityDistrict: 'Neckarau', livesWith: 'GEHEIM-Vater', registeredOn: '2020-02-03', familyNote: 'GEHEIM-Familie',
+      healthNotes: 'Brille',
+    }).where(eq(children.id, childId)).run()
+    addContact(db, leitung, 1, childId, person({ name: 'Mutter Anna', address: 'GEHEIM-Weg', birthDate: '1990-05-06' }), TODAY, NOW)
     for (const viewer of [leitung, traeger]) {
-      expect(childPrintSheet(db, viewer, childId, ALL, TODAY, NOW).master).toMatchObject({
-        familyLanguage: 'Türkisch', restricted: { birthPlace: 'GEHEIM-Ort', nationalities: ['GEHEIM-Land', 'türkisch'], parentsStatus: 'widowed' },
+      const sheet = childPrintSheet(db, viewer, childId, ALL, TODAY, NOW)
+      expect(sheet.master).toMatchObject({
+        familyLanguages: ['Türkisch', 'Deutsch'], cityDistrict: 'Neckarau',
+        restricted: { birthPlace: 'GEHEIM-Ort', nationalities: ['GEHEIM-Land', 'türkisch'], livesWith: 'GEHEIM-Vater', registeredOn: '2020-02-03' },
       })
+      expect(sheet.family).toEqual({ parentsStatus: 'widowed', siblingsTotal: null, siblingsHere: null, parentFromAbroad: null, familyNote: 'GEHEIM-Familie' })
+      expect(sheet.contacts!.find(contact => contact.name === 'Mutter Anna')!.details).toMatchObject({ address: 'GEHEIM-Weg', birthDate: '1990-05-06' })
+      expect(childPrintSheet(db, viewer, childId, ['master'], TODAY, NOW).family).toBeNull()
     }
     const lead = asChildViewer(addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina')))
     const sheet = childPrintSheet(db, lead, childId, ALL, TODAY, NOW)
-    expect(sheet.master).toMatchObject({ familyLanguage: 'Türkisch', restricted: null })
-    for (const secret of ['GEHEIM', 'türkisch', 'widowed']) expect(JSON.stringify(sheet), secret).not.toContain(secret)
+    expect(sheet.master).toMatchObject({ familyLanguages: ['Türkisch', 'Deutsch'], cityDistrict: 'Neckarau', restricted: null })
+    expect(sheet.health).toMatchObject({ healthNotes: 'Brille' })
+    expect(sheet.family).toBeNull()
+    expect(sheet.contacts!.every(contact => contact.details === null)).toBe(true)
+    for (const secret of ['GEHEIM', 'türkisch', 'widowed', '1990-05-06', '2020-02-03']) expect(JSON.stringify(sheet), secret).not.toContain(secret)
   })
 
   it('sends only the chosen sections (the others null), the contact bans always', () => {
@@ -150,7 +162,7 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     const sheet = childPrintSheet(db, leitung, childId, ALL, TODAY, NOW) as unknown as Record<string, unknown>
     for (const key of ['documents', 'meetings', 'developmentDoc', 'forms', 'stamps']) expect(sheet, key).not.toHaveProperty(key)
     expect(Object.keys(sheet).sort()).toEqual([
-      'birthDate', 'consents', 'contactBans', 'contacts', 'facilityName', 'firstName', 'health', 'lastName', 'master', 'notes', 'printedAt',
+      'birthDate', 'consents', 'contactBans', 'contacts', 'facilityName', 'family', 'firstName', 'health', 'lastName', 'master', 'notes', 'printedAt',
       'printedBy', 'school', 'sections', 'status',
     ])
   })

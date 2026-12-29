@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_CONSENT_QUESTIONS } from '../../shared/domain/childConsents'
-import type { ChildMasterInput, ChildContactInput, ChildHealthInput } from '../../shared/types/api'
+import type { ChildContactDetails, ChildFamilyInput, ChildMasterInput, ChildContactInput, ChildHealthInput } from '../../shared/types/api'
 import type { Db } from '../../server/db/client'
 import { createCareType } from '../../server/services/careTypes'
-import { addContact } from '../../server/services/childContacts'
+import { addContact, updateContact } from '../../server/services/childContacts'
+import { updateChildFamily } from '../../server/services/childFamily'
 import { setSchoolCutoff } from '../../server/services/schoolChildren'
 import { computedSchoolStart } from '../../shared/domain/schoolStart'
 import {
   childSchoolCutoff, createChild, getChild, listBirthdays, listChildren, updateChildConsents, updateChildHealth, updateChildMaster,
 } from '../../server/services/children'
 import type { ChildActor } from '../../server/lib/childViewer'
-import { childCreateSchema, childHealthSchema, childMasterSchema } from '../../server/schemas'
+import { childContactSchema, childCreateSchema, childFamilySchema, childHealthSchema, childMasterSchema } from '../../server/schemas'
 import { answers, questionId } from '../helpers/consents'
 import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, errorCode } from '../helpers/fixtures'
 
@@ -29,7 +30,7 @@ const contact = (overrides: Partial<ChildContactInput> = {}): ChildContactInput 
 })
 
 const EMPTY_HEALTH: ChildHealthInput = {
-  measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
+  measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '', healthNotes: '',
   pediatricianName: '', pediatricianPhone: '', healthInsurance: '', medications: '',
 }
 
@@ -157,7 +158,7 @@ describe('child records', () => {
       const record = getChild(db, admin, id, TODAY)
       expect(record.master).toMatchObject({ firstName: 'Lea', address: 'Weg 1' })
       expect(record.health).toEqual({
-        measlesProof: true, measlesProofDate: '2025-05-01', infectionBriefingDate: '2025-06-01', allergies: 'Nüsse',
+        measlesProof: true, measlesProofDate: '2025-05-01', infectionBriefingDate: '2025-06-01', allergies: 'Nüsse', healthNotes: '',
         pediatricianName: 'Dr. Sommer, Praxis am Park', pediatricianPhone: '0621 12345', healthInsurance: 'AOK', medications: 'Fiebersaft 5 ml ab 39 °C',
       })
       expect(record.consents).toEqual({
@@ -193,11 +194,22 @@ describe('child records', () => {
       for (const gender of ['female', 'Mädchen', '', 1]) expect(childMasterSchema.safeParse({ ...body, gender }).success, String(gender)).toBe(false)
     })
 
-    describe('Geburtsort, Staatsangehörigkeit, Familiensprache and „Eltern sind“', () => {
-      const RESTRICTED = ['birthPlace', 'nationality', 'secondNationality', 'parentsStatus'] as const
+    describe('the voluntary data: Stammdaten, „Familie“ and the details of the Bezugspersonen', () => {
+      const RESTRICTED = [
+        'birthPlace', 'nationality', 'secondNationality', 'denomination', 'originCountry', 'livesWith', 'registeredOn', 'careRequest',
+      ] as const
       const filled = (): Partial<ChildMasterInput> => ({
-        birthPlace: ' Mannheim ', nationality: ' deutsch ', secondNationality: 'türkisch', familyLanguage: ' Türkisch ', parentsStatus: 'separated',
+        birthPlace: ' Mannheim ', nationality: ' deutsch ', secondNationality: 'türkisch', familyLanguage: ' Türkisch ', secondFamilyLanguage: 'Deutsch',
+        cityDistrict: ' Neckarau ', denomination: ' evangelisch ', originCountry: 'Türkei ', livesWith: ' beim Vater', registeredOn: '2025-02-03',
+        careRequest: ' möglichst bis 15 Uhr ',
       })
+      const family = (overrides: Partial<ChildFamilyInput> = {}): ChildFamilyInput => ({
+        parentsStatus: 'separated', siblingsTotal: 2, siblingsHere: 1, parentFromAbroad: true, familyNote: ' Oma hilft ', ...overrides,
+      })
+      const details: ChildContactDetails = {
+        salutation: 'Frau', title: 'Dr.', address: 'Weg 2\n68159 Mannheim', birthDate: '1990-05-06', denomination: 'evangelisch',
+        nationality: 'deutsch', occupation: 'Ärztin',
+      }
       /** The same person at the tablet (Leitung included). */
       const atTablet = (actor: ChildActor): ChildActor => ({ ...actor, onTablet: true })
       const staff = () => {
@@ -207,40 +219,92 @@ describe('child records', () => {
 
       it('stores them trimmed, keine Angabe by default, and keeps what a save leaves out', () => {
         const unset = getChild(db, admin, createChild(db, admin, 1, master(), NOW), TODAY).master
-        expect(unset).toMatchObject({ birthPlace: '', nationality: '', secondNationality: '', familyLanguage: '', parentsStatus: null })
+        expect(unset).toMatchObject({
+          birthPlace: '', nationality: '', secondNationality: '', familyLanguage: '', secondFamilyLanguage: '', cityDistrict: '', denomination: '',
+          originCountry: '', livesWith: '', registeredOn: null, careRequest: '',
+        })
         const id = createChild(db, admin, 1, master(filled()), NOW)
-        const stored = { birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', familyLanguage: 'Türkisch', parentsStatus: 'separated' }
+        const stored = {
+          birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', familyLanguage: 'Türkisch', secondFamilyLanguage: 'Deutsch',
+          cityDistrict: 'Neckarau', denomination: 'evangelisch', originCountry: 'Türkei', livesWith: 'beim Vater', registeredOn: '2025-02-03',
+          careRequest: 'möglichst bis 15 Uhr',
+        }
         expect(getChild(db, admin, id, TODAY).master).toMatchObject(stored)
         updateChildMaster(db, admin, 1, id, master({ note: 'alt' }), TODAY, NOW)
         expect(getChild(db, admin, id, TODAY).master).toMatchObject({ ...stored, note: 'alt' })
         // Emptied on purpose: keine Angabe; the second Staatsangehörigkeit moves up, the same one twice is one.
-        updateChildMaster(db, admin, 1, id, master({ birthPlace: '', nationality: ' ', familyLanguage: '', parentsStatus: null }), TODAY, NOW)
-        expect(getChild(db, admin, id, TODAY).master)
-          .toMatchObject({ birthPlace: '', nationality: 'türkisch', secondNationality: '', familyLanguage: '', parentsStatus: null })
+        updateChildMaster(db, admin, 1, id, master({ birthPlace: '', nationality: ' ', familyLanguage: '', registeredOn: null, livesWith: '' }), TODAY, NOW)
+        expect(getChild(db, admin, id, TODAY).master).toMatchObject({
+          birthPlace: '', nationality: 'türkisch', secondNationality: '', familyLanguage: 'Deutsch', secondFamilyLanguage: '', registeredOn: null,
+          livesWith: '', denomination: 'evangelisch',
+        })
         updateChildMaster(db, admin, 1, id, master({ secondNationality: 'Türkisch' }), TODAY, NOW)
         expect(getChild(db, admin, id, TODAY).master).toMatchObject({ nationality: 'türkisch', secondNationality: '' })
-        expect(errorCode(() => updateChildMaster(db, admin, 1, id, master({ parentsStatus: 'ledig' as never }), TODAY, NOW))).toBe('child_parents_status_invalid')
+        expect(errorCode(() => updateChildMaster(db, admin, 1, id, master({ registeredOn: '2026-02-30' }), TODAY, NOW))).toBe('invalid_date')
+      })
+
+      it('stores „Familie“ with its own stamp; left out stays, a wrong value is refused', () => {
+        const id = createChild(db, admin, 1, master(), NOW)
+        expect(getChild(db, admin, id, TODAY).family).toEqual({
+          parentsStatus: null, siblingsTotal: null, siblingsHere: null, parentFromAbroad: null, familyNote: '', stamp: { updatedAt: null, updatedBy: null },
+        })
+        updateChildFamily(db, admin, 1, id, family(), TODAY, NOW)
+        updateChildFamily(db, admin, 1, id, { siblingsTotal: 0 }, TODAY, NOW)
+        expect(getChild(db, admin, id, TODAY).family).toEqual({
+          ...family({ siblingsTotal: 0, familyNote: 'Oma hilft' }), stamp: { updatedAt: NOW.toISOString(), updatedBy: 'leitung' },
+        })
+        expect(errorCode(() => updateChildFamily(db, admin, 1, id, { parentsStatus: 'ledig' as never }, TODAY, NOW))).toBe('child_parents_status_invalid')
+        for (const count of [-1, 31, 1.5]) {
+          expect(errorCode(() => updateChildFamily(db, admin, 1, id, { siblingsHere: count }, TODAY, NOW)), String(count)).toBe('child_siblings_invalid')
+        }
+        expect(errorCode(() => updateChildFamily(db, admin, addFacility(db, 'Krippe'), id, family(), TODAY, NOW))).toBe('child_not_found')
+      })
+
+      it('stores the details of a Bezugsperson; left out they stay, wrong dates are refused', () => {
+        const id = createChild(db, admin, 1, master(), NOW)
+        const plain = addContact(db, admin, 1, id, contact(), TODAY, NOW)
+        expect(getChild(db, admin, id, TODAY).contacts[0]).toMatchObject({ salutation: '', title: '', address: '', birthDate: null, occupation: '' })
+        updateContact(db, admin, 1, plain, contact({ ...details, title: ' Dr. ' }), TODAY, NOW)
+        updateContact(db, admin, 1, plain, contact({ phoneHome: '1' }), TODAY, NOW)
+        expect(getChild(db, admin, id, TODAY).contacts[0]).toMatchObject({ ...details, phoneHome: '1' })
+        expect(errorCode(() => updateContact(db, admin, 1, plain, contact({ birthDate: '1990-02-30' }), TODAY, NOW))).toBe('invalid_date')
+        expect(errorCode(() => updateContact(db, admin, 1, plain, contact({ birthDate: '2026-10-10' }), TODAY, NOW))).toBe('birth_date_in_future')
       })
 
       it('changes nothing else: Bezugspersonen keep Sorgerecht and Abholen whatever „Eltern sind“ says', () => {
-        const id = createChild(db, admin, 1, master({ parentsStatus: 'married' }), NOW)
+        const id = createChild(db, admin, 1, master(), NOW)
         addContact(db, admin, 1, id, contact(), TODAY, NOW)
         const before = getChild(db, admin, id, TODAY).contacts
-        updateChildMaster(db, admin, 1, id, master({ parentsStatus: 'divorced' }), TODAY, NOW)
+        updateChildFamily(db, admin, 1, id, family({ parentsStatus: 'divorced' }), TODAY, NOW)
         expect(getChild(db, admin, id, TODAY).contacts).toEqual(before)
       })
 
       it('sends the restricted ones only to Leitung and Träger in the office – never to others, never at the tablet', () => {
-        const id = createChild(db, admin, 1, master({ ...filled(), birthPlace: 'GEHEIM-Ort', nationality: 'GEHEIM-Land', secondNationality: 'GEHEIM-Zwei' }), NOW)
+        const id = createChild(db, admin, 1, master({
+          ...filled(), birthPlace: 'GEHEIM-Ort', nationality: 'GEHEIM-Land', secondNationality: 'GEHEIM-Zwei', denomination: 'GEHEIM-Konfession',
+          originCountry: 'GEHEIM-Herkunft', livesWith: 'GEHEIM-Vater', registeredOn: '2025-02-03', careRequest: 'GEHEIM-Wunsch',
+        }), NOW)
+        updateChildFamily(db, admin, 1, id, family({ familyNote: 'GEHEIM-Familie' }), TODAY, NOW)
+        addContact(db, admin, 1, id, contact({
+          salutation: 'GEHEIM-Anrede', title: 'GEHEIM-Titel', address: 'GEHEIM-Weg', birthDate: '1990-05-06', denomination: 'GEHEIM', nationality: 'GEHEIM',
+          occupation: 'GEHEIM-Beruf',
+        }), TODAY, NOW)
         const provider = asChildViewer(addUser(db, 'traeger', 'provider'))
-        for (const viewer of [admin, provider]) expect(getChild(db, viewer, id, TODAY).master).toMatchObject({ nationality: 'GEHEIM-Land', parentsStatus: 'separated' })
+        for (const viewer of [admin, provider]) {
+          const record = getChild(db, viewer, id, TODAY)
+          expect(record.master).toMatchObject({ nationality: 'GEHEIM-Land', livesWith: 'GEHEIM-Vater' })
+          expect(record.family).toMatchObject({ parentsStatus: 'separated', familyNote: 'GEHEIM-Familie' })
+          expect(record.contacts[0]).toMatchObject({ address: 'GEHEIM-Weg', birthDate: '1990-05-06' })
+        }
         const lead = asChildViewer(addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina')))
         for (const viewer of [lead, staff(), atTablet(lead), atTablet(admin), atTablet(provider)]) {
           const record = getChild(db, viewer, id, TODAY)
-          expect(record.master.familyLanguage).toBe('Türkisch')
+          expect(record.master).toMatchObject({ familyLanguage: 'Türkisch', secondFamilyLanguage: 'Deutsch', cityDistrict: 'Neckarau' })
           for (const key of RESTRICTED) expect(record.master, key).not.toHaveProperty(key)
+          expect(record.family).toBeNull()
+          for (const key of Object.keys(details)) expect(record.contacts[0], key).not.toHaveProperty(key)
           const all = JSON.stringify([record, listChildren(db, 1, 'active', TODAY, viewer)])
-          for (const secret of ['GEHEIM', 'separated', 'getrennt lebend']) expect(all, secret).not.toContain(secret)
+          for (const secret of ['GEHEIM', 'separated', 'getrennt lebend', '2025-02-03', '1990-05-06', 'siblings']) expect(all, secret).not.toContain(secret)
         }
       })
 
@@ -253,7 +317,8 @@ describe('child records', () => {
           expect(getChild(db, admin, id, TODAY).master).toEqual({ ...before, note: actor.name, familyLanguage: 'Kurdisch' })
           // Also the stored value itself is refused: the answer never says whether a guess was right.
           const sent: Partial<ChildMasterInput>[] = [
-            { birthPlace: 'Köln' }, { nationality: 'deutsch' }, { nationality: '' }, { secondNationality: '' }, { parentsStatus: null }, { parentsStatus: 'married' },
+            { birthPlace: 'Köln' }, { nationality: 'deutsch' }, { nationality: '' }, { secondNationality: '' }, { denomination: '' }, { originCountry: 'Türkei' },
+            { livesWith: '' }, { registeredOn: null }, { registeredOn: '2025-02-03' }, { careRequest: '' },
           ]
           for (const values of sent) {
             expect(errorCode(() => updateChildMaster(db, actor, 1, id, master({ note: 'x', ...values }), TODAY, NOW)), JSON.stringify(values)).toBe('forbidden')
@@ -262,15 +327,36 @@ describe('child records', () => {
         }
       })
 
+      it('keeps „Familie“ and the contact details likewise, and refuses them from everyone else', () => {
+        const id = createChild(db, admin, 1, master(), NOW)
+        updateChildFamily(db, admin, 1, id, family(), TODAY, NOW)
+        const person = addContact(db, admin, 1, id, contact(details), TODAY, NOW)
+        const before = getChild(db, admin, id, TODAY)
+        for (const actor of [staff(), atTablet(admin)]) {
+          expect(errorCode(() => updateChildFamily(db, actor, 1, id, family(), TODAY, NOW))).toBe('forbidden')
+          updateContact(db, actor, 1, person, contact({ note: actor.name }), TODAY, NOW)
+          expect(getChild(db, admin, id, TODAY).contacts[0]).toEqual({ ...before.contacts[0], note: actor.name })
+          for (const values of [{ salutation: '' }, { address: 'Weg 2' }, { birthDate: null }, { occupation: 'x' }] as Partial<ChildContactDetails>[]) {
+            expect(errorCode(() => updateContact(db, actor, 1, person, contact(values), TODAY, NOW)), JSON.stringify(values)).toBe('forbidden')
+            expect(errorCode(() => addContact(db, actor, 1, id, contact(values), TODAY, NOW)), JSON.stringify(values)).toBe('forbidden')
+          }
+        }
+        expect(getChild(db, admin, id, TODAY).family).toEqual(before.family)
+        expect(getChild(db, admin, id, TODAY).contacts).toHaveLength(1)
+      })
+
       it('is optional in the routes\' schemas and limited in length', () => {
         const body = { ...master(), baseGroupId: null }
-        for (const key of [...RESTRICTED, 'familyLanguage'] as const) expect(childMasterSchema.parse(body)[key]).toBeUndefined()
-        expect(childCreateSchema.parse({ ...master(), ...filled() })).toMatchObject({ nationality: ' deutsch ', parentsStatus: 'separated' })
-        for (const key of ['birthPlace', 'nationality', 'secondNationality', 'familyLanguage']) {
+        for (const key of [...RESTRICTED, 'familyLanguage', 'secondFamilyLanguage', 'cityDistrict'] as const) expect(childMasterSchema.parse(body)[key]).toBeUndefined()
+        expect(childCreateSchema.parse({ ...master(), ...filled() })).toMatchObject({ nationality: ' deutsch ', registeredOn: '2025-02-03' })
+        expect(childContactSchema.parse(contact())).not.toHaveProperty('address')
+        for (const wrong of [{ parentsStatus: 'verheiratet' }, { siblingsTotal: 31 }, { siblingsHere: 1.5 }, { parentFromAbroad: 'ja' }]) {
+          expect(childFamilySchema.safeParse({ ...family(), ...wrong }).success, JSON.stringify(wrong)).toBe(false)
+        }
+        for (const key of ['birthPlace', 'nationality', 'secondNationality', 'familyLanguage', 'secondFamilyLanguage', 'cityDistrict', 'denomination', 'originCountry']) {
           expect(childMasterSchema.safeParse({ ...body, [key]: 'x'.repeat(100) }).success, key).toBe(true)
           expect(childMasterSchema.safeParse({ ...body, [key]: 'x'.repeat(101) }).success, key).toBe(false)
         }
-        for (const parentsStatus of ['verheiratet', '', 1]) expect(childMasterSchema.safeParse({ ...body, parentsStatus }).success).toBe(false)
       })
     })
 
@@ -290,6 +376,18 @@ describe('child records', () => {
       const staff = asChildViewer(addUser(db, 'mia', 'observer', addEmployee(db, 'Mia Mitarbeiterin')))
       for (const viewer of [admin, staff, { ...staff, onTablet: true }]) {
         expect(getChild(db, viewer, id, TODAY).health).toMatchObject({ healthInsurance: 'AOK', allergies: 'Nüsse' })
+      }
+    })
+
+    it('stores the Gesundheitshinweise for everyone who sees the allergies; a save from an older page leaves them alone', () => {
+      const id = createChild(db, admin, 1, master(), NOW)
+      updateChildHealth(db, admin, 1, id, { ...EMPTY_HEALTH, healthNotes: ' Brille ' }, TODAY, NOW)
+      const { healthNotes: _, ...older } = EMPTY_HEALTH
+      updateChildHealth(db, admin, 1, id, older, TODAY, NOW)
+      const staff = asChildViewer(addUser(db, 'mia', 'observer', addEmployee(db, 'Mia Mitarbeiterin')))
+      for (const viewer of [admin, staff, { ...staff, onTablet: true }]) {
+        expect(getChild(db, viewer, id, TODAY).health.healthNotes).toBe('Brille')
+        expect(listChildren(db, 1, 'active', TODAY, viewer)).toMatchObject([{ hasHealthNotes: true, hasAllergies: false }])
       }
     })
 

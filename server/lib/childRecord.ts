@@ -13,7 +13,7 @@ import { ServiceError } from './errors'
 import { assertNotRestricted } from './restriction'
 
 export type ChildRow = typeof children.$inferSelect
-export type ChildSection = 'master' | 'contacts' | 'health' | 'consents'
+export type ChildSection = 'master' | 'family' | 'contacts' | 'health' | 'consents'
 
 /** The facility's child; another facility's or an unknown id answers 404 child_not_found. */
 export function loadChild(db: Db, facilityId: number, id: number): ChildRow {
@@ -108,6 +108,7 @@ export function sectionStamp(section: ChildSection, actorId: number, now: Date):
   const at = now.toISOString()
   switch (section) {
     case 'master': return { masterUpdatedAt: at, masterUpdatedBy: actorId }
+    case 'family': return { familyUpdatedAt: at, familyUpdatedBy: actorId }
     case 'contacts': return { contactsUpdatedAt: at, contactsUpdatedBy: actorId }
     case 'health': return { healthUpdatedAt: at, healthUpdatedBy: actorId }
     case 'consents': return { consentsUpdatedAt: at, consentsUpdatedBy: actorId }

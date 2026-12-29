@@ -62,6 +62,8 @@ const sectionClass = 'empty:hidden scroll-mt-32'
       <div :id="recordSectionId('master')" :class="sectionClass"><ChildrenChildMasterForm :child="child" :lookups="lookups" :reload="reload" /></div>
       <div :id="recordSectionId('contacts')" :class="sectionClass"><ChildrenChildContactsSection :child="child" :reload="reload" /></div>
       <div :id="recordSectionId('health')" :class="sectionClass"><ChildrenChildHealthForm :child="child" :reload="reload" /></div>
+      <!-- „Familie“: only when the server sends it (Leitung and Träger in the office). -->
+      <div :id="recordSectionId('family')" :class="sectionClass"><ChildrenChildFamilySection v-if="child.family" :child="child" :family="child.family" :reload="reload" /></div>
       <div :id="recordSectionId('notes')" :class="sectionClass"><ChildrenChildNotesSection :child="child" :lookups="lookups" :reload="reload" /></div>
       <div :id="recordSectionId('consents')" :class="sectionClass"><ChildrenChildConsentsForm :child="child" :reload="reload" /></div>
       <div :id="recordSectionId('documents')" :class="sectionClass"><ChildrenChildDocumentsSection :child="child" :reload="reload" /></div>

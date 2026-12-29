@@ -172,11 +172,14 @@ describe('upgrading a filled database through migrateDb', { timeout: 240_000 }, 
   // Columns of `children` that later migrations add (0109_contacts: the future school); the older tests leave them out.
   // (0151_child_pediatrician_medications: the Kinderarzt and the medications; 0159_review_documents: the documents list
   // of the documents marker; 0179_restriction_and_defaults: the Sperrvermerk; 0183_child_gender: the Geschlecht;
-  // 0186_child_origin: Geburtsort, Staatsangehörigkeit, „Eltern sind“ and Familiensprache; 0187: the Krankenkasse.)
+  // 0186_child_origin: Geburtsort, Staatsangehörigkeit, „Eltern sind“ and Familiensprache; 0187: the Krankenkasse;
+  // 0188_child_full_record: the other voluntary data and „Familie“.)
   const RESTRICTION_COLUMNS = ['restricted_on', 'restricted_reason', 'restricted_by']
   const LATER_CHILD_COLUMNS = [
     'future_school_contact_id', 'pediatrician_name', 'pediatrician_phone', 'medications', 'documents_review_ids', ...RESTRICTION_COLUMNS, 'gender',
     'birth_place', 'nationality', 'second_nationality', 'parents_status', 'family_language', 'health_insurance',
+    'denomination', 'origin_country', 'lives_with', 'registered_on', 'care_request', 'siblings_total', 'siblings_here', 'parent_from_abroad',
+    'family_note', 'second_family_language', 'city_district', 'health_notes', 'family_updated_at', 'family_updated_by',
   ]
   const withoutLaterChildColumns = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_CHILD_COLUMNS.includes(column))))
@@ -3375,6 +3378,25 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     })))
   })
 
+  it('0188 adds the other voluntary data, all empty, and keeps „Eltern sind“', () => {
+    const { db, sqlite } = databaseAt('0187')
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, parents_status, created_at) VALUES (1, 1, 'Sonne', 'Mia', '2022-03-04', 'married', 'now');
+      INSERT INTO child_contacts (id, child_id, name) VALUES (1, 1, 'Anna Sonne')`)
+    const before = {
+      children: sqlite.prepare('SELECT * FROM children').all() as Record<string, unknown>[],
+      contacts: sqlite.prepare('SELECT * FROM child_contacts').all() as Record<string, unknown>[],
+    }
+    migrateThrough(db, '0188')
+    expect(sqlite.prepare('SELECT * FROM children').all()).toEqual(before.children.map(row => ({
+      ...row, denomination: '', origin_country: '', lives_with: '', registered_on: null, care_request: '', siblings_total: null, siblings_here: null,
+      parent_from_abroad: null, family_note: '', second_family_language: '', city_district: '', health_notes: '', family_updated_at: null,
+      family_updated_by: null,
+    })))
+    expect(sqlite.prepare('SELECT * FROM child_contacts').all()).toEqual(before.contacts.map(row => ({
+      ...row, salutation: '', title: '', address: '', birth_date: null, denomination: '', nationality: '', occupation: '',
+    })))
+  })
+
   it('0187 adds the Krankenkasse and the e-mail address of a Bezugsperson, both empty; the notes stay as they are', () => {
     const { db, sqlite } = databaseAt('0186')
     sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 1, 'Sonne', 'Mia', '2022-03-04', 'now');
@@ -3596,6 +3618,10 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
       birth_place: '', nationality: '', second_nationality: '', parents_status: null, family_language: '',
       // 0187: no Krankenkasse.
       health_insurance: '',
+      // 0188: nothing entered.
+      denomination: '', origin_country: '', lives_with: '', registered_on: null, care_request: '', siblings_total: null, siblings_here: null,
+      parent_from_abroad: null, family_note: '', second_family_language: '', city_district: '', health_notes: '', family_updated_at: null,
+      family_updated_by: null,
     })))
     // Names unique per facility regardless of (ASCII) case.
     expect(() => sqlite.exec(`INSERT INTO contact_categories (facility_id, name) VALUES (1, 'JUGENDAMT')`)).toThrow(/UNIQUE/)

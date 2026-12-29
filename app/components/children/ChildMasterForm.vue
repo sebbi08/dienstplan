@@ -5,8 +5,7 @@ import { computedSchoolStart } from '#shared/domain/schoolStart'
 import type { AgeLimitWarningDto, CapacityWarningDto, ChildMasterInput, ChildMasterUpdateInput, ChildRecordDto, SchoolOptionDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import {
-  NO_CHILD_GENDER, NO_PARENTS_STATUS, childGenderItems, childGenderText, masterFieldsJson, masterFormDirty, nationalitiesText, orNull,
-  parentsStatusItems, parentsStatusText, type ChildGenderField, type ParentsStatusField,
+  NO_CHILD_GENDER, childGenderItems, childGenderText, joinedText, masterFieldsJson, masterFormDirty, orNull, type ChildGenderField,
 } from '~/utils/children'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
@@ -30,10 +29,13 @@ const creating = !props.child
 const editing = ref(creating)
 const today = todayIso()
 
-const empty = { lastName: '', firstName: '', birthDate: '', birthPlace: '', gender: NO_CHILD_GENDER as ChildGenderField, nationality: '', secondNationality: '', familyLanguage: '', parentsStatus: NO_PARENTS_STATUS as ParentsStatusField, address: '', groupId: 0, careTypeId: 0, admissionStatus: 'contract' as AdmissionStatus, waitlistedOn: '', entryDate: '', plannedEntryDate: '', infoMeetingDate: '', schoolStartDate: '', primarySchool: '', schoolDistrict: '', keyEducatorId: 0, note: '', futureSchoolContactId: 0 }
+const emptyRestricted = {
+  birthPlace: '', nationality: '', secondNationality: '', denomination: '', originCountry: '', livesWith: '', registeredOn: '', careRequest: '',
+}
+const empty = { lastName: '', firstName: '', birthDate: '', gender: NO_CHILD_GENDER as ChildGenderField, familyLanguage: '', secondFamilyLanguage: '', address: '', cityDistrict: '', ...emptyRestricted, groupId: 0, careTypeId: 0, admissionStatus: 'contract' as AdmissionStatus, waitlistedOn: '', entryDate: '', plannedEntryDate: '', infoMeetingDate: '', schoolStartDate: '', primarySchool: '', schoolDistrict: '', keyEducatorId: 0, note: '', futureSchoolContactId: 0 }
 const form = reactive({ ...empty })
 /**
- * Geburtsort, Staatsangehörigkeit and „Eltern sind“ (Leitung and Träger in the office): shown and sent only when the
+ * „Nur für Leitung und Träger“ (Geburtsort, Staatsangehörigkeit, Konfession …; in the office only): shown and sent only when the
  * record holds them – the server leaves them out for everyone else and refuses them in a save.
  */
 const showRestricted = computed(() => (props.child ? props.child.master.nationality !== undefined : !onTablet.value && !!rights.value?.isManager))
@@ -65,7 +67,9 @@ function reset() {
   Object.assign(form, master
     ? {
         ...master, gender: master.gender ?? NO_CHILD_GENDER, birthPlace: master.birthPlace ?? '', nationality: master.nationality ?? '',
-        secondNationality: master.secondNationality ?? '', parentsStatus: master.parentsStatus ?? NO_PARENTS_STATUS, familyLanguage: master.familyLanguage ?? '',
+        secondNationality: master.secondNationality ?? '', denomination: master.denomination ?? '', originCountry: master.originCountry ?? '',
+        livesWith: master.livesWith ?? '', registeredOn: master.registeredOn ?? '', careRequest: master.careRequest ?? '',
+        familyLanguage: master.familyLanguage ?? '', secondFamilyLanguage: master.secondFamilyLanguage ?? '', cityDistrict: master.cityDistrict ?? '',
         groupId: master.groupId ?? 0, careTypeId: master.careTypeId ?? 0, keyEducatorId: master.keyEducatorId ?? 0,
         futureSchoolContactId: master.futureSchoolContactId ?? 0,
         waitlistedOn: master.waitlistedOn ?? '', entryDate: master.entryDate ?? '', plannedEntryDate: master.plannedEntryDate ?? '',
@@ -124,7 +128,6 @@ const groupItems = computed(() => {
   return [{ label: de.children.noGroup, value: 0, disabled: false }, ...items]
 })
 const genderItems = childGenderItems()
-const parentsItems = parentsStatusItems()
 const staffItems = computed(() => [{ label: de.children.noKeyEducator, value: 0 }, ...staff.value.map(person => ({ label: person.name, value: person.id }))])
 const careTypeItems = computed(() => [{ label: de.children.noSelection, value: 0 }, ...careTypes.value.map(type => ({ label: type.name, value: type.id }))])
 
@@ -209,10 +212,10 @@ function payload(): ChildMasterInput {
   return {
     lastName: form.lastName, firstName: form.firstName, birthDate: form.birthDate, address: form.address,
     gender: form.gender === NO_CHILD_GENDER ? null : form.gender,
-    familyLanguage: form.familyLanguage,
+    familyLanguage: form.familyLanguage, secondFamilyLanguage: form.secondFamilyLanguage, cityDistrict: form.cityDistrict,
     ...(showRestricted.value && {
-      birthPlace: form.birthPlace, nationality: form.nationality, secondNationality: form.secondNationality,
-      parentsStatus: form.parentsStatus === NO_PARENTS_STATUS ? null : form.parentsStatus,
+      birthPlace: form.birthPlace, nationality: form.nationality, secondNationality: form.secondNationality, denomination: form.denomination,
+      originCountry: form.originCountry, livesWith: form.livesWith, registeredOn: orNull(form.registeredOn), careRequest: form.careRequest,
     }),
     // Without the right to read the groups the form keeps the group it was filled with (null for a new child).
     groupId: canPickGroup.value ? form.groupId || null : loadedGroupId,
@@ -303,7 +306,22 @@ function cancel() {
 
 const f = de.children.fields
 const a = de.children.admission
-const rows = computed<{ label: string; value: string; multiline?: boolean; hint?: string }[]>(() => {
+interface Row { label: string; value: string; multiline?: boolean; hint?: string }
+/** The part „Nur für Leitung und Träger“ (empty for everyone else). */
+const restrictedRows = computed<Row[]>(() => {
+  const master = props.child?.master
+  if (!master || !showRestricted.value) return []
+  return [
+    { label: f.birthPlace, value: master.birthPlace ?? '' },
+    { label: f.nationality, value: joinedText(master.nationality, master.secondNationality) },
+    { label: f.denomination, value: master.denomination ?? '' },
+    { label: f.originCountry, value: master.originCountry ?? '' },
+    { label: f.livesWith, value: master.livesWith ?? '' },
+    { label: f.registeredOn, value: master.registeredOn ? formatDate(master.registeredOn) : '' },
+    { label: f.careRequest, value: master.careRequest ?? '', multiline: true },
+  ]
+})
+const rows = computed<Row[]>(() => {
   const master = props.child?.master
   if (!master) return []
   // The effective school start: the one set by hand wins over the one the facility's cutoff yields.
@@ -314,12 +332,10 @@ const rows = computed<{ label: string; value: string; multiline?: boolean; hint?
   const date = (value: string | null) => (value ? formatDate(value) : '')
   return [
     { label: f.birthDate, value: date(master.birthDate) },
-    ...(showRestricted.value ? [{ label: f.birthPlace, value: master.birthPlace || de.children.noSelection }] : []),
     { label: f.gender, value: childGenderText(master.gender) },
-    ...(showRestricted.value ? [{ label: f.nationality, value: nationalitiesText(master.nationality, master.secondNationality) }] : []),
-    { label: f.familyLanguage, value: master.familyLanguage || de.children.noSelection },
-    ...(showRestricted.value ? [{ label: f.parentsStatus, value: parentsStatusText(master.parentsStatus) }] : []),
+    { label: f.familyLanguage, value: joinedText(master.familyLanguage, master.secondFamilyLanguage) },
     { label: f.address, value: master.address, multiline: true },
+    { label: f.cityDistrict, value: master.cityDistrict ?? '' },
     ...(showGroup.value ? [{ label: f.group, value: groupName(master.groupId) }] : []),
     { label: f.careType, value: careTypeName(master.careTypeId) ?? '' },
     { label: a.label, value: master.admissionStatus === 'waitlist' ? a.waitlist : a.contract },
@@ -369,6 +385,15 @@ const rows = computed<{ label: string; value: string; multiline?: boolean; hint?
         <p v-if="row.hint" class="text-xs text-gray-500">{{ row.hint }}</p>
       </div>
     </dl>
+    <div v-if="restrictedRows.length" class="space-y-2 border-t border-gray-100 pt-3">
+      <h3 class="text-sm font-medium">{{ de.children.restrictedTitle }}</h3>
+      <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <div v-for="row in restrictedRows" :key="row.label" :class="row.multiline ? 'sm:col-span-2' : ''">
+          <dt class="text-xs text-gray-500">{{ row.label }}</dt>
+          <dd :class="row.multiline ? 'whitespace-pre-line' : ''">{{ row.value || de.children.noSelection }}</dd>
+        </div>
+      </dl>
+    </div>
     <ChildrenSchoolDistrictHint v-if="child?.districtMatch" :child="child" :match="child.districtMatch" :reload="reload" />
 
     <template #edit>
@@ -376,29 +401,18 @@ const rows = computed<{ label: string; value: string; multiline?: boolean; hint?
         <UFormField :label="f.lastName" required><UInput v-model="form.lastName" maxlength="100" class="w-full" required /></UFormField>
         <UFormField :label="f.firstName" required><UInput v-model="form.firstName" maxlength="100" class="w-full" required /></UFormField>
         <UFormField :label="f.birthDate" required><DateTextInput :label="f.birthDate" v-model="form.birthDate" :max="today" class="w-full" required /></UFormField>
-        <UFormField v-if="showRestricted" :label="f.birthPlace" :help="de.children.restrictedHint">
-          <UInput v-model="form.birthPlace" maxlength="100" autocomplete="off" class="w-full" />
-        </UFormField>
         <UFormField :label="f.gender"><USelect v-model="form.gender" :items="genderItems" class="w-full" /></UFormField>
-        <template v-if="showRestricted">
-          <UFormField :label="f.nationality" :help="de.children.restrictedHint">
-            <UInput v-model="form.nationality" maxlength="100" autocomplete="off" list="child-nationalities" class="w-full" />
-          </UFormField>
-          <UFormField :label="f.secondNationality" :help="de.children.restrictedHint">
-            <UInput v-model="form.secondNationality" maxlength="100" autocomplete="off" list="child-nationalities" class="w-full" />
-          </UFormField>
-          <datalist id="child-nationalities"><option v-for="item in de.children.nationalities" :key="item" :value="item" /></datalist>
-        </template>
         <UFormField :label="f.familyLanguage" :help="de.children.familyLanguageHint">
           <UInput v-model="form.familyLanguage" maxlength="100" autocomplete="off" list="child-family-languages" class="w-full" />
           <datalist id="child-family-languages"><option v-for="item in de.children.familyLanguages" :key="item" :value="item" /></datalist>
         </UFormField>
-        <UFormField v-if="showRestricted" :label="f.parentsStatus" :help="de.children.restrictedHint">
-          <USelect v-model="form.parentsStatus" :items="parentsItems" class="w-full" />
+        <UFormField :label="f.secondFamilyLanguage">
+          <UInput v-model="form.secondFamilyLanguage" maxlength="100" autocomplete="off" list="child-family-languages" class="w-full" />
         </UFormField>
         <UFormField v-if="showGroup && canPickGroup" :label="f.group"><USelect v-model="form.groupId" :items="groupItems" class="w-full" /></UFormField>
         <UFormField :label="f.careType"><USelect v-model="form.careTypeId" :items="careTypeItems" class="w-full" /></UFormField>
         <UFormField :label="f.address" class="sm:col-span-2"><UTextarea v-model="form.address" :rows="3" maxlength="500" class="w-full" /></UFormField>
+        <UFormField :label="f.cityDistrict"><UInput v-model="form.cityDistrict" maxlength="100" autocomplete="off" class="w-full" /></UFormField>
         <UFormField v-if="mayChooseStatus" :label="a.label"><USelect v-model="form.admissionStatus" :items="statusItems" class="w-full" /></UFormField>
         <UFormField v-else :label="a.label"><p class="py-1.5 text-sm">{{ form.admissionStatus === 'waitlist' ? a.waitlist : a.contract }}</p></UFormField>
         <UFormField v-if="waitlisted" :label="a.waitlistedOn"><DateTextInput :label="a.waitlistedOn" v-model="form.waitlistedOn" class="w-full" /></UFormField>
@@ -433,6 +447,26 @@ const rows = computed<{ label: string; value: string; multiline?: boolean; hint?
         </UFormField>
         <UFormField :label="f.keyEducator"><USelect v-model="form.keyEducatorId" :items="staffItems" class="w-full" /></UFormField>
         <UFormField :label="f.note" class="sm:col-span-2"><UTextarea v-model="form.note" :rows="3" maxlength="2000" class="w-full" /></UFormField>
+        <fieldset v-if="showRestricted" class="grid gap-3 rounded-lg bg-gray-50 p-3 ring-1 ring-gray-200 sm:col-span-2 sm:grid-cols-2">
+          <legend class="float-left mb-1 w-full text-sm font-medium sm:col-span-2">{{ de.children.restrictedTitle }}</legend>
+          <p class="clear-both text-xs text-gray-500 sm:col-span-2">{{ de.children.restrictedHint }}</p>
+          <UFormField :label="f.birthPlace"><UInput v-model="form.birthPlace" maxlength="100" autocomplete="off" class="w-full" /></UFormField>
+          <UFormField :label="f.originCountry"><UInput v-model="form.originCountry" maxlength="100" autocomplete="off" class="w-full" /></UFormField>
+          <UFormField :label="f.nationality">
+            <UInput v-model="form.nationality" maxlength="100" autocomplete="off" list="child-nationalities" class="w-full" />
+          </UFormField>
+          <UFormField :label="f.secondNationality">
+            <UInput v-model="form.secondNationality" maxlength="100" autocomplete="off" list="child-nationalities" class="w-full" />
+          </UFormField>
+          <datalist id="child-nationalities"><option v-for="item in de.children.nationalities" :key="item" :value="item" /></datalist>
+          <UFormField :label="f.denomination">
+            <UInput v-model="form.denomination" maxlength="100" autocomplete="off" list="child-denominations" class="w-full" />
+            <datalist id="child-denominations"><option v-for="item in de.children.denominations" :key="item" :value="item" /></datalist>
+          </UFormField>
+          <UFormField :label="f.livesWith" :help="de.children.livesWithHint"><UInput v-model="form.livesWith" maxlength="200" autocomplete="off" class="w-full" /></UFormField>
+          <UFormField :label="f.registeredOn"><DateTextInput :label="f.registeredOn" v-model="form.registeredOn" class="w-full" /></UFormField>
+          <UFormField :label="f.careRequest" class="sm:col-span-2"><UTextarea v-model="form.careRequest" :rows="2" maxlength="2000" class="w-full" /></UFormField>
+        </fieldset>
         <div class="flex gap-2 sm:col-span-2">
           <UButton type="submit" :label="creating ? (waitlisted ? a.createWaitlist : de.children.create) : de.common.save" :loading="busy" :disabled="busy" />
           <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="cancel" />

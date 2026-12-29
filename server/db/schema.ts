@@ -1289,16 +1289,34 @@ export const children = sqliteTable('children', {
   /** „Geschlecht“: Mädchen or Junge; null = keine Angabe. */
   gender: text('gender', { enum: CHILD_GENDERS }),
   /**
-   * Geburtsort, Staatsangehörigkeit (up to two) and „Eltern sind“: only for those who see the restricted master data
-   * (server/lib/childViewer.ts seesRestrictedMaster); '' / null = keine Angabe.
+   * Geburtsort, Staatsangehörigkeit (up to two), Konfession, Herkunftsland, „Wohnhaft“ (with whom the child lives),
+   * „Angemeldet am“ (not the waitlistedOn of a Vormerkung, which is cleared with the contract) and the comment on the
+   * wished care time: only for those who see the restricted data (server/lib/childViewer.ts seesRestrictedMaster);
+   * '' / null = keine Angabe.
    */
   birthPlace: text('birth_place').notNull().default(''),
   nationality: text('nationality').notNull().default(''),
   secondNationality: text('second_nationality').notNull().default(''),
+  denomination: text('denomination').notNull().default(''),
+  originCountry: text('origin_country').notNull().default(''),
+  livesWith: text('lives_with').notNull().default(''),
+  registeredOn: text('registered_on'),
+  careRequest: text('care_request').notNull().default(''),
+  /**
+   * The section „Familie“ (seen like the restricted master data): „Eltern sind“, the siblings and how many of them are in
+   * the Kita, whether a parent comes from abroad (null = keine Angabe) and a comment.
+   */
   parentsStatus: text('parents_status', { enum: PARENTS_STATUSES }),
-  /** „Familiensprache“, the language mainly spoken at home; '' = keine Angabe. */
+  siblingsTotal: integer('siblings_total'),
+  siblingsHere: integer('siblings_here'),
+  parentFromAbroad: integer('parent_from_abroad', { mode: 'boolean' }),
+  familyNote: text('family_note').notNull().default(''),
+  /** „Familiensprache“, the language mainly spoken at home, and a second one; '' = keine Angabe. */
   familyLanguage: text('family_language').notNull().default(''),
+  secondFamilyLanguage: text('second_family_language').notNull().default(''),
   address: text('address').notNull().default(''),
+  /** „Stadtteil“, seen like the address; '' = keine Angabe. */
+  cityDistrict: text('city_district').notNull().default(''),
   entryDate: text('entry_date'),
   plannedEntryDate: text('planned_entry_date'),
   /** 'waitlist' = Vormerkung (no contract yet, never active, needs no entry date); 'contract' = a child with a contract. */
@@ -1323,6 +1341,8 @@ export const children = sqliteTable('children', {
   measlesProofDate: text('measles_proof_date'),
   infectionBriefingDate: text('infection_briefing_date'),
   allergies: text('allergies').notNull().default(''),
+  /** „Gesundheitshinweise“ (free text), shown wherever the allergies are. */
+  healthNotes: text('health_notes').notNull().default(''),
   /** „Kinderarzt / Praxis“ and its phone, and the medications the staff may give (free text); '' = none recorded. */
   pediatricianName: text('pediatrician_name').notNull().default(''),
   pediatricianPhone: text('pediatrician_phone').notNull().default(''),
@@ -1332,6 +1352,8 @@ export const children = sqliteTable('children', {
   // Who changed which section last
   masterUpdatedAt: text('master_updated_at'),
   masterUpdatedBy: integer('master_updated_by').references(() => users.id, { onDelete: 'set null' }),
+  familyUpdatedAt: text('family_updated_at'),
+  familyUpdatedBy: integer('family_updated_by').references(() => users.id, { onDelete: 'set null' }),
   contactsUpdatedAt: text('contacts_updated_at'),
   contactsUpdatedBy: integer('contacts_updated_by').references(() => users.id, { onDelete: 'set null' }),
   healthUpdatedAt: text('health_updated_at'),
@@ -1508,6 +1530,15 @@ export const childContacts = sqliteTable('child_contacts', {
   emergencyRank: integer('emergency_rank'),
   contactBanNote: text('contact_ban_note').notNull().default(''),
   note: text('note').notNull().default(''),
+  /** Only for those who see the restricted data (server/lib/childViewer.ts seesRestrictedMaster); '' / null = keine Angabe. */
+  salutation: text('salutation').notNull().default(''),
+  title: text('title').notNull().default(''),
+  /** The person's own address; '' = not recorded (the app does not assume the child's). */
+  address: text('address').notNull().default(''),
+  birthDate: text('birth_date'),
+  denomination: text('denomination').notNull().default(''),
+  nationality: text('nationality').notNull().default(''),
+  occupation: text('occupation').notNull().default(''),
 }, table => [index('child_contacts_child').on(table.childId)])
 
 /** An uploaded document (PDF, JPEG or PNG) in a child's record; the file itself lives in the database. */

@@ -6,7 +6,7 @@ import { todayIso } from '#shared/domain/dates'
 import { formatTime } from '#shared/domain/time'
 import type { ChildPrintContactDto, ChildPrintDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { nationalitiesText, parentsStatusText } from '~/utils/children'
+import { contactDetailRows, joinedText, parentFromAbroadText, parentsStatusText } from '~/utils/children'
 import { consentSinceText } from '~/utils/consentSettings'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
@@ -56,10 +56,7 @@ const masterRows = computed<{ label: string; value: string; wide?: boolean }[]>(
   const restricted = master.restricted
   return [
     { label: f.birthDate, value: `${date(master.birthDate)}${age.value ? ` (${age.value})` : ''}` },
-    ...(restricted ? [{ label: f.birthPlace, value: restricted.birthPlace || de.children.noSelection }] : []),
-    ...(restricted ? [{ label: f.nationality, value: nationalitiesText(...restricted.nationalities) }] : []),
-    { label: f.familyLanguage, value: master.familyLanguage || de.children.noSelection },
-    ...(restricted ? [{ label: f.parentsStatus, value: parentsStatusText(restricted.parentsStatus) }] : []),
+    { label: f.familyLanguage, value: joinedText(...master.familyLanguages) },
     { label: f.group, value: master.groupName ?? de.children.noGroup },
     master.admissionStatus === 'waitlist'
       ? { label: de.children.admission.label, value: de.children.admission.waitlist }
@@ -72,6 +69,30 @@ const masterRows = computed<{ label: string; value: string; wide?: boolean }[]>(
       value: care ? `${care.name} (${p.careTimes(formatTime(care.start), formatTime(care.end), care.daysPerWeek)})` : de.children.noValue,
     },
     { label: f.address, value: master.address || de.children.noValue, wide: true },
+    ...(master.cityDistrict ? [{ label: f.cityDistrict, value: master.cityDistrict }] : []),
+    ...(restricted
+      ? [
+          { label: f.birthPlace, value: restricted.birthPlace || de.children.noSelection },
+          { label: f.nationality, value: joinedText(...restricted.nationalities) },
+          { label: f.denomination, value: restricted.denomination || de.children.noSelection },
+          { label: f.originCountry, value: restricted.originCountry || de.children.noSelection },
+          { label: f.livesWith, value: restricted.livesWith || de.children.noSelection },
+          { label: f.registeredOn, value: restricted.registeredOn ? formatDate(restricted.registeredOn) : de.children.noSelection },
+          ...(restricted.careRequest ? [{ label: f.careRequest, value: restricted.careRequest, wide: true }] : []),
+        ]
+      : []),
+  ]
+})
+
+const familyRows = computed<{ label: string; value: string; wide?: boolean }[]>(() => {
+  const family = data.value?.family
+  if (!family) return []
+  return [
+    { label: f.parentsStatus, value: parentsStatusText(family.parentsStatus) },
+    { label: f.siblingsTotal, value: family.siblingsTotal === null ? de.children.noSelection : String(family.siblingsTotal) },
+    { label: f.siblingsHere, value: family.siblingsHere === null ? de.children.noSelection : String(family.siblingsHere) },
+    { label: f.parentFromAbroad, value: parentFromAbroadText(family.parentFromAbroad) },
+    ...(family.familyNote ? [{ label: f.familyNote, value: family.familyNote, wide: true }] : []),
   ]
 })
 
@@ -164,6 +185,7 @@ const dt = 'text-xs text-gray-600'
                       <p class="font-medium">{{ contact.name }}<span v-if="contact.relation" class="font-normal text-gray-700"> ({{ contact.relation }})</span></p>
                       <p v-if="roles(contact)" class="text-xs text-gray-700">{{ roles(contact) }}</p>
                       <p v-if="contact.note" class="whitespace-pre-line text-xs text-gray-700">{{ contact.note }}</p>
+                      <p v-for="detail in contactDetailRows(contact.details ?? {})" :key="detail.label" class="text-xs text-gray-700">{{ detail.label }}: {{ detail.value }}</p>
                     </td>
                     <td class="py-1 text-right">
                       <p v-for="phone in phones(contact)" :key="phone.label" class="whitespace-nowrap">
@@ -182,6 +204,10 @@ const dt = 'text-xs text-gray-600'
                 <div class="col-span-2">
                   <dt :class="dt">{{ f.allergiesText }}</dt>
                   <dd class="whitespace-pre-line" :class="data.health.allergies ? 'font-semibold' : ''">{{ data.health.allergies || de.children.noValue }}</dd>
+                </div>
+                <div v-if="data.health.healthNotes" class="col-span-2">
+                  <dt :class="dt">{{ f.healthNotes }}</dt>
+                  <dd class="whitespace-pre-line font-semibold">{{ data.health.healthNotes }}</dd>
                 </div>
                 <div>
                   <dt :class="dt">{{ f.measlesProof }}</dt>
@@ -206,6 +232,16 @@ const dt = 'text-xs text-gray-600'
                 <div>
                   <dt :class="dt">{{ f.healthInsurance }}</dt>
                   <dd>{{ data.health.healthInsurance || de.children.noValue }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section v-if="data.family" class="mb-4 break-inside-avoid">
+              <h2 :class="h2">{{ p.sections.family }}</h2>
+              <dl class="grid grid-cols-2 gap-x-6 gap-y-1.5">
+                <div v-for="row in familyRows" :key="row.label" :class="row.wide ? 'col-span-2' : ''">
+                  <dt :class="dt">{{ row.label }}</dt>
+                  <dd class="whitespace-pre-line">{{ row.value }}</dd>
                 </div>
               </dl>
             </section>

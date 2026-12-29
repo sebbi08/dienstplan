@@ -10,14 +10,20 @@ import { de } from '~/locales/de'
 const props = defineProps<{ childId: number }>()
 const open = defineModel<boolean>('open', { required: true })
 const p = de.childPrint
+const { rights } = useChildRights()
+/** „Familie“ is offered only to those who see it (the server leaves it out for everyone else anyway). */
+const offered = computed(() => CHILD_PRINT_SECTIONS.filter(section => section !== 'family' || !!rights.value?.isManager))
 
 const chosen = reactive(Object.fromEntries(CHILD_PRINT_SECTIONS.map(section => [section, true])) as Record<ChildPrintSection, boolean>)
 // Each opening starts with every section ticked again.
 watch(open, (value) => {
   if (value) for (const section of CHILD_PRINT_SECTIONS) chosen[section] = true
 })
-const sections = computed(() => CHILD_PRINT_SECTIONS.filter(section => chosen[section]))
-const printUrl = computed(() => `/print/children/record/${props.childId}${childPrintSearch(sections.value)}`)
+const sections = computed(() => offered.value.filter(section => chosen[section]))
+const printUrl = computed(() => {
+  const all = sections.value.length === offered.value.length
+  return `/print/children/record/${props.childId}${childPrintSearch(all ? CHILD_PRINT_SECTIONS : sections.value)}`
+})
 </script>
 
 <template>
@@ -26,7 +32,7 @@ const printUrl = computed(() => `/print/children/record/${props.childId}${childP
       <div class="space-y-3">
         <p class="text-sm text-gray-600">{{ p.dialogHint }}</p>
         <div class="grid gap-1">
-          <UCheckbox v-for="section in CHILD_PRINT_SECTIONS" :key="section" v-model="chosen[section]" class="min-h-11 items-center" :label="p.sections[section]" />
+          <UCheckbox v-for="section in offered" :key="section" v-model="chosen[section]" class="min-h-11 items-center" :label="p.sections[section]" />
         </div>
         <p v-if="!sections.length" class="text-sm text-amber-800" role="alert">{{ p.noneChosen }}</p>
         <div class="flex justify-end gap-2">

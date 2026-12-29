@@ -60,15 +60,23 @@ function addMeeting(childId: number, date: string): number {
     .returning({ id: childParentMeetings.id }).get().id
 }
 
+/** What 0188 added to the record of a child. */
+const LATER = {
+  secondFamilyLanguage: 'Deutsch', cityDistrict: 'Neckarau', denomination: 'evangelisch', originCountry: 'Türkei', livesWith: 'beim Vater',
+  registeredOn: '2025-02-03', careRequest: 'bis 15 Uhr', siblingsTotal: 2, siblingsHere: 1, parentFromAbroad: true, familyNote: 'Oma hilft',
+  healthNotes: 'Brille',
+}
+
 /** A child of facility 1 with something in every part of its record. */
 function fullChild() {
   const educator = addEmployee(db, 'Erzieherin Eva')
   const id = addChild(db, 1, {
     groupId: mice, keyEducatorId: educator, allergies: 'Nüsse', medications: 'Asthmaspray', entryDate: '2025-09-01', birthDate: '2023-01-01',
   })
-  db.update(children).set({ address: 'Weg 1', note: 'Wichtig: Brille', gender: 'boy', birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', parentsStatus: 'separated', familyLanguage: 'Türkisch', healthInsurance: 'AOK' }).where(eq(children.id, id)).run()
+  db.update(children).set({ address: 'Weg 1', note: 'Wichtig: Brille', gender: 'boy', birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', parentsStatus: 'separated', familyLanguage: 'Türkisch', healthInsurance: 'AOK', ...LATER }).where(eq(children.id, id)).run()
+  db.update(children).set({ familyUpdatedAt: '2026-01-02T00:00:00.000Z' }).where(eq(children.id, id)).run()
   db.insert(childContacts).values([
-    { childId: id, name: 'Anna Mutter', relation: 'Mutter', email: 'anna@example.org', isGuardian: true, mayPickUp: true, sortOrder: 0 },
+    { childId: id, name: 'Anna Mutter', relation: 'Mutter', email: 'anna@example.org', isGuardian: true, mayPickUp: true, sortOrder: 0, address: 'Weg 2', birthDate: '1990-05-06', occupation: 'Ärztin' },
     { childId: id, name: 'Bernd Vater', relation: 'Vater', contactBan: true, contactBanNote: 'Beschluss AG', sortOrder: 1 },
   ]).run()
   const measles = addDocument(id, documentTypeId(db, 1, 'Masernnachweis'), 'Impfpass')
@@ -121,7 +129,7 @@ describe('the preview of the dialog', () => {
       { key: 'consents', count: 1, hint: 'hiddenQuestions' },
       { key: 'notes', count: 1, hint: null },
       { key: 'accidents', count: 1, hint: null },
-      { key: 'health', count: 3, hint: null },
+      { key: 'health', count: 4, hint: null },
       { key: 'contacts', count: 1, hint: null },
     ])
     expect(preview.contactBans).toEqual([{ name: 'Bernd Vater' }])
@@ -181,8 +189,10 @@ describe('moving a child with everything ticked', () => {
       facilityId: krippe, facilitySince: TODAY, groupId: null, careTypeId: null, keyEducatorId: null, lastName: 'Muster', firstName: 'Kind',
       birthDate: '2023-01-01', gender: 'boy', address: 'Weg 1', note: 'Wichtig: Brille', entryDate: '2025-09-01', leftOn: null,
       birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', parentsStatus: 'separated', familyLanguage: 'Türkisch',
-      allergies: 'Nüsse', medications: 'Asthmaspray', healthInsurance: 'AOK',
+      allergies: 'Nüsse', medications: 'Asthmaspray', healthInsurance: 'AOK', ...LATER, familyUpdatedAt: '2026-01-02T00:00:00.000Z',
     })
+    expect(db.select().from(childContacts).where(eq(childContacts.childId, newId)).all().find(row => row.name === 'Anna Mutter'))
+      .toMatchObject({ address: 'Weg 2', birthDate: '1990-05-06', occupation: 'Ärztin' })
     // The group history of the new record starts without group.
     expect(db.select().from(childGroupChanges).where(eq(childGroupChanges.childId, newId)).all())
       .toMatchObject([{ fromDate: null, groupId: null }])
@@ -252,7 +262,7 @@ describe('moving a child with everything ticked', () => {
       { kind: 'consents', count: 1, hint: 'hiddenQuestions' },
       { kind: 'notes', count: 1 },
       { kind: 'accidents', count: 1 },
-      { kind: 'health', count: 3 },
+      { kind: 'health', count: 4 },
       { kind: 'contacts', count: 1 },
     ])
     expect(incoming!.protocol.notTaken).toEqual([
@@ -295,7 +305,7 @@ describe('moving a child with some parts not ticked', () => {
       { kind: 'form', label: 'Entwicklungsbogen', date: '2026-03-01', hint: 'deselected' },
       { kind: 'consents', count: 1, hint: 'deselected' },
       { kind: 'accidents', count: 1, hint: 'deselected' },
-      { kind: 'health', count: 3, hint: 'deselected' },
+      { kind: 'health', count: 4, hint: 'deselected' },
       { kind: 'contacts', count: 1, hint: 'deselected' },
       { kind: 'attendance', hint: 'staysOld' }, { kind: 'groupHistory', hint: 'staysOld' }, { kind: 'developmentDocs', hint: 'staysOld' },
     ])

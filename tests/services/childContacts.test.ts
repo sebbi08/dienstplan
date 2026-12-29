@@ -14,6 +14,9 @@ const contact = (overrides: Partial<ChildContactInput> = {}): ChildContactInput 
   mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '', ...overrides,
 })
 
+/** The leaders-only details of a contact without any. */
+const NO_DETAILS = { salutation: '', title: '', address: '', birthDate: null, denomination: '', nationality: '', occupation: '' }
+
 describe('contacts of a child', () => {
   let db: Db
   let admin: ChildActor
@@ -31,8 +34,8 @@ describe('contacts of a child', () => {
     const second = addContact(db, admin, 1, childId, contact({ name: 'Bernd', relation: 'Vater' }), TODAY, NOW)
     const record = getChild(db, admin, childId, TODAY)
     expect(record.contacts).toEqual([
-      { id: first, ...contact({ name: 'Anna', emergencyRank: 1 }), email: '' },
-      { id: second, ...contact({ name: 'Bernd', relation: 'Vater' }), email: '' },
+      { id: first, ...contact({ name: 'Anna', emergencyRank: 1 }), email: '', ...NO_DETAILS },
+      { id: second, ...contact({ name: 'Bernd', relation: 'Vater' }), email: '', ...NO_DETAILS },
     ])
     expect(record.stamps.contacts).toEqual({ updatedAt: NOW.toISOString(), updatedBy: 'leitung' })
   })

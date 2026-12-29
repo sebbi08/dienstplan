@@ -13,7 +13,7 @@ import {
 import { todayIso } from '../../shared/domain/dates'
 import { csvTable, decodeCsvBytes } from '../../shared/domain/schoolDistricts'
 import type { IsoDate } from '../../shared/domain/types'
-import type { ChildContactInput, ChildHealthSaveInput, ChildMasterInput, ConsentAnswerInput } from '../../shared/types/api'
+import type { ChildContactInput, ChildFamilyInput, ChildHealthSaveInput, ChildMasterInput, ConsentAnswerInput } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { children } from '../db/schema'
 import type { ChildActor } from '../lib/childViewer'
@@ -23,6 +23,7 @@ import { readSetting, writeSetting } from './appSettings'
 import { listCareTypes } from './careTypes'
 import { addContact } from './childContacts'
 import { consentQuestionsOf } from './childConsents'
+import { updateChildFamily } from './childFamily'
 import { createChild, updateChildConsents, updateChildHealth } from './children'
 import { listGroups } from './groups'
 import { getSchoolSettings, schoolLeavers } from './schoolChildren'
@@ -250,6 +251,7 @@ interface PlannedChild {
   contacts: ChildContactInput[]
   health: ChildHealthSaveInput | null
   consents: ConsentAnswerInput[]
+  family: Partial<ChildFamilyInput> | null
 }
 
 interface CheckedRow extends ChildImportRowDto {
@@ -821,11 +823,10 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
       master: {
         lastName, firstName, birthDate: birthDate!, gender: gender === INVALID ? null : gender, address, groupId, careTypeId,
         birthPlace, nationality: nationalities[0] ?? '', secondNationality: nationalities[1] ?? '', familyLanguage,
-        parentsStatus: parentsStatus === INVALID ? null : parentsStatus,
         entryDate, plannedEntryDate: null, admissionStatus: 'contract', waitlistedOn: null, infoMeetingDate: null,
         schoolStartDate: null, primarySchool: '', schoolDistrict: '', keyEducatorId: null, note, futureSchoolContactId: null,
       },
-      contacts, health, consents,
+      contacts, health, consents, family: parentsStatus && parentsStatus !== INVALID ? { parentsStatus } : null,
     }
     return row
   })
@@ -856,6 +857,7 @@ const serviceReason = (error: ServiceError) => SERVICE_REASONS[error.code] ?? `K
 function createPlanned(db: Db, actor: ChildActor, facilityId: number, planned: PlannedChild, today: IsoDate, now: Date): number {
   const id = createChild(db, actor, facilityId, planned.master, now, { leavingChecked: true })
   for (const contact of planned.contacts) addContact(db, actor, facilityId, id, contact, today, now)
+  if (planned.family) updateChildFamily(db, actor, facilityId, id, planned.family, today, now)
   if (planned.health) updateChildHealth(db, actor, facilityId, id, planned.health, today, now)
   if (planned.consents.length > 0) updateChildConsents(db, actor, facilityId, id, planned.consents, today, now)
   return id

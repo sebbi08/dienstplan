@@ -438,9 +438,9 @@ export const CHILD_AREAS: AreaSpec[] = [
     refs: {
       keyEducatorId: 'Bezugserzieher (Name wird genannt; beim Mitarbeiter unter „Eigene Bearbeitungen“)',
       futureSchoolContactId: 'die künftige Schule aus dem Adressbuch (Name wird genannt)',
-      masterUpdatedBy: EDITOR, contactsUpdatedBy: EDITOR, healthUpdatedBy: EDITOR, consentsUpdatedBy: EDITOR,
+      masterUpdatedBy: EDITOR, familyUpdatedBy: EDITOR, contactsUpdatedBy: EDITOR, healthUpdatedBy: EDITOR, consentsUpdatedBy: EDITOR,
     },
-    where: ctx => anyOf(children.id, ctx.childIds), freeText: ['note', 'allergies', 'medications'],
+    where: ctx => anyOf(children.id, ctx.childIds), freeText: ['note', 'allergies', 'healthNotes', 'medications', 'livesWith', 'careRequest', 'familyNote'],
   },
   {
     key: 'gruppenwechsel', title: 'Gruppen (Verlauf und geplante Wechsel)', section: 'Stammdaten', table: childGroupChanges, via: ['childId'],
@@ -963,6 +963,7 @@ export const ACTOR_COLUMNS: ActorColumn[] = [
   { table: employeeDocuments, column: 'uploadedBy', target: 'user', what: 'Dokument in Personalakte hochgeladen', about: ['employeeId'] },
   { table: earlySickLeaves, column: 'createdBy', target: 'user', what: '„Im Dienst erkrankt“ eingetragen', about: ['employeeId'] },
   { table: children, column: 'masterUpdatedBy', target: 'user', what: 'Stammdaten einer Kinderakte geändert', about: ['self'] },
+  { table: children, column: 'familyUpdatedBy', target: 'user', what: 'Familie in einer Kinderakte geändert', about: ['self'] },
   { table: children, column: 'contactsUpdatedBy', target: 'user', what: 'Kontaktpersonen einer Kinderakte geändert', about: ['self'] },
   { table: children, column: 'healthUpdatedBy', target: 'user', what: 'Gesundheitsangaben einer Kinderakte geändert', about: ['self'] },
   { table: children, column: 'consentsUpdatedBy', target: 'user', what: 'Einwilligungen einer Kinderakte geändert', about: ['self'] },

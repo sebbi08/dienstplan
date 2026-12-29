@@ -130,7 +130,7 @@ const SPECS: readonly Spec[] = [
   // Since 2026-12-15 a switch of its own (before: part of „eintragen und Akten ändern“): fixed at the Leitung
   // (FIXED_BUNDLES); the migration 0174_confidential_notes gave it to everybody who had „eintragen und Akten ändern“.
   bundle('childrenConfidential', 'children', 'Vertrauliches öffnen (vertrauliche Dokumente und Notizen)', ['children.confidential']),
-  bundle('childrenManage', 'children', 'verwalten (Abmelden, Belegung, Archiv, Vormerkungen, Staatsangehörigkeit …)',
+  bundle('childrenManage', 'children', 'verwalten (Abmelden, Belegung, Archiv, Vormerkungen, Staatsangehörigkeit, Familie …)',
     ['children.manage', 'children.planned']),
   bundle('childrenOwnAccount', 'children', 'auch mit eigenem Zugang (nicht nur am Tablet)', ['children.ownAccount']),
 

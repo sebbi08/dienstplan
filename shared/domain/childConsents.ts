@@ -88,7 +88,7 @@ export const DEFAULT_CONSENT_QUESTIONS: readonly DefaultConsentQuestion[] = [
  * `emergency` and `phones` expand to one column per contact (as many as the most a listed child has).
  */
 export const OVERVIEW_FIELD_KEYS = [
-  'birthday', 'group', 'address', 'school', 'measlesProof', 'infectionBriefingDate', 'allergies', 'pediatrician', 'healthInsurance', 'medications',
+  'birthday', 'group', 'address', 'school', 'measlesProof', 'infectionBriefingDate', 'allergies', 'healthNotes', 'pediatrician', 'healthInsurance', 'medications',
   'pickUp', 'guardians', 'contactBan', 'emergency', 'phones', 'lastMeeting', 'nextMeeting', 'allMeetings', 'meetingCount',
   'lastForm', 'allForms', 'formCount',
 ] as const

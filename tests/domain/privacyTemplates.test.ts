@@ -53,7 +53,11 @@ describe('the Art. 13 templates', () => {
     expect(text).toContain('Vormerkungen ohne Aufnahme: 18 Monate nach dem gewünschten Betreuungsbeginn.')
     expect(text).toContain('Zugriffsprotokoll')
     // The data the app stores for them, health data included; withdrawing a consent.
-    expect(text).toContain('freiwillig: Geburtsort, Staatsangehörigkeit, Familiensprache und Familienstand der Eltern')
+    for (const part of [
+      'Geschlecht', 'Stadtteil', 'Familiensprachen', 'Geburtsort', 'Staatsangehörigkeit', 'Konfession', 'Herkunftsland', 'bei wem das Kind wohnt',
+      'Tag der Anmeldung', 'Betreuungswunsch', 'Familienstand der Eltern', 'Zahl der Geschwister', 'Gesundheitshinweise', 'Krankenkasse', 'Beruf',
+      'Wofür die freiwilligen Angaben',
+    ]) expect(text, part).toContain(part)
     for (const part of ['Allergien', 'Abholberechtigung', 'Einwilligungen', 'Anwesenheit', 'Art. 7 Abs. 3']) expect(text, part).toContain(part)
   })
 

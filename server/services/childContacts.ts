@@ -1,34 +1,58 @@
 import { asc, eq, max } from 'drizzle-orm'
 import { isEmailAddress } from '../../shared/domain/contacts'
+import { isValidIsoDate } from '../../shared/domain/dates'
 import type { IsoDate } from '../../shared/domain/types'
-import type { ChildContactDto, ChildContactInput } from '../../shared/types/api'
+import type { ChildContactDetails, ChildContactDto, ChildContactInput } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { childContacts, children } from '../db/schema'
 import { clearedReviews, loadEditableChild, sectionStamp } from '../lib/childRecord'
-import type { ChildActor } from '../lib/childViewer'
+import { seesRestrictedMaster, type ChildActor, type ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
 import { settleDue } from './childGroupChanges'
 
 type ContactRow = typeof childContacts.$inferSelect
 
-function toDto(row: ContactRow): ChildContactDto {
+/** What only Leitung and Träger see of a contact (seesRestrictedMaster). */
+export const contactDetailsOf = (row: ChildContactDetails): ChildContactDetails => ({
+  salutation: row.salutation, title: row.title, address: row.address, birthDate: row.birthDate, denomination: row.denomination,
+  nationality: row.nationality, occupation: row.occupation,
+})
+
+function toDto(row: ContactRow, details: boolean): ChildContactDto {
   return {
     id: row.id, name: row.name, relation: row.relation, phoneHome: row.phoneHome, phoneMobile: row.phoneMobile,
     phoneWork: row.phoneWork, email: row.email, isGuardian: row.isGuardian, mayPickUp: row.mayPickUp, emergencyRank: row.emergencyRank,
     contactBan: row.contactBan, contactBanNote: row.contactBanNote, note: row.note,
+    ...(details && contactDetailsOf(row)),
   }
 }
 
-/** The child's contacts in their order. */
-export function listContacts(db: Db, childId: number): ChildContactDto[] {
+/** The child's contacts in their order, with their details (Anrede, Anschrift …) only for a viewer who sees them. */
+export function listContacts(db: Db, childId: number, viewer: Pick<ChildViewer, 'permissions' | 'onTablet'>): ChildContactDto[] {
+  const details = seesRestrictedMaster(viewer)
   return db.select().from(childContacts).where(eq(childContacts.childId, childId))
-    .orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all().map(toDto)
+    .orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all().map(row => toDto(row, details))
+}
+
+/**
+ * The details sent, trimmed; left out they stay. Sending any without the right to see them is refused whatever the
+ * value (403 forbidden, as in the Stammdaten).
+ */
+function checkedDetails(actor: ChildActor, input: ChildContactInput, today: IsoDate): Partial<ChildContactDetails> {
+  const { salutation, title, address, birthDate, denomination, nationality, occupation } = input
+  const texts = Object.entries({ salutation, title, address, denomination, nationality, occupation }).filter(([, value]) => value !== undefined)
+  if (texts.length === 0 && birthDate === undefined) return {}
+  if (!seesRestrictedMaster(actor)) throw new ServiceError(403, 'forbidden')
+  if (birthDate && !isValidIsoDate(birthDate)) throw new ServiceError(400, 'invalid_date')
+  if (birthDate && birthDate > today) throw new ServiceError(400, 'birth_date_in_future')
+  return { ...Object.fromEntries(texts.map(([key, value]) => [key, value!.trim()])), ...(birthDate !== undefined && { birthDate }) }
 }
 
 /** Trimmed values; a name is required, an e-mail address must be one (left out: as stored), and a banned person is neither a pick-up nor an emergency contact and has a reason. */
-function checkedContact(input: ChildContactInput): ChildContactInput {
+function checkedContact(actor: ChildActor, input: ChildContactInput, today: IsoDate): ChildContactInput {
   const checked = {
     ...input,
+    ...checkedDetails(actor, input, today),
     name: input.name.trim(),
     relation: input.relation.trim(),
     phoneHome: input.phoneHome.trim(),
@@ -91,7 +115,7 @@ export function addContact(
   now: Date = new Date(),
 ): number {
   loadEditableChild(db, actor, facilityId, childId, today, now)
-  const checked = checkedContact(input)
+  const checked = checkedContact(actor, input, today)
   return db.transaction((tx) => {
     const sortOrder = (tx.select({ value: max(childContacts.sortOrder) }).from(childContacts)
       .where(eq(childContacts.childId, childId)).get()?.value ?? -1) + 1
@@ -106,7 +130,7 @@ export function updateContact(
   now: Date = new Date(),
 ): void {
   const contact = loadEditableContact(db, actor, facilityId, contactId, today, now)
-  const checked = checkedContact(input)
+  const checked = checkedContact(actor, input, today)
   db.transaction((tx) => {
     tx.update(childContacts).set(checked).where(eq(childContacts.id, contactId)).run()
     stamp(tx, contact.childId, actor, today, now)
@@ -129,7 +153,7 @@ export function reorderContacts(
   now: Date = new Date(),
 ): void {
   loadEditableChild(db, actor, facilityId, childId, today, now)
-  const existing = new Set(listContacts(db, childId).map(contact => contact.id))
+  const existing = new Set(listContacts(db, childId, actor).map(contact => contact.id))
   if (ids.length !== existing.size || new Set(ids).size !== ids.length || !ids.every(id => existing.has(id))) {
     throw new ServiceError(400, 'invalid_order')
   }

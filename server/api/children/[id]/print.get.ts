@@ -11,7 +11,7 @@ import { childSubject, logAccess } from '../../../services/accessLog'
  */
 /** The printed sections as the Zugriffsprotokoll names them. */
 const PRINT_SECTION_LABELS: Record<ChildPrintSection, string> = {
-  master: 'Stammdaten', contacts: 'Bezugspersonen', health: 'Gesundheit', consents: 'Einwilligungen', notes: 'Notizen', school: 'Schule',
+  master: 'Stammdaten', contacts: 'Bezugspersonen', health: 'Gesundheit', family: 'Familie', consents: 'Einwilligungen', notes: 'Notizen', school: 'Schule',
 }
 
 export default defineServiceHandler(async (event) => {
@@ -21,6 +21,6 @@ export default defineServiceHandler(async (event) => {
   const now = new Date()
   const db = useDb()
   const sheet = childPrintSheet(db, viewer, id, sections, todayIso(now), now)
-  logAccess(db, viewer, { action: 'child.print', subject: childSubject(db, id), detail: sections.map(section => PRINT_SECTION_LABELS[section]).join(', ') })
+  logAccess(db, viewer, { action: 'child.print', subject: childSubject(db, id), detail: sections.filter(section => section !== 'family' || sheet.family).map(section => PRINT_SECTION_LABELS[section]).join(', ') })
   return sheet
 })

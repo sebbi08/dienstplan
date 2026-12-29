@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { children, employees } from '../../server/db/schema'
+import { childContacts, children, employees } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { addContact } from '../../server/services/childContacts'
 import { setReadAccess } from '../../server/services/groupReadAccess'
@@ -105,7 +105,7 @@ describe('GET /api/children/:id/print', () => {
     expect(sheet).toMatchObject({ firstName: 'Mia', sections: ['contacts', 'health'], master: null, contactBans: [{ name: 'Bernd', note: 'Gerichtsbeschluss' }] })
     expect(sheet.contacts).toEqual([])
     expect(JSON.stringify(sheet)).not.toContain('0160 999')
-    expect((await call(leitung, childId)).sections).toEqual(['master', 'contacts', 'health', 'consents', 'notes', 'school'])
+    expect((await call(leitung, childId)).sections).toEqual(['master', 'contacts', 'health', 'family', 'consents', 'notes', 'school'])
   })
 
   it('refuses unknown or malformed sections with 400 (invalid_sections)', async () => {
@@ -155,8 +155,9 @@ describe('GET /api/children/:id/print', () => {
   })
 
   it('never sends Geburtsort, Staatsangehörigkeit or „Eltern sind“ to a Gruppenleitung or the unlocked tablet', async () => {
-    db.update(children).set({ birthPlace: 'GEHEIM-Ort', nationality: 'GEHEIM-Land', parentsStatus: 'widowed', familyLanguage: 'Türkisch' })
+    db.update(children).set({ birthPlace: 'GEHEIM-Ort', nationality: 'GEHEIM-Land', parentsStatus: 'widowed', familyLanguage: 'Türkisch', familyNote: 'GEHEIM-Familie', careRequest: 'GEHEIM-Wunsch' })
       .where(eq(children.id, childId)).run()
+    db.update(childContacts).set({ address: 'GEHEIM-Weg', occupation: 'GEHEIM-Beruf' }).where(eq(childContacts.childId, childId)).run()
     const lea = addEmployee(db, 'Lea')
     addUser(db, 'lea', 'admin', lea)
     setPin(db, 1, lea, '111111')

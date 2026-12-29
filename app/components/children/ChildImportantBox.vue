@@ -5,7 +5,7 @@ import { de } from '~/locales/de'
 import { phonesOf, telHref } from '~/utils/children'
 
 /**
- * "Wichtig" at the top of the record: contact bans (red), allergies, medications, whom to call, in call order (parents
+ * "Wichtig" at the top of the record: contact bans (red), allergies, Gesundheitshinweise, medications, whom to call, in call order (parents
  * first, then the others with "Anrufen als Nr."; see `callOrder`), numbered by their place in that order, and the
  * Kinderarzt with the phone and the Krankenkasse.
  */
@@ -13,11 +13,12 @@ const props = defineProps<{ child: ChildRecordDto }>()
 
 const bans = computed(() => props.child.contacts.filter(contact => contact.contactBan))
 const allergies = computed(() => props.child.health.allergies.trim())
+const healthNotes = computed(() => props.child.health.healthNotes.trim())
 const medications = computed(() => props.child.health.medications.trim())
 const pediatrician = computed(() => ({ name: props.child.health.pediatricianName.trim(), phone: props.child.health.pediatricianPhone.trim() }))
 const healthInsurance = computed(() => props.child.health.healthInsurance.trim())
 const emergency = computed(() => callOrder(props.child.contacts, { withUnnumbered: false }))
-const empty = computed(() => !bans.value.length && !allergies.value && !medications.value && !emergency.value.length
+const empty = computed(() => !bans.value.length && !allergies.value && !healthNotes.value && !medications.value && !emergency.value.length
   && !pediatrician.value.name && !pediatrician.value.phone && !healthInsurance.value)
 </script>
 
@@ -36,6 +37,11 @@ const empty = computed(() => !bans.value.length && !allergies.value && !medicati
     <div v-if="allergies" class="text-sm">
       <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-600">{{ de.children.allergies }}</h3>
       <p class="whitespace-pre-line">{{ allergies }}</p>
+    </div>
+
+    <div v-if="healthNotes" class="text-sm">
+      <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-600">{{ de.children.healthNotes }}</h3>
+      <p class="whitespace-pre-line">{{ healthNotes }}</p>
     </div>
 
     <div v-if="medications" class="text-sm">

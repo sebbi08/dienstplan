@@ -3,7 +3,7 @@
 // when all are ticked), the server sends only the ticked ones.
 
 /** The sections in the order of the sheet. */
-export const CHILD_PRINT_SECTIONS = ['master', 'contacts', 'health', 'consents', 'notes', 'school'] as const
+export const CHILD_PRINT_SECTIONS = ['master', 'contacts', 'health', 'family', 'consents', 'notes', 'school'] as const
 export type ChildPrintSection = typeof CHILD_PRINT_SECTIONS[number]
 
 /** The address part of the chosen sections: comma separated in the sheet's order. */

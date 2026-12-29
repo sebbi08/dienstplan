@@ -506,6 +506,9 @@ const mealButton = (on: boolean) => (on ? 'bg-green-50 text-green-900 ring-green
                     <span v-if="child.allergies" class="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">
                       <UIcon name="i-lucide-triangle-alert" class="size-3.5" aria-hidden="true" />{{ s.row.allergy }}
                     </span>
+                    <span v-if="child.healthNotes" class="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">
+                      <UIcon name="i-lucide-heart-pulse" class="size-3.5" aria-hidden="true" />{{ s.row.healthNotes }}
+                    </span>
                     <span v-if="child.medications" class="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">
                       <UIcon name="i-lucide-pill" class="size-3.5" aria-hidden="true" />{{ s.row.medications }}
                     </span>
@@ -618,6 +621,9 @@ const mealButton = (on: boolean) => (on ? 'bg-green-50 text-green-900 ring-green
                   </p>
                   <p v-if="child.allergies" class="flex items-start gap-1 rounded bg-amber-50 px-2 py-1 text-sm text-amber-900">
                     <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0" /><span class="whitespace-pre-line break-words">{{ s.allergies }}: {{ child.allergies }}</span>
+                  </p>
+                  <p v-if="child.healthNotes" class="flex items-start gap-1 rounded bg-amber-50 px-2 py-1 text-sm text-amber-900">
+                    <UIcon name="i-lucide-heart-pulse" class="mt-0.5 size-4 shrink-0" /><span class="whitespace-pre-line break-words">{{ s.healthNotes }}: {{ child.healthNotes }}</span>
                   </p>
                   <p v-if="child.medications" class="flex items-start gap-1 rounded bg-amber-50 px-2 py-1 text-sm text-amber-900">
                     <UIcon name="i-lucide-pill" class="mt-0.5 size-4 shrink-0" /><span class="whitespace-pre-line break-words">{{ s.medications }}: {{ child.medications }}</span>

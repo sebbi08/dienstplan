@@ -152,6 +152,8 @@ function fieldColumns(key: OverviewFieldKey, rows: ChildrenOverviewRowDto[], con
       return [{ key, label: t.short.infectionBriefingDate, title: t.infectionBriefingTitle, cell: row => text(dateText(row.infectionBriefingDate)) }]
     case 'allergies':
       return [{ key, label: t.short.allergies, title: de.children.fields.allergiesText, cell: row => text(row.allergies), wide: true }]
+    case 'healthNotes':
+      return [{ key, label: t.short.healthNotes, title: de.children.fields.healthNotes, cell: row => text(row.healthNotes), wide: true }]
     case 'pediatrician':
       return [{ key, label: t.short.pediatrician, title: t.pediatricianTitle, cell: row => lines(pediatricianLines(row)), wide: true }]
     case 'healthInsurance':

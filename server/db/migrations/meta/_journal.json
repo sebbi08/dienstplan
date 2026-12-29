@@ -1317,6 +1317,13 @@
       "when": 1798543988171,
       "tag": "0187_child_insurance_contact_email",
       "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "6",
+      "when": 1798545799432,
+      "tag": "0188_child_full_record",
+      "breakpoints": true
     }
   ]
 }

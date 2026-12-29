@@ -67,7 +67,7 @@ describe('child records by group rights', () => {
   const recordOf = (id: number) => getChild(db, admin, id, TODAY)
   /** The master data as somebody without the leaders-only fields has it in the form (they are never sent to them). */
   const masterOf = (id: number) => {
-    const { birthPlace: _place, nationality: _first, secondNationality: _second, parentsStatus: _status, ...master } = recordOf(id).master
+    const { birthPlace: _place, nationality: _first, secondNationality: _second, denomination: _denomination, originCountry: _origin, livesWith: _lives, registeredOn: _registered, careRequest: _request, ...master } = recordOf(id).master
     return master
   }
 

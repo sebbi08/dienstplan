@@ -581,12 +581,13 @@ describe('the Datenauskunft of a child', () => {
     const child = addChild(db, 1, { firstName: 'Lea', lastName: 'Linde' })
     db.update(schema.children).set({
       birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', familyLanguage: 'Türkisch', parentsStatus: 'separated',
+      siblingsTotal: 2, parentFromAbroad: true, registeredOn: '2025-02-03', healthNotes: 'Brille',
     }).where(eq(schema.children.id, child)).run()
     const { files, area } = await exportOf('child', child)
     const csv = parseCsv(files.get(area('stammdaten').csv!)!.toString('utf8'))
     const cell = (name: string) => csv[1]![csv[0]!.indexOf(name)]
-    expect(['Geburtsort', 'Staatsangehörigkeit', 'zweite Staatsangehörigkeit', 'Familiensprache', 'Eltern sind'].map(cell))
-      .toEqual(['Mannheim', 'deutsch', 'türkisch', 'Türkisch', 'getrennt lebend'])
+    expect(['Geburtsort', 'Staatsangehörigkeit', 'zweite Staatsangehörigkeit', 'Familiensprache', 'Eltern sind', 'Anzahl Geschwister', 'Elternteil mit ausländischem Herkunftsland', 'Gesundheitshinweise'].map(cell))
+      .toEqual(['Mannheim', 'deutsch', 'türkisch', 'Türkisch', 'getrennt lebend', '2', 'ja', 'Brille'])
   })
 
   it('holds the final texts of the Betreuungskosten-Bescheinigungen, readable', async () => {
