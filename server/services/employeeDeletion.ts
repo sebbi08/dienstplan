@@ -13,7 +13,7 @@ import type { Db } from '../db/client'
 import {
   balanceAdjustments, bemProcesses, calendarEventEmployees, changeLog, childAttendanceChanges, childDevelopmentDocs, childFormPdfEditors, childNotes, childParentMeetings, children,
   earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays,
-  formAttachments, formEditors, forms, hygieneSessions, knowledgeConfirmations, longAbsences, maternityCases, signRequestRecipients, signRequests, signUnlocks, parentalLeaveBirths, parentalLeaves,
+  formAttachments, formEditors, forms, hygieneSessions, knowledgeConfirmations, longAbsences, maternityCases, onboardingChecklists, signRequestRecipients, signRequests, signUnlocks, parentalLeaveBirths, parentalLeaves,
   groupBookChanges, helpOuts, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, notifications, offlineStamps,
   formReads, releaseSnapshots, requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes,
   staffTalkForms, staffTalks, terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, users, warningAcks,
@@ -438,6 +438,10 @@ const ASSESSMENT_ROWS: readonly EmployeeRows[] = [
   // The record of a signature in the app (Zum Unterschreiben senden: when, the file's SHA-256, a reason for not
   // signing); the signed copies themselves are documents of their folder and follow its period.
   { table: signRequestRecipients, column: signRequestRecipients.employeeId },
+  // The own Einarbeitungs-Checklisten with their steps, both signatures and the history: proof of instruction as well.
+  // (What the person signed as whoever explained a step to a colleague stays with the name when the employee row goes, like
+  // the participants of a team meeting: the reference is ON DELETE SET NULL.)
+  { table: onboardingChecklists, column: onboardingChecklists.employeeId },
   // The application the employee was hired from („Infogespräche & Hospitationen“): the record (with its days) and its
   // forms, moved here at „Einstellen“ – application data like the folder „Bewerbung“.
   { table: applicantVisits, column: applicantVisits.employeeId },
@@ -447,8 +451,8 @@ const ASSESSMENT_ROWS: readonly EmployeeRows[] = [
 
 /**
  * „Beurteilungen und Zeugnisse“: staff talks with all their forms, the trainings, the Pflichttermine, the records of
- * Pflichtdokumente „nur Einsicht“ other than the Führungszeugnis, the read confirmations of „Wissen“ and the documents of
- * their folders.
+ * Pflichtdokumente „nur Einsicht“ other than the Führungszeugnis, the read confirmations of „Wissen“, the own
+ * Einarbeitungs-Checklisten and the documents of their folders.
  */
 export function deleteAssessmentData(tx: Db, employeeId: number): number {
   // The forms are rows of their own (the link rows go with the talk).

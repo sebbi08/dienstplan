@@ -27,7 +27,7 @@ describe('visibleSettingsAreas', () => {
       ['time', ['time-tracking']],
       ['children', ['document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
       ['staff', [
-        'staffing', 'required-documents', 'requirement-types', 'leave-module', 'leave-counting', 'leave-forfeit', 'child-sick-days',
+        'staffing', 'required-documents', 'onboarding', 'requirement-types', 'leave-module', 'leave-counting', 'leave-forfeit', 'child-sick-days',
         'bem-invitation', 'parental-leave', 'staff-retention',
       ]],
     ])
@@ -40,7 +40,7 @@ describe('visibleSettingsAreas', () => {
       ['roster', ['shift-templates', 'week-templates', 'codes', 'coverage-rules', 'warning-rules']],
       ['time', ['time-tracking']],
       ['children', ['document-types', 'consent-questions', 'overview-sheets', 'school-children', 'school-districts', 'attendance', 'ifsg', 'ifsg-local', 'reminders']],
-      ['staff', ['staffing', 'required-documents', 'requirement-types', 'leave-counting', 'leave-forfeit', 'child-sick-days', 'bem-invitation', 'staff-retention']],
+      ['staff', ['staffing', 'required-documents', 'onboarding', 'requirement-types', 'leave-counting', 'leave-forfeit', 'child-sick-days', 'bem-invitation', 'staff-retention']],
     ])
   })
 

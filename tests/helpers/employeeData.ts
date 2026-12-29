@@ -2,8 +2,8 @@ import { eq, sql } from 'drizzle-orm'
 import type { Db } from '../../server/db/client'
 import {
   balanceAdjustments, bemProcesses, bemSteps, childAttendanceChanges, childDevelopmentDocs, childFormPdfEditors, childFormPdfs, childNotes, childParentMeetings, earlySickLeaves, employeeChildren, employeeDocuments, eventTrainingDays,
-  employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeePayroll, employeeRequirements,
-  employeeTrainings, formAttachments, formEditors, hygieneSessions, hygieneTasks, hygieneTicks, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves,
+  employeeEmergencyConsent, employeeEmergencyConsentLog, employeeEmergencyContactLog, employeeEmergencyContacts, employeePayroll, employeeRequirements, employees,
+  employeeTrainings, formAttachments, formEditors, hygieneSessions, hygieneTasks, hygieneTicks, formReads, forms, groupBookChanges, knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leaveRequests, longAbsences, maternityCases, notifications, offlineStamps, onboardingChecklists, onboardingLog, onboardingSignatures, onboardingSteps, parentalLeaveBirths, parentalLeaves,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, signRequestRecipients, signRequests, signUnlocks, teamMeetingParticipants, infoVisits, applicantVisits,
   terminalUnlocks, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, vacationStampDays, warningAcks, warningRules, weekTemplateEntries, weekTemplates,
 } from '../../server/db/schema'
@@ -193,6 +193,16 @@ export function fillEmployeeData(
       targetFolder: 'correspondence',
     }).returning({ id: signRequests.id }).get().id
     db.insert(signRequestRecipients).values({ requestId: signRequestId, employeeId: id, status: 'signed', signedAt: at, signedHash: 'abc' }).run()
+    // The own Einarbeitungs-Checkliste (signed), and a step of a colleague's the person explained.
+    const colleague = db.insert(employees).values({ facilityId: 1, name: `Neue Kraft ${id}`, shortName: `N${id}` }).returning({ id: employees.id }).get().id
+    for (const [person, role] of [[id, 'new'], [colleague, 'explainer']] as const) {
+      const checklistId = db.insert(onboardingChecklists).values({ employeeId: person, name: 'Einarbeitung', startedAt: at }).returning({ id: onboardingChecklists.id }).get().id
+      const stepId = db.insert(onboardingSteps).values({
+        checklistId, sortOrder: 0, text: 'Rundgang', explainerEmployeeId: role === 'explainer' ? id : null,
+      }).returning({ id: onboardingSteps.id }).get().id
+      db.insert(onboardingSignatures).values({ stepId, role, employeeId: id, name: 'Tina Test', signedAt: at, signedVia: 'tablet', image: Buffer.from('%PNG') }).run()
+      db.insert(onboardingLog).values({ checklistId, at, action: 'started', actorName: 'leitung' }).run()
+    }
     // A request sent from the person's own contract folder (its PDF goes with the contract documents), still open.
     const sentFromFile = db.insert(signRequests).values({
       facilityId: 1, createdAt: at, title: 'Zusatzvereinbarung', sourceKind: 'document', sourceFolder: 'contract', sourceEmployeeId: id,

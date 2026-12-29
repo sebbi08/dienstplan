@@ -258,6 +258,11 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
       keywords: ['Pflichtdokument', 'Führungszeugnis', 'Masernnachweis', 'Arbeitsvertrag', 'Erste Hilfe', 'Datenschutz', 'Schweigepflicht', 'Belehrung', 'Personalakte', 'Nachweis'],
     },
     {
+      // Beside the Pflichtdokumente, with their rights.
+      key: 'onboarding', title: de.onboarding.settings.title, permission: 'settings.facility', replaces: [],
+      keywords: ['Einarbeitung', 'Checkliste', 'neue Mitarbeiter', 'Einarbeitungsschritte', 'Unterschrift', 'Pflichtdokument', 'Excel'],
+    },
+    {
       key: 'requirement-types', title: de.requirements.kinds, replaces: ['requirement-types'],
       keywords: ['Fortbildung', 'Erste Hilfe', 'Belehrung', 'Termin', 'Pflichttermin'],
     },

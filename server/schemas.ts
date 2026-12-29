@@ -23,6 +23,7 @@ import { HYGIENE_AREA_NAME_MAX, HYGIENE_FREQUENCIES, HYGIENE_TASK_TEXT_MAX } fro
 import { KNOWLEDGE_KINDS, KNOWLEDGE_LIMITS } from '../shared/domain/knowledge'
 import { LEAVE_REQUEST_KINDS } from '../shared/domain/leave'
 import { LEAVE_FORFEIT_TEXT_MAX } from '../shared/domain/leaveForfeit'
+import { ONBOARDING_LIMITS } from '../shared/domain/onboarding'
 import { STORED_LONG_ABSENCE_REASONS } from '../shared/domain/longAbsence'
 import { EMPLOYMENT_BAN_KINDS, MATERNITY_NOTE_MAX } from '../shared/domain/maternity'
 import { PARENTAL_LEAVE_NOTE_MAX } from '../shared/domain/parentalLeave'
@@ -889,6 +890,8 @@ export const requiredDocumentTypeSchema = z.object({
   certificate: z.boolean().optional(),
   /** Taking „§ 72a“ away is confirmed (the service asks first: 409 required_type_certificate_unset). */
   confirmCertificateUnset: z.boolean().optional(),
+  /** „nur verlangen, wenn eine Einarbeitungs-Checkliste gestartet ist“; left out = unchanged. */
+  onboarding: z.boolean().optional(),
 })
 /**
  * „Einsicht vermerken“ (a type „nur Einsicht vermerken“): the certificate's date, optionally the day of inspection (the
@@ -908,6 +911,13 @@ export const requiredDocumentUploadFields = z.object({
 export const requiredDocumentLinkSchema = z.object({ typeId: z.number().int().positive().nullable() })
 /** ▲/▼ of a Pflichtdokument. */
 export const requiredDocumentMoveSchema = z.object({ direction: z.enum(['up', 'down']) })
+/** A Vorlage of an Einarbeitungs-Checkliste; name, texts, number of steps and the Pflichtdokument are checked by the service. */
+export const onboardingTemplateSchema = z.object({
+  name: z.string().max(200),
+  steps: z.array(z.object({ section: z.string().max(2500), text: z.string().max(2500), hint: z.string().max(2500) })).max(ONBOARDING_LIMITS.steps * 3),
+  requiredTypeId: z.number().int().positive().nullable(),
+  active: z.boolean(),
+})
 /** An employee and one of the facility's Pflichtdokumente (upload into its folder). */
 export const requiredDocumentParams = z.object({ id: z.coerce.number().int().positive(), typeId: z.coerce.number().int().positive() })
 export const employeeDocumentSchema = z.object({

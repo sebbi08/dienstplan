@@ -67,7 +67,7 @@ describe('Pflichtdokumente', () => {
       ['Arbeitsvertrag', 'contract', null, true], ['Erweitertes Führungszeugnis', 'required', 60, true],
       ['Masernnachweis', 'required', null, true], ['Belehrung Infektionsschutz', 'required', null, true],
       ['Verpflichtung auf den Datenschutz', 'required', null, true], ['Erste-Hilfe-Nachweis', 'required', 24, true],
-      ['Schweigepflichterklärung', 'required', null, true],
+      ['Schweigepflichterklärung', 'required', null, true], ['Einarbeitung', 'required', null, true],
     ])
     const krippe = createFacility(db, 'Krippe').id
     expect(names(krippe)).toEqual(names(1))
@@ -86,9 +86,11 @@ describe('Pflichtdokumente', () => {
       .toBe('forbidden')
     expect(errorCode(() => createRequiredType(db, limited(['employees.docs.qualifications']), 1, input({ name: 'X', folder: 'salary' })))).toBe('forbidden')
     updateRequiredType(db, actor(traeger), 1, id, input({ name: 'Hygiene', appliesTo: 'all' }))
+    // Past „Einarbeitung“ and the Schweigepflichterklärung.
+    moveRequiredType(db, actor(traeger), 1, id, 'up')
     moveRequiredType(db, actor(traeger), 1, id, 'up')
     const order = listRequiredTypes(db, actor(traeger), 1).map(type => type.name)
-    expect(order.slice(-2)).toEqual(['Hygiene', 'Schweigepflichterklärung'])
+    expect(order.slice(-3)).toEqual(['Hygiene', 'Schweigepflichterklärung', 'Einarbeitung'])
     // Another facility's type is unknown.
     const krippe = addFacility(db, 'Krippe')
     expect(errorCode(() => updateRequiredType(db, actor(traeger), krippe, id, input()))).toBe('required_type_not_found')
@@ -142,7 +144,7 @@ describe('Pflichtdokumente', () => {
     expect(listRequiredTypes(db, limited(['employees.docs.application']), 1)).toEqual([])
     expect(listRequiredTypes(db, limited(['employees.docs.required']), 1).map(type => type.name)).toEqual([
       'Erweitertes Führungszeugnis', 'Masernnachweis', 'Belehrung Infektionsschutz', 'Verpflichtung auf den Datenschutz', 'Erste-Hilfe-Nachweis',
-      'Schweigepflichterklärung',
+      'Schweigepflichterklärung', 'Einarbeitung',
     ])
     expect(listRequiredTypes(db, limited(['employees.docs.contract']), 1).map(type => type.name)).toEqual(['Arbeitsvertrag'])
     keepInQualifications()

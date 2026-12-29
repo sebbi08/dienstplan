@@ -194,7 +194,10 @@ describe('Pflichtdokumente (shared rules)', () => {
       ['Verpflichtung auf den Datenschutz', 'required', null],
       ['Erste-Hilfe-Nachweis', 'required', 24],
       ['Schweigepflichterklärung', 'required', null],
+      // Asked only of whoever has an Einarbeitungs-Checkliste.
+      ['Einarbeitung', 'required', null],
     ])
+    expect(REQUIRED_DOCUMENT_EXAMPLES.filter(example => example.onboarding).map(example => example.name)).toEqual(['Einarbeitung'])
   })
 
   it('presets a new type to „Pflichtdokumente“ if the editor may use it, else to their first folder', () => {

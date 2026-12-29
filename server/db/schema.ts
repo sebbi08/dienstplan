@@ -7,6 +7,7 @@ import { CARE_FEE_MONTH_MODES, type CareFeeLetterContent, type LetterItem, type 
 import type { LetterLine, LetterTemplateLine } from '../../shared/domain/letterTexts'
 import type { OverviewColumnRef } from '../../shared/domain/childConsents'
 import { CHILD_GENDERS, PARENTS_STATUSES } from '../../shared/domain/children'
+import { ONBOARDING_LOG_ACTIONS, ONBOARDING_ROLES, ONBOARDING_STATUSES, type OnboardingStep } from '../../shared/domain/onboarding'
 import type { RightsRole } from '../../shared/domain/permissionBundles'
 import { EMPLOYEE_DOCUMENT_FOLDERS } from '../../shared/domain/personnel'
 import { INSPECTION_LOG_ACTIONS, REQUIRED_DOCUMENT_MODES } from '../../shared/domain/requiredDocuments'
@@ -1136,6 +1137,11 @@ export const requiredDocumentTypes = sqliteTable('required_document_types', {
    * sets or unsets it in the settings; renaming changes nothing.
    */
   certificate: integer('certificate', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * „nur verlangen, wenn eine Einarbeitungs-Checkliste gestartet ist“ (0190): asked only of a person with such a checklist
+   * (not a stopped one) or with a document for it; everyone else is not reported as missing it. Never with 'inspection'.
+   */
+  onboarding: integer('onboarding', { mode: 'boolean' }).notNull().default(false),
 }, table => [index('required_document_types_facility').on(table.facilityId)])
 
 /**
@@ -3336,3 +3342,93 @@ export const careFeeLetters = sqliteTable('care_fee_letters', {
   createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
   createdAt: text('created_at').notNull(),
 }, table => [index('care_fee_letters_child').on(table.childId)])
+
+/**
+ * A Vorlage of an „Einarbeitungs-Checkliste“ (server/services/onboardingTemplates.ts): its steps in order (JSON, each with
+ * its Abschnitt as text), and the Pflichtdokument the finished checklist is filed as (null: only in the folder
+ * „Pflichtdokumente“). Changing or deleting it changes no started checklist: those keep their own copy.
+ */
+export const onboardingTemplates = sqliteTable('onboarding_templates', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  steps: text('steps', { mode: 'json' }).$type<OnboardingStep[]>().notNull(),
+  requiredTypeId: integer('required_type_id').references(() => requiredDocumentTypes.id, { onDelete: 'set null' }),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+}, table => [index('onboarding_templates_facility').on(table.facilityId)])
+
+/**
+ * A checklist started for a person (server/services/onboarding.ts): a copy of the Vorlage's name and steps. At most one is
+ * running per person; a finished or stopped one stays. Who sees it: the key of its folder – the Pflichtdokument's while
+ * there is one, else `folder`. `documentId`: the PDF filed once at the end (null: not yet, or deleted).
+ */
+export const onboardingChecklists = sqliteTable('onboarding_checklists', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  employeeId: integer('employee_id').notNull().references(() => employees.id, { onDelete: 'cascade' }),
+  templateId: integer('template_id').references(() => onboardingTemplates.id, { onDelete: 'set null' }),
+  requiredTypeId: integer('required_type_id').references(() => requiredDocumentTypes.id, { onDelete: 'set null' }),
+  folder: text('folder', { enum: EMPLOYEE_DOCUMENT_FOLDERS }).notNull().default('required'),
+  name: text('name').notNull(),
+  status: text('status', { enum: ONBOARDING_STATUSES }).notNull().default('running'),
+  startedAt: text('started_at').notNull(),
+  startedBy: integer('started_by').references(() => users.id, { onDelete: 'set null' }),
+  startedByName: text('started_by_name').notNull().default(''),
+  /** When the last step was done, or the checklist was stopped. */
+  finishedAt: text('finished_at'),
+  /** Why it was stopped. */
+  stopReason: text('stop_reason'),
+  documentId: integer('document_id').references(() => employeeDocuments.id, { onDelete: 'set null' }),
+}, table => [
+  index('onboarding_checklists_employee').on(table.employeeId),
+  uniqueIndex('onboarding_checklists_running').on(table.employeeId).where(sql`status = 'running'`),
+])
+
+/**
+ * A step of a started checklist. `explainerEmployeeId`: whom the new person chose as „erklärt von“ (cleared when that
+ * person declines, leaves the facility or is deleted). „entfällt“: skippedAt with the reason.
+ */
+export const onboardingSteps = sqliteTable('onboarding_steps', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  checklistId: integer('checklist_id').notNull().references(() => onboardingChecklists.id, { onDelete: 'cascade' }),
+  sortOrder: integer('sort_order').notNull(),
+  section: text('section').notNull().default(''),
+  text: text('text').notNull(),
+  hint: text('hint').notNull().default(''),
+  /** Added for this person only (not from the Vorlage). */
+  added: integer('added', { mode: 'boolean' }).notNull().default(false),
+  explainerEmployeeId: integer('explainer_employee_id').references(() => employees.id, { onDelete: 'set null' }),
+  /** Who declined last („habe ich nicht erklärt“), until somebody is chosen anew. */
+  declinedByName: text('declined_by_name'),
+  skippedAt: text('skipped_at'),
+  skipReason: text('skip_reason'),
+  skippedByName: text('skipped_by_name'),
+}, table => [index('onboarding_steps_checklist').on(table.checklistId), index('onboarding_steps_explainer').on(table.explainerEmployeeId)])
+
+/**
+ * A signature at a step: at most one of the new person and one of whoever explained it, each with the drawn image, given
+ * with the own account or the PIN at the Kita-Tablet. The name stays as text when the explaining person is deleted.
+ */
+export const onboardingSignatures = sqliteTable('onboarding_signatures', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  stepId: integer('step_id').notNull().references(() => onboardingSteps.id, { onDelete: 'cascade' }),
+  role: text('role', { enum: ONBOARDING_ROLES }).notNull(),
+  employeeId: integer('employee_id').references(() => employees.id, { onDelete: 'set null' }),
+  name: text('name').notNull(),
+  signedAt: text('signed_at').notNull(),
+  signedVia: text('signed_via', { enum: ['account', 'tablet'] }).notNull(),
+  image: blob('image', { mode: 'buffer' }).notNull(),
+}, table => [uniqueIndex('onboarding_signatures_step_role').on(table.stepId, table.role), index('onboarding_signatures_employee').on(table.employeeId)])
+
+/** The history of a checklist: started, a step added or „entfällt“, a signature taken back with its reason, … */
+export const onboardingLog = sqliteTable('onboarding_log', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  checklistId: integer('checklist_id').notNull().references(() => onboardingChecklists.id, { onDelete: 'cascade' }),
+  at: text('at').notNull(),
+  action: text('action', { enum: ONBOARDING_LOG_ACTIONS }).notNull(),
+  actorName: text('actor_name').notNull().default(''),
+  /** The step's text ('' for the whole checklist) and the reason or the names concerned. */
+  stepText: text('step_text').notNull().default(''),
+  detail: text('detail').notNull().default(''),
+}, table => [index('onboarding_log_checklist').on(table.checklistId)])

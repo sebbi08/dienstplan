@@ -77,6 +77,7 @@ describe('Pflichtdokumente „nur Einsicht vermerken“ (Führungszeugnis)', () 
     expect(modes(1)).toEqual({
       'Arbeitsvertrag': 'file', 'Erweitertes Führungszeugnis': 'inspection', 'Masernnachweis': 'file', 'Belehrung Infektionsschutz': 'file',
       'Verpflichtung auf den Datenschutz': 'file', 'Erste-Hilfe-Nachweis': 'file', 'Schweigepflichterklärung': 'file',
+      'Einarbeitung': 'file',
     })
     expect(modes(createFacility(db, 'Krippe').id)).toEqual(modes(1))
     // The settings choose the mode; a type „nur Einsicht“ keeps no template.

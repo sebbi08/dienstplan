@@ -86,6 +86,7 @@ describe(TAG, () => {
       { name: 'Abmahnung gelesen', folder: 'measures' },
       { name: 'Hygieneschulung', folder: 'correspondence' },
       { name: 'Lebenslauf', folder: 'application' },
+      { name: 'Einarbeitung', folder: 'required' },
     ])
     // Another facility (added after the examples): the examples in other spelling are still the examples; an own type in
     // Qualifikationen moves, an „Arbeitsvertrag“ never does.
@@ -97,6 +98,7 @@ describe(TAG, () => {
       { name: 'ERWEITERTES FÜHRUNGSZEUGNIS', folder: 'required' },
       { name: 'masernnachweis ', folder: 'required' },
       { name: 'Arbeitsvertrag', folder: 'qualifications' },
+      { name: 'Einarbeitung', folder: 'required' },
     ])
     expect(sqlite.prepare('SELECT id, folder, required_type_id IS NOT NULL AS linked FROM employee_documents ORDER BY id').all()).toEqual([
       { id: 1, folder: 'contract', linked: 1 }, { id: 2, folder: 'required', linked: 1 }, { id: 3, folder: 'required', linked: 1 },
@@ -112,7 +114,9 @@ describe(TAG, () => {
       { id: 5, source_folder: null, target_folder: 'required' },
       { id: 6, source_folder: null, target_folder: 'application' },
     ])
-    expect({ types: count('required_document_types'), documents: count('employee_documents'), requests: count('sign_requests') }).toEqual(before)
+    expect({ types: count('required_document_types'), documents: count('employee_documents'), requests: count('sign_requests') })
+      // Plus „Einarbeitung“ of each of the two facilities (0190).
+      .toEqual({ ...before, types: before.types + 2 })
     expect(sqlite.prepare(`SELECT name FROM sqlite_temp_master WHERE name = 'moved_required_types'`).all()).toEqual([])
 
     // Nothing flipped to „fehlt“: the moved documents still count for their types – apart from the Führungszeugnis, which

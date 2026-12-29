@@ -47,9 +47,11 @@ describe(TAG, () => {
       { name: 'Verpflichtung auf den Datenschutz', mode: 'file' },
       { name: 'Erste-Hilfe-Nachweis', mode: 'file' },
       { name: 'Schweigepflichterklärung', mode: 'file' },
+      { name: 'Einarbeitung', mode: 'file' },
       { name: ' ERWEITERTES FÜHRUNGSZEUGNIS ', mode: 'inspection' },
       { name: 'Führungszeugnis (alt)', mode: 'file' },
       { name: 'Erweitertes Führungszeugnis Ehrenamt', mode: 'file' },
+      { name: 'Einarbeitung', mode: 'file' },
     ])
     // Nothing is deleted: the old file stays linked (listed for cleaning up), no inspection is invented.
     expect(sqlite.prepare('SELECT id, required_type_id FROM employee_documents').all()).toEqual([{ id: 1, required_type_id: efz }])

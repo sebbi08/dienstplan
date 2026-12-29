@@ -108,6 +108,7 @@ watch(() => route.hash, scrollToTarget)
         <SettingsRemindersSection v-else-if="section.key === 'reminders'" />
         <SettingsStaffingSection v-else-if="section.key === 'staffing'" />
         <SettingsRequiredDocumentsSection v-else-if="section.key === 'required-documents'" />
+        <SettingsOnboardingSection v-else-if="section.key === 'onboarding'" />
         <SettingsChildSickSection v-else-if="section.key === 'child-sick-days'" />
         <SettingsBemInvitationSection v-else-if="section.key === 'bem-invitation'" />
         <SettingsParentalLeaveSection v-else-if="section.key === 'parental-leave'" />

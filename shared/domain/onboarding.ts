@@ -1,0 +1,216 @@
+/**
+ * „Einarbeitungs-Checkliste“ (docs/BETRIEB.md): a facility's Vorlagen are lists of steps, optionally under Abschnitte
+ * („1. Woche“), each with a text and optionally a short hint. A checklist started for a person keeps its own copy of the
+ * steps. A step is done when the new person AND whoever explained it have signed, or when the Leitung marked it
+ * „entfällt“. Here: the limits, the editor's rows (an Abschnitt is a row of its own there), reading pasted text and the
+ * tables of an Excel/CSV file into rows, and the state and progress of the steps.
+ */
+
+export const ONBOARDING_LIMITS = {
+  name: 100, text: 300, hint: 300, section: 100, reason: 300,
+  /** Steps of one Vorlage or checklist. */
+  steps: 200,
+  /** Vorlagen of a facility. */
+  templates: 50,
+  /** A drawn signature as PNG (the pad draws at most 800 pixels wide). */
+  signatureBytes: 200 * 1024, signatureWidth: 1600, signatureHeight: 1200,
+} as const
+
+/** A step as stored in a Vorlage ('' = no Abschnitt, no hint). */
+export interface OnboardingStep {
+  section: string
+  text: string
+  hint: string
+}
+
+/** A row of the editor and of the preview: an Abschnitt heading, or a step below the last heading. */
+export interface OnboardingRow {
+  kind: 'section' | 'step'
+  text: string
+  hint: string
+}
+
+/** A sheet of a read Excel file (a CSV file is one sheet): its rows for the preview, or why it cannot be taken. */
+export interface OnboardingSheet {
+  name: string
+  rows: OnboardingRow[]
+  unusable: string | null
+}
+
+export const ONBOARDING_STATUSES = ['running', 'done', 'stopped'] as const
+export type OnboardingStatus = typeof ONBOARDING_STATUSES[number]
+
+/** Who signs a step: the new person, or whoever explained it. */
+export const ONBOARDING_ROLES = ['new', 'explainer'] as const
+export type OnboardingRole = typeof ONBOARDING_ROLES[number]
+
+/** The lines of a checklist's history. */
+export const ONBOARDING_LOG_ACTIONS = [
+  'started', 'stepAdded', 'skipped', 'unskipped', 'declined', 'signatureRemoved', 'completed', 'stopped', 'moved',
+] as const
+export type OnboardingLogAction = typeof ONBOARDING_LOG_ACTIONS[number]
+
+// ---- rows of the editor ↔ stored steps ------------------------------------------
+
+/** The steps of a list as rows: a heading wherever the Abschnitt changes. */
+export function onboardingRows(steps: readonly OnboardingStep[]): OnboardingRow[] {
+  const rows: OnboardingRow[] = []
+  let section = ''
+  for (const step of steps) {
+    if (step.section !== section) {
+      section = step.section
+      rows.push({ kind: 'section', text: section, hint: '' })
+    }
+    rows.push({ kind: 'step', text: step.text, hint: step.hint })
+  }
+  return rows
+}
+
+/** One line, without space at the ends. */
+const oneLine = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').trim()
+
+/** The rows as steps to store: empty rows are left out, an Abschnitt without a step goes, an empty heading ends one. */
+export function onboardingSteps(rows: readonly OnboardingRow[]): OnboardingStep[] {
+  const steps: OnboardingStep[] = []
+  let section = ''
+  for (const row of rows) {
+    const text = oneLine(row.text)
+    if (row.kind === 'section') section = text
+    else if (text !== '') steps.push({ section, text, hint: oneLine(row.hint) })
+  }
+  return steps
+}
+
+/** What is wrong with steps to store, null when fine: none, too many, or a text over its limit (`step`: its number). */
+export function onboardingStepsProblem(steps: readonly OnboardingStep[]):
+  { code: 'onboarding_steps_required' | 'onboarding_too_many_steps' | 'onboarding_step_too_long'; step?: number } | null {
+  if (steps.length === 0) return { code: 'onboarding_steps_required' }
+  if (steps.length > ONBOARDING_LIMITS.steps) return { code: 'onboarding_too_many_steps' }
+  const long = steps.findIndex(step => step.text.length > ONBOARDING_LIMITS.text || step.hint.length > ONBOARDING_LIMITS.hint
+    || step.section.length > ONBOARDING_LIMITS.section)
+  return long < 0 ? null : { code: 'onboarding_step_too_long', step: long + 1 }
+}
+
+// ---- pasted text ----------------------------------------------------------------
+
+/** Signs of a list in front of a line: „-“, „•“, a tick box, „[ ]“. */
+const BULLET = /^(?:[-–—*+•·∙▪▫■□●○◦‣➢➤✓✔☐☑☒]|\[[ xX]?\]|o(?=\s{2}))\s*/u
+/** A number in front of a line: „1.“, „2)“, „(3)“, „a)“, „1.2“ – not „24.12.“ or „10.30 Uhr“. */
+const NUMBER = /^(?:\(?\d{1,3}\)|\d{1,3}\.(?=\s)|[a-z]\)|\d{1,2}(?:\.\d{1,2})+\)?(?=\s+(?!Uhr\b)))\s*/u
+/** „1. Woche“, „2. Tag“: the number belongs to the text. */
+const ORDINAL = /^\d{1,3}\.\s*(?:und \d{1,3}\.\s*)?(?:Arbeits|Kalender|Einarbeitungs|Probe)?(?:woche|tag|monat|quartal|halbjahr|jahr|schritt|phase|abschnitt|teil)/iu
+
+/** A pasted line without its bullet, tick box or number. */
+export function withoutListSign(line: string): string {
+  let text = line.trim()
+  // „- 1. Text“: a bullet, then a number.
+  const bullet = text.replace(BULLET, '')
+  if (bullet !== '' || text.length === 1) text = bullet
+  if (!ORDINAL.test(text)) {
+    const plain = text.replace(NUMBER, '')
+    if (plain !== '') text = plain
+  }
+  return text.trim()
+}
+
+/**
+ * Pasted text as rows, one step per line. A line ending with „:“ or marked with „#“ is an Abschnitt; bullets and numbers
+ * in front go; empty lines are left out. Text copied from a table (cells separated by tabs) is read like one.
+ */
+export function parseOnboardingText(value: string): OnboardingRow[] {
+  const lines = value.split(/\r\n|\r|\n/)
+  if (lines.some(line => line.trim().includes('\t'))) return onboardingTableRows(lines.map(line => line.split('\t')))
+  return lines.flatMap(line => rowOf(line))
+}
+
+function rowOf(line: string, hint = ''): OnboardingRow[] {
+  const trimmed = line.trim()
+  if (trimmed === '') return []
+  const marked = /^#+\s*/.exec(trimmed)
+  const text = oneLine(withoutListSign(marked ? trimmed.slice(marked[0].length) : trimmed))
+  if (text === '' || /^[-_=*.\s]+$/.test(text)) return []
+  if (marked || /:$/.test(text)) {
+    const heading = text.replace(/\s*:$/, '')
+    return heading === '' ? [] : [{ kind: 'section', text: heading, hint: '' }]
+  }
+  return [{ kind: 'step', text, hint: oneLine(hint) }]
+}
+
+// ---- tables (Excel, CSV) --------------------------------------------------------
+
+type TableColumn = 'section' | 'text' | 'hint' | 'other'
+
+const HEADINGS: readonly [TableColumn, RegExp][] = [
+  ['other', /^(?:lfd\.?\s*)?(?:nr|nummer|pos|position|#)\b\.?|datum|unterschrift|kürzel|erledigt|handzeichen|\bam\b|\bvon\b|\bwer\b/iu],
+  ['section', /abschnitt|woche|phase|zeitraum|thema|bereich|kapitel|kategorie/iu],
+  ['hint', /hinweis|erläuterung|erklärung|bemerkung|beschreibung|notiz|info/iu],
+  ['text', /schritt|aufgabe|inhalt|punkt|tätigkeit|einarbeitung|text|\bwas\b/iu],
+]
+const headingOf = (cell: string): TableColumn | null =>
+  (cell.trim() === '' || cell.length > 60 ? null : HEADINGS.find(([, words]) => words.test(cell.trim()))?.[0] ?? null)
+
+/** A tick box, a number or a sign: says nothing as a step. */
+const saysNothing = (cell: string) => !/\p{L}{2}/u.test(cell)
+
+/**
+ * The rows of a table: with a heading line („Abschnitt“, „Schritt“, „Hinweis“, …; „Nr.“, „Datum“ and „Unterschrift“ are
+ * left out) its columns, else the column with the most text is the step. A line with only one cell filled in a table of
+ * several columns, or one ending with „:“, is an Abschnitt.
+ */
+export function onboardingTableRows(table: readonly (readonly string[])[]): OnboardingRow[] {
+  const width = Math.max(0, ...table.map(cells => cells.length))
+  const headingAt = table.slice(0, 6).findIndex(cells => cells.some(cell => headingOf(cell) === 'text')
+    && cells.filter(cell => headingOf(cell) !== null).length >= 2)
+  const columns = Array.from({ length: width }, (_, index): TableColumn => (headingAt < 0 ? 'other' : headingOf(table[headingAt]![index] ?? '') ?? 'other'))
+  const body = table.slice(headingAt + 1)
+  if (headingAt < 0) {
+    const length = (index: number) => body.reduce((sum, cells) => sum + (saysNothing(cells[index] ?? '') ? 0 : cells[index]!.trim().length), 0)
+    const widest = columns.map((_, index) => index).reduce((best, index) => (length(index) > length(best) ? index : best), 0)
+    if (width > 0) columns[widest] = 'text'
+  }
+  else {
+    // Two columns named alike („Inhalt“, „Schritt“): the first is the step, the others its hint.
+    const first = columns.indexOf('text')
+    columns.forEach((column, index) => { if (column === 'text' && index !== first) columns[index] = 'hint' })
+  }
+  const several = columns.filter(column => column !== 'other').length > 1 || body.some(cells => cells.filter(cell => !saysNothing(cell)).length > 1)
+  const rows: OnboardingRow[] = []
+  let section = ''
+  const heading = (value: string) => {
+    const text = oneLine(value).replace(/\s*:$/, '')
+    if (text === '' || text === section) return
+    section = text
+    rows.push({ kind: 'section', text, hint: '' })
+  }
+  for (const cells of body) {
+    const of = (kind: TableColumn) => cells.filter((_, index) => columns[index] === kind).map(cell => cell.trim()).filter(cell => cell !== '')
+    const sections = of('section')
+    if (sections[0]) heading(sections[0])
+    const text = of('text')[0] ?? ''
+    const filled = cells.filter(cell => cell.trim() !== '')
+    if (text === '') {
+      if (sections.length === 0 && filled.length === 1 && !saysNothing(filled[0]!)) heading(filled[0]!)
+      continue
+    }
+    // „1. Woche“ alone in its line, above rows with more cells.
+    if (several && filled.length === 1 && sections.length === 0 && (ORDINAL.test(text) || /:$/.test(text))) { heading(text); continue }
+    const [row] = rowOf(text, of('hint').join(' · '))
+    if (!row || !/\p{L}{2}/u.test(row.text)) continue
+    if (row.kind === 'section') heading(row.text)
+    else rows.push(row)
+  }
+  return rows
+}
+
+// ---- state and progress ---------------------------------------------------------
+
+/** What decides a step's state: whether each side signed and whether it is „entfällt“. */
+export interface OnboardingStepSigns { newSigned: boolean; explainerSigned: boolean; skipped: boolean }
+
+/** Done: both signed, or „entfällt“. */
+export const onboardingStepDone = (step: OnboardingStepSigns): boolean => step.skipped || (step.newSigned && step.explainerSigned)
+
+/** „7 von 20 erledigt“. */
+export function onboardingProgress(steps: readonly OnboardingStepSigns[]): { done: number; total: number } {
+  return { done: steps.filter(onboardingStepDone).length, total: steps.length }
+}

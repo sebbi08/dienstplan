@@ -27,6 +27,7 @@ import type { LEAVE_REQUEST_KINDS, LeaveAccount, LeaveRange } from '../domain/le
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '../domain/longAbsence'
 import type { EmploymentBanKind } from '../domain/maternity'
 import type { DayMeal } from '../domain/meals'
+import type { OnboardingSheet, OnboardingStep } from '../domain/onboarding'
 import type { OfflineStampReason, OfflineTabletStatus } from '../domain/offlineStamps'
 import type { DayHours, OpeningHours } from '../domain/openingHours'
 import type { LevelShiftHint, ParentalLeaveError, ParentalLeaveHint } from '../domain/parentalLeave'
@@ -2409,15 +2410,39 @@ export interface RequiredDocumentTypeInput {
    * required_type_certificate_unset with `details.records`, the number of records), then sent again with true.
    */
   confirmCertificateUnset?: boolean
+  /**
+   * „nur verlangen, wenn eine Einarbeitungs-Checkliste gestartet ist“: whoever has none is not reported as missing it. Left
+   * out: unchanged (a new type: not set); never with 'inspection'.
+   */
+  onboarding?: boolean
 }
 
 /** A Pflichtdokument of the facility, in its order (only those in folders the viewer may use). */
 export interface RequiredDocumentTypeDto extends RequiredDocumentTypeInput {
   id: number
   certificate: boolean
+  onboarding: boolean
   /** The template's title (null without one, or when the viewer does not see it). */
   templateTitle: string | null
 }
+
+/** A Vorlage of an Einarbeitungs-Checkliste as entered (Einstellungen → Mitarbeitende → Einarbeitungs-Checklisten). */
+export interface OnboardingTemplateInput {
+  name: string
+  steps: OnboardingStep[]
+  /** The Pflichtdokument the finished checklist is filed as (null: only in the folder „Pflichtdokumente“). */
+  requiredTypeId: number | null
+  /** Inactive ones cannot be started any more. */
+  active: boolean
+}
+
+export interface OnboardingTemplateDto extends OnboardingTemplateInput {
+  id: number
+  requiredTypeName: string | null
+}
+
+/** The Excel/CSV file of a Vorlage read into rows for the preview, one entry per sheet; nothing is stored. */
+export interface OnboardingFileDto { fileName: string; sheets: OnboardingSheet[] }
 
 /** The status of one Pflichtdokument for an employee (Nachweise → Pflichtdokumente). */
 export interface EmployeeRequiredDocumentDto {

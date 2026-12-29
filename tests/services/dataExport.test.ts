@@ -35,7 +35,7 @@ const {
   employeePayroll, employeeRequirements, employees, employeeTrainings, entries, eventTrainingDays, facilityNotes, formAttachments,
   formEditors, formReads, formRevisions, forms, groupBookChanges, groupDayNotes, groupWeekNotes, helpOuts, infoVisits,
   knowledgeConfirmations, knowledgeEntries, leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, vacationStampDays,
-  longAbsences, maternityCases, mealVersions, meals, notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps,
+  longAbsences, maternityCases, mealVersions, meals, notifications, offlineStamps, onboardingChecklists, onboardingLog, onboardingSignatures, onboardingSteps, parentalLeaveBirths, parentalLeaves, planUndoSteps,
   requiredDocumentTypes, requiredInspectionLog, requiredInspections, requirementTypes, signRequestRecipients, signRequests, staffTalkForms,
   staffTalks, teamMeetingParticipants, teamMeetings, timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, userBundleOverrides, users,
   visitDocuments, warningRules, weekTemplateEntries, weekTemplates, releaseSnapshots, warningAcks, cashBoxes, cashLog,
@@ -218,6 +218,17 @@ function seedEmployee() {
     targetFolder: 'contract',
   }).returning().get()
   db.insert(signRequestRecipients).values({ requestId: request.id, employeeId: anna }).run()
+  // Einarbeitung: her own checklist, explained by a colleague, and a step she explained to somebody new.
+  const ben = db.insert(employees).values({ facilityId: 1, name: 'Ben Neu', shortName: 'BN' }).returning().get().id
+  for (const [person, explainer, text] of [[anna, ben, 'Rundgang'], [ben, anna, 'Notfallplan']] as const) {
+    const checklist = db.insert(onboardingChecklists).values({ employeeId: person, name: 'Einarbeitung Fachkräfte', startedAt: AT }).returning().get()
+    const step = db.insert(onboardingSteps).values({ checklistId: checklist.id, sortOrder: 0, text, hint: 'nur für die neue Person', explainerEmployeeId: explainer }).returning().get()
+    db.insert(onboardingSignatures).values([
+      { stepId: step.id, role: 'new', employeeId: person, name: person === anna ? 'Anna Beispiel' : 'Ben Neu', signedAt: AT, signedVia: 'account', image: PNG },
+      { stepId: step.id, role: 'explainer', employeeId: explainer, name: explainer === anna ? 'Anna Beispiel' : 'Ben Neu', signedAt: AT, signedVia: 'tablet', image: PNG },
+    ]).run()
+    db.insert(onboardingLog).values({ checklistId: checklist.id, at: AT, action: 'started', actorName: 'Lena Leitung' }).run()
+  }
   const talk = db.insert(staffTalks).values({ facilityId: 1, employeeId: anna, date: '2026-10-15', createdAt: AT }).returning().get()
   const talkForm = db.insert(forms).values({ facilityId: 1, kind: 'staff', title: 'Jahresgespräch', content: CONTENT, answers: answers('läuft gut'), createdAt: AT, updatedAt: AT })
     .returning().get()
@@ -689,8 +700,16 @@ describe('the Datenauskunft of an employee', () => {
       'Dokumente/Anhänge von Unfallanzeigen/2026-10-01 Anhang befund.pdf',
       'Dokumente/Bewerbungsunterlagen/2026-10-01 Bewerbung Lebenslauf.pdf',
       'Dokumente/Dokumente der Personalakte/2026-10-01 Vertrag und Nachträge Arbeitsvertrag.pdf',
+      'Dokumente/Einarbeitung- Unterschriften/2026-10-01 Unterschrift Einarbeitung Anna Beispiel (2).png',
+      'Dokumente/Einarbeitung- Unterschriften/2026-10-01 Unterschrift Einarbeitung Anna Beispiel.png',
+      'Dokumente/Einarbeitung- Unterschriften/2026-10-01 Unterschrift Einarbeitung Ben Neu.png',
       'Dokumente/Zum Unterschreiben gesendet/2026-10-01 Zum Unterschreiben Datenschutzerklärung.pdf',
     ])
+    // Einarbeitung: the own checklist with both signatures; of a colleague's only the step she explained, for whom, and her signature.
+    expect(area('einarbeitung').zeilen).toHaveLength(1)
+    expect(area('einarbeitung-schritte').zeilen.map(row => row.text)).toEqual(['Rundgang'])
+    expect(area('einarbeitung-unterschriften').zeilen.map(row => [row.name, row.role])).toEqual([['Anna Beispiel', 'new'], ['Ben Neu', 'explainer'], ['Anna Beispiel', 'explainer']])
+    expect(area('einarbeitung-erklaert').zeilen).toEqual([expect.objectContaining({ text: 'Notfallplan', hint: '', person: 'Ben Neu' })])
     // Team meetings: taken part in, or named in the minutes (not „Annabell“).
     expect(area('teamsitzungen').zeilen).toHaveLength(2)
     expect(area('plan-infos').zeilen.map(row => row.info1)).toEqual(['Anna Fortbildung'])

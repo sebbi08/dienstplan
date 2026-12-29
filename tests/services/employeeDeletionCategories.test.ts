@@ -45,7 +45,7 @@ const TIME = [
 ]
 const ASSESSMENT = [
   'staff_talks.employee_id', 'employee_trainings.employee_id', 'employee_requirements.employee_id', 'knowledge_confirmations.employee_id',
-  'sign_request_recipients.employee_id', 'applicant_visits.employee_id',
+  'sign_request_recipients.employee_id', 'applicant_visits.employee_id', 'onboarding_checklists.employee_id',
 ]
 /**
  * „Einsicht-Vermerke“ (§ 72a Abs. 5 SGB VIII): at the latest 3 months after leaving – the records and their audit lines.
@@ -69,6 +69,12 @@ const PARTICIPANTS = 'team_meeting_participants.employee_id'
 /** In no category either: a tick of the Hygieneplan keeps who did it until the employee row goes (then null, the name stays). */
 const HYGIENE = 'hygiene_ticks.employee_id'
 const HYGIENE_REMOVED = 'hygiene_ticks.removed_by_employee_id'
+/**
+ * In no category either: what the person signed in Einarbeitungs-Checklisten – the own ones go with their checklist, those of
+ * colleagues keep the signature with its name until the employee row goes (then null).
+ */
+const ONBOARDING_SIGNED = 'onboarding_signatures.employee_id'
+const ONBOARDING_EXPLAINED = 'onboarding_steps.explainer_employee_id'
 /** A request to sign sent from the person's file: it goes with the category of the folder it came from (here „Vertrag“). */
 const SENT_FROM = 'sign_requests.source_employee_id'
 const ALL_FOLDERS = ['application', 'contract', 'correspondence', 'measures', 'qualifications', 'required', 'salary']
@@ -156,7 +162,7 @@ beforeEach(() => {
 describe('the deletion categories of a left employee', () => {
   it('seeds every column that references employees, and each one belongs to a category', () => {
     const columns = employeeColumns(db).map(({ table, column }) => `${table}.${column}`).sort()
-    expect(columns).toEqual([...IMMEDIATE, INSPECTION, INSPECTION_LOG, PAYROLL, ...TIME, ...ASSESSMENT, BEM, MATERNITY, ADJUSTMENTS, DOCUMENTS, ACCIDENTS, PARTICIPANTS, HYGIENE, HYGIENE_REMOVED, SENT_FROM].sort())
+    expect(columns).toEqual([...IMMEDIATE, INSPECTION, INSPECTION_LOG, PAYROLL, ...TIME, ...ASSESSMENT, BEM, MATERNITY, ADJUSTMENTS, DOCUMENTS, ACCIDENTS, PARTICIPANTS, HYGIENE, HYGIENE_REMOVED, SENT_FROM, ONBOARDING_SIGNED, ONBOARDING_EXPLAINED].sort())
     expect(nonZero(columns)).toEqual(columns)
     expect(adjustments(tina, true)).toBe(1)
     expect(adjustments(tina, false)).toBe(1)
@@ -259,7 +265,7 @@ describe('the deletion categories of a left employee', () => {
     expect(documentFolders(db, tina)).toEqual([])
     expect(documentFolders(db, ben)).toEqual(ALL_FOLDERS)
     expect(row(tina)).toBeDefined()
-    expect(nonZero([PARTICIPANTS, HYGIENE, HYGIENE_REMOVED])).toEqual([PARTICIPANTS, HYGIENE, HYGIENE_REMOVED])
+    expect(nonZero([PARTICIPANTS, HYGIENE, HYGIENE_REMOVED, ONBOARDING_SIGNED, ONBOARDING_EXPLAINED])).toEqual([PARTICIPANTS, HYGIENE, HYGIENE_REMOVED, ONBOARDING_SIGNED, ONBOARDING_EXPLAINED])
     expect(db.transaction(tx => deleteEmployeeRow(tx, tina))).toBe(1)
     expect(row(tina)).toBeUndefined()
     expect(Object.entries(refs(tina)).filter(([, n]) => n > 0)).toEqual([])

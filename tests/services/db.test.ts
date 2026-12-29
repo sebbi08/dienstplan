@@ -3378,6 +3378,30 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     })))
   })
 
+  it('0190 adds the empty Einarbeitungs-Checklisten and a Pflichtdokument „Einarbeitung“ per facility, asked only with a checklist', () => {
+    const { db, sqlite } = databaseAt('0189')
+    sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe')`)
+    sqlite.exec(`INSERT INTO required_document_types (facility_id, name, folder) VALUES (2, ' einarbeitung ', 'required')`)
+    const before = sqlite.prepare('SELECT id, facility_id, name FROM required_document_types ORDER BY id').all()
+    migrateThrough(db, '0190')
+    for (const table of ['onboarding_templates', 'onboarding_checklists', 'onboarding_steps', 'onboarding_signatures', 'onboarding_log']) expect(count(sqlite, table)).toBe(0)
+    const types = sqlite.prepare('SELECT id, facility_id, name, folder, mode, active, applies_to, onboarding FROM required_document_types ORDER BY id').all() as Record<string, unknown>[]
+    // The existing ones are asked of everybody as before; an own „Einarbeitung“ stays the only one of that name.
+    expect(types.slice(0, before.length).every(type => type.onboarding === 0)).toBe(true)
+    expect(types.slice(before.length)).toEqual([expect.objectContaining({ facility_id: 1, name: 'Einarbeitung', folder: 'required', mode: 'file', active: 1, applies_to: 'all', onboarding: 1 })])
+    // One running checklist per person, one signature per step and role; the steps go with the person.
+    sqlite.exec(`INSERT INTO employees (id, facility_id, name, short_name) VALUES (901, 1, 'Lea Neu', 'LN')`)
+    const start = () => sqlite.exec(`INSERT INTO onboarding_checklists (employee_id, name, started_at) VALUES (901, 'Liste', '2026-12-29T08:00:00.000Z')`)
+    start()
+    expect(start).toThrow(/UNIQUE/)
+    sqlite.exec(`UPDATE onboarding_checklists SET status = 'stopped'`)
+    expect(start).not.toThrow()
+    sqlite.exec(`INSERT INTO onboarding_steps (checklist_id, sort_order, text) SELECT id, 0, 'Rundgang' FROM onboarding_checklists`)
+    sqlite.exec('DELETE FROM employees WHERE id = 901')
+    expect(count(sqlite, 'onboarding_steps')).toBe(0)
+    expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
   it('0189 adds an empty table for the Bankdaten, one row per child, gone with the record', () => {
     const { db, sqlite } = databaseAt('0188')
     sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 1, 'Sonne', 'Mia', '2022-03-04', 'now')`)

@@ -12,7 +12,7 @@ import type {
   RequiredInspectionInput, RetiredInspectionDto, RetiredInspectionReason, Role,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
-import { employeeDocuments, employees, requiredDocumentTypes, requiredInspectionLog, requiredInspections, users } from '../db/schema'
+import { employeeDocuments, employees, onboardingChecklists, requiredDocumentTypes, requiredInspectionLog, requiredInspections, users } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { dayOf, inspectionFileIds, uploadEmployeeDocument } from './employeeDocuments'
 import { assertEmployee } from './employees'
@@ -32,7 +32,9 @@ import { listTemplates } from './printTemplates'
  * „Datei“, switched off or no longer applies to the person; recording, changing and deleting it is logged with who and when (requiredInspectionLog). Only a type flagged
  * „§ 72a SGB VIII (Führungszeugnis)“ (`certificate`; only the Träger sets or unsets it, renaming changes nothing) gets the
  * law's texts and deadline; its records follow the person to another facility only into such a type there
- * (moveInspectionRecords).
+ * (moveInspectionRecords). A type „nur verlangen, wenn eine Einarbeitungs-Checkliste gestartet ist“ (`onboarding`) is
+ * asked only of a person with such a checklist for it (not a stopped one) or with a document for it, whatever their
+ * qualification; nobody else is reported as missing it.
  */
 
 /** Whoever works with the Pflichtdokumente: the session user's id, role (templates) and permissions (folders). */
@@ -55,7 +57,7 @@ const typesOf = (db: Db, facilityId: number): TypeRow[] =>
 export function seedRequiredDocumentTypes(db: Db, facilityId: number): void {
   db.insert(requiredDocumentTypes).values(REQUIRED_DOCUMENT_EXAMPLES.map((example, sortOrder) => ({
     facilityId, name: example.name, folder: example.folder, validityMonths: example.validityMonths, mode: example.mode,
-    certificate: example.certificate, sortOrder,
+    certificate: example.certificate, onboarding: example.onboarding ?? false, sortOrder,
   }))).run()
 }
 
@@ -68,7 +70,7 @@ export function listRequiredTypes(db: Db, actor: RequiredDocsActor, facilityId: 
   return rows.map(row => ({
     id: row.id, name: row.name, folder: row.folder, appliesTo: parseAppliesTo(row.appliesTo), validityMonths: row.validityMonths,
     templateId: row.templateId, templateTitle: row.templateId === null ? null : titles.get(row.templateId) ?? null, active: row.active,
-    mode: row.mode, certificate: row.certificate,
+    mode: row.mode, certificate: row.certificate, onboarding: row.onboarding,
   }))
 }
 
@@ -89,6 +91,7 @@ const folded = (value: string) => value.trim().toLocaleLowerCase('de')
  */
 function checkedInput(
   db: Db, actor: RequiredDocsActor, facilityId: number, input: RequiredDocumentTypeInput, exceptId: number | null, wasCertificate = false,
+  wasOnboarding = false,
 ) {
   const certificate = input.certificate ?? wasCertificate
   if (certificate !== wasCertificate && !can(actor.permissions, 'retention.delete')) throw new ServiceError(403, 'required_type_certificate_provider')
@@ -108,14 +111,17 @@ function checkedInput(
     throw new ServiceError(400, 'required_type_invalid')
   }
   if (!(REQUIRED_DOCUMENT_MODES as readonly string[]).includes(input.mode)) throw new ServiceError(400, 'required_type_invalid')
+  // A checklist is filed as a file, and asked of whoever has one, whatever the qualification.
+  const onboarding = input.mode === 'file' && (input.onboarding ?? wasOnboarding)
   // Nothing is filled from a template for a type that keeps no file.
   const templateId = input.mode === 'inspection' ? null : input.templateId
   if (templateId !== null && !listTemplates(db, { ...actor, facilityId }).some(template => template.id === templateId)) {
     throw new ServiceError(400, 'required_type_template_invalid')
   }
   return {
-    name, folder: input.folder, appliesTo: serializeAppliesTo(appliesTo), validityMonths: validity, templateId,
+    name, folder: input.folder, appliesTo: onboarding ? 'all' : serializeAppliesTo(appliesTo), validityMonths: validity, templateId,
     active: input.active, mode: input.mode, certificate,
+    onboarding,
   }
 }
 
@@ -150,7 +156,7 @@ export function createRequiredType(db: Db, actor: RequiredDocsActor, facilityId:
 export function updateRequiredType(db: Db, actor: RequiredDocsActor, facilityId: number, id: number, input: RequiredDocumentTypeInput): void {
   assertEditor(actor)
   const before = loadType(db, actor, facilityId, id)
-  const values = checkedInput(db, actor, facilityId, input, id, before.certificate)
+  const values = checkedInput(db, actor, facilityId, input, id, before.certificate, before.onboarding)
   if (before.certificate && !values.certificate && input.confirmCertificateUnset !== true) {
     const records = db.select({ id: requiredInspections.id }).from(requiredInspections).where(eq(requiredInspections.typeId, id)).all().length
     throw new ServiceError(409, 'required_type_certificate_unset', { records })
@@ -265,9 +271,24 @@ function stateOf(
   return requiredDocumentStatus(type.validityMonths, newest.get(key)?.date ?? null, today)
 }
 
-/** The active types of the facility that apply to the qualification and lie in folders the actor may use. */
-const applicableTypes = (types: readonly TypeRow[], actor: Pick<RequiredDocsActor, 'permissions'>, qualification: Parameters<typeof appliesToEmployee>[1]) =>
-  types.filter(row => row.active && mayUse(actor, row.folder) && appliesToEmployee(parseAppliesTo(row.appliesTo), qualification))
+/** The Pflichtdokumente („employee:type“) the employees have an Einarbeitungs-Checkliste for, stopped ones left out. */
+function onboardingAsked(db: Db, employeeIds: readonly number[], types: readonly TypeRow[]): Set<string> {
+  if (employeeIds.length === 0 || !types.some(type => type.onboarding)) return new Set()
+  return new Set(db.select({ employeeId: onboardingChecklists.employeeId, typeId: onboardingChecklists.requiredTypeId }).from(onboardingChecklists)
+    .where(and(inArray(onboardingChecklists.employeeId, [...employeeIds]), isNotNull(onboardingChecklists.requiredTypeId), ne(onboardingChecklists.status, 'stopped')))
+    .all().map(row => `${row.employeeId}:${row.typeId}`))
+}
+
+/**
+ * The active types in folders the actor may use that are asked of the person: those for the qualification, and of the
+ * types only for an Einarbeitungs-Checkliste the ones the person has a checklist or a document for.
+ */
+const applicableTypes = (
+  types: readonly TypeRow[], actor: Pick<RequiredDocsActor, 'permissions'>, person: { id: number; qualification: Parameters<typeof appliesToEmployee>[1] },
+  started: ReadonlySet<string>, newest: ReturnType<typeof newestLinked>,
+) => types.filter(row => row.active && mayUse(actor, row.folder) && (row.onboarding
+  ? started.has(`${person.id}:${row.id}`) || newest.has(`${person.id}:${row.id}`)
+  : appliesToEmployee(parseAppliesTo(row.appliesTo), person.qualification)))
 
 /** Why a type no longer asks a person for it (switched off, not for the qualification), null while it does. */
 const retiredReason = (type: TypeRow, qualification: Parameters<typeof appliesToEmployee>[1]): RetiredInspectionReason | null =>
@@ -288,13 +309,13 @@ export function employeeRequiredDocuments(
   assertEmployee(db, facilityId, employeeId)
   const { qualification } = db.select({ qualification: employees.qualification }).from(employees).where(eq(employees.id, employeeId)).get()!
   const all = typesOf(db, facilityId)
-  const asked = applicableTypes(all, actor, qualification)
+  const newest = newestLinked(db, [employeeId], all)
+  const asked = applicableTypes(all, actor, { id: employeeId, qualification }, onboardingAsked(db, [employeeId], all), newest)
   const recorded = new Set(db.select({ typeId: requiredInspections.typeId }).from(requiredInspections)
     .where(eq(requiredInspections.employeeId, employeeId)).all().map(row => row.typeId))
   const types = [
     ...asked, ...all.filter(type => !asked.includes(type) && recorded.has(type.id) && mayUse(actor, type.folder)),
   ]
-  const newest = newestLinked(db, [employeeId], types)
   const inspections = inspectionsOf(db, [employeeId], types)
   // Only files in folders the actor may use (their titles too).
   const files = storedInspectionFiles(db, [employeeId], types).filter(file => mayUse(actor, file.folder))
@@ -404,8 +425,9 @@ export function missingRequiredDocuments(
     .where(eq(employees.facilityId, facilityId)).all().filter(person => person.leftOn === null || person.leftOn >= today)
   const newest = newestLinked(db, staff.map(person => person.id), types)
   const inspections = inspectionsOf(db, staff.map(person => person.id), types)
+  const started = onboardingAsked(db, staff.map(person => person.id), types)
   for (const person of staff) {
-    const rows = applicableTypes(types, viewer, person.qualification).flatMap((type) => {
+    const rows = applicableTypes(types, viewer, person, started, newest).flatMap((type) => {
       const state = stateOf(type, person.id, newest, inspections, today).state
       return needsDocument(state) ? [{ typeId: type.id, name: type.name, state, certificate: type.certificate }] : []
     })

@@ -37,12 +37,13 @@ const templateItems = computed(() => [{ label: t.noTemplate, value: 0 }, ...temp
 
 interface Form {
   name: string; folder: EmployeeDocumentFolder; applies: 'all' | 'chosen'; qualifications: Qualification[]; validity: string; templateId: number
-  active: boolean; mode: RequiredDocumentMode; certificate: boolean
+  active: boolean; mode: RequiredDocumentMode; certificate: boolean; onboarding: boolean
 }
 const editing = ref<RequiredDocumentTypeDto | null>(null)
 const open = ref(false)
 const form = reactive<Form>({
   name: '', folder: 'required', applies: 'all', qualifications: [], validity: '', templateId: 0, active: true, mode: 'file', certificate: false,
+  onboarding: false,
 })
 
 async function openDialog(type: RequiredDocumentTypeDto | null) {
@@ -51,11 +52,11 @@ async function openDialog(type: RequiredDocumentTypeDto | null) {
     ? {
         name: type.name, folder: type.folder, applies: type.appliesTo === 'all' ? 'all' : 'chosen',
         qualifications: type.appliesTo === 'all' ? [] : [...type.appliesTo], validity: type.validityMonths === null ? '' : String(type.validityMonths),
-        templateId: type.templateId ?? 0, active: type.active, mode: type.mode, certificate: type.certificate,
+        templateId: type.templateId ?? 0, active: type.active, mode: type.mode, certificate: type.certificate, onboarding: type.onboarding,
       }
     : {
         name: '', folder: defaultRequiredFolder(folders.value) ?? 'required', applies: 'all', qualifications: [], validity: '', templateId: 0,
-        active: true, mode: 'file', certificate: false,
+        active: true, mode: 'file', certificate: false, onboarding: false,
       })
   open.value = true
   templates.value = await $fetch<PrintTemplateDto[]>('/api/print-templates').catch(() => [])
@@ -73,6 +74,7 @@ const body = (): RequiredDocumentTypeInput => ({
   appliesTo: form.applies === 'all' || form.qualifications.length === 0 ? 'all' : form.qualifications,
   validityMonths: form.validity.trim() === '' ? null : Number(form.validity),
   templateId: form.mode === 'inspection' ? null : form.templateId || null, active: form.active, mode: form.mode,
+  onboarding: form.mode === 'file' && form.onboarding,
   // Only the Träger changes it; anyone else leaves it as it is.
   ...(canFlag.value ? { certificate: form.certificate } : {}),
 })
@@ -120,6 +122,7 @@ function details(type: RequiredDocumentTypeDto): string {
     de.personnel.folders[type.folder],
     type.mode === 'inspection' ? t.inspectionOnly : '',
     type.certificate ? t.certificateBadge : '',
+    type.onboarding ? t.onboardingBadge : '',
     type.validityMonths === null ? '' : t.validFor(type.validityMonths),
     type.appliesTo === 'all' ? '' : t.forQualifications(type.appliesTo.map(key => de.staffing.qualifications[key])),
     type.templateTitle ?? '',
@@ -171,7 +174,10 @@ function details(type: RequiredDocumentTypeDto): string {
           <UFormField :label="t.folder">
             <USelect v-model="form.folder" :items="folderItems" class="w-full" />
           </UFormField>
-          <UFormField :label="t.appliesTo">
+          <UFormField v-if="form.mode === 'file'" :description="t.onboardingFlagHint">
+            <UCheckbox v-model="form.onboarding" :label="t.onboardingFlag" />
+          </UFormField>
+          <UFormField v-if="!(form.mode === 'file' && form.onboarding)" :label="t.appliesTo">
             <URadioGroup v-model="form.applies" :items="appliesItems" orientation="horizontal" />
             <div v-if="form.applies === 'chosen'" class="mt-2 grid gap-1 sm:grid-cols-2">
               <UCheckbox

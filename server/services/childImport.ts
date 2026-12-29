@@ -95,7 +95,7 @@ function tableOf(raw: XlsxRow[]): Table | null {
 }
 
 /** A limit of one sheet as the page says it (the sheet cannot be ticked). */
-function sheetProblemText(code: string, details: Record<string, unknown>): string {
+export function sheetProblemText(code: string, details: Record<string, unknown>): string {
   if (code === 'child_import_too_many_rows') return `Zu viele Zeilen (höchstens ${L.maxRows})`
   if (code === 'child_import_too_many_columns') return `Zu viele Spalten (höchstens ${L.maxColumns})`
   return `In Zeile ${String(details.line ?? '?')} ist eine Zelle zu lang (höchstens ${L.maxCellChars} Zeichen)`
@@ -111,17 +111,11 @@ function sheetProblemError(code: string, details: Record<string, unknown>): Serv
 const PER_SHEET = new Set(['child_import_too_many_rows', 'child_import_too_many_columns', 'child_import_cell_too_long'])
 
 /**
- * Reads an uploaded Excel list (.xlsx: every sheet, in the order of the workbook) or CSV file (one sheet) into one table
- * per sheet for the assignment, with the facility's fields the viewer may take over and the suggested assignment of each sheet; nothing is
- * stored. A sheet over a limit of its own (rows, columns, a long cell) is listed with the reason and without rows; when
- * no sheet has a child left, the file is refused (the first sheet's limit, else 422 child_import_no_rows). 413
- * child_import_file_too_large over 5 MB, child_import_too_big over the limits of all sheets together, 400
- * child_import_file_xls for an old Excel file or a password-protected one, 400 child_import_file_type for anything
- * else, plus the errors of the readers (server/lib/xlsx.ts).
+ * The sheets of an uploaded Excel list (.xlsx) or CSV file (one sheet) as rows of texts, within the limits of
+ * CHILD_IMPORT_LIMITS; the errors are those of readChildImportFile. Also for the steps of an Einarbeitungs-Checkliste
+ * (server/services/onboardingTemplates.ts).
  */
-export async function readChildImportFile(
-  db: Db, viewer: ImportViewer, facilityId: number, file: { data: Buffer; filename: string }, now: Date = new Date(),
-): Promise<ChildImportFileDto> {
+export async function readListFile(file: { data: Buffer; filename: string }): Promise<{ raw: XlsxSheet[]; workbook: boolean; fileName: string }> {
   if (file.data.length > L.maxFileBytes) throw new ServiceError(413, 'child_import_file_too_large')
   const head = file.data.subarray(0, 1024)
   const fileName = file.filename.replace(/^.*[\\/]/, '').slice(0, 200)
@@ -143,6 +137,22 @@ export async function readChildImportFile(
     raw = [{ name: fileName.replace(/\.[^.]*$/, '') || 'Liste', hidden: false, rows: csvRows(file.data), problem: null }]
   }
   else throw new ServiceError(400, 'child_import_file_type')
+  return { raw, workbook, fileName }
+}
+
+/**
+ * Reads an uploaded Excel list (.xlsx: every sheet, in the order of the workbook) or CSV file (one sheet) into one table
+ * per sheet for the assignment, with the facility's fields the viewer may take over and the suggested assignment of each sheet; nothing is
+ * stored. A sheet over a limit of its own (rows, columns, a long cell) is listed with the reason and without rows; when
+ * no sheet has a child left, the file is refused (the first sheet's limit, else 422 child_import_no_rows). 413
+ * child_import_file_too_large over 5 MB, child_import_too_big over the limits of all sheets together, 400
+ * child_import_file_xls for an old Excel file or a password-protected one, 400 child_import_file_type for anything
+ * else, plus the errors of the readers (server/lib/xlsx.ts).
+ */
+export async function readChildImportFile(
+  db: Db, viewer: ImportViewer, facilityId: number, file: { data: Buffer; filename: string }, now: Date = new Date(),
+): Promise<ChildImportFileDto> {
+  const { raw, workbook, fileName } = await readListFile(file)
 
   let firstProblem: ServiceError | null = null
   const tables = raw.map((sheet): { sheet: XlsxSheet; table: Table | null; unusable: string | null } => {

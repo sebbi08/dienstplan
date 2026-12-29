@@ -35,13 +35,16 @@ export type RequiredAppliesTo = 'all' | Qualification[]
 /** The folder a Pflichtdokument goes into unless chosen otherwise (the Arbeitsvertrag stays in „contract“). */
 export const REQUIRED_DOCUMENT_FOLDER: EmployeeDocumentFolder = 'required'
 
+/** The Pflichtdokument a finished Einarbeitungs-Checkliste is filed as, unless its Vorlage names another. */
+export const ONBOARDING_DOCUMENT_NAME = 'Einarbeitung'
+
 /**
  * The examples every facility starts with (active, changeable and deletable): all in the folder „Pflichtdokumente“
  * except the Arbeitsvertrag, which stays in „Vertrag“ with its rights (since 2026-11-26; the migration
  * *_required_documents_folder moved the existing ones).
  */
 export const REQUIRED_DOCUMENT_EXAMPLES: readonly {
-  name: string; folder: EmployeeDocumentFolder; validityMonths: number | null; mode: RequiredDocumentMode; certificate: boolean
+  name: string; folder: EmployeeDocumentFolder; validityMonths: number | null; mode: RequiredDocumentMode; certificate: boolean; onboarding?: boolean
 }[] = [
   { name: 'Arbeitsvertrag', folder: 'contract', validityMonths: null, mode: 'file', certificate: false },
   // § 72a Abs. 5 SGB VIII: only the inspection is recorded, no copy kept (since 2026-11-26), with the law's deadline.
@@ -51,6 +54,8 @@ export const REQUIRED_DOCUMENT_EXAMPLES: readonly {
   { name: 'Verpflichtung auf den Datenschutz', folder: REQUIRED_DOCUMENT_FOLDER, validityMonths: null, mode: 'file', certificate: false },
   { name: 'Erste-Hilfe-Nachweis', folder: REQUIRED_DOCUMENT_FOLDER, validityMonths: 24, mode: 'file', certificate: false },
   { name: 'Schweigepflichterklärung', folder: REQUIRED_DOCUMENT_FOLDER, validityMonths: null, mode: 'file', certificate: false },
+  // Asked only of a person an Einarbeitungs-Checkliste was started for (shared/domain/onboarding.ts); its PDF is filed here.
+  { name: ONBOARDING_DOCUMENT_NAME, folder: REQUIRED_DOCUMENT_FOLDER, validityMonths: null, mode: 'file', certificate: false, onboarding: true },
 ]
 
 /**

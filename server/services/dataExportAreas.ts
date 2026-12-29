@@ -16,7 +16,7 @@ import {
   employeeTrainings, entries, eventTrainingDays, facilityNotes, formAttachments, formEditors, formReads, formRevisions, forms,
   groupBookChanges, groupDayNotes, groupWeekNotes, helpOuts, hygieneSessions, hygieneTicks, ifsgDocuments, infoVisits, knowledgeConfirmations, knowledgeEntries,
   leaveEntitlements, leaveExtraDays, leaveForfeitReceipts, leavePlanners, leaveRequests, longAbsences, maternityCases, monthPlans,
-  notifications, offlineStamps, parentalLeaveBirths, parentalLeaves, planUndoSteps, printTemplates, releaseSnapshots,
+  notifications, offlineStamps, onboardingChecklists, onboardingLog, onboardingSignatures, onboardingSteps, parentalLeaveBirths, parentalLeaves, planUndoSteps, printTemplates, releaseSnapshots,
   requiredInspectionLog, requiredInspections, schoolDistrictLists, schoolDistricts, setupHidden, signRequestRecipients, signRequests,
   signUnlocks, staffingOverrides, staffLists, staffTalkForms, staffTalks, teamMeetingParticipants, teamMeetings, terminalUnlocks,
   timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, twoFactorRecoveryCodes, userBundleOverrides, users, vacationStampDays, visitDocuments,
@@ -156,6 +156,16 @@ const applicantIds = (ctx: ExportContext) => memo(ctx, 'applicants', () => [
   ...(ctx.employeeId === null ? [] : ids(ctx.db.select({ id: applicantVisits.id }).from(applicantVisits).where(eq(applicantVisits.employeeId, ctx.employeeId)).all())),
   ...(ctx.applicantId === null ? [] : [ctx.applicantId]),
 ])
+
+/** The steps of the person's own Einarbeitungs-Checklisten. */
+const onboardingChecklistIds = (ctx: ExportContext) => memo(ctx, 'onboarding', () => (ctx.employeeId === null ? [] :
+  ids(ctx.db.select({ id: onboardingChecklists.id }).from(onboardingChecklists).where(eq(onboardingChecklists.employeeId, ctx.employeeId)).all())))
+const onboardingStepIds = (ctx: ExportContext) => memo(ctx, 'onboardingSteps', () =>
+  ids(ctx.db.select({ id: onboardingSteps.id }).from(onboardingSteps).where(anyOf(onboardingSteps.checklistId, onboardingChecklistIds(ctx))).all()))
+/** The steps of colleagues the person signed as whoever explained them. */
+const onboardingExplainedIds = (ctx: ExportContext) => memo(ctx, 'onboardingExplained', () => (ctx.employeeId === null ? [] :
+  ctx.db.select({ id: onboardingSignatures.stepId }).from(onboardingSignatures)
+    .where(and(eq(onboardingSignatures.employeeId, ctx.employeeId), eq(onboardingSignatures.role, 'explainer'))).all().map(row => row.id)))
 
 const talkIds = (ctx: ExportContext) => memo(ctx, 'talks', () => (ctx.employeeId === null ? [] :
   ids(ctx.db.select({ id: staffTalks.id }).from(staffTalks).where(eq(staffTalks.employeeId, ctx.employeeId)).all())))
@@ -831,6 +841,39 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
     where: employeeIs(signRequestRecipients.employeeId),
   },
   {
+    key: 'einarbeitung', title: 'Einarbeitungs-Checklisten', section: 'Personalakte: Dokumente und Unterschriften', table: onboardingChecklists,
+    via: ['employeeId'], refs: { startedBy: EDITOR, documentId: 'das PDF der fertigen Checkliste (unter „Dokumente“)' },
+    where: employeeIs(onboardingChecklists.employeeId),
+  },
+  {
+    key: 'einarbeitung-schritte', title: 'Einarbeitung: Schritte', section: 'Personalakte: Dokumente und Unterschriften', table: onboardingSteps,
+    via: ['checklistId'], refs: { explainerEmployeeId: 'wer den Schritt erklärt hat (Name wird genannt)' },
+    where: ctx => anyOf(onboardingSteps.checklistId, onboardingChecklistIds(ctx)),
+  },
+  {
+    // Both signatures of the own steps, and the own signatures at steps of colleagues.
+    key: 'einarbeitung-unterschriften', title: 'Einarbeitung: Unterschriften', section: 'Personalakte: Dokumente und Unterschriften',
+    table: onboardingSignatures, via: ['stepId', 'employeeId'],
+    where: ctx => (ctx.employeeId === null ? null : or(anyOf(onboardingSignatures.stepId, onboardingStepIds(ctx)), eq(onboardingSignatures.employeeId, ctx.employeeId))!),
+    rowMark: (row, ctx) => (row.employeeId === ctx.employeeId ? null : 'others'),
+    files: { blob: 'image', mime: () => 'image/png', name: row => join(date(row.signedAt), 'Unterschrift Einarbeitung', row.name) },
+  },
+  {
+    key: 'einarbeitung-verlauf', title: 'Einarbeitung: Verlauf', section: 'Personalakte: Dokumente und Unterschriften', table: onboardingLog,
+    via: ['checklistId'], where: ctx => anyOf(onboardingLog.checklistId, onboardingChecklistIds(ctx)), mark: 'recipients',
+  },
+  {
+    // Only the person's part of a colleague's checklist: which step, for whom.
+    key: 'einarbeitung-erklaert', title: 'Einarbeitung: Kolleginnen und Kollegen erklärt', section: 'Personalakte: Dokumente und Unterschriften',
+    table: onboardingSteps, via: ['id', 'explainerEmployeeId'], mark: 'others', computed: [{ key: 'person', label: 'neue Person' }],
+    where: ctx => (ctx.employeeId === null ? null : or(eq(onboardingSteps.explainerEmployeeId, ctx.employeeId), anyOf(onboardingSteps.id, onboardingExplainedIds(ctx)))!),
+    transform: (row, ctx) => {
+      Object.assign(row, { hint: '', declinedByName: null, skippedAt: null, skipReason: null, skippedByName: null })
+      row.person = ctx.db.select({ name: employees.name }).from(onboardingChecklists).innerJoin(employees, eq(employees.id, onboardingChecklists.employeeId))
+        .where(eq(onboardingChecklists.id, row.checklistId as number)).get()?.name ?? ''
+    },
+  },
+  {
     key: 'gespraeche', title: 'Mitarbeitergespräche', section: 'Gespräche, Unfälle und Gesundheit', table: staffTalks, via: ['employeeId'],
     refs: { createdBy: EDITOR }, where: employeeIs(staffTalks.employeeId),
   },
@@ -1018,6 +1061,7 @@ export const ACTOR_COLUMNS: ActorColumn[] = [
   { table: knowledgeEntries, column: 'updatedBy', target: 'user', what: 'Wissen-Eintrag geändert', about: ['self'] },
   { table: schoolDistrictLists, column: 'createdBy', target: 'user', what: 'Schulbezirksliste angelegt', about: ['self'] },
   { table: schoolDistrictLists, column: 'updatedBy', target: 'user', what: 'Schulbezirksliste geändert', about: ['self'] },
+  { table: onboardingChecklists, column: 'startedBy', target: 'user', what: 'Einarbeitungs-Checkliste gestartet', about: ['employeeId'] },
   { table: signRequests, column: 'createdBy', target: 'user', what: 'Dokument zum Unterschreiben gesendet', about: ['sourceEmployeeId', 'self'] },
   { table: infoVisits, column: 'createdBy', target: 'user', what: 'Infogespräch angelegt', about: ['self'] },
   { table: infoVisits, column: 'updatedBy', target: 'user', what: 'Infogespräch geändert', about: ['self'] },
