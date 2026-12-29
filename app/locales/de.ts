@@ -2666,8 +2666,10 @@ export const de = {
         + 'stehen sie unter „Planung“, bis du in der Akte den Eintritt einträgst.',
       'Gruppe und Betreuungsform so schreiben, wie sie in den Einstellungen heißen.',
       'Geschlecht: Mädchen/Junge oder w/m. Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt): ja, nein oder leer.',
-      'Auch möglich: Geburtsort, Nationalität (bei zweien „deutsch / türkisch“), Muttersprache und Familienstand der Eltern '
-        + '(z. B. verheiratet, getrennt lebend).',
+      'Auch möglich: Geburtsort, Nationalität (bei zweien „deutsch / türkisch“), Muttersprache, Konfession, Krankenkasse und '
+        + 'Familienstand der Eltern (z. B. verheiratet, getrennt lebend).',
+      'Liste aus einem anderen Programm? Nimm sie, wie sie ist: Spalten wie „KNachname“ (Kind), „1EP Nachname“ und „2EP Nachname“ '
+        + '(Erziehungspersonen), Geschwister, Familie und Bankdaten werden erkannt. Bankdaten nur, wenn du sie sehen und ändern darfst.',
       'Einwilligungen mit „Mama / Papa“ (z. B. Fotos über WhatsApp): „ja (Mama)“, „ja (Mama, Papa)“, „beide“ – oder eigene '
         + 'Spalten wie „Fotos WhatsApp Mama“ mit x für ja.',
       'Bis zu drei Bezugspersonen, z. B. „Mutter“, „Tel. Mutter“, „E-Mail Mutter“, „Vater“, „Handy Vater“ oder „Bezugsperson 3“.',
@@ -2679,8 +2681,9 @@ export const de = {
       ['Vorname', 'Nachname', 'Geburtsdatum', 'Geschlecht', 'Gruppe', 'Straße', 'PLZ', 'Ort', 'Mutter', 'Tel. Mutter', 'Allergien'],
       ['Mia', 'Sonne', '03.05.2021', 'w', 'Bären', 'Hauptstr. 1', '69123', 'Heidelberg', 'Anna Sonne', '0170 1234567', 'Nüsse'],
     ],
-    skippedRules: 'Übersprungen werden Zeilen mit Fehlern (z. B. ohne Geburtsdatum oder mit einer unbekannten Gruppe) und '
-      + 'Kinder, die es in der Einrichtung schon gibt (gleicher Vor- und Nachname und gleiches Geburtsdatum).',
+    skippedRules: 'Übersprungen werden Zeilen mit Fehlern (z. B. ohne Geburtsdatum oder mit einer unbekannten Gruppe), '
+      + 'Kinder, die schon entlassen sind (Entlassdatum bis heute), und Kinder, die es in der Einrichtung schon gibt '
+      + '(gleicher Vor- und Nachname und gleiches Geburtsdatum).',
     pick: 'Datei auswählen',
     reading: 'Die Datei wird gelesen …',
     fileRead: (name: string, rows: number) => `„${name}“: ${rows} ${rows === 1 ? 'Zeile' : 'Zeilen'} unter den Überschriften.`,
@@ -2717,7 +2720,9 @@ export const de = {
     toPreview: 'Weiter zur Vorschau', otherFile: 'Andere Datei',
     checking: 'Die Zeilen werden geprüft …',
     previewHint: 'Rot: Die Zeile hat einen Fehler und wird übersprungen – bitte in der Datei verbessern und die Datei neu '
-      + 'hochladen. Gelb: Das Kind gibt es schon, es wird nicht noch einmal angelegt. Mit dem Haken wählst du, wer übernommen wird.',
+      + 'hochladen. Gelb: Das Kind gibt es schon oder es ist schon entlassen, es wird nicht angelegt. Mit dem Haken wählst du, wer übernommen wird.',
+    custodyHint: (guardian: boolean, pickUp: boolean) => `Aus deiner Liste wird nicht übernommen, ${[...(guardian ? ['wer sorgeberechtigt ist'] : []), ...(pickUp ? ['wer abholen darf'] : [])].join(' und ')}. `
+      + 'Bitte trag das nach dem Übernehmen in jeder Akte bei den Bezugspersonen ein.',
     previewSheetsHint: 'Jede Zeile ist ein Kind aus dem Hauptblatt, mit allem, was die anderen Blätter ergänzen.',
     skippedTitle: (count: number) => `${count} ${count === 1 ? 'Zeile' : 'Zeilen'} aus anderen Blättern ${count === 1 ? 'passt' : 'passen'} zu keinem Kind und ${count === 1 ? 'wird' : 'werden'} übersprungen`,
     skippedHint: 'Bitte in der Datei prüfen, z. B. ob der Name genau wie im Hauptblatt geschrieben ist oder die Kind-Nummer stimmt.',

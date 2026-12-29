@@ -8,7 +8,7 @@ import { commitChildImport, previewChildImport, readChildImportFile, rememberedM
 import { getChild } from '../../server/services/children'
 import type { ChildImportInput, ChildImportSheetInput } from '../../shared/domain/childImport'
 import { questionId } from '../helpers/consents'
-import { addChild, addUser, asChildViewer, createTestDb } from '../helpers/fixtures'
+import { addChild, addUser, asChildViewer, createTestDb, permissionsOf } from '../helpers/fixtures'
 import { testWorkbook } from '../helpers/xlsx'
 
 /**
@@ -19,6 +19,8 @@ import { testWorkbook } from '../helpers/xlsx'
  */
 const NOW = new Date('2026-12-28T09:00:00.000Z')
 const TODAY = '2026-12-28'
+/** Leitung or Träger in the office. */
+const OFFICE = { permissions: permissionsOf('admin'), onTablet: false }
 
 function failure(run: () => unknown): { status: number; code: string; details?: Record<string, unknown> } | null {
   try {
@@ -74,7 +76,7 @@ describe('reading a workbook with several sheets', () => {
   })
 
   it('lists every sheet with its table and its own suggestion; a sheet of Bezugspersonen gets the contact fields', async () => {
-    const file = await readChildImportFile(db, 1, {
+    const file = await readChildImportFile(db, OFFICE, 1, {
       filename: 'kinder.xlsx',
       data: testWorkbook([
         { name: 'Stammdaten', rows: [['Kind-Nr.', 'Vorname', 'Nachname', 'Geburtsdatum'], [7, 'Mia', 'Sonne', '03.05.2021']] },
@@ -96,16 +98,16 @@ describe('reading a workbook with several sheets', () => {
 
   it('lists a sheet over its own limit as not to be taken, and refuses the file only when no sheet is left', async () => {
     const long = Array.from({ length: 2001 }, (_, index) => [`Plz ${index}`, 'Ort'])
-    const file = await readChildImportFile(db, 1, {
+    const file = await readChildImportFile(db, OFFICE, 1, {
       filename: 'k.xlsx',
       data: testWorkbook([{ name: 'Kinder', rows: [['Vorname', 'Nachname'], ['Mia', 'Sonne']] }, { name: 'Postleitzahlen', rows: [['PLZ', 'Ort'], ...long] }]),
     }, NOW)
     expect(file.sheets.map(entry => [entry.name, entry.rows.length, entry.unusable])).toEqual([['Kinder', 1, null], ['Postleitzahlen', 0, 'Zu viele Zeilen (höchstens 2000)']])
-    expect(await failed(() => readChildImportFile(db, 1, { filename: 'k.xlsx', data: testWorkbook([{ name: 'Postleitzahlen', rows: [['PLZ', 'Ort'], ...long] }]) })))
+    expect(await failed(() => readChildImportFile(db, OFFICE, 1, { filename: 'k.xlsx', data: testWorkbook([{ name: 'Postleitzahlen', rows: [['PLZ', 'Ort'], ...long] }]) })))
       .toEqual({ status: 413, code: 'child_import_too_many_rows', details: { max: 2000 } })
-    expect(await failed(() => readChildImportFile(db, 1, { filename: 'k.xlsx', data: testWorkbook([{ name: 'A', rows: [['Vorname', 'Nachname']] }, { name: 'B', rows: [] }]) })))
+    expect(await failed(() => readChildImportFile(db, OFFICE, 1, { filename: 'k.xlsx', data: testWorkbook([{ name: 'A', rows: [['Vorname', 'Nachname']] }, { name: 'B', rows: [] }]) })))
       .toEqual({ status: 422, code: 'child_import_no_rows' })
-    expect(await failed(() => readChildImportFile(db, 1, {
+    expect(await failed(() => readChildImportFile(db, OFFICE, 1, {
       filename: 'k.xlsx', data: testWorkbook(Array.from({ length: 21 }, (_, index) => ({ name: `Blatt ${index}`, rows: [['a', 'b'], ['c', 'd']] }))),
     }))).toEqual({ status: 413, code: 'child_import_too_many_sheets', details: { max: 20 } })
   })
@@ -291,6 +293,21 @@ describe('children from several sheets', () => {
     expect(created()).toEqual([])
   })
 
+  it('reads „-“ as an empty e-mail address: no contradiction to the address on another sheet; a different IBAN is named masked only', () => {
+    const main = sheet('Stammdaten', [...MAIN.headings.map((heading, at): [string, string | null] => [heading, MAIN.mapping[at]!]), ['Mutter', 'contact1.name'], ['E-Mail Mutter', 'contact1.email'], ['IBAN', 'iban']], [
+      ['7', 'Mia', 'Sonne', '03.05.2021', '01.09.2024', 'Anna Sonne', '-', 'DE89370400440532013000'],
+    ])
+    const parents = sheet('Eltern', [['Kind-Nr.', 'childNumber'], ['Name', 'contact1.name'], ['E-Mail', 'contact1.email'], ['IBAN', 'iban']], [
+      ['7', 'Anna Sonne', 'anna@example.org', 'DE89 3704 0044 0532 0130 00'],
+    ])
+    const [row] = preview(input(main, parents)).rows
+    expect([row!.status, row!.people[0]!.details]).toEqual(['ok', ['E-Mail: anna@example.org']])
+    const other = { ...parents, rows: [['7', 'Anna Sonne', '', 'DE02120300000000202051']] }
+    const refused = preview(input(main, other))
+    expect(refused.rows[0]!.problems).toEqual([expect.stringMatching(/^IBAN: „DE•.* 3000“ .* und „DE•.* 2051“ .* sind verschieden$/)])
+    expect(JSON.stringify(refused)).not.toMatch(/0440532013|0000002020/)
+  })
+
   it('lists each child\'s Bezugspersonen with where they come from, and merges only the same first and last name', () => {
     const main = sheet('Stammdaten', [...MAIN.headings.map((heading, at): [string, string | null] => [heading, MAIN.mapping[at]!]), ['Mutter', 'contact1.name'], ['Tel. Mutter', 'contact1.phoneHome']], [
       ['7', 'Mia', 'Sonne', '03.05.2021', '01.09.2024', 'Anna Sonne', '06221 1'],
@@ -305,11 +322,11 @@ describe('children from several sheets', () => {
     ])
     const rows = preview(input(main, parents)).rows
     expect(rows.map(row => [row.status, row.contacts, row.people])).toEqual([
-      ['ok', 1, [{ name: 'Anna Sonne', relation: 'Mutter', sources: ['Blatt „Stammdaten“, Zeile 2', 'Blatt „Eltern“, Zeile 2'] }]],
+      ['ok', 1, [{ name: 'Anna Sonne', relation: 'Mutter', details: [], sources: ['Blatt „Stammdaten“, Zeile 2', 'Blatt „Eltern“, Zeile 2'] }]],
       ['ok', 3, [
-        { name: 'Mond', relation: 'Mutter', sources: ['Blatt „Stammdaten“, Zeile 3'] },
-        { name: 'Mond', relation: 'Vater', sources: ['Blatt „Eltern“, Zeile 3'] },
-        { name: 'Mond', relation: 'Mutter', sources: ['Blatt „Eltern“, Zeile 4'] },
+        { name: 'Mond', relation: 'Mutter', details: [], sources: ['Blatt „Stammdaten“, Zeile 3'] },
+        { name: 'Mond', relation: 'Vater', details: [], sources: ['Blatt „Eltern“, Zeile 3'] },
+        { name: 'Mond', relation: 'Mutter', details: [], sources: ['Blatt „Eltern“, Zeile 4'] },
       ]],
     ])
     commit(input(main, parents), [0, 1])
@@ -345,7 +362,7 @@ describe('children from several sheets', () => {
     const contact = questionId(db, 1, 'whatsappContact')
     const photos = questionId(db, 1, 'whatsappPhotos')
     // The file's suggestion: „Fotos WhatsApp Mama“ is the tick of that question; Sonnencreme asks no parents.
-    const file = await readChildImportFile(db, 1, {
+    const file = await readChildImportFile(db, OFFICE, 1, {
       filename: 'k.xlsx',
       data: testWorkbook([{ name: 'Kinder', rows: [['Vorname', 'Nachname', 'Geburtsdatum', 'Kontakt WhatsApp', 'Fotos WhatsApp', 'Fotos WhatsApp Mama', 'Kontakt WhatsApp (Papa)'], ['Mia', 'Sonne', '03.05.2021']] }]),
     }, NOW)
@@ -425,7 +442,7 @@ describe('children from several sheets', () => {
     // The Hauptblatt's „Name“ is not the parents' sheet's.
     expect(stored).not.toHaveProperty('name')
     expect(readSetting(db, 'child_import_mapping:1')).not.toMatch(/sonne|stammdaten|eltern/i)
-    const next = await readChildImportFile(db, 1, {
+    const next = await readChildImportFile(db, OFFICE, 1, {
       filename: 'neu.xlsx',
       data: testWorkbook([
         { name: 'Stammdaten', rows: [['Vorname', 'Nachname', 'Geburtsdatum', 'Kind-Nr.'], ['Kai', 'Wind', '01.01.2022', 1]] },

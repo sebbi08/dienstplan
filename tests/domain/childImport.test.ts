@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  INVALID, childImportFields, contactSheetKey, defaultMainSheet, excelSerialToIso, foldHeading, importSheetProblems, isContactSheetName, missingImportFields,
+  INVALID, childImportFields, isBlankCell, parseImportCount, contactSheetKey, defaultMainSheet, excelSerialToIso, foldHeading, importSheetProblems, isContactSheetName, missingImportFields,
   isRememberedKey, parseConsentAnswer, parseConsentTick, parseImportDate, parseImportField, parseImportGender, parseParentsStatus, parseYesNo, relationOfHeading, sheetMatchMode, splitFullName,
   splitNationalities, suggestChildImportMapping, type ChildImportQuestion,
 } from '../../shared/domain/childImport'
@@ -29,7 +29,7 @@ describe('the fields of the import', () => {
     expect(parseImportField('allergies')).toEqual({ kind: 'health', key: 'allergies' })
     expect(parseImportField('contact3.mayPickUp')).toEqual({ kind: 'contact', slot: 3, part: 'mayPickUp' })
     expect(parseImportField('consent:12')).toEqual({ kind: 'consent', questionId: 12 })
-    for (const key of ['contact4.name', 'contact1.foo', 'consent:0', 'consent:x', '__proto__', 'leftOn', '']) expect(parseImportField(key), key).toBeNull()
+    for (const key of ['contact4.name', 'contact1.foo', 'consent:0', 'consent:x', '__proto__', 'purgeOn', '']) expect(parseImportField(key), key).toBeNull()
   })
 
   it('names what an assignment still lacks', () => {
@@ -83,16 +83,57 @@ describe('the suggested assignment', () => {
     expect(suggestChildImportMapping(['Krankenkasse', 'E-Mail'], QUESTIONS, {}, 'Eltern').mapping).toEqual([null, 'contact1.email'])
   })
 
-  it('does not suggest them for a parent\'s column, the Herkunftsland or a yes/no column', () => {
+  it('keeps a parent\'s column, the Herkunftsland and a yes/no column apart from them', () => {
     const headings = [
       'Nationalität Mutter', 'Staatsangehörigkeit Vater', 'Geburtsort Mutter', 'Konfession / Nationalität', 'Herkunftsland', 'Alleinerziehend',
       'Familienstand Mutter', 'Eltern',
     ]
-    expect(suggest(headings).mapping).toEqual(headings.map(() => null))
+    expect(suggest(headings).mapping).toEqual(['contact1.nationality', 'contact2.nationality', null, null, 'originCountry', 'singleParent', null, null])
     // On a sheet of Bezugspersonen the bare words are the parent's; the family's words and „… Kind“ stay the child's.
     const onSheet = (list: string[]) => suggestChildImportMapping(list, QUESTIONS, {}, 'Bezugspersonen').mapping
-    expect(onSheet(['Konfession / Nationalität', 'Nationalität', '2. Staatsangehörigkeit', 'Muttersprache', 'Sprache', 'Geburtsort'])).toEqual([null, null, null, null, null, null])
-    expect(onSheet(['Familiensprache', 'Familienstand', 'Nationalität Kind'])).toEqual(['familyLanguage', 'parentsStatus', 'nationality'])
+    expect(onSheet(['Konfession / Nationalität', 'Nationalität', '2. Staatsangehörigkeit', 'Muttersprache', 'Sprache', 'Geburtsort'])).toEqual([null, 'contact1.nationality', null, null, null, null])
+    // Each row there is one person: its „Familienstand“ is not „Eltern sind“.
+    expect(onSheet(['Familienstand', 'Alleinerziehend', 'Konfession', 'Beruf'])).toEqual([null, null, 'contact1.denomination', 'contact1.occupation'])
+    expect(onSheet(['Familiensprache', 'Familienstand der Eltern', 'Nationalität Kind'])).toEqual(['familyLanguage', 'parentsStatus', 'nationality'])
+  })
+
+  it('knows further usual headings', () => {
+    for (const heading of ['Staatsangeh.', 'Nationalität 1', 'Nationalität/Staatsangehörigkeit']) expect(suggest([heading]).mapping, heading).toEqual(['nationality'])
+    expect(suggest(['Erstsprache', 'Geb.-Ort']).mapping).toEqual(['familyLanguage', 'birthPlace'])
+  })
+
+  it('takes the K of another programme\'s export off only in front of a field of the child', () => {
+    expect(suggest(['KNachname', 'KVorname', 'KGeburtstag', 'KOrt']).mapping).toEqual(['lastName', 'firstName', 'birthDate', 'city'])
+    expect(suggest(['Konfession', 'KKonfession']).mapping).toEqual(['denomination', null])
+    expect(suggest(['Kinderarzt', 'KK', 'Kind', 'Kontakt', 'Kosten', 'KBeruf']).mapping).toEqual(['pediatricianName', 'healthInsurance', 'fullName', null, null, null])
+  })
+
+  it('knows the Erziehungspersonen in every usual writing', () => {
+    for (const heading of ['1EP Nachname', 'EP1 Nachname', 'EP 1 Nachname', '1. EP Nachname', 'Erziehungsperson 1 Nachname']) {
+      expect(suggest([heading]).mapping, heading).toEqual(['contact1.lastName'])
+    }
+    expect(suggest(['2EP Status', '2. EP Telefon dienstlich', '4EP Nachname']).mapping).toEqual(['contact2.relation', 'contact2.phoneWork', null])
+  })
+
+  it('takes „Straße“ for the street alone beside a house number or a column with both', () => {
+    expect(suggest(['Straße']).mapping).toEqual(['street'])
+    expect(suggest(['Straße', 'Hausnr.']).mapping).toEqual(['streetName', 'houseNumber'])
+    expect(suggest(['Straße', 'Straße/Hnr.', '1EP Straße', '1EP Hausnr.']).mapping).toEqual(['streetName', 'street', 'contact1.streetName', 'contact1.houseNumber'])
+  })
+
+  it('offers and suggests the protected fields and the Bankdaten only to those who may take them over', () => {
+    const headings = ['Vorname', 'Geburtsort', 'IBAN', 'Mutter', 'Beruf Mutter', 'Familienstand']
+    const none = { restricted: false, bank: false }
+    expect(suggestChildImportMapping(headings, [], {}, '', none).mapping).toEqual(['firstName', null, null, 'contact1.name', null, null])
+    expect(suggestChildImportMapping(headings, [], { iban: 'iban' }, '', { restricted: true, bank: false }).mapping)
+      .toEqual(['firstName', 'birthPlace', null, 'contact1.name', 'contact1.occupation', 'parentsStatus'])
+    const keys = childImportFields([], none).map(field => field.key)
+    expect(keys.filter(key => /nationality|birthPlace|denomination|address|occupation|iban|parents|sibling|care(Time|Request)/i.test(key))).toEqual(['address'])
+  })
+
+  it('takes „Lfd. Nummer“ as the Kind-Nummer only where no other sheet is numbered differently', () => {
+    expect(suggest(['Lfd. Nummer']).mapping).toEqual(['childNumber'])
+    expect(suggestChildImportMapping(['Lfd. Nummer'], [], {}, 'Stammdaten').mapping).toEqual([null])
   })
 
   it('takes „Name“ alone (or „Name Kind“) as the whole name, and „Geburtstag“ as the birth date', () => {
@@ -279,6 +320,11 @@ describe('the help texts', () => {
 })
 
 describe('Staatsangehörigkeiten and „Eltern sind“', () => {
+  it('reads whole numbers and what says nothing', () => {
+    expect(['2', '2,00', '0', 'keine', '', '-', 'zwei', '2,5', '31', 'Tom'].map(text => parseImportCount(text, 30))).toEqual([2, 2, 0, 0, null, null, INVALID, INVALID, INVALID, INVALID])
+    expect(['', '-', '–', 'k. A.', 'k.A.', 'keine Angabe', 'keine', 'KA', 'nein'].map(isBlankCell)).toEqual([true, true, true, true, true, true, false, false, false])
+  })
+
   it('splits a cell at /, comma, semicolon and „und“, each one once', () => {
     for (const text of ['deutsch / türkisch', 'deutsch, türkisch', 'deutsch;türkisch', 'deutsch und türkisch', ' deutsch  Und  türkisch ', 'deutsch / türkisch / Deutsch']) {
       expect(splitNationalities(text), text).toEqual(['deutsch', 'türkisch'])
@@ -286,6 +332,8 @@ describe('Staatsangehörigkeiten and „Eltern sind“', () => {
     expect(splitNationalities('')).toEqual([])
     expect(splitNationalities(' - ')).toEqual([])
     expect(splitNationalities('deutsch / -')).toEqual(['deutsch'])
+    for (const text of ['keine', 'nein', 'k. A.', 'keine Angabe', '-']) expect(splitNationalities(`deutsch\n${text}`), text).toEqual(['deutsch'])
+    for (const text of ['deutsch & türkisch', 'deutsch + türkisch', 'deutsch u. türkisch', 'deutsch&türkisch']) expect(splitNationalities(text), text).toEqual(['deutsch', 'türkisch'])
     expect(splitNationalities('Burundi')).toEqual(['Burundi'])
     expect(splitNationalities('a, b und c')).toEqual(['a', 'b', 'c'])
   })
@@ -294,6 +342,13 @@ describe('Staatsangehörigkeiten and „Eltern sind“', () => {
     expect(splitNationalities('Bosnien und Herzegowina')).toEqual(['Bosnien und Herzegowina'])
     expect(splitNationalities('deutsch / Bosnien und Herzegowina')).toEqual(['deutsch', 'Bosnien und Herzegowina'])
     expect(splitNationalities('Syrien, Arabische Republik')).toEqual(['Syrien, Arabische Republik'])
+    for (const country of ['China, Volksrepublik', 'Tansania, Vereinigte Republik', 'Venezuela, Bolivarische Republik', 'Korea, Demokratische Volksrepublik', 'Bosnien & Herzegowina']) {
+      expect(splitNationalities(country), country).toEqual([country])
+      expect(splitNationalities(`deutsch, ${country}`), country).toEqual(['deutsch', country])
+      expect(splitNationalities(`${country} / deutsch`), country).toEqual([country, 'deutsch'])
+    }
+    expect(splitNationalities('deutsch, Bosnien und Herzegowina und türkisch')).toEqual(['deutsch', 'Bosnien und Herzegowina', 'türkisch'])
+    expect(splitNationalities('deutsch, Republik Moldau')).toEqual(['deutsch', 'Republik Moldau'])
     expect(splitNationalities('Deutschland, Tschechische Republik')).toEqual(['Deutschland', 'Tschechische Republik'])
   })
 
@@ -301,9 +356,9 @@ describe('Staatsangehörigkeiten and „Eltern sind“', () => {
     const cases: Record<string, string | null> = {
       'verheiratet': 'married', 'verh.': 'married', 'zusammenlebend': 'cohabiting', 'zusammen lebend': 'cohabiting', 'ledig, zusammenlebend': 'cohabiting',
       'getrennt lebend': 'separated', 'Getrennt': 'separated', 'geschieden': 'divorced', 'gesch.': 'divorced', 'allein erziehend': 'single_parent',
-      'verwitwet': 'widowed', '': null, '-': null,
+      'verwitwet': 'widowed', '': null, '-': null, 'getr. lebend': 'separated', 'LG': 'cohabiting', 'led., alleinerz.': 'single_parent', 'ledig / alleinerziehend': 'single_parent',
     }
     for (const [text, status] of Object.entries(cases)) expect(parseParentsStatus(text), text).toBe(status)
-    for (const text of ['ledig', 'ja', 'getrennt?', 'verheiratet / geschieden', 'x']) expect(parseParentsStatus(text), text).toBe(INVALID)
+    for (const text of ['ledig', 'ja', 'getrennt?', 'verheiratet / geschieden', 'verheiratet / getrennt lebend', 'led.', 'x']) expect(parseParentsStatus(text), text).toBe(INVALID)
   })
 })

@@ -34,13 +34,24 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
   Einstellungen heißen.
 - Auch **„Geburtsort“**, **„Nationalität“** (oder „Staatsangehörigkeit“, bei zweien „deutsch / türkisch“),
   **„Muttersprache“** (oder „Familiensprache“) und **„Familienstand“** der Eltern (z. B. verheiratet, getrennt lebend)
-  werden erkannt. „Ledig“ allein reicht nicht: Schreib „zusammenlebend“ oder „alleinerziehend“ oder lass das Feld leer.
+  werden erkannt. „Ledig“ allein sagt der App zu wenig: Das Kind wird angelegt, und „ledig“ steht im Kommentar zur Familie.
 - Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt, Sorgeberechtigt): **ja**, **nein** oder leer (leer =
   keine Angabe).
 - **Mama / Papa** (z. B. bei „Fotos über WhatsApp“): Schreib in die Spalte „ja (Mama)“, „ja (Mama, Papa)“, „Papa“
   oder „beide“ – oder mach je Elternteil eine eigene Spalte, z. B. „Fotos WhatsApp Mama“ und „Fotos WhatsApp Papa“,
   mit einem x für ja. Mama / Papa geht nur zusammen mit einem ja.
 - Telefonnummern und Postleitzahlen gibst du in Excel als Text ein – als Zahl geht die 0 am Anfang verloren.
+
+**Liste aus einem anderen Programm:** Die nimmst du, wie sie ist. Überschriften wie „KNachname“ (Kind), „1EP Nachname“ und
+„2EP Nachname“ (Erziehungspersonen), „Geschwister Anzahl“, „Fam Kommentar“ oder „IBAN“ erkennt die App von selbst.
+
+- **Schon entlassen:** Kinder mit einem Entlassdatum bis heute werden nicht übernommen (gelb in der Vorschau). Liegt das
+  Datum in der Zukunft, wird es als Abmeldung eingetragen.
+- **Betreuungszeit:** Gibt es keine Betreuungsform mit diesem Namen, steht der Text danach im „Kommentar zum
+  Betreuungswunsch“. Die Betreuungsform wählst du dann in der Akte.
+- **Sorgeberechtigt und Abholen** trägst du nach dem Übernehmen in der Akte ein, wenn die Liste keine Spalte dafür hat.
+  Die App rät hier nicht.
+- **Bankdaten** kann nur übernehmen, wer sie in der Akte sehen und ändern darf. Die Vorschau zeigt die IBAN verdeckt.
 
 **Mehrere Tabellenblätter:** Stehen die Angaben in einer Excel-Datei auf verschiedenen Blättern – z. B. „Stammdaten“,
 „Eltern“ und „Gesundheit“ –, übernimmt die App alle Blätter, die du ankreuzst (höchstens 20 Blätter).
@@ -79,7 +90,7 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
    z. B. „2 Bezugspersonen, Allergien“). **Rot** heißt: ein Fehler (z. B. fehlendes Geburtsdatum, ein Datum, das keins
    ist, eine Gruppe, die es nicht gibt, oder zwei verschiedene Angaben auf zwei Blättern) – das Kind wird übersprungen.
    **Gelb** heißt: das Kind gibt es schon (gleicher Vor- und Nachname und gleiches Geburtsdatum, auch im Archiv und bei
-   den Vormerkungen) oder es steht zweimal in der Liste – es wird nicht noch einmal angelegt. Ebenfalls gelb aufgelistet
+   den Vormerkungen), es steht zweimal in der Liste oder es ist schon entlassen – es wird nicht angelegt. Ebenfalls gelb aufgelistet
    werden Zeilen anderer Blätter, die zu keinem Kind (oder zu mehreren) passen, mit Blatt und Zeile – sie werden
    übersprungen. Mit dem Haken wählst du, wer übernommen wird; oben steht z. B. „12 Kinder werden angelegt, 2
    übersprungen“.

@@ -90,7 +90,8 @@ const STYLES = '<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlfo
 
 /** The <sheetData> rows of a test sheet. */
 function sheetRowsXml(rows: TestCell[][], strings: TestStrings): string {
-  const letter = (index: number) => String.fromCharCode(65 + index)
+  // A … Z, AA … (up to ZZ).
+  const letter = (index: number): string => (index < 26 ? String.fromCharCode(65 + index) : letter(Math.floor(index / 26) - 1) + letter(index % 26))
   return rows.map((cells, rowIndex) => {
     const xml = cells.map((cell, column) => {
       const ref = `${letter(column)}${rowIndex + 1}`

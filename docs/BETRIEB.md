@@ -7173,7 +7173,9 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    Satzzeichen: „Geb.-Datum“, „Geburtstag“, „Name Kind“, „PLZ“, „Tel. Mutter“, „Handy Vater“, „Bezugsperson 3
    E-Mail“, Kurzname einer Einwilligung …). Die letzte Zuordnung je Einrichtung
    wird nach Überschrift gemerkt (Einstellung `child_import_mapping:<Einrichtung>` in `app_settings`: Paare aus
-   Schlüssel und Feld, die neuesten zuletzt, höchstens 300; Schlüssel ist die gefaltete Überschrift, bei einem Blatt
+   Schlüssel und Feld, die neuesten zuletzt, höchstens 300; „-“ steht für ein „nicht übernehmen“, das eine Entscheidung
+   war – ein vorgeschlagenes Feld wurde abgewählt –, eine Spalte ohne Vorschlag wird nicht gemerkt; ältere Einträge mit
+   leerem Feld halten Felder, die es damals noch nicht gab, nicht zurück (`namesLaterField`); Schlüssel ist die gefaltete Überschrift, bei einem Blatt
    von Bezugspersonen neben dem Hauptblatt „bezugspersonenblatt|gefaltete Überschrift“ – dort ist „Name“ ein
    Elternteil, nicht das Kind –, das Hauptblatt gewinnt bei gleicher Überschrift; **nie ein Blatt- oder Dateiname**,
    der den Namen eines Kindes tragen kann, ältere Schlüssel mit Blattnamen fallen beim Lesen weg; Überschriften über
@@ -7206,15 +7208,18 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    Einwilligungen) nehmen den ersten Wert; ein **anderer** Wert für dasselbe Feld desselben Kindes (aus zwei Zeilen
    oder Blättern) ist ein **Fehler** mit beiden Stellen – gleich heißt hier: Daten und Ja/Nein wie gelesen
    (03.05.2021 = 2021-05-03, x = ja), sonst wie Namen; leer ist nie ein Widerspruch. Fehler in Werten anderer Blätter
-   nennen Blatt und Zeile. **Rot** = Fehler, wird übersprungen (Vor-/Nachname oder Geburtsdatum
+   nennen Blatt und Zeile. Die Vorschau zeigt neue Angaben so, wie sie gespeichert werden („Staatsangehörigkeit: deutsch,
+   türkisch“, bei Bezugspersonen Anrede, Anschrift, Beruf …), eine IBAN nur verdeckt – auch in Fehlermeldungen.
+   Zellen mit „-“, „k. A.“ oder „keine Angabe“ gelten als leer. **Rot** = Fehler, wird übersprungen (Vor-/Nachname oder Geburtsdatum
    fehlt, kein Datum, Geburtsdatum in der Zukunft, unbekannte Gruppe oder Betreuungsform – verglichen ohne
-   Groß-/Kleinschreibung –, Ja/Nein-Wert unlesbar, Geschlecht nicht Mädchen/Junge/w/m, Familienstand unbekannt
-   (auch „ledig“ allein), mehr als zwei Staatsangehörigkeiten, Text zu lang, Bezugsperson ohne
-   Namen, oder was der Dienst beim Anlegen ablehnen würde, z. B. ein Kind, das wegen erreichtem Schulstart sofort
+   Groß-/Kleinschreibung –, Ja/Nein-Wert unlesbar, Geschlecht nicht Mädchen/Junge/w/m, mehr als zwei
+   Staatsangehörigkeiten, Zahl der Geschwister keine Zahl, IBAN ungültig, Text zu lang, Bezugsperson mit Telefon,
+   E-Mail … aber ohne Namen (nur Anrede, Beziehung oder Anschrift ohne Namen: keine Bezugsperson), oder was der Dienst beim Anlegen ablehnen würde, z. B. ein Kind, das wegen erreichtem Schulstart sofort
    abgemeldet würde – geprüft einmal für alle Zeilen nach dem Anlegen, mit der Auswahl des Abmeldelaufs, statt je Kind
    alle Kinder neu zu lesen: 2000 Zeilen mit eingeschaltetem „automatisch abmelden“ dauern so etwa 1,5 statt 20 Sekunden).
    **Gelb** = Doppelt: gleicher Vor- und Nachname und gleiches Geburtsdatum wie ein Kind der
-   Einrichtung (auch archiviert oder Vormerkung) oder wie eine frühere Zeile der Datei – wird **nicht** angelegt. Die
+   Einrichtung (auch archiviert oder Vormerkung) oder wie eine frühere Zeile der Datei – wird **nicht** angelegt. Ebenfalls
+   gelb: ein Entlassdatum bis heute („schon entlassen am …“), das Kind wird ausgelassen, auch wenn sonst etwas fehlt. Die
    übrigen Kinder sind angehakt und können abgewählt werden. Die Vorschau legt die Kinder probeweise in einer
    Transaktion an, die immer zurückgerollt wird (so prüft sie mit denselben Diensten wie das Anlegen), und faltet
    danach das Write-Ahead-Log (`wal_checkpoint(TRUNCATE)`, auch nach einem Fehler und nach einer abgelehnten
@@ -7228,15 +7233,27 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
 
 **Felder:** Stammdaten (Vorname, Nachname oder „Name“ mit beidem – „Nachname, Vorname“ oder der letzte Teil als
 Nachname –, Geburtsdatum, Kind-Nummer – nur zum Zuordnen, nie gespeichert; vorgeschlagen nur für Überschriften mit
-„Kind“ wie „Kind-Nr.“, nicht für „Nr.“ oder „ID“, damit keine fremde laufende Nummer Kinder falsch zuordnet –,
-Geschlecht, Adresse oder Straße/PLZ/Ort zusammengesetzt als „Straße, PLZ Ort“, Eintritt, Gruppe und Betreuungsform
-nach Namen, Notiz, Geburtsort, Staatsangehörigkeit – eine Spalte mit „deutsch / türkisch“ wird an „/“, „,“, „;“ und „und“
-geteilt, „Bosnien und Herzegowina“ bleibt ganz –, zweite Staatsangehörigkeit, Familiensprache – auch „Muttersprache“ und
-„Sprache“ –, „Eltern sind“ aus „Familienstand“, z. B. „verh.“, „getrennt“, „ledig, zusammenlebend“; auf einem Blatt der
-Bezugspersonen sind „Nationalität“, „Geburtsort“ und „Muttersprache“ die der Eltern und werden nicht vorgeschlagen, ebenso
-nie „Herkunftsland“ und „Alleinerziehend“), Bezugsperson 1–3 (Name, Beziehung – ohne Spalte „Mutter“/„Vater“ aus der
+„Kind“ wie „Kind-Nr.“, nicht für „Nr.“ oder „ID“, damit keine fremde laufende Nummer Kinder falsch zuordnet
+(„Lfd. Nummer“ nur bei einem einzigen Blatt) –,
+Geschlecht, Adresse oder Straße/PLZ/Ort zusammengesetzt als „Straße, PLZ Ort“ – Straße und Hausnummer in einer Spalte
+oder in zweien, sind alle drei da, gewinnt die gemeinsame, die Nummer steht nie doppelt –, Eintritt, Gruppe und Betreuungsform
+nach Namen, Notiz, Geburtsort, Staatsangehörigkeit – eine Spalte mit „deutsch / türkisch“ wird an „/“, „,“, „;“, „&“, „+“ und „und“
+geteilt, „Bosnien und Herzegowina“ und „China, Volksrepublik“ bleiben ganz, „keine“ und „nein“ gelten als leer –, zweite
+Staatsangehörigkeit, Familiensprache – auch „Muttersprache“ und „Sprache“ –, zweite Familiensprache, Herkunftsland,
+Konfession, Stadtteil, „Wohnhaft“, „Angemeldet am“, Kommentar zum Betreuungswunsch, Entlassdatum – nach heute wird es die
+geplante Abmeldung –, Betreuungszeit – heißt eine Betreuungsform so, wird es diese, sonst steht „Betreuungszeit laut
+Liste: …“ im Kommentar zum Betreuungswunsch; eine unbekannte **Betreuungsform** bleibt rot), Familie („Eltern sind“ aus
+„Familienstand“, z. B. „verh.“, „getr. lebend“, „LG“, „ledig, zusammenlebend“; ein Wort, das zu keiner Auswahl passt, wie
+„ledig“ allein, hält das Kind nicht auf: „Familienstand laut Liste: ledig“ steht dann im Kommentar zur Familie, die
+Vorschau sagt es; „Alleinerziehend“ ja füllt „Eltern sind“ nur, wenn der Familienstand leer ist; Anzahl der Geschwister und
+davon in der Kita, ausländisches Herkunftsland eines Elternteils, Kommentar), Bezugsperson 1–3 (Name oder Vor- und
+Nachname, Anrede, Titel, Anschrift, Geburtsdatum, Konfession, Staatsangehörigkeit, Beruf, Beziehung – ohne Spalte „Mutter“/„Vater“ aus der
 Überschrift der Namensspalte –, Telefon, Handy, Telefon Arbeit, E-Mail – eine ungültige
-Adresse ist rot –, Abholberechtigt, Sorgeberechtigt), Gesundheit (Allergien, Kinderarzt und Telefon, Krankenkasse – auch
+Adresse ist rot –, Abholberechtigt, Sorgeberechtigt – beides wird nie abgeleitet, ohne Spalte dafür sagt die Vorschau es einmal –; auf einem
+Blatt der Bezugspersonen sind „Nationalität“ und „Konfession“ die der Person, „Geburtsort“, „Muttersprache“,
+„Familienstand“ und „Alleinerziehend“ werden dort nicht vorgeschlagen, „Familienstand der Eltern“ schon), Bankdaten
+(Zahlweg, Kontoinhaber, IBAN, BIC, Bank, Debitorennummer, Mandatsreferenz, Mandat gültig ab), Gesundheit (Allergien,
+Gesundheitshinweise – auch „Gesundheit“ –, Kinderarzt und Telefon, Krankenkasse – auch
 „Krankenversicherung“ und „KK“, nicht auf einem Blatt der Bezugspersonen –, Masernschutz
 ja/nein oder ein Datum, Datum des Nachweises, Medikamente) und je **sichtbarer** Einwilligungsfrage eine Spalte
 (ja/nein/leer; leer = keine Angabe; ein Wert mit „?“ ist unklar und rot, auch bei den anderen Ja/Nein-Feldern).
@@ -7254,6 +7271,14 @@ vier Jahre daneben – selten; die Zelle als Datum formatieren). Telefonnummern,
 führende 0 schon in der Datei verloren (nur Formate aus lauter Nullen wie „00000“ werden aufgefüllt); das Handbuch rät
 deshalb, sie als Text einzugeben. Zeilennummern einer CSV-Datei zählen die Einträge (leere Zeilen und Umbrüche in
 Zellen nicht mit).
+
+**Liste aus einem anderen Programm:** Die Überschriften eines verbreiteten Exports mit 77 Spalten werden ohne Zutun
+zugeordnet: „K…“ ist das Kind („KNachname“, „KOrt“ – das K fällt nur weg, wenn der Rest ein Feld des Kindes ist,
+„Konfession“ und „Kontakt“ behalten es), „1EP …“ und „2EP …“ (auch „EP1“, „1. EP“, „Erziehungsperson 1“) sind Bezugsperson 1
+und 2, dazu Bank, Geschwister und Familie; „ID Extern“ wird nicht übernommen. **Rechte:** Felder, die in der Akte nur mit
+`children.manage` im Büro zu sehen sind, und die Bankdaten (`children.bank` und `children.edit`) bietet der Server nur dem an,
+der das Recht hat, und lehnt sie sonst ab (403, `importAccess`). Der Eintrag im Zugriffsprotokoll nennt auch die Zahl der
+Kinder mit Bankdaten.
 
 **Grenzen:** Datei höchstens 5 MB (vor dem Lesen am `Content-Length` geprüft), 20 Tabellenblätter, je Blatt 2000 Zeilen
 (im Hauptblatt also 2000 Kinder) und 100 Spalten, 2000 Zeichen je Zelle; **alle Blätter zusammen** höchstens

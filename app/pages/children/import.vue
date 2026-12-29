@@ -4,6 +4,7 @@ import {
   type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto, type ChildImportResultDto,
   type ChildImportPersonDto, type ChildImportRowDto, type ChildImportSheetDto,
 } from '#shared/domain/childImport'
+import { maskIban } from '#shared/domain/personnel'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
@@ -151,7 +152,8 @@ const fieldGroups = computed(() => {
 })
 /** Up to three values of the shown sheet's column, as an example. */
 function examples(column: number): string {
-  const values = (shown.value?.table.rows ?? []).map(row => row[column] ?? '').filter(value => value !== '')
+  const iban = shown.value !== null && mappings.value[shown.value.index]![column] === 'iban'
+  const values = (shown.value?.table.rows ?? []).map(row => row[column] ?? '').filter(value => value !== '').map(value => (iban ? maskIban(value) : value))
   return values.slice(0, 3).map(value => (value.length > 40 ? `${value.slice(0, 40)} …` : value)).join(' · ')
 }
 /** A field goes to one column of a sheet only: choosing it here takes it from the column that had it. */
@@ -180,6 +182,13 @@ const sheetHasProblem = (index: number) => problems.value.some(problem => proble
 const matchMode = computed(() => (shown.value && shown.value.index !== mainSheet.value
   ? sheetMatchMode(mappings.value[shown.value.index]!, mappings.value[mainSheet.value]!)
   : null))
+/** Bezugspersonen without a column for one of the two: said once in the preview, nobody is guessed to have them. */
+const custodyHint = computed(() => {
+  if (!(preview.value?.rows ?? []).some(row => row.status === 'ok' && row.contacts > 0)) return ''
+  const [guardian, pickUp] = ['isGuardian', 'mayPickUp']
+    .map(part => !selected.value.some(index => mappings.value[index]!.some(field => field?.endsWith(`.${part}`))))
+  return guardian || pickUp ? t.custodyHint(guardian!, pickUp!) : ''
+})
 const noEntryColumn = computed(() => !selected.value.some(index => mappings.value[index]!.includes('entryDate')))
 
 function body(): ChildImportInput {
@@ -232,7 +241,7 @@ function statusText(row: ChildImportRowDto): string {
 /** A Bezugsperson: „Anna Sonne (Mutter) – Blatt „Eltern“, Zeile 4“; where from only with several sheets. */
 function personText(person: ChildImportPersonDto): string {
   const name = person.name || t.personNoName
-  const text = person.relation ? `${name} (${person.relation})` : name
+  const text = [person.relation ? `${name} (${person.relation})` : name, ...person.details].join(' · ')
   if (!several.value) return person.sources.length > 1 ? `${text} – ${t.personMerged(person.sources.length)}` : text
   const from = person.sources.join('; ')
   return person.sources.length > 1 ? `${text} – ${t.personMerged(person.sources.length)}: ${from}` : `${text} – ${from}`
@@ -242,10 +251,10 @@ function filledText(row: ChildImportRowDto): string {
   if (row.sheets.length > 0) parts.push(t.fromSheets(row.sheets.map(name => `„${name}“`).join(', ')))
   return parts.join(' · ') || '–'
 }
-const rowClass = (row: ChildImportRowDto) => (row.status === 'error' ? 'bg-red-50' : row.status === 'duplicate' ? 'bg-amber-50' : '')
+const rowClass = (row: ChildImportRowDto) => (row.status === 'error' ? 'bg-red-50' : row.status === 'duplicate' || row.status === 'left' ? 'bg-amber-50' : '')
 const statusClass = (row: ChildImportRowDto) => (row.status === 'error'
   ? 'text-red-800'
-  : row.status === 'duplicate' ? 'text-amber-900' : included.value.has(row.index) ? 'text-green-800' : 'text-gray-500')
+  : row.status === 'duplicate' || row.status === 'left' ? 'text-amber-900' : included.value.has(row.index) ? 'text-green-800' : 'text-gray-500')
 
 async function submit() {
   if (!file.value || toCreate.value === 0) return
@@ -439,6 +448,7 @@ const td = 'px-2 py-1.5 align-top'
       <p class="text-base font-semibold" role="status">{{ t.summary(toCreate, skipped) }}</p>
       <p class="text-sm text-gray-600">{{ t.previewHint }}</p>
       <p v-if="several" class="text-sm text-gray-600">{{ t.previewSheetsHint }}</p>
+      <p v-if="custodyHint" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ custodyHint }}</p>
       <div v-if="preview.skipped.length" class="space-y-1 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
         <p class="font-medium">{{ t.skippedTitle(preview.skippedCount) }}</p>
         <p class="text-xs">{{ t.skippedHint }}</p>
@@ -476,7 +486,7 @@ const td = 'px-2 py-1.5 align-top'
                   v-if="row.status === 'ok'" :model-value="included.has(row.index)" :aria-label="`${t.cols.include}: ${row.name}`"
                   :disabled="busy !== null" @update:model-value="toggle(row, $event)"
                 />
-                <UIcon v-else :name="row.status === 'error' ? 'i-lucide-circle-x' : 'i-lucide-copy'" class="size-4" :class="statusClass(row)" aria-hidden="true" />
+                <UIcon v-else :name="row.status === 'error' ? 'i-lucide-circle-x' : row.status === 'left' ? 'i-lucide-log-out' : 'i-lucide-copy'" class="size-4" :class="statusClass(row)" aria-hidden="true" />
               </td>
               <td :class="td" class="tabular-nums text-gray-500">{{ row.line }}</td>
               <td :class="td" class="font-medium">{{ row.name }}</td>
