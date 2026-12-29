@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
+import type { WordBlock } from '../../shared/domain/onboarding'
 import type { XlsxLimits, XlsxSheet } from './xlsxReader.mjs'
 import { ServiceError } from './errors'
 
@@ -15,7 +16,7 @@ export { isDateFormatCode, isZip } from './xlsxReader.mjs'
  * - the worker is stopped after `timeoutMs` (422 child_import_file_slow) and its JS heap is capped (`heapMb`; over it the
  *   worker dies: 413 child_import_too_big);
  * - one file at a time: a second upload meanwhile gets 429 child_import_busy, until the previous worker has ended;
- * - the worker's file missing (a broken deployment: the Dockerfile copies both .mjs files to /app/server/lib) → 503
+ * - the worker's file missing (a broken deployment: the Dockerfile copies the .mjs files to /app/server/lib) → 503
  *   child_import_unavailable, logged once.
  * The worker gets a copy of the file (moved, not cloned) and nothing else of the server.
  */
@@ -52,7 +53,7 @@ function workerFile(): string {
   if (!reportedMissing) {
     reportedMissing = true
     console.error(`Excel reader not found (looked at ${workerCandidates().join(', ')}): „Kinder übernehmen“ cannot read .xlsx files. `
-      + 'Copy server/lib/xlsxWorker.mjs and server/lib/xlsxReader.mjs (see Dockerfile).')
+      + 'Copy server/lib/xlsxWorker.mjs, xlsxReader.mjs and docxReader.mjs (see Dockerfile).')
   }
   throw new ServiceError(503, 'child_import_unavailable')
 }
@@ -71,16 +72,23 @@ function reportFailure(what: string): void {
  * Refusals of the reader come as ServiceErrors with its codes (child_import_file_broken, child_import_file_protected,
  * child_import_too_big, child_import_too_many_sheets); a limit of one sheet is that sheet's `problem`.
  */
-export async function readXlsxSheets(data: Buffer, limits: XlsxLimits, run: XlsxRunLimits = XLSX_RUN_LIMITS): Promise<XlsxSheet[]> {
+export const readXlsxSheets = (data: Buffer, limits: XlsxLimits, run: XlsxRunLimits = XLSX_RUN_LIMITS): Promise<XlsxSheet[]> =>
+  readInWorker<XlsxSheet[]>('xlsx', data, limits, run)
+
+/** The paragraphs and tables of a Word file (see readDocxBlocks in docxReader.mjs), read the same way with the same refusals. */
+export const readWordBlocks = (data: Buffer, limits: XlsxLimits, run: XlsxRunLimits = XLSX_RUN_LIMITS): Promise<WordBlock[]> =>
+  readInWorker<WordBlock[]>('docx', data, limits, run)
+
+async function readInWorker<T>(format: 'xlsx' | 'docx', data: Buffer, limits: XlsxLimits, run: XlsxRunLimits): Promise<T> {
   if (running) throw new ServiceError(429, 'child_import_busy')
   const file = workerFile()
   running = true
   try {
-    return await new Promise<XlsxSheet[]>((resolvePromise, reject) => {
+    return await new Promise<T>((resolvePromise, reject) => {
       // A copy of its own, moved (not cloned) into the worker.
       const copy = new Uint8Array(data)
       const worker = new Worker(file, {
-        workerData: { data: copy, limits },
+        workerData: { data: copy, limits, format },
         transferList: [copy.buffer],
         resourceLimits: { maxOldGenerationSizeMb: run.heapMb, maxYoungGenerationSizeMb: 32 },
         stdout: true,
@@ -89,12 +97,12 @@ export async function readXlsxSheets(data: Buffer, limits: XlsxLimits, run: Xlsx
       worker.stdout.resume()
       worker.stderr.resume()
       let settled = false
-      const finish = (error: ServiceError | null, sheets?: XlsxSheet[]) => {
+      const finish = (error: ServiceError | null, result?: T) => {
         if (settled) return
         settled = true
         clearTimeout(timer)
         if (error) reject(error)
-        else resolvePromise(sheets!)
+        else resolvePromise(result!)
       }
       // Over time: stopped; the answer comes once the worker has really ended ('exit'), so the next file waits for it.
       let timedOut = false
@@ -102,10 +110,10 @@ export async function readXlsxSheets(data: Buffer, limits: XlsxLimits, run: Xlsx
         timedOut = true
         void worker.terminate()
       }, run.timeoutMs)
-      worker.once('message', (message: { sheets?: XlsxSheet[]; error?: { status: number; code: string; details?: Record<string, unknown>; unexpected?: string } }) => {
+      worker.once('message', (message: { result?: T; error?: { status: number; code: string; details?: Record<string, unknown>; unexpected?: string } }) => {
         if (timedOut) return
         if (message.error?.unexpected) reportFailure(message.error.unexpected)
-        if (message.sheets) finish(null, message.sheets)
+        if (message.result) finish(null, message.result)
         else finish(new ServiceError(message.error?.status ?? 400, message.error?.code ?? 'child_import_file_broken', message.error?.details))
       })
       // Over the heap limit (ERR_WORKER_OUT_OF_MEMORY) or any other crash.

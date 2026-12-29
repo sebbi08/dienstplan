@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { ONBOARDING_LIMITS, onboardingRows, onboardingSteps, type OnboardingRow } from '#shared/domain/onboarding'
+import { ONBOARDING_CONFIRMATION_TEXT, ONBOARDING_LIMITS, onboardingRows, onboardingSteps, type OnboardingRow } from '#shared/domain/onboarding'
 import { ONBOARDING_DOCUMENT_NAME } from '#shared/domain/requiredDocuments'
-import type { OnboardingTemplateDto, OnboardingTemplateInput, RequiredDocumentTypeDto } from '#shared/types/api'
+import type { OnboardingFileDto, OnboardingTemplateDto, OnboardingTemplateInput, RequiredDocumentTypeDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 
 /**
  * Einstellungen → Mitarbeitende → Einarbeitungs-Checklisten (Leitung and Träger, like the Pflichtdokumente): the Vorlagen
- * that can be started for a new employee – several, with their steps (typed, pasted or read from a file; corrected in
- * the same list before saving) and the Pflichtdokument the finished checklist is filed as. Changing or deleting one
+ * that can be started for a new employee – several, with their steps (typed, pasted or read from a Word, Excel or CSV
+ * file; corrected in the same list before saving), a „Hinweis zur Nutzung“, the „Bestätigung“ at the end and the Pflichtdokument the finished checklist is filed as. Changing or deleting one
  * leaves checklists already started as they are.
  */
 const t = de.onboarding.settings
@@ -31,7 +31,13 @@ const defaultType = computed(() => {
 
 const open = ref(false)
 const editing = ref<OnboardingTemplateDto | null>(null)
-const form = reactive<{ name: string; requiredTypeId: number; active: boolean; rows: OnboardingRow[] }>({ name: '', requiredTypeId: 0, active: true, rows: [] })
+interface TemplateForm {
+  name: string; requiredTypeId: number; active: boolean; rows: OnboardingRow[]; intro: string
+  /** The „Bestätigung“ at the end, and its text (kept while the tick is taken away). */
+  confirmed: boolean; confirmation: string
+}
+const emptyForm = (): TemplateForm => ({ name: '', requiredTypeId: 0, active: true, rows: [], intro: '', confirmed: false, confirmation: ONBOARDING_CONFIRMATION_TEXT })
+const form = reactive(emptyForm())
 /** The form as opened, to ask before closing it with changes. */
 const opened = ref('')
 const snapshot = () => JSON.stringify(form)
@@ -40,8 +46,11 @@ async function openDialog(template: OnboardingTemplateDto | null) {
   types.value = await $fetch<RequiredDocumentTypeDto[]>('/api/required-document-types').catch(() => [])
   editing.value = template
   Object.assign(form, template
-    ? { name: template.name, requiredTypeId: template.requiredTypeId ?? 0, active: template.active, rows: onboardingRows(template.steps) }
-    : { name: '', requiredTypeId: defaultType.value, active: true, rows: [] })
+    ? {
+        name: template.name, requiredTypeId: template.requiredTypeId ?? 0, active: template.active, rows: onboardingRows(template.steps), intro: template.intro,
+        confirmed: template.confirmation !== '', confirmation: template.confirmation || ONBOARDING_CONFIRMATION_TEXT,
+      }
+    : { ...emptyForm(), requiredTypeId: defaultType.value })
   opened.value = snapshot()
   open.value = true
 }
@@ -50,9 +59,16 @@ async function setOpen(value: boolean) {
   open.value = value
 }
 
+/** A Word file brings a title and texts: taken over where nothing is entered yet. */
+function onTexts(texts: Pick<OnboardingFileDto, 'title' | 'intro' | 'confirmation'>) {
+  if (form.name.trim() === '') form.name = texts.title.slice(0, ONBOARDING_LIMITS.name)
+  if (form.intro.trim() === '') form.intro = texts.intro
+  if (!form.confirmed && texts.confirmation !== '') Object.assign(form, { confirmed: true, confirmation: texts.confirmation })
+}
+
 async function save() {
   const body: OnboardingTemplateInput = {
-    name: form.name, steps: onboardingSteps(form.rows), requiredTypeId: form.requiredTypeId || null, active: form.active,
+    name: form.name, steps: onboardingSteps(form.rows), intro: form.intro, confirmation: form.confirmed ? form.confirmation : '', requiredTypeId: form.requiredTypeId || null, active: form.active,
   }
   const id = editing.value?.id
   const ok = await run(() => (id
@@ -119,8 +135,17 @@ const details = (template: OnboardingTemplateDto) => [
             <USelect v-model="form.requiredTypeId" :items="typeItems" class="w-full" />
           </UFormField>
           <UFormField :label="t.steps" :description="t.stepsHint">
-            <OnboardingStepsEditor v-model="form.rows" />
+            <OnboardingStepsEditor v-model="form.rows" @texts="onTexts" />
           </UFormField>
+          <UFormField :label="t.intro" :description="t.introHint">
+            <UTextarea v-model="form.intro" :rows="2" autoresize :maxrows="8" :maxlength="ONBOARDING_LIMITS.intro" class="w-full" />
+          </UFormField>
+          <div class="space-y-2">
+            <UCheckbox v-model="form.confirmed" :label="t.confirmation" :description="t.confirmationHint" />
+            <UFormField v-if="form.confirmed" :label="t.confirmationText" required>
+              <UTextarea v-model="form.confirmation" :rows="2" autoresize :maxrows="8" :maxlength="ONBOARDING_LIMITS.confirmation" class="w-full" required />
+            </UFormField>
+          </div>
           <UCheckbox v-model="form.active" :label="t.active" />
           <p v-if="editing" class="text-xs text-gray-500">{{ t.startedStay }}</p>
           <div class="flex gap-2">

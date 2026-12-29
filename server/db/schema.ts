@@ -7,7 +7,7 @@ import { CARE_FEE_MONTH_MODES, type CareFeeLetterContent, type LetterItem, type 
 import type { LetterLine, LetterTemplateLine } from '../../shared/domain/letterTexts'
 import type { OverviewColumnRef } from '../../shared/domain/childConsents'
 import { CHILD_GENDERS, PARENTS_STATUSES } from '../../shared/domain/children'
-import { ONBOARDING_LOG_ACTIONS, ONBOARDING_ROLES, ONBOARDING_STATUSES, type OnboardingStep } from '../../shared/domain/onboarding'
+import { ONBOARDING_LOG_ACTIONS, ONBOARDING_ROLES, ONBOARDING_STATUSES, ONBOARDING_STEP_KINDS, type OnboardingStep } from '../../shared/domain/onboarding'
 import type { RightsRole } from '../../shared/domain/permissionBundles'
 import { EMPLOYEE_DOCUMENT_FOLDERS } from '../../shared/domain/personnel'
 import { INSPECTION_LOG_ACTIONS, REQUIRED_DOCUMENT_MODES } from '../../shared/domain/requiredDocuments'
@@ -3353,6 +3353,10 @@ export const onboardingTemplates = sqliteTable('onboarding_templates', {
   facilityId: integer('facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   steps: text('steps', { mode: 'json' }).$type<OnboardingStep[]>().notNull(),
+  /** „Hinweis zur Nutzung“ above the list ('' = none). */
+  intro: text('intro').notNull().default(''),
+  /** The text of the „Bestätigung“ at the end ('' = without one). */
+  confirmation: text('confirmation').notNull().default(''),
   requiredTypeId: integer('required_type_id').references(() => requiredDocumentTypes.id, { onDelete: 'set null' }),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
   sortOrder: integer('sort_order').notNull().default(0),
@@ -3371,6 +3375,13 @@ export const onboardingChecklists = sqliteTable('onboarding_checklists', {
   requiredTypeId: integer('required_type_id').references(() => requiredDocumentTypes.id, { onDelete: 'set null' }),
   folder: text('folder', { enum: EMPLOYEE_DOCUMENT_FOLDERS }).notNull().default('required'),
   name: text('name').notNull(),
+  /** A copy of the Vorlage's „Hinweis zur Nutzung“. */
+  intro: text('intro').notNull().default(''),
+  /** „Ansprechperson / Pat*in“ and „Geplantes Abschlussgespräch“ (null = not given). */
+  mentorEmployeeId: integer('mentor_employee_id').references(() => employees.id, { onDelete: 'set null' }),
+  closingTalkOn: text('closing_talk_on'),
+  /** „Anmerkungen / noch offene Punkte“, written by the office, shown to the new person. */
+  remarks: text('remarks').notNull().default(''),
   status: text('status', { enum: ONBOARDING_STATUSES }).notNull().default('running'),
   startedAt: text('started_at').notNull(),
   startedBy: integer('started_by').references(() => users.id, { onDelete: 'set null' }),
@@ -3382,6 +3393,7 @@ export const onboardingChecklists = sqliteTable('onboarding_checklists', {
   documentId: integer('document_id').references(() => employeeDocuments.id, { onDelete: 'set null' }),
 }, table => [
   index('onboarding_checklists_employee').on(table.employeeId),
+  index('onboarding_checklists_mentor').on(table.mentorEmployeeId),
   uniqueIndex('onboarding_checklists_running').on(table.employeeId).where(sql`status = 'running'`),
 ])
 
@@ -3393,6 +3405,8 @@ export const onboardingSteps = sqliteTable('onboarding_steps', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   checklistId: integer('checklist_id').notNull().references(() => onboardingChecklists.id, { onDelete: 'cascade' }),
   sortOrder: integer('sort_order').notNull(),
+  /** 'confirmation': the last one, from the Vorlage's text of the „Bestätigung“. */
+  kind: text('kind', { enum: ONBOARDING_STEP_KINDS }).notNull().default('step'),
   section: text('section').notNull().default(''),
   text: text('text').notNull(),
   hint: text('hint').notNull().default(''),

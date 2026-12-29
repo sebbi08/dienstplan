@@ -63,9 +63,10 @@ Personen: die neue Person und wer ihn erklärt hat.
 
 1. Öffne **Mehr → Einstellungen → Mitarbeitende → Einarbeitungs-Checklisten**.
 2. Klicke auf **„Checkliste hinzufügen“** und gib ihr einen Namen.
-3. Tippe die Schritte ein – oder nutze **„Text einfügen“** oder **„Aus Datei einlesen“** (Excel oder CSV, ein Schritt je
-   Zeile).
-4. Prüfe die Liste und klicke auf **Speichern**.
+3. Tippe die Schritte ein – oder nutze **„Text einfügen“** oder **„Aus Datei einlesen“** (Word, Excel oder CSV).
+4. Prüfe die Liste. Jeden Text kannst du direkt ändern. Über **„⋯“** fügst du etwas ein oder löschst es.
+5. Willst du am Ende noch einmal beide Unterschriften, setze den Haken bei **„Bestätigung am Ende“**.
+6. Klicke auf **Speichern**.
 
 Du kannst mehrere Listen anlegen, zum Beispiel für Fachkräfte und für Praktikum.
 
@@ -74,6 +75,8 @@ Du kannst mehrere Listen anlegen, zum Beispiel für Fachkräfte und für Praktik
 - **Beim Anlegen** einer Person wählst du die Liste unter **„Einarbeitungs-Checkliste“**.
 - **Später** öffnest du die Person, Reiter **Nachweise**, Kasten **Pflichtdokumente**, und klickst auf **„Einarbeitung
   starten“**.
+
+Dabei kannst du eine **Ansprechperson / Pat*in** und das **geplante Abschlussgespräch** angeben.
 
 Die Person braucht einen Zugang oder eine PIN für das Kita-Tablet. Sonst kann sie nicht unterschreiben.
 
@@ -86,6 +89,8 @@ unterschrieben hat und worauf noch gewartet wird. Alle laufenden Einarbeitungen 
 Solange die Liste läuft, kannst du:
 
 - einen Schritt auf **„Entfällt“** setzen,
+- mit **„Text ändern“** einen Schritt anpassen, den noch niemand unterschrieben hat,
+- unter **„Angaben und Anmerkungen“** die Ansprechperson ändern und offene Punkte notieren (die neue Person sieht sie),
 - mit **„Schritt ergänzen“** einen Schritt nur für diese Person anlegen,
 - eine Unterschrift aus Versehen **zurücknehmen** (der Grund bleibt im Verlauf stehen),
 - die Liste **drucken** oder die **Einarbeitung abbrechen**.

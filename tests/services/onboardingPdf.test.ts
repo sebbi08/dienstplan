@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { employeeDocuments, employees, onboardingChecklists, onboardingSteps, requiredDocumentTypes } from '../../server/db/schema'
 import { moveEmployeeToFacility } from '../../server/services/employees'
-import { employeeOnboarding, myOnboarding, signOnboardingStep, skipOnboardingStep, startOnboarding } from '../../server/services/onboarding'
+import { employeeOnboarding, myOnboarding, signOnboardingStep, skipOnboardingStep, startOnboarding, updateOnboarding } from '../../server/services/onboarding'
 import { createOnboardingPdf, fileOnboardingPdf, fileOnboardingPdfLater, onboardingHtml, printOnboarding } from '../../server/services/onboardingPdf'
 import { createOnboardingTemplate } from '../../server/services/onboardingTemplates'
 import { createFacility } from '../../server/services/facilities'
@@ -41,7 +41,7 @@ describe('the PDF of an Einarbeitungs-Checkliste', () => {
     const template = createOnboardingTemplate(db, traeger, 1, {
       name: 'Fachkräfte', steps: [{ section: '1. Woche', text: 'Rundgang', hint: 'mit Garten' }, { section: '', text: 'Notfallplan', hint: '' }], requiredTypeId: type.id, active: true,
     })
-    id = startOnboarding(db, traeger, 1, lea, template, NOW)
+    id = startOnboarding(db, traeger, 1, lea, { templateId: template }, NOW)
     steps = db.select().from(onboardingSteps).where(eq(onboardingSteps.checklistId, id)).all().map(row => row.id)
   })
 
@@ -93,6 +93,24 @@ describe('the PDF of an Einarbeitungs-Checkliste', () => {
     }
     // The same drawing stands once in the document.
     expect(html.match(/data:image\/png;base64,/g)).toHaveLength(1)
+  })
+
+  it('looks like the paper list: head table, a table per Abschnitt, Anmerkungen and the Bestätigung with both signatures', () => {
+    const template = createOnboardingTemplate(db, traeger, 1, {
+      name: 'Lang', steps: [{ section: '1. Woche', text: 'Rundgang', hint: '' }, { section: '2. Woche', text: 'Kasse', hint: '' }], requiredTypeId: null, active: true,
+      intro: 'Bitte besprechen.', confirmation: 'Alles <erklärt>.',
+    })
+    const other = startOnboarding(db, traeger, 1, tom, { templateId: template, mentorId: lea, closingTalkOn: '2027-03-01' }, NOW)
+    updateOnboarding(db, traeger, 1, tom, other, { remarks: 'Tablet folgt' }, NOW)
+    const html = onboardingHtml(db, other)
+    for (const text of [
+      '<h1>Lang</h1>', '<th>Ansprechperson / Pat*in</th><td>Lea &amp; Neu</td>', '<th>Geplantes Abschlussgespräch</th><td>01.03.2027</td>', '<th>Gruppe / Bereich</th><td>–</td>',
+      'Bitte besprechen.', '1. Woche', '2. Woche', 'Tablet folgt', 'Alles &lt;erklärt&gt;.', 'Leitung / Ansprechperson',
+    ]) expect(html).toContain(text)
+    expect(html.match(/<table class="list">/g)).toHaveLength(2)
+    db.update(employees).set({ employedSince: '2027-01-04' }).where(eq(employees.id, tom)).run()
+    expect(onboardingHtml(db, other)).toContain('04.01.2027')
+    expect(onboardingHtml(db, other, NOW, false)).not.toContain('04.01.2027')
   })
 
   it('goes with the person to another facility', async () => {

@@ -27,7 +27,7 @@ import type { LEAVE_REQUEST_KINDS, LeaveAccount, LeaveRange } from '../domain/le
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '../domain/longAbsence'
 import type { EmploymentBanKind } from '../domain/maternity'
 import type { DayMeal } from '../domain/meals'
-import type { OnboardingLogAction, OnboardingSheet, OnboardingStatus, OnboardingStep } from '../domain/onboarding'
+import type { OnboardingLogAction, OnboardingSheet, OnboardingStatus, OnboardingStep, OnboardingStepKind } from '../domain/onboarding'
 import type { OfflineStampReason, OfflineTabletStatus } from '../domain/offlineStamps'
 import type { DayHours, OpeningHours } from '../domain/openingHours'
 import type { LevelShiftHint, ParentalLeaveError, ParentalLeaveHint } from '../domain/parentalLeave'
@@ -2430,6 +2430,10 @@ export interface RequiredDocumentTypeDto extends RequiredDocumentTypeInput {
 export interface OnboardingTemplateInput {
   name: string
   steps: OnboardingStep[]
+  /** „Hinweis zur Nutzung“ above the list ('' or left out = none). */
+  intro?: string
+  /** The text of the „Bestätigung“ signed at the very end ('' or left out = without one). */
+  confirmation?: string
   /** The Pflichtdokument the finished checklist is filed as (null: only in the folder „Pflichtdokumente“). */
   requiredTypeId: number | null
   /** Inactive ones cannot be started any more. */
@@ -2438,17 +2442,25 @@ export interface OnboardingTemplateInput {
 
 export interface OnboardingTemplateDto extends OnboardingTemplateInput {
   id: number
+  intro: string
+  confirmation: string
   requiredTypeName: string | null
 }
 
-/** The Excel/CSV file of a Vorlage read into rows for the preview, one entry per sheet; nothing is stored. */
-export interface OnboardingFileDto { fileName: string; sheets: OnboardingSheet[] }
+/**
+ * The Word, Excel or CSV file of a Vorlage read into rows for the preview, one entry per sheet (a Word file is one); nothing
+ * is stored. `title`, `intro` and `confirmation`: what a Word file says there ('' = nothing).
+ */
+export interface OnboardingFileDto { fileName: string; sheets: OnboardingSheet[]; title: string; intro: string; confirmation: string }
 
 export interface OnboardingSignatureDto { name: string; signedAt: string }
 
 /** A step of a started checklist, for the office and for the new person. */
 export interface OnboardingStepDto extends OnboardingStep {
   id: number
+  kind: OnboardingStepKind
+  /** The „Bestätigung“ while another step is not done: it cannot be signed yet. */
+  locked: boolean
   /** Added for this person only. */
   added: boolean
   /** Who explained it, as the new person chose; `gone`: left or works elsewhere (to be chosen anew while unsigned). */
@@ -2464,6 +2476,18 @@ export interface OnboardingStepDto extends OnboardingStep {
 
 export interface OnboardingProgressDto { done: number; total: number }
 
+/** The head of a checklist: from the person's record, and what the office entered (null = not given, or not for this viewer). */
+export interface OnboardingHeadDto {
+  groupName: string | null
+  /** „Funktion“. */
+  position: string | null
+  employedSince: IsoDate | null
+  /** „Ansprechperson / Pat*in“; `gone`: left or works elsewhere. */
+  mentor: { id: number; name: string; gone: boolean } | null
+  /** „Geplantes Abschlussgespräch“. */
+  closingTalkOn: IsoDate | null
+}
+
 export interface OnboardingChecklistDto {
   id: number
   name: string
@@ -2476,6 +2500,10 @@ export interface OnboardingChecklistDto {
   typeName: string | null
   /** The filed PDF. */
   documentId: number | null
+  head: OnboardingHeadDto
+  /** „Hinweis zur Nutzung“ and „Anmerkungen / noch offene Punkte“ ('' = none). */
+  intro: string
+  remarks: string
   progress: OnboardingProgressDto
   steps: OnboardingStepDto[]
   history: { id: number; at: string; action: OnboardingLogAction; by: string; step: string; detail: string }[]
@@ -2487,6 +2515,8 @@ export interface OnboardingChecklistDto {
 export interface EmployeeOnboardingDto {
   /** Newest first. */
   checklists: OnboardingChecklistDto[]
+  /** Who can be the Ansprechperson / Pat*in. */
+  colleagues: { id: number; name: string }[]
   /** What can be started now (empty while one is running). */
   templates: { id: number; name: string; steps: number }[]
   /** Neither an account nor a PIN: the person cannot sign. */
@@ -2514,13 +2544,19 @@ export interface MyOnboardingDto {
     name: string
     employeeName: string
     startedAt: string
+    head: OnboardingHeadDto
+    intro: string
+    remarks: string
     progress: OnboardingProgressDto
     steps: OnboardingStepDto[]
     /** Who can be chosen as „erklärt von“. */
     colleagues: { id: number; name: string }[]
+    /** Who can be chosen at the „Bestätigung“: the Ansprechperson and the Leitung. */
+    confirmers: { id: number; name: string }[]
+    /** Suggested: whoever was chosen last, at first the Ansprechperson. */
     lastExplainerId: number | null
   } | null
-  explained: { checklistId: number; employeeName: string; steps: { id: number; section: string; text: string }[] }[]
+  explained: { checklistId: number; employeeName: string; steps: { id: number; kind: OnboardingStepKind; section: string; text: string }[] }[]
 }
 
 /** The status of one Pflichtdokument for an employee (Nachweise → Pflichtdokumente). */

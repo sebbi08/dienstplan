@@ -4,13 +4,13 @@ import { ONBOARDING_LIMITS, type OnboardingRole } from '#shared/domain/onboardin
 import type { EmployeeOnboardingDto, OnboardingChecklistDto, OnboardingStepDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate, formatDateTime } from '~/utils/format'
-import { onboardingBlocks } from '~/utils/onboarding'
+import { ONBOARDING_MANY_STEPS, onboardingBlocks } from '~/utils/onboarding'
 import { employeeDocumentUrl } from '~/utils/personnel'
 
 /**
  * „Einarbeitungs-Checkliste“ in the box „Pflichtdokumente“ of a person: „Einarbeitung starten“ from an active Vorlage, and
  * every checklist with its progress; a click opens the steps with who signed when and the history. While it is running:
- * a step „entfällt“ (and back), a step for this person only, taking a signature back, stopping, deleting an unsigned one.
+ * the head (Pat*in, Abschlussgespräch) and the Anmerkungen, the text of an unsigned step, a step „entfällt“ (and back), a step for this person only, taking a signature back, stopping, deleting an unsigned one.
  * A finished one shows its filed PDF („PDF erstellen“ when it is missing), any other can be printed as it is. Nobody signs here. Nothing is shown for a person without a checklist and without a Vorlage to start.
  */
 const props = defineProps<{ employeeId: number; active: boolean }>()
@@ -32,18 +32,61 @@ const base = (checklistId: number) => `/api/employees/${props.employeeId}/onboar
 
 const opened = reactive(new Set<number>())
 const toggle = (id: number) => (opened.has(id) ? opened.delete(id) : opened.add(id))
+/** A long list shows its Abschnitte closed; these are open. */
+const openBlocks = reactive(new Set<string>())
+const setBlock = (key: string, open: boolean) => (open ? openBlocks.add(key) : openBlocks.delete(key))
 
 // „Einarbeitung starten“.
 const startOpen = ref(false)
 const startTemplate = ref<number | undefined>()
+const start = reactive({ mentorId: 0, closingTalkOn: '' })
 const templateItems = computed(() => (data.value?.templates ?? []).map(template => ({ value: template.id, label: t.templateLabel(template.name, template.steps) })))
 function openStart() {
   startTemplate.value = data.value?.templates.length === 1 ? data.value.templates[0]!.id : undefined
+  Object.assign(start, { mentorId: 0, closingTalkOn: '' })
   startOpen.value = true
 }
-async function start() {
+async function saveStart() {
   if (startTemplate.value === undefined) return
-  if (await run(() => $fetch<unknown>(`/api/employees/${props.employeeId}/onboarding`, { method: 'POST', body: { templateId: startTemplate.value } }), t.started)) startOpen.value = false
+  if (await run(() => $fetch<unknown>(`/api/employees/${props.employeeId}/onboarding`, { method: 'POST', body: { templateId: startTemplate.value, mentorId: start.mentorId || null, closingTalkOn: start.closingTalkOn || null } }), t.started)) startOpen.value = false
+}
+
+// „Angaben und Anmerkungen“.
+const editing = ref<OnboardingChecklistDto | null>(null)
+const editOpen = ref(false)
+const edited = reactive({ mentorId: 0, closingTalkOn: '', remarks: '' })
+function openEdit(list: OnboardingChecklistDto) {
+  editing.value = list
+  Object.assign(edited, { mentorId: list.head.mentor?.id ?? 0, closingTalkOn: list.head.closingTalkOn ?? '', remarks: list.remarks })
+  editOpen.value = true
+}
+/** Also the one chosen already who works here no more. */
+const mentors = computed(() => {
+  const people = data.value?.colleagues ?? []
+  const mentor = editing.value?.head.mentor
+  return mentor && !people.some(person => person.id === mentor.id) ? [{ id: mentor.id, name: de.onboarding.head.gone(mentor.name) }, ...people] : people
+})
+async function saveEdit() {
+  const list = editing.value
+  if (!list) return
+  const body = { mentorId: edited.mentorId || null, closingTalkOn: edited.closingTalkOn || null, remarks: edited.remarks }
+  if (await run(() => $fetch<unknown>(base(list.id), { method: 'PUT', body }), de.common.saved)) editOpen.value = false
+}
+
+// The text of a step nobody has signed.
+const changing = ref<{ list: OnboardingChecklistDto; step: OnboardingStepDto } | null>(null)
+const changeOpen = ref(false)
+const changed = reactive({ text: '', hint: '' })
+const canChange = (step: OnboardingStepDto) => !step.skipped && !step.newSignature && !step.explainerSignature
+function openChange(list: OnboardingChecklistDto, step: OnboardingStepDto) {
+  changing.value = { list, step }
+  Object.assign(changed, { text: step.text, hint: step.hint })
+  changeOpen.value = true
+}
+async function saveChange() {
+  const current = changing.value
+  if (!current || changed.text.trim() === '') return
+  if (await run(() => $fetch<unknown>(`${base(current.list.id)}/steps/${current.step.id}`, { method: 'PUT', body: { ...changed } }), de.common.saved)) changeOpen.value = false
 }
 
 // The changes that need a reason share one dialog.
@@ -91,11 +134,11 @@ const added = reactive({ section: '', text: '', hint: '' })
 const NO_SECTION = '-'
 const sectionItems = computed(() => [
   { value: NO_SECTION, label: t.noSection },
-  ...[...new Set((adding.value?.steps ?? []).map(step => step.section).filter(section => section !== ''))].map(section => ({ value: `s${section}`, label: section })),
+  ...[...new Set((adding.value?.steps ?? []).filter(step => step.kind === 'step').map(step => step.section).filter(section => section !== ''))].map(section => ({ value: `s${section}`, label: section })),
 ])
 function openAdd(list: OnboardingChecklistDto) {
   adding.value = list
-  const last = list.steps.at(-1)?.section ?? ''
+  const last = list.steps.findLast(step => step.kind === 'step')?.section ?? ''
   Object.assign(added, { section: last === '' ? NO_SECTION : `s${last}`, text: '', hint: '' })
   addOpen.value = true
 }
@@ -116,6 +159,7 @@ function statusLine(list: OnboardingChecklistDto): string {
 /** „… wartet auf Tom“, for a step that is not done. */
 function openLine(step: OnboardingStepDto): string {
   if (step.done) return ''
+  if (step.locked) return t.locked
   const missing = [
     step.newSignature ? '' : t.waitsNew,
     step.explainerSignature ? '' : step.declinedBy ? t.declinedBy(step.declinedBy)
@@ -149,8 +193,11 @@ function openLine(step: OnboardingStepDto): string {
       <p v-if="list.status === 'done' && list.documentId === null" class="rounded-md bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">{{ t.pdfMissing }}</p>
 
       <template v-if="opened.has(list.id)">
-        <div v-for="(block, index) in onboardingBlocks(list.steps)" :key="index">
-          <h4 v-if="block.section" class="pt-2 text-sm font-semibold text-gray-800">{{ block.section }}</h4>
+        <OnboardingDetails :head="list.head" :intro="list.intro" :remarks="list.remarks" />
+        <OnboardingBlock
+          v-for="(block, index) in onboardingBlocks(list.steps)" :key="index" :title="block.section" :done="block.steps.filter(step => step.done).length" :total="block.steps.length"
+          :collapsible="list.steps.length > ONBOARDING_MANY_STEPS" :open="openBlocks.has(`${list.id} ${index}`)" @update:open="value => setBlock(`${list.id} ${index}`, value)"
+        >
           <ul class="divide-y divide-gray-100">
             <li v-for="step in block.steps" :key="step.id" class="flex flex-wrap items-start gap-x-3 gap-y-1.5 py-2 text-sm">
               <UIcon
@@ -179,12 +226,13 @@ function openLine(step: OnboardingStepDto): string {
                 <p v-else-if="list.status === 'running' && !step.done" class="text-xs text-amber-800">{{ openLine(step) }}</p>
               </div>
               <template v-if="list.status === 'running'">
+                <UButton v-if="canChange(step)" size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="t.editStep" :disabled="busy" @click="openChange(list, step)" />
                 <UButton v-if="step.skipped" size="xs" color="neutral" variant="ghost" icon="i-lucide-undo-2" :label="t.unskip" :disabled="busy" @click="unskip(list, step)" />
                 <UButton v-else-if="!step.done" size="xs" color="neutral" variant="ghost" icon="i-lucide-ban" :label="t.skip" :disabled="busy" @click="skip(list, step)" />
               </template>
             </li>
           </ul>
-        </div>
+        </OnboardingBlock>
         <details class="text-xs text-gray-600">
           <summary class="cursor-pointer py-1">{{ t.historyTitle }}</summary>
           <ul class="space-y-0.5">
@@ -203,6 +251,7 @@ function openLine(step: OnboardingStepDto): string {
           <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" :to="`${base(list.id)}/print`" external target="_blank" />
         </template>
         <template v-if="list.status === 'running'">
+          <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-notebook-pen" :label="t.edit" :disabled="busy" @click="openEdit(list)" />
           <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-plus" :label="t.addStep" :disabled="busy" @click="openAdd(list)" />
           <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-circle-stop" :label="t.stop" :disabled="busy" @click="stop(list)" />
         </template>
@@ -212,15 +261,49 @@ function openLine(step: OnboardingStepDto): string {
 
     <UModal v-model:open="startOpen" :title="t.start">
       <template #body>
-        <form class="space-y-3" @submit.prevent="start">
+        <form class="space-y-3" @submit.prevent="saveStart">
           <p class="text-sm text-gray-600">{{ t.startHint }}</p>
           <UFormField :label="t.template" required>
             <USelect v-model="startTemplate" :items="templateItems" :placeholder="t.chooseTemplate" class="w-full" />
           </UFormField>
+          <OnboardingHeadFields v-model:mentor-id="start.mentorId" v-model:closing-talk-on="start.closingTalkOn" :people="data.colleagues" />
           <p v-if="data.noAccess" class="rounded-md bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ t.noAccess }}</p>
           <div class="flex gap-2">
             <UButton type="submit" :label="t.start" :loading="busy" :disabled="busy || startTemplate === undefined" />
             <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="startOpen = false" />
+          </div>
+        </form>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="editOpen" :title="t.edit">
+      <template #body>
+        <form class="space-y-3" @submit.prevent="saveEdit">
+          <OnboardingHeadFields v-model:mentor-id="edited.mentorId" v-model:closing-talk-on="edited.closingTalkOn" :people="mentors" />
+          <UFormField :label="de.onboarding.head.remarks" :description="de.onboarding.head.remarksHint">
+            <UTextarea v-model="edited.remarks" :rows="5" autoresize :maxrows="14" :maxlength="ONBOARDING_LIMITS.remarks" class="w-full" />
+          </UFormField>
+          <div class="flex gap-2">
+            <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy" />
+            <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="editOpen = false" />
+          </div>
+        </form>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="changeOpen" :title="t.editStep">
+      <template #body>
+        <form class="space-y-3" @submit.prevent="saveChange">
+          <p class="text-sm text-gray-600">{{ t.editStepHint }}</p>
+          <UFormField :label="changing?.step.kind === 'confirmation' ? de.onboarding.confirmation : de.onboarding.editor.step" required>
+            <UTextarea v-model="changed.text" :rows="2" autoresize :maxlength="changing?.step.kind === 'confirmation' ? ONBOARDING_LIMITS.confirmation : ONBOARDING_LIMITS.text" class="w-full" autofocus />
+          </UFormField>
+          <UFormField v-if="changing?.step.kind === 'step'" :label="de.onboarding.editor.hintPlaceholder">
+            <UInput v-model="changed.hint" :maxlength="ONBOARDING_LIMITS.hint" class="w-full" />
+          </UFormField>
+          <div class="flex gap-2">
+            <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy || !changed.text.trim()" />
+            <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="changeOpen = false" />
           </div>
         </form>
       </template>

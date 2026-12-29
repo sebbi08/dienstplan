@@ -1,26 +1,54 @@
-import { ONBOARDING_LIMITS, onboardingTableRows } from '../../shared/domain/onboarding'
+import { CHILD_IMPORT_LIMITS } from '../../shared/domain/childImport'
+import { ONBOARDING_LIMITS, onboardingDocument, onboardingTableRows, type OnboardingRow, type OnboardingSheet } from '../../shared/domain/onboarding'
 import type { OnboardingFileDto } from '../../shared/types/api'
 import { ServiceError } from '../lib/errors'
+import { isZip, readWordBlocks } from '../lib/xlsx'
 import { readListFile, sheetProblemText } from './childImport'
 
+/** The refusals of „Kinder übernehmen“, whose texts speak of Excel and of children. */
+const OWN_CODES: Record<string, string> = {
+  child_import_too_big: 'onboarding_file_too_big', child_import_file_type: 'onboarding_file_type', child_import_file_xls: 'onboarding_file_old',
+  child_import_file_broken: 'onboarding_file_broken', child_import_file_slow: 'onboarding_file_slow',
+}
+
+/** A Word file (.docx) is a ZIP archive with the part word/document.xml; the names stand uncompressed in the archive. */
+const isWordFile = (data: Buffer) => isZip(data) && data.includes('word/document') && !data.includes('xl/workbook.xml')
+
+/** One sheet of the preview, or why it cannot be taken (too many steps). */
+function sheetOf(name: string, rows: OnboardingRow[]): OnboardingSheet {
+  const steps = rows.filter(row => row.kind === 'step').length
+  return steps > ONBOARDING_LIMITS.steps
+    ? { name, rows: [], unusable: `Zu viele Schritte (höchstens ${ONBOARDING_LIMITS.steps})` }
+    : { name, rows, unusable: null }
+}
+
+async function readSheets(file: { data: Buffer; filename: string }): Promise<OnboardingFileDto> {
+  const L = CHILD_IMPORT_LIMITS
+  if (file.data.length <= L.maxFileBytes && isWordFile(file.data)) {
+    const fileName = file.filename.replace(/^.*[\\/]/, '').slice(0, 200)
+    const { rows, title, intro, confirmation } = onboardingDocument(await readWordBlocks(file.data, L))
+    return { fileName, sheets: [sheetOf(fileName.replace(/\.[^.]*$/, ''), rows)], title, intro, confirmation }
+  }
+  const { raw, fileName } = await readListFile(file)
+  const sheets = raw.map(sheet => (sheet.problem
+    ? { name: sheet.name, rows: [], unusable: sheetProblemText(sheet.problem.code, sheet.problem.details) }
+    : sheetOf(sheet.name, onboardingTableRows(sheet.rows.map(row => row.cells)))))
+  return { fileName, sheets, title: '', intro: '', confirmation: '' }
+}
+
 /**
- * An Excel (.xlsx) or CSV file read into rows for the preview, one entry per sheet that holds anything – read like „Kinder
- * übernehmen“ (readListFile: the same limits and errors), nothing is stored. A sheet over a limit is listed with the
- * reason; 422 onboarding_file_no_steps when no sheet has a step.
+ * A Word (.docx), Excel (.xlsx) or CSV file read into rows for the preview, one entry per sheet that holds anything – read
+ * like „Kinder übernehmen“ (readListFile: the same limits, one file at a time in a worker thread), nothing is stored. A
+ * Word file is one entry and may bring a title, a „Hinweis zur Nutzung“ and the text of a „Bestätigung“
+ * (onboardingDocument). A sheet over a limit is listed with the reason; 422 onboarding_file_no_steps when none has a step.
  */
 export async function readOnboardingFile(file: { data: Buffer; filename: string }): Promise<OnboardingFileDto> {
-  const { raw, fileName } = await readListFile(file).catch((error: unknown) => {
-    // The text of this limit speaks of the list of children.
-    if (error instanceof ServiceError && error.code === 'child_import_too_big') throw new ServiceError(413, 'onboarding_file_too_big')
+  const read = await readSheets(file).catch((error: unknown) => {
+    const code = error instanceof ServiceError ? OWN_CODES[error.code] : undefined
+    if (error instanceof ServiceError && code) throw new ServiceError(error.statusCode, code)
     throw error
   })
-  const sheets = raw.map((sheet) => {
-    if (sheet.problem) return { name: sheet.name, rows: [], unusable: sheetProblemText(sheet.problem.code, sheet.problem.details) }
-    const rows = onboardingTableRows(sheet.rows.map(row => row.cells))
-    const steps = rows.filter(row => row.kind === 'step').length
-    if (steps > ONBOARDING_LIMITS.steps) return { name: sheet.name, rows: [], unusable: `Zu viele Schritte (höchstens ${ONBOARDING_LIMITS.steps})` }
-    return { name: sheet.name, rows, unusable: null }
-  }).filter(sheet => sheet.unusable !== null || sheet.rows.some(row => row.kind === 'step'))
+  const sheets = read.sheets.filter(sheet => sheet.unusable !== null || sheet.rows.some(row => row.kind === 'step'))
   if (sheets.length === 0) throw new ServiceError(422, 'onboarding_file_no_steps')
-  return { fileName, sheets }
+  return { ...read, sheets }
 }

@@ -16,7 +16,7 @@ import type { RequiredDocsActor } from './requiredDocuments'
  * in the settings and with their rights: changing needs settings.facility, reading employees.view, and both the key of the
  * folder the finished checklist is filed in (the Pflichtdokument's, without one „Pflichtdokumente“) – a Vorlage of
  * another folder is left out. Another facility's Vorlage is 404. Changing or deleting one changes no started checklist
- * (server/services/onboarding.ts keeps a copy of the steps). An Excel/CSV file is only read into rows for the
+ * (server/services/onboarding.ts keeps a copy of the steps). A Word, Excel or CSV file is only read into rows for the
  * preview (server/services/onboardingFile.ts).
  */
 
@@ -37,7 +37,7 @@ const visibleRows = (db: Db, actor: Actor, facilityId: number) => rowsOf(db, fac
 /** The Vorlagen of the facility whose folder the actor may use, in their order. */
 export function listOnboardingTemplates(db: Db, actor: Actor, facilityId: number): OnboardingTemplateDto[] {
   return visibleRows(db, actor, facilityId).map(({ template, typeName }) => ({
-    id: template.id, name: template.name, steps: template.steps, requiredTypeId: template.requiredTypeId, requiredTypeName: typeName, active: template.active,
+    id: template.id, name: template.name, steps: template.steps, intro: template.intro, confirmation: template.confirmation, requiredTypeId: template.requiredTypeId, requiredTypeName: typeName, active: template.active,
   }))
 }
 
@@ -63,6 +63,13 @@ export function checkedOnboardingSteps(steps: readonly OnboardingStep[]): Onboar
   return cleaned
 }
 
+/** A text of several lines within its limit (400 with the limit), without space at the ends. */
+export function checkedOnboardingText(value: string, limit: 'intro' | 'confirmation' | 'remarks'): string {
+  const text = value.replace(/\r\n?/g, '\n').trim()
+  if (text.length > ONBOARDING_LIMITS[limit]) throw new ServiceError(400, 'onboarding_text_too_long', { max: ONBOARDING_LIMITS[limit] })
+  return text
+}
+
 /**
  * The checked input: a name (1–100 characters, unique among the Vorlagen the actor sees), the steps, and a Pflichtdokument
  * of the facility filed as a file (400 onboarding_type_invalid) in a folder the actor may use (403), or none.
@@ -79,7 +86,10 @@ function checkedInput(db: Db, actor: Actor, facilityId: number, input: Onboardin
       .where(and(eq(requiredDocumentTypes.id, input.requiredTypeId), eq(requiredDocumentTypes.facilityId, facilityId))).get()
   if (type === undefined || type?.mode === 'inspection') throw new ServiceError(400, 'onboarding_type_invalid')
   if (!mayUse(actor, onboardingFolder(type?.folder))) throw new ServiceError(403, 'forbidden')
-  return { name, steps: checkedOnboardingSteps(input.steps), requiredTypeId: type?.id ?? null, active: input.active }
+  return {
+    name, steps: checkedOnboardingSteps(input.steps), intro: checkedOnboardingText(input.intro ?? '', 'intro'),
+    confirmation: checkedOnboardingText(input.confirmation ?? '', 'confirmation'), requiredTypeId: type?.id ?? null, active: input.active,
+  }
 }
 
 function insertTemplate(db: Db, facilityId: number, values: Omit<typeof onboardingTemplates.$inferInsert, 'facilityId' | 'sortOrder' | 'createdAt'>, now: Date) {
@@ -104,7 +114,7 @@ export function updateOnboardingTemplate(db: Db, actor: Actor, facilityId: numbe
   db.update(onboardingTemplates).set(checkedInput(db, actor, facilityId, input, id)).where(eq(onboardingTemplates.id, id)).run()
 }
 
-/** „Kopieren“: the same steps and Pflichtdokument as „Name (Kopie)“ (then „(Kopie 2)“ …) at the end of the list; returns its id. */
+/** „Kopieren“: the same steps, texts and Pflichtdokument as „Name (Kopie)“ (then „(Kopie 2)“ …) at the end of the list; returns its id. */
 export function copyOnboardingTemplate(db: Db, actor: Actor, facilityId: number, id: number, now: Date = new Date()): number {
   assertEditor(actor)
   const { template } = loadOnboardingTemplate(db, actor, facilityId, id)
@@ -114,7 +124,9 @@ export function copyOnboardingTemplate(db: Db, actor: Actor, facilityId: number,
     const suffix = number === 1 ? ' (Kopie)' : ` (Kopie ${number})`
     name = template.name.slice(0, ONBOARDING_LIMITS.name - suffix.length).trimEnd() + suffix
   }
-  return insertTemplate(db, facilityId, { name, steps: template.steps, requiredTypeId: template.requiredTypeId, active: template.active }, now)
+  return insertTemplate(db, facilityId, {
+    name, steps: template.steps, intro: template.intro, confirmation: template.confirmation, requiredTypeId: template.requiredTypeId, active: template.active,
+  }, now)
 }
 
 /** Deletes a Vorlage; checklists started from it stay with their own copy of the steps. */

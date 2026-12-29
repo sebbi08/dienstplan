@@ -91,7 +91,7 @@ describe('Einarbeitungs-Checkliste over the routes', () => {
     const traeger = addUser(db, 'traeger', 'provider')
     tomsAccount = addUser(db, 'tom', 'observer', tom)
     const template = createOnboardingTemplate(db, traeger, 1, { name: 'Alle', steps: [{ section: '', text: 'Rundgang', hint: '' }], requiredTypeId: null, active: true })
-    startOnboarding(db, traeger, 1, lea, template)
+    startOnboarding(db, traeger, 1, lea, { templateId: template })
   })
 
   it('needs the PIN at the tablet, and shows and signs only what is the person\'s', async () => {
@@ -108,7 +108,7 @@ describe('Einarbeitungs-Checkliste over the routes', () => {
     await expect(call('terminal sign', tablet, { id: step, parts: parts(null) })).rejects.toMatchObject(locked)
     // Tom with the own account.
     const answer = await call('my list', tomsAccount) as MyOnboardingDto
-    expect(answer).toEqual({ own: null, explained: [{ checklistId: own!.checklistId, employeeName: 'Lea Neu', steps: [{ id: step, section: '', text: 'Rundgang' }] }] })
+    expect(answer).toEqual({ own: null, explained: [{ checklistId: own!.checklistId, employeeName: 'Lea Neu', steps: [{ id: step, kind: 'step', section: '', text: 'Rundgang' }] }] })
     await call('my sign', tomsAccount, { id: step, parts: parts(null) })
     expect(db.select({ role: onboardingSignatures.role, name: onboardingSignatures.name, via: onboardingSignatures.signedVia }).from(onboardingSignatures).all())
       .toEqual([{ role: 'new', name: 'Lea Neu', via: 'tablet' }, { role: 'explainer', name: 'Tom Alt', via: 'account' }])

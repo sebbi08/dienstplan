@@ -185,6 +185,8 @@ export const employeeCreateSchema = z.object({
   closureOnlyContractDays: z.number().nullable().optional(),
   /** „Einarbeitungs-Checkliste“: the Vorlage to start for the new person (null or left out = none). */
   onboardingTemplateId: z.number().int().positive().nullable().optional(),
+  onboardingMentorId: z.number().int().positive().nullable().optional(),
+  onboardingClosingTalkOn: isoDate.nullable().optional(),
 })
 /** The closure leave preview of the create form: the fields of employeeCreateSchema it reads (weekly hours optional). */
 export const closurePreviewSchema = employeeCreateSchema
@@ -917,11 +919,20 @@ export const requiredDocumentMoveSchema = z.object({ direction: z.enum(['up', 'd
 export const onboardingTemplateSchema = z.object({
   name: z.string().max(200),
   steps: z.array(z.object({ section: z.string().max(2500), text: z.string().max(2500), hint: z.string().max(2500) })).max(ONBOARDING_LIMITS.steps * 3),
+  intro: z.string().max(10_000).optional(),
+  confirmation: z.string().max(10_000).optional(),
   requiredTypeId: z.number().int().positive().nullable(),
   active: z.boolean(),
 })
 /** „Einarbeitung starten“, and the changes of a started checklist; lengths and required reasons are checked by the service. */
-export const onboardingStartSchema = z.object({ templateId: z.number().int().positive() })
+export const onboardingStartSchema = z.object({
+  templateId: z.number().int().positive(), mentorId: z.number().int().positive().nullable().optional(), closingTalkOn: isoDate.nullable().optional(),
+})
+/** The head and the Anmerkungen of a started checklist; what is left out stays. */
+export const onboardingUpdateSchema = z.object({
+  mentorId: z.number().int().positive().nullable().optional(), closingTalkOn: isoDate.nullable().optional(), remarks: z.string().max(20_000).optional(),
+})
+export const onboardingStepTextSchema = z.object({ text: z.string().max(10_000), hint: z.string().max(2500) })
 export const onboardingReasonSchema = z.object({ reason: z.string().max(2000) })
 /** „Entfällt“ with a reason, null takes it back. */
 export const onboardingSkipSchema = z.object({ reason: z.string().max(2000).nullable() })

@@ -35,7 +35,7 @@ describe('Vorlagen der Einarbeitungs-Checklisten', () => {
     const type = typeNamed('Einarbeitung')
     const first = createOnboardingTemplate(db, traeger, 1, input({ requiredTypeId: type.id, steps: [step('  Rundgang  durch das Haus ', '1. Woche'), step('', '1. Woche')] }))
     expect(listOnboardingTemplates(db, traeger, 1)).toEqual([{
-      id: first, name: 'Einarbeitung Fachkräfte', steps: [step('Rundgang durch das Haus', '1. Woche')], requiredTypeId: type.id, requiredTypeName: 'Einarbeitung', active: true,
+      id: first, name: 'Einarbeitung Fachkräfte', steps: [step('Rundgang durch das Haus', '1. Woche')], requiredTypeId: type.id, requiredTypeName: 'Einarbeitung', intro: '', confirmation: '', active: true,
     }])
     const second = copyOnboardingTemplate(db, traeger, 1, first)
     const third = copyOnboardingTemplate(db, traeger, 1, first)
@@ -60,7 +60,7 @@ describe('Vorlagen der Einarbeitungs-Checklisten', () => {
     expect(code({ name: ' ' })).toBe('onboarding_template_name_required')
     expect(code({ name: 'X', steps: [step(' ')] })).toBe('onboarding_steps_required')
     expect(code({ name: 'X', steps: [step('x'.repeat(301))] })).toBe('onboarding_step_too_long')
-    expect(code({ name: 'X', steps: Array.from({ length: 201 }, () => step('x')) })).toBe('onboarding_too_many_steps')
+    expect(code({ name: 'X', steps: Array.from({ length: 401 }, () => step('x')) })).toBe('onboarding_too_many_steps')
     expect(code({ name: 'X', requiredTypeId: 9999 })).toBe('onboarding_type_invalid')
     // „nur Einsicht“ takes no file.
     expect(code({ name: 'X', requiredTypeId: typeNamed('Erweitertes Führungszeugnis').id })).toBe('onboarding_type_invalid')
@@ -116,19 +116,19 @@ describe('Schritte aus einer Datei', () => {
   it('reads an Excel file sheet by sheet and a CSV file', async () => {
     const table = [['Nr.', 'Abschnitt', 'Schritt', 'Hinweis'], [1, '1. Woche', 'Rundgang', 'mit Garten'], [2, '1. Woche', 'Schlüssel', null]]
     expect(await readOnboardingFile({ data: testWorkbook([{ name: 'Kita', rows: table }]), filename: 'C:\\Listen\\einarbeitung.xlsx' })).toEqual({
-      fileName: 'einarbeitung.xlsx',
+      fileName: 'einarbeitung.xlsx', title: '', intro: '', confirmation: '',
       sheets: [{ name: expect.any(String), unusable: null, rows: [
         { kind: 'section', text: '1. Woche', hint: '' }, { kind: 'step', text: 'Rundgang', hint: 'mit Garten' }, { kind: 'step', text: 'Schlüssel', hint: '' },
       ] }],
     })
     const csv = await readOnboardingFile({ data: Buffer.from('1. Woche:\nRundgang durch das Haus\n- Schlüssel übergeben\n'), filename: 'liste.csv' })
     expect(csv.sheets[0]!.rows.map(row => [row.kind, row.text])).toEqual([['section', '1. Woche'], ['step', 'Rundgang durch das Haus'], ['step', 'Schlüssel übergeben']])
-    const several = await readOnboardingFile({ data: testWorkbook([{ name: 'Leer', rows: [] }, { name: 'Lang', rows: Array.from({ length: 201 }, (_, n) => [`Schritt Nummer ${n}`]) }, { name: 'Kita', rows: [['Rundgang']] }]), filename: 'x.xlsx' })
-    expect(several.sheets.map(sheet => [sheet.name, sheet.unusable, sheet.rows.length])).toEqual([['Lang', 'Zu viele Schritte (höchstens 200)', 0], ['Kita', null, 1]])
+    const several = await readOnboardingFile({ data: testWorkbook([{ name: 'Leer', rows: [] }, { name: 'Lang', rows: Array.from({ length: 401 }, (_, n) => [`Schritt Nummer ${n}`]) }, { name: 'Kita', rows: [['Rundgang']] }]), filename: 'x.xlsx' })
+    expect(several.sheets.map(sheet => [sheet.name, sheet.unusable, sheet.rows.length])).toEqual([['Lang', 'Zu viele Schritte (höchstens 400)', 0], ['Kita', null, 1]])
   })
 
   it('refuses other files and files without a step', async () => {
-    expect(await failed(() => readOnboardingFile({ data: Buffer.from('%PDF-1.4'), filename: 'x.pdf' }))).toBe('child_import_file_type')
+    expect(await failed(() => readOnboardingFile({ data: Buffer.from('%PDF-1.4'), filename: 'x.pdf' }))).toBe('onboarding_file_type')
     expect(await failed(() => readOnboardingFile({ data: Buffer.from('1;2\n'), filename: 'x.csv' }))).toBe('onboarding_file_no_steps')
     expect(await failed(() => readOnboardingFile({ data: Buffer.alloc(5 * 1024 * 1024 + 1), filename: 'x.csv' }))).toBe('child_import_file_too_large')
   })

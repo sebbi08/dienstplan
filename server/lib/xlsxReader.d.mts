@@ -67,4 +67,6 @@ export function decodeXml(text: string): string
 export function isDateFormatCode(code: string): boolean
 export function serialToIso(serial: number, date1904: boolean): string | null
 export function isZip(data: Buffer): boolean
+/** The archive's parts as text (null for one it does not hold), within the limits. */
+export function openZip(data: Buffer, limits: XlsxLimits): { has(name: string): boolean; text(name: string): string | null }
 export function readXlsxWorkbook(data: Buffer, limits: XlsxLimits): XlsxSheet[]

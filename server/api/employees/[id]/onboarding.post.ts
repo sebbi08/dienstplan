@@ -6,9 +6,9 @@ import { startOnboarding } from '../../../services/onboarding'
 export default defineServiceHandler(async (event) => {
   const actor = await requirePermission(event, 'employees.view')
   const { id } = await getValidatedRouterParams(event, idParams.parse)
-  const { templateId } = await readValidatedBody(event, onboardingStartSchema.parse)
+  const start = await readValidatedBody(event, onboardingStartSchema.parse)
   const db = useDb()
-  const checklistId = startOnboarding(db, actor, actor.facilityId, id, templateId)
+  const checklistId = startOnboarding(db, actor, actor.facilityId, id, start)
   logAccess(db, actor, { action: 'employee.change', subject: employeeSubject(db, id), detail: 'Einarbeitung gestartet', objectId: checklistId })
   return { id: checklistId }
 })

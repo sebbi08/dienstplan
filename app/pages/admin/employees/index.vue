@@ -131,7 +131,7 @@ const emptyForm = () => ({
   // „Davon im Eintrittsjahr“: follows the computed value until it is typed by hand („neu berechnen“ makes it follow again).
   entryYearEdit: null as EntryYearHandEdit | null,
   /** „Einarbeitungs-Checkliste“ to start (0 = none). */
-  onboardingTemplateId: 0,
+  onboardingTemplateId: 0, onboardingMentorId: 0, onboardingClosingTalkOn: '',
 })
 const form = reactive(emptyForm())
 const createOpen = ref(false)
@@ -140,6 +140,7 @@ const { data: onboardingTemplates, execute: loadOnboardingTemplates } = useFetch
   key: 'employees-onboarding-templates', immediate: false, default: () => [],
 })
 watch(createOpen, (open) => { if (open) void loadOnboardingTemplates() })
+const onboardingPeople = computed(() => split.value.active.map(({ id, name }) => ({ id, name })))
 const onboardingItems = computed(() => [
   { value: 0, label: de.onboarding.create.none },
   ...onboardingTemplates.value.filter(template => template.active).map(template => ({ value: template.id, label: template.name })),
@@ -250,7 +251,9 @@ async function create() {
         // A partial entry year: its own value, the yearly one then counts from the year after.
         ...(entryYearToSend.value === undefined ? {} : { entryYearVacationDays: entryYearToSend.value }),
         ...(hasGroups.value ? { groupId: form.groupId || null } : {}), birthday: birthday.birthday,
-        ...(form.onboardingTemplateId ? { onboardingTemplateId: form.onboardingTemplateId } : {}),
+        ...(form.onboardingTemplateId ? {
+          onboardingTemplateId: form.onboardingTemplateId, onboardingMentorId: form.onboardingMentorId || null, onboardingClosingTalkOn: form.onboardingClosingTalkOn || null,
+        } : {}),
       },
     })
     if (birthday.year !== null) {
@@ -657,6 +660,10 @@ const td = 'px-3 py-2'
             <UFormField :label="de.onboarding.create.label" :help="de.onboarding.create.hint">
               <USelect v-model="form.onboardingTemplateId" :items="onboardingItems" class="w-full sm:w-80" />
             </UFormField>
+            <OnboardingHeadFields
+              v-if="form.onboardingTemplateId" v-model:mentor-id="form.onboardingMentorId" v-model:closing-talk-on="form.onboardingClosingTalkOn"
+              :people="onboardingPeople" class="mt-3"
+            />
           </div>
 
           <div class="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">

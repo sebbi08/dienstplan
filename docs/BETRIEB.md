@@ -2663,8 +2663,20 @@ PDF in der Personalakte ab.
 - **Vorlagen einstellen:** *Einstellungen → Mitarbeitende → Einarbeitungs-Checklisten* (gleiche Rechte wie die
   Pflichtdokumente). Du kannst mehrere anlegen (z. B. für Fachkräfte und für Praktikum), umbenennen, ordnen, kopieren,
   inaktiv stellen und löschen. Schritte tippst du ein, fügst sie als **Text** ein (jede Zeile ein Schritt, eine Zeile
-  mit „:“ am Ende wird ein Abschnitt) oder liest sie aus einer **Excel- oder CSV-Datei**. Du siehst immer erst eine
-  Vorschau zum Korrigieren. Die Datei wird nicht gespeichert. Höchstens 200 Schritte je Liste.
+  mit „:“ am Ende wird ein Abschnitt) oder liest sie aus einer **Word- (.docx), Excel- oder CSV-Datei**. Du siehst
+  immer erst eine Vorschau zum Korrigieren. Die Datei wird nicht gespeichert. Höchstens 400 Schritte je Liste.
+- **Aus Word:** Überschriften und kurze Zeilen direkt vor einer Tabelle oder Aufzählung werden Abschnitte. Schritte sind die
+  erste Spalte jeder Tabelle (ohne Kopfzeile) und alle Aufzählungen. Kopftabelle, leere Zeilen, Linien und
+  Unterschriftsfelder bleiben weg. Titel, „Hinweis zur Nutzung“ und „Bestätigung“ übernimmt die App in die Felder der
+  Vorlage, wenn diese noch leer sind. Alte .doc-Dateien und Dateien mit Passwort speicherst du erst in Word neu als .docx.
+- **Jeden Punkt ändern:** Text, Hinweis und Name des Abschnitts tippst du direkt in der Liste. Über **„⋯“** fügst du an
+  jeder Stelle etwas ein, machst einen Schritt zum Abschnitt (und zurück) oder löschst. Mit **Reihenfolge ändern**
+  verschiebst du Schritte und ganze Abschnitte. Lange Listen zeigen die Abschnitte zuerst geschlossen.
+- **Texte der Vorlage (freiwillig):** Der **Hinweis zur Nutzung** steht über der Liste. Die **Bestätigung am Ende** ist ein
+  letzter Schritt: Erst wenn alles andere erledigt ist oder entfällt, unterschreiben ihn die neue Person und die Leitung
+  oder die Ansprechperson. Wählen lassen sich dort die Ansprechperson und Mitarbeitende mit einem Zugang als Leitung oder
+  Träger; gibt es davon niemanden, alle. Hat eine Seite unterschrieben, lässt sich darüber nichts mehr öffnen oder ergänzen, bis diese
+  Unterschrift zurückgenommen ist.
 - **Änderungen an einer Vorlage** gelten nur für neue Listen. Eine gestartete Liste behält ihre Schritte.
 - **Pflichtdokument:** Jede Vorlage nennt das Pflichtdokument, als das die fertige Liste zählt (vorgewählt
   „Einarbeitung“). Dieses hat den Haken **„Nur verlangen, wenn eine Einarbeitungs-Checkliste gestartet ist“**: Wer keine
@@ -2675,6 +2687,12 @@ PDF in der Personalakte ab.
 - **Starten:** beim Anlegen einer Person (Feld „Einarbeitungs-Checkliste“) oder später in der Akte unter **Nachweise →
   Pflichtdokumente** mit **Einarbeitung starten**. Es läuft höchstens eine Liste je Person. Fertige und abgebrochene
   bleiben stehen, danach kannst du eine neue starten.
+- **Kopf der Liste:** Name, Gruppe, Funktion und Eintrittsdatum kommen aus der Akte. Dazu gibst du, wenn du willst, die
+  **Ansprechperson / Pat*in** und das **geplante Abschlussgespräch** an. Die Ansprechperson wird beim Unterschreiben zuerst
+  vorgeschlagen. Die ganze Liste sieht sie dadurch nicht. Unter **Angaben und Anmerkungen** änderst du beides, solange die Liste
+  läuft, und schreibst **Anmerkungen / noch offene Punkte**. Die neue Person sieht den Kopf und die Anmerkungen, beides steht im PDF.
+  In der Akte und beim Drucken steht das Eintrittsdatum nur für den, der die Vertragsangaben sehen darf. Das abgelegte PDF
+  enthält es immer.
 - **Unterschreiben – die neue Person:** unter **Meins → Zu unterschreiben** oder am Kita-Tablet mit PIN. Dort steht
   „Einarbeitung: ‹Name der Liste›“. Sie zeichnet ihre Unterschrift **einmal**, wählt je Schritt, wer ihn erklärt hat, und
   tippt auf **Unterschreiben**. Wählen kann sie alle aktiven Mitarbeitenden der Einrichtung, nur nicht sich selbst.
@@ -2687,12 +2705,14 @@ PDF in der Personalakte ab.
   Uhrzeit setzt der Server. **Niemand kann für jemand anderen unterschreiben**, auch die Leitung nicht. Es ist eine einfache
   elektronische Signatur.
 - **Was die Leitung kann** (wer das Fach des Pflichtdokuments nutzen darf), solange die Liste läuft: einen Schritt mit
-  Grund auf **Entfällt** setzen (und zurück), einen **Schritt nur für diese Person ergänzen**, eine Unterschrift aus
+  Grund auf **Entfällt** setzen (und zurück), einen **Schritt nur für diese Person ergänzen**, den **Text ändern**, solange
+  niemand den Schritt unterschrieben hat (der alte Text bleibt im Verlauf), eine Unterschrift aus
   Versehen mit Grund **zurücknehmen** (Name und Grund bleiben im Verlauf), die Einarbeitung mit Grund **abbrechen**. **Löschen**
   geht nur, solange noch nie jemand unterschrieben hat.
 - **Fertig** ist die Liste, sobald jeder Schritt beide Unterschriften hat oder entfällt. Ab dann lässt sie sich nicht
   mehr ändern. Die App erstellt das PDF im Hintergrund und legt es einmal in der Akte ab. Klappt das nicht, geht nichts
-  verloren: In der Akte steht dann **PDF erstellen**. Eine laufende Liste kannst du jederzeit **drucken**; dabei wird nichts abgelegt.
+  verloren: In der Akte steht dann **PDF erstellen**. Das PDF sieht aus wie eine
+  Liste auf Papier: Kopf, je Abschnitt eine Tabelle mit beiden Unterschriften, Anmerkungen, Bestätigung. Eine laufende Liste kannst du jederzeit **drucken**; dabei wird nichts abgelegt.
 - **Überblick:** *Mitarbeitende → Unterschriften* zeigt unter „Laufende Einarbeitungen“ den Stand und wessen Unterschrift
   fehlt. Im Menü und unter „Offen für dich“ zählt jede Liste **einmal**, nicht jeder Schritt.
 - **Ohne Zugang und ohne PIN** kann die Person nicht unterschreiben. Der Kasten in der Akte sagt das.
@@ -7371,7 +7391,9 @@ auch nicht, wenn viele Zellen auf einen langen gemeinsamen Text zeigen; ein Blat
 Zeilen zurück. Die Liste der Blätter wird ebenfalls nur vorwärts gelesen und bricht beim 21. Blatt ab. Unerwartete
 Fehler des Lesers (kein Ablehnungsgrund, z. B. ein Programmfehler) stehen einmal im Log, ohne Inhalt der Datei. Immer
 nur eine Datei zugleich (eine zweite bekommt „Gerade wird schon eine Liste gelesen“). Der Server antwortet währenddessen
-weiter. Das Dockerfile kopiert beide .mjs-Dateien nach `/app/server/lib`; fehlen sie, meldet der Server das einmal im
+weiter. Derselbe Worker liest auch Word-Dateien (.docx) für die
+Einarbeitungs-Checklisten (`server/lib/docxReader.mjs`, gleiches ZIP-Verzeichnis und gleiche Grenzen).
+Das Dockerfile kopiert alle drei .mjs-Dateien nach `/app/server/lib`; fehlen sie, meldet der Server das einmal im
 Log, und .xlsx-Dateien werden mit einem Hinweis abgelehnt (CSV geht weiter). Alte .xls-Dateien und Dateien mit Passwort
 werden mit dem Hinweis abgelehnt, sie als .xlsx zu speichern.
 

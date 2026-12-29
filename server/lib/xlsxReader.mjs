@@ -121,6 +121,12 @@ class ZipReader {
   }
 }
 
+/** The archive opened for reading its parts (also for Word files, docxReader.mjs); 400 child_import_file_broken when it is no ZIP. */
+export function openZip(data, limits) {
+  if (!isZip(data)) throw broken()
+  return new ZipReader(data, zipEntries(data, limits), limits)
+}
+
 // ---- XML ------------------------------------------------------------------------
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
@@ -613,8 +619,7 @@ function readSheetRows(xml, shared, used, counted, limits) {
  * are posted). Parts are unpacked within the ZIP limits of all parts together.
  */
 export function readXlsxWorkbook(data, limits) {
-  if (!isZip(data)) throw broken()
-  const reader = new ZipReader(data, zipEntries(data, limits), limits)
+  const reader = openZip(data, limits)
   const { sheets, date1904 } = workbookSheets(reader, limits)
   const shared = {
     strings: sharedStrings(reader.text('xl/sharedStrings.xml')),

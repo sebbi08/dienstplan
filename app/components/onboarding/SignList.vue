@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { onboardingTitle } from '#shared/domain/onboarding'
+import { onboardingTitle, type OnboardingStepKind } from '#shared/domain/onboarding'
 import type { MyOnboardingDto, OnboardingStepDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
 import { formatDateTime } from '~/utils/format'
-import { onboardingBlocks } from '~/utils/onboarding'
+import { ONBOARDING_MANY_STEPS, onboardingBlocks } from '~/utils/onboarding'
 
 /**
  * The Einarbeitungs-Checklisten under „Zu unterschreiben“ (own account: `base` /api/my/onboarding; the tablet unlocked for
@@ -106,11 +106,18 @@ function sign(stepId: number, explainerId: number | null) {
 const ownOpen = ref(false)
 const picked = reactive(new Map<number, number>())
 const colleagues = computed(() => (data.value?.own?.colleagues ?? []).map(person => ({ value: person.id, label: person.name })))
+/** At the „Bestätigung“ only the Ansprechperson and the Leitung. */
+const confirmers = computed(() => (data.value?.own?.confirmers ?? []).map(person => ({ value: person.id, label: person.name })))
 const lastPicked = ref<number | null>(null)
 function explainerOf(step: OnboardingStepDto): number | undefined {
   const own = picked.get(step.id)
   if (own !== undefined) return own
   if (step.explainer) return step.explainer.gone ? undefined : step.explainer.id
+  // The Ansprechperson comes first there; with several of the Leitung nobody is suggested.
+  if (step.kind === 'confirmation') {
+    const mentor = confirmers.value.find(person => person.value === data.value?.own?.head.mentor?.id)
+    return step.declinedBy ? undefined : (mentor ?? (confirmers.value.length === 1 ? confirmers.value[0] : undefined))?.value
+  }
   // Somebody who declined is not suggested again.
   return step.declinedBy ? undefined : lastPicked.value ?? data.value?.own?.lastExplainerId ?? undefined
 }
@@ -131,7 +138,7 @@ function signOwn(step: OnboardingStepDto) {
   // Whoever explained it has signed already: nothing to choose.
   if (step.explainerSignature) return sign(step.id, null)
   if (explainerId === undefined) return void toast.add({ title: de.errors.onboarding_explainer_required, color: 'warning' })
-  lastPicked.value = explainerId
+  if (step.kind === 'step') lastPicked.value = explainerId
   sign(step.id, explainerId)
 }
 /** The step signed by the new person whose „erklärt von“ is being changed. */
@@ -139,12 +146,20 @@ const changing = ref<number | null>(null)
 const needsChoice = (step: OnboardingStepDto) => !step.explainerSignature && (step.explainer === null || step.explainer.gone)
 const showsChoice = (step: OnboardingStepDto) => !step.skipped && !step.explainerSignature && (!step.newSignature || needsChoice(step) || changing.value === step.id)
 const blocks = computed(() => onboardingBlocks(data.value?.own?.steps ?? []))
+/** A long list shows its Abschnitte closed, the first one that waits for the person open; an opened one stays open. */
+const many = computed(() => (data.value?.own?.steps.length ?? 0) > ONBOARDING_MANY_STEPS)
+const openBlocks = reactive(new Map<number, boolean>())
+const nextBlock = computed(() => blocks.value.findIndex(block => block.steps.some(step => !step.skipped && !step.locked && (!step.newSignature || needsChoice(step)))))
+watch(nextBlock, (index) => { if (index >= 0 && !openBlocks.has(index)) openBlocks.set(index, true) }, { immediate: true })
 
 // Steps of others.
 const opened = reactive(new Set<number>())
 const toggle = (id: number) => (opened.has(id) ? opened.delete(id) : opened.add(id))
-async function decline(stepId: number, name: string) {
-  if (!(await confirm(t.declineConfirm(name), { confirmLabel: t.decline }))) return
+async function decline(step: { id: number; kind: OnboardingStepKind }, name: string) {
+  const whole = step.kind === 'confirmation'
+  const agreed = await confirm(whole ? t.declineConfirmationConfirm(name) : t.declineConfirm(name), { confirmLabel: whole ? t.declineConfirmation : t.decline })
+  if (!agreed) return
+  const stepId = step.id
   await act(stepId, () => $fetch<unknown>(`${props.base}/${stepId}/decline`, { method: 'POST' }))
 }
 
@@ -179,9 +194,12 @@ defineExpose({ reload: load })
       </div>
       <OnboardingProgress :progress="data.own.progress" />
       <template v-if="ownOpen">
+        <OnboardingDetails :head="data.own.head" :intro="data.own.intro" :remarks="data.own.remarks" />
         <p class="text-sm text-gray-600">{{ t.ownHint }}</p>
-        <div v-for="(block, index) in blocks" :key="index" class="space-y-2">
-          <h3 v-if="block.section" class="pt-2 font-semibold text-gray-800">{{ block.section }}</h3>
+        <OnboardingBlock
+          v-for="(block, index) in blocks" :key="index" :title="block.section" :done="block.steps.filter(step => step.done).length" :total="block.steps.length"
+          :collapsible="many" :open="openBlocks.get(index) ?? false" @update:open="value => openBlocks.set(index, value)"
+        >
           <ul class="divide-y divide-gray-100">
             <li v-for="step in block.steps" :key="step.id" class="space-y-2 py-3">
               <div class="flex items-start gap-2">
@@ -204,10 +222,11 @@ defineExpose({ reload: load })
                   </template>
                 </div>
               </div>
-              <div v-if="!step.done" class="flex flex-wrap items-end gap-2 pl-7">
-                <UFormField v-if="showsChoice(step)" :label="t.explainedBy" class="w-full sm:w-64">
+              <p v-if="step.locked && !step.done" class="pl-7 text-sm text-gray-600">{{ t.locked }}</p>
+              <div v-else-if="!step.done" class="flex flex-wrap items-end gap-2 pl-7">
+                <UFormField v-if="showsChoice(step)" :label="step.kind === 'confirmation' ? t.confirmedBy : t.explainedBy" class="w-full sm:w-64">
                   <USelectMenu
-                    :model-value="explainerOf(step)" :items="colleagues" value-key="value" size="lg" class="w-full" :placeholder="t.choosePerson"
+                    :model-value="explainerOf(step)" :items="step.kind === 'confirmation' ? confirmers : colleagues" value-key="value" size="lg" class="w-full" :placeholder="t.choosePerson"
                     :search-input="{ placeholder: t.searchPerson }" :disabled="busy !== null" @update:model-value="(value: number | undefined) => pick(step, value)"
                   />
                 </UFormField>
@@ -219,7 +238,7 @@ defineExpose({ reload: load })
               </div>
             </li>
           </ul>
-        </div>
+        </OnboardingBlock>
       </template>
     </section>
 
@@ -243,8 +262,8 @@ defineExpose({ reload: load })
               <div class="flex flex-wrap gap-2">
                 <UButton size="lg" icon="i-lucide-signature" :label="t.sign" :loading="busy === step.id" :disabled="busy !== null" @click="sign(step.id, null)" />
                 <UButton
-                  size="lg" color="neutral" variant="outline" icon="i-lucide-circle-x" :label="t.decline" :disabled="busy !== null"
-                  @click="decline(step.id, group.employeeName)"
+                  size="lg" color="neutral" variant="outline" icon="i-lucide-circle-x" :label="step.kind === 'confirmation' ? t.declineConfirmation : t.decline" :disabled="busy !== null"
+                  @click="decline(step, group.employeeName)"
                 />
               </div>
             </li>

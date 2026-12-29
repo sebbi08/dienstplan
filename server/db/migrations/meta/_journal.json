@@ -1338,6 +1338,13 @@
       "when": 1798556992444,
       "tag": "0190_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "6",
+      "when": 1798561073660,
+      "tag": "0191_onboarding_details",
+      "breakpoints": true
     }
   ]
 }

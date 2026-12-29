@@ -193,10 +193,12 @@ export function fillEmployeeData(
       targetFolder: 'correspondence',
     }).returning({ id: signRequests.id }).get().id
     db.insert(signRequestRecipients).values({ requestId: signRequestId, employeeId: id, status: 'signed', signedAt: at, signedHash: 'abc' }).run()
-    // The own Einarbeitungs-Checkliste (signed), and a step of a colleague's the person explained.
+    // The own Einarbeitungs-Checkliste (signed), and a step of a colleague's the person explained, as their Pat*in.
     const colleague = db.insert(employees).values({ facilityId: 1, name: `Neue Kraft ${id}`, shortName: `N${id}` }).returning({ id: employees.id }).get().id
     for (const [person, role] of [[id, 'new'], [colleague, 'explainer']] as const) {
-      const checklistId = db.insert(onboardingChecklists).values({ employeeId: person, name: 'Einarbeitung', startedAt: at }).returning({ id: onboardingChecklists.id }).get().id
+      const checklistId = db.insert(onboardingChecklists).values({
+        employeeId: person, name: 'Einarbeitung', startedAt: at, mentorEmployeeId: role === 'explainer' ? id : null,
+      }).returning({ id: onboardingChecklists.id }).get().id
       const stepId = db.insert(onboardingSteps).values({
         checklistId, sortOrder: 0, text: 'Rundgang', explainerEmployeeId: role === 'explainer' ? id : null,
       }).returning({ id: onboardingSteps.id }).get().id

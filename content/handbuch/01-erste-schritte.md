@@ -78,7 +78,7 @@ Im gleichen Bereich findest du auch die **Codes** (Urlaub, Krank, Fortbildung �
    gleichmäßig auf die Arbeitstage verteilt; ab „gültig ab“ rechnet die App das Stundenkonto.
 4. Unter **„Urlaub und Stunden zum Start“** trägst du die **Urlaubstage pro Jahr** ein (den vollen Jahresanspruch),
    dazu einen **Resturlaub** und **bestehende Überstunden**, falls die Person sie mitbringt.
-5. Hast du eine **Einarbeitungs-Checkliste** angelegt, kannst du sie hier gleich mitstarten (Kapitel
+5. Hast du eine **Einarbeitungs-Checkliste** angelegt, kannst du sie hier gleich mitstarten und eine Ansprechperson wählen (Kapitel
    [Dokumente und Team](#einarbeitungs-checkliste)).
 6. Klicke auf **Speichern**.
 

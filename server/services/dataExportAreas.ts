@@ -842,7 +842,7 @@ export const EMPLOYEE_AREAS: AreaSpec[] = [
   },
   {
     key: 'einarbeitung', title: 'Einarbeitungs-Checklisten', section: 'Personalakte: Dokumente und Unterschriften', table: onboardingChecklists,
-    via: ['employeeId'], refs: { startedBy: EDITOR, documentId: 'das PDF der fertigen Checkliste (unter „Dokumente“)' },
+    via: ['employeeId'], refs: { startedBy: EDITOR, mentorEmployeeId: 'die Ansprechperson (Name wird genannt)', documentId: 'das PDF der fertigen Checkliste (unter „Dokumente“)' },
     where: employeeIs(onboardingChecklists.employeeId),
   },
   {
@@ -1061,6 +1061,7 @@ export const ACTOR_COLUMNS: ActorColumn[] = [
   { table: knowledgeEntries, column: 'updatedBy', target: 'user', what: 'Wissen-Eintrag geändert', about: ['self'] },
   { table: schoolDistrictLists, column: 'createdBy', target: 'user', what: 'Schulbezirksliste angelegt', about: ['self'] },
   { table: schoolDistrictLists, column: 'updatedBy', target: 'user', what: 'Schulbezirksliste geändert', about: ['self'] },
+  { table: onboardingChecklists, column: 'mentorEmployeeId', target: 'employee', what: 'Ansprechperson / Pat*in bei einer Einarbeitung', about: ['employeeId'] },
   { table: onboardingChecklists, column: 'startedBy', target: 'user', what: 'Einarbeitungs-Checkliste gestartet', about: ['employeeId'] },
   { table: signRequests, column: 'createdBy', target: 'user', what: 'Dokument zum Unterschreiben gesendet', about: ['sourceEmployeeId', 'self'] },
   { table: infoVisits, column: 'createdBy', target: 'user', what: 'Infogespräch angelegt', about: ['self'] },

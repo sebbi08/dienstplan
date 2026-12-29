@@ -281,6 +281,8 @@ const IMMEDIATE_CLEARED: readonly EmployeeRows[] = [
   { table: formAttachments, column: formAttachments.uploadedByEmployeeId },
   { table: childAttendanceChanges, column: childAttendanceChanges.changedByEmployeeId },
   { table: groupBookChanges, column: groupBookChanges.changedByEmployeeId },
+  // The Ansprechperson / Pat*in of a colleague's Einarbeitungs-Checkliste (the filed PDF keeps the name).
+  { table: onboardingChecklists, column: onboardingChecklists.mentorEmployeeId },
   // Who guided an info visit or mentored an applicant: the record stays without the person.
   { table: infoVisits, column: infoVisits.guidedByEmployeeId },
   { table: applicantVisits, column: applicantVisits.mentorEmployeeId },

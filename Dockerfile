@@ -43,6 +43,7 @@ COPY --from=build /app/server/lib/backupCrypto.mjs ./server/lib/backupCrypto.mjs
 COPY --from=build /app/server/lib/backupWorker.mjs ./server/lib/backupWorker.mjs
 # „Kinder übernehmen“: the Excel reader runs in a worker thread too (server/lib/xlsx.ts finds it the same way).
 COPY --from=build /app/server/lib/xlsxReader.mjs ./server/lib/xlsxReader.mjs
+COPY --from=build /app/server/lib/docxReader.mjs ./server/lib/docxReader.mjs
 COPY --from=build /app/server/lib/xlsxWorker.mjs ./server/lib/xlsxWorker.mjs
 RUN mkdir -p /data && chown -R node:node /data
 USER node

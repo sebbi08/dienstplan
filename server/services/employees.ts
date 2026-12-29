@@ -82,6 +82,9 @@ export interface EmployeeInput {
   closureOnlyContractDays?: number | null
   /** Creating only: the Vorlage of the „Einarbeitungs-Checkliste“ to start (needs the key of its folder). */
   onboardingTemplateId?: number | null
+  /** Its Ansprechperson / Pat*in and the day of the Abschlussgespräch. */
+  onboardingMentorId?: number | null
+  onboardingClosingTalkOn?: IsoDate | null
 }
 
 /** Reason of the balance booking created together with a new employee. */
@@ -310,7 +313,11 @@ export function createEmployee(db: Db, actor: SessionUser, facilityId: number, i
       }).run()
     }
     bookClosuresFor(tx, actor, employee.id, now)
-    if (input.onboardingTemplateId != null) startOnboarding(tx, actor, facilityId, employee.id, input.onboardingTemplateId, now)
+    if (input.onboardingTemplateId != null) {
+      startOnboarding(tx, actor, facilityId, employee.id, {
+        templateId: input.onboardingTemplateId, mentorId: input.onboardingMentorId, closingTalkOn: input.onboardingClosingTalkOn,
+      }, now)
+    }
     return employee.id
   })
 }

@@ -2,13 +2,15 @@ import { createHash } from 'node:crypto'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { todayIso } from '../../shared/domain/dates'
 import { onboardingProgress, onboardingTitle } from '../../shared/domain/onboarding'
+import { can } from '../../shared/domain/permissions'
+import type { IsoDate } from '../../shared/domain/types'
 import type { Db } from '../db/client'
 import {
   employeeDocuments, employees, facilities, onboardingChecklists, onboardingSignatures, onboardingSteps, requiredDocumentTypes, users,
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { escapeHtml } from '../lib/html'
-import { loadOnboarding, type OnboardingActor, type OnboardingChange } from './onboarding'
+import { loadOnboarding, onboardingHead, type OnboardingActor, type OnboardingChange } from './onboarding'
 
 /**
  * The PDF of an Einarbeitungs-Checkliste: built on the server as self-contained HTML (renderHtmlPdf: no scripts, no
@@ -26,42 +28,64 @@ const berlinDate = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin',
 const berlinTime = new Intl.DateTimeFormat('de-DE', {
   timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
 })
+const isoDay = (date: IsoDate) => `${date.slice(8)}.${date.slice(5, 7)}.${date.slice(0, 4)}`
 const day = (instant: string) => berlinDate.format(new Date(instant))
 const time = (instant: string) => berlinTime.format(new Date(instant)).replace(',', '')
 
-/** The checklist as a printable HTML document (A4), with the drawn signatures inside. */
-export function onboardingHtml(db: Db, checklistId: number, now: Date = new Date()): string {
+/**
+ * The checklist as a printable HTML document (A4) in the look of a paper list: the head with the person's data, per
+ * Abschnitt a table „Tätigkeit | Neue Person | Erklärt von“ (its heading rows repeat on a new page, a row never splits),
+ * the Anmerkungen and the Bestätigung with its two signatures. `contract`: whether Funktion and Eintrittsdatum may be shown
+ * (the filed PDF always holds them, as the paper list did).
+ */
+export function onboardingHtml(db: Db, checklistId: number, now: Date = new Date(), contract = true): string {
   const { checklist, personName, facilityName } = db.select({ checklist: onboardingChecklists, personName: employees.name, facilityName: facilities.name })
     .from(onboardingChecklists).innerJoin(employees, eq(employees.id, onboardingChecklists.employeeId))
     .innerJoin(facilities, eq(facilities.id, employees.facilityId)).where(eq(onboardingChecklists.id, checklistId)).get()!
-  const steps = db.select().from(onboardingSteps).where(eq(onboardingSteps.checklistId, checklistId))
+  const all = db.select().from(onboardingSteps).where(eq(onboardingSteps.checklistId, checklistId))
     .orderBy(asc(onboardingSteps.sortOrder), asc(onboardingSteps.id)).all()
-  const signatures = db.select({ signature: onboardingSignatures }).from(onboardingSignatures)
+  const signatures = new Map(db.select({ signature: onboardingSignatures }).from(onboardingSignatures)
     .innerJoin(onboardingSteps, eq(onboardingSteps.id, onboardingSignatures.stepId)).where(eq(onboardingSteps.checklistId, checklistId)).all()
-    .map(row => row.signature)
-  const of = (stepId: number, role: SignatureRow['role']) => signatures.find(row => row.stepId === stepId && row.role === role)
+    .map(({ signature }) => [`${signature.stepId} ${signature.role}`, signature]))
+  const of = (stepId: number, role: SignatureRow['role']) => signatures.get(`${stepId} ${role}`)
 
   // One drawing signs many steps: each picture stands once in the document.
   const pictures = new Map<string, { name: string; image: Buffer }>()
-  const pictureClass = (image: Buffer) => {
+  const picture = (image: Buffer) => {
     const key = createHash('sha256').update(image).digest('hex')
     if (!pictures.has(key)) pictures.set(key, { name: `s${pictures.size + 1}`, image })
-    return pictures.get(key)!.name
+    return `<div class="sign ${pictures.get(key)!.name}"></div>`
   }
-  const signatureCell = (row: SignatureRow | undefined) => (row
-    ? `<td><div class="sign ${pictureClass(row.image)}"></div>${escapeHtml(row.name)}<br><span class="small">${time(row.signedAt)}</span></td>`
-    : '<td class="open">offen</td>')
-  let section = ''
-  const rows = steps.map((step, index) => {
-    const heading = step.section !== section && step.section !== '' ? `<tr class="section"><th colspan="4">${escapeHtml(step.section)}</th></tr>` : ''
-    section = step.section
-    const text = `<td class="num">${index + 1}</td><td>${escapeHtml(step.text)}${step.hint ? `<br><span class="small">${escapeHtml(step.hint)}</span>` : ''}</td>`
+  const small = (text: string) => `<span class="small">${escapeHtml(text)}</span>`
+  const signed = (row: SignatureRow | undefined, withName: boolean) => (row
+    ? `${picture(row.image)}${withName ? `${escapeHtml(row.name)}<br>` : ''}${small(time(row.signedAt))}`
+    : '<span class="open">offen</span>')
+  const skipped = (step: typeof all[number]) =>
+    `Entfällt: ${escapeHtml(step.skipReason ?? '')}<br>${small([step.skippedByName ?? '', time(step.skippedAt!)].filter(Boolean).join(', '))}`
+
+  // The Abschnitte in their order, each a table of its own.
+  const sections: { title: string; rows: string[] }[] = []
+  for (const step of all.filter(row => row.kind === 'step')) {
+    if (sections.at(-1)?.title !== step.section) sections.push({ title: step.section, rows: [] })
     const signs = step.skippedAt === null
-      ? signatureCell(of(step.id, 'new')) + signatureCell(of(step.id, 'explainer'))
-      : `<td colspan="2">Entfällt: ${escapeHtml(step.skipReason ?? '')}<br><span class="small">${escapeHtml([step.skippedByName ?? '', time(step.skippedAt)].filter(Boolean).join(', '))}</span></td>`
-    return `${heading}<tr>${text}${signs}</tr>`
-  }).join('')
-  const progress = onboardingProgress(steps.map(step => ({
+      ? `<td>${signed(of(step.id, 'new'), false)}</td><td>${signed(of(step.id, 'explainer'), true)}</td>`
+      : `<td colspan="2">${skipped(step)}</td>`
+    sections.at(-1)!.rows.push(`<tr><td>${escapeHtml(step.text)}${step.hint ? `<br>${small(step.hint)}` : ''}</td>${signs}</tr>`)
+  }
+  const tables = sections.map(({ title, rows }) => `<table class="list"><colgroup><col style="width:50%"><col style="width:22%"><col style="width:28%"></colgroup>
+<thead>${title === '' ? '' : `<tr><th colspan="3" class="section">${escapeHtml(title)}</th></tr>`}
+<tr class="columns"><th>Tätigkeit / Information</th><th>Neue Person</th><th>Erklärt von</th></tr></thead><tbody>${rows.join('')}</tbody></table>`).join('\n')
+
+  const confirmation = all.find(step => step.kind === 'confirmation')
+  const confirmed = !confirmation
+    ? ''
+    : `<div class="keep"><p class="text"><strong>Bestätigung:</strong> ${escapeHtml(confirmation.text)}</p>${confirmation.skippedAt === null
+      ? `<table class="confirm"><tr><td>${signed(of(confirmation.id, 'new'), true)}<br>${small('Mitarbeiter*in')}</td><td>${signed(of(confirmation.id, 'explainer'), true)}<br>${small('Leitung / Ansprechperson')}</td></tr></table>`
+      : `<p>${skipped(confirmation)}</p>`}</div>`
+
+  const head = onboardingHead(db, checklist, contract, todayIso(now))
+  const cell = (label: string, value: string | null | undefined) => `<th>${label}</th><td>${escapeHtml(value || '–')}</td>`
+  const progress = onboardingProgress(all.map(step => ({
     newSigned: of(step.id, 'new') !== undefined, explainerSigned: of(step.id, 'explainer') !== undefined, skipped: step.skippedAt !== null,
   })))
   const state = checklist.status === 'done'
@@ -70,21 +94,29 @@ export function onboardingHtml(db: Db, checklistId: number, now: Date = new Date
       ? `Abgebrochen am ${day(checklist.finishedAt!)}: ${checklist.stopReason ?? ''}`
       : `Zwischenstand vom ${time(now.toISOString())}`
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${escapeHtml(`${checklist.name} – ${personName}`)}</title><style>
-@page { size: A4; margin: 14mm 12mm 16mm; }
-body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #111; }
-h1 { font-size: 16pt; margin: 0 0 6pt; } .head p { margin: 2pt 0; } .head { margin-bottom: 10pt; }
-table { border-collapse: collapse; width: 100%; table-layout: fixed; } th, td { border: 1px solid #bbb; padding: 3pt 4pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-thead th { background: #eee; } tr { page-break-inside: avoid; } .section th { background: #f6f6f6; page-break-after: avoid; } .section { page-break-after: avoid; }
-.num { text-align: right; } .small { font-size: 8pt; color: #555; } .open { color: #777; } .note { margin-top: 10pt; font-size: 8pt; color: #555; }
-.sign { height: 30pt; background-size: contain; background-repeat: no-repeat; background-position: left center; }
+@page { size: A4; margin: 14mm 14mm 16mm; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #111; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 3pt; } p { margin: 3pt 0; } .state { color: #555; margin-bottom: 8pt; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; } th, td { border: 1px solid #aaa; padding: 3pt 5pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.head { margin-bottom: 8pt; } .head th { background: #f1f1f1; width: 20%; }
+.text { white-space: pre-line; margin: 8pt 0; } .list { margin-top: 10pt; }
+.list th.section { border: 0; padding: 0 0 4pt; font-size: 12pt; } .columns th { background: #e9e9e9; }
+tr, .keep { break-inside: avoid; page-break-inside: avoid; }
+.small { font-size: 8pt; color: #555; } .open { color: #777; } .note { margin-top: 10pt; font-size: 8pt; color: #555; }
+.sign { height: 22pt; background-size: contain; background-repeat: no-repeat; background-position: left center; }
+.keep { margin-top: 12pt; } .confirm .sign { height: 34pt; }
 ${[...pictures.values()].map(({ name, image }) => `.${name} { background-image: url(data:image/png;base64,${image.toString('base64')}); }`).join('\n')}
 </style></head><body>
-<div class="head"><h1>Einarbeitungs-Checkliste</h1>
-<p><strong>${escapeHtml(personName)}</strong> · ${escapeHtml(checklist.name)}</p>
-<p>${escapeHtml(facilityName)}</p>
-<p>Gestartet am ${day(checklist.startedAt)}${checklist.startedByName ? ` von ${escapeHtml(checklist.startedByName)}` : ''} · ${escapeHtml(state)} · ${progress.done} von ${progress.total} erledigt</p></div>
-<table><colgroup><col style="width:6%"><col style="width:44%"><col style="width:25%"><col style="width:25%"></colgroup>
-<thead><tr><th class="num">Nr.</th><th>Schritt</th><th>Neue Person</th><th>Erklärt von</th></tr></thead><tbody>${rows}</tbody></table>
+<h1>${escapeHtml(checklist.name)}</h1>
+<p>Einarbeitungs-Checkliste · ${escapeHtml(facilityName)}</p>
+<p class="state">Gestartet am ${day(checklist.startedAt)}${checklist.startedByName ? ` von ${escapeHtml(checklist.startedByName)}` : ''} · ${escapeHtml(state)} · ${progress.done} von ${progress.total} erledigt</p>
+<table class="head"><tr>${cell('Name', personName)}${cell('Gruppe / Bereich', head.groupName)}</tr>
+<tr>${cell('Funktion', head.position)}${cell('Eintrittsdatum', head.employedSince && isoDay(head.employedSince))}</tr>
+<tr>${cell('Ansprechperson / Pat*in', head.mentor?.name)}${cell('Geplantes Abschlussgespräch', head.closingTalkOn && isoDay(head.closingTalkOn))}</tr></table>
+${checklist.intro === '' ? '' : `<p class="text"><strong>Hinweis zur Nutzung:</strong> ${escapeHtml(checklist.intro)}</p>`}
+${tables}
+${checklist.remarks === '' ? '' : `<div class="keep"><p class="text"><strong>Anmerkungen / noch offene Punkte:</strong>\n${escapeHtml(checklist.remarks)}</p></div>`}
+${confirmed}
 <p class="note">Unterschrieben in der App mit dem eigenen Zugang oder der eigenen PIN am Kita-Tablet (einfache elektronische Signatur).</p>
 </body></html>`
 }
@@ -158,7 +190,7 @@ export async function printOnboarding(
 ): Promise<Buffer> {
   loadOnboarding(db, actor, facilityId, employeeId, checklistId)
   try {
-    return await renderPdf(onboardingHtml(db, checklistId))
+    return await renderPdf(onboardingHtml(db, checklistId, new Date(), can(actor.permissions, 'employees.contractView')))
   }
   catch (error) {
     console.error(`Printing the onboarding checklist ${checklistId} failed`, error instanceof Error ? error.message : error)

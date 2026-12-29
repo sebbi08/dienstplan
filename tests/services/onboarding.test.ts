@@ -4,8 +4,8 @@ import type { Db } from '../../server/db/client'
 import { employees, onboardingChecklists, onboardingSignatures, onboardingSteps, requiredDocumentTypes } from '../../server/db/schema'
 import { createEmployee } from '../../server/services/employees'
 import {
-  addOnboardingStep, chooseOnboardingExplainer, declineOnboardingStep, deleteOnboarding, employeeOnboarding, myOnboarding, myOnboardingCount,
-  removeOnboardingSignature, runningOnboardings, signOnboardingStep, skipOnboardingStep, startOnboarding, stopOnboarding, unskipOnboardingStep,
+  addOnboardingStep, changeOnboardingStep, chooseOnboardingExplainer, declineOnboardingStep, deleteOnboarding, employeeOnboarding, myOnboarding, myOnboardingCount,
+  removeOnboardingSignature, runningOnboardings, signOnboardingStep, skipOnboardingStep, startOnboarding, stopOnboarding, unskipOnboardingStep, updateOnboarding,
 } from '../../server/services/onboarding'
 import { createOnboardingTemplate, updateOnboardingTemplate } from '../../server/services/onboardingTemplates'
 import { employeeRequiredDocuments } from '../../server/services/requiredDocuments'
@@ -29,7 +29,7 @@ describe('Einarbeitungs-Checkliste', () => {
   let template: number
   const image = signatureImage()
   const by = (employeeId: number) => ({ employeeId, userId: 99 })
-  const start = (employeeId = lea) => startOnboarding(db, leitung, 1, employeeId, template, NOW)
+  const start = (employeeId = lea) => startOnboarding(db, leitung, 1, employeeId, { templateId: template }, NOW)
   const stepIds = (checklistId: number) => db.select().from(onboardingSteps).where(eq(onboardingSteps.checklistId, checklistId)).all()
     .sort((a, b) => a.sortOrder - b.sortOrder).map(row => row.id)
   const office = (employeeId = lea) => employeeOnboarding(db, leitung, 1, employeeId, TODAY)
@@ -67,7 +67,7 @@ describe('Einarbeitungs-Checkliste', () => {
     const other = addEmployee(db, 'Anna')
     db.update(employees).set({ facilityId: krippe }).where(eq(employees.id, other)).run()
     expect(errorCode(() => start(other))).toBe('employee_not_found')
-    expect(errorCode(() => startOnboarding(db, limited(['employees.view']), 1, lea, template, NOW))).toBe('forbidden')
+    expect(errorCode(() => startOnboarding(db, limited(['employees.view']), 1, lea, { templateId: template }, NOW))).toBe('forbidden')
     db.update(employees).set({ leftOn: '2026-12-31' }).where(eq(employees.id, tom)).run()
     expect(errorCode(() => start(tom))).toBe('onboarding_person_left')
     const id = start()
@@ -89,7 +89,7 @@ describe('Einarbeitungs-Checkliste', () => {
     expect(myOnboarding(db, by(lea), TODAY).own).toMatchObject({ lastExplainerId: tom, employeeName: 'Lea Neu', progress: { done: 0, total: 3 } })
     // Who explained sees the text, the Abschnitt and the name – nothing else of the checklist.
     expect(myOnboarding(db, by(tom), TODAY)).toEqual({
-      own: null, explained: [{ checklistId: id, employeeName: 'Lea Neu', steps: [{ id: first, section: '1. Woche', text: 'Rundgang' }] }],
+      own: null, explained: [{ checklistId: id, employeeName: 'Lea Neu', steps: [{ id: first, kind: 'step', section: '1. Woche', text: 'Rundgang' }] }],
     })
     expect(errorCode(() => signOnboardingStep(db, by(tom), second, image, null, NOW))).toBe('onboarding_step_not_found')
     expect(errorCode(() => signOnboardingStep(db, by(mia), first, image, null, NOW))).toBe('onboarding_step_not_found')
@@ -220,5 +220,81 @@ describe('Einarbeitungs-Checkliste', () => {
     expect(errorCode(() => createEmployee(db, leitung, 1, { ...input, onboardingTemplateId: 999 }, NOW))).toBe('onboarding_template_not_found')
     expect(db.select().from(employees).all()).toHaveLength(count)
     expect(office(createEmployee(db, leitung, 1, input, NOW)).checklists).toEqual([])
+  })
+
+  it('has a head from the record with the Pat*in and the Abschlussgespräch, and Anmerkungen the new person reads', () => {
+    db.update(employees).set({ jobKey: 'other', jobOther: 'Fachkraft', employedSince: '2027-01-01', qualification: 'fachkraft' }).where(eq(employees.id, lea)).run()
+    const id = startOnboarding(db, leitung, 1, lea, { templateId: template, mentorId: mia, closingTalkOn: '2027-03-01' }, NOW)
+    const head = { groupName: null, position: 'Fachkraft', employedSince: '2027-01-01', mentor: { id: mia, name: 'Mia Alt', gone: false }, closingTalkOn: '2027-03-01' }
+    expect(office().checklists[0]).toMatchObject({ head, intro: '', remarks: '' })
+    // Without „Vertragsangaben ansehen“ no Eintrittsdatum.
+    expect(employeeOnboarding(db, limited(['employees.view', 'employees.docs.required']), 1, lea, TODAY).checklists[0]!.head.employedSince).toBeNull()
+    // The Pat*in is suggested first, then whoever was chosen last.
+    expect(myOnboarding(db, by(lea), TODAY).own).toMatchObject({ head, lastExplainerId: mia, colleagues: [{ id: mia }, { id: tom }] })
+    signOnboardingStep(db, by(lea), stepIds(id)[0]!, image, tom, NOW)
+    expect(myOnboarding(db, by(lea), TODAY).own!.lastExplainerId).toBe(tom)
+
+    updateOnboarding(db, leitung, 1, lea, id, { remarks: ' Tablet folgt\r\nim März ' }, NOW)
+    updateOnboarding(db, leitung, 1, lea, id, { mentorId: tom }, NOW)
+    updateOnboarding(db, leitung, 1, lea, id, { mentorId: tom, closingTalkOn: '2027-03-01' }, NOW)
+    expect(myOnboarding(db, by(lea), TODAY).own).toMatchObject({ remarks: 'Tablet folgt\nim März', head: { mentor: { id: tom }, closingTalkOn: '2027-03-01' } })
+    expect(office().checklists[0]!.history.map(line => [line.action, line.detail])).toEqual([['started', ''], ['remarksChanged', ''], ['headChanged', 'Pat*in: Tom Alt, Abschlussgespräch: 01.03.2027']])
+    expect(errorCode(() => updateOnboarding(db, leitung, 1, lea, id, { mentorId: lea }, NOW))).toBe('onboarding_explainer_invalid')
+    expect(errorCode(() => updateOnboarding(db, leitung, 1, lea, id, { remarks: 'x'.repeat(4001) }, NOW))).toBe('onboarding_text_too_long')
+    expect(errorCode(() => updateOnboarding(db, limited(['employees.view']), 1, lea, id, { remarks: '' }, NOW))).toBe('forbidden')
+    // The Pat*in sees nothing of the list by that.
+    expect(myOnboarding(db, by(mia), TODAY)).toEqual({ own: null, explained: [] })
+  })
+
+  it('lets the Leitung change the text of a step only while nobody has signed it', () => {
+    const id = start()
+    const [first, second] = stepIds(id)
+    changeOnboardingStep(db, leitung, 1, lea, id, first!, { text: ' Rundgang  im Haus ', hint: '' }, NOW)
+    expect(office().checklists[0]!.steps[0]).toMatchObject({ text: 'Rundgang im Haus', hint: '', section: '1. Woche' })
+    expect(office().checklists[0]!.history.at(-1)).toMatchObject({ action: 'stepChanged', step: 'Rundgang im Haus', detail: 'vorher: Rundgang – mit Garten', by: 'leitung' })
+    signOnboardingStep(db, by(lea), first!, image, tom, NOW)
+    const change = (step: number) => errorCode(() => changeOnboardingStep(db, leitung, 1, lea, id, step, { text: 'Anders', hint: '' }, NOW))
+    expect(change(first!)).toBe('onboarding_step_signed')
+    skipOnboardingStep(db, leitung, 1, lea, id, second!, 'kennt sie', NOW)
+    expect(change(second!)).toBe('onboarding_step_signed')
+    removeOnboardingSignature(db, leitung, 1, lea, id, first!, 'new', 'falscher Schritt', NOW)
+    changeOnboardingStep(db, leitung, 1, lea, id, first!, { text: 'Garten', hint: '' }, NOW)
+    expect(errorCode(() => changeOnboardingStep(db, leitung, 1, lea, id, first!, { text: ' ', hint: '' }, NOW))).toBe('onboarding_steps_required')
+    expect(errorCode(() => changeOnboardingStep(db, limited(['employees.view']), 1, lea, id, first!, { text: 'x', hint: '' }, NOW))).toBe('forbidden')
+  })
+
+  it('ends with the Bestätigung: signable last, by the Pat*in or the Leitung, and it closes what is above it', () => {
+    updateOnboardingTemplate(db, leitung, 1, template, { name: 'Fachkräfte', steps: [step('Rundgang'), step('Notfallplan')], requiredTypeId: null, active: true, confirmation: 'Alles besprochen.' })
+    const chef = addEmployee(db, 'Chris Chef')
+    addUser(db, 'chef', 'admin', chef)
+    const id = startOnboarding(db, leitung, 1, lea, { templateId: template, mentorId: mia }, NOW)
+    const [first, second, last] = stepIds(id)
+    const own = () => myOnboarding(db, by(lea), TODAY).own!
+    expect(own().steps.at(-1)).toMatchObject({ kind: 'confirmation', text: 'Alles besprochen.', locked: true })
+    expect(own().confirmers.map(person => person.name)).toEqual(['Mia Alt', 'Chris Chef'])
+    expect(errorCode(() => signOnboardingStep(db, by(lea), last!, image, mia, NOW))).toBe('onboarding_confirmation_locked')
+    signOnboardingStep(db, by(lea), first!, image, tom, NOW)
+    signOnboardingStep(db, by(lea), second!, image, tom, NOW)
+    // Nothing waits for Lea while Tom has not signed.
+    expect(myOnboardingCount(db, lea, TODAY)).toBe(0)
+    expect(runningOnboardings(db, leitung, 1, TODAY)[0]).toMatchObject({ openForPerson: 0, waitingFor: [{ name: 'Tom Alt', count: 2 }], progress: { done: 0, total: 3 } })
+    signOnboardingStep(db, by(tom), first!, image, null, NOW)
+    expect(signOnboardingStep(db, by(tom), second!, image, null, NOW).completed).toBe(false)
+    expect(myOnboardingCount(db, lea, TODAY)).toBe(1)
+    // A step added now comes before the Bestätigung and locks it again.
+    const added = addOnboardingStep(db, leitung, 1, lea, id, step('Kasse'), NOW)
+    expect(stepIds(id)).toEqual([first, second, added, last])
+    expect(own().steps.at(-1)!.locked).toBe(true)
+    skipOnboardingStep(db, leitung, 1, lea, id, added, 'nicht nötig', NOW)
+    expect(errorCode(() => signOnboardingStep(db, by(lea), last!, image, tom, NOW))).toBe('onboarding_explainer_invalid')
+    signOnboardingStep(db, by(lea), last!, image, chef, NOW)
+    // Signed once, nothing above it is opened again.
+    for (const work of [
+      () => unskipOnboardingStep(db, leitung, 1, lea, id, added, NOW), () => addOnboardingStep(db, leitung, 1, lea, id, step('Neu'), NOW),
+      () => removeOnboardingSignature(db, leitung, 1, lea, id, first!, 'new', 'Versehen', NOW),
+    ]) expect(errorCode(work)).toBe('onboarding_confirmed')
+    expect(myOnboarding(db, by(chef), TODAY).explained).toEqual([{ checklistId: id, employeeName: 'Lea Neu', steps: [{ id: last, kind: 'confirmation', section: '', text: 'Alles besprochen.' }] }])
+    expect(signOnboardingStep(db, by(chef), last!, image, null, NOW).completed).toBe(true)
+    expect(office().checklists[0]).toMatchObject({ status: 'done', progress: { done: 4, total: 4 } })
   })
 })
