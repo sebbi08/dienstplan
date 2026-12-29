@@ -32,6 +32,20 @@ export function monthKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`
 }
 
+/** How many months ahead a box may start (a box for the coming year is set up before it begins). */
+export const CASH_START_AHEAD_MONTHS = 12
+
+/** The latest month a box may start with: CASH_START_AHEAD_MONTHS after the running month. */
+export function latestCashStart(today: IsoDate): YearMonth {
+  const index = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 + CASH_START_AHEAD_MONTHS
+  return { year: Math.floor(index / 12), month: index % 12 + 1 }
+}
+
+/** The box starts after the month of `date`: it has no sheet and takes no entries yet. */
+export function cashStartsAfter(box: { startYear: number; startMonth: number }, date: IsoDate): boolean {
+  return monthKey(box.startYear, box.startMonth) > date.slice(0, 7)
+}
+
 /**
  * Parses a user-typed amount into cents. Comma or dot as decimal separator, at most two
  * decimals, no thousands separators, no sign; zero and anything unparsable give null.

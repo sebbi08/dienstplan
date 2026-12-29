@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { cashBoxes, cashClosedMonths, cashLog } from '../../server/db/schema'
 import { createBox, deleteBox, listBoxes, loadBox, moveBox, updateBox, type CashBoxInput } from '../../server/services/cashBoxes'
-import { createEntry, createTransfer, deleteEntry } from '../../server/services/cashEntries'
+import { boxCsv, closeMonth } from '../../server/services/cashClosing'
+import { cashMonth, createEntry, createTransfer, deleteEntry } from '../../server/services/cashEntries'
 import { deleteGroup } from '../../server/services/groups'
 import type { SessionUser } from '../../shared/types/api'
 import { addFacility, addGroup, addUser, createTestDb, errorCode } from '../helpers/fixtures'
@@ -161,13 +162,31 @@ describe('cash boxes', () => {
     expect(Object.fromEntries(deletable)).toEqual({ [id]: false, [closed]: false, [fresh]: true })
   })
 
-  it('refuses a start month after the running month', () => {
+  it('refuses a start more than twelve months after the running month', () => {
     const now = new Date('2026-10-26T10:00:00Z')
-    expect(errorCode(() => createBox(db, leitung, 1, { ...base, startYear: 2026, startMonth: 11 }, now))).toBe('cash_start_future')
-    expect(errorCode(() => createBox(db, leitung, 1, { ...base, startYear: 2027, startMonth: 1 }, now))).toBe('cash_start_future')
-    const id = createBox(db, leitung, 1, { ...base, startYear: 2026, startMonth: 10 }, now)
-    expect(errorCode(() => updateBox(db, leitung, 1, id, { ...base, startYear: 2026, startMonth: 12, archived: false }, now))).toBe('cash_start_future')
-    expect(loadBox(db, 1, id)).toMatchObject({ startYear: 2026, startMonth: 10 })
+    expect(errorCode(() => createBox(db, leitung, 1, { ...base, startYear: 2027, startMonth: 11 }, now))).toBe('cash_start_future')
+    const id = createBox(db, leitung, 1, { ...base, startYear: 2027, startMonth: 10 }, now)
+    expect(errorCode(() => updateBox(db, leitung, 1, id, { ...base, startYear: 2028, startMonth: 1, archived: false }, now))).toBe('cash_start_future')
+    expect(loadBox(db, 1, id)).toMatchObject({ startYear: 2027, startMonth: 10 })
+  })
+
+  it('sets a box up for the coming year: nothing to open, book or close before it starts', () => {
+    const now = new Date('2026-12-29T10:00:00Z')
+    const day = '2026-12-29'
+    const running = createBox(db, leitung, 1, { ...base, name: 'Alt' }, now)
+    const id = createBox(db, leitung, 1, { ...base, startYear: 2027, startMonth: 1, startBalance: 15000 }, now)
+    expect(listBoxes(db, 1, day).find(row => row.id === id)).toMatchObject({ balanceToday: 15000, closedThrough: null, canDelete: true })
+    expect(errorCode(() => cashMonth(db, 1, id, 2026, 12, day))).toBe('cash_before_start')
+    expect(errorCode(() => cashMonth(db, 1, id, 2027, 1, day))).toBe('cash_month_future')
+    expect(errorCode(() => boxCsv(db, 1, id, 2027, null, day))).toBe('cash_month_future')
+    expect(errorCode(() => createEntry(db, leitung, 1, { boxId: id, date: day, direction: 'in', cents: 1, purpose: 'x' }, day))).toBe('cash_before_start')
+    expect(errorCode(() => createEntry(db, leitung, 1, { boxId: id, date: '2027-01-02', direction: 'in', cents: 1, purpose: 'x' }, day))).toBe('cash_date_future')
+    expect(errorCode(() => createTransfer(db, leitung, 1, { fromBoxId: running, toBoxId: id, date: day, cents: 1, purpose: 'x' }, day))).toBe('cash_before_start')
+    expect(errorCode(() => closeMonth(db, leitung, 1, id, 2027, 1, day))).toBe('cash_close_not_over')
+    // Start and balance stay changeable; from its first day the box works as any other.
+    updateBox(db, leitung, 1, id, { ...base, startYear: 2027, startMonth: 1, startBalance: 20000, archived: false }, now)
+    createEntry(db, leitung, 1, { boxId: id, date: '2027-01-02', direction: 'in', cents: 500, purpose: 'Spende' }, '2027-01-02')
+    expect(cashMonth(db, 1, id, 2027, 1, '2027-01-02')).toMatchObject({ opening: 20000, closing: 20500 })
   })
 
   it('reports the closed months and missing receipts of the open period only', () => {

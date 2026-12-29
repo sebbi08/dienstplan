@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { parseCents } from '#shared/domain/cash'
+import { cashStartsAfter, parseCents } from '#shared/domain/cash'
 import { daysInMonth, toIsoDate, todayIso } from '#shared/domain/dates'
 import type { CashBoxDto, CashBoxInfoDto, CashMonthRowDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -42,7 +42,8 @@ const maxDate = computed(() => {
   const today = todayIso()
   return today < last ? today : last
 })
-const activeBoxes = computed(() => props.boxes.filter(box => !box.archived))
+// Not the boxes that start after this month: they take no entries yet.
+const activeBoxes = computed(() => props.boxes.filter(box => !box.archived && !cashStartsAfter(box, minDate.value)))
 const fromItems = computed(() => activeBoxes.value.map(box => ({ label: box.name, value: box.id })))
 const toItems = computed(() => activeBoxes.value.filter(box => box.id !== form.fromBoxId).map(box => ({ label: box.name, value: box.id })))
 

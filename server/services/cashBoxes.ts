@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max, ne, notInArray, sql } from 'drizzle-orm'
-import { formatCents, monthKey, type CashDirection, type CashKind, type YearMonth } from '../../shared/domain/cash'
+import { formatCents, latestCashStart, monthKey, type CashDirection, type CashKind, type YearMonth } from '../../shared/domain/cash'
 import { daysInMonth, todayIso, toIsoDate } from '../../shared/domain/dates'
 import { cashDeletableFrom } from '../../shared/domain/retention'
 import type { IsoDate } from '../../shared/domain/types'
@@ -183,8 +183,9 @@ function checkedInput(db: Db, facilityId: number, input: CashBoxInput, exceptId:
   if (!Number.isInteger(input.startYear) || !Number.isInteger(input.startMonth) || input.startMonth < 1 || input.startMonth > 12) {
     throw new ServiceError(400, 'cash_start_month_invalid')
   }
-  // A start month after the running month would leave the box without a month to open (no future sheets).
-  if (monthKey(input.startYear, input.startMonth) > todayIso(now).slice(0, 7)) throw new ServiceError(400, 'cash_start_future')
+  // A box may be set up ahead; until its start month it has no sheet and takes no entries (cash_month_future, cash_before_start).
+  const latest = latestCashStart(todayIso(now))
+  if (monthKey(input.startYear, input.startMonth) > monthKey(latest.year, latest.month)) throw new ServiceError(400, 'cash_start_future')
   if (!Number.isSafeInteger(input.startBalance) || input.startBalance < 0) throw new ServiceError(400, 'cash_start_balance_invalid')
   return { ...input, name }
 }

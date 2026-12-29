@@ -5470,7 +5470,10 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   **EC/Konto**), der **Bestand heute**, „abgeschlossen bis …“ und der Hinweis **Belege fehlen**, wenn in noch offenen
   Monaten Ausgaben ohne Beleg stehen. **Kasse anlegen**: Name, Art, Zuordnung (Einrichtung oder Gruppe), Startmonat und
   Anfangsbestand. Über den Stift kannst du eine Kasse ändern, **archivieren** oder – solange sie keine Einträge hat –
-  löschen. Startmonat und Anfangsbestand sind fest, sobald der Startmonat abgeschlossen ist. **Reihenfolge ändern** zeigt
+  löschen. Startmonat und Anfangsbestand sind fest, sobald der Startmonat abgeschlossen ist. Eine Kasse lässt sich bis zu
+  **12 Monate im Voraus** anlegen (z. B. im Dezember die Kasse für das neue Jahr): Bis dahin steht in der Übersicht
+  „startet im Januar 2027“ mit dem Anfangsbestand, der Name ist noch kein Link, und gebucht oder umgebucht werden kann
+  erst ab dem 1. des Startmonats. **Reihenfolge ändern** zeigt
   Pfeile, mit denen du die Kassen innerhalb der Einrichtung bzw. einer Gruppe nach oben oder unten schiebst.
 - **Archiv:** archivierte Kassen stehen eingeklappt unten im Bereich **Archiv**. Sie bleiben lesbar und druckbar, neue
   Buchungen gehen nicht mehr; **Wieder aktivieren** (über den Stift) holt sie zurück. Je archivierter Kasse steht

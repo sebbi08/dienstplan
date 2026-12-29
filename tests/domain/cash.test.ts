@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canClose, formatCents, monthKey, monthSheet, monthsToReopen, parseCents, type CashEntryFact,
+  canClose, cashStartsAfter, formatCents, latestCashStart, monthKey, monthSheet, monthsToReopen, parseCents, type CashEntryFact,
 } from '../../shared/domain/cash'
 
 const entry = (id: number, date: string, direction: 'in' | 'out', cents: number): CashEntryFact => ({
@@ -18,6 +18,19 @@ describe('parseCents', () => {
       expect(parseCents(text)).toBeNull()
     },
   )
+})
+
+describe('a box set up ahead', () => {
+  it('may start up to twelve months after the running month', () => {
+    expect(latestCashStart('2026-12-29')).toEqual({ year: 2027, month: 12 })
+    expect(latestCashStart('2026-01-01')).toEqual({ year: 2027, month: 1 })
+    expect(latestCashStart('2026-11-30')).toEqual({ year: 2027, month: 11 })
+  })
+  it('starts with the first day of its start month', () => {
+    expect(cashStartsAfter({ startYear: 2027, startMonth: 1 }, '2026-12-31')).toBe(true)
+    expect(cashStartsAfter({ startYear: 2027, startMonth: 1 }, '2027-01-01')).toBe(false)
+    expect(cashStartsAfter({ startYear: 2026, startMonth: 3 }, '2026-12-31')).toBe(false)
+  })
 })
 
 describe('formatCents', () => {

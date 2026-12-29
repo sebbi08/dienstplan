@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { latestCashStart } from '#shared/domain/cash'
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
 import type { CashBoxDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -34,13 +35,13 @@ const scopeItems = computed(() => [
   { label: de.cash.facility, value: FACILITY },
   ...(groups.value ?? []).map(group => ({ label: group.name, value: String(group.id) })),
 ])
-// The start month is at most the running month (the server refuses later ones with cash_start_future).
-const current = parseIsoDate(todayIso())
+// A box may start up to a year ahead (the server refuses later ones with cash_start_future).
+const latest = latestCashStart(todayIso())
 const monthItems = computed(() => de.months.map((label, index) => ({
-  label, value: index + 1, disabled: Number(form.startYear) >= current.year && index + 1 > current.month,
+  label, value: index + 1, disabled: Number(form.startYear) >= latest.year && index + 1 > latest.month,
 })))
 watch(() => form.startYear, (year) => {
-  if (Number(year) >= current.year && form.startMonth > current.month) form.startMonth = current.month
+  if (Number(year) >= latest.year && form.startMonth > latest.month) form.startMonth = latest.month
 })
 
 async function save() {
@@ -103,7 +104,7 @@ async function remove() {
           <USelect v-model="form.startMonth" :items="monthItems" class="w-full" :disabled="startLocked" />
         </UFormField>
         <UFormField :label="de.cash.startYear">
-          <UInput v-model="form.startYear" type="number" min="2000" :max="current.year" class="w-full" :disabled="startLocked" required />
+          <UInput v-model="form.startYear" type="number" min="2000" :max="latest.year" class="w-full" :disabled="startLocked" required />
         </UFormField>
         <UFormField :label="`${de.cash.startBalance} (€)`" class="col-span-2" :description="startLocked ? de.cash.startLocked : de.cash.startBalanceHint">
           <UInput v-model="form.startBalance" inputmode="decimal" class="w-full" :disabled="startLocked" />

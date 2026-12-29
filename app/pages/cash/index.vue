@@ -27,11 +27,10 @@ const sections = computed<Section[]>(() => {
 })
 const archived = computed(() => boxes.value.filter(box => box.archived))
 
-/** The running month, or the start month of a box that starts later. */
+/** The running month (a box that starts later has no month to open yet, see CashBoxRow). */
 function monthLink(box: CashBoxDto): string {
   const today = parseIsoDate(todayIso())
-  const later = box.startYear * 12 + box.startMonth > today.year * 12 + today.month
-  return later ? cashMonthPath(box.id, box.startYear, box.startMonth) : cashMonthPath(box.id, today.year, today.month)
+  return cashMonthPath(box.id, today.year, today.month)
 }
 
 // Arrows to change the order within the facility or a group, only while switched on (like the employee list).
