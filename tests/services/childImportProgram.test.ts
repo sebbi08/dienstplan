@@ -5,9 +5,10 @@ import type { ChildActor } from '../../server/lib/childViewer'
 import { ServiceError } from '../../server/lib/errors'
 import { createCareType } from '../../server/services/careTypes'
 import { childIban, getBankDetails } from '../../server/services/childBank'
-import { commitChildImport, previewChildImport, readChildImportFile } from '../../server/services/childImport'
+import { readSetting } from '../../server/services/appSettings'
+import { commitChildImport, previewChildImport, readChildImportFile, rememberedMapping } from '../../server/services/childImport'
 import { getChild } from '../../server/services/children'
-import { CHILD_IMPORT_LIMITS, type ChildImportInput } from '../../shared/domain/childImport'
+import { CHILD_IMPORT_LIMITS, foldHeading, type ChildImportInput } from '../../shared/domain/childImport'
 import { childImportPreviewSchema } from '../../server/schemas'
 import { addEmployee, addGroup, addUser, asChildViewer, createTestDb } from '../helpers/fixtures'
 import { testXlsx } from '../helpers/xlsx'
@@ -132,7 +133,7 @@ describe('a list of another programme', () => {
       ['Lea Stern', 'left', ['schon entlassen am 31.07.2026 – wird nicht angelegt'], []],
       ['Kai Wolke', 'ok', [], []],
       ['Ida Regen', 'error', [
-        'Anzahl Geschwister „viele“: bitte eine Zahl von 0 bis 30 oder leer lassen', expect.stringMatching(/^IBAN „DE•.* 3001“ ist nicht gültig – bitte prüfen$/),
+        expect.stringMatching(/^IBAN „DE•.* 3001“ ist nicht gültig – bitte prüfen$/),
         'Bezugsperson 2: Name fehlt',
       ], []],
     ])
@@ -165,7 +166,8 @@ describe('a list of another programme', () => {
     let withBank = -1
     expect(commitChildImport(db, leitung, 1, { ...input, include: [0, 1, 3] }, NOW, (_tx, _created, bank) => {
       withBank = bank
-    })).toEqual({ created: 3, planned: 0 })
+    // Neither a group nor who has custody or may pick up is in the list: left to do by hand.
+    })).toEqual({ created: 3, planned: 0, withoutGroup: 3, withoutGuardian: 3, withoutPickUp: 3 })
     expect(withBank).toBe(1)
     const [mia, ben, kai] = db.select().from(children).all().map(({ id }) => getChild(db, leitung, id, TODAY))
     expect(mia!.master).toMatchObject({
@@ -232,6 +234,62 @@ describe('a list of another programme', () => {
     expect(db.select().from(childBankDetails).all()).toEqual([])
     // Not offered is not decided: whoever has the right is still suggested the bank columns.
     expect((await read([BEN])).sheets[0]!.mapping).toEqual(FIELDS)
+  })
+
+  it('leaves the prepared rows with only a running number out, keeps the line numbers and refuses a list of nothing else', async () => {
+    const prepared = (number: number) => row({ 'Lfd. Nummer': String(number), 'ID Extern': '-' })
+    const input = await read([MIA, prepared(2), prepared(3), KAI, ...Array.from({ length: 40 }, (_, index) => prepared(index + 5))])
+    expect(input.sheets[0]!.rows).toHaveLength(44)
+    const preview = previewChildImport(db, leitung, 1, input, NOW)
+    expect(preview.rows.map(entry => [entry.index, entry.line, entry.name, entry.status])).toEqual([[0, 2, 'Mia Sonne', 'ok'], [3, 5, 'Kai Wolke', 'ok']])
+    expect(preview).toMatchObject({ emptyRows: 42, skipped: [], skippedCount: 0 })
+    // An empty row is no child to choose.
+    expect(failure(() => commitChildImport(db, leitung, 1, { ...input, include: [0, 1] }, NOW))).toEqual({ status: 400, code: 'invalid_input' })
+    expect(commitChildImport(db, leitung, 1, { ...input, include: [0, 3] }, NOW)).toMatchObject({ created: 2 })
+    const empty = await read([prepared(1), prepared(2)])
+    expect(failure(() => previewChildImport(db, leitung, 1, empty, NOW))).toEqual({ status: 422, code: 'child_import_only_numbers' })
+    expect(failure(() => commitChildImport(db, leitung, 1, { ...empty, include: [0] }, NOW))).toEqual({ status: 422, code: 'child_import_only_numbers' })
+  })
+
+  it('takes a word for the number of siblings into the comment, „nein“ as 0, and keeps a number out of range red', async () => {
+    const child = (name: string, total: string, here: string, more: Record<string, string> = {}) => row({
+      'KNachname': 'Berg', 'KVorname': name, 'KGeburtstag': '06.06.2022', 'Aufnahme': '01.09.2025', 'Geschwister Anzahl': total, 'Geschwister KiTa': here, ...more,
+    })
+    const input = await read([child('Ada', '1', 'ja', { 'Fam Kommentar': 'Oma hilft' }), child('Bo', 'nein', 'nein'), child('Cem', '2', '3'), child('Dora', '31', '')])
+    expect(previewChildImport(db, leitung, 1, input, NOW).rows.map(entry => [entry.status, entry.problems, entry.notes])).toEqual([
+      ['ok', [], ['Geschwister in der Kita „ja“ ist keine Zahl – steht im Kommentar zur Familie']],
+      ['ok', [], []],
+      ['ok', [], ['Mehr Geschwister in der Kita (3) als insgesamt (2) – bitte prüfen']],
+      ['error', ['Anzahl Geschwister „31“: bitte eine Zahl von 0 bis 30 oder leer lassen'], []],
+    ])
+    commitChildImport(db, leitung, 1, { ...input, include: [0, 1, 2] }, NOW)
+    expect(db.select().from(children).all().map(({ id }) => getChild(db, leitung, id, TODAY).family)).toMatchObject([
+      { siblingsTotal: 1, siblingsHere: null, familyNote: 'Oma hilft\nGeschwister in der Kita laut Liste: ja' }, { siblingsTotal: 0, siblingsHere: 0, familyNote: '' },
+      { siblingsTotal: 2, siblingsHere: 3 },
+    ])
+  })
+
+  it('puts street and house number together once, and takes „keine“ for no Gesundheitshinweis', async () => {
+    const child = (name: string, both: string, street: string, number: string) => row({
+      'KNachname': 'Berg', 'KVorname': name, 'KGeburtstag': '06.06.2022', 'Aufnahme': '01.09.2025', 'KStrasse/Hnr.': both, 'KStrasse': street, 'KHausnr.': number,
+      'KPlz': '69123', 'KGesundheit': 'keine',
+    })
+    const input = await read([
+      child('A', 'Straße des 17. Juni', '', '135'), child('B', 'Hauptstr. 12', '', '12 a'), child('C', 'Hauptstr. 12a', 'Hauptstr.', '12'), child('D', 'Hauptstr. 12', '', '14'),
+      child('E', '', 'Q7', '7'), child('F', '', 'Weg 3', '12'), child('G', '', '', '12'), child('H', '', 'Hauptstr. 12', '12'), child('I', 'Q7', '', '24'),
+    ])
+    const rows = previewChildImport(db, leitung, 1, input, NOW).rows
+    expect(rows.map(entry => entry.filled)).toEqual([
+      'Straße des 17. Juni 135', 'Hauptstr. 12 a', 'Hauptstr. 12a', 'Hauptstr. 12', 'Q7 7', 'Weg 3 12', '', 'Hauptstr. 12', 'Q7 24',
+    ].map(street => [`Adresse: ${street ? `${street}, ` : ''}69123`]))
+    commitChildImport(db, leitung, 1, { ...input, include: [0] }, NOW)
+    expect(getChild(db, leitung, db.select().from(children).get()!.id, TODAY).health.healthNotes).toBe('')
+  })
+
+  it('remembers all headings of the list and no value of it', async () => {
+    commitChildImport(db, leitung, 1, { ...await read([MIA]), include: [0] }, NOW)
+    expect(rememberedMapping(db, 1)).toEqual(Object.fromEntries(HEADINGS.flatMap((heading, at) => (FIELDS[at] ? [[foldHeading(heading), FIELDS[at]]] : []))))
+    expect(readSetting(db, 'child_import_mapping:1')).not.toMatch(/sonne|anna|mia|0532|commerz|lastschrift|heidelberg/i)
   })
 
   it('keeps nothing but headings and fields of the list, and reads several hundred children', async () => {

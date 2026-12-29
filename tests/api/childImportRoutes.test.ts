@@ -130,7 +130,7 @@ describe('the routes of „Kinder übernehmen“', () => {
     expect(db.select().from(children).all()).toEqual([])
     expect(logged()).toEqual([])
 
-    expect(await importRoute(eventOf(leitung, { body: { ...body, include: [0, 1] } }))).toEqual({ created: 2, planned: 2 })
+    expect(await importRoute(eventOf(leitung, { body: { ...body, include: [0, 1] } }))).toMatchObject({ created: 2, planned: 2 })
     expect(db.select().from(children).all().map(row => row.firstName)).toEqual(['Mia', 'Ben'])
     expect(logged()).toEqual([expect.objectContaining({
       action: 'child.import', subjectKind: 'system', subjectId: null, subjectLabel: '', facilityId: 1, actorUserId: leitung.id,
@@ -152,7 +152,7 @@ describe('the routes of „Kinder übernehmen“', () => {
     expect(preview.rows.map(row => [row.name, row.contacts])).toEqual([['Mia Sonne', 2], ['Ben Mond', 0]])
     expect(preview.skipped).toEqual([{ sheet: 'Eltern', line: 4, kind: 'none', reason: 'Kind-Nummer „3“ steht nicht im Hauptblatt' }])
     expect(await refusal(() => importRoute(eventOf(tablet, { body: { ...body, include: [0] } })))).toEqual({ status: 403, code: 'forbidden' })
-    expect(await importRoute(eventOf(leitung, { body: { ...body, include: [0, 1] } }))).toEqual({ created: 2, planned: 2 })
+    expect(await importRoute(eventOf(leitung, { body: { ...body, include: [0, 1] } }))).toMatchObject({ created: 2, planned: 2 })
     expect(logged()).toEqual([expect.objectContaining({ action: 'child.import', detail: '2 Kinder angelegt aus 2 Tabellenblättern' })])
     // A shape the schema does not know is refused before the service sees it; one table alone (the page before) still goes.
     expect(childImportPreviewSchema.safeParse({ sheets: body.sheets, main: 20 }).success).toBe(false)
@@ -170,7 +170,7 @@ describe('the routes of „Kinder übernehmen“', () => {
 
   it('lets the Träger import into the facility he works in', async () => {
     const traeger = addUser(db, 'traeger', 'provider')
-    expect(await importRoute(eventOf(traeger, { body: { ...TABLE, include: [1] } }))).toEqual({ created: 1, planned: 1 })
+    expect(await importRoute(eventOf(traeger, { body: { ...TABLE, include: [1] } }))).toMatchObject({ created: 1, planned: 1 })
     expect(logged()).toEqual([expect.objectContaining({ action: 'child.import', detail: '1 Kind angelegt', facilityId: 1 })])
   })
 
@@ -205,7 +205,7 @@ describe('the routes of „Kinder übernehmen“', () => {
   it('creates the children in the Leitung\'s own facility only', async () => {
     const other = addFacility(db, 'Krippe')
     const otherLeitung = addUser(db, 'krippe', 'admin', null, other)
-    expect(await importRoute(eventOf(otherLeitung, { body: { ...TABLE, include: [0] } }))).toEqual({ created: 1, planned: 1 })
+    expect(await importRoute(eventOf(otherLeitung, { body: { ...TABLE, include: [0] } }))).toMatchObject({ created: 1, planned: 1 })
     expect(db.select().from(children).all().map(row => row.facilityId)).toEqual([other])
     expect(logged()).toEqual([expect.objectContaining({ action: 'child.import', facilityId: other })])
   })

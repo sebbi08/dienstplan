@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import {
-  CHILD_IMPORT_LIMITS, defaultMainSheet, importSheetProblems, missingImportFields, sheetMatchMode, withFirstRowAsChild,
+  CHILD_IMPORT_LIMITS, defaultMainSheet, importSheetProblems, isEmptyImportRow, missingImportFields, sheetMatchMode, withFirstRowAsChild,
   type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto, type ChildImportResultDto,
   type ChildImportPersonDto, type ChildImportRowDto, type ChildImportSheetDto,
 } from '#shared/domain/childImport'
-import { maskIban } from '#shared/domain/personnel'
 import { de } from '~/locales/de'
+import { importExample } from '~/utils/children'
 import { errorCode, errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { pickedFile } from '~/utils/uploads'
@@ -39,8 +39,8 @@ const mainSheet = ref(0)
 const shownSheet = ref(0)
 const preview = ref<ChildImportPreviewDto | null>(null)
 const included = ref<Set<number>>(new Set())
-const created = ref(0)
-const createdPlanned = ref(0)
+/** What „Übernehmen“ answered, for the last step. */
+const result = ref<ChildImportResultDto | null>(null)
 const busy = ref<'reading' | 'checking' | 'creating' | null>(null)
 const onlyProblems = ref(false)
 
@@ -131,6 +131,10 @@ function tableOf(index: number) {
 const shown = computed(() => (file.value && selected.value.includes(shownSheet.value)
   ? { index: shownSheet.value, sheet: file.value.sheets[shownSheet.value]!, table: tableOf(shownSheet.value) }
   : null))
+/** Rows of the shown sheet with nothing to take over, as the columns are assigned now (prepared rows with only a number). */
+const emptyRows = computed(() => (shown.value
+  ? shown.value.table.rows.filter(row => isEmptyImportRow(row, mappings.value[shown.value!.index]!)).length
+  : 0))
 const several = computed(() => selected.value.length > 1)
 const mainItems = computed(() => selected.value.map(index => ({ label: file.value!.sheets[index]!.name, value: String(index) })))
 const mainModel = computed({
@@ -150,11 +154,11 @@ const fieldGroups = computed(() => {
   }
   return groups
 })
-/** Up to three values of the shown sheet's column, as an example. */
+/** Up to three values of the shown sheet's column, as an example; an IBAN only masked, whatever its column is assigned to. */
 function examples(column: number): string {
-  const iban = shown.value !== null && mappings.value[shown.value.index]![column] === 'iban'
-  const values = (shown.value?.table.rows ?? []).map(row => row[column] ?? '').filter(value => value !== '').map(value => (iban ? maskIban(value) : value))
-  return values.slice(0, 3).map(value => (value.length > 40 ? `${value.slice(0, 40)} …` : value)).join(' · ')
+  const ibanColumn = shown.value !== null && mappings.value[shown.value.index]![column] === 'iban'
+  const values = (shown.value?.table.rows ?? []).map(row => row[column] ?? '').filter(value => value !== '')
+  return values.slice(0, 3).map(value => importExample(value, ibanColumn)).join(' · ')
 }
 /** A field goes to one column of a sheet only: choosing it here takes it from the column that had it. */
 function choose(sheet: number, column: number, value: string) {
@@ -261,11 +265,9 @@ async function submit() {
   if (!await confirm(t.confirm(toCreate.value), { confirmLabel: t.confirmLabel, danger: false })) return
   busy.value = 'creating'
   try {
-    const result = await $fetch<ChildImportResultDto>('/api/children/import', {
+    result.value = await $fetch<ChildImportResultDto>('/api/children/import', {
       method: 'POST', body: { ...body(), include: [...included.value].sort((a, b) => a - b) },
     })
-    created.value = result.created
-    createdPlanned.value = result.planned
     // Leaving to the list is free now: the step is no longer dirty.
     step.value = 'done'
     file.value = null
@@ -383,7 +385,7 @@ const td = 'px-2 py-1.5 align-top'
       </template>
 
       <template v-if="shown">
-        <p class="text-sm font-medium">{{ t.fileRead(several ? shown.sheet.name : file.fileName, shown.table.rows.length) }}</p>
+        <p class="text-sm font-medium">{{ t.fileRead(several ? shown.sheet.name : file.fileName, shown.table.rows.length, emptyRows) }}</p>
         <p class="text-sm text-gray-600">{{ t.mapHint }}</p>
         <div v-if="several && shown.index !== mainSheet" class="rounded bg-gray-50 px-3 py-2 text-sm text-gray-700 ring-1 ring-gray-200">
           <MoreHint :text="t.otherSheetHint" :more="t.otherSheetHintMore" />
@@ -449,6 +451,7 @@ const td = 'px-2 py-1.5 align-top'
       <p class="text-sm text-gray-600">{{ t.previewHint }}</p>
       <p v-if="several" class="text-sm text-gray-600">{{ t.previewSheetsHint }}</p>
       <p v-if="custodyHint" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ custodyHint }}</p>
+      <p v-if="preview.emptyRows > 0" class="text-sm text-gray-600">{{ t.emptyRows(preview.emptyRows) }}</p>
       <div v-if="preview.skipped.length" class="space-y-1 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
         <p class="font-medium">{{ t.skippedTitle(preview.skippedCount) }}</p>
         <p class="text-xs">{{ t.skippedHint }}</p>
@@ -513,13 +516,19 @@ const td = 'px-2 py-1.5 align-top'
     </section>
 
     <!-- 5. Übernommen -->
-    <section v-else-if="step === 'done'" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
-      <p class="text-base font-semibold text-green-800" role="status">{{ t.done(created) }}</p>
-      <p v-if="createdPlanned > 0" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ t.donePlanned(createdPlanned) }}</p>
+    <section v-else-if="step === 'done' && result" class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+      <p class="text-base font-semibold text-green-800" role="status">{{ t.done(result.created) }}</p>
+      <p v-if="result.planned > 0" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ t.donePlanned(result.planned) }}</p>
+      <div v-if="t.doneTodo(result).length" class="space-y-1 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+        <p class="font-medium">{{ t.doneTodoTitle }}</p>
+        <ul class="list-disc space-y-0.5 pl-5">
+          <li v-for="item in t.doneTodo(result)" :key="item">{{ item }}</li>
+        </ul>
+      </div>
       <p class="text-sm text-gray-600">{{ t.doneHint }}</p>
       <div class="flex flex-wrap gap-2">
         <UButton icon="i-lucide-users" :label="t.toList" to="/children?tab=list" class="min-h-11" />
-        <UButton v-if="createdPlanned > 0" color="neutral" variant="outline" icon="i-lucide-calendar-clock" :label="t.toPlanned" to="/children?tab=planned" class="min-h-11" />
+        <UButton v-if="result.planned > 0" color="neutral" variant="outline" icon="i-lucide-calendar-clock" :label="t.toPlanned" to="/children?tab=planned" class="min-h-11" />
         <UButton color="neutral" variant="outline" icon="i-lucide-file-up" :label="t.again" class="min-h-11" @click="restart" />
       </div>
     </section>

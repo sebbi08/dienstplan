@@ -1701,7 +1701,7 @@ export const de = {
   // „Bankdaten“ in the child's record (children.bank).
   childBank: {
     title: 'Bankdaten',
-    hint: 'Nur zum Nachsehen: Die App bucht nichts ab. Jedes Öffnen, Anzeigen der IBAN und Ändern steht im Zugriffsprotokoll.',
+    hint: 'Nur zum Nachsehen: Die App bucht nichts ab. Öffnen, jedes Anzeigen der IBAN und jedes Ändern stehen im Zugriffsprotokoll.',
     open: 'Bankdaten öffnen', close: 'Schließen', loading: 'Wird geladen …', none: 'Noch keine Angaben.', empty: '–',
     showIban: 'anzeigen', hideIban: 'verbergen', showIbanLabel: 'IBAN anzeigen', hideIbanLabel: 'IBAN verbergen',
     ibanPlaceholder: 'DE00 0000 0000 0000 0000 00',
@@ -2587,6 +2587,8 @@ export const de = {
     unknownUser: 'gelöschtes Konto', guardian: 'sorgeberechtigt', pickUp: 'darf abholen',
     emergency: (rank: number) => `Anrufen als Nr. ${rank}`, noEmergencyRank: 'kein Notfallkontakt',
     emergencyRankHelp: '1 = zuerst anrufen',
+    renamedContact: 'Ist das eine andere Person? Dann bitte neu anlegen und den alten Eintrag löschen, nicht umbenennen – sonst '
+      + 'bekommt sie alles, was bei der ersten Person eingetragen ist.',
     editContact: 'Bezugsperson bearbeiten', confirmDeleteContact: 'Diese Bezugsperson löschen?',
     moveUp: 'Nach oben', moveDown: 'Nach unten', createTitle: 'Kind anlegen', ageAt: 'Alter', birthdayOn: 'Geburtstag am',
     noSelection: 'keine Angabe', noValue: '–',
@@ -2686,7 +2688,8 @@ export const de = {
       + '(gleicher Vor- und Nachname und gleiches Geburtsdatum).',
     pick: 'Datei auswählen',
     reading: 'Die Datei wird gelesen …',
-    fileRead: (name: string, rows: number) => `„${name}“: ${rows} ${rows === 1 ? 'Zeile' : 'Zeilen'} unter den Überschriften.`,
+    // `empty`: of them with no value in an assigned column (said only when others have one).
+    fileRead: (name: string, rows: number, empty: number) => `„${name}“: ${rows} ${rows === 1 ? 'Zeile' : 'Zeilen'} unter den Überschriften${empty > 0 && empty < rows ? `, davon ${empty} ohne Angaben` : ''}.`,
     // Step „Blätter auswählen“ (a workbook with more than one sheet).
     sheetsIntro: (file: string) => `„${file}“ hat mehrere Tabellenblätter. Hake an, welche übernommen werden – z. B. „Stammdaten“, `
       + '„Eltern“ und „Gesundheit“. Blätter, die nichts mit den Kindern zu tun haben, lässt du weg.',
@@ -2724,6 +2727,7 @@ export const de = {
     custodyHint: (guardian: boolean, pickUp: boolean) => `Aus deiner Liste wird nicht übernommen, ${[...(guardian ? ['wer sorgeberechtigt ist'] : []), ...(pickUp ? ['wer abholen darf'] : [])].join(' und ')}. `
       + 'Bitte trag das nach dem Übernehmen in jeder Akte bei den Bezugspersonen ein.',
     previewSheetsHint: 'Jede Zeile ist ein Kind aus dem Hauptblatt, mit allem, was die anderen Blätter ergänzen.',
+    emptyRows: (count: number) => `${count} ${count === 1 ? 'Zeile ohne Angaben wurde' : 'Zeilen ohne Angaben wurden'} ausgelassen.`,
     skippedTitle: (count: number) => `${count} ${count === 1 ? 'Zeile' : 'Zeilen'} aus anderen Blättern ${count === 1 ? 'passt' : 'passen'} zu keinem Kind und ${count === 1 ? 'wird' : 'werden'} übersprungen`,
     skippedHint: 'Bitte in der Datei prüfen, z. B. ob der Name genau wie im Hauptblatt geschrieben ist oder die Kind-Nummer stimmt.',
     skippedLine: (sheet: string, line: number) => `Blatt „${sheet}“, Zeile ${line}`,
@@ -2748,6 +2752,16 @@ export const de = {
     done: (count: number) => `${count === 1 ? '1 Kind wurde' : `${count} Kinder wurden`} angelegt.`,
     donePlanned: (count: number) => `${count === 1 ? '1 Kind hat' : `${count} Kinder haben`} noch keinen Eintritt und ${count === 1 ? 'steht' : 'stehen'} unter „Planung“.`,
     toPlanned: 'Zur Planung',
+    // What the list did not bring for the created children, to be entered by hand in the records.
+    doneTodoTitle: 'Das trägst du noch von Hand ein:',
+    doneTodo: ({ withoutGroup, withoutGuardian, withoutPickUp }: { withoutGroup: number; withoutGuardian: number; withoutPickUp: number }) => {
+      const at = (count: number) => (count === 1 ? 'bei 1 Kind' : `bei ${count} Kindern`)
+      return [
+        ...(withoutGroup > 0 ? [`Gruppe: fehlt ${at(withoutGroup)} – in der Akte unter „Stammdaten“.`] : []),
+        ...(withoutGuardian > 0 ? [`Wer sorgeberechtigt ist: fehlt ${at(withoutGuardian)} – in der Akte bei den Bezugspersonen.`] : []),
+        ...(withoutPickUp > 0 ? [`Wer abholen darf: fehlt ${at(withoutPickUp)} – in der Akte bei den Bezugspersonen.`] : []),
+      ]
+    },
     doneHint: 'Bezugspersonen, Gesundheit und Einwilligungen stehen in der Akte jedes Kindes. Bitte prüfe die Akten bei '
       + 'Gelegenheit, z. B. die Anruf-Reihenfolge im Notfall.',
     toList: 'Zur Kinderliste', again: 'Weitere Liste übernehmen',
@@ -2763,6 +2777,8 @@ export const de = {
     button: 'Drucken', dialogTitle: 'Kinderakte drucken',
     dialogHint: 'Was soll auf den Ausdruck? Ein Kontaktverbot steht immer ganz oben. Vertrauliche Dokumente, Elterngespräche, '
       + 'Notizen und Beobachtungsbögen kommen nie darauf.',
+    // Only for those who see the restricted parts (Leitung and Träger).
+    restrictedHint: 'Dein Ausdruck enthält auch Angaben, die nur Leitung und Träger sehen – nicht in der Gruppe auslegen.',
     sections: {
       master: 'Stammdaten', contacts: 'Bezugspersonen und Abholberechtigte', health: 'Gesundheit', family: 'Familie', consents: 'Einwilligungen',
       notes: 'Wichtige Hinweise (Bemerkung)', school: 'Schule',
@@ -5349,6 +5365,7 @@ export const de = {
     child_import_too_many_columns: 'Die Liste hat zu viele Spalten. Bitte nicht benötigte Spalten löschen.',
     child_import_cell_too_long: 'Eine Zelle der Liste ist zu lang.',
     child_import_no_rows: 'In der Datei wurden keine Kinder gefunden. In der ersten Zeile stehen die Überschriften, darunter ein Kind pro Zeile.',
+    child_import_only_numbers: 'In der Liste stehen keine Angaben zu Kindern, nur Nummern oder Spalten mit „nicht übernehmen“. Bitte prüfe die Datei und die Zuordnung der Spalten.',
     child_import_mapping_invalid: 'Die Zuordnung der Spalten passt nicht mehr. Bitte die Datei noch einmal hochladen.',
     child_import_mapping_incomplete: 'Bitte im Hauptblatt Spalten für Vorname, Nachname und Geburtsdatum zuordnen.',
     child_import_nothing: 'Bitte mindestens ein Kind zum Übernehmen auswählen.',

@@ -85,18 +85,19 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
    die Zuordnung zum Kind, sagt die App, was noch fehlt, und es geht erst danach weiter.
    Hat ein Blatt keine Zeile mit Überschriften, setzt du den Haken **„Die erste Zeile ist schon ein Kind“** – sonst
    würde die erste Zeile nicht übernommen. Sieht die erste Zeile aus wie ein Kind (ein Datum, eine Telefonnummer), weist
-   die App dich darauf hin.
+   die App dich darauf hin. Überschriften, die die App nicht kennt, ordnest du beim nächsten Mal neu zu.
 4. **Vorschau prüfen:** Jede Zeile ist ein Kind (aus dem Hauptblatt, mit allem, was die anderen Blätter ergänzen –
    z. B. „2 Bezugspersonen, Allergien“). **Rot** heißt: ein Fehler (z. B. fehlendes Geburtsdatum, ein Datum, das keins
    ist, eine Gruppe, die es nicht gibt, oder zwei verschiedene Angaben auf zwei Blättern) – das Kind wird übersprungen.
    **Gelb** heißt: das Kind gibt es schon (gleicher Vor- und Nachname und gleiches Geburtsdatum, auch im Archiv und bei
    den Vormerkungen), es steht zweimal in der Liste oder es ist schon entlassen – es wird nicht angelegt. Ebenfalls gelb aufgelistet
    werden Zeilen anderer Blätter, die zu keinem Kind (oder zu mehreren) passen, mit Blatt und Zeile – sie werden
-   übersprungen. Mit dem Haken wählst du, wer übernommen wird; oben steht z. B. „12 Kinder werden angelegt, 2
+   übersprungen. Zeilen, in denen nur eine Nummer steht, lässt die App einfach aus. Mit dem Haken wählst du, wer übernommen wird; oben steht z. B. „12 Kinder werden angelegt, 2
    übersprungen“.
 5. **Übernehmen:** Alle gewählten Kinder werden auf einmal angelegt – mit Bezugspersonen, Gesundheit und
    Einwilligungen, wie bei „Kind anlegen“ (mit Vertrag). Klappt eines nicht, wird gar nichts angelegt und du prüfst die
-   Vorschau noch einmal.
+   Vorschau noch einmal. Am Ende steht, was du noch von Hand einträgst, wenn es in der Liste fehlte: die Gruppe, wer
+   sorgeberechtigt ist und wer abholen darf.
 
 Verbesserst du eine rote Zeile in der Datei, lädst du die Datei einfach neu hoch – Kinder, die schon angelegt sind,
 werden dann gelb und nicht doppelt angelegt. Im Zugriffsprotokoll steht pro Übernahme ein Eintrag mit der Zahl der
@@ -120,14 +121,16 @@ Tipp springt zum Abschnitt.
   aus dem Ausland stammt, und ein Kommentar. Das sind nur Angaben: Wer das Sorgerecht hat und wer abholen darf, trägst du
   bei den **Bezugspersonen** ein.
 - **Wer sieht das?** Den Kasten „Nur für Leitung und Träger“, den Abschnitt „Familie“ und Anrede, Anschrift, Beruf usw.
-  der Bezugspersonen sehen nur Leitung und Träger im Büro, nie das Tablet – und wem der Träger das Recht „Kinder abmelden,
-  Archiv, Belegung …“ zusätzlich gegeben hat.
+  der Bezugspersonen sehen nur Leitung und Träger im Büro, nie das Tablet – und wem der Träger unter „Rechte und Rollen“ den
+  Schalter „verwalten (Abmelden, Belegung, Archiv, Vormerkungen, Staatsangehörigkeit, Familie …)“ zusätzlich gegeben hat.
 - **Bankdaten:** Zahlweg, Kontoinhaber, IBAN, Bank, Debitorennummer und Mandat. Mit **„Bankdaten öffnen“** siehst du sie,
-  die IBAN bleibt verdeckt, bis du „anzeigen“ wählst. Jedes Öffnen steht im Zugriffsprotokoll. Die App bucht nichts ab. Wer
+  die IBAN bleibt verdeckt, bis du „anzeigen“ wählst. Öffnen, jedes Anzeigen der IBAN und jedes Ändern stehen im
+  Zugriffsprotokoll. Die App bucht nichts ab. Wer
   den Abschnitt sieht, stellt der Träger unter „Rechte und Rollen“ ein (am Anfang: die Leitung).
 - **Bezugspersonen:** Mit **„Anrufen als Nr.“** legst du fest, wen ihr im Notfall zuerst anruft. Mit **„Reihenfolge
   ändern“** sortierst du die Bezugspersonen. Neben den Telefonnummern gibt es ein Feld **„E-Mail“**. Leitung und Träger können dazu Anrede, Titel, eigene Anschrift, Geburtsdatum,
-  Konfession, Staatsangehörigkeit und Beruf eintragen.
+  Konfession, Staatsangehörigkeit und Beruf eintragen. Ist jetzt eine **andere Person** gemeint, leg sie neu an und lösche
+  den alten Eintrag. Benenne ihn nicht um – sonst bekommt sie alles, was bei der ersten Person steht.
   Wer ein Kontaktverbot hat, steht rot und nie in der Anruf-Reihenfolge.
 - **Gesundheit:** Hier stehen Allergien, **„Gesundheitshinweise“** (alles andere, was ihr wissen müsst), **„Kinderarzt / Praxis“**, **„Telefon Kinderarzt“**, **„Krankenkasse“** und **„Medikamente“**
   (nur mit schriftlicher Erlaubnis der Eltern). Eingetragene Hinweise und Medikamente erscheinen auch im Kasten „Wichtig“ und in der

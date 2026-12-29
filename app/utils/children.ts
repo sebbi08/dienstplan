@@ -2,6 +2,7 @@ import {
   CHILD_GENDER_LABELS, CHILD_GENDERS, PARENTS_STATUS_LABELS, PARENTS_STATUSES, ageOn, type ChildGender, type ParentsStatus,
 } from '#shared/domain/children'
 import type { IsoDate } from '#shared/domain/types'
+import { ibanError, maskIban } from '#shared/domain/personnel'
 import { MAX_UPLOAD_BYTES } from '#shared/domain/uploads'
 import type { ChildContactDetails, ChildContactDto, SectionStamp } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -75,6 +76,21 @@ export function contactDetailRows(contact: Partial<ChildContactDetails>): { labe
     { label: f.nationality, value: contact.nationality ?? '' }, { label: f.denomination, value: contact.denomination ?? '' },
     { label: f.occupation, value: contact.occupation ?? '' },
   ].filter(row => row.value !== '')
+}
+
+/**
+ * Whether the name of an existing Bezugsperson was changed by more than its spelling (case, spaces): it may be meant for
+ * another person, who would take over everything entered for the first one.
+ */
+export function renamesContact(before: string, now: string): boolean {
+  const plain = (name: string) => name.toLocaleLowerCase('de').replace(/\s+/g, '')
+  return plain(before) !== '' && plain(now) !== '' && plain(before) !== plain(now)
+}
+
+/** An example value of an import column: cut when long, an IBAN only masked – in its own column and in any other. */
+export function importExample(value: string, ibanColumn: boolean): string {
+  const shown = value.trim() !== '' && (ibanColumn || ibanError(value) === null) ? maskIban(value) : value
+  return shown.length > 40 ? `${shown.slice(0, 40)} …` : shown
 }
 
 /** An empty date field means "no date". */

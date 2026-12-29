@@ -93,7 +93,7 @@ export function dataExportHints(kind: DataExportKind): string[] {
   return [
     'Diese Auskunft enthält die in der App gespeicherten Daten zu der Person (Art. 15 DSGVO) und dieselben Daten maschinenlesbar im Ordner „Daten“ (Art. 20 DSGVO): eine JSON-Datei mit allem und je Bereich eine CSV-Datei (UTF-8, Semikolon, für Excel). Gespeicherte Dateien stehen im Ordner „Dokumente“. Was nicht enthalten ist, steht am Ende.',
     ...(kind === 'child'
-      ? ['Die Kontaktpersonen sind Daten der Eltern bzw. der genannten Personen; sie gehören zur Kinderakte. Kontaktpersonen, die nicht sorgeberechtigt sind, sind als Daten anderer Personen markiert.']
+      ? ['Die Kontaktpersonen sind Daten der Eltern bzw. der genannten Personen; sie gehören zur Kinderakte. Kontaktpersonen, die nicht sorgeberechtigt sind, sind als Daten anderer Personen markiert. Ebenso markiert sind eigene Angaben eines Elternteils (z. B. Anschrift, Geburtsdatum, Beruf) und die Bankdaten: Sie gehören nur diesem Elternteil – vor der Herausgabe an den anderen prüfen.']
       : []),
     `Ausnahme 1 – Geheimnisse: Passwörter, PINs und vergleichbare Schlüssel werden nie ausgegeben, nur „${SECRET_SET}“ oder „${SECRET_NOT_SET}“.`,
     `Ausnahme 2 – Daten anderer Personen: Einträge, die auch andere Personen betreffen, sind markiert mit „${DATA_EXPORT_MARK_LABELS.others}“. Angaben über andere Personen können zu deren Schutz geschwärzt oder weggelassen sein (Art. 15 Abs. 4 DSGVO).`,

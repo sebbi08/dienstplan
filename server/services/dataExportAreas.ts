@@ -4,6 +4,7 @@ import { WARNING_TYPE_LABELS, type DataExportMark } from '../../shared/domain/da
 import type { CareFeeLetterContent } from '../../shared/domain/careFees'
 import { oldLetterLines, type LetterLine } from '../../shared/domain/letterTexts'
 import { ackKeyEmployeeId } from '../../shared/domain/warningList'
+import type { ChildContactDetails } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
   accessLog, applicantVisitDays, careFeeLetters, letterSettings, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents, cashLog,
@@ -21,6 +22,7 @@ import {
   timeDayCredits, timeDayNotes, timeRecordChanges, timeRecords, twoFactorRecoveryCodes, userBundleOverrides, users, vacationStampDays, visitDocuments,
   warningAcks, warningRules, weekTemplateEntries, cashEntries,
 } from '../db/schema'
+import { contactDetailsOf } from './childContacts'
 import { employeeSnapshotParts, undoStepsNaming, warningAckIds } from './employeeDeletion'
 
 /**
@@ -455,12 +457,15 @@ export const CHILD_AREAS: AreaSpec[] = [
   {
     key: 'kontaktpersonen', title: 'Kontaktpersonen (Eltern, Abholberechtigte, Notfallkontakte)', section: 'Kontaktpersonen',
     table: childContacts, via: ['childId'], where: childIn(childContacts.childId), orderBy: [childContacts.childId, childContacts.sortOrder, childContacts.id],
-    // A contact ban is noted about a person (and why): never hand it over unchecked. Contacts who are no guardians are other people.
-    rowMark: row => (row.contactBan ? 'confidential' : row.isGuardian ? null : 'others'),
+    // A contact ban is noted about a person (and why): never hand it over unchecked. Contacts who are no guardians are other
+    // people, and a parent's own details (address, birth date, occupation …) are not for the other parent.
+    rowMark: row => (row.contactBan ? 'confidential' : row.isGuardian && !Object.values(contactDetailsOf(row as unknown as ChildContactDetails)).some(Boolean) ? null : 'others'),
   },
   {
     key: 'bankdaten', title: 'Bankdaten (Zahlweg, Konto, Mandat)', section: 'Kontaktpersonen', table: childBankDetails, via: ['childId'],
     refs: { updatedBy: EDITOR }, where: childIn(childBankDetails.childId), orderBy: [childBankDetails.childId],
+    // The account of one parent (or somebody else who pays).
+    mark: 'others',
   },
   {
     key: 'einwilligungen', title: 'Einwilligungen und Erlaubnisse', section: 'Gesundheit und Einwilligungen', table: childConsentAnswers,

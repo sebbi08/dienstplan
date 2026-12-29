@@ -135,7 +135,8 @@ Vor der Herausgabe prüfen:
 - Einträge mit **„enthält Daten anderer Personen – vor Herausgabe prüfen“** nennen auch andere Menschen, zum Beispiel
   andere Eltern, Kolleginnen oder ein anderes Kind (auch ein Geschwisterkind, wenn sein Name in einer Notiz steht).
   Die App findet solche Namen über eine Suche – Spitznamen erkennt sie nicht. Lies die Texte deshalb trotzdem und
-  schwärze oder entferne, was die anfragende Person nicht erfahren darf.
+  schwärze oder entferne, was die anfragende Person nicht erfahren darf. So markiert sind auch die Bankdaten und die
+  eigenen Angaben eines Elternteils (Anschrift, Geburtsdatum, Beruf …): Sie sind nicht für den anderen Elternteil.
 - Einträge mit **„vertraulich – vor Herausgabe prüfen“** (zum Beispiel ein Kontaktverbot oder ein vertrauliches
   Dokument) liegen bei den Dokumenten in einem eigenen Ordner.
 - Passwörter und PINs stehen nur als „gesetzt“ oder „nicht gesetzt“ darin.

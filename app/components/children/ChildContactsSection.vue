@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ChildContactDto, ChildContactInput, ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { contactDetailRows, orNull, phonesOf, telHref } from '~/utils/children'
+import { contactDetailRows, orNull, phonesOf, renamesContact, telHref } from '~/utils/children'
 import type { RowAction } from '~/utils/rowActions'
 
 /**
@@ -19,6 +19,8 @@ const showDetails = computed(() => props.child.family !== null)
 
 const open = ref(false)
 const editingId = ref<number | null>(null)
+/** The name of the edited person as it was ('' for a new one): another name asks whether another person is meant. */
+const nameBefore = ref('')
 const emptyForm = () => ({
   name: '', relation: '', phoneHome: '', phoneMobile: '', phoneWork: '', email: '', isGuardian: false, mayPickUp: false,
   emergencyRank: '', contactBan: false, contactBanNote: '', note: '',
@@ -28,11 +30,13 @@ const form = reactive(emptyForm())
 
 function openNew() {
   editingId.value = null
+  nameBefore.value = ''
   Object.assign(form, emptyForm())
   open.value = true
 }
 function openEdit(contact: ChildContactDto) {
   editingId.value = contact.id
+  nameBefore.value = contact.name
   Object.assign(form, emptyForm(), { ...contact, emergencyRank: String(contact.emergencyRank ?? ''), birthDate: contact.birthDate ?? '' })
   open.value = true
 }
@@ -154,6 +158,10 @@ const f = de.children.fields
             <UInput v-model="form.relation" maxlength="100" list="child-relations" class="w-full" />
             <datalist id="child-relations"><option v-for="relation in de.children.relations" :key="relation" :value="relation" /></datalist>
           </UFormField>
+          <!-- Said to everyone who may edit, whether or not further details are kept for the person. -->
+          <p v-if="renamesContact(nameBefore, form.name)" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 sm:col-span-2" role="status">
+            {{ de.children.renamedContact }}
+          </p>
           <UFormField :label="f.phoneMobile"><UInput v-model="form.phoneMobile" type="tel" maxlength="50" class="w-full" /></UFormField>
           <UFormField :label="f.phoneHome"><UInput v-model="form.phoneHome" type="tel" maxlength="50" class="w-full" /></UFormField>
           <UFormField :label="f.phoneWork"><UInput v-model="form.phoneWork" type="tel" maxlength="50" class="w-full" /></UFormField>

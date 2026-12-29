@@ -31,6 +31,7 @@ const printUrl = computed(() => {
     <template #body>
       <div class="space-y-3">
         <p class="text-sm text-gray-600">{{ p.dialogHint }}</p>
+        <p v-if="rights?.isManager" class="text-sm text-amber-800">{{ p.restrictedHint }}</p>
         <div class="grid gap-1">
           <UCheckbox v-for="section in offered" :key="section" v-model="chosen[section]" class="min-h-11 items-center" :label="p.sections[section]" />
         </div>

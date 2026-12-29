@@ -280,7 +280,7 @@ describe('checking and creating children', () => {
 
   it('creates the chosen children with Bezugspersonen, Gesundheit and Einwilligungen, as „Kind anlegen“ does', () => {
     const data = input([MIA, BEN, ['Ohne', 'Haken', '2022-02-02']])
-    expect(commit(data, [0, 1])).toEqual({ created: 2, planned: 0 })
+    expect(commit(data, [0, 1])).toMatchObject({ created: 2, planned: 0 })
     const rows = db.select().from(children).all()
     expect(rows.map(row => `${row.firstName} ${row.lastName}`)).toEqual(['Mia Sonne', 'Ben Mond'])
     const mia = getChild(db, admin, rows[0]!.id, TODAY)
@@ -315,7 +315,7 @@ describe('checking and creating children', () => {
       mapping: ['fullName', 'birthDate', null, 'group'],
     }
     // Without an entry date: a planned contract child (under „Planung“).
-    expect(commit(data, [0])).toEqual({ created: 1, planned: 1 })
+    expect(commit(data, [0])).toMatchObject({ created: 1, planned: 1 })
     expect(db.select().from(children).get()).toMatchObject({ firstName: 'Mia', lastName: 'Sonne', groupId: bears, entryDate: null })
     expect(rememberedMapping(db, 1)).toEqual({ namekind: 'fullName', geb: 'birthDate', gruppe: 'group' })
     const next = await readChildImportFile(db, OFFICE, 1, csv('Gruppe;Name Kind;Lieblingsessen;Geb.\nBären;Mond, Ben;Reis;2022-01-10\n'))
@@ -380,7 +380,7 @@ describe('checking and creating children', () => {
     const foreign = input([BEN])
     foreign.mapping[18] = `consent:${foreignQuestion}`
     expect(failure(() => preview(foreign))).toEqual({ status: 400, code: 'child_import_mapping_invalid' })
-    expect(commit(input([BEN]), [0])).toEqual({ created: 1, planned: 0 })
+    expect(commit(input([BEN]), [0])).toMatchObject({ created: 1, planned: 0 })
     expect(db.select().from(children).where(eq(children.facilityId, other)).all()).toHaveLength(1)
     expect(db.select().from(children).where(eq(children.facilityId, 1)).all()).toHaveLength(1)
   })
@@ -405,15 +405,15 @@ describe('files without headings, notes, names written differently and many rows
     })
     const mapping = ['firstName', 'lastName', 'birthDate', null]
     // Assigned as it was read: the first child is no row, and no heading (a value) is remembered.
-    expect(commit({ headings: file.headings, rows: file.rows, lines: file.lines, mapping }, [0])).toEqual({ created: 1, planned: 1 })
+    expect(commit({ headings: file.headings, rows: file.rows, lines: file.lines, mapping }, [0])).toMatchObject({ created: 1, planned: 1 })
     expect(readSetting(db, 'child_import_mapping:1') ?? null).toBeNull()
     // With „Die erste Zeile ist schon ein Kind“: both children; neither a value nor the made-up „Spalte A“ is remembered.
-    expect(commit({ ...table, mapping }, [0])).toEqual({ created: 1, planned: 1 })
+    expect(commit({ ...table, mapping }, [0])).toMatchObject({ created: 1, planned: 1 })
     expect(db.select().from(children).all().map(row => row.firstName)).toEqual(['Ben', 'Mia'])
     expect(rememberedMapping(db, 1)).toEqual({})
     // A file with headings is not taken for one without.
     expect((await readChildImportFile(db, OFFICE, 1, csv('Vorname;Nachname;Geburtsdatum\nMia;Sonne;03.05.2021\n'), NOW)).sheets[0]!.headingsLookLikeData).toBe(false)
-    for (const value of ['03.05.2021', 'anna@example.org', '0170 1234567', '+49 6221 1234', '69123']) expect(headingLooksLikeValue(value, TODAY), value).toBe(true)
+    for (const value of ['03.05.2021', 'anna@example.org', '0170 1234567', '+49 6221 1234', '69123', 'DE89 3704 0044 0532 0130 00', 'de89370400440532013000']) expect(headingLooksLikeValue(value, TODAY), value).toBe(true)
     for (const heading of ['Vorname', 'PLZ', 'Tel. Mutter', 'Geb.-Datum', 'E-Mail', 'Gruppe 2']) expect(headingLooksLikeValue(heading, TODAY), heading).toBe(false)
   })
 
@@ -434,7 +434,7 @@ describe('files without headings, notes, names written differently and many rows
     expect(previewChildImport(db, admin, 1, data, NOW).rows.map(row => [row.status, row.notes])).toEqual([
       ['ok', []], ['ok', ['Ohne Eintritt: steht danach unter „Planung“, noch nicht in der Kinderliste']],
     ])
-    expect(commit(data, [0, 1])).toEqual({ created: 2, planned: 1 })
+    expect(commit(data, [0, 1])).toMatchObject({ created: 2, planned: 1 })
   })
 
   it('finds a name written in decomposed Unicode (Mac) as the same child, and stores it composed', () => {
@@ -472,7 +472,7 @@ describe('files without headings, notes, names written differently and many rows
       status: 409, code: 'child_import_row_failed', details: { line: 1502, reason: 'Würde sofort automatisch abgemeldet, weil der Schulstart schon erreicht ist' },
     })
     expect(db.select().from(children).all()).toHaveLength(0)
-    expect(commit(data, rows.map((_, index) => index).filter(index => index !== 1500))).toEqual({ created: 1999, planned: 0 })
+    expect(commit(data, rows.map((_, index) => index).filter(index => index !== 1500))).toMatchObject({ created: 1999, planned: 0 })
     expect(performance.now() - start).toBeLessThan(20_000)
   }, 120_000)
 })

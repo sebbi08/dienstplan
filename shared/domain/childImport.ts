@@ -413,7 +413,7 @@ const CONTACT_PART_SYNONYMS: Partial<Record<ChildImportContactPart, readonly str
   streetName: ['strasseohnehausnummer', 'strassenname'],
   houseNumber: ['hausnr', 'hausnummer', 'hnr'],
   zip: ['plz', 'postleitzahl'],
-  city: ['ort', 'wohnort'],
+  city: ['ort', 'wohnort', 'stadt', 'gemeinde'],
   birthDate: ['geburtsdatum', 'gebdatum', 'geburtstag', 'geborenam'],
   denomination: ['konfession', 'religion'],
   nationality: ['nationalitaet', 'staatsangehoerigkeit', 'staatsbuergerschaft'],
@@ -510,12 +510,13 @@ function consentParentSuggestion(heading: string, questions: readonly ChildImpor
 }
 
 /**
- * Fields that on a sheet of Bezugspersonen (one row per person) are a parent's own („Nationalität“, „Familienstand“,
+ * Fields that on a sheet of Bezugspersonen (one row per person) are a parent's own („Nationalität“, „Straße“, „Familienstand“,
  * „Krankenkasse“) unless the heading names the child or the parents together („Familienstand der Eltern“).
  */
 const PERSONAL_FIELDS = new Set<ChildImportField>([
   'birthPlace', 'nationality', 'secondNationality', 'originCountry', 'denomination', 'familyLanguage', 'secondFamilyLanguage', 'livesWith',
   'healthNotes', 'healthInsurance', 'parentsStatus', 'singleParent',
+  'address', 'street', 'streetName', 'houseNumber', 'zip', 'city', 'cityDistrict',
 ])
 
 /** The child's own field a heading names word for word. */
@@ -553,8 +554,8 @@ function wordSuggestion(raw: string, questions: readonly ChildImportQuestion[], 
  * The field a heading would become without a remembered assignment (null: none). On a sheet of Bezugspersonen
  * (isContactSheetName: „Eltern“, „Kontakte“ …) a heading without a person's word is Bezugsperson 1's – „Name“,
  * „Telefon“, „Handy“, „Beziehung“ –, while the child's own columns („Vorname“, „Name Kind“, „Kind-Nr.“) stay the child's.
- * „Nationalität“, „Konfession“ … there are the parent's; what a parent has no field for („Geburtsort“, „Sprache“,
- * „Familienstand“) gets no suggestion („Familiensprache“ and „Familienstand der Eltern“ stay).
+ * „Nationalität“, „Konfession“, „Straße“, „PLZ“ … there are the parent's; what a parent has no field for („Geburtsort“, „Sprache“,
+ * „Stadtteil“, „Familienstand“) gets no suggestion („Familiensprache“ and „Familienstand der Eltern“ stay).
  */
 function suggestionFor(heading: string, questions: readonly ChildImportQuestion[], hasFirstName: boolean, contactSheet: boolean): ChildImportField | null {
   const byWords = wordSuggestion(heading, questions, hasFirstName)
@@ -591,6 +592,49 @@ export type RememberedMapping = Record<string, ChildImportField | ''>
 
 /** The running number of a list: of use only to match sheets, and only suggested where there is one sheet (see below). */
 const RUNNING_NUMBER = ['lfdnummer', 'lfdnr', 'laufendenummer', 'laufendenr']
+
+/** Words headings are put together from, besides the names of the fields („Tel. Mutter“, „Handynummer Vater“). */
+const HEADING_PARTS = [
+  'mutter', 'mama', 'mami', 'mutti', 'vater', 'papa', 'papi', 'vati', 'eltern', 'elternteil', 'bezugsperson', 'erziehungsperson', 'kontaktperson', 'kontakt',
+  'erziehungsberechtigt', 'erziehungsberechtigte', 'erziehungsberechtigter', 'sorgeberechtigt', 'sorgeberechtigte', 'sorgeberechtigter', 'sorgerecht',
+  'abholperson', 'abholberechtigt', 'abholberechtigte', 'abholberechtigter', 'abholberechtigung', 'abholen', 'abholung', 'darf', 'ansprechpartner',
+  'ansprechpartnerin', 'notfallkontakt', 'person', 'kind', 'kindes', 'des', 'der', 'die', 'fuer', 'und', 'zum', 'zur', 'vor', 'nach', 'name', 'namen',
+  'telefon', 'telefonnummer', 'telefonnr', 'tel', 'phone', 'privat', 'festnetz', 'handy', 'handynummer', 'handynr', 'mobil', 'mobilnummer', 'mobiltelefon',
+  'mobilfunk', 'nummer', 'nr', 'arbeit', 'dienst', 'dienstlich', 'geschaeft', 'geschaeftlich', 'buero', 'beruflich', 'firma', 'email', 'mail',
+  'emailadresse', 'mailadresse', 'beziehung', 'verhaeltnis', 'rolle', 'relation', 'verwandtschaft', 'verwandtschaftsverhaeltnis', 'status',
+  'einwilligung', 'einverstaendnis', 'erlaubnis', 'zustimmung', ...'123456789',
+]
+const HEADING_WORDS = new Set<string>([
+  MASTER_SYNONYMS, FAMILY_SYNONYMS, BANK_SYNONYMS, HEALTH_SYNONYMS, CONTACT_PART_SYNONYMS,
+].flatMap(names => Object.values(names).flat()).concat(RUNNING_NUMBER, HEADING_PARTS))
+
+/** Whether a folded text is put together from nothing but these words. */
+function madeOfWords(text: string, words: readonly ReadonlySet<string>[]): boolean {
+  const reached = [true, ...Array<boolean>(text.length).fill(false)]
+  for (let end = 1; end <= text.length; end++) {
+    for (let start = 0; start < end && !reached[end]; start++) reached[end] = reached[start]! && words.some(set => set.has(text.slice(start, end)))
+  }
+  return reached[text.length]!
+}
+
+/**
+ * Whether a remembered key (a folded heading, or contactSheetKey) is a heading the import knows word for word: every part
+ * of it a word of a field, of a person („Tel. Mutter“, „1EP Nachname“) or of one of the facility's consent questions.
+ * Only such a heading is remembered, whatever the sheet looks like: any other text of a first row may be a child's data
+ * (a name, an account holder) – the looser patterns of the suggestion would let „Anna Stelter“ through as „Tel“.
+ */
+export function isKnownHeading(key: string, questions: readonly ChildImportQuestion[]): boolean {
+  const heading = key.slice(key.indexOf('|') + 1)
+  if (heading === '') return false
+  if (RUNNING_NUMBER.includes(heading)) return true
+  const ep = EP_HEADING.exec(heading)
+  const bare = ep ? ep[3]! : withoutChildPrefix(heading) ?? heading
+  const asked = new Set(questions.flatMap(question => [question.short, question.text, ...question.short.split(/[^\p{L}\d]+/u), ...question.text.split(/[^\p{L}\d]+/u)])
+    .map(foldHeading).filter(word => word.length >= 3))
+  if (!madeOfWords(bare, [HEADING_WORDS, asked])) return false
+  return suggestionFor(heading, questions, false, false) !== null || suggestionFor(heading, questions, false, true) !== null
+    || consentParentSuggestion(heading, questions) !== null
+}
 
 /** The fields there were when „nicht übernehmen“ was remembered for every column without a field. */
 const EARLY_FIELDS = new Set<string>([
@@ -785,13 +829,24 @@ export function isBlankCell(text: string): boolean {
   return /^[-–—]*$/.test(value) || /^k\.\s*a\.?$/i.test(value) || foldHeading(value) === 'keineangabe'
 }
 
-/** A whole number as lists write it („2“, „2,00“, „keine“ = 0), at most `max`; null when empty, INVALID otherwise. */
+/** A whole number as lists write it („2“, „2,00“, „keine“ or „nein“ = 0), at most `max`; null when empty, INVALID otherwise. */
 export function parseImportCount(text: string, max: number): number | null | typeof INVALID {
   if (isBlankCell(text)) return null
-  if (/^keine[rs]?$/i.test(text.trim())) return 0
+  if (/^(?:keine?[rs]?|nein)$/i.test(text.trim())) return 0
   const digits = /^(\d{1,4})(?:[.,]0+)?$/.exec(text.trim())
   return digits && Number(digits[1]) <= max ? Number(digits[1]) : INVALID
 }
+
+/**
+ * Whether a row holds nothing to take over: every value stands in a column that is not taken over or in the Kind-Nummer
+ * (lists come with numbered rows prepared for later). Such a row is left out without being a mistake.
+ */
+export const isEmptyImportRow = (cells: readonly string[], mapping: readonly (ChildImportField | null)[]): boolean =>
+  mapping.every((field, column) => field === null || field === 'childNumber' || isBlankCell(cells[column] ?? ''))
+
+const NOTHING_KNOWN = new Set(['keine', 'kein', 'keiner', 'nein', 'nichts', 'nichtsbekannt', 'keinebekannt', 'nichtbekannt'])
+/** Whether „Gesundheitshinweise“ only says that there are none: nothing to show in the box „Wichtig“. */
+export const saysNothingKnown = (text: string): boolean => NOTHING_KNOWN.has(foldHeading(text))
 
 /** ja/nein (also x, 1/0, wahr/falsch, ✓/✗); null when empty or „-“; INVALID otherwise. */
 export function parseYesNo(text: string): boolean | null | typeof INVALID {
@@ -940,14 +995,14 @@ export function foldName(text: string): string {
 }
 
 /**
- * Whether a heading looks like a value of a child rather than a heading: a date, an e-mail address, or a number or phone
- * number (four digits and more). Such a first row means the file has no headings: the page says so, and the assignment
+ * Whether a heading looks like a value of a child rather than a heading: a date, an e-mail address, an IBAN, or a number or
+ * phone number (four digits and more). Such a first row means the file has no headings: the page says so, and the assignment
  * is not remembered (it would keep the child's data).
  */
 export function headingLooksLikeValue(heading: string, today: IsoDate): boolean {
   const value = heading.trim()
   if (value === '') return false
-  if (value.includes('@')) return true
+  if (value.includes('@') || /^[a-z]{2}\d{2}[a-z0-9]{8,}$/i.test(value.replace(/\s+/g, ''))) return true
   const date = parseImportDate(value, today)
   if (date !== null && date !== INVALID) return true
   return /^\+?[\d\s/().-]+$/.test(value) && (value.match(/\d/g)?.length ?? 0) >= 4
@@ -1058,12 +1113,18 @@ export interface ChildImportPreviewDto {
   skipped: ChildImportSkippedRowDto[]
   /** All skipped rows. */
   skippedCount: number
+  /** Rows of all sheets left out because they hold nothing to take over (isEmptyImportRow). */
+  emptyRows: number
 }
 
 export interface ChildImportResultDto {
   created: number
   /** Of them without an entry date: they are under „Planung“, not yet in the list. */
   planned: number
+  /** Of them without a group, without a Bezugsperson „sorgeberechtigt“ and without one who „darf abholen“: left to do by hand. */
+  withoutGroup: number
+  withoutGuardian: number
+  withoutPickUp: number
 }
 
 /** One sheet's table and assignment as the page sends them for the preview and the import. */

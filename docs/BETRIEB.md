@@ -710,7 +710,8 @@ Beobachtungsbogen bleibt also offen.
   geöffnet“), **jedes** Anzeigen der IBAN und **jede** Änderung – ohne Werte. Alte Werte verschwinden nach dem Speichern
   auch aus der Zwischendatei der Datenbank. Die Prüfziffer der IBAN wird geprüft.
 - Die Bankdaten stehen **nicht** im Ausdruck der Kinderakte, in Listen oder Übersichten. Beim **Verschieben** sind sie ein
-  eigenes Häkchen; in der **Datenauskunft** stehen sie als eigener Teil; gelöscht werden sie mit der Akte.
+  eigenes Häkchen; in der **Datenauskunft** stehen sie als eigener Teil,
+  markiert mit „enthält Daten anderer Personen – vor Herausgabe prüfen“ (das Konto gehört einem Elternteil); gelöscht werden sie mit der Akte.
 
 ### Gesundheit: Gesundheitshinweise, Kinderarzt, Krankenkasse und Medikamente
 
@@ -2226,7 +2227,9 @@ Datenschutz & Löschen → Datenauskunft* eine ZIP-Datei mit allem zu dieser Per
     Dokumente liegen in einem eigenen Unterordner „Vertraulich – vor Herausgabe prüfen“.
 - **Zwei Ausnahmen, in den Hinweisen genannt:** **Passwörter, PINs und andere Geheimnisse** stehen nur als „gesetzt“ oder
   „nicht gesetzt“ darin. **Daten anderer Personen** sind enthalten, aber markiert: **„enthält Daten anderer Personen – vor
-  Herausgabe prüfen“**. Das sind z. B. Kontaktpersonen ohne Sorgerecht, Unfallanzeigen mit ihren früheren Fassungen und
+  Herausgabe prüfen“**. Das sind z. B. Kontaktpersonen ohne Sorgerecht, Eltern mit eigenen Angaben (Anschrift,
+  Geburtsdatum, Beruf …) und die Bankdaten – beides gehört nur einem Elternteil und ist vor der Herausgabe an den anderen
+  zu prüfen –, Unfallanzeigen mit ihren früheren Fassungen und
   Fotos, § 34-Meldungen „Erkrankung in der Wohngemeinschaft“, Einträge im Gruppenbuch oder Teamprotokoll und Bögen,
   Notizen oder Elterngespräche **anderer Kinder**, in denen der Name des Kindes vorkommt, und freie Texte zum Kind
   (Notizen, Bögen, Bemerkungen), in denen der **Name eines anderen Kindes** derselben Einrichtung vorkommt (z. B. ein
@@ -7178,9 +7181,12 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    leerem Feld halten Felder, die es damals noch nicht gab, nicht zurück (`namesLaterField`); Schlüssel ist die gefaltete Überschrift, bei einem Blatt
    von Bezugspersonen neben dem Hauptblatt „bezugspersonenblatt|gefaltete Überschrift“ – dort ist „Name“ ein
    Elternteil, nicht das Kind –, das Hauptblatt gewinnt bei gleicher Überschrift; **nie ein Blatt- oder Dateiname**,
-   der den Namen eines Kindes tragen kann, ältere Schlüssel mit Blattnamen fallen beim Lesen weg; Überschriften über
-   60 Zeichen und die vergebenen Namen „Spalte A“ … nicht) und beim nächsten Mal vorgeschlagen. **Keine Daten:**
-   Sieht eine Überschrift wie ein Wert aus (ein Datum, eine E-Mail-Adresse,
+   der den Namen eines Kindes tragen kann, ältere Schlüssel mit Blattnamen fallen beim Lesen weg) und beim nächsten Mal
+   vorgeschlagen. **Keine Daten:** Gemerkt werden nur Überschriften, die ganz aus Wörtern bestehen, die der Import kennt
+   (Namen der Felder, „Mutter“, „Telefon“, „1EP …“, Wörter der eigenen Einwilligungsfragen; `isKnownHeading`). Jeder andere
+   Text könnte ein Name oder eine Angabe zu einem Kind sein; so eine Spalte (z. B. „Lieblingsessen“) ordnest du jedes Mal neu
+   zu. Früher gemerkte andere Einträge löscht die App beim nächsten Lesen einer Datei.
+   Sieht eine Überschrift wie ein Wert aus (ein Datum, eine E-Mail-Adresse, eine IBAN,
    eine Zahl oder Telefonnummer ab vier Ziffern), hat das Blatt wohl keine Überschriften – die Seite weist darauf hin,
    bietet je Blatt „Die erste Zeile ist schon ein Kind“ an (die Zeile wird dann die erste Zeile der Daten, die Spalten
    heißen „Spalte A“ …), und gemerkt wird von so einem Blatt nichts. Ohne zugeordnete Spalte „Eintritt“ (auf keinem
@@ -7213,10 +7219,15 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    Zellen mit „-“, „k. A.“ oder „keine Angabe“ gelten als leer. **Rot** = Fehler, wird übersprungen (Vor-/Nachname oder Geburtsdatum
    fehlt, kein Datum, Geburtsdatum in der Zukunft, unbekannte Gruppe oder Betreuungsform – verglichen ohne
    Groß-/Kleinschreibung –, Ja/Nein-Wert unlesbar, Geschlecht nicht Mädchen/Junge/w/m, mehr als zwei
-   Staatsangehörigkeiten, Zahl der Geschwister keine Zahl, IBAN ungültig, Text zu lang, Bezugsperson mit Telefon,
+   Staatsangehörigkeiten, Zahl der Geschwister über 30, IBAN ungültig, Text zu lang, Bezugsperson mit Telefon,
    E-Mail … aber ohne Namen (nur Anrede, Beziehung oder Anschrift ohne Namen: keine Bezugsperson), oder was der Dienst beim Anlegen ablehnen würde, z. B. ein Kind, das wegen erreichtem Schulstart sofort
    abgemeldet würde – geprüft einmal für alle Zeilen nach dem Anlegen, mit der Auswahl des Abmeldelaufs, statt je Kind
-   alle Kinder neu zu lesen: 2000 Zeilen mit eingeschaltetem „automatisch abmelden“ dauern so etwa 1,5 statt 20 Sekunden).
+   alle Kinder neu zu lesen). Eine Liste mit wenigen Spalten ist auch mit 2000 Zeilen in etwa zwei Sekunden geprüft; mit
+   allen 77 Spalten eines anderen Programms dauern 300 Kinder etwa 3 Sekunden, 2000 etwa 20.
+   **Zeilen ohne Angaben:** Steht in einer Zeile nur die Kind-Nummer oder etwas in Spalten mit „nicht übernehmen“
+   (vorbereitete, nummerierte Zeilen), wird sie auf jedem Blatt still ausgelassen und nicht mitgezählt; die Vorschau
+   nennt nur ihre Zahl. Die Zeilennummern der anderen bleiben die von Excel. Hat das Hauptblatt nur solche Zeilen, kommt
+   statt der Vorschau eine Meldung (`child_import_only_numbers`).
    **Gelb** = Doppelt: gleicher Vor- und Nachname und gleiches Geburtsdatum wie ein Kind der
    Einrichtung (auch archiviert oder Vormerkung) oder wie eine frühere Zeile der Datei – wird **nicht** angelegt. Ebenfalls
    gelb: ein Entlassdatum bis heute („schon entlassen am …“), das Kind wird ausgelassen, auch wenn sonst etwas fehlt. Die
@@ -7229,14 +7240,16 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    an – über dieselben Dienste wie „Kind anlegen“ (Vertrag, Gruppe in der
    Gruppenhistorie, Abschnitts-Stempel der Person), Bezugspersonen, Gesundheit und Einwilligungen. Ist eine gewählte
    Zeile inzwischen nicht mehr anlegbar, wird **nichts** angelegt (Meldung mit der Zeile) und die Vorschau ist neu zu
-   prüfen.
+   prüfen. Danach sagt die Seite, bei wie vielen der angelegten Kinder die Gruppe fehlt und niemand als sorgeberechtigt
+   oder abholberechtigt eingetragen ist – das ist von Hand nachzutragen.
 
 **Felder:** Stammdaten (Vorname, Nachname oder „Name“ mit beidem – „Nachname, Vorname“ oder der letzte Teil als
 Nachname –, Geburtsdatum, Kind-Nummer – nur zum Zuordnen, nie gespeichert; vorgeschlagen nur für Überschriften mit
 „Kind“ wie „Kind-Nr.“, nicht für „Nr.“ oder „ID“, damit keine fremde laufende Nummer Kinder falsch zuordnet
 („Lfd. Nummer“ nur bei einem einzigen Blatt) –,
 Geschlecht, Adresse oder Straße/PLZ/Ort zusammengesetzt als „Straße, PLZ Ort“ – Straße und Hausnummer in einer Spalte
-oder in zweien, sind alle drei da, gewinnt die gemeinsame, die Nummer steht nie doppelt –, Eintritt, Gruppe und Betreuungsform
+oder in zweien, sind alle drei da, gewinnt die gemeinsame, die Nummer steht nie doppelt („Hauptstr. 12“ und „12 a“ wird
+„Hauptstr. 12 a“), eine Hausnummer ohne Straße fällt weg –, Eintritt, Gruppe und Betreuungsform
 nach Namen, Notiz, Geburtsort, Staatsangehörigkeit – eine Spalte mit „deutsch / türkisch“ wird an „/“, „,“, „;“, „&“, „+“ und „und“
 geteilt, „Bosnien und Herzegowina“ und „China, Volksrepublik“ bleiben ganz, „keine“ und „nein“ gelten als leer –, zweite
 Staatsangehörigkeit, Familiensprache – auch „Muttersprache“ und „Sprache“ –, zweite Familiensprache, Herkunftsland,
@@ -7246,14 +7259,16 @@ Liste: …“ im Kommentar zum Betreuungswunsch; eine unbekannte **Betreuungsfor
 „Familienstand“, z. B. „verh.“, „getr. lebend“, „LG“, „ledig, zusammenlebend“; ein Wort, das zu keiner Auswahl passt, wie
 „ledig“ allein, hält das Kind nicht auf: „Familienstand laut Liste: ledig“ steht dann im Kommentar zur Familie, die
 Vorschau sagt es; „Alleinerziehend“ ja füllt „Eltern sind“ nur, wenn der Familienstand leer ist; Anzahl der Geschwister und
-davon in der Kita, ausländisches Herkunftsland eines Elternteils, Kommentar), Bezugsperson 1–3 (Name oder Vor- und
+davon in der Kita – „keine“ und „nein“ sind 0, ein anderes Wort wie „ja“ steht wie „ledig“ mit Hinweis im Kommentar, mehr
+Geschwister in der Kita als insgesamt ist nur ein Hinweis –, ausländisches Herkunftsland eines Elternteils, Kommentar), Bezugsperson 1–3 (Name oder Vor- und
 Nachname, Anrede, Titel, Anschrift, Geburtsdatum, Konfession, Staatsangehörigkeit, Beruf, Beziehung – ohne Spalte „Mutter“/„Vater“ aus der
 Überschrift der Namensspalte –, Telefon, Handy, Telefon Arbeit, E-Mail – eine ungültige
 Adresse ist rot –, Abholberechtigt, Sorgeberechtigt – beides wird nie abgeleitet, ohne Spalte dafür sagt die Vorschau es einmal –; auf einem
-Blatt der Bezugspersonen sind „Nationalität“ und „Konfession“ die der Person, „Geburtsort“, „Muttersprache“,
+Blatt der Bezugspersonen sind „Nationalität“, „Konfession“ und „Adresse“, „Straße“, „Hausnr.“, „PLZ“, „Ort“ die der Person
+(„Adresse Kind“ und „KOrt“ die des Kindes), „Stadtteil“, „Geburtsort“, „Muttersprache“,
 „Familienstand“ und „Alleinerziehend“ werden dort nicht vorgeschlagen, „Familienstand der Eltern“ schon), Bankdaten
 (Zahlweg, Kontoinhaber, IBAN, BIC, Bank, Debitorennummer, Mandatsreferenz, Mandat gültig ab), Gesundheit (Allergien,
-Gesundheitshinweise – auch „Gesundheit“ –, Kinderarzt und Telefon, Krankenkasse – auch
+Gesundheitshinweise – auch „Gesundheit“; „keine“ oder „nichts bekannt“ gilt als leer –, Kinderarzt und Telefon, Krankenkasse – auch
 „Krankenversicherung“ und „KK“, nicht auf einem Blatt der Bezugspersonen –, Masernschutz
 ja/nein oder ein Datum, Datum des Nachweises, Medikamente) und je **sichtbarer** Einwilligungsfrage eine Spalte
 (ja/nein/leer; leer = keine Angabe; ein Wert mit „?“ ist unklar und rot, auch bei den anderen Ja/Nein-Feldern).

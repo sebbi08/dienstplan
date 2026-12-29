@@ -516,6 +516,17 @@ describe('the Datenauskunft of a child', () => {
     expect(area('termine-erwaehnt').zeilen.map(row => row.title)).toEqual(['Mia feiert Geburtstag'])
   })
 
+  it('marks a parent\'s own details and the Bankdaten: they are not for the other parent', async () => {
+    const { child } = seedChild()
+    db.update(schema.childContacts).set({ address: 'Ringweg 3, 69124 Heidelberg' }).where(eq(schema.childContacts.name, 'Maria Müller')).run()
+    const { area, overview } = await exportOf('child', child)
+    expect(area('kontaktpersonen').zeilen.map(row => row._markierungen)).toEqual([
+      [DATA_EXPORT_MARK_LABELS.others], [DATA_EXPORT_MARK_LABELS.others], [DATA_EXPORT_MARK_LABELS.confidential],
+    ])
+    expect(area('bankdaten').zeilen.map(row => row._markierungen)).toEqual([[DATA_EXPORT_MARK_LABELS.others]])
+    expect(overview).toContain('Sie gehören nur diesem Elternteil – vor der Herausgabe an den anderen prüfen.')
+  })
+
   it('marks other people\'s data, confidential entries and the recipients', async () => {
     const { child } = seedChild()
     const { area, overview, files } = await exportOf('child', child)

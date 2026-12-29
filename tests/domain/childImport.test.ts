@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  INVALID, childImportFields, isBlankCell, parseImportCount, contactSheetKey, defaultMainSheet, excelSerialToIso, foldHeading, importSheetProblems, isContactSheetName, missingImportFields,
+  INVALID, childImportFields, isEmptyImportRow, isKnownHeading, saysNothingKnown, isBlankCell, parseImportCount, contactSheetKey, defaultMainSheet, excelSerialToIso, foldHeading, importSheetProblems, isContactSheetName, missingImportFields,
   isRememberedKey, parseConsentAnswer, parseConsentTick, parseImportDate, parseImportField, parseImportGender, parseParentsStatus, parseYesNo, relationOfHeading, sheetMatchMode, splitFullName,
   splitNationalities, suggestChildImportMapping, type ChildImportQuestion,
 } from '../../shared/domain/childImport'
@@ -218,6 +218,12 @@ describe('several sheets', () => {
       'childNumber', 'firstName', 'contact1.name', 'contact1.phoneHome', 'contact1.phoneMobile', 'contact1.phoneWork', 'contact1.email',
       'contact1.relation', 'contact1.mayPickUp', 'contact1.isGuardian', 'contact2.phoneHome',
     ])
+    // Street, PLZ, Ort … there are the person's own address; „Adresse Kind“ and „KOrt“ stay the child's, a Stadtteil is nobody's.
+    expect(suggestChildImportMapping(['Name', 'Straße', 'Hausnr.', 'PLZ', 'Ort', 'Adresse', 'Stadtteil', 'Adresse Kind', 'KOrt'], [], {}, 'Eltern').mapping).toEqual([
+      'contact1.name', 'contact1.streetName', 'contact1.houseNumber', 'contact1.zip', 'contact1.city', 'contact1.address', null, 'address', 'city',
+    ])
+    expect(suggestChildImportMapping(['Straße/Hnr.', 'Wohnort', 'Anschrift'], [], {}, 'Kontakte').mapping).toEqual(['contact1.street', 'contact1.city', 'contact1.address'])
+    expect(suggestChildImportMapping(['Straße', 'PLZ', 'Ort'], [], {}, 'Kinder').mapping).toEqual(['street', 'zip', 'city'])
     // Elsewhere a plain „Name“ is the child's, „Telefon“ nobody's.
     expect(suggestChildImportMapping(['Name', 'Telefon'], [], {}, 'Gesundheit').mapping).toEqual(['fullName', null])
   })
@@ -272,6 +278,30 @@ describe('several sheets', () => {
     expect(isRememberedKey('miasonne|vorname')).toBe(false)
   })
 
+  it('knows a heading only when it is made of words of the fields: nothing that may be a child\'s data', () => {
+    const headings = [
+      'Vorname', 'Name Kind', 'Geb.-Datum', 'Lfd. Nummer', 'KNachname', '1EP Status', '2. EP Telefon dienstlich', 'Tel. Mutter', 'Handynummer Vater', 'E-Mail Mama',
+      'Bezugsperson 3 Handy', 'Beziehung zum Kind', 'Telefon', 'Abholberechtigt', 'IBAN', 'Bank Kontoinhaber', 'Fotos aufhängen', 'Einwilligung Sonnenschutz',
+    ]
+    for (const heading of headings) expect(isKnownHeading(foldHeading(heading), QUESTIONS), heading).toBe(true)
+    expect(isKnownHeading(contactSheetKey('Name'), QUESTIONS)).toBe(true)
+    const values = [
+      // „Stelter“ holds „tel“, „Mutter-Meier“ a parent's word, the last ones a field's word: the loose patterns would take them.
+      'Anna Sonne', 'Mia', 'Anna Stelter', 'Anna Mutter-Meier', 'Mama Anna', 'DE89 3704 0044 0532 0130 00', 'Lastschrift', 'Commerzbank', 'M-2024-001', '12',
+      'Hauptstr. 12', 'Heidelberg', 'verheiratet', 'Notfallkontakt Berta', 'Fotos aufhängen nur Mia', 'Lieblingsessen', '',
+    ]
+    for (const value of values) {
+      expect(isKnownHeading(foldHeading(value), QUESTIONS), value).toBe(false)
+      expect(isKnownHeading(contactSheetKey(value), QUESTIONS), value).toBe(false)
+    }
+  })
+
+  it('takes a row for empty when only the Kind-Nummer or columns left out hold a value', () => {
+    const mapping = ['childNumber', null, 'firstName', 'allergies']
+    expect([['7', '', '', ''], ['', 'x', '', ''], ['7', 'x', ' ', '-'], ['', '', '', '']].map(row => isEmptyImportRow(row, mapping))).toEqual([true, true, true, true])
+    expect([['7', '', 'Mia', ''], ['', '', '', 'Nüsse']].map(row => isEmptyImportRow(row, mapping))).toEqual([false, false])
+  })
+
   it('says how a sheet finds its children, and what each sheet still lacks', () => {
     const main = ['childNumber', 'firstName', 'lastName', 'birthDate']
     expect(sheetMatchMode(['childNumber', 'contact1.name'], main)).toBe('number')
@@ -321,7 +351,9 @@ describe('the help texts', () => {
 
 describe('Staatsangehörigkeiten and „Eltern sind“', () => {
   it('reads whole numbers and what says nothing', () => {
-    expect(['2', '2,00', '0', 'keine', '', '-', 'zwei', '2,5', '31', 'Tom'].map(text => parseImportCount(text, 30))).toEqual([2, 2, 0, 0, null, null, INVALID, INVALID, INVALID, INVALID])
+    expect(['2', '2,00', '0', 'keine', 'nein', '', '-', 'zwei', '2,5', '31', 'Tom', 'ja'].map(text => parseImportCount(text, 30)))
+      .toEqual([2, 2, 0, 0, 0, null, null, INVALID, INVALID, INVALID, INVALID, INVALID])
+    expect(['keine', 'Nein', 'nichts bekannt', '-', 'keine Milch', 'Brille'].map(saysNothingKnown)).toEqual([true, true, true, false, false, false])
     expect(['', '-', '–', 'k. A.', 'k.A.', 'keine Angabe', 'keine', 'KA', 'nein'].map(isBlankCell)).toEqual([true, true, true, true, true, true, false, false, false])
   })
 

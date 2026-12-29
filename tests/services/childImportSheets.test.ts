@@ -136,7 +136,7 @@ describe('children from several sheets', () => {
       { sheet: 'Eltern', line: 6, kind: 'none', reason: 'Kind-Nummer „12“ steht nicht im Hauptblatt' },
       { sheet: 'Eltern', line: 7, kind: 'none', reason: 'Ohne Kind-Nummer und ohne Vor- und Nachnamen des Kindes' },
     ])
-    expect(commit(input(MAIN, PARENTS), [0, 1, 2])).toEqual({ created: 3, planned: 0 })
+    expect(commit(input(MAIN, PARENTS), [0, 1, 2])).toMatchObject({ created: 3, planned: 0 })
     const [mia, ben, lea] = created()
     expect(mia!.contacts.map(contact => [contact.name, contact.relation, contact.phoneHome, contact.mayPickUp, contact.email, contact.note])).toEqual([
       ['Anna Sonne', 'Mutter', '06221 1', true, 'anna@example.org', ''],
@@ -428,6 +428,46 @@ describe('children from several sheets', () => {
     // A tick column of a question that asks no parents is no field.
     const wrong = { ...main, mapping: main.mapping.map(field => (field === `consent:${photos}:father` ? `consent:${sunscreen}:father` : field)) }
     expect(failure(() => preview(input(wrong)))).toEqual({ status: 400, code: 'child_import_mapping_invalid' })
+  })
+
+  it('leaves rows with only a Kind-Nummer out on every sheet; a row for such a child says so', () => {
+    const main = { ...MAIN, rows: [...MAIN.rows, ['12', '', '', '', ''], ['13', '', '', '', '']], lines: [2, 3, 4, 5, 6] }
+    const parents = { ...PARENTS, rows: [...PARENTS.rows.slice(0, 5), ['8', '', '', '', '', ''], ['99', '', '', '-', '', '']], lines: [2, 3, 4, 5, 6, 7, 8] }
+    const result = preview(input(main, parents))
+    expect(result.rows.map(row => row.line)).toEqual([2, 3, 4])
+    expect(result.emptyRows).toBe(4)
+    expect(result.skipped).toEqual([{ sheet: 'Eltern', line: 6, kind: 'none', reason: 'Kind-Nummer „12“ steht im Hauptblatt ohne weitere Angaben' }])
+  })
+
+  it('gives each parent the address of the „Eltern“ sheet, not the child', async () => {
+    const file = await readChildImportFile(db, OFFICE, 1, {
+      filename: 'k.xlsx',
+      data: testWorkbook([
+        { name: 'Stammdaten', rows: [['Kind-Nr.', 'Vorname', 'Nachname', 'Geburtsdatum'], [7, 'Mia', 'Sonne', '03.05.2021']] },
+        { name: 'Eltern', rows: [['Kind-Nr.', 'Name', 'Straße', 'Hausnr.', 'PLZ', 'Ort'], [7, 'Anna Sonne', 'Ringweg', '3', '69124', 'Heidelberg'], [7, 'Bernd Sonne', 'Hauptstr.', '1', '69123', 'Heidelberg']] },
+      ]),
+    }, NOW)
+    commit({ sheets: file.sheets.map(({ name, headings, rows, lines, mapping }) => ({ name, headings, rows, lines, mapping })), main: 0 }, [0])
+    const [mia] = created()
+    expect(mia!.master.address).toBe('')
+    expect(mia!.contacts.map(contact => contact.address)).toEqual(['Ringweg 3, 69124 Heidelberg', 'Hauptstr. 1, 69123 Heidelberg'])
+  })
+
+  it('remembers no value of a sheet without a heading row, and removes one kept earlier when a file is read or an import saved', async () => {
+    const account = sheet('Konto', [['12', 'childNumber'], ['DE89370400440532013000', 'iban'], ['Lastschrift', 'paymentMethod'], ['Anna Sonne', 'accountHolder']], [])
+    const names = sheet('Kontakte', [['7', 'childNumber'], ['Anna Stelter', 'contact1.name'], ['Mutter', 'contact1.relation']], [])
+    commit(input(MAIN, account, names), [0])
+    const stored = () => readSetting(db, 'child_import_mapping:1')!
+    expect(stored()).not.toMatch(/de89|anna|sonne|stelter|lastschrift/i)
+    expect(rememberedMapping(db, 1)).toMatchObject({ vorname: 'firstName', eintritt: 'entryDate' })
+    const leaked = JSON.stringify([['de89370400440532013000', 'iban'], ['annasonne', 'accountHolder'], ['bezugspersonenblatt|annastelter', 'contact1.name'], ['iban', 'iban'], ['name', '-']])
+    writeSetting(db, 'child_import_mapping:1', leaked)
+    expect(rememberedMapping(db, 1)).toEqual({ iban: 'iban', name: '' })
+    await readChildImportFile(db, OFFICE, 1, { filename: 'neu.csv', data: Buffer.from('Vorname;Name\nIda;Berg\n') }, NOW)
+    expect(JSON.parse(stored())).toEqual([['iban', 'iban'], ['name', '-']])
+    writeSetting(db, 'child_import_mapping:1', leaked)
+    commit(input(MAIN), [1])
+    expect(stored()).not.toMatch(/de89|anna|sonne|stelter/i)
   })
 
   it('remembers the assignment by heading – a sheet of Bezugspersonen apart –, never a sheet\'s name, and suggests it next time', async () => {
