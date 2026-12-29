@@ -27,7 +27,7 @@ const LEITUNG_PERSONNEL: PermissionKey[] = ['employees.personal', 'employees.doc
 const PERSONNEL_TRAEGER_ONLY = PERSONNEL_KEYS.filter(key => !LEITUNG_PERSONNEL.includes(key))
 
 describe('permission catalog', () => {
-  it('has the 83 keys: those of the inventory, the personnel file, the notes, the accidents, the contacts, the own group\'s forms, „Wissen“, „Zum Unterschreiben senden“ and „Infogespräche & Hospitationen“, the folder „Pflichtdokumente“, the Zugriffsprotokoll, „Vertrauliches öffnen“ and the children's Bankdaten, each once and in catalog order', () => {
+  it('has the 83 keys: those of the inventory, the personnel file, the notes, the accidents, the contacts, the own group\'s forms, „Wissen“, „Zum Unterschreiben senden“ and „Infogespräche & Hospitationen“, the folder „Pflichtdokumente“, the Zugriffsprotokoll, „Vertrauliches öffnen“ and the Bankdaten of the children, each once and in catalog order', () => {
     expect(PERMISSIONS).toHaveLength(83)
     expect(PERMISSIONS.map(def => def.key)).toEqual([...PERMISSION_KEYS])
     expect(new Set(PERMISSION_KEYS).size).toBe(PERMISSION_KEYS.length)
@@ -140,6 +140,8 @@ describe('permission catalog', () => {
       'children.confidential requires children.view',
       'children.manage requires children.view',
       'children.manage requires children.edit',
+      'children.bank requires children.view',
+      'children.bank requires children.ownAccount',
       'children.schoolSettings requires settings.facility',
       'children.deleteArchived requires children.manage',
       'childForms.group requires children.view',
@@ -258,6 +260,7 @@ describe('catalog edges', () => {
       'children.ownAccount requires children.view', 'children.planned requires children.view',
       'children.attendance requires children.view', 'children.edit requires children.view',
       'children.confidential requires children.view', 'children.manage requires children.view', 'children.manage requires children.edit',
+      'children.bank requires children.view', 'children.bank requires children.ownAccount',
       'children.schoolSettings requires settings.facility', 'children.deleteArchived requires children.manage',
       'childForms.group requires children.view',
       'childForms.edit requires children.view', 'childForms.manage requires childForms.edit',
@@ -307,7 +310,7 @@ describe('notes rights', () => {
 describe('effectivePermissions with the old flags moved into bundles', () => {
   it('gives the Träger every key, whatever the flags', () => {
     expect(sorted(rights({ role: 'provider' }))).toEqual(sorted(PERMISSION_KEYS))
-    expect(rights({ role: 'provider', canEditChildren: true, isLeavePlanner: true }).size).toBe(82)
+    expect(rights({ role: 'provider', canEditChildren: true, isLeavePlanner: true }).size).toBe(83)
   })
 
   it('gives the tablet role nothing, whatever the flags', () => {
