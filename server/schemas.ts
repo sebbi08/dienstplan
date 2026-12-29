@@ -788,6 +788,11 @@ export const childFamilySchema = z.object({
   parentFromAbroad: triState,
   familyNote: z.string().max(2000),
 })
+/** „Bankdaten“; the IBAN's format is the service's (400 iban_invalid). */
+export const childBankSchema = z.object({
+  paymentMethod: z.string().max(100), accountHolder: z.string().max(200), iban: z.string().max(50), bic: z.string().max(20),
+  bankName: z.string().max(200), debtorNumber: z.string().max(100), mandateReference: z.string().max(100), mandateValidFrom: optionalDate,
+})
 export const childHealthSchema = z.object({
   measlesProof: triState,
   measlesProofDate: optionalDate,

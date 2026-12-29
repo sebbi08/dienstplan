@@ -18,6 +18,7 @@ import { DEFAULT_DOCUMENT_TYPES } from '../db/seed'
 import type { ChildRow } from '../lib/childRecord'
 import type { ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
+import { bankCount, copyBankDetails } from './childBank'
 import { answersWithoutQuestion, copyAnswers } from './childConsents'
 import { childFormPdfsForMove, copyChildFormPdfs } from './childFormPdfs'
 import { copyChildForms, seesInfoForms } from './childForms'
@@ -150,6 +151,7 @@ function gather(db: Db, row: ChildRow, targetFacilityId: number, today: IsoDate)
     accidents: formRows.filter(form => form.kind === 'accident').length,
     health: healthCount(row),
     contacts: contacts.filter(contact => !contact.contactBan).length,
+    bank: bankCount(db, row.id),
   }
   const blocks: ChildMovePreviewDto['blocks'] = CHILD_MOVE_BLOCKS.map(key => ({
     key, count: counts[key], hint: key === 'consents' && hidden > 0 ? 'hiddenQuestions' : null,
@@ -222,7 +224,7 @@ export function moveActorOf(db: Db, user: Pick<SessionUser, 'id' | 'username' | 
  *
  * The new record gets the master data (the school start and a „künftige Schule“ of the Träger that applies to the new
  * facility included), every contact ban (child protection: never optional) and copies of what `selection` ticks (left
- * out = everything): each chosen document with its own copy of the file, under the like-named document type there or
+ * out = everything, the Bankdaten included): each chosen document with its own copy of the file, under the like-named document type there or
  * „Sonstiges“ (created with the default flags when missing); the chosen Bögen, PDF observations (each with its own copy
  * of the file) and parent meetings; and as blocks the consent answers (`copyAnswers`), the notes (`copyNotes`), the accident reports with their attachments, the health
  * fields and the contacts. It has no group, care type or Bezugserzieher, starts its group history without group, and
@@ -308,6 +310,7 @@ export function moveChildToFacility(
       .orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all()) {
       if (contact.contactBan || takes('contacts')) tx.insert(childContacts).values({ ...contact, childId: newId }).run()
     }
+    if (takes('bank')) copyBankDetails(tx, childId, newId)
     // Documents: a new row with its own copy of the file.
     const documentIds = found.documents.filter(doc => ticked.documents.has(doc.id)).map(doc => doc.id)
     if (documentIds.length > 0) {
@@ -410,7 +413,11 @@ function protocolOf(
       if (found.confidentialNotes > 0) put(takes('notes'), { kind: 'notes', count: found.confidentialNotes, restricted: 'confidentialNotes' })
       continue
     }
-    if (block.count > 0) put(takes(block.key), { kind: block.key, count: block.count, ...(block.hint && { hint: block.hint }) })
+    if (block.count > 0) {
+      put(takes(block.key), {
+        kind: block.key, count: block.count, ...(block.hint && { hint: block.hint }), ...(block.key === 'bank' && { restricted: 'bank' as const }),
+      })
+    }
   }
   for (const kind of found.stays) notTaken.push({ kind, hint: 'staysOld' })
   // Care type and Bezugserzieher only when the old record had one (it was cleared); every new record needs its group.
@@ -443,6 +450,7 @@ export function childMovesOf(db: Db, viewer: ChildViewer, childId: number, today
   const seesInfo = seesInfoForms(viewer)
   const shown = (items: ChildMoveItem[]): ChildMoveItem[] => items.flatMap((item) => {
     if (item.restricted === 'confidentialNotes') return seesConfidential ? [item] : []
+    if (item.restricted === 'bank') return can(viewer.permissions, 'children.bank') ? [item] : []
     if (item.restricted === 'confidential' ? seesConfidential : item.restricted === 'infoForm' ? seesInfo : true) return [item]
     const { label: _, ...rest } = item
     return [rest]

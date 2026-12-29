@@ -54,6 +54,28 @@ export function normalizeIban(value: string): string {
   return withoutSpaces(value).toUpperCase()
 }
 
+/** The dot that stands for a hidden character. */
+export const MASK_DOT = '•'
+
+const groupsOf = (text: string, size = 4) => text.match(new RegExp(`.{1,${size}}`, 'g'))?.join(' ') ?? ''
+
+/** An IBAN in groups of four, upper case: „DE89 3704 0044 0532 0130 00“. Empty stays empty. */
+export function formatIban(value: string | null | undefined): string {
+  return value ? groupsOf(normalizeIban(value)) : ''
+}
+
+/**
+ * An IBAN with only the country code and the last four characters visible, the rest as dots in groups of four and the
+ * last four as a group of their own: „DE•• •••• •••• •••• •• 3000“. Very short values are hidden completely.
+ */
+export function maskIban(value: string | null | undefined): string {
+  if (!value) return ''
+  const iban = normalizeIban(value)
+  if (iban.length <= 6) return MASK_DOT.repeat(iban.length)
+  const hidden = `${iban.slice(0, 2)}${MASK_DOT.repeat(iban.length - 6)}`
+  return `${groupsOf(hidden)} ${iban.slice(-4)}`
+}
+
 /** Steuer-ID as stored: the digits without spaces. */
 export function normalizeTaxId(value: string): string {
   return withoutSpaces(value)

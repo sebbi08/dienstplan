@@ -95,7 +95,7 @@ Kinder.
 
 Ein Klick auf ein Kind öffnet seine Akte. Unter dem Namen steht der Kasten **„Wichtig“** (Allergien, Gesundheitshinweise, Medikamente,
 Anruf-Reihenfolge, Kinderarzt, Krankenkasse) und darunter eine Leiste mit den Abschnitten der Akte: Stammdaten, Bezugspersonen,
-Gesundheit, Familie (nur Leitung und Träger), Notizen, Einwilligungen, Dokumente, Entwicklung, Elterngespräche, Beobachtungen, Unfälle und Abmeldung. Ein
+Gesundheit, Familie und Bankdaten (nur Leitung und Träger), Notizen, Einwilligungen, Dokumente, Entwicklung, Elterngespräche, Beobachtungen, Unfälle und Abmeldung. Ein
 Tipp springt zum Abschnitt.
 
 - **Stammdaten:** Beim **Geschlecht** wählst du **„Mädchen“**, **„Junge“** oder **„keine Angabe“** (so steht es bei
@@ -111,6 +111,9 @@ Tipp springt zum Abschnitt.
 - **Wer sieht das?** Den Kasten „Nur für Leitung und Träger“, den Abschnitt „Familie“ und Anrede, Anschrift, Beruf usw.
   der Bezugspersonen sehen nur Leitung und Träger im Büro, nie das Tablet – und wem der Träger das Recht „Kinder abmelden,
   Archiv, Belegung …“ zusätzlich gegeben hat.
+- **Bankdaten:** Zahlweg, Kontoinhaber, IBAN, Bank, Debitorennummer und Mandat. Mit **„Bankdaten öffnen“** siehst du sie,
+  die IBAN bleibt verdeckt, bis du „anzeigen“ wählst. Jedes Öffnen steht im Zugriffsprotokoll. Die App bucht nichts ab. Wer
+  den Abschnitt sieht, stellt der Träger unter „Rechte und Rollen“ ein (am Anfang: die Leitung).
 - **Bezugspersonen:** Mit **„Anrufen als Nr.“** legst du fest, wen ihr im Notfall zuerst anruft. Mit **„Reihenfolge
   ändern“** sortierst du die Bezugspersonen. Neben den Telefonnummern gibt es ein Feld **„E-Mail“**. Leitung und Träger können dazu Anrede, Titel, eigene Anschrift, Geburtsdatum,
   Konfession, Staatsangehörigkeit und Beruf eintragen.

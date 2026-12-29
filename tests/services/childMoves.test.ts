@@ -131,6 +131,7 @@ describe('the preview of the dialog', () => {
       { key: 'accidents', count: 1, hint: null },
       { key: 'health', count: 4, hint: null },
       { key: 'contacts', count: 1, hint: null },
+      { key: 'bank', count: 0, hint: null },
     ])
     expect(preview.contactBans).toEqual([{ name: 'Bernd Vater' }])
     expect(preview.cleared).toEqual([
@@ -345,7 +346,7 @@ describe('moving a child with some parts not ticked', () => {
   })
 
   it('knows every block', () => {
-    expect([...CHILD_MOVE_BLOCKS]).toEqual(['consents', 'notes', 'accidents', 'health', 'contacts'])
+    expect([...CHILD_MOVE_BLOCKS]).toEqual(['consents', 'notes', 'accidents', 'health', 'contacts', 'bank'])
   })
 })
 

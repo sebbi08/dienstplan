@@ -39,6 +39,7 @@ const SPEC_TABLE: Record<BundleId, PermissionKey[]> = {
   childrenEdit: ['children.edit'],
   childrenConfidential: ['children.confidential'],
   childrenManage: ['children.manage', 'children.planned'],
+  childrenBank: ['children.bank'],
   childrenOwnAccount: ['children.ownAccount'],
   formsGroup: ['childForms.group'],
   formsFill: ['childForms.edit'],

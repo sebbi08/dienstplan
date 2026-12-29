@@ -1,6 +1,6 @@
 import type { PermissionKey } from '#shared/domain/permissions'
 import {
-  EMPLOYEE_DOCUMENT_FOLDERS, FOLDER_PERMISSION, ibanError, normalizeIban, svNumberError, taxClassError, taxIdError,
+  EMPLOYEE_DOCUMENT_FOLDERS, FOLDER_PERMISSION, MASK_DOT, formatIban, ibanError, maskIban, svNumberError, taxClassError, taxIdError,
   type EmployeeDocumentFolder, type PersonnelError,
 } from '#shared/domain/personnel'
 import { REQUIRED_DOCUMENT_FOLDER } from '#shared/domain/requiredDocuments'
@@ -13,29 +13,9 @@ import type { EmployeeDocumentsDto, EmployeePayrollDto, EmployeePersonalDto, Emp
  * document folders a viewer sees. Everything the server checks again; this only shows it early and at the field.
  */
 
-/** The dot that stands for a hidden character. */
-export const MASK_DOT = '•'
+export { MASK_DOT, formatIban, maskIban }
 /** A value hidden completely (Konfession): always the same length, so it tells nothing about the value. */
 export const FULL_MASK = MASK_DOT.repeat(6)
-
-const groupsOf = (text: string, size = 4) => text.match(new RegExp(`.{1,${size}}`, 'g'))?.join(' ') ?? ''
-
-/** An IBAN in groups of four, upper case: „DE89 3704 0044 0532 0130 00“. Empty stays empty. */
-export function formatIban(value: string | null | undefined): string {
-  return value ? groupsOf(normalizeIban(value)) : ''
-}
-
-/**
- * An IBAN with only the country code and the last four characters visible, the rest as dots in groups of four and the
- * last four as a group of their own: „DE•• •••• •••• •••• •• 3000“. Very short values are hidden completely.
- */
-export function maskIban(value: string | null | undefined): string {
-  if (!value) return ''
-  const iban = normalizeIban(value)
-  if (iban.length <= 6) return MASK_DOT.repeat(iban.length)
-  const hidden = `${iban.slice(0, 2)}${MASK_DOT.repeat(iban.length - 6)}`
-  return `${groupsOf(hidden)} ${iban.slice(-4)}`
-}
 
 /** A value with only its last `visible` characters shown (spaces dropped): Steuer-ID „••••••••901“. */
 export function maskTail(value: string | null | undefined, visible = 3): string {

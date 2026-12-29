@@ -302,6 +302,21 @@ export interface ChildFamilyInput {
 }
 export interface ChildFamilyDto extends ChildFamilyInput { stamp: SectionStamp }
 
+/** „Bankdaten“ of a child (children.bank, never at the tablet); '' / null = not entered. Never part of the record. */
+export interface ChildBankInput {
+  /** „Zahlweg“, free text. */
+  paymentMethod: string
+  accountHolder: string
+  iban: string
+  bic: string
+  bankName: string
+  debtorNumber: string
+  mandateReference: string
+  mandateValidFrom: IsoDate | null
+}
+/** GET /api/children/:id/bank: the IBAN only masked; in full by /bank/iban, which is logged every time. */
+export interface ChildBankDto extends Omit<ChildBankInput, 'iban'> { ibanMasked: string; stamp: SectionStamp }
+
 export interface ChildHealthInput {
   measlesProof: TriState
   measlesProofDate: IsoDate | null

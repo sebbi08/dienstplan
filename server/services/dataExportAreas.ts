@@ -8,7 +8,7 @@ import type { Db } from '../db/client'
 import {
   accessLog, applicantVisitDays, careFeeLetters, letterSettings, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents, cashLog,
   changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths, childAttendanceStays,
-  childConsentAnswers, childConsentChanges, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs, childGroupChanges,
+  childBankDetails, childConsentAnswers, childConsentChanges, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs, childGroupChanges,
   childIfsgCases, childMoves, childNotes, childParentMeetings, childPickupAnnouncements, children, contacts, contactTargetGroups,
   contactTargets, dayNotes, earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog,
   employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees,
@@ -457,6 +457,10 @@ export const CHILD_AREAS: AreaSpec[] = [
     table: childContacts, via: ['childId'], where: childIn(childContacts.childId), orderBy: [childContacts.childId, childContacts.sortOrder, childContacts.id],
     // A contact ban is noted about a person (and why): never hand it over unchecked. Contacts who are no guardians are other people.
     rowMark: row => (row.contactBan ? 'confidential' : row.isGuardian ? null : 'others'),
+  },
+  {
+    key: 'bankdaten', title: 'Bankdaten (Zahlweg, Konto, Mandat)', section: 'Kontaktpersonen', table: childBankDetails, via: ['childId'],
+    refs: { updatedBy: EDITOR }, where: childIn(childBankDetails.childId), orderBy: [childBankDetails.childId],
   },
   {
     key: 'einwilligungen', title: 'Einwilligungen und Erlaubnisse', section: 'Gesundheit und Einwilligungen', table: childConsentAnswers,
@@ -967,6 +971,7 @@ export const ACTOR_COLUMNS: ActorColumn[] = [
   { table: children, column: 'contactsUpdatedBy', target: 'user', what: 'Kontaktpersonen einer Kinderakte geändert', about: ['self'] },
   { table: children, column: 'healthUpdatedBy', target: 'user', what: 'Gesundheitsangaben einer Kinderakte geändert', about: ['self'] },
   { table: children, column: 'consentsUpdatedBy', target: 'user', what: 'Einwilligungen einer Kinderakte geändert', about: ['self'] },
+  { table: childBankDetails, column: 'updatedBy', target: 'user', what: 'Bankdaten einer Kinderakte geändert', about: ['childId'] },
   { table: childConsentAnswers, column: 'changedByUserId', target: 'user', what: 'Antwort einer Einwilligung gesetzt', about: ['childId'] },
   { table: childConsentChanges, column: 'changedByUserId', target: 'user', what: 'Einwilligung geändert (Verlauf)', about: ['childId'] },
   { table: children, column: 'keyEducatorId', target: 'employee', what: 'Bezugserzieher/in eines Kindes', about: ['self'] },

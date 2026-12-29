@@ -86,6 +86,7 @@ function seedChild() {
   const guardian = db.insert(childContacts).values({ childId: child, name: 'Maria Müller', isGuardian: true, mayPickUp: true }).returning().get()
   db.insert(childContacts).values({ childId: child, name: 'Oma Gerda', relation: 'Oma', mayPickUp: true }).run()
   db.insert(childContacts).values({ childId: child, name: 'Max Müller', isGuardian: true, contactBan: true, contactBanNote: 'Gerichtsbeschluss' }).run()
+  db.insert(schema.childBankDetails).values({ childId: child, iban: 'DE89370400440532013000', accountHolder: 'Maria Müller', updatedAt: AT, updatedBy: leitung.id }).run()
   const question = db.select().from(childConsentQuestions).where(eq(childConsentQuestions.facilityId, 1)).get()
     ?? db.insert(childConsentQuestions).values({ facilityId: 1, text: 'Fotos aushängen', short: 'Fotos', area: 'Datenschutz' }).returning().get()
   db.insert(childConsentAnswers).values({ childId: child, questionId: question.id, value: true, changedAt: AT, changedByUserId: leitung.id, changedByName: 'Lena Leitung' }).run()

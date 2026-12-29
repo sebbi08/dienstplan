@@ -19,6 +19,7 @@ await lookups.ready
 const age = computed(() => (child.value ? ageOn(child.value.master.birthDate, todayIso()) : null))
 // „Kinderakte drucken“: only in the office, the tablet prints no child data.
 const { onTablet, rights } = useChildRights()
+const { can } = useCan()
 const printOpen = ref(false)
 // „Betreuungskosten-Bescheinigung“: Leitung and Träger (children.manage), only in the office; on a record with a
 // Sperrvermerk only the Träger (as every change).
@@ -64,6 +65,8 @@ const sectionClass = 'empty:hidden scroll-mt-32'
       <div :id="recordSectionId('health')" :class="sectionClass"><ChildrenChildHealthForm :child="child" :reload="reload" /></div>
       <!-- „Familie“: only when the server sends it (Leitung and Träger in the office). -->
       <div :id="recordSectionId('family')" :class="sectionClass"><ChildrenChildFamilySection v-if="child.family" :child="child" :family="child.family" :reload="reload" /></div>
+      <!-- „Bankdaten“: with the right of its own (children.bank), never at the tablet; loaded only when opened. -->
+      <div :id="recordSectionId('bank')" :class="sectionClass"><ChildrenChildBankSection v-if="!onTablet && can('children.bank')" :key="child.id" :child="child" /></div>
       <div :id="recordSectionId('notes')" :class="sectionClass"><ChildrenChildNotesSection :child="child" :lookups="lookups" :reload="reload" /></div>
       <div :id="recordSectionId('consents')" :class="sectionClass"><ChildrenChildConsentsForm :child="child" :reload="reload" /></div>
       <div :id="recordSectionId('documents')" :class="sectionClass"><ChildrenChildDocumentsSection :child="child" :reload="reload" /></div>

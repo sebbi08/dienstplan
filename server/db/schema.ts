@@ -1541,6 +1541,27 @@ export const childContacts = sqliteTable('child_contacts', {
   occupation: text('occupation').notNull().default(''),
 }, table => [index('child_contacts_child').on(table.childId)])
 
+/**
+ * „Bankdaten“ of a child (children.bank only, never at the tablet; server/services/childBank.ts): kept in a table of its
+ * own like the payroll data, so no read of the record holds them; at most one row, every field optional. The app debits
+ * nothing.
+ */
+export const childBankDetails = sqliteTable('child_bank_details', {
+  childId: integer('child_id').primaryKey().references(() => children.id, { onDelete: 'cascade' }),
+  /** „Zahlweg“, free text („Lastschrift“, „Überweisung“ …). */
+  paymentMethod: text('payment_method').notNull().default(''),
+  accountHolder: text('account_holder').notNull().default(''),
+  /** Upper case, without spaces, checked (ibanError). */
+  iban: text('iban').notNull().default(''),
+  bic: text('bic').notNull().default(''),
+  bankName: text('bank_name').notNull().default(''),
+  debtorNumber: text('debtor_number').notNull().default(''),
+  mandateReference: text('mandate_reference').notNull().default(''),
+  mandateValidFrom: text('mandate_valid_from'),
+  updatedAt: text('updated_at').notNull(),
+  updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+})
+
 /** An uploaded document (PDF, JPEG or PNG) in a child's record; the file itself lives in the database. */
 export const childDocuments = sqliteTable('child_documents', {
   id: integer('id').primaryKey({ autoIncrement: true }),

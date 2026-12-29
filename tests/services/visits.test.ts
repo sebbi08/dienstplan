@@ -164,7 +164,7 @@ describe('info visits and applicants', () => {
         firstName: 'Lena', lastName: 'Kurz', birthDate: '2024-05-02', admissionStatus: 'waitlist', waitlistedOn: '2026-11-25',
         infoMeetingDate: '2026-11-20', plannedEntryDate: '2027-09-01', note: 'Interesse an der Krippe', entryDate: null,
       })
-      expect(listContacts(db, childId)).toEqual([expect.objectContaining({ name: 'Familie Kurz', phoneMobile: '0171 1234567', email: 'kurz@example.de', note: '' })])
+      expect(listContacts(db, childId, asChildViewer(leitung))).toEqual([expect.objectContaining({ name: 'Familie Kurz', phoneMobile: '0171 1234567', email: 'kurz@example.de', note: '' })])
       expect(db.select({ title: childDocuments.title, typeId: childDocuments.documentTypeId, fillable: childDocuments.fillable })
         .from(childDocuments).where(eq(childDocuments.childId, childId)).all()).toEqual([{ title: 'Anmeldung', typeId: attest, fillable: true }])
       expect(db.select().from(visitDocuments).all()).toEqual([])

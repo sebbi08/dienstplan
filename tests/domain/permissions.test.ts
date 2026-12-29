@@ -27,8 +27,8 @@ const LEITUNG_PERSONNEL: PermissionKey[] = ['employees.personal', 'employees.doc
 const PERSONNEL_TRAEGER_ONLY = PERSONNEL_KEYS.filter(key => !LEITUNG_PERSONNEL.includes(key))
 
 describe('permission catalog', () => {
-  it('has the 81 keys: those of the inventory, the personnel file, the notes, the accidents, the contacts, the own group\'s forms, „Wissen“, „Zum Unterschreiben senden“ and „Infogespräche & Hospitationen“, the folder „Pflichtdokumente“, the Zugriffsprotokoll and „Vertrauliches öffnen“, each once and in catalog order', () => {
-    expect(PERMISSIONS).toHaveLength(82)
+  it('has the 83 keys: those of the inventory, the personnel file, the notes, the accidents, the contacts, the own group\'s forms, „Wissen“, „Zum Unterschreiben senden“ and „Infogespräche & Hospitationen“, the folder „Pflichtdokumente“, the Zugriffsprotokoll, „Vertrauliches öffnen“ and the children's Bankdaten, each once and in catalog order', () => {
+    expect(PERMISSIONS).toHaveLength(83)
     expect(PERMISSIONS.map(def => def.key)).toEqual([...PERMISSION_KEYS])
     expect(new Set(PERMISSION_KEYS).size).toBe(PERMISSION_KEYS.length)
   })
@@ -191,7 +191,7 @@ describe('role defaults', () => {
       'settings.staffing', 'employees.contractView', 'leave.plan', ...PERSONNEL_TRAEGER_ONLY]
     const expected = PERMISSIONS.filter(def => !def.providerOnly && !notDefault.includes(def.key)).map(def => def.key)
     expect(sorted(ROLE_DEFAULTS.admin)).toEqual(sorted(expected))
-    expect(ROLE_DEFAULTS.admin).toHaveLength(51)
+    expect(ROLE_DEFAULTS.admin).toHaveLength(52)
   })
 
   it('gives the Mitarbeiter the own data, the released plan, team meetings, the child keys of the tablet, the print templates to read and the own group\'s forms', () => {
@@ -368,7 +368,7 @@ describe('route access before the switch (tests/fixtures/route-access-before.jso
   const actors = ACTORS as string[]
 
   it('covers every file under server/api, and nothing else', () => {
-    expect(routes).toHaveLength(670)
+    expect(routes).toHaveLength(673)
     expect(Object.keys(fixture).sort()).toEqual(routes)
   })
 

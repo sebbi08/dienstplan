@@ -205,7 +205,11 @@ const CHILD_MANAGER_ROUTES = [
   'care-fee-letters/batch/children.get.ts', 'care-fee-letters/batch/index.get.ts', 'care-fee-letters/batch/index.post.ts', 'care-fee-letters/[id].get.ts', 'care-fee-letters/[id].delete.ts', 'children/[id]/care-fees.get.ts', 'children/[id]/care-fee-letters.get.ts', 'children/[id]/care-fee-letters.post.ts',
   // „Kinder übernehmen“ from an Excel list (office only): reading the file, the preview, the import.
   'children/import/parse.post.ts', 'children/import/preview.post.ts', 'children/import/index.post.ts',
+  // The section „Familie“ (office only).
+  'children/[id]/family.put.ts',
 ]
+/** children.bank: the Bankdaten of a child, in the office only. */
+const CHILD_BANK_ROUTES = ['children/[id]/bank/index.get.ts', 'children/[id]/bank/index.put.ts', 'children/[id]/bank/iban.get.ts']
 /** accidents.manage: deleting an accident report about a child (Leitung, Träger; at the office or the unlocked tablet). */
 const CHILD_ACCIDENT_MANAGER_ROUTES = ['child-accidents/[formId].delete.ts']
 /** Each child route with the one permission it checks. */
@@ -215,6 +219,7 @@ const CHILD_ROUTES: Record<string, PermissionKey> = Object.fromEntries([
   ...CHILD_ATTENDANCE_ROUTES.map(route => [route, 'children.attendance']),
   ...CHILD_EDITOR_ROUTES.map(route => [route, 'children.edit']),
   ...CHILD_MANAGER_ROUTES.map(route => [route, 'children.manage']),
+  ...CHILD_BANK_ROUTES.map(route => [route, 'children.bank']),
 ])
 
 /** „Betreuungsformen und Kosten“ in each facility's card: the Träger any facility's, the Leitung only her own. */
@@ -249,7 +254,7 @@ const PERMISSION_CALL = /requirePermission\(event, '([^']+)'(?:, (\{[^}]*\}))?\)
 const CHILD_PERMISSION_CALL = /requireChildPermission\(event, '([^']+)'(, \{ office: true \})?\)/g
 /** Office-only child pages (guard option `office`): the own account only, never the tablet, unlocked or not. */
 const CHILD_OFFICE_ROUTES = ['children/[id]/print.get.ts', 'children/[id]/moves.get.ts', 'children/key-educators.get.ts', 'care-fee-letters/batch/children.get.ts', 'care-fee-letters/batch/index.get.ts', 'care-fee-letters/batch/index.post.ts', 'care-fee-letters/[id].get.ts', 'care-fee-letters/[id].delete.ts', 'children/[id]/care-fees.get.ts', 'children/[id]/care-fee-letters.get.ts', 'children/[id]/care-fee-letters.post.ts',
-  'children/import/parse.post.ts', 'children/import/preview.post.ts', 'children/import/index.post.ts']
+  'children/import/parse.post.ts', 'children/import/preview.post.ts', 'children/import/index.post.ts', 'children/[id]/family.put.ts', ...CHILD_BANK_ROUTES]
 
 const routes = routeFiles() as string[]
 const fixture = JSON.parse(readFileSync(join(process.cwd(), 'tests', 'fixtures', 'route-access-before.json'), 'utf8')) as
@@ -306,7 +311,7 @@ describe('API route permissions', () => {
     expect(new Set(fixed).size).toBe(fixed.length)
     for (const route of fixed) expect(routes).toContain(route)
     for (const route of Object.keys(FACILITY_FREE_EXCEPTIONS)) expect(routes).toContain(route)
-    const childLists = [CHILD_VIEW_ROUTES, CHILD_ATTENDANCE_ROUTES, CHILD_EDITOR_ROUTES, CHILD_MANAGER_ROUTES, CHILD_ACCIDENT_MANAGER_ROUTES].flat()
+    const childLists = [CHILD_VIEW_ROUTES, CHILD_ATTENDANCE_ROUTES, CHILD_EDITOR_ROUTES, CHILD_MANAGER_ROUTES, CHILD_BANK_ROUTES, CHILD_ACCIDENT_MANAGER_ROUTES].flat()
     expect(childLists).toHaveLength(Object.keys(CHILD_ROUTES).length)
   })
 

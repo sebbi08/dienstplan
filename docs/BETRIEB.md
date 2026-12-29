@@ -695,6 +695,23 @@ Beobachtungsbogen bleibt also offen.
 - Beim **Verschieben** geht „Familie“ mit den Stammdaten mit. Im **Zugriffsprotokoll** steht jede Änderung als „Familie“,
   ohne Werte.
 
+### Bankdaten
+
+- Der Abschnitt **„Bankdaten“** enthält **Zahlweg** (freier Text, vorgeschlagen werden Lastschrift, Überweisung,
+  Dauerauftrag, Bar), **Kontoinhaber, IBAN, BIC, Bank, Debitorennummer, Mandatsreferenz** und **„Mandat gültig ab“**, alles
+  freiwillig. **Die App bucht nichts ab** und erzeugt keine Lastschrift-Datei; es ist eine Ablage.
+- Er hat einen **eigenen Schalter** unter „Rechte und Rollen“: **„Kinder: Bankdaten ansehen und ändern (nie am Tablet)“**
+  (`children.bank`). Der Träger hat ihn immer, die **Leitung** in der Grundeinstellung (auch nach dem Update); der Träger
+  kann ihn wegnehmen oder anderen geben. Zum Ändern braucht es außerdem „eintragen und Akten ändern“. **Am Tablet** gibt es
+  den Abschnitt nie, egal wer es aufgeschlossen hat.
+- **Schutz wie bei „Lohn und Steuer“** der Mitarbeitenden: Die Angaben liegen in einer eigenen Tabelle und kommen mit der
+  Akte nicht mit. Geladen werden sie erst mit „Bankdaten öffnen“, die **IBAN** dann nur verdeckt („DE•• … 3000“); erst
+  „anzeigen“ oder „Bearbeiten“ holt sie ganz. Im **Zugriffsprotokoll** steht das Öffnen („Bankdaten eines Kindes
+  geöffnet“), **jedes** Anzeigen der IBAN und **jede** Änderung – ohne Werte. Alte Werte verschwinden nach dem Speichern
+  auch aus der Zwischendatei der Datenbank. Die Prüfziffer der IBAN wird geprüft.
+- Die Bankdaten stehen **nicht** im Ausdruck der Kinderakte, in Listen oder Übersichten. Beim **Verschieben** sind sie ein
+  eigenes Häkchen; in der **Datenauskunft** stehen sie als eigener Teil; gelöscht werden sie mit der Akte.
+
 ### Gesundheit: Gesundheitshinweise, Kinderarzt, Krankenkasse und Medikamente
 
 - **„Gesundheitshinweise“** ist ein freier Text (bis 2000 Zeichen) für alles, was keine Allergie und kein Medikament ist,
@@ -5919,6 +5936,8 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   angehakt: Die Leitung hat es fest, wie der Träger (auch keine Ausnahme bei einer Leitungs-Person). Für Gruppenleitung
   und Mitarbeiter setzt du es hier oder als Ausnahme bei der Person; es hängt nicht an „eintragen und Akten ändern“
   (Abschnitt 8, „Vertrauliches öffnen, vertrauliche Notizen“).
+- **„Kinder: Bankdaten ansehen und ändern (nie am Tablet)“** ist bei der Leitung an und bei den anderen aus; du kannst es
+  auch der Leitung wegnehmen (Abschnitt 8, „Bankdaten“).
 - Ein Punkt (•) zeigt einen Schalter, der von der Grundeinstellung abweicht. **Speichern** unten speichert alle drei Rollen;
   verlässt du die Seite mit ungespeicherten Änderungen, fragt die App nach. **Verwerfen** holt den gespeicherten Stand
   zurück.

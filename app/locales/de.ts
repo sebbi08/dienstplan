@@ -1698,6 +1698,19 @@ export const de = {
     call: (name: string) => `${name} anrufen`,
   },
   /** The personnel file (Personalakte): document folders and format errors. */
+  // „Bankdaten“ in the child's record (children.bank).
+  childBank: {
+    title: 'Bankdaten',
+    hint: 'Nur zum Nachsehen: Die App bucht nichts ab. Jedes Öffnen, Anzeigen der IBAN und Ändern steht im Zugriffsprotokoll.',
+    open: 'Bankdaten öffnen', close: 'Schließen', loading: 'Wird geladen …', none: 'Noch keine Angaben.', empty: '–',
+    showIban: 'anzeigen', hideIban: 'verbergen', showIbanLabel: 'IBAN anzeigen', hideIbanLabel: 'IBAN verbergen',
+    ibanPlaceholder: 'DE00 0000 0000 0000 0000 00',
+    paymentMethods: ['Lastschrift', 'Überweisung', 'Dauerauftrag', 'Bar'],
+    fields: {
+      paymentMethod: 'Zahlweg', accountHolder: 'Kontoinhaber', iban: 'IBAN', bic: 'BIC', bankName: 'Bank', debtorNumber: 'Debitorennummer',
+      mandateReference: 'Mandatsreferenz', mandateValidFrom: 'Mandat gültig ab',
+    },
+  },
   personnel: {
     folders: {
       contract: 'Vertrag und Nachträge, Stellenbeschreibung', application: 'Bewerbung', required: 'Pflichtdokumente',
@@ -2498,7 +2511,7 @@ export const de = {
     jump: {
       label: 'Abschnitte der Akte',
       sections: {
-        master: 'Stammdaten', contacts: 'Bezugspersonen', health: 'Gesundheit', family: 'Familie', notes: 'Notizen', consents: 'Einwilligungen',
+        master: 'Stammdaten', contacts: 'Bezugspersonen', health: 'Gesundheit', family: 'Familie', bank: 'Bankdaten', notes: 'Notizen', consents: 'Einwilligungen',
         documents: 'Dokumente', development: 'Entwicklung', meetings: 'Elterngespräche', forms: 'Beobachtungen', accidents: 'Unfälle',
         lifecycle: 'Abmeldung',
       },
@@ -3181,7 +3194,7 @@ export const de = {
     pdfsGroup: 'PDF-Vorlagen', pdfsGroupClash: 'PDF-Vorlagen (Beobachtungen)',
     blocks: {
       consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit (Allergien, Gesundheitshinweise, Medikamente, Kinderarzt, Krankenkasse, Masern …)',
-      contacts: 'Bezugspersonen und Abholberechtigte',
+      contacts: 'Bezugspersonen und Abholberechtigte', bank: 'Bankdaten',
     },
     hints: {
       otherType: 'wird unter ‚Sonstiges‘ einsortiert', noTemplate: 'keine passende Vorlage',
@@ -3193,12 +3206,12 @@ export const de = {
     ifsgOpen: (n: number) => (n === 1 ? 'Offene Meldung nach § 34 IfSG (Wiederzulassung steht aus)' : `${n} offene Meldungen nach § 34 IfSG (Wiederzulassung steht aus)`),
     presentToday: 'Das Kind ist heute eingestempelt und noch nicht ausgestempelt. Bitte zuerst „Geht“ stempeln, dann verschieben.',
     movedFromBadge: (facility: string) => `aus „${facility}“ übernommen`,
-    restricted: { confidential: 'vertraulich', infoForm: 'Infogespräch', confidentialNotes: 'vertraulich' },
+    restricted: { confidential: 'vertraulich', infoForm: 'Infogespräch', confidentialNotes: 'vertraulich', bank: 'nur mit dem Recht „Bankdaten“' },
     kinds: {
       master: 'Stammdaten', contactBan: 'Kontaktverbot', ifsgOpen: 'Offene Meldung nach § 34 IfSG', document: 'Dokument', form: 'Bogen', meeting: 'Elterngespräch',
       formPdf: 'Beobachtung (PDF)',
       consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit', contacts: 'Bezugspersonen und Abholberechtigte',
-      attendance: 'Anwesenheit', groupHistory: 'Gruppenverlauf', developmentDocs: 'Entwicklungsdokumentation (erledigt-Vermerke)',
+      bank: 'Bankdaten', attendance: 'Anwesenheit', groupHistory: 'Gruppenverlauf', developmentDocs: 'Entwicklungsdokumentation (erledigt-Vermerke)',
       ifsg: 'Meldungen nach § 34 IfSG', infoVisit: 'Infogespräch',
       group: 'Gruppe', careType: 'Betreuungsform', keyEducator: 'Bezugserzieher', plannedGroupChange: 'Geplanter Gruppenwechsel',
       futureSchool: 'Künftige Schule',

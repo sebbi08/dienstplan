@@ -46,7 +46,7 @@ export const PERMISSION_KEYS = [
   'employees.docs.contract', 'employees.docs.application', 'employees.docs.correspondence', 'employees.docs.measures', 'employees.docs.salary',
   'signRequests.manage',
   'children.view', 'children.ownAccount', 'children.planned', 'children.attendance', 'children.edit', 'children.confidential',
-  'children.manage',
+  'children.manage', 'children.bank',
   'children.schoolSettings', 'children.deleteArchived', 'children.moveFacility',
   'childForms.group', 'childForms.edit', 'childForms.manage', 'formTemplates.manage', 'printTemplates.view',
   'printTemplates.edit', 'printTemplates.global', 'talks.manage', 'talks.own', 'accidents.manage',
@@ -157,6 +157,9 @@ export const PERMISSIONS: readonly PermissionDef[] = [
     'Kinder abmelden, Archiv, Belegung, Gruppenwechsel, Schulkinder; Leitungsfelder (Geburtsort, Staatsangehörigkeit, Konfession …, „Familie“, Angaben zu den Eltern, Einschulung von Hand, '
     + 'Gesprächsnotiz, Plätze, Erledigt zurücknehmen)',
     { requires: ['children.view', 'children.edit'] }),
+  // The section „Bankdaten“ of the record (server/services/childBank.ts), like the staff's payroll data a right of its own;
+  // never at the tablet whoever unlocked it. Changing them needs children.edit as well.
+  def('children.bank', 'children', 'Bankdaten in der Kinderakte (Zahlweg, IBAN, Mandat)', { requires: ['children.view', 'children.ownAccount'] }),
   def('children.schoolSettings', 'children', 'Stichtag, automatische Abmeldung, Gruppe „für Schulkinder“',
     { requires: ['settings.facility'], ...fixed }),
   def('children.deleteArchived', 'children', 'Archivierte Akten löschen', { requires: ['children.manage'], ...fixed }),
@@ -260,7 +263,7 @@ export const ROLE_DEFAULTS: Record<'admin' | 'observer', PermissionKey[]> = {
     'employees.view', 'employees.edit', 'employees.sickness', 'employees.delete',
     'employees.personal', 'employees.docs.qualifications', 'employees.docs.required', 'signRequests.manage',
     'children.view', 'children.ownAccount', 'children.planned', 'children.attendance', 'children.edit',
-    'children.confidential', 'children.manage',
+    'children.confidential', 'children.manage', 'children.bank',
     'childForms.group', 'childForms.edit', 'childForms.manage', 'formTemplates.manage', 'printTemplates.view',
     'printTemplates.edit', 'talks.manage', 'talks.own', 'accidents.manage',
     'visits.manage', 'visits.applicants.view',

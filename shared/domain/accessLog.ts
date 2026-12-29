@@ -46,6 +46,7 @@ export const ACCESS_GROUP_LABELS: Record<AccessGroup, string> = {
 export const ACCESS_ACTIONS = [
   'child.open', 'child.change', 'child.create', 'child.import', 'child.print', 'child.document', 'child.form', 'child.formPdf',
   'child.accident', 'child.ifsg', 'child.note', 'child.move', 'child.delete', 'child.deleteOld', 'child.export', 'child.restrict',
+  'child.bank',
   'employee.open', 'employee.change', 'employee.create', 'employee.print', 'employee.document', 'employee.delete', 'employee.deleteOld',
   'employee.export', 'employee.restrict',
   'applicant.open', 'applicant.document', 'applicant.delete', 'applicant.export',
@@ -81,6 +82,8 @@ export const ACCESS_ACTION_LABELS: Record<AccessAction, string> = {
   'child.export': 'Datenexport erstellt',
   // Sperrvermerk (Art. 18 DSGVO, server/services/restrictions.ts): the detail says „gesetzt“, „geändert“ or „aufgehoben“.
   'child.restrict': 'Sperrvermerk (Verarbeitung eingeschränkt)',
+  // The section „Bankdaten“ opened, or (detail „IBAN angezeigt“, written every time) the full IBAN read – never a value.
+  'child.bank': 'Bankdaten eines Kindes geöffnet',
   'employee.open': 'Personalakte geöffnet',
   'employee.change': 'Personalakte geändert',
   'employee.create': 'Mitarbeiter angelegt',
@@ -150,7 +153,7 @@ export function accessGroupActions(group: AccessGroup): AccessAction[] {
  * deletions or the changes of access). A deletion or download inside one of them passes `always`.
  */
 export const DEDUPED_ACTIONS: ReadonlySet<AccessAction> = new Set<AccessAction>([
-  'child.open', 'child.change', 'child.document', 'child.form', 'child.formPdf', 'child.accident', 'child.ifsg', 'child.note',
+  'child.open', 'child.change', 'child.document', 'child.form', 'child.formPdf', 'child.accident', 'child.ifsg', 'child.note', 'child.bank',
   'employee.open', 'employee.change', 'employee.document', 'applicant.open', 'applicant.document',
   'list.childrenOverview', 'list.staffList', 'list.sickDays', 'list.accidentBook',
 ])

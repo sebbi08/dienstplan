@@ -96,11 +96,16 @@ describe('RF1: a Gruppenleitung works with the children of the own group', () =>
   let kidC: number
 
   const recordOf = (id: number) => getChild(db, admin, id, TODAY)
+  /** The master data as the forms of everyone but Leitung and Träger send it: without the protected values. */
+  const masterOf = (id: number) => {
+    const { birthPlace: _1, nationality: _2, secondNationality: _3, denomination: _4, originCountry: _5, livesWith: _6, registeredOn: _7, careRequest: _8, ...master } = recordOf(id).master
+    return master
+  }
   // Through the route guard's check (requireChildPermission(event, 'children.edit')), then the service's group rights.
   const save = (viewer: ChildViewer, id: number) =>
-    updateChildMaster(db, asChildEditor(viewer), 1, id, recordOf(id).master, TODAY, NOW)
+    updateChildMaster(db, asChildEditor(viewer), 1, id, masterOf(id), TODAY, NOW)
   const create = (viewer: ChildViewer, groupId: number) =>
-    createChild(db, asChildEditor(viewer), 1, { ...recordOf(kidA).master, lastName: 'Neu', groupId }, NOW)
+    createChild(db, asChildEditor(viewer), 1, { ...masterOf(kidA), lastName: 'Neu', groupId }, NOW)
   /** The account as its next request loads it (permissions and scopes). */
   const fresh = () => getActiveUser(db, lead.id, TODAY)!
 

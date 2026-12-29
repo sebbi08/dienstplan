@@ -3378,6 +3378,18 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     })))
   })
 
+  it('0189 adds an empty table for the Bankdaten, one row per child, gone with the record', () => {
+    const { db, sqlite } = databaseAt('0188')
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 1, 'Sonne', 'Mia', '2022-03-04', 'now')`)
+    const before = sqlite.prepare('SELECT * FROM children').all()
+    migrateThrough(db, '0189')
+    expect(sqlite.prepare('SELECT * FROM children').all()).toEqual(before)
+    expect(count(sqlite, 'child_bank_details')).toBe(0)
+    sqlite.exec(`INSERT INTO child_bank_details (child_id, iban, updated_at) VALUES (1, 'DE89370400440532013000', 'x')`)
+    sqlite.exec('DELETE FROM children WHERE id = 1')
+    expect(count(sqlite, 'child_bank_details')).toBe(0)
+  })
+
   it('0188 adds the other voluntary data, all empty, and keeps „Eltern sind“', () => {
     const { db, sqlite } = databaseAt('0187')
     sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, parents_status, created_at) VALUES (1, 1, 'Sonne', 'Mia', '2022-03-04', 'married', 'now');

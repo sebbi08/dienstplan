@@ -7,7 +7,7 @@ import type { IsoDate } from './types'
  * and copies of what the Träger ticked. These are the parts that are ticked as a whole („Blöcke“); documents, forms
  * and parent meetings are ticked one by one.
  */
-export const CHILD_MOVE_BLOCKS = ['consents', 'notes', 'accidents', 'health', 'contacts'] as const
+export const CHILD_MOVE_BLOCKS = ['consents', 'notes', 'accidents', 'health', 'contacts', 'bank'] as const
 export type ChildMoveBlock = typeof CHILD_MOVE_BLOCKS[number]
 
 /** What the Träger ticked; left out of the request = everything (the dialog ticks everything by default). */
@@ -47,6 +47,7 @@ export type ChildMoveHint = 'otherType' | 'noTemplate' | 'hiddenQuestions' | 'st
  * (children.confidential, „Vertrauliches öffnen“) or a Bogen of an info visit (childForms.manage); everyone else gets the
  * line without the label. `confidentialNotes` (the block „Notizen“, its confidential part): the whole line, count
  * included, only for readers with children.confidential – for everyone else the confidential notes do not exist.
+ * `bank` (the block „Bankdaten“): likewise only for readers with children.bank.
  * An open § 34 IfSG case (`ifsgOpen`) is stored with its count only, never with the disease.
  */
 export interface ChildMoveItem {
@@ -55,7 +56,7 @@ export interface ChildMoveItem {
   date?: IsoDate | null
   count?: number
   hint?: ChildMoveHint
-  restricted?: 'confidential' | 'infoForm' | 'confidentialNotes'
+  restricted?: 'confidential' | 'infoForm' | 'confidentialNotes' | 'bank'
 }
 
 /** The stored protocol of a move (child_moves.protocol), the same for both records. */

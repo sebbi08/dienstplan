@@ -43,7 +43,7 @@ export const BUNDLE_IDS = [
   'timeOwn', 'timeManage',
   'employeesView', 'employeesEdit', 'contractView', 'contractEdit', 'employeesDelete', 'talksManage',
   'personal', 'payrollSensitive', 'docsQualifications', 'docsRequired', 'docsOther', 'signRequests',
-  'childrenView', 'childrenAttendance', 'childrenEdit', 'childrenConfidential', 'childrenManage', 'childrenOwnAccount',
+  'childrenView', 'childrenAttendance', 'childrenEdit', 'childrenConfidential', 'childrenManage', 'childrenOwnAccount', 'childrenBank',
   'formsGroup', 'formsFill', 'formsManage', 'accidentsManage',
   'visitsManage', 'visitsApplicantsView',
   'teamMeetingsWrite', 'teamMeetingsRelease',
@@ -133,6 +133,9 @@ const SPECS: readonly Spec[] = [
   bundle('childrenManage', 'children', 'verwalten (Abmelden, Belegung, Archiv, Vormerkungen, Staatsangehörigkeit, Familie …)',
     ['children.manage', 'children.planned']),
   bundle('childrenOwnAccount', 'children', 'auch mit eigenem Zugang (nicht nur am Tablet)', ['children.ownAccount']),
+  // Since 2026-12-29. A role whose settings were stored before has no row for the switch, so it takes the default below
+  // (Leitung on, the others off; no migration).
+  bundle('childrenBank', 'children', 'Bankdaten ansehen und ändern (nie am Tablet)', ['children.bank']),
 
   bundle('formsGroup', 'forms', 'eigene Gruppe anlegen und ausfüllen (auch Entwicklungsgespräche)', ['childForms.group']),
   bundle('formsFill', 'forms', 'alle anlegen und ausfüllen', ['childForms.edit']),
@@ -270,6 +273,8 @@ export const BUNDLE_DEFAULTS: Record<RightsRole, readonly BundleId[]> = {
     // so it takes this default (no migration).
     'signRequests',
     'childrenView', 'childrenAttendance', 'childrenEdit', 'childrenManage', 'childrenOwnAccount',
+    // Since 2026-12-29: „Bankdaten“ (no migration, as for „Zum Unterschreiben senden“).
+    'childrenBank',
     // Since 2026-12-15, fixed (FIXED_BUNDLES): „Vertrauliches öffnen“.
     'childrenConfidential',
     'formsGroup', 'formsFill', 'formsManage', 'accidentsManage',
