@@ -41,7 +41,8 @@ import { developmentDocOf } from './reminders'
 import { guardAgainstLeaving, leavesAtNextRun, schoolCutoffOf } from './schoolChildren'
 import { schoolDistrictMatcher } from './schoolDistricts'
 
-const byName = (a: { lastName: string; firstName: string }, b: { lastName: string; firstName: string }) =>
+/** By last name, then first name, in German order. */
+export const byName = (a: { lastName: string; firstName: string }, b: { lastName: string; firstName: string }) =>
   a.lastName.localeCompare(b.lastName, 'de') || a.firstName.localeCompare(b.firstName, 'de')
 
 /** The facility's employees who can be a Bezugserzieher: they have not left (leaving today or later still counts). */
@@ -170,7 +171,11 @@ function healthOf(row: ChildRow): ChildHealthInput {
  * child the tablet hides from the viewer or of a group the viewer does not see (404 child_not_found).
  */
 export function readableChild(db: Db, viewer: ChildViewer, id: number, today: IsoDate): ChildRow {
-  const row = loadChild(db, viewer.facilityId, id)
+  return assertReadable(loadChild(db, viewer.facilityId, id), viewer, today)
+}
+
+/** The rule of readableChild for a record of the viewer's facility already read (lists of many children). */
+export function assertReadable(row: ChildRow, viewer: ChildViewer, today: IsoDate): ChildRow {
   if (childStatus(row, today) === 'archived' && !can(viewer.permissions, 'children.manage')) throw new ServiceError(404, 'child_not_found')
   if (hiddenFromViewer(row, viewer.visibility, today)) throw new ServiceError(404, 'child_not_found')
   assertGroupRight(viewer, row.groupId, 'read')

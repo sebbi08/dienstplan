@@ -13,19 +13,20 @@ import {
 } from '../../shared/domain/letterTexts'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
-  CareFeeDraftDto, CareFeeLetterDto, CareFeeLetterListItemDto, CareFeeSettingsDto, CareFeeVersionDto, CareFeeVersionInput, LetterSettingsDto,
-  LetterSettingsInput,
+  CareFeeBulkChildDto, CareFeeBulkListDto, CareFeeDraftDto, CareFeeLetterBatchDto, CareFeeLetterDto, CareFeeLetterListItemDto,
+  CareFeeSettingsDto, CareFeeVersionDto, CareFeeVersionInput, LetterSettingsDto, LetterSettingsInput,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
   careFeeLetters, careTypeFees, careTypes, childDocuments, childGroupChanges, childMoves, children, documentTypes, facilities,
-  facilityContacts, letterSettings, users,
+  facilityContacts, groups, letterSettings, users,
 } from '../db/schema'
 import { asChildManager, type ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
-import { assertNotRestricted } from '../lib/restriction'
+import type { ChildRow } from '../lib/childRecord'
+import { assertNotRestricted, mayChangeRestricted } from '../lib/restriction'
 import { assertCareType, listCareTypes } from './careTypes'
-import { readableChild } from './children'
+import { assertReadable, byName, readableChild } from './children'
 import { settleDocumentReview } from './documentReview'
 
 /**
@@ -207,12 +208,66 @@ export function letterLayoutOf(settings: LetterSettingsDto): LetterLayout {
 
 // ---- The letter of a child ----
 
-/** The child for a letter: whoever runs the Leitung's child pages, in the office, the record as the record page reads it. */
-function letterChild(db: Db, viewer: ChildViewer, childId: number, today: IsoDate) {
+/** Whoever runs the Leitung's child pages, in the office. */
+function assertLetterViewer(viewer: ChildViewer): void {
   if (viewer.onTablet) throw new ServiceError(403, 'forbidden')
   asChildManager(viewer)
+}
+
+/** The child for a letter, the record as the record page reads it. */
+function letterChild(db: Db, viewer: ChildViewer, childId: number, today: IsoDate) {
+  assertLetterViewer(viewer)
   return readableChild(db, viewer, childId, today)
 }
+
+/** Of the records already read those the viewer may read (letterChild for a list). */
+function readableOf(rows: ChildRow[], viewer: ChildViewer, today: IsoDate): ChildRow[] {
+  return rows.filter((row) => {
+    try {
+      return !!assertReadable(row, viewer, today)
+    }
+    catch (error) {
+      if (error instanceof ServiceError) return false
+      throw error
+    }
+  })
+}
+
+/**
+ * Everything the letters of these children of the facility for `year` are computed from, read once for all of them (the
+ * list for „Bescheinigungen drucken“ has up to some 150 children); a single letter reads it for its one child.
+ */
+function draftSource(db: Db, facilityId: number, rows: readonly ChildRow[], year: number) {
+  const ids = rows.map(row => row.id)
+  const typeIds = [...new Set(rows.flatMap(row => (row.careTypeId === null ? [] : [row.careTypeId])))]
+  const settings = getLetterSettings(db, facilityId)
+  // Oldest first, so the latest move of a record wins.
+  const movesIn = db.select({
+    childId: childMoves.toChildId, date: childMoves.date, facility: childMoves.fromFacilityName, fromChildId: childMoves.fromChildId,
+    fromFacilityId: childMoves.fromFacilityId,
+  }).from(childMoves).where(inArray(childMoves.toChildId, ids)).orderBy(asc(childMoves.id)).all()
+  const movesOut = db.select({ childId: childMoves.fromChildId, date: childMoves.date, facility: childMoves.toFacilityName })
+    .from(childMoves).where(inArray(childMoves.fromChildId, ids)).orderBy(asc(childMoves.id)).all()
+  const oldIds = movesIn.flatMap(move => (move.fromChildId === null ? [] : [move.fromChildId]))
+  return {
+    year, settings, template: settings.careFeeTexts ?? originalLetterTemplate(), layout: letterLayoutOf(settings), monthMode: careFeeMonthModeOf(db, facilityId),
+    careTypeNames: new Map(db.select({ id: careTypes.id, name: careTypes.name }).from(careTypes).where(inArray(careTypes.id, typeIds)).all()
+      .map(type => [type.id, type.name])),
+    versions: db.select().from(careTypeFees).where(inArray(careTypeFees.careTypeId, typeIds)).all(),
+    movedIn: new Map(movesIn.map(move => [move.childId, move])),
+    movedOut: new Map(movesOut.map(move => [move.childId, move])),
+    /** The leaving days of the old records of moved children (missing: the old record is deleted). */
+    oldLeftOn: new Map(db.select({ id: children.id, leftOn: children.leftOn }).from(children).where(inArray(children.id, oldIds)).all()
+      .map(row => [row.id, row.leftOn])),
+    modes: new Map(db.select({ id: facilities.id, mode: facilities.careFeeMonthMode }).from(facilities).all().map(row => [row.id, row.mode])),
+    careTypeChanges: db.select({ childId: childGroupChanges.childId, fromDate: childGroupChanges.fromDate }).from(childGroupChanges)
+      .where(and(inArray(childGroupChanges.childId, ids), eq(childGroupChanges.keepCareType, false), isNotNull(childGroupChanges.appliedAt))).all(),
+    // The newest letter of the year of each child (the last one wins).
+    letters: new Map(db.select().from(careFeeLetters).where(and(inArray(careFeeLetters.childId, ids), eq(careFeeLetters.year, year)))
+      .orderBy(asc(careFeeLetters.id)).all().map(letter => [letter.childId, letter])),
+  }
+}
+type DraftSource = ReturnType<typeof draftSource>
 
 /**
  * The computed letter of a child for `year` (children.manage, office; 404 child_not_found as the record): the period
@@ -220,7 +275,7 @@ function letterChild(db: Db, viewer: ChildViewer, childId: number, today: IsoDat
  * care_fee_period_invalid), the amounts by the child's Betreuungsform and the facility's month rule, the child word by
  * the record's „Geschlecht“ (childWordFor), the letter date today and the place and signer of the letter settings. The
  * address and the salutation come from the standard text (the facility's own or the original one), which goes with the
- * draft: the dialog words the letter from it.
+ * draft: the dialog words the letter from it. „Bescheinigungen drucken“ computes its letters the same way (draftOf).
  */
 export function careFeeDraft(
   db: Db, viewer: ChildViewer, childId: number, year: number, period: { from: IsoDate; to: IsoDate } | null, today: IsoDate,
@@ -229,45 +284,40 @@ export function careFeeDraft(
   if (period && (period.from > period.to || parseIsoDate(period.from).year !== year || parseIsoDate(period.to).year !== year)) {
     throw new ServiceError(400, 'care_fee_period_invalid')
   }
+  return draftOf(draftSource(db, viewer.facilityId, [child], year), child, period, today)
+}
+
+/** The computed letter of one child of `source`, dated `letterDate`. */
+function draftOf(source: DraftSource, child: ChildRow, period: { from: IsoDate; to: IsoDate } | null, letterDate: IsoDate): CareFeeDraftDto {
+  const { year, settings, template, monthMode } = source
   const defaultPeriod = defaultCareFeePeriod(year, child)
   const chosen = period ?? defaultPeriod
-  const careType = child.careTypeId === null ? null
-    : db.select({ name: careTypes.name }).from(careTypes).where(eq(careTypes.id, child.careTypeId)).get() ?? null
-  const versions = child.careTypeId === null ? []
-    : db.select().from(careTypeFees).where(eq(careTypeFees.careTypeId, child.careTypeId)).all()
-  const monthMode = careFeeMonthModeOf(db, viewer.facilityId)
+  const careTypeName = child.careTypeId === null ? null : source.careTypeNames.get(child.careTypeId) ?? null
+  const versions = source.versions.filter(version => version.careTypeId === child.careTypeId)
   // A move between facilities is no entry or exit: the month of the move is shared with the other record.
   const yearStart = `${year}-01-01`
   const yearEnd = `${year}-12-31`
   const inYear = (day: string | null) => day !== null && day >= yearStart && day <= yearEnd
-  const movedIn = db.select({
-    date: childMoves.date, facility: childMoves.fromFacilityName, fromChildId: childMoves.fromChildId, fromFacilityId: childMoves.fromFacilityId,
-  })
-    .from(childMoves).where(eq(childMoves.toChildId, childId)).orderBy(desc(childMoves.id)).get()
-  const movedOut = db.select({ date: childMoves.date, facility: childMoves.toFacilityName }).from(childMoves)
-    .where(eq(childMoves.fromChildId, childId)).orderBy(desc(childMoves.id)).get()
+  const movedIn = source.movedIn.get(child.id)
+  const movedOut = source.movedOut.get(child.id)
   // Only a move that ended a running stay is shared: the old record's last day is the day before the move (a child
   // that had left before is moved as it is, and its new record counts an ordinary entry). The old record deleted since:
   // shared, as moves are made.
-  const oldLeftOn = movedIn?.fromChildId == null ? undefined
-    : db.select({ leftOn: children.leftOn }).from(children).where(eq(children.id, movedIn.fromChildId)).get()?.leftOn
+  const oldLeftOn = movedIn?.fromChildId == null ? undefined : source.oldLeftOn.get(movedIn.fromChildId)
   const endedStay = oldLeftOn === undefined || (movedIn !== undefined && oldLeftOn === addDays(movedIn.date, -1))
   const moveIn = !!movedIn && !!chosen && chosen.from === movedIn.date && endedStay
   // The old facility counted its part of the month by its own rule (its current one; the own rule when it is gone).
-  const oldMode = movedIn?.fromFacilityId == null ? monthMode : careFeeMonthModeOf(db, movedIn.fromFacilityId)
+  const oldMode = movedIn?.fromFacilityId == null ? monthMode : source.modes.get(movedIn.fromFacilityId) ?? 'full'
   const calculation = chosen
     ? computeCareFees({ from: chosen.from, to: chosen.to, versions, mode: monthMode, moveIn, oldMode })
     : computeCareFees({ from: yearStart, to: `${year - 1}-12-31`, versions, mode: monthMode })
   // The app keeps no history of the Betreuungsform: hints that it changed in the year (to be confirmed again since a day
   // of the year, or a group change of the year that did not keep it).
-  const careTypeChanged = inYear(child.careTypeReviewSince) || db.select({ fromDate: childGroupChanges.fromDate }).from(childGroupChanges)
-    .where(and(eq(childGroupChanges.childId, childId), eq(childGroupChanges.keepCareType, false), isNotNull(childGroupChanges.appliedAt))).all()
-    .some(change => inYear(change.fromDate))
-  const settings = getLetterSettings(db, viewer.facilityId)
-  const template = settings.careFeeTexts ?? originalLetterTemplate()
+  const careTypeChanged = inYear(child.careTypeReviewSince)
+    || source.careTypeChanges.some(change => change.childId === child.id && inYear(change.fromDate))
   const letterChildData = { lastName: child.lastName, address: child.address }
   const values: CareFeeLetterContent = {
-    year, from: chosen?.from ?? `${year}-01-01`, to: chosen?.to ?? `${year}-12-31`, letterDate: today,
+    year, from: chosen?.from ?? `${year}-01-01`, to: chosen?.to ?? `${year}-12-31`, letterDate,
     address: '', salutation: '',
     childWord: childWordFor(child.gender), childFirstName: child.firstName, childBirthDate: child.birthDate,
     parentTotalCents: calculation.parentTotalCents, monthlyParentCents: calculation.monthlyParentCents,
@@ -280,16 +330,91 @@ export function careFeeDraft(
   const content: CareFeeLetterContent = {
     ...values, address: templateAddress(template, placeholders), salutation: templateText(template, 'salutation', placeholders),
   }
+  const existing = source.letters.get(child.id)
   return {
-    childId, year, careTypeName: careType?.name ?? null, monthMode, defaultPeriod, calculation, content,
+    childId: child.id, year, careTypeName, monthMode, defaultPeriod, calculation, content,
     warnings: {
-      noCareType: careType === null, noPeriod: chosen === null, missingMonths: careType === null ? [] : calculation.missingMonths,
+      noCareType: careTypeName === null, noPeriod: chosen === null, missingMonths: careTypeName === null ? [] : calculation.missingMonths,
       mixedMeals: calculation.mixedMeals, careTypeChanged,
       movedIn: movedIn && inYear(movedIn.date) ? { date: movedIn.date, facility: movedIn.facility } : null,
       movedOut: movedOut && inYear(movedOut.date) ? { date: movedOut.date, facility: movedOut.facility } : null,
     },
-    template, child: letterChildData, layout: letterLayoutOf(settings), existingLetter: existingLetterOf(db, childId, year),
+    template, child: letterChildData, layout: source.layout,
+    existingLetter: existing ? { id: existing.id, letterDate: existing.content.letterDate } : null,
   }
+}
+
+// ---- „Bescheinigungen drucken“: the letters of many children ----
+
+/** Whether the child was in the facility in `year` up to today: a Vormerkung never, a later entry not yet. */
+function thereIn(child: ChildRow, year: number, today: IsoDate): boolean {
+  const period = child.admissionStatus === 'waitlist' ? null : defaultCareFeePeriod(year, child)
+  return period !== null && period.from <= today
+}
+
+/**
+ * The children of the facility who were there in `year` – also those who have left or were moved since – by last and first
+ * name, each with its computed letter (the figures of careFeeDraft) and the letter of the year already printed
+ * (children.manage, office).
+ */
+export function careFeeBulkList(db: Db, viewer: ChildViewer, year: number, today: IsoDate): CareFeeBulkListDto {
+  assertLetterViewer(viewer)
+  const rows = readableOf(db.select().from(children).where(eq(children.facilityId, viewer.facilityId)).all(), viewer, today)
+    .filter(row => thereIn(row, year, today)).sort((a, b) => byName(a, b) || a.id - b.id)
+  const source = draftSource(db, viewer.facilityId, rows, year)
+  const groupRows = db.select({ id: groups.id, name: groups.name }).from(groups).where(eq(groups.facilityId, viewer.facilityId))
+    .orderBy(asc(groups.sortOrder), asc(groups.id)).all()
+  return {
+    year, template: source.template, layout: source.layout, groups: groupRows,
+    children: rows.map((row): CareFeeBulkChildDto => {
+      const { content, warnings, child } = draftOf(source, row, null, today)
+      const letter = source.letters.get(row.id)
+      return {
+        childId: row.id, lastName: row.lastName, firstName: row.firstName, groupId: row.groupId, leftOn: row.leftOn, content, warnings, child,
+        locked: row.restrictedOn !== null && !mayChangeRestricted(viewer.permissions),
+        letter: letter ? { id: letter.id, createdAt: letter.createdAt, documentId: letter.documentId, content: letter.content } : null,
+      }
+    }),
+  }
+}
+
+/** The letter of the child and year as it is now, for the bulk print (404 as the record). */
+export function existingCareFeeLetter(db: Db, viewer: ChildViewer, childId: number, year: number, now: Date = new Date()) {
+  const child = letterChild(db, viewer, childId, todayIso(now))
+  const letter = db.select({ id: careFeeLetters.id, documentId: careFeeLetters.documentId }).from(careFeeLetters)
+    .where(and(eq(careFeeLetters.childId, childId), eq(careFeeLetters.year, year))).orderBy(desc(careFeeLetters.id)).get()
+  return letter ? { ...letter, mayChange: child.restrictedOn === null || mayChangeRestricted(viewer.permissions) } : null
+}
+
+/**
+ * The computed letter stored as it is, dated `letterDate` (the bulk print): everything is computed here, nothing comes
+ * from the page but the child, the year and the day. 400 care_fee_not_in_year for a child who was not there.
+ */
+export function createComputedCareFeeLetter(
+  db: Db, viewer: ChildViewer, childId: number, input: { year: number; letterDate: IsoDate; replace: boolean }, now: Date = new Date(),
+): number {
+  const today = todayIso(now)
+  const child = letterChild(db, viewer, childId, today)
+  if (!thereIn(child, input.year, today)) throw new ServiceError(400, 'care_fee_not_in_year')
+  if (!isValidIsoDate(input.letterDate)) throw new ServiceError(400, 'care_fee_period_invalid')
+  const { content } = draftOf(draftSource(db, viewer.facilityId, [child], input.year), child, null, input.letterDate)
+  return createCareFeeLetter(db, viewer, childId, { ...content, replace: input.replace }, now)
+}
+
+/**
+ * The stored letters `ids` for their common print page, by last and first name; those the viewer may not read (another
+ * facility's) and deleted ones are only counted (`missing`), all of them: 404 care_fee_letter_not_found.
+ */
+export function careFeeLetterBatch(db: Db, viewer: ChildViewer, ids: readonly number[], now: Date = new Date()): CareFeeLetterBatchDto {
+  assertLetterViewer(viewer)
+  const wanted = [...new Set(ids)]
+  const rows = db.select({ letter: careFeeLetters, child: children }).from(careFeeLetters).innerJoin(children, eq(children.id, careFeeLetters.childId))
+    .where(and(inArray(careFeeLetters.id, wanted), eq(children.facilityId, viewer.facilityId))).all()
+  const readable = new Set(readableOf(rows.map(row => row.child), viewer, todayIso(now)).map(child => child.id))
+  const letters = rows.filter(row => readable.has(row.child.id)).sort((a, b) => byName(a.child, b.child) || a.child.id - b.child.id || a.letter.id - b.letter.id)
+    .map(({ letter }) => letterDto(letter))
+  if (!letters.length) throw new ServiceError(404, 'care_fee_letter_not_found')
+  return { letters, missing: wanted.length - letters.length }
 }
 
 /** The newest letter of the child for `year` (a new one replaces it after asking), or null. */
@@ -461,9 +586,12 @@ function loadLetter(db: Db, viewer: ChildViewer, id: number, today: IsoDate) {
 
 /** A printed letter for its print page. */
 export function getCareFeeLetter(db: Db, viewer: ChildViewer, id: number, now: Date = new Date()): CareFeeLetterDto {
-  const row = loadLetter(db, viewer, id, todayIso(now))
-  return { id: row.id, childId: row.childId, year: row.year, content: row.content, layout: row.layout, texts: row.texts ?? null, createdAt: row.createdAt }
+  return letterDto(loadLetter(db, viewer, id, todayIso(now)))
 }
+
+const letterDto = (row: typeof careFeeLetters.$inferSelect): CareFeeLetterDto => ({
+  id: row.id, childId: row.childId, year: row.year, content: row.content, layout: row.layout, texts: row.texts ?? null, createdAt: row.createdAt,
+})
 
 /** What the Zugriffsprotokoll says of a letter's print (also its later re-openings). */
 export const careFeeLetterLogDetail = (year: number) => `Betreuungskosten-Bescheinigung ${year}`

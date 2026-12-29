@@ -816,9 +816,32 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
 - **Ein Brief je Kind und Jahr**: Gibt es für das Jahr schon einen, fragt das Fenster („Ersetzen und drucken“); der
   alte Brief und seine PDF-Kopie werden dann gelöscht (ohne die Frage antwortet der Server 409
   `care_fee_letter_exists`). Gelöscht wird der alte erst, wenn der neue fertig ist; bricht der Server genau dazwischen ab,
-  stehen beide in der Liste, das nächste „Ersetzen“ räumt auf. Drucken zwei Personen gleichzeitig, gilt der spätere
-  Brief, die andere bekommt 409 `care_fee_letter_replaced`. Derselbe Brief bekommt nie eine zweite Kopie: wird sie neu erzeugt, ersetzt sie die Datei
+  stehen beide in der Liste, das nächste „Ersetzen“ räumt auf. Drucken zwei Personen gleichzeitig, kommt die zweite nach
+  der ersten dran und wird gefragt; wird ein Brief gelöscht, während er entsteht, antwortet der Server 409
+  `care_fee_letter_replaced`. Derselbe Brief bekommt nie eine zweite Kopie: wird sie neu erzeugt, ersetzt sie die Datei
   des vorhandenen Dokuments (`care_fee_letters.document_id`).
+- **Sammeldruck** (freigegeben 2026-12-29): Kinder → Bereich „Kinder“ → **„Bescheinigungen drucken“** (`/children/care-fees`;
+  children.manage, nur im Büro, das Tablet nie).
+  - Die Liste zeigt für ein Jahr (vorgewählt: letztes Jahr) alle Kinder der Einrichtung, die bis heute in dem Jahr da waren –
+    auch abgemeldete und verschobene, keine Vormerkungen – nach Nachname und Vorname, mit Gruppe, Zeitraum, Elternbeitrag
+    und Verpflegung. Die Zahlen rechnet derselbe Code wie im Fenster des Kindes (`draftOf`), gelesen in wenigen Abfragen
+    für alle zusammen. Gedruckt wird, was angehakt **und** in der Liste ist (Gruppenfilter).
+  - **Gelb „Bitte prüfen“** (keine Betreuungsform, Monate ohne Preis, Wechsel der Einrichtung, Betreuungsform geändert,
+    Verpflegung nicht das ganze Jahr enthalten, Text zu lang für eine Seite – das misst der Browser) ist anfangs nicht
+    angehakt. **„Brief öffnen“** öffnet das Fenster des Kindes; danach ist die Liste neu, die Auswahl bleibt.
+  - **„schon gedruckt am …“**: Der gespeicherte Brief wird unverändert noch einmal gedruckt (eine fehlende PDF-Kopie wird
+    nachgeholt). Nur mit **„neu berechnen“** je Kind wird er ersetzt, nach einer Rückfrage mit der Anzahl; „Alle
+    auswählen“ schaltet das nie ein. Bei einem Sperrvermerk druckt die Leitung nur den gespeicherten Brief.
+  - **Erstellen**: Die Seite schickt ein Kind nach dem anderen (`POST /api/care-fee-letters/batch`: Kind, Jahr, Briefdatum,
+    der zu ersetzende Brief – keine Beträge; der Server rechnet selbst) und zeigt „12 von 80 fertig“. Der Server erstellt
+    in der ganzen App immer nur einen Brief zur Zeit (`inTurn` in `server/lib/careFeeLetterPrint.ts`, auch aus dem
+    Fenster des Kindes). Jeder neue Brief bekommt seine PDF-Kopie und seine Einträge im Zugriffsprotokoll wie der einzelne.
+    Wer nicht geht (zu lang, nicht im Jahr da: 400 `care_fee_not_in_year`, Sperrvermerk …), hält die anderen nicht auf und
+    steht am Ende mit Grund da; **„Nur diese noch einmal versuchen“**. „Anhalten“ oder Verlassen der Seite hört nach dem
+    laufenden Kind auf. Erneut gestartet entsteht nichts doppelt: Ein vorhandener Brief wird genommen, wie er ist.
+  - **Drucken**: „Alle öffnen und drucken“ öffnet `/print/children/care-fees/batch?ids=…` – eine Seite je Kind in der
+    Reihenfolge der Liste, höchstens 300 Briefe je Seite (sonst mehrere Knöpfe); „PDF herunterladen“ gibt alle in einer Datei.
+    Jeder Brief zählt im Zugriffsprotokoll als Druck (zusammengefasst mit gleichen Einträgen der letzten 10 Minuten).
 - **Gedruckte Bescheinigungen** stehen unten im Fenster (Jahr, Zeitraum, Betrag, Briefdatum, wer, „ohne PDF-Kopie“) mit
   **„Öffnen“** (Druckseite) und **„Löschen“** (Leitung und Träger; bei einem Sperrvermerk nur der Träger; im
   Zugriffsprotokoll als „Kinderakte geändert“). Löschen nimmt die PDF-Kopie mit; umgekehrt löscht das Löschen der

@@ -5,7 +5,8 @@ import { chromium, type Browser, type BrowserContext, type BrowserContextOptions
  * /print/children incl. the observation forms /print/children/forms/<id>, the employee's own forms under
  * /print/my-forms, the team meetings /print/team-meetings/<id>) and under /admin/print (calendar, cash book, early closures, sick days, time, staff talk forms, emergency contacts).
  * „Kinderakte drucken“ (/print/children/record/<id>) may name its sections ("sections=master,contacts,…" in the sheet's
- * order, see shared/domain/childPrint.ts); without them it prints all.
+ * order, see shared/domain/childPrint.ts); without them it prints all. Several „Betreuungskosten-Bescheinigungen“
+ * (/print/children/care-fees/batch) name their letters ("ids=12,15,…", at most CARE_FEE_BATCH_MAX).
  * Who may see a page is still checked when it renders with the requester's cookies. The plan may name one group, the
  * year calendar also "none" (the people without a group); the list of accidents its filter (children or employees), the
  * § 34 IfSG list "open". The plan and the year calendar may add „Interne Termine mitdrucken“ ("internal=1", alone or
@@ -15,7 +16,7 @@ import { chromium, type Browser, type BrowserContext, type BrowserContextOptions
  * shows the same data, the plan route does not even receive it).
  */
 export const PDF_PATH =
-  /^\/(?:admin\/)?print\/[\w\-/]+(?:\?(?:group=(?:\d+|none)(?:&internal=1)?|internal=1|filter=(?:child|employee|open)))?$|^\/print\/\d{4}\/\d{1,2}\?(?:group=\d+&)?(?:internal=1&)?(?:hours=1|(?:hours=1&)?short=1)$|^\/print\/children\/record\/\d+\?sections=(?:master|contacts|health|consents|notes|school)(?:,(?:master|contacts|health|consents|notes|school)){0,5}$/
+  /^\/(?:admin\/)?print\/[\w\-/]+(?:\?(?:group=(?:\d+|none)(?:&internal=1)?|internal=1|filter=(?:child|employee|open)))?$|^\/print\/\d{4}\/\d{1,2}\?(?:group=\d+&)?(?:internal=1&)?(?:hours=1|(?:hours=1&)?short=1)$|^\/print\/children\/record\/\d+\?sections=(?:master|contacts|health|consents|notes|school)(?:,(?:master|contacts|health|consents|notes|school)){0,5}$|^\/print\/children\/care-fees\/batch\?ids=\d{1,9}(?:,\d{1,9}){0,299}$/
 
 /** The message of the error of a letter that does not fit on its page (renderPdf with `onePage`). */
 export const PDF_TOO_LONG = 'pdf_too_long'
@@ -31,8 +32,11 @@ let idleTimer: ReturnType<typeof setTimeout> | null = null
 let active = 0
 /** The browser is started on first use and closed again after a quiet minute, so it costs memory only briefly. */
 const IDLE_MS = 60_000
-/** The longest a PDF of the Datenauskunft may take; then the ZIP holds the Übersicht as HTML instead. */
-const HTML_PDF_TIMEOUT_MS = 120_000
+/**
+ * The longest a PDF may take. The Datenauskunft's ZIP then holds the Übersicht as HTML instead; a letter's PDF must end
+ * because the letters are made one after the other (server/lib/careFeeLetterPrint.ts): a hanging one would stop all.
+ */
+const PDF_TIMEOUT_MS = 120_000
 
 function useBrowser(): Promise<Browser> {
   if (idleTimer) clearTimeout(idleTimer)
@@ -87,18 +91,18 @@ async function inContext<T>(options: BrowserContextOptions, work: (context: Brow
  * Renders a self-contained HTML document as an A4 PDF with page numbers – the „Übersicht“ of the Datenauskunft
  * (server/services/dataExport.ts), built on the server from data the Träger may see. The page gets no cookies and no
  * origin, JavaScript is off and every request it would make is refused, so nothing in the data can load or run anything.
- * Fails after HTML_PDF_TIMEOUT_MS (the caller then keeps the HTML).
+ * Fails after PDF_TIMEOUT_MS (the caller then keeps the HTML).
  */
 export function renderHtmlPdf(html: string): Promise<Buffer> {
   return inContext({ javaScriptEnabled: false }, async (context) => {
     await context.route('**/*', route => route.abort())
     const page = await context.newPage()
-    await page.setContent(html, { waitUntil: 'load', timeout: HTML_PDF_TIMEOUT_MS })
+    await page.setContent(html, { waitUntil: 'load', timeout: PDF_TIMEOUT_MS })
     await page.emulateMedia({ media: 'print' })
     return await withTimeout(page.pdf({
       format: 'A4', printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
       footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#555">Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div>', tagged: true,
-    }), HTML_PDF_TIMEOUT_MS)
+    }), PDF_TIMEOUT_MS)
   })
 }
 
@@ -128,6 +132,6 @@ export function renderPdf(path: string, cookieHeader: string | undefined, option
       await sheet.waitFor({ state: 'attached', timeout: 10_000 })
       if (await sheet.getAttribute('data-letter-fit') === 'no') throw new Error(PDF_TOO_LONG)
     }
-    return await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true })
+    return await withTimeout(page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true }), PDF_TIMEOUT_MS)
   })
 }

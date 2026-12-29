@@ -2,13 +2,15 @@ import type { H3Event } from 'h3'
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { accessLog, childDocuments } from '../../server/db/schema'
+import { accessLog, childDocuments, children } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { createCareFeeVersion } from '../../server/services/careFees'
 import { createCareType } from '../../server/services/careTypes'
 import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
-import type { CareFeeDraftDto, CareFeeLetterCreatedDto, CareFeeLetterDto, CareFeeLetterListItemDto, SessionUser } from '../../shared/types/api'
+import type {
+  CareFeeBulkListDto, CareFeeBulkPrintedDto, CareFeeDraftDto, CareFeeLetterBatchDto, CareFeeLetterCreatedDto, CareFeeLetterDto, CareFeeLetterListItemDto, SessionUser,
+} from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addUser, createTestDb } from '../helpers/fixtures'
 
 /**
@@ -56,6 +58,9 @@ let settingsRoute: Handler
 let letterSettingsRoute: Handler
 let listRoute: Handler
 let deleteRoute: Handler
+let bulkListRoute: Handler
+let bulkPrintRoute: Handler
+let batchRoute: Handler
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
   for (const name of ['requireChildPermission', 'requirePermission', 'requireUser', 'childUnlockToken'] as const) vi.stubGlobal(name, auth[name])
@@ -66,6 +71,9 @@ beforeAll(async () => {
   letterSettingsRoute = (await import('../../server/api/letter-settings/index.put')).default as Handler
   listRoute = (await import('../../server/api/children/[id]/care-fee-letters.get')).default as Handler
   deleteRoute = (await import('../../server/api/care-fee-letters/[id].delete')).default as Handler
+  bulkListRoute = (await import('../../server/api/care-fee-letters/batch/children.get')).default as Handler
+  bulkPrintRoute = (await import('../../server/api/care-fee-letters/batch/index.post')).default as Handler
+  batchRoute = (await import('../../server/api/care-fee-letters/batch/index.get')).default as Handler
 }, 60_000)
 
 function eventOf(user: SessionUser, options: { id?: number; token?: string; query?: Record<string, string>; body?: unknown } = {}): H3Event {
@@ -189,14 +197,37 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
     expect(db.select().from(accessLog).all().filter(row => row.action === 'child.print')).toHaveLength(1)
   })
 
-  it('says so when somebody else replaced the letter while it was rendered', async () => {
-    let other: CareFeeLetterCreatedDto | null = null
-    renderPdf.mockImplementationOnce(async () => {
-      other = await letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, replace: true } })) as CareFeeLetterCreatedDto
+  it('says so when somebody deleted the letter while it was rendered', async () => {
+    renderPdf.mockImplementationOnce(async (path) => {
+      await deleteRoute(eventOf(leitung, { id: Number(path.split('/').at(-1)) }))
       return Buffer.from('%PDF-1.7\n%late\n')
     })
     expect(await refusal(() => letterRoute(eventOf(leitung, { id: childId, body: letterBody })))).toEqual({ status: 409, code: 'care_fee_letter_replaced' })
-    expect((await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]).map(letter => letter.id)).toEqual([other!.id])
+    expect(await listRoute(eventOf(leitung, { id: childId }))).toEqual([])
+  })
+
+  it('prints one letter at a time: two people printing the same year at once make one letter, the second is asked', async () => {
+    let rendering = 0
+    let most = 0
+    renderPdf.mockImplementation(async () => {
+      most = Math.max(most, ++rendering)
+      await new Promise(resolve => setTimeout(resolve, 5))
+      rendering--
+      return Buffer.from('%PDF-1.7\n')
+    })
+    try {
+      const other = addChild(db, 1, { firstName: 'Ole', lastName: 'Kern', entryDate: '2024-09-01' })
+      const [first, second] = await Promise.all([
+        letterRoute(eventOf(leitung, { id: childId, body: letterBody })), refusal(() => letterRoute(eventOf(leitung, { id: childId, body: letterBody }))),
+        letterRoute(eventOf(leitung, { id: other, body: letterBody })),
+      ])
+      expect(first).toMatchObject({ id: expect.any(Number) })
+      expect(second).toEqual({ status: 409, code: 'care_fee_letter_exists' })
+      expect(most).toBe(1)
+    }
+    finally {
+      renderPdf.mockImplementation(async () => Buffer.from('%PDF-1.7\n%letter\n'))
+    }
   })
 
   it('keeps the texts changed by hand; refuses too much text before anything is stored', async () => {
@@ -208,6 +239,113 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
       Array.from({ length: 101 }, () => ({ kind: 'text', text: 'x' })), [{ kind: 'text', text: 'x'.repeat(4001) }], [{ kind: 'text', text: { html: 'x' } }],
     ]) expect(await refusal(() => letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, replace: true, texts: { ...texts, lines } } })))).not.toBeNull()
     expect((await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]).map(entry => entry.id)).toEqual([created.id])
+  })
+
+  describe('„Bescheinigungen drucken“', () => {
+    const bulk = (id: number, more: Record<string, unknown> = {}, user = leitung) =>
+      bulkPrintRoute(eventOf(user, { body: { childId: id, year: 2025, letterDate: '2026-01-20', ...more } })) as Promise<CareFeeBulkPrintedDto>
+    const list = async (user = leitung) => (await bulkListRoute(eventOf(user, { query: { year: '2025' } })) as CareFeeBulkListDto).children
+    const letterOf = async (id: number) => await readRoute(eventOf(leitung, { id })) as CareFeeLetterDto
+    const logged = (action: string) => db.select().from(accessLog).all().filter(row => row.action === action)
+
+    it('makes a new letter with the server’s own figures, its PDF copy and one entry in the Zugriffsprotokoll', async () => {
+      // Amounts sent along are not read.
+      const made = await bulk(childId, { parentTotalCents: 1, content: { parentTotalCents: 1 } })
+      expect(made).toEqual({ id: expect.any(Number), documentId: expect.any(Number), created: true })
+      expect((await letterOf(made.id)).content).toMatchObject({ parentTotalCents: 610800, letterDate: '2026-01-20' })
+      expect((await letterOf(made.id)).texts!.find(line => line.kind === 'dateLine')!.text).toContain('20.01.2026')
+      expect(renderPdf).toHaveBeenCalledWith(`/print/children/care-fees/${made.id}`, 'session=abc', { onePage: true })
+      expect(db.select().from(childDocuments).all().map(row => [row.childId, row.title, row.documentDate])).toEqual([[childId, 'Betreuungskosten 2025', '2026-01-20']])
+      await batchRoute(eventOf(leitung, { query: { ids: String(made.id) } }))
+      expect(logged('child.print')).toEqual([expect.objectContaining({ subjectId: childId, objectId: made.id })])
+    })
+
+    it('makes nothing twice when repeated, also at the same time', async () => {
+      const [first, second] = await Promise.all([bulk(childId), bulk(childId)])
+      expect(first.created).toBe(true)
+      expect(second).toEqual({ ...first, created: false })
+      expect(await bulk(childId)).toEqual({ ...first, created: false })
+      expect(renderPdf).toHaveBeenCalledTimes(1)
+      expect(db.select().from(childDocuments).all()).toHaveLength(1)
+    })
+
+    it('prints a stored letter again unchanged, with its changes by hand', async () => {
+      const texts = { head: '', sender: '', foot: '', lines: [{ kind: 'text', text: 'Von Hand' }] }
+      const own = await letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, parentTotalCents: 5, texts } })) as CareFeeLetterCreatedDto
+      const before = await letterOf(own.id)
+      expect(await bulk(childId)).toEqual({ ...own, created: false })
+      expect(await letterOf(own.id)).toEqual(before)
+      expect((await list())[0]!.letter).toMatchObject({ id: own.id, content: { parentTotalCents: 5 } })
+      expect(logged('child.change')).toEqual([])
+    })
+
+    it('replaces only the letter named, once, also when the request is sent again', async () => {
+      const own = await letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, parentTotalCents: 5 } })) as CareFeeLetterCreatedDto
+      const made = await bulk(childId, { replaceLetterId: own.id })
+      expect(made.created).toBe(true)
+      expect((await letterOf(made.id)).content.parentTotalCents).toBe(610800)
+      expect(await bulk(childId, { replaceLetterId: own.id })).toEqual({ ...made, created: false })
+      expect(db.select().from(childDocuments).all().map(row => row.id)).toEqual([made.documentId])
+      expect(logged('child.change')).toEqual([expect.objectContaining({ objectId: own.id, detail: 'Betreuungskosten-Bescheinigung 2025 ersetzt' })])
+    })
+
+    it('makes the missing PDF copy of a letter already printed', async () => {
+      renderPdf.mockRejectedValueOnce(new Error('no browser'))
+      const first = await bulk(childId)
+      expect(first).toMatchObject({ documentId: null, created: true })
+      expect(await bulk(childId)).toEqual({ id: first.id, documentId: expect.any(Number), created: false })
+    })
+
+    it('refuses one child without touching the others: too long, not there in the year, a Sperrvermerk', async () => {
+      const other = addChild(db, 1, { firstName: 'Ole', lastName: 'Kern', entryDate: '2024-09-01' })
+      const kept = await letterRoute(eventOf(leitung, { id: childId, body: letterBody })) as CareFeeLetterCreatedDto
+      renderPdf.mockRejectedValueOnce(new Error('pdf_too_long'))
+      expect(await refusal(() => bulk(childId, { replaceLetterId: kept.id }))).toEqual({ status: 400, code: 'care_fee_letter_too_long' })
+      expect((await bulk(other)).created).toBe(true)
+      expect((await list()).map(child => [child.lastName, child.letter?.id === kept.id])).toEqual([['Kern', false], ['Sonne', true]])
+      const late = addChild(db, 1, { lastName: 'Spät', entryDate: '2026-01-01' })
+      expect(await refusal(() => bulk(late))).toEqual({ status: 400, code: 'care_fee_not_in_year' })
+      db.update(children).set({ restrictedOn: '2026-01-01', restrictedBy: 'Träger' }).run()
+      expect(await refusal(() => bulk(childId, { replaceLetterId: kept.id }))).toEqual({ status: 409, code: 'child_restricted' })
+      // Printed again it may be; the Träger makes a new one.
+      expect(await bulk(childId)).toMatchObject({ id: kept.id, created: false })
+      expect((await list()).map(child => child.locked)).toEqual([true, true])
+      const traeger = addUser(db, 'traeger', 'provider')
+      expect((await list(traeger)).map(child => child.locked)).toEqual([false, false])
+      expect(await bulk(childId, { replaceLetterId: kept.id }, traeger)).toMatchObject({ created: true })
+    })
+
+    it('gives the letters of the common page sorted by name, each logged; deleted and foreign ones are only counted', async () => {
+      const zoe = addChild(db, 1, { firstName: 'Zoe', lastName: 'Ärmel', entryDate: '2024-09-01' })
+      const ada = addChild(db, 1, { firstName: 'Ada', lastName: 'Sonne', entryDate: '2024-09-01', leftOn: '2025-06-30' })
+      const ids = [(await bulk(childId)).id, (await bulk(zoe)).id, (await bulk(ada)).id]
+      const other = addFacility(db, 'Krippe')
+      const foreignLeitung = addUser(db, 'leitung2', 'admin', null, other)
+      const foreign = await bulk(addChild(db, other, { entryDate: '2024-09-01' }), {}, foreignLeitung)
+      db.delete(accessLog).run()
+      const batch = await batchRoute(eventOf(leitung, { query: { ids: [...ids, ids[0], foreign.id, 9999].join(',') } })) as CareFeeLetterBatchDto
+      expect(batch.letters.map(letter => letter.childId)).toEqual([zoe, ada, childId])
+      expect(batch.missing).toBe(2)
+      expect(logged('child.print').map(row => row.subjectId)).toEqual([zoe, ada, childId])
+      expect(await refusal(() => batchRoute(eventOf(leitung, { query: { ids: String(foreign.id) } })))).toEqual({ status: 404, code: 'care_fee_letter_not_found' })
+      expect(await refusal(() => bulk(addChild(db, other)))).toEqual({ status: 404, code: 'child_not_found' })
+      for (const bad of ['', 'x', '1,,2', Array.from({ length: 301 }, () => 1).join(',')]) expect(await refusal(() => batchRoute(eventOf(leitung, { query: { ids: bad } }))), bad).not.toBeNull()
+    })
+
+    it('is for Leitung and Träger in the office only', async () => {
+      const made = await bulk(childId)
+      const lea = addEmployee(db, 'Lea')
+      addUser(db, 'lea', 'admin', lea)
+      setPin(db, 1, lea, '111111')
+      const token = unlockChildren(db, { id: tablet.id, facilityId: 1 }, lea, '111111').token
+      const lead = addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina'))
+      for (const [user, options] of [[lead, {}], [tablet, {}], [tablet, { token }]] as const) {
+        for (const run of [
+          () => bulkListRoute(eventOf(user, { ...options, query: { year: '2025' } })), () => batchRoute(eventOf(user, { ...options, query: { ids: String(made.id) } })),
+          () => bulkPrintRoute(eventOf(user, { ...options, body: { childId, year: 2025, letterDate: '2026-01-20' } })),
+        ]) expect(await refusal(run)).toEqual({ status: 403, code: 'forbidden' })
+      }
+    })
   })
 
   it('refuses a Mitarbeiter account and a Gruppenleitung', async () => {

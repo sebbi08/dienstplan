@@ -7,6 +7,7 @@ import { EVENT_VISIBILITIES } from '../shared/domain/calendarEvents'
 import {
   CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, OVERVIEW_FIELD_KEYS, SHEET_COLUMNS_MAX, SHEET_NAME_MAX,
 } from '../shared/domain/childConsents'
+import { CARE_FEE_BATCH_MAX } from '../shared/domain/careFeeBulk'
 import { CHILD_IMPORT_LIMITS } from '../shared/domain/childImport'
 import { CHILD_GENDERS } from '../shared/domain/children'
 import { CHILD_MOVE_BLOCKS } from '../shared/domain/childMoves'
@@ -523,7 +524,8 @@ export const leaveEntryRemovalQuery = z.object({
   from: isoDate, to: isoDate, kind: absenceEntryKind,
   timed: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
 })
-export const pdfQuery = z.object({ path: z.string().max(200), name: z.string().regex(/^[\w.-]{1,80}$/) })
+// Long only for the common print page of many letters (its ids); PDF_PATH names every other query.
+export const pdfQuery = z.object({ path: z.string().max(3000), name: z.string().regex(/^[\w.-]{1,80}$/) })
 /** „Kinderakte drucken“: `?sections=master,contacts,…` (shared/domain/childPrint.ts); left out = every section. */
 export const childPrintQuery = z.object({ sections: z.string().max(200).optional() }).transform((query, context) => {
   const sections = parseChildPrintSections(query.sections)
@@ -1508,6 +1510,17 @@ export const careFeeLetterSchema = z.object({
   place: letterText, signer: letterText, replace: z.boolean().optional(),
   // The final texts (a page still open from before them sends none: the server words the letter from the values).
   texts: z.object({ head: z.string().max(4000), sender: z.string().max(4000), foot: z.string().max(4000), lines: letterLines }).optional(),
+})
+/** „Bescheinigungen drucken“: the year of the list; one child to print; the letters of the common print page. */
+export const careFeeBulkQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) })
+export const careFeeBulkPrintSchema = z.object({
+  childId: z.number().int().positive(), year: z.number().int().min(2000).max(2100), letterDate: isoDate,
+  // The letter that „neu berechnen“ replaces; left out, one already printed stays as it is.
+  replaceLetterId: z.number().int().positive().nullish(),
+})
+export const careFeeBatchQuery = z.object({
+  ids: z.string().max(3000).regex(/^\d{1,9}(?:,\d{1,9})*$/).transform(ids => ids.split(',').map(Number))
+    .refine(ids => ids.length <= CARE_FEE_BATCH_MAX),
 })
 /**
  * „Kinder übernehmen“: the ticked sheets as read from the file – each its table and the field of each column (null =

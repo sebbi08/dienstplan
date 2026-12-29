@@ -176,6 +176,11 @@ const td = 'px-3 py-2'
       <h1 class="text-xl font-semibold">{{ de.children.title }}</h1>
       <!-- The planned tab has its own buttons for creating. -->
       <div v-if="canCreate && tab !== 'planned'" class="ml-auto flex flex-wrap justify-end gap-2">
+        <!-- The parents' yearly „Betreuungskosten-Bescheinigungen“ of many children: Leitung and Träger in the office only. -->
+        <UButton
+          v-if="area === 'children' && isLeader && !onTablet" class="min-h-11" size="md" color="neutral" variant="outline" icon="i-lucide-printer"
+          :label="de.careFees.bulk.button" to="/children/care-fees"
+        />
         <!-- Many children at once from an Excel list: Leitung and Träger in the office only (the server checks it again). -->
         <UButton
           v-if="isLeader && !onTablet" class="min-h-11" size="md" color="neutral" variant="outline" icon="i-lucide-file-spreadsheet"

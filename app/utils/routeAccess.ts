@@ -16,13 +16,14 @@ export const isTabletChildPrintPath = (path: string): boolean =>
  * The child pages (list, record, new child …) and the Bögen's printouts; the tablet shows them only while a person has
  * unlocked it.
  */
-// The info visits (/children/info-visits/…) are no child records, and „Kinder übernehmen“ (/children/import) is for the
-// office: never at the tablet (their routes are for accounts).
+// The info visits (/children/info-visits/…) are no child records, „Kinder übernehmen“ (/children/import) and
+// „Bescheinigungen drucken“ (/children/care-fees) are for the office: never at the tablet (their routes are for accounts).
 // (Compared without case: the router opens /children/IMPORT as the same page.)
 export const isChildPagePath = (path: string): boolean => {
   const lower = path.toLowerCase()
   return ((path === '/children' || path.startsWith('/children/')) && !lower.startsWith('/children/info-visits')
-    && lower !== '/children/import' && !lower.startsWith('/children/import/'))
+    && lower !== '/children/import' && !lower.startsWith('/children/import/')
+    && lower !== '/children/care-fees' && !lower.startsWith('/children/care-fees/'))
   || isTabletChildPrintPath(path)
 }
 
@@ -86,6 +87,8 @@ const PAGE_PERMISSIONS: readonly [prefix: string, key: PermissionKey | readonly 
   ['/children/info-visits', 'visits.manage'],
   // „Kinder übernehmen“ (an Excel list): Leitung and Träger in the office, like its routes (children.manage, office only).
   ['/children/import', 'children.manage'],
+  // „Bescheinigungen drucken“ (Betreuungskosten of many children): likewise.
+  ['/children/care-fees', 'children.manage'],
   ['/children', 'children.ownAccount'],
   // A printed „Betreuungskosten-Bescheinigung“: Leitung and Träger (the Leitung's child pages), like the letter's routes.
   ['/print/children/care-fees', 'children.manage'],

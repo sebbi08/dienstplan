@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
 import {
   careFeeLetters, careTypeFees, childDocuments, childGroupChanges, childMoves, children, documentTypes, facilities, facilityContacts,
 } from '../../server/db/schema'
 import {
-  careFeeDraft, careFeeSettings, createCareFeeLetter, createCareFeeVersion, deleteCareFeeLetter, deleteCareFeeVersion, discardCareFeeLetter,
+  careFeeBulkList, careFeeDraft, careFeeSettings, createCareFeeLetter, createCareFeeVersion, deleteCareFeeLetter, deleteCareFeeVersion, discardCareFeeLetter,
   getCareFeeLetter, getLetterSettings, listCareFeeLetters, replaceEarlierLetters, saveLetterSettings, setCareFeeMonthMode, storeCareFeeLetterPdf, updateCareFeeVersion,
   type CareFeeLetterInput,
 } from '../../server/services/careFees'
@@ -13,7 +13,7 @@ import { createCareType, deleteCareType } from '../../server/services/careTypes'
 import { finalLetter, oldLetterLines, originalLetterTemplate, startLetterEntries, type LetterTemplateLine } from '../../shared/domain/letterTexts'
 import { ServiceError } from '../../server/lib/errors'
 import type { LetterSettingsInput, SessionUser } from '../../shared/types/api'
-import { addChild, addEmployee, addFacility, addUser, asChildViewer, createTestDb, errorCode } from '../helpers/fixtures'
+import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, errorCode } from '../helpers/fixtures'
 
 const fee = (validFrom: string, parentFeeCents: number, mealFeeCents = 0, mealsIncluded = true) =>
   ({ validFrom, parentFeeCents, mealFeeCents, mealsIncluded })
@@ -497,6 +497,70 @@ describe('the letter of a child', () => {
     db.update(children).set({ restrictedOn: '2026-01-01', restrictedBy: 'Träger' }).where(eq(children.id, childId)).run()
     expect(errorCode(() => deleteCareFeeLetter(db, viewer, kept, NOW))).toBe('child_restricted')
     expect(deleteCareFeeLetter(db, asChildViewer(addUser(db, 'traeger', 'provider')), kept, NOW).year).toBe(2025)
+  })
+
+  it('lists the children of a year for „Bescheinigungen drucken“ with the figures of the single letter', () => {
+    const viewer = asChildViewer(leitung)
+    const other = addFacility(db, 'Kita Mond')
+    const group = addGroup(db, 1, 'Sonnen')
+    const meals = createCareType(db, 1, { name: 'Krippe', start: 420, end: 960 }).id
+    createCareFeeVersion(db, 1, meals, fee('2024-09-01', 40900, 10000, false))
+    createCareFeeVersion(db, 1, meals, fee('2025-09-01', 50900, 10000, true))
+    const mixed = addChild(db, 1, { lastName: 'Kern', entryDate: '2024-01-01', careTypeId: meals, groupId: group })
+    const left = addChild(db, 1, { lastName: 'Ähre', entryDate: '2023-09-01', leftOn: '2025-07-10', careTypeId })
+    const noType = addChild(db, 1, { lastName: 'Ohne', entryDate: '2025-09-22' })
+    // Moved in from and moved away to the other facility within the year.
+    const old = addChild(db, other, { lastName: 'Sonne', entryDate: '2024-09-01', leftOn: '2025-03-19' })
+    setCareFeeMonthMode(db, other, 'daily')
+    db.update(children).set({ facilitySince: '2025-03-20' }).where(eq(children.id, childId)).run()
+    const gone = addChild(db, 1, { lastName: 'Weg', entryDate: '2024-09-01', leftOn: '2025-04-30', careTypeId })
+    const move = { fromFacilityName: 'Kita Mond', toFacilityName: 'Kita Mond', childName: 'x', birthDate: '2023-08-22', protocol: '', createdAt: '2025-03-20T08:00:00Z' }
+    db.insert(childMoves).values([
+      { ...move, fromChildId: old, toChildId: childId, fromFacilityId: other, toFacilityId: 1, date: '2025-03-20' },
+      { ...move, fromChildId: gone, toChildId: null, fromFacilityId: 1, toFacilityId: other, date: '2025-05-01' },
+    ]).run()
+    db.insert(childGroupChanges).values({ childId: left, groupId: null, fromDate: '2025-02-01', keepCareType: false, appliedAt: '2025-02-01T03:00:00Z', createdAt: '2025-01-01T10:00:00Z' }).run()
+    // Not there in 2025: left before, enters later, only on the Vormerkliste.
+    addChild(db, 1, { lastName: 'Früher', entryDate: '2020-09-01', leftOn: '2024-12-31' })
+    addChild(db, 1, { lastName: 'Später', entryDate: '2026-01-01' })
+    addChild(db, 1, { lastName: 'Liste', entryDate: '2025-01-01', admissionStatus: 'waitlist' })
+
+    const list = careFeeBulkList(db, viewer, 2025, '2026-01-15')
+    expect(list.children.map(child => child.childId)).toEqual([left, mixed, noType, childId, gone])
+    for (const child of list.children) {
+      const single = draft(child.childId)
+      expect(child).toMatchObject({ content: single.content, warnings: single.warnings, child: single.child })
+      expect({ template: list.template, layout: list.layout }).toEqual({ template: single.template, layout: single.layout })
+    }
+    const of = (id: number) => list.children.find(child => child.childId === id)!
+    expect(of(mixed)).toMatchObject({ groupId: group, warnings: { mixedMeals: true }, content: { mealTotalCents: 80000 } })
+    expect(of(left)).toMatchObject({ leftOn: '2025-07-10', warnings: { careTypeChanged: true }, content: { to: '2025-07-10' } })
+    expect(of(noType).warnings.noCareType).toBe(true)
+    expect(of(childId).warnings.movedIn).toEqual({ date: '2025-03-20', facility: 'Kita Mond' })
+    expect(of(gone).warnings.movedOut).toEqual({ date: '2025-05-01', facility: 'Kita Mond' })
+    expect(list.groups).toEqual([{ id: group, name: 'Sonnen' }])
+    // A child that enters later this year has not been there yet.
+    expect(careFeeBulkList(db, viewer, 2026, '2025-12-31').children).toEqual([])
+    expect(careFeeBulkList(db, viewer, 1999, '2026-01-15').children).toEqual([])
+    expect(errorCode(() => careFeeBulkList(db, { ...viewer, onTablet: true }, 2025, '2026-01-15'))).toBe('forbidden')
+    expect(errorCode(() => careFeeBulkList(db, asChildViewer(addUser(db, 'mia', 'observer', addEmployee(db, 'Mia'))), 2025, '2026-01-15'))).toBe('forbidden')
+  })
+
+  it('reads the list with the same number of queries however many children there are', () => {
+    const viewer = asChildViewer(leitung)
+    const client = (db as unknown as { $client: { prepare: (sql: string) => unknown } }).$client
+    const queries = () => {
+      const spy = vi.spyOn(client, 'prepare')
+      careFeeBulkList(db, viewer, 2025, '2026-01-15')
+      const calls = spy.mock.calls.length
+      spy.mockRestore()
+      return calls
+    }
+    const one = queries()
+    for (let index = 0; index < 150; index++) addChild(db, 1, { lastName: `Kind ${index}`, entryDate: '2024-09-01', careTypeId })
+    expect(one).toBeGreaterThan(0)
+    expect(queries()).toBe(one)
+    expect(careFeeBulkList(db, viewer, 2025, '2026-01-15').children).toHaveLength(151)
   })
 
   it('goes with the child record', () => {

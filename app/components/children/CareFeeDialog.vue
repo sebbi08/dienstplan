@@ -19,14 +19,16 @@ import { formatDate } from '~/utils/format'
  * and opens the print page in a new tab; a letter of the same year is replaced after asking (one per year). Below, the
  * printed letters of the child: open again, or delete with their PDF copy.
  */
-const props = defineProps<{ childId: number }>()
+/** `startYear`: the year it opens with („Bescheinigungen drucken“); left out, last year. */
+const props = defineProps<{ childId: number; startYear?: number }>()
 const open = defineModel<boolean>('open', { required: true })
 const t = de.careFees.dialog
 const toast = useToast()
 const confirm = useConfirm()
 
 const thisYear = parseIsoDate(todayIso()).year
-const year = ref(thisYear - 1)
+const firstYear = () => props.startYear ?? thisYear - 1
+const year = ref(firstYear())
 const yearItems = Array.from({ length: 8 }, (_, index) => thisYear - 6 + index).map(value => ({ label: String(value), value }))
 const draft = ref<CareFeeDraftDto | null>(null)
 const loadError = ref<unknown>(null)
@@ -111,14 +113,14 @@ async function load(period: { from: string; to: string } | null = null) {
     loading.value = false
   }
 }
-// Each opening starts with last year's computed letter.
+// Each opening starts with the computed letter of the first year.
 watch(open, (value) => {
   if (!value) return
   entries.value = []
   draft.value = null
   // A changed year loads by its own watcher.
   loadLetters()
-  if (year.value !== thisYear - 1) year.value = thisYear - 1
+  if (year.value !== firstYear()) year.value = firstYear()
   else load()
 }, { immediate: true })
 watch(year, () => { if (open.value) load() })

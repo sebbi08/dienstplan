@@ -6588,6 +6588,44 @@ export interface CareFeeLetterCreatedDto {
   documentId: number | null
 }
 
+/**
+ * „Bescheinigungen drucken“: the children who were in the facility in the year, by name, each with its computed letter;
+ * the standard text and Kopf/Fußzeile are the same for all (the page checks with them whether each letter fits on its page).
+ */
+export interface CareFeeBulkListDto {
+  year: number
+  template: LetterTemplateLine[]
+  layout: LetterLayout
+  groups: { id: number; name: string }[]
+  children: CareFeeBulkChildDto[]
+}
+export interface CareFeeBulkChildDto {
+  childId: number
+  lastName: string
+  firstName: string
+  groupId: number | null
+  leftOn: IsoDate | null
+  /** The computed letter (dated today) and its warnings, as in the letter's dialog. */
+  content: CareFeeLetterContent
+  warnings: CareFeeDraftDto['warnings']
+  child: LetterChild
+  /** A Sperrvermerk, and the viewer is not the Träger: no new letter, one already printed can be printed again. */
+  locked: boolean
+  /** The letter of the year already printed, or null. */
+  letter: { id: number; createdAt: string; documentId: number | null; content: CareFeeLetterContent } | null
+}
+/** POST /api/care-fee-letters/batch, one child: `created` false = the letter already printed, unchanged. */
+export interface CareFeeBulkPrintedDto {
+  id: number
+  documentId: number | null
+  created: boolean
+}
+/** Several printed letters for their common print page; `missing`: ids that are deleted or not the viewer's to read. */
+export interface CareFeeLetterBatchDto {
+  letters: CareFeeLetterDto[]
+  missing: number
+}
+
 /** A printed letter for its print page. */
 export interface CareFeeLetterDto {
   id: number

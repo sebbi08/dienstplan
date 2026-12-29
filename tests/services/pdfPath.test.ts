@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PDF_PATH } from '../../server/utils/pdf'
+import { CARE_FEE_BATCH_MAX } from '../../shared/domain/careFeeBulk'
 
 describe('PDF_PATH (print views that may be rendered as PDF)', () => {
   it.each([
@@ -52,11 +53,16 @@ describe('PDF_PATH (print views that may be rendered as PDF)', () => {
     '/print/children/record/12?sections=master',
     '/print/children/record/12?sections=master,contacts,health,consents,notes,school',
     '/print/children/record/12?sections=contacts,school',
+    // „Bescheinigungen drucken“: the letters by id, at most 300 (CARE_FEE_BATCH_MAX).
+    '/print/children/care-fees/batch?ids=12',
+    `/print/children/care-fees/batch?ids=${Array.from({ length: CARE_FEE_BATCH_MAX }, (_, index) => index + 1).join(',')}`,
   ])('accepts %s', (path) => {
     expect(PDF_PATH.test(path)).toBe(true)
   })
 
   it.each([
+    '/print/children/care-fees/batch?ids=', '/print/children/care-fees/batch?ids=1,,2', '/print/children/care-fees/batch?ids=1&x=2', '/print/children/care-fees/12?ids=1',
+    `/print/children/care-fees/batch?ids=${Array.from({ length: CARE_FEE_BATCH_MAX + 1 }, () => 1).join(',')}`,
     '/print/2026/10?group=3&x',
     '/print/2026/10?group=3&group=4',
     '/print/2026/10?group=',

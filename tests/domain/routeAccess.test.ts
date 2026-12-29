@@ -59,6 +59,8 @@ const OFFICE = [
   '/admin/employees/applicants/1', '/children/info-visits/1', '/admin/forms',
   // „Kinder übernehmen“ from an Excel list (children.manage; never at the tablet, also not unlocked).
   '/children/import',
+  // „Bescheinigungen drucken“ and its common print page (children.manage, office).
+  '/children/care-fees', '/print/children/care-fees/batch',
   '/admin/leave-planning', '/admin/print/accidents/2026', '/admin/print/bem-invitation/1', '/admin/print/calendar/2026', '/admin/print/cash/1/2026/10', '/admin/print/early-closures/2026',
   '/admin/print/leave-forfeit/2026', '/admin/print/leave-list/2026/1',
   '/admin/print/emergency-contacts', '/admin/print/form-templates/1', '/admin/print/forms/1', '/admin/print/forms/compare/1/1',
@@ -206,6 +208,11 @@ describe('route access per role (unchanged by the permissions)', () => {
     expect(isChildPagePath('/children/IMPORT')).toBe(false)
     expect(tabletMayOpen('/children/import')).toBe(false)
     expect(accountRedirect('/children/import', viewerOf('group_lead'))).toBe('/')
+    // „Bescheinigungen drucken“: likewise.
+    expect(pageKeys('/children/care-fees')).toEqual(['children.manage'])
+    expect(isChildPagePath('/children/care-fees')).toBe(false)
+    expect(tabletMayOpen('/children/care-fees')).toBe(false)
+    expect(accountRedirect('/print/children/care-fees/batch', viewerOf('group_lead'))).toBe('/')
     expect(pageKeys('/')).toEqual([])
   })
 
