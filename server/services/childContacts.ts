@@ -1,4 +1,5 @@
 import { asc, eq, max } from 'drizzle-orm'
+import { isEmailAddress } from '../../shared/domain/contacts'
 import type { IsoDate } from '../../shared/domain/types'
 import type { ChildContactDto, ChildContactInput } from '../../shared/types/api'
 import type { Db } from '../db/client'
@@ -13,7 +14,7 @@ type ContactRow = typeof childContacts.$inferSelect
 function toDto(row: ContactRow): ChildContactDto {
   return {
     id: row.id, name: row.name, relation: row.relation, phoneHome: row.phoneHome, phoneMobile: row.phoneMobile,
-    phoneWork: row.phoneWork, isGuardian: row.isGuardian, mayPickUp: row.mayPickUp, emergencyRank: row.emergencyRank,
+    phoneWork: row.phoneWork, email: row.email, isGuardian: row.isGuardian, mayPickUp: row.mayPickUp, emergencyRank: row.emergencyRank,
     contactBan: row.contactBan, contactBanNote: row.contactBanNote, note: row.note,
   }
 }
@@ -24,7 +25,7 @@ export function listContacts(db: Db, childId: number): ChildContactDto[] {
     .orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all().map(toDto)
 }
 
-/** Trimmed values; a name is required, and a banned person is neither a pick-up nor an emergency contact and has a reason. */
+/** Trimmed values; a name is required, an e-mail address must be one (left out: as stored), and a banned person is neither a pick-up nor an emergency contact and has a reason. */
 function checkedContact(input: ChildContactInput): ChildContactInput {
   const checked = {
     ...input,
@@ -33,10 +34,12 @@ function checkedContact(input: ChildContactInput): ChildContactInput {
     phoneHome: input.phoneHome.trim(),
     phoneMobile: input.phoneMobile.trim(),
     phoneWork: input.phoneWork.trim(),
+    ...(input.email !== undefined && { email: input.email.trim() }),
     contactBanNote: input.contactBanNote.trim(),
     note: input.note.trim(),
   }
   if (checked.name === '') throw new ServiceError(400, 'contact_name_required')
+  if (checked.email && !isEmailAddress(checked.email)) throw new ServiceError(400, 'contact_email_invalid')
   if (checked.contactBan) {
     if (checked.mayPickUp || checked.emergencyRank !== null) throw new ServiceError(400, 'contact_ban_conflict')
     if (checked.contactBanNote === '') throw new ServiceError(400, 'contact_ban_note_required')

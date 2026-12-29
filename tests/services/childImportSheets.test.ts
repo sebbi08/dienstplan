@@ -136,10 +136,10 @@ describe('children from several sheets', () => {
     ])
     expect(commit(input(MAIN, PARENTS), [0, 1, 2])).toEqual({ created: 3, planned: 0 })
     const [mia, ben, lea] = created()
-    expect(mia!.contacts.map(contact => [contact.name, contact.relation, contact.phoneHome, contact.mayPickUp, contact.note])).toEqual([
-      ['Anna Sonne', 'Mutter', '06221 1', true, 'E-Mail: anna@example.org'],
-      ['Bernd Sonne', 'Vater', '06221 2', false, ''],
-      ['Oma Sonne', 'Großmutter', '', true, ''],
+    expect(mia!.contacts.map(contact => [contact.name, contact.relation, contact.phoneHome, contact.mayPickUp, contact.email, contact.note])).toEqual([
+      ['Anna Sonne', 'Mutter', '06221 1', true, 'anna@example.org', ''],
+      ['Bernd Sonne', 'Vater', '06221 2', false, '', ''],
+      ['Oma Sonne', 'Großmutter', '', true, '', ''],
     ])
     expect(ben!.contacts.map(contact => contact.name)).toEqual(['Carla Mond'])
     expect(lea!.contacts).toEqual([])

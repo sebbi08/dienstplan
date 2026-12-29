@@ -89,7 +89,8 @@ function documentTypesFor(db: Db, sourceFacilityId: number, targetFacilityId: nu
 }
 
 const HEALTH_FIELDS = [
-  'measlesProof', 'measlesProofDate', 'infectionBriefingDate', 'allergies', 'pediatricianName', 'pediatricianPhone', 'medications',
+  'measlesProof', 'measlesProofDate', 'infectionBriefingDate', 'allergies', 'pediatricianName', 'pediatricianPhone', 'healthInsurance',
+  'medications',
 ] as const
 
 function healthCount(row: ChildRow): number {

@@ -5,7 +5,7 @@ import { orNull, telHref } from '~/utils/children'
 import { formatDate } from '~/utils/format'
 
 /**
- * Health (Gesundheit): measles proof, infection briefing, allergies, the Kinderarzt with phone and the medications (what
+ * Health (Gesundheit): measles proof, infection briefing, allergies, the Kinderarzt with phone, the Krankenkasse and the medications (what
  * the staff may do are consent questions now).
  */
 /** `reload` re-reads the record; the busy flag stays on until it is done, so the next action works on fresh data. */
@@ -67,6 +67,10 @@ const f = de.children.fields
           <template v-else>{{ child.health.pediatricianPhone || de.children.noValue }}</template>
         </dd>
       </div>
+      <div>
+        <dt class="text-xs text-gray-500">{{ f.healthInsurance }}</dt>
+        <dd>{{ child.health.healthInsurance || de.children.noValue }}</dd>
+      </div>
       <div class="sm:col-span-2">
         <dt class="text-xs text-gray-500">{{ f.medications }}</dt>
         <dd class="whitespace-pre-line">{{ child.health.medications || de.children.noValue }}</dd>
@@ -81,6 +85,7 @@ const f = de.children.fields
         <UFormField :label="f.allergiesText" class="sm:col-span-2"><UTextarea v-model="form.allergies" :rows="3" maxlength="2000" class="w-full" /></UFormField>
         <UFormField :label="f.pediatricianName"><UInput v-model="form.pediatricianName" maxlength="200" class="w-full" /></UFormField>
         <UFormField :label="f.pediatricianPhone"><UInput v-model="form.pediatricianPhone" type="tel" maxlength="50" class="w-full" /></UFormField>
+        <UFormField :label="f.healthInsurance"><UInput v-model="form.healthInsurance" maxlength="200" class="w-full" /></UFormField>
         <UFormField :label="f.medications" class="sm:col-span-2">
           <UTextarea v-model="form.medications" :rows="3" maxlength="2000" :placeholder="f.medicationsPlaceholder" class="w-full" />
         </UFormField>

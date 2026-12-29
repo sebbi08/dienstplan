@@ -65,6 +65,11 @@ describe('child records by group rights', () => {
   const meta = (): ChildDocumentMeta => ({ typeId, title: 'Vertrag', documentDate: '2026-09-01', confidential: false })
   /** The record as the Leitung sees it, to send its sections back unchanged. */
   const recordOf = (id: number) => getChild(db, admin, id, TODAY)
+  /** The master data as somebody without the leaders-only fields has it in the form (they are never sent to them). */
+  const masterOf = (id: number) => {
+    const { birthPlace: _place, nationality: _first, secondNationality: _second, parentsStatus: _status, ...master } = recordOf(id).master
+    return master
+  }
 
   beforeEach(() => {
     db = createTestDb()
@@ -149,7 +154,7 @@ describe('child records by group rights', () => {
 
   /** Every write of a record, for the child `id` (its contact and document are the ones made in beforeEach). */
   const writes = (id: number): Record<string, () => unknown> => ({
-    master: () => updateChildMaster(db, viewer(), 1, id, recordOf(id).master, TODAY, NOW),
+    master: () => updateChildMaster(db, viewer(), 1, id, masterOf(id), TODAY, NOW),
     health: () => updateChildHealth(db, viewer(), 1, id, recordOf(id).health, TODAY, NOW),
     consents: () => updateChildConsents(db, viewer(), 1, id, [], TODAY, NOW),
     confirm: () => confirmSection(db, viewer(), 1, id, 'contacts', TODAY, NOW),
@@ -239,9 +244,9 @@ describe('child records by group rights', () => {
   describe('choosing a group', () => {
     const childCount = () => db.select({ id: children.id }).from(children).all().length
     const create = (groupId: number | null, who: ChildActor = viewer()) =>
-      createChild(db, who, 1, { ...recordOf(kidA).master, lastName: 'Neu', groupId }, NOW)
+      createChild(db, who, 1, { ...masterOf(kidA), lastName: 'Neu', groupId }, NOW)
     const saveGroup = (groupId: number | null) =>
-      updateChildMaster(db, viewer(), 1, kidA, { ...recordOf(kidA).master, groupId, baseGroupId: a }, TODAY, NOW)
+      updateChildMaster(db, viewer(), 1, kidA, { ...masterOf(kidA), groupId, baseGroupId: a }, TODAY, NOW)
     const groupOf = (id: number) => db.select({ groupId: children.groupId }).from(children).where(eq(children.id, id)).get()!.groupId
 
     it('creates a child only in the own group or without group', () => {

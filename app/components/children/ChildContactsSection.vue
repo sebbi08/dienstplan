@@ -13,11 +13,12 @@ const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown
 // One request at a time: no double submit, and moves cannot race each other (the next one waits for the reloaded order).
 const { busy, run } = useBusyAction(() => props.reload())
 const confirm = useConfirm()
+const { onTablet } = useChildRights()
 
 const open = ref(false)
 const editingId = ref<number | null>(null)
 const emptyForm = () => ({
-  name: '', relation: '', phoneHome: '', phoneMobile: '', phoneWork: '', isGuardian: false, mayPickUp: false,
+  name: '', relation: '', phoneHome: '', phoneMobile: '', phoneWork: '', email: '', isGuardian: false, mayPickUp: false,
   emergencyRank: '', contactBan: false, contactBanNote: '', note: '',
 })
 const form = reactive(emptyForm())
@@ -46,6 +47,7 @@ function payload(): ChildContactInput {
   const rank = form.emergencyRank.trim()
   return {
     name: form.name, relation: form.relation, phoneHome: form.phoneHome, phoneMobile: form.phoneMobile, phoneWork: form.phoneWork,
+    email: form.email,
     isGuardian: form.isGuardian, mayPickUp: form.mayPickUp, emergencyRank: rank === '' ? null : Number(rank),
     contactBan: form.contactBan, contactBanNote: form.contactBan ? form.contactBanNote : '', note: form.note,
   }
@@ -114,6 +116,11 @@ const f = de.children.fields
               <span class="text-xs text-gray-500">{{ phone.label }}:</span> {{ phone.number }}
             </a>
           </div>
+          <p v-if="contact.email">
+            <span class="text-xs text-gray-500">{{ f.email }}:</span>&nbsp;<!-- A link only in the office: the tablet has no mail account. -->
+            <span v-if="onTablet" class="break-all">{{ contact.email }}</span>
+            <a v-else :href="`mailto:${contact.email}`" class="break-all text-sky-700 hover:underline">{{ contact.email }}</a>
+          </p>
           <p v-if="contact.note" class="whitespace-pre-line text-gray-600">{{ contact.note }}</p>
         </div>
         <div v-if="child.canEdit" class="flex items-center gap-1">
@@ -138,6 +145,7 @@ const f = de.children.fields
           <UFormField :label="f.phoneMobile"><UInput v-model="form.phoneMobile" type="tel" maxlength="50" class="w-full" /></UFormField>
           <UFormField :label="f.phoneHome"><UInput v-model="form.phoneHome" type="tel" maxlength="50" class="w-full" /></UFormField>
           <UFormField :label="f.phoneWork"><UInput v-model="form.phoneWork" type="tel" maxlength="50" class="w-full" /></UFormField>
+          <UFormField :label="f.email"><UInput v-model="form.email" type="email" maxlength="200" class="w-full" /></UFormField>
           <UFormField :label="f.emergencyRank" :help="de.children.emergencyRankHelp">
             <UInput v-model="form.emergencyRank" type="number" min="1" max="20" step="1" :disabled="form.contactBan" class="w-full" />
           </UFormField>

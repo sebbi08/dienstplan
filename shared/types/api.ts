@@ -287,16 +287,18 @@ export interface ChildHealthInput {
   /** „Kinderarzt / Praxis“ and „Telefon Kinderarzt“ ('' = not recorded). */
   pediatricianName: string
   pediatricianPhone: string
+  /** „Krankenkasse“ ('' = not recorded). */
+  healthInsurance: string
   /** „Medikamente“: what the staff may give (name, dose, when), free text. */
   medications: string
 }
 
 /**
- * Saving the health section: the Kinderarzt and the medications may be left out (a page loaded before they existed);
- * a left-out field keeps its stored value.
+ * Saving the health section: the Kinderarzt, the Krankenkasse and the medications may be left out (a page loaded before
+ * they existed); a left-out field keeps its stored value.
  */
-export type ChildHealthSaveInput = Omit<ChildHealthInput, 'pediatricianName' | 'pediatricianPhone' | 'medications'>
-  & Partial<Pick<ChildHealthInput, 'pediatricianName' | 'pediatricianPhone' | 'medications'>>
+export type ChildHealthSaveInput = Omit<ChildHealthInput, 'pediatricianName' | 'pediatricianPhone' | 'healthInsurance' | 'medications'>
+  & Partial<Pick<ChildHealthInput, 'pediatricianName' | 'pediatricianPhone' | 'healthInsurance' | 'medications'>>
 
 /**
  * A consent question of the facility (Einwilligungen & Erlaubnisse, Einstellungen → Kinder): the full `text`, the
@@ -412,6 +414,8 @@ export interface ChildContactInput {
   phoneHome: string
   phoneMobile: string
   phoneWork: string
+  /** '' = not recorded; left out when saving = the stored one stays. */
+  email?: string
   isGuardian: boolean
   mayPickUp: boolean
   /** Position in the emergency call order (1 = first); null = not an emergency contact. */
@@ -421,7 +425,7 @@ export interface ChildContactInput {
   note: string
 }
 
-export type ChildContactDto = ChildContactInput & { id: number }
+export type ChildContactDto = ChildContactInput & { id: number; email: string }
 
 /** The kinds of a parent meeting (Elterngespräch). */
 export const MEETING_KINDS = ['development', 'settling_in', 'final', 'other'] as const
@@ -1021,6 +1025,7 @@ export interface ChildPrintContactDto {
   phoneHome: string
   phoneMobile: string
   phoneWork: string
+  email: string
   note: string
 }
 
@@ -1300,6 +1305,7 @@ export interface OverviewContactDto {
   phoneHome: string
   phoneMobile: string
   phoneWork: string
+  email: string
   isGuardian: boolean
   mayPickUp: boolean
   contactBan: boolean
@@ -1327,6 +1333,7 @@ export interface ChildrenOverviewRowDto {
   allergies: string
   pediatricianName: string
   pediatricianPhone: string
+  healthInsurance: string
   medications: string
   /** In the record's order. */
   contacts: OverviewContactDto[]

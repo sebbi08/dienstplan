@@ -77,6 +77,12 @@ describe('the suggested assignment', () => {
     expect(suggest(['Mutter', 'Muttersprache']).mapping).toEqual(['contact1.name', 'familyLanguage'])
   })
 
+  it('suggests the Krankenkasse by its usual headings, not on a sheet of Bezugspersonen or for a parent', () => {
+    for (const heading of ['Krankenkasse', 'Krankenversicherung', 'KK']) expect(suggest([heading]).mapping, heading).toEqual(['healthInsurance'])
+    expect(suggest(['Krankenkasse Mutter']).mapping).toEqual([null])
+    expect(suggestChildImportMapping(['Krankenkasse', 'E-Mail'], QUESTIONS, {}, 'Eltern').mapping).toEqual([null, 'contact1.email'])
+  })
+
   it('does not suggest them for a parent\'s column, the Herkunftsland or a yes/no column', () => {
     const headings = [
       'Nationalität Mutter', 'Staatsangehörigkeit Vater', 'Geburtsort Mutter', 'Konfession / Nationalität', 'Herkunftsland', 'Alleinerziehend',

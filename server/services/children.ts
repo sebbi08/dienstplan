@@ -174,7 +174,8 @@ function healthOf(row: ChildRow): ChildHealthInput {
   return {
     measlesProof: row.measlesProof, measlesProofDate: row.measlesProofDate,
     infectionBriefingDate: row.infectionBriefingDate, allergies: row.allergies,
-    pediatricianName: row.pediatricianName, pediatricianPhone: row.pediatricianPhone, medications: row.medications,
+    pediatricianName: row.pediatricianName, pediatricianPhone: row.pediatricianPhone, healthInsurance: row.healthInsurance,
+    medications: row.medications,
   }
 }
 
@@ -458,7 +459,7 @@ export function adoptDistrictSchool(
 }
 
 /**
- * Saves the health section. The Kinderarzt and the medications are only changed when given (a page from before they
+ * Saves the health section. The Kinderarzt, the Krankenkasse and the medications are only changed when given (a page from before they
  * existed sends neither); the other fields always.
  */
 export function updateChildHealth(
@@ -474,6 +475,7 @@ export function updateChildHealth(
     allergies: input.allergies.trim(),
     ...(input.pediatricianName !== undefined && { pediatricianName: input.pediatricianName.trim() }),
     ...(input.pediatricianPhone !== undefined && { pediatricianPhone: input.pediatricianPhone.trim() }),
+    ...(input.healthInsurance !== undefined && { healthInsurance: input.healthInsurance.trim() }),
     ...(input.medications !== undefined && { medications: input.medications.trim() }),
   }
   db.update(children).set({ ...health, ...clearedReviews('health'), ...sectionStamp('health', actor.id, now) })
@@ -589,7 +591,7 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
       .orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all()) {
       contactsOf.get(contact.childId)!.push({
         name: contact.name, relation: contact.relation, phoneHome: contact.phoneHome, phoneMobile: contact.phoneMobile,
-        phoneWork: contact.phoneWork, isGuardian: contact.isGuardian, mayPickUp: contact.mayPickUp,
+        phoneWork: contact.phoneWork, email: contact.email, isGuardian: contact.isGuardian, mayPickUp: contact.mayPickUp,
         contactBan: contact.contactBan, contactBanNote: contact.contactBanNote, emergencyRank: contact.emergencyRank,
       })
     }

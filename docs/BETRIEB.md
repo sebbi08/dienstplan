@@ -682,30 +682,39 @@ Beobachtungsbogen bleibt also offen.
   stehen in **Datenauskunft und Datenexport** und werden mit der Akte gelöscht. Nach dem Update (Migration 0186) sind sie bei
   allen Kindern leer.
 
-### Gesundheit: Kinderarzt und Medikamente
+### Gesundheit: Kinderarzt, Krankenkasse und Medikamente
 
 - Im Abschnitt **„Gesundheit“** der Akte stehen neben den Allergien **„Kinderarzt / Praxis“** (bis 200 Zeichen),
-  **„Telefon Kinderarzt“** (bis 50 Zeichen) und **„Medikamente“** (mehrzeilig, bis 2000 Zeichen, z. B. Name, Dosis,
+  **„Telefon Kinderarzt“** (bis 50 Zeichen), **„Krankenkasse“** (bis 200 Zeichen) und **„Medikamente“** (mehrzeilig, bis 2000 Zeichen, z. B. Name, Dosis,
   wann – nur mit schriftlicher Erlaubnis der Eltern). Eingetragen und geändert wird mit „Bearbeiten“ im Abschnitt,
   mit denselben Rechten wie die Allergien; die Telefonnummer lässt sich am Handy und Tablet antippen.
 - Sind **Medikamente** eingetragen, stehen sie wie die Allergien im Kasten **„Wichtig“** oben in der Akte, in der
   **Anwesenheit** (kleiner Hinweis „Medikamente“ in der Zeile, der Text in der Infospalte, auch auf dem Ausdruck der
   Anwesenheit) und als Tabletten-Zeichen in der **Liste** der Kinder.
-- Der **Kinderarzt** mit Telefon steht im Kasten „Wichtig“ unter der Anruf-Reihenfolge.
-- Die Medikamente sieht, wer die Akte oder die Anwesenheit sieht, den Kinderarzt, wer die Akte sieht (in der
-  Anwesenheit steht er nicht) – genau wie die Allergien. Beim Löschen einer Akte gehen die Angaben mit der Akte; in der
+- Der **Kinderarzt** mit Telefon und die **Krankenkasse** stehen im Kasten „Wichtig“ unter der Anruf-Reihenfolge.
+- Die Medikamente sieht, wer die Akte oder die Anwesenheit sieht, Kinderarzt und Krankenkasse, wer die Akte sieht (in der
+  Anwesenheit stehen sie nicht) – genau wie die Allergien. Beim Löschen einer Akte gehen die Angaben mit der Akte; in der
   Datensicherung sind sie wie alle Daten der Akte enthalten.
-- Nach dem Update sind die Felder bei allen Kindern leer.
+- Nach dem Update sind die Felder bei allen Kindern leer (Krankenkasse: Migration 0187).
+
+### Bezugspersonen: E-Mail
+
+- Jede Bezugsperson hat neben den drei Telefonnummern ein Feld **„E-Mail“** (freiwillig, bis 200 Zeichen, wird geprüft).
+  Sehen und ändern darf es, wer die Telefonnummern sieht bzw. ändert; im Büro ist die Adresse ein Link zum Mailprogramm, am
+  Tablet nur Text.
+- Sie steht auch im Ausdruck der Kinderakte und im Reiter „Telefonnummern“ der Übersicht, nicht aber im Kasten „Wichtig“
+  und in der Anruf-Reihenfolge. Beim Übernehmen eines Infogesprächs als Vormerkung kommt die E-Mail der Familie in das Feld.
+- Adressen, die vor dem Update (Migration 0187) in die Notiz einer Bezugsperson übernommen wurden, bleiben dort stehen.
 
 ### Kinderakte drucken
 
 - Oben in der Kinderakte, rechts neben dem Namen, steht **„Drucken“** – nur im Büro, nie am Tablet (die ganze
   Kinderakte druckt das Tablet nicht; einzelne Bögen schon, siehe Abschnitt 27 „Beobachtungsbögen“). Es öffnet ein Fenster mit Häkchen für die Abschnitte, anfangs alle angehakt:
   **Stammdaten** (Geburtsdatum mit Alter, Familiensprache, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen,
-  Bezugserzieher, Adresse – bei Leitung und Träger auch Geburtsort, Staatsangehörigkeit und „Eltern sind“), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, „sorgeberechtigt“, „darf abholen“, Hinweis;
+  Bezugserzieher, Adresse – bei Leitung und Träger auch Geburtsort, Staatsangehörigkeit und „Eltern sind“), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, E-Mail, „sorgeberechtigt“, „darf abholen“, Hinweis;
   die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
   **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz,
-  Medikamente, Kinderarzt / Praxis mit Telefon),
+  Medikamente, Kinderarzt / Praxis mit Telefon, Krankenkasse),
   **Einwilligungen** (jede Frage der Akte mit „ja“, „nein“ oder „keine Angabe“, nach Bereichen, jede Antwort mit „seit
   TT.MM.JJJJ (Name)“ oder „vor Einführung des Verlaufs erfasst“; darunter, wann die Antworten zuletzt geändert wurden;
   den ganzen Verlauf druckt die App nicht – er steht in der Akte und in der Datenauskunft), **Wichtige Hinweise
@@ -922,7 +931,7 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
     Kategorie auf – dort lässt sich jedes Dokument, jeder Bogen und jedes Gespräch **einzeln** wählen. „Alle anhaken“
     und „Keine anhaken“ oben gelten für alles;
   - als Block: **Einwilligungen** (mit Datum, Namen und Verlauf jeder Antwort; Hinweis, wenn es Fragen dort nicht gibt
-    – die Antworten werden dann ausgeblendet aufbewahrt), **Notizen** (vertrauliche bleiben vertraulich), **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt,
+    – die Antworten werden dann ausgeblendet aufbewahrt), **Notizen** (vertrauliche bleiben vertraulich), **Unfallberichte** (mit Anhängen), **Gesundheit** (Allergien, Medikamente, Kinderarzt, Krankenkasse,
     Masern …) und **Bezugspersonen und Abholberechtigte**;
   - **immer dabei** (nicht abwählbar): die Stammdaten, jedes **Kontaktverbot** (Kinderschutz) und jede **offene Meldung
     nach § 34 IfSG** (Wiederzulassung steht aus): Die neue Einrichtung sperrt „Kommt“ bis zur Wiederzulassung wie bei
@@ -1815,7 +1824,7 @@ am Ende („ohne Gruppe“). Mit der Gruppenauswahl zeigst du nur eine Gruppe. D
 | Abholberechtigte | alle Bezugspersonen mit „darf abholen“, z. B. „Erika Muster (Oma)“ – Bezugspersonen mit Kontaktverbot stehen hier nie |
 | Sorgeberechtigte | die sorgeberechtigten Bezugspersonen · **Kontaktverbot**: Name und Hinweis, rot |
 | Anruf-Reihenfolge | je Spalte eine Bezugsperson in der Anruf-Reihenfolge (1., 2., …: zuerst die Eltern, dann die anderen mit „Anrufen als Nr.“, siehe Abschnitt 8) mit Beziehung und Telefonnummern – ohne Bezugspersonen mit Kontaktverbot |
-| Telefonnummern | Adresse · je Spalte eine Bezugsperson in der Anruf-Reihenfolge (zuerst die Eltern, dann nach „Anrufen als Nr.“, siehe Abschnitt 8) mit Beziehung und Telefon privat / mobil / Arbeit – Bezugspersonen mit Kontaktverbot ganz am Ende, rot mit „– Kontaktverbot“ |
+| Telefonnummern | Adresse · je Spalte eine Bezugsperson in der Anruf-Reihenfolge (zuerst die Eltern, dann nach „Anrufen als Nr.“, siehe Abschnitt 8) mit Beziehung, Telefon privat / mobil / Arbeit und E-Mail – Bezugspersonen mit Kontaktverbot ganz am Ende, rot mit „– Kontaktverbot“ |
 | Elterngespräche | Letztes Gespräch („20.10.2026 Entwicklungsgespräch“) · Nächstes geplant („12.11.2026 14:00 Eingewöhnung“) · Alle Gespräche („20.10.26 Entwicklungsgespräch“, neueste zuerst) · Anzahl – ohne die vertraulichen Notizen (Abschnitt 8) |
 | Beobachtungen | Zuletzt ausgefüllt („03.11.2026 Beobachtungsbogen U3“) · Alle Bögen („03.11.26 Beobachtungsbogen U3“, neueste zuerst) · Anzahl – Bögen und ausgefüllte PDF-Vorlagen (diese mit „(PDF)“, Abschnitt 27) |
 
@@ -1829,7 +1838,7 @@ am Ende („ohne Gruppe“). Mit der Gruppenauswahl zeigst du nur eine Gruppe. D
 
 - Einwilligungen und Ja/Nein-Angaben: **✓** ja (grün), **✗** nein (rot), **–** offen (grau). Leere Textfelder
   (z. B. keine Allergien) bleiben leer.
-- **Kinderarzt** (Name, darunter das Telefon) und **Medikamente** stehen in keinem der Reiter nach dem Update; die
+- **Kinderarzt** (Name, darunter das Telefon), **Krankenkasse** und **Medikamente** stehen in keinem der Reiter nach dem Update; die
   Leitung kann sie unter *Einstellungen → Kinder → Reiter der Übersicht* als Spalten zu einem Reiter hinzufügen.
 - Die Spaltenköpfe sind kurz. Tippe auf einen Kopf (oder fahre mit der Maus darüber), um den vollen Text zu sehen.
 - Am Tablet im Hochformat lässt sich die Tabelle seitlich wischen; die Namensspalte bleibt dabei stehen.
@@ -6452,7 +6461,7 @@ ausfüllen“ und „Bearbeiten“ wie in der Kinderakte) und **Bögen** aus den
 
 **Als Vormerkung übernehmen** (braucht zusätzlich das Recht, Kinder anzulegen, mit eigenem Zugang): Das Kind wird als
 Vormerkung angelegt (Name, Geburtsdatum – im Dialog bestätigt –, gewünschter Beginn als geplanter Eintritt, Datum des
-Infogesprächs, Notizen als Notiz der Akte), die Familie als Bezugsperson (Telefon, E-Mail in der Notiz). Die Dokumente
+Infogesprächs, Notizen als Notiz der Akte), die Familie als Bezugsperson (Telefon, E-Mail). Die Dokumente
 kommen mit der gewählten Dokumentart (voreingestellt „Sonstiges“) in die Kinderakte, die Bögen in die Bögen der
 Kinderakte (mit dem Hinweis „aus dem Infogespräch“; nur zum Lesen und nur für Leitung und Träger – nicht für die
 Gruppe und nicht am Tablet; sie lassen sich dort weder freischalten noch löschen und gehen mit der Kinderakte). Der
@@ -7184,8 +7193,9 @@ geteilt, „Bosnien und Herzegowina“ bleibt ganz –, zweite Staatsangehörigk
 „Sprache“ –, „Eltern sind“ aus „Familienstand“, z. B. „verh.“, „getrennt“, „ledig, zusammenlebend“; auf einem Blatt der
 Bezugspersonen sind „Nationalität“, „Geburtsort“ und „Muttersprache“ die der Eltern und werden nicht vorgeschlagen, ebenso
 nie „Herkunftsland“ und „Alleinerziehend“), Bezugsperson 1–3 (Name, Beziehung – ohne Spalte „Mutter“/„Vater“ aus der
-Überschrift der Namensspalte –, Telefon, Handy, Telefon Arbeit, E-Mail – kommt in die Notiz der Bezugsperson, das Modell
-hat kein E-Mail-Feld –, Abholberechtigt, Sorgeberechtigt), Gesundheit (Allergien, Kinderarzt und Telefon, Masernschutz
+Überschrift der Namensspalte –, Telefon, Handy, Telefon Arbeit, E-Mail – eine ungültige
+Adresse ist rot –, Abholberechtigt, Sorgeberechtigt), Gesundheit (Allergien, Kinderarzt und Telefon, Krankenkasse – auch
+„Krankenversicherung“ und „KK“, nicht auf einem Blatt der Bezugspersonen –, Masernschutz
 ja/nein oder ein Datum, Datum des Nachweises, Medikamente) und je **sichtbarer** Einwilligungsfrage eine Spalte
 (ja/nein/leer; leer = keine Angabe; ein Wert mit „?“ ist unklar und rot, auch bei den anderen Ja/Nein-Feldern).
 **Mama / Papa:** Bei einer Frage mit „Mama / Papa auswählen“ darf die Spalte auch

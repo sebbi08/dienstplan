@@ -566,6 +566,17 @@ describe('the Datenauskunft of a child', () => {
     expect(csv[1]![csv[0]!.indexOf('Geschlecht')]).toBe('Mädchen')
   })
 
+  it('holds the Krankenkasse and the e-mail address of a Bezugsperson', async () => {
+    const child = addChild(db, 1, { firstName: 'Lea', lastName: 'Linde' })
+    db.update(schema.children).set({ healthInsurance: 'AOK' }).where(eq(schema.children.id, child)).run()
+    db.insert(schema.childContacts).values({ childId: child, name: 'Anna Linde', email: 'anna@example.org' }).run()
+    const { files } = await exportOf('child', child)
+    const csvs = [...files].filter(([name]) => name.endsWith('.csv')).map(([, data]) => parseCsv(data.toString('utf8')))
+    const cell = (name: string) => csvs.filter(csv => csv[0]!.includes(name)).map(csv => csv[1]?.[csv[0]!.indexOf(name)])
+    expect(cell('Krankenkasse')).toContain('AOK')
+    expect(cell('E-Mail')).toContain('anna@example.org')
+  })
+
   it('holds Geburtsort, Staatsangehörigkeiten, Familiensprache and „Eltern sind“, in words in the CSV', async () => {
     const child = addChild(db, 1, { firstName: 'Lea', lastName: 'Linde' })
     db.update(schema.children).set({

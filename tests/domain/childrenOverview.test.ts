@@ -31,14 +31,14 @@ const columnsOf = (sheet: Sheet, rows: ChildrenOverviewRowDto[]) => overviewColu
   .map(column => /^q\d+$/.test(column.key) ? { ...column, key: keyOf(Number(column.key.slice(1))) } : column)
 
 const contact = (name: string, values: Partial<OverviewContactDto> = {}): OverviewContactDto => ({
-  name, relation: '', phoneHome: '', phoneMobile: '', phoneWork: '', isGuardian: false, mayPickUp: false,
+  name, relation: '', phoneHome: '', phoneMobile: '', phoneWork: '', email: '', isGuardian: false, mayPickUp: false,
   contactBan: false, contactBanNote: '', emergencyRank: null, ...values,
 })
 
 const child = (values: Partial<ChildrenOverviewRowDto> = {}): ChildrenOverviewRowDto => ({
   id: 1, lastName: 'Muster', firstName: 'Mia', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {}, consentParents: {},
   measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
-  pediatricianName: '', pediatricianPhone: '', medications: '', contacts: [], meetings: [], forms: [], ...values,
+  pediatricianName: '', pediatricianPhone: '', healthInsurance: '', medications: '', contacts: [], meetings: [], forms: [], ...values,
 })
 
 const keys = (sheet: Sheet, rows: ChildrenOverviewRowDto[] = [child()]) => columnsOf(sheet, rows).map(column => column.key)
@@ -152,6 +152,22 @@ describe('children overview columns', () => {
     expect(columns[0]!.cell(child({ pediatricianPhone: '0621 1' })))
       .toEqual({ kind: 'lines', lines: [{ text: '0621 1', details: [], danger: false }] })
     expect(columns.map(column => column.cell(child()))).toEqual([{ kind: 'lines', lines: [] }, { kind: 'text', text: '' }])
+  })
+
+  it('offers the Krankenkasse as a column, in no default tab', () => {
+    expect(DEFAULT_OVERVIEW_SHEETS.flatMap(sheet => sheet.columns).some(column => column.type === 'field' && column.key === 'healthInsurance')).toBe(false)
+    const row = child({ healthInsurance: 'AOK' })
+    const [column] = overviewColumns([{ type: 'field', key: 'healthInsurance' }], [row], CONTEXT)
+    expect([column!.label, column!.title, column!.cell(row)]).toEqual(['Krankenkasse', 'Krankenkasse', { kind: 'text', text: 'AOK' }])
+    expect(de.children.overview.fields.healthInsurance).toBe('Krankenkasse')
+  })
+
+  it('shows a contact\'s e-mail address below the numbers in „Telefonnummern“, never in the call order', () => {
+    const row = child({ contacts: [contact('Anna', { relation: 'Mutter', phoneMobile: '0170 1', email: 'anna@example.org', emergencyRank: 1 })] })
+    const cellOf = (sheet: Sheet) => JSON.stringify(columnsOf(sheet, [row]).map(column => column.cell(row)))
+    expect(cellOf('phones')).toContain('anna@example.org')
+    expect(cellOf('emergency')).toContain('0170 1')
+    expect(cellOf('emergency')).not.toContain('anna@example.org')
   })
 
   it('names a contact with the relation in parentheses, without them when the relation is empty', () => {

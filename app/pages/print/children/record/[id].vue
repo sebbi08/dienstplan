@@ -169,6 +169,7 @@ const dt = 'text-xs text-gray-600'
                       <p v-for="phone in phones(contact)" :key="phone.label" class="whitespace-nowrap">
                         {{ phone.number }} <span class="text-xs text-gray-600">{{ phone.label }}</span>
                       </p>
+                      <p v-if="contact.email" class="break-all">{{ contact.email }}</p>
                     </td>
                   </tr>
                 </tbody>
@@ -201,6 +202,10 @@ const dt = 'text-xs text-gray-600'
                 <div>
                   <dt :class="dt">{{ f.pediatricianPhone }}</dt>
                   <dd class="whitespace-nowrap">{{ data.health.pediatricianPhone || de.children.noValue }}</dd>
+                </div>
+                <div>
+                  <dt :class="dt">{{ f.healthInsurance }}</dt>
+                  <dd>{{ data.health.healthInsurance || de.children.noValue }}</dd>
                 </div>
               </dl>
             </section>

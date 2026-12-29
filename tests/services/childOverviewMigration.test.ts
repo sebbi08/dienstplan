@@ -46,7 +46,8 @@ describe('the children overview after the migration to the facility\'s own quest
         sheets: dto.sheets.filter(sheet => sheet.name !== 'Beobachtungen').map(sheet => ({
           name: sheet.name,
           columns: overviewColumns(sheet.columns, dto.children, { questions: dto.questions, groups: dto.groups }).map(column => ({
-            label: column.label, title: column.title, wide: column.wide ?? false, cells: dto.children.map(row => column.cell(row)),
+            // „und E-Mail“ in the phone heads came with 0187 (the sample has no addresses, so the cells are as before).
+            label: column.label, title: column.title.replace(/ und E-Mail$/, ''), wide: column.wide ?? false, cells: dto.children.map(row => column.cell(row)),
           })),
         })),
       }

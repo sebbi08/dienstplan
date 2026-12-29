@@ -29,15 +29,14 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
   Eintritt stehen sie unter **„Planung“**, bis du in der Akte den Eintritt einträgst.
 - Gut erkannt werden z. B. „Geschlecht“ (Mädchen/Junge oder w/m), „Straße“, „PLZ“, „Ort“, „Eintritt“, „Gruppe“,
   „Betreuungsform“, „Notiz“, „Mutter“, „Tel. Mutter“, „Handy Vater“, „E-Mail Mutter“, „Abholberechtigt Mutter“,
-  „Bezugsperson 3“, „Allergien“, „Kinderarzt“, „Masernschutz“, „Medikamente“ und die Kurznamen eurer Einwilligungen
-  (z. B. „Fotos aufhängen“, „Sonnenschutz“). Gruppe und Betreuungsform schreibst du so, wie sie in den
+  „Bezugsperson 3“, „Allergien“, „Kinderarzt“, „Krankenkasse“, „Masernschutz“, „Medikamente“ und die Kurznamen eurer
+  Einwilligungen (z. B. „Fotos aufhängen“, „Sonnenschutz“). Gruppe und Betreuungsform schreibst du so, wie sie in den
   Einstellungen heißen.
 - Auch **„Geburtsort“**, **„Nationalität“** (oder „Staatsangehörigkeit“, bei zweien „deutsch / türkisch“),
   **„Muttersprache“** (oder „Familiensprache“) und **„Familienstand“** der Eltern (z. B. verheiratet, getrennt lebend)
   werden erkannt. „Ledig“ allein reicht nicht: Schreib „zusammenlebend“ oder „alleinerziehend“ oder lass das Feld leer.
 - Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt, Sorgeberechtigt): **ja**, **nein** oder leer (leer =
-  keine Angabe). Die E-Mail einer Bezugsperson steht danach in ihrer Notiz (die Bezugsperson hat kein eigenes
-  E-Mail-Feld).
+  keine Angabe).
 - **Mama / Papa** (z. B. bei „Fotos über WhatsApp“): Schreib in die Spalte „ja (Mama)“, „ja (Mama, Papa)“, „Papa“
   oder „beide“ – oder mach je Elternteil eine eigene Spalte, z. B. „Fotos WhatsApp Mama“ und „Fotos WhatsApp Papa“,
   mit einem x für ja. Mama / Papa geht nur zusammen mit einem ja.
@@ -95,7 +94,7 @@ Kinder.
 ## Die Kinderakte
 
 Ein Klick auf ein Kind öffnet seine Akte. Unter dem Namen steht der Kasten **„Wichtig“** (Allergien, Medikamente,
-Anruf-Reihenfolge, Kinderarzt) und darunter eine Leiste mit den Abschnitten der Akte: Stammdaten, Bezugspersonen,
+Anruf-Reihenfolge, Kinderarzt, Krankenkasse) und darunter eine Leiste mit den Abschnitten der Akte: Stammdaten, Bezugspersonen,
 Gesundheit, Notizen, Einwilligungen, Dokumente, Entwicklung, Elterngespräche, Beobachtungen, Unfälle und Abmeldung. Ein
 Tipp springt zum Abschnitt.
 
@@ -108,8 +107,9 @@ Tipp springt zum Abschnitt.
   Träger, nie am Tablet. „Eltern sind“ ändert sonst nichts: Wer das Sorgerecht hat und wer abholen darf, trägst du bei den
   **Bezugspersonen** ein.
 - **Bezugspersonen:** Mit **„Anrufen als Nr.“** legst du fest, wen ihr im Notfall zuerst anruft. Mit **„Reihenfolge
-  ändern“** sortierst du die Bezugspersonen. Wer ein Kontaktverbot hat, steht rot und nie in der Anruf-Reihenfolge.
-- **Gesundheit:** Hier stehen Allergien, **„Kinderarzt / Praxis“**, **„Telefon Kinderarzt“** und **„Medikamente“**
+  ändern“** sortierst du die Bezugspersonen. Neben den Telefonnummern gibt es ein Feld **„E-Mail“**.
+  Wer ein Kontaktverbot hat, steht rot und nie in der Anruf-Reihenfolge.
+- **Gesundheit:** Hier stehen Allergien, **„Kinderarzt / Praxis“**, **„Telefon Kinderarzt“**, **„Krankenkasse“** und **„Medikamente“**
   (nur mit schriftlicher Erlaubnis der Eltern). Eingetragene Medikamente erscheinen auch im Kasten „Wichtig“ und in der
   Anwesenheit.
 - **Einwilligungen:** Unter jeder Antwort steht, seit wann sie gilt und wer sie eingetragen hat („seit 12.03.2026

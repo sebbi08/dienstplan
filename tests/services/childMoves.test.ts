@@ -66,9 +66,9 @@ function fullChild() {
   const id = addChild(db, 1, {
     groupId: mice, keyEducatorId: educator, allergies: 'Nüsse', medications: 'Asthmaspray', entryDate: '2025-09-01', birthDate: '2023-01-01',
   })
-  db.update(children).set({ address: 'Weg 1', note: 'Wichtig: Brille', gender: 'boy', birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', parentsStatus: 'separated', familyLanguage: 'Türkisch' }).where(eq(children.id, id)).run()
+  db.update(children).set({ address: 'Weg 1', note: 'Wichtig: Brille', gender: 'boy', birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', parentsStatus: 'separated', familyLanguage: 'Türkisch', healthInsurance: 'AOK' }).where(eq(children.id, id)).run()
   db.insert(childContacts).values([
-    { childId: id, name: 'Anna Mutter', relation: 'Mutter', isGuardian: true, mayPickUp: true, sortOrder: 0 },
+    { childId: id, name: 'Anna Mutter', relation: 'Mutter', email: 'anna@example.org', isGuardian: true, mayPickUp: true, sortOrder: 0 },
     { childId: id, name: 'Bernd Vater', relation: 'Vater', contactBan: true, contactBanNote: 'Beschluss AG', sortOrder: 1 },
   ]).run()
   const measles = addDocument(id, documentTypeId(db, 1, 'Masernnachweis'), 'Impfpass')
@@ -121,7 +121,7 @@ describe('the preview of the dialog', () => {
       { key: 'consents', count: 1, hint: 'hiddenQuestions' },
       { key: 'notes', count: 1, hint: null },
       { key: 'accidents', count: 1, hint: null },
-      { key: 'health', count: 2, hint: null },
+      { key: 'health', count: 3, hint: null },
       { key: 'contacts', count: 1, hint: null },
     ])
     expect(preview.contactBans).toEqual([{ name: 'Bernd Vater' }])
@@ -181,7 +181,7 @@ describe('moving a child with everything ticked', () => {
       facilityId: krippe, facilitySince: TODAY, groupId: null, careTypeId: null, keyEducatorId: null, lastName: 'Muster', firstName: 'Kind',
       birthDate: '2023-01-01', gender: 'boy', address: 'Weg 1', note: 'Wichtig: Brille', entryDate: '2025-09-01', leftOn: null,
       birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', parentsStatus: 'separated', familyLanguage: 'Türkisch',
-      allergies: 'Nüsse', medications: 'Asthmaspray',
+      allergies: 'Nüsse', medications: 'Asthmaspray', healthInsurance: 'AOK',
     })
     // The group history of the new record starts without group.
     expect(db.select().from(childGroupChanges).where(eq(childGroupChanges.childId, newId)).all())
@@ -210,8 +210,8 @@ describe('moving a child with everything ticked', () => {
     // Notes keep no link to the old facility's employees; the names stay.
     expect(db.select().from(childNotes).where(eq(childNotes.childId, newId)).all())
       .toMatchObject([{ text: 'Hat gut gegessen', educatorEmployeeId: null, educatorName: 'Erzieherin Eva', createdByEmployeeId: null, createdByName: 'Eva' }])
-    expect(db.select().from(childContacts).where(eq(childContacts.childId, newId)).all().map(row => [row.name, row.contactBan]))
-      .toEqual([['Anna Mutter', false], ['Bernd Vater', true]])
+    expect(db.select().from(childContacts).where(eq(childContacts.childId, newId)).all().map(row => [row.name, row.email, row.contactBan]))
+      .toEqual([['Anna Mutter', 'anna@example.org', false], ['Bernd Vater', '', true]])
     // The answer under a hidden copy of the question in the Krippe.
     const copy = listConsentQuestions(db, krippe).find(question => question.text === 'Darf schwimmen gehen')!
     expect(copy).toMatchObject({ hidden: true, answerCount: 1 })
@@ -252,7 +252,7 @@ describe('moving a child with everything ticked', () => {
       { kind: 'consents', count: 1, hint: 'hiddenQuestions' },
       { kind: 'notes', count: 1 },
       { kind: 'accidents', count: 1 },
-      { kind: 'health', count: 2 },
+      { kind: 'health', count: 3 },
       { kind: 'contacts', count: 1 },
     ])
     expect(incoming!.protocol.notTaken).toEqual([
@@ -295,7 +295,7 @@ describe('moving a child with some parts not ticked', () => {
       { kind: 'form', label: 'Entwicklungsbogen', date: '2026-03-01', hint: 'deselected' },
       { kind: 'consents', count: 1, hint: 'deselected' },
       { kind: 'accidents', count: 1, hint: 'deselected' },
-      { kind: 'health', count: 2, hint: 'deselected' },
+      { kind: 'health', count: 3, hint: 'deselected' },
       { kind: 'contacts', count: 1, hint: 'deselected' },
       { kind: 'attendance', hint: 'staysOld' }, { kind: 'groupHistory', hint: 'staysOld' }, { kind: 'developmentDocs', hint: 'staysOld' },
     ])

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { PARENT_LABELS, parentsText } from '../../shared/domain/childConsents'
 import { PARENTS_STATUS_LABELS } from '../../shared/domain/children'
+import { CONTACT_LIMITS, isEmailAddress } from '../../shared/domain/contacts'
 import {
   CHILD_IMPORT_KEY_FIELDS, CHILD_IMPORT_LIMITS, INVALID, childImportFields, columnName, contactField, headingLooksLikeValue, contactGroupLabel,
   consentField, consentParentField, foldHeading, foldName, importSheetProblems, parseConsentAnswer, parseConsentTick, parseImportDate, parseImportField, parseImportGender, parseParentsStatus, parseYesNo, relationOfHeading,
@@ -687,22 +688,26 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
         if (parsed === INVALID) problems.push(yesNo(`${label}: ${CONTACT_WORDS[part]}`, values[part]))
         return parsed === true
       }
-      const contactNote = values.email === '' ? '' : `E-Mail: ${values.email}`
-      if (contactNote.length > 1000) problems.push(tooLong(`${label}: E-Mail`, 1000 - 'E-Mail: '.length))
+      // „-“ is no address, as with the ja/nein columns.
+      const email = /^[-–]$/.test(values.email) ? '' : limited('email', CONTACT_LIMITS.email)
+      if (email !== '' && email.length <= CONTACT_LIMITS.email && !isEmailAddress(email)) {
+        problems.push(`${label}: E-Mail „${email}“ ist keine gültige E-Mail-Adresse`)
+      }
       return {
         name, relation: limited('relation', 100) || impliedRelation,
         phoneHome: limited('phoneHome', 50),
         phoneMobile: limited('phoneMobile', 50),
         phoneWork: limited('phoneWork', 50),
+        email,
         isGuardian: flag('isGuardian'),
         mayPickUp: flag('mayPickUp'),
-        emergencyRank: null, contactBan: false, contactBanNote: '', note: contactNote,
+        emergencyRank: null, contactBan: false, contactBanNote: '', note: '',
       }
     })
 
     // Gesundheit: only when a field of it holds a value.
     let health: ChildHealthSaveInput | null = null
-    const healthFields = ['allergies', 'pediatricianName', 'pediatricianPhone', 'measlesProof', 'measlesProofDate', 'medications'] as const
+    const healthFields = ['allergies', 'pediatricianName', 'pediatricianPhone', 'healthInsurance', 'measlesProof', 'measlesProofDate', 'medications'] as const
     if (healthFields.some(field => value(field) !== '')) {
       const proofRaw = value('measlesProof')
       let measlesProof = parseYesNo(proofRaw)
@@ -725,6 +730,7 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
         allergies: text('allergies', 'Allergien', 2000),
         pediatricianName: text('pediatricianName', 'Kinderarzt', 200),
         pediatricianPhone: text('pediatricianPhone', 'Kinderarzt (Telefon)', 50),
+        healthInsurance: text('healthInsurance', 'Krankenkasse', 200),
         medications: text('medications', 'Medikamente', 2000),
       }
     }
@@ -787,6 +793,7 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
       ...(familyLanguage ? ['Familiensprache'] : []), ...(parentsRaw ? ['Eltern sind'] : []),
       ...(address ? ['Adresse'] : []), ...(note ? ['Notiz'] : []),
       ...(health?.allergies ? ['Allergien'] : []), ...(health?.pediatricianName || health?.pediatricianPhone ? ['Kinderarzt'] : []),
+      ...(health?.healthInsurance ? ['Krankenkasse'] : []),
       ...(health && health.measlesProof !== null ? ['Masernschutz'] : []), ...(health?.medications ? ['Medikamente'] : []),
       ...(consents.length > 0 ? [consents.length === 1 ? '1 Einwilligung' : `${consents.length} Einwilligungen`] : []),
       ...parentAnswers,

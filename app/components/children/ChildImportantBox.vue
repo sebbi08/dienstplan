@@ -7,7 +7,7 @@ import { phonesOf, telHref } from '~/utils/children'
 /**
  * "Wichtig" at the top of the record: contact bans (red), allergies, medications, whom to call, in call order (parents
  * first, then the others with "Anrufen als Nr."; see `callOrder`), numbered by their place in that order, and the
- * Kinderarzt with the phone.
+ * Kinderarzt with the phone and the Krankenkasse.
  */
 const props = defineProps<{ child: ChildRecordDto }>()
 
@@ -15,9 +15,10 @@ const bans = computed(() => props.child.contacts.filter(contact => contact.conta
 const allergies = computed(() => props.child.health.allergies.trim())
 const medications = computed(() => props.child.health.medications.trim())
 const pediatrician = computed(() => ({ name: props.child.health.pediatricianName.trim(), phone: props.child.health.pediatricianPhone.trim() }))
+const healthInsurance = computed(() => props.child.health.healthInsurance.trim())
 const emergency = computed(() => callOrder(props.child.contacts, { withUnnumbered: false }))
 const empty = computed(() => !bans.value.length && !allergies.value && !medications.value && !emergency.value.length
-  && !pediatrician.value.name && !pediatrician.value.phone)
+  && !pediatrician.value.name && !pediatrician.value.phone && !healthInsurance.value)
 </script>
 
 <template>
@@ -59,6 +60,11 @@ const empty = computed(() => !bans.value.length && !allergies.value && !medicati
         <a v-if="telHref(pediatrician.phone)" :href="telHref(pediatrician.phone)" class="text-sky-700 hover:underline" :title="de.children.fields.pediatricianPhone">{{ pediatrician.phone }}</a>
         <span v-else-if="pediatrician.phone">{{ pediatrician.phone }}</span>
       </p>
+    </div>
+
+    <div v-if="healthInsurance" class="text-sm">
+      <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-600">{{ de.children.fields.healthInsurance }}</h3>
+      <p>{{ healthInsurance }}</p>
     </div>
   </section>
 </template>

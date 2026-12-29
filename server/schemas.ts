@@ -782,6 +782,7 @@ export const childHealthSchema = z.object({
   // Optional: a page loaded before these fields existed leaves them out, and the stored values stay.
   pediatricianName: z.string().max(200).optional(),
   pediatricianPhone: z.string().max(50).optional(),
+  healthInsurance: z.string().max(200).optional(),
   medications: z.string().max(2000).optional(),
 })
 /**
@@ -817,6 +818,8 @@ export const childContactSchema = z.object({
   phoneHome: z.string().max(50),
   phoneMobile: z.string().max(50),
   phoneWork: z.string().max(50),
+  // Optional: a page loaded before the field existed leaves it out, and the stored address stays.
+  email: z.string().max(200).optional(),
   isGuardian: z.boolean(),
   mayPickUp: z.boolean(),
   emergencyRank: z.number().int().min(1).max(20).nullable(),

@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, or, type SQL } from 'drizzle-orm'
+import { isEmailAddress } from '../../shared/domain/contacts'
 import { todayIso } from '../../shared/domain/dates'
 import { checkAnswers, type FormAnswers, type FormContent } from '../../shared/domain/forms'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
@@ -282,9 +283,11 @@ export function takeOverInfoVisit(
       note: row.notes,
     }, now)
     if (row.phone !== '' || row.email !== '') {
+      // An address the contact's stricter check (mailto: link) would refuse stays readable in the note.
+      const email = isEmailAddress(row.email) ? row.email : ''
       addContact(tx, childActor, actor.facilityId, childId, {
-        name: row.familyName, relation: '', phoneHome: '', phoneMobile: row.phone, phoneWork: '', isGuardian: false,
-        mayPickUp: false, emergencyRank: null, contactBan: false, contactBanNote: '', note: row.email === '' ? '' : `E-Mail: ${row.email}`,
+        name: row.familyName, relation: '', phoneHome: '', phoneMobile: row.phone, phoneWork: '', email, isGuardian: false,
+        mayPickUp: false, emergencyRank: null, contactBan: false, contactBanNote: '', note: row.email === email ? '' : `E-Mail: ${row.email}`,
       }, today, now)
     }
     if (type) {

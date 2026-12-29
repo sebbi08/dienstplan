@@ -65,7 +65,7 @@ export const CHILD_IMPORT_CONTACT_PARTS = [
   'name', 'relation', 'phoneHome', 'phoneMobile', 'phoneWork', 'email', 'mayPickUp', 'isGuardian',
 ] as const
 export const CHILD_IMPORT_HEALTH_FIELDS = [
-  'allergies', 'pediatricianName', 'pediatricianPhone', 'measlesProof', 'measlesProofDate', 'medications',
+  'allergies', 'pediatricianName', 'pediatricianPhone', 'healthInsurance', 'measlesProof', 'measlesProofDate', 'medications',
 ] as const
 export type ChildImportMasterField = typeof CHILD_IMPORT_MASTER_FIELDS[number]
 export type ChildImportContactPart = typeof CHILD_IMPORT_CONTACT_PARTS[number]
@@ -112,8 +112,7 @@ const CONTACT_LABELS: Record<ChildImportContactPart, string> = {
   phoneHome: 'Telefon',
   phoneMobile: 'Handy',
   phoneWork: 'Telefon Arbeit',
-  // The contact has no e-mail field: the address goes into its note.
-  email: 'E-Mail (kommt in die Notiz)',
+  email: 'E-Mail',
   mayPickUp: 'Abholberechtigt (ja/nein)',
   isGuardian: 'Sorgeberechtigt (ja/nein)',
 }
@@ -121,6 +120,7 @@ const HEALTH_LABELS: Record<ChildImportHealthField, string> = {
   allergies: 'Allergien',
   pediatricianName: 'Kinderarzt (Name)',
   pediatricianPhone: 'Kinderarzt (Telefon)',
+  healthInsurance: 'Krankenkasse',
   measlesProof: 'Masernschutz nachgewiesen (ja/nein)',
   measlesProofDate: 'Masernschutz: Datum des Nachweises',
   medications: 'Medikamente',
@@ -259,6 +259,7 @@ const HEALTH_SYNONYMS: Record<ChildImportHealthField, readonly string[]> = {
     'telkinderarzt', 'telefonkinderarzt', 'kinderarzttelefon', 'kinderarzttel', 'arzttelefon', 'telarzt', 'telefonarzt',
     'kinderarztnummer', 'telefonnummerkinderarzt',
   ],
+  healthInsurance: ['krankenkasse', 'krankenversicherung', 'kk', 'krankenkassekind', 'krankenkassedeskindes', 'krankenversicherungkind'],
   measlesProof: ['masern', 'masernschutz', 'masernimpfung', 'masernnachweis', 'masernschutznachweis', 'masernimpfungnachweis'],
   measlesProofDate: [
     'masernschutzdatum', 'masernnachweisdatum', 'datummasernschutz', 'datummasernnachweis', 'masernimpfungdatum',
@@ -351,8 +352,8 @@ function consentParentSuggestion(heading: string, questions: readonly ChildImpor
   return { field: asked.length === 1 ? consentParentField(asked[0]!.id, parent) : null }
 }
 
-/** Fields that on a sheet of Bezugspersonen are a parent's own („Nationalität“, „Geburtsort“) unless the heading names the child. */
-const PERSONAL_FIELDS = new Set<ChildImportField>(['birthPlace', 'nationality', 'secondNationality', 'familyLanguage'])
+/** Fields that on a sheet of Bezugspersonen are a parent's own („Nationalität“, „Geburtsort“, „Krankenkasse“) unless the heading names the child. */
+const PERSONAL_FIELDS = new Set<ChildImportField>(['birthPlace', 'nationality', 'secondNationality', 'familyLanguage', 'healthInsurance'])
 
 /** The field a heading would become by its words alone (null: none). */
 function wordSuggestion(heading: string, questions: readonly ChildImportQuestion[], hasFirstName: boolean): ChildImportField | null {

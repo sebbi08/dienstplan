@@ -192,6 +192,27 @@ describe('checking and creating children', () => {
     expect(db.select().from(accessLog).all()).toEqual([])
   })
 
+  it('takes the Krankenkasse into the Gesundheit and names an invalid e-mail address of a Bezugsperson', () => {
+    const data: ChildImportInput = {
+      headings: ['Vorname', 'Nachname', 'Geburtsdatum', 'KK', 'Mutter', 'E-Mail Mutter'],
+      rows: [
+        ['Mia', 'Sonne', '03.05.2021', 'AOK', 'Anna Sonne', '-'], ['Ben', 'Mond', '04.05.2021', '', 'Eva Mond', 'eva.mond'],
+        ['Kai', 'Stern', '05.05.2021', 'x'.repeat(201), 'Ida Stern', `${'x'.repeat(200)}@example.org`],
+      ],
+      mapping: ['firstName', 'lastName', 'birthDate', 'healthInsurance', 'contact1.name', 'contact1.email'],
+    }
+    const result = preview(data)
+    expect(result.rows.map(row => row.problems)).toEqual([
+      [], ['Bezugsperson 1: E-Mail „eva.mond“ ist keine gültige E-Mail-Adresse'],
+      ['Bezugsperson 1: E-Mail: zu lang (höchstens 200 Zeichen)', 'Krankenkasse: zu lang (höchstens 200 Zeichen)'],
+    ])
+    expect(result.rows[0]!.filled).toEqual(['Krankenkasse'])
+    commit(data, [0])
+    const mia = getChild(db, admin, db.select().from(children).all()[0]!.id, TODAY)
+    expect(mia.health.healthInsurance).toBe('AOK')
+    expect(mia.contacts).toEqual([expect.objectContaining({ name: 'Anna Sonne', email: '', note: '' })])
+  })
+
   describe('Geburtsort, Staatsangehörigkeit, Familiensprache and „Eltern sind“', () => {
     const originInput = (rows: string[][]): ChildImportInput => ({
       headings: ['Vorname', 'Nachname', 'Geburtsdatum', 'Geburtsort', 'Nationalität', '2. Staatsangehörigkeit', 'Muttersprache', 'Familienstand'],
@@ -254,7 +275,7 @@ describe('checking and creating children', () => {
     })
     expect(mia.contacts).toEqual([
       expect.objectContaining({
-        name: 'Anna Sonne', relation: 'Mutter', phoneHome: '06221 1', mayPickUp: true, isGuardian: false, note: 'E-Mail: anna@example.org',
+        name: 'Anna Sonne', relation: 'Mutter', phoneHome: '06221 1', mayPickUp: true, isGuardian: false, email: 'anna@example.org', note: '',
       }),
       expect.objectContaining({ name: 'Bernd Sonne', relation: 'Vater', phoneMobile: '0170 2', mayPickUp: false }),
     ])

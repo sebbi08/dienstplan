@@ -128,15 +128,15 @@ describe('children overview', () => {
     const row = childrenOverview(db, admin, TODAY).children.find(item => item.id === kidA)!
     expect(row.contacts).toEqual([
       {
-        name: 'Otto Muster', relation: 'Opa', phoneHome: '0911 2', phoneMobile: '', phoneWork: '0911 3', isGuardian: false,
+        name: 'Otto Muster', relation: 'Opa', phoneHome: '0911 2', phoneMobile: '', phoneWork: '0911 3', email: '', isGuardian: false,
         mayPickUp: true, contactBan: false, contactBanNote: '', emergencyRank: 2,
       },
       {
-        name: 'Erika Muster', relation: '', phoneHome: '0911 1', phoneMobile: '0170 2', phoneWork: '0911 4', isGuardian: true,
+        name: 'Erika Muster', relation: '', phoneHome: '0911 1', phoneMobile: '0170 2', phoneWork: '0911 4', email: '', isGuardian: true,
         mayPickUp: false, contactBan: false, contactBanNote: '', emergencyRank: 1,
       },
       {
-        name: 'Peter Fremd', relation: 'Vater', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', isGuardian: false,
+        name: 'Peter Fremd', relation: 'Vater', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', email: '', isGuardian: false,
         mayPickUp: true, contactBan: true, contactBanNote: 'Gerichtsbeschluss', emergencyRank: null,
       },
     ])
@@ -163,7 +163,7 @@ describe('children overview', () => {
       consents: { [q('artworkDisplay')]: true, [q('whatsappPhotos')]: false, [q('signalPhotos')]: true, [q('insectRepellent')]: false, [q('mayTakeTemperature')]: true },
       consentParents: {},
       measlesProof: true, measlesProofDate: '2025-08-01', infectionBriefingDate: '2025-09-02', allergies: 'Nüsse, Laktose',
-      pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray',
+      pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', healthInsurance: '', medications: 'Notfallspray',
       contacts: [], meetings: [], forms: [],
     })
   })
@@ -173,7 +173,7 @@ describe('children overview', () => {
     expect(row).toEqual({
       id: kidNone, lastName: 'Dachs', firstName: 'Kind', groupId: null, birthDate: '2022-03-15', address: '', school: '', consents: {}, consentParents: {},
       measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
-      pediatricianName: '', pediatricianPhone: '', medications: '', contacts: [], meetings: [], forms: [],
+      pediatricianName: '', pediatricianPhone: '', healthInsurance: '', medications: '', contacts: [], meetings: [], forms: [],
     })
   })
 

@@ -66,7 +66,7 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     }).where(eq(children.id, childId)).run()
     updateChildHealth(db, leitung, 1, childId, {
       measlesProof: true, measlesProofDate: '2025-02-01', infectionBriefingDate: null, allergies: 'Erdnüsse',
-      pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray bei Atemnot',
+      pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', healthInsurance: 'AOK', medications: 'Notfallspray bei Atemnot',
     }, TODAY, NOW)
     updateChildConsents(db, leitung, 1, childId, answers(db, 1, { photosDisplay: true, mayApplySunscreen: false }), TODAY, NOW)
 
@@ -80,7 +80,7 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
       },
       health: {
         measlesProof: true, measlesProofDate: '2025-02-01', infectionBriefingDate: null, allergies: 'Erdnüsse',
-        pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', medications: 'Notfallspray bei Atemnot',
+        pediatricianName: 'Dr. Sommer', pediatricianPhone: '0621 12345', healthInsurance: 'AOK', medications: 'Notfallspray bei Atemnot',
       },
       notes: 'Braucht Mittagsschlaf.',
       school: { primarySchool: 'GS Nord (Notiz)', schoolDistrict: 'Nord', schoolStartManual: false, futureSchool: null, districtMatch: null },
@@ -133,16 +133,17 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
   it('lists the contacts in call order, numbered like the box „Wichtig“, and never a person with a contact ban', () => {
     addContact(db, leitung, 1, childId, person({ name: 'Oma Gerda', relation: 'Oma', isGuardian: false, emergencyRank: 1, phoneHome: '07141 2' }), TODAY, NOW)
     addContact(db, leitung, 1, childId, person({ name: 'Nachbar Paul', relation: 'Nachbar', isGuardian: false, mayPickUp: true }), TODAY, NOW)
-    addContact(db, leitung, 1, childId, person({ name: 'Vater Tom', relation: 'Vater', emergencyRank: 2, phoneWork: '0711 3' }), TODAY, NOW)
+    addContact(db, leitung, 1, childId, person({ name: 'Vater Tom', relation: 'Vater', emergencyRank: 2, phoneWork: '0711 3', email: 'tom@example.org' }), TODAY, NOW)
     addContact(db, leitung, 1, childId, person({ name: 'Mutter Anna', emergencyRank: 1 }), TODAY, NOW)
-    addContact(db, leitung, 1, childId, person({ name: 'Verboten', isGuardian: false, mayPickUp: false, contactBan: true, contactBanNote: 'kein Kontakt', phoneHome: '0999' }), TODAY, NOW)
+    addContact(db, leitung, 1, childId, person({ name: 'Verboten', isGuardian: false, mayPickUp: false, contactBan: true, contactBanNote: 'kein Kontakt', phoneHome: '0999', email: 'verboten@example.org' }), TODAY, NOW)
     const sheet = childPrintSheet(db, leitung, childId, ['contacts'], TODAY, NOW)
     expect(sheet.contacts!.map(contact => [contact.name, contact.callPosition])).toEqual([
       ['Mutter Anna', 1], ['Vater Tom', 2], ['Oma Gerda', 3], ['Nachbar Paul', null],
     ])
-    expect(sheet.contacts![1]).toMatchObject({ relation: 'Vater', isGuardian: true, mayPickUp: true, phoneWork: '0711 3' })
+    expect(sheet.contacts![1]).toMatchObject({ relation: 'Vater', isGuardian: true, mayPickUp: true, phoneWork: '0711 3', email: 'tom@example.org' })
     expect(sheet.contactBans).toEqual([{ name: 'Verboten', note: 'kein Kontakt' }])
     expect(JSON.stringify(sheet)).not.toContain('0999')
+    expect(JSON.stringify(sheet)).not.toContain('verboten@example.org')
   })
 
   it('never carries documents, parent meetings, observation forms or the dated notes', () => {

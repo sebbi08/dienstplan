@@ -217,7 +217,7 @@ export const COLUMN_LABELS: Record<string, string> = {
   onsetDate: 'Beginn der Erkrankung', openedAt: 'geöffnet am', origin: 'Ort (verschlüsselt)', paidOut: 'ausgezahlt',
   parentMeetingId: 'Elterngespräch', parentsStatus: 'Eltern sind', birthPlace: 'Geburtsort', participants: 'Teilnehmer', partTimeWeeklyMinutes: 'Teilzeit (Wochenstunden)',
   partTimeWorkdays: 'Teilzeit (Arbeitstage)', passwordHash: 'Passwort', payGroup: 'Entgeltgruppe', payLevel: 'Stufe', pdfId: 'PDF-Formular',
-  pediatricianName: 'Kinderarzt / Praxis', pediatricianPhone: 'Telefon Kinderarzt', period: 'Zeitraum', personnelNumber: 'Personalnummer',
+  healthInsurance: 'Krankenkasse', pediatricianName: 'Kinderarzt / Praxis', pediatricianPhone: 'Telefon Kinderarzt', period: 'Zeitraum', personnelNumber: 'Personalnummer',
   phone: 'Telefon', phone2: 'Telefon 2', phoneHome: 'Telefon privat', phoneMobile: 'Handy', phoneWork: 'Telefon Arbeit',
   physicianReported: 'Arzt hat gemeldet', pickedUpBy: 'abgeholt von', pickedUpConfirmedWith: 'Rücksprache mit',
   pickedUpContactId: 'abgeholt von (Kontaktperson)', pickedUpOther: 'nicht hinterlegte Person', pinFailed: 'falsche PIN-Eingaben',

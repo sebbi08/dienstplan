@@ -89,7 +89,8 @@ function contactsOf(record: ChildRecordDto): ChildPrintDto['contacts'] {
     return {
       name: contact.name, relation: contact.relation, isGuardian: contact.isGuardian, mayPickUp: contact.mayPickUp,
       callPosition: position === -1 ? null : position + 1,
-      phoneHome: contact.phoneHome, phoneMobile: contact.phoneMobile, phoneWork: contact.phoneWork, note: contact.note,
+      phoneHome: contact.phoneHome, phoneMobile: contact.phoneMobile, phoneWork: contact.phoneWork, email: contact.email,
+      note: contact.note,
     }
   })
 }

@@ -154,6 +154,8 @@ function fieldColumns(key: OverviewFieldKey, rows: ChildrenOverviewRowDto[], con
       return [{ key, label: t.short.allergies, title: de.children.fields.allergiesText, cell: row => text(row.allergies), wide: true }]
     case 'pediatrician':
       return [{ key, label: t.short.pediatrician, title: t.pediatricianTitle, cell: row => lines(pediatricianLines(row)), wide: true }]
+    case 'healthInsurance':
+      return [{ key, label: t.short.healthInsurance, title: de.children.fields.healthInsurance, cell: row => text(row.healthInsurance), wide: true }]
     case 'medications':
       return [{ key, label: t.short.medications, title: de.children.fields.medications, cell: row => text(row.medications), wide: true }]
     case 'pickUp':
@@ -183,7 +185,8 @@ function fieldColumns(key: OverviewFieldKey, rows: ChildrenOverviewRowDto[], con
         key: `contact${index + 1}`, label: t.contactShort(index + 1), title: t.contactTitle(index + 1),
         cell: (row: ChildrenOverviewRowDto) => {
           const contact = phoneContacts(row)[index]
-          return lines(contact ? [person(contact, phoneLines(contact))] : [])
+          // With the e-mail address below the numbers (the call order stays short: numbers only).
+          return lines(contact ? [person(contact, [...phoneLines(contact), ...(contact.email ? [contact.email] : [])])] : [])
         },
       }))
     case 'lastMeeting':

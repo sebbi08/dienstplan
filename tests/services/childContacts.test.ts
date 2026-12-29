@@ -31,8 +31,8 @@ describe('contacts of a child', () => {
     const second = addContact(db, admin, 1, childId, contact({ name: 'Bernd', relation: 'Vater' }), TODAY, NOW)
     const record = getChild(db, admin, childId, TODAY)
     expect(record.contacts).toEqual([
-      { id: first, ...contact({ name: 'Anna', emergencyRank: 1 }) },
-      { id: second, ...contact({ name: 'Bernd', relation: 'Vater' }) },
+      { id: first, ...contact({ name: 'Anna', emergencyRank: 1 }), email: '' },
+      { id: second, ...contact({ name: 'Bernd', relation: 'Vater' }), email: '' },
     ])
     expect(record.stamps.contacts).toEqual({ updatedAt: NOW.toISOString(), updatedBy: 'leitung' })
   })
@@ -68,6 +68,19 @@ describe('contacts of a child', () => {
     deleteContact(db, admin, 1, a, TODAY, NOW)
     addContact(db, admin, 1, childId, contact({ name: 'C' }), TODAY, NOW)
     expect(contactsOf().map(item => item.name)).toEqual(['B', 'C'])
+  })
+
+  it('stores an e-mail address: trimmed, checked, kept when a save leaves it out', () => {
+    const id = addContact(db, admin, 1, childId, contact({ email: ' anna@example.org ' }), TODAY, NOW)
+    expect(contactsOf()[0]!.email).toBe('anna@example.org')
+    updateContact(db, admin, 1, id, contact({ note: 'alt' }), TODAY, NOW)
+    expect(contactsOf()[0]).toMatchObject({ email: 'anna@example.org', note: 'alt' })
+    for (const email of ['anna', 'anna@example', 'a b@example.org', 'anna@example.org?bcc=x@example.org']) {
+      expect(errorCode(() => updateContact(db, admin, 1, id, contact({ email }), TODAY, NOW)), email).toBe('contact_email_invalid')
+      expect(errorCode(() => addContact(db, admin, 1, childId, contact({ email }), TODAY, NOW)), email).toBe('contact_email_invalid')
+    }
+    updateContact(db, admin, 1, id, contact({ email: '' }), TODAY, NOW)
+    expect(contactsOf()[0]!.email).toBe('')
   })
 
   it('requires a name', () => {

@@ -2511,11 +2511,11 @@ export const de = {
       parentsStatus: 'Eltern sind',
       entryDate: 'Eintritt', plannedEntryDate: 'geplanter Eintritt', infoMeetingDate: 'Infogespräch', schoolStartDate: 'voraussichtlicher Schulstart',
       primarySchool: 'Grundschule', schoolDistrict: 'Schulbezirk', keyEducator: 'Bezugserzieher', note: 'Bemerkung',
-      name: 'Name', relation: 'Beziehung', phoneHome: 'Telefon privat', phoneMobile: 'Telefon mobil', phoneWork: 'Telefon Arbeit',
+      name: 'Name', relation: 'Beziehung', phoneHome: 'Telefon privat', phoneMobile: 'Telefon mobil', phoneWork: 'Telefon Arbeit', email: 'E-Mail',
       isGuardian: 'sorgeberechtigt', mayPickUp: 'darf abholen', emergencyRank: 'Anrufen als Nr.', contactBanNote: 'Hinweis zum Kontaktverbot',
       measlesProof: 'Masernnachweis', measlesProofDate: 'Datum Masernnachweis', infectionBriefingDate: 'Belehrung Infektionsschutz',
       allergiesText: 'Allergien und Unverträglichkeiten',
-      pediatricianName: 'Kinderarzt / Praxis', pediatricianPhone: 'Telefon Kinderarzt', medications: 'Medikamente',
+      pediatricianName: 'Kinderarzt / Praxis', pediatricianPhone: 'Telefon Kinderarzt', healthInsurance: 'Krankenkasse', medications: 'Medikamente',
       medicationsPlaceholder: 'z. B. Name, Dosis, wann – nur mit schriftlicher Erlaubnis der Eltern',
     },
     relations: ['Mutter', 'Vater', 'Oma', 'Opa', 'Tante', 'Onkel', 'Nachbar/in'],
@@ -2573,8 +2573,8 @@ export const de = {
       noSheetsStaff: 'Noch keine Reiter. Die Leitung legt sie in den Einstellungen an.',
       toSettings: 'Zu den Einstellungen',
       short: {
-        measlesProof: 'Masern', infectionBriefingDate: 'Belehrung', allergies: 'Allergien', pediatrician: 'Kinderarzt', medications: 'Medikamente',
-        pickUp: 'Abholberechtigte', guardians: 'Sorgeberechtigte', contactBan: 'Kontaktverbot', address: 'Adresse',
+        measlesProof: 'Masern', infectionBriefingDate: 'Belehrung', allergies: 'Allergien', pediatrician: 'Kinderarzt', healthInsurance: 'Krankenkasse',
+        medications: 'Medikamente', pickUp: 'Abholberechtigte', guardians: 'Sorgeberechtigte', contactBan: 'Kontaktverbot', address: 'Adresse',
         birthday: 'Geburtstag', group: 'Gruppe', school: 'Schule',
         lastMeeting: 'Letztes Gespräch', nextMeeting: 'Nächstes geplant', allMeetings: 'Alle Gespräche', meetingCount: 'Anzahl',
         lastForm: 'Zuletzt ausgefüllt', allForms: 'Alle Bögen', formCount: 'Anzahl',
@@ -2585,7 +2585,7 @@ export const de = {
       fields: {
         birthday: 'Geburtsdatum', group: 'Gruppe', address: 'Adresse', school: 'Künftige Schule',
         measlesProof: 'Masernnachweis (mit Datum)', infectionBriefingDate: 'Belehrung Infektionsschutz', allergies: 'Allergien',
-        pediatrician: 'Kinderarzt / Praxis mit Telefon', medications: 'Medikamente',
+        pediatrician: 'Kinderarzt / Praxis mit Telefon', healthInsurance: 'Krankenkasse', medications: 'Medikamente',
         pickUp: 'Abholberechtigte', guardians: 'Sorgeberechtigte', contactBan: 'Kontaktverbote',
         emergency: 'Anruf-Reihenfolge (eine Spalte je Kontakt)', phones: 'Telefonnummern (eine Spalte je Kontakt)',
         lastMeeting: 'Letztes Elterngespräch', nextMeeting: 'Nächstes geplantes Elterngespräch', allMeetings: 'Alle Elterngespräche',
@@ -2605,7 +2605,7 @@ export const de = {
       guardiansTitle: 'Sorgeberechtigte Bezugspersonen', contactBanTitle: 'Bezugspersonen mit Kontaktverbot und Hinweis',
       emergencyShort: (rank: number) => `${rank}.`, emergencyTitle: (rank: number) => `${rank}. in der Anruf-Reihenfolge (zuerst die Eltern, dann nach „Anrufen als Nr.“)`,
       contactShort: (n: number) => `Kontakt ${n}`,
-      contactTitle: (n: number) => `Kontakt ${n} in der Anruf-Reihenfolge (zuerst die Eltern, dann nach „Anrufen als Nr.“, Kontaktverbote am Ende), mit Telefon privat / mobil / Arbeit`,
+      contactTitle: (n: number) => `Kontakt ${n} in der Anruf-Reihenfolge (zuerst die Eltern, dann nach „Anrufen als Nr.“, Kontaktverbote am Ende), mit Telefon privat / mobil / Arbeit und E-Mail`,
       phoneHome: 'privat', phoneMobile: 'mobil', phoneWork: 'Arbeit',
       child: 'Kind', hint: 'Alle Angaben kommen aus den Kinderakten und werden dort geändert. Tippe auf einen Spaltenkopf für den vollen Text.',
       printTitle: (facility: string | null, sheet: string, group: string) => [facility, sheet, group].filter(Boolean).join(' – '),
@@ -2645,8 +2645,7 @@ export const de = {
         + '(z. B. verheiratet, getrennt lebend).',
       'Einwilligungen mit „Mama / Papa“ (z. B. Fotos über WhatsApp): „ja (Mama)“, „ja (Mama, Papa)“, „beide“ – oder eigene '
         + 'Spalten wie „Fotos WhatsApp Mama“ mit x für ja.',
-      'Bis zu drei Bezugspersonen, z. B. „Mutter“, „Tel. Mutter“, „Vater“, „Handy Vater“ oder „Bezugsperson 3“. '
-        + 'Eine E-Mail-Adresse kommt in die Notiz der Bezugsperson.',
+      'Bis zu drei Bezugspersonen, z. B. „Mutter“, „Tel. Mutter“, „E-Mail Mutter“, „Vater“, „Handy Vater“ oder „Bezugsperson 3“.',
       'Telefonnummern und Postleitzahlen in Excel als Text eingeben, sonst geht die 0 am Anfang verloren.',
       'Erlaubt sind Excel-Dateien (.xlsx) und CSV (auch „CSV UTF-8“ und Excel-CSV mit Semikolon), höchstens 5 MB und 2000 Kinder.',
     ],
@@ -3169,7 +3168,7 @@ export const de = {
     // The filled PDF templates of „Beobachtungen“ (one group; „(Beobachtungen)“ when a Bögen category has that name).
     pdfsGroup: 'PDF-Vorlagen', pdfsGroupClash: 'PDF-Vorlagen (Beobachtungen)',
     blocks: {
-      consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit (Allergien, Medikamente, Kinderarzt, Masern …)',
+      consents: 'Einwilligungen', notes: 'Notizen', accidents: 'Unfallberichte', health: 'Gesundheit (Allergien, Medikamente, Kinderarzt, Krankenkasse, Masern …)',
       contacts: 'Bezugspersonen und Abholberechtigte',
     },
     hints: {

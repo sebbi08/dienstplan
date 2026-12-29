@@ -30,7 +30,7 @@ const contact = (overrides: Partial<ChildContactInput> = {}): ChildContactInput 
 
 const EMPTY_HEALTH: ChildHealthInput = {
   measlesProof: null, measlesProofDate: null, infectionBriefingDate: null, allergies: '',
-  pediatricianName: '', pediatricianPhone: '', medications: '',
+  pediatricianName: '', pediatricianPhone: '', healthInsurance: '', medications: '',
 }
 
 describe('child records', () => {
@@ -151,14 +151,14 @@ describe('child records', () => {
       updateChildMaster(db, editor, 1, id, master({ firstName: 'Lea', address: 'Weg 1' }), TODAY, later)
       updateChildHealth(db, editor, 1, id, {
         measlesProof: true, measlesProofDate: '2025-05-01', infectionBriefingDate: '2025-06-01', allergies: 'Nüsse',
-        pediatricianName: '  Dr. Sommer, Praxis am Park ', pediatricianPhone: ' 0621 12345 ', medications: ' Fiebersaft 5 ml ab 39 °C\n',
+        pediatricianName: '  Dr. Sommer, Praxis am Park ', pediatricianPhone: ' 0621 12345 ', healthInsurance: ' AOK ', medications: ' Fiebersaft 5 ml ab 39 °C\n',
       }, TODAY, later)
       updateChildConsents(db, editor, 1, id, answers(db, 1, { artworkDisplay: true, photosDisplay: false, mayTakeTemperature: true, mayApplyPlaster: null }), TODAY, later)
       const record = getChild(db, admin, id, TODAY)
       expect(record.master).toMatchObject({ firstName: 'Lea', address: 'Weg 1' })
       expect(record.health).toEqual({
         measlesProof: true, measlesProofDate: '2025-05-01', infectionBriefingDate: '2025-06-01', allergies: 'Nüsse',
-        pediatricianName: 'Dr. Sommer, Praxis am Park', pediatricianPhone: '0621 12345', medications: 'Fiebersaft 5 ml ab 39 °C',
+        pediatricianName: 'Dr. Sommer, Praxis am Park', pediatricianPhone: '0621 12345', healthInsurance: 'AOK', medications: 'Fiebersaft 5 ml ab 39 °C',
       })
       expect(record.consents).toEqual({
         [questionId(db, 1, 'artworkDisplay')]: true, [questionId(db, 1, 'photosDisplay')]: false, [questionId(db, 1, 'mayTakeTemperature')]: true,
@@ -280,6 +280,17 @@ describe('child records', () => {
       updateChildConsents(db, admin, 1, id, answers(db, 1, { whatsappPhotos: null, signalPhotos: false }), TODAY, NOW)
       expect(getChild(db, admin, id, TODAY).consents)
         .toEqual({ [questionId(db, 1, 'signalPhotos')]: false, [questionId(db, 1, 'insectRepellent')]: false })
+    })
+
+    it('stores the Krankenkasse for everyone who sees the Kinderarzt; a save from an older page leaves it alone', () => {
+      const id = createChild(db, admin, 1, master(), NOW)
+      updateChildHealth(db, admin, 1, id, { ...EMPTY_HEALTH, healthInsurance: ' AOK ' }, TODAY, NOW)
+      const { healthInsurance: _, ...older } = EMPTY_HEALTH
+      updateChildHealth(db, admin, 1, id, { ...older, allergies: 'Nüsse' }, TODAY, NOW)
+      const staff = asChildViewer(addUser(db, 'mia', 'observer', addEmployee(db, 'Mia Mitarbeiterin')))
+      for (const viewer of [admin, staff, { ...staff, onTablet: true }]) {
+        expect(getChild(db, viewer, id, TODAY).health).toMatchObject({ healthInsurance: 'AOK', allergies: 'Nüsse' })
+      }
     })
 
     it('validates updates like creation', () => {

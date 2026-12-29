@@ -1326,6 +1326,8 @@ export const children = sqliteTable('children', {
   /** „Kinderarzt / Praxis“ and its phone, and the medications the staff may give (free text); '' = none recorded. */
   pediatricianName: text('pediatrician_name').notNull().default(''),
   pediatricianPhone: text('pediatrician_phone').notNull().default(''),
+  /** „Krankenkasse“, seen like the Kinderarzt; '' = not recorded. */
+  healthInsurance: text('health_insurance').notNull().default(''),
   medications: text('medications').notNull().default(''),
   // Who changed which section last
   masterUpdatedAt: text('master_updated_at'),
@@ -1498,6 +1500,7 @@ export const childContacts = sqliteTable('child_contacts', {
   phoneHome: text('phone_home').notNull().default(''),
   phoneMobile: text('phone_mobile').notNull().default(''),
   phoneWork: text('phone_work').notNull().default(''),
+  email: text('email').notNull().default(''),
   isGuardian: integer('is_guardian', { mode: 'boolean' }).notNull().default(false),
   mayPickUp: integer('may_pick_up', { mode: 'boolean' }).notNull().default(false),
   contactBan: integer('contact_ban', { mode: 'boolean' }).notNull().default(false),
