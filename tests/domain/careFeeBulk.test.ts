@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { de } from '../../app/locales/de'
 import {
-  bulkContent, bulkLetterKind, bulkPortions, bulkPrintPath, bulkSelectable, CARE_FEE_BATCH_MAX, firstBulkSelection, needsCheck,
+  bulkContent, bulkLetterKind, bulkPortions, bulkPrintPath, bulkSelectable, CARE_FEE_BATCH_MAX, firstBulkSelection, firstNames, needsCheck, recomputes,
+  retryReplaceId,
 } from '../../shared/domain/careFeeBulk'
 import type { CareFeeBulkChildDto } from '../../shared/types/api'
 import { PDF_PATH } from '../../server/utils/pdf'
@@ -36,6 +37,25 @@ describe('„Bescheinigungen drucken“', () => {
     expect(bulkLetterKind({ ...printed, locked: true }, true)).toBe('stored')
     expect([bulkContent(printed, false).parentTotalCents, bulkContent(printed, true).parentTotalCents]).toEqual([2, 1])
     expect([needsCheck(printed, false, true), needsCheck(printed, true, false), needsCheck(child(1), false, true), needsCheck(child(1), false, false)]).toEqual([false, true, true, false])
+  })
+
+  it('drops „neu berechnen“ as soon as the child has another letter, or none', () => {
+    const ticks = new Map([[1, 7]])
+    expect(recomputes(child(1, { letter }), ticks)).toBe(true)
+    expect(recomputes(child(1, { letter: { ...letter, id: 8 } }), ticks)).toBe(false)
+    expect(recomputes(child(1), ticks)).toBe(false)
+    expect(recomputes(child(2, { letter }), ticks)).toBe(false)
+    // Tried again: only the letter it was to replace then.
+    expect(retryReplaceId(7, child(1, { letter }))).toBe(7)
+    expect(retryReplaceId(7, child(1, { letter: { ...letter, id: 8 } }))).toBeNull()
+    expect([retryReplaceId(7, child(1)), retryReplaceId(7, undefined), retryReplaceId(null, child(1, { letter }))]).toEqual([null, null, null])
+  })
+
+  it('names the children whose letters are replaced', () => {
+    const ask = (names: string[]) => de.careFees.bulk.replaceConfirm(names.length, firstNames(names))
+    expect(ask(['Mia Sonne'])).toContain('ersetzt: Mia Sonne. Die alte')
+    expect(ask(['A', 'B', 'C', 'D'])).toContain('ersetzt: A, B, C, D. Die alten')
+    expect(ask(['A', 'B', 'C', 'D', 'E'])).toContain('5 schon gedruckte Bescheinigungen werden neu berechnet und ersetzt: A, B, C und 2 weitere. Die alten')
   })
 
   it('opens at most as many letters on one page as the PDF takes', () => {

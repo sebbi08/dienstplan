@@ -73,6 +73,9 @@ const careFeeErrors = {
   letter_placeholder_bracket: 'Eckige Klammern stehen nur um Platzhalter, z. B. [Jahr]. Bitte die einzelne Klammer entfernen.',
   care_fee_not_in_year: 'Das Kind war in diesem Jahr nicht in der Einrichtung.',
   care_fee_letter_replaced: 'Diese Bescheinigung wurde gerade von jemand anderem ersetzt oder gelöscht. Bitte das Fenster neu öffnen.',
+  care_fee_letter_changed: 'Die gedruckte Bescheinigung wurde inzwischen ersetzt oder gelöscht. Es wurde nichts überschrieben. Ein neuer Versuch druckt den jetzigen Brief unverändert.',
+  care_fee_letter_pdf_failed: 'Das PDF konnte nicht erstellt werden. Der schon gedruckte Brief bleibt, wie er ist. Bitte noch einmal versuchen.',
+  pdf_timeout: 'Das PDF dauert zu lange. Bitte später noch einmal versuchen.',
   care_fee_letter_too_long: 'Der Brief passt nicht auf eine Seite. Bitte einen Text kürzen oder entfernen. Es wurde nichts gespeichert.',
 }
 
@@ -6351,9 +6354,12 @@ export const de = {
       summary: (fresh: number, stored: number, replaced: number) => [
         fresh ? `${fresh} neu` : '', stored ? `${stored} schon gedruckt (unverändert)` : '', replaced ? `${replaced} neu berechnet und ersetzt` : '',
       ].filter(Boolean).join(', '),
-      replaceConfirm: (count: number) => (count === 1
-        ? 'Eine schon gedruckte Bescheinigung wird neu berechnet und ersetzt. Die alte und ihre PDF-Kopie werden gelöscht, auch Änderungen von Hand. Fortfahren?'
-        : `${count} schon gedruckte Bescheinigungen werden neu berechnet und ersetzt. Die alten und ihre PDF-Kopien werden gelöscht, auch Änderungen von Hand. Fortfahren?`),
+      replaceConfirm: (count: number, names: { shown: string[]; more: number }) => {
+        const who = names.shown.join(', ') + (names.more ? ` und ${names.more} weitere` : '')
+        return count === 1
+          ? `Eine schon gedruckte Bescheinigung wird neu berechnet und ersetzt: ${who}. Die alte und ihre PDF-Kopie werden gelöscht, auch Änderungen von Hand. Fortfahren?`
+          : `${count} schon gedruckte Bescheinigungen werden neu berechnet und ersetzt: ${who}. Die alten und ihre PDF-Kopien werden gelöscht, auch Änderungen von Hand. Fortfahren?`
+      },
       replaceYes: 'Ersetzen',
       progress: (done: number, total: number) => `${done} von ${total} fertig.`,
       stop: 'Anhalten', stopsNow: 'Hält an …', stopped: 'angehalten, noch nicht erstellt',

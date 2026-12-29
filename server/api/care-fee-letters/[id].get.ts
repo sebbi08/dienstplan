@@ -13,6 +13,8 @@ export default defineServiceHandler(async (event) => {
   const { id } = await getValidatedRouterParams(event, idParams.parse)
   const db = useDb()
   const letter = getCareFeeLetter(db, viewer, id)
-  if (!isServerRendering(id)) logAccess(db, viewer, { action: 'child.print', subject: childSubject(db, letter.childId), objectId: id, detail: careFeeLetterLogDetail(letter.year), merge: true })
+  if (!isServerRendering(id, getRequestHeader(event, 'cookie'))) {
+    logAccess(db, viewer, { action: 'child.print', subject: childSubject(db, letter.childId), objectId: id, detail: careFeeLetterLogDetail(letter.year), merge: true })
+  }
   return letter
 })

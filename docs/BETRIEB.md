@@ -808,14 +808,18 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   `/print/children/care-fees/‹id›` (A4 hochkant, ohne Seitenzahl) und legt sofort eine **PDF-Kopie** in die Dokumente
   der Kinderakte: Titel „Betreuungskosten ‹Jahr›“, Dokumentart **„Betreuungskosten“** (wird angelegt, wenn es sie noch
   nicht gibt: vertraulich, nicht wichtig), Datum = Briefdatum, hochgeladen von der Person. Kann der Server das PDF nicht
-  erzeugen, bleibt der Brief druckbar, nur die Kopie fehlt (Hinweis im Fenster). Im Zugriffsprotokoll als „Aus der
+  erzeugen, bleibt der erste Brief eines Jahres druckbar, nur die Kopie fehlt (Hinweis im Fenster); ein vorhandener wird
+  dann nicht ersetzt (siehe unten). Im Zugriffsprotokoll als „Aus der
   Kinderakte gedruckt“ mit „Betreuungskosten-Bescheinigung ‹Jahr›“ und der Nummer des Briefs – auch jedes spätere
   Öffnen der Druckseite (zusammengefasst mit gleichen Einträgen derselben Person der letzten 10 Minuten, damit Druck und
   neues Fenster ein Eintrag sind; `merge` in `logAccess`). Dass der Server die Seite für die PDF-Kopie selbst öffnet, ist
   kein Druck und wird nicht protokolliert (`server/lib/letterRendering.ts`).
 - **Ein Brief je Kind und Jahr**: Gibt es für das Jahr schon einen, fragt das Fenster („Ersetzen und drucken“); der
   alte Brief und seine PDF-Kopie werden dann gelöscht (ohne die Frage antwortet der Server 409
-  `care_fee_letter_exists`). Gelöscht wird der alte erst, wenn der neue fertig ist; bricht der Server genau dazwischen ab,
+  `care_fee_letter_exists`). Gelöscht wird der alte erst, wenn die PDF-Kopie des neuen abgelegt ist. Scheitert sie, bleiben
+  der alte Brief und seine Kopie, der neue wird verworfen (503 `care_fee_letter_pdf_failed`). Nur auf einem Server ganz ohne
+  Chromium wird auch ohne PDF ersetzt, sonst ginge es dort nie. Stürzt Chromium ab (z. B. zu wenig Speicher), startet das
+  nächste PDF sofort ein neues, und das angefangene wird einmal wiederholt (`server/utils/pdf.ts`, für alle PDFs). Bricht der Server genau dazwischen ab,
   stehen beide in der Liste, das nächste „Ersetzen“ räumt auf. Drucken zwei Personen gleichzeitig, kommt die zweite nach
   der ersten dran und wird gefragt; wird ein Brief gelöscht, während er entsteht, antwortet der Server 409
   `care_fee_letter_replaced`. Derselbe Brief bekommt nie eine zweite Kopie: wird sie neu erzeugt, ersetzt sie die Datei
@@ -830,12 +834,13 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
     Verpflegung nicht das ganze Jahr enthalten, Text zu lang für eine Seite – das misst der Browser) ist anfangs nicht
     angehakt. **„Brief öffnen“** öffnet das Fenster des Kindes; danach ist die Liste neu, die Auswahl bleibt.
   - **„schon gedruckt am …“**: Der gespeicherte Brief wird unverändert noch einmal gedruckt (eine fehlende PDF-Kopie wird
-    nachgeholt). Nur mit **„neu berechnen“** je Kind wird er ersetzt, nach einer Rückfrage mit der Anzahl; „Alle
-    auswählen“ schaltet das nie ein. Bei einem Sperrvermerk druckt die Leitung nur den gespeicherten Brief.
+    nachgeholt). Nur mit **„neu berechnen“** je Kind wird er ersetzt, nach einer Rückfrage mit Anzahl und Namen; „Alle
+    auswählen“ schaltet das nie ein. Das Häkchen gilt für genau diesen Brief: Hat das Kind inzwischen einen anderen (z. B.
+    im Fenster von Hand ersetzt) oder keinen mehr, ist es weg, und der Server lehnt ab (409 `care_fee_letter_changed`). Bei einem Sperrvermerk druckt die Leitung nur den gespeicherten Brief.
   - **Erstellen**: Die Seite schickt ein Kind nach dem anderen (`POST /api/care-fee-letters/batch`: Kind, Jahr, Briefdatum,
     der zu ersetzende Brief – keine Beträge; der Server rechnet selbst) und zeigt „12 von 80 fertig“. Der Server erstellt
     in der ganzen App immer nur einen Brief zur Zeit (`inTurn` in `server/lib/careFeeLetterPrint.ts`, auch aus dem
-    Fenster des Kindes). Jeder neue Brief bekommt seine PDF-Kopie und seine Einträge im Zugriffsprotokoll wie der einzelne.
+    Fenster des Kindes); das gilt je Server-Prozess, die App läuft mit einem. Jeder neue Brief bekommt seine PDF-Kopie und seine Einträge im Zugriffsprotokoll wie der einzelne.
     Wer nicht geht (zu lang, nicht im Jahr da: 400 `care_fee_not_in_year`, Sperrvermerk …), hält die anderen nicht auf und
     steht am Ende mit Grund da; **„Nur diese noch einmal versuchen“**. „Anhalten“ oder Verlassen der Seite hört nach dem
     laufenden Kind auf. Erneut gestartet entsteht nichts doppelt: Ein vorhandener Brief wird genommen, wie er ist.

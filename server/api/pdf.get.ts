@@ -11,7 +11,13 @@ export default defineServiceHandler(async (event) => {
   if (handbookPageAccess(path, user) === false) {
     throw createError({ statusCode: 403, statusMessage: 'forbidden', data: { code: 'forbidden' } })
   }
-  const pdf = await renderPdf(path, getRequestHeader(event, 'cookie'))
+  const pdf = await renderPdf(path, getRequestHeader(event, 'cookie')).catch((error) => {
+    // Too slow: the PDF itself (PDF_TIMEOUT) or loading its page (Playwright's TimeoutError).
+    if (error instanceof Error && (error.message === PDF_TIMEOUT || error.name === 'TimeoutError')) {
+      throw createError({ statusCode: 504, statusMessage: 'pdf_timeout', data: { code: 'pdf_timeout' } })
+    }
+    throw error
+  })
   setResponseHeaders(event, {
     'Content-Type': 'application/pdf',
     'Content-Disposition': `attachment; filename="${name.endsWith('.pdf') ? name : `${name}.pdf`}"`,

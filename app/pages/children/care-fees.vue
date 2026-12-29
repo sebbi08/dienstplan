@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatEuro, type CareFeeLetterContent } from '#shared/domain/careFees'
 import {
-  bulkContent, bulkLetterKind, bulkPortions, bulkPrintPath, bulkSelectable, firstBulkSelection, needsCheck,
+  bulkContent, bulkLetterKind, bulkPortions, bulkPrintPath, bulkSelectable, firstBulkSelection, firstNames, needsCheck, recomputes, retryReplaceId,
 } from '#shared/domain/careFeeBulk'
 import { isValidIsoDate, parseIsoDate, todayIso } from '#shared/domain/dates'
 import { finalLetter, startLetterEntries, type LetterSheetData } from '#shared/domain/letterTexts'
@@ -34,8 +34,11 @@ const list = computed(() => data.value?.children ?? [])
 // ---- What is ticked ----
 
 const selected = ref(new Set<number>())
-/** „neu berechnen“ instead of printing the stored letter again: only ever by hand, never by „Alle auswählen“. */
-const recompute = ref(new Set<number>())
+/**
+ * „neu berechnen“ instead of printing the stored letter again, child -> the letter it was ticked for: only ever by hand,
+ * never by „Alle auswählen“, and void as soon as the child has another letter (recomputes).
+ */
+const recompute = ref(new Map<number, number>())
 const tooLong = ref(new Set<number>())
 /** Something was chosen, opened or printed: from then on nothing changes the choice but the user. */
 let touched = false
@@ -53,14 +56,17 @@ function tick(ids: readonly number[], on: boolean) {
   touched = true
   setIn(selected, ids, on)
 }
-function setRecompute(id: number, on: boolean) {
+function setRecompute(child: CareFeeBulkChildDto, on: boolean) {
   touched = true
-  setIn(recompute, [id], on)
+  const next = new Map(recompute.value)
+  if (on && child.letter) next.set(child.childId, child.letter.id)
+  else next.delete(child.childId)
+  recompute.value = next
 }
 watch(year, () => {
   touched = false
   selected.value = new Set()
-  recompute.value = new Set()
+  recompute.value = new Map()
   tooLong.value = new Set()
   results.value = null
 })
@@ -85,7 +91,7 @@ const groupItems = computed(() => [
 const groupKey = (child: CareFeeBulkChildDto) => (child.groupId !== null && groupNames.value.has(child.groupId) ? child.groupId : 0)
 const shown = computed(() => (groupFilter.value === -1 ? list.value : list.value.filter(child => groupKey(child) === groupFilter.value)))
 const rows = computed(() => shown.value.map((child) => {
-  const again = recompute.value.has(child.childId)
+  const again = recomputes(child, recompute.value)
   return {
     child, name: nameOf(child), again, kind: bulkLetterKind(child, again), content: bulkContent(child, again), selectable: bulkSelectable(child),
     hints: needsCheck(child, again, tooLong.value.has(child.childId)) ? hintsOf(child) : [],
@@ -120,7 +126,7 @@ const checked = computed(() => {
   if (!value) return []
   const day = isValidIsoDate(letterDate.value) ? letterDate.value : todayIso()
   const entries = startLetterEntries(value.template)
-  return value.children.filter(child => bulkLetterKind(child, recompute.value.has(child.childId)) !== 'stored').map(child => ({
+  return value.children.filter(child => bulkLetterKind(child, recomputes(child, recompute.value)) !== 'stored').map(child => ({
     id: child.childId,
     sheet: {
       ...finalLetter(entries, { content: { ...child.content, letterDate: day }, child: child.child, layout: value.layout }), margins: value.layout.margins,
@@ -150,7 +156,7 @@ const dialogOpen = computed({
 
 // ---- Printing ----
 
-interface Item { childId: number; name: string; replaceLetterId: number | null }
+interface Item { childId: number; name: string; replaceLetterId: number | null; locked: boolean }
 interface Failure { item: Item; reason: string }
 const running = ref<{ done: number; total: number; name: string } | null>(null)
 const results = ref<{ letters: Map<number, number>; withoutCopy: number; failures: Failure[] } | null>(null)
@@ -163,18 +169,23 @@ const finished = computed(() => {
 
 async function start() {
   if (!isValidIsoDate(letterDate.value) || !chosen.value.length) return
-  const replaced = count('replace')
-  if (replaced && !await confirm(t.replaceConfirm(replaced), { confirmLabel: t.replaceYes })) return
+  // Exactly what the question names, whatever the list does meanwhile.
+  const items: Item[] = chosen.value.map(row => ({
+    childId: row.child.childId, name: row.name, replaceLetterId: row.kind === 'replace' ? row.child.letter!.id : null, locked: row.child.locked,
+  }))
+  const replaced = chosen.value.filter(row => row.kind === 'replace').map(row => `${row.child.firstName} ${row.child.lastName}`)
+  if (replaced.length && !await confirm(t.replaceConfirm(replaced.length, firstNames(replaced)), { confirmLabel: t.replaceYes })) return
   touched = true
   results.value = { letters: new Map(), withoutCopy: 0, failures: [] }
-  await run(chosen.value.map(row => ({ childId: row.child.childId, name: row.name, replaceLetterId: row.kind === 'replace' ? row.child.letter!.id : null })))
+  await run(items)
 }
 function retry() {
   const failures = results.value?.failures ?? []
   if (!results.value || !failures.length || !isValidIsoDate(letterDate.value)) return
   results.value = { ...results.value, failures: [] }
-  // With the letter each was to replace then: one that was replaced after all is not replaced again.
-  return run(failures.map(failure => failure.item))
+  // One that has another letter by now (replaced after all, or by hand) prints that one as it is.
+  const children = new Map(list.value.map(child => [child.childId, child]))
+  return run(failures.map(({ item }) => ({ ...item, replaceLetterId: retryReplaceId(item.replaceLetterId, children.get(item.childId)) })))
 }
 async function run(items: Item[]) {
   const target = results.value
@@ -192,8 +203,8 @@ async function run(items: Item[]) {
         method: 'POST', body: { childId: item.childId, year: year.value, letterDate: letterDate.value, replaceLetterId: item.replaceLetterId },
       })
       target.letters.set(item.childId, printed.id)
-      if (printed.documentId === null) target.withoutCopy++
-      setIn(recompute, [item.childId], false)
+      // With a Sperrvermerk the Leitung cannot make the missing copy: no use to ask for it.
+      if (printed.documentId === null && !item.locked) target.withoutCopy++
     }
     catch (failed) {
       target.failures.push({ item, reason: errorMessage(failed) })
@@ -264,7 +275,7 @@ const busy = computed(() => running.value !== null)
                   <label v-if="!row.child.locked" class="flex min-h-11 cursor-pointer items-center gap-2">
                     <input
                       type="checkbox" class="size-5 shrink-0" :checked="row.again" :disabled="busy" :aria-label="t.recomputeOf(row.name)"
-                      @change="setRecompute(row.child.childId, ($event.target as HTMLInputElement).checked)"
+                      @change="setRecompute(row.child, ($event.target as HTMLInputElement).checked)"
                     >
                     {{ t.recompute }}
                   </label>
@@ -311,7 +322,7 @@ const busy = computed(() => running.value !== null)
               <p class="font-medium">{{ t.failed(results.failures.length) }}</p>
               <!-- Up to all children after „Anhalten“: scrolls in itself, or the panel would cover the list. -->
               <ul class="max-h-40 list-disc overflow-y-auto pl-4" tabindex="0"><li v-for="failure in results.failures" :key="failure.item.childId">{{ failure.item.name }}: {{ failure.reason }}</li></ul>
-              <UButton class="min-h-11" color="neutral" variant="outline" icon="i-lucide-rotate-ccw" :label="t.retry" @click="retry" />
+              <UButton class="min-h-11" color="neutral" variant="outline" icon="i-lucide-rotate-ccw" :label="t.retry" :disabled="!isValidIsoDate(letterDate) || status === 'pending'" @click="retry" />
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-3">

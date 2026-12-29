@@ -35,8 +35,9 @@ async function download() {
     link.click()
     URL.revokeObjectURL(link.href)
   }
-  catch {
-    toast.add({ title: de.common.pdfFailed, color: 'error' })
+  catch (error) {
+    // The answer is read as a file, so the error's code is not at hand: the status says it.
+    toast.add({ title: (error as { statusCode?: number }).statusCode === 504 ? de.errors.pdf_timeout : de.common.pdfFailed, color: 'error' })
   }
   finally {
     downloading.value = false

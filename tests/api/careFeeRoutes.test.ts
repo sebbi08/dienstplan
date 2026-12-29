@@ -37,6 +37,7 @@ vi.stubGlobal('readValidatedBody', async (event: FakeEvent, parse: (value: unkno
 vi.stubGlobal('getQuery', (event: FakeEvent) => event.query)
 vi.stubGlobal('renderPdf', renderPdf)
 vi.stubGlobal('PDF_TOO_LONG', 'pdf_too_long')
+vi.stubGlobal('PDF_NO_BROWSER', 'pdf_no_browser')
 vi.stubGlobal('useSqlite', () => ({ pragma: () => undefined }))
 vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string; data: { code: string } }) =>
   Object.assign(new Error(input.statusMessage), input))
@@ -76,9 +77,9 @@ beforeAll(async () => {
   batchRoute = (await import('../../server/api/care-fee-letters/batch/index.get')).default as Handler
 }, 60_000)
 
-function eventOf(user: SessionUser, options: { id?: number; token?: string; query?: Record<string, string>; body?: unknown } = {}): H3Event {
+function eventOf(user: SessionUser, options: { id?: number; token?: string; cookie?: string; query?: Record<string, string>; body?: unknown } = {}): H3Event {
   const event: FakeEvent = {
-    headers: { cookie: 'session=abc' }, context: {},
+    headers: { cookie: options.cookie ?? 'session=abc' }, context: {},
     session: { user: { id: user.id }, loggedInAt: new Date().toISOString(), secure: options.token ? { childUnlock: options.token } : undefined },
     params: options.id === undefined ? {} : { id: String(options.id) }, query: options.query ?? {}, body: options.body,
   }
@@ -127,7 +128,7 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
 
   it('prints: stores the letter, renders its page as the person and files the PDF in the child’s documents', async () => {
     const created = await letterRoute(eventOf(leitung, { id: childId, body: letterBody })) as CareFeeLetterCreatedDto
-    expect(renderPdf).toHaveBeenCalledWith(`/print/children/care-fees/${created.id}`, 'session=abc', { onePage: true })
+    expect(renderPdf).toHaveBeenCalledWith(`/print/children/care-fees/${created.id}`, expect.stringMatching(/^session=abc; letter-rendering=[0-9a-f]{48}$/), { onePage: true })
     expect(created.documentId).toBeGreaterThan(0)
     const doc = db.select().from(childDocuments).where(eq(childDocuments.id, created.documentId!)).get()!
     expect(doc).toMatchObject({ childId, title: 'Betreuungskosten 2025', mimeType: 'application/pdf', uploadedBy: leitung.id })
@@ -184,17 +185,52 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
     const first = await letterRoute(eventOf(leitung, { id: childId, body: letterBody })) as CareFeeLetterCreatedDto
     // The server's own opening of the print page is no printout: nothing in the Zugriffsprotokoll.
     db.delete(accessLog).run()
-    renderPdf.mockImplementationOnce(async (path) => {
-      await readRoute(eventOf(leitung, { id: Number(path.split('/').at(-1)) }))
+    let token = ''
+    renderPdf.mockImplementationOnce(async (path, cookie) => {
+      token = cookie!
+      await readRoute(eventOf(leitung, { id: Number(path.split('/').at(-1)), cookie }))
       throw new Error('pdf_too_long')
     })
     expect(await refusal(() => letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, replace: true } })))).toEqual({ status: 400, code: 'care_fee_letter_too_long' })
     expect((await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]).map(letter => letter.id)).toEqual([first.id])
     expect(db.select().from(childDocuments).all().map(row => row.id)).toEqual([first.documentId])
     expect(db.select().from(accessLog).all().filter(row => row.action === 'child.change' || row.action === 'child.print')).toEqual([])
-    // Afterwards an opening counts again.
-    await readRoute(eventOf(leitung, { id: first.id }))
+    // Afterwards an opening counts, also with the cookie of that rendering.
+    await readRoute(eventOf(leitung, { id: first.id, cookie: token }))
     expect(db.select().from(accessLog).all().filter(row => row.action === 'child.print')).toHaveLength(1)
+  })
+
+  it('logs a person who opens the letter while the server renders it', async () => {
+    let seen = -1
+    renderPdf.mockImplementationOnce(async (path, cookie) => {
+      const id = Number(path.split('/').at(-1))
+      const prints = () => db.select().from(accessLog).all().filter(row => row.action === 'child.print').length
+      await readRoute(eventOf(leitung, { id, cookie }))
+      expect(prints()).toBe(0)
+      await readRoute(eventOf(leitung, { id }))
+      seen = prints()
+      return Buffer.from('%PDF-1.7\n')
+    })
+    await letterRoute(eventOf(leitung, { id: childId, body: letterBody }))
+    expect(seen).toBe(1)
+  })
+
+  it('replaces a letter only once the new PDF is made and filed; without any Chromium it replaces all the same', async () => {
+    const first = await letterRoute(eventOf(leitung, { id: childId, body: letterBody })) as CareFeeLetterCreatedDto
+    const again = () => letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, replace: true } })) as Promise<CareFeeLetterCreatedDto>
+    const letters = async () => (await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]).map(letter => [letter.id, letter.documentId])
+    db.delete(accessLog).run()
+    renderPdf.mockRejectedValueOnce(new Error('browser has been closed'))
+    expect(await refusal(again)).toEqual({ status: 503, code: 'care_fee_letter_pdf_failed' })
+    // Made, but no PDF: it cannot be filed.
+    renderPdf.mockResolvedValueOnce(Buffer.from('<html>'))
+    expect(await refusal(again)).toEqual({ status: 503, code: 'care_fee_letter_pdf_failed' })
+    expect(await letters()).toEqual([[first.id, first.documentId]])
+    expect(db.select().from(childDocuments).all().map(row => row.id)).toEqual([first.documentId])
+    expect(db.select().from(accessLog).all().filter(row => row.action === 'child.change' || row.action === 'child.print')).toEqual([])
+    renderPdf.mockRejectedValueOnce(new Error('pdf_no_browser'))
+    const second = await again()
+    expect(await letters()).toEqual([[second.id, null]])
   })
 
   it('says so when somebody deleted the letter while it was rendered', async () => {
@@ -254,7 +290,7 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
       expect(made).toEqual({ id: expect.any(Number), documentId: expect.any(Number), created: true })
       expect((await letterOf(made.id)).content).toMatchObject({ parentTotalCents: 610800, letterDate: '2026-01-20' })
       expect((await letterOf(made.id)).texts!.find(line => line.kind === 'dateLine')!.text).toContain('20.01.2026')
-      expect(renderPdf).toHaveBeenCalledWith(`/print/children/care-fees/${made.id}`, 'session=abc', { onePage: true })
+      expect(renderPdf).toHaveBeenCalledWith(`/print/children/care-fees/${made.id}`, expect.stringMatching(/^session=abc; letter-rendering=[0-9a-f]{48}$/), { onePage: true })
       expect(db.select().from(childDocuments).all().map(row => [row.childId, row.title, row.documentDate])).toEqual([[childId, 'Betreuungskosten 2025', '2026-01-20']])
       await batchRoute(eventOf(leitung, { query: { ids: String(made.id) } }))
       expect(logged('child.print')).toEqual([expect.objectContaining({ subjectId: childId, objectId: made.id })])
@@ -284,9 +320,33 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
       const made = await bulk(childId, { replaceLetterId: own.id })
       expect(made.created).toBe(true)
       expect((await letterOf(made.id)).content.parentTotalCents).toBe(610800)
-      expect(await bulk(childId, { replaceLetterId: own.id })).toEqual({ ...made, created: false })
+      expect(await refusal(() => bulk(childId, { replaceLetterId: own.id }))).toEqual({ status: 409, code: 'care_fee_letter_changed' })
+      expect(await bulk(childId)).toEqual({ ...made, created: false })
       expect(db.select().from(childDocuments).all().map(row => row.id)).toEqual([made.documentId])
       expect(logged('child.change')).toEqual([expect.objectContaining({ objectId: own.id, detail: 'Betreuungskosten-Bescheinigung 2025 ersetzt' })])
+    })
+
+    it('refuses to replace a letter that is no longer the child’s: replaced by hand or deleted since', async () => {
+      const ticked = await bulk(childId)
+      const texts = { head: '', sender: '', foot: '', lines: [{ kind: 'text', text: 'Von Hand' }] }
+      const byHand = await letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, texts, replace: true } })) as CareFeeLetterCreatedDto
+      const before = await letterOf(byHand.id)
+      expect(await refusal(() => bulk(childId, { replaceLetterId: ticked.id }))).toEqual({ status: 409, code: 'care_fee_letter_changed' })
+      expect(await letterOf(byHand.id)).toEqual(before)
+      expect(db.select().from(childDocuments).all().map(row => row.id)).toEqual([byHand.documentId])
+      await deleteRoute(eventOf(leitung, { id: byHand.id }))
+      expect(await refusal(() => bulk(childId, { replaceLetterId: byHand.id }))).toEqual({ status: 409, code: 'care_fee_letter_changed' })
+      expect((await list())[0]!.letter).toBeNull()
+    })
+
+    it('keeps the old letter of a child whose new PDF failed; the others and a second try go on', async () => {
+      const other = addChild(db, 1, { firstName: 'Ole', lastName: 'Kern', entryDate: '2024-09-01' })
+      const [mia, ole] = [await bulk(childId), await bulk(other)]
+      renderPdf.mockRejectedValueOnce(new Error('browser has been closed'))
+      expect(await refusal(() => bulk(childId, { replaceLetterId: mia.id }))).toEqual({ status: 503, code: 'care_fee_letter_pdf_failed' })
+      expect((await bulk(other, { replaceLetterId: ole.id })).created).toBe(true)
+      expect((await list()).find(child => child.childId === childId)!.letter).toMatchObject({ id: mia.id, documentId: mia.documentId })
+      expect(await bulk(childId, { replaceLetterId: mia.id })).toMatchObject({ created: true, documentId: expect.any(Number) })
     })
 
     it('makes the missing PDF copy of a letter already printed', async () => {

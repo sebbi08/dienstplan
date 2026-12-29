@@ -7,8 +7,9 @@ import { createCareFeeLetter } from '../../../services/careFees'
  * „Drucken / PDF“ of the „Betreuungskosten-Bescheinigung“: stores the letter as printed (replacing the year's earlier
  * one with `replace`, else 409 care_fee_letter_exists), renders its print page as the signed-in person (the same rights)
  * and files the PDF in the child's documents. A letter whose text does not fit on the one page is refused (400
- * care_fee_letter_too_long): nothing is stored and an earlier letter of the year stays. Should the PDF fail (no
- * Chromium), the letter still prints from its page and `documentId` is null. Logged in the Zugriffsprotokoll like the
+ * care_fee_letter_too_long): nothing is stored and an earlier letter of the year stays. Should the PDF fail, the first
+ * letter of a year still prints from its page and `documentId` is null; one that would replace another is refused (503
+ * care_fee_letter_pdf_failed) and the earlier one stays – unless there is no Chromium at all. Logged in the Zugriffsprotokoll like the
  * other printouts, once the letter is made (the server's own opening of the page for the PDF is not logged) – merged with
  * the opening in the new tab right after, so one print writes one entry; a replaced letter (and its PDF copy) is logged
  * as deleted, like „Löschen“.

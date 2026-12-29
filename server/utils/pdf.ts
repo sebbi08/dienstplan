@@ -20,6 +20,10 @@ export const PDF_PATH =
 
 /** The message of the error of a letter that does not fit on its page (renderPdf with `onePage`). */
 export const PDF_TOO_LONG = 'pdf_too_long'
+/** The message of the error when this installation has no Chromium at all (any other failure is one of this PDF). */
+export const PDF_NO_BROWSER = 'pdf_no_browser'
+/** The message of the error of a PDF that took longer than PDF_TIMEOUT_MS. */
+export const PDF_TIMEOUT = 'pdf_timeout'
 
 /** The app as the headless browser reaches it from inside the server (no detour over the public domain). */
 function internalOrigin(): string {
@@ -43,11 +47,25 @@ function useBrowser(): Promise<Browser> {
   idleTimer = null
   active++
   // Docker gives /dev/shm only 64 MB; Chromium then uses /tmp instead.
-  browser ??= chromium.launch({ args: ['--disable-dev-shm-usage'] }).catch((error) => {
-    browser = null
+  browser ??= startBrowser()
+  return browser
+}
+
+function startBrowser(): Promise<Browser> {
+  const started: Promise<Browser> = chromium.launch({ args: ['--disable-dev-shm-usage'] }).then((opened) => {
+    // Crashed or killed (memory): the next PDF starts a new one at once.
+    opened.on('disconnected', () => forgetBrowser(started))
+    return opened
+  }, (error) => {
+    forgetBrowser(started)
+    // Playwright has no error code for a browser that was never installed.
+    if (error instanceof Error && error.message.includes('Executable doesn\'t exist')) throw new Error(PDF_NO_BROWSER, { cause: error })
     throw error
   })
-  return browser
+  return started
+}
+function forgetBrowser(gone: Promise<Browser>): void {
+  if (browser === gone) browser = null
 }
 
 function releaseLater(): void {
@@ -66,15 +84,27 @@ function releaseLater(): void {
 /** `work`, or a rejection after `ms` (Playwright's page.pdf has no timeout of its own). */
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('pdf_timeout')), ms) })
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(PDF_TIMEOUT)), ms) })
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
 }
 
-/** Runs `work` in a fresh browser context; the context is closed and the browser released (counted) whatever happens. */
-async function inContext<T>(options: BrowserContextOptions, work: (context: BrowserContext) => Promise<T>): Promise<T> {
-  const opened = useBrowser()
+/**
+ * Whether the work failed because the browser is gone: the closed connection can reach the work a moment before the
+ * browser's own notice; nobody but this file closes its contexts and pages.
+ */
+const browserDied = (opened: Browser, error: unknown) =>
+  !opened.isConnected() || (error instanceof Error && /has been closed/.test(error.message))
+
+/**
+ * Runs `work` in a fresh browser context; the context is closed and the browser released (counted) whatever happens.
+ * When the browser died on the way, the work is done once more in a new one (`retry`).
+ */
+async function inContext<T>(options: BrowserContextOptions, work: (context: BrowserContext) => Promise<T>, retry = true): Promise<T> {
+  const started = useBrowser()
+  let opened: Browser | null = null
   try {
-    const context = await (await opened).newContext(options)
+    opened = await started
+    const context = await opened.newContext(options)
     try {
       return await work(context)
     }
@@ -82,9 +112,15 @@ async function inContext<T>(options: BrowserContextOptions, work: (context: Brow
       await context.close().catch(() => undefined)
     }
   }
+  catch (error) {
+    if (!opened || !browserDied(opened, error)) throw error
+    forgetBrowser(started)
+    if (!retry) throw error
+  }
   finally {
     releaseLater()
   }
+  return inContext(options, work, false)
 }
 
 /**

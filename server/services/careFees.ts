@@ -455,8 +455,8 @@ export interface CareFeeLetterInput {
  * amounts 0 to CARE_FEE_MAX_CENTS (400 care_fee_invalid); an address is needed (400 care_fee_address_required); the
  * texts are plain text of known kinds with limits (400 letter_texts_invalid, letter_texts_too_long). One letter per child
  * and year: an existing one is replaced – with its PDF copy – only with `replace` (else 409 care_fee_letter_exists). The
- * old one stays until the caller knows that the new one fits on its page: then replaceEarlierLetters, else
- * discardCareFeeLetter – so a refused letter never costs the one already printed.
+ * old one stays until the caller has the new one's PDF: then replaceEarlierLetters, else discardCareFeeLetter – so a
+ * letter that is refused or fails never costs the one already printed (server/lib/careFeeLetterPrint.ts).
  */
 export function createCareFeeLetter(db: Db, viewer: ChildViewer, childId: number, input: CareFeeLetterInput, now: Date = new Date()): number {
   const today = todayIso(now)
@@ -526,7 +526,14 @@ export function replaceEarlierLetters(db: Db, letterId: number): number[] {
   return earlier.map(old => old.id)
 }
 
-/** The new letter does not fit on its page: it goes again, an earlier one of the year is untouched. */
+/** Whether the new letter is to take the place of an earlier one of its child and year (replaceEarlierLetters). */
+export function replacesEarlierLetter(db: Db, letterId: number): boolean {
+  const letter = db.select({ childId: careFeeLetters.childId, year: careFeeLetters.year }).from(careFeeLetters).where(eq(careFeeLetters.id, letterId)).get()
+  return !!letter && !!db.select({ id: careFeeLetters.id }).from(careFeeLetters)
+    .where(and(eq(careFeeLetters.childId, letter.childId), eq(careFeeLetters.year, letter.year), lt(careFeeLetters.id, letterId))).get()
+}
+
+/** The new letter does not fit on its page or has no PDF: it goes again, an earlier one of the year is untouched. */
 export function discardCareFeeLetter(db: Db, letterId: number): void {
   db.delete(careFeeLetters).where(eq(careFeeLetters.id, letterId)).run()
 }

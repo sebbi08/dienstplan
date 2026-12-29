@@ -196,6 +196,12 @@ Unten im Fenster stehen die **gedruckten Bescheinigungen** des Kindes. Mit **„
 mit **„Löschen“** entfernst du sie samt PDF-Kopie. Löschst du die PDF-Kopie unter „Dokumente“, ist auch die gespeicherte
 Bescheinigung weg.
 
+Fehlt für einen Monat ein Preis oder hat das Kind keine Betreuungsform, zeigt das Fenster einen gelben Hinweis; dort
+zählen 0 €, bis du den Preis einträgst oder den Betrag von Hand änderst. Gelbe Hinweise gibt es auch, wenn das Kind im
+Jahr die Einrichtung gewechselt hat, wenn die Verpflegung nicht das ganze Jahr im Beitrag enthalten war (der Brief nennt
+dann die Monate der zusätzlich bezahlten Verpflegung) und wenn die Betreuungsform im Jahr geändert wurde – die App
+rechnet immer mit der **aktuellen** Betreuungsform, prüfe dann die Beträge.
+
 **Für viele Kinder auf einmal:**
 
 1. Öffne **Kinder**, wähle den Bereich **„Kinder“** und klicke oben auf **„Bescheinigungen drucken“** (nur Leitung und
@@ -206,18 +212,13 @@ Bescheinigung weg.
 3. **Gelbe** Kinder solltest du zuerst prüfen; sie sind deshalb noch nicht angehakt. Klicke auf **„Brief öffnen“**, sieh den
    Brief an und ändere ihn, wenn nötig. Danach bist du wieder in der Liste, deine Auswahl bleibt.
 4. Steht bei einem Kind **„schon gedruckt am …“**, druckt die App genau diesen Brief noch einmal. Nur wenn du dort **„neu
-   berechnen“** anhakst, wird er durch einen neuen ersetzt (die App fragt vorher).
+   berechnen“** anhakst, wird er durch einen neuen ersetzt (die App fragt vorher und nennt die Kinder).
+   Druckst du den Brief danach in **„Brief öffnen“** selbst neu, nimmt die App das Häkchen wieder weg.
 5. Klicke unten auf **„… Bescheinigungen erstellen“** und lass die Seite offen, bis alle fertig sind. Dann öffnet **„Alle
    öffnen und drucken“** alle Briefe zusammen, eine Seite je Kind. Leg euer Briefpapier ein und drucke, oder speichere alles
    als eine PDF-Datei. Die PDF-Kopie jedes Kindes liegt wie sonst in seinen Dokumenten.
 6. Konnte ein Brief nicht erstellt werden, steht das Kind mit dem Grund da. Behebe ihn und klicke auf **„Nur diese noch einmal
    versuchen“**. Musst du unterbrechen, fang später einfach wieder an: Nichts wird doppelt erstellt.
-
-Fehlt für einen Monat ein Preis oder hat das Kind keine Betreuungsform, zeigt das Fenster einen gelben Hinweis; dort
-zählen 0 €, bis du den Preis einträgst oder den Betrag von Hand änderst. Gelbe Hinweise gibt es auch, wenn das Kind im
-Jahr die Einrichtung gewechselt hat, wenn die Verpflegung nicht das ganze Jahr im Beitrag enthalten war (der Brief nennt
-dann die Monate der zusätzlich bezahlten Verpflegung) und wenn die Betreuungsform im Jahr geändert wurde – die App
-rechnet immer mit der **aktuellen** Betreuungsform, prüfe dann die Beträge.
 
 ## Anwesenheit
 

@@ -16,6 +16,28 @@ export function bulkLetterKind(child: Pick<CareFeeBulkChildDto, 'letter' | 'lock
   return recompute && !child.locked ? 'replace' : 'stored'
 }
 
+/**
+ * Whether „neu berechnen“ holds for the child: `ticks` names the letter that was the child's when it was ticked. Another
+ * letter since (replaced by hand in the dialog, or deleted) and the tick is void – nobody asked to replace that one.
+ */
+export const recomputes = (child: Pick<CareFeeBulkChildDto, 'childId' | 'letter'>, ticks: ReadonlyMap<number, number>): boolean =>
+  child.letter !== null && ticks.get(child.childId) === child.letter.id
+
+/**
+ * What a child that failed replaces when it is tried again: the letter it was to replace then, if it still is the child's
+ * letter; else nothing, and the letter there now prints as it is.
+ */
+export const retryReplaceId = (replaceLetterId: number | null, child: Pick<CareFeeBulkChildDto, 'letter'> | undefined): number | null =>
+  replaceLetterId !== null && child?.letter?.id === replaceLetterId ? replaceLetterId : null
+
+/** The first names of a list and how many more there are („Mia Sonne, Ole Kern, Ada Wolf und 5 weitere“). */
+export const REPLACE_NAMES_MAX = 3
+export function firstNames(names: readonly string[]): { shown: string[]; more: number } {
+  // One more name is as short as „und 1 weiteres“.
+  const shown = names.length <= REPLACE_NAMES_MAX + 1 ? names.slice() : names.slice(0, REPLACE_NAMES_MAX)
+  return { shown, more: names.length - shown.length }
+}
+
 /** Whether the computed letter has something to check before it is printed (the yellow hints of the letter's dialog). */
 export function hasBulkWarnings(warnings: CareFeeDraftDto['warnings']): boolean {
   return warnings.noCareType || warnings.noPeriod || warnings.missingMonths.length > 0 || warnings.mixedMeals || warnings.careTypeChanged
