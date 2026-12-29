@@ -5,6 +5,7 @@ import type { CashKind, CashSheetRow, YearMonth } from '../domain/cash'
 import type {
   CareFeeCalculation, CareFeeLetterContent, CareFeeMonthMode, LetterItem, LetterLayout, LetterMargins, LetterTexts,
 } from '../domain/careFees'
+import type { LetterChild, LetterLine, LetterTemplateLine } from '../domain/letterTexts'
 import type { OverviewColumnRef } from '../domain/childConsents'
 import type { ChildPrintSection } from '../domain/childPrint'
 import type { AdmissionStatus, ChildGender, ChildStatus } from '../domain/children'
@@ -6525,9 +6526,12 @@ export interface LetterSettingsDto extends LetterTexts {
   senderItems: LetterItem[]
   footItems: LetterItem[]
   margins: LetterMargins
+  /** The facility's own standard text of the „Betreuungskosten-Bescheinigung“; null: the original one. */
+  careFeeTexts: LetterTemplateLine[] | null
   saved: boolean
 }
-export type LetterSettingsInput = Omit<LetterSettingsDto, 'saved'>
+/** `careFeeTexts` left out: the standard text stays as it is; null: the original one again. */
+export type LetterSettingsInput = Omit<LetterSettingsDto, 'saved' | 'careFeeTexts'> & { careFeeTexts?: LetterTemplateLine[] | null }
 
 /**
  * The computed „Betreuungskosten-Bescheinigung“ of a child for a year (or the given period): the letter's values to
@@ -6555,6 +6559,10 @@ export interface CareFeeDraftDto {
     movedIn: { date: IsoDate; facility: string } | null
     movedOut: { date: IsoDate; facility: string } | null
   }
+  /** What the letter's texts are made of: the standard text (the facility's own or the original), the child, Kopf and Fußzeile. */
+  template: LetterTemplateLine[]
+  child: LetterChild
+  layout: LetterLayout
   /** The letter of this year already printed (a new one replaces it after asking), or null. */
   existingLetter: { id: number; letterDate: IsoDate } | null
 }
@@ -6587,5 +6595,7 @@ export interface CareFeeLetterDto {
   year: number
   content: CareFeeLetterContent
   layout: LetterLayout
+  /** The final texts; null: a letter from before they were stored (oldLetterLines). */
+  texts: LetterLine[] | null
   createdAt: string
 }

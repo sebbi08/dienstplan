@@ -1,11 +1,16 @@
-import { and, asc, desc, eq, inArray, isNotNull, max } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, lt, max } from 'drizzle-orm'
 import {
   CARE_FEE_DOCUMENT_TYPE, CARE_FEE_MAX_CENTS, CARE_FEE_MONTH_MODES, CHILD_WORDS, DEFAULT_LETTER_MARGINS, LETTER_ITEMS, childWordFor,
   LETTER_MARGIN_MAX, LETTER_MARGIN_MIN, LETTER_TEXT_MAX, MONTH_NAMES, careFeeDocumentTitle, computeCareFees, defaultCareFeePeriod,
-  defaultLetterAddress, monthSpanLabel, letterFootLines, letterHeadLines, letterInlineLine, type CareFeeLetterContent, type CareFeeMonthMode,
+  monthSpanLabel, letterFootLines, letterHeadLines, letterInlineLine, type CareFeeLetterContent, type CareFeeMonthMode,
   type ChildWord, type LetterItem, type LetterLayout, type LetterTexts,
 } from '../../shared/domain/careFees'
 import { addDays, isValidIsoDate, parseIsoDate, todayIso } from '../../shared/domain/dates'
+import {
+  cleanLetterText, finalLetter, isOriginalTemplate, letterBlockLines, letterKindsValid, letterLengthProblem, LETTER_LINE_KINDS,
+  letterTemplateProblem, letterValues, originalLetterTemplate, originalLetterText, startLetterEntries, templateAddress, templateText,
+  type LetterLine, type LetterTemplateLine, type LetterTextProblem,
+} from '../../shared/domain/letterTexts'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
   CareFeeDraftDto, CareFeeLetterDto, CareFeeLetterListItemDto, CareFeeSettingsDto, CareFeeVersionDto, CareFeeVersionInput, LetterSettingsDto,
@@ -27,7 +32,7 @@ import { settleDocumentReview } from './documentReview'
  * Betreuungskosten (docs/BETRIEB.md „Betreuungskosten-Bescheinigung“): the prices of the facility's Betreuungsformen with
  * their start day and the facility's rule for the month of entry and exit (Einstellungen → Einrichtung, „Betreuungsformen
  * und Kosten“ in the facility's card: settings.facility, another facility's with settings.otherFacility), the letter
- * settings (Einstellungen → Einrichtung → „Briefe“, settings.facility), and the letter itself for a child: computed here, changed by hand in the dialog, stored as printed with a PDF copy in the child's
+ * settings (Einstellungen → Einrichtung → „Briefe“, settings.facility), and the letter itself for a child: computed here, changed by hand in the dialog (its texts: shared/domain/letterTexts.ts), stored as printed with a PDF copy in the child's
  * documents (children.manage, only in the office). The calculation is shared/domain/careFees.ts.
  */
 
@@ -125,15 +130,21 @@ function letterDefaults(db: Db, facilityId: number): LetterSettingsInput {
   }
 }
 
+/** A refused text: 400 with the text's kind and the placeholder's name, so the message can name them. */
+function refuseText(problem: LetterTextProblem | null): void {
+  if (problem) throw new ServiceError(400, problem.code, { kind: problem.kind, placeholder: problem.name })
+}
+
 /** The facility's letter settings; without a stored row the defaults from its Kontakt (`saved` false). */
 export function getLetterSettings(db: Db, facilityId: number): LetterSettingsDto {
   const row = db.select().from(letterSettings).where(eq(letterSettings.facilityId, facilityId)).get()
-  if (!row) return { ...letterDefaults(db, facilityId), saved: false }
+  if (!row) return { ...letterDefaults(db, facilityId), careFeeTexts: null, saved: false }
   return {
     name: row.name, address: row.address, phone: row.phone, email: row.email, website: row.website, bank: row.bank, iban: row.iban,
     bic: row.bic, extra: row.extra, place: row.place, signer: row.signer, headItems: [...row.headItems],
     senderItems: [...row.senderItems], footItems: [...row.footItems],
-    margins: { top: row.marginTop, bottom: row.marginBottom, left: row.marginLeft, right: row.marginRight }, saved: true,
+    margins: { top: row.marginTop, bottom: row.marginBottom, left: row.marginLeft, right: row.marginRight },
+    careFeeTexts: row.careFeeTexts ?? null, saved: true,
   }
 }
 
@@ -145,7 +156,21 @@ function checkedItems(items: readonly string[]): LetterItem[] {
   return items as LetterItem[]
 }
 
-/** Stores the letter settings: trimmed texts of at most LETTER_TEXT_MAX characters, margins 5–120 mm. */
+/**
+ * The facility's own standard text as it is stored: cleaned, without empty own paragraphs, the address first (the original one when it is
+ * missing or empty). null (nothing stored) when it is the original text. Refuses unknown kinds, too much text and
+ * placeholders that do not exist (400 letter_placeholder_unknown, naming the placeholder).
+ */
+function checkedTemplate(input: readonly LetterTemplateLine[] | null): LetterTemplateLine[] | null {
+  if (input === null) return null
+  const lines = input.map(line => ({ kind: line.kind, text: cleanLetterText(line.text) }))
+  refuseText(letterTemplateProblem(lines))
+  const address = lines.find(line => line.kind === 'address')?.text || originalLetterText('address')
+  const template: LetterTemplateLine[] = [{ kind: 'address', text: address }, ...lines.filter(line => line.kind !== 'address' && line.text)]
+  return isOriginalTemplate(template) ? null : template
+}
+
+/** Stores the letter settings: trimmed texts of at most LETTER_TEXT_MAX characters, margins 5–120 mm, the standard text (left out: as it is). */
 export function saveLetterSettings(db: Db, facilityId: number, input: LetterSettingsInput, actorId: number | null, now: Date = new Date()): LetterSettingsDto {
   const text = (value: string, multiline = false) => {
     const trimmed = multiline ? value.split(/\r?\n/).map(line => line.trim()).join('\n').trim() : value.replace(/\s+/g, ' ').trim()
@@ -163,12 +188,13 @@ export function saveLetterSettings(db: Db, facilityId: number, input: LetterSett
     headItems: checkedItems(input.headItems), senderItems: checkedItems(input.senderItems), footItems: checkedItems(input.footItems),
     marginTop: margin(input.margins.top), marginBottom: margin(input.margins.bottom), marginLeft: margin(input.margins.left),
     marginRight: margin(input.margins.right), updatedAt: now.toISOString(), updatedBy: actorId,
+    ...(input.careFeeTexts === undefined ? {} : { careFeeTexts: checkedTemplate(input.careFeeTexts) }),
   }
   db.insert(letterSettings).values({ facilityId, ...values }).onConflictDoUpdate({ target: letterSettings.facilityId, set: values }).run()
   return getLetterSettings(db, facilityId)
 }
 
-/** The layout a letter is printed with now (kept with the letter). */
+/** Kopf, Absender, Fußzeile and margins a new letter starts with (kept with it as printed). */
 export function letterLayoutOf(settings: LetterSettingsDto): LetterLayout {
   const texts: LetterTexts = settings
   return {
@@ -191,9 +217,10 @@ function letterChild(db: Db, viewer: ChildViewer, childId: number, today: IsoDat
 /**
  * The computed letter of a child for `year` (children.manage, office; 404 child_not_found as the record): the period
  * from entry, leaving and move days (or `period`, changed by hand: both days in that year, from ≤ to, else 400
- * care_fee_period_invalid), the amounts by the child's Betreuungsform and the facility's month rule, the address from
- * the record, the child word by the record's „Geschlecht“ (childWordFor), the letter date today and the place and signer of
- * the letter settings.
+ * care_fee_period_invalid), the amounts by the child's Betreuungsform and the facility's month rule, the child word by
+ * the record's „Geschlecht“ (childWordFor), the letter date today and the place and signer of the letter settings. The
+ * address and the salutation come from the standard text (the facility's own or the original one), which goes with the
+ * draft: the dialog words the letter from it.
  */
 export function careFeeDraft(
   db: Db, viewer: ChildViewer, childId: number, year: number, period: { from: IsoDate; to: IsoDate } | null, today: IsoDate,
@@ -237,15 +264,21 @@ export function careFeeDraft(
     .where(and(eq(childGroupChanges.childId, childId), eq(childGroupChanges.keepCareType, false), isNotNull(childGroupChanges.appliedAt))).all()
     .some(change => inYear(change.fromDate))
   const settings = getLetterSettings(db, viewer.facilityId)
-  const content: CareFeeLetterContent = {
+  const template = settings.careFeeTexts ?? originalLetterTemplate()
+  const letterChildData = { lastName: child.lastName, address: child.address }
+  const values: CareFeeLetterContent = {
     year, from: chosen?.from ?? `${year}-01-01`, to: chosen?.to ?? `${year}-12-31`, letterDate: today,
-    address: defaultLetterAddress(child.lastName, child.address), salutation: `Sehr geehrte Familie ${child.lastName},`,
+    address: '', salutation: '',
     childWord: childWordFor(child.gender), childFirstName: child.firstName, childBirthDate: child.birthDate,
     parentTotalCents: calculation.parentTotalCents, monthlyParentCents: calculation.monthlyParentCents,
     mealTotalCents: calculation.mealTotalCents, monthlyMealCents: calculation.monthlyMealCents, mealsIncluded: calculation.mealsIncluded,
     mealsOnTopMonthlyCents: calculation.mealsOnTopMonthlyCents,
     mealsOnTopMonths: calculation.mixedMeals ? monthSpanLabel(calculation.mealsOnTopMonths, MONTH_NAMES) : '',
     place: settings.place, signer: settings.signer,
+  }
+  const placeholders = letterValues(values, letterChildData)
+  const content: CareFeeLetterContent = {
+    ...values, address: templateAddress(template, placeholders), salutation: templateText(template, 'salutation', placeholders),
   }
   return {
     childId, year, careTypeName: careType?.name ?? null, monthMode, defaultPeriod, calculation, content,
@@ -255,7 +288,7 @@ export function careFeeDraft(
       movedIn: movedIn && inYear(movedIn.date) ? { date: movedIn.date, facility: movedIn.facility } : null,
       movedOut: movedOut && inYear(movedOut.date) ? { date: movedOut.date, facility: movedOut.facility } : null,
     },
-    existingLetter: existingLetterOf(db, childId, year),
+    template, child: letterChildData, layout: letterLayoutOf(settings), existingLetter: existingLetterOf(db, childId, year),
   }
 }
 
@@ -284,17 +317,21 @@ export interface CareFeeLetterInput {
   mealsOnTopMonths: string
   place: string
   signer: string
+  /** The final texts of the letter; left out, the server words it from the standard text and the values. */
+  texts?: { head: string; sender: string; foot: string; lines: { kind: string; text: string }[] }
   /** A letter of the same year exists: replace it (its PDF copy too); without, 409 care_fee_letter_exists. */
   replace?: boolean
 }
 
 /**
  * „Drucken / PDF“: stores the letter as printed (children.manage, office; not on a restricted record but by the Träger,
- * 409 child_restricted) with the layout of the letter settings now; returns its id for the print page. The period lies in
- * the letter's year, from ≤ to (400 care_fee_period_invalid); amounts 0 to CARE_FEE_MAX_CENTS (400 care_fee_invalid); an
- * address is needed (400 care_fee_address_required). One letter per child and year: an existing one is replaced – with
- * its PDF copy – only with `replace` (else 409 care_fee_letter_exists), so the record never holds two that look equally
- * valid.
+ * 409 child_restricted) with its final texts, Kopf, Absender and Fußzeile and the margins of the letter settings now;
+ * returns its id for the print page. The period lies in the letter's year, from ≤ to (400 care_fee_period_invalid);
+ * amounts 0 to CARE_FEE_MAX_CENTS (400 care_fee_invalid); an address is needed (400 care_fee_address_required); the
+ * texts are plain text of known kinds with limits (400 letter_texts_invalid, letter_texts_too_long). One letter per child
+ * and year: an existing one is replaced – with its PDF copy – only with `replace` (else 409 care_fee_letter_exists). The
+ * old one stays until the caller knows that the new one fits on its page: then replaceEarlierLetters, else
+ * discardCareFeeLetter – so a refused letter never costs the one already printed.
  */
 export function createCareFeeLetter(db: Db, viewer: ChildViewer, childId: number, input: CareFeeLetterInput, now: Date = new Date()): number {
   const today = todayIso(now)
@@ -307,30 +344,63 @@ export function createCareFeeLetter(db: Db, viewer: ChildViewer, childId: number
   const amounts = [input.parentTotalCents, input.monthlyParentCents, input.mealTotalCents, input.monthlyMealCents, input.mealsOnTopMonthlyCents]
   if (amounts.some(value => !Number.isInteger(value) || value < 0 || value > CARE_FEE_MAX_CENTS)) throw new ServiceError(400, 'care_fee_invalid')
   if (!(CHILD_WORDS as readonly string[]).includes(input.childWord)) throw new ServiceError(400, 'care_fee_invalid')
-  const address = input.address.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n')
+  const settings = getLetterSettings(db, viewer.facilityId)
+  const address = letterBlockLines(input.address).join('\n')
   if (!address) throw new ServiceError(400, 'care_fee_address_required')
-  const content: CareFeeLetterContent = {
+  const values: CareFeeLetterContent = {
     year, from: input.from, to: input.to, letterDate: input.letterDate, address, salutation: input.salutation.trim(),
     childWord: input.childWord as ChildWord, childFirstName: child.firstName, childBirthDate: child.birthDate,
     parentTotalCents: input.parentTotalCents, monthlyParentCents: input.monthlyParentCents, mealTotalCents: input.mealTotalCents,
     monthlyMealCents: input.monthlyMealCents, mealsIncluded: input.mealsIncluded, mealsOnTopMonthlyCents: input.mealsOnTopMonthlyCents,
     mealsOnTopMonths: input.mealsOnTopMonths.trim(), place: input.place.trim(), signer: input.signer.trim(),
   }
-  const previous = db.select({ id: careFeeLetters.id, documentId: careFeeLetters.documentId }).from(careFeeLetters)
-    .where(and(eq(careFeeLetters.childId, childId), eq(careFeeLetters.year, year))).all()
-  if (previous.length && !input.replace) throw new ServiceError(409, 'care_fee_letter_exists')
-  const layout = letterLayoutOf(getLetterSettings(db, viewer.facilityId))
-  return db.transaction((tx) => {
-    for (const letter of previous) removeLetter(tx, childId, letter)
-    return tx.insert(careFeeLetters).values({ childId, year, content, layout, createdBy: viewer.id, createdAt: now.toISOString() })
-      .returning({ id: careFeeLetters.id }).get().id
-  })
+  const { texts, layout } = printedTexts(values, input.texts, settings, child)
+  if (!input.replace && existingLetterOf(db, childId, year)) throw new ServiceError(409, 'care_fee_letter_exists')
+  // The stored values name the salutation and the signer as printed, so they never contradict the texts.
+  const lineOf = (kind: LetterLine['kind']) => texts.find(line => line.kind === kind)?.text ?? ''
+  const content = { ...values, salutation: lineOf('salutation'), signer: lineOf('signer') }
+  return db.insert(careFeeLetters).values({ childId, year, content, layout, texts, createdBy: viewer.id, createdAt: now.toISOString() })
+    .returning({ id: careFeeLetters.id }).get().id
 }
 
-/** The letters of a child for `year` (a new letter with `replace` deletes them: the route logs each). */
-export function careFeeLetterIdsOfYear(db: Db, childId: number, year: number): number[] {
-  return db.select({ id: careFeeLetters.id }).from(careFeeLetters)
-    .where(and(eq(careFeeLetters.childId, childId), eq(careFeeLetters.year, year))).all().map(row => row.id)
+/** The final texts and the layout of a new letter: as sent, or – none sent – worded from the standard text. */
+function printedTexts(
+  content: CareFeeLetterContent, input: CareFeeLetterInput['texts'], settings: LetterSettingsDto, child: { lastName: string; address: string },
+): { texts: LetterLine[]; layout: LetterLayout } {
+  const layout = letterLayoutOf(settings)
+  if (!input) {
+    const letter = finalLetter(startLetterEntries(settings.careFeeTexts ?? originalLetterTemplate()), { content, child, layout })
+    return { texts: letter.lines.map(({ kind, text }) => ({ kind, text })), layout }
+  }
+  if (!letterKindsValid(input.lines, LETTER_LINE_KINDS)) throw new ServiceError(400, 'letter_texts_invalid')
+  const texts = (input.lines as LetterLine[]).map(({ kind, text }) => ({ kind, text: cleanLetterText(text) })).filter(line => line.text)
+  if (!texts.length) throw new ServiceError(400, 'letter_texts_invalid')
+  const head = letterBlockLines(input.head)
+  const senderLine = letterBlockLines(input.sender).join(' · ')
+  const foot = letterBlockLines(input.foot)
+  refuseText(letterLengthProblem([
+    { kind: 'head', text: head.join('\n') }, { kind: 'sender', text: senderLine }, { kind: 'address', text: content.address },
+    ...texts, { kind: 'foot', text: foot.join('\n') },
+  ]))
+  return { texts, layout: { headLines: head, senderLine, footLines: foot, margins: layout.margins } }
+}
+
+/**
+ * The new letter stays: the earlier letters of its child and year go with their PDF copies. Returns their ids (the route
+ * logs each).
+ */
+export function replaceEarlierLetters(db: Db, letterId: number): number[] {
+  const letter = db.select({ childId: careFeeLetters.childId, year: careFeeLetters.year }).from(careFeeLetters).where(eq(careFeeLetters.id, letterId)).get()
+  if (!letter) return []
+  const earlier = db.select({ id: careFeeLetters.id, documentId: careFeeLetters.documentId }).from(careFeeLetters)
+    .where(and(eq(careFeeLetters.childId, letter.childId), eq(careFeeLetters.year, letter.year), lt(careFeeLetters.id, letterId))).all()
+  db.transaction((tx) => { for (const old of earlier) removeLetter(tx, letter.childId, old) })
+  return earlier.map(old => old.id)
+}
+
+/** The new letter does not fit on its page: it goes again, an earlier one of the year is untouched. */
+export function discardCareFeeLetter(db: Db, letterId: number): void {
+  db.delete(careFeeLetters).where(eq(careFeeLetters.id, letterId)).run()
 }
 
 /** Deletes a letter with its PDF copy (the document's deletion takes the letter with it). */
@@ -385,7 +455,7 @@ function loadLetter(db: Db, viewer: ChildViewer, id: number, today: IsoDate) {
 /** A printed letter for its print page. */
 export function getCareFeeLetter(db: Db, viewer: ChildViewer, id: number, now: Date = new Date()): CareFeeLetterDto {
   const row = loadLetter(db, viewer, id, todayIso(now))
-  return { id: row.id, childId: row.childId, year: row.year, content: row.content, layout: row.layout, createdAt: row.createdAt }
+  return { id: row.id, childId: row.childId, year: row.year, content: row.content, layout: row.layout, texts: row.texts ?? null, createdAt: row.createdAt }
 }
 
 /** What the Zugriffsprotokoll says of a letter's print (also its later re-openings). */

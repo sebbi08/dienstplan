@@ -17,6 +17,9 @@ import { chromium, type Browser, type BrowserContext, type BrowserContextOptions
 export const PDF_PATH =
   /^\/(?:admin\/)?print\/[\w\-/]+(?:\?(?:group=(?:\d+|none)(?:&internal=1)?|internal=1|filter=(?:child|employee|open)))?$|^\/print\/\d{4}\/\d{1,2}\?(?:group=\d+&)?(?:internal=1&)?(?:hours=1|(?:hours=1&)?short=1)$|^\/print\/children\/record\/\d+\?sections=(?:master|contacts|health|consents|notes|school)(?:,(?:master|contacts|health|consents|notes|school)){0,5}$/
 
+/** The message of the error of a letter that does not fit on its page (renderPdf with `onePage`). */
+export const PDF_TOO_LONG = 'pdf_too_long'
+
 /** The app as the headless browser reaches it from inside the server (no detour over the public domain). */
 function internalOrigin(): string {
   return process.env.PDF_ORIGIN || `http://127.0.0.1:${process.env.PORT || 3000}`
@@ -101,9 +104,11 @@ export function renderHtmlPdf(html: string): Promise<Buffer> {
 
 /**
  * Renders one of the app's print pages as a PDF, signed in as the requesting user (their cookies are passed on),
- * so the page shows exactly what that user may see and print.
+ * so the page shows exactly what that user may see and print. `onePage` (a letter on one sheet): waits until the page has
+ * measured its letter sheet (data-letter-fit, app/components/letter/LetterSheet.vue) and refuses one whose text does not
+ * fit (PDF_TOO_LONG) – the sheet itself never grows over its page.
  */
-export function renderPdf(path: string, cookieHeader: string | undefined): Promise<Buffer> {
+export function renderPdf(path: string, cookieHeader: string | undefined, options: { onePage?: boolean } = {}): Promise<Buffer> {
   const origin = internalOrigin()
   return inContext({}, async (context) => {
     const cookies = (cookieHeader ?? '').split(';').map(part => part.trim()).filter(Boolean).map((part) => {
@@ -118,6 +123,11 @@ export function renderPdf(path: string, cookieHeader: string | undefined): Promi
     const reached = new URL(page.url())
     if (reached.pathname + reached.search !== path) throw createError({ statusCode: 403, statusMessage: 'forbidden', data: { code: 'forbidden' } })
     await page.emulateMedia({ media: 'print' })
+    if (options.onePage) {
+      const sheet = page.locator('[data-letter-fit="yes"], [data-letter-fit="no"]').first()
+      await sheet.waitFor({ state: 'attached', timeout: 10_000 })
+      if (await sheet.getAttribute('data-letter-fit') === 'no') throw new Error(PDF_TOO_LONG)
+    }
     return await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true })
   })
 }

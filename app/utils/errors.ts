@@ -1,4 +1,5 @@
 import { weekday } from '#shared/domain/dates'
+import type { LetterTextKind, LetterTextProblem } from '#shared/domain/letterTexts'
 import type { TemplateKind } from '#shared/types/api'
 import { de } from '../locales/de'
 import { formatDate, formatDayShort } from './format'
@@ -78,8 +79,27 @@ function closureOnlyRefusal(error: unknown): { name: string; year: number; left:
     : null
 }
 
+/** The text for a letter text that cannot be used (the editor's own check and the server's refusal): names the text and the placeholder. */
+export function letterProblemText(problem: LetterTextProblem): string {
+  const where = problem.kind ? de.careFees.texts.kinds[problem.kind] : ''
+  if (problem.code === 'letter_placeholder_unknown' && problem.name !== undefined) return de.errors.letter_placeholder_unknown_named(problem.name, where)
+  const text = errorTextOf(problem.code)
+  return where ? `${where}: ${text}` : text
+}
+
+/** The text and the placeholder a refusal of a letter's or the standard text's texts names. */
+function refusedLetterText(code: string | undefined, error: unknown): LetterTextProblem | null {
+  if (!code?.startsWith('letter_text') && !code?.startsWith('letter_placeholder')) return null
+  const details = (error as { data?: { data?: { details?: { kind?: unknown; placeholder?: unknown } } } } | null)?.data?.data?.details
+  if (!details) return null
+  const kind = typeof details.kind === 'string' && details.kind in de.careFees.texts.kinds ? details.kind as LetterTextKind : undefined
+  return { code: code as LetterTextProblem['code'], kind, name: typeof details.placeholder === 'string' ? details.placeholder : undefined }
+}
+
 export function errorMessage(error: unknown): string {
   const code = errorCode(error)
+  const letterText = refusedLetterText(code, error)
+  if (letterText) return letterProblemText(letterText)
   const facility = code === 'help_out_not_paired' ? refusedFacility(error) : null
   if (facility) return de.errors.help_out_not_paired_from(facility)
   const closureOnly = code === 'closure_only_leave' || code === 'closure_only_template' ? closureOnlyRefusal(error) : null

@@ -163,6 +163,12 @@ Steuer). Gedruckt wird nur der Text – ihr legt euer Briefpapier ein.
    Unterzeichner ein. Kreuze an, was im **Kopf**, in der **Absenderzeile** über der Anschrift und in der **Fußzeile**
    stehen soll, und ändere mit den Pfeilen die Reihenfolge. Nichts angekreuzt = die Stelle bleibt leer (weil euer
    Briefpapier sie schon hat). Mit den **Rändern** legst du fest, wo der Text auf dem Briefpapier steht.
+4. Gefällt euch der Wortlaut nicht, klicke dort auf **„Text ansehen und ändern“**. Du änderst jeden Text der Bescheinigung,
+   fügst Absätze hinzu oder entfernst sie. Was die App für jedes Kind ausfüllt, steht als **Platzhalter** in eckigen
+   Klammern, z. B. [Jahr] – klicke in den Text und dann auf den Knopf des Platzhalters. Einen Platzhalter, den es nicht
+   gibt, meldet die App beim Speichern. Daneben siehst du den Brief für ein Beispielkind. Sätze zur Verpflegung und zur
+   Gesamtsumme druckt die App nur, wenn sie zutreffen. **„Ursprünglichen Text wiederherstellen“** holt den Text der App
+   zurück. Der neue Text gilt für neue Briefe; gedruckte bleiben, wie sie sind.
 
 **Bescheinigung drucken:**
 
@@ -170,11 +176,18 @@ Steuer). Gedruckt wird nur der Text – ihr legt euer Briefpapier ein.
 2. Wähle das **Jahr** (vorgewählt: das letzte Jahr). Die App rechnet Zeitraum und Beträge aus: ab dem Eintritt (oder
    dem Tag, an dem das Kind in diese Einrichtung gewechselt ist), bis zum Austritt, mit dem Preis der Betreuungsform des
    Kindes. Die Tabelle **„Berechnung“** zeigt jeden Monat mit Anteil, Beitrag und Verpflegung zum Nachprüfen.
-3. Alles lässt sich von Hand ändern: Zeitraum, Briefdatum, Anschrift, Anrede, ob es eine Tochter oder ein Sohn ist, die
+3. Alle Werte lassen sich von Hand ändern: Zeitraum, Briefdatum, ob es eine Tochter oder ein Sohn ist, der Ort, die
    Beträge und ob die Verpflegung enthalten ist. „Tochter“, „Sohn“ oder „Kind“ ist schon nach dem **Geschlecht** in
    den Stammdaten vorgewählt (Mädchen, Junge, keine Angabe). Nach einem geänderten Zeitraum rechnet **„Beträge für
-   diesen Zeitraum berechnen“** neu. **„Neu berechnen“** setzt alle Änderungen zurück.
-4. Klicke auf **„Drucken / PDF“**. Der Brief öffnet sich in einem neuen Fenster zum Drucken; eine PDF-Kopie liegt danach
+   diesen Zeitraum berechnen“** neu. **„Neu berechnen“** setzt alle Änderungen zurück, auch die Texte (die App fragt vorher).
+4. Unter **„Der Brief“** siehst du die Bescheinigung, wie sie gedruckt wird. Klicke im Brief auf einen Text und ändere ihn im
+   Feld daneben – Anschrift, Betreff, Anrede, jeden Satz, Gruß, Kopf und Fußzeile. Mit **„Absatz hinzufügen“**, dem
+   Papierkorb und den Pfeilen fügst du Absätze hinzu, entfernst oder verschiebst sie. Das gilt nur für diesen Brief.
+   Änderst du danach oben einen Betrag oder ein Datum, bleibt dein Text stehen und die App erinnert dich: **„Von Hand
+   geändert – bitte Beträge und Daten prüfen“**. **„Zurück zum Standardtext“** nimmt deine Änderung zurück, **„Geprüft“**
+   behält sie. Passt der Text nicht auf eine Seite, steht das rot über dem Brief; kürze ihn dann, vorher lässt er sich
+   nicht drucken.
+5. Klicke auf **„Drucken / PDF“**. Der Brief öffnet sich in einem neuen Fenster zum Drucken; eine PDF-Kopie liegt danach
    in den **Dokumenten** der Kinderakte („Betreuungskosten 2025“, Dokumentart „Betreuungskosten“, vertraulich). Gibt es
    für das Jahr schon eine Bescheinigung, fragt das Fenster zuerst: **„Ersetzen und drucken“** löscht die alte mit ihrer
    PDF-Kopie.

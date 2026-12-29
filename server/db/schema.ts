@@ -4,6 +4,7 @@ import { ACCESS_ACTIONS, ACCESS_DEVICES, ACCESS_SUBJECT_KINDS } from '../../shar
 import { parseAudience, storedAudience, type AudienceKey } from '../../shared/domain/audience'
 import { EVENT_VISIBILITIES } from '../../shared/domain/calendarEvents'
 import { CARE_FEE_MONTH_MODES, type CareFeeLetterContent, type LetterItem, type LetterLayout } from '../../shared/domain/careFees'
+import type { LetterLine, LetterTemplateLine } from '../../shared/domain/letterTexts'
 import type { OverviewColumnRef } from '../../shared/domain/childConsents'
 import { CHILD_GENDERS } from '../../shared/domain/children'
 import type { RightsRole } from '../../shared/domain/permissionBundles'
@@ -3237,14 +3238,19 @@ export const letterSettings = sqliteTable('letter_settings', {
   marginBottom: integer('margin_bottom').notNull().default(40),
   marginLeft: integer('margin_left').notNull().default(25),
   marginRight: integer('margin_right').notNull().default(20),
+  /**
+   * The facility's own standard text of the „Betreuungskosten-Bescheinigung“, with placeholders in square brackets
+   * (shared/domain/letterTexts.ts); null = the original text.
+   */
+  careFeeTexts: text('care_fee_texts', { mode: 'json' }).$type<LetterTemplateLine[]>(),
   updatedAt: text('updated_at'),
   updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
 })
 
 /**
  * A „Betreuungskosten-Bescheinigung“ as printed (server/services/careFees.ts): the letter's values after any change by
- * hand (`content`) and the layout of the letter settings then (`layout`), so the print page and the PDF copy in the
- * child's documents show exactly what was printed. Part of the child record: deleted with it.
+ * hand (`content`), its final texts (`texts`) and the Kopf, Absender, Fußzeile and margins it was printed with (`layout`), so
+ * the print page and the PDF copy in the child's documents show exactly what was printed. Part of the child record: deleted with it.
  */
 export const careFeeLetters = sqliteTable('care_fee_letters', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -3252,6 +3258,11 @@ export const careFeeLetters = sqliteTable('care_fee_letters', {
   year: integer('year').notNull(),
   content: text('content', { mode: 'json' }).$type<CareFeeLetterContent>().notNull(),
   layout: text('layout', { mode: 'json' }).$type<LetterLayout>().notNull(),
+  /**
+   * The letter's texts between the address and the Fußzeile as printed; null = a letter from before 0185, which is worded
+   * from `content` (shared/domain/letterTexts.ts oldLetterLines).
+   */
+  texts: text('texts', { mode: 'json' }).$type<LetterLine[]>(),
   /**
    * The PDF copy in the child's documents (null: none could be made, or not yet). Deleting the document deletes the letter
    * with it; deleting the letter (dialog „Löschen“, or a new letter of the same year replacing it) deletes the document.

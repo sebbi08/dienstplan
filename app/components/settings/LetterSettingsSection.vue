@@ -1,29 +1,33 @@
 <script setup lang="ts">
 import {
-  LETTER_ITEMS, LETTER_MARGIN_MAX, LETTER_MARGIN_MIN, LETTER_TEXT_MAX, letterFootLines, letterHeadLines, letterInlineLine,
+  DEFAULT_LETTER_MARGINS, LETTER_ITEMS, LETTER_MARGIN_MAX, LETTER_MARGIN_MIN, LETTER_TEXT_MAX, letterFootLines, letterHeadLines, letterInlineLine,
 } from '#shared/domain/careFees'
+import { cleanLetterText, letterTemplateProblem, type LetterTemplateLine } from '#shared/domain/letterTexts'
 import type { LetterSettingsDto, LetterSettingsInput } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { letterProblemText } from '~/utils/errors'
 
 /**
  * Einstellungen → Einrichtung → „Briefe“ (Leitung and Träger, settings.facility; „Einstellungen für“ applies): the
  * texts the letters to parents may show, which of them go into the Kopf, the Absenderzeile and the Fußzeile and in
  * which order, the place and the signer, and the margins of the text area. Used by the Betreuungskosten-Bescheinigung
- * (and meant for further letters).
+ * (and meant for further letters), whose standard text is changed here as well (LetterTemplateEditor; null = the
+ * original text).
  */
 const t = de.careFees.letters
 const { data, refresh } = await useFetch<LetterSettingsDto>('/api/letter-settings', { key: 'settings-letters' })
 const { busy, run } = useBusyAction(refresh)
 
-const emptyForm = (): LetterSettingsInput => ({
+type Form = LetterSettingsInput & { careFeeTexts: LetterTemplateLine[] | null }
+const emptyForm = (): Form => ({
   name: '', address: '', phone: '', email: '', website: '', bank: '', iban: '', bic: '', extra: '', place: '', signer: '',
-  headItems: [], senderItems: [], footItems: [], margins: { top: 50, bottom: 40, left: 25, right: 20 },
+  headItems: [], senderItems: [], footItems: [], margins: { top: 50, bottom: 40, left: 25, right: 20 }, careFeeTexts: null,
 })
-const form = reactive<LetterSettingsInput>(emptyForm())
-const toForm = (value: LetterSettingsDto): LetterSettingsInput => ({
+const form = reactive<Form>(emptyForm())
+const toForm = (value: LetterSettingsDto): Form => ({
   name: value.name, address: value.address, phone: value.phone, email: value.email, website: value.website, bank: value.bank,
   iban: value.iban, bic: value.bic, extra: value.extra, place: value.place, signer: value.signer, headItems: [...value.headItems],
-  senderItems: [...value.senderItems], footItems: [...value.footItems], margins: { ...value.margins },
+  senderItems: [...value.senderItems], footItems: [...value.footItems], margins: { ...value.margins }, careFeeTexts: value.careFeeTexts?.map(line => ({ ...line })) ?? null,
 })
 watch(data, (value) => { if (value) Object.assign(form, toForm(value)) }, { immediate: true })
 
@@ -34,7 +38,18 @@ const marginsValid = computed(() => marginKeys.every((key) => {
   const value = Number(form.margins[key])
   return Number.isInteger(value) && value >= LETTER_MARGIN_MIN && value <= LETTER_MARGIN_MAX
 }))
-const save = () => dirty.value && marginsValid.value && run(() => $fetch('/api/letter-settings', {
+const toast = useToast()
+/** The first text that cannot be saved (a misspelled placeholder …), as the server would refuse it. */
+const textProblem = computed(() => {
+  const problem = form.careFeeTexts && letterTemplateProblem(form.careFeeTexts.map(line => ({ ...line, text: cleanLetterText(line.text) })))
+  return problem ? letterProblemText(problem) : null
+})
+function save() {
+  if (!dirty.value || !marginsValid.value) return
+  if (textProblem.value) toast.add({ title: textProblem.value, color: 'error' })
+  else store()
+}
+const store = () => run(() => $fetch('/api/letter-settings', {
   method: 'PUT', body: { ...form, margins: Object.fromEntries(marginKeys.map(key => [key, Number(form.margins[key])])) },
 }), de.common.saved)
 
@@ -44,6 +59,17 @@ const preview = computed(() => ({
   foot: letterFootLines(form.footItems, form),
 }))
 const singleLine = LETTER_ITEMS.filter(item => item !== 'address')
+
+const textsOpen = ref(false)
+/** The Kopf, Absender, Fußzeile and margins as they are in the form now, for the letter of the example child. */
+const layout = computed(() => ({
+  headLines: preview.value.head, senderLine: preview.value.sender, footLines: preview.value.foot,
+  margins: marginsValid.value ? { ...form.margins } : { ...DEFAULT_LETTER_MARGINS },
+}))
+const confirm = useConfirm()
+async function restoreOriginal() {
+  if (await confirm(t.restoreConfirm, { confirmLabel: t.restoreYes })) form.careFeeTexts = null
+}
 </script>
 
 <template>
@@ -93,6 +119,23 @@ const singleLine = LETTER_ITEMS.filter(item => item !== 'address')
         <p class="text-gray-400">…</p>
         <p v-for="(line, index) in preview.foot" :key="index" class="text-center text-[10px]">{{ line }}</p>
       </div>
+
+      <section class="space-y-3 border-t border-gray-200 pt-4">
+        <h3 class="font-medium">{{ t.textTitle }}</h3>
+        <MoreHint class="text-xs text-gray-500" :text="t.textHint" :more="t.textHintMore" />
+        <p class="text-sm">{{ form.careFeeTexts ? t.textOwn : t.textOriginal }}</p>
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            color="neutral" variant="outline" class="min-h-11" :icon="textsOpen ? 'i-lucide-chevron-up' : 'i-lucide-pencil'" :label="textsOpen ? t.textClose : t.textOpen"
+            :aria-expanded="textsOpen" @click="textsOpen = !textsOpen"
+          />
+          <UButton
+            v-if="form.careFeeTexts" color="neutral" variant="outline" class="min-h-11" icon="i-lucide-rotate-ccw" :label="t.restore" @click="restoreOriginal"
+          />
+        </div>
+        <LetterTemplateEditor v-if="textsOpen" v-model="form.careFeeTexts" :layout="layout" :place="form.place" :signer="form.signer" />
+        <p v-if="textProblem" class="text-sm font-medium text-red-700">{{ textProblem }}</p>
+      </section>
 
       <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy || !dirty || !marginsValid" />
     </form>

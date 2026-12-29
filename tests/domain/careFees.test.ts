@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  careFeeLetterParts, careFeeMonthShare, careFeeVersionOn, childWordFor, computeCareFees, defaultCareFeePeriod, defaultLetterAddress, euroInput, formatEuro,
+  careFeeLetterParts, careFeeMonthShare, careFeeVersionOn, childWordFor, computeCareFees, defaultCareFeePeriod, euroInput, formatEuro,
   letterFootLines, letterHeadLines, letterInlineLine, MONTH_NAMES, monthSpanLabel, parseEuro, type CareFeeLetterContent, type CareFeeVersion, type LetterTexts,
 } from '../../shared/domain/careFees'
 
@@ -322,12 +322,6 @@ describe('the letter layout', () => {
     expect(long.join(' · ')).toBe('Evangelischer Kindergarten Sonnenschein am Park · Hauptstr. 1, 12345 Musterstadt · Tel. 06221 12345 · E-Mail: kita@example.org · Sparkasse · IBAN DE00 1234 · BIC SPKADE')
     expect(letterFootLines(['website'], texts)).toEqual([])
   })
-
-  it('builds the address block from the child’s address', () => {
-    expect(defaultLetterAddress('Sonne', 'Hauptstr. 1, 12345 Musterstadt')).toBe('An Familie Sonne\nHauptstr. 1\n12345 Musterstadt')
-    expect(defaultLetterAddress('Sonne', 'Hauptstr. 1\n12345 Musterstadt')).toBe('An Familie Sonne\nHauptstr. 1\n12345 Musterstadt')
-    expect(defaultLetterAddress('Sonne', '')).toBe('An Familie Sonne')
-  })
 })
 
 describe('the wording of the letter', () => {
@@ -370,13 +364,15 @@ describe('the wording of the letter', () => {
 
 describe('the print page of the letter', () => {
   const source = readFileSync('app/pages/print/children/care-fees/[id].vue', 'utf8').replace(/\r\n/g, '\n')
+  const sheet = readFileSync('app/components/letter/LetterSheet.vue', 'utf8').replace(/\r\n/g, '\n')
 
   it('prints A4 portrait (main.css forces landscape) with the margins, Kopf and Fuß kept with the letter', () => {
     expect(source).toContain('@page { size: A4 portrait !important')
-    expect(source).toContain('careFeeLetterParts(data.value.content)')
-    expect(source).toContain('data.layout.headLines')
-    expect(source).toContain('data.layout.footLines')
-    expect(source).toContain('parts.mealsOnTop')
+    expect(source).toContain('storedLetterSheet(data.value)')
+    expect(source).toContain('<LetterSheet')
+    expect(sheet).toContain('sheet.headLines')
+    expect(sheet).toContain('sheet.footLines')
+    expect(sheet).toContain('sheet.margins')
     expect(source).toContain('/api/care-fee-letters/')
     expect(source).toContain('<PrintActions')
   })

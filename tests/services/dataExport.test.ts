@@ -561,6 +561,20 @@ describe('the Datenauskunft of a child', () => {
     expect(csv[1]![csv[0]!.indexOf('Geschlecht')]).toBe('Mädchen')
   })
 
+  it('holds the final texts of the Betreuungskosten-Bescheinigungen, readable', async () => {
+    const child = addChild(db, 1, { firstName: 'Lea', lastName: 'Linde' })
+    const letter = { childId: child, createdAt: AT, content: { year: 2025 } as never, layout: { headLines: [] } as never }
+    db.insert(schema.careFeeLetters).values([
+      { ...letter, year: 2024 }, { ...letter, year: 2025, texts: [{ kind: 'subject', text: 'Mein Betreff' }, { kind: 'text', text: 'Von Hand\ngeschrieben' }] },
+    ]).run()
+    const { files, area, overview } = await exportOf('child', child)
+    const letters = area('betreuungskosten')
+    const csv = parseCsv(files.get(letters.csv!)!.toString('utf8'))
+    const column = csv[0]!.indexOf('Text des Briefs')
+    expect(csv.slice(1).map(row => row[column])).toEqual(['', 'Mein Betreff\nVon Hand\ngeschrieben'])
+    expect(overview).toContain('Mein Betreff<br>Von Hand<br>geschrieben')
+  })
+
   it('escapes the data in the Übersicht', async () => {
     const child = addChild(db, 1, { firstName: 'Lea', lastName: '<script>alert(1)</script>' })
     db.insert(childNotes).values({ childId: child, date: '2026-10-11', text: '<img src=x onerror=alert(1)>', createdAt: AT }).run()

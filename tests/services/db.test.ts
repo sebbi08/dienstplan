@@ -3362,6 +3362,20 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare('SELECT gender FROM children ORDER BY id').all()).toEqual([{ gender: 'girl' }, { gender: null }])
   })
 
+  it('0185 leaves the printed letters and the letter settings as they are: no stored texts, no own standard text', () => {
+    const { db, sqlite } = databaseAt('0184')
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 1, 'Sonne', 'Mia', '2022-03-04', 'now')`)
+    sqlite.exec(`INSERT INTO care_fee_letters (child_id, year, content, layout, created_at) VALUES (1, 2025, '{"year":2025,"address":"An Familie Sonne"}', '{"headLines":[]}', 'now')`)
+    sqlite.exec(`INSERT INTO letter_settings (facility_id, name, foot_items) VALUES (1, 'Kita Sonne', '["name"]')`)
+    const before = {
+      letters: sqlite.prepare('SELECT * FROM care_fee_letters').all() as Record<string, unknown>[],
+      settings: sqlite.prepare('SELECT * FROM letter_settings').all() as Record<string, unknown>[],
+    }
+    migrateThrough(db, '0185')
+    expect(sqlite.prepare('SELECT * FROM care_fee_letters').all()).toEqual(before.letters.map(row => ({ ...row, texts: null })))
+    expect(sqlite.prepare('SELECT * FROM letter_settings').all()).toEqual(before.settings.map(row => ({ ...row, care_fee_texts: null })))
+  })
+
   it('0184 switches Mama / Papa on for the two WhatsApp questions (by key or the same text) only and starts every answer and change with neither', () => {
     const { db, sqlite } = databaseAt('0183')
     sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe')`)

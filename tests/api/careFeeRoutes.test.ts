@@ -20,7 +20,7 @@ import { addChild, addEmployee, addFacility, addUser, createTestDb } from '../he
  * settings.facility.
  */
 let db: Db
-const renderPdf = vi.fn(async (_path: string, _cookie: string | undefined) => Buffer.from('%PDF-1.7\n%letter\n'))
+const renderPdf = vi.fn(async (_path: string, _cookie: string | undefined, _options?: { onePage?: boolean }) => Buffer.from('%PDF-1.7\n%letter\n'))
 vi.stubGlobal('useDb', () => db)
 vi.stubGlobal('defineServiceHandler', (handler: unknown) => handler)
 vi.stubGlobal('requireUserSession', async (event: FakeEvent) => event.session)
@@ -34,6 +34,7 @@ vi.stubGlobal('getValidatedQuery', async (event: FakeEvent, parse: (value: unkno
 vi.stubGlobal('readValidatedBody', async (event: FakeEvent, parse: (value: unknown) => unknown) => parse(event.body))
 vi.stubGlobal('getQuery', (event: FakeEvent) => event.query)
 vi.stubGlobal('renderPdf', renderPdf)
+vi.stubGlobal('PDF_TOO_LONG', 'pdf_too_long')
 vi.stubGlobal('useSqlite', () => ({ pragma: () => undefined }))
 vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string; data: { code: string } }) =>
   Object.assign(new Error(input.statusMessage), input))
@@ -118,7 +119,7 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
 
   it('prints: stores the letter, renders its page as the person and files the PDF in the child’s documents', async () => {
     const created = await letterRoute(eventOf(leitung, { id: childId, body: letterBody })) as CareFeeLetterCreatedDto
-    expect(renderPdf).toHaveBeenCalledWith(`/print/children/care-fees/${created.id}`, 'session=abc')
+    expect(renderPdf).toHaveBeenCalledWith(`/print/children/care-fees/${created.id}`, 'session=abc', { onePage: true })
     expect(created.documentId).toBeGreaterThan(0)
     const doc = db.select().from(childDocuments).where(eq(childDocuments.id, created.documentId!)).get()!
     expect(doc).toMatchObject({ childId, title: 'Betreuungskosten 2025', mimeType: 'application/pdf', uploadedBy: leitung.id })
@@ -171,6 +172,26 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
     expect(db.select().from(childDocuments).all()).toEqual([])
   })
 
+  it('refuses a letter that does not fit on one page: nothing is stored, the earlier one stays', async () => {
+    const first = await letterRoute(eventOf(leitung, { id: childId, body: letterBody })) as CareFeeLetterCreatedDto
+    renderPdf.mockRejectedValueOnce(new Error('pdf_too_long'))
+    expect(await refusal(() => letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, replace: true } })))).toEqual({ status: 400, code: 'care_fee_letter_too_long' })
+    expect((await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]).map(letter => letter.id)).toEqual([first.id])
+    expect(db.select().from(childDocuments).all().map(row => row.id)).toEqual([first.documentId])
+    expect(db.select().from(accessLog).all().filter(row => row.action === 'child.change')).toEqual([])
+  })
+
+  it('keeps the texts changed by hand; refuses too much text before anything is stored', async () => {
+    const texts = { head: '', sender: '', foot: 'IBAN', lines: [{ kind: 'subject', text: 'Mein <i>Betreff</i>' }, { kind: 'text', text: 'Absatz\nzwei' }] }
+    const created = await letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, texts } })) as CareFeeLetterCreatedDto
+    const letter = await readRoute(eventOf(leitung, { id: created.id })) as CareFeeLetterDto
+    expect(letter).toMatchObject({ texts: texts.lines, layout: { headLines: [], footLines: ['IBAN'] } })
+    for (const lines of [
+      Array.from({ length: 101 }, () => ({ kind: 'text', text: 'x' })), [{ kind: 'text', text: 'x'.repeat(4001) }], [{ kind: 'text', text: { html: 'x' } }],
+    ]) expect(await refusal(() => letterRoute(eventOf(leitung, { id: childId, body: { ...letterBody, replace: true, texts: { ...texts, lines } } })))).not.toBeNull()
+    expect((await listRoute(eventOf(leitung, { id: childId })) as CareFeeLetterListItemDto[]).map(entry => entry.id)).toEqual([created.id])
+  })
+
   it('refuses a Mitarbeiter account and a Gruppenleitung', async () => {
     const staff = addUser(db, 'mia', 'observer', addEmployee(db, 'Mia Mitarbeiterin'))
     expect(await refusal(() => draftRoute(eventOf(staff, { id: childId, query: { year: '2025' } })))).toEqual({ status: 403, code: 'children_tablet_only' })
@@ -212,5 +233,11 @@ describe('the routes of the Betreuungskosten-Bescheinigung', () => {
     }
     expect(await letterSettingsRoute(eventOf(leitung, { body }))).toMatchObject({ saved: true, footItems: ['name'] })
     expect(await refusal(() => letterSettingsRoute(eventOf(staff, { body })))).toEqual({ status: 403, code: 'forbidden' })
+    // The standard text of the Bescheinigung: the same rights; the tablet never.
+    const careFeeTexts = [{ kind: 'text', text: 'Beitrag [Jahr]' }]
+    expect(await letterSettingsRoute(eventOf(leitung, { body: { ...body, careFeeTexts } }))).toMatchObject({ careFeeTexts: [{ kind: 'address' }, ...careFeeTexts] })
+    for (const user of [staff, tablet]) expect(await refusal(() => letterSettingsRoute(eventOf(user, { body: { ...body, careFeeTexts } })))).toMatchObject({ status: 403 })
+    expect(await refusal(() => letterSettingsRoute(eventOf(leitung, { body: { ...body, careFeeTexts: [{ kind: 'text', text: '[Jhar]' }] } }))))
+      .toEqual({ status: 400, code: 'letter_placeholder_unknown' })
   })
 })

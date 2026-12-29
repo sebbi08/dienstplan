@@ -749,6 +749,22 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   oben 50, unten 40, links 25, rechts 20) legen den Textbereich fest. Solange nichts gespeichert ist, kommen die Angaben
   aus dem Kontakt der Einrichtung (Absenderzeile: Name und Adresse, Kopf und Fuß leer). Keine Bilder. Die Einstellungen
   sind für weitere Briefe gedacht (Komponente und Layout sind allgemein gehalten).
+- **Standardtext je Einrichtung** (dieselbe Seite, „Text der Betreuungskosten-Bescheinigung“ → **„Text ansehen und
+  ändern“**; gleiche Rechte wie die übrigen Angaben unter „Briefe“: `settings.facility`, der Träger mit „Einstellungen
+  für“; freigegeben 2026-12-29): alle Texte des Briefs als Liste – Anschrift, Betreff, Geburtsdatum, Anrede, jeder Satz, der
+  Block mit Jahr, Zeitraum und Betrag, Ort und Datum, Gruß, Unterzeichner. Texte ändern, **Absatz hinzufügen**,
+  **Absatz entfernen** (wieder einfügbar), mit ▲/▼ verschieben. **Platzhalter** in eckigen Klammern setzt man über Knöpfe
+  ein: Vorname, Nachname, Name und Adresse des Kindes, Geburtsdatum, Tochter/Sohn, Ihre Tochter/Ihren Sohn, Ihrer
+  Tochter/Ihres Sohnes, Jahr, Zeitraum von/bis, Elternbeitrag gesamt/pro Monat, Verpflegung pro Monat, Verpflegung
+  zusätzlich gesamt und pro Monat in Klammern, für die Monate, Gesamtsumme, Ort, Briefdatum, Unterzeichner
+  (`LETTER_PLACEHOLDERS` in `shared/domain/letterTexts.ts`). Ein leerer Wert lässt keine Lücke („[Ort], den …“ ohne Ort:
+  „Den …“); Werte werden genau einmal eingesetzt (ein Name mit „[Jahr]“ bleibt, wie er ist). „Verpflegung enthalten“,
+  „Verpflegung zusätzlich“ und „Gesamtsumme“ werden weiter nur gedruckt, wenn sie zutreffen (steht am Text). Ein
+  unbekannter Platzhalter oder eine einzelne Klammer wird beim Speichern abgelehnt (400 `letter_placeholder_unknown` bzw.
+  `letter_placeholder_bracket`, die Meldung nennt Text und Platzhalter). Daneben die Vorschau mit einem Beispielkind
+  (Verpflegung enthalten / zusätzlich / keine). **„Ursprünglichen Text wiederherstellen“** (mit Rückfrage, dann
+  speichern) holt den Text der App zurück. Gespeichert in `letter_settings.care_fee_texts`; leer = der ursprüngliche Text,
+  Wort für Wort wie vor dieser Änderung.
 - **Erstellen**: Kinderakte → **„Betreuungskosten-Bescheinigung“** (children.manage, d. h. Leitung und Träger; nur im
   Büro, das Tablet nie; abgemeldete Kinder ebenfalls). Jahr (vorgewählt: letztes Jahr). Der Server rechnet: Zeitraum ab
   dem Eintritt bzw. dem Tag, an dem die Akte in diese Einrichtung verschoben wurde (Monate in einer anderen Einrichtung
@@ -766,13 +782,30 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   ist nach dem **Geschlecht** in den Stammdaten vorgewählt (Mädchen → Tochter, Junge → Sohn, keine Angabe → Kind) und im
   Fenster änderbar; auch „Neu berechnen“ nimmt es wieder aus den Stammdaten. Eine schon gedruckte Bescheinigung behält
   ihr Wort, auch wenn das Geschlecht später geändert wird. Beträge stehen als „6.108,00 €“ (statt „€uro“ wie im Papierbrief).
-- Alles ist vor dem Drucken änderbar (Zeitraum, Briefdatum, Anschrift, Anrede, Beträge, Verpflegung enthalten,
-  zusätzliche Verpflegung mit Monatsbetrag und Monaten, Ort, Unterzeichner). Die Monatstabelle (Monat, Anteil, Beitrag,
+- Alles ist vor dem Drucken änderbar: die Werte in den Feldern (Zeitraum, Briefdatum, Beträge, Verpflegung enthalten,
+  zusätzliche Verpflegung mit Monatsbetrag und Monaten, Ort) und alle Texte im Teil „Der Brief“ (nächster Punkt). Die Monatstabelle (Monat, Anteil, Beitrag,
   Verpflegung „enthalten“/„zusätzlich“) zeigt die Rechnung. Hinweise: keine Betreuungsform, keine Betreuung im Jahr,
   Monate ohne Preis (zählen 0 €), Wechsel der Einrichtung, Verpflegung nicht das ganze Jahr enthalten, Betreuungsform
   geändert.
-- **„Drucken / PDF“** speichert den Brief so, wie er gedruckt wird (`care_fee_letters`: Inhalt und das Layout der
-  Briefe-Einstellungen von dann – spätere Änderungen der Einstellungen ändern ihn nicht), öffnet die Druckseite
+- **„Der Brief“** im Fenster zeigt den Brief genau so, wie er gedruckt wird (dieselbe Komponente `LetterSheet` wie die
+  Druckseite und die PDF-Kopie), daneben jeden Text als Feld: Kopf, Absenderzeile, Anschrift, Betreff, … bis zur
+  Fußzeile. Ein Klick auf einen Text im Brief springt in sein Feld. Absätze lassen sich hinzufügen, entfernen und
+  verschieben. Das gilt nur für diesen Brief; nur Text, keine Formatierung (HTML wird als Text gedruckt).
+  - Ein nicht angefasster Text **folgt den Feldern**. Ein von Hand geänderter bleibt stehen; ändert sich danach ein Wert,
+    aus dem sein Standardtext besteht (bei eigenen Absätzen: irgendein Betrag oder Datum), steht dort „Von Hand geändert
+    – bitte Beträge und Daten prüfen“ mit **„Zurück zum Standardtext“** und **„Geprüft“**, und der Text ist im Brief gelb.
+  - Ein anderes **Jahr** und **„Neu berechnen“** setzen alles auf die berechneten Werte und den Standardtext zurück,
+    bei Änderungen von Hand erst nach einer Rückfrage; ebenso fragt das Schließen des Fensters. „Beträge für diesen
+    Zeitraum berechnen“ lässt die Texte stehen.
+  - **Eine Seite**: Passt der Text nicht über den unteren Rand oder Kopf/Fußzeile nicht in ihren Rand, steht das rot über dem
+    Brief und „Drucken / PDF“ ist gesperrt. Der Server misst beim Erzeugen der PDF-Kopie noch einmal (`data-letter-fit`
+    auf der Druckseite) und lehnt mit 400 `care_fee_letter_too_long` ab; dann ist nichts gespeichert und ein früherer
+    Brief des Jahres unverändert (im Zugriffsprotokoll kann der Versuch als Druck stehen). Grenzen: 40 Texte, 1.000
+    Zeichen je Text, 6.000 im Brief (`letter_texts_too_long`).
+- **„Drucken / PDF“** speichert den Brief so, wie er gedruckt wird (`care_fee_letters`: die Werte, die endgültigen
+  Texte in `texts` sowie Kopf, Absender, Fußzeile und Ränder in `layout` – spätere Änderungen der Einstellungen oder des
+  Standardtexts ändern ihn nicht; Briefe von vor Migration `0185_letter_texts` haben keine Texte und drucken weiter mit
+  dem damaligen festen Wortlaut, `careFeeLetterParts`), öffnet die Druckseite
   `/print/children/care-fees/‹id›` (A4 hochkant, ohne Seitenzahl) und legt sofort eine **PDF-Kopie** in die Dokumente
   der Kinderakte: Titel „Betreuungskosten ‹Jahr›“, Dokumentart **„Betreuungskosten“** (wird angelegt, wenn es sie noch
   nicht gibt: vertraulich, nicht wichtig), Datum = Briefdatum, hochgeladen von der Person. Kann der Server das PDF nicht
@@ -794,9 +827,10 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   Hochladen eines Dokuments gilt hier kein Gruppen-Schreibrecht.
 - **Daten**: `care_type_fees` und `letter_settings` sind Einstellungen (keine Personendaten außer dem Namen des
   Unterzeichners). Die Briefe gehören zur Kinderakte: Sie werden mit ihr gelöscht (Löschfrist der Kinderakten), stehen
-  in der Datenauskunft des Kindes und sind wie alles in der Datensicherung enthalten. Ein Brief lebt so lange wie seine
+  in der Datenauskunft des Kindes (mit dem Text des Briefs) und sind wie alles in der Datensicherung enthalten. Ein Brief lebt so lange wie seine
   PDF-Kopie (siehe oben); Briefe ohne Kopie (das PDF scheiterte) stehen in der Liste des Fensters und werden dort
-  gelöscht. Bei einem Sperrvermerk erstellt und löscht nur der Träger einen Brief. Migration `0182_care_fees`; nach dem Update sind keine Preise eingetragen.
+  gelöscht. Bei einem Sperrvermerk erstellt und löscht nur der Träger einen Brief. Migrationen `0182_care_fees` und
+  `0185_letter_texts` (Texte je Brief, Standardtext je Einrichtung); nach dem Update sind keine Preise eingetragen.
 
 ### Elterngespräche
 

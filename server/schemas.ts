@@ -1484,11 +1484,14 @@ export const careFeeMonthModeSchema = z.object({ monthMode: z.string().max(20) }
 export const facilityItemParams = idParams.extend({ itemId: z.coerce.number().int().positive() })
 const letterText = z.string().max(400)
 const letterItems = z.array(z.string().max(20)).max(20)
+/** The texts of a letter or of the standard text (plain text; kinds, lengths and placeholders: the service). */
+const letterLines = z.array(z.object({ kind: z.string().max(20), text: z.string().max(4000) })).max(100)
 export const letterSettingsSchema = z.object({
   name: letterText, address: letterText, phone: letterText, email: letterText, website: letterText, bank: letterText,
   iban: letterText, bic: letterText, extra: letterText, place: letterText, signer: letterText,
   headItems: letterItems, senderItems: letterItems, footItems: letterItems,
   margins: z.object({ top: z.number().int(), bottom: z.number().int(), left: z.number().int(), right: z.number().int() }),
+  careFeeTexts: letterLines.nullish(),
 })
 /** The year of the letter and, for „Beträge für diesen Zeitraum berechnen“, the period changed by hand (both or none). */
 export const careFeeDraftQuery = z.object({
@@ -1499,10 +1502,12 @@ export const careFeeDraftQuery = z.object({
 export const careFeeLetterSchema = z.object({
   year: z.number().int().min(2000).max(2100),
   from: isoDate, to: isoDate, letterDate: isoDate,
-  address: z.string().max(600), salutation: z.string().max(200), childWord: z.string().max(20),
+  address: z.string().max(4000), salutation: z.string().max(4000), childWord: z.string().max(20),
   parentTotalCents: cents, monthlyParentCents: cents, mealTotalCents: cents, monthlyMealCents: cents, mealsIncluded: z.boolean(),
   mealsOnTopMonthlyCents: cents.default(0), mealsOnTopMonths: z.string().max(200).default(''),
-  place: z.string().max(200), signer: z.string().max(200), replace: z.boolean().optional(),
+  place: letterText, signer: letterText, replace: z.boolean().optional(),
+  // The final texts (a page still open from before them sends none: the server words the letter from the values).
+  texts: z.object({ head: z.string().max(4000), sender: z.string().max(4000), foot: z.string().max(4000), lines: letterLines }).optional(),
 })
 /**
  * „Kinder übernehmen“: the ticked sheets as read from the file – each its table and the field of each column (null =

@@ -411,13 +411,6 @@ export const DEFAULT_LETTER_MARGINS: LetterMargins = { top: 50, bottom: 40, left
 export const LETTER_MARGIN_MIN = 5
 export const LETTER_MARGIN_MAX = 120
 
-/** The anonymous address block of the letter: „An Familie Sonne“ and the child's address split into lines. */
-export function defaultLetterAddress(lastName: string, address: string): string {
-  const trimmed = address.trim()
-  const lines = trimmed.includes('\n') ? trimmed.split(/\r?\n/) : trimmed.split(/,\s*/)
-  return [`An Familie ${lastName}`, ...lines.map(line => line.trim()).filter(Boolean)].join('\n')
-}
-
 /** The letter's title in the child's documents: „Betreuungskosten 2025“. */
 export const careFeeDocumentTitle = (year: number) => `Betreuungskosten ${year}`
 /** The document type the stored copy is filed under (created for the facility when it has none of that name). */
@@ -465,7 +458,9 @@ export function germanDate(day: IsoDate): string {
 }
 
 /**
- * The wording of the „Betreuungskosten-Bescheinigung“ (as the facility's paper letter): the bold subject with the
+ * The wording of the letters printed before their texts were stored with them (up to migration 0184): it must not change,
+ * so they print as they always did. A new letter is worded by the standard text (letterTexts.ts), whose original gives the
+ * same texts. The „Betreuungskosten-Bescheinigung“ (as the facility's paper letter): the bold subject with the
  * birthday, the sentence with the year, the period and the amount in the middle, the monthly fee, the meals (included:
  * „Im Beitrag sind … enthalten.“, only when there is a meal fee; paid on top – in the whole period or in some months
  * when the price changed in the year –: what was paid for them, with their months, and the total), the place and date

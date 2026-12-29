@@ -5,11 +5,13 @@ import {
   careFeeLetters, careTypeFees, childDocuments, childGroupChanges, childMoves, children, documentTypes, facilities, facilityContacts,
 } from '../../server/db/schema'
 import {
-  careFeeDraft, careFeeSettings, createCareFeeLetter, createCareFeeVersion, deleteCareFeeLetter, deleteCareFeeVersion, getCareFeeLetter,
-  getLetterSettings, listCareFeeLetters, saveLetterSettings, setCareFeeMonthMode, storeCareFeeLetterPdf, updateCareFeeVersion,
+  careFeeDraft, careFeeSettings, createCareFeeLetter, createCareFeeVersion, deleteCareFeeLetter, deleteCareFeeVersion, discardCareFeeLetter,
+  getCareFeeLetter, getLetterSettings, listCareFeeLetters, replaceEarlierLetters, saveLetterSettings, setCareFeeMonthMode, storeCareFeeLetterPdf, updateCareFeeVersion,
   type CareFeeLetterInput,
 } from '../../server/services/careFees'
 import { createCareType, deleteCareType } from '../../server/services/careTypes'
+import { finalLetter, oldLetterLines, originalLetterTemplate, startLetterEntries, type LetterTemplateLine } from '../../shared/domain/letterTexts'
+import { ServiceError } from '../../server/lib/errors'
 import type { LetterSettingsInput, SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addUser, asChildViewer, createTestDb, errorCode } from '../helpers/fixtures'
 
@@ -110,6 +112,41 @@ describe('letter settings', () => {
     // Another facility keeps its own.
     const other = addFacility(db, 'Andere Kita')
     expect(getLetterSettings(db, other).saved).toBe(false)
+  })
+
+  it('keeps an own standard text per facility, and null for the original one', () => {
+    expect(getLetterSettings(db, 1).careFeeTexts).toBeNull()
+    const own: LetterTemplateLine[] = [
+      { kind: 'subject', text: ' Beiträge [Jahr] \r\nfür [Name des Kindes] ' }, { kind: 'text', text: '  ' }, { kind: 'text', text: 'Bitte aufbewahren.' },
+    ]
+    const stored: LetterTemplateLine[] = [
+      { kind: 'address', text: 'An Familie [Nachname des Kindes]\n[Adresse des Kindes]' },
+      { kind: 'subject', text: 'Beiträge [Jahr]\nfür [Name des Kindes]' }, { kind: 'text', text: 'Bitte aufbewahren.' },
+    ]
+    expect(saveLetterSettings(db, 1, input({ careFeeTexts: own }), null).careFeeTexts).toEqual(stored)
+    // Left out (a page still open from before): the text stays. Another facility keeps the original one.
+    expect(saveLetterSettings(db, 1, input({ name: 'Neu' }), null)).toMatchObject({ name: 'Neu', careFeeTexts: stored })
+    expect(getLetterSettings(db, addFacility(db, 'Andere Kita')).careFeeTexts).toBeNull()
+    // „Ursprünglichen Text wiederherstellen“, or the original text typed again.
+    expect(saveLetterSettings(db, 1, input({ careFeeTexts: null }), null).careFeeTexts).toBeNull()
+    expect(saveLetterSettings(db, 1, input({ careFeeTexts: originalLetterTemplate() }), null).careFeeTexts).toBeNull()
+  })
+
+  it('refuses a standard text with a misspelled placeholder, naming it, and one that is too long', () => {
+    const refused = (careFeeTexts: LetterTemplateLine[]) => {
+      try {
+        saveLetterSettings(db, 1, input({ careFeeTexts }), null)
+      }
+      catch (error) {
+        return error instanceof ServiceError ? { status: error.statusCode, code: error.code, ...error.details } : error
+      }
+    }
+    expect(refused([{ kind: 'born', text: 'geboren am [Geburtsdatm]' }])).toEqual({ status: 400, code: 'letter_placeholder_unknown', kind: 'born', placeholder: 'Geburtsdatm' })
+    expect(refused([{ kind: 'text', text: '[Jahr' }])).toMatchObject({ code: 'letter_placeholder_bracket' })
+    expect(refused([{ kind: 'text', text: 'x'.repeat(1001) }])).toMatchObject({ code: 'letter_texts_too_long' })
+    expect(refused([{ kind: 'logo' as never, text: 'x' }])).toMatchObject({ code: 'letter_texts_invalid' })
+    expect(refused([])).toMatchObject({ code: 'letter_texts_invalid' })
+    expect(getLetterSettings(db, 1).saved).toBe(false)
   })
 
   it('refuses unknown or repeated parts, wrong margins and too long texts', () => {
@@ -313,6 +350,60 @@ describe('the letter of a child', () => {
     expect(getCareFeeLetter(db, asChildViewer(leitung), id, NOW).layout.footLines).toEqual(['Kita Sonne · Tel. 06221 1'])
   })
 
+  it('words the letter from the facility’s standard text and keeps the final texts with it', () => {
+    const viewer = asChildViewer(leitung)
+    expect(draft()).toMatchObject({ template: originalLetterTemplate(), child: { lastName: 'Sonne', address: 'Hauptstr. 1, 12345 Musterstadt' } })
+    saveLetterSettings(db, 1, {
+      ...getLetterSettings(db, 1), careFeeTexts: [
+        { kind: 'address', text: 'Familie [Nachname des Kindes]' }, { kind: 'salutation', text: 'Liebe Familie [Nachname des Kindes],' },
+        { kind: 'text', text: 'Beitrag [Jahr]: [Elternbeitrag gesamt]' },
+      ],
+    }, leitung.id)
+    const own = draft()
+    expect(own.content).toMatchObject({ address: 'Familie Sonne', salutation: 'Liebe Familie Sonne,' })
+    expect(finalLetter(startLetterEntries(own.template), { content: own.content, child: own.child, layout: own.layout }).lines.map(line => line.text))
+      .toEqual(['Liebe Familie Sonne,', 'Beitrag 2025: 6.108,00 €'])
+    // As changed in the dialog: stored cleaned, with Kopf, Absender and Fußzeile; the values name the salutation as printed.
+    const id = createCareFeeLetter(db, viewer, childId, letterInput({
+      texts: {
+        head: 'Kita Sonne\n\n Tel. 1 ', sender: 'Absender', foot: '',
+        lines: [{ kind: 'salutation', text: 'Hallo [Jahr]!' }, { kind: 'text', text: ' <b>Zeile</b>\r\nzwei ' }, { kind: 'text', text: '  ' }],
+      },
+    }), NOW)
+    const letter = getCareFeeLetter(db, viewer, id, NOW)
+    expect(letter.texts).toEqual([{ kind: 'salutation', text: 'Hallo [Jahr]!' }, { kind: 'text', text: '<b>Zeile</b>\nzwei' }])
+    expect(letter.layout).toMatchObject({ headLines: ['Kita Sonne', 'Tel. 1'], senderLine: 'Absender', footLines: [] })
+    expect(letter.content).toMatchObject({ salutation: 'Hallo [Jahr]!', signer: '', parentTotalCents: 610800 })
+    // A later standard text does not change it.
+    saveLetterSettings(db, 1, { ...getLetterSettings(db, 1), careFeeTexts: null }, leitung.id)
+    expect(getCareFeeLetter(db, viewer, id, NOW)).toEqual(letter)
+  })
+
+  it('words a letter sent without texts as before, and leaves the letters from before without texts', () => {
+    const viewer = asChildViewer(leitung)
+    const id = createCareFeeLetter(db, viewer, childId, letterInput(), NOW)
+    const letter = getCareFeeLetter(db, viewer, id, NOW)
+    expect(letter.texts).toEqual(oldLetterLines(letter.content))
+    db.update(careFeeLetters).set({ texts: null }).where(eq(careFeeLetters.id, id)).run()
+    expect(getCareFeeLetter(db, viewer, id, NOW).texts).toBeNull()
+  })
+
+  it('refuses letter texts of unknown kinds, too many and too long ones', () => {
+    const viewer = asChildViewer(leitung)
+    const create = (lines: { kind: string; text: string }[], more = {}) =>
+      errorCode(() => createCareFeeLetter(db, viewer, childId, letterInput({ texts: { head: '', sender: '', foot: '', lines, ...more } }), NOW))
+    const line = { kind: 'text', text: 'x' }
+    expect(create([])).toBe('letter_texts_invalid')
+    expect(create([{ kind: 'text', text: ' ' }])).toBe('letter_texts_invalid')
+    expect(create([{ kind: 'address', text: 'x' }])).toBe('letter_texts_invalid')
+    expect(create([{ kind: 'subject', text: 'x' }, { kind: 'subject', text: 'y' }])).toBe('letter_texts_invalid')
+    expect(create([{ kind: 'text', text: 'x'.repeat(1001) }])).toBe('letter_texts_too_long')
+    expect(create(Array.from({ length: 41 }, () => line))).toBe('letter_texts_too_long')
+    expect(create(Array.from({ length: 6 }, () => ({ kind: 'text', text: 'x'.repeat(1000) })))).toBe('letter_texts_too_long')
+    expect(create([line], { foot: 'x'.repeat(1001) })).toBe('letter_texts_too_long')
+    expect(db.select().from(careFeeLetters).all()).toEqual([])
+  })
+
   it('refuses invalid letter values', () => {
     const viewer = asChildViewer(leitung)
     expect(errorCode(() => createCareFeeLetter(db, viewer, childId, letterInput({ from: '2024-12-01' }), NOW))).toBe('care_fee_period_invalid')
@@ -368,7 +459,12 @@ describe('the letter of a child', () => {
     expect(errorCode(() => createCareFeeLetter(db, viewer, childId, letterInput(), NOW))).toBe('care_fee_letter_exists')
     // Another year is another letter.
     const other = createCareFeeLetter(db, viewer, childId, letterInput({ year: 2024, from: '2024-09-01', to: '2024-12-31' }), NOW)
+    // A new letter that does not fit on its page goes again: the printed one and its copy are untouched.
+    discardCareFeeLetter(db, createCareFeeLetter(db, viewer, childId, letterInput({ replace: true }), NOW))
+    expect(db.select({ id: careFeeLetters.id }).from(careFeeLetters).all().map(row => row.id).sort()).toEqual([first, other].sort())
+    expect(db.select().from(childDocuments).all()).toHaveLength(1)
     const second = createCareFeeLetter(db, viewer, childId, letterInput({ replace: true, letterDate: '2026-01-20' }), NOW)
+    expect(replaceEarlierLetters(db, second)).toEqual([first])
     expect(db.select({ id: careFeeLetters.id }).from(careFeeLetters).all().map(row => row.id).sort()).toEqual([other, second].sort())
     expect(db.select().from(childDocuments).all()).toEqual([])
     expect(listCareFeeLetters(db, viewer, childId, NOW)).toEqual([

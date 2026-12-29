@@ -151,7 +151,8 @@ export const AREA_SECTIONS: Record<SettingsArea, readonly SettingsSection[]> = {
     {
       // „Briefe“: the texts, Kopf, Absenderzeile, Fußzeile and margins of the letters to parents.
       key: 'letters', title: de.careFees.letters.title, replaces: [],
-      keywords: ['Brief', 'Briefkopf', 'Briefpapier', 'Fußzeile', 'Kopfzeile', 'Absender', 'Bankverbindung', 'IBAN', 'BIC', 'Ränder', 'Unterschrift', 'Unterzeichner'],
+      keywords: ['Brief', 'Briefkopf', 'Briefpapier', 'Fußzeile', 'Kopfzeile', 'Absender', 'Bankverbindung', 'IBAN', 'BIC', 'Ränder', 'Unterschrift', 'Unterzeichner',
+        'Standardtext', 'Platzhalter', 'Bescheinigung', 'Betreff', 'Anrede'],
     },
     {
       // The Hygieneplan's Bereiche and tasks: on its own page (Mehr → Hygieneplan, tab „Bereiche und Aufgaben“).

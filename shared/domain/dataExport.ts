@@ -272,7 +272,7 @@ export const COLUMN_LABELS: Record<string, string> = {
 export const COLUMN_LABEL_OVERRIDES: Record<string, string> = {
   'employees.name': 'Anzeigename',
   'care_fee_letters.content': 'Inhalt des Briefs (Zeitraum, Anschrift, Beträge)', 'care_fee_letters.layout': 'Kopf, Absender, Fußzeile und Ränder',
-  'care_fee_letters.documentId': 'PDF-Kopie in den Dokumenten',
+  'care_fee_letters.texts': 'Texte des Briefs', 'care_fee_letters.documentId': 'PDF-Kopie in den Dokumenten',
   'users.employeeId': 'verknüpfte Person',
   'access_log.facilityId': 'Einrichtung', 'access_log.action': 'Was',
   'child_attendance_meals.value': 'gegessen',
