@@ -9,7 +9,7 @@ import {
 } from '../shared/domain/childConsents'
 import { CARE_FEE_BATCH_MAX } from '../shared/domain/careFeeBulk'
 import { CHILD_IMPORT_LIMITS } from '../shared/domain/childImport'
-import { CHILD_GENDERS } from '../shared/domain/children'
+import { CHILD_GENDERS, PARENTS_STATUSES } from '../shared/domain/children'
 import { CHILD_MOVE_BLOCKS } from '../shared/domain/childMoves'
 import { parseChildPrintSections } from '../shared/domain/childPrint'
 import { CHILD_SORTS } from '../shared/domain/childSort'
@@ -720,6 +720,13 @@ const childMasterFields = z.object({
   birthDate: isoDate,
   // „Geschlecht“ (null = keine Angabe). Left out = the stored one stays (a new child: keine Angabe).
   gender: z.enum(CHILD_GENDERS).nullable().optional(),
+  // Geburtsort, Staatsangehörigkeit, „Eltern sind“: left out by everyone who may not see them (else the service refuses).
+  birthPlace: z.string().max(100).optional(),
+  nationality: z.string().max(100).optional(),
+  secondNationality: z.string().max(100).optional(),
+  parentsStatus: z.enum(PARENTS_STATUSES).nullable().optional(),
+  // „Familiensprache“ ('' = keine Angabe). Left out = the stored one stays.
+  familyLanguage: z.string().max(100).optional(),
   address: z.string().max(500),
   groupId: nullableId,
   careTypeId: nullableId,

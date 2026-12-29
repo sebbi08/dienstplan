@@ -32,6 +32,9 @@ auf einmal an – nur Leitung und Träger, nicht am Kita-Tablet. Die Datei wird 
   „Bezugsperson 3“, „Allergien“, „Kinderarzt“, „Masernschutz“, „Medikamente“ und die Kurznamen eurer Einwilligungen
   (z. B. „Fotos aufhängen“, „Sonnenschutz“). Gruppe und Betreuungsform schreibst du so, wie sie in den
   Einstellungen heißen.
+- Auch **„Geburtsort“**, **„Nationalität“** (oder „Staatsangehörigkeit“, bei zweien „deutsch / türkisch“),
+  **„Muttersprache“** (oder „Familiensprache“) und **„Familienstand“** der Eltern (z. B. verheiratet, getrennt lebend)
+  werden erkannt. „Ledig“ allein reicht nicht: Schreib „zusammenlebend“ oder „alleinerziehend“ oder lass das Feld leer.
 - Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt, Sorgeberechtigt): **ja**, **nein** oder leer (leer =
   keine Angabe). Die E-Mail einer Bezugsperson steht danach in ihrer Notiz (die Bezugsperson hat kein eigenes
   E-Mail-Feld).
@@ -99,6 +102,11 @@ Tipp springt zum Abschnitt.
 - **Stammdaten:** Beim **Geschlecht** wählst du **„Mädchen“**, **„Junge“** oder **„keine Angabe“** (so steht es bei
   allen Kindern, bis jemand etwas wählt). Danach richtet sich die Betreuungskosten-Bescheinigung („Ihre Tochter“,
   „Ihren Sohn“, „Ihr Kind“).
+- **Freiwillige Angaben in den Stammdaten:** **Geburtsort**, **Staatsangehörigkeit** (auch eine zweite),
+  **Familiensprache** (die Sprache, die das Kind zu Hause vor allem spricht) und **„Eltern sind“** (z. B. verheiratet oder
+  getrennt lebend). Die Familiensprache sehen alle, die die Stammdaten sehen. Die anderen drei sehen nur Leitung und
+  Träger, nie am Tablet. „Eltern sind“ ändert sonst nichts: Wer das Sorgerecht hat und wer abholen darf, trägst du bei den
+  **Bezugspersonen** ein.
 - **Bezugspersonen:** Mit **„Anrufen als Nr.“** legst du fest, wen ihr im Notfall zuerst anruft. Mit **„Reihenfolge
   ändern“** sortierst du die Bezugspersonen. Wer ein Kontaktverbot hat, steht rot und nie in der Anruf-Reihenfolge.
 - **Gesundheit:** Hier stehen Allergien, **„Kinderarzt / Praxis“**, **„Telefon Kinderarzt“** und **„Medikamente“**

@@ -192,6 +192,46 @@ describe('checking and creating children', () => {
     expect(db.select().from(accessLog).all()).toEqual([])
   })
 
+  describe('Geburtsort, Staatsangehörigkeit, Familiensprache and „Eltern sind“', () => {
+    const originInput = (rows: string[][]): ChildImportInput => ({
+      headings: ['Vorname', 'Nachname', 'Geburtsdatum', 'Geburtsort', 'Nationalität', '2. Staatsangehörigkeit', 'Muttersprache', 'Familienstand'],
+      rows: rows.map(row => [...row, ...Array(8 - row.length).fill('')]),
+      mapping: ['firstName', 'lastName', 'birthDate', 'birthPlace', 'nationality', 'secondNationality', 'familyLanguage', 'parentsStatus'],
+    })
+
+    it('fills them, two Staatsangehörigkeiten from one column or two', () => {
+      const data = originInput([
+        ['Mia', 'Sonne', '03.05.2021', 'Mannheim', 'deutsch / türkisch', '', 'Türkisch', 'getrennt'],
+        ['Ben', 'Mond', '04.05.2021', '', 'deutsch', 'Polnisch', '', 'ledig, zusammenlebend'],
+        ['Kai', 'Stern', '05.05.2021'],
+      ])
+      const result = preview(data)
+      expect(result.rows.map(row => [row.status, row.filled])).toEqual([
+        ['ok', ['Geburtsort', 'Staatsangehörigkeit', 'Familiensprache', 'Eltern sind']], ['ok', ['Staatsangehörigkeit', 'Eltern sind']], ['ok', []],
+      ])
+      expect(commit(data, [0, 1, 2]).created).toBe(3)
+      const stored = db.select().from(children).all().map(row => [row.birthPlace, row.nationality, row.secondNationality, row.familyLanguage, row.parentsStatus])
+      expect(stored).toEqual([
+        ['Mannheim', 'deutsch', 'türkisch', 'Türkisch', 'separated'], ['', 'deutsch', 'Polnisch', '', 'cohabiting'], ['', '', '', '', null],
+      ])
+    })
+
+    it('names too long values, a third Staatsangehörigkeit and an unknown Familienstand', () => {
+      const long = 'x'.repeat(101)
+      const status = 'bitte verheiratet, zusammenlebend, getrennt lebend, geschieden, alleinerziehend, verwitwet oder leer lassen'
+      const result = preview(originInput([
+        ['Mia', 'Sonne', '03.05.2021', long, long, '', long],
+        ['Ben', 'Mond', '04.05.2021', '', 'deutsch, türkisch', 'polnisch'],
+        ['Kai', 'Stern', '05.05.2021', '', '', '', '', 'ledig'],
+        ['Ida', 'Wolke', '05.05.2021', '', '', '', '', 'kompliziert'],
+      ]))
+      expect(result.rows.map(row => row.problems)).toEqual([
+        ['Geburtsort: zu lang (höchstens 100 Zeichen)', 'Staatsangehörigkeit: zu lang (höchstens 100 Zeichen)', 'Familiensprache: zu lang (höchstens 100 Zeichen)'],
+        ['Staatsangehörigkeit „deutsch, türkisch, polnisch“: höchstens zwei'], [`Eltern sind „ledig“: ${status}`], [`Eltern sind „kompliziert“: ${status}`],
+      ])
+    })
+  })
+
   it('previews what the services would refuse: a child whose school start has passed while the automatic leaving is on', () => {
     db.update(facilities).set({ autoLeaveSchoolChildren: true }).where(eq(facilities.id, 1)).run()
     const result = preview(input([['Schul', 'Kind', '01.03.2020', '', '', '', '', '', '', '01.09.2023'], BEN]))

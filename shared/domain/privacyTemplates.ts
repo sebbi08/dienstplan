@@ -113,7 +113,7 @@ function parents(facts: PrivacyTemplateFacts): PrivacyTemplate {
         heading: '2. Welche Daten verarbeiten wir?',
         paragraphs: ['In unserer Verwaltungs-App speichern wir:'],
         items: [
-          'Stammdaten des Kindes: Name, Geburtsdatum, Anschrift, Gruppe, Betreuungsform und -zeiten, Aufnahme- und Austrittsdatum, Schule und Schulbeginn, Bezugserzieherin/Bezugserzieher.',
+          'Stammdaten des Kindes: Name, Geburtsdatum, Anschrift, Gruppe, Betreuungsform und -zeiten, Aufnahme- und Austrittsdatum, Schule und Schulbeginn, Bezugserzieherin/Bezugserzieher; freiwillig: Geburtsort, Staatsangehörigkeit, Familiensprache und Familienstand der Eltern.',
           'Ihre Daten als Bezugsperson: Name, Verhältnis zum Kind, Anschrift, Telefon, E-Mail, Sorgerecht, Abholberechtigung; ebenso die Daten weiterer Abholberechtigter und gegebenenfalls Kontaktverbote.',
           'Gesundheitsdaten: Allergien, Medikamente, Kinderarzt, Masernnachweis, Belehrung und Meldungen nach dem Infektionsschutzgesetz (§ 34 IfSG), Unfallberichte.',
           'Ihre Einwilligungen (z. B. Fotos, Messenger) mit Datum und Verlauf.',

@@ -99,6 +99,20 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     expect(questionId(db, 1, 'photosDisplay')).toBeGreaterThan(0)
   })
 
+  it('prints Geburtsort, Staatsangehörigkeit and „Eltern sind“ only for Leitung and Träger, the Familiensprache for everyone', () => {
+    db.update(children).set({ birthPlace: 'GEHEIM-Ort', nationality: 'GEHEIM-Land', secondNationality: 'türkisch', parentsStatus: 'widowed', familyLanguage: 'Türkisch' })
+      .where(eq(children.id, childId)).run()
+    for (const viewer of [leitung, traeger]) {
+      expect(childPrintSheet(db, viewer, childId, ALL, TODAY, NOW).master).toMatchObject({
+        familyLanguage: 'Türkisch', restricted: { birthPlace: 'GEHEIM-Ort', nationalities: ['GEHEIM-Land', 'türkisch'], parentsStatus: 'widowed' },
+      })
+    }
+    const lead = asChildViewer(addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina')))
+    const sheet = childPrintSheet(db, lead, childId, ALL, TODAY, NOW)
+    expect(sheet.master).toMatchObject({ familyLanguage: 'Türkisch', restricted: null })
+    for (const secret of ['GEHEIM', 'türkisch', 'widowed']) expect(JSON.stringify(sheet), secret).not.toContain(secret)
+  })
+
   it('sends only the chosen sections (the others null), the contact bans always', () => {
     addContact(db, leitung, 1, childId, person({ name: 'Bernd Fremd', relation: 'Vater', isGuardian: false, mayPickUp: false, contactBan: true, contactBanNote: 'Gerichtsbeschluss', phoneMobile: '0160 999' }), TODAY, NOW)
     const sheet = childPrintSheet(db, leitung, childId, ['health'], TODAY, NOW)

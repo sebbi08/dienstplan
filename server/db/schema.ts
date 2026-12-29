@@ -6,7 +6,7 @@ import { EVENT_VISIBILITIES } from '../../shared/domain/calendarEvents'
 import { CARE_FEE_MONTH_MODES, type CareFeeLetterContent, type LetterItem, type LetterLayout } from '../../shared/domain/careFees'
 import type { LetterLine, LetterTemplateLine } from '../../shared/domain/letterTexts'
 import type { OverviewColumnRef } from '../../shared/domain/childConsents'
-import { CHILD_GENDERS } from '../../shared/domain/children'
+import { CHILD_GENDERS, PARENTS_STATUSES } from '../../shared/domain/children'
 import type { RightsRole } from '../../shared/domain/permissionBundles'
 import { EMPLOYEE_DOCUMENT_FOLDERS } from '../../shared/domain/personnel'
 import { INSPECTION_LOG_ACTIONS, REQUIRED_DOCUMENT_MODES } from '../../shared/domain/requiredDocuments'
@@ -1288,6 +1288,16 @@ export const children = sqliteTable('children', {
   birthDate: text('birth_date').notNull(),
   /** „Geschlecht“: Mädchen or Junge; null = keine Angabe. */
   gender: text('gender', { enum: CHILD_GENDERS }),
+  /**
+   * Geburtsort, Staatsangehörigkeit (up to two) and „Eltern sind“: only for those who see the restricted master data
+   * (server/lib/childViewer.ts seesRestrictedMaster); '' / null = keine Angabe.
+   */
+  birthPlace: text('birth_place').notNull().default(''),
+  nationality: text('nationality').notNull().default(''),
+  secondNationality: text('second_nationality').notNull().default(''),
+  parentsStatus: text('parents_status', { enum: PARENTS_STATUSES }),
+  /** „Familiensprache“, the language mainly spoken at home; '' = keine Angabe. */
+  familyLanguage: text('family_language').notNull().default(''),
   address: text('address').notNull().default(''),
   entryDate: text('entry_date'),
   plannedEntryDate: text('planned_entry_date'),

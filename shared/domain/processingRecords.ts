@@ -45,7 +45,7 @@ function activities(facts: PrivacyTemplateFacts): Activity[] {
       name: 'Kinderakten (Aufnahme, Betreuung, Dokumentation)',
       purpose: 'Erfüllung des Betreuungsvertrags, Bildung, Erziehung und Betreuung, Entwicklungsdokumentation, Aufsicht und Abholung.',
       subjects: 'Kinder; Eltern, Sorgeberechtigte und weitere Bezugs- und Abholpersonen.',
-      data: 'Stammdaten, Gruppe, Betreuungsform, Kontakte und Sorgerecht, Kontaktverbote, Einwilligungen, Dokumente (z. B. Betreuungsvertrag), Beobachtungs- und Entwicklungsbögen, Notizen, Elterngespräche; Gesundheitsdaten (Art. 9 DSGVO): Allergien, Medikamente, Masernnachweis.',
+      data: 'Stammdaten (soweit angegeben auch Geburtsort, Staatsangehörigkeit, Familiensprache und Familienstand der Eltern), Gruppe, Betreuungsform, Kontakte und Sorgerecht, Kontaktverbote, Einwilligungen, Dokumente (z. B. Betreuungsvertrag), Beobachtungs- und Entwicklungsbögen, Notizen, Elterngespräche; Gesundheitsdaten (Art. 9 DSGVO): Allergien, Medikamente, Masernnachweis.',
       recipients: `Leitung, Träger, pädagogische Fachkräfte (nach Gruppe und Rechten); ${placeholder('externe Stellen, z. B. Jugendamt')}; ${HOSTER}.`,
       retention: [`${yearsText(facts.childRetentionYears)} nach dem Austritt (Löschfrist der Kinderakten).`],
       legalBasis: placeholder('z. B. Art. 6 Abs. 1 lit. b, c DSGVO, Art. 9 Abs. 2 DSGVO, SGB VIII, Kita-Gesetz des Landes'),

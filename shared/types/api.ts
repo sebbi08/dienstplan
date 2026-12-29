@@ -8,7 +8,7 @@ import type {
 import type { LetterChild, LetterLine, LetterTemplateLine } from '../domain/letterTexts'
 import type { OverviewColumnRef } from '../domain/childConsents'
 import type { ChildPrintSection } from '../domain/childPrint'
-import type { AdmissionStatus, ChildGender, ChildStatus } from '../domain/children'
+import type { AdmissionStatus, ChildGender, ChildStatus, ParentsStatus } from '../domain/children'
 import type { ClosureOnlyContract, ClosureOnlyLeave } from '../domain/closureOnlyLeave'
 import type { DocumentScope } from '../domain/documentTargets'
 import type { EveRule } from '../domain/eveRules'
@@ -233,6 +233,17 @@ export interface ChildMasterInput {
    * stays (a new child: keine Angabe).
    */
   gender?: ChildGender | null
+  /**
+   * Geburtsort, Staatsangehörigkeit (up to two; '' = keine Angabe) and „Eltern sind“ (null = keine Angabe). In a record
+   * only for Leitung and Träger in the office (children.manage, never at the tablet), otherwise the keys are absent;
+   * saving them without that is refused (403 forbidden). Left out when saving = the stored ones stay.
+   */
+  birthPlace?: string
+  nationality?: string
+  secondNationality?: string
+  parentsStatus?: ParentsStatus | null
+  /** „Familiensprache“ ('' = keine Angabe). Always in a stored record; left out when saving = the stored one stays. */
+  familyLanguage?: string
   address: string
   groupId: number | null
   careTypeId: number | null
@@ -985,6 +996,10 @@ export interface ChildPrintDto {
 
 export interface ChildPrintMasterDto {
   birthDate: IsoDate
+  /** '' = keine Angabe. */
+  familyLanguage: string
+  /** Only for those who see them in the record (otherwise null): Geburtsort, up to two Staatsangehörigkeiten, „Eltern sind“. */
+  restricted: { birthPlace: string; nationalities: string[]; parentsStatus: ParentsStatus | null } | null
   address: string
   /** null = ohne Gruppe. */
   groupName: string | null

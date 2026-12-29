@@ -46,6 +46,14 @@ export interface ChildViewer {
   writeGroups?: { attendance: GroupAccess | null; edit: GroupAccess | null }
 }
 
+/**
+ * Whether the viewer sees (and may save) the restricted master data – Geburtsort, Staatsangehörigkeit and „Eltern sind“:
+ * Leitung and Träger (children.manage), only in the office, never at the tablet whoever unlocked it.
+ */
+export function seesRestrictedMaster(viewer: Pick<ChildViewer, 'permissions' | 'onTablet'>): boolean {
+  return !viewer.onTablet && can(viewer.permissions, 'children.manage')
+}
+
 /** The child keys with a group scope. */
 export type GroupKey = 'children.view' | 'children.attendance' | 'children.edit'
 

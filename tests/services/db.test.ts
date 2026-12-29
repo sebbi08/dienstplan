@@ -171,10 +171,12 @@ describe('upgrading a filled database through migrateDb', { timeout: 240_000 }, 
   const NEW_CONSENT_COLUMNS = ['consent_signal_photos', 'consent_insect_repellent']
   // Columns of `children` that later migrations add (0109_contacts: the future school); the older tests leave them out.
   // (0151_child_pediatrician_medications: the Kinderarzt and the medications; 0159_review_documents: the documents list
-  // of the documents marker; 0179_restriction_and_defaults: the Sperrvermerk; 0183_child_gender: the Geschlecht.)
+  // of the documents marker; 0179_restriction_and_defaults: the Sperrvermerk; 0183_child_gender: the Geschlecht;
+  // 0186_child_origin: Geburtsort, Staatsangehörigkeit, „Eltern sind“ and Familiensprache.)
   const RESTRICTION_COLUMNS = ['restricted_on', 'restricted_reason', 'restricted_by']
   const LATER_CHILD_COLUMNS = [
     'future_school_contact_id', 'pediatrician_name', 'pediatrician_phone', 'medications', 'documents_review_ids', ...RESTRICTION_COLUMNS, 'gender',
+    'birth_place', 'nationality', 'second_nationality', 'parents_status', 'family_language',
   ]
   const withoutLaterChildColumns = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_CHILD_COLUMNS.includes(column))))
@@ -3362,6 +3364,17 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare('SELECT gender FROM children ORDER BY id').all()).toEqual([{ gender: 'girl' }, { gender: null }])
   })
 
+  it('0186 gives every child keine Angabe for Geburtsort, Staatsangehörigkeit, Familiensprache and „Eltern sind“', () => {
+    const { db, sqlite } = databaseAt('0185')
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, gender, created_at) VALUES
+      (1, 1, 'Sonne', 'Mia', '2022-03-04', 'girl', 'now'), (2, 1, 'Mond', 'Ben', '2021-05-06', NULL, 'now')`)
+    const before = sqlite.prepare('SELECT * FROM children ORDER BY id').all() as Record<string, unknown>[]
+    migrateThrough(db, '0186')
+    expect(sqlite.prepare('SELECT * FROM children ORDER BY id').all()).toEqual(before.map(row => ({
+      ...row, birth_place: '', nationality: '', second_nationality: '', parents_status: null, family_language: '',
+    })))
+  })
+
   it('0185 leaves the printed letters and the letter settings as they are: no stored texts, no own standard text', () => {
     const { db, sqlite } = databaseAt('0184')
     sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES (1, 1, 'Sonne', 'Mia', '2022-03-04', 'now')`)
@@ -3566,6 +3579,8 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare('SELECT * FROM children').all()).toEqual(before.map(row => ({
       ...row, future_school_contact_id: null, pediatrician_name: '', pediatrician_phone: '', medications: '', documents_review_ids: null,
       restricted_on: null, restricted_reason: '', restricted_by: '', gender: null,
+      // 0186: keine Angabe.
+      birth_place: '', nationality: '', second_nationality: '', parents_status: null, family_language: '',
     })))
     // Names unique per facility regardless of (ASCII) case.
     expect(() => sqlite.exec(`INSERT INTO contact_categories (facility_id, name) VALUES (1, 'JUGENDAMT')`)).toThrow(/UNIQUE/)

@@ -154,7 +154,7 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   // (permissionBundles.ts FIXED_BUNDLES), assignable to Gruppenleitung and Mitarbeiter; independent of children.edit.
   def('children.confidential', 'children', 'Vertrauliches öffnen (vertrauliche Dokumente und Notizen)', { requires: ['children.view'] }),
   def('children.manage', 'children',
-    'Kinder abmelden, Archiv, Belegung, Gruppenwechsel, Schulkinder; Leitungsfelder (Einschulung von Hand, '
+    'Kinder abmelden, Archiv, Belegung, Gruppenwechsel, Schulkinder; Leitungsfelder (Geburtsort, Staatsangehörigkeit, „Eltern sind“, Einschulung von Hand, '
     + 'Gesprächsnotiz, Plätze, Erledigt zurücknehmen)',
     { requires: ['children.view', 'children.edit'] }),
   def('children.schoolSettings', 'children', 'Stichtag, automatische Abmeldung, Gruppe „für Schulkinder“',

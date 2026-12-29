@@ -1,5 +1,8 @@
 import { and, asc, eq, gte, inArray, isNull, or } from 'drizzle-orm'
-import { CHILD_GENDERS, ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, neverStarted, purgeDate, recordStart } from '../../shared/domain/children'
+import {
+  CHILD_GENDERS, PARENTS_STATUSES, ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, neverStarted, normalizedNationalities, purgeDate,
+  recordStart,
+} from '../../shared/domain/children'
 import { isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import { computedSchoolStart, type SchoolCutoff } from '../../shared/domain/schoolStart'
@@ -17,7 +20,7 @@ import {
   assertGroupRight, clearedReviews, loadChild, loadEditableChild, openReviews, REVIEW_COLUMN, REVIEW_STAMP_SECTION, seesGroup,
   sectionStamp, type ChildRow,
 } from '../lib/childRecord'
-import { groupRightOf, type ChildActor, type ChildViewer } from '../lib/childViewer'
+import { groupRightOf, seesRestrictedMaster, type ChildActor, type ChildViewer } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
 import { getChildRetentionYears } from './appSettings'
 import { assertCareType } from './careTypes'
@@ -148,10 +151,19 @@ export function listPlanned(db: Db, viewer: ChildViewer, today: IsoDate): Planne
   }
 }
 
-/** The master data; keyEducatorId is the effective one (null when the person left or is no longer in the facility). */
-function masterOf(row: ChildRow, keyEducatorId: number | null): ChildMasterInput {
+type RestrictedMaster = Pick<ChildRow, 'birthPlace' | 'nationality' | 'secondNationality' | 'parentsStatus'>
+const restrictedOf = ({ birthPlace, nationality, secondNationality, parentsStatus }: RestrictedMaster): RestrictedMaster =>
+  ({ birthPlace, nationality, secondNationality, parentsStatus })
+
+/**
+ * The master data as the viewer may see it (Geburtsort, Staatsangehörigkeit and „Eltern sind“ only with
+ * `seesRestrictedMaster`, else without these keys); keyEducatorId is the effective one (null when the person left or is no
+ * longer in the facility).
+ */
+function masterOf(row: ChildRow, keyEducatorId: number | null, viewer: ChildViewer): ChildMasterInput {
   return {
     lastName: row.lastName, firstName: row.firstName, birthDate: row.birthDate, gender: row.gender, address: row.address,
+    ...(seesRestrictedMaster(viewer) && restrictedOf(row)), familyLanguage: row.familyLanguage,
     groupId: row.groupId, careTypeId: row.careTypeId, entryDate: row.entryDate, plannedEntryDate: row.plannedEntryDate,
     admissionStatus: row.admissionStatus, waitlistedOn: row.waitlistedOn, infoMeetingDate: row.infoMeetingDate, schoolStartDate: row.schoolStartDate, primarySchool: row.primarySchool,
     schoolDistrict: row.schoolDistrict, keyEducatorId, note: row.note, futureSchoolContactId: row.futureSchoolContactId,
@@ -208,7 +220,7 @@ export function getChild(
   return {
     id: row.id,
     status,
-    master: masterOf(row, keyEducatorName === null ? null : row.keyEducatorId),
+    master: masterOf(row, keyEducatorName === null ? null : row.keyEducatorId, viewer),
     pendingGroupChange: pendingGroupChange(db, row.id),
     reviews: effectiveReviews(db, viewer.facilityId, [row]).get(row.id)!,
     resubmitDocumentIds: staleDocumentReview(db, viewer.facilityId, [row]).get(row.id)?.documentIds ?? [],
@@ -267,6 +279,25 @@ function assertSchoolStartRight(actor: ChildActor, input: IsoDate | null, stored
   if (!can(actor.permissions, 'children.manage') && input !== stored) throw new ServiceError(403, 'school_start_managers_only')
 }
 
+/**
+ * Geburtsort, Staatsangehörigkeit and „Eltern sind“ as they are to be stored: what is left out stays (`stored`). Sending
+ * any of them without `seesRestrictedMaster` is refused whatever the value (403 forbidden, as for the employees'
+ * sensitive data): nothing is saved, and the answer does not tell whether a guess was right.
+ */
+function restrictedMaster(actor: ChildActor, input: Partial<ChildMasterInput>, stored: RestrictedMaster): RestrictedMaster {
+  const { birthPlace, nationality, secondNationality, parentsStatus } = input
+  if ([birthPlace, nationality, secondNationality, parentsStatus].every(value => value === undefined)) return restrictedOf(stored)
+  if (!seesRestrictedMaster(actor)) throw new ServiceError(403, 'forbidden')
+  if (parentsStatus != null && !(PARENTS_STATUSES as readonly string[]).includes(parentsStatus)) {
+    throw new ServiceError(400, 'child_parents_status_invalid')
+  }
+  return {
+    birthPlace: (birthPlace ?? stored.birthPlace).trim(),
+    ...normalizedNationalities(nationality ?? stored.nationality, secondNationality ?? stored.secondNationality),
+    parentsStatus: parentsStatus === undefined ? stored.parentsStatus : parentsStatus,
+  }
+}
+
 function checkedDate(value: IsoDate | null): IsoDate | null {
   if (value !== null && !isValidIsoDate(value)) throw new ServiceError(400, 'invalid_date')
   return value
@@ -313,7 +344,8 @@ function checkedMaster(
 /**
  * A new child of the facility with the start entry of its group history; returns its id. Without a school start the
  * computed one counts (nothing is stored, so it follows later changes of cutoff or birth date); only Träger and Leitung
- * may enter one (403 school_start_managers_only, see `assertSchoolStartRight`). A record the automatic
+ * may enter one (403 school_start_managers_only, see `assertSchoolStartRight`), and only those who see them Geburtsort,
+ * Staatsangehörigkeit and „Eltern sind“ (403 forbidden, see `restrictedMaster`). A record the automatic
  * leaving would take at its next run is not created (409 would_deregister, see `guardAgainstLeaving`). A person with
  * group rights creates it only in a group they may write in: 403 group_read_only for a read-only group, 404
  * group_not_found for a hidden one. `leavingChecked`: the caller checks the automatic leaving itself, once for many new
@@ -331,6 +363,8 @@ export function createChild(
     ...checkedMaster(db, facilityId, input, today),
     // Left out: keine Angabe.
     gender: input.gender ?? null,
+    familyLanguage: (input.familyLanguage ?? '').trim(),
+    ...restrictedMaster(actor, input, { birthPlace: '', nationality: '', secondNationality: '', parentsStatus: null }),
     futureSchoolContactId: checkedFutureSchool(db, facilityId, input.futureSchoolContactId ?? null, null, withProviderSchools(actor)),
   }
   return db.transaction((tx) => {
@@ -347,7 +381,9 @@ export function createChild(
 /**
  * Saves the master data. Only Träger and Leitung change the school start: everyone else leaves it out (the stored one
  * stays) or sends the stored one (403 school_start_managers_only for another value, clearing included). A child that has already started (active) cannot become a Vormerkung any more
- * (400 waitlist_after_start); one that becomes a Vormerkung loses its planned group change.
+ * (400 waitlist_after_start); one that becomes a Vormerkung loses its planned group change. Geburtsort,
+ * Staatsangehörigkeit and „Eltern sind“ stay as stored when left out, and are refused from anyone who may not see them
+ * (`restrictedMaster`).
  *
  * Another group than the one the form was loaded with (`baseGroupId`; left out: the stored one) is a direct group
  * change and goes into the group history (see `changeGroupDirectly`, which judges on the stored record). The group
@@ -373,11 +409,11 @@ export function updateChildMaster(
   const {
     baseGroupId = storedGroupId, schoolStartDate = row.schoolStartDate, futureSchoolContactId = row.futureSchoolContactId,
     // Left out (a page from before the field): the stored „Geschlecht“ stays.
-    gender = row.gender, ...rest
+    gender = row.gender, familyLanguage = row.familyLanguage, ...rest
   } = input
   assertSchoolStartRight(actor, schoolStartDate, row.schoolStartDate)
   const fields = {
-    ...rest, schoolStartDate, gender,
+    ...rest, schoolStartDate, gender, familyLanguage: familyLanguage.trim(), ...restrictedMaster(actor, input, row),
     futureSchoolContactId: checkedFutureSchool(db, facilityId, futureSchoolContactId, row.futureSchoolContactId, withProviderSchools(actor)),
   }
   const groupChosen = fields.groupId !== baseGroupId

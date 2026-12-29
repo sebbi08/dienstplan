@@ -280,6 +280,8 @@ export function moveChildToFacility(
     const newId = tx.insert(children).values({
       facilityId: targetFacilityId, facilitySince: today,
       lastName: source.lastName, firstName: source.firstName, birthDate: source.birthDate, gender: source.gender, address: source.address,
+      birthPlace: source.birthPlace, nationality: source.nationality, secondNationality: source.secondNationality,
+      parentsStatus: source.parentsStatus, familyLanguage: source.familyLanguage,
       entryDate: source.entryDate, plannedEntryDate: source.plannedEntryDate, admissionStatus: source.admissionStatus,
       waitlistedOn: source.waitlistedOn, infoMeetingDate: source.infoMeetingDate, schoolStartDate: source.schoolStartDate,
       primarySchool: source.primarySchool, schoolDistrict: source.schoolDistrict, note: source.note, leftOn: newLeftOn,

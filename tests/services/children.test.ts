@@ -193,6 +193,87 @@ describe('child records', () => {
       for (const gender of ['female', 'Mädchen', '', 1]) expect(childMasterSchema.safeParse({ ...body, gender }).success, String(gender)).toBe(false)
     })
 
+    describe('Geburtsort, Staatsangehörigkeit, Familiensprache and „Eltern sind“', () => {
+      const RESTRICTED = ['birthPlace', 'nationality', 'secondNationality', 'parentsStatus'] as const
+      const filled = (): Partial<ChildMasterInput> => ({
+        birthPlace: ' Mannheim ', nationality: ' deutsch ', secondNationality: 'türkisch', familyLanguage: ' Türkisch ', parentsStatus: 'separated',
+      })
+      /** The same person at the tablet (Leitung included). */
+      const atTablet = (actor: ChildActor): ChildActor => ({ ...actor, onTablet: true })
+      const staff = () => {
+        const employee = addEmployee(db, 'Mia Mitarbeiterin')
+        return asChildViewer({ ...addUser(db, 'mia', 'observer', employee), canEditChildren: true })
+      }
+
+      it('stores them trimmed, keine Angabe by default, and keeps what a save leaves out', () => {
+        const unset = getChild(db, admin, createChild(db, admin, 1, master(), NOW), TODAY).master
+        expect(unset).toMatchObject({ birthPlace: '', nationality: '', secondNationality: '', familyLanguage: '', parentsStatus: null })
+        const id = createChild(db, admin, 1, master(filled()), NOW)
+        const stored = { birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', familyLanguage: 'Türkisch', parentsStatus: 'separated' }
+        expect(getChild(db, admin, id, TODAY).master).toMatchObject(stored)
+        updateChildMaster(db, admin, 1, id, master({ note: 'alt' }), TODAY, NOW)
+        expect(getChild(db, admin, id, TODAY).master).toMatchObject({ ...stored, note: 'alt' })
+        // Emptied on purpose: keine Angabe; the second Staatsangehörigkeit moves up, the same one twice is one.
+        updateChildMaster(db, admin, 1, id, master({ birthPlace: '', nationality: ' ', familyLanguage: '', parentsStatus: null }), TODAY, NOW)
+        expect(getChild(db, admin, id, TODAY).master)
+          .toMatchObject({ birthPlace: '', nationality: 'türkisch', secondNationality: '', familyLanguage: '', parentsStatus: null })
+        updateChildMaster(db, admin, 1, id, master({ secondNationality: 'Türkisch' }), TODAY, NOW)
+        expect(getChild(db, admin, id, TODAY).master).toMatchObject({ nationality: 'türkisch', secondNationality: '' })
+        expect(errorCode(() => updateChildMaster(db, admin, 1, id, master({ parentsStatus: 'ledig' as never }), TODAY, NOW))).toBe('child_parents_status_invalid')
+      })
+
+      it('changes nothing else: Bezugspersonen keep Sorgerecht and Abholen whatever „Eltern sind“ says', () => {
+        const id = createChild(db, admin, 1, master({ parentsStatus: 'married' }), NOW)
+        addContact(db, admin, 1, id, contact(), TODAY, NOW)
+        const before = getChild(db, admin, id, TODAY).contacts
+        updateChildMaster(db, admin, 1, id, master({ parentsStatus: 'divorced' }), TODAY, NOW)
+        expect(getChild(db, admin, id, TODAY).contacts).toEqual(before)
+      })
+
+      it('sends the restricted ones only to Leitung and Träger in the office – never to others, never at the tablet', () => {
+        const id = createChild(db, admin, 1, master({ ...filled(), birthPlace: 'GEHEIM-Ort', nationality: 'GEHEIM-Land', secondNationality: 'GEHEIM-Zwei' }), NOW)
+        const provider = asChildViewer(addUser(db, 'traeger', 'provider'))
+        for (const viewer of [admin, provider]) expect(getChild(db, viewer, id, TODAY).master).toMatchObject({ nationality: 'GEHEIM-Land', parentsStatus: 'separated' })
+        const lead = asChildViewer(addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina')))
+        for (const viewer of [lead, staff(), atTablet(lead), atTablet(admin), atTablet(provider)]) {
+          const record = getChild(db, viewer, id, TODAY)
+          expect(record.master.familyLanguage).toBe('Türkisch')
+          for (const key of RESTRICTED) expect(record.master, key).not.toHaveProperty(key)
+          const all = JSON.stringify([record, listChildren(db, 1, 'active', TODAY, viewer)])
+          for (const secret of ['GEHEIM', 'separated', 'getrennt lebend']) expect(all, secret).not.toContain(secret)
+        }
+      })
+
+      it('keeps them when somebody without the right saves, and refuses any value sent (nothing saved)', () => {
+        const id = createChild(db, admin, 1, master(filled()), NOW)
+        const before = getChild(db, admin, id, TODAY).master
+        for (const actor of [staff(), atTablet(admin)]) {
+          // As their form saves it: without the keys.
+          updateChildMaster(db, actor, 1, id, master({ note: actor.name, familyLanguage: 'Kurdisch' }), TODAY, NOW)
+          expect(getChild(db, admin, id, TODAY).master).toEqual({ ...before, note: actor.name, familyLanguage: 'Kurdisch' })
+          // Also the stored value itself is refused: the answer never says whether a guess was right.
+          const sent: Partial<ChildMasterInput>[] = [
+            { birthPlace: 'Köln' }, { nationality: 'deutsch' }, { nationality: '' }, { secondNationality: '' }, { parentsStatus: null }, { parentsStatus: 'married' },
+          ]
+          for (const values of sent) {
+            expect(errorCode(() => updateChildMaster(db, actor, 1, id, master({ note: 'x', ...values }), TODAY, NOW)), JSON.stringify(values)).toBe('forbidden')
+            expect(getChild(db, admin, id, TODAY).master).toEqual({ ...before, note: actor.name, familyLanguage: 'Kurdisch' })
+          }
+        }
+      })
+
+      it('is optional in the routes\' schemas and limited in length', () => {
+        const body = { ...master(), baseGroupId: null }
+        for (const key of [...RESTRICTED, 'familyLanguage'] as const) expect(childMasterSchema.parse(body)[key]).toBeUndefined()
+        expect(childCreateSchema.parse({ ...master(), ...filled() })).toMatchObject({ nationality: ' deutsch ', parentsStatus: 'separated' })
+        for (const key of ['birthPlace', 'nationality', 'secondNationality', 'familyLanguage']) {
+          expect(childMasterSchema.safeParse({ ...body, [key]: 'x'.repeat(100) }).success, key).toBe(true)
+          expect(childMasterSchema.safeParse({ ...body, [key]: 'x'.repeat(101) }).success, key).toBe(false)
+        }
+        for (const parentsStatus of ['verheiratet', '', 1]) expect(childMasterSchema.safeParse({ ...body, parentsStatus }).success).toBe(false)
+      })
+    })
+
     it('changes only the answers it is given; keine Angabe removes one', () => {
       const id = createChild(db, admin, 1, master(), NOW)
       updateChildConsents(db, admin, 1, id, answers(db, 1, { signalPhotos: true, insectRepellent: false, whatsappPhotos: true }), TODAY, NOW)

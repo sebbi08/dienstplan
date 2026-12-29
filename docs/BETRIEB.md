@@ -664,6 +664,24 @@ Beobachtungsbogen bleibt also offen.
   **Datenauskunft** (Stammdaten der Kinderakte, „Mädchen“/„Junge“) und wird mit der Akte gelöscht; in der
   Datensicherung ist es wie alle Daten der Akte enthalten.
 
+### Stammdaten: Geburtsort, Staatsangehörigkeit, Familiensprache, „Eltern sind“
+
+- Alle vier sind **freiwillig**: leer bzw. „keine Angabe“ ist in Ordnung, nichts erinnert daran, und nichts wird als
+  fehlend gezeigt. Geburtsort, Staatsangehörigkeit (dazu eine **zweite**) und Familiensprache sind freie Texte bis 100
+  Zeichen; bei Staatsangehörigkeit und Familiensprache schlägt die App beim Tippen übliche vor. **„Eltern sind“** ist eine
+  Auswahl: verheiratet, zusammenlebend, getrennt lebend, geschieden, alleinerziehend, verwitwet.
+- Die **Familiensprache** sieht, wer die Stammdaten sieht, auch am Tablet.
+- **Geburtsort, Staatsangehörigkeit und „Eltern sind“** sehen und ändern nur **Leitung und Träger** im Büro – das Recht
+  „Kinder: verwalten“ (`children.manage`) –, **nie das Tablet**, auch nicht, wenn die Leitung es aufgeschlossen hat. Gibt
+  der Träger dieses Recht einer anderen Rolle oder Person, sieht sie die drei Angaben mit. Ohne das Recht schickt der Server
+  sie gar nicht erst mit (Akte und Ausdruck); speichert so jemand die Stammdaten, bleiben sie unverändert, und ein
+  mitgeschickter Wert wird abgelehnt (403).
+- **„Eltern sind“ ist nur eine Angabe.** Es ändert weder „sorgeberechtigt“ noch „darf abholen“ noch die Anrede in Briefen;
+  das steht bei den Bezugspersonen.
+- In Listen, Übersichten und Kennzahlen stehen die Angaben nicht. Sie gehen beim **Verschieben** mit den Stammdaten mit,
+  stehen in **Datenauskunft und Datenexport** und werden mit der Akte gelöscht. Nach dem Update (Migration 0186) sind sie bei
+  allen Kindern leer.
+
 ### Gesundheit: Kinderarzt und Medikamente
 
 - Im Abschnitt **„Gesundheit“** der Akte stehen neben den Allergien **„Kinderarzt / Praxis“** (bis 200 Zeichen),
@@ -683,8 +701,8 @@ Beobachtungsbogen bleibt also offen.
 
 - Oben in der Kinderakte, rechts neben dem Namen, steht **„Drucken“** – nur im Büro, nie am Tablet (die ganze
   Kinderakte druckt das Tablet nicht; einzelne Bögen schon, siehe Abschnitt 27 „Beobachtungsbögen“). Es öffnet ein Fenster mit Häkchen für die Abschnitte, anfangs alle angehakt:
-  **Stammdaten** (Geburtsdatum mit Alter, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen, Bezugserzieher,
-  Adresse), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, „sorgeberechtigt“, „darf abholen“, Hinweis;
+  **Stammdaten** (Geburtsdatum mit Alter, Familiensprache, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen,
+  Bezugserzieher, Adresse – bei Leitung und Träger auch Geburtsort, Staatsangehörigkeit und „Eltern sind“), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, „sorgeberechtigt“, „darf abholen“, Hinweis;
   die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
   **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz,
   Medikamente, Kinderarzt / Praxis mit Telefon),
@@ -7139,7 +7157,8 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
    (03.05.2021 = 2021-05-03, x = ja), sonst wie Namen; leer ist nie ein Widerspruch. Fehler in Werten anderer Blätter
    nennen Blatt und Zeile. **Rot** = Fehler, wird übersprungen (Vor-/Nachname oder Geburtsdatum
    fehlt, kein Datum, Geburtsdatum in der Zukunft, unbekannte Gruppe oder Betreuungsform – verglichen ohne
-   Groß-/Kleinschreibung –, Ja/Nein-Wert unlesbar, Geschlecht nicht Mädchen/Junge/w/m, Text zu lang, Bezugsperson ohne
+   Groß-/Kleinschreibung –, Ja/Nein-Wert unlesbar, Geschlecht nicht Mädchen/Junge/w/m, Familienstand unbekannt
+   (auch „ledig“ allein), mehr als zwei Staatsangehörigkeiten, Text zu lang, Bezugsperson ohne
    Namen, oder was der Dienst beim Anlegen ablehnen würde, z. B. ein Kind, das wegen erreichtem Schulstart sofort
    abgemeldet würde – geprüft einmal für alle Zeilen nach dem Anlegen, mit der Auswahl des Abmeldelaufs, statt je Kind
    alle Kinder neu zu lesen: 2000 Zeilen mit eingeschaltetem „automatisch abmelden“ dauern so etwa 1,5 statt 20 Sekunden).
@@ -7160,7 +7179,11 @@ Büro, nie am Kita-Tablet; Recht `children.manage` „Kinder abmelden, Archiv, B
 Nachname –, Geburtsdatum, Kind-Nummer – nur zum Zuordnen, nie gespeichert; vorgeschlagen nur für Überschriften mit
 „Kind“ wie „Kind-Nr.“, nicht für „Nr.“ oder „ID“, damit keine fremde laufende Nummer Kinder falsch zuordnet –,
 Geschlecht, Adresse oder Straße/PLZ/Ort zusammengesetzt als „Straße, PLZ Ort“, Eintritt, Gruppe und Betreuungsform
-nach Namen, Notiz), Bezugsperson 1–3 (Name, Beziehung – ohne Spalte „Mutter“/„Vater“ aus der
+nach Namen, Notiz, Geburtsort, Staatsangehörigkeit – eine Spalte mit „deutsch / türkisch“ wird an „/“, „,“, „;“ und „und“
+geteilt, „Bosnien und Herzegowina“ bleibt ganz –, zweite Staatsangehörigkeit, Familiensprache – auch „Muttersprache“ und
+„Sprache“ –, „Eltern sind“ aus „Familienstand“, z. B. „verh.“, „getrennt“, „ledig, zusammenlebend“; auf einem Blatt der
+Bezugspersonen sind „Nationalität“, „Geburtsort“ und „Muttersprache“ die der Eltern und werden nicht vorgeschlagen, ebenso
+nie „Herkunftsland“ und „Alleinerziehend“), Bezugsperson 1–3 (Name, Beziehung – ohne Spalte „Mutter“/„Vater“ aus der
 Überschrift der Namensspalte –, Telefon, Handy, Telefon Arbeit, E-Mail – kommt in die Notiz der Bezugsperson, das Modell
 hat kein E-Mail-Feld –, Abholberechtigt, Sorgeberechtigt), Gesundheit (Allergien, Kinderarzt und Telefon, Masernschutz
 ja/nein oder ein Datum, Datum des Nachweises, Medikamente) und je **sichtbarer** Einwilligungsfrage eine Spalte

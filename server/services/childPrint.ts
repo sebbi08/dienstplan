@@ -65,6 +65,12 @@ function masterOf(db: Db, record: ChildRecordDto): ChildPrintDto['master'] {
       .from(careTypes).where(eq(careTypes.id, master.careTypeId)).get()
   return {
     birthDate: master.birthDate,
+    familyLanguage: master.familyLanguage ?? '',
+    // Absent in the record = not on the sheet (seesRestrictedMaster).
+    restricted: master.nationality === undefined ? null : {
+      birthPlace: master.birthPlace ?? '', nationalities: [master.nationality, master.secondNationality ?? ''].filter(Boolean),
+      parentsStatus: master.parentsStatus ?? null,
+    },
     address: master.address,
     groupName,
     admissionStatus: master.admissionStatus,

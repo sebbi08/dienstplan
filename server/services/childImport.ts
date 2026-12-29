@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm'
 import { PARENT_LABELS, parentsText } from '../../shared/domain/childConsents'
+import { PARENTS_STATUS_LABELS } from '../../shared/domain/children'
 import {
   CHILD_IMPORT_KEY_FIELDS, CHILD_IMPORT_LIMITS, INVALID, childImportFields, columnName, contactField, headingLooksLikeValue, contactGroupLabel,
-  consentField, consentParentField, foldHeading, foldName, importSheetProblems, parseConsentAnswer, parseConsentTick, parseImportDate, parseImportField, parseImportGender, parseYesNo, relationOfHeading,
-  contactSheetKey, isContactSheetName, isRememberedKey, sheetMatchMode, splitFullName, suggestChildImportMapping, missingImportFields,
+  consentField, consentParentField, foldHeading, foldName, importSheetProblems, parseConsentAnswer, parseConsentTick, parseImportDate, parseImportField, parseImportGender, parseParentsStatus, parseYesNo, relationOfHeading,
+  contactSheetKey, isContactSheetName, isRememberedKey, sheetMatchMode, splitFullName, splitNationalities, suggestChildImportMapping, missingImportFields,
   type ChildImportContactPart, type ChildImportField, type ChildImportFileDto, type ChildImportInput, type ChildImportPreviewDto,
   type ChildImportPersonDto, type ChildImportQuestion, type ChildImportResultDto, type ChildImportRowDto, type ChildImportSheetDto, type ChildImportSheetInput,
   type ChildImportSkippedRowDto, type ChildImportTableInput, type RememberedMapping,
@@ -340,7 +341,7 @@ const CONTACT_FLAGS = new Set<ChildImportContactPart>(['mayPickUp', 'isGuardian'
 
 /**
  * Whether two values of a field say the same: dates and ja/nein as read (03.05.2021 = 2021-05-03, x = ja), Mädchen/
- * Junge as read (w = Mädchen), anything else as names are compared (case and spaces ignored).
+ * Junge and „Eltern sind“ as read (w = Mädchen, verh. = verheiratet), Staatsangehörigkeiten in any order, anything else as names are compared (case and spaces ignored).
  */
 function sameValue(kind: ValueKind, a: string, b: string, today: IsoDate): boolean {
   if (kind === 'date') {
@@ -362,17 +363,26 @@ function sameValue(kind: ValueKind, a: string, b: string, today: IsoDate): boole
     const [x, y] = [parseImportGender(a), parseImportGender(b)]
     if (x !== INVALID && y !== INVALID) return x === y
   }
+  else if (kind === 'parentsStatus') {
+    const [x, y] = [parseParentsStatus(a), parseParentsStatus(b)]
+    if (x !== INVALID && y !== INVALID) return x === y
+  }
+  else if (kind === 'nationality') {
+    const key = (text: string) => splitNationalities(text).map(foldName).sort().join('|')
+    return key(a) === key(b)
+  }
   return foldName(a) === foldName(b)
 }
 
-type ValueKind = 'date' | 'yesNo' | 'consent' | 'gender' | 'text'
+type ValueKind = 'date' | 'yesNo' | 'consent' | 'gender' | 'parentsStatus' | 'nationality' | 'text'
 
 function valueKind(field: ChildImportField): ValueKind {
   if (DATE_FIELDS.has(field)) return 'date'
   const parsed = field.startsWith('consent:') ? parseImportField(field) : null
   if (parsed?.kind === 'consent') return 'consent'
   if (YES_NO_FIELDS.has(field) || parsed?.kind === 'consentParent') return 'yesNo'
-  return field === 'gender' ? 'gender' : 'text'
+  if (field === 'nationality' || field === 'secondNationality') return 'nationality'
+  return field === 'gender' || field === 'parentsStatus' ? field : 'text'
 }
 
 /** A row of a sheet: its cells by field. */
@@ -601,6 +611,18 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
     const genderRaw = value('gender')
     const gender = parseImportGender(genderRaw)
     if (gender === INVALID) problems.push(`Geschlecht „${genderRaw}“: bitte Mädchen oder Junge (auch w oder m) oder leer lassen${at('gender')}`)
+    const birthPlace = text('birthPlace', 'Geburtsort', 100)
+    // One column may hold both („deutsch / türkisch“), a second column the other one.
+    const nationalities = splitNationalities(`${value('nationality')}\n${value('secondNationality')}`)
+    const nationalityFrom = value('nationality') ? at('nationality') : at('secondNationality')
+    if (nationalities.length > 2) problems.push(`Staatsangehörigkeit „${nationalities.join(', ')}“: höchstens zwei${nationalityFrom}`)
+    else if (nationalities.some(nationality => nationality.length > 100)) problems.push(tooLong('Staatsangehörigkeit', 100) + nationalityFrom)
+    const familyLanguage = text('familyLanguage', 'Familiensprache', 100)
+    const parentsRaw = value('parentsStatus')
+    const parentsStatus = parseParentsStatus(parentsRaw)
+    if (parentsStatus === INVALID) {
+      problems.push(`Eltern sind „${parentsRaw}“: bitte ${Object.values(PARENTS_STATUS_LABELS).join(', ')} oder leer lassen${at('parentsStatus')}`)
+    }
     const place = [value('zip'), value('city')].filter(Boolean).join(' ')
     const address = value('address') || [value('street'), place].filter(Boolean).join(', ')
     if (address.length > 500) problems.push(tooLong('Adresse', 500))
@@ -761,6 +783,8 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
     }
 
     const filled = [
+      ...(birthPlace ? ['Geburtsort'] : []), ...(nationalities.length > 0 ? ['Staatsangehörigkeit'] : []),
+      ...(familyLanguage ? ['Familiensprache'] : []), ...(parentsRaw ? ['Eltern sind'] : []),
       ...(address ? ['Adresse'] : []), ...(note ? ['Notiz'] : []),
       ...(health?.allergies ? ['Allergien'] : []), ...(health?.pediatricianName || health?.pediatricianPhone ? ['Kinderarzt'] : []),
       ...(health && health.measlesProof !== null ? ['Masernschutz'] : []), ...(health?.medications ? ['Medikamente'] : []),
@@ -789,6 +813,8 @@ function checkRows(db: Db, facilityId: number, raw: ChildImportInput, today: Iso
     row.planned = {
       master: {
         lastName, firstName, birthDate: birthDate!, gender: gender === INVALID ? null : gender, address, groupId, careTypeId,
+        birthPlace, nationality: nationalities[0] ?? '', secondNationality: nationalities[1] ?? '', familyLanguage,
+        parentsStatus: parentsStatus === INVALID ? null : parentsStatus,
         entryDate, plannedEntryDate: null, admissionStatus: 'contract', waitlistedOn: null, infoMeetingDate: null,
         schoolStartDate: null, primarySchool: '', schoolDistrict: '', keyEducatorId: null, note, futureSchoolContactId: null,
       },

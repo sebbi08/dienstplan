@@ -2507,6 +2507,8 @@ export const de = {
     triState: { yes: 'ja', no: 'nein', open: 'offen' },
     fields: {
       lastName: 'Nachname', firstName: 'Vorname', birthDate: 'Geburtsdatum', gender: 'Geschlecht', address: 'Adresse', group: 'Gruppe', careType: 'Betreuungsform',
+      birthPlace: 'Geburtsort', nationality: 'Staatsangehörigkeit', secondNationality: 'Zweite Staatsangehörigkeit', familyLanguage: 'Familiensprache',
+      parentsStatus: 'Eltern sind',
       entryDate: 'Eintritt', plannedEntryDate: 'geplanter Eintritt', infoMeetingDate: 'Infogespräch', schoolStartDate: 'voraussichtlicher Schulstart',
       primarySchool: 'Grundschule', schoolDistrict: 'Schulbezirk', keyEducator: 'Bezugserzieher', note: 'Bemerkung',
       name: 'Name', relation: 'Beziehung', phoneHome: 'Telefon privat', phoneMobile: 'Telefon mobil', phoneWork: 'Telefon Arbeit',
@@ -2517,6 +2519,23 @@ export const de = {
       medicationsPlaceholder: 'z. B. Name, Dosis, wann – nur mit schriftlicher Erlaubnis der Eltern',
     },
     relations: ['Mutter', 'Vater', 'Oma', 'Opa', 'Tante', 'Onkel', 'Nachbar/in'],
+    // Stammdaten: Geburtsort, Staatsangehörigkeit and „Eltern sind“ (the server sends them to nobody else), and the suggestions.
+    restrictedHint: 'Sehen nur Leitung und Träger, nie am Tablet.',
+    familyLanguageHint: 'Die Sprache, die ihr Kind zu Hause vor allem spricht.',
+    nationalities: [
+      'deutsch', 'afghanisch', 'albanisch', 'algerisch', 'amerikanisch', 'belgisch', 'bosnisch-herzegowinisch', 'brasilianisch', 'britisch', 'bulgarisch',
+      'chinesisch', 'dänisch', 'eritreisch', 'französisch', 'georgisch', 'ghanaisch', 'griechisch', 'indisch', 'irakisch', 'iranisch', 'irisch',
+      'italienisch', 'japanisch', 'kamerunisch', 'kosovarisch', 'kroatisch', 'lettisch', 'libanesisch', 'litauisch', 'luxemburgisch', 'marokkanisch',
+      'mazedonisch', 'moldauisch', 'montenegrinisch', 'niederländisch', 'nigerianisch', 'österreichisch', 'pakistanisch', 'philippinisch', 'polnisch',
+      'portugiesisch', 'rumänisch', 'russisch', 'schwedisch', 'schweizerisch', 'serbisch', 'slowakisch', 'slowenisch', 'somalisch', 'spanisch',
+      'staatenlos', 'syrisch', 'thailändisch', 'tschechisch', 'tunesisch', 'türkisch', 'ukrainisch', 'ungarisch', 'vietnamesisch',
+    ],
+    familyLanguages: [
+      'Deutsch', 'Albanisch', 'Arabisch', 'Bosnisch', 'Bulgarisch', 'Chinesisch', 'Dari', 'Englisch', 'Französisch', 'Griechisch', 'Hindi', 'Italienisch',
+      'Kroatisch', 'Kurdisch', 'Mazedonisch', 'Niederländisch', 'Paschtu', 'Persisch (Farsi)', 'Polnisch', 'Portugiesisch', 'Romanes', 'Rumänisch',
+      'Russisch', 'Serbisch', 'Slowakisch', 'Somali', 'Spanisch', 'Tamil', 'Thailändisch', 'Tigrinya', 'Tschechisch', 'Türkisch', 'Ukrainisch',
+      'Ungarisch', 'Urdu', 'Vietnamesisch',
+    ],
     // The consent block of the record: the facility's own questions (Einstellungen → Kinder), grouped by area.
     consentsHidden: 'ausgeblendete Fragen',
     consentsHiddenHint: 'Diese Fragen stellt die Einrichtung nicht mehr. Die Antworten bleiben als Nachweis gespeichert. Widerrufen („nein“) oder löschen („offen“) geht unter „Bearbeiten“.',
@@ -2622,6 +2641,8 @@ export const de = {
         + 'stehen sie unter „Planung“, bis du in der Akte den Eintritt einträgst.',
       'Gruppe und Betreuungsform so schreiben, wie sie in den Einstellungen heißen.',
       'Geschlecht: Mädchen/Junge oder w/m. Ja-/Nein-Spalten (Einwilligungen, Masernschutz, Abholberechtigt): ja, nein oder leer.',
+      'Auch möglich: Geburtsort, Nationalität (bei zweien „deutsch / türkisch“), Muttersprache und Familienstand der Eltern '
+        + '(z. B. verheiratet, getrennt lebend).',
       'Einwilligungen mit „Mama / Papa“ (z. B. Fotos über WhatsApp): „ja (Mama)“, „ja (Mama, Papa)“, „beide“ – oder eigene '
         + 'Spalten wie „Fotos WhatsApp Mama“ mit x für ja.',
       'Bis zu drei Bezugspersonen, z. B. „Mutter“, „Tel. Mutter“, „Vater“, „Handy Vater“ oder „Bezugsperson 3“. '
@@ -5341,6 +5362,7 @@ export const de = {
     employee_birthday_invalid: 'Bitte einen gültigen Geburtstag (Tag und Monat) angeben.',
     gender_invalid: 'Bitte beim Geschlecht weiblich, männlich, divers oder „keine Angabe“ wählen.',
     child_gender_invalid: 'Bitte beim Geschlecht Mädchen, Junge oder „keine Angabe“ wählen.',
+    child_parents_status_invalid: 'Bitte bei „Eltern sind“ eine Angabe aus der Liste oder „keine Angabe“ wählen.',
     // Mitarbeitende → „Listen“.
     staff_list_not_found: 'Diese Liste gibt es nicht (mehr). Lade die Seite neu.',
     staff_list_name_required: 'Bitte gib der Liste einen Namen (höchstens 100 Zeichen).',

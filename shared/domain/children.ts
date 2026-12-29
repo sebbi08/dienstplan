@@ -16,6 +16,27 @@ export type ChildGender = typeof CHILD_GENDERS[number]
 export const CHILD_GENDER_LABELS: Record<ChildGender, string> = { girl: 'Mädchen', boy: 'Junge' }
 
 /**
+ * „Eltern sind“ in the child's master data (user decision 2026-12-29); null = keine Angabe. Only information: it decides
+ * nothing (custody and pick-up stay with the Bezugspersonen).
+ */
+export const PARENTS_STATUSES = ['married', 'cohabiting', 'separated', 'divorced', 'single_parent', 'widowed'] as const
+export type ParentsStatus = typeof PARENTS_STATUSES[number]
+export const PARENTS_STATUS_LABELS: Record<ParentsStatus, string> = {
+  married: 'verheiratet', cohabiting: 'zusammenlebend', separated: 'getrennt lebend', divorced: 'geschieden',
+  single_parent: 'alleinerziehend', widowed: 'verwitwet',
+}
+
+/**
+ * The Staatsangehörigkeiten as they are stored: trimmed, without the same one twice; a second one without a first
+ * becomes the first.
+ */
+export function normalizedNationalities(first: string, second: string): { nationality: string; secondNationality: string } {
+  const [a, b] = [first.trim(), second.trim()]
+  if (a === '') return { nationality: b, secondNationality: '' }
+  return { nationality: a, secondNationality: a.toLowerCase() === b.toLowerCase() ? '' : b }
+}
+
+/**
  * A waitlist child is always planned. Otherwise archived the day after leaving; active from the entry day on; planned
  * with no or a future entry date.
  */

@@ -66,7 +66,7 @@ function fullChild() {
   const id = addChild(db, 1, {
     groupId: mice, keyEducatorId: educator, allergies: 'Nüsse', medications: 'Asthmaspray', entryDate: '2025-09-01', birthDate: '2023-01-01',
   })
-  db.update(children).set({ address: 'Weg 1', note: 'Wichtig: Brille', gender: 'boy' }).where(eq(children.id, id)).run()
+  db.update(children).set({ address: 'Weg 1', note: 'Wichtig: Brille', gender: 'boy', birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', parentsStatus: 'separated', familyLanguage: 'Türkisch' }).where(eq(children.id, id)).run()
   db.insert(childContacts).values([
     { childId: id, name: 'Anna Mutter', relation: 'Mutter', isGuardian: true, mayPickUp: true, sortOrder: 0 },
     { childId: id, name: 'Bernd Vater', relation: 'Vater', contactBan: true, contactBanNote: 'Beschluss AG', sortOrder: 1 },
@@ -180,6 +180,7 @@ describe('moving a child with everything ticked', () => {
     expect(fresh).toMatchObject({
       facilityId: krippe, facilitySince: TODAY, groupId: null, careTypeId: null, keyEducatorId: null, lastName: 'Muster', firstName: 'Kind',
       birthDate: '2023-01-01', gender: 'boy', address: 'Weg 1', note: 'Wichtig: Brille', entryDate: '2025-09-01', leftOn: null,
+      birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', parentsStatus: 'separated', familyLanguage: 'Türkisch',
       allergies: 'Nüsse', medications: 'Asthmaspray',
     })
     // The group history of the new record starts without group.

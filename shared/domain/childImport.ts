@@ -1,4 +1,4 @@
-import type { ChildGender } from './children'
+import { PARENTS_STATUSES, type ChildGender, type ParentsStatus } from './children'
 import { addDays, isValidIsoDate } from './dates'
 import type { IsoDate } from './types'
 
@@ -11,7 +11,8 @@ import type { IsoDate } from './types'
  * their child by a Kind-Nummer or by name (and birth date) and merged into it; the children are checked (preview) and
  * then created in one go.
  * This module holds what both sides need: the limits, the fields with their names and the headings they are suggested
- * for, what each sheet's assignment needs, and the reading of the values (dates, ja/nein, Mädchen/Junge).
+ * for, what each sheet's assignment needs, and the reading of the values (dates, ja/nein, Mädchen/Junge,
+ * one or two Staatsangehörigkeiten, „Eltern sind“).
  */
 
 export const CHILD_IMPORT_LIMITS = {
@@ -52,8 +53,8 @@ export const CHILD_IMPORT_LIMITS = {
 // ---- fields -------------------------------------------------------------------
 
 export const CHILD_IMPORT_MASTER_FIELDS = [
-  'firstName', 'lastName', 'fullName', 'birthDate', 'childNumber', 'gender', 'address', 'street', 'zip', 'city', 'entryDate',
-  'group', 'careType', 'note',
+  'firstName', 'lastName', 'fullName', 'birthDate', 'childNumber', 'birthPlace', 'gender', 'nationality', 'secondNationality', 'familyLanguage',
+  'parentsStatus', 'address', 'street', 'zip', 'city', 'entryDate', 'group', 'careType', 'note',
 ] as const
 /**
  * The fields that say which child a row is – on the Hauptblatt the child's name and birth date (stored), on the other
@@ -90,7 +91,12 @@ const MASTER_LABELS: Record<ChildImportMasterField, string> = {
   fullName: 'Name (Vor- und Nachname in einer Spalte)',
   birthDate: 'Geburtsdatum',
   childNumber: 'Kind-Nummer (nur zum Zuordnen)',
+  birthPlace: 'Geburtsort',
   gender: 'Geschlecht (Mädchen / Junge)',
+  nationality: 'Staatsangehörigkeit (auch zwei in einer Spalte)',
+  secondNationality: 'Zweite Staatsangehörigkeit',
+  familyLanguage: 'Familiensprache',
+  parentsStatus: 'Eltern sind (verheiratet, getrennt lebend …)',
   address: 'Adresse (ganz in einer Spalte)',
   street: 'Straße und Hausnummer',
   zip: 'PLZ',
@@ -215,6 +221,23 @@ const MASTER_SYNONYMS: Record<ChildImportMasterField, readonly string[]> = {
   childNumber: [
     'kindnummer', 'kindnr', 'kindernummer', 'kindernr', 'nummerkind', 'nrkind', 'kindid', 'idkind', 'kinderid', 'nummerdeskindes',
   ],
+  birthPlace: ['geburtsort', 'geburtsortkind', 'geburtsortdeskindes'],
+  // „Herkunftsland“ is none of these: it says where somebody comes from, not the nationality.
+  nationality: [
+    'nationalitaet', 'nationalitaeten', 'staatsangehoerigkeit', 'staatsangehoerigkeiten', 'staatsbuergerschaft', 'staatsbuergerschaften',
+    'nationalitaetkind', 'nationalitaetdeskindes', 'staatsangehoerigkeitkind', 'staatsangehoerigkeitdeskindes', 'staatsbuergerschaftkind',
+    'nationalitaetggf2staatsangehoerigkeit', 'staatsangehoerigkeitggf2staatsangehoerigkeit', 'nationalitaet2staatsangehoerigkeit',
+    '1staatsangehoerigkeit', '1nationalitaet', '1staatsbuergerschaft', 'erstestaatsangehoerigkeit',
+  ],
+  secondNationality: [
+    '2staatsangehoerigkeit', '2nationalitaet', '2staatsbuergerschaft', 'ggf2staatsangehoerigkeit', 'zweitestaatsangehoerigkeit',
+    'zweitenationalitaet', 'zweitestaatsbuergerschaft', 'weiterestaatsangehoerigkeit', 'staatsangehoerigkeit2', 'nationalitaet2',
+  ],
+  familyLanguage: [
+    'familiensprache', 'vorrangigefamiliensprache', 'muttersprache', 'muttersprachekind', 'muttersprachedeskindes', 'sprache', 'sprachekind',
+  ],
+  // Only the parents' together: „Familienstand Mutter“ is one parent's, „Alleinerziehend“ a yes/no column.
+  parentsStatus: ['familienstand', 'familienstanddereltern', 'familienstandeltern', 'elternfamilienstand'],
   gender: ['geschlecht', 'mw', 'wm', 'mwd', 'jungemaedchen', 'maedchenjunge', 'junge', 'maedchen'],
   address: ['adresse', 'anschrift', 'wohnadresse', 'anschriftkind', 'adressekind', 'wohnanschrift'],
   street: ['strasse', 'str', 'strassehausnummer', 'strasseundhausnummer', 'strassenr', 'strassehausnr', 'strassenrhausnr'],
@@ -328,6 +351,9 @@ function consentParentSuggestion(heading: string, questions: readonly ChildImpor
   return { field: asked.length === 1 ? consentParentField(asked[0]!.id, parent) : null }
 }
 
+/** Fields that on a sheet of Bezugspersonen are a parent's own („Nationalität“, „Geburtsort“) unless the heading names the child. */
+const PERSONAL_FIELDS = new Set<ChildImportField>(['birthPlace', 'nationality', 'secondNationality', 'familyLanguage'])
+
 /** The field a heading would become by its words alone (null: none). */
 function wordSuggestion(heading: string, questions: readonly ChildImportQuestion[], hasFirstName: boolean): ChildImportField | null {
   if (heading === '') return null
@@ -345,9 +371,11 @@ function wordSuggestion(heading: string, questions: readonly ChildImportQuestion
  * The field a heading would become without a remembered assignment (null: none). On a sheet of Bezugspersonen
  * (isContactSheetName: „Eltern“, „Kontakte“ …) a heading without a person's word is Bezugsperson 1's – „Name“,
  * „Telefon“, „Handy“, „Beziehung“ –, while the child's own columns („Vorname“, „Name Kind“, „Kind-Nr.“) stay the child's.
+ * „Nationalität“, „Sprache“ … there are the parent's, who has no such field: no suggestion („Familiensprache“ stays).
  */
 function suggestionFor(heading: string, questions: readonly ChildImportQuestion[], hasFirstName: boolean, contactSheet: boolean): ChildImportField | null {
   const byWords = wordSuggestion(heading, questions, hasFirstName)
+  if (contactSheet && byWords !== null && PERSONAL_FIELDS.has(byWords) && !/kind|familiensprache/.test(heading)) return null
   if (contactSheet && heading !== '' && (byWords === null || (heading === 'name' && (byWords === 'fullName' || byWords === 'lastName')))) {
     return contactSuggestion(heading, 1) ?? byWords
   }
@@ -592,6 +620,52 @@ export function parseImportGender(text: string): ChildGender | null | typeof INV
   if (folded === '') return null
   if (GIRL.has(folded)) return 'girl'
   if (BOY.has(folded)) return 'boy'
+  return INVALID
+}
+
+/** Countries whose name holds an „und“ (folded): one Staatsangehörigkeit, not two. */
+const COUNTRIES_WITH_UND = new Set([
+  'bosnienundherzegowina', 'antiguaundbarbuda', 'trinidadundtobago', 'saotomeundprincipe', 'stkittsundnevis', 'stvincentunddiegrenadinen',
+  'serbienundmontenegro', 'grossbritannienundnordirland', 'vereinigteskoenigreichgrossbritannienundnordirland',
+])
+
+/**
+ * The Staatsangehörigkeiten of a cell: separated by „/“, „;“, „,“, a line break or „und“ („deutsch / türkisch“), each
+ * once, as written; „-“ is none. A country's own „und“ („Bosnien und Herzegowina“) and the comma of an official name
+ * („Syrien, Arabische Republik“) do not separate.
+ */
+export function splitNationalities(text: string): string[] {
+  const parts = text.split(/[/;\n]|,(?!\s*(?:(?:arabische|islamische|demokratische)\s+)?republik(?!\p{L}))/iu)
+    .flatMap(part => (COUNTRIES_WITH_UND.has(foldHeading(part)) ? [part] : part.split(/(?<!\S)und(?!\S)/i)))
+    .map(part => part.replace(/\s+/g, ' ').trim()).filter(part => foldHeading(part) !== '')
+  return parts.filter((part, index) => parts.findIndex(other => foldHeading(other) === foldHeading(part)) === index)
+}
+
+const PARENTS_STATUS_WORDS: Record<ParentsStatus, readonly string[]> = {
+  married: ['verheiratet', 'verh', 'verheiratetzusammenlebend', 'verheiratetundzusammenlebend'],
+  cohabiting: [
+    'zusammenlebend', 'lebenzusammen', 'zusammen', 'ledigzusammenlebend', 'ledigundzusammenlebend', 'unverheiratetzusammenlebend',
+    'nichtverheiratetzusammenlebend',
+  ],
+  separated: [
+    'getrennt', 'getrenntlebend', 'lebengetrennt', 'verheiratetgetrenntlebend', 'verheiratetgetrennt', 'verhgetrenntlebend', 'verhgetrennt',
+    'lediggetrenntlebend', 'ledigundgetrenntlebend',
+  ],
+  divorced: ['geschieden', 'gesch'],
+  single_parent: ['alleinerziehend', 'alleinerz', 'ledigalleinerziehend', 'ledigundalleinerziehend'],
+  widowed: ['verwitwet', 'verw', 'witwe', 'witwer'],
+}
+
+/**
+ * „Eltern sind“ as lists write it („verh.“, „getrennt“, „ledig, zusammenlebend“ …); null when empty, INVALID otherwise –
+ * also „ledig“ alone, which does not say whether they live together.
+ */
+export function parseParentsStatus(text: string): ParentsStatus | null | typeof INVALID {
+  const folded = foldHeading(text)
+  if (folded === '') return null
+  // „getrennt?“: a doubt, not an answer.
+  if (text.includes('?')) return INVALID
+  for (const status of PARENTS_STATUSES) if (PARENTS_STATUS_WORDS[status].includes(folded)) return status
   return INVALID
 }
 

@@ -6,6 +6,7 @@ import { todayIso } from '#shared/domain/dates'
 import { formatTime } from '#shared/domain/time'
 import type { ChildPrintContactDto, ChildPrintDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { nationalitiesText, parentsStatusText } from '~/utils/children'
 import { consentSinceText } from '~/utils/consentSettings'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
@@ -51,8 +52,14 @@ const masterRows = computed<{ label: string; value: string; wide?: boolean }[]>(
   const master = data.value?.master
   if (!master) return []
   const care = master.careType
+  // Only on the sheet of Leitung and Träger (the server leaves them out for everyone else).
+  const restricted = master.restricted
   return [
     { label: f.birthDate, value: `${date(master.birthDate)}${age.value ? ` (${age.value})` : ''}` },
+    ...(restricted ? [{ label: f.birthPlace, value: restricted.birthPlace || de.children.noSelection }] : []),
+    ...(restricted ? [{ label: f.nationality, value: nationalitiesText(...restricted.nationalities) }] : []),
+    { label: f.familyLanguage, value: master.familyLanguage || de.children.noSelection },
+    ...(restricted ? [{ label: f.parentsStatus, value: parentsStatusText(restricted.parentsStatus) }] : []),
     { label: f.group, value: master.groupName ?? de.children.noGroup },
     master.admissionStatus === 'waitlist'
       ? { label: de.children.admission.label, value: de.children.admission.waitlist }

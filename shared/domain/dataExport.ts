@@ -1,5 +1,5 @@
 import { ACCESS_ACTION_LABELS, ACCESS_DEVICE_LABELS, ACCESS_SUBJECT_LABELS, FOLDER_LOG_LABELS, ROLE_LOG_LABELS } from './accessLog'
-import { CHILD_GENDER_LABELS } from './children'
+import { CHILD_GENDER_LABELS, PARENTS_STATUS_LABELS } from './children'
 import { GENDER_LABELS } from './staffLists'
 
 /**
@@ -190,7 +190,7 @@ export const COLUMN_LABELS: Record<string, string> = {
   employmentBan: 'Beschäftigungsverbot', end: 'Ende', endDate: 'bis', ended: 'beendet', endedOn: 'beendet am', entryDate: 'Aufnahme am',
   entryId: 'Eintrag', entryVersion: 'Fassung', eventId: 'Termin', expectedBirth: 'voraussichtliche Geburt',
   extendedAfter: 'Schutzfrist verlängert (12 Wochen)', facilityId: 'Einrichtung', facilitySince: 'in der Einrichtung seit',
-  failedLogins: 'fehlgeschlagene Anmeldungen', familyName: 'Familie', field: 'Feld', fileName: 'Dateiname', fileSha256: 'Prüfsumme (SHA-256)',
+  failedLogins: 'fehlgeschlagene Anmeldungen', familyLanguage: 'Familiensprache', familyName: 'Familie', field: 'Feld', fileName: 'Dateiname', fileSha256: 'Prüfsumme (SHA-256)',
   fileSize: 'Dateigröße', fillable: 'ausfüllbares PDF', firstName: 'Vorname', fixedTermUntil: 'befristet bis', flexibleHours: 'Flexible Arbeitszeit', folder: 'Ordner',
   formDate: 'Datum', formId: 'Bogen', formParticipants: 'Teilnehmer', formStart: 'Uhrzeit', found: 'gefunden', from: 'von',
   fromChildId: 'bisherige Akte', fromDate: 'ab', fromFacility: 'übernommen aus (Einrichtung)', questionText: 'Wortlaut der Frage dort', fromFacilityId: 'bisherige Einrichtung', fromFacilityName: 'bisherige Einrichtung (Name)',
@@ -215,7 +215,7 @@ export const COLUMN_LABELS: Record<string, string> = {
   nationality: 'Staatsangehörigkeit', newContract: 'neuer Betreuungsvertrag bestätigt', noRelevantEntry: 'keine einschlägige Eintragung',
   note: 'Notiz', notes: 'Notizen', notifiedOn: 'mitgeteilt am', objectId: 'betroffener Eintrag (Nr.)', offline: 'offline erfasst',
   onsetDate: 'Beginn der Erkrankung', openedAt: 'geöffnet am', origin: 'Ort (verschlüsselt)', paidOut: 'ausgezahlt',
-  parentMeetingId: 'Elterngespräch', participants: 'Teilnehmer', partTimeWeeklyMinutes: 'Teilzeit (Wochenstunden)',
+  parentMeetingId: 'Elterngespräch', parentsStatus: 'Eltern sind', birthPlace: 'Geburtsort', participants: 'Teilnehmer', partTimeWeeklyMinutes: 'Teilzeit (Wochenstunden)',
   partTimeWorkdays: 'Teilzeit (Arbeitstage)', passwordHash: 'Passwort', payGroup: 'Entgeltgruppe', payLevel: 'Stufe', pdfId: 'PDF-Formular',
   pediatricianName: 'Kinderarzt / Praxis', pediatricianPhone: 'Telefon Kinderarzt', period: 'Zeitraum', personnelNumber: 'Personalnummer',
   phone: 'Telefon', phone2: 'Telefon 2', phoneHome: 'Telefon privat', phoneMobile: 'Handy', phoneWork: 'Telefon Arbeit',
@@ -234,7 +234,7 @@ export const COLUMN_LABELS: Record<string, string> = {
   requiredTypeId: 'Pflichtdokument', reviewDocumentIds: 'nicht übernommene Dokumente', riskAssessmentOn: 'Gefährdungsbeurteilung am',
   role: 'Rolle', ruleAnchor: 'Regel: gezählt ab', ruleCondition: 'Regel: Bedingung', ruleDate: 'Regel: Datum', ruleDays: 'Regel: Tage',
   ruleLabel: 'Regel', ruleVariant: 'Regel (Auswahl)', savedAt: 'gespeichert am', savedBy: 'gespeichert von', schoolDistrict: 'Schulbezirk',
-  schoolStartDate: 'Schulbeginn', scope: 'Bereich', shiftTemplateId: 'Dienst', shortName: 'Kürzel', signedAt: 'unterschrieben/bestätigt am',
+  schoolStartDate: 'Schulbeginn', secondNationality: 'zweite Staatsangehörigkeit', scope: 'Bereich', shiftTemplateId: 'Dienst', shortName: 'Kürzel', signedAt: 'unterschrieben/bestätigt am',
   signedDocumentId: 'unterschriebene Kopie', signedHash: 'Prüfsumme der Unterschrift', signedVia: 'bestätigt über',
   signReturnsSeenAt: 'Rückläufer gesehen bis', singleParent: 'alleinerziehend', size: 'Größe (Bytes)', sort: 'Reihenfolge',
   sortOrder: 'Reihenfolge', source: 'Quelle', sourceAudience: 'sichtbar für (Vorlage)', sourceDocumentId: 'Dokument der Personalakte',
@@ -305,6 +305,7 @@ export const VALUE_LABELS: Record<string, Record<string, string>> = {
   'child_attendance_days.absence': { sick: 'krank', vacation: 'Urlaub', excused: 'entschuldigt' },
   'children.admissionStatus': { waitlist: 'Vormerkung', contract: 'mit Vertrag' },
   'children.gender': CHILD_GENDER_LABELS,
+  'children.parentsStatus': PARENTS_STATUS_LABELS,
   'child_ifsg_cases.kind': { sick: 'erkrankt oder Verdacht', carrier: 'Ausscheider', household: 'Erkrankung in der Wohngemeinschaft' },
   '*.kind@forms': { staff: 'Mitarbeitergespräch', child: 'Bogen', team: 'Teamsitzung', accident: 'Unfallanzeige', info: 'Infogespräch', applicant: 'Bewerbung' },
   'forms.state': { draft: 'Entwurf', released: 'freigegeben', submitted: 'abgegeben' },

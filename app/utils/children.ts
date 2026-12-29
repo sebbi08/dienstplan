@@ -1,4 +1,6 @@
-import { CHILD_GENDER_LABELS, CHILD_GENDERS, ageOn, type ChildGender } from '#shared/domain/children'
+import {
+  CHILD_GENDER_LABELS, CHILD_GENDERS, PARENTS_STATUS_LABELS, PARENTS_STATUSES, ageOn, type ChildGender, type ParentsStatus,
+} from '#shared/domain/children'
 import type { IsoDate } from '#shared/domain/types'
 import { MAX_UPLOAD_BYTES } from '#shared/domain/uploads'
 import type { ChildContactDto, SectionStamp } from '#shared/types/api'
@@ -40,6 +42,24 @@ export const childGenderItems = (): { label: string; value: ChildGenderField }[]
 /** „Geschlecht“ as the record shows it (a record from before the field: keine Angabe). */
 export const childGenderText = (gender: ChildGender | null | undefined): string =>
   (gender ? CHILD_GENDER_LABELS[gender] : de.children.noSelection)
+
+/** „keine Angabe“ of „Eltern sind“ in the form; saved as null. */
+export const NO_PARENTS_STATUS = 'none'
+export type ParentsStatusField = ParentsStatus | typeof NO_PARENTS_STATUS
+
+/** The choices of „Eltern sind“: keine Angabe first, then verheiratet … verwitwet. */
+export const parentsStatusItems = (): { label: string; value: ParentsStatusField }[] => [
+  { label: de.children.noSelection, value: NO_PARENTS_STATUS },
+  ...PARENTS_STATUSES.map(status => ({ label: PARENTS_STATUS_LABELS[status], value: status })),
+]
+
+/** „Eltern sind“ as the record and its printout show it. */
+export const parentsStatusText = (status: ParentsStatus | null | undefined): string =>
+  (status ? PARENTS_STATUS_LABELS[status] : de.children.noSelection)
+
+/** The Staatsangehörigkeiten in one line („deutsch, türkisch“); none: keine Angabe. */
+export const nationalitiesText = (...nationalities: (string | undefined)[]): string =>
+  nationalities.filter(Boolean).join(', ') || de.children.noSelection
 
 /** An empty date field means "no date". */
 export const orNull = (value: string): string | null => (value === '' ? null : value)

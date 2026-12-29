@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { employees } from '../../server/db/schema'
+import { children, employees } from '../../server/db/schema'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { addContact } from '../../server/services/childContacts'
 import { setReadAccess } from '../../server/services/groupReadAccess'
@@ -152,6 +152,23 @@ describe('GET /api/children/:id/print', () => {
     // An office-only page (guard option `office`): the tablet is refused before any unlock is looked at.
     expect(await refusal(() => call(tablet, childId))).toEqual({ status: 403, code: 'forbidden' })
     expect(await refusal(() => call(tablet, childId, { token: unlock(lea, '111111') }))).toEqual({ status: 403, code: 'forbidden' })
+  })
+
+  it('never sends Geburtsort, Staatsangehörigkeit or „Eltern sind“ to a Gruppenleitung or the unlocked tablet', async () => {
+    db.update(children).set({ birthPlace: 'GEHEIM-Ort', nationality: 'GEHEIM-Land', parentsStatus: 'widowed', familyLanguage: 'Türkisch' })
+      .where(eq(children.id, childId)).run()
+    const lea = addEmployee(db, 'Lea')
+    addUser(db, 'lea', 'admin', lea)
+    setPin(db, 1, lea, '111111')
+    const lead = addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina'))
+    expect(JSON.stringify(await readRecord(leitung, childId))).toContain('GEHEIM-Land')
+    const answers = [
+      await readRecord(lead, childId), await call(lead, childId), await recordHandler(eventOf(tablet, childId, { token: unlock(lea, '111111') })),
+    ]
+    for (const answer of answers) {
+      expect(JSON.stringify(answer)).toContain('Türkisch')
+      for (const secret of ['GEHEIM', 'widowed']) expect(JSON.stringify(answer), secret).not.toContain(secret)
+    }
   })
 
   it('answers 404 for a child of another facility', async () => {

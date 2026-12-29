@@ -566,6 +566,18 @@ describe('the Datenauskunft of a child', () => {
     expect(csv[1]![csv[0]!.indexOf('Geschlecht')]).toBe('Mädchen')
   })
 
+  it('holds Geburtsort, Staatsangehörigkeiten, Familiensprache and „Eltern sind“, in words in the CSV', async () => {
+    const child = addChild(db, 1, { firstName: 'Lea', lastName: 'Linde' })
+    db.update(schema.children).set({
+      birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', familyLanguage: 'Türkisch', parentsStatus: 'separated',
+    }).where(eq(schema.children.id, child)).run()
+    const { files, area } = await exportOf('child', child)
+    const csv = parseCsv(files.get(area('stammdaten').csv!)!.toString('utf8'))
+    const cell = (name: string) => csv[1]![csv[0]!.indexOf(name)]
+    expect(['Geburtsort', 'Staatsangehörigkeit', 'zweite Staatsangehörigkeit', 'Familiensprache', 'Eltern sind'].map(cell))
+      .toEqual(['Mannheim', 'deutsch', 'türkisch', 'Türkisch', 'getrennt lebend'])
+  })
+
   it('holds the final texts of the Betreuungskosten-Bescheinigungen, readable', async () => {
     const child = addChild(db, 1, { firstName: 'Lea', lastName: 'Linde' })
     const content: CareFeeLetterContent = {
