@@ -10,7 +10,7 @@ import {
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { escapeHtml } from '../lib/html'
-import { loadOnboarding, onboardingHead, type OnboardingActor, type OnboardingChange } from './onboarding'
+import { loadOnboarding, logOnboardingPdf, onboardingHead, type OnboardingActor, type OnboardingChange } from './onboarding'
 
 /**
  * The PDF of an Einarbeitungs-Checkliste: built on the server as self-contained HTML (renderHtmlPdf: no scripts, no
@@ -169,6 +169,7 @@ async function filePdf(db: Db, checklistId: number, renderPdf: HtmlPdfRenderer, 
       requiredTypeId: type?.mode === 'file' ? type.id : null,
     }).returning({ id: employeeDocuments.id }).get()
     tx.update(onboardingChecklists).set({ documentId: id }).where(and(eq(onboardingChecklists.id, checklistId), isNull(onboardingChecklists.documentId))).run()
+    logOnboardingPdf(tx, checklistId, uploadedBy, now)
     return id
   })
 }

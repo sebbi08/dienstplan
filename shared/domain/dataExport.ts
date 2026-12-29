@@ -342,7 +342,7 @@ export const VALUE_LABELS: Record<string, Record<string, string>> = {
   'onboarding_signatures.signedVia': { account: 'eigener Zugang', tablet: 'Tablet' },
   'onboarding_log.action': {
     started: 'gestartet', headChanged: 'Angaben geändert', remarksChanged: 'Anmerkungen geändert', stepAdded: 'Schritt hinzugefügt', stepChanged: 'Text eines Schritts geändert', skipped: 'entfällt', unskipped: 'entfällt nicht mehr', declined: '„habe ich nicht erklärt“',
-    signatureRemoved: 'Unterschrift zurückgenommen', completed: 'fertig', reopened: 'wieder geöffnet', stopped: 'beendet', moved: 'mit in andere Einrichtung',
+    signatureRemoved: 'Unterschrift zurückgenommen', completed: 'fertig', pdfFiled: 'PDF abgelegt', reopened: 'wieder geöffnet', stopped: 'beendet', moved: 'mit in andere Einrichtung',
   },
   'access_log.action': ACCESS_ACTION_LABELS,
   'access_log.device': ACCESS_DEVICE_LABELS,

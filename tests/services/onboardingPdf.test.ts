@@ -142,7 +142,7 @@ describe('the PDF of an Einarbeitungs-Checkliste', () => {
     finish()
     const first = await fileOnboardingPdf(db, id, render, null, NOW)
     const later = new Date(NOW.getTime() + 60_000)
-    expect(unskipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, later)).toEqual({ checklistId: id, completed: false, reopened: true })
+    expect(unskipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, 'done', later)).toEqual({ checklistId: id, completed: false, reopened: true, pdfDeleted: true })
     expect(db.select().from(employeeDocuments).all()).toEqual([])
     expect(state()).toBe('missing')
     expect(skipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, 'doch nicht', later).completed).toBe(true)
@@ -157,7 +157,7 @@ describe('the PDF of an Einarbeitungs-Checkliste', () => {
     const slow = fileOnboardingPdf(db, id, () => new Promise<Buffer>((resolve) => { done = resolve }), null, NOW)
     const outdated = code(() => slow)
     const later = new Date(NOW.getTime() + 60_000)
-    unskipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, later)
+    unskipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, 'done', later)
     skipOnboardingStep(db, traeger, 1, lea, id, steps[1]!, 'neu', later)
     // The new one is not taken for the old one.
     const fresh = await fileOnboardingPdf(db, id, async () => PDF, null, later)
@@ -171,7 +171,7 @@ describe('the PDF of an Einarbeitungs-Checkliste', () => {
     const document = await fileOnboardingPdf(db, id, async () => PDF, null, NOW)
     db.update(employeeDocuments).set({ folder: 'contract' }).where(eq(employeeDocuments.id, document)).run()
     const actor = { id: traeger.id, permissions: new Set<PermissionKey>(['employees.view', 'employees.docs.required']) }
-    expect(await code(async () => unskipOnboardingStep(db, actor, 1, lea, id, steps[1]!, NOW))).toBe('forbidden')
+    expect(await code(async () => unskipOnboardingStep(db, actor, 1, lea, id, steps[1]!, 'done', NOW))).toBe('forbidden')
     expect(db.select().from(onboardingChecklists).get()).toMatchObject({ status: 'done', documentId: document })
   })
 

@@ -2465,7 +2465,7 @@ export interface OnboardingStepDto extends OnboardingStep {
   added: boolean
   /** Who explained it, as the new person chose; `gone`: left or works elsewhere (to be chosen anew while unsigned); `noAccess`: cannot sign. */
   explainer: { id: number; name: string; gone: boolean; noAccess: boolean } | null
-  /** Stands for the Abschnitt, text and hint shown here; goes back with a signature (409 onboarding_text_changed when they changed). */
+  /** Stands for the Abschnitt, text and hint shown here – at the „Bestätigung“ in the new person's own list also the Anmerkungen; goes back with a signature (409 onboarding_text_changed when they changed). */
   fingerprint: string
   /** Who said „habe ich nicht erklärt“, until somebody is chosen anew. */
   declinedBy: string | null
@@ -2528,7 +2528,7 @@ export interface EmployeeOnboardingDto {
   noAccess: boolean
 }
 
-/** A checklist on Mitarbeitende → Unterschriften: running, or finished while its PDF is not filed. */
+/** A checklist on Mitarbeitende → Unterschriften: running, or finished while its PDF was never filed. */
 export interface OnboardingOverviewDto {
   checklistId: number
   employeeId: number
@@ -2542,7 +2542,7 @@ export interface OnboardingOverviewDto {
   waitingFor: { name: string; count: number; noAccess: boolean }[]
   /** The new person cannot sign (neither an active account nor a PIN). */
   noAccess: boolean
-  /** Finished, but the PDF is not in the personnel file (it failed, the server was restarted, or it was deleted). */
+  /** Finished, but no PDF was filed since (it failed, or the server was restarted); one deleted later does not count. */
   pdfMissing: boolean
 }
 
@@ -2565,7 +2565,8 @@ export interface MyOnboardingDto {
     /** Suggested: whoever was chosen last, at first the Ansprechperson; nobody who cannot sign. */
     lastExplainerId: number | null
   } | null
-  explained: { checklistId: number; employeeName: string; steps: ({ id: number; kind: OnboardingStepKind; fingerprint: string } & OnboardingStep)[] }[]
+  /** `remarks`: the „Bestätigung“ is among the steps and the checklist has Anmerkungen (only that there are some). */
+  explained: { checklistId: number; employeeName: string; remarks: boolean; steps: ({ id: number; kind: OnboardingStepKind; fingerprint: string } & OnboardingStep)[] }[]
 }
 
 /** The status of one Pflichtdokument for an employee (Nachweise → Pflichtdokumente). */

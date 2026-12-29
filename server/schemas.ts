@@ -23,7 +23,7 @@ import { HYGIENE_AREA_NAME_MAX, HYGIENE_FREQUENCIES, HYGIENE_TASK_TEXT_MAX } fro
 import { KNOWLEDGE_KINDS, KNOWLEDGE_LIMITS } from '../shared/domain/knowledge'
 import { LEAVE_REQUEST_KINDS } from '../shared/domain/leave'
 import { LEAVE_FORFEIT_TEXT_MAX } from '../shared/domain/leaveForfeit'
-import { ONBOARDING_LIMITS, ONBOARDING_ROLES } from '../shared/domain/onboarding'
+import { ONBOARDING_LIMITS, ONBOARDING_ROLES, ONBOARDING_STATUSES } from '../shared/domain/onboarding'
 import { STORED_LONG_ABSENCE_REASONS } from '../shared/domain/longAbsence'
 import { EMPLOYMENT_BAN_KINDS, MATERNITY_NOTE_MAX } from '../shared/domain/maternity'
 import { PARENTAL_LEAVE_NOTE_MAX } from '../shared/domain/parentalLeave'
@@ -935,9 +935,11 @@ export const onboardingUpdateSchema = z.object({
 export const onboardingStepTextSchema = z.object({ text: z.string().max(10_000), hint: z.string().max(2500) })
 export const onboardingReasonSchema = z.object({ reason: z.string().max(2000) })
 /** „Entfällt“ with a reason, null takes it back. */
-export const onboardingSkipSchema = z.object({ reason: z.string().max(2000).nullable() })
+/** The status the list had on the screen; left out: running, so a finished one is not opened again unasked (409 onboarding_finished_meanwhile). */
+const seenOnboardingStatus = z.enum(ONBOARDING_STATUSES).default('running')
+export const onboardingSkipSchema = z.object({ reason: z.string().max(2000).nullable(), status: seenOnboardingStatus })
 export const onboardingStepSchema = z.object({ section: z.string().max(2500), text: z.string().max(2500), hint: z.string().max(2500) })
-export const onboardingSignatureRemovalSchema = z.object({ role: z.enum(ONBOARDING_ROLES), reason: z.string().max(2000) })
+export const onboardingSignatureRemovalSchema = z.object({ role: z.enum(ONBOARDING_ROLES), reason: z.string().max(2000), status: seenOnboardingStatus })
 export const onboardingExplainerSchema = z.object({ explainerId: z.number().int().positive() })
 /** Signing a step (multipart, the drawn signature as file): who explained it ('' = the one named already, or signing as that person). */
 export const onboardingSignFields = z.object({

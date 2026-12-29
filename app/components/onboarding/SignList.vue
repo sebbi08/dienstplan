@@ -112,6 +112,8 @@ const picked = reactive(new Map<number, number>())
 const colleagues = computed(() => (data.value?.own?.colleagues ?? []).map(person => ({ value: person.id, label: onboardingPersonLabel(person) })))
 /** At the „Bestätigung“ only the Ansprechperson and the Leitung. */
 const confirmers = computed(() => (data.value?.own?.confirmers ?? []).map(person => ({ value: person.id, label: onboardingPersonLabel(person) })))
+/** Only somebody who can sign is suggested. */
+const canSign = (id: number | null | undefined): id is number => id != null && data.value?.own?.colleagues.find(person => person.id === id)?.noAccess === false
 const lastPicked = ref<number | null>(null)
 function explainerOf(step: OnboardingStepDto): number | undefined {
   const own = picked.get(step.id)
@@ -124,7 +126,7 @@ function explainerOf(step: OnboardingStepDto): number | undefined {
     return step.declinedBy ? undefined : (mentor ?? (able.length === 1 ? able[0] : undefined))?.id
   }
   // Somebody who declined is not suggested again.
-  return step.declinedBy ? undefined : lastPicked.value ?? data.value?.own?.lastExplainerId ?? undefined
+  return step.declinedBy ? undefined : [lastPicked.value, data.value?.own?.lastExplainerId].find(canSign)
 }
 function pick(step: OnboardingStepDto, explainerId: number | undefined) {
   if (explainerId === undefined) return
@@ -143,7 +145,7 @@ function signOwn(step: OnboardingStepDto) {
   // Whoever explained it has signed already: nothing to choose.
   if (step.explainerSignature) return sign(step, null)
   if (explainerId === undefined) return void toast.add({ title: de.errors.onboarding_explainer_required, color: 'warning' })
-  if (step.kind === 'step') lastPicked.value = explainerId
+  if (step.kind === 'step' && canSign(explainerId)) lastPicked.value = explainerId
   sign(step, explainerId)
 }
 /** The step signed by the new person whose „erklärt von“ is being changed. */
@@ -215,6 +217,10 @@ defineExpose({ reload: load })
                 <div class="min-w-0 flex-1">
                   <p class="font-medium break-words" :class="step.skipped ? 'text-gray-500 line-through' : ''">{{ step.text }}</p>
                   <p v-if="step.hint" class="text-sm text-gray-600 break-words">{{ step.hint }}</p>
+                  <!-- Signed together with the Bestätigung. -->
+                  <p v-if="step.kind === 'confirmation' && data.own.remarks" class="mt-1 whitespace-pre-line break-words rounded-md bg-sky-50 p-2 text-sm ring-1 ring-sky-200">
+                    <span class="font-medium">{{ de.onboarding.head.remarks }}:</span> {{ data.own.remarks }}
+                  </p>
                   <p v-if="step.skipped" class="text-sm text-gray-600">{{ t.skipped(step.skipped.reason) }}</p>
                   <template v-else>
                     <p v-if="step.newSignature" class="text-sm text-gray-700">{{ t.youSigned(formatDateTime(step.newSignature.signedAt)) }}</p>
@@ -265,6 +271,7 @@ defineExpose({ reload: load })
             <li v-for="step in block.steps" :key="step.id" class="space-y-2 py-3">
               <p class="font-medium break-words">{{ step.text }}</p>
               <p v-if="step.hint" class="text-sm text-gray-600 break-words">{{ step.hint }}</p>
+              <p v-if="step.kind === 'confirmation' && group.remarks" class="text-sm text-gray-600">{{ t.remarksElsewhere }}</p>
               <div class="flex flex-wrap gap-2">
                 <UButton size="lg" icon="i-lucide-signature" :label="t.sign" :loading="busy === step.id" :disabled="busy !== null" @click="sign(step, null)" />
                 <UButton

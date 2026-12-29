@@ -2101,7 +2101,7 @@ export const de = {
         `${when}: ${action}${step ? ` – ${step}` : ''}${detail ? ` (${detail})` : ''}${by ? `, ${by}` : ''}`,
       actions: {
         started: 'gestartet', headChanged: 'Angaben geändert', remarksChanged: 'Anmerkungen geändert', stepAdded: 'Schritt ergänzt', stepChanged: 'Text geändert', skipped: 'Schritt entfällt', unskipped: 'Schritt wieder offen', declined: 'nicht erklärt',
-        signatureRemoved: 'Unterschrift zurückgenommen', completed: 'fertig', reopened: 'wieder geöffnet', stopped: 'abgebrochen', moved: 'Einrichtung gewechselt',
+        signatureRemoved: 'Unterschrift zurückgenommen', completed: 'fertig', pdfFiled: 'PDF abgelegt', reopened: 'wieder geöffnet', stopped: 'abgebrochen', moved: 'Einrichtung gewechselt',
       },
     },
     /** Mitarbeitende → Unterschriften. */
@@ -2121,6 +2121,7 @@ export const de = {
     sign: {
       ownHint: 'Unterschreibe einen Schritt, wenn er dir erklärt wurde. Wähle dazu, wer ihn erklärt hat. Diese Person unterschreibt danach auch.',
       otherTitle: (name: string, count: number) => `Einarbeitung von ${name}: ${count === 1 ? '1 Schritt' : `${count} Schritte`}`,
+      remarksElsewhere: 'Anmerkungen stehen in der Liste der neuen Person.',
       otherHint: (name: string) => `${name} hat angegeben, dass du diese Schritte erklärt hast. Stimmt das, unterschreibe sie.`,
       showSteps: 'Schritte öffnen', hideSteps: 'Schritte schließen',
       drawHint: 'Zeichne deine Unterschrift einmal. Danach reicht ein Tipp je Schritt.', draw: 'Unterschrift zeichnen', redraw: 'Neu zeichnen',
@@ -5519,6 +5520,7 @@ export const de = {
     onboarding_not_done: 'Die Einarbeitungs-Checkliste ist noch nicht fertig.',
     onboarding_pdf_failed: 'Das PDF konnte nicht erstellt werden. Es ist nichts verloren – versuche es später noch einmal.',
     onboarding_closed: 'Diese Einarbeitungs-Checkliste ist fertig oder abgebrochen. Eine fertige öffnest du wieder, indem du eine Unterschrift oder „Entfällt“ zurücknimmst.',
+    onboarding_finished_meanwhile: 'Die Liste ist inzwischen fertig. Willst du sie wieder öffnen, versuche es noch einmal und lies den Hinweis dazu.',
     onboarding_reopen_running: 'Für diese Person läuft schon eine andere Einarbeitungs-Checkliste. Die fertige lässt sich deshalb nicht wieder öffnen.',
     onboarding_reopen_left: 'Diese Person ist ausgetreten. Die fertige Einarbeitungs-Checkliste lässt sich nicht mehr öffnen.',
     onboarding_done_kept: 'Eine fertige Einarbeitungs-Checkliste lässt sich nicht löschen.',

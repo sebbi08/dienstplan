@@ -3,6 +3,7 @@ import { todayIso } from '#shared/domain/dates'
 import { ONBOARDING_LIMITS, type OnboardingRole } from '#shared/domain/onboarding'
 import type { EmployeeOnboardingDto, OnboardingChecklistDto, OnboardingStepDto } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { errorCode } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
 import { ONBOARDING_MANY_STEPS, onboardingBlocks } from '~/utils/onboarding'
 import { employeeDocumentUrl } from '~/utils/personnel'
@@ -92,7 +93,7 @@ async function saveChange() {
 }
 
 // The changes that need a reason share one dialog.
-type Asked = { title: string; hint: string; save: (reason: string) => Promise<unknown>; done: string }
+type Asked = { title: string; hint: () => string; save: (reason: string) => Promise<unknown>; done: string }
 const asked = ref<Asked | null>(null)
 const askOpen = ref(false)
 const reason = ref('')
@@ -116,23 +117,38 @@ function refused(list: OnboardingChecklistDto, step: OnboardingStepDto | null): 
   return true
 }
 const skip = (list: OnboardingChecklistDto, step: OnboardingStepDto) => ask({
-  title: t.skipTitle(step.text), hint: t.skipHint, done: de.common.saved,
+  title: t.skipTitle(step.text), hint: () => t.skipHint, done: de.common.saved,
   save: text => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/skip`, { method: 'PUT', body: { reason: text } }),
 })
+/** Takes something back; refused because the list was finished meanwhile, the box shows that before the next try. */
+async function takeBack(request: () => Promise<unknown>) {
+  try {
+    await request()
+  }
+  catch (error) {
+    if (errorCode(error) === 'onboarding_finished_meanwhile') {
+      await refresh()
+      emit('changed')
+    }
+    throw error
+  }
+}
 async function unskip(list: OnboardingChecklistDto, step: OnboardingStepDto) {
   if (refused(list, step)) return
   if (list.status === 'done' && !(await confirm(t.reopenConfirm(step.text), { confirmLabel: t.unskip }))) return
-  await run(() => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/skip`, { method: 'PUT', body: { reason: null } }), de.common.saved)
+  await run(() => takeBack(() => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/skip`, { method: 'PUT', body: { reason: null, status: list.status } })), de.common.saved)
 }
 function removeSignature(list: OnboardingChecklistDto, step: OnboardingStepDto, role: OnboardingRole, name: string) {
   if (refused(list, step)) return
+  // As the box shows it now: refused because it was finished meanwhile, the open dialog names the warning and can be saved again.
+  const status = () => data.value?.checklists.find(row => row.id === list.id)?.status ?? list.status
   ask({
-    title: t.removeTitle(name), hint: list.status === 'done' ? `${t.removeHint} ${t.reopenHint}` : t.removeHint, done: de.common.saved,
-    save: text => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/remove-signature`, { method: 'POST', body: { role, reason: text } }),
+    title: t.removeTitle(name), hint: () => (status() === 'done' ? `${t.removeHint} ${t.reopenHint}` : t.removeHint), done: de.common.saved,
+    save: text => takeBack(() => $fetch<unknown>(`${base(list.id)}/steps/${step.id}/remove-signature`, { method: 'POST', body: { role, reason: text, status: status() } })),
   })
 }
 const stop = (list: OnboardingChecklistDto) => ask({
-  title: t.stopTitle(list.name), hint: t.stopHint, done: t.stoppedDone,
+  title: t.stopTitle(list.name), hint: () => t.stopHint, done: t.stoppedDone,
   save: text => $fetch<unknown>(`${base(list.id)}/stop`, { method: 'POST', body: { reason: text } }),
 })
 async function remove(list: OnboardingChecklistDto) {
@@ -331,7 +347,7 @@ function openLine(step: OnboardingStepDto): string {
     <UModal v-model:open="askOpen" :title="asked?.title ?? ''">
       <template #body>
         <form class="space-y-3" @submit.prevent="saveReason">
-          <p class="text-sm text-gray-600">{{ asked?.hint }}</p>
+          <p class="text-sm text-gray-600">{{ asked?.hint() }}</p>
           <UFormField :label="t.reason" required>
             <UTextarea v-model="reason" :rows="2" :maxlength="ONBOARDING_LIMITS.reason" class="w-full" autofocus />
           </UFormField>

@@ -2666,8 +2666,8 @@ PDF in der Personalakte ab.
   mit „:“ am Ende wird ein Abschnitt) oder liest sie aus einer **Word- (.docx), Excel- oder CSV-Datei**. Du siehst
   immer erst eine Vorschau zum Korrigieren. Die Datei wird nicht gespeichert. Höchstens 400 Schritte je Liste.
 - **Aus Word:** Überschriften und kurze Zeilen direkt vor einer Tabelle oder Aufzählung werden Abschnitte. Schritte sind die
-  erste Spalte jeder Tabelle (ohne Kopfzeile) und alle Aufzählungen. Kopftabelle, leere Zeilen, Linien und
-  Unterschriftsfelder bleiben weg. Titel, „Hinweis zur Nutzung“ und „Bestätigung“ übernimmt die App in die Felder der
+  erste Spalte jeder Tabelle (ohne Kopfzeile) und alle Aufzählungen. Kopftabelle (nur bekannte Angaben
+  wie „Name“, „Gruppe“, „Eintrittsdatum“), leere Zeilen, Linien und Unterschriftsfelder bleiben weg. Titel, „Hinweis zur Nutzung“ und „Bestätigung“ übernimmt die App in die Felder der
   Vorlage, wenn diese noch leer sind. Alte .doc-Dateien und Dateien mit Passwort speicherst du erst in Word neu als .docx.
 - **Jeden Punkt ändern:** Text, Hinweis und Name des Abschnitts tippst du direkt in der Liste. Über **„⋯“** fügst du an
   jeder Stelle etwas ein, machst einen Schritt zum Abschnitt (und zurück) oder löschst. Mit **Reihenfolge ändern**
@@ -2704,7 +2704,8 @@ PDF in der Personalakte ab.
   wenn die gewählte Person ausgetreten ist oder die Einrichtung gewechselt hat.
 - **Unterschrieben wird, was zu sehen war:** Hat die Leitung den Text eines Schritts, seinen Hinweis oder den Abschnitt geändert,
   während die Seite offen war, nimmt die App die Unterschrift nicht an („Der Text wurde geändert. Bitte lies ihn noch
-  einmal.“) und zeigt den neuen Text.
+  einmal.“) und zeigt den neuen Text. Bei der Bestätigung am Ende gilt das für die neue Person auch bei den Anmerkungen; sie
+  stehen dort direkt dabei. Wer erklärt hat, sieht die Anmerkungen nicht, nur den Satz, dass es welche gibt.
 - **Die gezeichnete Unterschrift** merkt sich die App nur, solange die Seite offen ist. Am Tablet ist sie mit „Fertig“
   oder dem Ende der Sperrzeit weg. Bei jedem Tipp wird sie mit diesem Schritt gespeichert (PNG, höchstens 200 KB). Datum und
   Uhrzeit setzt der Server. **Niemand kann für jemand anderen unterschreiben**, auch die Leitung nicht. Es ist eine einfache
@@ -2720,11 +2721,13 @@ PDF in der Personalakte ab.
 - **Fertig und doch falsch:** Auch in einer fertigen Liste kannst du eine Unterschrift **zurücknehmen** oder ein „Entfällt“
   **wieder öffnen**. Es darf, wer das auch in der laufenden Liste darf. Die App fragt nach: Die Liste läuft dann wieder, das abgelegte
   PDF wird gelöscht, das Pflichtdokument steht auf „fehlt“. Ist alles erledigt, legt die App ein neues PDF ab. Im Verlauf
-  steht „wieder geöffnet“, im Zugriffsprotokoll auch das gelöschte PDF. Ist die Bestätigung am Ende unterschrieben, nimmst du zuerst
+  steht „wieder geöffnet“, im Zugriffsprotokoll auch das gelöschte PDF, wenn es eines gab. Wurde die Liste erst fertig, während
+  deine Seite offen war, öffnet die App sie nicht einfach: Sie zeigt erst den Hinweis, dann entscheidest du noch einmal. Ist die Bestätigung am Ende unterschrieben, nimmst du zuerst
   diese Unterschriften zurück. Es geht nicht, wenn für die Person schon eine andere Liste läuft oder sie ausgetreten ist.
   Alles andere (Texte, Kopf, Anmerkungen) änderst du erst, wenn die Liste wieder läuft.
 - **Überblick:** *Mitarbeitende → Unterschriften* zeigt unter „Laufende Einarbeitungen“ den Stand und wessen Unterschrift
-  fehlt. Eine fertige Liste steht dort, solange ihr PDF nicht in der Akte liegt, mit **PDF erstellen**. Im Menü und unter „Offen für dich“ zählt jede Liste **einmal**, nicht jeder Schritt.
+  fehlt. Eine fertige Liste steht dort, solange ihr PDF noch nie abgelegt wurde, mit **PDF erstellen**.
+  Hast du ein abgelegtes PDF selbst gelöscht, steht sie dort nicht mehr; in der Akte bleibt der Knopf. Wann ein PDF abgelegt wurde, steht im Verlauf. Im Menü und unter „Offen für dich“ zählt jede Liste **einmal**, nicht jeder Schritt.
 - **Ohne Zugang und ohne PIN** kann niemand unterschreiben, ein gesperrter Zugang zählt nicht. Der Kasten in der Akte und
   der Überblick sagen das. In den Auswahllisten steht bei solchen Personen „kein Zugang, keine PIN“; vorgeschlagen werden sie nicht.
 - **Sperrvermerk:** Mit einem Sperrvermerk kann nur noch der Träger etwas an der Liste ändern. Unterschreiben geht für die Person

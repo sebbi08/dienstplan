@@ -59,6 +59,23 @@ describe('Einarbeitungs-Checkliste from a Word file', () => {
     expect(await short(wordTable([['Tätigkeit']]) + list)).toContain('Schlüssel')
   })
 
+  it('keeps steps with a colon and a line beside, and a heading across several columns', async () => {
+    expect(await short(wordTable([['Erste Hilfe:', '____'], ['Brandschutz:', '____']]))).toEqual(['Erste Hilfe:', 'Brandschutz:'])
+    expect(await short(wordTable([['Name:', '____'], ['Erste Hilfe:', '____'], ['Gruppe:', '____']]))).toContain('Erste Hilfe:')
+    expect(await short(wordTable([['Name:', '', 'Gruppe:', ''], ['Rundgang', '', '', '']]))).toContain('Rundgang')
+    const list = wordTable([['Rundgang', '']])
+    for (const head of [
+      [['Name Mitarbeiter*in:', '', 'Gruppe / Bereich:', ''], ['Funktion:', '', 'Eintrittsdatum:', ''], ['Ansprechperson / Pat*in:', '', 'Geplantes Abschlussgespräch:', '']],
+      [['Name der neuen Mitarbeiterin:', '____'], ['Mentor/in:', '____'], ['Gruppe/Bereich:', 'Krippe']],
+      [['Mitarbeiter/in', ''], ['Vor- und Nachname', '']],
+    ]) expect(await short(wordTable(head) + list)).toEqual(['Rundgang'])
+    // One cell across the table is an Abschnitt, not the heading of a column.
+    expect(await short(wordTable([['Tätigkeiten'], ['Rundgang', ''], ['Schlüssel', '']]))).toEqual(['# Tätigkeiten', 'Rundgang', 'Schlüssel'])
+    // A single row marked as heading is one.
+    const marked = wordTable([['Rundgang', '']]).replace('<w:tr>', '<w:tr><w:trPr><w:tblHeader/></w:trPr>')
+    expect(await short(marked + list)).toEqual(['Rundgang'])
+  })
+
   it('reads a Word file with an Excel table inside as Word', async () => {
     const extra = [{ name: 'word/embeddings/Tabelle.xlsx', data: testZip([{ name: 'xl/workbook.xml', data: '<workbook/>' }]) }]
     expect(await short(wordTable([HEAD, ['Rundgang', '', '']]), { extra })).toEqual(['Rundgang'])

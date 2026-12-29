@@ -65,7 +65,7 @@ export type OnboardingRole = typeof ONBOARDING_ROLES[number]
 
 /** The lines of a checklist's history. */
 export const ONBOARDING_LOG_ACTIONS = [
-  'started', 'headChanged', 'remarksChanged', 'stepAdded', 'stepChanged', 'skipped', 'unskipped', 'declined', 'signatureRemoved', 'completed', 'reopened', 'stopped', 'moved',
+  'started', 'headChanged', 'remarksChanged', 'stepAdded', 'stepChanged', 'skipped', 'unskipped', 'declined', 'signatureRemoved', 'completed', 'pdfFiled', 'reopened', 'stopped', 'moved',
 ] as const
 export type OnboardingLogAction = typeof ONBOARDING_LOG_ACTIONS[number]
 
@@ -229,8 +229,14 @@ export function onboardingTableRows(table: readonly (readonly string[])[]): Onbo
 const isBlankLine = (text: string) => /^[_.…\-–—\s]*$/u.test(text)
 const isCaption = (text: string) => /^(?:ort\b|datum\b|unterschrift)/iu.test(text.trim()) && text.trim().length <= 80
 /** Labels of the table to fill in at the top of a list („Name | ___ | Gruppe | ___“), and who signs below it. */
-const HEAD_LABEL = /^(?:(?:vor- und |vor|nach)?name|gruppe|bereich|gruppe\s*\/\s*bereich|funktion|position|eintritt|eintrittsdatum|beginn|datum|einrichtung|ansprechperson|pat\*?in|mentor\*?in|abschlussgespräch|geplantes abschlussgespräch)$/iu
-const NAME_LABEL = /^(?:vor- und |vor|nach)?name:?$/iu
+const PERSON = '(?:mitarbeiter(?:[*:/]?in|[*:]innen)?|mitarbeitende[rn]?|person|kolleg(?:[*:]?in|e))'
+const NAME_LABEL = new RegExp(`^(?:vor- und (?:nach|zu)|vor|nach)?name(?:(?: der| des| neue(?:[*:]?[rsn])?)* ${PERSON})?$`, 'iu')
+const HEAD_LABEL = new RegExp(`^(?:(?:neue(?:[*:]?r)? )?${PERSON}|gruppe|bereich|funktion|position|qualifikation|(?:eintritt|beginn|arbeitsbeginn)(?: am)?|eintrittsdatum|datum|einrichtung|`
+  + 'leitung|gruppenleitung|ansprechperson|pat[*:/]?in|mentor[*:/]?in|(?:praxis)?anleitung|(?:geplantes )?(?:abschluss)?gespräch(?: am)?|abschlussgespräch geplant am)$', 'iu')
+/** „Name:“, „Gruppe / Bereich:“, „Ansprechperson / Pat*in:“ – every part of it is one of the labels. */
+const labelParts = (cell: string) => cell.replace(/:$/, '').split(/\s*(?:\/(?!in\b)|,)\s*/u).map(part => part.trim())
+const isHeadLabel = (cell: string) => labelParts(cell).every(part => NAME_LABEL.test(part) || HEAD_LABEL.test(part))
+const isNameLabel = (cell: string) => labelParts(cell).some(part => NAME_LABEL.test(part))
 const SIGNER = /^(?:neue[r]?\s+)?(?:mitarbeiter(?:[*:/]?in)?|mitarbeitende[r]?|leitung|(?:kita|einrichtungs)-?leitung|pat[*:]?in|ansprechperson|anleitung|name|ort|datum|unterschrift)(?:\s*[,/]\s*(?:datum|unterschrift))?$/iu
 /** The heading of a step column that stands alone („Tätigkeit“, „Aufgabe / Information“). */
 const STEP_HEADING = /^(?:tätigkeit(?:en)?|aufgaben?|schritte?|inhalte?)(?:\s*\/\s*[\p{L} ]{1,30})?:?$/iu
@@ -246,22 +252,24 @@ function wordTableRows(rows: readonly { header: boolean; cells: readonly string[
   const table = rows.map(row => ({ ...row, cells: row.cells.map(oneLine) })).filter(row => row.cells.some(cell => !isBlankLine(cell)))
   const headings = (cells: readonly string[]) => cells.map(headingOf)
   const named = table.findIndex(row => headings(row.cells).includes('text') && headings(row.cells).filter(kind => kind !== null).length >= 2)
-  // „Tätigkeit“ as the only heading, above other rows.
+  const width = Math.max(0, ...table.map(row => row.cells.length))
+  // „Tätigkeit“ as the only heading, above other rows; one cell across several columns is an Abschnitt.
   const first = table[0]?.cells ?? []
-  const lone = table.length > 1 && first.some(cell => STEP_HEADING.test(cell)) && first.every(cell => isBlankLine(cell) || STEP_HEADING.test(cell))
+  const lone = table.length > 1 && (first.length > 1 || width === 1) && first.some(cell => STEP_HEADING.test(cell)) && first.every(cell => isBlankLine(cell) || STEP_HEADING.test(cell))
   const headed = named < 0 && lone ? 0 : named
   // With an own column for the Abschnitt or the hint it is read like an Excel table.
   if (headed >= 0 && headings(table[headed]!.cells).some(kind => kind === 'section' || kind === 'hint')) return onboardingTableRows(table.map(row => row.cells))
   // Every row marked as a heading row says nothing about which one is.
-  const allMarked = table.every(row => row.header)
+  const allMarked = table.length > 1 && table.every(row => row.header)
   const body = table.filter((row, index) => (allMarked || !row.header) && index > headed)
-  const labels = body.filter(row => row.cells.some(cell => cell.endsWith(':') && /\p{L}/u.test(cell)) && row.cells.some(isBlankLine))
-  if (headed < 0 && labels.length * 2 > body.length) return []
-  // Without colons only when the whole table is labels, a „Name“ among them; the same for the names below two lines to sign on.
   const filled = body.map(row => row.cells.filter(cell => !isBlankLine(cell)))
-  if (headed < 0 && filled.flat().some(cell => NAME_LABEL.test(cell)) && filled.flat().every(cell => HEAD_LABEL.test(cell.replace(/:$/, '')))) return []
+  // A table to fill in: only known labels („Erste Hilfe: | ___“ is a step), most of them with a line beside. Without colons
+  // only when a „Name“ is among them; the same for the names below two lines to sign on.
+  const isLabel = (cell: string) => cell.endsWith(':') && /\p{L}/u.test(cell)
+  const toFill = body.filter(row => row.cells.some(isLabel) && row.cells.some(isBlankLine))
+  if (headed < 0 && toFill.length * 2 > body.length && filled.every(cells => isHeadLabel(cells[0]!) && cells.filter(isLabel).every(isHeadLabel))) return []
+  if (headed < 0 && filled.flat().some(isNameLabel) && filled.flat().every(isHeadLabel)) return []
   if (headed < 0 && filled.length <= 2 && filled.every(cells => cells.length > 1 && cells.every(cell => SIGNER.test(cell)))) return []
-  const width = Math.max(0, ...table.map(row => row.cells.length))
   const column = headed < 0 ? -1 : headings(table[headed]!.cells).indexOf('text')
   return body.flatMap((row): OnboardingRow[] => {
     // Across the whole table, between rows of several cells.

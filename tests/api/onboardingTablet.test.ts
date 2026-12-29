@@ -110,7 +110,7 @@ describe('Einarbeitungs-Checkliste over the routes', () => {
     await expect(call('terminal sign', tablet, { id: step, parts: parts(null, fingerprint) })).rejects.toMatchObject(locked)
     // Tom with the own account.
     const answer = await call('my list', tomsAccount) as MyOnboardingDto
-    expect(answer).toEqual({ own: null, explained: [{ checklistId: own!.checklistId, employeeName: 'Lea Neu', steps: [{ id: step, kind: 'step', section: '', text: 'Rundgang', hint: '', fingerprint }] }] })
+    expect(answer).toEqual({ own: null, explained: [{ checklistId: own!.checklistId, employeeName: 'Lea Neu', remarks: false, steps: [{ id: step, kind: 'step', section: '', text: 'Rundgang', hint: '', fingerprint }] }] })
     await call('my sign', tomsAccount, { id: step, parts: parts(null, fingerprint) })
     expect(db.select({ role: onboardingSignatures.role, name: onboardingSignatures.name, via: onboardingSignatures.signedVia }).from(onboardingSignatures).all())
       .toEqual([{ role: 'new', name: 'Lea Neu', via: 'tablet' }, { role: 'explainer', name: 'Tom Alt', via: 'account' }])
