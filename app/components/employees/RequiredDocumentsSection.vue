@@ -420,6 +420,9 @@ function openSend(row: EmployeeRequiredDocumentDto) {
       </li>
     </ul>
 
+    <!-- „Einarbeitungs-Checkliste“: nothing for a person without one while there is no Vorlage to start. -->
+    <EmployeesOnboardingBox :employee-id="employeeId" :active="active" @changed="refresh()" />
+
     <!-- The other files of the folder „Pflichtdokumente“ (not counting for a row here) and „Datei hochladen“ (unlinked):
          whenever the viewer may use the folder, without files just the button. -->
     <div v-if="files && view.showOthers" class="space-y-1 border-t border-gray-100 pt-3">

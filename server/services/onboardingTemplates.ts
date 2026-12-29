@@ -1,15 +1,14 @@
 import { and, asc, eq } from 'drizzle-orm'
 import {
-  ONBOARDING_LIMITS, onboardingRows, onboardingSteps, onboardingStepsProblem, onboardingTableRows, type OnboardingStep,
+  ONBOARDING_LIMITS, onboardingRows, onboardingSteps, onboardingStepsProblem, type OnboardingStep,
 } from '../../shared/domain/onboarding'
 import { can } from '../../shared/domain/permissions'
 import { FOLDER_PERMISSION, type EmployeeDocumentFolder } from '../../shared/domain/personnel'
 import { REQUIRED_DOCUMENT_FOLDER } from '../../shared/domain/requiredDocuments'
-import type { OnboardingFileDto, OnboardingTemplateDto, OnboardingTemplateInput } from '../../shared/types/api'
+import type { OnboardingTemplateDto, OnboardingTemplateInput } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import { onboardingTemplates, requiredDocumentTypes } from '../db/schema'
 import { ServiceError } from '../lib/errors'
-import { readListFile, sheetProblemText } from './childImport'
 import type { RequiredDocsActor } from './requiredDocuments'
 
 /**
@@ -17,7 +16,8 @@ import type { RequiredDocsActor } from './requiredDocuments'
  * in the settings and with their rights: changing needs settings.facility, reading employees.view, and both the key of the
  * folder the finished checklist is filed in (the Pflichtdokument's, without one „Pflichtdokumente“) – a Vorlage of
  * another folder is left out. Another facility's Vorlage is 404. Changing or deleting one changes no started checklist
- * (server/services/onboarding.ts keeps a copy of the steps). An Excel/CSV file is only read into rows for the preview.
+ * (server/services/onboarding.ts keeps a copy of the steps). An Excel/CSV file is only read into rows for the
+ * preview (server/services/onboardingFile.ts).
  */
 
 type Actor = Pick<RequiredDocsActor, 'permissions'>
@@ -137,26 +137,4 @@ export function moveOnboardingTemplate(db: Db, actor: Actor, facilityId: number,
   db.transaction((tx) => {
     all.forEach((templateId, sortOrder) => tx.update(onboardingTemplates).set({ sortOrder }).where(eq(onboardingTemplates.id, templateId)).run())
   })
-}
-
-/**
- * An Excel (.xlsx) or CSV file read into rows for the preview, one entry per sheet that holds anything – read like „Kinder
- * übernehmen“ (readListFile: the same limits and errors), nothing is stored. A sheet over a limit is listed with the
- * reason; 422 onboarding_file_no_steps when no sheet has a step.
- */
-export async function readOnboardingFile(file: { data: Buffer; filename: string }): Promise<OnboardingFileDto> {
-  const { raw, fileName } = await readListFile(file).catch((error: unknown) => {
-    // The text of this limit speaks of the list of children.
-    if (error instanceof ServiceError && error.code === 'child_import_too_big') throw new ServiceError(413, 'onboarding_file_too_big')
-    throw error
-  })
-  const sheets = raw.map((sheet) => {
-    if (sheet.problem) return { name: sheet.name, rows: [], unusable: sheetProblemText(sheet.problem.code, sheet.problem.details) }
-    const rows = onboardingTableRows(sheet.rows.map(row => row.cells))
-    const steps = rows.filter(row => row.kind === 'step').length
-    if (steps > ONBOARDING_LIMITS.steps) return { name: sheet.name, rows: [], unusable: `Zu viele Schritte (höchstens ${ONBOARDING_LIMITS.steps})` }
-    return { name: sheet.name, rows, unusable: null }
-  }).filter(sheet => sheet.unusable !== null || sheet.rows.some(row => row.kind === 'step'))
-  if (sheets.length === 0) throw new ServiceError(422, 'onboarding_file_no_steps')
-  return { fileName, sheets }
 }

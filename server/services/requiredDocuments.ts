@@ -53,6 +53,13 @@ const typesOf = (db: Db, facilityId: number): TypeRow[] =>
   db.select().from(requiredDocumentTypes).where(eq(requiredDocumentTypes.facilityId, facilityId))
     .orderBy(asc(requiredDocumentTypes.sortOrder), asc(requiredDocumentTypes.id)).all()
 
+/** The name of an account as a history keeps it: the linked employee's, else the user name. */
+export function accountName(db: Db, userId: number): string {
+  const account = db.select({ username: users.username, name: employees.name }).from(users)
+    .leftJoin(employees, eq(employees.id, users.employeeId)).where(eq(users.id, userId)).get()
+  return account?.name ?? account?.username ?? ''
+}
+
 /** Gives a facility the example types (a new facility; existing ones got them from the migration). */
 export function seedRequiredDocumentTypes(db: Db, facilityId: number): void {
   db.insert(requiredDocumentTypes).values(REQUIRED_DOCUMENT_EXAMPLES.map((example, sortOrder) => ({
@@ -523,10 +530,8 @@ export function deleteInspection(
 function logInspection(
   tx: Db, actor: Pick<RequiredDocsActor, 'id'>, employeeId: number, type: TypeRow, action: InspectionLogAction, now: Date, linked = true,
 ): void {
-  const account = tx.select({ username: users.username, name: employees.name }).from(users)
-    .leftJoin(employees, eq(employees.id, users.employeeId)).where(eq(users.id, actor.id)).get()
   tx.insert(requiredInspectionLog).values({
-    employeeId, typeId: linked && action !== 'typeDeleted' ? type.id : null, action, actor: account?.name ?? account?.username ?? '',
+    employeeId, typeId: linked && action !== 'typeDeleted' ? type.id : null, action, actor: accountName(tx, actor.id),
     at: now.toISOString(), typeName: type.name, folder: type.folder, certificate: type.certificate,
   }).run()
 }

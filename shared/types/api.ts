@@ -27,7 +27,7 @@ import type { LEAVE_REQUEST_KINDS, LeaveAccount, LeaveRange } from '../domain/le
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '../domain/longAbsence'
 import type { EmploymentBanKind } from '../domain/maternity'
 import type { DayMeal } from '../domain/meals'
-import type { OnboardingSheet, OnboardingStep } from '../domain/onboarding'
+import type { OnboardingLogAction, OnboardingSheet, OnboardingStatus, OnboardingStep } from '../domain/onboarding'
 import type { OfflineStampReason, OfflineTabletStatus } from '../domain/offlineStamps'
 import type { DayHours, OpeningHours } from '../domain/openingHours'
 import type { LevelShiftHint, ParentalLeaveError, ParentalLeaveHint } from '../domain/parentalLeave'
@@ -2443,6 +2443,85 @@ export interface OnboardingTemplateDto extends OnboardingTemplateInput {
 
 /** The Excel/CSV file of a Vorlage read into rows for the preview, one entry per sheet; nothing is stored. */
 export interface OnboardingFileDto { fileName: string; sheets: OnboardingSheet[] }
+
+export interface OnboardingSignatureDto { name: string; signedAt: string }
+
+/** A step of a started checklist, for the office and for the new person. */
+export interface OnboardingStepDto extends OnboardingStep {
+  id: number
+  /** Added for this person only. */
+  added: boolean
+  /** Who explained it, as the new person chose; `gone`: left or works elsewhere (to be chosen anew while unsigned). */
+  explainer: { id: number; name: string; gone: boolean } | null
+  /** Who said „habe ich nicht erklärt“, until somebody is chosen anew. */
+  declinedBy: string | null
+  newSignature: OnboardingSignatureDto | null
+  explainerSignature: OnboardingSignatureDto | null
+  /** „Entfällt“. */
+  skipped: { at: string; reason: string; by: string } | null
+  done: boolean
+}
+
+export interface OnboardingProgressDto { done: number; total: number }
+
+export interface OnboardingChecklistDto {
+  id: number
+  name: string
+  status: OnboardingStatus
+  startedAt: string
+  startedBy: string
+  finishedAt: string | null
+  stopReason: string | null
+  /** The Pflichtdokument it is filed as (null: only in the folder). */
+  typeName: string | null
+  /** The filed PDF. */
+  documentId: number | null
+  progress: OnboardingProgressDto
+  steps: OnboardingStepDto[]
+  history: { id: number; at: string; action: OnboardingLogAction; by: string; step: string; detail: string }[]
+  /** Nobody has ever signed: it can be deleted. */
+  deletable: boolean
+}
+
+/** Nachweise → Pflichtdokumente → „Einarbeitung“ of a person. */
+export interface EmployeeOnboardingDto {
+  /** Newest first. */
+  checklists: OnboardingChecklistDto[]
+  /** What can be started now (empty while one is running). */
+  templates: { id: number; name: string; steps: number }[]
+  /** Neither an account nor a PIN: the person cannot sign. */
+  noAccess: boolean
+}
+
+/** A running checklist on Mitarbeitende → Unterschriften. */
+export interface OnboardingOverviewDto {
+  checklistId: number
+  employeeId: number
+  employeeName: string
+  name: string
+  startedAt: string
+  progress: OnboardingProgressDto
+  /** Steps the new person has not signed. */
+  openForPerson: number
+  /** Whose signature is missing at how many steps. */
+  waitingFor: { name: string; count: number }[]
+}
+
+/** „Zu unterschreiben“: the own checklist, and the steps others named this person at. */
+export interface MyOnboardingDto {
+  own: {
+    checklistId: number
+    name: string
+    employeeName: string
+    startedAt: string
+    progress: OnboardingProgressDto
+    steps: OnboardingStepDto[]
+    /** Who can be chosen as „erklärt von“. */
+    colleagues: { id: number; name: string }[]
+    lastExplainerId: number | null
+  } | null
+  explained: { checklistId: number; employeeName: string; steps: { id: number; section: string; text: string }[] }[]
+}
 
 /** The status of one Pflichtdokument for an employee (Nachweise → Pflichtdokumente). */
 export interface EmployeeRequiredDocumentDto {

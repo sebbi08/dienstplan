@@ -8,7 +8,8 @@ import { MONDAY_TO_FRIDAY, workdayCount } from '#shared/domain/targets'
 import { tvoedLeaveDays } from '#shared/domain/tvoed'
 import { formatSignedDuration, parseDuration } from '#shared/domain/time'
 import type {
-  BalanceDto, EmployeeDetailDto, EmployeeListExtrasDto, EmployeeListItemDto, LeaveAccountDto, RightsExceptionsDto, UserDto,
+  BalanceDto, EmployeeDetailDto, EmployeeListExtrasDto, EmployeeListItemDto, LeaveAccountDto, OnboardingTemplateDto, RightsExceptionsDto,
+  UserDto,
 } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { closureOnlyNotice } from '~/utils/closureOnlyLeave'
@@ -129,9 +130,20 @@ const emptyForm = () => ({
   closureOnlyLeave: false,
   // „Davon im Eintrittsjahr“: follows the computed value until it is typed by hand („neu berechnen“ makes it follow again).
   entryYearEdit: null as EntryYearHandEdit | null,
+  /** „Einarbeitungs-Checkliste“ to start (0 = none). */
+  onboardingTemplateId: 0,
 })
 const form = reactive(emptyForm())
 const createOpen = ref(false)
+// The active Vorlagen of the „Einarbeitungs-Checkliste“ (those in folders the viewer may use), loaded with the dialog.
+const { data: onboardingTemplates, execute: loadOnboardingTemplates } = useFetch<OnboardingTemplateDto[]>('/api/onboarding-templates', {
+  key: 'employees-onboarding-templates', immediate: false, default: () => [],
+})
+watch(createOpen, (open) => { if (open) void loadOnboardingTemplates() })
+const onboardingItems = computed(() => [
+  { value: 0, label: de.onboarding.create.none },
+  ...onboardingTemplates.value.filter(template => template.active).map(template => ({ value: template.id, label: template.name })),
+])
 /**
  * The birthday field of the dialog: „TT.MM.JJJJ“ for who may edit the personal data (employees.personal; the year then
  * goes with a follow-up update, the create route has no personnel file block), else „TT.MM.“ only.
@@ -238,6 +250,7 @@ async function create() {
         // A partial entry year: its own value, the yearly one then counts from the year after.
         ...(entryYearToSend.value === undefined ? {} : { entryYearVacationDays: entryYearToSend.value }),
         ...(hasGroups.value ? { groupId: form.groupId || null } : {}), birthday: birthday.birthday,
+        ...(form.onboardingTemplateId ? { onboardingTemplateId: form.onboardingTemplateId } : {}),
       },
     })
     if (birthday.year !== null) {
@@ -639,6 +652,12 @@ const td = 'px-3 py-2'
             <EmployeesClosurePreview :name="form.name" :input="closurePreviewInput" />
             <MoreHint :class="hint" :text="de.employees.carryOverHint" :more="de.employees.carryOverHintMore" />
           </fieldset>
+
+          <div v-if="onboardingItems.length > 1" class="border-t border-gray-100 pt-4">
+            <UFormField :label="de.onboarding.create.label" :help="de.onboarding.create.hint">
+              <USelect v-model="form.onboardingTemplateId" :items="onboardingItems" class="w-full sm:w-80" />
+            </UFormField>
+          </div>
 
           <div class="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
             <UButton color="neutral" variant="ghost" :label="de.common.cancel" @click="createOpen = false" />

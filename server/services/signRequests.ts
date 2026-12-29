@@ -18,6 +18,7 @@ import { checkedDocumentFile } from '../lib/fileSignature'
 import { fillableFile } from '../lib/pdfForm'
 import { listTemplates, readTemplateFile, templateAudience, type TemplateViewer } from './printTemplates'
 import { inspectionFileIds } from './employeeDocuments'
+import { myOnboardingCount } from './onboarding'
 import { checkedSignRequestType } from './requiredDocuments'
 import { removeSignRequest } from './signRequestRecords'
 
@@ -370,12 +371,15 @@ export function listMySignRequests(db: Db, signer: Pick<Signer, 'employeeId' | '
   return { employeeName: person.name, requests }
 }
 
-/** How many requests the employee still has to sign or decline, and how many of them are overdue (the menu's counts). */
+/**
+ * How much waits under „Zu unterschreiben“ (the menu's counts): the employee's requests to sign or decline, with how many
+ * of them are overdue, and the Einarbeitungs-Checklisten where a step waits for them (one per checklist).
+ */
 export function mySignRequestCount(db: Db, employeeId: number, today: IsoDate = todayIso()): { count: number; overdue: number } {
   const rows = db.select({ dueDate: signRequests.dueDate }).from(signRequestRecipients)
     .innerJoin(signRequests, eq(signRequests.id, signRequestRecipients.requestId))
     .where(and(eq(signRequestRecipients.employeeId, employeeId), eq(signRequestRecipients.status, 'open'))).all()
-  return { count: rows.length, overdue: rows.filter(row => isOverdue(row.dueDate, today)).length }
+  return { count: rows.length + myOnboardingCount(db, employeeId, today), overdue: rows.filter(row => isOverdue(row.dueDate, today)).length }
 }
 
 /** The employee's open request (404 sign_request_not_found for another person's, another facility's at the tablet; 409 once closed). */

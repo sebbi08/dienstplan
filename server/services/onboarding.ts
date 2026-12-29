@@ -1,0 +1,508 @@
+import { and, asc, eq, gte, inArray, isNull, or } from 'drizzle-orm'
+import { todayIso } from '../../shared/domain/dates'
+import {
+  ONBOARDING_LIMITS, onboardingProgress, onboardingStepDone, type OnboardingLogAction, type OnboardingRole,
+} from '../../shared/domain/onboarding'
+import { can } from '../../shared/domain/permissions'
+import { FOLDER_PERMISSION, type EmployeeDocumentFolder } from '../../shared/domain/personnel'
+import type { IsoDate } from '../../shared/domain/types'
+import type {
+  EmployeeOnboardingDto, MyOnboardingDto, OnboardingChecklistDto, OnboardingOverviewDto, OnboardingSignatureDto, OnboardingStepDto,
+} from '../../shared/types/api'
+import type { Db } from '../db/client'
+import {
+  employees, onboardingChecklists, onboardingLog, onboardingSignatures, onboardingSteps, requiredDocumentTypes, users,
+} from '../db/schema'
+import { ServiceError } from '../lib/errors'
+import { checkedDocumentFile } from '../lib/fileSignature'
+import { checkedOnboardingSteps, listOnboardingTemplates, loadOnboardingTemplate } from './onboardingTemplates'
+import { accountName, type RequiredDocsActor } from './requiredDocuments'
+import type { Signer } from './signRequests'
+
+/**
+ * „Einarbeitungs-Checkliste“ of a person (docs/BETRIEB.md; shared/domain/onboarding.ts), started from a Vorlage with its
+ * own copy of the steps, one running per person at a time.
+ *
+ * The office (employees.view and the key of the folder the checklist belongs to: the Pflichtdokument's, without one the
+ * folder it was started for) starts it, marks steps „entfällt“, adds steps, takes back signatures (with a reason, kept in
+ * the history), stops it, and deletes one nobody ever signed. It never signs for anybody.
+ *
+ * Signing goes with the own account or with the PIN at the Kita-Tablet (`Signer`, as for documents to sign): the new
+ * person signs their own steps and names who explained each; that person signs only the steps they are named at, or
+ * declines („habe ich nicht erklärt“), and sees nothing else of the checklist. Every signature is a request of its own
+ * and keeps the drawn picture with the step; no route ever hands a picture to a signer. Once every step has both
+ * signatures or is „entfällt“ the checklist is done and is not changed any more.
+ */
+
+type Actor = Pick<RequiredDocsActor, 'id' | 'permissions'>
+type ChecklistRow = typeof onboardingChecklists.$inferSelect
+type StepRow = typeof onboardingSteps.$inferSelect
+type SignRow = Pick<typeof onboardingSignatures.$inferSelect, 'stepId' | 'role' | 'name' | 'signedAt'>
+
+const mayUse = (actor: Pick<Actor, 'permissions'>, folder: EmployeeDocumentFolder) => can(actor.permissions, FOLDER_PERMISSION[folder])
+const working = (leftOn: IsoDate | null, today: IsoDate) => leftOn === null || leftOn >= today
+
+function log(tx: Db, checklistId: number, now: Date, action: OnboardingLogAction, actorName: string, stepText = '', detail = ''): void {
+  tx.insert(onboardingLog).values({ checklistId, at: now.toISOString(), action, actorName, stepText, detail }).run()
+}
+
+// ---- reading --------------------------------------------------------------------
+
+const stepsOf = (db: Db, checklistIds: number[]): StepRow[] => checklistIds.length === 0
+  ? []
+  : db.select().from(onboardingSteps).where(inArray(onboardingSteps.checklistId, checklistIds))
+    .orderBy(asc(onboardingSteps.sortOrder), asc(onboardingSteps.id)).all()
+
+/** The signatures of the checklists' steps, without the pictures. */
+function signaturesOf(db: Db, checklistIds: number[]): Map<number, Partial<Record<OnboardingRole, SignRow>>> {
+  const rows = checklistIds.length === 0
+    ? []
+    : db.select({ stepId: onboardingSignatures.stepId, role: onboardingSignatures.role, name: onboardingSignatures.name, signedAt: onboardingSignatures.signedAt })
+      .from(onboardingSignatures).innerJoin(onboardingSteps, eq(onboardingSteps.id, onboardingSignatures.stepId))
+      .where(inArray(onboardingSteps.checklistId, checklistIds)).all()
+  const byStep = new Map<number, Partial<Record<OnboardingRole, SignRow>>>()
+  for (const row of rows) byStep.set(row.stepId, { ...byStep.get(row.stepId), [row.role]: row })
+  return byStep
+}
+
+type Signs = Partial<Record<OnboardingRole, SignRow>>
+const signDto = (row: SignRow | undefined): OnboardingSignatureDto | null => (row ? { name: row.name, signedAt: row.signedAt } : null)
+const stepState = (step: StepRow, signs: Signs | undefined) =>
+  ({ newSigned: signs?.new !== undefined, explainerSigned: signs?.explainer !== undefined, skipped: step.skippedAt !== null })
+
+interface Colleague { id: number; name: string }
+/** Who can be named as „erklärt von“: the facility's people who have not left, not the new person. */
+function colleaguesOf(db: Db, facilityId: number, exceptId: number, today: IsoDate): Colleague[] {
+  return db.select({ id: employees.id, name: employees.name }).from(employees)
+    .where(and(eq(employees.facilityId, facilityId), or(isNull(employees.leftOn), gte(employees.leftOn, today))))
+    .all().filter(person => person.id !== exceptId).sort((a, b) => a.name.localeCompare(b.name, 'de'))
+}
+
+/** Names of the people chosen at the steps (also of those who left or moved). */
+function namesOf(db: Db, steps: readonly StepRow[]): Map<number, string> {
+  const ids = [...new Set(steps.flatMap(step => step.explainerEmployeeId ?? []))]
+  return ids.length === 0
+    ? new Map()
+    : new Map(db.select({ id: employees.id, name: employees.name }).from(employees).where(inArray(employees.id, ids)).all().map(row => [row.id, row.name]))
+}
+
+function stepDto(step: StepRow, signs: Signs | undefined, names: Map<number, string>, available: ReadonlySet<number>): OnboardingStepDto {
+  const explainerId = step.explainerEmployeeId
+  return {
+    id: step.id, section: step.section, text: step.text, hint: step.hint, added: step.added,
+    explainer: explainerId === null ? null : { id: explainerId, name: names.get(explainerId) ?? '', gone: !available.has(explainerId) },
+    declinedBy: step.declinedByName,
+    newSignature: signDto(signs?.new), explainerSignature: signDto(signs?.explainer),
+    skipped: step.skippedAt === null ? null : { at: step.skippedAt, reason: step.skipReason ?? '', by: step.skippedByName ?? '' },
+    done: onboardingStepDone(stepState(step, signs)),
+  }
+}
+
+/** The person of the facility (404 employee_not_found otherwise). */
+function loadPerson(db: Db, facilityId: number, employeeId: number) {
+  const row = db.select({ id: employees.id, name: employees.name, leftOn: employees.leftOn, pinHash: employees.pinHash }).from(employees)
+    .where(and(eq(employees.id, employeeId), eq(employees.facilityId, facilityId))).get()
+  if (!row) throw new ServiceError(404, 'employee_not_found')
+  return row
+}
+
+type Loaded = { checklist: ChecklistRow; typeName: string | null; folder: EmployeeDocumentFolder }
+const checklistsOf = (db: Db, employeeIds: number[]): Loaded[] => employeeIds.length === 0
+  ? []
+  : db.select({ checklist: onboardingChecklists, typeName: requiredDocumentTypes.name, typeFolder: requiredDocumentTypes.folder }).from(onboardingChecklists)
+    .leftJoin(requiredDocumentTypes, eq(requiredDocumentTypes.id, onboardingChecklists.requiredTypeId))
+    .where(inArray(onboardingChecklists.employeeId, employeeIds)).orderBy(asc(onboardingChecklists.id)).all()
+    .map(row => ({ checklist: row.checklist, typeName: row.typeName, folder: row.typeFolder ?? row.checklist.folder }))
+
+/**
+ * Nachweise → Pflichtdokumente of a person: the checklists in folders the actor may use (newest first) with every step,
+ * who signed when and the history, and the active Vorlagen to start one from. `noAccess`: the person has neither an
+ * account nor a PIN, so they cannot sign.
+ */
+export function employeeOnboarding(db: Db, actor: Actor, facilityId: number, employeeId: number, today: IsoDate): EmployeeOnboardingDto {
+  const person = loadPerson(db, facilityId, employeeId)
+  const all = checklistsOf(db, [employeeId])
+  const shown = all.filter(row => mayUse(actor, row.folder)).reverse()
+  const ids = shown.map(row => row.checklist.id)
+  const steps = stepsOf(db, ids)
+  const signs = signaturesOf(db, ids)
+  const names = namesOf(db, steps)
+  const available = new Set(colleaguesOf(db, facilityId, employeeId, today).map(row => row.id))
+  const history = ids.length === 0 ? [] : db.select().from(onboardingLog).where(inArray(onboardingLog.checklistId, ids)).orderBy(asc(onboardingLog.id)).all()
+  const checklists = shown.map(({ checklist, typeName }): OnboardingChecklistDto => {
+    const own = steps.filter(step => step.checklistId === checklist.id)
+    const lines = history.filter(line => line.checklistId === checklist.id)
+    return {
+      id: checklist.id, name: checklist.name, status: checklist.status, startedAt: checklist.startedAt, startedBy: checklist.startedByName,
+      finishedAt: checklist.finishedAt, stopReason: checklist.stopReason, typeName, documentId: checklist.documentId,
+      progress: onboardingProgress(own.map(step => stepState(step, signs.get(step.id)))),
+      steps: own.map(step => stepDto(step, signs.get(step.id), names, available)),
+      history: lines.map(line => ({ id: line.id, at: line.at, action: line.action, by: line.actorName, step: line.stepText, detail: line.detail })),
+      deletable: !own.some(step => signs.has(step.id)) && !lines.some(line => line.action === 'signatureRemoved'),
+    }
+  })
+  const running = all.some(row => row.checklist.status === 'running')
+  const hasAccount = db.select({ id: users.id }).from(users).where(eq(users.employeeId, employeeId)).get() !== undefined
+  return {
+    checklists,
+    templates: running || !working(person.leftOn, today)
+      ? []
+      : listOnboardingTemplates(db, actor, facilityId).filter(template => template.active)
+        .map(template => ({ id: template.id, name: template.name, steps: template.steps.length })),
+    noAccess: !hasAccount && person.pinHash === null,
+  }
+}
+
+/** Mitarbeitende → Unterschriften: the running checklists of the facility's people in folders the actor may use, by name. */
+export function runningOnboardings(db: Db, actor: Actor, facilityId: number, today: IsoDate): OnboardingOverviewDto[] {
+  const staff = db.select({ id: employees.id, name: employees.name, leftOn: employees.leftOn }).from(employees).where(eq(employees.facilityId, facilityId)).all()
+  const nameOf = new Map(staff.filter(person => working(person.leftOn, today)).map(person => [person.id, person.name]))
+  const rows = checklistsOf(db, [...nameOf.keys()]).filter(row => row.checklist.status === 'running' && mayUse(actor, row.folder))
+  const ids = rows.map(row => row.checklist.id)
+  const steps = stepsOf(db, ids)
+  const signs = signaturesOf(db, ids)
+  return rows.map(({ checklist }) => {
+    const own = steps.filter(step => step.checklistId === checklist.id)
+    const states = own.map(step => ({ step, ...stepState(step, signs.get(step.id)) })).filter(state => !state.skipped)
+    const waiting = new Map<string, number>()
+    for (const { step, explainerSigned } of states) {
+      const name = step.explainerEmployeeId === null || explainerSigned ? undefined : nameOf.get(step.explainerEmployeeId)
+      if (name !== undefined) waiting.set(name, (waiting.get(name) ?? 0) + 1)
+    }
+    return {
+      checklistId: checklist.id, employeeId: checklist.employeeId, employeeName: nameOf.get(checklist.employeeId)!, name: checklist.name,
+      startedAt: checklist.startedAt, progress: onboardingProgress(own.map(step => stepState(step, signs.get(step.id)))),
+      openForPerson: states.filter(state => !state.newSigned).length,
+      waitingFor: [...waiting].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, 'de')),
+    }
+  }).sort((a, b) => a.employeeName.localeCompare(b.employeeName, 'de'))
+}
+
+// ---- the office -----------------------------------------------------------------
+
+/**
+ * Starts a checklist from an active Vorlage (404, 403 for a folder the actor may not use, 409 onboarding_template_inactive):
+ * a copy of its name and steps. One running per person (409 onboarding_running), not for somebody who left (400
+ * onboarding_person_left). Returns its id.
+ */
+export function startOnboarding(db: Db, actor: Actor, facilityId: number, employeeId: number, templateId: number, now: Date = new Date()): number {
+  const person = loadPerson(db, facilityId, employeeId)
+  if (!working(person.leftOn, todayIso(now))) throw new ServiceError(400, 'onboarding_person_left')
+  const { template, typeFolder } = loadOnboardingTemplate(db, actor, facilityId, templateId)
+  if (!template.active) throw new ServiceError(409, 'onboarding_template_inactive')
+  return db.transaction((tx) => {
+    const running = tx.select({ id: onboardingChecklists.id }).from(onboardingChecklists)
+      .where(and(eq(onboardingChecklists.employeeId, employeeId), eq(onboardingChecklists.status, 'running'))).get()
+    if (running) throw new ServiceError(409, 'onboarding_running')
+    const by = accountName(tx, actor.id)
+    const { id } = tx.insert(onboardingChecklists).values({
+      employeeId, templateId, requiredTypeId: template.requiredTypeId, ...(typeFolder === null ? {} : { folder: typeFolder }), name: template.name,
+      startedAt: now.toISOString(), startedBy: actor.id, startedByName: by,
+    }).returning({ id: onboardingChecklists.id }).get()
+    tx.insert(onboardingSteps).values(template.steps.map((step, sortOrder) => ({ checklistId: id, sortOrder, ...step }))).run()
+    log(tx, id, now, 'started', by)
+    return id
+  })
+}
+
+/** A checklist of the person (404 onboarding_not_found) in a folder the actor may use (403). */
+function loadChecklist(db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number): ChecklistRow {
+  loadPerson(db, facilityId, employeeId)
+  const row = checklistsOf(db, [employeeId]).find(entry => entry.checklist.id === checklistId)
+  if (!row) throw new ServiceError(404, 'onboarding_not_found')
+  if (!mayUse(actor, row.folder)) throw new ServiceError(403, 'forbidden')
+  return row.checklist
+}
+
+/** The same, still running (409 onboarding_closed: a finished or stopped one is not changed). */
+function loadRunning(db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number): ChecklistRow {
+  const checklist = loadChecklist(db, actor, facilityId, employeeId, checklistId)
+  if (checklist.status !== 'running') throw new ServiceError(409, 'onboarding_closed')
+  return checklist
+}
+
+function loadStep(db: Db, checklistId: number, stepId: number): StepRow {
+  const step = db.select().from(onboardingSteps).where(and(eq(onboardingSteps.id, stepId), eq(onboardingSteps.checklistId, checklistId))).get()
+  if (!step) throw new ServiceError(404, 'onboarding_step_not_found')
+  return step
+}
+
+function checkedReason(value: string): string {
+  const reason = value.replace(/\s+/g, ' ').trim()
+  if (reason === '' || reason.length > ONBOARDING_LIMITS.reason) throw new ServiceError(400, 'onboarding_reason_required')
+  return reason
+}
+
+const signsOfStep = (db: Db, stepId: number) =>
+  db.select({ id: onboardingSignatures.id, role: onboardingSignatures.role, name: onboardingSignatures.name }).from(onboardingSignatures)
+    .where(eq(onboardingSignatures.stepId, stepId)).all()
+
+/** Closes the checklist once every step is done; true when it is done now. */
+function completeIfDone(tx: Db, checklistId: number, now: Date): boolean {
+  const signs = signaturesOf(tx, [checklistId])
+  if (!stepsOf(tx, [checklistId]).every(step => onboardingStepDone(stepState(step, signs.get(step.id))))) return false
+  tx.update(onboardingChecklists).set({ status: 'done', finishedAt: now.toISOString() }).where(eq(onboardingChecklists.id, checklistId)).run()
+  log(tx, checklistId, now, 'completed', '')
+  return true
+}
+
+/** What a change did: the checklist, and whether it is complete now (its PDF is due then). */
+export interface OnboardingChange { checklistId: number; completed: boolean }
+
+/** „Entfällt“ with a reason: the step needs no (further) signature. Not for a step both have signed (409). */
+export function skipOnboardingStep(
+  db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number, stepId: number, reasonInput: string, now: Date = new Date(),
+): OnboardingChange {
+  const reason = checkedReason(reasonInput)
+  return db.transaction((tx) => {
+    loadRunning(tx, actor, facilityId, employeeId, checklistId)
+    const step = loadStep(tx, checklistId, stepId)
+    if (step.skippedAt !== null || signsOfStep(tx, stepId).length === 2) throw new ServiceError(409, 'onboarding_step_done')
+    const by = accountName(tx, actor.id)
+    tx.update(onboardingSteps).set({ skippedAt: now.toISOString(), skipReason: reason, skippedByName: by }).where(eq(onboardingSteps.id, stepId)).run()
+    log(tx, checklistId, now, 'skipped', by, step.text, reason)
+    return { checklistId, completed: completeIfDone(tx, checklistId, now) }
+  })
+}
+
+/** Takes „entfällt“ back: the step is open again, with the signatures it had. */
+export function unskipOnboardingStep(
+  db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number, stepId: number, now: Date = new Date(),
+): void {
+  db.transaction((tx) => {
+    loadRunning(tx, actor, facilityId, employeeId, checklistId)
+    const step = loadStep(tx, checklistId, stepId)
+    if (step.skippedAt === null) return
+    tx.update(onboardingSteps).set({ skippedAt: null, skipReason: null, skippedByName: null }).where(eq(onboardingSteps.id, stepId)).run()
+    log(tx, checklistId, now, 'unskipped', accountName(tx, actor.id), step.text)
+  })
+}
+
+/** A step for this person only, at the end of its Abschnitt (a new or no Abschnitt: at the end of the list). Returns its id. */
+export function addOnboardingStep(
+  db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number, input: { section: string; text: string; hint: string }, now: Date = new Date(),
+): number {
+  const [step] = checkedOnboardingSteps([input])
+  return db.transaction((tx) => {
+    loadRunning(tx, actor, facilityId, employeeId, checklistId)
+    const steps = stepsOf(tx, [checklistId])
+    if (steps.length >= ONBOARDING_LIMITS.steps) throw new ServiceError(400, 'onboarding_too_many_steps')
+    const last = steps.findLastIndex(row => row.section === step!.section)
+    const position = last < 0 ? steps.length : last + 1
+    steps.forEach((row, index) => {
+      const sortOrder = index < position ? index : index + 1
+      if (row.sortOrder !== sortOrder) tx.update(onboardingSteps).set({ sortOrder }).where(eq(onboardingSteps.id, row.id)).run()
+    })
+    const { id } = tx.insert(onboardingSteps).values({ checklistId, sortOrder: position, ...step!, added: true }).returning({ id: onboardingSteps.id }).get()
+    log(tx, checklistId, now, 'stepAdded', accountName(tx, actor.id), step!.text)
+    return id
+  })
+}
+
+/** Takes a signature made by mistake back; who had signed and the reason stay in the history. */
+export function removeOnboardingSignature(
+  db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number, stepId: number, role: OnboardingRole, reasonInput: string,
+  now: Date = new Date(),
+): void {
+  const reason = checkedReason(reasonInput)
+  db.transaction((tx) => {
+    loadRunning(tx, actor, facilityId, employeeId, checklistId)
+    const step = loadStep(tx, checklistId, stepId)
+    const signature = signsOfStep(tx, stepId).find(row => row.role === role)
+    if (!signature) throw new ServiceError(404, 'onboarding_signature_not_found')
+    tx.delete(onboardingSignatures).where(eq(onboardingSignatures.id, signature.id)).run()
+    log(tx, checklistId, now, 'signatureRemoved', accountName(tx, actor.id), step.text, `${signature.name}: ${reason}`)
+  })
+}
+
+/** „Abbrechen“ with a reason: nobody has to sign any more; what was signed stays visible. */
+export function stopOnboarding(
+  db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number, reasonInput: string, now: Date = new Date(),
+): void {
+  const reason = checkedReason(reasonInput)
+  db.transaction((tx) => {
+    loadRunning(tx, actor, facilityId, employeeId, checklistId)
+    tx.update(onboardingChecklists).set({ status: 'stopped', finishedAt: now.toISOString(), stopReason: reason }).where(eq(onboardingChecklists.id, checklistId)).run()
+    log(tx, checklistId, now, 'stopped', accountName(tx, actor.id), '', reason)
+  })
+}
+
+/** Deletes a checklist started by mistake: only while nobody has signed, also not a signature taken back (409 onboarding_has_signatures). */
+export function deleteOnboarding(db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number): void {
+  db.transaction((tx) => {
+    loadChecklist(tx, actor, facilityId, employeeId, checklistId)
+    const removed = tx.select({ id: onboardingLog.id }).from(onboardingLog)
+      .where(and(eq(onboardingLog.checklistId, checklistId), eq(onboardingLog.action, 'signatureRemoved'))).get()
+    if (signaturesOf(tx, [checklistId]).size > 0 || removed) throw new ServiceError(409, 'onboarding_has_signatures')
+    tx.delete(onboardingChecklists).where(eq(onboardingChecklists.id, checklistId)).run()
+  })
+}
+
+// ---- signing --------------------------------------------------------------------
+
+type SignerId = Pick<Signer, 'employeeId' | 'facilityId'>
+
+/** The own running checklist; at the tablet only in the own facility, none for somebody who left. */
+function ownRunning(db: Db, signer: SignerId, today: IsoDate) {
+  const row = db.select({ checklist: onboardingChecklists, facilityId: employees.facilityId, leftOn: employees.leftOn, name: employees.name }).from(onboardingChecklists)
+    .innerJoin(employees, eq(employees.id, onboardingChecklists.employeeId))
+    .where(and(eq(onboardingChecklists.employeeId, signer.employeeId), eq(onboardingChecklists.status, 'running'))).get()
+  if (!row || !working(row.leftOn, today) || (signer.facilityId !== undefined && signer.facilityId !== row.facilityId)) return null
+  return row
+}
+
+/** The steps the signer is named at and has not signed yet: running checklists of people of their own facility who have not left. */
+function stepsToConfirm(db: Db, signer: SignerId, today: IsoDate) {
+  const me = db.select({ facilityId: employees.facilityId, leftOn: employees.leftOn }).from(employees).where(eq(employees.id, signer.employeeId)).get()
+  if (!me || !working(me.leftOn, today) || (signer.facilityId !== undefined && signer.facilityId !== me.facilityId)) return []
+  const rows = db.select({ step: onboardingSteps, checklistId: onboardingChecklists.id, personName: employees.name, leftOn: employees.leftOn }).from(onboardingSteps)
+    .innerJoin(onboardingChecklists, eq(onboardingChecklists.id, onboardingSteps.checklistId))
+    .innerJoin(employees, eq(employees.id, onboardingChecklists.employeeId))
+    .where(and(
+      eq(onboardingSteps.explainerEmployeeId, signer.employeeId), isNull(onboardingSteps.skippedAt),
+      eq(onboardingChecklists.status, 'running'), eq(employees.facilityId, me.facilityId),
+    )).orderBy(asc(onboardingSteps.sortOrder), asc(onboardingSteps.id)).all()
+    .filter(row => working(row.leftOn, today))
+  const signs = signaturesOf(db, [...new Set(rows.map(row => row.checklistId))])
+  return rows.filter(row => signs.get(row.step.id)?.explainer === undefined)
+}
+
+/**
+ * Meins → Zu unterschreiben (and the tablet after the PIN): the own running checklist with all its steps, whom one can
+ * name and whom one named last; and per new person the steps somebody else named the signer at – of those only the text
+ * and the Abschnitt.
+ */
+export function myOnboarding(db: Db, signer: SignerId, today: IsoDate = todayIso()): MyOnboardingDto {
+  const running = ownRunning(db, signer, today)
+  const groups = new Map<number, MyOnboardingDto['explained'][number]>()
+  for (const { step, checklistId, personName } of stepsToConfirm(db, signer, today)) {
+    const group = groups.get(checklistId) ?? { checklistId, employeeName: personName, steps: [] }
+    group.steps.push({ id: step.id, section: step.section, text: step.text })
+    groups.set(checklistId, group)
+  }
+  return {
+    own: running ? ownChecklist(db, running, today) : null,
+    explained: [...groups.values()].sort((a, b) => a.employeeName.localeCompare(b.employeeName, 'de')),
+  }
+}
+
+function ownChecklist(db: Db, { checklist, facilityId, name }: NonNullable<ReturnType<typeof ownRunning>>, today: IsoDate): NonNullable<MyOnboardingDto['own']> {
+  const steps = stepsOf(db, [checklist.id])
+  const signs = signaturesOf(db, [checklist.id])
+  const colleagues = colleaguesOf(db, facilityId, checklist.employeeId, today)
+  const available = new Set(colleagues.map(person => person.id))
+  const names = namesOf(db, steps)
+  // Last named: the one at the step signed last.
+  const last = steps.filter(step => step.explainerEmployeeId !== null && available.has(step.explainerEmployeeId) && signs.get(step.id)?.new !== undefined)
+    .sort((a, b) => signs.get(b.id)!.new!.signedAt.localeCompare(signs.get(a.id)!.new!.signedAt))[0]
+  return {
+    checklistId: checklist.id, name: checklist.name, employeeName: name, startedAt: checklist.startedAt,
+    progress: onboardingProgress(steps.map(step => stepState(step, signs.get(step.id)))),
+    steps: steps.map(step => stepDto(step, signs.get(step.id), names, available)),
+    colleagues, lastExplainerId: last?.explainerEmployeeId ?? null,
+  }
+}
+
+/** For the counts of „Zu unterschreiben“: 1 for the own checklist while a step waits for the person, 1 per new person with steps to confirm. */
+export function myOnboardingCount(db: Db, employeeId: number, today: IsoDate = todayIso()): number {
+  const { own, explained } = myOnboarding(db, { employeeId }, today)
+  const waits = own?.steps.some(step => step.skipped === null && (step.newSignature === null
+    || (step.explainerSignature === null && (step.explainer === null || step.explainer.gone))))
+  return (waits ? 1 : 0) + explained.length
+}
+
+/** A drawn signature: a PNG within the limits (400 onboarding_signature_invalid, 413 onboarding_signature_too_large). */
+export function checkedSignatureImage(image: Buffer): Buffer {
+  if (image.length > ONBOARDING_LIMITS.signatureBytes) throw new ServiceError(413, 'onboarding_signature_too_large')
+  checkedDocumentFile(image, ['image/png'], 'onboarding_signature_invalid')
+  // The first chunk of every PNG is IHDR with the size in pixels.
+  if (image.length < 33 || image.toString('latin1', 12, 16) !== 'IHDR') throw new ServiceError(400, 'onboarding_signature_invalid')
+  const width = image.readUInt32BE(16)
+  const height = image.readUInt32BE(20)
+  if (width === 0 || height === 0 || width > ONBOARDING_LIMITS.signatureWidth || height > ONBOARDING_LIMITS.signatureHeight) {
+    throw new ServiceError(400, 'onboarding_signature_invalid')
+  }
+  return image
+}
+
+/** A step of the own running checklist, not „entfällt“ (404 also for anybody else's; 409 onboarding_step_done). */
+function loadOwnStep(db: Db, signer: SignerId, stepId: number, today: IsoDate) {
+  const running = ownRunning(db, signer, today)
+  const step = running && db.select().from(onboardingSteps).where(and(eq(onboardingSteps.id, stepId), eq(onboardingSteps.checklistId, running.checklist.id))).get()
+  if (!running || !step) return null
+  if (step.skippedAt !== null) throw new ServiceError(409, 'onboarding_step_done')
+  return { ...running, step }
+}
+
+/** Names who explained the step (400 onboarding_explainer_invalid); not once that person has signed (409). */
+function setExplainer(tx: Db, own: NonNullable<ReturnType<typeof loadOwnStep>>, explainerId: number, today: IsoDate): void {
+  if (own.step.explainerEmployeeId === explainerId) {
+    // Unchanged – also one who has signed and left since.
+    if (signsOfStep(tx, own.step.id).some(row => row.role === 'explainer')) return
+  }
+  else if (signsOfStep(tx, own.step.id).some(row => row.role === 'explainer')) throw new ServiceError(409, 'onboarding_explainer_signed')
+  if (!colleaguesOf(tx, own.facilityId, own.checklist.employeeId, today).some(person => person.id === explainerId)) {
+    throw new ServiceError(400, 'onboarding_explainer_invalid')
+  }
+  tx.update(onboardingSteps).set({ explainerEmployeeId: explainerId, declinedByName: null }).where(eq(onboardingSteps.id, own.step.id)).run()
+}
+
+/** The new person names (or changes) who explained a step, without signing it. */
+export function chooseOnboardingExplainer(db: Db, signer: SignerId, stepId: number, explainerId: number, now: Date = new Date()): void {
+  const today = todayIso(now)
+  db.transaction((tx) => {
+    const own = loadOwnStep(tx, signer, stepId, today)
+    if (!own) throw new ServiceError(404, 'onboarding_step_not_found')
+    setExplainer(tx, own, explainerId, today)
+  })
+}
+
+/**
+ * Signs a step with the drawn picture. At a step of the own checklist as the new person, naming who explained it
+ * (`explainerId`, needed until somebody is named: 400 onboarding_explainer_required); at a step the signer is named at as
+ * the one who explained it. Anybody else's step is 404; each side signs once (409 onboarding_already_signed).
+ */
+export function signOnboardingStep(
+  db: Db, signer: Signer, stepId: number, image: Buffer, explainerId: number | null, now: Date = new Date(),
+): OnboardingChange {
+  const picture = checkedSignatureImage(image)
+  const today = todayIso(now)
+  return db.transaction((tx) => {
+    const own = loadOwnStep(tx, signer, stepId, today)
+    let role: OnboardingRole
+    let checklistId: number
+    if (own) {
+      role = 'new'
+      checklistId = own.checklist.id
+      const signs = signsOfStep(tx, stepId)
+      if (signs.some(row => row.role === 'new')) throw new ServiceError(409, 'onboarding_already_signed')
+      if (explainerId !== null) setExplainer(tx, own, explainerId, today)
+      else if (!signs.some(row => row.role === 'explainer')) {
+        if (own.step.explainerEmployeeId === null) throw new ServiceError(400, 'onboarding_explainer_required')
+        setExplainer(tx, own, own.step.explainerEmployeeId, today)
+      }
+    }
+    else {
+      const row = stepsToConfirm(tx, signer, today).find(entry => entry.step.id === stepId)
+      if (!row) throw new ServiceError(404, 'onboarding_step_not_found')
+      role = 'explainer'
+      checklistId = row.checklistId
+    }
+    const { name } = tx.select({ name: employees.name }).from(employees).where(eq(employees.id, signer.employeeId)).get()!
+    tx.insert(onboardingSignatures).values({
+      stepId, role, employeeId: signer.employeeId, name, signedAt: now.toISOString(), signedVia: signer.userId === null ? 'tablet' : 'account', image: picture,
+    }).run()
+    return { checklistId, completed: completeIfDone(tx, checklistId, now) }
+  })
+}
+
+/** „Habe ich nicht erklärt“: the choice is cleared, the new person sees who declined and names somebody else. */
+export function declineOnboardingStep(db: Db, signer: SignerId, stepId: number, now: Date = new Date()): void {
+  db.transaction((tx) => {
+    const row = stepsToConfirm(tx, signer, todayIso(now)).find(entry => entry.step.id === stepId)
+    if (!row) throw new ServiceError(404, 'onboarding_step_not_found')
+    const { name } = tx.select({ name: employees.name }).from(employees).where(eq(employees.id, signer.employeeId)).get()!
+    tx.update(onboardingSteps).set({ explainerEmployeeId: null, declinedByName: name }).where(eq(onboardingSteps.id, stepId)).run()
+    log(tx, row.checklistId, now, 'declined', name, row.step.text)
+  })
+}

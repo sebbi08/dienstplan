@@ -35,6 +35,9 @@ const ability = (id: string, title: string, detail: string, routes: string[] = [
 const SIGN_ROUTES = [
   'terminal/sign-requests/index.get.ts', 'terminal/sign-requests/unlock.post.ts', 'terminal/sign-requests/lock.post.ts',
   'terminal/sign-requests/[id]/file.get.ts', 'terminal/sign-requests/[id]/sign.post.ts', 'terminal/sign-requests/[id]/decline.post.ts',
+  // Their Einarbeitungs-Checkliste, and the steps they explained to somebody.
+  'terminal/onboarding/index.get.ts', 'terminal/onboarding/[id]/sign.post.ts', 'terminal/onboarding/[id]/explainer.put.ts',
+  'terminal/onboarding/[id]/decline.post.ts',
 ]
 
 const CHILD_ROUTES = [
@@ -100,7 +103,7 @@ export const TABLET_ABILITIES: readonly TabletAbilityPart[] = [
     abilities: [
       ability('stamp', 'Stempeln', 'Kommen und Gehen mit Name und eigener PIN; ohne Netz merkt sich das Tablet die Stempel und reicht sie später nach.',
         ['terminal/stamp.post.ts', 'terminal/offline-stamps.post.ts', 'terminal/status.get.ts']),
-      ability('sign', 'Zu unterschreiben', 'Die eigenen Unterschrifts-Anfragen mit Name und PIN ansehen, unterschreiben oder ablehnen (eigenes kurzes Aufschließen nur dafür, ohne die Kinder).',
+      ability('sign', 'Zu unterschreiben', 'Die eigenen Unterschrifts-Anfragen und Schritte der Einarbeitungs-Checkliste mit Name und PIN ansehen, unterschreiben oder ablehnen (eigenes kurzes Aufschließen nur dafür, ohne die Kinder).',
         SIGN_ROUTES),
       ability('plan', 'Dienstplan ansehen und drucken', 'Nur der freigegebene Plan, ohne Stunden; Krank, Kind krank, Mutterschutz und Beschäftigungsverbot stehen nur als „abwesend“, Termine nur die für „Alle“ und die mit „Für alle sichtbar“, jeweils mit „Auch am Tablet“ (im Ausdruck alle für „Alle“).',
         ['plan/[year]/[month].get.ts']),

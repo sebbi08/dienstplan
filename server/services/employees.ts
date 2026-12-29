@@ -32,6 +32,7 @@ import { employeesWithPaidOvertimeData } from './employeeDeletion'
 import { leaveExtraDaysOf } from './entitlements'
 import { assertGroup } from './groups'
 import { yearEntitlement } from './leave'
+import { startOnboarding } from './onboarding'
 import { loadEmployees, type EmployeeRecord } from './queries'
 import { moveRequirementRecords } from './requirements'
 import { moveInspectionRecords } from './requiredDocuments'
@@ -79,6 +80,8 @@ export interface EmployeeInput {
    */
   closureOnlyContract?: ClosureOnlyContract
   closureOnlyContractDays?: number | null
+  /** Creating only: the Vorlage of the „Einarbeitungs-Checkliste“ to start (needs the key of its folder). */
+  onboardingTemplateId?: number | null
 }
 
 /** Reason of the balance booking created together with a new employee. */
@@ -263,7 +266,10 @@ export function getEmployee(
   }
 }
 
-/** Creates an employee in the facility; its existing closures are booked for them right away (closures apply to everyone). */
+/**
+ * Creates an employee in the facility; its existing closures are booked for them right away (closures apply to everyone).
+ * With „Einarbeitungs-Checkliste“ that checklist is started too (its refusals refuse the whole creation).
+ */
 export function createEmployee(db: Db, actor: SessionUser, facilityId: number, input: EmployeeInput, now: Date = new Date()): number {
   const name = requireName(input.name)
   const workdays = requireWorkdays(input.workdays ?? MONDAY_TO_FRIDAY)
@@ -304,6 +310,7 @@ export function createEmployee(db: Db, actor: SessionUser, facilityId: number, i
       }).run()
     }
     bookClosuresFor(tx, actor, employee.id, now)
+    if (input.onboardingTemplateId != null) startOnboarding(tx, actor, facilityId, employee.id, input.onboardingTemplateId, now)
     return employee.id
   })
 }

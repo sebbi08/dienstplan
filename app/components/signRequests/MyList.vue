@@ -16,6 +16,10 @@ import { formatDate, formatDateTime } from '~/utils/format'
  * allowed). „Nicht unterschreiben“ asks for a reason. The drawn signature exists only in the signed PDF.
  */
 const props = defineProps<{ base: string }>()
+/** The Einarbeitungs-Checklisten beside the documents: their routes stand next to these (…/onboarding). */
+const onboardingBase = computed(() => props.base.replace(/sign-requests$/, 'onboarding'))
+/** Whether there is one (null until it is loaded: „nichts zu unterschreiben“ waits for it). */
+const hasOnboarding = ref<boolean | null>(null)
 /** `locked`: at the tablet the sign unlock ran out (or ended elsewhere): the tablet goes back to its start page. */
 const emit = defineEmits<{ changed: []; locked: [] }>()
 const t = de.signRequests
@@ -41,10 +45,17 @@ function lockedBy(error: unknown): boolean {
   // A PDF fetched as bytes (the fill view) carries no JSON body: then the status text has the code.
   const code = errorCode(error) ?? (error as { statusMessage?: string } | null)?.statusMessage
   if (code !== 'sign_locked') return false
+  onLocked()
+  return true
+}
+let locked = false
+function onLocked() {
+  // Once: the documents and the checklists may both find it locked.
+  if (locked) return
+  locked = true
   toast.add({ title: de.errors.sign_locked, color: 'warning' })
   signing.value = null
   emit('locked')
-  return true
 }
 
 const signing = ref<MySignRequestDto | null>(null)
@@ -134,8 +145,8 @@ defineExpose({ reload: load })
 <template>
   <div class="space-y-3">
     <UAlert v-if="loadError" color="warning" variant="soft" :title="loadError" />
-    <p v-else-if="data && !data.requests.length" class="text-gray-600">{{ t.myNone }}</p>
-    <ul v-else-if="data" class="space-y-3">
+    <p v-else-if="data && !data.requests.length && hasOnboarding === false" class="text-gray-600">{{ t.myNone }}</p>
+    <ul v-else-if="data?.requests.length" class="space-y-3">
       <li
         v-for="request in data.requests" :key="request.recipientId" class="space-y-2 rounded-xl bg-white p-4 ring-1"
         :class="request.overdue ? 'ring-red-300' : request.remindedAt ? 'ring-amber-300' : 'ring-gray-200'"
@@ -157,7 +168,8 @@ defineExpose({ reload: load })
         </div>
       </li>
     </ul>
-    <p v-if="data && data.requests.length" class="text-xs text-gray-500">{{ t.simpleSignature }}</p>
+    <OnboardingSignList :base="onboardingBase" @changed="emit('changed')" @locked="onLocked" @loaded="filled => hasOnboarding = filled" />
+    <p v-if="data && (data.requests.length || hasOnboarding)" class="text-xs text-gray-500">{{ t.simpleSignature }}</p>
 
     <PdfFillDialog
       v-if="signing" v-model:open="signOpen" :source="{ url: `${base}/${signing.recipientId}/file`, title: signing.title }"

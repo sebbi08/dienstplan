@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { CHILD_IMPORT_LIMITS } from '../../../shared/domain/childImport'
 import { assertUploadLength, parseUploadParts, readUploadParts } from '../../lib/documentHttp'
-import { readOnboardingFile } from '../../services/onboardingTemplates'
+import { readOnboardingFile } from '../../services/onboardingFile'
 
 /**
  * „Aus Datei einlesen“: the steps of an Excel (.xlsx) or CSV file (at most 5 MB) as rows for the preview; nothing is

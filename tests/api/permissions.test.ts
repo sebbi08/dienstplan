@@ -72,6 +72,8 @@ const USER_ROUTES = [
   // „Zu unterschreiben“: the own employee's requests to sign (403 no_employee without one); another person's is 404.
   'my/sign-requests/index.get.ts', 'my/sign-requests/count.get.ts', 'my/sign-requests/[id]/file.get.ts',
   'my/sign-requests/[id]/sign.post.ts', 'my/sign-requests/[id]/decline.post.ts',
+  // Einarbeitungs-Checkliste: the own steps, and those the person is named at as „erklärt von“; any other step is 404.
+  'my/onboarding/index.get.ts', 'my/onboarding/[id]/sign.post.ts', 'my/onboarding/[id]/explainer.put.ts', 'my/onboarding/[id]/decline.post.ts',
   // Accident reports about employees: the own ones („Meine Unfälle“), and for accidents.manage the facility's; the
   // service decides per report (another employee's is 404). Never the tablet.
   ...EMPLOYEE_ACCIDENT_ROUTES,
@@ -93,6 +95,9 @@ const TERMINAL_ROUTES = [
   // Requests to sign at the tablet: the service asks for the unlock and shows only the unlocking person's requests.
   'terminal/sign-requests/index.get.ts', 'terminal/sign-requests/[id]/file.get.ts', 'terminal/sign-requests/[id]/sign.post.ts',
   'terminal/sign-requests/[id]/decline.post.ts', 'terminal/sign-requests/unlock.post.ts', 'terminal/sign-requests/lock.post.ts',
+  // Einarbeitungs-Checkliste with the same unlock: the own steps, and those the person is named at.
+  'terminal/onboarding/index.get.ts', 'terminal/onboarding/[id]/sign.post.ts', 'terminal/onboarding/[id]/explainer.put.ts',
+  'terminal/onboarding/[id]/decline.post.ts',
   // „Dienstplan bearbeiten“: the unlocking person starts editing the plan (the service checks the unlock and their account).
   'terminal/plan-edit.post.ts',
 ]

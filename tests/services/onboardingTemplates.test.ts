@@ -4,8 +4,9 @@ import type { Db } from '../../server/db/client'
 import { onboardingTemplates, requiredDocumentTypes } from '../../server/db/schema'
 import { ServiceError } from '../../server/lib/errors'
 import { createFacility } from '../../server/services/facilities'
+import { readOnboardingFile } from '../../server/services/onboardingFile'
 import {
-  copyOnboardingTemplate, createOnboardingTemplate, deleteOnboardingTemplate, listOnboardingTemplates, moveOnboardingTemplate, readOnboardingFile,
+  copyOnboardingTemplate, createOnboardingTemplate, deleteOnboardingTemplate, listOnboardingTemplates, moveOnboardingTemplate,
   updateOnboardingTemplate,
 } from '../../server/services/onboardingTemplates'
 import { createRequiredType, employeeRequiredDocuments, listRequiredTypes, updateRequiredType } from '../../server/services/requiredDocuments'

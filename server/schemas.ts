@@ -23,7 +23,7 @@ import { HYGIENE_AREA_NAME_MAX, HYGIENE_FREQUENCIES, HYGIENE_TASK_TEXT_MAX } fro
 import { KNOWLEDGE_KINDS, KNOWLEDGE_LIMITS } from '../shared/domain/knowledge'
 import { LEAVE_REQUEST_KINDS } from '../shared/domain/leave'
 import { LEAVE_FORFEIT_TEXT_MAX } from '../shared/domain/leaveForfeit'
-import { ONBOARDING_LIMITS } from '../shared/domain/onboarding'
+import { ONBOARDING_LIMITS, ONBOARDING_ROLES } from '../shared/domain/onboarding'
 import { STORED_LONG_ABSENCE_REASONS } from '../shared/domain/longAbsence'
 import { EMPLOYMENT_BAN_KINDS, MATERNITY_NOTE_MAX } from '../shared/domain/maternity'
 import { PARENTAL_LEAVE_NOTE_MAX } from '../shared/domain/parentalLeave'
@@ -183,6 +183,8 @@ export const employeeCreateSchema = z.object({
   /** Its „Vertraglicher Urlaubsanspruch“ (left out = „nach TVöD“), with the own value for 'own' (checked by the service). */
   closureOnlyContract: z.enum(CLOSURE_ONLY_CONTRACTS).optional(),
   closureOnlyContractDays: z.number().nullable().optional(),
+  /** „Einarbeitungs-Checkliste“: the Vorlage to start for the new person (null or left out = none). */
+  onboardingTemplateId: z.number().int().positive().nullable().optional(),
 })
 /** The closure leave preview of the create form: the fields of employeeCreateSchema it reads (weekly hours optional). */
 export const closurePreviewSchema = employeeCreateSchema
@@ -918,6 +920,20 @@ export const onboardingTemplateSchema = z.object({
   requiredTypeId: z.number().int().positive().nullable(),
   active: z.boolean(),
 })
+/** „Einarbeitung starten“, and the changes of a started checklist; lengths and required reasons are checked by the service. */
+export const onboardingStartSchema = z.object({ templateId: z.number().int().positive() })
+export const onboardingReasonSchema = z.object({ reason: z.string().max(2000) })
+/** „Entfällt“ with a reason, null takes it back. */
+export const onboardingSkipSchema = z.object({ reason: z.string().max(2000).nullable() })
+export const onboardingStepSchema = z.object({ section: z.string().max(2500), text: z.string().max(2500), hint: z.string().max(2500) })
+export const onboardingSignatureRemovalSchema = z.object({ role: z.enum(ONBOARDING_ROLES), reason: z.string().max(2000) })
+export const onboardingExplainerSchema = z.object({ explainerId: z.number().int().positive() })
+/** Signing a step (multipart, the drawn signature as file): who explained it ('' = the one named already, or signing as that person). */
+export const onboardingSignFields = z.object({
+  explainerId: z.string().regex(/^\d{0,12}$/).default('').transform(value => Number(value) || null),
+})
+export const onboardingParams = z.object({ id: z.coerce.number().int().positive(), checklistId: z.coerce.number().int().positive() })
+export const onboardingStepParams = onboardingParams.extend({ stepId: z.coerce.number().int().positive() })
 /** An employee and one of the facility's Pflichtdokumente (upload into its folder). */
 export const requiredDocumentParams = z.object({ id: z.coerce.number().int().positive(), typeId: z.coerce.number().int().positive() })
 export const employeeDocumentSchema = z.object({
