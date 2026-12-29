@@ -2057,7 +2057,7 @@ ist ab dem 1. Januar danach. Beispiel: ausgeschieden am 15.03.2026, Frist 2 Jahr
 |---|---|
 | am Tag nach „ausgeschieden am“ („Persönliche Daten“) | Geburtstag, PIN, Benutzerkonto (Leitung/Mitarbeiter gelöscht, ein Träger-Konto nur gelöst; gesperrt ist das Konto einer Leitung oder eines Mitarbeiters schon ab diesem Tag, siehe unten), Qualifikation, Vertragsdaten (mit „befristet bis“ und „Probezeit bis“), Notfallkontakte (mit ihren „Änderungen“), Urlaubsanträge, Benachrichtigungen, Freischaltungen für Bögen und PDF-Beobachtungen; aus der Personalakte Vorname, Nachname, Geschlecht, Geburtsjahr, Anschrift, Telefon, E-Mail, Staatsangehörigkeit, Schwerbehinderung und – solange ein Lohnbüro die Lohnunterlagen aufbewahrt (voreingestellt) – alles aus „Lohn und Steuer“; die Kinder der Person mit „alleinerziehend“; die Begründungen für Sonderurlaub (die Sonderurlaubstage selbst bleiben bei den Zeitdaten); als Bezugserzieher wird die Person bei Kindern entfernt |
 | „Sonstige Überstunden- und Zeitdaten“ (voreingestellt 2 Jahre) | Dienstplan-Einträge mit Änderungsprotokoll, Wochenstunden-Verläufe, Aushilfen, Stempelzeiten, Notizen der Zeiterfassung, „Im Dienst erkrankt“, Stundenkonto-Buchungen ohne „ausgezahlt“, Krankheitstage, längere Abwesenheiten (Langzeitkrank, Kur/Reha, Sonstiges), Urlaubsansprüche mit den Zusatztagen nur für ein Jahr, Elternzeiten |
-| „Beurteilungen und Zeugnisse“ (3 Jahre) | Mitarbeitergespräche mit allen Bögen, Fortbildungsnachweise, Pflichttermine (Belehrung Infektionsschutz, Betriebsarzt, Erste Hilfe, Masernnachweis, Untersuchungen nach dem Jugendarbeitsschutzgesetz – nicht das Führungszeugnis, das geht mit den Einsicht-Vermerken) als Nachweis, dass die Pflichten erfüllt wurden, Vermerke (mit Verlauf) eines Pflichtdokuments „nur Einsicht vermerken“ **ohne** den Haken „§ 72a SGB VIII (Führungszeugnis)“, Lesebestätigungen aus „Wissen“, die Nachweise der Unterschriften in der App („Zum Unterschreiben senden“: Zeitpunkt, Prüfsumme, Grund einer Ablehnung); Dokumente der Personalakte in den Fächern Bewerbung, Pflichtdokumente, Qualifikationen und Fortbildungen, Korrespondenz, Arbeitsrechtliche Maßnahmen |
+| „Beurteilungen und Zeugnisse“ (3 Jahre) | Mitarbeitergespräche mit allen Bögen, Fortbildungsnachweise, Pflichttermine (Belehrung Infektionsschutz, Betriebsarzt, Erste Hilfe, Masernnachweis, Untersuchungen nach dem Jugendarbeitsschutzgesetz – nicht das Führungszeugnis, das geht mit den Einsicht-Vermerken) als Nachweis, dass die Pflichten erfüllt wurden, Vermerke (mit Verlauf) eines Pflichtdokuments „nur Einsicht vermerken“ **ohne** den Haken „§ 72a SGB VIII (Führungszeugnis)“, Lesebestätigungen aus „Wissen“, die Nachweise der Unterschriften in der App („Zum Unterschreiben senden“: Zeitpunkt, Prüfsumme, Grund einer Ablehnung), die Einarbeitungs-Checklisten der Person mit Schritten, Unterschriften und Verlauf; Dokumente der Personalakte in den Fächern Bewerbung, Pflichtdokumente, Qualifikationen und Fortbildungen, Korrespondenz, Arbeitsrechtliche Maßnahmen |
 | „Ausgezahlte Überstunden“ (voreingestellt und mindestens 8 Jahre) | Stundenkonto-Buchungen mit dem Häkchen **„ausgezahlt“** (setzt du beim Anlegen der Buchung oder später in der Liste der Buchungen); Dokumente der Personalakte in den Fächern Vertrag und Nachträge und Gehalt; die Unfallanzeigen über die Person. Unter „Jetzt löschbar“ heißt die Zeile „ausgezahlte Überstunden, Verträge, Gehalt“. 8 Jahre, weil Buchungsbelege seit 01.01.2025 so lange aufzubewahren sind (§ 147 Abs. 3 AO, § 257 Abs. 4 HGB, geändert durch das Bürokratieentlastungsgesetz IV; vorher 10 Jahre). Lohnkonto (§ 41 EStG), Geschäftsbriefe und sonstige Unterlagen: 6 Jahre; Bücher und Jahresabschlüsse: 10 Jahre (führt die App nicht). Bestehende Einrichtungen mit der alten Vorgabe 10 bekamen beim Update 8; eine selbst gewählte andere Zahl blieb. Weniger als 8 Jahre lassen sich nicht mehr speichern; war vorher weniger gespeichert, rechnet die App trotzdem mit 8 Jahren, und die Einstellungen weisen darauf hin. Die Unfallanzeigen (5 Jahre, DGUV Vorschrift 1 § 24 Abs. 6) sind damit ebenfalls abgedeckt. „Endgültig löschen“ im Archiv der Seite *Mitarbeitende* beachtet die Fristen nicht (siehe oben). Stand 19.11.2026 |
 | „Lohn und Steuer“ (nur ohne Lohnbüro: 6 Jahre) | Steuer-ID, Steuerklasse, Sozialversicherungsnummer, Krankenkasse, Bankverbindung, Konfession – wenn der Haken **„Lohnunterlagen bewahrt ein Lohnbüro/Steuerbüro auf“** fehlt, also die Einrichtung die Lohnunterlagen selbst aufbewahrt (Lohnkonto nach § 41 EStG, § 147 AO): löschbar ab dem 1. Januar nach dem Ende des 6. Jahres (ausgeschieden 2026 → ab 01.01.2033). Mit dem Haken (voreingestellt, wie bisher) gehören sie zu den „Persönlichen Daten“ |
 | „Einsicht-Vermerke (Führungszeugnis)“ (spätestens 3 Monate) | der Vermerk zum erweiterten Führungszeugnis (Datum des Führungszeugnisses, ggf. Tag der Einsicht, „keine einschlägige Eintragung“, wer und wann vermerkt, dazu der Verlauf „vermerkt/geändert/gelöscht von … am …“) **und die Einträge des Pflichttermins „Erweitertes Führungszeugnis“** (dieselben Daten) – **löschbar ab dem Tag nach dem Ausscheiden, spätestens 3 Monate danach** (§ 72a Abs. 5 SGB VIII: spätestens drei Monate nach Ende der Tätigkeit löschen). Die Zeile unter „Jetzt löschbar“ zeigt „spätestens bis ‹Austritt + 3 Monate›“; ist der Tag vorbei, steht sie **rot und ganz oben** („Frist überschritten“), und der Träger bekommt zusätzlich eine rote Erinnerung auf der Startseite. Wurde die Tätigkeit gar nicht aufgenommen (Austritt vor „beschäftigt seit“ bzw. vor den ersten Wochenstunden, z. B. nach „Einstellen“ aus den Bewerbungen), gilt „unverzüglich“: sofort löschbar, die Zeile steht ebenso rot und oben, mit „sofort löschen (Tätigkeit nicht aufgenommen)“. Eine Datei gibt es dazu nicht (siehe *Pflichtdokumente*). Gilt nur für Pflichtdokumente mit dem Haken **„§ 72a SGB VIII (Führungszeugnis)“** (seit 27.11.2026; das Beispiel hat ihn); ein anderes Pflichtdokument „nur Einsicht vermerken“ bleibt bei „Beurteilungen und Zeugnisse“ (3 Jahre). Der Verlauf eines gelöschten Pflichtdokuments behält die Frist, die das Pflichtdokument hatte |
@@ -2488,10 +2488,11 @@ und was bald abläuft.
   Recht „Dokumente: Pflichtdokumente“ (Schalter „Dokumente Pflichtdokumente“; voreingestellt Leitung und Träger, nicht
   Gruppenleitung und Mitarbeiter). Nur der **Arbeitsvertrag** bleibt im Fach „Vertrag und Nachträge, Stellenbeschreibung“, weil er
   Gehaltsangaben enthält.
-- **Beispiele:** Jede Einrichtung – auch jede neu angelegte – startet mit sieben aktiven Beispielen, die du ändern oder
+- **Beispiele:** Jede Einrichtung – auch jede neu angelegte – startet mit acht aktiven Beispielen, die du ändern oder
   löschen kannst: Arbeitsvertrag (Fach Vertrag), Erweitertes Führungszeugnis (60 Monate, nur Einsicht vermerken, siehe
   unten), Masernnachweis, Belehrung Infektionsschutz, Verpflichtung auf den Datenschutz, Erste-Hilfe-Nachweis
-  (24 Monate) und Schweigepflichterklärung (alle im Fach Pflichtdokumente).
+  (24 Monate), Schweigepflichterklärung und Einarbeitung (alle im Fach Pflichtdokumente; „Einarbeitung“ wird nur
+  verlangt, wenn für die Person eine *Einarbeitungs-Checkliste* gestartet ist, siehe unten).
 - **Nachweis: Datei oder „nur Einsicht vermerken“:** Je Pflichtdokument stellst du ein, ob eine **Datei in der
   Personalakte** abgelegt wird (wie bisher) oder **nur die Einsicht vermerkt** wird (keine Datei, keine Vorlage). Das
   Beispiel „Erweitertes Führungszeugnis“ ist „nur Einsicht vermerken“. Grund (keine Rechtsberatung): Nach § 72a Abs. 5
@@ -2652,6 +2653,60 @@ und was bald abläuft.
   darfst, erscheint für dich nirgends – nicht in den Einstellungen, nicht bei der Person, nicht in der Liste und nicht
   unter „Was noch fehlt“. Ohne Recht auf irgendein Fach fehlt die Spalte ganz. Jede Einrichtung hat ihre eigenen
   Pflichtdokumente.
+
+### Einarbeitungs-Checkliste
+
+Für neue Mitarbeitende startest du eine Liste mit allen Schritten der Einarbeitung (seit 29.12.2026). Bei jedem Schritt
+unterschreiben **zwei Personen**: die neue Person und wer den Schritt erklärt hat. Ist alles erledigt, legt die App ein
+PDF in der Personalakte ab.
+
+- **Vorlagen einstellen:** *Einstellungen → Mitarbeitende → Einarbeitungs-Checklisten* (gleiche Rechte wie die
+  Pflichtdokumente). Du kannst mehrere anlegen (z. B. für Fachkräfte und für Praktikum), umbenennen, ordnen, kopieren,
+  inaktiv stellen und löschen. Schritte tippst du ein, fügst sie als **Text** ein (jede Zeile ein Schritt, eine Zeile
+  mit „:“ am Ende wird ein Abschnitt) oder liest sie aus einer **Excel- oder CSV-Datei**. Du siehst immer erst eine
+  Vorschau zum Korrigieren. Die Datei wird nicht gespeichert. Höchstens 200 Schritte je Liste.
+- **Änderungen an einer Vorlage** gelten nur für neue Listen. Eine gestartete Liste behält ihre Schritte.
+- **Pflichtdokument:** Jede Vorlage nennt das Pflichtdokument, als das die fertige Liste zählt (vorgewählt
+  „Einarbeitung“). Dieses hat den Haken **„Nur verlangen, wenn eine Einarbeitungs-Checkliste gestartet ist“**: Wer keine
+  Liste hat, dem fehlt nichts – auch nicht den Mitarbeitenden, die schon lange da sind. Solange die Liste läuft, steht
+  es bei der Person auf „fehlt“. Die App hat „Einarbeitung“ beim Update in jeder Einrichtung angelegt. Gab es dort schon
+  ein Pflichtdokument mit diesem Namen, blieb es unverändert und wird wie bisher von allen verlangt; setz dann den Haken
+  selbst. Ohne Pflichtdokument kommt das PDF ins Fach „Pflichtdokumente“.
+- **Starten:** beim Anlegen einer Person (Feld „Einarbeitungs-Checkliste“) oder später in der Akte unter **Nachweise →
+  Pflichtdokumente** mit **Einarbeitung starten**. Es läuft höchstens eine Liste je Person. Fertige und abgebrochene
+  bleiben stehen, danach kannst du eine neue starten.
+- **Unterschreiben – die neue Person:** unter **Meins → Zu unterschreiben** oder am Kita-Tablet mit PIN. Dort steht
+  „Einarbeitung: ‹Name der Liste›“. Sie zeichnet ihre Unterschrift **einmal**, wählt je Schritt, wer ihn erklärt hat, und
+  tippt auf **Unterschreiben**. Wählen kann sie alle aktiven Mitarbeitenden der Einrichtung, nur nicht sich selbst.
+- **Unterschreiben – wer erklärt hat:** Diese Person findet unter „Zu unterschreiben“ den Eintrag „Einarbeitung von
+  ‹Name›: 3 Schritte“ und unterschreibt genauso. Sie sieht nur Text und Abschnitt dieser Schritte und den Namen. Mit
+  **Habe ich nicht erklärt** gibt sie einen Schritt zurück; die neue Person wählt dann jemand anderen. Das geht auch,
+  wenn die gewählte Person ausgetreten ist oder die Einrichtung gewechselt hat.
+- **Die gezeichnete Unterschrift** merkt sich die App nur, solange die Seite offen ist. Am Tablet ist sie mit „Fertig“
+  oder dem Ende der Sperrzeit weg. Bei jedem Tipp wird sie mit diesem Schritt gespeichert (PNG, höchstens 200 KB). Datum und
+  Uhrzeit setzt der Server. **Niemand kann für jemand anderen unterschreiben**, auch die Leitung nicht. Es ist eine einfache
+  elektronische Signatur.
+- **Was die Leitung kann** (wer das Fach des Pflichtdokuments nutzen darf), solange die Liste läuft: einen Schritt mit
+  Grund auf **Entfällt** setzen (und zurück), einen **Schritt nur für diese Person ergänzen**, eine Unterschrift aus
+  Versehen mit Grund **zurücknehmen** (Name und Grund bleiben im Verlauf), die Einarbeitung mit Grund **abbrechen**. **Löschen**
+  geht nur, solange noch nie jemand unterschrieben hat.
+- **Fertig** ist die Liste, sobald jeder Schritt beide Unterschriften hat oder entfällt. Ab dann lässt sie sich nicht
+  mehr ändern. Die App erstellt das PDF im Hintergrund und legt es einmal in der Akte ab. Klappt das nicht, geht nichts
+  verloren: In der Akte steht dann **PDF erstellen**. Eine laufende Liste kannst du jederzeit **drucken**; dabei wird nichts abgelegt.
+- **Überblick:** *Mitarbeitende → Unterschriften* zeigt unter „Laufende Einarbeitungen“ den Stand und wessen Unterschrift
+  fehlt. Im Menü und unter „Offen für dich“ zählt jede Liste **einmal**, nicht jeder Schritt.
+- **Ohne Zugang und ohne PIN** kann die Person nicht unterschreiben. Der Kasten in der Akte sagt das.
+- **Sperrvermerk:** Mit einem Sperrvermerk kann nur noch der Träger etwas an der Liste ändern. Unterschreiben geht für die Person
+  selbst und für die Erklärenden weiter, wie bei Dokumenten zum Unterschreiben.
+- **Wechsel in eine andere Einrichtung:** Die Liste geht mit. Wer aus der alten Einrichtung gewählt war und noch nicht
+  unterschrieben hat, muss neu gewählt werden. Gibt es in der neuen Einrichtung ein Pflichtdokument mit gleichem Namen, zählt sie
+  dafür.
+- **Auskunft und Löschen:** Die Datenauskunft der neuen Person enthält ihre Listen mit Schritten, Unterschriften und
+  Verlauf; die der Erklärenden nur die eigenen Unterschriften und den Text dieser Schritte. Nach dem Austritt gehören die
+  Listen zu „Beurteilungen und Zeugnisse“ (3 Jahre). Wird jemand gelöscht, der erklärt hat, bleibt dessen Unterschrift mit
+  dem Namen in der Liste der anderen Person stehen – wie in einem unterschriebenen PDF.
+- **Protokoll:** Starten, Ändern, Abbrechen und Löschen stehen als „Personalakte geändert“ im Zugriffsprotokoll, das
+  Drucken als „Aus der Personalakte gedruckt“. Was mit den Schritten geschah, steht im **Verlauf** der Liste.
 
 ### Probezeit und Entgeltgruppe
 
@@ -5386,7 +5441,7 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
     dem, was für die Person selbst wartet. Leitung und Träger haben auf der Seite **Dienstplan** dafür keinen Kasten,
     sondern in der Kopfzeile den Knopf **„Offen (n)“**, der dieselbe Liste seitlich öffnet (n zählt alles zusammen, was
     die Zeilen zählen). Die Liste nennt jeweils mit Zahl und Link: ungelesene Änderungen am eigenen Dienstplan, Dokumente
-    zu unterschreiben (davon überfällige), Einträge „Gelesen und verstanden“, Selbstbeurteilungen zum Ausfüllen, der
+    zu unterschreiben (davon überfällige; eine Einarbeitungs-Checkliste, bei der ein Schritt wartet, zählt als eines), Einträge „Gelesen und verstanden“, Selbstbeurteilungen zum Ausfüllen, der
     Hinweis zum Resturlaub, Rückmeldungen zu eigenen Urlaubsanträgen (der letzten 14 Tage; sobald die Person danach „Mein
     Urlaub“ geöffnet hat, verschwindet die Rückmeldung – sie steht dort dann ganz oben) und überfällige Pflichttermine
     (ein noch nie eingetragener zählt erst nach den ersten 4 Wochen der Beschäftigung). Dazu für die Zuständigen der

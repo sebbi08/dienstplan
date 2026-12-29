@@ -134,6 +134,20 @@ ein Dokument nach dem anderen unterschreiben, ohne die PIN neu einzugeben. Bist 
 ist das Tablet wieder gesperrt. Nach 3 Minuten ohne Berührung sperrt es sich von selbst; spätestens nach 10 Minuten
 musst du die PIN neu eingeben.
 
+### Einarbeitung
+
+Bist du neu bei uns, steht hier auch deine **Einarbeitung** mit allen Schritten.
+
+1. Tippe auf **„Schritte öffnen“** und dann auf **„Unterschrift zeichnen“**. Einmal zeichnen reicht für alle Schritte.
+2. Wurde dir ein Schritt erklärt, wähle unter **„Erklärt von“**, wer es war, und tippe auf **„Unterschreiben“**.
+3. Danach unterschreibt auch die andere Person. Erst dann ist der Schritt erledigt.
+
+Du musst nicht alles auf einmal machen. Deine Unterschrift ist weg, sobald du die Seite verlässt; beim nächsten Mal
+zeichnest du sie neu.
+
+Hast **du** jemandem etwas erklärt, steht hier zum Beispiel **„Einarbeitung von Lea: 3 Schritte“**. Öffne die Schritte und
+unterschreibe sie. Stimmt etwas nicht, tippe auf **„Habe ich nicht erklärt“**.
+
 ## Wissen: „Gelesen und verstanden“
 
 Unter **Meins → Dokumente**, Reiter **Wissen**, findest du Konzepte, Pläne und Texte zum Nachlesen. Bei manchen Einträgen

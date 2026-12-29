@@ -16,6 +16,7 @@ import type { SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import * as schema from '../db/schema'
 import { ServiceError } from '../lib/errors'
+import { escapeHtml } from '../lib/html'
 import { zipStream, type ZipInput } from '../lib/zip'
 import { accessActorOf, applicantSubject, childSubject, employeeSubject, infoVisitSubject, logAccess, userSubject } from './accessLog'
 import {
@@ -762,7 +763,6 @@ export function dataJson(data: CollectedExport): string {
   }, null, 2)
 }
 
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
 const cut = (text: string) => (text.length > OVERVIEW_MAX_TEXT ? `${text.slice(0, OVERVIEW_MAX_TEXT)} … (gekürzt, vollständig in „${DATA_FOLDER}“)` : text)
 const cell = (text: string) => escapeHtml(cut(text)).replace(/\n/g, '<br>')
 

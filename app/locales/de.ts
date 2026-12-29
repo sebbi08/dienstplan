@@ -2075,6 +2075,8 @@ export const de = {
       stop: 'Einarbeitung abbrechen', stopTitle: (name: string) => `„${name}“ abbrechen`, stoppedDone: 'Einarbeitung abgebrochen',
       stopHint: 'Niemand muss dann noch unterschreiben. Was schon unterschrieben ist, bleibt hier sichtbar. Weiterführen geht danach nicht mehr.',
       deleteConfirm: (name: string) => `„${name}“ löschen? Es hat noch niemand unterschrieben.`,
+      print: 'Drucken', openPdf: 'PDF öffnen', createPdf: 'PDF erstellen', pdfCreated: 'PDF abgelegt',
+      pdfMissing: 'Das PDF liegt noch nicht in der Akte. Nach der letzten Unterschrift dauert es einen Moment. Fehlt es länger, erstelle es hier.',
       reason: 'Grund', historyTitle: 'Verlauf',
       historyLine: (when: string, action: string, step: string, detail: string, by: string) =>
         `${when}: ${action}${step ? ` – ${step}` : ''}${detail ? ` (${detail})` : ''}${by ? `, ${by}` : ''}`,
@@ -2088,21 +2090,21 @@ export const de = {
       title: 'Laufende Einarbeitungen', line: (name: string, date: string) => `${name} · seit ${date}`,
       waiting: (openForPerson: number, others: { name: string; count: number }[]) => {
         const parts = [
-          openForPerson > 0 ? `Die neue Person muss noch ${openForPerson === 1 ? '1 Schritt' : `${openForPerson} Schritte`} unterschreiben.` : '',
+          openForPerson > 0 ? `${openForPerson === 1 ? '1 Schritt wartet' : `${openForPerson} Schritte warten`} auf die neue Person.` : '',
           others.length ? `Es fehlt die Unterschrift von ${others.map(other => `${other.name} (${other.count})`).join(', ')}.` : '',
         ].filter(Boolean)
-        return parts.length ? parts.join(' ') : 'Bei mindestens einem Schritt muss neu gewählt werden, wer ihn erklärt hat.'
+        return parts.join(' ')
       },
     },
     /** Meins → Zu unterschreiben, and the tablet. */
     sign: {
-      ownTitle: (name: string) => `Einarbeitung: ${name}`,
       ownHint: 'Unterschreibe einen Schritt, wenn er dir erklärt wurde. Wähle dazu, wer ihn erklärt hat. Diese Person unterschreibt danach auch.',
       otherTitle: (name: string, count: number) => `Einarbeitung von ${name}: ${count === 1 ? '1 Schritt' : `${count} Schritte`}`,
       otherHint: (name: string) => `${name} hat angegeben, dass du diese Schritte erklärt hast. Stimmt das, unterschreibe sie.`,
       showSteps: 'Schritte öffnen', hideSteps: 'Schritte schließen',
       drawHint: 'Zeichne deine Unterschrift einmal. Danach reicht ein Tipp je Schritt.', draw: 'Unterschrift zeichnen', redraw: 'Neu zeichnen',
       ready: 'Deine Unterschrift ist bereit. Sie ist weg, sobald du diese Seite verlässt.', mySignature: 'Deine gezeichnete Unterschrift',
+      simpleSignature: 'Deine gezeichnete Unterschrift ist eine einfache elektronische Signatur. Gespeichert wird sie nur bei den Schritten, die du unterschreibst.',
       explainedBy: 'Erklärt von', choosePerson: 'Person wählen', searchPerson: 'Person suchen', change: 'Andere Person wählen', chosen: 'Gespeichert',
       sign: 'Unterschreiben', decline: 'Habe ich nicht erklärt',
       declineConfirm: (name: string) => `Diesen Schritt hast du nicht erklärt? ${name} wählt dann eine andere Person.`,
@@ -3429,7 +3431,7 @@ export const de = {
     },
     periodHelp: {
       timeYears: 'Dienstplan, Stempelzeiten, Stundenkonto ohne „ausgezahlt“, Krankheitstage und Urlaubsansprüche.',
-      assessmentYears: 'Mitarbeitergespräche, Fortbildungen, Pflichttermine, Lesebestätigungen aus „Wissen“ und Teile der Personalakte.',
+      assessmentYears: 'Mitarbeitergespräche, Fortbildungen, Pflichttermine, Einarbeitungs-Checklisten, Lesebestätigungen aus „Wissen“ und Teile der Personalakte.',
       paidOvertimeYears: 'Ausgezahlte Überstunden, Vertrag, Gehalt und Unfallanzeigen. Mindestens und voreingestellt 8 Jahre (§ 147 Abs. 3 AO, § 257 Abs. 4 HGB).',
       pensionYears: 'Nur zur Information: Die App speichert dazu keine Daten.',
       bemYears: 'Ein BEM darf so viele Jahre nach seinem Ende gelöscht werden – auch bei Mitarbeitenden, die noch da sind.',
@@ -3438,7 +3440,7 @@ export const de = {
     // The full list of each period, behind „Mehr erfahren“ under the field (MoreHint).
     periodHelpMore: {
       timeYears: 'Dienstplan-Einträge mit Änderungsprotokoll, Wochenstunden, Aushilfen, Stempelzeiten, Notizen der Zeiterfassung, „im Dienst erkrankt“, Stundenkonto-Buchungen ohne „ausgezahlt“, Krankheitstage, Urlaubsansprüche mit Zusatztagen. Wochenstunden und Aushilfen bleiben so lange, damit Dienstplan und Stundenkonto der Person lesbar bleiben.',
-      assessmentYears: 'Mitarbeitergespräche mit allen Bögen (Beurteilung, Selbstbeurteilung), Fortbildungsnachweise, die Pflichttermine (Belehrung Infektionsschutz, Betriebsarzt, Erste Hilfe, Führungszeugnis, Masernnachweis, Untersuchungen nach dem Jugendarbeitsschutzgesetz), die Lesebestätigungen aus „Wissen“ und die Dokumente der Personalakte in den Fächern Bewerbung, Pflichtdokumente, Qualifikationen und Fortbildungen, Korrespondenz und Arbeitsrechtliche Maßnahmen.',
+      assessmentYears: 'Mitarbeitergespräche mit allen Bögen (Beurteilung, Selbstbeurteilung), Fortbildungsnachweise, die Pflichttermine (Belehrung Infektionsschutz, Betriebsarzt, Erste Hilfe, Führungszeugnis, Masernnachweis, Untersuchungen nach dem Jugendarbeitsschutzgesetz), die Einarbeitungs-Checklisten, Lesebestätigungen aus „Wissen“ und die Dokumente der Personalakte in den Fächern Bewerbung, Pflichtdokumente, Qualifikationen und Fortbildungen, Korrespondenz und Arbeitsrechtliche Maßnahmen.',
       paidOvertimeYears: 'Stundenkonto-Buchungen mit dem Häkchen „ausgezahlt“, die Dokumente der Personalakte in den Fächern Vertrag und Nachträge und Gehalt sowie die Unfallanzeigen mit ihren Anhängen. Mindestens und voreingestellt 8 Jahre: So lange sind Buchungsbelege seit 2025 aufzubewahren (§ 147 Abs. 3 AO, § 257 Abs. 4 HGB). Das Lohnkonto (§ 41 EStG) sowie Geschäftsbriefe und sonstige Unterlagen sind 6 Jahre aufzubewahren, Bücher und Jahresabschlüsse 10 Jahre – diese führt die App nicht.',
       bemYears: 'Ein BEM (Betriebliches Eingliederungsmanagement) mit Gesprächen, Maßnahmen und Notizen darf so viele Jahre nach seinem Ende (abgeschlossen, abgelehnt oder keine Antwort) gelöscht werden – auch bei Mitarbeitenden, die noch da sind. Ein laufendes BEM zählt ab dem Austritt. Die Frist steht auch in der Einladung.',
       maternityYears: 'Ein Eintrag zum Mutterschutz (Schwangerschaft, Schutzfristen, Beschäftigungsverbot, Stillzeit) darf so viele Jahre nach seinem Ende gelöscht werden (Ende der Schutzfrist nach der Entbindung bzw. der Stillzeit oder „Beendet am“) – auch bei Mitarbeiterinnen, die noch da sind. Ein laufender Mutterschutz zählt ab dem Austritt. § 27 Abs. 5 MuSchG verlangt 2 Jahre Aufbewahrung.',
@@ -5484,6 +5486,8 @@ export const de = {
     onboarding_step_not_found: 'Dieser Schritt wartet nicht (mehr) auf dich. Die Liste wurde neu geladen.',
     onboarding_signature_not_found: 'Diese Unterschrift gibt es nicht mehr.',
     onboarding_running: 'Für diese Person läuft schon eine Einarbeitungs-Checkliste.',
+    onboarding_not_done: 'Die Einarbeitungs-Checkliste ist noch nicht fertig.',
+    onboarding_pdf_failed: 'Das PDF konnte nicht erstellt werden. Es ist nichts verloren – versuche es später noch einmal.',
     onboarding_closed: 'Diese Einarbeitungs-Checkliste ist schon fertig oder abgebrochen. Sie lässt sich nicht mehr ändern.',
     onboarding_person_left: 'Diese Person ist ausgetreten. Eine Einarbeitung lässt sich nicht mehr starten.',
     onboarding_template_inactive: 'Diese Checkliste ist nicht mehr aktiv. Bitte wähle eine andere.',

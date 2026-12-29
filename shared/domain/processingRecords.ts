@@ -100,7 +100,7 @@ function activities(facts: PrivacyTemplateFacts): Activity[] {
       name: 'Personalakten',
       purpose: 'Durchführung und Beendigung des Arbeitsverhältnisses, Lohnabrechnung, Personalentwicklung, Arbeitsschutz.',
       subjects: 'Beschäftigte und ihre Notfallkontakte und Kinder (Kinderkrankentage).',
-      data: 'Stammdaten, Vertragsdaten, Lohn und Steuer, Qualifikationen, Pflichtdokumente, Vermerk über das erweiterte Führungszeugnis, Mitarbeitergespräche, BEM, Mutterschutz, Elternzeit, Arbeitsunfälle, Schwerbehinderung (Art. 9 DSGVO).',
+      data: 'Stammdaten, Vertragsdaten, Lohn und Steuer, Qualifikationen, Pflichtdokumente, Einarbeitungs-Checklisten mit Unterschriften, Vermerk über das erweiterte Führungszeugnis, Mitarbeitergespräche, BEM, Mutterschutz, Elternzeit, Arbeitsunfälle, Schwerbehinderung (Art. 9 DSGVO).',
       recipients: `Leitung, Träger; ${placeholder('Lohnbüro, Krankenkasse, Unfallkasse, Finanzamt')}; ${HOSTER}.`,
       retention: [
         `Beurteilungen und Gespräche: ${yearsText(r.assessmentYears)} nach dem Austritt.`,

@@ -54,6 +54,48 @@ du den Reiter „Unterschriften“ zuletzt geöffnet hast, zählt es am Reiter u
 abgelehnt“. In der Liste tragen diese Personen ein **„neu“**. Sobald du den Reiter öffnest, gilt es als gesehen – nur für
 dich: Leitung und Träger bekommen den Hinweis jeweils selbst.
 
+## Einarbeitungs-Checkliste
+
+Für neue Mitarbeitende gibt es eine Liste mit allen Schritten der Einarbeitung. Jeden Schritt unterschreiben zwei
+Personen: die neue Person und wer ihn erklärt hat.
+
+**Liste vorbereiten**
+
+1. Öffne **Mehr → Einstellungen → Mitarbeitende → Einarbeitungs-Checklisten**.
+2. Klicke auf **„Checkliste hinzufügen“** und gib ihr einen Namen.
+3. Tippe die Schritte ein – oder nutze **„Text einfügen“** oder **„Aus Datei einlesen“** (Excel oder CSV, ein Schritt je
+   Zeile).
+4. Prüfe die Liste und klicke auf **Speichern**.
+
+Du kannst mehrere Listen anlegen, zum Beispiel für Fachkräfte und für Praktikum.
+
+**Einarbeitung starten**
+
+- **Beim Anlegen** einer Person wählst du die Liste unter **„Einarbeitungs-Checkliste“**.
+- **Später** öffnest du die Person, Reiter **Nachweise**, Kasten **Pflichtdokumente**, und klickst auf **„Einarbeitung
+  starten“**.
+
+Die Person braucht einen Zugang oder eine PIN für das Kita-Tablet. Sonst kann sie nicht unterschreiben.
+
+**Den Stand sehen**
+
+Im Kasten **Pflichtdokumente** steht zum Beispiel „7 von 20 erledigt“. Mit **„Schritte zeigen“** siehst du, wer wann
+unterschrieben hat und worauf noch gewartet wird. Alle laufenden Einarbeitungen stehen unter **Mitarbeitende**, Reiter
+**„Unterschriften“**.
+
+Solange die Liste läuft, kannst du:
+
+- einen Schritt auf **„Entfällt“** setzen,
+- mit **„Schritt ergänzen“** einen Schritt nur für diese Person anlegen,
+- eine Unterschrift aus Versehen **zurücknehmen** (der Grund bleibt im Verlauf stehen),
+- die Liste **drucken** oder die **Einarbeitung abbrechen**.
+
+Ist alles erledigt, legt die App ein PDF in der Personalakte ab. Das Pflichtdokument „Einarbeitung“ ist damit vorhanden.
+Fehlt das PDF einmal, klicke auf **„PDF erstellen“**.
+
+> **Gut zu wissen:** Wer keine Einarbeitungs-Checkliste hat, dem fehlt auch nichts. Und niemand kann für jemand anderen
+> unterschreiben – auch du nicht.
+
 ## Wissen mit „Gelesen und verstanden“
 
 Unter **Dokumente → Wissen** sammelst du, was das Team nachlesen soll: Konzepte und Pläne als PDF, Links zu

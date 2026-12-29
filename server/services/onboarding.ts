@@ -11,12 +11,12 @@ import type {
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
-  employees, onboardingChecklists, onboardingLog, onboardingSignatures, onboardingSteps, requiredDocumentTypes, users,
+  employeeDocuments, employees, onboardingChecklists, onboardingLog, onboardingSignatures, onboardingSteps, requiredDocumentTypes, users,
 } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { checkedDocumentFile } from '../lib/fileSignature'
 import { checkedOnboardingSteps, listOnboardingTemplates, loadOnboardingTemplate } from './onboardingTemplates'
-import { accountName, type RequiredDocsActor } from './requiredDocuments'
+import { accountName, matchingOnboardingType, type RequiredDocsActor } from './requiredDocuments'
 import type { Signer } from './signRequests'
 
 /**
@@ -34,7 +34,9 @@ import type { Signer } from './signRequests'
  * signatures or is „entfällt“ the checklist is done and is not changed any more.
  */
 
-type Actor = Pick<RequiredDocsActor, 'id' | 'permissions'>
+/** Whoever works with the checklists in the office. */
+export type OnboardingActor = Pick<RequiredDocsActor, 'id' | 'permissions'>
+type Actor = OnboardingActor
 type ChecklistRow = typeof onboardingChecklists.$inferSelect
 type StepRow = typeof onboardingSteps.$inferSelect
 type SignRow = Pick<typeof onboardingSignatures.$inferSelect, 'stepId' | 'role' | 'name' | 'signedAt'>
@@ -172,7 +174,8 @@ export function runningOnboardings(db: Db, actor: Actor, facilityId: number, tod
     return {
       checklistId: checklist.id, employeeId: checklist.employeeId, employeeName: nameOf.get(checklist.employeeId)!, name: checklist.name,
       startedAt: checklist.startedAt, progress: onboardingProgress(own.map(step => stepState(step, signs.get(step.id)))),
-      openForPerson: states.filter(state => !state.newSigned).length,
+      openForPerson: states.filter(({ step, newSigned, explainerSigned }) => !newSigned
+        || (!explainerSigned && (step.explainerEmployeeId === null || !nameOf.has(step.explainerEmployeeId)))).length,
       waitingFor: [...waiting].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, 'de')),
     }
   }).sort((a, b) => a.employeeName.localeCompare(b.employeeName, 'de'))
@@ -206,7 +209,7 @@ export function startOnboarding(db: Db, actor: Actor, facilityId: number, employ
 }
 
 /** A checklist of the person (404 onboarding_not_found) in a folder the actor may use (403). */
-function loadChecklist(db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number): ChecklistRow {
+export function loadOnboarding(db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number): ChecklistRow {
   loadPerson(db, facilityId, employeeId)
   const row = checklistsOf(db, [employeeId]).find(entry => entry.checklist.id === checklistId)
   if (!row) throw new ServiceError(404, 'onboarding_not_found')
@@ -216,7 +219,7 @@ function loadChecklist(db: Db, actor: Actor, facilityId: number, employeeId: num
 
 /** The same, still running (409 onboarding_closed: a finished or stopped one is not changed). */
 function loadRunning(db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number): ChecklistRow {
-  const checklist = loadChecklist(db, actor, facilityId, employeeId, checklistId)
+  const checklist = loadOnboarding(db, actor, facilityId, employeeId, checklistId)
   if (checklist.status !== 'running') throw new ServiceError(409, 'onboarding_closed')
   return checklist
 }
@@ -330,12 +333,30 @@ export function stopOnboarding(
 /** Deletes a checklist started by mistake: only while nobody has signed, also not a signature taken back (409 onboarding_has_signatures). */
 export function deleteOnboarding(db: Db, actor: Actor, facilityId: number, employeeId: number, checklistId: number): void {
   db.transaction((tx) => {
-    loadChecklist(tx, actor, facilityId, employeeId, checklistId)
+    loadOnboarding(tx, actor, facilityId, employeeId, checklistId)
     const removed = tx.select({ id: onboardingLog.id }).from(onboardingLog)
       .where(and(eq(onboardingLog.checklistId, checklistId), eq(onboardingLog.action, 'signatureRemoved'))).get()
     if (signaturesOf(tx, [checklistId]).size > 0 || removed) throw new ServiceError(409, 'onboarding_has_signatures')
     tx.delete(onboardingChecklists).where(eq(onboardingChecklists.id, checklistId)).run()
   })
+}
+
+/**
+ * On a move to another facility (moveEmployeeToFacility, in its transaction) the checklists go with the person: a running
+ * one goes on there – colleagues of the old facility who were named and have not signed count as gone, so somebody is
+ * chosen anew. Its Pflichtdokument becomes the new facility's of the same name filed as a file (for a filed PDF only in
+ * the same folder, and the PDF is linked to it), else none, and it keeps its folder.
+ */
+export function moveOnboarding(tx: Db, actor: Pick<Actor, 'id'>, employeeId: number, facilityId: number, now: Date): void {
+  for (const { checklist, typeName, folder } of checklistsOf(tx, [employeeId])) {
+    const match = typeName === null ? undefined : matchingOnboardingType(tx, facilityId, typeName)
+    const type = checklist.documentId !== null && match?.folder !== folder ? undefined : match
+    tx.update(onboardingChecklists).set({ templateId: null, requiredTypeId: type?.id ?? null, folder: type?.folder ?? folder }).where(eq(onboardingChecklists.id, checklist.id)).run()
+    if (type && checklist.documentId !== null) {
+      tx.update(employeeDocuments).set({ requiredTypeId: type.id }).where(and(eq(employeeDocuments.id, checklist.documentId), eq(employeeDocuments.folder, type.folder))).run()
+    }
+    if (checklist.status === 'running') log(tx, checklist.id, now, 'moved', accountName(tx, actor.id))
+  }
 }
 
 // ---- signing --------------------------------------------------------------------

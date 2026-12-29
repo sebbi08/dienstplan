@@ -169,7 +169,7 @@ defineExpose({ reload: load })
       </li>
     </ul>
     <OnboardingSignList :base="onboardingBase" @changed="emit('changed')" @locked="onLocked" @loaded="filled => hasOnboarding = filled" />
-    <p v-if="data && (data.requests.length || hasOnboarding)" class="text-xs text-gray-500">{{ t.simpleSignature }}</p>
+    <p v-if="data && data.requests.length" class="text-xs text-gray-500">{{ t.simpleSignature }}</p>
 
     <PdfFillDialog
       v-if="signing" v-model:open="signOpen" :source="{ url: `${base}/${signing.recipientId}/file`, title: signing.title }"

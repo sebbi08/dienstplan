@@ -5,12 +5,13 @@ import type { EmployeeOnboardingDto, OnboardingChecklistDto, OnboardingStepDto }
 import { de } from '~/locales/de'
 import { formatDate, formatDateTime } from '~/utils/format'
 import { onboardingBlocks } from '~/utils/onboarding'
+import { employeeDocumentUrl } from '~/utils/personnel'
 
 /**
  * „Einarbeitungs-Checkliste“ in the box „Pflichtdokumente“ of a person: „Einarbeitung starten“ from an active Vorlage, and
  * every checklist with its progress; a click opens the steps with who signed when and the history. While it is running:
  * a step „entfällt“ (and back), a step for this person only, taking a signature back, stopping, deleting an unsigned one.
- * Nobody signs here. Nothing is shown for a person without a checklist and without a Vorlage to start.
+ * A finished one shows its filed PDF („PDF erstellen“ when it is missing), any other can be printed as it is. Nobody signs here. Nothing is shown for a person without a checklist and without a Vorlage to start.
  */
 const props = defineProps<{ employeeId: number; active: boolean }>()
 /** Starting or ending one changes what is asked for among the Pflichtdokumente. */
@@ -21,7 +22,8 @@ const confirm = useConfirm()
 const { data, refresh, execute } = useFetch<EmployeeOnboardingDto>(() => `/api/employees/${props.employeeId}/onboarding`, {
   key: `employee-onboarding-${props.employeeId}`, immediate: false, watch: false,
 })
-watch(() => props.active, (active) => { if (active && !data.value) void execute() }, { immediate: true })
+// Only in the browser: the server would send the page before the answer is there.
+watch(() => props.active, (active) => { if (import.meta.client && active && !data.value) void execute() }, { immediate: true })
 const { busy, run } = useBusyAction(async () => {
   await refresh()
   emit('changed')
@@ -77,6 +79,9 @@ async function remove(list: OnboardingChecklistDto) {
   if (!(await confirm(t.deleteConfirm(list.name), { confirmLabel: de.common.delete, danger: true }))) return
   await run(() => $fetch<unknown>(base(list.id), { method: 'DELETE' }), de.common.deleted)
 }
+
+/** The filed PDF is missing (it failed, is being made, or was deleted). */
+const createPdf = (list: OnboardingChecklistDto) => run(() => $fetch<{ documentId: number }>(`${base(list.id)}/pdf`, { method: 'POST' }), t.pdfCreated)
 
 // „Schritt ergänzen“, for this person only.
 const adding = ref<OnboardingChecklistDto | null>(null)
@@ -141,6 +146,8 @@ function openLine(step: OnboardingStepDto): string {
       <p class="text-xs text-gray-600 break-words">{{ statusLine(list) }}</p>
       <p v-if="list.status === 'running' && data.noAccess" class="rounded-md bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">{{ t.noAccess }}</p>
 
+      <p v-if="list.status === 'done' && list.documentId === null" class="rounded-md bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">{{ t.pdfMissing }}</p>
+
       <template v-if="opened.has(list.id)">
         <div v-for="(block, index) in onboardingBlocks(list.steps)" :key="index">
           <h4 v-if="block.section" class="pt-2 text-sm font-semibold text-gray-800">{{ block.section }}</h4>
@@ -186,7 +193,15 @@ function openLine(step: OnboardingStepDto): string {
         </details>
       </template>
 
-      <div v-if="list.status === 'running' || list.deletable" class="flex flex-wrap gap-1">
+      <div class="flex flex-wrap gap-1">
+        <UButton
+          v-if="list.documentId !== null" size="xs" color="neutral" variant="outline" icon="i-lucide-external-link" :label="t.openPdf"
+          :to="employeeDocumentUrl(list.documentId)" target="_blank"
+        />
+        <template v-else>
+          <UButton v-if="list.status === 'done'" size="xs" icon="i-lucide-file-check" :label="t.createPdf" :loading="busy" :disabled="busy" @click="createPdf(list)" />
+          <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t.print" :to="`${base(list.id)}/print`" external target="_blank" />
+        </template>
         <template v-if="list.status === 'running'">
           <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-plus" :label="t.addStep" :disabled="busy" @click="openAdd(list)" />
           <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-circle-stop" :label="t.stop" :disabled="busy" @click="stop(list)" />

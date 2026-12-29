@@ -292,6 +292,8 @@
   "employees/[id]/onboarding.get.ts": ["provider","admin"],
   "employees/[id]/onboarding.post.ts": ["provider","admin"],
   "employees/[id]/onboarding/[checklistId].delete.ts": ["provider","admin"],
+  "employees/[id]/onboarding/[checklistId]/pdf.post.ts": ["provider","admin"],
+  "employees/[id]/onboarding/[checklistId]/print.get.ts": ["provider","admin"],
   "employees/[id]/onboarding/[checklistId]/steps.post.ts": ["provider","admin"],
   "employees/[id]/onboarding/[checklistId]/steps/[stepId]/remove-signature.post.ts": ["provider","admin"],
   "employees/[id]/onboarding/[checklistId]/steps/[stepId]/skip.put.ts": ["provider","admin"],

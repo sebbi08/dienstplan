@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ONBOARDING_LIMITS, onboardingProgress, onboardingRows, onboardingSteps, onboardingStepsProblem, onboardingTableRows, parseOnboardingText, withoutListSign,
+  ONBOARDING_LIMITS, onboardingProgress, onboardingRows, onboardingSteps, onboardingStepsProblem, onboardingTableRows, onboardingTitle, parseOnboardingText,
+  withoutListSign,
   type OnboardingRow,
 } from '../../shared/domain/onboarding'
 
@@ -70,5 +71,12 @@ describe('Einarbeitungs-Checkliste: rows, limits, progress', () => {
   it('counts a step as done when both signed or it is „entfällt“', () => {
     const signs = (newSigned: boolean, explainerSigned: boolean, skipped = false) => ({ newSigned, explainerSigned, skipped })
     expect(onboardingProgress([signs(true, true), signs(true, false), signs(false, true), signs(false, false, true), signs(false, false)])).toEqual({ done: 2, total: 5 })
+  })
+})
+
+describe('the title of a checklist', () => {
+  it('says „Einarbeitung“ once', () => {
+    expect(onboardingTitle('Fachkräfte')).toBe('Einarbeitung: Fachkräfte')
+    expect(onboardingTitle('Einarbeitung Fachkräfte')).toBe('Einarbeitung Fachkräfte')
   })
 })

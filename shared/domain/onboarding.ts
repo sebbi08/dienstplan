@@ -202,6 +202,9 @@ export function onboardingTableRows(table: readonly (readonly string[])[]): Onbo
   return rows
 }
 
+/** „Einarbeitung: Fachkräfte“ – a name that says it already („Einarbeitung Fachkräfte“) stays as it is. */
+export const onboardingTitle = (name: string): string => (/^einarbeitung/iu.test(name) ? name : `Einarbeitung: ${name}`)
+
 // ---- state and progress ---------------------------------------------------------
 
 /** What decides a step's state: whether each side signed and whether it is „entfällt“. */

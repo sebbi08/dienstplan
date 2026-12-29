@@ -2501,7 +2501,7 @@ export interface OnboardingOverviewDto {
   name: string
   startedAt: string
   progress: OnboardingProgressDto
-  /** Steps the new person has not signed. */
+  /** Steps that wait for the new person: to sign, or to name somebody else as „erklärt von“. */
   openForPerson: number
   /** Whose signature is missing at how many steps. */
   waitingFor: { name: string; count: number }[]

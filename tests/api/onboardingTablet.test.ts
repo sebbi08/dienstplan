@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { onboardingSignatures } from '../../server/db/schema'
+import { employeeDocuments, onboardingSignatures } from '../../server/db/schema'
 import type { UploadPart } from '../../server/lib/documentHttp'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { startOnboarding } from '../../server/services/onboarding'
@@ -26,6 +26,8 @@ interface FakeEvent {
 }
 type Handler = (event: H3Event) => Promise<unknown>
 let db: Db
+const renderHtmlPdf = vi.fn(async () => Buffer.from('%PDF-1.7 test'))
+vi.stubGlobal('renderHtmlPdf', renderHtmlPdf)
 vi.stubGlobal('useDb', () => db)
 vi.stubGlobal('defineServiceHandler', (handler: unknown) => handler)
 vi.stubGlobal('requireUserSession', async (event: FakeEvent) => event.session)
@@ -110,6 +112,9 @@ describe('Einarbeitungs-Checkliste over the routes', () => {
     await call('my sign', tomsAccount, { id: step, parts: parts(null) })
     expect(db.select({ role: onboardingSignatures.role, name: onboardingSignatures.name, via: onboardingSignatures.signedVia }).from(onboardingSignatures).all())
       .toEqual([{ role: 'new', name: 'Lea Neu', via: 'tablet' }, { role: 'explainer', name: 'Tom Alt', via: 'account' }])
+    // The last signature files the PDF.
+    await vi.waitFor(() => expect(db.select({ employeeId: employeeDocuments.employeeId }).from(employeeDocuments).all()).toEqual([{ employeeId: lea }]))
+    expect(renderHtmlPdf).toHaveBeenCalledTimes(1)
   })
 
   it('refuses an account without a linked employee and the tablet\'s own account on the routes of Meins', async () => {

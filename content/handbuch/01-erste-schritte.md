@@ -78,7 +78,9 @@ Im gleichen Bereich findest du auch die **Codes** (Urlaub, Krank, Fortbildung �
    gleichmäßig auf die Arbeitstage verteilt; ab „gültig ab“ rechnet die App das Stundenkonto.
 4. Unter **„Urlaub und Stunden zum Start“** trägst du die **Urlaubstage pro Jahr** ein (den vollen Jahresanspruch),
    dazu einen **Resturlaub** und **bestehende Überstunden**, falls die Person sie mitbringt.
-5. Klicke auf **Speichern**.
+5. Hast du eine **Einarbeitungs-Checkliste** angelegt, kannst du sie hier gleich mitstarten (Kapitel
+   [Dokumente und Team](#einarbeitungs-checkliste)).
+6. Klicke auf **Speichern**.
 
 **Anteiliger Urlaub im Eintrittsjahr:** Beginnt jemand nicht am 1. Januar, rechnet die App den Urlaub für das
 Eintrittsjahr selbst aus: Jahresanspruch × volle Monate ÷ 12, aber nie weniger als der gesetzliche Mindesturlaub.

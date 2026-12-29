@@ -536,6 +536,11 @@ function logInspection(
   }).run()
 }
 
+/** The facility's Pflichtdokument „Datei“ of that name (an Einarbeitungs-Checkliste that moves with its person). */
+export function matchingOnboardingType(db: Db, facilityId: number, name: string): Pick<TypeRow, 'id' | 'folder'> | undefined {
+  return typesOf(db, facilityId).find(type => type.mode === 'file' && folded(type.name) === folded(name))
+}
+
 /**
  * On a move to another facility (moveEmployeeToFacility, in its transaction): the person's inspection records and audit
  * lines belong to the old facility's types. A record goes to an active type „nur Einsicht“ of the new facility that

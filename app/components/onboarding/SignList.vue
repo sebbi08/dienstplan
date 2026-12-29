@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onboardingTitle } from '#shared/domain/onboarding'
 import type { MyOnboardingDto, OnboardingStepDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
@@ -155,7 +156,7 @@ defineExpose({ reload: load })
   <div v-if="loadError || data?.own || data?.explained.length" class="space-y-3">
     <UAlert v-if="loadError" color="warning" variant="soft" :title="loadError" />
 
-    <div v-if="signatureShown" class="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-gray-200">
+    <div v-if="signatureShown" class="flex flex-wrap items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-gray-200">
       <template v-if="signature">
         <img :src="signature.url" :alt="t.mySignature" class="h-10 max-w-40 object-contain">
         <p class="min-w-0 flex-1 basis-40 text-sm text-gray-600">{{ t.ready }}</p>
@@ -170,7 +171,7 @@ defineExpose({ reload: load })
     <!-- The own Einarbeitung. -->
     <section v-if="data?.own" class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-gray-200">
       <div class="flex flex-wrap items-center gap-2">
-        <h2 class="min-w-0 flex-1 basis-48 text-lg font-semibold break-words">{{ t.ownTitle(data.own.name) }}</h2>
+        <h2 class="min-w-0 flex-1 basis-48 text-lg font-semibold break-words">{{ onboardingTitle(data.own.name) }}</h2>
         <UButton
           size="lg" :color="ownOpen ? 'neutral' : 'primary'" :variant="ownOpen ? 'outline' : 'solid'" :icon="ownOpen ? 'i-lucide-chevron-up' : 'i-lucide-list-checks'"
           :label="ownOpen ? t.hideSteps : t.showSteps" :aria-expanded="ownOpen" @click="ownOpen = !ownOpen"
@@ -251,6 +252,8 @@ defineExpose({ reload: load })
         </div>
       </template>
     </section>
+
+    <p v-if="signatureShown" class="text-xs text-gray-500">{{ t.simpleSignature }}</p>
 
     <PdfSignaturePad v-model:open="padOpen" @done="onDrawn" />
   </div>

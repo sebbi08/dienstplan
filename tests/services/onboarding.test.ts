@@ -155,7 +155,7 @@ describe('Einarbeitungs-Checkliste', () => {
     declineOnboardingStep(db, by(tom), ids[0], NOW)
     expect(myOnboardingCount(db, lea, TODAY)).toBe(1)
     expect(runningOnboardings(db, leitung, 1, TODAY)).toMatchObject([
-      { checklistId: id, employeeName: 'Lea Neu', openForPerson: 0, progress: { done: 0, total: 3 }, waitingFor: [{ name: 'Tom Alt', count: 2 }] },
+      { checklistId: id, employeeName: 'Lea Neu', openForPerson: 1, progress: { done: 0, total: 3 }, waitingFor: [{ name: 'Tom Alt', count: 2 }] },
     ])
     stopOnboarding(db, leitung, 1, lea, id, 'Vertrag aufgelöst', NOW)
     expect([lea, tom].map(person => myOnboardingCount(db, person, TODAY))).toEqual([0, 0])

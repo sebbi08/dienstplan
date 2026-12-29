@@ -32,7 +32,7 @@ import { employeesWithPaidOvertimeData } from './employeeDeletion'
 import { leaveExtraDaysOf } from './entitlements'
 import { assertGroup } from './groups'
 import { yearEntitlement } from './leave'
-import { startOnboarding } from './onboarding'
+import { moveOnboarding, startOnboarding } from './onboarding'
 import { loadEmployees, type EmployeeRecord } from './queries'
 import { moveRequirementRecords } from './requirements'
 import { moveInspectionRecords } from './requiredDocuments'
@@ -766,6 +766,7 @@ export function moveEmployeeToFacility(
       .where(and(eq(entries.employeeId, employeeId), eq(entries.helpFacilityId, facilityId))).run()
     moveRequirementRecords(tx, employeeId, facilityId)
     const inspectionsRemoved = moveInspectionRecords(tx, actor, employeeId, facilityId, now)
+    moveOnboarding(tx, actor, employeeId, facilityId, now)
     moveStaffTalks(tx, employeeId, facilityId)
     moveEmployeeAccidents(tx, employeeId, facilityId)
     // Bezugserzieher must belong to the child's facility: the children of the old facility lose this one.

@@ -172,6 +172,7 @@ function staff(facts: PrivacyTemplateFacts): PrivacyTemplate {
           'Vertragsdaten: Eintritt und Austritt, Arbeitszeit, Urlaubsanspruch, Qualifikation, Angaben für Lohn und Steuer.',
           'Dienstplan, Zeiterfassung (Kommen, Gehen, Pausen, Korrekturen), Urlaub und Abwesenheiten; bei Krankheit nur ein Kürzel, keine Diagnose.',
           'Qualifikationen, Fortbildungen, Pflichtdokumente und Pflichttermine (z. B. Belehrung nach § 35 IfSG); vom erweiterten Führungszeugnis nur der Vermerk der Einsichtnahme (§ 72a SGB VIII).',
+          'Nachweis der Einarbeitung: die erklärten Schritte mit Datum und Ihrer gezeichneten Unterschrift, auch wenn Sie andere einarbeiten.',
           'Mitarbeitergespräche, BEM-Verfahren, Mutterschutz und Elternzeit, Arbeitsunfälle.',
           'Ihr Zugang zur App (Benutzername, Anmeldungen) und das Zugriffsprotokoll.',
         ],
