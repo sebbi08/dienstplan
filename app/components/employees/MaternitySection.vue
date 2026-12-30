@@ -211,7 +211,7 @@ const banKindLabel = (kind: EmploymentBanKind) => t.banKinds[kind]
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h2 class="font-semibold">{{ t.title }}</h2>
-          <VisibilityBadge right="employees.sickness" />
+          <VisibilityBadge right="employees.sickness" self />
         </div>
         <p class="text-sm text-gray-500">{{ t.intro }}</p>
       </div>
@@ -235,7 +235,7 @@ const banKindLabel = (kind: EmploymentBanKind) => t.banKinds[kind]
             <UButton size="xs" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="t.remove" :disabled="busy" @click="remove(item)" />
           </div>
         </div>
-        <UAlert v-if="item.planOutdated" color="warning" variant="soft" :title="t.planOutdated" />
+        <UAlert v-if="item.planOutdated" color="warning" variant="soft" class="bg-amber-100 text-amber-900 ring-1 ring-amber-300" :title="t.planOutdated" />
         <ul class="space-y-0.5 text-gray-700">
           <li v-for="line in periodLines(item)" :key="line">{{ line }}</li>
           <li v-if="item.breastfeedingUntil">{{ t.breastfeedingLine(formatDate(item.breastfeedingUntil)) }}</li>
@@ -268,7 +268,7 @@ const banKindLabel = (kind: EmploymentBanKind) => t.banKinds[kind]
     <UModal v-model:open="formOpen" :title="editing === null ? t.add : t.editTitle">
       <template #body>
         <form class="grid gap-3" @submit.prevent="save">
-          <div><VisibilityBadge right="employees.sickness" /></div>
+          <div><VisibilityBadge right="employees.sickness" self /></div>
           <UFormField :label="t.notifiedOn" :help="t.notifiedOnHint" required>
             <DateTextInput v-model="form.notifiedOn" :label="t.notifiedOn" :max="today" required class="w-44" />
           </UFormField>

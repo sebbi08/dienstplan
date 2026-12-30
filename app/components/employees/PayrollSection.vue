@@ -83,7 +83,7 @@ const loadError = computed(() => (error.value ? errorMessage(error.value) : null
   <section class="space-y-3 rounded-lg p-4" :class="RESTRICTED_TINT">
     <div class="flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">{{ t.title }}</h2>
-      <VisibilityBadge right="employees.payroll" self />
+      <VisibilityBadge :right="['employees.payroll', 'accidents.manage']" self />
       <div v-if="payroll && !editing" class="ml-auto flex flex-wrap gap-2">
         <UButton
           v-if="maskable.length" size="xs" color="neutral" variant="outline" :icon="allShown ? 'i-lucide-eye-off' : 'i-lucide-eye'"

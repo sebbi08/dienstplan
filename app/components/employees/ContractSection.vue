@@ -120,8 +120,9 @@ function save() {
   <section class="space-y-3 rounded-lg p-4" :class="RESTRICTED_TINT">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <h2 class="font-semibold">{{ de.contract.title }}</h2>
-      <VisibilityBadge right="employees.contractView" self />
+      <VisibilityBadge :right="['employees.contractView', 'accidents.manage']" self />
     </div>
+    <p class="text-xs text-gray-500">{{ de.contract.accidentHint }}</p>
     <p v-if="!editable" class="text-sm">{{ contractSummary(contract, todayIso()) || de.contract.empty }}</p>
     <form v-else class="grid gap-3 sm:grid-cols-4 sm:items-start" @submit.prevent="save">
       <UFormField :label="de.contract.personnelNumber">
@@ -159,7 +160,7 @@ function save() {
       <UFormField :label="de.contract.probationUntil" :help="isSuggestion ? de.contract.probationSuggested : de.contract.probationUntilHint" class="sm:col-span-2 sm:col-start-1">
         <DateTextInput :model-value="form.probationUntil ?? ''" :label="de.contract.probationUntil" class="w-full sm:w-44" @update:model-value="form.probationUntil = $event || null" />
       </UFormField>
-      <p v-if="probationWarning" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 sm:col-span-2 sm:mt-6">{{ probationWarning }}</p>
+      <p v-if="probationWarning" class="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-300 sm:col-span-2 sm:mt-6">{{ probationWarning }}</p>
       <UFormField :label="de.contract.fixedTermUntil" :help="de.contract.fixedTermUntilHint" class="sm:col-span-2 sm:col-start-1">
         <DateTextInput :model-value="form.fixedTermUntil ?? ''" :label="de.contract.fixedTermUntil" class="w-full sm:w-44" @update:model-value="form.fixedTermUntil = $event || null" />
       </UFormField>

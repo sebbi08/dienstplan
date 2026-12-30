@@ -174,7 +174,7 @@ async function remove(item: LongAbsenceDto) {
             </div>
           </div>
           <!-- What the plan still holds in the period: shown as long as it holds it, nothing changes by itself. -->
-          <div v-if="hasConflicts(item)" class="space-y-2 rounded-md bg-amber-50 p-3 text-amber-900 ring-1 ring-amber-200">
+          <div v-if="hasConflicts(item)" class="space-y-2 rounded-md bg-amber-100 p-3 text-amber-900 ring-1 ring-amber-300">
             <template v-if="item.conflicts.duties.length">
               <p class="font-medium">{{ t.duties(item.conflicts.duties.length) }}</p>
               <ul class="space-y-0.5">

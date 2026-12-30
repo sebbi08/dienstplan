@@ -116,7 +116,8 @@ wieder als freier Urlaubstag, im Stundenkonto zählt die gestempelte Zeit. Im Di
   Infektionsschutz) und wann sie wieder fällig sind. Ist etwas fällig, steht es oben rot.
 - **Meins → Meine Notfallkontakte**: Hier trägst du ein, wen wir anrufen, wenn dir im Dienst etwas passiert. Der erste
   Kontakt wird zuerst angerufen. Mit dem Schalter **„Meine Notfallkontakte am Kita-Tablet zeigen“** entscheidest du
-  selbst, ob deine Kolleginnen und Kollegen sie am Tablet sehen.
+  selbst, ob deine Kolleginnen und Kollegen sie am Tablet sehen. Hellgelb mit einem **Schloss** heißt: Das sehen nur du
+  und wer die Berechtigung hat.
 
 ## Zu unterschreiben
 

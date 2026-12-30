@@ -5,11 +5,12 @@ import { visibilityLabel } from '~/utils/visibility'
 /**
  * The badge with the lock at data only some see: „Nur Leitung und Träger“, or „Nur mit Berechtigung“ once anyone else in
  * the facility has the right. `right` is the server's check on the data (several: each of them opens it); `self` when the
- * person concerned sees it too. The block around it takes RESTRICTED_TINT. Not on paper.
+ * person concerned sees it too, `own` when that person is the reader („Meine …“ pages). The block around it takes
+ * RESTRICTED_TINT. Not on paper.
  */
-const props = defineProps<{ right: VisibilityKey | VisibilityKey[]; self?: boolean }>()
+const props = defineProps<{ right: VisibilityKey | VisibilityKey[]; self?: boolean; own?: boolean }>()
 const { audience } = useVisibility()
-const label = computed(() => visibilityLabel(audience([props.right].flat()), props.self))
+const label = computed(() => visibilityLabel(audience([props.right].flat()), props.own ? 'own' : props.self ? 'withSelf' : 'only'))
 </script>
 
 <template>

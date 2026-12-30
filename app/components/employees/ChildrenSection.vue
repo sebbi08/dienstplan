@@ -64,7 +64,7 @@ async function save() {
   <section class="space-y-3 rounded-lg p-4" :class="RESTRICTED_TINT">
     <div class="flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">{{ t.title }}</h2>
-      <VisibilityBadge right="employees.personal" />
+      <VisibilityBadge :right="['employees.personal', 'employees.sickness', 'employees.contractView']" />
       <UButton
         v-if="canEdit && data && !editing" size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" class="ml-auto"
         :label="de.common.edit" @click="startEdit"

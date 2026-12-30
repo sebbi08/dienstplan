@@ -625,7 +625,7 @@ async function onTabKey(event: KeyboardEvent) {
           <div class="space-y-1 sm:col-span-4">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 class="font-semibold">{{ de.personnel.personalTitle }}</h3>
-              <VisibilityBadge right="employees.personal" self />
+              <VisibilityBadge :right="['employees.personal', 'accidents.manage']" self />
             </div>
             <p class="text-xs text-gray-500">{{ de.personnel.personalHint }}</p>
           </div>

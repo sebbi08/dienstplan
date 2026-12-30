@@ -21,3 +21,14 @@ export function useVisibility() {
   const audience = (keys: readonly VisibilityKey[]): Audience => audienceOf(leader && status.value === 'success' ? data.value : null, keys)
   return { audience }
 }
+
+/**
+ * Asks again after a save that changes who has a right (role, account, exceptions of a person): the badges on the other
+ * tabs of the same page stay mounted. Without a badge on the page nothing is asked.
+ */
+export function useVisibilityRefresh() {
+  const { user } = useUserSession()
+  return async () => {
+    if (isManager(user.value?.role)) await refreshNuxtData('visibility')
+  }
+}

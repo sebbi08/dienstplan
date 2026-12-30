@@ -36,6 +36,7 @@ const toast = useToast()
 const confirm = useConfirm()
 const run = useAction()
 const busy = ref(false)
+const refreshVisibility = useVisibilityRefresh()
 
 /** Saves the complete list of exceptions; false when the server refused it (nothing changed then). */
 async function save(overrides: UserRightsInput['overrides']): Promise<boolean> {
@@ -44,6 +45,7 @@ async function save(overrides: UserRightsInput['overrides']): Promise<boolean> {
     return await run(async () => {
       const answer = await $fetch<UserRightsDto & RightsChangeDto>(`/api/users/${props.userId}/rights`, { method: 'PUT', body: { overrides } })
       rights.value = answer
+      void refreshVisibility()
       if (answer.pulledIn.length > 0) toast.add({ title: t.pulledIn(answer.pulledIn.map(bundleTitle)), color: 'info' })
       if (answer.dropped.length > 0) toast.add({ title: t.dropped(answer.dropped.map(bundleTitle)), color: 'info' })
     }, de.common.saved)

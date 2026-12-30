@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
@@ -15,10 +16,13 @@ import {
 import { moveChildToFacility } from '../../server/services/childMoves'
 import { copyTemplate } from '../../server/services/formTemplates'
 import { listReminders } from '../../server/services/reminders'
+import { getVisibility } from '../../server/services/visibility'
 import { u1000Fields } from '../../shared/domain/accidents'
 import type { FormContent } from '../../shared/domain/forms'
+import { audienceOf } from '../../shared/domain/visibility'
 import type { AccidentFormDto, SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addGroup, addUser, asChildViewer, createTestDb, permissionsOf } from '../helpers/fixtures'
+import { badgesIn } from '../helpers/visibilityBadges'
 
 const NOW = new Date('2026-11-18T09:00:00Z')
 const LATER = new Date('2026-11-18T10:00:00Z')
@@ -317,6 +321,22 @@ describe('accident reports about an employee', () => {
     expect(getEmployeeAccident(db, manager(leitungUser), own)).toMatchObject({ right: 'edit', canDelete: true })
     deleteEmployeeAccident(db, manager(leitungUser), own)
     expect(listEmployeeAccidents(db, manager(leitungUser), anna).forms.map(item => item.id)).toEqual([byLeitung])
+  })
+
+  it('the Leitung reads what an own report is prefilled with, so the badges at these data name the right for the accidents', () => {
+    const own = createMyAccident(db, self(annaUser), { templateId: u1000Template, ...header }, NOW)
+    const form = getEmployeeAccident(db, manager(leitungUser), own)
+    // Birth date and address, health insurer, job title and „seit“.
+    expect([5, 6, 13, 24, 25].map(number => fieldAnswer(form, number)))
+      .toEqual(['1990-05-06', 'Hauptstr. 1\n12345 Musterstadt', 'AOK Musterstadt', 'Erzieher/in', '2020-08-01'])
+    for (const [path, right] of [
+      ['components/employees/PayrollSection.vue', 'employees.payroll'], ['components/employees/ContractSection.vue', 'employees.contractView'],
+      ['pages/admin/employees/[id].vue', 'employees.personal'],
+    ] as const) {
+      const badge = badgesIn(readFileSync(`app/${path}`, 'utf8')).find(use => use.rights.includes(right))!
+      expect(badge, path).toMatchObject({ rights: [right, 'accidents.manage'], self: true })
+      expect(audienceOf(getVisibility(db, leitungUser, 1), badge.rights), path).toBe('leaders')
+    }
   })
 
   it('the employee cannot set „gemeldet am“ on their own report; the Leitung can, and then the employee only reads (M2, L4)', () => {

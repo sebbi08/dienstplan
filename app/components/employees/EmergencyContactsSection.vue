@@ -106,7 +106,7 @@ const phones = (contact: EmergencyContactDto) => [
             </a>
           </div>
           <div v-if="contact.note" class="space-y-1 rounded-md px-2 py-1.5" :class="RESTRICTED_TINT">
-            <VisibilityBadge right="employees.view" self />
+            <VisibilityBadge right="employees.view" self :own="own" />
             <p class="whitespace-pre-line text-gray-700">{{ contact.note }}</p>
           </div>
           <p v-if="contact.updatedAt && contact.updatedByName" class="text-xs text-gray-400">
@@ -148,7 +148,7 @@ const phones = (contact: EmergencyContactDto) => [
           <UFormField :label="t.fields.phone" required><UInput v-model="form.phone" type="tel" maxlength="50" class="w-full" required /></UFormField>
           <UFormField :label="t.fields.phone2"><UInput v-model="form.phone2" type="tel" maxlength="50" class="w-full" /></UFormField>
           <div class="space-y-2 rounded-lg p-3 sm:col-span-2" :class="RESTRICTED_TINT">
-            <VisibilityBadge right="employees.view" self />
+            <VisibilityBadge right="employees.view" self :own="own" />
             <UFormField :label="t.fields.note" :help="own ? t.myNoteHint : undefined">
               <UTextarea v-model="form.note" :rows="2" maxlength="500" :placeholder="t.notePlaceholder" class="w-full" />
             </UFormField>

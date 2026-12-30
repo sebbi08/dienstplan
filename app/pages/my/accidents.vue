@@ -21,7 +21,7 @@ useUnsavedGuard()
     <section v-else class="rounded-lg bg-white p-4 ring-1 ring-gray-200 max-md:bg-transparent max-md:p-0 max-md:ring-0">
       <AccidentsAccidentList
         subject="employee" list-url="/api/my/accidents" form-base="/api/employee-accidents"
-        attachment-base="/api/employee-accident-attachments" print-base="/print/accidents"
+        attachment-base="/api/employee-accident-attachments" print-base="/print/accidents" own
       />
     </section>
   </div>

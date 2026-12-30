@@ -2430,7 +2430,11 @@ Voreingestellt gilt:
 
 Mitarbeiter sehen nichts davon – auch nicht ihre eigene Akte; am Tablet und auf den „Mein …“-Seiten steht nichts davon.
 Ausnahme: Füllt eine Person unter „Meine Unfälle“ ihre eigene Unfallanzeige aus, stehen dort ihr Geburtsdatum, ihre
-Anschrift, ihre Krankenkasse, ihre Tätigkeit und „In der Einrichtung seit“ schon drin.
+Anschrift, ihre Krankenkasse, ihre Tätigkeit und „In der Einrichtung seit“ schon drin. Diese Unfallanzeige lesen auch alle,
+die Unfälle der Mitarbeitenden verwalten dürfen (Grundeinstellung: Leitung und Träger) – die Leitung sieht dort also auch
+die Krankenkasse, die Tätigkeit und „In der Einrichtung seit“. In der eigenen laufenden **Einarbeitungs-Checkliste**
+(„Zu unterschreiben“, am Tablet nach der PIN) sieht die Person außerdem ihre Funktion (die Tätigkeit) und ihr
+Eintrittsdatum.
 Am Tablet bleibt der Geburtstag **ohne Jahr** als Erinnerung.
 
 - **Stammdaten:** Das Geburtsjahr steht neben Tag und Monat des Geburtstags; daneben erscheint das volle Geburtsdatum
@@ -6184,7 +6188,14 @@ Angaben, die nicht jeder sieht, der die Seite öffnet, sind **hellgelb** hinterl
 - **„Nur mit Berechtigung“**: Der Träger hat das Recht auch der Rolle Gruppenleitung oder Mitarbeiter gegeben oder einer
   Person der Einrichtung als Ausnahme. Wem, steht nicht dabei. So heißt es auch immer für alle, die nicht Leitung oder
   Träger sind, am Tablet und solange die App die Rechte noch lädt oder nicht laden konnte.
-- **„… und die Person selbst“**: Die Person, um die es geht, sieht die Angabe (oder einen Teil davon) in der App auch.
+- **„… und die Person selbst“** bzw. **„Nur die Person selbst und wer die Berechtigung hat“**: Die Person, um die es geht,
+  sieht die Angabe (oder einen Teil davon) in der App auch. Auf ihren eigenen Seiten („Meine Notfallkontakte“, „Meine
+  Unfälle“) steht dort „Nur du und wer die Berechtigung hat“, bei Leitung und Träger „Nur du, Leitung und Träger“.
+- Das Schild nennt alle, die **wenigstens einen Teil** des Kastens sehen. Darum steht bei „Lohn und Steuer“ und den
+  Vertragsangaben „Nur Leitung, Träger und die Person selbst“, obwohl die Leitung in der Grundeinstellung nur liest, was
+  in einer Unfallanzeige steht (Krankenkasse, Tätigkeit, „In der Einrichtung seit“). Der Hinweis im Kasten erklärt es.
+- **Elternzeit** unter „Längere Abwesenheit“: Wer sie im Dienstplan sieht, bestimmt die Einstellung „Elternzeit für alle
+  sichtbar anzeigen“, nicht das Schild.
 - **Kinderakte:** „Weitere freiwillige Angaben“ in den Stammdaten und bei den Bezugspersonen, „Familie“, „Bankdaten“ und
   die Notiz zu einem Elterngespräch.
 - **Mitarbeitende:** Persönliche Daten, Staatsangehörigkeit und Schwerbehinderung, Kinder, der Hinweis bei
@@ -6195,7 +6206,8 @@ Angaben, die nicht jeder sieht, der die Seite öffnet, sind **hellgelb** hinterl
 - **Ohne Schild** bleiben Dokumente, Gespräche, Elternzeit und ganze Arbeitsseiten (z. B. Einstellungen, Archiv): Dort
   hängt es vom Fach oder von der Freigabe ab, wer etwas sieht. „Vertraulich“ bei einzelnen Dokumenten und Notizen hat
   eine eigene Regel (Abschnitt 8). Gedrucktes bekommt weder Farbe noch Schild.
-- Gibst du jemandem ein Recht, ändert sich das Schild beim nächsten Öffnen der Seite.
+- Gibst du jemandem ein Recht, ändert sich das Schild beim nächsten Öffnen der Seite; änderst du es auf der Seite der
+  Person (Reiter „Zugang“), sofort auch in den anderen Reitern.
 
 ### Ausnahmen je Person
 

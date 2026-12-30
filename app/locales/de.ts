@@ -123,8 +123,10 @@ export const de = {
     only: { provider: 'Nur Träger', leaders: 'Nur Leitung und Träger', permission: 'Nur mit Berechtigung' },
     withSelf: {
       provider: 'Nur Träger und die Person selbst', leaders: 'Nur Leitung, Träger und die Person selbst',
-      permission: 'Nur mit Berechtigung und die Person selbst',
+      permission: 'Nur die Person selbst und wer die Berechtigung hat',
     },
+    // On the „Meine …“ pages: the reader is the person concerned.
+    own: { provider: 'Nur du und der Träger', leaders: 'Nur du, Leitung und Träger', permission: 'Nur du und wer die Berechtigung hat' },
   },
   nav: {
     plan: 'Dienstplan', myPlan: 'Mein Dienstplan', myLeave: 'Mein Urlaub', myRequirements: 'Meine Pflichttermine', myTalks: 'Meine Gespräche', myAccidents: 'Meine Unfälle', myEmergencyContacts: 'Meine Notfallkontakte', mySign: 'Zu unterschreiben', employees: 'Mitarbeitende',
@@ -1452,7 +1454,7 @@ export const de = {
     deleteDone: (name: string) => `${name} wurde gelöscht.`,
     birthday: 'Geburtstag', birthdayPlaceholder: 'TT.MM.', birthdayPlaceholderWithYear: 'TT.MM.JJJJ',
     birthdayHint: 'Freiwillig, ohne Jahr (TT.MM.). Steht als Erinnerung am Tablet auf der Seite „Kinder“.',
-    birthdayHintWithYear: 'Freiwillig, als TT.MM.JJJJ oder ohne Jahr als TT.MM. Am Tablet steht weiter nur der Geburtstag ohne Jahr.',
+    birthdayHintWithYear: 'Freiwillig, als TT.MM.JJJJ oder ohne Jahr als TT.MM. Am Tablet steht weiter nur der Geburtstag ohne Jahr. Das Jahr sehen nicht alle: nur wer die Berechtigung hat und die Person selbst in einer Unfallanzeige.',
     birthdayInvalid: 'Bitte als TT.MM. eingeben, z. B. 14.03.',
     birthdayInvalidWithYear: 'Bitte als TT.MM.JJJJ eingeben, z. B. 14.03.1985 – das Jahr ist freiwillig.',
     birthYearOnly: (year: number) => `Gespeichertes Geburtsjahr: ${year} – bitte Tag und Monat ergänzen`,
@@ -1578,7 +1580,7 @@ export const de = {
     myTitle: 'Meine Notfallkontakte',
     myHint: 'Wen die Kita anruft, wenn dir im Dienst etwas passiert. Der erste Kontakt wird zuerst angerufen. Du kannst sie hier selbst eintragen, ändern und sortieren. Leitung und Träger sehen sie und können sie ebenfalls ändern.',
     myNone: 'Du hast noch keine Notfallkontakte eingetragen.',
-    myNoteHint: 'Am Kita-Tablet erscheint der Hinweis nie.',
+    myNoteHint: 'Den Hinweis sehen nur Leitung, Träger und wer sonst das Recht dafür hat – am Kita-Tablet erscheint er nie.',
     lastChanged: (by: string, at: string) => `zuletzt geändert von ${by} am ${at}`,
     history: 'Änderungen',
     historyHint: 'Wer die Notfallkontakte wann geändert hat (die neuesten 50).',
@@ -1729,7 +1731,7 @@ export const de = {
     invalid: personnelInvalid,
     // Tab „Stammdaten“: personal data (employees.personal) and the sensitive block (employees.sensitive).
     personalTitle: 'Persönliche Daten',
-    personalHint: 'Die Person selbst sieht davon nur die Anschrift: Sie ist in einer eigenen Unfallanzeige vorausgefüllt.',
+    personalHint: 'Die Anschrift kann in einer Unfallanzeige vorausgefüllt sein: Dort lesen sie die Person selbst und wer Unfälle der Mitarbeitenden verwalten darf.',
     street: 'Straße und Hausnummer', postalCode: 'PLZ', city: 'Ort', phone: 'Telefon', email: 'E-Mail',
     firstName: 'Vorname', lastName: 'Nachname', gender: 'Geschlecht',
     namePartsHint: 'Aus dem Namen oben vorbelegt (getrennt am letzten Leerzeichen) – bitte einmal prüfen, z. B. bei Doppelnamen. Der Name oben wird überall angezeigt. Ändert sich der Name, ziehen Vorname und Nachname mit, solange sie nicht von Hand geändert wurden.',
@@ -1744,7 +1746,7 @@ export const de = {
     // „Lohn und Steuer“ in the tab „Vertrag & Lohn“ (employees.payroll).
     payroll: {
       title: 'Lohn und Steuer',
-      hint: 'Steuer-ID, Steuerklasse, Sozialversicherungsnummer, IBAN und Konfession sind verdeckt, bis du „anzeigen“ wählst. Die Person selbst sieht davon nur die Krankenkasse: Sie ist in einer eigenen Unfallanzeige vorausgefüllt.',
+      hint: 'Steuer-ID, Steuerklasse, Sozialversicherungsnummer, IBAN und Konfession sind verdeckt, bis du „anzeigen“ wählst. Die Krankenkasse kann in einer Unfallanzeige vorausgefüllt sein: Dort lesen sie die Person selbst und wer Unfälle der Mitarbeitenden verwalten darf.',
       taxId: 'Steuer-ID', taxClass: 'Steuerklasse', svNumber: 'Sozialversicherungsnummer', healthInsurer: 'Krankenkasse',
       iban: 'IBAN', accountHolder: 'Kontoinhaber', denomination: 'Konfession (Kirchensteuer)',
       taxClassNone: '–', empty: '–', none: 'Noch keine Angaben.',
@@ -2008,6 +2010,7 @@ export const de = {
     levelHint: (level: number, next: number | null, nextOn: string | null) =>
       `Nach Stufenjahren: Stufe ${level}` + (next !== null && nextOn ? `, Stufe ${next} ab ${nextOn}` : ' (Endstufe)'),
     useLevel: 'Diese Stufe übernehmen',
+    accidentHint: 'Tätigkeit und „In der Einrichtung seit“ können in einer Unfallanzeige vorausgefüllt sein: Dort lesen sie die Person selbst und wer Unfälle der Mitarbeitenden verwalten darf. Beides steht auch in der Einarbeitungs-Checkliste der Person.',
     hint: 'Entgeltgruppe und Stufe schlägt die App nur vor: die Gruppe nach der Tätigkeit, die Stufe nach den Jahren in der Einrichtung. Bitte mit der Personalabteilung prüfen.',
     hintMore: 'Bei der Leitung hängt die Entgeltgruppe von der Größe der Einrichtung ab. Die Stufe richtet sich nach den Jahren in der Einrichtung (seit 01.10.2024: Stufe 2 nach 1 Jahr, 3 nach 3, 4 nach 6, 5 nach 10, 6 nach 15 Jahren); angerechnete Vorerfahrung kann eine höhere Stufe ergeben. Eine Ausbildung oder ein Studium hier zählt nicht mit: Die Stufenjahre beginnen am Tag nach dem Ende. Zählt das Anerkennungsjahr als Stufe 1, ist das erste Jahr nach der Ausbildung schon Stufe 2.',
     trainingUntil: 'Ausbildung/Studium hier bis',
@@ -5193,7 +5196,7 @@ export const de = {
    */
   longAbsence: {
     title: 'Längere Abwesenheit',
-    intro: 'Wer länger fehlt, steht in dieser Zeit nicht im Dienstplan. Krankheitstage zählen von selbst. Gesundheitsdaten: Den Grund erfahren andere nicht.',
+    intro: 'Wer länger fehlt, steht in dieser Zeit nicht im Dienstplan. Krankheitstage zählen von selbst. Gesundheitsdaten: Den Grund erfahren andere nicht. Ausnahme Elternzeit: Wer sie im Dienstplan sieht, steht in den Einstellungen („Elternzeit für alle sichtbar anzeigen“).',
     introMore: 'Langzeitkrank und Kur/Reha zählen an jedem Arbeitstag der Person genau wie ein ganztägiger Eintrag „Krank“ (ohne Feiertage, auch in Schließzeiten) – für das Stundenkonto, die Krankheitstage und das BEM. Ein einzelner Eintrag „Krank“ im Zeitraum zählt nicht doppelt. Urlaub wird an diesen Tagen nicht verbraucht (§ 9 BUrlG): Schließzeiten buchen dort keinen Urlaub, und schon eingetragener Urlaub zählt nicht als genommen. Sonstiges (z. B. Sabbatical) ist unbezahlt: keine Soll-Stunden.\nWährend jeder längeren Abwesenheit (auch Mutterschutz und Elternzeit) bucht eine Schließzeit keinen Urlaub. Im Dienstplan hält nur ein eingetragener Dienst die Person im Monat – Urlaub, Schließtage oder eine Fortbildung nicht; sie stehen hier bei der Abwesenheit.\nMutterschutz/Beschäftigungsverbot und Elternzeit werden hier nicht noch einmal eingetragen: Sie kommen aus „Mutterschutz“ (sobald die Schutzfristen im Dienstplan eingetragen sind) und „Elternzeit“ und werden dort geändert.\nIm Dienstplan steht unten nur „Längere Abwesenheit: N Personen“ – sichtbar nur für die, die den Dienstplan bearbeiten; den Grund sieht nur, wer Gesundheitsdaten sehen darf, alle anderen sehen „abwesend“. 2 Wochen vor einem bekannten Ende erinnert die App an die Rückkehr.',
     loading: 'Lädt …',
     none: 'Keine längere Abwesenheit eingetragen.',

@@ -19,8 +19,9 @@ const { data: users, refresh: refreshUsers } = await useFetch<UserDto[]>('/api/u
  * a Leitung or Träger account, not for viewers who set no child rights; a Gruppenleitung's only the Träger changes).
  */
 const { data: countsOnly, refresh: refreshCountsOnly } = await useFetch<CountsOnlyStateDto>(() => `/api/employees/${props.employeeId}/counts-only`)
-// A changed or new account can change whether the setting is offered.
-const refresh = () => Promise.all([refreshUsers(), refreshCountsOnly()])
+const refreshVisibility = useVisibilityRefresh()
+// A changed or new account can change whether the setting is offered, and who has a right (the badges on the other tabs).
+const refresh = () => Promise.all([refreshUsers(), refreshCountsOnly(), refreshVisibility()])
 const run = useAction(refresh)
 /** The checkbox; saved on every change, back to the stored state when the server refuses. */
 const countsOnlyChecked = ref(false)
