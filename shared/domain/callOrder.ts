@@ -96,6 +96,10 @@ export function callPersons<T extends CallOrderContact>(
   }))
 }
 
+/** The number to call first: the first of the call order, else that of the first contact who has one; never with a contact ban; '' = none. */
+export const firstCallNumber = (contacts: readonly CallOrderContact[]): string =>
+  (callOrder(contacts).find(entry => entry.phone !== null) ?? callPersons(contacts).flatMap(person => person.phones)[0])?.number ?? ''
+
 /** The phones that already have this "Anrufen als Nr." (the hint in the dialog; saving works anyway). */
 export const phonesWithRank = <T extends CallOrderContact>(contacts: readonly T[], rank: number): { contact: T; phone: CallPhone }[] =>
   contacts.flatMap(contact => contactPhones(contact).filter(entry => entry.rank === rank).map(({ phone }) => ({ contact, phone })))

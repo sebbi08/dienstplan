@@ -188,6 +188,19 @@ describe('admission status and planned lists', () => {
       expect(phones).toEqual({ A: '0170 1', B: '03' })
     })
 
+    it('never shows the number of a person with a contact ban, but the first one of the call order, else of whoever has one', () => {
+      const id = addChild(db, 1, { lastName: 'Kind', entryDate: null })
+      const phoneOf = () => listPlanned(db, admin, TODAY).contracted.find(item => item.id === id)!.phone
+      const ban = { mayPickUp: false, contactBan: true, contactBanNote: 'Beschluss' }
+      addContact(db, admin, 1, id, contact({ ...ban, name: 'Vater', isGuardian: true, phoneMobile: '0160 999' }), TODAY, NOW)
+      expect(phoneOf()).toBe('')
+      addContact(db, admin, 1, id, contact({ name: 'Mutter ohne Telefon', isGuardian: true }), TODAY, NOW)
+      addContact(db, admin, 1, id, contact({ name: 'Nachbarin', isGuardian: false, phoneHome: '04' }), TODAY, NOW)
+      expect(phoneOf()).toBe('04')
+      addContact(db, admin, 1, id, contact({ name: 'Mutter', isGuardian: true, phoneMobile: '01', phoneWork: '03', callRankWork: 1 }), TODAY, NOW)
+      expect(phoneOf()).toBe('03')
+    })
+
     it('leaves out the other facility\'s children', () => {
       const other = addFacility(db, 'Krippe')
       addChild(db, other, { lastName: 'Fremd', entryDate: null })

@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, or } from 'drizzle-orm'
+import { firstCallNumber } from '../../shared/domain/callOrder'
 import {
   CHILD_GENDERS, ageOn, childPurgeDate, childStatus, hiddenFromViewer, nextBirthday, neverStarted, normalizedLanguages, normalizedNationalities,
   purgeDate, recordStart,
@@ -121,31 +122,23 @@ export function listPlanned(db: Db, viewer: ChildViewer, today: IsoDate): Planne
     .filter(row => childStatus(row, today) === 'planned' && !hiddenFromViewer(row, viewer.visibility, today)
       && seesGroup(viewer.groups, row.groupId))
   const ids = rows.map(row => row.id)
-  // The first contact by sort order is the one whose number is shown.
-  const firstContact = new Map<number, typeof childContacts.$inferSelect>()
-  if (ids.length > 0) {
-    for (const contact of db.select().from(childContacts).where(inArray(childContacts.childId, ids))
-      .orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all()) {
-      if (!firstContact.has(contact.childId)) firstContact.set(contact.childId, contact)
-    }
-  }
+  const contacts = ids.length === 0 ? [] : db.select().from(childContacts).where(inArray(childContacts.childId, ids))
+    .orderBy(asc(childContacts.sortOrder), asc(childContacts.id)).all()
   const careTypeNames = new Map(db.select({ id: careTypes.id, name: careTypes.name }).from(careTypes)
     .where(eq(careTypes.facilityId, facilityId)).all().map(row => [row.id, row.name]))
-  const toDto = (row: ChildRow): PlannedChildDto => {
-    const contact = firstContact.get(row.id)
-    return {
-      id: row.id,
-      lastName: row.lastName,
-      firstName: row.firstName,
-      birthDate: row.birthDate,
-      plannedStart: row.entryDate ?? row.plannedEntryDate,
-      groupId: row.groupId,
-      careTypeName: row.careTypeId === null ? null : careTypeNames.get(row.careTypeId) ?? null,
-      phone: contact?.phoneMobile || contact?.phoneHome || contact?.phoneWork || '',
-      note: row.note,
-      waitlistedOn: row.admissionStatus === 'waitlist' ? row.waitlistedOn : null,
-    }
-  }
+  const toDto = (row: ChildRow): PlannedChildDto => ({
+    id: row.id,
+    lastName: row.lastName,
+    firstName: row.firstName,
+    birthDate: row.birthDate,
+    plannedStart: row.entryDate ?? row.plannedEntryDate,
+    groupId: row.groupId,
+    careTypeName: row.careTypeId === null ? null : careTypeNames.get(row.careTypeId) ?? null,
+    // Never the number of somebody with a contact ban.
+    phone: firstCallNumber(contacts.filter(contact => contact.childId === row.id)),
+    note: row.note,
+    waitlistedOn: row.admissionStatus === 'waitlist' ? row.waitlistedOn : null,
+  })
   return {
     waitlist: rows.filter(row => row.admissionStatus === 'waitlist').map(toDto)
       .sort((a, b) => nullsLast(a.waitlistedOn, b.waitlistedOn) || byName(a, b)),

@@ -594,7 +594,7 @@ export interface PlannedChildDto {
   plannedStart: IsoDate | null
   groupId: number | null
   careTypeName: string | null
-  /** The first contact's mobile, else home, else work number; '' when there is none. */
+  /** The number to call first, never one of a person with a contact ban (see `firstCallNumber`); '' when there is none. */
   phone: string
   note: string
   waitlistedOn: IsoDate | null

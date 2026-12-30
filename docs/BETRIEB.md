@@ -657,6 +657,8 @@ Beobachtungsbogen bleibt also offen.
 - Die Übersicht **„Telefonnummern“** hat eine Spalte je Bezugsperson, geordnet nach ihrer ersten Stelle in der Liste; vor
   jeder Nummer steht ihre Stelle. Danach folgen die übrigen und ganz am Ende die Bezugspersonen mit **Kontaktverbot** –
   rot und mit „– Kontaktverbot“ hinter dem Namen. In der Anruf-Reihenfolge stehen sie nie.
+- Unter **„Vormerkungen & Verträge“** (und im Ausdruck) steht je Kind die Telefonnummer, die zuerst angerufen wird – ohne
+  Anruf-Reihenfolge die der ersten Bezugsperson mit Telefonnummer. Die Nummer einer Person mit Kontaktverbot steht dort nie.
 - **Nach dem Update** (Migration 0194) müsst ihr nichts neu eintragen: Wo ein Kind schon eine Reihenfolge hatte, hat die
   App sie auf die einzelnen Nummern verteilt, je Person zuerst mobil, dann privat, dann Arbeit – in derselben Reihenfolge
   wie vorher. Wer eine Nummer hatte, aber weder Telefonnummer noch „sorgeberechtigt“, steht jetzt nur noch in der Akte und
