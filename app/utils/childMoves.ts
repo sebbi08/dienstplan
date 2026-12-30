@@ -28,9 +28,15 @@ export function moveItemText(item: ChildMoveItem): string {
   // A label the reader may not see is not sent (confidential document, Bogen of an info visit): only what it was.
   else if (item.restricted) text += ` (${m.restricted[item.restricted]})`
   if (item.date) text += item.kind === 'plannedGroupChange' ? ` am ${formatDate(item.date)}` : ` (${formatDate(item.date)})`
+  if (item.ranges) text += `: ${rangesText(item.ranges)}`
   if (item.count !== undefined) text += ` (${m.count(item.count)})`
   if (item.hint) text += ` – ${m.hints[item.hint]}`
   return text
+}
+
+/** „02.03.2027 bis 05.03.2027, 09.03.2027“. */
+export function rangesText(ranges: NonNullable<ChildMoveItem['ranges']>): string {
+  return ranges.map(({ from, to }) => (from === to ? formatDate(from) : de.childMove.range(formatDate(from), formatDate(to)))).join(', ')
 }
 
 // The move dialog ticks per category: the documents by their document type, the Bögen by the category of their
@@ -153,11 +159,11 @@ export function entryKeysOf(selection: ChildMoveSelection): Set<MoveEntryKey> {
 }
 
 /**
- * What the dialog lists as cleared for a move on `day`: a planned group change before that day still happens in the old
- * facility, so only one from the day on is cleared.
+ * What the dialog lists as cleared for a move on `day`: a planned group change up to that day still happens in the old
+ * facility (the daily run applies it before the move), so only a later one is cleared.
  */
 export function clearedOn(items: readonly ChildMoveItem[], day: IsoDate): ChildMoveItem[] {
-  return items.filter(item => item.kind !== 'plannedGroupChange' || !item.date || item.date >= day)
+  return items.filter(item => item.kind !== 'plannedGroupChange' || !item.date || item.date > day)
 }
 
 /** Why a planned move did not work, by the error code of its last try. */

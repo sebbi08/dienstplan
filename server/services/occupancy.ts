@@ -1,4 +1,5 @@
 import { ageLimitViolations } from '../../shared/domain/ageLimits'
+import { leavingEndsMove } from '../../shared/domain/childMoves'
 import { recordStart } from '../../shared/domain/children'
 import { addDays, toIsoDate } from '../../shared/domain/dates'
 import { kitaYearLabel, kitaYearMonths, kitaYearOf } from '../../shared/domain/kitaYear'
@@ -11,7 +12,7 @@ import { ageLimitChildren, facilityAgeRules } from './ageLimits'
 import { contactForFacility, schoolNames } from './contacts'
 import { facilityCapacity } from './facilities'
 import { listGroups } from './groups'
-import { plannedMoveDays } from './plannedMoveRows'
+import { plannedMovesOf } from './plannedMoveRows'
 import { schoolDistrictMatcher } from './schoolDistricts'
 import { activeSchoolChildren, isSchoolStartDue, occupancyChildren } from './schoolChildren'
 
@@ -27,7 +28,7 @@ function groupsCapacity(groups: { capacity: number | null }[]): number | null {
  * of the groups), else with the places of the groups together when every group has some.
  *
  * A child planned to move here is named without an id (its record is in the other facility) and with that facility in
- * `comesFrom`; `hideIncoming` (the tablet) counts it without its name and facility.
+ * `comesFrom`; `hideIncoming` (the tablet) counts it without its name and facility, like one with a Sperrvermerk.
  */
 export function occupancyTable(
   db: Db, facilityId: number, startYear: number, options: { hideIncoming?: boolean } = {},
@@ -103,7 +104,7 @@ const laterDay = (day: IsoDate, other: IsoDate | null): IsoDate => (other !== nu
  * A child in a group for school children leaves the list once its school start is reached: it stays for good.
  * `leaveOn` is the leaving day „abmelden“ enters: the day before the school start, or the record's first day when that
  * is later (a child that started after its school start, or was moved in since); leaveChild refuses a day before it.
- * `withMoves` (the office) adds the day of a planned move to another facility, which „abmelden“ deletes.
+ * `leavingEndsMove`: „abmelden“ ends a planned move to another facility; `withMoves` (the office) adds the day of one.
  */
 export function upcomingSchoolChildren(
   db: Db, facilityId: number, today: IsoDate, options: { withMoves?: boolean } = {},
@@ -116,20 +117,25 @@ export function upcomingSchoolChildren(
     .filter(child => isSchoolStartDue(child, today) || (listsComing && child.schoolStart > today && child.schoolStart <= coming))
   const schools = schoolNames(db, listed.map(({ row }) => row.futureSchoolContactId))
   const districtOf = schoolDistrictMatcher(db, facilityId)
-  const moves = options.withMoves ? plannedMoveDays(db, facilityId) : new Map<number, IsoDate>()
+  const moves = plannedMovesOf(db, facilityId)
   return listed
     // The children come ordered by name; the sort is stable.
     .sort((a, b) => a.schoolStart.localeCompare(b.schoolStart))
-    .map(({ row, schoolStart, schoolGroup }) => ({
-      id: row.id,
-      name: `${row.firstName} ${row.lastName}`,
-      groupId: row.groupId,
-      schoolStart,
-      leaveOn: laterDay(addDays(schoolStart, -1), recordStart(row)),
-      pendingSchoolGroup: schoolGroup?.name ?? null,
-      futureSchool: row.futureSchoolContactId === null ? null : schools.get(row.futureSchoolContactId) ?? null,
-      futureSchoolOutOfScope: row.futureSchoolContactId !== null && !contactForFacility(db, facilityId, row.futureSchoolContactId),
-      schoolDistrict: districtOf(row),
-      ...(moves.has(row.id) && { movesOn: moves.get(row.id)! }),
-    }))
+    .map(({ row, schoolStart, schoolGroup }) => {
+      const leaveOn = laterDay(addDays(schoolStart, -1), recordStart(row))
+      const move = moves.get(row.id)
+      return {
+        id: row.id,
+        name: `${row.firstName} ${row.lastName}`,
+        groupId: row.groupId,
+        schoolStart,
+        leaveOn,
+        pendingSchoolGroup: schoolGroup?.name ?? null,
+        futureSchool: row.futureSchoolContactId === null ? null : schools.get(row.futureSchoolContactId) ?? null,
+        futureSchoolOutOfScope: row.futureSchoolContactId !== null && !contactForFacility(db, facilityId, row.futureSchoolContactId),
+        schoolDistrict: districtOf(row),
+        ...(move && options.withMoves && { movesOn: move.date }),
+        ...(move && leavingEndsMove(move, leaveOn) && { leavingEndsMove: true as const }),
+      }
+    })
 }

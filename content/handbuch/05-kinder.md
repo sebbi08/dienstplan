@@ -301,11 +301,14 @@ Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – o
 
 **Erst später verschieben:** Trage bei **„Verschieben am“** den Tag ein und klicke auf **„Verschieben planen“**. Bis dahin
 bleibt das Kind ganz normal hier, an dem Tag verschiebt die App es von selbst. Was bis dahin zu einer ganz angehakten
-Kategorie dazukommt, geht mit. In der Akte steht so lange „wechselt am …“, dort kannst du es **ändern** oder **löschen**.
+Kategorie oder einem angehakten Teil (zum Beispiel Notizen) dazukommt, geht mit. In der Akte steht so lange „wechselt am …“, dort kannst du es **ändern** oder **löschen**.
 Klappt es an dem Tag nicht, bleibt das Kind hier, und du siehst den Grund im Kasten „Erinnerungen“.
+Wird das Kind vorher abgemeldet, wird das geplante Verschieben aufgehoben. Auch das steht dort, bis du auf **„Erledigt“** klickst.
 
 Die Leitung der neuen Einrichtung sieht das Kind vorher unter **Kinder → Planung → Vormerkungen & Verträge** bei „Kommen aus einer
 anderen Einrichtung“ (nur Name, Geburtstag, Tag, Gruppe und bisherige Einrichtung). In der Belegung zählt es dort ab dem Tag.
+
+Schon eingetragene Abwesenheiten nach dem Verschiebetag gehen nicht mit. Das Protokoll nennt die Tage, trag sie in der neuen Einrichtung neu ein.
 
 Die neue Einrichtung bekommt eine **neue Akte** mit den Stammdaten und Kopien des Angehakten. Stammdaten, Kontaktverbote
 und offene Meldungen nach § 34 IfSG gehen immer mit. Betreuungsform und Bezugserzieher sind in der neuen Akte leer, die

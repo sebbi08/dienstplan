@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { leavingEndsMove } from '#shared/domain/childMoves'
 import { todayIso } from '#shared/domain/dates'
 import type { ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -30,10 +31,11 @@ const leftOn = ref(props.child.recordStart !== null && props.child.recordStart >
 
 async function leave() {
   if (!leftOn.value) return
-  // The leaving deletes a planned move after it (server: registerLeaving).
-  const drops = plannedMove.value !== null && (plannedMove.value.date > leftOn.value || (plannedMove.value.failedOn ?? '') >= leftOn.value)
+  // The leaving ends a planned move after it (server: registerLeaving); the tablet only knows that there is one.
+  const move = plannedMove.value
   const question = de.childLifecycle.confirmLeave(name.value, formatDate(leftOn.value))
-    + (drops ? de.childLifecycle.leaveDropsPlannedMove(formatDate(plannedMove.value!.date)) : '')
+    + (move && leavingEndsMove(move, leftOn.value) ? de.childLifecycle.leaveEndsPlannedMove(formatDate(move.date)) : '')
+    + (props.child.plannedMoveHint ? de.childLifecycle.leaveMayEndPlannedMove : '')
   if (await confirm(question, { confirmLabel: de.childLifecycle.leave })) {
     // A later leaving day lengthens the stay: the server names places and age limits it then takes over.
     run(() => $fetch<unknown>(`/api/children/${props.child.id}/leave`, { method: 'POST', body: { leftOn: leftOn.value } }).then(showCapacityWarnings), de.common.saved)

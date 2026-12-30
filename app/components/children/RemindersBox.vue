@@ -16,7 +16,7 @@ import { offlineHintParts } from '~/utils/offlineHints'
  * the tablet's offline stamps not taken over (checked on the time page), for whoever has the sick days right an employee
  * to offer a BEM and what a Mutterschutz case still needs (link to the employee page; „Geprüft“ ends the check of a
  * ban), for whoever sees the contract data a Probezeit ending within 4 weeks (link to the contract), for the Träger a planned move
- * to another facility that did not work. Hidden without entries; closed
+ * to another facility that did not work, or that a leaving ended („Erledigt“ removes that notice). Hidden without entries; closed
  * or open is remembered on the device.
  */
 const { data, error, refresh } = await useFetch<ReminderDto[]>('/api/children/reminders', { key: 'children-reminders' })
@@ -112,11 +112,14 @@ function textOf(entry: ReminderDto): { before: string; after: string } {
     case 'longAbsence':
       return r.longAbsence(formatDate(entry.date))
     // „‹Name› sollte am ‹dd.mm.yyyy› in „‹Einrichtung›“ wechseln. Das hat nicht geklappt: ‹Grund›“; the facility the child
-    // is in when it is not the active one (then without a link).
-    case 'plannedMove':
-      return entry.plannedMove
-        ? r.plannedMove(formatDate(entry.date), entry.plannedMove.toFacility, entry.plannedMove.fromFacility, plannedMoveFailureText(entry.plannedMove.failure))
-        : { before: '', after: '' }
+    // is in when it is not the active one (then without a link). Or „Der geplante Wechsel von … wurde aufgehoben, weil …“.
+    case 'plannedMove': {
+      const move = entry.plannedMove
+      if (!move) return { before: '', after: '' }
+      return move.ended
+        ? r.plannedMoveEnded(formatDate(entry.date), move.toFacility, move.fromFacility, formatDate(move.ended.leftOn), move.ended.auto)
+        : r.plannedMove(formatDate(entry.date), move.toFacility, move.fromFacility, plannedMoveFailureText(move.failure))
+    }
   }
 }
 
@@ -124,6 +127,12 @@ function textOf(entry: ReminderDto): { before: string; after: string } {
 async function checkBan(entry: ReminderDto) {
   if (!entry.maternity || busy.value) return
   await run(() => $fetch<{ ok: boolean }>(`/api/maternity/${entry.maternity!.caseId}/ban-check`, { method: 'PUT' }), de.common.saved)
+}
+
+/** The Träger has read that a leaving ended the planned move: the notice goes. */
+async function dismissMove(entry: ReminderDto) {
+  if (!entry.plannedMove?.ended || busy.value) return
+  await run(() => $fetch<{ ok: boolean }>(`/api/children/${entry.plannedMove!.ended!.dismissId}/planned-move`, { method: 'DELETE', query: { ended: 'true' } }), r.doneSaved)
 }
 
 /** The time page at the offline stamp's person and day, where it is checked. */
@@ -231,6 +240,10 @@ async function markDone(entry: ReminderDto) {
         <UButton
           v-if="entry.kind === 'ifsgCluster' && entry.ifsgCluster" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-phone"
           :label="r.ifsgClusterAck" :disabled="busy" @click="ackCluster(entry)"
+        />
+        <UButton
+          v-if="entry.plannedMove?.ended" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-check"
+          :label="r.done" :disabled="busy" @click="dismissMove(entry)"
         />
         <template v-if="entry.kind === 'ifsg' && entry.ifsg">
           <UButton
