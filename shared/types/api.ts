@@ -9,7 +9,7 @@ import type {
 import type { LetterChild, LetterLine, LetterTemplateLine } from '../domain/letterTexts'
 import type { OverviewColumnRef } from '../domain/childConsents'
 import type { ChildPrintSection } from '../domain/childPrint'
-import type { PlannedMoveDto } from '../domain/childMoves'
+import type { PlannedMoveDto, PlannedMoveEnd } from '../domain/childMoves'
 import type { AdmissionStatus, ChildGender, ChildStatus, ParentsStatus } from '../domain/children'
 import type { ClosureOnlyContract, ClosureOnlyLeave } from '../domain/closureOnlyLeave'
 import type { DocumentScope } from '../domain/documentTargets'
@@ -760,12 +760,13 @@ export interface ReminderDto {
   longAbsence?: { employeeId: number }
   /**
    * For a planned move that did not work (Träger): where to, the facility the child is in (null = the active one; then
-   * `childId` links to the record) and the error code of the last try; `date` is the planned day. `ended`: the child
-   * leaves on `leftOn` and the move is off (PLANNED_MOVE_ENDED); `dismissId` is the child whose notice „Erledigt“ removes.
+   * `childId` links to the record) and the error code of the last try; `date` is the planned day. `ended`: the move
+   * is off for `reason`; `day` is the leaving day, or when the child became a Vormerkung; `dismissId` is the child whose
+   * notice „Erledigt“ removes.
    */
   plannedMove?: {
     toFacility: string; fromFacility: string | null; failure: string
-    ended: { leftOn: IsoDate; auto: boolean; dismissId: number } | null
+    ended: { reason: PlannedMoveEnd; day: IsoDate; dismissId: number } | null
   }
 }
 

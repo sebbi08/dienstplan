@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import {
@@ -398,18 +398,13 @@ describe('the old record after the move', () => {
 })
 
 describe('refusals', () => {
-  it('creates and changes nothing when the new facility would deregister the child at once (409 school_start_reached)', () => {
-    const id = addChild(db, 1, { birthDate: '2020-03-01', entryDate: '2024-09-01', schoolStartDate: '2026-08-01' })
-    addDocument(id, documentTypeId(db, 1, 'Masernnachweis'), 'Impfpass')
+  it('moves a child past its school start, active or archived, into a facility with automatic leaving: it stays there', () => {
+    const active = addChild(db, 1, { birthDate: '2020-03-01', entryDate: '2024-09-01', schoolStartDate: '2026-08-01' })
+    const archived = addChild(db, 1, { birthDate: '2020-03-01', entryDate: '2024-09-01', leftOn: '2026-07-31' })
     setAutoLeave(db, krippe, true, TODAY, schoolLeavers(db, krippe, TODAY))
-    const childrenBefore = db.select().from(children).all()
-    const documentsBefore = db.select({ id: childDocuments.id }).from(childDocuments).all()
-
-    expect(errorCode(() => moveChildToFacility(db, id, krippe, NOW))).toBe('school_start_reached')
-
-    expect(db.select().from(children).all()).toEqual(childrenBefore)
-    expect(db.select({ id: childDocuments.id }).from(childDocuments).all()).toEqual(documentsBefore)
-    expect(db.select().from(childMoves).all()).toEqual([])
+    const moved = [active, archived].map(id => moveChildToFacility(db, id, krippe, NOW))
+    expect(schoolLeavers(db, krippe, TODAY)).toEqual([])
+    expect(moved.map(id => rowOf(id))).toMatchObject([{ facilityId: krippe, leftOn: null }, { facilityId: krippe, leftOn: null }])
   })
 
   it('does not move an old record again while its new record exists (409 child_already_moved); the new record moves on', () => {
@@ -536,30 +531,16 @@ describe('fix round 1', () => {
     expect(listAccidentOverview(db, addUser(db, 'traeger-kiga', 'provider'), 1, traegerOf(1), 2026, NOW)).toHaveLength(1)
   })
 
-  it('rolls back a „Sonstiges“ type created by a refused move', () => {
+  it('rolls the whole move back when it fails at the end, a „Sonstiges“ type it created included', () => {
     db.delete(documentTypes).where(eq(documentTypes.id, documentTypeId(db, krippe, 'Sonstiges'))).run()
     const own = db.insert(documentTypes).values({ facilityId: 1, name: 'Hausbesuch' }).returning({ id: documentTypes.id }).get().id
-    const id = addChild(db, 1, { birthDate: '2020-03-01', entryDate: '2024-09-01' })
+    const id = addChild(db, 1)
     addDocument(id, own, 'Bericht')
-    setAutoLeave(db, krippe, true, TODAY, schoolLeavers(db, krippe, TODAY))
-    expect(errorCode(() => moveChildToFacility(db, id, krippe, NOW))).toBe('school_start_reached')
+    const before = db.select().from(children).all()
+    db.run(sql`CREATE TRIGGER move_fails BEFORE INSERT ON child_moves BEGIN SELECT RAISE(ABORT, 'no'); END`)
+    expect(() => moveChildToFacility(db, id, krippe, NOW)).toThrow()
+    expect(db.select().from(children).all()).toEqual(before)
     expect(db.select().from(documentTypes).where(eq(documentTypes.facilityId, krippe)).all().map(type => type.name)).not.toContain('Sonstiges')
-  })
-
-  it('says when the refused child left already (its school start cannot be changed any more)', () => {
-    const active = addChild(db, 1, { birthDate: '2020-03-01', entryDate: '2024-09-01' })
-    const archived = addChild(db, 1, { birthDate: '2020-03-01', entryDate: '2024-09-01', leftOn: '2026-07-31' })
-    setAutoLeave(db, krippe, true, TODAY, schoolLeavers(db, krippe, TODAY))
-    const refusal = (id: number) => {
-      try {
-        moveChildToFacility(db, id, krippe, NOW)
-      } catch (error) {
-        return error as { code: string; details?: unknown }
-      }
-      return null
-    }
-    expect(refusal(active)).toMatchObject({ code: 'school_start_reached', details: undefined })
-    expect(refusal(archived)).toMatchObject({ code: 'school_start_reached', details: { archived: true } })
   })
 
   it('moves an archived child without its old leaving day: the new record is active, the old one keeps its day', () => {

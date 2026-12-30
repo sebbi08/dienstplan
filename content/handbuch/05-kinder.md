@@ -303,7 +303,7 @@ Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – o
 bleibt das Kind ganz normal hier, an dem Tag verschiebt die App es von selbst. Was bis dahin zu einer ganz angehakten
 Kategorie oder einem angehakten Teil (zum Beispiel Notizen) dazukommt, geht mit. In der Akte steht so lange „wechselt am …“, dort kannst du es **ändern** oder **löschen**.
 Klappt es an dem Tag nicht, bleibt das Kind hier, und du siehst den Grund im Kasten „Erinnerungen“.
-Wird das Kind vorher abgemeldet, wird das geplante Verschieben aufgehoben. Auch das steht dort, bis du auf **„Erledigt“** klickst.
+Wird das Kind vorher abgemeldet oder wieder eine Vormerkung, wird das geplante Verschieben aufgehoben. Auch das steht dort, bis du auf **„Erledigt“** klickst.
 
 Die Leitung der neuen Einrichtung sieht das Kind vorher unter **Kinder → Planung → Vormerkungen & Verträge** bei „Kommen aus einer
 anderen Einrichtung“ (nur Name, Geburtstag, Tag, Gruppe und bisherige Einrichtung). In der Belegung zählt es dort ab dem Tag.

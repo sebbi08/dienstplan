@@ -66,11 +66,6 @@ function refusedEntry(error: unknown): { date: string; movedIn: boolean; started
     : null
 }
 
-/** Whether a refusal says the child left already (school_start_reached on a move: `details.archived`). */
-function refusedArchived(error: unknown): boolean {
-  return (error as { data?: { data?: { details?: { archived?: unknown } } } } | null)?.data?.data?.details?.archived === true
-}
-
 /** „Urlaub nur an Schließtagen“: the person, the year and the days still free a refusal names, if the details carry them. */
 function closureOnlyRefusal(error: unknown): { name: string; year: number; left: number } | null {
   const details = (error as { data?: { data?: { details?: { name?: unknown; year?: unknown; left?: unknown } } } } | null)?.data?.data?.details
@@ -119,7 +114,6 @@ export function errorMessage(error: unknown): string {
   if (entry?.movedIn) return de.errors.left_on_before_move(formatDate(entry.date))
   if (entry?.started) return de.errors.left_on_before_entry_started(formatDate(entry.date))
   if (entry) return de.errors.left_on_before_entry_date(formatDate(entry.date))
-  if (code === 'school_start_reached' && refusedArchived(error)) return de.errors.school_start_reached_archived
   const cellText = code ? CELL_TEXTS[code] : undefined
   const cell = cellText ? refusedCell(error) : null
   if (cellText && cell) return cellText(cell.name, formatDayShort(cell.date, weekday(cell.date)))

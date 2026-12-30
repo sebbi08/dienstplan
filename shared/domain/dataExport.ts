@@ -305,7 +305,7 @@ export const COLUMN_LABEL_OVERRIDES: Record<string, string> = {
   'child_planned_moves.date': 'Wechsel am', 'child_planned_moves.choice': 'was mitgeht (technisch)',
   'child_planned_moves.plannedByUserId': 'geplant von', 'child_planned_moves.plannedByName': 'geplant von (Name)',
   'child_planned_moves.toGroupId': 'neue Gruppe', 'child_planned_moves.failure': 'nicht geklappt oder aufgehoben, weil (technisch)',
-  'child_planned_moves.failedOn': 'nicht geklappt am (aufgehoben: Austritt am)', 'team_meeting_participants.name': 'Name (damals)',
+  'child_planned_moves.failedOn': 'nicht geklappt am (aufgehoben: Austritt am bzw. Vormerkung seit)', 'team_meeting_participants.name': 'Name (damals)',
   'employee_emergency_consent_log.date': 'Datum der Erklärung',
   'calendar_events.visibility': 'sichtbar für', 'calendar_events.requirementTypeId': 'Pflichttermin (Art)',
   'release_snapshots.data': 'gespeicherter Plan (nur die eigene Spalte und die eigenen Dienste)',

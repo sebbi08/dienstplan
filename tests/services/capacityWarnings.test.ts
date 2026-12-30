@@ -42,9 +42,10 @@ describe('capacity warnings', () => {
   const traeger = () => addUser(db, 'traeger', 'provider')
 
   /** What a route does: the cells before, the save, the warnings for what the save added. */
-  function saving(childId: number | null, save: () => number | void, viewer: { permissions: ChildActor['permissions'] } = admin) {
+  function saving(childId: number | null, save: () => unknown, viewer: { permissions: ChildActor['permissions'] } = admin) {
     const before = capacityCells(db, 1, childId, TODAY)
-    const id = save() ?? childId!
+    const saved = save()
+    const id = typeof saved === 'number' ? saved : childId!
     return capacityWarnings(db, viewer, 1, id, before, TODAY)
   }
 

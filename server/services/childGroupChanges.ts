@@ -13,7 +13,7 @@ import type { ChildActor } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
 import { reviewListAtApply, settleDocumentReview } from './documentReview'
 import { assertGroup, isForSchoolChildren } from './groups'
-import { deletePlannedMove, endPlannedMoveAfter } from './plannedMoveRows'
+import { endPlannedMoveAfter } from './plannedMoveRows'
 // The two services call each other's functions (the school rules read the histories); neither does so while loading.
 import { guardAgainstLeaving } from './schoolChildren'
 
@@ -373,12 +373,11 @@ export function registerLeaving(db: Db, childId: number, leftOn: IsoDate, end: P
 
 /**
  * The child can have no planned change any more (it becomes a Vormerkung or moves to another facility): what is due
- * is still applied, the rest is deleted and so never applied, a planned move to another facility included. Must run inside a transaction.
+ * is still applied, the rest is deleted and so never applied. Must run inside a transaction.
  */
 export function dropPlannedChanges(db: Db, childId: number, today: IsoDate, now: Date): void {
   applyDue(db, today, now, childId)
   db.delete(childGroupChanges).where(and(eq(childGroupChanges.childId, childId), isNull(childGroupChanges.appliedAt))).run()
-  deletePlannedMove(db, childId)
 }
 
 /**

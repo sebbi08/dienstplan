@@ -86,6 +86,8 @@ watch(() => props.child?.master, () => { if (!editing.value) reset() })
 watch(editing, (value) => { if (value) reset() })
 
 const waitlisted = computed(() => form.admissionStatus === 'waitlist')
+/** Saving ends a planned move to another facility (updateChildMaster); told to whoever may see that there is one. */
+const endsPlannedMove = computed(() => waitlisted.value && !!(props.child?.plannedMove || props.child?.plannedMoveHint))
 // A waitlist entry has no entry date (the wish goes into "geplanter Eintritt") and is dated; the date is pre-filled with today.
 watch(waitlisted, (value) => {
   if (!value) return
@@ -423,7 +425,7 @@ const rows = computed<Row[]>(() => {
         <UFormField :label="f.careType"><USelect v-model="form.careTypeId" :items="careTypeItems" class="w-full" /></UFormField>
         <UFormField :label="f.address" class="sm:col-span-2"><UTextarea v-model="form.address" :rows="3" maxlength="500" class="w-full" /></UFormField>
         <UFormField :label="f.cityDistrict"><UInput v-model="form.cityDistrict" maxlength="100" autocomplete="off" class="w-full" /></UFormField>
-        <UFormField v-if="mayChooseStatus" :label="a.label"><USelect v-model="form.admissionStatus" :items="statusItems" class="w-full" /></UFormField>
+        <UFormField v-if="mayChooseStatus" :label="a.label" :help="endsPlannedMove ? de.childLifecycle.leaveEndsPlannedMoveNoDate : undefined"><USelect v-model="form.admissionStatus" :items="statusItems" class="w-full" /></UFormField>
         <UFormField v-else :label="a.label"><p class="py-1.5 text-sm">{{ form.admissionStatus === 'waitlist' ? a.waitlist : a.contract }}</p></UFormField>
         <UFormField v-if="waitlisted" :label="a.waitlistedOn"><DateTextInput :label="a.waitlistedOn" v-model="form.waitlistedOn" class="w-full" /></UFormField>
         <UFormField :label="f.entryDate"><DateTextInput :label="f.entryDate" v-model="form.entryDate" :disabled="waitlisted" class="w-full" /></UFormField>

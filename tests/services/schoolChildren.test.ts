@@ -1213,22 +1213,29 @@ describe('automatic leaving of school children', () => {
     /** School start 1 September 2026: reached on 13 October 2026. */
     const reached = (overrides: Parameters<typeof addChild>[2] = {}) => schoolChild({ birthDate: '2020-03-01', ...overrides })
 
-    it('refuses a child whose school start is reached when the target deregisters automatically, and changes nothing', () => {
-      const id = reached()
+    it('never takes a child that came there on or after its school start: it leaves by hand', () => {
       switchOn(krippe)
+      const moved = move(reached())
+      // Its school start was 1 September, so the leaving day would lie before it came.
+      expect(schoolLeavers(db, krippe, TODAY)).toEqual([])
+      expect(leaveSchoolChildren(db, '2028-09-01')).toBe(0)
+      // An edit of its record is not refused either, and its leaving can be taken back without a new school start.
+      const { master } = getChild(db, { ...admin, facilityId: krippe }, moved, TODAY, NOW)
+      expect(errorCode(() => updateChildMaster(db, admin, krippe, moved, { ...master, note: 'x' }, TODAY, NOW))).toBeNull()
+      leaveChild(db, krippe, moved, '2026-12-31', TODAY)
+      expect(leftOn(moved)).toBe('2026-12-31')
+      unleaveChild(db, krippe, moved, TODAY)
+      expect(leftOn(moved)).toBeNull()
+    })
 
-      try {
-        move(id)
-        expect.unreachable()
-      }
-      catch (error) {
-        expect(error).toMatchObject({ statusCode: 409, code: 'school_start_reached' })
-      }
-
-      expect(row(id)).toMatchObject({ facilityId: 1, groupId: bears, leftOn: null })
-      expect(history(id)).toEqual([[null, bears, true]])
-      // Without the refusal the next run there would have taken it.
-      expect(leaveSchoolChildren(db, TODAY)).toBe(0)
+    it('leaves out such a child when the switch comes later, so its months there stay counted', () => {
+      const moved = move(reached())
+      const stay = () => occupancyChildren(db, krippe).children.find(child => child.id === moved)
+      expect(stay()).toMatchObject({ start: TODAY, end: null })
+      expect(schoolLeavers(db, krippe, '2027-04-01')).toEqual([])
+      switchOn(krippe, '2027-04-01')
+      expect(leftOn(moved)).toBeNull()
+      expect(stay()).toMatchObject({ start: TODAY, end: null })
     })
 
     it('moves it when the target does not deregister automatically, whatever the facility it comes from does', () => {
@@ -1240,38 +1247,28 @@ describe('automatic leaving of school children', () => {
       expect(row(move(other))).toMatchObject({ facilityId: krippe, groupId: null, leftOn: null })
     })
 
-    it('moves a child whose school start is still to come, until the day before it', () => {
-      const id = schoolChild()
-      const late = schoolChild()
+    it('takes a child that came before its school start, the day before it included, but none that came on it', () => {
+      const [early, onTheDay] = [schoolChild(), schoolChild()]
       switchOn(krippe)
-
-      expect(row(move(id, DAY_BEFORE)).facilityId).toBe(krippe)
-      expect(errorCode(() => move(late, SCHOOL_START))).toBe('school_start_reached')
-      expect(row(late)).toMatchObject({ facilityId: 1, leftOn: null })
+      const before = move(early, DAY_BEFORE)
+      const after = move(onTheDay, SCHOOL_START)
+      expect(leaveSchoolChildren(db, SCHOOL_START)).toBe(1)
+      expect([before, after].map(leftOn)).toEqual([DAY_BEFORE, null])
     })
 
     it('judges by the manual school start and by the cutoff of the target facility', () => {
       // Born 1 July 2020: school start 2027 with the cutoff 30 June, 2026 (reached) with the cutoff 1 July.
-      const deferred = reached({ schoolStartDate: '2027-09-01' })
-      const byCutoff = schoolChild({ birthDate: '2020-07-01' })
+      const deferred = move(reached({ schoolStartDate: '2027-09-01' }))
+      const byCutoff = move(schoolChild({ birthDate: '2020-07-01' }))
       setSchoolCutoff(db, krippe, { cutoffMonth: 7, cutoffDay: 1, ageYears: 6 })
       switchOn(krippe)
-
-      expect(row(move(deferred)).facilityId).toBe(krippe)
-      expect(errorCode(() => move(byCutoff))).toBe('school_start_reached')
-
-      // The other way round: reached by the cutoff of the facility it leaves, not by the target's.
-      setSchoolCutoff(db, krippe, { cutoffMonth: 6, cutoffDay: 30, ageYears: 6 })
-      setSchoolCutoff(db, 1, { cutoffMonth: 7, cutoffDay: 1, ageYears: 6 })
-      switchOn(krippe)
-      expect(row(move(byCutoff))).toMatchObject({ facilityId: krippe, leftOn: null })
-      expect(leaveSchoolChildren(db, TODAY)).toBe(0)
+      expect(leaveSchoolChildren(db, SCHOOL_START)).toBe(1)
+      expect([deferred, byCutoff].map(leftOn)).toEqual([DAY_BEFORE, null])
     })
 
     it('moves a Vormerkung and a child with a leaving day: the automatic leaving never takes them', () => {
       const waitlisted = reached({ admissionStatus: 'waitlist', entryDate: null })
       const leaving = reached({ leftOn: '2026-12-31' })
-      const archived = reached({ leftOn: '2026-07-31' })
       switchOn(krippe)
 
       const moved = [waitlisted, leaving].map(id => move(id))
@@ -1281,10 +1278,6 @@ describe('automatic leaving of school children', () => {
       expect(moved.map(leftOn)).toEqual([null, '2026-12-31'])
       // The old records left the day before the move.
       expect([waitlisted, leaving].map(leftOn)).toEqual(['2026-10-12', '2026-10-12'])
-      // A child that left already starts there without its old leaving day, so the automatic leaving would take it at
-      // once: refused, its record keeps its earlier leaving day.
-      expect(errorCode(() => move(archived))).toBe('school_start_reached')
-      expect(leftOn(archived)).toBe('2026-07-31')
     })
 
     it('moves a child the automatic leaving there would not take: not started yet, or passed over on purpose', () => {
@@ -1300,20 +1293,6 @@ describe('automatic leaving of school children', () => {
       expect(schoolLeavers(db, krippe, TODAY)).toEqual([])
       expect(leaveSchoolChildren(db, TODAY)).toBe(0)
       expect(moved.map(leftOn)).toEqual([null, null, null])
-    })
-
-    it('refuses exactly the children the next run there would deregister, and rolls the whole move back', () => {
-      const taken = reached()
-      const mice = addGroup(db, 1, 'Mäuse')
-      planGroupChange(db, admin, 1, taken, change(mice, '2027-01-15'), TODAY, NOW)
-      switchOn(krippe)
-
-      expect(errorCode(() => move(taken))).toBe('school_start_reached')
-
-      // Nothing of the move is left: facility, group, history and the planned change are as before.
-      expect(row(taken)).toMatchObject({ facilityId: 1, groupId: bears })
-      expect(history(taken)).toEqual([[null, bears, true], ['2027-01-15', mice, false]])
-      expect(schoolLeavers(db, krippe, TODAY)).toEqual([])
     })
 
     it('still does nothing for a child that is already there', () => {

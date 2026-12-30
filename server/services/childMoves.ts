@@ -271,9 +271,8 @@ export function moveActorOf(db: Db, user: Pick<SessionUser, 'id' | 'username' | 
  * note gets „In ‹neue Einrichtung› gewechselt am …“. From then on it is a child who left: in the archive, deleted after
  * the retention period.
  *
- * A child is not moved into a facility that deregisters school children automatically when the next run there would
- * deregister the new record at once (409 school_start_reached, nothing is created or changed; `details.archived` for a
- * child that left already, whose school start cannot be changed any more).
+ * The automatic leaving of a facility never takes a child that came on or after its school start (`schoolLeavers`), so a
+ * move into one that deregisters school children is not refused for it.
  *
  * A planned move of the child is gone with any move. The daily run applies a planned one with `choice` (read against the
  * record as it is now) and `today`, the run's one day.
@@ -391,12 +390,6 @@ export function moveChildToFacility(
     }).where(eq(children.id, childId)).run()
     registerLeaving(tx, childId, leftOn)
     deletePlannedMove(tx, childId)
-
-    // Judged on the new record as it is there now; refusing rolls the whole move back.
-    // An archived source cannot get a new school start (its record is read-only): the refusal says so (`details.archived`).
-    if (leavesAtNextRun(tx, targetFacilityId, newId, today)) {
-      throw new ServiceError(409, 'school_start_reached', childStatus(source, today) === 'archived' ? { archived: true } : undefined)
-    }
 
     const protocol = protocolOf(found, ticked, takes, found.cleared, groupId !== null)
     tx.insert(childMoves).values({

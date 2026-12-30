@@ -49,9 +49,7 @@ describe('the text of a failed API call', () => {
     expect(errorMessage(failed('left_on_before_entry', { entryDate: '2026-10-01', movedIn: true, started: true })))
       .toBe('Das Austrittsdatum darf nicht vor dem Beginn in dieser Einrichtung (01.10.2026) liegen.')
   })
-  it('has its own text for a move refused because a child that left already reached its school start', () => {
-    expect(errorMessage(failed('school_start_reached', { archived: true }))).toBe(de.errors.school_start_reached_archived)
-    expect(errorMessage(failed('school_start_reached'))).toBe(de.errors.school_start_reached)
+  it('has its own text for a child that has attendance already', () => {
     expect(errorMessage(failed('child_has_attendance'))).toBe('Für dieses Kind gibt es schon Anwesenheiten – prüfe das Eintrittsdatum.')
   })
   it('keeps the plain texts and the generic one', () => {

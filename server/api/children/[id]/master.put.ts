@@ -17,8 +17,10 @@ export default defineServiceHandler(async (event) => {
   const today = todayIso()
   const before = capacityCells(db, actor.facilityId, id, today)
   const ageBefore = ageLimitCells(db, actor.facilityId, id, today)
-  updateChildMaster(db, actor, actor.facilityId, id, body, today)
-  logAccess(db, actor, { action: 'child.change', subject: childSubject(db, id), detail: 'Stammdaten' })
+  const endsMove = updateChildMaster(db, actor, actor.facilityId, id, body, today)
+  const subject = childSubject(db, id)
+  logAccess(db, actor, { action: 'child.change', subject, detail: 'Stammdaten' })
+  if (endsMove) logAccess(db, actor, { action: 'child.change', subject, detail: 'Geplantes Verschieben aufgehoben (wieder Vormerkung)', always: true })
   return {
     ok: true,
     capacityWarnings: capacityWarnings(db, actor, actor.facilityId, id, before, today),

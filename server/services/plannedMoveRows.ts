@@ -12,7 +12,7 @@ import type { ChildRow } from '../lib/childRecord'
 
 export type PlannedMoveRow = typeof childPlannedMoves.$inferSelect
 
-/** A plan that is still to be done; one ended by a leaving is only a notice for the Träger (PLANNED_MOVE_ENDED). */
+/** A plan that is still to be done; an ended one is only a notice for the Träger (PLANNED_MOVE_ENDED). */
 export const isLiveMove = or(isNull(childPlannedMoves.failure), notInArray(childPlannedMoves.failure, [...PLANNED_MOVE_ENDED]))
 
 /**
@@ -22,13 +22,6 @@ export const isLiveMove = or(isNull(childPlannedMoves.failure), notInArray(child
  */
 export function effectiveMoveDay(row: Pick<PlannedMoveRow, 'date' | 'failedOn'>): IsoDate {
   return row.failedOn !== null && row.failedOn >= row.date ? addDays(row.failedOn, 1) : row.date
-}
-
-/** The children of the facility who are planned to move away, each with the first day in the new facility. */
-export function outgoingMoveDays(db: Db, facilityId: number): Map<number, IsoDate> {
-  const rows = db.select({ move: childPlannedMoves }).from(childPlannedMoves)
-    .innerJoin(children, eq(children.id, childPlannedMoves.childId)).where(and(eq(children.facilityId, facilityId), isLiveMove)).all()
-  return new Map(rows.map(({ move }) => [move.childId, effectiveMoveDay(move)]))
 }
 
 /** The planned move of each of the facility's children who has one, by child: the planned day itself and the last refused try. */
@@ -62,7 +55,7 @@ export function incomingMoves(db: Db, facilityId: number): IncomingMove[] {
     }))
 }
 
-/** The child has no planned move any more: it was moved, it became a Vormerkung, or the Träger deleted it. */
+/** The child has no planned move any more: it was moved, or the Träger deleted it. */
 export function deletePlannedMove(db: Db, childId: number): boolean {
   return db.delete(childPlannedMoves).where(eq(childPlannedMoves.childId, childId)).run().changes > 0
 }
@@ -73,7 +66,11 @@ export function deletePlannedMove(db: Db, childId: number): boolean {
  */
 export function endPlannedMoveAfter(db: Db, childId: number, leftOn: IsoDate, end: PlannedMoveEnd): boolean {
   const row = db.select().from(childPlannedMoves).where(and(eq(childPlannedMoves.childId, childId), isLiveMove)).get()
-  if (!row || !leavingEndsMove(row, leftOn)) return false
-  db.update(childPlannedMoves).set({ failure: end, failedOn: leftOn }).where(eq(childPlannedMoves.id, row.id)).run()
-  return true
+  return row !== undefined && leavingEndsMove(row, leftOn) && endPlannedMove(db, childId, end, leftOn)
+}
+
+/** Ends the child's planned move for `end` as of `day` (see PLANNED_MOVE_ENDED). Returns whether there was one (the caller logs it). */
+export function endPlannedMove(db: Db, childId: number, end: PlannedMoveEnd, day: IsoDate): boolean {
+  return db.update(childPlannedMoves).set({ failure: end, failedOn: day })
+    .where(and(eq(childPlannedMoves.childId, childId), isLiveMove)).run().changes > 0
 }

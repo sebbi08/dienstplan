@@ -1037,10 +1037,12 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
     Tablet ohne Tag und Einrichtung). Der Träger liest es im Kasten „Erinnerungen“, bis er auf **„Erledigt“** klickt oder
     neu plant. Dasselbe passiert, wenn das Verschieben nicht klappt und das Kind inzwischen abgemeldet ist. Wird die
     Abmeldung zurückgenommen, kommt das geplante Verschieben **nicht** von selbst zurück – bitte neu planen.
+  - Macht die Leitung aus einem Kind, das noch nicht angefangen hat, wieder eine **Vormerkung**, wird das geplante
+    Verschieben genauso aufgehoben: mit Hinweis im Formular, im Zugriffsprotokoll und beim Träger in „Erinnerungen“.
   - Meldet die alte Einrichtung Schulkinder automatisch ab, wartet die Abmeldung auf ein Verschieben, das spätestens für
     den Schulstart geplant ist: Klappt es an dem Tag nicht, bleibt das Kind da, bis es klappt. Löschen lässt sich ein
     solches Verschieben dann nur, wenn das Kind dadurch nicht sofort abgemeldet würde (zuerst den voraussichtlichen
-    Schulstart ändern oder die automatische Abmeldung ausschalten).
+    Schulstart ändern oder die automatische Abmeldung ausschalten; geht das Kind wirklich, von Hand abmelden).
   - Ein geplanter Gruppenwechsel **bis zu dem Tag** (auch am Tag selbst) findet noch in der alten Einrichtung statt, ein
     späterer entfällt.
   - **Hat es nicht geklappt** (z. B. weil das Kind noch eingestempelt war), bleibt das Kind in der alten Einrichtung. Der
@@ -1079,8 +1081,8 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   hat – siehe oben). Ein **Austrittsdatum** der alten Akte geht nur mit, wenn es nicht vor dem Beginn der neuen
   Akte liegt (Verschiebetag bzw. ein späterer Eintritt) – z. B. „wechselt jetzt, geht im Sommer“. Ein früheres
   Austrittsdatum (das Kind war schon abgemeldet) geht nicht mit: Sonst wäre die neue Akte sofort archiviert und
-  schreibgeschützt. Die neue Akte ist dann aktiv (bzw. geplant) und lässt sich bearbeiten. Meldet die Ziel-Einrichtung
-  Schulkinder automatisch ab und ist der Schulstart erreicht, wird ein solches Verschieben abgelehnt (siehe unten).
+  schreibgeschützt. Die neue Akte ist dann aktiv (bzw. geplant) und lässt sich bearbeiten. Das gilt auch, wenn
+  der Schulstart schon erreicht ist (siehe Abschnitt 9, automatische Abmeldung).
   Notizen, Elterngespräche und Unfallberichte verlieren die Verknüpfung zu Mitarbeitenden der alten
   Einrichtung (die Namen bleiben). Eine künftige Schule geht nur mit, wenn sie ein Kontakt des Trägers für die neue
   Einrichtung ist.
@@ -1115,7 +1117,7 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   der Akte sehen; die anderen lesen „Dokument (vertraulich)“ bzw. „Bogen (Infogespräch)“. Die Zeile mit den
   vertraulichen Notizen sieht nur, wer „Vertrauliches öffnen“ hat (die anderen lesen nur die übrigen Notizen mit ihrer
   Anzahl). Eine offene IfSG-Meldung steht dort ohne die Krankheit. Ist auch die zweite der beiden Akten gelöscht, wird das Protokoll mit ihr gelöscht.
-- Wird das Verschieben abgelehnt (z. B. Schulstart schon erreicht, siehe Abschnitt 9), wird nichts angelegt und nichts
+- Wird das Verschieben abgelehnt (z. B. weil das Kind noch eingestempelt ist), wird nichts angelegt und nichts
   geändert.
 - **Vor diesem Update verschobene Kinder** haben nur ihre eine Akte in der neuen Einrichtung und kein Protokoll.
 
@@ -1317,8 +1319,13 @@ nur, wenn jede Gruppe Plätze hat. Der Ausdruck der Belegung zeigt dasselbe.
   Versuch). Bei den Namen steht dann „kommt aus ‹Einrichtung›“ (am
   Tablet ohne den Namen). Das gilt auch für Höchstzahl, Altersgrenzen und Personalschlüssel; dort zählt das Kind „ohne
   Betreuungsform“, bis sie in der neuen Akte steht.
-  Kommt ein Kind erst **am oder nach seinem Schulstart** (z. B. ein Hortkind), zählt es in der neuen Einrichtung ohne
-  Enddatum, „ohne Gruppe“, bis dort eine Gruppe gewählt ist, und bis es abgemeldet wird.
+  Wartet ein Kind auf sein geplantes Verschieben, zählt die alte Einrichtung es bis zum Tag davor – auch wenn sein
+  Schulstart inzwischen vorbei ist. Ausnahme: Ist dort die automatische Abmeldung eingeschaltet und das Verschieben erst
+  **nach** dem Schulstart geplant, zählt es nur bis zum Tag vor dem Schulstart, weil es dann abgemeldet und das
+  Verschieben aufgehoben wird.
+  Wird ein Kind erst **am oder nach seinem Schulstart** verschoben (z. B. ein Hortkind), zählt es in der neuen Einrichtung ohne
+  Enddatum, „ohne Gruppe“, bis dort eine Gruppe gewählt ist, und bis es abgemeldet wird. Ein **Eintritt** am oder nach
+  dem Schulstart steht dagegen wie sonst unter „bitte prüfen“ (meist ein Tippfehler).
   Kinder, die vor diesem Update verschoben wurden, haben nur ihre eine Akte: Sie zählen wie bisher nur in der neuen
   Einrichtung ab dem Verschiebetag.
 
@@ -1413,7 +1420,9 @@ markiert, bis jemand sie durchsieht und bestätigt. Alle offenen Fälle stehen i
 - Danach bekommen alle Schulkinder am 1. September den Austritt 31. August und kommen ins Archiv.
   Ab dann läuft die Löschfrist (siehe Abschnitt 8).
 - **Nicht abgemeldet** werden Kinder mit späterem, von Hand eingetragenem Schulstart, Kinder, die erst am oder
-  nach ihrem Schulstart aufgenommen wurden, und Kinder, die in einer Gruppe „für Schulkinder“ sind oder dorthin
+  nach ihrem Schulstart aufgenommen **oder hierher verschoben** wurden (sonst läge der Austritt vor ihrem ersten Tag
+  hier – das gilt auch, wenn der Schalter erst später eingeschaltet wird), und Kinder, die in einer Gruppe „für
+  Schulkinder“ sind oder dorthin
   wechseln. Diese meldest du bei Bedarf von Hand ab. Der Knopf in der Liste „Schulkinder zum 1.9.“ meldet zum Tag
   vor dem Schulstart ab („zum 31.8. abmelden“) – oder, wenn die Akte erst danach beginnt (Kind später aufgenommen oder
   hierher verschoben), zu ihrem ersten Tag; der Knopf nennt dann dieses Datum („zum ‹TT.MM.› abmelden“).
@@ -1433,9 +1442,8 @@ wird:
   Vormerkung einen Vertrag oder löschst den geplanten Wechsel in eine Gruppe „für Schulkinder“. Die App sagt
   dann, was zu tun ist: einen späteren voraussichtlichen Schulstart eintragen oder die automatische Abmeldung
   ausschalten. Soll das Kind wirklich gehen, melde es von Hand ab.
-- **Verschieben in eine andere Einrichtung wird abgelehnt**, wenn die Ziel-Einrichtung automatisch abmeldet
-  und das Kind dort sofort abgemeldet würde (Schulstart schon erreicht). Passe zuerst den voraussichtlichen
-  Schulstart an oder schalte dort die automatische Abmeldung aus.
+- **Verschieben in eine Einrichtung, die automatisch abmeldet,** geht auch, wenn der Schulstart schon erreicht ist. Die
+  automatische Abmeldung dort nimmt das Kind dann nicht mit: Die Leitung trägt seinen Austritt von Hand ein, wenn es geht.
 - **Abmeldung zurücknehmen:** Ist der Schulstart des Kindes schon erreicht, fragt die App nach einem neuen
   voraussichtlichen Schulstart in der Zukunft. Sonst würde das Kind gleich wieder abgemeldet. Ist der Schalter
   ausgeschaltet, nimmst du die Abmeldung ohne diese Angabe zurück.
@@ -3603,7 +3611,8 @@ Die Einträge stehen in dieser Reihenfolge: überfällig, heute, dann nach Datum
   Jahr und ohne Alter. Ausgeschiedene Mitarbeiter stehen nicht da.
 - **Abschied**: „Lena Muster verlässt uns am 31.07.“ – für Kinder mit eingetragenem Austritt und, wenn die
   automatische Abmeldung der Schulkinder eingeschaltet ist, für die Kinder, die sie abmelden wird. Ein Wechsel in
-  eine andere Einrichtung geschieht in der App sofort und gibt keine Erinnerung.
+  eine andere Einrichtung gibt keine solche Erinnerung (ein geplanter, der nicht klappt oder aufgehoben wird, steht beim
+  Träger, siehe Abschnitt „Kind in andere Einrichtung verschieben“).
 - **Jetzt löschbar** (nur der Träger, nicht am Tablet): „3 Einträge dürfen gelöscht werden“, solange auf der Seite
   **Mehr → Datenschutz & Löschen** etwas aus irgendeiner Einrichtung löschbar ist; der Text führt dorthin (Abschnitt 15).
 - **BEM anbieten** (wer das Recht für die Krankheitstage hat, also Leitung und Träger; nicht am Tablet, nie über sich

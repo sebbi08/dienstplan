@@ -16,7 +16,7 @@ import { offlineHintParts } from '~/utils/offlineHints'
  * the tablet's offline stamps not taken over (checked on the time page), for whoever has the sick days right an employee
  * to offer a BEM and what a Mutterschutz case still needs (link to the employee page; „Geprüft“ ends the check of a
  * ban), for whoever sees the contract data a Probezeit ending within 4 weeks (link to the contract), for the Träger a planned move
- * to another facility that did not work, or that a leaving ended („Erledigt“ removes that notice). Hidden without entries; closed
+ * to another facility that did not work, or that was ended („Erledigt“ removes that notice). Hidden without entries; closed
  * or open is remembered on the device.
  */
 const { data, error, refresh } = await useFetch<ReminderDto[]>('/api/children/reminders', { key: 'children-reminders' })
@@ -117,7 +117,7 @@ function textOf(entry: ReminderDto): { before: string; after: string } {
       const move = entry.plannedMove
       if (!move) return { before: '', after: '' }
       return move.ended
-        ? r.plannedMoveEnded(formatDate(entry.date), move.toFacility, move.fromFacility, formatDate(move.ended.leftOn), move.ended.auto)
+        ? r.plannedMoveEnded(formatDate(entry.date), move.toFacility, move.fromFacility, move.ended.reason, formatDate(move.ended.day))
         : r.plannedMove(formatDate(entry.date), move.toFacility, move.fromFacility, plannedMoveFailureText(move.failure))
     }
   }
@@ -129,7 +129,7 @@ async function checkBan(entry: ReminderDto) {
   await run(() => $fetch<{ ok: boolean }>(`/api/maternity/${entry.maternity!.caseId}/ban-check`, { method: 'PUT' }), de.common.saved)
 }
 
-/** The Träger has read that a leaving ended the planned move: the notice goes. */
+/** The Träger has read that the planned move was ended: the notice goes. */
 async function dismissMove(entry: ReminderDto) {
   if (!entry.plannedMove?.ended || busy.value) return
   await run(() => $fetch<{ ok: boolean }>(`/api/children/${entry.plannedMove!.ended!.dismissId}/planned-move`, { method: 'DELETE', query: { ended: 'true' } }), r.doneSaved)

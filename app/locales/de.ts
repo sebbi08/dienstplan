@@ -1,4 +1,5 @@
 import type { AudienceKey } from '#shared/domain/audience'
+import type { PlannedMoveEnd } from '#shared/domain/childMoves'
 import type { SlotState } from '#shared/domain/dayOverview'
 import type { LongAbsenceReason, StoredLongAbsenceReason } from '#shared/domain/longAbsence'
 import type { Qualification, StaffingMethod } from '#shared/domain/staffing/types'
@@ -3378,7 +3379,6 @@ export const de = {
     // Why the daily run could not do a planned move (by the error code of its last try).
     failures: {
       child_present_today: 'Das Kind war an diesem Tag noch eingestempelt.',
-      school_start_reached: 'Der Schulstart des Kindes ist erreicht, und die neue Einrichtung meldet Schulkinder automatisch ab.',
       child_restricted: 'Die Akte hat einen Sperrvermerk.',
       planned_move_waitlist: 'Das Kind ist wieder eine Vormerkung.',
       child_already_moved: 'Das Kind wurde schon verschoben.',
@@ -4345,10 +4345,13 @@ export const de = {
     plannedMove: (date: string, facility: string, from: string | null, reason: string) => ({
       before: '', after: `${from ? ` („${from}“)` : ''} sollte am ${date} in „${facility}“ wechseln. Das hat nicht geklappt: ${reason}`,
     }),
-    // A leaving ended the plan: „Der geplante Wechsel von ‹Name› („‹Einrichtung›“) nach „‹Einrichtung›“ am … wurde aufgehoben, weil …“.
-    plannedMoveEnded: (date: string, facility: string, from: string | null, leftOn: string, auto: boolean) => ({
+    // The plan was ended by a leaving or because the child is a Vormerkung again:
+    // „Der geplante Wechsel von ‹Name› („‹Einrichtung›“) nach „‹Einrichtung›“ am … wurde aufgehoben, weil …“.
+    plannedMoveEnded: (date: string, facility: string, from: string | null, reason: PlannedMoveEnd, day: string) => ({
       before: 'Der geplante Wechsel von ',
-      after: `${from ? ` („${from}“)` : ''} nach „${facility}“ am ${date} wurde aufgehoben, weil das Kind ${auto ? 'als Schulkind automatisch ' : ''}zum ${leftOn} abgemeldet wurde.`,
+      after: `${from ? ` („${from}“)` : ''} nach „${facility}“ am ${date} wurde aufgehoben, weil das Kind ${reason === 'ended_waitlist'
+        ? `wieder eine Vormerkung ist (seit ${day}).`
+        : `${reason === 'ended_auto_leave' ? 'als Schulkind automatisch ' : ''}zum ${day} abgemeldet wurde.`}`,
     }),
     kinds: {
       doc: 'Entwicklungsdokumentation', meeting: 'Elterngespräch', birthday: 'Geburtstag', staffBirthday: 'Geburtstag',
@@ -5976,9 +5979,6 @@ export const de = {
     new_contract_required: 'Für den Wechsel in eine Gruppe für Schulkinder ist ein weiterer Betreuungsvertrag nötig. Bitte bestätige ihn im Dialog „Gruppenwechsel planen“.',
     school_start_managers_only: 'Den Schulstart können nur Leitung und Träger ändern.',
     school_start_required: 'Der Schulstart dieses Kindes ist schon erreicht. Bitte gib einen neuen voraussichtlichen Schulstart an.',
-    school_start_reached: 'Der Schulstart dieses Kindes ist schon erreicht. In der Ziel-Einrichtung würde es sofort abgemeldet. Passe zuerst den voraussichtlichen Schulstart an oder schalte dort die automatische Abmeldung aus.',
-    // The same for a child that left already (its record is read-only, the school start cannot be changed).
-    school_start_reached_archived: 'Das Kind ist abgemeldet und sein Schulstart erreicht – in der Ziel-Einrichtung würde es sofort wieder abgemeldet.',
     child_moved_away: 'Dieses Kind wurde in eine andere Einrichtung verschoben. Die Abmeldung lässt sich nicht zurücknehmen, solange dort die neue Akte besteht.',
     same_facility: 'Das Kind ist schon in dieser Einrichtung.',
     child_already_moved: 'Dieses Kind wurde schon in eine andere Einrichtung verschoben. Verschoben wird die neue Akte dort.',
@@ -5988,10 +5988,9 @@ export const de = {
     planned_move_too_late: 'Das Verschieben lässt sich höchstens 2 Jahre im Voraus planen.',
     planned_move_waitlist: 'Für eine Vormerkung lässt sich das Verschieben nicht planen. Du kannst sie aber heute schon verschieben.',
     planned_move_after_leaving: 'An diesem Tag ist das Kind schon abgemeldet. Wähle einen früheren Tag oder ändere zuerst das Austrittsdatum.',
-    planned_move_after_auto_leave: 'An diesem Tag ist das Kind hier schon automatisch abgemeldet, weil sein Schulstart davor liegt. Wähle einen früheren Tag oder passe den voraussichtlichen Schulstart an.',
-    planned_move_school_start: 'An diesem Tag hat das Kind seinen Schulstart schon erreicht. Die neue Einrichtung meldet Schulkinder automatisch ab und würde es gleich wieder abmelden. Wähle einen früheren Tag, passe den voraussichtlichen Schulstart an oder schalte dort die automatische Abmeldung aus.',
+    planned_move_after_auto_leave: 'An diesem Tag ist das Kind hier schon automatisch abgemeldet, weil sein Schulstart davor liegt. Wähle einen Tag spätestens zum Schulstart. Ist der Schulstart schon vorbei, trage einen späteren voraussichtlichen Schulstart ein oder verschiebe das Kind heute.',
     planned_move_not_found: 'Dieses geplante Verschieben gibt es nicht mehr.',
-    would_deregister: 'Mit dieser Änderung würde das Kind sofort automatisch abgemeldet, weil sein Schulstart schon erreicht ist. Leitung oder Träger können einen späteren voraussichtlichen Schulstart eintragen (bitte sie darum, falls du es nicht selbst kannst), der Träger kann auch die automatische Abmeldung der Schulkinder ausschalten.',
+    would_deregister: 'Mit dieser Änderung würde das Kind sofort automatisch abgemeldet, weil sein Schulstart schon erreicht ist. Leitung oder Träger können einen späteren voraussichtlichen Schulstart eintragen (bitte sie darum, falls du es nicht selbst kannst), der Träger kann auch die automatische Abmeldung der Schulkinder ausschalten. Geht das Kind wirklich, melde es von Hand ab.',
     auto_leave_preview_changed: 'Die Liste der betroffenen Kinder hat sich geändert. Bitte prüfe sie noch einmal.',
     birth_date_in_future: 'Das Geburtsdatum darf nicht in der Zukunft liegen.',
     // „Infogespräche & Hospitationen“

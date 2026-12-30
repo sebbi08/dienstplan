@@ -44,6 +44,7 @@ import { assertGroup, listGroups } from './groups'
 import { meetingsOf, overviewMeetingsOf } from './parentMeetings'
 import { hasPlannedMoveAtTablet, plannedMoveOf } from './plannedMoves'
 import { developmentDocOf } from './reminders'
+import { endPlannedMove } from './plannedMoveRows'
 import { guardAgainstLeaving, leavesAtNextRun, schoolCutoffOf } from './schoolChildren'
 import { schoolDistrictMatcher } from './schoolDistricts'
 
@@ -386,7 +387,8 @@ export function createChild(
 /**
  * Saves the master data. Only Träger and Leitung change the school start: everyone else leaves it out (the stored one
  * stays) or sends the stored one (403 school_start_managers_only for another value, clearing included). A child that has already started (active) cannot become a Vormerkung any more
- * (400 waitlist_after_start); one that becomes a Vormerkung loses its planned group change. Geburtsort,
+ * (400 waitlist_after_start); one that becomes a Vormerkung loses its planned group change, and its
+ * planned move to another facility is ended (returns whether there was one, for the caller to log). Geburtsort,
  * Staatsangehörigkeit … (`RESTRICTED_KEYS`) stay as stored when left out, and are refused from anyone who may not see them
  * (`restrictedMaster`).
  *
@@ -404,7 +406,7 @@ export function createChild(
 export function updateChildMaster(
   db: Db, actor: ChildActor, facilityId: number, id: number, input: ChildMasterUpdateInput, today: IsoDate,
   now: Date = new Date(),
-): void {
+): boolean {
   // The group stored before the due changes are settled: what a form without `baseGroupId` was loaded with.
   const storedGroupId = loadChild(db, facilityId, id).groupId
   const row = loadEditableChild(db, actor, facilityId, id, today, now)
@@ -431,19 +433,21 @@ export function updateChildMaster(
   )
   // A waitlist child cannot have left: the purge job keys on leftOn and must never delete a waitlist record.
   const leftOn = master.admissionStatus === 'waitlist' ? { leftOn: null } : {}
-  db.transaction((tx) => {
+  return db.transaction((tx) => {
     // A change whose day has come is applied first, so this save clears the markers it sets.
     settleDue(tx, id, today, now)
     const assertStays = guardAgainstLeaving(tx, facilityId, today, id)
     if (groupChosen) changeGroupDirectly(tx, actor, row, master.groupId, today, now)
     // A Vormerkung has no planned group change, as a child who left has none after its leaving day.
     if (master.admissionStatus === 'waitlist') dropPlannedChanges(tx, id, today, now)
+    const endsMove = master.admissionStatus === 'waitlist' && endPlannedMove(tx, id, 'ended_waitlist', today)
     // The group itself is only ever written through the history, so it cannot drift from it.
     const { groupId: _, ...rest } = master
     tx.update(children).set({
       ...rest, ...leftOn, ...clearedReviews('careType', 'keyEducator'), ...sectionStamp('master', actor.id, now),
     }).where(eq(children.id, id)).run()
     assertStays(id)
+    return endsMove
   })
 }
 

@@ -99,10 +99,11 @@ export const PLANNED_MOVE_MAX_YEARS = 2
 
 /**
  * Why a planned move ended without being done: the child leaves before it, by hand (`ended_left`) or by the automatic
- * leaving of school children (`ended_auto_leave`). Stored in `failure`, with the leaving day in `failedOn`. Such a plan
+ * leaving of school children (`ended_auto_leave`), or it became a Vormerkung again (`ended_waitlist`). Stored in
+ * `failure`, with the leaving day or the day it became a Vormerkung in `failedOn`. Such a plan
  * counts nowhere and is never applied; the Träger reads it in „Erinnerungen“ until dismissing it or planning anew.
  */
-export const PLANNED_MOVE_ENDED = ['ended_left', 'ended_auto_leave'] as const
+export const PLANNED_MOVE_ENDED = ['ended_left', 'ended_auto_leave', 'ended_waitlist'] as const
 export type PlannedMoveEnd = typeof PLANNED_MOVE_ENDED[number]
 
 /** The leaving on `leftOn` ends the planned move: it lies after that day, or its next try would. */

@@ -51,6 +51,7 @@ let incoming: Handler
 let record: Handler
 let occupancy: Handler
 let leave: Handler
+let saveMaster: Handler
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
   for (const name of ['requireChildPermission', 'requirePermission', 'requireUser', 'childUnlockToken'] as const) vi.stubGlobal(name, auth[name])
@@ -62,6 +63,7 @@ beforeAll(async () => {
   unplan = (await import('../../server/api/children/[id]/planned-move.delete')).default as Handler
   incoming = (await import('../../server/api/children/incoming.get')).default as Handler
   record = (await import('../../server/api/children/[id].get')).default as Handler
+  saveMaster = (await import('../../server/api/children/[id]/master.put')).default as Handler
   leave = (await import('../../server/api/children/[id]/leave.post')).default as Handler
   occupancy = (await import('../../server/api/children/occupancy.get')).default as Handler
 }, 60_000)
@@ -195,6 +197,19 @@ describe('the routes of „In andere Einrichtung verschieben“', () => {
       await plan(eventOf(traeger, second, { body }))
       expect(await refusal(() => unplan(eventOf(traeger, second, { query: { ended: 'true' } })))).toEqual({ status: 404, code: 'planned_move_not_found' })
       expect(await planned(eventOf(traeger, second))).toMatchObject({ date: DAY })
+    })
+
+    it('ends the plan when the child becomes a Vormerkung again, and logs it beside the change of the master data', async () => {
+      const later = addChild(db, 1, { entryDate: null, plannedEntryDate: '2099-01-01' })
+      await plan(eventOf(traeger, later, { body: { facilityId: krippe, date: DAY, selection } }))
+      const { master } = await record(eventOf(leitung, later)) as ChildRecordDto
+      const save = (more: object) => saveMaster(eventOf(leitung, later, { body: { ...master, baseGroupId: master.groupId, ...more } }))
+      const logged = () => db.select().from(accessLog).all().filter(entry => entry.action === 'child.change').map(entry => entry.detail)
+      await save({ note: 'x' })
+      await save({ admissionStatus: 'waitlist' })
+      expect(logged()).toContain('Geplantes Verschieben aufgehoben (wieder Vormerkung)')
+      expect(logged().filter(detail => detail?.includes('aufgehoben'))).toHaveLength(1)
+      expect(db.select().from(childPlannedMoves).get()).toMatchObject({ failure: 'ended_waitlist' })
     })
 
     it('moves at once into the chosen group, and refuses to plan for today', async () => {

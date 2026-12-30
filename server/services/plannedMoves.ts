@@ -1,12 +1,11 @@
 import { and, asc, eq, isNotNull, lte } from 'drizzle-orm'
 import {
   fullSelection, plannedMoveChoice, PLANNED_MOVE_ENDED, PLANNED_MOVE_MAX_YEARS, selectionOfChoice, type IncomingChildDto, type PlannedMoveChoice,
-  type PlannedMoveDto, type PlannedMoveEditDto, type PlannedMoveInput,
+  type PlannedMoveDto, type PlannedMoveEditDto, type PlannedMoveEnd, type PlannedMoveInput,
 } from '../../shared/domain/childMoves'
 import { childStatus, purgeDate } from '../../shared/domain/children'
 import { addDays, isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can } from '../../shared/domain/permissions'
-import { effectiveSchoolStart } from '../../shared/domain/schoolStart'
 import type { IsoDate } from '../../shared/domain/types'
 import type { ReminderDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
@@ -18,7 +17,7 @@ import { childSubject, logAccess, type AccessActor } from './accessLog'
 import { settleDue } from './childGroupChanges'
 import { assertMoveGroup, facilityName, moveChildToFacility, movableItemsOf, moveSource, type MoveActor } from './childMoves'
 import { deletePlannedMove, incomingMoves, isLiveMove } from './plannedMoveRows'
-import { getSchoolSettings, guardAgainstLeaving, leavesAtNextRun, schoolCutoffOf } from './schoolChildren'
+import { guardAgainstLeaving, leavesAtNextRun } from './schoolChildren'
 
 // „Verschieben am …“ (docs/BETRIEB.md, Kinder): the Träger plans a move for a later day; until then the child stays in its
 // facility like any other. On the day the daily run moves it through moveChildToFacility, the one code path of a move.
@@ -27,22 +26,11 @@ import { getSchoolSettings, guardAgainstLeaving, leavesAtNextRun, schoolCutoffOf
 export const UNEXPECTED_FAILURE = 'unexpected'
 
 /**
- * The facility the child moves to deregisters school children automatically and would take it on the move day (as
- * `schoolLeavers` selects: active, no leaving day, its school start reached after it started, no group for school children).
- */
-function wouldLeaveThere(db: Db, targetFacilityId: number, child: ChildRow, date: IsoDate): boolean {
-  if (!getSchoolSettings(db, targetFacilityId).autoLeave || child.leftOn !== null) return false
-  if (child.entryDate === null || child.entryDate > date) return false
-  const schoolStart = effectiveSchoolStart(child.schoolStartDate, child.birthDate, schoolCutoffOf(db, targetFacilityId))
-  return schoolStart <= date && addDays(schoolStart, -1) >= child.entryDate
-}
-
-/**
  * The rules of a planned move: a contract child that has not left (400 planned_move_waitlist, 409 child_archived) and has
  * no Sperrvermerk (409 child_restricted), a day from tomorrow (400 planned_move_day; today is the immediate move) to two
  * years ahead (400 planned_move_too_late), not after the child has left by then: by its leaving day
- * (400 planned_move_after_leaving) or by the automatic leaving of school children (400 planned_move_after_auto_leave); and
- * not one the target's automatic leaving would undo at once (409 planned_move_school_start).
+ * (400 planned_move_after_leaving) or by the automatic leaving of school children (400 planned_move_after_auto_leave). The
+ * target's automatic leaving never takes a child that comes on or after its school start, so it plays no part.
  */
 function assertPlannable(db: Db, child: ChildRow, input: PlannedMoveInput, today: IsoDate): void {
   if (child.facilityId === input.facilityId) throw new ServiceError(400, 'same_facility')
@@ -55,12 +43,11 @@ function assertPlannable(db: Db, child: ChildRow, input: PlannedMoveInput, today
   if (child.leftOn !== null && child.leftOn < input.date) throw new ServiceError(400, 'planned_move_after_leaving')
   if (leavesAtNextRun(db, child.facilityId, child.id, addDays(input.date, -1), true)) throw new ServiceError(400, 'planned_move_after_auto_leave')
   assertMoveGroup(db, input.facilityId, input.groupId)
-  if (wouldLeaveThere(db, input.facilityId, child, input.date)) throw new ServiceError(409, 'planned_move_school_start')
 }
 
 /**
  * Plans the child's move, or changes the planned one (a child has at most one; the last failure is cleared). Stored with
- * whoever saved it last: the move and its protocol name them. It takes the place of one that a leaving ended. The ticked items become the stored choice
+ * whoever saved it last: the move and its protocol name them. It takes the place of an ended one. The ticked items become the stored choice
  * (`plannedMoveChoice`), judged on the record as it is now. Returns whether it is a new plan.
  */
 export function savePlannedMove(db: Db, childId: number, input: PlannedMoveInput, plannedBy: MoveActor, now: Date = new Date()): boolean {
@@ -108,7 +95,7 @@ export function removePlannedMove(db: Db, childId: number, today: IsoDate): void
   })
 }
 
-/** „Erledigt“: the Träger has read that a leaving ended the child's planned move (404 planned_move_not_found when there is no such notice). */
+/** „Erledigt“: the Träger has read that the child's planned move was ended (404 planned_move_not_found when there is no such notice). */
 export function dismissEndedMove(db: Db, childId: number): void {
   if (hasLiveMove(db, childId) || !deletePlannedMove(db, childId)) throw new ServiceError(404, 'planned_move_not_found')
 }
@@ -203,7 +190,7 @@ export function applyDuePlannedMoves(db: Db, today: IsoDate, now: Date = new Dat
 }
 
 /**
- * „Erinnerungen“ for the Träger in the office: every planned move that did not work or that a leaving ended, of all
+ * „Erinnerungen“ for the Träger in the office: every planned move that did not work or was ended, of all
  * facilities (the Träger works in one at a time and would miss it in the others). Only a child of the viewer's facility links to its record.
  */
 export function plannedMoveReminders(db: Db, viewer: ChildViewer): ReminderDto[] {
@@ -220,7 +207,7 @@ export function plannedMoveReminders(db: Db, viewer: ChildViewer): ReminderDto[]
         age: null, ownChild: false, canDone: false, time: null, meetingKind: null, count: null,
         plannedMove: {
           toFacility, fromFacility: here ? null : facilityName(db, child.facilityId), failure: move.failure!,
-          ended: ended ? { leftOn: move.failedOn!, auto: move.failure === 'ended_auto_leave', dismissId: child.id } : null,
+          ended: ended ? { reason: move.failure as PlannedMoveEnd, day: move.failedOn!, dismissId: child.id } : null,
         },
       }
     })

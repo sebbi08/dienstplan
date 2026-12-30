@@ -12,7 +12,7 @@ import { errorMessage } from '~/utils/errors'
  * its own box (all / some „–“ / none) and opened with the arrow to tick single items, the other parts as blocks – none
  * ticked to begin with (privacy by default, Art. 25 DSGVO: only what the Träger chooses goes along); master data and contact bans always go along, group, care type, Bezugserzieher and a planned
  * group change are cleared. The server does the move in one step (and refuses it as a whole, e.g. 409
- * school_start_reached). „Verschieben am“ starts with today; on a later day the move is only planned (the daily run does
+ * child_present_today). „Verschieben am“ starts with today; on a later day the move is only planned (the daily run does
  * it) and the dialog saves the plan. With `planned` it changes the child's planned move.
  */
 /**
