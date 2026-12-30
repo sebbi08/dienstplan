@@ -4,7 +4,7 @@ import type { Db } from '../../server/db/client'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
-import { accessLog } from '../../server/db/schema'
+import { accessLog, childPlannedMoves } from '../../server/db/schema'
 import type { ChildMovePreviewDto, ChildMovesResponse } from '../../shared/domain/childMoves'
 import { addDays, todayIso } from '../../shared/domain/dates'
 import type { ChildRecordDto, OccupancyDto, SessionUser } from '../../shared/types/api'
@@ -50,6 +50,7 @@ let unplan: Handler
 let incoming: Handler
 let record: Handler
 let occupancy: Handler
+let leave: Handler
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
   for (const name of ['requireChildPermission', 'requirePermission', 'requireUser', 'childUnlockToken'] as const) vi.stubGlobal(name, auth[name])
@@ -61,6 +62,7 @@ beforeAll(async () => {
   unplan = (await import('../../server/api/children/[id]/planned-move.delete')).default as Handler
   incoming = (await import('../../server/api/children/incoming.get')).default as Handler
   record = (await import('../../server/api/children/[id].get')).default as Handler
+  leave = (await import('../../server/api/children/[id]/leave.post')).default as Handler
   occupancy = (await import('../../server/api/children/occupancy.get')).default as Handler
 }, 60_000)
 
@@ -177,6 +179,24 @@ describe('the routes of „In andere Einrichtung verschieben“', () => {
       ])
     })
 
+    it('ends the plan when the child leaves before it: logged, and „Erledigt“ removes the Träger\'s notice, never a new plan', async () => {
+      const body = { facilityId: krippe, date: DAY, selection }
+      await plan(eventOf(traeger, childId, { body }))
+      const { device, token } = unlocked(1, 'Lea')
+      expect((await record(eventOf(device, childId, { token })) as ChildRecordDto).plannedMoveHint).toBe(true)
+      await leave(eventOf(device, childId, { body: { leftOn: '2027-01-31' }, token }))
+      expect(db.select().from(accessLog).all().filter(entry => entry.action === 'child.change').map(entry => entry.detail).slice(1))
+        .toEqual(['abgemeldet', 'Geplantes Verschieben aufgehoben (Abmeldung)'])
+      expect(await refusal(() => unplan(eventOf(traeger, childId)))).toEqual({ status: 404, code: 'planned_move_not_found' })
+      expect(await refusal(() => unplan(eventOf(leitung, childId, { query: { ended: 'true' } })))).toMatchObject({ status: 403 })
+      expect(await unplan(eventOf(traeger, childId, { query: { ended: 'true' } }))).toEqual({ ok: true })
+      expect(db.select().from(childPlannedMoves).all()).toEqual([])
+      const second = addChild(db, 1)
+      await plan(eventOf(traeger, second, { body }))
+      expect(await refusal(() => unplan(eventOf(traeger, second, { query: { ended: 'true' } })))).toEqual({ status: 404, code: 'planned_move_not_found' })
+      expect(await planned(eventOf(traeger, second))).toMatchObject({ date: DAY })
+    })
+
     it('moves at once into the chosen group, and refuses to plan for today', async () => {
       const beetles = addGroup(db, krippe, 'Käfer')
       expect(await refusal(() => plan(eventOf(traeger, childId, { body: { facilityId: krippe, date: todayIso(), selection } })))).toEqual({ status: 400, code: 'planned_move_day' })
@@ -203,8 +223,8 @@ describe('the routes of „In andere Einrichtung verschieben“', () => {
       await plan(eventOf(traeger, childId, { body: { facilityId: krippe, date: DAY, selection } }))
       const krippeLeitung = addUser(db, 'krippe-leitung', 'admin', null, krippe)
       const listed = await incoming(eventOf(krippeLeitung, 0)) as object[]
-      expect(listed).toEqual([{ name: 'Mia Sonne', birthDate: '2022-03-15', date: DAY, groupName: null, fromFacility: 'Kindergarten' }])
-      expect(Object.keys(listed[0]!).sort()).toEqual(['birthDate', 'date', 'fromFacility', 'groupName', 'name'])
+      expect(listed).toEqual([{ name: 'Mia Sonne', birthDate: '2022-03-15', date: DAY, groupName: null, fromFacility: 'Kindergarten', delayed: false }])
+      expect(Object.keys(listed[0]!).sort()).toEqual(['birthDate', 'date', 'delayed', 'fromFacility', 'groupName', 'name'])
       expect(await incoming(eventOf(leitung, 0))).toEqual([])
       expect(await refusal(() => record(eventOf(krippeLeitung, childId)))).toEqual({ status: 404, code: 'child_not_found' })
 

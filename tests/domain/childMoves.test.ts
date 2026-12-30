@@ -3,7 +3,7 @@ import {
   allEntryKeys, clearedOn, documentGroups, entryKeysOf, formGroups, groupCount, groupState, movedAwayText, moveItemText, partlyHints,
   plannedMoveFailureText, selectionOf, withEntries,
 } from '../../app/utils/childMoves'
-import { CHILD_MOVE_BLOCKS, fullSelection, plannedMoveChoice, selectionOfChoice, type MovableItems } from '../../shared/domain/childMoves'
+import { CHILD_MOVE_BLOCKS, dayRanges, fullSelection, plannedMoveChoice, selectionOfChoice, type MovableItems } from '../../shared/domain/childMoves'
 
 describe('the lines of the „Verschiebe-Protokoll“', () => {
   it('name the part, the item with its day, the size of a block and the hint', () => {
@@ -43,7 +43,7 @@ describe('the choice of a planned move', () => {
 
   it('stores whole categories as such and single items of the others; ids that are not the record\'s are dropped', () => {
     expect(plannedMoveChoice(items, selection)).toEqual({
-      documentTypeIds: [10], documentIds: [3], formCategoryIds: [40], formIds: [7], allPdfs: true, pdfIds: [], allMeetings: false, meetingIds: [12],
+      documentTypeIds: [10], documentIds: [3], leftDocumentIds: [4, 5], formCategoryIds: [40], formIds: [7], leftFormIds: [8], allPdfs: true, pdfIds: [], allMeetings: false, meetingIds: [12],
       blocks: ['notes', 'bank'],
     })
   })
@@ -63,6 +63,16 @@ describe('the choice of a planned move', () => {
     expect(selectionOfChoice(later, nothing)).toEqual({ documentIds: [], formIds: [], pdfIds: [], meetingIds: [], blocks: [] })
   })
 
+  it('never takes what was there and not ticked, wherever it is filed later; meetings and PDFs neither', () => {
+    const later: MovableItems = {
+      documents: [{ id: 4, typeId: 10 }, { id: 5, typeId: 10 }, { id: 30, typeId: 10 }],
+      forms: [{ id: 8, categoryId: 40 }, { id: 31, categoryId: 40 }], pdfIds: [9, 32], meetingIds: [11, 12, 33],
+    }
+    expect(selectionOfChoice(later, plannedMoveChoice(items, { ...selection, pdfIds: [] }))).toMatchObject({
+      documentIds: [30], formIds: [31], pdfIds: [], meetingIds: [12],
+    })
+  })
+
   it('comes back to the dialog as the same ticked boxes', () => {
     const stored = selectionOfChoice(items, plannedMoveChoice(items, selection))
     expect(selectionOf(entryKeysOf(stored), new Set(stored.blocks))).toEqual({ ...selection, documentIds: [1, 2, 3], blocks: ['notes', 'bank'] })
@@ -70,10 +80,17 @@ describe('the choice of a planned move', () => {
 })
 
 describe('the texts of a planned move', () => {
-  it('leave out a planned group change before the day: it still happens in the old facility', () => {
+  it('leave out a planned group change up to the day: it still happens in the old facility', () => {
     const cleared = [{ kind: 'group' as const, label: 'Mäuse' }, { kind: 'plannedGroupChange' as const, label: 'Bären', date: '2026-11-01' }]
-    expect(clearedOn(cleared, '2026-11-01')).toEqual(cleared)
-    expect(clearedOn(cleared, '2026-11-02')).toEqual([cleared[0]])
+    expect(clearedOn(cleared, '2026-10-31')).toEqual(cleared)
+    expect(clearedOn(cleared, '2026-11-01')).toEqual([cleared[0]])
+  })
+
+  it('name the absences to enter again as ranges, a weekend not splitting one', () => {
+    const ranges = dayRanges(['2027-03-08', '2027-03-02', '2027-03-04', '2027-03-05'])
+    expect(ranges).toEqual([{ from: '2027-03-02', to: '2027-03-02' }, { from: '2027-03-04', to: '2027-03-08' }])
+    expect(moveItemText({ kind: 'enterAbsences', ranges })).toBe('Abwesenheiten neu eintragen: 02.03.2027, 04.03.2027 bis 08.03.2027')
+    expect(dayRanges([])).toEqual([])
   })
 
   it('name the reason of a failed try, any other code as an unexpected error', () => {

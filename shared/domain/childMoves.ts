@@ -1,4 +1,5 @@
 import type { MeetingKind } from '../types/api'
+import { addDays, isWeekend } from './dates'
 import type { IsoDate } from './types'
 
 /**
@@ -24,14 +25,18 @@ export interface ChildMoveSelection {
  * The stored choice of a planned move (child_planned_moves.choice): a category ticked as a whole (a document type, the
  * category of the Bögen's templates, the PDF observations, the parent meetings) as that category, so what is added to it
  * until the move day goes along; of a partly ticked one the single ids. A category that was not ticked, or had no entry
- * when planning, is never taken (Art. 25 DSGVO).
+ * when planning, is never taken (Art. 25 DSGVO). Documents and Bögen can be filed under another category until the day, so
+ * those that were there and not ticked are kept too (`left…`) and never taken, wherever they are then; PDF observations
+ * and parent meetings are one category each, whose items cannot change it.
  */
 export interface PlannedMoveChoice {
   documentTypeIds: number[]
   documentIds: number[]
+  leftDocumentIds: number[]
   /** null = the Bögen whose template has no category (or is gone). */
   formCategoryIds: (number | null)[]
   formIds: number[]
+  leftFormIds: number[]
   allPdfs: boolean
   pdfIds: number[]
   allMeetings: boolean
@@ -47,13 +52,14 @@ export interface MovableItems {
   meetingIds: number[]
 }
 
-/** The categories whose items are all ticked, and the ticked items of the others (ids that are not the record's are dropped). */
-function wholeAndSingle<C>(items: readonly { id: number; category: C }[], ticked: readonly number[]): { whole: C[]; single: number[] } {
+/** The categories whose items are all ticked, the ticked items of the others (ids that are not the record's are dropped), the unticked ones. */
+function wholeAndSingle<C>(items: readonly { id: number; category: C }[], ticked: readonly number[]): { whole: C[]; single: number[]; left: number[] } {
   const chosen = new Set(ticked)
   const missing = new Set(items.filter(item => !chosen.has(item.id)).map(item => item.category))
   return {
     whole: [...new Set(items.map(item => item.category))].filter(category => !missing.has(category)),
     single: items.filter(item => chosen.has(item.id) && missing.has(item.category)).map(item => item.id),
+    left: items.filter(item => !chosen.has(item.id)).map(item => item.id),
   }
 }
 
@@ -64,19 +70,24 @@ export function plannedMoveChoice(items: MovableItems, selection: ChildMoveSelec
   const pdfs = wholeAndSingle(items.pdfIds.map(id => ({ id, category: 'pdfs' })), selection.pdfIds ?? [])
   const meetings = wholeAndSingle(items.meetingIds.map(id => ({ id, category: 'meetings' })), selection.meetingIds)
   return {
-    documentTypeIds: documents.whole, documentIds: documents.single,
-    formCategoryIds: forms.whole, formIds: forms.single,
+    documentTypeIds: documents.whole, documentIds: documents.single, leftDocumentIds: documents.left,
+    formCategoryIds: forms.whole, formIds: forms.single, leftFormIds: forms.left,
     allPdfs: pdfs.whole.length > 0, pdfIds: pdfs.single,
     allMeetings: meetings.whole.length > 0, meetingIds: meetings.single,
     blocks: CHILD_MOVE_BLOCKS.filter(block => selection.blocks.includes(block)),
   }
 }
 
-/** What the stored choice means for the record as it is now: everything of its categories and the single items still there. */
+/**
+ * What the stored choice means for the record as it is now: everything of its categories but what was there and not
+ * ticked when planning, and the single items still there.
+ */
 export function selectionOfChoice(items: MovableItems, choice: PlannedMoveChoice): ChildMoveSelection {
   return {
-    documentIds: items.documents.filter(doc => choice.documentTypeIds.includes(doc.typeId) || choice.documentIds.includes(doc.id)).map(doc => doc.id),
-    formIds: items.forms.filter(form => choice.formCategoryIds.includes(form.categoryId) || choice.formIds.includes(form.id)).map(form => form.id),
+    documentIds: items.documents.filter(doc => choice.documentIds.includes(doc.id)
+      || (choice.documentTypeIds.includes(doc.typeId) && !choice.leftDocumentIds.includes(doc.id))).map(doc => doc.id),
+    formIds: items.forms.filter(form => choice.formIds.includes(form.id)
+      || (choice.formCategoryIds.includes(form.categoryId) && !choice.leftFormIds.includes(form.id))).map(form => form.id),
     pdfIds: items.pdfIds.filter(id => choice.allPdfs || choice.pdfIds.includes(id)),
     meetingIds: items.meetingIds.filter(id => choice.allMeetings || choice.meetingIds.includes(id)),
     blocks: [...choice.blocks],
@@ -85,6 +96,32 @@ export function selectionOfChoice(items: MovableItems, choice: PlannedMoveChoice
 
 /** A planned move can lie at most this many years ahead. */
 export const PLANNED_MOVE_MAX_YEARS = 2
+
+/**
+ * Why a planned move ended without being done: the child leaves before it, by hand (`ended_left`) or by the automatic
+ * leaving of school children (`ended_auto_leave`). Stored in `failure`, with the leaving day in `failedOn`. Such a plan
+ * counts nowhere and is never applied; the Träger reads it in „Erinnerungen“ until dismissing it or planning anew.
+ */
+export const PLANNED_MOVE_ENDED = ['ended_left', 'ended_auto_leave'] as const
+export type PlannedMoveEnd = typeof PLANNED_MOVE_ENDED[number]
+
+/** The leaving on `leftOn` ends the planned move: it lies after that day, or its next try would. */
+export function leavingEndsMove(move: { date: IsoDate; failedOn: IsoDate | null }, leftOn: IsoDate): boolean {
+  return move.date > leftOn || (move.failedOn !== null && move.failedOn >= leftOn)
+}
+
+/** Days as ranges in their order; days with only a weekend between them are one range. */
+export function dayRanges(days: readonly IsoDate[]): { from: IsoDate; to: IsoDate }[] {
+  const ranges: { from: IsoDate; to: IsoDate }[] = []
+  for (const day of [...days].sort()) {
+    const last = ranges.at(-1)
+    let next = last && addDays(last.to, 1)
+    while (next && next < day && isWeekend(next)) next = addDays(next, 1)
+    if (last && next && next >= day) last.to = day
+    else ranges.push({ from: day, to: day })
+  }
+  return ranges
+}
 
 /**
  * The planned move as the old record shows it („wechselt am … in …“, Leitung and Träger in the office); `failure` is
@@ -119,7 +156,8 @@ export interface PlannedMoveInput {
 
 /**
  * A child that is planned to move into the viewer's facility (Leitung and Träger in the office): these fields and
- * nothing else, and no link – the record belongs to the other facility until the day.
+ * nothing else, and no link – the record belongs to the other facility until the day. `delayed`: the day has come and the
+ * move did not work yet (without the reason). A child with a Sperrvermerk is left out.
  */
 export interface IncomingChildDto {
   name: string
@@ -127,6 +165,7 @@ export interface IncomingChildDto {
   date: IsoDate
   groupName: string | null
   fromFacility: string
+  delayed: boolean
 }
 
 /**
@@ -142,7 +181,7 @@ export type ChildMoveItemKind =
   | 'group' | 'careType' | 'keyEducator' | 'plannedGroupChange' | 'futureSchool'
   // to do in the new facility
   | 'chooseGroup' | 'chooseCareType' | 'chooseKeyEducator' | 'checkDocumentType' | 'checkConsents' | 'chooseFutureSchool'
-  | 'checkIfsg'
+  | 'checkIfsg' | 'enterAbsences'
 
 /**
  * `otherType`: filed under „Sonstiges“ (no like-named document type there); `noTemplate`: the new facility has no
@@ -165,6 +204,8 @@ export interface ChildMoveItem {
   date?: IsoDate | null
   count?: number
   hint?: ChildMoveHint
+  /** The days of `enterAbsences` (without the reason). */
+  ranges?: { from: IsoDate; to: IsoDate }[]
   restricted?: 'confidential' | 'infoForm' | 'confidentialNotes' | 'bank'
 }
 
@@ -212,6 +253,8 @@ export interface ChildMovePreviewDto {
   ifsgOpen: number
   /** Stamped „Kommt“ today without „Geht“: the move is refused (409 child_present_today) until „Geht“ is stamped. */
   presentToday: boolean
+  /** The days after today with an absence entered: they stay in the old record and are to be entered anew. */
+  absences: IsoDate[]
   cleared: ChildMoveItem[]
   stays: ChildMoveItemKind[]
 }

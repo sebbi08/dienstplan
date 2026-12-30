@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, gte, isNotNull, isNull, lte, or } from 'drizzle-orm'
 import { isValidIsoDate } from '../../shared/domain/dates'
+import type { PlannedMoveEnd } from '../../shared/domain/childMoves'
 import { groupOnDay, type GroupEntry } from '../../shared/domain/occupancy'
 import type { IsoDate } from '../../shared/domain/types'
 import {
@@ -12,7 +13,7 @@ import type { ChildActor } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
 import { reviewListAtApply, settleDocumentReview } from './documentReview'
 import { assertGroup, isForSchoolChildren } from './groups'
-import { deletePlannedMove, dropPlannedMoveAfter } from './plannedMoveRows'
+import { deletePlannedMove, endPlannedMoveAfter } from './plannedMoveRows'
 // The two services call each other's functions (the school rules read the histories); neither does so while loading.
 import { guardAgainstLeaving } from './schoolChildren'
 
@@ -358,16 +359,16 @@ export function changeGroupDirectly(
 
 /**
  * The child leaves on `leftOn`, by hand or by the automatic leaving of school children: the leaving day is stored and
- * a planned change after that day is deleted, so it can never be applied (nor block deleting its group); so is a planned
- * move to another facility after it. The one place
- * that sets a leaving day, so neither happens without the other. Must run inside a transaction.
+ * a planned change after that day is deleted, so it can never be applied (nor block deleting its group). A planned move to
+ * another facility after it is ended, as `end` says (endPlannedMoveAfter); returns whether one was, for the caller to log.
+ * The one place that sets a leaving day, so neither happens without the other. Must run inside a transaction.
  */
-export function registerLeaving(db: Db, childId: number, leftOn: IsoDate): void {
+export function registerLeaving(db: Db, childId: number, leftOn: IsoDate, end: PlannedMoveEnd = 'ended_left'): boolean {
   db.update(children).set({ leftOn }).where(eq(children.id, childId)).run()
   db.delete(childGroupChanges).where(and(
     eq(childGroupChanges.childId, childId), isNull(childGroupChanges.appliedAt), gt(childGroupChanges.fromDate, leftOn),
   )).run()
-  dropPlannedMoveAfter(db, childId, leftOn)
+  return endPlannedMoveAfter(db, childId, leftOn, end)
 }
 
 /**

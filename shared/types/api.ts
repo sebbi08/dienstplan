@@ -761,9 +761,13 @@ export interface ReminderDto {
   longAbsence?: { employeeId: number }
   /**
    * For a planned move that did not work (Träger): where to, the facility the child is in (null = the active one; then
-   * `childId` links to the record) and the error code of the last try; `date` is the planned day.
+   * `childId` links to the record) and the error code of the last try; `date` is the planned day. `ended`: the child
+   * leaves on `leftOn` and the move is off (PLANNED_MOVE_ENDED); `dismissId` is the child whose notice „Erledigt“ removes.
    */
-  plannedMove?: { toFacility: string; fromFacility: string | null; failure: string }
+  plannedMove?: {
+    toFacility: string; fromFacility: string | null; failure: string
+    ended: { leftOn: IsoDate; auto: boolean; dismissId: number } | null
+  }
 }
 
 /** The record's „Entwicklungsdokumentation“. */
@@ -813,6 +817,8 @@ export interface UpcomingSchoolChildDto {
   schoolDistrict: SchoolDistrictMatchDto | null
   /** The day the child is planned to move to another facility (in the office only); left out without one. */
   movesOn?: IsoDate
+  /** Leaving on `leaveOn` ends a planned move to another facility (also told at the tablet); left out without one. */
+  leavingEndsMove?: true
 }
 
 /** A child named in an occupancy cell, with the borders of the stay counted there (to null = open). */
@@ -962,6 +968,8 @@ export interface ChildRecordDto {
   pendingGroupChange: GroupChangeDto | null
   /** The planned move to another facility (at most one); null for everyone but Leitung and Träger in the office. */
   plannedMove: PlannedMoveDto | null
+  /** At the unlocked tablet, for the Leitung: some move to another facility is planned (no day, no facility). */
+  plannedMoveHint: boolean
   /** The sections to confirm again after a group change, with the day since which they are (only the open ones). */
   reviews: Partial<Record<ReviewSection, IsoDate>>
   /**

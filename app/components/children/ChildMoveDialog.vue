@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { CHILD_MOVE_BLOCKS, PLANNED_MOVE_MAX_YEARS, type ChildMoveBlock, type ChildMovePreviewDto, type PlannedMoveEditDto } from '#shared/domain/childMoves'
+import { CHILD_MOVE_BLOCKS, dayRanges, PLANNED_MOVE_MAX_YEARS, type ChildMoveBlock, type ChildMovePreviewDto, type PlannedMoveEditDto } from '#shared/domain/childMoves'
 import { purgeDate } from '#shared/domain/children'
 import { todayIso } from '#shared/domain/dates'
 import { de } from '~/locales/de'
-import { allEntryKeys, clearedOn, documentGroups, entryKeysOf, formGroups, moveItemText, selectionOf } from '~/utils/childMoves'
+import { allEntryKeys, clearedOn, documentGroups, entryKeysOf, formGroups, moveItemText, rangesText, selectionOf } from '~/utils/childMoves'
 import { errorMessage } from '~/utils/errors'
 
 /**
@@ -45,6 +45,8 @@ const groupItems = computed(() => [
   { label: m.noNewGroup, value: 0 }, ...(preview.value?.groups ?? []).map(group => ({ label: group.name, value: group.id })),
 ])
 const cleared = computed(() => clearedOn(preview.value?.cleared ?? [], day.value || today.value))
+/** Absences entered after the move day, to be entered anew in the new facility. */
+const absences = computed(() => dayRanges((preview.value?.absences ?? []).filter(date => date > (day.value || today.value))))
 const docGroups = computed(() => (preview.value ? documentGroups(preview.value.documents) : []))
 const formAndMeetingGroups = computed(() => (preview.value ? formGroups(preview.value) : []))
 /** The ticked documents, Bögen and meetings („document:12“ …); a new set on each change, so the boxes follow. */
@@ -210,6 +212,7 @@ const hint = 'text-xs text-amber-800'
             </div>
           </section>
 
+          <p v-if="absences.length" class="rounded bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ m.absencesStay(rangesText(absences)) }}</p>
           <section v-if="cleared.length" class="space-y-1">
             <h3 :class="h3">{{ m.sections.cleared }}</h3>
             <ul class="list-disc pl-5 text-sm text-gray-700">

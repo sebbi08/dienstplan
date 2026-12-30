@@ -41,7 +41,7 @@ import { childOrder } from './childSort'
 import { entriesOn } from './moveDays'
 import { assertGroup, listGroups } from './groups'
 import { meetingsOf, overviewMeetingsOf } from './parentMeetings'
-import { plannedMoveOf } from './plannedMoves'
+import { hasPlannedMoveAtTablet, plannedMoveOf } from './plannedMoves'
 import { developmentDocOf } from './reminders'
 import { guardAgainstLeaving, leavesAtNextRun, schoolCutoffOf } from './schoolChildren'
 import { schoolDistrictMatcher } from './schoolDistricts'
@@ -232,6 +232,7 @@ export function getChild(
     master: masterOf(row, keyEducatorName === null ? null : row.keyEducatorId, viewer),
     pendingGroupChange: pendingGroupChange(db, row.id),
     plannedMove: plannedMoveOf(db, viewer, row.id),
+    plannedMoveHint: hasPlannedMoveAtTablet(db, viewer, row.id),
     reviews: effectiveReviews(db, viewer.facilityId, [row]).get(row.id)!,
     resubmitDocumentIds: staleDocumentReview(db, viewer.facilityId, [row]).get(row.id)?.documentIds ?? [],
     computedSchoolStart: computedSchoolStart(row.birthDate, schoolCutoffOf(db, viewer.facilityId)),
@@ -646,9 +647,9 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
  * move day of a record moved in, `started` when the child has started): a child that never
  * attended is deleted instead (deleteChildRecord). A child without entry day keeps the year-back rule only. A waitlist
  * child cannot leave, only be deleted (400 waitlist_cannot_leave). A planned group change after the leaving day is
- * deleted with it. The move and the automatic leaving of school children set their leaving day themselves.
+ * deleted with it, a planned move to another facility after it is ended (returns whether one was). The move and the automatic leaving of school children set their leaving day themselves.
  */
-export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDate, today: IsoDate): void {
+export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDate, today: IsoDate): boolean {
   const row = loadChild(db, facilityId, id)
   if (row.admissionStatus === 'waitlist') throw new ServiceError(400, 'waitlist_cannot_leave')
   if (!isValidIsoDate(leftOn)) throw new ServiceError(400, 'invalid_date')
@@ -658,7 +659,7 @@ export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDa
   if (start !== null && leftOn < start) {
     throw new ServiceError(400, 'left_on_before_entry', { entryDate: start, movedIn: start !== row.entryDate, started: row.entryDate! <= today })
   }
-  db.transaction(tx => registerLeaving(tx, id, leftOn))
+  return db.transaction(tx => registerLeaving(tx, id, leftOn))
 }
 
 /**

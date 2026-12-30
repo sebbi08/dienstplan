@@ -563,6 +563,7 @@ export const childFacilitySchema = z.object({
 })
 /** „Verschieben am …“: the same for a later day (the service checks the day). */
 export const plannedMoveSchema = childFacilitySchema.extend({ date: isoDate, groupId: z.number().int().positive().nullable().default(null) })
+export const plannedMoveDeleteQuery = z.object({ ended: z.enum(['true']).optional() })
 export const childMovePreviewQuery = z.object({ facilityId: z.coerce.number().int().positive() })
 export const childLeaveSchema = z.object({ leftOn: isoDate })
 /** The range (whole years 1-10) is checked by the service, which answers invalid_retention. */

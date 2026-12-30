@@ -125,7 +125,7 @@ const leaveLabel = (child: UpcomingSchoolChildDto) =>
 async function leaveAtSchoolStart(child: UpcomingSchoolChildDto) {
   const leftOn = child.leaveOn
   const question = de.childLifecycle.confirmLeave(child.name, formatDate(leftOn))
-    + (child.movesOn && child.movesOn > leftOn ? de.childLifecycle.leaveDropsPlannedMove(formatDate(child.movesOn)) : '')
+    + (!child.leavingEndsMove ? '' : child.movesOn ? de.childLifecycle.leaveEndsPlannedMove(formatDate(child.movesOn)) : de.childLifecycle.leaveEndsPlannedMoveNoDate)
   if (!await confirm(question, { confirmLabel: de.childLifecycle.leave })) return
   runLeave(() => $fetch<unknown>(`/api/children/${child.id}/leave`, { method: 'POST', body: { leftOn } }), de.common.saved)
 }

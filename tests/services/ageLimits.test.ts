@@ -169,11 +169,11 @@ describe('group age limits', () => {
 
     it('warns when a later leaving day lengthens the stay into months over a rule', () => {
       const anna = addChild(db, 1, { groupId: bears, entryDate: '2026-01-01', birthDate: '2025-03-10', leftOn: '2026-11-30' })
-      expect(saving(anna, () => leaveChild(db, 1, anna, '2027-02-28', TODAY))).toEqual([
+      expect(saving(anna, () => { leaveChild(db, 1, anna, '2027-02-28', TODAY) })).toEqual([
         { groupId: bears, groupName: 'Bären', fromYears: 0, toYears: 3, maxChildren: 1, count: 2, year: 2026, month: 12 },
       ])
       // An earlier day again takes months away: nothing to warn.
-      expect(saving(anna, () => leaveChild(db, 1, anna, '2026-12-31', TODAY))).toEqual([])
+      expect(saving(anna, () => { leaveChild(db, 1, anna, '2026-12-31', TODAY) })).toEqual([])
     })
 
     it('only looks at the coming twelve months', () => {

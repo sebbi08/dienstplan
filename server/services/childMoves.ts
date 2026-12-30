@@ -1,6 +1,6 @@
-import { and, asc, count, eq, gte, inArray, isNotNull, isNull, max, or } from 'drizzle-orm'
+import { and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, max, or } from 'drizzle-orm'
 import {
-  CHILD_MOVE_BLOCKS, CHILD_MOVE_STAYS, fullSelection, selectionOfChoice, type ChildMoveBlock, type ChildMoveDto, type ChildMoveItem,
+  CHILD_MOVE_BLOCKS, CHILD_MOVE_STAYS, dayRanges, fullSelection, selectionOfChoice, type ChildMoveBlock, type ChildMoveDto, type ChildMoveItem,
   type ChildMovePreviewDto, type ChildMoveProtocol, type ChildMoveSelection, type MovableItems, type PlannedMoveChoice,
 } from '../../shared/domain/childMoves'
 import { childStatus, recordStart } from '../../shared/domain/children'
@@ -172,8 +172,11 @@ function gather(db: Db, row: ChildRow, targetFacilityId: number, today: IsoDate)
   // The protocol names the confidential notes on a line of their own (only readers of them see it).
   const confidentialNotes = db.select({ value: count() }).from(childNotes)
     .where(and(eq(childNotes.childId, row.id), eq(childNotes.confidential, true))).get()!.value
+  const absences = db.select({ date: childAttendanceDays.date }).from(childAttendanceDays)
+    .where(and(eq(childAttendanceDays.childId, row.id), isNotNull(childAttendanceDays.absence), gt(childAttendanceDays.date, today)))
+    .orderBy(asc(childAttendanceDays.date)).all().map(day => day.date)
   return {
-    types, movable, documents: documentList, forms: formList, pdfs, accidentIds: formRows.filter(form => form.kind === 'accident').map(form => form.id),
+    types, movable, absences, documents: documentList, forms: formList, pdfs, accidentIds: formRows.filter(form => form.kind === 'accident').map(form => form.id),
     confidentialNotes,
     meetings, blocks, contactBans: contacts.filter(contact => contact.contactBan).map(contact => ({ name: contact.name })),
     ifsgOpen, presentToday: presentToday(db, row.id, today), cleared: clearedOf(db, row, targetFacilityId, today), stays,
@@ -457,6 +460,8 @@ function protocolOf(
   if (cleared.some(item => item.kind === 'careType')) todo.push({ kind: 'chooseCareType' })
   if (cleared.some(item => item.kind === 'keyEducator')) todo.push({ kind: 'chooseKeyEducator' })
   if (found.ifsgOpen > 0) todo.push({ kind: 'checkIfsg' })
+  // Absences entered for the days after the move stay in the old record: only the days, never the reason.
+  if (found.absences.length > 0) todo.push({ kind: 'enterAbsences', ranges: dayRanges(found.absences) })
   for (const doc of found.documents) {
     if (doc.otherType && ticked.documents.has(doc.id)) {
       todo.push({ kind: 'checkDocumentType', label: doc.title || doc.typeName, ...(doc.confidential && confidential) })
