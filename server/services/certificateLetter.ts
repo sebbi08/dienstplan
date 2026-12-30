@@ -36,8 +36,9 @@ function personOf(db: Db, user: Requester, facilityId: number, employeeId: numbe
   const personal = can(user.permissions, 'employees.personal')
   const birthDate = `${row.birthYear}-${row.birthday}`
   const cityLine = [row.postalCode, row.city].filter(Boolean).join(' ')
+  const fullName = personal && row.firstName && row.lastName ? `${row.firstName} ${row.lastName}` : null
   return {
-    name: personal && row.firstName && row.lastName ? `${row.firstName} ${row.lastName}` : row.name,
+    name: fullName ?? row.name, fullName: fullName !== null,
     birthDate: personal && isValidIsoDate(birthDate) ? birthDate : '',
     address: personal ? [row.street, cityLine].filter(Boolean).join('\n') : '',
     job: can(user.permissions, 'employees.contractView') ? jobText(row) : '',

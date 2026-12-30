@@ -6817,7 +6817,14 @@ export interface CertificateLetterDraftDto {
   signer: string
   letterDate: IsoDate
   /** null: a person who is not in the app yet. */
-  person: { name: string; birthDate: IsoDate | ''; address: string; job: string } | null
+  person: {
+    name: string
+    /** false: `name` is only the display name („Kim B.“) – no Vorname and Nachname in the record, or not for this viewer. */
+    fullName: boolean
+    birthDate: IsoDate | ''
+    address: string
+    job: string
+  } | null
 }
 
 /**

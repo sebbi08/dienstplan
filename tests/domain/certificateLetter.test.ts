@@ -25,13 +25,13 @@ const textOf = (kind: string, fields: Partial<CertificateLetterFields> = {}) => 
 
 const APPLY = 'Bitte beantragen Sie es mit diesem Schreiben bei Ihrer Meldebehörde (Bürgeramt) oder online beim Bundesamt für Justiz. Bitte zeigen Sie es uns danach.'
 const CONFIRM = 'Wir bestätigen, dass die Voraussetzungen des § 30a Abs. 1 BZRG vorliegen. Das Führungszeugnis wird nach § 72a SGB VIII für eine '
-  + 'Tätigkeit in unserer Einrichtung Kita Sonne benötigt, bei der Minderjährige beaufsichtigt, betreut, erzogen oder ausgebildet werden.'
+  + 'Tätigkeit in unserer Einrichtung Kita Sonne benötigt. Dort werden Minderjährige beaufsichtigt, betreut, erzogen oder ausgebildet.'
 
 describe('the original text of „Führungszeugnis anfordern“', () => {
   it.each<[CertificateOccasion, string, string]>([
     ['new', 'Sie sollen in unserer Einrichtung Kita Sonne als Erzieher/in neu eingestellt werden. Dafür benötigen wir von Ihnen ein erweitertes Führungszeugnis.', 'Anlass: Neueinstellung als Erzieher/in'],
     ['renewal', 'Sie sind in unserer Einrichtung Kita Sonne als Erzieher/in tätig. Dafür benötigen wir von Ihnen ein neues erweitertes Führungszeugnis.', 'Anlass: Erneuerung bei bestehender Tätigkeit als Erzieher/in'],
-    ['internship', 'Sie möchten in unserer Einrichtung Kita Sonne ein Praktikum machen. Dafür benötigen wir von Ihnen ein erweitertes Führungszeugnis.', 'Anlass: Praktikum als Erzieher/in'],
+    ['internship', 'Sie möchten in unserer Einrichtung Kita Sonne ein Praktikum machen. Dafür benötigen wir von Ihnen ein erweitertes Führungszeugnis.', 'Anlass: Praktikum'],
     ['volunteer', 'Sie möchten in unserer Einrichtung Kita Sonne ehrenamtlich als Erzieher/in mitarbeiten. Dafür benötigen wir von Ihnen ein erweitertes Führungszeugnis.', 'Anlass: ehrenamtliche Tätigkeit als Erzieher/in'],
   ])('words the letter for „%s“', (occasion, sentence, purpose) => {
     expect(letter({ occasion }).addressLines).toEqual(['Kim Beispiel', 'Hauptstr. 1', '12345 Musterstadt'])

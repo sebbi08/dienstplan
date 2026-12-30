@@ -69,10 +69,11 @@ export const CERTIFICATE_LETTER: LetterDefinition = {
     { kind: 'confirmTitle', text: 'Bestätigung nach § 30a Abs. 2 BZRG' },
     { kind: 'person', text: '[Name] [Geburtsdatum in Klammern]' },
     { kind: 'purpose', text: 'Anlass: [Anlass] [als Tätigkeit]' },
+    // What happens in the facility, not what the person does: it also has to be true for a kitchen help (§ 30a Abs. 1 Nr. 2 b BZRG).
     {
       kind: 'confirm',
       text: 'Wir bestätigen, dass die Voraussetzungen des § 30a Abs. 1 BZRG vorliegen. Das Führungszeugnis wird nach § 72a SGB VIII für eine '
-        + 'Tätigkeit in unserer Einrichtung [Einrichtung] benötigt, bei der Minderjährige beaufsichtigt, betreut, erzogen oder ausgebildet werden.',
+        + 'Tätigkeit in unserer Einrichtung [Einrichtung] benötigt. Dort werden Minderjährige beaufsichtigt, betreut, erzogen oder ausgebildet.',
     },
     { kind: 'dateLine', text: '[Ort], den [Briefdatum]' },
     { kind: 'dateBlank', text: 'Ort, Datum' },
@@ -112,7 +113,8 @@ export function certificateValues(fields: CertificateLetterFields): Record<Certi
     'Adresse': address.join('\n'),
     'Adresse in einer Zeile': address.join(', '),
     'Tätigkeit': job,
-    'als Tätigkeit': job ? `als ${job}` : '',
+    // „Praktikum als Erzieher/in“ would name a job the person does not have.
+    'als Tätigkeit': job && fields.occasion !== 'internship' ? `als ${job}` : '',
     'Einrichtung': oneLine(fields.facility),
     'Anlass': OCCASION_WORDS[fields.occasion],
     'Ort': oneLine(fields.place),

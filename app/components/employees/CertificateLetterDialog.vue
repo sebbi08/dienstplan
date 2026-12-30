@@ -40,7 +40,7 @@ async function load() {
     )
     const { facility, place, signer, letterDate, person } = value
     filled.value = {
-      occasion: person ? 'renewal' : 'new', name: '', birthDate: '', address: '', job: '', ...person, facility, place, signer, letterDate,
+      occasion: person ? 'renewal' : 'new', name: person?.name ?? '', birthDate: person?.birthDate ?? '', address: person?.address ?? '', job: person?.job ?? '', facility, place, signer, letterDate,
     }
     Object.assign(form, filled.value)
     entries.value = startLetterEntries(value.template, CERTIFICATE_LETTER)
@@ -55,7 +55,10 @@ watch(open, (value) => { if (value) load() }, { immediate: true })
 /** What the record did not give and is not typed yet. */
 const missing = computed(() => (props.employeeId === undefined
   ? ''
-  : (['birthDate', 'address', 'job'] as const).filter(field => !filled.value[field] && !form[field].trim()).map(field => t[field]).join(', ')))
+  : [
+      ...(draft.value?.person?.fullName === false && form.name === filled.value.name ? [t.name] : []),
+      ...(['birthDate', 'address', 'job'] as const).filter(field => !filled.value[field] && !form[field].trim()).map(field => t[field]),
+    ].join(', ')))
 
 const context = computed(() => (draft.value ? certificateContext(form, draft.value.layout) : null))
 const sheet = computed<LetterSheetData | null>(() => (context.value

@@ -75,7 +75,7 @@ describe('the routes of „Führungszeugnis anfordern“', () => {
   })
 
   it('fills the person from the record for the Träger, without the pay group’s part of the Tätigkeit', async () => {
-    expect(await personOf(traeger)).toEqual({ name: 'Kim Beispiel', birthDate: '1990-02-01', address: 'Hauptstr. 1\n12345 Musterstadt', job: 'Erzieher/in' })
+    expect(await personOf(traeger)).toEqual({ name: 'Kim Beispiel', fullName: true, birthDate: '1990-02-01', address: 'Hauptstr. 1\n12345 Musterstadt', job: 'Erzieher/in' })
     db.update(employees).set({ jobKey: 'other', jobOther: 'Küchenkraft' }).where(eq(employees.id, kim)).run()
     expect((await personOf(traeger))?.job).toBe('Küchenkraft')
     // A birthday without its year is no birth date.
@@ -87,7 +87,7 @@ describe('the routes of „Führungszeugnis anfordern“', () => {
     expect(await personOf(leitung)).toMatchObject({ birthDate: '1990-02-01', job: '' })
     override(leitung, 'personal', 'revoke')
     override(leitung, 'contractView', 'grant')
-    expect(await personOf(leitung)).toEqual({ name: 'Kim B.', birthDate: '', address: '', job: 'Erzieher/in' })
+    expect(await personOf(leitung)).toEqual({ name: 'Kim B.', fullName: false, birthDate: '', address: '', job: 'Erzieher/in' })
   })
 
   it('starts with the facility’s own standard text and letter settings, for a new person without details', async () => {

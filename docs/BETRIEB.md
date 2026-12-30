@@ -2675,7 +2675,8 @@ und was bald abläuft.
   - **Wer:** nur Leitung und Träger – nach der **Rolle**, nicht über „Rechte“: Gruppenleitung und Mitarbeiter bekommen ihn
     auch mit zusätzlichen Rechten nicht (der Server lehnt ab, 403), das Tablet nie. Nur für Personen der gewählten
     Einrichtung.
-  - **Was eingesetzt wird:** Name, Geburtsdatum und Adresse nur mit dem Recht „Anschrift und Kontakt“, die Tätigkeit nur mit
+  - **Was eingesetzt wird:** Vorname und Nachname, Geburtsdatum und Adresse nur mit dem Recht „Anschrift und Kontakt“ (sonst
+    der Name aus der Mitarbeiterliste, mit der Bitte, ihn zu ergänzen), die Tätigkeit nur mit
     „Vertragsangaben ansehen“ (voreingestellt der Träger; „Erzieher/in mit besonders schwierigen …“ erscheint als
     „Erzieher/in“). Was fehlt, nennt das Fenster; man trägt es dort ein, ohne dass es in die Personalakte kommt. Einrichtung, Ort, Unterzeichner,
     Kopf, Fuß und Ränder kommen aus *Einstellungen → Einrichtung → Briefe*, ebenso der Standardtext.
