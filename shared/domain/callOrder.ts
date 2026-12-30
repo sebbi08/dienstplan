@@ -143,6 +143,15 @@ export function carriedRank(
   return null
 }
 
+/**
+ * The entries that get lost because their phone field was emptied (`ranks` as typed, the field keeps it until saving) and
+ * no other phone of the person took the same number over.
+ */
+export const droppedRanks = (now: Record<CallPhone, string>, ranks: Record<CallPhone, string>): { phone: CallPhone; rank: string }[] =>
+  CALL_PHONES.filter(phone => now[phone].trim() === '' && ranks[phone] !== ''
+    && !CALL_PHONES.some(other => now[other].trim() !== '' && ranks[other] === ranks[phone]))
+    .map(phone => ({ phone, rank: ranks[phone] }))
+
 /** Whether a contact who was in the call order (`before`, null = a new one) no longer is – a contact ban aside, which says so itself. */
 export const leavesCallOrder = (before: CallOrderContact | null, now: CallOrderContact): boolean =>
   before !== null && !now.contactBan && callOrder([before]).length > 0 && callOrder([now]).length === 0

@@ -31,13 +31,16 @@ const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0
 
 /**
  * „Oma wird vor Mama und Papa angerufen, weil dort „Anrufen als Nr.“ fehlt.“ (null = nobody is, see `calledBeforeParents`);
- * with `about` (the edited contact in the dialog) only when it is one of them.
+ * with `about` (the edited contact in the dialog) only when it is one of them. Without it (the saved record) a parent counts
+ * only while none of their phones has a number: one left open on purpose („Mama – Arbeit“) would keep the hint there for good.
  */
 export function beforeParentsText(contacts: readonly NamedContact[], about?: NamedContact): string | null {
   const found = calledBeforeParents(contacts)
-  if (!found || (about && !found.others.includes(about) && !found.parents.some(entry => entry.contact === about))) return null
+  if (!found) return null
+  const parents = about ? found.parents : found.parents.filter(entry => entry.phone === null)
+  if (!parents.length || (about && !found.others.includes(about) && !parents.some(entry => entry.contact === about))) return null
   return de.children.calledBeforeParents(listed(found.others.map(nameOrThis)), found.others.length > 1,
-    listed(found.parents.map(({ contact, phone }) => (phone === null ? nameOrThis(contact) : `${nameOrThis(contact)} – ${de.children.phoneNames[phone]}`))))
+    listed(parents.map(({ contact, phone }) => (phone === null ? nameOrThis(contact) : `${nameOrThis(contact)} – ${de.children.phoneNames[phone]}`))))
 }
 
 /**

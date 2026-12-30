@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  type CallEntry, type CallOrderContact, calledBeforeParents, callOrder, callPersons, carriedRank, contactPhones, firstCallNumber, leavesCallOrder,
+  type CallEntry, type CallOrderContact, calledBeforeParents, callOrder, callPersons, carriedRank, contactPhones, droppedRanks, firstCallNumber, leavesCallOrder,
   nextRank, phonesWithRank,
 } from '../../shared/domain/callOrder'
 
@@ -146,6 +146,21 @@ describe('a number moved to another field', () => {
     expect(carriedRank(before, { ...none, home: '07141 2223' }, { ...ranks, home: '5' })).toBeNull()
     expect(carriedRank(before, { ...none, home: '07141 2223' }, none)).toBeNull()
     expect(carriedRank({ ...none, mobile: '-' }, { ...none, home: '' }, ranks)).toBeNull()
+  })
+})
+
+describe('droppedRanks', () => {
+  const none = { mobile: '', home: '', work: '' }
+
+  it('names the entry of an emptied phone, also when the new number is written differently', () => {
+    expect(droppedRanks({ ...none, home: '+49 170 1' }, { ...none, mobile: '1' })).toEqual([{ phone: 'mobile', rank: '1' }])
+  })
+
+  it('nothing while the phone is there, without an entry, or when another phone has the same number now', () => {
+    expect(droppedRanks({ ...none, mobile: '1' }, { ...none, mobile: '1' })).toEqual([])
+    expect(droppedRanks(none, none)).toEqual([])
+    expect(droppedRanks({ ...none, home: '+49 170 1' }, { ...none, mobile: '1', home: '1' })).toEqual([])
+    expect(droppedRanks({ ...none, home: '+49 170 1' }, { ...none, mobile: '1', home: '3' })).toEqual([{ phone: 'mobile', rank: '1' }])
   })
 })
 

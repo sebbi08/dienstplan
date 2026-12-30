@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CALL_PHONES, CALL_RANK_FIELD, CALL_RANK_MAX, PHONE_FIELD, carriedRank, leavesCallOrder, type CallPhone, type CallRanks } from '#shared/domain/callOrder'
+import { CALL_PHONES, CALL_RANK_FIELD, CALL_RANK_MAX, PHONE_FIELD, carriedRank, droppedRanks, leavesCallOrder, type CallPhone, type CallRanks } from '#shared/domain/callOrder'
 import type { ChildContactDto, ChildContactInput, ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { beforeParentsText, callRankHints, contactDetailRows, orNull, phonesByContact, renamesContact, telHref } from '~/utils/children'
@@ -73,7 +73,7 @@ const canRank = (phone: CallPhone): boolean => !form.contactBan && form[PHONE_FI
 const ranks = computed(() => Object.fromEntries(
   CALL_PHONES.map(phone => [CALL_RANK_FIELD[phone], canRank(phone) ? numberOrNull(form[CALL_RANK_FIELD[phone]]) : null]),
 ) as unknown as CallRanks)
-/** What the dialog says while typing, none of it blocking: numbers given twice, called before the parents, no longer called. */
+/** What the dialog says while typing, none of it blocking: numbers given twice or lost, called before the parents, no longer called. */
 const rankHints = computed(() => {
   const stored = props.child.contacts.find(contact => contact.id === editingId.value) ?? null
   const edited = { ...form, ...ranks.value }
@@ -83,6 +83,8 @@ const rankHints = computed(() => {
     ...callRankHints(edited, others),
     order: [
       leavesCallOrder(stored, edited) ? de.children.leavesCallOrder(edited.name.trim() || de.children.thisPerson) : null,
+      ...(form.contactBan ? [] : droppedRanks(eachPhone(phone => form[PHONE_FIELD[phone]]), eachPhone(phone => form[CALL_RANK_FIELD[phone]])))
+        .map(({ phone, rank }) => de.children.droppedRank(rank, de.children.phoneNames[phone])),
       beforeParentsText(all, edited),
     ].filter(text => text !== null),
   }

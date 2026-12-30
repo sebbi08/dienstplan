@@ -654,8 +654,10 @@ Beobachtungsbogen bleibt also offen.
 - **Hinweis, wenn jemand vor den Eltern drankommt:** Hat zum Beispiel nur die Oma eine Nummer, wird sie **vor** Mama und
   Papa angerufen. Darauf weist die App gelb hin („Oma wird vor Mama und Papa angerufen, weil dort „Anrufen als Nr.“
   fehlt.“) – beim Eintragen, im Kasten „Wichtig“ und im Abschnitt Bezugspersonen. Trag dann auch bei den Eltern Nummern ein.
+  Hat ein Elternteil schon bei einer Telefonnummer einen Eintrag und bei einer anderen nicht, steht der Hinweis nur beim Eintragen.
 - Verschiebst du eine Telefonnummer in ein anderes Feld derselben Person (z. B. von mobil nach privat), geht ihr „Anrufen
-  als Nr.“ mit. Stünde jemand nach dem Speichern nicht mehr in der Anruf-Reihenfolge, sagt das Fenster es vorher.
+  als Nr.“ mit, wenn es dieselbe Nummer ist. Schreibst du sie anders oder überschreibst du ein Feld, bleibt der Eintrag beim
+  Feld; ist das Feld danach leer, sagt das Fenster, welche Nr. entfällt. Stünde jemand nach dem Speichern nicht mehr in der Anruf-Reihenfolge, sagt das Fenster es vorher.
 - Diese Liste zeigen der Kasten **„Wichtig“** oben in der Akte, die Übersicht **„Anruf-Reihenfolge“** (je Spalte eine
   Nummer; ab der 8. Stelle stehen alle weiteren zusammen in der letzten Spalte) und der **Ausdruck der Kinderakte**. Die
   Stellen sind dort fortlaufend gezählt, auch wenn bei den Einträgen eine Nummer fehlt. Dieselbe Stelle steht in der Akte

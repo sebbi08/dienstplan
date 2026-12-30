@@ -2746,6 +2746,8 @@ export const de = {
     callRankTaken: (rank: number, who: string) => `Nr. ${rank} ist schon vergeben: ${who}.`,
     calledBeforeParents: (who: string, several: boolean, parents: string) =>
       `${who} ${several ? 'werden' : 'wird'} vor ${parents} angerufen, weil dort „Anrufen als Nr.“ fehlt.`,
+    droppedRank: (rank: string, phone: string) =>
+      `Nr. ${rank} entfällt, weil bei „${phone}“ keine Telefonnummer mehr steht. Bei Bedarf bitte bei einer anderen Nummer eintragen.`,
     leavesCallOrder: (name: string) => `${name} steht dann nicht mehr in der Anruf-Reihenfolge.`,
     renamedContact: 'Ist das eine andere Person? Dann bitte neu anlegen und den alten Eintrag löschen, nicht umbenennen – sonst '
       + 'bekommt sie alles, was bei der ersten Person eingetragen ist.',

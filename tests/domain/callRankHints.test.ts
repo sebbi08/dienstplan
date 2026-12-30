@@ -37,8 +37,14 @@ describe('the hint that somebody is called before the parents', () => {
   it('names both sides, one or several', () => {
     expect(beforeParentsText([mama, contact('Papa', { isGuardian: true, phoneMobile: '2' }), oma]))
       .toBe('Oma wird vor Mama und Papa angerufen, weil dort „Anrufen als Nr.“ fehlt.')
-    expect(beforeParentsText([{ ...mama, callRankMobile: 1, phoneWork: '3' }, oma, contact('Opa', { phoneMobile: '8', callRankMobile: 5 })]))
+    expect(beforeParentsText([{ ...mama, callRankMobile: 1, phoneWork: '3' }, oma, contact('Opa', { phoneMobile: '8', callRankMobile: 5 })], oma))
       .toBe('Oma und Opa werden vor Mama – Arbeit angerufen, weil dort „Anrufen als Nr.“ fehlt.')
+  })
+
+  it('in the saved record not for a single phone of a parent left open on purpose', () => {
+    expect(beforeParentsText([{ ...mama, callRankMobile: 1, phoneWork: '3' }, oma])).toBeNull()
+    expect(beforeParentsText([{ ...mama, callRankMobile: 1, phoneWork: '3' }, contact('Papa', { isGuardian: true, phoneMobile: '2' }), oma]))
+      .toBe('Oma wird vor Papa angerufen, weil dort „Anrufen als Nr.“ fehlt.')
   })
 
   it('in the dialog only when the edited person is one of them', () => {
