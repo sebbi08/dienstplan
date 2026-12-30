@@ -3,6 +3,7 @@ import { SIBLINGS_MAX } from '#shared/domain/children'
 import type { ChildFamilyDto, ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { NO_PARENTS_STATUS, parentFromAbroadText, parentsStatusItems, parentsStatusText, type ParentsStatusField } from '~/utils/children'
+import { numberOrNull } from '~/utils/numberField'
 
 /**
  * „Familie“ (Leitung and Träger in the office; the server sends the section to nobody else): „Eltern sind“, the
@@ -31,12 +32,10 @@ const statusItems = parentsStatusItems()
 const choices = de.children.parentFromAbroadChoices
 const abroadItems = (['open', 'yes', 'no'] as const).map(value => ({ label: choices[value], value }))
 
-// A number input hands over a number (or '').
-const count = (value: string | number) => (String(value).trim() === '' ? null : Number(value))
 async function save() {
   const body = {
     parentsStatus: form.parentsStatus === NO_PARENTS_STATUS ? null : form.parentsStatus,
-    siblingsTotal: count(form.siblingsTotal), siblingsHere: count(form.siblingsHere),
+    siblingsTotal: numberOrNull(form.siblingsTotal), siblingsHere: numberOrNull(form.siblingsHere),
     parentFromAbroad: form.parentFromAbroad === 'open' ? null : form.parentFromAbroad === 'yes', familyNote: form.familyNote,
   }
   const ok = await run(() => $fetch<unknown>(`/api/children/${props.child.id}/family`, { method: 'PUT', body }), de.common.saved)

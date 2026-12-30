@@ -4,6 +4,7 @@ import { REQUIRED_DOCUMENT_LIMITS, REQUIRED_DOCUMENT_MODES, defaultRequiredFolde
 import { QUALIFICATIONS, type Qualification } from '#shared/domain/staffing/types'
 import type { PrintTemplateDto, RequiredDocumentTypeDto, RequiredDocumentTypeInput } from '#shared/types/api'
 import { de } from '~/locales/de'
+import { numberOrNull } from '~/utils/numberField'
 
 /**
  * Einstellungen → Mitarbeitende → Pflichtdokumente (Leitung and Träger): the documents every employee – or those of chosen
@@ -72,7 +73,7 @@ const modeHint = computed(() => [
 const body = (): RequiredDocumentTypeInput => ({
   name: form.name, folder: form.folder,
   appliesTo: form.applies === 'all' || form.qualifications.length === 0 ? 'all' : form.qualifications,
-  validityMonths: form.validity.trim() === '' ? null : Number(form.validity),
+  validityMonths: numberOrNull(form.validity),
   templateId: form.mode === 'inspection' ? null : form.templateId || null, active: form.active, mode: form.mode,
   onboarding: form.mode === 'file' && form.onboarding,
   // Only the Träger changes it; anyone else leaves it as it is.

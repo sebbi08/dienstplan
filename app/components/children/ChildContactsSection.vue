@@ -2,6 +2,7 @@
 import type { ChildContactDto, ChildContactInput, ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { contactDetailRows, orNull, phonesOf, renamesContact, telHref } from '~/utils/children'
+import { numberOrNull } from '~/utils/numberField'
 import type { RowAction } from '~/utils/rowActions'
 
 /**
@@ -51,11 +52,10 @@ function onBan(banned: boolean) {
 }
 
 function payload(): ChildContactInput {
-  const rank = form.emergencyRank.trim()
   return {
     name: form.name, relation: form.relation, phoneHome: form.phoneHome, phoneMobile: form.phoneMobile, phoneWork: form.phoneWork,
     email: form.email,
-    isGuardian: form.isGuardian, mayPickUp: form.mayPickUp, emergencyRank: rank === '' ? null : Number(rank),
+    isGuardian: form.isGuardian, mayPickUp: form.mayPickUp, emergencyRank: numberOrNull(form.emergencyRank),
     contactBan: form.contactBan, contactBanNote: form.contactBan ? form.contactBanNote : '', note: form.note,
     ...(showDetails.value && {
       salutation: form.salutation, title: form.title, address: form.address, birthDate: orNull(form.birthDate), denomination: form.denomination,
