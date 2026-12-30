@@ -923,7 +923,7 @@ function checkRows(db: Db, actor: ImportViewer, facilityId: number, raw: ChildIm
         email,
         isGuardian: flag('isGuardian'),
         mayPickUp: flag('mayPickUp'),
-        emergencyRank: null, contactBan: false, contactBanNote: '', note: '',
+        contactBan: false, contactBanNote: '', note: '',
       }
     })
 

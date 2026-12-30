@@ -19,7 +19,7 @@ const ALL = [...CHILD_PRINT_SECTIONS]
 
 const person = (overrides: Partial<ChildContactInput> = {}): ChildContactInput => ({
   name: 'Anna Meier', relation: 'Mutter', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', isGuardian: true,
-  mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '', ...overrides,
+  mayPickUp: true, contactBan: false, contactBanNote: '', note: '', ...overrides,
 })
 const school = (overrides: Partial<ContactInput> = {}): ContactInput => ({
   organisation: 'Grundschule Süd', person: '', role: '', phone: '07141 1', mobile: '', email: 'gs@example.org', street: 'Schulweg 1',
@@ -142,17 +142,25 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     expect(JSON.stringify(sheet)).not.toContain('0160 999')
   })
 
-  it('lists the contacts in call order, numbered like the box „Wichtig“, and never a person with a contact ban', () => {
-    addContact(db, leitung, 1, childId, person({ name: 'Oma Gerda', relation: 'Oma', isGuardian: false, emergencyRank: 1, phoneHome: '07141 2' }), TODAY, NOW)
+  it('lists the contacts in call order, with the call list of the box „Wichtig“, and never a person with a contact ban', () => {
+    addContact(db, leitung, 1, childId, person({ name: 'Oma Gerda', relation: 'Oma', isGuardian: false, callRankHome: 2, phoneMobile: '', phoneHome: '07141 2' }), TODAY, NOW)
     addContact(db, leitung, 1, childId, person({ name: 'Nachbar Paul', relation: 'Nachbar', isGuardian: false, mayPickUp: true }), TODAY, NOW)
-    addContact(db, leitung, 1, childId, person({ name: 'Vater Tom', relation: 'Vater', emergencyRank: 2, phoneWork: '0711 3', email: 'tom@example.org' }), TODAY, NOW)
-    addContact(db, leitung, 1, childId, person({ name: 'Mutter Anna', emergencyRank: 1 }), TODAY, NOW)
+    addContact(db, leitung, 1, childId, person({ name: 'Vater Tom', relation: 'Vater', phoneMobile: '0171 5', phoneWork: '0711 3', callRankWork: 3, email: 'tom@example.org' }), TODAY, NOW)
+    addContact(db, leitung, 1, childId, person({ name: 'Mutter Anna', phoneMobile: '0170 1', callRankMobile: 1 }), TODAY, NOW)
     addContact(db, leitung, 1, childId, person({ name: 'Verboten', isGuardian: false, mayPickUp: false, contactBan: true, contactBanNote: 'kein Kontakt', phoneHome: '0999', email: 'verboten@example.org' }), TODAY, NOW)
     const sheet = childPrintSheet(db, leitung, childId, ['contacts'], TODAY, NOW)
-    expect(sheet.contacts!.map(contact => [contact.name, contact.callPosition])).toEqual([
-      ['Mutter Anna', 1], ['Vater Tom', 2], ['Oma Gerda', 3], ['Nachbar Paul', null],
+    expect(sheet.callList).toEqual([
+      { name: 'Mutter Anna', relation: 'Mutter', phone: 'mobile', number: '0170 1' },
+      { name: 'Oma Gerda', relation: 'Oma', phone: 'home', number: '07141 2' },
+      { name: 'Vater Tom', relation: 'Vater', phone: 'work', number: '0711 3' },
+      { name: 'Vater Tom', relation: 'Vater', phone: 'mobile', number: '0171 5' },
     ])
-    expect(sheet.contacts![1]).toMatchObject({ relation: 'Vater', isGuardian: true, mayPickUp: true, phoneWork: '0711 3', email: 'tom@example.org' })
+    expect(sheet.contacts!.map(contact => contact.name)).toEqual(['Mutter Anna', 'Oma Gerda', 'Vater Tom', 'Nachbar Paul'])
+    expect(sheet.contacts![3]!.phones.every(phone => phone.position === null)).toBe(true)
+    expect(sheet.contacts![2]).toMatchObject({
+      relation: 'Vater', isGuardian: true, mayPickUp: true, email: 'tom@example.org',
+      phones: [{ phone: 'mobile', number: '0171 5', position: 4 }, { phone: 'work', number: '0711 3', position: 3 }],
+    })
     expect(sheet.contactBans).toEqual([{ name: 'Verboten', note: 'kein Kontakt' }])
     expect(JSON.stringify(sheet)).not.toContain('0999')
     expect(JSON.stringify(sheet)).not.toContain('verboten@example.org')
@@ -162,7 +170,7 @@ describe('childPrintSheet („Kinderakte drucken“)', () => {
     const sheet = childPrintSheet(db, leitung, childId, ALL, TODAY, NOW) as unknown as Record<string, unknown>
     for (const key of ['documents', 'meetings', 'developmentDoc', 'forms', 'stamps']) expect(sheet, key).not.toHaveProperty(key)
     expect(Object.keys(sheet).sort()).toEqual([
-      'birthDate', 'consents', 'contactBans', 'contacts', 'facilityName', 'family', 'firstName', 'health', 'lastName', 'master', 'notes', 'printedAt',
+      'birthDate', 'callList', 'consents', 'contactBans', 'contacts', 'facilityName', 'family', 'firstName', 'health', 'lastName', 'master', 'notes', 'printedAt',
       'printedBy', 'school', 'sections', 'status',
     ])
   })

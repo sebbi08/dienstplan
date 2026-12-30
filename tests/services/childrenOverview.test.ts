@@ -21,7 +21,7 @@ const NOW = new Date('2026-10-19T06:00:00Z')
 
 const contact = (overrides: Partial<ChildContactInput> = {}): ChildContactInput => ({
   name: 'Anna Meier', relation: 'Mutter', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', isGuardian: true,
-  mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '', ...overrides,
+  mayPickUp: true, contactBan: false, contactBanNote: '', note: '', ...overrides,
 })
 const meeting = (overrides: Partial<ParentMeetingInput> = {}): ParentMeetingInput => ({
   date: '2026-09-01', start: 600, end: 660, kind: 'development', participants: 'Mutter', ...overrides,
@@ -113,11 +113,11 @@ describe('children overview', () => {
   it('copies the contacts in the record\'s order with roles, phones and flags', () => {
     addContact(db, admin, 1, kidA, contact({
       name: 'Otto Muster', relation: 'Opa', phoneHome: '0911 2', phoneMobile: '', phoneWork: '0911 3', isGuardian: false,
-      mayPickUp: true, emergencyRank: 2,
+      mayPickUp: true, callRankHome: 2, callRankWork: 4,
     }), TODAY, NOW)
     addContact(db, admin, 1, kidA, contact({
       name: 'Erika Muster', relation: '', phoneHome: '0911 1', phoneMobile: '0170 2', phoneWork: '0911 4', isGuardian: true,
-      mayPickUp: false, emergencyRank: 1,
+      mayPickUp: false, callRankMobile: 1,
     }), TODAY, NOW)
     // The form refuses "may pick up" together with a contact ban, but a stored one (older data) keeps both flags, so
     // the client can leave it out of the pick-up list.
@@ -129,15 +129,15 @@ describe('children overview', () => {
     expect(row.contacts).toEqual([
       {
         name: 'Otto Muster', relation: 'Opa', phoneHome: '0911 2', phoneMobile: '', phoneWork: '0911 3', email: '', isGuardian: false,
-        mayPickUp: true, contactBan: false, contactBanNote: '', emergencyRank: 2,
+        mayPickUp: true, contactBan: false, contactBanNote: '', callRankMobile: null, callRankHome: 2, callRankWork: 4,
       },
       {
         name: 'Erika Muster', relation: '', phoneHome: '0911 1', phoneMobile: '0170 2', phoneWork: '0911 4', email: '', isGuardian: true,
-        mayPickUp: false, contactBan: false, contactBanNote: '', emergencyRank: 1,
+        mayPickUp: false, contactBan: false, contactBanNote: '', callRankMobile: 1, callRankHome: null, callRankWork: null,
       },
       {
         name: 'Peter Fremd', relation: 'Vater', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', email: '', isGuardian: false,
-        mayPickUp: true, contactBan: true, contactBanNote: 'Gerichtsbeschluss', emergencyRank: null,
+        mayPickUp: true, contactBan: true, contactBanNote: 'Gerichtsbeschluss', callRankMobile: null, callRankHome: null, callRankWork: null,
       },
     ])
     // The internal note of a contact is not part of the overview.

@@ -1,7 +1,7 @@
 // The columns of the Excel-like overview tables ("Übersicht" under "Kinder"): each tab of the facility lists its
 // columns (consent questions and fixed fields, Einstellungen → Kinder → Reiter der Übersicht); the cells are rendered
 // here. The texts are imported relative so a test can load this file.
-import { callOrder } from '#shared/domain/callOrder'
+import { callOrder, callPersons, type CallEntry, type CallPerson } from '#shared/domain/callOrder'
 import { parentsText, shownParents, type DefaultColumnRef, type OverviewColumnRef, type OverviewFieldKey } from '#shared/domain/childConsents'
 import { parseIsoDate } from '#shared/domain/dates'
 import { formatTime } from '#shared/domain/time'
@@ -71,10 +71,9 @@ const nextMeeting = (row: ChildrenOverviewRowDto): OverviewMeetingDto | undefine
 export const contactLabel = (contact: Pick<OverviewContactDto, 'name' | 'relation'>): string =>
   contact.relation.trim() ? `${contact.name} (${contact.relation.trim()})` : contact.name
 
-/** The filled-in phone numbers: "privat …", "mobil …", "Arbeit …". */
-const phoneLines = (contact: OverviewContactDto): string[] => [
-  [t.phoneHome, contact.phoneHome], [t.phoneMobile, contact.phoneMobile], [t.phoneWork, contact.phoneWork],
-].filter(([, number]) => number!.trim() !== '').map(([label, number]) => `${label} ${number!.trim()}`)
+/** The filled-in phone numbers with their place in the call order: "1. mobil …", "privat …" (not in it), "4. Arbeit …". */
+const phoneLines = ({ phones }: CallPerson<OverviewContactDto>): string[] => phones.map(({ phone, number, position }) =>
+  `${position === null ? '' : `${position}. `}${de.children.phoneNames[phone]} ${number}`)
 
 /** A person in a list; a contact ban is named in the text ("… – Kontaktverbot"), not only shown in red. */
 const person = (contact: OverviewContactDto, details: string[] = []): OverviewLine => ({
@@ -106,12 +105,16 @@ const consent = (question: ConsentQuestionDto): OverviewColumn => ({
   },
 })
 
-/** The sheet "Anruf-Reihenfolge": as the "Wichtig" box – parents first, then the others with a number, no bans. */
-const emergencyContacts = (row: ChildrenOverviewRowDto): OverviewContactDto[] =>
-  callOrder(row.contacts, { withUnnumbered: false })
+/** The sheet "Anruf-Reihenfolge": one place per number, as the "Wichtig" box. */
+const callEntries = (row: ChildrenOverviewRowDto): CallEntry<OverviewContactDto>[] => callOrder(row.contacts)
+/** A place in the call order: the person, below it which phone and the number. */
+const callLine = ({ contact, phone, number }: CallEntry<OverviewContactDto>): OverviewLine =>
+  person(contact, [phone === null ? de.children.noPhone : `${de.children.phoneNames[phone]} ${number}`])
+/** So many places get a column of their own; what comes after stands together in the last one (A4 landscape holds no more). */
+const CALL_COLUMNS_MAX = 8
 
-/** The phone sheet: everyone in call order, the contacts with a contact ban at the very end (marked red). */
-const phoneContacts = (row: ChildrenOverviewRowDto): OverviewContactDto[] => callOrder(row.contacts, { withBanned: true })
+/** The phone sheet: everyone by their first place in the call order, the contacts with a contact ban at the very end (marked red). */
+const phoneContacts = (row: ChildrenOverviewRowDto): CallPerson<OverviewContactDto>[] => callPersons(row.contacts, { withBanned: true })
 
 /** As many columns as the most a child has, at least one (so the sheet still shows its rows). */
 const columnCount = (rows: ChildrenOverviewRowDto[], count: (row: ChildrenOverviewRowDto) => number): number =>
@@ -130,7 +133,7 @@ const formText = (form: OverviewFormDto | undefined, day: (iso: string) => strin
 const meetingText = (meeting: OverviewMeetingDto | undefined, withTime: boolean) =>
   meeting ? [dateText(meeting.date), ...(withTime ? [formatTime(meeting.start)] : []), kindText(meeting)].join(' ') : ''
 
-/** The column(s) of a fixed field; the call order and the phone numbers expand to one column per contact. */
+/** The column(s) of a fixed field; the call order expands to one column per place, the phone numbers to one per contact. */
 function fieldColumns(key: OverviewFieldKey, rows: ChildrenOverviewRowDto[], context: OverviewContext): OverviewColumn[] {
   switch (key) {
     case 'birthday':
@@ -174,21 +177,28 @@ function fieldColumns(key: OverviewFieldKey, rows: ChildrenOverviewRowDto[], con
           text: contact.name, details: contact.contactBanNote.trim() ? [contact.contactBanNote.trim()] : [], danger: true,
         }))),
       }]
-    case 'emergency':
-      return Array.from({ length: columnCount(rows, row => emergencyContacts(row).length) }, (_, index) => ({
-        key: `emergency${index + 1}`, label: t.emergencyShort(index + 1), title: t.emergencyTitle(index + 1),
-        cell: (row: ChildrenOverviewRowDto) => {
-          const contact = emergencyContacts(row)[index]
-          return lines(contact ? [person(contact, phoneLines(contact))] : [])
-        },
-      }))
+    case 'emergency': {
+      const places = columnCount(rows, row => callEntries(row).length)
+      return Array.from({ length: Math.min(places, CALL_COLUMNS_MAX) }, (_, index) => {
+        const place = index + 1
+        // More places than columns: the last one holds the rest, each with its place, so no number is missing.
+        const rest = place === CALL_COLUMNS_MAX && places > CALL_COLUMNS_MAX
+        return {
+          key: `emergency${place}`,
+          label: rest ? t.emergencyRestShort(place) : t.emergencyShort(place), title: rest ? t.emergencyRestTitle(place) : t.emergencyTitle(place),
+          cell: (row: ChildrenOverviewRowDto) => rest
+            ? lines(callEntries(row).slice(index).map(callLine).map((line, at) => ({ ...line, text: `${place + at}. ${line.text}` })))
+            : lines(callEntries(row).slice(index, place).map(callLine)),
+        }
+      })
+    }
     case 'phones':
       return Array.from({ length: columnCount(rows, row => phoneContacts(row).length) }, (_, index) => ({
         key: `contact${index + 1}`, label: t.contactShort(index + 1), title: t.contactTitle(index + 1),
         cell: (row: ChildrenOverviewRowDto) => {
-          const contact = phoneContacts(row)[index]
+          const entry = phoneContacts(row)[index]
           // With the e-mail address below the numbers (the call order stays short: numbers only).
-          return lines(contact ? [person(contact, [...phoneLines(contact), ...(contact.email ? [contact.email] : [])])] : [])
+          return lines(entry ? [person(entry.contact, [...phoneLines(entry), ...(entry.contact.email ? [entry.contact.email] : [])])] : [])
         },
       }))
     case 'lastMeeting':
@@ -216,9 +226,9 @@ function fieldColumns(key: OverviewFieldKey, rows: ChildrenOverviewRowDto[], con
 }
 
 /**
- * The columns of a tab after the child's name, in the tab's order. The emergency and phone fields have one column per
- * contact, as many as the most of the given children have, both in call order (parents first, see `callOrder`). A
- * question the facility no longer has is left out.
+ * The columns of a tab after the child's name, in the tab's order. The call order has one column per place (at most
+ * CALL_COLUMNS_MAX), the phone field one per contact, as many as the most of the given children have (see `callOrder`,
+ * `callPersons`). A question the facility no longer has is left out.
  */
 export function overviewColumns(
   columns: readonly OverviewColumnRef[], rows: ChildrenOverviewRowDto[], context: OverviewContext,

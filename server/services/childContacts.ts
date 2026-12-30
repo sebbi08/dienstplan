@@ -1,4 +1,5 @@
 import { asc, eq, max } from 'drizzle-orm'
+import { CALL_PHONES, CALL_RANK_FIELD, PHONE_FIELD, type CallRanks } from '../../shared/domain/callOrder'
 import { isEmailAddress } from '../../shared/domain/contacts'
 import { isValidIsoDate } from '../../shared/domain/dates'
 import type { IsoDate } from '../../shared/domain/types'
@@ -21,7 +22,8 @@ export const contactDetailsOf = (row: ChildContactDetails): ChildContactDetails 
 function toDto(row: ContactRow, details: boolean): ChildContactDto {
   return {
     id: row.id, name: row.name, relation: row.relation, phoneHome: row.phoneHome, phoneMobile: row.phoneMobile,
-    phoneWork: row.phoneWork, email: row.email, isGuardian: row.isGuardian, mayPickUp: row.mayPickUp, emergencyRank: row.emergencyRank,
+    phoneWork: row.phoneWork, email: row.email, isGuardian: row.isGuardian, mayPickUp: row.mayPickUp,
+    callRankMobile: row.callRankMobile, callRankHome: row.callRankHome, callRankWork: row.callRankWork,
     contactBan: row.contactBan, contactBanNote: row.contactBanNote, note: row.note,
     ...(details && contactDetailsOf(row)),
   }
@@ -48,7 +50,14 @@ function checkedDetails(actor: ChildActor, input: ChildContactInput, today: IsoD
   return { ...Object.fromEntries(texts.map(([key, value]) => [key, value!.trim()])), ...(birthDate !== undefined && { birthDate }) }
 }
 
-/** Trimmed values; a name is required, an e-mail address must be one (left out: as stored), and a banned person is neither a pick-up nor an emergency contact and has a reason. */
+/** „Anrufen als Nr.“ to store: as sent (left out: as stored), but none at an empty phone and none with a contact ban. */
+function checkedRanks(input: ChildContactInput): Partial<CallRanks> {
+  return Object.fromEntries(CALL_PHONES
+    .map(phone => [CALL_RANK_FIELD[phone], input.contactBan || input[PHONE_FIELD[phone]] === '' ? null : input[CALL_RANK_FIELD[phone]]] as const)
+    .filter(([, rank]) => rank !== undefined))
+}
+
+/** Trimmed values; a name is required, an e-mail address must be one (left out: as stored), and a banned person neither may pick up nor is called and has a reason. */
 function checkedContact(actor: ChildActor, input: ChildContactInput, today: IsoDate): ChildContactInput {
   const checked = {
     ...input,
@@ -65,10 +74,10 @@ function checkedContact(actor: ChildActor, input: ChildContactInput, today: IsoD
   if (checked.name === '') throw new ServiceError(400, 'contact_name_required')
   if (checked.email && !isEmailAddress(checked.email)) throw new ServiceError(400, 'contact_email_invalid')
   if (checked.contactBan) {
-    if (checked.mayPickUp || checked.emergencyRank !== null) throw new ServiceError(400, 'contact_ban_conflict')
+    if (checked.mayPickUp || CALL_PHONES.some(phone => (checked[CALL_RANK_FIELD[phone]] ?? null) !== null)) throw new ServiceError(400, 'contact_ban_conflict')
     if (checked.contactBanNote === '') throw new ServiceError(400, 'contact_ban_note_required')
   }
-  return checked
+  return { ...checked, ...checkedRanks(checked) }
 }
 
 /** The contact, which must belong to a child of the facility (otherwise 404 contact_not_found). */

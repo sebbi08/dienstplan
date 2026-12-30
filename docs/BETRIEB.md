@@ -642,16 +642,26 @@ Beobachtungsbogen bleibt also offen.
   festlegst. Die Pfeile erscheinen erst nach **Reihenfolge ändern** (oben im Abschnitt, ab zwei Bezugspersonen);
   **Fertig** blendet sie wieder aus. Auf dem Handy steht bei jeder Bezugsperson nur „Bearbeiten“ und ein Knopf „⋯“ mit
   „Löschen“.
-- **„Anrufen als Nr.“** (1 = zuerst anrufen) sagt, wen ihr im Notfall in welcher Reihenfolge anruft. Das gilt für
-  jede Bezugsperson: bei den Eltern (alle mit „sorgeberechtigt“), wer von ihnen zuerst angerufen wird, bei den anderen
-  ihre Reihenfolge als Notfallkontakt. Wer ein Kontaktverbot hat, bekommt keine Nummer.
-- Der Kasten **„Wichtig“** oben in der Akte („Anruf-Reihenfolge“), die Übersichten **„Anruf-Reihenfolge“** und
-  **„Telefonnummern“** und ihre Ausdrucke zeigen die Bezugspersonen in dieser Reihenfolge: zuerst die Eltern nach
-  „Anrufen als Nr.“ (Eltern ohne Nummer danach, in der Reihenfolge der Akte), dann die anderen mit Nummer, nach
-  Nummer. Bei gleicher Nummer zählt die Reihenfolge der Akte.
-- Nur in den **Telefonnummern** folgen danach die übrigen Bezugspersonen ohne Nummer (in der Reihenfolge der Akte)
-  und ganz am Ende die Bezugspersonen mit **Kontaktverbot** – rot und mit „– Kontaktverbot“ hinter dem Namen. Im
-  Kasten „Wichtig“ und in der Anruf-Reihenfolge stehen sie nie.
+- **„Anrufen als Nr.“** (1 = zuerst anrufen, bis 99) steht neben **jeder Telefonnummer** – mobil, privat und Arbeit
+  haben je ein eigenes Feld. So legst du fest, welche Nummer ihr im Notfall nacheinander anruft, zum Beispiel: 1. Mama –
+  mobil, 2. Papa – mobil, 3. Mama – Arbeit, 4. Oma – privat. Es zählt nur die eingetragene Nummer; auch die Oma darf vor
+  der Arbeitsnummer von Papa stehen.
+- Unter den Feldern steht die nächste freie Nummer. Ist eine Nummer **doppelt** vergeben, erscheint ein gelber Hinweis
+  („Nr. 2 ist schon vergeben: Papa – mobil.“); speichern geht trotzdem, dann zählt die Reihenfolge der Akte. Ohne
+  Telefonnummer oder mit Kontaktverbot ist das Feld gesperrt.
+- **Telefonnummern ohne Eintrag:** Die der Eltern (alle mit „sorgeberechtigt“) kommen am Ende der Liste, Eltern ganz ohne
+  Telefonnummer zuletzt. Die der anderen stehen nur in der Übersicht „Telefonnummern“.
+- Diese Liste zeigen der Kasten **„Wichtig“** oben in der Akte, die Übersicht **„Anruf-Reihenfolge“** (je Spalte eine
+  Nummer; ab der 8. Stelle stehen alle weiteren zusammen in der letzten Spalte) und der **Ausdruck der Kinderakte**. Die
+  Stellen sind dort fortlaufend gezählt, auch wenn bei den Einträgen eine Nummer fehlt.
+- Die Übersicht **„Telefonnummern“** hat eine Spalte je Bezugsperson, geordnet nach ihrer ersten Stelle in der Liste; vor
+  jeder Nummer steht ihre Stelle. Danach folgen die übrigen und ganz am Ende die Bezugspersonen mit **Kontaktverbot** –
+  rot und mit „– Kontaktverbot“ hinter dem Namen. In der Anruf-Reihenfolge stehen sie nie.
+- **Nach dem Update** (Migration 0194) müsst ihr nichts neu eintragen: Wo ein Kind schon eine Reihenfolge hatte, hat die
+  App sie auf die einzelnen Nummern verteilt, je Person zuerst mobil, dann privat, dann Arbeit – in derselben Reihenfolge
+  wie vorher. Wer eine Nummer hatte, aber weder Telefonnummer noch „sorgeberechtigt“, steht jetzt nur noch in der Akte und
+  in den „Telefonnummern“. Eine noch offene ältere Seite kann weiter speichern, ändert die Reihenfolge aber nicht; bitte
+  neu laden.
 
 ### Stammdaten: Geschlecht
 
@@ -754,7 +764,7 @@ Beobachtungsbogen bleibt also offen.
   Kinderakte druckt das Tablet nicht; einzelne Bögen schon, siehe Abschnitt 27 „Beobachtungsbögen“). Es öffnet ein Fenster mit Häkchen für die Abschnitte, anfangs alle angehakt:
   **Stammdaten** (Geburtsdatum mit Alter, Familiensprache, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen,
   Bezugserzieher, Adresse, Stadtteil – bei Leitung und Träger auch die „Weiteren freiwilligen Angaben“), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, E-Mail, „sorgeberechtigt“, „darf abholen“, Hinweis, bei Leitung und Träger auch Anschrift, Beruf usw.;
-  die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
+  oben die Anruf-Reihenfolge als Liste wie im Kasten „Wichtig“, darunter alle Personen, mit „Nr. 1, 2 …“ an den Telefonnummern),
   **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz,
   Gesundheitshinweise, Medikamente, Kinderarzt / Praxis mit Telefon, Krankenkasse),
   **Familie** (dieses Häkchen gibt es nur für Leitung und Träger),
@@ -1896,8 +1906,8 @@ am Ende („ohne Gruppe“). Mit der Gruppenauswahl zeigst du nur eine Gruppe. D
 | Gesundheit | Masernnachweis (mit Datum) · Belehrung Infektionsschutz (Datum) · Allergien · Fieber messen · Sonnenschutz · Pflaster kleben · Insektenschutz |
 | Abholberechtigte | alle Bezugspersonen mit „darf abholen“, z. B. „Erika Muster (Oma)“ – Bezugspersonen mit Kontaktverbot stehen hier nie |
 | Sorgeberechtigte | die sorgeberechtigten Bezugspersonen · **Kontaktverbot**: Name und Hinweis, rot |
-| Anruf-Reihenfolge | je Spalte eine Bezugsperson in der Anruf-Reihenfolge (1., 2., …: zuerst die Eltern, dann die anderen mit „Anrufen als Nr.“, siehe Abschnitt 8) mit Beziehung und Telefonnummern – ohne Bezugspersonen mit Kontaktverbot |
-| Telefonnummern | Adresse · je Spalte eine Bezugsperson in der Anruf-Reihenfolge (zuerst die Eltern, dann nach „Anrufen als Nr.“, siehe Abschnitt 8) mit Beziehung, Telefon privat / mobil / Arbeit und E-Mail – Bezugspersonen mit Kontaktverbot ganz am Ende, rot mit „– Kontaktverbot“ |
+| Anruf-Reihenfolge | je Spalte eine Telefonnummer in der Anruf-Reihenfolge (1., 2., … nach „Anrufen als Nr.“, danach die Eltern ohne Eintrag; ab der 8. Stelle alle weiteren in einer Spalte; siehe Abschnitt 8) mit Name, Beziehung und „mobil“, „privat“ oder „Arbeit“ – ohne Bezugspersonen mit Kontaktverbot |
+| Telefonnummern | Adresse · je Spalte eine Bezugsperson nach ihrer ersten Stelle in der Anruf-Reihenfolge (siehe Abschnitt 8) mit Beziehung, Telefon mobil / privat / Arbeit (davor die Stelle, z. B. „1. mobil“) und E-Mail – Bezugspersonen mit Kontaktverbot ganz am Ende, rot mit „– Kontaktverbot“ |
 | Elterngespräche | Letztes Gespräch („20.10.2026 Entwicklungsgespräch“) · Nächstes geplant („12.11.2026 14:00 Eingewöhnung“) · Alle Gespräche („20.10.26 Entwicklungsgespräch“, neueste zuerst) · Anzahl – ohne die vertraulichen Notizen (Abschnitt 8) |
 | Beobachtungen | Zuletzt ausgefüllt („03.11.2026 Beobachtungsbogen U3“) · Alle Bögen („03.11.26 Beobachtungsbogen U3“, neueste zuerst) · Anzahl – Bögen und ausgefüllte PDF-Vorlagen (diese mit „(PDF)“, Abschnitt 27) |
 

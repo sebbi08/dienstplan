@@ -1,38 +1,108 @@
-// The order in which a child's contacts (Bezugspersonen) are called: the phone list of the overview, its printout,
-// the overview sheet "Anruf-Reihenfolge" and the "Wichtig" box of the record. The record itself keeps its own order
-// (the arrows).
+// The order in which a child's contacts (Bezugspersonen) are called, by their single phone numbers („Anrufen als Nr.“
+// at each of mobil, privat, Arbeit): the "Wichtig" box of the record, the overview sheets "Anruf-Reihenfolge" and
+// "Telefonnummern" and the printout of the record. The record itself keeps its own order (the arrows).
 
-/** What the order needs of a contact; `emergencyRank` is "Anrufen als Nr." (1 = call first). */
-export interface CallOrderContact {
-  isGuardian: boolean
-  emergencyRank: number | null
-  contactBan: boolean
+/** The phones of a contact in the order they count without a number (or with the same one). */
+export const CALL_PHONES = ['mobile', 'home', 'work'] as const
+export type CallPhone = typeof CALL_PHONES[number]
+
+/** Where a contact keeps the number and the "Anrufen als Nr." of each phone. */
+export const PHONE_FIELD = { mobile: 'phoneMobile', home: 'phoneHome', work: 'phoneWork' } as const
+export const CALL_RANK_FIELD = { mobile: 'callRankMobile', home: 'callRankHome', work: 'callRankWork' } as const
+
+/** The highest "Anrufen als Nr.". */
+export const CALL_RANK_MAX = 99
+
+/** "Anrufen als Nr." of each phone (1 = call first); null = none. */
+export interface CallRanks {
+  callRankMobile: number | null
+  callRankHome: number | null
+  callRankWork: number | null
 }
 
-export interface CallOrderOptions {
-  /** The others without a number (group 3); the phone list shows them, the "Wichtig" box does not. Default on. */
-  withUnnumbered?: boolean
-  /** The contacts with a contact ban, at the very end; only the phone list shows them (marked red). Default off. */
-  withBanned?: boolean
+/** What the order needs of a contact. */
+export interface CallOrderContact extends CallRanks {
+  isGuardian: boolean
+  contactBan: boolean
+  phoneMobile: string
+  phoneHome: string
+  phoneWork: string
+}
+
+export interface ContactPhone {
+  phone: CallPhone
+  number: string
+  /** The entered "Anrufen als Nr."; never one with a contact ban. */
+  rank: number | null
+}
+
+/** The filled-in phones of a contact: mobil, privat, Arbeit. */
+export const contactPhones = (contact: CallOrderContact): ContactPhone[] => CALL_PHONES
+  .map(phone => ({ phone, number: contact[PHONE_FIELD[phone]].trim(), rank: contact.contactBan ? null : contact[CALL_RANK_FIELD[phone]] }))
+  .filter(({ number }) => number !== '')
+
+/** One place in the call order; `phone` null (number ''): a parent without any phone number. */
+export interface CallEntry<T> {
+  contact: T
+  phone: CallPhone | null
+  number: string
 }
 
 /**
- * The contacts in call order, given in the record's order (sort order, then id, as the server sends them):
- * 1. the parents (sorgeberechtigt), by "Anrufen als Nr.", parents without a number after them;
- * 2. the others with a number, by number;
- * 3. the others without a number – only with `withUnnumbered`;
- * 4. the contacts with a contact ban – only with `withBanned`.
- * Equal numbers and the contacts without one keep the record's order.
+ * Whom to call on which number, one after the other; the place shown is the place in this list (1., 2., …). The contacts
+ * are given in the record's order (sort order, then id, as the server sends them):
+ * 1. the phones with "Anrufen als Nr.", by that number, whoever they belong to;
+ * 2. the parents' (sorgeberechtigt) phones without one;
+ * 3. the parents without any phone number, so nobody of them is missing.
+ * Equal numbers and the phones without one keep the record's order, then mobil, privat, Arbeit. A contact with a contact
+ * ban is never in it.
  */
-export function callOrder<T extends CallOrderContact>(
-  contacts: readonly T[], { withUnnumbered = true, withBanned = false }: CallOrderOptions = {},
-): T[] {
-  const group = (contact: T): number =>
-    contact.contactBan ? 3 : contact.isGuardian ? 0 : contact.emergencyRank !== null ? 1 : 2
-  const rank = (contact: T): number => (contact.contactBan ? 0 : contact.emergencyRank ?? Number.MAX_SAFE_INTEGER)
-  return contacts
-    .map((contact, index) => ({ contact, index, group: group(contact) }))
-    .filter(entry => (entry.group !== 2 || withUnnumbered) && (entry.group !== 3 || withBanned))
-    .sort((a, b) => a.group - b.group || rank(a.contact) - rank(b.contact) || a.index - b.index)
-    .map(({ contact }) => contact)
+export function callOrder<T extends CallOrderContact>(contacts: readonly T[]): CallEntry<T>[] {
+  const callable = contacts.filter(contact => !contact.contactBan)
+  const phones = callable.flatMap(contact => contactPhones(contact).map(phone => ({ contact, ...phone })))
+  // The sort is stable: equal numbers stay as they are.
+  const ranked = phones.filter(entry => entry.rank !== null).sort((a, b) => a.rank! - b.rank!)
+  const parents = phones.filter(entry => entry.rank === null && entry.contact.isGuardian)
+  const withoutPhone = callable.filter(contact => contact.isGuardian && contactPhones(contact).length === 0)
+  return [
+    ...[...ranked, ...parents].map(({ contact, phone, number }) => ({ contact, phone, number })),
+    ...withoutPhone.map(contact => ({ contact, phone: null, number: '' })),
+  ]
+}
+
+/** A contact with all phone numbers; `position`: the place of the number in the call order, null = not in it. */
+export interface CallPerson<T> {
+  contact: T
+  phones: { phone: CallPhone; number: string; position: number | null }[]
+}
+
+/**
+ * Every contact once: by the first place in the call order, then those who are not in it in the record's order. The
+ * contacts with a contact ban come at the very end, only with `withBanned` (the phone sheet marks them red).
+ */
+export function callPersons<T extends CallOrderContact>(
+  contacts: readonly T[], { withBanned = false }: { withBanned?: boolean } = {},
+): CallPerson<T>[] {
+  const order = callOrder(contacts)
+  const called = [...new Set(order.map(entry => entry.contact))]
+  const others = contacts.filter(contact => !contact.contactBan && !called.includes(contact))
+  const banned = withBanned ? contacts.filter(contact => contact.contactBan) : []
+  return [...called, ...others, ...banned].map(contact => ({
+    contact,
+    phones: contactPhones(contact).map(({ phone, number }) => {
+      const index = order.findIndex(entry => entry.contact === contact && entry.phone === phone)
+      return { phone, number, position: index === -1 ? null : index + 1 }
+    }),
+  }))
+}
+
+/** The phones that already have this "Anrufen als Nr." (the hint in the dialog; saving works anyway). */
+export const phonesWithRank = <T extends CallOrderContact>(contacts: readonly T[], rank: number): { contact: T; phone: CallPhone }[] =>
+  contacts.flatMap(contact => contactPhones(contact).filter(entry => entry.rank === rank).map(({ phone }) => ({ contact, phone })))
+
+/** The lowest "Anrufen als Nr." no phone has yet; null when all are taken. */
+export function nextFreeRank(contacts: readonly CallOrderContact[]): number | null {
+  const taken = new Set(contacts.flatMap(contact => contactPhones(contact).map(entry => entry.rank)))
+  for (let rank = 1; rank <= CALL_RANK_MAX; rank++) if (!taken.has(rank)) return rank
+  return null
 }

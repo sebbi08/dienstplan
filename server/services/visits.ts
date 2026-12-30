@@ -287,7 +287,7 @@ export function takeOverInfoVisit(
       const email = isEmailAddress(row.email) ? row.email : ''
       addContact(tx, childActor, actor.facilityId, childId, {
         name: row.familyName, relation: '', phoneHome: '', phoneMobile: row.phone, phoneWork: '', email, isGuardian: false,
-        mayPickUp: false, emergencyRank: null, contactBan: false, contactBanNote: '', note: row.email === email ? '' : `E-Mail: ${row.email}`,
+        mayPickUp: false, contactBan: false, contactBanNote: '', note: row.email === email ? '' : `E-Mail: ${row.email}`,
       }, today, now)
     }
     if (type) {

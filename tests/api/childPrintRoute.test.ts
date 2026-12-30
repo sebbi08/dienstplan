@@ -96,7 +96,7 @@ describe('GET /api/children/:id/print', () => {
     childId = addChild(db, 1, { firstName: 'Mia', lastName: 'Sonne' })
     addContact(db, asChildViewer(leitung), 1, childId, {
       name: 'Bernd', relation: 'Vater', phoneHome: '', phoneMobile: '0160 999', phoneWork: '', isGuardian: false, mayPickUp: false,
-      emergencyRank: null, contactBan: true, contactBanNote: 'Gerichtsbeschluss', note: '',
+      contactBan: true, contactBanNote: 'Gerichtsbeschluss', note: '',
     }, '2026-12-01')
   })
 

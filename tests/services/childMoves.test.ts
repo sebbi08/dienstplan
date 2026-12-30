@@ -76,7 +76,7 @@ function fullChild() {
   db.update(children).set({ address: 'Weg 1', note: 'Wichtig: Brille', gender: 'boy', birthPlace: 'Mannheim', nationality: 'deutsch', secondNationality: 'türkisch', parentsStatus: 'separated', familyLanguage: 'Türkisch', healthInsurance: 'AOK', ...LATER }).where(eq(children.id, id)).run()
   db.update(children).set({ familyUpdatedAt: '2026-01-02T00:00:00.000Z' }).where(eq(children.id, id)).run()
   db.insert(childContacts).values([
-    { childId: id, name: 'Anna Mutter', relation: 'Mutter', email: 'anna@example.org', isGuardian: true, mayPickUp: true, sortOrder: 0, address: 'Weg 2', birthDate: '1990-05-06', occupation: 'Ärztin' },
+    { childId: id, name: 'Anna Mutter', relation: 'Mutter', phoneMobile: '0170 1', callRankMobile: 2, email: 'anna@example.org', isGuardian: true, mayPickUp: true, sortOrder: 0, address: 'Weg 2', birthDate: '1990-05-06', occupation: 'Ärztin' },
     { childId: id, name: 'Bernd Vater', relation: 'Vater', contactBan: true, contactBanNote: 'Beschluss AG', sortOrder: 1 },
   ]).run()
   const measles = addDocument(id, documentTypeId(db, 1, 'Masernnachweis'), 'Impfpass')
@@ -193,7 +193,7 @@ describe('moving a child with everything ticked', () => {
       allergies: 'Nüsse', medications: 'Asthmaspray', healthInsurance: 'AOK', ...LATER, familyUpdatedAt: '2026-01-02T00:00:00.000Z',
     })
     expect(db.select().from(childContacts).where(eq(childContacts.childId, newId)).all().find(row => row.name === 'Anna Mutter'))
-      .toMatchObject({ address: 'Weg 2', birthDate: '1990-05-06', occupation: 'Ärztin' })
+      .toMatchObject({ address: 'Weg 2', birthDate: '1990-05-06', occupation: 'Ärztin', phoneMobile: '0170 1', callRankMobile: 2 })
     // The group history of the new record starts without group.
     expect(db.select().from(childGroupChanges).where(eq(childGroupChanges.childId, newId)).all())
       .toMatchObject([{ fromDate: null, groupId: null }])

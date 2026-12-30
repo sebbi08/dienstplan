@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { callOrder } from '../../shared/domain/callOrder'
+import { callOrder, callPersons } from '../../shared/domain/callOrder'
 import { shownParents } from '../../shared/domain/childConsents'
 import type { ChildPrintSection } from '../../shared/domain/childPrint'
 import type { IsoDate } from '../../shared/domain/types'
@@ -40,6 +40,7 @@ export function childPrintSheet(
     printedAt: now.toISOString(),
     printedBy: viewer.name,
     master: chosen('master') ? masterOf(db, record) : null,
+    callList: chosen('contacts') ? callListOf(record) : null,
     contacts: chosen('contacts') ? contactsOf(record) : null,
     health: chosen('health') ? { ...record.health } : null,
     family: chosen('family') ? familyFor(record) : null,
@@ -92,21 +93,17 @@ function familyFor(record: ChildRecordDto): ChildPrintDto['family'] {
   return family
 }
 
-/** Everyone without a contact ban: first the emergency call order (numbered as in the box „Wichtig“), then the others. */
-function contactsOf(record: ChildRecordDto): ChildPrintDto['contacts'] {
-  const emergency = callOrder(record.contacts, { withUnnumbered: false })
-  return callOrder(record.contacts, { withUnnumbered: true }).map((contact) => {
-    const position = emergency.indexOf(contact)
-    return {
-      name: contact.name, relation: contact.relation, isGuardian: contact.isGuardian, mayPickUp: contact.mayPickUp,
-      callPosition: position === -1 ? null : position + 1,
-      phoneHome: contact.phoneHome, phoneMobile: contact.phoneMobile, phoneWork: contact.phoneWork, email: contact.email,
-      note: contact.note,
-      // Absent in the record = not on the sheet.
-      details: contact.salutation === undefined ? null : contactDetailsOf(contact as Required<typeof contact>),
-    }
-  })
-}
+/** The call list of the box „Wichtig“: whom to call on which number, one after the other. */
+const callListOf = (record: ChildRecordDto): ChildPrintDto['callList'] =>
+  callOrder(record.contacts).map(({ contact, phone, number }) => ({ name: contact.name, relation: contact.relation, phone, number }))
+
+/** Everyone without a contact ban: by their first place in the call list, then the others. */
+const contactsOf = (record: ChildRecordDto): ChildPrintDto['contacts'] => callPersons(record.contacts).map(({ contact, phones }) => ({
+  name: contact.name, relation: contact.relation, isGuardian: contact.isGuardian, mayPickUp: contact.mayPickUp,
+  phones, email: contact.email, note: contact.note,
+  // Absent in the record = not on the sheet.
+  details: contact.salutation === undefined ? null : contactDetailsOf(contact as Required<typeof contact>),
+}))
 
 function schoolOf(db: Db, viewer: ChildViewer, record: ChildRecordDto): ChildPrintSchoolDto {
   const { master } = record

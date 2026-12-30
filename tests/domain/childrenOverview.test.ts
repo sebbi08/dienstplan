@@ -32,7 +32,7 @@ const columnsOf = (sheet: Sheet, rows: ChildrenOverviewRowDto[]) => overviewColu
 
 const contact = (name: string, values: Partial<OverviewContactDto> = {}): OverviewContactDto => ({
   name, relation: '', phoneHome: '', phoneMobile: '', phoneWork: '', email: '', isGuardian: false, mayPickUp: false,
-  contactBan: false, contactBanNote: '', emergencyRank: null, ...values,
+  contactBan: false, contactBanNote: '', callRankMobile: null, callRankHome: null, callRankWork: null, ...values,
 })
 
 const child = (values: Partial<ChildrenOverviewRowDto> = {}): ChildrenOverviewRowDto => ({
@@ -163,7 +163,7 @@ describe('children overview columns', () => {
   })
 
   it('shows a contact\'s e-mail address below the numbers in „Telefonnummern“, never in the call order', () => {
-    const row = child({ contacts: [contact('Anna', { relation: 'Mutter', phoneMobile: '0170 1', email: 'anna@example.org', emergencyRank: 1 })] })
+    const row = child({ contacts: [contact('Anna', { relation: 'Mutter', phoneMobile: '0170 1', email: 'anna@example.org', callRankMobile: 1 })] })
     const cellOf = (sheet: Sheet) => JSON.stringify(columnsOf(sheet, [row]).map(column => column.cell(row)))
     expect(cellOf('phones')).toContain('anna@example.org')
     expect(cellOf('emergency')).toContain('0170 1')
@@ -217,28 +217,48 @@ describe('children overview columns', () => {
     ])
   })
 
-  it('shows the call order (parents first, then the others by number), one column each as many as the most a child has', () => {
+  it('shows the call order one column per number, as many as the most a child has', () => {
     const first = child({
       contacts: [
-        contact('Opa Otto', { relation: 'Opa', emergencyRank: 1, phoneMobile: '0171 2' }),
+        contact('Opa Otto', { relation: 'Opa', callRankMobile: 2, phoneMobile: '0171 2' }),
         contact('Max Muster', { relation: 'Vater', isGuardian: true }),
-        contact('Anna Muster', { relation: 'Mutter', isGuardian: true, emergencyRank: 1, phoneHome: '0711 1', phoneWork: '0711 9' }),
+        contact('Anna Muster', { relation: 'Mutter', isGuardian: true, callRankWork: 1, phoneHome: '0711 1', phoneWork: '0711 9' }),
         contact('Erika Muster', { relation: 'Oma' }),
       ],
     })
-    const second = child({ id: 2, contacts: [contact('Paul Paten', { emergencyRank: 3 })] })
+    const second = child({ id: 2, contacts: [contact('Paul Paten', { callRankHome: 3, phoneHome: '0711 5' })] })
     const columns = columnsOf('emergency', [first, second])
-    expect(columns.map(column => column.label)).toEqual(['1.', '2.', '3.'])
+    expect(columns.map(column => column.label)).toEqual(['1.', '2.', '3.', '4.'])
     expect(columns.map(column => column.cell(first))).toEqual([
-      { kind: 'lines', lines: [{ text: 'Anna Muster (Mutter)', details: ['privat 0711 1', 'Arbeit 0711 9'], danger: false }] },
-      { kind: 'lines', lines: [{ text: 'Max Muster (Vater)', details: [], danger: false }] },
+      { kind: 'lines', lines: [{ text: 'Anna Muster (Mutter)', details: ['Arbeit 0711 9'], danger: false }] },
       { kind: 'lines', lines: [{ text: 'Opa Otto (Opa)', details: ['mobil 0171 2'], danger: false }] },
+      { kind: 'lines', lines: [{ text: 'Anna Muster (Mutter)', details: ['privat 0711 1'], danger: false }] },
+      // A parent without any number stays visible.
+      { kind: 'lines', lines: [{ text: 'Max Muster (Vater)', details: ['keine Telefonnummer'], danger: false }] },
     ])
     expect(columns.map(column => column.cell(second))).toEqual([
-      { kind: 'lines', lines: [{ text: 'Paul Paten', details: [], danger: false }] },
+      { kind: 'lines', lines: [{ text: 'Paul Paten', details: ['privat 0711 5'], danger: false }] },
+      { kind: 'lines', lines: [] },
       { kind: 'lines', lines: [] },
       { kind: 'lines', lines: [] },
     ])
+  })
+
+  it('puts more than eight places into the last column, each with its place, so no number is missing', () => {
+    const phones = (n: number) => ({ phoneMobile: `${n}`, phoneHome: `${n + 1}`, phoneWork: `${n + 2}` })
+    const row = child({ contacts: [1, 4, 7].map(n => contact(`Person ${n}`, { isGuardian: true, ...phones(n) })) })
+    const columns = columnsOf('emergency', [row])
+    expect(columns.map(column => column.label)).toEqual(['1.', '2.', '3.', '4.', '5.', '6.', '7.', 'ab 8.'])
+    expect(columns.at(-1)!.cell(row)).toEqual({
+      kind: 'lines',
+      lines: [
+        { text: '8. Person 7', details: ['privat 8'], danger: false },
+        { text: '9. Person 7', details: ['Arbeit 9'], danger: false },
+      ],
+    })
+    // Exactly eight: an ordinary column.
+    const eight = child({ contacts: [...row.contacts.slice(0, 2), contact('Oma', { ...phones(7), callRankMobile: 1, callRankHome: 2 })] })
+    expect(columnsOf('emergency', [eight]).map(column => column.label).at(-1)).toBe('8.')
   })
 
   it('shows the address and every contact in the order of the record with all phone numbers', () => {
@@ -253,23 +273,25 @@ describe('children overview columns', () => {
     expect(columns.map(column => column.key)).toEqual(['address', 'contact1', 'contact2'])
     expect(columns.map(column => column.cell(row))).toEqual([
       { kind: 'text', text: 'Hauptstr. 1\n70173 Stuttgart' },
-      { kind: 'lines', lines: [{ text: 'Anna Muster (Mutter)', details: ['privat 0711 1', 'mobil 0171 1', 'Arbeit 0711 9'], danger: false }] },
+      { kind: 'lines', lines: [{ text: 'Anna Muster (Mutter)', details: ['mobil 0171 1', 'privat 0711 1', 'Arbeit 0711 9'], danger: false }] },
       { kind: 'lines', lines: [{ text: 'Max Muster (Vater)', details: [], danger: false }] },
     ])
   })
 
-  it('lists the contacts on the phone sheet in call order: parents first, then by number, then the record order', () => {
+  it('lists the contacts on the phone sheet by their first place in the call order, shown at each number, then the record order', () => {
     const row = child({
       contacts: [
         contact('Nora Nachbar'),
-        contact('Erika Muster', { relation: 'Oma', emergencyRank: 1 }),
-        contact('Max Muster', { relation: 'Vater', isGuardian: true }),
-        contact('Anna Muster', { relation: 'Mutter', isGuardian: true, emergencyRank: 1 }),
+        contact('Erika Muster', { relation: 'Oma', phoneMobile: '6', phoneHome: '7', callRankHome: 2 }),
+        contact('Max Muster', { relation: 'Vater', isGuardian: true, phoneMobile: '2' }),
+        contact('Anna Muster', { relation: 'Mutter', isGuardian: true, phoneMobile: '1', phoneWork: '3', callRankMobile: 1, callRankWork: 3 }),
       ],
     })
     expect(columnsOf('phones', [row]).slice(1).map(column => column.cell(row))).toEqual(
-      ['Anna Muster (Mutter)', 'Max Muster (Vater)', 'Erika Muster (Oma)', 'Nora Nachbar']
-        .map(text => ({ kind: 'lines', lines: [{ text, details: [], danger: false }] })),
+      ([
+        ['Anna Muster (Mutter)', ['1. mobil 1', '3. Arbeit 3']], ['Erika Muster (Oma)', ['mobil 6', '2. privat 7']],
+        ['Max Muster (Vater)', ['4. mobil 2']], ['Nora Nachbar', []],
+      ] as const).map(([text, details]) => ({ kind: 'lines', lines: [{ text, details, danger: false }] })),
     )
   })
 
@@ -291,13 +313,13 @@ describe('children overview columns', () => {
   it('leaves a contact with a contact ban off the call order sheet', () => {
     const row = child({
       contacts: [
-        contact('Max Muster', { relation: 'Vater', contactBan: true, emergencyRank: 1 }),
-        contact('Erika Muster', { relation: 'Oma', emergencyRank: 2 }),
+        contact('Max Muster', { relation: 'Vater', contactBan: true, phoneMobile: '9', callRankMobile: 1 }),
+        contact('Erika Muster', { relation: 'Oma', phoneMobile: '6', callRankMobile: 2 }),
       ],
     })
     const columns = columnsOf('emergency', [row])
     expect(columns.map(column => column.cell(row))).toEqual([
-      { kind: 'lines', lines: [{ text: 'Erika Muster (Oma)', details: [], danger: false }] },
+      { kind: 'lines', lines: [{ text: 'Erika Muster (Oma)', details: ['mobil 6'], danger: false }] },
     ])
   })
 

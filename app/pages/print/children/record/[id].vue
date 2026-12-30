@@ -97,11 +97,6 @@ const familyRows = computed<{ label: string; value: string; wide?: boolean }[]>(
   ]
 })
 
-const phones = (contact: ChildPrintContactDto) => [
-  { label: p.phones.mobile, number: contact.phoneMobile },
-  { label: p.phones.home, number: contact.phoneHome },
-  { label: p.phones.work, number: contact.phoneWork },
-].filter(phone => phone.number !== '')
 const roles = (contact: ChildPrintContactDto) =>
   [contact.isGuardian ? de.children.guardian : '', contact.mayPickUp ? de.children.pickUp : ''].filter(Boolean).join(', ')
 
@@ -173,10 +168,20 @@ const dt = 'text-xs text-gray-600'
             <section v-if="data.contacts" class="mb-4 break-inside-avoid">
               <h2 :class="h2">{{ p.sections.contacts }}</h2>
               <p v-if="!data.contacts.length" class="text-gray-600">{{ p.noContacts }}</p>
-              <table v-else class="w-full border-collapse">
+              <!-- Whom to call on which number, one after the other, as in the box „Wichtig“. -->
+              <div v-if="data.callList?.length" class="mb-2 break-inside-avoid">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-600">{{ de.children.emergencyContacts }}</h3>
+                <ol>
+                  <li v-for="(entry, index) in data.callList" :key="index">
+                    <span class="font-semibold">{{ index + 1 }}. {{ entry.name }}</span><span v-if="entry.relation"> ({{ entry.relation }})</span>
+                    – <template v-if="entry.phone === null">{{ de.children.noPhone }}</template>
+                    <template v-else>{{ de.children.phoneNames[entry.phone] }}: <span class="whitespace-nowrap">{{ entry.number }}</span></template>
+                  </li>
+                </ol>
+              </div>
+              <table v-if="data.contacts.length" class="w-full border-collapse">
                 <tbody>
                   <tr v-for="(contact, index) in data.contacts" :key="index" class="break-inside-avoid border-b border-gray-200 align-top">
-                    <td class="w-24 py-1 pr-2 text-xs font-semibold">{{ contact.callPosition === null ? '' : p.callPosition(contact.callPosition) }}</td>
                     <td class="py-1 pr-2">
                       <p class="font-medium">{{ contact.name }}<span v-if="contact.relation" class="font-normal text-gray-700"> ({{ contact.relation }})</span></p>
                       <p v-if="roles(contact)" class="text-xs text-gray-700">{{ roles(contact) }}</p>
@@ -184,8 +189,9 @@ const dt = 'text-xs text-gray-600'
                       <p v-for="detail in contactDetailRows(contact.details ?? {})" :key="detail.label" class="text-xs text-gray-700">{{ detail.label }}: {{ detail.value }}</p>
                     </td>
                     <td class="py-1 text-right">
-                      <p v-for="phone in phones(contact)" :key="phone.label" class="whitespace-nowrap">
-                        {{ phone.number }} <span class="text-xs text-gray-600">{{ phone.label }}</span>
+                      <p v-for="phone in contact.phones" :key="phone.phone" class="whitespace-nowrap">
+                        <span v-if="phone.position !== null" class="text-xs font-semibold">{{ p.callPosition(phone.position) }}</span>
+                        {{ phone.number }} <span class="text-xs text-gray-600">{{ de.children.phoneNames[phone.phone] }}</span>
                       </p>
                       <p v-if="contact.email" class="break-all">{{ contact.email }}</p>
                     </td>

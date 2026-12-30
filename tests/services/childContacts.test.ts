@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { ChildContactInput } from '../../shared/types/api'
 import type { Db } from '../../server/db/client'
 import { addContact, deleteContact, reorderContacts, updateContact } from '../../server/services/childContacts'
+import { childContactSchema } from '../../server/schemas'
 import { getChild } from '../../server/services/children'
 import type { ChildActor } from '../../server/lib/childViewer'
 import { addChild, addEmployee, addFacility, addUser, asChildViewer, createTestDb, errorCode } from '../helpers/fixtures'
@@ -11,11 +12,12 @@ const NOW = new Date('2026-10-09T08:30:00.000Z')
 
 const contact = (overrides: Partial<ChildContactInput> = {}): ChildContactInput => ({
   name: 'Anna Meier', relation: 'Mutter', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', isGuardian: true,
-  mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '', ...overrides,
+  mayPickUp: true, contactBan: false, contactBanNote: '', note: '', ...overrides,
 })
 
 /** The leaders-only details of a contact without any. */
 const NO_DETAILS = { salutation: '', title: '', address: '', birthDate: null, denomination: '', nationality: '', occupation: '' }
+const NO_RANKS = { callRankMobile: null, callRankHome: null, callRankWork: null }
 
 describe('contacts of a child', () => {
   let db: Db
@@ -30,12 +32,12 @@ describe('contacts of a child', () => {
   const contactsOf = (id = childId) => getChild(db, admin, id, TODAY).contacts
 
   it('appends contacts in order and stamps the contacts section with the actor', () => {
-    const first = addContact(db, admin, 1, childId, contact({ name: '  Anna  ', emergencyRank: 1 }), TODAY, NOW)
+    const first = addContact(db, admin, 1, childId, contact({ name: '  Anna  ', callRankMobile: 1 }), TODAY, NOW)
     const second = addContact(db, admin, 1, childId, contact({ name: 'Bernd', relation: 'Vater' }), TODAY, NOW)
     const record = getChild(db, admin, childId, TODAY)
     expect(record.contacts).toEqual([
-      { id: first, ...contact({ name: 'Anna', emergencyRank: 1 }), email: '', ...NO_DETAILS },
-      { id: second, ...contact({ name: 'Bernd', relation: 'Vater' }), email: '', ...NO_DETAILS },
+      { id: first, ...contact({ name: 'Anna' }), ...NO_RANKS, callRankMobile: 1, email: '', ...NO_DETAILS },
+      { id: second, ...contact({ name: 'Bernd', relation: 'Vater' }), ...NO_RANKS, email: '', ...NO_DETAILS },
     ])
     expect(record.stamps.contacts).toEqual({ updatedAt: NOW.toISOString(), updatedBy: 'leitung' })
   })
@@ -44,8 +46,8 @@ describe('contacts of a child', () => {
     const id = addContact(db, admin, 1, childId, contact(), TODAY, NOW)
     const keep = addContact(db, admin, 1, childId, contact({ name: 'Bernd' }), TODAY, NOW)
     const later = new Date('2026-10-10T07:00:00.000Z')
-    updateContact(db, admin, 1, id, contact({ name: 'Anna Schulz', phoneWork: '030 1', emergencyRank: 2 }), TODAY, later)
-    expect(contactsOf()[0]).toMatchObject({ id, name: 'Anna Schulz', phoneWork: '030 1', emergencyRank: 2 })
+    updateContact(db, admin, 1, id, contact({ name: 'Anna Schulz', phoneWork: '030 1', callRankWork: 2 }), TODAY, later)
+    expect(contactsOf()[0]).toMatchObject({ id, name: 'Anna Schulz', phoneWork: '030 1', callRankMobile: null, callRankWork: 2 })
     expect(getChild(db, admin, childId, TODAY).stamps.contacts.updatedAt).toBe(later.toISOString())
     deleteContact(db, admin, 1, id, TODAY, later)
     expect(contactsOf().map(item => item.id)).toEqual([keep])
@@ -86,6 +88,30 @@ describe('contacts of a child', () => {
     expect(contactsOf()[0]!.email).toBe('')
   })
 
+  it('stores „Anrufen als Nr.“ per phone, none at an empty phone', () => {
+    const id = addContact(db, admin, 1, childId, contact({ phoneWork: '  ', callRankMobile: 2, callRankHome: 1, callRankWork: 3 }), TODAY, NOW)
+    expect(contactsOf()[0]).toMatchObject({ callRankMobile: 2, callRankHome: null, callRankWork: null })
+    // The same number twice is only a hint in the dialog.
+    updateContact(db, admin, 1, id, contact({ phoneWork: '030 1', callRankMobile: 2, callRankWork: 2 }), TODAY, NOW)
+    expect(contactsOf()[0]).toMatchObject({ callRankMobile: 2, callRankHome: null, callRankWork: 2 })
+  })
+
+  it('keeps the stored numbers when an older page leaves them out, except at an emptied phone or with a contact ban', () => {
+    const id = addContact(db, admin, 1, childId, contact({ phoneWork: '030 1', callRankMobile: 1, callRankWork: 2 }), TODAY, NOW)
+    updateContact(db, admin, 1, id, contact({ phoneWork: '030 1', note: 'alt' }), TODAY, NOW)
+    expect(contactsOf()[0]).toMatchObject({ note: 'alt', callRankMobile: 1, callRankWork: 2 })
+    updateContact(db, admin, 1, id, contact({ phoneWork: '' }), TODAY, NOW)
+    expect(contactsOf()[0]).toMatchObject({ callRankMobile: 1, callRankWork: null })
+    updateContact(db, admin, 1, id, contact({ mayPickUp: false, contactBan: true, contactBanNote: 'gerichtlich' }), TODAY, NOW)
+    expect(contactsOf()[0]).toMatchObject({ contactBan: true, ...NO_RANKS })
+  })
+
+  it('accepts 1 to 99 per phone and ignores the former number of the whole person', () => {
+    const body = contact({ callRankMobile: 99, callRankHome: null })
+    expect(childContactSchema.parse({ ...body, emergencyRank: 4 })).toEqual(body)
+    for (const callRankWork of [0, 100, 1.5]) expect(childContactSchema.safeParse({ ...body, callRankWork }).success, String(callRankWork)).toBe(false)
+  })
+
   it('requires a name', () => {
     expect(errorCode(() => addContact(db, admin, 1, childId, contact({ name: '   ' }), TODAY, NOW)))
       .toBe('contact_name_required')
@@ -93,11 +119,11 @@ describe('contacts of a child', () => {
     expect(errorCode(() => updateContact(db, admin, 1, id, contact({ name: '' }), TODAY, NOW))).toBe('contact_name_required')
   })
 
-  it('rejects a contact ban together with pick-up permission or an emergency rank, and without a note', () => {
+  it('rejects a contact ban together with pick-up permission or „Anrufen als Nr.“, and without a note', () => {
     const ban = { contactBan: true, contactBanNote: 'gerichtlich' }
     expect(errorCode(() => addContact(db, admin, 1, childId, contact({ ...ban, mayPickUp: true }), TODAY, NOW)))
       .toBe('contact_ban_conflict')
-    expect(errorCode(() => addContact(db, admin, 1, childId, contact({ ...ban, mayPickUp: false, emergencyRank: 1 }), TODAY, NOW)))
+    expect(errorCode(() => addContact(db, admin, 1, childId, contact({ ...ban, mayPickUp: false, callRankMobile: 1 }), TODAY, NOW)))
       .toBe('contact_ban_conflict')
     expect(errorCode(() => addContact(db, admin, 1, childId, contact({ contactBan: true, mayPickUp: false, contactBanNote: '  ' }), TODAY, NOW)))
       .toBe('contact_ban_note_required')

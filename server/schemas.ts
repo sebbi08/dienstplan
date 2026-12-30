@@ -7,6 +7,7 @@ import { EVENT_VISIBILITIES } from '../shared/domain/calendarEvents'
 import {
   CONSENT_AREA_MAX, CONSENT_SHORT_MAX, CONSENT_TEXT_MAX, OVERVIEW_FIELD_KEYS, SHEET_COLUMNS_MAX, SHEET_NAME_MAX,
 } from '../shared/domain/childConsents'
+import { CALL_RANK_MAX } from '../shared/domain/callOrder'
 import { CARE_FEE_BATCH_MAX } from '../shared/domain/careFeeBulk'
 import { CHILD_IMPORT_LIMITS } from '../shared/domain/childImport'
 import { CHILD_GENDERS, PARENTS_STATUSES, SIBLINGS_MAX } from '../shared/domain/children'
@@ -843,6 +844,8 @@ export const overviewSheetSchema = z.object({
 })
 /** The new order of a facility's whole list (questions, tabs). */
 export const idOrderSchema = z.object({ ids: z.array(z.number().int().positive()).max(500) })
+/** „Anrufen als Nr.“ of one phone. */
+const callRank = z.number().int().min(1).max(CALL_RANK_MAX).nullable()
 export const childContactSchema = z.object({
   name: z.string().max(100),
   relation: z.string().max(100),
@@ -853,7 +856,10 @@ export const childContactSchema = z.object({
   email: z.string().max(200).optional(),
   isGuardian: z.boolean(),
   mayPickUp: z.boolean(),
-  emergencyRank: z.number().int().min(1).max(20).nullable(),
+  // Optional: a page loaded before 0194 leaves them out (its former `emergencyRank` is ignored), and the stored ones stay.
+  callRankMobile: callRank.optional(),
+  callRankHome: callRank.optional(),
+  callRankWork: callRank.optional(),
   contactBan: z.boolean(),
   contactBanNote: z.string().max(500),
   note: z.string().max(1000),

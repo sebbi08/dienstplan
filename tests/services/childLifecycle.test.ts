@@ -207,7 +207,7 @@ describe('leaving, archive and automatic deletion of children', () => {
       const other = addChild(db, 1)
       addContact(db, admin, 1, id, {
         name: 'Anna', relation: 'Mutter', phoneHome: '', phoneMobile: '1', phoneWork: '', isGuardian: true,
-        mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '',
+        mayPickUp: true, contactBan: false, contactBanNote: '', note: '',
       }, '2026-09-01')
       const sonstiges = documentTypeId(db, 1, 'Sonstiges')
       const kept = addDocument(db, other, sonstiges)

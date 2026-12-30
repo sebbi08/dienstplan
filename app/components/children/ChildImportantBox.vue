@@ -2,12 +2,11 @@
 import { callOrder } from '#shared/domain/callOrder'
 import type { ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { phonesOf, telHref } from '~/utils/children'
+import { telHref } from '~/utils/children'
 
 /**
- * "Wichtig" at the top of the record: contact bans (red), allergies, Gesundheitshinweise, medications, whom to call, in call order (parents
- * first, then the others with "Anrufen als Nr."; see `callOrder`), numbered by their place in that order, and the
- * Kinderarzt with the phone and the Krankenkasse.
+ * "Wichtig" at the top of the record: contact bans (red), allergies, Gesundheitshinweise, medications, whom to call on which
+ * number, one after the other (by "Anrufen als Nr.", then the parents' other numbers; see `callOrder`), and the Kinderarzt with the phone and the Krankenkasse.
  */
 const props = defineProps<{ child: ChildRecordDto }>()
 
@@ -17,7 +16,7 @@ const healthNotes = computed(() => props.child.health.healthNotes.trim())
 const medications = computed(() => props.child.health.medications.trim())
 const pediatrician = computed(() => ({ name: props.child.health.pediatricianName.trim(), phone: props.child.health.pediatricianPhone.trim() }))
 const healthInsurance = computed(() => props.child.health.healthInsurance.trim())
-const emergency = computed(() => callOrder(props.child.contacts, { withUnnumbered: false }))
+const emergency = computed(() => callOrder(props.child.contacts))
 const empty = computed(() => !bans.value.length && !allergies.value && !healthNotes.value && !medications.value && !emergency.value.length
   && !pediatrician.value.name && !pediatrician.value.phone && !healthInsurance.value)
 </script>
@@ -52,9 +51,13 @@ const empty = computed(() => !bans.value.length && !allergies.value && !healthNo
     <div v-if="emergency.length" class="text-sm">
       <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-600">{{ de.children.emergencyContacts }}</h3>
       <ol class="space-y-1">
-        <li v-for="(contact, index) in emergency" :key="contact.id" class="flex flex-wrap items-baseline gap-x-3">
-          <span class="font-medium">{{ index + 1 }}. {{ contact.name }}<template v-if="contact.relation"> ({{ contact.relation }})</template></span>
-          <a v-for="phone in phonesOf(contact)" :key="phone.label" :href="telHref(phone.number)" class="text-sky-700 hover:underline" :title="phone.label">{{ phone.number }}</a>
+        <li v-for="({ contact, phone, number }, index) in emergency" :key="`${contact.id}-${phone}`" class="flex flex-wrap items-baseline gap-x-3">
+          <span>
+            <span class="font-medium">{{ index + 1 }}. {{ contact.name }}<template v-if="contact.relation"> ({{ contact.relation }})</template></span>
+            – {{ phone === null ? de.children.noPhone : de.children.phoneNames[phone] }}
+          </span>
+          <a v-if="telHref(number)" :href="telHref(number)" class="text-sky-700 hover:underline">{{ number }}</a>
+          <span v-else-if="number">{{ number }}</span>
         </li>
       </ol>
     </div>

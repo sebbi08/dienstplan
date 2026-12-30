@@ -27,7 +27,7 @@ const NOW = new Date('2026-10-06T06:00:00Z')
 const pdf = () => Buffer.from('%PDF-1.7\ncontent')
 const contact = (overrides: Partial<ChildContactInput> = {}): ChildContactInput => ({
   name: 'Anna Meier', relation: 'Mutter', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', isGuardian: true,
-  mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '', ...overrides,
+  mayPickUp: true, contactBan: false, contactBanNote: '', note: '', ...overrides,
 })
 
 /** "<status> <code>" of the ServiceError fn throws, or null if it does not throw. */

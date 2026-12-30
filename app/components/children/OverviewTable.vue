@@ -17,6 +17,9 @@ const td = computed(() => (props.print ? 'border border-gray-400 px-1.5 py-1 ali
 const sticky = 'sticky left-0 z-10 shadow-[1px_0_0_0_var(--color-gray-200)]'
 const headName = computed(() => (props.print ? th.value : [th.value, sticky, 'bg-gray-100']))
 const rowName = computed(() => (props.print ? [td.value, 'text-left font-medium'] : [td.value, sticky, 'min-w-32 max-w-48 bg-white text-left font-medium']))
+// On screen a line stays whole (the table scrolls); on paper it may wrap so many columns still fit the page – before a
+// phone number („mobil 0170 123“), not within it.
+const detailText = (detail: string) => (props.print ? detail.replace(/(?<=\d) (?=\d)/g, '\u00a0') : detail)
 // Long texts (allergies, addresses) and lists get room on screen; on paper the columns share the page width.
 const wide = computed(() => (props.print ? '' : 'min-w-40 max-w-72'))
 </script>
@@ -68,8 +71,8 @@ const wide = computed(() => (props.print ? '' : 'min-w-40 max-w-72'))
                   <span :class="line.danger ? 'font-semibold' : ''">{{ line.text }}</span>
                   <span
                     v-for="(detail, at) in line.details" :key="at" class="block text-xs"
-                    :class="line.danger ? 'whitespace-pre-line break-words' : 'whitespace-nowrap text-gray-600'"
-                  >{{ detail }}</span>
+                    :class="line.danger ? 'whitespace-pre-line break-words' : ['text-gray-600', print ? '' : 'whitespace-nowrap']"
+                  >{{ detailText(detail) }}</span>
                 </li>
               </ul>
             </template>

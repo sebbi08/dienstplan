@@ -25,6 +25,20 @@ function databaseBefore0111() {
   return { db, sqlite }
 }
 
+type Cell = { lines: { text: string; details: string[]; danger: boolean }[] }
+type Overview = Record<string, { sheets: { name: string; columns: { cells: Cell[] }[] }[] }>
+/** The two sheets with „Anrufen als Nr.“, which counts per phone since 0194 (compared by what they say, below). */
+const PHONE_SHEETS = ['Anruf-Reihenfolge', 'Telefonnummern']
+const withoutPhones = (overview: Overview) => Object.fromEntries(Object.entries(overview)
+  .map(([facility, value]) => [facility, { ...value, sheets: value.sheets.filter(sheet => !PHONE_SHEETS.includes(sheet.name)) }]))
+/** Per child the persons of a sheet with each number, person by person: „Anna Amsel (Mutter): mobil 0170 1“; mobil, privat, Arbeit. */
+const numbersOf = (overview: Overview, facility: string, name: string) => {
+  const { columns } = overview[facility]!.sheets.find(sheet => sheet.name === name)!
+  const place = (detail: string) => ['mobil', 'privat', 'Arbeit'].indexOf(detail.split(' ')[0]!)
+  return (columns[0]?.cells ?? []).map((_, child) => columns.flatMap(column => column.cells[child]!.lines ?? []).flatMap(line =>
+    line.details.map(detail => detail.replace(/^\d+\. /, '')).sort((a, b) => place(a) - place(b)).map(detail => `${line.text}: ${detail}`)))
+}
+
 describe('the children overview after the migration to the facility\'s own questions and tabs', () => {
   it('renders exactly the tabs, columns and cells of the fixed sheets before, in every facility', () => {
     // Rendered with the fixed sheets (OVERVIEW_SHEETS) and the fixed consent columns from the same sample, before 0111.
@@ -52,7 +66,16 @@ describe('the children overview after the migration to the facility\'s own quest
         })),
       }
     }
-    expect(after).toEqual(before)
+    expect(withoutPhones(after as Overview)).toEqual(withoutPhones(before as Overview))
+    // The same persons with the same numbers in the same order as before.
+    for (const facility of ['1', '2', '3']) {
+      for (const sheet of PHONE_SHEETS) {
+        expect(numbersOf(after as Overview, facility, sheet), `${facility} ${sheet}`).toEqual(numbersOf(before as Overview, facility, sheet))
+      }
+    }
+    expect(numbersOf(after as Overview, '1', 'Anruf-Reihenfolge')[0]).toEqual([
+      'Anna Amsel (Mutter): mobil 0170 1', 'Max Amsel (Vater): privat 0711 1', 'Max Amsel (Vater): Arbeit 0711 9', 'Opa Otto (Opa): mobil 0171 2',
+    ])
     // The sample really covers yes, no and open in the consent columns.
     const cells = JSON.stringify(before)
     for (const value of ['"value":true', '"value":false', '"value":null']) expect(cells.replaceAll(/\s/g, '')).toContain(value)

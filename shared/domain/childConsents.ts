@@ -85,7 +85,7 @@ export const DEFAULT_CONSENT_QUESTIONS: readonly DefaultConsentQuestion[] = [
 
 /**
  * The fixed fields a tab can show besides the consent questions (the cell renderers of app/utils/childrenOverview.ts).
- * `emergency` and `phones` expand to one column per contact (as many as the most a listed child has).
+ * `emergency` expands to one column per phone number, `phones` to one per contact (as many as the most a listed child has).
  */
 export const OVERVIEW_FIELD_KEYS = [
   'birthday', 'group', 'address', 'school', 'measlesProof', 'infectionBriefingDate', 'allergies', 'healthNotes', 'pediatrician', 'healthInsurance', 'medications',

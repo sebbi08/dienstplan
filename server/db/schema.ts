@@ -1534,8 +1534,10 @@ export const childContacts = sqliteTable('child_contacts', {
   isGuardian: integer('is_guardian', { mode: 'boolean' }).notNull().default(false),
   mayPickUp: integer('may_pick_up', { mode: 'boolean' }).notNull().default(false),
   contactBan: integer('contact_ban', { mode: 'boolean' }).notNull().default(false),
-  /** Position in the emergency call order (1 = first); null = not an emergency contact. */
-  emergencyRank: integer('emergency_rank'),
+  /** „Anrufen als Nr.“ of each phone (1 = call first, shared/domain/callOrder.ts); null = none, always with a contact ban or without the phone. */
+  callRankMobile: integer('call_rank_mobile'),
+  callRankHome: integer('call_rank_home'),
+  callRankWork: integer('call_rank_work'),
   contactBanNote: text('contact_ban_note').notNull().default(''),
   note: text('note').notNull().default(''),
   /** Only for those who see the restricted data (server/lib/childViewer.ts seesRestrictedMaster); '' / null = keine Angabe. */

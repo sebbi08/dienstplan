@@ -26,7 +26,7 @@ const master = (overrides: Partial<ChildMasterInput> = {}): ChildMasterInput => 
 
 const contact = (overrides: Partial<ChildContactInput> = {}): ChildContactInput => ({
   name: 'Anna Meier', relation: 'Mutter', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', isGuardian: true,
-  mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '', ...overrides,
+  mayPickUp: true, contactBan: false, contactBanNote: '', note: '', ...overrides,
 })
 
 const EMPTY_HEALTH: ChildHealthInput = {

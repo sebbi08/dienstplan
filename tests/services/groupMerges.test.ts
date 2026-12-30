@@ -153,7 +153,7 @@ describe('merging groups at the edge times', () => {
   describe('in the day list', () => {
     const contact = {
       name: 'Anna Meier', relation: 'Mutter', phoneHome: '', phoneMobile: '0170 1', phoneWork: '', isGuardian: true,
-      mayPickUp: true, emergencyRank: null, contactBan: false, contactBanNote: '', note: '',
+      mayPickUp: true, contactBan: false, contactBanNote: '', note: '',
     }
 
     it('lists today\'s merges with all children of their groups in the facility\'s order, and every group of the facility', () => {

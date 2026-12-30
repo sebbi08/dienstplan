@@ -605,7 +605,8 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
       contactsOf.get(contact.childId)!.push({
         name: contact.name, relation: contact.relation, phoneHome: contact.phoneHome, phoneMobile: contact.phoneMobile,
         phoneWork: contact.phoneWork, email: contact.email, isGuardian: contact.isGuardian, mayPickUp: contact.mayPickUp,
-        contactBan: contact.contactBan, contactBanNote: contact.contactBanNote, emergencyRank: contact.emergencyRank,
+        contactBan: contact.contactBan, contactBanNote: contact.contactBanNote,
+        callRankMobile: contact.callRankMobile, callRankHome: contact.callRankHome, callRankWork: contact.callRankWork,
       })
     }
   }

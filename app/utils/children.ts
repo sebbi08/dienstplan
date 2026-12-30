@@ -1,6 +1,9 @@
 import {
   CHILD_GENDER_LABELS, CHILD_GENDERS, PARENTS_STATUS_LABELS, PARENTS_STATUSES, ageOn, type ChildGender, type ParentsStatus,
 } from '#shared/domain/children'
+import {
+  CALL_PHONES, PHONE_FIELD, contactPhones, nextFreeRank, phonesWithRank, type CallOrderContact, type CallPhone,
+} from '#shared/domain/callOrder'
 import type { IsoDate } from '#shared/domain/types'
 import { ibanError, maskIban } from '#shared/domain/personnel'
 import { MAX_UPLOAD_BYTES } from '#shared/domain/uploads'
@@ -15,13 +18,27 @@ export function telHref(phone: string): string | undefined {
   return /\d/.test(number) ? `tel:${number}` : undefined
 }
 
-/** The phone numbers of a contact that are filled in, with their label. */
-export function phonesOf(contact: ChildContactDto): { label: string; number: string }[] {
-  return [
-    { label: de.children.fields.phoneMobile, number: contact.phoneMobile },
-    { label: de.children.fields.phoneHome, number: contact.phoneHome },
-    { label: de.children.fields.phoneWork, number: contact.phoneWork },
-  ].filter(phone => phone.number !== '')
+/** The phone numbers of a contact that are filled in, with their label and their „Anrufen als Nr.“. */
+export const phonesOf = (contact: ChildContactDto): { label: string; number: string; rank: number | null }[] =>
+  contactPhones(contact).map(({ phone, number, rank }) => ({ label: de.children.fields[PHONE_FIELD[phone]], number, rank }))
+
+/**
+ * What the dialog says about „Anrufen als Nr.“: per phone of the edited contact the other phones with the same number
+ * („Nr. 2 ist schon vergeben: Papa – mobil.“, null = none; saving works anyway), and the lowest number still free.
+ */
+export function callRankHints(
+  edited: CallOrderContact & { name: string }, others: readonly (CallOrderContact & { name: string })[],
+): { taken: Record<CallPhone, string | null>; free: number | null } {
+  const all = [...others, edited]
+  const own = contactPhones(edited)
+  const taken = (phone: CallPhone): string | null => {
+    const rank = own.find(entry => entry.phone === phone)?.rank ?? null
+    if (rank === null) return null
+    const same = phonesWithRank(all, rank).filter(entry => entry.contact !== edited || entry.phone !== phone)
+      .map(entry => `${entry.contact.name.trim() || de.children.thisPerson} – ${de.children.phoneNames[entry.phone]}`)
+    return same.length ? de.children.callRankTaken(rank, same.join(', ')) : null
+  }
+  return { taken: Object.fromEntries(CALL_PHONES.map(phone => [phone, taken(phone)])) as Record<CallPhone, string | null>, free: nextFreeRank(all) }
 }
 
 /** "zuletzt geändert von … am …", or null while the section is untouched. */

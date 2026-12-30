@@ -131,7 +131,8 @@ Tipp springt zum Abschnitt.
   die IBAN bleibt verdeckt, bis du „anzeigen“ wählst. Öffnen, jedes Anzeigen der IBAN und jedes Ändern stehen im
   Zugriffsprotokoll. Die App bucht nichts ab. Wer
   den Abschnitt sieht, stellt der Träger unter „Rechte und Rollen“ ein (am Anfang: die Leitung).
-- **Bezugspersonen:** Mit **„Anrufen als Nr.“** legst du fest, wen ihr im Notfall zuerst anruft. Mit **„Reihenfolge
+- **Bezugspersonen:** Mit **„Anrufen als Nr.“** neben jeder Telefonnummer (mobil, privat, Arbeit) legst du fest, welche Nummer
+  ihr im Notfall zuerst anruft – zum Beispiel 1. Mama mobil, 2. Papa mobil, 3. Mama Arbeit. Nummern der Eltern ohne Eintrag kommen am Ende. Mit **„Reihenfolge
   ändern“** sortierst du die Bezugspersonen. Neben den Telefonnummern gibt es ein Feld **„E-Mail“**. Leitung und Träger können dazu Anrede, Titel, eigene Anschrift, Geburtsdatum,
   Konfession, Staatsangehörigkeit und Beruf eintragen. Ist jetzt eine **andere Person** gemeint, leg sie neu an und lösche
   den alten Eintrag. Benenne ihn nicht um – sonst bekommt sie alles, was bei der ersten Person steht.

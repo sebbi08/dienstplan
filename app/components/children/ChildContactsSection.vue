@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import { CALL_PHONES, CALL_RANK_FIELD, CALL_RANK_MAX, PHONE_FIELD, type CallPhone, type CallRanks } from '#shared/domain/callOrder'
 import type { ChildContactDto, ChildContactInput, ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { contactDetailRows, orNull, phonesOf, renamesContact, telHref } from '~/utils/children'
+import { callRankHints, contactDetailRows, orNull, phonesOf, renamesContact, telHref } from '~/utils/children'
 import { numberOrNull } from '~/utils/numberField'
 import type { RowAction } from '~/utils/rowActions'
 import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
- * Contact persons (Bezugspersonen): add, change, delete and re-order (the order is kept, emergency ranks are separate;
- * ▲/▼ after „Reihenfolge ändern“).
+ * Contact persons (Bezugspersonen): add, change, delete and re-order (the order is kept, „Anrufen als Nr.“ of
+ * each phone is separate; ▲/▼ after „Reihenfolge ändern“).
  */
 /** `reload` re-reads the record; the busy flag stays on until it is done, so the next action works on fresh data. */
 const props = defineProps<{ child: ChildRecordDto; reload: () => Promise<unknown> }>()
@@ -25,7 +26,7 @@ const editingId = ref<number | null>(null)
 const nameBefore = ref('')
 const emptyForm = () => ({
   name: '', relation: '', phoneHome: '', phoneMobile: '', phoneWork: '', email: '', isGuardian: false, mayPickUp: false,
-  emergencyRank: '', contactBan: false, contactBanNote: '', note: '',
+  callRankMobile: '', callRankHome: '', callRankWork: '', contactBan: false, contactBanNote: '', note: '',
   salutation: '', title: '', address: '', birthDate: '', denomination: '', nationality: '', occupation: '',
 })
 const form = reactive(emptyForm())
@@ -39,24 +40,32 @@ function openNew() {
 function openEdit(contact: ChildContactDto) {
   editingId.value = contact.id
   nameBefore.value = contact.name
-  Object.assign(form, emptyForm(), { ...contact, emergencyRank: String(contact.emergencyRank ?? ''), birthDate: contact.birthDate ?? '' })
+  const ranks = Object.fromEntries(CALL_PHONES.map(phone => [CALL_RANK_FIELD[phone], String(contact[CALL_RANK_FIELD[phone]] ?? '')]))
+  Object.assign(form, emptyForm(), { ...contact, ...ranks, birthDate: contact.birthDate ?? '' })
   open.value = true
 }
 
-/** A ban excludes pick-up and emergency contact (the server refuses the combination). */
+/** A ban excludes picking up and being called (the server refuses the combination). */
 function onBan(banned: boolean) {
   form.contactBan = banned
   if (banned) {
     form.mayPickUp = false
-    form.emergencyRank = ''
+    for (const phone of CALL_PHONES) form[CALL_RANK_FIELD[phone]] = ''
   }
 }
+
+/** „Anrufen als Nr.“ is only for a phone with a number: without one the field is empty and off (typing one brings the entry back). */
+const canRank = (phone: CallPhone): boolean => !form.contactBan && form[PHONE_FIELD[phone]].trim() !== ''
+const ranks = computed(() => Object.fromEntries(
+  CALL_PHONES.map(phone => [CALL_RANK_FIELD[phone], canRank(phone) ? numberOrNull(form[CALL_RANK_FIELD[phone]]) : null]),
+) as unknown as CallRanks)
+const rankHints = computed(() => callRankHints({ ...form, ...ranks.value }, props.child.contacts.filter(contact => contact.id !== editingId.value)))
 
 function payload(): ChildContactInput {
   return {
     name: form.name, relation: form.relation, phoneHome: form.phoneHome, phoneMobile: form.phoneMobile, phoneWork: form.phoneWork,
     email: form.email,
-    isGuardian: form.isGuardian, mayPickUp: form.mayPickUp, emergencyRank: numberOrNull(form.emergencyRank),
+    isGuardian: form.isGuardian, mayPickUp: form.mayPickUp, ...ranks.value,
     contactBan: form.contactBan, contactBanNote: form.contactBan ? form.contactBanNote : '', note: form.note,
     ...(showDetails.value && {
       salutation: form.salutation, title: form.title, address: form.address, birthDate: orNull(form.birthDate), denomination: form.denomination,
@@ -119,14 +128,16 @@ const f = de.children.fields
             <span v-if="contact.relation" class="text-gray-600">({{ contact.relation }})</span>
             <span v-if="contact.isGuardian" class="rounded bg-gray-100 px-1.5 py-0.5 text-xs">{{ de.children.guardian }}</span>
             <span v-if="contact.mayPickUp" class="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-800">{{ de.children.pickUp }}</span>
-            <span v-if="contact.emergencyRank !== null" class="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">{{ de.children.emergency(contact.emergencyRank) }}</span>
             <span v-if="contact.contactBan" class="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800">{{ de.children.contactBan }}</span>
           </div>
           <p v-if="contact.contactBan" class="font-medium text-red-700">{{ contact.contactBanNote }}</p>
           <div v-if="phonesOf(contact).length" class="flex flex-wrap gap-x-4 gap-y-1">
-            <a v-for="phone in phonesOf(contact)" :key="phone.label" :href="telHref(phone.number)" class="text-sky-700 hover:underline">
-              <span class="text-xs text-gray-500">{{ phone.label }}:</span> {{ phone.number }}
-            </a>
+            <span v-for="phone in phonesOf(contact)" :key="phone.label" class="flex flex-wrap items-baseline gap-x-2">
+              <a :href="telHref(phone.number)" class="text-sky-700 hover:underline">
+                <span class="text-xs text-gray-500">{{ phone.label }}:</span> {{ phone.number }}
+              </a>
+              <span v-if="phone.rank !== null" class="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">{{ de.children.callRank(phone.rank) }}</span>
+            </span>
           </div>
           <p v-if="contact.email">
             <span class="text-xs text-gray-500">{{ f.email }}:</span>&nbsp;<!-- A link only in the office: the tablet has no mail account. -->
@@ -166,13 +177,28 @@ const f = de.children.fields
           <p v-if="renamesContact(nameBefore, form.name)" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 sm:col-span-2" role="status">
             {{ de.children.renamedContact }}
           </p>
-          <UFormField :label="f.phoneMobile"><UInput v-model="form.phoneMobile" type="tel" maxlength="50" class="w-full" /></UFormField>
-          <UFormField :label="f.phoneHome"><UInput v-model="form.phoneHome" type="tel" maxlength="50" class="w-full" /></UFormField>
-          <UFormField :label="f.phoneWork"><UInput v-model="form.phoneWork" type="tel" maxlength="50" class="w-full" /></UFormField>
-          <UFormField :label="f.email"><UInput v-model="form.email" type="email" maxlength="200" class="w-full" /></UFormField>
-          <UFormField :label="f.emergencyRank" :help="de.children.emergencyRankHelp">
-            <UInput v-model="form.emergencyRank" type="number" min="1" max="20" step="1" :disabled="form.contactBan" class="w-full" />
-          </UFormField>
+          <!-- Each phone with its own „Anrufen als Nr.“ in the same row, also on a phone. -->
+          <div class="space-y-3 sm:col-span-2">
+            <div v-for="phone in CALL_PHONES" :key="phone">
+              <div class="flex items-end gap-2">
+                <UFormField :label="f[PHONE_FIELD[phone]]" class="min-w-0 flex-1">
+                  <UInput v-model="form[PHONE_FIELD[phone]]" type="tel" maxlength="50" class="w-full" />
+                </UFormField>
+                <UFormField :label="f.callRank" class="w-28 shrink-0">
+                  <UInput
+                    :model-value="canRank(phone) ? form[CALL_RANK_FIELD[phone]] : ''" type="number" min="1" :max="CALL_RANK_MAX" step="1" class="w-full"
+                    :aria-label="de.children.callRankOf(f[PHONE_FIELD[phone]])" :disabled="!canRank(phone)"
+                    @update:model-value="form[CALL_RANK_FIELD[phone]] = String($event ?? '')"
+                  />
+                </UFormField>
+              </div>
+              <p v-if="rankHints.taken[phone]" class="mt-1 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="status">
+                {{ rankHints.taken[phone] }}
+              </p>
+            </div>
+            <p class="text-xs text-gray-500">{{ de.children.callRankHelp(rankHints.free) }}</p>
+          </div>
+          <UFormField :label="f.email" class="sm:col-span-2"><UInput v-model="form.email" type="email" maxlength="200" class="w-full" /></UFormField>
           <div class="flex flex-wrap gap-x-6 gap-y-2 sm:col-span-2">
             <UCheckbox v-model="form.isGuardian" :label="f.isGuardian" />
             <UCheckbox v-model="form.mayPickUp" :label="f.mayPickUp" :disabled="form.contactBan" />

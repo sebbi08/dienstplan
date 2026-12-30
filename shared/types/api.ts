@@ -1,6 +1,7 @@
 import type { AccessAction, AccessDevice, AccessSubjectKind } from '../domain/accessLog'
 import type { BemMeasureStatus, BemStatus, BemStepKind } from '../domain/bem'
 import type { EventVisibility } from '../domain/calendarEvents'
+import type { CallPhone, CallRanks } from '../domain/callOrder'
 import type { CashKind, CashSheetRow, YearMonth } from '../domain/cash'
 import type {
   CareFeeCalculation, CareFeeLetterContent, CareFeeMonthMode, LetterItem, LetterLayout, LetterMargins, LetterTexts,
@@ -465,8 +466,8 @@ export interface ChildContactDetails {
   occupation: string
 }
 
-/** The details left out when saving = the stored ones stay. */
-export interface ChildContactInput extends Partial<ChildContactDetails> {
+/** The details and the „Anrufen als Nr.“ of the phones left out when saving = the stored ones stay. */
+export interface ChildContactInput extends Partial<ChildContactDetails>, Partial<CallRanks> {
   name: string
   relation: string
   phoneHome: string
@@ -476,14 +477,12 @@ export interface ChildContactInput extends Partial<ChildContactDetails> {
   email?: string
   isGuardian: boolean
   mayPickUp: boolean
-  /** Position in the emergency call order (1 = first); null = not an emergency contact. */
-  emergencyRank: number | null
   contactBan: boolean
   contactBanNote: string
   note: string
 }
 
-export type ChildContactDto = ChildContactInput & { id: number; email: string }
+export type ChildContactDto = ChildContactInput & CallRanks & { id: number; email: string }
 
 /** The kinds of a parent meeting (Elterngespräch). */
 export const MEETING_KINDS = ['development', 'settling_in', 'final', 'other'] as const
@@ -1062,7 +1061,9 @@ export interface ChildPrintDto {
   printedAt: string
   printedBy: string
   master: ChildPrintMasterDto | null
-  /** The contacts without a contact ban in call order (see `callOrder`), the others without a number after them. */
+  /** With the contacts: whom to call on which number, in this order (see `callOrder`); `phone` null = a parent without a number. */
+  callList: { name: string; relation: string; phone: CallPhone | null; number: string }[] | null
+  /** The contacts without a contact ban by their first place in the call list, the others after them (see `callPersons`). */
   contacts: ChildPrintContactDto[] | null
   health: ChildHealthInput | null
   /** Null also for those who do not see the section in the record. */
@@ -1099,11 +1100,8 @@ export interface ChildPrintContactDto {
   relation: string
   isGuardian: boolean
   mayPickUp: boolean
-  /** Place in the emergency call order (1 = call first, as in the box „Wichtig“); null = not called in an emergency. */
-  callPosition: number | null
-  phoneHome: string
-  phoneMobile: string
-  phoneWork: string
+  /** The filled-in numbers; `position`: the place in the call list, null = not in it. */
+  phones: { phone: CallPhone; number: string; position: number | null }[]
   email: string
   note: string
   /** Only for those who see them in the record (otherwise null). */
@@ -1380,7 +1378,7 @@ export interface BirthdayDto {
 }
 
 /** A contact person in the children overview (without the internal note). */
-export interface OverviewContactDto {
+export interface OverviewContactDto extends CallRanks {
   name: string
   relation: string
   phoneHome: string
@@ -1391,7 +1389,6 @@ export interface OverviewContactDto {
   mayPickUp: boolean
   contactBan: boolean
   contactBanNote: string
-  emergencyRank: number | null
 }
 
 /** One child in the Excel-like overview tables. */
