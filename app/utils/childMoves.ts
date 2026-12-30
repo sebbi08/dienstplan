@@ -1,4 +1,5 @@
 import { CHILD_MOVE_BLOCKS, type ChildMoveBlock, type ChildMoveHint, type ChildMoveItem, type ChildMovePreviewDto, type ChildMoveSelection } from '#shared/domain/childMoves'
+import type { IsoDate } from '#shared/domain/types'
 import type { ArchivedChildDto, MeetingKind } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
@@ -140,6 +141,29 @@ export function withEntries(selected: ReadonlySet<string>, group: Pick<MoveGroup
 /** Every item of the groups („Alle anhaken“). */
 export function allEntryKeys(groups: readonly MoveGroup[]): MoveEntryKey[] {
   return groups.flatMap(group => group.entries.map(entry => entry.key))
+}
+
+/** The ticked keys of a stored choice (changing a planned move), the reverse of `selectionOf`. */
+export function entryKeysOf(selection: ChildMoveSelection): Set<MoveEntryKey> {
+  const keys = (part: 'document' | 'form' | 'pdf' | 'meeting', ids: readonly number[]) => ids.map(id => `${part}:${id}` as MoveEntryKey)
+  return new Set([
+    ...keys('document', selection.documentIds), ...keys('form', selection.formIds), ...keys('pdf', selection.pdfIds ?? []),
+    ...keys('meeting', selection.meetingIds),
+  ])
+}
+
+/**
+ * What the dialog lists as cleared for a move on `day`: a planned group change before that day still happens in the old
+ * facility, so only one from the day on is cleared.
+ */
+export function clearedOn(items: readonly ChildMoveItem[], day: IsoDate): ChildMoveItem[] {
+  return items.filter(item => item.kind !== 'plannedGroupChange' || !item.date || item.date >= day)
+}
+
+/** Why a planned move did not work, by the error code of its last try. */
+export function plannedMoveFailureText(code: string): string {
+  const texts: Record<string, string> = de.childMove.failures
+  return texts[code] ?? texts.unexpected!
 }
 
 /** What the dialog sends: the ticked ids of each part and the ticked blocks (in their order). */

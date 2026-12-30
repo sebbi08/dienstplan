@@ -2,6 +2,7 @@ import type { IsoDate } from '../../shared/domain/types'
 import type { Db } from '../db/client'
 import { purgeAccessLog } from './accessLog'
 import { applyDueGroupChanges } from './childGroupChanges'
+import { applyDuePlannedMoves } from './plannedMoves'
 import { purgePlanUndoSteps } from './planUndo'
 import { leaveSchoolChildren } from './schoolChildren'
 import { deleteExpiredUnlocks } from './tabletUnlock'
@@ -12,6 +13,8 @@ export type DailyRunLog = Pick<Console, 'info' | 'error'>
 export interface DailyRunResult {
   /** Planned group changes that were applied. */
   applied: number
+  /** Children moved to another facility on their planned day. */
+  moved: number
   /** School children that were deregistered. */
   deregistered: number
   /** Tablet unlocks of child records that ran out. */
@@ -24,8 +27,8 @@ export interface DailyRunResult {
 
 /**
  * The daily run for all facilities (the app tries it every hour; each part does its work once): the planned group
- * changes whose day has come, then the school children who leave (a change into a group for school children is
- * applied by then), the tablet unlocks that ran out (as of `now`), last the entries of the Zugriffsprotokoll older than
+ * changes whose day has come, then the planned moves to another facility, then the school children who leave (a change
+ * into a group for school children is applied by then, and a child moving on its school start day has moved), the tablet unlocks that ran out (as of `now`), last the entries of the Zugriffsprotokoll older than
  * twelve months (purgeAccessLog) and the steps of „Rückgängig“ in the Dienstplan older than 12 hours
  * (purgePlanUndoSteps) – the only data it deletes after a retention period: child records and the data of left employees
  * are only deleted by hand, by the Träger (spec Löschübersicht §3).
@@ -46,6 +49,9 @@ export function runDaily(db: Db, today: IsoDate, log: DailyRunLog = console, now
   }
   const applied = part('Applying planned group changes failed', () => applyDueGroupChanges(db, today))
   if (applied > 0) log.info(`Applied ${applied} group change(s).`)
+  // A move that is refused stays planned with its reason; the service logs only an unexpected failure.
+  const moved = part('Applying planned moves failed', () => applyDuePlannedMoves(db, today, now, log))
+  if (moved > 0) log.info(`Moved ${moved} child(ren) to another facility.`)
   // A facility that fails is logged by the service and skipped.
   const deregistered = part('Deregistering school children failed', () => leaveSchoolChildren(db, today, log))
   if (deregistered > 0) log.info(`Deregistered ${deregistered} school child(ren).`)
@@ -55,5 +61,5 @@ export function runDaily(db: Db, today: IsoDate, log: DailyRunLog = console, now
   if (accessLogDeleted > 0) log.info(`Deleted ${accessLogDeleted} access log entr${accessLogDeleted === 1 ? 'y' : 'ies'} older than 12 months.`)
   const undoStepsDeleted = part('Deleting old plan undo steps failed', () => purgePlanUndoSteps(db, now))
   if (undoStepsDeleted > 0) log.info(`Deleted ${undoStepsDeleted} plan undo step(s).`)
-  return { applied, deregistered, unlocksDeleted, accessLogDeleted, undoStepsDeleted }
+  return { applied, moved, deregistered, unlocksDeleted, accessLogDeleted, undoStepsDeleted }
 }

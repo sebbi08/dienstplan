@@ -81,6 +81,9 @@ function seedChild() {
     fromChildId: child, toChildId: moved, fromFacilityId: 1, toFacilityId: facility2, fromFacilityName: 'Kindergarten', toFacilityName: 'Kita Mond',
     date: '2026-11-01', childName: 'Mia Müller', birthDate: '2022-03-15', protocol: '{}', createdAt: AT,
   }).run()
+  db.insert(schema.childPlannedMoves).values({
+    childId: moved, toFacilityId: 1, date: '2027-03-01', choice: '{}', plannedByUserId: provider.id, plannedByName: 'traeger', createdAt: AT,
+  }).run()
   const visit = db.insert(infoVisits).values({ facilityId: 1, visitDate: '2025-05-01', familyName: 'Müller', childId: child, createdAt: AT, updatedAt: AT }).returning().get()
   db.insert(visitDocuments).values({ infoVisitId: visit.id, title: 'Anmeldebogen', mimeType: 'application/pdf', size: 10, data: PDF('anmeldung'), uploadedAt: AT }).run()
   const guardian = db.insert(childContacts).values({ childId: child, name: 'Maria Müller', isGuardian: true, mayPickUp: true }).returning().get()

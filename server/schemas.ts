@@ -550,7 +550,8 @@ export const employeeFacilitySchema = z.object({ facilityId: z.number().int().po
 const moveIds = z.array(z.number().int().positive()).max(5000)
 /**
  * „Kind in andere Einrichtung verschieben“: the target and what is ticked (shared/domain/childMoves.ts); left out =
- * everything, as the dialog ticks it by default. Ids of other records are ignored by the service.
+ * everything, as the dialog ticks it by default. Ids of other records are ignored by the service. `groupId`: the group in
+ * the new facility (left out or null = none).
  */
 export const childFacilitySchema = z.object({
   facilityId: z.number().int().positive(),
@@ -558,7 +559,10 @@ export const childFacilitySchema = z.object({
     documentIds: moveIds, formIds: moveIds, meetingIds: moveIds, blocks: z.array(z.enum(CHILD_MOVE_BLOCKS)).max(CHILD_MOVE_BLOCKS.length),
     pdfIds: moveIds.optional(),
   }).optional(),
+  groupId: z.number().int().positive().nullable().optional(),
 })
+/** „Verschieben am …“: the same for a later day (the service checks the day). */
+export const plannedMoveSchema = childFacilitySchema.extend({ date: isoDate, groupId: z.number().int().positive().nullable().default(null) })
 export const childMovePreviewQuery = z.object({ facilityId: z.coerce.number().int().positive() })
 export const childLeaveSchema = z.object({ leftOn: isoDate })
 /** The range (whole years 1-10) is checked by the service, which answers invalid_retention. */

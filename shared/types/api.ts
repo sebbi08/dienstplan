@@ -8,6 +8,7 @@ import type {
 import type { LetterChild, LetterLine, LetterTemplateLine } from '../domain/letterTexts'
 import type { OverviewColumnRef } from '../domain/childConsents'
 import type { ChildPrintSection } from '../domain/childPrint'
+import type { PlannedMoveDto } from '../domain/childMoves'
 import type { AdmissionStatus, ChildGender, ChildStatus, ParentsStatus } from '../domain/children'
 import type { ClosureOnlyContract, ClosureOnlyLeave } from '../domain/closureOnlyLeave'
 import type { DocumentScope } from '../domain/documentTargets'
@@ -758,6 +759,11 @@ export interface ReminderDto {
   parentalLeave?: { employeeId: number; toPartTime: boolean }
   /** For a return from a long absence (employees.sickness): the employee; `date` is the first working day after it (no reason). */
   longAbsence?: { employeeId: number }
+  /**
+   * For a planned move that did not work (Träger): where to, the facility the child is in (null = the active one; then
+   * `childId` links to the record) and the error code of the last try; `date` is the planned day.
+   */
+  plannedMove?: { toFacility: string; fromFacility: string | null; failure: string }
 }
 
 /** The record's „Entwicklungsdokumentation“. */
@@ -805,14 +811,19 @@ export interface UpcomingSchoolChildDto {
   futureSchoolOutOfScope: boolean
   /** The school district by the facility's street list (null: no list, or no address). */
   schoolDistrict: SchoolDistrictMatchDto | null
+  /** The day the child is planned to move to another facility (in the office only); left out without one. */
+  movesOn?: IsoDate
 }
 
 /** A child named in an occupancy cell, with the borders of the stay counted there (to null = open). */
 export interface OccupancyNameDto {
-  id: number
+  /** null = a child planned to move here: its record is still in the other facility. */
+  id: number | null
   name: string
   from: IsoDate
   to: IsoDate | null
+  /** Only for a child planned to move here: the facility it comes from; empty (as the name) at the tablet. */
+  comesFrom?: string
 }
 
 export interface OccupancyCellDto {
@@ -949,6 +960,8 @@ export interface ChildRecordDto {
   master: ChildMasterInput
   /** The planned group change that is not applied yet (at most one per child). */
   pendingGroupChange: GroupChangeDto | null
+  /** The planned move to another facility (at most one); null for everyone but Leitung and Träger in the office. */
+  plannedMove: PlannedMoveDto | null
   /** The sections to confirm again after a group change, with the day since which they are (only the open ones). */
   reviews: Partial<Record<ReviewSection, IsoDate>>
   /**

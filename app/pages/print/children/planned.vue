@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { todayIso } from '#shared/domain/dates'
+import type { IncomingChildDto } from '#shared/domain/childMoves'
 import type { PlannedChildrenDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { ageAtStartText } from '~/utils/children'
@@ -11,6 +12,11 @@ definePageMeta({ layout: false })
 useHead({ style: [{ innerHTML: '@media print { html { font-size: 14px !important; } }' }] })
 
 const { data, error } = await useFetch<PlannedChildrenDto>('/api/children/planned', { key: 'print-children-planned' })
+// Leitung and Träger: also who is planned to move here from another facility.
+const { rights, onTablet } = useChildRights()
+const { data: incoming } = await useFetch<IncomingChildDto[]>('/api/children/incoming', {
+  key: 'print-children-incoming', immediate: !onTablet.value && !!rights.value?.isManager,
+})
 const lookups = useChildLookups()
 await lookups.ready
 const { groupName } = lookups
@@ -65,6 +71,7 @@ const td = 'px-2 py-1.5'
           </tbody>
         </table>
       </section>
+      <ChildrenIncomingTable v-if="incoming?.length" :rows="incoming" print />
     </template>
     <p class="mt-3 text-xs text-gray-500">{{ de.time.printedAt(formatDate(todayIso())) }}</p>
   </div>

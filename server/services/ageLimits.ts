@@ -11,6 +11,7 @@ import type { Db } from '../db/client'
 import { children, groupAgeLimits } from '../db/schema'
 import { ServiceError } from '../lib/errors'
 import { assertGroup, listGroups } from './groups'
+import { incomingMoves } from './plannedMoveRows'
 import { occupancyChildren } from './schoolChildren'
 
 /**
@@ -64,6 +65,8 @@ export function ageLimitChildren(
   if (counted.length === 0) return []
   const births = new Map(db.select({ id: children.id, birthDate: children.birthDate }).from(children)
     .where(eq(children.facilityId, facilityId)).all().map(row => [row.id, row.birthDate]))
+  // Those planned to move here are counted too; their record is still in the other facility.
+  for (const { child } of incomingMoves(db, facilityId)) births.set(child.id, child.birthDate)
   return counted.map(child => ({ ...child, birthDate: births.get(child.id)! }))
 }
 

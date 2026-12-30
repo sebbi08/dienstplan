@@ -10,7 +10,7 @@ import {
   accessLog, applicantVisitDays, careFeeLetters, letterSettings, applicantVisits, balanceAdjustments, bemProcesses, bemSteps, calendarEventEmployees, calendarEvents, cashLog,
   changeLog, childAttendanceChanges, childAttendanceDays, childAttendanceMeals, childAttendanceMonths, childAttendanceStays,
   childBankDetails, childConsentAnswers, childConsentChanges, childContacts, childDevelopmentDocs, childDocuments, childFormPdfEditors, childFormPdfs, childGroupChanges,
-  childIfsgCases, childMoves, childNotes, childParentMeetings, childPickupAnnouncements, children, contacts, contactTargetGroups,
+  childIfsgCases, childMoves, childNotes, childParentMeetings, childPickupAnnouncements, childPlannedMoves, children, contacts, contactTargetGroups,
   contactTargets, dayNotes, earlySickLeaves, employeeChildren, employeeDocuments, employeeEmergencyConsent, employeeEmergencyConsentLog,
   employeeEmergencyContactLog, employeeEmergencyContacts, employeeHours, employeePayroll, employeeRequirements, employees,
   employeeTrainings, entries, eventTrainingDays, facilityNotes, formAttachments, formEditors, formReads, formRevisions, forms,
@@ -462,6 +462,10 @@ export const CHILD_AREAS: AreaSpec[] = [
     key: 'einrichtungswechsel', title: 'Wechsel in eine andere Einrichtung', section: 'Stammdaten', table: childMoves,
     via: ['fromChildId', 'toChildId'], refs: { movedByUserId: EDITOR },
     where: ctx => or(anyOf(childMoves.fromChildId, ctx.childIds), anyOf(childMoves.toChildId, ctx.childIds)) ?? null,
+  },
+  {
+    key: 'geplanter-einrichtungswechsel', title: 'Geplanter Wechsel in eine andere Einrichtung', section: 'Stammdaten', table: childPlannedMoves,
+    via: ['childId'], refs: { plannedByUserId: EDITOR }, where: childIn(childPlannedMoves.childId),
   },
   INFO_VISIT_AREAS_SHARED[0]!,
   {
@@ -1039,6 +1043,7 @@ export const ACTOR_COLUMNS: ActorColumn[] = [
   { table: childAttendanceChanges, column: 'changedByUserId', target: 'user', what: 'Anwesenheit eines Kindes geändert (Konto)', about: ['childId'] },
   { table: childAttendanceChanges, column: 'changedByEmployeeId', target: 'employee', what: 'Anwesenheit eines Kindes geändert', about: ['childId'] },
   { table: childMoves, column: 'movedByUserId', target: 'user', what: 'Kind in andere Einrichtung verschoben', about: ['fromChildId'] },
+  { table: childPlannedMoves, column: 'plannedByUserId', target: 'user', what: 'Verschieben eines Kindes geplant', about: ['childId'] },
   { table: groupBookChanges, column: 'changedByUserId', target: 'user', what: 'Gruppenbuch geändert (Konto)', about: ['groupId'] },
   { table: groupBookChanges, column: 'changedByEmployeeId', target: 'employee', what: 'Gruppenbuch geändert', about: ['groupId'] },
   { table: printTemplates, column: 'uploadedBy', target: 'user', what: 'Vorlage hochgeladen', about: ['self'] },

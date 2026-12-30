@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { kitaYearLabel, kitaYearOf } from '#shared/domain/kitaYear'
+import type { IncomingChildDto } from '#shared/domain/childMoves'
 import type { PlannedChildDto, PlannedChildrenDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { ageAtStartText, telHref } from '~/utils/children'
@@ -18,6 +19,9 @@ const showContracted = computed(() => !!rights.value?.showFutureContracts)
 const { groupName } = useChildLookups()
 
 const { data, error } = useFetch<PlannedChildrenDto>('/api/children/planned', { key: 'children-planned' })
+// Leitung and Träger in the office: who is planned to move here from another facility (the record is still there: no link).
+const showIncoming = !onTablet.value && !!rights.value?.isManager
+const { data: incoming } = useFetch<IncomingChildDto[]>('/api/children/incoming', { key: 'children-incoming', immediate: showIncoming })
 
 const search = ref('')
 /** -1 = all groups, 0 = no group, otherwise the group id. */
@@ -114,5 +118,7 @@ const td = 'px-3 py-2'
         </table>
       </div>
     </section>
+
+    <ChildrenIncomingTable v-if="incoming?.length" :rows="incoming" />
   </div>
 </template>

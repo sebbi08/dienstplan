@@ -1875,6 +1875,32 @@ export const childMoves = sqliteTable('child_moves', {
 ])
 
 /**
+ * A planned move („Verschieben am …“, server/services/plannedMoves.ts): on `date` the daily run moves the child to
+ * `toFacilityId` (moveChildToFacility) and deletes the row; at most one per child. `choice` is JSON
+ * PlannedMoveChoice (shared/domain/childMoves.ts): what goes along, whole categories as categories. A refused try stays
+ * with its error code and day and is tried again by the next runs.
+ */
+export const childPlannedMoves = sqliteTable('child_planned_moves', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  childId: integer('child_id').notNull().references(() => children.id, { onDelete: 'cascade' }),
+  toFacilityId: integer('to_facility_id').notNull().references(() => facilities.id, { onDelete: 'cascade' }),
+  /** The group in the new facility; null = none chosen (also after the group was deleted). */
+  toGroupId: integer('to_group_id').references(() => groups.id, { onDelete: 'set null' }),
+  date: text('date').notNull(),
+  choice: text('choice').notNull(),
+  /** Who planned it (or changed it last): the „verschoben von“ of the protocol. */
+  plannedByUserId: integer('planned_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  plannedByName: text('planned_by_name').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+  /** The last refused try: the error code and its day; null = not tried yet. */
+  failure: text('failure'),
+  failedOn: text('failed_on'),
+}, table => [
+  uniqueIndex('child_planned_moves_child').on(table.childId),
+  index('child_planned_moves_facility').on(table.toFacilityId),
+])
+
+/**
  * Groups merged at the edge times („Gruppen zusammenlegen“, Anwesenheit) for one day of the facility; `groupIds` is a
  * JSON array of two or more of its group ids. Ended by „Zusammenlegung beenden“ (`endedAt`) or by the end of the day
  * (a row of an earlier date is ignored). A group is in one active merge at a time (checked by the service). The log

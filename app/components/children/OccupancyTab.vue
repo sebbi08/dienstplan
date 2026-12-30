@@ -124,7 +124,9 @@ const leaveLabel = (child: UpcomingSchoolChildDto) =>
   child.leaveOn === addDays(child.schoolStart, -1) ? de.schoolChildren.leaveNow : de.schoolChildren.leaveOn(formatDayMonth(child.leaveOn))
 async function leaveAtSchoolStart(child: UpcomingSchoolChildDto) {
   const leftOn = child.leaveOn
-  if (!await confirm(de.childLifecycle.confirmLeave(child.name, formatDate(leftOn)), { confirmLabel: de.childLifecycle.leave })) return
+  const question = de.childLifecycle.confirmLeave(child.name, formatDate(leftOn))
+    + (child.movesOn && child.movesOn > leftOn ? de.childLifecycle.leaveDropsPlannedMove(formatDate(child.movesOn)) : '')
+  if (!await confirm(question, { confirmLabel: de.childLifecycle.leave })) return
   runLeave(() => $fetch<unknown>(`/api/children/${child.id}/leave`, { method: 'POST', body: { leftOn } }), de.common.saved)
 }
 
@@ -218,9 +220,12 @@ const stay = (from: string, to: string | null) => de.occupancy.stay(formatDate(f
         ].filter(entry => entry.names.length)" :key="list.key">
           <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ list.title }} ({{ list.names.length }})</h3>
           <ul class="mt-1 space-y-0.5">
-            <li v-for="child in list.names" :key="child.id" class="flex flex-wrap gap-x-3">
-              <NuxtLink :to="`/children/${child.id}`" class="font-medium text-sky-700 hover:underline">{{ child.name }}</NuxtLink>
+            <li v-for="(child, index) in list.names" :key="child.id ?? `in-${index}`" class="flex flex-wrap gap-x-3">
+              <!-- Planned to move here: its record is still in the other facility, so no link; at the tablet no name either. -->
+              <span v-if="child.id === null" class="font-medium">{{ child.name || de.occupancy.comesFromHidden }}</span>
+              <NuxtLink v-else :to="`/children/${child.id}`" class="font-medium text-sky-700 hover:underline">{{ child.name }}</NuxtLink>
               <span class="text-gray-500">{{ stay(child.from, child.to) }}</span>
+              <span v-if="child.comesFrom" class="rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-800">{{ de.occupancy.comesFrom(child.comesFrom) }}</span>
             </li>
           </ul>
         </div>
@@ -265,7 +270,10 @@ const stay = (from: string, to: string | null) => de.occupancy.stay(formatDate(f
                 </th>
               </tr>
               <tr v-for="child in section.rows" :key="child.id" class="border-t border-gray-100">
-                <td class="px-2 py-1.5"><NuxtLink :to="`/children/${child.id}`" class="font-medium text-sky-700 hover:underline">{{ child.name }}</NuxtLink></td>
+                <td class="px-2 py-1.5">
+                  <NuxtLink :to="`/children/${child.id}`" class="font-medium text-sky-700 hover:underline">{{ child.name }}</NuxtLink>
+                  <span v-if="child.movesOn" class="ml-1 whitespace-nowrap rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-800">{{ de.schoolChildren.movesOn(formatDate(child.movesOn)) }}</span>
+                </td>
                 <td class="px-2 py-1.5">{{ groupName(child.groupId) }}</td>
                 <td class="px-2 py-1.5">
                   {{ formatDate(child.schoolStart) }}

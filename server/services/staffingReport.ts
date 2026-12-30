@@ -25,6 +25,7 @@ import { facilityPublicHolidayRules } from './holidayRules'
 import { loadHoursContext } from './openingHours'
 import { storedAbsenceCells } from './longAbsence'
 import { closureOn, loadClosures, loadEmployees, loadEntries } from './queries'
+import { incomingMoves } from './plannedMoveRows'
 import { occupancyChildren, schoolRules } from './schoolChildren'
 import { staffingRulesFor } from './staffing'
 
@@ -89,6 +90,10 @@ function loadMonth(db: Db, facilityId: number, year: number, month: number): Mon
       schoolStart: school.factsOf(row).schoolStart,
       care: care === undefined ? null : { start: care.start, end: care.end, daysPerWeek: care.daysPerWeek },
     })
+  }
+  // The Belegung counts who is planned to move here; the care type is chosen here only after the move.
+  for (const { child } of incomingMoves(db, facilityId)) {
+    facts.set(child.id, { birthDate: child.birthDate, schoolStart: school.factsOf(child).schoolStart, care: null })
   }
 
   // The plan of the facility: its staff's entries that are no help-out elsewhere, and the helpers' entries made here –

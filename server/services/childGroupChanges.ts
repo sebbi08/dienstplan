@@ -12,6 +12,7 @@ import type { ChildActor } from '../lib/childViewer'
 import { ServiceError } from '../lib/errors'
 import { reviewListAtApply, settleDocumentReview } from './documentReview'
 import { assertGroup, isForSchoolChildren } from './groups'
+import { deletePlannedMove, dropPlannedMoveAfter } from './plannedMoveRows'
 // The two services call each other's functions (the school rules read the histories); neither does so while loading.
 import { guardAgainstLeaving } from './schoolChildren'
 
@@ -357,7 +358,8 @@ export function changeGroupDirectly(
 
 /**
  * The child leaves on `leftOn`, by hand or by the automatic leaving of school children: the leaving day is stored and
- * a planned change after that day is deleted, so it can never be applied (nor block deleting its group). The one place
+ * a planned change after that day is deleted, so it can never be applied (nor block deleting its group); so is a planned
+ * move to another facility after it. The one place
  * that sets a leaving day, so neither happens without the other. Must run inside a transaction.
  */
 export function registerLeaving(db: Db, childId: number, leftOn: IsoDate): void {
@@ -365,15 +367,17 @@ export function registerLeaving(db: Db, childId: number, leftOn: IsoDate): void 
   db.delete(childGroupChanges).where(and(
     eq(childGroupChanges.childId, childId), isNull(childGroupChanges.appliedAt), gt(childGroupChanges.fromDate, leftOn),
   )).run()
+  dropPlannedMoveAfter(db, childId, leftOn)
 }
 
 /**
  * The child can have no planned change any more (it becomes a Vormerkung or moves to another facility): what is due
- * is still applied, the rest is deleted and so never applied. Must run inside a transaction.
+ * is still applied, the rest is deleted and so never applied, a planned move to another facility included. Must run inside a transaction.
  */
 export function dropPlannedChanges(db: Db, childId: number, today: IsoDate, now: Date): void {
   applyDue(db, today, now, childId)
   db.delete(childGroupChanges).where(and(eq(childGroupChanges.childId, childId), isNull(childGroupChanges.appliedAt))).run()
+  deletePlannedMove(db, childId)
 }
 
 /**

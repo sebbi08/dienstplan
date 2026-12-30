@@ -14,6 +14,7 @@ import { getChildRetentionYears } from './appSettings'
 import { childRecordPurgeDate } from './childAccidentRetention'
 import { contractChangeDays, groupHistories, registerLeaving } from './childGroupChanges'
 import { listGroups } from './groups'
+import { incomingMoves, outgoingMoveDays } from './plannedMoveRows'
 
 type ChildRow = typeof children.$inferSelect
 
@@ -156,20 +157,39 @@ const byName = (a: ChildRow, b: ChildRow) =>
  * `facilitySince`), not from its contract start: the time before belongs to the other facility. One whose stay had
  * ended by then never counts here, and its dates are not called inconsistent for that; one that left before the move
  * day (moved on again the same day, `neverStarted`) is left out altogether like a child that never came.
+ * A planned move to another facility counts like the move itself on its day (`effectiveMoveDay`): the child counts here
+ * until the day before, and not at all when it starts here only then. A child planned to move here counts from that day,
+ * or its later contract start, in the group chosen for it, else without group, until its leaving day or the day before
+ * its school start by this facility's cutoff; `origins` names the facility it comes from (its record is there).
  * Everything is in the order last name, first name, id.
  */
 export function occupancyChildren(db: Db, facilityId: number): {
-  children: OccupancyChild[]; names: Record<number, string>
+  children: OccupancyChild[]; names: Record<number, string>; origins: Record<number, string>
   undated: { id: number; name: string }[]; inconsistent: { id: number; name: string }[]
 } {
   const rules = schoolRules(db, facilityId)
-  const rows = db.select().from(children)
-    .where(and(eq(children.facilityId, facilityId), eq(children.admissionStatus, 'contract'))).all().sort(byName)
+  const incoming = new Map(incomingMoves(db, facilityId).map(move => [move.child.id, move]))
+  const movesAway = outgoingMoveDays(db, facilityId)
+  const rows = [
+    ...db.select().from(children).where(and(eq(children.facilityId, facilityId), eq(children.admissionStatus, 'contract'))).all(),
+    ...[...incoming.values()].map(move => move.child),
+  ].sort(byName)
+  const origins: Record<number, string> = {}
   const names: Record<number, string> = {}
   const undated: { id: number; name: string }[] = []
   const inconsistent: { id: number; name: string }[] = []
   const result = rows.flatMap((row): OccupancyChild[] => {
     const contractStart = row.entryDate ?? row.plannedEntryDate
+    const arriving = incoming.get(row.id)
+    if (arriving) {
+      // Without a contract start it is among the undated once it is here; left before the move day it never comes.
+      if (contractStart === null || (row.leftOn !== null && row.leftOn < arriving.day)) return []
+      names[row.id] = `${row.firstName} ${row.lastName}`
+      origins[row.id] = arriving.fromFacility
+      const end = row.leftOn ?? addDays(rules.factsOf(row).schoolStart, -1)
+      const start = contractStart > arriving.day ? contractStart : arriving.day
+      return [{ id: row.id, start, end, groups: [{ from: null, groupId: arriving.group?.id ?? null }] }]
+    }
     // Left before it started (a child moved away before its start), or left without any start: it never came, there is
     // nothing to count and nothing to check (the record is archived, read-only).
     // So is a record moved on again on the day it was moved in (neverStarted: left before the move day).
@@ -177,16 +197,21 @@ export function occupancyChildren(db: Db, facilityId: number): {
     const name = `${row.firstName} ${row.lastName}`
     names[row.id] = name
     const { schoolStart, schoolGroup } = rules.factsOf(row)
-    const end = row.leftOn ?? (schoolGroup === null ? addDays(schoolStart, -1) : null)
+    const stayEnd = row.leftOn ?? (schoolGroup === null ? addDays(schoolStart, -1) : null)
+    const moveDay = movesAway.get(row.id)
     if (contractStart === null) undated.push({ id: row.id, name })
-    else if (end !== null && end < contractStart) inconsistent.push({ id: row.id, name })
+    else if (stayEnd !== null && stayEnd < contractStart) inconsistent.push({ id: row.id, name })
+    // Planned to move away before it starts: it never comes here.
+    else if (moveDay !== undefined && moveDay <= contractStart) return []
+    const lastDay = moveDay === undefined ? null : addDays(moveDay, -1)
+    const end = lastDay !== null && (stayEnd === null || stayEnd > lastDay) ? lastDay : stayEnd
     // The stay in this facility: from the day the record was moved here, when that is after the contract start.
     const start = contractStart !== null && row.facilitySince !== null && row.facilitySince > contractStart
       ? row.facilitySince
       : contractStart
     return [{ id: row.id, start, end, groups: rules.histories.get(row.id) ?? [] }]
   })
-  return { children: result, names, undated, inconsistent }
+  return { children: result, names, origins, undated, inconsistent }
 }
 
 /** A child the school rules can concern today, with what they say about it. */

@@ -3339,6 +3339,14 @@ export const de = {
     movedBeforeStart: (facility: string, date: string) => `vor Beginn verschoben in: ${facility} am ${date}`,
     // Such a record with an entry of the move day (the child was there or absent that day): neutral, still no leaving day.
     movedOnMoveDay: (facility: string, date: string) => `am ${date} verschoben in: ${facility}`,
+    // The planned move of the record („Verschieben am …“): Leitung reads the line, the Träger changes or deletes it.
+    movesOn: (date: string, facility: string) => `wechselt am ${date} in „${facility}“`,
+    movesOnDetail: (group: string | null, name: string) => [group ? `neue Gruppe: ${group}` : 'neue Gruppe: noch keine', ...(name ? [`geplant von ${name}`] : [])].join(' · '),
+    moveFailed: (date: string, reason: string) => `Das Verschieben hat am ${date} nicht geklappt: ${reason} Das Kind ist weiter hier. Die App versucht es jede Stunde wieder.`,
+    changePlannedMove: 'Ändern', deletePlannedMove: 'Löschen', plannedMoveSaved: 'Verschieben geplant', plannedMoveDeleted: 'Geplantes Verschieben gelöscht',
+    confirmDeletePlannedMove: (date: string, facility: string) => `Das geplante Verschieben am ${date} in „${facility}“ löschen? Das Kind bleibt dann hier.`,
+    // Added to confirmLeave when the leaving day lies before the planned move.
+    leaveDropsPlannedMove: (date: string) => ` Das geplante Verschieben in eine andere Einrichtung am ${date} wird dabei gelöscht.`,
     archiveEmpty: 'Das Archiv ist leer.', archiveHint: 'Abgemeldete Kinder. Die Akte kann nur noch gelesen werden. Gelöscht wird sie vom Träger – nach der Löschfrist unter Mehr → Datenschutz & Löschen.',
   },
   /** „In andere Einrichtung verschieben“ (Träger): the dialog with the parts to take, and the „Verschiebe-Protokoll“. */
@@ -3348,7 +3356,26 @@ export const de = {
     // A record without an entry day or whose first day is today or later (entry today or later, or moved in today): no
     // leaving day to name (ArchivedChildDto.movedBeforeStart).
     introNotStarted: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier und kommt ab heute ins Archiv – ohne Austrittsdatum, weil sie hier vor heute noch nicht lief.',
+    // „Verschieben am“ on a later day: planned, the daily run does it.
+    day: 'Verschieben am', newGroup: 'Neue Gruppe (freiwillig)', noNewGroup: 'noch keine Gruppe',
+    introPlanned: 'Bis zu diesem Tag bleibt das Kind ganz normal hier. An dem Tag verschiebt die App es von selbst. Was bis dahin zu einer ganz angehakten Kategorie dazukommt, geht mit.',
+    plan: 'Verschieben planen', planTitle: 'Geplantes Verschieben ändern',
     loading: 'Wird geladen …', chooseTarget: 'Bitte zuerst die Einrichtung wählen.',
+    // Why the daily run could not do a planned move (by the error code of its last try).
+    failures: {
+      child_present_today: 'Das Kind war an diesem Tag noch eingestempelt.',
+      school_start_reached: 'Der Schulstart des Kindes ist erreicht, und die neue Einrichtung meldet Schulkinder automatisch ab.',
+      child_restricted: 'Die Akte hat einen Sperrvermerk.',
+      child_archived: 'Das Kind ist abgemeldet.',
+      planned_move_waitlist: 'Das Kind ist wieder eine Vormerkung.',
+      child_already_moved: 'Das Kind wurde schon verschoben.',
+      unexpected: 'Es gab einen unerwarteten Fehler.',
+    },
+    // Planung of the new facility, before the day: nothing but these columns.
+    incoming: {
+      title: 'Kommen aus einer anderen Einrichtung', date: 'kommt am', from: 'kommt aus',
+      hint: 'Geplant vom Träger. Die Akte ist erst ab diesem Tag hier.',
+    },
     sections: {
       documents: 'Dokumente', formsAndMeetings: 'Bögen und Elterngespräche', blocks: 'Weitere Teile',
       fixed: 'Immer dabei', cleared: 'Wird geleert', stays: 'Bleibt nur in dieser Akte',
@@ -3717,6 +3744,8 @@ export const de = {
   },
   occupancy: {
     tab: 'Belegung', capacity: 'Plätze', total: 'Summe', noGroup: 'ohne Gruppe', over: (n: number) => `+${n} über Plätze`,
+    // A child planned to move here from another facility; at the tablet without its name.
+    comesFrom: (facility: string) => `kommt aus „${facility}“`, comesFromHidden: 'Kind aus einer anderen Einrichtung',
     present: 'schon da', fresh: 'neu in diesem Monat', undated: (n: number) => `${n} Kinder mit Vertrag ohne Eintrittsdatum werden nicht gezählt.`,
     inconsistent: (n: number) => `${n} Kinder werden nicht gezählt, weil ihr Schulstart oder Austritt am oder vor dem Eintritt liegt. Bitte die Daten prüfen.`,
     open: 'offen', print: 'Belegung drucken',
@@ -3957,6 +3986,7 @@ export const de = {
       ? 'Beim Einschalten wird dieses Kind sofort abgemeldet (sein Schulstart ist schon erreicht):'
       : `Beim Einschalten werden diese ${n} Kinder sofort abgemeldet (ihr Schulstart ist schon erreicht):`),
     purgeOn: (date: string) => `Akte löschbar ab ${date}`,
+    movesOn: (date: string) => `wechselt am ${date} die Einrichtung`,
     leaveNow: 'zum 31.8. abmelden',
     // The child's record starts after the day before its school start (it started late, or was moved in): leaving from then.
     leaveOn: (date: string) => `zum ${date} abmelden`, forSchoolChildren: 'für Schulkinder', careContract: 'ist der Betreuungsvertrag',
@@ -4293,11 +4323,16 @@ export const de = {
     // „‹Name› kommt am ‹dd.mm.yyyy› zurück (längere Abwesenheit)“ (employees.sickness, from 2 weeks before; no reason).
     longAbsence: (date: string) => ({ before: '', after: ` kommt am ${date} zurück (längere Abwesenheit) – Rückkehr planen` }),
     longAbsenceLink: 'zur Person',
+    // „‹Name› sollte am ‹dd.mm.yyyy› in „‹Einrichtung›“ wechseln – das hat nicht geklappt: ‹Grund›“ (Träger only).
+    plannedMove: (date: string, facility: string, from: string | null, reason: string) => ({
+      before: '', after: `${from ? ` („${from}“)` : ''} sollte am ${date} in „${facility}“ wechseln. Das hat nicht geklappt: ${reason}`,
+    }),
     kinds: {
       doc: 'Entwicklungsdokumentation', meeting: 'Elterngespräch', birthday: 'Geburtstag', staffBirthday: 'Geburtstag',
       leaving: 'Abschied', retention: 'Jetzt löschbar', accident: 'Unfallanzeige', ifsg: 'Meldepflichtige Krankheit',
       ifsgCluster: 'Häufung von Erkrankungen', offlineStamp: 'Offline-Stempel', bem: 'BEM', maternity: 'Mutterschutz',
       probation: 'Probezeit', parentalLeave: 'Elternzeit', longAbsence: 'Längere Abwesenheit',
+      plannedMove: 'Verschieben nicht geklappt',
     },
     // The record's section.
     section: 'Entwicklungsdokumentation',
@@ -5925,6 +5960,13 @@ export const de = {
     same_facility: 'Das Kind ist schon in dieser Einrichtung.',
     child_already_moved: 'Dieses Kind wurde schon in eine andere Einrichtung verschoben. Verschoben wird die neue Akte dort.',
     child_present_today: 'Das Kind ist heute eingestempelt und noch nicht ausgestempelt. Bitte zuerst „Geht“ stempeln, dann verschieben.',
+    move_school_group: 'Eine Gruppe für Schulkinder lässt sich beim Verschieben nicht wählen, weil dafür ein weiterer Betreuungsvertrag nötig ist. Wähle sie nach dem Verschieben in der neuen Akte.',
+    planned_move_day: 'Planen lässt sich das Verschieben erst ab morgen.',
+    planned_move_too_late: 'Das Verschieben lässt sich höchstens 2 Jahre im Voraus planen.',
+    planned_move_waitlist: 'Für eine Vormerkung lässt sich das Verschieben nicht planen. Du kannst sie aber heute schon verschieben.',
+    planned_move_after_leaving: 'An diesem Tag ist das Kind schon abgemeldet. Wähle einen früheren Tag oder ändere zuerst das Austrittsdatum.',
+    planned_move_after_auto_leave: 'An diesem Tag ist das Kind hier schon automatisch abgemeldet, weil sein Schulstart davor liegt. Wähle einen früheren Tag oder passe den voraussichtlichen Schulstart an.',
+    planned_move_not_found: 'Dieses geplante Verschieben gibt es nicht mehr.',
     would_deregister: 'Mit dieser Änderung würde das Kind sofort automatisch abgemeldet, weil sein Schulstart schon erreicht ist. Leitung oder Träger können einen späteren voraussichtlichen Schulstart eintragen (bitte sie darum, falls du es nicht selbst kannst), der Träger kann auch die automatische Abmeldung der Schulkinder ausschalten.',
     auto_leave_preview_changed: 'Die Liste der betroffenen Kinder hat sich geändert. Bitte prüfe sie noch einmal.',
     birth_date_in_future: 'Das Geburtsdatum darf nicht in der Zukunft liegen.',

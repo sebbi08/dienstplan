@@ -4,6 +4,7 @@ import { formatTime } from '#shared/domain/time'
 import type { ReminderDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { accidentsTabLink } from '~/utils/areaTabs'
+import { plannedMoveFailureText } from '~/utils/childMoves'
 import { formatDate, formatDayMonth, formatDayMonthNear } from '~/utils/format'
 import { offlineHintParts } from '~/utils/offlineHints'
 
@@ -14,7 +15,8 @@ import { offlineHintParts } from '~/utils/offlineHints'
  * office still to be notified of a § 34 IfSG case (with „Benachrichtigt“ and „Arztmeldung liegt vor“), for Leitung/Träger
  * the tablet's offline stamps not taken over (checked on the time page), for whoever has the sick days right an employee
  * to offer a BEM and what a Mutterschutz case still needs (link to the employee page; „Geprüft“ ends the check of a
- * ban), for whoever sees the contract data a Probezeit ending within 4 weeks (link to the contract). Hidden without entries; closed
+ * ban), for whoever sees the contract data a Probezeit ending within 4 weeks (link to the contract), for the Träger a planned move
+ * to another facility that did not work. Hidden without entries; closed
  * or open is remembered on the device.
  */
 const { data, error, refresh } = await useFetch<ReminderDto[]>('/api/children/reminders', { key: 'children-reminders' })
@@ -49,7 +51,7 @@ const icons: Record<ReminderDto['kind'], string> = {
   doc: 'i-lucide-notebook-pen', meeting: 'i-lucide-messages-square', birthday: 'i-lucide-cake', staffBirthday: 'i-lucide-party-popper',
   leaving: 'i-lucide-door-open', retention: 'i-lucide-trash-2', accident: 'i-lucide-bandage', ifsg: 'i-lucide-shield-alert', ifsgCluster: 'i-lucide-users-round',
   offlineStamp: 'i-lucide-wifi-off', bem: 'i-lucide-heart-handshake', maternity: 'i-lucide-baby', probation: 'i-lucide-file-clock',
-  parentalLeave: 'i-lucide-baby', longAbsence: 'i-lucide-calendar-clock',
+  parentalLeave: 'i-lucide-baby', longAbsence: 'i-lucide-calendar-clock', plannedMove: 'i-lucide-arrow-right-left',
 }
 
 /** The text around the name. A documentation's day carries the year when it is not this year (long overdue, or due next January). */
@@ -109,6 +111,12 @@ function textOf(entry: ReminderDto): { before: string; after: string } {
     // „‹Name› kommt am ‹dd.mm.yyyy› zurück (längere Abwesenheit) – Rückkehr planen“ (no reason).
     case 'longAbsence':
       return r.longAbsence(formatDate(entry.date))
+    // „‹Name› sollte am ‹dd.mm.yyyy› in „‹Einrichtung›“ wechseln. Das hat nicht geklappt: ‹Grund›“; the facility the child
+    // is in when it is not the active one (then without a link).
+    case 'plannedMove':
+      return entry.plannedMove
+        ? r.plannedMove(formatDate(entry.date), entry.plannedMove.toFacility, entry.plannedMove.fromFacility, plannedMoveFailureText(entry.plannedMove.failure))
+        : { before: '', after: '' }
   }
 }
 

@@ -21,6 +21,115 @@ export interface ChildMoveSelection {
 }
 
 /**
+ * The stored choice of a planned move (child_planned_moves.choice): a category ticked as a whole (a document type, the
+ * category of the Bögen's templates, the PDF observations, the parent meetings) as that category, so what is added to it
+ * until the move day goes along; of a partly ticked one the single ids. A category that was not ticked, or had no entry
+ * when planning, is never taken (Art. 25 DSGVO).
+ */
+export interface PlannedMoveChoice {
+  documentTypeIds: number[]
+  documentIds: number[]
+  /** null = the Bögen whose template has no category (or is gone). */
+  formCategoryIds: (number | null)[]
+  formIds: number[]
+  allPdfs: boolean
+  pdfIds: number[]
+  allMeetings: boolean
+  meetingIds: number[]
+  blocks: ChildMoveBlock[]
+}
+
+/** What of a record can be ticked, with the category of each document and Bogen. */
+export interface MovableItems {
+  documents: { id: number; typeId: number }[]
+  forms: { id: number; categoryId: number | null }[]
+  pdfIds: number[]
+  meetingIds: number[]
+}
+
+/** The categories whose items are all ticked, and the ticked items of the others (ids that are not the record's are dropped). */
+function wholeAndSingle<C>(items: readonly { id: number; category: C }[], ticked: readonly number[]): { whole: C[]; single: number[] } {
+  const chosen = new Set(ticked)
+  const missing = new Set(items.filter(item => !chosen.has(item.id)).map(item => item.category))
+  return {
+    whole: [...new Set(items.map(item => item.category))].filter(category => !missing.has(category)),
+    single: items.filter(item => chosen.has(item.id) && missing.has(item.category)).map(item => item.id),
+  }
+}
+
+/** The choice a planned move stores for what was ticked, judged on what the record holds now. */
+export function plannedMoveChoice(items: MovableItems, selection: ChildMoveSelection): PlannedMoveChoice {
+  const documents = wholeAndSingle(items.documents.map(doc => ({ id: doc.id, category: doc.typeId })), selection.documentIds)
+  const forms = wholeAndSingle(items.forms.map(form => ({ id: form.id, category: form.categoryId })), selection.formIds)
+  const pdfs = wholeAndSingle(items.pdfIds.map(id => ({ id, category: 'pdfs' })), selection.pdfIds ?? [])
+  const meetings = wholeAndSingle(items.meetingIds.map(id => ({ id, category: 'meetings' })), selection.meetingIds)
+  return {
+    documentTypeIds: documents.whole, documentIds: documents.single,
+    formCategoryIds: forms.whole, formIds: forms.single,
+    allPdfs: pdfs.whole.length > 0, pdfIds: pdfs.single,
+    allMeetings: meetings.whole.length > 0, meetingIds: meetings.single,
+    blocks: CHILD_MOVE_BLOCKS.filter(block => selection.blocks.includes(block)),
+  }
+}
+
+/** What the stored choice means for the record as it is now: everything of its categories and the single items still there. */
+export function selectionOfChoice(items: MovableItems, choice: PlannedMoveChoice): ChildMoveSelection {
+  return {
+    documentIds: items.documents.filter(doc => choice.documentTypeIds.includes(doc.typeId) || choice.documentIds.includes(doc.id)).map(doc => doc.id),
+    formIds: items.forms.filter(form => choice.formCategoryIds.includes(form.categoryId) || choice.formIds.includes(form.id)).map(form => form.id),
+    pdfIds: items.pdfIds.filter(id => choice.allPdfs || choice.pdfIds.includes(id)),
+    meetingIds: items.meetingIds.filter(id => choice.allMeetings || choice.meetingIds.includes(id)),
+    blocks: [...choice.blocks],
+  }
+}
+
+/** A planned move can lie at most this many years ahead. */
+export const PLANNED_MOVE_MAX_YEARS = 2
+
+/**
+ * The planned move as the old record shows it („wechselt am … in …“, Leitung and Träger in the office); `failure` is
+ * the error code of the last refused try and `failedOn` its day (null = not tried yet).
+ */
+export interface PlannedMoveDto {
+  date: IsoDate
+  facilityName: string
+  groupName: string | null
+  plannedByName: string
+  failure: string | null
+  failedOn: IsoDate | null
+}
+
+/** The planned move for the dialog (Träger): what it starts with when changing it. */
+export interface PlannedMoveEditDto {
+  facilityId: number
+  date: IsoDate
+  groupId: number | null
+  /** What the stored choice takes of the record now. */
+  selection: ChildMoveSelection
+}
+
+/** What the dialog saves; `groupId` null = no group chosen. */
+export interface PlannedMoveInput {
+  facilityId: number
+  date: IsoDate
+  groupId: number | null
+  /** Left out = everything there is now. */
+  selection?: ChildMoveSelection
+}
+
+/**
+ * A child that is planned to move into the viewer's facility (Leitung and Träger in the office): these fields and
+ * nothing else, and no link – the record belongs to the other facility until the day.
+ */
+export interface IncomingChildDto {
+  name: string
+  birthDate: IsoDate
+  date: IsoDate
+  groupName: string | null
+  fromFacility: string
+}
+
+/**
  * One line of the protocol. `kind` names the part (the page words it), `label` the item where there is one (a
  * document's title, a form's title, a group's name, a contact's name), `date` its day, `count` the size of a block.
  */
@@ -86,6 +195,8 @@ export interface ChildMovesResponse { moves: ChildMoveDto[]; viewerName: string 
 /** The preview of the dialog after choosing the target facility: what can be ticked and what happens anyway. */
 export interface ChildMovePreviewDto {
   targetName: string
+  /** The groups of the new facility to choose from (none for school children: that needs a further care contract). */
+  groups: { id: number; name: string }[]
   documents: { id: number; title: string; typeName: string; date: IsoDate | null; otherType: boolean; confidential: boolean }[]
   /**
    * `category`: „Kategorie › Unterkategorie“ of the Bogen's template in the old facility (null without template or
@@ -109,7 +220,7 @@ export interface ChildMovePreviewDto {
 export const CHILD_MOVE_STAYS: ChildMoveItemKind[] = ['attendance', 'groupHistory', 'developmentDocs', 'ifsg', 'infoVisit']
 
 /** Everything of the preview ticked: what the dialog starts with, and what a request without a selection means. */
-export function fullSelection(preview: Pick<ChildMovePreviewDto, 'documents' | 'forms' | 'meetings' | 'pdfs'>): ChildMoveSelection {
+export function fullSelection(preview: Record<'documents' | 'forms' | 'meetings' | 'pdfs', readonly { id: number }[]>): ChildMoveSelection {
   return {
     documentIds: preview.documents.map(item => item.id),
     formIds: preview.forms.map(item => item.id),

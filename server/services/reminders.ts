@@ -20,6 +20,7 @@ import { longAbsenceReminders } from './longAbsence'
 import { parentalLeaveReminders } from './parentalLeave'
 import { probationReminders } from './probation'
 import { meetingsOnDay } from './parentMeetings'
+import { plannedMoveReminders } from './plannedMoves'
 import { getReminderSettings } from './reminderSettings'
 import { retentionOverview } from './retentionOverview'
 import { getSchoolSettings, schoolLeavers } from './schoolChildren'
@@ -170,6 +171,8 @@ export function listReminders(db: Db, viewer: ChildViewer, today: IsoDate): Remi
   items.push(...parentalLeaveReminders(db, viewer, today))
   // Whoever has employees.sickness: a return from a long absence with a known end within 2 weeks (no reason named).
   items.push(...longAbsenceReminders(db, viewer, today))
+  // The Träger: a planned move to another facility that did not work, until it did or was changed or deleted.
+  items.push(...plannedMoveReminders(db, viewer))
   return sortReminders(items)
 }
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  allEntryKeys, documentGroups, formGroups, groupCount, groupState, movedAwayText, moveItemText, partlyHints, selectionOf, withEntries,
+  allEntryKeys, clearedOn, documentGroups, entryKeysOf, formGroups, groupCount, groupState, movedAwayText, moveItemText, partlyHints,
+  plannedMoveFailureText, selectionOf, withEntries,
 } from '../../app/utils/childMoves'
-import { CHILD_MOVE_BLOCKS, fullSelection } from '../../shared/domain/childMoves'
+import { CHILD_MOVE_BLOCKS, fullSelection, plannedMoveChoice, selectionOfChoice, type MovableItems } from '../../shared/domain/childMoves'
 
 describe('the lines of the „Verschiebe-Protokoll“', () => {
   it('name the part, the item with its day, the size of a block and the hint', () => {
@@ -29,6 +30,56 @@ describe('the selection of the dialog', () => {
   it('starts with everything ticked', () => {
     expect(fullSelection({ documents: [{ id: 3 } as never], forms: [{ id: 4 } as never], meetings: [], pdfs: [{ id: 6 } as never] }))
       .toEqual({ documentIds: [3], formIds: [4], meetingIds: [], pdfIds: [6], blocks: [...CHILD_MOVE_BLOCKS] })
+  })
+})
+
+describe('the choice of a planned move', () => {
+  const items: MovableItems = {
+    documents: [{ id: 1, typeId: 10 }, { id: 2, typeId: 10 }, { id: 3, typeId: 20 }, { id: 4, typeId: 20 }, { id: 5, typeId: 30 }],
+    forms: [{ id: 6, categoryId: 40 }, { id: 7, categoryId: null }, { id: 8, categoryId: null }],
+    pdfIds: [9], meetingIds: [11, 12],
+  }
+  const selection = { documentIds: [1, 2, 3, 999], formIds: [6, 7], pdfIds: [9], meetingIds: [12], blocks: ['bank' as const, 'notes' as const] }
+
+  it('stores whole categories as such and single items of the others; ids that are not the record\'s are dropped', () => {
+    expect(plannedMoveChoice(items, selection)).toEqual({
+      documentTypeIds: [10], documentIds: [3], formCategoryIds: [40], formIds: [7], allPdfs: true, pdfIds: [], allMeetings: false, meetingIds: [12],
+      blocks: ['notes', 'bank'],
+    })
+  })
+
+  it('takes later additions only in whole categories, never a category that was not ticked or not there', () => {
+    const later: MovableItems = {
+      documents: [...items.documents.filter(doc => doc.id !== 1), { id: 13, typeId: 10 }, { id: 14, typeId: 20 }, { id: 15, typeId: 30 }, { id: 16, typeId: 50 }],
+      forms: [...items.forms, { id: 17, categoryId: 40 }, { id: 18, categoryId: null }, { id: 19, categoryId: 41 }],
+      pdfIds: [9, 20], meetingIds: [11, 21],
+    }
+    expect(selectionOfChoice(later, plannedMoveChoice(items, selection))).toEqual({
+      documentIds: [2, 3, 13], formIds: [6, 7, 17], pdfIds: [9, 20], meetingIds: [], blocks: ['notes', 'bank'],
+    })
+    // Nothing there when planning: nothing of it goes along later, also with everything ticked.
+    const empty: MovableItems = { documents: [], forms: [], pdfIds: [], meetingIds: [] }
+    const nothing = plannedMoveChoice(empty, { documentIds: [], formIds: [], pdfIds: [], meetingIds: [], blocks: [] })
+    expect(selectionOfChoice(later, nothing)).toEqual({ documentIds: [], formIds: [], pdfIds: [], meetingIds: [], blocks: [] })
+  })
+
+  it('comes back to the dialog as the same ticked boxes', () => {
+    const stored = selectionOfChoice(items, plannedMoveChoice(items, selection))
+    expect(selectionOf(entryKeysOf(stored), new Set(stored.blocks))).toEqual({ ...selection, documentIds: [1, 2, 3], blocks: ['notes', 'bank'] })
+  })
+})
+
+describe('the texts of a planned move', () => {
+  it('leave out a planned group change before the day: it still happens in the old facility', () => {
+    const cleared = [{ kind: 'group' as const, label: 'Mäuse' }, { kind: 'plannedGroupChange' as const, label: 'Bären', date: '2026-11-01' }]
+    expect(clearedOn(cleared, '2026-11-01')).toEqual(cleared)
+    expect(clearedOn(cleared, '2026-11-02')).toEqual([cleared[0]])
+  })
+
+  it('name the reason of a failed try, any other code as an unexpected error', () => {
+    expect(plannedMoveFailureText('child_present_today')).toBe('Das Kind war an diesem Tag noch eingestempelt.')
+    expect(plannedMoveFailureText('unexpected')).toBe('Es gab einen unerwarteten Fehler.')
+    expect(plannedMoveFailureText('document_type_not_found')).toBe('Es gab einen unerwarteten Fehler.')
   })
 })
 

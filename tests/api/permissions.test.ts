@@ -204,6 +204,8 @@ const CHILD_MANAGER_ROUTES = [
   'children/[id].delete.ts', 'children/archive.get.ts', 'children/occupancy.get.ts', 'children/school-children.get.ts',
   'children/[id]/group-change.post.ts', 'child-group-changes/[id].put.ts', 'child-group-changes/[id].delete.ts',
   'children/[id]/leave.post.ts', 'children/[id]/unleave.post.ts', 'children/age-limit-warnings.get.ts',
+  // „Kommen aus einer anderen Einrichtung“: who is planned to move here (office only).
+  'children/incoming.get.ts',
   // § 34 IfSG: the overview with the children's names, deleting a case entered by mistake, the parents' notice.
   'ifsg/cases/index.get.ts', 'ifsg/cases/[id].delete.ts', 'ifsg/cases/[id]/notice.get.ts',
   // A cluster (§ 34 Abs. 6 Satz 2) reported to the health office.
@@ -261,7 +263,7 @@ const PERMISSION_CALL = /requirePermission\(event, '([^']+)'(?:, (\{[^}]*\}))?\)
 const CHILD_PERMISSION_CALL = /requireChildPermission\(event, '([^']+)'(, \{ office: true \})?\)/g
 /** Office-only child pages (guard option `office`): the own account only, never the tablet, unlocked or not. */
 const CHILD_OFFICE_ROUTES = ['children/[id]/print.get.ts', 'children/[id]/moves.get.ts', 'children/key-educators.get.ts', 'care-fee-letters/batch/children.get.ts', 'care-fee-letters/batch/index.get.ts', 'care-fee-letters/batch/index.post.ts', 'care-fee-letters/[id].get.ts', 'care-fee-letters/[id].delete.ts', 'children/[id]/care-fees.get.ts', 'children/[id]/care-fee-letters.get.ts', 'children/[id]/care-fee-letters.post.ts',
-  'children/import/parse.post.ts', 'children/import/preview.post.ts', 'children/import/index.post.ts', 'children/[id]/family.put.ts', ...CHILD_BANK_ROUTES]
+  'children/import/parse.post.ts', 'children/import/preview.post.ts', 'children/import/index.post.ts', 'children/[id]/family.put.ts', 'children/incoming.get.ts', ...CHILD_BANK_ROUTES]
 
 const routes = routeFiles() as string[]
 const fixture = JSON.parse(readFileSync(join(process.cwd(), 'tests', 'fixtures', 'route-access-before.json'), 'utf8')) as
@@ -1009,11 +1011,15 @@ describe('API route permissions', () => {
   })
 
   it('keeps the Träger move and the settings of child records away from the tablet', () => {
-    // The move and its preview: the Träger only (the right children.moveFacility), never at the tablet.
-    for (const route of ['children/[id]/facility.put.ts', 'children/[id]/move-preview.get.ts']) {
+    // The move, its preview and the planned move: the Träger only (the right children.moveFacility), never at the tablet.
+    for (const route of ['children/[id]/facility.put.ts', 'children/[id]/move-preview.get.ts',
+      ...['get', 'put', 'delete'].map(method => `children/[id]/planned-move.${method}.ts`)]) {
       expect(source(route), route).toContain("requirePermission(event, 'children.moveFacility', { facility: 'none' })")
       expect(fixture[route], route).toEqual(['provider'])
     }
+    // Who is planned to move here: Leitung and Träger in the office (the service refuses the tablet as defence).
+    expect(source('children/incoming.get.ts')).toContain("requireChildPermission(event, 'children.manage', { office: true })")
+    expect(fixture['children/incoming.get.ts']).toEqual(['provider', 'admin'])
     // The protocol: whoever reads the record in the office; the service refuses the tablet as defence.
     expect(fixture['children/[id]/moves.get.ts']).toEqual(fixture['children/[id]/print.get.ts'])
     expect(readFileSync(join(process.cwd(), 'server', 'services', 'childMoves.ts'), 'utf8')).toContain("if (viewer.onTablet) throw new ServiceError(403, 'forbidden')")

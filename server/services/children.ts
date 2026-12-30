@@ -41,6 +41,7 @@ import { childOrder } from './childSort'
 import { entriesOn } from './moveDays'
 import { assertGroup, listGroups } from './groups'
 import { meetingsOf, overviewMeetingsOf } from './parentMeetings'
+import { plannedMoveOf } from './plannedMoves'
 import { developmentDocOf } from './reminders'
 import { guardAgainstLeaving, leavesAtNextRun, schoolCutoffOf } from './schoolChildren'
 import { schoolDistrictMatcher } from './schoolDistricts'
@@ -230,6 +231,7 @@ export function getChild(
     status,
     master: masterOf(row, keyEducatorName === null ? null : row.keyEducatorId, viewer),
     pendingGroupChange: pendingGroupChange(db, row.id),
+    plannedMove: plannedMoveOf(db, viewer, row.id),
     reviews: effectiveReviews(db, viewer.facilityId, [row]).get(row.id)!,
     resubmitDocumentIds: staleDocumentReview(db, viewer.facilityId, [row]).get(row.id)?.documentIds ?? [],
     computedSchoolStart: computedSchoolStart(row.birthDate, schoolCutoffOf(db, viewer.facilityId)),

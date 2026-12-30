@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { CHILD_MOVE_BLOCKS, type ChildMoveBlock, type ChildMovePreviewDto } from '#shared/domain/childMoves'
+import { CHILD_MOVE_BLOCKS, PLANNED_MOVE_MAX_YEARS, type ChildMoveBlock, type ChildMovePreviewDto, type PlannedMoveEditDto } from '#shared/domain/childMoves'
+import { purgeDate } from '#shared/domain/children'
+import { todayIso } from '#shared/domain/dates'
 import { de } from '~/locales/de'
-import { allEntryKeys, documentGroups, formGroups, moveItemText, selectionOf } from '~/utils/childMoves'
+import { allEntryKeys, clearedOn, documentGroups, entryKeysOf, formGroups, moveItemText, selectionOf } from '~/utils/childMoves'
 import { errorMessage } from '~/utils/errors'
 
 /**
@@ -10,23 +12,39 @@ import { errorMessage } from '~/utils/errors'
  * its own box (all / some „–“ / none) and opened with the arrow to tick single items, the other parts as blocks – none
  * ticked to begin with (privacy by default, Art. 25 DSGVO: only what the Träger chooses goes along); master data and contact bans always go along, group, care type, Bezugserzieher and a planned
  * group change are cleared. The server does the move in one step (and refuses it as a whole, e.g. 409
- * school_start_reached).
+ * school_start_reached). „Verschieben am“ starts with today; on a later day the move is only planned (the daily run does
+ * it) and the dialog saves the plan. With `planned` it changes the child's planned move.
  */
 /**
  * `notStarted`: the record has no entry day or its first day (recordStart) is today or later, so after the move it is
  * shown without a leaving day (ArchivedChildDto.movedBeforeStart); the intro then does not name „Austritt gestern“.
+ * `canPlan`: a contract child that has not left; others (a Vormerkung) are moved today, without the day field.
  */
-const props = defineProps<{ childId: number; targets: { id: number; name: string }[]; notStarted: boolean }>()
-const emit = defineEmits<{ moved: [] }>()
+const props = defineProps<{
+  childId: number; targets: { id: number; name: string }[]; notStarted: boolean; canPlan: boolean; planned: boolean
+}>()
+const emit = defineEmits<{ moved: []; planned: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 const m = de.childMove
 
 const targetId = ref<number | undefined>(undefined)
 const targetItems = computed(() => props.targets.map(facility => ({ label: facility.name, value: facility.id })))
+const today = ref(todayIso())
+const day = ref(today.value)
+const lastDay = computed(() => purgeDate(today.value, PLANNED_MOVE_MAX_YEARS))
+const later = computed(() => day.value > today.value)
+/** The new group; 0 = none. */
+const groupId = ref(0)
+/** The planned move being changed, as the server has it. */
+const stored = ref<PlannedMoveEditDto | null>(null)
 const preview = ref<ChildMovePreviewDto | null>(null)
 const loadError = ref<string | null>(null)
 const loading = ref(false)
 
+const groupItems = computed(() => [
+  { label: m.noNewGroup, value: 0 }, ...(preview.value?.groups ?? []).map(group => ({ label: group.name, value: group.id })),
+])
+const cleared = computed(() => clearedOn(preview.value?.cleared ?? [], day.value || today.value))
 const docGroups = computed(() => (preview.value ? documentGroups(preview.value.documents) : []))
 const formAndMeetingGroups = computed(() => (preview.value ? formGroups(preview.value) : []))
 /** The ticked documents, Bögen and meetings („document:12“ …); a new set on each change, so the boxes follow. */
@@ -54,6 +72,13 @@ async function loadPreview() {
     preview.value = await $fetch<ChildMovePreviewDto>(`/api/children/${props.childId}/move-preview`, { query: { facilityId: targetId.value } })
     // Nothing optional is ticked at first: only what the Träger chooses goes along (Art. 25 DSGVO).
     tickAll(false)
+    groupId.value = 0
+    // Changing a planned move: what was ticked for this facility.
+    if (stored.value?.facilityId === targetId.value) {
+      selected.value = new Set<string>(entryKeysOf(stored.value.selection))
+      blocks.value = new Set(stored.value.selection.blocks)
+      groupId.value = preview.value.groups.some(group => group.id === stored.value!.groupId) ? stored.value.groupId! : 0
+    }
   }
   catch (error) {
     loadError.value = errorMessage(error)
@@ -63,12 +88,29 @@ async function loadPreview() {
   }
 }
 watch(targetId, loadPreview)
-// Each opening starts afresh.
-watch(open, (value) => {
-  if (value) {
-    targetId.value = undefined
-    preview.value = null
-    loadError.value = null
+// Each opening starts afresh, or from the planned move.
+watch(open, async (value) => {
+  if (!value) return
+  targetId.value = undefined
+  preview.value = null
+  loadError.value = null
+  stored.value = null
+  groupId.value = 0
+  today.value = todayIso()
+  day.value = today.value
+  if (!props.planned) return
+  loading.value = true
+  try {
+    stored.value = await $fetch<PlannedMoveEditDto>(`/api/children/${props.childId}/planned-move`)
+    // A day that has passed (the move did not work) is not kept: today is offered.
+    if (stored.value.date > today.value) day.value = stored.value.date
+    targetId.value = stored.value.facilityId
+  }
+  catch (error) {
+    loadError.value = errorMessage(error)
+  }
+  finally {
+    loading.value = false
   }
 })
 
@@ -80,17 +122,29 @@ const sections = computed(() => [
 
 const { busy, run } = useBusyAction()
 const confirm = useConfirm()
+const showCapacityWarnings = useCapacityWarnings()
+const blocked = computed(() => busy.value || !preview.value || !day.value || (!later.value && preview.value.presentToday))
 async function move() {
   const target = props.targets.find(facility => facility.id === targetId.value)
-  if (!target || !preview.value) return
+  if (!target || blocked.value) return
+  if (later.value) return plan(target.id)
   if (!await confirm(de.childLifecycle.confirmMove(target.name), { confirmLabel: de.childLifecycle.moveAction, danger: false })) return
   const selection = selectionOf(selected.value, blocks.value)
   const ok = await run(() => $fetch<{ ok: boolean; childId: number }>(`/api/children/${props.childId}/facility`, {
-    method: 'PUT', body: { facilityId: target.id, selection },
+    method: 'PUT', body: { facilityId: target.id, selection, groupId: groupId.value || null },
   }))
   if (ok) {
     open.value = false
     emit('moved')
+  }
+}
+/** A later day: stored until then, so it needs no question first (it can be changed or deleted any time). */
+async function plan(facilityId: number) {
+  const body = { facilityId, date: day.value, groupId: groupId.value || null, selection: selectionOf(selected.value, blocks.value) }
+  const ok = await run(() => $fetch<unknown>(`/api/children/${props.childId}/planned-move`, { method: 'PUT', body }).then(showCapacityWarnings))
+  if (ok) {
+    open.value = false
+    emit('planned')
   }
 }
 
@@ -99,18 +153,26 @@ const hint = 'text-xs text-amber-800'
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="m.dialogTitle" :ui="{ content: 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="planned ? m.planTitle : m.dialogTitle" :ui="{ content: 'sm:max-w-2xl' }">
     <template #body>
       <div class="space-y-4">
-        <p class="text-sm text-gray-600">{{ notStarted ? m.introNotStarted : m.intro }}</p>
-        <UFormField :label="de.childLifecycle.moveTarget">
-          <USelect v-model="targetId" :items="targetItems" class="w-full sm:w-72" :placeholder="de.childLifecycle.moveTarget" />
-        </UFormField>
+        <p class="text-sm text-gray-600">{{ later ? m.introPlanned : notStarted ? m.introNotStarted : m.intro }}</p>
+        <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <UFormField :label="de.childLifecycle.moveTarget">
+            <USelect v-model="targetId" :items="targetItems" class="w-full sm:w-72" :placeholder="de.childLifecycle.moveTarget" />
+          </UFormField>
+          <UFormField v-if="canPlan" :label="m.day">
+            <DateTextInput v-model="day" :label="m.day" :min="today" :max="lastDay" required />
+          </UFormField>
+          <UFormField v-if="preview" :label="m.newGroup">
+            <USelect v-model="groupId" :items="groupItems" class="w-full sm:w-72" />
+          </UFormField>
+        </div>
         <p v-if="loading" class="text-sm text-gray-600">{{ m.loading }}</p>
         <p v-else-if="loadError" class="text-sm text-red-700" role="alert">{{ loadError }}</p>
 
         <template v-else-if="preview">
-          <p v-if="preview.presentToday" class="rounded bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">{{ m.presentToday }}</p>
+          <p v-if="preview.presentToday && !later" class="rounded bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">{{ m.presentToday }}</p>
           <div class="flex flex-wrap gap-2">
             <UButton size="xs" color="neutral" variant="outline" :label="m.all" @click="tickAll(true)" />
             <UButton size="xs" color="neutral" variant="outline" :label="m.noneTicked" @click="tickAll(false)" />
@@ -140,7 +202,7 @@ const hint = 'text-xs text-amber-800'
             <h3 :class="h3">{{ m.sections.blocks }}</h3>
             <div v-for="key in CHILD_MOVE_BLOCKS" :key="key">
               <UCheckbox
-                :model-value="blocks.has(key)" class="min-h-11 items-center" :disabled="!blockCount(key)?.count"
+                :model-value="blocks.has(key)" class="min-h-11 items-center" :disabled="!later && !blockCount(key)?.count"
                 :label="`${m.blocks[key]} (${blockCount(key)?.count ? m.count(blockCount(key)!.count) : m.none})`"
                 @update:model-value="value => blocks = toggled(blocks, key, value)"
               />
@@ -148,10 +210,10 @@ const hint = 'text-xs text-amber-800'
             </div>
           </section>
 
-          <section v-if="preview.cleared.length" class="space-y-1">
+          <section v-if="cleared.length" class="space-y-1">
             <h3 :class="h3">{{ m.sections.cleared }}</h3>
             <ul class="list-disc pl-5 text-sm text-gray-700">
-              <li v-for="(item, index) in preview.cleared" :key="index">{{ moveItemText(item) }}</li>
+              <li v-for="(item, index) in cleared" :key="index">{{ moveItemText(item) }}</li>
             </ul>
           </section>
           <section class="space-y-1">
@@ -165,7 +227,7 @@ const hint = 'text-xs text-amber-800'
 
         <div class="flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" class="min-h-11" :label="de.common.cancel" @click="open = false" />
-          <UButton class="min-h-11" :label="de.childLifecycle.moveAction" :disabled="busy || !preview || preview.presentToday" @click="move" />
+          <UButton class="min-h-11" :label="later ? (planned ? de.common.save : m.plan) : de.childLifecycle.moveAction" :disabled="blocked" @click="move" />
         </div>
       </div>
     </template>

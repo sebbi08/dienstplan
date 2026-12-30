@@ -1,11 +1,13 @@
 import type { H3Event } from 'h3'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Db } from '../../server/db/client'
 import { setTimeTrackingFrom } from '../../server/services/appSettings'
 import { unlockChildren } from '../../server/services/tabletUnlock'
 import { setPin } from '../../server/services/terminal'
+import { accessLog } from '../../server/db/schema'
 import type { ChildMovePreviewDto, ChildMovesResponse } from '../../shared/domain/childMoves'
-import type { SessionUser } from '../../shared/types/api'
+import { addDays, todayIso } from '../../shared/domain/dates'
+import type { ChildRecordDto, OccupancyDto, SessionUser } from '../../shared/types/api'
 import { addChild, addEmployee, addFacility, addGroup, addUser, createTestDb } from '../helpers/fixtures'
 
 /**
@@ -42,12 +44,24 @@ type Handler = (event: H3Event) => Promise<unknown>
 let move: Handler
 let preview: Handler
 let moves: Handler
+let plan: Handler
+let planned: Handler
+let unplan: Handler
+let incoming: Handler
+let record: Handler
+let occupancy: Handler
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
   for (const name of ['requireChildPermission', 'requirePermission', 'requireUser', 'childUnlockToken'] as const) vi.stubGlobal(name, auth[name])
   move = (await import('../../server/api/children/[id]/facility.put')).default as Handler
   preview = (await import('../../server/api/children/[id]/move-preview.get')).default as Handler
   moves = (await import('../../server/api/children/[id]/moves.get')).default as Handler
+  plan = (await import('../../server/api/children/[id]/planned-move.put')).default as Handler
+  planned = (await import('../../server/api/children/[id]/planned-move.get')).default as Handler
+  unplan = (await import('../../server/api/children/[id]/planned-move.delete')).default as Handler
+  incoming = (await import('../../server/api/children/incoming.get')).default as Handler
+  record = (await import('../../server/api/children/[id].get')).default as Handler
+  occupancy = (await import('../../server/api/children/occupancy.get')).default as Handler
 }, 60_000)
 
 function eventOf(user: SessionUser, id: number, extra: { query?: Record<string, string>; body?: unknown; token?: string } = {}): H3Event {
@@ -127,5 +141,83 @@ describe('the routes of „In andere Einrichtung verschieben“', () => {
     expect(await refusal(() => moves(eventOf(krippeLeitung, inGroup)))).toEqual({ status: 404, code: 'child_not_found' })
     const lead = addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina', { groupId: mice }))
     expect(await refusal(() => moves(eventOf(lead, inGroup)))).toEqual({ status: 404, code: 'child_not_found' })
+  })
+
+  describe('„Verschieben am …“', () => {
+    // The routes read the clock: fixed, so a day never depends on when the tests run.
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-13T08:30:00.000Z') }))
+    afterEach(() => vi.useRealTimers())
+    const DAY = '2027-03-01'
+    const selection = { documentIds: [], formIds: [], meetingIds: [], pdfIds: [], blocks: ['health'] }
+    /** The Leitung who unlocked the tablet of the facility. */
+    const unlocked = (facilityId: number, name: string) => {
+      const employee = addEmployee(db, name, { facilityId })
+      addUser(db, name.toLowerCase(), 'admin', employee)
+      setPin(db, facilityId, employee, '111111')
+      const device = facilityId === 1 ? tablet : addUser(db, `tablet-${facilityId}`, 'terminal', null, facilityId)
+      return { device, token: unlockChildren(db, { id: device.id, facilityId }, employee, '111111').token }
+    }
+
+    it('plans, shows, changes and deletes the move; every step is in the Zugriffsprotokoll', async () => {
+      const beetles = addGroup(db, krippe, 'Käfer')
+      const save = (body: object) => plan(eventOf(traeger, childId, { body }))
+      expect(await save({ facilityId: krippe, date: DAY, groupId: beetles, selection })).toEqual({ ok: true, capacityWarnings: [], ageLimitWarnings: [] })
+      expect(await planned(eventOf(traeger, childId))).toEqual({ facilityId: krippe, date: DAY, groupId: beetles, selection })
+      expect((await record(eventOf(leitung, childId)) as ChildRecordDto).plannedMove).toEqual({
+        date: DAY, facilityName: 'Krippe', groupName: 'Käfer', plannedByName: 'traeger', failure: null, failedOn: null,
+      })
+      await save({ facilityId: krippe, date: '2027-04-01', selection })
+      expect(await planned(eventOf(traeger, childId))).toMatchObject({ date: '2027-04-01', groupId: null })
+      expect(await unplan(eventOf(traeger, childId))).toEqual({ ok: true })
+      expect(await refusal(() => planned(eventOf(traeger, childId)))).toEqual({ status: 404, code: 'planned_move_not_found' })
+      expect(db.select().from(accessLog).all().filter(entry => entry.action === 'child.change').map(entry => [entry.actorName, entry.subjectId, entry.detail])).toEqual([
+        ['traeger', childId, 'Verschieben geplant: am 01.03.2027 nach Krippe'],
+        ['traeger', childId, 'Verschieben geändert: am 01.04.2027 nach Krippe'],
+        ['traeger', childId, 'Geplantes Verschieben gelöscht'],
+      ])
+    })
+
+    it('moves at once into the chosen group, and refuses to plan for today', async () => {
+      const beetles = addGroup(db, krippe, 'Käfer')
+      expect(await refusal(() => plan(eventOf(traeger, childId, { body: { facilityId: krippe, date: todayIso(), selection } })))).toEqual({ status: 400, code: 'planned_move_day' })
+      const answer = await move(eventOf(traeger, childId, { body: { facilityId: krippe, selection, groupId: beetles } })) as { childId: number }
+      expect(Object.keys(answer)).toEqual(['ok', 'childId'])
+      const krippeLeitung = addUser(db, 'krippe-leitung', 'admin', null, krippe)
+      expect((await record(eventOf(krippeLeitung, answer.childId)) as ChildRecordDto).master.groupId).toBe(beetles)
+    })
+
+    it('is the Träger\'s in the office: the Leitung and the tablet neither plan, read for the dialog nor delete (403)', async () => {
+      const { device, token } = unlocked(1, 'Lea')
+      await plan(eventOf(traeger, childId, { body: { facilityId: krippe, date: DAY, selection } }))
+      for (const user of [leitung, device]) {
+        expect(await refusal(() => plan(eventOf(user, childId, { body: { facilityId: krippe, date: addDays(DAY, 1), selection }, token })))).toMatchObject({ status: 403 })
+        expect(await refusal(() => planned(eventOf(user, childId, { token })))).toMatchObject({ status: 403 })
+        expect(await refusal(() => unplan(eventOf(user, childId, { token })))).toMatchObject({ status: 403 })
+      }
+      expect(await planned(eventOf(traeger, childId))).toMatchObject({ date: DAY })
+      // The unlocked tablet opens the record without the planned move.
+      expect((await record(eventOf(device, childId, { token })) as ChildRecordDto).plannedMove).toBeNull()
+    })
+
+    it('shows the new facility exactly name, birth date, day, group and origin – in the office, to Leitung and Träger', async () => {
+      await plan(eventOf(traeger, childId, { body: { facilityId: krippe, date: DAY, selection } }))
+      const krippeLeitung = addUser(db, 'krippe-leitung', 'admin', null, krippe)
+      const listed = await incoming(eventOf(krippeLeitung, 0)) as object[]
+      expect(listed).toEqual([{ name: 'Mia Sonne', birthDate: '2022-03-15', date: DAY, groupName: null, fromFacility: 'Kindergarten' }])
+      expect(Object.keys(listed[0]!).sort()).toEqual(['birthDate', 'date', 'fromFacility', 'groupName', 'name'])
+      expect(await incoming(eventOf(leitung, 0))).toEqual([])
+      expect(await refusal(() => record(eventOf(krippeLeitung, childId)))).toEqual({ status: 404, code: 'child_not_found' })
+
+      const lead = addUser(db, 'gina', 'group_lead', addEmployee(db, 'Gina', { facilityId: krippe }))
+      expect(await refusal(() => incoming(eventOf(lead, 0)))).toMatchObject({ status: 403 })
+      const { device, token } = unlocked(krippe, 'Kim')
+      expect(await refusal(() => incoming(eventOf(device, 0, { token })))).toMatchObject({ status: 403 })
+
+      // The Belegung names the child in the office, without an id; at the tablet it only counts.
+      const march = async (event: H3Event) => (await occupancy(event) as OccupancyDto).total.cells[6]!.fresh
+      const query = { year: '2026' }
+      expect(await march(eventOf(krippeLeitung, 0, { query }))).toEqual([{ id: null, name: 'Mia Sonne', from: DAY, to: '2028-08-31', comesFrom: 'Kindergarten' }])
+      expect(await march(eventOf(device, 0, { query, token }))).toEqual([{ id: null, name: '', from: DAY, to: '2028-08-31', comesFrom: '' }])
+    })
   })
 })

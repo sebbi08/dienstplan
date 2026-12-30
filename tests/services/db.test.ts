@@ -2056,6 +2056,32 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
       .toEqual([{ employed_since: '2021-09-01', training_until: '2024-07-31', recognition_year_counts: 1, level_one_since: null }])
   })
 
+  it('0193 adds the planned moves, empty: one per child, gone with the child and the target facility, kept without its group', () => {
+    const { db, sqlite } = databaseAt('0192')
+    sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe'), (3, 'Hort')`)
+    sqlite.exec(`INSERT INTO groups (id, facility_id, name) VALUES (90, 2, 'Käfer')`)
+    sqlite.exec(`INSERT INTO children (id, facility_id, last_name, first_name, birth_date, created_at) VALUES
+      (1, 1, 'Sonne', 'Mia', '2022-03-15', 'x'), (2, 1, 'Kurz', 'Ben', '2022-03-15', 'x'), (3, 1, 'Adler', 'Ida', '2022-03-15', 'x')`)
+    const before = sqlite.prepare('SELECT * FROM children ORDER BY id').all()
+    migrateDb(db, MIGRATIONS)
+    expect(count(sqlite, 'child_planned_moves')).toBe(0)
+    expect((sqlite.prepare('SELECT * FROM children ORDER BY id').all() as object[]).map((row, index) => ({ ...row, ...before[index] as object })))
+      .toEqual(sqlite.prepare('SELECT * FROM children ORDER BY id').all())
+    const plan = (childId: number, facilityId: number, groupId: number | null) => sqlite.prepare(`INSERT INTO child_planned_moves
+      (child_id, to_facility_id, to_group_id, date, choice, created_at) VALUES (?, ?, ?, '2027-03-01', '{}', 'x')`).run(childId, facilityId, groupId)
+    plan(1, 2, 90)
+    plan(2, 2, null)
+    plan(3, 3, null)
+    expect(() => plan(1, 3, null)).toThrow(/UNIQUE/)
+    expect(sqlite.prepare('SELECT planned_by_name, failure, failed_on FROM child_planned_moves WHERE child_id = 1').get())
+      .toEqual({ planned_by_name: '', failure: null, failed_on: null })
+    sqlite.exec('DELETE FROM groups WHERE id = 90')
+    expect(sqlite.prepare('SELECT to_group_id FROM child_planned_moves WHERE child_id = 1').get()).toEqual({ to_group_id: null })
+    sqlite.exec('DELETE FROM children WHERE id = 1')
+    sqlite.exec('DELETE FROM facilities WHERE id = 3')
+    expect(sqlite.prepare('SELECT child_id FROM child_planned_moves').all()).toEqual([{ child_id: 2 }])
+  })
+
   it('0076 gives every existing facility an empty address, website, Träger and Leitung, and an empty contact list', () => {
     const { db, sqlite } = databaseAt('0075')
     sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe')`)

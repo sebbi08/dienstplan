@@ -2,7 +2,7 @@
 import { todayIso } from '#shared/domain/dates'
 import type { ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { movedAwayText } from '~/utils/childMoves'
+import { movedAwayText, plannedMoveFailureText } from '~/utils/childMoves'
 import { formatDate } from '~/utils/format'
 
 /**
@@ -21,6 +21,7 @@ const confirm = useConfirm()
 const toast = useToast()
 const showCapacityWarnings = useCapacityWarnings()
 
+const plannedMove = computed(() => props.child.plannedMove)
 const name = computed(() => `${props.child.master.firstName} ${props.child.master.lastName}`)
 // Leaving never comes before the record's first day (the entry, or the move day of a record moved in): the form starts
 // on that day when it is later than today (a planned child with accident reports, below).
@@ -29,7 +30,11 @@ const leftOn = ref(props.child.recordStart !== null && props.child.recordStart >
 
 async function leave() {
   if (!leftOn.value) return
-  if (await confirm(de.childLifecycle.confirmLeave(name.value, formatDate(leftOn.value)), { confirmLabel: de.childLifecycle.leave })) {
+  // The leaving deletes a planned move after it (server: registerLeaving).
+  const drops = plannedMove.value !== null && (plannedMove.value.date > leftOn.value || (plannedMove.value.failedOn ?? '') >= leftOn.value)
+  const question = de.childLifecycle.confirmLeave(name.value, formatDate(leftOn.value))
+    + (drops ? de.childLifecycle.leaveDropsPlannedMove(formatDate(plannedMove.value!.date)) : '')
+  if (await confirm(question, { confirmLabel: de.childLifecycle.leave })) {
     // A later leaving day lengthens the stay: the server names places and age limits it then takes over.
     run(() => $fetch<unknown>(`/api/children/${props.child.id}/leave`, { method: 'POST', body: { leftOn: leftOn.value } }).then(showCapacityWarnings), de.common.saved)
   }
@@ -64,6 +69,15 @@ async function deleteRecord() {
 const { data: facilities } = useFacilities()
 const targets = computed(() => (facilities.value?.facilities ?? []).filter(facility => facility.id !== facilities.value?.activeId))
 const moveOpen = ref(false)
+async function movePlanned() {
+  toast.add({ title: de.childLifecycle.plannedMoveSaved, color: 'success' })
+  await props.reload()
+}
+async function deletePlannedMove() {
+  const move = plannedMove.value
+  if (!move || !await confirm(de.childLifecycle.confirmDeletePlannedMove(formatDate(move.date), move.facilityName), { confirmLabel: de.common.delete })) return
+  await run(() => $fetch<unknown>(`/api/children/${props.child.id}/planned-move`, { method: 'DELETE' }), de.childLifecycle.plannedMoveDeleted)
+}
 // The record stays here as a child who left, with its „Verschiebe-Protokoll“: reload it.
 async function moved() {
   toast.add({ title: de.childLifecycle.moved, color: 'success' })
@@ -100,9 +114,32 @@ async function moved() {
       </form>
     </div>
 
-    <div v-if="isProvider && targets.length" class="border-t border-gray-100 pt-3">
-      <UButton color="neutral" variant="outline" icon="i-lucide-arrow-right-left" :label="de.childLifecycle.move" :disabled="busy" @click="moveOpen = true" />
-      <ChildrenChildMoveDialog v-model:open="moveOpen" :child-id="child.id" :targets="targets" :not-started="child.recordStart === null || child.recordStart >= today" @moved="moved" />
+    <!-- The planned move: Leitung reads it, the Träger changes or deletes it. -->
+    <div v-if="plannedMove" class="space-y-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div class="flex min-w-0 flex-1 items-start gap-3">
+          <UIcon name="i-lucide-arrow-right-left" class="size-5 shrink-0" aria-hidden="true" />
+          <div class="min-w-0">
+            <p class="font-medium">{{ de.childLifecycle.movesOn(formatDate(plannedMove.date), plannedMove.facilityName) }}</p>
+            <p class="text-xs">{{ de.childLifecycle.movesOnDetail(plannedMove.groupName, plannedMove.plannedByName) }}</p>
+          </div>
+        </div>
+        <div v-if="isProvider" class="flex flex-wrap gap-2">
+          <UButton class="min-h-11" color="neutral" variant="outline" icon="i-lucide-pencil" :label="de.childLifecycle.changePlannedMove" :disabled="busy" @click="moveOpen = true" />
+          <UButton class="min-h-11" color="error" variant="outline" icon="i-lucide-trash-2" :label="de.childLifecycle.deletePlannedMove" :disabled="busy" @click="deletePlannedMove" />
+        </div>
+      </div>
+      <p v-if="plannedMove.failure" class="rounded bg-red-50 p-2 text-red-800 ring-1 ring-red-200" role="alert">
+        {{ de.childLifecycle.moveFailed(formatDate(plannedMove.failedOn ?? plannedMove.date), plannedMoveFailureText(plannedMove.failure)) }}
+      </p>
+    </div>
+
+    <div v-if="isProvider && targets.length" :class="plannedMove ? '' : 'border-t border-gray-100 pt-3'">
+      <UButton v-if="!plannedMove" color="neutral" variant="outline" icon="i-lucide-arrow-right-left" :label="de.childLifecycle.move" :disabled="busy" @click="moveOpen = true" />
+      <ChildrenChildMoveDialog
+        v-model:open="moveOpen" :child-id="child.id" :targets="targets" :not-started="child.recordStart === null || child.recordStart >= today"
+        :can-plan="!waitlisted && child.status !== 'archived'" :planned="plannedMove !== null" @moved="moved" @planned="movePlanned"
+      />
     </div>
   </section>
 </template>

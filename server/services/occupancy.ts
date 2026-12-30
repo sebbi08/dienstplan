@@ -11,6 +11,7 @@ import { ageLimitChildren, facilityAgeRules } from './ageLimits'
 import { contactForFacility, schoolNames } from './contacts'
 import { facilityCapacity } from './facilities'
 import { listGroups } from './groups'
+import { plannedMoveDays } from './plannedMoveRows'
 import { schoolDistrictMatcher } from './schoolDistricts'
 import { activeSchoolChildren, isSchoolStartDue, occupancyChildren } from './schoolChildren'
 
@@ -24,15 +25,24 @@ function groupsCapacity(groups: { capacity: number | null }[]): number | null {
  * The Kita year `startYear` (September to August) by group and month; 400 invalid_year outside 2000 to 2100. The total
  * ("Summe") is compared with the facility's Höchstzahl Kinder when the Träger set one (it may be lower than the places
  * of the groups), else with the places of the groups together when every group has some.
+ *
+ * A child planned to move here is named without an id (its record is in the other facility) and with that facility in
+ * `comesFrom`; `hideIncoming` (the tablet) counts it without its name and facility.
  */
-export function occupancyTable(db: Db, facilityId: number, startYear: number): OccupancyDto {
+export function occupancyTable(
+  db: Db, facilityId: number, startYear: number, options: { hideIncoming?: boolean } = {},
+): OccupancyDto {
   if (!Number.isInteger(startYear) || startYear < 2000 || startYear > 2100) throw new ServiceError(400, 'invalid_year')
-  const { children, names, undated, inconsistent } = occupancyChildren(db, facilityId)
+  const { children, names, origins, undated, inconsistent } = occupancyChildren(db, facilityId)
   const groups = listGroups(db, facilityId)
   const months = kitaYearMonths(startYear)
 
-  const nameOf = (entry: { childId: number; from: string; to: string | null }): OccupancyNameDto =>
-    ({ id: entry.childId, name: names[entry.childId] ?? '', from: entry.from, to: entry.to })
+  const nameOf = (entry: { childId: number; from: string; to: string | null }): OccupancyNameDto => {
+    const { childId, from, to } = entry
+    const origin = origins[childId]
+    if (origin === undefined) return { id: childId, name: names[childId] ?? '', from, to }
+    return options.hideIncoming ? { id: null, name: '', from, to, comesFrom: '' } : { id: null, name: names[childId] ?? '', from, to, comesFrom: origin }
+  }
   const toDto = (cell: OccupancyCell, capacity: number | null, ageViolations: AgeLimitCountDto[] = []): OccupancyCellDto => ({
     present: cell.present.map(nameOf),
     fresh: cell.fresh.map(nameOf),
@@ -93,8 +103,11 @@ const laterDay = (day: IsoDate, other: IsoDate | null): IsoDate => (other !== nu
  * A child in a group for school children leaves the list once its school start is reached: it stays for good.
  * `leaveOn` is the leaving day „abmelden“ enters: the day before the school start, or the record's first day when that
  * is later (a child that started after its school start, or was moved in since); leaveChild refuses a day before it.
+ * `withMoves` (the office) adds the day of a planned move to another facility, which „abmelden“ deletes.
  */
-export function upcomingSchoolChildren(db: Db, facilityId: number, today: IsoDate): UpcomingSchoolChildDto[] {
+export function upcomingSchoolChildren(
+  db: Db, facilityId: number, today: IsoDate, options: { withMoves?: boolean } = {},
+): UpcomingSchoolChildDto[] {
   // The 1 September after today; today's own is a school start that is reached.
   const comingYear = kitaYearOf(today) + 1
   const coming = toIsoDate(comingYear, 9, 1)
@@ -103,6 +116,7 @@ export function upcomingSchoolChildren(db: Db, facilityId: number, today: IsoDat
     .filter(child => isSchoolStartDue(child, today) || (listsComing && child.schoolStart > today && child.schoolStart <= coming))
   const schools = schoolNames(db, listed.map(({ row }) => row.futureSchoolContactId))
   const districtOf = schoolDistrictMatcher(db, facilityId)
+  const moves = options.withMoves ? plannedMoveDays(db, facilityId) : new Map<number, IsoDate>()
   return listed
     // The children come ordered by name; the sort is stable.
     .sort((a, b) => a.schoolStart.localeCompare(b.schoolStart))
@@ -116,5 +130,6 @@ export function upcomingSchoolChildren(db: Db, facilityId: number, today: IsoDat
       futureSchool: row.futureSchoolContactId === null ? null : schools.get(row.futureSchoolContactId) ?? null,
       futureSchoolOutOfScope: row.futureSchoolContactId !== null && !contactForFacility(db, facilityId, row.futureSchoolContactId),
       schoolDistrict: districtOf(row),
+      ...(moves.has(row.id) && { movesOn: moves.get(row.id)! }),
     }))
 }
