@@ -80,7 +80,7 @@ describe('the routes of „Führungszeugnis anfordern“', () => {
     expect((await personOf(traeger))?.job).toBe('Küchenkraft')
     // A birthday without its year is no birth date.
     db.update(employees).set({ birthYear: null, street: null, jobKey: null, jobOther: null }).where(eq(employees.id, kim)).run()
-    expect(await personOf(traeger)).toEqual({ name: 'Kim Beispiel', birthDate: '', address: '12345 Musterstadt', job: '' })
+    expect(await personOf(traeger)).toEqual({ name: 'Kim Beispiel', fullName: true, birthDate: '', address: '12345 Musterstadt', job: '' })
   })
 
   it('leaves out what the viewer may not see: the Tätigkeit without the contract, birth date and address without the personal data', async () => {
