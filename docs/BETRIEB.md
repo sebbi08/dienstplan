@@ -1424,8 +1424,8 @@ markiert, bis jemand sie durchsieht und bestätigt. Alle offenen Fälle stehen i
   hier – das gilt auch, wenn der Schalter erst später eingeschaltet wird), und Kinder, die in einer Gruppe „für
   Schulkinder“ sind oder dorthin
   wechseln. Diese meldest du bei Bedarf von Hand ab. Der Knopf in der Liste „Schulkinder zum 1.9.“ meldet zum Tag
-  vor dem Schulstart ab („zum 31.8. abmelden“) – oder, wenn die Akte erst danach beginnt (Kind später aufgenommen oder
-  hierher verschoben), zu ihrem ersten Tag; der Knopf nennt dann dieses Datum („zum ‹TT.MM.› abmelden“).
+  vor dem Schulstart ab („zum 31.08. abmelden“). Beginnt die Akte erst danach (Kind später aufgenommen oder hierher
+  verschoben), steht dort statt des Knopfs „Abmeldetag in der Akte eintragen“.
 - **Schulkinder-Gruppen (z. B. Hort):** Der Träger kennzeichnet sie in der Gruppenverwaltung. Beim Wechsel in
   eine solche Gruppe musst du bestätigen, dass ein weiterer Betreuungsvertrag abgeschlossen wurde. Der
   Betreuungsvertrag ist danach „nicht bestätigt“, bis der neue Vertrag hochgeladen ist.

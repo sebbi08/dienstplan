@@ -574,19 +574,19 @@ describe('occupancy table', () => {
       expect(schoolLeavers(db, 1, TODAY)).toEqual([])
       expect(leaveSchoolChildren(db, TODAY)).toBe(0)
       expect(upcomingSchoolChildren(db, 1, TODAY)).toEqual([
-        { id: startedLate, name: 'Ben Muster', groupId: bears, schoolStart: '2026-09-01', leaveOn: '2026-10-01', pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
+        { id: startedLate, name: 'Ben Muster', groupId: bears, schoolStart: '2026-09-01', leaveOn: null, pendingSchoolGroup: null, futureSchool: null, futureSchoolOutOfScope: false, schoolDistrict: null },
       ])
-      // „abmelden“ enters that day: the server accepts it (never before the entry).
+      // The day is chosen in the record; the server accepts any from the entry on.
       leaveChild(db, 1, startedLate, '2026-10-01', TODAY)
       expect(listed(TODAY)).toEqual([])
     })
 
-    it('leaves a child moved in after its school start from the move day, not from the day before the school start', () => {
+    it('offers no leaving day for a child moved in after its school start: it is chosen in the record, from the move day on', () => {
       const krippe = addFacility(db, 'Krippe')
       const old = addChild(db, krippe, { birthDate: '2020-03-01', entryDate: '2025-09-01' })
       const moved = moveChildToFacility(db, old, 1, NOW)
 
-      expect(upcomingSchoolChildren(db, 1, TODAY)).toEqual([expect.objectContaining({ id: moved, schoolStart: '2026-09-01', leaveOn: TODAY })])
+      expect(upcomingSchoolChildren(db, 1, TODAY)).toEqual([expect.objectContaining({ id: moved, schoolStart: '2026-09-01', leaveOn: null })])
       expect(errorCode(() => leaveChild(db, 1, moved, '2026-08-31', TODAY))).toBe('left_on_before_entry')
       leaveChild(db, 1, moved, TODAY, TODAY)
       expect(listed(TODAY)).toEqual([])

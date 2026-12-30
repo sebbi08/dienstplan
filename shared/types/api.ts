@@ -800,10 +800,10 @@ export interface UpcomingSchoolChildDto {
   groupId: number | null
   schoolStart: IsoDate
   /**
-   * The leaving day „abmelden“ enters: the day before the school start, or the record's first day (entry day, or the
-   * move day of a record moved in) when that is later – leaving never comes before it (400 left_on_before_entry).
+   * The leaving day „abmelden“ enters: the day before the school start; null when the record's first day (entry day, or the
+   * move day of a record moved in) is later – then the day is chosen in the record.
    */
-  leaveOn: IsoDate
+  leaveOn: IsoDate | null
   /**
    * The group for school children that makes the child stay: the one it is in on its school start, else the first one
    * it changes into afterwards (planned or applied); null = none, so its stay ends the day before the school start.

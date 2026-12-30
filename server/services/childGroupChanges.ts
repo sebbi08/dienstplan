@@ -380,11 +380,3 @@ export function dropPlannedChanges(db: Db, childId: number, today: IsoDate, now:
   db.delete(childGroupChanges).where(and(eq(childGroupChanges.childId, childId), isNull(childGroupChanges.appliedAt))).run()
 }
 
-/**
- * The child moves to another facility: its history ends with "no group from today" and a planned change is deleted
- * (the caller clears the group on the child). Must run inside a transaction.
- */
-export function endGroupHistory(db: Db, childId: number, today: IsoDate, now: Date): void {
-  dropPlannedChanges(db, childId, today, now)
-  putAppliedEntry(db, childId, today, null, null, now)
-}

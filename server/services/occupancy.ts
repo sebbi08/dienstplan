@@ -91,9 +91,6 @@ export function occupancyTable(
   }
 }
 
-/** The later of two days (`other` null: `day`). */
-const laterDay = (day: IsoDate, other: IsoDate | null): IsoDate => (other !== null && other > day ? other : day)
-
 /**
  * The list "Schulkinder zum 1.9.",by school start and name, whether or not the facility deregisters automatically.
  * Of the facility's active contract children without a leaving day it holds
@@ -102,8 +99,9 @@ const laterDay = (day: IsoDate, other: IsoDate | null): IsoDate => (other !== nu
  * - always those whose school start is reached and who are not in such a group: somebody still has to decide about
  *   them (the automatic leaving takes them, apart from the children `schoolLeavers` leaves out on purpose).
  * A child in a group for school children leaves the list once its school start is reached: it stays for good.
- * `leaveOn` is the leaving day „abmelden“ enters: the day before the school start, or the record's first day when that
- * is later (a child that started after its school start, or was moved in since); leaveChild refuses a day before it.
+ * `leaveOn` is the leaving day „abmelden“ enters: the day before the school start; null when the record only begins after
+ * it (a child that started after its school start, or was moved in since): it stays for a while, so somebody has to choose
+ * the day in the record.
  * `leavingEndsMove`: „abmelden“ ends a planned move to another facility; `withMoves` (the office) adds the day of one.
  */
 export function upcomingSchoolChildren(
@@ -122,7 +120,9 @@ export function upcomingSchoolChildren(
     // The children come ordered by name; the sort is stable.
     .sort((a, b) => a.schoolStart.localeCompare(b.schoolStart))
     .map(({ row, schoolStart, schoolGroup }) => {
-      const leaveOn = laterDay(addDays(schoolStart, -1), recordStart(row))
+      const start = recordStart(row)
+      const dayBefore = addDays(schoolStart, -1)
+      const leaveOn = start !== null && start > dayBefore ? null : dayBefore
       const move = moves.get(row.id)
       return {
         id: row.id,
@@ -135,7 +135,7 @@ export function upcomingSchoolChildren(
         futureSchoolOutOfScope: row.futureSchoolContactId !== null && !contactForFacility(db, facilityId, row.futureSchoolContactId),
         schoolDistrict: districtOf(row),
         ...(move && options.withMoves && { movesOn: move.date }),
-        ...(move && leavingEndsMove(move, leaveOn) && { leavingEndsMove: true as const }),
+        ...(move && leaveOn !== null && leavingEndsMove(move, leaveOn) && { leavingEndsMove: true as const }),
       }
     })
 }

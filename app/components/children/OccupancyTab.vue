@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { addDays, todayIso } from '#shared/domain/dates'
+import { todayIso } from '#shared/domain/dates'
 import { kitaYearLabel, kitaYearOf } from '#shared/domain/kitaYear'
 import type { OccupancyCellDto, OccupancyDto, OccupancyRowDto, SchoolSettingsDto, UpcomingSchoolChildDto } from '#shared/types/api'
+import type { IsoDate } from '#shared/domain/types'
 import { de } from '~/locales/de'
 import { ageLimitCountText } from '~/utils/ageLimits'
 import { futureSchoolLabel, groupBySchool } from '~/utils/contacts'
@@ -118,12 +119,8 @@ const schoolSections = computed(() => {
   return [{ key: 'all', title: null as string | null, rows }]
 })
 const schoolColumns = computed(() => 5 + (manualLeave.value ? 1 : 0) + (showDistricts.value ? 1 : 0))
-// The day before the school start, or the record's first day when that is later (the server computes it: leaving never
-// comes before the entry or the move day); then the button names that day.
-const leaveLabel = (child: UpcomingSchoolChildDto) =>
-  child.leaveOn === addDays(child.schoolStart, -1) ? de.schoolChildren.leaveNow : de.schoolChildren.leaveOn(formatDayMonth(child.leaveOn))
-async function leaveAtSchoolStart(child: UpcomingSchoolChildDto) {
-  const leftOn = child.leaveOn
+// To the day before the school start. A child that came after it (`leaveOn` null) has no such day: the record asks for one.
+async function leaveAtSchoolStart(child: UpcomingSchoolChildDto, leftOn: IsoDate) {
   const question = de.childLifecycle.confirmLeave(child.name, formatDate(leftOn))
     + (!child.leavingEndsMove ? '' : child.movesOn ? de.childLifecycle.leaveEndsPlannedMove(formatDate(child.movesOn)) : de.childLifecycle.leaveEndsPlannedMoveNoDate)
   if (!await confirm(question, { confirmLabel: de.childLifecycle.leave })) return
@@ -283,10 +280,14 @@ const stay = (from: string, to: string | null) => de.occupancy.stay(formatDate(f
                 <td class="px-2 py-1.5">{{ futureSchoolLabel(child) ?? de.children.noValue }}</td>
                 <td v-if="showDistricts" class="px-2 py-1.5">{{ districtLabel(child.schoolDistrict) || de.children.noValue }}</td>
                 <td v-if="manualLeave" class="whitespace-nowrap px-2 py-1.5 text-right">
-                  <UButton
-                    v-if="child.pendingSchoolGroup === null" size="xs" color="neutral" variant="outline" :label="leaveLabel(child)"
-                    :aria-label="`${leaveLabel(child)}: ${child.name}`" :loading="leaving" :disabled="leaving" @click="leaveAtSchoolStart(child)"
-                  />
+                  <template v-if="child.pendingSchoolGroup === null">
+                    <UButton
+                      v-if="child.leaveOn !== null" size="xs" color="neutral" variant="outline" :label="de.schoolChildren.leaveOn(formatDayMonth(child.leaveOn))"
+                      :aria-label="`${de.schoolChildren.leaveOn(formatDayMonth(child.leaveOn))}: ${child.name}`" :loading="leaving" :disabled="leaving"
+                      @click="leaveAtSchoolStart(child, child.leaveOn)"
+                    />
+                    <NuxtLink v-else :to="`/children/${child.id}`" class="text-xs text-sky-700 hover:underline">{{ de.schoolChildren.leaveInRecord }}</NuxtLink>
+                  </template>
                 </td>
               </tr>
             </tbody>

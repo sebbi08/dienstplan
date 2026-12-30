@@ -3998,14 +3998,14 @@ export const de = {
     // Small helper texts of the pages (beyond the agreed wording list above).
     day: 'Tag', month: 'Monat', readOnly: 'Nur der Träger kann den Stichtag ändern.',
     listTitle: (date: string) => `Schulkinder zum ${date}`, autoLeave: 'Schulkinder automatisch abmelden',
-    autoLeaveHint: 'Am 1. September erhalten alle Schulkinder den Austritt 31. August. Kinder mit späterem Schulstart oder mit Wechsel in eine Gruppe für Schulkinder bleiben.',
+    autoLeaveHint: 'Am 1. September erhalten alle Schulkinder den Austritt 31. August. Es bleiben Kinder mit späterem Schulstart, mit Wechsel in eine Gruppe für Schulkinder oder die erst nach ihrem Schulstart hierher kamen.',
     previewNone: 'Heute würde niemand abgemeldet. Einschalten?',
     preview: (n: number) => (n === 1
       ? 'Beim Einschalten wird dieses Kind sofort abgemeldet (sein Schulstart ist schon erreicht):'
       : `Beim Einschalten werden diese ${n} Kinder sofort abgemeldet (ihr Schulstart ist schon erreicht):`),
     purgeOn: (date: string) => `Akte löschbar ab ${date}`,
     movesOn: (date: string) => `wechselt am ${date} die Einrichtung`,
-    leaveNow: 'zum 31.8. abmelden',
+    leaveInRecord: 'Abmeldetag in der Akte eintragen',
     // The child's record starts after the day before its school start (it started late, or was moved in): leaving from then.
     leaveOn: (date: string) => `zum ${date} abmelden`, forSchoolChildren: 'für Schulkinder', careContract: 'ist der Betreuungsvertrag',
     newContract: 'Weiterer Betreuungsvertrag abgeschlossen', newSchoolStart: 'Neuer voraussichtlicher Schulstart',
