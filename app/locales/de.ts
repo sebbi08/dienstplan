@@ -2718,9 +2718,9 @@ export const de = {
       by: (name: string, at: string) => `${name}, ${at}`,
       fromFacility: (facility: string) => `übernommen aus ${facility}`,
     },
-    addContact: 'Bezugsperson hinzufügen', birthdaysHint: 'Geburtstage der nächsten 8 Wochen', turns: (n: number) => `wird ${n}`,
+    addContact: 'Bezugsperson hinzufügen', birthdaysHint: 'Alle Geburtstage der nächsten 12 Monate, der nächste zuerst', turns: (n: number) => `wird ${n}`,
     // Small helper texts of the pages (beyond the agreed wording list above).
-    empty: 'Keine Kinder gefunden.', noBirthdays: 'In den nächsten 8 Wochen hat kein Kind Geburtstag.',
+    empty: 'Keine Kinder gefunden.', noBirthdays: 'Keine Geburtstage gefunden.',
     groupById: (id: number) => `Gruppe ${id}`, planned: 'geplant', back: 'Zur Liste', entry: 'Eintritt',
     noImportant: 'Keine besonderen Hinweise erfasst.', noContacts: 'Noch keine Bezugspersonen erfasst.',
     unknownUser: 'gelöschtes Konto', guardian: 'sorgeberechtigt', pickUp: 'darf abholen',
@@ -2936,7 +2936,7 @@ export const de = {
     noNotes: 'Keine Hinweise erfasst.',
     schoolStart: 'Einschulung (voraussichtlich)', schoolStartManual: 'von Hand eingetragen', schoolStartAutomatic: 'errechnet aus dem Stichtag',
     futureSchool: 'Künftige Schule', noFutureSchool: 'keine ausgewählt', primarySchool: 'Grundschule (Notiz)',
-    schoolDistrict: 'Schulbezirk', districtByList: 'Schulbezirk laut Straßenliste',
+    schoolDistrict: 'Schulbezirk',
     // On every page, so a loose page still names its child.
     footer: (child: string, birthDate: string, date: string, name: string) =>
       `Kinderakte ${child} (geb. ${birthDate}) · Vertraulich – nicht aushängen · Gedruckt am ${date} von ${name}`,
@@ -4005,12 +4005,16 @@ export const de = {
       save: 'Liste speichern', discard: 'Verwerfen', confirmDiscard: 'Die Änderungen an der Liste verwerfen?',
     },
     record: {
-      label: 'Schulbezirk',
       match: (code: string, name: string) => (name ? `Schulbezirk ${code} – ${name}` : `Schulbezirk ${code}`),
       source: (asOf: string) => (asOf ? `(laut Liste, Stand ${asOf})` : '(laut Liste)'),
-      none: 'Adresse nicht in der Liste',
-      ambiguous: (codes: string) => `nicht eindeutig: ${codes} – bitte von Hand wählen`,
-      adopt: 'Übernehmen', adoptHint: (school: string) => `${school} als künftige Schule eintragen`,
+      // The hint under the record's field „Schulbezirk“: where its text comes from.
+      byList: (asOf: string) => (asOf ? `laut Straßenliste, Stand ${asOf}` : 'laut Straßenliste'),
+      byHand: 'von Hand eingetragen',
+      byHandDiffers: (listed: string) => `von Hand eingetragen – laut Straßenliste: ${listed}`,
+      fieldHelp: 'Leer lassen: Dann kommt der Schulbezirk aus der Straßenliste, wenn eine hinterlegt ist. Was du hier einträgst, gilt vor der Liste.',
+      none: 'Adresse nicht in der Straßenliste',
+      ambiguous: (codes: string) => `nicht eindeutig: ${codes} – bitte von Hand eintragen`,
+      adopt: 'Als künftige Schule übernehmen', adoptHint: (school: string) => `${school} als künftige Schule eintragen`,
       adopted: 'Die künftige Schule wurde eingetragen.',
       // The district's school no longer is for the facility („Gilt für“ changed): named, not offered to take over.
       schoolOutOfScope: (school: string) => `Schule des Bezirks: ${school} (gilt nicht mehr für diese Einrichtung)`,

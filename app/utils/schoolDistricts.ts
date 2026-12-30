@@ -87,13 +87,38 @@ export function inputOfDraft(draft: DistrictDraft): SchoolDistrictListInput {
   }
 }
 
-/** The shown text of a child's district, and where it comes from („laut Liste, Stand 2021“). */
-export function matchText(match: SchoolDistrictMatchDto): { text: string; source: string } {
-  const source = t.record.source(match.asOf)
-  if (match.status === 'match') return { text: t.record.match(match.code, match.name), source }
-  if (match.status === 'ambiguous') return { text: t.record.ambiguous(match.codes.join(', ')), source }
-  return { text: t.record.none, source }
+/** What the street list says about a child, as the record and its print get it (the print without „Stand“). */
+type ListedDistrict =
+  | { status: 'match'; code: string; name: string; asOf?: string }
+  | { status: 'ambiguous'; codes: string[]; asOf?: string }
+  | { status: 'none'; asOf?: string }
+
+/** The same district in other words: „02“, „2“, „Schulbezirk 02“, „Südstadtschule“, „02 – Südstadtschule“. */
+function sameDistrict(typed: string, match: { code: string; name: string }): boolean {
+  const plain = (text: string) => text.toLowerCase().replace(/schulbezirk|bezirk/g, '').replace(/[^\p{L}\p{N}]/gu, '').replace(/^0+(?=\d)/, '')
+  const value = plain(typed)
+  return [match.code, match.name, `${match.code}${match.name}`].some(text => plain(text) !== '' && plain(text) === value)
 }
+
+/**
+ * The field „Schulbezirk“ of the record: what was typed by hand wins (`differs` names the list's district when it is
+ * another one), else the district by the street list – computed from the address, never stored – or why there is none.
+ * `hint` says where the text comes from ('' for an empty field).
+ */
+export function districtField(typed: string, match: ListedDistrict | null): { text: string; hint: string; differs: boolean } {
+  const byHand = typed.trim()
+  if (byHand) {
+    if (match?.status !== 'match' || sameDistrict(byHand, match)) return { text: byHand, hint: t.record.byHand, differs: false }
+    return { text: byHand, hint: t.record.byHandDiffers(codeAndName(match)), differs: true }
+  }
+  if (!match) return { text: '', hint: '', differs: false }
+  const hint = t.record.byList(match.asOf ?? '')
+  if (match.status === 'match') return { text: codeAndName(match), hint, differs: false }
+  if (match.status === 'ambiguous') return { text: t.record.ambiguous(match.codes.join(', ')), hint, differs: false }
+  return { text: t.record.none, hint, differs: false }
+}
+
+const codeAndName = (match: { code: string; name: string }) => (match.name ? `${match.code} – ${match.name}` : match.code)
 
 /** The district of a child in the school children list: its code, or why there is none. */
 export type DistrictGroupKey = string | 'none' | 'ambiguous' | 'noAddress'
@@ -106,7 +131,7 @@ export function districtKey(match: SchoolDistrictMatchDto | null): DistrictGroup
 /** The short label of a child's district in the list. */
 export function districtLabel(match: SchoolDistrictMatchDto | null): string {
   if (!match) return ''
-  if (match.status === 'match') return match.name ? `${match.code} – ${match.name}` : match.code
+  if (match.status === 'match') return codeAndName(match)
   if (match.status === 'ambiguous') return `${t.list.ambiguous} (${match.codes.join(', ')})`
   return t.list.none
 }

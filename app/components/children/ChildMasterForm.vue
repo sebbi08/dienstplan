@@ -9,6 +9,7 @@ import {
 } from '~/utils/children'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
+import { districtField } from '~/utils/schoolDistricts'
 import { automaticSchoolStart, openSchoolStart, resyncSchoolStart, schoolStartToSave, type SchoolStartInput } from '~/utils/schoolStartForm'
 
 /**
@@ -306,7 +307,7 @@ function cancel() {
 
 const f = de.children.fields
 const a = de.children.admission
-interface Row { label: string; value: string; multiline?: boolean; hint?: string }
+interface Row { label: string; value: string; multiline?: boolean; hint?: string; district?: boolean }
 /** The part „Nur für Leitung und Träger“ (empty for everyone else). */
 const restrictedRows = computed<Row[]>(() => {
   const master = props.child?.master
@@ -321,6 +322,8 @@ const restrictedRows = computed<Row[]>(() => {
     { label: f.careRequest, value: master.careRequest ?? '', multiline: true },
   ]
 })
+/** „Schulbezirk“: typed by hand, else by the facility's street list. */
+const district = computed(() => districtField(props.child?.master.schoolDistrict ?? '', props.child?.districtMatch ?? null))
 const rows = computed<Row[]>(() => {
   const master = props.child?.master
   if (!master) return []
@@ -345,7 +348,7 @@ const rows = computed<Row[]>(() => {
     { label: f.infoMeetingDate, value: date(master.infoMeetingDate) },
     { label: f.schoolStartDate, value: date(master.schoolStartDate ?? computedStart), hint: schoolStartHint },
     ...(master.primarySchool ? [{ label: de.contacts.primarySchoolNote, value: master.primarySchool }] : []),
-    { label: f.schoolDistrict, value: master.schoolDistrict },
+    { label: f.schoolDistrict, value: district.value.text, hint: district.value.hint, district: true },
     { label: de.contacts.futureSchool, value: futureSchoolLabel.value },
     { label: f.keyEducator, value: props.child?.keyEducatorName ?? '' },
     { label: f.note, value: master.note, multiline: true },
@@ -383,6 +386,10 @@ const rows = computed<Row[]>(() => {
           {{ row.value || de.children.noValue }}
         </dd>
         <p v-if="row.hint" class="text-xs text-gray-500">{{ row.hint }}</p>
+        <!-- The list's school is offered only while the list's district is the one that counts. -->
+        <ChildrenSchoolDistrictHint
+          v-if="row.district && child?.districtMatch && !district.differs" :child="child" :match="child.districtMatch" :reload="reload"
+        />
       </div>
     </dl>
     <div v-if="restrictedRows.length" class="space-y-2 border-t border-gray-100 pt-3">
@@ -394,7 +401,6 @@ const rows = computed<Row[]>(() => {
         </div>
       </dl>
     </div>
-    <ChildrenSchoolDistrictHint v-if="child?.districtMatch" :child="child" :match="child.districtMatch" :reload="reload" />
 
     <template #edit>
       <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="save">
@@ -441,7 +447,9 @@ const rows = computed<Row[]>(() => {
         <UFormField v-if="showSchoolNote" :label="de.contacts.primarySchoolNote" :help="de.contacts.primarySchoolNoteHint">
           <UInput v-model="form.primarySchool" maxlength="200" class="w-full" />
         </UFormField>
-        <UFormField :label="f.schoolDistrict"><UInput v-model="form.schoolDistrict" maxlength="100" class="w-full" /></UFormField>
+        <UFormField :label="f.schoolDistrict" :help="de.schoolDistricts.record.fieldHelp">
+          <UInput v-model="form.schoolDistrict" maxlength="100" class="w-full" />
+        </UFormField>
         <UFormField :label="de.contacts.futureSchool" :help="schoolItems.length > 1 ? de.contacts.futureSchoolHint : de.contacts.noSchoolOptions">
           <USelect v-model="form.futureSchoolContactId" :items="schoolItems" class="w-full" />
         </UFormField>

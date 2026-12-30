@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  districtLabel, draftFromUpload, groupByDistrict, inputOfDraft, matchText, numbersLabel, rowInvalid, rowIssues, syncDistricts,
+  districtField, districtLabel, draftFromUpload, groupByDistrict, inputOfDraft, numbersLabel, rowInvalid, rowIssues, syncDistricts,
 } from '../../app/utils/schoolDistricts'
 import type { DistrictRow } from '../../shared/domain/schoolDistricts'
 import type { SchoolDistrictListDto, SchoolDistrictMatchDto } from '../../shared/types/api'
@@ -49,11 +49,26 @@ describe('the district of a child', () => {
   const match = (code: string, name = ''): SchoolDistrictMatchDto =>
     ({ status: 'match', code, name, asOf: '2021', scope: 'facility', contactId: null, contactName: null, canAdopt: false })
 
-  it('reads as the brief words it', () => {
-    expect(matchText(match('02', 'Südstadtschule'))).toEqual({ text: 'Schulbezirk 02 – Südstadtschule', source: '(laut Liste, Stand 2021)' })
-    expect(matchText({ status: 'ambiguous', codes: ['01', '03'], asOf: '', scope: 'global' }))
-      .toEqual({ text: 'nicht eindeutig: 01, 03 – bitte von Hand wählen', source: '(laut Liste)' })
-    expect(matchText({ status: 'none', asOf: '2021', scope: 'facility' }).text).toBe('Adresse nicht in der Liste')
+  it('fills the field of the record from the street list', () => {
+    expect(districtField('', match('02', 'Südstadtschule'))).toEqual({ text: '02 – Südstadtschule', hint: 'laut Straßenliste, Stand 2021', differs: false })
+    expect(districtField(' ', { status: 'ambiguous', codes: ['01', '03'], asOf: '' }))
+      .toEqual({ text: 'nicht eindeutig: 01, 03 – bitte von Hand eintragen', hint: 'laut Straßenliste', differs: false })
+    expect(districtField('', { status: 'none', asOf: '2021' }).text).toBe('Adresse nicht in der Straßenliste')
+    expect(districtField('', null)).toEqual({ text: '', hint: '', differs: false })
+  })
+
+  it('lets the district typed by hand win and names the list when it is another one', () => {
+    expect(districtField('03', match('02', 'Südstadtschule')))
+      .toEqual({ text: '03', hint: 'von Hand eingetragen – laut Straßenliste: 02 – Südstadtschule', differs: true })
+    for (const same of ['02', '2', 'Schulbezirk 02', 'südstadtschule', '02 – Südstadtschule'])
+      expect(districtField(same, match('02', 'Südstadtschule'))).toEqual({ text: same, hint: 'von Hand eingetragen', differs: false })
+    expect(districtField('03', match('02')).differs).toBe(true)
+    expect(districtField('–', match('02')).differs).toBe(true)
+    expect(districtField('Nord', null)).toEqual({ text: 'Nord', hint: 'von Hand eingetragen', differs: false })
+    expect(districtField('01', { status: 'ambiguous', codes: ['01', '03'], asOf: '' }).hint).toBe('von Hand eingetragen')
+  })
+
+  it('labels the list of the school children', () => {
     expect(districtLabel(match('02', 'Süd'))).toBe('02 – Süd')
     expect(districtLabel(null)).toBe('')
   })

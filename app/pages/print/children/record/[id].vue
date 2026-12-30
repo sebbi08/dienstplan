@@ -10,6 +10,7 @@ import { contactDetailRows, joinedText, parentFromAbroadText, parentsStatusText 
 import { consentSinceText } from '~/utils/consentSettings'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
+import { districtField } from '~/utils/schoolDistricts'
 
 /**
  * „Kinderakte drucken“ (docs/BETRIEB.md): one child's important data on A4 portrait – a contact ban always in red at the
@@ -122,13 +123,8 @@ const answer = (value: boolean | null, parents: NonNullable<ChildPrintDto['conse
   return who ? `${p.answers.yes} (${who})` : p.answers.yes
 }
 
-const districtText = computed(() => {
-  const match = data.value?.school?.districtMatch
-  if (!match) return null
-  if (match.status === 'match') return de.schoolDistricts.record.match(match.code, match.name)
-  if (match.status === 'ambiguous') return de.schoolDistricts.list.ambiguous
-  return de.schoolDistricts.record.none
-})
+/** „Schulbezirk“ as the record shows it: typed by hand, else by the street list. */
+const district = computed(() => districtField(data.value?.school?.schoolDistrict ?? '', data.value?.school?.districtMatch ?? null))
 const schoolDetails = computed(() => {
   const details = data.value?.school?.futureSchool?.details
   if (!details) return []
@@ -293,13 +289,9 @@ const dt = 'text-xs text-gray-600'
                   <dt :class="dt">{{ p.primarySchool }}</dt>
                   <dd>{{ data.school.primarySchool }}</dd>
                 </div>
-                <div v-if="data.school.schoolDistrict">
+                <div v-if="district.text">
                   <dt :class="dt">{{ p.schoolDistrict }}</dt>
-                  <dd>{{ data.school.schoolDistrict }}</dd>
-                </div>
-                <div v-if="districtText">
-                  <dt :class="dt">{{ p.districtByList }}</dt>
-                  <dd>{{ districtText }}<template v-if="data.school.districtMatch?.status === 'ambiguous'"> ({{ data.school.districtMatch.codes.join(', ') }})</template></dd>
+                  <dd>{{ district.text }}<span class="block text-xs text-gray-600">{{ district.hint }}</span></dd>
                 </div>
               </dl>
             </section>

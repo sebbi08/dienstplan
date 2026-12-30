@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CHILD_SORTS, type ChildSort } from '#shared/domain/childSort'
-import { addDays, todayIso } from '#shared/domain/dates'
+import { parseIsoDate } from '#shared/domain/dates'
 import type { BirthdayDto, ChildListItemDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import {
@@ -8,9 +8,7 @@ import {
   writeChildrenTabMemory, type ChildrenArea, type ChildrenTab, type ChildrenTabMemory, type ChildrenViewer,
 } from '~/utils/childrenAreas'
 import { errorCode, errorMessage } from '~/utils/errors'
-import { formatDate } from '~/utils/format'
-
-const BIRTHDAY_WEEKS = 8
+import { formatDate, monthTitle } from '~/utils/format'
 
 // In the office the account's rights, at the tablet those of the person who unlocked it.
 const { rights, onTablet } = useChildRights()
@@ -162,9 +160,19 @@ const blocks = computed(() => {
   return result
 })
 
-const today = todayIso()
-const limit = addDays(today, BIRTHDAY_WEEKS * 7)
-const birthdays = computed(() => (birthdayList.value ?? []).filter(entry => entry.date <= limit))
+/** The next birthday of every child, soonest first, under its month („Januar 2027“); the first month may return at the end. */
+const birthdayMonths = computed(() => {
+  const months: { key: string; label: string; entries: BirthdayDto[] }[] = []
+  for (const entry of birthdayList.value ?? []) {
+    const key = entry.date.slice(0, 7)
+    if (months.at(-1)?.key !== key) {
+      const { year, month } = parseIsoDate(entry.date)
+      months.push({ key, label: monthTitle(year, month), entries: [] })
+    }
+    months.at(-1)!.entries.push(entry)
+  }
+  return months
+})
 
 const th = 'px-3 py-2'
 const td = 'px-3 py-2'
@@ -313,7 +321,7 @@ const td = 'px-3 py-2'
               <!-- No printouts at the tablet. -->
               <UButton v-if="!onTablet" class="ml-auto" color="neutral" variant="outline" icon="i-lucide-printer" :label="de.year.print" to="/print/children/birthdays" target="_blank" />
             </div>
-            <p v-if="!birthdays.length" class="text-sm text-gray-500">{{ de.children.noBirthdays }}</p>
+            <p v-if="!birthdayMonths.length" class="text-sm text-gray-500">{{ de.children.noBirthdays }}</p>
             <div v-else class="overflow-x-auto rounded-lg bg-white ring-1 ring-gray-200">
               <table class="w-full text-sm">
                 <thead class="bg-gray-100 text-left text-xs text-gray-600">
@@ -324,8 +332,11 @@ const td = 'px-3 py-2'
                     <th v-if="showGroups" :class="th">{{ de.children.fields.group }}</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr v-for="entry in birthdays" :key="entry.childId" class="border-t border-gray-100">
+                <tbody v-for="block in birthdayMonths" :key="block.key">
+                  <tr class="border-t border-gray-200 bg-gray-50">
+                    <th :colspan="showGroups ? 4 : 3" scope="rowgroup" class="px-3 py-1.5 text-left text-xs font-semibold text-gray-700">{{ block.label }}</th>
+                  </tr>
+                  <tr v-for="entry in block.entries" :key="entry.childId" class="border-t border-gray-100">
                     <td :class="td">{{ formatDate(entry.date) }}</td>
                     <td :class="td"><NuxtLink :to="`/children/${entry.childId}`" class="font-medium text-sky-700 hover:underline">{{ entry.name }}</NuxtLink></td>
                     <td :class="td">{{ de.children.turns(entry.turns) }}</td>

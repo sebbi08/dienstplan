@@ -6,6 +6,7 @@ Knöpfe, die **Bereiche**, darunter die Reiter des gewählten Bereichs (hat ein 
 - **Heute**: die Anwesenheit, dazu oben der Kasten „Erinnerungen“.
 - **Wochenübersicht**: Wochenthema und „Was haben wir gemacht“ deiner Gruppe – ein eigener Bereich neben „Heute“.
 - **Kinder**: Liste, Übersicht, Bezugserzieher, Geburtstage, Kinderakte-Dokumente, Offen und Unfälle.
+  Die Geburtstage stehen für das ganze Jahr da, der nächste zuerst.
 - **Planung** (nur Leitung und Träger): Vormerkungen & Verträge, Infogespräche, Belegung, Personalschlüssel, § 34 IfSG
   und Archiv.
 
@@ -117,6 +118,8 @@ Tipp springt zum Abschnitt.
   Stammdaten sehen. Im Kasten **„Nur für Leitung und Träger“** stehen Geburtsort, Herkunftsland, Staatsangehörigkeit
   (auch eine zweite), Konfession, „Wohnhaft“ (z. B. bei wem das Kind wohnt), „Angemeldet am“ und der Kommentar zum
   Betreuungswunsch.
+- **Schulbezirk:** Ist eine Straßenliste hinterlegt, füllt die App das Feld nach der Adresse aus. Trägst du selbst etwas
+  ein, gilt dein Eintrag.
 - **Familie:** Hier stehen **„Eltern sind“** (z. B. verheiratet oder getrennt lebend), die Geschwister, ob ein Elternteil
   aus dem Ausland stammt, und ein Kommentar. Das sind nur Angaben: Wer das Sorgerecht hat und wer abholen darf, trägst du
   bei den **Bezugspersonen** ein.

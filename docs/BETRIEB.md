@@ -597,6 +597,8 @@ Bereichs – hat ein Bereich nur einen Reiter (Heute, Wochenübersicht), fehlt d
 - Mit der Tastatur wechselst du mit den Pfeiltasten zwischen den Bereichen bzw. Reitern.
 - Die **Liste** und die **Übersicht** stehen nach Gruppen und darin nach Alter: das älteste Kind zuerst, bei gleichem
   Geburtstag nach Nachname.
+- Der Reiter **Geburtstage** zeigt den nächsten Geburtstag jedes Kindes, also das ganze Jahr: der nächste zuerst, nach
+  Monaten.
 - Daten in der Kinderakte tippst du als **TT.MM.JJJJ** (z. B. „03052021“ – die Punkte kommen von selbst); der
   Kalender-Knopf im Feld öffnet weiterhin den Kalender. Ein ungültiges Datum wird rot markiert und nicht gespeichert.
 
@@ -760,7 +762,7 @@ Beobachtungsbogen bleibt also offen.
   TT.MM.JJJJ (Name)“ oder „vor Einführung des Verlaufs erfasst“; darunter, wann die Antworten zuletzt geändert wurden;
   den ganzen Verlauf druckt die App nicht – er steht in der Akte und in der Datenauskunft), **Wichtige Hinweise
   (Bemerkung)** (die „Bemerkung“ der Stammdaten, wörtlich – auch interne Bemerkungen; ggf. abwählen) und **Schule**
-  (Einschulung – von Hand eingetragen oder errechnet –, künftige Schule, Grundschule-Notiz, Schulbezirk und der Bezirk laut Straßenliste).
+  (Einschulung – von Hand eingetragen oder errechnet –, künftige Schule, Grundschule-Notiz und Schulbezirk – von Hand oder laut Straßenliste).
 - **„Druckansicht öffnen“** öffnet den Ausdruck in einem neuen Fenster: A4 hochformat, kompakt, ein Abschnitt wird nicht
   über zwei Seiten geteilt. Dort **„Jetzt drucken“** oder **„PDF herunterladen“** wie bei den anderen Ausdrucken.
 - Ein **Kontaktverbot** steht immer ganz oben in Rot – auch wenn „Bezugspersonen“ nicht angehakt ist –, mit Name und
@@ -6338,7 +6340,7 @@ Beim Anlegen und später mit **Bearbeiten** gibt es **„Gilt für“** – gena
   bei einem Kind schon eingetragen, bleibt sie dort mit Namen stehen, auch wenn die Leitung die Akte speichert.
   Ebenso bewusst: Ordnet der Träger in **seiner** Straßenliste (der Liste für alle Einrichtungen ohne eigene) einem Bezirk
   eine Schule ohne „Leitung“ zu, sieht die Leitung deren **Namen** in *Einstellungen → Kinder → Schulbezirke* (Liste des
-  Trägers), und jede Person, die eine passende Kinderakte sieht, liest ihn im Hinweis zum Schulbezirk – „Übernehmen“ gibt
+  Trägers), und jede Person, die eine passende Kinderakte sieht, liest ihn im Hinweis beim Schulbezirk – „Als künftige Schule übernehmen“ gibt
   es dort nicht. Ansprechperson, Telefon, E-Mail und Notiz bleiben verborgen. Soll auch der Name nicht sichtbar sein, ordne
   dem Bezirk keine solche Schule zu.
 - Das frühere Freitextfeld heißt jetzt **„Grundschule (Notiz)“**. Es erscheint nur noch, wenn darin schon etwas steht oder
@@ -6547,9 +6549,13 @@ Bezirk ordnen und drucken.
 
 ### In der Kinderakte
 
-- Unter den Stammdaten steht **„Schulbezirk 02 – Südstadtschule (laut Liste, Stand 2021)“**.
-  Das wird bei jedem Öffnen aus der Adresse berechnet (nicht gespeichert): Ändert sich die Adresse oder die Liste, ändert
-  sich die Anzeige. Das Freitextfeld „Schulbezirk“ der Stammdaten bleibt daneben unverändert.
+- In den Stammdaten steht im Feld **„Schulbezirk“** der Bezirk laut Liste, z. B. **„02 – Südstadtschule“**, darunter klein
+  „laut Straßenliste, Stand 2021“. Das sehen alle, die die Akte sehen (auch am Tablet). Es wird bei jedem Öffnen aus der
+  Adresse berechnet (nicht gespeichert): Ändert sich die Adresse oder die Liste, ändert sich die Anzeige.
+- **Von Hand:** Wer die Stammdaten ändern darf, kann im selben Feld etwas eintragen; das gilt dann vor der Liste
+  („von Hand eingetragen“, bei einem anderen Bezirk mit „– laut Straßenliste: 02 – Südstadtschule“). Wird das Feld wieder
+  geleert, steht dort wieder der Bezirk laut Liste. Der Ausdruck der Akte zeigt dasselbe. Die Liste „Schulkinder zum
+  1.9.“ richtet sich immer nach der Adresse, nicht nach dem Eintrag von Hand.
 - Gelesen wird die erste Zeile der Adresse mit Hausnummer (Straße, Nummer, Buchstabe wie „12a“ oder „3 A“); Zeilen mit
   Postleitzahl werden übersprungen, Postleitzahl und Ort in derselben Zeile („Ahornweg 12 68723 Stadt“) abgeschnitten.
   Verglichen wird ohne Groß-/Kleinschreibung, „ß“ = „ss“, „ä“ = „ae“ usw., „Str.“/„Str“/„Strasse“ = „Straße“,
@@ -6558,10 +6564,10 @@ Bezirk ordnen und drucken.
   so anfängt – ein vollständiger Name wie „Am Alten Rathaus“ steht nie für „Am Alten Rathausplatz“, und eine Adresse mit
   weiteren Zahlen (die nicht als Hausnummer gelesen wurden) wird nie so zugeordnet. „bis 14“ schließt 14a ein,
   „bis 3 A“ schließt 3a ein, aber nicht 3b.
-- **„Adresse nicht in der Liste“:** Straße oder Hausnummer kommt nicht vor (oder die Adresse liegt in einer anderen
-  Stadt – die Liste kennt keine Postleitzahl). **„nicht eindeutig: 01, 03 – bitte von Hand wählen“:** mehrere Zeilen
+- **„Adresse nicht in der Straßenliste“:** Straße oder Hausnummer kommt nicht vor (oder die Adresse liegt in einer anderen
+  Stadt – die Liste kennt keine Postleitzahl). **„nicht eindeutig: 01, 03 – bitte von Hand eintragen“:** mehrere Zeilen
   verschiedener Bezirke passen (Überschneidung in der Liste, oder Adresse ohne Hausnummer in einer geteilten Straße).
-- **„Übernehmen“:** Hat der Bezirk eine Schule aus den Kontakten und das Kind noch keine „künftige Schule“, trägt ein
+- **„Als künftige Schule übernehmen“** (beim Schulbezirk): Hat der Bezirk eine Schule aus den Kontakten und das Kind noch keine „künftige Schule“, trägt ein
   Klick diese Schule ein (wer die Stammdaten ändern darf, auch am entsperrten Tablet). Automatisch wird nie etwas
   eingetragen.
 
