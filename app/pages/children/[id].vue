@@ -42,7 +42,7 @@ const sectionClass = 'empty:hidden scroll-mt-32'
         <span v-if="child.master.admissionStatus === 'waitlist'" class="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{{ de.children.admission.waitlist }}</span>
         <span v-else-if="child.status === 'planned'" class="rounded bg-gray-200 px-2 py-0.5 text-xs text-gray-700">{{ de.children.planned }}</span>
         <span v-else-if="child.status === 'archived'" class="rounded bg-gray-200 px-2 py-0.5 text-xs text-gray-700">{{ de.children.tabs.archive }}</span>
-        <div v-if="!onTablet" class="ml-auto flex gap-2 self-center">
+        <div v-if="!onTablet" class="ml-auto flex flex-wrap justify-end gap-2 self-center">
           <UButton
             v-if="mayWriteCareFees" color="neutral" variant="outline" icon="i-lucide-receipt-euro" :label="de.careFees.dialog.button" @click="careFeesOpen = true"
           />
