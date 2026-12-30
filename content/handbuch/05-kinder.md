@@ -294,11 +294,20 @@ Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – o
 3. Wähle **pro Kategorie**, was mitgeht: die Dokumente nach Dokumentart, die Bögen nach Kategorie, die ausgefüllten
    PDF-Vorlagen und die Elterngespräche. Der Pfeil klappt eine Kategorie auf, dort wählst du einzeln. Dazu kommen Einwilligungen, Notizen,
    Unfallberichte, Gesundheit und Bezugspersonen als Block.
-4. Klicke auf **„Verschieben“**.
+4. Wenn du willst, wähle gleich die **neue Gruppe**.
+5. Klicke auf **„Verschieben“**.
+
+**Erst später verschieben:** Trage bei **„Verschieben am“** den Tag ein und klicke auf **„Verschieben planen“**. Bis dahin
+bleibt das Kind ganz normal hier, an dem Tag verschiebt die App es von selbst. Was bis dahin zu einer ganz angehakten
+Kategorie dazukommt, geht mit. In der Akte steht so lange „wechselt am …“, dort kannst du es **ändern** oder **löschen**.
+Klappt es an dem Tag nicht, bleibt das Kind hier, und du siehst den Grund im Kasten „Erinnerungen“.
+
+Die Leitung der neuen Einrichtung sieht das Kind vorher unter **Kinder → Planung → Vormerkungen & Verträge** bei „Kommen aus einer
+anderen Einrichtung“ (nur Name, Geburtstag, Tag, Gruppe und bisherige Einrichtung). In der Belegung zählt es dort ab dem Tag.
 
 Die neue Einrichtung bekommt eine **neue Akte** mit den Stammdaten und Kopien des Angehakten. Stammdaten, Kontaktverbote
-und offene Meldungen nach § 34 IfSG gehen immer mit. Gruppe, Betreuungsform und Bezugserzieher sind in der neuen Akte
-leer. Die alte Akte bleibt vollständig in der alten Einrichtung und gilt als abgemeldet. War das Kind schon
+und offene Meldungen nach § 34 IfSG gehen immer mit. Betreuungsform und Bezugserzieher sind in der neuen Akte leer, die
+Gruppe auch, wenn du keine gewählt hast. Die alte Akte bleibt vollständig in der alten Einrichtung und gilt als abgemeldet. War das Kind schon
 abgemeldet, ist die neue Akte trotzdem nicht archiviert und lässt sich bearbeiten; ein Austritt in der Zukunft geht mit.
 
 Beide Akten zeigen oben das **Verschiebe-Protokoll**: was übernommen wurde, was nicht, was geleert wurde und was noch

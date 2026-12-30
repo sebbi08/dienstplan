@@ -980,10 +980,36 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
     nach § 34 IfSG** (Wiederzulassung steht aus): Die neue Einrichtung sperrt „Kommt“ bis zur Wiederzulassung wie bei
     eigenen Meldungen. Die Meldung ans Gesundheitsamt bleibt Sache der alten Einrichtung – in der neuen erscheint dafür
     keine Erinnerung;
-  - **wird geleert**: Gruppe, Betreuungsform, Bezugserzieher und ein geplanter Gruppenwechsel ab dem Verschiebetag (ein
+  - **wird geleert**: Gruppe (wenn ihr keine neue wählt), Betreuungsform, Bezugserzieher und ein geplanter Gruppenwechsel ab dem Verschiebetag (ein
     schon fälliger Wechsel wird vorher noch in der alten Akte vollzogen);
   - **bleibt nur in der alten Akte**: Anwesenheit, Gruppenverlauf, Erledigt-Vermerke der Entwicklungsdokumentation,
     abgeschlossene Meldungen nach § 34 IfSG und ein übernommenes Infogespräch.
+- **„Neue Gruppe (freiwillig)“:** Die Gruppe in der neuen Einrichtung lässt sich gleich mitwählen; dann entfällt „Gruppe
+  wählen“ im Protokoll. Gruppen „für Schulkinder“ stehen nicht zur Wahl, weil dafür ein weiterer Betreuungsvertrag nötig
+  ist – sie wählt ihr nach dem Verschieben in der neuen Akte.
+- **Später verschieben („Verschieben am“):** Vorgegeben ist heute. Mit einem späteren Tag (höchstens 2 Jahre im Voraus)
+  heißt der Knopf **„Verschieben planen“**:
+  - Bis zu diesem Tag bleibt das Kind ganz normal in der alten Einrichtung. In der Akte steht unter „Abmeldung“
+    **„wechselt am ‹Datum› in ‹Einrichtung›“**. Der Träger kann es dort jederzeit **ändern** oder **löschen**, die
+    Leitung sieht nur die Zeile.
+  - An dem Tag verschiebt die App das Kind nachts von selbst. War der Server an dem Tag aus, holt sie es nach; es gilt
+    dann der Tag, an dem sie wieder läuft.
+  - **Was mitgeht:** Aus einer **ganz** angehakten Kategorie geht auch mit, was bis dahin dazukommt. Aus einer nur
+    teilweise angehakten gehen genau die gewählten Einträge mit. Nicht Angehaktes bleibt hier. Gab es beim Planen von einer
+    Dokumentart noch gar nichts, geht später auch nichts davon mit – dann das geplante Verschieben noch einmal ändern.
+  - **Nicht planen** lässt es sich für eine Vormerkung (sie lässt sich aber heute schon verschieben), für ein Kind mit
+    Sperrvermerk und für einen Tag, an dem das Kind schon abgemeldet ist.
+  - Wird das Kind später zu einem Tag **davor** abgemeldet, wird das geplante Verschieben gelöscht. Die App sagt es vor
+    dem Abmelden dazu. Bei der automatischen Abmeldung der Schulkinder passiert es ohne Nachfrage.
+  - Ein geplanter Gruppenwechsel **vor** dem Tag findet noch statt, ein späterer entfällt.
+  - **Hat es nicht geklappt** (z. B. weil das Kind noch eingestempelt war), bleibt das Kind in der alten Einrichtung. Der
+    Träger sieht im Kasten „Erinnerungen“ (Seite „Kinder“, in jeder Einrichtung) und in der Akte den Grund. Die App
+    versucht es jede Stunde wieder, bis es klappt oder ihr das Verschieben ändert oder löscht.
+  - **Die neue Einrichtung** sieht vorher nur Name, Geburtstag, Tag, Gruppe und die bisherige Einrichtung: Leitung und
+    Träger im Büro unter *Kinder → Planung → Vormerkungen & Verträge*, **„Kommen aus einer anderen Einrichtung“**. Die Akte
+    kann sie erst ab dem Tag öffnen.
+  - Planen, Ändern, Löschen und das Verschieben selbst stehen im Zugriffsprotokoll, das Verschieben als „App (geplant von
+    ‹Name›)“.
 - Ist das Kind heute eingestempelt und noch nicht ausgestempelt, geht das Verschieben erst nach **„Geht“**.
 - **Der Verschiebetag in der Anwesenheit:** War das Kind an dem Tag schon da (Kommt und Geht) oder ist für den Tag eine
   Abwesenheit eingetragen, zeigt die **alte** Einrichtung es an diesem Tag weiter – in der Tagesliste, der
@@ -1005,7 +1031,7 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
 - Übernommene **Unfallberichte** tragen in der neuen Akte „aus ‹Einrichtung› übernommen“ und zählen nicht in der
   Unfall-Übersicht und den Erinnerungen der neuen Einrichtung – sie bleiben ein Unfall der alten Einrichtung.
 - **„Verschieben“** legt in der neuen Einrichtung eine **neue Akte** an: Stammdaten, Kontaktverbote und **Kopien** des
-  Angehakten (Dateien als eigene Kopie, nichts wird geteilt). Ohne Gruppe, Betreuungsform und Bezugserzieher; sie zählt
+  Angehakten (Dateien als eigene Kopie, nichts wird geteilt). Ohne Betreuungsform und Bezugserzieher, ohne Gruppe nur, wenn keine neue gewählt ist; sie zählt
   ab dem Verschiebetag (in der Anwesenheit erst ab dem nächsten Tag, wenn die alte Akte am Verschiebetag einen Eintrag
   hat – siehe oben). Ein **Austrittsdatum** der alten Akte geht nur mit, wenn es nicht vor dem Beginn der neuen
   Akte liegt (Verschiebetag bzw. ein späterer Eintritt) – z. B. „wechselt jetzt, geht im Sommer“. Ein früheres
@@ -1243,6 +1269,10 @@ nur, wenn jede Gruppe Plätze hat. Der Ausdruck der Belegung zeigt dasselbe.
 - **Nach dem Verschieben in eine andere Einrichtung** zählt ein Kind in der neuen Einrichtung erst **ab dem Tag
   des Verschiebens** (die neue Akte), nicht ab seinem ursprünglichen Eintritt. In der alten Einrichtung zählt die
   alte Akte bis zum Tag davor (sie gilt ab dem Verschiebetag als abgemeldet) – so wird das Kind nie doppelt gezählt.
+  Bei einem **geplanten** Verschieben rechnet die Belegung schon vorher genauso: in der neuen Einrichtung ab dem
+  geplanten Tag, in der gewählten Gruppe oder „ohne Gruppe“. Bei den Namen steht dann „kommt aus ‹Einrichtung›“ (am
+  Tablet ohne den Namen). Das gilt auch für Höchstzahl, Altersgrenzen und Personalschlüssel; dort zählt das Kind „ohne
+  Betreuungsform“, bis sie in der neuen Akte steht.
   Kinder, die vor diesem Update verschoben wurden, haben nur ihre eine Akte: Sie zählen wie bisher nur in der neuen
   Einrichtung ab dem Verschiebetag.
 
