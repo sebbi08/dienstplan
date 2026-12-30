@@ -6791,10 +6791,29 @@ export interface LetterSettingsDto extends LetterTexts {
   margins: LetterMargins
   /** The facility's own standard text of the „Betreuungskosten-Bescheinigung“; null: the original one. */
   careFeeTexts: LetterTemplateLine[] | null
+  /** The same for „Führungszeugnis anfordern“. */
+  certificateTexts: LetterTemplateLine[] | null
   saved: boolean
 }
-/** `careFeeTexts` left out: the standard text stays as it is; null: the original one again. */
-export type LetterSettingsInput = Omit<LetterSettingsDto, 'saved' | 'careFeeTexts'> & { careFeeTexts?: LetterTemplateLine[] | null }
+/** `careFeeTexts` and `certificateTexts` left out: the standard text stays as it is; null: the original one again. */
+export type LetterSettingsInput = Omit<LetterSettingsDto, 'saved' | 'careFeeTexts' | 'certificateTexts'>
+  & { careFeeTexts?: LetterTemplateLine[] | null; certificateTexts?: LetterTemplateLine[] | null }
+
+/**
+ * What „Führungszeugnis anfordern“ starts with (shared/domain/certificateLetter.ts): the facility's standard text, Kopf,
+ * Fußzeile and margins and, for an employee, what the record holds and the viewer may see ('' otherwise). The letter
+ * itself is made in the browser and never sent back.
+ */
+export interface CertificateLetterDraftDto {
+  template: LetterTemplateLine[]
+  layout: LetterLayout
+  facility: string
+  place: string
+  signer: string
+  letterDate: IsoDate
+  /** null: a person who is not in the app yet. */
+  person: { name: string; birthDate: IsoDate | ''; address: string; job: string } | null
+}
 
 /**
  * The computed „Betreuungskosten-Bescheinigung“ of a child for a year (or the given period): the letter's values to

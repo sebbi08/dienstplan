@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { isCenteredLine, letterLineGap, type LetterFit, type LetterLineKind, type LetterSheetData } from '#shared/domain/letterTexts'
+import { isCenteredLine, isConfirmLine, isRuledLine, letterLineGap, type LetterFit, type LetterLineKind, type LetterSheetData } from '#shared/domain/letterTexts'
 
 /**
- * The sheet of a letter to parents („Betreuungskosten-Bescheinigung“, docs/BETRIEB.md), A4 portrait, text only for the
- * facility's letterhead paper. The one component for the print page (and so the server's PDF copy), the preview in the
+ * The sheet of a letter („Betreuungskosten-Bescheinigung“, „Führungszeugnis anfordern“, docs/BETRIEB.md), A4 portrait,
+ * text only for the facility's letterhead paper. The one component for the print page (and so the server's PDF copy), the preview in the
  * letter's dialog and the preview of the standard text in the settings: a preview cannot differ from the print.
  *
  * The margins frame the text, the Kopf stands in the top margin, the Fußzeile small and centred in the bottom one. The
@@ -40,7 +40,11 @@ const footStyle = computed(() => {
 
 const LINE_CLASSES: Partial<Record<LetterLineKind, string>> = {
   subject: 'font-bold', born: 'font-bold', total: 'font-bold', year: 'text-[13pt] font-bold italic', range: 'text-[9pt]', amount: 'text-[13pt] font-bold',
+  confirmTitle: 'font-bold', person: 'font-bold', confirm: 'pt-[2mm]',
 }
+/** The confirmation of the Führungszeugnis letter along a line; a line to write on with its small text below. */
+const frameClass = (kind: LetterLineKind) =>
+  (isConfirmLine(kind) ? 'border-l-[1mm] border-gray-900 pl-[4mm]' : isRuledLine(kind) ? 'w-[80mm] border-t border-gray-900 pt-[1mm] text-[9pt]' : '')
 const partClasses = (id: string) => [
   props.selectable ? 'cursor-pointer rounded-sm hover:bg-sky-50 print:bg-transparent' : '',
   props.active === id ? 'bg-sky-100 ring-2 ring-sky-300 print:bg-transparent print:ring-0' : '',
@@ -99,7 +103,7 @@ const fitMark = computed(() => (fit.value === null ? undefined : fit.value.body 
       </div>
       <p
         v-for="(line, index) in sheet.lines" :key="line.id" class="whitespace-pre-line"
-        :class="[LINE_CLASSES[line.kind], isCenteredLine(line.kind) ? 'text-center' : '', partClasses(line.id)]"
+        :class="[LINE_CLASSES[line.kind], isCenteredLine(line.kind) ? 'text-center' : '', frameClass(line.kind), partClasses(line.id)]"
         :style="{ marginTop: letterLineGap(line.kind, sheet.lines[index - 1]?.kind) }" @click="select(line.id)"
       >{{ line.text }}</p>
     </div>

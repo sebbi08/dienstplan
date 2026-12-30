@@ -112,6 +112,24 @@ Hat die Liste eine Bestätigung am Ende, nimm zuerst deren Unterschriften zurüc
 > **Gut zu wissen:** Wer keine Einarbeitungs-Checkliste hat, dem fehlt auch nichts. Und niemand kann für jemand anderen
 > unterschreiben – auch du nicht.
 
+## Führungszeugnis anfordern
+
+*Nur Leitung und Träger.* Mit diesem Brief beantragt eine Person ihr erweitertes Führungszeugnis. Er enthält die Bestätigung
+der Einrichtung, die dafür nötig ist.
+
+1. Öffne die Person, Reiter **Nachweise**, und klicke auf **„Führungszeugnis anfordern“**. Ist die Person noch nicht in der
+   App, findest du den Knopf oben auf der Seite **Mitarbeitende**.
+2. Wähle den **Anlass**: Neueinstellung, Erneuerung, Praktikum oder Ehrenamt.
+3. Prüfe die Angaben und ergänze, was fehlt. Was du hier einträgst, wird nicht gespeichert.
+4. Willst du einen Text ändern, klicke ihn in der Vorschau an.
+5. Klicke auf **„Drucken / PDF“**.
+6. Unterschreibe den Brief, setze den Stempel darunter und gib ihn der Person.
+
+Lass das **Briefdatum** leer, wenn du Ort und Datum von Hand eintragen willst. Den Standardtext änderst du unter **Mehr →
+Einstellungen → Einrichtung → Briefe**.
+
+> **Gut zu wissen:** Die App speichert den Brief nicht. Brauchst du ihn später noch einmal, erstelle ihn neu.
+
 ## Wissen mit „Gelesen und verstanden“
 
 Unter **Dokumente → Wissen** sammelst du, was das Team nachlesen soll: Konzepte und Pläne als PDF, Links zu

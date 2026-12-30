@@ -6,10 +6,11 @@ import {
   type ChildWord, type LetterItem, type LetterLayout, type LetterTexts,
 } from '../../shared/domain/careFees'
 import { addDays, isValidIsoDate, parseIsoDate, todayIso } from '../../shared/domain/dates'
+import { CERTIFICATE_LETTER } from '../../shared/domain/certificateLetter'
 import {
-  cleanLetterText, finalLetter, isOriginalTemplate, letterBlockLines, letterKindsValid, letterLengthProblem, LETTER_LINE_KINDS,
+  CARE_FEE_LETTER, cleanLetterText, finalLetter, isOriginalTemplate, letterBlockLines, letterKindsValid, letterLengthProblem, LETTER_LINE_KINDS,
   letterTemplateProblem, letterValues, originalLetterTemplate, originalLetterText, startLetterEntries, templateAddress, templateText,
-  type LetterLine, type LetterTemplateLine, type LetterTextProblem,
+  type LetterDefinition, type LetterLine, type LetterTemplateLine, type LetterTextProblem,
 } from '../../shared/domain/letterTexts'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
@@ -139,13 +140,13 @@ function refuseText(problem: LetterTextProblem | null): void {
 /** The facility's letter settings; without a stored row the defaults from its Kontakt (`saved` false). */
 export function getLetterSettings(db: Db, facilityId: number): LetterSettingsDto {
   const row = db.select().from(letterSettings).where(eq(letterSettings.facilityId, facilityId)).get()
-  if (!row) return { ...letterDefaults(db, facilityId), careFeeTexts: null, saved: false }
+  if (!row) return { ...letterDefaults(db, facilityId), careFeeTexts: null, certificateTexts: null, saved: false }
   return {
     name: row.name, address: row.address, phone: row.phone, email: row.email, website: row.website, bank: row.bank, iban: row.iban,
     bic: row.bic, extra: row.extra, place: row.place, signer: row.signer, headItems: [...row.headItems],
     senderItems: [...row.senderItems], footItems: [...row.footItems],
     margins: { top: row.marginTop, bottom: row.marginBottom, left: row.marginLeft, right: row.marginRight },
-    careFeeTexts: row.careFeeTexts ?? null, saved: true,
+    careFeeTexts: row.careFeeTexts ?? null, certificateTexts: row.certificateTexts ?? null, saved: true,
   }
 }
 
@@ -158,20 +159,20 @@ function checkedItems(items: readonly string[]): LetterItem[] {
 }
 
 /**
- * The facility's own standard text as it is stored: cleaned, without empty own paragraphs, the address first (the original one when it is
+ * The facility's own standard text of a letter as it is stored: cleaned, without empty own paragraphs, the address first (the original one when it is
  * missing or empty). null (nothing stored) when it is the original text. Refuses unknown kinds, too much text and
  * placeholders that do not exist (400 letter_placeholder_unknown, naming the placeholder).
  */
-function checkedTemplate(input: readonly LetterTemplateLine[] | null): LetterTemplateLine[] | null {
+function checkedTemplate(input: readonly LetterTemplateLine[] | null, letter: LetterDefinition): LetterTemplateLine[] | null {
   if (input === null) return null
   const lines = input.map(line => ({ kind: line.kind, text: cleanLetterText(line.text) }))
-  refuseText(letterTemplateProblem(lines))
-  const address = lines.find(line => line.kind === 'address')?.text || originalLetterText('address')
+  refuseText(letterTemplateProblem(lines, letter))
+  const address = lines.find(line => line.kind === 'address')?.text || originalLetterText('address', letter)
   const template: LetterTemplateLine[] = [{ kind: 'address', text: address }, ...lines.filter(line => line.kind !== 'address' && line.text)]
-  return isOriginalTemplate(template) ? null : template
+  return isOriginalTemplate(template, letter) ? null : template
 }
 
-/** Stores the letter settings: trimmed texts of at most LETTER_TEXT_MAX characters, margins 5–120 mm, the standard text (left out: as it is). */
+/** Stores the letter settings: trimmed texts of at most LETTER_TEXT_MAX characters, margins 5–120 mm, the standard texts (left out: as they are). */
 export function saveLetterSettings(db: Db, facilityId: number, input: LetterSettingsInput, actorId: number | null, now: Date = new Date()): LetterSettingsDto {
   const text = (value: string, multiline = false) => {
     const trimmed = multiline ? value.split(/\r?\n/).map(line => line.trim()).join('\n').trim() : value.replace(/\s+/g, ' ').trim()
@@ -189,7 +190,8 @@ export function saveLetterSettings(db: Db, facilityId: number, input: LetterSett
     headItems: checkedItems(input.headItems), senderItems: checkedItems(input.senderItems), footItems: checkedItems(input.footItems),
     marginTop: margin(input.margins.top), marginBottom: margin(input.margins.bottom), marginLeft: margin(input.margins.left),
     marginRight: margin(input.margins.right), updatedAt: now.toISOString(), updatedBy: actorId,
-    ...(input.careFeeTexts === undefined ? {} : { careFeeTexts: checkedTemplate(input.careFeeTexts) }),
+    ...(input.careFeeTexts === undefined ? {} : { careFeeTexts: checkedTemplate(input.careFeeTexts, CARE_FEE_LETTER) }),
+    ...(input.certificateTexts === undefined ? {} : { certificateTexts: checkedTemplate(input.certificateTexts, CERTIFICATE_LETTER) }),
   }
   db.insert(letterSettings).values({ facilityId, ...values }).onConflictDoUpdate({ target: letterSettings.facilityId, set: values }).run()
   return getLetterSettings(db, facilityId)

@@ -1,6 +1,7 @@
 import {
   careFeeLetterParts, CHILD_WORD_PHRASES, formatEuro, germanDate, type CareFeeLetterContent, type ChildWord, type LetterLayout, type LetterMargins,
 } from './careFees'
+import type { CertificateLineKind } from './certificateLetter'
 
 /**
  * The texts of the „Betreuungskosten-Bescheinigung“ (docs/BETRIEB.md „Betreuungskosten-Bescheinigung“): the standard text
@@ -12,6 +13,9 @@ import {
  *
  * In the single letter an untouched text follows the fields of the dialog (amounts, period, …). A text changed by hand
  * stays as written; when the standard text for it has changed since, it is `outdated` and the dialog asks to check it.
+ *
+ * Another letter works the same with its own LetterDefinition (texts and placeholders) and a PreparedLetterContext
+ * (certificateLetter.ts, the request for an erweitertes Führungszeugnis); without one a function means the Bescheinigung.
  */
 
 /** The parts between the address and the Fußzeile, in the order of the original letter; 'text' is an own paragraph. */
@@ -19,7 +23,7 @@ export const LETTER_LINE_KINDS = [
   'subject', 'born', 'salutation', 'intro', 'year', 'range', 'amount', 'paid', 'monthly', 'meals', 'mealsOnTop', 'total', 'text', 'dateLine',
   'closing', 'signer',
 ] as const
-export type LetterLineKind = typeof LETTER_LINE_KINDS[number]
+export type LetterLineKind = typeof LETTER_LINE_KINDS[number] | CertificateLineKind
 /** The parts with a fixed place on the sheet (always there, may be empty; the address may not). */
 export type LetterZoneKind = 'head' | 'sender' | 'address' | 'foot'
 export type LetterTextKind = LetterZoneKind | LetterLineKind
@@ -45,6 +49,8 @@ export const LETTER_PLACEHOLDERS = [
 ] as const
 export type LetterPlaceholder = typeof LETTER_PLACEHOLDERS[number]
 export type LetterValues = Record<LetterPlaceholder, string>
+/** The values of any letter, by placeholder. */
+export type PlaceholderValues = Readonly<Record<string, string>>
 
 const CHILD_WORD_NOUNS: Record<ChildWord, string> = { daughter: 'Tochter', son: 'Sohn', child: 'Kind' }
 
@@ -88,14 +94,13 @@ export function letterValues(content: CareFeeLetterContent, child: LetterChild):
 }
 
 const PLACEHOLDER = /\[([^[\]\n]*)\]/g
-const isPlaceholder = (name: string): name is LetterPlaceholder => (LETTER_PLACEHOLDERS as readonly string[]).includes(name)
 
 /**
  * A text with its placeholders filled in, each value inserted once (never searched for placeholders itself). An empty
  * value leaves no gap: the space before it goes too; at the start of a line the comma or space after it goes and the
  * text goes on with a capital letter („[Ort], den …“ without an Ort: „Den …“).
  */
-export function expandLetterText(text: string, values: LetterValues): string {
+export function expandLetterText(text: string, values: PlaceholderValues): string {
   // Odd parts are the names between the brackets.
   const parts = text.split(PLACEHOLDER)
   let out = ''
@@ -111,7 +116,7 @@ export function expandLetterText(text: string, values: LetterValues): string {
       out += literal
       return
     }
-    const value = isPlaceholder(part) ? values[part] : `[${part}]`
+    const value = (Object.hasOwn(values, part) ? values[part] : undefined) ?? `[${part}]`
     if (value === '') {
       if (out === '' || out.endsWith('\n')) lineStart = true
       else if (out.endsWith(' ')) out = out.slice(0, -1)
@@ -124,8 +129,8 @@ export function expandLetterText(text: string, values: LetterValues): string {
 }
 
 /** The placeholders of a text that do not exist (misspelled), each once, as written between the brackets. */
-export function unknownPlaceholders(text: string): string[] {
-  return [...new Set([...text.matchAll(PLACEHOLDER)].map(match => match[1]!).filter(name => !isPlaceholder(name)))]
+export function unknownPlaceholders(text: string, letter: LetterDefinition = CARE_FEE_LETTER): string[] {
+  return [...new Set([...text.matchAll(PLACEHOLDER)].map(match => match[1]!).filter(name => !letter.placeholders.includes(name)))]
 }
 
 // ---- The standard text ----
@@ -152,11 +157,20 @@ export const ORIGINAL_LETTER_TEMPLATE: readonly LetterTemplateLine[] = [
   { kind: 'closing', text: 'Mit freundlichen Grüßen' },
   { kind: 'signer', text: '[Unterzeichner]' },
 ]
-export const originalLetterTemplate = (): LetterTemplateLine[] => ORIGINAL_LETTER_TEMPLATE.map(line => ({ ...line }))
-export const originalLetterText = (kind: LetterTextKind): string => ORIGINAL_LETTER_TEMPLATE.find(line => line.kind === kind)?.text ?? ''
+
+/** One letter: its line kinds, its placeholders and its original standard text. */
+export interface LetterDefinition {
+  kinds: readonly LetterLineKind[]
+  placeholders: readonly string[]
+  original: readonly LetterTemplateLine[]
+}
+export const CARE_FEE_LETTER: LetterDefinition = { kinds: LETTER_LINE_KINDS, placeholders: LETTER_PLACEHOLDERS, original: ORIGINAL_LETTER_TEMPLATE }
+
+export const originalLetterTemplate = (letter: LetterDefinition = CARE_FEE_LETTER): LetterTemplateLine[] => letter.original.map(line => ({ ...line }))
+export const originalLetterText = (kind: LetterTextKind, letter: LetterDefinition = CARE_FEE_LETTER): string =>
+  letter.original.find(line => line.kind === kind)?.text ?? ''
 
 /** The sentences that are printed only when they apply (whatever their text is), with their condition. */
-export const CONDITIONAL_LINE_KINDS = ['meals', 'mealsOnTop', 'total'] as const
 export function letterLineApplies(kind: LetterTextKind, content: CareFeeLetterContent): boolean {
   if (kind === 'meals') return content.mealsIncluded && content.monthlyMealCents > 0
   if (kind === 'mealsOnTop' || kind === 'total') return content.mealTotalCents > 0
@@ -194,28 +208,28 @@ export function letterKindsValid(texts: readonly { kind: string }[], known: read
 }
 
 /** The bracket mistakes of one text of the standard text: a placeholder that does not exist, or a single bracket. */
-export function placeholderProblem(text: string): LetterTextProblem | null {
-  const unknown = unknownPlaceholders(text)[0]
+export function placeholderProblem(text: string, letter: LetterDefinition = CARE_FEE_LETTER): LetterTextProblem | null {
+  const unknown = unknownPlaceholders(text, letter)[0]
   if (unknown !== undefined) return { code: 'letter_placeholder_unknown', name: unknown }
   return /[[\]]/.test(text.replace(PLACEHOLDER, '')) ? { code: 'letter_placeholder_bracket' } : null
 }
 
 /** The first problem of a facility's standard text (cleaned lines), or null. */
-export function letterTemplateProblem(template: readonly LetterTemplateLine[]): LetterTextProblem | null {
-  if (!letterKindsValid(template, ['address', ...LETTER_LINE_KINDS])) return { code: 'letter_texts_invalid' }
+export function letterTemplateProblem(template: readonly LetterTemplateLine[], letter: LetterDefinition = CARE_FEE_LETTER): LetterTextProblem | null {
+  if (!letterKindsValid(template, ['address', ...letter.kinds])) return { code: 'letter_texts_invalid' }
   if (!template.some(line => line.kind !== 'address' && line.text)) return { code: 'letter_texts_invalid' }
   const length = letterLengthProblem(template)
   if (length) return length
   for (const line of template) {
-    const problem = placeholderProblem(line.text)
+    const problem = placeholderProblem(line.text, letter)
     if (problem) return { ...problem, kind: line.kind }
   }
   return null
 }
 
 /** Whether a standard text is the original one (then nothing own is stored). */
-export const isOriginalTemplate = (template: readonly LetterTemplateLine[]): boolean =>
-  JSON.stringify(template.map(line => [line.kind, line.text])) === JSON.stringify(ORIGINAL_LETTER_TEMPLATE.map(line => [line.kind, line.text]))
+export const isOriginalTemplate = (template: readonly LetterTemplateLine[], letter: LetterDefinition = CARE_FEE_LETTER): boolean =>
+  JSON.stringify(template.map(line => [line.kind, line.text])) === JSON.stringify(letter.original.map(line => [line.kind, line.text]))
 
 /** One text of the standard text for a child, or '' when the standard text has no such line. */
 export function templateText(template: readonly LetterTemplateLine[], kind: LetterTextKind, values: LetterValues): string {
@@ -227,9 +241,9 @@ export function templateText(template: readonly LetterTemplateLine[], kind: Lett
 export const templateAddress = (template: readonly LetterTemplateLine[], values: LetterValues): string =>
   addressText(addressTemplate(template), values)
 /** The standard text of the address; a missing or emptied one is the original (as the settings store it). */
-const addressTemplate = (template: readonly LetterTemplateLine[]): string =>
-  template.find(line => line.kind === 'address')?.text.trim() || originalLetterText('address')
-const addressText = (text: string, values: LetterValues): string => expandLetterText(text, values).split('\n').filter(line => line.trim()).join('\n')
+const addressTemplate = (template: readonly LetterTemplateLine[], letter: LetterDefinition = CARE_FEE_LETTER): string =>
+  template.find(line => line.kind === 'address')?.text.trim() || originalLetterText('address', letter)
+const addressText = (text: string, values: PlaceholderValues): string => expandLetterText(text, values).split('\n').filter(line => line.trim()).join('\n')
 
 // ---- The single letter: texts that follow the fields until they are changed by hand ----
 
@@ -252,13 +266,25 @@ export interface LetterEntry {
  * The address and the salutation in `content` are not used: like all texts they are worded from the standard text.
  */
 export interface LetterContext { content: CareFeeLetterContent; child: LetterChild; layout: LetterLayout }
+/** The same for another letter: its values worked out. */
+export interface PreparedLetterContext {
+  values: PlaceholderValues
+  /** Whether the text is printed at all (false also for one changed by hand: another text stands in its place). */
+  applies: (kind: LetterTextKind) => boolean
+  layout: LetterLayout
+}
+export type AnyLetterContext = LetterContext | PreparedLetterContext
+
+/** The value of every placeholder for a letter as its fields are now. */
+export const contextValues = (context: AnyLetterContext): PlaceholderValues =>
+  ('values' in context ? context.values : letterValues(context.content, context.child))
 
 /** The letter as the standard text starts it: nothing changed by hand. */
-export function startLetterEntries(template: readonly LetterTemplateLine[]): LetterEntry[] {
+export function startLetterEntries(template: readonly LetterTemplateLine[], letter: LetterDefinition = CARE_FEE_LETTER): LetterEntry[] {
   const entry = (id: string, kind: LetterTextKind, text: string): LetterEntry => ({ id, kind, template: text, own: null, basis: null, removed: false })
   let own = 0
   return [
-    entry('head', 'head', ''), entry('sender', 'sender', ''), entry('address', 'address', addressTemplate(template)),
+    entry('head', 'head', ''), entry('sender', 'sender', ''), entry('address', 'address', addressTemplate(template, letter)),
     ...template.filter(line => line.kind !== 'address').map(line => entry(line.kind === 'text' ? `text-${++own}` : line.kind, line.kind, line.text)),
     entry('foot', 'foot', ''),
   ]
@@ -272,13 +298,13 @@ export const isLetterZone = (kind: LetterTextKind): kind is LetterZoneKind => ZO
  * The standard text of an entry for the fields as they are now; null when it is not printed (its condition does not
  * hold) and for a paragraph added by hand.
  */
-export function letterStandard(entry: LetterEntry, context: LetterContext): string | null {
-  const { content, child, layout } = context
+export function letterStandard(entry: LetterEntry, context: AnyLetterContext): string | null {
+  const { layout } = context
   if (entry.kind === 'head') return layout.headLines.join('\n')
   if (entry.kind === 'sender') return layout.senderLine
   if (entry.kind === 'foot') return layout.footLines.join('\n')
-  if (entry.template === null || !letterLineApplies(entry.kind, content)) return null
-  const values = letterValues(content, child)
+  if (entry.template === null || !('values' in context ? context.applies(entry.kind) : letterLineApplies(entry.kind, context.content))) return null
+  const values = contextValues(context)
   return entry.kind === 'address' ? addressText(entry.template, values) : expandLetterText(entry.template, values)
 }
 
@@ -286,7 +312,8 @@ export function letterStandard(entry: LetterEntry, context: LetterContext): stri
  * What an edit is compared with later: all values of the fields, whether or not the text's own standard text names them –
  * a text written by hand may name any of them. The address and the salutation of the content are no fields.
  */
-function basisOf(entry: LetterEntry, context: LetterContext): string {
+function basisOf(entry: LetterEntry, context: AnyLetterContext): string {
+  if ('values' in context) return JSON.stringify([letterStandard(entry, context), context.values])
   const { address: _address, salutation: _salutation, ...values } = context.content
   return JSON.stringify([letterStandard(entry, context), values])
 }
@@ -302,9 +329,9 @@ export interface LetterEntryView {
 }
 
 /** The texts of the letter now, in order: not the removed ones and not sentences that do not apply. */
-export function letterViews(entries: readonly LetterEntry[], context: LetterContext): LetterEntryView[] {
+export function letterViews(entries: readonly LetterEntry[], context: AnyLetterContext): LetterEntryView[] {
   return entries.flatMap((entry): LetterEntryView[] => {
-    if (entry.removed) return []
+    if (entry.removed || ('values' in context && !context.applies(entry.kind))) return []
     if (entry.own !== null) return [{ entry, text: entry.own, byHand: true, outdated: entry.own.trim() !== '' && basisOf(entry, context) !== entry.basis }]
     const text = letterStandard(entry, context)
     return text === null ? [] : [{ entry, text, byHand: false, outdated: false }]
@@ -315,7 +342,7 @@ const change = (entries: readonly LetterEntry[], id: string, patch: (entry: Lett
   entries.map(entry => (entry.id === id ? patch(entry) : entry))
 
 /** Writes a text by hand; the standard text typed again follows the fields again. */
-export const editLetterEntry = (entries: readonly LetterEntry[], id: string, text: string, context: LetterContext): LetterEntry[] =>
+export const editLetterEntry = (entries: readonly LetterEntry[], id: string, text: string, context: AnyLetterContext): LetterEntry[] =>
   change(entries, id, entry => (entry.template !== null && text === letterStandard(entry, context)
     ? { ...entry, own: null, basis: null }
     : { ...entry, own: text, basis: basisOf(entry, context) }))
@@ -325,7 +352,7 @@ export const resetLetterEntry = (entries: readonly LetterEntry[], id: string): L
   change(entries, id, entry => (entry.template === null ? entry : { ...entry, own: null, basis: null }))
 
 /** „Geprüft“: the text stays as written and fits the fields as they are now. */
-export const checkLetterEntry = (entries: readonly LetterEntry[], id: string, context: LetterContext): LetterEntry[] =>
+export const checkLetterEntry = (entries: readonly LetterEntry[], id: string, context: AnyLetterContext): LetterEntry[] =>
   change(entries, id, entry => (entry.own === null ? entry : { ...entry, basis: basisOf(entry, context) }))
 
 /** „Absatz entfernen“: a paragraph added by hand goes for good, one of the standard text can be put back. */
@@ -346,11 +373,13 @@ export function templateLineIds(template: readonly LetterTemplateLine[]): string
 }
 
 /** Puts a line of the original text back into the standard text, before the first line that follows it in the original. */
-export function restoreTemplateLine(template: readonly LetterTemplateLine[], kind: LetterLineKind): LetterTemplateLine[] {
-  const order = (entry: LetterTextKind) => ORIGINAL_LETTER_TEMPLATE.findIndex(line => line.kind === entry)
+export function restoreTemplateLine(
+  template: readonly LetterTemplateLine[], kind: LetterLineKind, letter: LetterDefinition = CARE_FEE_LETTER,
+): LetterTemplateLine[] {
+  const order = (entry: LetterTextKind) => letter.original.findIndex(line => line.kind === entry)
   const next = template.findIndex(line => order(line.kind) > order(kind))
   const index = next === -1 ? template.length : next
-  return [...template.slice(0, index), { kind, text: originalLetterText(kind) }, ...template.slice(index)]
+  return [...template.slice(0, index), { kind, text: originalLetterText(kind, letter) }, ...template.slice(index)]
 }
 
 /** The example child of the settings' preview: meals included in the fee, paid on top, or none. */
@@ -369,7 +398,8 @@ export function exampleLetterContent(template: readonly LetterTemplateLine[], me
 
 /** Where „Absatz hinzufügen“ puts a paragraph: before the place and date line, else at the end. */
 export function addIndex(kinds: readonly LetterTextKind[]): number {
-  for (const kind of ['dateLine', 'closing', 'signer', 'foot'] as const) {
+  // The request for a Führungszeugnis: above its framed confirmation.
+  for (const kind of ['confirmTitle', 'dateLine', 'closing', 'signer', 'foot'] as const) {
     const index = kinds.indexOf(kind)
     if (index !== -1) return index
   }
@@ -377,7 +407,7 @@ export function addIndex(kinds: readonly LetterTextKind[]): number {
 }
 
 /** „Absatz hinzufügen“: an empty paragraph of one's own; returns its id too. */
-export function addLetterEntry(entries: readonly LetterEntry[], context: LetterContext): { entries: LetterEntry[]; id: string } {
+export function addLetterEntry(entries: readonly LetterEntry[], context: AnyLetterContext): { entries: LetterEntry[]; id: string } {
   const last = Math.max(0, ...entries.map(entry => Number(/^text-(\d+)$/.exec(entry.id)?.[1] ?? 0)))
   const added: LetterEntry = { id: `text-${last + 1}`, kind: 'text', template: null, own: '', basis: null, removed: false }
   added.basis = basisOf(added, context)
@@ -397,7 +427,7 @@ export function moveShown<T>(list: readonly T[], index: number, by: -1 | 1, show
 }
 
 /** Moves a paragraph up or down past the next one the letter shows; Kopf, Absender, Anschrift and Fußzeile stay. */
-export function moveLetterEntry(entries: readonly LetterEntry[], id: string, by: -1 | 1, context: LetterContext): LetterEntry[] {
+export function moveLetterEntry(entries: readonly LetterEntry[], id: string, by: -1 | 1, context: AnyLetterContext): LetterEntry[] {
   const shown = new Set(letterViews(entries, context).map(view => view.entry.id))
   const lines = entries.filter(entry => !isLetterZone(entry.kind))
   const moved = moveShown(lines, lines.findIndex(entry => entry.id === id), by, entry => shown.has(entry.id))
@@ -419,7 +449,7 @@ export interface FinalLetter {
   footLines: string[]
   lines: (LetterLine & { id: string })[]
 }
-export function finalLetter(entries: readonly LetterEntry[], context: LetterContext): FinalLetter {
+export function finalLetter(entries: readonly LetterEntry[], context: AnyLetterContext): FinalLetter {
   const views = letterViews(entries, context)
   const zone = (kind: LetterZoneKind) => letterBlockLines(views.find(view => view.entry.kind === kind)?.text ?? '')
   return {
@@ -471,8 +501,19 @@ const CENTERED: readonly LetterLineKind[] = ['year', 'range', 'amount']
 export const isCenteredLine = (kind: LetterLineKind) => CENTERED.includes(kind)
 const FEE_LINES: readonly (LetterLineKind | undefined)[] = ['monthly', 'meals', 'mealsOnTop']
 
+const CONFIRM_LINES: readonly (LetterLineKind | undefined)[] = ['confirmTitle', 'person', 'purpose', 'confirm']
+/** The confirmation for the Meldebehörde stands out (a line down its left side). */
+export const isConfirmLine = (kind: LetterLineKind) => CONFIRM_LINES.includes(kind)
+/** A line to write on, its text small below it („Ort, Datum“, „Unterschrift und Stempel“). */
+export const isRuledLine = (kind: LetterLineKind) => kind === 'dateBlank' || kind === 'signLine'
+
 /** The space above a line, by its kind and the line before it (fixed units, so screen, print and PDF measure the same). */
 export function letterLineGap(kind: LetterLineKind, previous?: LetterLineKind): string {
+  if (isConfirmLine(kind)) return CONFIRM_LINES.includes(previous) ? '0' : '6mm'
+  if (kind === 'dateLine' && CONFIRM_LINES.includes(previous)) return '8mm'
+  if (kind === 'dateBlank') return '11mm'
+  if (kind === 'signLine') return '15mm'
+  if (kind === 'signer' && previous === 'signLine') return '0'
   if (isCenteredLine(kind) && previous && isCenteredLine(previous)) return kind === 'amount' ? '8px' : '0'
   if (kind === 'subject' || kind === 'dateLine') return '10mm'
   if (kind === 'salutation') return '8mm'

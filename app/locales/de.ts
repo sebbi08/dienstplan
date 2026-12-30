@@ -6532,7 +6532,7 @@ export const de = {
     },
     letters: {
       title: 'Briefe',
-      hint: 'Angaben für Briefe an Eltern (z. B. die Betreuungskosten-Bescheinigung). Gedruckt wird nur Text – ihr druckt auf euer Briefpapier.',
+      hint: 'Angaben für Briefe: die Betreuungskosten-Bescheinigung und die Anforderung eines Führungszeugnisses. Gedruckt wird nur Text – ihr druckt auf euer Briefpapier.',
       hintMore: 'Für Kopf, Absenderzeile und Fußzeile wählst du aus, welche Angaben in welcher Reihenfolge erscheinen. Ist nichts angekreuzt, bleibt die Stelle leer – z. B. weil euer Briefpapier Kopf und Fuß schon hat. Die Ränder legen fest, wo der Text steht; Kopf und Fuß stehen im oberen und unteren Rand.',
       fields: {
         name: 'Name der Einrichtung', address: 'Adresse', phone: 'Telefon', email: 'E-Mail', website: 'Internetseite', bank: 'Bank',
@@ -6562,6 +6562,35 @@ export const de = {
       },
       example: 'Vorschau mit einem Beispielkind', exampleMeals: 'Verpflegung im Beispiel',
       exampleMealsItems: { included: 'im Beitrag enthalten', onTop: 'zusätzlich bezahlt', none: 'keine' },
+      certificate: {
+        textTitle: 'Text für „Führungszeugnis anfordern“',
+        textHint: 'Hier änderst du den Standardtext, mit dem Leitung und Träger ein erweitertes Führungszeugnis anfordern.',
+        textHintMore: 'Platzhalter in eckigen Klammern wie [Name] füllt die App für jede Person aus. Klicke in einen Text und dann auf einen Platzhalter, um ihn dort einzufügen. Für jeden Anlass gibt es einen eigenen Satz; gedruckt wird nur der passende. Hat ein Platzhalter keinen Wert, bleibt keine Lücke. Einen einzelnen Brief kannst du vor dem Drucken noch ändern.',
+        conditions: {
+          occasionNew: 'Wird nur gedruckt beim Anlass „Neueinstellung“.', occasionRenewal: 'Wird nur gedruckt beim Anlass „Erneuerung“.',
+          occasionIntern: 'Wird nur gedruckt beim Anlass „Praktikum“.', occasionVolunteer: 'Wird nur gedruckt beim Anlass „Ehrenamt“.',
+          dateLine: 'Wird nur gedruckt, wenn ein Briefdatum eingetragen ist.', dateBlank: 'Linie zum Ausfüllen von Hand. Wird nur gedruckt, wenn kein Briefdatum eingetragen ist.',
+          signLine: 'Steht klein unter der Linie zum Unterschreiben.', signer: 'Wird nur gedruckt, wenn oben ein Unterzeichner steht.',
+        },
+        example: 'Vorschau mit einer Beispielperson',
+      },
+    },
+    /** „Führungszeugnis anfordern“ (Leitung and Träger): the letter for the Meldebehörde, printed and never stored. */
+    certificate: {
+      button: 'Führungszeugnis anfordern', title: 'Führungszeugnis anfordern', printTitle: 'Erweitertes Führungszeugnis',
+      boxHint: 'Brief, mit dem die Person das erweiterte Führungszeugnis bei der Meldebehörde beantragt. Drucken, unterschreiben und übergeben.',
+      intro: 'Brief zum Beantragen des erweiterten Führungszeugnisses. Drucken, unterschreiben und stempeln, dann der Person geben. Die App speichert den Brief nicht.',
+      occasion: 'Anlass', occasions: { new: 'Neueinstellung', renewal: 'Erneuerung', internship: 'Praktikum', volunteer: 'Ehrenamt' },
+      name: 'Vorname und Nachname', birthDate: 'Geburtsdatum', address: 'Adresse', job: 'Tätigkeit', jobPlaceholder: 'z. B. Erzieher/in', facility: 'Einrichtung',
+      place: 'Ort', letterDate: 'Briefdatum', letterDateHint: 'Leer = Linie für Ort und Datum von Hand.', signer: 'Unterzeichner',
+      missing: (fields: string) => `Bitte von Hand ergänzen: ${fields}. Das steht nicht in der Personalakte, oder du darfst es dort nicht sehen. Was du hier einträgst, wird nicht gespeichert.`,
+      letter: 'Der Brief',
+      letterHint: 'Klicke in der Vorschau auf einen Text und ändere ihn im Feld. Das gilt nur für diesen Brief.',
+      letterHintMore: 'Ein Text, den du nicht anfasst, richtet sich weiter nach den Feldern oben. Den Standardtext für alle Briefe änderst du unter Einstellungen → Einrichtung → Briefe.',
+      outdated: 'Von Hand geändert – bitte prüfen, ob es noch passt',
+      nameMissing: 'Bitte zuerst den Namen eintragen.',
+      closeConfirm: 'Fenster schließen? Deine Eingaben und geänderten Texte gehen verloren.', close: 'Schließen',
+      print: 'Drucken / PDF', printHint: 'Als PDF speichern: im Druckfenster als Drucker „Als PDF speichern“ wählen.',
     },
     /** The texts of a letter: names, moving, adding (dialog of the letter and standard text in the settings). */
     texts: {
@@ -6570,6 +6599,9 @@ export const de = {
         intro: 'Einleitung', year: 'Jahr (Mitte)', range: 'Zeitraum (Mitte)', amount: 'Betrag (Mitte)', paid: 'Satz unter dem Betrag',
         monthly: 'Monatlicher Beitrag', meals: 'Verpflegung enthalten', mealsOnTop: 'Verpflegung zusätzlich', total: 'Gesamtsumme',
         text: 'Eigener Absatz', dateLine: 'Ort und Datum', closing: 'Gruß', signer: 'Unterzeichner', foot: 'Fußzeile',
+        occasionNew: 'Satz bei Neueinstellung', occasionRenewal: 'Satz bei Erneuerung', occasionIntern: 'Satz bei Praktikum',
+        occasionVolunteer: 'Satz bei Ehrenamt', apply: 'Beantragen', confirmTitle: 'Bestätigung: Überschrift', person: 'Bestätigung: Person',
+        purpose: 'Bestätigung: Anlass', confirm: 'Bestätigung: Text', dateBlank: 'Linie für Ort und Datum', signLine: 'Linie für die Unterschrift',
       },
       numbered: (label: string, number: number) => `${label} ${number}`,
       up: 'Nach oben', down: 'Nach unten', remove: 'Absatz entfernen', add: 'Absatz hinzufügen',

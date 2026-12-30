@@ -1,33 +1,38 @@
 <script setup lang="ts">
+import { CERTIFICATE_LETTER, CERTIFICATE_OCCASIONS, certificateContext, exampleCertificateFields, type CertificateOccasion } from '#shared/domain/certificateLetter'
 import {
   DEFAULT_LETTER_MARGINS, LETTER_ITEMS, LETTER_MARGIN_MAX, LETTER_MARGIN_MIN, LETTER_TEXT_MAX, letterFootLines, letterHeadLines, letterInlineLine,
 } from '#shared/domain/careFees'
-import { cleanLetterText, letterTemplateProblem, type LetterTemplateLine } from '#shared/domain/letterTexts'
+import {
+  CARE_FEE_LETTER, cleanLetterText, exampleLetterContent, EXAMPLE_LETTER_CHILD, letterTemplateProblem, originalLetterTemplate, type ExampleMeals,
+  type LetterDefinition, type LetterTemplateLine,
+} from '#shared/domain/letterTexts'
 import type { LetterSettingsDto, LetterSettingsInput } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { letterProblemText } from '~/utils/errors'
 
 /**
  * Einstellungen → Einrichtung → „Briefe“ (Leitung and Träger, settings.facility; „Einstellungen für“ applies): the
- * texts the letters to parents may show, which of them go into the Kopf, the Absenderzeile and the Fußzeile and in
+ * texts the letters may show, which of them go into the Kopf, the Absenderzeile and the Fußzeile and in
  * which order, the place and the signer, and the margins of the text area. Used by the Betreuungskosten-Bescheinigung
- * (and meant for further letters), whose standard text is changed here as well (LetterTemplateEditor; null = the
+ * and „Führungszeugnis anfordern“, whose standard texts are changed here as well (LetterTemplateEditor; null = the
  * original text).
  */
 const t = de.careFees.letters
 const { data, refresh } = await useFetch<LetterSettingsDto>('/api/letter-settings', { key: 'settings-letters' })
 const { busy, run } = useBusyAction(refresh)
 
-type Form = LetterSettingsInput & { careFeeTexts: LetterTemplateLine[] | null }
+type Form = LetterSettingsInput & { careFeeTexts: LetterTemplateLine[] | null; certificateTexts: LetterTemplateLine[] | null }
 const emptyForm = (): Form => ({
   name: '', address: '', phone: '', email: '', website: '', bank: '', iban: '', bic: '', extra: '', place: '', signer: '',
-  headItems: [], senderItems: [], footItems: [], margins: { top: 50, bottom: 40, left: 25, right: 20 }, careFeeTexts: null,
+  headItems: [], senderItems: [], footItems: [], margins: { top: 50, bottom: 40, left: 25, right: 20 }, careFeeTexts: null, certificateTexts: null,
 })
 const form = reactive<Form>(emptyForm())
 const toForm = (value: LetterSettingsDto): Form => ({
   name: value.name, address: value.address, phone: value.phone, email: value.email, website: value.website, bank: value.bank,
   iban: value.iban, bic: value.bic, extra: value.extra, place: value.place, signer: value.signer, headItems: [...value.headItems],
   senderItems: [...value.senderItems], footItems: [...value.footItems], margins: { ...value.margins }, careFeeTexts: value.careFeeTexts?.map(line => ({ ...line })) ?? null,
+  certificateTexts: value.certificateTexts?.map(line => ({ ...line })) ?? null,
 })
 watch(data, (value) => { if (value) Object.assign(form, toForm(value)) }, { immediate: true })
 
@@ -40,10 +45,13 @@ const marginsValid = computed(() => marginKeys.every((key) => {
 }))
 const toast = useToast()
 /** The first text that cannot be saved (a misspelled placeholder …), as the server would refuse it. */
-const textProblem = computed(() => {
-  const problem = form.careFeeTexts && letterTemplateProblem(form.careFeeTexts.map(line => ({ ...line, text: cleanLetterText(line.text) })))
+function problemOf(texts: LetterTemplateLine[] | null, letter: LetterDefinition) {
+  const problem = texts && letterTemplateProblem(texts.map(line => ({ ...line, text: cleanLetterText(line.text) })), letter)
   return problem ? letterProblemText(problem) : null
-})
+}
+const careFeeProblem = computed(() => problemOf(form.careFeeTexts, CARE_FEE_LETTER))
+const certificateProblem = computed(() => problemOf(form.certificateTexts, CERTIFICATE_LETTER))
+const textProblem = computed(() => careFeeProblem.value ?? certificateProblem.value)
 function save() {
   if (!dirty.value || !marginsValid.value) return
   if (textProblem.value) toast.add({ title: textProblem.value, color: 'error' })
@@ -60,16 +68,19 @@ const preview = computed(() => ({
 }))
 const singleLine = LETTER_ITEMS.filter(item => item !== 'address')
 
-const textsOpen = ref(false)
-/** The Kopf, Absender, Fußzeile and margins as they are in the form now, for the letter of the example child. */
+/** The Kopf, Absender, Fußzeile and margins as they are in the form now, for the letters of the examples. */
 const layout = computed(() => ({
   headLines: preview.value.head, senderLine: preview.value.sender, footLines: preview.value.foot,
   margins: marginsValid.value ? { ...form.margins } : { ...DEFAULT_LETTER_MARGINS },
 }))
-const confirm = useConfirm()
-async function restoreOriginal() {
-  if (await confirm(t.restoreConfirm, { confirmLabel: t.restoreYes })) form.careFeeTexts = null
-}
+const meals = ref<ExampleMeals>('included')
+const mealsItems = (['included', 'onTop', 'none'] as const).map(value => ({ value, label: t.exampleMealsItems[value] }))
+const careFeeExample = computed(() => ({
+  content: exampleLetterContent(form.careFeeTexts ?? originalLetterTemplate(), meals.value, form.place, form.signer), child: EXAMPLE_LETTER_CHILD, layout: layout.value,
+}))
+const occasion = ref<CertificateOccasion>('new')
+const occasionItems = CERTIFICATE_OCCASIONS.map(value => ({ value, label: de.careFees.certificate.occasions[value] }))
+const certificateExample = computed(() => certificateContext(exampleCertificateFields(occasion.value, form.name, form.place, form.signer), layout.value))
 </script>
 
 <template>
@@ -120,22 +131,19 @@ async function restoreOriginal() {
         <p v-for="(line, index) in preview.foot" :key="index" class="text-center text-[10px]">{{ line }}</p>
       </div>
 
-      <section class="space-y-3 border-t border-gray-200 pt-4">
-        <h3 class="font-medium">{{ t.textTitle }}</h3>
-        <MoreHint class="text-xs text-gray-500" :text="t.textHint" :more="t.textHintMore" />
-        <p class="text-sm">{{ form.careFeeTexts ? t.textOwn : t.textOriginal }}</p>
-        <div class="flex flex-wrap gap-2">
-          <UButton
-            color="neutral" variant="outline" class="min-h-11" :icon="textsOpen ? 'i-lucide-chevron-up' : 'i-lucide-pencil'" :label="textsOpen ? t.textClose : t.textOpen"
-            :aria-expanded="textsOpen" @click="textsOpen = !textsOpen"
-          />
-          <UButton
-            v-if="form.careFeeTexts" color="neutral" variant="outline" class="min-h-11" icon="i-lucide-rotate-ccw" :label="t.restore" @click="restoreOriginal"
-          />
-        </div>
-        <LetterTemplateEditor v-if="textsOpen" v-model="form.careFeeTexts" :layout="layout" :place="form.place" :signer="form.signer" />
-        <p v-if="textProblem" class="text-sm font-medium text-red-700">{{ textProblem }}</p>
-      </section>
+      <SettingsLetterTextBlock :title="t.textTitle" :hint="t.textHint" :more="t.textHintMore" :own="form.careFeeTexts !== null" :problem="careFeeProblem" @restore="form.careFeeTexts = null">
+        <LetterTemplateEditor v-model="form.careFeeTexts" :letter="CARE_FEE_LETTER" :context="careFeeExample" :notes="t.conditions" :example-title="t.example">
+          <USelect v-model="meals" :items="mealsItems" class="w-52" :aria-label="t.exampleMeals" />
+        </LetterTemplateEditor>
+      </SettingsLetterTextBlock>
+      <SettingsLetterTextBlock
+        :title="t.certificate.textTitle" :hint="t.certificate.textHint" :more="t.certificate.textHintMore" :own="form.certificateTexts !== null" :problem="certificateProblem"
+        @restore="form.certificateTexts = null"
+      >
+        <LetterTemplateEditor v-model="form.certificateTexts" :letter="CERTIFICATE_LETTER" :context="certificateExample" :notes="t.certificate.conditions" :example-title="t.certificate.example">
+          <USelect v-model="occasion" :items="occasionItems" class="w-52" :aria-label="de.careFees.certificate.occasion" />
+        </LetterTemplateEditor>
+      </SettingsLetterTextBlock>
 
       <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy || !dirty || !marginsValid" />
     </form>
