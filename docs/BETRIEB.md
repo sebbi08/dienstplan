@@ -837,8 +837,8 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   zentriert, 8 pt, eine Zeile oder zwei, wenn sie lang ist, Teile mit „ · “ getrennt) wird jeweils angekreuzt, welche
   Angaben in welcher Reihenfolge (▲/▼) erscheinen; nichts angekreuzt = nichts gedruckt. **Ränder** in mm (5–120; Vorgabe
   oben 50, unten 40, links 25, rechts 20) legen den Textbereich fest. Solange nichts gespeichert ist, kommen die Angaben
-  aus dem Kontakt der Einrichtung (Absenderzeile: Name und Adresse, Kopf und Fuß leer). Keine Bilder. Die Einstellungen
-  sind für weitere Briefe gedacht (Komponente und Layout sind allgemein gehalten).
+  aus dem Kontakt der Einrichtung (Absenderzeile: Name und Adresse, Kopf und Fuß leer). Keine Bilder. Sie gelten
+  für die Betreuungskosten-Bescheinigung und für „Führungszeugnis anfordern“ (siehe *Pflichtdokumente*).
 - **Standardtext je Einrichtung** (dieselbe Seite, „Text der Betreuungskosten-Bescheinigung“ → **„Text ansehen und
   ändern“**; gleiche Rechte wie die übrigen Angaben unter „Briefe“: `settings.facility`, der Träger mit „Einstellungen
   für“; freigegeben 2026-12-29): alle Texte des Briefs als Liste – Anschrift, Betreff, Geburtsdatum, Anrede, jeder Satz, der
@@ -855,6 +855,11 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   (Verpflegung enthalten / zusätzlich / keine). **„Ursprünglichen Text wiederherstellen“** (mit Rückfrage, dann
   speichern) holt den Text der App zurück. Gespeichert in `letter_settings.care_fee_texts`; leer = der ursprüngliche Text,
   Wort für Wort wie vor dieser Änderung.
+- **Text für „Führungszeugnis anfordern“** (dieselbe Seite, darunter; gleiche Rechte und Bedienung): eigener Standardtext
+  mit einem Satz je Anlass, Vorschau mit einer Beispielperson und eigenen Platzhaltern: Name, Geburtsdatum,
+  Geburtsdatum in Klammern, Adresse, Adresse in einer Zeile, Tätigkeit, als Tätigkeit, Einrichtung, Anlass, Ort, Briefdatum,
+  Unterzeichner (`CERTIFICATE_PLACEHOLDERS` in `shared/domain/certificateLetter.ts`). Gespeichert in
+  `letter_settings.certificate_texts` (Migration `0195_certificate_letter_texts`); leer = der ursprüngliche Text.
 - **Erstellen**: Kinderakte → **„Betreuungskosten-Bescheinigung“** (children.manage, d. h. Leitung und Träger; nur im
   Büro, das Tablet nie; abgemeldete Kinder ebenfalls). Jahr (vorgewählt: letztes Jahr). Der Server rechnet: Zeitraum ab
   dem Eintritt bzw. dem Tag, an dem die Akte in diese Einrichtung verschoben wurde (Monate in einer anderen Einrichtung
@@ -2662,6 +2667,22 @@ und was bald abläuft.
     dazu kommt eine rote Erinnerung für den Träger. Nur mit dem Haken „§ 72a“ (siehe oben). Siehe
     *Löschfristen*, Zeile „Einsicht-Vermerke“. Gelöscht wird wie immer von Hand. Der Pflichttermin „Erweitertes
     Führungszeugnis“ hat seit 27.11.2026 dieselbe Frist und keine Bemerkung mehr (siehe *Pflichttermine*).
+- **„Führungszeugnis anfordern“** (freigegeben 2026-12-30): Brief, mit dem eine Person das erweiterte Führungszeugnis
+  beantragt, mit der Bestätigung nach § 30a Abs. 2 BZRG. Der Knopf steht bei der Person im Reiter **Nachweise** über den
+  Pflichtdokumenten und, für Personen, die noch nicht in der App sind, oben auf der Seite **Mitarbeitende**.
+  - **Wer:** nur Leitung und Träger – nach der **Rolle**, nicht über „Rechte“: Gruppenleitung und Mitarbeiter bekommen ihn
+    auch mit zusätzlichen Rechten nicht (der Server lehnt ab, 403), das Tablet nie. Nur für Personen der gewählten
+    Einrichtung.
+  - **Was eingesetzt wird:** Name, Geburtsdatum und Adresse nur mit dem Recht „Anschrift und Kontakt“, die Tätigkeit nur mit
+    „Vertragsangaben ansehen“ (voreingestellt der Träger; „Erzieher/in mit besonders schwierigen …“ erscheint als
+    „Erzieher/in“). Was fehlt, nennt das Fenster; man trägt es dort ein, ohne dass es in die Personalakte kommt. Einrichtung, Ort, Unterzeichner,
+    Kopf, Fuß und Ränder kommen aus *Einstellungen → Einrichtung → Briefe*, ebenso der Standardtext.
+  - **Anlass:** Neueinstellung, Erneuerung, Praktikum oder Ehrenamt – davon hängen ein Satz und die Zeile „Anlass“ ab. Jeder
+    Text lässt sich vor dem Drucken ändern. Ohne Briefdatum druckt die App eine Linie „Ort, Datum“ zum Ausfüllen. Zu Gebühren
+    und Fristen schreibt die App nichts; wer dazu etwas sagen will, fügt einen Absatz hinzu.
+  - **Drucken:** im Druckfenster des Browsers, eine Seite A4 hochkant, dort auch als PDF. Der Brief wird **nicht
+    gespeichert**, und nichts Eingetragenes geht an den Server. Bei einer Person aus der App steht der Ausdruck im
+    **Zugriffsprotokoll** („Aus der Personalakte gedruckt“, „Führungszeugnis anfordern“, ohne Inhalt).
 - **Umstellung am 26.11.2026:** Beim Update kamen die vorhandenen Pflichtdokumente ins Fach „Pflichtdokumente“ – samt
   den ihnen zugeordneten Dokumenten, damit nichts auf „fehlt“ springt. Umgezogen sind nur Pflichtdokumente mit
   bekanntem Inhalt: alle aus dem Fach Qualifikationen, aus den Fächern Bewerbung und Korrespondenz nur die Beispiele

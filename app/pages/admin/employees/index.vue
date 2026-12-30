@@ -348,6 +348,8 @@ const td = 'px-3 py-2'
           color="neutral" variant="outline" icon="i-lucide-printer" :label="de.emergencyContacts.print"
           to="/admin/print/emergency-contacts" target="_blank"
         />
+        <!-- For a person who is not in the app yet (an employee has it under „Nachweise“). -->
+        <EmployeesCertificateLetterButton />
       </div>
     </div>
 

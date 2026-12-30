@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mayRequestCertificate } from '#shared/domain/certificateLetter'
 import { parseIsoDate, todayIso } from '#shared/domain/dates'
 import { PIN_LENGTH, isValidPin, mayManagePins } from '#shared/domain/pin'
 import { shareOf } from '#shared/domain/staffing/calc'
@@ -1074,6 +1075,11 @@ async function onTabKey(event: KeyboardEvent) {
       <!-- „Noch zu unterschreiben“: the open requests to sign of the person (signRequests.manage), shown only while one is
            open; not without a folder of the personnel file (every request files into one, so none could be seen). -->
       <EmployeesSignRequestsSection v-if="can('signRequests.manage') && shows('documents')" :employee-id="id" :active="tab === 'records'" />
+      <!-- „Führungszeugnis anfordern“ above the Pflichtdokumente, also without a Pflichtdokument for it: Leitung and Träger. -->
+      <section v-if="mayRequestCertificate(user?.role)" class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+        <p class="min-w-0 flex-1 basis-60 text-sm text-gray-600">{{ de.careFees.certificate.boxHint }}</p>
+        <EmployeesCertificateLetterButton :employee-id="id" />
+      </section>
       <!-- Pflichtdokumente: only with a folder of the personnel file (the rows follow the folder keys), loaded once the tab is opened;
            it also shows the files of the folder „Pflichtdokumente“, which the Personalakte below leaves out (same condition). -->
       <div v-if="shows('requiredDocuments')" id="employee-section-requiredDocuments" class="scroll-mt-32">

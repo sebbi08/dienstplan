@@ -2082,6 +2082,14 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     expect(sqlite.prepare('SELECT child_id FROM child_planned_moves').all()).toEqual([{ child_id: 2 }])
   })
 
+  it('0195 adds an empty standard text for „Führungszeugnis anfordern“ and leaves the letter settings as they are', () => {
+    const { db, sqlite } = databaseAt('0194')
+    sqlite.exec(`INSERT INTO letter_settings (facility_id, name, place, care_fee_texts) VALUES (1, 'Kita Sonne', 'Musterstadt', '[{"kind":"text","text":"Eigener Text"}]')`)
+    const before = sqlite.prepare('SELECT * FROM letter_settings').all() as object[]
+    migrateDb(db, MIGRATIONS)
+    expect(sqlite.prepare('SELECT * FROM letter_settings').all()).toEqual(before.map(row => ({ ...row, certificate_texts: null })))
+  })
+
   it('0076 gives every existing facility an empty address, website, Träger and Leitung, and an empty contact list', () => {
     const { db, sqlite } = databaseAt('0075')
     sqlite.exec(`INSERT INTO facilities (id, name) VALUES (2, 'Krippe')`)

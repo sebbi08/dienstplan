@@ -3318,7 +3318,7 @@ export const hygieneSessions = sqliteTable('hygiene_sessions', {
  * which of them go into the Kopf, the Absenderzeile above the address and the Fußzeile (ordered lists of
  * shared/domain/careFees.ts LETTER_ITEMS; empty = nothing, the facility prints on its letterhead paper), the place
  * („‹Ort›, den …“), who signs, and the page margins in mm. No row = the defaults from the facility's Kontakt.
- * The letters print text only (no pictures). Read today by the „Betreuungskosten-Bescheinigung“.
+ * The letters print text only (no pictures). Read by the „Betreuungskosten-Bescheinigung“ and „Führungszeugnis anfordern“.
  */
 export const letterSettings = sqliteTable('letter_settings', {
   facilityId: integer('facility_id').primaryKey().references(() => facilities.id, { onDelete: 'cascade' }),
@@ -3345,6 +3345,8 @@ export const letterSettings = sqliteTable('letter_settings', {
    * (shared/domain/letterTexts.ts); null = the original text.
    */
   careFeeTexts: text('care_fee_texts', { mode: 'json' }).$type<LetterTemplateLine[]>(),
+  /** The same for „Führungszeugnis anfordern“ (shared/domain/certificateLetter.ts); null = the original text. */
+  certificateTexts: text('certificate_texts', { mode: 'json' }).$type<LetterTemplateLine[]>(),
   updatedAt: text('updated_at'),
   updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
 })

@@ -1587,7 +1587,7 @@ export const letterSettingsSchema = z.object({
   iban: letterText, bic: letterText, extra: letterText, place: letterText, signer: letterText,
   headItems: letterItems, senderItems: letterItems, footItems: letterItems,
   margins: z.object({ top: z.number().int(), bottom: z.number().int(), left: z.number().int(), right: z.number().int() }),
-  careFeeTexts: letterLines.nullish(),
+  careFeeTexts: letterLines.nullish(), certificateTexts: letterLines.nullish(),
 })
 /** The year of the letter and, for „Beträge für diesen Zeitraum berechnen“, the period changed by hand (both or none). */
 export const careFeeDraftQuery = z.object({

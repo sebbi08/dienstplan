@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
   addLetterEntry, checkLetterEntry, editLetterEntry, finalLetter, isLetterZone, letterViews, moveLetterEntry, removeLetterEntry, resetLetterEntry,
-  restoreLetterEntry, type LetterContext, type LetterEntry, type LetterEntryView, type LetterSheetData,
+  restoreLetterEntry, type AnyLetterContext, type LetterEntry, type LetterEntryView, type LetterSheetData,
 } from '#shared/domain/letterTexts'
 import { de } from '~/locales/de'
 import LetterTextField from './LetterTextField.vue'
@@ -12,7 +12,8 @@ import LetterTextField from './LetterTextField.vue'
  * follows the values of the dialog; one changed by hand stays, and says so when the values have changed since. The rules
  * are shared/domain/letterTexts.ts.
  */
-const props = defineProps<{ context: LetterContext }>()
+/** `outdatedText`: what a text changed by hand says once the fields have changed (left out: the Bescheinigung's). */
+const props = defineProps<{ context: AnyLetterContext; outdatedText?: string }>()
 const entries = defineModel<LetterEntry[]>({ required: true })
 /** Whether the letter fits on its page. */
 const fits = defineModel<boolean>('fits', { default: true })
@@ -81,7 +82,7 @@ const highlight = (view: LetterEntryView) => (view.outdated ? 'warning' : active
       >
         <div v-if="view.outdated || (view.byHand && view.entry.template !== null)" class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p class="text-xs" :class="view.outdated ? 'font-medium text-amber-900' : 'text-gray-600'" :role="view.outdated ? 'status' : undefined">
-            {{ view.outdated ? t.outdated : t.byHand }}
+            {{ view.outdated ? outdatedText ?? t.outdated : t.byHand }}
           </p>
           <UButton
             v-if="view.entry.template !== null" class="pointer-coarse:min-h-11" size="xs" color="neutral" variant="outline" icon="i-lucide-undo-2" :label="t.reset" :aria-label="t.resetOf(labelOf(view.entry.id))"
