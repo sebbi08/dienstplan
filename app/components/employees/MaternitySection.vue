@@ -7,6 +7,7 @@ import type {
 import { de } from '~/locales/de'
 import { errorCode, errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * „Mutterschutz“ in the tab „Gesundheit“ (only with employees.sickness, never on the own page): the cases with their
@@ -205,10 +206,13 @@ const banKindLabel = (kind: EmploymentBanKind) => t.banKinds[kind]
 </script>
 
 <template>
-  <section class="space-y-4 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+  <section class="space-y-4 rounded-lg p-4" :class="RESTRICTED_TINT">
     <div class="flex flex-wrap items-start gap-3">
       <div class="min-w-0 flex-1">
-        <h2 class="font-semibold">{{ t.title }}</h2>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 class="font-semibold">{{ t.title }}</h2>
+          <VisibilityBadge right="employees.sickness" />
+        </div>
         <p class="text-sm text-gray-500">{{ t.intro }}</p>
       </div>
       <UButton v-if="data" icon="i-lucide-plus" :label="t.add" :disabled="busy" @click="openForm()" />
@@ -264,6 +268,7 @@ const banKindLabel = (kind: EmploymentBanKind) => t.banKinds[kind]
     <UModal v-model:open="formOpen" :title="editing === null ? t.add : t.editTitle">
       <template #body>
         <form class="grid gap-3" @submit.prevent="save">
+          <div><VisibilityBadge right="employees.sickness" /></div>
           <UFormField :label="t.notifiedOn" :help="t.notifiedOnHint" required>
             <DateTextInput v-model="form.notifiedOn" :label="t.notifiedOn" :max="today" required class="w-44" />
           </UFormField>

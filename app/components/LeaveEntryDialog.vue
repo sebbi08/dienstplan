@@ -8,6 +8,7 @@ import { formatDate } from '~/utils/format'
 import {
   dayModeItems, dayModeOf, leaveEditQuestion, leaveEditToast, leaveEntryToast, rangeFor, switchDayMode, type DayMode,
 } from '~/utils/leaveEntry'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * „Abwesenheit eintragen“ for one employee (employee page, „Kalender & Urlaub“): the kind (Urlaub, Sonderurlaub, ÜF,
@@ -131,14 +132,15 @@ async function save() {
             <DateTextInput v-model="form.to" :label="de.leaveEntry.to" :min="form.from || min" :max="max" class="w-full" required />
           </UFormField>
         </div>
-        <template v-if="isSpecial">
+        <div v-if="isSpecial" class="space-y-3 rounded-lg p-3" :class="RESTRICTED_TINT">
+          <VisibilityBadge right="employees.sickness" self />
           <UFormField :label="de.specialLeave.reason">
             <USelect v-model="form.reason" :items="reasonItems" class="w-full" />
           </UFormField>
           <UFormField :label="de.specialLeave.text" :help="de.specialLeave.textHint" :required="form.reason === 'other'">
             <UInput v-model="form.reasonText" :maxlength="SPECIAL_LEAVE_TEXT_MAX" class="w-full" />
           </UFormField>
-        </template>
+        </div>
         <div class="flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" :label="de.common.cancel" @click="open = false" />
           <UButton

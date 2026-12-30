@@ -59,6 +59,8 @@ const USER_ROUTES = [
   'pdf.get.ts',
   // The facility name in the header (the own facility; the Träger's switcher lists all of them).
   'facilities.get.ts',
+  // The badges „Nur Leitung und Träger“: no names, and empty for anyone but Leitung and Träger (service).
+  'visibility.get.ts',
   'my/calendar.get.ts',
   'my/requirements.get.ts',
   // The consent that colleagues see the own emergency contacts at the tablet: only the employee themselves, from the session.

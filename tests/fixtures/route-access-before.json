@@ -683,6 +683,7 @@
   "users/[id]/two-factor-reset.post.ts": ["provider"],
   "users/index.get.ts": ["provider","admin"],
   "users/index.post.ts": ["provider","admin"],
+  "visibility.get.ts": ["provider","admin","group_lead","observer"],
   "visit-documents/[id].delete.ts": ["provider","admin"],
   "visit-documents/[id].get.ts": ["provider","admin"],
   "visit-documents/[id]/file.put.ts": ["provider","admin"],

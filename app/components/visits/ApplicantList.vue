@@ -50,6 +50,7 @@ const badge = (value: ApplicantVisitListItemDto['status']) =>
 
 <template>
   <div class="space-y-3">
+    <div><VisibilityBadge right="visits.applicants.view" /></div>
     <div class="flex flex-wrap items-end gap-2">
       <UFormField :label="t.search" class="min-w-56 flex-1 sm:flex-none">
         <UInput v-model="query" icon="i-lucide-search" :placeholder="t.searchPlaceholder" class="w-full" />

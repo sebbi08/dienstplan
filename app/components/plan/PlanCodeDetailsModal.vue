@@ -4,6 +4,7 @@ import { SPECIAL_LEAVE_REASONS, SPECIAL_LEAVE_TEXT_MAX } from '#shared/domain/sp
 import type { CodeDto, EmployeeChildrenDto, EntryInput } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * Details of a full-day code before it is entered in the selected cells: „Kind krank“ asks „Welches Kind?“ (optional,
@@ -70,14 +71,15 @@ function submit() {
             <USelect v-model="childId" :items="childItems" class="w-full" />
           </UFormField>
         </template>
-        <template v-else-if="code?.key === 'special_leave'">
+        <div v-else-if="code?.key === 'special_leave'" class="space-y-3 rounded-lg p-3" :class="RESTRICTED_TINT">
+          <VisibilityBadge right="employees.sickness" self />
           <UFormField :label="de.specialLeave.reason">
             <USelect v-model="reason" :items="reasonItems" class="w-full" />
           </UFormField>
           <UFormField :label="de.specialLeave.text" :help="de.specialLeave.textHint" :required="reason === 'other'">
             <UInput v-model="reasonText" :maxlength="SPECIAL_LEAVE_TEXT_MAX" class="w-full" />
           </UFormField>
-        </template>
+        </div>
         <div class="flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" :label="de.common.cancel" @click="open = false" />
           <UButton type="submit" :label="t.enter" :disabled="loading || reasonMissing" />

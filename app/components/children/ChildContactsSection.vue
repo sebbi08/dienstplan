@@ -4,6 +4,7 @@ import { de } from '~/locales/de'
 import { contactDetailRows, orNull, phonesOf, renamesContact, telHref } from '~/utils/children'
 import { numberOrNull } from '~/utils/numberField'
 import type { RowAction } from '~/utils/rowActions'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * Contact persons (Bezugspersonen): add, change, delete and re-order (the order is kept, emergency ranks are separate;
@@ -133,11 +134,14 @@ const f = de.children.fields
             <a v-else :href="`mailto:${contact.email}`" class="break-all text-sky-700 hover:underline">{{ contact.email }}</a>
           </p>
           <p v-if="contact.note" class="whitespace-pre-line text-gray-600">{{ contact.note }}</p>
-          <dl v-if="contactDetailRows(contact).length" class="flex flex-wrap gap-x-4 gap-y-1">
-            <div v-for="row in contactDetailRows(contact)" :key="row.label">
-              <dt class="inline text-xs text-gray-500">{{ row.label }}:</dt>&nbsp;<dd class="inline">{{ row.value }}</dd>
-            </div>
-          </dl>
+          <div v-if="contactDetailRows(contact).length" class="space-y-1 rounded-md px-2 py-1.5" :class="RESTRICTED_TINT">
+            <VisibilityBadge right="children.manage" />
+            <dl class="flex flex-wrap gap-x-4 gap-y-1">
+              <div v-for="row in contactDetailRows(contact)" :key="row.label">
+                <dt class="inline text-xs text-gray-500">{{ row.label }}:</dt>&nbsp;<dd class="inline">{{ row.value }}</dd>
+              </div>
+            </dl>
+          </div>
         </div>
         <div v-if="child.canEdit" class="flex items-center gap-1">
           <!-- ▲/▼ only after „Reihenfolge ändern“; on phones „Löschen“ sits in „⋯“. -->
@@ -178,8 +182,10 @@ const f = de.children.fields
             <UTextarea v-model="form.contactBanNote" :rows="2" maxlength="500" class="w-full" required />
           </UFormField>
           <UFormField :label="f.note" class="sm:col-span-2"><UTextarea v-model="form.note" :rows="2" maxlength="1000" class="w-full" /></UFormField>
-          <fieldset v-if="showDetails" class="grid gap-3 rounded-lg bg-gray-50 p-3 ring-1 ring-gray-200 sm:col-span-2 sm:grid-cols-2">
-            <legend class="float-left mb-1 w-full text-sm font-medium sm:col-span-2">{{ de.children.restrictedTitle }}</legend>
+          <fieldset v-if="showDetails" class="grid gap-3 rounded-lg p-3 sm:col-span-2 sm:grid-cols-2" :class="RESTRICTED_TINT">
+            <legend class="float-left mb-1 flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium sm:col-span-2">
+              {{ de.children.restrictedTitle }} <VisibilityBadge right="children.manage" />
+            </legend>
             <p class="clear-both text-xs text-gray-500 sm:col-span-2">{{ de.children.restrictedHint }}</p>
             <UFormField :label="f.salutation">
               <UInput v-model="form.salutation" maxlength="50" autocomplete="off" list="contact-salutations" class="w-full" />

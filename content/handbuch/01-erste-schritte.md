@@ -102,7 +102,8 @@ unten im Kasten unter **„Weitere Dateien im Fach“** – mit **„Einem Pflic
 Arbeitsvertrag) behält seine Knöpfe und **Öffnen** an der Zeile, hat aber keine Dateizeilen im Kasten; seine Datei steht
 in seinem Fach im Abschnitt „Personalakte“ weiter unten.
 
-Im Reiter **Stammdaten** stehen unter „Persönliche Daten“ auch **Vorname**, **Nachname** und **Geschlecht**. Vorname und
+Im Reiter **Stammdaten** stehen auch **Vorname** und **Nachname**, darunter im hellgelben Kasten „Persönliche Daten“ das
+**Geschlecht**, die Anschrift, Telefon und E-Mail. Vorname und
 Nachname sind aus dem Namen vorbelegt (getrennt am letzten Leerzeichen) – prüf sie einmal, zum Beispiel bei
 Doppelnamen. Der Name oben bleibt der, der überall angezeigt wird. Änderst du den Namen, ziehen Vorname und Nachname
 mit, solange du sie nicht von Hand geändert hast.

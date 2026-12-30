@@ -4,6 +4,7 @@ import type { SickYearRowDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * „Krankheitstage“ in the tab „Gesundheit“ (only with employees.sickness, never on the own page): the person's sick
@@ -34,9 +35,10 @@ const period = (range: { from: string; to: string; days: number }) =>
 </script>
 
 <template>
-  <section class="space-y-2 rounded-lg bg-white p-4 text-sm ring-1 ring-gray-200">
+  <section class="space-y-2 rounded-lg p-4 text-sm" :class="RESTRICTED_TINT">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <h2 class="font-semibold">{{ t.title }}</h2>
+      <VisibilityBadge right="employees.sickness" self />
       <YearNav v-model="year" />
       <NuxtLink :to="{ path: '/admin/employees/sick-days', query: { year } }" class="text-xs text-sky-700 hover:underline sm:ml-auto">
         {{ t.allStaff }}

@@ -24,13 +24,14 @@ const staffTabs = useStaffAreaTabs()
     <AreaTabs :tabs="staffTabs" />
     <div class="flex flex-wrap items-center gap-3">
       <h1 class="text-2xl font-semibold">{{ de.sickDays.title }}</h1>
+      <VisibilityBadge right="employees.sickness" self />
       <YearNav v-model="year" />
       <UButton
         class="ml-auto" color="neutral" variant="outline" icon="i-lucide-printer" :label="de.year.print"
         :to="`/admin/print/sick-days/${year}`" target="_blank"
       />
     </div>
-    <p class="text-sm text-gray-500">{{ de.year.adminOnly }} {{ de.sickDays.hint }}</p>
+    <p class="text-sm text-gray-500">{{ de.sickDays.hint }}</p>
     <div class="rounded-lg bg-white ring-1 ring-gray-200">
       <CalendarSickYearTable :rows="rows ?? []" />
     </div>

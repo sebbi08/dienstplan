@@ -118,6 +118,14 @@ export const de = {
     // Checked as soon as a file is chosen (the server checks the same before it reads the upload).
     fileTooLarge: (size: string, max: number) => `Die Datei ist zu groß (${size} MB). Erlaubt sind höchstens ${max} MB.`,
   },
+  /** The badge at data only some see (VisibilityBadge); `withSelf` for data the person concerned sees too. */
+  visibility: {
+    only: { provider: 'Nur Träger', leaders: 'Nur Leitung und Träger', permission: 'Nur mit Berechtigung' },
+    withSelf: {
+      provider: 'Nur Träger und die Person selbst', leaders: 'Nur Leitung, Träger und die Person selbst',
+      permission: 'Nur mit Berechtigung und die Person selbst',
+    },
+  },
   nav: {
     plan: 'Dienstplan', myPlan: 'Mein Dienstplan', myLeave: 'Mein Urlaub', myRequirements: 'Meine Pflichttermine', myTalks: 'Meine Gespräche', myAccidents: 'Meine Unfälle', myEmergencyContacts: 'Meine Notfallkontakte', mySign: 'Zu unterschreiben', employees: 'Mitarbeitende',
     closures: 'Schließzeiten', users: 'Benutzer', rights: 'Rechte und Rollen',
@@ -457,7 +465,7 @@ export const de = {
     lateSummary: (count: number, minutes: number) => `${count}× zu spät, zusammen ${minutes} Min.`,
     earlySummary: (count: number, minutes: number) => `${count}× früher gegangen, zusammen ${minutes} Min.`,
     marksTitle: 'Zu spät und früher gegangen', marksTolerance: (minutes: number) => `Kulanz: ${minutes} Min.`,
-    marksHint: (minutes: number) => `Kulanz: ${minutes} Min. (Einstellungen → Zeiterfassung). Nur für Leitung und Träger sichtbar.`,
+    marksHint: (minutes: number) => `Kulanz: ${minutes} Min. (Einstellungen → Zeiterfassung).`,
     // „Flexible Arbeitszeit“: the stamped time counted on top of a free day (Urlaub, ÜF, Schließtag, Feiertag).
     extraWorked: (duration: string) => `zusätzlich gearbeitet: ${duration}`,
     // „An einem Urlaubstag gestempelt“ (server/services/vacationStamps.ts) and what was done about it.
@@ -481,7 +489,7 @@ export const de = {
   },
   earlyClosures: {
     title: 'Frühere Schließungen', date: 'Datum', closedFrom: 'Geschlossen ab', reason: 'Begründung',
-    reasonPlaceholder: 'z. B. Personalausfall durch Krankheit', hint: 'Nur für die Leitung sichtbar. Die Einträge ändern keine Arbeitszeiten.',
+    reasonPlaceholder: 'z. B. Personalausfall durch Krankheit', hint: 'Die Einträge ändern keine Arbeitszeiten.',
     create: 'Frühere Schließung eintragen', edit: 'Eintrag ändern', empty: 'In diesem Jahr ist keine frühere Schließung eingetragen.',
     confirmDelete: 'Diesen Eintrag löschen?', print: 'Drucken', printTitle: (year: number) => `Frühere Schließungen ${year}`,
     count: (count: number) => (count === 1 ? '1 Tag' : `${count} Tage`),
@@ -1346,7 +1354,7 @@ export const de = {
     reason: 'Begründung',
     reasonNone: 'ohne Begründung',
     text: 'Begründung (Freitext)',
-    textHint: 'Bei „Sonstiges“ bitte angeben, sonst freiwillig. Das sehen nur die Leitung, der Träger und die Person selbst.',
+    textHint: 'Bei „Sonstiges“ bitte angeben, sonst freiwillig.',
     reasons: {
       birth: 'Niederkunft der Ehefrau/Lebenspartnerin (1 Tag)',
       death: 'Tod von Ehegatte/Lebenspartner, Kind oder Elternteil (2 Tage)',
@@ -1570,7 +1578,7 @@ export const de = {
     myTitle: 'Meine Notfallkontakte',
     myHint: 'Wen die Kita anruft, wenn dir im Dienst etwas passiert. Der erste Kontakt wird zuerst angerufen. Du kannst sie hier selbst eintragen, ändern und sortieren. Leitung und Träger sehen sie und können sie ebenfalls ändern.',
     myNone: 'Du hast noch keine Notfallkontakte eingetragen.',
-    myNoteHint: 'Den Hinweis sehen nur Leitung und Träger – am Kita-Tablet erscheint er nie.',
+    myNoteHint: 'Am Kita-Tablet erscheint der Hinweis nie.',
     lastChanged: (by: string, at: string) => `zuletzt geändert von ${by} am ${at}`,
     history: 'Änderungen',
     historyHint: 'Wer die Notfallkontakte wann geändert hat (die neuesten 50).',
@@ -1721,13 +1729,13 @@ export const de = {
     invalid: personnelInvalid,
     // Tab „Stammdaten“: personal data (employees.personal) and the sensitive block (employees.sensitive).
     personalTitle: 'Persönliche Daten',
-    personalHint: 'Sehen und ändern können das nur Berechtigte (voreingestellt Leitung und Träger). Mitarbeitende sehen es nirgends, auch nicht die eigenen Daten.',
+    personalHint: 'Die Person selbst sieht davon nur die Anschrift: Sie ist in einer eigenen Unfallanzeige vorausgefüllt.',
     street: 'Straße und Hausnummer', postalCode: 'PLZ', city: 'Ort', phone: 'Telefon', email: 'E-Mail',
     firstName: 'Vorname', lastName: 'Nachname', gender: 'Geschlecht',
     namePartsHint: 'Aus dem Namen oben vorbelegt (getrennt am letzten Leerzeichen) – bitte einmal prüfen, z. B. bei Doppelnamen. Der Name oben wird überall angezeigt. Ändert sich der Name, ziehen Vorname und Nachname mit, solange sie nicht von Hand geändert wurden.',
     namePartsMismatch: 'Vorname oder Nachname passen nicht mehr zum Namen oben – bitte prüfen (z. B. nach einer Namensänderung).',
     sensitiveTitle: 'Staatsangehörigkeit und Schwerbehinderung',
-    sensitiveHint: 'Besonders schützenswert: Sehen und ändern kann das nur der Träger (oder wem er das Recht gibt).',
+    sensitiveHint: 'Besonders schützenswert. Auch die Person selbst sieht es in der App nicht.',
     nationality: 'Staatsangehörigkeit', disability: 'Schwerbehinderung', disabilityDegree: 'Grad der Behinderung',
     disabilityYes: 'ja', disabilityNo: 'nein',
     disabilityDegreeNone: '–', disabilityEqual: 'gleichgestellt', disabilityUntil: 'gültig bis',
@@ -1736,7 +1744,7 @@ export const de = {
     // „Lohn und Steuer“ in the tab „Vertrag & Lohn“ (employees.payroll).
     payroll: {
       title: 'Lohn und Steuer',
-      hint: 'Nur für den Träger (oder wem er das Recht gibt). Steuer-ID, Steuerklasse, Sozialversicherungsnummer, IBAN und Konfession sind verdeckt, bis du „anzeigen“ wählst.',
+      hint: 'Steuer-ID, Steuerklasse, Sozialversicherungsnummer, IBAN und Konfession sind verdeckt, bis du „anzeigen“ wählst. Die Person selbst sieht davon nur die Krankenkasse: Sie ist in einer eigenen Unfallanzeige vorausgefüllt.',
       taxId: 'Steuer-ID', taxClass: 'Steuerklasse', svNumber: 'Sozialversicherungsnummer', healthInsurer: 'Krankenkasse',
       iban: 'IBAN', accountHolder: 'Kontoinhaber', denomination: 'Konfession (Kirchensteuer)',
       taxClassNone: '–', empty: '–', none: 'Noch keine Angaben.',
@@ -2677,10 +2685,10 @@ export const de = {
     },
     relations: ['Mutter', 'Vater', 'Oma', 'Opa', 'Tante', 'Onkel', 'Nachbar/in'],
     // Stammdaten, Bezugspersonen: what only Leitung and Träger see (the server sends it to nobody else), and the suggestions.
-    restrictedTitle: 'Nur für Leitung und Träger',
-    restrictedHint: 'Diese freiwilligen Angaben sehen nur Leitung und Träger im Büro, nie das Tablet.',
+    restrictedTitle: 'Weitere freiwillige Angaben',
+    restrictedHint: 'Nur im Büro zu sehen, nie am Tablet.',
     livesWithHint: 'z. B. bei wem ihr Kind wohnt.',
-    familyHint: 'Freiwillig. Sehen nur Leitung und Träger im Büro. Wer sorgeberechtigt ist und abholen darf, steht bei den Bezugspersonen.',
+    familyHint: 'Freiwillig. Nur im Büro zu sehen, nie am Tablet. Wer sorgeberechtigt ist und abholen darf, steht bei den Bezugspersonen.',
     parentFromAbroadChoices: { yes: 'ja', no: 'nein', open: 'keine Angabe' },
     contactAddressHint: 'Leer heißt: nicht erfasst.',
     salutations: ['Frau', 'Herr'],
@@ -3282,8 +3290,7 @@ export const de = {
     section: 'Elterngespräche', add: 'Gespräch eintragen', edit: 'Ändern', editTitle: 'Gespräch ändern',
     none: 'Noch keine Elterngespräche eingetragen.', planned: 'geplant',
     date: 'Datum', start: 'Uhrzeit von', end: 'bis', endHint: 'freiwillig', kind: 'Art', participants: 'Teilnehmer',
-    participantsPlaceholder: 'z. B. Mama, Papa, Frau Weber', note: 'Notiz', noteHint: 'Vertraulich: nur Leitung und Träger sehen die Notiz.',
-    confidential: 'vertraulich',
+    participantsPlaceholder: 'z. B. Mama, Papa, Frau Weber', note: 'Notiz',
     startRequired: 'Bitte die Uhrzeit angeben, zu der das Gespräch beginnt.',
     createdBy: (name: string, date: string) => `eingetragen von ${name} am ${date}`,
     updatedBy: (name: string, date: string) => `geändert von ${name} am ${date}`,
@@ -4736,7 +4743,7 @@ export const de = {
   /** BEM – Betriebliches Eingliederungsmanagement (§ 167 Abs. 2 SGB IX): employee page („Gesundheit“), print, settings. */
   bem: {
     title: 'BEM (Betriebliches Eingliederungsmanagement)',
-    intro: 'Wer innerhalb eines Jahres länger als 6 Wochen ununterbrochen oder wiederholt arbeitsunfähig oder teilweise arbeitsunfähig war, bekommt ein BEM angeboten (§ 167 Abs. 2 SGB IX). Diesen Bereich sehen nur Leitung und Träger, nie die Person selbst.',
+    intro: 'Wer innerhalb eines Jahres länger als 6 Wochen ununterbrochen oder wiederholt arbeitsunfähig oder teilweise arbeitsunfähig war, bekommt ein BEM angeboten (§ 167 Abs. 2 SGB IX). Die Person selbst sieht diesen Bereich nie.',
     introMore: 'Maßgeblich ist die Fassung seit 30.07.2026. Teilweise Arbeitsunfähigkeit gibt es erst ab 01.01.2028 – bis dahin zählt die App nur „Krank“. Die Teilnahme ist freiwillig.',
     sickDays: (days: number, limit: number) => `Krankheitstage letzte 12 Monate: ${days} von ${limit}`,
     sickDaysHint: (workdays: number) => `Gezählt werden Arbeitstage mit „Krank“ und einer längeren Abwesenheit Langzeitkrank oder Kur/Reha (nicht „Kind krank“, nicht „im Dienst erkrankt“). Mehr als 6 Wochen sind mehr als 6 × ${workdays} Arbeitstage.`,
@@ -5186,8 +5193,8 @@ export const de = {
    */
   longAbsence: {
     title: 'Längere Abwesenheit',
-    intro: 'Wer länger fehlt, steht in dieser Zeit nicht im Dienstplan. Krankheitstage zählen von selbst. Gesundheitsdaten: nur für Leitung und Träger sichtbar.',
-    introMore: 'Langzeitkrank und Kur/Reha zählen an jedem Arbeitstag der Person genau wie ein ganztägiger Eintrag „Krank“ (ohne Feiertage, auch in Schließzeiten) – für das Stundenkonto, die Krankheitstage und das BEM. Ein einzelner Eintrag „Krank“ im Zeitraum zählt nicht doppelt. Urlaub wird an diesen Tagen nicht verbraucht (§ 9 BUrlG): Schließzeiten buchen dort keinen Urlaub, und schon eingetragener Urlaub zählt nicht als genommen. Sonstiges (z. B. Sabbatical) ist unbezahlt: keine Soll-Stunden.\nWährend jeder längeren Abwesenheit (auch Mutterschutz und Elternzeit) bucht eine Schließzeit keinen Urlaub. Im Dienstplan hält nur ein eingetragener Dienst die Person im Monat – Urlaub, Schließtage oder eine Fortbildung nicht; sie stehen hier bei der Abwesenheit.\nMutterschutz/Beschäftigungsverbot und Elternzeit werden hier nicht noch einmal eingetragen: Sie kommen aus „Mutterschutz“ (sobald die Schutzfristen im Dienstplan eingetragen sind) und „Elternzeit“ und werden dort geändert.\nIm Dienstplan steht unten nur „Längere Abwesenheit: N Personen“ – sichtbar nur für die, die den Dienstplan bearbeiten; den Grund sehen nur Leitung und Träger, alle anderen sehen „abwesend“. 2 Wochen vor einem bekannten Ende erinnert die App an die Rückkehr.',
+    intro: 'Wer länger fehlt, steht in dieser Zeit nicht im Dienstplan. Krankheitstage zählen von selbst. Gesundheitsdaten: Den Grund erfahren andere nicht.',
+    introMore: 'Langzeitkrank und Kur/Reha zählen an jedem Arbeitstag der Person genau wie ein ganztägiger Eintrag „Krank“ (ohne Feiertage, auch in Schließzeiten) – für das Stundenkonto, die Krankheitstage und das BEM. Ein einzelner Eintrag „Krank“ im Zeitraum zählt nicht doppelt. Urlaub wird an diesen Tagen nicht verbraucht (§ 9 BUrlG): Schließzeiten buchen dort keinen Urlaub, und schon eingetragener Urlaub zählt nicht als genommen. Sonstiges (z. B. Sabbatical) ist unbezahlt: keine Soll-Stunden.\nWährend jeder längeren Abwesenheit (auch Mutterschutz und Elternzeit) bucht eine Schließzeit keinen Urlaub. Im Dienstplan hält nur ein eingetragener Dienst die Person im Monat – Urlaub, Schließtage oder eine Fortbildung nicht; sie stehen hier bei der Abwesenheit.\nMutterschutz/Beschäftigungsverbot und Elternzeit werden hier nicht noch einmal eingetragen: Sie kommen aus „Mutterschutz“ (sobald die Schutzfristen im Dienstplan eingetragen sind) und „Elternzeit“ und werden dort geändert.\nIm Dienstplan steht unten nur „Längere Abwesenheit: N Personen“ – sichtbar nur für die, die den Dienstplan bearbeiten; den Grund sieht nur, wer Gesundheitsdaten sehen darf, alle anderen sehen „abwesend“. 2 Wochen vor einem bekannten Ende erinnert die App an die Rückkehr.',
     loading: 'Lädt …',
     none: 'Keine längere Abwesenheit eingetragen.',
     add: 'Längere Abwesenheit eintragen',
@@ -5282,7 +5289,7 @@ export const de = {
   /** Mutterschutz (MuSchG): the section of the employee page (employees.sickness, never on the own page). */
   maternity: {
     title: 'Mutterschutz',
-    intro: 'Schwangerschaft, Schutzfristen, Beschäftigungsverbot und Stillzeit (MuSchG). Gesundheitsdaten: nur für Leitung und Träger sichtbar.',
+    intro: 'Schwangerschaft, Schutzfristen, Beschäftigungsverbot und Stillzeit (MuSchG). Gesundheitsdaten: Die Person selbst sieht hiervon nur die Tage, die im Dienstplan eingetragen sind.',
     loading: 'Lädt …',
     none: 'Kein Mutterschutz eingetragen.',
     add: 'Mutterschutz eintragen',

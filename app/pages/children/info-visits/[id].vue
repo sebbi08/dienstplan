@@ -123,6 +123,7 @@ const childNamed = computed(() => form.childFirstName.trim() !== '' && form.chil
     <template v-else>
       <div class="flex flex-wrap items-center gap-2">
         <h1 class="text-2xl font-semibold">{{ infoVisitName(visit) }}</h1>
+        <VisibilityBadge right="visits.manage" />
         <span class="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{{ t.infoStatus[visit.status] }}</span>
         <span class="text-xs text-gray-500">{{ t.lastChanged(visit.updatedBy, formatDateTime(visit.updatedAt)) }}</span>
       </div>

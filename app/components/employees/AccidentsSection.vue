@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { de } from '~/locales/de'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * „Unfälle“ of the personnel file (tab „Gesundheit“, Leitung/Träger with accidents.manage): the employee's accident reports
@@ -14,9 +15,12 @@ watch(() => props.active, (active) => {
 </script>
 
 <template>
-  <section class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+  <section class="space-y-3 rounded-lg p-4" :class="RESTRICTED_TINT">
     <div>
-      <h2 class="font-semibold">{{ de.accidents.section }}</h2>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h2 class="font-semibold">{{ de.accidents.section }}</h2>
+        <VisibilityBadge right="accidents.manage" self />
+      </div>
       <p class="text-sm text-gray-500">{{ de.accidents.employeeHint }}</p>
     </div>
     <AccidentsAccidentList

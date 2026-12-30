@@ -56,7 +56,7 @@ const rows = computed(() => [
 </script>
 
 <template>
-  <ChildrenChildSection v-model:editing="editing" :title="de.children.sections.family" :stamp="family.stamp" :can-edit="child.canEdit">
+  <ChildrenChildSection v-model:editing="editing" :title="de.children.sections.family" :stamp="family.stamp" :can-edit="child.canEdit" right="children.manage">
     <p class="text-xs text-gray-500">{{ de.children.familyHint }}</p>
     <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
       <div v-for="row in rows" :key="row.label" :class="row.wide ? 'sm:col-span-2' : ''">

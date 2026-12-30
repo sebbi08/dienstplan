@@ -9,6 +9,7 @@ import type { EmployeeContractDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
 import { askRecognitionYear, contractSummary, levelYearsNote, payGroupLabel } from '~/utils/contract'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * Contract data of one employee (TVöD SuE): editable by the Träger, read-only for the Leitung when shared. The
@@ -116,8 +117,11 @@ function save() {
 </script>
 
 <template>
-  <section class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
-    <h2 class="font-semibold">{{ de.contract.title }}</h2>
+  <section class="space-y-3 rounded-lg p-4" :class="RESTRICTED_TINT">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <h2 class="font-semibold">{{ de.contract.title }}</h2>
+      <VisibilityBadge right="employees.contractView" self />
+    </div>
     <p v-if="!editable" class="text-sm">{{ contractSummary(contract, todayIso()) || de.contract.empty }}</p>
     <form v-else class="grid gap-3 sm:grid-cols-4 sm:items-start" @submit.prevent="save">
       <UFormField :label="de.contract.personnelNumber">

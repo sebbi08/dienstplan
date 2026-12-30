@@ -5,6 +5,7 @@ import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { periodText } from '~/utils/longAbsence'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * „Längere Abwesenheit“ in the tab „Gesundheit“ (only with employees.sickness, never on the own page): Langzeitkrank,
@@ -135,10 +136,13 @@ async function remove(item: LongAbsenceDto) {
 </script>
 
 <template>
-  <section class="space-y-4 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+  <section class="space-y-4 rounded-lg p-4" :class="RESTRICTED_TINT">
     <div class="flex flex-wrap items-start gap-3">
       <div class="min-w-0 flex-1 basis-64">
-        <h2 class="font-semibold">{{ t.title }}</h2>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 class="font-semibold">{{ t.title }}</h2>
+          <VisibilityBadge :right="['employees.sickness', 'plan.edit']" self />
+        </div>
         <MoreHint class="text-sm text-gray-500" :text="t.intro" :more="t.introMore" />
       </div>
       <UButton v-if="data" icon="i-lucide-plus" :label="t.add" :disabled="busy" @click="openForm()" />
@@ -240,6 +244,7 @@ async function remove(item: LongAbsenceDto) {
     <UModal v-model:open="formOpen" :title="editing === null ? t.add : t.editTitle">
       <template #body>
         <form class="grid gap-3" @submit.prevent="save">
+          <div><VisibilityBadge :right="['employees.sickness', 'plan.edit']" self /></div>
           <UFormField :label="t.reason" :help="t.reasonHints[form.reason]" required>
             <USelect v-model="form.reason" :items="reasonItems" class="w-full sm:w-72" />
           </UFormField>

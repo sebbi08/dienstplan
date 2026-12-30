@@ -6,6 +6,7 @@ import { de } from '~/locales/de'
 import { errorCode } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { templatePickerItems } from '~/utils/forms'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * „Elterngespräche“ in the record: the meetings newest first (planned ones marked), and for whoever may edit the record
@@ -202,10 +203,10 @@ function stamp(meeting: ParentMeetingDto): string {
             <span class="font-medium">{{ headline(meeting) }}</span>
             <span v-if="meeting.planned" class="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800">{{ m.planned }}</span>
           </div>
-          <p v-if="meeting.note" class="flex gap-1.5 whitespace-pre-line text-gray-600">
-            <UIcon name="i-lucide-lock" class="mt-0.5 size-4 shrink-0 text-gray-400" role="img" :aria-label="m.confidential" />
-            <span>{{ meeting.note }}</span>
-          </p>
+          <div v-if="meeting.note" class="space-y-1 rounded-md px-2 py-1.5" :class="RESTRICTED_TINT">
+            <VisibilityBadge right="children.manage" />
+            <p class="whitespace-pre-line text-gray-700">{{ meeting.note }}</p>
+          </div>
           <p class="text-xs text-gray-500">{{ stamp(meeting) }}</p>
         </div>
         <UButton
@@ -239,9 +240,12 @@ function stamp(meeting: ParentMeetingDto): string {
           <UFormField :label="m.participants" class="sm:col-span-2">
             <UInput v-model="form.participants" maxlength="200" size="lg" :placeholder="m.participantsPlaceholder" class="w-full" />
           </UFormField>
-          <UFormField v-if="isManager" :label="m.note" :help="m.noteHint" class="sm:col-span-2">
-            <UTextarea v-model="form.note" :rows="3" maxlength="2000" class="w-full" />
-          </UFormField>
+          <div v-if="isManager" class="space-y-2 rounded-lg p-3 sm:col-span-2" :class="RESTRICTED_TINT">
+            <VisibilityBadge right="children.manage" />
+            <UFormField :label="m.note">
+              <UTextarea v-model="form.note" :rows="3" maxlength="2000" class="w-full" />
+            </UFormField>
+          </div>
           <p v-if="error" class="text-sm text-red-600 sm:col-span-2" role="alert">{{ error }}</p>
           <div class="flex gap-2 sm:col-span-2">
             <UButton type="submit" class="min-h-11" :label="de.common.save" :loading="busy" :disabled="busy" />

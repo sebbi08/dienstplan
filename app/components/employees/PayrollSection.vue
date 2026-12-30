@@ -6,6 +6,7 @@ import {
   MASKED_PAYROLL, fieldErrorOf, formatIban, payrollDisplay, payrollFieldsOf, payrollFormChanged, payrollInput,
   type FieldErrorCode, type PayrollFields, type PayrollKey,
 } from '~/utils/personnel'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * „Lohn und Steuer“ in the tab „Vertrag & Lohn“ (employees.payroll; the page mounts it only then). The values are
@@ -79,9 +80,10 @@ const loadError = computed(() => (error.value ? errorMessage(error.value) : null
 </script>
 
 <template>
-  <section class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+  <section class="space-y-3 rounded-lg p-4" :class="RESTRICTED_TINT">
     <div class="flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">{{ t.title }}</h2>
+      <VisibilityBadge right="employees.payroll" self />
       <div v-if="payroll && !editing" class="ml-auto flex flex-wrap gap-2">
         <UButton
           v-if="maskable.length" size="xs" color="neutral" variant="outline" :icon="allShown ? 'i-lucide-eye-off' : 'i-lucide-eye'"

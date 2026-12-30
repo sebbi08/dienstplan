@@ -4,6 +4,7 @@ import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { telHref } from '~/utils/children'
 import { formatDateTime } from '~/utils/format'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * An employee's emergency contacts: add, change, delete and re-order; the first contact is called first. The same
@@ -104,7 +105,10 @@ const phones = (contact: EmergencyContactDto) => [
               <span class="text-xs text-gray-500">{{ phone.label }}:</span> {{ phone.number }}
             </a>
           </div>
-          <p v-if="contact.note" class="whitespace-pre-line text-gray-600">{{ contact.note }}</p>
+          <div v-if="contact.note" class="space-y-1 rounded-md px-2 py-1.5" :class="RESTRICTED_TINT">
+            <VisibilityBadge right="employees.view" self />
+            <p class="whitespace-pre-line text-gray-700">{{ contact.note }}</p>
+          </div>
           <p v-if="contact.updatedAt && contact.updatedByName" class="text-xs text-gray-400">
             {{ t.lastChanged(contact.updatedByName, formatDateTime(contact.updatedAt)) }}
           </p>
@@ -143,9 +147,12 @@ const phones = (contact: EmergencyContactDto) => [
           </UFormField>
           <UFormField :label="t.fields.phone" required><UInput v-model="form.phone" type="tel" maxlength="50" class="w-full" required /></UFormField>
           <UFormField :label="t.fields.phone2"><UInput v-model="form.phone2" type="tel" maxlength="50" class="w-full" /></UFormField>
-          <UFormField :label="t.fields.note" :help="own ? t.myNoteHint : undefined" class="sm:col-span-2">
-            <UTextarea v-model="form.note" :rows="2" maxlength="500" :placeholder="t.notePlaceholder" class="w-full" />
-          </UFormField>
+          <div class="space-y-2 rounded-lg p-3 sm:col-span-2" :class="RESTRICTED_TINT">
+            <VisibilityBadge right="employees.view" self />
+            <UFormField :label="t.fields.note" :help="own ? t.myNoteHint : undefined">
+              <UTextarea v-model="form.note" :rows="2" maxlength="500" :placeholder="t.notePlaceholder" class="w-full" />
+            </UFormField>
+          </div>
           <div class="flex gap-2 sm:col-span-2">
             <UButton type="submit" :label="de.common.save" :loading="busy" :disabled="busy" />
             <UButton type="button" color="neutral" variant="ghost" :label="de.common.cancel" @click="open = false" />

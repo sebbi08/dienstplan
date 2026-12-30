@@ -115,7 +115,7 @@ Tipp springt zum Abschnitt.
   allen Kindern, bis jemand etwas wählt). Danach richtet sich die Betreuungskosten-Bescheinigung („Ihre Tochter“,
   „Ihren Sohn“, „Ihr Kind“).
 - **Freiwillige Angaben in den Stammdaten:** **Familiensprache** (auch eine zweite) und **Stadtteil** sehen alle, die die
-  Stammdaten sehen. Im Kasten **„Nur für Leitung und Träger“** stehen Geburtsort, Herkunftsland, Staatsangehörigkeit
+  Stammdaten sehen. Im hellgelben Kasten **„Weitere freiwillige Angaben“** stehen Geburtsort, Herkunftsland, Staatsangehörigkeit
   (auch eine zweite), Konfession, „Wohnhaft“ (z. B. bei wem das Kind wohnt), „Angemeldet am“ und der Kommentar zum
   Betreuungswunsch.
 - **Schulbezirk:** Ist eine Straßenliste hinterlegt, füllt die App das Feld nach der Adresse aus. Trägst du selbst etwas
@@ -123,7 +123,8 @@ Tipp springt zum Abschnitt.
 - **Familie:** Hier stehen **„Eltern sind“** (z. B. verheiratet oder getrennt lebend), die Geschwister, ob ein Elternteil
   aus dem Ausland stammt, und ein Kommentar. Das sind nur Angaben: Wer das Sorgerecht hat und wer abholen darf, trägst du
   bei den **Bezugspersonen** ein.
-- **Wer sieht das?** Den Kasten „Nur für Leitung und Träger“, den Abschnitt „Familie“ und Anrede, Anschrift, Beruf usw.
+- **Wer sieht das?** Was hellgelb ist und ein **Schloss** trägt, sehen nicht alle: Auf dem Schild steht, wer (siehe
+  [„Das Schloss“](#das-schloss-an-hellgelben-angaben)). Den Kasten „Weitere freiwillige Angaben“, den Abschnitt „Familie“ und Anrede, Anschrift, Beruf usw.
   der Bezugspersonen sehen nur Leitung und Träger im Büro, nie das Tablet – und wem der Träger unter „Rechte und Rollen“ den
   Schalter „verwalten (Abmelden, Belegung, Archiv, Vormerkungen, Staatsangehörigkeit, Familie …)“ zusätzlich gegeben hat.
 - **Bankdaten:** Zahlweg, Kontoinhaber, IBAN, Bank, Debitorennummer und Mandat. Mit **„Bankdaten öffnen“** siehst du sie,

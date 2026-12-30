@@ -8,6 +8,7 @@ import type { BemProcessDto, BemStepDto, EmployeeBemDto } from '#shared/types/ap
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * „BEM“ in the tab „Gesundheit“ (only with employees.sickness, never on the own page): the line „Krankheitstage letzte
@@ -32,7 +33,7 @@ onMounted(() => {
 const loadError = computed(() => (error.value ? errorMessage(error.value) : null))
 const level = computed(() => (data.value ? bemSickLevel(data.value.sickDays.days, data.value.sickDays.limit) : 'ok'))
 const levelClass = computed(() => ({
-  ok: 'bg-gray-50 text-gray-800', warn: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200', over: 'bg-red-50 text-red-800 ring-1 ring-red-200',
+  ok: 'bg-white text-gray-800', warn: 'bg-amber-100 text-amber-900 ring-1 ring-amber-300', over: 'bg-red-50 text-red-800 ring-1 ring-red-200',
 }[level.value]))
 const open = computed(() => data.value?.open ?? null)
 const today = todayIso()
@@ -122,9 +123,12 @@ const stepLabel = (item: BemStepDto) => (item.kind === 'measure' && item.status 
 </script>
 
 <template>
-  <section class="space-y-4 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+  <section class="space-y-4 rounded-lg p-4" :class="RESTRICTED_TINT">
     <div>
-      <h2 class="font-semibold">{{ t.title }}</h2>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h2 class="font-semibold">{{ t.title }}</h2>
+        <VisibilityBadge right="employees.sickness" />
+      </div>
       <MoreHint class="text-sm text-gray-500" :text="t.intro" :more="t.introMore" />
     </div>
     <UAlert v-if="loadError" color="error" variant="soft" :title="loadError" />

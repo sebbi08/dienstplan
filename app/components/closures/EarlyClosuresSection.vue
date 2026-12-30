@@ -52,6 +52,7 @@ async function remove(closure: EarlyClosureDto) {
   <section class="space-y-4">
     <div class="flex flex-wrap items-center gap-3">
       <h2 class="text-xl font-semibold">{{ de.earlyClosures.title }} {{ year }}</h2>
+      <VisibilityBadge right="closures.manage" />
       <UButton
         class="ml-auto" color="neutral" variant="outline" icon="i-lucide-printer" :label="de.earlyClosures.print"
         :to="`/admin/print/early-closures/${year}`" target="_blank"
@@ -81,7 +82,10 @@ async function remove(closure: EarlyClosureDto) {
     </table>
 
     <form class="grid gap-3 rounded-lg bg-white p-4 ring-1 ring-gray-200 sm:grid-cols-4 sm:items-end" @submit.prevent="save">
-      <h2 class="font-semibold sm:col-span-4">{{ form.id ? de.earlyClosures.edit : de.earlyClosures.create }}</h2>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 sm:col-span-4">
+        <h2 class="font-semibold">{{ form.id ? de.earlyClosures.edit : de.earlyClosures.create }}</h2>
+        <VisibilityBadge right="closures.manage" />
+      </div>
       <UFormField :label="de.earlyClosures.date"><DateTextInput v-model="form.date" :label="de.earlyClosures.date" class="w-full" required /></UFormField>
       <UFormField :label="de.earlyClosures.closedFrom"><TimeInput v-model="form.closedFrom" any-minute /></UFormField>
       <UFormField :label="de.earlyClosures.reason" class="sm:col-span-2">

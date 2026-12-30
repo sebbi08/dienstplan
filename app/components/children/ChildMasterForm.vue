@@ -11,6 +11,7 @@ import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 import { districtField } from '~/utils/schoolDistricts'
 import { automaticSchoolStart, openSchoolStart, resyncSchoolStart, schoolStartToSave, type SchoolStartInput } from '~/utils/schoolStartForm'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * Master data (Stammdaten): the section of the record, or, without `child`, the form that creates a new child.
@@ -36,7 +37,7 @@ const emptyRestricted = {
 const empty = { lastName: '', firstName: '', birthDate: '', gender: NO_CHILD_GENDER as ChildGenderField, familyLanguage: '', secondFamilyLanguage: '', address: '', cityDistrict: '', ...emptyRestricted, groupId: 0, careTypeId: 0, admissionStatus: 'contract' as AdmissionStatus, waitlistedOn: '', entryDate: '', plannedEntryDate: '', infoMeetingDate: '', schoolStartDate: '', primarySchool: '', schoolDistrict: '', keyEducatorId: 0, note: '', futureSchoolContactId: 0 }
 const form = reactive({ ...empty })
 /**
- * „Nur für Leitung und Träger“ (Geburtsort, Staatsangehörigkeit, Konfession …; in the office only): shown and sent only when the
+ * „Weitere freiwillige Angaben“ (Geburtsort, Staatsangehörigkeit, Konfession …; in the office only): shown and sent only when the
  * record holds them – the server leaves them out for everyone else and refuses them in a save.
  */
 const showRestricted = computed(() => (props.child ? props.child.master.nationality !== undefined : !onTablet.value && !!rights.value?.isManager))
@@ -308,7 +309,7 @@ function cancel() {
 const f = de.children.fields
 const a = de.children.admission
 interface Row { label: string; value: string; multiline?: boolean; hint?: string; district?: boolean }
-/** The part „Nur für Leitung und Träger“ (empty for everyone else). */
+/** The part „Weitere freiwillige Angaben“ (empty for everyone else). */
 const restrictedRows = computed<Row[]>(() => {
   const master = props.child?.master
   if (!master || !showRestricted.value) return []
@@ -392,8 +393,11 @@ const rows = computed<Row[]>(() => {
         />
       </div>
     </dl>
-    <div v-if="restrictedRows.length" class="space-y-2 border-t border-gray-100 pt-3">
-      <h3 class="text-sm font-medium">{{ de.children.restrictedTitle }}</h3>
+    <div v-if="restrictedRows.length" class="space-y-2 rounded-lg p-3" :class="RESTRICTED_TINT">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 class="text-sm font-medium">{{ de.children.restrictedTitle }}</h3>
+        <VisibilityBadge right="children.manage" />
+      </div>
       <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         <div v-for="row in restrictedRows" :key="row.label" :class="row.multiline ? 'sm:col-span-2' : ''">
           <dt class="text-xs text-gray-500">{{ row.label }}</dt>
@@ -455,8 +459,10 @@ const rows = computed<Row[]>(() => {
         </UFormField>
         <UFormField :label="f.keyEducator"><USelect v-model="form.keyEducatorId" :items="staffItems" class="w-full" /></UFormField>
         <UFormField :label="f.note" class="sm:col-span-2"><UTextarea v-model="form.note" :rows="3" maxlength="2000" class="w-full" /></UFormField>
-        <fieldset v-if="showRestricted" class="grid gap-3 rounded-lg bg-gray-50 p-3 ring-1 ring-gray-200 sm:col-span-2 sm:grid-cols-2">
-          <legend class="float-left mb-1 w-full text-sm font-medium sm:col-span-2">{{ de.children.restrictedTitle }}</legend>
+        <fieldset v-if="showRestricted" class="grid gap-3 rounded-lg p-3 sm:col-span-2 sm:grid-cols-2" :class="RESTRICTED_TINT">
+          <legend class="float-left mb-1 flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium sm:col-span-2">
+            {{ de.children.restrictedTitle }} <VisibilityBadge right="children.manage" />
+          </legend>
           <p class="clear-both text-xs text-gray-500 sm:col-span-2">{{ de.children.restrictedHint }}</p>
           <UFormField :label="f.birthPlace"><UInput v-model="form.birthPlace" maxlength="100" autocomplete="off" class="w-full" /></UFormField>
           <UFormField :label="f.originCountry"><UInput v-model="form.originCountry" maxlength="100" autocomplete="off" class="w-full" /></UFormField>

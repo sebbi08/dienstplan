@@ -154,6 +154,7 @@ const badge = 'rounded px-1.5 py-0.5 text-xs'
       <template #body>
         <p v-if="!templateItems.length" class="text-sm text-gray-600">{{ a.noTemplates }}</p>
         <form v-else class="grid gap-3 sm:grid-cols-2" @submit.prevent="create">
+          <div v-if="subject === 'employee'" class="sm:col-span-2"><VisibilityBadge right="accidents.manage" self /></div>
           <UFormField :label="a.template" required class="sm:col-span-2">
             <USelect v-model="draft.templateId" :items="templateItems" size="lg" class="w-full" :placeholder="a.templatePick" />
           </UFormField>

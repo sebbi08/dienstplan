@@ -666,13 +666,13 @@ Beobachtungsbogen bleibt also offen.
   **Datenauskunft** (Stammdaten der Kinderakte, „Mädchen“/„Junge“) und wird mit der Akte gelöscht; in der
   Datensicherung ist es wie alle Daten der Akte enthalten.
 
-### Stammdaten: freiwillige Angaben und „Nur für Leitung und Träger“
+### Stammdaten: freiwillige Angaben
 
 - Alle diese Angaben sind **freiwillig**: leer bzw. „keine Angabe“ ist in Ordnung, nichts erinnert daran, und nichts wird
   als fehlend gezeigt. Es sind freie Texte; bei Staatsangehörigkeit, Familiensprache und Konfession schlägt die App beim
   Tippen übliche vor.
 - **Familiensprache**, **zweite Familiensprache** und **Stadtteil** sieht, wer die Stammdaten sieht, auch am Tablet.
-- Im Kasten **„Nur für Leitung und Träger“** stehen **Geburtsort, Herkunftsland, Staatsangehörigkeit** (dazu eine
+- Im hellgelben Kasten **„Weitere freiwillige Angaben“** (mit dem Schloss „Nur Leitung und Träger“, siehe Abschnitt 28) stehen **Geburtsort, Herkunftsland, Staatsangehörigkeit** (dazu eine
   **zweite**), **Konfession, „Wohnhaft“** (z. B. bei wem das Kind wohnt), **„Angemeldet am“** und **„Kommentar zum
   Betreuungswunsch“**. Dieselbe Regel gilt für den Abschnitt **„Familie“** und die weiteren Angaben zu den
   Bezugspersonen (beides unten): Sehen und ändern kann sie nur, wer im Büro das Recht **„Kinder: verwalten“**
@@ -744,7 +744,7 @@ Beobachtungsbogen bleibt also offen.
   und in der Anruf-Reihenfolge. Beim Übernehmen eines Infogesprächs als Vormerkung kommt die E-Mail der Familie in das Feld.
 - Adressen, die vor dem Update (Migration 0187) in die Notiz einer Bezugsperson übernommen wurden, bleiben dort stehen.
 - **Anrede, Titel, Anschrift, Geburtsdatum, Konfession, Staatsangehörigkeit und Beruf** einer Bezugsperson sind
-  freiwillig und stehen nur für **Leitung und Träger** im Büro da (Regel wie bei „Nur für Leitung und Träger“ oben), auch
+  freiwillig und stehen nur für **Leitung und Träger** im Büro da (Regel wie bei „Weitere freiwillige Angaben“ oben), auch
   im Ausdruck. Eine leere Anschrift heißt „nicht erfasst“; die App nimmt dann nicht die des Kindes an. Der Name bleibt ein
   Feld (Vor- und Nachname).
 
@@ -753,7 +753,7 @@ Beobachtungsbogen bleibt also offen.
 - Oben in der Kinderakte, rechts neben dem Namen, steht **„Drucken“** – nur im Büro, nie am Tablet (die ganze
   Kinderakte druckt das Tablet nicht; einzelne Bögen schon, siehe Abschnitt 27 „Beobachtungsbögen“). Es öffnet ein Fenster mit Häkchen für die Abschnitte, anfangs alle angehakt:
   **Stammdaten** (Geburtsdatum mit Alter, Familiensprache, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen,
-  Bezugserzieher, Adresse, Stadtteil – bei Leitung und Träger auch die Angaben „Nur für Leitung und Träger“), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, E-Mail, „sorgeberechtigt“, „darf abholen“, Hinweis, bei Leitung und Träger auch Anschrift, Beruf usw.;
+  Bezugserzieher, Adresse, Stadtteil – bei Leitung und Träger auch die „Weiteren freiwilligen Angaben“), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, E-Mail, „sorgeberechtigt“, „darf abholen“, Hinweis, bei Leitung und Träger auch Anschrift, Beruf usw.;
   die Anruf-Reihenfolge als „Notfall Nr. 1, 2 …“ wie im Kasten „Wichtig“, die übrigen ohne Nummer danach),
   **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz,
   Gesundheitshinweise, Medikamente, Kinderarzt / Praxis mit Telefon, Krankenkasse),
@@ -2421,7 +2421,7 @@ Voreingestellt gilt:
 
 | Teil | Wo | Träger | Leitung | Mitarbeiter, Tablet |
 |---|---|---|---|---|
-| Vorname, Nachname, Geschlecht (weiblich, männlich, divers, keine Angabe), Geburtsjahr (mit dem Geburtstag das volle Geburtsdatum), Anschrift (Straße, PLZ, Ort), Telefon, E-Mail | Reiter **Stammdaten**, Abschnitt „Persönliche Daten“ | ja | ja | nein |
+| Vorname, Nachname, Geburtsjahr (mit dem Geburtstag das volle Geburtsdatum); Geschlecht (weiblich, männlich, divers, keine Angabe), Anschrift (Straße, PLZ, Ort), Telefon, E-Mail | Reiter **Stammdaten**, oben beim Namen; ab Geschlecht im Kasten „Persönliche Daten“ | ja | ja | nein |
 | Staatsangehörigkeit, Schwerbehinderung (ja/nein, Grad der Behinderung 20–100, „gleichgestellt“, gültig bis) | Reiter **Stammdaten**, Abschnitt „Staatsangehörigkeit und Schwerbehinderung“ | ja | nein | nein |
 | „befristet bis“, „Probezeit bis“ | Reiter **Vertrag & Lohn**, Vertragsangaben | bearbeiten | wie unter *Rechte und Rollen* eingestellt (Grundeinstellung: nein; „Vertragsangaben ansehen“ = nur lesen, „Vertragsangaben bearbeiten“ = auch ändern) | nein |
 | Steuer-ID, Steuerklasse, Sozialversicherungsnummer, Krankenkasse, IBAN, Kontoinhaber, Konfession (Kirchensteuer) | Reiter **Vertrag & Lohn**, Abschnitt „Lohn und Steuer“ | ja | nein | nein |
@@ -2429,6 +2429,8 @@ Voreingestellt gilt:
 | Dokumente in den Fächern „Vertrag und Nachträge, Stellenbeschreibung“, „Bewerbung“, „Korrespondenz“, „Arbeitsrechtliche Maßnahmen“, „Gehalt“ | Reiter **Nachweise**, Abschnitt „Personalakte“ | ja | nein | nein |
 
 Mitarbeiter sehen nichts davon – auch nicht ihre eigene Akte; am Tablet und auf den „Mein …“-Seiten steht nichts davon.
+Ausnahme: Füllt eine Person unter „Meine Unfälle“ ihre eigene Unfallanzeige aus, stehen dort ihr Geburtsdatum, ihre
+Anschrift, ihre Krankenkasse, ihre Tätigkeit und „In der Einrichtung seit“ schon drin.
 Am Tablet bleibt der Geburtstag **ohne Jahr** als Erinnerung.
 
 - **Stammdaten:** Das Geburtsjahr steht neben Tag und Monat des Geburtstags; daneben erscheint das volle Geburtsdatum
@@ -6172,6 +6174,28 @@ Wer die Pflichttermine sieht, kann an den Untersuchungen (siehe unten) erkennen,
   und die **Notfallkontakte** der Kolleginnen und Kollegen am Tablet (nur von denen, die zugestimmt haben). Auf dem
   Ausdruck der Kinderakte stehen Adresse und Telefon der Schule nur bei „Kontakte: ansehen“ (siehe Abschnitt 8,
   „Kinderakte drucken“), sonst nur der Name.
+
+### Schloss und hellgelbe Farbe: „Nur Leitung und Träger“
+
+Angaben, die nicht jeder sieht, der die Seite öffnet, sind **hellgelb** hinterlegt und tragen ein Schild mit einem
+**Schloss** – beim Lesen und beim Bearbeiten. Es ist nur ein Hinweis: Wer etwas sehen darf, bestimmen weiter die Rechte.
+
+- **„Nur Leitung und Träger“** bzw. **„Nur Träger“**: In dieser Einrichtung hat niemand sonst das Recht für diese Angaben.
+- **„Nur mit Berechtigung“**: Der Träger hat das Recht auch der Rolle Gruppenleitung oder Mitarbeiter gegeben oder einer
+  Person der Einrichtung als Ausnahme. Wem, steht nicht dabei. So heißt es auch immer für alle, die nicht Leitung oder
+  Träger sind, am Tablet und solange die App die Rechte noch lädt oder nicht laden konnte.
+- **„… und die Person selbst“**: Die Person, um die es geht, sieht die Angabe (oder einen Teil davon) in der App auch.
+- **Kinderakte:** „Weitere freiwillige Angaben“ in den Stammdaten und bei den Bezugspersonen, „Familie“, „Bankdaten“ und
+  die Notiz zu einem Elterngespräch.
+- **Mitarbeitende:** Persönliche Daten, Staatsangehörigkeit und Schwerbehinderung, Kinder, der Hinweis bei
+  Notfallkontakten, Vertragsangaben, Lohn und Steuer, Unfälle, Krankheitstage, Längere Abwesenheit, BEM, Mutterschutz und
+  die Begründung bei Sonderurlaub.
+- **Außerdem:** Infogespräche, Bewerbungen und Hospitationen, „Zu spät und früher gegangen“ in der Zeiterfassung und
+  „Frühere Schließungen“.
+- **Ohne Schild** bleiben Dokumente, Gespräche, Elternzeit und ganze Arbeitsseiten (z. B. Einstellungen, Archiv): Dort
+  hängt es vom Fach oder von der Freigabe ab, wer etwas sieht. „Vertraulich“ bei einzelnen Dokumenten und Notizen hat
+  eine eigene Regel (Abschnitt 8). Gedrucktes bekommt weder Farbe noch Schild.
+- Gibst du jemandem ein Recht, ändert sich das Schild beim nächsten Öffnen der Seite.
 
 ### Ausnahmen je Person
 

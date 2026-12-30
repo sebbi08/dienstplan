@@ -35,6 +35,7 @@ import {
 } from '~/utils/staffList'
 import { inState } from '~/utils/states'
 import { workdaysText } from '~/utils/workdays'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 const route = useRoute()
 const id = Number(route.params.id)
@@ -610,43 +611,54 @@ async function onTabKey(event: KeyboardEvent) {
 
       <!-- Personalakte §2: only when the answer holds the block (employees.personal / employees.sensitive). -->
       <template v-if="employee.personal">
-        <div class="border-t border-gray-100 pt-3 sm:col-span-4">
-          <h3 class="font-semibold">{{ de.personnel.personalTitle }}</h3>
-          <p class="text-xs text-gray-500">{{ de.personnel.personalHint }}</p>
-        </div>
         <UFormField :label="de.personnel.firstName" class="sm:col-span-2">
           <UInput v-model="personal.firstName" maxlength="100" autocomplete="off" class="w-full" />
         </UFormField>
-        <UFormField :label="de.personnel.lastName">
+        <UFormField :label="de.personnel.lastName" class="sm:col-span-2">
           <UInput v-model="personal.lastName" maxlength="100" autocomplete="off" class="w-full" />
-        </UFormField>
-        <UFormField :label="de.personnel.gender">
-          <USelect v-model="personal.gender" :items="genderItems()" class="w-full" />
         </UFormField>
         <p class="text-xs text-gray-500 sm:col-span-4">{{ de.personnel.namePartsHint }}</p>
         <p v-if="!namePartsFit(employee.name, personal.firstName, personal.lastName)" class="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800 sm:col-span-4">
           {{ de.personnel.namePartsMismatch }}
         </p>
-        <UFormField :label="de.personnel.street" class="sm:col-span-2">
-          <UInput v-model="personal.street" maxlength="200" autocomplete="off" class="w-full" />
-        </UFormField>
-        <UFormField :label="de.personnel.postalCode" :error="masterError('postalCode')">
-          <UInput v-model="personal.postalCode" inputmode="numeric" maxlength="5" autocomplete="off" class="w-full" />
-        </UFormField>
-        <UFormField :label="de.personnel.city">
-          <UInput v-model="personal.city" maxlength="100" autocomplete="off" class="w-full" />
-        </UFormField>
-        <UFormField :label="de.personnel.phone" class="sm:col-span-2">
-          <UInput v-model="personal.phone" type="tel" maxlength="50" autocomplete="off" class="w-full" />
-        </UFormField>
-        <UFormField :label="de.personnel.email" :error="masterError('email')" class="sm:col-span-2">
-          <UInput v-model="personal.email" type="email" maxlength="200" autocomplete="off" class="w-full" />
-        </UFormField>
+        <div class="grid gap-3 rounded-lg p-3 sm:col-span-4 sm:grid-cols-4 sm:items-end" :class="RESTRICTED_TINT">
+          <div class="space-y-1 sm:col-span-4">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 class="font-semibold">{{ de.personnel.personalTitle }}</h3>
+              <VisibilityBadge right="employees.personal" self />
+            </div>
+            <p class="text-xs text-gray-500">{{ de.personnel.personalHint }}</p>
+          </div>
+          <UFormField :label="de.personnel.gender" class="sm:col-span-4">
+            <USelect v-model="personal.gender" :items="genderItems()" class="w-full sm:w-60" />
+          </UFormField>
+          <UFormField :label="de.personnel.street" class="sm:col-span-2">
+            <UInput v-model="personal.street" maxlength="200" autocomplete="off" class="w-full" />
+          </UFormField>
+          <UFormField :label="de.personnel.postalCode" :error="masterError('postalCode')">
+            <UInput v-model="personal.postalCode" inputmode="numeric" maxlength="5" autocomplete="off" class="w-full" />
+          </UFormField>
+          <UFormField :label="de.personnel.city">
+            <UInput v-model="personal.city" maxlength="100" autocomplete="off" class="w-full" />
+          </UFormField>
+          <UFormField :label="de.personnel.phone" class="sm:col-span-2">
+            <UInput v-model="personal.phone" type="tel" maxlength="50" autocomplete="off" class="w-full" />
+          </UFormField>
+          <UFormField :label="de.personnel.email" :error="masterError('email')" class="sm:col-span-2">
+            <UInput v-model="personal.email" type="email" maxlength="200" autocomplete="off" class="w-full" />
+          </UFormField>
+        </div>
       </template>
 
-      <template v-if="employee.sensitive">
-        <div class="border-t border-gray-100 pt-3 sm:col-span-4">
-          <h3 class="font-semibold">{{ de.personnel.sensitiveTitle }}</h3>
+      <div
+        v-if="employee.sensitive" class="grid gap-3 rounded-lg p-3 sm:col-span-4 sm:grid-cols-4 sm:items-end"
+        :class="RESTRICTED_TINT"
+      >
+        <div class="space-y-1 sm:col-span-4">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 class="font-semibold">{{ de.personnel.sensitiveTitle }}</h3>
+            <VisibilityBadge right="employees.sensitive" />
+          </div>
           <p class="text-xs text-gray-500">{{ de.personnel.sensitiveHint }}</p>
         </div>
         <UFormField :label="de.personnel.nationality" class="sm:col-span-2">
@@ -664,7 +676,7 @@ async function onTabKey(event: KeyboardEvent) {
           </UFormField>
           <UCheckbox v-model="sensitive.disabilityEqual" :label="de.personnel.disabilityEqual" class="sm:col-span-2 sm:pb-2" />
         </template>
-      </template>
+      </div>
       <div class="sm:col-span-4"><UButton type="submit" :label="de.common.save" /></div>
     </form>
 
@@ -864,7 +876,10 @@ async function onTabKey(event: KeyboardEvent) {
           <ul>
             <li v-for="range in specialRanges(block.entries)" :key="`${range.kind}-${range.from}`" class="flex flex-wrap items-center gap-x-2">
               <span>{{ formatDate(range.from) }}–{{ formatDate(range.to) }}</span>
-              <span class="text-gray-500">{{ de.leave.days(range.days) }}<template v-if="specialLeaveReasonText(range)">, {{ specialLeaveReasonText(range) }}</template></span>
+              <span class="text-gray-500">{{ de.leave.days(range.days) }}</span>
+              <span v-if="specialLeaveReasonText(range)" class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-1.5 py-0.5" :class="RESTRICTED_TINT">
+                {{ specialLeaveReasonText(range) }} <VisibilityBadge right="employees.sickness" self />
+              </span>
               <UButton
                 v-if="canEnterLeave" size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :label="de.leaveEntry.edit"
                 @click="openLeaveEntry(block, range)"

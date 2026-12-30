@@ -3,6 +3,7 @@ import type { EmployeeChildrenDto, EmployeeChildrenInput } from '#shared/types/a
 import { de } from '~/locales/de'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
+import { RESTRICTED_TINT } from '~/utils/visibility'
 
 /**
  * „Kinder“ in the tab „Stammdaten“, next to the personal data and with the same rights (the page mounts it only with
@@ -60,9 +61,10 @@ async function save() {
 </script>
 
 <template>
-  <section class="space-y-3 rounded-lg bg-white p-4 ring-1 ring-gray-200">
+  <section class="space-y-3 rounded-lg p-4" :class="RESTRICTED_TINT">
     <div class="flex flex-wrap items-center gap-2">
       <h2 class="font-semibold">{{ t.title }}</h2>
+      <VisibilityBadge right="employees.personal" />
       <UButton
         v-if="canEdit && data && !editing" size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" class="ml-auto"
         :label="de.common.edit" @click="startEdit"
@@ -85,7 +87,7 @@ async function save() {
     <form v-else-if="editing" class="space-y-3" @submit.prevent="save">
       <UCheckbox v-model="form.singleParent" :label="t.singleParent" />
       <p v-if="!form.children.length" class="text-sm text-gray-500">{{ t.none }}</p>
-      <div v-for="(child, index) in form.children" :key="index" class="grid gap-3 rounded-md bg-gray-50 p-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+      <div v-for="(child, index) in form.children" :key="index" class="grid gap-3 rounded-md bg-white p-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
         <UFormField :label="t.firstName">
           <UInput v-model="child.firstName" maxlength="100" autocomplete="off" class="w-full" />
         </UFormField>

@@ -12,7 +12,10 @@ const tabs = useStaffAreaTabs()
 <template>
   <div class="max-w-5xl space-y-4">
     <AreaTabs :tabs="tabs" />
-    <h1 class="text-2xl font-semibold">{{ de.nav.accidents }}</h1>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <h1 class="text-2xl font-semibold">{{ de.nav.accidents }}</h1>
+      <VisibilityBadge right="accidents.manage" self />
+    </div>
     <AccidentsYearList subject="employee" />
   </div>
 </template>

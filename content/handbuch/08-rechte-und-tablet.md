@@ -57,6 +57,13 @@ Bei **Kontakten**, **Vorlagen**, **Wissen** und **Notizen** legst du mit Kästch
 
 In Listen steht kurz, wer etwas sieht, zum Beispiel „alle“, „Leitung · Tablet“ oder „nur Träger“.
 
+## Das Schloss an hellgelben Angaben
+
+Hellgelbe Angaben mit einem **Schloss** sehen nicht alle. **„Nur Leitung und Träger“** heißt: In deiner Einrichtung sieht
+das sonst niemand. **„Nur mit Berechtigung“** heißt: Der Träger hat das Recht auch einer anderen Rolle oder Person gegeben.
+Steht **„und die Person selbst“** dabei, sieht es auch die Person, um die es geht. Farbe und Schild bleiben beim
+Bearbeiten stehen – so weißt du beim Schreiben, wer es lesen kann.
+
 ## Das Kita-Tablet
 
 Das Kita-Tablet ist ein gemeinsames Gerät mit eigenem Konto (Rolle **Stempel-Tablet**). Seine Startseite ist der einzige

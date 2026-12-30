@@ -48,6 +48,7 @@ const badge = (value: InfoVisitListItemDto['status']) =>
 
 <template>
   <div class="space-y-3">
+    <div><VisibilityBadge right="visits.manage" /></div>
     <MoreHint class="text-sm text-gray-600" :text="t.intro" :more="t.introMore" />
     <div class="flex flex-wrap items-end gap-2">
       <UFormField :label="t.search" class="min-w-56 flex-1 sm:flex-none">

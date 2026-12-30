@@ -75,7 +75,7 @@ const isEmpty = computed(() => rows.value.every(row => row.value === ''))
 </script>
 
 <template>
-  <ChildrenChildSection :title="t.title" :stamp="bank?.stamp" :can-edit="false">
+  <ChildrenChildSection :title="t.title" :stamp="bank?.stamp" :can-edit="false" right="children.bank">
     <template #actions>
       <UButton v-if="!bank" size="xs" color="neutral" variant="outline" icon="i-lucide-eye" :label="t.open" :loading="busy" @click="open" />
       <template v-else-if="!editing">

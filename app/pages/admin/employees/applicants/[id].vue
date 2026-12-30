@@ -137,6 +137,7 @@ async function confirmHire() {
     <template v-else>
       <div class="flex flex-wrap items-center gap-2">
         <h1 class="text-2xl font-semibold">{{ applicantName(visit) }}</h1>
+        <VisibilityBadge right="visits.applicants.view" />
         <span class="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{{ t.kinds[visit.kind] }} · {{ t.applicantStatus[visit.status] }}</span>
         <span v-if="visit.declinedAt" class="text-xs text-gray-500">{{ t.declinedOn(formatDate(visit.declinedAt)) }}</span>
         <span class="text-xs text-gray-500">{{ t.lastChanged(visit.updatedBy, formatDateTime(visit.updatedAt)) }}</span>
