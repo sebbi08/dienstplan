@@ -106,9 +106,28 @@ describe('contacts of a child', () => {
     expect(contactsOf()[0]).toMatchObject({ contactBan: true, ...NO_RANKS })
   })
 
-  it('accepts 1 to 99 per phone and ignores the former number of the whole person', () => {
+  it('asks a page from before the update to reload instead of losing its number for the whole person', () => {
+    const old = (overrides: Partial<ChildContactInput>, emergencyRank: number | null) => childContactSchema.parse({ ...contact(overrides), emergencyRank })
+    // Told with a code that page already knows the text of.
+    expect(errorCode(() => addContact(db, admin, 1, childId, old({ name: 'Oma' }, 2), TODAY, NOW))).toBe('event_page_outdated')
+    expect(contactsOf()).toEqual([])
+    const id = addContact(db, admin, 1, childId, old({ name: 'Oma' }, null), TODAY, NOW)
+    // No number is stored, so the one sent is new.
+    expect(errorCode(() => updateContact(db, admin, 1, id, old({ name: 'Oma' }, 2), TODAY, NOW))).toBe('event_page_outdated')
+    // Stored numbers: the one sent may be what the page was given; saved, and they stay …
+    updateContact(db, admin, 1, id, contact({ name: 'Oma', callRankMobile: 3 }), TODAY, NOW)
+    updateContact(db, admin, 1, id, old({ name: 'Oma', note: 'alt' }, 2), TODAY, NOW)
+    expect(contactsOf()[0]).toMatchObject({ note: 'alt', callRankMobile: 3 })
+    // … unless its phone moved to another field, which would lose it.
+    expect(errorCode(() => updateContact(db, admin, 1, id, old({ name: 'Oma', phoneMobile: '', phoneHome: '0170 1' }, 2), TODAY, NOW))).toBe('event_page_outdated')
+    // Today's page sends its own numbers, whatever else is in the body.
+    updateContact(db, admin, 1, id, { ...old({ name: 'Oma' }, 2), callRankMobile: null, callRankHome: null, callRankWork: null }, TODAY, NOW)
+    expect(contactsOf()[0]).toMatchObject(NO_RANKS)
+  })
+
+  it('accepts 1 to 99 per phone', () => {
     const body = contact({ callRankMobile: 99, callRankHome: null })
-    expect(childContactSchema.parse({ ...body, emergencyRank: 4 })).toEqual(body)
+    expect(childContactSchema.parse(body)).toEqual(body)
     for (const callRankWork of [0, 100, 1.5]) expect(childContactSchema.safeParse({ ...body, callRankWork }).success, String(callRankWork)).toBe(false)
   })
 

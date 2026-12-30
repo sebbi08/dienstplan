@@ -856,7 +856,9 @@ export const childContactSchema = z.object({
   email: z.string().max(200).optional(),
   isGuardian: z.boolean(),
   mayPickUp: z.boolean(),
-  // Optional: a page loaded before 0194 leaves them out (its former `emergencyRank` is ignored), and the stored ones stay.
+  // Optional: a page loaded before 0194 leaves them out, and the stored ones stay. Its number for the whole person is only
+  // read to tell that it would be lost (updateContact, addContact).
+  emergencyRank: z.number().nullable().optional(),
   callRankMobile: callRank.optional(),
   callRankHome: callRank.optional(),
   callRankWork: callRank.optional(),

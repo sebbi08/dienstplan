@@ -104,9 +104,45 @@ export const firstCallNumber = (contacts: readonly CallOrderContact[]): string =
 export const phonesWithRank = <T extends CallOrderContact>(contacts: readonly T[], rank: number): { contact: T; phone: CallPhone }[] =>
   contacts.flatMap(contact => contactPhones(contact).filter(entry => entry.rank === rank).map(({ phone }) => ({ contact, phone })))
 
-/** The lowest "Anrufen als Nr." no phone has yet; null when all are taken. */
-export function nextFreeRank(contacts: readonly CallOrderContact[]): number | null {
-  const taken = new Set(contacts.flatMap(contact => contactPhones(contact).map(entry => entry.rank)))
-  for (let rank = 1; rank <= CALL_RANK_MAX; rank++) if (!taken.has(rank)) return rank
+/** The "Anrufen als Nr." for the next phone at the end: the highest + 1 (never a gap, that would be in between); null once 99 is taken. */
+export function nextRank(contacts: readonly CallOrderContact[]): number | null {
+  const next = Math.max(0, ...contacts.flatMap(contact => contactPhones(contact).map(entry => entry.rank ?? 0))) + 1
+  return next > CALL_RANK_MAX ? null : next
+}
+
+/**
+ * Who is no parent but called before parents, because these have a phone without "Anrufen als Nr." (the numbers alone
+ * count); null when nobody is. `parents`: `phone` null = none of the parent's phones has a number, else the one without.
+ */
+export function calledBeforeParents<T extends CallOrderContact>(
+  contacts: readonly T[],
+): { others: T[]; parents: { contact: T; phone: CallPhone | null }[] } | null {
+  const callable = contacts.filter(contact => !contact.contactBan)
+  const others = callable.filter(contact => !contact.isGuardian && contactPhones(contact).some(entry => entry.rank !== null))
+  const parents = callable.filter(contact => contact.isGuardian).flatMap((contact): { contact: T; phone: CallPhone | null }[] => {
+    const phones = contactPhones(contact)
+    const without = phones.filter(entry => entry.rank === null)
+    return without.length > 0 && without.length === phones.length ? [{ contact, phone: null }] : without.map(({ phone }) => ({ contact, phone }))
+  })
+  return others.length > 0 && parents.length > 0 ? { others, parents } : null
+}
+
+/**
+ * A phone number moved to another field takes its "Anrufen als Nr." along: from a field now empty to the one that now has
+ * the number it had (`before`, compared by digits) and no entry of its own; null = nothing to carry. `ranks`: the entries as typed.
+ */
+export function carriedRank(
+  before: Record<CallPhone, string>, now: Record<CallPhone, string>, ranks: Record<CallPhone, string>,
+): { from: CallPhone; to: CallPhone } | null {
+  const digits = (number: string) => number.replace(/\D/g, '')
+  for (const from of CALL_PHONES) {
+    if (now[from].trim() !== '' || ranks[from] === '' || digits(before[from]) === '') continue
+    const to = CALL_PHONES.find(phone => digits(now[phone]) === digits(before[from]) && ranks[phone] === '')
+    if (to) return { from, to }
+  }
   return null
 }
+
+/** Whether a contact who was in the call order (`before`, null = a new one) no longer is – a contact ban aside, which says so itself. */
+export const leavesCallOrder = (before: CallOrderContact | null, now: CallOrderContact): boolean =>
+  before !== null && !now.contactBan && callOrder([before]).length > 0 && callOrder([now]).length === 0

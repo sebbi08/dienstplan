@@ -2739,10 +2739,14 @@ export const de = {
     unknownUser: 'gelöschtes Konto', guardian: 'sorgeberechtigt', pickUp: 'darf abholen',
     // „Anrufen als Nr.“ at each phone of a Bezugsperson (shared/domain/callOrder.ts).
     phoneNames: { mobile: 'mobil', home: 'privat', work: 'Arbeit' }, noPhone: 'keine Telefonnummer', thisPerson: 'diese Person',
-    callRank: (rank: number) => `Anrufen als Nr. ${rank}`, callRankOf: (phone: string) => `Anrufen als Nr. – ${phone}`,
+    // The place in the list, as in the box „Wichtig“ and on the printouts (the entry itself stands only in the dialog).
+    callPlace: (place: number) => `als ${place}. anrufen`, callRankOf: (phone: string) => `Anrufen als Nr. – ${phone}`,
     callRankHelp: (free: number | null) =>
       `Anrufen als Nr.: 1 = zuerst anrufen${free === null ? '' : `, nächste freie: ${free}`}. Ohne Eintrag stehen die Nummern der Eltern am Ende der Anruf-Reihenfolge, die der anderen nicht darin.`,
     callRankTaken: (rank: number, who: string) => `Nr. ${rank} ist schon vergeben: ${who}.`,
+    calledBeforeParents: (who: string, several: boolean, parents: string) =>
+      `${who} ${several ? 'werden' : 'wird'} vor ${parents} angerufen, weil dort „Anrufen als Nr.“ fehlt.`,
+    leavesCallOrder: (name: string) => `${name} steht dann nicht mehr in der Anruf-Reihenfolge.`,
     renamedContact: 'Ist das eine andere Person? Dann bitte neu anlegen und den alten Eintrag löschen, nicht umbenennen – sonst '
       + 'bekommt sie alles, was bei der ersten Person eingetragen ist.',
     editContact: 'Bezugsperson bearbeiten', confirmDeleteContact: 'Diese Bezugsperson löschen?',
@@ -2763,8 +2767,8 @@ export const de = {
         lastForm: 'Zuletzt ausgefüllt', allForms: 'Alle Bögen', formCount: 'Anzahl',
       },
       birthdayTitle: 'Geburtsdatum', groupTitle: 'Gruppe', schoolTitle: 'Künftige Schule (aus den Kontakten)',
-      // The fixed fields a tab can show, as offered in the settings (one column each; the call order and the phone
-      // numbers one column per contact).
+      // The fixed fields a tab can show, as offered in the settings (one column each; the call order one per phone
+      // number, the phone numbers one per contact).
       fields: {
         birthday: 'Geburtsdatum', group: 'Gruppe', address: 'Adresse', school: 'Künftige Schule',
         measlesProof: 'Masernnachweis (mit Datum)', infectionBriefingDate: 'Belehrung Infektionsschutz', allergies: 'Allergien',
@@ -2787,7 +2791,7 @@ export const de = {
       pickUpTitle: 'Alle Bezugspersonen, die das Kind abholen dürfen (ohne Kontaktverbot)',
       guardiansTitle: 'Sorgeberechtigte Bezugspersonen', contactBanTitle: 'Bezugspersonen mit Kontaktverbot und Hinweis',
       emergencyShort: (place: number) => `${place}.`,
-      emergencyTitle: (place: number) => `${place}. in der Anruf-Reihenfolge (nach „Anrufen als Nr.“, danach die Eltern ohne Nummer)`,
+      emergencyTitle: (place: number) => `${place}. in der Anruf-Reihenfolge (nach „Anrufen als Nr.“, danach die Eltern ohne Eintrag)`,
       emergencyRestShort: (place: number) => `ab ${place}.`,
       emergencyRestTitle: (place: number) => `Ab der ${place}. Stelle in der Anruf-Reihenfolge: alle weiteren Nummern`,
       contactShort: (n: number) => `Kontakt ${n}`,
@@ -2946,7 +2950,7 @@ export const de = {
     title: 'Kinderakte', fileName: (id: number) => `Kinderakte-${id}`,
     contactBan: (name: string) => `Kontaktverbot: ${name}`,
     careTimes: (start: string, end: string, days: number) => `${start}–${end} Uhr, ${days} ${days === 1 ? 'Tag' : 'Tage'} pro Woche`,
-    callPosition: (position: number) => `Nr. ${position}`,
+    callPosition: (position: number) => `${position}.`,
     noContacts: 'Keine Bezugspersonen erfasst.', noQuestions: 'Keine Fragen.',
     answers: { yes: 'ja', no: 'nein', none: 'keine Angabe' },
     hiddenQuestion: 'wird nicht mehr gefragt',
@@ -5740,7 +5744,7 @@ export const de = {
     event_too_long: 'Ein Termin kann höchstens 366 Tage lang sein.',
     event_groups_required: 'Bitte mindestens eine Gruppe dieser Einrichtung wählen.',
     event_employees_required: 'Bitte mindestens eine Person dieser Einrichtung wählen.',
-    event_page_outdated: 'Die Seite ist nicht mehr aktuell. Bitte neu laden (F5) und den Termin noch einmal speichern.',
+    event_page_outdated: 'Die Seite ist nicht mehr aktuell. Bitte neu laden (F5) und noch einmal speichern.',
     event_requirement_audience: 'Ein Pflichttermin braucht Teilnehmende: bitte „Alle Mitarbeitenden“, Gruppen oder Personen wählen.',
     event_requirement_kind: 'Führungszeugnis und Untersuchungen nach dem Jugendarbeitsschutzgesetz gibt es nicht als Pflichttermin im Kalender. Bitte bei der Person eintragen.',
     event_not_requirement: 'Dieser Termin ist kein Pflichttermin (mehr).',
@@ -6003,7 +6007,7 @@ export const de = {
     child_note_educator_invalid: 'Bitte wähle einen Erzieher aus der Liste.',
     child_note_author_only: 'Diese Notiz können nur die Person, die sie angelegt hat, die Leitung und der Träger ändern oder löschen.',
     contact_name_required: 'Bitte einen Namen für die Bezugsperson angeben.',
-    contact_ban_conflict: 'Eine Person mit Kontaktverbot darf weder abholen noch Notfallkontakt sein.',
+    contact_ban_conflict: 'Eine Person mit Kontaktverbot darf weder abholen noch eine Nummer bei „Anrufen als Nr.“ haben.',
     contact_ban_note_required: 'Bitte einen Hinweis zum Kontaktverbot angeben.',
     invalid_order: 'Die Reihenfolge stimmt nicht mehr. Bitte lade die Seite neu.',
     emergency_contact_not_found: 'Dieser Notfallkontakt existiert nicht mehr.',

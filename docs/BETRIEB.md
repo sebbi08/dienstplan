@@ -646,14 +646,20 @@ Beobachtungsbogen bleibt also offen.
   haben je ein eigenes Feld. So legst du fest, welche Nummer ihr im Notfall nacheinander anruft, zum Beispiel: 1. Mama –
   mobil, 2. Papa – mobil, 3. Mama – Arbeit, 4. Oma – privat. Es zählt nur die eingetragene Nummer; auch die Oma darf vor
   der Arbeitsnummer von Papa stehen.
-- Unter den Feldern steht die nächste freie Nummer. Ist eine Nummer **doppelt** vergeben, erscheint ein gelber Hinweis
+- Unter den Feldern steht die nächste freie Nummer (die höchste vergebene + 1). Ist eine Nummer **doppelt** vergeben, erscheint ein gelber Hinweis
   („Nr. 2 ist schon vergeben: Papa – mobil.“); speichern geht trotzdem, dann zählt die Reihenfolge der Akte. Ohne
   Telefonnummer oder mit Kontaktverbot ist das Feld gesperrt.
 - **Telefonnummern ohne Eintrag:** Die der Eltern (alle mit „sorgeberechtigt“) kommen am Ende der Liste, Eltern ganz ohne
   Telefonnummer zuletzt. Die der anderen stehen nur in der Übersicht „Telefonnummern“.
+- **Hinweis, wenn jemand vor den Eltern drankommt:** Hat zum Beispiel nur die Oma eine Nummer, wird sie **vor** Mama und
+  Papa angerufen. Darauf weist die App gelb hin („Oma wird vor Mama und Papa angerufen, weil dort „Anrufen als Nr.“
+  fehlt.“) – beim Eintragen, im Kasten „Wichtig“ und im Abschnitt Bezugspersonen. Trag dann auch bei den Eltern Nummern ein.
+- Verschiebst du eine Telefonnummer in ein anderes Feld derselben Person (z. B. von mobil nach privat), geht ihr „Anrufen
+  als Nr.“ mit. Stünde jemand nach dem Speichern nicht mehr in der Anruf-Reihenfolge, sagt das Fenster es vorher.
 - Diese Liste zeigen der Kasten **„Wichtig“** oben in der Akte, die Übersicht **„Anruf-Reihenfolge“** (je Spalte eine
   Nummer; ab der 8. Stelle stehen alle weiteren zusammen in der letzten Spalte) und der **Ausdruck der Kinderakte**. Die
-  Stellen sind dort fortlaufend gezählt, auch wenn bei den Einträgen eine Nummer fehlt.
+  Stellen sind dort fortlaufend gezählt, auch wenn bei den Einträgen eine Nummer fehlt. Dieselbe Stelle steht in der Akte
+  neben der Telefonnummer („als 2. anrufen“); die eingetragene Nummer selbst siehst du beim Bearbeiten.
 - Die Übersicht **„Telefonnummern“** hat eine Spalte je Bezugsperson, geordnet nach ihrer ersten Stelle in der Liste; vor
   jeder Nummer steht ihre Stelle. Danach folgen die übrigen und ganz am Ende die Bezugspersonen mit **Kontaktverbot** –
   rot und mit „– Kontaktverbot“ hinter dem Namen. In der Anruf-Reihenfolge stehen sie nie.
@@ -662,8 +668,10 @@ Beobachtungsbogen bleibt also offen.
 - **Nach dem Update** (Migration 0194) müsst ihr nichts neu eintragen: Wo ein Kind schon eine Reihenfolge hatte, hat die
   App sie auf die einzelnen Nummern verteilt, je Person zuerst mobil, dann privat, dann Arbeit – in derselben Reihenfolge
   wie vorher. Wer eine Nummer hatte, aber weder Telefonnummer noch „sorgeberechtigt“, steht jetzt nur noch in der Akte und
-  in den „Telefonnummern“. Eine noch offene ältere Seite kann weiter speichern, ändert die Reihenfolge aber nicht; bitte
-  neu laden.
+  in den „Telefonnummern“. **Ladet nach dem Update alle offenen
+  Seiten neu (auch am Tablet):** Eine ältere Seite kann eine falsche Reihenfolge zeigen, und dort eingetragene Nummern
+  werden nicht gespeichert – meist mit der Meldung „Bitte neu laden“, aber nicht in jedem Fall. Verschiebt man dort eine
+  Telefonnummer in ein anderes Feld, kann ihr „Anrufen als Nr.“ verloren gehen.
 
 ### Stammdaten: Geschlecht
 
@@ -766,7 +774,7 @@ Beobachtungsbogen bleibt also offen.
   Kinderakte druckt das Tablet nicht; einzelne Bögen schon, siehe Abschnitt 27 „Beobachtungsbögen“). Es öffnet ein Fenster mit Häkchen für die Abschnitte, anfangs alle angehakt:
   **Stammdaten** (Geburtsdatum mit Alter, Familiensprache, Gruppe, Eintritt, Betreuungsform mit Zeiten und Tagen,
   Bezugserzieher, Adresse, Stadtteil – bei Leitung und Träger auch die „Weiteren freiwilligen Angaben“), **Bezugspersonen und Abholberechtigte** (mit Telefonnummern, E-Mail, „sorgeberechtigt“, „darf abholen“, Hinweis, bei Leitung und Träger auch Anschrift, Beruf usw.;
-  oben die Anruf-Reihenfolge als Liste wie im Kasten „Wichtig“, darunter alle Personen, mit „Nr. 1, 2 …“ an den Telefonnummern),
+  oben die Anruf-Reihenfolge als Liste wie im Kasten „Wichtig“, darunter alle Personen, mit ihrer Stelle („1.“, „2.“ …) an den Telefonnummern),
   **Gesundheit** (Allergien und Unverträglichkeiten, Masernnachweis mit Datum, Belehrung Infektionsschutz,
   Gesundheitshinweise, Medikamente, Kinderarzt / Praxis mit Telefon, Krankenkasse),
   **Familie** (dieses Häkchen gibt es nur für Leitung und Träger),

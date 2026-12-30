@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { type CallEntry, type CallOrderContact, callOrder, callPersons, contactPhones, nextFreeRank, phonesWithRank } from '../../shared/domain/callOrder'
+import {
+  type CallEntry, type CallOrderContact, calledBeforeParents, callOrder, callPersons, carriedRank, contactPhones, firstCallNumber, leavesCallOrder,
+  nextRank, phonesWithRank,
+} from '../../shared/domain/callOrder'
 
 type Contact = CallOrderContact & { name: string }
 const contact = (name: string, values: Partial<CallOrderContact> = {}): Contact => ({
@@ -85,16 +88,91 @@ describe('the numbers already given', () => {
     expect(phonesWithRank(contacts, 7)).toEqual([])
   })
 
-  it('names the lowest free one; an empty phone and a contact ban take none', () => {
-    expect(nextFreeRank(contacts)).toBe(3)
-    expect(nextFreeRank([])).toBe(1)
-    expect(nextFreeRank([contact('Oma', { phoneHome: '1', callRankHome: 2 })])).toBe(1)
-    const all = Array.from({ length: 99 }, (_, index) => contact('x', { phoneMobile: '1', callRankMobile: index + 1 }))
-    expect(nextFreeRank(all)).toBeNull()
+  it('suggests the highest one + 1, never a gap; an empty phone and a contact ban count nothing', () => {
+    expect(nextRank(contacts)).toBe(3)
+    expect(nextRank([])).toBe(1)
+    expect(nextRank([contact('Mama', { phoneMobile: '1', callRankMobile: 1 }), contact('Papa', { phoneHome: '1', callRankHome: 3 })])).toBe(4)
+    expect(nextRank([contact('Mama', { phoneMobile: '1', callRankMobile: 98 })])).toBe(99)
+    expect(nextRank([contact('Mama', { phoneMobile: '1', callRankMobile: 99 })])).toBeNull()
   })
 
   it('lists the filled-in phones with their number, trimmed', () => {
     expect(contactPhones(contact('Oma', { phoneHome: ' 07141 2 ', callRankHome: 4, phoneWork: ' ' })))
       .toEqual([{ phone: 'home', number: '07141 2', rank: 4 }])
+  })
+})
+
+describe('calledBeforeParents', () => {
+  const shown = (contacts: Contact[]) => {
+    const found = calledBeforeParents(contacts)
+    return found && { others: found.others.map(other => other.name), parents: found.parents.map(({ contact, phone }) => [contact.name, phone]) }
+  }
+  const oma = contact('Oma', { phoneHome: '7', callRankHome: 4 })
+
+  it('names the others with a number and the parents\' phones without one', () => {
+    expect(shown([
+      contact('Mama', { isGuardian: true, phoneMobile: '1', phoneHome: '2' }), contact('Papa', { isGuardian: true, phoneMobile: '3' }), oma,
+      contact('Opa', { phoneMobile: '8', phoneWork: '9', callRankMobile: 5, callRankWork: 6 }), contact('Tante', { phoneMobile: '5' }),
+    ])).toEqual({ others: ['Oma', 'Opa'], parents: [['Mama', null], ['Papa', null]] })
+    // Only one of the parent's phones is without: that phone.
+    expect(shown([contact('Mama', { isGuardian: true, phoneMobile: '1', phoneWork: '2', callRankMobile: 1 }), oma]))
+      .toEqual({ others: ['Oma'], parents: [['Mama', 'work']] })
+  })
+
+  it('says nothing without such a person, or when the parents have a number, no phone or a contact ban', () => {
+    const mama = contact('Mama', { isGuardian: true, phoneMobile: '1' })
+    expect(shown([mama, contact('Oma', { phoneHome: '7' })])).toBeNull()
+    expect(shown([mama, contact('Papa', { isGuardian: true, phoneMobile: '2', callRankMobile: 1 })])).toBeNull()
+    expect(shown([{ ...mama, callRankMobile: 9 }, oma])).toBeNull()
+    expect(shown([contact('Mama', { isGuardian: true }), oma])).toBeNull()
+    expect(shown([{ ...mama, contactBan: true }, oma])).toBeNull()
+    expect(shown([mama, { ...oma, contactBan: true }])).toBeNull()
+  })
+})
+
+describe('a number moved to another field', () => {
+  const none = { mobile: '', home: '', work: '' }
+
+  it('takes its „Anrufen als Nr.“ along, compared by digits, in either order of typing', () => {
+    expect(carriedRank({ ...none, mobile: '07141 / 22 23' }, { ...none, home: '07141 2223' }, { ...none, mobile: '2' })).toEqual({ from: 'mobile', to: 'home' })
+  })
+
+  it('stays where it is while the first field is filled, for another number, and never replaces an entry', () => {
+    const before = { ...none, mobile: '07141 2223' }
+    const ranks = { ...none, mobile: '2' }
+    expect(carriedRank(before, { ...none, mobile: '07141 2223', home: '07141 2223' }, ranks)).toBeNull()
+    expect(carriedRank(before, { ...none, home: '07141 222' }, ranks)).toBeNull()
+    expect(carriedRank(before, none, ranks)).toBeNull()
+    expect(carriedRank(before, { ...none, home: '07141 2223' }, { ...ranks, home: '5' })).toBeNull()
+    expect(carriedRank(before, { ...none, home: '07141 2223' }, none)).toBeNull()
+    expect(carriedRank({ ...none, mobile: '-' }, { ...none, home: '' }, ranks)).toBeNull()
+  })
+})
+
+describe('leavesCallOrder', () => {
+  const oma = contact('Oma', { phoneMobile: '7', callRankMobile: 2 })
+
+  it('tells when a person who was called no longer is', () => {
+    expect(leavesCallOrder(oma, { ...oma, phoneMobile: '', phoneHome: '8' })).toBe(true)
+    expect(leavesCallOrder(oma, { ...oma, callRankMobile: null })).toBe(true)
+    // A parent no longer „sorgeberechtigt“ and without an entry.
+    expect(leavesCallOrder(contact('Papa', { isGuardian: true, phoneMobile: '1' }), contact('Papa', { phoneMobile: '1' }))).toBe(true)
+  })
+
+  it('says nothing for a new person, who still is called, who never was, a parent, or with a contact ban', () => {
+    expect(leavesCallOrder(null, contact('Oma'))).toBe(false)
+    expect(leavesCallOrder(oma, { ...oma, callRankMobile: 5 })).toBe(false)
+    expect(leavesCallOrder(contact('Oma', { phoneMobile: '7' }), contact('Oma'))).toBe(false)
+    expect(leavesCallOrder({ ...oma, isGuardian: true }, contact('Oma', { isGuardian: true, phoneHome: '8' }))).toBe(false)
+    expect(leavesCallOrder(oma, { ...oma, callRankMobile: null, contactBan: true })).toBe(false)
+  })
+})
+
+describe('firstCallNumber', () => {
+  it('is the first of the call order, else of whoever has one, never with a contact ban', () => {
+    const banned = contact('Vater', { isGuardian: true, contactBan: true, phoneMobile: '9' })
+    expect(firstCallNumber([banned])).toBe('')
+    expect(firstCallNumber([banned, contact('Mama', { isGuardian: true }), contact('Tante', { phoneWork: '5' })])).toBe('5')
+    expect(firstCallNumber([banned, contact('Tante', { phoneWork: '5' }), contact('Mama', { isGuardian: true, phoneHome: '2' })])).toBe('2')
   })
 })

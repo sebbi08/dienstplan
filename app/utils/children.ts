@@ -2,7 +2,7 @@ import {
   CHILD_GENDER_LABELS, CHILD_GENDERS, PARENTS_STATUS_LABELS, PARENTS_STATUSES, ageOn, type ChildGender, type ParentsStatus,
 } from '#shared/domain/children'
 import {
-  CALL_PHONES, PHONE_FIELD, contactPhones, nextFreeRank, phonesWithRank, type CallOrderContact, type CallPhone,
+  CALL_PHONES, PHONE_FIELD, calledBeforeParents, callPersons, nextRank, contactPhones, phonesWithRank, type CallOrderContact, type CallPhone,
 } from '#shared/domain/callOrder'
 import type { IsoDate } from '#shared/domain/types'
 import { ibanError, maskIban } from '#shared/domain/personnel'
@@ -18,16 +18,34 @@ export function telHref(phone: string): string | undefined {
   return /\d/.test(number) ? `tel:${number}` : undefined
 }
 
-/** The phone numbers of a contact that are filled in, with their label and their „Anrufen als Nr.“. */
-export const phonesOf = (contact: ChildContactDto): { label: string; number: string; rank: number | null }[] =>
-  contactPhones(contact).map(({ phone, number, rank }) => ({ label: de.children.fields[PHONE_FIELD[phone]], number, rank }))
+/** Per contact (id) the phone numbers that are filled in, with their label and their place in the call order (as in the box „Wichtig“; null = none). */
+export const phonesByContact = (contacts: readonly ChildContactDto[]): Map<number, { label: string; number: string; position: number | null }[]> =>
+  new Map(callPersons(contacts, { withBanned: true }).map(({ contact, phones }) => [
+    contact.id, phones.map(({ phone, number, position }) => ({ label: de.children.fields[PHONE_FIELD[phone]], number, position })),
+  ]))
+
+type NamedContact = CallOrderContact & { name: string }
+const nameOrThis = (contact: NamedContact): string => contact.name.trim() || de.children.thisPerson
+/** „Mama“, „Mama und Papa“, „Mama, Papa und Oma“. */
+const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : names.join(''))
+
+/**
+ * „Oma wird vor Mama und Papa angerufen, weil dort „Anrufen als Nr.“ fehlt.“ (null = nobody is, see `calledBeforeParents`);
+ * with `about` (the edited contact in the dialog) only when it is one of them.
+ */
+export function beforeParentsText(contacts: readonly NamedContact[], about?: NamedContact): string | null {
+  const found = calledBeforeParents(contacts)
+  if (!found || (about && !found.others.includes(about) && !found.parents.some(entry => entry.contact === about))) return null
+  return de.children.calledBeforeParents(listed(found.others.map(nameOrThis)), found.others.length > 1,
+    listed(found.parents.map(({ contact, phone }) => (phone === null ? nameOrThis(contact) : `${nameOrThis(contact)} – ${de.children.phoneNames[phone]}`))))
+}
 
 /**
  * What the dialog says about „Anrufen als Nr.“: per phone of the edited contact the other phones with the same number
- * („Nr. 2 ist schon vergeben: Papa – mobil.“, null = none; saving works anyway), and the lowest number still free.
+ * („Nr. 2 ist schon vergeben: Papa – mobil.“, null = none; saving works anyway), and the number for the next phone at the end.
  */
 export function callRankHints(
-  edited: CallOrderContact & { name: string }, others: readonly (CallOrderContact & { name: string })[],
+  edited: NamedContact, others: readonly NamedContact[],
 ): { taken: Record<CallPhone, string | null>; free: number | null } {
   const all = [...others, edited]
   const own = contactPhones(edited)
@@ -35,10 +53,10 @@ export function callRankHints(
     const rank = own.find(entry => entry.phone === phone)?.rank ?? null
     if (rank === null) return null
     const same = phonesWithRank(all, rank).filter(entry => entry.contact !== edited || entry.phone !== phone)
-      .map(entry => `${entry.contact.name.trim() || de.children.thisPerson} – ${de.children.phoneNames[entry.phone]}`)
+      .map(entry => `${nameOrThis(entry.contact)} – ${de.children.phoneNames[entry.phone]}`)
     return same.length ? de.children.callRankTaken(rank, same.join(', ')) : null
   }
-  return { taken: Object.fromEntries(CALL_PHONES.map(phone => [phone, taken(phone)])) as Record<CallPhone, string | null>, free: nextFreeRank(all) }
+  return { taken: Object.fromEntries(CALL_PHONES.map(phone => [phone, taken(phone)])) as Record<CallPhone, string | null>, free: nextRank(all) }
 }
 
 /** "zuletzt geändert von … am …", or null while the section is untouched. */

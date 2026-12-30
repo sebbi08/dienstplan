@@ -132,7 +132,8 @@ Tipp springt zum Abschnitt.
   Zugriffsprotokoll. Die App bucht nichts ab. Wer
   den Abschnitt sieht, stellt der Träger unter „Rechte und Rollen“ ein (am Anfang: die Leitung).
 - **Bezugspersonen:** Mit **„Anrufen als Nr.“** neben jeder Telefonnummer (mobil, privat, Arbeit) legst du fest, welche Nummer
-  ihr im Notfall zuerst anruft – zum Beispiel 1. Mama mobil, 2. Papa mobil, 3. Mama Arbeit. Nummern der Eltern ohne Eintrag kommen am Ende. Mit **„Reihenfolge
+  ihr im Notfall zuerst anruft – zum Beispiel 1. Mama mobil, 2. Papa mobil, 3. Mama Arbeit. Nummern der Eltern ohne Eintrag kommen am Ende,
+  auch nach der Oma – trag deshalb zuerst bei den Eltern Nummern ein. Mit **„Reihenfolge
   ändern“** sortierst du die Bezugspersonen. Neben den Telefonnummern gibt es ein Feld **„E-Mail“**. Leitung und Träger können dazu Anrede, Titel, eigene Anschrift, Geburtsdatum,
   Konfession, Staatsangehörigkeit und Beruf eintragen. Ist jetzt eine **andere Person** gemeint, leg sie neu an und lösche
   den alten Eintrag. Benenne ihn nicht um – sonst bekommt sie alles, was bei der ersten Person steht.

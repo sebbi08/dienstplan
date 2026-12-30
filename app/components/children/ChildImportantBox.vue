@@ -2,7 +2,7 @@
 import { callOrder } from '#shared/domain/callOrder'
 import type { ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { telHref } from '~/utils/children'
+import { beforeParentsText, telHref } from '~/utils/children'
 
 /**
  * "Wichtig" at the top of the record: contact bans (red), allergies, Gesundheitshinweise, medications, whom to call on which
@@ -17,6 +17,8 @@ const medications = computed(() => props.child.health.medications.trim())
 const pediatrician = computed(() => ({ name: props.child.health.pediatricianName.trim(), phone: props.child.health.pediatricianPhone.trim() }))
 const healthInsurance = computed(() => props.child.health.healthInsurance.trim())
 const emergency = computed(() => callOrder(props.child.contacts))
+/** Somebody else is called before a parent without an entry. */
+const beforeParents = computed(() => beforeParentsText(props.child.contacts))
 const empty = computed(() => !bans.value.length && !allergies.value && !healthNotes.value && !medications.value && !emergency.value.length
   && !pediatrician.value.name && !pediatrician.value.phone && !healthInsurance.value)
 </script>
@@ -60,6 +62,9 @@ const empty = computed(() => !bans.value.length && !allergies.value && !healthNo
           <span v-else-if="number">{{ number }}</span>
         </li>
       </ol>
+      <p v-if="beforeParents" class="mt-1 flex items-start gap-2 text-amber-900">
+        <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0 text-amber-600" />{{ beforeParents }}
+      </p>
     </div>
 
     <div v-if="pediatrician.name || pediatrician.phone" class="text-sm">

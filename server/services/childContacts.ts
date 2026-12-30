@@ -57,8 +57,23 @@ function checkedRanks(input: ChildContactInput): Partial<CallRanks> {
     .filter(([, rank]) => rank !== undefined))
 }
 
+/** What a save sends: a page loaded before 0194 still has `emergencyRank`, one „Anrufen als Nr.“ for the whole person, and none per phone. */
+type ContactBody = ChildContactInput & { emergencyRank?: number | null }
+
+/**
+ * Such a number cannot be stored. When the contact would then be without any, it would be lost silently: 400
+ * event_page_outdated („bitte neu laden“, a text that page already has; it could not show a new one). A contact that keeps
+ * numbers is saved: whether the one sent was changed there cannot be told.
+ */
+function assertNoLostRank({ emergencyRank, ...input }: ContactBody, ranks: Partial<CallRanks>, stored: CallRanks | null): void {
+  if ((emergencyRank ?? null) === null || CALL_PHONES.some(phone => input[CALL_RANK_FIELD[phone]] !== undefined)) return
+  const kept = { ...stored, ...ranks }
+  if (CALL_PHONES.every(phone => (kept[CALL_RANK_FIELD[phone]] ?? null) === null)) throw new ServiceError(400, 'event_page_outdated')
+}
+
 /** Trimmed values; a name is required, an e-mail address must be one (left out: as stored), and a banned person neither may pick up nor is called and has a reason. */
-function checkedContact(actor: ChildActor, input: ChildContactInput, today: IsoDate): ChildContactInput {
+function checkedContact(actor: ChildActor, body: ContactBody, today: IsoDate, stored: CallRanks | null): ChildContactInput {
+  const { emergencyRank: _, ...input } = body
   const checked = {
     ...input,
     ...checkedDetails(actor, input, today),
@@ -77,7 +92,9 @@ function checkedContact(actor: ChildActor, input: ChildContactInput, today: IsoD
     if (checked.mayPickUp || CALL_PHONES.some(phone => (checked[CALL_RANK_FIELD[phone]] ?? null) !== null)) throw new ServiceError(400, 'contact_ban_conflict')
     if (checked.contactBanNote === '') throw new ServiceError(400, 'contact_ban_note_required')
   }
-  return { ...checked, ...checkedRanks(checked) }
+  const ranks = checkedRanks(checked)
+  assertNoLostRank(body, ranks, stored)
+  return { ...checked, ...ranks }
 }
 
 /** The contact, which must belong to a child of the facility (otherwise 404 contact_not_found). */
@@ -120,11 +137,11 @@ function stamp(db: Db, childId: number, actor: ChildActor, today: IsoDate, now: 
 
 /** A new contact at the end of the child's list; returns its id. */
 export function addContact(
-  db: Db, actor: ChildActor, facilityId: number, childId: number, input: ChildContactInput, today: IsoDate,
+  db: Db, actor: ChildActor, facilityId: number, childId: number, input: ContactBody, today: IsoDate,
   now: Date = new Date(),
 ): number {
   loadEditableChild(db, actor, facilityId, childId, today, now)
-  const checked = checkedContact(actor, input, today)
+  const checked = checkedContact(actor, input, today, null)
   return db.transaction((tx) => {
     const sortOrder = (tx.select({ value: max(childContacts.sortOrder) }).from(childContacts)
       .where(eq(childContacts.childId, childId)).get()?.value ?? -1) + 1
@@ -135,11 +152,11 @@ export function addContact(
 }
 
 export function updateContact(
-  db: Db, actor: ChildActor, facilityId: number, contactId: number, input: ChildContactInput, today: IsoDate,
+  db: Db, actor: ChildActor, facilityId: number, contactId: number, input: ContactBody, today: IsoDate,
   now: Date = new Date(),
 ): void {
   const contact = loadEditableContact(db, actor, facilityId, contactId, today, now)
-  const checked = checkedContact(actor, input, today)
+  const checked = checkedContact(actor, input, today, contact)
   db.transaction((tx) => {
     tx.update(childContacts).set(checked).where(eq(childContacts.id, contactId)).run()
     stamp(tx, contact.childId, actor, today, now)

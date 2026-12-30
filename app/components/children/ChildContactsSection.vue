@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { CALL_PHONES, CALL_RANK_FIELD, CALL_RANK_MAX, PHONE_FIELD, type CallPhone, type CallRanks } from '#shared/domain/callOrder'
+import { CALL_PHONES, CALL_RANK_FIELD, CALL_RANK_MAX, PHONE_FIELD, carriedRank, leavesCallOrder, type CallPhone, type CallRanks } from '#shared/domain/callOrder'
 import type { ChildContactDto, ChildContactInput, ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { callRankHints, contactDetailRows, orNull, phonesOf, renamesContact, telHref } from '~/utils/children'
+import { beforeParentsText, callRankHints, contactDetailRows, orNull, phonesByContact, renamesContact, telHref } from '~/utils/children'
 import { numberOrNull } from '~/utils/numberField'
 import type { RowAction } from '~/utils/rowActions'
 import { RESTRICTED_TINT } from '~/utils/visibility'
@@ -30,11 +30,24 @@ const emptyForm = () => ({
   salutation: '', title: '', address: '', birthDate: '', denomination: '', nationality: '', occupation: '',
 })
 const form = reactive(emptyForm())
+/** Per phone the number it last had (as stored, or typed and left): moved to another field, it takes „Anrufen als Nr.“ along. */
+const lastNumbers = reactive<Record<CallPhone, string>>({ mobile: '', home: '', work: '' })
+const eachPhone = (value: (phone: CallPhone) => string) => Object.fromEntries(CALL_PHONES.map(phone => [phone, value(phone)])) as Record<CallPhone, string>
+function keepNumber(phone: CallPhone) {
+  if (form[PHONE_FIELD[phone]].trim() !== '') lastNumbers[phone] = form[PHONE_FIELD[phone]]
+}
+watch(() => CALL_PHONES.map(phone => form[PHONE_FIELD[phone]]), () => {
+  const moved = carriedRank(lastNumbers, eachPhone(phone => form[PHONE_FIELD[phone]]), eachPhone(phone => form[CALL_RANK_FIELD[phone]]))
+  if (!moved) return
+  form[CALL_RANK_FIELD[moved.to]] = form[CALL_RANK_FIELD[moved.from]]
+  form[CALL_RANK_FIELD[moved.from]] = ''
+})
 
 function openNew() {
   editingId.value = null
   nameBefore.value = ''
   Object.assign(form, emptyForm())
+  Object.assign(lastNumbers, eachPhone(() => ''))
   open.value = true
 }
 function openEdit(contact: ChildContactDto) {
@@ -42,6 +55,7 @@ function openEdit(contact: ChildContactDto) {
   nameBefore.value = contact.name
   const ranks = Object.fromEntries(CALL_PHONES.map(phone => [CALL_RANK_FIELD[phone], String(contact[CALL_RANK_FIELD[phone]] ?? '')]))
   Object.assign(form, emptyForm(), { ...contact, ...ranks, birthDate: contact.birthDate ?? '' })
+  Object.assign(lastNumbers, eachPhone(phone => contact[PHONE_FIELD[phone]]))
   open.value = true
 }
 
@@ -59,7 +73,23 @@ const canRank = (phone: CallPhone): boolean => !form.contactBan && form[PHONE_FI
 const ranks = computed(() => Object.fromEntries(
   CALL_PHONES.map(phone => [CALL_RANK_FIELD[phone], canRank(phone) ? numberOrNull(form[CALL_RANK_FIELD[phone]]) : null]),
 ) as unknown as CallRanks)
-const rankHints = computed(() => callRankHints({ ...form, ...ranks.value }, props.child.contacts.filter(contact => contact.id !== editingId.value)))
+/** What the dialog says while typing, none of it blocking: numbers given twice, called before the parents, no longer called. */
+const rankHints = computed(() => {
+  const stored = props.child.contacts.find(contact => contact.id === editingId.value) ?? null
+  const edited = { ...form, ...ranks.value }
+  const others = props.child.contacts.filter(contact => contact !== stored)
+  const all = stored ? props.child.contacts.map(contact => (contact === stored ? edited : contact)) : [...others, edited]
+  return {
+    ...callRankHints(edited, others),
+    order: [
+      leavesCallOrder(stored, edited) ? de.children.leavesCallOrder(edited.name.trim() || de.children.thisPerson) : null,
+      beforeParentsText(all, edited),
+    ].filter(text => text !== null),
+  }
+})
+/** The same hint for the saved record, for whoever can change it here. */
+const beforeParents = computed(() => (props.child.canEdit ? beforeParentsText(props.child.contacts) : null))
+const phones = computed(() => phonesByContact(props.child.contacts))
 
 function payload(): ChildContactInput {
   return {
@@ -120,7 +150,8 @@ const f = de.children.fields
     <template #banner><ChildrenReviewBanner :child="child" section="contacts" :reload="reload" /></template>
 
     <p v-if="!child.contacts.length" class="text-sm text-gray-500">{{ de.children.noContacts }}</p>
-    <ul v-else class="divide-y divide-gray-100">
+    <p v-if="beforeParents" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ beforeParents }}</p>
+    <ul v-if="child.contacts.length" class="divide-y divide-gray-100">
       <li v-for="(contact, index) in child.contacts" :key="contact.id" class="flex flex-wrap items-start gap-3 py-3 text-sm">
         <div class="min-w-0 flex-1 space-y-1">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -131,12 +162,12 @@ const f = de.children.fields
             <span v-if="contact.contactBan" class="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800">{{ de.children.contactBan }}</span>
           </div>
           <p v-if="contact.contactBan" class="font-medium text-red-700">{{ contact.contactBanNote }}</p>
-          <div v-if="phonesOf(contact).length" class="flex flex-wrap gap-x-4 gap-y-1">
-            <span v-for="phone in phonesOf(contact)" :key="phone.label" class="flex flex-wrap items-baseline gap-x-2">
+          <div v-if="phones.get(contact.id)?.length" class="flex flex-wrap gap-x-4 gap-y-1">
+            <span v-for="phone in phones.get(contact.id)" :key="phone.label" class="flex flex-wrap items-baseline gap-x-2">
               <a :href="telHref(phone.number)" class="text-sky-700 hover:underline">
                 <span class="text-xs text-gray-500">{{ phone.label }}:</span> {{ phone.number }}
               </a>
-              <span v-if="phone.rank !== null" class="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">{{ de.children.callRank(phone.rank) }}</span>
+              <span v-if="phone.position !== null" class="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">{{ de.children.callPlace(phone.position) }}</span>
             </span>
           </div>
           <p v-if="contact.email">
@@ -182,7 +213,7 @@ const f = de.children.fields
             <div v-for="phone in CALL_PHONES" :key="phone">
               <div class="flex items-end gap-2">
                 <UFormField :label="f[PHONE_FIELD[phone]]" class="min-w-0 flex-1">
-                  <UInput v-model="form[PHONE_FIELD[phone]]" type="tel" maxlength="50" class="w-full" />
+                  <UInput v-model="form[PHONE_FIELD[phone]]" type="tel" maxlength="50" class="w-full" @change="keepNumber(phone)" />
                 </UFormField>
                 <UFormField :label="f.callRank" class="w-28 shrink-0">
                   <UInput
@@ -196,6 +227,7 @@ const f = de.children.fields
                 {{ rankHints.taken[phone] }}
               </p>
             </div>
+            <p v-for="hint in rankHints.order" :key="hint" class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="status">{{ hint }}</p>
             <p class="text-xs text-gray-500">{{ de.children.callRankHelp(rankHints.free) }}</p>
           </div>
           <UFormField :label="f.email" class="sm:col-span-2"><UInput v-model="form.email" type="email" maxlength="200" class="w-full" /></UFormField>
