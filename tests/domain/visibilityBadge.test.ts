@@ -84,6 +84,8 @@ describe('the badge at data only some see', () => {
       ...badge.rights, ...(badge.self ? ['+self'] : []), ...(badge.own ? ['+own'] : []),
     ].join(' '))] as const).filter(([, badges]) => badges.length > 0))
     expect(found).toEqual(BADGES)
+    // The list of accidents passes „own“ on: „Meine Unfälle“ sets it.
+    expect(source('pages/my/accidents.vue')).toMatch(/<AccidentsAccidentList[^>]*\sown\s/)
   })
 
   it('is asked again after the rights of a person or their account were saved', () => {

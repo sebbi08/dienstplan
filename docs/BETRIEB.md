@@ -6194,8 +6194,8 @@ Angaben, die nicht jeder sieht, der die Seite öffnet, sind **hellgelb** hinterl
 - Das Schild nennt alle, die **wenigstens einen Teil** des Kastens sehen. Darum steht bei „Lohn und Steuer“ und den
   Vertragsangaben „Nur Leitung, Träger und die Person selbst“, obwohl die Leitung in der Grundeinstellung nur liest, was
   in einer Unfallanzeige steht (Krankenkasse, Tätigkeit, „In der Einrichtung seit“). Der Hinweis im Kasten erklärt es.
-- **Elternzeit** unter „Längere Abwesenheit“: Wer sie im Dienstplan sieht, bestimmt die Einstellung „Elternzeit für alle
-  sichtbar anzeigen“, nicht das Schild.
+- **Elternzeit** unter „Längere Abwesenheit“: Im Dienstplan sieht sie, wer „Mitarbeiter ansehen“ darf – oder alle, wenn
+  der Träger „Elternzeit für alle sichtbar anzeigen“ eingeschaltet hat. Das Schild gilt für die übrigen Angaben.
 - **Kinderakte:** „Weitere freiwillige Angaben“ in den Stammdaten und bei den Bezugspersonen, „Familie“, „Bankdaten“ und
   die Notiz zu einem Elterngespräch.
 - **Mitarbeitende:** Persönliche Daten, Staatsangehörigkeit und Schwerbehinderung, Kinder, der Hinweis bei
