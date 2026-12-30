@@ -82,6 +82,11 @@ Im gleichen Bereich findest du auch die **Codes** (Urlaub, Krank, Fortbildung �
    [Dokumente und Team](#einarbeitungs-checkliste)).
 6. Klicke auf **Speichern**.
 
+**Stufe beim Gehalt:** Öffne die Person und wähle den Reiter **„Vertrag & Lohn“**. Unter **Vertragsangaben** schlägt die App die
+Stufe nach den Jahren in der Einrichtung vor. Nach einem Studium oder einer Ausbildung bei euch beginnt die Stufe 1 am Tag
+danach. Hat die Person schon vorher Vollzeit gearbeitet, trag bei **„Stufe 1 beginnt am“** den Tag ein, ab dem das zählt – dann
+rechnet die App alle Stufen ab diesem Tag. Ob die Zeit zählt, klärst du mit der Personalabteilung.
+
 **Anteiliger Urlaub im Eintrittsjahr:** Beginnt jemand nicht am 1. Januar, rechnet die App den Urlaub für das
 Eintrittsjahr selbst aus: Jahresanspruch × volle Monate ÷ 12, aber nie weniger als der gesetzliche Mindesturlaub.
 Unter dem Feld steht, wie es zustande kommt, zum Beispiel „Für 2026: 3 Tage (1 voller Monat × 30 ÷ 12)“. Im Feld

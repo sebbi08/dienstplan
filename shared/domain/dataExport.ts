@@ -221,7 +221,7 @@ export const COLUMN_LABELS: Record<string, string> = {
   careRequest: 'Kommentar zum Betreuungswunsch', secondFamilyLanguage: 'zweite Familiensprache', cityDistrict: 'Stadtteil',
   paymentMethod: 'Zahlweg', bic: 'BIC', bankName: 'Bank', debtorNumber: 'Debitorennummer', mandateReference: 'Mandatsreferenz',
   mandateValidFrom: 'Mandat gültig ab', healthNotes: 'Gesundheitshinweise', salutation: 'Anrede', occupation: 'Beruf', participants: 'Teilnehmer', partTimeWeeklyMinutes: 'Teilzeit (Wochenstunden)',
-  partTimeWorkdays: 'Teilzeit (Arbeitstage)', passwordHash: 'Passwort', payGroup: 'Entgeltgruppe', payLevel: 'Stufe', pdfId: 'PDF-Formular',
+  partTimeWorkdays: 'Teilzeit (Arbeitstage)', passwordHash: 'Passwort', payGroup: 'Entgeltgruppe', payLevel: 'Stufe', levelOneSince: 'Stufe 1 beginnt am', pdfId: 'PDF-Formular',
   healthInsurance: 'Krankenkasse', pediatricianName: 'Kinderarzt / Praxis', pediatricianPhone: 'Telefon Kinderarzt', period: 'Zeitraum', personnelNumber: 'Personalnummer',
   phone: 'Telefon', phone2: 'Telefon 2', phoneHome: 'Telefon privat', phoneMobile: 'Handy', phoneWork: 'Telefon Arbeit',
   physicianReported: 'Arzt hat gemeldet', pickedUpBy: 'abgeholt von', pickedUpConfirmedWith: 'Rücksprache mit',

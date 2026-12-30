@@ -2931,15 +2931,18 @@ export interface EmployeeContractDto {
   trainingUntil: IsoDate | null
   /** „Anerkennungsjahr zählt als Stufe 1“ (always false without trainingUntil). */
   recognitionYearCounts: boolean
+  /** „Stufe 1 beginnt am“ (null = automatic): the level years start this day (see levelYearsStart). */
+  levelOneSince: IsoDate | null
 }
 
-/** A contract change; fixedTermUntil, probationUntil, trainingUntil and recognitionYearCounts left out = unchanged. */
+/** A contract change; fixedTermUntil, probationUntil, trainingUntil, recognitionYearCounts and levelOneSince left out = unchanged. */
 export type EmployeeContractInput
-  = Omit<EmployeeContractDto, 'payGroup' | 'fixedTermUntil' | 'probationUntil' | 'trainingUntil' | 'recognitionYearCounts'>
+  = Omit<EmployeeContractDto, 'payGroup' | 'fixedTermUntil' | 'probationUntil' | 'trainingUntil' | 'recognitionYearCounts' | 'levelOneSince'>
     & {
       /** Checked by the service: one of PAY_GROUPS, or the old one stored (400 invalid_pay_group). */
       payGroup: string | null
       fixedTermUntil?: IsoDate | null; probationUntil?: string | null; trainingUntil?: IsoDate | null; recognitionYearCounts?: boolean
+      levelOneSince?: IsoDate | null
     }
 
 export interface AppSettingsDto {

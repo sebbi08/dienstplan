@@ -59,6 +59,7 @@ export interface EmployeeRecord {
   /** „Ausbildung/Studium hier bis“ and whether the recognition year counts as level 1 (see levelStart). */
   trainingUntil: IsoDate | null
   recognitionYearCounts: boolean
+  levelOneSince: IsoDate | null
   // Time tracking options set by the Leitung (see shared/domain/stamping.ts).
   stampVia: StampChannel
   breakMode: BreakMode
@@ -155,7 +156,7 @@ const RECORD_COLUMNS = {
   personnelNumber: employees.personnelNumber, employedSince: employees.employedSince, jobKey: employees.jobKey,
   jobOther: employees.jobOther, payGroup: employees.payGroup, payLevel: employees.payLevel,
   fixedTermUntil: employees.fixedTermUntil, probationUntil: employees.probationUntil, trainingUntil: employees.trainingUntil,
-  recognitionYearCounts: employees.recognitionYearCounts, stampVia: employees.stampVia, breakMode: employees.breakMode,
+  recognitionYearCounts: employees.recognitionYearCounts, levelOneSince: employees.levelOneSince, stampVia: employees.stampVia, breakMode: employees.breakMode,
   flexibleHours: employees.flexibleHours,
   birthday: employees.birthday, qualification: employees.qualification, staffingShare: employees.staffingShare,
   closureOnlyFromYear: employees.closureOnlyFromYear, closureOnlyUntilYear: employees.closureOnlyUntilYear,

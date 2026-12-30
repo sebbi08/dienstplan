@@ -83,11 +83,12 @@ const PERSONNEL_FIELDS = {
   birthYear: 1985, street: 'Hauptstraße 1', postalCode: '80331', city: 'München', phone: '089 123456', email: 'tina@example.de',
   nationality: 'deutsch', disability: true, disabilityDegree: 50, disabilityEqual: true, disabilityUntil: '2028-12-31',
   fixedTermUntil: '2027-07-31', probationUntil: '2026-02-28', trainingUntil: '2024-07-31', recognitionYearCounts: true, singleParent: true,
+  levelOneSince: '2023-09-01',
 }
 const PERSONNEL_CLEARED = {
   birthYear: null, street: null, postalCode: null, city: null, phone: null, email: null, nationality: null, disability: false,
   disabilityDegree: null, disabilityEqual: false, disabilityUntil: null, fixedTermUntil: null, probationUntil: null, trainingUntil: null,
-  recognitionYearCounts: false,
+  recognitionYearCounts: false, levelOneSince: null,
   singleParent: false,
 }
 

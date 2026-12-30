@@ -225,8 +225,9 @@ const IMMEDIATE_FIELDS_CLEARED = {
   // Vorname, Nachname and Geschlecht (personal data; the display name stays with the row).
   firstName: null, lastName: null, gender: null,
   disabilityDegree: null, disabilityEqual: false, disabilityUntil: null, fixedTermUntil: null,
-  // „Probezeit bis“, „Ausbildung/Studium hier bis“ and „Anerkennungsjahr zählt als Stufe 1“ with the contract data.
-  probationUntil: null, trainingUntil: null, recognitionYearCounts: false,
+  // „Probezeit bis“, „Ausbildung/Studium hier bis“, „Anerkennungsjahr zählt als Stufe 1“ and „Stufe 1 beginnt am“ with the
+  // contract data.
+  probationUntil: null, trainingUntil: null, recognitionYearCounts: false, levelOneSince: null,
   // „alleinerziehend“ with the children (IMMEDIATE_ROWS).
   singleParent: false,
 }
@@ -241,7 +242,7 @@ const immediateFieldsSet = (employeeId: number) => and(eq(employees.id, employee
   isNotNull(employees.firstName), isNotNull(employees.lastName), isNotNull(employees.gender),
   isNotNull(employees.disabilityDegree), ne(employees.disabilityEqual, false), isNotNull(employees.disabilityUntil),
   isNotNull(employees.fixedTermUntil), isNotNull(employees.probationUntil), isNotNull(employees.trainingUntil),
-  ne(employees.recognitionYearCounts, false), ne(employees.singleParent, false),
+  ne(employees.recognitionYearCounts, false), isNotNull(employees.levelOneSince), ne(employees.singleParent, false),
 ))
 const IMMEDIATE_ROWS: readonly EmployeeRows[] = [
   { table: employeeEmergencyContacts, column: employeeEmergencyContacts.employeeId },

@@ -3,7 +3,7 @@ import { todayIso } from '#shared/domain/dates'
 import { isPlausibleProbationUntil, probationHint, suggestedProbationUntil } from '#shared/domain/probation'
 import type { Qualification } from '#shared/domain/staffing/types'
 import {
-  isLegacyPayGroup, JOB_KEYS, levelBySeniority, levelStart, PAY_GROUPS, SUGGESTED_PAY_GROUP, type JobKey, type StoredPayGroup,
+  isLegacyPayGroup, JOB_KEYS, levelBySeniority, levelYearsStart, PAY_GROUPS, SUGGESTED_PAY_GROUP, type JobKey, type StoredPayGroup,
 } from '#shared/domain/tvoed'
 import type { EmployeeContractDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -26,7 +26,7 @@ const { busy, guard } = useBusy()
 
 const form = reactive<EmployeeContractDto>({
   personnelNumber: null, employedSince: null, jobKey: null, jobOther: null, payGroup: null, payLevel: null, fixedTermUntil: null,
-  probationUntil: null, trainingUntil: null, recognitionYearCounts: false,
+  probationUntil: null, trainingUntil: null, recognitionYearCounts: false, levelOneSince: null,
 })
 
 /** The Probezeit suggestion for the start in the form (null without a valid start). */
@@ -76,10 +76,11 @@ function onJob(key: JobKey | null) {
   if (suggested && (form.payGroup === null || form.payGroup === previous)) form.payGroup = suggested
 }
 
-/** The suggested level, by the level years (after a training in the facility, see levelStart). */
-const suggestedLevel = computed(() => form.employedSince
-  ? levelBySeniority(levelStart(form.employedSince, form.trainingUntil, form.recognitionYearCounts), todayIso())
-  : null)
+/** The suggested level, by the level years (after a training in the facility or from „Stufe 1 beginnt am“, see levelYearsStart). */
+const suggestedLevel = computed(() => {
+  const since = levelYearsStart(form)
+  return since === null ? null : levelBySeniority(since, todayIso())
+})
 
 const levelHint = computed(() => {
   if (!suggestedLevel.value) return null
@@ -93,12 +94,13 @@ function useSuggestedLevel() {
 
 /**
  * A valid training end entered or changed: ask whether the recognition year counts as level 1, then save the answer
- * too. Closing the question without an answer saves nothing (the form keeps what was typed).
+ * too (not with „Stufe 1 beginnt am“: the recognition year then has no say). Closing the question without an answer saves
+ * nothing (the form keeps what was typed).
  */
 function save() {
   return guard(async () => {
     const trainingUntil = form.trainingUntil || null
-    if (askRecognitionYear(props.contract.trainingUntil, trainingUntil, todayIso())) {
+    if (form.levelOneSince === null && askRecognitionYear(props.contract.trainingUntil, trainingUntil, todayIso())) {
       const answer = await ask(de.contract.recognitionQuestion, {
         confirmLabel: de.contract.recognitionYes, cancelLabel: de.contract.recognitionNo, danger: false,
       })
@@ -134,7 +136,10 @@ function save() {
       <UFormField :label="de.contract.trainingUntil" :help="de.contract.trainingUntilHint">
         <DateTextInput :model-value="form.trainingUntil ?? ''" :label="de.contract.trainingUntil" class="w-full" @update:model-value="form.trainingUntil = $event || null" />
       </UFormField>
-      <div v-if="form.trainingUntil" class="sm:pt-7">
+      <UFormField :label="de.contract.levelOneSince" :help="de.contract.levelOneSinceHint">
+        <DateTextInput :model-value="form.levelOneSince ?? ''" :label="de.contract.levelOneSince" class="w-full" @update:model-value="form.levelOneSince = $event || null" />
+      </UFormField>
+      <div v-if="form.trainingUntil && !form.levelOneSince" class="sm:col-span-2 sm:col-start-3">
         <UCheckbox v-model="form.recognitionYearCounts" :label="de.contract.recognitionYearCounts" />
       </div>
       <UFormField :label="de.contract.job" class="sm:col-span-2 sm:col-start-1">

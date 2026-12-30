@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { isPlausibleTrainingUntil, levelBySeniority, levelStart, levelStepState, nextLevelStep, seniority, SUGGESTED_PAY_GROUP } from '../../shared/domain/tvoed'
+import { isPlausibleTrainingUntil, levelBySeniority, levelStart, levelStepState, levelYearsStart, nextLevelStep, seniority, SUGGESTED_PAY_GROUP } from '../../shared/domain/tvoed'
+
+describe('levelYearsStart', () => {
+  const contract = { employedSince: '2021-09-01', trainingUntil: '2026-07-31', recognitionYearCounts: false, levelOneSince: null }
+  it('is levelStart while „Stufe 1 beginnt am“ is empty', () => {
+    expect(levelYearsStart(contract)).toBe('2026-08-01')
+    expect(levelYearsStart({ ...contract, recognitionYearCounts: true })).toBe('2025-08-01')
+    expect(levelYearsStart({ ...contract, trainingUntil: null })).toBe('2021-09-01')
+    expect(levelYearsStart({ ...contract, employedSince: null })).toBeNull()
+  })
+  it('is the entered day otherwise: during the studies, before the employment, without one', () => {
+    expect(levelYearsStart({ ...contract, levelOneSince: '2025-09-01' })).toBe('2025-09-01')
+    expect(levelYearsStart({ ...contract, recognitionYearCounts: true, levelOneSince: '2025-09-01' })).toBe('2025-09-01')
+    expect(levelYearsStart({ ...contract, levelOneSince: '2018-03-01' })).toBe('2018-03-01')
+    expect(levelYearsStart({ ...contract, employedSince: null, levelOneSince: '2025-09-01' })).toBe('2025-09-01')
+  })
+})
 
 describe('the training end check (server and form)', () => {
   it('takes a real ISO date from 1970 up to a year after today', () => {

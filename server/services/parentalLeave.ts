@@ -9,7 +9,7 @@ import {
 } from '../../shared/domain/parentalLeave'
 import { can, type PermissionKey } from '../../shared/domain/permissions'
 import { isWorkday, MONDAY_TO_FRIDAY, workdaysOn, type EmploymentInfo } from '../../shared/domain/targets'
-import { levelStart, nextLevelStep } from '../../shared/domain/tvoed'
+import { levelYearsStart, nextLevelStep } from '../../shared/domain/tvoed'
 import type { IsoDate } from '../../shared/domain/types'
 import type {
   ClosureDto, EmployeeParentalLeaveDto, MonthPlanDto, ParentalLeaveCheckDto, ParentalLeaveChildSummaryDto, ParentalLeaveDto, ParentalLeaveInput,
@@ -82,8 +82,8 @@ function toDto(row: LeaveRow, firstWorkingDay: IsoDate | null, childName: string
  * in a row, less than a month in a calendar year; never computed in). Null without a level, a start, at level 6.
  */
 export function shiftedLevelStep(employee: EmployeeRecord): { level: number; on: IsoDate; days: number; hints: LevelShiftHint[] } | null {
-  if (!employee.employedSince) return null
-  const since = levelStart(employee.employedSince, employee.trainingUntil, employee.recognitionYearCounts)
+  const since = levelYearsStart(employee)
+  if (since === null) return null
   const next = nextLevelStep(since, employee.payLevel)
   if (!next) return null
   const days = levelShiftDays(employee.info.parentalLeaves, since, next.on)

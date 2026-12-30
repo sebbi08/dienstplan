@@ -1,20 +1,18 @@
-import { isLegacyPayGroup, isPlausibleTrainingUntil, levelStart, seniority } from '#shared/domain/tvoed'
+import { isLegacyPayGroup, isPlausibleTrainingUntil, levelYearsStart, seniority, type LevelYearsContract } from '#shared/domain/tvoed'
 import type { IsoDate } from '#shared/domain/types'
 import type { EmployeeContractDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
 
-type LevelYearsFields = Pick<EmployeeContractDto, 'employedSince' | 'trainingUntil' | 'recognitionYearCounts'>
-
 /**
- * „Stufenjahre ab 01.08.2024 (nach Ausbildung)“ or „… (Anerkennungsjahr als Stufe 1)“ when the level years start
- * later than „In der Einrichtung seit“ (see levelStart); null when they start with the employment.
+ * „Stufenjahre ab 01.08.2024 (nach Ausbildung)“, „… (Anerkennungsjahr als Stufe 1)“ or „… (von Hand eingetragen)“ when
+ * the level years do not start with „In der Einrichtung seit“ (see levelYearsStart); null when they do.
  */
-export function levelYearsNote(contract: LevelYearsFields): string | null {
-  if (!contract.employedSince) return null
-  const since = levelStart(contract.employedSince, contract.trainingUntil, contract.recognitionYearCounts)
-  if (since === contract.employedSince) return null
-  return de.contract.levelYearsFrom(formatDate(since), contract.recognitionYearCounts ? 'recognition' : 'training')
+export function levelYearsNote(contract: LevelYearsContract): string | null {
+  const since = levelYearsStart(contract)
+  if (since === null || since === contract.employedSince) return null
+  const reason = contract.levelOneSince !== null ? 'entered' : contract.recognitionYearCounts ? 'recognition' : 'training'
+  return de.contract.levelYearsFrom(formatDate(since), reason)
 }
 
 /**

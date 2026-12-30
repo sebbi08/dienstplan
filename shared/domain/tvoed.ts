@@ -103,9 +103,27 @@ export function levelStart(employedSince: IsoDate, trainingUntil: IsoDate | null
   return yearBefore < employedSince ? employedSince : yearBefore
 }
 
+/** The contract fields that decide when the level years start. */
+export interface LevelYearsContract {
+  employedSince: IsoDate | null
+  trainingUntil: IsoDate | null
+  recognitionYearCounts: boolean
+  levelOneSince: IsoDate | null
+}
+
 /**
- * „Ausbildung/Studium hier bis“ is plausible: a real ISO date from 01.01.1970 up to a year after `today` (checked by the
- * server, and by the contract form before it asks about the recognition year).
+ * The day the level years of a contract start: „Stufe 1 beginnt am“ when it is entered (e.g. full-time work during the
+ * studies, or credited time before the employment; training end and recognition year then have no say), otherwise
+ * levelStart. Null without either date.
+ */
+export function levelYearsStart(contract: LevelYearsContract): IsoDate | null {
+  if (contract.levelOneSince !== null) return contract.levelOneSince
+  return contract.employedSince === null ? null : levelStart(contract.employedSince, contract.trainingUntil, contract.recognitionYearCounts)
+}
+
+/**
+ * „Ausbildung/Studium hier bis“ and „Stufe 1 beginnt am“ are plausible: a real ISO date from 01.01.1970 up to a year
+ * after `today` (checked by the server, and by the contract form before it asks about the recognition year).
  */
 export function isPlausibleTrainingUntil(date: string, today: IsoDate): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isValidIsoDate(date)) return false

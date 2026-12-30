@@ -1,0 +1,1 @@
+ALTER TABLE `employees` ADD `level_one_since` text;

@@ -286,7 +286,7 @@ describe('contract data (Träger only)', () => {
     const admin = addUser(db, 'traeger', 'provider')
     const id = createEmployee(db, admin, 1, { name: 'Anna', shortName: '', weeklyMinutes: 2340, validFrom: '2026-01-01' })
     setContract(db, 1, id, contract)
-    const saved = { ...contract, jobOther: null, fixedTermUntil: null, probationUntil: null, trainingUntil: null, recognitionYearCounts: false } // free text only with 'other'
+    const saved = { ...contract, jobOther: null, fixedTermUntil: null, probationUntil: null, trainingUntil: null, recognitionYearCounts: false, levelOneSince: null } // free text only with 'other'
     expect(listEmployees(db, 1, today, rolePermissions(db, 'provider'))[0]!.contract).toEqual(saved)
     expect(getEmployee(db, 1, id, today, rolePermissions(db, 'provider')).contract).toEqual(saved)
     expect(listEmployees(db, 1, today, rolePermissions(db, 'admin'))[0]!.contract).toBeUndefined()
@@ -420,6 +420,36 @@ describe('contract data: training or studies in the facility', () => {
     expect(dueLevelSteps(db, 1, '2026-07-02', rolePermissions(db, 'provider')))
       .toEqual([{ employeeId: anna, name: 'Anna', fromLevel: 2, level: 3, on: '2026-08-01' }])
   })
+
+  it('„Stufe 1 beginnt am“: round-trips, stays when left out, is checked and can be emptied again', () => {
+    expect(read().levelOneSince).toBeNull()
+    setContract(db, 1, anna, { ...contract, levelOneSince: '2025-09-01' }, today)
+    setContract(db, 1, anna, { ...contract, payLevel: 3 }, today)
+    expect(read()).toMatchObject({ payLevel: 3, levelOneSince: '2025-09-01' })
+    for (const value of ['2024-02-30', '1969-12-31', '2027-11-19']) {
+      expect(errorCode(() => setContract(db, 1, anna, { ...contract, levelOneSince: value }, today)), value).toBe('level_one_since_invalid')
+    }
+    expect(read().levelOneSince).toBe('2025-09-01')
+    setContract(db, 1, anna, { ...contract, levelOneSince: null }, today)
+    expect(read().levelOneSince).toBeNull()
+  })
+
+  it('„Stufe 1 beginnt am“ decides the level steps: before the end of the studies, before the employment, without one', () => {
+    const steps = (day: string) => dueLevelSteps(db, 1, day, rolePermissions(db, 'provider'))
+    // Studies until 31.07.2026, full-time since 01.09.2025: level 2 on 01.09.2026 instead of 01.08.2027.
+    const studies = { ...contract, payLevel: 1, trainingUntil: '2026-07-31' }
+    setContract(db, 1, anna, studies, today)
+    expect(steps('2026-08-10')).toEqual([])
+    setContract(db, 1, anna, { ...studies, recognitionYearCounts: true, levelOneSince: '2025-09-01' }, today)
+    expect(steps('2026-08-10')).toEqual([{ employeeId: anna, name: 'Anna', fromLevel: 1, level: 2, on: '2026-09-01' }])
+    // Emptied: the automatic start again (the recognition year kept its answer).
+    setContract(db, 1, anna, { ...studies, levelOneSince: null }, today)
+    expect(steps('2026-07-10')).toEqual([{ employeeId: anna, name: 'Anna', fromLevel: 1, level: 2, on: '2026-08-01' }])
+    for (const employedSince of ['2026-10-01', null]) {
+      setContract(db, 1, anna, { ...studies, employedSince, levelOneSince: '2025-09-01' }, today)
+      expect(steps('2026-08-10'), String(employedSince)).toEqual([{ employeeId: anna, name: 'Anna', fromLevel: 1, level: 2, on: '2026-09-01' }])
+    }
+  })
 })
 
 describe('contract data: only with „Vertragsangaben ändern“', () => {
@@ -434,12 +464,14 @@ describe('contract data: only with „Vertragsangaben ändern“', () => {
     // The employee form of the Leitung drops them.
     const update = employeeUpdateSchema.parse({
       name: 'Anna', shortName: '', leftOn: null, trainingUntil: '2024-07-31', recognitionYearCounts: true, probationUntil: '2026-12-31',
+      levelOneSince: '2023-09-01',
     })
     expect(update).not.toHaveProperty('probationUntil')
     expect(update).not.toHaveProperty('trainingUntil')
     expect(update).not.toHaveProperty('recognitionYearCounts')
-    expect(contractSchema.parse({ personnelNumber: null, employedSince: null, jobKey: null, jobOther: null, payGroup: null, payLevel: null, trainingUntil: '2024-07-31', recognitionYearCounts: true }))
-      .toMatchObject({ trainingUntil: '2024-07-31', recognitionYearCounts: true })
+    expect(update).not.toHaveProperty('levelOneSince')
+    expect(contractSchema.parse({ personnelNumber: null, employedSince: null, jobKey: null, jobOther: null, payGroup: null, payLevel: null, trainingUntil: '2024-07-31', recognitionYearCounts: true, levelOneSince: '2023-09-01' }))
+      .toMatchObject({ trainingUntil: '2024-07-31', recognitionYearCounts: true, levelOneSince: '2023-09-01' })
   })
 })
 

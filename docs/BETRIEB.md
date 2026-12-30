@@ -2765,6 +2765,15 @@ PDF in der Personalakte ab.
   endet am ‹TT.MM.JJJJ›“** mit „zum Vertrag“ – für den Träger und für die Leitung, wenn sie die Vertragsangaben sieht
   (nicht am Tablet), bis einschließlich zum letzten Tag. Wer vorher ausscheidet, wird nicht erinnert.
 - **Löschen:** „Probezeit bis“ gehört zu den Vertragsangaben und geht mit den „Persönlichen Daten“.
+- **„Stufe 1 beginnt am“** (Vertragsangaben; sehen und ändern darf es, wer auch die anderen Vertragsangaben sehen und ändern
+  darf): Bleibt das Feld leer, beginnen die Stufenjahre wie bisher mit „In der Einrichtung seit“, nach einer Ausbildung oder
+  einem Studium hier am Tag nach dem Ende (mit „Anerkennungsjahr zählt als Stufe 1“ ein Jahr früher). Steht dort ein Datum,
+  zählen alle Stufen ab diesem Tag – zum Beispiel, wenn jemand schon während des Studiums Vollzeit gearbeitet hat (Studium bis
+  31.07.2026, Vollzeit ab 01.09.2025: Stufe 2 am 01.09.2026 statt am 01.08.2027) oder frühere Arbeitszeit angerechnet wird; der
+  Tag darf vor dem Eintritt liegen. Das Kästchen zum Anerkennungsjahr ist dann ausgeblendet und zählt nicht. Der
+  Stufenvorschlag und die Spalte „Nächste Stufe“ richten sich danach, Elternzeit verschiebt die Stufe weiterhin. Die
+  eingetragene Stufe ändert sich nicht von selbst („Diese Stufe übernehmen“). Ob die Zeit wirklich zählt, bitte mit der
+  Personalabteilung klären. Das Feld geht mit den „Persönlichen Daten“.
 - **Entgeltgruppe S 10:** Seit dem 01.05.2026 steht S 10 nicht mehr in der Tabelle des TVöD SuE (S 5 und S 6 gibt es
   ebenfalls nicht). Neu wählen lässt sich S 10 nicht mehr. Ist bei einer Person noch S 10 gespeichert, bleibt der Wert
   stehen und wird als **„S 10 (nicht mehr in der Tabelle)“** angezeigt; beim Speichern anderer Angaben bleibt er

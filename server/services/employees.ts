@@ -133,6 +133,7 @@ function contractOf(employee: EmployeeRecord): EmployeeContractDto {
     payGroup: employee.payGroup as StoredPayGroup | null, payLevel: employee.payLevel, fixedTermUntil: employee.fixedTermUntil,
     probationUntil: employee.probationUntil,
     trainingUntil: employee.trainingUntil, recognitionYearCounts: employee.recognitionYearCounts,
+    levelOneSince: employee.levelOneSince,
   }
 }
 
@@ -685,6 +686,7 @@ export function deleteEntitlement(db: Db, facilityId: number, employeeId: number
  * a given one must be a real date (400 invalid_date). „Ausbildung/Studium hier bis“ and „Anerkennungsjahr zählt als
  * Stufe 1“ left out stay; the training end is a real date from 1970 up to a year after today (400
  * training_until_invalid, see isPlausibleTrainingUntil), and without one the recognition year is stored as not counting.
+ * „Stufe 1 beginnt am“ left out stays; a given one is checked like the training end (400 level_one_since_invalid).
  * „Probezeit bis“ left out stays; a given one is a real date from 1970 to 2100 (400 probation_until_invalid; the hints
  * of shared/domain/probation.ts never block). The pay group is one of PAY_GROUPS, or an old one (S 10) only while it is
  * the one stored, so saving other fields never changes it silently (400 invalid_pay_group).
@@ -693,6 +695,9 @@ export function setContract(db: Db, facilityId: number, id: number, contract: Em
   assertEmployee(db, facilityId, id)
   if (contract.trainingUntil != null && !isPlausibleTrainingUntil(contract.trainingUntil, today)) {
     throw new ServiceError(400, 'training_until_invalid')
+  }
+  if (contract.levelOneSince != null && !isPlausibleTrainingUntil(contract.levelOneSince, today)) {
+    throw new ServiceError(400, 'level_one_since_invalid')
   }
   if (contract.probationUntil != null && !isPlausibleProbationUntil(contract.probationUntil)) {
     throw new ServiceError(400, 'probation_until_invalid')

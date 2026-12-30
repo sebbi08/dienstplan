@@ -239,6 +239,8 @@ describe('upgrading a filled database through migrateDb', { timeout: 240_000 }, 
     ...RESTRICTION_COLUMNS,
     // „Flexible Arbeitszeit“: 0181_flexible_hours.
     'flexible_hours',
+    // „Stufe 1 beginnt am“: 0192_level_one_since.
+    'level_one_since',
   ]
   const withoutPersonnel = (rows: unknown[]) => (rows as Record<string, unknown>[])
     .map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !LATER_EMPLOYEE_COLUMNS.includes(column))))
@@ -2044,6 +2046,14 @@ Zeile 2', '2026-01-01T08:00:00.000Z', 'Lea', NULL, NULL);
     sqlite.exec('INSERT INTO employees (id, name, facility_id) VALUES (2, \'Ben\', 1)')
     expect(sqlite.prepare('SELECT recognition_year_counts FROM employees WHERE id = 2').get()).toEqual({ recognition_year_counts: 0 })
     expect(() => sqlite.exec('UPDATE employees SET recognition_year_counts = NULL WHERE id = 1')).toThrow(/NOT NULL/)
+  })
+
+  it('0192 adds an empty „Stufe 1 beginnt am“ to every employee (the level years stay as before)', () => {
+    const { db, sqlite } = databaseAt('0191')
+    sqlite.exec('INSERT INTO employees (id, name, facility_id, employed_since, training_until, recognition_year_counts) VALUES (1, \'Anna\', 1, \'2021-09-01\', \'2024-07-31\', 1)')
+    migrateDb(db, MIGRATIONS)
+    expect(sqlite.prepare('SELECT employed_since, training_until, recognition_year_counts, level_one_since FROM employees').all())
+      .toEqual([{ employed_since: '2021-09-01', training_until: '2024-07-31', recognition_year_counts: 1, level_one_since: null }])
   })
 
   it('0076 gives every existing facility an empty address, website, Träger and Leitung, and an empty contact list', () => {

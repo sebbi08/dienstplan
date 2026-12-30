@@ -1,7 +1,7 @@
 import { can } from '../../shared/domain/permissions'
 import { EMPLOYEE_DOCUMENT_FOLDERS, FOLDER_PERMISSION } from '../../shared/domain/personnel'
 import { probationRunning } from '../../shared/domain/probation'
-import { levelStepState } from '../../shared/domain/tvoed'
+import { levelStepState, levelYearsStart } from '../../shared/domain/tvoed'
 import type { IsoDate } from '../../shared/domain/types'
 import type { EmployeeListExtrasDto } from '../../shared/types/api'
 import type { Db } from '../db/client'
@@ -13,9 +13,9 @@ import { loadEmployees, type EmployeeRecord } from './queries'
 import { missingRequiredDocuments } from './requiredDocuments'
 import { listDueRequirements, listRequirementTypes } from './requirements'
 
-/** The next level step of one employee, moved by Elternzeit (null without a level or a start of employment). */
+/** The next level step of one employee, moved by Elternzeit (null without a level or a start of the level years). */
 function levelOf(employee: EmployeeRecord, today: IsoDate): EmployeeListExtrasDto['level'] {
-  if (!employee.employedSince) return null
+  if (levelYearsStart(employee) === null) return null
   if (employee.payLevel !== null && employee.payLevel >= 6) return { final: true }
   const next = shiftedLevelStep(employee)
   return next

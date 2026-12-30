@@ -283,6 +283,8 @@ export const employees = sqliteTable('employees', {
   trainingUntil: text('training_until'),
   /** „Anerkennungsjahr zählt als Stufe 1“: the level years start one year before the day after trainingUntil. */
   recognitionYearCounts: integer('recognition_year_counts', { mode: 'boolean' }).notNull().default(false),
+  /** „Stufe 1 beginnt am“ (ISO date; null = automatic): the level years start this day, whatever the two fields above say. */
+  levelOneSince: text('level_one_since'),
   /** „alleinerziehend“ (personal data like the children, employeeChildren): the higher Kinderkrankentage apply. */
   singleParent: integer('single_parent', { mode: 'boolean' }).notNull().default(false),
   /**

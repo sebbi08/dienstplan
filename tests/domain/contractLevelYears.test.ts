@@ -6,7 +6,7 @@ import type { EmployeeContractDto } from '../../shared/types/api'
 
 const contract: EmployeeContractDto = {
   personnelNumber: null, employedSince: '2021-09-01', jobKey: null, jobOther: null, payGroup: 'S 8a', payLevel: 2,
-  fixedTermUntil: null, trainingUntil: null, recognitionYearCounts: false,
+  fixedTermUntil: null, probationUntil: null, trainingUntil: null, recognitionYearCounts: false, levelOneSince: null,
 }
 
 describe('contract: level years after a training in the facility', () => {
@@ -22,6 +22,13 @@ describe('contract: level years after a training in the facility', () => {
       .toBe('Stufenjahre ab 01.08.2023 (Anerkennungsjahr als Stufe 1)')
     expect(contractSummary({ ...contract, trainingUntil: '2024-07-31' }, '2026-11-18'))
       .toBe('S 8a, Stufe 2 · seit 01.09.2021 (5 J. 2 Mon.) · Stufenjahre ab 01.08.2024 (nach Ausbildung)')
+  })
+  it('names an entered start, whatever training and recognition year say', () => {
+    expect(levelYearsNote({ ...contract, trainingUntil: '2024-07-31', recognitionYearCounts: true, levelOneSince: '2022-09-01' }))
+      .toBe('Stufenjahre ab 01.09.2022 (von Hand eingetragen)')
+    expect(levelYearsNote({ ...contract, levelOneSince: '2018-01-01' })).toBe('Stufenjahre ab 01.01.2018 (von Hand eingetragen)')
+    expect(levelYearsNote({ ...contract, employedSince: null, levelOneSince: '2018-01-01' })).toBe('Stufenjahre ab 01.01.2018 (von Hand eingetragen)')
+    expect(levelYearsNote({ ...contract, trainingUntil: '2024-07-31', levelOneSince: '2021-09-01' })).toBeNull()
   })
   it('asks about the recognition year when a valid training end is entered or changed', () => {
     const today = '2026-11-18'
@@ -46,5 +53,6 @@ describe('contract: level years after a training in the facility', () => {
     expect([de.contract.trainingUntil, de.contract.recognitionYearCounts]).toEqual(['Ausbildung/Studium hier bis', 'Anerkennungsjahr zählt als Stufe 1'])
     expect(errorMessage({ data: { data: { code: 'training_until_invalid' } } })).toBe(de.errors.training_until_invalid)
     expect(de.errors.training_until_invalid).toContain('Ausbildung/Studium hier bis')
+    expect(de.errors.level_one_since_invalid).toContain(de.contract.levelOneSince)
   })
 })

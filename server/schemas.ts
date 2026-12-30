@@ -413,6 +413,8 @@ export const contractSchema = z.object({
   trainingUntil: z.string().max(10).nullable().optional(),
   /** „Anerkennungsjahr zählt als Stufe 1“; left out = unchanged. */
   recognitionYearCounts: z.boolean().optional(),
+  /** „Stufe 1 beginnt am“; left out = unchanged, checked by the service (level_one_since_invalid). */
+  levelOneSince: z.string().max(10).nullable().optional(),
 })
 /** Lohn und Steuer; the formats are the service's (400 iban_invalid, tax_id_invalid, sv_number_invalid, tax_class_invalid). */
 export const payrollSchema = z.object({
