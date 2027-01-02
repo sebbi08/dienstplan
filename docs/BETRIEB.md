@@ -1060,11 +1060,13 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   - Meldet die alte Einrichtung Schulkinder automatisch ab, wartet die Abmeldung auf ein Verschieben, das spätestens für
     den Schulstart geplant ist: Klappt es an dem Tag nicht, bleibt das Kind da, bis es klappt. Löschen lässt sich ein
     solches Verschieben dann nur, wenn das Kind dadurch nicht sofort abgemeldet würde (zuerst den voraussichtlichen
-    Schulstart ändern oder die automatische Abmeldung ausschalten; geht das Kind wirklich, von Hand abmelden).
+    Schulstart ändern oder die automatische Abmeldung ausschalten). Geht das Kind wirklich und kommt
+    nicht in die neue Einrichtung: zuerst von Hand abmelden, **danach das geplante Verschieben löschen** – sonst verschiebt
+    die App das Kind trotzdem.
   - Ein geplanter Gruppenwechsel **bis zu dem Tag** (auch am Tag selbst) findet noch in der alten Einrichtung statt, ein
     späterer entfällt.
-  - **Hat es nicht geklappt** (z. B. weil das Kind noch eingestempelt war), bleibt das Kind in der alten Einrichtung. Der
-    Träger sieht im Kasten „Erinnerungen“ (Seite „Kinder“, in jeder Einrichtung) und in der Akte den Grund. Die App
+  - **Hat es nicht geklappt** (z. B. weil das Kind noch eingestempelt war), ist das Kind noch nicht verschoben. Der
+    Träger sieht im Kasten „Erinnerungen“ (Seite „Kinder“, in jeder Einrichtung) und in der Akte den Grund, im Archiv steht „sollte am … wechseln“. Die App
     versucht es jede Stunde wieder, bis es klappt oder ihr das Verschieben ändert oder löscht.
   - **Die neue Einrichtung** sieht vorher nur Name, Geburtstag, Tag, Gruppe und die bisherige Einrichtung: Leitung und
     Träger im Büro unter *Kinder → Planung → Vormerkungen & Verträge*, **„Kommen aus einer anderen Einrichtung“**. Die Akte
@@ -1081,7 +1083,8 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   **neuen** Einrichtung erscheint das Kind dann erst **ab dem nächsten Tag** (am Verschiebetag weder in der Tagesliste
   noch in der Monatsübersicht oder bei „Kinder heute“, also auch nicht „noch nicht da“ oder „unentschuldigt“); der Tag
   zählt nur einmal, in der alten Einrichtung. Ohne Eintrag am Verschiebetag steht das Kind in der alten Einrichtung nur
-  bis zum Vortag und in der neuen schon ab dem Verschiebetag. Entschieden wird das beim Verschieben und gespeichert –
+  bis zum Vortag und in der neuen schon ab dem Verschiebetag. War das Kind hier schon vorher abgemeldet, zählt eine noch für
+  den Verschiebetag eingetragene Abwesenheit nicht (Kommt und Geht dagegen schon). Entschieden wird das beim Verschieben und gespeichert –
   wird die alte Akte später gelöscht, bleibt der Verschiebetag in der neuen Einrichtung trotzdem leer. Wird am selben
   Tag weiter- oder zurückverschoben (siehe unten), gilt das für die ganze Kette: Nur die Akte mit dem Eintrag zeigt den
   Tag, alle späteren Akten erscheinen erst ab dem nächsten Tag (auch bei einem Zurückverschieben in dieselbe

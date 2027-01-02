@@ -3353,6 +3353,7 @@ export const de = {
     movedOnMoveDay: (facility: string, date: string) => `am ${date} verschoben in: ${facility}`,
     // The planned move of the record („Verschieben am …“): Leitung reads the line, the Träger changes or deletes it.
     movesOn: (date: string, facility: string) => `wechselt am ${date} in „${facility}“`,
+    movesOnDelayed: (date: string, facility: string) => `sollte am ${date} in „${facility}“ wechseln – das hat noch nicht geklappt, die App versucht es weiter`,
     movesOnDetail: (group: string | null, name: string) => [group ? `neue Gruppe: ${group}` : 'neue Gruppe: noch keine', ...(name ? [`geplant von ${name}`] : [])].join(' · '),
     moveFailed: (date: string, reason: string) => `Das Verschieben hat am ${date} nicht geklappt: ${reason} Das Kind ist noch nicht verschoben. Die App versucht es jede Stunde wieder.`,
     changePlannedMove: 'Ändern', deletePlannedMove: 'Löschen', plannedMoveSaved: 'Verschieben geplant', plannedMoveDeleted: 'Geplantes Verschieben gelöscht',
@@ -3363,7 +3364,7 @@ export const de = {
       : ''}. Kommt das Kind dort nicht an, löscht der Träger den Wechsel in der Akte.`,
     leaveKeepsPlannedMoveNoDate: ' Der geplante Wechsel in eine andere Einrichtung bleibt bestehen. Kommt das Kind dort nicht an, löscht der Träger den Wechsel in der Akte.',
     // Deleting a record (archive, Löschfristen, a child that has not started) deletes its planned move; without the day at the tablet.
-    deleteEndsPlannedMove: (date: string, facility: string) => ` Achtung: Am ${date} ist der Wechsel in „${facility}“ geplant. Er wird mitgelöscht, das Kind kommt dort also nicht an.`,
+    deleteEndsPlannedMove: (date: string, facility: string) => ` Achtung: Der für den ${date} geplante Wechsel in „${facility}“ wird mitgelöscht, das Kind kommt dort also nicht an.`,
     deleteEndsPlannedMoveNoDate: ' Achtung: Ein Wechsel in eine andere Einrichtung ist geplant. Er wird mitgelöscht, das Kind kommt dort also nicht an.',
     // The field „Aufnahme“ set to Vormerkung.
     waitlistEndsPlannedMove: 'Das geplante Verschieben in eine andere Einrichtung wird dabei aufgehoben. Der Träger bekommt einen Hinweis.',
@@ -3380,7 +3381,7 @@ export const de = {
     introLeft: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier im Archiv.',
     // The registered leaving day and what the move day does to it.
     leavingStays: (date: string) => `Austritt hier: ${date}. Er bleibt so stehen. In der neuen Einrichtung bekommt das Kind kein Austrittsdatum.`,
-    leavingBecomes: (date: string, becomes: string) => `Austritt hier: ${date}. Verschiebst du das Kind schon vorher, wird der Austritt hier der ${becomes}. In der neuen Einrichtung bekommt das Kind kein Austrittsdatum.`,
+    leavingBecomes: (date: string, becomes: string) => `Austritt hier: ${date}. Mit diesem Verschieben wird daraus der ${becomes}, der Tag vor dem Wechsel. In der neuen Einrichtung bekommt das Kind kein Austrittsdatum.`,
     gap: (days: string) => `In dieser Zeit zählt das Kind in keiner Einrichtung: ${days}`,
     schoolStartSoon: (start: string, dayBefore: string) => `Am ${start} beginnt für das Kind die Schule. In der neuen Einrichtung zählt es deshalb nur bis ${dayBefore}. Soll es dort länger bleiben, wähle bei „Verschieben am“ den ${start}.`,
     // „Verschieben am“ on a later day: planned, the daily run does it.
@@ -3757,9 +3758,10 @@ export const de = {
     maternityDetail: (date: string, employed: boolean) => `Mutterschutz beendet am ${date}${employed ? ' – Person noch beschäftigt' : ''}`,
     // A child record kept longer because of an accident report (DGUV Vorschrift 1 § 24 Abs. 6).
     accidentHold: 'Unfallanzeigen bleiben 5 Jahre ab dem Unfall',
-    // A child record whose move to another facility is still planned: in the row and, before deleting, as a warning.
-    plannedMove: (date: string, facility: string) => `wechselt am ${date} in „${facility}“`,
-    plannedMoveConfirm: (names: string[]) => `Achtung: Ein Wechsel in eine andere Einrichtung ist noch geplant für ${names.join(', ')}. Er wird mitgelöscht, das Kind kommt dort also nicht an.`,
+    // Before deleting child records whose move to another facility is still planned.
+    plannedMoveConfirm: (names: string[]) => `Achtung: Ein Wechsel in eine andere Einrichtung ist noch geplant für ${names.join(', ')}. ${names.length === 1
+      ? 'Er wird mitgelöscht, das Kind kommt'
+      : 'Die Wechsel werden mitgelöscht, die Kinder kommen'} dort also nicht an.`,
     // An open applicant without any activity for the facility's months: listed without a refusal.
     openApplicant: (months: number) => `ohne Abschluss, seit ${months === 1 ? '1 Monat' : `${months} Monaten`} unverändert`,
     delete: 'Löschen', deleteAll: 'Alle fälligen löschen',
@@ -6006,7 +6008,7 @@ export const de = {
     planned_move_waitlist: 'Für eine Vormerkung lässt sich das Verschieben nicht planen. Du kannst sie aber heute schon verschieben.',
     planned_move_after_auto_leave: 'An diesem Tag ist das Kind hier schon automatisch abgemeldet, weil sein Schulstart davor liegt. Wähle einen Tag spätestens zum Schulstart. Ist der Schulstart schon vorbei, trage einen späteren voraussichtlichen Schulstart ein oder verschiebe das Kind heute.',
     planned_move_not_found: 'Dieses geplante Verschieben gibt es nicht mehr.',
-    would_deregister: 'Mit dieser Änderung würde das Kind sofort automatisch abgemeldet, weil sein Schulstart schon erreicht ist. Leitung oder Träger können einen späteren voraussichtlichen Schulstart eintragen (bitte sie darum, falls du es nicht selbst kannst), der Träger kann auch die automatische Abmeldung der Schulkinder ausschalten. Geht das Kind wirklich, melde es von Hand ab.',
+    would_deregister: 'Mit dieser Änderung würde das Kind sofort automatisch abgemeldet, weil sein Schulstart schon erreicht ist. Leitung oder Träger können einen späteren voraussichtlichen Schulstart eintragen (bitte sie darum, falls du es nicht selbst kannst), der Träger kann auch die automatische Abmeldung der Schulkinder ausschalten. Geht das Kind wirklich, melde es von Hand ab. Ist noch ein Wechsel in eine andere Einrichtung geplant, löscht ihn der Träger danach in der Akte.',
     auto_leave_preview_changed: 'Die Liste der betroffenen Kinder hat sich geändert. Bitte prüfe sie noch einmal.',
     birth_date_in_future: 'Das Geburtsdatum darf nicht in der Zukunft liegen.',
     // „Infogespräche & Hospitationen“

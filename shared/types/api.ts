@@ -1496,8 +1496,8 @@ export interface ArchivedChildDto {
   plannedMove?: PlannedMoveTargetDto
 }
 
-/** A planned move still to be done that goes when the child's record is deleted. */
-export interface PlannedMoveTargetDto { date: IsoDate; facilityName: string }
+/** A planned move still to be done that goes when the child's record is deleted; `failed`: its day came, it has not worked yet. */
+export interface PlannedMoveTargetDto { date: IsoDate; facilityName: string; failed?: true }
 
 /** What an item of the Träger's retention overview deletes of a left employee: a category, or the employee row itself. */
 export type RetentionItemCategory = 'immediate' | 'payroll' | 'time' | 'assessment' | 'bem' | 'maternity' | 'paidOvertime' | 'inspection' | 'record'

@@ -302,7 +302,8 @@ Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – o
 **Erst später verschieben:** Trage bei **„Verschieben am“** den Tag ein und klicke auf **„Verschieben planen“**. Bis dahin
 bleibt das Kind ganz normal hier, an dem Tag verschiebt die App es von selbst. Was bis dahin zu einer ganz angehakten
 Kategorie oder einem angehakten Teil (zum Beispiel Notizen) dazukommt, geht mit. In der Akte steht so lange „wechselt am …“, dort kannst du es **ändern** oder **löschen**.
-Klappt es an dem Tag nicht, bleibt das Kind hier, und du siehst den Grund im Kasten „Erinnerungen“.
+Klappt es an dem Tag nicht, ist das Kind noch nicht verschoben. Die App versucht es jede Stunde wieder, den Grund siehst du im
+Kasten „Erinnerungen“.
 Meldest du das Kind vorher ab, bleibt das geplante Verschieben bestehen. Kommt es doch nicht in die neue Einrichtung, lösche das
 Verschieben in der Akte. Wird das Kind wieder eine Vormerkung oder meldet die App es zum Schulstart automatisch ab, wird es
 aufgehoben. Auch das steht in den „Erinnerungen“, bis du auf **„Erledigt“** klickst.

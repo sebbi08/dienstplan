@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { de } from '../../app/locales/de'
 import {
   allEntryKeys, clearedOn, documentGroups, entryKeysOf, formGroups, groupCount, groupState, movedAwayText, moveItemText, partlyHints,
-  plannedMoveFailureText, selectionOf, withEntries,
+  plannedMoveFailureText, plannedMoveText, selectionOf, withEntries,
 } from '../../app/utils/childMoves'
 import {
   CHILD_MOVE_BLOCKS, dayRanges, firstMoveDay, fullSelection, leavingOnMove, plannedMoveChoice, schoolStartsSoonAfter, selectionOfChoice, type MovableItems,
@@ -52,6 +53,27 @@ describe('the day of a move and the leaving here', () => {
     expect(schoolStartsSoonAfter('2027-09-01', '2027-09-01')).toBe(false)
     expect(schoolStartsSoonAfter('2027-10-01', '2027-09-01')).toBe(false)
     expect(schoolStartsSoonAfter('2027-06-01', null)).toBe(false)
+  })
+})
+
+describe('the texts of a planned move', () => {
+  it('say what the move does to the leaving day, also when the child moves on that very day', () => {
+    expect(de.childMove.leavingBecomes('28.02.2027', '27.02.2027')).not.toContain('vorher')
+  })
+
+  it('say in the archive and the Löschfristen that a move has not worked yet', () => {
+    expect(plannedMoveText({ date: '2027-03-01', facilityName: 'Krippe' })).toBe('wechselt am 01.03.2027 in „Krippe“')
+    expect(plannedMoveText({ date: '2027-03-01', facilityName: 'Krippe', failed: true }))
+      .toBe('sollte am 01.03.2027 in „Krippe“ wechseln – das hat noch nicht geklappt, die App versucht es weiter')
+  })
+
+  it('name one or several children whose planned move goes with their record', () => {
+    expect(de.retentionPage.plannedMoveConfirm(['Mia'])).toContain('Er wird mitgelöscht, das Kind kommt')
+    expect(de.retentionPage.plannedMoveConfirm(['Mia', 'Ben'])).toContain('für Mia, Ben. Die Wechsel werden mitgelöscht, die Kinder kommen')
+  })
+
+  it('tell who cannot delete a planned move the way for a child that really goes, right without a plan too', () => {
+    expect(de.errors.would_deregister).toContain('melde es von Hand ab. Ist noch ein Wechsel in eine andere Einrichtung geplant, löscht ihn der Träger danach')
   })
 })
 

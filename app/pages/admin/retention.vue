@@ -4,6 +4,7 @@ import type {
 } from '#shared/types/api'
 import { addDays } from '#shared/domain/dates'
 import { de } from '~/locales/de'
+import { plannedMoveText } from '~/utils/childMoves'
 import { errorMessage } from '~/utils/errors'
 import { formatDate, formatDateTime } from '~/utils/format'
 import { areaPath, privacyPath, requestedPrivacyTab, sectionAnchor, visiblePrivacyTabs, type PrivacyTab } from '~/utils/settingsAreas'
@@ -140,7 +141,7 @@ const whatOf = (item: RetentionItemDto) => {
   const what = t.itemLabel(item.name, item.kind === 'employee' ? t.categories[item.category ?? 'record'] : t.categories[item.kind as keyof typeof t.categories])
   if (item.bem) return `${what} (${t.bemDetail(formatDate(item.bem.endedOn), item.bem.employed)})`
   if (item.kind === 'child') {
-    const details = [item.accidentHold && t.accidentHold, item.plannedMove && t.plannedMove(formatDate(item.plannedMove.date), item.plannedMove.facilityName)].filter(Boolean)
+    const details = [item.accidentHold && t.accidentHold, item.plannedMove && plannedMoveText(item.plannedMove)].filter(Boolean)
     return details.length ? `${what} (${details.join('; ')})` : what
   }
   return item.maternity ? `${what} (${t.maternityDetail(formatDate(item.maternity.endedOn), item.maternity.employed)})` : what

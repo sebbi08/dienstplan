@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ArchivedChildDto } from '#shared/types/api'
 import { de } from '~/locales/de'
-import { movedAwayText } from '~/utils/childMoves'
+import { movedAwayText, plannedMoveText } from '~/utils/childMoves'
 import { errorMessage } from '~/utils/errors'
 import { formatDate } from '~/utils/format'
 
@@ -62,7 +62,7 @@ const td = 'px-3 py-2'
             <td :class="td">
               <NuxtLink :to="`/children/${child.id}`" class="font-medium text-sky-700 hover:underline">{{ child.name }}</NuxtLink>
               <p v-if="child.movedTo" class="text-xs text-gray-600">{{ movedAwayText(child.movedTo, child.movedBeforeStart) }}</p>
-              <p v-if="child.plannedMove" class="text-xs text-gray-600">{{ de.childLifecycle.movesOn(formatDate(child.plannedMove.date), child.plannedMove.facilityName) }}</p>
+              <p v-if="child.plannedMove" class="text-xs text-gray-600">{{ plannedMoveText(child.plannedMove) }}</p>
             </td>
             <!-- A record moved away before it started never ran here: its leaving day (before its first day) would read as a nonsense period. -->
             <td :class="td">{{ child.movedBeforeStart ? de.children.noValue : formatDate(child.leftOn) }}</td>

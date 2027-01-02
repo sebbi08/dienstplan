@@ -1,6 +1,6 @@
 import { CHILD_MOVE_BLOCKS, type ChildMoveBlock, type ChildMoveHint, type ChildMoveItem, type ChildMovePreviewDto, type ChildMoveSelection } from '#shared/domain/childMoves'
 import type { IsoDate } from '#shared/domain/types'
-import type { ArchivedChildDto, MeetingKind } from '#shared/types/api'
+import type { ArchivedChildDto, MeetingKind, PlannedMoveTargetDto } from '#shared/types/api'
 import { de } from '~/locales/de'
 import { formatDate } from '~/utils/format'
 
@@ -14,6 +14,11 @@ export function movedAwayText(movedTo: NonNullable<ArchivedChildDto['movedTo']>,
   const l = de.childLifecycle
   const texts = { moveDay: l.movedOnMoveDay, sameDay: l.movedOnSameDay, beforeStart: l.movedBeforeStart }
   return (before === null ? de.childLifecycle.movedTo : texts[before])(movedTo.facilityName, formatDate(movedTo.date))
+}
+
+/** A move still planned, in the archive and the Löschfristen: „wechselt am …“, or that it has not worked yet. */
+export function plannedMoveText(move: PlannedMoveTargetDto): string {
+  return (move.failed ? de.childLifecycle.movesOnDelayed : de.childLifecycle.movesOn)(formatDate(move.date), move.facilityName)
 }
 
 /**

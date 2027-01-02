@@ -372,6 +372,14 @@ describe('a planned move that does not work', () => {
     expect(errorCode(() => removePlannedMove(db, present!, '2027-09-20'))).toBe('would_deregister')
     // Changing it to a later day than the leaving likewise.
     expect(errorCode(() => plan(present!, { date: '2027-10-01' }, at('2027-09-20')))).toBe('planned_move_after_auto_leave')
+    // The way the refusal names for a child that really goes: deregister by hand, then delete the plan (it stays until then).
+    const goes = addChild(db, 1, { firstName: 'Uli', birthDate: BORN_ON_CUTOFF, groupId: mice })
+    db.insert(childPlannedMoves).values({ ...planOf(present!)!, id: undefined, childId: goes }).run()
+    expect(errorCode(() => removePlannedMove(db, goes, '2027-09-20'))).toBe('would_deregister')
+    leaveChild(db, 1, goes, '2027-09-20', '2027-09-20')
+    expect(planOf(goes)).toMatchObject({ failure: 'child_present_today' })
+    removePlannedMove(db, goes, '2027-09-20')
+    expect(planOf(goes)).toBeUndefined()
 
     db.update(children).set({ restrictedOn: null }).where(eq(children.id, restricted!)).run()
     expect(daily('2027-09-21')).toMatchObject({ moved: 2, deregistered: 0 })
@@ -475,9 +483,13 @@ describe('a planned move and a leaving', () => {
     expect(listArchive(db, 1, TODAY, { withMoves: true })[0]).not.toHaveProperty('movesAway')
     plan(left)
     expect(listArchive(db, 1, TODAY, { withMoves: true })).toMatchObject([{ id: left, movesAway: true, plannedMove: { date: DAY, facilityName: 'Krippe' } }])
+    expect(listArchive(db, 1, TODAY, { withMoves: true })[0]!.plannedMove).not.toHaveProperty('failed')
     const atTablet = listArchive(db, 1, TODAY)[0]!
     expect(atTablet.movesAway).toBe(true)
     expect(atTablet).not.toHaveProperty('plannedMove')
+    // Refused on its day: said so, until it works.
+    db.update(childPlannedMoves).set({ failure: 'child_restricted', failedOn: DAY }).run()
+    expect(listArchive(db, 1, DAY, { withMoves: true })[0]!.plannedMove).toEqual({ date: DAY, facilityName: 'Krippe', failed: true })
   })
 
   it('reads and dismisses a plan an earlier version of the app ended for a leaving by hand; it counts nowhere and is replaced by a new one', () => {

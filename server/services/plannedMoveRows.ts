@@ -33,11 +33,11 @@ export function plannedMovesOf(db: Db, facilityId: number): Map<number, Pick<Pla
     .map(({ childId, ...move }) => [childId, move]))
 }
 
-/** Every planned move still to be done, by child: the day and the facility's name, for who deletes the record with it. */
+/** Every planned move still to be done, by child: the day, the facility's name and whether the last try was refused. */
 export function plannedMoveTargets(db: Db): Map<number, PlannedMoveTargetDto> {
-  return new Map(db.select({ childId: childPlannedMoves.childId, date: childPlannedMoves.date, facilityName: facilities.name })
+  return new Map(db.select({ childId: childPlannedMoves.childId, date: childPlannedMoves.date, facilityName: facilities.name, failure: childPlannedMoves.failure })
     .from(childPlannedMoves).innerJoin(facilities, eq(facilities.id, childPlannedMoves.toFacilityId)).where(isLiveMove).all()
-    .map(({ childId, ...move }) => [childId, move]))
+    .map(({ childId, failure, ...move }) => [childId, { ...move, ...(failure !== null && { failed: true as const }) }]))
 }
 
 /** The Zugriffsprotokoll of a deleted record: the planned move that goes with it. */
