@@ -1866,7 +1866,8 @@ export const childMoves = sqliteTable('child_moves', {
   createdAt: text('created_at').notNull(),
   /**
    * The move day stays the old facility's in the attendance: the new record shows up there only from the next day
-   * (server/services/moveDays.ts). Decided once in the move: the old record had a stay or an absence that day, or it was
+   * (server/services/moveDays.ts). Decided once in the move: the old record had a stay or an absence that day (not an
+   * absence after an earlier leaving day), or it was
    * itself the new record of such a move that day (a same-day chain A→B→C or X→Y→X). Stored, so deleting the old record
    * later changes nothing (0166 filled it for earlier moves from the old records' attendance).
    */

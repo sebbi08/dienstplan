@@ -23,7 +23,7 @@ import { answersWithoutQuestion, copyAnswers } from './childConsents'
 import { childFormPdfsForMove, copyChildFormPdfs } from './childFormPdfs'
 import { copyChildForms, seesInfoForms } from './childForms'
 import { recordStartGroup, registerLeaving, settleDue } from './childGroupChanges'
-import { keepsMoveDay } from './moveDays'
+import { keepsMoveDay, onlyLateAbsence } from './moveDays'
 import { copyNotes } from './childNotes'
 import { readableChild } from './children'
 import { schoolNameOf, schoolStaysOnMove } from './contacts'
@@ -305,8 +305,8 @@ export function moveChildToFacility(
     // Today stays the old facility's in the attendance when the child has an entry here today or came in by such a
     // move today; decided now and stored, so later changes (deleting the old record) do not move the day.
     const source = tx.select().from(children).where(eq(children.id, childId)).get()!
-    // Not when it has left here before: an absence entered for today is from before the leaving.
-    const keepsDay = (source.leftOn === null || source.leftOn >= today) && keepsMoveDay(tx, childId, today)
+    const keepsDay = keepsMoveDay(tx, source, today)
+    const ignoresAbsence = onlyLateAbsence(tx, source, today)
     const found = gather(tx, source, targetFacilityId, today)
     const selection = options.choice ? selectionOfChoice(found.movable, options.choice) : options.selection ?? fullSelection(found)
     const ticked = {
@@ -396,7 +396,9 @@ export function moveChildToFacility(
     registerLeaving(tx, childId, leftOn)
     deletePlannedMove(tx, childId)
 
-    const protocol = protocolOf(found, ticked, takes, found.cleared, groupId !== null)
+    const protocol: ChildMoveProtocol = {
+      ...protocolOf(found, ticked, takes, found.cleared, groupId !== null), ...(ignoresAbsence && { ignoresAbsence }),
+    }
     tx.insert(childMoves).values({
       fromChildId: childId, toChildId: newId, fromFacilityId: source.facilityId, toFacilityId: targetFacilityId,
       fromFacilityName: sourceName, toFacilityName: targetName, date: today,

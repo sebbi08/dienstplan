@@ -761,6 +761,38 @@ describe('moving a child that left or has not started', () => {
       expect([...krippeCell.present, ...krippeCell.fresh]).toEqual([])
     })
 
+    it('keeps a real stay of today in the old facility though the child was deregistered to yesterday; an absence entered for later is ignored', () => {
+      const a = addChild(db, 1, { firstName: 'Anna' })
+      stampedToday(a)
+      const sick = addChild(db, 1, { firstName: 'Krank' })
+      db.insert(childAttendanceDays).values({ childId: sick, date: TODAY, absence: 'sick' }).run()
+      for (const id of [a, sick]) leaveChild(db, 1, id, YESTERDAY, TODAY)
+      const a2 = moveChildToFacility(db, a, krippe, NOW)
+      const sick2 = moveChildToFacility(db, sick, krippe, NOW)
+      expect(dayRow(1, a)).toMatchObject({ status: 'gone', stays: [{ arrived: 480, left: 540 }], movedAway: { facilityName: 'Krippe' } })
+      expect(monthRow(1, a)!.cells[TODAY]).toBe('present')
+      expect(dayRow(krippe, a2)).toBeNull()
+      expect(dayRow(1, sick)).toBeNull()
+      expect(dayRow(krippe, sick2)).toMatchObject({ status: 'not_yet' })
+      // Also once the new facility has its own entry of the day.
+      stampedToday(sick2)
+      expect(dayRow(1, sick)).toBeNull()
+    })
+
+    it('shows the move day in both facilities for a move from before 0166 with entries on both sides, a stay or an absence', () => {
+      const a = addChild(db, 1, { firstName: 'Anna' })
+      stampedToday(a)
+      const sick = addChild(db, 1, { firstName: 'Krank' })
+      db.insert(childAttendanceDays).values({ childId: sick, date: TODAY, absence: 'sick' }).run()
+      const moved = [a, sick].map(id => moveChildToFacility(db, id, krippe, NOW))
+      // As 0166 left such moves: without the flag, the new record with its own entry.
+      db.update(childMoves).set({ arrivesNextDay: false }).run()
+      moved.forEach(stampedToday)
+      expect(dayRow(1, a)).toMatchObject({ status: 'gone', movedAway: { facilityName: 'Krippe' } })
+      expect(dayRow(1, sick)).toMatchObject({ status: 'sick', movedAway: { facilityName: 'Krippe' } })
+      for (const id of moved) expect(dayRow(krippe, id)).toMatchObject({ status: 'gone', movedAway: null })
+    })
+
     it('names a record stamped on its entry day and moved that day neutrally, not as „vor Beginn verschoben“', () => {
       const first = addChild(db, 1, { firstName: 'Erster', entryDate: TODAY })
       stampedToday(first)

@@ -235,6 +235,11 @@ export interface ChildMoveProtocol {
   notTaken: ChildMoveItem[]
   cleared: ChildMoveItem[]
   todo: ChildMoveItem[]
+  /**
+   * Only stored, not shown: the child had left before the move day and the old record has just an absence on it, entered
+   * before the leaving. The old facility does not list the child on that day (server/services/moveDays.ts).
+   */
+  ignoresAbsence?: true
 }
 
 /** The move as a record shows it: `out` in the old record („gewechselt nach …“), `in` in the new one („gekommen aus …“). */
