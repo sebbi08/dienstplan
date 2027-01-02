@@ -10,7 +10,7 @@ import {
   addMonths, applicantDeletableFrom, applicantLastActivity, infoVisitDeletableFrom,
 } from '../../shared/domain/visits'
 import type {
-  RetentionDeleteResult, RetentionItemCategory, RetentionItemDeleteResult, RetentionItemDto, RetentionItemKind, SessionUser,
+  PlannedMoveTargetDto, RetentionDeleteResult, RetentionItemCategory, RetentionItemDeleteResult, RetentionItemDto, RetentionItemKind, SessionUser,
 } from '../../shared/types/api'
 import type { Db } from '../db/client'
 import {
@@ -26,6 +26,7 @@ import { boxDeletableFrom } from './cashBoxes'
 import { lastChildAccidents } from './childAccidentRetention'
 import { removeArchivedBox } from './cashPurge'
 import { deleteChild } from './children'
+import { lostMoveDetail, plannedMoveTargets } from './plannedMoveRows'
 import {
   categoryHasData, deleteCategories, deleteEmployeeRow, foreignKeyViolations, isForeignKeyError, referencingTables, RETENTION_CATEGORIES,
   type RetentionCategory,
@@ -218,14 +219,16 @@ type ChildRow = { id: number; facilityId: number; firstName: string; lastName: s
 
 /**
  * An archived record, deletable from purgeDate with the Träger's child retention, but not before its newest accident
- * report is 5 years old (childPurgeDate, DGUV Vorschrift 1 § 24 Abs. 6): then `accidentHold` says so.
+ * report is 5 years old (childPurgeDate, DGUV Vorschrift 1 § 24 Abs. 6): then `accidentHold` says so. `plannedMove`: a
+ * move still planned, which would go with the record (named before deleting).
  */
-function childItem(child: ChildRow, lastAccident: IsoDate | null, ctx: Context): RetentionItemDto {
+function childItem(child: ChildRow, lastAccident: IsoDate | null, plannedMove: PlannedMoveTargetDto | undefined, ctx: Context): RetentionItemDto {
   const deletableFrom = childPurgeDate(child.leftOn, ctx.childYears(), lastAccident)
   return onHold({
     key: `child:${child.id}`, kind: 'child', category: null, facilityId: child.facilityId,
     facilityName: ctx.facilityName(child.facilityId), name: `${child.firstName} ${child.lastName}`, deletableFrom,
     ...(deletableFrom > purgeDate(child.leftOn, ctx.childYears()) ? { accidentHold: true } : {}),
+    ...(plannedMove && { plannedMove }),
     due: child.leftOn < ctx.today && deletableFrom <= ctx.today,
   }, child.restrictedOn)
 }
@@ -414,6 +417,7 @@ export function retentionOverview(db: Db, today: IsoDate): RetentionItemDto[] {
     leftOn: children.leftOn, admissionStatus: children.admissionStatus, entryDate: children.entryDate, restrictedOn: children.restrictedOn,
   }).from(children).where(isNotNull(children.leftOn)).all().filter(row => childStatus(row, today) === 'archived') as ChildRow[]
   const childAccidents = lastChildAccidents(db, archivedChildren.map(child => child.id))
+  const plannedMoves = plannedMoveTargets(db)
   const boxes = db.select({ id: cashBoxes.id, facilityId: cashBoxes.facilityId, name: cashBoxes.name }).from(cashBoxes)
     .where(eq(cashBoxes.archived, true)).all()
   const waitlist = db.select(WAITLIST_COLUMNS).from(children).where(eq(children.admissionStatus, 'waitlist')).all()
@@ -427,7 +431,7 @@ export function retentionOverview(db: Db, today: IsoDate): RetentionItemDto[] {
     ...left.flatMap(employee => employeeItems(db, employee, ctx)),
     ...activeBemItems(db, ctx),
     ...activeMaternityItems(db, ctx),
-    ...archivedChildren.map(child => childItem(child, childAccidents.get(child.id) ?? null, ctx)),
+    ...archivedChildren.map(child => childItem(child, childAccidents.get(child.id) ?? null, plannedMoves.get(child.id), ctx)),
     ...boxes.map(box => cashItem(db, box, ctx)),
     ...finishedSignRequests(db).map(row => signRequestItem(row, ctx)),
     ...db.select(INFO_VISIT_COLUMNS).from(infoVisits).where(ne(infoVisits.status, 'waitlisted')).all().map(row => infoVisitItem(row, ctx)),
@@ -462,7 +466,7 @@ function findItem(db: Db, key: ItemKey, ctx: Context): RetentionItemDto {
   if (key.kind === 'child') {
     const child = db.select().from(children).where(eq(children.id, key.id)).get()
     if (!child || child.leftOn === null || child.admissionStatus === 'waitlist') throw missing()
-    return childItem(child as ChildRow, lastChildAccidents(db, [child.id]).get(child.id) ?? null, ctx)
+    return childItem(child as ChildRow, lastChildAccidents(db, [child.id]).get(child.id) ?? null, plannedMoveTargets(db).get(child.id), ctx)
   }
   if (key.kind === 'signRequest') {
     const row = finishedSignRequests(db).find(candidate => candidate.id === key.id)
@@ -638,7 +642,10 @@ function removeRecord(db: Db, actor: SessionUser, key: ItemKey, item: RetentionI
   if (key.kind === 'employee') {
     logAccess(db, actor, { action: 'employee.delete', subject: { kind: 'employee', ...subject }, detail: `nach Löschfrist: ${CATEGORY_LOG_LABELS[key.category]}` }, now)
   }
-  else if (key.kind === 'child') logAccess(db, actor, { action: 'child.delete', subject: { kind: 'child', ...subject }, detail: 'nach Löschfrist' }, now)
+  else if (key.kind === 'child') {
+    const detail = ['nach Löschfrist', ...(item.plannedMove ? [lostMoveDetail(item.plannedMove)] : [])].join('; ')
+    logAccess(db, actor, { action: 'child.delete', subject: { kind: 'child', ...subject }, detail }, now)
+  }
   else if (key.kind === 'waitlist') {
     logAccess(db, actor, { action: 'child.delete', subject: { kind: 'child', ...subject }, detail: 'nach Löschfrist: Vormerkung' }, now)
   }

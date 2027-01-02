@@ -315,8 +315,10 @@ describe('the letter of a child', () => {
       fromChildId: old, toChildId: childId, fromFacilityId: other, toFacilityId: 1, fromFacilityName: 'Kita Mond', toFacilityName: 'Kita Sonne',
       date: '2025-03-20', childName: 'Mia Sonne', birthDate: '2023-08-22', protocol: '', createdAt: '2025-03-20T08:00:00Z',
     }).run()
-    // March is not billed by the old record (it left in February): here it counts by the entry rule.
-    expect(draft().warnings.movedIn).toEqual({ date: '2025-03-20', facility: 'Kita Mond' })
+    // March is not billed by the old record (it left in February): here it counts by the entry rule, and the hint says so.
+    expect(draft().warnings.movedIn).toEqual({ date: '2025-03-20', facility: 'Kita Mond', gap: true })
+    expect(careFeeDraft(db, asChildViewer(addUser(db, 'leitung2', 'admin', null, other), other), old, 2025, null, '2026-01-15').warnings.movedOut)
+      .toEqual({ date: '2025-03-20', facility: 'Kita Sonne', gap: true })
     expect(draft().content.parentTotalCents).toBe(10 * 50900)
     setCareFeeMonthMode(db, 1, 'half15')
     expect(draft().content.parentTotalCents).toBe(9 * 50900 + 25450)

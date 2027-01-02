@@ -252,10 +252,10 @@ const childWordItems = CHILD_WORDS.map(word => ({ value: word, label: t.childWor
           <p v-if="draft.warnings.noPeriod" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">{{ t.noPeriod }}</p>
           <p v-if="draft.warnings.missingMonths.length" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">{{ t.missing(monthNames) }}</p>
           <p v-if="draft.warnings.movedIn" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">
-            {{ t.movedIn(formatDate(draft.warnings.movedIn.date), draft.warnings.movedIn.facility) }}
+            {{ t.movedIn(formatDate(draft.warnings.movedIn.date), draft.warnings.movedIn.facility, !!draft.warnings.movedIn.gap) }}
           </p>
           <p v-if="draft.warnings.movedOut" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">
-            {{ t.movedOut(formatDate(draft.warnings.movedOut.date), draft.warnings.movedOut.facility) }}
+            {{ t.movedOut(formatDate(draft.warnings.movedOut.date), draft.warnings.movedOut.facility, !!draft.warnings.movedOut.gap) }}
           </p>
           <p v-if="draft.warnings.mixedMeals" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">{{ t.mixedMeals }}</p>
           <p v-if="draft.warnings.careTypeChanged" class="rounded bg-amber-50 p-2 text-amber-900" role="alert">{{ t.careTypeChanged }}</p>

@@ -3,7 +3,7 @@ import {
   fullSelection, plannedMoveChoice, PLANNED_MOVE_ENDED, PLANNED_MOVE_MAX_YEARS, selectionOfChoice, type IncomingChildDto, type PlannedMoveChoice,
   type PlannedMoveDto, type PlannedMoveEditDto, type PlannedMoveEnd, type PlannedMoveInput,
 } from '../../shared/domain/childMoves'
-import { childStatus, purgeDate } from '../../shared/domain/children'
+import { purgeDate } from '../../shared/domain/children'
 import { addDays, isValidIsoDate, todayIso } from '../../shared/domain/dates'
 import { can } from '../../shared/domain/permissions'
 import type { IsoDate } from '../../shared/domain/types'
@@ -26,10 +26,10 @@ import { guardAgainstLeaving, leavesAtNextRun } from './schoolChildren'
 export const UNEXPECTED_FAILURE = 'unexpected'
 
 /**
- * The rules of a planned move: a contract child that has not left (400 planned_move_waitlist, 409 child_archived) and has
- * no Sperrvermerk (409 child_restricted), a day from tomorrow (400 planned_move_day; today is the immediate move) to two
- * years ahead (400 planned_move_too_late), not after the child has left by then: by its leaving day
- * (400 planned_move_after_leaving) or by the automatic leaving of school children (400 planned_move_after_auto_leave). The
+ * The rules of a planned move: a contract child (400 planned_move_waitlist) without Sperrvermerk (409 child_restricted), a
+ * day from tomorrow (400 planned_move_day; today is the immediate move) to two years ahead (400 planned_move_too_late), not
+ * after the automatic leaving of school children has taken it (400 planned_move_after_auto_leave). A registered leaving day
+ * is no hindrance, before or after the move day, nor that the child has left already (as for the immediate move). The
  * target's automatic leaving never takes a child that comes on or after its school start, so it plays no part.
  */
 function assertPlannable(db: Db, child: ChildRow, input: PlannedMoveInput, today: IsoDate): void {
@@ -38,9 +38,7 @@ function assertPlannable(db: Db, child: ChildRow, input: PlannedMoveInput, today
   if (input.date <= today) throw new ServiceError(400, 'planned_move_day')
   if (input.date > purgeDate(today, PLANNED_MOVE_MAX_YEARS)) throw new ServiceError(400, 'planned_move_too_late')
   if (child.admissionStatus === 'waitlist') throw new ServiceError(400, 'planned_move_waitlist')
-  if (childStatus(child, today) === 'archived') throw new ServiceError(409, 'child_archived')
   if (child.restrictedOn !== null) throw new ServiceError(409, 'child_restricted')
-  if (child.leftOn !== null && child.leftOn < input.date) throw new ServiceError(400, 'planned_move_after_leaving')
   if (leavesAtNextRun(db, child.facilityId, child.id, addDays(input.date, -1), true)) throw new ServiceError(400, 'planned_move_after_auto_leave')
   assertMoveGroup(db, input.facilityId, input.groupId)
 }
@@ -125,7 +123,7 @@ export function plannedMoveOf(db: Db, viewer: ChildViewer, childId: number): Pla
   }
 }
 
-/** At the tablet the Leitung can enter a leaving day too: only that some move is planned, which the leaving may end. */
+/** At the tablet the Leitung can enter a leaving day too: only that some move is planned, which stays then. */
 export function hasPlannedMoveAtTablet(db: Db, viewer: ChildViewer, childId: number): boolean {
   return viewer.onTablet && can(viewer.permissions, 'children.manage') && hasLiveMove(db, childId)
 }
@@ -146,8 +144,8 @@ export function incomingChildren(db: Db, viewer: ChildViewer): IncomingChildDto[
  * The daily run: moves every child whose planned day has come (also one whose day passed while the server was off, then on
  * `today`), each in its own transaction, with whoever planned it as „verschoben von“. A chosen group that is gone or for
  * school children now is left out: the record starts without one. A refused move changes nothing: its code and day are
- * stored (the Träger sees them in the record and in „Erinnerungen“) and the next runs try again. A child whose leaving day
- * has passed meanwhile can never move: its plan is ended like by a leaving before the day. Returns how many moved.
+ * stored (the Träger sees them in the record and in „Erinnerungen“) and the next runs try again. A child that has left
+ * meanwhile moves like any other: its leaving day stays in the old record. Returns how many moved.
  */
 export function applyDuePlannedMoves(db: Db, today: IsoDate, now: Date = new Date(), log: Pick<Console, 'error'> = console): number {
   const due = db.select().from(childPlannedMoves).where(and(lte(childPlannedMoves.date, today), isLiveMove))
@@ -155,7 +153,7 @@ export function applyDuePlannedMoves(db: Db, today: IsoDate, now: Date = new Dat
   let moved = 0
   for (const row of due) {
     try {
-      const done = db.transaction((tx) => {
+      db.transaction((tx) => {
         const child = moveSource(tx, row.childId, row.toFacilityId)
         if (child.admissionStatus === 'waitlist') throw new ServiceError(400, 'planned_move_waitlist')
         // Nobody is signed in: the app acts for whoever planned it, so the entry is not theirs at this hour.
@@ -163,11 +161,6 @@ export function applyDuePlannedMoves(db: Db, today: IsoDate, now: Date = new Dat
           userId: null, name: row.plannedByName ? `App (geplant von ${row.plannedByName})` : 'App', device: 'office', facilityId: child.facilityId,
         }
         const subject = childSubject(tx, row.childId)
-        if (child.leftOn !== null && childStatus(child, today) === 'archived') {
-          tx.update(childPlannedMoves).set({ failure: 'ended_left', failedOn: child.leftOn }).where(eq(childPlannedMoves.id, row.id)).run()
-          logAccess(tx, app, { action: 'child.change', subject, detail: 'Geplantes Verschieben aufgehoben (Abmeldung)', always: true }, now)
-          return false
-        }
         if (child.restrictedOn !== null) throw new ServiceError(409, 'child_restricted')
         const group = incomingMoves(tx, row.toFacilityId).find(move => move.child.id === row.childId)?.group ?? null
         const newId = moveChildToFacility(tx, row.childId, row.toFacilityId, now, {
@@ -175,9 +168,8 @@ export function applyDuePlannedMoves(db: Db, today: IsoDate, now: Date = new Dat
           movedBy: { id: row.plannedByUserId, name: row.plannedByName },
         })
         logAccess(tx, app, { action: 'child.move', subject, objectId: newId, detail: `nach ${facilityName(tx, row.toFacilityId)} (geplant)` }, now)
-        return true
       })
-      if (done) moved++
+      moved++
     }
     catch (error) {
       const code = error instanceof ServiceError ? error.code : UNEXPECTED_FAILURE

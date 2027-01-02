@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
-import { balanceAdjustments, cashBoxes, cashEntries, childContacts, children, employees, facilities, forms } from '../../server/db/schema'
+import { accessLog, balanceAdjustments, cashBoxes, cashEntries, childContacts, childPlannedMoves, children, employees, facilities, forms } from '../../server/db/schema'
 import { ServiceError } from '../../server/lib/errors'
 import { getChildRetentionYears } from '../../server/services/appSettings'
 import { createBox, updateBox, type CashBoxInput } from '../../server/services/cashBoxes'
@@ -10,6 +10,7 @@ import { listArchive } from '../../server/services/children'
 import {
   categoryHasData, deleteCategories, foreignKeyViolations, RETENTION_CATEGORIES,
 } from '../../server/services/employeeDeletion'
+import { savePlannedMove } from '../../server/services/plannedMoves'
 import { deleteDueItems, deleteRetentionItem, retentionOverview } from '../../server/services/retentionOverview'
 import { setRetentionSettings } from '../../server/services/retentionSettings'
 import { purgeDate } from '../../shared/domain/children'
@@ -250,6 +251,20 @@ describe('child records and cash boxes in the overview', () => {
     expect(await remove(`child:${mia}`, '2031-02-10')).toBe(1)
     // The accident reports go with the record.
     expect(db.select().from(forms).where(eq(forms.childId, mia)).all()).toEqual([])
+  })
+
+  it('names a planned move that would go with an archived child record, live ones only', async () => {
+    const krippe = addFacility(db, 'Krippe')
+    const mia = addChild(db, 1, { firstName: 'Mia', lastName: 'Muster', leftOn: '2026-03-31' })
+    savePlannedMove(db, mia, { facilityId: krippe, date: '2027-03-01', groupId: null }, { id: null, name: 'x' }, new Date('2026-10-13T08:30:00.000Z'))
+    const planned = () => itemsOf('2029-03-31', 'child:').map(item => item.plannedMove)
+    expect(planned()).toEqual([{ date: '2027-03-01', facilityName: 'Krippe' }])
+    db.update(childPlannedMoves).set({ failure: 'ended_left', failedOn: '2026-12-31' }).run()
+    expect(planned()).toEqual([undefined])
+    db.update(childPlannedMoves).set({ failure: null, failedOn: null }).run()
+    expect(await remove(`child:${mia}`, '2029-03-31')).toBe(1)
+    expect(db.select().from(childPlannedMoves).all()).toEqual([])
+    expect(db.select().from(accessLog).all().at(-1)).toMatchObject({ detail: 'nach Löschfrist; geplantes Verschieben am 01.03.2027 nach Krippe entfällt' })
   })
 
   it('deletes an archived cash box once due; the counterpart of its transfer stays as a plain entry', async () => {

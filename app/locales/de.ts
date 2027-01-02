@@ -3336,7 +3336,7 @@ export const de = {
     // Small helper texts of the pages (beyond the agreed wording list above).
     title: 'Abmeldung', leavesOn: (date: string) => `Austritt am ${date}`, moveTarget: 'Einrichtung', moveAction: 'Verschieben', moved: 'Akte verschoben',
     confirmLeave: (name: string, date: string) => `${name} zum ${date} abmelden? Einen Tag nach dem Austritt wird die Akte archiviert und kann nicht mehr geändert werden.`,
-    confirmMove: (name: string) => `Das Kind nach „${name}“ verschieben? Dort wird eine neue Akte mit den angehakten Teilen angelegt. Diese Akte bleibt vollständig hier und gilt ab heute als abgemeldet.`,
+    confirmMove: (name: string, left: boolean) => `Das Kind nach „${name}“ verschieben? Dort wird eine neue Akte mit den angehakten Teilen angelegt. Diese Akte bleibt vollständig hier ${left ? 'im Archiv' : 'und gilt ab heute als abgemeldet'}.`,
     // A child that has not started yet (contract, no or a future entry day) never attended: deleted, not deregistered.
     deletePlanned: 'Kind löschen',
     deletePlannedHint: 'Das Kind hat noch nicht angefangen. Abmelden geht erst ab dem Eintritt. Wurde es falsch angelegt oder kommt es nicht, löschst du die Akte.',
@@ -3354,14 +3354,19 @@ export const de = {
     // The planned move of the record („Verschieben am …“): Leitung reads the line, the Träger changes or deletes it.
     movesOn: (date: string, facility: string) => `wechselt am ${date} in „${facility}“`,
     movesOnDetail: (group: string | null, name: string) => [group ? `neue Gruppe: ${group}` : 'neue Gruppe: noch keine', ...(name ? [`geplant von ${name}`] : [])].join(' · '),
-    moveFailed: (date: string, reason: string) => `Das Verschieben hat am ${date} nicht geklappt: ${reason} Das Kind ist weiter hier. Die App versucht es jede Stunde wieder.`,
+    moveFailed: (date: string, reason: string) => `Das Verschieben hat am ${date} nicht geklappt: ${reason} Das Kind ist noch nicht verschoben. Die App versucht es jede Stunde wieder.`,
     changePlannedMove: 'Ändern', deletePlannedMove: 'Löschen', plannedMoveSaved: 'Verschieben geplant', plannedMoveDeleted: 'Geplantes Verschieben gelöscht',
-    confirmDeletePlannedMove: (date: string, facility: string) => `Das geplante Verschieben am ${date} in „${facility}“ löschen? Das Kind bleibt dann hier.`,
-    // Added to confirmLeave when the leaving ends the planned move; without the day at the tablet.
-    leaveEndsPlannedMove: (date: string) => ` Das geplante Verschieben in eine andere Einrichtung am ${date} wird dabei aufgehoben. Der Träger bekommt einen Hinweis.`,
-    leaveEndsPlannedMoveNoDate: ' Das geplante Verschieben in eine andere Einrichtung wird dabei aufgehoben. Der Träger bekommt einen Hinweis.',
-    // At the tablet, where the record does not say when the move is planned.
-    leaveMayEndPlannedMove: ' Für das Kind ist ein Wechsel in eine andere Einrichtung geplant. Liegt er nach diesem Tag, wird er aufgehoben und der Träger bekommt einen Hinweis.',
+    confirmDeletePlannedMove: (date: string, facility: string) => `Das geplante Verschieben am ${date} in „${facility}“ löschen? Das Kind wird dann nicht verschoben.`,
+    // Added to confirmLeave: the planned move stays; `earlier` = it comes on or before the leaving day; without the day at the tablet.
+    leaveKeepsPlannedMove: (date: string, earlier: boolean) => ` Der geplante Wechsel in eine andere Einrichtung am ${date} bleibt bestehen${earlier
+      ? '. Der Austritt hier wird dann der Tag davor'
+      : ''}. Kommt das Kind dort nicht an, löscht der Träger den Wechsel in der Akte.`,
+    leaveKeepsPlannedMoveNoDate: ' Der geplante Wechsel in eine andere Einrichtung bleibt bestehen. Kommt das Kind dort nicht an, löscht der Träger den Wechsel in der Akte.',
+    // Deleting a record (archive, Löschfristen, a child that has not started) deletes its planned move; without the day at the tablet.
+    deleteEndsPlannedMove: (date: string, facility: string) => ` Achtung: Am ${date} ist der Wechsel in „${facility}“ geplant. Er wird mitgelöscht, das Kind kommt dort also nicht an.`,
+    deleteEndsPlannedMoveNoDate: ' Achtung: Ein Wechsel in eine andere Einrichtung ist geplant. Er wird mitgelöscht, das Kind kommt dort also nicht an.',
+    // The field „Aufnahme“ set to Vormerkung.
+    waitlistEndsPlannedMove: 'Das geplante Verschieben in eine andere Einrichtung wird dabei aufgehoben. Der Träger bekommt einen Hinweis.',
     archiveEmpty: 'Das Archiv ist leer.', archiveHint: 'Abgemeldete Kinder. Die Akte kann nur noch gelesen werden. Gelöscht wird sie vom Träger – nach der Löschfrist unter Mehr → Datenschutz & Löschen.',
   },
   /** „In andere Einrichtung verschieben“ (Träger): the dialog with the parts to take, and the „Verschiebe-Protokoll“. */
@@ -3371,9 +3376,18 @@ export const de = {
     // A record without an entry day or whose first day is today or later (entry today or later, or moved in today): no
     // leaving day to name (ArchivedChildDto.movedBeforeStart).
     introNotStarted: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier und kommt ab heute ins Archiv – ohne Austrittsdatum, weil sie hier vor heute noch nicht lief.',
+    // A child that has left already: the record stays in the archive.
+    introLeft: 'Die neue Einrichtung bekommt eine neue Akte mit den Stammdaten und Kopien der angehakten Teile. Diese Akte bleibt vollständig hier im Archiv.',
+    // The registered leaving day and what the move day does to it.
+    leavingStays: (date: string) => `Austritt hier: ${date}. Er bleibt so stehen. In der neuen Einrichtung bekommt das Kind kein Austrittsdatum.`,
+    leavingBecomes: (date: string, becomes: string) => `Austritt hier: ${date}. Verschiebst du das Kind schon vorher, wird der Austritt hier der ${becomes}. In der neuen Einrichtung bekommt das Kind kein Austrittsdatum.`,
+    gap: (days: string) => `In dieser Zeit zählt das Kind in keiner Einrichtung: ${days}`,
+    schoolStartSoon: (start: string, dayBefore: string) => `Am ${start} beginnt für das Kind die Schule. In der neuen Einrichtung zählt es deshalb nur bis ${dayBefore}. Soll es dort länger bleiben, wähle bei „Verschieben am“ den ${start}.`,
     // „Verschieben am“ on a later day: planned, the daily run does it.
     day: 'Verschieben am', newGroup: 'Neue Gruppe (freiwillig)', noNewGroup: 'noch keine Gruppe',
     introPlanned: 'Bis zu diesem Tag bleibt das Kind ganz normal hier. An dem Tag verschiebt die App es von selbst. Was bis dahin zu einer ganz angehakten Kategorie oder einem angehakten Teil (z. B. Notizen, Gesundheit, Bankdaten) dazukommt, geht mit.',
+    // The same for a child that leaves (or left) before that day.
+    introPlannedLeft: 'An dem Tag verschiebt die App das Kind von selbst, auch wenn es hier schon abgemeldet ist. Was bis dahin zu einer ganz angehakten Kategorie oder einem angehakten Teil (z. B. Notizen, Gesundheit, Bankdaten) dazukommt, geht mit.',
     plan: 'Verschieben planen', planTitle: 'Geplantes Verschieben ändern',
     loading: 'Wird geladen …', chooseTarget: 'Bitte zuerst die Einrichtung wählen.',
     // Why the daily run could not do a planned move (by the error code of its last try).
@@ -3743,6 +3757,9 @@ export const de = {
     maternityDetail: (date: string, employed: boolean) => `Mutterschutz beendet am ${date}${employed ? ' – Person noch beschäftigt' : ''}`,
     // A child record kept longer because of an accident report (DGUV Vorschrift 1 § 24 Abs. 6).
     accidentHold: 'Unfallanzeigen bleiben 5 Jahre ab dem Unfall',
+    // A child record whose move to another facility is still planned: in the row and, before deleting, as a warning.
+    plannedMove: (date: string, facility: string) => `wechselt am ${date} in „${facility}“`,
+    plannedMoveConfirm: (names: string[]) => `Achtung: Ein Wechsel in eine andere Einrichtung ist noch geplant für ${names.join(', ')}. Er wird mitgelöscht, das Kind kommt dort also nicht an.`,
     // An open applicant without any activity for the facility's months: listed without a refusal.
     openApplicant: (months: number) => `ohne Abschluss, seit ${months === 1 ? '1 Monat' : `${months} Monaten`} unverändert`,
     delete: 'Löschen', deleteAll: 'Alle fälligen löschen',
@@ -4345,7 +4362,7 @@ export const de = {
     plannedMove: (date: string, facility: string, from: string | null, reason: string) => ({
       before: '', after: `${from ? ` („${from}“)` : ''} sollte am ${date} in „${facility}“ wechseln. Das hat nicht geklappt: ${reason}`,
     }),
-    // The plan was ended by a leaving or because the child is a Vormerkung again:
+    // The plan was ended by the automatic leaving (before January 2027 also by one by hand) or because the child is a Vormerkung again:
     // „Der geplante Wechsel von ‹Name› („‹Einrichtung›“) nach „‹Einrichtung›“ am … wurde aufgehoben, weil …“.
     plannedMoveEnded: (date: string, facility: string, from: string | null, reason: PlannedMoveEnd, day: string) => ({
       before: 'Der geplante Wechsel von ',
@@ -5987,7 +6004,6 @@ export const de = {
     planned_move_day: 'Planen lässt sich das Verschieben erst ab morgen.',
     planned_move_too_late: 'Das Verschieben lässt sich höchstens 2 Jahre im Voraus planen.',
     planned_move_waitlist: 'Für eine Vormerkung lässt sich das Verschieben nicht planen. Du kannst sie aber heute schon verschieben.',
-    planned_move_after_leaving: 'An diesem Tag ist das Kind schon abgemeldet. Wähle einen früheren Tag oder ändere zuerst das Austrittsdatum.',
     planned_move_after_auto_leave: 'An diesem Tag ist das Kind hier schon automatisch abgemeldet, weil sein Schulstart davor liegt. Wähle einen Tag spätestens zum Schulstart. Ist der Schulstart schon vorbei, trage einen späteren voraussichtlichen Schulstart ein oder verschiebe das Kind heute.',
     planned_move_not_found: 'Dieses geplante Verschieben gibt es nicht mehr.',
     would_deregister: 'Mit dieser Änderung würde das Kind sofort automatisch abgemeldet, weil sein Schulstart schon erreicht ist. Leitung oder Träger können einen späteren voraussichtlichen Schulstart eintragen (bitte sie darum, falls du es nicht selbst kannst), der Träger kann auch die automatische Abmeldung der Schulkinder ausschalten. Geht das Kind wirklich, melde es von Hand ab.',
@@ -6662,8 +6678,12 @@ export const de = {
       mealsOnTopHint: 'Steht ein Betrag bei „zusätzlich bezahlt“, druckt der Brief „Zusätzlich wurden für die Verpflegung … bezahlt.“ und die Gesamtsumme.',
       careTypeHint: 'Die App rechnet den ganzen Zeitraum mit der aktuellen Betreuungsform. Hat sie im Jahr gewechselt, bitte die Beträge prüfen.',
       careTypeChanged: 'Die Betreuungsform wurde in diesem Jahr geändert. Die App rechnet trotzdem das ganze Jahr mit der aktuellen – bitte die Monate davor von Hand anpassen.',
-      movedIn: (date: string, facility: string) => `Das Kind ist am ${date} aus „${facility}“ hierher gewechselt. Der Monat des Wechsels wird mit der anderen Einrichtung geteilt (zusammen ein Monat); für die Zeit davor bescheinigt die andere Einrichtung.`,
-      movedOut: (date: string, facility: string) => `Das Kind ist am ${date} nach „${facility}“ gewechselt. Der Monat des Wechsels wird mit der anderen Einrichtung geteilt (zusammen ein Monat); für die Zeit danach bescheinigt die andere Einrichtung.`,
+      movedIn: (date: string, facility: string, gap: boolean) => `Das Kind ist am ${date} aus „${facility}“ hierher gewechselt. ${gap
+        ? 'Dort war es schon vorher abgemeldet, deshalb zählt der Monat des Wechsels hier wie bei einem normalen Eintritt'
+        : 'Der Monat des Wechsels wird mit der anderen Einrichtung geteilt (zusammen ein Monat)'}; für die Zeit davor bescheinigt die andere Einrichtung.`,
+      movedOut: (date: string, facility: string, gap: boolean) => `Das Kind ist am ${date} nach „${facility}“ gewechselt. ${gap
+        ? 'Hier war es schon vorher abgemeldet, deshalb zählt sein letzter Monat hier wie bei einem normalen Austritt'
+        : 'Der Monat des Wechsels wird mit der anderen Einrichtung geteilt (zusammen ein Monat)'}; für die Zeit danach bescheinigt die andere Einrichtung.`,
       mixedMeals: 'Die Verpflegung war nicht das ganze Jahr im Beitrag enthalten. Der Brief nennt die zusätzlich bezahlte Verpflegung mit ihren Monaten – bitte mit der Tabelle prüfen.',
       moveShare: 'in der anderen Einrichtung',
       letters: 'Gedruckte Bescheinigungen',

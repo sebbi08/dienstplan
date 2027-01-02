@@ -34,8 +34,8 @@ export function keepsMoveDay(db: Db, childId: number, today: IsoDate): boolean {
 
 /**
  * The move day of records that moved to another facility within `[from, to]`, when the record still shows up on it: the
- * move ended the record (left before the move day) and the record has an entry of that day (`entriesOn`). Such a record
- * has left, yet its facility keeps listing the child on that day, read-only, with „gewechselt in ‹Einrichtung›“ (day
+ * move ended the record (left before the move day), the day stayed here (arrives_next_day; not for a child that had left
+ * before) and the record has an entry of that day (`entriesOn`). Such a record has left, yet its facility keeps listing the child on that day, read-only, with „gewechselt in ‹Einrichtung›“ (day
  * list, month table, their prints, „Kinder heute“): the day is counted once, there, and the new record only shows up
  * from the next day (`hiddenArrivals`). The facility named is where the child ended up that day: a same-day chain
  * (A→B→C, X→Y→X) is followed to its last move; `back` when that is the record's own facility again (X→Y→X: moved and
@@ -53,7 +53,7 @@ export function moveDays(
     childId: childMoves.fromChildId, toChildId: childMoves.toChildId, date: childMoves.date, facilityName: childMoves.toFacilityName,
     facilityId: childMoves.toFacilityId,
   }).from(childMoves)
-    .where(and(inArray(childMoves.fromChildId, [...left.keys()]), gte(childMoves.date, from), lte(childMoves.date, to)))
+    .where(and(inArray(childMoves.fromChildId, [...left.keys()]), eq(childMoves.arrivesNextDay, true), gte(childMoves.date, from), lte(childMoves.date, to)))
     .orderBy(asc(childMoves.date), asc(childMoves.id)).all()) {
     if (left.get(move.childId!)! < move.date) {
       found.set(move.childId!, { date: move.date, facilityName: move.facilityName, facilityId: move.facilityId, toChildId: move.toChildId })

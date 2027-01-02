@@ -1,5 +1,4 @@
 import { ageLimitViolations } from '../../shared/domain/ageLimits'
-import { leavingEndsMove } from '../../shared/domain/childMoves'
 import { recordStart } from '../../shared/domain/children'
 import { addDays, toIsoDate } from '../../shared/domain/dates'
 import { kitaYearLabel, kitaYearMonths, kitaYearOf } from '../../shared/domain/kitaYear'
@@ -102,7 +101,7 @@ export function occupancyTable(
  * `leaveOn` is the leaving day „abmelden“ enters: the day before the school start; null when the record only begins after
  * it (a child that started after its school start, or was moved in since): it stays for a while, so somebody has to choose
  * the day in the record.
- * `leavingEndsMove`: „abmelden“ ends a planned move to another facility; `withMoves` (the office) adds the day of one.
+ * `movesAway`: a move to another facility is planned (it stays when the child leaves); `withMoves` (the office) adds its day.
  */
 export function upcomingSchoolChildren(
   db: Db, facilityId: number, today: IsoDate, options: { withMoves?: boolean } = {},
@@ -134,8 +133,7 @@ export function upcomingSchoolChildren(
         futureSchool: row.futureSchoolContactId === null ? null : schools.get(row.futureSchoolContactId) ?? null,
         futureSchoolOutOfScope: row.futureSchoolContactId !== null && !contactForFacility(db, facilityId, row.futureSchoolContactId),
         schoolDistrict: districtOf(row),
-        ...(move && options.withMoves && { movesOn: move.date }),
-        ...(move && leaveOn !== null && leavingEndsMove(move, leaveOn) && { leavingEndsMove: true as const }),
+        ...(move && { movesAway: true as const, ...(options.withMoves && { movesOn: move.date }) }),
       }
     })
 }

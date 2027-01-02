@@ -122,7 +122,7 @@ const schoolColumns = computed(() => 5 + (manualLeave.value ? 1 : 0) + (showDist
 // To the day before the school start. A child that came after it (`leaveOn` null) has no such day: the record asks for one.
 async function leaveAtSchoolStart(child: UpcomingSchoolChildDto, leftOn: IsoDate) {
   const question = de.childLifecycle.confirmLeave(child.name, formatDate(leftOn))
-    + (!child.leavingEndsMove ? '' : child.movesOn ? de.childLifecycle.leaveEndsPlannedMove(formatDate(child.movesOn)) : de.childLifecycle.leaveEndsPlannedMoveNoDate)
+    + (!child.movesAway ? '' : child.movesOn ? de.childLifecycle.leaveKeepsPlannedMove(formatDate(child.movesOn), child.movesOn <= leftOn) : de.childLifecycle.leaveKeepsPlannedMoveNoDate)
   if (!await confirm(question, { confirmLabel: de.childLifecycle.leave })) return
   runLeave(() => $fetch<unknown>(`/api/children/${child.id}/leave`, { method: 'POST', body: { leftOn } }), de.common.saved)
 }

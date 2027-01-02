@@ -3,10 +3,10 @@ import {
   CHILD_MOVE_BLOCKS, CHILD_MOVE_STAYS, dayRanges, fullSelection, selectionOfChoice, type ChildMoveBlock, type ChildMoveDto, type ChildMoveItem,
   type ChildMovePreviewDto, type ChildMoveProtocol, type ChildMoveSelection, type MovableItems, type PlannedMoveChoice,
 } from '../../shared/domain/childMoves'
-import { childStatus, recordStart } from '../../shared/domain/children'
 import { addDays, todayIso } from '../../shared/domain/dates'
 import { formCategoryRanks, formCategorySpot } from '../../shared/domain/formCategories'
 import { can } from '../../shared/domain/permissions'
+import { effectiveSchoolStart } from '../../shared/domain/schoolStart'
 import type { IsoDate } from '../../shared/domain/types'
 import type { SessionUser } from '../../shared/types/api'
 import type { Db } from '../db/client'
@@ -30,7 +30,7 @@ import { schoolNameOf, schoolStaysOnMove } from './contacts'
 import { assertFacility } from './facilities'
 import { assertGroup, listGroups } from './groups'
 import { deletePlannedMove } from './plannedMoveRows'
-import { leavesAtNextRun } from './schoolChildren'
+import { schoolCutoffOf } from './schoolChildren'
 import { facilityCategories } from './templateCategories'
 
 // „Kind in andere Einrichtung verschieben“ (docs/BETRIEB.md, Kinder): the Träger moves a child; the old record stays in
@@ -218,7 +218,15 @@ export function childMovePreview(db: Db, childId: number, targetFacilityId: numb
   if (row.facilityId === targetFacilityId) throw new ServiceError(400, 'same_facility')
   const { types: _, movable: __, accidentIds: ___, ...preview } = gather(db, row, targetFacilityId, todayIso(now))
   const groupsThere = listGroups(db, targetFacilityId).filter(group => !group.forSchoolChildren).map(({ id, name }) => ({ id, name }))
-  return { targetName: facilityName(db, targetFacilityId), groups: groupsThere, ...preview }
+  return { targetName: facilityName(db, targetFacilityId), groups: groupsThere, ...preview, schoolStart: schoolStartThere(db, row, targetFacilityId) }
+}
+
+/** ChildMovePreviewDto.schoolStart: the school start that ends the child's stay in the new facility, if any. */
+function schoolStartThere(db: Db, row: ChildRow, targetFacilityId: number): IsoDate | null {
+  if (row.admissionStatus === 'waitlist') return null
+  const schoolStart = effectiveSchoolStart(row.schoolStartDate, row.birthDate, schoolCutoffOf(db, targetFacilityId))
+  const contractStart = row.entryDate ?? row.plannedEntryDate
+  return contractStart !== null && contractStart >= schoolStart ? null : schoolStart
 }
 
 /** What of the record can be ticked now, by category: what a planned move's choice is made of and read against. */
@@ -256,8 +264,8 @@ export function moveActorOf(db: Db, user: Pick<SessionUser, 'id' | 'username' | 
  * „Sonstiges“ (created with the default flags when missing); the chosen Bögen, PDF observations (each with its own copy
  * of the file) and parent meetings; and as blocks the consent answers (`copyAnswers`), the notes (`copyNotes`), the accident reports with their attachments, the health
  * fields and the contacts. It has no care type or Bezugserzieher, starts its group history in the group chosen for it
- * (`groupId`, see `assertMoveGroup`), else without group, and counts from the move day (`facilitySince`). It keeps a leaving day of the old record only from its own start on (the
- * move day, or a later entry day): an earlier one would archive it at once, so it starts without. Open § 34 IfSG cases (readmission pending) always go along, like the
+ * (`groupId`, see `assertMoveGroup`), else without group, and counts from the move day (`facilitySince`). It never gets a
+ * leaving day: a registered one is the old facility's. Open § 34 IfSG cases (readmission pending) always go along, like the
  * contact bans: the new facility blocks „Kommt“ until the readmission; the copies name the old facility (`movedFrom`) and
  * bring no health-office reminder (that facility's duty). Copied accident reports name it too and stay out of the new
  * facility's overview. Attendance, group history, development docs, closed IfSG cases and the info visit stay with the
@@ -296,8 +304,9 @@ export function moveChildToFacility(
     settleDue(tx, childId, yesterday, now)
     // Today stays the old facility's in the attendance when the child has an entry here today or came in by such a
     // move today; decided now and stored, so later changes (deleting the old record) do not move the day.
-    const keepsDay = keepsMoveDay(tx, childId, today)
     const source = tx.select().from(children).where(eq(children.id, childId)).get()!
+    // Not when it has left here before: an absence entered for today is from before the leaving.
+    const keepsDay = (source.leftOn === null || source.leftOn >= today) && keepsMoveDay(tx, childId, today)
     const found = gather(tx, source, targetFacilityId, today)
     const selection = options.choice ? selectionOfChoice(found.movable, options.choice) : options.selection ?? fullSelection(found)
     const ticked = {
@@ -307,10 +316,6 @@ export function moveChildToFacility(
     const takes = (block: ChildMoveBlock) => ticked.blocks.has(block)
     const keepsSchool = source.futureSchoolContactId !== null && schoolStaysOnMove(tx, childId, targetFacilityId)
     const at = now.toISOString()
-    // A leaving day from the new record's start on (a child moving now and leaving in summer) goes along; an earlier one
-    // (e.g. a child that had left already) would archive the new record at once, so it starts without one.
-    const start = recordStart({ entryDate: source.entryDate, facilitySince: today }) ?? today
-    const newLeftOn = source.leftOn !== null && source.leftOn >= start ? source.leftOn : null
 
     const newId = tx.insert(children).values({
       facilityId: targetFacilityId, facilitySince: today, groupId,
@@ -324,7 +329,7 @@ export function moveChildToFacility(
       familyUpdatedAt: source.familyUpdatedAt, familyUpdatedBy: source.familyUpdatedBy,
       entryDate: source.entryDate, plannedEntryDate: source.plannedEntryDate, admissionStatus: source.admissionStatus,
       waitlistedOn: source.waitlistedOn, infoMeetingDate: source.infoMeetingDate, schoolStartDate: source.schoolStartDate,
-      primarySchool: source.primarySchool, schoolDistrict: source.schoolDistrict, note: source.note, leftOn: newLeftOn,
+      primarySchool: source.primarySchool, schoolDistrict: source.schoolDistrict, note: source.note,
       futureSchoolContactId: keepsSchool ? source.futureSchoolContactId : null,
       masterUpdatedAt: source.masterUpdatedAt, masterUpdatedBy: source.masterUpdatedBy,
       ...(takes('health') && {

@@ -1,5 +1,6 @@
 import type { MeetingKind } from '../types/api'
 import { addDays, isWeekend } from './dates'
+import { addMonths } from './requirements'
 import type { IsoDate } from './types'
 
 /**
@@ -98,17 +99,35 @@ export function selectionOfChoice(items: MovableItems, choice: PlannedMoveChoice
 export const PLANNED_MOVE_MAX_YEARS = 2
 
 /**
- * Why a planned move ended without being done: the child leaves before it, by hand (`ended_left`) or by the automatic
- * leaving of school children (`ended_auto_leave`), or it became a Vormerkung again (`ended_waitlist`). Stored in
+ * Why a planned move ended without being done: the automatic leaving of school children took the child before it
+ * (`ended_auto_leave`), or it became a Vormerkung again (`ended_waitlist`). `ended_left` is only read: until January 2027 a
+ * leaving by hand ended the plan too, such rows may still wait for „Erledigt“; now the plan stays. Stored in
  * `failure`, with the leaving day or the day it became a Vormerkung in `failedOn`. Such a plan
  * counts nowhere and is never applied; the Träger reads it in „Erinnerungen“ until dismissing it or planning anew.
  */
 export const PLANNED_MOVE_ENDED = ['ended_left', 'ended_auto_leave', 'ended_waitlist'] as const
 export type PlannedMoveEnd = typeof PLANNED_MOVE_ENDED[number]
 
-/** The leaving on `leftOn` ends the planned move: it lies after that day, or its next try would. */
-export function leavingEndsMove(move: { date: IsoDate; failedOn: IsoDate | null }, leftOn: IsoDate): boolean {
-  return move.date > leftOn || (move.failedOn !== null && move.failedOn >= leftOn)
+/** The day the move dialog starts with: the day after the registered leaving day, today when there is none or that day is past. */
+export function firstMoveDay(leftOn: IsoDate | null, today: IsoDate): IsoDate {
+  return leftOn !== null && leftOn >= today ? addDays(leftOn, 1) : today
+}
+
+/**
+ * What a move on `day` does to the registered leaving day of the old record: on or before it, the leaving `becomes` the
+ * day before the move; later it stays, and the days between the two (`gap`) count in no facility. The new record never
+ * gets a leaving day.
+ */
+export function leavingOnMove(leftOn: IsoDate, day: IsoDate): { becomes: IsoDate | null; gap: { from: IsoDate; to: IsoDate } | null } {
+  const dayBefore = addDays(day, -1)
+  if (dayBefore < leftOn) return { becomes: dayBefore, gap: null }
+  return { becomes: null, gap: dayBefore > leftOn ? { from: addDays(leftOn, 1), to: dayBefore } : null }
+}
+
+/** The dialog warns of a school start that ends the stay in the new facility within this many months after the move day. */
+const SCHOOL_START_HINT_MONTHS = 3
+export function schoolStartsSoonAfter(day: IsoDate, schoolStart: IsoDate | null): boolean {
+  return schoolStart !== null && schoolStart > day && schoolStart <= addMonths(day, SCHOOL_START_HINT_MONTHS)
 }
 
 /** Days as ranges in their order; days with only a weekend between them are one range. */
@@ -258,6 +277,11 @@ export interface ChildMovePreviewDto {
   absences: IsoDate[]
   cleared: ChildMoveItem[]
   stays: ChildMoveItemKind[]
+  /**
+   * The child's school start by the new facility's cutoff (the manual date wins): moved there before it, the child counts
+   * until the day before; null when it ends no stay there (a Vormerkung, a contract start on or after it).
+   */
+  schoolStart: IsoDate | null
 }
 
 /** The parts that always stay with the old record, in the order of the protocol. */

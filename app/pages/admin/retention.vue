@@ -139,7 +139,10 @@ const whatOf = (item: RetentionItemDto) => {
   if (item.applicantState === 'open') return t.itemLabel(item.name, `${t.kinds.applicant} (${t.openApplicant(item.quietMonths ?? 12)})`)
   const what = t.itemLabel(item.name, item.kind === 'employee' ? t.categories[item.category ?? 'record'] : t.categories[item.kind as keyof typeof t.categories])
   if (item.bem) return `${what} (${t.bemDetail(formatDate(item.bem.endedOn), item.bem.employed)})`
-  if (item.accidentHold) return `${what} (${t.accidentHold})`
+  if (item.kind === 'child') {
+    const details = [item.accidentHold && t.accidentHold, item.plannedMove && t.plannedMove(formatDate(item.plannedMove.date), item.plannedMove.facilityName)].filter(Boolean)
+    return details.length ? `${what} (${details.join('; ')})` : what
+  }
   return item.maternity ? `${what} (${t.maternityDetail(formatDate(item.maternity.endedOn), item.maternity.employed)})` : what
 }
 
@@ -241,9 +244,11 @@ async function deleteOne(item: RetentionItemDto) {
   if (await confirm([t.confirmOne(whatOf(item)), ...warningsOf([item])].join(' '))) await removeItem(item)
 }
 
-/** What the confirmation adds for old rows: the hours account stays (Zeiterfassung), proofs may be needed (Anwesenheiten). */
+/** What the confirmation adds: planned moves that go with child records; for old rows: the hours account stays (Zeiterfassung), proofs may be needed (Anwesenheiten). */
 function warningsOf(items: readonly RetentionItemDto[]): string[] {
+  const moving = items.filter(item => item.plannedMove).map(item => item.name)
   return [
+    ...moving.length ? [t.plannedMoveConfirm(moving)] : [],
     ...items.some(item => item.kind === 'attendance') ? [t.attendanceConfirm] : [],
     ...items.some(item => item.kind === 'staffTime') ? [t.staffTimeConfirm] : [],
   ]

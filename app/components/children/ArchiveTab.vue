@@ -20,9 +20,16 @@ const reloadAll = async () => {
 const { busy, run } = useBusyAction(reloadAll)
 const confirm = useConfirm()
 
-/** Accident reports still to be kept (5 years after the accident) need a second, explicit „Trotzdem löschen“. */
+/**
+ * A move still planned would go with the record: the question says so. Accident reports still to be kept (5 years after
+ * the accident) need a second, explicit „Trotzdem löschen“.
+ */
 async function deleteNow(child: ArchivedChildDto) {
-  if (!await confirm(de.childLifecycle.confirmDelete, { confirmLabel: de.childLifecycle.deleteNow })) return
+  const l = de.childLifecycle
+  const move = child.plannedMove
+  const question = l.confirmDelete
+    + (!child.movesAway ? '' : move ? l.deleteEndsPlannedMove(formatDate(move.date), move.facilityName) : l.deleteEndsPlannedMoveNoDate)
+  if (!await confirm(question, { confirmLabel: de.childLifecycle.deleteNow })) return
   const hold = child.accidentHold
   if (hold && !await confirm(
     de.childLifecycle.confirmDeleteAccidents(child.name, hold.reports, formatDate(hold.until)),
@@ -55,6 +62,7 @@ const td = 'px-3 py-2'
             <td :class="td">
               <NuxtLink :to="`/children/${child.id}`" class="font-medium text-sky-700 hover:underline">{{ child.name }}</NuxtLink>
               <p v-if="child.movedTo" class="text-xs text-gray-600">{{ movedAwayText(child.movedTo, child.movedBeforeStart) }}</p>
+              <p v-if="child.plannedMove" class="text-xs text-gray-600">{{ de.childLifecycle.movesOn(formatDate(child.plannedMove.date), child.plannedMove.facilityName) }}</p>
             </td>
             <!-- A record moved away before it started never ran here: its leaving day (before its first day) would read as a nonsense period. -->
             <td :class="td">{{ child.movedBeforeStart ? de.children.noValue : formatDate(child.leftOn) }}</td>

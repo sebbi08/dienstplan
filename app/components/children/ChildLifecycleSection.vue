@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { leavingEndsMove } from '#shared/domain/childMoves'
 import { todayIso } from '#shared/domain/dates'
 import type { ChildRecordDto } from '#shared/types/api'
 import { de } from '~/locales/de'
@@ -31,11 +30,11 @@ const leftOn = ref(props.child.recordStart !== null && props.child.recordStart >
 
 async function leave() {
   if (!leftOn.value) return
-  // The leaving ends a planned move after it (server: registerLeaving); the tablet only knows that there is one.
+  // A planned move stays; the tablet only knows that there is one.
   const move = plannedMove.value
   const question = de.childLifecycle.confirmLeave(name.value, formatDate(leftOn.value))
-    + (move && leavingEndsMove(move, leftOn.value) ? de.childLifecycle.leaveEndsPlannedMove(formatDate(move.date)) : '')
-    + (props.child.plannedMoveHint ? de.childLifecycle.leaveMayEndPlannedMove : '')
+    + (move ? de.childLifecycle.leaveKeepsPlannedMove(formatDate(move.date), move.date <= leftOn.value) : '')
+    + (props.child.plannedMoveHint ? de.childLifecycle.leaveKeepsPlannedMoveNoDate : '')
   if (await confirm(question, { confirmLabel: de.childLifecycle.leave })) {
     // A later leaving day lengthens the stay: the server names places and age limits it then takes over.
     run(() => $fetch<unknown>(`/api/children/${props.child.id}/leave`, { method: 'POST', body: { leftOn: leftOn.value } }).then(showCapacityWarnings), de.common.saved)
@@ -55,7 +54,11 @@ async function deleteWaitlist() {
   await deleteRecord()
 }
 async function deletePlanned() {
-  if (!await confirm(de.childLifecycle.confirmDeletePlanned(name.value), { confirmLabel: de.childLifecycle.deletePlanned })) return
+  const move = plannedMove.value
+  const question = de.childLifecycle.confirmDeletePlanned(name.value)
+    + (move ? de.childLifecycle.deleteEndsPlannedMove(formatDate(move.date), move.facilityName) : '')
+    + (props.child.plannedMoveHint ? de.childLifecycle.deleteEndsPlannedMoveNoDate : '')
+  if (!await confirm(question, { confirmLabel: de.childLifecycle.deletePlanned })) return
   await deleteRecord()
 }
 async function deleteRecord() {
@@ -140,7 +143,7 @@ async function moved() {
       <UButton v-if="!plannedMove" color="neutral" variant="outline" icon="i-lucide-arrow-right-left" :label="de.childLifecycle.move" :disabled="busy" @click="moveOpen = true" />
       <ChildrenChildMoveDialog
         v-model:open="moveOpen" :child-id="child.id" :targets="targets" :not-started="child.recordStart === null || child.recordStart >= today"
-        :can-plan="!waitlisted && child.status !== 'archived'" :planned="plannedMove !== null" @moved="moved" @planned="movePlanned"
+        :can-plan="!waitlisted" :left-on="child.movedBeforeStart ? null : child.leftOn" :left="child.status === 'archived'" :planned="plannedMove !== null" @moved="moved" @planned="movePlanned"
       />
     </div>
   </section>

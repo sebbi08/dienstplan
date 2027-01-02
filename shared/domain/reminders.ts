@@ -25,8 +25,8 @@ export interface DocSettings {
  * `parentalLeave`: for whoever sees the contract data, a return from Elternzeit within 4 weeks (shared/domain/parentalLeave.ts).
  * `longAbsence`: for Leitung/Träger with employees.sickness, a return from a long absence with a known end within 2 weeks
  * (shared/domain/longAbsence.ts).
- * `plannedMove`: only for the Träger, a planned move of a child to another facility that did not work or was ended by a leaving
- * (server/services/plannedMoves.ts).
+ * `plannedMove`: only for the Träger, a planned move of a child to another facility that did not work or was ended
+ * (PLANNED_MOVE_ENDED; server/services/plannedMoves.ts).
  */
 export type ReminderKind =
   | 'doc' | 'meeting' | 'birthday' | 'staffBirthday' | 'leaving' | 'retention' | 'accident' | 'ifsg' | 'ifsgCluster' | 'offlineStamp'

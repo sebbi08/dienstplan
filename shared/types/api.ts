@@ -817,8 +817,8 @@ export interface UpcomingSchoolChildDto {
   schoolDistrict: SchoolDistrictMatchDto | null
   /** The day the child is planned to move to another facility (in the office only); left out without one. */
   movesOn?: IsoDate
-  /** Leaving on `leaveOn` ends a planned move to another facility (also told at the tablet); left out without one. */
-  leavingEndsMove?: true
+  /** A move to another facility is planned (also told at the tablet); it stays when the child leaves. Left out without one. */
+  movesAway?: true
 }
 
 /** A child named in an occupancy cell, with the borders of the stay counted there (to null = open). */
@@ -1490,7 +1490,14 @@ export interface ArchivedChildDto {
   movedBeforeStart: 'moveDay' | 'sameDay' | 'beforeStart' | null
   /** Whether „Abmeldung zurücknehmen“ is offered: not while the new record of a move exists (409 child_moved_away). */
   canUnleave: boolean
+  /** A move to another facility is still planned (also told at the tablet): deleting the record deletes it. Left out without one. */
+  movesAway?: true
+  /** The day and facility of that move, in the office only. */
+  plannedMove?: PlannedMoveTargetDto
 }
+
+/** A planned move still to be done that goes when the child's record is deleted. */
+export interface PlannedMoveTargetDto { date: IsoDate; facilityName: string }
 
 /** What an item of the Träger's retention overview deletes of a left employee: a category, or the employee row itself. */
 export type RetentionItemCategory = 'immediate' | 'payroll' | 'time' | 'assessment' | 'bem' | 'maternity' | 'paidOvertime' | 'inspection' | 'record'
@@ -1529,6 +1536,8 @@ export interface RetentionItemDto {
   maternity?: { endedOn: IsoDate; employed: boolean }
   /** Only for a child record kept longer for an accident report (5 years after the accident, DGUV Vorschrift 1 § 24 Abs. 6). */
   accidentHold?: true
+  /** Only for a child record whose move to another facility is still planned: deleting the record deletes it. */
+  plannedMove?: PlannedMoveTargetDto
   /**
    * Only for an applicant: 'declined' (counted from the refusal) or 'open' („ohne Abschluss“: no activity for
    * `quietMonths`, the facility's setting, listed as due from then on). Info visits and applicants name the family or
@@ -6850,9 +6859,12 @@ export interface CareFeeDraftDto {
     mixedMeals: boolean
     /** Hints that the Betreuungsform changed in the year (the app prices the whole year with the current one). */
     careTypeChanged: boolean
-    /** The child was moved in from / out to another facility in the year: the month of the move is shared. */
-    movedIn: { date: IsoDate; facility: string } | null
-    movedOut: { date: IsoDate; facility: string } | null
+    /**
+     * The child was moved in from / out to another facility in the year: the month of the move is shared. `gap`: it had left
+     * the old one before, so nothing is shared (an ordinary exit there and entry here).
+     */
+    movedIn: { date: IsoDate; facility: string; gap?: true } | null
+    movedOut: { date: IsoDate; facility: string; gap?: true } | null
   }
   /** What the letter's texts are made of: the standard text (the facility's own or the original), the child, Kopf and Fußzeile. */
   template: LetterTemplateLine[]

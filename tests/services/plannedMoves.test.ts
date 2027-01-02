@@ -10,13 +10,14 @@ import { ageLimitCells, ageLimitWarnings } from '../../server/services/ageLimits
 import { capacityCells, capacityWarnings } from '../../server/services/capacityWarnings'
 import { planGroupChange } from '../../server/services/childGroupChanges'
 import { childMovePreview, moveChildToFacility } from '../../server/services/childMoves'
-import { deleteChild, getChild, leaveChild, listPlanned, unleaveChild, updateChildMaster } from '../../server/services/children'
+import { deleteChild, getChild, leaveChild, listArchive, listPlanned, unleaveChild, updateChildMaster } from '../../server/services/children'
 import { runDaily } from '../../server/services/dailyRun'
 import { deleteGroup, setGroupForSchoolChildren } from '../../server/services/groups'
 import { occupancyTable, upcomingSchoolChildren } from '../../server/services/occupancy'
 import {
   applyDuePlannedMoves, dismissEndedMove, incomingChildren, plannedMoveForEdit, plannedMoveOf, removePlannedMove, savePlannedMove,
 } from '../../server/services/plannedMoves'
+import { moveDays } from '../../server/services/moveDays'
 import { listReminders } from '../../server/services/reminders'
 import { occupancyChildren, schoolLeavers, setAutoLeave } from '../../server/services/schoolChildren'
 import { staffingMonth } from '../../server/services/staffingReport'
@@ -92,21 +93,27 @@ describe('planning a move', () => {
     expect(errorCode(() => plan(child, { date: '2027-02-30' }))).toBe('invalid_date')
   })
 
-  it('refuses the own facility, unknown ones, a Vormerkung, an archived and a restricted child', () => {
+  it('refuses the own facility, unknown ones, a Vormerkung, a restricted child and one moved already', () => {
     expect(errorCode(() => plan(child, { facilityId: 1 }))).toBe('same_facility')
     expect(errorCode(() => plan(child, { facilityId: 999 }))).toBe('facility_not_found')
     expect(errorCode(() => plan(999))).toBe('child_not_found')
     expect(errorCode(() => plan(addChild(db, 1, { admissionStatus: 'waitlist', entryDate: null })))).toBe('planned_move_waitlist')
-    expect(errorCode(() => plan(addChild(db, 1, { leftOn: '2026-10-12' })))).toBe('child_archived')
     db.update(children).set({ restrictedOn: '2026-10-01' }).where(eq(children.id, child)).run()
     expect(errorCode(() => plan(child))).toBe('child_restricted')
     moveChildToFacility(db, child, krippe, NOW)
     expect(errorCode(() => plan(child))).toBe('child_already_moved')
   })
 
-  it('refuses a day after the child has left, by its leaving day or by the automatic leaving of school children', () => {
-    expect(errorCode(() => plan(addChild(db, 1, { leftOn: DAY_BEFORE })))).toBe('planned_move_after_leaving')
-    expect(errorCode(() => plan(addChild(db, 1, { leftOn: DAY })))).toBeNull()
+  it('takes any day after the leaving day, with a gap too, and a child that has left already', () => {
+    for (const leftOn of [DAY, DAY_BEFORE, '2027-01-31', TODAY, '2026-10-12', '2026-07-31']) {
+      expect(errorCode(() => plan(addChild(db, 1, { leftOn }))), leftOn).toBeNull()
+    }
+    const restricted = addChild(db, 1, { leftOn: '2026-07-31' })
+    db.update(children).set({ restrictedOn: '2026-10-01' }).where(eq(children.id, restricted)).run()
+    expect(errorCode(() => plan(restricted))).toBe('child_restricted')
+  })
+
+  it('refuses a day after the automatic leaving of school children', () => {
     const schoolChild = addChild(db, 1, { birthDate: BORN_ON_CUTOFF, groupId: mice })
     expect(errorCode(() => plan(schoolChild, { date: '2027-09-02' }))).toBeNull()
     setAutoLeave(db, 1, true, TODAY, schoolLeavers(db, 1, TODAY))
@@ -398,69 +405,106 @@ describe('a planned move that does not work', () => {
 
 })
 
-describe('a planned move ended by a leaving', () => {
+describe('a planned move and a leaving', () => {
   const notices = (viewer: ChildViewer, day = TODAY) => listReminders(db, viewer, day).filter(item => item.kind === 'plannedMove')
-  const table = (facilityId: number) => occupancyTable(db, facilityId, 2026).total.cells.map(cell => cell.present.length + cell.fresh.length)
+  const daily = (day: string) => runDaily(db, day, { info: () => {}, error: () => {} }, at(day))
 
-  it('counts nowhere, is never applied, and stays as a notice for the Träger until dismissed', () => {
+  it('stays when the child leaves by hand, before or after the move day, and when that is taken back', () => {
     plan(child, { groupId: beetles })
-    expect(leaveChild(db, 1, child, DAY, TODAY)).toBe(false)
-    expect(planOf(child)).toMatchObject({ failure: null })
-    expect(leaveChild(db, 1, child, DAY_BEFORE, TODAY)).toBe(true)
-    expect(planOf(child)).toMatchObject({ failure: 'ended_left', failedOn: DAY_BEFORE, date: DAY })
-    // Leaving once more changes nothing about it.
-    expect(leaveChild(db, 1, child, '2027-01-31', TODAY)).toBe(false)
-    expect(table(krippe)).toEqual(Array.from({ length: 12 }, () => 0))
+    for (const leftOn of ['2027-07-31', DAY_BEFORE, '2027-01-31']) {
+      leaveChild(db, 1, child, leftOn, TODAY)
+      expect(planOf(child), leftOn).toMatchObject({ date: DAY, failure: null })
+    }
+    expect(notices(traeger)).toEqual([])
+    unleaveChild(db, 1, child, TODAY)
+    expect(planOf(child)).toMatchObject({ date: DAY, failure: null })
+    expect(occupancyChildren(db, 1).children).toMatchObject([{ id: child, end: DAY_BEFORE }])
+  })
+
+  it('moves the child on its day though it has left and is archived; the official leaving day stays, the new record has none', () => {
+    plan(child, { groupId: beetles })
+    leaveChild(db, 1, child, '2027-01-31', TODAY)
+    expect(daily('2027-02-01').moved).toBe(0)
+    // Visible, changeable and deletable in the archived record.
+    const archived = getChild(db, traeger, child, '2027-02-10', at('2027-02-10'))
+    expect(archived).toMatchObject({ status: 'archived', leftOn: '2027-01-31', plannedMove: { date: DAY, facilityName: 'Krippe' } })
+    expect(plan(child, { groupId: beetles, date: '2027-03-02' }, at('2027-02-10'))).toBe(false)
+    removePlannedMove(db, child, '2027-02-10')
+    plan(child, { groupId: beetles }, at('2027-02-10'))
+
+    expect(daily(DAY).moved).toBe(1)
+    const newId = movedOf(child)!.toChildId!
+    expect(rowOf(child)).toMatchObject({ leftOn: '2027-01-31' })
+    expect(rowOf(newId)).toMatchObject({ facilityId: krippe, facilitySince: DAY, groupId: beetles, leftOn: null })
+    expect(getChild(db, { ...traeger, facilityId: krippe }, newId, DAY, at(DAY))).toMatchObject({ status: 'active', canEdit: true })
+    expect(listArchive(db, 1, DAY)).toMatchObject([{ id: child, leftOn: '2027-01-31', movedTo: { facilityName: 'Krippe', date: DAY } }])
+  })
+
+  it('brings the leaving forward to the day before when the move day is on or before it', () => {
+    for (const leftOn of [DAY, '2027-07-31']) {
+      const id = addChild(db, 1, { leftOn })
+      plan(id)
+      run(DAY)
+      expect(rowOf(id).leftOn, leftOn).toBe(DAY_BEFORE)
+      expect(rowOf(movedOf(id)!.toChildId!).leftOn, leftOn).toBeNull()
+    }
+  })
+
+  it('tries a refused move of a child that has left again, like any other', () => {
+    plan(child)
+    leaveChild(db, 1, child, '2027-01-31', TODAY)
+    db.update(children).set({ restrictedOn: '2027-02-01' }).where(eq(children.id, child)).run()
+    expect(run(DAY)).toBe(0)
+    expect(planOf(child)).toMatchObject({ failure: 'child_restricted', failedOn: DAY })
+    db.update(children).set({ restrictedOn: null }).where(eq(children.id, child)).run()
+    expect(run('2027-03-02')).toBe(1)
+    expect(rowOf(child).leftOn).toBe('2027-01-31')
+  })
+
+  it('does not leave the move day to the old facility for an absence entered there after the leaving day', () => {
+    db.insert(childAttendanceDays).values({ childId: child, date: DAY, absence: 'vacation' }).run()
+    plan(child)
+    leaveChild(db, 1, child, DAY_BEFORE, TODAY)
+    run(DAY)
+    expect(movedOf(child)).toMatchObject({ arrivesNextDay: false })
+    expect(moveDays(db, [rowOf(child)], DAY, DAY).size).toBe(0)
+  })
+
+  it('names the planned move in the archive: with day and facility in the office, only that there is one at the tablet', () => {
+    const left = addChild(db, 1, { leftOn: '2026-09-30' })
+    expect(listArchive(db, 1, TODAY, { withMoves: true })[0]).not.toHaveProperty('movesAway')
+    plan(left)
+    expect(listArchive(db, 1, TODAY, { withMoves: true })).toMatchObject([{ id: left, movesAway: true, plannedMove: { date: DAY, facilityName: 'Krippe' } }])
+    const atTablet = listArchive(db, 1, TODAY)[0]!
+    expect(atTablet.movesAway).toBe(true)
+    expect(atTablet).not.toHaveProperty('plannedMove')
+  })
+
+  it('reads and dismisses a plan an earlier version of the app ended for a leaving by hand; it counts nowhere and is replaced by a new one', () => {
+    const endedLeft = () => db.update(childPlannedMoves).set({ failure: 'ended_left', failedOn: DAY_BEFORE }).where(eq(childPlannedMoves.childId, child)).run()
+    plan(child, { groupId: beetles })
+    leaveChild(db, 1, child, DAY_BEFORE, TODAY)
+    endedLeft()
+    expect(occupancyChildren(db, krippe).children).toEqual([])
     expect(incomingChildren(db, { ...leitung, facilityId: krippe })).toEqual([])
     expect(plannedMoveOf(db, traeger, child)).toBeNull()
     expect(errorCode(() => plannedMoveForEdit(db, child, NOW))).toBe('planned_move_not_found')
     expect(errorCode(() => removePlannedMove(db, child, TODAY))).toBe('planned_move_not_found')
-
-    // Taking the leaving back does not bring it back.
-    unleaveChild(db, 1, child, TODAY)
     expect(run(DAY)).toBe(0)
-    expect(rowOf(child)).toMatchObject({ facilityId: 1, leftOn: null })
-    expect(occupancyChildren(db, 1).children).toMatchObject([{ id: child, end: '2028-08-31' }])
-
     expect(notices(traeger)).toMatchObject([{
       name: 'Mia Sonne', childId: child, date: DAY, state: 'today',
       plannedMove: { toFacility: 'Krippe', fromFacility: null, ended: { reason: 'ended_left', day: DAY_BEFORE, dismissId: child } },
     }])
     expect(notices({ ...traeger, facilityId: krippe })).toMatchObject([{ childId: null, plannedMove: { fromFacility: 'Kindergarten', ended: { dismissId: child } } }])
     expect(notices(leitung)).toEqual([])
-    dismissEndedMove(db, child)
-    expect(notices(traeger)).toEqual([])
-    expect(errorCode(() => dismissEndedMove(db, child))).toBe('planned_move_not_found')
-  })
 
-  it('is replaced by a new plan, which „Erledigt“ of the old notice never deletes', () => {
-    plan(child)
-    leaveChild(db, 1, child, DAY_BEFORE, TODAY)
-    unleaveChild(db, 1, child, TODAY)
     expect(plan(child, { date: '2027-04-01' })).toBe(true)
     expect(notices(traeger)).toEqual([])
+    // „Erledigt“ of the old notice never deletes the new plan.
     expect(errorCode(() => dismissEndedMove(db, child))).toBe('planned_move_not_found')
-    expect(planOf(child)).toMatchObject({ date: '2027-04-01', failure: null, failedOn: null })
-  })
-
-  it('is ended by a leaving day before its next try, and by one that passes while it keeps failing', () => {
-    plan(child)
-    stampIn(child, DAY)
-    run(DAY)
-    expect(leaveChild(db, 1, child, '2027-03-02', DAY)).toBe(false)
-    expect(leaveChild(db, 1, child, DAY, DAY)).toBe(true)
-    expect(planOf(child)).toMatchObject({ failure: 'ended_left', failedOn: DAY })
-
-    // Leaving day = move day: possible, but the only run came a day late.
-    const late = addChild(db, 1, { firstName: 'Ben' })
-    plan(late)
-    leaveChild(db, 1, late, DAY, TODAY)
-    expect(run('2027-03-02')).toBe(0)
-    expect(planOf(late)).toMatchObject({ failure: 'ended_left', failedOn: DAY })
-    const logged = () => db.select().from(accessLog).all().filter(entry => entry.subjectId === late)
-    expect(logged()).toMatchObject([{ action: 'child.change', actorName: 'App (geplant von Frau Träger)', detail: 'Geplantes Verschieben aufgehoben (Abmeldung)' }])
-    run('2027-03-03')
-    expect(logged()).toHaveLength(1)
+    endedLeft()
+    dismissEndedMove(db, child)
+    expect(planOf(child)).toBeUndefined()
   })
 
   it('is ended and logged by the automatic leaving of school children', () => {
@@ -553,10 +597,26 @@ describe('the Belegung with a planned move', () => {
     expect(occupancyTable(db, krippe, 2026).undated).toEqual([])
   })
 
-  it('keeps a later leaving day in the new facility', () => {
-    db.update(children).set({ leftOn: '2027-07-31' }).where(eq(children.id, child)).run()
-    plan(child)
-    expect(fresh()).toMatchObject([{ start: DAY, end: '2027-07-31' }])
+  // The leaving day, and the days on which the child counts nowhere (from, to).
+  it.each([
+    ['none', null, null], ['the day before the move', DAY_BEFORE, null], ['the move day', DAY, null], ['in summer', '2027-07-31', null],
+    ['a month before', '2027-01-31', ['2027-02-01', DAY_BEFORE]], ['long ago', '2026-09-30', ['2026-10-01', DAY_BEFORE]],
+  ] as const)('counts a child at most once on every day, and after the move the months shown before it (leaving: %s)', (_, leftOn, gap) => {
+    db.update(children).set({ leftOn }).where(eq(children.id, child)).run()
+    plan(child, { groupId: beetles })
+    const days = Array.from({ length: 400 }, (_, index) => addDays('2026-09-01', index))
+    const expected = days.map(day => (gap !== null && day >= gap[0] && day <= gap[1] ? 0 : 1))
+    const counted = (newId: number) => days.map(day => Number(inOf(old(), day))
+      + Number(fresh().some(entry => entry.id === newId && entry.start! <= day && (entry.end === null || entry.end >= day))))
+    const months = () => [1, krippe].map(facilityId => [2026, 2027].map(year =>
+      occupancyTable(db, facilityId, year).rows.map(row => row.cells.map(cell => [cell.present.length, cell.fresh.length]))))
+    const staffing = () => [1, krippe].map(facilityId => [1, 2, 3, 8].map(month => staffingMonth(db, facilityId, 2027, month).total.children.total))
+    expect(counted(child)).toEqual(expected)
+    expect(fresh()).toMatchObject([{ start: DAY, end: '2028-08-31' }])
+    const before = { months: months(), staffing: staffing() }
+    expect(run(DAY)).toBe(1)
+    expect(counted(movedOf(child)!.toChildId!)).toEqual(expected)
+    expect({ months: months(), staffing: staffing() }).toEqual(before)
   })
 
   it('counts a child that waits past its school start here until the day before the move, never in a gap', () => {
@@ -686,19 +746,16 @@ describe('who sees a planned move', () => {
     expect(getChild(db, lead, child, TODAY, NOW).plannedMove).toBeNull()
   })
 
-  it('names the day in the list „Schulkinder zum 1.9.“ in the office, because „abmelden“ ends the planned move', () => {
+  it('names the day in the list „Schulkinder zum 1.9.“ in the office: „abmelden“ keeps the planned move, and the question says so', () => {
     const schoolChild = addChild(db, 1, { birthDate: BORN_ON_CUTOFF })
     plan(schoolChild, { date: SCHOOL_START })
-    expect(upcomingSchoolChildren(db, 1, '2027-04-01', { withMoves: true })).toMatchObject([{ id: schoolChild, movesOn: SCHOOL_START, leavingEndsMove: true }])
-    // The tablet: that the leaving ends a planned move, not when it is planned.
+    expect(upcomingSchoolChildren(db, 1, '2027-04-01', { withMoves: true })).toMatchObject([{ id: schoolChild, movesOn: SCHOOL_START, movesAway: true }])
+    // The tablet: that a move is planned, not when.
     const atTablet = upcomingSchoolChildren(db, 1, '2027-04-01')[0]!
     expect(atTablet).not.toHaveProperty('movesOn')
-    expect(atTablet.leavingEndsMove).toBe(true)
-    // A day before the leaving: kept – unless its last try was on the leaving day or later.
-    plan(schoolChild, { date: '2027-08-31' })
-    expect(upcomingSchoolChildren(db, 1, '2027-04-01')[0]).not.toHaveProperty('leavingEndsMove')
-    db.update(childPlannedMoves).set({ failure: 'child_restricted', failedOn: '2027-08-31' }).run()
-    expect(upcomingSchoolChildren(db, 1, SCHOOL_START)[0]).toMatchObject({ leavingEndsMove: true })
+    expect(atTablet.movesAway).toBe(true)
+    removePlannedMove(db, schoolChild, TODAY)
+    expect(upcomingSchoolChildren(db, 1, '2027-04-01', { withMoves: true })[0]).not.toHaveProperty('movesAway')
   })
 
   it('keeps the planner\'s name when the account goes', () => {

@@ -1275,7 +1275,7 @@ describe('automatic leaving of school children', () => {
 
       expect(moved.map(id => row(id).facilityId)).toEqual([krippe, krippe])
       expect(leaveSchoolChildren(db, TODAY)).toBe(0)
-      expect(moved.map(leftOn)).toEqual([null, '2026-12-31'])
+      expect(moved.map(leftOn)).toEqual([null, null])
       // The old records left the day before the move.
       expect([waitlisted, leaving].map(leftOn)).toEqual(['2026-10-12', '2026-10-12'])
     })

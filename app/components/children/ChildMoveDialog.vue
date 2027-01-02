@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { CHILD_MOVE_BLOCKS, dayRanges, PLANNED_MOVE_MAX_YEARS, type ChildMoveBlock, type ChildMovePreviewDto, type PlannedMoveEditDto } from '#shared/domain/childMoves'
+import {
+  CHILD_MOVE_BLOCKS, dayRanges, firstMoveDay, leavingOnMove, PLANNED_MOVE_MAX_YEARS, schoolStartsSoonAfter,
+  type ChildMoveBlock, type ChildMovePreviewDto, type PlannedMoveEditDto,
+} from '#shared/domain/childMoves'
 import { purgeDate } from '#shared/domain/children'
-import { todayIso } from '#shared/domain/dates'
+import { addDays, todayIso } from '#shared/domain/dates'
+import type { IsoDate } from '#shared/domain/types'
 import { de } from '~/locales/de'
 import { allEntryKeys, clearedOn, documentGroups, entryKeysOf, formGroups, moveItemText, rangesText, selectionOf } from '~/utils/childMoves'
 import { errorMessage } from '~/utils/errors'
+import { formatDate } from '~/utils/format'
 
 /**
  * „In andere Einrichtung verschieben“ (Träger, office only): after choosing the target facility the preview lists what
@@ -12,16 +17,18 @@ import { errorMessage } from '~/utils/errors'
  * its own box (all / some „–“ / none) and opened with the arrow to tick single items, the other parts as blocks – none
  * ticked to begin with (privacy by default, Art. 25 DSGVO: only what the Träger chooses goes along); master data and contact bans always go along, group, care type, Bezugserzieher and a planned
  * group change are cleared. The server does the move in one step (and refuses it as a whole, e.g. 409
- * child_present_today). „Verschieben am“ starts with today; on a later day the move is only planned (the daily run does
+ * child_present_today). „Verschieben am“ starts with today, or the day after a registered leaving day to come; on a later day the move is only planned (the daily run does
  * it) and the dialog saves the plan. With `planned` it changes the child's planned move.
  */
 /**
  * `notStarted`: the record has no entry day or its first day (recordStart) is today or later, so after the move it is
  * shown without a leaving day (ArchivedChildDto.movedBeforeStart); the intro then does not name „Austritt gestern“.
- * `canPlan`: a contract child that has not left; others (a Vormerkung) are moved today, without the day field.
+ * `canPlan`: a contract child, also one that has left; a Vormerkung is moved today, without the day field. `leftOn`: the
+ * leaving day the record shows, it stays the old facility's; `left`: the child has left already (archived).
  */
 const props = defineProps<{
   childId: number; targets: { id: number; name: string }[]; notStarted: boolean; canPlan: boolean; planned: boolean
+  leftOn: IsoDate | null; left: boolean
 }>()
 const emit = defineEmits<{ moved: []; planned: [] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -33,6 +40,15 @@ const today = ref(todayIso())
 const day = ref(today.value)
 const lastDay = computed(() => purgeDate(today.value, PLANNED_MOVE_MAX_YEARS))
 const later = computed(() => day.value > today.value)
+/** What the chosen day does to the registered leaving day; a record moved today before it started shows none (introNotStarted). */
+const leaving = computed(() => {
+  if (props.leftOn === null || !day.value || (props.notStarted && !props.left && !later.value)) return null
+  return leavingOnMove(props.leftOn, day.value)
+})
+const intro = computed(() => {
+  if (later.value) return props.left || (leaving.value && !leaving.value.becomes) ? m.introPlannedLeft : m.introPlanned
+  return props.left ? m.introLeft : props.notStarted ? m.introNotStarted : m.intro
+})
 /** The new group; 0 = none. */
 const groupId = ref(0)
 /** The planned move being changed, as the server has it. */
@@ -45,6 +61,11 @@ const groupItems = computed(() => [
   { label: m.noNewGroup, value: 0 }, ...(preview.value?.groups ?? []).map(group => ({ label: group.name, value: group.id })),
 ])
 const cleared = computed(() => clearedOn(preview.value?.cleared ?? [], day.value || today.value))
+/** The school start that soon ends the stay in the new facility. */
+const schoolStart = computed(() => {
+  const start = preview.value?.schoolStart ?? null
+  return day.value && schoolStartsSoonAfter(day.value, start) ? start : null
+})
 /** Absences entered after the move day, to be entered anew in the new facility. */
 const absences = computed(() => dayRanges((preview.value?.absences ?? []).filter(date => date > (day.value || today.value))))
 const docGroups = computed(() => (preview.value ? documentGroups(preview.value.documents) : []))
@@ -99,12 +120,12 @@ watch(open, async (value) => {
   stored.value = null
   groupId.value = 0
   today.value = todayIso()
-  day.value = today.value
+  day.value = firstMoveDay(props.leftOn, today.value)
   if (!props.planned) return
   loading.value = true
   try {
     stored.value = await $fetch<PlannedMoveEditDto>(`/api/children/${props.childId}/planned-move`)
-    // A day that has passed (the move did not work) is not kept: today is offered.
+    // A day that has passed (the move did not work) is not kept: the first day possible is offered.
     if (stored.value.date > today.value) day.value = stored.value.date
     targetId.value = stored.value.facilityId
   }
@@ -130,7 +151,7 @@ async function move() {
   const target = props.targets.find(facility => facility.id === targetId.value)
   if (!target || blocked.value) return
   if (later.value) return plan(target.id)
-  if (!await confirm(de.childLifecycle.confirmMove(target.name), { confirmLabel: de.childLifecycle.moveAction, danger: false })) return
+  if (!await confirm(de.childLifecycle.confirmMove(target.name, props.left), { confirmLabel: de.childLifecycle.moveAction, danger: false })) return
   const selection = selectionOf(selected.value, blocks.value)
   const ok = await run(() => $fetch<{ ok: boolean; childId: number }>(`/api/children/${props.childId}/facility`, {
     method: 'PUT', body: { facilityId: target.id, selection, groupId: groupId.value || null },
@@ -152,13 +173,14 @@ async function plan(facilityId: number) {
 
 const h3 = 'text-sm font-semibold text-gray-800'
 const hint = 'text-xs text-amber-800'
+const warning = 'rounded bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200'
 </script>
 
 <template>
   <UModal v-model:open="open" :title="planned ? m.planTitle : m.dialogTitle" :ui="{ content: 'sm:max-w-2xl' }">
     <template #body>
       <div class="space-y-4">
-        <p class="text-sm text-gray-600">{{ later ? m.introPlanned : notStarted ? m.introNotStarted : m.intro }}</p>
+        <p class="text-sm text-gray-600">{{ intro }}</p>
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <UFormField :label="de.childLifecycle.moveTarget">
             <USelect v-model="targetId" :items="targetItems" class="w-full sm:w-72" :placeholder="de.childLifecycle.moveTarget" />
@@ -170,11 +192,17 @@ const hint = 'text-xs text-amber-800'
             <USelect v-model="groupId" :items="groupItems" class="w-full sm:w-72" />
           </UFormField>
         </div>
+        <template v-if="leaving && leftOn">
+          <p v-if="leaving.becomes" :class="warning">{{ m.leavingBecomes(formatDate(leftOn), formatDate(leaving.becomes)) }}</p>
+          <p v-else class="text-sm text-gray-600">{{ m.leavingStays(formatDate(leftOn)) }}</p>
+          <p v-if="leaving.gap" class="text-sm text-gray-600">{{ m.gap(rangesText([leaving.gap])) }}</p>
+        </template>
+        <p v-if="schoolStart" :class="warning">{{ m.schoolStartSoon(formatDate(schoolStart), formatDate(addDays(schoolStart, -1))) }}</p>
         <p v-if="loading" class="text-sm text-gray-600">{{ m.loading }}</p>
         <p v-else-if="loadError" class="text-sm text-red-700" role="alert">{{ loadError }}</p>
 
         <template v-else-if="preview">
-          <p v-if="preview.presentToday && !later" class="rounded bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">{{ m.presentToday }}</p>
+          <p v-if="preview.presentToday && !later" :class="warning" role="alert">{{ m.presentToday }}</p>
           <div class="flex flex-wrap gap-2">
             <UButton size="xs" color="neutral" variant="outline" :label="m.all" @click="tickAll(true)" />
             <UButton size="xs" color="neutral" variant="outline" :label="m.noneTicked" @click="tickAll(false)" />
@@ -212,7 +240,7 @@ const hint = 'text-xs text-amber-800'
             </div>
           </section>
 
-          <p v-if="absences.length" class="rounded bg-amber-50 p-2 text-sm text-amber-900 ring-1 ring-amber-200">{{ m.absencesStay(rangesText(absences)) }}</p>
+          <p v-if="absences.length" :class="warning">{{ m.absencesStay(rangesText(absences)) }}</p>
           <section v-if="cleared.length" class="space-y-1">
             <h3 :class="h3">{{ m.sections.cleared }}</h3>
             <ul class="list-disc pl-5 text-sm text-gray-700">

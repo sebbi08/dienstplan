@@ -3,7 +3,9 @@ import {
   allEntryKeys, clearedOn, documentGroups, entryKeysOf, formGroups, groupCount, groupState, movedAwayText, moveItemText, partlyHints,
   plannedMoveFailureText, selectionOf, withEntries,
 } from '../../app/utils/childMoves'
-import { CHILD_MOVE_BLOCKS, dayRanges, fullSelection, plannedMoveChoice, selectionOfChoice, type MovableItems } from '../../shared/domain/childMoves'
+import {
+  CHILD_MOVE_BLOCKS, dayRanges, firstMoveDay, fullSelection, leavingOnMove, plannedMoveChoice, schoolStartsSoonAfter, selectionOfChoice, type MovableItems,
+} from '../../shared/domain/childMoves'
 
 describe('the lines of the „Verschiebe-Protokoll“', () => {
   it('name the part, the item with its day, the size of a block and the hint', () => {
@@ -23,6 +25,33 @@ describe('the lines of the „Verschiebe-Protokoll“', () => {
     expect(moveItemText({ kind: 'ifsgOpen', count: 1 })).toBe('Offene Meldung nach § 34 IfSG (1 Eintrag)')
     // The confidential notes on a line of their own (only readers of „Vertrauliches öffnen“ get it at all).
     expect(moveItemText({ kind: 'notes', count: 2, restricted: 'confidentialNotes' })).toBe('Notizen (vertraulich) (2 Einträge)')
+  })
+})
+
+describe('the day of a move and the leaving here', () => {
+  it('starts with the day after a leaving day to come, else with today', () => {
+    expect(firstMoveDay(null, '2026-10-13')).toBe('2026-10-13')
+    expect(firstMoveDay('2026-10-12', '2026-10-13')).toBe('2026-10-13')
+    expect(firstMoveDay('2026-07-31', '2026-10-13')).toBe('2026-10-13')
+    expect(firstMoveDay('2026-10-13', '2026-10-13')).toBe('2026-10-14')
+    expect(firstMoveDay('2027-02-28', '2026-10-13')).toBe('2027-03-01')
+  })
+
+  it('says what the move does to the leaving day: brought forward, kept, or kept with days in no facility', () => {
+    expect(leavingOnMove('2027-02-28', '2027-02-01')).toEqual({ becomes: '2027-01-31', gap: null })
+    expect(leavingOnMove('2027-02-28', '2027-02-28')).toEqual({ becomes: '2027-02-27', gap: null })
+    expect(leavingOnMove('2027-02-28', '2027-03-01')).toEqual({ becomes: null, gap: null })
+    expect(leavingOnMove('2027-02-28', '2027-03-02')).toEqual({ becomes: null, gap: { from: '2027-03-01', to: '2027-03-01' } })
+    expect(leavingOnMove('2027-07-31', '2027-09-01')).toEqual({ becomes: null, gap: { from: '2027-08-01', to: '2027-08-31' } })
+  })
+
+  it('warns of a school start after the day and at most three months later', () => {
+    expect(schoolStartsSoonAfter('2027-06-01', '2027-09-01')).toBe(true)
+    expect(schoolStartsSoonAfter('2027-05-31', '2027-09-01')).toBe(false)
+    expect(schoolStartsSoonAfter('2027-08-31', '2027-09-01')).toBe(true)
+    expect(schoolStartsSoonAfter('2027-09-01', '2027-09-01')).toBe(false)
+    expect(schoolStartsSoonAfter('2027-10-01', '2027-09-01')).toBe(false)
+    expect(schoolStartsSoonAfter('2027-06-01', null)).toBe(false)
   })
 })
 

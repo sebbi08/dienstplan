@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db/client'
 import {
   childAttendanceDays, childAttendanceStays, childConsentAnswers, childContacts, childDevelopmentDocs, childDocuments, childGroupChanges, childIfsgCases, childMoves,
-  childNotes, childParentMeetings, children, documentTypes, formAttachments, formRevisions, forms, formTemplates, templateCategories,
+  childNotes, childParentMeetings, children, documentTypes, facilities, formAttachments, formRevisions, forms, formTemplates, templateCategories,
 } from '../../server/db/schema'
 import { childMovePreview, childMovesOf, moveChildToFacility } from '../../server/services/childMoves'
 import { planGroupChange } from '../../server/services/childGroupChanges'
@@ -16,7 +16,7 @@ import { createIfsgCase } from '../../server/services/ifsgCases'
 import { listAccidentOverview, listChildAccidents } from '../../server/services/accidents'
 import type { ChildViewer } from '../../server/lib/childViewer'
 import { CHILD_MOVE_BLOCKS, type ChildMoveSelection } from '../../shared/domain/childMoves'
-import { schoolLeavers, setAutoLeave } from '../../server/services/schoolChildren'
+import { occupancyChildren, schoolLeavers, setAutoLeave } from '../../server/services/schoolChildren'
 import { arrive, attendanceHistory, getAttendanceDay, getAttendanceMonth, setAbsence } from '../../server/services/childAttendance'
 import { childCountsToday } from '../../server/services/countsOnly'
 import {
@@ -569,19 +569,40 @@ describe('moving a child that left or has not started', () => {
     ])
   })
 
-  it('carries a leaving day from the new record\'s start on over (moves now, leaves in summer), drops an earlier one', () => {
-    const summer = addChild(db, 1, { entryDate: '2026-09-01', leftOn: '2027-07-31' })
-    const summerNew = moveChildToFacility(db, summer, krippe, NOW)
-    expect(rowOf(summerNew).leftOn).toBe('2027-07-31')
-    expect(rowOf(summer).leftOn).toBe(YESTERDAY)
-    // Leaving on the move day itself: the new record has that one day.
-    const today = addChild(db, 1, { entryDate: '2026-09-01', leftOn: TODAY })
-    expect(rowOf(moveChildToFacility(db, today, krippe, NOW)).leftOn).toBe(TODAY)
-    // A future entry: a leaving day before it (old data) is dropped, one from the entry on goes along.
-    const early = addChild(db, 1, { entryDate: '2027-01-01', leftOn: '2026-12-01' })
-    expect(rowOf(moveChildToFacility(db, early, krippe, NOW)).leftOn).toBeNull()
-    const later = addChild(db, 1, { entryDate: '2027-01-01', leftOn: '2027-01-01' })
-    expect(rowOf(moveChildToFacility(db, later, krippe, NOW)).leftOn).toBe('2027-01-01')
+  it('never gives the new record a leaving day: a later one of the old record becomes the day before the move', () => {
+    for (const more of [
+      { entryDate: '2026-09-01', leftOn: '2027-07-31' }, { entryDate: '2026-09-01', leftOn: TODAY },
+      { entryDate: '2027-01-01', leftOn: '2026-12-01' }, { entryDate: '2027-01-01', leftOn: '2027-01-01' },
+    ]) {
+      const id = addChild(db, 1, more)
+      const newId = moveChildToFacility(db, id, krippe, NOW)
+      expect(rowOf(newId).leftOn, more.leftOn).toBeNull()
+      expect(rowOf(id).leftOn, more.leftOn).toBe(YESTERDAY)
+    }
+  })
+
+  it('takes back a leaving day an earlier version of the app carried along, future or past: the child counts on in the new facility', () => {
+    const traeger = traegerOf(krippe)
+    for (const leftOn of ['2026-10-31', '2026-10-10']) {
+      const newId = moveChildToFacility(db, addChild(db, 1), krippe, new Date('2026-10-01T08:30:00.000Z'))
+      db.update(children).set({ leftOn }).where(eq(children.id, newId)).run()
+      expect(getChild(db, traeger, newId, TODAY), leftOn).toMatchObject({ status: leftOn < TODAY ? 'archived' : 'active', canUnleave: true })
+      unleaveChild(db, krippe, newId, TODAY)
+      expect(getChild(db, traeger, newId, TODAY), leftOn).toMatchObject({ status: 'active', leftOn: null, canEdit: true })
+      expect(occupancyChildren(db, krippe).children.find(entry => entry.id === newId), leftOn).toMatchObject({ start: '2026-10-01', end: '2028-08-31' })
+    }
+  })
+
+  it('tells the dialog the school start by the new facility\'s cutoff, the manual one first; none for a child it does not concern', () => {
+    const startOf = (more: Parameters<typeof addChild>[2]) => childMovePreview(db, addChild(db, 1, more), krippe, NOW).schoolStart
+    // Born on 30 June: school in 2027 by the default cutoff, a year later by an earlier one there.
+    expect(startOf({ birthDate: '2021-06-30' })).toBe('2027-09-01')
+    db.update(facilities).set({ schoolCutoffMonth: 5, schoolCutoffDay: 31 }).where(eq(facilities.id, krippe)).run()
+    expect(startOf({ birthDate: '2021-06-30' })).toBe('2028-09-01')
+    expect(startOf({ birthDate: '2021-06-30', schoolStartDate: '2027-08-15' })).toBe('2027-08-15')
+    // A Vormerkung counts nowhere; a child that starts at school age only comes after it.
+    expect(startOf({ birthDate: '2021-06-30', admissionStatus: 'waitlist', entryDate: null })).toBeNull()
+    expect(startOf({ birthDate: '2021-06-30', entryDate: null, plannedEntryDate: '2028-09-01' })).toBeNull()
   })
 
   it('archives the old record of a child moved before it started from yesterday, before its entry: never planned twice', () => {

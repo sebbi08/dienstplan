@@ -51,6 +51,7 @@ let incoming: Handler
 let record: Handler
 let occupancy: Handler
 let leave: Handler
+let remove: Handler
 let saveMaster: Handler
 beforeAll(async () => {
   const auth = await import('../../server/utils/auth')
@@ -65,6 +66,7 @@ beforeAll(async () => {
   record = (await import('../../server/api/children/[id].get')).default as Handler
   saveMaster = (await import('../../server/api/children/[id]/master.put')).default as Handler
   leave = (await import('../../server/api/children/[id]/leave.post')).default as Handler
+  remove = (await import('../../server/api/children/[id].delete')).default as Handler
   occupancy = (await import('../../server/api/children/occupancy.get')).default as Handler
 }, 60_000)
 
@@ -181,22 +183,39 @@ describe('the routes of „In andere Einrichtung verschieben“', () => {
       ])
     })
 
-    it('ends the plan when the child leaves before it: logged, and „Erledigt“ removes the Träger\'s notice, never a new plan', async () => {
+    it('keeps the plan when the child leaves before it, also at the tablet; the archived record shows it, changes and deletes it', async () => {
       const body = { facilityId: krippe, date: DAY, selection }
       await plan(eventOf(traeger, childId, { body }))
       const { device, token } = unlocked(1, 'Lea')
       expect((await record(eventOf(device, childId, { token })) as ChildRecordDto).plannedMoveHint).toBe(true)
-      await leave(eventOf(device, childId, { body: { leftOn: '2027-01-31' }, token }))
-      expect(db.select().from(accessLog).all().filter(entry => entry.action === 'child.change').map(entry => entry.detail).slice(1))
-        .toEqual(['abgemeldet', 'Geplantes Verschieben aufgehoben (Abmeldung)'])
+      await leave(eventOf(device, childId, { body: { leftOn: '2026-10-12' }, token }))
+      expect(db.select().from(accessLog).all().filter(entry => entry.action === 'child.change').map(entry => entry.detail).slice(1)).toEqual(['abgemeldet'])
+      expect(await record(eventOf(leitung, childId))).toMatchObject({ status: 'archived', plannedMove: { date: DAY, facilityName: 'Krippe' } })
+      await plan(eventOf(traeger, childId, { body: { ...body, date: '2027-04-01' } }))
+      expect(await planned(eventOf(traeger, childId))).toMatchObject({ date: '2027-04-01' })
+      expect(await unplan(eventOf(traeger, childId))).toEqual({ ok: true })
+      // Planned anew for the child that has left already.
+      expect(await plan(eventOf(traeger, childId, { body }))).toMatchObject({ ok: true })
+    })
+
+    it('removes the Träger\'s notice of an ended plan with „Erledigt“, never a live plan', async () => {
+      await plan(eventOf(traeger, childId, { body: { facilityId: krippe, date: DAY, selection } }))
+      const dismiss = (user: SessionUser) => unplan(eventOf(user, childId, { query: { ended: 'true' } }))
+      expect(await refusal(() => dismiss(traeger))).toEqual({ status: 404, code: 'planned_move_not_found' })
+      db.update(childPlannedMoves).set({ failure: 'ended_auto_leave', failedOn: '2027-01-31' }).run()
       expect(await refusal(() => unplan(eventOf(traeger, childId)))).toEqual({ status: 404, code: 'planned_move_not_found' })
-      expect(await refusal(() => unplan(eventOf(leitung, childId, { query: { ended: 'true' } })))).toMatchObject({ status: 403 })
-      expect(await unplan(eventOf(traeger, childId, { query: { ended: 'true' } }))).toEqual({ ok: true })
+      expect(await refusal(() => dismiss(leitung))).toMatchObject({ status: 403 })
+      expect(await dismiss(traeger)).toEqual({ ok: true })
       expect(db.select().from(childPlannedMoves).all()).toEqual([])
-      const second = addChild(db, 1)
-      await plan(eventOf(traeger, second, { body }))
-      expect(await refusal(() => unplan(eventOf(traeger, second, { query: { ended: 'true' } })))).toEqual({ status: 404, code: 'planned_move_not_found' })
-      expect(await planned(eventOf(traeger, second))).toMatchObject({ date: DAY })
+    })
+
+    it('names a planned move that goes with the deleted archived record in the Zugriffsprotokoll', async () => {
+      vi.stubGlobal('useSqlite', () => ({ pragma: () => [] }))
+      const left = addChild(db, 1, { leftOn: '2026-09-30' })
+      await plan(eventOf(traeger, left, { body: { facilityId: krippe, date: DAY, selection } }))
+      await remove(eventOf(traeger, left))
+      expect(db.select().from(childPlannedMoves).all()).toEqual([])
+      expect(db.select().from(accessLog).all().at(-1)).toMatchObject({ action: 'child.delete', subjectId: left, detail: 'geplantes Verschieben am 01.03.2027 nach Krippe entfällt' })
     })
 
     it('ends the plan when the child becomes a Vormerkung again, and logs it beside the change of the master data', async () => {

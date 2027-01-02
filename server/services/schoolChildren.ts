@@ -15,7 +15,7 @@ import { getChildRetentionYears } from './appSettings'
 import { childRecordPurgeDate } from './childAccidentRetention'
 import { contractChangeDays, groupHistories, registerLeaving } from './childGroupChanges'
 import { listGroups } from './groups'
-import { effectiveMoveDay, incomingMoves, plannedMovesOf, type PlannedMoveRow } from './plannedMoveRows'
+import { effectiveMoveDay, endPlannedMove, incomingMoves, plannedMovesOf, type PlannedMoveRow } from './plannedMoveRows'
 
 type ChildRow = typeof children.$inferSelect
 
@@ -147,7 +147,7 @@ export function schoolRules(db: Db, facilityId: number): {
  * children makes the child stay. A child that came from another facility on or after its school start (`movedOn`, null =
  * it did not come from one) obviously stays past it: its stay is open until somebody chooses such a group or it leaves.
  */
-function lastDayOf(row: ChildRow, { schoolStart, schoolGroup }: SchoolFacts, movedOn: IsoDate | null): IsoDate | null {
+function lastDayOf(row: Pick<ChildRow, 'leftOn'>, { schoolStart, schoolGroup }: SchoolFacts, movedOn: IsoDate | null): IsoDate | null {
   if (row.leftOn !== null) return row.leftOn
   return schoolGroup !== null || (movedOn !== null && movedOn >= schoolStart) ? null : addDays(schoolStart, -1)
 }
@@ -182,10 +182,11 @@ const byName = (a: ChildRow, b: ChildRow) =>
  * `facilitySince`), not from its contract start: the time before belongs to the other facility. One that left before the
  * move day (moved on again the same day, `neverStarted`) is left out altogether like a child that never came.
  * A planned move to another facility counts like the move itself on its day (`effectiveMoveDay`): the child counts here
- * until the day before, also past its school start, and not at all when it starts here only then. Only when the automatic
+ * until the day before, also past its school start, and not at all when it starts here only then. A registered leaving day
+ * before that stays its last day here; the days between count in no facility. Only when the automatic
  * leaving will take it before the move (and end the plan) the school start stays the end. A child planned to move here
  * counts from that day, or its later contract start, in the group chosen for it, else without group, until the same last
- * day as after the move (by this facility's cutoff); `origins` names the facility it comes from (its record is there). One with a Sperrvermerk
+ * day as after the move (by this facility's cutoff, never the leaving day of the old record); `origins` names the facility it comes from (its record is there). One with a Sperrvermerk
  * counts without its name and origin.
  * Everything is in the order last name, first name, id.
  */
@@ -209,12 +210,14 @@ export function occupancyChildren(db: Db, facilityId: number): {
     const contractStart = row.entryDate ?? row.plannedEntryDate
     const arriving = incoming.get(row.id)
     if (arriving) {
-      // Without a contract start it is among the undated once it is here; left before the move day it never comes.
-      if (contractStart === null || (row.leftOn !== null && row.leftOn < arriving.day)) return []
+      // Without a contract start it is among the undated once it is here.
+      if (contractStart === null) return []
       names[row.id] = row.restrictedOn === null ? `${row.firstName} ${row.lastName}` : ''
       origins[row.id] = row.restrictedOn === null ? arriving.fromFacility : ''
       const start = contractStart > arriving.day ? contractStart : arriving.day
-      return [{ id: row.id, start, end: lastDayOf(row, rules.factsOf(row), arriving.day), groups: [{ from: null, groupId: arriving.group?.id ?? null }] }]
+      // The leaving day is the old facility's; the new record has none.
+      const end = lastDayOf({ leftOn: null }, rules.factsOf(row), arriving.day)
+      return [{ id: row.id, start, end, groups: [{ from: null, groupId: arriving.group?.id ?? null }] }]
     }
     // Left before it started (a child moved away before its start), or left without any start: it never came, there is
     // nothing to count and nothing to check (the record is archived, read-only).
@@ -342,7 +345,9 @@ export function guardAgainstLeaving(db: Db, facilityId: number, today: IsoDate, 
 function leaveFacilitySchoolChildren(db: Db, facilityId: number, today: IsoDate): number {
   const leavers = schoolLeavers(db, facilityId, today)
   for (const leaver of leavers) {
-    if (!registerLeaving(db, leaver.id, leaver.leftOn, 'ended_auto_leave')) continue
+    registerLeaving(db, leaver.id, leaver.leftOn)
+    // One planned up to the school start made `schoolLeavers` leave the child out, so this one is for a later day.
+    if (!endPlannedMove(db, leaver.id, 'ended_auto_leave', leaver.leftOn)) continue
     logAccess(db, { userId: null, name: 'App', device: 'office', facilityId }, {
       action: 'child.change', subject: childSubject(db, leaver.id), detail: 'Geplantes Verschieben aufgehoben (automatische Abmeldung)', always: true,
     })

@@ -1880,7 +1880,7 @@ export const childMoves = sqliteTable('child_moves', {
  * A planned move („Verschieben am …“, server/services/plannedMoves.ts): on `date` the daily run moves the child to
  * `toFacilityId` (moveChildToFacility) and deletes the row; at most one per child. `choice` is JSON
  * PlannedMoveChoice (shared/domain/childMoves.ts): what goes along, whole categories as categories. A refused try stays
- * with its error code and day and is tried again by the next runs. A plan ended by a leaving, or because the
+ * with its error code and day and is tried again by the next runs. A plan ended by the automatic leaving, or because the
  * child became a Vormerkung again, stays too, with PLANNED_MOVE_ENDED as `failure` and that day as `failedOn`, until the
  * Träger dismisses it: it counts nowhere.
  */

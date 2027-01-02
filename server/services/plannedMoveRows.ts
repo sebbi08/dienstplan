@@ -1,9 +1,10 @@
 import { and, asc, eq, isNull, notInArray, or } from 'drizzle-orm'
-import { leavingEndsMove, PLANNED_MOVE_ENDED, type PlannedMoveEnd } from '../../shared/domain/childMoves'
+import { PLANNED_MOVE_ENDED, type PlannedMoveEnd } from '../../shared/domain/childMoves'
 import { addDays } from '../../shared/domain/dates'
 import type { IsoDate } from '../../shared/domain/types'
 import type { Db } from '../db/client'
 import { childPlannedMoves, children, facilities, groups } from '../db/schema'
+import type { PlannedMoveTargetDto } from '../../shared/types/api'
 import type { ChildRow } from '../lib/childRecord'
 
 // The rows of the planned moves („Verschieben am …“): the one source for „the child counts here until / from“, read by the
@@ -31,6 +32,17 @@ export function plannedMovesOf(db: Db, facilityId: number): Map<number, Pick<Pla
     .where(and(eq(children.facilityId, facilityId), isLiveMove)).all()
     .map(({ childId, ...move }) => [childId, move]))
 }
+
+/** Every planned move still to be done, by child: the day and the facility's name, for who deletes the record with it. */
+export function plannedMoveTargets(db: Db): Map<number, PlannedMoveTargetDto> {
+  return new Map(db.select({ childId: childPlannedMoves.childId, date: childPlannedMoves.date, facilityName: facilities.name })
+    .from(childPlannedMoves).innerJoin(facilities, eq(facilities.id, childPlannedMoves.toFacilityId)).where(isLiveMove).all()
+    .map(({ childId, ...move }) => [childId, move]))
+}
+
+/** The Zugriffsprotokoll of a deleted record: the planned move that goes with it. */
+export const lostMoveDetail = (move: PlannedMoveTargetDto) =>
+  `geplantes Verschieben am ${move.date.split('-').reverse().join('.')} nach ${move.facilityName} entfällt`
 
 export interface IncomingMove {
   child: ChildRow
@@ -61,16 +73,10 @@ export function deletePlannedMove(db: Db, childId: number): boolean {
 }
 
 /**
- * The child leaves on `leftOn`: a planned move that this ends (`leavingEndsMove`) is not deleted but kept as ended, for the
- * Träger to read. Taking the leaving back does not bring it back. Returns whether there was one (the caller logs it).
+ * Ends the child's planned move for `end` as of `day` (see PLANNED_MOVE_ENDED): not deleted but kept as ended, for the
+ * Träger to read. Returns whether there was one (the caller logs it).
  */
-export function endPlannedMoveAfter(db: Db, childId: number, leftOn: IsoDate, end: PlannedMoveEnd): boolean {
-  const row = db.select().from(childPlannedMoves).where(and(eq(childPlannedMoves.childId, childId), isLiveMove)).get()
-  return row !== undefined && leavingEndsMove(row, leftOn) && endPlannedMove(db, childId, end, leftOn)
-}
-
-/** Ends the child's planned move for `end` as of `day` (see PLANNED_MOVE_ENDED). Returns whether there was one (the caller logs it). */
-export function endPlannedMove(db: Db, childId: number, end: PlannedMoveEnd, day: IsoDate): boolean {
+export function endPlannedMove(db: Db, childId: number, end: Exclude<PlannedMoveEnd, 'ended_left'>, day: IsoDate): boolean {
   return db.update(childPlannedMoves).set({ failure: end, failedOn: day })
     .where(and(eq(childPlannedMoves.childId, childId), isLiveMove)).run().changes > 0
 }

@@ -44,7 +44,7 @@ import { assertGroup, listGroups } from './groups'
 import { meetingsOf, overviewMeetingsOf } from './parentMeetings'
 import { hasPlannedMoveAtTablet, plannedMoveOf } from './plannedMoves'
 import { developmentDocOf } from './reminders'
-import { endPlannedMove } from './plannedMoveRows'
+import { endPlannedMove, plannedMoveTargets } from './plannedMoveRows'
 import { guardAgainstLeaving, leavesAtNextRun, schoolCutoffOf } from './schoolChildren'
 import { schoolDistrictMatcher } from './schoolDistricts'
 
@@ -645,9 +645,9 @@ export function childrenOverview(db: Db, viewer: ChildViewer, today: IsoDate, no
  * move day of a record moved in, `started` when the child has started): a child that never
  * attended is deleted instead (deleteChildRecord). A child without entry day keeps the year-back rule only. A waitlist
  * child cannot leave, only be deleted (400 waitlist_cannot_leave). A planned group change after the leaving day is
- * deleted with it, a planned move to another facility after it is ended (returns whether one was). The move and the automatic leaving of school children set their leaving day themselves.
+ * deleted with it; a planned move to another facility stays (the child leaves here and comes there). The move and the automatic leaving of school children set their leaving day themselves.
  */
-export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDate, today: IsoDate): boolean {
+export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDate, today: IsoDate): void {
   const row = loadChild(db, facilityId, id)
   if (row.admissionStatus === 'waitlist') throw new ServiceError(400, 'waitlist_cannot_leave')
   if (!isValidIsoDate(leftOn)) throw new ServiceError(400, 'invalid_date')
@@ -657,7 +657,7 @@ export function leaveChild(db: Db, facilityId: number, id: number, leftOn: IsoDa
   if (start !== null && leftOn < start) {
     throw new ServiceError(400, 'left_on_before_entry', { entryDate: start, movedIn: start !== row.entryDate, started: row.entryDate! <= today })
   }
-  return db.transaction(tx => registerLeaving(tx, id, leftOn))
+  db.transaction(tx => registerLeaving(tx, id, leftOn))
 }
 
 /**
@@ -741,17 +741,20 @@ function hasAttendance(db: Db, id: number): boolean {
  * today (accidentHoldOf; „Sofort löschen“ warns about them). A record moved to another facility names the latest move
  * (`movedTo`: the target's name as the move stored it, as in the record's note and „Verschiebe-Protokoll“, which the
  * same managers read, and the move day); while the new record exists its leaving cannot be taken back (`canUnleave`
- * false, unleaveChild answers 409 child_moved_away).
+ * false, unleaveChild answers 409 child_moved_away). `movesAway`: a move of the child is still planned and would go with
+ * the record; `withMoves` (the office) adds its day and facility.
  */
-export function listArchive(db: Db, facilityId: number, today: IsoDate): ArchivedChildDto[] {
+export function listArchive(db: Db, facilityId: number, today: IsoDate, options: { withMoves?: boolean } = {}): ArchivedChildDto[] {
   const years = getChildRetentionYears(db)
   const rows = db.select().from(children).where(eq(children.facilityId, facilityId)).all()
     .filter(row => childStatus(row, today) === 'archived')
     .sort((a, b) => b.leftOn!.localeCompare(a.leftOn!) || byName(a, b))
   const accidents = childAccidentDays(db, rows.map(row => row.id))
   const moves = movesAway(db, rows)
+  const planned = plannedMoveTargets(db)
   return rows.map((row) => {
     const days = accidents.get(row.id) ?? []
+    const plannedMove = planned.get(row.id)
     return {
       id: row.id,
       name: `${row.firstName} ${row.lastName}`,
@@ -759,6 +762,7 @@ export function listArchive(db: Db, facilityId: number, today: IsoDate): Archive
       purgeOn: childPurgeDate(row.leftOn!, years, days.at(-1) ?? null),
       accidentHold: accidentHoldOf(days, today),
       ...moves.get(row.id)!,
+      ...(plannedMove && { movesAway: true as const, ...(options.withMoves && { plannedMove }) }),
     }
   })
 }

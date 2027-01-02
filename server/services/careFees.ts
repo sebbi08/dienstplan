@@ -307,6 +307,8 @@ function draftOf(source: DraftSource, child: ChildRow, period: { from: IsoDate; 
   // shared, as moves are made.
   const oldLeftOn = movedIn?.fromChildId == null ? undefined : source.oldLeftOn.get(movedIn.fromChildId)
   const endedStay = oldLeftOn === undefined || (movedIn !== undefined && oldLeftOn === addDays(movedIn.date, -1))
+  // The same of this record when it moved away.
+  const leftBefore = !!movedOut && child.leftOn !== null && child.leftOn < addDays(movedOut.date, -1)
   const moveIn = !!movedIn && !!chosen && chosen.from === movedIn.date && endedStay
   // The old facility counted its part of the month by its own rule (its current one; the own rule when it is gone).
   const oldMode = movedIn?.fromFacilityId == null ? monthMode : source.modes.get(movedIn.fromFacilityId) ?? 'full'
@@ -338,8 +340,8 @@ function draftOf(source: DraftSource, child: ChildRow, period: { from: IsoDate; 
     warnings: {
       noCareType: careTypeName === null, noPeriod: chosen === null, missingMonths: careTypeName === null ? [] : calculation.missingMonths,
       mixedMeals: calculation.mixedMeals, careTypeChanged,
-      movedIn: movedIn && inYear(movedIn.date) ? { date: movedIn.date, facility: movedIn.facility } : null,
-      movedOut: movedOut && inYear(movedOut.date) ? { date: movedOut.date, facility: movedOut.facility } : null,
+      movedIn: movedIn && inYear(movedIn.date) ? { date: movedIn.date, facility: movedIn.facility, ...(!endedStay && { gap: true as const }) } : null,
+      movedOut: movedOut && inYear(movedOut.date) ? { date: movedOut.date, facility: movedOut.facility, ...(leftBefore && { gap: true as const }) } : null,
     },
     template, child: letterChildData, layout: source.layout,
     existingLetter: existing ? { id: existing.id, letterDate: existing.content.letterDate } : null,
