@@ -16,6 +16,8 @@ import { addFacility, addUser, createTestDb, errorCode } from '../helpers/fixtur
 const today = '2026-10-26'
 const base: CashBoxInput = { name: 'Hauptkasse', kind: 'cash', groupId: null, startYear: 2026, startMonth: 3, startBalance: 5000 }
 const pdf = Buffer.from('%PDF-1.4 receipt')
+/** When the transfers and receipts of March 2026 were entered: the period counts from the log too, so never the real day. */
+const MARCH = new Date('2026-03-10T10:00:00.000Z')
 
 let db: Db
 let leitung: SessionUser
@@ -86,11 +88,11 @@ describe('purging an archived cash box after the retention period', () => {
 
   it('deletes box, entries, receipts, closed months and log; the counterpart of a transfer stays as a plain entry', () => {
     const own = entry(main, '2026-03-10')
-    setReceipt(db, leitung, 1, own, { data: pdf, filename: 'Rechnung.pdf' })
-    const out = createTransfer(db, leitung, 1, { fromBoxId: main, toBoxId: konto, date: '2026-03-05', cents: 300, purpose: 'Einzahlung' }, today)
-    const back = createTransfer(db, leitung, 1, { fromBoxId: konto, toBoxId: main, date: '2026-03-06', cents: 100, purpose: 'Wechselgeld' }, today)
+    setReceipt(db, leitung, 1, own, { data: pdf, filename: 'Rechnung.pdf' }, MARCH)
+    const out = createTransfer(db, leitung, 1, { fromBoxId: main, toBoxId: konto, date: '2026-03-05', cents: 300, purpose: 'Einzahlung' }, today, MARCH)
+    const back = createTransfer(db, leitung, 1, { fromBoxId: konto, toBoxId: main, date: '2026-03-06', cents: 100, purpose: 'Wechselgeld' }, today, MARCH)
     // A transfer's receipt belongs to both rows: it stays with the counterpart.
-    setReceipt(db, leitung, 1, out, { data: pdf, filename: 'Einzahlung.pdf' })
+    setReceipt(db, leitung, 1, out, { data: pdf, filename: 'Einzahlung.pdf' }, MARCH)
     db.insert(cashClosedMonths).values({ boxId: main, year: 2026, month: 3, closedAt: '2026-04-01T08:00:00.000Z', closedBy: 'leitung' }).run()
     archive(main)
     const kontoBefore = rowsOf(konto)
@@ -121,7 +123,7 @@ describe('purging an archived cash box after the retention period', () => {
   })
 
   it('unlinks a counterpart in a closed month of the other box as well; that month stays closed', () => {
-    createTransfer(db, leitung, 1, { fromBoxId: main, toBoxId: konto, date: '2026-03-05', cents: 300, purpose: 'Einzahlung' }, today)
+    createTransfer(db, leitung, 1, { fromBoxId: main, toBoxId: konto, date: '2026-03-05', cents: 300, purpose: 'Einzahlung' }, today, MARCH)
     db.insert(cashClosedMonths).values({ boxId: konto, year: 2026, month: 3, closedAt: '2026-04-01T08:00:00.000Z', closedBy: 'leitung' }).run()
     archive(main)
     purgeBox(db, traeger, 1, main, 'Hauptkasse', '2037-01-01')
