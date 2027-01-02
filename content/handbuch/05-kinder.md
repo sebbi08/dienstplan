@@ -303,7 +303,14 @@ Erledigt ist es, sobald ein neueres Dokument derselben Art hochgeladen ist – o
 bleibt das Kind ganz normal hier, an dem Tag verschiebt die App es von selbst. Was bis dahin zu einer ganz angehakten
 Kategorie oder einem angehakten Teil (zum Beispiel Notizen) dazukommt, geht mit. In der Akte steht so lange „wechselt am …“, dort kannst du es **ändern** oder **löschen**.
 Klappt es an dem Tag nicht, bleibt das Kind hier, und du siehst den Grund im Kasten „Erinnerungen“.
-Wird das Kind vorher abgemeldet oder wieder eine Vormerkung, wird das geplante Verschieben aufgehoben. Auch das steht dort, bis du auf **„Erledigt“** klickst.
+Meldest du das Kind vorher ab, bleibt das geplante Verschieben bestehen. Kommt es doch nicht in die neue Einrichtung, lösche das
+Verschieben in der Akte. Wird das Kind wieder eine Vormerkung oder meldet die App es zum Schulstart automatisch ab, wird es
+aufgehoben. Auch das steht in den „Erinnerungen“, bis du auf **„Erledigt“** klickst.
+
+**Austritt hier, Aufnahme dort:** Ein eingetragener Austritt gilt nur für die alte Einrichtung und bleibt dort stehen, wenn
+das Kind erst danach wechselt (zum Beispiel Austritt Krippe 31.07., Aufnahme Kindergarten 01.09.). Dazwischen zählt es in
+keiner Einrichtung. Wechselt es schon vorher, wird der Austritt hier der Tag vor dem Wechsel. Die neue Akte bekommt kein
+Austrittsdatum. Vorher abmelden musst du ein Kind nicht.
 
 Die Leitung der neuen Einrichtung sieht das Kind vorher unter **Kinder → Planung → Vormerkungen & Verträge** bei „Kommen aus einer
 anderen Einrichtung“ (nur Name, Geburtstag, Tag, Gruppe und bisherige Einrichtung). In der Belegung zählt es dort ab dem Tag.
@@ -313,7 +320,10 @@ Schon eingetragene Abwesenheiten nach dem Verschiebetag gehen nicht mit. Das Pro
 Die neue Einrichtung bekommt eine **neue Akte** mit den Stammdaten und Kopien des Angehakten. Stammdaten, Kontaktverbote
 und offene Meldungen nach § 34 IfSG gehen immer mit. Betreuungsform und Bezugserzieher sind in der neuen Akte leer, die
 Gruppe auch, wenn du keine gewählt hast. Die alte Akte bleibt vollständig in der alten Einrichtung und gilt als abgemeldet. War das Kind schon
-abgemeldet, ist die neue Akte trotzdem nicht archiviert und lässt sich bearbeiten; ein Austritt in der Zukunft geht mit.
+abgemeldet, ist die neue Akte trotzdem nicht archiviert und lässt sich bearbeiten.
+
+Steht ein früher verschobenes Kind in der neuen Einrichtung nur kurz in der Belegung? Dann hat die App damals den Austritt
+mitgenommen. Öffne die Akte der neuen Einrichtung und klicke unter „Abmeldung“ auf **„Abmeldung zurücknehmen“**.
 
 Beide Akten zeigen oben das **Verschiebe-Protokoll**: was übernommen wurde, was nicht, was geleert wurde und was noch
 zu tun ist (zum Beispiel „Gruppe wählen“). Es lässt sich drucken.

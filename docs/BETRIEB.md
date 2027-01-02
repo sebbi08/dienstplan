@@ -825,7 +825,8 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
   `child_moves`; die neue Akte rechnet so, wenn der Zeitraum am Wechseltag beginnt (ein von Hand anderer Beginn ist
   ein normaler Eintritt). Das Fenster zeigt in beiden Einrichtungen einen Hinweis mit Datum und der anderen Einrichtung.
   Geteilt wird nur, wenn der Wechsel einen laufenden Aufenthalt beendet hat (die alte Akte endet am Tag vor dem
-  Wechsel); war das Kind dort schon vorher abgemeldet, zählt die neue Akte einen normalen Eintritt. Allgemein zählt die
+  Wechsel); war das Kind dort schon vorher abgemeldet, zählt die neue Akte einen normalen Eintritt (der Hinweis im Fenster
+  sagt das dann). Allgemein zählt die
   neue Akte, was ihre Austrittsregel für den ganzen Aufenthalt im Monat erlaubt, abzüglich des Anteils, den die alte
   Akte nach der Regel **ihrer** Einrichtung zählt (jede Einrichtung wählt ihre Regel; gelesen wird die aktuelle der
   alten Einrichtung aus `child_moves.from_facility_id`) – so ergeben beide für jede Kombination der drei Regeln zusammen
@@ -1016,9 +1017,21 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
 - **„Neue Gruppe (freiwillig)“:** Die Gruppe in der neuen Einrichtung lässt sich gleich mitwählen; dann entfällt „Gruppe
   wählen“ im Protokoll. Gruppen „für Schulkinder“ stehen nicht zur Wahl, weil dafür ein weiterer Betreuungsvertrag nötig
   ist – sie wählt ihr nach dem Verschieben in der neuen Akte.
-- **Später verschieben („Verschieben am“):** Vorgegeben ist heute. Mit einem späteren Tag (höchstens 2 Jahre im Voraus)
+- **Das Kind ist hier schon abgemeldet oder hat ein Austrittsdatum:** Das Austrittsdatum gehört zur **alten** Einrichtung.
+  - Liegt der Verschiebetag **nach** dem Austritt, bleibt der Austritt so stehen. Beispiel: Austritt aus der Krippe am
+    31.07., Aufnahme im Kindergarten am 01.09. In der Zeit dazwischen zählt das Kind in **keiner** Einrichtung; das Fenster
+    nennt die Tage.
+  - Liegt der Verschiebetag **am Austrittstag oder davor**, wird der Austritt in der alten Akte der Tag vor dem Verschieben.
+    Das Fenster weist gelb darauf hin.
+  - Die **neue Akte bekommt nie ein Austrittsdatum**. Geht das Kind auch dort wieder, wird es dort abgemeldet.
+  - Du musst ein Kind zum Verschieben nicht vorher abmelden.
+- **Kurz vor dem Schulstart:** Liegt der Schulstart (nach dem Stichtag der **neuen** Einrichtung, ein eingetragener
+  voraussichtlicher Schulstart geht vor) höchstens 3 Monate nach dem Verschiebetag, weist das Fenster gelb darauf hin: Das Kind
+  zählt in der neuen Einrichtung dann nur bis zum Tag vor dem Schulstart. Soll es dort länger bleiben (z. B. im Hort), wähle
+  den Tag des Schulstarts. Verschieben lässt es sich trotzdem.
+- **Später verschieben („Verschieben am“):** Vorgegeben ist heute, bei einem Austritt heute oder später der Tag danach. Mit einem späteren Tag (höchstens 2 Jahre im Voraus)
   heißt der Knopf **„Verschieben planen“**:
-  - Bis zu diesem Tag bleibt das Kind ganz normal in der alten Einrichtung. In der Akte steht unter „Abmeldung“
+  - Bis zu diesem Tag bleibt das Kind ganz normal in der alten Einrichtung (oder bis zu seinem Austritt dort). In der Akte steht unter „Abmeldung“
     **„wechselt am ‹Datum› in ‹Einrichtung›“**. Der Träger kann es dort jederzeit **ändern** oder **löschen**, die
     Leitung sieht nur die Zeile.
   - An dem Tag verschiebt die App das Kind nachts von selbst. War der Server an dem Tag aus, holt sie es nach; es gilt
@@ -1031,12 +1044,17 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
     Bankdaten): Ist ein Teil angehakt, geht alles mit, was an dem Tag darin steht, auch später dazugekommene vertrauliche
     Notizen oder Bankdaten. Diese Teile lassen sich beim Planen auch anhaken, wenn noch nichts darin steht.
   - **Nicht planen** lässt es sich für eine Vormerkung (sie lässt sich aber heute schon verschieben), für ein Kind mit
-    Sperrvermerk und für einen Tag, an dem das Kind schon abgemeldet ist.
-  - Wird das Kind zu einem Tag **davor** abgemeldet (von Hand, am Tablet oder durch die automatische Abmeldung der
-    Schulkinder), wird das geplante Verschieben **aufgehoben**. Beim Abmelden von Hand weist die App vorher darauf hin (am
-    Tablet ohne Tag und Einrichtung). Der Träger liest es im Kasten „Erinnerungen“, bis er auf **„Erledigt“** klickt oder
-    neu plant. Dasselbe passiert, wenn das Verschieben nicht klappt und das Kind inzwischen abgemeldet ist. Wird die
-    Abmeldung zurückgenommen, kommt das geplante Verschieben **nicht** von selbst zurück – bitte neu planen.
+    Sperrvermerk und für einen Tag, vor dem die automatische Abmeldung der Schulkinder das Kind abmeldet. Ein schon
+    abgemeldetes Kind im Archiv lässt sich planen.
+  - Wird das Kind **von Hand abgemeldet** (im Büro, am Tablet oder unter „Schulkinder“), **bleibt** das geplante
+    Verschieben bestehen: Die App führt es an dem Tag aus, auch wenn das Kind dann schon im Archiv ist. Die Rückfrage beim
+    Abmelden sagt das (am Tablet ohne Tag). Kommt das Kind doch nicht in die neue Einrichtung, löscht der Träger das geplante
+    Verschieben in der Akte; im Archiv steht „wechselt am …“ bei dem Kind.
+  - Wird eine Akte **gelöscht**, für die noch ein Verschieben geplant ist („Sofort löschen“, „Jetzt löschbar“, „Kind löschen“),
+    geht das geplante Verschieben mit. Die Rückfrage und das Zugriffsprotokoll nennen es.
+  - Nur die **automatische Abmeldung** der Schulkinder hebt ein Verschieben auf, das erst nach dem Schulstart geplant ist. Der
+    Träger liest es im Kasten „Erinnerungen“, bis er auf **„Erledigt“** klickt oder neu plant. Wird die Abmeldung
+    zurückgenommen, kommt das geplante Verschieben **nicht** von selbst zurück – bitte neu planen.
   - Macht die Leitung aus einem Kind, das noch nicht angefangen hat, wieder eine **Vormerkung**, wird das geplante
     Verschieben genauso aufgehoben: mit Hinweis im Formular, im Zugriffsprotokoll und beim Träger in „Erinnerungen“.
   - Meldet die alte Einrichtung Schulkinder automatisch ab, wartet die Abmeldung auf ein Verschieben, das spätestens für
@@ -1078,16 +1096,14 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
 - **„Verschieben“** legt in der neuen Einrichtung eine **neue Akte** an: Stammdaten, Kontaktverbote und **Kopien** des
   Angehakten (Dateien als eigene Kopie, nichts wird geteilt). Ohne Betreuungsform und Bezugserzieher, ohne Gruppe nur, wenn keine neue gewählt ist; sie zählt
   ab dem Verschiebetag (in der Anwesenheit erst ab dem nächsten Tag, wenn die alte Akte am Verschiebetag einen Eintrag
-  hat – siehe oben). Ein **Austrittsdatum** der alten Akte geht nur mit, wenn es nicht vor dem Beginn der neuen
-  Akte liegt (Verschiebetag bzw. ein späterer Eintritt) – z. B. „wechselt jetzt, geht im Sommer“. Ein früheres
-  Austrittsdatum (das Kind war schon abgemeldet) geht nicht mit: Sonst wäre die neue Akte sofort archiviert und
-  schreibgeschützt. Die neue Akte ist dann aktiv (bzw. geplant) und lässt sich bearbeiten. Das gilt auch, wenn
+  hat – siehe oben). Ein **Austrittsdatum** der alten Akte geht nie mit: Die neue Akte ist aktiv (bzw. geplant) und
+  lässt sich bearbeiten. Das gilt auch, wenn
   der Schulstart schon erreicht ist (siehe Abschnitt 9, automatische Abmeldung).
   Notizen, Elterngespräche und Unfallberichte verlieren die Verknüpfung zu Mitarbeitenden der alten
   Einrichtung (die Namen bleiben). Eine künftige Schule geht nur mit, wenn sie ein Kontakt des Trägers für die neue
   Einrichtung ist.
 - **Die alte Akte bleibt vollständig** in der alten Einrichtung, mit allem, auch dem Nicht-Angehakten. Sie gilt als
-  **abgemeldet am Tag vor dem Verschieben** (ein früherer Austritt bleibt) und bekommt in der „Bemerkung“ den Satz „In
+  **abgemeldet am Tag vor dem Verschieben** (ein früherer Austritt bleibt stehen) und bekommt in der „Bemerkung“ den Satz „In
   ‹neue Einrichtung› gewechselt am …“. Das gilt auch für ein Kind, das noch gar nicht angefangen hatte (Eintritt am
   Verschiebetag oder später, oder noch ohne Eintrittsdatum, z. B. eine Vormerkung): Die alte Akte ist dann sofort im
   Archiv – so steht das Kind nie in beiden Einrichtungen in der Planung (in der Belegung der alten Einrichtung steht sie
@@ -1120,6 +1136,10 @@ Briefpapier der Einrichtung. Freigegeben 2026-12-28.
 - Wird das Verschieben abgelehnt (z. B. weil das Kind noch eingestempelt ist), wird nichts angelegt und nichts
   geändert.
 - **Vor diesem Update verschobene Kinder** haben nur ihre eine Akte in der neuen Einrichtung und kein Protokoll.
+- **Ein verschobenes Kind verschwindet in der neuen Einrichtung nach kurzer Zeit wieder?** Bis Januar 2027 nahm die App ein
+  Austrittsdatum der alten Akte manchmal in die neue mit. Öffne die Akte der **neuen** Einrichtung (ist der Tag schon vorbei:
+  im Archiv) und klicke unter „Abmeldung“ auf **„Abmeldung zurücknehmen“**. Danach zählt das Kind dort weiter. Von selbst
+  ändert die App diese Akten nicht, weil das Kind auch dort wirklich abgemeldet sein kann.
 
 ### Löschen nach der Aufbewahrungsfrist
 
@@ -1314,6 +1334,7 @@ nur, wenn jede Gruppe Plätze hat. Der Ausdruck der Belegung zeigt dasselbe.
 - **Nach dem Verschieben in eine andere Einrichtung** zählt ein Kind in der neuen Einrichtung erst **ab dem Tag
   des Verschiebens** (die neue Akte), nicht ab seinem ursprünglichen Eintritt. In der alten Einrichtung zählt die
   alte Akte bis zum Tag davor (sie gilt ab dem Verschiebetag als abgemeldet) – so wird das Kind nie doppelt gezählt.
+  Hat das Kind dort einen früheren Austritt, zählt es nur bis zu diesem Tag und bis zum Verschieben in keiner Einrichtung.
   Bei einem **geplanten** Verschieben rechnet die Belegung schon vorher genauso: in der neuen Einrichtung ab dem
   geplanten Tag, in der gewählten Gruppe oder „ohne Gruppe“ (hat es an dem Tag nicht geklappt: ab dem Tag nach dem letzten
   Versuch). Bei den Namen steht dann „kommt aus ‹Einrichtung›“ (am
